@@ -182,6 +182,20 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Guida EPG a griglia
 - [ ] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
 
+## Android TV e Google TV
+- [ ] Requisiti del launcher TV: categoria `LEANBACK_LAUNCHER`, banner 320×180, `leanback` e `touchscreen`
+      dichiarati come non obbligatori (stessa APK per telefoni, tablet e TV)
+- [ ] Interfaccia "10-foot": focus sempre visibile, nessun elemento raggiungibile solo col tocco, testi grandi
+- [ ] **Cambio automatico della frequenza dello schermo** (50/60 Hz) in base al flusso: in Italia le TV sono a 50 fps,
+      senza adattamento le immagini scattano
+- [ ] Passthrough audio (AC3/E-AC3/DTS) verso soundbar/AV-receiver e gestione HDR
+- [ ] Ricerca vocale e Assistente Google: intent di ricerca e deep link ai canali
+- [ ] Integrazione con il sistema (da valutare): canali nell'app TV di sistema tramite TV Input Framework (TIF),
+      "Guarda ancora" / Continua a guardare nella home di Google TV
+- [ ] Picture-in-picture nativo di Android TV
+- [ ] Requisiti per Google Play (se pubblicata): target SDK aggiornato, 64 bit, checklist qualità app TV
+- [ ] Test su emulatore Android TV e Google TV e su un dispositivo reale (es. Chromecast con Google TV)
+
 ## Fire TV Stick e box TV
 - [ ] **Fire OS (Android)**: Fire TV Stick 4K Plus / 4K Max e precedenti. Stessa build Android TV, con:
       navigazione solo D-pad (telecomando Fire TV: niente numeri, pochi tasti → menù rapido con tasto ☰),
@@ -190,7 +204,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Distribuzione: APK diretto (installazione da sorgenti sconosciute) e valutare Amazon Appstore (verificare compatibilità con GPL)
 - [ ] **Vega OS** (Linux, non Android): Fire TV Stick HD e 4K Select dal 2025–2026. Gli APK **non** funzionano,
       il sideload è di fatto chiuso: serve un'app nativa Vega a parte (SDK da studiare). Valutare se e quando
-- [ ] Altri box: Android TV/Google TV generici, Nvidia Shield, Chromecast con Google TV, Mi Box
+- [ ] Altri box (vedi anche "Android TV e Google TV"): Nvidia Shield, Chromecast con Google TV, Mi Box, TV con Google TV integrato
 - [ ] Test su emulatore Android TV e su almeno un dispositivo Fire OS reale
 
 ## Sidecar WorldLiveTV
