@@ -1,9 +1,11 @@
 # Roadmap
 
+Visione per fasi. L'elenco operativo dettagliato è in [`TODO.md`](../TODO.md).
+
 ## Fase 0 – Fondamenta
 - [x] Repository e struttura
 - [x] Scelta della licenza (GPL-3.0-or-later)
-- [ ] `m3u_core`: parser lossless e test di round-trip
+- [x] `m3u_core`: parser lossless e test di round-trip
 - [ ] `epg_core`: lettore streaming XMLTV (xml / xml.gz) e SQLite
 
 ## Fase 1 – MVP desktop
