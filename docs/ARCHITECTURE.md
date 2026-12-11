@@ -30,6 +30,15 @@
 6. **Intestazione SPDX** in ogni file sorgente:
    `SPDX-License-Identifier: GPL-3.0-or-later`
 
+## Libreria canali
+
+- Le sorgenti sono **file locali e/o URL**, mescolabili. Ogni canale ricorda la sua sorgente.
+- La lista grafica è un **albero costruito al volo**, mai una copia dei file. Le varianti dello
+  stesso canale si raggruppano in un nodo; i gruppi si annidano usando i separatori; un nodo con
+  un solo figlio resta piatto.
+- L'albero è una vista: le playlist originali non vengono toccate finché non le modifichi
+  nell'editor.
+
 ## Limiti noti
 
 - libmpv non supporta DRM Widevine: i canali protetti non si riproducono.

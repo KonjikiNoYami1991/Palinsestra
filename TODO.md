@@ -39,6 +39,21 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Modifica in massa (gruppo, prefissi, header HTTP)
 - [ ] Ricerca e filtri
 
+## Sorgenti playlist
+- [ ] Ingresso da **file locali e/o link remoti**, mescolabili liberamente nella stessa libreria
+- [ ] Ogni sorgente ha: tipo (file/URL), nome, abilitata sì/no, priorità, intervallo di aggiornamento
+- [ ] File: rilettura quando cambiano su disco; URL: download con cache, ETag e fallback all'ultima copia valida
+- [ ] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
+
+## Lista canali "furba" (albero)
+- [ ] Niente doppioni in fila: le varianti dello stesso canale (stesso `tvg-id`, o nome normalizzato
+      come `Rai 1` / `Rai 1 HD` / `RAI 1 FHD`) diventano **un solo nodo** con le varianti come figli
+- [ ] Albero solo se necessario: un nodo con un solo figlio resta piatto
+- [ ] Gruppi gerarchici da separatori nei nomi dei gruppi (`Italia | Sport`, `Italia/Sport`) → `Italia › Sport`
+- [ ] Gruppi con lo stesso nome provenienti da sorgenti diverse vengono uniti
+- [ ] Variante preferita per canale (qualità, sorgente, priorità) + failover automatico alla successiva se lo stream cade
+- [ ] Regole di raggruppamento modificabili e un "separa" manuale per i falsi positivi
+
 ## Loghi
 - [ ] Priorità: `tvg-logo` → `<icon>` EPG → repository loghi
 - [ ] Cache su disco con scadenza
@@ -48,7 +63,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] `flutter create` in `app/` (desktop prima: Linux/Windows/macOS)
 - [ ] Player media_kit (libmpv): verificare build LGPL/GPL dei binari inclusi
 - [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API)
-- [ ] Playlist manager: sorgenti URL/file, aggiornamento programmato, preferiti
+- [ ] Playlist manager (vedi "Sorgenti playlist") e preferiti
 - [ ] Guida EPG a griglia
 - [ ] Temi chiaro/scuro, interfaccia per telecomando (Android TV)
 - [ ] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
