@@ -182,6 +182,17 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Guida EPG a griglia
 - [ ] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
 
+## Fire TV Stick e box TV
+- [ ] **Fire OS (Android)**: Fire TV Stick 4K Plus / 4K Max e precedenti. Stessa build Android TV, con:
+      navigazione solo D-pad (telecomando Fire TV: niente numeri, pochi tasti → menù rapido con tasto ☰),
+      niente servizi Google (no Play Services/Firebase), poca RAM (1–2 GB) e storage ridotto
+- [ ] Prestazioni su hardware modesto: liste virtualizzate, EPG su SQLite, decodifica MediaCodec, cache contenuta
+- [ ] Distribuzione: APK diretto (installazione da sorgenti sconosciute) e valutare Amazon Appstore (verificare compatibilità con GPL)
+- [ ] **Vega OS** (Linux, non Android): Fire TV Stick HD e 4K Select dal 2025–2026. Gli APK **non** funzionano,
+      il sideload è di fatto chiuso: serve un'app nativa Vega a parte (SDK da studiare). Valutare se e quando
+- [ ] Altri box: Android TV/Google TV generici, Nvidia Shield, Chromecast con Google TV, Mi Box
+- [ ] Test su emulatore Android TV e su almeno un dispositivo Fire OS reale
+
 ## Sidecar WorldLiveTV
 - [ ] Studiare `plugin.video.wltvhelper` (GPL-3.0-or-later): API dei "broadcaster"
 - [ ] Servizio Python locale: `plugin://…` → URL reale (HTTP su localhost)
