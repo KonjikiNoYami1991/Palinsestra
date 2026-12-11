@@ -64,6 +64,57 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
       (i canali nuovi si inseriscono vicino ai loro "vicini" originali, non in fondo a caso)
 - [ ] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
 
+## Menù Playlist
+- [ ] Elenco sorgenti con stato (ultimo aggiornamento, n. canali, errori), aggiungi/modifica/duplica/elimina
+- [ ] Aggiorna ora (singola o tutte), abilita/disabilita, riordina per priorità
+- [ ] Anteprima prima dell'import (canali, gruppi, EPG dichiarati) e diagnostica errori di rete/formato
+- [ ] Apri nell'editor, esporta, associa EPG
+
+## Credenziali delle playlist
+- [ ] Credenziali per sorgente: utente/password (HTTP Basic), token/header personalizzati, User-Agent
+- [ ] Salvate **solo** nel portachiavi del sistema (Keychain, Credential Manager, Secret Service, Keystore):
+      mai in chiaro su disco, nei log o nelle playlist esportate
+- [ ] Credenziali nell'URL (`user:pass@host`, parametri query): rilevate e mascherate nell'interfaccia
+- [ ] Gestione 401/403 con richiesta di nuove credenziali
+
+## Menù Impostazioni
+- [ ] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale
+- [ ] Player: decodifica hardware, buffer, qualità preferita, lingue audio/sottotitoli
+- [ ] EPG: sorgenti, frequenza di aggiornamento, giorni da conservare, fuso orario/offset
+- [ ] Registrazioni: cartella, formato, margini, spazio minimo libero
+- [ ] Rete: timeout, tentativi, proxy, User-Agent predefinito
+- [ ] Cache: dimensione e pulizia (loghi, EPG, playlist)
+- [ ] Backup/ripristino di impostazioni, sorgenti, preferiti e ordini personalizzati (credenziali escluse)
+
+## Player (robusto e completo, non scarno)
+- [ ] Riconnessione automatica con backoff + failover alla variante successiva del canale
+- [ ] Buffer configurabile, pausa e riavvolgimento del live (timeshift locale)
+- [ ] Tracce audio e sottotitoli (anche DVB/teletext se presenti), sincronizzazione A/V e sottotitoli
+- [ ] Rapporto d'aspetto, zoom/ritaglio, deinterlacciamento, normalizzazione volume
+- [ ] Decodifica hardware con fallback software automatico
+- [ ] Picture-in-picture, schermo intero, sempre in primo piano
+- [ ] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi)
+- [ ] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando
+- [ ] Scorciatoie da tastiera e telecomando configurabili; screenshot
+- [ ] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`)
+
+## Flussi multiqualità (HLS/DASH)
+- [ ] Modalità: automatica (ABR), qualità massima, qualità fissa, limite di risoluzione o di bitrate
+- [ ] Preferenze per tipo di rete (Wi-Fi/Ethernet vs mobile) e per singolo canale
+- [ ] Selettore qualità nel player, con le varianti reali del manifest (risoluzione, fps, bitrate, codec)
+- [ ] Preferenza codec (es. H.264 vs HEVC/AV1 secondo l'hardware) e lingua audio preferita
+- [ ] Stessa logica per le varianti di canale raggruppate nell'albero
+
+## Registrazioni (menù a parte, senza disturbare la visione)
+- [ ] Menù "Registrazioni" separato: in corso, programmate, completate, errori
+- [ ] Registrazione immediata del canale in visione o di qualsiasi altro, **anche di più canali insieme**
+- [ ] Motore separato dal player (copia del flusso senza ricodifica): la visione non rallenta
+- [ ] Programmazione dalla guida EPG, con margini prima/dopo; ricorrenze per titolo o fascia oraria
+- [ ] Controllo spazio libero, conflitti di banda/connessioni, ripresa dopo interruzioni dello stream
+- [ ] Qualità da registrare (ABR o fissa), formato TS/MKV, nomi file da EPG (canale, titolo, data)
+- [ ] Notifiche discrete (inizio/fine/errore) senza interrompere la visione
+- [ ] Nota legale: registrare solo dove consentito (uso personale secondo la legge locale)
+
 ## Loghi
 - [ ] Priorità: `tvg-logo` → `<icon>` EPG → repository loghi
 - [ ] Cache su disco con scadenza
