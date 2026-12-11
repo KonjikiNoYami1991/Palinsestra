@@ -38,6 +38,8 @@
   un solo figlio resta piatto.
 - **Ordine:** di default quello della playlist (gruppi e canali per prima apparizione); ogni altro
   ordinamento è una scelta esplicita dell'utente, stabile e persistente.
+- **Failover sicuro:** si passa solo tra varianti dello stesso canale (stesso `tvg-id` o
+  raggruppamento confermato). Mai su un canale diverso, nemmeno se ha un nome simile.
 - L'albero è una vista: le playlist originali non vengono toccate finché non le modifichi
   nell'editor.
 

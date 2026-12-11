@@ -51,8 +51,17 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Albero solo se necessario: un nodo con un solo figlio resta piatto
 - [ ] Gruppi gerarchici da separatori nei nomi dei gruppi (`Italia | Sport`, `Italia/Sport`) → `Italia › Sport`
 - [ ] Gruppi con lo stesso nome provenienti da sorgenti diverse vengono uniti
-- [ ] Variante preferita per canale (qualità, sorgente, priorità) + failover automatico alla successiva se lo stream cade
+- [ ] Variante preferita per canale (qualità, sorgente, priorità) + failover alla successiva (vedi "Failover sicuro")
 - [ ] Regole di raggruppamento modificabili e un "separa" manuale per i falsi positivi
+
+## Failover sicuro (mai su un canale diverso!)
+- [ ] Il failover passa **solo** tra varianti dello **stesso canale**: stesso `tvg-id`, oppure raggruppamento
+      confermato dall'utente. Le somiglianze solo "fuzzy" del nome non bastano
+- [ ] Mai confondere canali simili ma diversi: `+1`/timeshift, regionali (`Rai 3` vs `Rai 3 TGR …`),
+      versioni locali/estere, canali "HD" con palinsesto diverso
+- [ ] Se tutte le varianti cadono: si resta sul canale con un messaggio chiaro e nuovi tentativi, **mai zapping automatico**
+- [ ] Indicatore visibile della variante in uso e di quando è scattato il failover
+- [ ] Possibilità di escludere una variante dal failover
 
 ## Ordinamento (rispetta la playlist!)
 - [ ] Default: **ordine originale della playlist**, sia per i gruppi sia per i canali (ordine di prima apparizione).
@@ -63,6 +72,19 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Ordine personalizzato con trascinamento, salvato e stabile anche dopo l'aggiornamento della playlist
       (i canali nuovi si inseriscono vicino ai loro "vicini" originali, non in fondo a caso)
 - [ ] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
+
+## Preferiti
+- [ ] Preferiti per canale (il nodo, non la singola variante): sopravvivono agli aggiornamenti delle playlist
+- [ ] Più liste di preferiti (es. "Sport", "Notizie") con ordine personalizzato
+- [ ] Riconoscimento stabile del canale tra aggiornamenti: `tvg-id`, poi nome normalizzato + sorgente
+- [ ] Accesso rapido (tasto/telecomando) e preferiti mostrati in cima o in una sezione dedicata
+
+## Ricerca canali
+- [ ] Ricerca istantanea mentre scrivi, tollerante a maiuscole, accenti, spazi e refusi
+- [ ] Cerca in nome, `tvg-name`, gruppo, numero canale e (opzionale) programmi EPG in onda/futuri
+- [ ] Filtri: sorgente, gruppo, preferiti, solo canali con EPG, solo funzionanti
+- [ ] Risultati raggruppati come nell'albero (niente doppioni) e cronologia delle ricerche recenti
+- [ ] Digitazione del numero canale da telecomando/tastiera
 
 ## Menù Playlist
 - [ ] Elenco sorgenti con stato (ultimo aggiornamento, n. canali, errori), aggiungi/modifica/duplica/elimina
@@ -87,7 +109,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Backup/ripristino di impostazioni, sorgenti, preferiti e ordini personalizzati (credenziali escluse)
 
 ## Player (robusto e completo, non scarno)
-- [ ] Riconnessione automatica con backoff + failover alla variante successiva del canale
+- [ ] Riconnessione automatica con backoff + failover alla variante successiva **dello stesso canale** (vedi "Failover sicuro")
 - [ ] Buffer configurabile, pausa e riavvolgimento del live (timeshift locale)
 - [ ] Tracce audio e sottotitoli (anche DVB/teletext se presenti), sincronizzazione A/V e sottotitoli
 - [ ] Rapporto d'aspetto, zoom/ritaglio, deinterlacciamento, normalizzazione volume
