@@ -23,8 +23,12 @@
 3. **Due livelli.** Una vista semantica (canale, gruppo, logo, tvg-id) sopra
    una vista grezza sempre modificabile.
 4. **Streaming ovunque.** EPG anche da centinaia di MB senza caricarli in RAM.
-5. **Isolamento delle licenze.** Il codice derivato da `plugin.video.wltvhelper`
-   (GPL-3.0) vive solo nel sidecar, che comunica con l'app tramite IPC/HTTP locale.
+5. **Licenza unica.** Tutto il progetto è `GPL-3.0-or-later`, compatibile con
+   libmpv (GPL/LGPL) e con `plugin.video.wltvhelper` (GPL-3.0-or-later). Il sidecar
+   resta comunque un processo separato, per motivi tecnici (aggiornabile in modo
+   indipendente, e un crash non blocca il player).
+6. **Intestazione SPDX** in ogni file sorgente:
+   `SPDX-License-Identifier: GPL-3.0-or-later`
 
 ## Limiti noti
 
