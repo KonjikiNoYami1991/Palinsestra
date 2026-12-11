@@ -54,6 +54,16 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Variante preferita per canale (qualità, sorgente, priorità) + failover automatico alla successiva se lo stream cade
 - [ ] Regole di raggruppamento modificabili e un "separa" manuale per i falsi positivi
 
+## Ordinamento (rispetta la playlist!)
+- [ ] Default: **ordine originale della playlist**, sia per i gruppi sia per i canali (ordine di prima apparizione).
+      Mai riordinare in automatico, al contrario di molti player
+- [ ] Gruppi uniti da sorgenti diverse: posizione = priorità della sorgente, poi prima apparizione
+- [ ] Varianti di un canale: nell'ordine in cui compaiono, salvo una variante preferita scelta dall'utente
+- [ ] Ordinamenti alternativi **solo su richiesta**: alfabetico, per numero canale (`tvg-chno`), personalizzato
+- [ ] Ordine personalizzato con trascinamento, salvato e stabile anche dopo l'aggiornamento della playlist
+      (i canali nuovi si inseriscono vicino ai loro "vicini" originali, non in fondo a caso)
+- [ ] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
+
 ## Loghi
 - [ ] Priorità: `tvg-logo` → `<icon>` EPG → repository loghi
 - [ ] Cache su disco con scadenza
