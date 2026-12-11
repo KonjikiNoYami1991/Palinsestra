@@ -1,0 +1,31 @@
+# Palinsestra – istruzioni per Claude
+
+Lettore IPTV multi-OS (solo sorgenti legali): Flutter + libmpv, EPG XMLTV, editor M3U lossless,
+compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
+
+## Regole tassative
+- **Mai** il nome o cognome reale dell'utente in codice, commit, file o metadati.
+  Copyright: `Palinsestra contributors`. Autore dei commit: `Claude <noreply@anthropic.com>`.
+- Ogni file sorgente inizia con `SPDX-License-Identifier: GPL-3.0-or-later` (licenza del progetto).
+- Commenti e documentazione in italiano; identificatori in inglese.
+
+## Risparmio crediti (importante)
+- Setup: `tools/bootstrap.sh` (idempotente, non riscarica nulla se già presente).
+- Verifica: **solo** `tools/check.sh [pacchetto]`: format + analyze + test, output di una riga se va tutto bene.
+  Non lanciare `dart test` verboso, né comandi separati per format/analyze.
+- Leggi solo i file che servono (usa `grep`/`sed -n`); non rileggere `LICENSE` né file appena scritti.
+- Non usare subagent, ricerche web estese o screenshot se non richiesti.
+- Stato dei lavori: `TODO.md` (aggiornalo quando completi qualcosa). Non duplicare informazioni qui.
+
+## Struttura
+- `packages/m3u_core/`: parser M3U. Invarianti: `parse(bytes).toBytes() == bytes` (c'è un fuzz test);
+  modifiche chirurgiche (cambia solo il token toccato); attributi/direttive sconosciuti mai persi.
+- `packages/epg_core/`: XMLTV in streaming (xml/xml.gz) + SQLite. Da fare.
+- `app/`: Flutter (media_kit/libmpv). Da fare.
+- `sidecar/wltv_resolver/`: Python, risolve `plugin://plugin.video.wltvhelper/...` (le playlist
+  WorldLiveTV non hanno URL diretti). Processo separato.
+- Dettagli: `docs/ARCHITECTURE.md`.
+
+## Git
+- Branch `main`. Commit piccoli, messaggi in italiano.
+- `.gitattributes`: i file `.m3u`/`.m3u8` sono `-text` (le fixture devono restare identiche byte per byte).
