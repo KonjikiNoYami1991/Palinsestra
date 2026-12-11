@@ -185,12 +185,25 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Placeholder generato (iniziali + colore)
 
 ## App (Flutter)
-- [ ] `flutter create` in `app/` (desktop prima: Linux/Windows/macOS)
+- [ ] `flutter create` in `app/` (desktop prima: vedi "Desktop: Windows, macOS, Linux")
 - [ ] Player media_kit (libmpv): verificare build LGPL/GPL dei binari inclusi
 - [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API)
 - [ ] Playlist manager (vedi "Sorgenti playlist") e preferiti
 - [ ] Guida EPG a griglia
 - [ ] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
+
+## Desktop: Windows, macOS, Linux
+- [ ] **Windows** 10/11 x64 (poi ARM64): installer (MSIX o Inno Setup) + versione portable; decodifica D3D11VA/NVDEC
+- [ ] **macOS** 13+ universale (Apple Silicon e Intel): `.dmg`; decodifica VideoToolbox;
+      firma e notarizzazione richiedono l'account sviluppatore Apple (senza: avviso Gatekeeper da superare a mano)
+- [ ] **Linux** x64 (poi ARM64): AppImage e Flatpak (poi `.deb`); X11 e Wayland; decodifica VA-API/NVDEC
+- [ ] Associazione file `.m3u`/`.m3u8`, trascinamento di playlist nella finestra, apertura da riga di comando
+- [ ] Finestra: schermo intero, sempre in primo piano, mini-player, multi-monitor, posizione ricordata
+- [ ] Tasti multimediali della tastiera e integrazione con i controlli multimediali del sistema
+      (Windows SMTC, macOS Now Playing, Linux MPRIS)
+- [ ] Inibizione dello standby e dello screensaver durante la visione
+- [ ] Percorsi dati corretti per ogni OS (AppData, Application Support, XDG)
+- [ ] Build e test automatici per i tre sistemi nella CI
 
 ## Android TV e Google TV
 - [ ] Requisiti del launcher TV: categoria `LEANBACK_LAUNCHER`, banner 320×180, `leanback` e `touchscreen`
@@ -206,7 +219,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Requisiti per Google Play (se pubblicata): target SDK aggiornato, 64 bit, checklist qualità app TV
 - [ ] Test su emulatore Android TV e Google TV e su un dispositivo reale (es. Chromecast con Google TV)
 
-## Apple TV (tvOS) – se possibile
+## Apple TV (tvOS) – ⏸️ RIMANDATA (si rivaluta dopo l'MVP desktop + Android TV)
 - [ ] Flutter **non supporta ufficialmente tvOS**: valutare l'embedder comunitario `flutter-tvos` (fluttertv.dev),
       verificandone maturità, versione di Flutter supportata e plugin disponibili
 - [ ] Player: libmpv su tvOS tramite MPVKit (build LGPL disponibile, tvOS 17+); verificare stabilità
