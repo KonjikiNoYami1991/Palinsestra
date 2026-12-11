@@ -113,12 +113,24 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Buffer configurabile, pausa e riavvolgimento del live (timeshift locale)
 - [ ] Tracce audio e sottotitoli (anche DVB/teletext se presenti), sincronizzazione A/V e sottotitoli
 - [ ] Rapporto d'aspetto, zoom/ritaglio, deinterlacciamento, normalizzazione volume
-- [ ] Decodifica hardware con fallback software automatico
 - [ ] Picture-in-picture, schermo intero, sempre in primo piano
 - [ ] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi)
 - [ ] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando
 - [ ] Scorciatoie da tastiera e telecomando configurabili; screenshot
 - [ ] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`)
+
+## Accelerazione hardware automatica
+- [ ] Rilevamento automatico del decoder hardware disponibile (mpv `hwdec=auto-safe`):
+      NVDEC/D3D11VA (Windows), VideoToolbox (macOS/iOS), VA-API (Linux), MediaCodec (Android)
+- [ ] Fallback software immediato e silenzioso se il decoder hardware fallisce, per singolo codec
+- [ ] Indicatore nel riquadro statistiche (hardware/software) e override manuale nelle impostazioni
+
+## Telecomando e scorciatoie
+- [ ] Navigazione completa con frecce/OK/Indietro (Android TV, telecomandi IR/MCE, HDMI-CEC tramite la TV)
+- [ ] Tasti multimediali, numeri canale, CH+/CH−, Info, Guida, Rosso/Verde/Giallo/Blu, gamepad
+- [ ] Scorciatoie da tastiera per tutto (zapping, volume, audio, sottotitoli, qualità, registra, preferiti, cerca)
+- [ ] Mappatura personalizzabile con rilevamento dei conflitti e ripristino predefiniti
+- [ ] Riepilogo scorciatoie richiamabile (tasto `?`)
 
 ## Flussi multiqualità (HLS/DASH)
 - [ ] Modalità: automatica (ABR), qualità massima, qualità fissa, limite di risoluzione o di bitrate
@@ -133,9 +145,29 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Motore separato dal player (copia del flusso senza ricodifica): la visione non rallenta
 - [ ] Programmazione dalla guida EPG, con margini prima/dopo; ricorrenze per titolo o fascia oraria
 - [ ] Controllo spazio libero, conflitti di banda/connessioni, ripresa dopo interruzioni dello stream
-- [ ] Qualità da registrare (ABR o fissa), formato TS/MKV, nomi file da EPG (canale, titolo, data)
+- [ ] Qualità da registrare (ABR o fissa), formato TS/MKV
+- [ ] **Nomi file dall'EPG** se disponibile (titolo, episodio, canale, data/ora), altrimenti canale + data/ora;
+      modello personalizzabile (es. `{titolo} - {canale} - {data}`)
+- [ ] Nomi **sempre validi per Windows** (anche su Linux/macOS, per NAS e condivisioni): niente `< > : " / \ | ? *`
+      e caratteri di controllo, niente punto/spazio finale, niente nomi riservati (`CON`, `PRN`, `AUX`, `NUL`,
+      `COM1`–`COM9`, `LPT1`–`LPT9`), limite di lunghezza del percorso, numerazione se il file esiste già
 - [ ] Notifiche discrete (inizio/fine/errore) senza interrompere la visione
 - [ ] Nota legale: registrare solo dove consentito (uso personale secondo la legge locale)
+
+## Interfaccia
+- [ ] **Tema scuro** come predefinito (più tema chiaro), colori d'accento personalizzabili
+- [ ] Moderna e bella, ma **leggera**: avvio rapido, scorrimento fluido anche con decine di migliaia di canali
+- [ ] **Non invasiva**: durante la visione nessun popup; overlay che spariscono da soli; notifiche discrete
+- [ ] Animazioni brevi e disattivabili; contrasti e dimensioni leggibili anche dal divano (modalità TV)
+- [ ] Layout adattivo: desktop, tablet, telefono, TV
+
+## Contenuti DRM (da studiare)
+- [ ] Ricerca: come riprodurre **legittimamente** flussi protetti (Widevine, PlayReady, ClearKey)
+- [ ] Android: valutare il player di sistema Media3/ExoPlayer (supporto Widevine nativo tramite MediaDrm)
+      come motore alternativo per i soli canali DRM
+- [ ] Desktop: valutare le opzioni lecite (es. ClearKey; CDM disponibili tramite componenti di sistema)
+- [ ] Scelta automatica del motore per canale: libmpv per i flussi in chiaro, motore DRM solo dove serve
+- [ ] Vincolo: solo riproduzione autorizzata, **nessun aggiramento delle protezioni**
 
 ## Loghi
 - [ ] Priorità: `tvg-logo` → `<icon>` EPG → repository loghi
@@ -148,7 +180,6 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API)
 - [ ] Playlist manager (vedi "Sorgenti playlist") e preferiti
 - [ ] Guida EPG a griglia
-- [ ] Temi chiaro/scuro, interfaccia per telecomando (Android TV)
 - [ ] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
 
 ## Sidecar WorldLiveTV
@@ -158,4 +189,4 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Gestione errori/timeout: un crash del sidecar non blocca il player
 
 ## Limiti noti
-- libmpv non gestisce DRM Widevine: canali protetti non riproducibili.
+- libmpv non gestisce DRM Widevine: per i canali protetti vedi "Contenuti DRM (da studiare)".
