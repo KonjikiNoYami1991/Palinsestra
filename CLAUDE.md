@@ -8,6 +8,7 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
   Copyright: `Palinsestra contributors`. Autore dei commit: `Claude <noreply@anthropic.com>`.
 - Ogni file sorgente inizia con `SPDX-License-Identifier: GPL-3.0-or-later` (licenza del progetto).
 - Commenti e documentazione in italiano; identificatori in inglese.
+- Programma originale: da Televizo/TiviMate/Hypnotix solo idee di UX, mai codice, grafica, nomi o layout copiati.
 
 ## Risparmio crediti (importante)
 - Setup: `tools/bootstrap.sh` (idempotente, non riscarica nulla se già presente).
