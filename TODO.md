@@ -3,6 +3,16 @@
 Elenco operativo e dettagliato. La visione per fasi è in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 
+## Ispirazione (solo ispirazione!)
+Palinsestra è un programma **originale**. Da Televizo, TiviMate e Hypnotix si studiano solo le **idee** di
+esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
+- [ ] Analisi comparativa: punti di forza e difetti di ciascuno (guida EPG, zapping, gestione playlist,
+      registrazioni, impostazioni, navigazione col telecomando)
+- [ ] Per ogni idea adottata: soluzione **nostra** e, dove possibile, migliore
+- [ ] Vietato copiare: codice, icone, grafica, loghi, nomi, testi, combinazioni di colori, layout identici.
+      (Hypnotix è GPL ma non lo usiamo comunque: il codice è nostro; TiviMate e Televizo sono proprietari)
+- [ ] Identità visiva propria: logo, palette, tipografia e animazioni di Palinsestra
+
 ## Infrastruttura
 - [x] Repo, README, licenza GPL-3.0-or-later
 - [x] `tools/bootstrap.sh` (Dart SDK + dipendenze) e `tools/check.sh` (format + analyze + test a output minimo)
@@ -195,6 +205,16 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Picture-in-picture nativo di Android TV
 - [ ] Requisiti per Google Play (se pubblicata): target SDK aggiornato, 64 bit, checklist qualità app TV
 - [ ] Test su emulatore Android TV e Google TV e su un dispositivo reale (es. Chromecast con Google TV)
+
+## Apple TV (tvOS) – se possibile
+- [ ] Flutter **non supporta ufficialmente tvOS**: valutare l'embedder comunitario `flutter-tvos` (fluttertv.dev),
+      verificandone maturità, versione di Flutter supportata e plugin disponibili
+- [ ] Player: libmpv su tvOS tramite MPVKit (build LGPL disponibile, tvOS 17+); verificare stabilità
+- [ ] Interfaccia per il telecomando Siri Remote (touch/clickpad, gesti, tasto Menu/Indietro), Top Shelf
+- [ ] Distribuzione: l'App Store (e TestFlight) è in conflitto con la GPL → installazione personale tramite Xcode
+      (account gratuito: profilo di 7 giorni; account sviluppatore a pagamento: 1 anno)
+- [ ] Alternativa se Flutter su tvOS è troppo fragile: app nativa SwiftUI minimale che riusa la logica condivisa
+- [ ] Decisione "fare / rimandare" dopo l'MVP Android TV
 
 ## Fire TV Stick e box TV
 - [ ] **Fire OS (Android)**: Fire TV Stick 4K Plus / 4K Max e precedenti. Stessa build Android TV, con:
