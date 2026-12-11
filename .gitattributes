@@ -1,0 +1,6 @@
+* text=auto eol=lf
+# Le playlist di test devono restare identiche byte per byte (BOM, CRLF…)
+*.m3u  -text
+*.m3u8 -text
+*.xml.gz binary
+*.png  binary
