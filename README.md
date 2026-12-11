@@ -41,4 +41,11 @@ Palinsestra è **solo un lettore**: non include, non distribuisce e non promuove
 
 ## 📄 Licenza
 
-Da definire. Fino ad allora: tutti i diritti riservati.
+Copyright (C) 2026 Palinsestra contributors
+
+Palinsestra è software libero: puoi ridistribuirlo e/o modificarlo secondo i termini della
+**GNU General Public License** pubblicata dalla Free Software Foundation, versione 3 della
+licenza o (a tua scelta) qualsiasi versione successiva (`GPL-3.0-or-later`).
+
+Palinsestra è distribuito nella speranza che sia utile, ma **SENZA ALCUNA GARANZIA**.
+Testo completo in [`LICENSE`](LICENSE).

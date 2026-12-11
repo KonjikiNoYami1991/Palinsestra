@@ -2,7 +2,7 @@
 
 ## Fase 0 – Fondamenta
 - [x] Repository e struttura
-- [ ] Scelta della licenza
+- [x] Scelta della licenza (GPL-3.0-or-later)
 - [ ] `m3u_core`: parser lossless e test di round-trip
 - [ ] `epg_core`: lettore streaming XMLTV (xml / xml.gz) e SQLite
 
