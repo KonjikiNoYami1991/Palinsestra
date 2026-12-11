@@ -36,6 +36,8 @@
 - La lista grafica è un **albero costruito al volo**, mai una copia dei file. Le varianti dello
   stesso canale si raggruppano in un nodo; i gruppi si annidano usando i separatori; un nodo con
   un solo figlio resta piatto.
+- **Ordine:** di default quello della playlist (gruppi e canali per prima apparizione); ogni altro
+  ordinamento è una scelta esplicita dell'utente, stabile e persistente.
 - L'albero è una vista: le playlist originali non vengono toccate finché non le modifichi
   nell'editor.
 
