@@ -16,7 +16,9 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
   Non lanciare `dart test` verboso, né comandi separati per format/analyze.
 - Leggi solo i file che servono (usa `grep`/`sed -n`); non rileggere `LICENSE` né file appena scritti.
 - Non usare subagent, ricerche web estese o screenshot se non richiesti.
-- Stato dei lavori: `TODO.md` (aggiornalo quando completi qualcosa). Non duplicare informazioni qui.
+- Contesto e decisioni: `docs/MASTER.md` (comando `/avvio [argomento]`). Stato dei lavori: `TODO.md`
+  (aggiornali quando completi qualcosa). Non duplicare informazioni qui.
+- Se l'utente dice "segna" o "no codice": aggiorna solo TODO/documentazione, senza scrivere codice.
 
 ## Struttura
 - `packages/m3u_core/`: parser M3U. Invarianti: `parse(bytes).toBytes() == bytes` (c'è un fuzz test);

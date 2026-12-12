@@ -1,0 +1,78 @@
+# MASTER – punto di partenza per ogni nuova sessione
+
+Documento di passaggio di consegne: **cosa è stato deciso, a che punto siamo, come si lavora, cosa fare dopo**.
+Va letto all'inizio di una sessione (oppure lancia il comando `/avvio`). Aggiornalo a fine sessione
+se cambia qualcosa di importante. I dettagli operativi stanno in [`TODO.md`](../TODO.md).
+
+## 1. Il progetto in breve
+Palinsestra è un lettore IPTV **originale**, multipiattaforma, solo per sorgenti legali: player completo (libmpv),
+guida EPG XMLTV, editor di playlist senza perdite, lista canali ad albero, registrazioni, server facoltativo
+per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
+
+## 2. Stato attuale (12/12/2026)
+- ✅ Repository `KonjikiNoYami1991/Palinsestra` (privato), branch `main`, README italiano + inglese.
+- ✅ Licenza **GPL-3.0-or-later**, copyright "Palinsestra contributors".
+- ✅ `packages/m3u_core`: parser M3U senza perdite, 23 test (incluso fuzz su 3000 documenti), tutti verdi.
+- ✅ `tools/bootstrap.sh` e `tools/check.sh`.
+- ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci), `docs/ANALISI_PLAYER.md` con l'analisi
+  di TiviMate, Televizo e Hypnotix.
+- ⏳ Nient'altro è implementato: `epg_core`, `app/`, `server/`, `sidecar/` sono cartelle vuote.
+
+## 3. Decisioni prese (non rimetterle in discussione senza motivo)
+| Tema | Decisione | Perché |
+|---|---|---|
+| Interfaccia | **Flutter** | Un solo codice per desktop, Android/TV, iOS |
+| Player | **libmpv** tramite media_kit | Il motore più capace; HW decoding ovunque |
+| Linguaggio logica | **Dart**, pacchetti in `packages/` | Riusati da app **e** server |
+| Server | Dart, headless, Docker/LXC, **facoltativo** | Gira su Proxmox o NAS; le app funzionano anche senza |
+| WorldLiveTV | **Sidecar Python separato** che risolve `plugin://` | Le loro playlist non hanno URL diretti |
+| Licenza | GPL-3.0-or-later | Coerente con libmpv e wltvhelper (GPL) |
+| Editor | Round-trip byte per byte, modifiche chirurgiche | "Furbo, robusto, resistente alle novità" |
+| Ordine | Sempre quello della playlist; altri solo su richiesta | Molti player lo stravolgono |
+| Failover | Solo tra varianti **dello stesso canale** | Mai finire su un canale diverso |
+| Priorità piattaforme | Desktop → Android/Android TV/Fire OS → iOS | Apple TV **rimandata**; Vega OS da valutare |
+| DRM | Da studiare, **mai aggirare** le protezioni | Legalità |
+| Ispirazione | TiviMate, Televizo, Hypnotix, OpenATV: **solo idee** | Il programma deve essere originale |
+
+## 4. Regole fisse
+- **Mai** il nome o cognome reale dell'utente in codice, commit, file o metadati.
+- Autore dei commit: `Claude <noreply@anthropic.com>`; messaggi in italiano; trailer di co-autore.
+- Ogni file sorgente: `SPDX-License-Identifier: GPL-3.0-or-later`.
+- Commenti/documentazione in italiano, identificatori in inglese.
+- Dopo ogni commit si fa il push su `main` (un controllo automatico dell'ambiente lo richiede).
+
+## 5. Come lavora l'utente (preferenze di metodo)
+- Spesso chiede **prima di annotare e poi di programmare**: se dice "segna" o "no codice", si aggiorna
+  solo `TODO.md`/documentazione, **senza** scrivere codice.
+- Vuole fonti per le informazioni verificate sul web e la segnalazione di ciò che è incerto.
+- Risparmio crediti: una sessione per argomento, output brevi, niente esplorazioni inutili.
+
+## 6. Ambiente e strumenti
+- Ambiente cloud **"palinsestra"**: lo script di avvio installa Dart in `/opt/dart-sdk` e scarica le dipendenze.
+  Se Dart manca: `tools/bootstrap.sh`.
+- Verifica: **solo** `tools/check.sh [pacchetto]` (formato + analisi + test, una riga se tutto ok).
+- Flutter non è ancora installato: aggiungerlo a `bootstrap.sh` (e allo script dell'ambiente) quando nasce `app/`.
+
+## 7. Prossimi passi consigliati (in ordine)
+1. **`epg_core`**: lettore XMLTV in streaming (`.xml`/`.xml.gz`, gzip riconosciuto dai magic byte) + SQLite.
+2. **CI GitHub Actions** con `tools/check.sh`.
+3. **Modello della libreria canali** (pacchetto condiviso): sorgenti miste, albero, varianti, ordine, failover.
+4. **`app/` desktop**: scheletro Flutter + player media_kit + lista canali + barra info.
+5. Poi: editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).
+
+## 8. Mappa dei documenti
+| File | A cosa serve |
+|---|---|
+| `CLAUDE.md` | Regole brevi caricate automaticamente a ogni turno |
+| `docs/MASTER.md` | Questo documento: contesto e decisioni |
+| `TODO.md` | Elenco operativo completo, per area |
+| `docs/ARCHITECTURE.md` | Schema dei componenti e principi tecnici |
+| `docs/ROADMAP.md` | Fasi del progetto |
+| `docs/ANALISI_PLAYER.md` | Analisi dei player esistenti (solo ispirazione) |
+
+## 9. Prompt per iniziare una nuova sessione
+Da copiare come primo messaggio (oppure basta scrivere `/avvio`):
+
+> Lavoriamo su Palinsestra. Leggi `docs/MASTER.md` e le voci aperte di `TODO.md` che riguardano
+> **[ARGOMENTO]**. Riassumimi in poche righe lo stato e proponimi un piano breve. Non scrivere codice
+> finché non te lo dico.

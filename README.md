@@ -75,7 +75,7 @@ registrazioni e un server facoltativo per l'homelab.
 | `server/` | Server facoltativo per homelab |
 | `sidecar/wltv_resolver/` | Risolutore dei link `plugin://` di WorldLiveTV |
 | `tools/` | `bootstrap.sh` (installa Dart) e `check.sh` (formato, analisi e test) |
-| `docs/` | [Architettura](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [analisi di altri player](docs/ANALISI_PLAYER.md) |
+| `docs/` | [Architettura](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [analisi di altri player](docs/ANALISI_PLAYER.md), [master per nuove sessioni](docs/MASTER.md) |
 
 ## 🛠️ Sviluppo
 
