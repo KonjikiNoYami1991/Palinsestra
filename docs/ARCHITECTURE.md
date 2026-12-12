@@ -13,6 +13,12 @@
                         + SQLite               (processo separato, GPL)
 ```
 
+## Server (facoltativo)
+
+`server/` (Dart, headless) riusa `m3u_core` ed `epg_core`: libreria centralizzata, proxy degli stream,
+registrazioni 24/7, sincronizzazione tra dispositivi, sidecar WorldLiveTV. Gira su Proxmox (LXC/VM)
+o NAS con Docker. I client funzionano anche senza server.
+
 ## Principi
 
 1. **Round-trip senza perdite.** Il modello M3U conserva *tutto* quello che non
