@@ -180,6 +180,22 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Riaggancio alla finestra principale con un clic; posizione e schermo ricordati
 - [ ] Limiti di risorse condivisi con il multiview (decoder, banda, connessioni)
 
+## Timer di spegnimento
+- [ ] Durate rapide (15/30/60/90 min, personalizzata) e **"a fine programma"** usando l'EPG
+- [ ] Avviso prima dello scadere con "Rimanda" / "Annulla"; volume che si abbassa gradualmente
+- [ ] Azione finale configurabile: ferma riproduzione, chiudi app, sospensione del PC/dispositivo
+- [ ] Opzionale "Stai ancora guardando?" dopo X ore di inattività
+- [ ] Non interrompe mai le registrazioni in corso
+
+## Controllo parentale
+- [ ] PIN (salvato solo come hash, mai in chiaro) per sbloccare canali, gruppi o sorgenti bloccati
+- [ ] Blocco per classificazione EPG (`<rating>` XMLTV) quando disponibile, e per fascia oraria
+- [ ] Nascondere automaticamente i gruppi per adulti (parole chiave configurabili), non solo bloccarli
+- [ ] Sblocco temporaneo (es. 1 ora o fino alla chiusura), poi blocco automatico
+- [ ] Profili (es. "Bambini") con lista canali e impostazioni ridotte
+- [ ] Impostazioni e modifiche alle playlist protette dal PIN; recupero del PIN previsto
+- [ ] Applicato ovunque: lista, guida, ricerca, multiview, registrazioni e promemoria
+
 ## Controlli desktop: mouse, trackpad, telecomando PC
 - [ ] Mouse: clic per selezionare, doppio clic schermo intero, rotella per volume (o zapping, configurabile),
       tasto centrale = muto, clic destro = menù contestuale (preferiti, registra, info, qualità, varianti)
