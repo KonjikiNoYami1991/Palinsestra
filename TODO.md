@@ -14,7 +14,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Identità visiva propria: logo, palette, tipografia e animazioni di Palinsestra
 
 ## Infrastruttura
-- [x] Repo, README, licenza GPL-3.0-or-later
+- [x] Repo, README (italiano e inglese), licenza GPL-3.0-or-later
 - [x] `tools/bootstrap.sh` (Dart SDK + dipendenze) e `tools/check.sh` (format + analyze + test a output minimo)
 - [ ] CI GitHub Actions: `tools/check.sh` su push/PR (solo pacchetti modificati)
 - [ ] Aggiungere Flutter SDK a `bootstrap.sh` quando nasce `app/`

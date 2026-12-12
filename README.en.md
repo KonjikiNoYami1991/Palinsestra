@@ -1,0 +1,103 @@
+<div align="center">
+
+# 📺 Palinsestra
+
+**The director of your channels.**
+
+Cross-platform IPTV player for **legal** playlists: full-featured player, EPG guide, smart editor,
+recordings and an optional homelab server.
+
+[🇮🇹 Italiano](README.md) · 🇬🇧 English
+
+</div>
+
+---
+
+> ⚠️ **Status:** early stage. The first package (`m3u_core`, the playlist parser) is ready;
+> the app is not usable yet. Progress is tracked in [`TODO.md`](TODO.md) (in Italian).
+
+*The name is a play on the Italian word* palinsesto *(TV schedule).*
+
+## ✨ What it will do
+
+**🎬 Robust, full-featured player** (libmpv)
+- HLS, DASH, MPEG-TS; automatic hardware acceleration with software fallback
+- Live pause and rewind, catch-up, audio tracks, subtitles, teletext
+- Preferences for multi-quality streams (auto, highest, fixed, limits per Wi-Fi/mobile network)
+- Automatic reconnection and **safe failover**: it only switches to another variant **of the same channel**, never to a different one
+- Multiview, picture-in-picture, detachable windows for multi-monitor setups, each with its own controls and zapping
+- Semi-transparent info bar on channel change and a guide with live video in a corner
+
+**🗂️ Playlists and channels**
+- **File and/or URL** sources, freely mixed, with credentials kept in the system keychain
+- **Smart tree** list: no duplicates, variants of the same channel grouped in one node, nested groups
+- **Playlist order always respected**; other sort orders only when you choose them
+- Favorites, instant typo-tolerant search, parental control with PIN and profiles
+
+**✏️ Smart, robust editor**
+- Rewrites playlists **without losing a single byte** and only touches what you change
+- Tolerates malformed files and unknown attributes (future-proof against provider changes)
+- Automatic and manual EPG matching, validator, undo/redo, Kodi export
+
+**📅 EPG guide**
+- XMLTV `.xml` and `.xml.gz` parsed as a stream, even huge files; multiple sources with priorities
+- Logos from playlist, guide or repositories, with caching
+- Program reminders and an "end of program" sleep timer
+
+**⏺️ Recordings**
+- Several channels at once without disturbing playback; scheduling from the guide
+- File names taken from the EPG and always valid on Windows too
+- Detailed panel with the **health of the recorded stream** and ▶ ⏸ ⏹ buttons
+
+**🖥️ Palinsestra Server (optional)**
+- For Proxmox (LXC/VM) or Docker on a NAS: shared library, stream proxy, 24/7 recordings
+- Sync of favorites, custom orders and settings across all devices
+- Clean playlist and guide output usable by other players too
+
+**🧩 WorldLiveTV / Kodi compatibility**: `plugin://` links resolved by a separate component.
+
+## 💻 Platforms
+
+| Platform | Status |
+|---|---|
+| Windows · macOS · Linux | First release target (mouse, trackpad, keyboard and PC remotes) |
+| Android · Android TV · Google TV | Planned (gestures on mobile, remote on TV, automatic 50/60 Hz) |
+| Fire TV Stick (Fire OS) | Planned (same Android app) |
+| Fire TV on Vega OS | Under evaluation (cannot run Android apps) |
+| iOS | Planned, distribution to be evaluated |
+| Apple TV | Postponed |
+
+## 🏗️ Layout
+
+| Path | Contents |
+|---|---|
+| `app/` | Flutter application (UI and player via media_kit/libmpv) |
+| `packages/m3u_core/` | Lossless M3U parser/serializer ✅ |
+| `packages/epg_core/` | Streaming XMLTV reader (xml / xml.gz) and indexing |
+| `server/` | Optional homelab server |
+| `sidecar/wltv_resolver/` | Resolver for WorldLiveTV `plugin://` links |
+| `tools/` | `bootstrap.sh` (installs Dart) and `check.sh` (format, analysis and tests) |
+| `docs/` | Architecture, roadmap and analysis of other players (in Italian) |
+
+## 🛠️ Development
+
+```bash
+tools/bootstrap.sh   # installs the Dart SDK if missing and fetches dependencies
+tools/check.sh       # format + analysis + tests for all packages
+```
+
+## ⚖️ Legal use
+
+Palinsestra is **only a player**: it does not include, distribute or promote any content.
+Use it only with sources you are entitled to watch. It does not circumvent DRM protections.
+
+## 📄 License
+
+Copyright (C) 2026 Palinsestra contributors
+
+Palinsestra is free software: you can redistribute it and/or modify it under the terms of the
+**GNU General Public License** as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version (`GPL-3.0-or-later`).
+
+Palinsestra is distributed in the hope that it will be useful, but **WITHOUT ANY WARRANTY**.
+Full text in [`LICENSE`](LICENSE).
