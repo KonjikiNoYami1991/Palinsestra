@@ -142,6 +142,44 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Mappatura personalizzabile con rilevamento dei conflitti e ripristino predefiniti
 - [ ] Riepilogo scorciatoie richiamabile (tasto `?`)
 
+## Multiview
+- [ ] Più canali contemporaneamente: layout 2 (affiancati), 3, 4 (griglia 2×2), 1 grande + piccoli
+- [ ] Audio su un solo riquadro alla volta (quello selezionato), cambio con clic/tasto/tocco
+- [ ] Ingrandire un riquadro a schermo intero e tornare alla griglia; zapping indipendente per riquadro
+- [ ] Limiti rispettati e segnalati: decoder hardware disponibili, banda, connessioni massime del provider
+      (qualità ridotta automatica nei riquadri piccoli)
+- [ ] Failover sicuro valido anche per ogni riquadro; configurazioni di multiview salvabili
+
+## Promemoria dei programmi
+- [ ] Promemoria dalla guida EPG su un programma (anche ricorrente per titolo)
+- [ ] Notifica discreta prima dell'inizio (anticipo configurabile) con azioni: "Guarda", "Registra", "Ignora"
+- [ ] Opzione di passaggio automatico al canale all'inizio del programma (solo se scelto dall'utente)
+- [ ] Elenco promemoria gestibile; conflitti con registrazioni e altri promemoria segnalati
+- [ ] Promemoria aggiornati se l'EPG sposta l'orario del programma
+
+## Guida con anteprima e barra info (ispirazione: OpenATV/enigma2)
+- [ ] **Guida con il canale in un riquadro** (picture-in-guide): il video continua in un angolo mentre
+      si sfoglia la guida o la lista canali
+- [ ] **Barra info al cambio canale**: rettangolo semitrasparente in basso con numero e nome canale, logo,
+      programma in corso (titolo, orario, barra di avanzamento), programma successivo, qualità/audio/sottotitoli
+- [ ] La barra sparisce da sola dopo pochi secondi (tempo configurabile); tasto Info per richiamarla ed espanderla
+- [ ] Anteprima del canale selezionato nella lista prima di confermare lo zapping (opzionale)
+
+## Registrazioni: pannello dettagliato (desktop)
+- [ ] Nella scheda Registrazioni, **elenco dettagliato delle registrazioni in corso**: canale, programma corrente
+      dall'EPG, inizio/fine previsti, durata registrata, dimensione del file, spazio residuo stimato
+- [ ] **Salute del flusso registrato fin lì**: bitrate attuale e medio, interruzioni e riconnessioni,
+      segmenti persi, errori di continuità, linea temporale con i "buchi" evidenziati, stato a colori (ok/attenzione/errore)
+- [ ] Tasti per ogni registrazione: **▶ guarda** (anche mentre registra), **⏸ pausa**, **⏹ stop**
+- [ ] Le registrazioni continuano anche chiudendo il pannello o la finestra principale
+
+## Finestre staccabili (desktop, multi-schermo)
+- [ ] **Staccare un canale in una finestra separata**, spostabile su un altro schermo
+- [ ] Ogni finestra staccata ha i suoi **controlli dello stream** (volume, audio, sottotitoli, qualità, schermo intero)
+      e un modo per fare **zapping** (lista canali compatta, CH+/CH−, ricerca rapida)
+- [ ] Riaggancio alla finestra principale con un clic; posizione e schermo ricordati
+- [ ] Limiti di risorse condivisi con il multiview (decoder, banda, connessioni)
+
 ## Controlli desktop: mouse, trackpad, telecomando PC
 - [ ] Mouse: clic per selezionare, doppio clic schermo intero, rotella per volume (o zapping, configurabile),
       tasto centrale = muto, clic destro = menù contestuale (preferiti, registra, info, qualità, varianti)
