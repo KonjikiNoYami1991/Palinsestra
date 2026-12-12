@@ -313,6 +313,52 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Altri box (vedi anche "Android TV e Google TV"): Nvidia Shield, Chromecast con Google TV, Mi Box, TV con Google TV integrato
 - [ ] Test su emulatore Android TV e su almeno un dispositivo Fire OS reale
 
+## 🖥️ Palinsestra Server (homelab) ✨
+Componente **facoltativo** e senza interfaccia grafica: le app funzionano anche da sole, ma con il server
+condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con Docker.
+
+**Installazione e gestione**
+- [ ] Immagine Docker (x64 e ARM64) + guida per container LXC su Proxmox; pacchetto per NAS con Docker
+- [ ] Interfaccia web di amministrazione (responsive): sorgenti, EPG, editor, registrazioni, utenti, stato
+- [ ] Aggiornamenti semplici, backup/ripristino della configurazione, log consultabili
+- [ ] Linguaggio: Dart, per **riusare** `m3u_core` ed `epg_core` (stesso codice di client e server)
+
+**Libreria centralizzata**
+- [ ] Sorgenti (file e link), credenziali (custodite **solo** sul server), EPG scaricata e indicizzata una volta sola
+- [ ] Cache loghi condivisa; albero canali, varianti, ordini e abbinamenti EPG calcolati sul server
+- [ ] Sidecar WorldLiveTV sul server: i link `plugin://` funzionano anche su TV e telefoni senza Python
+
+**Uscite verso qualsiasi client**
+- [ ] Playlist M3U "pulita" e XMLTV unificata generate dal server (anche per Kodi, VLC e altri player)
+- [ ] **Proxy/relay degli stream**: una sola connessione verso la sorgente condivisa tra più client
+      (rispetta i limiti di connessione), failover sicuro lato server, remux senza ricodifica
+- [ ] Transcodifica opzionale con accelerazione hardware (es. VA-API sulla iGPU del mini PC) per client lenti
+      o connessioni remote
+- [ ] Emulazione di sintonizzatore HDHomeRun per usare i canali in Plex/Jellyfin/Emby (da valutare)
+
+**Registrazioni 24/7**
+- [ ] Registrazioni eseguite dal server direttamente sul NAS, anche con tutti i client spenti
+- [ ] Il pannello registrazioni dei client (salute del flusso, ▶ ⏸ ⏹) si collega al server
+- [ ] Libreria delle registrazioni riproducibile da ogni dispositivo, con ripresa dal punto di interruzione
+
+**Sincronizzazione tra dispositivi**
+- [ ] Preferiti, ordini personalizzati, promemoria, cronologia, impostazioni e posizione di visione condivisi
+- [ ] Utenti e profili (anche "Bambini") con controllo parentale applicato dal server
+- [ ] Funzionamento offline del client con riallineamento quando il server torna disponibile
+
+**Rete e sicurezza**
+- [ ] Rilevamento automatico in LAN (mDNS/Zeroconf) e abbinamento con codice o QR
+- [ ] Autenticazione con token, HTTPS, accesso solo LAN di default
+- [ ] Accesso da fuori casa consigliato tramite VPN (WireGuard/Tailscale), **non** esponendo il server su Internet
+- [ ] Limiti per client (banda, stream simultanei), registro degli accessi
+
+**Monitoraggio**
+- [ ] Cruscotto: stream attivi, client collegati, registrazioni, uso CPU/GPU/disco/banda, salute delle sorgenti
+- [ ] Notifiche (sorgente morta, disco quasi pieno, registrazione fallita)
+- [ ] Metriche esportabili (es. Prometheus) per chi ha già un sistema di monitoraggio
+
+**Ispirazione (solo idee)**: TVHeadend, Threadfin/xTeVe, Dispatcharr, Jellyfin Live TV.
+
 ## Sidecar WorldLiveTV
 - [ ] Studiare `plugin.video.wltvhelper` (GPL-3.0-or-later): API dei "broadcaster"
 - [ ] Servizio Python locale: `plugin://…` → URL reale (HTTP su localhost)

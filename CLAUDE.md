@@ -23,6 +23,7 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
   modifiche chirurgiche (cambia solo il token toccato); attributi/direttive sconosciuti mai persi.
 - `packages/epg_core/`: XMLTV in streaming (xml/xml.gz) + SQLite. Da fare.
 - `app/`: Flutter (media_kit/libmpv). Da fare.
+- `server/`: server facoltativo (Dart, Docker/LXC) che riusa i pacchetti. Da fare.
 - `sidecar/wltv_resolver/`: Python, risolve `plugin://plugin.video.wltvhelper/...` (le playlist
   WorldLiveTV non hanno URL diretti). Processo separato.
 - Dettagli: `docs/ARCHITECTURE.md`.

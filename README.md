@@ -29,6 +29,7 @@ Lettore IPTV multipiattaforma per playlist **legali**, con player integrato, gui
 | `app/` | Applicazione Flutter (UI e player tramite media_kit/libmpv) |
 | `packages/m3u_core/` | Parser/serializer M3U con round-trip senza perdite |
 | `packages/epg_core/` | Lettura in streaming XMLTV (xml / xml.gz) e indicizzazione |
+| `server/` | Server facoltativo per homelab: libreria condivisa, proxy, registrazioni 24/7, sincronizzazione |
 | `sidecar/wltv_resolver/` | Servizio separato che risolve i link `plugin://` di WorldLiveTV |
 | `assets/branding/` | Logo e risorse grafiche |
 | `docs/` | Architettura e roadmap |
