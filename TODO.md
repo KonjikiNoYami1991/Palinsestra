@@ -6,7 +6,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 ## Ispirazione (solo ispirazione!)
 Palinsestra è un programma **originale**. Da Televizo, TiviMate e Hypnotix si studiano solo le **idee** di
 esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
-- [ ] Analisi comparativa: punti di forza e difetti di ciascuno (guida EPG, zapping, gestione playlist,
+- [~] Analisi comparativa (bozza da fonti pubbliche in `docs/ANALISI_PLAYER.md`, da verificare provando le app): punti di forza e difetti di ciascuno (guida EPG, zapping, gestione playlist,
       registrazioni, impostazioni, navigazione col telecomando)
 - [ ] Per ogni idea adottata: soluzione **nostra** e, dove possibile, migliore
 - [ ] Vietato copiare: codice, icone, grafica, loghi, nomi, testi, combinazioni di colori, layout identici.
@@ -141,6 +141,25 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Scorciatoie da tastiera per tutto (zapping, volume, audio, sottotitoli, qualità, registra, preferiti, cerca)
 - [ ] Mappatura personalizzabile con rilevamento dei conflitti e ripristino predefiniti
 - [ ] Riepilogo scorciatoie richiamabile (tasto `?`)
+
+## Controlli desktop: mouse, trackpad, telecomando PC
+- [ ] Mouse: clic per selezionare, doppio clic schermo intero, rotella per volume (o zapping, configurabile),
+      tasto centrale = muto, clic destro = menù contestuale (preferiti, registra, info, qualità, varianti)
+- [ ] Puntatore e overlay che si nascondono da soli quando il mouse è fermo; overlay che compaiono al passaggio
+- [ ] Trackpad: scorrimento a due dita nella guida EPG (orizzontale = tempo, verticale = canali),
+      pizzico per zoom/riempimento del video, gesti a due dita per lo zapping (configurabili)
+- [ ] Trascinamento: playlist nella finestra, canali nei preferiti e nell'ordine personalizzato
+- [ ] Telecomandi PC: MCE/IR (es. Flirc), air mouse, tastierine con tasti multimediali, numeri canale
+- [ ] Ogni azione raggiungibile con mouse, tastiera **o** telecomando, senza vicoli ciechi
+
+## Controlli a gesti (mobile)
+- [ ] Tocco: mostra/nasconde i controlli; doppio tocco a sinistra/destra = indietro/avanti nel timeshift
+- [ ] Scorrimento verticale: metà sinistra = luminosità, metà destra = volume
+- [ ] Scorrimento orizzontale = avanzamento nel timeshift; scorrimento a due dita in su/giù = zapping
+- [ ] Pizzico = zoom/riempimento; pressione lunga = info del programma e menù rapido
+- [ ] Scorrimento dal bordo = pannello canali / guida EPG senza fermare la visione
+- [ ] Gesti personalizzabili o disattivabili, feedback aptico, blocco schermo contro tocchi accidentali
+- [ ] Rotazione automatica/bloccata, PiP all'uscita dall'app, controlli nella schermata di blocco
 
 ## Flussi multiqualità (HLS/DASH)
 - [ ] Modalità: automatica (ABR), qualità massima, qualità fissa, limite di risoluzione o di bitrate
