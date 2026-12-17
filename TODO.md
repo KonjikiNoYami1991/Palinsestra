@@ -116,13 +116,21 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Apri nell'editor, esporta, associa EPG
 
 ## Credenziali delle playlist
-- [ ] Credenziali per sorgente: utente/password (HTTP Basic), token/header personalizzati, User-Agent
-      (fatti: User-Agent per sorgente e aggancio `RequestDecorator` per iniettare le credenziali dal portachiavi)
+- [x] Credenziali per sorgente: utente/password (HTTP Basic o segnaposto nell'URL), token (Bearer),
+      header personalizzati, User-Agent (`SourceCredentials` in library_core, usate da `PlaylistLoader`)
 - [ ] Salvate **solo** nel portachiavi del sistema (Keychain, Credential Manager, Secret Service, Keystore):
       mai in chiaro su disco, nei log o nelle playlist esportate
+      (fatti: interfaccia `CredentialVault`, `location` salvata con segnaposto `{{username}}`/`{{password}}`;
+      manca l'implementazione con `flutter_secure_storage` in `app/`. Su Linux serve un servizio
+      Secret Service attivo (GNOME Keyring/KWallet): se manca, avvisare e non ripiegare su file in chiaro)
+- [x] Server: `SecretsFileVault` in sola lettura (`PALINSESTRA_SECRETS_FILE`, es. secret Docker).
+      Nota: i secret di Compose senza Swarm sono file in chiaro sull'host (vedi `docs/DATI_E_BACKUP.md`)
 - [ ] Credenziali nell'URL (`user:pass@host`, parametri query): rilevate e mascherate nell'interfaccia
-      (fatti `urlHasCredentials`/`redactUrl`, già usati negli errori; mancano interfaccia e percorsi Xtream `/live/utente/password/`)
-- [ ] Gestione 401/403 con richiesta di nuove credenziali
+      (fatti `extractCredentials` per toglierle all'inserimento, `redactUrl` e mascheratura dei valori
+      segreti anche nei percorsi Xtream `/live/utente/password/` negli errori; manca l'interfaccia)
+- [ ] Gestione 401/403 con richiesta di nuove credenziali (fatto `PlaylistHttpException.isAuthError`;
+      manca l'interfaccia)
+- [ ] Credenziali per i link dei singoli canali (es. percorsi Xtream nei flussi) quando si esporta una playlist
 
 ## Menù Impostazioni
 - [ ] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale

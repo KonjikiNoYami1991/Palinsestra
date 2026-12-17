@@ -5,6 +5,7 @@
 library;
 
 export 'src/builder.dart';
+export 'src/credentials.dart';
 export 'src/model.dart';
 export 'src/loader.dart';
 export 'src/normalize.dart';

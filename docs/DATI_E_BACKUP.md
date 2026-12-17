@@ -57,6 +57,30 @@ Per questo `openDatabase` (in `storage_core`), con `auto`:
 Consiglio: **database su un disco locale dell'host** (bind mount di una cartella locale),
 registrazioni e copie di backup sul NAS.
 
+## Credenziali sul server
+
+Le credenziali **non** stanno in `library.db` né nella cartella dei dati: il server le legge da
+un file JSON in sola lettura indicato da `PALINSESTRA_SECRETS_FILE`:
+
+```json
+{ "id-sorgente": { "username": "…", "password": "…" } }
+```
+
+```yaml
+services:
+  palinsestra:
+    environment:
+      PALINSESTRA_SECRETS_FILE: /run/secrets/palinsestra_credentials
+    secrets: [palinsestra_credentials]
+secrets:
+  palinsestra_credentials:
+    file: ./secrets/credentials.json   # fuori da ./data
+```
+
+Attenzione: con Docker Compose (senza Swarm) un secret `file:` è solo un file dell'host montato in
+`/run/secrets`, **non cifrato**. Proteggilo con `chmod 600`, tienilo fuori dalla cartella che
+copi nei backup "normali" (o cifra quel backup) e, se puoi, su un disco cifrato.
+
 ## Backup
 - **A caldo, coerente:** `store.backup(destinazione)` (`LibraryStore`, `EpgStore`) usa
   `VACUUM INTO` di SQLite e produce un solo file compatto, senza `-wal`/`-shm`, mentre il

@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:m3u_core/m3u_core.dart';
 
+import 'credentials.dart';
 import 'redact.dart';
 import 'source.dart';
 import 'store.dart';
@@ -60,8 +61,23 @@ final class PlaylistHttpException implements IOException {
   final int statusCode;
   final String safeUrl;
 
+  /// `401`/`403`: credenziali sbagliate o scadute (l'interfaccia le richiede).
+  bool get isAuthError =>
+      statusCode == HttpStatus.unauthorized ||
+      statusCode == HttpStatus.forbidden;
+
   @override
   String toString() => 'HTTP $statusCode per $safeUrl';
+}
+
+/// L'indirizzo usa segnaposto (`{{password}}`…) che il portachiavi non ha.
+final class MissingCredentialsException implements Exception {
+  const MissingCredentialsException(this.names);
+
+  final Set<String> names;
+
+  @override
+  String toString() => 'Credenziali mancanti: ${names.join(', ')}';
 }
 
 /// Contenuto ricevuto che non è una playlist usabile (pagina HTML d'errore,
@@ -105,6 +121,7 @@ final class PlaylistLoader {
     this.maxBytes = 256 * 1024 * 1024,
     this.userAgent = 'Palinsestra',
     this.decorate,
+    this.credentials,
     DateTime Function()? clock,
   }) : _client = client ?? (HttpClient()..connectionTimeout = _connect),
        _ownsClient = client == null,
@@ -125,6 +142,11 @@ final class PlaylistLoader {
   final String userAgent;
   final RequestDecorator? decorate;
 
+  /// Portachiavi da cui leggere le credenziali delle sorgenti URL. Nella
+  /// `location` salvata i segreti sono segnaposto `{{nome}}` (vedi
+  /// [extractCredentials]); qui vengono sostituiti solo per la richiesta.
+  final CredentialVault? credentials;
+
   final HttpClient _client;
   final bool _ownsClient;
   final DateTime Function() _now;
@@ -132,13 +154,17 @@ final class PlaylistLoader {
   /// Carica la sorgente. Con [force] il download non è condizionale.
   /// Lancia [SourceLoadException] solo se non c'è nemmeno una copia in cache.
   Future<SourceLoad> load(PlaylistSource source, {bool force = false}) async {
+    SourceCredentials? creds;
     try {
+      if (source.kind == SourceKind.url) {
+        creds = await credentials?.read(source.id);
+      }
       return switch (source.kind) {
-        SourceKind.url => await _loadUrl(source, force),
+        SourceKind.url => await _loadUrl(source, force, creds),
         SourceKind.file => await _loadFile(source),
       };
     } catch (e) {
-      return _fallback(source, e);
+      return _fallback(source, e, creds);
     }
   }
 
@@ -190,8 +216,15 @@ final class PlaylistLoader {
 
   // ------------------------------------------------------------------ URL
 
-  Future<SourceLoad> _loadUrl(PlaylistSource source, bool force) async {
-    final url = Uri.parse(source.location);
+  Future<SourceLoad> _loadUrl(
+    PlaylistSource source,
+    bool force,
+    SourceCredentials? creds,
+  ) async {
+    final c = creds ?? const SourceCredentials();
+    final missing = c.missingFor(source.location);
+    if (missing.isNotEmpty) throw MissingCredentialsException(missing);
+    final url = Uri.parse(c.expand(source.location));
     final safe = redactUrl(source.location);
     final prev = store.sourceStatus(source.id);
     final cache = _cacheFile(source.id);
@@ -211,6 +244,7 @@ final class PlaylistLoader {
         request.headers.set(HttpHeaders.ifModifiedSinceHeader, lm);
       }
     }
+    c.headersFor(source.location).forEach(request.headers.set);
     await decorate?.call(source, request);
     final response = await request.close();
     final etag = response.headers.value(HttpHeaders.etagHeader);
@@ -321,8 +355,12 @@ final class PlaylistLoader {
     return doc;
   }
 
-  SourceLoad _fallback(PlaylistSource source, Object error) {
-    final message = _describe(error, source);
+  SourceLoad _fallback(
+    PlaylistSource source,
+    Object error,
+    SourceCredentials? creds,
+  ) {
+    final message = _describe(error, source, creds);
     final prev = store.sourceStatus(source.id);
     final now = _now();
     store.saveSourceStatus(
@@ -351,9 +389,11 @@ final class PlaylistLoader {
   }
 
   /// Messaggio d'errore senza credenziali (l'URL completo non compare mai).
-  String _describe(Object e, PlaylistSource s) {
+  String _describe(Object e, PlaylistSource s, SourceCredentials? creds) {
     final text = switch (e) {
-      PlaylistHttpException() || InvalidPlaylistException() => e.toString(),
+      PlaylistHttpException() ||
+      InvalidPlaylistException() ||
+      MissingCredentialsException() => e.toString(),
       TimeoutException() => 'Nessun dato per ${idleTimeout.inSeconds} s',
       SocketException(:final message, :final osError) =>
         'Rete: ${osError?.message ?? message}',
@@ -365,9 +405,11 @@ final class PlaylistLoader {
       _ => e.runtimeType.toString(),
     };
     // Ultima difesa: nessun pezzo dell'indirizzo originale nel messaggio.
-    return s.kind == SourceKind.url && s.location.isNotEmpty
+    final out = s.kind == SourceKind.url && s.location.isNotEmpty
         ? text.replaceAll(s.location, redactUrl(s.location))
         : text;
+    // …né i valori segreti, ovunque compaiano (anche nei percorsi Xtream).
+    return creds?.redact(out) ?? out;
   }
 
   File _cacheFile(String sourceId) =>
