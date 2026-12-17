@@ -19,7 +19,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ `packages/library_core`: modello della libreria canali (sorgenti miste, albero dei gruppi, varianti,
   ordine della playlist, failover sicuro, chiavi stabili, regole utente) + archivio SQLite `LibraryStore`
   (sorgenti con stato dell'ultimo caricamento, regole, preferiti, ordini personalizzati) + `PlaylistLoader`
-  (file e URL, ETag, ultima copia valida, errori senza credenziali), 46 test. I canali non si salvano:
+  (file e URL, ETag, ultima copia valida, errori senza credenziali) + `RefreshScheduler` (aggiornamenti
+  periodici e manuali, attesa crescente dopo gli errori), 54 test. I canali non si salvano:
   si ricostruiscono dalle playlist a ogni avvio.
 - ✅ `packages/storage_core`: cartella dei dati da variabili d'ambiente (bind mount Docker), journal SQLite
   sicuro su NFS/SMB, backup a caldo `VACUUM INTO`, 9 test. Vedi `docs/DATI_E_BACKUP.md`.
@@ -72,7 +73,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 ## 7. Prossimi passi consigliati (in ordine)
 1. **`app/` desktop**: scheletro Flutter + player media_kit + lista canali + barra info
    (estendere la CI con Flutter e build per i tre sistemi).
-2. Poi: pianificatore degli aggiornamenti, credenziali nel portachiavi, editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).
+2. Poi: credenziali nel portachiavi, pianificazione EPG (può riusare `RetryBackoff`), editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |

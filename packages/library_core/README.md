@@ -52,6 +52,18 @@ vanno qui (`location` senza segreti). Schema versionato con `PRAGMA user_version
 - `loadAll`: tutte le sorgenti abilitate in parallelo; l'errore di una non blocca le altre.
 - `RequestDecorator`: aggancio per aggiungere credenziali dal portachiavi.
 
+## Aggiornamenti (`RefreshScheduler`)
+
+- `start()`: primo giro subito, poi uno ogni `tick` (1 minuto): i file costano solo una
+  lettura dei metadati, gli URL si scaricano solo allo scadere del loro intervallo.
+- Ricarica subito le sorgenti nuove o con indirizzo/tipo/User-Agent cambiati; nome,
+  priorità e abilitazione cambiano solo la vista, senza download.
+- Errori: resta in uso l'ultima copia valida e si ritenta con attesa crescente
+  (`RetryBackoff`: 1 min, 2, 4… fino a 1 ora). `refreshNow()` ignora attese e intervalli.
+- `events` / valore di ritorno: `RefreshEvent` con le playlist pronte per `LibraryBuilder`,
+  le sorgenti cambiate (vuoto = niente da ricostruire, anche dopo un riscaricamento
+  identico) e gli errori senza credenziali. I giri non si sovrappongono.
+
 ## Limiti attuali
 
 - Ordine personalizzato solo per i canali, non ancora per i gruppi.
