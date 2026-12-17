@@ -114,12 +114,12 @@ class ChannelNode {
   /// "simili" per nome, mai fuori da questo nodo. Lista vuota = nessun
   /// failover possibile: si resta sul canale e si riprova (mai zapping).
   List<ChannelVariant> failoverCandidates(ChannelVariant current) => [
-        for (final v in variants)
-          if (!identical(v, current) &&
-              !v.excludedFromFailover &&
-              v.failoverClass == current.failoverClass)
-            v,
-      ];
+    for (final v in variants)
+      if (!identical(v, current) &&
+          !v.excludedFromFailover &&
+          v.failoverClass == current.failoverClass)
+        v,
+  ];
 
   @override
   String toString() => 'ChannelNode($name, ${variants.length} varianti)';
@@ -127,7 +127,10 @@ class ChannelNode {
 
 /// Un gruppo dell'albero (la radice ha nome vuoto).
 class GroupNode {
-  GroupNode(this.name, this.key, this.path);
+  GroupNode(this.name, this.key, this.path, this.pathKey);
+
+  /// Separatore dei segmenti in [pathKey] (non compare nei nomi reali).
+  static const pathKeySeparator = '\u001f';
 
   /// Nome mostrato: quello della prima apparizione.
   final String name;
@@ -137,6 +140,11 @@ class GroupNode {
 
   /// Percorso completo dei nomi, radice esclusa.
   final List<String> path;
+
+  /// Chiave stabile del percorso (chiavi normalizzate dei segmenti unite da
+  /// [pathKeySeparator]; la radice ha chiave vuota). Usata per salvare
+  /// l'ordine personalizzato del gruppo.
+  final String pathKey;
   final List<GroupNode> groups = [];
   final List<ChannelNode> channels = [];
 

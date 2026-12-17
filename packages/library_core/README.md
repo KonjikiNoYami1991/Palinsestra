@@ -27,7 +27,20 @@ playlist e failover sicuro. Lo usano sia l'app sia il server.
 - **Regole utente (`LibraryRules`):** conferme di "stesso canale", "separa"
   manuale, varianti escluse dal failover, variante preferita, separatori dei gruppi.
 
+- **Ordine personalizzato:** per gruppo (`GroupNode.pathKey`), in
+  `LibraryRules.customOrders`. I canali nuovi vanno subito dopo il loro
+  predecessore nella playlist; quelli spariti tornano al loro posto se ricompaiono.
+
+## Archivio (`LibraryStore`, SQLite)
+
+Salva sorgenti (con ordine dell'elenco), separatori dei gruppi, variante
+preferita, "separa", esclusioni dal failover, conferme di "stesso canale"
+(fuse se si sovrappongono), liste di preferiti e ordini personalizzati.
+`store.loadRules()` restituisce le `LibraryRules` da passare a `LibraryBuilder`.
+I canali non si salvano: si ricostruiscono dalle playlist. Le credenziali non
+vanno qui (`location` senza segreti). Schema versionato con `PRAGMA user_version`.
+
 ## Limiti attuali
 
-- Tutto in memoria: la persistenza di regole, preferiti e ordini è da fare.
+- Ordine personalizzato solo per i canali, non ancora per i gruppi.
 - Lo stesso canale in gruppi diversi ha un nodo per gruppo (stessa `ChannelKey`).

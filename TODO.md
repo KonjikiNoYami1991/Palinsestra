@@ -60,7 +60,8 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Ogni sorgente ha: tipo (file/URL), nome, abilitata sì/no, priorità, intervallo di aggiornamento
 - [ ] File: rilettura quando cambiano su disco; URL: download con cache, ETag e fallback all'ultima copia valida
 - [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
-      _Modello in `packages/library_core` (17/12/2026); mancano lettura/aggiornamento delle sorgenti e interfaccia._
+      _Modello e archivio SQLite (`LibraryStore`) in `packages/library_core`; mancano lettura/aggiornamento
+      delle sorgenti e interfaccia._
 
 ## Lista canali "furba" (albero)
 - [x] Niente doppioni in fila: le varianti dello stesso canale (stesso `tvg-id`, o nome normalizzato
@@ -86,13 +87,14 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Gruppi uniti da sorgenti diverse: posizione = priorità della sorgente, poi prima apparizione
 - [x] Varianti di un canale: nell'ordine in cui compaiono, salvo una variante preferita scelta dall'utente
 - [ ] Ordinamenti alternativi **solo su richiesta**: alfabetico, per numero canale (`tvg-chno`), personalizzato
-- [ ] Ordine personalizzato con trascinamento, salvato e stabile anche dopo l'aggiornamento della playlist
+- [x] Ordine personalizzato salvato e stabile anche dopo l'aggiornamento della playlist
       (i canali nuovi si inseriscono vicino ai loro "vicini" originali, non in fondo a caso)
+- [ ] Trascinamento nell'interfaccia per l'ordine personalizzato (anche dei gruppi, oggi solo dei canali)
 - [ ] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
 
 ## Preferiti
-- [ ] Preferiti per canale (il nodo, non la singola variante): sopravvivono agli aggiornamenti delle playlist
-- [ ] Più liste di preferiti (es. "Sport", "Notizie") con ordine personalizzato
+- [x] Preferiti per canale (il nodo, non la singola variante): sopravvivono agli aggiornamenti delle playlist
+- [x] Più liste di preferiti (es. "Sport", "Notizie") con ordine personalizzato
 - [x] Riconoscimento stabile del canale tra aggiornamenti: `tvg-id`, poi nome normalizzato + sorgente
 - [ ] Accesso rapido (tasto/telecomando) e preferiti mostrati in cima o in una sezione dedicata
 
