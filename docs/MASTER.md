@@ -26,7 +26,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   si ricostruiscono dalle playlist a ogni avvio.
 - ✅ `packages/storage_core`: cartella dei dati da variabili d'ambiente (bind mount Docker), journal SQLite
   sicuro su NFS/SMB, backup a caldo `VACUUM INTO`, 9 test. Vedi `docs/DATI_E_BACKUP.md`.
-- ✅ `tools/bootstrap.sh` e `tools/check.sh`.
+- ✅ `tools/bootstrap.sh`, `tools/check.sh` e `tools/deps.sh` (dipendenze native incluse in `third_party/`, ~82 MB).
 - ✅ CI GitHub Actions (`.github/workflows/check.yml`): `check.sh` sui pacchetti modificati a ogni push/PR su `main`.
 - ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci), `docs/ANALISI_PLAYER.md` con l'analisi
   di TiviMate, Televizo e Hypnotix.
@@ -71,10 +71,11 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   Se Dart manca: `tools/bootstrap.sh`.
 - Verifica: **solo** `tools/check.sh [pacchetto]` (formato + analisi + test, una riga se tutto ok).
   In locale corregge da solo la formattazione; con `CI=true` (GitHub Actions) invece fallisce.
-- `sqlite3` (Dart) scarica una libreria SQLite precompilata da GitHub al primo `dart test`
-  (build hook): serve rete verso github.com, oppure `source: system` nella configurazione degli hook.
+- Dipendenze native **incluse** in `third_party/` (vedi il suo README): SQLite 3.55.0 compilato dal sorgente
+  dal build hook di `sqlite3` (`source: source` nei `pubspec.yaml`; serve un compilatore C), mimalloc e libmpv
+  per Windows/macOS/iOS/Android con sha256 in `deps.tsv`. `tools/deps.sh verify|fetch|install <piattaforma>`.
 - Flutter: `tools/bootstrap.sh --flutter` (3.50.3 in `/opt/flutter`); verifica dell'app con `tools/check.sh app`.
-  Build Linux: `libgtk-3-dev libmpv-dev libsecret-1-dev`; qui GitHub blocca il download di mimalloc (vedi `app/README.md`).
+  Build Linux: `libgtk-3-dev libmpv-dev libsecret-1-dev`; mimalloc arriva da `third_party/` (qui GitHub ne blocca il download).
 
 ## 7. Prossimi passi consigliati (in ordine)
 1. App: guida EPG a griglia, preferiti e ordine nell'interfaccia, schermo intero del sistema, archivi in un isolate.

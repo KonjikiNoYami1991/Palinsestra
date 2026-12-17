@@ -17,7 +17,12 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Repo, README (italiano e inglese), licenza GPL-3.0-or-later
 - [x] `tools/bootstrap.sh` (Dart SDK + dipendenze) e `tools/check.sh` (format + analyze + test a output minimo)
 - [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` su push/PR, solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire
-- [ ] Aggiungere Flutter SDK a `bootstrap.sh` quando nasce `app/`
+- [x] Aggiungere Flutter SDK a `bootstrap.sh` quando nasce `app/` (`tools/bootstrap.sh --flutter`)
+- [x] Dipendenze native incluse in `third_party/` (SQLite 3.55.0 compilato dal sorgente, mimalloc, libmpv per
+      Windows/macOS/iOS/Android) con sha256 in `deps.tsv` e `tools/deps.sh` (verify/fetch/install): niente download da GitHub
+- [ ] Android: collegare `tools/deps.sh install android` a Gradle quando nasce `app/android/`; pubblicare come
+      app bundle o `--split-per-abi` (libmpv per 4 architetture, ~23 MB compressi)
+- [ ] macOS/iOS: provare su un Mac vero `tools/deps.sh install macos|ios` + build senza rete
 
 ## m3u_core (parser M3U)
 - [x] Round-trip byte per byte (BOM, CRLF/LF/CR, Latin-1, nessun a capo finale) + fuzz test
@@ -289,8 +294,8 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       barra info con EPG in onda/successivo, failover sicuro, aggiunta/rimozione playlist, scorciatoie base
 - [x] CI: `check.sh app` + build Linux/Windows/macOS (`.github/workflows/app.yml`; build Windows/macOS
       mai provate in locale: controllare il primo giro)
-- [ ] Player media_kit (libmpv): verificare build LGPL/GPL dei binari inclusi (Windows/macOS li scaricano
-      da media_kit; su Linux si usa la `libmpv` di sistema)
+- [ ] Player media_kit (libmpv): verificare build LGPL/GPL dei binari inclusi in `third_party/media_kit/`
+      (configurazione nei repository di build, vedi `third_party/README.md`; su Linux si usa la `libmpv` di sistema)
 - [x] Portachiavi del sistema dietro `CredentialVault` (`KeychainVault`; pulizia delle voci di sorgenti rimosse)
 - [ ] Archivi in un isolate separato (oggi SQLite gira sul thread dell'interfaccia: va bene per lo scheletro)
 - [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API) (impostato `hwdec=auto-safe`; da verificare sui tre sistemi)
