@@ -20,6 +20,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   ordine della playlist, failover sicuro, chiavi stabili, regole utente) + archivio SQLite `LibraryStore`
   (sorgenti, regole, liste di preferiti, ordini personalizzati), 31 test. I canali non si salvano:
   si ricostruiscono dalle playlist a ogni avvio.
+- ✅ `packages/storage_core`: cartella dei dati da variabili d'ambiente (bind mount Docker), journal SQLite
+  sicuro su NFS/SMB, backup a caldo `VACUUM INTO`, 9 test. Vedi `docs/DATI_E_BACKUP.md`.
 - ✅ `tools/bootstrap.sh` e `tools/check.sh`.
 - ✅ CI GitHub Actions (`.github/workflows/check.yml`): `check.sh` sui pacchetti modificati a ogni push/PR su `main`.
 - ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci), `docs/ANALISI_PLAYER.md` con l'analisi
@@ -41,6 +43,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 | Varianti | Raggruppate per nome normalizzato **solo nella vista**; nodi per gruppo, non globali | Comodità senza rischi |
 | Priorità piattaforme | Desktop → Android/Android TV/Fire OS → iOS | Apple TV **rimandata**; Vega OS da valutare |
 | DRM | Da studiare, **mai aggirare** le protezioni | Legalità |
+| Dati | Tutto sotto `PALINSESTRA_DATA_DIR` (bind mount), DB su disco locale, WAL solo dove sicuro | Backup = copiare la cartella del progetto |
 | Ispirazione | TiviMate, Televizo, Hypnotix, OpenATV: **solo idee** | Il programma deve essere originale |
 
 ## 4. Regole fisse
@@ -78,6 +81,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 | `TODO.md` | Elenco operativo completo, per area |
 | `docs/ARCHITECTURE.md` | Schema dei componenti e principi tecnici |
 | `docs/ROADMAP.md` | Fasi del progetto |
+| `docs/DATI_E_BACKUP.md` | Cartelle dei dati, Docker/bind mount, SQLite su NAS, backup |
 | `docs/ANALISI_PLAYER.md` | Analisi dei player esistenti (solo ispirazione) |
 
 ## 9. Prompt per iniziare una nuova sessione

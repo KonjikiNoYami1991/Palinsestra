@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:epg_core/epg_core.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:storage_core/storage_core.dart';
 import 'package:test/test.dart';
 
 const sample = '''<?xml version="1.0" encoding="UTF-8"?>
@@ -321,6 +322,25 @@ void main() {
       final again = EpgStore.open(path);
       expect(again.channels().length, 2);
       again.close();
+    });
+
+    test('cartella dei dati (bind mount) e backup a caldo', () async {
+      final dir = Directory.systemTemp.createTempSync('epgdata');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final data = DataDir.resolve(
+        environment: {'PALINSESTRA_DATA_DIR': '${dir.path}/data'},
+      );
+      final s = EpgStore.openIn(data);
+      await s.import(
+        'a',
+        const XmltvReader().read(Stream.value(utf8.encode(sample))),
+      );
+      expect(File('${dir.path}/data/db/epg.db').existsSync(), isTrue);
+      s.backup('${dir.path}/backup/epg.db');
+      s.close();
+      final copy = EpgStore.open('${dir.path}/backup/epg.db');
+      expect(copy.channels().length, 2);
+      copy.close();
     });
   });
 

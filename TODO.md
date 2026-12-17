@@ -328,6 +328,10 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 
 **Installazione e gestione**
 - [ ] Immagine Docker (x64 e ARM64) + guida per container LXC su Proxmox; pacchetto per NAS con Docker
+- [x] Percorsi dei dati configurabili (`PALINSESTRA_DATA_DIR`/`_DB_DIR`/`_CACHE_DIR`) per volumi e bind mount,
+      journal SQLite sicuro su NFS/SMB e backup a caldo (`storage_core`, vedi `docs/DATI_E_BACKUP.md`)
+- [ ] Immagine: `PALINSESTRA_DATA_DIR=/data`, utente non root con PUID/PGID, esempio `docker-compose.yml` con bind mount
+- [ ] Comando e pianificazione del backup a caldo (`store.backup`) con rotazione delle copie
 - [ ] Interfaccia web di amministrazione (responsive): sorgenti, EPG, editor, registrazioni, utenti, stato
 - [ ] Aggiornamenti semplici, backup/ripristino della configurazione, log consultabili
 - [ ] Linguaggio: Dart, per **riusare** `m3u_core` ed `epg_core` (stesso codice di client e server)

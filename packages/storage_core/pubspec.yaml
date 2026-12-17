@@ -1,0 +1,15 @@
+name: storage_core
+description: >-
+  Cartella dei dati e apertura degli archivi SQLite di Palinsestra: percorsi
+  configurabili (volumi e bind mount Docker), modalità di journal sicura sui
+  filesystem di rete.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+dependencies:
+  sqlite3: ^3.9.3
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.34.0

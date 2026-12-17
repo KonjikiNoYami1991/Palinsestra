@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'model.dart';
 import 'normalize.dart';
@@ -38,11 +39,24 @@ final class LibraryStore {
   }
 
   /// Apre (o crea) l'archivio su file.
-  factory LibraryStore.open(String path) {
-    final db = sqlite3.open(path);
-    db.execute('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
-    return LibraryStore._(db);
-  }
+  ///
+  /// Il journal (WAL o classico) si sceglie in base al filesystem: vedi
+  /// `openDatabase` di `storage_core` (volumi, bind mount, condivisioni).
+  factory LibraryStore.open(
+    String path, {
+    DatabaseOptions options = const DatabaseOptions(),
+  }) => LibraryStore._(openDatabase(path, options: options));
+
+  /// Apre l'archivio nella cartella degli archivi di [dir]
+  /// (`PALINSESTRA_DB_DIR`, predefinito `<dati>/db`), come [fileName].
+  factory LibraryStore.openIn(DataDir dir, {DatabaseOptions? options}) =>
+      LibraryStore.open(
+        dir.databasePath(fileName),
+        options: options ?? DatabaseOptions.fromEnvironment(),
+      );
+
+  /// Nome del file dell'archivio nella cartella dei dati.
+  static const fileName = 'library.db';
 
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
@@ -398,6 +412,10 @@ final class LibraryStore {
       });
 
   /// Chiude l'archivio.
+  /// Backup coerente "a caldo" della libreria in [destination] (un solo
+  /// file, senza `-wal`/`-shm`; non deve esistere).
+  void backup(String destination) => backupDatabase(_db, destination);
+
   void close() => _db.close();
 
   // ------------------------------------------------------------------ interni

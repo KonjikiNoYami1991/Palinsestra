@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'package:sqlite3/sqlite3.dart';
+import 'package:storage_core/storage_core.dart';
+import 'package:test/test.dart';
+
+const mounts = '''
+overlay / overlay rw,relatime 0 0
+/dev/sda1 /data ext4 rw,relatime 0 0
+nas:/export/tv /data/db nfs4 rw,relatime 0 0
+//nas/share /mnt/smb\\040share cifs rw 0 0
+grpcfuse /host fuse.grpcfuse rw 0 0
+/dev/sdb1 /data/db/locale xfs rw 0 0
+''';
+
+void main() {
+  group('DataDir', () {
+    test('variabili d\'ambiente (bind mount Docker)', () {
+      final d = DataDir.resolve(
+        environment: {'PALINSESTRA_DATA_DIR': '/data'},
+        os: 'linux',
+      );
+      expect(d.root, '/data');
+      expect(d.databases, '/data/db');
+      expect(d.cache, '/data/cache');
+      expect(d.databasePath('epg.db'), '/data/db/epg.db');
+    });
+
+    test('ogni cartella si sposta da sola; esplicito batte ambiente', () {
+      final d = DataDir.resolve(
+        root: '/opt/p',
+        environment: {
+          'PALINSESTRA_DATA_DIR': '/data',
+          'PALINSESTRA_DB_DIR': '/fast/db ',
+          'PALINSESTRA_CACHE_DIR': '',
+        },
+        os: 'linux',
+      );
+      expect(d.root, '/opt/p');
+      expect(d.databases, '/fast/db');
+      expect(d.cache, '/opt/p/cache');
+    });
+
+    test('predefiniti per sistema', () {
+      expect(
+        DataDir.platformDefault({'HOME': '/home/u'}, 'linux'),
+        '/home/u/.local/share/palinsestra',
+      );
+      expect(
+        DataDir.platformDefault({
+          'HOME': '/home/u',
+          'XDG_DATA_HOME': '/x',
+        }, 'linux'),
+        '/x/palinsestra',
+      );
+      expect(
+        DataDir.platformDefault({'HOME': '/Users/u'}, 'macos'),
+        '/Users/u/Library/Application Support/Palinsestra',
+      );
+      expect(
+        DataDir.platformDefault({
+          'APPDATA': r'C:\Users\u\AppData\Roaming',
+        }, 'windows'),
+        r'C:\Users\u\AppData\Roaming\Palinsestra',
+      );
+      expect(
+        () => DataDir.platformDefault({}, 'android'),
+        throwsUnsupportedError,
+      );
+    });
+
+    test('ensure crea le cartelle', () {
+      final tmp = Directory.systemTemp.createTempSync('datadir');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final d = DataDir.resolve(
+        environment: {'PALINSESTRA_DATA_DIR': '${tmp.path}/dati'},
+      )..ensure();
+      expect(Directory(d.databases).existsSync(), isTrue);
+      expect(Directory(d.cache).existsSync(), isTrue);
+    });
+  });
+
+  group('filesystem', () {
+    test('punto di montaggio più specifico', () {
+      String? fs(String p) => filesystemTypeOf(p, mountsTable: mounts);
+      expect(fs('/data/epg.db'), 'ext4');
+      expect(fs('/data/db/epg.db'), 'nfs4');
+      expect(fs('/data/dbx/a.db'), 'ext4'); // non è dentro /data/db
+      expect(fs('/data/db/locale/a.db'), 'xfs');
+      expect(fs('/mnt/smb share/a.db'), 'cifs'); // \040 = spazio
+      expect(fs('/data/../host/a.db'), 'fuse.grpcfuse');
+      expect(fs('/tmp/a.db'), 'overlay');
+    });
+
+    test('quali filesystem sono a rischio per WAL', () {
+      for (final t in [
+        'nfs4',
+        'CIFS',
+        'smb3',
+        '9p',
+        'virtiofs',
+        'fuse.sshfs',
+        'fuse.grpcfuse',
+        'drvfs',
+      ]) {
+        expect(isUnsafeForWal(t), isTrue, reason: t);
+      }
+      for (final t in [
+        'ext4',
+        'xfs',
+        'btrfs',
+        'zfs',
+        'overlay',
+        'tmpfs',
+        'fuseblk',
+        'fuse.mergerfs',
+      ]) {
+        expect(isUnsafeForWal(t), isFalse, reason: t);
+      }
+    });
+  });
+
+  group('openDatabase', () {
+    late Directory tmp;
+    setUp(() => tmp = Directory.systemTemp.createTempSync('opendb'));
+    tearDown(() => tmp.deleteSync(recursive: true));
+
+    String table(String fsType) =>
+        '/dev/x / ext4 rw 0 0\n'
+        'srv:/e ${tmp.path} $fsType rw 0 0\n';
+
+    test('auto: WAL su disco locale, DELETE su rete; crea la cartella', () {
+      final local = openDatabase(
+        '${tmp.path}/a/l.db',
+        mountsTable: table('ext4'),
+      );
+      final net = openDatabase(
+        '${tmp.path}/b/n.db',
+        mountsTable: table('nfs4'),
+      );
+      addTearDown(local.close);
+      addTearDown(net.close);
+      expect(journalModeOf(local), 'wal');
+      expect(journalModeOf(net), 'delete');
+    });
+
+    test('preferenza esplicita e variabile d\'ambiente', () {
+      final opts = DatabaseOptions.fromEnvironment({
+        'PALINSESTRA_DB_JOURNAL': ' DELETE ',
+      });
+      expect(opts.journal, JournalPreference.delete);
+      final db = openDatabase(
+        '${tmp.path}/d.db',
+        options: opts,
+        mountsTable: table('ext4'),
+      );
+      addTearDown(db.close);
+      expect(journalModeOf(db), 'delete');
+      expect(
+        DatabaseOptions.fromEnvironment({}).journal,
+        JournalPreference.auto,
+      );
+      expect(
+        () => DatabaseOptions.fromEnvironment({'PALINSESTRA_DB_JOURNAL': 'x'}),
+        throwsArgumentError,
+      );
+    });
+
+    test('backup a caldo coerente', () {
+      final db = openDatabase('${tmp.path}/src.db', mountsTable: table('ext4'))
+        ..execute('CREATE TABLE t(v); INSERT INTO t VALUES (1), (2);');
+      addTearDown(db.close);
+      final dest = '${tmp.path}/backup/copia.db';
+      backupDatabase(db, dest);
+      final copy = sqlite3.open(dest);
+      addTearDown(copy.close);
+      expect(copy.select('SELECT count(*) FROM t').first.columnAt(0), 2);
+      expect(
+        () => backupDatabase(db, dest),
+        throwsA(isA<FileSystemException>()),
+      );
+    });
+  });
+}
