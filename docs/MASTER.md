@@ -9,14 +9,16 @@ Palinsestra è un lettore IPTV **originale**, multipiattaforma, solo per sorgent
 guida EPG XMLTV, editor di playlist senza perdite, lista canali ad albero, registrazioni, server facoltativo
 per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 
-## 2. Stato attuale (12/12/2026)
+## 2. Stato attuale (17/12/2026)
 - ✅ Repository `KonjikiNoYami1991/Palinsestra` (privato), branch `main`, README italiano + inglese.
 - ✅ Licenza **GPL-3.0-or-later**, copyright "Palinsestra contributors".
 - ✅ `packages/m3u_core`: parser M3U senza perdite, 23 test (incluso fuzz su 3000 documenti), tutti verdi.
+- ✅ `packages/epg_core`: lettore XMLTV in streaming (`.xml`/`.xml.gz`) + archivio SQLite, 21 test
+  (più uno da ~250 MB con `-t pesante`). Dipendenze: `xml` 7.2, `sqlite3` 3.9 (Dart ≥ 3.14).
 - ✅ `tools/bootstrap.sh` e `tools/check.sh`.
 - ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci), `docs/ANALISI_PLAYER.md` con l'analisi
   di TiviMate, Televizo e Hypnotix.
-- ⏳ Nient'altro è implementato: `epg_core`, `app/`, `server/`, `sidecar/` sono cartelle vuote.
+- ⏳ Nient'altro è implementato: `app/`, `server/`, `sidecar/` sono cartelle vuote.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
 | Tema | Decisione | Perché |
@@ -51,11 +53,13 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - Ambiente cloud **"palinsestra"**: lo script di avvio installa Dart in `/opt/dart-sdk` e scarica le dipendenze.
   Se Dart manca: `tools/bootstrap.sh`.
 - Verifica: **solo** `tools/check.sh [pacchetto]` (formato + analisi + test, una riga se tutto ok).
+- `sqlite3` (Dart) scarica una libreria SQLite precompilata da GitHub al primo `dart test`
+  (build hook): serve rete verso github.com, oppure `source: system` nella configurazione degli hook.
 - Flutter non è ancora installato: aggiungerlo a `bootstrap.sh` (e allo script dell'ambiente) quando nasce `app/`.
 
 ## 7. Prossimi passi consigliati (in ordine)
-1. **`epg_core`**: lettore XMLTV in streaming (`.xml`/`.xml.gz`, gzip riconosciuto dai magic byte) + SQLite.
-2. **CI GitHub Actions** con `tools/check.sh`.
+1. **CI GitHub Actions** con `tools/check.sh`.
+2. **`epg_core`, seconda parte**: download con ETag/If-Modified-Since, priorità tra più sorgenti.
 3. **Modello della libreria canali** (pacchetto condiviso): sorgenti miste, albero, varianti, ordine, failover.
 4. **`app/` desktop**: scheletro Flutter + player media_kit + lista canali + barra info.
 5. Poi: editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).

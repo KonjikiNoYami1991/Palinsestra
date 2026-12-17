@@ -33,13 +33,17 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Fixture reali anonimizzate in `test/fixtures/` (protette da `.gitattributes -text`)
 
 ## epg_core (guida XMLTV)
-- [ ] Lettore SAX in streaming per `.xml` e `.xml.gz` (decompressione al volo)
-- [ ] Rilevamento gzip dai magic byte (non dall'estensione)
-- [ ] Salvataggio in SQLite con indici (canale, ora inizio/fine)
+- [x] Lettore SAX in streaming per `.xml` e `.xml.gz` (decompressione al volo)
+- [x] Rilevamento gzip dai magic byte (non dall'estensione)
+- [x] Salvataggio in SQLite con indici (canale, ora inizio/fine); importazione atomica per sorgente
 - [ ] Aggiornamento incrementale con ETag / If-Modified-Since
-- [ ] Gestione `tvg-shift` e fusi orari
-- [ ] Più sorgenti EPG con priorità
-- [ ] Test con file da centinaia di MB (memoria costante)
+- [x] Gestione `tvg-shift` e fusi orari (orari in UTC; `shift` applicato nelle query)
+- [~] Più sorgenti EPG con priorità (le sorgenti sono già separate; manca l'ordine di priorità
+      e la fusione quando lo stesso canale compare in più sorgenti)
+- [x] Test con file da centinaia di MB (60 MB sempre, 250 MB con `-t pesante`): memoria limitata
+- [ ] Opzione per tenere un XMLTV troncato (oggi l'importazione si annulla e resta la versione precedente)
+- [ ] Nell'app: `EpgStore` in un isolate separato (l'API di `sqlite3` è sincrona)
+- [ ] Ricerca nei programmi (FTS5) per la ricerca canali/programmi
 
 ## Editor
 - [ ] Vista semantica (tabella canali) + vista grezza (testo) sincronizzate
