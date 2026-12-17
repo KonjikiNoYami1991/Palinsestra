@@ -298,8 +298,9 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       FFmpeg LGPLv3+, niente GPL/nonfree, tutto compatibile con GPL-3.0 (dettagli in `third_party/README.md`)
 - [ ] Avvisi di licenza nell'app (pagina "Informazioni") e nei pacchetti di release: testi LGPL/Apache-2.0/MIT/BSD,
       citazione FreeType, link alle sorgenti dei binari libmpv (repository di build e versioni)
-- [ ] Windows: decidere se togliere dal pacchetto `d3dcompiler_47.dll` (proprietario Microsoft, già presente
-      in Windows 8.1 e successivi) o tenerlo come ridistribuibile del Windows SDK
+- [x] Windows: `d3dcompiler_47.dll` (proprietario Microsoft) escluso dal pacchetto, si usa quello di sistema;
+      controllo in CI
+- [ ] Windows: provare su un PC vero che il video parta senza `d3dcompiler_47.dll` nel pacchetto
 - [x] Portachiavi del sistema dietro `CredentialVault` (`KeychainVault`; pulizia delle voci di sorgenti rimosse)
 - [ ] Archivi in un isolate separato (oggi SQLite gira sul thread dell'interfaccia: va bene per lo scheletro)
 - [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API) (impostato `hwdec=auto-safe`; da verificare sui tre sistemi)

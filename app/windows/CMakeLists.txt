@@ -65,6 +65,10 @@ file(COPY
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# d3dcompiler_47.dll (di ANGLE, via media_kit) è un binario proprietario Microsoft: non lo mettiamo nel
+# pacchetto. ANGLE lo carica dal sistema, dove è presente da Windows 8.1 (Flutter richiede Windows 10+).
+list(FILTER PLUGIN_BUNDLED_LIBRARIES EXCLUDE REGEX "d3dcompiler_47\\.dll$")
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can

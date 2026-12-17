@@ -64,9 +64,10 @@ SPIRV-Cross (Apache-2.0), zimg (WTFPL), libiconv (LGPL-2.1+), zlib. ANGLE (Windo
 **Compatibilità con la GPL-3.0-or-later di Palinsestra: sì** (LGPL v2.1+/v3+, Apache-2.0, BSD, MIT, ISC,
 FTL sono compatibili con la GPLv3; la FTL non lo sarebbe con la sola GPLv2).
 
-Eccezione da decidere: **`d3dcompiler_47.dll`** (bundle Windows, ANGLE) è un binario **proprietario Microsoft**,
-ridistribuibile dal Windows SDK e già presente in Windows 8.1 e successivi. Lo carica ANGLE, non il codice GPL;
-si può anche togliere dal pacchetto per Windows 10/11.
+`d3dcompiler_47.dll` (ANGLE) è un binario **proprietario Microsoft**: **escluso dal pacchetto Windows**
+(`app/windows/CMakeLists.txt` lo toglie da `PLUGIN_BUNDLED_LIBRARIES`; la CI controlla che manchi). ANGLE lo
+carica dal sistema, dove c'è da Windows 8.1 (Flutter richiede comunque Windows 10+). Resta solo dentro
+`ANGLE.7z`, che media_kit vuole intero.
 
 Obblighi quando si distribuiscono le release (vedi `TODO.md`): testi delle licenze e avvisi (LGPL, Apache-2.0,
 citazione FreeType) nell'app e nei pacchetti; indicazione delle sorgenti corrispondenti, cioè i repository di
