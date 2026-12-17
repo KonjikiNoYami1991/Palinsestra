@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'model.dart';
+import 'normalize.dart';
+import 'rules.dart';
+import 'source.dart';
+
+/// Costruisce la [ChannelLibrary] a partire dalle playlist già lette.
+///
+/// Principi:
+/// - **ordine della playlist**: sorgenti per priorità (poi ordine di elenco),
+///   dentro ogni sorgente l'ordine delle voci; gruppi, canali e varianti
+///   compaiono nell'ordine della loro prima apparizione. Mai riordinare;
+/// - gruppi con lo stesso nome (anche da sorgenti diverse) vengono uniti;
+/// - nello stesso gruppo, le voci dello stesso canale diventano un nodo:
+///   stesso `tvg-id`, oppure stesso nome normalizzato se i `tvg-id` non sono
+///   in conflitto, oppure conferma dell'utente;
+/// - lo stesso canale in gruppi diversi resta in ognuno (stessa chiave).
+class LibraryBuilder {
+  const LibraryBuilder([this.rules = const LibraryRules()]);
+
+  final LibraryRules rules;
+
+  ChannelLibrary build(List<LoadedPlaylist> playlists) {
+    final norm = rules.normalizer;
+    final root = GroupNode('', '', const []);
+    final buckets = <GroupNode, List<ChannelVariant>>{root: []};
+
+    final ordered = [
+      for (var i = 0; i < playlists.length; i++) (i, playlists[i]),
+    ]..sort((a, b) {
+        final p = a.$2.source.priority.compareTo(b.$2.source.priority);
+        return p != 0 ? p : a.$1.compareTo(b.$1);
+      });
+
+    var order = 0;
+    for (final (_, pl) in ordered) {
+      if (!pl.source.enabled) continue;
+      final seen = <String, int>{};
+      for (final entry in pl.document.entries) {
+        final title = entry.title;
+        final ordinal = seen[title] ?? 0;
+        seen[title] = ordinal + 1;
+        final key = VariantKey(pl.source.id, title, ordinal);
+        final variant = ChannelVariant(
+          source: pl.source,
+          entry: entry,
+          key: key,
+          order: order++,
+          nameKey: norm.channelKey(title),
+          excludedFromFailover: rules.excludedFromFailover.contains(key),
+        );
+        var g = root;
+        for (final seg in splitGroupPathFor(entry.group)) {
+          final k = norm.groupKey(seg);
+          var child = g.groups.where((c) => c.key == k).firstOrNull;
+          if (child == null) {
+            child = GroupNode(seg, k, [...g.path, seg]);
+            g.groups.add(child);
+            buckets[child] = [];
+          }
+          g = child;
+        }
+        buckets[g]!.add(variant);
+      }
+    }
+
+    for (final MapEntry(key: group, value: variants) in buckets.entries) {
+      group.channels.addAll(_groupVariants(variants));
+    }
+    return ChannelLibrary(root, norm);
+  }
+
+  List<String> splitGroupPathFor(String? raw) =>
+      splitGroupPath(raw, rules.groupSeparators);
+
+  /// Unisce le varianti di un gruppo in nodi (in ordine di prima apparizione).
+  List<ChannelNode> _groupVariants(List<ChannelVariant> vs) {
+    final uf = _UnionFind(vs.length, [for (final v in vs) v.tvgId]);
+    final split = [for (final v in vs) rules.splitVariants.contains(v.key)];
+    final byId = <String, int>{};
+    final byName = <String, int>{};
+    for (var i = 0; i < vs.length; i++) {
+      if (split[i]) continue;
+      final id = vs[i].tvgId;
+      if (id != null) {
+        final j = byId[id];
+        if (j == null) {
+          byId[id] = i;
+        } else {
+          uf.union(i, j, force: true);
+        }
+      }
+      final j = byName[vs[i].nameKey];
+      if (j == null) {
+        byName[vs[i].nameKey] = i;
+      } else {
+        // Stesso nome ma `tvg-id` diversi = canali diversi (es. regionali).
+        uf.union(i, j);
+      }
+    }
+    _applyLinks(vs, uf, (i) => !split[i]);
+
+    final members = <int, List<ChannelVariant>>{};
+    for (var i = 0; i < vs.length; i++) {
+      members.putIfAbsent(uf.find(i), () => []).add(vs[i]);
+    }
+    return [for (final list in members.values) _makeNode(list)];
+  }
+
+  ChannelNode _makeNode(List<ChannelVariant> vs) {
+    final first = vs.first;
+    final ChannelKey key;
+    if (vs.length == 1 && rules.splitVariants.contains(first.key)) {
+      key = ChannelKey.variant(first.key);
+    } else {
+      final id = vs.map((v) => v.tvgId).nonNulls.firstOrNull;
+      key = id != null
+          ? ChannelKey.tvgId(id)
+          : ChannelKey.name(first.nameKey, first.source.id);
+    }
+    final preferred = rules.preferredVariants[key];
+    if (preferred != null) {
+      final i = vs.indexWhere((v) => v.key == preferred);
+      if (i > 0) vs.insert(0, vs.removeAt(i));
+    }
+    // Classi di failover: solo `tvg-id` uguale o conferma dell'utente.
+    final uf = _UnionFind(vs.length, const []);
+    final byId = <String, int>{};
+    for (var i = 0; i < vs.length; i++) {
+      final id = vs[i].tvgId;
+      if (id == null) continue;
+      final j = byId.putIfAbsent(id, () => i);
+      if (j != i) uf.union(i, j, force: true);
+    }
+    _applyLinks(vs, uf, (_) => true);
+    for (var i = 0; i < vs.length; i++) {
+      vs[i].failoverClass = uf.find(i);
+    }
+    return ChannelNode(key, vs);
+  }
+
+  void _applyLinks(
+    List<ChannelVariant> vs,
+    _UnionFind uf,
+    bool Function(int) allowed,
+  ) {
+    for (final link in rules.confirmedLinks) {
+      int? first;
+      for (var i = 0; i < vs.length; i++) {
+        if (!allowed(i) || !link.contains(vs[i].key)) continue;
+        if (first == null) {
+          first = i;
+        } else {
+          uf.union(i, first, force: true);
+        }
+      }
+    }
+  }
+}
+
+/// Union-find che tiene traccia dei `tvg-id` di ogni insieme, per rifiutare
+/// le unioni (non forzate) tra canali con `tvg-id` diversi.
+class _UnionFind {
+  _UnionFind(int n, List<String?> ids)
+      : _parent = List.generate(n, (i) => i),
+        _ids = List.generate(
+          n,
+          (i) => {if (i < ids.length && ids[i] != null) ids[i]!},
+        );
+
+  final List<int> _parent;
+  final List<Set<String>> _ids;
+
+  int find(int i) {
+    while (_parent[i] != i) {
+      _parent[i] = _parent[_parent[i]];
+      i = _parent[i];
+    }
+    return i;
+  }
+
+  /// Unisce; la radice resta quella con l'indice minore (prima apparizione).
+  bool union(int a, int b, {bool force = false}) {
+    var ra = find(a), rb = find(b);
+    if (ra == rb) return true;
+    final merged = {..._ids[ra], ..._ids[rb]};
+    if (!force && merged.length > 1) return false;
+    if (rb > ra) (ra, rb) = (rb, ra);
+    _parent[ra] = rb;
+    _ids[rb] = merged;
+    return true;
+  }
+}

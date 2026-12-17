@@ -8,14 +8,14 @@
 │  Playlist manager · Editor · Guida EPG · Cache loghi           │
 └───────┬───────────────────────┬───────────────────────┬───────┘
         │                       │                       │
-   m3u_core                 epg_core           wltv_resolver (sidecar)
+   m3u_core · library_core  epg_core           wltv_resolver (sidecar)
  parser lossless        XMLTV streaming        plugin:// → URL reale
                         + SQLite               (processo separato, GPL)
 ```
 
 ## Server (facoltativo)
 
-`server/` (Dart, headless) riusa `m3u_core` ed `epg_core`: libreria centralizzata, proxy degli stream,
+`server/` (Dart, headless) riusa `m3u_core`, `library_core` ed `epg_core`: libreria centralizzata, proxy degli stream,
 registrazioni 24/7, sincronizzazione tra dispositivi, sidecar WorldLiveTV. Gira su Proxmox (LXC/VM)
 o NAS con Docker. I client funzionano anche senza server.
 

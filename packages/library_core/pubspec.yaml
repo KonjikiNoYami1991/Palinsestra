@@ -1,0 +1,15 @@
+name: library_core
+description: >-
+  Modello della libreria canali: sorgenti miste, albero dei gruppi, varianti
+  dello stesso canale, ordine della playlist e failover sicuro.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+dependencies:
+  m3u_core:
+    path: ../m3u_core
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.25.0

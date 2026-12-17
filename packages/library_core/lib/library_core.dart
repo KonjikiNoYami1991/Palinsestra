@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+/// Modello della libreria canali di Palinsestra.
+library;
+
+export 'src/builder.dart';
+export 'src/model.dart';
+export 'src/normalize.dart';
+export 'src/rules.dart';
+export 'src/source.dart';
