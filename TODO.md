@@ -60,10 +60,11 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Ogni sorgente ha: tipo (file/URL), nome, abilitata sì/no, priorità, intervallo di aggiornamento
 - [x] File: rilettura quando cambiano su disco; URL: download con cache, ETag e fallback all'ultima copia valida
       (`PlaylistLoader`: le pagine HTML e le risposte vuote non sostituiscono mai la copia buona)
-- [ ] Pianificatore degli aggiornamenti (app e server) basato su `PlaylistLoader.hasChanged` e sull'intervallo
+- [x] Pianificatore degli aggiornamenti (`RefreshScheduler`): controlli periodici, "aggiorna ora", nuovi tentativi
+      con attesa crescente, eventi solo quando la libreria cambia davvero
 - [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
       _Modello, archivio SQLite (`LibraryStore`) e lettura (`PlaylistLoader`) in `packages/library_core`;
-      mancano pianificatore e interfaccia._
+      manca l'interfaccia._
 
 ## Lista canali "furba" (albero)
 - [x] Niente doppioni in fila: le varianti dello stesso canale (stesso `tvg-id`, o nome normalizzato
@@ -110,6 +111,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 ## Menù Playlist
 - [ ] Elenco sorgenti con stato (ultimo aggiornamento, n. canali, errori), aggiungi/modifica/duplica/elimina
 - [ ] Aggiorna ora (singola o tutte), abilita/disabilita, riordina per priorità
+      (logica pronta: `RefreshScheduler.refreshNow`, `LibraryStore.saveSource`/`setSourceOrder`; manca l'interfaccia)
 - [ ] Anteprima prima dell'import (canali, gruppi, EPG dichiarati) e diagnostica errori di rete/formato
 - [ ] Apri nell'editor, esporta, associa EPG
 

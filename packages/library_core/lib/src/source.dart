@@ -61,6 +61,35 @@ class PlaylistSource {
     userAgent: userAgent ?? this.userAgent,
   );
 
+  /// Vero se cambia **cosa** si scarica (indirizzo, tipo, User-Agent):
+  /// serve ricaricare. Nome, priorità e abilitazione cambiano solo la vista.
+  bool sameFetchAs(PlaylistSource o) =>
+      o.id == id &&
+      o.kind == kind &&
+      o.location == location &&
+      o.userAgent == userAgent;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlaylistSource &&
+      sameFetchAs(other) &&
+      other.name == name &&
+      other.enabled == enabled &&
+      other.priority == priority &&
+      other.refreshInterval == refreshInterval;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    kind,
+    location,
+    enabled,
+    priority,
+    refreshInterval,
+    userAgent,
+  );
+
   @override
   String toString() => 'PlaylistSource($id, $name, priorità $priority)';
 }
