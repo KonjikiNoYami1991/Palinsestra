@@ -29,9 +29,28 @@ Guida dei programmi XMLTV per Palinsestra: lettura **in streaming** e archivio
   canale senza fine vale `fallbackDuration` (1 ora) solo nelle query.
 - `programmes(canale, from:, to:)`, `nowNext(canale, istante)`,
   `pruneBefore(data)`, `channels()`, `sources()`, `removeSource()`.
+- **Priorità tra sorgenti** (valore più basso = vince): una sorgente nuova va in
+  fondo, `setPriorities([...])` riordina. Senza `source:` le query **fondono**:
+  per ogni canale contano i programmi della sorgente migliore, quelli delle
+  altre riempiono solo le fasce libere (mai sovrapposizioni). `channels()`
+  restituisce un canale per `id`, con i dati della sorgente migliore.
+- `sourceInfos()` / `sourceInfo(nome)`: priorità, URL, `ETag`, `Last-Modified`,
+  ultimo controllo e ultima importazione. Schema v2 (migrazione automatica
+  dalla v1).
 - `tvg-shift`: `parseTvgShift('+1')` → `Duration`, da passare come `shift`
   alle query (gli orari restituiti sono già spostati).
 - L'API di `sqlite3` è **sincrona**: nell'app va usata in un isolate separato.
+
+## Download (`EpgUpdater`)
+
+- `update(sorgente, url)`: GET **condizionale** con `If-None-Match` /
+  `If-Modified-Since` (validatori salvati con l'ultima importazione dallo stesso
+  URL). `304` → nessun download, si aggiorna solo l'ora del controllo.
+  `force: true` riscarica comunque.
+- Il file si scarica in una cartella temporanea e poi si importa in una sola
+  transazione: con errori HTTP (`EpgHttpException`), timeout o XMLTV troncato
+  resta la copia precedente, validatori compresi.
+- Gzip sia come `Content-Encoding` sia come file `.xml.gz`.
 
 ## Test
 

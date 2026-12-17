@@ -13,8 +13,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ Repository `KonjikiNoYami1991/Palinsestra` (privato), branch `main`, README italiano + inglese.
 - ✅ Licenza **GPL-3.0-or-later**, copyright "Palinsestra contributors".
 - ✅ `packages/m3u_core`: parser M3U senza perdite, 23 test (incluso fuzz su 3000 documenti), tutti verdi.
-- ✅ `packages/epg_core`: lettore XMLTV in streaming (`.xml`/`.xml.gz`) + archivio SQLite, 21 test
-  (più uno da ~250 MB con `-t pesante`). Dipendenze: `xml` 7.2, `sqlite3` 3.9 (Dart ≥ 3.14).
+- ✅ `packages/epg_core`: lettore XMLTV in streaming (`.xml`/`.xml.gz`) + archivio SQLite con priorità
+  tra sorgenti (fusione senza sovrapposizioni) + download condizionale (`EpgUpdater`, ETag/Last-Modified),
+  31 test (più uno da ~250 MB con `-t pesante`). Dipendenze: `xml` 7.2, `sqlite3` 3.9 (Dart ≥ 3.14).
 - ✅ `tools/bootstrap.sh` e `tools/check.sh`.
 - ✅ CI GitHub Actions (`.github/workflows/check.yml`): `check.sh` sui pacchetti modificati a ogni push/PR su `main`.
 - ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci), `docs/ANALISI_PLAYER.md` con l'analisi
@@ -60,11 +61,10 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - Flutter non è ancora installato: aggiungerlo a `bootstrap.sh` (e allo script dell'ambiente) quando nasce `app/`.
 
 ## 7. Prossimi passi consigliati (in ordine)
-1. **`epg_core`, seconda parte**: download con ETag/If-Modified-Since, priorità tra più sorgenti.
-2. **Modello della libreria canali** (pacchetto condiviso): sorgenti miste, albero, varianti, ordine, failover.
-3. **`app/` desktop**: scheletro Flutter + player media_kit + lista canali + barra info
+1. **Modello della libreria canali** (pacchetto condiviso): sorgenti miste, albero, varianti, ordine, failover.
+2. **`app/` desktop**: scheletro Flutter + player media_kit + lista canali + barra info
    (estendere la CI con Flutter e build per i tre sistemi).
-4. Poi: editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).
+3. Poi: editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |

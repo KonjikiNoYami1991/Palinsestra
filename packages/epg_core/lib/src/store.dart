@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:sqlite3/sqlite3.dart';
 
@@ -32,13 +33,52 @@ final class EpgImportStats {
       'duplicati: $duplicates, fini ricavate: $inferredStops)';
 }
 
+/// Stato di una sorgente EPG nell'archivio.
+final class EpgSource {
+  const EpgSource({
+    required this.name,
+    required this.priority,
+    this.url,
+    this.etag,
+    this.lastModified,
+    this.checkedAt,
+    this.importedAt,
+  });
+
+  final String name;
+
+  /// Priorità: il valore più **basso** vince quando lo stesso canale compare
+  /// in più sorgenti.
+  final int priority;
+
+  /// Indirizzo da cui è stata scaricata l'ultima volta (se scaricata).
+  final String? url;
+
+  /// Validatori HTTP dell'ultima copia importata (`ETag`, `Last-Modified`),
+  /// rimandati al server con `If-None-Match` / `If-Modified-Since`.
+  final String? etag;
+  final String? lastModified;
+
+  /// Ultimo controllo riuscito (anche con risposta "non modificato").
+  final DateTime? checkedAt;
+
+  /// Ultima importazione completata.
+  final DateTime? importedAt;
+
+  @override
+  String toString() => 'EpgSource($name, priorità $priority)';
+}
+
 /// Programma in onda e successivo di un canale.
 typedef NowNext = ({EpgProgramme? now, EpgProgramme? next});
 
 /// Archivio SQLite della guida. Gli orari sono salvati in secondi Unix UTC.
 ///
 /// Ogni sorgente EPG ha un nome ([import] la sostituisce per intero in una
-/// sola transazione: se la lettura fallisce resta la versione precedente).
+/// sola transazione: se la lettura fallisce resta la versione precedente) e
+/// una priorità. Le query senza `source` **fondono** le sorgenti: per ogni
+/// canale vincono i programmi della sorgente con priorità migliore, e quelli
+/// delle altre riempiono solo i buchi (fasce orarie senza programmi).
 final class EpgStore {
   EpgStore._(this._db) {
     _migrate();
@@ -54,7 +94,10 @@ final class EpgStore {
   /// Archivio in memoria (test, anteprime).
   factory EpgStore.inMemory() => EpgStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
+
+  /// Priorità delle righe orfane (sorgente senza riga in `source`).
+  static const _lastPriority = 1 << 30;
 
   /// Durata presunta di un programma senza fine nota (ultimo del canale).
   static const fallbackDuration = Duration(hours: 1);
@@ -66,8 +109,16 @@ final class EpgStore {
     if (version > schemaVersion) {
       throw StateError('Archivio EPG di una versione più recente ($version)');
     }
-    if (version == 0) {
-      _db.execute('''
+    if (version == schemaVersion) return;
+    _transaction(() {
+      if (version < 1) _createV1();
+      if (version < 2) _migrateToV2();
+      _db.execute('PRAGMA user_version = $schemaVersion');
+    });
+  }
+
+  void _createV1() {
+    _db.execute('''
         CREATE TABLE channel(
           ord INTEGER PRIMARY KEY,
           source TEXT NOT NULL,
@@ -87,13 +138,40 @@ final class EpgStore {
         -- Serve sia alle query per canale e ora sia a scartare i duplicati.
         CREATE UNIQUE INDEX programme_channel_start
           ON programme(channel_id, start, source);
-        PRAGMA user_version = $schemaVersion;
       ''');
-    }
+  }
+
+  /// v2: tabella delle sorgenti (priorità e validatori HTTP). Le sorgenti già
+  /// presenti ricevono una priorità in ordine alfabetico.
+  void _migrateToV2() {
+    _db.execute('''
+      CREATE TABLE source(
+        name TEXT PRIMARY KEY,
+        priority INTEGER NOT NULL,
+        url TEXT,
+        etag TEXT,
+        last_modified TEXT,
+        checked_at INTEGER,
+        imported_at INTEGER
+      );
+      INSERT INTO source(name, priority)
+        SELECT source, ROW_NUMBER() OVER (ORDER BY source) - 1 FROM (
+          SELECT source FROM channel UNION SELECT source FROM programme);
+    ''');
   }
 
   /// Sostituisce i dati della sorgente [source] con quelli di [items].
-  Future<EpgImportStats> import(String source, Stream<XmltvItem> items) async {
+  ///
+  /// Una sorgente nuova va in fondo all'ordine di priorità. [url], [etag] e
+  /// [lastModified] (di solito passati da `EpgUpdater`) vengono salvati nella
+  /// stessa transazione dei dati; senza, i validatori HTTP si azzerano.
+  Future<EpgImportStats> import(
+    String source,
+    Stream<XmltvItem> items, {
+    String? url,
+    String? etag,
+    String? lastModified,
+  }) async {
     var channels = 0, programmes = 0, duplicates = 0;
     _db.execute('BEGIN IMMEDIATE');
     final insertChannel = _db.prepare(
@@ -137,6 +215,16 @@ final class EpgStore {
         [source],
       );
       final inferred = _db.select('SELECT changes() AS n').first['n'] as int;
+      _db.execute(
+        '''
+        INSERT INTO source(name, priority, url, etag, last_modified,
+                           checked_at, imported_at)
+        VALUES (?1, (SELECT IFNULL(MAX(priority) + 1, 0) FROM source),
+                ?2, ?3, ?4, ?5, ?5)
+        ON CONFLICT(name) DO UPDATE SET url = IFNULL(?2, url), etag = ?3,
+          last_modified = ?4, checked_at = ?5, imported_at = ?5''',
+        [source, url, etag, lastModified, _secs(DateTime.now())],
+      );
       _db.execute('COMMIT');
       return EpgImportStats(
         channels: channels,
@@ -153,35 +241,96 @@ final class EpgStore {
     }
   }
 
-  /// Nomi delle sorgenti presenti.
-  List<String> sources() => [
-    for (final r in _db.select(
-      'SELECT DISTINCT source FROM channel UNION '
-      'SELECT DISTINCT source FROM programme ORDER BY 1',
-    ))
-      r.columnAt(0) as String,
+  /// Nomi delle sorgenti, in ordine di priorità.
+  List<String> sources() => [for (final s in sourceInfos()) s.name];
+
+  /// Stato delle sorgenti, in ordine di priorità.
+  List<EpgSource> sourceInfos() => [
+    for (final r in _db.select('SELECT * FROM source ORDER BY priority, name'))
+      _sourceFromRow(r),
   ];
 
+  /// Stato della sorgente [name], o `null` se non c'è.
+  EpgSource? sourceInfo(String name) {
+    final r = _db.select('SELECT * FROM source WHERE name = ?', [name]);
+    return r.isEmpty ? null : _sourceFromRow(r.first);
+  }
+
+  /// Riordina le priorità: le sorgenti di [order] vengono per prime, in
+  /// quell'ordine; le altre le seguono mantenendo l'ordine attuale. I nomi
+  /// sconosciuti si ignorano.
+  void setPriorities(List<String> order) {
+    final current = sources();
+    final listed = [
+      for (final n in order.toSet())
+        if (current.contains(n)) n,
+    ];
+    final all = [...listed, ...current.where((n) => !listed.contains(n))];
+    _transaction(() {
+      final stmt = _db.prepare('UPDATE source SET priority = ? WHERE name = ?');
+      try {
+        for (var i = 0; i < all.length; i++) {
+          stmt.execute([i, all[i]]);
+        }
+      } finally {
+        stmt.close();
+      }
+    });
+  }
+
+  /// Registra un controllo riuscito senza dati nuovi (HTTP 304). I validatori
+  /// cambiano solo se il server ne ha mandati di nuovi.
+  void markChecked(String name, {String? etag, String? lastModified}) {
+    _db.execute(
+      'UPDATE source SET checked_at = ?, etag = IFNULL(?, etag), '
+      'last_modified = IFNULL(?, last_modified) WHERE name = ?',
+      [_secs(DateTime.now()), etag, lastModified, name],
+    );
+  }
+
   /// Elimina una sorgente.
-  void removeSource(String source) {
+  void removeSource(String source) => _transaction(() {
     _db.execute('DELETE FROM programme WHERE source = ?', [source]);
     _db.execute('DELETE FROM channel WHERE source = ?', [source]);
+    _db.execute('DELETE FROM source WHERE name = ?', [source]);
+  });
+
+  void _transaction(void Function() body) {
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      body();
+      _db.execute('COMMIT');
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
   /// Canali, nell'ordine del file di origine.
-  List<EpgChannel> channels({String? source}) => [
-    for (final r in _db.select(
-      'SELECT data FROM channel ${source == null ? '' : 'WHERE source = ?'} '
-      'ORDER BY ord',
-      [?source],
-    ))
-      _channelFromJson(r['data'] as String),
-  ];
+  ///
+  /// Senza [source], un canale presente in più sorgenti compare una volta sola
+  /// (con i dati della sorgente con priorità migliore); l'ordine è quello
+  /// delle sorgenti per priorità, poi quello del file.
+  List<EpgChannel> channels({String? source}) {
+    final rows = source != null
+        ? _db.select('SELECT data FROM channel WHERE source = ? ORDER BY ord', [
+            source,
+          ])
+        : _db.select('''
+            SELECT data FROM (
+              SELECT c.data, c.ord, IFNULL(s.priority, $_lastPriority) AS prio,
+                ROW_NUMBER() OVER (PARTITION BY c.id
+                  ORDER BY IFNULL(s.priority, $_lastPriority), c.source) AS rn
+              FROM channel c LEFT JOIN source s ON s.name = c.source)
+            WHERE rn = 1 ORDER BY prio, ord''');
+    return [for (final r in rows) _channelFromJson(r['data'] as String)];
+  }
 
   /// Programmi di [channelId] che si sovrappongono a [[from], [to]).
   ///
   /// [shift] è il `tvg-shift` del canale: gli orari restituiti sono già
   /// spostati, e [from]/[to] vanno espressi nell'orario spostato.
+  /// Senza [source] le sorgenti vengono fuse per priorità (vedi [EpgStore]).
   List<EpgProgramme> programmes(
     String channelId, {
     required DateTime from,
@@ -189,19 +338,72 @@ final class EpgStore {
     Duration shift = Duration.zero,
     String? source,
   }) {
-    final rows = _db.select(
-      'SELECT start, stop, data FROM programme '
-      'WHERE channel_id = ? AND start < ? AND IFNULL(stop, start + ?) > ? '
-      '${source == null ? '' : 'AND source = ?'} ORDER BY start',
-      [
-        channelId,
-        _secs(to.subtract(shift)),
-        fallbackDuration.inSeconds,
-        _secs(from.subtract(shift)),
-        ?source,
-      ],
-    );
+    final lo = _secs(from.subtract(shift)), hi = _secs(to.subtract(shift));
+    final rows = source == null
+        ? _merged(channelId, lo, hi)
+        : _rows(channelId, lo, hi, source: source);
     return [for (final r in rows) _programmeFromRow(channelId, r, shift)];
+  }
+
+  /// Programmi che si sovrappongono a [[lo], [hi]) (secondi), ordinati per
+  /// priorità della sorgente e poi per inizio.
+  List<Row> _rows(String channelId, int lo, int hi, {String? source}) =>
+      _db.select(
+        'SELECT p.source, p.start, p.stop, p.data, '
+        'IFNULL(s.priority, $_lastPriority) AS prio '
+        'FROM programme p LEFT JOIN source s ON s.name = p.source '
+        'WHERE p.channel_id = ? AND p.start < ? '
+        'AND IFNULL(p.stop, p.start + ?) > ? '
+        '${source == null ? '' : 'AND p.source = ?'} '
+        'ORDER BY prio, p.source, p.start',
+        [channelId, hi, fallbackDuration.inSeconds, lo, ?source],
+      );
+
+  static int _stopOf(Row r) =>
+      (r['stop'] as int?) ?? (r['start'] as int) + fallbackDuration.inSeconds;
+
+  /// Fusione per priorità: ogni sorgente aggiunge solo i programmi che non si
+  /// sovrappongono a quelli già accettati dalle sorgenti migliori. Il
+  /// risultato è ordinato per inizio.
+  List<Row> _merged(String channelId, int lo, int hi) {
+    var rows = _rows(channelId, lo, hi);
+    if (rows.isEmpty) return const [];
+    // Un programma a cavallo dei bordi può sovrapporsi a programmi migliori
+    // fuori dall'intervallo (anche di una sorgente che nella finestra non
+    // compare): si allarga la ricerca a tutti i candidati, così il risultato
+    // non dipende dalla finestra richiesta.
+    var wideLo = lo, wideHi = hi;
+    for (final r in rows) {
+      wideLo = min(wideLo, r['start'] as int);
+      wideHi = max(wideHi, _stopOf(r));
+    }
+    if (wideLo < lo || wideHi > hi) rows = _rows(channelId, wideLo, wideHi);
+    if (rows.every((r) => r['source'] == rows.first['source'])) {
+      return [
+        for (final r in rows) // una sola sorgente: già per inizio
+          if ((r['start'] as int) < hi && _stopOf(r) > lo) r,
+      ];
+    }
+    final accepted = <Row>[];
+    var better = const <Row>[]; // accettati dalle sorgenti già esaminate
+    Object? current;
+    for (final r in rows) {
+      if (r['source'] != current) {
+        current = r['source'];
+        better = List.of(accepted);
+      }
+      final start = r['start'] as int, stop = _stopOf(r);
+      if (!better.any(
+        (b) => (b['start'] as int) < stop && start < _stopOf(b),
+      )) {
+        accepted.add(r);
+      }
+    }
+    accepted.sort(_byStart);
+    return [
+      for (final r in accepted)
+        if ((r['start'] as int) < hi && _stopOf(r) > lo) r,
+    ];
   }
 
   /// Programma in onda all'istante [at] e il successivo.
@@ -212,23 +414,55 @@ final class EpgStore {
     String? source,
   }) {
     final t = _secs(at.subtract(shift));
-    final bySource = source == null ? '' : 'AND source = ?';
+    if (source == null) return _mergedNowNext(channelId, t, shift);
     final now = _db.select(
       'SELECT start, stop, data FROM programme WHERE channel_id = ? '
-      'AND start <= ? AND IFNULL(stop, start + ?) > ? $bySource '
+      'AND start <= ? AND IFNULL(stop, start + ?) > ? AND source = ? '
       'ORDER BY start DESC LIMIT 1',
-      [channelId, t, fallbackDuration.inSeconds, t, ?source],
+      [channelId, t, fallbackDuration.inSeconds, t, source],
     );
     final next = _db.select(
       'SELECT start, stop, data FROM programme WHERE channel_id = ? '
-      'AND start > ? $bySource ORDER BY start LIMIT 1',
-      [channelId, t, ?source],
+      'AND start > ? AND source = ? ORDER BY start LIMIT 1',
+      [channelId, t, source],
     );
     return (
       now: now.isEmpty ? null : _programmeFromRow(channelId, now.first, shift),
       next: next.isEmpty
           ? null
           : _programmeFromRow(channelId, next.first, shift),
+    );
+  }
+
+  static int _byStart(Row a, Row b) =>
+      (a['start'] as int).compareTo(b['start'] as int);
+
+  NowNext _mergedNowNext(String channelId, int t, Duration shift) {
+    // Il "dopo" fuso inizia al più tardi quando inizia il "dopo" della
+    // sorgente migliore: basta fondere fino al più lontano tra quelli di
+    // tutte le sorgenti.
+    final last =
+        _db
+                .select(
+                  'SELECT MAX(s) FROM (SELECT MIN(start) AS s FROM programme '
+                  'WHERE channel_id = ? AND start > ? GROUP BY source)',
+                  [channelId, t],
+                )
+                .first
+                .columnAt(0)
+            as int?;
+    Row? now, next;
+    for (final r in _merged(channelId, t, (last ?? t) + 1)) {
+      final start = r['start'] as int;
+      if (start <= t) {
+        now = r; // ordinati per inizio: vince quello iniziato più tardi
+      } else {
+        next ??= r;
+      }
+    }
+    return (
+      now: now == null ? null : _programmeFromRow(channelId, now, shift),
+      next: next == null ? null : _programmeFromRow(channelId, next, shift),
     );
   }
 
@@ -247,6 +481,19 @@ final class EpgStore {
   // --- Serializzazione -----------------------------------------------------
 
   static int _secs(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+
+  static DateTime? _timeOrNull(Object? secs) =>
+      secs == null ? null : _time(secs as int);
+
+  static EpgSource _sourceFromRow(Row r) => EpgSource(
+    name: r['name'] as String,
+    priority: r['priority'] as int,
+    url: r['url'] as String?,
+    etag: r['etag'] as String?,
+    lastModified: r['last_modified'] as String?,
+    checkedAt: _timeOrNull(r['checked_at']),
+    importedAt: _timeOrNull(r['imported_at']),
+  );
 
   static DateTime _time(int secs) =>
       DateTime.fromMillisecondsSinceEpoch(secs * 1000, isUtc: true);
