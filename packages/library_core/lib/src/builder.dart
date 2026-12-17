@@ -24,15 +24,15 @@ class LibraryBuilder {
 
   ChannelLibrary build(List<LoadedPlaylist> playlists) {
     final norm = rules.normalizer;
-    final root = GroupNode('', '', const []);
+    final root = GroupNode('', '', const [], '');
     final buckets = <GroupNode, List<ChannelVariant>>{root: []};
 
-    final ordered = [
-      for (var i = 0; i < playlists.length; i++) (i, playlists[i]),
-    ]..sort((a, b) {
-        final p = a.$2.source.priority.compareTo(b.$2.source.priority);
-        return p != 0 ? p : a.$1.compareTo(b.$1);
-      });
+    final ordered =
+        [for (var i = 0; i < playlists.length; i++) (i, playlists[i])]
+          ..sort((a, b) {
+            final p = a.$2.source.priority.compareTo(b.$2.source.priority);
+            return p != 0 ? p : a.$1.compareTo(b.$1);
+          });
 
     var order = 0;
     for (final (_, pl) in ordered) {
@@ -56,7 +56,10 @@ class LibraryBuilder {
           final k = norm.groupKey(seg);
           var child = g.groups.where((c) => c.key == k).firstOrNull;
           if (child == null) {
-            child = GroupNode(seg, k, [...g.path, seg]);
+            child = GroupNode(seg, k, [
+              ...g.path,
+              seg,
+            ], g.isRoot ? k : '${g.pathKey}${GroupNode.pathKeySeparator}$k');
             g.groups.add(child);
             buckets[child] = [];
           }
@@ -67,7 +70,11 @@ class LibraryBuilder {
     }
 
     for (final MapEntry(key: group, value: variants) in buckets.entries) {
-      group.channels.addAll(_groupVariants(variants));
+      final nodes = _groupVariants(variants);
+      final saved = rules.customOrders[group.pathKey];
+      group.channels.addAll(
+        saved == null ? nodes : applyCustomOrder(nodes, saved),
+      );
     }
     return ChannelLibrary(root, norm);
   }
@@ -160,15 +167,54 @@ class LibraryBuilder {
   }
 }
 
+/// Applica un ordine personalizzato salvato ([saved], chiavi dei canali) ai
+/// nodi di un gruppo in ordine di playlist ([nodes]).
+///
+/// I canali presenti in [saved] seguono quell'ordine; quelli nuovi (comparsi
+/// dopo il salvataggio) si inseriscono subito dopo il canale che li precede
+/// nella playlist, cioè vicino ai loro "vicini" originali, e non in fondo.
+/// Le chiavi salvate di canali spariti vengono ignorate (e tornano a valere
+/// se il canale ricompare).
+List<ChannelNode> applyCustomOrder(
+  List<ChannelNode> nodes,
+  List<ChannelKey> saved,
+) {
+  final byKey = <ChannelKey, List<ChannelNode>>{};
+  for (final n in nodes) {
+    byKey.putIfAbsent(n.key, () => []).add(n);
+  }
+  final result = <ChannelNode>[];
+  final placed = <ChannelNode>{};
+  for (final k in saved) {
+    final queue = byKey[k];
+    if (queue == null || queue.isEmpty) continue;
+    final n = queue.removeAt(0);
+    result.add(n);
+    placed.add(n);
+  }
+  var head = 0; // un canale nuovo in testa alla playlist va in testa
+  for (var i = 0; i < nodes.length; i++) {
+    final n = nodes[i];
+    if (placed.contains(n)) continue;
+    if (i == 0) {
+      result.insert(head++, n);
+    } else {
+      result.insert(result.indexOf(nodes[i - 1]) + 1, n);
+    }
+    placed.add(n);
+  }
+  return result;
+}
+
 /// Union-find che tiene traccia dei `tvg-id` di ogni insieme, per rifiutare
 /// le unioni (non forzate) tra canali con `tvg-id` diversi.
 class _UnionFind {
   _UnionFind(int n, List<String?> ids)
-      : _parent = List.generate(n, (i) => i),
-        _ids = List.generate(
-          n,
-          (i) => {if (i < ids.length && ids[i] != null) ids[i]!},
-        );
+    : _parent = List.generate(n, (i) => i),
+      _ids = List.generate(
+        n,
+        (i) => {if (i < ids.length && ids[i] != null) ids[i]!},
+      );
 
   final List<int> _parent;
   final List<Set<String>> _ids;

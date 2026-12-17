@@ -13,6 +13,7 @@ class LibraryRules {
     this.splitVariants = const {},
     this.excludedFromFailover = const {},
     this.preferredVariants = const {},
+    this.customOrders = const {},
   });
 
   /// Separatori che creano la gerarchia dei gruppi.
@@ -31,4 +32,7 @@ class LibraryRules {
 
   /// Variante preferita per canale: diventa la prima del nodo.
   final Map<ChannelKey, VariantKey> preferredVariants;
+
+  /// Ordine personalizzato dei canali per gruppo (`GroupNode.pathKey`).
+  final Map<String, List<ChannelKey>> customOrders;
 }

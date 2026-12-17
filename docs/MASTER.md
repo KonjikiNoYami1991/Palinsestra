@@ -17,8 +17,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   tra sorgenti (fusione senza sovrapposizioni) + download condizionale (`EpgUpdater`, ETag/Last-Modified),
   31 test (più uno da ~250 MB con `-t pesante`). Dipendenze: `xml` 7.2, `sqlite3` 3.9 (Dart ≥ 3.14).
 - ✅ `packages/library_core`: modello della libreria canali (sorgenti miste, albero dei gruppi, varianti,
-  ordine della playlist, failover sicuro, chiavi stabili, regole utente), 21 test. Tutto in memoria:
-  persistenza di regole/preferiti/ordini ancora da fare.
+  ordine della playlist, failover sicuro, chiavi stabili, regole utente) + archivio SQLite `LibraryStore`
+  (sorgenti, regole, liste di preferiti, ordini personalizzati), 31 test. I canali non si salvano:
+  si ricostruiscono dalle playlist a ogni avvio.
 - ✅ `tools/bootstrap.sh` e `tools/check.sh`.
 - ✅ CI GitHub Actions (`.github/workflows/check.yml`): `check.sh` sui pacchetti modificati a ogni push/PR su `main`.
 - ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci), `docs/ANALISI_PLAYER.md` con l'analisi
@@ -67,7 +68,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 ## 7. Prossimi passi consigliati (in ordine)
 1. **`app/` desktop**: scheletro Flutter + player media_kit + lista canali + barra info
    (estendere la CI con Flutter e build per i tre sistemi).
-2. Poi: persistenza di libreria/preferiti/ordini (SQLite), editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).
+2. Poi: lettura/aggiornamento delle sorgenti playlist (file + URL con ETag), editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |

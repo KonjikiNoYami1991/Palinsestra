@@ -77,40 +77,56 @@ void main() {
     });
     test('parentesi con parole vere restano', () {
       expect(
-          n.channelKey('Rai 3 (TGR Lazio)'), n.channelKey('Rai 3 TGR Lazio'));
+        n.channelKey('Rai 3 (TGR Lazio)'),
+        n.channelKey('Rai 3 TGR Lazio'),
+      );
     });
     test('un nome fatto solo di marcatori non diventa vuoto', () {
       expect(n.channelKey('HD'), 'hd');
     });
     test('gruppi gerarchici', () {
-      expect(splitGroupPath(' Italia |  Sport / Calcio ', ['|', '/']),
-          ['Italia', 'Sport', 'Calcio']);
+      expect(splitGroupPath(' Italia |  Sport / Calcio ', ['|', '/']), [
+        'Italia',
+        'Sport',
+        'Calcio',
+      ]);
       expect(splitGroupPath('||', ['|']), isEmpty);
       expect(splitGroupPath(null, ['|']), isEmpty);
     });
   });
 
   group('albero e ordine', () {
-    test('gruppi gerarchici uniti tra sorgenti, ordine di prima apparizione',
-        () {
-      final lib = build([
-        pl('b', [('B1', 'Italia | Sport', null), ('B2', 'Cinema', null)],
-            priority: 1),
-        pl('a', [
-          ('A1', 'Notizie', null),
-          ('A2', 'italia/sport', null),
-          ('A3', null, null),
-        ]),
-      ]);
-      expect([for (final g in lib.root.groups) g.name],
-          ['Notizie', 'italia', 'Cinema']);
-      final sport = lib.group(['ITALIA', 'sport'])!;
-      expect(sport.name, 'sport'); // nome della prima apparizione (sorgente a)
-      expect(names(sport), ['A2', 'B1']);
-      expect(names(lib.root), ['A3']);
-      expect([for (final c in lib.allChannels) c.name],
-          ['A3', 'A1', 'A2', 'B1', 'B2']);
-    });
+    test(
+      'gruppi gerarchici uniti tra sorgenti, ordine di prima apparizione',
+      () {
+        final lib = build([
+          pl('b', [
+            ('B1', 'Italia | Sport', null),
+            ('B2', 'Cinema', null),
+          ], priority: 1),
+          pl('a', [
+            ('A1', 'Notizie', null),
+            ('A2', 'italia/sport', null),
+            ('A3', null, null),
+          ]),
+        ]);
+        expect(
+          [for (final g in lib.root.groups) g.name],
+          ['Notizie', 'italia', 'Cinema'],
+        );
+        final sport = lib.group(['ITALIA', 'sport'])!;
+        expect(
+          sport.name,
+          'sport',
+        ); // nome della prima apparizione (sorgente a)
+        expect(names(sport), ['A2', 'B1']);
+        expect(names(lib.root), ['A3']);
+        expect(
+          [for (final c in lib.allChannels) c.name],
+          ['A3', 'A1', 'A2', 'B1', 'B2'],
+        );
+      },
+    );
 
     test('ordine della playlist mai alfabetico', () {
       final lib = build([
@@ -145,8 +161,10 @@ void main() {
       final g = lib.group(['G'])!;
       expect(g.channels.length, 2);
       final rai = g.channels.first;
-      expect([for (final v in rai.variants) v.title],
-          ['Rai 1 HD', 'RAI 1', 'Rai 1 FHD']);
+      expect(
+        [for (final v in rai.variants) v.title],
+        ['Rai 1 HD', 'RAI 1', 'Rai 1 FHD'],
+      );
       expect(rai.isFlat, isFalse);
       expect(g.channels.last.isFlat, isTrue);
       expect(rai.variants[1].source.id, 'b'); // origine tracciata
@@ -217,8 +235,10 @@ void main() {
       ]);
       final node = lib.allChannels.single;
       expect(node.variants.length, 4);
-      expect([for (final v in node.failoverCandidates(node.primary)) v.key],
-          [const VariantKey('a', 'Rai 1 FHD'), const VariantKey('b', 'Rai 1')]);
+      expect(
+        [for (final v in node.failoverCandidates(node.primary)) v.key],
+        [const VariantKey('a', 'Rai 1 FHD'), const VariantKey('b', 'Rai 1')],
+      );
       // La variante senza tvg-id non ha nessuno su cui ripiegare.
       expect(node.failoverCandidates(node.variants[1]), isEmpty);
     });
@@ -244,7 +264,9 @@ void main() {
       );
       final node = lib.allChannels.single;
       expect(
-          [for (final v in node.failoverCandidates(node.primary)) v.key], [c]);
+        [for (final v in node.failoverCandidates(node.primary)) v.key],
+        [c],
+      );
     });
 
     test('conferma utente unisce nomi diversi nello stesso nodo', () {
@@ -254,9 +276,11 @@ void main() {
         [
           pl('a', [('Rai 1', 'G', null), ('Rete Uno', 'G', null)]),
         ],
-        LibraryRules(confirmedLinks: [
-          {a, b},
-        ]),
+        LibraryRules(
+          confirmedLinks: [
+            {a, b},
+          ],
+        ),
       );
       final node = lib.allChannels.single;
       expect(node.failoverCandidates(node.primary).single.key, b);
@@ -279,12 +303,9 @@ void main() {
 
     test('"separa" manuale per i falsi positivi', () {
       const sep = VariantKey('a', 'Rai 1 HD');
-      final lib = build(
-        [
-          pl('a', [('Rai 1', 'G', 'rai1.it'), ('Rai 1 HD', 'G', 'rai1.it')]),
-        ],
-        LibraryRules(splitVariants: {sep}),
-      );
+      final lib = build([
+        pl('a', [('Rai 1', 'G', 'rai1.it'), ('Rai 1 HD', 'G', 'rai1.it')]),
+      ], LibraryRules(splitVariants: {sep}));
       final ch = lib.allChannels.toList();
       expect(ch.length, 2);
       expect(ch.last.key, ChannelKey.variant(sep));
@@ -294,12 +315,14 @@ void main() {
   group('chiavi stabili', () {
     test('le chiavi non dipendono dagli URL (token che cambiano)', () {
       List<String> keys(String prefix) => [
-            for (final c in build([
-              pl('a', [('Rai 1', 'G', null), ('Rai 1', 'G', null)],
-                  urlPrefix: prefix),
-            ]).allChannels)
-              for (final v in c.variants) '${c.key} ${v.key}',
-          ];
+        for (final c in build([
+          pl('a', [
+            ('Rai 1', 'G', null),
+            ('Rai 1', 'G', null),
+          ], urlPrefix: prefix),
+        ]).allChannels)
+          for (final v in c.variants) '${c.key} ${v.key}',
+      ];
       expect(keys('http://x?token=1'), keys('http://y?token=2'));
       expect(keys('http://x').toSet().length, 2); // titoli uguali: ordinale
     });
