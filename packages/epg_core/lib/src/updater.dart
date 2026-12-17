@@ -12,7 +12,8 @@ enum EpgUpdateStatus {
   /// Scaricata e importata una nuova copia.
   updated,
 
-  /// Il server ha risposto `304 Not Modified`: dati invariati.
+  /// Il server ha risposto `304 Not Modified`, o il file locale non è
+  /// cambiato: dati invariati.
   notModified,
 }
 
@@ -83,6 +84,11 @@ final class EpgUpdater {
   /// Aggiorna la sorgente [source] scaricandola da [url]. Con [force] la
   /// richiesta non è condizionale (si riscarica comunque).
   ///
+  /// [savedUrl] è l'indirizzo da salvare nell'archivio e da confrontare per
+  /// la richiesta condizionale (predefinito: [url]). Serve quando [url]
+  /// contiene credenziali: si salva la versione con i segnaposto.
+  /// [headers] si aggiungono alla richiesta (es. `Authorization`).
+  ///
   /// Lancia [EpgHttpException] per risposte diverse da 200/304,
   /// [TimeoutException] se il server smette di mandare dati, e le eccezioni
   /// di lettura (es. [FormatException] per un XMLTV troncato).
@@ -90,14 +96,18 @@ final class EpgUpdater {
     String source,
     Uri url, {
     bool force = false,
+    String? savedUrl,
+    Map<String, String> headers = const {},
   }) async {
+    final saved = savedUrl ?? url.toString();
     final prev = store.sourceInfo(source);
     final request = await _client.getUrl(url);
     request.headers.set(HttpHeaders.userAgentHeader, userAgent);
+    headers.forEach(request.headers.set);
     if (!force &&
         prev != null &&
         prev.importedAt != null &&
-        prev.url == url.toString()) {
+        prev.url == saved) {
       if (prev.etag case final etag?) {
         request.headers.set(HttpHeaders.ifNoneMatchHeader, etag);
       }
@@ -133,7 +143,7 @@ final class EpgUpdater {
       final stats = await store.import(
         source,
         reader.readFile(file.path),
-        url: url.toString(),
+        url: saved,
         etag: etag,
         lastModified: lastModified,
       );
@@ -145,6 +155,50 @@ final class EpgUpdater {
     } finally {
       await dir.delete(recursive: true);
     }
+  }
+
+  /// Importa la sorgente [source] dal file locale [path], solo se data di
+  /// modifica o dimensione sono cambiate dall'ultima importazione (o con
+  /// [force]). Funziona anche su NAS e bind mount, dove le notifiche del
+  /// filesystem spesso non arrivano.
+  Future<EpgUpdateResult> importFile(
+    String source,
+    String path, {
+    bool force = false,
+  }) async {
+    final stat = await File(path).stat();
+    if (stat.type == FileSystemEntityType.notFound) {
+      throw FileSystemException('File non trovato', path);
+    }
+    final modified = stat.modified.toUtc();
+    if (!force && fileChanged(source, path) == false) {
+      store.markChecked(source);
+      return const EpgUpdateResult(EpgUpdateStatus.notModified);
+    }
+    final stats = await store.import(
+      source,
+      reader.readFile(path),
+      fileSize: stat.size,
+      fileModified: modified,
+    );
+    return EpgUpdateResult(
+      EpgUpdateStatus.updated,
+      stats: stats,
+      bytes: stat.size,
+    );
+  }
+
+  /// `true` se il file [path] è diverso dall'ultima importazione di
+  /// [source] (o mai importato), `false` se uguale, `null` se non esiste.
+  bool? fileChanged(String source, String path) {
+    final f = File(path);
+    if (!f.existsSync()) return null;
+    final stat = f.statSync();
+    final prev = store.sourceInfo(source);
+    return prev?.importedAt == null ||
+        prev!.fileSize != stat.size ||
+        prev.fileModified?.millisecondsSinceEpoch !=
+            stat.modified.toUtc().millisecondsSinceEpoch;
   }
 
   /// Chiude il client HTTP, se creato da questo oggetto.

@@ -4,6 +4,8 @@
 /// Modello della libreria canali di Palinsestra.
 library;
 
+export 'package:storage_core/storage_core.dart' show RetryBackoff;
+
 export 'src/builder.dart';
 export 'src/credentials.dart';
 export 'src/model.dart';

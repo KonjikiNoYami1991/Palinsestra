@@ -14,8 +14,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ Licenza **GPL-3.0-or-later**, copyright "Palinsestra contributors".
 - ✅ `packages/m3u_core`: parser M3U senza perdite, 23 test (incluso fuzz su 3000 documenti), tutti verdi.
 - ✅ `packages/epg_core`: lettore XMLTV in streaming (`.xml`/`.xml.gz`) + archivio SQLite con priorità
-  tra sorgenti (fusione senza sovrapposizioni) + download condizionale (`EpgUpdater`, ETag/Last-Modified),
-  31 test (più uno da ~250 MB con `-t pesante`). Dipendenze: `xml` 7.2, `sqlite3` 3.9 (Dart ≥ 3.14).
+  tra sorgenti (fusione senza sovrapposizioni) + download condizionale (`EpgUpdater`, ETag/Last-Modified)
+  + pianificazione (`EpgScheduler`: URL e file, attesa crescente dopo gli errori, pulizia del passato),
+  38 test (più uno da ~250 MB con `-t pesante`). Dipendenze: `xml` 7.2, `sqlite3` 3.9 (Dart ≥ 3.14).
 - ✅ `packages/library_core`: modello della libreria canali (sorgenti miste, albero dei gruppi, varianti,
   ordine della playlist, failover sicuro, chiavi stabili, regole utente) + archivio SQLite `LibraryStore`
   (sorgenti con stato dell'ultimo caricamento, regole, preferiti, ordini personalizzati) + `PlaylistLoader`
@@ -74,7 +75,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 ## 7. Prossimi passi consigliati (in ordine)
 1. **`app/` desktop**: scheletro Flutter + player media_kit + lista canali + barra info
    (estendere la CI con Flutter e build per i tre sistemi).
-2. Poi: portachiavi vero in `app/` (`flutter_secure_storage` dietro `CredentialVault`), pianificazione EPG (può riusare `RetryBackoff`), editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).
+2. Poi: portachiavi vero in `app/` (`flutter_secure_storage` dietro `CredentialVault`) (può riusare `RetryBackoff`), editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |

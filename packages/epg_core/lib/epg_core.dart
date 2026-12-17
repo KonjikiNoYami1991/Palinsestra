@@ -6,6 +6,7 @@ library;
 
 export 'src/model.dart';
 export 'src/reader.dart';
+export 'src/scheduler.dart';
 export 'src/store.dart';
 export 'src/time.dart';
 export 'src/updater.dart';
