@@ -32,6 +32,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/licenses/
 
 # SQLite compilato dal sorgente incluso nel repository (third_party/sqlite): niente download
 # da GitHub, stesso SQLite su tutti i sistemi. Restano le opzioni di compilazione di package:sqlite3.
