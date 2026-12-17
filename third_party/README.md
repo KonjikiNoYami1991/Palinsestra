@@ -40,11 +40,38 @@ tools/deps.sh install macos     # oppure ios, android
 - iOS: l'xcframework contiene anche le parti per il simulatore, ma nell'app finisce solo quella per il
   dispositivo. Le librerie ffmpeg/libmpv restano comunque la parte più pesante dell'app.
 
-## Licenze dei binari libmpv (da completare, vedi `TODO.md`)
-Gli archivi non contengono file di licenza. mpv è GPL-2.0-or-later (LGPL-2.1-or-later se compilato con
-`-Dgpl=false`), FFmpeg LGPL-2.1-or-later (GPL se compilato con componenti GPL), ANGLE BSD-3-Clause:
-tutte compatibili con la GPL-3.0-or-later di Palinsestra. Va verificata la configurazione esatta nei
-repository di build (sorgenti corrispondenti per chi riceve i binari):
+## Licenze dei binari libmpv (verificate il 17/12/2026)
+Verifica fatta sui **binari inclusi**, non solo sulla documentazione: FFmpeg e mpv incorporano licenza,
+opzioni di configure e funzioni attive (`strings` sulle librerie).
+
+| Piattaforma | mpv | FFmpeg | Funzione `gpl` di mpv |
+|---|---|---|---|
+| Windows (`libmpv-2.dll`) | `-Dgpl=false` → LGPL-2.1-or-later | `--disable-gpl --disable-nonfree --enable-version3` → "LGPL version 3 or later" | assente |
+| macOS, iOS (xcframework "video-default") | `-Dgpl=false` | `--enable-version3` → "LGPL version 3 or later" | assente |
+| Android, 4 architetture (flavor "default") | `-Dgpl=false` | `--disable-gpl --disable-nonfree --enable-version3` → "LGPL version 3 or later" | assente |
+
+Quindi **niente componenti GPL né "nonfree"**: rubberband, libdvdnav ecc., pur presenti negli script di
+build Windows, non risultano attivi. `--enable-version3` deriva da mbedtls (Apache-2.0) e porta FFmpeg a
+LGPLv3+ (il README di libmpv-darwin-build dice LGPL-2.1, ma il binario dichiara v3: vale il binario).
+
+Librerie collegate dentro libmpv (dagli script di build e dall'elenco delle funzioni attive): libass (ISC),
+FreeType (FTL, con obbligo di citazione), HarfBuzz (MIT), FriBidi (LGPL-2.1+), mbedtls (Apache-2.0),
+dav1d (BSD-2), libxml2 (MIT), uchardet (MPL-1.1/GPL-2/LGPL-2.1, si sceglie LGPL), libpng; solo su Windows
+anche lcms2 (MIT), mujs (ISC), libjpeg-turbo (BSD/IJG), libjxl (BSD-3), libarchive (BSD-2), shaderc e
+SPIRV-Cross (Apache-2.0), zimg (WTFPL), libiconv (LGPL-2.1+), zlib. ANGLE (Windows): libEGL/libGLESv2
+(BSD-3, Google), SwiftShader e loader Vulkan (Apache-2.0), zlib.
+
+**Compatibilità con la GPL-3.0-or-later di Palinsestra: sì** (LGPL v2.1+/v3+, Apache-2.0, BSD, MIT, ISC,
+FTL sono compatibili con la GPLv3; la FTL non lo sarebbe con la sola GPLv2).
+
+Eccezione da decidere: **`d3dcompiler_47.dll`** (bundle Windows, ANGLE) è un binario **proprietario Microsoft**,
+ridistribuibile dal Windows SDK e già presente in Windows 8.1 e successivi. Lo carica ANGLE, non il codice GPL;
+si può anche togliere dal pacchetto per Windows 10/11.
+
+Obblighi quando si distribuiscono le release (vedi `TODO.md`): testi delle licenze e avvisi (LGPL, Apache-2.0,
+citazione FreeType) nell'app e nei pacchetti; indicazione delle sorgenti corrispondenti, cioè i repository di
+build alle versioni usate (Windows: tag `2023-09-24`, codice al commit `2ad4f42` del ramo master;
+macOS/iOS: tag `v0.6.0`; Android: tag `v1.1.7`); librerie lasciate sostituibili (collegamento dinamico: già così).
 - https://github.com/media-kit/libmpv-win32-video-build
 - https://github.com/media-kit/libmpv-darwin-build
 - https://github.com/media-kit/libmpv-android-video-build

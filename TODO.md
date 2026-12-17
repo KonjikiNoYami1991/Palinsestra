@@ -294,8 +294,12 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       barra info con EPG in onda/successivo, failover sicuro, aggiunta/rimozione playlist, scorciatoie base
 - [x] CI: `check.sh app` + build Linux/Windows/macOS (`.github/workflows/app.yml`; build Windows/macOS
       mai provate in locale: controllare il primo giro)
-- [ ] Player media_kit (libmpv): verificare build LGPL/GPL dei binari inclusi in `third_party/media_kit/`
-      (configurazione nei repository di build, vedi `third_party/README.md`; su Linux si usa la `libmpv` di sistema)
+- [x] Player media_kit (libmpv): licenze dei binari inclusi verificate sui binari stessi: mpv `-Dgpl=false`,
+      FFmpeg LGPLv3+, niente GPL/nonfree, tutto compatibile con GPL-3.0 (dettagli in `third_party/README.md`)
+- [ ] Avvisi di licenza nell'app (pagina "Informazioni") e nei pacchetti di release: testi LGPL/Apache-2.0/MIT/BSD,
+      citazione FreeType, link alle sorgenti dei binari libmpv (repository di build e versioni)
+- [ ] Windows: decidere se togliere dal pacchetto `d3dcompiler_47.dll` (proprietario Microsoft, già presente
+      in Windows 8.1 e successivi) o tenerlo come ridistribuibile del Windows SDK
 - [x] Portachiavi del sistema dietro `CredentialVault` (`KeychainVault`; pulizia delle voci di sorgenti rimosse)
 - [ ] Archivi in un isolate separato (oggi SQLite gira sul thread dell'interfaccia: va bene per lo scheletro)
 - [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API) (impostato `hwdec=auto-safe`; da verificare sui tre sistemi)
