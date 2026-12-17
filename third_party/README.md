@@ -74,8 +74,10 @@ binario**: nella dll mancano tutte le stringhe del filtro lzop (l'unico che lo u
 il linker (`--gc-sections`, LTO) l'ha scartato. Da ricontrollare se si aggiorna libmpv per Windows.
 
 Avvisi nell'app: "Informazioni" → licenze. I testi originali stanno in `app/assets/licenses/` (presi dai
-repository ufficiali a dicembre 2026) e l'elenco dei componenti in `app/lib/src/licenses.dart`; un test
-controlla che ogni testo citato esista e che nessuno resti inutilizzato. Se cambia una libreria nativa,
+repository ufficiali a dicembre 2026) e l'elenco dei componenti in `app/lib/src/license_data.dart`; un test
+controlla che ogni testo citato esista e che nessuno resti inutilizzato. Nei pacchetti di release c'è anche
+`THIRD_PARTY_NOTICES.txt` accanto all'eseguibile: lo scrive `dart tool/notices.dart <sistema> <cartella>`
+(da `app/`, dopo `flutter build`; in CI è già un passo del workflow `app`). Se cambia una libreria nativa,
 aggiornare elenco e testi.
 
 Obblighi quando si distribuiscono le release (vedi `TODO.md`): testi delle licenze e avvisi (LGPL, Apache-2.0,

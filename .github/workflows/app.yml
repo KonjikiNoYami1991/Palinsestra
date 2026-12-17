@@ -81,6 +81,10 @@ jobs:
           if [ -e "${{ matrix.bundle }}/d3dcompiler_47.dll" ]; then
             echo "d3dcompiler_47.dll non deve essere nel pacchetto"; exit 1
           fi
+      - name: Avvisi di licenza accanto all'eseguibile
+        working-directory: app
+        shell: bash
+        run: dart tool/notices.dart ${{ matrix.target }} "$GITHUB_WORKSPACE/${{ matrix.bundle }}"
       - uses: actions/upload-artifact@v4
         with:
           name: palinsestra-${{ matrix.target }}
