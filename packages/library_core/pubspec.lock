@@ -344,6 +344,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.12.2"
+  storage_core:
+    dependency: "direct main"
+    description:
+      path: "../storage_core"
+      relative: true
+    source: path
+    version: "0.1.0"
   stream_channel:
     dependency: transitive
     description:

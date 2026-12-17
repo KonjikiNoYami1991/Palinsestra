@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/storage_core.dart';
 import 'package:test/test.dart';
 
 const src = PlaylistSource(
@@ -250,5 +251,24 @@ void main() {
     addTearDown(s2.close);
     expect(s2.sources().single.name, 'Casa');
     expect(s2.favorites(id), [ChannelKey.tvgId('x')]);
+  });
+
+  test('cartella dei dati (bind mount) e backup a caldo', () {
+    final dir = Directory.systemTemp.createTempSync('libdata');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final data = DataDir.resolve(
+      environment: {
+        'PALINSESTRA_DATA_DIR': '${dir.path}/data',
+        'PALINSESTRA_DB_DIR': '${dir.path}/fast',
+      },
+    );
+    final s = LibraryStore.openIn(data)..saveSource(src);
+    expect(File('${dir.path}/fast/library.db').existsSync(), isTrue);
+    s
+      ..backup('${dir.path}/backup/library.db')
+      ..close();
+    final copy = LibraryStore.open('${dir.path}/backup/library.db');
+    addTearDown(copy.close);
+    expect(copy.sources().single.id, 'a');
   });
 }

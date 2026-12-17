@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:sqlite3/sqlite3.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'model.dart';
 
@@ -85,11 +86,24 @@ final class EpgStore {
   }
 
   /// Apre (o crea) l'archivio su file.
-  factory EpgStore.open(String path) {
-    final db = sqlite3.open(path);
-    db.execute('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
-    return EpgStore._(db);
-  }
+  ///
+  /// Il journal (WAL o classico) si sceglie in base al filesystem: vedi
+  /// `openDatabase` di `storage_core` (volumi, bind mount, condivisioni).
+  factory EpgStore.open(
+    String path, {
+    DatabaseOptions options = const DatabaseOptions(),
+  }) => EpgStore._(openDatabase(path, options: options));
+
+  /// Apre l'archivio nella cartella degli archivi di [dir]
+  /// (`PALINSESTRA_DB_DIR`, predefinito `<dati>/db`), come [fileName].
+  factory EpgStore.openIn(DataDir dir, {DatabaseOptions? options}) =>
+      EpgStore.open(
+        dir.databasePath(fileName),
+        options: options ?? DatabaseOptions.fromEnvironment(),
+      );
+
+  /// Nome del file dell'archivio nella cartella dei dati.
+  static const fileName = 'epg.db';
 
   /// Archivio in memoria (test, anteprime).
   factory EpgStore.inMemory() => EpgStore._(sqlite3.openInMemory());
@@ -475,6 +489,10 @@ final class EpgStore {
     ]);
     return _db.updatedRows;
   }
+
+  /// Backup coerente "a caldo" della guida in [destination] (un solo
+  /// file, senza `-wal`/`-shm`; non deve esistere).
+  void backup(String destination) => backupDatabase(_db, destination);
 
   void close() => _db.close();
 

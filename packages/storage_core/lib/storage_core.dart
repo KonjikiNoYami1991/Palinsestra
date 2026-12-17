@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+/// Cartella dei dati e apertura degli archivi SQLite.
+library;
+
+export 'src/data_dir.dart';
+export 'src/database.dart';
+export 'src/mounts.dart';
