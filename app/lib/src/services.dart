@@ -5,6 +5,8 @@ import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart';
 
+import 'keychain_vault.dart';
+
 /// Tutto ciò che l'app usa fuori dall'interfaccia: archivi, caricamento
 /// delle playlist, guida EPG e pianificatori. Un solo oggetto, creato
 /// all'avvio e chiuso all'uscita.
@@ -27,6 +29,7 @@ final class AppServices {
       library: LibraryStore.openIn(dir),
       epg: EpgStore.openIn(dir),
       cacheDir: '${dir.cache}/playlists',
+      credentials: KeychainVault(SystemSecretStore()),
       dataDir: dir,
     );
   }
@@ -40,9 +43,7 @@ final class AppServices {
     DataDir? dataDir,
     Duration tick = const Duration(minutes: 1),
   }) {
-    // TODO(portachiavi): sostituire con il portachiavi del sistema
-    // (`flutter_secure_storage`). Per ora le credenziali valgono solo per
-    // la sessione e non finiscono mai su disco.
+    // Senza portachiavi (test): solo in memoria, mai su disco.
     final vault = credentials ?? MemoryCredentialVault();
     final loader = PlaylistLoader(
       store: library,
@@ -75,6 +76,16 @@ final class AppServices {
   final EpgScheduler epgScheduler;
   final CredentialVault credentials;
   final DataDir? dataDir;
+
+  /// Toglie dal portachiavi le credenziali di sorgenti che non esistono più.
+  Future<void> pruneCredentials() async {
+    final vault = credentials;
+    if (vault is! KeychainVault) return;
+    await vault.prune({
+      for (final s in library.sources()) s.id,
+      for (final f in epg.feeds()) epgCredentialKey(f.name),
+    });
+  }
 
   /// Chiave delle credenziali di una sorgente EPG nel portachiavi.
   static String epgCredentialKey(String feedName) => 'epg:$feedName';

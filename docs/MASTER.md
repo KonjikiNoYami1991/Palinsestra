@@ -31,7 +31,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci), `docs/ANALISI_PLAYER.md` con l'analisi
   di TiviMate, Televizo e Hypnotix.
 - ✅ `app/`: scheletro Flutter 3.50 desktop (gruppi · canali · video libmpv, barra info EPG, failover sicuro,
-  playlist e guide `url-tvg` collegate ai pianificatori), 6 test, build Linux provata. CI `app.yml`.
+  playlist e guide `url-tvg` collegate ai pianificatori, credenziali nel portachiavi del sistema),
+  10 test, build Linux provata. CI `app.yml`.
 - ⏳ `server/`, `sidecar/`: cartelle vuote.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
@@ -73,12 +74,11 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - `sqlite3` (Dart) scarica una libreria SQLite precompilata da GitHub al primo `dart test`
   (build hook): serve rete verso github.com, oppure `source: system` nella configurazione degli hook.
 - Flutter: `tools/bootstrap.sh --flutter` (3.50.3 in `/opt/flutter`); verifica dell'app con `tools/check.sh app`.
-  Build Linux: `libgtk-3-dev libmpv-dev`; qui GitHub blocca il download di mimalloc (vedi `app/README.md`).
+  Build Linux: `libgtk-3-dev libmpv-dev libsecret-1-dev`; qui GitHub blocca il download di mimalloc (vedi `app/README.md`).
 
 ## 7. Prossimi passi consigliati (in ordine)
-1. **Portachiavi vero** in `app/` (`flutter_secure_storage` dietro `CredentialVault`).
-2. App: guida EPG a griglia, preferiti e ordine nell'interfaccia, schermo intero del sistema, archivi in un isolate.
-3. Poi: editor, registrazioni, Android TV, server (immagine Docker), sidecar WorldLiveTV (vedi `TODO.md`).
+1. App: guida EPG a griglia, preferiti e ordine nell'interfaccia, schermo intero del sistema, archivi in un isolate.
+2. Poi: editor, registrazioni, Android TV, server (immagine Docker), sidecar WorldLiveTV (vedi `TODO.md`).
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |

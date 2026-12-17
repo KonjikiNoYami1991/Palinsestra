@@ -75,9 +75,8 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Utente e password nel link non vengono salvati con la playlist. '
-            'Finché non arriva il portachiavi del sistema valgono solo per '
-            'questa sessione.',
+            'Utente, password e token nel link vanno nel portachiavi del '
+            'sistema: con la playlist resta solo l\'indirizzo senza segreti.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
