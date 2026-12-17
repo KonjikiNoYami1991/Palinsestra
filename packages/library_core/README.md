@@ -40,6 +40,18 @@ preferita, "separa", esclusioni dal failover, conferme di "stesso canale"
 I canali non si salvano: si ricostruiscono dalle playlist. Le credenziali non
 vanno qui (`location` senza segreti). Schema versionato con `PRAGMA user_version`.
 
+## Lettura delle sorgenti (`PlaylistLoader`)
+
+- **URL:** download condizionale (`ETag`/`Last-Modified`, `304` = niente da scaricare),
+  User-Agent per sorgente, limite di dimensione, timeout sui dati fermi.
+- **File:** lettura dal disco; `hasChanged` confronta data e dimensione (va bene anche
+  su NAS e bind mount, dove le notifiche del filesystem spesso non arrivano).
+- **Ultima copia valida** in `cacheDir` (scrittura atomica): se la sorgente non risponde,
+  dà un errore HTTP o manda una pagina HTML/una playlist vuota, si usa la copia e l'errore
+  va nello stato (`LibraryStore.sourceStatus`), **senza credenziali** (`redactUrl`).
+- `loadAll`: tutte le sorgenti abilitate in parallelo; l'errore di una non blocca le altre.
+- `RequestDecorator`: aggancio per aggiungere credenziali dal portachiavi.
+
 ## Limiti attuali
 
 - Ordine personalizzato solo per i canali, non ancora per i gruppi.

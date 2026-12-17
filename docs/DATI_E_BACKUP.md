@@ -12,10 +12,11 @@ del programma → variabile d'ambiente → predefinito del sistema operativo.
 |---|---|---|
 | `PALINSESTRA_DATA_DIR` | radice dei dati | Linux `~/.local/share/palinsestra` (o `$XDG_DATA_HOME`), macOS `~/Library/Application Support/Palinsestra`, Windows `%APPDATA%\Palinsestra`; nell'immagine Docker `/data` |
 | `PALINSESTRA_DB_DIR` | archivi SQLite (`library.db`, `epg.db`) | `<dati>/db` |
-| `PALINSESTRA_CACHE_DIR` | dati ricreabili (loghi, playlist scaricate) | `<dati>/cache` |
+| `PALINSESTRA_CACHE_DIR` | dati ricreabili (loghi, ultima copia valida delle playlist in `playlists/`) | `<dati>/cache` |
 | `PALINSESTRA_DB_JOURNAL` | `auto`, `wal` o `delete` | `auto` |
 
-La cache si può escludere dal backup: si ricrea da sola.
+La cache si può escludere dal backup: si ricrea da sola. Unica conseguenza: dopo un ripristino senza cache, una
+sorgente irraggiungibile non ha più la sua "ultima copia valida" finché non risponde di nuovo.
 
 ## Docker: bind mount consigliato
 Esempio indicativo: il server e la sua immagine non esistono ancora.
