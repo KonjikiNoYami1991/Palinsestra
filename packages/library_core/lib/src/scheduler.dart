@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
-import 'dart:math';
+
+import 'package:storage_core/storage_core.dart' show RetryBackoff;
 
 import 'loader.dart';
 import 'source.dart';
@@ -35,26 +36,6 @@ final class RefreshEvent {
   String toString() =>
       'RefreshEvent(${playlists.length} playlist, cambiate: $changed, '
       'errori: ${errors.keys})';
-}
-
-/// Attesa crescente tra i tentativi falliti: [base], 2×, 4×… fino a [max].
-final class RetryBackoff {
-  const RetryBackoff({
-    this.base = const Duration(minutes: 1),
-    this.max = const Duration(hours: 1),
-  });
-
-  final Duration base;
-  final Duration max;
-
-  /// Attesa dopo [failures] fallimenti consecutivi (≥ 1).
-  Duration after(int failures) {
-    final factor = pow(2, min(failures - 1, 30)).toInt();
-    final ms = base.inMilliseconds * factor;
-    return ms >= max.inMilliseconds || ms <= 0
-        ? max
-        : Duration(milliseconds: ms);
-  }
 }
 
 /// Tiene aggiornate le playlist della libreria.

@@ -40,8 +40,11 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       poi importazione atomica)
 - [x] Gestione `tvg-shift` e fusi orari (orari in UTC; `shift` applicato nelle query)
 - [x] Più sorgenti EPG con priorità: la migliore vince, le altre riempiono solo le fasce libere
-- [ ] Pianificazione degli aggiornamenti (intervallo per sorgente, nuovo tentativo con attesa crescente)
-- [ ] Sorgenti da file locale: reimportazione quando il file cambia su disco
+- [x] Pianificazione degli aggiornamenti (`EpgScheduler`: intervallo per sorgente, nuovo tentativo con
+      attesa crescente, "aggiorna ora", pulizia dei programmi vecchi; configurazione in `EpgStore.saveFeed`)
+- [x] Sorgenti da file locale: reimportazione quando il file cambia su disco (`EpgUpdater.importFile`)
+- [ ] Nell'app: collegare `EpgScheduler.resolve` al portachiavi (`CredentialVault` di library_core) per
+      gli URL EPG con credenziali (es. `xmltv.php?username=…`), e l'`url-tvg` delle playlist alle sorgenti EPG
 - [x] Test con file da centinaia di MB (60 MB sempre, 250 MB con `-t pesante`): memoria limitata
 - [ ] Opzione per tenere un XMLTV troncato (oggi l'importazione si annulla e resta la versione precedente)
 - [ ] Nell'app: `EpgStore` in un isolate separato (l'API di `sqlite3` è sincrona)

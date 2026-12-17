@@ -51,6 +51,23 @@ Guida dei programmi XMLTV per Palinsestra: lettura **in streaming** e archivio
   transazione: con errori HTTP (`EpgHttpException`), timeout o XMLTV troncato
   resta la copia precedente, validatori compresi.
 - Gzip sia come `Content-Encoding` sia come file `.xml.gz`.
+- `savedUrl`/`headers`: con credenziali nell'indirizzo si salva la versione con i
+  segnaposto (`{{password}}`), mai quella vera.
+- `importFile(sorgente, percorso)`: reimporta solo se data o dimensione del file sono
+  cambiate (va bene anche su NAS e bind mount).
+
+## Pianificazione (`EpgScheduler`)
+
+- Sorgenti configurate nell'archivio: `store.saveFeed(EpgFeed(...))` (URL o file,
+  intervallo; predefinito 12 h, `null` = solo a mano). Schema v3.
+- A ogni giro (`tick`, predefinito 1 min) aggiorna solo ciò che serve: URL mai
+  scaricati, cambiati o con intervallo scaduto (richiesta condizionale); file cambiati.
+- Errori: restano i dati di prima, il messaggio (senza credenziali) va in
+  `sourceInfo(...).error`, nuovo tentativo con attesa crescente (`RetryBackoff` di
+  storage_core, da 5 min a 1 h). `refreshNow()` ignora intervalli e attese.
+- `resolve`: prepara la richiesta vera (credenziali dal portachiavi, header, valori da
+  mascherare). Importazioni una alla volta, giri mai sovrapposti.
+- `keepPast` (predefinito 1 giorno): elimina i programmi finiti da più tempo.
 
 ## Test
 

@@ -34,6 +34,48 @@ final class EpgImportStats {
       'duplicati: $duplicates, fini ricavate: $inferredStops)';
 }
 
+/// Tipo di una sorgente EPG configurata.
+enum EpgFeedKind { url, file }
+
+/// Configurazione di una sorgente EPG da tenere aggiornata (vedi
+/// `EpgScheduler`).
+final class EpgFeed {
+  const EpgFeed({
+    required this.name,
+    required this.kind,
+    required this.location,
+    this.refreshInterval = const Duration(hours: 12),
+  });
+
+  /// Nome della sorgente nell'archivio (chiave).
+  final String name;
+  final EpgFeedKind kind;
+
+  /// Indirizzo o percorso. Per gli URL **senza** segreti: eventuali
+  /// credenziali vanno come segnaposto (`{{password}}`) e si sostituiscono
+  /// solo al momento del download (`EpgScheduler.resolveUrl`).
+  final String location;
+
+  /// Ogni quanto ricontrollare (`null`: solo a mano o al primo avvio). I file
+  /// locali si ricontrollano a ogni giro (data e dimensione) e questo valore
+  /// si ignora.
+  final Duration? refreshInterval;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EpgFeed &&
+      other.name == name &&
+      other.kind == kind &&
+      other.location == location &&
+      other.refreshInterval == refreshInterval;
+
+  @override
+  int get hashCode => Object.hash(name, kind, location, refreshInterval);
+
+  @override
+  String toString() => 'EpgFeed($name, ${kind.name})';
+}
+
 /// Stato di una sorgente EPG nell'archivio.
 final class EpgSource {
   const EpgSource({
@@ -44,6 +86,11 @@ final class EpgSource {
     this.lastModified,
     this.checkedAt,
     this.importedAt,
+    this.feed,
+    this.error,
+    this.errorAt,
+    this.fileSize,
+    this.fileModified,
   });
 
   final String name;
@@ -65,6 +112,17 @@ final class EpgSource {
 
   /// Ultima importazione completata.
   final DateTime? importedAt;
+
+  /// Configurazione salvata con [EpgStore.saveFeed], se c'è.
+  final EpgFeed? feed;
+
+  /// Ultimo errore (senza credenziali), azzerato dal primo controllo riuscito.
+  final String? error;
+  final DateTime? errorAt;
+
+  /// Dimensione e data di modifica del file importato (sorgenti da file).
+  final int? fileSize;
+  final DateTime? fileModified;
 
   @override
   String toString() => 'EpgSource($name, priorità $priority)';
@@ -108,7 +166,7 @@ final class EpgStore {
   /// Archivio in memoria (test, anteprime).
   factory EpgStore.inMemory() => EpgStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 2;
+  static const schemaVersion = 3;
 
   /// Priorità delle righe orfane (sorgente senza riga in `source`).
   static const _lastPriority = 1 << 30;
@@ -117,6 +175,9 @@ final class EpgStore {
   static const fallbackDuration = Duration(hours: 1);
 
   final Database _db;
+
+  /// Orologio per `checkedAt`, `importedAt` ed errori (sostituibile nei test).
+  DateTime Function() clock = DateTime.now;
 
   void _migrate() {
     final version = _db.select('PRAGMA user_version').first.columnAt(0) as int;
@@ -127,6 +188,7 @@ final class EpgStore {
     _transaction(() {
       if (version < 1) _createV1();
       if (version < 2) _migrateToV2();
+      if (version < 3) _migrateToV3();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -174,6 +236,20 @@ final class EpgStore {
     ''');
   }
 
+  /// v3: configurazione delle sorgenti (per la pianificazione) e stato
+  /// dell'ultimo errore / del file importato.
+  void _migrateToV3() {
+    _db.execute('''
+      ALTER TABLE source ADD COLUMN kind TEXT;
+      ALTER TABLE source ADD COLUMN location TEXT;
+      ALTER TABLE source ADD COLUMN refresh_secs INTEGER;
+      ALTER TABLE source ADD COLUMN error TEXT;
+      ALTER TABLE source ADD COLUMN error_at INTEGER;
+      ALTER TABLE source ADD COLUMN file_size INTEGER;
+      ALTER TABLE source ADD COLUMN file_modified INTEGER;
+    ''');
+  }
+
   /// Sostituisce i dati della sorgente [source] con quelli di [items].
   ///
   /// Una sorgente nuova va in fondo all'ordine di priorità. [url], [etag] e
@@ -185,6 +261,8 @@ final class EpgStore {
     String? url,
     String? etag,
     String? lastModified,
+    int? fileSize,
+    DateTime? fileModified,
   }) async {
     var channels = 0, programmes = 0, duplicates = 0;
     _db.execute('BEGIN IMMEDIATE');
@@ -232,12 +310,21 @@ final class EpgStore {
       _db.execute(
         '''
         INSERT INTO source(name, priority, url, etag, last_modified,
-                           checked_at, imported_at)
+                           checked_at, imported_at, file_size, file_modified)
         VALUES (?1, (SELECT IFNULL(MAX(priority) + 1, 0) FROM source),
-                ?2, ?3, ?4, ?5, ?5)
+                ?2, ?3, ?4, ?5, ?5, ?6, ?7)
         ON CONFLICT(name) DO UPDATE SET url = IFNULL(?2, url), etag = ?3,
-          last_modified = ?4, checked_at = ?5, imported_at = ?5''',
-        [source, url, etag, lastModified, _secs(DateTime.now())],
+          last_modified = ?4, checked_at = ?5, imported_at = ?5,
+          file_size = ?6, file_modified = ?7, error = NULL, error_at = NULL''',
+        [
+          source,
+          url,
+          etag,
+          lastModified,
+          _secs(clock()),
+          fileSize,
+          fileModified?.millisecondsSinceEpoch,
+        ],
       );
       _db.execute('COMMIT');
       return EpgImportStats(
@@ -297,9 +384,44 @@ final class EpgStore {
   void markChecked(String name, {String? etag, String? lastModified}) {
     _db.execute(
       'UPDATE source SET checked_at = ?, etag = IFNULL(?, etag), '
-      'last_modified = IFNULL(?, last_modified) WHERE name = ?',
-      [_secs(DateTime.now()), etag, lastModified, name],
+      'last_modified = IFNULL(?, last_modified), error = NULL, '
+      'error_at = NULL WHERE name = ?',
+      [_secs(clock()), etag, lastModified, name],
     );
+  }
+
+  /// Salva la configurazione di una sorgente da pianificare. Una sorgente
+  /// nuova va in fondo all'ordine di priorità (i dati arrivano dopo).
+  void saveFeed(EpgFeed feed) {
+    _db.execute(
+      '''
+      INSERT INTO source(name, priority, kind, location, refresh_secs)
+      VALUES (?1, (SELECT IFNULL(MAX(priority) + 1, 0) FROM source), ?2, ?3, ?4)
+      ON CONFLICT(name) DO UPDATE SET kind = ?2, location = ?3,
+        refresh_secs = ?4''',
+      [
+        feed.name,
+        feed.kind.name,
+        feed.location,
+        feed.refreshInterval?.inSeconds,
+      ],
+    );
+  }
+
+  /// Sorgenti configurate ([saveFeed]), in ordine di priorità.
+  List<EpgFeed> feeds() => [
+    for (final s in sourceInfos())
+      if (s.feed case final f?) f,
+  ];
+
+  /// Registra un errore di aggiornamento (il messaggio non deve contenere
+  /// credenziali). I dati già importati restano.
+  void markFailed(String name, String message) {
+    _db.execute('UPDATE source SET error = ?, error_at = ? WHERE name = ?', [
+      message,
+      _secs(clock()),
+      name,
+    ]);
   }
 
   /// Elimina una sorgente.
@@ -511,6 +633,24 @@ final class EpgStore {
     lastModified: r['last_modified'] as String?,
     checkedAt: _timeOrNull(r['checked_at']),
     importedAt: _timeOrNull(r['imported_at']),
+    feed: r['location'] == null
+        ? null
+        : EpgFeed(
+            name: r['name'] as String,
+            kind: EpgFeedKind.values.byName(r['kind'] as String),
+            location: r['location'] as String,
+            refreshInterval: switch (r['refresh_secs']) {
+              final int s => Duration(seconds: s),
+              _ => null,
+            },
+          ),
+    error: r['error'] as String?,
+    errorAt: _timeOrNull(r['error_at']),
+    fileSize: r['file_size'] as int?,
+    fileModified: switch (r['file_modified']) {
+      final int ms => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+      _ => null,
+    },
   );
 
   static DateTime _time(int secs) =>

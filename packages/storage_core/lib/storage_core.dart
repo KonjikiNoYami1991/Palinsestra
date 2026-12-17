@@ -4,6 +4,7 @@
 /// Cartella dei dati e apertura degli archivi SQLite.
 library;
 
+export 'src/backoff.dart';
 export 'src/data_dir.dart';
 export 'src/database.dart';
 export 'src/mounts.dart';
