@@ -16,6 +16,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ `packages/epg_core`: lettore XMLTV in streaming (`.xml`/`.xml.gz`) + archivio SQLite con priorità
   tra sorgenti (fusione senza sovrapposizioni) + download condizionale (`EpgUpdater`, ETag/Last-Modified),
   31 test (più uno da ~250 MB con `-t pesante`). Dipendenze: `xml` 7.2, `sqlite3` 3.9 (Dart ≥ 3.14).
+- ✅ `packages/library_core`: modello della libreria canali (sorgenti miste, albero dei gruppi, varianti,
+  ordine della playlist, failover sicuro, chiavi stabili, regole utente), 21 test. Tutto in memoria:
+  persistenza di regole/preferiti/ordini ancora da fare.
 - ✅ `tools/bootstrap.sh` e `tools/check.sh`.
 - ✅ CI GitHub Actions (`.github/workflows/check.yml`): `check.sh` sui pacchetti modificati a ogni push/PR su `main`.
 - ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci), `docs/ANALISI_PLAYER.md` con l'analisi
@@ -33,7 +36,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 | Licenza | GPL-3.0-or-later | Coerente con libmpv e wltvhelper (GPL) |
 | Editor | Round-trip byte per byte, modifiche chirurgiche | "Furbo, robusto, resistente alle novità" |
 | Ordine | Sempre quello della playlist; altri solo su richiesta | Molti player lo stravolgono |
-| Failover | Solo tra varianti **dello stesso canale** | Mai finire su un canale diverso |
+| Failover | Solo tra varianti **dello stesso canale** (`tvg-id` uguale o conferma utente) | Mai finire su un canale diverso |
+| Varianti | Raggruppate per nome normalizzato **solo nella vista**; nodi per gruppo, non globali | Comodità senza rischi |
 | Priorità piattaforme | Desktop → Android/Android TV/Fire OS → iOS | Apple TV **rimandata**; Vega OS da valutare |
 | DRM | Da studiare, **mai aggirare** le protezioni | Legalità |
 | Ispirazione | TiviMate, Televizo, Hypnotix, OpenATV: **solo idee** | Il programma deve essere originale |
@@ -61,10 +65,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - Flutter non è ancora installato: aggiungerlo a `bootstrap.sh` (e allo script dell'ambiente) quando nasce `app/`.
 
 ## 7. Prossimi passi consigliati (in ordine)
-1. **Modello della libreria canali** (pacchetto condiviso): sorgenti miste, albero, varianti, ordine, failover.
-2. **`app/` desktop**: scheletro Flutter + player media_kit + lista canali + barra info
+1. **`app/` desktop**: scheletro Flutter + player media_kit + lista canali + barra info
    (estendere la CI con Flutter e build per i tre sistemi).
-3. Poi: editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).
+2. Poi: persistenza di libreria/preferiti/ordini (SQLite), editor, registrazioni, Android TV, server, sidecar WorldLiveTV (vedi `TODO.md`).
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |

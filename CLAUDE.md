@@ -23,7 +23,8 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
 ## Struttura
 - `packages/m3u_core/`: parser M3U. Invarianti: `parse(bytes).toBytes() == bytes` (c'è un fuzz test);
   modifiche chirurgiche (cambia solo il token toccato); attributi/direttive sconosciuti mai persi.
-- `packages/epg_core/`: XMLTV in streaming (xml/xml.gz) + SQLite. Da fare.
+- `packages/epg_core/`: XMLTV in streaming (xml/xml.gz) + SQLite.
+- `packages/library_core/`: libreria canali (sorgenti, albero, varianti, ordine, failover sicuro).
 - `app/`: Flutter (media_kit/libmpv). Da fare.
 - `server/`: server facoltativo (Dart, Docker/LXC) che riusa i pacchetti. Da fare.
 - `sidecar/wltv_resolver/`: Python, risolve `plugin://plugin.video.wltvhelper/...` (le playlist

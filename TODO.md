@@ -57,33 +57,34 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 
 ## Sorgenti playlist
 - [ ] Ingresso da **file locali e/o link remoti**, mescolabili liberamente nella stessa libreria
-- [ ] Ogni sorgente ha: tipo (file/URL), nome, abilitata sì/no, priorità, intervallo di aggiornamento
+- [x] Ogni sorgente ha: tipo (file/URL), nome, abilitata sì/no, priorità, intervallo di aggiornamento
 - [ ] File: rilettura quando cambiano su disco; URL: download con cache, ETag e fallback all'ultima copia valida
-- [ ] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
+- [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
+      _Modello in `packages/library_core` (17/12/2026); mancano lettura/aggiornamento delle sorgenti e interfaccia._
 
 ## Lista canali "furba" (albero)
-- [ ] Niente doppioni in fila: le varianti dello stesso canale (stesso `tvg-id`, o nome normalizzato
+- [x] Niente doppioni in fila: le varianti dello stesso canale (stesso `tvg-id`, o nome normalizzato
       come `Rai 1` / `Rai 1 HD` / `RAI 1 FHD`) diventano **un solo nodo** con le varianti come figli
-- [ ] Albero solo se necessario: un nodo con un solo figlio resta piatto
-- [ ] Gruppi gerarchici da separatori nei nomi dei gruppi (`Italia | Sport`, `Italia/Sport`) → `Italia › Sport`
-- [ ] Gruppi con lo stesso nome provenienti da sorgenti diverse vengono uniti
-- [ ] Variante preferita per canale (qualità, sorgente, priorità) + failover alla successiva (vedi "Failover sicuro")
-- [ ] Regole di raggruppamento modificabili e un "separa" manuale per i falsi positivi
+- [x] Albero solo se necessario: un nodo con un solo figlio resta piatto
+- [x] Gruppi gerarchici da separatori nei nomi dei gruppi (`Italia | Sport`, `Italia/Sport`) → `Italia › Sport`
+- [x] Gruppi con lo stesso nome provenienti da sorgenti diverse vengono uniti
+- [x] Variante preferita per canale (qualità, sorgente, priorità) + failover alla successiva (vedi "Failover sicuro")
+- [x] Regole di raggruppamento modificabili e un "separa" manuale per i falsi positivi
 
 ## Failover sicuro (mai su un canale diverso!)
-- [ ] Il failover passa **solo** tra varianti dello **stesso canale**: stesso `tvg-id`, oppure raggruppamento
+- [x] Il failover passa **solo** tra varianti dello **stesso canale**: stesso `tvg-id`, oppure raggruppamento
       confermato dall'utente. Le somiglianze solo "fuzzy" del nome non bastano
-- [ ] Mai confondere canali simili ma diversi: `+1`/timeshift, regionali (`Rai 3` vs `Rai 3 TGR …`),
+- [x] Mai confondere canali simili ma diversi: `+1`/timeshift, regionali (`Rai 3` vs `Rai 3 TGR …`),
       versioni locali/estere, canali "HD" con palinsesto diverso
 - [ ] Se tutte le varianti cadono: si resta sul canale con un messaggio chiaro e nuovi tentativi, **mai zapping automatico**
 - [ ] Indicatore visibile della variante in uso e di quando è scattato il failover
-- [ ] Possibilità di escludere una variante dal failover
+- [x] Possibilità di escludere una variante dal failover
 
 ## Ordinamento (rispetta la playlist!)
-- [ ] Default: **ordine originale della playlist**, sia per i gruppi sia per i canali (ordine di prima apparizione).
+- [x] Default: **ordine originale della playlist**, sia per i gruppi sia per i canali (ordine di prima apparizione).
       Mai riordinare in automatico, al contrario di molti player
-- [ ] Gruppi uniti da sorgenti diverse: posizione = priorità della sorgente, poi prima apparizione
-- [ ] Varianti di un canale: nell'ordine in cui compaiono, salvo una variante preferita scelta dall'utente
+- [x] Gruppi uniti da sorgenti diverse: posizione = priorità della sorgente, poi prima apparizione
+- [x] Varianti di un canale: nell'ordine in cui compaiono, salvo una variante preferita scelta dall'utente
 - [ ] Ordinamenti alternativi **solo su richiesta**: alfabetico, per numero canale (`tvg-chno`), personalizzato
 - [ ] Ordine personalizzato con trascinamento, salvato e stabile anche dopo l'aggiornamento della playlist
       (i canali nuovi si inseriscono vicino ai loro "vicini" originali, non in fondo a caso)
@@ -92,7 +93,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 ## Preferiti
 - [ ] Preferiti per canale (il nodo, non la singola variante): sopravvivono agli aggiornamenti delle playlist
 - [ ] Più liste di preferiti (es. "Sport", "Notizie") con ordine personalizzato
-- [ ] Riconoscimento stabile del canale tra aggiornamenti: `tvg-id`, poi nome normalizzato + sorgente
+- [x] Riconoscimento stabile del canale tra aggiornamenti: `tvg-id`, poi nome normalizzato + sorgente
 - [ ] Accesso rapido (tasto/telecomando) e preferiti mostrati in cima o in una sezione dedicata
 
 ## Ricerca canali

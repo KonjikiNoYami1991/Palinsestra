@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'package:m3u_core/m3u_core.dart';
+
+import 'normalize.dart';
+import 'source.dart';
+
+/// Identità stabile di una variante tra un aggiornamento e l'altro della
+/// playlist: sorgente + titolo + numero d'ordine tra le voci con lo stesso
+/// titolo nella sorgente. Non usa l'URL, che spesso contiene token che
+/// cambiano a ogni download.
+class VariantKey {
+  const VariantKey(this.sourceId, this.title, [this.ordinal = 0]);
+
+  final String sourceId;
+  final String title;
+  final int ordinal;
+
+  @override
+  bool operator ==(Object other) =>
+      other is VariantKey &&
+      other.sourceId == sourceId &&
+      other.title == title &&
+      other.ordinal == ordinal;
+
+  @override
+  int get hashCode => Object.hash(sourceId, title, ordinal);
+
+  @override
+  String toString() => 'VariantKey($sourceId, $title, #$ordinal)';
+}
+
+/// Identità stabile di un canale (nodo), usata da preferiti e ordini
+/// personalizzati: `tvg-id` se c'è, altrimenti nome normalizzato + sorgente.
+class ChannelKey {
+  const ChannelKey(this.value);
+
+  factory ChannelKey.tvgId(String id) => ChannelKey('id:${id.toLowerCase()}');
+  factory ChannelKey.name(String normalized, String sourceId) =>
+      ChannelKey('name:$normalized@$sourceId');
+  factory ChannelKey.variant(VariantKey k) =>
+      ChannelKey('variant:${k.sourceId}@${k.ordinal}@${k.title}');
+
+  final String value;
+
+  @override
+  bool operator ==(Object other) => other is ChannelKey && other.value == value;
+
+  @override
+  int get hashCode => value.hashCode;
+
+  @override
+  String toString() => 'ChannelKey($value)';
+}
+
+/// Una voce della playlist vista come variante di un canale.
+/// L'origine (sorgente e voce M3U) resta sempre tracciata.
+class ChannelVariant {
+  ChannelVariant({
+    required this.source,
+    required this.entry,
+    required this.key,
+    required this.order,
+    required this.nameKey,
+    required this.excludedFromFailover,
+  }) : tvgId = entry.tvgId?.toLowerCase();
+
+  final PlaylistSource source;
+
+  /// Voce originale: le modifiche dell'editor passano da qui (chirurgiche).
+  final M3uEntry entry;
+  final VariantKey key;
+
+  /// Posizione globale: priorità della sorgente, poi ordine nella playlist.
+  final int order;
+
+  /// Chiave del nome normalizzato (solo raggruppamento visivo).
+  final String nameKey;
+
+  /// `tvg-id` in minuscolo, se presente.
+  final String? tvgId;
+  final bool excludedFromFailover;
+
+  /// Classe di failover dentro il nodo: varianti con la stessa classe sono
+  /// lo **stesso canale** con certezza (`tvg-id` uguale o conferma utente).
+  int failoverClass = -1;
+
+  String get title => entry.title;
+
+  @override
+  String toString() => 'ChannelVariant(${source.id}: $title)';
+}
+
+/// Un canale nell'albero, con una o più varianti.
+class ChannelNode {
+  ChannelNode(this.key, this.variants);
+
+  final ChannelKey key;
+
+  /// Varianti nell'ordine della playlist; la preferita, se scelta, è prima.
+  final List<ChannelVariant> variants;
+
+  /// Variante da riprodurre per prima.
+  ChannelVariant get primary => variants.first;
+  String get name => primary.title;
+
+  /// Un nodo con una sola variante si mostra piatto, senza sotto-livelli.
+  bool get isFlat => variants.length == 1;
+
+  /// Varianti su cui è sicuro passare se [current] cade, in ordine.
+  ///
+  /// Solo varianti dello **stesso canale** con certezza: mai canali solo
+  /// "simili" per nome, mai fuori da questo nodo. Lista vuota = nessun
+  /// failover possibile: si resta sul canale e si riprova (mai zapping).
+  List<ChannelVariant> failoverCandidates(ChannelVariant current) => [
+        for (final v in variants)
+          if (!identical(v, current) &&
+              !v.excludedFromFailover &&
+              v.failoverClass == current.failoverClass)
+            v,
+      ];
+
+  @override
+  String toString() => 'ChannelNode($name, ${variants.length} varianti)';
+}
+
+/// Un gruppo dell'albero (la radice ha nome vuoto).
+class GroupNode {
+  GroupNode(this.name, this.key, this.path);
+
+  /// Nome mostrato: quello della prima apparizione.
+  final String name;
+
+  /// Chiave normalizzata: gruppi con la stessa chiave vengono uniti.
+  final String key;
+
+  /// Percorso completo dei nomi, radice esclusa.
+  final List<String> path;
+  final List<GroupNode> groups = [];
+  final List<ChannelNode> channels = [];
+
+  bool get isRoot => path.isEmpty;
+
+  /// Tutti i canali di questo gruppo e dei sottogruppi, in ordine.
+  Iterable<ChannelNode> get allChannels sync* {
+    yield* channels;
+    for (final g in groups) {
+      yield* g.allChannels;
+    }
+  }
+
+  @override
+  String toString() => 'GroupNode(${path.join(' › ')})';
+}
+
+/// La libreria costruita: albero dei gruppi con i canali.
+class ChannelLibrary {
+  ChannelLibrary(this.root, [this.normalizer = const NameNormalizer()]);
+
+  final GroupNode root;
+  final NameNormalizer normalizer;
+
+  Iterable<ChannelNode> get allChannels => root.allChannels;
+
+  /// Tutti i nodi con questa chiave (lo stesso canale può comparire in più
+  /// gruppi: ogni gruppo ha il suo nodo, con la stessa chiave).
+  List<ChannelNode> findAll(ChannelKey key) =>
+      allChannels.where((c) => c.key == key).toList();
+
+  /// Il gruppo al percorso indicato (confronto senza maiuscole/spazi).
+  GroupNode? group(List<String> path) {
+    var g = root;
+    for (final seg in path) {
+      final k = normalizer.groupKey(seg);
+      final next = g.groups.where((c) => c.key == k);
+      if (next.isEmpty) return null;
+      g = next.first;
+    }
+    return g;
+  }
+}

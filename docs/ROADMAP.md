@@ -6,7 +6,8 @@ Visione per fasi. L'elenco operativo dettagliato è in [`TODO.md`](../TODO.md).
 - [x] Repository e struttura
 - [x] Scelta della licenza (GPL-3.0-or-later)
 - [x] `m3u_core`: parser lossless e test di round-trip
-- [ ] `epg_core`: lettore streaming XMLTV (xml / xml.gz) e SQLite
+- [x] `epg_core`: lettore streaming XMLTV (xml / xml.gz) e SQLite
+- [x] `library_core`: modello della libreria canali (albero, varianti, ordine, failover sicuro)
 
 ## Fase 1 – MVP desktop
 - [ ] App Flutter con player media_kit
