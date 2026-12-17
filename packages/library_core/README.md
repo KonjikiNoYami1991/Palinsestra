@@ -50,7 +50,22 @@ vanno qui (`location` senza segreti). Schema versionato con `PRAGMA user_version
   dà un errore HTTP o manda una pagina HTML/una playlist vuota, si usa la copia e l'errore
   va nello stato (`LibraryStore.sourceStatus`), **senza credenziali** (`redactUrl`).
 - `loadAll`: tutte le sorgenti abilitate in parallelo; l'errore di una non blocca le altre.
-- `RequestDecorator`: aggancio per aggiungere credenziali dal portachiavi.
+- `RequestDecorator`: aggancio per intestazioni aggiuntive.
+
+## Credenziali (`CredentialVault`)
+
+Mai nell'archivio, nei log o negli errori:
+
+- `extractCredentials(url)` all'inserimento: `utente:password@` → HTTP Basic, parametri
+  segreti → segnaposto (`get.php?username={{username}}&password={{password}}`). Nella
+  `location` salvata restano solo i segnaposto; i valori vanno nel portachiavi.
+- `SourceCredentials`: utente, password, token (`Bearer`), header e altri segnaposto;
+  `PlaylistLoader(credentials: …)` li sostituisce solo nella richiesta. Segnaposto senza
+  valore → `MissingCredentialsException`, nessuna richiesta. `401/403` →
+  `PlaylistHttpException.isAuthError`. I valori segreti sono mascherati negli errori
+  ovunque compaiano (anche in `/live/utente/password/`).
+- Implementazioni: `MemoryCredentialVault` (test), `SecretsFileVault` (server, JSON in sola
+  lettura da `PALINSESTRA_SECRETS_FILE`); il portachiavi del sistema arriverà in `app/`.
 
 ## Aggiornamenti (`RefreshScheduler`)
 
