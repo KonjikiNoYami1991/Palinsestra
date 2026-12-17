@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import '../playback.dart';
+import 'about.dart';
 import 'player_pane.dart';
 import 'sources_dialog.dart';
 
@@ -216,6 +217,11 @@ class _ChannelPanel extends StatelessWidget {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.refresh),
+              ),
+              IconButton(
+                tooltip: 'Informazioni',
+                onPressed: () => showPalinsestraAbout(context),
+                icon: const Icon(Icons.info_outline),
               ),
               IconButton(
                 tooltip: 'Playlist',

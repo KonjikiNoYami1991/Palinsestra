@@ -69,6 +69,15 @@ FTL sono compatibili con la GPLv3; la FTL non lo sarebbe con la sola GPLv2).
 carica dal sistema, dove c'è da Windows 8.1 (Flutter richiede comunque Windows 10+). Resta solo dentro
 `ANGLE.7z`, che media_kit vuole intero.
 
+Windows, libarchive: lo script di build passa `--with-lzo2` (liblzo2 è GPL-2.0), ma liblzo2 **non è nel
+binario**: nella dll mancano tutte le stringhe del filtro lzop (l'unico che lo usa) e la firma `liblzo2/`;
+il linker (`--gc-sections`, LTO) l'ha scartato. Da ricontrollare se si aggiorna libmpv per Windows.
+
+Avvisi nell'app: "Informazioni" → licenze. I testi originali stanno in `app/assets/licenses/` (presi dai
+repository ufficiali a dicembre 2026) e l'elenco dei componenti in `app/lib/src/licenses.dart`; un test
+controlla che ogni testo citato esista e che nessuno resti inutilizzato. Se cambia una libreria nativa,
+aggiornare elenco e testi.
+
 Obblighi quando si distribuiscono le release (vedi `TODO.md`): testi delle licenze e avvisi (LGPL, Apache-2.0,
 citazione FreeType) nell'app e nei pacchetti; indicazione delle sorgenti corrispondenti, cioè i repository di
 build alle versioni usate (Windows: tag `2023-09-24`, codice al commit `2ad4f42` del ramo master;
