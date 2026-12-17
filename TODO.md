@@ -56,12 +56,14 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Ricerca e filtri
 
 ## Sorgenti playlist
-- [ ] Ingresso da **file locali e/o link remoti**, mescolabili liberamente nella stessa libreria
+- [x] Ingresso da **file locali e/o link remoti**, mescolabili liberamente nella stessa libreria
 - [x] Ogni sorgente ha: tipo (file/URL), nome, abilitata sì/no, priorità, intervallo di aggiornamento
-- [ ] File: rilettura quando cambiano su disco; URL: download con cache, ETag e fallback all'ultima copia valida
+- [x] File: rilettura quando cambiano su disco; URL: download con cache, ETag e fallback all'ultima copia valida
+      (`PlaylistLoader`: le pagine HTML e le risposte vuote non sostituiscono mai la copia buona)
+- [ ] Pianificatore degli aggiornamenti (app e server) basato su `PlaylistLoader.hasChanged` e sull'intervallo
 - [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
-      _Modello e archivio SQLite (`LibraryStore`) in `packages/library_core`; mancano lettura/aggiornamento
-      delle sorgenti e interfaccia._
+      _Modello, archivio SQLite (`LibraryStore`) e lettura (`PlaylistLoader`) in `packages/library_core`;
+      mancano pianificatore e interfaccia._
 
 ## Lista canali "furba" (albero)
 - [x] Niente doppioni in fila: le varianti dello stesso canale (stesso `tvg-id`, o nome normalizzato
@@ -113,9 +115,11 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 
 ## Credenziali delle playlist
 - [ ] Credenziali per sorgente: utente/password (HTTP Basic), token/header personalizzati, User-Agent
+      (fatti: User-Agent per sorgente e aggancio `RequestDecorator` per iniettare le credenziali dal portachiavi)
 - [ ] Salvate **solo** nel portachiavi del sistema (Keychain, Credential Manager, Secret Service, Keystore):
       mai in chiaro su disco, nei log o nelle playlist esportate
 - [ ] Credenziali nell'URL (`user:pass@host`, parametri query): rilevate e mascherate nell'interfaccia
+      (fatti `urlHasCredentials`/`redactUrl`, già usati negli errori; mancano interfaccia e percorsi Xtream `/live/utente/password/`)
 - [ ] Gestione 401/403 con richiesta di nuove credenziali
 
 ## Menù Impostazioni
