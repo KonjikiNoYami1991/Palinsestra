@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:epg_core/epg_core.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 const sample = '''<?xml version="1.0" encoding="UTF-8"?>
@@ -320,6 +321,229 @@ void main() {
       final again = EpgStore.open(path);
       expect(again.channels().length, 2);
       again.close();
+    });
+  });
+
+  group('più sorgenti con priorità', () {
+    late EpgStore store;
+    setUp(() => store = EpgStore.inMemory());
+    tearDown(() => store.close());
+
+    // Sorgente "b": un programma prima, uno sovrapposto a "a" e uno dopo.
+    const other = '''<tv>
+  <channel id="rai1.it"><display-name>Rai Uno B</display-name></channel>
+  <channel id="solo-b.it"/>
+  <programme start="20261217180000 +0000" stop="20261217190000 +0000" channel="rai1.it"><title>B prima</title></programme>
+  <programme start="20261217191500 +0000" stop="20261217194500 +0000" channel="rai1.it"><title>B sovrapposto</title></programme>
+  <programme start="20261217230000 +0000" stop="20261218000000 +0000" channel="rai1.it"><title>B dopo</title></programme>
+</tv>''';
+
+    Future<void> load(String source, String xml) => store.import(
+      source,
+      const XmltvReader().read(Stream.value(utf8.encode(xml))),
+    );
+
+    List<String> titles({DateTime? from, DateTime? to, String? source}) => [
+      for (final p in store.programmes(
+        'rai1.it',
+        from: from ?? utc(2026),
+        to: to ?? utc(2027),
+        source: source,
+      ))
+        p.title,
+    ];
+
+    setUp(() async {
+      await load('a', sample);
+      await load('b', other);
+    });
+
+    test('ordine di importazione = priorità', () {
+      expect(store.sources(), ['a', 'b']);
+      expect(store.sourceInfos().map((s) => s.priority), [0, 1]);
+      expect(store.sourceInfo('b')?.importedAt, isNotNull);
+      expect(store.sourceInfo('x'), isNull);
+    });
+
+    test('fusione: la sorgente peggiore riempie solo i buchi', () {
+      expect(titles(), ['B prima', 'Tg1 & Meteo', 'Film', 'Ultimo', 'B dopo']);
+      expect(titles(source: 'b'), ['B prima', 'B sovrapposto', 'B dopo']);
+      final nn = store.nowNext('rai1.it', utc(2026, 12, 17, 18, 30));
+      expect(nn.now?.title, 'B prima');
+      expect(nn.next?.title, 'Tg1 & Meteo');
+      expect(
+        store.nowNext('rai1.it', utc(2026, 12, 17, 22, 40)).next?.title,
+        'B dopo',
+      );
+    });
+
+    test('canali: uno per id, dati della sorgente migliore', () {
+      final list = store.channels();
+      expect(list.map((c) => c.id), ['rai1.it', 'vuoto.it', 'solo-b.it']);
+      expect(list.first.displayNames.first.value, 'Rai 1');
+      expect(store.channels(source: 'b').length, 2);
+    });
+
+    test('riordino delle priorità', () {
+      store.setPriorities(['b', 'sconosciuta']);
+      expect(store.sources(), ['b', 'a']);
+      expect(titles(), ['B prima', 'B sovrapposto', 'Ultimo', 'B dopo']);
+      expect(store.channels().first.displayNames.first.value, 'Rai Uno B');
+      // Tg1 è nascosto da "B sovrapposto" anche se la finestra non lo include.
+      expect(
+        titles(from: utc(2026, 12, 17, 19), to: utc(2026, 12, 17, 19, 10)),
+        isEmpty,
+      );
+      final nn = store.nowNext('rai1.it', utc(2026, 12, 17, 19, 5));
+      expect(nn.now, isNull);
+      expect(nn.next?.title, 'B sovrapposto');
+    });
+
+    test('rimozione e reimportazione mantengono la priorità', () async {
+      store.setPriorities(['b']);
+      await load('a', sample);
+      expect(store.sources(), ['b', 'a']);
+      store.removeSource('b');
+      expect(store.sources(), ['a']);
+      await load('c', other);
+      expect(store.sourceInfo('c')?.priority, 2);
+    });
+  });
+
+  test('migrazione dello schema v1 → v2', () {
+    final dir = Directory.systemTemp.createTempSync('epg');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/v1.sqlite';
+    final db = sqlite3.open(path);
+    db.execute('''
+      CREATE TABLE channel(ord INTEGER PRIMARY KEY, source TEXT NOT NULL,
+        id TEXT NOT NULL, data TEXT NOT NULL, UNIQUE (source, id));
+      CREATE TABLE programme(id INTEGER PRIMARY KEY, source TEXT NOT NULL,
+        channel_id TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER,
+        title TEXT NOT NULL, data TEXT NOT NULL);
+      CREATE UNIQUE INDEX programme_channel_start
+        ON programme(channel_id, start, source);
+      INSERT INTO channel(source, id, data) VALUES ('z', 'c1', '{"id":"c1"}');
+      INSERT INTO programme(source, channel_id, start, stop, title, data)
+        VALUES ('a', 'c1', 0, 60, 'T', '{}');
+      PRAGMA user_version = 1;
+    ''');
+    db.close();
+    final store = EpgStore.open(path);
+    addTearDown(store.close);
+    expect(store.sources(), ['a', 'z']);
+    expect(store.sourceInfo('a')?.importedAt, isNull);
+    expect(store.channels().single.id, 'c1');
+  });
+
+  group('download (EpgUpdater)', () {
+    late HttpServer server;
+    late EpgStore store;
+    late EpgUpdater updater;
+    late Uri url;
+    List<int> body = utf8.encode(sample);
+    var status = 200;
+    var gzipEncoding = false;
+    final seen = <HttpHeaders>[];
+
+    setUp(() async {
+      body = utf8.encode(sample);
+      status = 200;
+      gzipEncoding = false;
+      seen.clear();
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
+        ..autoCompress = false;
+      server.listen((req) async {
+        seen.add(req.headers);
+        final res = req.response;
+        if (req.headers.value('if-none-match') == '"v1"') {
+          res.statusCode = 304;
+        } else {
+          res.statusCode = status;
+          res.headers
+            ..set('etag', '"v1"')
+            ..set('last-modified', 'Thu, 17 Dec 2026 10:00:00 GMT');
+          if (gzipEncoding) {
+            res.headers.set('content-encoding', 'gzip');
+            res.add(gzip.encode(body));
+          } else {
+            res.add(body);
+          }
+        }
+        await res.close();
+      });
+      url = Uri.parse('http://127.0.0.1:${server.port}/guida.xml');
+      store = EpgStore.inMemory();
+      updater = EpgUpdater(store, idleTimeout: const Duration(seconds: 5));
+    });
+
+    tearDown(() async {
+      updater.close();
+      store.close();
+      await server.close(force: true);
+    });
+
+    int count() =>
+        store.programmes('rai1.it', from: utc(2026), to: utc(2027)).length;
+
+    test('primo download, poi 304 con i validatori salvati', () async {
+      final first = await updater.update('a', url);
+      expect(first.status, EpgUpdateStatus.updated);
+      expect(first.stats?.programmes, 3);
+      expect(first.bytes, body.length);
+      final info = store.sourceInfo('a')!;
+      expect(info.etag, '"v1"');
+      expect(info.lastModified, 'Thu, 17 Dec 2026 10:00:00 GMT');
+      expect(info.url, url.toString());
+      expect(seen.single.value('if-none-match'), isNull);
+
+      final second = await updater.update('a', url);
+      expect(second.status, EpgUpdateStatus.notModified);
+      expect(seen.last.value('if-none-match'), '"v1"');
+      expect(
+        seen.last.value('if-modified-since'),
+        'Thu, 17 Dec 2026 10:00:00 GMT',
+      );
+      expect(count(), 3);
+
+      final forced = await updater.update('a', url, force: true);
+      expect(forced.status, EpgUpdateStatus.updated);
+      expect(seen.last.value('if-none-match'), isNull);
+    });
+
+    test('indirizzo cambiato: richiesta non condizionale', () async {
+      await updater.update('a', url);
+      final res = await updater.update('a', url.replace(query: 'x=1'));
+      expect(res.status, EpgUpdateStatus.updated);
+      expect(seen.last.value('if-none-match'), isNull);
+    });
+
+    test('Content-Encoding gzip e file .xml.gz', () async {
+      gzipEncoding = true;
+      expect((await updater.update('a', url)).stats?.programmes, 3);
+      gzipEncoding = false;
+      body = gzip.encode(utf8.encode(sample));
+      final res = await updater.update('b', url);
+      expect(res.stats?.programmes, 3);
+    });
+
+    test('errori: resta la copia precedente', () async {
+      await updater.update('a', url);
+      status = 500;
+      await expectLater(
+        updater.update('a', url, force: true),
+        throwsA(
+          isA<EpgHttpException>().having((e) => e.statusCode, 'stato', 500),
+        ),
+      );
+      status = 200;
+      body = utf8.encode(sample.replaceAll('rai1.it', 'x').substring(0, 900));
+      await expectLater(
+        updater.update('a', url, force: true),
+        throwsA(isA<FormatException>()),
+      );
+      expect(count(), 3);
+      expect(store.sourceInfo('a')?.etag, '"v1"');
     });
   });
 

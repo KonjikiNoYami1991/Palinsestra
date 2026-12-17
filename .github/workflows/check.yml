@@ -61,7 +61,7 @@ jobs:
         with:
           sdk: stable
 
-      - name: Cache di pub e degli hook di build
+      - name: Cache di pub
         if: steps.pkgs.outputs.list != ''
         uses: actions/cache@v4
         with:

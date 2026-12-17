@@ -36,10 +36,12 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Lettore SAX in streaming per `.xml` e `.xml.gz` (decompressione al volo)
 - [x] Rilevamento gzip dai magic byte (non dall'estensione)
 - [x] Salvataggio in SQLite con indici (canale, ora inizio/fine); importazione atomica per sorgente
-- [ ] Aggiornamento incrementale con ETag / If-Modified-Since
+- [x] Aggiornamento condizionale con ETag / If-Modified-Since (`EpgUpdater`; download in file temporaneo,
+      poi importazione atomica)
 - [x] Gestione `tvg-shift` e fusi orari (orari in UTC; `shift` applicato nelle query)
-- [~] Più sorgenti EPG con priorità (le sorgenti sono già separate; manca l'ordine di priorità
-      e la fusione quando lo stesso canale compare in più sorgenti)
+- [x] Più sorgenti EPG con priorità: la migliore vince, le altre riempiono solo le fasce libere
+- [ ] Pianificazione degli aggiornamenti (intervallo per sorgente, nuovo tentativo con attesa crescente)
+- [ ] Sorgenti da file locale: reimportazione quando il file cambia su disco
 - [x] Test con file da centinaia di MB (60 MB sempre, 250 MB con `-t pesante`): memoria limitata
 - [ ] Opzione per tenere un XMLTV troncato (oggi l'importazione si annulla e resta la versione precedente)
 - [ ] Nell'app: `EpgStore` in un isolate separato (l'API di `sqlite3` è sincrona)
