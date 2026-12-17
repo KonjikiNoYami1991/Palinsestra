@@ -61,7 +61,7 @@ final class LibraryStore {
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
 
   final Database _db;
 
@@ -75,6 +75,7 @@ final class LibraryStore {
     if (version == schemaVersion) return;
     _transaction(() {
       if (version < 1) _createV1();
+      if (version < 2) _migrateToV2();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -133,6 +134,26 @@ final class LibraryStore {
         ''');
   }
 
+  /// v2: User-Agent per sorgente e stato dell'ultimo caricamento.
+  void _migrateToV2() {
+    _db.execute('''
+        ALTER TABLE source ADD COLUMN user_agent TEXT;
+        CREATE TABLE source_status(
+          source_id TEXT PRIMARY KEY,
+          fetched_url TEXT,
+          etag TEXT,
+          last_modified TEXT,
+          file_mtime INTEGER,
+          file_size INTEGER,
+          checked_at INTEGER,
+          updated_at INTEGER,
+          entries INTEGER,
+          error TEXT,
+          error_at INTEGER
+        );
+        ''');
+  }
+
   // ---------------------------------------------------------------- sorgenti
 
   /// Aggiunge o aggiorna una sorgente; una nuova va in fondo all'elenco.
@@ -141,7 +162,8 @@ final class LibraryStore {
     if (exists.isEmpty) {
       _db.execute(
         'INSERT INTO source VALUES (?, '
-        '(SELECT coalesce(max(position) + 1, 0) FROM source), ?, ?, ?, ?, ?, ?)',
+        '(SELECT coalesce(max(position) + 1, 0) FROM source), '
+        '?, ?, ?, ?, ?, ?, ?)',
         [
           s.id,
           s.name,
@@ -150,12 +172,13 @@ final class LibraryStore {
           s.enabled ? 1 : 0,
           s.priority,
           s.refreshInterval?.inSeconds,
+          s.userAgent,
         ],
       );
     } else {
       _db.execute(
         'UPDATE source SET name = ?, kind = ?, location = ?, enabled = ?, '
-        'priority = ?, refresh_s = ? WHERE id = ?',
+        'priority = ?, refresh_s = ?, user_agent = ? WHERE id = ?',
         [
           s.name,
           s.kind.name,
@@ -163,6 +186,7 @@ final class LibraryStore {
           s.enabled ? 1 : 0,
           s.priority,
           s.refreshInterval?.inSeconds,
+          s.userAgent,
           s.id,
         ],
       );
@@ -183,8 +207,55 @@ final class LibraryStore {
         refreshInterval: r['refresh_s'] == null
             ? null
             : Duration(seconds: r['refresh_s'] as int),
+        userAgent: r['user_agent'] as String?,
       ),
   ];
+
+  /// Stato dell'ultimo caricamento di una sorgente (`null` se mai caricata).
+  SourceStatus? sourceStatus(String id) {
+    final r = _db.select('SELECT * FROM source_status WHERE source_id = ?', [
+      id,
+    ]);
+    if (r.isEmpty) return null;
+    final row = r.first;
+    DateTime? t(String c) => row[c] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(row[c] as int, isUtc: true);
+    return SourceStatus(
+      fetchedUrl: row['fetched_url'] as String?,
+      etag: row['etag'] as String?,
+      lastModified: row['last_modified'] as String?,
+      fileModified: t('file_mtime'),
+      fileSize: row['file_size'] as int?,
+      checkedAt: t('checked_at'),
+      updatedAt: t('updated_at'),
+      entries: row['entries'] as int?,
+      error: row['error'] as String?,
+      errorAt: t('error_at'),
+    );
+  }
+
+  /// Salva lo stato dell'ultimo caricamento (lo sostituisce per intero).
+  void saveSourceStatus(String id, SourceStatus st) {
+    int? t(DateTime? d) => d?.millisecondsSinceEpoch;
+    _db.execute(
+      'INSERT OR REPLACE INTO source_status VALUES '
+      '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        id,
+        st.fetchedUrl,
+        st.etag,
+        st.lastModified,
+        t(st.fileModified),
+        st.fileSize,
+        t(st.checkedAt),
+        t(st.updatedAt),
+        st.entries,
+        st.error,
+        t(st.errorAt),
+      ],
+    );
+  }
 
   /// Nuovo ordine dell'elenco: gli id non citati restano in fondo.
   void setSourceOrder(List<String> ids) => _transaction(() {
@@ -195,6 +266,7 @@ final class LibraryStore {
   /// ordini personalizzati restano: sono per canale, non per sorgente.
   void removeSource(String id) => _transaction(() {
     _db.execute('DELETE FROM source WHERE id = ?', [id]);
+    _db.execute('DELETE FROM source_status WHERE source_id = ?', [id]);
     for (final t in [
       'preferred_variant',
       'split_variant',

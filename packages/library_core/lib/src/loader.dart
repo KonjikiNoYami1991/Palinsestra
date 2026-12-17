@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:m3u_core/m3u_core.dart';
+
+import 'redact.dart';
+import 'source.dart';
+import 'store.dart';
+
+/// Da dove arriva la playlist restituita da [PlaylistLoader.load].
+enum LoadOrigin {
+  /// Scaricata ora (contenuto nuovo o primo download).
+  downloaded,
+
+  /// Il server ha risposto `304`: copia in cache, ancora valida.
+  notModified,
+
+  /// Letta dal file locale.
+  file,
+
+  /// Sorgente non raggiungibile o non valida: si usa l'**ultima copia
+  /// valida** in cache. L'errore è in [SourceLoad.error].
+  cache,
+}
+
+/// Risultato del caricamento di una sorgente.
+final class SourceLoad {
+  const SourceLoad(this.playlist, this.origin, {this.error});
+
+  final LoadedPlaylist playlist;
+  final LoadOrigin origin;
+
+  /// Errore che ha fatto ripiegare sulla cache (solo con [LoadOrigin.cache]).
+  final Object? error;
+
+  PlaylistSource get source => playlist.source;
+  bool get isFallback => origin == LoadOrigin.cache;
+}
+
+/// Sorgente impossibile da caricare e senza una copia valida in cache.
+final class SourceLoadException implements Exception {
+  const SourceLoadException(this.sourceId, this.cause);
+
+  final String sourceId;
+  final Object cause;
+
+  @override
+  String toString() => 'SourceLoadException($sourceId): $cause';
+}
+
+/// Risposta HTTP diversa da 200/304. L'URL è già senza credenziali.
+final class PlaylistHttpException implements IOException {
+  const PlaylistHttpException(this.statusCode, this.safeUrl);
+
+  final int statusCode;
+  final String safeUrl;
+
+  @override
+  String toString() => 'HTTP $statusCode per $safeUrl';
+}
+
+/// Contenuto ricevuto che non è una playlist usabile (pagina HTML d'errore,
+/// risposta vuota, abbonamento scaduto…). Non sostituisce la copia buona.
+final class InvalidPlaylistException implements Exception {
+  const InvalidPlaylistException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'Playlist non valida: $message';
+}
+
+/// Aggiunge intestazioni a una richiesta (credenziali dal portachiavi,
+/// header personalizzati). Chiamata prima dell'invio.
+typedef RequestDecorator = FutureOr<void> Function(
+  PlaylistSource source,
+  HttpClientRequest request,
+);
+
+/// Legge le sorgenti della libreria, file locali o link remoti.
+///
+/// - **URL:** download condizionale (`ETag` / `Last-Modified`): con `304`
+///   non si scarica nulla. Il nuovo contenuto si scrive prima in un file
+///   temporaneo, si controlla che sia una playlist vera e solo allora
+///   sostituisce la copia in cache (rinomina atomica).
+/// - **File:** letti dal disco; [hasChanged] confronta data di modifica e
+///   dimensione con l'ultima lettura (funziona anche su NAS e bind mount,
+///   dove le notifiche del filesystem spesso non arrivano).
+/// - **Ultima copia valida:** se la sorgente non risponde, risponde male o
+///   manda qualcosa che non è una playlist, si usa la copia in cache e
+///   l'errore finisce nello stato della sorgente (senza credenziali).
+///
+/// La cache sta in [cacheDir] (di solito `DataDir.cache/playlists`).
+final class PlaylistLoader {
+  PlaylistLoader({
+    required this.store,
+    required this.cacheDir,
+    HttpClient? client,
+    this.idleTimeout = const Duration(seconds: 60),
+    this.maxBytes = 256 * 1024 * 1024,
+    this.userAgent = 'Palinsestra',
+    this.decorate,
+    DateTime Function()? clock,
+  }) : _client = client ?? (HttpClient()..connectionTimeout = _connect),
+       _ownsClient = client == null,
+       _now = clock ?? (() => DateTime.now().toUtc());
+
+  static const _connect = Duration(seconds: 30);
+
+  final LibraryStore store;
+  final String cacheDir;
+
+  /// Tempo massimo senza ricevere byte prima di abbandonare il download.
+  final Duration idleTimeout;
+
+  /// Dimensione massima accettata per una playlist.
+  final int maxBytes;
+
+  /// User-Agent predefinito (la sorgente può averne uno suo).
+  final String userAgent;
+  final RequestDecorator? decorate;
+
+  final HttpClient _client;
+  final bool _ownsClient;
+  final DateTime Function() _now;
+
+  /// Carica la sorgente. Con [force] il download non è condizionale.
+  /// Lancia [SourceLoadException] solo se non c'è nemmeno una copia in cache.
+  Future<SourceLoad> load(PlaylistSource source, {bool force = false}) async {
+    try {
+      return switch (source.kind) {
+        SourceKind.url => await _loadUrl(source, force),
+        SourceKind.file => await _loadFile(source),
+      };
+    } catch (e) {
+      return _fallback(source, e);
+    }
+  }
+
+  /// Carica tutte le sorgenti abilitate in parallelo, nell'ordine dato.
+  /// Gli errori di una sorgente non fermano le altre.
+  Future<List<({PlaylistSource source, SourceLoad? load, Object? error})>>
+  loadAll(Iterable<PlaylistSource> sources, {bool force = false}) =>
+      Future.wait([
+        for (final s in sources.where((s) => s.enabled))
+          load(s, force: force).then(
+            (l) => (source: s, load: l, error: null),
+            onError: (Object e) => (source: s, load: null, error: e),
+          ),
+      ]);
+
+  /// Vero se conviene ricaricare la sorgente:
+  /// - file: data di modifica o dimensione diverse dall'ultima lettura;
+  /// - URL: mai controllata, o passato l'intervallo di aggiornamento
+  ///   (senza intervallo: solo su richiesta).
+  bool hasChanged(PlaylistSource source) {
+    final st = store.sourceStatus(source.id);
+    switch (source.kind) {
+      case SourceKind.file:
+        final f = File(source.location);
+        if (!f.existsSync()) return st?.fileSize != null;
+        final stat = f.statSync();
+        return st == null ||
+            st.fileSize != stat.size ||
+            st.fileModified?.millisecondsSinceEpoch !=
+                stat.modified.toUtc().millisecondsSinceEpoch;
+      case SourceKind.url:
+        final checked = st?.checkedAt;
+        if (checked == null || st?.fetchedUrl != source.location) return true;
+        final every = source.refreshInterval;
+        return every != null && !_now().isBefore(checked.add(every));
+    }
+  }
+
+  /// Dimentica la copia in cache di una sorgente (es. dopo l'eliminazione).
+  void forget(String sourceId) {
+    final f = _cacheFile(sourceId);
+    if (f.existsSync()) f.deleteSync();
+  }
+
+  /// Chiude il client HTTP, se creato da questo oggetto.
+  void close() {
+    if (_ownsClient) _client.close();
+  }
+
+  // ------------------------------------------------------------------ URL
+
+  Future<SourceLoad> _loadUrl(PlaylistSource source, bool force) async {
+    final url = Uri.parse(source.location);
+    final safe = redactUrl(source.location);
+    final prev = store.sourceStatus(source.id);
+    final cache = _cacheFile(source.id);
+    final conditional =
+        !force && cache.existsSync() && prev?.fetchedUrl == source.location;
+
+    final request = await _client.getUrl(url);
+    request.headers.set(
+      HttpHeaders.userAgentHeader,
+      source.userAgent ?? userAgent,
+    );
+    if (conditional) {
+      if (prev!.etag case final etag?) {
+        request.headers.set(HttpHeaders.ifNoneMatchHeader, etag);
+      }
+      if (prev.lastModified case final lm?) {
+        request.headers.set(HttpHeaders.ifModifiedSinceHeader, lm);
+      }
+    }
+    await decorate?.call(source, request);
+    final response = await request.close();
+    final etag = response.headers.value(HttpHeaders.etagHeader);
+    final lastModified = response.headers.value(HttpHeaders.lastModifiedHeader);
+    final now = _now();
+
+    if (response.statusCode == HttpStatus.notModified && conditional) {
+      await response.drain<void>();
+      final doc = M3uDocument.parse(await cache.readAsBytes());
+      store.saveSourceStatus(
+        source.id,
+        SourceStatus(
+          fetchedUrl: source.location,
+          etag: etag ?? prev!.etag,
+          lastModified: lastModified ?? prev!.lastModified,
+          checkedAt: now,
+          updatedAt: prev!.updatedAt,
+          entries: doc.entries.length,
+        ),
+      );
+      return SourceLoad(LoadedPlaylist(source, doc), LoadOrigin.notModified);
+    }
+    if (response.statusCode != HttpStatus.ok) {
+      await response.drain<void>();
+      throw PlaylistHttpException(response.statusCode, safe);
+    }
+
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response.timeout(idleTimeout)) {
+      bytes.add(chunk);
+      if (bytes.length > maxBytes) {
+        throw InvalidPlaylistException('più grande di $maxBytes byte');
+      }
+    }
+    final data = bytes.takeBytes();
+    final doc = _validate(data);
+    await _writeCache(source.id, data);
+    store.saveSourceStatus(
+      source.id,
+      SourceStatus(
+        fetchedUrl: source.location,
+        etag: etag,
+        lastModified: lastModified,
+        checkedAt: now,
+        updatedAt: now,
+        entries: doc.entries.length,
+      ),
+    );
+    return SourceLoad(LoadedPlaylist(source, doc), LoadOrigin.downloaded);
+  }
+
+  // ----------------------------------------------------------------- file
+
+  Future<SourceLoad> _loadFile(PlaylistSource source) async {
+    final file = File(source.location);
+    final stat = await file.stat();
+    if (stat.type == FileSystemEntityType.notFound) {
+      throw FileSystemException('File non trovato', source.location);
+    }
+    if (stat.size > maxBytes) {
+      throw InvalidPlaylistException('più grande di $maxBytes byte');
+    }
+    final data = await file.readAsBytes();
+    final doc = _validate(data);
+    final prev = store.sourceStatus(source.id);
+    final modified = stat.modified.toUtc();
+    final changed =
+        prev == null ||
+        prev.fileSize != stat.size ||
+        prev.fileModified?.millisecondsSinceEpoch !=
+            modified.millisecondsSinceEpoch;
+    final cache = _cacheFile(source.id);
+    // La copia serve se il file sparisce (es. NAS spento).
+    if (changed || !cache.existsSync()) await _writeCache(source.id, data);
+    final now = _now();
+    store.saveSourceStatus(
+      source.id,
+      SourceStatus(
+        fileModified: modified,
+        fileSize: stat.size,
+        checkedAt: now,
+        updatedAt: changed ? now : prev.updatedAt,
+        entries: doc.entries.length,
+      ),
+    );
+    return SourceLoad(LoadedPlaylist(source, doc), LoadOrigin.file);
+  }
+
+  // ---------------------------------------------------------------- comuni
+
+  /// Una playlist è valida se ha almeno una voce: una risposta vuota o una
+  /// pagina HTML non deve mai prendere il posto della copia buona.
+  M3uDocument _validate(List<int> data) {
+    if (data.isEmpty) throw const InvalidPlaylistException('contenuto vuoto');
+    // Il parser M3U è tollerante: prenderebbe le righe di una pagina HTML
+    // per indirizzi. Una playlist non inizia mai con `<`.
+    final head = latin1
+        .decode(data.take(512).toList(), allowInvalid: true)
+        .replaceFirst('\u00ef\u00bb\u00bf', '') // BOM UTF-8 letto come latin1
+        .trimLeft();
+    if (head.startsWith('<')) {
+      throw const InvalidPlaylistException('ricevuta una pagina HTML');
+    }
+    final doc = M3uDocument.parse(data);
+    if (doc.entries.isEmpty) {
+      throw const InvalidPlaylistException('nessun canale');
+    }
+    return doc;
+  }
+
+  SourceLoad _fallback(PlaylistSource source, Object error) {
+    final message = _describe(error, source);
+    final prev = store.sourceStatus(source.id);
+    final now = _now();
+    store.saveSourceStatus(
+      source.id,
+      SourceStatus(
+        fetchedUrl: prev?.fetchedUrl,
+        etag: prev?.etag,
+        lastModified: prev?.lastModified,
+        fileModified: prev?.fileModified,
+        fileSize: prev?.fileSize,
+        checkedAt: prev?.checkedAt,
+        updatedAt: prev?.updatedAt,
+        entries: prev?.entries,
+        error: message,
+        errorAt: now,
+      ),
+    );
+    final cache = _cacheFile(source.id);
+    if (!cache.existsSync()) throw SourceLoadException(source.id, message);
+    final doc = M3uDocument.parse(cache.readAsBytesSync());
+    return SourceLoad(
+      LoadedPlaylist(source, doc),
+      LoadOrigin.cache,
+      error: message,
+    );
+  }
+
+  /// Messaggio d'errore senza credenziali (l'URL completo non compare mai).
+  String _describe(Object e, PlaylistSource s) {
+    final text = switch (e) {
+      PlaylistHttpException() || InvalidPlaylistException() => e.toString(),
+      TimeoutException() => 'Nessun dato per ${idleTimeout.inSeconds} s',
+      SocketException(:final message, :final osError) =>
+        'Rete: ${osError?.message ?? message}',
+      HandshakeException() => 'Errore TLS/certificato',
+      HttpException(:final message) => 'HTTP: $message',
+      FileSystemException(:final message, :final osError) =>
+        'File: ${osError?.message ?? message}',
+      FormatException() => 'Indirizzo non valido',
+      _ => e.runtimeType.toString(),
+    };
+    // Ultima difesa: nessun pezzo dell'indirizzo originale nel messaggio.
+    return s.kind == SourceKind.url && s.location.isNotEmpty
+        ? text.replaceAll(s.location, redactUrl(s.location))
+        : text;
+  }
+
+  File _cacheFile(String sourceId) =>
+      File('$cacheDir/${_safeName(sourceId)}.m3u');
+
+  Future<void> _writeCache(String sourceId, List<int> data) async {
+    final target = _cacheFile(sourceId);
+    await target.parent.create(recursive: true);
+    final tmp = File('${target.path}.tmp');
+    await tmp.writeAsBytes(data, flush: true);
+    await tmp.rename(target.path);
+  }
+
+  /// Nome di file sicuro su ogni sistema; gli id "strani" diventano esadecimali.
+  static String _safeName(String id) =>
+      RegExp(r'^[A-Za-z0-9_-]{1,100}$').hasMatch(id)
+      ? id
+      : '~${utf8.encode(id).map((b) => b.toRadixString(16).padLeft(2, '0')).join()}';
+}

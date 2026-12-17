@@ -17,6 +17,7 @@ class PlaylistSource {
     this.enabled = true,
     this.priority = 0,
     this.refreshInterval,
+    this.userAgent,
   });
 
   /// Identificativo stabile (non cambia se l'utente rinomina la sorgente).
@@ -35,6 +36,31 @@ class PlaylistSource {
   /// Intervallo di aggiornamento; `null` = solo manuale.
   final Duration? refreshInterval;
 
+  /// User-Agent da usare per questa sorgente (alcuni server lo richiedono);
+  /// `null` = quello predefinito del programma. Non è un segreto: le
+  /// credenziali vere vanno nel portachiavi, non qui.
+  final String? userAgent;
+
+  /// Copia con alcuni campi cambiati.
+  PlaylistSource copyWith({
+    String? name,
+    SourceKind? kind,
+    String? location,
+    bool? enabled,
+    int? priority,
+    Duration? refreshInterval,
+    String? userAgent,
+  }) => PlaylistSource(
+    id: id,
+    name: name ?? this.name,
+    kind: kind ?? this.kind,
+    location: location ?? this.location,
+    enabled: enabled ?? this.enabled,
+    priority: priority ?? this.priority,
+    refreshInterval: refreshInterval ?? this.refreshInterval,
+    userAgent: userAgent ?? this.userAgent,
+  );
+
   @override
   String toString() => 'PlaylistSource($id, $name, priorità $priority)';
 }
@@ -45,4 +71,50 @@ class LoadedPlaylist {
 
   final PlaylistSource source;
   final M3uDocument document;
+}
+
+/// Stato dell'ultimo caricamento di una sorgente (per il menù Playlist e per
+/// gli aggiornamenti condizionali).
+final class SourceStatus {
+  const SourceStatus({
+    this.fetchedUrl,
+    this.etag,
+    this.lastModified,
+    this.fileModified,
+    this.fileSize,
+    this.checkedAt,
+    this.updatedAt,
+    this.entries,
+    this.error,
+    this.errorAt,
+  });
+
+  /// URL da cui viene la copia in cache (i validatori valgono solo per lui).
+  final String? fetchedUrl;
+
+  /// Validatori HTTP della copia in cache.
+  final String? etag;
+  final String? lastModified;
+
+  /// Data di modifica e dimensione del file locale all'ultima lettura.
+  final DateTime? fileModified;
+  final int? fileSize;
+
+  /// Ultimo controllo riuscito (anche "non modificato").
+  final DateTime? checkedAt;
+
+  /// Ultima volta che il contenuto è cambiato.
+  final DateTime? updatedAt;
+
+  /// Numero di canali (voci) dell'ultima copia valida.
+  final int? entries;
+
+  /// Ultimo errore (senza credenziali) e quando; `null` se l'ultimo
+  /// tentativo è riuscito.
+  final String? error;
+  final DateTime? errorAt;
+
+  @override
+  String toString() =>
+      'SourceStatus(voci: $entries, controllo: $checkedAt, errore: $error)';
 }
