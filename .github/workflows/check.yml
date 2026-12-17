@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Controllo dei pacchetti Dart: formato + analisi + test tramite tools/check.sh.
+# Controlla solo i pacchetti modificati; se cambiano tools/ o questo workflow, li controlla tutti.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pacchetti da controllare
+        id: pkgs
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          all="$(for p in packages/*/pubspec.yaml; do basename "$(dirname "$p")"; done | xargs)"
+          case "$EVENT" in
+            pull_request) base="$BASE" ;;
+            push) base="$BEFORE" ;;
+            *) base="" ;;
+          esac
+          # Primo push del branch o base sconosciuta: controlla tutto.
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            list="$all"
+          else
+            changed="$(git diff --name-only "$base" HEAD)"
+            if echo "$changed" | grep -qE '^(tools/|\.github/workflows/)'; then
+              list="$all"
+            else
+              list="$(echo "$changed" | sed -n 's#^packages/\([^/]*\)/.*#\1#p' | sort -u \
+                | grep -E '^[a-z0-9_]+$' \
+                | while read -r n; do [ -f "packages/$n/pubspec.yaml" ] && echo "$n"; done | xargs)"
+            fi
+          fi
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+          echo "Pacchetti: ${list:-nessuno}"
+
+      - uses: dart-lang/setup-dart@v1
+        if: steps.pkgs.outputs.list != ''
+        with:
+          sdk: stable
+
+      - name: Cache di pub e degli hook di build
+        if: steps.pkgs.outputs.list != ''
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: dart-${{ runner.os }}-${{ hashFiles('packages/*/pubspec.yaml', 'packages/*/pubspec.lock') }}
+          restore-keys: dart-${{ runner.os }}-
+
+      - name: tools/check.sh
+        if: steps.pkgs.outputs.list != ''
+        env:
+          PKGS: ${{ steps.pkgs.outputs.list }}
+        run: tools/check.sh $PKGS

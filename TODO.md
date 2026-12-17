@@ -16,7 +16,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 ## Infrastruttura
 - [x] Repo, README (italiano e inglese), licenza GPL-3.0-or-later
 - [x] `tools/bootstrap.sh` (Dart SDK + dipendenze) e `tools/check.sh` (format + analyze + test a output minimo)
-- [ ] CI GitHub Actions: `tools/check.sh` su push/PR (solo pacchetti modificati)
+- [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` su push/PR, solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire
 - [ ] Aggiungere Flutter SDK a `bootstrap.sh` quando nasce `app/`
 
 ## m3u_core (parser M3U)
