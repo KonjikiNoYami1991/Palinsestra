@@ -29,9 +29,9 @@ cd app && flutter run -d linux # oppure windows / macos
 
 Linux: servono `clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libsecret-1-dev`
 (e un Secret Service attivo, GNOME Keyring o KWallet). Windows: componente C++ ATL di Visual Studio.
-La build scarica
-mimalloc da GitHub (media_kit); senza accesso a GitHub si può aggiungere in `linux/CMakeLists.txt`
-`set(MIMALLOC_USE_STATIC_LIBS OFF CACHE BOOL "" FORCE)` (solo in locale).
+Le dipendenze native (SQLite, mimalloc, libmpv per Windows/macOS/iOS/Android) sono incluse in
+[`third_party/`](../third_party/README.md): le build Linux e Windows non scaricano nulla; su macOS
+eseguire prima `tools/deps.sh install macos` (dopo `flutter pub get`).
 
 ## Limiti attuali
 

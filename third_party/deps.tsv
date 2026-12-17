@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Dipendenze native incluse nel repository (letto da tools/deps.sh).
+# Colonne separate da TAB: piattaforma, file (relativo a third_party/), sha256, URL originale.
+# Versioni e hash sono quelli che media_kit e package:sqlite3 si aspettano: se si aggiornano quei
+# pacchetti, aggiornare anche questi file (vedi third_party/README.md).
+all	sqlite/sqlite3.c	d16663a4682aed21b2e595c68d94758b94c1efba655636093cf18f12b4c1df5a	https://sqlite.org/2026/sqlite-amalgamation-3550000.zip
+all	sqlite/sqlite3.h	40f64c4288bb9ec835d5f8926bfcbb610e715af625d4041a4d82beaaa3945ed6	https://sqlite.org/2026/sqlite-amalgamation-3550000.zip
+all	sqlite/sqlite3ext.h	48963abfefb41ac329ef9d706acb5eadba952a99a748285c9ded6b5e0942721b	https://sqlite.org/2026/sqlite-amalgamation-3550000.zip
+linux	mimalloc/mimalloc-2.1.2.tar.gz	2b1bff6f717f9725c70bf8d79e4786da13de8a270059e4ba0bdd262ae7be46eb	https://github.com/microsoft/mimalloc/archive/refs/tags/v2.1.2.tar.gz
+windows	media_kit/windows/mpv-dev-x86_64-20230924-git-652a1dd.7z	dce982222d7a23e4a1c6f0fb6cc39f6e899a6714624b95ea49cff6558ee97572	https://github.com/media-kit/libmpv-win32-video-build/releases/download/2023-09-24/mpv-dev-x86_64-20230924-git-652a1dd.7z
+windows	media_kit/windows/ANGLE.7z	cc5911bb15d596fd5a2b362613ad35b7093b427117269a7359054a65746a5f9a	https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES/releases/download/v1.0.1/ANGLE.7z
+macos	media_kit/macos/libmpv-xcframeworks-v0.6.0-macos-universal.tar.gz	84d2ad98e046e82c6dc34d8547d76c2afeaee89c0f53032773be8985c95536d6	https://github.com/media-kit/libmpv-darwin-build/releases/download/v0.6.0/libmpv-xcframeworks_v0.6.0_macos-universal-video-default.tar.gz
+ios	media_kit/ios/libmpv-xcframeworks-v0.6.0-ios-universal.tar.gz	a95bc18508af26136b8a408341c05b5585d644ec013f00ac07db09d2e28d36ae	https://github.com/media-kit/libmpv-darwin-build/releases/download/v0.6.0/libmpv-xcframeworks_v0.6.0_ios-universal-video-default.tar.gz
+android	media_kit/android/v1.1.7/default-arm64-v8a.jar	4363dfa5d3d415b91c1f16f6fb90c3fe59a77dfd3f9b824d2b24b492d6b09df9	https://github.com/media-kit/libmpv-android-video-build/releases/download/v1.1.7/default-arm64-v8a.jar
+android	media_kit/android/v1.1.7/default-armeabi-v7a.jar	8ead114fc5a43348d89dc0eb8f41823e549b15115c29f73ee26973f973620995	https://github.com/media-kit/libmpv-android-video-build/releases/download/v1.1.7/default-armeabi-v7a.jar
+android	media_kit/android/v1.1.7/default-x86_64.jar	90268cd15f0766e07fb8e427388c621161177c9eb343c544f327bd63232bb236	https://github.com/media-kit/libmpv-android-video-build/releases/download/v1.1.7/default-x86_64.jar
+android	media_kit/android/v1.1.7/default-x86.jar	94c13cb6188b774710e5e487afff6e500c4af504df74b2494d7b12cf9be8a66a	https://github.com/media-kit/libmpv-android-video-build/releases/download/v1.1.7/default-x86.jar

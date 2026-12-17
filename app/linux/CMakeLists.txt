@@ -71,6 +71,11 @@ set_target_properties(${BINARY_NAME}
 )
 
 
+# Dipendenze native incluse nel repository (third_party/, vedi tools/deps.sh): media_kit salta
+# il download di mimalloc se trova già l'archivio, con l'MD5 giusto, nella cartella di build.
+file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/mimalloc/mimalloc-2.1.2.tar.gz"
+  DESTINATION "${CMAKE_BINARY_DIR}")
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)

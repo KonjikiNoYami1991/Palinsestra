@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Controllo dei pacchetti Dart: formato + analisi + test tramite tools/check.sh.
-# Controlla solo i pacchetti modificati; se cambiano tools/ o questo workflow, li controlla tutti.
+# Controlla solo i pacchetti modificati; se cambiano tools/, third_party/ o i workflow, li controlla tutti.
 name: check
 
 on:
@@ -45,7 +45,7 @@ jobs:
             list="$all"
           else
             changed="$(git diff --name-only "$base" HEAD)"
-            if echo "$changed" | grep -qE '^(tools/|\.github/workflows/)'; then
+            if echo "$changed" | grep -qE '^(tools/|third_party/|\.github/workflows/)'; then
               list="$all"
             else
               list="$(echo "$changed" | sed -n 's#^packages/\([^/]*\)/.*#\1#p' | sort -u \

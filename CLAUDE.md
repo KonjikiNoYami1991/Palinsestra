@@ -31,6 +31,7 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
 - `server/`: server facoltativo (Dart, Docker/LXC) che riusa i pacchetti. Da fare.
 - `sidecar/wltv_resolver/`: Python, risolve `plugin://plugin.video.wltvhelper/...` (le playlist
   WorldLiveTV non hanno URL diretti). Processo separato.
+- `third_party/`: dipendenze native incluse (SQLite, mimalloc, libmpv); controllo con `tools/deps.sh`.
 - Dettagli: `docs/ARCHITECTURE.md`.
 
 ## Git

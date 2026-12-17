@@ -54,6 +54,13 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 add_subdirectory("runner")
 
 
+# Dipendenze native incluse nel repository (third_party/, vedi tools/deps.sh): media_kit salta
+# il download di libmpv e ANGLE se trova già gli archivi, con l'MD5 giusto, nella cartella di build.
+file(COPY
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/media_kit/windows/mpv-dev-x86_64-20230924-git-652a1dd.7z"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/media_kit/windows/ANGLE.7z"
+  DESTINATION "${CMAKE_BINARY_DIR}")
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
