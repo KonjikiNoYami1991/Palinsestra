@@ -1,0 +1,39 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+# Palinsestra – app desktop (Flutter)
+
+Scheletro dell'app per Linux, Windows e macOS: lista canali a gruppi, player libmpv
+(media_kit) con failover sicuro tra le varianti dello stesso canale e barra informazioni
+con la guida EPG.
+
+## Struttura
+
+- `lib/src/services.dart`: archivi (`LibraryStore`, `EpgStore` nella cartella dei dati),
+  `PlaylistLoader`, `RefreshScheduler`, `EpgScheduler`, portachiavi.
+- `lib/src/library_controller.dart`: stato della libreria per l'interfaccia (gruppo scelto,
+  ricerca, errori, aggiunta/rimozione playlist). Le guide `url-tvg` delle playlist diventano
+  sorgenti EPG (credenziali a parte, mai nell'archivio).
+- `lib/src/playback.dart`: `PlaybackController` (cosa si guarda, failover) sopra l'interfaccia
+  `PlaybackEngine`; `media_kit_engine.dart` è il motore vero (`hwdec=auto-safe`).
+- `lib/src/ui/`: pagina principale (gruppi · canali · video), finestre delle playlist.
+
+Scorciatoie: `F` o doppio clic sul video = solo video, `Esc` = esci, `PagSu`/`PagGiù` = canale
+precedente/successivo.
+
+## Sviluppo
+
+```bash
+tools/bootstrap.sh --flutter   # installa Flutter 3.50 in /opt/flutter (una volta)
+tools/check.sh app             # formato + analisi + test
+cd app && flutter run -d linux # oppure windows / macos
+```
+
+Linux: servono `clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev`. La build scarica
+mimalloc da GitHub (media_kit); senza accesso a GitHub si può aggiungere in `linux/CMakeLists.txt`
+`set(MIMALLOC_USE_STATIC_LIBS OFF CACHE BOOL "" FORCE)` (solo in locale).
+
+## Limiti attuali
+
+- Credenziali solo per la sessione (`MemoryCredentialVault`): il portachiavi del sistema è il
+  prossimo passo.
+- Niente schermo intero del sistema (solo "solo video" nella finestra), niente guida a griglia,
+  tracce audio/sottotitoli, preferiti nell'interfaccia: vedi `TODO.md`.

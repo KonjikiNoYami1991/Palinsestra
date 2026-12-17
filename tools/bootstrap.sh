@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Installa il Dart SDK (se manca) e scarica le dipendenze dei pacchetti.
 # Idempotente: se tutto è già pronto non scarica nulla.
+# Con --flutter installa anche Flutter (in /opt/flutter, ~1,5 GB) per l'app desktop.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK=/opt/dart-sdk
@@ -15,6 +16,21 @@ if ! command -v dart >/dev/null 2>&1; then
     rm -rf "$tmp"
   fi
   ln -sf "$SDK/bin/dart" /usr/local/bin/dart
+fi
+if [ "${1:-}" = "--flutter" ] && ! command -v flutter >/dev/null 2>&1; then
+  FLUTTER_VERSION=3.50.3   # Dart 3.14, come i pacchetti
+  if [ ! -x /opt/flutter/bin/flutter ]; then
+    echo "Scarico Flutter $FLUTTER_VERSION..."
+    curl -sSfL --retry 3 \
+      "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" \
+      | tar -xJ -C /opt
+    git config --global --add safe.directory /opt/flutter
+  fi
+  ln -sf /opt/flutter/bin/flutter /usr/local/bin/flutter
+  flutter --disable-analytics >/dev/null 2>&1 || true
+fi
+if command -v flutter >/dev/null 2>&1 && [ ! -f "$ROOT/app/.dart_tool/package_config.json" ]; then
+  (cd "$ROOT/app" && flutter pub get >/dev/null 2>&1)
 fi
 for p in "$ROOT"/packages/*/pubspec.yaml; do
   [ -f "$p" ] || continue

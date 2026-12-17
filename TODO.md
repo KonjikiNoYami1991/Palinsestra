@@ -284,10 +284,16 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Placeholder generato (iniziali + colore)
 
 ## App (Flutter)
-- [ ] `flutter create` in `app/` (desktop prima: vedi "Desktop: Windows, macOS, Linux")
-- [ ] Player media_kit (libmpv): verificare build LGPL/GPL dei binari inclusi
-- [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API)
-- [ ] Playlist manager (vedi "Sorgenti playlist") e preferiti
+- [x] `flutter create` in `app/` (Flutter 3.50, Linux/Windows/macOS): scheletro con gruppi · canali · video,
+      barra info con EPG in onda/successivo, failover sicuro, aggiunta/rimozione playlist, scorciatoie base
+- [x] CI: `check.sh app` + build Linux/Windows/macOS (`.github/workflows/app.yml`; build Windows/macOS
+      mai provate in locale: controllare il primo giro)
+- [ ] Player media_kit (libmpv): verificare build LGPL/GPL dei binari inclusi (Windows/macOS li scaricano
+      da media_kit; su Linux si usa la `libmpv` di sistema)
+- [ ] Portachiavi del sistema dietro `CredentialVault` (oggi `MemoryCredentialVault`: credenziali solo per la sessione)
+- [ ] Archivi in un isolate separato (oggi SQLite gira sul thread dell'interfaccia: va bene per lo scheletro)
+- [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API) (impostato `hwdec=auto-safe`; da verificare sui tre sistemi)
+- [ ] Playlist manager (vedi "Sorgenti playlist") e preferiti (oggi: aggiungi, aggiorna, elimina, stato/errori)
 - [ ] Guida EPG a griglia
 - [ ] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
 

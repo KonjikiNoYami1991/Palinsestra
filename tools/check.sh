@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Formato + analisi + test con output minimo: in caso di successo stampa una
 # riga per pacchetto, in caso di errore solo i dettagli utili.
-# Uso: tools/check.sh [nome_pacchetto ...]   (default: tutti)
+# Uso: tools/check.sh [nome_pacchetto ... | app]   (default: tutti i pacchetti; l'app solo se nominata)
+# L'app Flutter (app/) usa flutter analyze/test: serve Flutter (tools/bootstrap.sh --flutter).
 # Con CI=true la formattazione non viene corretta: un file non formattato fa fallire il controllo.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,9 +13,14 @@ if [ $# -gt 0 ]; then pkgs=("$@"); else
 fi
 fail=0
 for name in "${pkgs[@]}"; do
-  d="$ROOT/packages/$name"
+  if [ "$name" = app ]; then
+    d="$ROOT/app"; tool=flutter
+    command -v flutter >/dev/null 2>&1 || { echo "✗ app: Flutter mancante (tools/bootstrap.sh --flutter)"; fail=1; continue; }
+  else
+    d="$ROOT/packages/$name"; tool=dart
+  fi
   cd "$d" || { echo "✗ $name: pacchetto inesistente"; fail=1; continue; }
-  [ -f .dart_tool/package_config.json ] || dart pub get >/dev/null
+  [ -f .dart_tool/package_config.json ] || $tool pub get >/dev/null 2>&1
   if ! dart format --output=none --set-exit-if-changed lib test >/dev/null 2>&1; then
     # In CI (CI=true, impostata da GitHub Actions) un file non formattato è un errore.
     if [ "${CI:-}" = "true" ]; then
@@ -23,10 +29,10 @@ for name in "${pkgs[@]}"; do
     fi
     dart format lib test >/dev/null; echo "• $name: formattazione corretta automaticamente"
   fi
-  if ! out="$(dart analyze --fatal-infos 2>&1)"; then
+  if ! out="$($tool analyze --fatal-infos 2>&1)"; then
     echo "✗ $name: analyze"; echo "$out" | grep -E '^\s*(error|warning|info)' | head -20; fail=1; continue
   fi
-  if ! out="$(dart test -r failures-only 2>&1)"; then
+  if ! out="$($tool test -r failures-only 2>&1)"; then
     echo "✗ $name: test"; echo "$out" | head -60; fail=1; continue
   fi
   echo "✓ $name: $(echo "$out" | tail -1)"

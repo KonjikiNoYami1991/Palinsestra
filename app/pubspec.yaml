@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: palinsestra
+description: Lettore IPTV multi-sistema per sorgenti legali (desktop).
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  epg_core:
+    path: ../packages/epg_core
+  library_core:
+    path: ../packages/library_core
+  m3u_core:
+    path: ../packages/m3u_core
+  storage_core:
+    path: ../packages/storage_core
+  media_kit: ^1.2.6
+  media_kit_video: ^2.0.1
+  media_kit_libs_video: ^1.0.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
