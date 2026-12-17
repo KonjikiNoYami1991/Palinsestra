@@ -1,0 +1,315 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'package:library_core/library_core.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:test/test.dart';
+
+const good =
+    '#EXTM3U\n#EXTINF:-1,Uno\nhttp://x/1\n#EXTINF:-1,Due\nhttp://x/2\n';
+const better = '#EXTM3U\n#EXTINF:-1,Tre\nhttp://x/3\n';
+
+void main() {
+  late HttpServer server;
+  late Directory tmp;
+  late LibraryStore store;
+  late PlaylistLoader loader;
+  // Comportamento del server, modificabile dai test.
+  var body = good;
+  var status = 200;
+  var etag = '"v1"';
+  final seen = <HttpHeaders>[];
+  var now = DateTime.utc(2026, 12, 17, 20);
+
+  setUp(() async {
+    body = good;
+    status = 200;
+    etag = '"v1"';
+    seen.clear();
+    tmp = Directory.systemTemp.createTempSync('loader');
+    store = LibraryStore.inMemory();
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
+      ..listen((req) async {
+        seen.add(req.headers);
+        final res = req.response;
+        if (status == 200 && req.headers.value('if-none-match') == etag) {
+          res.statusCode = 304;
+        } else {
+          res.statusCode = status;
+          res.headers.set('etag', etag);
+          res.write(body);
+        }
+        await res.close();
+      });
+    loader = PlaylistLoader(
+      store: store,
+      cacheDir: '${tmp.path}/cache',
+      idleTimeout: const Duration(seconds: 5),
+      clock: () => now,
+    );
+  });
+
+  tearDown(() async {
+    loader.close();
+    await server.close(force: true);
+    store.close();
+    tmp.deleteSync(recursive: true);
+  });
+
+  PlaylistSource urlSource({String query = 'username=io&password=segreto'}) =>
+      PlaylistSource(
+        id: 'u',
+        name: 'Remota',
+        kind: SourceKind.url,
+        location: 'http://127.0.0.1:${server.port}/get.php?$query',
+        refreshInterval: const Duration(hours: 6),
+        userAgent: 'Prova/1.0',
+      );
+
+  List<String> titles(SourceLoad l) => [
+    for (final e in l.playlist.document.entries) e.title,
+  ];
+
+  group('URL', () {
+    test('download, poi 304 condizionale, poi contenuto nuovo', () async {
+      final s = urlSource();
+      final first = await loader.load(s);
+      expect(first.origin, LoadOrigin.downloaded);
+      expect(titles(first), ['Uno', 'Due']);
+      expect(seen.last.value('user-agent'), 'Prova/1.0');
+      expect(seen.last.value('if-none-match'), isNull);
+      expect(store.sourceStatus('u')!.entries, 2);
+
+      final second = await loader.load(s);
+      expect(second.origin, LoadOrigin.notModified);
+      expect(seen.last.value('if-none-match'), '"v1"');
+      expect(titles(second), ['Uno', 'Due']);
+
+      body = better;
+      etag = '"v2"';
+      final third = await loader.load(s);
+      expect(third.origin, LoadOrigin.downloaded);
+      expect(titles(third), ['Tre']);
+      expect(store.sourceStatus('u')!.etag, '"v2"');
+    });
+
+    test('force e URL cambiato non sono condizionali', () async {
+      await loader.load(urlSource());
+      await loader.load(urlSource(), force: true);
+      expect(seen.last.value('if-none-match'), isNull);
+      await loader.load(urlSource(query: 'altro=1'));
+      expect(seen.last.value('if-none-match'), isNull);
+    });
+
+    test(
+      'errore HTTP: ultima copia valida e errore senza credenziali',
+      () async {
+        await loader.load(urlSource());
+        status = 500;
+        final l = await loader.load(urlSource(), force: true);
+        expect(l.origin, LoadOrigin.cache);
+        expect(titles(l), ['Uno', 'Due']);
+        final st = store.sourceStatus('u')!;
+        expect(st.error, contains('HTTP 500'));
+        expect(st.error, isNot(contains('segreto')));
+        expect(st.errorAt, now);
+        expect(st.entries, 2);
+
+        status = 200; // torna a funzionare: l'errore sparisce
+        await loader.load(urlSource(), force: true);
+        expect(store.sourceStatus('u')!.error, isNull);
+      },
+    );
+
+    test(
+      'pagina HTML o playlist vuota non sostituiscono la copia buona',
+      () async {
+        await loader.load(urlSource());
+        body =
+            '\n  <!DOCTYPE html><html><body>Abbonamento scaduto</body></html>';
+        var l = await loader.load(urlSource(), force: true);
+        expect(l.origin, LoadOrigin.cache);
+        expect(l.error, contains('HTML'));
+        body = '#EXTM3U\n';
+        l = await loader.load(urlSource(), force: true);
+        expect(l.error, contains('nessun canale'));
+        expect(titles(l), ['Uno', 'Due']);
+      },
+    );
+
+    test('senza cache l\'errore arriva al chiamante', () async {
+      status = 404;
+      await expectLater(
+        loader.load(urlSource()),
+        throwsA(
+          isA<SourceLoadException>()
+              .having((e) => e.cause.toString(), 'causa', contains('404'))
+              .having((e) => e.toString(), 'testo', isNot(contains('segreto'))),
+        ),
+      );
+      expect(store.sourceStatus('u')!.error, contains('404'));
+    });
+
+    test('server irraggiungibile', () async {
+      final s = PlaylistSource(
+        id: 'z',
+        name: 'Z',
+        kind: SourceKind.url,
+        location: 'http://127.0.0.1:1/x.m3u',
+      );
+      await expectLater(loader.load(s), throwsA(isA<SourceLoadException>()));
+      expect(store.sourceStatus('z')!.error, startsWith('Rete'));
+    });
+
+    test('limite di dimensione', () async {
+      final small = PlaylistLoader(
+        store: store,
+        cacheDir: '${tmp.path}/cache',
+        maxBytes: 10,
+      );
+      addTearDown(small.close);
+      await expectLater(
+        small.load(urlSource()),
+        throwsA(isA<SourceLoadException>()),
+      );
+    });
+
+    test('intestazioni aggiunte dal decoratore (credenziali)', () async {
+      final l = PlaylistLoader(
+        store: store,
+        cacheDir: '${tmp.path}/cache',
+        decorate: (s, r) => r.headers.set('authorization', 'Bearer x'),
+      );
+      addTearDown(l.close);
+      await l.load(urlSource());
+      expect(seen.last.value('authorization'), 'Bearer x');
+    });
+
+    test('hasChanged rispetta l\'intervallo di aggiornamento', () async {
+      final s = urlSource();
+      expect(loader.hasChanged(s), isTrue);
+      await loader.load(s);
+      expect(loader.hasChanged(s), isFalse);
+      now = now.add(const Duration(hours: 6));
+      expect(loader.hasChanged(s), isTrue);
+      expect(
+        loader.hasChanged(s.copyWith(location: '${s.location}&x=1')),
+        isTrue,
+      );
+      now = DateTime.utc(2026, 12, 17, 20);
+    });
+  });
+
+  group('file', () {
+    test('lettura, cambiamenti e copia di riserva se sparisce', () async {
+      final path = '${tmp.path}/lista.m3u';
+      File(path).writeAsStringSync(good);
+      final s = PlaylistSource(
+        id: 'f/1', // id con caratteri non sicuri per un nome di file
+        name: 'Locale',
+        kind: SourceKind.file,
+        location: path,
+      );
+      expect(loader.hasChanged(s), isTrue);
+      final l = await loader.load(s);
+      expect(l.origin, LoadOrigin.file);
+      expect(titles(l), ['Uno', 'Due']);
+      expect(loader.hasChanged(s), isFalse);
+
+      File(path).writeAsStringSync(better + better);
+      expect(loader.hasChanged(s), isTrue);
+      expect(titles(await loader.load(s)), ['Tre', 'Tre']);
+
+      File(path).deleteSync();
+      expect(loader.hasChanged(s), isTrue);
+      final fb = await loader.load(s);
+      expect(fb.origin, LoadOrigin.cache);
+      expect(titles(fb), ['Tre', 'Tre']);
+      expect(fb.error, startsWith('File'));
+
+      loader.forget('f/1');
+      await expectLater(loader.load(s), throwsA(isA<SourceLoadException>()));
+    });
+  });
+
+  test('loadAll: ordine, sorgenti disabilitate, errori isolati', () async {
+    final path = '${tmp.path}/a.m3u';
+    File(path).writeAsStringSync(better);
+    final res = await loader.loadAll([
+      urlSource(),
+      PlaylistSource(
+        id: 'off',
+        name: 'off',
+        kind: SourceKind.file,
+        location: path,
+        enabled: false,
+      ),
+      PlaylistSource(id: 'f', name: 'f', kind: SourceKind.file, location: path),
+      PlaylistSource(
+        id: 'no',
+        name: 'no',
+        kind: SourceKind.file,
+        location: '${tmp.path}/manca.m3u',
+      ),
+    ]);
+    expect([for (final r in res) r.source.id], ['u', 'f', 'no']);
+    expect(res[0].load!.origin, LoadOrigin.downloaded);
+    expect(res[1].load!.origin, LoadOrigin.file);
+    expect(res[2].load, isNull);
+    expect(res[2].error, isA<SourceLoadException>());
+
+    final lib = LibraryBuilder().build([
+      for (final r in res)
+        if (r.load case final l?) l.playlist,
+    ]);
+    expect([for (final c in lib.allChannels) c.name], ['Uno', 'Due', 'Tre']);
+  });
+
+  group('URL e credenziali', () {
+    test('redactUrl', () {
+      expect(
+        redactUrl('http://io:pw@h.it/get.php?username=io&password=pw&type=m3u'),
+        'http://***@h.it/get.php?username=***&password=***&type=m3u',
+      );
+      expect(redactUrl('http://h.it/a.m3u'), 'http://h.it/a.m3u');
+      expect(redactUrl('/percorso/file.m3u'), '/percorso/file.m3u');
+    });
+    test('urlHasCredentials', () {
+      expect(urlHasCredentials('http://h.it/x?Token=1'), isTrue);
+      expect(urlHasCredentials('http://u:p@h.it/x'), isTrue);
+      expect(urlHasCredentials('http://h.it/x?type=m3u'), isFalse);
+    });
+  });
+
+  test('archivio v1 migrato a v2 senza perdere le sorgenti', () {
+    final path = '${tmp.path}/v1.db';
+    final raw = sqlite3.open(path)
+      ..execute('''
+        CREATE TABLE source(id TEXT PRIMARY KEY, position INTEGER NOT NULL,
+          name TEXT NOT NULL, kind TEXT NOT NULL, location TEXT NOT NULL,
+          enabled INTEGER NOT NULL, priority INTEGER NOT NULL, refresh_s INTEGER);
+        INSERT INTO source VALUES ('a', 0, 'A', 'url', 'http://h', 1, 0, NULL);
+        PRAGMA user_version = 1;
+      ''');
+    raw.close();
+    final s = LibraryStore.open(path);
+    addTearDown(s.close);
+    expect(s.sources().single.userAgent, isNull);
+    s.saveSource(s.sources().single.copyWith(userAgent: 'UA'));
+    expect(s.sources().single.userAgent, 'UA');
+    expect(s.sourceStatus('a'), isNull);
+    final st = SourceStatus(entries: 3, checkedAt: DateTime.utc(2026));
+    s.saveSourceStatus('a', st);
+    expect(s.sourceStatus('a')!.checkedAt, DateTime.utc(2026));
+
+    // Eliminare la sorgente elimina anche il suo stato.
+    final mem = LibraryStore.inMemory()
+      ..saveSource(s.sources().single)
+      ..saveSourceStatus('a', st)
+      ..removeSource('a');
+    addTearDown(mem.close);
+    expect(mem.sourceStatus('a'), isNull);
+  });
+}
