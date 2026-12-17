@@ -297,8 +297,10 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Player media_kit (libmpv): licenze dei binari inclusi verificate sui binari stessi: mpv `-Dgpl=false`,
       FFmpeg LGPLv3+, niente GPL/nonfree, tutto compatibile con GPL-3.0 (dettagli in `third_party/README.md`)
 - [x] Avvisi di licenza nell'app: "Informazioni" (GPL, link al sorgente e ai sorgenti di libmpv) + pagina licenze
-      con 47 componenti nativi (`app/assets/licenses/`, `app/lib/src/licenses.dart`, controllati da un test)
-- [ ] Pacchetti di release: aggiungere anche un file con gli avvisi accanto all'eseguibile (per chi non apre l'app)
+      con 47 componenti nativi (`app/assets/licenses/`, `app/lib/src/license_data.dart`, controllati da un test)
+- [x] Pacchetti di release: `THIRD_PARTY_NOTICES.txt` accanto all'eseguibile (`app/tool/notices.dart`, lo esegue la CI
+      dopo la build; solo i componenti di quel sistema + licenze Dart/Flutter da `NOTICES.Z`)
+- [ ] Avvisi anche dentro i pacchetti Android/iOS e negli installer, quando ci saranno
 - [ ] Interfaccia in italiano anche per i testi di Flutter (es. "View licenses" nella finestra Informazioni)
 - [x] Windows: `d3dcompiler_47.dll` (proprietario Microsoft) escluso dal pacchetto, si usa quello di sistema;
       controllo in CI

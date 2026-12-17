@@ -26,6 +26,35 @@ void main() {
     expect(present.difference(used), isEmpty, reason: 'testi non usati');
   });
 
+  test('file di avvisi: ogni sistema ha i suoi componenti', () {
+    String notices(String platform, {String? dart}) => buildNotices(
+      platform: platform,
+      readText: (f) => File(licenseAsset(f)).readAsStringSync(),
+      dartNotices: dart,
+    );
+    final linux = notices('Linux', dart: 'pacchetto_dart\n\nMIT');
+    expect(linux, contains('GNU GENERAL PUBLIC LICENSE'));
+    expect(linux, contains(sourceCodeUrl));
+    expect(linux, contains('mimalloc (MIT)'));
+    expect(linux, isNot(contains('FFmpeg (')));
+    expect(linux, contains('pacchetto_dart'));
+    final windows = notices('Windows');
+    expect(windows, contains('FFmpeg (LGPL-3.0-or-later)'));
+    expect(windows, contains('ANGLE (BSD-3-Clause)'));
+    expect(windows, isNot(contains('mimalloc')));
+    expect(windows, isNot(contains('Librerie Dart e Flutter')));
+    for (final p in ['Windows', 'macOS', 'iOS', 'Android', 'Linux']) {
+      final n = notices(p);
+      for (final c in nativeComponents) {
+        expect(
+          n.contains('\n${c.name}\nLicenza:'),
+          includedIn(c, p),
+          reason: '${c.name} su $p',
+        );
+      }
+    }
+  });
+
   test('la versione mostrata è quella di pubspec.yaml', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final version = RegExp(

@@ -5,10 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../licenses.dart';
 
-/// Versione mostrata in "Informazioni" (uguale a `version` in pubspec.yaml:
-/// lo controlla un test).
-const appVersion = '0.1.0';
-
 /// Finestra "Informazioni": licenza di Palinsestra, dove trovare i sorgenti e
 /// il pulsante con tutte le licenze (pacchetti Dart e componenti nativi).
 void showPalinsestraAbout(BuildContext context) {

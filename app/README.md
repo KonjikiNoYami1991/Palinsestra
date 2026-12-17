@@ -33,6 +33,9 @@ Le dipendenze native (SQLite, mimalloc, libmpv per Windows/macOS/iOS/Android) so
 [`third_party/`](../third_party/README.md): le build Linux e Windows non scaricano nulla; su macOS
 eseguire prima `tools/deps.sh install macos` (dopo `flutter pub get`).
 
+Per distribuire una build, aggiungere gli avvisi di licenza accanto all'eseguibile (la CI lo fa già):
+`dart tool/notices.dart linux build/linux/x64/release/bundle` (o `windows`/`macos` con la loro cartella).
+
 ## Limiti attuali
 
 - Credenziali nel portachiavi del sistema (`KeychainVault`); senza portachiavi (Linux senza Secret
