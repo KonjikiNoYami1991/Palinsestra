@@ -27,13 +27,15 @@ tools/check.sh app             # formato + analisi + test
 cd app && flutter run -d linux # oppure windows / macos
 ```
 
-Linux: servono `clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev`. La build scarica
+Linux: servono `clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libsecret-1-dev`
+(e un Secret Service attivo, GNOME Keyring o KWallet). Windows: componente C++ ATL di Visual Studio.
+La build scarica
 mimalloc da GitHub (media_kit); senza accesso a GitHub si può aggiungere in `linux/CMakeLists.txt`
 `set(MIMALLOC_USE_STATIC_LIBS OFF CACHE BOOL "" FORCE)` (solo in locale).
 
 ## Limiti attuali
 
-- Credenziali solo per la sessione (`MemoryCredentialVault`): il portachiavi del sistema è il
-  prossimo passo.
+- Credenziali nel portachiavi del sistema (`KeychainVault`); senza portachiavi (Linux senza Secret
+  Service) restano solo in memoria con un avviso. Su macOS non ancora provato su un Mac vero.
 - Niente schermo intero del sistema (solo "solo video" nella finestra), niente guida a griglia,
   tracce audio/sottotitoli, preferiti nell'interfaccia: vedi `TODO.md`.

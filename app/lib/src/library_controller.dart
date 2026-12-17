@@ -7,6 +7,7 @@ import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
+import 'keychain_vault.dart';
 import 'services.dart';
 
 /// Stato della libreria per l'interfaccia: sorgenti, albero dei canali,
@@ -18,7 +19,16 @@ class LibraryController extends ChangeNotifier {
     _epgSub = services.epgScheduler.events.listen((e) {
       if (e.guideChanged) notifyListeners();
     });
+    _keychain?.problem.addListener(notifyListeners);
   }
+
+  KeychainVault? get _keychain => switch (services.credentials) {
+    final KeychainVault v => v,
+    _ => null,
+  };
+
+  /// Problema del portachiavi da mostrare all'utente (`null`: nessuno).
+  String? get credentialProblem => _keychain?.problem.value;
 
   final AppServices services;
   late final StreamSubscription<RefreshEvent> _sub;
@@ -54,6 +64,7 @@ class LibraryController extends ChangeNotifier {
       _setLoading(false);
     }
     unawaited(services.epgScheduler.start());
+    unawaited(services.pruneCredentials());
   }
 
   void selectGroup(List<String> path) {
@@ -233,6 +244,7 @@ class LibraryController extends ChangeNotifier {
   void dispose() {
     _sub.cancel();
     _epgSub.cancel();
+    _keychain?.problem.removeListener(notifyListeners);
     super.dispose();
   }
 }

@@ -171,8 +171,27 @@ class _ChannelPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final channels = library.visibleChannels;
     final current = playback.channel?.key;
+    final problem = library.credentialProblem;
     return Column(
       children: [
+        if (problem != null)
+          Container(
+            width: double.infinity,
+            color: Theme.of(context).colorScheme.errorContainer,
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                const Icon(Icons.key_off, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    problem,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 4, 4),
           child: Row(

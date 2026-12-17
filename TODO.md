@@ -43,7 +43,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Pianificazione degli aggiornamenti (`EpgScheduler`: intervallo per sorgente, nuovo tentativo con
       attesa crescente, "aggiorna ora", pulizia dei programmi vecchi; configurazione in `EpgStore.saveFeed`)
 - [x] Sorgenti da file locale: reimportazione quando il file cambia su disco (`EpgUpdater.importFile`)
-- [ ] Nell'app: collegare `EpgScheduler.resolve` al portachiavi (`CredentialVault` di library_core) per
+- [x] Nell'app: collegare `EpgScheduler.resolve` al portachiavi (`CredentialVault` di library_core) per
       gli URL EPG con credenziali (es. `xmltv.php?username=…`), e l'`url-tvg` delle playlist alle sorgenti EPG
 - [x] Test con file da centinaia di MB (60 MB sempre, 250 MB con `-t pesante`): memoria limitata
 - [ ] Opzione per tenere un XMLTV troncato (oggi l'importazione si annulla e resta la versione precedente)
@@ -121,11 +121,12 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 ## Credenziali delle playlist
 - [x] Credenziali per sorgente: utente/password (HTTP Basic o segnaposto nell'URL), token (Bearer),
       header personalizzati, User-Agent (`SourceCredentials` in library_core, usate da `PlaylistLoader`)
-- [ ] Salvate **solo** nel portachiavi del sistema (Keychain, Credential Manager, Secret Service, Keystore):
+- [x] Salvate **solo** nel portachiavi del sistema (Keychain, Credential Manager, Secret Service, Keystore):
       mai in chiaro su disco, nei log o nelle playlist esportate
-      (fatti: interfaccia `CredentialVault`, `location` salvata con segnaposto `{{username}}`/`{{password}}`;
-      manca l'implementazione con `flutter_secure_storage` in `app/`. Su Linux serve un servizio
-      Secret Service attivo (GNOME Keyring/KWallet): se manca, avvisare e non ripiegare su file in chiaro)
+      (`KeychainVault` in `app/` con `flutter_secure_storage`; `location` salvata con segnaposto
+      `{{username}}`/`{{password}}`. Su Linux serve un Secret Service attivo (GNOME Keyring/KWallet):
+      se manca, avviso nell'interfaccia e credenziali solo in memoria, mai file in chiaro.
+      Da provare su un Mac vero: Keychain classico, senza entitlement `keychain-access-groups`)
 - [x] Server: `SecretsFileVault` in sola lettura (`PALINSESTRA_SECRETS_FILE`, es. secret Docker).
       Nota: i secret di Compose senza Swarm sono file in chiaro sull'host (vedi `docs/DATI_E_BACKUP.md`)
 - [ ] Credenziali nell'URL (`user:pass@host`, parametri query): rilevate e mascherate nell'interfaccia
@@ -290,7 +291,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       mai provate in locale: controllare il primo giro)
 - [ ] Player media_kit (libmpv): verificare build LGPL/GPL dei binari inclusi (Windows/macOS li scaricano
       da media_kit; su Linux si usa la `libmpv` di sistema)
-- [ ] Portachiavi del sistema dietro `CredentialVault` (oggi `MemoryCredentialVault`: credenziali solo per la sessione)
+- [x] Portachiavi del sistema dietro `CredentialVault` (`KeychainVault`; pulizia delle voci di sorgenti rimosse)
 - [ ] Archivi in un isolate separato (oggi SQLite gira sul thread dell'interfaccia: va bene per lo scheletro)
 - [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API) (impostato `hwdec=auto-safe`; da verificare sui tre sistemi)
 - [ ] Playlist manager (vedi "Sorgenti playlist") e preferiti (oggi: aggiungi, aggiorna, elimina, stato/errori)
