@@ -52,7 +52,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       gli URL EPG con credenziali (es. `xmltv.php?username=…`), e l'`url-tvg` delle playlist alle sorgenti EPG
 - [x] Test con file da centinaia di MB (60 MB sempre, 250 MB con `-t pesante`): memoria limitata
 - [ ] Opzione per tenere un XMLTV troncato (oggi l'importazione si annulla e resta la versione precedente)
-- [ ] Nell'app: `EpgStore` in un isolate separato (l'API di `sqlite3` è sincrona)
+- [x] Nell'app: `EpgStore` in un isolate separato (l'API di `sqlite3` è sincrona) (vedi "App (Flutter)")
 - [ ] Ricerca nei programmi (FTS5) per la ricerca canali/programmi
 
 ## Editor
@@ -306,7 +306,12 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       controllo in CI
 - [ ] Windows: provare su un PC vero che il video parta senza `d3dcompiler_47.dll` nel pacchetto
 - [x] Portachiavi del sistema dietro `CredentialVault` (`KeychainVault`; pulizia delle voci di sorgenti rimosse)
-- [ ] Archivi in un isolate separato (oggi SQLite gira sul thread dell'interfaccia: va bene per lo scheletro)
+- [x] Archivi in un isolate separato (`app/lib/src/backend.dart`): archivi, caricamento playlist, pianificatori,
+      costruzione dell'albero e sincronizzazione delle guide `url-tvg` girano lì; l'interfaccia riceve copie
+      (`LibraryUpdate`) e chiede "in onda/successivo" in blocco, con cache fino alla fine del programma.
+      Il portachiavi resta nell'isolate principale (plugin di sistema) e l'isolate lo usa via messaggi
+- [ ] Isolate: misurare il costo della copia dell'albero con playlist molto grandi (>100k canali); se serve,
+      mandare solo le differenze o tenere l'albero nell'isolate e chiedere le pagine visibili
 - [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API) (impostato `hwdec=auto-safe`; da verificare sui tre sistemi)
 - [ ] Playlist manager (vedi "Sorgenti playlist") e preferiti (oggi: aggiungi, aggiorna, elimina, stato/errori)
 - [ ] Guida EPG a griglia

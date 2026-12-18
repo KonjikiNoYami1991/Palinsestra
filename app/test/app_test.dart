@@ -15,8 +15,8 @@ void main() {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final t = testServices();
-    final lib = LibraryController(t.services);
+    final t = (await tester.runAsync(testBackend))!;
+    final lib = LibraryController(t.backend);
     final engine = FakeEngine();
     final playback = PlaybackController(engine);
 
@@ -59,7 +59,7 @@ void main() {
     playback.dispose();
     lib.dispose();
     await tester.runAsync(() async {
-      await t.services.close();
+      await t.backend.close();
       t.dir.deleteSync(recursive: true);
     });
   });

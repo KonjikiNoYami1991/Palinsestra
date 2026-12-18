@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
+import 'package:palinsestra/src/backend.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/services.dart';
 
@@ -62,15 +63,22 @@ http://flussi.example/tre
 plugin://plugin.video.wltvhelper/?x=1
 ''';
 
-/// Servizi su archivi in memoria e una cartella temporanea.
-({AppServices services, Directory dir, File playlistFile}) testServices() {
+/// Archivi in memoria nell'isolate di lavoro, cartella temporanea,
+/// portachiavi in memoria (mai su disco).
+Future<({Backend backend, Directory dir, File playlistFile})>
+testBackend() async {
   final dir = Directory.systemTemp.createTempSync('app');
   final file = File('${dir.path}/lista.m3u')..writeAsStringSync(playlist);
-  final services = AppServices.create(
-    library: LibraryStore.inMemory(),
-    epg: EpgStore.inMemory(),
-    cacheDir: '${dir.path}/cache',
-    tick: const Duration(hours: 1),
+  final cacheDir = '${dir.path}/cache';
+  final backend = await Backend.spawn(
+    (vault) => AppServices.create(
+      library: LibraryStore.inMemory(),
+      epg: EpgStore.inMemory(),
+      cacheDir: cacheDir,
+      credentials: vault,
+      tick: const Duration(hours: 1),
+    ),
+    credentials: MemoryCredentialVault(),
   );
-  return (services: services, dir: dir, playlistFile: file);
+  return (backend: backend, dir: dir, playlistFile: file);
 }

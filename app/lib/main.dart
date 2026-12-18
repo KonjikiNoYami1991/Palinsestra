@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'src/backend.dart';
+import 'src/keychain_vault.dart';
 import 'src/library_controller.dart';
 import 'src/media_kit_engine.dart';
 import 'src/playback.dart';
@@ -18,9 +20,13 @@ import 'src/ui/app.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  final services = AppServices.open();
+  // Archivi e pianificatori nel loro isolate; il portachiavi resta qui.
+  final backend = await Backend.spawn(
+    AppServices.open,
+    credentials: KeychainVault(SystemSecretStore()),
+  );
   final engine = MediaKitEngine();
-  final library = LibraryController(services);
+  final library = LibraryController(backend);
   final playback = PlaybackController(engine);
   runApp(
     PalinsestraApp(
@@ -38,7 +44,7 @@ Future<void> main() async {
     onExitRequested: () async {
       await engine.dispose();
       library.dispose();
-      await services.close();
+      await backend.close();
       return AppExitResponse.exit;
     },
   );
