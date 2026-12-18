@@ -55,6 +55,23 @@ void main() {
     await tester.pump();
     expect(find.text('Tutti i canali'), findsOneWidget);
 
+    // Preferiti: Ctrl+D sul canale in visione, poi Ctrl+1 apre la lista.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    expect(find.text('Preferiti'), findsWidgets);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(lib.favoriteListId, isNotNull);
+    expect(find.text('Radio Tre'), findsWidgets);
+    expect(find.text('Uno HD'), findsNothing);
+
     await tester.pumpWidget(const SizedBox());
     playback.dispose();
     lib.dispose();

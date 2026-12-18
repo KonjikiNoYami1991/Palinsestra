@@ -100,14 +100,20 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Ordinamenti alternativi **solo su richiesta**: alfabetico, per numero canale (`tvg-chno`), personalizzato
 - [x] Ordine personalizzato salvato e stabile anche dopo l'aggiornamento della playlist
       (i canali nuovi si inseriscono vicino ai loro "vicini" originali, non in fondo a caso)
-- [ ] Trascinamento nell'interfaccia per l'ordine personalizzato (anche dei gruppi, oggi solo dei canali)
+- [x] Trascinamento nell'interfaccia per l'ordine dei canali: modalità "Modifica ordine" (solo su richiesta) nei
+      gruppi senza sottogruppi e nelle liste di preferiti, pulsante "Ordine della playlist" per tornare all'originale
+- [ ] Ordine personalizzato dei **gruppi** (archivio e interfaccia) e dei canali in gruppi con sottogruppi
 - [ ] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
 
 ## Preferiti
 - [x] Preferiti per canale (il nodo, non la singola variante): sopravvivono agli aggiornamenti delle playlist
 - [x] Più liste di preferiti (es. "Sport", "Notizie") con ordine personalizzato
 - [x] Riconoscimento stabile del canale tra aggiornamenti: `tvg-id`, poi nome normalizzato + sorgente
-- [ ] Accesso rapido (tasto/telecomando) e preferiti mostrati in cima o in una sezione dedicata
+- [x] Preferiti in una sezione dedicata in cima ai gruppi: crea, rinomina, elimina liste; stella su ogni canale
+      (menù a caselle se le liste sono più di una); canali spariti tenuti e mostrati di nuovo se ricompaiono
+- [x] Accesso rapido da tastiera: `Ctrl+D` canale in visione nei/fuori dai preferiti (lista aperta o la prima,
+      creata se manca), `Ctrl+1`…`Ctrl+9` apre la lista N, `Ctrl+0` tutti i canali
+- [ ] Accesso rapido da telecomando (Android TV) e tasti configurabili
 
 ## Ricerca canali
 - [ ] Ricerca istantanea mentre scrivi, tollerante a maiuscole, accenti, spazi e refusi
@@ -313,7 +319,8 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Isolate: misurare il costo della copia dell'albero con playlist molto grandi (>100k canali); se serve,
       mandare solo le differenze o tenere l'albero nell'isolate e chiedere le pagine visibili
 - [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API) (impostato `hwdec=auto-safe`; da verificare sui tre sistemi)
-- [ ] Playlist manager (vedi "Sorgenti playlist") e preferiti (oggi: aggiungi, aggiorna, elimina, stato/errori)
+- [x] Preferiti e ordine dei canali nell'interfaccia (vedi "Preferiti" e "Ordinamento")
+- [ ] Playlist manager (vedi "Sorgenti playlist") (oggi: aggiungi, aggiorna, elimina, stato/errori)
 - [ ] Guida EPG a griglia
 - [ ] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
 

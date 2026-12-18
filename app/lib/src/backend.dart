@@ -41,6 +41,12 @@ final class LibraryUpdate {
   final Map<String, SourceStatus> statuses;
 }
 
+/// Liste dei preferiti (nel loro ordine) e canali di ciascuna.
+typedef Favorites = ({
+  List<FavoriteList> lists,
+  Map<int, List<ChannelKey>> channels,
+});
+
 /// Chiave di una richiesta "in onda / successivo".
 typedef NowNextKey = ({String tvgId, Duration shift});
 
@@ -148,6 +154,41 @@ final class Backend {
   Future<LibraryUpdate> removeSource(String id) =>
       _update((w) => w.removeSource(id));
 
+  /// Preferiti attuali.
+  Future<Favorites> favorites() => _call((w) => w.favorites());
+
+  /// Nuova lista di preferiti (in fondo); restituisce il suo id e lo stato.
+  Future<({int id, Favorites favorites})> createFavoriteList(String name) =>
+      _call((w) {
+        final id = w.services.library.createFavoriteList(name);
+        return (id: id, favorites: w.favorites());
+      });
+
+  Future<Favorites> renameFavoriteList(int listId, String name) =>
+      _favorites((s) => s.renameFavoriteList(listId, name));
+
+  Future<Favorites> deleteFavoriteList(int listId) =>
+      _favorites((s) => s.deleteFavoriteList(listId));
+
+  Future<Favorites> addFavorite(int listId, ChannelKey channel) =>
+      _favorites((s) => s.addFavorite(listId, channel));
+
+  Future<Favorites> removeFavorite(int listId, ChannelKey channel) =>
+      _favorites((s) => s.removeFavorite(listId, channel));
+
+  Future<Favorites> setFavoriteOrder(int listId, List<ChannelKey> order) =>
+      _favorites((s) => s.setFavoriteOrder(listId, order));
+
+  /// Ordine personalizzato dei canali di un gruppo (`GroupNode.pathKey`;
+  /// lista vuota = ordine della playlist). L'albero si ricostruisce.
+  Future<LibraryUpdate> setCustomOrder(
+    String groupPathKey,
+    List<ChannelKey> order,
+  ) => _update((w) {
+    w.services.library.setCustomOrder(groupPathKey, order);
+    return w.rebuild();
+  });
+
   /// Programmi in onda e successivi per più canali, con una sola chiamata.
   Future<Map<NowNextKey, NowNext>> nowNext(
     Iterable<NowNextKey> keys,
@@ -184,11 +225,17 @@ final class Backend {
     _shutdown();
   }
 
+  Future<Favorites> _favorites(void Function(LibraryStore store) change) =>
+      _call((w) {
+        change(w.services.library);
+        return w.favorites();
+      });
+
   /// Le operazioni che aggiornano la libreria restituiscono il numero del
   /// giro; l'aggiornamento vero arriva prima, come evento (stessa porta,
   /// messaggi in ordine).
   Future<LibraryUpdate> _update(
-    Future<int> Function(_BackendWorker w) fn,
+    FutureOr<int> Function(_BackendWorker w) fn,
   ) async {
     final seq = await _call<int>(fn);
     final latest = _latest;
@@ -348,6 +395,26 @@ final class _BackendWorker {
     }
     await services.credentials.delete(id);
     return _publish(await services.refresh.refresh());
+  }
+
+  Favorites favorites() {
+    final lists = services.library.favoriteLists();
+    return (
+      lists: lists,
+      channels: {for (final l in lists) l.id: services.library.favorites(l.id)},
+    );
+  }
+
+  /// Ricostruisce l'albero con le playlist attuali (regole cambiate).
+  int rebuild() {
+    _library = null;
+    return _publish(
+      RefreshEvent(
+        playlists: services.refresh.playlists,
+        changed: const {},
+        errors: _lastEvent?.errors ?? const {},
+      ),
+    );
   }
 
   Future<void> close() async {

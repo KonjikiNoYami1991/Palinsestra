@@ -14,7 +14,9 @@ import 'sources_dialog.dart';
 /// Pagina principale (desktop): gruppi · canali · player.
 ///
 /// Scorciatoie: `F` o doppio clic sul video = solo video, `Esc` = esci,
-/// `PagSu`/`PagGiù` = canale precedente/successivo nell'elenco.
+/// `PagSu`/`PagGiù` = canale precedente/successivo nell'elenco,
+/// `Ctrl+D` = canale in visione nei/fuori dai preferiti,
+/// `Ctrl+1`…`Ctrl+9` = lista di preferiti, `Ctrl+0` = tutti i canali.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -50,9 +52,37 @@ class _HomePageState extends State<HomePage> {
     player.play(next);
   }
 
+  void _toggleCurrentFavorite() {
+    final c = player.channel;
+    if (c != null) lib.toggleFavorite(c);
+  }
+
+  void _showFavoriteList(int n) {
+    final lists = lib.favoriteLists;
+    if (n < lists.length) lib.selectFavorites(lists[n].id);
+  }
+
+  static const _digits = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+    LogicalKeyboardKey.digit5,
+    LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+    LogicalKeyboardKey.digit9,
+  ];
+
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
+      const SingleActivator(LogicalKeyboardKey.keyD, control: true):
+          _toggleCurrentFavorite,
+      const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
+          lib.selectGroup(const []),
+      for (var i = 0; i < _digits.length; i++)
+        SingleActivator(_digits[i], control: true): () => _showFavoriteList(i),
       const SingleActivator(LogicalKeyboardKey.keyF): _toggleVideoOnly,
       const SingleActivator(LogicalKeyboardKey.escape): () {
         if (_videoOnly) _toggleVideoOnly();
@@ -129,7 +159,9 @@ class _GroupPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selected = library.groupPath.join(GroupNode.pathKeySeparator);
+    final selected = library.favoriteListId != null
+        ? null
+        : library.groupPath.join(GroupNode.pathKeySeparator);
     Widget tile(GroupNode g, int depth) {
       final key = g.path.join(GroupNode.pathKeySeparator);
       final item = ListTile(
@@ -147,14 +179,49 @@ class _GroupPanel extends StatelessWidget {
       );
     }
 
+    final favoriteSelected = library.favoriteListId;
     return ListView(
       children: [
         ListTile(
           leading: const Icon(Icons.apps),
           title: const Text('Tutti i canali'),
-          selected: library.groupPath.isEmpty,
+          selected: favoriteSelected == null && library.groupPath.isEmpty,
           onTap: () => library.selectGroup(const []),
         ),
+        const Divider(height: 1),
+        ListTile(
+          dense: true,
+          title: Text(
+            'Preferiti',
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          trailing: IconButton(
+            tooltip: 'Nuova lista di preferiti',
+            icon: const Icon(Icons.add, size: 20),
+            onPressed: () async {
+              final name = await askName(context, title: 'Nuova lista');
+              if (name != null) {
+                library.selectFavorites(await library.createFavoriteList(name));
+              }
+            },
+          ),
+        ),
+        for (final l in library.favoriteLists)
+          ListTile(
+            key: ValueKey('fav-${l.id}'),
+            dense: true,
+            leading: const Icon(Icons.star, size: 20),
+            title: Text(l.name, overflow: TextOverflow.ellipsis),
+            selected: favoriteSelected == l.id,
+            onTap: () => library.selectFavorites(l.id),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${library.favoritesOf(l.id).length}'),
+                _FavoriteListMenu(library: library, list: l),
+              ],
+            ),
+          ),
         const Divider(height: 1),
         for (final g in library.topGroups) tile(g, 0),
       ],
@@ -208,6 +275,13 @@ class _ChannelPanel extends StatelessWidget {
                   onChanged: library.search,
                 ),
               ),
+              if (library.canReorder)
+                IconButton(
+                  tooltip: 'Modifica ordine',
+                  isSelected: library.reordering,
+                  onPressed: () => library.setReordering(!library.reordering),
+                  icon: const Icon(Icons.swap_vert),
+                ),
               IconButton(
                 tooltip: 'Aggiorna playlist',
                 onPressed: library.loading ? null : library.refreshNow,
@@ -234,11 +308,40 @@ class _ChannelPanel extends StatelessWidget {
             ],
           ),
         ),
+        if (library.reordering) _ReorderBar(library: library),
         Expanded(
           child: channels.isEmpty
               ? Center(
                   child: Text(
-                    library.loading ? 'Caricamento…' : 'Nessun canale',
+                    library.loading
+                        ? 'Caricamento…'
+                        : library.favoriteListId != null
+                        ? 'Nessun canale in questa lista.\n'
+                              'Usa la stella o Ctrl+D per aggiungerne.'
+                        : 'Nessun canale',
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              : library.reordering
+              ? ReorderableListView.builder(
+                  buildDefaultDragHandles: false,
+                  itemCount: channels.length,
+                  itemExtent: 60,
+                  onReorderItem: library.reorder,
+                  itemBuilder: (context, i) => ListTile(
+                    key: ObjectKey(channels[i]),
+                    leading: ChannelLogo(
+                      url: channels[i].primary.entry.attribute('tvg-logo'),
+                      name: channels[i].name,
+                    ),
+                    title: Text(
+                      channels[i].name,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: ReorderableDragStartListener(
+                      index: i,
+                      child: const Icon(Icons.drag_handle),
+                    ),
                   ),
                 )
               : ListView.builder(
@@ -282,17 +385,176 @@ class _ChannelTile extends StatelessWidget {
       subtitle: now == null
           ? null
           : Text(now.title, overflow: TextOverflow.ellipsis),
-      trailing: channel.isFlat
-          ? null
-          : Tooltip(
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!channel.isFlat)
+            Tooltip(
               message: '${channel.variants.length} varianti',
               child: Chip(
                 label: Text('${channel.variants.length}'),
                 visualDensity: VisualDensity.compact,
               ),
             ),
+          _FavoriteButton(library: library, channel: channel),
+        ],
+      ),
     );
   }
+}
+
+/// Stella del canale: con una lista sola (o nessuna) mette/toglie subito;
+/// con più liste apre un menù con una casella per lista.
+class _FavoriteButton extends StatelessWidget {
+  const _FavoriteButton({required this.library, required this.channel});
+
+  final LibraryController library;
+  final ChannelNode channel;
+
+  @override
+  Widget build(BuildContext context) {
+    final inLists = library.listsContaining(channel.key);
+    final icon = Icon(
+      inLists.isEmpty ? Icons.star_border : Icons.star,
+      color: inLists.isEmpty ? null : Theme.of(context).colorScheme.primary,
+    );
+    final lists = library.favoriteLists;
+    if (lists.length <= 1) {
+      return IconButton(
+        tooltip: inLists.isEmpty
+            ? 'Aggiungi ai preferiti'
+            : 'Togli dai preferiti',
+        icon: icon,
+        onPressed: () => library.toggleFavorite(channel),
+      );
+    }
+    return PopupMenuButton<int>(
+      tooltip: 'Preferiti',
+      icon: icon,
+      onSelected: (id) => inLists.contains(id)
+          ? library.removeFavorite(id, channel)
+          : library.addFavorite(id, channel),
+      itemBuilder: (_) => [
+        for (final l in lists)
+          CheckedPopupMenuItem(
+            value: l.id,
+            checked: inLists.contains(l.id),
+            child: Text(l.name),
+          ),
+      ],
+    );
+  }
+}
+
+/// Menù di una lista di preferiti: rinomina, elimina.
+class _FavoriteListMenu extends StatelessWidget {
+  const _FavoriteListMenu({required this.library, required this.list});
+
+  final LibraryController library;
+  final FavoriteList list;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+    tooltip: 'Opzioni della lista',
+    icon: const Icon(Icons.more_vert, size: 18),
+    onSelected: (action) async {
+      switch (action) {
+        case 'rename':
+          final name = await askName(
+            context,
+            title: 'Rinomina lista',
+            initial: list.name,
+          );
+          if (name != null) await library.renameFavoriteList(list.id, name);
+        case 'delete':
+          final ok = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text('Eliminare "${list.name}"?'),
+              content: const Text(
+                'Si elimina solo la lista: i canali restano nelle playlist.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Annulla'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Elimina'),
+                ),
+              ],
+            ),
+          );
+          if (ok ?? false) await library.deleteFavoriteList(list.id);
+      }
+    },
+    itemBuilder: (_) => const [
+      PopupMenuItem(value: 'rename', child: Text('Rinomina')),
+      PopupMenuItem(value: 'delete', child: Text('Elimina')),
+    ],
+  );
+}
+
+/// Barra della modalità "modifica ordine".
+class _ReorderBar extends StatelessWidget {
+  const _ReorderBar({required this.library});
+
+  final LibraryController library;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: Theme.of(context).colorScheme.secondaryContainer,
+    padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+    child: Row(
+      children: [
+        const Expanded(child: Text('Trascina i canali per riordinarli')),
+        if (library.canResetOrder)
+          TextButton(
+            onPressed: library.resetOrder,
+            child: const Text('Ordine della playlist'),
+          ),
+        TextButton(
+          onPressed: () => library.setReordering(false),
+          child: const Text('Fine'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Chiede un nome (nuova lista, rinomina). `null` se annullato o vuoto.
+Future<String?> askName(
+  BuildContext context, {
+  required String title,
+  String initial = '',
+}) async {
+  final text = TextEditingController(text: initial);
+  final name = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: text,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Nome'),
+        onSubmitted: (v) => Navigator.pop(context, v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annulla'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, text.text),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
+  text.dispose();
+  final v = name?.trim();
+  return v == null || v.isEmpty ? null : v;
 }
 
 /// Logo del canale (`tvg-logo`) o, se manca o non si carica, le iniziali.
