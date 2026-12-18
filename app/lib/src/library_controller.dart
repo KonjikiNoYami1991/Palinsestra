@@ -7,22 +7,34 @@ import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
+import 'backend.dart';
 import 'keychain_vault.dart';
-import 'services.dart';
 
 /// Stato della libreria per l'interfaccia: sorgenti, albero dei canali,
-/// gruppo selezionato, ricerca ed errori. Si ricostruisce da solo quando il
-/// [RefreshScheduler] segnala playlist cambiate.
+/// gruppo selezionato, ricerca ed errori.
+///
+/// Archivi e pianificatori girano nell'isolate del [Backend]: qui si tiene
+/// una copia dell'ultimo stato ricevuto, così i getter restano sincroni.
 class LibraryController extends ChangeNotifier {
-  LibraryController(this.services) {
-    _sub = services.refresh.events.listen(_onRefresh);
-    _epgSub = services.epgScheduler.events.listen((e) {
-      if (e.guideChanged) notifyListeners();
+  LibraryController(this.backend, {DateTime Function()? clock})
+    : _now = clock ?? DateTime.now {
+    _sub = backend.libraryUpdates.listen(_apply);
+    _epgSub = backend.epgEvents.listen((e) {
+      if (e.guideChanged) {
+        _guide.clear();
+        notifyListeners();
+      }
     });
     _keychain?.problem.addListener(notifyListeners);
+    if (backend.latest case final u?) _apply(u);
   }
 
-  KeychainVault? get _keychain => switch (services.credentials) {
+  final Backend backend;
+  final DateTime Function() _now;
+  late final StreamSubscription<LibraryUpdate> _sub;
+  late final StreamSubscription<EpgRefreshEvent> _epgSub;
+
+  KeychainVault? get _keychain => switch (backend.credentials) {
     final KeychainVault v => v,
     _ => null,
   };
@@ -30,21 +42,19 @@ class LibraryController extends ChangeNotifier {
   /// Problema del portachiavi da mostrare all'utente (`null`: nessuno).
   String? get credentialProblem => _keychain?.problem.value;
 
-  final AppServices services;
-  late final StreamSubscription<RefreshEvent> _sub;
-  late final StreamSubscription<EpgRefreshEvent> _epgSub;
-
   ChannelLibrary? _library;
-  RefreshEvent? _last;
+  var _applied = 0;
+  List<PlaylistSource> _sources = const [];
+  Map<String, SourceStatus> _statuses = const {};
   List<String> _groupPath = const [];
   String _query = '';
   Map<String, String> _errors = const {};
   bool _loading = false;
+  bool _disposed = false;
 
   ChannelLibrary? get library => _library;
-  List<PlaylistSource> get sources => services.library.sources();
-  SourceStatus? statusOf(String sourceId) =>
-      services.library.sourceStatus(sourceId);
+  List<PlaylistSource> get sources => _sources;
+  SourceStatus? statusOf(String sourceId) => _statuses[sourceId];
 
   /// Errori dell'ultimo aggiornamento, per sorgente (già senza credenziali).
   Map<String, String> get errors => _errors;
@@ -59,12 +69,11 @@ class LibraryController extends ChangeNotifier {
   Future<void> start() async {
     _setLoading(true);
     try {
-      _onRefresh(await services.refresh.start());
+      _apply(await backend.start());
     } finally {
       _setLoading(false);
     }
-    unawaited(services.epgScheduler.start());
-    unawaited(services.pruneCredentials());
+    unawaited(_pruneCredentials());
   }
 
   void selectGroup(List<String> path) {
@@ -105,17 +114,17 @@ class LibraryController extends ChangeNotifier {
     required String location,
   }) async {
     final text = location.trim();
-    final isUrl = _isUrl(text);
+    final isUrl = isHttpUrl(text);
     var saved = text;
     final id = 's${DateTime.now().microsecondsSinceEpoch}';
     if (isUrl) {
       final extracted = extractCredentials(text);
       saved = extracted.template;
       if (extracted.credentials case final c?) {
-        await services.credentials.write(id, c);
+        await backend.credentials.write(id, c);
       }
     }
-    services.library.saveSource(
+    _sources = await backend.saveSource(
       PlaylistSource(
         id: id,
         name: name.trim().isEmpty ? _defaultName(text) : name.trim(),
@@ -130,102 +139,102 @@ class LibraryController extends ChangeNotifier {
     return id;
   }
 
-  Future<void> removeSource(String id) async {
-    services.library.removeSource(id);
-    services.loader.forget(id);
-    // Anche le guide EPG dichiarate da quella playlist.
-    for (final f in services.epg.feeds()) {
-      if (f.name == 'playlist:$id' || f.name.startsWith('playlist:$id:')) {
-        services.epg.removeSource(f.name);
-        await services.credentials.delete(AppServices.epgCredentialKey(f.name));
-      }
-    }
-    await services.credentials.delete(id);
-    _onRefresh(await services.refresh.refresh());
-  }
+  Future<void> removeSource(String id) async =>
+      _apply(await backend.removeSource(id));
 
   /// "Aggiorna ora" (una sorgente o tutte).
   Future<void> refreshNow({String? sourceId}) async {
     _setLoading(true);
     try {
-      _onRefresh(await services.refresh.refreshNow(sourceId: sourceId));
+      _apply(await backend.refreshNow(sourceId: sourceId));
     } finally {
       _setLoading(false);
     }
   }
 
+  // Guida "in onda / successivo": letta dall'isolate in blocchi, tenuta
+  // finché il programma in onda non finisce.
+  final _guide = <NowNextKey, ({NowNext value, DateTime until})>{};
+  final _wanted = <NowNextKey>{};
+  bool _fetching = false;
+
   /// Programma in onda e successivo per una variante (via `tvg-id`).
-  NowNext? nowNext(ChannelVariant v, [DateTime? at]) {
+  ///
+  /// Restituisce subito l'ultimo valore noto (anche `null` la prima volta)
+  /// e, se serve, lo chiede all'isolate: all'arrivo l'interfaccia si
+  /// ridisegna.
+  NowNext? nowNext(ChannelVariant v) {
     final id = v.tvgId;
     if (id == null || id.isEmpty) return null;
     final shift = double.tryParse(v.entry.attribute('tvg-shift') ?? '');
-    return services.epg.nowNext(
-      id,
-      (at ?? DateTime.now()).toUtc(),
+    final key = (
+      tvgId: id,
       shift: Duration(minutes: ((shift ?? 0) * 60).round()),
     );
+    final cached = _guide[key];
+    if (cached == null || !_now().isBefore(cached.until)) {
+      if (_wanted.add(key) && !_fetching) scheduleMicrotask(_fetchGuide);
+    }
+    return cached?.value;
   }
 
-  /// Gli eventi arrivano sia come risultato delle chiamate sia dallo
-  /// stream del pianificatore: lo stesso evento si applica una volta sola.
-  void _onRefresh(RefreshEvent e) {
-    if (identical(e, _last)) return;
-    _last = e;
-    _errors = e.errors;
-    if (e.libraryChanged || _library == null) {
-      _library = LibraryBuilder(services.library.loadRules())
-          .build(e.playlists);
-      if (_groupPath.isNotEmpty && _library!.group(_groupPath) == null) {
+  Future<void> _fetchGuide() async {
+    if (_fetching || _wanted.isEmpty || _disposed) return;
+    _fetching = true;
+    final keys = _wanted.toList();
+    _wanted.clear();
+    final at = _now();
+    try {
+      final result = await backend.nowNext(keys, at);
+      if (_disposed) return;
+      for (final MapEntry(:key, :value) in result.entries) {
+        _guide[key] = (value: value, until: _validUntil(value, at));
+      }
+      notifyListeners();
+    } on Object catch (e) {
+      debugPrint('Guida non disponibile: $e');
+    } finally {
+      _fetching = false;
+    }
+    if (_wanted.isNotEmpty) unawaited(_fetchGuide());
+  }
+
+  /// Il dato vale finché finisce il programma in onda o inizia il
+  /// successivo; senza programmi si riprova dopo qualche minuto.
+  static DateTime _validUntil(NowNext v, DateTime at) {
+    final limit = at.add(const Duration(minutes: 5));
+    final end = v.now?.stop ?? v.next?.start;
+    if (end == null || end.isAfter(limit)) return limit;
+    return end.isAfter(at) ? end : at.add(const Duration(seconds: 30));
+  }
+
+  /// Applica un aggiornamento arrivato dall'isolate (una volta sola: lo
+  /// stesso giro arriva sia come risultato sia come evento).
+  void _apply(LibraryUpdate u) {
+    if (_disposed || u.seq <= _applied) return;
+    _applied = u.seq;
+    _errors = u.errors;
+    _sources = u.sources;
+    _statuses = u.statuses;
+    if (u.library case final lib?) {
+      _library = lib;
+      if (_groupPath.isNotEmpty && lib.group(_groupPath) == null) {
         _groupPath = const [];
       }
-      unawaited(_syncEpgFeeds(e.playlists));
     }
     notifyListeners();
   }
 
-  /// Le guide dichiarate dalle playlist (`url-tvg` / `x-tvg-url`) diventano
-  /// sorgenti EPG. Eventuali credenziali vanno nel portachiavi.
-  Future<void> _syncEpgFeeds(List<LoadedPlaylist> playlists) async {
-    final epg = services.epg;
-    final known = {for (final f in epg.feeds()) f.name: f};
-    var added = false;
-    for (final p in playlists) {
-      final header = p.document.headerAttributes;
-      final raw = header['url-tvg'] ?? header['x-tvg-url'];
-      if (raw == null || raw.trim().isEmpty) continue;
-      // Alcune playlist ne elencano più di una, separate da virgole.
-      final urls = raw
-          .split(',')
-          .map((s) => s.trim())
-          .where((s) => s.isNotEmpty);
-      var i = 0;
-      for (final url in urls) {
-        if (!_isUrl(url)) continue;
-        final name = 'playlist:${p.source.id}${i == 0 ? '' : ':$i'}';
-        i++;
-        final extracted = extractCredentials(url);
-        if (extracted.credentials case final c?) {
-          await services.credentials.write(
-            AppServices.epgCredentialKey(name),
-            c,
-          );
-        }
-        final feed = EpgFeed(
-          name: name,
-          kind: EpgFeedKind.url,
-          location: extracted.template,
-        );
-        if (known[name] != feed) {
-          epg.saveFeed(feed);
-          added = true;
-        }
-      }
+  /// Toglie dal portachiavi le credenziali di sorgenti che non esistono più.
+  Future<void> _pruneCredentials() async {
+    final vault = _keychain;
+    if (vault == null) return;
+    try {
+      await vault.prune(await backend.credentialKeys());
+    } on Object catch (e) {
+      debugPrint('Pulizia del portachiavi non riuscita: $e');
     }
-    if (added) await services.epgScheduler.refresh();
   }
-
-  static bool _isUrl(String s) =>
-      RegExp(r'^https?://', caseSensitive: false).hasMatch(s);
 
   static String _defaultName(String location) {
     final uri = Uri.tryParse(location);
@@ -236,12 +245,14 @@ class LibraryController extends ChangeNotifier {
   }
 
   void _setLoading(bool v) {
+    if (_disposed) return;
     _loading = v;
     notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _sub.cancel();
     _epgSub.cancel();
     _keychain?.problem.removeListener(notifyListeners);

@@ -5,11 +5,10 @@ import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart';
 
-import 'keychain_vault.dart';
-
 /// Tutto ciò che l'app usa fuori dall'interfaccia: archivi, caricamento
 /// delle playlist, guida EPG e pianificatori. Un solo oggetto, creato
-/// all'avvio e chiuso all'uscita.
+/// all'avvio **nell'isolate degli archivi** (vedi `Backend`) e chiuso
+/// all'uscita.
 final class AppServices {
   AppServices({
     required this.library,
@@ -22,14 +21,15 @@ final class AppServices {
     this.dataDir,
   });
 
-  /// Apre (o crea) la cartella dei dati e gli archivi.
-  factory AppServices.open() {
+  /// Apre (o crea) la cartella dei dati e gli archivi. [credentials] è il
+  /// portachiavi del sistema, raggiunto dall'isolate principale.
+  factory AppServices.open(CredentialVault credentials) {
     final dir = DataDir.resolve()..ensure();
     return AppServices.create(
       library: LibraryStore.openIn(dir),
       epg: EpgStore.openIn(dir),
       cacheDir: '${dir.cache}/playlists',
-      credentials: KeychainVault(SystemSecretStore()),
+      credentials: credentials,
       dataDir: dir,
     );
   }
@@ -76,16 +76,6 @@ final class AppServices {
   final EpgScheduler epgScheduler;
   final CredentialVault credentials;
   final DataDir? dataDir;
-
-  /// Toglie dal portachiavi le credenziali di sorgenti che non esistono più.
-  Future<void> pruneCredentials() async {
-    final vault = credentials;
-    if (vault is! KeychainVault) return;
-    await vault.prune({
-      for (final s in library.sources()) s.id,
-      for (final f in epg.feeds()) epgCredentialKey(f.name),
-    });
-  }
 
   /// Chiave delle credenziali di una sorgente EPG nel portachiavi.
   static String epgCredentialKey(String feedName) => 'epg:$feedName';

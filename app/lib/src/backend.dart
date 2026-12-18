@@ -1,0 +1,508 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:isolate';
+
+import 'package:epg_core/epg_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:library_core/library_core.dart';
+
+import 'services.dart';
+
+/// Crea i servizi **dentro** l'isolate di lavoro. Riceve il portachiavi
+/// remoto (le credenziali restano nell'isolate principale).
+///
+/// Deve essere una funzione di primo livello o statica, oppure una closure
+/// che cattura solo valori trasferibili tra isolate.
+typedef ServicesFactory = AppServices Function(CredentialVault credentials);
+
+/// Stato della libreria dopo un giro di aggiornamento, calcolato
+/// nell'isolate di lavoro (albero compreso) e copiato nell'interfaccia.
+final class LibraryUpdate {
+  const LibraryUpdate({
+    required this.seq,
+    required this.library,
+    required this.errors,
+    required this.sources,
+    required this.statuses,
+  });
+
+  /// Numero progressivo: lo stesso giro può arrivare due volte (risultato
+  /// della chiamata ed evento del pianificatore), si applica una volta sola.
+  final int seq;
+
+  /// Albero ricostruito; `null` se le playlist non sono cambiate.
+  final ChannelLibrary? library;
+
+  /// Errori di questo giro, per sorgente (già senza credenziali).
+  final Map<String, String> errors;
+  final List<PlaylistSource> sources;
+  final Map<String, SourceStatus> statuses;
+}
+
+/// Chiave di una richiesta "in onda / successivo".
+typedef NowNextKey = ({String tvgId, Duration shift});
+
+/// Accesso agli archivi e ai pianificatori, che girano in un isolate
+/// separato: SQLite ha un'API sincrona e le importazioni EPG o le playlist
+/// grandi bloccherebbero l'interfaccia.
+///
+/// Tutte le chiamate sono asincrone. Il portachiavi resta qui (i plugin di
+/// sistema vivono nell'isolate principale): l'isolate di lavoro lo usa con
+/// messaggi.
+final class Backend {
+  Backend._(this._port, this._toWorker, this._isolate, this.credentials) {
+    _port.handler = _onMessage;
+  }
+
+  /// Avvia l'isolate di lavoro e vi crea i servizi con [open].
+  static Future<Backend> spawn(
+    ServicesFactory open, {
+    required CredentialVault credentials,
+  }) async {
+    final port = RawReceivePort(null, 'palinsestra-backend');
+    final toWorker = Completer<SendPort>();
+    port.handler = (Object? m) {
+      if (toWorker.isCompleted) return;
+      if (m is SendPort) {
+        toWorker.complete(m);
+      } else {
+        toWorker.completeError(StateError('Avvio degli archivi fallito: $m'));
+      }
+    };
+    final Isolate isolate;
+    try {
+      isolate = await Isolate.spawn(
+        _BackendWorker.main,
+        (port.sendPort, open),
+        debugName: 'palinsestra-backend',
+        errorsAreFatal: false,
+        onError: port.sendPort,
+        onExit: port.sendPort,
+      );
+    } on Object {
+      port.close();
+      rethrow;
+    }
+    final SendPort worker;
+    try {
+      worker = await toWorker.future;
+    } on Object {
+      port.close();
+      rethrow;
+    }
+    final backend = Backend._(port, worker, isolate, credentials);
+    await backend._ready.future;
+    return backend;
+  }
+
+  final RawReceivePort _port;
+  final SendPort _toWorker;
+  final Isolate _isolate;
+
+  /// Portachiavi vero (isolate principale).
+  final CredentialVault credentials;
+
+  final _ready = Completer<void>();
+  final _calls = <int, Completer<Object?>>{};
+  final _libraryUpdates = StreamController<LibraryUpdate>.broadcast();
+  final _epgEvents = StreamController<EpgRefreshEvent>.broadcast();
+  var _nextCall = 0;
+  LibraryUpdate? _latest;
+  bool _closed = false;
+  bool _shut = false;
+
+  /// Aggiornamenti della libreria (anche quelli dei giri periodici).
+  Stream<LibraryUpdate> get libraryUpdates => _libraryUpdates.stream;
+
+  /// Giri dei pianificatori EPG.
+  Stream<EpgRefreshEvent> get epgEvents => _epgEvents.stream;
+
+  /// Ultimo aggiornamento ricevuto (`null` prima del primo giro).
+  LibraryUpdate? get latest => _latest;
+
+  /// Esegue [fn] nell'isolate di lavoro e ne restituisce il risultato.
+  ///
+  /// [fn] e il risultato devono essere trasferibili tra isolate: niente
+  /// porte, archivi o oggetti di Flutter catturati per sbaglio. Attenzione:
+  /// una closure si porta dietro anche le variabili usate da **altre**
+  /// closure dello stesso blocco; nel dubbio, crearla in una funzione a sé.
+  Future<T> run<T>(FutureOr<T> Function(AppServices services) fn) =>
+      _call((w) => fn(w.services));
+
+  /// Primo giro: carica le playlist e avvia i pianificatori.
+  Future<LibraryUpdate> start() => _update((w) => w.start());
+
+  /// "Aggiorna ora" (una sorgente o tutte).
+  Future<LibraryUpdate> refreshNow({String? sourceId}) =>
+      _update((w) => w.refreshNow(sourceId));
+
+  /// Salva una sorgente e restituisce l'elenco aggiornato.
+  Future<List<PlaylistSource>> saveSource(PlaylistSource source) => _call((w) {
+    w.services.library.saveSource(source);
+    return w.services.library.sources();
+  });
+
+  /// Rimuove una sorgente, la sua cache, le sue guide EPG e le credenziali.
+  Future<LibraryUpdate> removeSource(String id) =>
+      _update((w) => w.removeSource(id));
+
+  /// Programmi in onda e successivi per più canali, con una sola chiamata.
+  Future<Map<NowNextKey, NowNext>> nowNext(
+    Iterable<NowNextKey> keys,
+    DateTime at,
+  ) {
+    final list = keys.toList();
+    return _call(
+      (w) => {
+        for (final k in list)
+          k: w.services.epg.nowNext(k.tvgId, at.toUtc(), shift: k.shift),
+      },
+    );
+  }
+
+  /// Chiavi del portachiavi ancora in uso (sorgenti e guide EPG).
+  Future<Set<String>> credentialKeys() => _call(
+    (w) => {
+      for (final s in w.services.library.sources()) s.id,
+      for (final f in w.services.epg.feeds())
+        AppServices.epgCredentialKey(f.name),
+    },
+  );
+
+  /// Chiude archivi e pianificatori, poi l'isolate.
+  Future<void> close() async {
+    if (_closed) return;
+    try {
+      await _call((w) => w.close()).timeout(const Duration(seconds: 10));
+    } on Object catch (e) {
+      debugPrint('Chiusura degli archivi non riuscita: $e');
+    }
+    _closed = true;
+    _isolate.kill(priority: Isolate.immediate);
+    _shutdown();
+  }
+
+  /// Le operazioni che aggiornano la libreria restituiscono il numero del
+  /// giro; l'aggiornamento vero arriva prima, come evento (stessa porta,
+  /// messaggi in ordine).
+  Future<LibraryUpdate> _update(
+    Future<int> Function(_BackendWorker w) fn,
+  ) async {
+    final seq = await _call<int>(fn);
+    final latest = _latest;
+    if (latest == null || latest.seq < seq) {
+      throw StateError('Aggiornamento $seq della libreria non ricevuto');
+    }
+    return latest;
+  }
+
+  Future<T> _call<T>(FutureOr<Object?> Function(_BackendWorker w) fn) async {
+    if (_closed) throw StateError('Archivi già chiusi');
+    final id = _nextCall++;
+    // Se il messaggio non è trasferibile, send() fallisce qui, subito.
+    _toWorker.send(_Call(id, fn));
+    final done = Completer<Object?>();
+    _calls[id] = done;
+    return await done.future as T;
+  }
+
+  void _onMessage(Object? m) {
+    switch (m) {
+      case _Ready():
+        _ready.complete();
+      case _Failure(id: -1, :final error, :final stack):
+        // Servizi non creati (es. archivio illeggibile).
+        _ready.completeError(error, StackTrace.fromString(stack));
+        _closed = true;
+        _isolate.kill(priority: Isolate.immediate);
+        _shutdown();
+      case _Result(:final id, :final value):
+        _calls.remove(id)?.complete(value);
+      case _Failure(:final id, :final error, :final stack):
+        _calls.remove(id)?.completeError(error, StackTrace.fromString(stack));
+      case final LibraryUpdate u:
+        if (_latest == null || u.seq > _latest!.seq) _latest = u;
+        _libraryUpdates.add(u);
+      case EpgRefreshEvent():
+        _epgEvents.add(m);
+      case final _VaultRequest r:
+        unawaited(_answerVault(r));
+      case [final String error, final String? stack]:
+        // Errore non gestito nell'isolate di lavoro (non fatale).
+        debugPrint('Errore negli archivi: $error\n${stack ?? ''}');
+      case null:
+        // L'isolate è terminato.
+        if (!_closed) debugPrint('Isolate degli archivi terminato');
+        if (!_ready.isCompleted) {
+          _ready.completeError(StateError('Isolate degli archivi terminato'));
+        }
+        _closed = true;
+        _shutdown();
+    }
+  }
+
+  Future<void> _answerVault(_VaultRequest r) async {
+    try {
+      SourceCredentials? value;
+      switch (r.op) {
+        case _VaultOp.read:
+          value = await credentials.read(r.key);
+        case _VaultOp.write:
+          await credentials.write(r.key, r.credentials!);
+        case _VaultOp.delete:
+          await credentials.delete(r.key);
+      }
+      _toWorker.send(_Result(r.id, value));
+    } on Object catch (e, st) {
+      _sendFailure(_toWorker, r.id, e, st);
+    }
+  }
+
+  void _shutdown() {
+    if (_shut) return;
+    _shut = true;
+    for (final c in _calls.values) {
+      c.completeError(StateError('Archivi chiusi'));
+    }
+    _calls.clear();
+    _port.close();
+    unawaited(_libraryUpdates.close());
+    unawaited(_epgEvents.close());
+  }
+}
+
+/// Lato isolate di lavoro: possiede servizi e archivi.
+final class _BackendWorker {
+  _BackendWorker(this.services, this._toMain) {
+    _subs = [
+      services.refresh.events.listen(_publish),
+      services.epgScheduler.events.listen(_toMain.send),
+    ];
+  }
+
+  static void main((SendPort, ServicesFactory) args) {
+    final (toMain, open) = args;
+    final port = RawReceivePort(null, 'palinsestra-backend-worker');
+    toMain.send(port.sendPort);
+    final vault = _RemoteVault(toMain);
+    final _BackendWorker worker;
+    try {
+      worker = _BackendWorker(open(vault), toMain);
+    } on Object catch (e, st) {
+      _sendFailure(toMain, -1, e, st);
+      port.close();
+      return;
+    }
+    port.handler = (Object? m) {
+      switch (m) {
+        case _Call(:final id, :final fn):
+          unawaited(worker._run(id, fn));
+        case _Result(:final id, :final value):
+          vault._complete(id, value);
+        case _Failure(:final id, :final error, :final stack):
+          vault._fail(id, error, stack);
+      }
+    };
+    toMain.send(const _Ready());
+  }
+
+  final AppServices services;
+  final SendPort _toMain;
+  late final List<StreamSubscription<Object?>> _subs;
+
+  RefreshEvent? _lastEvent;
+  var _seq = 0;
+  ChannelLibrary? _library;
+
+  Future<void> _run(
+    int id,
+    FutureOr<Object?> Function(_BackendWorker) fn,
+  ) async {
+    try {
+      _toMain.send(_Result(id, await fn(this)));
+    } on Object catch (e, st) {
+      _sendFailure(_toMain, id, e, st);
+    }
+  }
+
+  Future<int> start() async {
+    final seq = _publish(await services.refresh.start());
+    unawaited(services.epgScheduler.start());
+    return seq;
+  }
+
+  Future<int> refreshNow(String? sourceId) async =>
+      _publish(await services.refresh.refreshNow(sourceId: sourceId));
+
+  Future<int> removeSource(String id) async {
+    services.library.removeSource(id);
+    services.loader.forget(id);
+    // Anche le guide EPG dichiarate da quella playlist.
+    for (final f in services.epg.feeds()) {
+      if (f.name == 'playlist:$id' || f.name.startsWith('playlist:$id:')) {
+        services.epg.removeSource(f.name);
+        await services.credentials.delete(AppServices.epgCredentialKey(f.name));
+      }
+    }
+    await services.credentials.delete(id);
+    return _publish(await services.refresh.refresh());
+  }
+
+  Future<void> close() async {
+    for (final s in _subs) {
+      await s.cancel();
+    }
+    await services.close();
+  }
+
+  /// Manda all'interfaccia lo stato dopo un giro (una volta per giro) e ne
+  /// restituisce il numero.
+  int _publish(RefreshEvent e) {
+    if (identical(e, _lastEvent)) return _seq;
+    _lastEvent = e;
+    _seq++;
+    ChannelLibrary? rebuilt;
+    if (e.libraryChanged || _library == null) {
+      rebuilt = _library = LibraryBuilder(services.library.loadRules())
+          .build(e.playlists);
+      unawaited(_syncEpgFeeds(e.playlists));
+    }
+    final sources = services.library.sources();
+    _toMain.send(
+      LibraryUpdate(
+        seq: _seq,
+        library: rebuilt,
+        errors: e.errors,
+        sources: sources,
+        statuses: {
+          for (final s in sources) s.id: ?services.library.sourceStatus(s.id),
+        },
+      ),
+    );
+    return _seq;
+  }
+
+  /// Le guide dichiarate dalle playlist (`url-tvg` / `x-tvg-url`) diventano
+  /// sorgenti EPG. Eventuali credenziali vanno nel portachiavi.
+  Future<void> _syncEpgFeeds(List<LoadedPlaylist> playlists) async {
+    final epg = services.epg;
+    final known = {for (final f in epg.feeds()) f.name: f};
+    var added = false;
+    for (final p in playlists) {
+      final header = p.document.headerAttributes;
+      final raw = header['url-tvg'] ?? header['x-tvg-url'];
+      if (raw == null || raw.trim().isEmpty) continue;
+      // Alcune playlist ne elencano più di una, separate da virgole.
+      final urls = raw
+          .split(',')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty);
+      var i = 0;
+      for (final url in urls) {
+        if (!isHttpUrl(url)) continue;
+        final name = 'playlist:${p.source.id}${i == 0 ? '' : ':$i'}';
+        i++;
+        final extracted = extractCredentials(url);
+        if (extracted.credentials case final c?) {
+          await services.credentials.write(
+            AppServices.epgCredentialKey(name),
+            c,
+          );
+        }
+        final feed = EpgFeed(
+          name: name,
+          kind: EpgFeedKind.url,
+          location: extracted.template,
+        );
+        if (known[name] != feed) {
+          epg.saveFeed(feed);
+          added = true;
+        }
+      }
+    }
+    if (added) await services.epgScheduler.refresh();
+  }
+}
+
+/// Indirizzo http(s)?
+bool isHttpUrl(String s) =>
+    RegExp(r'^https?://', caseSensitive: false).hasMatch(s);
+
+/// Portachiavi visto dall'isolate di lavoro: inoltra all'isolate principale.
+final class _RemoteVault implements CredentialVault {
+  _RemoteVault(this._toMain);
+
+  final SendPort _toMain;
+  final _pending = <int, Completer<Object?>>{};
+  var _next = 0;
+
+  Future<Object?> _ask(_VaultOp op, String key, [SourceCredentials? c]) {
+    final id = _next++;
+    final done = Completer<Object?>();
+    _pending[id] = done;
+    _toMain.send(_VaultRequest(id, op, key, c));
+    return done.future;
+  }
+
+  void _complete(int id, Object? value) => _pending.remove(id)?.complete(value);
+
+  void _fail(int id, Object error, String stack) =>
+      _pending.remove(id)?.completeError(error, StackTrace.fromString(stack));
+
+  @override
+  Future<SourceCredentials?> read(String sourceId) async =>
+      await _ask(_VaultOp.read, sourceId) as SourceCredentials?;
+
+  @override
+  Future<void> write(String sourceId, SourceCredentials credentials) =>
+      _ask(_VaultOp.write, sourceId, credentials);
+
+  @override
+  Future<void> delete(String sourceId) => _ask(_VaultOp.delete, sourceId);
+}
+
+// Messaggi tra i due isolate.
+
+final class _Ready {
+  const _Ready();
+}
+
+final class _Call {
+  const _Call(this.id, this.fn);
+  final int id;
+  final FutureOr<Object?> Function(_BackendWorker w) fn;
+}
+
+final class _Result {
+  const _Result(this.id, this.value);
+  final int id;
+  final Object? value;
+}
+
+final class _Failure {
+  const _Failure(this.id, this.error, this.stack);
+  final int id;
+  final Object error;
+  final String stack;
+}
+
+/// L'errore viaggia com'è se è trasferibile, altrimenti come testo.
+void _sendFailure(SendPort to, int id, Object error, StackTrace st) {
+  try {
+    to.send(_Failure(id, error, st.toString()));
+  } on Object {
+    to.send(_Failure(id, RemoteError(error.toString(), ''), st.toString()));
+  }
+}
+
+enum _VaultOp { read, write, delete }
+
+final class _VaultRequest {
+  const _VaultRequest(this.id, this.op, this.key, this.credentials);
+  final int id;
+  final _VaultOp op;
+  final String key;
+  final SourceCredentials? credentials;
+}
