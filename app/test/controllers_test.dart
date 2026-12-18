@@ -86,6 +86,107 @@ void main() {
     });
   });
 
+  group('Preferiti e ordine', () {
+    late LibraryController c;
+
+    setUp(() async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      c = LibraryController(t.backend);
+      addTearDown(c.dispose);
+      await c.addSource(name: 'L', location: t.playlistFile.path);
+    });
+
+    ChannelNode channel(String name) =>
+        c.library!.allChannels.firstWhere((n) => n.name == name);
+    List<String> names() => [for (final n in c.visibleChannels) n.name];
+
+    test('Ctrl+D senza liste: crea "Preferiti", mette e toglie', () async {
+      await c.toggleFavorite(channel('Due'));
+      expect(c.favoriteLists.single.name, 'Preferiti');
+      final id = c.favoriteLists.single.id;
+      expect(c.isFavorite(channel('Due').key), isTrue);
+
+      await c.toggleFavorite(channel('Radio Tre'));
+      c.selectFavorites(id);
+      expect(names(), ['Due', 'Radio Tre']);
+      c.search('radio');
+      expect(names(), ['Radio Tre']);
+      c.search('');
+
+      await c.toggleFavorite(channel('Due'));
+      expect(names(), ['Radio Tre']);
+      expect(c.isFavorite(channel('Due').key), isFalse);
+    });
+
+    test('più liste, riordino, rinomina, eliminazione', () async {
+      final sport = await c.createFavoriteList('Sport');
+      final news = await c.createFavoriteList('  ');
+      expect(c.favoriteLists.map((l) => l.name), ['Sport', 'Preferiti']);
+
+      for (final n in ['Uno HD', 'Due', 'Radio Tre']) {
+        await c.addFavorite(sport, channel(n));
+      }
+      await c.addFavorite(news, channel('Due'));
+      expect(c.listsContaining(channel('Due').key), [sport, news]);
+
+      c.selectFavorites(sport);
+      expect(c.canReorder, isTrue);
+      expect(c.canResetOrder, isFalse);
+      c.setReordering(true);
+      expect(c.reordering, isTrue);
+      await c.reorder(2, 0);
+      expect(names(), ['Radio Tre', 'Uno HD', 'Due']);
+
+      await c.renameFavoriteList(sport, 'Calcio');
+      expect(c.favoriteLists.first.name, 'Calcio');
+
+      await c.deleteFavoriteList(sport);
+      expect(
+        c.favoriteListId,
+        isNull,
+        reason: 'lista eliminata: si torna ai gruppi',
+      );
+      expect(c.favoriteLists.single.id, news);
+      expect(c.visibleChannels, hasLength(4));
+    });
+
+    test(
+      'ordine personalizzato di un gruppo, poi ordine della playlist',
+      () async {
+        c.selectGroup(['Italia', 'Generalisti']);
+        expect(names(), ['Uno HD', 'Due']);
+        expect(c.canReorder, isTrue);
+        expect(c.canResetOrder, isTrue);
+        await c.reorder(1, 0);
+        expect(names(), ['Due', 'Uno HD']);
+
+        // Sopravvive a un aggiornamento della playlist.
+        await c.refreshNow();
+        expect(names(), ['Due', 'Uno HD']);
+
+        await c.resetOrder();
+        expect(names(), ['Uno HD', 'Due']);
+      },
+    );
+
+    test(
+      'niente riordino su "Tutti i canali", gruppi con sottogruppi e ricerca',
+      () {
+        expect(c.canReorder, isFalse);
+        c.selectGroup(['Italia']);
+        expect(c.canReorder, isFalse);
+        c.selectGroup(['Musica']);
+        expect(c.canReorder, isTrue);
+        c.search('radio');
+        expect(c.canReorder, isFalse);
+      },
+    );
+  });
+
   group('Backend (isolate degli archivi)', () {
     test(
       'guida in onda/successivo: chiesta in blocco e tenuta in cache',

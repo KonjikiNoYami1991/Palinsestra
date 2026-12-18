@@ -43,6 +43,10 @@ class LibraryController extends ChangeNotifier {
   String? get credentialProblem => _keychain?.problem.value;
 
   ChannelLibrary? _library;
+  Map<ChannelKey, ChannelNode> _byKey = const {};
+  Favorites _favorites = (lists: const [], channels: const {});
+  int? _favoriteList;
+  bool _reordering = false;
   var _applied = 0;
   List<PlaylistSource> _sources = const [];
   Map<String, SourceStatus> _statuses = const {};
@@ -61,15 +65,36 @@ class LibraryController extends ChangeNotifier {
   bool get loading => _loading;
   bool get isEmpty => sources.isEmpty;
 
-  /// Gruppo selezionato (`[]` = tutti i canali).
+  /// Gruppo selezionato (`[]` = tutti i canali). Non conta se è
+  /// selezionata una lista di preferiti.
   List<String> get groupPath => _groupPath;
   String get query => _query;
+
+  /// Lista di preferiti selezionata (`null`: si sta guardando un gruppo).
+  int? get favoriteListId => _favoriteList;
+  List<FavoriteList> get favoriteLists => _favorites.lists;
+
+  /// Canali di una lista che esistono nelle playlist attuali, nel suo
+  /// ordine. Quelli spariti restano salvati e tornano se ricompaiono.
+  List<ChannelNode> favoritesOf(int listId) => [
+    for (final k in _favorites.channels[listId] ?? const <ChannelKey>[])
+      ?_byKey[k],
+  ];
+
+  /// Liste che contengono il canale.
+  List<int> listsContaining(ChannelKey key) => [
+    for (final l in _favorites.lists)
+      if (_favorites.channels[l.id]?.contains(key) ?? false) l.id,
+  ];
+
+  bool isFavorite(ChannelKey key) => listsContaining(key).isNotEmpty;
 
   /// Avvia gli aggiornamenti periodici (playlist ed EPG).
   Future<void> start() async {
     _setLoading(true);
     try {
       _apply(await backend.start());
+      _setFavorites(await backend.favorites());
     } finally {
       _setLoading(false);
     }
@@ -78,11 +103,22 @@ class LibraryController extends ChangeNotifier {
 
   void selectGroup(List<String> path) {
     _groupPath = path;
+    _favoriteList = null;
+    _reordering = false;
+    notifyListeners();
+  }
+
+  /// Mostra una lista di preferiti.
+  void selectFavorites(int listId) {
+    if (!_favorites.lists.any((l) => l.id == listId)) return;
+    _favoriteList = listId;
+    _reordering = false;
     notifyListeners();
   }
 
   void search(String text) {
     _query = text.trim();
+    if (_query.isNotEmpty) _reordering = false;
     notifyListeners();
   }
 
@@ -94,8 +130,13 @@ class LibraryController extends ChangeNotifier {
   List<ChannelNode> get visibleChannels {
     final lib = _library;
     if (lib == null) return const [];
-    final group = _groupPath.isEmpty ? lib.root : lib.group(_groupPath);
-    final all = group?.allChannels ?? const <ChannelNode>[];
+    final Iterable<ChannelNode> all;
+    if (_favoriteList case final id?) {
+      all = favoritesOf(id);
+    } else {
+      final group = _groupPath.isEmpty ? lib.root : lib.group(_groupPath);
+      all = group?.allChannels ?? const <ChannelNode>[];
+    }
     if (_query.isEmpty) return all.toList();
     final q = lib.normalizer.channelKey(_query);
     final plain = _query.toLowerCase();
@@ -137,6 +178,111 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
     await refreshNow(sourceId: id);
     return id;
+  }
+
+  // ---------------------------------------------------------- preferiti
+
+  /// Nuova lista di preferiti; restituisce il suo id.
+  Future<int> createFavoriteList(String name) async {
+    final r = await backend.createFavoriteList(
+      name.trim().isEmpty ? 'Preferiti' : name.trim(),
+    );
+    _setFavorites(r.favorites);
+    return r.id;
+  }
+
+  Future<void> renameFavoriteList(int listId, String name) async {
+    if (name.trim().isEmpty) return;
+    _setFavorites(await backend.renameFavoriteList(listId, name.trim()));
+  }
+
+  Future<void> deleteFavoriteList(int listId) async =>
+      _setFavorites(await backend.deleteFavoriteList(listId));
+
+  Future<void> addFavorite(int listId, ChannelNode channel) async =>
+      _setFavorites(await backend.addFavorite(listId, channel.key));
+
+  Future<void> removeFavorite(int listId, ChannelNode channel) async =>
+      _setFavorites(await backend.removeFavorite(listId, channel.key));
+
+  /// Accesso rapido: mette o toglie il canale dalla lista selezionata o,
+  /// altrimenti, dalla prima (creata se non ce n'è nessuna).
+  Future<void> toggleFavorite(ChannelNode channel) async {
+    final listId =
+        _favoriteList ??
+        _favorites.lists.firstOrNull?.id ??
+        await createFavoriteList('Preferiti');
+    if (_favorites.channels[listId]?.contains(channel.key) ?? false) {
+      await removeFavorite(listId, channel);
+    } else {
+      await addFavorite(listId, channel);
+    }
+  }
+
+  // ------------------------------------------------ ordine personalizzato
+
+  /// Il gruppo selezionato, se i suoi canali si possono riordinare: solo
+  /// gruppi senza sottogruppi (la vista mostra proprio i loro canali).
+  GroupNode? get _orderableGroup {
+    if (_favoriteList != null || _groupPath.isEmpty) return null;
+    final g = _library?.group(_groupPath);
+    return g != null && g.groups.isEmpty ? g : null;
+  }
+
+  /// Si può riordinare la vista attuale (lista di preferiti o gruppo
+  /// "foglia", senza ricerca)?
+  bool get canReorder =>
+      _query.isEmpty && (_favoriteList != null || _orderableGroup != null);
+
+  /// Modalità "modifica ordine": l'ordine cambia solo su richiesta.
+  bool get reordering => _reordering && canReorder;
+
+  /// Ordine personalizzato modificabile solo per i gruppi (i preferiti
+  /// hanno sempre il loro).
+  bool get canResetOrder => _orderableGroup != null;
+
+  void setReordering(bool on) {
+    _reordering = on && canReorder;
+    notifyListeners();
+  }
+
+  /// Sposta un canale della vista attuale da [oldIndex] a [newIndex]
+  /// (posizione finale, come `ReorderableListView.onReorderItem`).
+  Future<void> reorder(int oldIndex, int newIndex) async {
+    if (!canReorder) return;
+    final list = visibleChannels;
+    if (oldIndex < 0 || oldIndex >= list.length || oldIndex == newIndex) {
+      return;
+    }
+    final moved = list.removeAt(oldIndex);
+    list.insert(newIndex.clamp(0, list.length), moved);
+    final keys = [for (final c in list) c.key];
+    if (_favoriteList case final id?) {
+      // Subito nella vista; i canali spariti restano in fondo alla lista.
+      final saved = _favorites.channels[id] ?? const <ChannelKey>[];
+      _favorites = (
+        lists: _favorites.lists,
+        channels: {
+          ..._favorites.channels,
+          id: [...keys, ...saved.where((k) => !keys.contains(k))],
+        },
+      );
+      notifyListeners();
+      _setFavorites(await backend.setFavoriteOrder(id, keys));
+    } else if (_orderableGroup case final g?) {
+      g.channels
+        ..clear()
+        ..addAll(list);
+      notifyListeners();
+      _apply(await backend.setCustomOrder(g.pathKey, keys));
+    }
+  }
+
+  /// Torna all'ordine della playlist per il gruppo selezionato.
+  Future<void> resetOrder() async {
+    final g = _orderableGroup;
+    if (g == null) return;
+    _apply(await backend.setCustomOrder(g.pathKey, const []));
   }
 
   Future<void> removeSource(String id) async =>
@@ -218,9 +364,23 @@ class LibraryController extends ChangeNotifier {
     _statuses = u.statuses;
     if (u.library case final lib?) {
       _library = lib;
+      _byKey = {};
+      for (final c in lib.allChannels) {
+        _byKey.putIfAbsent(c.key, () => c);
+      }
       if (_groupPath.isNotEmpty && lib.group(_groupPath) == null) {
         _groupPath = const [];
       }
+    }
+    notifyListeners();
+  }
+
+  void _setFavorites(Favorites f) {
+    if (_disposed) return;
+    _favorites = f;
+    if (_favoriteList case final id? when !f.lists.any((l) => l.id == id)) {
+      _favoriteList = null;
+      _reordering = false;
     }
     notifyListeners();
   }
