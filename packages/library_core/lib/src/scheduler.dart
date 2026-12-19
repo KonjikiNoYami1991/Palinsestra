@@ -5,6 +5,9 @@ import 'dart:async';
 
 import 'package:storage_core/storage_core.dart' show RetryBackoff;
 
+import 'package:m3u_core/m3u_core.dart';
+
+import 'derived.dart';
 import 'loader.dart';
 import 'source.dart';
 import 'store.dart';
@@ -71,6 +74,11 @@ final class RefreshScheduler {
   final _current = <String, LoadedPlaylist>{};
   final _failures = <String, int>{};
   final _retryAt = <String, DateTime>{};
+
+  /// Per ogni figlia: versione dello stato e documenti delle madri usati
+  /// all'ultima sincronizzazione (se non cambiano, non si rifà).
+  final _derivedSig = <String, (int, List<M3uDocument?>)>{};
+  Set<String> _published = {};
   Timer? _timer;
   Future<RefreshEvent>? _running;
 
@@ -107,7 +115,9 @@ final class RefreshScheduler {
   Future<RefreshEvent> refresh() => _run(force: false, only: null);
 
   /// "Aggiorna ora", di una sorgente ([sourceId]) o di tutte: ignora
-  /// intervalli e attese e scarica senza richiesta condizionale.
+  /// intervalli e attese e scarica senza richiesta condizionale. Per una
+  /// playlist derivata vuol dire "Aggiorna dalle madri ora" (anche se è una
+  /// copia ferma).
   Future<RefreshEvent> refreshNow({String? sourceId}) =>
       _run(force: true, only: sourceId);
 
@@ -134,23 +144,38 @@ final class RefreshScheduler {
     required String? only,
   }) async {
     final sources = _enabledSources();
-    final ids = {for (final s in sources) s.id};
+    final enabledIds = {for (final s in sources) s.id};
+    // Servono anche le madri (pure disattivate) delle figlie attive: così
+    // si può tenere attivo solo il "mischione".
+    final parentsOf = store.derivedParents();
+    final neededIds = {...enabledIds};
+    for (final id in enabledIds) {
+      if (parentsOf.containsKey(id)) {
+        neededIds.addAll(ancestorsOf(id, parentsOf));
+      }
+    }
+    final needed = [
+      for (final s in store.sources())
+        if (neededIds.contains(s.id)) s,
+    ];
     final changed = <String>{};
     final errors = <String, String>{};
 
     // Rimosse o disabilitate: escono dalla libreria.
     for (final id in _current.keys.toList()) {
-      if (!ids.contains(id)) {
+      if (!neededIds.contains(id)) {
         _current.remove(id);
         _failures.remove(id);
         _retryAt.remove(id);
+        _derivedSig.remove(id);
         changed.add(id);
       }
     }
 
     final now = _now();
     final todo = <PlaylistSource>[];
-    for (final s in sources) {
+    for (final s in needed) {
+      if (s.kind == SourceKind.derived) continue;
       final prev = _current[s.id];
       if (only != null && s.id != only) {
         // Nome o priorità cambiati: stessa playlist, vista diversa.
@@ -206,13 +231,92 @@ final class RefreshScheduler {
       }
     }
 
+    _syncDerived(needed, parentsOf, now, changed, pull: force ? only : '');
+
+    // Una madre caricata solo per le figlie non tocca la libreria; conta
+    // invece chi entra o esce dalla libreria.
+    final playlists = _snapshot(sources);
+    final published = {for (final p in playlists) p.source.id};
+    changed
+      ..retainWhere(published.contains)
+      ..addAll(_published.difference(published))
+      ..addAll(published.difference(_published));
+    _published = published;
     final event = RefreshEvent(
-      playlists: _snapshot(sources),
+      playlists: playlists,
       changed: changed,
       errors: errors,
     );
     if (!_events.isClosed) _events.add(event);
     return event;
+  }
+
+  /// Sincronizza le figlie con le madri, ogni madre prima delle sue figlie.
+  /// [pull]: figlia da aggiornare anche se ferma (`null` = tutte, `''` =
+  /// nessuna).
+  void _syncDerived(
+    List<PlaylistSource> needed,
+    Map<String, Set<String>> parentsOf,
+    DateTime now,
+    Set<String> changed, {
+    required String? pull,
+  }) {
+    final byId = {for (final s in needed) s.id: s};
+    for (final id in derivedOrder(parentsOf)) {
+      final s = byId[id];
+      if (s == null) continue;
+      final state = store.derivedState(id);
+      if (state == null) continue;
+      final docs = <String, M3uDocument>{
+        for (final p in state.parentIds)
+          if (_current[p] case final lp?) p: lp.document,
+      };
+      final sig = [for (final p in state.parentIds) docs[p]];
+      final prev = _current[id];
+      final pulled = pull == null || pull == id;
+      final old = _derivedSig[id];
+      if (!pulled &&
+          prev != null &&
+          old != null &&
+          old.$1 == state.version &&
+          _sameDocs(old.$2, sig)) {
+        if (prev.source != s) {
+          _current[id] = LoadedPlaylist(s, prev.document);
+          changed.add(id);
+        }
+        continue;
+      }
+      final bytes = state.document.toBytes();
+      final meta = state.encodeMeta();
+      syncDerived(state, docs, pull: pulled);
+      final after = state.document.toBytes();
+      final updated = !_equal(bytes, after);
+      if (updated || meta != state.encodeMeta()) store.saveDerivedState(state);
+      _derivedSig[id] = (state.version, sig);
+      final st = store.sourceStatus(id);
+      store.saveSourceStatus(
+        id,
+        SourceStatus(
+          checkedAt: now,
+          updatedAt: updated || st?.updatedAt == null ? now : st!.updatedAt,
+          entries: state.document.entries.length,
+        ),
+      );
+      if (prev == null ||
+          prev.source != s ||
+          !_equal(prev.document.toBytes(), after)) {
+        _current[id] = LoadedPlaylist(s, state.document);
+        changed.add(id);
+      }
+    }
+  }
+
+  static bool _sameDocs(List<M3uDocument?> a, List<M3uDocument?> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
   }
 
   void _fail(String id, DateTime now) {
@@ -229,8 +333,10 @@ final class RefreshScheduler {
       if (_current[s.id] case final p?) p,
   ];
 
-  static bool _sameBytes(LoadedPlaylist a, LoadedPlaylist b) {
-    final x = a.document.toBytes(), y = b.document.toBytes();
+  static bool _sameBytes(LoadedPlaylist a, LoadedPlaylist b) =>
+      _equal(a.document.toBytes(), b.document.toBytes());
+
+  static bool _equal(List<int> x, List<int> y) {
     if (x.length != y.length) return false;
     for (var i = 0; i < x.length; i++) {
       if (x[i] != y[i]) return false;

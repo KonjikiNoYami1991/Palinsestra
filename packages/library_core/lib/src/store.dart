@@ -8,6 +8,7 @@ import 'package:storage_core/storage_core.dart';
 
 import 'changes.dart';
 import 'choices.dart';
+import 'derived.dart';
 import 'filter.dart';
 import 'health.dart';
 import 'model.dart';
@@ -67,7 +68,7 @@ final class LibraryStore {
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 9;
+  static const schemaVersion = 10;
 
   final Database _db;
 
@@ -89,6 +90,7 @@ final class LibraryStore {
       if (version < 7) _migrateToV7();
       if (version < 8) _migrateToV8();
       if (version < 9) _migrateToV9();
+      if (version < 10) _migrateToV10();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -295,6 +297,67 @@ final class LibraryStore {
         ''');
   }
 
+  /// v10: playlist derivate. Le vecchie unioni ("Unisci con…") diventano
+  /// figlie che seguono le loro sorgenti; le sorgenti unite si disattivano
+  /// (restano caricate per la figlia) così l'elenco dei canali non cambia.
+  void _migrateToV10() {
+    _db.execute('''
+        CREATE TABLE derived(
+          source_id TEXT PRIMARY KEY REFERENCES source(id) ON DELETE CASCADE,
+          follow INTEGER NOT NULL,
+          doc BLOB NOT NULL,
+          meta TEXT NOT NULL,
+          version INTEGER NOT NULL
+        );
+        CREATE TABLE derived_parent(
+          child_id TEXT NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+          parent_id TEXT NOT NULL,
+          new_channels TEXT NOT NULL,
+          position INTEGER NOT NULL,
+          PRIMARY KEY (child_id, parent_id)
+        );
+        ''');
+    final names = {
+      for (final r in _db.select('SELECT id, name FROM source'))
+        r['id'] as String: r['name'] as String,
+    };
+    final order = [
+      for (final r in _db.select('SELECT id FROM source ORDER BY position'))
+        r['id'] as String,
+    ];
+    final sets = <int, List<String>>{};
+    for (final r in _db.select('SELECT * FROM source_merge')) {
+      final id = r['source_id'] as String;
+      if (names.containsKey(id)) {
+        sets.putIfAbsent(r['merge_id'] as int, () => []).add(id);
+      }
+    }
+    for (final MapEntry(key: mergeId, value: members) in sets.entries) {
+      if (members.length < 2) continue;
+      members.sort((a, b) => order.indexOf(a).compareTo(order.indexOf(b)));
+      var id = 'merge$mergeId';
+      while (names.containsKey(id)) {
+        id = '${id}_';
+      }
+      names[id] = '';
+      saveSource(
+        PlaylistSource(
+          id: id,
+          name: 'Unione: ${members.map((m) => names[m]).join(' + ')}',
+          kind: SourceKind.derived,
+          location: '',
+        ),
+      );
+      _writeDerived(
+        DerivedState.empty(id, [for (final m in members) ParentLink(m)]),
+      );
+      for (final m in members) {
+        _db.execute('UPDATE source SET enabled = 0 WHERE id = ?', [m]);
+      }
+    }
+    _db.execute('DELETE FROM source_merge');
+  }
+
   // ---------------------------------------------------------------- sorgenti
 
   /// Aggiunge o aggiorna una sorgente; una nuova va in fondo all'elenco.
@@ -419,7 +482,23 @@ final class LibraryStore {
 
   /// Elimina una sorgente e le regole legate alle sue varianti. Preferiti e
   /// ordini personalizzati restano: sono per canale, non per sorgente.
-  void removeSource(String id) => _transaction(() {
+  ///
+  /// Se la sorgente è madre di playlist derivate, in ogni figlia escono le
+  /// voci indicate in [removeFromChildren] (figlia → indici delle voci); le
+  /// altre venute da lei restano come copie autonome.
+  void removeSource(
+    String id, {
+    Map<String, Set<int>> removeFromChildren = const {},
+  }) => _transaction(() {
+    for (final child in childrenOf(id)) {
+      final st = derivedState(child);
+      if (st == null) continue;
+      st.detachParent(id, remove: removeFromChildren[child] ?? const {});
+      _writeDerived(st);
+    }
+    _db.execute('DELETE FROM derived_parent WHERE parent_id = ?', [id]);
+    _db.execute('DELETE FROM derived_parent WHERE child_id = ?', [id]);
+    _db.execute('DELETE FROM derived WHERE source_id = ?', [id]);
     _db.execute('DELETE FROM source WHERE id = ?', [id]);
     _db.execute('DELETE FROM source_status WHERE source_id = ?', [id]);
     for (final t in [
@@ -443,6 +522,123 @@ final class LibraryStore {
     }
     _dropSingletonLinks();
   });
+
+  // ------------------------------------------------------ playlist derivate
+
+  /// Crea una playlist derivata (vuota: la riempie la prima
+  /// sincronizzazione con le madri).
+  void createDerived({
+    required String id,
+    required String name,
+    required List<ParentLink> parents,
+    bool follow = true,
+  }) {
+    if (parents.isEmpty) throw ArgumentError('Serve almeno una madre');
+    _transaction(() {
+      final known = {for (final s in sources()) s.id};
+      if (known.contains(id)) throw ArgumentError('Id già usato: $id');
+      for (final p in parents) {
+        if (!known.contains(p.parentId)) {
+          throw ArgumentError('Madre sconosciuta: ${p.parentId}');
+        }
+      }
+      saveSource(
+        PlaylistSource(
+          id: id,
+          name: name,
+          kind: SourceKind.derived,
+          location: '',
+        ),
+      );
+      _writeDerived(DerivedState.empty(id, parents, follow: follow));
+    });
+  }
+
+  /// Madri di ogni playlist derivata (figlia → madri).
+  Map<String, Set<String>> derivedParents() {
+    final out = <String, Set<String>>{
+      for (final r in _db.select('SELECT source_id FROM derived'))
+        r['source_id'] as String: <String>{},
+    };
+    for (final r in _db.select('SELECT * FROM derived_parent')) {
+      out[r['child_id'] as String]?.add(r['parent_id'] as String);
+    }
+    return out;
+  }
+
+  /// Figlie dirette di [id], nell'ordine dell'elenco.
+  List<String> childrenOf(String id) => [
+    for (final r in _db.select(
+      'SELECT child_id FROM derived_parent JOIN source ON source.id = child_id '
+      'WHERE parent_id = ? ORDER BY source.position',
+      [id],
+    ))
+      r['child_id'] as String,
+  ];
+
+  List<ParentLink> _parentLinks(String childId) => [
+    for (final r in _db.select(
+      'SELECT * FROM derived_parent WHERE child_id = ? ORDER BY position',
+      [childId],
+    ))
+      ParentLink(
+        r['parent_id'] as String,
+        newChannels: NewChannels.values.byName(r['new_channels'] as String),
+      ),
+  ];
+
+  /// Stato di una playlist derivata (`null` se [id] non lo è).
+  DerivedState? derivedState(String id) {
+    final r = _db.select('SELECT * FROM derived WHERE source_id = ?', [id]);
+    if (r.isEmpty) return null;
+    final row = r.first;
+    return DerivedState.decode(
+      sourceId: id,
+      follow: row['follow'] == 1,
+      parents: _parentLinks(id),
+      bytes: row['doc'] as List<int>,
+      meta: row['meta'] as String,
+      version: row['version'] as int,
+    );
+  }
+
+  /// Salva lo stato (anche madri e scelta "segue/ferma"); la versione cresce.
+  void saveDerivedState(DerivedState st) {
+    final parents = derivedParents()..remove(st.sourceId);
+    for (final p in st.parents) {
+      if (wouldCycle(st.sourceId, p.parentId, {
+        ...parents,
+        st.sourceId: st.parentIds,
+      })) {
+        throw ArgumentError('Collegamento circolare: ${p.parentId}');
+      }
+    }
+    _transaction(() => _writeDerived(st));
+  }
+
+  void _writeDerived(DerivedState st) {
+    st.version++;
+    _db.execute('INSERT OR REPLACE INTO derived VALUES (?, ?, ?, ?, ?)', [
+      st.sourceId,
+      st.follow ? 1 : 0,
+      st.document.toBytes(),
+      st.encodeMeta(),
+      st.version,
+    ]);
+    _db.execute('DELETE FROM derived_parent WHERE child_id = ?', [st.sourceId]);
+    for (final (i, p) in st.parents.indexed) {
+      _db.execute('INSERT INTO derived_parent VALUES (?, ?, ?, ?)', [
+        st.sourceId,
+        p.parentId,
+        p.newChannels.name,
+        i,
+      ]);
+    }
+  }
+
+  /// Madri che si possono aggiungere a [childId] senza creare cicli.
+  bool canAddParent(String childId, String parentId) =>
+      !wouldCycle(childId, parentId, derivedParents());
 
   // ----------------------------------------------------------------- profili
 
@@ -1281,6 +1477,8 @@ final class LibraryStore {
   }
 
   T _transaction<T>(T Function() body) {
+    // Già dentro una transazione: si fa parte di quella.
+    if (!_db.autocommit) return body();
     _db.execute('BEGIN IMMEDIATE');
     try {
       final out = body();

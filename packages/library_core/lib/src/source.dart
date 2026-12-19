@@ -4,7 +4,10 @@
 import 'package:m3u_core/m3u_core.dart';
 
 /// Tipo di sorgente di una playlist.
-enum SourceKind { file, url }
+/// Tipo di sorgente: file locale, link remoto, o playlist derivata (copia
+/// logica di altre playlist, vedi `derived.dart`: non si scarica, si
+/// ricava dalle madri).
+enum SourceKind { file, url, derived }
 
 /// Una sorgente della libreria: un file locale o un link remoto.
 /// File e link si possono mescolare liberamente nella stessa libreria.

@@ -159,6 +159,9 @@ final class PlaylistLoader {
   /// Carica la sorgente. Con [force] il download non è condizionale.
   /// Lancia [SourceLoadException] solo se non c'è nemmeno una copia in cache.
   Future<SourceLoad> load(PlaylistSource source, {bool force = false}) async {
+    if (source.kind == SourceKind.derived) {
+      throw ArgumentError('Le playlist derivate si ricavano dalle madri');
+    }
     SourceCredentials? creds;
     try {
       if (source.kind == SourceKind.url) {
@@ -167,6 +170,7 @@ final class PlaylistLoader {
       return switch (source.kind) {
         SourceKind.url => await _loadUrl(source, force, creds),
         SourceKind.file => await _loadFile(source),
+        SourceKind.derived => throw StateError('derivata'),
       };
     } catch (e) {
       return _fallback(source, e, creds);
@@ -178,7 +182,9 @@ final class PlaylistLoader {
   Future<List<({PlaylistSource source, SourceLoad? load, Object? error})>>
   loadAll(Iterable<PlaylistSource> sources, {bool force = false}) =>
       Future.wait([
-        for (final s in sources.where((s) => s.enabled))
+        for (final s in sources.where(
+          (s) => s.enabled && s.kind != SourceKind.derived,
+        ))
           load(s, force: force).then(
             (l) => (source: s, load: l, error: null),
             onError: (Object e) => (source: s, load: null, error: e),
@@ -205,6 +211,8 @@ final class PlaylistLoader {
         if (checked == null || st?.fetchedUrl != source.location) return true;
         final every = currentInterval(source);
         return every != null && !_now().isBefore(checked.add(every));
+      case SourceKind.derived:
+        return false;
     }
   }
 

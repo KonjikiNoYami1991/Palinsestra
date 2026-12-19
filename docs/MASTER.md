@@ -61,6 +61,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - Commenti/documentazione in italiano, identificatori in inglese.
 - **README sempre aggiornato** (richiesta utente): a ogni funzione completata si aggiornano insieme
   `README.md` (italiano) e `README.en.md` (inglese), stato compreso, nello stesso commit della funzione.
+- **Interfaccia ottima e accessibile** (richiesta utente): ogni schermata dev'essere curata e bella da vedere
+  e seguire le regole di accessibilità (WCAG 2.2 AA: contrasto, etichette per i lettori di schermo, testo
+  scalabile, bersagli grandi, focus visibile, tastiera e telecomando). Dettagli in `TODO.md`.
 - Dopo ogni commit si fa il push su `main` (un controllo automatico dell'ambiente lo richiede).
 
 ## 5. Come lavora l'utente (preferenze di metodo)

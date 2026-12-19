@@ -10,6 +10,7 @@ export 'src/adaptive.dart';
 export 'src/builder.dart';
 export 'src/compare.dart';
 export 'src/credentials.dart';
+export 'src/derived.dart';
 export 'src/duplicates.dart';
 export 'src/filter.dart';
 export 'src/health.dart';

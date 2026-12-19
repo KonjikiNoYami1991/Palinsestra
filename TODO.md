@@ -3,6 +3,17 @@
 Elenco operativo e dettagliato. La visione per fasi è in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 
+## Interfaccia curata e accessibile (richiesta utente: "l'interfaccia dev'essere ottima e bella da vedere, deve seguire le regole per l'accessibilità")
+Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
+- [ ] Aspetto: tema coerente (chiaro/scuro), spaziature e gerarchia tipografica curate, stati vuoti/caricamento/errore
+      chiari, animazioni sobrie (rispettano "riduci movimento" del sistema)
+- [ ] Accessibilità (riferimento WCAG 2.2 AA): contrasto almeno 4.5:1 per il testo (3:1 per testo grande e icone),
+      etichette `Semantics`/tooltip per ogni icona e pulsante, testo scalabile fino al 200% senza tagli,
+      bersagli tattili ≥ 48×48 dp, focus sempre visibile, navigazione completa da tastiera e telecomando,
+      informazioni mai affidate solo al colore
+- [ ] Revisione delle schermate esistenti (lista canali, guida, gestore, player) e test automatici
+      (`meetsGuideline` di Flutter: contrasto, bersagli, etichette)
+
 ## Maiuscole indifferenti (richiesta utente: "rendi tutto il più possibile case-insensitive")
 - [x] `tvg-id` ↔ guida EPG: programmi cercati in minuscolo (archivio EPG v4, migra i dati esistenti)
 - [x] Già senza maiuscole: `tvg-id` nella libreria (varianti, failover, doppioni, confronto), chiavi dei nomi
