@@ -6,6 +6,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
+import 'sleep_timer.dart';
+
 /// Motore di riproduzione. L'implementazione vera usa libmpv (media_kit);
 /// i test ne usano una finta.
 abstract interface class PlaybackEngine {
@@ -60,6 +62,9 @@ class PlaybackController extends ChangeNotifier {
   /// Attesa tra un giro di tentativi e il successivo.
   final RetryBackoff retryBackoff;
   late final List<StreamSubscription<Object?>> _subs;
+
+  /// Timer di spegnimento legato a questo player.
+  late final SleepTimer sleepTimer = SleepTimer(this);
   Timer? _retry;
   int _failures = 0;
   DateTime? _retryAt;
@@ -205,6 +210,7 @@ class PlaybackController extends ChangeNotifier {
   @override
   void dispose() {
     _cancelRetry();
+    sleepTimer.dispose();
     for (final s in _subs) {
       s.cancel();
     }

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import '../playback.dart';
+import '../sleep_timer.dart';
 
 /// Video con barra informazioni (canale, variante, programma in onda e
 /// successivo). Doppio clic = solo video.
@@ -150,9 +151,14 @@ class _InfoBar extends StatelessWidget {
                     '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
                   ),
                 const SizedBox(width: 12),
+                _SleepButton(
+                  timer: playback.sleepTimer,
+                  programmeEnd: epg?.now?.stop,
+                ),
                 _VolumeButton(playback: playback),
               ],
             ),
+            _SleepStatus(timer: playback.sleepTimer),
             if (epg?.now case final now?) _Programme(now, current: true),
             if (epg?.next case final next?) _Programme(next, current: false),
             if (message != null)
@@ -237,6 +243,192 @@ class _Programme extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Menù del timer di spegnimento.
+class _SleepButton extends StatelessWidget {
+  const _SleepButton({required this.timer, required this.programmeEnd});
+
+  final SleepTimer timer;
+
+  /// Fine del programma in onda, se la guida la conosce.
+  final DateTime? programmeEnd;
+
+  static const _quick = [15, 30, 60, 90];
+
+  Future<void> _custom(BuildContext context) async {
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (_) => const _MinutesDialog(),
+    );
+    if (minutes != null) timer.start(Duration(minutes: minutes));
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: timer,
+    builder: (context, _) {
+      final end = programmeEnd;
+      return PopupMenuButton<String>(
+        key: const Key('sleep-timer'),
+        tooltip: timer.active
+            ? 'Timer di spegnimento: ${formatRemaining(timer.remaining)}'
+            : 'Timer di spegnimento',
+        icon: Icon(
+          timer.active ? Icons.bedtime : Icons.bedtime_outlined,
+          color: Colors.white,
+        ),
+        style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+        onSelected: (v) {
+          switch (v) {
+            case 'end':
+              if (end != null) timer.startAt(end);
+            case 'custom':
+              unawaited(_custom(context));
+            case 'cancel':
+              timer.cancel();
+            case 'close':
+              timer.action = timer.action == SleepAction.closeApp
+                  ? SleepAction.stopPlayback
+                  : SleepAction.closeApp;
+            default:
+              timer.start(Duration(minutes: int.parse(v)));
+          }
+        },
+        itemBuilder: (_) => [
+          for (final m in _quick)
+            PopupMenuItem(value: '$m', child: Text('Tra $m minuti')),
+          if (end != null && end.isAfter(DateTime.now().toUtc()))
+            PopupMenuItem(
+              value: 'end',
+              child: Text('A fine programma (${_Programme._hm(end)})'),
+            ),
+          const PopupMenuItem(value: 'custom', child: Text('Scegli tu…')),
+          const PopupMenuDivider(),
+          CheckedPopupMenuItem(
+            value: 'close',
+            checked: timer.action == SleepAction.closeApp,
+            child: const Text("Alla fine chiudi l'app"),
+          ),
+          if (timer.active)
+            const PopupMenuItem(
+              value: 'cancel',
+              child: Text('Annulla il timer'),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+/// Riga del timer nella barra: tempo che manca e, nell'ultimo minuto,
+/// "Rimanda" e "Annulla" (avviso discreto, nessun popup sul video).
+class _SleepStatus extends StatelessWidget {
+  const _SleepStatus({required this.timer});
+
+  final SleepTimer timer;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: timer,
+    builder: (context, _) {
+      if (!timer.active) return const SizedBox.shrink();
+      final left = formatRemaining(timer.remaining);
+      final what = timer.action == SleepAction.closeApp
+          ? "l'app si chiude"
+          : 'la riproduzione si ferma';
+      final text = timer.atProgrammeEnd
+          ? 'A fine programma $what (tra $left)'
+          : 'Tra $left $what';
+      return Semantics(
+        liveRegion: timer.warning,
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Icon(
+              Icons.bedtime,
+              size: 16,
+              color: timer.warning ? Colors.amberAccent : Colors.white70,
+            ),
+            Text(
+              text,
+              style: TextStyle(
+                color: timer.warning ? Colors.amberAccent : Colors.white,
+              ),
+            ),
+            if (timer.warning) ...[
+              TextButton(
+                key: const Key('sleep-snooze'),
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: timer.snooze,
+                child: const Text('Rimanda di 15 min'),
+              ),
+              TextButton(
+                key: const Key('sleep-cancel'),
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: timer.cancel,
+                child: const Text('Annulla'),
+              ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// Durata personalizzata in minuti (1–720).
+class _MinutesDialog extends StatefulWidget {
+  const _MinutesDialog();
+
+  @override
+  State<_MinutesDialog> createState() => _MinutesDialogState();
+}
+
+class _MinutesDialogState extends State<_MinutesDialog> {
+  final _field = TextEditingController(text: '45');
+
+  int? get _value {
+    final v = int.tryParse(_field.text.trim());
+    return v != null && v >= 1 && v <= 720 ? v : null;
+  }
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Timer di spegnimento'),
+    content: TextField(
+      key: const Key('sleep-minutes'),
+      controller: _field,
+      autofocus: true,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(
+        labelText: 'Minuti',
+        helperText: 'Da 1 a 720',
+        errorText: _value == null ? 'Scrivi un numero da 1 a 720' : null,
+      ),
+      onChanged: (_) => setState(() {}),
+      onSubmitted: (_) {
+        if (_value != null) Navigator.pop(context, _value);
+      },
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Annulla'),
+      ),
+      FilledButton(
+        onPressed: _value == null ? null : () => Navigator.pop(context, _value),
+        child: const Text('Avvia'),
+      ),
+    ],
+  );
 }
 
 class _VolumeButton extends StatelessWidget {
