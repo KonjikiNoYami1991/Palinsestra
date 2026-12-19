@@ -224,6 +224,14 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando
 - [ ] Scorciatoie da tastiera e telecomando configurabili; screenshot
 - [ ] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`)
+- [ ] **Contenuti protetti da DRM, solo in modo legittimo** (richiesta utente: "non per aggirare"): riprodurli
+      quando il servizio fornisce una licenza valida, con i componenti ufficiali previsti (es. Widevine tramite il
+      sistema operativo/la piattaforma, ClearKey dichiarato dalla playlist con `#KODIPROP`/`license_key`). **Mai**
+      aggirare, rimuovere o decifrare protezioni senza licenza, né chiavi ottenute illecitamente; niente
+      registrazione di flussi protetti se la licenza non lo consente. Da verificare prima di scrivere codice
+      (incerto): libmpv/FFmpeg gestiscono ClearKey ma non Widevine; Widevine è disponibile in modo nativo su
+      Android (MediaDrm/ExoPlayer) e su desktop richiede accordi di licenza con Google, quindi forse solo su
+      alcune piattaforme. Aggiornare poi README (ita/eng) e la declinazione di responsabilità
 
 ## Accelerazione hardware automatica
 - [ ] Rilevamento automatico del decoder hardware disponibile (mpv `hwdec=auto-safe`):
