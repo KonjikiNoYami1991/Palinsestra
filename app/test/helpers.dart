@@ -2,9 +2,11 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:epg_core/epg_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:palinsestra/src/backend.dart';
 import 'package:palinsestra/src/playback.dart';
@@ -90,4 +92,49 @@ testBackend() async {
     credentials: MemoryCredentialVault(),
   );
   return (backend: backend, dir: dir, playlistFile: file);
+}
+
+/// Importazione da eseguire nell'isolate (closure creata qui, così non
+/// cattura il contesto del test).
+Future<EpgImportStats> Function(AppServices) importXmltv(String xml) =>
+    (s) => s.epg.import(
+      'prova',
+      const XmltvReader().read(Stream.value(utf8.encode(xml))),
+    );
+
+/// XMLTV minimo: (canale, inizio, titolo); ogni programma finisce dove
+/// inizia il successivo.
+String xmltv(List<(String, DateTime, String)> items) {
+  String t(DateTime d) {
+    final u = d.toUtc();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${u.year}${two(u.month)}${two(u.day)}'
+        '${two(u.hour)}${two(u.minute)}${two(u.second)} +0000';
+  }
+
+  final b = StringBuffer('<tv>');
+  for (var i = 0; i < items.length; i++) {
+    final (ch, start, title) = items[i];
+    final stop = i + 1 < items.length
+        ? items[i + 1].$2
+        : start.add(const Duration(hours: 1));
+    b.write(
+      '<programme channel="$ch" start="${t(start)}" stop="${t(stop)}">'
+      '<title>$title</title></programme>',
+    );
+  }
+  return (b..write('</tv>')).toString();
+}
+
+/// Attende la prossima notifica di [c].
+Future<void> untilNotified(Listenable c) {
+  final done = Completer<void>();
+  void listener() {
+    if (!done.isCompleted) done.complete();
+  }
+
+  c.addListener(listener);
+  return done.future
+      .timeout(const Duration(seconds: 5))
+      .whenComplete(() => c.removeListener(listener));
 }

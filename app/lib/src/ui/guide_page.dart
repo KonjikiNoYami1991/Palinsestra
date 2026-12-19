@@ -1,0 +1,603 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:epg_core/epg_core.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../library_controller.dart';
+import '../playback.dart';
+import 'home_page.dart' show ChannelLogo;
+
+/// Apre la guida a griglia sui canali della vista attuale (gruppo, lista
+/// di preferiti o ricerca).
+Future<void> showGuide(
+  BuildContext context, {
+  required LibraryController library,
+  required PlaybackController playback,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => GuidePage(library: library, playback: playback),
+  ),
+);
+
+/// Guida EPG a griglia: un canale per riga, il tempo in orizzontale.
+///
+/// Si scorre in verticale come una lista e in orizzontale con trascinamento,
+/// Maiusc+rotella, trackpad, frecce ←/→ o i pulsanti; `Inizio` torna ad
+/// adesso, `Esc` o `G` chiudono. Clic su un programma: dettagli e "Guarda";
+/// clic sul canale: lo sintonizza.
+class GuidePage extends StatefulWidget {
+  const GuidePage({
+    super.key,
+    required this.library,
+    required this.playback,
+    this.clock = DateTime.now,
+  });
+
+  final LibraryController library;
+  final PlaybackController playback;
+  final DateTime Function() clock;
+
+  /// Scala del tempo: pixel per minuto.
+  static const pxPerMinute = 5.0;
+  static const rowHeight = 56.0;
+  static const channelWidth = 210.0;
+
+  /// Quanto si può tornare indietro e andare avanti rispetto ad adesso.
+  static const past = Duration(hours: 6);
+  static const future = Duration(days: 7);
+
+  @override
+  State<GuidePage> createState() => _GuidePageState();
+}
+
+class _GuidePageState extends State<GuidePage> {
+  late final DateTime _origin;
+  late double _offset;
+  double _gridWidth = 0;
+  Timer? _tick;
+  late final ScrollController _vertical;
+
+  LibraryController get lib => widget.library;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = widget.clock();
+    _origin = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+    ).subtract(GuidePage.past);
+    _offset = _x(now.subtract(const Duration(minutes: 30)));
+    final playing = widget.playback.channel?.key;
+    final index = playing == null
+        ? -1
+        : lib.visibleChannels.indexWhere((c) => c.key == playing);
+    _vertical = ScrollController(
+      initialScrollOffset: math.max(0, (index - 2) * GuidePage.rowHeight),
+    );
+    // La linea di "adesso" si sposta da sola.
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _vertical.dispose();
+    super.dispose();
+  }
+
+  double _x(DateTime t) =>
+      t.difference(_origin).inSeconds / 60 * GuidePage.pxPerMinute;
+
+  DateTime _timeAt(double x) =>
+      _origin.add(Duration(seconds: (x / GuidePage.pxPerMinute * 60).round()));
+
+  double get _maxOffset => math.max(
+    0,
+    (GuidePage.past + GuidePage.future).inMinutes * GuidePage.pxPerMinute -
+        _gridWidth,
+  );
+
+  void _scrollBy(double dx) =>
+      setState(() => _offset = (_offset + dx).clamp(0, _maxOffset));
+
+  void _scrollTime(Duration d) =>
+      _scrollBy(d.inMinutes * GuidePage.pxPerMinute);
+
+  void _goNow() => setState(
+    () =>
+        _offset = _x(widget.clock().subtract(const Duration(minutes: 30)))
+            .clamp(0, _maxOffset),
+  );
+
+  void _onPointerSignal(PointerSignalEvent e) {
+    if (e is! PointerScrollEvent) return;
+    final horizontal =
+        e.scrollDelta.dx.abs() > e.scrollDelta.dy.abs() ||
+        HardwareKeyboard.instance.isShiftPressed;
+    if (!horizontal) return; // la rotella da sola scorre i canali
+    GestureBinding.instance.pointerSignalResolver.register(e, (event) {
+      final s = (event as PointerScrollEvent).scrollDelta;
+      _scrollBy(s.dx.abs() > s.dy.abs() ? s.dx : s.dy);
+    });
+  }
+
+  void _watch(ChannelNode channel) {
+    widget.playback.play(channel);
+    Navigator.of(context).maybePop();
+  }
+
+  String get _title {
+    if (lib.favoriteListId case final id?) {
+      final list = lib.favoriteLists.where((l) => l.id == id).firstOrNull;
+      return list?.name ?? 'Preferiti';
+    }
+    final path = lib.groupPath;
+    final base = path.isEmpty ? 'Tutti i canali' : path.join(' › ');
+    return lib.query.isEmpty ? base : '$base · "${lib.query}"';
+  }
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+          _scrollTime(const Duration(minutes: -30)),
+      const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+          _scrollTime(const Duration(minutes: 30)),
+      const SingleActivator(LogicalKeyboardKey.home): _goNow,
+      const SingleActivator(LogicalKeyboardKey.escape): () =>
+          Navigator.of(context).maybePop(),
+      const SingleActivator(LogicalKeyboardKey.keyG): () =>
+          Navigator.of(context).maybePop(),
+    },
+    child: Focus(
+      autofocus: true,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('Guida · $_title', overflow: TextOverflow.ellipsis),
+          actions: [
+            IconButton(
+              tooltip: 'Indietro di 2 ore',
+              onPressed: () => _scrollTime(const Duration(hours: -2)),
+              icon: const Icon(Icons.chevron_left),
+            ),
+            TextButton(onPressed: _goNow, child: const Text('Adesso')),
+            IconButton(
+              tooltip: 'Avanti di 2 ore',
+              onPressed: () => _scrollTime(const Duration(hours: 2)),
+              icon: const Icon(Icons.chevron_right),
+            ),
+            IconButton(
+              tooltip: 'Giorno dopo',
+              onPressed: () => _scrollTime(const Duration(days: 1)),
+              icon: const Icon(Icons.keyboard_double_arrow_right),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: LayoutBuilder(
+          builder: (context, box) {
+            _gridWidth = math.max(0, box.maxWidth - GuidePage.channelWidth);
+            _offset = _offset.clamp(0, _maxOffset);
+            return ListenableBuilder(
+              listenable: Listenable.merge([lib, lib.guide]),
+              builder: (context, _) => _grid(context),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+
+  Widget _grid(BuildContext context) {
+    final channels = lib.visibleChannels;
+    final from = _timeAt(_offset), to = _timeAt(_offset + _gridWidth);
+    final nowX = _x(widget.clock()) - _offset;
+    return Column(
+      children: [
+        SizedBox(
+          height: 32,
+          child: Row(
+            children: [
+              SizedBox(
+                width: GuidePage.channelWidth,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    formatDay(from),
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: _Ruler(
+                  from: from,
+                  to: to,
+                  x: (t) => _x(t) - _offset,
+                  nowX: nowX,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: channels.isEmpty
+              ? const Center(child: Text('Nessun canale'))
+              : Listener(
+                  onPointerSignal: _onPointerSignal,
+                  onPointerPanZoomUpdate: (e) {
+                    if (e.localPanDelta.dx.abs() > e.localPanDelta.dy.abs()) {
+                      _scrollBy(-e.localPanDelta.dx);
+                    }
+                  },
+                  child: GestureDetector(
+                    onHorizontalDragUpdate: (d) => _scrollBy(-d.delta.dx),
+                    child: ListView.builder(
+                      controller: _vertical,
+                      itemCount: channels.length,
+                      itemExtent: GuidePage.rowHeight,
+                      itemBuilder: (context, i) => _GuideRow(
+                        channel: channels[i],
+                        programmes: _programmesOf(channels[i], from, to),
+                        playing:
+                            channels[i].key == widget.playback.channel?.key,
+                        now: widget.clock(),
+                        x: (t) => _x(t) - _offset,
+                        nowX: nowX,
+                        width: _gridWidth,
+                        onChannel: () => _watch(channels[i]),
+                        onProgramme: (p) => _showProgramme(channels[i], p),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  /// `null` = in arrivo; lista vuota = nessuna guida per il canale.
+  List<EpgProgramme>? _programmesOf(ChannelNode c, DateTime from, DateTime to) {
+    final key = epgKeyOf(c.primary);
+    if (key == null) return const [];
+    return lib.guide.programmes(key, from, to);
+  }
+
+  Future<void> _showProgramme(ChannelNode channel, EpgProgramme p) async {
+    final now = widget.clock();
+    final stop = p.stop;
+    final live = !p.start.isAfter(now) && (stop == null || stop.isAfter(now));
+    final watch = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final t = Theme.of(context).textTheme;
+        final sub = p.subTitles.firstOrNull?.value;
+        final desc = p.descriptions.firstOrNull?.value;
+        final cats = [for (final c in p.categories) c.value];
+        return AlertDialog(
+          title: Text(p.title.isEmpty ? '(senza titolo)' : p.title),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${channel.name} · ${formatDay(p.start)}, '
+                    '${formatSpan(p.start, stop)}',
+                    style: t.bodySmall,
+                  ),
+                  if (sub != null && sub.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(sub, style: t.titleSmall),
+                  ],
+                  if (desc != null && desc.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(desc),
+                  ],
+                  if (cats.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final c in cats)
+                          Chip(
+                            label: Text(c),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Chiudi'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(context, true),
+              icon: const Icon(Icons.play_arrow),
+              label: Text(live ? 'Guarda ora' : 'Guarda il canale'),
+            ),
+          ],
+        );
+      },
+    );
+    if ((watch ?? false) && mounted) _watch(channel);
+  }
+}
+
+/// Riga della guida: canale a sinistra, programmi a destra.
+class _GuideRow extends StatelessWidget {
+  const _GuideRow({
+    required this.channel,
+    required this.programmes,
+    required this.playing,
+    required this.now,
+    required this.x,
+    required this.nowX,
+    required this.width,
+    required this.onChannel,
+    required this.onProgramme,
+  });
+
+  final ChannelNode channel;
+  final List<EpgProgramme>? programmes;
+  final bool playing;
+  final DateTime now;
+  final double Function(DateTime) x;
+  final double nowX;
+  final double width;
+  final VoidCallback onChannel;
+  final void Function(EpgProgramme) onProgramme;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final list = programmes;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: GuidePage.channelWidth,
+            child: Material(
+              color: playing ? scheme.secondaryContainer : Colors.transparent,
+              child: InkWell(
+                onTap: onChannel,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
+                      ChannelLogo(
+                        url: channel.primary.entry.attribute('tvg-logo'),
+                        name: channel.name,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          channel.name,
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: ClipRect(
+              child: Stack(
+                children: [
+                  if (list != null && list.isEmpty)
+                    Positioned.fill(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 12),
+                          child: Text(
+                            'Nessuna guida',
+                            style: TextStyle(color: scheme.outline),
+                          ),
+                        ),
+                      ),
+                    ),
+                  for (final p in list ?? const <EpgProgramme>[])
+                    ..._cell(context, p),
+                  if (nowX >= 0 && nowX <= width)
+                    Positioned(
+                      left: nowX,
+                      top: 0,
+                      bottom: 0,
+                      width: 2,
+                      child: ColoredBox(color: scheme.error),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Iterable<Widget> _cell(BuildContext context, EpgProgramme p) sync* {
+    final stop = p.stop ?? p.start.add(const Duration(minutes: 30));
+    final x0 = x(p.start), x1 = x(stop);
+    if (x1 <= 0 || x0 >= width) return;
+    // Il titolo resta leggibile anche se il programma è iniziato prima del
+    // bordo sinistro.
+    final left = math.max(x0, -1.0);
+    final w = x1 - left;
+    if (w < 2) return;
+    final scheme = Theme.of(context).colorScheme;
+    final live = !p.start.isAfter(now) && stop.isAfter(now);
+    final past = !stop.isAfter(now);
+    final t = Theme.of(context).textTheme;
+    yield Positioned(
+      key: ValueKey(p.start),
+      left: left,
+      width: w,
+      top: 3,
+      bottom: 3,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 2),
+        child: Material(
+          color: live
+              ? scheme.primaryContainer
+              : past
+              ? scheme.surfaceContainerLow
+              : scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(6),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: () => onProgramme(p),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: w < 28
+                  ? const SizedBox.shrink()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          p.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.bodyMedium?.copyWith(
+                            fontWeight: live ? FontWeight.w600 : null,
+                            color: past ? scheme.outline : null,
+                          ),
+                        ),
+                        if (w > 70)
+                          Text(
+                            formatSpan(p.start, p.stop),
+                            maxLines: 1,
+                            style: t.bodySmall?.copyWith(color: scheme.outline),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Righello degli orari (ogni mezz'ora) con la linea di "adesso".
+class _Ruler extends StatelessWidget {
+  const _Ruler({
+    required this.from,
+    required this.to,
+    required this.x,
+    required this.nowX,
+  });
+
+  final DateTime from;
+  final DateTime to;
+  final double Function(DateTime) x;
+  final double nowX;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final local = from.toLocal();
+    var t = DateTime(
+      local.year,
+      local.month,
+      local.day,
+      local.hour,
+      local.minute >= 30 ? 30 : 0,
+    );
+    final ticks = <DateTime>[];
+    while (t.isBefore(to)) {
+      ticks.add(t);
+      t = t.add(const Duration(minutes: 30));
+    }
+    return ClipRect(
+      child: Stack(
+        children: [
+          for (final tick in ticks)
+            Positioned(
+              left: x(tick),
+              top: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.only(left: 4),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: scheme.outlineVariant),
+                  ),
+                ),
+                alignment: Alignment.centerLeft,
+                child: Text(formatTime(tick)),
+              ),
+            ),
+          if (nowX >= 0)
+            Positioned(
+              left: nowX,
+              top: 0,
+              bottom: 0,
+              width: 2,
+              child: ColoredBox(color: scheme.error),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+/// "20:30" (ora locale).
+String formatTime(DateTime t) {
+  final l = t.toLocal();
+  return '${_two(l.hour)}:${_two(l.minute)}';
+}
+
+/// "20:30–21:00" (o solo l'inizio se la fine manca).
+String formatSpan(DateTime start, DateTime? stop) => stop == null
+    ? formatTime(start)
+    : '${formatTime(start)}–${formatTime(stop)}';
+
+const _days = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'];
+const _months = [
+  'gen',
+  'feb',
+  'mar',
+  'apr',
+  'mag',
+  'giu',
+  'lug',
+  'ago',
+  'set',
+  'ott',
+  'nov',
+  'dic',
+];
+
+/// "ven 19 dic" (ora locale).
+String formatDay(DateTime t) {
+  final l = t.toLocal();
+  return '${_days[l.weekday - 1]} ${l.day} ${_months[l.month - 1]}';
+}

@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/guide_data.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/ui/app.dart';
+
+import 'helpers.dart';
+
+void main() {
+  test('GuideData: blocchi, programmi a cavallo, canali senza guida', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    // Un programma a cavallo del confine tra due blocchi di 6 ore.
+    final edge = DateTime.fromMillisecondsSinceEpoch(
+      (DateTime.now().millisecondsSinceEpoch ~/
+                  GuideData.blockSize.inMilliseconds +
+              1) *
+          GuideData.blockSize.inMilliseconds,
+      isUtc: true,
+    );
+    await t.backend.run(
+      importXmltv(
+        xmltv([
+          ('uno.it', edge.subtract(const Duration(hours: 1)), 'Prima'),
+          ('uno.it', edge.subtract(const Duration(minutes: 30)), 'Cavallo'),
+          ('uno.it', edge.add(const Duration(minutes: 30)), 'Dopo'),
+        ]),
+      ),
+    );
+    final g = GuideData(t.backend);
+    addTearDown(g.dispose);
+    const uno = (tvgId: 'uno.it', shift: Duration.zero);
+    const nessuno = (tvgId: 'nessuno', shift: Duration.zero);
+    final from = edge.subtract(const Duration(hours: 2));
+    final to = edge.add(const Duration(hours: 2));
+
+    expect(g.programmes(uno, from, to), isNull, reason: 'in arrivo');
+    expect(g.programmes(nessuno, from, to), isNull);
+    await untilNotified(g);
+    expect(g.programmes(uno, from, to)!.map((p) => p.title), [
+      'Prima',
+      'Cavallo', // una volta sola, anche se è in due blocchi
+      'Dopo',
+    ]);
+    expect(g.programmes(nessuno, from, to), isEmpty);
+
+    g.clear();
+    expect(g.programmes(uno, from, to), isNull, reason: 'guida cambiata');
+  });
+
+  testWidgets('guida a griglia: apertura, dettagli, "Guarda ora"', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final t = (await tester.runAsync(testBackend))!;
+    final now = DateTime.now().toUtc();
+    await tester.runAsync(
+      () => t.backend.run(
+        importXmltv(
+          xmltv([
+            (
+              'due.it',
+              now.subtract(const Duration(minutes: 20)),
+              'Telegiornale',
+            ),
+            ('due.it', now.add(const Duration(minutes: 40)), 'Documentario'),
+          ]),
+        ),
+      ),
+    );
+    final lib = LibraryController(t.backend);
+    final engine = FakeEngine();
+    final playback = PlaybackController(engine);
+    await tester.pumpWidget(
+      PalinsestraApp(
+        library: lib,
+        playback: playback,
+        video: (_) => const ColoredBox(color: Color(0xFF000000)),
+      ),
+    );
+    await tester.runAsync(
+      () => lib.addSource(name: 'Prova', location: t.playlistFile.path),
+    );
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+    await settle(tester);
+    expect(find.text('Guida · Tutti i canali'), findsOneWidget);
+    expect(find.text('Adesso'), findsOneWidget);
+    // I programmi arrivano dall'isolate.
+    for (
+      var i = 0;
+      i < 50 && find.text('Telegiornale').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(find.text('Telegiornale'), findsOneWidget);
+    expect(find.text('Documentario'), findsOneWidget);
+    expect(
+      find.text('Nessuna guida'),
+      findsWidgets,
+      reason: 'canali senza tvg-id',
+    );
+
+    await tester.tap(find.text('Telegiornale'));
+    await settle(tester);
+    expect(find.text('Guarda ora'), findsOneWidget);
+    await tester.tap(find.text('Guarda ora'));
+    await settle(tester);
+    expect(engine.opened.last, 'http://flussi.example/due');
+    expect(find.text('Adesso'), findsNothing, reason: 'guida chiusa');
+
+    // Esc chiude la guida.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+    await settle(tester);
+    expect(find.text('Adesso'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.text('Adesso'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    playback.dispose();
+    lib.dispose();
+    await tester.runAsync(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+  });
+}
+
+/// Come `pumpAndSettle`, ma a tempo: la rotellina del player (canale in
+/// apertura) non si ferma mai.
+Future<void> settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}

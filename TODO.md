@@ -73,6 +73,22 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
       _Modello, archivio SQLite (`LibraryStore`) e lettura (`PlaylistLoader`) in `packages/library_core`;
       manca l'interfaccia._
+- [ ] **Importazione parziale**: alla prima importazione (e a richiesta dopo) scegliere quali gruppi e/o canali
+      della playlist tenere, con anteprima ad albero e conteggi. La scelta è una regola salvata (inclusi/esclusi),
+      non una copia: agli aggiornamenti si riapplica; i gruppi nuovi comparsi dopo si possono includere o escludere
+      in automatico (impostazione per sorgente) e vengono segnalati
+- [ ] **Doppioni in importazione**: aggiungendo una playlist simile a una già presente (es. stessa lista con pochi
+      canali in più) mostrare un riepilogo: canali nuovi, canali già presenti (stesso `tvg-id` o nome normalizzato +
+      URL uguale), canali solo simili. Per ciascun gruppo/canale: importa, salta i già presenti, oppure tieni come
+      variante aggiuntiva dello stesso canale (utile come riserva per il failover)
+- [ ] **Doppioni già importati**: pagina "Pulizia doppioni" che trova canali ripetuti fra sorgenti e gruppi
+      (stesso URL; stesso `tvg-id`; nome normalizzato uguale, quest'ultimo solo come proposta) e permette di
+      nasconderne uno, unirli come varianti o lasciarli separati, con anteprima e annullamento.
+      **Regola tassativa**: mai unire in automatico canali solo simili per nome; l'unione richiede `tvg-id`
+      uguale o conferma dell'utente (come per il failover). Le scelte sono regole salvate e sopravvivono
+      agli aggiornamenti delle playlist
+- [ ] Oggi le varianti si uniscono solo **dentro lo stesso gruppo**: valutare un'unione opzionale tra gruppi e
+      sorgenti diverse (stesso `tvg-id`), sempre visibile e reversibile
 
 ## Lista canali "furba" (albero)
 - [x] Niente doppioni in fila: le varianti dello stesso canale (stesso `tvg-id`, o nome normalizzato
@@ -322,7 +338,14 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API) (impostato `hwdec=auto-safe`; da verificare sui tre sistemi)
 - [x] Preferiti e ordine dei canali nell'interfaccia (vedi "Preferiti" e "Ordinamento")
 - [ ] Playlist manager (vedi "Sorgenti playlist") (oggi: aggiungi, aggiorna, elimina, stato/errori)
-- [ ] Guida EPG a griglia
+- [x] Guida EPG a griglia (`app/lib/src/ui/guide_page.dart`, tasto `G` o pulsante): canali della vista attuale
+      (gruppo, preferiti o ricerca), tempo in orizzontale (da 6 ore fa a 7 giorni avanti), linea di "adesso",
+      scorrimento con trascinamento, Maiusc+rotella, trackpad, frecce, "Adesso"/±2 ore/giorno dopo; clic su un
+      programma = dettagli e "Guarda", clic sul canale = sintonizza. Dati a blocchi di 6 ore dall'isolate
+      (`GuideData`), una richiesta per blocco con tutti i canali visibili
+- [ ] Guida: video in un riquadro mentre si sfoglia (vedi "Guida con anteprima"), salto a data/ora,
+      promemoria e registrazione dal programma, navigazione completa da tastiera/telecomando tra le celle
+- [ ] Guida: provarla a mano con una guida vera e molti canali (fluidità dello scorrimento)
 - [ ] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
 
 ## Desktop: Windows, macOS, Linux

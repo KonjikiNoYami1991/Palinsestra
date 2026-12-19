@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
 import 'backend.dart';
+import 'guide_data.dart';
 import 'keychain_vault.dart';
 
 /// Stato della libreria per l'interfaccia: sorgenti, albero dei canali,
@@ -22,6 +23,7 @@ class LibraryController extends ChangeNotifier {
     _epgSub = backend.epgEvents.listen((e) {
       if (e.guideChanged) {
         _guide.clear();
+        guide.clear();
         notifyListeners();
       }
     });
@@ -31,6 +33,9 @@ class LibraryController extends ChangeNotifier {
 
   final Backend backend;
   final DateTime Function() _now;
+
+  /// Programmi per la guida a griglia (cache a blocchi).
+  late final guide = GuideData(backend);
   late final StreamSubscription<LibraryUpdate> _sub;
   late final StreamSubscription<EpgRefreshEvent> _epgSub;
 
@@ -310,13 +315,8 @@ class LibraryController extends ChangeNotifier {
   /// e, se serve, lo chiede all'isolate: all'arrivo l'interfaccia si
   /// ridisegna.
   NowNext? nowNext(ChannelVariant v) {
-    final id = v.tvgId;
-    if (id == null || id.isEmpty) return null;
-    final shift = double.tryParse(v.entry.attribute('tvg-shift') ?? '');
-    final key = (
-      tvgId: id,
-      shift: Duration(minutes: ((shift ?? 0) * 60).round()),
-    );
+    final key = epgKeyOf(v);
+    if (key == null) return null;
     final cached = _guide[key];
     if (cached == null || !_now().isBefore(cached.until)) {
       if (_wanted.add(key) && !_fetching) scheduleMicrotask(_fetchGuide);
@@ -415,7 +415,17 @@ class LibraryController extends ChangeNotifier {
     _disposed = true;
     _sub.cancel();
     _epgSub.cancel();
+    guide.dispose();
     _keychain?.problem.removeListener(notifyListeners);
     super.dispose();
   }
+}
+
+/// Chiave EPG di una variante: `tvg-id` e spostamento `tvg-shift` (ore,
+/// anche frazionarie). `null` senza `tvg-id`.
+NowNextKey? epgKeyOf(ChannelVariant v) {
+  final id = v.tvgId;
+  if (id == null || id.isEmpty) return null;
+  final shift = double.tryParse(v.entry.attribute('tvg-shift') ?? '');
+  return (tvgId: id, shift: Duration(minutes: ((shift ?? 0) * 60).round()));
 }

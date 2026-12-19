@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import '../playback.dart';
 import 'about.dart';
+import 'guide_page.dart';
 import '../window.dart';
 import 'player_pane.dart';
 import 'sources_dialog.dart';
@@ -18,7 +19,8 @@ import 'sources_dialog.dart';
 /// video), `Esc` = esci dallo schermo intero,
 /// `PagSu`/`PagGiù` = canale precedente/successivo nell'elenco,
 /// `Ctrl+D` = canale in visione nei/fuori dai preferiti,
-/// `Ctrl+1`…`Ctrl+9` = lista di preferiti, `Ctrl+0` = tutti i canali.
+/// `Ctrl+1`…`Ctrl+9` = lista di preferiti, `Ctrl+0` = tutti i canali,
+/// `G` = guida a griglia.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -88,6 +90,8 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
+      const SingleActivator(LogicalKeyboardKey.keyG): () =>
+          showGuide(context, library: lib, playback: player),
       const SingleActivator(LogicalKeyboardKey.keyD, control: true):
           _toggleCurrentFavorite,
       const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
@@ -294,6 +298,12 @@ class _ChannelPanel extends StatelessWidget {
                   onPressed: () => library.setReordering(!library.reordering),
                   icon: const Icon(Icons.swap_vert),
                 ),
+              IconButton(
+                tooltip: 'Guida (G)',
+                onPressed: () =>
+                    showGuide(context, library: library, playback: playback),
+                icon: const Icon(Icons.calendar_view_week),
+              ),
               IconButton(
                 tooltip: 'Aggiorna playlist',
                 onPressed: library.loading ? null : library.refreshNow,
