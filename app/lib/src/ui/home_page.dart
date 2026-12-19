@@ -407,6 +407,24 @@ class _HomePageState extends State<HomePage> {
       child: Focus(
         autofocus: true,
         child: Scaffold(
+          key: _scaffold,
+          // Finestra stretta (telefono, mezzo schermo): i gruppi stanno in
+          // un cassetto che si apre dal pulsante della lista canali.
+          drawer: _wide(context) || _fullscreen
+              ? null
+              : Drawer(
+                  child: SafeArea(
+                    child: Builder(
+                      builder: (context) => ListenableBuilder(
+                        listenable: lib,
+                        builder: (context, _) => _GroupPanel(
+                          library: lib,
+                          onPicked: () => Navigator.of(context).maybePop(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
           body: ListenableBuilder(
             listenable: Listenable.merge([lib, player, widget.settings]),
             builder: (context, _) {
@@ -458,7 +476,45 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  Widget _mainLayout(Widget pane) => Row(
+  final _scaffold = GlobalKey<ScaffoldState>();
+
+  /// Tre colonne (gruppi, canali, video) solo se c'è spazio.
+  static bool _wide(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= 1000;
+
+  Widget _mainLayout(Widget pane) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width >= 1000) return _threeColumns(pane);
+    final channels = _ChannelPanel(
+      library: lib,
+      playback: player,
+      settings: widget.settings,
+      parental: parental,
+      reminders: widget.reminders,
+      onGuide: _openGuide,
+      onOpenGroups: () => _scaffold.currentState?.openDrawer(),
+    );
+    // Media larghezza: canali e video affiancati; telefono: video sopra
+    // (16:9) e canali sotto.
+    if (width >= 700) {
+      return Row(
+        children: [
+          SizedBox(width: 340, child: channels),
+          const VerticalDivider(width: 1),
+          Expanded(child: pane),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        AspectRatio(aspectRatio: 16 / 9, child: pane),
+        const Divider(height: 1),
+        Expanded(child: channels),
+      ],
+    );
+  }
+
+  Widget _threeColumns(Widget pane) => Row(
     children: [
       SizedBox(width: 230, child: _GroupPanel(library: lib)),
       const VerticalDivider(width: 1),
@@ -744,9 +800,12 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _GroupPanel extends StatelessWidget {
-  const _GroupPanel({required this.library});
+  const _GroupPanel({required this.library, this.onPicked});
 
   final LibraryController library;
+
+  /// Dopo la scelta di un gruppo o di una lista (chiude il cassetto).
+  final VoidCallback? onPicked;
 
   @override
   Widget build(BuildContext context) {
@@ -761,7 +820,10 @@ class _GroupPanel extends StatelessWidget {
         selected: key == selected,
         title: Text(g.name, overflow: TextOverflow.ellipsis),
         trailing: Text('${g.allChannels.length}'),
-        onTap: () => library.selectGroup(g.path),
+        onTap: () {
+          library.selectGroup(g.path);
+          onPicked?.call();
+        },
       );
       final subs = library.subgroups(g);
       if (subs.isEmpty) return item;
@@ -778,7 +840,10 @@ class _GroupPanel extends StatelessWidget {
           leading: const Icon(Icons.apps),
           title: const Text('Tutti i canali'),
           selected: favoriteSelected == null && library.groupPath.isEmpty,
-          onTap: () => library.selectGroup(const []),
+          onTap: () {
+            library.selectGroup(const []);
+            onPicked?.call();
+          },
         ),
         const Divider(height: 1),
         ListTile(
@@ -805,7 +870,10 @@ class _GroupPanel extends StatelessWidget {
             leading: const Icon(Icons.star, size: 20),
             title: Text(l.name, overflow: TextOverflow.ellipsis),
             selected: favoriteSelected == l.id,
-            onTap: () => library.selectFavorites(l.id),
+            onTap: () {
+              library.selectFavorites(l.id);
+              onPicked?.call();
+            },
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -829,7 +897,11 @@ class _ChannelPanel extends StatelessWidget {
     required this.parental,
     required this.reminders,
     required this.onGuide,
+    this.onOpenGroups,
   });
+
+  /// Apre il cassetto dei gruppi (solo nelle finestre strette).
+  final VoidCallback? onOpenGroups;
 
   final LibraryController library;
   final PlaybackController playback;
@@ -890,6 +962,13 @@ class _ChannelPanel extends StatelessWidget {
             builder: (context, constraints) {
               final search = _SearchField(library: library, settings: settings);
               final buttons = <Widget>[
+                if (onOpenGroups case final open?)
+                  IconButton(
+                    key: const Key('open-groups'),
+                    tooltip: 'Gruppi e preferiti',
+                    onPressed: open,
+                    icon: const Icon(Icons.menu),
+                  ),
                 _SortMenu(library: library),
                 _FilterMenu(library: library),
                 if (library.canReorder)
