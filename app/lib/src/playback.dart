@@ -95,8 +95,16 @@ class PlaybackController extends ChangeNotifier {
   /// si guarda ancora quella scelta all'inizio).
   DateTime? get failoverAt => _failoverAt;
 
+  /// Controllo prima di guardare un canale (es. PIN del controllo
+  /// parentale): `false` = non si guarda e resta quello di prima.
+  Future<bool> Function(ChannelNode channel)? gate;
+
   /// Guarda [channel], dalla variante preferita (o da [variant]).
   Future<void> play(ChannelNode channel, {ChannelVariant? variant}) async {
+    final check = gate;
+    if (check != null && _channel?.key != channel.key) {
+      if (!await check(channel)) return;
+    }
     _cancelRetry();
     _channel = channel;
     _tried.clear();

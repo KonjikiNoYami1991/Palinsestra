@@ -58,6 +58,8 @@ class LibraryController extends ChangeNotifier {
   int? _favoriteList;
   bool _reordering = false;
   ChannelSort _sort = ChannelSort.playlist;
+  bool Function(ChannelNode, ChannelLibrary)? _hideChannel;
+  bool Function(GroupNode)? _hideGroup;
   var _applied = 0;
   List<PlaylistSource> _sources = const [];
   Map<String, SourceStatus> _statuses = const {};
@@ -135,8 +137,37 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Gruppi di primo livello.
-  List<GroupNode> get topGroups => _library?.root.groups ?? const [];
+  /// Gruppi di primo livello (senza quelli nascosti, vedi
+  /// [setVisibilityFilter]).
+  List<GroupNode> get topGroups => subgroups(_library?.root);
+
+  /// Sottogruppi visibili di [g].
+  List<GroupNode> subgroups(GroupNode? g) {
+    final hide = _hideGroup;
+    final all = g?.groups ?? const <GroupNode>[];
+    return hide == null
+        ? all
+        : [
+            for (final s in all)
+              if (!hide(s)) s,
+          ];
+  }
+
+  /// Nasconde canali e gruppi ovunque (lista, ricerca, guida, numeri,
+  /// zapping): serve al controllo parentale. `null` toglie il filtro.
+  void setVisibilityFilter({
+    bool Function(ChannelNode, ChannelLibrary)? channel,
+    bool Function(GroupNode)? group,
+  }) {
+    _hideChannel = channel;
+    _hideGroup = group;
+    notifyListeners();
+  }
+
+  Iterable<ChannelNode> _shown(Iterable<ChannelNode> all) {
+    final hide = _hideChannel, lib = _library;
+    return hide == null || lib == null ? all : all.where((c) => !hide(c, lib));
+  }
 
   /// Canali da mostrare: del gruppo selezionato (con i sottogruppi) e, se
   /// c'è una ricerca, solo quelli il cui nome la contiene.
@@ -145,10 +176,10 @@ class LibraryController extends ChangeNotifier {
     if (lib == null) return const [];
     final Iterable<ChannelNode> all;
     if (_favoriteList case final id?) {
-      all = favoritesOf(id);
+      all = _shown(favoritesOf(id));
     } else {
       final group = _groupPath.isEmpty ? lib.root : lib.group(_groupPath);
-      all = group?.allChannels ?? const <ChannelNode>[];
+      all = _shown(group?.allChannels ?? const <ChannelNode>[]);
     }
     if (_query.isEmpty) {
       return sortChannels(all, _sort, normalizer: lib.normalizer);
@@ -174,7 +205,7 @@ class LibraryController extends ChangeNotifier {
     final lib = _library;
     if (lib == null || n <= 0) return null;
     final visible = visibleChannels;
-    for (final list in [visible, lib.root.allChannels]) {
+    for (final list in [visible, _shown(lib.root.allChannels)]) {
       for (final c in list) {
         if (channelNumber(c) == n) return c;
       }

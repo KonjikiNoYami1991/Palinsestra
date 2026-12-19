@@ -16,6 +16,7 @@ import 'src/backend.dart';
 import 'src/keychain_vault.dart';
 import 'src/library_controller.dart';
 import 'src/media_kit_engine.dart';
+import 'src/parental.dart';
 import 'src/playback.dart';
 import 'src/services.dart';
 import 'src/settings.dart';
@@ -34,9 +35,9 @@ Future<void> main() async {
   final library = LibraryController(backend);
   final playback = PlaybackController(engine);
   // Preferenze dell'interfaccia nella cartella dei dati (stessa del backend).
-  final settings = await AppSettings.load(
-    File('${DataDir.resolve().root}${Platform.pathSeparator}settings.json'),
-  );
+  final root = '${DataDir.resolve().root}${Platform.pathSeparator}';
+  final settings = await AppSettings.load(File('${root}settings.json'));
+  final parental = await ParentalControl.load(File('${root}parental.json'));
   // "Chiudi l'app" del timer: stessa uscita ordinata della finestra.
   playback.sleepTimer.onCloseApp = () async {
     await ServicesBinding.instance.exitApplication(AppExitType.cancelable);
@@ -51,6 +52,7 @@ Future<void> main() async {
       ),
       window: const NativeWindow(),
       settings: settings,
+      parental: parental,
     ),
   );
   unawaited(library.start());
@@ -58,6 +60,7 @@ Future<void> main() async {
   AppLifecycleListener(
     onExitRequested: () async {
       await settings.flush();
+      await parental.flush();
       await engine.dispose();
       library.dispose();
       await backend.close();
