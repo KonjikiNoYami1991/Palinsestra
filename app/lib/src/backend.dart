@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:io';
 
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
@@ -512,15 +513,24 @@ final class Backend {
   /// Modifica una figlia con [op] (registrata per annulla/ripeti come
   /// [label]). Se [op] fallisce non cambia nulla e l'errore torna qui.
   /// Restituisce `null` se la modifica non ha cambiato niente.
+  ///
+  /// Prima della modifica si salva una versione nell'archivio: sempre con
+  /// [version], altrimenti se l'ultima ha più di dieci minuti.
   Future<LibraryUpdate?> editDerived(
     String id,
     String label,
-    void Function(DerivedState state) op,
-  ) async {
+    void Function(DerivedState state) op, {
+    bool version = false,
+  }) async {
     final changed = await _call<bool>((w) {
       final lib = w.services.library;
       final st = lib.derivedState(id);
       if (st == null) throw StateError('Playlist derivata sparita');
+      lib.saveDerivedVersion(
+        id,
+        'Prima di: $label',
+        minGap: version ? Duration.zero : const Duration(minutes: 10),
+      );
       final h = w.history(id)..record(st, label);
       try {
         op(st);
@@ -534,6 +544,84 @@ final class Backend {
     });
     return changed ? _update((w) => w.refreshDue()) : null;
   }
+
+  /// Testo della figlia (vista grezza).
+  Future<String?> derivedText(String id) =>
+      _call((w) => w.services.library.derivedState(id)?.rawText);
+
+  /// Versioni salvate di una figlia, dalla più recente.
+  Future<List<DerivedVersion>> derivedVersions(String id) =>
+      _call((w) => w.services.library.derivedVersions(id));
+
+  /// Salva subito una versione (falso se uguale all'ultima).
+  Future<bool> saveDerivedVersion(String id, String label) =>
+      _call((w) => w.services.library.saveDerivedVersion(id, label));
+
+  /// Torna alla versione [versionId]: prima salva quella attuale, e il
+  /// ripristino si può annullare come ogni modifica.
+  Future<LibraryUpdate> restoreVersion(String id, int versionId) =>
+      _update((w) {
+        final lib = w.services.library;
+        final st = lib.derivedState(id);
+        final old = lib.derivedVersionState(versionId);
+        if (st == null || old == null) return w.refreshDue();
+        lib.saveDerivedVersion(id, 'Prima del ripristino');
+        w.history(id).record(st, 'Ripristina una versione');
+        lib.saveDerivedState(old);
+        return w.refreshDue();
+      });
+
+  /// Proposte di `tvg-id` dalla guida per le voci di una figlia.
+  Future<List<TvgSuggestion>> tvgSuggestions(String id) => _call((w) {
+    final st = w.services.library.derivedState(id);
+    if (st == null) return const <TvgSuggestion>[];
+    return suggestTvgIds(editorRows(st), [
+      for (final c in w.services.epg.channels())
+        (id: c.id, names: [for (final n in c.displayNames) n.value]),
+    ], normalizer: w.services.library.loadRules().normalizer);
+  });
+
+  /// Testo da esportare (senza credenziali, salvo [withCredentials]).
+  Future<String?> exportDerived(String id, {bool withCredentials = false}) =>
+      _call((w) {
+        final st = w.services.library.derivedState(id);
+        return st == null
+            ? null
+            : exportText(st.document, withCredentials: withCredentials);
+      });
+
+  /// Scrive l'esportazione in [path] o, senza, nella cartella
+  /// "esportazioni" dei dati; restituisce il percorso scritto.
+  Future<String?> exportDerivedFile(
+    String id, {
+    bool withCredentials = false,
+    String? path,
+  }) => _call((w) {
+    final lib = w.services.library;
+    final st = lib.derivedState(id);
+    if (st == null) return null;
+    var target = path;
+    if (target == null) {
+      final root = w.services.dataDir?.root;
+      if (root == null) throw StateError('Nessuna cartella dei dati');
+      final name = lib
+          .sources()
+          .firstWhere((s) => s.id == id)
+          .name
+          .replaceAll(RegExp(r'[^\p{L}\p{N} ._+-]', unicode: true), '_')
+          .trim();
+      final dir = Directory('$root${Platform.pathSeparator}esportazioni')
+        ..createSync(recursive: true);
+      target =
+          '${dir.path}${Platform.pathSeparator}'
+          '${name.isEmpty ? 'playlist' : name}.m3u';
+    }
+    File(target).writeAsStringSync(
+      exportText(st.document, withCredentials: withCredentials),
+      flush: true,
+    );
+    return target;
+  });
 
   /// Annulla ([redo] falso) o ripete l'ultima modifica di una figlia.
   Future<LibraryUpdate> undoEdit(String id, {bool redo = false}) =>

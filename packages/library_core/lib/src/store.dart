@@ -68,7 +68,7 @@ final class LibraryStore {
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 10;
+  static const schemaVersion = 11;
 
   final Database _db;
 
@@ -91,6 +91,7 @@ final class LibraryStore {
       if (version < 8) _migrateToV8();
       if (version < 9) _migrateToV9();
       if (version < 10) _migrateToV10();
+      if (version < 11) _migrateToV11();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -294,6 +295,22 @@ final class LibraryStore {
           source_id TEXT NOT NULL,
           PRIMARY KEY (profile_id, source_id)
         );
+        ''');
+  }
+
+  /// v11: versioni salvate delle figlie (si cancellano con la figlia).
+  void _migrateToV11() {
+    _db.execute('''
+        CREATE TABLE derived_version(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          source_id TEXT NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+          at INTEGER NOT NULL,
+          label TEXT NOT NULL,
+          entries INTEGER NOT NULL,
+          doc BLOB NOT NULL,
+          meta TEXT NOT NULL
+        );
+        CREATE INDEX derived_version_source ON derived_version(source_id, id);
         ''');
   }
 
@@ -639,6 +656,98 @@ final class LibraryStore {
         i,
       ]);
     }
+  }
+
+  /// Versioni tenute per ogni figlia (le più vecchie si scartano).
+  static const keptVersions = 30;
+
+  /// Salva lo stato attuale di [id] come versione [label], se è diverso
+  /// dall'ultima e se l'ultima ha più di [minGap] (zero = sempre).
+  /// Restituisce vero se l'ha salvata.
+  bool saveDerivedVersion(
+    String id,
+    String label, {
+    DateTime? now,
+    Duration minGap = Duration.zero,
+  }) {
+    final st = derivedState(id);
+    if (st == null) return false;
+    final at = (now ?? DateTime.now()).toUtc();
+    final bytes = st.document.toBytes();
+    final meta = st.encodeMeta();
+    final last = _db.select(
+      'SELECT at, doc, meta FROM derived_version WHERE source_id = ? '
+      'ORDER BY id DESC LIMIT 1',
+      [id],
+    );
+    if (last.isNotEmpty) {
+      final r = last.first;
+      final lastAt = DateTime.fromMillisecondsSinceEpoch(
+        r['at'] as int,
+        isUtc: true,
+      );
+      if (at.difference(lastAt) < minGap) return false;
+      final doc = r['doc'] as List<int>;
+      if (r['meta'] == meta && _sameBytes(doc, bytes)) return false;
+    }
+    _transaction(() {
+      _db.execute(
+        'INSERT INTO derived_version(source_id, at, label, entries, doc, meta) '
+        'VALUES (?, ?, ?, ?, ?, ?)',
+        [id, at.millisecondsSinceEpoch, label, st.origins.length, bytes, meta],
+      );
+      _db.execute(
+        'DELETE FROM derived_version WHERE source_id = ? AND id NOT IN '
+        '(SELECT id FROM derived_version WHERE source_id = ? '
+        'ORDER BY id DESC LIMIT $keptVersions)',
+        [id, id],
+      );
+    });
+    return true;
+  }
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Versioni salvate di [id], dalla più recente.
+  List<DerivedVersion> derivedVersions(String id) => [
+    for (final r in _db.select(
+      'SELECT id, at, label, entries FROM derived_version '
+      'WHERE source_id = ? ORDER BY id DESC',
+      [id],
+    ))
+      DerivedVersion(
+        id: r['id'] as int,
+        at: DateTime.fromMillisecondsSinceEpoch(r['at'] as int, isUtc: true),
+        label: r['label'] as String,
+        entries: r['entries'] as int,
+      ),
+  ];
+
+  /// Stato della figlia com'era nella versione [versionId] (con le madri e la
+  /// scelta "segue/ferma" di adesso), o `null` se non c'è più.
+  DerivedState? derivedVersionState(int versionId) {
+    final rows = _db.select(
+      'SELECT source_id, doc, meta FROM derived_version WHERE id = ?',
+      [versionId],
+    );
+    if (rows.isEmpty) return null;
+    final r = rows.first;
+    final now = derivedState(r['source_id'] as String);
+    if (now == null) return null;
+    return DerivedState.decode(
+      sourceId: now.sourceId,
+      follow: now.follow,
+      parents: now.parents,
+      bytes: r['doc'] as List<int>,
+      meta: r['meta'] as String,
+      version: now.version,
+    );
   }
 
   /// Riepiloghi di tutte le playlist derivate.

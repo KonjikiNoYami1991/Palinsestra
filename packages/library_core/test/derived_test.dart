@@ -316,6 +316,7 @@ void main() {
         ..execute('''
           DROP TABLE derived_parent;
           DROP TABLE derived;
+          DROP TABLE derived_version;
           CREATE TABLE source_merge(
             source_id TEXT PRIMARY KEY,
             merge_id INTEGER NOT NULL

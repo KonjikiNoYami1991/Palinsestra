@@ -155,6 +155,21 @@ final class PendingEntry {
 }
 
 /// Stato di una playlist derivata.
+/// Una versione salvata di una figlia.
+final class DerivedVersion {
+  const DerivedVersion({
+    required this.id,
+    required this.at,
+    required this.label,
+    required this.entries,
+  });
+
+  final int id;
+  final DateTime at;
+  final String label;
+  final int entries;
+}
+
 final class DerivedState {
   DerivedState({
     required this.sourceId,

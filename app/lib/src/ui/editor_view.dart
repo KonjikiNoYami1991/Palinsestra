@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../backend.dart';
 import '../library_controller.dart';
+import 'editor_tools.dart';
 import 'family_view.dart';
 
 /// Scheda "Editor": tabella dei canali di una playlist figlia, con ricerca,
@@ -181,111 +182,119 @@ class _EditorViewState extends State<EditorView> {
     final groups = {for (final r in rows) ?r.group}.toList()..sort();
     if (_group != null && !groups.contains(_group)) _group = null;
     final names = {for (final s in _lib.sources) s.id: s.name};
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 360),
-                child: TextField(
-                  key: const Key('editor-search'),
-                  controller: _query,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search),
-                    labelText: 'Cerca (nome, gruppo, tvg-id, indirizzo)',
-                    border: const OutlineInputBorder(),
-                    isDense: true,
-                    suffixIcon: _query.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Svuota la ricerca',
-                            icon: const Icon(Icons.clear),
-                            onPressed: () => setState(_query.clear),
-                          ),
+    // Un'unica area che scorre: sul telefono la barra degli strumenti esce
+    // di scena e lascia spazio ai canali.
+    return CustomScrollView(
+      slivers: [
+        for (final w in <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  child: TextField(
+                    key: const Key('editor-search'),
+                    controller: _query,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      labelText: 'Cerca (nome, gruppo, tvg-id, indirizzo)',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                      suffixIcon: _query.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Svuota la ricerca',
+                              icon: const Icon(Icons.clear),
+                              onPressed: () => setState(_query.clear),
+                            ),
+                    ),
                   ),
                 ),
-              ),
-              _UndoButton(
-                key: const Key('editor-undo'),
-                icon: Icons.undo,
-                verb: 'Annulla',
-                label: view.undoLabel,
-                onPressed: () => _undo(),
-              ),
-              _UndoButton(
-                key: const Key('editor-redo'),
-                icon: Icons.redo,
-                verb: 'Ripeti',
-                label: view.redoLabel,
-                onPressed: () => _undo(redo: true),
-              ),
-              FilledButton.icon(
-                key: const Key('editor-add'),
-                onPressed: () => _add(context, rows.length),
-                icon: const Icon(Icons.add),
-                label: const Text('Aggiungi canale'),
-              ),
-              _bulkMenu(context, visible),
-            ],
-          ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              for (final f in _Filter.values)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    key: Key('editor-filter-${f.name}'),
-                    label: Text('${f.label} (${_count(rows, f)})'),
-                    selected: _filter == f,
-                    onSelected: (_) => setState(() => _filter = f),
-                  ),
+                _UndoButton(
+                  key: const Key('editor-undo'),
+                  icon: Icons.undo,
+                  verb: 'Annulla',
+                  label: view.undoLabel,
+                  onPressed: () => _undo(),
                 ),
-              if (groups.isNotEmpty)
-                DropdownButton<String?>(
-                  key: const Key('editor-group'),
-                  value: _group,
-                  hint: const Text('Tutti i gruppi'),
-                  items: [
-                    const DropdownMenuItem(child: Text('Tutti i gruppi')),
-                    for (final g in groups)
-                      DropdownMenuItem(value: g, child: Text(g)),
-                  ],
-                  onChanged: (g) => setState(() => _group = g),
+                _UndoButton(
+                  key: const Key('editor-redo'),
+                  icon: Icons.redo,
+                  verb: 'Ripeti',
+                  label: view.redoLabel,
+                  onPressed: () => _undo(redo: true),
                 ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              '${visible.length} di ${rows.length} canali'
-              '${_selected.isEmpty ? '' : ' · ${_selected.length} scelti'}',
-              style: Theme.of(context).textTheme.bodySmall,
+                FilledButton.icon(
+                  key: const Key('editor-add'),
+                  onPressed: () => _add(context, rows.length),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Aggiungi canale'),
+                ),
+                _bulkMenu(context, visible),
+                EditorToolsMenu(library: _lib, source: widget.source),
+              ],
             ),
           ),
-        ),
-        if (_filter == _Filter.problems) _problemsHeader(context, view),
-        Expanded(
-          child: visible.isEmpty
-              ? const Center(child: Text('Nessun canale con questi filtri.'))
-              : ListView.builder(
-                  itemCount: visible.length,
-                  itemBuilder: (context, i) =>
-                      _row(context, visible[i], rows.length, names),
-                ),
-        ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                for (final f in _Filter.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      key: Key('editor-filter-${f.name}'),
+                      label: Text('${f.label} (${_count(rows, f)})'),
+                      selected: _filter == f,
+                      onSelected: (_) => setState(() => _filter = f),
+                    ),
+                  ),
+                if (groups.isNotEmpty)
+                  DropdownButton<String?>(
+                    key: const Key('editor-group'),
+                    value: _group,
+                    hint: const Text('Tutti i gruppi'),
+                    items: [
+                      const DropdownMenuItem(child: Text('Tutti i gruppi')),
+                      for (final g in groups)
+                        DropdownMenuItem(value: g, child: Text(g)),
+                    ],
+                    onChanged: (g) => setState(() => _group = g),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                '${visible.length} di ${rows.length} canali'
+                '${_selected.isEmpty ? '' : ' · ${_selected.length} scelti'}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ),
+          if (_filter == _Filter.problems) _problemsHeader(context, view),
+        ])
+          SliverToBoxAdapter(child: w),
+        if (visible.isEmpty)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: Text('Nessun canale con questi filtri.')),
+          )
+        else
+          SliverList.builder(
+            itemCount: visible.length,
+            itemBuilder: (context, i) =>
+                _row(context, visible[i], rows.length, names),
+          ),
       ],
     );
   }

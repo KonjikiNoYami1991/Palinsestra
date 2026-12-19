@@ -92,6 +92,15 @@ extension DerivedBulk on DerivedState {
     });
   }
 
+  /// Scrive i `tvg-id` scelti (voce → id della guida).
+  int setTvgIds(Map<int, String> ids) {
+    var n = 0;
+    for (final MapEntry(:key, :value) in ids.entries) {
+      n += _editMany([key], (_) => {'attr:tvg-id': value});
+    }
+    return n;
+  }
+
   /// Header HTTP come `#EXTVLCOPT` (letti anche da Kodi e libmpv): `null`
   /// lascia com'è, vuoto toglie.
   int setHttpHeaders(

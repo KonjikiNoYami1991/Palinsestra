@@ -292,13 +292,38 @@ class LibraryController extends ChangeNotifier {
   Future<bool> editDerived(
     String id,
     String label,
-    void Function(DerivedState state) op,
-  ) async {
-    final u = await backend.editDerived(id, label, op);
+    void Function(DerivedState state) op, {
+    bool version = false,
+  }) async {
+    final u = await backend.editDerived(id, label, op, version: version);
     if (u == null) return false;
     _apply(u);
     await loadFamily();
     return true;
+  }
+
+  Future<String?> derivedText(String id) => backend.derivedText(id);
+  Future<List<DerivedVersion>> derivedVersions(String id) =>
+      backend.derivedVersions(id);
+  Future<bool> saveDerivedVersion(String id, String label) =>
+      backend.saveDerivedVersion(id, label);
+  Future<List<TvgSuggestion>> tvgSuggestions(String id) =>
+      backend.tvgSuggestions(id);
+  Future<String?> exportDerived(String id, {bool withCredentials = false}) =>
+      backend.exportDerived(id, withCredentials: withCredentials);
+  Future<String?> exportDerivedFile(
+    String id, {
+    bool withCredentials = false,
+    String? path,
+  }) => backend.exportDerivedFile(
+    id,
+    withCredentials: withCredentials,
+    path: path,
+  );
+
+  Future<void> restoreVersion(String id, int versionId) async {
+    _apply(await backend.restoreVersion(id, versionId));
+    await loadFamily();
   }
 
   Future<void> undoEdit(String id, {bool redo = false}) async {

@@ -111,8 +111,19 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       canale), righe senza canale; i messaggi tagliano tutto dopo `?` (niente credenziali)
       (`library_core/bulk.dart`). Resta: prova a mano su telefono e TV; correzione automatica dell'ordine delle
       direttive
-- [ ] **Fase 4:** vista grezza sincronizzata, associazione EPG fuzzy con conferma in massa, cronologia delle
-      versioni, esportazione in file (credenziali solo su richiesta)
+- [x] **Fase 4:** menu "Strumenti" dell'Editor (`library_core/raw.dart`, `epg_match.dart`, `editor_tools.dart`):
+      **vista grezza** (testo M3U modificabile a tutto schermo; le voci identiche o con lo stesso stream non
+      ambiguo continuano a seguire la madre, le altre diventano autonome; annullabile); **abbina alla guida**
+      (per nome, anche approssimato con coppie di lettere; mai nomi con numeri diversi; i sicuri già spuntati,
+      conferma in massa; scrive il `tvg-id` nella figlia); **versioni salvate** (archivio v11, tabella
+      `derived_version`: una prima delle modifiche al più ogni 10 minuti, sempre prima del testo a mano e dei
+      ripristini, ultime 30, cancellate con la figlia; "Salva adesso"; ripristino annullabile); **esporta**
+      (senza credenziali di base: utente:password@, parametri tipo `username`/`password`/`token`, percorsi
+      Xtream e header `|Cookie=` diventano `xxx`; "Includi le credenziali" solo a richiesta, con avviso;
+      "Copia il testo" o file: "Salva come…" con `file_selector` su desktop, altrove nella cartella
+      `esportazioni` dei dati). La barra dell'Editor ora scorre via con la lista (più spazio sul telefono).
+      Restano: prova a mano su telefono e TV; esportare anche le playlist originali; "Salva come" su Android/iOS
+      (condivisione)
 
 ## Sorgenti playlist
 - [x] Ingresso da **file locali e/o link remoti**, mescolabili liberamente nella stessa libreria
