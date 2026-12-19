@@ -66,7 +66,7 @@ final class LibraryStore {
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 7;
+  static const schemaVersion = 8;
 
   final Database _db;
 
@@ -86,6 +86,7 @@ final class LibraryStore {
       if (version < 5) _migrateToV5();
       if (version < 6) _migrateToV6();
       if (version < 7) _migrateToV7();
+      if (version < 8) _migrateToV8();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -265,6 +266,16 @@ final class LibraryStore {
         ''');
   }
 
+  /// v8: aggiornamento adattivo (scelta per sorgente e intervallo imparato).
+  void _migrateToV8() {
+    _db.execute('''
+        ALTER TABLE source ADD COLUMN adaptive INTEGER NOT NULL DEFAULT 1;
+        ALTER TABLE source_status ADD COLUMN next_s INTEGER;
+        ALTER TABLE source_status ADD COLUMN unchanged INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE source_status ADD COLUMN fresh_s INTEGER;
+        ''');
+  }
+
   // ---------------------------------------------------------------- sorgenti
 
   /// Aggiunge o aggiorna una sorgente; una nuova va in fondo all'elenco.
@@ -274,7 +285,7 @@ final class LibraryStore {
       _db.execute(
         'INSERT INTO source VALUES (?, '
         '(SELECT coalesce(max(position) + 1, 0) FROM source), '
-        '?, ?, ?, ?, ?, ?, ?)',
+        '?, ?, ?, ?, ?, ?, ?, ?)',
         [
           s.id,
           s.name,
@@ -284,12 +295,14 @@ final class LibraryStore {
           s.priority,
           s.refreshInterval?.inSeconds,
           s.userAgent,
+          s.adaptive ? 1 : 0,
         ],
       );
     } else {
       _db.execute(
         'UPDATE source SET name = ?, kind = ?, location = ?, enabled = ?, '
-        'priority = ?, refresh_s = ?, user_agent = ? WHERE id = ?',
+        'priority = ?, refresh_s = ?, user_agent = ?, adaptive = ? '
+        'WHERE id = ?',
         [
           s.name,
           s.kind.name,
@@ -298,6 +311,7 @@ final class LibraryStore {
           s.priority,
           s.refreshInterval?.inSeconds,
           s.userAgent,
+          s.adaptive ? 1 : 0,
           s.id,
         ],
       );
@@ -319,6 +333,7 @@ final class LibraryStore {
             ? null
             : Duration(seconds: r['refresh_s'] as int),
         userAgent: r['user_agent'] as String?,
+        adaptive: r['adaptive'] != 0,
       ),
   ];
 
@@ -343,6 +358,13 @@ final class LibraryStore {
       entries: row['entries'] as int?,
       error: row['error'] as String?,
       errorAt: t('error_at'),
+      nextInterval: row['next_s'] == null
+          ? null
+          : Duration(seconds: row['next_s'] as int),
+      unchanged: row['unchanged'] as int,
+      serverFresh: row['fresh_s'] == null
+          ? null
+          : Duration(seconds: row['fresh_s'] as int),
     );
   }
 
@@ -351,7 +373,7 @@ final class LibraryStore {
     int? t(DateTime? d) => d?.millisecondsSinceEpoch;
     _db.execute(
       'INSERT OR REPLACE INTO source_status VALUES '
-      '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         id,
         st.fetchedUrl,
@@ -364,6 +386,9 @@ final class LibraryStore {
         st.entries,
         st.error,
         t(st.errorAt),
+        st.nextInterval?.inSeconds,
+        st.unchanged,
+        st.serverFresh?.inSeconds,
       ],
     );
   }

@@ -21,6 +21,7 @@ void main() {
   var body = good;
   var status = 200;
   var etag = '"v1"';
+  String? cacheControl;
   final seen = <HttpHeaders>[];
   var now = DateTime.utc(2026, 12, 17, 20);
 
@@ -28,6 +29,7 @@ void main() {
     body = good;
     status = 200;
     etag = '"v1"';
+    cacheControl = null;
     seen.clear();
     tmp = Directory.systemTemp.createTempSync('loader');
     store = LibraryStore.inMemory();
@@ -35,11 +37,14 @@ void main() {
       ..listen((req) async {
         seen.add(req.headers);
         final res = req.response;
-        if (status == 200 && req.headers.value('if-none-match') == etag) {
+        if (cacheControl case final cc?) res.headers.set('cache-control', cc);
+        if (status == 200 &&
+            etag.isNotEmpty &&
+            req.headers.value('if-none-match') == etag) {
           res.statusCode = 304;
         } else {
           res.statusCode = status;
-          res.headers.set('etag', etag);
+          if (etag.isNotEmpty) res.headers.set('etag', etag);
           res.write(body);
         }
         await res.close();
@@ -234,6 +239,108 @@ void main() {
         isTrue,
       );
       now = DateTime.utc(2026, 12, 17, 20);
+    });
+  });
+
+  group('aggiornamento adattivo', () {
+    const h = Duration(hours: 1);
+    Duration? learned() => store.sourceStatus('u')!.nextInterval;
+
+    test(
+      'senza cambiamenti si allunga, con un cambiamento si accorcia',
+      () async {
+        final s = urlSource(); // ogni 6 h: limiti 1 h 30 min – 24 h
+        await loader.load(s);
+        expect(learned(), isNull);
+        expect(loader.currentInterval(s), h * 6);
+        await loader.load(s); // 304
+        expect(learned(), h * 9);
+        expect(store.sourceStatus('u')!.unchanged, 1);
+        for (var i = 0; i < 6; i++) {
+          await loader.load(s);
+        }
+        expect(learned(), h * 24, reason: 'mai oltre base × 4');
+        expect(loader.nextCheckAt(s), now.add(h * 24));
+        now = now.add(h * 9);
+        expect(loader.hasChanged(s), isFalse, reason: 'ora vale 24 h, non 6');
+
+        body = better;
+        etag = '"v2"';
+        await loader.load(s);
+        expect(learned(), h * 12);
+        expect(store.sourceStatus('u')!.unchanged, 0);
+        for (var i = 0; i < 6; i++) {
+          body = '$better#$i\n';
+          etag = '"c$i"';
+          await loader.load(s);
+        }
+        expect(
+          learned(),
+          const Duration(minutes: 90),
+          reason: 'mai sotto base / 4',
+        );
+        now = DateTime.utc(2026, 12, 17, 20);
+      },
+    );
+
+    test('stessi byte riscaricati non contano come cambiamento', () async {
+      etag = ''; // server senza validatori
+      final s = urlSource();
+      await loader.load(s);
+      final updated = store.sourceStatus('u')!.updatedAt;
+      now = now.add(h * 7);
+      await loader.load(s);
+      expect(store.sourceStatus('u')!.updatedAt, updated);
+      expect(learned(), h * 9);
+      await loader.load(s, force: true); // anche "Aggiorna ora"
+      expect(store.sourceStatus('u')!.unchanged, 2);
+      now = DateTime.utc(2026, 12, 17, 20);
+    });
+
+    test('rispetta max-age del server e la scelta di non adattare', () async {
+      cacheControl = 'public, max-age=72000'; // 20 h
+      final s = urlSource();
+      await loader.load(s);
+      await loader.load(s);
+      expect(learned(), h * 20);
+      expect(store.sourceStatus('u')!.serverFresh, h * 20);
+
+      final fixed = s.copyWith(adaptive: false);
+      expect(loader.currentInterval(fixed), h * 6);
+      store.saveSource(fixed);
+      expect(store.sources().single.adaptive, isFalse);
+      // Un errore non fa dimenticare ciò che si è imparato.
+      status = 500;
+      await loader.load(s);
+      expect(learned(), h * 20);
+      expect(store.sourceStatus('u')!.error, isNotNull);
+    });
+
+    test('regole e intestazioni', () {
+      const a = AdaptiveRefresh();
+      expect(a.bounds(h * 12), (min: h * 3, max: h * 48));
+      expect(a.bounds(h), (min: const Duration(minutes: 30), max: h * 4));
+      expect(a.bounds(const Duration(days: 30)).max, const Duration(days: 30));
+      expect(a.effective(h * 12, h * 100), h * 48);
+      final t = DateTime.utc(2026, 12, 19, 10);
+      expect(
+        serverFreshness(cacheControl: 'max-age=60', now: t),
+        const Duration(minutes: 1),
+      );
+      expect(
+        serverFreshness(cacheControl: 'no-cache, max-age=60', now: t),
+        isNull,
+      );
+      expect(serverFreshness(cacheControl: 'max-age=0', now: t), isNull);
+      expect(
+        serverFreshness(
+          expires: 'Sat, 19 Dec 2026 12:00:00 GMT',
+          date: 'Sat, 19 Dec 2026 11:00:00 GMT',
+          now: t,
+        ),
+        h,
+      );
+      expect(serverFreshness(expires: '0', now: t), isNull);
     });
   });
 
