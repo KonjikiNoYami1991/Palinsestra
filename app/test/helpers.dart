@@ -124,7 +124,7 @@ const playlist =
 http://flussi.example/uno-hd
 #EXTINF:-1 tvg-id="uno.it" group-title="Italia | Generalisti",Uno
 http://flussi.example/uno
-#EXTINF:-1 tvg-id="due.it" group-title="Italia | Generalisti",Due
+#EXTINF:-1 tvg-id="due.it" group-title="Italia | Generalisti" catchup="shift",Due
 http://flussi.example/due
 #EXTINF:-1 group-title="Musica",Radio Tre
 http://flussi.example/tre

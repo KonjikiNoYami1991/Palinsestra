@@ -123,4 +123,55 @@ void main() {
     expect(p.volume, 50);
     p.dispose();
   });
+
+  test(
+    'replay: indirizzo d\'archivio, niente failover, ritorno alla diretta',
+    () {
+      fakeAsync((async) {
+        final engine = FakeEngine();
+        final p = PlaybackController(engine);
+        final channel = _channel(
+          '#EXTM3U\n'
+          '#EXTINF:-1 tvg-id="x",X HD\nhttp://s/hd\n'
+          '#EXTINF:-1 tvg-id="x" catchup="shift",X\nhttp://s/sd\n',
+        );
+        final start = DateTime.utc(2026, 12, 19, 8);
+        p.playReplay(
+          channel,
+          title: 'Notiziario',
+          start: start,
+          end: start.add(const Duration(minutes: 30)),
+          now: DateTime.utc(2026, 12, 19, 9),
+        );
+        async.flushMicrotasks();
+        expect(
+          engine.opened.last,
+          'http://s/sd?utc=1797667200&lutc=1797670800',
+        );
+        expect(p.replayTitle, 'Notiziario');
+        expect(p.variant!.entry.streamUrl, 'http://s/sd');
+
+        engine.fail();
+        async.flushMicrotasks();
+        expect(p.state, PlaybackState.failed);
+        expect(p.message, contains('Replay non disponibile'));
+        expect(engine.opened, hasLength(1), reason: 'niente failover');
+        async.elapse(const Duration(minutes: 5));
+        expect(engine.opened, hasLength(1), reason: 'niente nuovi tentativi');
+
+        p.play(channel);
+        async.flushMicrotasks();
+        expect(p.replayTitle, isNull);
+        expect(engine.opened.last, 'http://s/hd');
+
+        final noArchive = _channel(_two);
+        var ok = true;
+        p
+            .playReplay(noArchive, title: 'T', start: start, end: start)
+            .then((v) => ok = v);
+        async.flushMicrotasks();
+        expect(ok, isFalse);
+      });
+    },
+  );
 }

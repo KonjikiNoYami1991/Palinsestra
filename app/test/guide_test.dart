@@ -130,6 +130,28 @@ void main() {
       findsOneWidget,
     );
 
+    // Dall'inizio: il canale dichiara il catch-up.
+    await tester.tap(find.text('Telegiornale'));
+    await settle(tester);
+    expect(find.text('Dall\'inizio'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('guide-replay')));
+    await settle(tester);
+    expect(engine.opened.last, startsWith('http://flussi.example/due?utc='));
+    expect(playback.replayTitle, 'Telegiornale');
+    expect(find.text('Adesso'), findsNothing, reason: 'guida chiusa');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+    await settle(tester);
+    for (
+      var i = 0;
+      i < 50 && find.text('Telegiornale').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+
     await tester.tap(find.text('Telegiornale'));
     await settle(tester);
     expect(find.text('Guarda ora'), findsOneWidget);

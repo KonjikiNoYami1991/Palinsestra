@@ -76,6 +76,7 @@ registrazioni e un server facoltativo per l'homelab.
 - **Finestre strette e telefoni**: gruppi in un cassetto, video sopra e canali sotto
 - **Fotogramma come immagine** (tasto S o pulsante sul video), salvato nella cartella Immagini
 - **Multiview**: 2, 3 o 4 canali insieme, audio da un riquadro solo, zapping e ingrandimento per riquadro (tasto V)
+- **Replay** (catch-up): dalla guida "Rivedi" un programma passato o "Dall'inizio" quello in onda, se la playlist dichiara `catchup` (default, append, shift, Flussonic, Xtream, vod)
 - **Scorciatoie personalizzabili** per tastiera e telecomando (Impostazioni › Scorciatoie), senza conflitti
 - **Guida col video in un riquadro**: il canale in visione continua in un angolo mentre si sfoglia la guida
 - **Menù del canale** (clic destro o pressione lunga): guarda, scegli la variante, preferiti e scheda del canale
