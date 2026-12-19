@@ -19,6 +19,7 @@ void main() {
     final lib = LibraryController(t.backend);
     final engine = FakeEngine();
     final playback = PlaybackController(engine);
+    final window = FakeWindow();
 
     await tester.pumpWidget(
       PalinsestraApp(
@@ -26,6 +27,7 @@ void main() {
         playback: playback,
         video: (_) =>
             const ColoredBox(key: Key('video'), color: Color(0xFF000000)),
+        window: window,
       ),
     );
     expect(find.text('Nessuna playlist'), findsOneWidget);
@@ -44,16 +46,37 @@ void main() {
     expect(engine.opened.last, 'http://flussi.example/due');
     expect(find.byKey(const Key('video')), findsOneWidget);
 
-    // Zapping con PagGiù e modalità "solo video" con F.
+    // Zapping con PagGiù; schermo intero (finestra + solo video) con F,
+    // F11 e il pulsante sul video; Esc esce.
     await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
     await tester.pump();
     expect(engine.opened.last, 'http://flussi.example/tre');
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
     await tester.pump();
     expect(find.text('Tutti i canali'), findsNothing);
+    expect(window.fullscreen, [true]);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(find.text('Tutti i canali'), findsOneWidget);
+    expect(window.fullscreen, [true, false]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(window.fullscreen, [
+      true,
+      false,
+    ], reason: 'Esc fuori dallo schermo intero: niente');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    await tester.pump();
+    expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.fullscreen_exit));
+    await tester.pump();
+    expect(find.text('Tutti i canali'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.fullscreen));
+    await tester.pump();
+    expect(find.text('Tutti i canali'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pump();
+    expect(window.fullscreen, [true, false, true, false, true, false]);
 
     // Preferiti: Ctrl+D sul canale in visione, poi Ctrl+1 apre la lista.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);

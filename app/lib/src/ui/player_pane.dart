@@ -17,13 +17,15 @@ class PlayerPane extends StatefulWidget {
     required this.library,
     required this.playback,
     required this.video,
-    required this.onToggleVideoOnly,
+    required this.fullscreen,
+    required this.onToggleFullscreen,
   });
 
   final LibraryController library;
   final PlaybackController playback;
   final WidgetBuilder video;
-  final VoidCallback onToggleVideoOnly;
+  final bool fullscreen;
+  final VoidCallback onToggleFullscreen;
 
   @override
   State<PlayerPane> createState() => _PlayerPaneState();
@@ -57,7 +59,7 @@ class _PlayerPaneState extends State<PlayerPane> {
         fit: StackFit.expand,
         children: [
           GestureDetector(
-            onDoubleTap: widget.onToggleVideoOnly,
+            onDoubleTap: widget.onToggleFullscreen,
             child: p.channel == null
                 ? const Center(
                     child: Text(
@@ -76,6 +78,20 @@ class _PlayerPaneState extends State<PlayerPane> {
               bottom: 0,
               child: _InfoBar(library: widget.library, playback: p),
             ),
+          Positioned(
+            top: 4,
+            right: 4,
+            child: IconButton(
+              tooltip: widget.fullscreen
+                  ? 'Esci dallo schermo intero (Esc)'
+                  : 'Schermo intero (F)',
+              color: Colors.white70,
+              onPressed: widget.onToggleFullscreen,
+              icon: Icon(
+                widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+              ),
+            ),
+          ),
         ],
       ),
     );

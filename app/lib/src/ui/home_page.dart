@@ -8,12 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import '../playback.dart';
 import 'about.dart';
+import '../window.dart';
 import 'player_pane.dart';
 import 'sources_dialog.dart';
 
 /// Pagina principale (desktop): gruppi · canali · player.
 ///
-/// Scorciatoie: `F` o doppio clic sul video = solo video, `Esc` = esci,
+/// Scorciatoie: `F`, `F11` o doppio clic sul video = schermo intero (solo
+/// video), `Esc` = esci dallo schermo intero,
 /// `PagSu`/`PagGiù` = canale precedente/successivo nell'elenco,
 /// `Ctrl+D` = canale in visione nei/fuori dai preferiti,
 /// `Ctrl+1`…`Ctrl+9` = lista di preferiti, `Ctrl+0` = tutti i canali.
@@ -23,23 +25,32 @@ class HomePage extends StatefulWidget {
     required this.library,
     required this.playback,
     required this.video,
+    this.window = const NoWindow(),
   });
 
   final LibraryController library;
   final PlaybackController playback;
   final WidgetBuilder video;
+  final WindowControl window;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  bool _videoOnly = false;
+  bool _fullscreen = false;
 
   LibraryController get lib => widget.library;
   PlaybackController get player => widget.playback;
 
-  void _toggleVideoOnly() => setState(() => _videoOnly = !_videoOnly);
+  /// Schermo intero vero: finestra a tutto schermo **e** solo il video.
+  void _setFullscreen(bool on) {
+    if (on == _fullscreen) return;
+    setState(() => _fullscreen = on);
+    widget.window.setFullscreen(on);
+  }
+
+  void _toggleFullscreen() => _setFullscreen(!_fullscreen);
 
   void _zap(int delta) {
     final list = lib.visibleChannels;
@@ -83,10 +94,10 @@ class _HomePageState extends State<HomePage> {
           lib.selectGroup(const []),
       for (var i = 0; i < _digits.length; i++)
         SingleActivator(_digits[i], control: true): () => _showFavoriteList(i),
-      const SingleActivator(LogicalKeyboardKey.keyF): _toggleVideoOnly,
-      const SingleActivator(LogicalKeyboardKey.escape): () {
-        if (_videoOnly) _toggleVideoOnly();
-      },
+      const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,
+      const SingleActivator(LogicalKeyboardKey.f11): _toggleFullscreen,
+      const SingleActivator(LogicalKeyboardKey.escape): () =>
+          _setFullscreen(false),
       const SingleActivator(LogicalKeyboardKey.pageDown): () => _zap(1),
       const SingleActivator(LogicalKeyboardKey.pageUp): () => _zap(-1),
     },
@@ -100,9 +111,10 @@ class _HomePageState extends State<HomePage> {
               library: lib,
               playback: player,
               video: widget.video,
-              onToggleVideoOnly: _toggleVideoOnly,
+              fullscreen: _fullscreen,
+              onToggleFullscreen: _toggleFullscreen,
             );
-            if (_videoOnly) return pane;
+            if (_fullscreen) return pane;
             if (lib.isEmpty) return _EmptyState(library: lib);
             return Row(
               children: [

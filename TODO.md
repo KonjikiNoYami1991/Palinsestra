@@ -161,7 +161,8 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Buffer configurabile, pausa e riavvolgimento del live (timeshift locale)
 - [ ] Tracce audio e sottotitoli (anche DVB/teletext se presenti), sincronizzazione A/V e sottotitoli
 - [ ] Rapporto d'aspetto, zoom/ritaglio, deinterlacciamento, normalizzazione volume
-- [ ] Picture-in-picture, schermo intero, sempre in primo piano
+- [x] Schermo intero vero (finestra del sistema + solo video): `F`, `F11`, doppio clic o pulsante sul video; `Esc` esce
+- [ ] Picture-in-picture, sempre in primo piano
 - [ ] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi)
 - [ ] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando
 - [ ] Scorciatoie da tastiera e telecomando configurabili; screenshot
@@ -330,7 +331,11 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       firma e notarizzazione richiedono l'account sviluppatore Apple (senza: avviso Gatekeeper da superare a mano)
 - [ ] **Linux** x64 (poi ARM64): AppImage e Flatpak (poi `.deb`); X11 e Wayland; decodifica VA-API/NVDEC
 - [ ] Associazione file `.m3u`/`.m3u8`, trascinamento di playlist nella finestra, apertura da riga di comando
-- [ ] Finestra: schermo intero, sempre in primo piano, mini-player, multi-monitor, posizione ricordata
+- [x] Finestra: schermo intero nativo tramite `media_kit_video` (nessuna dipendenza in più; `app/lib/src/window.dart`)
+- [ ] Schermo intero: provarlo a mano su Windows, macOS e Linux; se l'utente esce dallo schermo intero dal sistema
+      (es. pulsante verde di macOS) l'app non lo sa e resta in "solo video": servono gli eventi della finestra
+- [ ] Schermo intero: nascondere il puntatore del mouse dopo qualche secondo di inattività
+- [ ] Finestra: sempre in primo piano, mini-player, multi-monitor, posizione ricordata
 - [ ] Tasti multimediali della tastiera e integrazione con i controlli multimediali del sistema
       (Windows SMTC, macOS Now Playing, Linux MPRIS)
 - [ ] Inibizione dello standby e dello screensaver durante la visione
