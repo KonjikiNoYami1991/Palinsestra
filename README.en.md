@@ -50,7 +50,11 @@ recordings and an optional homelab server.
     channels have a guide id, logo and catch-up, and how much is left in your library after your choices
   - **playlist profiles** (for example "Home" and "Sports"): switch which playlists are active in one click,
     with undo
-- True fullscreen and a libmpv-based player
+- True fullscreen and a libmpv-based player, using the playlist's headers (`#EXTVLCOPT`, `|` suffix)
+- **Safe failover** between variants of the same channel; if they all fail it stays on the channel and retries by
+  itself (growing delay, or "Retry now"), never zapping on its own
+- **Sleep timer**: 15/30/60/90 minutes, custom or "at the end of the programme" from the guide; a warning in the last
+  minute with "Snooze"/"Cancel", volume fading out, then it stops playback or closes the app
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*
 
@@ -60,9 +64,7 @@ recordings and an optional homelab server.
 - HLS, DASH, MPEG-TS; automatic hardware acceleration with software fallback
 - Live pause and rewind, catch-up, audio tracks, subtitles, teletext
 - Preferences for multi-quality streams (auto, highest, fixed, limits per Wi-Fi/mobile network)
-- Automatic reconnection and **safe failover**: it only switches to another variant **of the same channel**, never to a different one;
-  if they all fail it stays on the channel and retries with a growing delay (or right away with "Retry now"); it uses
-  the headers declared in the playlist (`#EXTVLCOPT`, `|` suffix)
+- Automatic reconnection and **safe failover**: it only switches to another variant **of the same channel**, never to a different one
 - Multiview, picture-in-picture, detachable windows for multi-monitor setups, each with its own controls and zapping
 - Semi-transparent info bar on channel change and a guide with live video in a corner
 

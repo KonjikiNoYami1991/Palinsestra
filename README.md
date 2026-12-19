@@ -50,7 +50,11 @@ registrazioni e un server facoltativo per l'homelab.
     canali hanno id della guida, logo e archivio, quanto resta in libreria dopo le tue scelte
   - **profili di playlist** (per esempio "Casa" e "Sport"): cambi con un clic quali playlist sono attive,
     con annulla
-- Schermo intero vero e lettore basato su libmpv
+- Schermo intero vero e lettore basato su libmpv, con gli header della playlist (`#EXTVLCOPT`, suffisso `|`)
+- **Failover sicuro** tra le varianti dello stesso canale; se cadono tutte resta sul canale e riprova da solo
+  (attesa crescente, oppure "Riprova ora"), mai zapping automatico
+- **Timer di spegnimento**: 15/30/60/90 minuti, a scelta o "a fine programma" dalla guida; avviso nell'ultimo
+  minuto con "Rimanda"/"Annulla", volume che scende piano, poi ferma la riproduzione o chiude l'app
 
 ## ✨ Cosa farà
 
@@ -58,9 +62,7 @@ registrazioni e un server facoltativo per l'homelab.
 - HLS, DASH, MPEG-TS; accelerazione hardware automatica con ripiego sul software
 - Pausa e riavvolgimento del live, catch-up, tracce audio, sottotitoli, teletext
 - Preferenze per i flussi multiqualità (automatica, massima, fissa, limiti per rete Wi-Fi/mobile)
-- Riconnessione automatica e **failover sicuro**: passa solo a un'altra variante **dello stesso canale**, mai a un canale diverso;
-  se cadono tutte resta sul canale e riprova con un'attesa crescente (o subito con "Riprova ora"); usa gli header
-  dichiarati nella playlist (`#EXTVLCOPT`, suffisso `|`)
+- Riconnessione automatica e **failover sicuro**: passa solo a un'altra variante **dello stesso canale**, mai a un canale diverso
 - Multiview, picture-in-picture, finestre staccabili su più schermi con controlli e zapping propri
 - Barra info semitrasparente al cambio canale e guida con il video in un riquadro
 

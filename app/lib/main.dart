@@ -3,8 +3,9 @@
 
 import 'dart:async';
 
-import 'dart:ui' show AppExitResponse;
+import 'dart:ui' show AppExitResponse, AppExitType;
 
+import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -29,6 +30,10 @@ Future<void> main() async {
   final engine = MediaKitEngine();
   final library = LibraryController(backend);
   final playback = PlaybackController(engine);
+  // "Chiudi l'app" del timer: stessa uscita ordinata della finestra.
+  playback.sleepTimer.onCloseApp = () async {
+    await ServicesBinding.instance.exitApplication(AppExitType.cancelable);
+  };
   runApp(
     PalinsestraApp(
       library: library,

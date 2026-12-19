@@ -411,9 +411,12 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [ ] Limiti di risorse condivisi con il multiview (decoder, banda, connessioni)
 
 ## Timer di spegnimento
-- [ ] Durate rapide (15/30/60/90 min, personalizzata) e **"a fine programma"** usando l'EPG
-- [ ] Avviso prima dello scadere con "Rimanda" / "Annulla"; volume che si abbassa gradualmente
-- [ ] Azione finale configurabile: ferma riproduzione, chiudi app, sospensione del PC/dispositivo
+- [x] Durate rapide (15/30/60/90 min, personalizzata 1–720) e **"a fine programma"** usando l'EPG
+      (`app/lib/src/sleep_timer.dart`, menù con la luna nella barra del player)
+- [x] Avviso prima dello scadere con "Rimanda" / "Annulla" (nell'ultimo minuto, nella barra, letto dagli screen
+      reader); volume che si abbassa negli ultimi 30 s e torna com'era dopo
+- [~] Azione finale configurabile: ferma riproduzione o chiudi app (uscita ordinata) fatte; manca la sospensione
+      del PC/dispositivo (serve codice per ogni sistema)
 - [ ] Opzionale "Stai ancora guardando?" dopo X ore di inattività
 - [ ] Non interrompe mai le registrazioni in corso
 
