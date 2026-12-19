@@ -13,8 +13,22 @@ recordings and an optional homelab server.
 
 ---
 
-> ⚠️ **Status:** early stage. The first package (`m3u_core`, the playlist parser) is ready;
-> the app is not usable yet. Progress is tracked in [`TODO.md`](TODO.md) (in Italian).
+> ⚠️ **Status:** in development, not ready for daily use yet. The core packages (playlists, EPG guide,
+> channel library, storage) are complete and tested; the desktop app works but has not been thoroughly
+> tried on every system yet. Progress is tracked in [`TODO.md`](TODO.md) (in Italian).
+
+## ✅ Already working
+
+- **Playlists from files and links**, credentials kept in the system keychain, automatic refresh, originals **never modified**
+- **Channel tree** with variants, playlist order respected, favourites and custom order
+- **XMLTV EPG guide** (even huge `.xml.gz` files) with a grid, "now / next" and case-insensitive `tvg-id` matching
+- **Partial import** (pick groups and channels) and **duplicate cleanup**, already at import time
+- **Playlist manager**, on phones and TVs too:
+  - playlists kept separate by default, merged only if you choose, priority buttons, "sister" lists and comparison
+  - **automatic rules** (hide, rename, move) re-applied at every refresh, copyable between playlists
+  - **history**: what changed at each refresh and earlier versions of your choices, ready to restore
+  - **guide coverage**: how many channels have EPG data, which don't and why, with suggested matches
+- True fullscreen and a libmpv-based player
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*
 
@@ -86,10 +100,25 @@ tools/bootstrap.sh   # installs the Dart SDK if missing and fetches dependencies
 tools/check.sh       # format + analysis + tests for all packages
 ```
 
-## ⚖️ Legal use
+## ⚖️ Legal use and disclaimer
 
-Palinsestra is **only a player**: it does not include, distribute or promote any content.
-Use it only with sources you are entitled to watch. It does not circumvent DRM protections.
+Palinsestra is **only a player**: it does not include, provide, sell, distribute or promote channels,
+playlists, guides or any other content. It does not circumvent DRM or other technical protection
+measures: protected content will only be playable with a valid licence provided by the service and the
+official components meant for it, never by removing or bypassing the protection.
+
+- **Legal sources only.** Use Palinsestra only with playlists, streams and guides you are entitled to
+  receive and watch (for example free-to-air services, regular subscriptions or your own content).
+- **Users are responsible.** Users answer, under the laws of their country, for the sources they add
+  and for what they play, record or share. The authors and contributors do not check the sources chosen
+  by users and **disclaim any liability for improper or unlawful use** of the program.
+- **No affiliation.** Palinsestra is not affiliated with IPTV providers, broadcasters, Kodi, WorldLiveTV
+  or any other program or service mentioned: their names only indicate compatibility and belong to
+  their respective owners.
+- **No warranty.** The program is provided "as is", without warranty of any kind and without liability
+  for damages arising from its use, to the extent permitted by law (see sections 15 and 16 of the GPL-3.0).
+
+This section is informational and is not legal advice.
 
 ## 📄 License
 

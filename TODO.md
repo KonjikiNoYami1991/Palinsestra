@@ -23,9 +23,9 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Identità visiva propria: logo, palette, tipografia e animazioni di Palinsestra
 
 ## Infrastruttura
-- [ ] **Regola fissa**: aggiornare il README man mano, sia `README.md` (ita) sia `README.en.md` (eng), a ogni
-      funzione completata (richiesta utente). Recupero in corso: stato dell'app, gestore delle playlist
-      (Fasi 1 e 2), copertura EPG
+- [x] **Regola fissa**: aggiornare il README man mano, sia `README.md` (ita) sia `README.en.md` (eng), a ogni
+      funzione completata (richiesta utente). Recupero fatto (stato, gestore Fasi 1–2, copertura EPG,
+      declinazione completa anche in inglese, nota DRM)
 - [x] Repo, README (italiano e inglese), licenza GPL-3.0-or-later
 - [x] `tools/bootstrap.sh` (Dart SDK + dipendenze) e `tools/check.sh` (format + analyze + test a output minimo)
 - [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` su push/PR, solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire
@@ -117,7 +117,9 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       con "Unisci con…" per sorgente, originali verificati, pagina con le schede (Panoramica, Contenuto, Doppioni,
       Nascosti, Impostazioni), liste "sorelle", confronto tra due playlist. Fase 2: cosa è cambiato a ogni
       aggiornamento, regole automatiche (nascondi/rinomina/sposta), annulla e cronologia delle scelte.
-      Fase 3 (a scelta): copertura EPG, salute degli stream (solo a mano, lenta), aggiornamento adattivo,
+      Fase 3 (a scelta): copertura EPG **fatta** (scheda "Guida": quota con guida, stati con guida/in scadenza/
+      finita/id sconosciuto/senza id, suggerimenti per nome, "abbina i suggerimenti sicuri", ricerca tra i canali
+      della guida; abbinamenti a mano solo per la guida, mai per il failover, in cronologia ed esportabili), salute degli stream (solo a mano, lenta), aggiornamento adattivo,
       statistiche, profili di sorgenti.
       **Il gestore deve esserci anche su mobile e TV** (richiesta utente): impaginazione a una colonna su
       telefono (elenco → dettaglio), navigazione completa col telecomando su TV (focus visibile, niente

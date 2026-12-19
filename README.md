@@ -13,8 +13,22 @@ registrazioni e un server facoltativo per l'homelab.
 
 ---
 
-> ⚠️ **Stato:** progetto in fase iniziale. È pronto il primo pacchetto (`m3u_core`, il parser delle playlist);
-> l'app non è ancora utilizzabile. Avanzamento in [`TODO.md`](TODO.md).
+> ⚠️ **Stato:** in sviluppo, non ancora pronto per l'uso quotidiano. I pacchetti di base (playlist, guida EPG,
+> libreria dei canali, archivi) sono completi e testati; l'app desktop funziona ma non è ancora stata provata a
+> fondo su tutti i sistemi. Avanzamento in [`TODO.md`](TODO.md).
+
+## ✅ Già pronto
+
+- **Playlist da file e link**, con credenziali nel portachiavi, aggiornamento automatico e originali **mai modificati**
+- **Albero dei canali** con varianti, ordine della playlist rispettato, preferiti e ordine personalizzato
+- **Guida EPG** XMLTV (anche `.xml.gz` enormi) con griglia, "in onda / dopo" e `tvg-id` abbinati senza badare alle maiuscole
+- **Importazione parziale** (scegli gruppi e canali) e **pulizia dei doppioni**, già all'importazione
+- **Gestore delle playlist**, anche su telefono e TV:
+  - playlist separate di default, unione solo se la scegli, priorità con i pulsanti, liste "sorelle" e confronto
+  - **regole automatiche** (nascondi, rinomina, sposta) riapplicate a ogni aggiornamento, copiabili tra playlist
+  - **cronologia**: cosa è cambiato a ogni aggiornamento e versioni precedenti delle tue scelte, da ripristinare
+  - **copertura della guida**: quanti canali hanno l'EPG, quali no e perché, con abbinamenti proposti
+- Schermo intero vero e lettore basato su libmpv
 
 ## ✨ Cosa farà
 
@@ -88,7 +102,8 @@ tools/check.sh       # formato + analisi + test di tutti i pacchetti
 
 Palinsestra è **solo un lettore**: non include, non fornisce, non vende, non distribuisce e non
 promuove canali, playlist, guide o altri contenuti. Non aggira protezioni DRM né altre misure
-tecniche di protezione.
+tecniche di protezione: i contenuti protetti si potranno riprodurre solo con una licenza valida
+fornita dal servizio e con i componenti ufficiali previsti, mai rimuovendo o eludendo la protezione.
 
 - **Solo sorgenti legali.** Usa Palinsestra esclusivamente con playlist, flussi e guide che hai il
   diritto di ricevere e guardare (per esempio servizi in chiaro, abbonamenti regolari o contenuti tuoi).
@@ -106,7 +121,7 @@ tecniche di protezione.
 Questa sezione è un avviso informativo e non costituisce consulenza legale.
 
 > **English summary.** Palinsestra is only a media player: it provides no channels, playlists or
-> content and does not circumvent DRM. Use it only with sources you are legally entitled to access.
+> content and does not circumvent DRM (protected content only with a valid licence from the service). Use it only with sources you are legally entitled to access.
 > Users are solely responsible for what they add, play, record or share; the authors and
 > contributors disclaim any liability for improper or unlawful use. Provided "as is", without
 > warranty (GPL-3.0, sections 15–16).
