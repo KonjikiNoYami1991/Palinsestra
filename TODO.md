@@ -239,13 +239,16 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Mai riordinare in automatico, al contrario di molti player
 - [x] Gruppi uniti da sorgenti diverse: posizione = priorità della sorgente, poi prima apparizione
 - [x] Varianti di un canale: nell'ordine in cui compaiono, salvo una variante preferita scelta dall'utente
-- [ ] Ordinamenti alternativi **solo su richiesta**: alfabetico, per numero canale (`tvg-chno`), personalizzato
+- [x] Ordinamenti alternativi **solo su richiesta**: alfabetico (senza maiuscole né accenti, numeri naturali),
+      per numero canale (`tvg-chno`, chi non ce l'ha in fondo), personalizzato (`sortChannels`, menù "Ordina"
+      sopra la lista; vale anche per ricerca e preferiti; con un ordinamento attivo niente "Modifica ordine").
+      Manca: ricordare la scelta tra un avvio e l'altro (oggi vale per la sessione)
 - [x] Ordine personalizzato salvato e stabile anche dopo l'aggiornamento della playlist
       (i canali nuovi si inseriscono vicino ai loro "vicini" originali, non in fondo a caso)
 - [x] Trascinamento nell'interfaccia per l'ordine dei canali: modalità "Modifica ordine" (solo su richiesta) nei
       gruppi senza sottogruppi e nelle liste di preferiti, pulsante "Ordine della playlist" per tornare all'originale
 - [ ] Ordine personalizzato dei **gruppi** (archivio e interfaccia) e dei canali in gruppi con sottogruppi
-- [ ] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
+- [x] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
 - [ ] **Ordinamento LCN** (numerazione logica dei canali) **per tutti i paesi del mondo** (richiesta utente),
       solo se scelto dall'utente (il default resta l'ordine della playlist). Tabelle LCN per paese come **file di
       dati aggiornabili** (non nel codice), con fonte e data indicate; abbinamento canale ↔ LCN tramite `tvg-id`,
