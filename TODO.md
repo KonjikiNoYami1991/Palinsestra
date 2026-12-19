@@ -210,8 +210,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       **Il gestore deve esserci anche su mobile e TV** (richiesta utente): impaginazione a una colonna su
       telefono (elenco → dettaglio), navigazione completa col telecomando su TV (focus visibile, niente
       trascinamento obbligatorio: priorità anche con pulsanti su/giù, niente azioni solo al passaggio del mouse)
-- [ ] Regole automatiche: anteprima anche per i canali (oggi solo per i gruppi), regole comuni a tutte le
+- [~] Regole automatiche: anteprima anche per i canali (oggi solo per i gruppi), regole comuni a tutte le
       playlist, esportazione su file oltre agli appunti
+      Fatto: "Salva su file…" e "Apri da file…" (JSON `palinsestra-regole`, su desktop) oltre agli appunti
 - [ ] Mostrare nell'elenco playlist le sorgenti "in attesa di scelta" (oggi si annulla e si toglie)
 - [ ] Unione per sorgente con criteri a scelta (solo `tvg-id`, solo indirizzo, anche gruppi con lo stesso nome):
       oggi l'unione fa tutto insieme
