@@ -94,7 +94,15 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] **Gestore delle playlist** (richiesta utente: "furbo e ricco di funzioni da essere impressionante"):
       pagina dedicata che riunisce ordine e priorità delle sorgenti, stato e aggiornamenti, scelta di gruppi
       e canali, doppioni, unione per sorgente e voci nascoste. Prima di scrivere codice: proporre all'utente
-      un piano con l'elenco delle funzioni e farle scegliere
+      un piano con l'elenco delle funzioni e farle scegliere. **Piano scelto, Fase 1**: playlist separate di default
+      con "Unisci con…" per sorgente, originali verificati, pagina con le schede (Panoramica, Contenuto, Doppioni,
+      Nascosti, Impostazioni), liste "sorelle", confronto tra due playlist. Fase 2: cosa è cambiato a ogni
+      aggiornamento, regole automatiche (nascondi/rinomina/sposta), annulla e cronologia delle scelte.
+      Fase 3 (a scelta): copertura EPG, salute degli stream (solo a mano, lenta), aggiornamento adattivo,
+      statistiche, profili di sorgenti.
+      **Il gestore deve esserci anche su mobile e TV** (richiesta utente): impaginazione a una colonna su
+      telefono (elenco → dettaglio), navigazione completa col telecomando su TV (focus visibile, niente
+      trascinamento obbligatorio: priorità anche con pulsanti su/giù, niente azioni solo al passaggio del mouse)
 - [ ] Mostrare nell'elenco playlist le sorgenti "in attesa di scelta" (oggi si annulla e si toglie)
 
 ## Lista canali "furba" (albero)

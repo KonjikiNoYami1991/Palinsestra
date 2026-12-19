@@ -127,7 +127,15 @@ class ChannelNode {
 
 /// Un gruppo dell'albero (la radice ha nome vuoto).
 class GroupNode {
-  GroupNode(this.name, this.key, this.path, this.pathKey);
+  GroupNode(this.name, this.key, this.path, this.pathKey, {this.unit});
+
+  /// Prefisso della chiave dei gruppi "playlist" (vedi [unit]).
+  static const unitKeyPrefix = '@';
+
+  /// Se questo gruppo è una playlist (o un insieme di playlist unite) messa
+  /// al primo livello perché le sorgenti restano separate: il suo id
+  /// (id della sorgente, oppure `m<n>` per un'unione). `null` altrimenti.
+  final String? unit;
 
   /// Separatore dei segmenti in [pathKey] (non compare nei nomi reali).
   static const pathKeySeparator = '\u001f';
@@ -181,7 +189,9 @@ class ChannelLibrary {
     var g = root;
     for (final seg in path) {
       final k = normalizer.groupKey(seg);
-      final next = g.groups.where((c) => c.key == k);
+      final next = g.groups.where(
+        (c) => c.key == k || (c.unit != null && c.name == seg),
+      );
       if (next.isEmpty) return null;
       g = next.first;
     }
