@@ -173,6 +173,45 @@ void main() {
         expect(c.sources.single.name, 'Alfa');
       },
     );
+
+    test('regole automatiche, cronologia, esporta e importa', () async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      final c = LibraryController(t.backend);
+      addTearDown(c.dispose);
+      final a = await c.addSource(name: 'A', location: t.playlistFile.path);
+      expect(c.topGroups.map((g) => g.name), ['Italia', 'Musica']);
+
+      await c.setSourceRules(a, const [
+        SourceRule(action: RuleAction.hideGroup, pattern: 'musica'),
+      ]);
+      expect(c.topGroups.map((g) => g.name), ['Italia']);
+      expect(await c.sourceGroups(a), contains('Musica'));
+      final exported = await c.exportChoices(a);
+
+      // Ripristino della versione precedente: le regole spariscono.
+      final h = await c.choiceHistory(a);
+      expect(h.first.label, 'Regole automatiche');
+      await c.restoreChoices(a, h.first.choices);
+      expect(c.topGroups.map((g) => g.name), ['Italia', 'Musica']);
+
+      await c.importChoices(a, exported);
+      expect(c.topGroups.map((g) => g.name), ['Italia']);
+      await expectLater(c.importChoices(a, 'boh'), throwsFormatException);
+
+      // Aggiornamento con un canale in più: finisce in cronologia.
+      t.playlistFile.writeAsStringSync(
+        '$playlist#EXTINF:-1 group-title="Italia",Quattro\n'
+        'http://flussi.example/quattro\n',
+      );
+      await c.refreshNow(sourceId: a);
+      final changes = await c.changeHistory(a);
+      expect(changes.single.changes.added, 1);
+      expect(changes.single.changes.details.single.title, 'Quattro');
+    });
   });
 
   group('Preferiti e ordine', () {

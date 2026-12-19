@@ -295,6 +295,52 @@ final class Backend {
 
   // ------------------------------------------------ gestore delle playlist
 
+  /// Aggiornamenti con cambiamenti della sorgente [sourceId], dal più recente.
+  Future<List<ChangeRecord>> changeHistory(String sourceId) =>
+      _call((w) => w.services.library.changeHistory(sourceId));
+
+  /// Regole automatiche di [sourceId].
+  Future<List<SourceRule>> sourceRules(String sourceId) =>
+      _call((w) => w.services.library.sourceRules(sourceId));
+
+  /// Salva le regole automatiche di [sourceId] e ricostruisce l'albero.
+  Future<LibraryUpdate> setSourceRules(
+    String sourceId,
+    List<SourceRule> rules,
+  ) => _update((w) {
+    w.services.library.setSourceRules(sourceId, rules);
+    return w.rebuild();
+  });
+
+  /// Scelte attuali di [sourceId] (per l'esportazione).
+  Future<SourceChoices> choices(String sourceId) =>
+      _call((w) => w.services.library.choices(sourceId));
+
+  /// Versioni salvate delle scelte di [sourceId], dalla più recente.
+  Future<List<ChoiceSnapshot>> choiceHistory(String sourceId) =>
+      _call((w) => w.services.library.choiceHistory(sourceId));
+
+  /// Ripristina o importa le scelte di [sourceId] (annullabile).
+  Future<LibraryUpdate> setChoices(
+    String sourceId,
+    SourceChoices choices, {
+    String label = 'Ripristino',
+  }) => _update((w) {
+    w.services.library.setChoices(sourceId, choices, label: label);
+    return w.rebuild();
+  });
+
+  /// Nomi dei gruppi originali di [sourceId] (aiuto per scrivere le regole).
+  Future<List<String>> sourceGroups(String sourceId) => _call((w) {
+    final pl = w.loaded(sourceId);
+    if (pl == null) return const <String>[];
+    final seen = <String>{};
+    return [
+      for (final e in pl.document.entries)
+        if (e.group case final g? when seen.add(g)) g,
+    ];
+  });
+
   /// Insiemi di sorgenti unite dall'utente.
   Future<List<Set<String>>> mergedSources() =>
       _call((w) => w.services.library.mergedSources);
@@ -630,6 +676,7 @@ final class _BackendWorker {
     if (identical(e, _lastEvent)) return _seq;
     _lastEvent = e;
     _seq++;
+    _recordChanges(e);
     ChannelLibrary? rebuilt;
     if (e.libraryChanged || _library == null) {
       rebuilt = _library = LibraryBuilder(services.library.loadRules())
@@ -649,6 +696,23 @@ final class _BackendWorker {
       ),
     );
     return _seq;
+  }
+
+  /// Cronologia degli aggiornamenti: confronta le playlist ricaricate con
+  /// il riassunto precedente. Un errore qui non deve fermare la libreria.
+  void _recordChanges(RefreshEvent e) {
+    if (e.changed.isEmpty) return;
+    for (final p in e.playlists) {
+      if (!e.changed.contains(p.source.id)) continue;
+      try {
+        services.library.recordUpdate(
+          p.source.id,
+          EntrySummary.ofDocument(p.document),
+        );
+      } on Object {
+        // Cronologia persa per questo giro: pazienza.
+      }
+    }
   }
 
   /// Le guide dichiarate dalle playlist (`url-tvg` / `x-tvg-url`) diventano
