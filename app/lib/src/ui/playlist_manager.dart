@@ -401,7 +401,6 @@ class _OverviewState extends State<_Overview> {
     final st = _lib.statusOf(_s.id);
     final error = _lib.errors[_s.id] ?? st?.error;
     final others = mergedWith(_s.id, widget.merged, _lib.sources);
-    final every = _s.refreshInterval;
     String row(String k, String v) => '$k: $v';
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -414,10 +413,9 @@ class _OverviewState extends State<_Overview> {
           row('Voci', '${st?.entries ?? '—'}'),
           row('Ultimo aggiornamento', formatWhen(st?.updatedAt)),
           row('Ultimo controllo', formatWhen(st?.checkedAt)),
-          row(
-            'Aggiornamento automatico',
-            every == null ? 'manuale' : 'ogni ${formatEvery(every)}',
-          ),
+          row('Aggiornamento automatico', describeRefresh(_s, st)),
+          if (nextCheckOf(_s, st) case final next?)
+            row('Prossimo controllo', formatWhen(next)),
           row(
             'Unione',
             others.isEmpty
@@ -640,6 +638,7 @@ class _SettingsState extends State<_Settings> {
     text: widget.source.userAgent ?? '',
   );
   late Duration? _every = widget.source.refreshInterval;
+  late bool _adaptive = widget.source.adaptive;
   bool _busy = false;
 
   @override
@@ -666,6 +665,7 @@ class _SettingsState extends State<_Settings> {
         priority: s.priority,
         refreshInterval: _every,
         userAgent: agent.isEmpty ? null : agent,
+        adaptive: _adaptive,
       ),
     );
     if (!mounted) return;
@@ -719,6 +719,19 @@ class _SettingsState extends State<_Settings> {
           ],
           onChanged: (d) => setState(() => _every = d),
         ),
+        if (isUrl && _every != null)
+          SwitchListTile(
+            key: const Key('adaptive-refresh'),
+            contentPadding: EdgeInsets.zero,
+            value: _adaptive,
+            title: const Text('Aggiornamento adattivo'),
+            subtitle: const Text(
+              'Controlla più spesso se la playlist cambia spesso, più di rado '
+              'se resta uguale (da un quarto a quattro volte l\'intervallo '
+              'scelto) e rispetta quanto indica il server',
+            ),
+            onChanged: (v) => setState(() => _adaptive = v),
+          ),
         const SizedBox(height: 16),
         Align(
           alignment: Alignment.centerLeft,
@@ -938,6 +951,42 @@ String formatWhen(DateTime? t) {
   final l = t.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(l.day)}/${two(l.month)}/${l.year} ${two(l.hour)}:${two(l.minute)}';
+}
+
+/// Come [formatEvery], ma arrotondato per gli intervalli imparati
+/// (13 h 30 min → "circa 14 ore").
+String formatAbout(Duration d) {
+  if (d.inMinutes % 60 == 0 || d.inMinutes < 90) return formatEvery(d);
+  if (d.inHours < 48) return 'circa ${(d.inMinutes / 60).round()} ore';
+  return 'circa ${(d.inHours / 24).round()} giorni';
+}
+
+/// Riga "Aggiornamento automatico" di una sorgente, con l'adattivo.
+String describeRefresh(PlaylistSource s, SourceStatus? st) {
+  final every = s.refreshInterval;
+  if (every == null) return 'manuale';
+  final base = 'ogni ${formatEvery(every)}';
+  if (s.kind != SourceKind.url || !s.adaptive) return base;
+  final now = const AdaptiveRefresh().effective(every, st?.nextInterval);
+  if (now == every) return '$base, adattivo';
+  final why = now > every
+      ? 'non cambia da ${st?.unchanged ?? 0} controlli'
+      : 'cambia spesso';
+  return '$base, adattivo: ora ogni ${formatAbout(now)} ($why)';
+}
+
+/// Prossimo controllo automatico previsto di una sorgente da link.
+DateTime? nextCheckOf(PlaylistSource s, SourceStatus? st) {
+  final every = s.refreshInterval;
+  final checked = st?.checkedAt;
+  if (every == null || checked == null || s.kind != SourceKind.url) {
+    return null;
+  }
+  return checked.add(
+    s.adaptive
+        ? const AdaptiveRefresh().effective(every, st?.nextInterval)
+        : every,
+  );
 }
 
 String formatEvery(Duration d) {

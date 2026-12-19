@@ -32,7 +32,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   di TiviMate, Televizo e Hypnotix.
 - ✅ `app/`: scheletro Flutter 3.50 desktop (gruppi · canali · video libmpv, barra info EPG, failover sicuro,
   playlist e guide `url-tvg` collegate ai pianificatori, credenziali nel portachiavi del sistema,
-  archivi e pianificatori in un isolate separato, preferiti e ordine dei canali, schermo intero nativo, guida EPG a griglia, importazione parziale e pulizia doppioni, gestore delle playlist con sorgenti separate, regole automatiche, cronologia, copertura EPG e salute degli stream), 34 test, build Linux provata. CI `app.yml`.
+  archivi e pianificatori in un isolate separato, preferiti e ordine dei canali, schermo intero nativo, guida EPG a griglia, importazione parziale e pulizia doppioni, gestore delle playlist con sorgenti separate, regole automatiche, cronologia, copertura EPG, salute degli stream e aggiornamento adattivo), 35 test, build Linux provata. CI `app.yml`.
 - ⏳ `server/`, `sidecar/`: cartelle vuote.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
@@ -81,8 +81,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   Build Linux: `libgtk-3-dev libmpv-dev libsecret-1-dev`; mimalloc arriva da `third_party/` (qui GitHub ne blocca il download).
 
 ## 7. Prossimi passi consigliati (in ordine)
-1. Gestore delle playlist, Fase 3: fatte copertura EPG e salute degli stream; restano aggiornamento
-   adattivo, statistiche, profili (sceglie l'utente; vedi `TODO.md`),
+1. Gestore delle playlist, Fase 3: fatti copertura EPG, salute degli stream e aggiornamento
+   adattivo; restano statistiche e profili (sceglie l'utente; vedi `TODO.md`),
    e prove a mano su Windows/macOS/Linux (e TV col telecomando) di gestore, importazione, doppioni, guida,
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
 2. Poi: editor, registrazioni, Android TV, server (immagine Docker), sidecar WorldLiveTV (vedi `TODO.md`).

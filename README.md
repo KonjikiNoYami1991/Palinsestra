@@ -30,6 +30,8 @@ registrazioni e un server facoltativo per l'homelab.
   - **copertura della guida**: quanti canali hanno l'EPG, quali no e perché, con abbinamenti proposti
   - **salute degli stream**: controllo a mano e lento (un canale alla volta), senza scaricare lo stream, con
     esiti chiari e la possibilità di nascondere i canali che non vanno da tempo
+  - **aggiornamento adattivo**: le playlist che cambiano spesso si controllano più spesso, quelle ferme più di
+    rado, sempre entro limiti sicuri e rispettando le indicazioni del server
 - Schermo intero vero e lettore basato su libmpv
 
 ## ✨ Cosa farà
