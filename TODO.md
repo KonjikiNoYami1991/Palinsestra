@@ -344,7 +344,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Rapporto d'aspetto, zoom/ritaglio, deinterlacciamento, normalizzazione volume
 - [x] Schermo intero vero (finestra del sistema + solo video): `F`, `F11`, doppio clic o pulsante sul video; `Esc` esce
 - [ ] Picture-in-picture, sempre in primo piano
-- [ ] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi)
+- [x] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi; pulsante e tasto I)
 - [~] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando.
       Fatti ultimo canale (Backspace, giallo) e numeri; manca il precaricamento
 - [ ] Scorciatoie da tastiera e telecomando configurabili; screenshot
@@ -362,7 +362,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Rilevamento automatico del decoder hardware disponibile (mpv `hwdec=auto-safe`):
       NVDEC/D3D11VA (Windows), VideoToolbox (macOS/iOS), VA-API (Linux), MediaCodec (Android)
 - [ ] Fallback software immediato e silenzioso se il decoder hardware fallisce, per singolo codec
-- [ ] Indicatore nel riquadro statistiche (hardware/software) e override manuale nelle impostazioni
+- [x] Indicatore nel riquadro statistiche (hardware/software)
+- [ ] Override manuale della decodifica nelle impostazioni
 
 ## Telecomando e scorciatoie
 - [ ] Navigazione completa con frecce/OK/Indietro (Android TV, telecomandi IR/MCE, HDMI-CEC tramite la TV)

@@ -11,6 +11,7 @@ import 'package:library_core/library_core.dart';
 import 'package:palinsestra/src/backend.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/services.dart';
+import 'package:palinsestra/src/stream_stats.dart';
 import 'package:palinsestra/src/window.dart';
 
 /// Finestra finta: registra le richieste di schermo intero.
@@ -52,6 +53,19 @@ class FakeEngine implements PlaybackEngine {
 
   @override
   Stream<bool> get buffering => _buffering.stream;
+
+  @override
+  Future<StreamStats> stats() async => const StreamStats(
+    width: 1920,
+    height: 1080,
+    fps: 25,
+    videoCodec: 'h264',
+    audioCodec: 'aac',
+    audioChannels: 2,
+    videoBitrate: 4.2e6,
+    buffer: Duration(seconds: 3),
+    hwdec: 'vaapi',
+  );
 
   @override
   Future<void> dispose() async {

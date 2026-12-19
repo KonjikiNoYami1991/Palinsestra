@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
 import 'sleep_timer.dart';
+import 'stream_stats.dart';
 
 /// Motore di riproduzione. L'implementazione vera usa libmpv (media_kit);
 /// i test ne usano una finta.
@@ -18,6 +19,9 @@ abstract interface class PlaybackEngine {
   /// Errori di apertura o di flusso (messaggi di libmpv).
   Stream<String> get errors;
   Stream<bool> get buffering;
+
+  /// Statistiche del flusso attuale (riquadro di diagnosi).
+  Future<StreamStats> stats();
   Future<void> dispose();
 }
 
@@ -62,6 +66,9 @@ class PlaybackController extends ChangeNotifier {
   /// Attesa tra un giro di tentativi e il successivo.
   final RetryBackoff retryBackoff;
   late final List<StreamSubscription<Object?>> _subs;
+
+  /// Riquadro delle statistiche del flusso acceso o spento (tasto `I`).
+  final showStats = ValueNotifier<bool>(false);
 
   /// Timer di spegnimento legato a questo player.
   late final SleepTimer sleepTimer = SleepTimer(this);
@@ -227,6 +234,7 @@ class PlaybackController extends ChangeNotifier {
   void dispose() {
     _cancelRetry();
     sleepTimer.dispose();
+    showStats.dispose();
     for (final s in _subs) {
       s.cancel();
     }
