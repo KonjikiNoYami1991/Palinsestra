@@ -23,6 +23,13 @@ typedef ServicesFactory = AppServices Function(CredentialVault credentials);
 /// Contenuto dell'editor di una figlia.
 typedef EditorContent = ({
   List<EditorRow> rows,
+
+  /// Problemi trovati dal validatore.
+  List<EditorIssue> issues,
+
+  /// Vero se c'è una guida: solo allora si controllano i `tvg-id`.
+  bool guideLoaded,
+
   String? undoLabel,
   String? redoLabel,
 });
@@ -489,8 +496,14 @@ final class Backend {
     final st = w.services.library.derivedState(id);
     if (st == null) return null;
     final h = w.history(id);
+    final guide = {for (final c in w.services.epg.channels()) c.id};
     return (
       rows: editorRows(st),
+      issues: validateDocument(
+        st.document,
+        guideIds: guide.isEmpty ? null : guide,
+      ),
+      guideLoaded: guide.isNotEmpty,
       undoLabel: h.undoLabel,
       redoLabel: h.redoLabel,
     );
@@ -498,24 +511,29 @@ final class Backend {
 
   /// Modifica una figlia con [op] (registrata per annulla/ripeti come
   /// [label]). Se [op] fallisce non cambia nulla e l'errore torna qui.
-  Future<LibraryUpdate> editDerived(
+  /// Restituisce `null` se la modifica non ha cambiato niente.
+  Future<LibraryUpdate?> editDerived(
     String id,
     String label,
     void Function(DerivedState state) op,
-  ) => _update((w) {
-    final lib = w.services.library;
-    final st = lib.derivedState(id);
-    if (st == null) throw StateError('Playlist derivata sparita');
-    final h = w.history(id)..record(st, label);
-    try {
-      op(st);
-    } catch (_) {
-      h.dropLast();
-      rethrow;
-    }
-    lib.saveDerivedState(st);
-    return w.refreshDue();
-  });
+  ) async {
+    final changed = await _call<bool>((w) {
+      final lib = w.services.library;
+      final st = lib.derivedState(id);
+      if (st == null) throw StateError('Playlist derivata sparita');
+      final h = w.history(id)..record(st, label);
+      try {
+        op(st);
+      } catch (_) {
+        h.dropLast();
+        rethrow;
+      }
+      if (!h.keepIfChanged(st)) return false;
+      lib.saveDerivedState(st);
+      return true;
+    });
+    return changed ? _update((w) => w.refreshDue()) : null;
+  }
 
   /// Annulla ([redo] falso) o ripete l'ultima modifica di una figlia.
   Future<LibraryUpdate> undoEdit(String id, {bool redo = false}) =>
