@@ -275,8 +275,10 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Accesso rapido da telecomando (Android TV) e tasti configurabili
 
 ## Ricerca canali
-- [ ] Ricerca istantanea mentre scrivi, tollerante a maiuscole, accenti, spazi e refusi
-- [ ] Cerca in nome, `tvg-name`, gruppo, numero canale e (opzionale) programmi EPG in onda/futuri
+- [x] Ricerca istantanea mentre scrivi, tollerante a maiuscole, accenti, spazi e refusi (`ChannelSearch` in
+      library_core: parole in qualsiasi ordine, una lettera sbagliata da 4 lettere, due da 8; i più somiglianti prima)
+- [~] Cerca in nome, `tvg-name`, gruppo, numero canale e (opzionale) programmi EPG in onda/futuri. Fatti nome,
+      `tvg-name`, gruppo e numero; mancano i programmi (serve FTS5 nell'archivio EPG)
 - [ ] Filtri: sorgente, gruppo, preferiti, solo canali con EPG, solo funzionanti
 - [ ] Risultati raggruppati come nell'albero (niente doppioni) e cronologia delle ricerche recenti
 - [x] Digitazione del numero canale da telecomando/tastiera (cifre e tastierino, Invio per non aspettare;

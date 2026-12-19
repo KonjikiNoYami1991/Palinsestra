@@ -602,7 +602,7 @@ class _ChannelPanel extends StatelessWidget {
             builder: (context, constraints) {
               final search = TextField(
                 decoration: const InputDecoration(
-                  hintText: 'Cerca canale',
+                  hintText: 'Cerca canale, gruppo o numero',
                   prefixIcon: Icon(Icons.search),
                   isDense: true,
                   border: OutlineInputBorder(),
