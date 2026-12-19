@@ -18,6 +18,7 @@ class PlaylistSource {
     this.priority = 0,
     this.refreshInterval,
     this.userAgent,
+    this.adaptive = true,
   });
 
   /// Identificativo stabile (non cambia se l'utente rinomina la sorgente).
@@ -41,6 +42,12 @@ class PlaylistSource {
   /// credenziali vere vanno nel portachiavi, non qui.
   final String? userAgent;
 
+  /// Aggiornamento adattivo (solo per i link con un intervallo): impara
+  /// quanto spesso la playlist cambia davvero e regola l'intervallo
+  /// (vedi `AdaptiveRefresh`). Disattivato: sempre esattamente
+  /// [refreshInterval].
+  final bool adaptive;
+
   /// Copia con alcuni campi cambiati.
   PlaylistSource copyWith({
     String? name,
@@ -50,6 +57,7 @@ class PlaylistSource {
     int? priority,
     Duration? refreshInterval,
     String? userAgent,
+    bool? adaptive,
   }) => PlaylistSource(
     id: id,
     name: name ?? this.name,
@@ -59,6 +67,7 @@ class PlaylistSource {
     priority: priority ?? this.priority,
     refreshInterval: refreshInterval ?? this.refreshInterval,
     userAgent: userAgent ?? this.userAgent,
+    adaptive: adaptive ?? this.adaptive,
   );
 
   /// Vero se cambia **cosa** si scarica (indirizzo, tipo, User-Agent):
@@ -76,7 +85,8 @@ class PlaylistSource {
       other.name == name &&
       other.enabled == enabled &&
       other.priority == priority &&
-      other.refreshInterval == refreshInterval;
+      other.refreshInterval == refreshInterval &&
+      other.adaptive == adaptive;
 
   @override
   int get hashCode => Object.hash(
@@ -88,6 +98,7 @@ class PlaylistSource {
     priority,
     refreshInterval,
     userAgent,
+    adaptive,
   );
 
   @override
@@ -116,6 +127,9 @@ final class SourceStatus {
     this.entries,
     this.error,
     this.errorAt,
+    this.nextInterval,
+    this.unchanged = 0,
+    this.serverFresh,
   });
 
   /// URL da cui viene la copia in cache (i validatori valgono solo per lui).
@@ -142,6 +156,33 @@ final class SourceStatus {
   /// tentativo è riuscito.
   final String? error;
   final DateTime? errorAt;
+
+  /// Intervallo imparato dall'aggiornamento adattivo (`null` = non ancora
+  /// imparato: vale quello scelto).
+  final Duration? nextInterval;
+
+  /// Controlli riusciti di fila senza cambiamenti (0 dopo un cambiamento).
+  final int unchanged;
+
+  /// Per quanto il server ha dichiarato valida l'ultima risposta.
+  final Duration? serverFresh;
+
+  /// Copia per un controllo fallito: tiene tutto e aggiunge l'errore.
+  SourceStatus withError(String message, DateTime at) => SourceStatus(
+    fetchedUrl: fetchedUrl,
+    etag: etag,
+    lastModified: lastModified,
+    fileModified: fileModified,
+    fileSize: fileSize,
+    checkedAt: checkedAt,
+    updatedAt: updatedAt,
+    entries: entries,
+    error: message,
+    errorAt: at,
+    nextInterval: nextInterval,
+    unchanged: unchanged,
+    serverFresh: serverFresh,
+  );
 
   @override
   String toString() =>

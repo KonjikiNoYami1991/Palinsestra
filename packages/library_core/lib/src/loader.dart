@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:m3u_core/m3u_core.dart';
 
+import 'adaptive.dart';
 import 'credentials.dart';
 import 'redact.dart';
 import 'source.dart';
@@ -122,6 +123,7 @@ final class PlaylistLoader {
     this.userAgent = 'Palinsestra',
     this.decorate,
     this.credentials,
+    this.adaptive = const AdaptiveRefresh(),
     DateTime Function()? clock,
   }) : _client = client ?? (HttpClient()..connectionTimeout = _connect),
        _ownsClient = client == null,
@@ -146,6 +148,9 @@ final class PlaylistLoader {
   /// `location` salvata i segreti sono segnaposto `{{nome}}` (vedi
   /// [extractCredentials]); qui vengono sostituiti solo per la richiesta.
   final CredentialVault? credentials;
+
+  /// Regole dell'aggiornamento adattivo.
+  final AdaptiveRefresh adaptive;
 
   final HttpClient _client;
   final bool _ownsClient;
@@ -198,9 +203,54 @@ final class PlaylistLoader {
       case SourceKind.url:
         final checked = st?.checkedAt;
         if (checked == null || st?.fetchedUrl != source.location) return true;
-        final every = source.refreshInterval;
+        final every = currentInterval(source);
         return every != null && !_now().isBefore(checked.add(every));
     }
+  }
+
+  /// Intervallo che vale ora per una sorgente da link: quello imparato se
+  /// l'aggiornamento è adattivo, altrimenti quello scelto. `null` = manuale.
+  Duration? currentInterval(PlaylistSource source) {
+    final every = source.refreshInterval;
+    if (every == null || source.kind != SourceKind.url) return every;
+    if (!source.adaptive) return every;
+    return adaptive.effective(
+      every,
+      store.sourceStatus(source.id)?.nextInterval,
+    );
+  }
+
+  /// Quando è previsto il prossimo controllo automatico (`null` se manuale o
+  /// file locale, che si controlla di continuo).
+  DateTime? nextCheckAt(PlaylistSource source) {
+    final every = currentInterval(source);
+    if (every == null || source.kind != SourceKind.url) return null;
+    final checked = store.sourceStatus(source.id)?.checkedAt;
+    return checked?.add(every);
+  }
+
+  Duration? _learn(
+    PlaylistSource source,
+    SourceStatus? prev, {
+    required bool changed,
+    required Duration? fresh,
+  }) {
+    final every = source.refreshInterval;
+    if (every == null || !source.adaptive) return prev?.nextInterval;
+    return adaptive.next(
+      base: every,
+      current: prev?.nextInterval,
+      changed: changed,
+      serverFresh: fresh,
+    );
+  }
+
+  static bool _equalBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   /// Dimentica la copia in cache di una sorgente (es. dopo l'eliminazione).
@@ -250,6 +300,12 @@ final class PlaylistLoader {
     final etag = response.headers.value(HttpHeaders.etagHeader);
     final lastModified = response.headers.value(HttpHeaders.lastModifiedHeader);
     final now = _now();
+    final fresh = serverFreshness(
+      cacheControl: response.headers.value(HttpHeaders.cacheControlHeader),
+      expires: response.headers.value(HttpHeaders.expiresHeader),
+      date: response.headers.value(HttpHeaders.dateHeader),
+      now: now,
+    );
 
     if (response.statusCode == HttpStatus.notModified && conditional) {
       await response.drain<void>();
@@ -263,6 +319,9 @@ final class PlaylistLoader {
           checkedAt: now,
           updatedAt: prev!.updatedAt,
           entries: doc.entries.length,
+          nextInterval: _learn(source, prev, changed: false, fresh: fresh),
+          unchanged: prev.unchanged + 1,
+          serverFresh: fresh,
         ),
       );
       return SourceLoad(LoadedPlaylist(source, doc), LoadOrigin.notModified);
@@ -281,7 +340,13 @@ final class PlaylistLoader {
     }
     final data = bytes.takeBytes();
     final doc = _validate(data);
-    await _writeCache(source.id, data);
+    // Stessi byte di prima (server senza ETag/Last-Modified, o "Aggiorna
+    // ora"): non è un cambiamento, né per la data né per l'adattivo.
+    final same =
+        prev?.fetchedUrl == source.location &&
+        cache.existsSync() &&
+        _equalBytes(await cache.readAsBytes(), data);
+    if (!same) await _writeCache(source.id, data);
     store.saveSourceStatus(
       source.id,
       SourceStatus(
@@ -289,8 +354,13 @@ final class PlaylistLoader {
         etag: etag,
         lastModified: lastModified,
         checkedAt: now,
-        updatedAt: now,
+        updatedAt: same ? prev!.updatedAt : now,
         entries: doc.entries.length,
+        nextInterval: prev?.checkedAt == null
+            ? null
+            : _learn(source, prev, changed: !same, fresh: fresh),
+        unchanged: same ? prev!.unchanged + 1 : 0,
+        serverFresh: fresh,
       ),
     );
     return SourceLoad(LoadedPlaylist(source, doc), LoadOrigin.downloaded);
@@ -365,18 +435,7 @@ final class PlaylistLoader {
     final now = _now();
     store.saveSourceStatus(
       source.id,
-      SourceStatus(
-        fetchedUrl: prev?.fetchedUrl,
-        etag: prev?.etag,
-        lastModified: prev?.lastModified,
-        fileModified: prev?.fileModified,
-        fileSize: prev?.fileSize,
-        checkedAt: prev?.checkedAt,
-        updatedAt: prev?.updatedAt,
-        entries: prev?.entries,
-        error: message,
-        errorAt: now,
-      ),
+      (prev ?? const SourceStatus()).withError(message, now),
     );
     final cache = _cacheFile(source.id);
     if (!cache.existsSync()) throw SourceLoadException(source.id, message);
