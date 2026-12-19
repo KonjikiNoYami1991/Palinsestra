@@ -105,6 +105,7 @@ class LibraryController extends ChangeNotifier {
     try {
       _apply(await backend.start());
       _setFavorites(await backend.favorites());
+      _profiles = await backend.profiles();
     } finally {
       _setLoading(false);
     }
@@ -302,6 +303,66 @@ class LibraryController extends ChangeNotifier {
       _apply(await backend.setSourceRules(sourceId, rules));
 
   /// Nomi dei gruppi originali di una playlist.
+  // ------------------------------------------------- profili di sorgenti
+
+  List<SourceProfile> _profiles = const [];
+
+  /// Profili di sorgenti (si caricano con [loadProfiles]).
+  List<SourceProfile> get profiles => _profiles;
+
+  /// Playlist accese ora.
+  Set<String> get enabledSources => {
+    for (final s in sources)
+      if (s.enabled) s.id,
+  };
+
+  /// Il profilo che corrisponde alle playlist accese ora, se c'è.
+  SourceProfile? get activeSourceProfile =>
+      activeProfile(_profiles, enabledSources, {for (final s in sources) s.id});
+
+  Future<void> loadProfiles() async {
+    final p = await backend.profiles();
+    if (_disposed) return;
+    _profiles = p;
+    notifyListeners();
+  }
+
+  /// Salva le playlist accese ora come profilo (nuovo, o [id] da aggiornare).
+  Future<int> saveProfile(String name, {int? id, Set<String>? sources}) async {
+    final out = await backend.saveProfile(
+      name,
+      sources ?? enabledSources,
+      id: id,
+    );
+    await loadProfiles();
+    return out;
+  }
+
+  Future<void> removeProfile(int id) async {
+    await backend.removeProfile(id);
+    await loadProfiles();
+  }
+
+  /// Applica un profilo; restituisce le playlist accese prima (per
+  /// annullare con [setEnabledSources]), `null` se non c'è nulla da fare.
+  Future<Set<String>?> applyProfile(int id) async {
+    final p = _profiles.where((p) => p.id == id).firstOrNull;
+    final existing = {for (final s in sources) s.id};
+    if (p == null || p.sources.intersection(existing).isEmpty) return null;
+    final before = enabledSources;
+    await setEnabledSources(p.sources.intersection(existing));
+    return before;
+  }
+
+  Future<void> setEnabledSources(Set<String> ids) async {
+    _setLoading(true);
+    try {
+      _apply(await backend.setEnabledSources(ids));
+    } finally {
+      _setLoading(false);
+    }
+  }
+
   /// Statistiche della playlist (`null` se non è ancora caricata).
   Future<PlaylistStats?> sourceStats(String sourceId) =>
       backend.sourceStats(sourceId);

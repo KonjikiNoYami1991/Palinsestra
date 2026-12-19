@@ -34,6 +34,8 @@ registrazioni e un server facoltativo per l'homelab.
     rado, sempre entro limiti sicuri e rispettando le indicazioni del server
   - **statistiche** di ogni playlist: gruppi, qualità indicata nei nomi, dirette/film/serie/radio, quanti
     canali hanno id della guida, logo e archivio, quanto resta in libreria dopo le tue scelte
+  - **profili di playlist** (per esempio "Casa" e "Sport"): cambi con un clic quali playlist sono attive,
+    con annulla
 - Schermo intero vero e lettore basato su libmpv
 
 ## ✨ Cosa farà

@@ -9,6 +9,7 @@ import 'duplicates_page.dart';
 import 'epg_coverage_view.dart';
 import 'health_view.dart';
 import 'import_dialog.dart';
+import 'profile_menu.dart';
 import 'source_history.dart';
 import 'sources_dialog.dart';
 import 'stats_view.dart';
@@ -108,6 +109,7 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
           appBar: AppBar(
             title: const Text('Gestore playlist'),
             actions: [
+              if (sources.isNotEmpty) ProfileMenu(library: _lib),
               IconButton(
                 tooltip: 'Pulizia doppioni (tutte le playlist)',
                 icon: const Icon(Icons.cleaning_services_outlined),
