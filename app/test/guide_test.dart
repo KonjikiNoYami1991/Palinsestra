@@ -116,6 +116,20 @@ void main() {
       reason: 'canali senza tvg-id',
     );
 
+    // Frecce sulle celle: si passa al programma accanto.
+    Focus.of(tester.element(find.text('Telegiornale'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    final focused = FocusManager.instance.primaryFocus!.context!;
+    expect(
+      find.descendant(
+        of: find.byElementPredicate((e) => e == focused),
+        matching: find.text('Documentario'),
+      ),
+      findsOneWidget,
+    );
+
     await tester.tap(find.text('Telegiornale'));
     await settle(tester);
     expect(find.text('Guarda ora'), findsOneWidget);

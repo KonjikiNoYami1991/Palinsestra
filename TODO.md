@@ -15,7 +15,8 @@ Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
       informazioni mai affidate solo al colore. Fatto: anello di focus comune (`focus_ring.dart`), lettere G/F
       inattive mentre si scrive, CH+/CH- e Indietro del telecomando, riordino con frecce (2.5.7), volume con
       etichetta, controlli sul video con fondo scuro, stato dei programmi in guida anche a voce.
-      Manca: icone (3:1) non coperte dai test automatici, navigazione a frecce dentro le celle della guida
+      Frecce ←/→/↑/↓ tra le celle della guida (il tempo scorre da solo quando il programma accanto è fuori vista).
+      Manca: icone (3:1) non coperte dai test automatici
 - [x] Revisione delle schermate esistenti (lista canali, guida, gestore, player) e test automatici
       (`app/test/accessibility_test.dart`: bersagli, etichette, contrasto in tema scuro e chiaro, testo al 200%,
       tastiera/telecomando). L'editor ha bisogno di un suo test a parte
