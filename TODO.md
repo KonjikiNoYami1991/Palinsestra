@@ -447,13 +447,13 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [ ] Non interrompe mai le registrazioni in corso
 
 ## Controllo parentale
-- [~] PIN (salvato solo come hash, mai in chiaro) per sbloccare canali, gruppi o sorgenti bloccati. Fatto
+- [x] PIN (salvato solo come hash, mai in chiaro) per sbloccare canali, gruppi o sorgenti bloccati. Fatto
       (`app/lib/src/parental.dart`, `parental.json`): PIN di 4–8 cifre come PBKDF2-HMAC-SHA256 con sale (120 000 giri,
-      in un isolate), canali e gruppi bloccati (anche i sottogruppi), finestra da Impostazioni › Controllo parentale.
-      Mancano le sorgenti intere
+      in un isolate), canali, gruppi (anche i sottogruppi) e playlist intere bloccati, finestra da Impostazioni ›
+      Controllo parentale
 - [ ] Blocco per classificazione EPG (`<rating>` XMLTV) quando disponibile, e per fascia oraria
-- [~] Nascondere automaticamente i gruppi per adulti (parole chiave configurabili), non solo bloccarli. Fatto con
-      parole fisse a parola intera (adult, adulti, xxx, 18+, porn, erotic…); manca renderle modificabili
+- [x] Nascondere automaticamente i gruppi per adulti (parole chiave configurabili), non solo bloccarli: parole fisse
+      a parola intera (adult, adulti, xxx, 18+, porn, erotic…) più quelle aggiunte nella finestra
 - [x] Sblocco temporaneo (30 min, 1 ora, 3 ore o fino alla chiusura), poi blocco automatico (il canale bloccato
       in visione si ferma); "Blocca adesso"
 - [ ] Profili (es. "Bambini") con lista canali e impostazioni ridotte

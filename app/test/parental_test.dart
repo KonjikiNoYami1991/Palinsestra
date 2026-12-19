@@ -85,6 +85,16 @@ void main() {
     expect(p.requiresPin(_named(lib, 'Bimbi'), lib), isTrue);
     expect(p.requiresPin(_named(lib, 'TG'), lib), isTrue);
 
+    // Parole aggiunte e playlist intera.
+    expect(p.requiresPin(_named(lib, 'Viaggi'), lib), isFalse);
+    p.extraKeywords = [' Hotel ', '', 'xxx'];
+    expect(p.extraKeywords, ['hotel'], reason: 'pulite, senza doppioni');
+    expect(p.requiresPin(_named(lib, 'Viaggi'), lib), isTrue);
+    p.extraKeywords = const [];
+    expect(p.requiresPin(_named(lib, 'Viaggi'), lib), isFalse);
+    p.setSourceLocked('a', true);
+    expect(p.requiresPin(_named(lib, 'Viaggi'), lib), isTrue);
+
     // Sblocco per un'ora, poi di nuovo bloccato.
     expect(await p.unlock('0000'), isFalse);
     expect(await p.unlock('1234', duration: const Duration(hours: 1)), isTrue);
@@ -101,6 +111,7 @@ void main() {
     expect(await again.checkPin('1234'), isTrue);
     expect(again.hideAdult, isFalse);
     expect(again.lockedGroups, {cartoni.pathKey});
+    expect(again.lockedSources, {'a'});
 
     // Togliere il PIN spegne tutto.
     expect(await again.removePin('1234'), isTrue);
