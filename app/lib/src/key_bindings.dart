@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'package:flutter/services.dart';
+
+/// Azioni della schermata principale con tasti personalizzabili (tastiera,
+/// telecomando, tastierine multimediali).
+enum AppAction {
+  channelUp('Canale successivo'),
+  channelDown('Canale precedente'),
+  lastChannel('Ultimo canale guardato (e ritorno)'),
+  playPause("Ferma, o riprendi l'ultimo canale"),
+  stop('Ferma'),
+  guide('Guida a griglia'),
+  favorite('Canale in visione nei/fuori dai preferiti'),
+  fullscreen('Schermo intero'),
+  stats('Statistiche del flusso'),
+  tracks('Audio, sottotitoli e immagine'),
+  aspect("Adattamento dell'immagine"),
+  mute('Muto'),
+  volumeUp('Volume su'),
+  volumeDown('Volume giù'),
+  info('Barra informazioni del canale'),
+  help('Elenco delle scorciatoie');
+
+  const AppAction(this.label);
+  final String label;
+}
+
+/// Tasti predefiniti di ogni azione.
+final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
+  AppAction.channelUp: [
+    LogicalKeyboardKey.pageDown,
+    LogicalKeyboardKey.channelUp,
+    LogicalKeyboardKey.mediaTrackNext,
+  ],
+  AppAction.channelDown: [
+    LogicalKeyboardKey.pageUp,
+    LogicalKeyboardKey.channelDown,
+    LogicalKeyboardKey.mediaTrackPrevious,
+  ],
+  AppAction.lastChannel: [
+    LogicalKeyboardKey.backspace,
+    LogicalKeyboardKey.colorF2Yellow,
+    LogicalKeyboardKey.lastNumberRedial,
+  ],
+  AppAction.playPause: [LogicalKeyboardKey.mediaPlayPause],
+  AppAction.stop: [LogicalKeyboardKey.mediaStop],
+  AppAction.guide: [
+    LogicalKeyboardKey.keyG,
+    LogicalKeyboardKey.guide,
+    LogicalKeyboardKey.colorF1Green,
+  ],
+  AppAction.favorite: [LogicalKeyboardKey.colorF0Red],
+  AppAction.fullscreen: [
+    LogicalKeyboardKey.keyF,
+    LogicalKeyboardKey.f11,
+    LogicalKeyboardKey.zoomToggle,
+  ],
+  AppAction.stats: [LogicalKeyboardKey.keyI],
+  AppAction.tracks: [
+    LogicalKeyboardKey.keyT,
+    LogicalKeyboardKey.closedCaptionToggle,
+    LogicalKeyboardKey.subtitle,
+  ],
+  AppAction.aspect: [LogicalKeyboardKey.keyR],
+  AppAction.mute: [LogicalKeyboardKey.keyM, LogicalKeyboardKey.audioVolumeMute],
+  AppAction.volumeUp: [
+    LogicalKeyboardKey.equal,
+    LogicalKeyboardKey.add,
+    LogicalKeyboardKey.numpadAdd,
+    LogicalKeyboardKey.audioVolumeUp,
+  ],
+  AppAction.volumeDown: [
+    LogicalKeyboardKey.minus,
+    LogicalKeyboardKey.numpadSubtract,
+    LogicalKeyboardKey.audioVolumeDown,
+  ],
+  AppAction.info: [LogicalKeyboardKey.info],
+  AppAction.help: [LogicalKeyboardKey.colorF3Blue],
+};
+
+/// Tasti che non si possono assegnare: cifre (numero del canale), Invio,
+/// Esc, Tab e frecce (navigazione), tasti modificatori.
+bool isReservedKey(LogicalKeyboardKey key) {
+  final fixed = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.escape,
+    LogicalKeyboardKey.tab,
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.space,
+  };
+  if (fixed.contains(key)) return true;
+  if (LogicalKeyboardKey.collapseSynonyms({key}).any(
+    (k) => {
+      LogicalKeyboardKey.shift,
+      LogicalKeyboardKey.control,
+      LogicalKeyboardKey.alt,
+      LogicalKeyboardKey.meta,
+    }.contains(k),
+  )) {
+    return true;
+  }
+  final label = key.keyLabel;
+  return RegExp(r'^(Numpad )?[0-9]$').hasMatch(label);
+}
+
+/// Il tasto scrive un carattere: vale solo fuori dai campi di testo.
+bool isTypingKey(LogicalKeyboardKey key) =>
+    key == LogicalKeyboardKey.backspace ||
+    (key.keyLabel.length == 1 && key.keyLabel.trim().isNotEmpty) ||
+    key.keyLabel.startsWith('Numpad ');
+
+/// Nome del tasto da mostrare (in italiano per quelli dei telecomandi).
+String keyName(LogicalKeyboardKey key) =>
+    _names[key] ??
+    (key.keyLabel.isEmpty ? (key.debugName ?? '?') : key.keyLabel);
+
+final _names = {
+  LogicalKeyboardKey.pageDown: 'PagGiù',
+  LogicalKeyboardKey.pageUp: 'PagSu',
+  LogicalKeyboardKey.channelUp: 'CH+',
+  LogicalKeyboardKey.channelDown: 'CH−',
+  LogicalKeyboardKey.mediaTrackNext: '⏭',
+  LogicalKeyboardKey.mediaTrackPrevious: '⏮',
+  LogicalKeyboardKey.mediaPlayPause: '⏯',
+  LogicalKeyboardKey.mediaStop: '⏹',
+  LogicalKeyboardKey.backspace: 'Backspace',
+  LogicalKeyboardKey.colorF0Red: 'Rosso',
+  LogicalKeyboardKey.colorF1Green: 'Verde',
+  LogicalKeyboardKey.colorF2Yellow: 'Giallo',
+  LogicalKeyboardKey.colorF3Blue: 'Blu',
+  LogicalKeyboardKey.guide: 'Guida',
+  LogicalKeyboardKey.info: 'Info',
+  LogicalKeyboardKey.lastNumberRedial: 'Richiama',
+  LogicalKeyboardKey.zoomToggle: 'Zoom',
+  LogicalKeyboardKey.closedCaptionToggle: 'Sottotitoli',
+  LogicalKeyboardKey.subtitle: 'Sottotitoli',
+  LogicalKeyboardKey.audioVolumeMute: 'Muto',
+  LogicalKeyboardKey.audioVolumeUp: 'Vol+',
+  LogicalKeyboardKey.audioVolumeDown: 'Vol−',
+  LogicalKeyboardKey.add: '+',
+  LogicalKeyboardKey.numpadAdd: 'Tastierino +',
+  LogicalKeyboardKey.minus: '−',
+  LogicalKeyboardKey.numpadSubtract: 'Tastierino −',
+};

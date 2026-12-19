@@ -138,6 +138,13 @@ void main() {
       await tester.tap(find.byTooltip('Impostazioni'));
       await wait(tester, 5);
       await checkAccessible(tester, 'impostazioni');
+      await tester.ensureVisible(find.byKey(const Key('settings-keys')));
+      await wait(tester, 5);
+      await tester.tap(find.byKey(const Key('settings-keys')));
+      await wait(tester, 5);
+      await checkAccessible(tester, 'scorciatoie');
+      await tester.tap(find.text('Chiudi').last);
+      await wait(tester, 5);
       await tester.tap(find.text('Chiudi'));
       await wait(tester, 5);
 

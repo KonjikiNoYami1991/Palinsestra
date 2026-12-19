@@ -10,6 +10,7 @@ import '../reminders.dart';
 import '../settings.dart';
 import '../sleep_timer.dart';
 import '../tracks.dart';
+import 'key_bindings_dialog.dart';
 import 'parental_dialog.dart';
 
 /// Impostazioni generali: tema, ordinamento della lista, timer.
@@ -99,6 +100,20 @@ class _SettingsDialog extends StatelessWidget {
               title: const Text("Riprendi l'ultimo canale guardato"),
               value: settings.resumeLastChannel,
               onChanged: (on) => settings.resumeLastChannel = on,
+            ),
+            heading('Scorciatoie'),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: const Key('settings-keys'),
+                onPressed: () => showKeyBindingsDialog(context, settings),
+                icon: const Icon(Icons.keyboard),
+                label: Text(
+                  settings.customKeys
+                      ? 'Tasti personalizzati…'
+                      : 'Tastiera e telecomando…',
+                ),
+              ),
             ),
             heading('Riproduzione'),
             DropdownMenu<int>(

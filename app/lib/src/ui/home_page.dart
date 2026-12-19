@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../key_bindings.dart';
 import '../library_controller.dart';
 import '../parental.dart';
 import '../playback.dart';
@@ -90,7 +91,22 @@ class _HomePageState extends State<HomePage> {
     _followGuide();
     // Ogni tasto, tocco o movimento del mouse conta come "ci sono".
     HardwareKeyboard.instance.addHandler(_onAnyKey);
+    _keySignature = _keys();
+    widget.settings.addListener(_onSettings);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onAnyPointer);
+  }
+
+  // Le scorciatoie si ricostruiscono solo se cambiano i tasti.
+  late String _keySignature;
+
+  String _keys() => [
+    for (final a in AppAction.values)
+      widget.settings.keysOf(a).map((k) => k.keyId).join(','),
+  ].join(';');
+
+  void _onSettings() {
+    final now = _keys();
+    if (now != _keySignature && mounted) setState(() => _keySignature = now);
   }
 
   bool _onAnyKey(KeyEvent _) {
@@ -140,6 +156,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _numberTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_onAnyKey);
+    widget.settings.removeListener(_onSettings);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
     _unbind();
     parental.removeListener(_applyParental);
@@ -319,54 +336,38 @@ class _HomePageState extends State<HomePage> {
     LogicalKeyboardKey.digit9,
   ];
 
+  /// Cosa fa ogni azione personalizzabile.
+  VoidCallback _handler(AppAction a) => switch (a) {
+    AppAction.channelUp => () => _zap(1),
+    AppAction.channelDown => () => _zap(-1),
+    AppAction.lastChannel => _lastChannel,
+    AppAction.playPause => _playPause,
+    AppAction.stop => () => player.stop(),
+    AppAction.guide => _openGuide,
+    AppAction.favorite => _toggleCurrentFavorite,
+    AppAction.fullscreen => _toggleFullscreen,
+    AppAction.stats => () => player.showStats.value = !player.showStats.value,
+    AppAction.tracks => _openTracks,
+    AppAction.aspect => _cycleAspect,
+    AppAction.mute => player.toggleMute,
+    AppAction.volumeUp => () => player.changeVolume(5),
+    AppAction.volumeDown => () => player.changeVolume(-5),
+    AppAction.info => player.showInfo,
+    AppAction.help => () => showShortcutsHelp(context, widget.settings),
+  };
+
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyG)): _openGuide,
+      // Fissi: Ctrl+…, cifre, Invio, Esc e "?".
       const SingleActivator(LogicalKeyboardKey.keyD, control: true):
           _toggleCurrentFavorite,
       const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
           lib.selectGroup(const []),
       for (var i = 0; i < _digits.length; i++)
         SingleActivator(_digits[i], control: true): () => _showFavoriteList(i),
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyF)):
-          _toggleFullscreen,
-      const SingleActivator(LogicalKeyboardKey.f11): _toggleFullscreen,
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyI)): () =>
-          player.showStats.value = !player.showStats.value,
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyT)):
-          _openTracks,
-      const SingleActivator(LogicalKeyboardKey.closedCaptionToggle):
-          _openTracks,
-      const SingleActivator(LogicalKeyboardKey.subtitle): _openTracks,
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyR)):
-          _cycleAspect,
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyM)):
-          player.toggleMute,
-      const SingleActivator(LogicalKeyboardKey.audioVolumeMute):
-          player.toggleMute,
-      const SingleActivator(LogicalKeyboardKey.audioVolumeUp): () =>
-          player.changeVolume(5),
-      const SingleActivator(LogicalKeyboardKey.audioVolumeDown): () =>
-          player.changeVolume(-5),
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.equal)): () =>
-          player.changeVolume(5),
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.add)): () =>
-          player.changeVolume(5),
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.numpadAdd)): () =>
-          player.changeVolume(5),
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.minus)): () =>
-          player.changeVolume(-5),
-      const _UnlessTyping(
-        SingleActivator(LogicalKeyboardKey.numpadSubtract),
-      ): () =>
-          player.changeVolume(-5),
       const SingleActivator(LogicalKeyboardKey.escape): () =>
           _setFullscreen(false),
-      const SingleActivator(LogicalKeyboardKey.pageDown): () => _zap(1),
-      const SingleActivator(LogicalKeyboardKey.pageUp): () => _zap(-1),
-      const SingleActivator(LogicalKeyboardKey.channelUp): () => _zap(1),
-      const SingleActivator(LogicalKeyboardKey.channelDown): () => _zap(-1),
       for (final (i, (key, pad)) in _plainDigits.indexed) ...{
         _UnlessTyping(SingleActivator(key)): () => _digit(i),
         _UnlessTyping(SingleActivator(pad)): () => _digit(i),
@@ -378,25 +379,16 @@ class _HomePageState extends State<HomePage> {
             _goToNumber,
       },
       const _UnlessTyping(CharacterActivator('?')): () =>
-          showShortcutsHelp(context),
-      // Telecomando: tasti dei media, guida e tasti colorati.
-      const SingleActivator(LogicalKeyboardKey.guide): _openGuide,
-      const SingleActivator(LogicalKeyboardKey.colorF0Red):
-          _toggleCurrentFavorite,
-      const SingleActivator(LogicalKeyboardKey.colorF1Green): _openGuide,
-      const SingleActivator(LogicalKeyboardKey.colorF2Yellow): _lastChannel,
-      const SingleActivator(LogicalKeyboardKey.colorF3Blue): () =>
-          showShortcutsHelp(context),
-      const SingleActivator(LogicalKeyboardKey.info): player.showInfo,
-      const SingleActivator(LogicalKeyboardKey.lastNumberRedial): _lastChannel,
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.backspace)):
-          _lastChannel,
-      const SingleActivator(LogicalKeyboardKey.mediaTrackNext): () => _zap(1),
-      const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious): () =>
-          _zap(-1),
-      const SingleActivator(LogicalKeyboardKey.mediaPlayPause): _playPause,
-      const SingleActivator(LogicalKeyboardKey.mediaStop): () => player.stop(),
-      const SingleActivator(LogicalKeyboardKey.zoomToggle): _toggleFullscreen,
+          showShortcutsHelp(context, widget.settings),
+      // Personalizzabili (Impostazioni › Scorciatoie); le lettere non
+      // scattano mentre si scrive.
+      for (final a in AppAction.values)
+        for (final k in widget.settings.keysOf(a))
+          isTypingKey(k)
+              ? _UnlessTyping(SingleActivator(k))
+              : SingleActivator(k): _handler(
+            a,
+          ),
     },
     child: PopScope(
       // Indietro (telecomando, Android) esce prima dallo schermo intero.
@@ -662,80 +654,71 @@ class _NumberEntry extends StatelessWidget {
 }
 
 /// Elenco delle scorciatoie (tasto `?`).
-Future<void> showShortcutsHelp(BuildContext context) => showDialog<void>(
-  context: context,
-  builder: (context) {
-    const rows = [
-      ('0 … 9', 'Vai al canale con quel numero (Invio per non aspettare)'),
-      ('PagGiù / CH+ / ⏭', 'Canale successivo'),
-      ('PagSu / CH− / ⏮', 'Canale precedente'),
-      ('Backspace / Giallo', 'Ultimo canale guardato (e ritorno)'),
-      ('⏯ / ⏹', 'Ferma, o riprendi l\'ultimo canale'),
-      ('Rosso', 'Canale in visione nei/fuori dai preferiti'),
-      ('Verde / Guida', 'Guida a griglia'),
-      ('Blu', 'Questo elenco'),
-      ('Info', 'Mostra la barra informazioni del canale'),
-      ('F, F11, doppio clic', 'Schermo intero'),
-      ('Esc / Indietro', 'Esci dallo schermo intero'),
-      ('G', 'Guida a griglia'),
-      ('I', 'Statistiche del flusso (qualità, bitrate, decodifica)'),
-      ('T / Sottotitoli', 'Audio, sottotitoli e immagine'),
-      ('+ / − / Vol+ / Vol−, rotella', 'Volume sul video'),
-      ('M / Muto, tasto centrale', 'Muto e ritorno al volume di prima'),
-      (
-        'R',
-        'Adattamento dell\'immagine (automatico, 16:9, 4:3, riempi, allarga)',
-      ),
-      ('Ctrl+D', 'Canale in visione nei/fuori dai preferiti'),
-      ('Ctrl+1 … Ctrl+9', 'Lista di preferiti 1…9'),
-      ('Ctrl+0', 'Tutti i canali'),
-      ('?', 'Questo elenco'),
-      ('Editor: Ctrl+Z / Ctrl+Y', 'Annulla / ripeti'),
-      ('Editor: Ctrl+F', 'Cerca'),
-      ('Editor: Canc', 'Elimina i canali scelti'),
-    ];
-    final t = Theme.of(context).textTheme;
-    return AlertDialog(
-      title: const Text('Scorciatoie da tastiera e telecomando'),
-      scrollable: true,
-      content: SizedBox(
-        width: 520,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (keys, what) in rows)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Wrap(
-                  spacing: 16,
-                  children: [
-                    SizedBox(
-                      width: 190,
-                      child: Text(keys, style: t.labelLarge),
+Future<void> showShortcutsHelp(BuildContext context, [AppSettings? settings]) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        String keys(AppAction a) => [
+          for (final k in settings?.keysOf(a) ?? defaultKeyBindings[a]!)
+            keyName(k),
+        ].join(' / ');
+        final rows = [
+          ('0 … 9', 'Vai al canale con quel numero (Invio per non aspettare)'),
+          for (final a in AppAction.values)
+            if (keys(a).isNotEmpty) (keys(a), a.label),
+          ('Doppio clic', 'Schermo intero'),
+          ('Esc / Indietro', 'Esci dallo schermo intero'),
+          ('Rotella, tasto centrale', 'Volume (o canali, a scelta) e muto'),
+          ('Ctrl+D', 'Canale in visione nei/fuori dai preferiti'),
+          ('Ctrl+1 … Ctrl+9', 'Lista di preferiti 1…9'),
+          ('Ctrl+0', 'Tutti i canali'),
+          ('?', 'Questo elenco'),
+          ('Editor: Ctrl+Z / Ctrl+Y', 'Annulla / ripeti'),
+          ('Editor: Ctrl+F', 'Cerca'),
+          ('Editor: Canc', 'Elimina i canali scelti'),
+        ];
+        final t = Theme.of(context).textTheme;
+        return AlertDialog(
+          title: const Text('Scorciatoie da tastiera e telecomando'),
+          scrollable: true,
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (keys, what) in rows)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Wrap(
+                      spacing: 16,
+                      children: [
+                        SizedBox(
+                          width: 190,
+                          child: Text(keys, style: t.labelLarge),
+                        ),
+                        Text(what),
+                      ],
                     ),
-                    Text(what),
-                  ],
+                  ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Le scorciatoie di una lettera o di una cifra non scattano '
+                  'mentre scrivi in un campo di testo.',
                 ),
-              ),
-            const SizedBox(height: 8),
-            const Text(
-              'Le scorciatoie di una lettera o di una cifra non scattano '
-              'mentre scrivi in un campo di testo.',
+              ],
+            ),
+          ),
+          actions: [
+            FilledButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Chiudi'),
             ),
           ],
-        ),
-      ),
-      actions: [
-        FilledButton(
-          autofocus: true,
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Chiudi'),
-        ),
-      ],
+        );
+      },
     );
-  },
-);
 
 /// Scorciatoia che non scatta mentre il focus è in un campo di testo: così
 /// "g" e "f" si possono scrivere nella ricerca.
