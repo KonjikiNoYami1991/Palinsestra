@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,7 +87,17 @@ class _HomePageState extends State<HomePage> {
     lib.guide.addListener(_followGuide);
     lib.addListener(_followGuide);
     _followGuide();
+    // Ogni tasto, tocco o movimento del mouse conta come "ci sono".
+    HardwareKeyboard.instance.addHandler(_onAnyKey);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onAnyPointer);
   }
+
+  bool _onAnyKey(KeyEvent _) {
+    player.idleCheck.activity();
+    return false; // il tasto prosegue verso le scorciatoie
+  }
+
+  void _onAnyPointer(PointerEvent _) => player.idleCheck.activity();
 
   void _reminderStarted(Reminder r) {
     if (widget.settings.reminderAutoSwitch && mounted) _watchReminder(r);
@@ -127,6 +138,8 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _numberTimer?.cancel();
+    HardwareKeyboard.instance.removeHandler(_onAnyKey);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
     _unbind();
     parental.removeListener(_applyParental);
     lib.guide.removeListener(_followGuide);

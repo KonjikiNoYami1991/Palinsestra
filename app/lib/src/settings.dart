@@ -28,6 +28,7 @@ class AppSettings extends ChangeNotifier {
     this._audioLanguage,
     this._deinterlace = false,
     this._infoBarSeconds = 5,
+    this._stillWatchingHours = 0,
     this._volumeNormalization = false,
     this._subtitleLanguage,
     this.file,
@@ -64,6 +65,10 @@ class AppSettings extends ChangeNotifier {
       hardwareDecoding: data['hardwareDecoding'] != false,
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
+      stillWatchingHours: switch (data['stillWatchingHours']) {
+        final int v when stillWatchingChoices.contains(v) => v,
+        _ => 0,
+      },
       infoBarSeconds: switch (data['infoBarSeconds']) {
         final int v when infoBarChoices.contains(v) => v,
         _ => 5,
@@ -94,6 +99,7 @@ class AppSettings extends ChangeNotifier {
   String? _audioLanguage;
   bool _deinterlace;
   int _infoBarSeconds;
+  int _stillWatchingHours;
   bool _volumeNormalization;
   String? _subtitleLanguage;
   String? _lastChannel;
@@ -139,6 +145,17 @@ class AppSettings extends ChangeNotifier {
   Duration? get _infoBarTimeout =>
       _infoBarSeconds == 0 ? null : Duration(seconds: _infoBarSeconds);
 
+  /// Ore proposte per "Stai ancora guardando?" (0 = mai).
+  static const stillWatchingChoices = [0, 2, 3, 4, 6];
+
+  /// Ore senza tasti né mouse prima di chiedere se c'è ancora qualcuno.
+  int get stillWatchingHours => _stillWatchingHours;
+  set stillWatchingHours(int v) =>
+      _set(() => _stillWatchingHours = v, _stillWatchingHours != v);
+
+  Duration? get _stillWatching =>
+      _stillWatchingHours == 0 ? null : Duration(hours: _stillWatchingHours);
+
   /// Deinterlacciamento sempre acceso (di base spento: costa calcolo e
   /// la maggior parte dei flussi IPTV è già progressiva).
   bool get deinterlace => _deinterlace;
@@ -182,6 +199,7 @@ class AppSettings extends ChangeNotifier {
     'audioLanguage': ?_audioLanguage,
     'deinterlace': _deinterlace,
     'infoBarSeconds': _infoBarSeconds,
+    'stillWatchingHours': _stillWatchingHours,
     'volumeNormalization': _volumeNormalization,
     'subtitleLanguage': ?_subtitleLanguage,
     'lastChannel': ?_lastChannel,
@@ -217,6 +235,7 @@ class AppSettings extends ChangeNotifier {
     // Il predefinito del motore è già l'hardware: si cambia solo se serve.
     if (!hwdec) unawaited(playback.engine.setHardwareDecoding(false));
     playback.infoBarTimeout = _infoBarTimeout;
+    playback.idleCheck.after = _stillWatching;
     var filters = (_deinterlace, _volumeNormalization);
     if (_deinterlace) unawaited(playback.engine.setDeinterlace(true));
     if (_volumeNormalization) {
@@ -268,6 +287,7 @@ class AppSettings extends ChangeNotifier {
         unawaited(playback.engine.setHardwareDecoding(hwdec));
       }
       playback.infoBarTimeout = _infoBarTimeout;
+      playback.idleCheck.after = _stillWatching;
       if (filters.$1 != _deinterlace) {
         unawaited(playback.engine.setDeinterlace(_deinterlace));
       }

@@ -107,4 +107,43 @@ void main() {
     expect(formatRemaining(const Duration(minutes: 90)), '1 h 30 min');
     expect(formatRemaining(const Duration(hours: 2)), '2 h');
   });
+
+  test('"Stai ancora guardando?": domanda, risposta e stop', () {
+    fakeAsync((async) {
+      final engine = FakeEngine();
+      final p = PlaybackController(engine);
+      final idle = IdleCheck(
+        p,
+        now: async.getClock(DateTime(2026, 12, 19, 22)).now,
+      );
+      p.play(_channel());
+      async.flushMicrotasks();
+
+      // Spento: nessuna domanda anche dopo molte ore.
+      async.elapse(const Duration(hours: 10));
+      expect(idle.asking, isFalse);
+
+      idle.after = const Duration(hours: 2);
+      async.elapse(const Duration(hours: 1));
+      idle.activity(); // attività: si ricomincia a contare
+      async.elapse(const Duration(hours: 1, minutes: 59));
+      expect(idle.asking, isFalse);
+      async.elapse(const Duration(seconds: 90));
+      expect(idle.asking, isTrue);
+      idle.activity();
+      expect(idle.asking, isFalse);
+      expect(p.channel, isNotNull);
+
+      // Nessuna risposta: la riproduzione si ferma.
+      async.elapse(const Duration(hours: 2, minutes: 1));
+      expect(idle.asking, isFalse);
+      expect(p.channel, isNull);
+
+      // Senza canale non chiede niente.
+      async.elapse(const Duration(hours: 5));
+      expect(idle.asking, isFalse);
+      idle.dispose();
+      p.dispose();
+    });
+  });
 }

@@ -50,6 +50,7 @@ class _PlayerPaneState extends State<PlayerPane> {
     super.initState();
     widget.playback.addListener(_onPlayback);
     widget.playback.infoRequests.addListener(_poke);
+    widget.playback.idleCheck.addListener(_onIdle);
     _channelKey = widget.playback.channel?.key.value;
     _poke();
     // Il programma in onda cambia anche senza eventi: si ridisegna ogni 30 s.
@@ -65,6 +66,7 @@ class _PlayerPaneState extends State<PlayerPane> {
     _hide?.cancel();
     widget.playback.removeListener(_onPlayback);
     widget.playback.infoRequests.removeListener(_poke);
+    widget.playback.idleCheck.removeListener(_onIdle);
     super.dispose();
   }
 
@@ -74,6 +76,10 @@ class _PlayerPaneState extends State<PlayerPane> {
       _channelKey = key;
       _poke();
     }
+  }
+
+  void _onIdle() {
+    if (mounted) setState(() {});
   }
 
   void _poke() {
@@ -102,6 +108,7 @@ class _PlayerPaneState extends State<PlayerPane> {
   bool get _overlayVisible =>
       _shown ||
       _hovering ||
+      widget.playback.idleCheck.asking ||
       widget.playback.state != PlaybackState.playing ||
       (MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
 
@@ -267,6 +274,34 @@ class _InfoBar extends StatelessWidget {
               ],
             ),
             _SleepStatus(timer: playback.sleepTimer),
+            if (playback.idleCheck.asking)
+              Semantics(
+                liveRegion: true,
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    const Icon(
+                      Icons.visibility,
+                      size: 16,
+                      color: Colors.amberAccent,
+                    ),
+                    const Text(
+                      'Stai ancora guardando? Senza risposta la riproduzione '
+                      'si ferma tra un minuto.',
+                      style: TextStyle(color: Colors.amberAccent),
+                    ),
+                    TextButton(
+                      key: const Key('still-watching'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: playback.idleCheck.activity,
+                      child: const Text('Sì, continua'),
+                    ),
+                  ],
+                ),
+              ),
             if (epg?.now case final now?) _Programme(now, current: true),
             if (epg?.next case final next?) _Programme(next, current: false),
             if (message != null)

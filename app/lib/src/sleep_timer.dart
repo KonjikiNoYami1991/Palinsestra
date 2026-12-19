@@ -168,3 +168,84 @@ String formatRemaining(Duration d) {
   final h = m ~/ 60, rest = m % 60;
   return rest == 0 ? '$h h' : '$h h $rest min';
 }
+
+/// "Stai ancora guardando?": dopo [after] senza tasti, tocchi o movimenti
+/// del mouse chiede conferma; senza risposta entro [answerWithin] ferma la
+/// riproduzione (niente flusso che scorre ore a vuoto). Spento di base.
+class IdleCheck extends ChangeNotifier {
+  IdleCheck(
+    this.playback, {
+    DateTime Function()? now,
+    this.answerWithin = const Duration(minutes: 1),
+  }) : _now = now ?? DateTime.now {
+    _last = _now();
+  }
+
+  final PlaybackController playback;
+  final Duration answerWithin;
+  final DateTime Function() _now;
+
+  late DateTime _last;
+  Duration? _after;
+  Timer? _timer;
+  bool _asking = false;
+
+  /// Tempo senza attività prima della domanda (`null` = mai).
+  Duration? get after => _after;
+  set after(Duration? v) {
+    if (v == _after) return;
+    _after = v;
+    _asking = false;
+    _last = _now();
+    _schedule();
+    notifyListeners();
+  }
+
+  /// La domanda è a schermo.
+  bool get asking => _asking;
+
+  /// Qualcuno c'è: tasto, tocco o mouse. Costa solo un'assegnazione: il
+  /// timer guarda l'ultima attività quando scade.
+  void activity() {
+    _last = _now();
+    if (_asking) {
+      _asking = false;
+      _schedule();
+      notifyListeners();
+    }
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    _timer = null;
+    final after = _after;
+    if (after == null) return;
+    final left = after - _now().difference(_last);
+    _timer = Timer(left.isNegative ? Duration.zero : left, _check);
+  }
+
+  void _check() {
+    final after = _after;
+    if (after == null) return;
+    if (_now().difference(_last) < after || playback.channel == null) {
+      if (playback.channel == null) _last = _now();
+      _schedule();
+      return;
+    }
+    _asking = true;
+    notifyListeners();
+    _timer = Timer(answerWithin, () {
+      _asking = false;
+      _last = _now();
+      notifyListeners();
+      playback.stop();
+      _schedule();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}

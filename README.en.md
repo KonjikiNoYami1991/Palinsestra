@@ -62,7 +62,8 @@ recordings and an optional homelab server.
 - **Settings** with dark, light or system theme, resume the last channel at startup; list sorting and timer
   remembered between launches
 - **Sleep timer**: 15/30/60/90 minutes, custom or "at the end of the programme" from the guide; a warning in the last
-  minute with "Snooze"/"Cancel", volume fading out, then it stops playback or closes the app
+  minute with "Snooze"/"Cancel", volume fading out, then it stops playback or closes the app; optional
+  "Still watching?" after a few hours without keys or mouse
 - **Stream statistics** (button on the video or the I key): resolution, frame rate, codecs, bitrate, buffer and
   hardware or software decoding, refreshed every second; software-only decoding can be forced in the settings
 - **Audio, subtitles and picture** (button or the T key): audio and subtitle track choice, preferred
