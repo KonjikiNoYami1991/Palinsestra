@@ -71,6 +71,7 @@ recordings and an optional homelab server.
   levelled volume between programmes and ads
 - **Unobtrusive info bar**: it fades out after a few seconds together with the pointer and comes back with the
   mouse, a tap or the Info key (always visible with a screen reader)
+- **List filters**: one playlist only, favourites only, only channels with a guide (also together with search)
 - **Channel menu** (right click or long press): watch, pick a variant, favourites and channel details (number,
   group, guide, sources; never the addresses)
 - **Volume**: mouse wheel on the video, +/−, volume keys and mute (M, middle mouse button) back to the previous level

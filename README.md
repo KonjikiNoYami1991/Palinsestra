@@ -71,6 +71,7 @@ registrazioni e un server facoltativo per l'homelab.
   e volume livellato tra programmi e pubblicità
 - **Barra informazioni discreta**: sparisce dopo qualche secondo insieme al puntatore e torna col mouse, un tocco
   o il tasto Info (sempre visibile con il lettore di schermo)
+- **Filtri della lista**: solo una playlist, solo preferiti, solo canali con la guida (anche insieme alla ricerca)
 - **Menù del canale** (clic destro o pressione lunga): guarda, scegli la variante, preferiti e scheda del canale
   (numero, gruppo, guida, sorgenti; mai gli indirizzi)
 - **Volume**: rotella sul video, +/−, tasti volume e muto (M, tasto centrale del mouse) con ritorno al volume di prima
