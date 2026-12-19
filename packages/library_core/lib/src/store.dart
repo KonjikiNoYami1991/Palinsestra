@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:storage_core/storage_core.dart';
 
+import 'filter.dart';
 import 'model.dart';
 import 'normalize.dart';
 import 'rules.dart';
@@ -61,7 +62,7 @@ final class LibraryStore {
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 2;
+  static const schemaVersion = 3;
 
   final Database _db;
 
@@ -76,6 +77,7 @@ final class LibraryStore {
     _transaction(() {
       if (version < 1) _createV1();
       if (version < 2) _migrateToV2();
+      if (version < 3) _migrateToV3();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -151,6 +153,29 @@ final class LibraryStore {
           error TEXT,
           error_at INTEGER
         );
+        ''');
+  }
+
+  /// v3: importazione parziale (filtri per sorgente) e doppioni "tenuti".
+  void _migrateToV3() {
+    _db.execute('''
+        CREATE TABLE source_filter(
+          source_id TEXT PRIMARY KEY,
+          new_groups TEXT NOT NULL
+        );
+        CREATE TABLE filter_group(
+          source_id TEXT NOT NULL,
+          kind INTEGER NOT NULL,
+          group_key TEXT NOT NULL,
+          PRIMARY KEY (source_id, kind, group_key)
+        );
+        CREATE TABLE hidden_variant(
+          source_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          ordinal INTEGER NOT NULL,
+          PRIMARY KEY (source_id, title, ordinal)
+        );
+        CREATE TABLE dismissed_duplicate(id TEXT PRIMARY KEY);
         ''');
   }
 
@@ -272,6 +297,9 @@ final class LibraryStore {
       'split_variant',
       'excluded_variant',
       'link_member',
+      'source_filter',
+      'filter_group',
+      'hidden_variant',
     ]) {
       _db.execute('DELETE FROM $t WHERE source_id = ?', [id]);
     }
@@ -305,8 +333,109 @@ final class LibraryStore {
           ChannelKey(r['channel_key'] as String): _vk(r),
       },
       customOrders: orders,
+      sourceFilters: _loadFilters(),
     );
   }
+
+  Map<String, SourceFilter> _loadFilters() {
+    final policy = {
+      for (final r in _db.select('SELECT * FROM source_filter'))
+        r['source_id'] as String: NewGroupPolicy.values.byName(
+          r['new_groups'] as String,
+        ),
+    };
+    final excluded = <String, Set<String>>{};
+    final known = <String, Set<String>>{};
+    for (final r in _db.select('SELECT * FROM filter_group')) {
+      (r['kind'] == _excludedGroup ? excluded : known)
+          .putIfAbsent(r['source_id'] as String, () => {})
+          .add(r['group_key'] as String);
+    }
+    final hidden = <String, Set<VariantKey>>{};
+    for (final r in _db.select('SELECT * FROM hidden_variant')) {
+      hidden.putIfAbsent(r['source_id'] as String, () => {}).add(_vk(r));
+    }
+    return {
+      for (final id in {
+        ...policy.keys,
+        ...excluded.keys,
+        ...known.keys,
+        ...hidden.keys,
+      })
+        id: SourceFilter(
+          excludedGroups: excluded[id] ?? const {},
+          excludedVariants: hidden[id] ?? const {},
+          knownGroups: known[id] ?? const {},
+          newGroups: policy[id] ?? NewGroupPolicy.include,
+        ),
+    };
+  }
+
+  static const _excludedGroup = 0, _knownGroup = 1;
+
+  // ---------------------------------------------- importazione parziale
+
+  /// Filtro d'importazione della sorgente [sourceId] (vuoto se mai scelto).
+  SourceFilter sourceFilter(String sourceId) =>
+      _loadFilters()[sourceId] ?? SourceFilter.none;
+
+  /// Sostituisce il filtro della sorgente [sourceId] (voci nascoste incluse).
+  void setSourceFilter(String sourceId, SourceFilter filter) => _transaction(
+    () {
+      for (final t in ['source_filter', 'filter_group', 'hidden_variant']) {
+        _db.execute('DELETE FROM $t WHERE source_id = ?', [sourceId]);
+      }
+      _db.execute('INSERT INTO source_filter VALUES (?, ?)', [
+        sourceId,
+        filter.newGroups.name,
+      ]);
+      for (final (kind, keys) in [
+        (_excludedGroup, filter.excludedGroups),
+        (_knownGroup, filter.knownGroups),
+      ]) {
+        for (final k in keys) {
+          _db.execute('INSERT INTO filter_group VALUES (?, ?, ?)', [
+            sourceId,
+            kind,
+            k,
+          ]);
+        }
+      }
+      for (final v in filter.excludedVariants) {
+        if (v.sourceId != sourceId) continue;
+        _db.execute('INSERT INTO hidden_variant VALUES (?, ?, ?)', _vkArgs(v));
+      }
+    },
+  );
+
+  /// Nasconde (o rimostra) singole voci, di qualunque sorgente: è l'azione
+  /// "nascondi" della pulizia doppioni. Le voci restano nella playlist.
+  void setHidden(Iterable<VariantKey> variants, bool hidden) =>
+      _transaction(() {
+        for (final v in variants) {
+          _db.execute(
+            hidden
+                ? 'INSERT OR IGNORE INTO hidden_variant VALUES (?, ?, ?)'
+                : 'DELETE FROM hidden_variant '
+                      'WHERE source_id = ? AND title = ? AND ordinal = ?',
+            _vkArgs(v),
+          );
+        }
+      });
+
+  /// Doppioni che l'utente ha deciso di tenere (`DuplicateSet.id`).
+  Set<String> get dismissedDuplicates => {
+    for (final r in _db.select('SELECT id FROM dismissed_duplicate'))
+      r.columnAt(0) as String,
+  };
+
+  /// "Tieni separati" (o annulla).
+  void setDuplicateDismissed(String id, bool dismissed) => _db.execute(
+    dismissed
+        ? 'INSERT OR IGNORE INTO dismissed_duplicate VALUES (?)'
+        : 'DELETE FROM dismissed_duplicate WHERE id = ?',
+    [id],
+  );
 
   /// Separatori dei gruppi gerarchici (predefiniti se mai impostati).
   List<String> get groupSeparators {

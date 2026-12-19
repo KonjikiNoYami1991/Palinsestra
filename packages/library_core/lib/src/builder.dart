@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'filter.dart';
 import 'model.dart';
 import 'normalize.dart';
 import 'rules.dart';
@@ -38,11 +39,16 @@ class LibraryBuilder {
     for (final (_, pl) in ordered) {
       if (!pl.source.enabled) continue;
       final seen = <String, int>{};
+      final filter = rules.sourceFilters[pl.source.id] ?? SourceFilter.none;
       for (final entry in pl.document.entries) {
         final title = entry.title;
         final ordinal = seen[title] ?? 0;
         seen[title] = ordinal + 1;
         final key = VariantKey(pl.source.id, title, ordinal);
+        if (!filter.isEmpty &&
+            filter.excludes(key, groupPathKeyOf(entry.group))) {
+          continue;
+        }
         final variant = ChannelVariant(
           source: pl.source,
           entry: entry,
@@ -81,6 +87,13 @@ class LibraryBuilder {
 
   List<String> splitGroupPathFor(String? raw) =>
       splitGroupPath(raw, rules.groupSeparators);
+
+  /// `GroupNode.pathKey` del gruppo in cui finisce una voce con `group-title`
+  /// [raw] (la radice ha chiave vuota).
+  String groupPathKeyOf(String? raw) =>
+      splitGroupPathFor(raw)
+          .map(rules.normalizer.groupKey)
+          .join(GroupNode.pathKeySeparator);
 
   /// Unisce le varianti di un gruppo in nodi (in ordine di prima apparizione).
   List<ChannelNode> _groupVariants(List<ChannelVariant> vs) {

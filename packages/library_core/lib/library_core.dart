@@ -8,6 +8,9 @@ export 'package:storage_core/storage_core.dart' show RetryBackoff;
 
 export 'src/builder.dart';
 export 'src/credentials.dart';
+export 'src/duplicates.dart';
+export 'src/filter.dart';
+export 'src/import_preview.dart';
 export 'src/model.dart';
 export 'src/loader.dart';
 export 'src/normalize.dart';
