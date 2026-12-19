@@ -8,7 +8,8 @@ Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
 - [~] Aspetto: tema coerente (chiaro/scuro), spaziature e gerarchia tipografica curate, stati vuoti/caricamento/errore
       chiari, animazioni sobrie. Fatto: tema unico in `app/lib/src/ui/theme.dart` (densità standard, focus marcato),
       transizioni di pagina spente con "riduci movimento", scelta chiaro/scuro/sistema nelle Impostazioni. Manca:
-      rifinitura di spaziature e stati vuoti, layout stretto della schermata principale (telefono)
+      rifinitura di spaziature e stati vuoti. Fatto anche il layout stretto: sotto i 1000 px i gruppi vanno in un
+      cassetto, sotto i 700 px (telefono) il video sta sopra e i canali sotto
 - [~] Accessibilità (riferimento WCAG 2.2 AA): contrasto almeno 4.5:1 per il testo (3:1 per testo grande e icone),
       etichette `Semantics`/tooltip per ogni icona e pulsante, testo scalabile fino al 200% senza tagli,
       bersagli tattili ≥ 48×48 dp, focus sempre visibile, navigazione completa da tastiera e telecomando,
