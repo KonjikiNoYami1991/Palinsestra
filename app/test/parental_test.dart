@@ -154,6 +154,16 @@ void main() {
     await tester.pump();
     expect(find.byIcon(Icons.lock), findsOneWidget);
 
+    // Impostazioni e playlist chiedono il PIN.
+    for (final tip in ['Impostazioni', 'Playlist']) {
+      await tester.tap(find.byTooltip(tip));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Controllo parentale'), findsOneWidget);
+      await tester.tap(find.text('Annulla'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Controllo parentale'), findsNothing);
+    }
+
     await tester.tap(find.text('Due'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Controllo parentale'), findsOneWidget);

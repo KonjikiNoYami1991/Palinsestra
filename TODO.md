@@ -457,9 +457,8 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [x] Sblocco temporaneo (30 min, 1 ora, 3 ore o fino alla chiusura), poi blocco automatico (il canale bloccato
       in visione si ferma); "Blocca adesso"
 - [ ] Profili (es. "Bambini") con lista canali e impostazioni ridotte
-- [~] Impostazioni e modifiche alle playlist protette dal PIN; recupero del PIN previsto. Fatto: la finestra del
-      controllo parentale chiede il PIN; recupero = cancellare `parental.json` (scritto nella finestra). Mancano
-      Impostazioni e gestore delle playlist
+- [x] Impostazioni e modifiche alle playlist protette dal PIN; recupero del PIN previsto: con i blocchi attivi
+      Impostazioni e gestore delle playlist chiedono il PIN; recupero = cancellare `parental.json` (scritto nella finestra)
 - [~] Applicato ovunque: lista, guida, ricerca, multiview, registrazioni e promemoria. Fatto per lista, ricerca,
       guida, preferiti, numeri, zapping e ripresa all'avvio (filtro in `LibraryController`, cancello in
       `PlaybackController.gate`); multiview/registrazioni/promemoria quando esisteranno
