@@ -19,6 +19,8 @@ class AppSettings extends ChangeNotifier {
     this._themeMode = ThemeMode.dark,
     this._channelSort = ChannelSort.playlist,
     this._sleepAction = SleepAction.stopPlayback,
+    this._resumeLastChannel = false,
+    this._lastChannel,
     this.file,
   });
 
@@ -48,6 +50,11 @@ class AppSettings extends ChangeNotifier {
         'sleepAction',
         SleepAction.stopPlayback,
       ),
+      resumeLastChannel: data['resumeLastChannel'] == true,
+      lastChannel: switch (data['lastChannel']) {
+        final String v => v,
+        _ => null,
+      },
       file: file,
     );
   }
@@ -58,6 +65,8 @@ class AppSettings extends ChangeNotifier {
   ThemeMode _themeMode;
   ChannelSort _channelSort;
   SleepAction _sleepAction;
+  bool _resumeLastChannel;
+  String? _lastChannel;
   Future<void> _saving = Future.value();
 
   ThemeMode get themeMode => _themeMode;
@@ -73,6 +82,16 @@ class AppSettings extends ChangeNotifier {
   set sleepAction(SleepAction v) =>
       _set(() => _sleepAction = v, _sleepAction != v);
 
+  /// All'avvio riprende l'ultimo canale guardato.
+  bool get resumeLastChannel => _resumeLastChannel;
+  set resumeLastChannel(bool v) =>
+      _set(() => _resumeLastChannel = v, _resumeLastChannel != v);
+
+  /// Chiave dell'ultimo canale guardato (`ChannelKey.value`): solo
+  /// l'identità del canale, mai il suo indirizzo.
+  String? get lastChannel => _lastChannel;
+  set lastChannel(String? v) => _set(() => _lastChannel = v, _lastChannel != v);
+
   void _set(void Function() change, bool changed) {
     if (!changed) return;
     change();
@@ -84,6 +103,8 @@ class AppSettings extends ChangeNotifier {
     'themeMode': _themeMode.name,
     'channelSort': _channelSort.name,
     'sleepAction': _sleepAction.name,
+    'resumeLastChannel': _resumeLastChannel,
+    'lastChannel': ?_lastChannel,
   };
 
   /// Scrittura sicura: file temporaneo e poi rinomina, così un'interruzione
@@ -112,7 +133,33 @@ class AppSettings extends ChangeNotifier {
   VoidCallback bind(LibraryController library, PlaybackController playback) {
     library.setChannelSort(_channelSort);
     playback.sleepTimer.action = _sleepAction;
-    void fromLibrary() => channelSort = library.channelSort;
+    // Ultimo canale: si riprende una volta sola, appena la libreria c'è.
+    var resumed = !_resumeLastChannel || _lastChannel == null;
+    void resume() {
+      if (resumed || playback.channel != null) {
+        resumed = true;
+        return;
+      }
+      final root = library.library?.root;
+      if (root == null) return;
+      final key = _lastChannel;
+      final channel = root.allChannels
+          .where((c) => c.key.value == key)
+          .firstOrNull;
+      if (channel == null) return; // la playlist può arrivare più tardi
+      resumed = true;
+      playback.play(channel);
+    }
+
+    void fromPlayback() {
+      if (playback.channel case final c?) lastChannel = c.key.value;
+    }
+
+    void fromLibrary() {
+      channelSort = library.channelSort;
+      resume();
+    }
+
     void fromTimer() => sleepAction = playback.sleepTimer.action;
     void toOthers() {
       if (library.channelSort != _channelSort) {
@@ -122,10 +169,13 @@ class AppSettings extends ChangeNotifier {
     }
 
     library.addListener(fromLibrary);
+    playback.addListener(fromPlayback);
     playback.sleepTimer.addListener(fromTimer);
     addListener(toOthers);
+    resume();
     return () {
       library.removeListener(fromLibrary);
+      playback.removeListener(fromPlayback);
       playback.sleepTimer.removeListener(fromTimer);
       removeListener(toOthers);
     };

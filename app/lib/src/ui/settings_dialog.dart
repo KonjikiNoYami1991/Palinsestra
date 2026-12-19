@@ -67,6 +67,14 @@ class _SettingsDialog extends StatelessWidget {
               selected: {settings.themeMode},
               onSelectionChanged: (s) => settings.themeMode = s.single,
             ),
+            heading('Avvio'),
+            SwitchListTile(
+              key: const Key('settings-resume'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text("Riprendi l'ultimo canale guardato"),
+              value: settings.resumeLastChannel,
+              onChanged: (on) => settings.resumeLastChannel = on,
+            ),
             heading('Lista dei canali'),
             DropdownMenu<ChannelSort>(
               key: const Key('settings-sort'),
