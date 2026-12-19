@@ -360,7 +360,9 @@ final class EpgStore {
 
   /// Stato delle sorgenti, in ordine di priorità.
   List<EpgSource> sourceInfos() => [
-    for (final r in _db.select('SELECT * FROM source ORDER BY priority, name'))
+    for (final r in _db.select(
+      'SELECT * FROM source ORDER BY priority, name COLLATE NOCASE, name',
+    ))
       _sourceFromRow(r),
   ];
 

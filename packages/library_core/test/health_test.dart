@@ -40,6 +40,8 @@ void main() {
           res.write('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nvar.m3u8\n');
         case '/var.m3u8':
           res.write('#EXTM3U\n#EXTINF:6,\nseg1.ts\n');
+        case '/lower.m3u8':
+          res.write('#extm3u\n#extinf:6,\nseg1.ts\n');
         case '/empty.m3u8':
           res.write('#EXTM3U\n#EXT-X-TARGETDURATION:6\n');
         case '/html':
@@ -83,6 +85,8 @@ void main() {
       final r = await probe.probe('$base/master.m3u8');
       expect((r.status, r.hls), (HealthStatus.ok, true));
       expect(await status('/empty.m3u8'), HealthStatus.emptyPlaylist);
+      // Etichette senza maiuscole: valgono lo stesso.
+      expect(await status('/lower.m3u8'), HealthStatus.ok);
     });
 
     test('codici HTTP, pagine web, tempo scaduto', () async {
