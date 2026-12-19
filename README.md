@@ -87,7 +87,7 @@ registrazioni e un server facoltativo per l'homelab.
 
 **🎬 Player robusto e completo** (libmpv)
 - HLS, DASH, MPEG-TS; accelerazione hardware automatica con ripiego sul software
-- Pausa e riavvolgimento del live, catch-up, tracce audio, sottotitoli, teletext
+- Pausa e riavvolgimento del live, tracce audio, sottotitoli, teletext
 - Preferenze per i flussi multiqualità (automatica, massima, fissa, limiti per rete Wi-Fi/mobile)
 - Riconnessione automatica e **failover sicuro**: passa solo a un'altra variante **dello stesso canale**, mai a un canale diverso
 - Multiview, picture-in-picture, finestre staccabili su più schermi con controlli e zapping propri
