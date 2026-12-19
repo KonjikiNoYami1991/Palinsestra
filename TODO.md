@@ -402,8 +402,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 ## Guida con anteprima e barra info (ispirazione: OpenATV/enigma2)
 - [x] **Guida con il canale in un riquadro** (picture-in-guide): il video continua in un angolo mentre
       si sfoglia la guida (riducibile a un pulsante); nella lista canali il video è già accanto
-- [ ] **Barra info al cambio canale**: rettangolo semitrasparente in basso con numero e nome canale, logo,
-      programma in corso (titolo, orario, barra di avanzamento), programma successivo, qualità/audio/sottotitoli
+- [x] **Barra info al cambio canale**: fascia scura in basso con logo, numero e nome del canale, programma in
+      corso (titolo, orario, avanzamento) e successivo; qualità e tracce nel riquadro statistiche e nel menù tracce
 - [x] La barra sparisce da sola dopo pochi secondi (3/5/10 s o sempre visibile); tasto Info o tocco per richiamarla
 - [ ] Anteprima del canale selezionato nella lista prima di confermare lo zapping (opzionale)
 

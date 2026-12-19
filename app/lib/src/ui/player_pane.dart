@@ -5,12 +5,14 @@ import 'dart:async';
 
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
+import 'package:library_core/library_core.dart' show ChannelNode, channelNumber;
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import '../playback.dart';
 import '../sleep_timer.dart';
 import '../stream_stats.dart';
+import 'home_page.dart' show ChannelLogo;
 import 'tracks_dialog.dart';
 
 /// Video con barra informazioni (canale, variante, programma in onda e
@@ -215,6 +217,18 @@ class _InfoBar extends StatelessWidget {
   final LibraryController library;
   final PlaybackController playback;
 
+  /// Numero del canale: `tvg-chno`, altrimenti la posizione nella lista
+  /// (lo stesso che si digita da tastiera o telecomando).
+  String? _number(ChannelNode channel) {
+    if (channelNumber(channel) case final n?) {
+      return n == n.roundToDouble()
+          ? '${n.round()}'
+          : '$n'.replaceAll('.', ',');
+    }
+    final i = library.visibleChannels.indexWhere((c) => c.key == channel.key);
+    return i < 0 ? null : '${i + 1}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final channel = playback.channel!;
@@ -243,6 +257,24 @@ class _InfoBar extends StatelessWidget {
           children: [
             Row(
               children: [
+                ExcludeSemantics(
+                  child: ChannelLogo(
+                    url: channel.primary.entry.attribute('tvg-logo'),
+                    name: channel.name,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                if (_number(channel) case final n?)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Text(
+                      n,
+                      style: t.titleLarge?.copyWith(
+                        color: Colors.white70,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: Text(
                     channel.name,
