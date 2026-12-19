@@ -70,6 +70,7 @@ recordings and an optional homelab server.
   levelled volume between programmes and ads
 - **Unobtrusive info bar**: it fades out after a few seconds together with the pointer and comes back with the
   mouse, a tap or the Info key (always visible with a screen reader)
+- **Volume**: mouse wheel on the video, +/−, volume keys and mute (M, middle mouse button) back to the previous level
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*
 

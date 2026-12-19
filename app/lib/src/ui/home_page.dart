@@ -324,6 +324,26 @@ class _HomePageState extends State<HomePage> {
       const SingleActivator(LogicalKeyboardKey.subtitle): _openTracks,
       const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyR)):
           _cycleAspect,
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyM)):
+          player.toggleMute,
+      const SingleActivator(LogicalKeyboardKey.audioVolumeMute):
+          player.toggleMute,
+      const SingleActivator(LogicalKeyboardKey.audioVolumeUp): () =>
+          player.changeVolume(5),
+      const SingleActivator(LogicalKeyboardKey.audioVolumeDown): () =>
+          player.changeVolume(-5),
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.equal)): () =>
+          player.changeVolume(5),
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.add)): () =>
+          player.changeVolume(5),
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.numpadAdd)): () =>
+          player.changeVolume(5),
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.minus)): () =>
+          player.changeVolume(-5),
+      const _UnlessTyping(
+        SingleActivator(LogicalKeyboardKey.numpadSubtract),
+      ): () =>
+          player.changeVolume(-5),
       const SingleActivator(LogicalKeyboardKey.escape): () =>
           _setFullscreen(false),
       const SingleActivator(LogicalKeyboardKey.pageDown): () => _zap(1),
@@ -594,6 +614,8 @@ Future<void> showShortcutsHelp(BuildContext context) => showDialog<void>(
       ('G', 'Guida a griglia'),
       ('I', 'Statistiche del flusso (qualità, bitrate, decodifica)'),
       ('T / Sottotitoli', 'Audio, sottotitoli e immagine'),
+      ('+ / − / Vol+ / Vol−, rotella', 'Volume sul video'),
+      ('M / Muto, tasto centrale', 'Muto e ritorno al volume di prima'),
       (
         'R',
         'Adattamento dell\'immagine (automatico, 16:9, 4:3, riempi, allarga)',

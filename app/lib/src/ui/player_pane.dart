@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:epg_core/epg_core.dart';
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
@@ -118,70 +119,83 @@ class _PlayerPaneState extends State<PlayerPane> {
       // Mouse fermo sul video: spariscono anche il puntatore e i controlli.
       cursor: visible ? MouseCursor.defer : SystemMouseCursors.none,
       onHover: (_) => _poke(),
-      child: ColoredBox(
-        color: Colors.black,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Semantics(
-              label: p.channel == null
-                  ? null
-                  : 'Video: tocca per mostrare o nascondere i controlli',
-              child: GestureDetector(
-                onTap: _toggleOverlay,
-                onDoubleTap: widget.onToggleFullscreen,
-                child: p.channel == null
-                    ? const Center(
-                        child: Text(
-                          'Scegli un canale',
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                      )
-                    : widget.video(context),
-              ),
-            ),
-            if (p.state == PlaybackState.opening)
-              const Center(child: CircularProgressIndicator()),
-            if (p.channel != null)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: MouseRegion(
-                  onEnter: (_) => setState(() => _hovering = true),
-                  onExit: (_) => setState(() => _hovering = false),
-                  child: _overlay(
-                    _InfoBar(library: widget.library, playback: p),
-                  ),
+      child: Listener(
+        // Rotella sul video: volume (in su = più forte).
+        onPointerSignal: (e) {
+          if (e is PointerScrollEvent && widget.playback.channel != null) {
+            widget.playback.changeVolume(e.scrollDelta.dy < 0 ? 5 : -5);
+            _poke();
+          }
+        },
+        child: ColoredBox(
+          color: Colors.black,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Semantics(
+                label: p.channel == null
+                    ? null
+                    : 'Video: tocca per mostrare o nascondere i controlli',
+                child: GestureDetector(
+                  onTap: _toggleOverlay,
+                  // Tasto centrale del mouse: muto.
+                  onTertiaryTapUp: (_) => widget.playback.toggleMute(),
+                  onDoubleTap: widget.onToggleFullscreen,
+                  child: p.channel == null
+                      ? const Center(
+                          child: Text(
+                            'Scegli un canale',
+                            style: TextStyle(color: Colors.white70),
+                          ),
+                        )
+                      : widget.video(context),
                 ),
               ),
-            if (p.channel != null)
+              if (p.state == PlaybackState.opening)
+                const Center(child: CircularProgressIndicator()),
+              if (p.channel != null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: MouseRegion(
+                    onEnter: (_) => setState(() => _hovering = true),
+                    onExit: (_) => setState(() => _hovering = false),
+                    child: _overlay(
+                      _InfoBar(library: widget.library, playback: p),
+                    ),
+                  ),
+                ),
+              if (p.channel != null)
+                Positioned(
+                  top: 4,
+                  left: 4,
+                  child: _overlay(_StatsOverlay(playback: p)),
+                ),
               Positioned(
                 top: 4,
-                left: 4,
-                child: _overlay(_StatsOverlay(playback: p)),
-              ),
-            Positioned(
-              top: 4,
-              right: 4,
-              // Fondo scuro: il pulsante resta leggibile su qualsiasi video.
-              child: _overlay(
-                IconButton(
-                  tooltip: widget.fullscreen
-                      ? 'Esci dallo schermo intero (Esc)'
-                      : 'Schermo intero (F)',
-                  color: Colors.white,
-                  style: IconButton.styleFrom(backgroundColor: Colors.black54),
-                  onPressed: widget.onToggleFullscreen,
-                  icon: Icon(
-                    widget.fullscreen
-                        ? Icons.fullscreen_exit
-                        : Icons.fullscreen,
+                right: 4,
+                // Fondo scuro: il pulsante resta leggibile su qualsiasi video.
+                child: _overlay(
+                  IconButton(
+                    tooltip: widget.fullscreen
+                        ? 'Esci dallo schermo intero (Esc)'
+                        : 'Schermo intero (F)',
+                    color: Colors.white,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                    ),
+                    onPressed: widget.onToggleFullscreen,
+                    icon: Icon(
+                      widget.fullscreen
+                          ? Icons.fullscreen_exit
+                          : Icons.fullscreen,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -534,8 +548,16 @@ class _VolumeButton extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      const ExcludeSemantics(
-        child: Icon(Icons.volume_up, color: Colors.white70, size: 20),
+      IconButton(
+        key: const Key('player-mute'),
+        tooltip: playback.muted ? 'Togli il muto (M)' : 'Muto (M)',
+        color: Colors.white,
+        onPressed: playback.toggleMute,
+        icon: Icon(
+          playback.muted || playback.volume == 0
+              ? Icons.volume_off
+              : Icons.volume_up,
+        ),
       ),
       SizedBox(
         width: 110,
