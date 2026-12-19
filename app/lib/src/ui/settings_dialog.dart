@@ -99,6 +99,18 @@ class _SettingsDialog extends StatelessWidget {
               value: settings.resumeLastChannel,
               onChanged: (on) => settings.resumeLastChannel = on,
             ),
+            heading('Riproduzione'),
+            SwitchListTile(
+              key: const Key('settings-hwdec'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Decodifica hardware'),
+              subtitle: const Text(
+                'Spegnila se il video resta nero o va a scatti: '
+                'vale dal prossimo canale',
+              ),
+              value: settings.hardwareDecoding,
+              onChanged: (on) => settings.hardwareDecoding = on,
+            ),
             heading('Lista dei canali'),
             DropdownMenu<ChannelSort>(
               key: const Key('settings-sort'),

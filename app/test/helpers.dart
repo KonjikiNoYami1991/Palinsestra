@@ -54,6 +54,12 @@ class FakeEngine implements PlaybackEngine {
   @override
   Stream<bool> get buffering => _buffering.stream;
 
+  bool hardwareDecoding = true;
+
+  @override
+  Future<void> setHardwareDecoding(bool enabled) async =>
+      hardwareDecoding = enabled;
+
   @override
   Future<StreamStats> stats() async => const StreamStats(
     width: 1920,

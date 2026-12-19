@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -22,6 +23,7 @@ class AppSettings extends ChangeNotifier {
     this._resumeLastChannel = false,
     this._lastChannel,
     this._reminderAutoSwitch = false,
+    this._hardwareDecoding = true,
     this.file,
   });
 
@@ -53,6 +55,7 @@ class AppSettings extends ChangeNotifier {
       ),
       resumeLastChannel: data['resumeLastChannel'] == true,
       reminderAutoSwitch: data['reminderAutoSwitch'] == true,
+      hardwareDecoding: data['hardwareDecoding'] != false,
       lastChannel: switch (data['lastChannel']) {
         final String v => v,
         _ => null,
@@ -69,6 +72,7 @@ class AppSettings extends ChangeNotifier {
   SleepAction _sleepAction;
   bool _resumeLastChannel;
   bool _reminderAutoSwitch;
+  bool _hardwareDecoding;
   String? _lastChannel;
   Future<void> _saving = Future.value();
 
@@ -96,6 +100,11 @@ class AppSettings extends ChangeNotifier {
   set reminderAutoSwitch(bool v) =>
       _set(() => _reminderAutoSwitch = v, _reminderAutoSwitch != v);
 
+  /// Decodifica hardware automatica; spenta = solo software.
+  bool get hardwareDecoding => _hardwareDecoding;
+  set hardwareDecoding(bool v) =>
+      _set(() => _hardwareDecoding = v, _hardwareDecoding != v);
+
   /// Chiave dell'ultimo canale guardato (`ChannelKey.value`): solo
   /// l'identità del canale, mai il suo indirizzo.
   String? get lastChannel => _lastChannel;
@@ -114,6 +123,7 @@ class AppSettings extends ChangeNotifier {
     'sleepAction': _sleepAction.name,
     'resumeLastChannel': _resumeLastChannel,
     'reminderAutoSwitch': _reminderAutoSwitch,
+    'hardwareDecoding': _hardwareDecoding,
     'lastChannel': ?_lastChannel,
   };
 
@@ -143,6 +153,9 @@ class AppSettings extends ChangeNotifier {
   VoidCallback bind(LibraryController library, PlaybackController playback) {
     library.setChannelSort(_channelSort);
     playback.sleepTimer.action = _sleepAction;
+    var hwdec = _hardwareDecoding;
+    // Il predefinito del motore è già l'hardware: si cambia solo se serve.
+    if (!hwdec) unawaited(playback.engine.setHardwareDecoding(false));
     // Ultimo canale: si riprende una volta sola, appena la libreria c'è.
     var resumed = !_resumeLastChannel || _lastChannel == null;
     void resume() {
@@ -176,6 +189,10 @@ class AppSettings extends ChangeNotifier {
         library.setChannelSort(_channelSort);
       }
       playback.sleepTimer.action = _sleepAction;
+      if (hwdec != _hardwareDecoding) {
+        hwdec = _hardwareDecoding;
+        unawaited(playback.engine.setHardwareDecoding(hwdec));
+      }
     }
 
     library.addListener(fromLibrary);

@@ -363,7 +363,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       NVDEC/D3D11VA (Windows), VideoToolbox (macOS/iOS), VA-API (Linux), MediaCodec (Android)
 - [ ] Fallback software immediato e silenzioso se il decoder hardware fallisce, per singolo codec
 - [x] Indicatore nel riquadro statistiche (hardware/software)
-- [ ] Override manuale della decodifica nelle impostazioni
+- [x] Override manuale della decodifica nelle impostazioni (hardware automatica / solo software)
 
 ## Telecomando e scorciatoie
 - [ ] Navigazione completa con frecce/OK/Indietro (Android TV, telecomandi IR/MCE, HDMI-CEC tramite la TV)

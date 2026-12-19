@@ -64,7 +64,7 @@ registrazioni e un server facoltativo per l'homelab.
 - **Timer di spegnimento**: 15/30/60/90 minuti, a scelta o "a fine programma" dalla guida; avviso nell'ultimo
   minuto con "Rimanda"/"Annulla", volume che scende piano, poi ferma la riproduzione o chiude l'app
 - **Statistiche del flusso** (pulsante sul video o tasto I): risoluzione, fotogrammi, codec, bitrate, buffer e
-  decodifica hardware o software, aggiornate ogni secondo
+  decodifica hardware o software, aggiornate ogni secondo; nelle impostazioni si può forzare la decodifica software
 
 ## ✨ Cosa farà
 
