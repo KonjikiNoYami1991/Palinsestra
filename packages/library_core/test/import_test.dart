@@ -59,6 +59,17 @@ void main() {
       expect(lib.root.groups.map((g) => g.name), isEmpty);
     });
 
+    test('in attesa della scelta non entra nulla', () {
+      final lib = LibraryBuilder(
+        const LibraryRules(sourceFilters: {'a': SourceFilter.pending()}),
+      ).build([a]);
+      expect(lib.allChannels, isEmpty);
+      final store = LibraryStore.inMemory();
+      addTearDown(store.close);
+      store.setSourceFilter('a', const SourceFilter.pending());
+      expect(store.sourceFilter('a').isPending, isTrue);
+    });
+
     test('il filtro di una sorgente non tocca le altre', () {
       final b = src('b', [('Film 1', 'Cinema', null, 'http://b/1')]);
       final lib = LibraryBuilder(

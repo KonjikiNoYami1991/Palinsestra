@@ -83,6 +83,54 @@ void main() {
     });
   });
 
+  group('Importazione parziale e doppioni', () {
+    test(
+      'scelta prima di importare, doppioni nascosti, originale intatto',
+      () async {
+        final t = await testBackend();
+        addTearDown(() async {
+          await t.backend.close();
+          t.dir.deleteSync(recursive: true);
+        });
+        final original = t.playlistFile.readAsBytesSync();
+        final c = LibraryController(t.backend);
+        addTearDown(c.dispose);
+
+        final id = await c.addSource(
+          name: 'A',
+          location: t.playlistFile.path,
+          choose: true,
+        );
+        expect(c.visibleChannels, isEmpty, reason: 'in attesa della scelta');
+        final preview = (await c.importPreview(id))!;
+        expect(preview.allItems, hasLength(5));
+        expect(preview.count(ImportStatus.fresh), 5);
+        await c.applyImportChoice(
+          id,
+          preview.filter(excludedGroups: {'musica'}),
+        );
+        expect(c.visibleChannels.map((n) => n.name), ['Uno HD', 'Due']);
+
+        // La stessa playlist una seconda volta: tutto "già presente".
+        final id2 = await c.addSource(
+          name: 'B',
+          location: t.playlistFile.path,
+          choose: true,
+        );
+        final p2 = (await c.importPreview(id2))!;
+        expect(p2.count(ImportStatus.present), 3);
+        await c.applyImportChoice(id2, p2.filter());
+
+        final dups = await c.duplicates();
+        expect(dups, isNotEmpty);
+        await c.setHidden({for (final d in dups) ...d.extras}, true);
+        expect(await c.duplicates(), isEmpty);
+        expect(await c.hiddenVariants(), isNotEmpty);
+        expect(t.playlistFile.readAsBytesSync(), original);
+      },
+    );
+  });
+
   group('Preferiti e ordine', () {
     late LibraryController c;
 

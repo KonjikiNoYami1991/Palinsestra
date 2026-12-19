@@ -32,12 +32,13 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   di TiviMate, Televizo e Hypnotix.
 - ✅ `app/`: scheletro Flutter 3.50 desktop (gruppi · canali · video libmpv, barra info EPG, failover sicuro,
   playlist e guide `url-tvg` collegate ai pianificatori, credenziali nel portachiavi del sistema,
-  archivi e pianificatori in un isolate separato, preferiti e ordine dei canali, schermo intero nativo, guida EPG a griglia), 25 test, build Linux provata. CI `app.yml`.
+  archivi e pianificatori in un isolate separato, preferiti e ordine dei canali, schermo intero nativo, guida EPG a griglia, importazione parziale e pulizia doppioni), 27 test, build Linux provata. CI `app.yml`.
 - ⏳ `server/`, `sidecar/`: cartelle vuote.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
 | Tema | Decisione | Perché |
 |---|---|---|
+| Playlist | **Originali mai modificati**; sorgenti separate, unione solo su scelta | Richiesta utente: filtri, voci nascoste e unioni sono regole reversibili |
 | Interfaccia | **Flutter** | Un solo codice per desktop, Android/TV, iOS |
 | Player | **libmpv** tramite media_kit | Il motore più capace; HW decoding ovunque |
 | Linguaggio logica | **Dart**, pacchetti in `packages/` | Riusati da app **e** server |
@@ -78,8 +79,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   Build Linux: `libgtk-3-dev libmpv-dev libsecret-1-dev`; mimalloc arriva da `third_party/` (qui GitHub ne blocca il download).
 
 ## 7. Prossimi passi consigliati (in ordine)
-1. Importazione parziale delle playlist e gestione dei doppioni (in importazione e già importati): vedi
-   `TODO.md`, "Sorgenti playlist". Poi provare a mano su Windows/macOS/Linux guida, schermo intero e preferiti.
+1. Playlist separate di default (unione tra sorgenti solo su scelta dell'utente) e originali sempre intatti:
+   vedi `TODO.md`, "Sorgenti playlist". Poi provare a mano su Windows/macOS/Linux importazione, doppioni,
+   guida, schermo intero e preferiti.
 2. Poi: editor, registrazioni, Android TV, server (immagine Docker), sidecar WorldLiveTV (vedi `TODO.md`).
 
 ## 8. Mappa dei documenti

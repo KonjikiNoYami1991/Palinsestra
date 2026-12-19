@@ -73,22 +73,25 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
       _Modello, archivio SQLite (`LibraryStore`) e lettura (`PlaylistLoader`) in `packages/library_core`;
       manca l'interfaccia._
-- [ ] **Importazione parziale**: alla prima importazione (e a richiesta dopo) scegliere quali gruppi e/o canali
-      della playlist tenere, con anteprima ad albero e conteggi. La scelta è una regola salvata (inclusi/esclusi),
-      non una copia: agli aggiornamenti si riapplica; i gruppi nuovi comparsi dopo si possono includere o escludere
-      in automatico (impostazione per sorgente) e vengono segnalati
-- [ ] **Doppioni in importazione**: aggiungendo una playlist simile a una già presente (es. stessa lista con pochi
-      canali in più) mostrare un riepilogo: canali nuovi, canali già presenti (stesso `tvg-id` o nome normalizzato +
-      URL uguale), canali solo simili. Per ciascun gruppo/canale: importa, salta i già presenti, oppure tieni come
-      variante aggiuntiva dello stesso canale (utile come riserva per il failover)
-- [ ] **Doppioni già importati**: pagina "Pulizia doppioni" che trova canali ripetuti fra sorgenti e gruppi
-      (stesso URL; stesso `tvg-id`; nome normalizzato uguale, quest'ultimo solo come proposta) e permette di
-      nasconderne uno, unirli come varianti o lasciarli separati, con anteprima e annullamento.
-      **Regola tassativa**: mai unire in automatico canali solo simili per nome; l'unione richiede `tvg-id`
-      uguale o conferma dell'utente (come per il failover). Le scelte sono regole salvate e sopravvivono
-      agli aggiornamenti delle playlist
-- [ ] Oggi le varianti si uniscono solo **dentro lo stesso gruppo**: valutare un'unione opzionale tra gruppi e
-      sorgenti diverse (stesso `tvg-id`), sempre visibile e reversibile
+- [x] **Importazione parziale**: alla prima importazione (casella "Scegli gruppi e canali", attiva di default)
+      e a richiesta dopo (icona nell'elenco playlist) si scelgono gruppi e canali, con albero e conteggi.
+      La scelta è una regola (`SourceFilter`, archivio v3), non una copia: si riapplica a ogni aggiornamento;
+      gruppi nuovi comparsi dopo: "Importa" o "Ignora" per sorgente. Finché non si sceglie non entra nulla
+- [x] **Doppioni in importazione**: l'anteprima segna ogni voce come nuova, già presente (stesso indirizzo
+      o `tvg-id`) o simile (stesso nome normalizzato, da verificare); "Salta i canali già presenti"
+- [x] **Doppioni già importati**: pagina "Pulizia doppioni" (stesso indirizzo; stesso `tvg-id` in più gruppi;
+      nome simile solo come proposta). Azioni: nascondi (con annulla), tieni separati, elenco "Nascosti"
+      con "Rimostra". Mai unire o nascondere in blocco i canali solo simili
+- [ ] **Playlist separate di default** (richiesta utente): oggi il builder unisce da solo gruppi con lo stesso nome
+      e canali con lo stesso `tvg-id` anche tra playlist diverse. Va cambiato: ogni sorgente resta separata con
+      i suoi gruppi e canali; l'unione con le altre diventa una scelta per sorgente, visibile e reversibile.
+      Doppioni e anteprima continuano a segnalare i canali in comune senza unirli
+- [ ] **Originali intatti** (richiesta utente): le playlist non vengono mai modificate; importazione parziale,
+      voci nascoste e unioni sono regole sopra gli originali. Scriverlo in ARCHITECTURE e aggiungere un test
+      byte per byte anche per le sorgenti da link (per i file c'è già, in `controllers_test`)
+- [ ] Pulizia doppioni: "tieni come variante" (unione confermata tra gruppi/sorgenti) dopo la separazione
+      per sorgente; ricerca nell'albero dell'anteprima per playlist molto grandi
+- [ ] Mostrare nell'elenco playlist le sorgenti "in attesa di scelta" (oggi si annulla e si toglie)
 
 ## Lista canali "furba" (albero)
 - [x] Niente doppioni in fila: le varianti dello stesso canale (stesso `tvg-id`, o nome normalizzato

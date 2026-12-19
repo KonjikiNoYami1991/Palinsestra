@@ -28,7 +28,20 @@ class SourceFilter {
     this.newGroups = NewGroupPolicy.include,
   });
 
+  /// Nuova sorgente in attesa della scelta dell'utente: non entra nulla
+  /// (ogni gruppo, radice compresa, risulta "nuovo" ed escluso).
+  const SourceFilter.pending()
+    : excludedGroups = const {},
+      excludedVariants = const {},
+      knownGroups = const {_pendingMarker},
+      newGroups = NewGroupPolicy.exclude;
+
   static const none = SourceFilter();
+  static const _pendingMarker = '\u0000in-attesa';
+
+  /// La sorgente aspetta ancora che l'utente scelga cosa importare.
+  bool get isPending =>
+      knownGroups.length == 1 && knownGroups.first == _pendingMarker;
 
   final Set<String> excludedGroups;
   final Set<VariantKey> excludedVariants;
