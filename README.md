@@ -89,7 +89,7 @@ registrazioni e un server facoltativo per l'homelab.
 - Barra info semitrasparente al cambio canale e guida con il video in un riquadro
 
 **🗂️ Playlist e canali**
-- Sorgenti **file e/o link**, mescolabili, con credenziali custodite nel portachiavi del sistema
+- Sorgenti **file e/o link**, mescolabili, con credenziali custodite nel portachiavi del sistema; i link di condivisione di Google Drive, Dropbox e OneDrive si incollano così come sono
 - Lista ad **albero intelligente**: niente doppioni, le varianti dello stesso canale in un unico nodo, gruppi annidati
 - **Ordine della playlist sempre rispettato**; altri ordinamenti solo se li scegli tu
 - Preferiti, ricerca istantanea tollerante ai refusi, controllo parentale con PIN e profili

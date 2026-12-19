@@ -275,7 +275,8 @@ class LibraryController extends ChangeNotifier {
     required String location,
     bool choose = false,
   }) async {
-    final text = location.trim();
+    // Link di condivisione (Drive, Dropbox, OneDrive): scaricamento diretto.
+    final text = directDownloadUrl(location.trim());
     final isUrl = isHttpUrl(text);
     var saved = text;
     final id = 's${DateTime.now().microsecondsSinceEpoch}';
@@ -625,6 +626,7 @@ class LibraryController extends ChangeNotifier {
   Future<void> editSource(PlaylistSource source) async {
     var s = source;
     if (s.kind == SourceKind.url) {
+      s = s.copyWith(location: directDownloadUrl(s.location));
       final extracted = extractCredentials(s.location);
       if (extracted.credentials case final c?) {
         await backend.credentials.write(s.id, c);

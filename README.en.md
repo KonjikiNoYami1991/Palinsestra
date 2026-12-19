@@ -91,7 +91,7 @@ recordings and an optional homelab server.
 - Semi-transparent info bar on channel change and a guide with live video in a corner
 
 **🗂️ Playlists and channels**
-- **File and/or URL** sources, freely mixed, with credentials kept in the system keychain
+- **File and/or URL** sources, freely mixed, with credentials kept in the system keychain; Google Drive, Dropbox and OneDrive share links can be pasted as they are
 - **Smart tree** list: no duplicates, variants of the same channel grouped in one node, nested groups
 - **Playlist order always respected**; other sort orders only when you choose them
 - Favorites, instant typo-tolerant search, parental control with PIN and profiles
