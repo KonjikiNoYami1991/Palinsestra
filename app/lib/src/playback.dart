@@ -25,13 +25,30 @@ enum PlaybackState { idle, opening, playing, failed }
 /// Gestisce cosa si sta guardando e il **failover sicuro**: se una variante
 /// non va, passa solo alle varianti dello stesso canale
 /// (`ChannelNode.failoverCandidates`), mai a un canale diverso.
+///
+/// Se cadono tutte, resta sul canale e riprova da solo con un'attesa
+/// crescente ([retryBackoff]), ripartendo dalla variante preferita: **mai
+/// zapping automatico**. [retryNow] riprova subito.
 class PlaybackController extends ChangeNotifier {
-  PlaybackController(this.engine) {
+  PlaybackController(
+    this.engine, {
+    this.retryBackoff = const RetryBackoff(
+      base: Duration(seconds: 5),
+      max: Duration(minutes: 2),
+    ),
+  }) {
     _subs = [
       engine.errors.listen(_onError),
       engine.buffering.listen((b) {
         if (_state == PlaybackState.opening && !b) {
           _state = PlaybackState.playing;
+          _failures = 0; // funziona: i tentativi ripartono da capo
+          // Se cade più tardi, si riprovano anche le varianti già scartate.
+          if (_variant case final v?) {
+            _tried
+              ..clear()
+              ..add(v.key);
+          }
           notifyListeners();
         }
       }),
@@ -39,7 +56,14 @@ class PlaybackController extends ChangeNotifier {
   }
 
   final PlaybackEngine engine;
+
+  /// Attesa tra un giro di tentativi e il successivo.
+  final RetryBackoff retryBackoff;
   late final List<StreamSubscription<Object?>> _subs;
+  Timer? _retry;
+  int _failures = 0;
+  DateTime? _retryAt;
+  DateTime? _failoverAt;
 
   ChannelNode? _channel;
   ChannelVariant? _variant;
@@ -56,15 +80,42 @@ class PlaybackController extends ChangeNotifier {
   String? get message => _message;
   double get volume => _volume;
 
+  /// Quando partirà il prossimo tentativo automatico (`null`: nessuno).
+  DateTime? get retryAt => _retryAt;
+
+  /// Giri di tentativi falliti di fila sul canale attuale.
+  int get failures => _failures;
+
+  /// Ultimo passaggio a un'altra variante dello stesso canale (`null` se
+  /// si guarda ancora quella scelta all'inizio).
+  DateTime? get failoverAt => _failoverAt;
+
   /// Guarda [channel], dalla variante preferita (o da [variant]).
   Future<void> play(ChannelNode channel, {ChannelVariant? variant}) async {
+    _cancelRetry();
     _channel = channel;
     _tried.clear();
     _message = null;
+    _failures = 0;
+    _failoverAt = null;
     await _open(variant ?? channel.primary);
   }
 
+  /// Riprova subito il canale attuale, dalla variante preferita.
+  Future<void> retryNow() async {
+    final channel = _channel;
+    if (channel == null) return;
+    _cancelRetry();
+    _tried.clear();
+    _message = null;
+    _failoverAt = null;
+    await _open(channel.primary);
+  }
+
   Future<void> stop() async {
+    _cancelRetry();
+    _failures = 0;
+    _failoverAt = null;
     await engine.stop();
     _channel = null;
     _variant = null;
@@ -93,7 +144,7 @@ class PlaybackController extends ChangeNotifier {
     }
     _state = PlaybackState.opening;
     notifyListeners();
-    await engine.open(url, headers: _headersOf(v));
+    await engine.open(url, headers: headersOf(v));
   }
 
   void _onError(String error) {
@@ -104,11 +155,33 @@ class PlaybackController extends ChangeNotifier {
         .where((c) => !_tried.contains(c.key))
         .firstOrNull;
     if (next == null) {
-      _fail('Canale non disponibile');
+      _failures++;
+      final wait = retryBackoff.after(_failures);
+      _retryAt = DateTime.now().add(wait);
+      _retry = Timer(wait, () {
+        _retry = null;
+        _retryAt = null;
+        unawaited(retryNow());
+      });
+      _fail(
+        'Canale non disponibile. Nuovo tentativo tra ${_seconds(wait)} '
+        '(resto su questo canale)',
+      );
       return;
     }
+    _failoverAt = DateTime.now();
     _message = 'Variante non disponibile, passo a: ${next.source.name}';
     unawaited(_open(next));
+  }
+
+  static String _seconds(Duration d) => d.inSeconds < 60
+      ? '${d.inSeconds} s'
+      : '${d.inMinutes} min${d.inSeconds % 60 == 0 ? '' : ' ${d.inSeconds % 60} s'}';
+
+  void _cancelRetry() {
+    _retry?.cancel();
+    _retry = null;
+    _retryAt = null;
   }
 
   void _fail(String message) {
@@ -117,14 +190,21 @@ class PlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Intestazioni dichiarate nella playlist (`#EXTVLCOPT`, `tvg-…`):
-  /// per ora solo lo User-Agent della sorgente.
-  static Map<String, String> _headersOf(ChannelVariant v) => {
-    'User-Agent': ?v.source.userAgent,
-  };
+  /// Intestazioni per lo stream: lo User-Agent della sorgente come base,
+  /// poi quelle del canale nella playlist (`#EXTVLCOPT`, suffisso `|`), che
+  /// sono più specifiche e vincono.
+  static Map<String, String> headersOf(ChannelVariant v) {
+    final out = <String, String>{'User-Agent': ?v.source.userAgent};
+    for (final MapEntry(:key, :value) in v.entry.httpHeaders.entries) {
+      out.removeWhere((k, _) => k.toLowerCase() == key.toLowerCase());
+      out[key] = value;
+    }
+    return out;
+  }
 
   @override
   void dispose() {
+    _cancelRetry();
     for (final s in _subs) {
       s.cancel();
     }

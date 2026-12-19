@@ -230,8 +230,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       confermato dall'utente. Le somiglianze solo "fuzzy" del nome non bastano
 - [x] Mai confondere canali simili ma diversi: `+1`/timeshift, regionali (`Rai 3` vs `Rai 3 TGR …`),
       versioni locali/estere, canali "HD" con palinsesto diverso
-- [ ] Se tutte le varianti cadono: si resta sul canale con un messaggio chiaro e nuovi tentativi, **mai zapping automatico**
-- [ ] Indicatore visibile della variante in uso e di quando è scattato il failover
+- [x] Se tutte le varianti cadono: si resta sul canale con un messaggio chiaro e nuovi tentativi, **mai zapping automatico**
+      (attesa 5 s, 10 s, 20 s… fino a 2 min, dalla variante preferita; "Riprova ora"; azzerati quando torna a funzionare)
+- [x] Indicatore visibile della variante in uso e di quando è scattato il failover ("sorgente · 2/3 · ripiego alle 21:03")
 - [x] Possibilità di escludere una variante dal failover
 
 ## Ordinamento (rispetta la playlist!)
@@ -324,7 +325,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Backup/ripristino di impostazioni, sorgenti, preferiti e ordini personalizzati (credenziali escluse)
 
 ## Player (robusto e completo, non scarno)
-- [ ] Riconnessione automatica con backoff + failover alla variante successiva **dello stesso canale** (vedi "Failover sicuro")
+- [x] Riconnessione automatica con backoff + failover alla variante successiva **dello stesso canale** (vedi "Failover sicuro");
+      header del canale (`#EXTVLCOPT`, suffisso `|`) passati al player, User-Agent della sorgente come base
 - [ ] Buffer configurabile, pausa e riavvolgimento del live (timeshift locale)
 - [ ] Tracce audio e sottotitoli (anche DVB/teletext se presenti), sincronizzazione A/V e sottotitoli
 - [ ] Rapporto d'aspetto, zoom/ritaglio, deinterlacciamento, normalizzazione volume
