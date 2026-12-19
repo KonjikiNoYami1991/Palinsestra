@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -305,10 +307,25 @@ void main() {
     expect(find.text('1 di ${before.length + 1} canali'), findsOneWidget);
 
     Future<void> tapKey(String k) async {
+      if (find.byKey(Key(k)).evaluate().isEmpty) {
+        // Fuori dalla parte costruita della lista: torna in cima.
+        await tester.drag(
+          find.byType(CustomScrollView).last,
+          const Offset(0, 3000),
+        );
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        await settle(tester);
+      }
       await tester.ensureVisible(find.byKey(Key(k)));
       await tester.pump();
       await tester.tap(find.byKey(Key(k)));
       await settle(tester);
+      // Lascia finire le animazioni (un dialogo che si chiude copre la lista).
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
     }
 
     Future<List<EditorRow>> rows() async =>
@@ -354,6 +371,93 @@ void main() {
     await tapKey('editor-filter-problems');
     expect(find.textContaining('Doppione: stesso stream'), findsOneWidget);
     expect(find.textContaining('Nessuna guida caricata'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('strumenti dell\'editor: testo, versioni, guida, esporta', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final lib = await setUpLibrary(tester);
+    final a = lib.sources.first;
+    await tester.runAsync(
+      () => lib.createDerived(name: 'Mia', parents: [ParentLink(a.id)]),
+    );
+    final id = lib.family.keys.single;
+    Future<List<String>> titles() async => [
+      for (final r in (await tester.runAsync(() => lib.editorView(id)))!.rows)
+        r.title,
+    ];
+    final before = await titles();
+
+    Future<void> animate() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await settle(tester);
+    }
+
+    Future<void> tool(String key) async {
+      await tester.tap(find.byKey(const Key('editor-tools')));
+      await animate();
+      await tester.tap(find.byKey(Key(key)));
+      await animate();
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(home: PlaylistManagerPage(library: lib)),
+    );
+    await settle(tester);
+    await tester.tap(find.text('Mia'));
+    await settle(tester);
+    await tester.tap(find.text('Editor'));
+    await animate();
+
+    // Vista grezza: il testo cambiato a mano diventa la figlia.
+    await tool('tool-raw');
+    final field = find.byKey(const Key('raw-text'));
+    final text = tester.widget<TextField>(field).controller!.text;
+    expect(text, contains(',Due'));
+    await tester.enterText(field, text.replaceFirst(',Due', ',Due Mia'));
+    await tester.tap(find.byKey(const Key('raw-apply')));
+    await animate();
+    expect(await titles(), [
+      for (final t in before) t == 'Due' ? 'Due Mia' : t,
+    ]);
+
+    // Versioni: c'è quella di prima del testo; ripristinarla torna indietro.
+    await tool('tool-versions');
+    expect(find.text('Prima di: Modifica del testo'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Ripristina').first);
+    await animate();
+    expect(await titles(), before);
+    await tool('tool-versions');
+    expect(find.text('Prima del ripristino'), findsOneWidget);
+    await tester.tap(find.text('Chiudi'));
+    await animate();
+
+    // Guida: senza guida caricata non c'è niente da proporre.
+    await tool('tool-guide');
+    expect(find.textContaining('Nessuna proposta'), findsOneWidget);
+    await tester.tap(find.text('Chiudi'));
+    await animate();
+
+    // Esporta: senza credenziali di base, con solo a richiesta.
+    await tool('tool-export');
+    expect(find.text('Includi le credenziali'), findsOneWidget);
+    final out = await tester.runAsync(() async {
+      final dir = Directory.systemTemp.createTempSync('exp');
+      final path = await lib.exportDerivedFile(id, path: '${dir.path}/m.m3u');
+      final text = File(path!).readAsStringSync();
+      final full = await lib.exportDerived(id, withCredentials: true);
+      dir.deleteSync(recursive: true);
+      return (text, full!);
+    });
+    expect(out!.$1, isNot(contains('password=pw')));
+    expect(out.$1, contains('password=xxx'));
+    expect(out.$2, contains('password=pw'));
     expect(tester.takeException(), isNull);
   });
 
