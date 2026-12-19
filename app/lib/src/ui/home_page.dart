@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,7 +24,8 @@ import 'sources_dialog.dart';
 /// `PagSu`/`PagGiù` = canale precedente/successivo nell'elenco,
 /// `Ctrl+D` = canale in visione nei/fuori dai preferiti,
 /// `Ctrl+1`…`Ctrl+9` = lista di preferiti, `Ctrl+0` = tutti i canali,
-/// `G` = guida a griglia. Telecomando: frecce e OK per muoversi e scegliere,
+/// `G` = guida a griglia, `0`…`9` = numero del canale, `?` = elenco delle
+/// scorciatoie. Telecomando: frecce e OK per muoversi e scegliere,
 /// `CH+`/`CH-` = canale successivo/precedente, Indietro = esci dallo schermo
 /// intero. Le scorciatoie di una lettera tacciono mentre si scrive (ricerca).
 class HomePage extends StatefulWidget {
@@ -45,6 +48,49 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   bool _fullscreen = false;
+
+  /// Cifre del numero di canale digitate finora, e messaggio se il numero
+  /// non esiste.
+  String _typed = '';
+  String? _numberMessage;
+  Timer? _numberTimer;
+
+  @override
+  void dispose() {
+    _numberTimer?.cancel();
+    super.dispose();
+  }
+
+  void _digit(int d) {
+    _numberTimer?.cancel();
+    setState(() {
+      _numberMessage = null;
+      _typed = '$_typed$d';
+      if (_typed.length > 5) _typed = _typed.substring(_typed.length - 5);
+    });
+    _numberTimer = Timer(HomePageNumbers.delay, _goToNumber);
+  }
+
+  void _goToNumber() {
+    _numberTimer?.cancel();
+    final n = int.tryParse(_typed);
+    final channel = n == null ? null : lib.channelByNumber(n);
+    if (channel != null) {
+      player.play(channel);
+      setState(() => _typed = '');
+      return;
+    }
+    // Il numero resta visibile un attimo con il motivo, poi sparisce.
+    setState(() => _numberMessage = 'Nessun canale con il numero $_typed');
+    _numberTimer = Timer(HomePageNumbers.delay, () {
+      if (mounted) {
+        setState(() {
+          _typed = '';
+          _numberMessage = null;
+        });
+      }
+    });
+  }
 
   LibraryController get lib => widget.library;
   PlaybackController get player => widget.playback;
@@ -79,6 +125,19 @@ class _HomePageState extends State<HomePage> {
     if (n < lists.length) lib.selectFavorites(lists[n].id);
   }
 
+  static const _plainDigits = [
+    (LogicalKeyboardKey.digit0, LogicalKeyboardKey.numpad0),
+    (LogicalKeyboardKey.digit1, LogicalKeyboardKey.numpad1),
+    (LogicalKeyboardKey.digit2, LogicalKeyboardKey.numpad2),
+    (LogicalKeyboardKey.digit3, LogicalKeyboardKey.numpad3),
+    (LogicalKeyboardKey.digit4, LogicalKeyboardKey.numpad4),
+    (LogicalKeyboardKey.digit5, LogicalKeyboardKey.numpad5),
+    (LogicalKeyboardKey.digit6, LogicalKeyboardKey.numpad6),
+    (LogicalKeyboardKey.digit7, LogicalKeyboardKey.numpad7),
+    (LogicalKeyboardKey.digit8, LogicalKeyboardKey.numpad8),
+    (LogicalKeyboardKey.digit9, LogicalKeyboardKey.numpad9),
+  ];
+
   static const _digits = [
     LogicalKeyboardKey.digit1,
     LogicalKeyboardKey.digit2,
@@ -111,6 +170,18 @@ class _HomePageState extends State<HomePage> {
       const SingleActivator(LogicalKeyboardKey.pageUp): () => _zap(-1),
       const SingleActivator(LogicalKeyboardKey.channelUp): () => _zap(1),
       const SingleActivator(LogicalKeyboardKey.channelDown): () => _zap(-1),
+      for (final (i, (key, pad)) in _plainDigits.indexed) ...{
+        _UnlessTyping(SingleActivator(key)): () => _digit(i),
+        _UnlessTyping(SingleActivator(pad)): () => _digit(i),
+      },
+      if (_typed.isNotEmpty) ...{
+        const _UnlessTyping(SingleActivator(LogicalKeyboardKey.enter)):
+            _goToNumber,
+        const _UnlessTyping(SingleActivator(LogicalKeyboardKey.numpadEnter)):
+            _goToNumber,
+      },
+      const _UnlessTyping(CharacterActivator('?')): () =>
+          showShortcutsHelp(context),
     },
     child: PopScope(
       // Indietro (telecomando, Android) esce prima dallo schermo intero.
@@ -131,18 +202,28 @@ class _HomePageState extends State<HomePage> {
                 fullscreen: _fullscreen,
                 onToggleFullscreen: _toggleFullscreen,
               );
-              if (_fullscreen) return pane;
-              if (lib.isEmpty) return _EmptyState(library: lib);
-              return Row(
+              final Widget body;
+              if (_fullscreen) {
+                body = pane;
+              } else if (lib.isEmpty) {
+                return _EmptyState(library: lib);
+              } else {
+                body = _mainLayout(pane);
+              }
+              // Sempre lo stesso Stack: il video non si ricrea mentre si
+              // digita un numero.
+              return Stack(
                 children: [
-                  SizedBox(width: 230, child: _GroupPanel(library: lib)),
-                  const VerticalDivider(width: 1),
-                  SizedBox(
-                    width: 340,
-                    child: _ChannelPanel(library: lib, playback: player),
-                  ),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: pane),
+                  Positioned.fill(child: body),
+                  if (_typed.isNotEmpty)
+                    Positioned(
+                      top: 16,
+                      right: 72,
+                      child: _NumberEntry(
+                        typed: _typed,
+                        message: _numberMessage,
+                      ),
+                    ),
                 ],
               );
             },
@@ -151,14 +232,133 @@ class _HomePageState extends State<HomePage> {
       ),
     ),
   );
+
+  Widget _mainLayout(Widget pane) => Row(
+    children: [
+      SizedBox(width: 230, child: _GroupPanel(library: lib)),
+      const VerticalDivider(width: 1),
+      SizedBox(
+        width: 340,
+        child: _ChannelPanel(library: lib, playback: player),
+      ),
+      const VerticalDivider(width: 1),
+      Expanded(child: pane),
+    ],
+  );
 }
+
+/// Tempi della digitazione del numero di canale.
+abstract final class HomePageNumbers {
+  /// Pausa dopo l'ultima cifra prima di cambiare canale.
+  static const delay = Duration(milliseconds: 1500);
+}
+
+/// Numero di canale che si sta digitando, in alto sul video.
+class _NumberEntry extends StatelessWidget {
+  const _NumberEntry({required this.typed, this.message});
+
+  final String typed;
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.black87,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: DefaultTextStyle(
+        style: const TextStyle(color: Colors.white),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              typed,
+              key: const Key('channel-number'),
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: Colors.white,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            Text(message ?? 'Canale numero… (Invio per andare subito)'),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Elenco delle scorciatoie (tasto `?`).
+Future<void> showShortcutsHelp(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (context) {
+    const rows = [
+      ('0 … 9', 'Vai al canale con quel numero (Invio per non aspettare)'),
+      ('PagGiù / CH+', 'Canale successivo'),
+      ('PagSu / CH−', 'Canale precedente'),
+      ('F, F11, doppio clic', 'Schermo intero'),
+      ('Esc / Indietro', 'Esci dallo schermo intero'),
+      ('G', 'Guida a griglia'),
+      ('Ctrl+D', 'Canale in visione nei/fuori dai preferiti'),
+      ('Ctrl+1 … Ctrl+9', 'Lista di preferiti 1…9'),
+      ('Ctrl+0', 'Tutti i canali'),
+      ('?', 'Questo elenco'),
+      ('Editor: Ctrl+Z / Ctrl+Y', 'Annulla / ripeti'),
+      ('Editor: Ctrl+F', 'Cerca'),
+      ('Editor: Canc', 'Elimina i canali scelti'),
+    ];
+    final t = Theme.of(context).textTheme;
+    return AlertDialog(
+      title: const Text('Scorciatoie da tastiera e telecomando'),
+      scrollable: true,
+      content: SizedBox(
+        width: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (keys, what) in rows)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Wrap(
+                  spacing: 16,
+                  children: [
+                    SizedBox(
+                      width: 190,
+                      child: Text(keys, style: t.labelLarge),
+                    ),
+                    Text(what),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 8),
+            const Text(
+              'Le scorciatoie di una lettera o di una cifra non scattano '
+              'mentre scrivi in un campo di testo.',
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        FilledButton(
+          autofocus: true,
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Chiudi'),
+        ),
+      ],
+    );
+  },
+);
 
 /// Scorciatoia che non scatta mentre il focus è in un campo di testo: così
 /// "g" e "f" si possono scrivere nella ricerca.
 class _UnlessTyping extends ShortcutActivator {
   const _UnlessTyping(this.inner);
 
-  final SingleActivator inner;
+  final ShortcutActivator inner;
 
   static bool get _typing {
     final c = FocusManager.instance.primaryFocus?.context;
@@ -176,6 +376,14 @@ class _UnlessTyping extends ShortcutActivator {
 
   @override
   String debugDescribeKeys() => inner.debugDescribeKeys();
+
+  // Due attivatori uguali sono la stessa scorciatoia (chiavi della mappa).
+  @override
+  bool operator ==(Object other) =>
+      other is _UnlessTyping && other.inner == inner;
+
+  @override
+  int get hashCode => Object.hash(_UnlessTyping, inner);
 }
 
 class _EmptyState extends StatelessWidget {

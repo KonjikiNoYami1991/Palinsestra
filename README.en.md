@@ -50,6 +50,7 @@ recordings and an optional homelab server.
     channels have a guide id, logo and catch-up, and how much is left in your library after your choices
   - **playlist profiles** (for example "Home" and "Sports"): switch which playlists are active in one click,
     with undo
+- Channel number from keyboard or remote, and a shortcut list on the `?` key
 - True fullscreen and a libmpv-based player, using the playlist's headers (`#EXTVLCOPT`, `|` suffix)
 - **Safe failover** between variants of the same channel; if they all fail it stays on the channel and retries by
   itself (growing delay, or "Retry now"), never zapping on its own
