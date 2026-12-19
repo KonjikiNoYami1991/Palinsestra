@@ -113,6 +113,7 @@ class _InfoBar extends StatelessWidget {
     final epg = library.nowNext(variant);
     final t = Theme.of(context).textTheme;
     final message = playback.message;
+    final failoverAt = playback.failoverAt;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
       decoration: const BoxDecoration(
@@ -144,7 +145,9 @@ class _InfoBar extends StatelessWidget {
                   Text(
                     '${variant.source.name} · '
                     '${channel.variants.indexOf(variant) + 1}/'
-                    '${channel.variants.length}',
+                    '${channel.variants.length}'
+                    // Scritto, non solo colorato: si vede che è un ripiego.
+                    '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
                   ),
                 const SizedBox(width: 12),
                 _VolumeButton(playback: playback),
@@ -162,6 +165,18 @@ class _InfoBar extends StatelessWidget {
                         ? Colors.redAccent
                         : Colors.amberAccent,
                   ),
+                ),
+              ),
+            if (playback.state == PlaybackState.failed &&
+                playback.retryAt != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('player-retry'),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  onPressed: playback.retryNow,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Riprova ora'),
                 ),
               ),
           ],

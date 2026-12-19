@@ -58,7 +58,9 @@ registrazioni e un server facoltativo per l'homelab.
 - HLS, DASH, MPEG-TS; accelerazione hardware automatica con ripiego sul software
 - Pausa e riavvolgimento del live, catch-up, tracce audio, sottotitoli, teletext
 - Preferenze per i flussi multiqualità (automatica, massima, fissa, limiti per rete Wi-Fi/mobile)
-- Riconnessione automatica e **failover sicuro**: passa solo a un'altra variante **dello stesso canale**, mai a un canale diverso
+- Riconnessione automatica e **failover sicuro**: passa solo a un'altra variante **dello stesso canale**, mai a un canale diverso;
+  se cadono tutte resta sul canale e riprova con un'attesa crescente (o subito con "Riprova ora"); usa gli header
+  dichiarati nella playlist (`#EXTVLCOPT`, suffisso `|`)
 - Multiview, picture-in-picture, finestre staccabili su più schermi con controlli e zapping propri
 - Barra info semitrasparente al cambio canale e guida con il video in un riquadro
 
