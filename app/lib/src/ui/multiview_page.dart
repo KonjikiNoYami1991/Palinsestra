@@ -241,8 +241,9 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Sessione già chiusa mentre la pagina esce con l'animazione.
-    if (index >= session.tiles.length)
+    if (index >= session.tiles.length) {
       return const ColoredBox(color: Colors.black);
+    }
     final p = session.tiles[index];
     final channel = p.channel;
     final selected = session.selected == index;
