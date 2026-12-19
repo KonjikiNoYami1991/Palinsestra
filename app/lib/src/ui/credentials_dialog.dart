@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../library_controller.dart';
+
+/// `true` se l'errore di una sorgente dipende dalle credenziali (401, 403
+/// o segnaposto senza valore nel portachiavi).
+bool isCredentialError(String? error) =>
+    error != null &&
+    (error.contains('HTTP 401') ||
+        error.contains('HTTP 403') ||
+        error.startsWith('Credenziali mancanti'));
+
+/// Nuove credenziali per una sorgente: finiscono solo nel portachiavi, poi
+/// la playlist si riscarica.
+Future<void> showCredentialsDialog(
+  BuildContext context,
+  LibraryController library,
+  PlaylistSource source,
+) async {
+  final username = await library.usernameOf(source.id);
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (_) => _CredentialsDialog(library, source, username ?? ''),
+  );
+}
+
+class _CredentialsDialog extends StatefulWidget {
+  const _CredentialsDialog(this.library, this.source, this.username);
+
+  final LibraryController library;
+  final PlaylistSource source;
+  final String username;
+
+  @override
+  State<_CredentialsDialog> createState() => _CredentialsDialogState();
+}
+
+class _CredentialsDialogState extends State<_CredentialsDialog> {
+  late final _user = TextEditingController(text: widget.username);
+  final _password = TextEditingController();
+  final _token = TextEditingController();
+  var _hidden = true;
+  var _busy = false;
+
+  @override
+  void dispose() {
+    _user.dispose();
+    _password.dispose();
+    _token.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    await widget.library.updateCredentials(
+      widget.source.id,
+      username: _user.text,
+      password: _password.text,
+      token: _token.text,
+    );
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Credenziali di ${widget.source.name}'),
+    scrollable: true,
+    content: SizedBox(
+      width: 420,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Restano solo nel portachiavi del sistema, mai nella playlist '
+            'né nei messaggi di errore.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('credentials-username'),
+            controller: _user,
+            autofillHints: const [AutofillHints.username],
+            decoration: const InputDecoration(labelText: 'Nome utente'),
+          ),
+          TextField(
+            key: const Key('credentials-password'),
+            controller: _password,
+            obscureText: _hidden,
+            autofillHints: const [AutofillHints.password],
+            decoration: InputDecoration(
+              labelText: 'Password',
+              helperText: 'Vuota: resta quella salvata',
+              suffixIcon: IconButton(
+                tooltip: _hidden
+                    ? 'Mostra la password'
+                    : 'Nascondi la password',
+                icon: Icon(_hidden ? Icons.visibility : Icons.visibility_off),
+                onPressed: () => setState(() => _hidden = !_hidden),
+              ),
+            ),
+          ),
+          TextField(
+            key: const Key('credentials-token'),
+            controller: _token,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'Token (facoltativo)',
+              helperText: 'Vuoto: resta quello salvato',
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Annulla'),
+      ),
+      FilledButton(
+        key: const Key('credentials-save'),
+        onPressed: _busy ? null : _save,
+        child: const Text('Salva e riprova'),
+      ),
+    ],
+  );
+}

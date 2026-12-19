@@ -304,9 +304,11 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Nota: i secret di Compose senza Swarm sono file in chiaro sull'host (vedi `docs/DATI_E_BACKUP.md`)
 - [ ] Credenziali nell'URL (`user:pass@host`, parametri query): rilevate e mascherate nell'interfaccia
       (fatti `extractCredentials` per toglierle all'inserimento, `redactUrl` e mascheratura dei valori
-      segreti anche nei percorsi Xtream `/live/utente/password/` negli errori; manca l'interfaccia)
-- [ ] Gestione 401/403 con richiesta di nuove credenziali (fatto `PlaylistHttpException.isAuthError`;
-      manca l'interfaccia)
+      segreti anche nei percorsi Xtream `/live/utente/password/` negli errori; nel gestore l'origine si mostra
+      sempre con `redactUrl`). Manca: avviso nel dialogo di aggiunta quando si incollano credenziali
+- [x] Gestione 401/403 con richiesta di nuove credenziali: nel gestore, pulsante "Credenziali…" per i link
+      (in evidenza con 401/403 o segnaposto mancanti), nome utente, password e token solo nel portachiavi (la
+      password non torna mai all'interfaccia: si sostituisce), poi la playlist si riscarica
 - [ ] Credenziali per i link dei singoli canali (es. percorsi Xtream nei flussi) quando si esporta una playlist
 
 ## VPN integrata (richiesta utente, su tutte le piattaforme della release)
