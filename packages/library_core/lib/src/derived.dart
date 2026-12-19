@@ -252,6 +252,32 @@ final class DerivedState {
     );
   }
 
+  /// Riepilogo per l'interfaccia.
+  DerivedSummary summary() => DerivedSummary(
+    sourceId: sourceId,
+    follow: follow,
+    parents: List.unmodifiable(parents),
+    entries: origins.length,
+    fromParent: {
+      for (final p in parents)
+        p.parentId: origins.where((o) => o?.parentId == p.parentId).length,
+    },
+    autonomous: origins.where((o) => o == null).length,
+    pending: [for (final p in pending) (parentId: p.parentId, title: p.title)],
+    missing: [
+      for (var i = 0; i < origins.length; i++)
+        if (origins[i]?.missing ?? false) document.entries[i].title,
+    ],
+    conflicts: [
+      for (var i = 0; i < origins.length; i++)
+        if (origins[i] case final o? when o.conflicts.isNotEmpty)
+          (
+            title: document.entries[i].title,
+            fields: [for (final f in o.conflicts) fieldLabel(f)],
+          ),
+    ],
+  );
+
   // ------------------------------------------------------------ archivio
 
   String encodeMeta() => jsonEncode({
@@ -293,6 +319,43 @@ final class DerivedState {
       version: version,
     );
   }
+}
+
+/// Riepilogo di una playlist derivata (dati semplici, per l'interfaccia).
+final class DerivedSummary {
+  const DerivedSummary({
+    required this.sourceId,
+    required this.follow,
+    required this.parents,
+    required this.entries,
+    required this.fromParent,
+    required this.autonomous,
+    required this.pending,
+    required this.missing,
+    required this.conflicts,
+  });
+
+  final String sourceId;
+  final bool follow;
+  final List<ParentLink> parents;
+  final int entries;
+
+  /// Voci venute da ogni madre.
+  final Map<String, int> fromParent;
+
+  /// Voci che non seguono più nessuna madre.
+  final int autonomous;
+
+  /// Voci in attesa di approvazione, nell'ordine.
+  final List<({String parentId, String title})> pending;
+
+  /// Titoli delle voci sparite dalla madre.
+  final List<String> missing;
+
+  /// Voci con campi cambiati sia da te sia dalla madre.
+  final List<({String title, List<String> fields})> conflicts;
+
+  Set<String> get parentIds => {for (final p in parents) p.parentId};
 }
 
 /// Esito di una sincronizzazione.

@@ -368,6 +368,11 @@ void main() {
       },
     );
 
+    test('"Aggiorna ora" della figlia carica anche le madri', () async {
+      final e = await sched.refreshNow(sourceId: 'c');
+      expect(e.playlists.single.document.entries.length, 3);
+    });
+
     test('copia ferma: aggiorna dalle madri solo a richiesta', () async {
       await sched.refresh();
       final s = store.derivedState('c')!..follow = false;

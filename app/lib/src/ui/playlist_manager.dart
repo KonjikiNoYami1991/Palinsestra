@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import 'duplicates_page.dart';
 import 'epg_coverage_view.dart';
+import 'family_view.dart';
 import 'health_view.dart';
 import 'import_dialog.dart';
 import 'profile_menu.dart';
@@ -48,19 +49,13 @@ class PlaylistManagerPage extends StatefulWidget {
 
 class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
   late String? _selected = widget.initial;
-  List<Set<String>> _merged = const [];
 
   LibraryController get _lib => widget.library;
 
   @override
   void initState() {
     super.initState();
-    _reloadMerged();
-  }
-
-  Future<void> _reloadMerged() async {
-    final m = await _lib.mergedSources();
-    if (mounted) setState(() => _merged = m);
+    _lib.loadFamily();
   }
 
   @override
@@ -73,7 +68,6 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
         final selected = sources.where((s) => s.id == _selected).firstOrNull;
         final list = _SourceList(
           library: _lib,
-          merged: _merged,
           selected: wide ? selected?.id : null,
           onOpen: (s) {
             if (wide) {
@@ -91,12 +85,7 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
                         appBar: AppBar(title: Text(now?.name ?? s.name)),
                         body: now == null
                             ? const Center(child: Text('Playlist eliminata.'))
-                            : SourceDetail(
-                                library: _lib,
-                                source: now,
-                                merged: _merged,
-                                onMergeChanged: _reloadMerged,
-                              ),
+                            : SourceDetail(library: _lib, source: now),
                       );
                     },
                   ),
@@ -120,10 +109,7 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
               IconButton(
                 tooltip: 'Aggiungi playlist',
                 icon: const Icon(Icons.add),
-                onPressed: () async {
-                  await showAddSourceDialog(context, _lib);
-                  await _reloadMerged();
-                },
+                onPressed: () => showAddSourceDialog(context, _lib),
               ),
               const SizedBox(width: 8),
             ],
@@ -146,8 +132,6 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
                               key: ValueKey(selected.id),
                               library: _lib,
                               source: selected,
-                              merged: _merged,
-                              onMergeChanged: _reloadMerged,
                             ),
                     ),
                   ],
@@ -158,87 +142,90 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
   );
 }
 
-/// Nomi delle altre sorgenti unite a [id] (vuoto se è separata).
-List<String> mergedWith(
-  String id,
-  List<Set<String>> merged,
-  List<PlaylistSource> sources,
-) {
-  final set = merged.where((m) => m.contains(id)).firstOrNull;
-  if (set == null) return const [];
-  return [
-    for (final s in sources)
-      if (s.id != id && set.contains(s.id)) s.name,
-  ];
-}
-
 class _SourceList extends StatelessWidget {
   const _SourceList({
     required this.library,
-    required this.merged,
     required this.selected,
     required this.onOpen,
   });
 
   final LibraryController library;
-  final List<Set<String>> merged;
   final String? selected;
   final void Function(PlaylistSource) onOpen;
 
   @override
   Widget build(BuildContext context) {
     final sources = library.sources;
+    final rows = familyTree(sources, library.parentsOf);
     final theme = Theme.of(context);
     return ListView.builder(
-      itemCount: sources.length,
-      itemBuilder: (context, i) {
-        final s = sources[i];
+      itemCount: rows.length,
+      itemBuilder: (context, r) {
+        final row = rows[r];
+        final s = row.source;
+        final i = sources.indexOf(s);
         final st = library.statusOf(s.id);
         final error = library.errors[s.id] ?? st?.error;
-        final others = mergedWith(s.id, merged, sources);
+        final derived = s.kind == SourceKind.derived;
+        final pending = library.family[s.id]?.pending.length ?? 0;
         final parts = [
+          if (derived) 'derivata',
           if (!s.enabled) 'disattivata',
           if (st?.entries case final n?) '$n voci',
-          if (others.isNotEmpty) 'unita con ${others.join(', ')}',
+          if (pending > 0) '$pending da approvare',
+          if (row.alsoFrom.isNotEmpty) 'anche da: ${row.alsoFrom.join(', ')}',
         ];
-        return ListTile(
-          autofocus: i == 0,
-          selected: s.id == selected,
-          leading: Icon(
-            error != null
-                ? Icons.error_outline
-                : s.enabled
-                ? Icons.check_circle_outline
-                : Icons.pause_circle_outline,
-            color: error != null ? theme.colorScheme.error : null,
-          ),
-          title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            parts.isEmpty ? 'priorità ${i + 1}' : parts.join(' · '),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          onTap: () => onOpen(s),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Più priorità',
-                icon: const Icon(Icons.arrow_upward),
-                onPressed: i == 0 ? null : () => library.moveSource(s.id, -1),
-              ),
-              IconButton(
-                tooltip: 'Meno priorità',
-                icon: const Icon(Icons.arrow_downward),
-                onPressed: i == sources.length - 1
-                    ? null
-                    : () => library.moveSource(s.id, 1),
-              ),
-              Switch(
-                value: s.enabled,
-                onChanged: (v) => library.editSource(s.copyWith(enabled: v)),
-              ),
-            ],
+        return Padding(
+          padding: EdgeInsetsDirectional.only(start: 24.0 * row.depth),
+          child: ListTile(
+            key: ValueKey('source-row-$r'),
+            autofocus: r == 0,
+            selected: s.id == selected,
+            leading: Icon(
+              error != null
+                  ? Icons.error_outline
+                  : derived
+                  ? Icons.account_tree_outlined
+                  : s.enabled
+                  ? Icons.check_circle_outline
+                  : Icons.pause_circle_outline,
+              color: error != null ? theme.colorScheme.error : null,
+              semanticLabel: error != null
+                  ? 'in errore'
+                  : derived
+                  ? 'playlist derivata'
+                  : s.enabled
+                  ? 'attiva'
+                  : 'disattivata',
+            ),
+            title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+              parts.isEmpty ? 'priorità ${i + 1}' : parts.join(' · '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () => onOpen(s),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Più priorità',
+                  icon: const Icon(Icons.arrow_upward),
+                  onPressed: i == 0 ? null : () => library.moveSource(s.id, -1),
+                ),
+                IconButton(
+                  tooltip: 'Meno priorità',
+                  icon: const Icon(Icons.arrow_downward),
+                  onPressed: i == sources.length - 1
+                      ? null
+                      : () => library.moveSource(s.id, 1),
+                ),
+                Switch(
+                  value: s.enabled,
+                  onChanged: (v) => library.editSource(s.copyWith(enabled: v)),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -248,28 +235,21 @@ class _SourceList extends StatelessWidget {
 
 /// Dettaglio di una playlist, a schede.
 class SourceDetail extends StatelessWidget {
-  const SourceDetail({
-    super.key,
-    required this.library,
-    required this.source,
-    required this.merged,
-    required this.onMergeChanged,
-  });
+  const SourceDetail({super.key, required this.library, required this.source});
 
   final LibraryController library;
   final PlaylistSource source;
-  final List<Set<String>> merged;
-  final Future<void> Function() onMergeChanged;
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 10,
+    length: 11,
     child: Column(
       children: [
         const TabBar(
           isScrollable: true,
           tabs: [
             Tab(text: 'Panoramica'),
+            Tab(text: 'Famiglia'),
             Tab(text: 'Contenuto'),
             Tab(text: 'Statistiche'),
             Tab(text: 'Regole'),
@@ -284,12 +264,8 @@ class SourceDetail extends StatelessWidget {
         Expanded(
           child: TabBarView(
             children: [
-              _Overview(
-                library: library,
-                source: source,
-                merged: merged,
-                onMergeChanged: onMergeChanged,
-              ),
+              _Overview(library: library, source: source),
+              FamilyView(library: library, source: source),
               _Content(library: library, source: source),
               StatsView(library: library, sourceId: source.id),
               RulesEditor(library: library, sourceId: source.id),
@@ -318,24 +294,17 @@ class SourceDetail extends StatelessWidget {
 // ------------------------------------------------------------ panoramica
 
 class _Overview extends StatefulWidget {
-  const _Overview({
-    required this.library,
-    required this.source,
-    required this.merged,
-    required this.onMergeChanged,
-  });
+  const _Overview({required this.library, required this.source});
 
   final LibraryController library;
   final PlaylistSource source;
-  final List<Set<String>> merged;
-  final Future<void> Function() onMergeChanged;
 
   @override
   State<_Overview> createState() => _OverviewState();
 }
 
 class _OverviewState extends State<_Overview> {
-  late Future<List<PlaylistComparison>> _sisters = _lib.sisters(_s.id);
+  late final Future<List<PlaylistComparison>> _sisters = _lib.sisters(_s.id);
 
   LibraryController get _lib => widget.library;
   PlaylistSource get _s => widget.source;
@@ -344,23 +313,6 @@ class _OverviewState extends State<_Overview> {
     for (final o in _lib.sources)
       if (o.id != _s.id) o,
   ];
-
-  Future<void> _merge() async {
-    final ids = await _pickSources(
-      context,
-      title: 'Unisci "${_s.name}" con…',
-      sources: _others,
-      multiple: true,
-    );
-    if (ids == null || ids.isEmpty) return;
-    await _lib.mergeSources({_s.id, ...ids});
-    await widget.onMergeChanged();
-  }
-
-  Future<void> _separate() async {
-    await _lib.separateSource(_s.id);
-    await widget.onMergeChanged();
-  }
 
   Future<void> _compare() async {
     final ids = await _pickSources(
@@ -372,40 +324,20 @@ class _OverviewState extends State<_Overview> {
     await showComparison(context, _lib, _s.id, ids.single);
   }
 
-  Future<void> _delete() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Eliminare "${_s.name}"?'),
-        content: const Text(
-          'Spariscono la playlist dall\'elenco e le tue scelte su di essa '
-          '(gruppi, nascosti, unioni). Il file o il link originale non '
-          'vengono toccati.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annulla'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Elimina'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      await _lib.removeSource(_s.id);
-      await widget.onMergeChanged();
-    }
-  }
+  Future<void> _delete() => confirmRemoveSource(context, _lib, _s);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final st = _lib.statusOf(_s.id);
     final error = _lib.errors[_s.id] ?? st?.error;
-    final others = mergedWith(_s.id, widget.merged, _lib.sources);
+    final names = {for (final x in _lib.sources) x.id: x.name};
+    final parents = _lib.parentsOf[_s.id];
+    final children = [
+      for (final MapEntry(:key, :value) in _lib.parentsOf.entries)
+        if (value.contains(_s.id)) ?names[key],
+    ];
+    final derived = _s.kind == SourceKind.derived;
     String row(String k, String v) => '$k: $v';
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -413,21 +345,32 @@ class _OverviewState extends State<_Overview> {
         Text(_s.name, style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
         for (final line in [
-          row('Tipo', _s.kind == SourceKind.url ? 'link' : 'file'),
-          row('Origine', _s.location),
+          row('Tipo', switch (_s.kind) {
+            SourceKind.url => 'link',
+            SourceKind.file => 'file',
+            SourceKind.derived => 'derivata (copia logica)',
+          }),
+          if (derived)
+            row(
+              'Madri',
+              parents == null || parents.isEmpty
+                  ? 'nessuna (canali autonomi)'
+                  : [for (final p in parents) names[p] ?? p].join(', '),
+            )
+          else
+            row('Origine', _s.location),
           row('Voci', '${st?.entries ?? '—'}'),
           row('Ultimo aggiornamento', formatWhen(st?.updatedAt)),
           row('Ultimo controllo', formatWhen(st?.checkedAt)),
           row('Aggiornamento automatico', describeRefresh(_s, st)),
           if (nextCheckOf(_s, st) case final next?)
             row('Prossimo controllo', formatWhen(next)),
-          row(
-            'Unione',
-            others.isEmpty
-                ? 'separata (ha i suoi gruppi e canali)'
-                : 'unita con ${others.join(', ')}',
-          ),
-          row('Originale', 'mai modificato: le tue scelte sono regole a parte'),
+          if (children.isNotEmpty) row('Figlie', children.join(', ')),
+          if (!derived)
+            row(
+              'Originale',
+              'mai modificato: le tue scelte sono regole a parte',
+            ),
         ])
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
@@ -452,25 +395,22 @@ class _OverviewState extends State<_Overview> {
                   ? null
                   : () => _lib.refreshNow(sourceId: _s.id),
               icon: const Icon(Icons.refresh),
-              label: const Text('Aggiorna ora'),
+              label: Text(
+                derived ? 'Aggiorna dalle madri ora' : 'Aggiorna ora',
+              ),
             ),
             OutlinedButton.icon(
               onPressed: _others.isEmpty ? null : _compare,
               icon: const Icon(Icons.compare_arrows),
               label: const Text('Confronta con…'),
             ),
-            if (others.isEmpty)
-              OutlinedButton.icon(
-                onPressed: _others.isEmpty ? null : _merge,
-                icon: const Icon(Icons.merge),
-                label: const Text('Unisci con…'),
-              )
-            else
-              OutlinedButton.icon(
-                onPressed: _separate,
-                icon: const Icon(Icons.call_split),
-                label: const Text('Separa'),
-              ),
+            OutlinedButton.icon(
+              key: const Key('overview-create-child'),
+              onPressed: () =>
+                  showCreateChildDialog(context, _lib, parents: {_s.id}),
+              icon: const Icon(Icons.account_tree_outlined),
+              label: const Text('Crea una figlia'),
+            ),
             OutlinedButton.icon(
               onPressed: _delete,
               icon: const Icon(Icons.delete_outline),
@@ -499,11 +439,11 @@ class _OverviewState extends State<_Overview> {
                     comparison: c,
                     onCompare: () =>
                         showComparison(context, _lib, _s.id, c.b.id),
-                    onMerge: () async {
-                      await _lib.mergeSources({_s.id, c.b.id});
-                      await widget.onMergeChanged();
-                      setState(() => _sisters = _lib.sisters(_s.id));
-                    },
+                    onMerge: () => showCreateChildDialog(
+                      context,
+                      _lib,
+                      parents: {_s.id, c.b.id},
+                    ),
                   ),
               ],
             );
@@ -540,7 +480,7 @@ class _SisterCard extends StatelessWidget {
           spacing: 4,
           children: [
             TextButton(onPressed: onCompare, child: const Text('Confronta')),
-            TextButton(onPressed: onMerge, child: const Text('Unisci')),
+            TextButton(onPressed: onMerge, child: const Text('Mischia')),
           ],
         ),
       ),
@@ -912,7 +852,8 @@ Future<bool> offerSisters(
           'nuova e ${c.onlyB.length} solo nella vecchia.\n\n'
           '• Nuova versione: "${c.b.name}" userà il nuovo link e terrà le tue '
           'scelte (gruppi, nascosti, ordine); la nuova non viene aggiunta.\n'
-          '• Unisci: restano due playlist, mostrate insieme.\n'
+          '• Mischia: restano due playlist e ne nasce una figlia che le '
+          'unisce (copia logica, gli originali non cambiano).\n'
           '• Separata: due playlist distinte (i doppioni li trovi nella '
           'pulizia).',
         ),
@@ -928,7 +869,7 @@ Future<bool> offerSisters(
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop('merge'),
-          child: const Text('Unisci'),
+          child: const Text('Mischia'),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop('replace'),
@@ -943,7 +884,7 @@ Future<bool> offerSisters(
       await library.replaceSource(c.b.id, newId);
       return true;
     case 'merge':
-      await library.mergeSources({newId, c.b.id});
+      await showCreateChildDialog(context, library, parents: {c.b.id, newId});
     case 'compare':
       await showComparison(context, library, newId, c.b.id);
       if (context.mounted) return offerSisters(context, library, newId);

@@ -142,7 +142,7 @@ void main() {
         });
         final c = LibraryController(t.backend);
         addTearDown(c.dispose);
-        final a = await c.addSource(name: 'A', location: t.playlistFile.path);
+        var a = await c.addSource(name: 'A', location: t.playlistFile.path);
         final b = await c.addSource(name: 'B', location: t.playlistFile.path);
         expect(c.topGroups.map((g) => g.name), ['A', 'B']);
 
@@ -151,13 +151,41 @@ void main() {
         expect(sisters.single.overlap, 1);
         expect((await c.compareSources(a, b))!.onlyB, isEmpty);
 
-        await c.mergeSources({a, b});
-        expect(await c.mergedSources(), [
-          {a, b},
-        ]);
+        // Figlia che mischia A e B: gli originali restano.
+        PlaylistSource src(String id) =>
+            c.sources.firstWhere((s) => s.id == id);
+        final m = await c.createDerived(
+          name: 'Mix',
+          parents: [ParentLink(a), ParentLink(b)],
+        );
+        expect(c.topGroups.map((g) => g.name), ['A', 'B', 'Mix']);
+        final n = c.statusOf(a)!.entries!;
+        expect(c.statusOf(m)!.entries, 2 * n);
+        expect(c.family[m]!.parentIds, {a, b});
+        // Solo il mischione acceso: le madri si caricano comunque.
+        await c.editSource(src(a).copyWith(enabled: false));
+        await c.editSource(src(b).copyWith(enabled: false));
         expect(c.topGroups.map((g) => g.name), ['Italia', 'Musica']);
-        await c.separateSource(b);
+        expect(c.statusOf(m)!.entries, 2 * n);
+        // Eliminare una madre: i canali scelti escono dalla figlia.
+        final from = await c.entriesFromParent(a);
+        expect(from[m]!.length, n);
+        await c.removeSource(
+          a,
+          removeFromChildren: {
+            m: {for (final e in from[m]!) e.index},
+          },
+        );
+        expect(c.family[m]!.parentIds, {b});
+        await c.refreshNow(sourceId: m);
+        expect(c.statusOf(m)!.entries, n);
+        await c.removeSource(m);
+        expect(c.family, isEmpty);
+        final a2 = await c.addSource(name: 'A', location: t.playlistFile.path);
+        await c.editSource(src(b).copyWith(enabled: true));
+        await c.moveSource(a2, -1);
         expect(c.topGroups.map((g) => g.name), ['A', 'B']);
+        a = a2;
 
         await c.moveSource(b, -1);
         expect(c.sources.map((s) => s.id), [b, a]);
