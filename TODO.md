@@ -344,7 +344,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Tracce audio e sottotitoli scelte durante la visione (pulsante o tasto T, tasto Sottotitoli del telecomando)
 - [ ] Sottotitoli DVB/teletext da provare su flussi veri, sincronizzazione A/V e sottotitoli
 - [x] Rapporto d'aspetto e zoom/ritaglio: automatico, 16:9, 4:3, riempi, allarga (tasto R)
-- [ ] Deinterlacciamento, normalizzazione volume
+- [x] Deinterlacciamento e volume livellato (impostazioni)
 - [x] Schermo intero vero (finestra del sistema + solo video): `F`, `F11`, doppio clic o pulsante sul video; `Esc` esce
 - [ ] Picture-in-picture, sempre in primo piano
 - [x] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi; pulsante e tasto I)

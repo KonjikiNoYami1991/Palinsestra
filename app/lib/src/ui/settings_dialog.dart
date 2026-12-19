@@ -112,6 +112,24 @@ class _SettingsDialog extends StatelessWidget {
               value: settings.hardwareDecoding,
               onChanged: (on) => settings.hardwareDecoding = on,
             ),
+            SwitchListTile(
+              key: const Key('settings-deinterlace'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Deinterlacciamento'),
+              subtitle: const Text(
+                'Per i canali con righe "a pettine" nelle scene in movimento',
+              ),
+              value: settings.deinterlace,
+              onChanged: (on) => settings.deinterlace = on,
+            ),
+            SwitchListTile(
+              key: const Key('settings-normalize'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Volume livellato'),
+              subtitle: const Text('Niente sbalzi tra programmi e pubblicità'),
+              value: settings.volumeNormalization,
+              onChanged: (on) => settings.volumeNormalization = on,
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 16,

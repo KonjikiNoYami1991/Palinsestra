@@ -57,6 +57,15 @@ class FakeEngine implements PlaybackEngine {
 
   bool hardwareDecoding = true;
   List<MediaTrack> trackList = const [];
+  bool deinterlace = false;
+  bool volumeNormalization = false;
+
+  @override
+  Future<void> setDeinterlace(bool enabled) async => deinterlace = enabled;
+
+  @override
+  Future<void> setVolumeNormalization(bool enabled) async =>
+      volumeNormalization = enabled;
   final selectedTracks = <(TrackKind, String?)>[];
   (List<String>, List<String>)? languages;
 

@@ -49,6 +49,21 @@ final class MediaKitEngine implements PlaybackEngine {
     }
   }
 
+  Future<void> _set(String name, String value) async {
+    final native = player.platform;
+    if (native is NativePlayer) await native.setProperty(name, value);
+  }
+
+  @override
+  Future<void> setDeinterlace(bool enabled) =>
+      _set('deinterlace', enabled ? 'yes' : 'no');
+
+  // Normalizzazione dinamica di ffmpeg: lavora in tempo reale, adatta al
+  // live (loudnorm vorrebbe tutto il brano).
+  @override
+  Future<void> setVolumeNormalization(bool enabled) =>
+      _set('af', enabled ? 'lavfi=[dynaudnorm=f=250:g=31]' : '');
+
   @override
   Future<List<MediaTrack>> tracks() async {
     final all = player.state.tracks;
