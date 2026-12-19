@@ -31,13 +31,15 @@ void main() {
       s
         ..themeMode = ThemeMode.light
         ..channelSort = ChannelSort.number
-        ..sleepAction = SleepAction.closeApp;
+        ..sleepAction = SleepAction.closeApp
+        ..hardwareDecoding = false;
       await s.flush();
       expect(File('${file.path}.tmp').existsSync(), isFalse);
       final again = await AppSettings.load(file);
       expect(again.themeMode, ThemeMode.light);
       expect(again.channelSort, ChannelSort.number);
       expect(again.sleepAction, SleepAction.closeApp);
+      expect(again.hardwareDecoding, isFalse);
 
       file.writeAsStringSync('{non è json');
       expect((await AppSettings.load(file)).themeMode, ThemeMode.dark);
@@ -55,10 +57,17 @@ void main() {
       t.dir.deleteSync(recursive: true);
     });
     final lib = LibraryController(t.backend);
-    final playback = PlaybackController(FakeEngine());
-    final s = AppSettings(channelSort: ChannelSort.name);
+    final engine = FakeEngine();
+    final playback = PlaybackController(engine);
+    final s = AppSettings(
+      channelSort: ChannelSort.name,
+      hardwareDecoding: false,
+    );
     final unbind = s.bind(lib, playback);
     expect(lib.channelSort, ChannelSort.name);
+    expect(engine.hardwareDecoding, isFalse);
+    s.hardwareDecoding = true;
+    expect(engine.hardwareDecoding, isTrue);
 
     lib.setChannelSort(ChannelSort.number);
     expect(s.channelSort, ChannelSort.number);

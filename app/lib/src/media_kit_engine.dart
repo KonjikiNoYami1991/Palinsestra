@@ -40,6 +40,15 @@ final class MediaKitEngine implements PlaybackEngine {
   Stream<bool> get buffering => player.stream.buffering;
 
   @override
+  Future<void> setHardwareDecoding(bool enabled) async {
+    final native = player.platform;
+    if (native is NativePlayer) {
+      // Vale dal prossimo flusso aperto (mpv può anche cambiarlo al volo).
+      await native.setProperty('hwdec', enabled ? 'auto-safe' : 'no');
+    }
+  }
+
+  @override
   Future<StreamStats> stats() async {
     final native = player.platform;
     Future<String?> prop(String name) async {

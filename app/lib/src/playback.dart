@@ -22,6 +22,10 @@ abstract interface class PlaybackEngine {
 
   /// Statistiche del flusso attuale (riquadro di diagnosi).
   Future<StreamStats> stats();
+
+  /// Decodifica hardware automatica (predefinita) o solo software, per i
+  /// sistemi in cui il decoder hardware dà problemi.
+  Future<void> setHardwareDecoding(bool enabled);
   Future<void> dispose();
 }
 
