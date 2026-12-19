@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'filter.dart';
 import 'model.dart';
 import 'normalize.dart';
 
@@ -14,6 +15,7 @@ class LibraryRules {
     this.excludedFromFailover = const {},
     this.preferredVariants = const {},
     this.customOrders = const {},
+    this.sourceFilters = const {},
   });
 
   /// Separatori che creano la gerarchia dei gruppi.
@@ -35,4 +37,7 @@ class LibraryRules {
 
   /// Ordine personalizzato dei canali per gruppo (`GroupNode.pathKey`).
   final Map<String, List<ChannelKey>> customOrders;
+
+  /// Importazione parziale per sorgente (id → filtro); assente = tutto.
+  final Map<String, SourceFilter> sourceFilters;
 }
