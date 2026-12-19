@@ -762,6 +762,38 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// "Aggiorna ora" (una sorgente o tutte).
+  /// Nome utente salvato per una sorgente. La password non torna mai
+  /// all'interfaccia: si può solo sostituire.
+  Future<String?> usernameOf(String sourceId) async =>
+      (await backend.credentials.read(sourceId))?.username;
+
+  /// Aggiorna le credenziali di una sorgente nel portachiavi e la riscarica.
+  /// `null` (o vuoto) per [password] e [token] = lasciale come sono;
+  /// [username] vuoto lo toglie.
+  Future<void> updateCredentials(
+    String sourceId, {
+    required String username,
+    String? password,
+    String? token,
+  }) async {
+    final old =
+        await backend.credentials.read(sourceId) ?? const SourceCredentials();
+    String? keep(String? v, String? previous) =>
+        v == null || v.isEmpty ? previous : v;
+    final user = username.trim();
+    await backend.credentials.write(
+      sourceId,
+      SourceCredentials(
+        username: user.isEmpty ? null : user,
+        password: keep(password, old.password),
+        token: keep(token, old.token),
+        headers: old.headers,
+        values: old.values,
+      ),
+    );
+    await refreshNow(sourceId: sourceId);
+  }
+
   Future<void> refreshNow({String? sourceId}) async {
     _setLoading(true);
     try {
