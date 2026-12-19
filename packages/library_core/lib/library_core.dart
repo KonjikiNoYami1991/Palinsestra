@@ -17,6 +17,7 @@ export 'src/import_preview.dart';
 export 'src/model.dart';
 export 'src/loader.dart';
 export 'src/normalize.dart';
+export 'src/profiles.dart';
 export 'src/redact.dart';
 export 'src/rules.dart';
 export 'src/scheduler.dart';
