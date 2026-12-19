@@ -52,6 +52,32 @@ o NAS con Docker. I client funzionano anche senza server.
 - **Playlist separate di default:** ogni sorgente ha i suoi gruppi e canali; con più sorgenti
   ognuna è una cartella di primo livello. Si uniscono solo le sorgenti che l'utente sceglie.
 
+## Playlist derivate (copie logiche) ed editor
+
+Decisione dell'utente (dicembre 2026). Gli originali non si modificano mai: si modifica solo una
+**playlist derivata** ("figlia"), creata apposta da una o più playlist ("madri").
+
+- **Famiglie a grafo:** ogni sorgente può avere più figlie, ogni figlia più madri, ogni figlia altre
+  figlie. Niente cicli (una playlist non può essere antenata di sé stessa). Le figlie sono sorgenti
+  della libreria come le altre: si accendono/spengono, entrano nei profili, hanno regole e priorità.
+- **Contenuto:** la figlia ha il **suo** documento M3U (senza perdite, modificabile con `m3u_core`) e,
+  per ogni voce, la provenienza: madre, voce della madre e com'era al momento della copia (base).
+- **Aggiornamenti dalle madri, scelta per figlia:** "segue le madri" (per ogni campo: se nella figlia
+  è uguale alla base prende il nuovo valore della madre, se l'hai cambiato vince il tuo; i conflitti
+  si mostrano) oppure "copia ferma" (si aggiorna solo a mano). Voce sparita dalla madre: resta nella
+  figlia come copia autonoma, segnalata da rivedere; mai cancellata da sola.
+- **Canali nuovi, scelta per collegamento madre→figlia:** includi, ignora, oppure da approvare.
+- **Rimozione di una sorgente con figlie** (anche figlia con figlie): si chiede, figlia per figlia,
+  se togliere i canali venuti da lì o tenerli come **copia autonoma** (stessi dati, URL compreso, senza
+  più aggiornamenti da quella madre).
+- **Visualizzazione:** nel gestore le figlie stanno sotto le madri (rientrate); una figlia con più
+  madri compare sotto ognuna con "anche da: …"; scheda "Famiglia" con madri e figlie. Il passaggio tra
+  originali e "mischioni" si fa coi profili.
+- **"Unisci con…" viene sostituita** da "Crea una figlia da queste playlist"; le unioni esistenti si
+  convertono in figlie (che seguono le madri e includono i nuovi canali).
+- **Editor** solo sulle figlie (su un originale: "Crea una figlia per modificarla"); esportazione in
+  file per altri programmi, credenziali inserite solo su richiesta esplicita.
+
 ## Limiti noti
 
 - libmpv non supporta DRM Widevine: i canali protetti non si riproducono.

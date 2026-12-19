@@ -67,13 +67,22 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Nell'app: `EpgStore` in un isolate separato (l'API di `sqlite3` è sincrona) (vedi "App (Flutter)")
 - [ ] Ricerca nei programmi (FTS5) per la ricerca canali/programmi
 
-## Editor
-- [ ] Vista semantica (tabella canali) + vista grezza (testo) sincronizzate
-- [ ] Undo/redo illimitato e cronologia delle versioni
-- [ ] Associazione EPG fuzzy (`Rai 1 HD` ≈ `rai1.it`), conferma in massa, memoria delle scelte
-- [ ] Validatore: link morti, duplicati, `tvg-id` senza EPG, loghi rotti, righe orfane
-- [ ] Modifica in massa (gruppo, prefissi, header HTTP)
-- [ ] Ricerca e filtri
+## Playlist derivate ed editor
+Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (copie logiche) ed editor".
+- [ ] **Fase 1, famiglie:** tipo di sorgente "derivata" (documento M3U proprio + provenienza per voce),
+      madri multiple, niente cicli; creazione da una o più madri (tutto o gruppi/canali scelti);
+      sincronizzazione "segue le madri" (campo per campo, vincono le tue modifiche, conflitti segnalati) o
+      "copia ferma"; canali nuovi per collegamento (includi/ignora/da approvare); aggiornamenti a cascata in
+      ordine (madri prima delle figlie); gestore ad albero (figlie rientrate sotto ogni madre, "anche da: …",
+      scheda Famiglia); rimozione di una sorgente con figlie: per figlia, togli i canali o tienili come copia
+      autonoma; "Unisci con…" sostituita, unioni esistenti convertite in figlie
+- [ ] **Fase 2, editor:** tabella canali (ricerca, filtri), pannello di modifica, aggiungi/duplica/elimina/
+      sposta su-giù (niente trascinamento obbligatorio), annulla/ripeti illimitati, vista dei conflitti con le
+      madri; anche su mobile e TV
+- [ ] **Fase 3, in massa e validatore:** gruppo, prefissi, trova e sostituisci, header HTTP; validatore
+      (duplicati, `tvg-id` senza guida, righe orfane, URL malformati, `#KODIPROP` prima di `#EXTINF`)
+- [ ] **Fase 4:** vista grezza sincronizzata, associazione EPG fuzzy con conferma in massa, cronologia delle
+      versioni, esportazione in file (credenziali solo su richiesta)
 
 ## Sorgenti playlist
 - [x] Ingresso da **file locali e/o link remoti**, mescolabili liberamente nella stessa libreria
