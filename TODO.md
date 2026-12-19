@@ -62,7 +62,10 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Decodifica UTF-16 (BOM `FF FE` / `FE FF`, numero pari di byte): leggibile e sempre identica byte per byte,
       anche con surrogati spaiati; senza BOM o con byte dispari resta il fallback Latin-1
 - [x] Modifica della durata `#EXTINF` (`entry.duration = '3600'`/`null`: cambia solo quel token)
-- [ ] Parsing in streaming/isolate per playlist molto grandi (>100k canali) + benchmark
+- [x] Parsing in streaming/isolate per playlist molto grandi (>100k canali) + benchmark
+      (`packages/m3u_core/benchmark/parse_benchmark.dart`: 200 000 canali, 33 MB → lettura ~0,55 s, campi ~0,6 s,
+      riscrittura ~0,3 s in JIT nell'ambiente cloud; l'app legge già nell'isolate degli archivi, quindi lo
+      streaming non serve per ora. Da rifare se le playlist reali superano il milione di voci)
 - [x] Unione di playlist (merge) con deduplica per `tvg-id`/URL (`mergeDocuments`: per indirizzo di default,
       `tvg-id` solo a scelta perché unisce le varianti HD/SD; guide EPG riunite; canali copiati riga per riga).
       Nell'app l'unione resta quella delle playlist figlie; questa serve al server e agli strumenti
