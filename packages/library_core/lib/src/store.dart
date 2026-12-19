@@ -12,6 +12,7 @@ import 'filter.dart';
 import 'health.dart';
 import 'model.dart';
 import 'normalize.dart';
+import 'profiles.dart';
 import 'rules.dart';
 import 'source.dart';
 import 'source_rules.dart';
@@ -66,7 +67,7 @@ final class LibraryStore {
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 8;
+  static const schemaVersion = 9;
 
   final Database _db;
 
@@ -87,6 +88,7 @@ final class LibraryStore {
       if (version < 6) _migrateToV6();
       if (version < 7) _migrateToV7();
       if (version < 8) _migrateToV8();
+      if (version < 9) _migrateToV9();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -276,6 +278,23 @@ final class LibraryStore {
         ''');
   }
 
+  /// v9: profili di sorgenti.
+  void _migrateToV9() {
+    _db.execute('''
+        CREATE TABLE source_profile(
+          id INTEGER PRIMARY KEY,
+          name TEXT NOT NULL,
+          position INTEGER NOT NULL
+        );
+        CREATE TABLE profile_source(
+          profile_id INTEGER NOT NULL
+            REFERENCES source_profile(id) ON DELETE CASCADE,
+          source_id TEXT NOT NULL,
+          PRIMARY KEY (profile_id, source_id)
+        );
+        ''');
+  }
+
   // ---------------------------------------------------------------- sorgenti
 
   /// Aggiunge o aggiorna una sorgente; una nuova va in fondo all'elenco.
@@ -418,11 +437,94 @@ final class LibraryStore {
       'choice_history',
       'epg_link',
       'stream_health',
+      'profile_source',
     ]) {
       _db.execute('DELETE FROM $t WHERE source_id = ?', [id]);
     }
     _dropSingletonLinks();
   });
+
+  // ----------------------------------------------------------------- profili
+
+  /// Profili di sorgenti, nell'ordine in cui sono stati creati.
+  List<SourceProfile> profiles() {
+    final members = <int, Set<String>>{};
+    for (final r in _db.select('SELECT * FROM profile_source')) {
+      members
+          .putIfAbsent(r['profile_id'] as int, () => {})
+          .add(r['source_id'] as String);
+    }
+    return [
+      for (final r in _db.select(
+        'SELECT id, name FROM source_profile ORDER BY position',
+      ))
+        SourceProfile(
+          r['id'] as int,
+          r['name'] as String,
+          members[r['id'] as int] ?? const {},
+        ),
+    ];
+  }
+
+  /// Crea un profilo (senza [id]) o ne cambia nome e playlist; restituisce
+  /// l'id. Un profilo senza playlist non ha senso: errore.
+  int saveProfile(String name, Set<String> sources, {int? id}) {
+    final n = name.trim();
+    if (n.isEmpty) throw ArgumentError.value(name, 'name', 'vuoto');
+    if (sources.isEmpty) {
+      throw ArgumentError.value(sources, 'sources', 'nessuna playlist');
+    }
+    return _transaction(() {
+      final int pid;
+      if (id == null) {
+        _db.execute(
+          'INSERT INTO source_profile(name, position) VALUES '
+          '(?, (SELECT coalesce(max(position) + 1, 0) FROM source_profile))',
+          [n],
+        );
+        pid = _db.lastInsertRowId;
+      } else {
+        _db.execute('UPDATE source_profile SET name = ? WHERE id = ?', [n, id]);
+        _db.execute('DELETE FROM profile_source WHERE profile_id = ?', [id]);
+        pid = id;
+      }
+      for (final s in sources) {
+        _db.execute('INSERT INTO profile_source VALUES (?, ?)', [pid, s]);
+      }
+      return pid;
+    });
+  }
+
+  void removeProfile(int id) => _transaction(() {
+    _db.execute('DELETE FROM profile_source WHERE profile_id = ?', [id]);
+    _db.execute('DELETE FROM source_profile WHERE id = ?', [id]);
+  });
+
+  /// Accende esattamente le playlist [ids] e spegne le altre; restituisce
+  /// quelle accese prima (per annullare).
+  Set<String> setEnabledSources(Set<String> ids) => _transaction(() {
+    final before = {
+      for (final s in sources())
+        if (s.enabled) s.id,
+    };
+    for (final s in sources()) {
+      _db.execute('UPDATE source SET enabled = ? WHERE id = ?', [
+        ids.contains(s.id) ? 1 : 0,
+        s.id,
+      ]);
+    }
+    return before;
+  });
+
+  /// Applica il profilo [id] (vedi [setEnabledSources]); `null` se non
+  /// esiste o se nessuna delle sue playlist esiste più (non si spegne tutto).
+  Set<String>? applyProfile(int id) {
+    final p = profiles().where((p) => p.id == id).firstOrNull;
+    if (p == null) return null;
+    final existing = {for (final s in sources()) s.id};
+    if (p.sources.intersection(existing).isEmpty) return null;
+    return setEnabledSources(p.sources);
+  }
 
   // ------------------------------------------------------------------ regole
 
@@ -1178,11 +1280,12 @@ final class LibraryStore {
     }
   }
 
-  void _transaction(void Function() body) {
+  T _transaction<T>(T Function() body) {
     _db.execute('BEGIN IMMEDIATE');
     try {
-      body();
+      final out = body();
       _db.execute('COMMIT');
+      return out;
     } catch (_) {
       _db.execute('ROLLBACK');
       rethrow;
