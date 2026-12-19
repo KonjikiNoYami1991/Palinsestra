@@ -64,7 +64,10 @@ class ChannelVariant {
     required this.order,
     required this.nameKey,
     required this.excludedFromFailover,
-  }) : tvgId = entry.tvgId?.toLowerCase();
+    String? epgIdOverride,
+  }) : tvgId = entry.tvgId?.toLowerCase(),
+       epgId = epgIdOverride?.toLowerCase() ?? entry.tvgId?.toLowerCase(),
+       epgLinked = epgIdOverride != null;
 
   final PlaylistSource source;
 
@@ -80,6 +83,14 @@ class ChannelVariant {
 
   /// `tvg-id` in minuscolo, se presente.
   final String? tvgId;
+
+  /// Id del canale nella guida EPG (minuscolo): il `tvg-id`, oppure
+  /// l'abbinamento scelto dall'utente. Vale **solo** per la guida: non
+  /// rende mai due canali "lo stesso" per il failover.
+  final String? epgId;
+
+  /// L'utente ha abbinato a mano questa voce a un canale della guida.
+  final bool epgLinked;
   final bool excludedFromFailover;
 
   /// Classe di failover dentro il nodo: varianti con la stessa classe sono

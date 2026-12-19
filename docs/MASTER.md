@@ -59,6 +59,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - Autore dei commit: `Claude <noreply@anthropic.com>`; messaggi in italiano; trailer di co-autore.
 - Ogni file sorgente: `SPDX-License-Identifier: GPL-3.0-or-later`.
 - Commenti/documentazione in italiano, identificatori in inglese.
+- **README sempre aggiornato** (richiesta utente): a ogni funzione completata si aggiornano insieme
+  `README.md` (italiano) e `README.en.md` (inglese), stato compreso, nello stesso commit della funzione.
 - Dopo ogni commit si fa il push su `main` (un controllo automatico dell'ambiente lo richiede).
 
 ## 5. Come lavora l'utente (preferenze di metodo)

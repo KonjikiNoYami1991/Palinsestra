@@ -4,18 +4,26 @@
 import 'dart:convert';
 
 import 'filter.dart';
+import 'model.dart';
 import 'source_rules.dart';
 
 /// Tutte le scelte dell'utente su una sorgente: cosa importare, voci
 /// nascoste e regole automatiche. È ciò che la cronologia delle scelte
 /// salva e ripristina, e ciò che si esporta.
 class SourceChoices {
-  const SourceChoices({this.filter = SourceFilter.none, this.rules = const []});
+  const SourceChoices({
+    this.filter = SourceFilter.none,
+    this.rules = const [],
+    this.epgLinks = const {},
+  });
 
   final SourceFilter filter;
   final List<SourceRule> rules;
 
-  bool get isEmpty => filter.isEmpty && rules.isEmpty;
+  /// Abbinamenti alla guida EPG scelti a mano (voce → id del canale).
+  final Map<VariantKey, String> epgLinks;
+
+  bool get isEmpty => filter.isEmpty && rules.isEmpty && epgLinks.isEmpty;
 
   /// Formato dell'esportazione (per riconoscerla all'importazione).
   static const format = 'palinsestra-regole';
@@ -26,6 +34,11 @@ class SourceChoices {
     'version': version,
     'filter': filter.toJson(),
     'rules': [for (final r in rules) r.toJson()],
+    if (epgLinks.isNotEmpty)
+      'epg': [
+        for (final MapEntry(key: k, value: id) in epgLinks.entries)
+          [k.title, k.ordinal, id],
+      ],
   };
 
   String encode() => const JsonEncoder.withIndent('  ').convert(toJson());
@@ -48,6 +61,11 @@ class SourceChoices {
         for (final r in j['rules'] as List? ?? const [])
           ?SourceRule.fromJson(r),
       ],
+      epgLinks: {
+        for (final e in j['epg'] as List? ?? const [])
+          if (e case [final String t, final int o, final String id])
+            VariantKey(sourceId, t, o): id,
+      },
     );
   }
 
@@ -65,10 +83,16 @@ class SourceChoices {
   bool operator ==(Object other) =>
       other is SourceChoices &&
       other.filter == filter &&
-      _listEq(other.rules, rules);
+      _listEq(other.rules, rules) &&
+      _mapEq(other.epgLinks, epgLinks);
 
   @override
-  int get hashCode => Object.hash(filter, Object.hashAll(rules));
+  int get hashCode =>
+      Object.hash(filter, Object.hashAll(rules), epgLinks.length);
+
+  static bool _mapEq(Map<Object?, Object?> a, Map<Object?, Object?> b) =>
+      a.length == b.length &&
+      a.entries.every((e) => b.containsKey(e.key) && b[e.key] == e.value);
 
   static bool _listEq(List<Object?> a, List<Object?> b) {
     if (a.length != b.length) return false;

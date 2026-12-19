@@ -222,6 +222,37 @@ void main() {
     });
   });
 
+  test('abbinamenti alla guida: solo EPG, mai failover; in cronologia', () {
+    final store = LibraryStore.inMemory();
+    const k = VariantKey('a', 'Canale X');
+    store.setEpgLinks({k: 'Rai1.it'});
+    final rules = store.loadRules();
+    expect(rules.epgLinks, {k: 'Rai1.it'});
+    final lib = LibraryBuilder(rules).build([
+      src('a', [
+        ('Canale X', null, null, 'http://x'),
+        ('Rai 1', null, 'rai1.it', 'http://r'),
+      ]),
+    ]);
+    final x = lib.allChannels.firstWhere((c) => c.name == 'Canale X');
+    expect(x.variants.single.epgId, 'rai1.it');
+    expect(x.variants.single.epgLinked, isTrue);
+    expect(x.variants.single.tvgId, isNull);
+    expect(lib.allChannels, hasLength(2), reason: 'niente unione per la guida');
+
+    final h = store.choiceHistory('a');
+    expect(h.first.label, 'Abbinamenti alla guida');
+    final exported = SourceChoices.decode('b', store.choices('a').encode());
+    expect(exported.epgLinks, {const VariantKey('b', 'Canale X'): 'Rai1.it'});
+
+    store.setChoices('a', h.first.choices);
+    expect(store.epgLinks(), isEmpty);
+    store.setEpgLinks({k: 'x'});
+    store.setEpgLinks({k: null});
+    expect(store.epgLinks(), isEmpty);
+    store.close();
+  });
+
   test('regole caricate dal builder tramite archivio', () {
     final store = LibraryStore.inMemory();
     store.setSourceRules('a', const [
