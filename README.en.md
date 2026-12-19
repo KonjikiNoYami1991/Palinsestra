@@ -75,6 +75,7 @@ recordings and an optional homelab server.
   recent searches one click away
 - **Narrow windows and phones**: groups in a drawer, video on top and channels below
 - **Frame grab** (S key or button on the video), saved to your Pictures folder
+- **Multiview**: 2, 3 or 4 channels at once, audio from one tile only, per-tile zapping and zoom (V key)
 - **Customisable shortcuts** for keyboard and remote (Settings › Shortcuts), with no conflicts
 - **Guide with a video inset**: the current channel keeps playing in a corner while you browse the guide
 - **Channel menu** (right click or long press): watch, pick a variant, favourites and channel details (number,

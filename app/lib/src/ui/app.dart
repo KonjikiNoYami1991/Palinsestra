@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import '../multiview.dart';
 import '../parental.dart';
 import '../playback.dart';
 import '../reminders.dart';
@@ -21,6 +22,7 @@ class PalinsestraApp extends StatelessWidget {
     required this.playback,
     required this.video,
     this.window = const NoWindow(),
+    this.multiview,
     AppSettings? settings,
     ParentalControl? parental,
     Reminders? reminders,
@@ -37,6 +39,9 @@ class PalinsestraApp extends StatelessWidget {
 
   /// Finestra del sistema (schermo intero).
   final WindowControl window;
+
+  /// Player in più per il multiview (senza: niente multiview).
+  final MultiviewSupport? multiview;
 
   /// Preferenze (tema chiaro, scuro come predefinito o del sistema…). Senza,
   /// solo in memoria con il tema [themeMode].
@@ -64,6 +69,7 @@ class PalinsestraApp extends StatelessWidget {
       playback: playback,
       video: video,
       window: window,
+      multiview: multiview,
       settings: settings,
       parental: parental,
       reminders: reminders,

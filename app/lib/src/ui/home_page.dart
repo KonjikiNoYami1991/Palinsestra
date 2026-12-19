@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../key_bindings.dart';
 import '../library_controller.dart';
+import '../multiview.dart';
 import '../parental.dart';
 import '../playback.dart';
 import '../reminders.dart';
@@ -23,6 +24,7 @@ import 'playlist_manager.dart';
 import 'parental_dialog.dart';
 import 'profile_menu.dart';
 import 'settings_dialog.dart';
+import 'multiview_page.dart';
 import 'screenshot.dart';
 import 'sources_dialog.dart';
 import 'tracks_dialog.dart';
@@ -47,6 +49,7 @@ class HomePage extends StatefulWidget {
     required this.playback,
     required this.video,
     this.window = const NoWindow(),
+    this.multiview,
     required this.settings,
     required this.parental,
     required this.reminders,
@@ -56,6 +59,7 @@ class HomePage extends StatefulWidget {
   final PlaybackController playback;
   final WidgetBuilder video;
   final WindowControl window;
+  final MultiviewSupport? multiview;
   final AppSettings settings;
   final ParentalControl parental;
   final Reminders reminders;
@@ -274,6 +278,12 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _openMultiview() {
+    if (widget.multiview case final support?) {
+      showMultiview(context, library: lib, playback: player, support: support);
+    }
+  }
+
   /// Guida a griglia, col canale in visione in un riquadro.
   void _openGuide() => showGuide(
     context,
@@ -355,6 +365,7 @@ class _HomePageState extends State<HomePage> {
     AppAction.volumeDown => () => player.changeVolume(-5),
     AppAction.info => player.showInfo,
     AppAction.screenshot => () => takeScreenshot(context, player),
+    AppAction.multiview => _openMultiview,
     AppAction.help => () => showShortcutsHelp(context, widget.settings),
   };
 
@@ -486,6 +497,7 @@ class _HomePageState extends State<HomePage> {
       parental: parental,
       reminders: widget.reminders,
       onGuide: _openGuide,
+      onMultiview: widget.multiview == null ? null : _openMultiview,
       onOpenGroups: () => _scaffold.currentState?.openDrawer(),
     );
     // Media larghezza: canali e video affiancati; telefono: video sopra
@@ -521,6 +533,7 @@ class _HomePageState extends State<HomePage> {
           parental: parental,
           reminders: widget.reminders,
           onGuide: _openGuide,
+          onMultiview: widget.multiview == null ? null : _openMultiview,
         ),
       ),
       const VerticalDivider(width: 1),
@@ -883,7 +896,11 @@ class _ChannelPanel extends StatelessWidget {
     required this.reminders,
     required this.onGuide,
     this.onOpenGroups,
+    this.onMultiview,
   });
+
+  /// Apre il multiview (se l'app lo offre).
+  final VoidCallback? onMultiview;
 
   /// Apre il cassetto dei gruppi (solo nelle finestre strette).
   final VoidCallback? onOpenGroups;
@@ -968,6 +985,13 @@ class _ChannelPanel extends StatelessWidget {
                   onPressed: onGuide,
                   icon: const Icon(Icons.calendar_view_week),
                 ),
+                if (onMultiview case final open?)
+                  IconButton(
+                    key: const Key('open-multiview'),
+                    tooltip: 'Multiview (V)',
+                    onPressed: open,
+                    icon: const Icon(Icons.grid_view),
+                  ),
                 IconButton(
                   tooltip: 'Aggiorna playlist',
                   onPressed: library.loading ? null : library.refreshNow,

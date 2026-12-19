@@ -16,6 +16,7 @@ import 'src/backend.dart';
 import 'src/keychain_vault.dart';
 import 'src/library_controller.dart';
 import 'src/media_kit_engine.dart';
+import 'src/multiview.dart';
 import 'src/parental.dart';
 import 'src/playback.dart';
 import 'src/reminders.dart';
@@ -67,6 +68,13 @@ Future<void> main() async {
         ),
       ),
       window: const NativeWindow(),
+      multiview: MultiviewSupport(
+        createEngine: MediaKitEngine.new,
+        video: (_, engine) => Video(
+          controller: (engine as MediaKitEngine).controller,
+          controls: null,
+        ),
+      ),
       settings: settings,
       parental: parental,
       reminders: reminders,

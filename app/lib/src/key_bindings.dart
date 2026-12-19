@@ -22,6 +22,7 @@ enum AppAction {
   volumeDown('Volume giù'),
   info('Barra informazioni del canale'),
   screenshot('Salva il fotogramma come immagine'),
+  multiview('Multiview: più canali insieme'),
   help('Elenco delle scorciatoie');
 
   const AppAction(this.label);
@@ -79,6 +80,7 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
   ],
   AppAction.info: [LogicalKeyboardKey.info],
   AppAction.screenshot: [LogicalKeyboardKey.keyS],
+  AppAction.multiview: [LogicalKeyboardKey.keyV],
   AppAction.help: [LogicalKeyboardKey.colorF3Blue],
 };
 
