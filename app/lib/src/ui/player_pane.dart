@@ -26,6 +26,8 @@ class PlayerPane extends StatefulWidget {
     required this.video,
     required this.fullscreen,
     required this.onToggleFullscreen,
+    this.mini = false,
+    this.onToggleMini,
     this.onZap,
     this.wheelZaps = false,
   });
@@ -41,6 +43,10 @@ class PlayerPane extends StatefulWidget {
   final WidgetBuilder video;
   final bool fullscreen;
   final VoidCallback onToggleFullscreen;
+
+  /// Mini lettore sempre in primo piano (`null` = pulsante nascosto).
+  final bool mini;
+  final VoidCallback? onToggleMini;
 
   @override
   State<PlayerPane> createState() => _PlayerPaneState();
@@ -214,6 +220,26 @@ class _PlayerPaneState extends State<PlayerPane> {
                           ),
                           onPressed: () => takeScreenshot(context, p),
                           icon: const Icon(Icons.photo_camera_outlined),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      if (widget.onToggleMini case final toggle?
+                          when !widget.fullscreen) ...[
+                        IconButton(
+                          key: const Key('player-mini'),
+                          tooltip: widget.mini
+                              ? 'Torna alla finestra normale (Esc)'
+                              : 'Mini lettore in primo piano (P)',
+                          color: Colors.white,
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.black54,
+                          ),
+                          onPressed: toggle,
+                          icon: Icon(
+                            widget.mini
+                                ? Icons.open_in_full
+                                : Icons.picture_in_picture_alt,
+                          ),
                         ),
                         const SizedBox(width: 4),
                       ],

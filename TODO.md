@@ -354,7 +354,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Rapporto d'aspetto e zoom/ritaglio: automatico, 16:9, 4:3, riempi, allarga (tasto R)
 - [x] Deinterlacciamento e volume livellato (impostazioni)
 - [x] Schermo intero vero (finestra del sistema + solo video): `F`, `F11`, doppio clic o pulsante sul video; `Esc` esce
-- [ ] Picture-in-picture, sempre in primo piano
+- [x] Picture-in-picture, sempre in primo piano: mini lettore (tasto P o pulsante sul video) con finestra 16:9
+      piccola sopra le altre, Esc per tornare; canale `palinsestra/window` scritto nei runner desktop (niente
+      plugin in più). Da provare a mano su Windows e macOS; su Android serve il PiP di sistema (con `app/android/`)
 - [x] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi; pulsante e tasto I)
 - [~] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando.
       Fatti ultimo canale (Backspace, giallo) e numeri; manca il precaricamento

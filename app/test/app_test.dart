@@ -78,6 +78,27 @@ void main() {
     await tester.pump();
     expect(window.fullscreen, [true, false, true, false, true, false]);
 
+    // Mini lettore: P o pulsante, solo video, Esc torna; F lo chiude.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    await tester.pump();
+    expect(find.text('Tutti i canali'), findsNothing);
+    expect(window.mini, [true]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('Tutti i canali'), findsOneWidget);
+    expect(window.mini, [true, false]);
+    await tester.tap(find.byKey(const Key('player-mini')));
+    await tester.pump();
+    expect(window.mini, [true, false, true]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pump();
+    expect(window.mini, [true, false, true, false]);
+    expect(window.fullscreen.last, isTrue);
+    expect(find.byKey(const Key('player-mini')), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('Tutti i canali'), findsOneWidget);
+
     // Preferiti: Ctrl+D sul canale in visione, poi Ctrl+1 apre la lista.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
