@@ -95,9 +95,12 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       v10, archivio, regole, costruttore); conflitto risolto col valore della madre ("Usa la madre", solo i
       campi contesi); scheda Famiglia provata anche a larghezza di telefono (test)
 - [ ] Prove a mano della Fase 1 su telefono e TV col telecomando (nessun dispositivo qui)
-- [ ] **Fase 2, editor:** tabella canali (ricerca, filtri), pannello di modifica, aggiungi/duplica/elimina/
-      sposta su-giù (niente trascinamento obbligatorio), annulla/ripeti illimitati, vista dei conflitti con le
-      madri; anche su mobile e TV
+- [x] **Fase 2, editor:** scheda "Editor" delle figlie (le originali mostrano "Crea una figlia per
+      modificarla"): ricerca senza maiuscole (nome, gruppo, `tvg-id`, indirizzo), filtri tutti/conflitti/spariti/
+      aggiunti da te e per gruppo, dialogo di modifica (a tutto schermo sul telefono) con nome, indirizzo, gruppo,
+      `tvg-*` e gli altri attributi, valore della madre e "usa la madre" sui conflitti; aggiungi/duplica/elimina,
+      su/giù con i pulsanti; annulla/ripeti illimitati per la sessione con il nome dell'azione
+      (`library_core/editor.dart`, `EditHistory` nel processo in background). Resta: prova a mano su telefono e TV
 - [ ] **Fase 3, in massa e validatore:** gruppo, prefissi, trova e sostituisci, header HTTP; validatore
       (duplicati, `tvg-id` senza guida, righe orfane, URL malformati, `#KODIPROP` prima di `#EXTINF`)
 - [ ] **Fase 4:** vista grezza sincronizzata, associazione EPG fuzzy con conferma in massa, cronologia delle

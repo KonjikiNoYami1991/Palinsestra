@@ -266,7 +266,7 @@ final class DerivedState {
     final entry = document.entries[index];
     final parent = entryFromText(o.base);
     for (final f in o.conflicts) {
-      _setField(entry, f, _field(parent, f));
+      setEntryField(entry, f, entryField(parent, f));
     }
     origins[index] = o.copyWith(conflicts: const {});
   }
@@ -483,7 +483,7 @@ void _syncParent(
     }
     // Un conflitto si chiude quando figlia e madre tornano uguali.
     conflicts.removeWhere(
-      (f) => _field(cEntries[i], f) == _field(pEntries[j!], f),
+      (f) => entryField(cEntries[i], f) == entryField(pEntries[j!], f),
     );
     report.conflicts += conflicts.length;
     state.origins[i] = o.copyWith(
@@ -555,7 +555,9 @@ Set<String> _fields(M3uEntry e) => {
   for (final k in e.vlcOptions.keys) '$_vlcPrefix$k',
 };
 
-String? _field(M3uEntry e, String f) => switch (f) {
+/// Valore di un campo di una voce: `title`, `url`, `group`, `attr:<nome>`,
+/// `kodi:<nome>` o `vlc:<nome>`.
+String? entryField(M3uEntry e, String f) => switch (f) {
   'title' => e.title,
   'url' => e.url,
   'group' => e.group,
@@ -565,7 +567,8 @@ String? _field(M3uEntry e, String f) => switch (f) {
   _ => null,
 };
 
-void _setField(M3uEntry e, String f, String? v) {
+/// Cambia un campo di una voce (`null` = toglilo), in modo chirurgico.
+void setEntryField(M3uEntry e, String f, String? v) {
   switch (f) {
     case 'title':
       e.title = v ?? '';
@@ -597,10 +600,12 @@ bool _merge(
 ) {
   var changed = false;
   for (final f in {..._fields(child), ..._fields(base), ..._fields(parent)}) {
-    final b = _field(base, f), p = _field(parent, f), c = _field(child, f);
+    final b = entryField(base, f),
+        p = entryField(parent, f),
+        c = entryField(child, f);
     if (p == b || c == p) continue;
     if (c == b) {
-      _setField(child, f, p);
+      setEntryField(child, f, p);
       changed = true;
     } else {
       conflicts.add(f);

@@ -202,6 +202,110 @@ void main() {
     expect(find.textContaining('Da approvare'), findsNothing);
   });
 
+  testWidgets('telefono: editor di una figlia', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final lib = await setUpLibrary(tester);
+    final a = lib.sources.first;
+    await tester.runAsync(
+      () => lib.createDerived(name: 'Mia', parents: [ParentLink(a.id)]),
+    );
+    final id = lib.family.keys.single;
+    Future<List<String>> titles() async => [
+      for (final r in (await tester.runAsync(() => lib.editorView(id)))!.rows)
+        r.title,
+    ];
+    final before = await titles();
+    expect(before.first, 'Uno HD');
+
+    await tester.pumpWidget(
+      MaterialApp(home: PlaylistManagerPage(library: lib)),
+    );
+    await settle(tester);
+    // Le originali non si modificano: c'è il pulsante per creare una figlia.
+    await tester.tap(find.text('A').first);
+    await settle(tester);
+    await tester.ensureVisible(find.text('Editor'));
+    await tester.tap(find.text('Editor'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await settle(tester);
+    expect(find.byKey(const Key('editor-create-child')), findsOneWidget);
+    await tester.pageBack();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await settle(tester);
+
+    await tester.tap(find.text('Mia'));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Editor'));
+    await tester.tap(find.text('Editor'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await settle(tester);
+    expect(
+      find.text('${before.length} di ${before.length} canali'),
+      findsOneWidget,
+    );
+
+    // Ricerca senza maiuscole.
+    await tester.enterText(find.byKey(const Key('editor-search')), 'radio');
+    await settle(tester);
+    expect(find.text('1 di ${before.length} canali'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('editor-search')), '');
+    await settle(tester);
+
+    // Modifica del nome dal dialogo a tutto schermo.
+    await tester.tap(find.byKey(const Key('editor-row-0')));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('entry-title')), 'Uno');
+    await tester.enterText(find.byKey(const Key('entry-title')), 'Uno Nuovo');
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await settle(tester);
+    expect((await titles()).first, 'Uno Nuovo');
+    expect(find.text('Uno Nuovo'), findsOneWidget);
+
+    // Giù col pulsante, poi annulla due volte e ripeti una.
+    await tester.tap(find.byKey(const Key('editor-down-0')));
+    await settle(tester);
+    expect((await titles()).take(2), [before[1], 'Uno Nuovo']);
+    await tester.tap(find.byKey(const Key('editor-undo')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('editor-undo')));
+    await settle(tester);
+    expect(await titles(), before);
+    await tester.tap(find.byKey(const Key('editor-redo')));
+    await settle(tester);
+    expect((await titles()).first, 'Uno Nuovo');
+
+    // Canale nuovo: nome e indirizzo obbligatori.
+    await tester.tap(find.byKey(const Key('editor-add')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await settle(tester);
+    expect(find.text('Obbligatorio'), findsNWidgets(2));
+    await tester.enterText(find.byKey(const Key('entry-title')), 'Mio');
+    await tester.enterText(
+      find.byKey(const Key('entry-url')),
+      'http://127.0.0.1:9/mio',
+    );
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await settle(tester);
+    expect((await titles()).last, 'Mio');
+    await tester.ensureVisible(
+      find.byKey(const Key('editor-filter-autonomous')),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('editor-filter-autonomous')));
+    await settle(tester);
+    expect(find.text('1 di ${before.length + 1} canali'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('albero delle famiglie: figlie rientrate sotto ogni madre', () {
     PlaylistSource src(String id, [SourceKind k = SourceKind.file]) =>
         PlaylistSource(id: id, name: id.toUpperCase(), kind: k, location: '');

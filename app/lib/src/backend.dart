@@ -20,6 +20,13 @@ typedef ServicesFactory = AppServices Function(CredentialVault credentials);
 
 /// Stato della libreria dopo un giro di aggiornamento, calcolato
 /// nell'isolate di lavoro (albero compreso) e copiato nell'interfaccia.
+/// Contenuto dell'editor di una figlia.
+typedef EditorContent = ({
+  List<EditorRow> rows,
+  String? undoLabel,
+  String? redoLabel,
+});
+
 final class LibraryUpdate {
   const LibraryUpdate({
     required this.seq,
@@ -475,6 +482,55 @@ final class Backend {
     return w.refreshDue();
   });
 
+  // ------------------------------------------------------------ editor
+
+  /// Righe dell'editor di una figlia, con lo stato di annulla/ripeti.
+  Future<EditorContent?> editorView(String id) => _call((w) {
+    final st = w.services.library.derivedState(id);
+    if (st == null) return null;
+    final h = w.history(id);
+    return (
+      rows: editorRows(st),
+      undoLabel: h.undoLabel,
+      redoLabel: h.redoLabel,
+    );
+  });
+
+  /// Modifica una figlia con [op] (registrata per annulla/ripeti come
+  /// [label]). Se [op] fallisce non cambia nulla e l'errore torna qui.
+  Future<LibraryUpdate> editDerived(
+    String id,
+    String label,
+    void Function(DerivedState state) op,
+  ) => _update((w) {
+    final lib = w.services.library;
+    final st = lib.derivedState(id);
+    if (st == null) throw StateError('Playlist derivata sparita');
+    final h = w.history(id)..record(st, label);
+    try {
+      op(st);
+    } catch (_) {
+      h.dropLast();
+      rethrow;
+    }
+    lib.saveDerivedState(st);
+    return w.refreshDue();
+  });
+
+  /// Annulla ([redo] falso) o ripete l'ultima modifica di una figlia.
+  Future<LibraryUpdate> undoEdit(String id, {bool redo = false}) =>
+      _update((w) {
+        final lib = w.services.library;
+        final st = lib.derivedState(id);
+        if (st != null) {
+          final h = w.history(id);
+          if ((redo ? h.redo(st) : h.undo(st)) case final back?) {
+            lib.saveDerivedState(back);
+          }
+        }
+        return w.refreshDue();
+      });
+
   /// Voci delle figlie venute da [parentId] (per il dialogo di rimozione).
   Future<Map<String, List<({int index, String title})>>> entriesFromParent(
     String parentId,
@@ -694,6 +750,10 @@ final class Backend {
 
 /// Lato isolate di lavoro: possiede servizi e archivi.
 final class _BackendWorker {
+  /// Annulla/ripeti di ogni figlia (per questa sessione).
+  final _histories = <String, EditHistory>{};
+  EditHistory history(String id) => _histories.putIfAbsent(id, EditHistory.new);
+
   _BackendWorker(this.services, this._toMain) {
     _subs = [
       services.refresh.events.listen(_publish),

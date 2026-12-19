@@ -30,6 +30,9 @@ registrazioni e un server facoltativo per l'homelab.
     restano ferme; i canali nuovi entrano, si ignorano o aspettano la tua approvazione (uno per uno, a
     gruppi o tutti insieme); nei conflitti vale la tua modifica, ma puoi prendere quella della madre; il gestore le mostra
     ad albero sotto ogni madre, e se elimini una madre scegli quali canali togliere dalle figlie
+  - **editor delle figlie**: ricerca, filtri (conflitti, spariti, aggiunti da te, gruppo), modifica di nome,
+    indirizzo, gruppo e attributi, aggiungi/duplica/elimina, su/giù con i pulsanti (va col telecomando),
+    annulla/ripeti illimitati
   - **regole automatiche** (nascondi, rinomina, sposta) riapplicate a ogni aggiornamento, copiabili tra playlist
   - **cronologia**: cosa è cambiato a ogni aggiornamento e versioni precedenti delle tue scelte, da ripristinare
   - **copertura della guida**: quanti canali hanno l'EPG, quali no e perché, con abbinamenti proposti

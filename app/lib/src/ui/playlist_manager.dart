@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import 'duplicates_page.dart';
 import 'epg_coverage_view.dart';
+import 'editor_view.dart';
 import 'family_view.dart';
 import 'health_view.dart';
 import 'import_dialog.dart';
@@ -242,7 +243,7 @@ class SourceDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 11,
+    length: 12,
     child: Column(
       children: [
         const TabBar(
@@ -251,6 +252,7 @@ class SourceDetail extends StatelessWidget {
             Tab(text: 'Panoramica'),
             Tab(text: 'Famiglia'),
             Tab(text: 'Contenuto'),
+            Tab(text: 'Editor'),
             Tab(text: 'Statistiche'),
             Tab(text: 'Regole'),
             Tab(text: 'Guida'),
@@ -267,6 +269,7 @@ class SourceDetail extends StatelessWidget {
               _Overview(library: library, source: source),
               FamilyView(library: library, source: source),
               _Content(library: library, source: source),
+              EditorView(library: library, source: source),
               StatsView(library: library, sourceId: source.id),
               RulesEditor(library: library, sourceId: source.id),
               EpgCoverageView(library: library, sourceId: source.id),
