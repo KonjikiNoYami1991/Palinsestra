@@ -68,7 +68,7 @@ recordings and an optional homelab server.
   hardware or software decoding, refreshed every second; software-only decoding can be forced in the settings
 - **Audio, subtitles and picture** (button or the T key): audio and subtitle track choice, preferred
   languages in the settings, automatic, 16:9, 4:3, fill or stretch picture (R key); deinterlacing and
-  levelled volume between programmes and ads
+  levelled volume between programmes and ads; adjustable buffer and data saver
 - **Unobtrusive info bar**: it fades out after a few seconds together with the pointer and comes back with the
   mouse, a tap or the Info key (always visible with a screen reader)
 - **List filters**: one playlist only, favourites only, only channels with a guide (also together with search);

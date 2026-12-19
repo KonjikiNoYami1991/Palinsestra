@@ -60,6 +60,19 @@ final class MediaKitEngine implements PlaybackEngine {
   Future<Uint8List?> screenshot() => player.screenshot(format: 'image/png');
 
   @override
+  Future<void> setBuffer(Duration ahead) async {
+    final secs = ahead.inMilliseconds / 1000;
+    await _set('cache', 'yes');
+    await _set('demuxer-readahead-secs', '$secs');
+    await _set('cache-secs', '${secs < 10 ? 10 : secs}');
+  }
+
+  // Opzione del demuxer di libavformat per HLS.
+  @override
+  Future<void> setLowQuality(bool low) =>
+      _set('hls-bitrate', low ? 'min' : 'max');
+
+  @override
   Future<void> setDeinterlace(bool enabled) =>
       _set('deinterlace', enabled ? 'yes' : 'no');
 

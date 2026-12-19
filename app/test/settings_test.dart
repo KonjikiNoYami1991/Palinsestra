@@ -77,6 +77,11 @@ void main() {
     expect(engine.volumeNormalization, isTrue);
     s.volumeNormalization = false;
     expect(engine.volumeNormalization, isFalse);
+    s
+      ..bufferSeconds = 15
+      ..lowQuality = true;
+    expect(engine.buffer, const Duration(seconds: 15));
+    expect(engine.lowQuality, isTrue);
     expect(playback.infoBarTimeout, const Duration(seconds: 5));
     s.infoBarSeconds = 0;
     expect(playback.idleCheck.after, isNull);

@@ -151,6 +151,35 @@ class _SettingsDialog extends StatelessWidget {
               value: settings.wheelZaps,
               onChanged: (on) => settings.wheelZaps = on,
             ),
+            const SizedBox(height: 8),
+            DropdownMenu<int>(
+              key: const Key('settings-buffer'),
+              label: const Text('Buffer'),
+              width: 300,
+              initialSelection: settings.bufferSeconds,
+              onSelected: (v) {
+                if (v != null) settings.bufferSeconds = v;
+              },
+              dropdownMenuEntries: [
+                for (final s in AppSettings.bufferChoices)
+                  DropdownMenuEntry(
+                    value: s,
+                    label: s == 1
+                        ? 'Normale (1 s, cambio canale rapido)'
+                        : '$s secondi (meno scatti, più attesa)',
+                  ),
+              ],
+            ),
+            SwitchListTile(
+              key: const Key('settings-low-quality'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Risparmio dati'),
+              subtitle: const Text(
+                'Nei flussi con più qualità sceglie la più bassa',
+              ),
+              value: settings.lowQuality,
+              onChanged: (on) => settings.lowQuality = on,
+            ),
             SwitchListTile(
               key: const Key('settings-deinterlace'),
               contentPadding: EdgeInsets.zero,
