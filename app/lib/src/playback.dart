@@ -28,6 +28,12 @@ abstract interface class PlaybackEngine {
   /// sistemi in cui il decoder hardware dà problemi.
   Future<void> setHardwareDecoding(bool enabled);
 
+  /// Deinterlacciamento (per i canali trasmessi a semiquadri, 576i/1080i).
+  Future<void> setDeinterlace(bool enabled);
+
+  /// Volume livellato: niente sbalzi tra pubblicità e programmi.
+  Future<void> setVolumeNormalization(bool enabled);
+
   /// Tracce audio e sottotitoli del flusso attuale.
   Future<List<MediaTrack>> tracks();
 

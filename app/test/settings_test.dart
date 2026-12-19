@@ -40,6 +40,7 @@ void main() {
       expect(again.channelSort, ChannelSort.number);
       expect(again.sleepAction, SleepAction.closeApp);
       expect(again.hardwareDecoding, isFalse);
+      expect(again.deinterlace, isFalse);
 
       file.writeAsStringSync('{non è json');
       expect((await AppSettings.load(file)).themeMode, ThemeMode.dark);
@@ -69,6 +70,13 @@ void main() {
     s.hardwareDecoding = true;
     expect(engine.hardwareDecoding, isTrue);
     expect(engine.languages, isNull);
+    s
+      ..deinterlace = true
+      ..volumeNormalization = true;
+    expect(engine.deinterlace, isTrue);
+    expect(engine.volumeNormalization, isTrue);
+    s.volumeNormalization = false;
+    expect(engine.volumeNormalization, isFalse);
     s.audioLanguage = 'deu';
     expect(engine.languages?.$1, ['deu', 'de', 'ger']);
     expect(engine.languages?.$2, isEmpty);

@@ -26,6 +26,8 @@ class AppSettings extends ChangeNotifier {
     this._reminderAutoSwitch = false,
     this._hardwareDecoding = true,
     this._audioLanguage,
+    this._deinterlace = false,
+    this._volumeNormalization = false,
     this._subtitleLanguage,
     this.file,
   });
@@ -60,6 +62,8 @@ class AppSettings extends ChangeNotifier {
       reminderAutoSwitch: data['reminderAutoSwitch'] == true,
       hardwareDecoding: data['hardwareDecoding'] != false,
       audioLanguage: _language(data['audioLanguage']),
+      deinterlace: data['deinterlace'] == true,
+      volumeNormalization: data['volumeNormalization'] == true,
       subtitleLanguage: _language(data['subtitleLanguage']),
       lastChannel: switch (data['lastChannel']) {
         final String v => v,
@@ -83,6 +87,8 @@ class AppSettings extends ChangeNotifier {
   bool _reminderAutoSwitch;
   bool _hardwareDecoding;
   String? _audioLanguage;
+  bool _deinterlace;
+  bool _volumeNormalization;
   String? _subtitleLanguage;
   String? _lastChannel;
   Future<void> _saving = Future.value();
@@ -116,6 +122,16 @@ class AppSettings extends ChangeNotifier {
   set hardwareDecoding(bool v) =>
       _set(() => _hardwareDecoding = v, _hardwareDecoding != v);
 
+  /// Deinterlacciamento sempre acceso (di base spento: costa calcolo e
+  /// la maggior parte dei flussi IPTV è già progressiva).
+  bool get deinterlace => _deinterlace;
+  set deinterlace(bool v) => _set(() => _deinterlace = v, _deinterlace != v);
+
+  /// Volume livellato tra programmi e pubblicità.
+  bool get volumeNormalization => _volumeNormalization;
+  set volumeNormalization(bool v) =>
+      _set(() => _volumeNormalization = v, _volumeNormalization != v);
+
   /// Lingua audio preferita (ISO 639-2); `null` = quella del flusso.
   String? get audioLanguage => _audioLanguage;
   set audioLanguage(String? v) =>
@@ -147,6 +163,8 @@ class AppSettings extends ChangeNotifier {
     'reminderAutoSwitch': _reminderAutoSwitch,
     'hardwareDecoding': _hardwareDecoding,
     'audioLanguage': ?_audioLanguage,
+    'deinterlace': _deinterlace,
+    'volumeNormalization': _volumeNormalization,
     'subtitleLanguage': ?_subtitleLanguage,
     'lastChannel': ?_lastChannel,
   };
@@ -180,6 +198,11 @@ class AppSettings extends ChangeNotifier {
     var hwdec = _hardwareDecoding;
     // Il predefinito del motore è già l'hardware: si cambia solo se serve.
     if (!hwdec) unawaited(playback.engine.setHardwareDecoding(false));
+    var filters = (_deinterlace, _volumeNormalization);
+    if (_deinterlace) unawaited(playback.engine.setDeinterlace(true));
+    if (_volumeNormalization) {
+      unawaited(playback.engine.setVolumeNormalization(true));
+    }
     var languages = (_audioLanguage, _subtitleLanguage);
     void applyLanguages() => unawaited(
       playback.engine.setPreferredLanguages(
@@ -225,6 +248,13 @@ class AppSettings extends ChangeNotifier {
         hwdec = _hardwareDecoding;
         unawaited(playback.engine.setHardwareDecoding(hwdec));
       }
+      if (filters.$1 != _deinterlace) {
+        unawaited(playback.engine.setDeinterlace(_deinterlace));
+      }
+      if (filters.$2 != _volumeNormalization) {
+        unawaited(playback.engine.setVolumeNormalization(_volumeNormalization));
+      }
+      filters = (_deinterlace, _volumeNormalization);
       if (languages != (_audioLanguage, _subtitleLanguage)) {
         languages = (_audioLanguage, _subtitleLanguage);
         applyLanguages();
