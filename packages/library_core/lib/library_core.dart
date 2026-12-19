@@ -8,6 +8,7 @@ export 'package:storage_core/storage_core.dart' show RetryBackoff;
 
 export 'src/adaptive.dart';
 export 'src/builder.dart';
+export 'src/catchup.dart';
 export 'src/compare.dart';
 export 'src/credentials.dart';
 export 'src/derived.dart';
