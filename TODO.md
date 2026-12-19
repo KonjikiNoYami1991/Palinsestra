@@ -283,7 +283,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       library_core: parole in qualsiasi ordine, una lettera sbagliata da 4 lettere, due da 8; i più somiglianti prima)
 - [~] Cerca in nome, `tvg-name`, gruppo, numero canale e (opzionale) programmi EPG in onda/futuri. Fatti nome,
       `tvg-name`, gruppo e numero; mancano i programmi (serve FTS5 nell'archivio EPG)
-- [ ] Filtri: sorgente, gruppo, preferiti, solo canali con EPG, solo funzionanti
+- [x] Filtri: sorgente, preferiti, solo canali con la guida (il gruppo è quello aperto a sinistra)
+- [ ] Filtro "solo funzionanti" (serve lo stato di salute dei canali, PR 2)
 - [ ] Risultati raggruppati come nell'albero (niente doppioni) e cronologia delle ricerche recenti
 - [x] Digitazione del numero canale da telecomando/tastiera (cifre e tastierino, Invio per non aspettare;
       `tvg-chno` nella vista e poi in tutta la libreria, altrimenti la posizione nell'elenco)

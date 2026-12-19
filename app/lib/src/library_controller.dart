@@ -131,6 +131,47 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Filtri della vista (ricerca compresa): sorgente, solo con guida, solo
+  // preferiti. Non si salvano: sono uno sguardo del momento.
+  String? _filterSource;
+  bool _filterGuide = false;
+  bool _filterFavorites = false;
+
+  String? get filterSource => _filterSource;
+  bool get filterGuide => _filterGuide;
+  bool get filterFavorites => _filterFavorites;
+  bool get hasFilters =>
+      _filterSource != null || _filterGuide || _filterFavorites;
+
+  /// Cambia i filtri indicati; `clearSource` toglie quello per sorgente.
+  void setFilters({
+    String? source,
+    bool clearSource = false,
+    bool? withGuide,
+    bool? favoritesOnly,
+  }) {
+    if (clearSource) _filterSource = null;
+    if (source != null) _filterSource = source;
+    if (withGuide != null) _filterGuide = withGuide;
+    if (favoritesOnly != null) _filterFavorites = favoritesOnly;
+    if (hasFilters) _reordering = false;
+    notifyListeners();
+  }
+
+  void clearFilters() =>
+      setFilters(clearSource: true, withGuide: false, favoritesOnly: false);
+
+  Iterable<ChannelNode> _filtered(Iterable<ChannelNode> all) {
+    if (!hasFilters) return all;
+    final source = _filterSource;
+    return all.where(
+      (c) =>
+          (source == null || c.variants.any((v) => v.source.id == source)) &&
+          (!_filterGuide || c.variants.any((v) => epgKeyOf(v) != null)) &&
+          (!_filterFavorites || listsContaining(c.key).isNotEmpty),
+    );
+  }
+
   void search(String text) {
     _query = text.trim();
     if (_query.isNotEmpty) _reordering = false;
@@ -177,10 +218,10 @@ class LibraryController extends ChangeNotifier {
     if (lib == null) return const [];
     final Iterable<ChannelNode> all;
     if (_favoriteList case final id?) {
-      all = _shown(favoritesOf(id));
+      all = _filtered(_shown(favoritesOf(id)));
     } else {
       final group = _groupPath.isEmpty ? lib.root : lib.group(_groupPath);
-      all = _shown(group?.allChannels ?? const <ChannelNode>[]);
+      all = _filtered(_shown(group?.allChannels ?? const <ChannelNode>[]));
     }
     if (_query.isEmpty) {
       return sortChannels(all, _sort, normalizer: lib.normalizer);
@@ -694,6 +735,7 @@ class LibraryController extends ChangeNotifier {
   /// "foglia", senza ricerca)?
   bool get canReorder =>
       _query.isEmpty &&
+      !hasFilters &&
       _sort == ChannelSort.playlist &&
       (_favoriteList != null || _orderableGroup != null);
 

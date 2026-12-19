@@ -887,6 +887,7 @@ class _ChannelPanel extends StatelessWidget {
               );
               final buttons = <Widget>[
                 _SortMenu(library: library),
+                _FilterMenu(library: library),
                 if (library.canReorder)
                   IconButton(
                     tooltip: 'Modifica ordine',
@@ -1306,6 +1307,71 @@ class _FavoriteListMenu extends StatelessWidget {
       PopupMenuItem(value: 'delete', child: Text('Elimina')),
     ],
   );
+}
+
+/// Filtri della vista: sorgente, solo con guida, solo preferiti. Con un
+/// filtro attivo l'icona è piena e il suggerimento lo dice.
+class _FilterMenu extends StatelessWidget {
+  const _FilterMenu({required this.library});
+
+  final LibraryController library;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = library.hasFilters;
+    final sources = library.sources;
+    return MenuAnchor(
+      menuChildren: [
+        CheckboxMenuButton(
+          key: const Key('filter-guide'),
+          value: library.filterGuide,
+          onChanged: (v) => library.setFilters(withGuide: v ?? false),
+          child: const Text('Solo canali con la guida'),
+        ),
+        CheckboxMenuButton(
+          key: const Key('filter-favorites'),
+          value: library.filterFavorites,
+          onChanged: (v) => library.setFilters(favoritesOnly: v ?? false),
+          child: const Text('Solo preferiti'),
+        ),
+        if (sources.length > 1) ...[
+          const Divider(),
+          RadioMenuButton<String?>(
+            value: null,
+            groupValue: library.filterSource,
+            onChanged: (_) => library.setFilters(clearSource: true),
+            child: const Text('Tutte le playlist'),
+          ),
+          for (final s in sources)
+            RadioMenuButton<String?>(
+              key: Key('filter-source-${s.id}'),
+              value: s.id,
+              groupValue: library.filterSource,
+              onChanged: (_) => library.setFilters(source: s.id),
+              child: Text('Solo ${s.name}'),
+            ),
+        ],
+        if (active) ...[
+          const Divider(),
+          MenuItemButton(
+            key: const Key('filter-clear'),
+            leadingIcon: const Icon(Icons.filter_alt_off),
+            onPressed: library.clearFilters,
+            child: const Text('Togli i filtri'),
+          ),
+        ],
+      ],
+      builder: (context, menu, _) => IconButton(
+        key: const Key('channel-filter'),
+        tooltip: active ? 'Filtri (attivi)' : 'Filtri',
+        isSelected: active,
+        style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        icon: const Icon(Icons.filter_alt_outlined),
+        selectedIcon: const Icon(Icons.filter_alt),
+      ),
+    );
+  }
 }
 
 /// Menù dell'ordinamento della vista; di base l'ordine della playlist.
