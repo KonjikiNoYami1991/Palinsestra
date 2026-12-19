@@ -5,6 +5,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'playback.dart';
+import 'stream_stats.dart';
 
 /// [PlaybackEngine] su libmpv (media_kit), con decodifica hardware
 /// automatica "sicura" (`hwdec=auto-safe`).
@@ -37,6 +38,35 @@ final class MediaKitEngine implements PlaybackEngine {
 
   @override
   Stream<bool> get buffering => player.stream.buffering;
+
+  @override
+  Future<StreamStats> stats() async {
+    final native = player.platform;
+    Future<String?> prop(String name) async {
+      if (native is! NativePlayer) return null;
+      try {
+        final v = await native.getProperty(name);
+        return v.isEmpty ? null : v;
+      } on Object {
+        return null; // proprietà non disponibile per questo flusso
+      }
+    }
+
+    final s = player.state;
+    return StreamStats(
+      width: s.videoParams.w ?? s.width,
+      height: s.videoParams.h ?? s.height,
+      fps: double.tryParse(await prop('estimated-vf-fps') ?? ''),
+      videoCodec: await prop('video-codec'),
+      audioCodec: await prop('audio-codec-name'),
+      audioChannels: s.audioParams.channelCount,
+      videoBitrate: double.tryParse(await prop('video-bitrate') ?? ''),
+      audioBitrate:
+          s.audioBitrate ?? double.tryParse(await prop('audio-bitrate') ?? ''),
+      buffer: s.buffer > s.position ? s.buffer - s.position : null,
+      hwdec: await prop('hwdec-current'),
+    );
+  }
 
   @override
   Future<void> dispose() => player.dispose();

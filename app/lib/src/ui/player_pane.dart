@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import '../playback.dart';
 import '../sleep_timer.dart';
+import '../stream_stats.dart';
 
 /// Video con barra informazioni (canale, variante, programma in onda e
 /// successivo). Doppio clic = solo video.
@@ -79,6 +80,8 @@ class _PlayerPaneState extends State<PlayerPane> {
               bottom: 0,
               child: _InfoBar(library: widget.library, playback: p),
             ),
+          if (p.channel != null)
+            Positioned(top: 4, left: 4, child: _StatsOverlay(playback: p)),
           Positioned(
             top: 4,
             right: 4,
@@ -458,4 +461,111 @@ class _VolumeButton extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// Riquadro di diagnosi: risoluzione, codec, bitrate, buffer e tipo di
+/// decodifica. Chiuso mostra solo il pulsante; aperto si aggiorna ogni secondo.
+class _StatsOverlay extends StatefulWidget {
+  const _StatsOverlay({required this.playback});
+
+  final PlaybackController playback;
+
+  @override
+  State<_StatsOverlay> createState() => _StatsOverlayState();
+}
+
+class _StatsOverlayState extends State<_StatsOverlay> {
+  Timer? _poll;
+  StreamStats? _stats;
+
+  ValueNotifier<bool> get _open => widget.playback.showStats;
+
+  @override
+  void initState() {
+    super.initState();
+    _open.addListener(_sync);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _open.removeListener(_sync);
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  void _sync() {
+    _poll?.cancel();
+    _poll = null;
+    if (_open.value) {
+      _refresh();
+      _poll = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final s = await widget.playback.engine.stats();
+      if (mounted && _open.value) setState(() => _stats = s);
+    } on Object {
+      // Statistiche non disponibili (motore chiuso o flusso finito): si
+      // lascia l'ultimo valore letto.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final open = _open.value;
+    final rows = open
+        ? (_stats?.describe() ?? const <(String, String)>[])
+        : const <(String, String)>[];
+    final t = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: const Key('player-stats'),
+          tooltip: open ? 'Nascondi statistiche (I)' : 'Statistiche (I)',
+          color: Colors.white,
+          isSelected: open,
+          style: IconButton.styleFrom(backgroundColor: Colors.black54),
+          onPressed: () => _open.value = !open,
+          icon: const Icon(Icons.analytics_outlined),
+          selectedIcon: const Icon(Icons.analytics),
+        ),
+        if (open)
+          Container(
+            margin: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.all(10),
+            constraints: const BoxConstraints(maxWidth: 320),
+            decoration: BoxDecoration(
+              color: Colors.black87,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Semantics(
+              container: true,
+              label: 'Statistiche del flusso',
+              child: DefaultTextStyle(
+                style: (t.bodySmall ?? const TextStyle()).copyWith(
+                  color: Colors.white,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+                child: rows.isEmpty
+                    ? const Text('Statistiche non ancora disponibili')
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final (label, value) in rows)
+                            Text('$label: $value'),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

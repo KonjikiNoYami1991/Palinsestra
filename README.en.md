@@ -63,6 +63,8 @@ recordings and an optional homelab server.
   remembered between launches
 - **Sleep timer**: 15/30/60/90 minutes, custom or "at the end of the programme" from the guide; a warning in the last
   minute with "Snooze"/"Cancel", volume fading out, then it stops playback or closes the app
+- **Stream statistics** (button on the video or the I key): resolution, frame rate, codecs, bitrate, buffer and
+  hardware or software decoding, refreshed every second
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*
 

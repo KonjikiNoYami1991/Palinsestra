@@ -295,6 +295,8 @@ class _HomePageState extends State<HomePage> {
       const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyF)):
           _toggleFullscreen,
       const SingleActivator(LogicalKeyboardKey.f11): _toggleFullscreen,
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyI)): () =>
+          player.showStats.value = !player.showStats.value,
       const SingleActivator(LogicalKeyboardKey.escape): () =>
           _setFullscreen(false),
       const SingleActivator(LogicalKeyboardKey.pageDown): () => _zap(1),
@@ -563,6 +565,7 @@ Future<void> showShortcutsHelp(BuildContext context) => showDialog<void>(
       ('F, F11, doppio clic', 'Schermo intero'),
       ('Esc / Indietro', 'Esci dallo schermo intero'),
       ('G', 'Guida a griglia'),
+      ('I', 'Statistiche del flusso (qualità, bitrate, decodifica)'),
       ('Ctrl+D', 'Canale in visione nei/fuori dai preferiti'),
       ('Ctrl+1 … Ctrl+9', 'Lista di preferiti 1…9'),
       ('Ctrl+0', 'Tutti i canali'),
