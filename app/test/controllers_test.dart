@@ -131,6 +131,50 @@ void main() {
     );
   });
 
+  group('Gestore delle playlist', () {
+    test(
+      'separate di default, unione, priorità, sorelle, nuova versione',
+      () async {
+        final t = await testBackend();
+        addTearDown(() async {
+          await t.backend.close();
+          t.dir.deleteSync(recursive: true);
+        });
+        final c = LibraryController(t.backend);
+        addTearDown(c.dispose);
+        final a = await c.addSource(name: 'A', location: t.playlistFile.path);
+        final b = await c.addSource(name: 'B', location: t.playlistFile.path);
+        expect(c.topGroups.map((g) => g.name), ['A', 'B']);
+
+        final sisters = await c.sisters(b);
+        expect(sisters.single.b.id, a);
+        expect(sisters.single.overlap, 1);
+        expect((await c.compareSources(a, b))!.onlyB, isEmpty);
+
+        await c.mergeSources({a, b});
+        expect(await c.mergedSources(), [
+          {a, b},
+        ]);
+        expect(c.topGroups.map((g) => g.name), ['Italia', 'Musica']);
+        await c.separateSource(b);
+        expect(c.topGroups.map((g) => g.name), ['A', 'B']);
+
+        await c.moveSource(b, -1);
+        expect(c.sources.map((s) => s.id), [b, a]);
+        expect(c.topGroups.map((g) => g.name), ['B', 'A']);
+
+        await c.editSource(c.sources.last.copyWith(name: 'Alfa'));
+        expect(c.topGroups.map((g) => g.name), ['B', 'Alfa']);
+        await c.editSource(c.sources.first.copyWith(enabled: false));
+        expect(c.topGroups.map((g) => g.name), ['Italia', 'Musica']);
+
+        await c.replaceSource(a, b);
+        expect(c.sources.map((s) => s.id), [a]);
+        expect(c.sources.single.name, 'Alfa');
+      },
+    );
+  });
+
   group('Preferiti e ordine', () {
     late LibraryController c;
 

@@ -243,9 +243,7 @@ final class Backend {
   /// Anteprima della playlist [sourceId] (già caricata) rispetto al resto
   /// della libreria; `null` se la playlist non è disponibile.
   Future<ImportPreview?> importPreview(String sourceId) => _call((w) {
-    final pl = w.services.refresh.playlists
-        .where((p) => p.source.id == sourceId)
-        .firstOrNull;
+    final pl = w.loaded(sourceId);
     if (pl == null) return null;
     final rules = w.services.library.loadRules();
     return ImportPreview.of(pl, w.library, rules: rules);
@@ -293,6 +291,59 @@ final class Backend {
           in w.services.library.loadRules().sourceFilters.entries)
         for (final k in f.excludedVariants) (key: k, source: names[id] ?? id),
     ];
+  });
+
+  // ------------------------------------------------ gestore delle playlist
+
+  /// Insiemi di sorgenti unite dall'utente.
+  Future<List<Set<String>>> mergedSources() =>
+      _call((w) => w.services.library.mergedSources);
+
+  /// Unisce le sorgenti [ids] (scelta dell'utente, mai automatica).
+  Future<LibraryUpdate> mergeSources(Set<String> ids) => _update((w) {
+    w.services.library.mergeSources(ids);
+    return w.rebuild();
+  });
+
+  /// Rimette la sorgente per conto suo.
+  Future<LibraryUpdate> separateSource(String id) => _update((w) {
+    w.services.library.separateSource(id);
+    return w.rebuild();
+  });
+
+  /// Nuovo ordine (= priorità) delle sorgenti.
+  Future<LibraryUpdate> reorderSources(List<String> ids) => _update((w) {
+    final lib = w.services.library;
+    final byId = {for (final s in lib.sources()) s.id: s};
+    lib.setSourceOrder(ids);
+    for (var i = 0; i < ids.length; i++) {
+      if (byId[ids[i]] case final s?) lib.saveSource(s.copyWith(priority: i));
+    }
+    return w.rebuild();
+  });
+
+  /// Modifica una sorgente: se cambia cosa si scarica la ricarica, altrimenti
+  /// ricostruisce solo l'albero (nome, abilitazione…).
+  Future<LibraryUpdate> editSource(PlaylistSource source) => _update((w) {
+    final old = w.services.library.sources().where((s) => s.id == source.id);
+    w.services.library.saveSource(source);
+    if (old.isEmpty || !old.first.sameFetchAs(source)) {
+      return w.refreshNow(source.id);
+    }
+    return w.rebuild();
+  });
+
+  /// Confronto tra due playlist caricate (`null` se una manca).
+  Future<PlaylistComparison?> compareSources(String a, String b) => _call((w) {
+    final pa = w.loaded(a), pb = w.loaded(b);
+    return pa == null || pb == null ? null : PlaylistComparison.of(pa, pb);
+  });
+
+  /// Playlist già presenti molto simili a [sourceId].
+  Future<List<PlaylistComparison>> sisters(String sourceId) => _call((w) {
+    final p = w.loaded(sourceId);
+    if (p == null) return const <PlaylistComparison>[];
+    return findSisters(p, w.currentPlaylists(w.services.refresh.playlists));
   });
 
   /// Programmi in onda e successivi per più canali, con una sola chiamata.
@@ -537,7 +588,22 @@ final class _BackendWorker {
   ChannelLibrary get library =>
       _library ??
       LibraryBuilder(services.library.loadRules())
-          .build(services.refresh.playlists);
+          .build(currentPlaylists(services.refresh.playlists));
+
+  /// Le playlist caricate con i dati **attuali** delle sorgenti (nome,
+  /// priorità, abilitazione possono cambiare senza ricaricare).
+  List<LoadedPlaylist> currentPlaylists(List<LoadedPlaylist> loaded) {
+    final byId = {for (final s in services.library.sources()) s.id: s};
+    return [
+      for (final p in loaded)
+        if (byId[p.source.id] case final s?) LoadedPlaylist(s, p.document),
+    ];
+  }
+
+  LoadedPlaylist? loaded(String sourceId) =>
+      currentPlaylists(services.refresh.playlists)
+          .where((p) => p.source.id == sourceId)
+          .firstOrNull;
 
   /// Ricostruisce l'albero con le playlist attuali (regole cambiate).
   int rebuild() {
@@ -567,7 +633,7 @@ final class _BackendWorker {
     ChannelLibrary? rebuilt;
     if (e.libraryChanged || _library == null) {
       rebuilt = _library = LibraryBuilder(services.library.loadRules())
-          .build(e.playlists);
+          .build(currentPlaylists(e.playlists));
       unawaited(_syncEpgFeeds(e.playlists));
     }
     final sources = services.library.sources();

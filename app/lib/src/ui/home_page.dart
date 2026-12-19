@@ -11,6 +11,7 @@ import 'about.dart';
 import 'guide_page.dart';
 import '../window.dart';
 import 'player_pane.dart';
+import 'playlist_manager.dart';
 import 'sources_dialog.dart';
 
 /// Pagina principale (desktop): gruppi · canali · player.
@@ -321,7 +322,7 @@ class _ChannelPanel extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Playlist',
-                onPressed: () => showSourcesDialog(context, library),
+                onPressed: () => showPlaylistManager(context, library),
                 icon: Badge(
                   isLabelVisible: library.errors.isNotEmpty,
                   child: const Icon(Icons.playlist_play),
