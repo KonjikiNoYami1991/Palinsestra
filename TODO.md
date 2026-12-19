@@ -122,7 +122,10 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       della guida; abbinamenti a mano solo per la guida, mai per il failover, in cronologia ed esportabili), salute degli stream **fatta** (scheda "Salute": solo a mano, uno alla volta di default
       con pausa, controllo delicato che non scarica lo stream, stati ok/lento/negato/non trovato/errore server/
       timeout/irraggiungibile/non è uno stream/playlist vuota/da risolvere; filtri, ricontrolla, nascondi i
-      canali con problemi da almeno 3 controlli con annulla; esiti salvati senza URL); da fare: aggiornamento adattivo,
+      canali con problemi da almeno 3 controlli con annulla; esiti salvati senza URL), aggiornamento adattivo **fatto** (per i link con intervallo, attivo di
+      default e disattivabile: impara se la playlist cambia davvero, intervallo da ¼ a 4× quello scelto, tra
+      30 min e 7 giorni; rispetta Cache-Control max-age/Expires; gli stessi byte riscaricati non contano come
+      novità; gli errori non fanno dimenticare; "Prossimo controllo" in Panoramica); da fare:
       statistiche, profili di sorgenti.
       **Il gestore deve esserci anche su mobile e TV** (richiesta utente): impaginazione a una colonna su
       telefono (elenco → dettaglio), navigazione completa col telecomando su TV (focus visibile, niente

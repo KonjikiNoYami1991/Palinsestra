@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/ui/playlist_manager.dart';
@@ -119,5 +120,43 @@ void main() {
     await settle(tester);
     expect(find.text('Panoramica'), findsOneWidget);
     expect(find.widgetWithText(AppBar, 'B'), findsOneWidget);
+  });
+
+  test('aggiornamento adattivo: descrizione e prossimo controllo', () {
+    const h = Duration(hours: 1);
+    const s = PlaylistSource(
+      id: 'u',
+      name: 'U',
+      kind: SourceKind.url,
+      location: 'http://h/p.m3u',
+      refreshInterval: Duration(hours: 12),
+    );
+    final at = DateTime.utc(2026, 12, 19, 8);
+    expect(describeRefresh(s, null), 'ogni 12 ore, adattivo');
+    final calm = SourceStatus(
+      checkedAt: at,
+      nextInterval: const Duration(hours: 27),
+      unchanged: 3,
+    );
+    expect(
+      describeRefresh(s, calm),
+      'ogni 12 ore, adattivo: ora ogni 27 ore (non cambia da 3 controlli)',
+    );
+    expect(nextCheckOf(s, calm), at.add(h * 27));
+    final busy = SourceStatus(
+      checkedAt: at,
+      nextInterval: const Duration(hours: 4, minutes: 30),
+    );
+    expect(
+      describeRefresh(s, busy),
+      'ogni 12 ore, adattivo: ora ogni circa 5 ore (cambia spesso)',
+    );
+    final fixed = s.copyWith(adaptive: false);
+    expect(describeRefresh(fixed, calm), 'ogni 12 ore');
+    expect(nextCheckOf(fixed, calm), at.add(h * 12));
+    expect(
+      describeRefresh(s.copyWith(kind: SourceKind.file), calm),
+      'ogni 12 ore',
+    );
   });
 }
