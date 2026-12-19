@@ -27,6 +27,7 @@ export 'src/redact.dart';
 export 'src/rules.dart';
 export 'src/scheduler.dart';
 export 'src/source.dart';
+export 'src/search.dart';
 export 'src/sort.dart';
 export 'src/source_rules.dart';
 export 'src/stats.dart';

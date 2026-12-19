@@ -170,7 +170,8 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// Canali da mostrare: del gruppo selezionato (con i sottogruppi) e, se
-  /// c'è una ricerca, solo quelli il cui nome la contiene.
+  /// c'è una ricerca, solo quelli che le corrispondono (vedi
+  /// `ChannelSearch`).
   List<ChannelNode> get visibleChannels {
     final lib = _library;
     if (lib == null) return const [];
@@ -184,18 +185,13 @@ class LibraryController extends ChangeNotifier {
     if (_query.isEmpty) {
       return sortChannels(all, _sort, normalizer: lib.normalizer);
     }
-    final q = lib.normalizer.channelKey(_query);
-    final plain = _query.toLowerCase();
-    return sortChannels(
-      [
-        for (final c in all)
-          if (c.name.toLowerCase().contains(plain) ||
-              (q.isNotEmpty && lib.normalizer.channelKey(c.name).contains(q)))
-            c,
-      ],
-      _sort,
-      normalizer: lib.normalizer,
-    );
+    // Ricerca tollerante (accenti, refusi, gruppo, numero): con l'ordine
+    // della playlist vengono prima i più somiglianti, altrimenti vale
+    // l'ordinamento scelto.
+    final found = ChannelSearch(_query, normalizer: lib.normalizer).rank(all);
+    return _sort == ChannelSort.playlist
+        ? found
+        : sortChannels(found, _sort, normalizer: lib.normalizer);
   }
 
   /// Canale con il numero [n] digitato da tastiera o telecomando: prima

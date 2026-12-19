@@ -35,6 +35,7 @@ void main() {
     lib.selectGroup(const []);
     lib.setChannelSort(ChannelSort.name);
     lib.search('u');
-    expect(names(), ['Due', 'Plugin', 'Uno HD']);
+    // "Radio Tre" c'è per il gruppo "Musica".
+    expect(names(), ['Due', 'Plugin', 'Radio Tre', 'Uno HD']);
   });
 }
