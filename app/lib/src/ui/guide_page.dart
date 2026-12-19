@@ -325,6 +325,10 @@ class _GuidePageState extends State<GuidePage> {
     return lib.guide.programmes(key, from, to);
   }
 
+  /// Programmi del canale nei prossimi 7 giorni (per le serie).
+  List<EpgProgramme>? _upcomingOf(ChannelNode c, DateTime now) =>
+      _programmesOf(c, now, now.add(const Duration(days: 7)));
+
   Future<void> _showProgramme(ChannelNode channel, EpgProgramme p) async {
     final now = widget.clock();
     final stop = p.stop;
@@ -386,6 +390,37 @@ class _GuidePageState extends State<GuidePage> {
               onPressed: () => Navigator.pop(context),
               child: const Text('Chiudi'),
             ),
+            if (widget.reminders case final r?
+                when p.title.trim().isNotEmpty &&
+                    (stop == null || stop.isAfter(now)))
+              ListenableBuilder(
+                listenable: r,
+                builder: (context, _) {
+                  final on = r.hasSeries(channel.key.value, p.title);
+                  final series = ReminderSeries(
+                    channelKey: channel.key.value,
+                    channelName: channel.name,
+                    title: p.title,
+                  );
+                  return OutlinedButton.icon(
+                    key: const Key('guide-series'),
+                    onPressed: () {
+                      if (on) {
+                        r.removeSeries(series);
+                        return;
+                      }
+                      r.addSeries(series);
+                      final list = _upcomingOf(channel, now);
+                      r.fillSeries(series, [
+                        for (final x in list ?? const <EpgProgramme>[])
+                          (title: x.title, start: x.start, stop: x.stop),
+                      ]);
+                    },
+                    icon: Icon(on ? Icons.event_busy : Icons.event_repeat),
+                    label: Text(on ? 'Togli le puntate' : 'Tutte le puntate'),
+                  );
+                },
+              ),
             if (widget.reminders case final r? when p.start.isAfter(now))
               ListenableBuilder(
                 listenable: r,

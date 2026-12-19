@@ -293,12 +293,42 @@ class _SettingsDialog extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Passa da solo al canale quando inizia'),
                 subtitle: const Text(
-                  'Spento: solo l\'avviso due minuti prima, con "Guarda".',
+                  'Spento: solo l\'avviso prima dell\'inizio, con "Guarda".',
                 ),
                 value: settings.reminderAutoSwitch,
                 onChanged: (v) => settings.reminderAutoSwitch = v,
               ),
-              if (r.upcoming.isEmpty)
+              DropdownMenu<int>(
+                key: const Key('settings-reminder-lead'),
+                label: const Text('Avviso prima dell\'inizio'),
+                width: 240,
+                initialSelection: settings.reminderLeadMinutes,
+                onSelected: (v) {
+                  if (v != null) settings.reminderLeadMinutes = v;
+                },
+                dropdownMenuEntries: [
+                  for (final m in AppSettings.reminderLeadChoices)
+                    DropdownMenuEntry(
+                      value: m,
+                      label: m == 1 ? '1 minuto' : '$m minuti',
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              for (final x in r.series)
+                ListTile(
+                  key: Key('settings-series-${x.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.event_repeat),
+                  title: Text('${x.title} (tutte le puntate)'),
+                  subtitle: Text(x.channelName),
+                  trailing: IconButton(
+                    tooltip: 'Togli tutte le puntate di ${x.title}',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => r.removeSeries(x),
+                  ),
+                ),
+              if (r.upcoming.isEmpty && r.series.isEmpty)
                 const Text(
                   'Nessuno. Si aggiungono dalla guida: apri un programma che '
                   'deve ancora iniziare e scegli "Promemoria".',

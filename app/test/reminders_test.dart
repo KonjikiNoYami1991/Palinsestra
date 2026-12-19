@@ -22,6 +22,72 @@ void main() {
     stop: start.add(const Duration(hours: 2)),
   );
 
+  test('serie: tutte le puntate, saltate restano saltate, anticipo', () {
+    fakeAsync((async) {
+      final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));
+      final r = Reminders(now: clock.now);
+      const s = ReminderSeries(
+        channelKey: 'id:uno.it',
+        channelName: 'Uno',
+        title: 'Il  Quiz',
+      );
+      ({String title, DateTime start, DateTime? stop}) p(int day, String t) =>
+          (title: t, start: DateTime.utc(2026, 12, day, 21), stop: null);
+      final guide = [
+        p(18, 'Il Quiz'), // passato
+        p(19, 'il quiz'),
+        p(20, 'Il Quiz'),
+        p(20, 'Altro'),
+        p(21, ' IL QUIZ '),
+      ];
+      r.fillSeries(s, guide);
+      expect(r.upcoming, isEmpty, reason: 'serie non ancora aggiunta');
+      r.addSeries(s);
+      expect(r.hasSeries('id:uno.it', 'il quiz'), isTrue);
+      r.fillSeries(s, guide);
+      expect(r.upcoming.map((x) => x.start.day), [19, 20, 21]);
+
+      // Tolta a mano: la guida non la rimette.
+      r.remove(r.upcoming[1]);
+      r.fillSeries(s, guide);
+      expect(r.upcoming.map((x) => x.start.day), [19, 21]);
+
+      // Anticipo: 10 minuti.
+      r.lead = const Duration(minutes: 10);
+      async.elapse(const Duration(minutes: 49));
+      expect(r.due, isEmpty);
+      async.elapse(const Duration(minutes: 2));
+      expect(r.due.single.start.day, 19);
+
+      r.removeSeries(s);
+      expect(r.series, isEmpty);
+      expect(r.upcoming, isEmpty);
+      r.dispose();
+    });
+  });
+
+  test('serie salvate su file e formato vecchio letto', () async {
+    final dir = await Directory.systemTemp.createTemp('rem');
+    addTearDown(() => dir.delete(recursive: true));
+    final f = File('${dir.path}/reminders.json');
+    final start = DateTime.now().toUtc().add(const Duration(days: 1));
+    await f.writeAsString(
+      '[{"channelKey":"id:uno.it","title":"Vecchio",'
+      '"start":"${start.toIso8601String()}"}]',
+    );
+    final r = await Reminders.load(f);
+    expect(r.upcoming.single.title, 'Vecchio');
+    r.addSeries(
+      const ReminderSeries(channelKey: 'k', channelName: 'K', title: 'TG'),
+    );
+    await r.flush();
+    r.dispose();
+    final again = await Reminders.load(f);
+    expect(again.upcoming.single.title, 'Vecchio');
+    expect(again.series.single.title, 'TG');
+    again.dispose();
+  });
+
   test('sovrapposizioni tra canali diversi', () {
     fakeAsync((async) {
       final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));

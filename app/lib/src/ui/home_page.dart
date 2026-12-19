@@ -98,6 +98,9 @@ class _HomePageState extends State<HomePage> {
     HardwareKeyboard.instance.addHandler(_onAnyKey);
     _keySignature = _keys();
     widget.settings.addListener(_onSettings);
+    widget.reminders.lead = Duration(
+      minutes: widget.settings.reminderLeadMinutes,
+    );
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onAnyPointer);
   }
 
@@ -110,6 +113,9 @@ class _HomePageState extends State<HomePage> {
   ].join(';');
 
   void _onSettings() {
+    widget.reminders.lead = Duration(
+      minutes: widget.settings.reminderLeadMinutes,
+    );
     final now = _keys();
     if (now != _keySignature && mounted) setState(() => _keySignature = now);
   }
@@ -130,6 +136,24 @@ class _HomePageState extends State<HomePage> {
   void _followGuide() {
     final root = lib.library?.root;
     if (root == null) return;
+    // Promemoria ricorrenti: le puntate dei prossimi 7 giorni.
+    final now = DateTime.now().toUtc();
+    for (final series in widget.reminders.series) {
+      final channel = root.allChannels
+          .where((c) => c.key.value == series.channelKey)
+          .firstOrNull;
+      final key = channel == null ? null : epgKeyOf(channel.primary);
+      if (key == null) continue;
+      final list = lib.guide.programmes(
+        key,
+        now,
+        now.add(const Duration(days: 7)),
+      );
+      if (list == null) continue;
+      widget.reminders.fillSeries(series, [
+        for (final p in list) (title: p.title, start: p.start, stop: p.stop),
+      ]);
+    }
     for (final r in widget.reminders.upcoming) {
       final channel = root.allChannels
           .where((c) => c.key.value == r.channelKey)

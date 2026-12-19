@@ -57,13 +57,57 @@ class Reminder {
   }
 }
 
+/// Promemoria ricorrente: tutte le puntate con lo stesso titolo (senza
+/// maiuscole) su un canale, man mano che compaiono nella guida.
+@immutable
+class ReminderSeries {
+  const ReminderSeries({
+    required this.channelKey,
+    required this.channelName,
+    required this.title,
+  });
+
+  final String channelKey;
+  final String channelName;
+  final String title;
+
+  String get id => '$channelKey|${normalizeTitle(title)}';
+
+  bool matches(String channel, String programme) =>
+      channel == channelKey &&
+      normalizeTitle(programme) == normalizeTitle(title);
+
+  /// Titolo confrontabile: senza maiuscole né spazi doppi.
+  static String normalizeTitle(String t) =>
+      t.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  Map<String, Object?> toJson() => {
+    'channelKey': channelKey,
+    'channelName': channelName,
+    'title': title,
+  };
+
+  static ReminderSeries? fromJson(Object? data) {
+    if (data is! Map<String, Object?>) return null;
+    final key = data['channelKey'], title = data['title'];
+    if (key is! String || title is! String || title.trim().isEmpty) {
+      return null;
+    }
+    return ReminderSeries(
+      channelKey: key,
+      channelName: data['channelName'] as String? ?? '',
+      title: title,
+    );
+  }
+}
+
 /// Promemoria dei programmi: avvisano [lead] prima dell'inizio con un
 /// messaggio discreto ("Guarda" / "Ignora"); quelli passati si tolgono da
 /// soli. Salvati in un piccolo file JSON nella cartella dei dati.
 class Reminders extends ChangeNotifier {
   Reminders({
     this.file,
-    this.lead = const Duration(minutes: 2),
+    this._lead = const Duration(minutes: 2),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now {
     _schedule();
@@ -75,10 +119,24 @@ class Reminders extends ChangeNotifier {
     try {
       if (await file.exists()) {
         final data = jsonDecode(await file.readAsString());
-        if (data is List) {
-          for (final item in data) {
-            if (Reminder.fromJson(item) case final x?) r._items[x.id] = x;
+        // Prima versione: solo l'elenco dei promemoria.
+        final items = switch (data) {
+          final List<Object?> l => l,
+          {'reminders': final List<Object?> l} => l,
+          _ => const <Object?>[],
+        };
+        for (final item in items) {
+          if (Reminder.fromJson(item) case final x?) r._items[x.id] = x;
+        }
+        if (data case {'series': final List<Object?> l}) {
+          for (final item in l) {
+            if (ReminderSeries.fromJson(item) case final x?) {
+              r._series[x.id] = x;
+            }
           }
+        }
+        if (data case {'skipped': final List<Object?> l}) {
+          r._skipped.addAll(l.whereType<String>());
         }
       }
     } on Object {
@@ -91,8 +149,20 @@ class Reminders extends ChangeNotifier {
 
   final File? file;
 
-  /// Anticipo dell'avviso.
-  final Duration lead;
+  /// Anticipo dell'avviso (Impostazioni › Promemoria).
+  Duration get lead => _lead;
+  Duration _lead;
+  set lead(Duration v) {
+    if (v == _lead || v.isNegative) return;
+    _lead = v;
+    _schedule();
+    notifyListeners();
+  }
+
+  final _series = <String, ReminderSeries>{};
+
+  /// Puntate di una serie tolte o ignorate: la guida non le rimette.
+  final _skipped = <String>{};
   final DateTime Function() _now;
   final _items = <String, Reminder>{};
   final _due = <Reminder>[];
@@ -143,8 +213,63 @@ class Reminders extends ChangeNotifier {
 
   void remove(Reminder r) {
     if (_items.remove(r.id) == null) return;
+    if (_series.values.any((x) => x.matches(r.channelKey, r.title))) {
+      _skipped.add(r.id);
+    }
     _due.removeWhere((d) => d.id == r.id);
     _changed();
+  }
+
+  /// Promemoria ricorrenti, per canale e titolo.
+  List<ReminderSeries> get series =>
+      _series.values.toList()..sort((a, b) => a.title.compareTo(b.title));
+
+  bool hasSeries(String channelKey, String title) => _series.containsKey(
+    ReminderSeries(channelKey: channelKey, channelName: '', title: title).id,
+  );
+
+  void addSeries(ReminderSeries s) {
+    if (_series.containsKey(s.id)) return;
+    _series[s.id] = s;
+    _changed();
+  }
+
+  /// Toglie la serie e le sue puntate future già in elenco.
+  void removeSeries(ReminderSeries s) {
+    if (_series.remove(s.id) == null) return;
+    final ids = {
+      for (final r in _items.values)
+        if (s.matches(r.channelKey, r.title)) r.id,
+    };
+    _items.removeWhere((id, _) => ids.contains(id));
+    _due.removeWhere((d) => ids.contains(d.id));
+    _skipped.removeWhere((id) => id.startsWith('${s.channelKey}@'));
+    _changed();
+  }
+
+  /// Aggiunge le puntate di [s] trovate tra i [programmes] del suo canale
+  /// (quelle future, non già presenti e non tolte dall'utente).
+  void fillSeries(
+    ReminderSeries s,
+    Iterable<({String title, DateTime start, DateTime? stop})> programmes,
+  ) {
+    if (!_series.containsKey(s.id)) return;
+    final now = _now().toUtc();
+    var added = false;
+    for (final p in programmes) {
+      if (!s.matches(s.channelKey, p.title) || !p.start.isAfter(now)) continue;
+      final r = Reminder(
+        channelKey: s.channelKey,
+        channelName: s.channelName,
+        title: p.title,
+        start: p.start.toUtc(),
+        stop: p.stop?.toUtc(),
+      );
+      if (_items.containsKey(r.id) || _skipped.contains(r.id)) continue;
+      _items[r.id] = r;
+      added = true;
+    }
+    if (added) _changed();
   }
 
   /// L'avviso è stato visto (Guarda o Ignora): sparisce.
@@ -177,6 +302,10 @@ class Reminders extends ChangeNotifier {
   void _prune() {
     final limit = _now().toUtc().subtract(const Duration(minutes: 30));
     _items.removeWhere((_, r) => r.start.isBefore(limit));
+    _skipped.removeWhere((id) {
+      final at = DateTime.tryParse(id.substring(id.lastIndexOf('@') + 1));
+      return at == null || at.isBefore(limit);
+    });
     _due.removeWhere((r) => !_items.containsKey(r.id));
   }
 
@@ -225,8 +354,12 @@ class Reminders extends ChangeNotifier {
       await f.parent.create(recursive: true);
       final tmp = File('${f.path}.tmp');
       await tmp.writeAsString(
-        const JsonEncoder.withIndent('  ')
-            .convert([for (final r in upcoming) r.toJson()]),
+        const JsonEncoder.withIndent('  ').convert({
+          'reminders': [for (final r in upcoming) r.toJson()],
+          if (_series.isNotEmpty)
+            'series': [for (final x in series) x.toJson()],
+          if (_skipped.isNotEmpty) 'skipped': _skipped.toList()..sort(),
+        }),
         flush: true,
       );
       await tmp.rename(f.path);
