@@ -360,8 +360,7 @@ class _HomePageState extends State<HomePage> {
       const SingleActivator(LogicalKeyboardKey.colorF2Yellow): _lastChannel,
       const SingleActivator(LogicalKeyboardKey.colorF3Blue): () =>
           showShortcutsHelp(context),
-      const SingleActivator(LogicalKeyboardKey.info): () =>
-          showShortcutsHelp(context),
+      const SingleActivator(LogicalKeyboardKey.info): player.showInfo,
       const SingleActivator(LogicalKeyboardKey.lastNumberRedial): _lastChannel,
       const _UnlessTyping(SingleActivator(LogicalKeyboardKey.backspace)):
           _lastChannel,
@@ -588,7 +587,8 @@ Future<void> showShortcutsHelp(BuildContext context) => showDialog<void>(
       ('⏯ / ⏹', 'Ferma, o riprendi l\'ultimo canale'),
       ('Rosso', 'Canale in visione nei/fuori dai preferiti'),
       ('Verde / Guida', 'Guida a griglia'),
-      ('Blu / Info', 'Questo elenco'),
+      ('Blu', 'Questo elenco'),
+      ('Info', 'Mostra la barra informazioni del canale'),
       ('F, F11, doppio clic', 'Schermo intero'),
       ('Esc / Indietro', 'Esci dallo schermo intero'),
       ('G', 'Guida a griglia'),

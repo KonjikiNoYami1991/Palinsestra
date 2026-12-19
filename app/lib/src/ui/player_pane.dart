@@ -37,9 +37,20 @@ class PlayerPane extends StatefulWidget {
 class _PlayerPaneState extends State<PlayerPane> {
   Timer? _clock;
 
+  // Barra e pulsanti sopra il video: visibili dopo un cambio di canale, un
+  // movimento del mouse, un tocco o il tasto Info; poi si nascondono.
+  bool _shown = true;
+  bool _hovering = false;
+  Timer? _hide;
+  String? _channelKey;
+
   @override
   void initState() {
     super.initState();
+    widget.playback.addListener(_onPlayback);
+    widget.playback.infoRequests.addListener(_poke);
+    _channelKey = widget.playback.channel?.key.value;
+    _poke();
     // Il programma in onda cambia anche senza eventi: si ridisegna ogni 30 s.
     _clock = Timer.periodic(
       const Duration(seconds: 30),
@@ -50,56 +61,128 @@ class _PlayerPaneState extends State<PlayerPane> {
   @override
   void dispose() {
     _clock?.cancel();
+    _hide?.cancel();
+    widget.playback.removeListener(_onPlayback);
+    widget.playback.infoRequests.removeListener(_poke);
     super.dispose();
   }
+
+  void _onPlayback() {
+    final key = widget.playback.channel?.key.value;
+    if (key != _channelKey) {
+      _channelKey = key;
+      _poke();
+    }
+  }
+
+  void _poke() {
+    _hide?.cancel();
+    if (!_shown && mounted) setState(() => _shown = true);
+    final after = widget.playback.infoBarTimeout;
+    if (after != null) {
+      _hide = Timer(after, () {
+        if (mounted) setState(() => _shown = false);
+      });
+    }
+  }
+
+  void _toggleOverlay() {
+    if (_overlayVisible) {
+      _hide?.cancel();
+      setState(() => _shown = false);
+    } else {
+      _poke();
+    }
+  }
+
+  /// Sempre visibili mentre il canale apre o è in errore, col puntatore
+  /// sopra, e per chi usa un lettore di schermo (niente controlli che
+  /// spariscono sotto le dita).
+  bool get _overlayVisible =>
+      _shown ||
+      _hovering ||
+      widget.playback.state != PlaybackState.playing ||
+      (MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
+
+  Widget _overlay(Widget child) => AnimatedOpacity(
+    opacity: _overlayVisible ? 1 : 0,
+    duration: const Duration(milliseconds: 200),
+    child: IgnorePointer(ignoring: !_overlayVisible, child: child),
+  );
 
   @override
   Widget build(BuildContext context) {
     final p = widget.playback;
-    return ColoredBox(
-      color: Colors.black,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          GestureDetector(
-            onDoubleTap: widget.onToggleFullscreen,
-            child: p.channel == null
-                ? const Center(
-                    child: Text(
-                      'Scegli un canale',
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                  )
-                : widget.video(context),
-          ),
-          if (p.state == PlaybackState.opening)
-            const Center(child: CircularProgressIndicator()),
-          if (p.channel != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _InfoBar(library: widget.library, playback: p),
-            ),
-          if (p.channel != null)
-            Positioned(top: 4, left: 4, child: _StatsOverlay(playback: p)),
-          Positioned(
-            top: 4,
-            right: 4,
-            // Fondo scuro: il pulsante resta leggibile su qualsiasi video.
-            child: IconButton(
-              tooltip: widget.fullscreen
-                  ? 'Esci dallo schermo intero (Esc)'
-                  : 'Schermo intero (F)',
-              color: Colors.white,
-              style: IconButton.styleFrom(backgroundColor: Colors.black54),
-              onPressed: widget.onToggleFullscreen,
-              icon: Icon(
-                widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+    final visible = _overlayVisible;
+    return MouseRegion(
+      // Mouse fermo sul video: spariscono anche il puntatore e i controlli.
+      cursor: visible ? MouseCursor.defer : SystemMouseCursors.none,
+      onHover: (_) => _poke(),
+      child: ColoredBox(
+        color: Colors.black,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Semantics(
+              label: p.channel == null
+                  ? null
+                  : 'Video: tocca per mostrare o nascondere i controlli',
+              child: GestureDetector(
+                onTap: _toggleOverlay,
+                onDoubleTap: widget.onToggleFullscreen,
+                child: p.channel == null
+                    ? const Center(
+                        child: Text(
+                          'Scegli un canale',
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                      )
+                    : widget.video(context),
               ),
             ),
-          ),
-        ],
+            if (p.state == PlaybackState.opening)
+              const Center(child: CircularProgressIndicator()),
+            if (p.channel != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: MouseRegion(
+                  onEnter: (_) => setState(() => _hovering = true),
+                  onExit: (_) => setState(() => _hovering = false),
+                  child: _overlay(
+                    _InfoBar(library: widget.library, playback: p),
+                  ),
+                ),
+              ),
+            if (p.channel != null)
+              Positioned(
+                top: 4,
+                left: 4,
+                child: _overlay(_StatsOverlay(playback: p)),
+              ),
+            Positioned(
+              top: 4,
+              right: 4,
+              // Fondo scuro: il pulsante resta leggibile su qualsiasi video.
+              child: _overlay(
+                IconButton(
+                  tooltip: widget.fullscreen
+                      ? 'Esci dallo schermo intero (Esc)'
+                      : 'Schermo intero (F)',
+                  color: Colors.white,
+                  style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                  onPressed: widget.onToggleFullscreen,
+                  icon: Icon(
+                    widget.fullscreen
+                        ? Icons.fullscreen_exit
+                        : Icons.fullscreen,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

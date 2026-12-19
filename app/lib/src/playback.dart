@@ -95,6 +95,15 @@ class PlaybackController extends ChangeNotifier {
   /// Riquadro delle statistiche del flusso acceso o spento (tasto `I`).
   final showStats = ValueNotifier<bool>(false);
 
+  /// Per quanto resta visibile la barra informazioni dopo un cambio di
+  /// canale o un movimento del mouse (`null` = sempre visibile).
+  Duration? infoBarTimeout = const Duration(seconds: 5);
+
+  /// Richieste di mostrare la barra informazioni (tasto Info).
+  final infoRequests = ValueNotifier<int>(0);
+
+  void showInfo() => infoRequests.value++;
+
   /// Adattamento dell'immagine (tasto `R` per passare al successivo).
   final aspect = ValueNotifier<VideoAspect>(VideoAspect.auto);
 
@@ -267,6 +276,7 @@ class PlaybackController extends ChangeNotifier {
     sleepTimer.dispose();
     showStats.dispose();
     aspect.dispose();
+    infoRequests.dispose();
     for (final s in _subs) {
       s.cancel();
     }

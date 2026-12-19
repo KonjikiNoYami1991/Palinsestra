@@ -402,7 +402,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       si sfoglia la guida o la lista canali
 - [ ] **Barra info al cambio canale**: rettangolo semitrasparente in basso con numero e nome canale, logo,
       programma in corso (titolo, orario, barra di avanzamento), programma successivo, qualità/audio/sottotitoli
-- [ ] La barra sparisce da sola dopo pochi secondi (tempo configurabile); tasto Info per richiamarla ed espanderla
+- [x] La barra sparisce da sola dopo pochi secondi (3/5/10 s o sempre visibile); tasto Info o tocco per richiamarla
 - [ ] Anteprima del canale selezionato nella lista prima di confermare lo zapping (opzionale)
 
 ## Registrazioni automatiche dalla guida (equivalente dell'AutoTimer di enigma2, richiesta utente)
@@ -465,7 +465,7 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 ## Controlli desktop: mouse, trackpad, telecomando PC
 - [ ] Mouse: clic per selezionare, doppio clic schermo intero, rotella per volume (o zapping, configurabile),
       tasto centrale = muto, clic destro = menù contestuale (preferiti, registra, info, qualità, varianti)
-- [ ] Puntatore e overlay che si nascondono da soli quando il mouse è fermo; overlay che compaiono al passaggio
+- [x] Puntatore e overlay che si nascondono da soli quando il mouse è fermo; overlay che compaiono al passaggio
 - [ ] Trackpad: scorrimento a due dita nella guida EPG (orizzontale = tempo, verticale = canali),
       pizzico per zoom/riempimento del video, gesti a due dita per lo zapping (configurabili)
 - [ ] Trascinamento: playlist nella finestra, canali nei preferiti e nell'ordine personalizzato

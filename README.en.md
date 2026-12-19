@@ -68,6 +68,8 @@ recordings and an optional homelab server.
 - **Audio, subtitles and picture** (button or the T key): audio and subtitle track choice, preferred
   languages in the settings, automatic, 16:9, 4:3, fill or stretch picture (R key); deinterlacing and
   levelled volume between programmes and ads
+- **Unobtrusive info bar**: it fades out after a few seconds together with the pointer and comes back with the
+  mouse, a tap or the Info key (always visible with a screen reader)
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*
 
