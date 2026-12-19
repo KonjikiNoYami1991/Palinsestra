@@ -164,6 +164,44 @@ void main() {
     expect(find.widgetWithText(AppBar, 'B'), findsOneWidget);
   });
 
+  testWidgets('telefono: figlia da approvare, scheda Famiglia', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final lib = await setUpLibrary(tester);
+    final a = lib.sources.first;
+    await tester.runAsync(
+      () => lib.createDerived(
+        name: 'Scelta',
+        parents: [ParentLink(a.id, newChannels: NewChannels.review)],
+      ),
+    );
+    final n = lib.family.values.single.pending.length;
+    expect(n, greaterThan(0));
+
+    await tester.pumpWidget(
+      MaterialApp(home: PlaylistManagerPage(library: lib)),
+    );
+    await settle(tester);
+    // La figlia compare rientrata sotto la sua madre.
+    expect(find.text('Scelta'), findsOneWidget);
+    await tester.tap(find.text('Scelta'));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Famiglia'));
+    await tester.tap(find.text('Famiglia'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await settle(tester);
+    expect(find.text('Da approvare ($n)'), findsOneWidget);
+    expect(find.text('Approva il gruppo'), findsWidgets);
+    await tester.tap(find.byKey(const Key('pending-all-approve')));
+    await settle(tester);
+    expect(lib.family.values.single.pending, isEmpty);
+    expect(lib.family.values.single.entries, n);
+    expect(find.textContaining('Da approvare'), findsNothing);
+  });
+
   test('albero delle famiglie: figlie rientrate sotto ogni madre', () {
     PlaylistSource src(String id, [SourceKind k = SourceKind.file]) =>
         PlaylistSource(id: id, name: id.toUpperCase(), kind: k, location: '');

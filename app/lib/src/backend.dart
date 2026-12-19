@@ -449,16 +449,27 @@ final class Backend {
     return w.refreshDue();
   });
 
-  /// Approva o scarta la voce in attesa numero [index] di una figlia.
+  /// Approva o scarta le voci in attesa con indice in [indexes].
   Future<LibraryUpdate> resolvePending(
     String id,
-    int index, {
+    Set<int> indexes, {
     required bool approve,
   }) => _update((w) {
     final lib = w.services.library;
     final st = lib.derivedState(id);
-    if (st != null && index < st.pending.length) {
-      st.resolvePending(st.pending[index], approve: approve);
+    if (st != null) {
+      st.resolvePendingAt(indexes, approve: approve);
+      lib.saveDerivedState(st);
+    }
+    return w.refreshDue();
+  });
+
+  /// Conflitti della voce [index] risolti col valore della madre.
+  Future<LibraryUpdate> takeParentValues(String id, int index) => _update((w) {
+    final lib = w.services.library;
+    final st = lib.derivedState(id);
+    if (st != null && index < st.origins.length) {
+      st.takeParentValues(index);
       lib.saveDerivedState(st);
     }
     return w.refreshDue();

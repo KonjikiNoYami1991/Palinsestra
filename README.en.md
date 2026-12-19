@@ -27,7 +27,8 @@ recordings and an optional homelab server.
   - playlists kept separate by default, priority buttons, "sister" lists and comparison
   - **child playlists**: logical copies of one or more playlists to mix as you like, without touching the
     originals (you can always go back to them); they follow their parents field by field while keeping your
-    edits, or stay frozen; new channels are added, ignored or wait for your approval; the manager shows them
+    edits, or stay frozen; new channels are added, ignored or wait for your approval (one by one, by group or
+    all at once); in a conflict your edit wins, but you can take the parent's value; the manager shows them
     as a tree under each parent, and when you delete a parent you choose which channels leave its children
   - **automatic rules** (hide, rename, move) re-applied at every refresh, copyable between playlists
   - **history**: what changed at each refresh and earlier versions of your choices, ready to restore

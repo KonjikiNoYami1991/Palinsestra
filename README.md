@@ -27,7 +27,8 @@ registrazioni e un server facoltativo per l'homelab.
   - playlist separate di default, priorità con i pulsanti, liste "sorelle" e confronto
   - **playlist figlie**: copie logiche di una o più playlist da mischiare a piacere, senza toccare gli
     originali (puoi sempre tornare a loro); seguono le madri campo per campo tenendo le tue modifiche, oppure
-    restano ferme; i canali nuovi entrano, si ignorano o aspettano la tua approvazione; il gestore le mostra
+    restano ferme; i canali nuovi entrano, si ignorano o aspettano la tua approvazione (uno per uno, a
+    gruppi o tutti insieme); nei conflitti vale la tua modifica, ma puoi prendere quella della madre; il gestore le mostra
     ad albero sotto ogni madre, e se elimini una madre scegli quali canali togliere dalle figlie
   - **regole automatiche** (nascondi, rinomina, sposta) riapplicate a ogni aggiornamento, copiabili tra playlist
   - **cronologia**: cosa è cambiato a ogni aggiornamento e versioni precedenti delle tue scelte, da ripristinare
