@@ -91,6 +91,10 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       byte per byte anche per le sorgenti da link (per i file c'è già, in `controllers_test`)
 - [ ] Pulizia doppioni: "tieni come variante" (unione confermata tra gruppi/sorgenti) dopo la separazione
       per sorgente; ricerca nell'albero dell'anteprima per playlist molto grandi
+- [ ] **Gestore delle playlist** (richiesta utente: "furbo e ricco di funzioni da essere impressionante"):
+      pagina dedicata che riunisce ordine e priorità delle sorgenti, stato e aggiornamenti, scelta di gruppi
+      e canali, doppioni, unione per sorgente e voci nascoste. Prima di scrivere codice: proporre all'utente
+      un piano con l'elenco delle funzioni e farle scegliere
 - [ ] Mostrare nell'elenco playlist le sorgenti "in attesa di scelta" (oggi si annulla e si toglie)
 
 ## Lista canali "furba" (albero)
