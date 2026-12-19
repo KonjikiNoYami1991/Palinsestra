@@ -61,6 +61,12 @@ class NameNormalizer {
     return tokens.expand((t) => t.split(_letterDigit)).join(' ');
   }
 
+  /// Parole del nome, in minuscolo e senza decorazioni (`RAI 1 ᴴᴰ` →
+  /// `rai`, `1`, `hd`): per riconoscere i marcatori di qualità.
+  List<String> words(String name) => [
+    for (final t in _tokens.allMatches(_fold(name))) t[0]!,
+  ];
+
   /// Chiave di un segmento di gruppo: minuscole e spazi compattati.
   String groupKey(String segment) =>
       _fold(segment).trim().replaceAll(RegExp(r'\s+'), ' ');
