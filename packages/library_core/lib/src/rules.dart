@@ -4,6 +4,7 @@
 import 'filter.dart';
 import 'model.dart';
 import 'normalize.dart';
+import 'source_rules.dart';
 
 /// Regole dell'utente che correggono la costruzione automatica dell'albero.
 class LibraryRules {
@@ -17,6 +18,7 @@ class LibraryRules {
     this.customOrders = const {},
     this.sourceFilters = const {},
     this.mergedSources = const [],
+    this.sourceRules = const {},
   });
 
   /// Separatori che creano la gerarchia dei gruppi.
@@ -46,6 +48,10 @@ class LibraryRules {
   /// fusi, canali uguali come varianti). Le altre restano separate: ognuna
   /// con i suoi gruppi e canali. Mai unione automatica.
   final List<Set<String>> mergedSources;
+
+  /// Regole automatiche per sorgente (nascondi, rinomina, sposta),
+  /// applicate dopo il filtro d'importazione, in ordine.
+  final Map<String, List<SourceRule>> sourceRules;
 
   /// Id dell'unità a cui appartiene la sorgente: `m<n>` se unita ad altre,
   /// altrimenti il suo stesso id.

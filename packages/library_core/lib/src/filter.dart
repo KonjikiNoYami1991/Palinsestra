@@ -86,6 +86,33 @@ class SourceFilter {
     newGroups: newGroups ?? this.newGroups,
   );
 
+  /// Forma JSON (cronologia delle scelte, esportazione).
+  Map<String, Object?> toJson() => {
+    'excludedGroups': excludedGroups.toList(),
+    'excludedVariants': [
+      for (final v in excludedVariants) [v.title, v.ordinal],
+    ],
+    'knownGroups': knownGroups.toList(),
+    'newGroups': newGroups.name,
+  };
+
+  /// Da [toJson]; le voci appartengono alla sorgente [sourceId].
+  factory SourceFilter.fromJson(String sourceId, Map<String, Object?> j) =>
+      SourceFilter(
+        excludedGroups: {
+          ...(j['excludedGroups'] as List? ?? []).cast<String>(),
+        },
+        excludedVariants: {
+          for (final v
+              in (j['excludedVariants'] as List? ?? []).cast<List<Object?>>())
+            VariantKey(sourceId, v[0] as String, v[1] as int),
+        },
+        knownGroups: {...(j['knownGroups'] as List? ?? []).cast<String>()},
+        newGroups:
+            NewGroupPolicy.values.asNameMap()[j['newGroups']] ??
+            NewGroupPolicy.include,
+      );
+
   @override
   bool operator ==(Object other) =>
       other is SourceFilter &&
