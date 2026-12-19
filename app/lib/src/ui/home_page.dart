@@ -23,6 +23,7 @@ import 'playlist_manager.dart';
 import 'parental_dialog.dart';
 import 'profile_menu.dart';
 import 'settings_dialog.dart';
+import 'screenshot.dart';
 import 'sources_dialog.dart';
 import 'tracks_dialog.dart';
 
@@ -353,6 +354,7 @@ class _HomePageState extends State<HomePage> {
     AppAction.volumeUp => () => player.changeVolume(5),
     AppAction.volumeDown => () => player.changeVolume(-5),
     AppAction.info => player.showInfo,
+    AppAction.screenshot => () => takeScreenshot(context, player),
     AppAction.help => () => showShortcutsHelp(context, widget.settings),
   };
 

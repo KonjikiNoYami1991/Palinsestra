@@ -357,7 +357,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [~] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando.
       Fatti ultimo canale (Backspace, giallo) e numeri; manca il precaricamento
 - [x] Scorciatoie da tastiera e telecomando configurabili
-- [ ] Screenshot del video
+- [x] Screenshot del video (tasto S o pulsante sul video): PNG nella cartella Immagini, percorso mostrato
 - [ ] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`)
 - [ ] **Contenuti protetti da DRM, solo in modo legittimo** (richiesta utente: "non per aggirare"): riprodurli
       quando il servizio fornisce una licenza valida, con i componenti ufficiali previsti (es. Widevine tramite il

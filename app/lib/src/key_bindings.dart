@@ -21,6 +21,7 @@ enum AppAction {
   volumeUp('Volume su'),
   volumeDown('Volume giù'),
   info('Barra informazioni del canale'),
+  screenshot('Salva il fotogramma come immagine'),
   help('Elenco delle scorciatoie');
 
   const AppAction(this.label);
@@ -77,6 +78,7 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
     LogicalKeyboardKey.audioVolumeDown,
   ],
   AppAction.info: [LogicalKeyboardKey.info],
+  AppAction.screenshot: [LogicalKeyboardKey.keyS],
   AppAction.help: [LogicalKeyboardKey.colorF3Blue],
 };
 

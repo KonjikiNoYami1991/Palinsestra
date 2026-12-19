@@ -58,6 +58,10 @@ class FakeEngine implements PlaybackEngine {
   bool hardwareDecoding = true;
   List<MediaTrack> trackList = const [];
   bool deinterlace = false;
+  Uint8List? frame = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+
+  @override
+  Future<Uint8List?> screenshot() async => frame;
   bool volumeNormalization = false;
 
   @override

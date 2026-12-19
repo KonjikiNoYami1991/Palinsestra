@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:typed_data';
+
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -53,6 +55,9 @@ final class MediaKitEngine implements PlaybackEngine {
     final native = player.platform;
     if (native is NativePlayer) await native.setProperty(name, value);
   }
+
+  @override
+  Future<Uint8List?> screenshot() => player.screenshot(format: 'image/png');
 
   @override
   Future<void> setDeinterlace(bool enabled) =>
