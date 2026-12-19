@@ -77,7 +77,12 @@ class PlaybackController extends ChangeNotifier {
   String? _message;
   double _volume = 100;
 
+  ChannelNode? _previous;
+
   ChannelNode? get channel => _channel;
+
+  /// Canale guardato prima di quello attuale ("ultimo canale").
+  ChannelNode? get previous => _previous;
   ChannelVariant? get variant => _variant;
   PlaybackState get state => _state;
 
@@ -106,6 +111,7 @@ class PlaybackController extends ChangeNotifier {
       if (!await check(channel)) return;
     }
     _cancelRetry();
+    if (_channel case final old? when old.key != channel.key) _previous = old;
     _channel = channel;
     _tried.clear();
     _message = null;
@@ -127,6 +133,8 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> stop() async {
     _cancelRetry();
+    // Così ⏯ e "ultimo canale" riprendono proprio quello fermato.
+    if (_channel case final c?) _previous = c;
     _failures = 0;
     _failoverAt = null;
     await engine.stop();
