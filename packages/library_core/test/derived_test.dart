@@ -100,6 +100,33 @@ void main() {
       expect(s.pending.map((p) => p.title), ['Due']);
     });
 
+    test('approvazione per gruppo e conflitti risolti con la madre', () {
+      final s = DerivedState.empty('c', [
+        const ParentLink('a', newChannels: NewChannels.review),
+        const ParentLink('b'),
+      ]);
+      syncDerived(s, {'a': doc(a1), 'b': doc(b1)});
+      expect(s.summary().pending.map((p) => p.group), ['News', 'News']);
+      s.resolvePendingAt({0, 1}, approve: true);
+      // Le voci approvate vanno accanto a quelle della stessa madre.
+      expect(titles(s), ['Tre', 'Uno', 'Due']);
+      s.resolvePendingAt({0}, approve: true); // niente più in attesa
+      expect(titles(s), hasLength(3));
+
+      s.document.entries[1]
+        ..group = 'Mio'
+        ..setAttribute('tvg-id', 'mio');
+      final a2 = a1.replaceAll('"News",Uno', '"Notizie",Uno');
+      syncDerived(s, {'a': doc(a2), 'b': doc(b1)});
+      final c = s.summary().conflicts.single;
+      expect((c.index, c.title), (1, 'Uno'));
+      expect(c.fields, ['gruppo']);
+      s.takeParentValues(1);
+      expect(s.document.entries[1].group, 'Notizie');
+      expect(s.document.entries[1].tvgId, 'mio'); // il resto resta tuo
+      expect(s.summary().conflicts, isEmpty);
+    });
+
     test('una voce tolta dalla figlia non torna come nuova', () {
       final s = DerivedState.empty('c', [const ParentLink('a')]);
       syncDerived(s, {'a': doc(a1)});

@@ -90,10 +90,11 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Fatto: motore `derived.dart` (fusione a tre vie, voci ritrovate per titolo o indirizzo, sparite segnate,
       madre non caricata mai = sparita), pianificatore (madri caricate anche se spente per le figlie accese,
       "Aggiorna dalle madri ora"), guide EPG delle madri senza doppioni, scheda Famiglia, dialoghi
-- [ ] Rimasugli della Fase 1: alla creazione la scelta di gruppi/canali si fa per ora con "Da approvare"
-      (la scelta diretta arriva con l'editor); togliere il vecchio codice delle unioni (`source_merge`,
-      `mergedSources` in archivio, regole e builder); risolvere un conflitto scegliendo il valore della madre;
-      prove a mano su telefono e TV
+- [x] Rimasugli della Fase 1: scelta dei canali alla creazione con "Scegli tu (da approvare)" e approvazione
+      per gruppo o tutti insieme; tolto il vecchio codice delle unioni (tabella `source_merge` eliminata in
+      v10, archivio, regole, costruttore); conflitto risolto col valore della madre ("Usa la madre", solo i
+      campi contesi); scheda Famiglia provata anche a larghezza di telefono (test)
+- [ ] Prove a mano della Fase 1 su telefono e TV col telecomando (nessun dispositivo qui)
 - [ ] **Fase 2, editor:** tabella canali (ricerca, filtri), pannello di modifica, aggiungi/duplica/elimina/
       sposta su-giù (niente trascinamento obbligatorio), annulla/ripeti illimitati, vista dei conflitti con le
       madri; anche su mobile e TV

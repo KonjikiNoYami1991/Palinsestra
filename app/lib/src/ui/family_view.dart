@@ -230,16 +230,52 @@ class _PolicyPicker extends StatelessWidget {
   final ValueChanged<NewChannels> onChanged;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => DropdownButtonFormField<NewChannels>(
+    initialValue: value,
+    isExpanded: true,
+    decoration: const InputDecoration(labelText: 'Canali nuovi'),
+    items: [
+      for (final p in NewChannels.values)
+        DropdownMenuItem(
+          value: p,
+          child: Text(p.label, overflow: TextOverflow.ellipsis),
+        ),
+    ],
+    onChanged: (v) => v == null ? null : onChanged(v),
+  );
+}
+
+/// Coppia di pulsanti "approva / ignora" per più voci insieme.
+class _BulkButtons extends StatelessWidget {
+  const _BulkButtons({
+    required this.keyPrefix,
+    required this.approveLabel,
+    required this.ignoreLabel,
+    required this.onApprove,
+    required this.onIgnore,
+  });
+
+  final String keyPrefix;
+  final String approveLabel;
+  final String ignoreLabel;
+  final VoidCallback onApprove;
+  final VoidCallback onIgnore;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
     children: [
-      const Flexible(child: Text('Canali nuovi: ')),
-      DropdownButton<NewChannels>(
-        value: value,
-        items: [
-          for (final p in NewChannels.values)
-            DropdownMenuItem(value: p, child: Text(p.label)),
-        ],
-        onChanged: (v) => v == null ? null : onChanged(v),
+      TextButton.icon(
+        key: Key('$keyPrefix-approve'),
+        onPressed: onApprove,
+        icon: const Icon(Icons.done_all),
+        label: Text(approveLabel),
+      ),
+      TextButton.icon(
+        key: Key('$keyPrefix-ignore'),
+        onPressed: onIgnore,
+        icon: const Icon(Icons.remove_done),
+        label: Text(ignoreLabel),
       ),
     ],
   );
@@ -445,10 +481,10 @@ class FamilyView extends StatelessWidget {
       ListTile(
         leading: const Icon(Icons.north_west),
         title: Text(names[p.parentId] ?? p.parentId),
-        subtitle: Text('${info.fromParent[p.parentId] ?? 0} canali da qui'),
-        trailing: Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text('${info.fromParent[p.parentId] ?? 0} canali da qui'),
             _PolicyPicker(
               key: Key('policy-${p.parentId}'),
               value: p.newChannels,
@@ -462,19 +498,19 @@ class FamilyView extends StatelessWidget {
                 ],
               ),
             ),
-            IconButton(
-              key: Key('detach-${p.parentId}'),
-              tooltip: 'Stacca questa madre (i suoi canali restano, autonomi)',
-              icon: const Icon(Icons.link_off),
-              onPressed: () => library.updateDerived(
-                source.id,
-                parents: [
-                  for (final x in info.parents)
-                    if (x.parentId != p.parentId) x,
-                ],
-              ),
-            ),
           ],
+        ),
+        trailing: IconButton(
+          key: Key('detach-${p.parentId}'),
+          tooltip: 'Stacca questa madre (i suoi canali restano, autonomi)',
+          icon: const Icon(Icons.link_off),
+          onPressed: () => library.updateDerived(
+            source.id,
+            parents: [
+              for (final x in info.parents)
+                if (x.parentId != p.parentId) x,
+            ],
+          ),
         ),
       ),
     Wrap(
@@ -518,29 +554,63 @@ class FamilyView extends StatelessWidget {
         'Da approvare (${info.pending.length})',
         style: theme.textTheme.titleMedium,
       ),
-      for (final (i, p) in info.pending.indexed)
-        ListTile(
-          title: Text(p.title),
-          subtitle: Text('da ${names[p.parentId] ?? p.parentId}'),
-          trailing: Wrap(
-            children: [
-              IconButton(
-                key: Key('approve-$i'),
-                tooltip: 'Aggiungi alla figlia',
-                icon: const Icon(Icons.check),
-                onPressed: () =>
-                    library.resolvePending(source.id, i, approve: true),
-              ),
-              IconButton(
-                key: Key('ignore-$i'),
-                tooltip: 'Ignora',
-                icon: const Icon(Icons.close),
-                onPressed: () =>
-                    library.resolvePending(source.id, i, approve: false),
-              ),
-            ],
+      const Text('Scegli tu quali canali entrano: uno per uno o a gruppi.'),
+      _BulkButtons(
+        keyPrefix: 'pending-all',
+        approveLabel: 'Approva tutti',
+        ignoreLabel: 'Ignora tutti',
+        onApprove: () => library.resolvePending(source.id, {
+          for (var i = 0; i < info.pending.length; i++) i,
+        }, approve: true),
+        onIgnore: () => library.resolvePending(source.id, {
+          for (var i = 0; i < info.pending.length; i++) i,
+        }, approve: false),
+      ),
+      for (final MapEntry(key: group, value: items) in _byGroup(
+        info.pending,
+      ).entries) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            '${group ?? 'Senza gruppo'} (${items.length})',
+            style: theme.textTheme.titleSmall,
           ),
         ),
+        _BulkButtons(
+          keyPrefix: 'pending-group-${group ?? ''}',
+          approveLabel: 'Approva il gruppo',
+          ignoreLabel: 'Ignora il gruppo',
+          onApprove: () => library.resolvePending(source.id, {
+            for (final (i, _) in items) i,
+          }, approve: true),
+          onIgnore: () => library.resolvePending(source.id, {
+            for (final (i, _) in items) i,
+          }, approve: false),
+        ),
+        for (final (i, p) in items)
+          ListTile(
+            title: Text(p.title),
+            subtitle: Text('da ${names[p.parentId] ?? p.parentId}'),
+            trailing: Wrap(
+              children: [
+                IconButton(
+                  key: Key('approve-$i'),
+                  tooltip: 'Aggiungi "${p.title}" alla figlia',
+                  icon: const Icon(Icons.check),
+                  onPressed: () =>
+                      library.resolvePending(source.id, {i}, approve: true),
+                ),
+                IconButton(
+                  key: Key('ignore-$i'),
+                  tooltip: 'Ignora "${p.title}"',
+                  icon: const Icon(Icons.close),
+                  onPressed: () =>
+                      library.resolvePending(source.id, {i}, approve: false),
+                ),
+              ],
+            ),
+          ),
+      ],
     ],
     if (info.missing.isNotEmpty) ...[
       const SizedBox(height: 16),
@@ -562,17 +632,41 @@ class FamilyView extends StatelessWidget {
         'Modificati da te e dalla madre (${info.conflicts.length})',
         style: theme.textTheme.titleMedium,
       ),
-      const Text('Vale la tua modifica.'),
+      const Text(
+        'Per ora vale la tua modifica; puoi prendere quella della madre.',
+      ),
       for (final c in info.conflicts)
         ListTile(
           dense: true,
           leading: const Icon(Icons.call_merge),
           title: Text(c.title),
           subtitle: Text(c.fields.join(', ')),
+          trailing: TextButton(
+            key: Key('take-parent-${c.index}'),
+            onPressed: () => library.takeParentValues(source.id, c.index),
+            child: const Text('Usa la madre'),
+          ),
         ),
     ],
     const Divider(height: 32),
   ];
+
+  /// Voci in attesa per gruppo (con il loro indice), nell'ordine.
+  static Map<
+    String?,
+    List<(int, ({String parentId, String title, String? group}))>
+  >
+  _byGroup(List<({String parentId, String title, String? group})> pending) {
+    final out =
+        <
+          String?,
+          List<(int, ({String parentId, String title, String? group}))>
+        >{};
+    for (final (i, p) in pending.indexed) {
+      out.putIfAbsent(p.group, () => []).add((i, p));
+    }
+    return out;
+  }
 
   Future<void> _addParent(BuildContext context, DerivedSummary info) async {
     final candidates = <PlaylistSource>[];

@@ -265,12 +265,19 @@ class LibraryController extends ChangeNotifier {
     await loadFamily();
   }
 
+  /// Approva o scarta le voci in attesa con indice in [indexes].
   Future<void> resolvePending(
     String id,
-    int index, {
+    Set<int> indexes, {
     required bool approve,
   }) async {
-    _apply(await backend.resolvePending(id, index, approve: approve));
+    _apply(await backend.resolvePending(id, indexes, approve: approve));
+    await loadFamily();
+  }
+
+  /// Risolve i conflitti di una voce col valore della madre.
+  Future<void> takeParentValues(String id, int index) async {
+    _apply(await backend.takeParentValues(id, index));
     await loadFamily();
   }
 

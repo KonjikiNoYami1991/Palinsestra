@@ -21,7 +21,7 @@ enum NewChannels {
   ignore('Ignorali'),
 
   /// Restano in attesa di approvazione.
-  review('Da approvare');
+  review('Scegli tu (da approvare)');
 
   const NewChannels(this.label);
   final String label;
@@ -236,10 +236,39 @@ final class DerivedState {
     pending.removeWhere((p) => p.parentId == parentId);
   }
 
-  /// Approva (aggiunge in fondo) o scarta una voce in attesa.
+  /// Approva (aggiunge subito dopo le altre voci della stessa madre) o
+  /// scarta una voce in attesa.
   void resolvePending(PendingEntry p, {required bool approve}) {
     if (!pending.remove(p)) return;
-    if (approve) _append(p.parentId, p.key, p.text);
+    if (!approve) return;
+    final last = entriesFrom(p.parentId).lastOrNull;
+    _append(p.parentId, p.key, p.text, at: last == null ? null : last + 1);
+  }
+
+  /// Approva o scarta insieme le voci in attesa con indice in [indexes]
+  /// (per esempio un gruppo intero), nell'ordine dell'elenco.
+  void resolvePendingAt(Set<int> indexes, {required bool approve}) {
+    final chosen = [
+      for (final (i, p) in pending.indexed)
+        if (indexes.contains(i)) p,
+    ];
+    for (final p in chosen) {
+      resolvePending(p, approve: approve);
+    }
+  }
+
+  /// Conflitti della voce [index] risolti a favore della madre: i campi
+  /// contesi prendono il valore attuale della madre (gli altri tuoi
+  /// cambiamenti restano).
+  void takeParentValues(int index) {
+    final o = origins[index];
+    if (o == null || o.conflicts.isEmpty) return;
+    final entry = document.entries[index];
+    final parent = entryFromText(o.base);
+    for (final f in o.conflicts) {
+      _setField(entry, f, _field(parent, f));
+    }
+    origins[index] = o.copyWith(conflicts: const {});
   }
 
   void _append(String parentId, EntryKey key, String text, {int? at}) {
@@ -263,7 +292,14 @@ final class DerivedState {
         p.parentId: origins.where((o) => o?.parentId == p.parentId).length,
     },
     autonomous: origins.where((o) => o == null).length,
-    pending: [for (final p in pending) (parentId: p.parentId, title: p.title)],
+    pending: [
+      for (final p in pending)
+        (
+          parentId: p.parentId,
+          title: p.title,
+          group: entryFromText(p.text).group,
+        ),
+    ],
     missing: [
       for (var i = 0; i < origins.length; i++)
         if (origins[i]?.missing ?? false) document.entries[i].title,
@@ -272,6 +308,7 @@ final class DerivedState {
       for (var i = 0; i < origins.length; i++)
         if (origins[i] case final o? when o.conflicts.isNotEmpty)
           (
+            index: i,
             title: document.entries[i].title,
             fields: [for (final f in o.conflicts) fieldLabel(f)],
           ),
@@ -347,13 +384,13 @@ final class DerivedSummary {
   final int autonomous;
 
   /// Voci in attesa di approvazione, nell'ordine.
-  final List<({String parentId, String title})> pending;
+  final List<({String parentId, String title, String? group})> pending;
 
   /// Titoli delle voci sparite dalla madre.
   final List<String> missing;
 
   /// Voci con campi cambiati sia da te sia dalla madre.
-  final List<({String title, List<String> fields})> conflicts;
+  final List<({int index, String title, List<String> fields})> conflicts;
 
   Set<String> get parentIds => {for (final p in parents) p.parentId};
 }
