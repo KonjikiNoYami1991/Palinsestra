@@ -9,6 +9,7 @@ import 'package:library_core/library_core.dart';
 
 import 'backend.dart';
 import 'epg_coverage.dart';
+import 'health_run.dart';
 import 'guide_data.dart';
 import 'keychain_vault.dart';
 
@@ -18,7 +19,7 @@ import 'keychain_vault.dart';
 /// Archivi e pianificatori girano nell'isolate del [Backend]: qui si tiene
 /// una copia dell'ultimo stato ricevuto, così i getter restano sincroni.
 class LibraryController extends ChangeNotifier {
-  LibraryController(this.backend, {DateTime Function()? clock})
+  LibraryController(this.backend, {DateTime Function()? clock, this._probe})
     : _now = clock ?? DateTime.now {
     _sub = backend.libraryUpdates.listen(_apply);
     _epgSub = backend.epgEvents.listen((e) {
@@ -34,6 +35,9 @@ class LibraryController extends ChangeNotifier {
 
   final Backend backend;
   final DateTime Function() _now;
+
+  /// Controllo di uno stream sostituibile nei test (altrimenti [StreamProbe]).
+  final Future<ProbeResult> Function(ChannelVariant v)? _probe;
 
   /// Programmi per la guida a griglia (cache a blocchi).
   late final guide = GuideData(backend);
@@ -224,6 +228,57 @@ class LibraryController extends ChangeNotifier {
   /// Aggiornamenti con cambiamenti (canali aggiunti, tolti, cambiati).
   Future<List<ChangeRecord>> changeHistory(String sourceId) =>
       backend.changeHistory(sourceId);
+
+  // ------------------------------------------------ salute degli stream
+
+  /// Controllo di salute in corso o appena finito (uno alla volta).
+  HealthRun? get healthRun => _healthRun;
+  HealthRun? _healthRun;
+
+  /// Ultimi esiti salvati dei controlli di una playlist.
+  Future<Map<VariantKey, HealthRecord>> health(String sourceId) =>
+      backend.health(sourceId);
+
+  /// Voci visibili di una playlist, nell'ordine della playlist.
+  List<ChannelVariant> variantsOf(String sourceId) => [
+    for (final c in _library?.allChannels ?? const <ChannelNode>[])
+      for (final v in c.variants)
+        if (v.source.id == sourceId) v,
+  ]..sort((a, b) => a.order.compareTo(b.order));
+
+  /// Avvia **a mano** il controllo di [variants] di una playlist: poche
+  /// connessioni insieme e una pausa tra le richieste, per non disturbare
+  /// il provider. Restituisce `null` se un altro controllo è in corso.
+  HealthRun? startHealthCheck(
+    String sourceId,
+    List<ChannelVariant> variants, {
+    int concurrency = 1,
+    Duration pause = const Duration(milliseconds: 500),
+  }) {
+    if (_healthRun?.running ?? false) return null;
+    final probe = _probe == null ? StreamProbe() : null;
+    final run = _healthRun = HealthRun(
+      sourceId: sourceId,
+      variants: variants,
+      concurrency: concurrency,
+      pause: pause,
+      probe:
+          _probe ??
+          (v) => probe!.probe(v.entry.streamUrl, userAgent: v.source.userAgent),
+      save: backend.saveHealth,
+    );
+    notifyListeners();
+    unawaited(
+      // Un errore nel salvataggio (archivio chiuso) non deve far danni.
+      run.start().catchError((Object _) {}).whenComplete(() {
+        probe?.close();
+        if (!_disposed) notifyListeners();
+      }),
+    );
+    return run;
+  }
+
+  void stopHealthCheck() => _healthRun?.stop();
 
   /// Copertura della guida EPG di una playlist.
   Future<EpgCoverage> epgCoverage(String sourceId) =>
@@ -573,6 +628,7 @@ class LibraryController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _healthRun?.stop();
     _sub.cancel();
     _epgSub.cancel();
     guide.dispose();
