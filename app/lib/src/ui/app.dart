@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import '../playback.dart';
+import '../settings.dart';
 import '../window.dart';
 import 'focus_ring.dart';
 import 'home_page.dart';
@@ -12,14 +13,15 @@ import 'theme.dart';
 
 /// Radice dell'app: tema (scuro come predefinito) e pagina principale.
 class PalinsestraApp extends StatelessWidget {
-  const PalinsestraApp({
+  PalinsestraApp({
     super.key,
     required this.library,
     required this.playback,
     required this.video,
     this.window = const NoWindow(),
-    this.themeMode = ThemeMode.dark,
-  });
+    AppSettings? settings,
+    ThemeMode themeMode = ThemeMode.dark,
+  }) : settings = settings ?? AppSettings(themeMode: themeMode);
 
   final LibraryController library;
   final PlaybackController playback;
@@ -30,14 +32,18 @@ class PalinsestraApp extends StatelessWidget {
   /// Finestra del sistema (schermo intero).
   final WindowControl window;
 
-  /// Tema chiaro, scuro (predefinito) o quello del sistema.
-  final ThemeMode themeMode;
+  /// Preferenze (tema chiaro, scuro come predefinito o del sistema…). Senza,
+  /// solo in memoria con il tema [themeMode].
+  final AppSettings settings;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: settings, builder: (context, _) => _app());
+
+  Widget _app() => MaterialApp(
     title: 'Palinsestra',
     debugShowCheckedModeBanner: false,
-    themeMode: themeMode,
+    themeMode: settings.themeMode,
     theme: palinsestraTheme(Brightness.light),
     darkTheme: palinsestraTheme(Brightness.dark),
     builder: (context, child) => FocusRing(child: child!),
@@ -46,6 +52,7 @@ class PalinsestraApp extends StatelessWidget {
       playback: playback,
       video: video,
       window: window,
+      settings: settings,
     ),
   );
 }

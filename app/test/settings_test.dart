@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/settings.dart';
+import 'package:palinsestra/src/sleep_timer.dart';
+import 'package:palinsestra/src/ui/app.dart';
+
+import 'helpers.dart';
+
+void main() {
+  late Directory dir;
+  setUp(() => dir = Directory.systemTemp.createTempSync('settings'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  test(
+    'predefiniti, salvataggio e rilettura; file rovinato ignorato',
+    () async {
+      final file = File('${dir.path}/sub/settings.json');
+      final s = await AppSettings.load(file);
+      expect(s.themeMode, ThemeMode.dark);
+      expect(s.channelSort, ChannelSort.playlist);
+      expect(s.sleepAction, SleepAction.stopPlayback);
+
+      s
+        ..themeMode = ThemeMode.light
+        ..channelSort = ChannelSort.number
+        ..sleepAction = SleepAction.closeApp;
+      await s.flush();
+      expect(File('${file.path}.tmp').existsSync(), isFalse);
+      final again = await AppSettings.load(file);
+      expect(again.themeMode, ThemeMode.light);
+      expect(again.channelSort, ChannelSort.number);
+      expect(again.sleepAction, SleepAction.closeApp);
+
+      file.writeAsStringSync('{non è json');
+      expect((await AppSettings.load(file)).themeMode, ThemeMode.dark);
+      file.writeAsStringSync('{"themeMode": "viola", "channelSort": "name"}');
+      final odd = await AppSettings.load(file);
+      expect(odd.themeMode, ThemeMode.dark);
+      expect(odd.channelSort, ChannelSort.name);
+    },
+  );
+
+  test('legate alla lista canali e al timer, nei due sensi', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final lib = LibraryController(t.backend);
+    final playback = PlaybackController(FakeEngine());
+    final s = AppSettings(channelSort: ChannelSort.name);
+    final unbind = s.bind(lib, playback);
+    expect(lib.channelSort, ChannelSort.name);
+
+    lib.setChannelSort(ChannelSort.number);
+    expect(s.channelSort, ChannelSort.number);
+    playback.sleepTimer.action = SleepAction.closeApp;
+    expect(s.sleepAction, SleepAction.closeApp);
+    s.channelSort = ChannelSort.playlist;
+    expect(lib.channelSort, ChannelSort.playlist);
+
+    unbind();
+    lib.setChannelSort(ChannelSort.name);
+    expect(s.channelSort, ChannelSort.playlist);
+    playback.dispose();
+  });
+
+  testWidgets('finestra Impostazioni: il tema cambia subito', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final t = (await tester.runAsync(testBackend))!;
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+    });
+    final settings = AppSettings();
+    final lib = LibraryController(t.backend);
+    await tester.runAsync(
+      () => lib.addSource(name: 'P', location: t.playlistFile.path),
+    );
+    await tester.pumpWidget(
+      PalinsestraApp(
+        library: lib,
+        playback: PlaybackController(FakeEngine()),
+        video: (_) => const SizedBox(),
+        settings: settings,
+      ),
+    );
+    BuildContext ctx() => tester.element(find.byType(Scaffold).first);
+    expect(Theme.of(ctx()).brightness, Brightness.dark);
+    await tester.tap(find.byTooltip('Impostazioni'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chiaro'));
+    await tester.pumpAndSettle();
+    expect(settings.themeMode, ThemeMode.light);
+    expect(Theme.of(ctx()).brightness, Brightness.light);
+    await tester.tap(find.byKey(const Key('settings-sleep-close')));
+    await tester.pump();
+    expect(settings.sleepAction, SleepAction.closeApp);
+    await tester.tap(find.text('Chiudi'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+}

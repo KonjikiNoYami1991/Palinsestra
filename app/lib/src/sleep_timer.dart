@@ -45,7 +45,15 @@ class SleepTimer extends ChangeNotifier {
   double? _volumeBefore;
   int? _lastMinutes;
 
-  SleepAction action = SleepAction.stopPlayback;
+  SleepAction _action = SleepAction.stopPlayback;
+
+  /// Cosa fare alla fine (avvisa chi ascolta: le preferenze lo ricordano).
+  SleepAction get action => _action;
+  set action(SleepAction v) {
+    if (v == _action) return;
+    _action = v;
+    notifyListeners();
+  }
 
   bool get active => _endsAt != null;
 

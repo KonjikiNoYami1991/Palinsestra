@@ -7,7 +7,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
 - [~] Aspetto: tema coerente (chiaro/scuro), spaziature e gerarchia tipografica curate, stati vuoti/caricamento/errore
       chiari, animazioni sobrie. Fatto: tema unico in `app/lib/src/ui/theme.dart` (densità standard, focus marcato),
-      transizioni di pagina spente con "riduci movimento". Manca: scelta chiaro/scuro/sistema nelle impostazioni,
+      transizioni di pagina spente con "riduci movimento", scelta chiaro/scuro/sistema nelle Impostazioni. Manca:
       rifinitura di spaziature e stati vuoti, layout stretto della schermata principale (telefono)
 - [~] Accessibilità (riferimento WCAG 2.2 AA): contrasto almeno 4.5:1 per il testo (3:1 per testo grande e icone),
       etichette `Semantics`/tooltip per ogni icona e pulsante, testo scalabile fino al 200% senza tagli,
@@ -243,7 +243,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Ordinamenti alternativi **solo su richiesta**: alfabetico (senza maiuscole né accenti, numeri naturali),
       per numero canale (`tvg-chno`, chi non ce l'ha in fondo), personalizzato (`sortChannels`, menù "Ordina"
       sopra la lista; vale anche per ricerca e preferiti; con un ordinamento attivo niente "Modifica ordine").
-      Manca: ricordare la scelta tra un avvio e l'altro (oggi vale per la sessione)
+      Ricordata tra un avvio e l'altro nelle preferenze
 - [x] Ordine personalizzato salvato e stabile anche dopo l'aggiornamento della playlist
       (i canali nuovi si inseriscono vicino ai loro "vicini" originali, non in fondo a caso)
 - [x] Trascinamento nell'interfaccia per l'ordine dei canali: modalità "Modifica ordine" (solo su richiesta) nei
@@ -317,7 +317,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Solo per privacy e sicurezza, mai per aggirare blocchi geografici o licenze (vedi declinazione nel README)
 
 ## Menù Impostazioni
-- [ ] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale
+- [~] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale. Fatti: finestra "Impostazioni" (ingranaggio),
+      tema scuro/chiaro/sistema, ordinamento della lista e azione del timer ricordati in `settings.json` nella
+      cartella dei dati (`app/lib/src/settings.dart`, scrittura sicura). Mancano lingua e ultimo canale
 - [ ] Player: decodifica hardware, buffer, qualità preferita, lingue audio/sottotitoli
 - [ ] EPG: sorgenti, frequenza di aggiornamento, giorni da conservare, fuso orario/offset
 - [ ] Registrazioni: cartella, formato, margini, spazio minimo libero
