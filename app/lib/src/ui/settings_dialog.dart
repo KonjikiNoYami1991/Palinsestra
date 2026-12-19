@@ -9,6 +9,7 @@ import '../parental.dart';
 import '../reminders.dart';
 import '../settings.dart';
 import '../sleep_timer.dart';
+import '../tracks.dart';
 import 'parental_dialog.dart';
 
 /// Impostazioni generali: tema, ordinamento della lista, timer.
@@ -111,6 +112,27 @@ class _SettingsDialog extends StatelessWidget {
               value: settings.hardwareDecoding,
               onChanged: (on) => settings.hardwareDecoding = on,
             ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              children: [
+                _LanguageMenu(
+                  key: const Key('settings-audio-language'),
+                  label: 'Lingua audio',
+                  none: 'Quella del canale',
+                  value: settings.audioLanguage,
+                  onSelected: (v) => settings.audioLanguage = v,
+                ),
+                _LanguageMenu(
+                  key: const Key('settings-subtitle-language'),
+                  label: 'Sottotitoli',
+                  none: 'Spenti',
+                  value: settings.subtitleLanguage,
+                  onSelected: (v) => settings.subtitleLanguage = v,
+                ),
+              ],
+            ),
             heading('Lista dei canali'),
             DropdownMenu<ChannelSort>(
               key: const Key('settings-sort'),
@@ -211,4 +233,33 @@ class _SettingsDialog extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Lingua preferita tra quelle proposte, o nessuna ([none]).
+class _LanguageMenu extends StatelessWidget {
+  const _LanguageMenu({
+    super.key,
+    required this.label,
+    required this.none,
+    required this.value,
+    required this.onSelected,
+  });
+
+  final String label;
+  final String none;
+  final String? value;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) => DropdownMenu<String?>(
+    label: Text(label),
+    width: 240,
+    initialSelection: value,
+    onSelected: onSelected,
+    dropdownMenuEntries: [
+      DropdownMenuEntry(value: null, label: none),
+      for (final (code, _) in preferableLanguages)
+        DropdownMenuEntry(value: code, label: languageName(code)!),
+    ],
+  );
 }

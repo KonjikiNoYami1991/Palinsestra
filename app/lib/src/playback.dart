@@ -8,6 +8,7 @@ import 'package:library_core/library_core.dart';
 
 import 'sleep_timer.dart';
 import 'stream_stats.dart';
+import 'tracks.dart';
 
 /// Motore di riproduzione. L'implementazione vera usa libmpv (media_kit);
 /// i test ne usano una finta.
@@ -26,6 +27,20 @@ abstract interface class PlaybackEngine {
   /// Decodifica hardware automatica (predefinita) o solo software, per i
   /// sistemi in cui il decoder hardware dà problemi.
   Future<void> setHardwareDecoding(bool enabled);
+
+  /// Tracce audio e sottotitoli del flusso attuale.
+  Future<List<MediaTrack>> tracks();
+
+  /// Sceglie una traccia; [id] `null` = automatica per l'audio, nessuna
+  /// per i sottotitoli.
+  Future<void> selectTrack(TrackKind kind, String? id);
+
+  /// Lingue preferite (codici ISO 639, in ordine): valgono per ogni flusso
+  /// aperto dopo. Liste vuote = scelta del flusso.
+  Future<void> setPreferredLanguages({
+    required List<String> audio,
+    required List<String> subtitle,
+  });
   Future<void> dispose();
 }
 
@@ -73,6 +88,12 @@ class PlaybackController extends ChangeNotifier {
 
   /// Riquadro delle statistiche del flusso acceso o spento (tasto `I`).
   final showStats = ValueNotifier<bool>(false);
+
+  /// Adattamento dell'immagine (tasto `R` per passare al successivo).
+  final aspect = ValueNotifier<VideoAspect>(VideoAspect.auto);
+
+  void cycleAspect() => aspect.value =
+      VideoAspect.values[(aspect.value.index + 1) % VideoAspect.values.length];
 
   /// Timer di spegnimento legato a questo player.
   late final SleepTimer sleepTimer = SleepTimer(this);
@@ -239,6 +260,7 @@ class PlaybackController extends ChangeNotifier {
     _cancelRetry();
     sleepTimer.dispose();
     showStats.dispose();
+    aspect.dispose();
     for (final s in _subs) {
       s.cancel();
     }

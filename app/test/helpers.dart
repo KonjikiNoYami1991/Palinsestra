@@ -12,6 +12,7 @@ import 'package:palinsestra/src/backend.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/services.dart';
 import 'package:palinsestra/src/stream_stats.dart';
+import 'package:palinsestra/src/tracks.dart';
 import 'package:palinsestra/src/window.dart';
 
 /// Finestra finta: registra le richieste di schermo intero.
@@ -55,6 +56,22 @@ class FakeEngine implements PlaybackEngine {
   Stream<bool> get buffering => _buffering.stream;
 
   bool hardwareDecoding = true;
+  List<MediaTrack> trackList = const [];
+  final selectedTracks = <(TrackKind, String?)>[];
+  (List<String>, List<String>)? languages;
+
+  @override
+  Future<List<MediaTrack>> tracks() async => trackList;
+
+  @override
+  Future<void> selectTrack(TrackKind kind, String? id) async =>
+      selectedTracks.add((kind, id));
+
+  @override
+  Future<void> setPreferredLanguages({
+    required List<String> audio,
+    required List<String> subtitle,
+  }) async => languages = (audio, subtitle);
 
   @override
   Future<void> setHardwareDecoding(bool enabled) async =>

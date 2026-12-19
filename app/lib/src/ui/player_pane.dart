@@ -10,6 +10,7 @@ import '../library_controller.dart';
 import '../playback.dart';
 import '../sleep_timer.dart';
 import '../stream_stats.dart';
+import 'tracks_dialog.dart';
 
 /// Video con barra informazioni (canale, variante, programma in onda e
 /// successivo). Doppio clic = solo video.
@@ -154,6 +155,13 @@ class _InfoBar extends StatelessWidget {
                     '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
                   ),
                 const SizedBox(width: 12),
+                IconButton(
+                  key: const Key('player-tracks'),
+                  tooltip: 'Audio, sottotitoli e immagine (T)',
+                  color: Colors.white,
+                  onPressed: () => showTracksDialog(context, playback),
+                  icon: const Icon(Icons.subtitles_outlined),
+                ),
                 _SleepButton(
                   timer: playback.sleepTimer,
                   programmeEnd: epg?.now?.stop,

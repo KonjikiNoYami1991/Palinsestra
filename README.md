@@ -65,6 +65,8 @@ registrazioni e un server facoltativo per l'homelab.
   minuto con "Rimanda"/"Annulla", volume che scende piano, poi ferma la riproduzione o chiude l'app
 - **Statistiche del flusso** (pulsante sul video o tasto I): risoluzione, fotogrammi, codec, bitrate, buffer e
   decodifica hardware o software, aggiornate ogni secondo; nelle impostazioni si può forzare la decodifica software
+- **Audio, sottotitoli e immagine** (pulsante o tasto T): scelta della traccia audio e dei sottotitoli, lingue
+  preferite nelle impostazioni, adattamento automatico, 16:9, 4:3, riempi o allarga (tasto R)
 
 ## ✨ Cosa farà
 

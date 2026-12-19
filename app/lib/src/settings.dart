@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'library_controller.dart';
 import 'playback.dart';
 import 'sleep_timer.dart';
+import 'tracks.dart';
 
 /// Preferenze dell'interfaccia (tema, ordinamento, timer), salvate in un
 /// piccolo file JSON nella cartella dei dati. Niente credenziali né dati
@@ -24,6 +25,8 @@ class AppSettings extends ChangeNotifier {
     this._lastChannel,
     this._reminderAutoSwitch = false,
     this._hardwareDecoding = true,
+    this._audioLanguage,
+    this._subtitleLanguage,
     this.file,
   });
 
@@ -56,6 +59,8 @@ class AppSettings extends ChangeNotifier {
       resumeLastChannel: data['resumeLastChannel'] == true,
       reminderAutoSwitch: data['reminderAutoSwitch'] == true,
       hardwareDecoding: data['hardwareDecoding'] != false,
+      audioLanguage: _language(data['audioLanguage']),
+      subtitleLanguage: _language(data['subtitleLanguage']),
       lastChannel: switch (data['lastChannel']) {
         final String v => v,
         _ => null,
@@ -63,6 +68,10 @@ class AppSettings extends ChangeNotifier {
       file: file,
     );
   }
+
+  /// Solo le lingue proposte: un valore strano nel file vale "nessuna".
+  static String? _language(Object? v) =>
+      preferableLanguages.any((p) => p.$1 == v) ? v! as String : null;
 
   /// Dove si salvano (`null`: solo in memoria, come nei test).
   final File? file;
@@ -73,6 +82,8 @@ class AppSettings extends ChangeNotifier {
   bool _resumeLastChannel;
   bool _reminderAutoSwitch;
   bool _hardwareDecoding;
+  String? _audioLanguage;
+  String? _subtitleLanguage;
   String? _lastChannel;
   Future<void> _saving = Future.value();
 
@@ -105,6 +116,17 @@ class AppSettings extends ChangeNotifier {
   set hardwareDecoding(bool v) =>
       _set(() => _hardwareDecoding = v, _hardwareDecoding != v);
 
+  /// Lingua audio preferita (ISO 639-2); `null` = quella del flusso.
+  String? get audioLanguage => _audioLanguage;
+  set audioLanguage(String? v) =>
+      _set(() => _audioLanguage = v, _audioLanguage != v);
+
+  /// Lingua dei sottotitoli da accendere da soli; `null` = spenti (salvo
+  /// quelli che il flusso segna come obbligatori).
+  String? get subtitleLanguage => _subtitleLanguage;
+  set subtitleLanguage(String? v) =>
+      _set(() => _subtitleLanguage = v, _subtitleLanguage != v);
+
   /// Chiave dell'ultimo canale guardato (`ChannelKey.value`): solo
   /// l'identità del canale, mai il suo indirizzo.
   String? get lastChannel => _lastChannel;
@@ -124,6 +146,8 @@ class AppSettings extends ChangeNotifier {
     'resumeLastChannel': _resumeLastChannel,
     'reminderAutoSwitch': _reminderAutoSwitch,
     'hardwareDecoding': _hardwareDecoding,
+    'audioLanguage': ?_audioLanguage,
+    'subtitleLanguage': ?_subtitleLanguage,
     'lastChannel': ?_lastChannel,
   };
 
@@ -156,6 +180,14 @@ class AppSettings extends ChangeNotifier {
     var hwdec = _hardwareDecoding;
     // Il predefinito del motore è già l'hardware: si cambia solo se serve.
     if (!hwdec) unawaited(playback.engine.setHardwareDecoding(false));
+    var languages = (_audioLanguage, _subtitleLanguage);
+    void applyLanguages() => unawaited(
+      playback.engine.setPreferredLanguages(
+        audio: languageCodes(languages.$1),
+        subtitle: languageCodes(languages.$2),
+      ),
+    );
+    if (languages != (null, null)) applyLanguages();
     // Ultimo canale: si riprende una volta sola, appena la libreria c'è.
     var resumed = !_resumeLastChannel || _lastChannel == null;
     void resume() {
@@ -192,6 +224,10 @@ class AppSettings extends ChangeNotifier {
       if (hwdec != _hardwareDecoding) {
         hwdec = _hardwareDecoding;
         unawaited(playback.engine.setHardwareDecoding(hwdec));
+      }
+      if (languages != (_audioLanguage, _subtitleLanguage)) {
+        languages = (_audioLanguage, _subtitleLanguage);
+        applyLanguages();
       }
     }
 
