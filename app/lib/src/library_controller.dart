@@ -281,6 +281,27 @@ class LibraryController extends ChangeNotifier {
     await loadFamily();
   }
 
+  // ------------------------------------------------------------ editor
+
+  /// Righe dell'editor di una figlia (`null` se non è una figlia).
+  Future<EditorContent?> editorView(String id) => backend.editorView(id);
+
+  /// Modifica una figlia (si può annullare). Lancia [ArgumentError] se la
+  /// modifica non è valida (per esempio un nome vuoto).
+  Future<void> editDerived(
+    String id,
+    String label,
+    void Function(DerivedState state) op,
+  ) async {
+    _apply(await backend.editDerived(id, label, op));
+    await loadFamily();
+  }
+
+  Future<void> undoEdit(String id, {bool redo = false}) async {
+    _apply(await backend.undoEdit(id, redo: redo));
+    await loadFamily();
+  }
+
   Future<Map<String, List<({int index, String title})>>> entriesFromParent(
     String parentId,
   ) => backend.entriesFromParent(parentId);
