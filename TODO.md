@@ -464,8 +464,8 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 
 ## Controlli desktop: mouse, trackpad, telecomando PC
 - [x] Mouse: clic per selezionare, doppio clic schermo intero, rotella per volume, tasto centrale = muto
-- [ ] Mouse: rotella per lo zapping (in alternativa al volume), clic destro = menù contestuale (preferiti,
-      registra, info, qualità, varianti)
+- [x] Clic destro (o pressione lunga) sul canale = menù: guarda, guarda una variante, preferiti, informazioni
+- [ ] Mouse: rotella per lo zapping (in alternativa al volume); "registra" nel menù quando ci saranno le registrazioni
 - [x] Puntatore e overlay che si nascondono da soli quando il mouse è fermo; overlay che compaiono al passaggio
 - [ ] Trackpad: scorrimento a due dita nella guida EPG (orizzontale = tempo, verticale = canali),
       pizzico per zoom/riempimento del video, gesti a due dita per lo zapping (configurabili)
