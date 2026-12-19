@@ -96,44 +96,29 @@ void main() {
   });
 
   group('albero e ordine', () {
-    test(
-      'gruppi gerarchici uniti tra sorgenti, ordine di prima apparizione',
-      () {
-        final lib = build(
-          [
-            pl('b', [
-              ('B1', 'Italia | Sport', null),
-              ('B2', 'Cinema', null),
-            ], priority: 1),
-            pl('a', [
-              ('A1', 'Notizie', null),
-              ('A2', 'italia/sport', null),
-              ('A3', null, null),
-            ]),
-          ],
-          LibraryRules(
-            mergedSources: [
-              {'a', 'b'},
-            ],
-          ),
-        );
-        expect(
-          [for (final g in lib.root.groups) g.name],
-          ['Notizie', 'italia', 'Cinema'],
-        );
-        final sport = lib.group(['ITALIA', 'sport'])!;
-        expect(
-          sport.name,
-          'sport',
-        ); // nome della prima apparizione (sorgente a)
-        expect(names(sport), ['A2', 'B1']);
-        expect(names(lib.root), ['A3']);
-        expect(
-          [for (final c in lib.allChannels) c.name],
-          ['A3', 'A1', 'A2', 'B1', 'B2'],
-        );
-      },
-    );
+    test('gruppi gerarchici uniti, ordine di prima apparizione', () {
+      final lib = build([
+        pl('a', [
+          ('A1', 'Notizie', null),
+          ('A2', 'italia/sport', null),
+          ('A3', null, null),
+          ('B1', 'Italia | Sport', null),
+          ('B2', 'Cinema', null),
+        ]),
+      ]);
+      expect(
+        [for (final g in lib.root.groups) g.name],
+        ['Notizie', 'italia', 'Cinema'],
+      );
+      final sport = lib.group(['ITALIA', 'sport'])!;
+      expect(sport.name, 'sport'); // nome della prima apparizione (sorgente a)
+      expect(names(sport), ['A2', 'B1']);
+      expect(names(lib.root), ['A3']);
+      expect(
+        [for (final c in lib.allChannels) c.name],
+        ['A3', 'A1', 'A2', 'B1', 'B2'],
+      );
+    });
 
     test('ordine della playlist mai alfabetico', () {
       final lib = build([
@@ -143,18 +128,11 @@ void main() {
     });
 
     test('a parità di priorità vale l\'ordine delle sorgenti', () {
-      final lib = build(
-        [
-          pl('x', [('X', 'G', null)]),
-          pl('y', [('Y', 'G', null)]),
-        ],
-        LibraryRules(
-          mergedSources: [
-            {'x', 'y'},
-          ],
-        ),
-      );
-      expect(names(lib.group(['G'])!), ['X', 'Y']);
+      final lib = build([
+        pl('x', [('X', 'G', null)]),
+        pl('y', [('Y', 'G', null)]),
+      ]);
+      expect([for (final g in lib.root.groups) g.name], ['x', 'y']);
     });
 
     test('sorgenti disabilitate ignorate', () {
@@ -192,23 +170,6 @@ void main() {
       expect([for (final g in lib.root.groups) g.name], ['G']);
     });
 
-    test('unione scelta: unità col nome di entrambe, accanto alle altre', () {
-      final lib = build(
-        [
-          pl('a', [('Rai 1', 'G', 'rai1')]),
-          pl('b', [('Rai 1 HD', 'G', 'rai1')]),
-          pl('c', [('Rai 1', 'G', 'rai1')]),
-        ],
-        LibraryRules(
-          mergedSources: [
-            {'a', 'b'},
-          ],
-        ),
-      );
-      expect([for (final g in lib.root.groups) g.name], ['a + b', 'c']);
-      expect(lib.group(['a + b', 'G'])!.channels.single.variants, hasLength(2));
-    });
-
     test('l\'ordine salvato con una sola playlist vale anche dopo', () {
       final order = [ChannelKey.name('b', 'a'), ChannelKey.name('a', 'a')];
       final lib = build([
@@ -217,39 +178,18 @@ void main() {
       ], LibraryRules(customOrders: {'g': order}));
       expect(names(lib.group(['a', 'G'])!), ['B', 'A']);
     });
-
-    test('archivio: unione e separazione', () {
-      final store = LibraryStore.inMemory();
-      addTearDown(store.close);
-      store.mergeSources({'a', 'b'});
-      store.mergeSources({'c', 'b'});
-      expect(store.mergedSources, [
-        {'a', 'b', 'c'},
-      ]);
-      store.separateSource('b');
-      expect(store.loadRules().unitOf('a'), store.loadRules().unitOf('c'));
-      store.separateSource('a');
-      expect(store.mergedSources, isEmpty);
-      expect(store.loadRules().unitOf('c'), 'c');
-    });
   });
 
   group('varianti', () {
     test('stesso nome normalizzato → un nodo, varianti in ordine', () {
-      final lib = build(
-        [
-          pl('a', [('Rai 1 HD', 'G', null), ('Canale 5', 'G', null)]),
-          pl('b', [
-            ('RAI 1', 'G', null),
-            ('Rai 1 FHD', 'G', null),
-          ], priority: 1),
-        ],
-        LibraryRules(
-          mergedSources: [
-            {'a', 'b'},
-          ],
-        ),
-      );
+      final lib = build([
+        pl('a', [
+          ('Rai 1 HD', 'G', null),
+          ('Canale 5', 'G', null),
+          ('RAI 1', 'G', null),
+          ('Rai 1 FHD', 'G', null),
+        ]),
+      ]);
       final g = lib.group(['G'])!;
       expect(g.channels.length, 2);
       final rai = g.channels.first;
@@ -259,7 +199,7 @@ void main() {
       );
       expect(rai.isFlat, isFalse);
       expect(g.channels.last.isFlat, isTrue);
-      expect(rai.variants[1].source.id, 'b'); // origine tracciata
+      expect(rai.variants[1].source.id, 'a'); // origine tracciata
     });
 
     test('stesso tvg-id unisce anche nomi diversi', () {
@@ -317,26 +257,19 @@ void main() {
     });
 
     test('stesso tvg-id: failover nell\'ordine delle varianti', () {
-      final lib = build(
-        [
-          pl('a', [
-            ('Rai 1', 'G', 'rai1.it'),
-            ('Rai 1 HD', 'G', null),
-            ('Rai 1 FHD', 'G', 'rai1.it'),
-          ]),
-          pl('b', [('Rai 1', 'G', 'rai1.it')], priority: 5),
-        ],
-        LibraryRules(
-          mergedSources: [
-            {'a', 'b'},
-          ],
-        ),
-      );
+      final lib = build([
+        pl('a', [
+          ('Rai 1', 'G', 'rai1.it'),
+          ('Rai 1 HD', 'G', null),
+          ('Rai 1 FHD', 'G', 'rai1.it'),
+          ('Rai 1', 'G', 'rai1.it'),
+        ]),
+      ]);
       final node = lib.allChannels.single;
       expect(node.variants.length, 4);
       expect(
         [for (final v in node.failoverCandidates(node.primary)) v.key],
-        [const VariantKey('a', 'Rai 1 FHD'), const VariantKey('b', 'Rai 1')],
+        [const VariantKey('a', 'Rai 1 FHD'), const VariantKey('a', 'Rai 1', 1)],
       );
       // La variante senza tvg-id non ha nessuno su cui ripiegare.
       expect(node.failoverCandidates(node.variants[1]), isEmpty);

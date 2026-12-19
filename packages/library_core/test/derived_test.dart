@@ -289,6 +289,10 @@ void main() {
         ..execute('''
           DROP TABLE derived_parent;
           DROP TABLE derived;
+          CREATE TABLE source_merge(
+            source_id TEXT PRIMARY KEY,
+            merge_id INTEGER NOT NULL
+          );
           INSERT INTO source_merge VALUES ('b', 3), ('a', 3), ('z', 4);
           PRAGMA user_version = 9;
         ''')
@@ -300,11 +304,11 @@ void main() {
       expect(src['merge3']!.kind, SourceKind.derived);
       expect(src['a']!.enabled, isFalse);
       expect(src['z']!.enabled, isTrue);
+      expect(m.derivedParents().keys, ['merge3']);
       expect(m.derivedState('merge3')!.parents, const [
         ParentLink('a'),
         ParentLink('b'),
       ]);
-      expect(m.mergedSources, isEmpty);
     });
   });
 

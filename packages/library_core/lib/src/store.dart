@@ -297,8 +297,9 @@ final class LibraryStore {
         ''');
   }
 
-  /// v10: playlist derivate. Le vecchie unioni ("Unisci con…") diventano
-  /// figlie che seguono le loro sorgenti; le sorgenti unite si disattivano
+  /// v10: playlist derivate. Le vecchie unioni ("Unisci con…", tabella
+  /// `source_merge`, poi eliminata) diventano figlie che seguono le loro
+  /// sorgenti; le sorgenti unite si disattivano
   /// (restano caricate per la figlia) così l'elenco dei canali non cambia.
   void _migrateToV10() {
     _db.execute('''
@@ -355,7 +356,7 @@ final class LibraryStore {
         _db.execute('UPDATE source SET enabled = 0 WHERE id = ?', [m]);
       }
     }
-    _db.execute('DELETE FROM source_merge');
+    _db.execute('DROP TABLE source_merge');
   }
 
   // ---------------------------------------------------------------- sorgenti
@@ -509,7 +510,6 @@ final class LibraryStore {
       'source_filter',
       'filter_group',
       'hidden_variant',
-      'source_merge',
       'source_rule',
       'source_snapshot',
       'source_change',
@@ -774,69 +774,10 @@ final class LibraryStore {
       },
       customOrders: orders,
       sourceFilters: _loadFilters(),
-      mergedSources: mergedSources,
       sourceRules: _loadSourceRules(),
       epgLinks: epgLinks(),
     );
   }
-
-  // ---------------------------------------------------- unione di sorgenti
-
-  /// Insiemi di sorgenti unite dall'utente (solo quelli con almeno due).
-  List<Set<String>> get mergedSources {
-    final sets = <int, Set<String>>{};
-    for (final r in _db.select(
-      'SELECT * FROM source_merge ORDER BY merge_id, source_id',
-    )) {
-      sets
-          .putIfAbsent(r['merge_id'] as int, () => {})
-          .add(r['source_id'] as String);
-    }
-    return [
-      for (final s in sets.values)
-        if (s.length > 1) s,
-    ];
-  }
-
-  /// Unisce le sorgenti [ids] (e quelle già unite a una di esse).
-  void mergeSources(Set<String> ids) {
-    if (ids.length < 2) return;
-    _transaction(() {
-      final existing = <int>{};
-      for (final id in ids) {
-        final r = _db.select(
-          'SELECT merge_id FROM source_merge WHERE source_id = ?',
-          [id],
-        );
-        if (r.isNotEmpty) existing.add(r.first.columnAt(0) as int);
-      }
-      final target = existing.isEmpty
-          ? (_db
-                    .select(
-                      'SELECT coalesce(max(merge_id) + 1, 0) FROM source_merge',
-                    )
-                    .first
-                    .columnAt(0)
-                as int)
-          : (existing.toList()..sort()).first;
-      for (final m in existing) {
-        _db.execute('UPDATE source_merge SET merge_id = ? WHERE merge_id = ?', [
-          target,
-          m,
-        ]);
-      }
-      for (final id in ids) {
-        _db.execute('INSERT OR REPLACE INTO source_merge VALUES (?, ?)', [
-          id,
-          target,
-        ]);
-      }
-    });
-  }
-
-  /// Separa di nuovo una sorgente dalle altre.
-  void separateSource(String id) =>
-      _db.execute('DELETE FROM source_merge WHERE source_id = ?', [id]);
 
   Map<String, SourceFilter> _loadFilters() {
     final policy = {

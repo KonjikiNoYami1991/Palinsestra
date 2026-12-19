@@ -65,6 +65,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - **Interfaccia ottima e accessibile** (richiesta utente): ogni schermata dev'essere curata e bella da vedere
   e seguire le regole di accessibilità (WCAG 2.2 AA: contrasto, etichette per i lettori di schermo, testo
   scalabile, bersagli grandi, focus visibile, tastiera e telecomando). Dettagli in `TODO.md`.
+- **Sorgenti non comuni e VPN** (richiesta utente, per tutte le piattaforme della release): playlist anche da
+  link Drive/Dropbox/OneDrive, WebDAV, FTP/SFTP, HTTP(S) ecc., e VPN integrata. Dettagli in `TODO.md`.
 - Dopo ogni commit si fa il push su `main` (un controllo automatico dell'ambiente lo richiede).
 
 ## 5. Come lavora l'utente (preferenze di metodo)
