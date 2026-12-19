@@ -256,6 +256,15 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// Guida a griglia, col canale in visione in un riquadro.
+  void _openGuide() => showGuide(
+    context,
+    library: lib,
+    playback: player,
+    reminders: widget.reminders,
+    video: widget.video,
+  );
+
   void _openTracks() {
     if (player.channel != null) showTracksDialog(context, player);
   }
@@ -313,13 +322,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyG)): () =>
-          showGuide(
-            context,
-            library: lib,
-            playback: player,
-            reminders: widget.reminders,
-          ),
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyG)): _openGuide,
       const SingleActivator(LogicalKeyboardKey.keyD, control: true):
           _toggleCurrentFavorite,
       const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
@@ -377,20 +380,10 @@ class _HomePageState extends State<HomePage> {
       const _UnlessTyping(CharacterActivator('?')): () =>
           showShortcutsHelp(context),
       // Telecomando: tasti dei media, guida e tasti colorati.
-      const SingleActivator(LogicalKeyboardKey.guide): () => showGuide(
-        context,
-        library: lib,
-        playback: player,
-        reminders: widget.reminders,
-      ),
+      const SingleActivator(LogicalKeyboardKey.guide): _openGuide,
       const SingleActivator(LogicalKeyboardKey.colorF0Red):
           _toggleCurrentFavorite,
-      const SingleActivator(LogicalKeyboardKey.colorF1Green): () => showGuide(
-        context,
-        library: lib,
-        playback: player,
-        reminders: widget.reminders,
-      ),
+      const SingleActivator(LogicalKeyboardKey.colorF1Green): _openGuide,
       const SingleActivator(LogicalKeyboardKey.colorF2Yellow): _lastChannel,
       const SingleActivator(LogicalKeyboardKey.colorF3Blue): () =>
           showShortcutsHelp(context),
@@ -475,6 +468,7 @@ class _HomePageState extends State<HomePage> {
           settings: widget.settings,
           parental: parental,
           reminders: widget.reminders,
+          onGuide: _openGuide,
         ),
       ),
       const VerticalDivider(width: 1),
@@ -832,6 +826,7 @@ class _ChannelPanel extends StatelessWidget {
     required this.settings,
     required this.parental,
     required this.reminders,
+    required this.onGuide,
   });
 
   final LibraryController library;
@@ -839,6 +834,7 @@ class _ChannelPanel extends StatelessWidget {
   final AppSettings settings;
   final ParentalControl parental;
   final Reminders reminders;
+  final VoidCallback onGuide;
 
   bool _locked(ChannelNode c) {
     final lib = library.library;
@@ -889,12 +885,7 @@ class _ChannelPanel extends StatelessWidget {
                   ),
                 IconButton(
                   tooltip: 'Guida (G)',
-                  onPressed: () => showGuide(
-                    context,
-                    library: library,
-                    playback: playback,
-                    reminders: reminders,
-                  ),
+                  onPressed: onGuide,
                   icon: const Icon(Icons.calendar_view_week),
                 ),
                 IconButton(

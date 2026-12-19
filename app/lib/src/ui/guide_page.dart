@@ -22,10 +22,15 @@ Future<void> showGuide(
   required LibraryController library,
   required PlaybackController playback,
   Reminders? reminders,
+  WidgetBuilder? video,
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (_) =>
-        GuidePage(library: library, playback: playback, reminders: reminders),
+    builder: (_) => GuidePage(
+      library: library,
+      playback: playback,
+      reminders: reminders,
+      video: video,
+    ),
   ),
 );
 
@@ -41,8 +46,13 @@ class GuidePage extends StatefulWidget {
     required this.library,
     required this.playback,
     this.reminders,
+    this.video,
     this.clock = DateTime.now,
   });
+
+  /// Video del canale in visione, mostrato in un riquadro mentre si
+  /// sfoglia la guida (senza: niente riquadro).
+  final WidgetBuilder? video;
 
   final LibraryController library;
   final PlaybackController playback;
@@ -195,9 +205,24 @@ class _GuidePageState extends State<GuidePage> {
           builder: (context, box) {
             _gridWidth = math.max(0, box.maxWidth - GuidePage.channelWidth);
             _offset = _offset.clamp(0, _maxOffset);
-            return ListenableBuilder(
-              listenable: Listenable.merge([lib, lib.guide]),
-              builder: (context, _) => _grid(context),
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([lib, lib.guide]),
+                    builder: (context, _) => _grid(context),
+                  ),
+                ),
+                if (widget.video case final video?)
+                  Positioned(
+                    right: 16,
+                    bottom: 16,
+                    child: _PictureInGuide(
+                      playback: widget.playback,
+                      video: video,
+                    ),
+                  ),
+              ],
             );
           },
         ),
@@ -641,4 +666,76 @@ const _months = [
 String formatDay(DateTime t) {
   final l = t.toLocal();
   return '${_days[l.weekday - 1]} ${l.day} ${_months[l.month - 1]}';
+}
+
+/// Riquadro col canale in visione sopra la guida: il video continua mentre
+/// si sfoglia. Si riduce a un pulsante e si riapre.
+class _PictureInGuide extends StatefulWidget {
+  const _PictureInGuide({required this.playback, required this.video});
+
+  final PlaybackController playback;
+  final WidgetBuilder video;
+
+  @override
+  State<_PictureInGuide> createState() => _PictureInGuideState();
+}
+
+class _PictureInGuideState extends State<_PictureInGuide> {
+  bool _open = true;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.playback,
+    builder: (context, _) {
+      final channel = widget.playback.channel;
+      if (channel == null) return const SizedBox.shrink();
+      if (!_open) {
+        return FloatingActionButton.small(
+          key: const Key('pip-open'),
+          tooltip: 'Mostra il video (${channel.name})',
+          onPressed: () => setState(() => _open = true),
+          child: const Icon(Icons.picture_in_picture_alt),
+        );
+      }
+      return Material(
+        key: const Key('pip'),
+        elevation: 8,
+        color: Colors.black,
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: 320,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: ExcludeSemantics(child: widget.video(context)),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        channel.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Riduci il video',
+                      color: Colors.white,
+                      onPressed: () => setState(() => _open = false),
+                      icon: const Icon(Icons.close_fullscreen),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

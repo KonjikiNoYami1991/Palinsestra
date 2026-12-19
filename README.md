@@ -73,6 +73,7 @@ registrazioni e un server facoltativo per l'homelab.
   o il tasto Info (sempre visibile con il lettore di schermo)
 - **Filtri della lista**: solo una playlist, solo preferiti, solo canali con la guida (anche insieme alla ricerca);
   ricerche recenti a portata di clic
+- **Guida col video in un riquadro**: il canale in visione continua in un angolo mentre si sfoglia la guida
 - **Menù del canale** (clic destro o pressione lunga): guarda, scegli la variante, preferiti e scheda del canale
   (numero, gruppo, guida, sorgenti; mai gli indirizzi)
 - **Volume**: rotella sul video, +/−, tasti volume e muto (M, tasto centrale del mouse) con ritorno al volume di prima
