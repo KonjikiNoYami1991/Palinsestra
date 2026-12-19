@@ -5,6 +5,8 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import 'duplicates_page.dart';
+import 'import_dialog.dart';
 
 /// Finestra per aggiungere una playlist (file locale o link).
 Future<void> showAddSourceDialog(
@@ -37,6 +39,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   final _name = TextEditingController();
   final _location = TextEditingController();
   bool _busy = false;
+  bool _choose = true;
 
   @override
   void dispose() {
@@ -48,8 +51,22 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   Future<void> _add() async {
     if (_location.text.trim().isEmpty) return;
     setState(() => _busy = true);
-    await widget.library.addSource(name: _name.text, location: _location.text);
-    if (mounted) Navigator.of(context).pop();
+    final navigator = Navigator.of(context);
+    final id = await widget.library.addSource(
+      name: _name.text,
+      location: _location.text,
+      choose: _choose,
+    );
+    if (!mounted) return;
+    navigator.pop();
+    if (_choose) {
+      await showImportChoice(
+        navigator.context,
+        widget.library,
+        id,
+        isNew: true,
+      );
+    }
   }
 
   @override
@@ -73,7 +90,13 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
             ),
             onSubmitted: (_) => _add(),
           ),
-          const SizedBox(height: 12),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _choose,
+            onChanged: (v) => setState(() => _choose = v ?? true),
+            title: const Text('Scegli gruppi e canali prima di importare'),
+          ),
           Text(
             'Utente, password e token nel link vanno nel portachiavi del '
             'sistema: con la playlist resta solo l\'indirizzo senza segreti.',
@@ -121,6 +144,12 @@ class _SourcesDialog extends StatelessWidget {
         ),
         actions: [
           TextButton(
+            onPressed: sources.isEmpty
+                ? null
+                : () => showDuplicates(context, library),
+            child: const Text('Pulizia doppioni'),
+          ),
+          TextButton(
             onPressed: () => showAddSourceDialog(context, library),
             child: const Text('Aggiungi'),
           ),
@@ -164,6 +193,11 @@ class _SourceTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          IconButton(
+            tooltip: 'Gruppi e canali da importare',
+            icon: const Icon(Icons.checklist),
+            onPressed: () => showImportChoice(context, library, source.id),
+          ),
           IconButton(
             tooltip: 'Aggiorna ora',
             icon: const Icon(Icons.refresh),

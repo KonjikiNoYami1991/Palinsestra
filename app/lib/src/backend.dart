@@ -47,6 +47,55 @@ typedef Favorites = ({
   Map<int, List<ChannelKey>> channels,
 });
 
+/// Un doppione in forma leggera per l'interfaccia (senza l'albero).
+final class DuplicateView {
+  const DuplicateView(this.id, this.reason, this.members);
+
+  factory DuplicateView.of(DuplicateSet d) {
+    final extras = d.extras.map((m) => m.key).toSet();
+    return DuplicateView(d.id, d.reason, [
+      for (final m in d.members)
+        DuplicateItem(
+          key: m.key,
+          title: m.variant.title,
+          group: m.group.path,
+          source: m.variant.source.name,
+          url: m.variant.entry.url,
+          extra: extras.contains(m.key),
+        ),
+    ]);
+  }
+
+  final String id;
+  final DuplicateReason reason;
+  final List<DuplicateItem> members;
+
+  Set<VariantKey> get extras => {
+    for (final m in members)
+      if (m.extra) m.key,
+  };
+}
+
+final class DuplicateItem {
+  const DuplicateItem({
+    required this.key,
+    required this.title,
+    required this.group,
+    required this.source,
+    required this.url,
+    required this.extra,
+  });
+
+  final VariantKey key;
+  final String title;
+  final List<String> group;
+  final String source;
+  final String url;
+
+  /// Da nascondere con "Nascondi i doppioni".
+  final bool extra;
+}
+
 /// Chiave di una richiesta "in onda / successivo".
 typedef NowNextKey = ({String tvgId, Duration shift});
 
@@ -187,6 +236,63 @@ final class Backend {
   ) => _update((w) {
     w.services.library.setCustomOrder(groupPathKey, order);
     return w.rebuild();
+  });
+
+  // ------------------------------------- importazione parziale e doppioni
+
+  /// Anteprima della playlist [sourceId] (già caricata) rispetto al resto
+  /// della libreria; `null` se la playlist non è disponibile.
+  Future<ImportPreview?> importPreview(String sourceId) => _call((w) {
+    final pl = w.services.refresh.playlists
+        .where((p) => p.source.id == sourceId)
+        .firstOrNull;
+    if (pl == null) return null;
+    final rules = w.services.library.loadRules();
+    return ImportPreview.of(pl, w.library, rules: rules);
+  });
+
+  Future<SourceFilter> sourceFilter(String sourceId) =>
+      _call((w) => w.services.library.sourceFilter(sourceId));
+
+  /// Salva la scelta d'importazione di [sourceId] e ricostruisce l'albero.
+  Future<LibraryUpdate> setSourceFilter(String sourceId, SourceFilter filter) =>
+      _update((w) {
+        w.services.library.setSourceFilter(sourceId, filter);
+        return w.rebuild();
+      });
+
+  /// Doppioni della libreria attuale, esclusi quelli "tenuti separati".
+  Future<List<DuplicateView>> duplicates() => _call(
+    (w) => [
+      for (final d in findDuplicates(
+        w.library,
+        dismissed: w.services.library.dismissedDuplicates,
+      ))
+        DuplicateView.of(d),
+    ],
+  );
+
+  /// Nasconde o rimostra voci (pulizia doppioni); l'albero si ricostruisce.
+  Future<LibraryUpdate> setHidden(Set<VariantKey> keys, bool hidden) =>
+      _update((w) {
+        w.services.library.setHidden(keys, hidden);
+        return w.rebuild();
+      });
+
+  /// "Tieni separati" un doppione (o annulla).
+  Future<void> setDuplicateDismissed(String id, bool dismissed) =>
+      _call((w) => w.services.library.setDuplicateDismissed(id, dismissed));
+
+  /// Voci nascoste, con il nome della sorgente (per "Rimostra").
+  Future<List<({VariantKey key, String source})>> hiddenVariants() => _call((
+    w,
+  ) {
+    final names = {for (final s in w.services.library.sources()) s.id: s.name};
+    return [
+      for (final MapEntry(key: id, value: f)
+          in w.services.library.loadRules().sourceFilters.entries)
+        for (final k in f.excludedVariants) (key: k, source: names[id] ?? id),
+    ];
   });
 
   /// Programmi in onda e successivi per più canali, con una sola chiamata.
@@ -426,6 +532,12 @@ final class _BackendWorker {
       channels: {for (final l in lists) l.id: services.library.favorites(l.id)},
     );
   }
+
+  /// Albero attuale (costruito ora se non c'è ancora).
+  ChannelLibrary get library =>
+      _library ??
+      LibraryBuilder(services.library.loadRules())
+          .build(services.refresh.playlists);
 
   /// Ricostruisce l'albero con le playlist attuali (regole cambiate).
   int rebuild() {

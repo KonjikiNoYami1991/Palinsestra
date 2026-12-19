@@ -155,9 +155,13 @@ class LibraryController extends ChangeNotifier {
 
   /// Aggiunge una sorgente (file o link). Le credenziali nell'indirizzo
   /// vanno nel portachiavi; nell'archivio resta l'indirizzo con i segnaposto.
+  ///
+  /// Con [choose] la playlist resta "in attesa" (non entra nulla) finché
+  /// l'utente non sceglie gruppi e canali con [applyImportChoice].
   Future<String> addSource({
     required String name,
     required String location,
+    bool choose = false,
   }) async {
     final text = location.trim();
     final isUrl = isHttpUrl(text);
@@ -180,10 +184,43 @@ class LibraryController extends ChangeNotifier {
         refreshInterval: isUrl ? const Duration(hours: 12) : null,
       ),
     );
+    if (choose) {
+      _apply(await backend.setSourceFilter(id, const SourceFilter.pending()));
+    }
     notifyListeners();
     await refreshNow(sourceId: id);
     return id;
   }
+
+  // ------------------------------------- importazione parziale e doppioni
+
+  /// Anteprima di una playlist già caricata (`null` se non disponibile).
+  Future<ImportPreview?> importPreview(String sourceId) =>
+      backend.importPreview(sourceId);
+
+  /// Scelta d'importazione attuale di una playlist.
+  Future<SourceFilter> sourceFilter(String sourceId) =>
+      backend.sourceFilter(sourceId);
+
+  /// Salva cosa importare di una playlist (si riapplica a ogni
+  /// aggiornamento).
+  Future<void> applyImportChoice(String sourceId, SourceFilter filter) async =>
+      _apply(await backend.setSourceFilter(sourceId, filter));
+
+  Future<List<DuplicateView>> duplicates() => backend.duplicates();
+
+  /// Nasconde (o rimostra) voci: restano nella playlist, non nell'elenco.
+  Future<void> setHidden(Set<VariantKey> keys, bool hidden) async {
+    if (keys.isEmpty) return;
+    _apply(await backend.setHidden(keys, hidden));
+  }
+
+  /// "Tieni separati": il doppione non viene più proposto.
+  Future<void> setDuplicateDismissed(String id, bool dismissed) =>
+      backend.setDuplicateDismissed(id, dismissed);
+
+  Future<List<({VariantKey key, String source})>> hiddenVariants() =>
+      backend.hiddenVariants();
 
   // ---------------------------------------------------------- preferiti
 
