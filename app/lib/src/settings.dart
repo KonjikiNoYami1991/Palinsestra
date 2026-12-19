@@ -5,9 +5,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'key_bindings.dart';
 import 'library_controller.dart';
 import 'playback.dart';
 import 'sleep_timer.dart';
@@ -31,10 +33,15 @@ class AppSettings extends ChangeNotifier {
     this._wheelZaps = false,
     this._stillWatchingHours = 0,
     List<String> recentSearches = const [],
+    Map<AppAction, List<LogicalKeyboardKey>> keyBindings = const {},
     this._volumeNormalization = false,
     this._subtitleLanguage,
     this.file,
-  }) : _recentSearches = List.of(recentSearches);
+  }) : _recentSearches = List.of(recentSearches),
+       _keys = {
+         for (final MapEntry(:key, :value) in keyBindings.entries)
+           key: List.of(value),
+       };
 
   /// Legge [file]; se manca o è illeggibile si parte dai predefiniti (un
   /// file rovinato non deve mai impedire l'avvio).
@@ -68,6 +75,21 @@ class AppSettings extends ChangeNotifier {
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
       wheelZaps: data['wheelZaps'] == true,
+      keyBindings: switch (data['keyBindings']) {
+        final Map<String, Object?> m => {
+          for (final MapEntry(:key, :value) in m.entries)
+            if (AppAction.values.where((a) => a.name == key).firstOrNull
+                case final action?)
+              if (value case final List<Object?> ids)
+                action: [
+                  for (final id in ids)
+                    if (id is int)
+                      LogicalKeyboardKey.findKeyByKeyId(id) ??
+                          LogicalKeyboardKey(id),
+                ],
+        },
+        _ => const {},
+      },
       recentSearches: switch (data['recentSearches']) {
         final List<Object?> l => [
           for (final q in l.take(maxRecentSearches))
@@ -112,6 +134,9 @@ class AppSettings extends ChangeNotifier {
   bool _wheelZaps;
   int _stillWatchingHours;
   final List<String> _recentSearches;
+
+  /// Solo le azioni con tasti diversi dai predefiniti.
+  final Map<AppAction, List<LogicalKeyboardKey>> _keys;
   bool _volumeNormalization;
   String? _subtitleLanguage;
   String? _lastChannel;
@@ -160,6 +185,49 @@ class AppSettings extends ChangeNotifier {
 
   Duration? get _infoBarTimeout =>
       _infoBarSeconds == 0 ? null : Duration(seconds: _infoBarSeconds);
+
+  /// Tasti dell'azione [a] (personalizzati o predefiniti).
+  List<LogicalKeyboardKey> keysOf(AppAction a) =>
+      List.unmodifiable(_keys[a] ?? defaultKeyBindings[a]!);
+
+  /// Azione legata al tasto [k], se c'è.
+  AppAction? actionOf(LogicalKeyboardKey k) =>
+      AppAction.values.where((a) => keysOf(a).contains(k)).firstOrNull;
+
+  bool get customKeys => _keys.isNotEmpty;
+
+  /// Lega [k] ad [a]. Se il tasto era di un'altra azione glielo toglie e
+  /// la restituisce (per dirlo a chi l'ha scelto): niente conflitti.
+  /// Errore per i tasti riservati (cifre, Invio, Esc, frecce…).
+  AppAction? bindKey(AppAction a, LogicalKeyboardKey k) {
+    if (isReservedKey(k)) {
+      throw ArgumentError.value(k, 'k', 'tasto riservato');
+    }
+    final previous = actionOf(k);
+    if (previous == a) return null;
+    _set(() {
+      if (previous != null) {
+        _setKeys(previous, [...keysOf(previous)]..remove(k));
+      }
+      _setKeys(a, [...keysOf(a), k]);
+    }, true);
+    return previous;
+  }
+
+  void unbindKey(AppAction a, LogicalKeyboardKey k) {
+    if (!keysOf(a).contains(k)) return;
+    _set(() => _setKeys(a, [...keysOf(a)]..remove(k)), true);
+  }
+
+  /// Torna ai tasti predefiniti per tutte le azioni.
+  void resetKeys() => _set(_keys.clear, _keys.isNotEmpty);
+
+  void _setKeys(AppAction a, List<LogicalKeyboardKey> keys) {
+    final defaults = defaultKeyBindings[a]!;
+    final same =
+        keys.length == defaults.length && keys.every(defaults.contains);
+    same ? _keys.remove(a) : _keys[a] = keys;
+  }
 
   static const maxRecentSearches = 8;
 
@@ -240,6 +308,11 @@ class AppSettings extends ChangeNotifier {
     'wheelZaps': _wheelZaps,
     'stillWatchingHours': _stillWatchingHours,
     if (_recentSearches.isNotEmpty) 'recentSearches': _recentSearches,
+    if (_keys.isNotEmpty)
+      'keyBindings': {
+        for (final MapEntry(:key, :value) in _keys.entries)
+          key.name: [for (final k in value) k.keyId],
+      },
     'volumeNormalization': _volumeNormalization,
     'subtitleLanguage': ?_subtitleLanguage,
     'lastChannel': ?_lastChannel,

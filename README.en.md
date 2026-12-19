@@ -74,6 +74,7 @@ recordings and an optional homelab server.
 - **List filters**: one playlist only, favourites only, only channels with a guide (also together with search);
   recent searches one click away
 - **Narrow windows and phones**: groups in a drawer, video on top and channels below
+- **Customisable shortcuts** for keyboard and remote (Settings › Shortcuts), with no conflicts
 - **Guide with a video inset**: the current channel keeps playing in a corner while you browse the guide
 - **Channel menu** (right click or long press): watch, pick a variant, favourites and channel details (number,
   group, guide, sources; never the addresses)

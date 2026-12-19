@@ -356,7 +356,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi; pulsante e tasto I)
 - [~] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando.
       Fatti ultimo canale (Backspace, giallo) e numeri; manca il precaricamento
-- [ ] Scorciatoie da tastiera e telecomando configurabili; screenshot
+- [x] Scorciatoie da tastiera e telecomando configurabili
+- [ ] Screenshot del video
 - [ ] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`)
 - [ ] **Contenuti protetti da DRM, solo in modo legittimo** (richiesta utente: "non per aggirare"): riprodurli
       quando il servizio fornisce una licenza valida, con i componenti ufficiali previsti (es. Widevine tramite il
@@ -380,7 +381,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       CH+/CH−, ⏭/⏮, ⏯ (ferma o riprende), ⏹, Guida, Info, rosso preferiti, verde guida, giallo ultimo canale, blu
       scorciatoie, zoom = schermo intero. Manca il gamepad
 - [ ] Scorciatoie da tastiera per tutto (zapping, volume, audio, sottotitoli, qualità, registra, preferiti, cerca)
-- [ ] Mappatura personalizzabile con rilevamento dei conflitti e ripristino predefiniti
+- [x] Mappatura personalizzabile con rilevamento dei conflitti e ripristino predefiniti (Impostazioni ›
+      Scorciatoie: si preme il tasto da aggiungere; un tasto già usato passa alla nuova azione e lo si dice)
 - [x] Riepilogo scorciatoie richiamabile (tasto `?`)
 
 ## Multiview
