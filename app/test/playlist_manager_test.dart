@@ -68,6 +68,27 @@ void main() {
       await settle(tester);
     }
 
+    Future<void> animate() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await settle(tester);
+    }
+
+    // Profili: salva le playlist attive e ritrovale nel menù.
+    await tester.tap(find.byKey(const Key('profile-menu')));
+    await animate();
+    await tester.tap(find.text('Salva le playlist attive come profilo…'));
+    await animate();
+    await tester.enterText(find.byKey(const Key('profile-name')), 'Casa');
+    await tester.tap(find.text('OK'));
+    await animate();
+    await tester.tap(find.byKey(const Key('profile-menu')));
+    await animate();
+    expect(find.text('Casa (2)'), findsOneWidget);
+    await tester.tapAt(Offset.zero);
+    await animate();
+
     await openTab('Statistiche');
     expect(find.text('Completezza dei dati'), findsOneWidget);
     expect(find.textContaining('in libreria'), findsWidgets);

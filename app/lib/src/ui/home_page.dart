@@ -12,6 +12,7 @@ import 'guide_page.dart';
 import '../window.dart';
 import 'player_pane.dart';
 import 'playlist_manager.dart';
+import 'profile_menu.dart';
 import 'sources_dialog.dart';
 
 /// Pagina principale (desktop): gruppi · canali · player.
@@ -320,6 +321,7 @@ class _ChannelPanel extends StatelessWidget {
                 onPressed: () => showPalinsestraAbout(context),
                 icon: const Icon(Icons.info_outline),
               ),
+              if (library.profiles.isNotEmpty) ProfileMenu(library: library),
               IconButton(
                 tooltip: 'Playlist',
                 onPressed: () => showPlaylistManager(context, library),
@@ -546,38 +548,77 @@ class _ReorderBar extends StatelessWidget {
   );
 }
 
-/// Chiede un nome (nuova lista, rinomina). `null` se annullato o vuoto.
+/// Chiede un nome (nuova lista, rinomina, profilo). `null` se annullato o
+/// vuoto.
 Future<String?> askName(
   BuildContext context, {
   required String title,
   String initial = '',
+  String label = 'Nome',
+  Key? fieldKey,
 }) async {
-  final text = TextEditingController(text: initial);
   final name = await showDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        controller: text,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: 'Nome'),
-        onSubmitted: (v) => Navigator.pop(context, v),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Annulla'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, text.text),
-          child: const Text('OK'),
-        ),
-      ],
+    builder: (context) => _NameDialog(
+      title: title,
+      initial: initial,
+      label: label,
+      fieldKey: fieldKey,
     ),
   );
-  text.dispose();
   final v = name?.trim();
   return v == null || v.isEmpty ? null : v;
+}
+
+/// Il campo di testo vive quanto il dialogo, anche durante l'animazione di
+/// chiusura (liberarlo subito dopo `showDialog` lo romperebbe).
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({
+    required this.title,
+    required this.initial,
+    required this.label,
+    this.fieldKey,
+  });
+
+  final String title;
+  final String initial;
+  final String label;
+  final Key? fieldKey;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _text = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      key: widget.fieldKey,
+      controller: _text,
+      autofocus: true,
+      decoration: InputDecoration(labelText: widget.label),
+      onSubmitted: (v) => Navigator.pop(context, v),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Annulla'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _text.text),
+        child: const Text('OK'),
+      ),
+    ],
+  );
 }
 
 /// Logo del canale (`tvg-logo`) o, se manca o non si carica, le iniziali.

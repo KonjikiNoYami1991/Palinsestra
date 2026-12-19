@@ -438,7 +438,27 @@ final class Backend {
     if (old.isEmpty || !old.first.sameFetchAs(source)) {
       return w.refreshNow(source.id);
     }
+    // Accesa o spenta: va caricata o tolta subito, non al prossimo giro.
+    if (old.first.enabled != source.enabled) return w.refreshDue();
     return w.rebuild();
+  });
+
+  // ------------------------------------------------- profili di sorgenti
+
+  Future<List<SourceProfile>> profiles() =>
+      _call((w) => w.services.library.profiles());
+
+  /// Crea (senza [id]) o modifica un profilo; restituisce l'id.
+  Future<int> saveProfile(String name, Set<String> sources, {int? id}) =>
+      _call((w) => w.services.library.saveProfile(name, sources, id: id));
+
+  Future<void> removeProfile(int id) =>
+      _call((w) => w.services.library.removeProfile(id));
+
+  /// Accende esattamente le playlist [ids] (un profilo, o un annullamento).
+  Future<LibraryUpdate> setEnabledSources(Set<String> ids) => _update((w) {
+    w.services.library.setEnabledSources(ids);
+    return w.refreshDue();
   });
 
   /// Confronto tra due playlist caricate (`null` se una manca).
@@ -666,6 +686,10 @@ final class _BackendWorker {
     unawaited(services.epgScheduler.start());
     return seq;
   }
+
+  /// Giro normale del pianificatore: carica le playlist appena accese
+  /// (dalla copia o con richiesta condizionale) e toglie quelle spente.
+  Future<int> refreshDue() async => _publish(await services.refresh.refresh());
 
   Future<int> refreshNow(String? sourceId) async =>
       _publish(await services.refresh.refreshNow(sourceId: sourceId));

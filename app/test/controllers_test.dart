@@ -174,6 +174,45 @@ void main() {
       },
     );
 
+    test('profili di sorgenti: salva, applica, annulla', () async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      final c = LibraryController(t.backend);
+      addTearDown(c.dispose);
+      final a = await c.addSource(name: 'A', location: t.playlistFile.path);
+      final b = await c.addSource(name: 'B', location: t.playlistFile.path);
+      int variantsOf(String id) => [
+        for (final ch in c.library!.allChannels)
+          for (final v in ch.variants)
+            if (v.source.id == id) v,
+      ].length;
+      expect(variantsOf(b), greaterThan(0));
+
+      final tutte = await c.saveProfile('Tutte');
+      final soloA = await c.saveProfile('Solo A', sources: {a});
+      expect(c.activeSourceProfile?.id, tutte);
+
+      final before = await c.applyProfile(soloA);
+      expect(before, {a, b});
+      expect(c.enabledSources, {a});
+      expect(c.activeSourceProfile?.name, 'Solo A');
+      expect(variantsOf(b), 0, reason: 'B esce subito dalla libreria');
+
+      await c.setEnabledSources(before!); // Annulla
+      expect(c.activeSourceProfile?.id, tutte);
+      expect(variantsOf(b), greaterThan(0), reason: 'B torna subito');
+
+      // Spenta a mano: nessun profilo corrisponde.
+      await c.editSource(c.sources.last.copyWith(enabled: false));
+      expect(c.activeSourceProfile?.id, soloA);
+      await c.removeProfile(soloA);
+      expect(c.activeSourceProfile, isNull);
+      expect(c.profiles.map((p) => p.name), ['Tutte']);
+    });
+
     test(
       'salute degli stream: a mano, esiti salvati, uno alla volta',
       () async {

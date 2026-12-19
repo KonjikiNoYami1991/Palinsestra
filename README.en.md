@@ -34,6 +34,8 @@ recordings and an optional homelab server.
     within safe limits and following the server's caching hints
   - **statistics** for each playlist: groups, quality stated in the names, live/movies/series/radio, how many
     channels have a guide id, logo and catch-up, and how much is left in your library after your choices
+  - **playlist profiles** (for example "Home" and "Sports"): switch which playlists are active in one click,
+    with undo
 - True fullscreen and a libmpv-based player
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*

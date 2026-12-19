@@ -128,8 +128,11 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       novità; gli errori non fanno dimenticare; "Prossimo controllo" in Panoramica), statistiche **fatte** (scheda "Statistiche": voci totali/in
       libreria/escluse, gruppi dal più grande con quante voci restano, qualità scritta nel nome SD/HD/Full HD/4K,
       dirette/film/serie/radio, quote con tvg-id/logo/numero/catch-up, HTTPS/HTTP/plugin, server diversi
-      (solo il numero), indirizzi ripetuti, intestazioni proprie, DRM dichiarato, riassunto della salute);
-      da fare: profili di sorgenti.
+      (solo il numero), indirizzi ripetuti, intestazioni proprie, DRM dichiarato, riassunto della salute),
+      profili di sorgenti **fatti** (insiemi di playlist attive, es. "Casa"/"Sport": menù nella barra principale e
+      nel gestore, applica con annulla, salva le attive, rinomina, aggiorna, elimina con annulla; il profilo
+      attivo si riconosce dalle playlist accese, mai salvato a parte; un profilo senza playlist rimaste non
+      spegne tutto). **Fase 3 completa.** Accendere o spegnere una playlist ora vale subito (prima al giro dopo).
       **Il gestore deve esserci anche su mobile e TV** (richiesta utente): impaginazione a una colonna su
       telefono (elenco → dettaglio), navigazione completa col telecomando su TV (focus visibile, niente
       trascinamento obbligatorio: priorità anche con pulsanti su/giù, niente azioni solo al passaggio del mouse)
