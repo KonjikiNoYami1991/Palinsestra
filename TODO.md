@@ -386,12 +386,15 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Riepilogo scorciatoie richiamabile (tasto `?`)
 
 ## Multiview
-- [ ] Più canali contemporaneamente: layout 2 (affiancati), 3, 4 (griglia 2×2), 1 grande + piccoli
-- [ ] Audio su un solo riquadro alla volta (quello selezionato), cambio con clic/tasto/tocco
-- [ ] Ingrandire un riquadro a schermo intero e tornare alla griglia; zapping indipendente per riquadro
-- [ ] Limiti rispettati e segnalati: decoder hardware disponibili, banda, connessioni massime del provider
-      (qualità ridotta automatica nei riquadri piccoli)
-- [ ] Failover sicuro valido anche per ogni riquadro; configurazioni di multiview salvabili
+- [x] Più canali contemporaneamente: layout 2 (affiancati), 3, 4 (griglia 2×2), 1 grande + piccoli (tasto V o
+      pulsante nella lista canali; il canale in visione va nel primo riquadro e all'uscita si riprende quello con l'audio)
+- [x] Audio su un solo riquadro alla volta (quello selezionato), cambio con clic/tasto (1…4)/tocco
+- [x] Ingrandire un riquadro (doppio clic o F) e tornare alla griglia (Esc); zapping indipendente per riquadro
+- [~] Limiti rispettati e segnalati: decoder hardware disponibili, banda, connessioni massime del provider
+      (qualità ridotta automatica nei riquadri piccoli). Fatto: avviso nel menù delle disposizioni ed errori
+      scritti nel riquadro; mancano il conteggio dei decoder e la qualità ridotta
+- [x] Failover sicuro valido anche per ogni riquadro (ogni riquadro ha il suo player con nuovi tentativi)
+- [ ] Configurazioni di multiview salvabili
 
 ## Promemoria dei programmi
 - [~] Promemoria dalla guida EPG su un programma (anche ricorrente per titolo). Fatto il singolo programma

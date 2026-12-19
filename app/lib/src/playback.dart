@@ -300,8 +300,18 @@ class PlaybackController extends ChangeNotifier {
     return out;
   }
 
+  // Le operazioni asincrone (stop, volume) possono finire dopo dispose:
+  // allora non si avvisa più nessuno.
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _cancelRetry();
     sleepTimer.dispose();
     idleCheck.dispose();
