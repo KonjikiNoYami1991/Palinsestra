@@ -163,13 +163,31 @@ class _GuidePageState extends State<GuidePage> {
     return lib.query.isEmpty ? base : '$base · "${lib.query}"';
   }
 
+  /// Frecce ←/→: con il focus su una cella della griglia si passa al
+  /// programma accanto (spostando il tempo se è fuori vista, come col
+  /// telecomando); altrimenti si scorre il tempo di mezz'ora.
+  void _arrow(TraversalDirection direction, Duration step) {
+    final focus = FocusManager.instance.primaryFocus;
+    final inGrid =
+        focus?.context?.findAncestorWidgetOfExactType<_GuideRow>() != null;
+    if (focus == null || !inGrid) {
+      _scrollTime(step);
+      return;
+    }
+    if (focus.focusInDirection(direction)) return;
+    _scrollTime(step);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (focus.context?.mounted ?? false) focus.focusInDirection(direction);
+    });
+  }
+
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
       const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-          _scrollTime(const Duration(minutes: -30)),
+          _arrow(TraversalDirection.left, const Duration(minutes: -30)),
       const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-          _scrollTime(const Duration(minutes: 30)),
+          _arrow(TraversalDirection.right, const Duration(minutes: 30)),
       const SingleActivator(LogicalKeyboardKey.home): _goNow,
       const SingleActivator(LogicalKeyboardKey.escape): () =>
           Navigator.of(context).maybePop(),
@@ -178,6 +196,8 @@ class _GuidePageState extends State<GuidePage> {
     },
     child: Focus(
       autofocus: true,
+      // Solo per ricevere i tasti: le frecce non devono finire qui.
+      skipTraversal: true,
       child: Scaffold(
         appBar: AppBar(
           title: Text('Guida · $_title', overflow: TextOverflow.ellipsis),
