@@ -96,7 +96,12 @@ class Reminders extends ChangeNotifier {
   final DateTime Function() _now;
   final _items = <String, Reminder>{};
   final _due = <Reminder>[];
+  final _started = <String>{};
   Timer? _timer;
+
+  /// Chiamata quando un programma con promemoria comincia (per il passaggio
+  /// automatico al canale, se l'utente l'ha scelto).
+  void Function(Reminder reminder)? onStart;
   Future<void> _saving = Future.value();
 
   /// Promemoria futuri, dal più vicino.
@@ -132,6 +137,23 @@ class Reminders extends ChangeNotifier {
   /// L'avviso è stato visto (Guarda o Ignora): sparisce.
   void dismiss(Reminder r) => remove(r);
 
+  /// La guida ha spostato il programma: il promemoria segue il nuovo
+  /// orario (e l'avviso già mostrato torna ad aspettare, se serve).
+  void move(Reminder r, DateTime start, DateTime? stop) {
+    if (!_items.containsKey(r.id) || start.isAtSameMomentAs(r.start)) return;
+    _items.remove(r.id);
+    _due.removeWhere((d) => d.id == r.id);
+    final moved = Reminder(
+      channelKey: r.channelKey,
+      channelName: r.channelName,
+      title: r.title,
+      start: start.toUtc(),
+      stop: stop?.toUtc(),
+    );
+    _items[moved.id] = moved;
+    _changed();
+  }
+
   void _changed() {
     _schedule();
     notifyListeners();
@@ -151,20 +173,21 @@ class Reminders extends ChangeNotifier {
     _timer = null;
     final now = _now().toUtc();
     var changed = false;
+    final starting = <Reminder>[];
     for (final r in upcoming) {
       if (!r.start.subtract(lead).isAfter(now) &&
           !_due.any((d) => d.id == r.id)) {
         _due.add(r);
         changed = true;
       }
+      if (!r.start.isAfter(now) && _started.add(r.id)) starting.add(r);
     }
     final before = _items.length;
     _prune();
     if (_items.length != before) changed = true;
-    final next = upcoming
-        .map((r) => r.start.subtract(lead))
-        .where((t) => t.isAfter(now))
-        .firstOrNull;
+    final next = ([
+      for (final r in upcoming) ...[r.start.subtract(lead), r.start],
+    ]..sort()).where((t) => t.isAfter(now)).firstOrNull;
     // Anche senza avvisi in arrivo, un controllo ogni tanto pulisce i
     // vecchi promemoria.
     final wait = next == null
@@ -172,6 +195,12 @@ class Reminders extends ChangeNotifier {
         : next.difference(now) + const Duration(milliseconds: 1);
     if (_items.isNotEmpty) _timer = Timer(wait, _tick);
     if (changed) notifyListeners();
+    // Solo i programmi appena iniziati (non quelli già passati all'avvio).
+    for (final r in starting) {
+      if (now.difference(r.start) < const Duration(minutes: 1)) {
+        onStart?.call(r);
+      }
+    }
   }
 
   void _tick() => _schedule();

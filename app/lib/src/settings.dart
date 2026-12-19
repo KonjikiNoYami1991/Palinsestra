@@ -21,6 +21,7 @@ class AppSettings extends ChangeNotifier {
     this._sleepAction = SleepAction.stopPlayback,
     this._resumeLastChannel = false,
     this._lastChannel,
+    this._reminderAutoSwitch = false,
     this.file,
   });
 
@@ -51,6 +52,7 @@ class AppSettings extends ChangeNotifier {
         SleepAction.stopPlayback,
       ),
       resumeLastChannel: data['resumeLastChannel'] == true,
+      reminderAutoSwitch: data['reminderAutoSwitch'] == true,
       lastChannel: switch (data['lastChannel']) {
         final String v => v,
         _ => null,
@@ -66,6 +68,7 @@ class AppSettings extends ChangeNotifier {
   ChannelSort _channelSort;
   SleepAction _sleepAction;
   bool _resumeLastChannel;
+  bool _reminderAutoSwitch;
   String? _lastChannel;
   Future<void> _saving = Future.value();
 
@@ -87,6 +90,12 @@ class AppSettings extends ChangeNotifier {
   set resumeLastChannel(bool v) =>
       _set(() => _resumeLastChannel = v, _resumeLastChannel != v);
 
+  /// All'inizio di un programma con promemoria passa da solo al suo canale
+  /// (solo se scelto: di base resta l'avviso).
+  bool get reminderAutoSwitch => _reminderAutoSwitch;
+  set reminderAutoSwitch(bool v) =>
+      _set(() => _reminderAutoSwitch = v, _reminderAutoSwitch != v);
+
   /// Chiave dell'ultimo canale guardato (`ChannelKey.value`): solo
   /// l'identità del canale, mai il suo indirizzo.
   String? get lastChannel => _lastChannel;
@@ -104,6 +113,7 @@ class AppSettings extends ChangeNotifier {
     'channelSort': _channelSort.name,
     'sleepAction': _sleepAction.name,
     'resumeLastChannel': _resumeLastChannel,
+    'reminderAutoSwitch': _reminderAutoSwitch,
     'lastChannel': ?_lastChannel,
   };
 
