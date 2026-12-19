@@ -19,7 +19,7 @@ Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
       Manca: icone (3:1) non coperte dai test automatici
 - [x] Revisione delle schermate esistenti (lista canali, guida, gestore, player) e test automatici
       (`app/test/accessibility_test.dart`: bersagli, etichette, contrasto in tema scuro e chiaro, testo al 200%,
-      tastiera/telecomando). L'editor ha bisogno di un suo test a parte
+      tastiera/telecomando), scheda Editor compresa
 
 ## Maiuscole indifferenti (richiesta utente: "rendi tutto il più possibile case-insensitive")
 - [x] `tvg-id` ↔ guida EPG: programmi cercati in minuscolo (archivio EPG v4, migra i dati esistenti)
