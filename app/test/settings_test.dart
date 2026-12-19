@@ -83,6 +83,17 @@ void main() {
     s.stillWatchingHours = 3;
     expect(playback.idleCheck.after, const Duration(hours: 3));
     expect(playback.infoBarTimeout, isNull);
+    lib.search('Due');
+    await lib.addSource(name: 'A', location: t.playlistFile.path);
+    await playback.play(lib.visibleChannels.first);
+    expect(s.recentSearches, ['Due']);
+    s
+      ..addRecentSearch('due')
+      ..addRecentSearch('rai');
+    expect(s.recentSearches, ['rai', 'due']);
+    s.clearRecentSearches();
+    expect(s.recentSearches, isEmpty);
+    lib.search('');
     s.audioLanguage = 'deu';
     expect(engine.languages?.$1, ['deu', 'de', 'ger']);
     expect(engine.languages?.$2, isEmpty);

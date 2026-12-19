@@ -285,7 +285,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       `tvg-name`, gruppo e numero; mancano i programmi (serve FTS5 nell'archivio EPG)
 - [x] Filtri: sorgente, preferiti, solo canali con la guida (il gruppo è quello aperto a sinistra)
 - [ ] Filtro "solo funzionanti" (serve lo stato di salute dei canali, PR 2)
-- [ ] Risultati raggruppati come nell'albero (niente doppioni) e cronologia delle ricerche recenti
+- [x] Risultati come nell'albero, senza doppioni (un canale con più varianti è una riga sola)
+- [x] Ricerche recenti (quelle da cui si è guardato un canale, al massimo 8), con pulsante per svuotarle
 - [x] Digitazione del numero canale da telecomando/tastiera (cifre e tastierino, Invio per non aspettare;
       `tvg-chno` nella vista e poi in tutta la libreria, altrimenti la posizione nell'elenco)
 

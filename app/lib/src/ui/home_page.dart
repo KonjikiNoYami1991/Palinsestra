@@ -876,15 +876,7 @@ class _ChannelPanel extends StatelessWidget {
           // sua e i pulsanti sotto, così nessuno viene schiacciato.
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final search = TextField(
-                decoration: const InputDecoration(
-                  hintText: 'Cerca canale, gruppo o numero',
-                  prefixIcon: Icon(Icons.search),
-                  isDense: true,
-                  border: OutlineInputBorder(),
-                ),
-                onChanged: library.search,
-              );
+              final search = _SearchField(library: library, settings: settings);
               final buttons = <Widget>[
                 _SortMenu(library: library),
                 _FilterMenu(library: library),
@@ -1306,6 +1298,76 @@ class _FavoriteListMenu extends StatelessWidget {
       PopupMenuItem(value: 'rename', child: Text('Rinomina')),
       PopupMenuItem(value: 'delete', child: Text('Elimina')),
     ],
+  );
+}
+
+/// Campo di ricerca con le ricerche recenti (quelle da cui si è poi
+/// guardato un canale), richiamabili dal pulsante con l'orologio.
+class _SearchField extends StatefulWidget {
+  const _SearchField({required this.library, required this.settings});
+
+  final LibraryController library;
+  final AppSettings settings;
+
+  @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField> {
+  late final _text = TextEditingController(text: widget.library.query);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _use(String q) {
+    _text.text = q;
+    _text.selection = TextSelection.collapsed(offset: q.length);
+    widget.library.search(q);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([widget.settings, _text]),
+    builder: (context, _) {
+      final recent = widget.settings.recentSearches;
+      final Widget? suffix = _text.text.isNotEmpty
+          ? IconButton(
+              tooltip: 'Svuota la ricerca',
+              onPressed: () => _use(''),
+              icon: const Icon(Icons.close),
+            )
+          : recent.isEmpty
+          ? null
+          : PopupMenuButton<String?>(
+              key: const Key('recent-searches'),
+              tooltip: 'Ricerche recenti',
+              icon: const Icon(Icons.history),
+              onSelected: (q) =>
+                  q == null ? widget.settings.clearRecentSearches() : _use(q),
+              itemBuilder: (_) => [
+                for (final q in recent) PopupMenuItem(value: q, child: Text(q)),
+                const PopupMenuDivider(),
+                const PopupMenuItem<String?>(
+                  value: null,
+                  child: Text('Cancella le ricerche recenti'),
+                ),
+              ],
+            );
+      return TextField(
+        controller: _text,
+        decoration: InputDecoration(
+          hintText: 'Cerca canale, gruppo o numero',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: suffix,
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
+        onChanged: widget.library.search,
+      );
+    },
   );
 }
 
