@@ -186,7 +186,7 @@ void main() {
         'Panoramica',
         'Famiglia',
         'Contenuto',
-        // 'Editor': controllato a parte.
+        'Editor',
         'Statistiche',
         'Regole',
         'Guida',
