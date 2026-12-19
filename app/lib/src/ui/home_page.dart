@@ -862,16 +862,37 @@ class _GroupPanel extends StatelessWidget {
         : library.groupPath.join(GroupNode.pathKeySeparator);
     Widget tile(GroupNode g, int depth) {
       final key = g.path.join(GroupNode.pathKeySeparator);
-      final item = ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.only(left: 16.0 + depth * 14, right: 8),
-        selected: key == selected,
-        title: Text(g.name, overflow: TextOverflow.ellipsis),
-        trailing: Text('${g.allChannels.length}'),
-        onTap: () {
-          library.selectGroup(g.path);
-          onPicked?.call();
-        },
+      // Clic destro o pressione lunga: sposta su/giù o torna all'ordine
+      // della playlist (anche da telecomando, senza trascinare).
+      final item = Builder(
+        builder: (context) => Listener(
+          onPointerDown: (e) {
+            if (e.kind == PointerDeviceKind.mouse &&
+                e.buttons & kSecondaryMouseButton != 0) {
+              _groupMenu(context, g, e.position);
+            }
+          },
+          child: ListTile(
+            key: ValueKey('group-${g.pathKey}'),
+            dense: true,
+            contentPadding: EdgeInsets.only(left: 16.0 + depth * 14, right: 8),
+            selected: key == selected,
+            title: Text(g.name, overflow: TextOverflow.ellipsis),
+            trailing: Text('${g.allChannels.length}'),
+            onTap: () {
+              library.selectGroup(g.path);
+              onPicked?.call();
+            },
+            onLongPress: () {
+              final box = context.findRenderObject()! as RenderBox;
+              _groupMenu(
+                context,
+                g,
+                box.localToGlobal(box.size.center(Offset.zero)),
+              );
+            },
+          ),
+        ),
       );
       final subs = library.subgroups(g);
       if (subs.isEmpty) return item;
@@ -934,6 +955,45 @@ class _GroupPanel extends StatelessWidget {
         for (final g in library.topGroups) tile(g, 0),
       ],
     );
+  }
+}
+
+extension on _GroupPanel {
+  Future<void> _groupMenu(BuildContext context, GroupNode g, Offset at) async {
+    final parent = library.library?.group(g.path.sublist(0, g.path.length - 1));
+    if (parent == null) return;
+    final siblings = library.subgroups(parent);
+    final i = siblings.indexWhere((x) => x.key == g.key);
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final action = await showMenu<VoidCallback>(
+      context: context,
+      position: RelativeRect.fromRect(
+        at & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        PopupMenuItem(
+          key: const Key('group-up'),
+          enabled: i > 0,
+          value: () => library.moveGroup(g, -1),
+          child: const Text('Sposta su'),
+        ),
+        PopupMenuItem(
+          key: const Key('group-down'),
+          enabled: i >= 0 && i < siblings.length - 1,
+          value: () => library.moveGroup(g, 1),
+          child: const Text('Sposta giù'),
+        ),
+        PopupMenuItem(
+          key: const Key('group-reset'),
+          enabled: library.hasGroupOrder(parent),
+          value: () => library.resetGroupOrder(parent),
+          child: const Text('Ordine della playlist'),
+        ),
+      ],
+    );
+    action?.call();
   }
 }
 

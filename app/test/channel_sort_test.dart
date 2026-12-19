@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
 import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/settings.dart';
 
 import 'helpers.dart';
 
@@ -77,4 +81,46 @@ void main() {
     );
     lib.dispose();
   });
+
+  test(
+    'ordine dei gruppi: su/giù, nelle preferenze, ritorno alla playlist',
+    () async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      final lib = LibraryController(t.backend);
+      final playback = PlaybackController(FakeEngine());
+      final file = File('${t.dir.path}/settings.json');
+      final settings = AppSettings(file: file);
+      final unbind = settings.bind(lib, playback);
+      await lib.addSource(name: 'A', location: t.playlistFile.path);
+      List<String> top() => [for (final g in lib.topGroups) g.name];
+
+      expect(top(), ['Italia', 'Musica']);
+      final musica = lib.topGroups.last;
+      expect(lib.moveGroup(musica, 1), isFalse, reason: 'già in fondo');
+      expect(lib.moveGroup(musica, -1), isTrue);
+      expect(top(), ['Musica', 'Italia']);
+      expect(lib.hasGroupOrder(lib.library!.root), isTrue);
+      expect(
+        settings.groupOrder,
+        isNotEmpty,
+        reason: 'salvato nelle preferenze',
+      );
+      await settings.flush();
+      unbind();
+
+      // Nuova sessione: l'ordine torna dalle preferenze.
+      final again = await AppSettings.load(file);
+      final lib2 = LibraryController(t.backend);
+      again.bind(lib2, PlaybackController(FakeEngine()));
+      await lib2.start();
+      expect([for (final g in lib2.topGroups) g.name], ['Musica', 'Italia']);
+      lib2.resetGroupOrder(lib2.library!.root);
+      expect([for (final g in lib2.topGroups) g.name], ['Italia', 'Musica']);
+      expect(again.groupOrder, isEmpty);
+    },
+  );
 }

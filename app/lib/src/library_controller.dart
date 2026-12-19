@@ -182,10 +182,69 @@ class LibraryController extends ChangeNotifier {
   /// [setVisibilityFilter]).
   List<GroupNode> get topGroups => subgroups(_library?.root);
 
-  /// Sottogruppi visibili di [g].
+  /// Ordine personalizzato dei gruppi: per ogni gruppo padre (`pathKey`,
+  /// vuoto = primo livello) le chiavi dei figli nell'ordine scelto. I gruppi
+  /// nuovi vanno in fondo, nell'ordine della playlist. Salvato nelle
+  /// preferenze (`settings.json`), non nell'archivio.
+  Map<String, List<String>> get groupOrder => Map.unmodifiable(_groupOrder);
+  Map<String, List<String>> _groupOrder = const {};
+
+  void setGroupOrder(Map<String, List<String>> order) {
+    _groupOrder = {
+      for (final e in order.entries)
+        if (e.value.isNotEmpty) e.key: List.unmodifiable(e.value),
+    };
+    notifyListeners();
+  }
+
+  /// `true` se i figli di [parent] hanno un ordine scelto a mano.
+  bool hasGroupOrder(GroupNode? parent) =>
+      _groupOrder.containsKey(parent?.pathKey ?? '');
+
+  List<GroupNode> _ordered(GroupNode? parent) {
+    final all = parent?.groups ?? const <GroupNode>[];
+    final order = _groupOrder[parent?.pathKey ?? ''];
+    if (order == null) return all;
+    final at = {for (final (i, k) in order.indexed) k: i};
+    final indexed = [...all.indexed]
+      ..sort((a, b) {
+        final c = (at[a.$2.key] ?? order.length + a.$1).compareTo(
+          at[b.$2.key] ?? order.length + b.$1,
+        );
+        return c != 0 ? c : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, g) in indexed) g];
+  }
+
+  /// Sposta [g] di un posto (su con [delta] −1, giù con +1) tra i gruppi
+  /// visibili dello stesso padre. `false` se è già al bordo.
+  bool moveGroup(GroupNode g, int delta) {
+    if (g.path.isEmpty) return false;
+    final parent = _library?.group(g.path.sublist(0, g.path.length - 1));
+    if (parent == null) return false;
+    final visible = subgroups(parent);
+    final i = visible.indexWhere((x) => x.key == g.key);
+    final j = i + delta.sign;
+    if (i < 0 || j < 0 || j >= visible.length) return false;
+    final all = [for (final x in _ordered(parent)) x.key];
+    final a = all.indexOf(g.key), b = all.indexOf(visible[j].key);
+    all[a] = visible[j].key;
+    all[b] = g.key;
+    setGroupOrder({..._groupOrder, parent.pathKey: all});
+    return true;
+  }
+
+  /// Torna all'ordine della playlist per i figli di [parent].
+  void resetGroupOrder(GroupNode? parent) {
+    final key = parent?.pathKey ?? '';
+    if (!_groupOrder.containsKey(key)) return;
+    setGroupOrder({..._groupOrder}..remove(key));
+  }
+
+  /// Sottogruppi visibili di [g], nell'ordine scelto.
   List<GroupNode> subgroups(GroupNode? g) {
     final hide = _hideGroup;
-    final all = g?.groups ?? const <GroupNode>[];
+    final all = _ordered(g);
     return hide == null
         ? all
         : [

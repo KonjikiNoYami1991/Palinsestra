@@ -256,7 +256,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       (i canali nuovi si inseriscono vicino ai loro "vicini" originali, non in fondo a caso)
 - [x] Trascinamento nell'interfaccia per l'ordine dei canali: modalità "Modifica ordine" (solo su richiesta) nei
       gruppi senza sottogruppi e nelle liste di preferiti, pulsante "Ordine della playlist" per tornare all'originale
-- [ ] Ordine personalizzato dei **gruppi** (archivio e interfaccia) e dei canali in gruppi con sottogruppi
+- [~] Ordine personalizzato dei **gruppi** (archivio e interfaccia) e dei canali in gruppi con sottogruppi.
+      Fatti i gruppi: clic destro o pressione lunga › "Sposta su/giù", "Ordine della playlist" (per livello; i
+      gruppi nuovi in fondo), salvato in `settings.json`. Mancano i canali nei gruppi con sottogruppi
 - [x] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
 - [ ] **Ordinamento LCN** (numerazione logica dei canali) **per tutti i paesi del mondo** (richiesta utente),
       solo se scelto dall'utente (il default resta l'ordine della playlist). Tabelle LCN per paese come **file di
