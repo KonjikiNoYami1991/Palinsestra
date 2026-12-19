@@ -22,6 +22,7 @@ export 'src/rules.dart';
 export 'src/scheduler.dart';
 export 'src/source.dart';
 export 'src/source_rules.dart';
+export 'src/stats.dart';
 export 'src/changes.dart';
 export 'src/choices.dart';
 export 'src/store.dart';
