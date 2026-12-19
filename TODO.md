@@ -3,6 +3,15 @@
 Elenco operativo e dettagliato. La visione per fasi è in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 
+## Maiuscole indifferenti (richiesta utente: "rendi tutto il più possibile case-insensitive")
+- [x] `tvg-id` ↔ guida EPG: programmi cercati in minuscolo (archivio EPG v4, migra i dati esistenti)
+- [x] Già senza maiuscole: `tvg-id` nella libreria (varianti, failover, doppioni, confronto), chiavi dei nomi
+      di canali e gruppi (`NameNormalizer`), regole automatiche, host nei confronti degli URL
+- [ ] Da controllare/estendere: ricerca canali e guida, filtri e anteprima d'importazione, nomi delle
+      sorgenti EPG e delle playlist, preferiti per nome, abbinamento per nome nella copertura EPG,
+      lettore XMLTV (`channel` dei programmi), sidecar WorldLiveTV. Mai cambiare i byte dell'originale:
+      solo i confronti diventano insensibili alle maiuscole
+
 ## Ispirazione (solo ispirazione!)
 Palinsestra è un programma **originale**. Da Televizo, TiviMate e Hypnotix si studiano solo le **idee** di
 esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.

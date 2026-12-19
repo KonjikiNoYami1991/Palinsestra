@@ -166,7 +166,7 @@ final class EpgStore {
   /// Archivio in memoria (test, anteprime).
   factory EpgStore.inMemory() => EpgStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
 
   /// Priorità delle righe orfane (sorgente senza riga in `source`).
   static const _lastPriority = 1 << 30;
@@ -189,6 +189,7 @@ final class EpgStore {
       if (version < 1) _createV1();
       if (version < 2) _migrateToV2();
       if (version < 3) _migrateToV3();
+      if (version < 4) _migrateToV4();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -250,6 +251,18 @@ final class EpgStore {
     ''');
   }
 
+  /// v4: programmi cercati per `tvg-id` senza badare alle maiuscole (le
+  /// playlist scrivono spesso `rai1.it` dove la guida ha `Rai1.it`).
+  void _migrateToV4() {
+    _db.execute('''
+      UPDATE OR IGNORE programme SET channel_id = lower(channel_id);
+      DELETE FROM programme WHERE channel_id <> lower(channel_id);
+    ''');
+  }
+
+  /// Chiave di ricerca dei programmi: id del canale in minuscolo.
+  static String _key(String channelId) => channelId.toLowerCase();
+
   /// Sostituisce i dati della sorgente [source] con quelli di [items].
   ///
   /// Una sorgente nuova va in fondo all'ordine di priorità. [url], [etag] e
@@ -284,7 +297,7 @@ final class EpgStore {
           case EpgProgramme():
             insertProgramme.execute([
               source,
-              item.channelId,
+              _key(item.channelId),
               _secs(item.start),
               item.stop == null ? null : _secs(item.stop!),
               item.title,
@@ -492,7 +505,7 @@ final class EpgStore {
         'AND IFNULL(p.stop, p.start + ?) > ? '
         '${source == null ? '' : 'AND p.source = ?'} '
         'ORDER BY prio, p.source, p.start',
-        [channelId, hi, fallbackDuration.inSeconds, lo, ?source],
+        [_key(channelId), hi, fallbackDuration.inSeconds, lo, ?source],
       );
 
   static int _stopOf(Row r) =>
@@ -555,12 +568,12 @@ final class EpgStore {
       'SELECT start, stop, data FROM programme WHERE channel_id = ? '
       'AND start <= ? AND IFNULL(stop, start + ?) > ? AND source = ? '
       'ORDER BY start DESC LIMIT 1',
-      [channelId, t, fallbackDuration.inSeconds, t, source],
+      [_key(channelId), t, fallbackDuration.inSeconds, t, source],
     );
     final next = _db.select(
       'SELECT start, stop, data FROM programme WHERE channel_id = ? '
       'AND start > ? AND source = ? ORDER BY start LIMIT 1',
-      [channelId, t, source],
+      [_key(channelId), t, source],
     );
     return (
       now: now.isEmpty ? null : _programmeFromRow(channelId, now.first, shift),
@@ -582,7 +595,7 @@ final class EpgStore {
                 .select(
                   'SELECT MAX(s) FROM (SELECT MIN(start) AS s FROM programme '
                   'WHERE channel_id = ? AND start > ? GROUP BY source)',
-                  [channelId, t],
+                  [_key(channelId), t],
                 )
                 .first
                 .columnAt(0)
@@ -601,6 +614,20 @@ final class EpgStore {
       next: next == null ? null : _programmeFromRow(channelId, next, shift),
     );
   }
+
+  /// Fin dove arriva la guida per ogni canale: id in minuscolo → fine
+  /// dell'ultimo programma (tutte le sorgenti). Serve alla copertura EPG.
+  Map<String, DateTime> guideEnds() => {
+    for (final r in _db.select(
+      'SELECT channel_id, MAX(IFNULL(stop, start + ?)) AS e '
+      'FROM programme GROUP BY channel_id',
+      [fallbackDuration.inSeconds],
+    ))
+      r['channel_id'] as String: DateTime.fromMillisecondsSinceEpoch(
+        (r['e'] as int) * 1000,
+        isUtc: true,
+      ),
+  };
 
   /// Elimina i programmi finiti prima di [time] (giorni da conservare).
   /// Restituisce quanti ne ha eliminati.
