@@ -203,6 +203,28 @@ final class Backend {
     );
   }
 
+  /// Programmi di più canali nell'intervallo [[from], [to]), con una sola
+  /// chiamata (guida a griglia).
+  Future<Map<NowNextKey, List<EpgProgramme>>> programmes(
+    Iterable<NowNextKey> keys,
+    DateTime from,
+    DateTime to,
+  ) {
+    final list = keys.toList();
+    final lo = from.toUtc(), hi = to.toUtc();
+    return _call(
+      (w) => {
+        for (final k in list)
+          k: w.services.epg.programmes(
+            k.tvgId,
+            from: lo,
+            to: hi,
+            shift: k.shift,
+          ),
+      },
+    );
+  }
+
   /// Chiavi del portachiavi ancora in uso (sorgenti e guide EPG).
   Future<Set<String>> credentialKeys() => _call(
     (w) => {
