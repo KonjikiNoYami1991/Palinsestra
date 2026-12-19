@@ -63,7 +63,9 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       anche con surrogati spaiati; senza BOM o con byte dispari resta il fallback Latin-1
 - [x] Modifica della durata `#EXTINF` (`entry.duration = '3600'`/`null`: cambia solo quel token)
 - [ ] Parsing in streaming/isolate per playlist molto grandi (>100k canali) + benchmark
-- [ ] Unione di playlist (merge) con deduplica per `tvg-id`/URL
+- [x] Unione di playlist (merge) con deduplica per `tvg-id`/URL (`mergeDocuments`: per indirizzo di default,
+      `tvg-id` solo a scelta perché unisce le varianti HD/SD; guide EPG riunite; canali copiati riga per riga).
+      Nell'app l'unione resta quella delle playlist figlie; questa serve al server e agli strumenti
 - [x] Export: M3U standard, M3U per Kodi (IPTV Simple), JSON, CSV (`exportDocument`; scelta del formato nella
       finestra "Esporta" dell'app, sempre senza credenziali di base; CSV con le formule neutralizzate)
 - [ ] Fixture reali anonimizzate in `test/fixtures/` (protette da `.gitattributes -text`)
