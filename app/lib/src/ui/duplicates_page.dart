@@ -17,9 +17,20 @@ Future<void> showDuplicates(BuildContext context, LibraryController library) =>
 /// toccano), si nascondono solo dall'elenco e si possono rimostrare.
 /// I canali solo "simili" per nome non si nascondono mai in blocco.
 class DuplicatesPage extends StatefulWidget {
-  const DuplicatesPage({super.key, required this.library});
+  const DuplicatesPage({
+    super.key,
+    required this.library,
+    this.sourceId,
+    this.embedded = false,
+  });
 
   final LibraryController library;
+
+  /// Solo i doppioni che toccano questa playlist (`null`: tutti).
+  final String? sourceId;
+
+  /// Dentro un'altra pagina (gestore delle playlist): senza barra.
+  final bool embedded;
 
   @override
   State<DuplicatesPage> createState() => _DuplicatesPageState();
@@ -38,8 +49,15 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
   }
 
   Future<void> _reload() async {
-    final sets = await _lib.duplicates();
-    final hidden = await _lib.hiddenVariants();
+    final id = widget.sourceId;
+    final sets = [
+      for (final d in await _lib.duplicates())
+        if (id == null || d.members.any((m) => m.key.sourceId == id)) d,
+    ];
+    final hidden = [
+      for (final h in await _lib.hiddenVariants())
+        if (id == null || h.key.sourceId == id) h,
+    ];
     if (!mounted) return;
     setState(() {
       _sets = sets;
@@ -90,6 +108,42 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
       for (final d in sets ?? const <DuplicateView>[])
         if (d.reason.isCertain) d,
     ];
+    final body = sets == null
+        ? const Center(child: CircularProgressIndicator())
+        : sets.isEmpty
+        ? const Center(child: Text('Nessun doppione trovato.'))
+        : ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${sets.length} gruppi di doppioni, '
+                      '${certain.length} certi. Le playlist originali non '
+                      'vengono modificate: le voci nascoste si possono '
+                      'rimostrare.',
+                    ),
+                  ),
+                  if (certain.isNotEmpty)
+                    FilledButton.tonal(
+                      onPressed: () => _hide({
+                        for (final d in certain) ...d.extras,
+                      }, 'Doppioni certi nascosti'),
+                      child: const Text('Nascondi tutti i certi'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              for (final d in sets)
+                _DuplicateCard(
+                  set: d,
+                  onHide: () => _hide(d.extras, 'Doppioni nascosti'),
+                  onDismiss: () => _dismiss(d),
+                ),
+            ],
+          );
+    if (widget.embedded) return body;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Pulizia doppioni'),
@@ -105,41 +159,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
           const SizedBox(width: 8),
         ],
       ),
-      body: sets == null
-          ? const Center(child: CircularProgressIndicator())
-          : sets.isEmpty
-          ? const Center(child: Text('Nessun doppione trovato.'))
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${sets.length} gruppi di doppioni, '
-                        '${certain.length} certi. Le playlist originali non '
-                        'vengono modificate: le voci nascoste si possono '
-                        'rimostrare.',
-                      ),
-                    ),
-                    if (certain.isNotEmpty)
-                      FilledButton.tonal(
-                        onPressed: () => _hide({
-                          for (final d in certain) ...d.extras,
-                        }, 'Doppioni certi nascosti'),
-                        child: const Text('Nascondi tutti i certi'),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                for (final d in sets)
-                  _DuplicateCard(
-                    set: d,
-                    onHide: () => _hide(d.extras, 'Doppioni nascosti'),
-                    onDismiss: () => _dismiss(d),
-                  ),
-              ],
-            ),
+      body: body,
     );
   }
 }
@@ -230,19 +250,34 @@ Future<void> showHiddenVariants(
   LibraryController library,
 ) => showDialog<void>(
   context: context,
-  builder: (_) => _HiddenDialog(library: library),
+  builder: (context) => AlertDialog(
+    title: const Text('Voci nascoste'),
+    content: SizedBox(
+      width: 480,
+      height: 360,
+      child: HiddenList(library: library),
+    ),
+    actions: [
+      FilledButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Chiudi'),
+      ),
+    ],
+  ),
 );
 
-class _HiddenDialog extends StatefulWidget {
-  const _HiddenDialog({required this.library});
+/// Elenco delle voci nascoste (di una playlist o di tutte), con "Rimostra".
+class HiddenList extends StatefulWidget {
+  const HiddenList({super.key, required this.library, this.sourceId});
 
   final LibraryController library;
+  final String? sourceId;
 
   @override
-  State<_HiddenDialog> createState() => _HiddenDialogState();
+  State<HiddenList> createState() => _HiddenListState();
 }
 
-class _HiddenDialogState extends State<_HiddenDialog> {
+class _HiddenListState extends State<HiddenList> {
   List<({VariantKey key, String source})>? _items;
 
   @override
@@ -252,45 +287,36 @@ class _HiddenDialogState extends State<_HiddenDialog> {
   }
 
   Future<void> _reload() async {
-    final items = await widget.library.hiddenVariants();
+    final id = widget.sourceId;
+    final items = [
+      for (final h in await widget.library.hiddenVariants())
+        if (id == null || h.key.sourceId == id) h,
+    ];
     if (mounted) setState(() => _items = items);
   }
 
   @override
   Widget build(BuildContext context) {
     final items = _items;
-    return AlertDialog(
-      title: const Text('Voci nascoste'),
-      content: SizedBox(
-        width: 480,
-        height: 360,
-        child: items == null
-            ? const Center(child: CircularProgressIndicator())
-            : items.isEmpty
-            ? const Text('Nessuna voce nascosta.')
-            : ListView(
-                children: [
-                  for (final i in items)
-                    ListTile(
-                      dense: true,
-                      title: Text(i.key.title),
-                      subtitle: Text(i.source),
-                      trailing: TextButton(
-                        onPressed: () async {
-                          await widget.library.setHidden({i.key}, false);
-                          await _reload();
-                        },
-                        child: const Text('Rimostra'),
-                      ),
-                    ),
-                ],
-              ),
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Chiudi'),
-        ),
+    if (items == null) return const Center(child: CircularProgressIndicator());
+    if (items.isEmpty) {
+      return const Center(child: Text('Nessuna voce nascosta.'));
+    }
+    return ListView(
+      children: [
+        for (final i in items)
+          ListTile(
+            dense: true,
+            title: Text(i.key.title),
+            subtitle: Text(i.source),
+            trailing: TextButton(
+              onPressed: () async {
+                await widget.library.setHidden({i.key}, false);
+                await _reload();
+              },
+              child: const Text('Rimostra'),
+            ),
+          ),
       ],
     );
   }

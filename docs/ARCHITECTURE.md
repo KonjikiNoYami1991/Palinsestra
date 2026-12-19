@@ -47,7 +47,10 @@ o NAS con Docker. I client funzionano anche senza server.
 - **Failover sicuro:** si passa solo tra varianti dello stesso canale (stesso `tvg-id` o
   raggruppamento confermato). Mai su un canale diverso, nemmeno se ha un nome simile.
 - L'albero è una vista: le playlist originali non vengono toccate finché non le modifichi
-  nell'editor.
+  nell'editor. Importazione parziale, voci nascoste, unioni, ordini e preferiti sono **regole**
+  salvate a parte, applicate sopra gli originali e reversibili (verificato da test byte per byte).
+- **Playlist separate di default:** ogni sorgente ha i suoi gruppi e canali; con più sorgenti
+  ognuna è una cartella di primo livello. Si uniscono solo le sorgenti che l'utente sceglie.
 
 ## Limiti noti
 

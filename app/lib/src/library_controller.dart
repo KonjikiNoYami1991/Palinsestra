@@ -209,6 +209,78 @@ class LibraryController extends ChangeNotifier {
 
   Future<List<DuplicateView>> duplicates() => backend.duplicates();
 
+  // ------------------------------------------------ gestore delle playlist
+
+  /// Insiemi di sorgenti unite (scelta dell'utente).
+  Future<List<Set<String>>> mergedSources() => backend.mergedSources();
+
+  Future<void> mergeSources(Set<String> ids) async =>
+      _apply(await backend.mergeSources(ids));
+
+  Future<void> separateSource(String id) async =>
+      _apply(await backend.separateSource(id));
+
+  /// Sposta una sorgente di [delta] posizioni (priorità: prima = più alta).
+  Future<void> moveSource(String id, int delta) async {
+    final ids = [for (final s in sources) s.id];
+    final i = ids.indexOf(id);
+    final j = i + delta;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    ids
+      ..removeAt(i)
+      ..insert(j, id);
+    _apply(await backend.reorderSources(ids));
+  }
+
+  /// Salva le modifiche a una sorgente (nome, link, User-Agent, intervallo,
+  /// abilitazione). Le credenziali nel link vanno nel portachiavi.
+  Future<void> editSource(PlaylistSource source) async {
+    var s = source;
+    if (s.kind == SourceKind.url) {
+      final extracted = extractCredentials(s.location);
+      if (extracted.credentials case final c?) {
+        await backend.credentials.write(s.id, c);
+        s = s.copyWith(location: extracted.template);
+      }
+    }
+    _setLoading(true);
+    try {
+      _apply(await backend.editSource(s));
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<PlaylistComparison?> compareSources(String a, String b) =>
+      backend.compareSources(a, b);
+
+  /// Playlist già presenti molto simili a quella appena caricata.
+  Future<List<PlaylistComparison>> sisters(String sourceId) =>
+      backend.sisters(sourceId);
+
+  /// "È una nuova versione di [oldId]": [oldId] prende il link (e le
+  /// credenziali) di [newId], che viene tolta. Le scelte fatte su [oldId]
+  /// (gruppi, nascosti, ordine) restano.
+  Future<void> replaceSource(String oldId, String newId) async {
+    final old = sources.where((s) => s.id == oldId).firstOrNull;
+    final fresh = sources.where((s) => s.id == newId).firstOrNull;
+    if (old == null || fresh == null) return;
+    final c = await backend.credentials.read(newId);
+    if (c != null) {
+      await backend.credentials.write(oldId, c);
+    } else {
+      await backend.credentials.delete(oldId);
+    }
+    await removeSource(newId);
+    await editSource(
+      old.copyWith(
+        kind: fresh.kind,
+        location: fresh.location,
+        userAgent: fresh.userAgent,
+      ),
+    );
+  }
+
   /// Nasconde (o rimostra) voci: restano nella playlist, non nell'elenco.
   Future<void> setHidden(Set<VariantKey> keys, bool hidden) async {
     if (keys.isEmpty) return;

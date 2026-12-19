@@ -82,16 +82,18 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] **Doppioni già importati**: pagina "Pulizia doppioni" (stesso indirizzo; stesso `tvg-id` in più gruppi;
       nome simile solo come proposta). Azioni: nascondi (con annulla), tieni separati, elenco "Nascosti"
       con "Rimostra". Mai unire o nascondere in blocco i canali solo simili
-- [ ] **Playlist separate di default** (richiesta utente): oggi il builder unisce da solo gruppi con lo stesso nome
-      e canali con lo stesso `tvg-id` anche tra playlist diverse. Va cambiato: ogni sorgente resta separata con
-      i suoi gruppi e canali; l'unione con le altre diventa una scelta per sorgente, visibile e reversibile.
-      Doppioni e anteprima continuano a segnalare i canali in comune senza unirli
-- [ ] **Originali intatti** (richiesta utente): le playlist non vengono mai modificate; importazione parziale,
-      voci nascoste e unioni sono regole sopra gli originali. Scriverlo in ARCHITECTURE e aggiungere un test
-      byte per byte anche per le sorgenti da link (per i file c'è già, in `controllers_test`)
+- [x] **Playlist separate di default** (richiesta utente): ogni sorgente resta con i suoi gruppi e canali
+      (cartella di primo livello col suo nome quando le playlist sono più d'una); l'unione è una scelta per
+      sorgente ("Unisci con…" / "Separa" nel gestore), visibile e reversibile. Archivio v4
+- [x] **Originali intatti** (richiesta utente): le playlist non vengono mai modificate; importazione parziale,
+      voci nascoste e unioni sono regole sopra gli originali (scritto in ARCHITECTURE). Test byte per byte per
+      file (`controllers_test`) e link (`loader_test`, cache compresa)
 - [ ] Pulizia doppioni: "tieni come variante" (unione confermata tra gruppi/sorgenti) dopo la separazione
       per sorgente; ricerca nell'albero dell'anteprima per playlist molto grandi
-- [ ] **Gestore delle playlist** (richiesta utente: "furbo e ricco di funzioni da essere impressionante"):
+- [ ] **Gestore delle playlist** — Fase 1 **fatta** (pagina con elenco e schede, unione/separazione,
+      priorità con pulsanti, impostazioni, liste sorelle all'aggiunta e nel dettaglio con "Nuova versione",
+      confronto tra due playlist; due colonne su schermo largo, elenco → dettaglio su telefono). Da provare a
+      mano su TV col telecomando. Restano Fase 2 e 3 (richiesta utente: "furbo e ricco di funzioni da essere impressionante"):
       pagina dedicata che riunisce ordine e priorità delle sorgenti, stato e aggiornamenti, scelta di gruppi
       e canali, doppioni, unione per sorgente e voci nascoste. Prima di scrivere codice: proporre all'utente
       un piano con l'elenco delle funzioni e farle scegliere. **Piano scelto, Fase 1**: playlist separate di default
@@ -104,6 +106,11 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       telefono (elenco → dettaglio), navigazione completa col telecomando su TV (focus visibile, niente
       trascinamento obbligatorio: priorità anche con pulsanti su/giù, niente azioni solo al passaggio del mouse)
 - [ ] Mostrare nell'elenco playlist le sorgenti "in attesa di scelta" (oggi si annulla e si toglie)
+- [ ] Unione per sorgente con criteri a scelta (solo `tvg-id`, solo indirizzo, anche gruppi con lo stesso nome):
+      oggi l'unione fa tutto insieme
+- [ ] **README: declinazione di responsabilità** (richiesta utente): Palinsestra è solo un lettore, non fornisce
+      contenuti né playlist, va usato solo con sorgenti legali e chi lo usa risponde di ciò che riproduce.
+      Consigliare una revisione legale per un testo con valore legale
 
 ## Lista canali "furba" (albero)
 - [x] Niente doppioni in fila: le varianti dello stesso canale (stesso `tvg-id`, o nome normalizzato
