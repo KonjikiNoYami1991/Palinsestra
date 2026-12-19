@@ -280,7 +280,13 @@ class _HomePageState extends State<HomePage> {
 
   void _openMultiview() {
     if (widget.multiview case final support?) {
-      showMultiview(context, library: lib, playback: player, support: support);
+      showMultiview(
+        context,
+        library: lib,
+        playback: player,
+        support: support,
+        settings: widget.settings,
+      );
     }
   }
 

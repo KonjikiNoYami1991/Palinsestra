@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import '../multiview.dart';
 import '../playback.dart';
+import '../settings.dart';
 
 /// Apre il multiview. Il canale in visione va nel primo riquadro; all'uscita
 /// si torna al canale del riquadro con l'audio.
@@ -16,12 +17,31 @@ Future<void> showMultiview(
   required LibraryController library,
   required PlaybackController playback,
   required MultiviewSupport support,
+  AppSettings? settings,
 }) async {
   final start = playback.channel;
   // Il player principale si ferma: una connessione e un decoder in meno.
   await playback.stop();
-  final session = MultiviewSession(support, gate: playback.gate);
-  if (start != null) await session.play(0, start);
+  // Si riparte dall'ultima configurazione (disposizione e canali); il
+  // canale in visione prende il primo riquadro.
+  final layout = MultiviewLayout.values
+      .where((l) => l.name == settings?.multiviewLayout)
+      .firstOrNull;
+  final session = MultiviewSession(
+    support,
+    layout: layout ?? MultiviewLayout.four,
+    gate: playback.gate,
+  );
+  final all = library.library?.root.allChannels ?? const <ChannelNode>[];
+  final saved = settings?.multiviewChannels ?? const <String?>[];
+  for (var i = 0; i < session.tiles.length; i++) {
+    final channel = i == 0 && start != null
+        ? start
+        : (i < saved.length && saved[i] != null
+              ? all.where((c) => c.key.value == saved[i]).firstOrNull
+              : null);
+    if (channel != null) await session.play(i, channel);
+  }
   if (!context.mounted) {
     session.dispose();
     return;
@@ -32,6 +52,9 @@ Future<void> showMultiview(
     ),
   );
   final back = session.audioChannel;
+  settings?.saveMultiview(session.layout.name, [
+    for (final t in session.tiles) t.channel?.key.value,
+  ]);
   session.dispose();
   if (back != null) await playback.play(back);
 }
@@ -217,6 +240,9 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Sessione già chiusa mentre la pagina esce con l'animazione.
+    if (index >= session.tiles.length)
+      return const ColoredBox(color: Colors.black);
     final p = session.tiles[index];
     final channel = p.channel;
     final selected = session.selected == index;
