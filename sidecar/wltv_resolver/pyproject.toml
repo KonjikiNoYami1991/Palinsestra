@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[project]
+name = "palinsestra-wltv-resolver"
+version = "0.1.0"
+description = "Sidecar di Palinsestra: risolve i link plugin://plugin.video.wltvhelper/ in URL riproducibili"
+license = "GPL-3.0-or-later"
+authors = [{ name = "Palinsestra contributors" }]
+requires-python = ">=3.10"
+# `requests` serve al codice dei broadcaster dell'addon, non al sidecar.
+dependencies = ["requests>=2.25"]
+
+[project.scripts]
+palinsestra-wltv = "wltv_resolver.__main__:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
