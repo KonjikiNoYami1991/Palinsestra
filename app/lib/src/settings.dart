@@ -29,10 +29,11 @@ class AppSettings extends ChangeNotifier {
     this._deinterlace = false,
     this._infoBarSeconds = 5,
     this._stillWatchingHours = 0,
+    List<String> recentSearches = const [],
     this._volumeNormalization = false,
     this._subtitleLanguage,
     this.file,
-  });
+  }) : _recentSearches = List.of(recentSearches);
 
   /// Legge [file]; se manca o è illeggibile si parte dai predefiniti (un
   /// file rovinato non deve mai impedire l'avvio).
@@ -65,6 +66,13 @@ class AppSettings extends ChangeNotifier {
       hardwareDecoding: data['hardwareDecoding'] != false,
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
+      recentSearches: switch (data['recentSearches']) {
+        final List<Object?> l => [
+          for (final q in l.take(maxRecentSearches))
+            if (q is String && q.trim().isNotEmpty) q,
+        ],
+        _ => const [],
+      },
       stillWatchingHours: switch (data['stillWatchingHours']) {
         final int v when stillWatchingChoices.contains(v) => v,
         _ => 0,
@@ -100,6 +108,7 @@ class AppSettings extends ChangeNotifier {
   bool _deinterlace;
   int _infoBarSeconds;
   int _stillWatchingHours;
+  final List<String> _recentSearches;
   bool _volumeNormalization;
   String? _subtitleLanguage;
   String? _lastChannel;
@@ -144,6 +153,28 @@ class AppSettings extends ChangeNotifier {
 
   Duration? get _infoBarTimeout =>
       _infoBarSeconds == 0 ? null : Duration(seconds: _infoBarSeconds);
+
+  static const maxRecentSearches = 8;
+
+  /// Ricerche da cui si è guardato un canale, la più recente prima.
+  List<String> get recentSearches => List.unmodifiable(_recentSearches);
+
+  void addRecentSearch(String query) {
+    final q = query.trim();
+    if (q.isEmpty) return;
+    if (_recentSearches.firstOrNull == q) return;
+    _set(() {
+      _recentSearches
+        ..removeWhere((r) => r.toLowerCase() == q.toLowerCase())
+        ..insert(0, q);
+      if (_recentSearches.length > maxRecentSearches) {
+        _recentSearches.removeRange(maxRecentSearches, _recentSearches.length);
+      }
+    }, true);
+  }
+
+  void clearRecentSearches() =>
+      _set(_recentSearches.clear, _recentSearches.isNotEmpty);
 
   /// Ore proposte per "Stai ancora guardando?" (0 = mai).
   static const stillWatchingChoices = [0, 2, 3, 4, 6];
@@ -200,6 +231,7 @@ class AppSettings extends ChangeNotifier {
     'deinterlace': _deinterlace,
     'infoBarSeconds': _infoBarSeconds,
     'stillWatchingHours': _stillWatchingHours,
+    if (_recentSearches.isNotEmpty) 'recentSearches': _recentSearches,
     'volumeNormalization': _volumeNormalization,
     'subtitleLanguage': ?_subtitleLanguage,
     'lastChannel': ?_lastChannel,
@@ -267,8 +299,14 @@ class AppSettings extends ChangeNotifier {
       playback.play(channel);
     }
 
+    var playing = playback.channel?.key.value;
     void fromPlayback() {
-      if (playback.channel case final c?) lastChannel = c.key.value;
+      final key = playback.channel?.key.value;
+      if (key == null || key == playing) return;
+      playing = key;
+      lastChannel = key;
+      // Una ricerca "riuscita" (ha portato a un nuovo canale) si ricorda.
+      if (library.query.isNotEmpty) addRecentSearch(library.query);
     }
 
     void fromLibrary() {
