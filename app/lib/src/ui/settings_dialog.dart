@@ -201,6 +201,23 @@ class _SettingsDialog extends StatelessWidget {
                   ? SleepAction.closeApp
                   : SleepAction.stopPlayback,
             ),
+            const SizedBox(height: 8),
+            DropdownMenu<int>(
+              key: const Key('settings-still-watching'),
+              label: const Text('"Stai ancora guardando?"'),
+              width: 300,
+              initialSelection: settings.stillWatchingHours,
+              onSelected: (v) {
+                if (v != null) settings.stillWatchingHours = v;
+              },
+              dropdownMenuEntries: [
+                for (final h in AppSettings.stillWatchingChoices)
+                  DropdownMenuEntry(
+                    value: h,
+                    label: h == 0 ? 'Mai' : 'Dopo $h ore senza tasti né mouse',
+                  ),
+              ],
+            ),
             if ((parental, library) case (final p?, final l?)) ...[
               heading('Controllo parentale'),
               Align(

@@ -112,6 +112,10 @@ class PlaybackController extends ChangeNotifier {
 
   /// Timer di spegnimento legato a questo player.
   late final SleepTimer sleepTimer = SleepTimer(this);
+
+  /// "Stai ancora guardando?" (spento finché le impostazioni non lo
+  /// accendono).
+  late final IdleCheck idleCheck = IdleCheck(this);
   Timer? _retry;
   int _failures = 0;
   DateTime? _retryAt;
@@ -297,6 +301,7 @@ class PlaybackController extends ChangeNotifier {
   void dispose() {
     _cancelRetry();
     sleepTimer.dispose();
+    idleCheck.dispose();
     showStats.dispose();
     aspect.dispose();
     infoRequests.dispose();

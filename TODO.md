@@ -441,7 +441,7 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
       reader); volume che si abbassa negli ultimi 30 s e torna com'era dopo
 - [~] Azione finale configurabile: ferma riproduzione o chiudi app (uscita ordinata) fatte; manca la sospensione
       del PC/dispositivo (serve codice per ogni sistema)
-- [ ] Opzionale "Stai ancora guardando?" dopo X ore di inattività
+- [x] Opzionale "Stai ancora guardando?" dopo 2/3/4/6 ore senza tasti né mouse (senza risposta in 1 min si ferma)
 - [ ] Non interrompe mai le registrazioni in corso
 
 ## Controllo parentale

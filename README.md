@@ -62,7 +62,8 @@ registrazioni e un server facoltativo per l'homelab.
 - **Impostazioni** con tema scuro, chiaro o del sistema, ripresa dell'ultimo canale all'avvio, ordinamento della
   lista e timer ricordati tra un avvio e l'altro
 - **Timer di spegnimento**: 15/30/60/90 minuti, a scelta o "a fine programma" dalla guida; avviso nell'ultimo
-  minuto con "Rimanda"/"Annulla", volume che scende piano, poi ferma la riproduzione o chiude l'app
+  minuto con "Rimanda"/"Annulla", volume che scende piano, poi ferma la riproduzione o chiude l'app; a scelta
+  "Stai ancora guardando?" dopo alcune ore senza tasti né mouse
 - **Statistiche del flusso** (pulsante sul video o tasto I): risoluzione, fotogrammi, codec, bitrate, buffer e
   decodifica hardware o software, aggiornate ogni secondo; nelle impostazioni si può forzare la decodifica software
 - **Audio, sottotitoli e immagine** (pulsante o tasto T): scelta della traccia audio e dei sottotitoli, lingue
