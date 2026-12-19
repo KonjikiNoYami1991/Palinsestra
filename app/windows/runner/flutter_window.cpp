@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+#include <flutter_windows.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -28,6 +31,23 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  window_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "palinsestra/window",
+          &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        const auto* on = std::get_if<bool>(call.arguments());
+        if (call.method_name() != "setMiniPlayer" || on == nullptr) {
+          result->NotImplemented();
+          return;
+        }
+        SetMiniPlayer(*on);
+        result->Success(flutter::EncodableValue(true));
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -40,7 +60,34 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+// Mini lettore: finestra 16:9 piccola e sopra le altre (in basso a destra
+// dello schermo), poi ritorno a posizione e dimensione di prima.
+void FlutterWindow::SetMiniPlayer(bool on) {
+  HWND hwnd = GetHandle();
+  if (hwnd == nullptr || on == mini_) return;
+  if (on) {
+    ShowWindow(hwnd, SW_RESTORE);
+    GetWindowRect(hwnd, &saved_frame_);
+    HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    const double scale = FlutterDesktopGetDpiForMonitor(monitor) / 96.0;
+    const int width = static_cast<int>(480 * scale);
+    const int height = static_cast<int>(270 * scale);
+    MONITORINFO info{sizeof(MONITORINFO)};
+    GetMonitorInfo(monitor, &info);
+    const int margin = static_cast<int>(24 * scale);
+    SetWindowPos(hwnd, HWND_TOPMOST, info.rcWork.right - width - margin,
+                 info.rcWork.bottom - height - margin, width, height,
+                 SWP_SHOWWINDOW);
+  } else {
+    SetWindowPos(hwnd, HWND_NOTOPMOST, saved_frame_.left, saved_frame_.top,
+                 saved_frame_.right - saved_frame_.left,
+                 saved_frame_.bottom - saved_frame_.top, SWP_SHOWWINDOW);
+  }
+  mini_ = on;
+}
+
 void FlutterWindow::OnDestroy() {
+  window_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

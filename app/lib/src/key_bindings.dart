@@ -14,6 +14,7 @@ enum AppAction {
   guide('Guida a griglia'),
   favorite('Canale in visione nei/fuori dai preferiti'),
   fullscreen('Schermo intero'),
+  miniPlayer('Mini lettore sempre in primo piano'),
   stats('Statistiche del flusso'),
   tracks('Audio, sottotitoli e immagine'),
   aspect("Adattamento dell'immagine"),
@@ -81,6 +82,7 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
   AppAction.info: [LogicalKeyboardKey.info],
   AppAction.screenshot: [LogicalKeyboardKey.keyS],
   AppAction.multiview: [LogicalKeyboardKey.keyV],
+  AppAction.miniPlayer: [LogicalKeyboardKey.keyP],
   AppAction.help: [LogicalKeyboardKey.colorF3Blue],
 };
 

@@ -260,8 +260,26 @@ class _HomePageState extends State<HomePage> {
   PlaybackController get player => widget.playback;
 
   /// Schermo intero vero: finestra a tutto schermo **e** solo il video.
+  /// Mini lettore: solo il video, in una finestra piccola sempre in primo
+  /// piano (picture-in-picture del desktop).
+  bool _mini = false;
+
+  void _setMini(bool on) {
+    if (on == _mini) return;
+    if (on) _setFullscreen(false);
+    setState(() => _mini = on);
+    widget.window.setMiniPlayer(on);
+  }
+
+  void _toggleMini() => _setMini(!_mini);
+
+  /// Esc e Indietro: prima dallo schermo intero, poi dal mini lettore.
+  void _leaveVideoOnly() =>
+      _fullscreen ? _setFullscreen(false) : _setMini(false);
+
   void _setFullscreen(bool on) {
     if (on == _fullscreen) return;
+    if (on) _setMini(false);
     setState(() => _fullscreen = on);
     widget.window.setFullscreen(on);
   }
@@ -387,6 +405,7 @@ class _HomePageState extends State<HomePage> {
     AppAction.guide => _openGuide,
     AppAction.favorite => _toggleCurrentFavorite,
     AppAction.fullscreen => _toggleFullscreen,
+    AppAction.miniPlayer => _toggleMini,
     AppAction.stats => () => player.showStats.value = !player.showStats.value,
     AppAction.tracks => _openTracks,
     AppAction.aspect => _cycleAspect,
@@ -409,8 +428,7 @@ class _HomePageState extends State<HomePage> {
           lib.selectGroup(const []),
       for (var i = 0; i < _digits.length; i++)
         SingleActivator(_digits[i], control: true): () => _showFavoriteList(i),
-      const SingleActivator(LogicalKeyboardKey.escape): () =>
-          _setFullscreen(false),
+      const SingleActivator(LogicalKeyboardKey.escape): _leaveVideoOnly,
       for (final (i, (key, pad)) in _plainDigits.indexed) ...{
         _UnlessTyping(SingleActivator(key)): () => _digit(i),
         _UnlessTyping(SingleActivator(pad)): () => _digit(i),
@@ -435,9 +453,9 @@ class _HomePageState extends State<HomePage> {
     },
     child: PopScope(
       // Indietro (telecomando, Android) esce prima dallo schermo intero.
-      canPop: !_fullscreen,
+      canPop: !_fullscreen && !_mini,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _setFullscreen(false);
+        if (!didPop) _leaveVideoOnly();
       },
       child: Focus(
         autofocus: true,
@@ -445,7 +463,7 @@ class _HomePageState extends State<HomePage> {
           key: _scaffold,
           // Finestra stretta (telefono, mezzo schermo): i gruppi stanno in
           // un cassetto che si apre dal pulsante della lista canali.
-          drawer: _wide(context) || _fullscreen
+          drawer: _wide(context) || _fullscreen || _mini
               ? null
               : Drawer(
                   child: SafeArea(
@@ -469,11 +487,13 @@ class _HomePageState extends State<HomePage> {
                 video: widget.video,
                 fullscreen: _fullscreen,
                 onToggleFullscreen: _toggleFullscreen,
+                mini: _mini,
+                onToggleMini: _toggleMini,
                 onZap: _zap,
                 wheelZaps: widget.settings.wheelZaps,
               );
               final Widget body;
-              if (_fullscreen) {
+              if (_fullscreen || _mini) {
                 body = pane;
               } else if (lib.isEmpty) {
                 return _EmptyState(library: lib);

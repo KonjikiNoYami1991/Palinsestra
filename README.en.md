@@ -75,6 +75,7 @@ recordings and an optional homelab server.
   recent searches one click away
 - **Narrow windows and phones**: groups in a drawer, video on top and channels below
 - **Frame grab** (S key or button on the video), saved to your Pictures folder
+- **Mini player** (P key): a small always-on-top window with just the video
 - **Multiview**: 2, 3 or 4 channels at once, audio from one tile only, per-tile zapping and zoom (V key)
 - **Replay** (catch-up): "Rewatch" a past programme or "From the start" the one on air from the guide, when the playlist declares `catchup` (default, append, shift, Flussonic, Xtream, vod)
 - **Customisable shortcuts** for keyboard and remote (Settings › Shortcuts), with no conflicts
