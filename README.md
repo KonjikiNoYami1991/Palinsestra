@@ -51,7 +51,8 @@ registrazioni e un server facoltativo per l'homelab.
   - **profili di playlist** (per esempio "Casa" e "Sport"): cambi con un clic quali playlist sono attive,
     con annulla
 - **Ricerca** mentre scrivi, senza badare ad accenti e maiuscole, anche con qualche refuso, in nome, gruppo e numero
-- Numero del canale da tastiera o telecomando e riepilogo delle scorciatoie col tasto `?`
+- Numero del canale da tastiera o telecomando, ultimo canale, tasti dei media e tasti colorati del telecomando;
+  riepilogo delle scorciatoie col tasto `?`
 - Schermo intero vero e lettore basato su libmpv, con gli header della playlist (`#EXTVLCOPT`, suffisso `|`)
 - **Failover sicuro** tra le varianti dello stesso canale; se cadono tutte resta sul canale e riprova da solo
   (attesa crescente, oppure "Riprova ora"), mai zapping automatico

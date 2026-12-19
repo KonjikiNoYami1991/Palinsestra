@@ -66,6 +66,38 @@ void main() {
     expect(find.byKey(const Key('channel-number')), findsNothing);
     expect(engine.opened.last, 'http://flussi.example/due');
 
+    // Ultimo canale: Backspace o giallo, avanti e indietro.
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    expect(engine.opened.last, 'http://flussi.example/tre');
+    await tester.sendKeyEvent(
+      LogicalKeyboardKey.colorF2Yellow,
+      // Il simulatore non conosce il tasto fisico del telecomando.
+      physicalKey: PhysicalKeyboardKey.f13,
+    );
+    await tester.pump();
+    expect(engine.opened.last, 'http://flussi.example/due');
+
+    // ⏭ cambia canale; ⏯ ferma e riprende.
+    await tester.sendKeyEvent(
+      LogicalKeyboardKey.mediaTrackNext,
+      physicalKey: PhysicalKeyboardKey.mediaTrackNext,
+    );
+    await tester.pump();
+    expect(engine.opened.last, 'http://flussi.example/tre');
+    await tester.sendKeyEvent(
+      LogicalKeyboardKey.mediaPlayPause,
+      physicalKey: PhysicalKeyboardKey.mediaPlayPause,
+    );
+    await tester.pump();
+    expect(playback.channel, isNull);
+    await tester.sendKeyEvent(
+      LogicalKeyboardKey.mediaPlayPause,
+      physicalKey: PhysicalKeyboardKey.mediaPlayPause,
+    );
+    await tester.pump();
+    expect(engine.opened.last, 'http://flussi.example/tre');
+
     // "?" apre l'elenco delle scorciatoie.
     await tester.sendKeyEvent(LogicalKeyboardKey.slash, character: '?');
     await tester.pump(const Duration(milliseconds: 500));

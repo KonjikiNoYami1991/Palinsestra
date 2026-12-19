@@ -29,7 +29,9 @@ import 'sources_dialog.dart';
 /// `Ctrl+D` = canale in visione nei/fuori dai preferiti,
 /// `Ctrl+1`…`Ctrl+9` = lista di preferiti, `Ctrl+0` = tutti i canali,
 /// `G` = guida a griglia, `0`…`9` = numero del canale, `?` = elenco delle
-/// scorciatoie. Telecomando: frecce e OK per muoversi e scegliere,
+/// scorciatoie, Backspace = ultimo canale. Telecomando anche: Guida, Info,
+/// tasti colorati (rosso preferiti, verde guida, giallo ultimo canale, blu
+/// scorciatoie), ⏯/⏹/⏭/⏮. Telecomando: frecce e OK per muoversi e scegliere,
 /// `CH+`/`CH-` = canale successivo/precedente, Indietro = esci dallo schermo
 /// intero. Le scorciatoie di una lettera tacciono mentre si scrive (ricerca).
 class HomePage extends StatefulWidget {
@@ -168,6 +170,20 @@ class _HomePageState extends State<HomePage> {
     player.play(next);
   }
 
+  /// Torna al canale guardato prima (e premendo di nuovo, a questo).
+  void _lastChannel() {
+    if (player.previous case final p?) player.play(p);
+  }
+
+  /// Play/pausa del telecomando: senza un canale riprende l'ultimo.
+  void _playPause() {
+    if (player.channel != null) {
+      player.stop();
+    } else if (player.previous case final p?) {
+      player.play(p);
+    }
+  }
+
   void _toggleCurrentFavorite() {
     final c = player.channel;
     if (c != null) lib.toggleFavorite(c);
@@ -235,6 +251,27 @@ class _HomePageState extends State<HomePage> {
       },
       const _UnlessTyping(CharacterActivator('?')): () =>
           showShortcutsHelp(context),
+      // Telecomando: tasti dei media, guida e tasti colorati.
+      const SingleActivator(LogicalKeyboardKey.guide): () =>
+          showGuide(context, library: lib, playback: player),
+      const SingleActivator(LogicalKeyboardKey.colorF0Red):
+          _toggleCurrentFavorite,
+      const SingleActivator(LogicalKeyboardKey.colorF1Green): () =>
+          showGuide(context, library: lib, playback: player),
+      const SingleActivator(LogicalKeyboardKey.colorF2Yellow): _lastChannel,
+      const SingleActivator(LogicalKeyboardKey.colorF3Blue): () =>
+          showShortcutsHelp(context),
+      const SingleActivator(LogicalKeyboardKey.info): () =>
+          showShortcutsHelp(context),
+      const SingleActivator(LogicalKeyboardKey.lastNumberRedial): _lastChannel,
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.backspace)):
+          _lastChannel,
+      const SingleActivator(LogicalKeyboardKey.mediaTrackNext): () => _zap(1),
+      const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious): () =>
+          _zap(-1),
+      const SingleActivator(LogicalKeyboardKey.mediaPlayPause): _playPause,
+      const SingleActivator(LogicalKeyboardKey.mediaStop): () => player.stop(),
+      const SingleActivator(LogicalKeyboardKey.zoomToggle): _toggleFullscreen,
     },
     child: PopScope(
       // Indietro (telecomando, Android) esce prima dallo schermo intero.
@@ -355,8 +392,13 @@ Future<void> showShortcutsHelp(BuildContext context) => showDialog<void>(
   builder: (context) {
     const rows = [
       ('0 … 9', 'Vai al canale con quel numero (Invio per non aspettare)'),
-      ('PagGiù / CH+', 'Canale successivo'),
-      ('PagSu / CH−', 'Canale precedente'),
+      ('PagGiù / CH+ / ⏭', 'Canale successivo'),
+      ('PagSu / CH− / ⏮', 'Canale precedente'),
+      ('Backspace / Giallo', 'Ultimo canale guardato (e ritorno)'),
+      ('⏯ / ⏹', 'Ferma, o riprendi l\'ultimo canale'),
+      ('Rosso', 'Canale in visione nei/fuori dai preferiti'),
+      ('Verde / Guida', 'Guida a griglia'),
+      ('Blu / Info', 'Questo elenco'),
       ('F, F11, doppio clic', 'Schermo intero'),
       ('Esc / Indietro', 'Esci dallo schermo intero'),
       ('G', 'Guida a griglia'),

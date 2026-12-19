@@ -341,7 +341,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Schermo intero vero (finestra del sistema + solo video): `F`, `F11`, doppio clic o pulsante sul video; `Esc` esce
 - [ ] Picture-in-picture, sempre in primo piano
 - [ ] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi)
-- [ ] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando
+- [~] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando.
+      Fatti ultimo canale (Backspace, giallo) e numeri; manca il precaricamento
 - [ ] Scorciatoie da tastiera e telecomando configurabili; screenshot
 - [ ] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`)
 - [ ] **Contenuti protetti da DRM, solo in modo legittimo** (richiesta utente: "non per aggirare"): riprodurli
@@ -361,7 +362,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 
 ## Telecomando e scorciatoie
 - [ ] Navigazione completa con frecce/OK/Indietro (Android TV, telecomandi IR/MCE, HDMI-CEC tramite la TV)
-- [ ] Tasti multimediali, numeri canale, CH+/CH−, Info, Guida, Rosso/Verde/Giallo/Blu, gamepad
+- [~] Tasti multimediali, numeri canale, CH+/CH−, Info, Guida, Rosso/Verde/Giallo/Blu, gamepad. Fatti: numeri,
+      CH+/CH−, ⏭/⏮, ⏯ (ferma o riprende), ⏹, Guida, Info, rosso preferiti, verde guida, giallo ultimo canale, blu
+      scorciatoie, zoom = schermo intero. Manca il gamepad
 - [ ] Scorciatoie da tastiera per tutto (zapping, volume, audio, sottotitoli, qualità, registra, preferiti, cerca)
 - [ ] Mappatura personalizzabile con rilevamento dei conflitti e ripristino predefiniti
 - [x] Riepilogo scorciatoie richiamabile (tasto `?`)
