@@ -235,6 +235,27 @@ void main() {
       expect(list.first.extra.single, contains('presenter'));
     });
 
+    test('tvg-id senza badare alle maiuscole; fine della guida', () async {
+      await load('a', sample);
+      final nn = store.nowNext('RAI1.IT', utc(2026, 12, 17, 19, 10));
+      expect(nn.now?.title, 'Tg1 & Meteo');
+      expect(
+        store.programmes(
+          'Rai1.It',
+          from: utc(2026, 12, 17),
+          to: utc(2026, 12, 18),
+        ),
+        hasLength(3),
+      );
+      expect(store.guideEnds()['rai1.it'], isNotNull);
+      await load('b', sample.replaceAll('rai1.it', 'Rai2.It'));
+      expect(
+        store.nowNext('rai2.it', utc(2026, 12, 17, 19, 10)).now,
+        isNotNull,
+      );
+      expect(store.guideEnds().keys, containsAll(['rai1.it', 'rai2.it']));
+    });
+
     test('ora / dopo e intervalli', () async {
       await load('a', sample);
       var nn = store.nowNext('rai1.it', utc(2026, 12, 17, 19, 10));
