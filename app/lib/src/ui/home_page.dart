@@ -3,7 +3,8 @@
 
 import 'dart:async';
 
-import 'package:flutter/gestures.dart' show GestureBinding;
+import 'package:flutter/gestures.dart'
+    show GestureBinding, PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1026,6 +1027,8 @@ class _ChannelPanel extends StatelessWidget {
                     locked: _locked(channels[i]),
                     selected: channels[i].key == current,
                     onTap: () => playback.play(channels[i]),
+                    onPlayVariant: (v) =>
+                        playback.play(channels[i], variant: v),
                   ),
                 ),
         ),
@@ -1041,10 +1044,12 @@ class _ChannelTile extends StatelessWidget {
     required this.locked,
     required this.selected,
     required this.onTap,
+    required this.onPlayVariant,
   });
 
   final ChannelNode channel;
   final LibraryController library;
+  final ValueChanged<ChannelVariant> onPlayVariant;
 
   /// Chiede il PIN (scritto con un'icona e nel nome letto a voce).
   final bool locked;
@@ -1055,42 +1060,160 @@ class _ChannelTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = library.nowNext(channel.primary)?.now;
     final logo = channel.primary.entry.attribute('tvg-logo');
-    return ListTile(
-      selected: selected,
-      onTap: onTap,
-      leading: ChannelLogo(url: logo, name: channel.name),
-      title: Row(
-        children: [
-          if (locked)
-            const Padding(
-              padding: EdgeInsets.only(right: 4),
-              child: Icon(Icons.lock, size: 16, semanticLabel: 'Bloccato'),
-            ),
-          Flexible(child: Text(channel.name, overflow: TextOverflow.ellipsis)),
-        ],
-      ),
-      subtitle: locked
-          ? null
-          : now == null
-          ? null
-          : Text(now.title, overflow: TextOverflow.ellipsis),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!channel.isFlat)
-            Tooltip(
-              message: '${channel.variants.length} varianti',
-              child: Chip(
-                label: Text('${channel.variants.length}'),
-                visualDensity: VisualDensity.compact,
+    // Clic destro o pressione lunga: menù del canale.
+    // Listener e non GestureDetector: niente nodo di accessibilità in più
+    // senza nome; la pressione lunga passa dal ListTile (e dai lettori).
+    return Listener(
+      onPointerDown: (e) {
+        if (e.kind == PointerDeviceKind.mouse &&
+            e.buttons & kSecondaryMouseButton != 0) {
+          _menu(context, e.position);
+        }
+      },
+      child: ListTile(
+        onLongPress: () {
+          final box = context.findRenderObject()! as RenderBox;
+          _menu(context, box.localToGlobal(box.size.center(Offset.zero)));
+        },
+        selected: selected,
+        onTap: onTap,
+        leading: ChannelLogo(url: logo, name: channel.name),
+        title: Row(
+          children: [
+            if (locked)
+              const Padding(
+                padding: EdgeInsets.only(right: 4),
+                child: Icon(Icons.lock, size: 16, semanticLabel: 'Bloccato'),
               ),
+            Flexible(
+              child: Text(channel.name, overflow: TextOverflow.ellipsis),
             ),
-          _FavoriteButton(library: library, channel: channel),
-        ],
+          ],
+        ),
+        subtitle: locked
+            ? null
+            : now == null
+            ? null
+            : Text(now.title, overflow: TextOverflow.ellipsis),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!channel.isFlat)
+              Tooltip(
+                message: '${channel.variants.length} varianti',
+                child: Chip(
+                  label: Text('${channel.variants.length}'),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            _FavoriteButton(library: library, channel: channel),
+          ],
+        ),
       ),
     );
   }
+
+  Future<void> _menu(BuildContext context, Offset at) async {
+    final favorite = library.listsContaining(channel.key).isNotEmpty;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final action = await showMenu<VoidCallback>(
+      context: context,
+      position: RelativeRect.fromRect(
+        at & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        PopupMenuItem(value: onTap, child: const Text('Guarda')),
+        if (!channel.isFlat)
+          for (final (i, v) in channel.variants.indexed)
+            PopupMenuItem(
+              value: () => onPlayVariant(v),
+              child: Text('Guarda la variante ${i + 1} (${v.source.name})'),
+            ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: () => library.toggleFavorite(channel),
+          child: Text(
+            favorite ? 'Togli dai preferiti' : 'Aggiungi ai preferiti',
+          ),
+        ),
+        PopupMenuItem(
+          value: () => _showChannelInfo(context, channel, library),
+          child: const Text('Informazioni sul canale'),
+        ),
+      ],
+    );
+    action?.call();
+  }
 }
+
+/// Scheda del canale: nome, numero, gruppo, guida e sorgenti. Mai gli
+/// indirizzi dei flussi (possono contenere credenziali).
+Future<void> _showChannelInfo(
+  BuildContext context,
+  ChannelNode channel,
+  LibraryController library,
+) => showDialog<void>(
+  context: context,
+  builder: (context) {
+    final e = channel.primary.entry;
+    final number = channelNumber(channel);
+    final now = library.nowNext(channel.primary)?.now;
+    final rows = [
+      if (number != null) ('Numero', _formatNumber(number)),
+      if (e.attribute('group-title') case final g? when g.isNotEmpty)
+        ('Gruppo', g),
+      if (channel.primary.tvgId case final id? when id.isNotEmpty)
+        ('Guida (tvg-id)', id),
+      if (now != null) ('In onda', now.title),
+      (
+        channel.isFlat ? 'Sorgente' : 'Varianti',
+        [
+          for (final (i, v) in channel.variants.indexed)
+            channel.isFlat ? v.source.name : '${i + 1}. ${v.source.name}',
+        ].join('\n'),
+      ),
+    ];
+    final t = Theme.of(context).textTheme;
+    return AlertDialog(
+      title: Text(channel.name),
+      scrollable: true,
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (label, value) in rows)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 130,
+                      child: Text(label, style: t.labelLarge),
+                    ),
+                    Expanded(child: SelectableText(value)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Chiudi'),
+        ),
+      ],
+    );
+  },
+);
+
+String _formatNumber(num n) =>
+    n == n.roundToDouble() ? '${n.round()}' : '$n'.replaceAll('.', ',');
 
 /// Stella del canale: con una lista sola (o nessuna) mette/toglie subito;
 /// con più liste apre un menù con una casella per lista.
