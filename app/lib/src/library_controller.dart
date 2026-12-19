@@ -302,6 +302,10 @@ class LibraryController extends ChangeNotifier {
       _apply(await backend.setSourceRules(sourceId, rules));
 
   /// Nomi dei gruppi originali di una playlist.
+  /// Statistiche della playlist (`null` se non è ancora caricata).
+  Future<PlaylistStats?> sourceStats(String sourceId) =>
+      backend.sourceStats(sourceId);
+
   Future<List<String>> sourceGroups(String sourceId) =>
       backend.sourceGroups(sourceId);
 

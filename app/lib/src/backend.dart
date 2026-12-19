@@ -319,6 +319,25 @@ final class Backend {
     );
   });
 
+  /// Statistiche della playlist [sourceId] (`null` se non è caricata):
+  /// sull'originale, con le voci rimaste in libreria e gli ultimi controlli.
+  Future<PlaylistStats?> sourceStats(String sourceId) => _call((w) {
+    final pl = w.loaded(sourceId);
+    if (pl == null) return null;
+    final lib = w.services.library;
+    return PlaylistStats.of(
+      sourceId,
+      pl.document,
+      visible: {
+        for (final c in w.library.allChannels)
+          for (final v in c.variants)
+            if (v.source.id == sourceId) v.key,
+      },
+      health: lib.health(sourceId),
+      normalizer: lib.loadRules().normalizer,
+    );
+  });
+
   /// Ultimi esiti dei controlli di salute di [sourceId].
   Future<Map<VariantKey, HealthRecord>> health(String sourceId) =>
       _call((w) => w.services.library.health(sourceId));

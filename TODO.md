@@ -125,8 +125,11 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       canali con problemi da almeno 3 controlli con annulla; esiti salvati senza URL), aggiornamento adattivo **fatto** (per i link con intervallo, attivo di
       default e disattivabile: impara se la playlist cambia davvero, intervallo da ¼ a 4× quello scelto, tra
       30 min e 7 giorni; rispetta Cache-Control max-age/Expires; gli stessi byte riscaricati non contano come
-      novità; gli errori non fanno dimenticare; "Prossimo controllo" in Panoramica); da fare:
-      statistiche, profili di sorgenti.
+      novità; gli errori non fanno dimenticare; "Prossimo controllo" in Panoramica), statistiche **fatte** (scheda "Statistiche": voci totali/in
+      libreria/escluse, gruppi dal più grande con quante voci restano, qualità scritta nel nome SD/HD/Full HD/4K,
+      dirette/film/serie/radio, quote con tvg-id/logo/numero/catch-up, HTTPS/HTTP/plugin, server diversi
+      (solo il numero), indirizzi ripetuti, intestazioni proprie, DRM dichiarato, riassunto della salute);
+      da fare: profili di sorgenti.
       **Il gestore deve esserci anche su mobile e TV** (richiesta utente): impaginazione a una colonna su
       telefono (elenco → dettaglio), navigazione completa col telecomando su TV (focus visibile, niente
       trascinamento obbligatorio: priorità anche con pulsanti su/giù, niente azioni solo al passaggio del mouse)

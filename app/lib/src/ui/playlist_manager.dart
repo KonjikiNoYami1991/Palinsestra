@@ -11,6 +11,7 @@ import 'health_view.dart';
 import 'import_dialog.dart';
 import 'source_history.dart';
 import 'sources_dialog.dart';
+import 'stats_view.dart';
 
 /// Apre il gestore delle playlist.
 Future<void> showPlaylistManager(
@@ -260,7 +261,7 @@ class SourceDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 9,
+    length: 10,
     child: Column(
       children: [
         const TabBar(
@@ -268,6 +269,7 @@ class SourceDetail extends StatelessWidget {
           tabs: [
             Tab(text: 'Panoramica'),
             Tab(text: 'Contenuto'),
+            Tab(text: 'Statistiche'),
             Tab(text: 'Regole'),
             Tab(text: 'Guida'),
             Tab(text: 'Salute'),
@@ -287,6 +289,7 @@ class SourceDetail extends StatelessWidget {
                 onMergeChanged: onMergeChanged,
               ),
               _Content(library: library, source: source),
+              StatsView(library: library, sourceId: source.id),
               RulesEditor(library: library, sourceId: source.id),
               EpgCoverageView(library: library, sourceId: source.id),
               HealthView(library: library, sourceId: source.id),

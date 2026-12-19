@@ -32,6 +32,8 @@ registrazioni e un server facoltativo per l'homelab.
     esiti chiari e la possibilità di nascondere i canali che non vanno da tempo
   - **aggiornamento adattivo**: le playlist che cambiano spesso si controllano più spesso, quelle ferme più di
     rado, sempre entro limiti sicuri e rispettando le indicazioni del server
+  - **statistiche** di ogni playlist: gruppi, qualità indicata nei nomi, dirette/film/serie/radio, quanti
+    canali hanno id della guida, logo e archivio, quanto resta in libreria dopo le tue scelte
 - Schermo intero vero e lettore basato su libmpv
 
 ## ✨ Cosa farà

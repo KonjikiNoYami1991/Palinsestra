@@ -68,6 +68,10 @@ void main() {
       await settle(tester);
     }
 
+    await openTab('Statistiche');
+    expect(find.text('Completezza dei dati'), findsOneWidget);
+    expect(find.textContaining('in libreria'), findsWidgets);
+
     await openTab('Impostazioni');
     expect(find.text('Aggiornamento automatico'), findsOneWidget);
 
