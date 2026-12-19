@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import '../playback.dart';
 import '../window.dart';
+import 'focus_ring.dart';
 import 'home_page.dart';
+import 'theme.dart';
 
 /// Radice dell'app: tema (scuro come predefinito) e pagina principale.
 class PalinsestraApp extends StatelessWidget {
@@ -16,6 +18,7 @@ class PalinsestraApp extends StatelessWidget {
     required this.playback,
     required this.video,
     this.window = const NoWindow(),
+    this.themeMode = ThemeMode.dark,
   });
 
   final LibraryController library;
@@ -27,15 +30,17 @@ class PalinsestraApp extends StatelessWidget {
   /// Finestra del sistema (schermo intero).
   final WindowControl window;
 
-  static const _seed = Color(0xFF2E7D6B);
+  /// Tema chiaro, scuro (predefinito) o quello del sistema.
+  final ThemeMode themeMode;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Palinsestra',
     debugShowCheckedModeBanner: false,
-    themeMode: ThemeMode.dark,
-    theme: ThemeData(colorSchemeSeed: _seed, brightness: Brightness.light),
-    darkTheme: ThemeData(colorSchemeSeed: _seed, brightness: Brightness.dark),
+    themeMode: themeMode,
+    theme: palinsestraTheme(Brightness.light),
+    darkTheme: palinsestraTheme(Brightness.dark),
+    builder: (context, child) => FocusRing(child: child!),
     home: HomePage(
       library: library,
       playback: playback,
