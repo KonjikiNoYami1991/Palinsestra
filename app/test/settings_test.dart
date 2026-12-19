@@ -73,6 +73,42 @@ void main() {
     playback.dispose();
   });
 
+  test('riprende l\'ultimo canale quando la libreria arriva', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final engine = FakeEngine();
+    final file = File('${dir.path}/s.json');
+
+    // Prima sessione: si guarda "Due", la preferenza lo ricorda.
+    final first = await AppSettings.load(file);
+    first.resumeLastChannel = true;
+    final lib1 = LibraryController(t.backend);
+    final p1 = PlaybackController(engine);
+    final unbind1 = first.bind(lib1, p1);
+    await lib1.addSource(name: 'L', location: t.playlistFile.path);
+    await p1.play(lib1.visibleChannels.firstWhere((c) => c.name == 'Due'));
+    expect(first.lastChannel, isNotNull);
+    await first.flush();
+    unbind1();
+    p1.dispose();
+
+    // Seconda: appena la libreria è pronta riparte da "Due".
+    final second = await AppSettings.load(file);
+    final lib2 = LibraryController(t.backend);
+    final p2 = PlaybackController(engine);
+    second.bind(lib2, p2);
+    await lib2.start();
+    for (var i = 0; i < 100 && p2.channel == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(p2.channel?.name, 'Due');
+    expect(engine.opened.last, 'http://flussi.example/due');
+    p2.dispose();
+  });
+
   testWidgets('finestra Impostazioni: il tema cambia subito', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;

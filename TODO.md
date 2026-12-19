@@ -319,7 +319,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 ## Menù Impostazioni
 - [~] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale. Fatti: finestra "Impostazioni" (ingranaggio),
       tema scuro/chiaro/sistema, ordinamento della lista e azione del timer ricordati in `settings.json` nella
-      cartella dei dati (`app/lib/src/settings.dart`, scrittura sicura). Mancano lingua e ultimo canale
+      cartella dei dati (`app/lib/src/settings.dart`, scrittura sicura); "Riprendi l'ultimo canale guardato"
+      (solo la chiave del canale, mai l'indirizzo). Manca la lingua
 - [ ] Player: decodifica hardware, buffer, qualità preferita, lingue audio/sottotitoli
 - [ ] EPG: sorgenti, frequenza di aggiornamento, giorni da conservare, fuso orario/offset
 - [ ] Registrazioni: cartella, formato, margini, spazio minimo libero
