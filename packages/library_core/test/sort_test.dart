@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'package:library_core/library_core.dart';
+import 'package:m3u_core/m3u_core.dart';
+import 'package:test/test.dart';
+
+/// Canali da `(titolo, tvg-chno)`, uno per variante, nell'ordine dato.
+List<ChannelNode> _channels(List<(String, String?)> items) {
+  final b = StringBuffer('#EXTM3U\n');
+  var n = 0;
+  for (final (title, chno) in items) {
+    b.write('#EXTINF:-1 tvg-id="id$n"');
+    if (chno != null) b.write(' tvg-chno="$chno"');
+    b.write(',$title\nhttp://x/${n++}\n');
+  }
+  final lib = LibraryBuilder().build([
+    LoadedPlaylist(
+      const PlaylistSource(
+        id: 'a',
+        name: 'a',
+        kind: SourceKind.url,
+        location: 'http://a',
+      ),
+      M3uDocument.parseString(b.toString()),
+    ),
+  ]);
+  return lib.root.allChannels.toList();
+}
+
+List<String> _names(List<ChannelNode> c) => [for (final x in c) x.name];
+
+void main() {
+  final channels = _channels([
+    ('Rai 10', '10'),
+    ('rai 2', '2'),
+    ('Èlite', null),
+    ('Canale 5', '5'),
+    ('Rai 2', null),
+    ('20 Mediaset', '20'),
+    ('Elite', '5'),
+  ]);
+
+  test('playlist: ordine invariato', () {
+    expect(
+      _names(sortChannels(channels, ChannelSort.playlist)),
+      _names(channels),
+    );
+  });
+
+  test('alfabetico: naturale, senza maiuscole né accenti, stabile', () {
+    expect(
+      _names(sortChannels(channels, ChannelSort.name)),
+      // "rai 2" viene prima di "Rai 2" nella playlist: a parità resta così.
+      ['20 Mediaset', 'Canale 5', 'Èlite', 'Elite', 'rai 2', 'Rai 2', 'Rai 10'],
+    );
+  });
+
+  test('per numero: senza numero in fondo, pari merito in ordine', () {
+    expect(_names(sortChannels(channels, ChannelSort.number)), [
+      'rai 2',
+      'Canale 5',
+      'Elite',
+      'Rai 10',
+      '20 Mediaset',
+      'Èlite',
+      'Rai 2',
+    ]);
+  });
+
+  test('numero di canale: decimali e valori strani', () {
+    final c = _channels([('A', ' 5,1 '), ('B', 'x'), ('C', '')]);
+    expect(c.map(channelNumber), [5.1, null, null]);
+  });
+}

@@ -317,57 +317,75 @@ class _ChannelPanel extends StatelessWidget {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 4, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Cerca canale',
-                    prefixIcon: Icon(Icons.search),
-                    isDense: true,
-                    border: OutlineInputBorder(),
+          // Pannello stretto (o testo ingrandito): la ricerca va su una riga
+          // sua e i pulsanti sotto, così nessuno viene schiacciato.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final search = TextField(
+                decoration: const InputDecoration(
+                  hintText: 'Cerca canale',
+                  prefixIcon: Icon(Icons.search),
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: library.search,
+              );
+              final buttons = <Widget>[
+                _SortMenu(library: library),
+                if (library.canReorder)
+                  IconButton(
+                    tooltip: 'Modifica ordine',
+                    isSelected: library.reordering,
+                    onPressed: () => library.setReordering(!library.reordering),
+                    icon: const Icon(Icons.swap_vert),
                   ),
-                  onChanged: library.search,
-                ),
-              ),
-              if (library.canReorder)
                 IconButton(
-                  tooltip: 'Modifica ordine',
-                  isSelected: library.reordering,
-                  onPressed: () => library.setReordering(!library.reordering),
-                  icon: const Icon(Icons.swap_vert),
+                  tooltip: 'Guida (G)',
+                  onPressed: () =>
+                      showGuide(context, library: library, playback: playback),
+                  icon: const Icon(Icons.calendar_view_week),
                 ),
-              IconButton(
-                tooltip: 'Guida (G)',
-                onPressed: () =>
-                    showGuide(context, library: library, playback: playback),
-                icon: const Icon(Icons.calendar_view_week),
-              ),
-              IconButton(
-                tooltip: 'Aggiorna playlist',
-                onPressed: library.loading ? null : library.refreshNow,
-                icon: library.loading
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh),
-              ),
-              IconButton(
-                tooltip: 'Informazioni',
-                onPressed: () => showPalinsestraAbout(context),
-                icon: const Icon(Icons.info_outline),
-              ),
-              if (library.profiles.isNotEmpty) ProfileMenu(library: library),
-              IconButton(
-                tooltip: 'Playlist',
-                onPressed: () => showPlaylistManager(context, library),
-                icon: Badge(
-                  isLabelVisible: library.errors.isNotEmpty,
-                  child: const Icon(Icons.playlist_play),
+                IconButton(
+                  tooltip: 'Aggiorna playlist',
+                  onPressed: library.loading ? null : library.refreshNow,
+                  icon: library.loading
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh),
                 ),
-              ),
-            ],
+                IconButton(
+                  tooltip: 'Informazioni',
+                  onPressed: () => showPalinsestraAbout(context),
+                  icon: const Icon(Icons.info_outline),
+                ),
+                if (library.profiles.isNotEmpty) ProfileMenu(library: library),
+                IconButton(
+                  tooltip: 'Playlist',
+                  onPressed: () => showPlaylistManager(context, library),
+                  icon: Badge(
+                    isLabelVisible: library.errors.isNotEmpty,
+                    child: const Icon(Icons.playlist_play),
+                  ),
+                ),
+              ];
+              if (constraints.maxWidth >= 560) {
+                return Row(
+                  children: [
+                    Expanded(child: search),
+                    ...buttons,
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  search,
+                  Wrap(alignment: WrapAlignment.end, children: buttons),
+                ],
+              );
+            },
           ),
         ),
         if (library.reordering) _ReorderBar(library: library),
@@ -580,6 +598,41 @@ class _FavoriteListMenu extends StatelessWidget {
       PopupMenuItem(value: 'delete', child: Text('Elimina')),
     ],
   );
+}
+
+/// Menù dell'ordinamento della vista; di base l'ordine della playlist.
+class _SortMenu extends StatelessWidget {
+  const _SortMenu({required this.library});
+
+  final LibraryController library;
+
+  static const _labels = {
+    ChannelSort.playlist: 'Ordine della playlist',
+    ChannelSort.name: 'Alfabetico (A-Z)',
+    ChannelSort.number: 'Per numero di canale',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final current = library.channelSort;
+    return PopupMenuButton<ChannelSort>(
+      key: const Key('channel-sort'),
+      // Il suggerimento dice anche l'ordinamento attivo (non solo l'icona).
+      tooltip: 'Ordina: ${_labels[current]}',
+      icon: const Icon(Icons.sort),
+      // Bersaglio di almeno 48×48 anche nella barra compatta.
+      style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+      onSelected: library.setChannelSort,
+      itemBuilder: (_) => [
+        for (final MapEntry(:key, :value) in _labels.entries)
+          CheckedPopupMenuItem(
+            value: key,
+            checked: key == current,
+            child: Text(value),
+          ),
+      ],
+    );
+  }
 }
 
 /// Barra della modalità "modifica ordine".

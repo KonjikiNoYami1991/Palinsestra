@@ -20,7 +20,8 @@ registrazioni e un server facoltativo per l'homelab.
 ## ✅ Già pronto
 
 - **Playlist da file e link**, con credenziali nel portachiavi, aggiornamento automatico e originali **mai modificati**
-- **Albero dei canali** con varianti, ordine della playlist rispettato, preferiti e ordine personalizzato
+- **Albero dei canali** con varianti, ordine della playlist rispettato, preferiti e ordine personalizzato;
+  a richiesta, vista in ordine alfabetico (con i numeri in ordine naturale) o per numero di canale
 - **Guida EPG** XMLTV (anche `.xml.gz` enormi) con griglia, "in onda / dopo" e `tvg-id` abbinati senza badare alle maiuscole
 - **Importazione parziale** (scegli gruppi e canali) e **pulizia dei doppioni**, già all'importazione
 - **Gestore delle playlist**, anche su telefono e TV:

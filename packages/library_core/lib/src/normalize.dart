@@ -71,6 +71,10 @@ class NameNormalizer {
   String groupKey(String segment) =>
       _fold(segment).trim().replaceAll(RegExp(r'\s+'), ' ');
 
+  /// Testo in minuscolo con accenti e lettere decorative semplificati, per
+  /// confronti e ordinamenti (non cambia mai i nomi mostrati).
+  String fold(String s) => _fold(s);
+
   String _fold(String s) {
     final lower = s.toLowerCase();
     final out = StringBuffer();

@@ -20,7 +20,8 @@ recordings and an optional homelab server.
 ## ✅ Already working
 
 - **Playlists from files and links**, credentials kept in the system keychain, automatic refresh, originals **never modified**
-- **Channel tree** with variants, playlist order respected, favourites and custom order
+- **Channel tree** with variants, playlist order respected, favourites and custom order;
+  on request, alphabetical view (numbers in natural order) or by channel number
 - **XMLTV EPG guide** (even huge `.xml.gz` files) with a grid, "now / next" and case-insensitive `tvg-id` matching
 - **Partial import** (pick groups and channels) and **duplicate cleanup**, already at import time
 - **Playlist manager**, on phones and TVs too:

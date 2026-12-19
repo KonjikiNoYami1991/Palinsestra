@@ -57,6 +57,7 @@ class LibraryController extends ChangeNotifier {
   Favorites _favorites = (lists: const [], channels: const {});
   int? _favoriteList;
   bool _reordering = false;
+  ChannelSort _sort = ChannelSort.playlist;
   var _applied = 0;
   List<PlaylistSource> _sources = const [];
   Map<String, SourceStatus> _statuses = const {};
@@ -149,15 +150,32 @@ class LibraryController extends ChangeNotifier {
       final group = _groupPath.isEmpty ? lib.root : lib.group(_groupPath);
       all = group?.allChannels ?? const <ChannelNode>[];
     }
-    if (_query.isEmpty) return all.toList();
+    if (_query.isEmpty) {
+      return sortChannels(all, _sort, normalizer: lib.normalizer);
+    }
     final q = lib.normalizer.channelKey(_query);
     final plain = _query.toLowerCase();
-    return [
-      for (final c in all)
-        if (c.name.toLowerCase().contains(plain) ||
-            (q.isNotEmpty && lib.normalizer.channelKey(c.name).contains(q)))
-          c,
-    ];
+    return sortChannels(
+      [
+        for (final c in all)
+          if (c.name.toLowerCase().contains(plain) ||
+              (q.isNotEmpty && lib.normalizer.channelKey(c.name).contains(q)))
+            c,
+      ],
+      _sort,
+      normalizer: lib.normalizer,
+    );
+  }
+
+  /// Ordinamento della vista: di base quello della playlist. Gli altri
+  /// (alfabetico, per numero) cambiano solo la vista, mai la playlist né
+  /// l'ordine personalizzato.
+  ChannelSort get channelSort => _sort;
+
+  void setChannelSort(ChannelSort sort) {
+    _sort = sort;
+    if (sort != ChannelSort.playlist) _reordering = false;
+    notifyListeners();
   }
 
   /// Aggiunge una sorgente (file o link). Le credenziali nell'indirizzo
@@ -629,7 +647,9 @@ class LibraryController extends ChangeNotifier {
   /// Si può riordinare la vista attuale (lista di preferiti o gruppo
   /// "foglia", senza ricerca)?
   bool get canReorder =>
-      _query.isEmpty && (_favoriteList != null || _orderableGroup != null);
+      _query.isEmpty &&
+      _sort == ChannelSort.playlist &&
+      (_favoriteList != null || _orderableGroup != null);
 
   /// Modalità "modifica ordine": l'ordine cambia solo su richiesta.
   bool get reordering => _reordering && canReorder;
