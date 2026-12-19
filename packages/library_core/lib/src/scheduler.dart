@@ -173,11 +173,16 @@ final class RefreshScheduler {
     }
 
     final now = _now();
+    // "Aggiorna ora" di una figlia: anche le sue madri, se non sono ancora
+    // caricate o sono cambiate (senza forzarle).
+    final onlyWith = only == null
+        ? null
+        : {only, ...ancestorsOf(only, parentsOf)};
     final todo = <PlaylistSource>[];
     for (final s in needed) {
       if (s.kind == SourceKind.derived) continue;
       final prev = _current[s.id];
-      if (only != null && s.id != only) {
+      if (onlyWith != null && !onlyWith.contains(s.id)) {
         // Nome o priorità cambiati: stessa playlist, vista diversa.
         if (prev != null && prev.source != s) {
           _current[s.id] = LoadedPlaylist(s, prev.document);
@@ -186,7 +191,8 @@ final class RefreshScheduler {
         continue;
       }
       // Nuova o riconfigurata: subito, anche durante l'attesa dopo un errore.
-      final fresh = force || prev == null || !prev.source.sameFetchAs(s);
+      final forced = force && (only == null || s.id == only);
+      final fresh = forced || prev == null || !prev.source.sameFetchAs(s);
       final waiting = _retryAt[s.id]?.isAfter(now) ?? false;
       if (fresh || (!waiting && loader.hasChanged(s))) {
         todo.add(s);
@@ -199,7 +205,7 @@ final class RefreshScheduler {
     final results = await Future.wait([
       for (final s in todo)
         loader
-            .load(s, force: force)
+            .load(s, force: force && (only == null || s.id == only))
             .then<Object>((l) => l, onError: (Object e) => e),
     ]);
     for (var i = 0; i < todo.length; i++) {

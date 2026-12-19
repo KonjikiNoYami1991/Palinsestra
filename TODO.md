@@ -80,13 +80,20 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 
 ## Playlist derivate ed editor
 Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (copie logiche) ed editor".
-- [ ] **Fase 1, famiglie:** tipo di sorgente "derivata" (documento M3U proprio + provenienza per voce),
+- [x] **Fase 1, famiglie:** tipo di sorgente "derivata" (documento M3U proprio + provenienza per voce),
       madri multiple, niente cicli; creazione da una o più madri (tutto o gruppi/canali scelti);
       sincronizzazione "segue le madri" (campo per campo, vincono le tue modifiche, conflitti segnalati) o
       "copia ferma"; canali nuovi per collegamento (includi/ignora/da approvare); aggiornamenti a cascata in
       ordine (madri prima delle figlie); gestore ad albero (figlie rientrate sotto ogni madre, "anche da: …",
       scheda Famiglia); rimozione di una sorgente con figlie: per figlia, togli i canali o tienili come copia
-      autonoma; "Unisci con…" sostituita, unioni esistenti convertite in figlie
+      autonoma; "Unisci con…" sostituita, unioni esistenti convertite in figlie (archivio v10).
+      Fatto: motore `derived.dart` (fusione a tre vie, voci ritrovate per titolo o indirizzo, sparite segnate,
+      madre non caricata mai = sparita), pianificatore (madri caricate anche se spente per le figlie accese,
+      "Aggiorna dalle madri ora"), guide EPG delle madri senza doppioni, scheda Famiglia, dialoghi
+- [ ] Rimasugli della Fase 1: alla creazione la scelta di gruppi/canali si fa per ora con "Da approvare"
+      (la scelta diretta arriva con l'editor); togliere il vecchio codice delle unioni (`source_merge`,
+      `mergedSources` in archivio, regole e builder); risolvere un conflitto scegliendo il valore della madre;
+      prove a mano su telefono e TV
 - [ ] **Fase 2, editor:** tabella canali (ricerca, filtri), pannello di modifica, aggiungi/duplica/elimina/
       sposta su-giù (niente trascinamento obbligatorio), annulla/ripeti illimitati, vista dei conflitti con le
       madri; anche su mobile e TV

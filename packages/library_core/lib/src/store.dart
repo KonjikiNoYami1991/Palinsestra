@@ -542,12 +542,17 @@ final class LibraryStore {
           throw ArgumentError('Madre sconosciuta: ${p.parentId}');
         }
       }
+      final last = _db
+          .select('SELECT coalesce(max(priority) + 1, 0) FROM source')
+          .first
+          .columnAt(0);
       saveSource(
         PlaylistSource(
           id: id,
           name: name,
           kind: SourceKind.derived,
           location: '',
+          priority: last as int,
         ),
       );
       _writeDerived(DerivedState.empty(id, parents, follow: follow));
@@ -635,6 +640,25 @@ final class LibraryStore {
       ]);
     }
   }
+
+  /// Riepiloghi di tutte le playlist derivate.
+  Map<String, DerivedSummary> derivedSummaries() => {
+    for (final id in derivedParents().keys)
+      if (derivedState(id) case final st?) id: st.summary(),
+  };
+
+  /// Voci di ogni figlia venute da [parentId] (figlia → indice e titolo),
+  /// per chiedere cosa togliere quando si elimina la madre.
+  Map<String, List<({int index, String title})>> entriesFromParent(
+    String parentId,
+  ) => {
+    for (final child in childrenOf(parentId))
+      if (derivedState(child) case final st?)
+        child: [
+          for (final i in st.entriesFrom(parentId))
+            (index: i, title: st.document.entries[i].title),
+        ],
+  };
 
   /// Madri che si possono aggiungere a [childId] senza creare cicli.
   bool canAddParent(String childId, String parentId) =>

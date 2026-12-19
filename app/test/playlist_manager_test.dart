@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/ui/family_view.dart';
 import 'package:palinsestra/src/ui/playlist_manager.dart';
 
 import 'helpers.dart';
@@ -51,7 +52,7 @@ void main() {
     await settle(tester);
     expect(find.text('Panoramica'), findsOneWidget);
     expect(find.text('Molto simile a "B"'), findsOneWidget);
-    expect(find.textContaining('separata'), findsOneWidget);
+    expect(find.text('Crea una figlia'), findsOneWidget);
 
     // Priorità con i pulsanti (anche da telecomando).
     await tester.tap(find.byTooltip('Meno priorità').first);
@@ -128,6 +129,22 @@ void main() {
     await tester.tap(find.text('Ripristina'));
     await settle(tester);
     expect(find.textContaining('Scelte riportate'), findsOneWidget);
+
+    // Famiglia: una figlia che mischia A e B compare sotto entrambe.
+    await openTab('Famiglia');
+    expect(find.textContaining('Nessuna figlia'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('create-child')));
+    await animate();
+    final b = lib.sources.firstWhere((s) => s.name == 'B');
+    await tester.tap(find.byKey(Key('child-parent-${b.id}')));
+    await tester.pump();
+    expect(find.text('Mix: B + A'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('child-create')));
+    await animate();
+    expect(lib.family, hasLength(1));
+    expect(find.text('Mix: B + A'), findsWidgets);
+    expect(find.textContaining('anche da: '), findsWidgets);
+    expect(find.textContaining('derivata'), findsWidgets);
   });
 
   testWidgets('telefono: elenco, poi dettaglio a tutta pagina', (tester) async {
@@ -145,6 +162,37 @@ void main() {
     await settle(tester);
     expect(find.text('Panoramica'), findsOneWidget);
     expect(find.widgetWithText(AppBar, 'B'), findsOneWidget);
+  });
+
+  test('albero delle famiglie: figlie rientrate sotto ogni madre', () {
+    PlaylistSource src(String id, [SourceKind k = SourceKind.file]) =>
+        PlaylistSource(id: id, name: id.toUpperCase(), kind: k, location: '');
+    final rows = familyTree(
+      [
+        src('a'),
+        src('b'),
+        src('m', SourceKind.derived),
+        src('n', SourceKind.derived),
+        src('o', SourceKind.derived),
+      ],
+      {
+        'm': {'a', 'b'},
+        'n': {'m'},
+        'o': {'gone'},
+      },
+    );
+    expect(
+      [for (final r in rows) '${'  ' * r.depth}${r.source.id}'],
+      ['a', '  m', '    n', 'b', '  m', '    n', 'o'],
+    );
+    expect(rows[1].alsoFrom, ['B']);
+    expect(rows[4].alsoFrom, ['A']);
+    expect(
+      [for (final r in rows) r.first],
+      [true, true, true, true, false, false, true],
+    );
+    expect(defaultChildName(['A', 'B']), 'Mix: A + B');
+    expect(defaultChildName(['A']), 'Copia di A');
   });
 
   test('aggiornamento adattivo: descrizione e prossimo controllo', () {

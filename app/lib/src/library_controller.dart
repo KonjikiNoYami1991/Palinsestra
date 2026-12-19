@@ -106,6 +106,7 @@ class LibraryController extends ChangeNotifier {
       _apply(await backend.start());
       _setFavorites(await backend.favorites());
       _profiles = await backend.profiles();
+      _family = await backend.derivedFamily();
     } finally {
       _setLoading(false);
     }
@@ -217,14 +218,68 @@ class LibraryController extends ChangeNotifier {
 
   // ------------------------------------------------ gestore delle playlist
 
-  /// Insiemi di sorgenti unite (scelta dell'utente).
-  Future<List<Set<String>>> mergedSources() => backend.mergedSources();
+  // ------------------------------------------------- playlist derivate
 
-  Future<void> mergeSources(Set<String> ids) async =>
-      _apply(await backend.mergeSources(ids));
+  Map<String, DerivedSummary> _family = const {};
 
-  Future<void> separateSource(String id) async =>
-      _apply(await backend.separateSource(id));
+  /// Playlist derivate ("figlie"): figlia → riepilogo.
+  Map<String, DerivedSummary> get family => _family;
+
+  /// Madri di ogni figlia.
+  Map<String, Set<String>> get parentsOf => {
+    for (final MapEntry(:key, :value) in _family.entries) key: value.parentIds,
+  };
+
+  Future<void> loadFamily() async {
+    final f = await backend.derivedFamily();
+    if (_disposed) return;
+    _family = f;
+    notifyListeners();
+  }
+
+  /// Crea una figlia di [parents]; restituisce il suo id.
+  Future<String> createDerived({
+    required String name,
+    required List<ParentLink> parents,
+    bool follow = true,
+  }) async {
+    final id = 'd${DateTime.now().microsecondsSinceEpoch}';
+    _apply(
+      await backend.createDerived(
+        id: id,
+        name: name.trim(),
+        parents: parents,
+        follow: follow,
+      ),
+    );
+    await loadFamily();
+    return id;
+  }
+
+  Future<void> updateDerived(
+    String id, {
+    bool? follow,
+    List<ParentLink>? parents,
+  }) async {
+    _apply(await backend.updateDerived(id, follow: follow, parents: parents));
+    await loadFamily();
+  }
+
+  Future<void> resolvePending(
+    String id,
+    int index, {
+    required bool approve,
+  }) async {
+    _apply(await backend.resolvePending(id, index, approve: approve));
+    await loadFamily();
+  }
+
+  Future<Map<String, List<({int index, String title})>>> entriesFromParent(
+    String parentId,
+  ) => backend.entriesFromParent(parentId);
+
+  Future<bool> canAddParent(String childId, String parentId) =>
+      backend.canAddParent(childId, parentId);
 
   /// Aggiornamenti con cambiamenti (canali aggiunti, tolti, cambiati).
   Future<List<ChangeRecord>> changeHistory(String sourceId) =>
@@ -570,8 +625,18 @@ class LibraryController extends ChangeNotifier {
     _apply(await backend.setCustomOrder(g.pathKey, const []));
   }
 
-  Future<void> removeSource(String id) async =>
-      _apply(await backend.removeSource(id));
+  /// Elimina una playlist. Dalle sue figlie escono le voci indicate in
+  /// [removeFromChildren] (figlia → indici); le altre restano come copie
+  /// autonome.
+  Future<void> removeSource(
+    String id, {
+    Map<String, Set<int>> removeFromChildren = const {},
+  }) async {
+    _apply(
+      await backend.removeSource(id, removeFromChildren: removeFromChildren),
+    );
+    await loadFamily();
+  }
 
   /// "Aggiorna ora" (una sorgente o tutte).
   Future<void> refreshNow({String? sourceId}) async {
@@ -642,6 +707,8 @@ class LibraryController extends ChangeNotifier {
     _errors = u.errors;
     _sources = u.sources;
     _statuses = u.statuses;
+    // Un aggiornamento delle madri può cambiare le figlie (attese, sparite).
+    if (_family.isNotEmpty) unawaited(loadFamily().catchError((Object _) {}));
     if (u.library case final lib?) {
       _library = lib;
       _byKey = {};

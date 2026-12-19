@@ -24,7 +24,11 @@ registrazioni e un server facoltativo per l'homelab.
 - **Guida EPG** XMLTV (anche `.xml.gz` enormi) con griglia, "in onda / dopo" e `tvg-id` abbinati senza badare alle maiuscole
 - **Importazione parziale** (scegli gruppi e canali) e **pulizia dei doppioni**, già all'importazione
 - **Gestore delle playlist**, anche su telefono e TV:
-  - playlist separate di default, unione solo se la scegli, priorità con i pulsanti, liste "sorelle" e confronto
+  - playlist separate di default, priorità con i pulsanti, liste "sorelle" e confronto
+  - **playlist figlie**: copie logiche di una o più playlist da mischiare a piacere, senza toccare gli
+    originali (puoi sempre tornare a loro); seguono le madri campo per campo tenendo le tue modifiche, oppure
+    restano ferme; i canali nuovi entrano, si ignorano o aspettano la tua approvazione; il gestore le mostra
+    ad albero sotto ogni madre, e se elimini una madre scegli quali canali togliere dalle figlie
   - **regole automatiche** (nascondi, rinomina, sposta) riapplicate a ogni aggiornamento, copiabili tra playlist
   - **cronologia**: cosa è cambiato a ogni aggiornamento e versioni precedenti delle tue scelte, da ripristinare
   - **copertura della guida**: quanti canali hanno l'EPG, quali no e perché, con abbinamenti proposti

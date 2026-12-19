@@ -24,7 +24,11 @@ recordings and an optional homelab server.
 - **XMLTV EPG guide** (even huge `.xml.gz` files) with a grid, "now / next" and case-insensitive `tvg-id` matching
 - **Partial import** (pick groups and channels) and **duplicate cleanup**, already at import time
 - **Playlist manager**, on phones and TVs too:
-  - playlists kept separate by default, merged only if you choose, priority buttons, "sister" lists and comparison
+  - playlists kept separate by default, priority buttons, "sister" lists and comparison
+  - **child playlists**: logical copies of one or more playlists to mix as you like, without touching the
+    originals (you can always go back to them); they follow their parents field by field while keeping your
+    edits, or stay frozen; new channels are added, ignored or wait for your approval; the manager shows them
+    as a tree under each parent, and when you delete a parent you choose which channels leave its children
   - **automatic rules** (hide, rename, move) re-applied at every refresh, copyable between playlists
   - **history**: what changed at each refresh and earlier versions of your choices, ready to restore
   - **guide coverage**: how many channels have EPG data, which don't and why, with suggested matches

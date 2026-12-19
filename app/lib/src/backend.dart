@@ -201,8 +201,10 @@ final class Backend {
   });
 
   /// Rimuove una sorgente, la sua cache, le sue guide EPG e le credenziali.
-  Future<LibraryUpdate> removeSource(String id) =>
-      _update((w) => w.removeSource(id));
+  Future<LibraryUpdate> removeSource(
+    String id, {
+    Map<String, Set<int>> removeFromChildren = const {},
+  }) => _update((w) => w.removeSource(id, removeFromChildren));
 
   /// Preferiti attuali.
   Future<Favorites> favorites() => _call((w) => w.favorites());
@@ -403,21 +405,73 @@ final class Backend {
     ];
   });
 
-  /// Insiemi di sorgenti unite dall'utente.
-  Future<List<Set<String>>> mergedSources() =>
-      _call((w) => w.services.library.mergedSources);
+  // ------------------------------------------------- playlist derivate
 
-  /// Unisce le sorgenti [ids] (scelta dell'utente, mai automatica).
-  Future<LibraryUpdate> mergeSources(Set<String> ids) => _update((w) {
-    w.services.library.mergeSources(ids);
-    return w.rebuild();
+  /// Riepilogo di tutte le playlist derivate (figlia → riepilogo).
+  Future<Map<String, DerivedSummary>> derivedFamily() =>
+      _call((w) => w.services.library.derivedSummaries());
+
+  /// Crea una figlia di [parents] e la riempie subito.
+  Future<LibraryUpdate> createDerived({
+    required String id,
+    required String name,
+    required List<ParentLink> parents,
+    required bool follow,
+  }) => _update((w) {
+    w.services.library.createDerived(
+      id: id,
+      name: name,
+      parents: parents,
+      follow: follow,
+    );
+    return w.refreshNow(id);
   });
 
-  /// Rimette la sorgente per conto suo.
-  Future<LibraryUpdate> separateSource(String id) => _update((w) {
-    w.services.library.separateSource(id);
-    return w.rebuild();
+  /// Cambia le madri o la scelta "segue / copia ferma" di una figlia. Una
+  /// madre tolta lascia le sue voci come copie autonome.
+  Future<LibraryUpdate> updateDerived(
+    String id, {
+    bool? follow,
+    List<ParentLink>? parents,
+  }) => _update((w) {
+    final lib = w.services.library;
+    final st = lib.derivedState(id);
+    if (st == null) return w.refreshDue();
+    if (follow != null) st.follow = follow;
+    if (parents != null) {
+      final keep = {for (final p in parents) p.parentId};
+      for (final old in st.parentIds.difference(keep)) {
+        st.detachParent(old);
+      }
+      st.parents = parents;
+    }
+    lib.saveDerivedState(st);
+    return w.refreshDue();
   });
+
+  /// Approva o scarta la voce in attesa numero [index] di una figlia.
+  Future<LibraryUpdate> resolvePending(
+    String id,
+    int index, {
+    required bool approve,
+  }) => _update((w) {
+    final lib = w.services.library;
+    final st = lib.derivedState(id);
+    if (st != null && index < st.pending.length) {
+      st.resolvePending(st.pending[index], approve: approve);
+      lib.saveDerivedState(st);
+    }
+    return w.refreshDue();
+  });
+
+  /// Voci delle figlie venute da [parentId] (per il dialogo di rimozione).
+  Future<Map<String, List<({int index, String title})>>> entriesFromParent(
+    String parentId,
+  ) => _call((w) => w.services.library.entriesFromParent(parentId));
+
+  /// Si può collegare [parentId] come madre di [childId] (niente cicli)?
+  Future<bool> canAddParent(String childId, String parentId) =>
+      _call((w) => w.services.library.canAddParent(childId, parentId));
 
   /// Nuovo ordine (= priorità) delle sorgenti.
   Future<LibraryUpdate> reorderSources(List<String> ids) => _update((w) {
@@ -694,8 +748,11 @@ final class _BackendWorker {
   Future<int> refreshNow(String? sourceId) async =>
       _publish(await services.refresh.refreshNow(sourceId: sourceId));
 
-  Future<int> removeSource(String id) async {
-    services.library.removeSource(id);
+  Future<int> removeSource(
+    String id, [
+    Map<String, Set<int>> removeFromChildren = const {},
+  ]) async {
+    services.library.removeSource(id, removeFromChildren: removeFromChildren);
     services.loader.forget(id);
     // Anche le guide EPG dichiarate da quella playlist.
     for (final f in services.epg.feeds()) {
@@ -806,6 +863,11 @@ final class _BackendWorker {
   Future<void> _syncEpgFeeds(List<LoadedPlaylist> playlists) async {
     final epg = services.epg;
     final known = {for (final f in epg.feeds()) f.name: f};
+    // Una figlia ripete le guide delle madri: la stessa guida non si
+    // scarica due volte.
+    final locations = <String, String>{
+      for (final f in known.values) f.location: f.name,
+    };
     var added = false;
     for (final p in playlists) {
       final header = p.document.headerAttributes;
@@ -828,11 +890,16 @@ final class _BackendWorker {
             c,
           );
         }
+        if (locations[extracted.template] case final other?
+            when other != name) {
+          continue;
+        }
         final feed = EpgFeed(
           name: name,
           kind: EpgFeedKind.url,
           location: extracted.template,
         );
+        locations[feed.location] = name;
         if (known[name] != feed) {
           epg.saveFeed(feed);
           added = true;
