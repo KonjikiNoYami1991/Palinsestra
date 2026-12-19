@@ -31,7 +31,10 @@ recordings and an optional homelab server.
     all at once); in a conflict your edit wins, but you can take the parent's value; the manager shows them
     as a tree under each parent, and when you delete a parent you choose which channels leave its children
   - **child playlist editor**: search, filters (conflicts, missing, added by you, group), edit name, URL,
-    group and attributes, add/duplicate/delete, up/down buttons (remote-friendly), unlimited undo/redo
+    group and attributes, add/duplicate/delete, up/down buttons (remote-friendly), unlimited undo/redo;
+    **bulk edits** (group, prefix, find and replace with optional regular expressions, HTTP headers, delete)
+    and a **validator** (duplicates, `tvg-id` unknown to the guide, invalid URLs, misplaced `#KODIPROP`,
+    lines without a channel)
   - **automatic rules** (hide, rename, move) re-applied at every refresh, copyable between playlists
   - **history**: what changed at each refresh and earlier versions of your choices, ready to restore
   - **guide coverage**: how many channels have EPG data, which don't and why, with suggested matches

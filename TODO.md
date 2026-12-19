@@ -101,8 +101,16 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       `tvg-*` e gli altri attributi, valore della madre e "usa la madre" sui conflitti; aggiungi/duplica/elimina,
       su/giù con i pulsanti; annulla/ripeti illimitati per la sessione con il nome dell'azione
       (`library_core/editor.dart`, `EditHistory` nel processo in background). Resta: prova a mano su telefono e TV
-- [ ] **Fase 3, in massa e validatore:** gruppo, prefissi, trova e sostituisci, header HTTP; validatore
-      (duplicati, `tvg-id` senza guida, righe orfane, URL malformati, `#KODIPROP` prima di `#EXTINF`)
+- [x] **Fase 3, in massa e validatore:** caselle di scelta e "Scegli i visibili"; il pulsante in massa agisce
+      sui scelti o, senza scelta, sui visibili: gruppo, prefisso del nome (togli/aggiungi, senza maiuscole),
+      trova e sostituisci (nome, gruppo, indirizzo, `tvg-*`; espressioni con `$1`; nome e indirizzo mai vuoti),
+      header HTTP come `#EXTVLCOPT` (User-Agent, Referer, togli), elimina con conferma; tutto annullabile, e le
+      modifiche che non cambiano nulla non entrano in "Annulla". Validatore (filtro "Problemi", scritto e non
+      solo colorato): doppioni (stesso stream), `tvg-id` che la guida non conosce (solo con una guida caricata),
+      indirizzi non validi, `#KODIPROP`/`#EXTVLCOPT` prima di `#EXTINF` (restano righe sciolte davanti al
+      canale), righe senza canale; i messaggi tagliano tutto dopo `?` (niente credenziali)
+      (`library_core/bulk.dart`). Resta: prova a mano su telefono e TV; correzione automatica dell'ordine delle
+      direttive
 - [ ] **Fase 4:** vista grezza sincronizzata, associazione EPG fuzzy con conferma in massa, cronologia delle
       versioni, esportazione in file (credenziali solo su richiesta)
 

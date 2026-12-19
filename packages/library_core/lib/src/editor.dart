@@ -228,6 +228,27 @@ final class EditHistory {
     );
   }
 
+  /// Se [state] è identico all'ultimo passo registrato lo scarta (la
+  /// modifica non ha cambiato nulla) e restituisce `false`.
+  bool keepIfChanged(DerivedState state) {
+    final last = _undo.lastOrNull;
+    if (last == null) return true;
+    if (last.meta == state.encodeMeta() &&
+        _sameBytes(last.bytes, state.document.toBytes())) {
+      _undo.removeLast();
+      return false;
+    }
+    return true;
+  }
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   /// Scarta l'ultimo passo registrato (modifica non riuscita).
   void dropLast() {
     if (_undo.isNotEmpty) _undo.removeLast();

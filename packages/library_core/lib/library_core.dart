@@ -11,6 +11,7 @@ export 'src/builder.dart';
 export 'src/compare.dart';
 export 'src/credentials.dart';
 export 'src/derived.dart';
+export 'src/bulk.dart';
 export 'src/editor.dart';
 export 'src/duplicates.dart';
 export 'src/filter.dart';

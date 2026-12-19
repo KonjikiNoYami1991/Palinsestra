@@ -303,6 +303,57 @@ void main() {
     await tester.tap(find.byKey(const Key('editor-filter-autonomous')));
     await settle(tester);
     expect(find.text('1 di ${before.length + 1} canali'), findsOneWidget);
+
+    Future<void> tapKey(String k) async {
+      await tester.ensureVisible(find.byKey(Key(k)));
+      await tester.pump();
+      await tester.tap(find.byKey(Key(k)));
+      await settle(tester);
+    }
+
+    Future<List<EditorRow>> rows() async =>
+        (await tester.runAsync(() => lib.editorView(id)))!.rows;
+
+    // In massa: gruppo sui due scelti.
+    await tapKey('editor-filter-all');
+    await tapKey('editor-select-0');
+    await tapKey('editor-select-1');
+    expect(find.textContaining('2 scelti'), findsOneWidget);
+    await tapKey('editor-bulk');
+    await tapKey('bulk-group');
+    await tester.enterText(find.byKey(const Key('bulk-group')), 'Preferiti');
+    await tapKey('bulk-ok');
+    expect(
+      [for (final r in (await rows()).take(3)) r.group],
+      ['Preferiti', 'Preferiti', isNot('Preferiti')],
+    );
+
+    // Trova e sostituisci su tutti i visibili, senza maiuscole.
+    await tapKey('editor-select-0');
+    await tapKey('editor-select-1');
+    await tapKey('editor-bulk');
+    await tapKey('bulk-find');
+    await tester.enterText(find.byKey(const Key('bulk-find')), 'UNO');
+    await tester.enterText(find.byKey(const Key('bulk-replace')), 'One');
+    await tapKey('bulk-ok');
+    expect((await titles()).take(2), ['One Nuovo', 'One']);
+    // Una seconda volta non cambia niente e non si annulla nulla in più.
+    await tapKey('editor-bulk');
+    await tapKey('bulk-find');
+    await tester.enterText(find.byKey(const Key('bulk-find')), 'UNO');
+    await tapKey('bulk-ok');
+    expect(find.text('Nessun canale cambiato'), findsOneWidget);
+
+    // Validatore: un duplicato è un doppione.
+    await tapKey('editor-menu-0');
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.tap(find.text('Duplica'));
+    await settle(tester);
+    await tapKey('editor-filter-problems');
+    expect(find.textContaining('Doppione: stesso stream'), findsOneWidget);
+    expect(find.textContaining('Nessuna guida caricata'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

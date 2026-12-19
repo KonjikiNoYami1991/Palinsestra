@@ -87,8 +87,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   Build Linux: `libgtk-3-dev libmpv-dev libsecret-1-dev`; mimalloc arriva da `third_party/` (qui GitHub ne blocca il download).
 
 ## 7. Prossimi passi consigliati (in ordine)
-1. Playlist derivate ed editor (progetto in `docs/ARCHITECTURE.md`, fasi in `TODO.md`): Fasi 1 e 2 (editor)
-   fatte; prossima la Fase 3 (in massa e validatore), solo se l'utente la chiede. Prove a mano su Windows/macOS/Linux (e TV col telecomando) di gestore, importazione, doppioni, guida,
+1. Playlist derivate ed editor (progetto in `docs/ARCHITECTURE.md`, fasi in `TODO.md`): Fasi 1, 2 (editor) e 3
+   (in massa e validatore) fatte; prossima la Fase 4 (vista grezza, EPG fuzzy, versioni, esportazione), solo
+   se l'utente la chiede. Prove a mano su Windows/macOS/Linux (e TV col telecomando) di gestore, importazione, doppioni, guida,
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
 2. Poi: editor, registrazioni, Android TV, server (immagine Docker), sidecar WorldLiveTV (vedi `TODO.md`).
 

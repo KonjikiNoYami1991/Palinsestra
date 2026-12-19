@@ -21,8 +21,34 @@ void Function(DerivedState) _move(int i, int to) =>
     (s) => s.moveEntryTo(i, to);
 void Function(DerivedState) _duplicate(int i) =>
     (s) => s.duplicateEntry(i);
-void Function(DerivedState) _remove(int i) =>
-    (s) => s.removeEntries({i});
+void Function(DerivedState) _remove(Set<int> ii) =>
+    (s) => s.removeEntries(ii);
+void Function(DerivedState) _bulkGroup(Set<int> ii, String g) =>
+    (s) => s.setGroupOf(ii, g);
+void Function(DerivedState) _bulkPrefix(Set<int> ii, String rm, String add) =>
+    (s) => s.changePrefix(ii, remove: rm, add: add);
+void Function(DerivedState) _bulkFind(
+  Set<int> ii,
+  String field,
+  String find,
+  String replace, {
+  required bool regex,
+  required bool caseSensitive,
+}) =>
+    (s) => s.findReplace(
+      ii,
+      field: field,
+      find: find,
+      replace: replace,
+      regex: regex,
+      caseSensitive: caseSensitive,
+    );
+void Function(DerivedState) _bulkHeaders(
+  Set<int> ii,
+  String? ua,
+  String? ref,
+) =>
+    (s) => s.setHttpHeaders(ii, userAgent: ua, referrer: ref);
 void Function(DerivedState) _change(int i, Map<String, String?> changes) =>
     (s) => s.editEntry(i, changes);
 void Function(DerivedState) _addEntry(String title, String url, String? g) =>
@@ -32,7 +58,8 @@ enum _Filter {
   all('Tutti'),
   conflicts('Conflitti'),
   missing('Spariti dalla madre'),
-  autonomous('Aggiunti da te');
+  autonomous('Aggiunti da te'),
+  problems('Problemi');
 
   const _Filter(this.label);
   final String label;
@@ -55,6 +82,10 @@ class _EditorViewState extends State<EditorView> {
   final _query = TextEditingController();
   var _filter = _Filter.all;
   String? _group;
+
+  /// Voci scelte per le modifiche in massa (senza scelta: quelle visibili).
+  final _selected = <int>{};
+  var _issues = <int, List<EditorIssue>>{};
 
   LibraryController get _lib => widget.library;
   String get _id => widget.source.id;
@@ -81,13 +112,29 @@ class _EditorViewState extends State<EditorView> {
     setState(() {
       _view = v;
       _loaded = true;
+      _issues = {};
+      for (final i in v?.issues ?? const <EditorIssue>[]) {
+        if (i.index case final n?) (_issues[n] ??= []).add(i);
+      }
+      final total = v?.rows.length ?? 0;
+      _selected.removeWhere((i) => i >= total);
     });
   }
 
   /// Esegue una modifica; gli errori (nome vuoto…) diventano un avviso.
-  Future<void> _edit(String label, void Function(DerivedState) op) async {
+  /// Le modifiche che spostano le voci azzerano la scelta.
+  Future<void> _edit(
+    String label,
+    void Function(DerivedState) op, {
+    bool keepSelection = false,
+  }) async {
     try {
-      await _lib.editDerived(_id, label, op);
+      final changed = await _lib.editDerived(_id, label, op);
+      if (!changed) {
+        _say('Nessun canale cambiato');
+      } else if (!keepSelection && mounted) {
+        setState(_selected.clear);
+      }
     } on ArgumentError catch (e) {
       _say('${e.message}');
     } catch (e) {
@@ -111,9 +158,15 @@ class _EditorViewState extends State<EditorView> {
             _Filter.conflicts => r.conflicts.isNotEmpty,
             _Filter.missing => r.missing,
             _Filter.autonomous => r.autonomous,
+            _Filter.problems => _issues.containsKey(r.index),
           })
         r,
   ];
+
+  /// Voci su cui agisce una modifica in massa.
+  Set<int> _targets(List<EditorRow> visible) => _selected.isNotEmpty
+      ? {..._selected}
+      : {for (final r in visible) r.index};
 
   @override
   Widget build(BuildContext context) {
@@ -163,14 +216,14 @@ class _EditorViewState extends State<EditorView> {
                 icon: Icons.undo,
                 verb: 'Annulla',
                 label: view.undoLabel,
-                onPressed: () => _lib.undoEdit(_id),
+                onPressed: () => _undo(),
               ),
               _UndoButton(
                 key: const Key('editor-redo'),
                 icon: Icons.redo,
                 verb: 'Ripeti',
                 label: view.redoLabel,
-                onPressed: () => _lib.undoEdit(_id, redo: true),
+                onPressed: () => _undo(redo: true),
               ),
               FilledButton.icon(
                 key: const Key('editor-add'),
@@ -178,6 +231,7 @@ class _EditorViewState extends State<EditorView> {
                 icon: const Icon(Icons.add),
                 label: const Text('Aggiungi canale'),
               ),
+              _bulkMenu(context, visible),
             ],
           ),
         ),
@@ -216,11 +270,13 @@ class _EditorViewState extends State<EditorView> {
           child: Semantics(
             liveRegion: true,
             child: Text(
-              '${visible.length} di ${rows.length} canali',
+              '${visible.length} di ${rows.length} canali'
+              '${_selected.isEmpty ? '' : ' · ${_selected.length} scelti'}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
         ),
+        if (_filter == _Filter.problems) _problemsHeader(context, view),
         Expanded(
           child: visible.isEmpty
               ? const Center(child: Text('Nessun canale con questi filtri.'))
@@ -234,11 +290,17 @@ class _EditorViewState extends State<EditorView> {
     );
   }
 
+  Future<void> _undo({bool redo = false}) async {
+    setState(_selected.clear);
+    await _lib.undoEdit(_id, redo: redo);
+  }
+
   int _count(List<EditorRow> rows, _Filter f) => switch (f) {
     _Filter.all => rows.length,
     _Filter.conflicts => rows.where((r) => r.conflicts.isNotEmpty).length,
     _Filter.missing => rows.where((r) => r.missing).length,
     _Filter.autonomous => rows.where((r) => r.autonomous).length,
+    _Filter.problems => _issues.length,
   };
 
   Widget _row(
@@ -259,21 +321,40 @@ class _EditorViewState extends State<EditorView> {
     ].join(' · ');
     final i = r.index;
     final t = r.title;
+    // Gli stati sono scritti, non solo colorati (accessibilità).
+    final warnings = [
+      if (r.conflicts.isNotEmpty)
+        'Conflitto: ${r.conflicts.map(fieldLabel).join(', ')}',
+      if (r.missing) 'Sparito dalla madre',
+      for (final p in _issues[i] ?? const <EditorIssue>[]) p.toString(),
+    ];
     return ListTile(
       key: Key('editor-row-$i'),
-      leading: r.conflicts.isNotEmpty
-          ? Tooltip(
-              message: 'In conflitto con la madre',
-              child: Icon(Icons.call_split, color: theme.colorScheme.error),
-            )
-          : r.missing
-          ? const Tooltip(
-              message: 'Sparito dalla madre',
-              child: Icon(Icons.help_outline),
-            )
-          : Icon(r.autonomous ? Icons.edit_note : Icons.live_tv_outlined),
+      leading: Checkbox(
+        key: Key('editor-select-$i'),
+        value: _selected.contains(i),
+        semanticLabel: 'Scegli $t',
+        onChanged: (v) =>
+            setState(() => v ?? false ? _selected.add(i) : _selected.remove(i)),
+      ),
       title: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(details, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Text.rich(
+        TextSpan(
+          children: [
+            if (warnings.isNotEmpty)
+              TextSpan(
+                text: '${warnings.join(' · ')}\n',
+                style: TextStyle(
+                  color: theme.colorScheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            TextSpan(text: details),
+          ],
+        ),
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+      ),
       onTap: () => _open(context, r),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -300,7 +381,7 @@ class _EditorViewState extends State<EditorView> {
             onSelected: (a) => switch (a) {
               'edit' => _open(context, r),
               'dup' => _edit('Duplica «$t»', _duplicate(i)),
-              'del' => _edit('Elimina «$t»', _remove(i)),
+              'del' => _edit('Elimina «$t»', _remove({i})),
               _ => null,
             },
             itemBuilder: (_) => const [
@@ -314,6 +395,208 @@ class _EditorViewState extends State<EditorView> {
     );
   }
 
+  /// Pulsante "In massa": agisce sui canali scelti o, se nessuno è
+  /// scelto, su quelli visibili con i filtri attuali.
+  Widget _bulkMenu(BuildContext context, List<EditorRow> visible) {
+    final targets = _targets(visible);
+    final n = targets.length;
+    final all =
+        visible.isNotEmpty && visible.every((r) => _selected.contains(r.index));
+    return Wrap(
+      spacing: 8,
+      children: [
+        OutlinedButton.icon(
+          key: const Key('editor-select-all'),
+          onPressed: visible.isEmpty
+              ? null
+              : () => setState(
+                  () => all
+                      ? _selected.clear()
+                      : _selected.addAll(visible.map((r) => r.index)),
+                ),
+          icon: Icon(all ? Icons.deselect : Icons.select_all),
+          label: Text(all ? 'Nessuno' : 'Scegli i visibili'),
+        ),
+        MenuAnchor(
+          builder: (context, menu, _) => FilledButton.tonalIcon(
+            key: const Key('editor-bulk'),
+            onPressed: n == 0
+                ? null
+                : () => menu.isOpen ? menu.close() : menu.open(),
+            icon: const Icon(Icons.auto_fix_high),
+            label: Text(
+              _selected.isEmpty
+                  ? 'Su tutti i visibili ($n)'
+                  : 'Sui scelti ($n)',
+            ),
+          ),
+          menuChildren: [
+            MenuItemButton(
+              key: const Key('bulk-group'),
+              onPressed: () => _bulk(context, targets, _BulkKind.group),
+              child: const Text('Cambia gruppo…'),
+            ),
+            MenuItemButton(
+              key: const Key('bulk-prefix'),
+              onPressed: () => _bulk(context, targets, _BulkKind.prefix),
+              child: const Text('Prefisso del nome…'),
+            ),
+            MenuItemButton(
+              key: const Key('bulk-find'),
+              onPressed: () => _bulk(context, targets, _BulkKind.find),
+              child: const Text('Trova e sostituisci…'),
+            ),
+            MenuItemButton(
+              key: const Key('bulk-headers'),
+              onPressed: () => _bulk(context, targets, _BulkKind.headers),
+              child: const Text('Header HTTP…'),
+            ),
+            MenuItemButton(
+              key: const Key('bulk-delete'),
+              onPressed: () => _bulk(context, targets, _BulkKind.delete),
+              child: const Text('Elimina…'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _bulk(BuildContext context, Set<int> ii, _BulkKind kind) async {
+    final n = ii.length;
+    final on = n == 1 ? '1 canale' : '$n canali';
+    switch (kind) {
+      case _BulkKind.group:
+        final v = await _FormDialog.show(context, 'Gruppo di $on', const [
+          _Text('group', 'Nuovo gruppo', hint: 'Vuoto = senza gruppo'),
+        ]);
+        if (v == null) return;
+        await _edit(
+          'Gruppo di $on',
+          _bulkGroup(ii, v['group'] as String),
+          keepSelection: true,
+        );
+      case _BulkKind.prefix:
+        final v = await _FormDialog.show(context, 'Prefisso di $on', const [
+          _Text(
+            'remove',
+            'Togli dall\'inizio',
+            hint: 'Es. IT: (senza maiuscole)',
+          ),
+          _Text('add', 'Aggiungi all\'inizio', hint: 'Es. Italia | '),
+        ]);
+        if (v == null) return;
+        await _edit(
+          'Prefisso di $on',
+          _bulkPrefix(ii, v['remove'] as String, v['add'] as String),
+          keepSelection: true,
+        );
+      case _BulkKind.find:
+        final v = await _FormDialog.show(context, 'Trova e sostituisci', [
+          const _Choice('field', 'Dove', {
+            'title': 'Nome',
+            'group': 'Gruppo',
+            'url': 'Indirizzo',
+            'attr:tvg-id': 'tvg-id',
+            'attr:tvg-name': 'tvg-name',
+            'attr:tvg-logo': 'tvg-logo',
+          }),
+          const _Text('find', 'Trova'),
+          const _Text(
+            'replace',
+            'Sostituisci con',
+            hint: r'Con le espressioni: $1, $2…',
+          ),
+          const _Switch('regex', 'Espressione regolare'),
+          const _Switch('case', 'Distingui maiuscole e minuscole'),
+        ], note: 'Su $on. Un nome o un indirizzo non può restare vuoto.');
+        if (v == null) return;
+        await _edit(
+          'Trova e sostituisci su $on',
+          _bulkFind(
+            ii,
+            v['field'] as String,
+            v['find'] as String,
+            v['replace'] as String,
+            regex: v['regex'] as bool,
+            caseSensitive: v['case'] as bool,
+          ),
+          keepSelection: true,
+        );
+      case _BulkKind.headers:
+        final v = await _FormDialog.show(context, 'Header HTTP di $on', const [
+          _Text('ua', 'User-Agent', hint: 'Vuoto = lascia com\'è'),
+          _Text('ref', 'Referer', hint: 'Vuoto = lascia com\'è'),
+          _Switch('clear', 'Togli User-Agent e Referer'),
+        ], note: 'Scritti come #EXTVLCOPT, letti da questo lettore e da Kodi.');
+        if (v == null) return;
+        final clear = v['clear'] as bool;
+        String? val(String k) {
+          final s = (v[k] as String).trim();
+          return clear ? '' : (s.isEmpty ? null : s);
+        }
+        await _edit(
+          'Header HTTP di $on',
+          _bulkHeaders(ii, val('ua'), val('ref')),
+          keepSelection: true,
+        );
+      case _BulkKind.delete:
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text('Eliminare $on?'),
+            content: const Text(
+              'Spariscono solo da questa figlia; puoi annullare.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('No'),
+              ),
+              FilledButton(
+                key: const Key('bulk-delete-confirm'),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Elimina'),
+              ),
+            ],
+          ),
+        );
+        if (ok ?? false) await _edit('Elimina $on', _remove(ii));
+    }
+  }
+
+  /// Righe che non appartengono a nessun canale e guida mancante.
+  Widget _problemsHeader(BuildContext context, EditorContent view) {
+    final loose = [
+      for (final i in view.issues)
+        if (i.index == null) i,
+    ];
+    if (loose.isEmpty && view.guideLoaded) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!view.guideLoaded)
+              const Text(
+                'Nessuna guida caricata: i tvg-id non sono stati controllati.',
+              ),
+            if (loose.isNotEmpty) ...[
+              Text(
+                'Righe senza canale (${loose.length})',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              for (final i in loose.take(20)) Text(i.detail),
+              if (loose.length > 20) Text('…e altre ${loose.length - 20}'),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _open(BuildContext context, EditorRow r) async {
     final changes = await showDialog<Map<String, String?>>(
       context: context,
@@ -321,7 +604,11 @@ class _EditorViewState extends State<EditorView> {
     );
     if (changes == null || changes.isEmpty) return;
     final i = r.index;
-    await _edit('Modifica «${r.title}»', _change(i, changes));
+    await _edit(
+      'Modifica «${r.title}»',
+      _change(i, changes),
+      keepSelection: true,
+    );
   }
 
   Future<void> _add(BuildContext context, int total) async {
@@ -530,4 +817,125 @@ class _EntryDialogState extends State<_EntryDialog> {
     'group' => 'Gruppo',
     _ => fieldLabel(f),
   };
+}
+
+enum _BulkKind { group, prefix, find, headers, delete }
+
+sealed class _Spec {
+  const _Spec(this.key, this.label);
+  final String key;
+  final String label;
+}
+
+final class _Text extends _Spec {
+  const _Text(super.key, super.label, {this.hint});
+  final String? hint;
+}
+
+final class _Switch extends _Spec {
+  const _Switch(super.key, super.label);
+}
+
+final class _Choice extends _Spec {
+  const _Choice(super.key, super.label, this.options);
+  final Map<String, String> options;
+}
+
+/// Piccolo modulo per le modifiche in massa: restituisce testo e scelte
+/// per chiave (`null` se annullato).
+class _FormDialog extends StatefulWidget {
+  const _FormDialog(this.title, this.specs, this.note);
+
+  final String title;
+  final List<_Spec> specs;
+  final String? note;
+
+  static Future<Map<String, Object>?> show(
+    BuildContext context,
+    String title,
+    List<_Spec> specs, {
+    String? note,
+  }) => showDialog<Map<String, Object>>(
+    context: context,
+    builder: (_) => _FormDialog(title, specs, note),
+  );
+
+  @override
+  State<_FormDialog> createState() => _FormDialogState();
+}
+
+class _FormDialogState extends State<_FormDialog> {
+  late final Map<String, Object> _values = {
+    for (final s in widget.specs)
+      s.key: switch (s) {
+        _Text() => '',
+        _Switch() => false,
+        _Choice(:final options) => options.keys.first,
+      },
+  };
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    scrollable: true,
+    content: SizedBox(
+      width: 440,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.note case final n?)
+            Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(n)),
+          for (final (i, s) in widget.specs.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: switch (s) {
+                _Text(:final hint) => TextField(
+                  key: Key('bulk-${s.key}'),
+                  autofocus: i == 0,
+                  decoration: InputDecoration(
+                    labelText: s.label,
+                    helperText: hint,
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (v) => _values[s.key] = v,
+                ),
+                _Switch() => SwitchListTile(
+                  key: Key('bulk-${s.key}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(s.label),
+                  value: _values[s.key]! as bool,
+                  onChanged: (v) => setState(() => _values[s.key] = v),
+                ),
+                _Choice(:final options) => DropdownButtonFormField<String>(
+                  key: Key('bulk-${s.key}'),
+                  initialValue: _values[s.key]! as String,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: s.label,
+                    border: const OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final MapEntry(:key, :value) in options.entries)
+                      DropdownMenuItem(value: key, child: Text(value)),
+                  ],
+                  onChanged: (v) => setState(() => _values[s.key] = v!),
+                ),
+              },
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Annulla'),
+      ),
+      FilledButton(
+        key: const Key('bulk-ok'),
+        onPressed: () => Navigator.pop(context, _values),
+        child: const Text('Applica'),
+      ),
+    ],
+  );
 }

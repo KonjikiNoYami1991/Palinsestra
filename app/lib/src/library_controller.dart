@@ -287,14 +287,18 @@ class LibraryController extends ChangeNotifier {
   Future<EditorContent?> editorView(String id) => backend.editorView(id);
 
   /// Modifica una figlia (si può annullare). Lancia [ArgumentError] se la
-  /// modifica non è valida (per esempio un nome vuoto).
-  Future<void> editDerived(
+  /// modifica non è valida (per esempio un nome vuoto). Restituisce `false`
+  /// se non è cambiato niente (e allora non c'è nulla da annullare).
+  Future<bool> editDerived(
     String id,
     String label,
     void Function(DerivedState state) op,
   ) async {
-    _apply(await backend.editDerived(id, label, op));
+    final u = await backend.editDerived(id, label, op);
+    if (u == null) return false;
+    _apply(u);
     await loadFamily();
+    return true;
   }
 
   Future<void> undoEdit(String id, {bool redo = false}) async {
