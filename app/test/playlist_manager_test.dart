@@ -459,6 +459,13 @@ void main() {
     expect(out!.$1, isNot(contains('password=pw')));
     expect(out.$1, contains('password=xxx'));
     expect(out.$2, contains('password=pw'));
+    // Formato: menù con spiegazione che segue la scelta.
+    expect(find.text('Lo stesso testo della playlist.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('export-format')));
+    await animate();
+    await tester.tap(find.text('JSON').last);
+    await animate();
+    expect(find.text('Per script e altri programmi.'), findsOneWidget);
     await tester.tap(find.text('Chiudi'));
     await animate();
 

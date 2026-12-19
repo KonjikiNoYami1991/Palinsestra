@@ -36,8 +36,8 @@ recordings and an optional homelab server.
     and a **validator** (duplicates, `tvg-id` unknown to the guide, invalid URLs, misplaced `#KODIPROP`,
     lines without a channel) with **quick fixes** (remove duplicates, put properties back in order); keyboard
     shortcuts (Ctrl+Z/Ctrl+Y, Ctrl+F, Delete); **raw view** of the M3U text, **guide matching** by name with bulk
-    confirmation, **saved versions** to restore, **export** to an M3U file (credentials removed unless you
-    ask to include them), also available for original playlists
+    confirmation, **saved versions** to restore, **export** as the M3U as it is, M3U for
+    common players, M3U for Kodi, JSON or CSV (credentials removed unless you ask to include them), also available for original playlists
   - **automatic rules** (hide, rename, move) re-applied at every refresh, copyable between playlists
   - **history**: what changed at each refresh and earlier versions of your choices, ready to restore
   - **guide coverage**: how many channels have EPG data, which don't and why, with suggested matches
