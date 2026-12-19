@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+from tests.support import write_repo
+from wltv_resolver.resolver import ResolveError, Resolver
+from wltv_resolver.updater import AddonStore
+
+P = "plugin://plugin.video.wltvhelper/play/"
+
+
+class ResolverTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp())
+        cls.store = AddonStore(cls.tmp / "store", repo=write_repo(cls.tmp / "repo"))
+        cls.store.update()
+
+    def resolver(self, **kw):
+        kw.setdefault("timeout", 10)
+        kw.setdefault("deny", set())
+        return Resolver(self.store, Path(tempfile.mkdtemp()), **kw)
+
+    def assertCode(self, code, fn):
+        with self.assertRaises(ResolveError) as ctx:
+            fn()
+        self.assertEqual(ctx.exception.code, code, ctx.exception.message)
+        return ctx.exception
+
+    def test_resolves_with_kodi_shim(self):
+        s = self.resolver().resolve(P + "fake/Rai 1|X-Link=1")
+        self.assertEqual(s.url, "https://cdn.example/Rai_1/0/index.m3u8")
+        self.assertEqual(
+            s.headers,
+            {
+                "Origin": "https://example",
+                "Referer": "https://example",
+                "X-Link": "1",
+                "User-Agent": "UA-Finto",
+            },
+        )
+        self.assertEqual((s.manifest, s.title, s.drm), ("hls", "Rai 1", None))
+
+    def test_drm_is_reported(self):
+        s = self.resolver().resolve(P + "drm/x")
+        self.assertEqual((s.drm.system, s.manifest), ("widevine", "dash"))
+
+    def test_youtube_and_player_fallback(self):
+        r = self.resolver()
+        self.assertEqual(
+            r.resolve(P + "yt/video/abc/Nome").url, "https://yt.example/video/abc/Nome"
+        )
+        self.assertEqual(r.resolve(P + "player/x").url, "https://cdn.example/p.ts")
+
+    def test_errors(self):
+        r = self.resolver(timeout=2)
+        self.assertCode("invalid_url", lambda: r.resolve("https://example.com"))
+        e = self.assertCode("not_found", lambda: r.resolve(P + "empty/x"))
+        self.assertIn("Canale non disponibile", e.details)
+        self.assertCode("not_found", lambda: r.resolve(P + "inesistente/x"))
+        e = self.assertCode("broadcaster_error", lambda: r.resolve(P + "boom/x"))
+        self.assertIn("sito cambiato", e.message)
+        self.assertCode("crash", lambda: r.resolve(P + "hard/x"))
+        self.assertCode("timeout", lambda: r.resolve(P + "slow/x"))
+
+    def test_deny_list(self):
+        r = self.resolver(deny={"fake"})
+        self.assertCode("not_allowed", lambda: r.resolve(P + "fake/x"))
+
+    def test_not_installed(self):
+        r = Resolver(AddonStore(self.tmp / "vuoto"), self.tmp / "p", deny=set())
+        self.assertCode("not_installed", lambda: r.resolve(P + "fake/x"))
+
+    def test_cache_and_single_flight(self):
+        r = self.resolver(cache_ttl=60)
+        results = []
+        threads = [
+            threading.Thread(target=lambda: results.append(r.resolve(P + "count/x").url))
+            for _ in range(4)
+        ]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(results, ["https://cdn.example/1.m3u8"] * 4)
+        r.clear_cache()
+        self.assertEqual(r.resolve(P + "count/x").url, "https://cdn.example/2.m3u8")
+
+    def test_no_cache(self):
+        r = self.resolver(cache_ttl=0)
+        self.assertNotEqual(r.resolve(P + "count/x").url, r.resolve(P + "count/x").url)
+
+
+if __name__ == "__main__":
+    unittest.main()

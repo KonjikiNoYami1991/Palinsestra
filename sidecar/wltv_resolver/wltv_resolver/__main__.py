@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Riga di comando del sidecar.
+
+    python -m wltv_resolver serve [--host 127.0.0.1] [--port 0]
+    python -m wltv_resolver resolve 'plugin://plugin.video.wltvhelper/?play/rai/Rai 1'
+    python -m wltv_resolver update [--force]
+
+`serve` scrive su stdout una riga JSON `{"event": "ready", "port": ..., ...}` appena
+è in ascolto: l'app la legge per sapere dove collegarsi. Se il token non arriva da
+`PALINSESTRA_WLTV_TOKEN`, ne genera uno e lo include nella riga.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import secrets
+import sys
+
+from . import paths
+from .resolver import ResolveError, Resolver
+from .server import Updater, make_server
+from .updater import AddonStore, UpdateError
+
+
+def _build():
+    store = AddonStore(paths.addon_store_dir())
+    resolver = Resolver(store, paths.profile_dir())
+    return store, resolver
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="wltv_resolver", description=__doc__.splitlines()[0])
+    parser.add_argument("--debug", action="store_true", help="log dettagliati su stderr")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    serve = sub.add_parser("serve", help="avvia l'API HTTP")
+    serve.add_argument("--host", default=os.environ.get("PALINSESTRA_WLTV_HOST", "127.0.0.1"))
+    serve.add_argument(
+        "--port", type=int, default=int(os.environ.get("PALINSESTRA_WLTV_PORT", "0"))
+    )
+    serve.add_argument(
+        "--update-hours", type=float, default=6.0, help="intervallo dei controlli (0 = mai)"
+    )
+    resolve = sub.add_parser("resolve", help="risolve un link e stampa il JSON")
+    resolve.add_argument("url")
+    update = sub.add_parser("update", help="scarica l'ultima versione dell'addon")
+    update.add_argument("--force", action="store_true")
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(
+        level=logging.DEBUG if args.debug else logging.INFO,
+        stream=sys.stderr,
+        format="%(asctime)s %(levelname)s %(message)s",
+    )
+    if args.debug:
+        os.environ["PALINSESTRA_WLTV_DEBUG"] = "1"
+    store, resolver = _build()
+
+    if args.cmd == "update":
+        try:
+            print(json.dumps(store.update(force=args.force)))
+            return 0
+        except UpdateError as exc:
+            print(json.dumps({"error": "update_failed", "message": str(exc)}))
+            return 1
+
+    if args.cmd == "resolve":
+        if store.current() is None:
+            try:
+                store.update()
+            except UpdateError as exc:
+                print(json.dumps({"error": "update_failed", "message": str(exc)}))
+                return 1
+        try:
+            print(json.dumps(resolver.resolve(args.url).to_json(), ensure_ascii=False))
+            return 0
+        except ResolveError as exc:
+            print(json.dumps(exc.to_json(), ensure_ascii=False))
+            return 2
+
+    token = os.environ.get("PALINSESTRA_WLTV_TOKEN", "")
+    generated = not token
+    token = token or secrets.token_urlsafe(24)
+    updater = Updater(store, resolver, interval=max(args.update_hours, 0) * 3600)
+    httpd = make_server(resolver, updater, token, args.host, args.port)
+    if args.update_hours > 0 or store.current() is None:
+        updater.start()
+    ready = {"event": "ready", "host": args.host, "port": httpd.server_address[1]}
+    if generated:
+        ready["token"] = token
+    print(json.dumps(ready), flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        updater.stop()
+        httpd.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

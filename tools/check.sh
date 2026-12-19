@@ -2,17 +2,42 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Formato + analisi + test con output minimo: in caso di successo stampa una
 # riga per pacchetto, in caso di errore solo i dettagli utili.
-# Uso: tools/check.sh [nome_pacchetto ... | app]   (default: tutti i pacchetti; l'app solo se nominata)
+# Uso: tools/check.sh [nome_pacchetto ... | app | sidecar]
+#      (default: tutti i pacchetti; l'app e il sidecar solo se nominati)
 # L'app Flutter (app/) usa flutter analyze/test: serve Flutter (tools/bootstrap.sh --flutter).
+# Il sidecar Python (sidecar/wltv_resolver) usa ruff (se installato) e unittest.
 # Con CI=true la formattazione non viene corretta: un file non formattato fa fallire il controllo.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-command -v dart >/dev/null 2>&1 || "$ROOT/tools/bootstrap.sh" >/dev/null
 if [ $# -gt 0 ]; then pkgs=("$@"); else
   pkgs=(); for p in "$ROOT"/packages/*/pubspec.yaml; do [ -f "$p" ] && pkgs+=("$(basename "$(dirname "$p")")"); done
 fi
+# Dart serve solo se c'è almeno un pacchetto Dart o l'app.
+for name in "${pkgs[@]}"; do
+  if [ "$name" != sidecar ]; then
+    command -v dart >/dev/null 2>&1 || "$ROOT/tools/bootstrap.sh" >/dev/null
+    break
+  fi
+done
 fail=0
 for name in "${pkgs[@]}"; do
+  if [ "$name" = sidecar ]; then
+    cd "$ROOT/sidecar/wltv_resolver" || { fail=1; continue; }
+    if command -v ruff >/dev/null 2>&1; then
+      if ! ruff format --check . >/dev/null 2>&1; then
+        if [ "${CI:-}" = "true" ]; then echo "✗ sidecar: formato"; ruff format --check . 2>&1 | head -20; fail=1; continue; fi
+        ruff format . >/dev/null; echo "• sidecar: formattazione corretta automaticamente"
+      fi
+      if ! out="$(ruff check . 2>&1)"; then echo "✗ sidecar: ruff"; echo "$out" | head -40; fail=1; continue; fi
+    else
+      echo "• sidecar: ruff mancante, salto formato e analisi (pip install ruff)"
+    fi
+    if ! out="$(python3 -m unittest discover -s tests -t . 2>&1)"; then
+      echo "✗ sidecar: test"; echo "$out" | tail -60; fail=1; continue
+    fi
+    echo "✓ sidecar: $(echo "$out" | grep -E '^Ran ' )"
+    continue
+  fi
   if [ "$name" = app ]; then
     d="$ROOT/app"; tool=flutter
     command -v flutter >/dev/null 2>&1 || { echo "✗ app: Flutter mancante (tools/bootstrap.sh --flutter)"; fail=1; continue; }

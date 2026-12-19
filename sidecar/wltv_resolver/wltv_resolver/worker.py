@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Processo figlio che esegue UN broadcaster dell'addon e termina.
+
+Uso (lo avvia `resolver.py`, mai a mano):
+    python -I worker.py <cartella_addon> <cartella_shim>
+Richiesta JSON su stdin, risposta JSON (una riga) su stdout. Qualsiasi `print`
+dell'addon finisce su stderr, così non rovina la risposta. Un errore o un blocco
+del broadcaster resta confinato qui: il processo principale lo uccide allo scadere.
+
+Questo file non importa nulla del pacchetto `wltv_resolver`: gira con `-I`.
+"""
+
+import importlib
+import importlib.util
+import json
+import os
+import sys
+import traceback
+
+# Campi di `BroadcasterResult` che servono a Palinsestra.
+FIELDS = (
+    "Url",
+    "Title",
+    "Plot",
+    "VerifyPeer",
+    "UserAgent",
+    "Subtitles",
+    "UseInputStreamAdaptive",
+    "LicenseKey",
+    "LicenseType",
+    "ManifestType",
+    "ManifestUpdateParameter",
+    "StreamHeaders",
+    "ManifestHeaders",
+    "StreamSelectionType",
+    "Delay",
+    "DRMLegacy",
+)
+
+
+def _plain(value):
+    """Converte in tipi JSON (gli oggetti dell'addon diventano dizionari)."""
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, dict):
+        return {str(k): _plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set)):
+        return [_plain(v) for v in value]
+    if hasattr(value, "__dict__"):
+        return {k: _plain(v) for k, v in vars(value).items() if not k.startswith("_")}
+    return str(value)
+
+
+def _serialize(res):
+    if res is None:
+        return None
+    if isinstance(res, str):
+        return {"Url": res}
+    out = {}
+    for name in FIELDS:
+        value = getattr(res, name, None)
+        if value is not None and value != "":
+            out[name] = _plain(value)
+    items = getattr(res, "PlayableMediaItems", None)
+    if items:
+        out["PlayableMediaItems"] = _plain(items)
+    # `UserAgent = True` significa "usa quello predefinito dell'addon".
+    if out.get("UserAgent") is True:
+        try:
+            from lib import const
+
+            out["UserAgent"] = const.USER_AGENT
+        except Exception:
+            out.pop("UserAgent")
+    return out
+
+
+def _resolved_from_player():
+    """Se il broadcaster ha chiamato direttamente `setResolvedUrl`, usa quel ListItem."""
+    import xbmcplugin
+
+    for ok, item in reversed(xbmcplugin.resolved):
+        path = item.getPath() if ok and item is not None else ""
+        if path:
+            return {"Url": path, "Properties": dict(getattr(item, "properties", {}))}
+    return None
+
+
+def _tvchannels(channel, args, headers):
+    """Canale servito dall'API di WorldLiveTV: l'URL finale è il redirect della richiesta."""
+    import requests
+    from lib import utils
+
+    list_name, group_id, channel_id = args
+    url = (
+        f"{utils.API_DOMAIN}/{list_name}/live?{utils.getApikeyParameter()}"
+        f"channel={channel_id}&group={group_id}"
+    )
+    resp = requests.get(url, allow_redirects=False, timeout=15)
+    if 300 <= resp.status_code < 304 and resp.headers.get("Location"):
+        location = resp.headers["Location"]
+        if location.startswith("plugin://"):
+            return {"RedirectPlugin": location}
+        url = location
+    return {"Url": url, "UseInputStreamAdaptive": False}
+
+
+def run(request):
+    kind = request["kind"]
+    broadcaster = request["broadcaster"]
+    channel = request.get("channel", "")
+    args = request.get("args", [])
+    if kind == "tvchannels":
+        return _tvchannels(channel, args, request.get("headers", ""))
+    module_name = f"broadcaster.{broadcaster}"
+    if importlib.util.find_spec(module_name) is None:
+        raise LookupError(f"broadcaster '{broadcaster}' non presente nell'addon")
+    module = importlib.import_module(module_name)
+    if kind == "youtube":
+        res = module.play(args[0], args[1], channel)
+    else:
+        res = module.play(channel)
+    return _serialize(res) or _resolved_from_player()
+
+
+def main(argv):
+    addon_dir, shim_dir = argv[1], argv[2]
+    # stdout reale riservato alla risposta; tutto il resto va su stderr.
+    out = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
+    os.environ["PALINSESTRA_WLTV_ADDON"] = addon_dir
+    sys.path[:0] = [shim_dir, addon_dir]
+    sys.argv = ["plugin://plugin.video.wltvhelper/", "0", ""]
+    os.chdir(addon_dir)
+    import _kodi
+
+    try:
+        request = json.loads(sys.stdin.read())
+        result = run(request)
+        reply = {"ok": True, "result": result, "messages": _kodi.messages}
+    except Exception as exc:  # l'errore del broadcaster va restituito, non propagato
+        traceback.print_exc(file=sys.stderr)
+        reply = {
+            "ok": False,
+            "error": type(exc).__name__,
+            "message": str(exc)[:500],
+            "messages": _kodi.messages,
+        }
+    out.write(json.dumps(reply, default=str) + "\n")
+    out.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

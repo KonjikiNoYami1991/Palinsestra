@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Risoluzione dei link: cache, limiti di concorrenza, worker isolato con timeout."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import plugin_url
+from .result import EmptyResult, ResolvedStream, normalize
+from .updater import AddonStore
+
+_PACKAGE_DIR = Path(__file__).resolve().parent
+WORKER = _PACKAGE_DIR / "worker.py"
+SHIM_DIR = _PACKAGE_DIR / "kodi_shim"
+MAX_REDIRECTS = 3
+
+
+class ResolveError(Exception):
+    """Errore con un codice stabile, usato dall'API HTTP e dall'app."""
+
+    STATUS = {
+        "invalid_url": 400,
+        "not_allowed": 403,
+        "not_found": 404,
+        "timeout": 504,
+        "broadcaster_error": 502,
+        "crash": 502,
+        "not_installed": 503,
+        "busy": 503,
+    }
+
+    def __init__(self, code: str, message: str, details: list[str] | None = None):
+        super().__init__(message)
+        self.code, self.message, self.details = code, message, details or []
+
+    @property
+    def http_status(self) -> int:
+        return self.STATUS.get(self.code, 500)
+
+    def to_json(self) -> dict:
+        return {"error": self.code, "message": self.message, "details": self.details}
+
+
+@dataclass
+class _CacheEntry:
+    stream: ResolvedStream
+    expires: float
+
+
+class Resolver:
+    def __init__(
+        self,
+        store: AddonStore,
+        profile: Path,
+        timeout: float | None = None,
+        cache_ttl: float | None = None,
+        max_workers: int = 4,
+        deny: set[str] | None = None,
+    ):
+        env = os.environ
+        self.store = store
+        self.profile = Path(profile)
+        self.timeout = timeout or float(env.get("PALINSESTRA_WLTV_TIMEOUT", "25"))
+        self.cache_ttl = (
+            cache_ttl
+            if cache_ttl is not None
+            else float(env.get("PALINSESTRA_WLTV_CACHE_TTL", "600"))
+        )
+        # Broadcaster esclusi dall'utente (es. fonti di cui non è sicuro dei diritti).
+        if deny is None:
+            deny = {n.strip().lower() for n in env.get("PALINSESTRA_WLTV_DENY", "").split(",")}
+        self.deny = {d for d in deny if d}
+        self._cache: dict[str, _CacheEntry] = {}
+        self._cache_lock = threading.Lock()
+        self._key_locks: dict[str, threading.Lock] = {}
+        self._slots = threading.BoundedSemaphore(max_workers)
+
+    def clear_cache(self) -> None:
+        with self._cache_lock:
+            self._cache.clear()
+
+    def resolve(self, url: str) -> ResolvedStream:
+        try:
+            route = plugin_url.parse(url)
+        except plugin_url.InvalidPluginUrl as exc:
+            raise ResolveError("invalid_url", str(exc)) from exc
+        return self._resolve_route(route, depth=0)
+
+    def _resolve_route(self, route: plugin_url.Route, depth: int) -> ResolvedStream:
+        if route.broadcaster.lower() in self.deny:
+            raise ResolveError("not_allowed", f"broadcaster '{route.broadcaster}' escluso")
+        now = time.monotonic()
+        with self._cache_lock:
+            entry = self._cache.get(route.key)
+            if entry and entry.expires > now:
+                return entry.stream
+            lock = self._key_locks.setdefault(route.key, threading.Lock())
+        # Due richieste uguali in contemporanea (zapping rapido) eseguono un solo worker.
+        with lock:
+            with self._cache_lock:
+                entry = self._cache.get(route.key)
+                if entry and entry.expires > time.monotonic():
+                    return entry.stream
+            raw, messages = self._run_worker(route)
+            redirect = (raw or {}).get("RedirectPlugin")
+            if redirect:
+                if depth >= MAX_REDIRECTS:
+                    raise ResolveError("broadcaster_error", "troppi rimandi tra link plugin://")
+                try:
+                    target = plugin_url.parse(redirect)
+                except plugin_url.InvalidPluginUrl as exc:
+                    raise ResolveError("broadcaster_error", str(exc)) from exc
+                stream = self._resolve_route(target, depth + 1)
+            else:
+                try:
+                    stream = normalize(raw, route.headers)
+                except EmptyResult as exc:
+                    raise ResolveError("not_found", str(exc), messages) from exc
+            if self.cache_ttl > 0:
+                with self._cache_lock:
+                    self._cache[route.key] = _CacheEntry(stream, time.monotonic() + self.cache_ttl)
+            return stream
+
+    def _run_worker(self, route: plugin_url.Route) -> tuple[dict | None, list[str]]:
+        installed = self.store.current()
+        if installed is None:
+            raise ResolveError("not_installed", "addon WorldLiveTV non ancora scaricato")
+        if not self._slots.acquire(timeout=self.timeout):
+            raise ResolveError("busy", "troppe risoluzioni in corso")
+        try:
+            return self._spawn(installed.path, route)
+        finally:
+            self._slots.release()
+
+    def _spawn(self, addon_path: str, route: plugin_url.Route) -> tuple[dict | None, list[str]]:
+        self.profile.mkdir(parents=True, exist_ok=True)
+        env = dict(os.environ)
+        env.update(
+            PALINSESTRA_WLTV_PROFILE=str(self.profile),
+            PALINSESTRA_WLTV_HOME=str(self.profile / "home"),
+            PYTHONIOENCODING="utf-8",
+        )
+        request = json.dumps(
+            {
+                "kind": route.kind,
+                "broadcaster": route.broadcaster,
+                "channel": route.channel,
+                "args": list(route.args),
+                "headers": route.headers,
+            }
+        )
+        cmd = [sys.executable, "-I", str(WORKER), addon_path, str(SHIM_DIR)]
+        try:
+            proc = subprocess.run(
+                cmd,
+                input=request,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=self.timeout,
+                env=env,
+                cwd=addon_path,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise ResolveError("timeout", f"nessuna risposta entro {self.timeout:g} s") from exc
+        lines = [line for line in proc.stdout.splitlines() if line.strip()]
+        try:
+            reply = json.loads(lines[-1])
+        except (IndexError, ValueError):
+            tail = proc.stderr.strip().splitlines()[-5:]
+            raise ResolveError(
+                "crash", f"il worker è terminato senza risposta (codice {proc.returncode})", tail
+            ) from None
+        messages = [str(m) for m in reply.get("messages", []) if m]
+        if not reply.get("ok"):
+            text = f"{reply.get('error', 'Errore')}: {reply.get('message', '')}".strip(": ")
+            if reply.get("error") == "LookupError":
+                raise ResolveError("not_found", text, messages)
+            raise ResolveError("broadcaster_error", text, messages)
+        return reply.get("result"), messages

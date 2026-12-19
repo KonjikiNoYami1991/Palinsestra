@@ -34,7 +34,11 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ `app/`: scheletro Flutter 3.50 desktop (gruppi · canali · video libmpv, barra info EPG, failover sicuro,
   playlist e guide `url-tvg` collegate ai pianificatori, credenziali nel portachiavi del sistema,
   archivi e pianificatori in un isolate separato, preferiti e ordine dei canali, schermo intero nativo, guida EPG a griglia, importazione parziale e pulizia doppioni, gestore delle playlist con sorgenti separate, regole automatiche, cronologia, copertura EPG, salute degli stream, aggiornamento adattivo, statistiche, profili di sorgenti e playlist figlie ad albero), 37 test, build Linux provata. CI `app.yml`.
-- ⏳ `server/`, `sidecar/`: cartelle vuote.
+- ✅ `sidecar/wltv_resolver`: sidecar Python che risolve i link `plugin://plugin.video.wltvhelper/…`
+  eseguendo i broadcaster dell'addon ufficiale (scaricato dall'upstream, MD5, hotfix) con un'imitazione
+  minima di Kodi, worker isolato con timeout, API HTTP locale con token, 28 test (`tools/check.sh sidecar`).
+  Manca il collegamento con l'app (client Dart). Vedi `sidecar/wltv_resolver/README.md`.
+- ⏳ `server/`: cartella vuota.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
 | Tema | Decisione | Perché |
