@@ -101,4 +101,26 @@ void main() {
       'User-Agent': 'Sorgente/1',
     });
   });
+
+  test('volume a passi e muto con ritorno', () async {
+    final engine = FakeEngine();
+    final p = PlaybackController(engine);
+    await p.setVolume(60);
+    await p.toggleMute();
+    expect(p.muted, isTrue);
+    expect(engine.volume, 0);
+    await p.toggleMute();
+    expect(p.muted, isFalse);
+    expect(engine.volume, 60);
+    await p.toggleMute();
+    await p.changeVolume(5); // alzare toglie il muto
+    expect(engine.volume, 65);
+    await p.changeVolume(50);
+    expect(p.volume, 100);
+    await p.setVolume(0);
+    await p.toggleMute();
+    await p.toggleMute();
+    expect(p.volume, 50);
+    p.dispose();
+  });
 }

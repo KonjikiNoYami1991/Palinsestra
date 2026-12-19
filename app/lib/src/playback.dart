@@ -194,8 +194,31 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> setVolume(double percent) async {
     _volume = percent.clamp(0, 100).toDouble();
+    _unmuted = null;
     await engine.setVolume(_volume);
     notifyListeners();
+  }
+
+  /// Volume da ripristinare togliendo il muto (`null` = audio acceso).
+  double? _unmuted;
+
+  bool get muted => _unmuted != null;
+
+  /// Su/giù di [delta] punti (rotella, tasti volume); toglie il muto.
+  Future<void> changeVolume(double delta) =>
+      setVolume((_unmuted ?? _volume) + delta);
+
+  /// Muto e ritorno al volume di prima.
+  Future<void> toggleMute() async {
+    if (_unmuted case final v?) {
+      await setVolume(v);
+    } else {
+      final before = _volume;
+      await setVolume(0);
+      // Da muto a volume zero non si torna a niente: si riparte da 50.
+      _unmuted = before > 0 ? before : 50;
+      notifyListeners();
+    }
   }
 
   Future<void> _open(ChannelVariant v) async {
