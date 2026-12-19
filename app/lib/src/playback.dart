@@ -145,6 +145,61 @@ class PlaybackController extends ChangeNotifier {
   /// Canale guardato prima di quello attuale ("ultimo canale").
   ChannelNode? get previous => _previous;
   ChannelVariant? get variant => _variant;
+
+  /// Programma che si sta rivedendo dall'archivio (`null` = diretta).
+  String? get replayTitle => _replay;
+  String? _replay;
+
+  /// Prima variante di [channel] che dichiara il catch-up, con le sue
+  /// informazioni (`null` = il canale non si può rivedere).
+  static (ChannelVariant, CatchupInfo)? replayVariant(ChannelNode channel) {
+    for (final v in channel.variants) {
+      if (catchupOf(v.entry) case final info?) return (v, info);
+    }
+    return null;
+  }
+
+  /// Rivede dall'archivio il programma [title] da [start] a [end] (anche
+  /// quello in onda, "dall'inizio"). Niente failover né nuovi tentativi:
+  /// se l'archivio non risponde lo si dice e basta. `false` = il canale
+  /// non ha catch-up o il controllo (PIN) ha detto di no.
+  Future<bool> playReplay(
+    ChannelNode channel, {
+    required String title,
+    required DateTime start,
+    required DateTime end,
+    DateTime? now,
+  }) async {
+    final found = replayVariant(channel);
+    if (found == null) return false;
+    final (v, info) = found;
+    final url = catchupUrl(
+      v.entry,
+      info,
+      start: start,
+      end: end,
+      now: now ?? DateTime.now(),
+    );
+    if (url == null) return false;
+    final check = gate;
+    if (check != null && _channel?.key != channel.key) {
+      if (!await check(channel)) return false;
+    }
+    _cancelRetry();
+    if (_channel case final old? when old.key != channel.key) _previous = old;
+    _channel = channel;
+    _variant = v;
+    _tried.clear();
+    _failures = 0;
+    _failoverAt = null;
+    _message = null;
+    _replay = title;
+    _state = PlaybackState.opening;
+    notifyListeners();
+    await engine.open(url, headers: headersOf(v));
+    return true;
+  }
+
   PlaybackState get state => _state;
 
   /// Ultimo messaggio per l'utente (errore o failover), senza credenziali.
@@ -178,6 +233,7 @@ class PlaybackController extends ChangeNotifier {
     _message = null;
     _failures = 0;
     _failoverAt = null;
+    _replay = null;
     await _open(variant ?? channel.primary);
   }
 
@@ -189,6 +245,7 @@ class PlaybackController extends ChangeNotifier {
     _tried.clear();
     _message = null;
     _failoverAt = null;
+    _replay = null;
     await _open(channel.primary);
   }
 
@@ -201,6 +258,7 @@ class PlaybackController extends ChangeNotifier {
     await engine.stop();
     _channel = null;
     _variant = null;
+    _replay = null;
     _state = PlaybackState.idle;
     _message = null;
     notifyListeners();
@@ -255,6 +313,11 @@ class PlaybackController extends ChangeNotifier {
   void _onError(String error) {
     final channel = _channel, current = _variant;
     if (channel == null || current == null) return;
+    if (_replay != null) {
+      // Le altre varianti non hanno lo stesso archivio: meglio dirlo.
+      _fail('Replay non disponibile: l\'archivio del canale non risponde');
+      return;
+    }
     final next = channel
         .failoverCandidates(current)
         .where((c) => !_tried.contains(c.key))

@@ -342,6 +342,23 @@ class _InfoBar extends StatelessWidget {
               ],
             ),
             _SleepStatus(timer: playback.sleepTimer),
+            if (playback.replayTitle case final title?)
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  const Icon(Icons.replay, size: 16, color: Colors.white70),
+                  Text(
+                    'Replay: ${title.isEmpty ? '(senza titolo)' : title}',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  TextButton(
+                    key: const Key('replay-live'),
+                    onPressed: () => playback.play(channel),
+                    child: const Text('Torna alla diretta'),
+                  ),
+                ],
+              ),
             if (playback.idleCheck.asking)
               Semantics(
                 liveRegion: true,

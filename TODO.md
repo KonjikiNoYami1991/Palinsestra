@@ -359,7 +359,11 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Fatti ultimo canale (Backspace, giallo) e numeri; manca il precaricamento
 - [x] Scorciatoie da tastiera e telecomando configurabili
 - [x] Screenshot del video (tasto S o pulsante sul video): PNG nella cartella Immagini, percorso mostrato
-- [ ] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`)
+- [x] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`, `catchup-days`,
+      `catchup-correction`; modi default, append, shift, Flussonic, Xtream, vod): "Rivedi"/"Dall'inizio" nella guida,
+      "Torna alla diretta" sul video, niente failover in replay
+- [ ] Catch-up: valori predefiniti dall'intestazione `#EXTM3U` (la funzione li accetta, ma l'app non ha ancora
+      l'intestazione: serve `backend.dart`, PR 2) e `{catchup-id}` dalla guida
 - [ ] **Contenuti protetti da DRM, solo in modo legittimo** (richiesta utente: "non per aggirare"): riprodurli
       quando il servizio fornisce una licenza valida, con i componenti ufficiali previsti (es. Widevine tramite il
       sistema operativo/la piattaforma, ClearKey dichiarato dalla playlist con `#KODIPROP`/`license_key`). **Mai**

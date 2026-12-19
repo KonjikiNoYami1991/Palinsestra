@@ -329,7 +329,12 @@ class _GuidePageState extends State<GuidePage> {
     final now = widget.clock();
     final stop = p.stop;
     final live = !p.start.isAfter(now) && (stop == null || stop.isAfter(now));
-    final watch = await showDialog<bool>(
+    final archive = PlaybackController.replayVariant(channel);
+    final replay =
+        stop != null &&
+        archive != null &&
+        canReplay(archive.$2, p.start, now: now);
+    final watch = await showDialog<_GuideChoice>(
       context: context,
       builder: (context) {
         final t = Theme.of(context).textTheme;
@@ -378,7 +383,7 @@ class _GuidePageState extends State<GuidePage> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(context),
               child: const Text('Chiudi'),
             ),
             if (widget.reminders case final r? when p.start.isAfter(now))
@@ -405,8 +410,15 @@ class _GuidePageState extends State<GuidePage> {
                   );
                 },
               ),
+            if (replay)
+              OutlinedButton.icon(
+                key: const Key('guide-replay'),
+                onPressed: () => Navigator.pop(context, _GuideChoice.replay),
+                icon: const Icon(Icons.replay),
+                label: Text(live ? 'Dall\'inizio' : 'Rivedi'),
+              ),
             FilledButton.icon(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(context, _GuideChoice.live),
               icon: const Icon(Icons.play_arrow),
               label: Text(live ? 'Guarda ora' : 'Guarda il canale'),
             ),
@@ -414,7 +426,22 @@ class _GuidePageState extends State<GuidePage> {
         );
       },
     );
-    if ((watch ?? false) && mounted) _watch(channel);
+    if (!mounted) return;
+    switch (watch) {
+      case _GuideChoice.live:
+        _watch(channel);
+      case _GuideChoice.replay:
+        final ok = await widget.playback.playReplay(
+          channel,
+          title: p.title,
+          start: p.start,
+          end: stop!,
+          now: now,
+        );
+        if (ok && mounted) Navigator.of(context).maybePop();
+      case null:
+        break;
+    }
   }
 }
 
@@ -759,3 +786,6 @@ class _PictureInGuideState extends State<_PictureInGuide> {
     },
   );
 }
+
+/// Scelta nella scheda di un programma.
+enum _GuideChoice { live, replay }
