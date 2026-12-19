@@ -68,7 +68,7 @@ registrazioni e un server facoltativo per l'homelab.
   decodifica hardware o software, aggiornate ogni secondo; nelle impostazioni si può forzare la decodifica software
 - **Audio, sottotitoli e immagine** (pulsante o tasto T): scelta della traccia audio e dei sottotitoli, lingue
   preferite nelle impostazioni, adattamento automatico, 16:9, 4:3, riempi o allarga (tasto R); deinterlacciamento
-  e volume livellato tra programmi e pubblicità
+  e volume livellato tra programmi e pubblicità; buffer regolabile e risparmio dati
 - **Barra informazioni discreta**: sparisce dopo qualche secondo insieme al puntatore e torna col mouse, un tocco
   o il tasto Info (sempre visibile con il lettore di schermo)
 - **Filtri della lista**: solo una playlist, solo preferiti, solo canali con la guida (anche insieme alla ricerca);

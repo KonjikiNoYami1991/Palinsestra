@@ -34,6 +34,13 @@ abstract interface class PlaybackEngine {
   /// Volume livellato: niente sbalzi tra pubblicità e programmi.
   Future<void> setVolumeNormalization(bool enabled);
 
+  /// Quanto flusso tenere pronto davanti alla riproduzione (più alto =
+  /// meno scatti con reti ballerine, ma cambio canale un po' più lento).
+  Future<void> setBuffer(Duration ahead);
+
+  /// Variante preferita nei flussi a più qualità (HLS): massima o minima.
+  Future<void> setLowQuality(bool low);
+
   /// Fotogramma attuale in PNG (`null` se non c'è video).
   Future<Uint8List?> screenshot();
 

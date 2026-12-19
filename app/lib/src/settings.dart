@@ -31,6 +31,8 @@ class AppSettings extends ChangeNotifier {
     this._deinterlace = false,
     this._infoBarSeconds = 5,
     this._wheelZaps = false,
+    this._bufferSeconds = 1,
+    this._lowQuality = false,
     this._multiviewLayout,
     List<String?> multiviewChannels = const [],
     this._stillWatchingHours = 0,
@@ -78,6 +80,11 @@ class AppSettings extends ChangeNotifier {
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
       wheelZaps: data['wheelZaps'] == true,
+      bufferSeconds: switch (data['bufferSeconds']) {
+        final int v when bufferChoices.contains(v) => v,
+        _ => 1,
+      },
+      lowQuality: data['lowQuality'] == true,
       multiviewLayout: switch (data['multiviewLayout']) {
         final String v => v,
         _ => null,
@@ -145,6 +152,8 @@ class AppSettings extends ChangeNotifier {
   bool _deinterlace;
   int _infoBarSeconds;
   bool _wheelZaps;
+  int _bufferSeconds;
+  bool _lowQuality;
   String? _multiviewLayout;
   final List<String?> _multiviewChannels;
   int _stillWatchingHours;
@@ -197,6 +206,16 @@ class AppSettings extends ChangeNotifier {
       ..clear()
       ..addAll(channels);
   }, true);
+
+  /// Secondi di flusso tenuti pronti (1 = predefinito di libmpv).
+  static const bufferChoices = [1, 5, 15, 30];
+  int get bufferSeconds => _bufferSeconds;
+  set bufferSeconds(int v) =>
+      _set(() => _bufferSeconds = v, _bufferSeconds != v);
+
+  /// Qualità minima nei flussi a più varianti (risparmio di dati).
+  bool get lowQuality => _lowQuality;
+  set lowQuality(bool v) => _set(() => _lowQuality = v, _lowQuality != v);
 
   /// Rotella del mouse sul video: cambia canale invece del volume.
   bool get wheelZaps => _wheelZaps;
@@ -333,6 +352,8 @@ class AppSettings extends ChangeNotifier {
     'deinterlace': _deinterlace,
     'infoBarSeconds': _infoBarSeconds,
     'wheelZaps': _wheelZaps,
+    'bufferSeconds': _bufferSeconds,
+    'lowQuality': _lowQuality,
     'multiviewLayout': ?_multiviewLayout,
     if (_multiviewChannels.isNotEmpty) 'multiviewChannels': _multiviewChannels,
     'stillWatchingHours': _stillWatchingHours,
@@ -378,6 +399,11 @@ class AppSettings extends ChangeNotifier {
     if (!hwdec) unawaited(playback.engine.setHardwareDecoding(false));
     playback.infoBarTimeout = _infoBarTimeout;
     playback.idleCheck.after = _stillWatching;
+    var stream = (_bufferSeconds, _lowQuality);
+    if (_bufferSeconds != 1) {
+      unawaited(playback.engine.setBuffer(Duration(seconds: _bufferSeconds)));
+    }
+    if (_lowQuality) unawaited(playback.engine.setLowQuality(true));
     var filters = (_deinterlace, _volumeNormalization);
     if (_deinterlace) unawaited(playback.engine.setDeinterlace(true));
     if (_volumeNormalization) {
@@ -436,6 +462,13 @@ class AppSettings extends ChangeNotifier {
       }
       playback.infoBarTimeout = _infoBarTimeout;
       playback.idleCheck.after = _stillWatching;
+      if (stream.$1 != _bufferSeconds) {
+        unawaited(playback.engine.setBuffer(Duration(seconds: _bufferSeconds)));
+      }
+      if (stream.$2 != _lowQuality) {
+        unawaited(playback.engine.setLowQuality(_lowQuality));
+      }
+      stream = (_bufferSeconds, _lowQuality);
       if (filters.$1 != _deinterlace) {
         unawaited(playback.engine.setDeinterlace(_deinterlace));
       }

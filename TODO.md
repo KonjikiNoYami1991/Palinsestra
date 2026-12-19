@@ -336,7 +336,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       cartella dei dati (`app/lib/src/settings.dart`, scrittura sicura); "Riprendi l'ultimo canale guardato"
       (solo la chiave del canale, mai l'indirizzo). Manca la lingua
 - [x] Player: decodifica hardware o solo software, lingue preferite di audio e sottotitoli
-- [ ] Player: buffer, qualità preferita
+- [x] Player: buffer (1/5/15/30 s) e qualità preferita (risparmio dati = variante più bassa nei flussi HLS)
 - [ ] EPG: sorgenti, frequenza di aggiornamento, giorni da conservare, fuso orario/offset
 - [ ] Registrazioni: cartella, formato, margini, spazio minimo libero
 - [ ] Rete: timeout, tentativi, proxy, User-Agent predefinito
@@ -346,7 +346,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 ## Player (robusto e completo, non scarno)
 - [x] Riconnessione automatica con backoff + failover alla variante successiva **dello stesso canale** (vedi "Failover sicuro");
       header del canale (`#EXTVLCOPT`, suffisso `|`) passati al player, User-Agent della sorgente come base
-- [ ] Buffer configurabile, pausa e riavvolgimento del live (timeshift locale)
+- [x] Buffer configurabile (Impostazioni › Riproduzione)
+- [ ] Pausa e riavvolgimento del live (timeshift locale)
 - [x] Tracce audio e sottotitoli scelte durante la visione (pulsante o tasto T, tasto Sottotitoli del telecomando)
 - [ ] Sottotitoli DVB/teletext da provare su flussi veri, sincronizzazione A/V e sottotitoli
 - [x] Rapporto d'aspetto e zoom/ritaglio: automatico, 16:9, 4:3, riempi, allarga (tasto R)
