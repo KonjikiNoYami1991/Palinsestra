@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
+import 'dart:io';
 
 import 'dart:ui' show AppExitResponse, AppExitType;
 
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:storage_core/storage_core.dart' show DataDir;
 
 import 'src/backend.dart';
 import 'src/keychain_vault.dart';
@@ -16,6 +18,7 @@ import 'src/library_controller.dart';
 import 'src/media_kit_engine.dart';
 import 'src/playback.dart';
 import 'src/services.dart';
+import 'src/settings.dart';
 import 'src/ui/app.dart';
 import 'src/window.dart';
 
@@ -30,6 +33,10 @@ Future<void> main() async {
   final engine = MediaKitEngine();
   final library = LibraryController(backend);
   final playback = PlaybackController(engine);
+  // Preferenze dell'interfaccia nella cartella dei dati (stessa del backend).
+  final settings = await AppSettings.load(
+    File('${DataDir.resolve().root}${Platform.pathSeparator}settings.json'),
+  );
   // "Chiudi l'app" del timer: stessa uscita ordinata della finestra.
   playback.sleepTimer.onCloseApp = () async {
     await ServicesBinding.instance.exitApplication(AppExitType.cancelable);
@@ -43,12 +50,14 @@ Future<void> main() async {
         controls: null, // controlli nostri (barra informazioni)
       ),
       window: const NativeWindow(),
+      settings: settings,
     ),
   );
   unawaited(library.start());
   // Alla chiusura: archivi chiusi in ordine (journal e WAL puliti).
   AppLifecycleListener(
     onExitRequested: () async {
+      await settings.flush();
       await engine.dispose();
       library.dispose();
       await backend.close();

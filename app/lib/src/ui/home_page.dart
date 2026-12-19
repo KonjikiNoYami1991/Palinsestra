@@ -9,12 +9,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import '../playback.dart';
+import '../settings.dart';
 import 'about.dart';
 import 'guide_page.dart';
 import '../window.dart';
 import 'player_pane.dart';
 import 'playlist_manager.dart';
 import 'profile_menu.dart';
+import 'settings_dialog.dart';
 import 'sources_dialog.dart';
 
 /// Pagina principale (desktop): gruppi · canali · player.
@@ -35,12 +37,14 @@ class HomePage extends StatefulWidget {
     required this.playback,
     required this.video,
     this.window = const NoWindow(),
+    required this.settings,
   });
 
   final LibraryController library;
   final PlaybackController playback;
   final WidgetBuilder video;
   final WindowControl window;
+  final AppSettings settings;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -55,9 +59,18 @@ class _HomePageState extends State<HomePage> {
   String? _numberMessage;
   Timer? _numberTimer;
 
+  late VoidCallback _unbind;
+
+  @override
+  void initState() {
+    super.initState();
+    _unbind = widget.settings.bind(lib, player);
+  }
+
   @override
   void dispose() {
     _numberTimer?.cancel();
+    _unbind();
     super.dispose();
   }
 
@@ -239,7 +252,11 @@ class _HomePageState extends State<HomePage> {
       const VerticalDivider(width: 1),
       SizedBox(
         width: 340,
-        child: _ChannelPanel(library: lib, playback: player),
+        child: _ChannelPanel(
+          library: lib,
+          playback: player,
+          settings: widget.settings,
+        ),
       ),
       const VerticalDivider(width: 1),
       Expanded(child: pane),
@@ -493,10 +510,15 @@ class _GroupPanel extends StatelessWidget {
 }
 
 class _ChannelPanel extends StatelessWidget {
-  const _ChannelPanel({required this.library, required this.playback});
+  const _ChannelPanel({
+    required this.library,
+    required this.playback,
+    required this.settings,
+  });
 
   final LibraryController library;
   final PlaybackController playback;
+  final AppSettings settings;
 
   @override
   Widget build(BuildContext context) {
@@ -562,6 +584,11 @@ class _ChannelPanel extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.refresh),
+                ),
+                IconButton(
+                  tooltip: 'Impostazioni',
+                  onPressed: () => showSettingsDialog(context, settings),
+                  icon: const Icon(Icons.settings_outlined),
                 ),
                 IconButton(
                   tooltip: 'Informazioni',

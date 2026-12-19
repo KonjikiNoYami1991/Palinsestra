@@ -135,6 +135,12 @@ void main() {
       await tester.tap(find.text('Annulla'));
       await wait(tester, 5);
 
+      await tester.tap(find.byTooltip('Impostazioni'));
+      await wait(tester, 5);
+      await checkAccessible(tester, 'impostazioni');
+      await tester.tap(find.text('Chiudi'));
+      await wait(tester, 5);
+
       await tester.tap(find.byTooltip('Informazioni'));
       await wait(tester, 5);
       await checkAccessible(tester, 'informazioni');

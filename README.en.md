@@ -54,6 +54,7 @@ recordings and an optional homelab server.
 - True fullscreen and a libmpv-based player, using the playlist's headers (`#EXTVLCOPT`, `|` suffix)
 - **Safe failover** between variants of the same channel; if they all fail it stays on the channel and retries by
   itself (growing delay, or "Retry now"), never zapping on its own
+- **Settings** with dark, light or system theme; list sorting and timer remembered between launches
 - **Sleep timer**: 15/30/60/90 minutes, custom or "at the end of the programme" from the guide; a warning in the last
   minute with "Snooze"/"Cancel", volume fading out, then it stops playback or closes the app
 

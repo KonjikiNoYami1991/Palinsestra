@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'library_controller.dart';
+import 'playback.dart';
+import 'sleep_timer.dart';
+
+/// Preferenze dell'interfaccia (tema, ordinamento, timer), salvate in un
+/// piccolo file JSON nella cartella dei dati. Niente credenziali né dati
+/// delle playlist: quelli stanno nel portachiavi e negli archivi.
+class AppSettings extends ChangeNotifier {
+  AppSettings({
+    this._themeMode = ThemeMode.dark,
+    this._channelSort = ChannelSort.playlist,
+    this._sleepAction = SleepAction.stopPlayback,
+    this.file,
+  });
+
+  /// Legge [file]; se manca o è illeggibile si parte dai predefiniti (un
+  /// file rovinato non deve mai impedire l'avvio).
+  static Future<AppSettings> load(File file) async {
+    Map<String, Object?> data = const {};
+    try {
+      if (await file.exists()) {
+        final decoded = jsonDecode(await file.readAsString());
+        if (decoded is Map<String, Object?>) data = decoded;
+      }
+    } on Object {
+      // Predefiniti.
+    }
+    T pick<T extends Enum>(List<T> values, String key, T fallback) =>
+        values.where((v) => v.name == data[key]).firstOrNull ?? fallback;
+    return AppSettings(
+      themeMode: pick(ThemeMode.values, 'themeMode', ThemeMode.dark),
+      channelSort: pick(
+        ChannelSort.values,
+        'channelSort',
+        ChannelSort.playlist,
+      ),
+      sleepAction: pick(
+        SleepAction.values,
+        'sleepAction',
+        SleepAction.stopPlayback,
+      ),
+      file: file,
+    );
+  }
+
+  /// Dove si salvano (`null`: solo in memoria, come nei test).
+  final File? file;
+
+  ThemeMode _themeMode;
+  ChannelSort _channelSort;
+  SleepAction _sleepAction;
+  Future<void> _saving = Future.value();
+
+  ThemeMode get themeMode => _themeMode;
+  set themeMode(ThemeMode v) => _set(() => _themeMode = v, _themeMode != v);
+
+  /// Ordinamento della lista canali ricordato tra un avvio e l'altro.
+  ChannelSort get channelSort => _channelSort;
+  set channelSort(ChannelSort v) =>
+      _set(() => _channelSort = v, _channelSort != v);
+
+  /// Cosa fa il timer di spegnimento alla fine.
+  SleepAction get sleepAction => _sleepAction;
+  set sleepAction(SleepAction v) =>
+      _set(() => _sleepAction = v, _sleepAction != v);
+
+  void _set(void Function() change, bool changed) {
+    if (!changed) return;
+    change();
+    notifyListeners();
+    _saving = _saving.then((_) => _save());
+  }
+
+  Map<String, Object?> toJson() => {
+    'themeMode': _themeMode.name,
+    'channelSort': _channelSort.name,
+    'sleepAction': _sleepAction.name,
+  };
+
+  /// Scrittura sicura: file temporaneo e poi rinomina, così un'interruzione
+  /// non lascia mai un file a metà.
+  Future<void> _save() async {
+    final f = file;
+    if (f == null) return;
+    try {
+      await f.parent.create(recursive: true);
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(toJson()),
+        flush: true,
+      );
+      await tmp.rename(f.path);
+    } on FileSystemException {
+      // Preferenze non salvate: restano valide per questa sessione.
+    }
+  }
+
+  /// Attende la fine dei salvataggi in corso (uscita, test).
+  Future<void> flush() => _saving;
+
+  /// Collega le preferenze alla lista canali e al timer: valori iniziali
+  /// da qui, poi ogni cambio fatto dai menù viene ricordato.
+  VoidCallback bind(LibraryController library, PlaybackController playback) {
+    library.setChannelSort(_channelSort);
+    playback.sleepTimer.action = _sleepAction;
+    void fromLibrary() => channelSort = library.channelSort;
+    void fromTimer() => sleepAction = playback.sleepTimer.action;
+    void toOthers() {
+      if (library.channelSort != _channelSort) {
+        library.setChannelSort(_channelSort);
+      }
+      playback.sleepTimer.action = _sleepAction;
+    }
+
+    library.addListener(fromLibrary);
+    playback.sleepTimer.addListener(fromTimer);
+    addListener(toOthers);
+    return () {
+      library.removeListener(fromLibrary);
+      playback.sleepTimer.removeListener(fromTimer);
+      removeListener(toOthers);
+    };
+  }
+}
