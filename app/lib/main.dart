@@ -18,6 +18,7 @@ import 'src/library_controller.dart';
 import 'src/media_kit_engine.dart';
 import 'src/parental.dart';
 import 'src/playback.dart';
+import 'src/reminders.dart';
 import 'src/services.dart';
 import 'src/settings.dart';
 import 'src/ui/app.dart';
@@ -38,6 +39,7 @@ Future<void> main() async {
   final root = '${DataDir.resolve().root}${Platform.pathSeparator}';
   final settings = await AppSettings.load(File('${root}settings.json'));
   final parental = await ParentalControl.load(File('${root}parental.json'));
+  final reminders = await Reminders.load(File('${root}reminders.json'));
   // "Chiudi l'app" del timer: stessa uscita ordinata della finestra.
   playback.sleepTimer.onCloseApp = () async {
     await ServicesBinding.instance.exitApplication(AppExitType.cancelable);
@@ -53,6 +55,7 @@ Future<void> main() async {
       window: const NativeWindow(),
       settings: settings,
       parental: parental,
+      reminders: reminders,
     ),
   );
   unawaited(library.start());
@@ -61,6 +64,7 @@ Future<void> main() async {
     onExitRequested: () async {
       await settings.flush();
       await parental.flush();
+      await reminders.flush();
       await engine.dispose();
       library.dispose();
       await backend.close();

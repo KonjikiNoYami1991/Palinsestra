@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import '../parental.dart';
+import '../reminders.dart';
 import '../settings.dart';
 import '../sleep_timer.dart';
 import 'parental_dialog.dart';
@@ -16,20 +17,34 @@ Future<void> showSettingsDialog(
   AppSettings settings, {
   ParentalControl? parental,
   LibraryController? library,
+  Reminders? reminders,
 }) => showDialog<void>(
   context: context,
   builder: (context) => ListenableBuilder(
-    listenable: settings,
-    builder: (context, _) => _SettingsDialog(settings, parental, library),
+    listenable: Listenable.merge([settings, ?reminders]),
+    builder: (context, _) =>
+        _SettingsDialog(settings, parental, library, reminders),
   ),
 );
 
 class _SettingsDialog extends StatelessWidget {
-  const _SettingsDialog(this.settings, this.parental, this.library);
+  const _SettingsDialog(
+    this.settings,
+    this.parental,
+    this.library,
+    this.reminders,
+  );
 
   final AppSettings settings;
   final ParentalControl? parental;
   final LibraryController? library;
+  final Reminders? reminders;
+
+  static String _when(DateTime t) {
+    final l = t.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(l.day)}/${two(l.month)} ${two(l.hour)}:${two(l.minute)}';
+  }
 
   static const _sorts = {
     ChannelSort.playlist: 'Ordine della playlist',
@@ -133,6 +148,27 @@ class _SettingsDialog extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
+            if (reminders case final r?) ...[
+              heading('Promemoria'),
+              if (r.upcoming.isEmpty)
+                const Text(
+                  'Nessuno. Si aggiungono dalla guida: apri un programma che '
+                  'deve ancora iniziare e scegli "Promemoria".',
+                )
+              else
+                for (final x in r.upcoming)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.notifications_none),
+                    title: Text(x.title.isEmpty ? '(senza titolo)' : x.title),
+                    subtitle: Text('${x.channelName} · ${_when(x.start)}'),
+                    trailing: IconButton(
+                      tooltip: 'Togli il promemoria di ${x.title}',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => r.remove(x),
+                    ),
+                  ),
             ],
             if (settings.file case final f?)
               Padding(

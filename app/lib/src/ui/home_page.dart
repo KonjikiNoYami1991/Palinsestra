@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import '../parental.dart';
 import '../playback.dart';
+import '../reminders.dart';
 import '../settings.dart';
 import 'about.dart';
 import 'guide_page.dart';
@@ -43,6 +44,7 @@ class HomePage extends StatefulWidget {
     this.window = const NoWindow(),
     required this.settings,
     required this.parental,
+    required this.reminders,
   });
 
   final LibraryController library;
@@ -51,6 +53,7 @@ class HomePage extends StatefulWidget {
   final WindowControl window;
   final AppSettings settings;
   final ParentalControl parental;
+  final Reminders reminders;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -170,6 +173,15 @@ class _HomePageState extends State<HomePage> {
     player.play(next);
   }
 
+  /// "Guarda" su un promemoria: il canale, se c'è ancora nella libreria.
+  void _watchReminder(Reminder r) {
+    widget.reminders.dismiss(r);
+    final channel = lib.library?.root.allChannels
+        .where((c) => c.key.value == r.channelKey)
+        .firstOrNull;
+    if (channel != null) player.play(channel);
+  }
+
   /// Torna al canale guardato prima (e premendo di nuovo, a questo).
   void _lastChannel() {
     if (player.previous case final p?) player.play(p);
@@ -223,7 +235,12 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
       const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyG)): () =>
-          showGuide(context, library: lib, playback: player),
+          showGuide(
+            context,
+            library: lib,
+            playback: player,
+            reminders: widget.reminders,
+          ),
       const SingleActivator(LogicalKeyboardKey.keyD, control: true):
           _toggleCurrentFavorite,
       const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
@@ -252,12 +269,20 @@ class _HomePageState extends State<HomePage> {
       const _UnlessTyping(CharacterActivator('?')): () =>
           showShortcutsHelp(context),
       // Telecomando: tasti dei media, guida e tasti colorati.
-      const SingleActivator(LogicalKeyboardKey.guide): () =>
-          showGuide(context, library: lib, playback: player),
+      const SingleActivator(LogicalKeyboardKey.guide): () => showGuide(
+        context,
+        library: lib,
+        playback: player,
+        reminders: widget.reminders,
+      ),
       const SingleActivator(LogicalKeyboardKey.colorF0Red):
           _toggleCurrentFavorite,
-      const SingleActivator(LogicalKeyboardKey.colorF1Green): () =>
-          showGuide(context, library: lib, playback: player),
+      const SingleActivator(LogicalKeyboardKey.colorF1Green): () => showGuide(
+        context,
+        library: lib,
+        playback: player,
+        reminders: widget.reminders,
+      ),
       const SingleActivator(LogicalKeyboardKey.colorF2Yellow): _lastChannel,
       const SingleActivator(LogicalKeyboardKey.colorF3Blue): () =>
           showShortcutsHelp(context),
@@ -305,6 +330,14 @@ class _HomePageState extends State<HomePage> {
               return Stack(
                 children: [
                   Positioned.fill(child: body),
+                  Positioned(
+                    left: 16,
+                    bottom: 16,
+                    child: _ReminderBanner(
+                      reminders: widget.reminders,
+                      onWatch: _watchReminder,
+                    ),
+                  ),
                   if (_typed.isNotEmpty)
                     Positioned(
                       top: 16,
@@ -334,11 +367,94 @@ class _HomePageState extends State<HomePage> {
           playback: player,
           settings: widget.settings,
           parental: parental,
+          reminders: widget.reminders,
         ),
       ),
       const VerticalDivider(width: 1),
       Expanded(child: pane),
     ],
+  );
+}
+
+/// Avviso discreto di un promemoria in arrivo: niente popup sul video,
+/// letto dagli screen reader.
+class _ReminderBanner extends StatelessWidget {
+  const _ReminderBanner({required this.reminders, required this.onWatch});
+
+  final Reminders reminders;
+  final void Function(Reminder) onWatch;
+
+  static String _hm(DateTime t) {
+    final l = t.toLocal();
+    return '${l.hour.toString().padLeft(2, '0')}:'
+        '${l.minute.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: reminders,
+    builder: (context, _) {
+      final r = reminders.due.firstOrNull;
+      if (r == null) return const SizedBox.shrink();
+      return Semantics(
+        liveRegion: true,
+        container: true,
+        child: Material(
+          key: const Key('reminder-banner'),
+          color: Colors.black87,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: DefaultTextStyle(
+                style: const TextStyle(color: Colors.white),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.notifications_active,
+                          color: Colors.amberAccent,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'Alle ${_hm(r.start)} su ${r.channelName}: '
+                            '${r.title}',
+                          ),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => reminders.dismiss(r),
+                          child: const Text('Ignora'),
+                        ),
+                        FilledButton(
+                          key: const Key('reminder-watch'),
+                          onPressed: () => onWatch(r),
+                          child: const Text('Guarda'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
 
@@ -599,12 +715,14 @@ class _ChannelPanel extends StatelessWidget {
     required this.playback,
     required this.settings,
     required this.parental,
+    required this.reminders,
   });
 
   final LibraryController library;
   final PlaybackController playback;
   final AppSettings settings;
   final ParentalControl parental;
+  final Reminders reminders;
 
   bool _locked(ChannelNode c) {
     final lib = library.library;
@@ -662,8 +780,12 @@ class _ChannelPanel extends StatelessWidget {
                   ),
                 IconButton(
                   tooltip: 'Guida (G)',
-                  onPressed: () =>
-                      showGuide(context, library: library, playback: playback),
+                  onPressed: () => showGuide(
+                    context,
+                    library: library,
+                    playback: playback,
+                    reminders: reminders,
+                  ),
                   icon: const Icon(Icons.calendar_view_week),
                 ),
                 IconButton(
@@ -683,6 +805,7 @@ class _ChannelPanel extends StatelessWidget {
                     settings,
                     parental: parental,
                     library: library,
+                    reminders: reminders,
                   ),
                   icon: const Icon(Icons.settings_outlined),
                 ),

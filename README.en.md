@@ -58,6 +58,7 @@ recordings and an optional homelab server.
   itself (growing delay, or "Retry now"), never zapping on its own
 - **Parental control**: PIN (stored only as a hash), locked channels and groups, adult groups hidden, timed unlock
   that locks again by itself
+- **Reminders** from the guide: a discreet notice two minutes before with "Watch" and "Dismiss"
 - **Settings** with dark, light or system theme, resume the last channel at startup; list sorting and timer
   remembered between launches
 - **Sleep timer**: 15/30/60/90 minutes, custom or "at the end of the programme" from the guide; a warning in the last
