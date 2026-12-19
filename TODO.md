@@ -395,8 +395,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       configurabile, "Registra" (dopo le registrazioni) e notifiche di sistema ad app chiusa
 - [x] Opzione di passaggio automatico al canale all'inizio del programma (solo se scelto dall'utente: Impostazioni ›
       Promemoria; passa dal PIN del controllo parentale se il canale è bloccato)
-- [~] Elenco promemoria gestibile; conflitti con registrazioni e altri promemoria segnalati. Fatto l'elenco in
-      Impostazioni con "togli"; mancano i conflitti
+- [x] Elenco promemoria gestibile (Impostazioni, con "togli"); sovrapposizioni tra promemoria di canali diversi
+      segnalate con un avviso
+- [ ] Conflitti con le registrazioni (quando esisteranno)
 - [x] Promemoria aggiornati se l'EPG sposta l'orario del programma (stesso canale e titolo, entro 3 ore)
 
 ## Guida con anteprima e barra info (ispirazione: OpenATV/enigma2)
