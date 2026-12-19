@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import 'duplicates_page.dart';
 import 'import_dialog.dart';
+import 'source_history.dart';
 import 'sources_dialog.dart';
 
 /// Apre il gestore delle playlist.
@@ -24,7 +25,8 @@ Future<void> showPlaylistManager(
 const _wideLayout = 840.0;
 
 /// Gestore delle playlist: elenco delle sorgenti (ordine = priorità) e, per
-/// ognuna, panoramica, contenuto, doppioni, nascosti e impostazioni.
+/// ognuna, panoramica, contenuto, regole, doppioni, nascosti, cronologia e
+/// impostazioni.
 ///
 /// Pensato anche per telefono (una colonna: elenco → dettaglio) e TV (tutto
 /// raggiungibile col telecomando: pulsanti su/giù invece del trascinamento,
@@ -255,7 +257,7 @@ class SourceDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 5,
+    length: 7,
     child: Column(
       children: [
         const TabBar(
@@ -263,8 +265,10 @@ class SourceDetail extends StatelessWidget {
           tabs: [
             Tab(text: 'Panoramica'),
             Tab(text: 'Contenuto'),
+            Tab(text: 'Regole'),
             Tab(text: 'Doppioni'),
             Tab(text: 'Nascosti'),
+            Tab(text: 'Cronologia'),
             Tab(text: 'Impostazioni'),
           ],
         ),
@@ -278,12 +282,14 @@ class SourceDetail extends StatelessWidget {
                 onMergeChanged: onMergeChanged,
               ),
               _Content(library: library, source: source),
+              RulesEditor(library: library, sourceId: source.id),
               DuplicatesPage(
                 library: library,
                 sourceId: source.id,
                 embedded: true,
               ),
               HiddenList(library: library, sourceId: source.id),
+              SourceHistory(library: library, sourceId: source.id),
               _Settings(
                 key: ValueKey(source),
                 library: library,

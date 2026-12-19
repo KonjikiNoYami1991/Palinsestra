@@ -57,11 +57,40 @@ void main() {
     await settle(tester);
     expect(lib.sources.map((s) => s.name), ['B', 'A']);
 
-    await tester.tap(find.text('Impostazioni'));
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 200));
+    Future<void> openTab(String name) async {
+      await tester.ensureVisible(find.text(name));
+      await tester.pump();
+      await tester.tap(find.text(name));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await settle(tester);
     }
+
+    await openTab('Impostazioni');
     expect(find.text('Aggiornamento automatico'), findsOneWidget);
+
+    // Regole automatiche: nuova regola dalla finestra.
+    await openTab('Regole');
+    expect(find.textContaining('Nessuna regola'), findsOneWidget);
+    await tester.tap(find.text('Aggiungi regola'));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('rule-pattern')), 'zzz');
+    await tester.pump();
+    expect(find.text('Nessun gruppo corrisponde, per ora'), findsOneWidget);
+    await tester.tap(find.text('Salva'));
+    await settle(tester);
+    expect(
+      find.text('Nascondi i gruppi il cui nome contiene "zzz"'),
+      findsOneWidget,
+    );
+
+    // ... e la versione precedente è in cronologia.
+    await openTab('Cronologia');
+    expect(find.text('Prima di: Regole automatiche'), findsOneWidget);
+    await tester.tap(find.text('Ripristina'));
+    await settle(tester);
+    expect(find.textContaining('Scelte riportate'), findsOneWidget);
   });
 
   testWidgets('telefono: elenco, poi dettaglio a tutta pagina', (tester) async {

@@ -220,6 +220,43 @@ class LibraryController extends ChangeNotifier {
   Future<void> separateSource(String id) async =>
       _apply(await backend.separateSource(id));
 
+  /// Aggiornamenti con cambiamenti (canali aggiunti, tolti, cambiati).
+  Future<List<ChangeRecord>> changeHistory(String sourceId) =>
+      backend.changeHistory(sourceId);
+
+  /// Regole automatiche di una playlist (si riapplicano a ogni
+  /// aggiornamento, sopra l'originale).
+  Future<List<SourceRule>> sourceRules(String sourceId) =>
+      backend.sourceRules(sourceId);
+
+  Future<void> setSourceRules(String sourceId, List<SourceRule> rules) async =>
+      _apply(await backend.setSourceRules(sourceId, rules));
+
+  /// Nomi dei gruppi originali di una playlist.
+  Future<List<String>> sourceGroups(String sourceId) =>
+      backend.sourceGroups(sourceId);
+
+  /// Versioni salvate delle scelte, dalla più recente.
+  Future<List<ChoiceSnapshot>> choiceHistory(String sourceId) =>
+      backend.choiceHistory(sourceId);
+
+  /// Torna a una versione salvata (anche questo si può annullare).
+  Future<void> restoreChoices(String sourceId, SourceChoices choices) async =>
+      _apply(await backend.setChoices(sourceId, choices));
+
+  /// Testo JSON con le scelte di una playlist (da copiare o salvare).
+  Future<String> exportChoices(String sourceId) async =>
+      (await backend.choices(sourceId)).encode();
+
+  /// Applica scelte esportate; lancia [FormatException] se il testo non è
+  /// valido. Lo stato precedente resta in cronologia.
+  Future<void> importChoices(String sourceId, String text) async {
+    final choices = SourceChoices.decode(sourceId, text);
+    _apply(
+      await backend.setChoices(sourceId, choices, label: 'Importazione regole'),
+    );
+  }
+
   /// Sposta una sorgente di [delta] posizioni (priorità: prima = più alta).
   Future<void> moveSource(String id, int delta) async {
     final ids = [for (final s in sources) s.id];

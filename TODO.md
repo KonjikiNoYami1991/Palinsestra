@@ -93,7 +93,12 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] **Gestore delle playlist** — Fase 1 **fatta** (pagina con elenco e schede, unione/separazione,
       priorità con pulsanti, impostazioni, liste sorelle all'aggiunta e nel dettaglio con "Nuova versione",
       confronto tra due playlist; due colonne su schermo largo, elenco → dettaglio su telefono). Da provare a
-      mano su TV col telecomando. Restano Fase 2 e 3 (richiesta utente: "furbo e ricco di funzioni da essere impressionante"):
+      mano su TV col telecomando. Fase 2 **fatta**: schede "Regole" (nascondi gruppi/canali, rinomina gruppi,
+      sposta canali; contiene/è/espressione regolare; in ordine, con su/giù, interruttore e anteprima dei gruppi
+      che corrispondono; "Copia/Incolla regole" via appunti, JSON `palinsestra-regole`) e "Cronologia"
+      (aggiornamenti con nuovi/tolti/link cambiati/spostati, dal riassunto leggero delle voci con impronta
+      dell'URL, niente credenziali né copie della playlist; versioni delle scelte salvate prima di ogni modifica,
+      "Ripristina" annullabile). Archivio libreria v5. Resta la Fase 3 (richiesta utente: "furbo e ricco di funzioni da essere impressionante"):
       pagina dedicata che riunisce ordine e priorità delle sorgenti, stato e aggiornamenti, scelta di gruppi
       e canali, doppioni, unione per sorgente e voci nascoste. Prima di scrivere codice: proporre all'utente
       un piano con l'elenco delle funzioni e farle scegliere. **Piano scelto, Fase 1**: playlist separate di default
@@ -105,6 +110,8 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       **Il gestore deve esserci anche su mobile e TV** (richiesta utente): impaginazione a una colonna su
       telefono (elenco → dettaglio), navigazione completa col telecomando su TV (focus visibile, niente
       trascinamento obbligatorio: priorità anche con pulsanti su/giù, niente azioni solo al passaggio del mouse)
+- [ ] Regole automatiche: anteprima anche per i canali (oggi solo per i gruppi), regole comuni a tutte le
+      playlist, esportazione su file oltre agli appunti
 - [ ] Mostrare nell'elenco playlist le sorgenti "in attesa di scelta" (oggi si annulla e si toglie)
 - [ ] Unione per sorgente con criteri a scelta (solo `tvg-id`, solo indirizzo, anche gruppi con lo stesso nome):
       oggi l'unione fa tutto insieme
