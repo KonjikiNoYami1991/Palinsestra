@@ -6,11 +6,14 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:storage_core/storage_core.dart';
 
+import 'changes.dart';
+import 'choices.dart';
 import 'filter.dart';
 import 'model.dart';
 import 'normalize.dart';
 import 'rules.dart';
 import 'source.dart';
+import 'source_rules.dart';
 
 /// Una lista di preferiti.
 final class FavoriteList {
@@ -62,7 +65,7 @@ final class LibraryStore {
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 4;
+  static const schemaVersion = 5;
 
   final Database _db;
 
@@ -79,6 +82,7 @@ final class LibraryStore {
       if (version < 2) _migrateToV2();
       if (version < 3) _migrateToV3();
       if (version < 4) _migrateToV4();
+      if (version < 5) _migrateToV5();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -187,6 +191,44 @@ final class LibraryStore {
           source_id TEXT PRIMARY KEY,
           merge_id INTEGER NOT NULL
         );
+        ''');
+  }
+
+  /// v5: regole automatiche, cronologia degli aggiornamenti e delle scelte.
+  void _migrateToV5() {
+    _db.execute('''
+        CREATE TABLE source_rule(
+          source_id TEXT PRIMARY KEY,
+          json TEXT NOT NULL
+        );
+        CREATE TABLE source_snapshot(
+          source_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          ordinal INTEGER NOT NULL,
+          url_hash TEXT NOT NULL,
+          grp TEXT,
+          tvg_id TEXT,
+          PRIMARY KEY (source_id, title, ordinal)
+        );
+        CREATE TABLE source_change(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          source_id TEXT NOT NULL,
+          at INTEGER NOT NULL,
+          added INTEGER NOT NULL,
+          removed INTEGER NOT NULL,
+          url_changed INTEGER NOT NULL,
+          group_changed INTEGER NOT NULL,
+          details TEXT NOT NULL
+        );
+        CREATE INDEX source_change_by_source ON source_change(source_id, id);
+        CREATE TABLE choice_history(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          source_id TEXT NOT NULL,
+          at INTEGER NOT NULL,
+          label TEXT NOT NULL,
+          json TEXT NOT NULL
+        );
+        CREATE INDEX choice_history_by_source ON choice_history(source_id, id);
         ''');
   }
 
@@ -312,6 +354,10 @@ final class LibraryStore {
       'filter_group',
       'hidden_variant',
       'source_merge',
+      'source_rule',
+      'source_snapshot',
+      'source_change',
+      'choice_history',
     ]) {
       _db.execute('DELETE FROM $t WHERE source_id = ?', [id]);
     }
@@ -347,6 +393,7 @@ final class LibraryStore {
       customOrders: orders,
       sourceFilters: _loadFilters(),
       mergedSources: mergedSources,
+      sourceRules: _loadSourceRules(),
     );
   }
 
@@ -451,38 +498,49 @@ final class LibraryStore {
       _loadFilters()[sourceId] ?? SourceFilter.none;
 
   /// Sostituisce il filtro della sorgente [sourceId] (voci nascoste incluse).
-  void setSourceFilter(String sourceId, SourceFilter filter) => _transaction(
-    () {
-      for (final t in ['source_filter', 'filter_group', 'hidden_variant']) {
-        _db.execute('DELETE FROM $t WHERE source_id = ?', [sourceId]);
+  /// Lo stato precedente va nella cronologia delle scelte con [label].
+  void setSourceFilter(
+    String sourceId,
+    SourceFilter filter, {
+    String label = 'Scelta di gruppi e canali',
+  }) => _transaction(() {
+    _recordChoices(sourceId, label);
+    _writeFilter(sourceId, filter);
+  });
+
+  void _writeFilter(String sourceId, SourceFilter filter) {
+    for (final t in ['source_filter', 'filter_group', 'hidden_variant']) {
+      _db.execute('DELETE FROM $t WHERE source_id = ?', [sourceId]);
+    }
+    _db.execute('INSERT INTO source_filter VALUES (?, ?)', [
+      sourceId,
+      filter.newGroups.name,
+    ]);
+    for (final (kind, keys) in [
+      (_excludedGroup, filter.excludedGroups),
+      (_knownGroup, filter.knownGroups),
+    ]) {
+      for (final k in keys) {
+        _db.execute('INSERT INTO filter_group VALUES (?, ?, ?)', [
+          sourceId,
+          kind,
+          k,
+        ]);
       }
-      _db.execute('INSERT INTO source_filter VALUES (?, ?)', [
-        sourceId,
-        filter.newGroups.name,
-      ]);
-      for (final (kind, keys) in [
-        (_excludedGroup, filter.excludedGroups),
-        (_knownGroup, filter.knownGroups),
-      ]) {
-        for (final k in keys) {
-          _db.execute('INSERT INTO filter_group VALUES (?, ?, ?)', [
-            sourceId,
-            kind,
-            k,
-          ]);
-        }
-      }
-      for (final v in filter.excludedVariants) {
-        if (v.sourceId != sourceId) continue;
-        _db.execute('INSERT INTO hidden_variant VALUES (?, ?, ?)', _vkArgs(v));
-      }
-    },
-  );
+    }
+    for (final v in filter.excludedVariants) {
+      if (v.sourceId != sourceId) continue;
+      _db.execute('INSERT INTO hidden_variant VALUES (?, ?, ?)', _vkArgs(v));
+    }
+  }
 
   /// Nasconde (o rimostra) singole voci, di qualunque sorgente: è l'azione
   /// "nascondi" della pulizia doppioni. Le voci restano nella playlist.
   void setHidden(Iterable<VariantKey> variants, bool hidden) =>
       _transaction(() {
+        for (final id in {for (final v in variants) v.sourceId}) {
+          _recordChoices(id, hidden ? 'Voci nascoste' : 'Voci rimostrate');
+        }
         for (final v in variants) {
           _db.execute(
             hidden
@@ -507,6 +565,210 @@ final class LibraryStore {
         : 'DELETE FROM dismissed_duplicate WHERE id = ?',
     [id],
   );
+
+  // ------------------------------------------------- regole automatiche
+
+  Map<String, List<SourceRule>> _loadSourceRules() => {
+    for (final r in _db.select('SELECT * FROM source_rule'))
+      r['source_id'] as String: _decodeRules(r['json'] as String),
+  };
+
+  static List<SourceRule> _decodeRules(String json) => [
+    for (final j in jsonDecode(json) as List) ?SourceRule.fromJson(j),
+  ];
+
+  /// Regole automatiche della sorgente [sourceId], in ordine.
+  List<SourceRule> sourceRules(String sourceId) {
+    final r = _db.select('SELECT json FROM source_rule WHERE source_id = ?', [
+      sourceId,
+    ]);
+    return r.isEmpty ? const [] : _decodeRules(r.first.columnAt(0) as String);
+  }
+
+  /// Sostituisce le regole automatiche (lo stato precedente va in cronologia).
+  void setSourceRules(
+    String sourceId,
+    List<SourceRule> rules, {
+    String label = 'Regole automatiche',
+  }) => _transaction(() {
+    _recordChoices(sourceId, label);
+    _writeRules(sourceId, rules);
+  });
+
+  void _writeRules(String sourceId, List<SourceRule> rules) {
+    _db.execute('DELETE FROM source_rule WHERE source_id = ?', [sourceId]);
+    if (rules.isEmpty) return;
+    _db.execute('INSERT INTO source_rule VALUES (?, ?)', [
+      sourceId,
+      jsonEncode([for (final r in rules) r.toJson()]),
+    ]);
+  }
+
+  // ------------------------------------------------ cronologia delle scelte
+
+  /// Scelte attuali della sorgente [sourceId] (filtro e regole).
+  SourceChoices choices(String sourceId) => SourceChoices(
+    filter: sourceFilter(sourceId),
+    rules: sourceRules(sourceId),
+  );
+
+  /// Sostituisce tutte le scelte (ripristino o importazione); lo stato
+  /// precedente resta in cronologia, quindi anche questo si annulla.
+  void setChoices(
+    String sourceId,
+    SourceChoices choices, {
+    String label = 'Ripristino',
+  }) => _transaction(() {
+    _recordChoices(sourceId, label);
+    _writeFilter(sourceId, choices.filter);
+    _writeRules(sourceId, choices.rules);
+  });
+
+  /// Versioni salvate delle scelte, dalla più recente.
+  List<ChoiceSnapshot> choiceHistory(String sourceId) => [
+    for (final r in _db.select(
+      'SELECT * FROM choice_history WHERE source_id = ? ORDER BY id DESC',
+      [sourceId],
+    ))
+      ChoiceSnapshot(
+        r['id'] as int,
+        sourceId,
+        DateTime.fromMillisecondsSinceEpoch(r['at'] as int),
+        r['label'] as String,
+        SourceChoices.fromJson(sourceId, jsonDecode(r['json'] as String)),
+      ),
+  ];
+
+  /// Versioni tenute per sorgente nella cronologia delle scelte.
+  static const choiceHistoryLimit = 30;
+
+  /// Salva lo stato attuale prima di cambiarlo (se diverso dall'ultimo).
+  void _recordChoices(String sourceId, String label) {
+    final current = choices(sourceId);
+    final last = _db.select(
+      'SELECT json FROM choice_history WHERE source_id = ? '
+      'ORDER BY id DESC LIMIT 1',
+      [sourceId],
+    );
+    if (last.isNotEmpty &&
+        SourceChoices.fromJson(
+              sourceId,
+              jsonDecode(last.first.columnAt(0) as String),
+            ) ==
+            current) {
+      return;
+    }
+    _db.execute('INSERT INTO choice_history VALUES (NULL, ?, ?, ?, ?)', [
+      sourceId,
+      _now().millisecondsSinceEpoch,
+      label,
+      jsonEncode(current.toJson()),
+    ]);
+    _trim('choice_history', sourceId, choiceHistoryLimit);
+  }
+
+  void _trim(String table, String sourceId, int keep) => _db.execute(
+    'DELETE FROM $table WHERE source_id = ? AND id NOT IN '
+    '(SELECT id FROM $table WHERE source_id = ? ORDER BY id DESC LIMIT ?)',
+    [sourceId, sourceId, keep],
+  );
+
+  // ------------------------------------------- cronologia degli aggiornamenti
+
+  /// Aggiornamenti tenuti per sorgente nella cronologia.
+  static const changeHistoryLimit = 50;
+
+  /// Confronta [entries] con il riassunto dell'aggiornamento precedente,
+  /// registra le differenze e salva il nuovo riassunto. Restituisce `null`
+  /// alla prima importazione (niente con cui confrontare) o se nulla cambia.
+  PlaylistChanges? recordUpdate(
+    String sourceId,
+    List<EntrySummary> entries, {
+    DateTime? at,
+  }) {
+    PlaylistChanges? result;
+    _transaction(() {
+      final before = [
+        for (final r in _db.select(
+          'SELECT * FROM source_snapshot WHERE source_id = ?',
+          [sourceId],
+        ))
+          EntrySummary(
+            title: r['title'] as String,
+            ordinal: r['ordinal'] as int,
+            urlHash: r['url_hash'] as String,
+            group: r['grp'] as String?,
+            tvgId: r['tvg_id'] as String?,
+          ),
+      ];
+      final changes = PlaylistChanges.between(before, entries);
+      if (before.isNotEmpty && changes.isEmpty) return;
+      _db.execute('DELETE FROM source_snapshot WHERE source_id = ?', [
+        sourceId,
+      ]);
+      final insert = _db.prepare(
+        'INSERT OR REPLACE INTO source_snapshot VALUES (?, ?, ?, ?, ?, ?)',
+      );
+      try {
+        for (final e in entries) {
+          insert.execute([
+            sourceId,
+            e.title,
+            e.ordinal,
+            e.urlHash,
+            e.group,
+            e.tvgId,
+          ]);
+        }
+      } finally {
+        insert.close();
+      }
+      if (before.isEmpty) return;
+      _db.execute(
+        'INSERT INTO source_change VALUES (NULL, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          sourceId,
+          (at ?? _now()).millisecondsSinceEpoch,
+          changes.added,
+          changes.removed,
+          changes.urlChanged,
+          changes.groupChanged,
+          jsonEncode([for (final c in changes.details) c.toJson()]),
+        ],
+      );
+      _trim('source_change', sourceId, changeHistoryLimit);
+      result = changes;
+    });
+    return result;
+  }
+
+  /// Aggiornamenti con cambiamenti, dal più recente.
+  List<ChangeRecord> changeHistory(String sourceId, {int limit = 20}) => [
+    for (final r in _db.select(
+      'SELECT * FROM source_change WHERE source_id = ? '
+      'ORDER BY id DESC LIMIT ?',
+      [sourceId, limit],
+    ))
+      ChangeRecord(
+        r['id'] as int,
+        sourceId,
+        DateTime.fromMillisecondsSinceEpoch(r['at'] as int),
+        PlaylistChanges(
+          added: r['added'] as int,
+          removed: r['removed'] as int,
+          urlChanged: r['url_changed'] as int,
+          groupChanged: r['group_changed'] as int,
+          details: [
+            for (final j in jsonDecode(r['details'] as String) as List)
+              ?ChannelChange.fromJson(j),
+          ],
+        ),
+      ),
+  ];
+
+  /// Orologio (sostituibile nei test).
+  DateTime Function() clock = DateTime.now;
+  DateTime _now() => clock();
 
   /// Separatori dei gruppi gerarchici (predefiniti se mai impostati).
   List<String> get groupSeparators {

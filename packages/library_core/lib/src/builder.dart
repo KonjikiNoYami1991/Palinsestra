@@ -6,6 +6,7 @@ import 'model.dart';
 import 'normalize.dart';
 import 'rules.dart';
 import 'source.dart';
+import 'source_rules.dart';
 
 /// Costruisce la [ChannelLibrary] a partire dalle playlist già lette.
 ///
@@ -69,6 +70,7 @@ class LibraryBuilder {
       final top = unitRoots[rules.unitOf(pl.source.id)] ?? root;
       final seen = <String, int>{};
       final filter = rules.sourceFilters[pl.source.id] ?? SourceFilter.none;
+      final auto = rules.sourceRules[pl.source.id] ?? const <SourceRule>[];
       for (final entry in pl.document.entries) {
         final title = entry.title;
         final ordinal = seen[title] ?? 0;
@@ -77,6 +79,12 @@ class LibraryBuilder {
         if (!filter.isEmpty &&
             filter.excludes(key, groupPathKeyOf(entry.group))) {
           continue;
+        }
+        var group = entry.group;
+        if (auto.isNotEmpty) {
+          final out = applyRules(auto, entry);
+          if (out.hidden) continue;
+          group = out.group;
         }
         final variant = ChannelVariant(
           source: pl.source,
@@ -87,7 +95,7 @@ class LibraryBuilder {
           excludedFromFailover: rules.excludedFromFailover.contains(key),
         );
         var g = top;
-        for (final seg in splitGroupPathFor(entry.group)) {
+        for (final seg in splitGroupPathFor(group)) {
           final k = norm.groupKey(seg);
           var child = g.groups.where((c) => c.key == k).firstOrNull;
           if (child == null) {
