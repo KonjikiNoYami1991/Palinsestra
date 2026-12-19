@@ -127,4 +127,28 @@ void main() {
     expect(looksPlayable('rtmp://h/app'), isTrue);
     expect(looksPlayable('http:///x'), isFalse);
   });
+
+  test('correzioni rapide: ordine delle proprietà e doppioni', () {
+    const text =
+        '#EXTM3U\n'
+        '#KODIPROP:inputstream=inputstream.adaptive\n'
+        '#EXTINF:-1,Uno\nhttp://a/1\n'
+        '#EXTINF:-1,Copia\nhttp://a/1\n'
+        '#EXTINF:-1,Due\nhttp://a/2\n';
+    final s = child(text);
+    // La figlia riceve anche le proprietà scritte prima di #EXTINF.
+    expect(s.document.entries.first.kodiProps, {
+      'inputstream': 'inputstream.adaptive',
+    });
+    expect(s.fixDirectiveOrder(), 1);
+    expect(s.fixDirectiveOrder(), 0);
+    expect(s.document.entries.first.lines.first.directiveName, 'EXTINF');
+    expect(s.removeDuplicates(), 1);
+    expect(titles(s), ['Uno', 'Due']);
+    // Una sincronizzazione non rimette né l'ordine né il doppione.
+    syncDerived(s, {'a': M3uDocument.parseString(text)});
+    expect(titles(s), ['Uno', 'Due']);
+    expect(s.document.entries.first.lines.first.directiveName, 'EXTINF');
+    expect(validateDocument(s.document), isEmpty);
+  });
 }

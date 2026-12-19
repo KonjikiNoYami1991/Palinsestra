@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
+import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 
 import 'epg_coverage.dart';
 import 'services.dart';
@@ -581,13 +582,14 @@ final class Backend {
     ], normalizer: w.services.library.loadRules().normalizer);
   });
 
-  /// Testo da esportare (senza credenziali, salvo [withCredentials]).
+  /// Testo da esportare di una playlist, figlia o originale (senza
+  /// credenziali, salvo [withCredentials]). L'originale non cambia.
   Future<String?> exportDerived(String id, {bool withCredentials = false}) =>
       _call((w) {
-        final st = w.services.library.derivedState(id);
-        return st == null
+        final doc = w.documentOf(id);
+        return doc == null
             ? null
-            : exportText(st.document, withCredentials: withCredentials);
+            : exportText(doc, withCredentials: withCredentials);
       });
 
   /// Scrive l'esportazione in [path] o, senza, nella cartella
@@ -598,8 +600,8 @@ final class Backend {
     String? path,
   }) => _call((w) {
     final lib = w.services.library;
-    final st = lib.derivedState(id);
-    if (st == null) return null;
+    final doc = w.documentOf(id);
+    if (doc == null) return null;
     var target = path;
     if (target == null) {
       final root = w.services.dataDir?.root;
@@ -617,7 +619,7 @@ final class Backend {
           '${name.isEmpty ? 'playlist' : name}.m3u';
     }
     File(target).writeAsStringSync(
-      exportText(st.document, withCredentials: withCredentials),
+      exportText(doc, withCredentials: withCredentials),
       flush: true,
     );
     return target;
@@ -965,6 +967,10 @@ final class _BackendWorker {
         if (byId[p.source.id] case final s?) LoadedPlaylist(s, p.document),
     ];
   }
+
+  /// Documento di una playlist: la figlia salvata o l'originale caricato.
+  M3uDocument? documentOf(String id) =>
+      services.library.derivedState(id)?.document ?? loaded(id)?.document;
 
   LoadedPlaylist? loaded(String sourceId) =>
       currentPlaylists(services.refresh.playlists)

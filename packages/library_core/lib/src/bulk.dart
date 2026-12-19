@@ -101,6 +101,29 @@ extension DerivedBulk on DerivedState {
     return n;
   }
 
+  /// Sposta dopo `#EXTINF` le proprietà scritte prima (solo l'ordine: il
+  /// testo delle righe non cambia). Senza [indexes], in tutte le voci.
+  int fixDirectiveOrder([Iterable<int>? indexes]) {
+    final entries = document.entries;
+    var n = 0;
+    for (final i in indexes ?? [for (var i = 0; i < entries.length; i++) i]) {
+      if (i >= 0 && i < entries.length && entries[i].moveOptionsAfterExtinf()) {
+        n++;
+      }
+    }
+    return n;
+  }
+
+  /// Toglie i doppioni (stesso stream), tenendo il primo di ognuno.
+  int removeDuplicates() {
+    final dup = {
+      for (final i in validateDocument(document))
+        if (i.kind == IssueKind.duplicate) i.index!,
+    };
+    removeEntries(dup);
+    return dup.length;
+  }
+
   /// Header HTTP come `#EXTVLCOPT` (letti anche da Kodi e libmpv): `null`
   /// lascia com'è, vuoto toglie.
   int setHttpHeaders(
@@ -173,25 +196,11 @@ List<EditorIssue> validateDocument(M3uDocument doc, {Set<String>? guideIds}) {
   final entries = doc.entries;
   final guide = guideIds?.map((s) => s.toLowerCase()).toSet();
   final firstByUrl = <String, int>{};
-  // `#KODIPROP`/`#EXTVLCOPT` scritte prima di `#EXTINF` restano righe
-  // sciolte davanti al canale (il file non si riscrive mai da solo).
-  final detached = <M3uEntry>{};
-  final loose = <M3uLine>[];
-  var run = <M3uLine>[];
-  for (final n in doc.nodes) {
-    if (n is M3uRawNode && _optionLine(n.line)) {
-      run.add(n.line);
-    } else if (n is M3uEntry && run.isNotEmpty) {
-      detached.add(n);
-      run = [];
-    } else if (n is M3uRawNode && n.line.kind == M3uLineKind.blank) {
-      continue;
-    } else {
-      loose.addAll(run);
-      run = [];
-    }
-  }
-  loose.addAll(run);
+  // `#KODIPROP` senza un canale dopo (gli altri appartengono al canale).
+  final loose = [
+    for (final n in doc.nodes)
+      if (n is M3uRawNode && n.line.directiveName == 'KODIPROP') n.line,
+  ];
   for (final (i, e) in entries.indexed) {
     final url = e.streamUrl;
     if (!looksPlayable(url)) {
@@ -213,15 +222,12 @@ List<EditorIssue> validateDocument(M3uDocument doc, {Set<String>? guideIds}) {
     if (guide != null && id != null && !guide.contains(id.toLowerCase())) {
       out.add(EditorIssue(IssueKind.noGuide, i, id));
     }
-    final lines = e.lines;
-    final extinf = lines.indexWhere((l) => l.directiveName == 'EXTINF');
-    final kodi = lines.indexWhere((l) => l.directiveName == 'KODIPROP');
-    if ((extinf > 0 && kodi >= 0 && kodi < extinf) || detached.contains(e)) {
+    if (e.hasOptionsBeforeExtinf) {
       out.add(
         EditorIssue(
           IssueKind.directiveOrder,
           i,
-          'alcuni lettori le ignorano, e spostando il canale restano indietro',
+          'qui e in Kodi funziona, ma alcuni lettori le ignorano',
         ),
       );
     }
@@ -234,9 +240,6 @@ List<EditorIssue> validateDocument(M3uDocument doc, {Set<String>? guideIds}) {
   }
   return out;
 }
-
-bool _optionLine(M3uLine l) =>
-    l.directiveName == 'KODIPROP' || l.directiveName == 'EXTVLCOPT';
 
 /// Accorcia e toglie la parte dopo `?` (spesso ci sono credenziali).
 String _short(String s) {

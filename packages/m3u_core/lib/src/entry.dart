@@ -255,6 +255,30 @@ class M3uEntry extends M3uNode {
             M3uDirective(l.directiveName!, l.directiveValue, l),
       ];
 
+  /// Vero se qualche `#KODIPROP`/`#EXTVLCOPT` sta prima di `#EXTINF`
+  /// (valido per Kodi e per questo lettore, ma non per tutti).
+  bool get hasOptionsBeforeExtinf {
+    final ext = _lines.indexWhere((l) => l.directiveName == 'EXTINF');
+    return ext > 0 && _lines.take(ext).any(_isOption);
+  }
+
+  /// Sposta subito dopo `#EXTINF` le proprietà scritte prima, nello stesso
+  /// ordine e senza cambiarne il testo. Restituisce vero se ha spostato.
+  bool moveOptionsAfterExtinf() {
+    if (!hasOptionsBeforeExtinf) return false;
+    final ext = extinfLine!;
+    final moved = [
+      for (final l in _lines.take(_lines.indexOf(ext)))
+        if (_isOption(l)) l,
+    ];
+    _lines.removeWhere(moved.contains);
+    _lines.insertAll(_lines.indexOf(ext) + 1, moved);
+    return true;
+  }
+
+  static bool _isOption(M3uLine l) =>
+      l.directiveName == 'KODIPROP' || l.directiveName == 'EXTVLCOPT';
+
   Map<String, String> get kodiProps => _keyValues('KODIPROP');
   Map<String, String> get vlcOptions => _keyValues('EXTVLCOPT');
 
