@@ -38,12 +38,16 @@ class AppSettings extends ChangeNotifier {
     List<String?> multiviewChannels = const [],
     this._stillWatchingHours = 0,
     List<String> recentSearches = const [],
+    Map<String, List<String>> groupOrder = const {},
     Map<AppAction, List<LogicalKeyboardKey>> keyBindings = const {},
     this._volumeNormalization = false,
     this._subtitleLanguage,
     this.file,
   }) : _multiviewChannels = List.of(multiviewChannels),
        _recentSearches = List.of(recentSearches),
+       _groupOrder = {
+         for (final e in groupOrder.entries) e.key: List.of(e.value),
+       },
        _keys = {
          for (final MapEntry(:key, :value) in keyBindings.entries)
            key: List.of(value),
@@ -111,6 +115,13 @@ class AppSettings extends ChangeNotifier {
         },
         _ => const {},
       },
+      groupOrder: switch (data['groupOrder']) {
+        final Map<String, Object?> m => {
+          for (final MapEntry(:key, :value) in m.entries)
+            if (value is List<Object?>) key: value.whereType<String>().toList(),
+        },
+        _ => const {},
+      },
       recentSearches: switch (data['recentSearches']) {
         final List<Object?> l => [
           for (final q in l.take(maxRecentSearches))
@@ -164,6 +175,22 @@ class AppSettings extends ChangeNotifier {
   final List<String?> _multiviewChannels;
   int _stillWatchingHours;
   final List<String> _recentSearches;
+  Map<String, List<String>> _groupOrder;
+
+  /// Ordine personalizzato dei gruppi (vedi `LibraryController.groupOrder`).
+  Map<String, List<String>> get groupOrder => Map.unmodifiable(_groupOrder);
+  set groupOrder(Map<String, List<String>> v) {
+    if (_sameOrder(v, _groupOrder)) return;
+    _set(
+      () => _groupOrder = {for (final e in v.entries) e.key: List.of(e.value)},
+      true,
+    );
+  }
+
+  static bool _sameOrder(
+    Map<String, List<String>> a,
+    Map<String, List<String>> b,
+  ) => jsonEncode(a) == jsonEncode(b);
 
   /// Solo le azioni con tasti diversi dai predefiniti.
   final Map<AppAction, List<LogicalKeyboardKey>> _keys;
@@ -371,6 +398,7 @@ class AppSettings extends ChangeNotifier {
     if (_multiviewChannels.isNotEmpty) 'multiviewChannels': _multiviewChannels,
     'stillWatchingHours': _stillWatchingHours,
     if (_recentSearches.isNotEmpty) 'recentSearches': _recentSearches,
+    if (_groupOrder.isNotEmpty) 'groupOrder': _groupOrder,
     if (_keys.isNotEmpty)
       'keyBindings': {
         for (final MapEntry(:key, :value) in _keys.entries)
@@ -406,6 +434,7 @@ class AppSettings extends ChangeNotifier {
   /// da qui, poi ogni cambio fatto dai menù viene ricordato.
   VoidCallback bind(LibraryController library, PlaybackController playback) {
     library.setChannelSort(_channelSort);
+    if (_groupOrder.isNotEmpty) library.setGroupOrder(_groupOrder);
     playback.sleepTimer.action = _sleepAction;
     var hwdec = _hardwareDecoding;
     // Il predefinito del motore è già l'hardware: si cambia solo se serve.
@@ -460,6 +489,7 @@ class AppSettings extends ChangeNotifier {
 
     void fromLibrary() {
       channelSort = library.channelSort;
+      groupOrder = library.groupOrder;
       resume();
     }
 
@@ -467,6 +497,9 @@ class AppSettings extends ChangeNotifier {
     void toOthers() {
       if (library.channelSort != _channelSort) {
         library.setChannelSort(_channelSort);
+      }
+      if (!_sameOrder(library.groupOrder, _groupOrder)) {
+        library.setGroupOrder(_groupOrder);
       }
       playback.sleepTimer.action = _sleepAction;
       if (hwdec != _hardwareDecoding) {
