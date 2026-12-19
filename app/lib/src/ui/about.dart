@@ -20,14 +20,23 @@ void showPalinsestraAbout(BuildContext context) {
         'della GNU General Public License, versione 3 o successiva. '
         'Distribuito SENZA ALCUNA GARANZIA.',
     children: [
-      const SizedBox(height: 16),
-      const SelectableText('Codice sorgente: $sourceCodeUrl'),
-      const SizedBox(height: 8),
-      const SelectableText(nativeSourcesNote),
-      const SizedBox(height: 8),
-      const Text(
-        'Il pulsante delle licenze elenca tutti i componenti di terze parti '
-        'con i rispettivi testi.',
+      // Testo selezionabile (per copiare l'indirizzo) senza trasformare ogni
+      // paragrafo in un campo di testo per i lettori di schermo.
+      const SelectionArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(height: 16),
+            Text('Codice sorgente: $sourceCodeUrl'),
+            SizedBox(height: 8),
+            Text(nativeSourcesNote),
+            SizedBox(height: 8),
+            Text(
+              'Il pulsante delle licenze elenca tutti i componenti di terze '
+              'parti con i rispettivi testi.',
+            ),
+          ],
+        ),
       ),
     ],
   );

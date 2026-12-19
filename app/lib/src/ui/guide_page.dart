@@ -461,41 +461,51 @@ class _GuideRow extends StatelessWidget {
       bottom: 3,
       child: Padding(
         padding: const EdgeInsets.only(right: 2),
-        child: Material(
-          color: live
-              ? scheme.primaryContainer
+        // Lo stato del programma non è affidato solo al colore.
+        child: Semantics(
+          hint: live
+              ? 'In onda'
               : past
-              ? scheme.surfaceContainerLow
-              : scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(6),
-          child: InkWell(
+              ? 'Già trasmesso'
+              : null,
+          child: Material(
+            color: live
+                ? scheme.primaryContainer
+                : past
+                ? scheme.surfaceContainerLow
+                : scheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(6),
-            onTap: () => onProgramme(p),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: w < 28
-                  ? const SizedBox.shrink()
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          p.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.bodyMedium?.copyWith(
-                            fontWeight: live ? FontWeight.w600 : null,
-                            color: past ? scheme.outline : null,
-                          ),
-                        ),
-                        if (w > 70)
+            child: InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => onProgramme(p),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: w < 28
+                    ? const SizedBox.shrink()
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
                           Text(
-                            formatSpan(p.start, p.stop),
+                            p.title,
                             maxLines: 1,
-                            style: t.bodySmall?.copyWith(color: scheme.outline),
+                            overflow: TextOverflow.ellipsis,
+                            style: t.bodyMedium?.copyWith(
+                              fontWeight: live ? FontWeight.w600 : null,
+                              color: past ? scheme.outline : null,
+                            ),
                           ),
-                      ],
-                    ),
+                          if (w > 70)
+                            Text(
+                              formatSpan(p.start, p.stop),
+                              maxLines: 1,
+                              style: t.bodySmall?.copyWith(
+                                color: scheme.outline,
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
             ),
           ),
         ),

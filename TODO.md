@@ -5,14 +5,20 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 
 ## Interfaccia curata e accessibile (richiesta utente: "l'interfaccia dev'essere ottima e bella da vedere, deve seguire le regole per l'accessibilità")
 Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
-- [ ] Aspetto: tema coerente (chiaro/scuro), spaziature e gerarchia tipografica curate, stati vuoti/caricamento/errore
-      chiari, animazioni sobrie (rispettano "riduci movimento" del sistema)
-- [ ] Accessibilità (riferimento WCAG 2.2 AA): contrasto almeno 4.5:1 per il testo (3:1 per testo grande e icone),
+- [~] Aspetto: tema coerente (chiaro/scuro), spaziature e gerarchia tipografica curate, stati vuoti/caricamento/errore
+      chiari, animazioni sobrie. Fatto: tema unico in `app/lib/src/ui/theme.dart` (densità standard, focus marcato),
+      transizioni di pagina spente con "riduci movimento". Manca: scelta chiaro/scuro/sistema nelle impostazioni,
+      rifinitura di spaziature e stati vuoti, layout stretto della schermata principale (telefono)
+- [~] Accessibilità (riferimento WCAG 2.2 AA): contrasto almeno 4.5:1 per il testo (3:1 per testo grande e icone),
       etichette `Semantics`/tooltip per ogni icona e pulsante, testo scalabile fino al 200% senza tagli,
       bersagli tattili ≥ 48×48 dp, focus sempre visibile, navigazione completa da tastiera e telecomando,
-      informazioni mai affidate solo al colore
-- [ ] Revisione delle schermate esistenti (lista canali, guida, gestore, player) e test automatici
-      (`meetsGuideline` di Flutter: contrasto, bersagli, etichette)
+      informazioni mai affidate solo al colore. Fatto: anello di focus comune (`focus_ring.dart`), lettere G/F
+      inattive mentre si scrive, CH+/CH- e Indietro del telecomando, riordino con frecce (2.5.7), volume con
+      etichetta, controlli sul video con fondo scuro, stato dei programmi in guida anche a voce.
+      Manca: icone (3:1) non coperte dai test automatici, navigazione a frecce dentro le celle della guida
+- [x] Revisione delle schermate esistenti (lista canali, guida, gestore, player) e test automatici
+      (`app/test/accessibility_test.dart`: bersagli, etichette, contrasto in tema scuro e chiaro, testo al 200%,
+      tastiera/telecomando). L'editor ha bisogno di un suo test a parte
 
 ## Maiuscole indifferenti (richiesta utente: "rendi tutto il più possibile case-insensitive")
 - [x] `tvg-id` ↔ guida EPG: programmi cercati in minuscolo (archivio EPG v4, migra i dati esistenti)
