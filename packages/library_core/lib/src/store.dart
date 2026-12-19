@@ -9,6 +9,7 @@ import 'package:storage_core/storage_core.dart';
 import 'changes.dart';
 import 'choices.dart';
 import 'filter.dart';
+import 'health.dart';
 import 'model.dart';
 import 'normalize.dart';
 import 'rules.dart';
@@ -65,7 +66,7 @@ final class LibraryStore {
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 6;
+  static const schemaVersion = 7;
 
   final Database _db;
 
@@ -84,6 +85,7 @@ final class LibraryStore {
       if (version < 4) _migrateToV4();
       if (version < 5) _migrateToV5();
       if (version < 6) _migrateToV6();
+      if (version < 7) _migrateToV7();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -246,6 +248,23 @@ final class LibraryStore {
         ''');
   }
 
+  /// v7: ultimo controllo di salute di ogni voce (niente URL salvati).
+  void _migrateToV7() {
+    _db.execute('''
+        CREATE TABLE stream_health(
+          source_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          ordinal INTEGER NOT NULL,
+          status TEXT NOT NULL,
+          latency_ms INTEGER,
+          http_code INTEGER,
+          checked_at INTEGER NOT NULL,
+          fails INTEGER NOT NULL,
+          PRIMARY KEY (source_id, title, ordinal)
+        );
+        ''');
+  }
+
   // ---------------------------------------------------------------- sorgenti
 
   /// Aggiunge o aggiorna una sorgente; una nuova va in fondo all'elenco.
@@ -373,6 +392,7 @@ final class LibraryStore {
       'source_change',
       'choice_history',
       'epg_link',
+      'stream_health',
     ]) {
       _db.execute('DELETE FROM $t WHERE source_id = ?', [id]);
     }
@@ -662,6 +682,62 @@ final class LibraryStore {
       }
     }
   }
+
+  // ------------------------------------------------------ salute degli stream
+
+  /// Salva gli esiti dei controlli; [HealthRecord.fails] conta i problemi
+  /// di fila (si azzera quando lo stream risponde).
+  void saveHealth(
+    Map<VariantKey, ProbeResult> results, {
+    DateTime? at,
+  }) => _transaction(() {
+    final when = (at ?? _now()).millisecondsSinceEpoch;
+    for (final MapEntry(key: k, value: r) in results.entries) {
+      final prev = _db.select(
+        'SELECT fails FROM stream_health '
+        'WHERE source_id = ? AND title = ? AND ordinal = ?',
+        _vkArgs(k),
+      );
+      final before = prev.isEmpty ? 0 : prev.first.columnAt(0) as int;
+      final fails = r.status.isProblem
+          ? before + 1
+          : r.status.isAlive
+          ? 0
+          : before;
+      _db.execute(
+        'INSERT OR REPLACE INTO stream_health VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          ..._vkArgs(k),
+          r.status.name,
+          r.latency?.inMilliseconds,
+          r.httpCode,
+          when,
+          fails,
+        ],
+      );
+    }
+  });
+
+  /// Ultimi esiti dei controlli della sorgente [sourceId].
+  Map<VariantKey, HealthRecord> health(String sourceId) => {
+    for (final r in _db.select(
+      'SELECT * FROM stream_health WHERE source_id = ?',
+      [sourceId],
+    ))
+      if (HealthStatus.values.asNameMap()[r['status']] case final status?)
+        _vk(r): HealthRecord(
+          ProbeResult(
+            status,
+            latency: switch (r['latency_ms']) {
+              final int ms => Duration(milliseconds: ms),
+              _ => null,
+            },
+            httpCode: r['http_code'] as int?,
+          ),
+          DateTime.fromMillisecondsSinceEpoch(r['checked_at'] as int),
+          r['fails'] as int,
+        ),
+  };
 
   // ------------------------------------------------ cronologia delle scelte
 
