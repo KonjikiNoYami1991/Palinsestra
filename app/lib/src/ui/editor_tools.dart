@@ -67,10 +67,7 @@ class EditorToolsMenu extends StatelessWidget {
       MenuItemButton(
         key: const Key('tool-export'),
         leadingIcon: const Icon(Icons.file_download_outlined),
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => _ExportDialog(library, source),
-        ),
+        onPressed: () => showExportDialog(context, library, source),
         child: const Text('Esporta…'),
       ),
     ],
@@ -441,6 +438,16 @@ class _VersionsDialogState extends State<_VersionsDialog> {
 
 // ----------------------------------------------------------- esportazione
 
+/// Esporta una playlist (figlia o originale) in un file M3U.
+Future<void> showExportDialog(
+  BuildContext context,
+  LibraryController library,
+  PlaylistSource source,
+) => showDialog<void>(
+  context: context,
+  builder: (_) => _ExportDialog(library, source),
+);
+
 class _ExportDialog extends StatefulWidget {
   const _ExportDialog(this.library, this.source);
 
@@ -520,6 +527,10 @@ class _ExportDialogState extends State<_ExportDialog> {
       ),
     ),
     actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Chiudi'),
+      ),
       TextButton(
         key: const Key('export-copy'),
         onPressed: _copy,

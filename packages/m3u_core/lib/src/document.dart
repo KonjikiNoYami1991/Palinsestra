@@ -75,6 +75,10 @@ class M3uDocument {
           nodes.add(M3uEntry(List.of(pending), newLineEol: eol));
           pending.clear();
           pendingHasExtinf = false;
+        case M3uLineKind.comment when line.directiveName == 'KODIPROP':
+          // Molte liste per Kodi scrivono le proprietà prima di #EXTINF:
+          // appartengono comunque al canale che segue.
+          pending.add(line);
         case M3uLineKind.blank:
         case M3uLineKind.comment:
           if (pending.isEmpty) {

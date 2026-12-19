@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +25,10 @@ void Function(DerivedState) _duplicate(int i) =>
     (s) => s.duplicateEntry(i);
 void Function(DerivedState) _remove(Set<int> ii) =>
     (s) => s.removeEntries(ii);
+void Function(DerivedState) _removeDuplicates() =>
+    (s) => s.removeDuplicates();
+void Function(DerivedState) _fixOrder() =>
+    (s) => s.fixDirectiveOrder();
 void Function(DerivedState) _bulkGroup(Set<int> ii, String g) =>
     (s) => s.setGroupOf(ii, g);
 void Function(DerivedState) _bulkPrefix(Set<int> ii, String rm, String add) =>
@@ -81,6 +86,7 @@ class _EditorViewState extends State<EditorView> {
   bool _loaded = false;
   int _seq = 0;
   final _query = TextEditingController();
+  final _searchFocus = FocusNode(debugLabel: 'editor-search');
   var _filter = _Filter.all;
   String? _group;
 
@@ -102,6 +108,7 @@ class _EditorViewState extends State<EditorView> {
   void dispose() {
     _lib.removeListener(_reload);
     _query.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -184,119 +191,160 @@ class _EditorViewState extends State<EditorView> {
     final names = {for (final s in _lib.sources) s.id: s.name};
     // Un'unica area che scorre: sul telefono la barra degli strumenti esce
     // di scena e lascia spazio ai canali.
-    return CustomScrollView(
-      slivers: [
-        for (final w in <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 360),
-                  child: TextField(
-                    key: const Key('editor-search'),
-                    controller: _query,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      labelText: 'Cerca (nome, gruppo, tvg-id, indirizzo)',
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                      suffixIcon: _query.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Svuota la ricerca',
-                              icon: const Icon(Icons.clear),
-                              onPressed: () => setState(_query.clear),
-                            ),
+    return Focus(
+      onKeyEvent: (_, e) => _onKey(e, visible),
+      child: CustomScrollView(
+        slivers: [
+          for (final w in <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: TextField(
+                      key: const Key('editor-search'),
+                      controller: _query,
+                      focusNode: _searchFocus,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search),
+                        labelText: 'Cerca (nome, gruppo, tvg-id, indirizzo)',
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                        suffixIcon: _query.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Svuota la ricerca',
+                                icon: const Icon(Icons.clear),
+                                onPressed: () => setState(_query.clear),
+                              ),
+                      ),
                     ),
                   ),
-                ),
-                _UndoButton(
-                  key: const Key('editor-undo'),
-                  icon: Icons.undo,
-                  verb: 'Annulla',
-                  label: view.undoLabel,
-                  onPressed: () => _undo(),
-                ),
-                _UndoButton(
-                  key: const Key('editor-redo'),
-                  icon: Icons.redo,
-                  verb: 'Ripeti',
-                  label: view.redoLabel,
-                  onPressed: () => _undo(redo: true),
-                ),
-                FilledButton.icon(
-                  key: const Key('editor-add'),
-                  onPressed: () => _add(context, rows.length),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Aggiungi canale'),
-                ),
-                _bulkMenu(context, visible),
-                EditorToolsMenu(library: _lib, source: widget.source),
-              ],
-            ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                for (final f in _Filter.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      key: Key('editor-filter-${f.name}'),
-                      label: Text('${f.label} (${_count(rows, f)})'),
-                      selected: _filter == f,
-                      onSelected: (_) => setState(() => _filter = f),
-                    ),
+                  _UndoButton(
+                    key: const Key('editor-undo'),
+                    icon: Icons.undo,
+                    verb: 'Annulla',
+                    shortcut: 'Ctrl+Z',
+                    label: view.undoLabel,
+                    onPressed: () => _undo(),
                   ),
-                if (groups.isNotEmpty)
-                  DropdownButton<String?>(
-                    key: const Key('editor-group'),
-                    value: _group,
-                    hint: const Text('Tutti i gruppi'),
-                    items: [
-                      const DropdownMenuItem(child: Text('Tutti i gruppi')),
-                      for (final g in groups)
-                        DropdownMenuItem(value: g, child: Text(g)),
-                    ],
-                    onChanged: (g) => setState(() => _group = g),
+                  _UndoButton(
+                    key: const Key('editor-redo'),
+                    icon: Icons.redo,
+                    verb: 'Ripeti',
+                    shortcut: 'Ctrl+Y',
+                    label: view.redoLabel,
+                    onPressed: () => _undo(redo: true),
                   ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                '${visible.length} di ${rows.length} canali'
-                '${_selected.isEmpty ? '' : ' · ${_selected.length} scelti'}',
-                style: Theme.of(context).textTheme.bodySmall,
+                  FilledButton.icon(
+                    key: const Key('editor-add'),
+                    onPressed: () => _add(context, rows.length),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Aggiungi canale'),
+                  ),
+                  _bulkMenu(context, visible),
+                  EditorToolsMenu(library: _lib, source: widget.source),
+                ],
               ),
             ),
-          ),
-          if (_filter == _Filter.problems) _problemsHeader(context, view),
-        ])
-          SliverToBoxAdapter(child: w),
-        if (visible.isEmpty)
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(child: Text('Nessun canale con questi filtri.')),
-          )
-        else
-          SliverList.builder(
-            itemCount: visible.length,
-            itemBuilder: (context, i) =>
-                _row(context, visible[i], rows.length, names),
-          ),
-      ],
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  for (final f in _Filter.values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        key: Key('editor-filter-${f.name}'),
+                        label: Text('${f.label} (${_count(rows, f)})'),
+                        selected: _filter == f,
+                        onSelected: (_) => setState(() => _filter = f),
+                      ),
+                    ),
+                  if (groups.isNotEmpty)
+                    DropdownButton<String?>(
+                      key: const Key('editor-group'),
+                      value: _group,
+                      hint: const Text('Tutti i gruppi'),
+                      items: [
+                        const DropdownMenuItem(child: Text('Tutti i gruppi')),
+                        for (final g in groups)
+                          DropdownMenuItem(value: g, child: Text(g)),
+                      ],
+                      onChanged: (g) => setState(() => _group = g),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  '${visible.length} di ${rows.length} canali'
+                  '${_selected.isEmpty ? '' : ' · ${_selected.length} scelti'}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ),
+            if (_filter == _Filter.problems) _problemsHeader(context, view),
+          ])
+            SliverToBoxAdapter(child: w),
+          if (visible.isEmpty)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: Text('Nessun canale con questi filtri.')),
+            )
+          else
+            SliverList.builder(
+              itemCount: visible.length,
+              itemBuilder: (context, i) =>
+                  _row(context, visible[i], rows.length, names),
+            ),
+        ],
+      ),
     );
+  }
+
+  /// Scorciatoie da tastiera (computer). Dentro un campo di testo lasciamo
+  /// fare al campo: Ctrl+Z annulla il testo, Canc cancella un carattere.
+  KeyEventResult _onKey(KeyEvent e, List<EditorRow> visible) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    final ctrl = keys.isControlPressed || keys.isMetaPressed;
+    final inText =
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<EditableText>() !=
+        null;
+    final k = e.logicalKey;
+    if (ctrl && k == LogicalKeyboardKey.keyF) {
+      _searchFocus.requestFocus();
+      _query.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _query.text.length,
+      );
+      return KeyEventResult.handled;
+    }
+    if (inText) return KeyEventResult.ignored;
+    if (ctrl && k == LogicalKeyboardKey.keyZ) {
+      _undo(redo: keys.isShiftPressed);
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyY) {
+      _undo(redo: true);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.delete && _selected.isNotEmpty) {
+      _bulk(context, {..._selected}, _BulkKind.delete);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   Future<void> _undo({bool redo = false}) async {
@@ -580,7 +628,12 @@ class _EditorViewState extends State<EditorView> {
       for (final i in view.issues)
         if (i.index == null) i,
     ];
-    if (loose.isEmpty && view.guideLoaded) return const SizedBox.shrink();
+    int count(IssueKind k) => view.issues.where((i) => i.kind == k).length;
+    final dups = count(IssueKind.duplicate);
+    final order = count(IssueKind.directiveOrder);
+    if (loose.isEmpty && view.guideLoaded && dups == 0 && order == 0) {
+      return const SizedBox.shrink();
+    }
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Padding(
@@ -600,6 +653,35 @@ class _EditorViewState extends State<EditorView> {
               for (final i in loose.take(20)) Text(i.detail),
               if (loose.length > 20) Text('…e altre ${loose.length - 20}'),
             ],
+            if (dups > 0 || order > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (dups > 0)
+                      FilledButton.tonalIcon(
+                        key: const Key('fix-duplicates'),
+                        onPressed: () =>
+                            _edit('Togli $dups doppioni', _removeDuplicates()),
+                        icon: const Icon(Icons.layers_clear),
+                        label: Text('Togli i doppioni ($dups, resta il primo)'),
+                      ),
+                    if (order > 0)
+                      FilledButton.tonalIcon(
+                        key: const Key('fix-order'),
+                        onPressed: () => _edit(
+                          'Metti in ordine le proprietà',
+                          _fixOrder(),
+                          keepSelection: true,
+                        ),
+                        icon: const Icon(Icons.sort),
+                        label: Text('Proprietà dopo #EXTINF ($order)'),
+                      ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -645,6 +727,13 @@ class _EditorViewState extends State<EditorView> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('editor-export-original'),
+            onPressed: () => showExportDialog(context, _lib, widget.source),
+            icon: const Icon(Icons.file_download_outlined),
+            label: const Text('Esporta una copia'),
+          ),
+          const SizedBox(height: 8),
           FilledButton.tonalIcon(
             key: const Key('editor-create-child'),
             onPressed: () =>
@@ -666,10 +755,12 @@ class _UndoButton extends StatelessWidget {
     required this.verb,
     required this.label,
     required this.onPressed,
+    required this.shortcut,
   });
 
   final IconData icon;
   final String verb;
+  final String shortcut;
   final String? label;
   final VoidCallback onPressed;
 
@@ -677,7 +768,7 @@ class _UndoButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton.outlined(
     tooltip: label == null
         ? 'Niente da ${verb.toLowerCase()}'
-        : '$verb: $label',
+        : '$verb: $label ($shortcut)',
     icon: Icon(icon),
     onPressed: label == null ? null : onPressed,
   );

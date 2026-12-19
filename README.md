@@ -34,9 +34,10 @@ registrazioni e un server facoltativo per l'homelab.
     indirizzo, gruppo e attributi, aggiungi/duplica/elimina, su/giù con i pulsanti (va col telecomando),
     annulla/ripeti illimitati; modifiche **in massa** (gruppo, prefisso, trova e sostituisci anche con espressioni
     regolari, header HTTP, elimina) e **validatore** (doppioni, `tvg-id` senza guida, indirizzi non validi,
-    `#KODIPROP` fuori posto, righe senza canale); **vista grezza** del testo M3U, **abbinamento alla guida** per
+    `#KODIPROP` fuori posto, righe senza canale) con **correzioni rapide** (togli i doppioni, rimetti in ordine
+    le proprietà); scorciatoie da tastiera (Ctrl+Z/Ctrl+Y, Ctrl+F, Canc); **vista grezza** del testo M3U, **abbinamento alla guida** per
     nome con conferma in massa, **versioni salvate** da ripristinare, **esportazione** in file M3U (credenziali
-    tolte, a meno che tu non chieda di includerle)
+    tolte, a meno che tu non chieda di includerle), disponibile anche per le playlist originali
   - **regole automatiche** (nascondi, rinomina, sposta) riapplicate a ogni aggiornamento, copiabili tra playlist
   - **cronologia**: cosa è cambiato a ogni aggiornamento e versioni precedenti delle tue scelte, da ripristinare
   - **copertura della guida**: quanti canali hanno l'EPG, quali no e perché, con abbinamenti proposti

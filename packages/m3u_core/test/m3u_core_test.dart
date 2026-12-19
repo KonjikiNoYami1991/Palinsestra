@@ -132,6 +132,35 @@ void main() {
       expect(e.unknownAttributes, {'novita-2027': 'sì'});
     });
 
+    test('KODIPROP prima di EXTINF: appartiene al canale che segue', () {
+      const text = '#EXTM3U\n'
+          '#KODIPROP:inputstream=inputstream.adaptive\r\n'
+          '#KODIPROP:inputstream.adaptive.manifest_type=mpd\n'
+          '#EXTINF:-1,A\nhttp://a\n'
+          '# commento\n'
+          '#KODIPROP:x=y\n';
+      final doc = M3uDocument.parseString(text);
+      expect(doc.toText(), text);
+      final e = doc.entries.single;
+      expect(e.kodiProps, {
+        'inputstream': 'inputstream.adaptive',
+        'inputstream.adaptive.manifest_type': 'mpd',
+      });
+      expect(e.title, 'A');
+      expect(e.hasOptionsBeforeExtinf, isTrue);
+      // Il KODIPROP finale senza canale resta una riga sciolta.
+      expect(doc.nodes.last, isA<M3uRawNode>());
+      expect(e.moveOptionsAfterExtinf(), isTrue);
+      expect(e.moveOptionsAfterExtinf(), isFalse);
+      expect(
+        doc.toText(),
+        '#EXTM3U\n#EXTINF:-1,A\n'
+        '#KODIPROP:inputstream=inputstream.adaptive\r\n'
+        '#KODIPROP:inputstream.adaptive.manifest_type=mpd\n'
+        'http://a\n# commento\n#KODIPROP:x=y\n',
+      );
+    });
+
     test('KODIPROP, EXTVLCOPT e header HTTP', () {
       final e = entries[1];
       expect(e.kodiProps, {'inputstream': 'inputstream.adaptive'});

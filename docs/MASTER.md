@@ -88,7 +88,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 
 ## 7. Prossimi passi consigliati (in ordine)
 1. Playlist derivate ed editor (progetto in `docs/ARCHITECTURE.md`, fasi in `TODO.md`): tutte e 4 le fasi
-   fatte (figlie, editor, in massa e validatore, vista grezza/guida/versioni/esportazione). Nota: le versioni
+   fatte (figlie, editor, in massa e validatore, vista grezza/guida/versioni/esportazione), più le rifiniture
+   (`#KODIPROP` prima di `#EXTINF` legato al canale che segue, correzioni rapide, scorciatoie, esportazione
+   delle originali). Nota: le versioni
    salvate sono copie della figlia nell'archivio locale, quindi contengono gli indirizzi come la figlia stessa
    (non sono la "Cronologia" degli aggiornamenti, che resta senza credenziali). Prove a mano su Windows/macOS/Linux (e TV col telecomando) di gestore, importazione, doppioni, guida,
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.

@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -458,6 +459,57 @@ void main() {
     expect(out!.$1, isNot(contains('password=pw')));
     expect(out.$1, contains('password=xxx'));
     expect(out.$2, contains('password=pw'));
+    await tester.tap(find.text('Chiudi'));
+    await animate();
+
+    // Correzione rapida dei doppioni, poi Ctrl+Z e Ctrl+Y da tastiera.
+    await tester.runAsync(
+      () => lib.editDerived(id, 'Duplica', (s) => s.duplicateEntry(0)),
+    );
+    await animate();
+    expect((await titles()).length, before.length + 1);
+    await tester.ensureVisible(find.byKey(const Key('editor-filter-problems')));
+    await animate();
+    await tester.tap(find.byKey(const Key('editor-filter-problems')));
+    await animate();
+    await tester.tap(find.byKey(const Key('fix-duplicates')));
+    await animate();
+    expect(await titles(), before);
+    Future<void> keys(List<LogicalKeyboardKey> ks) async {
+      for (final k in ks) {
+        await tester.sendKeyDownEvent(k);
+      }
+      for (final k in ks.reversed) {
+        await tester.sendKeyUpEvent(k);
+      }
+      await animate();
+    }
+
+    // Il fuoco va sulla vista (fuori dai campi di testo).
+    Focus.of(tester.element(find.byKey(const Key('editor-add'))))
+        .requestFocus();
+    await tester.pump();
+    await keys([LogicalKeyboardKey.control, LogicalKeyboardKey.keyZ]);
+    expect((await titles()).length, before.length + 1);
+    await keys([LogicalKeyboardKey.control, LogicalKeyboardKey.keyY]);
+    expect(await titles(), before);
+    // Ctrl+F porta alla ricerca.
+    await keys([LogicalKeyboardKey.control, LogicalKeyboardKey.keyF]);
+    final search = tester.widget<TextField>(
+      find.byKey(const Key('editor-search')),
+    );
+    expect(search.focusNode!.hasFocus, isTrue);
+
+    // Una playlist originale non si modifica ma si esporta.
+    await tester.tap(find.text(a.name).first);
+    await animate();
+    await tester.tap(find.text('Editor'));
+    await animate();
+    await tester.tap(find.byKey(const Key('editor-export-original')));
+    await animate();
+    expect(find.text('Includi le credenziali'), findsOneWidget);
+    final orig = await tester.runAsync(() => lib.exportDerived(a.id));
+    expect(orig, contains('password=xxx'));
     expect(tester.takeException(), isNull);
   });
 

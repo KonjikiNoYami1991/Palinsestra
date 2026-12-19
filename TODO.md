@@ -109,8 +109,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       solo colorato): doppioni (stesso stream), `tvg-id` che la guida non conosce (solo con una guida caricata),
       indirizzi non validi, `#KODIPROP`/`#EXTVLCOPT` prima di `#EXTINF` (restano righe sciolte davanti al
       canale), righe senza canale; i messaggi tagliano tutto dopo `?` (niente credenziali)
-      (`library_core/bulk.dart`). Resta: prova a mano su telefono e TV; correzione automatica dell'ordine delle
-      direttive
+      (`library_core/bulk.dart`). Resta: prova a mano su telefono e TV
 - [x] **Fase 4:** menu "Strumenti" dell'Editor (`library_core/raw.dart`, `epg_match.dart`, `editor_tools.dart`):
       **vista grezza** (testo M3U modificabile a tutto schermo; le voci identiche o con lo stesso stream non
       ambiguo continuano a seguire la madre, le altre diventano autonome; annullabile); **abbina alla guida**
@@ -122,8 +121,14 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Xtream e header `|Cookie=` diventano `xxx`; "Includi le credenziali" solo a richiesta, con avviso;
       "Copia il testo" o file: "Salva come…" con `file_selector` su desktop, altrove nella cartella
       `esportazioni` dei dati). La barra dell'Editor ora scorre via con la lista (più spazio sul telefono).
-      Restano: prova a mano su telefono e TV; esportare anche le playlist originali; "Salva come" su Android/iOS
-      (condivisione)
+      Restano: prova a mano su telefono e TV; "Salva come" su Android/iOS (condivisione)
+- [x] **Rifiniture dell'Editor:** il parser M3U lega un `#KODIPROP`/`#EXTVLCOPT` scritto prima di `#EXTINF` al
+      canale che segue (prima restava una riga sciolta; round-trip invariato); correzioni rapide nel filtro
+      "Problemi": "Togli i doppioni" (resta il primo) e "Proprietà dopo #EXTINF" (sposta le righe, testo
+      identico), entrambe annullabili e mantenute agli aggiornamenti della madre; scorciatoie da tastiera
+      (Ctrl/Cmd+Z annulla, Ctrl+Y o Ctrl+Maiusc+Z ripete, Ctrl+F cerca, Canc elimina i scelti con conferma;
+      nei campi di testo comandano i campi), scritte nei suggerimenti; "Esporta una copia" anche per le
+      playlist originali; pulsante "Chiudi" nella finestra di esportazione
 
 ## Sorgenti playlist
 - [x] Ingresso da **file locali e/o link remoti**, mescolabili liberamente nella stessa libreria
