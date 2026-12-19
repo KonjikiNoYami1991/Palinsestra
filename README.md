@@ -28,6 +28,8 @@ registrazioni e un server facoltativo per l'homelab.
   - **regole automatiche** (nascondi, rinomina, sposta) riapplicate a ogni aggiornamento, copiabili tra playlist
   - **cronologia**: cosa è cambiato a ogni aggiornamento e versioni precedenti delle tue scelte, da ripristinare
   - **copertura della guida**: quanti canali hanno l'EPG, quali no e perché, con abbinamenti proposti
+  - **salute degli stream**: controllo a mano e lento (un canale alla volta), senza scaricare lo stream, con
+    esiti chiari e la possibilità di nascondere i canali che non vanno da tempo
 - Schermo intero vero e lettore basato su libmpv
 
 ## ✨ Cosa farà

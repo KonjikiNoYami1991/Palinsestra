@@ -28,6 +28,8 @@ recordings and an optional homelab server.
   - **automatic rules** (hide, rename, move) re-applied at every refresh, copyable between playlists
   - **history**: what changed at each refresh and earlier versions of your choices, ready to restore
   - **guide coverage**: how many channels have EPG data, which don't and why, with suggested matches
+  - **stream health**: a manual, slow check (one channel at a time) that never downloads the stream, with
+    clear results and the option to hide channels that have been failing for a while
 - True fullscreen and a libmpv-based player
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*

@@ -319,6 +319,14 @@ final class Backend {
     );
   });
 
+  /// Ultimi esiti dei controlli di salute di [sourceId].
+  Future<Map<VariantKey, HealthRecord>> health(String sourceId) =>
+      _call((w) => w.services.library.health(sourceId));
+
+  /// Salva esiti di controlli di salute.
+  Future<void> saveHealth(Map<VariantKey, ProbeResult> results) =>
+      _call((w) => w.services.library.saveHealth(results));
+
   /// Canali delle guide caricate (per scegliere un abbinamento a mano).
   Future<List<GuideChannel>> guideChannels() => _call(
     (w) => [

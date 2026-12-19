@@ -174,6 +174,51 @@ void main() {
       },
     );
 
+    test(
+      'salute degli stream: a mano, esiti salvati, uno alla volta',
+      () async {
+        final t = await testBackend();
+        addTearDown(() async {
+          await t.backend.close();
+          t.dir.deleteSync(recursive: true);
+        });
+        final c = LibraryController(
+          t.backend,
+          probe: (v) async => ProbeResult(
+            v.title == 'Due' ? HealthStatus.notFound : HealthStatus.ok,
+            httpCode: v.title == 'Due' ? 404 : 200,
+          ),
+        );
+        addTearDown(c.dispose);
+        final a = await c.addSource(name: 'A', location: t.playlistFile.path);
+        final variants = c.variantsOf(a);
+        expect(variants.map((v) => v.title).first, 'Uno HD');
+
+        Future<void> check() async {
+          final run = c.startHealthCheck(a, variants, pause: Duration.zero)!;
+          expect(
+            c.startHealthCheck(a, variants),
+            isNull,
+            reason: 'uno alla volta',
+          );
+          while (run.running) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+          expect(run.done, variants.length);
+        }
+
+        await check();
+        await check();
+        final h = await c.health(a);
+        final due = h.entries.firstWhere((e) => e.key.title == 'Due').value;
+        expect((due.result.status, due.fails), (HealthStatus.notFound, 2));
+        expect(
+          h.entries.firstWhere((e) => e.key.title == 'Uno').value.fails,
+          0,
+        );
+      },
+    );
+
     test('regole automatiche, cronologia, esporta e importa', () async {
       final t = await testBackend();
       addTearDown(() async {

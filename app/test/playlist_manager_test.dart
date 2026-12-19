@@ -90,6 +90,12 @@ void main() {
     expect(find.text('Nessuna guida EPG caricata'), findsOneWidget);
     expect(find.textContaining('canali ha la guida'), findsOneWidget);
 
+    // Salute degli stream: si avvia solo a mano.
+    await openTab('Salute');
+    expect(find.text('Controllo lento, solo a mano'), findsOneWidget);
+    expect(find.text('Ancora nessun controllo.'), findsOneWidget);
+    expect(find.textContaining('Controlla '), findsOneWidget);
+
     // ... e la versione precedente è in cronologia.
     await openTab('Cronologia');
     expect(find.text('Prima di: Regole automatiche'), findsOneWidget);

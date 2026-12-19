@@ -119,7 +119,10 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       aggiornamento, regole automatiche (nascondi/rinomina/sposta), annulla e cronologia delle scelte.
       Fase 3 (a scelta): copertura EPG **fatta** (scheda "Guida": quota con guida, stati con guida/in scadenza/
       finita/id sconosciuto/senza id, suggerimenti per nome, "abbina i suggerimenti sicuri", ricerca tra i canali
-      della guida; abbinamenti a mano solo per la guida, mai per il failover, in cronologia ed esportabili), salute degli stream (solo a mano, lenta), aggiornamento adattivo,
+      della guida; abbinamenti a mano solo per la guida, mai per il failover, in cronologia ed esportabili), salute degli stream **fatta** (scheda "Salute": solo a mano, uno alla volta di default
+      con pausa, controllo delicato che non scarica lo stream, stati ok/lento/negato/non trovato/errore server/
+      timeout/irraggiungibile/non è uno stream/playlist vuota/da risolvere; filtri, ricontrolla, nascondi i
+      canali con problemi da almeno 3 controlli con annulla; esiti salvati senza URL); da fare: aggiornamento adattivo,
       statistiche, profili di sorgenti.
       **Il gestore deve esserci anche su mobile e TV** (richiesta utente): impaginazione a una colonna su
       telefono (elenco → dettaglio), navigazione completa col telecomando su TV (focus visibile, niente

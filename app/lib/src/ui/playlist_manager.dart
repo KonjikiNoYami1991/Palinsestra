@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import 'duplicates_page.dart';
 import 'epg_coverage_view.dart';
+import 'health_view.dart';
 import 'import_dialog.dart';
 import 'source_history.dart';
 import 'sources_dialog.dart';
@@ -26,7 +27,8 @@ Future<void> showPlaylistManager(
 const _wideLayout = 840.0;
 
 /// Gestore delle playlist: elenco delle sorgenti (ordine = priorità) e, per
-/// ognuna, panoramica, contenuto, regole, guida EPG, doppioni, nascosti, cronologia e
+/// ognuna, panoramica, contenuto, regole, guida EPG, salute degli stream,
+/// doppioni, nascosti, cronologia e
 /// impostazioni.
 ///
 /// Pensato anche per telefono (una colonna: elenco → dettaglio) e TV (tutto
@@ -258,7 +260,7 @@ class SourceDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 8,
+    length: 9,
     child: Column(
       children: [
         const TabBar(
@@ -268,6 +270,7 @@ class SourceDetail extends StatelessWidget {
             Tab(text: 'Contenuto'),
             Tab(text: 'Regole'),
             Tab(text: 'Guida'),
+            Tab(text: 'Salute'),
             Tab(text: 'Doppioni'),
             Tab(text: 'Nascosti'),
             Tab(text: 'Cronologia'),
@@ -286,6 +289,7 @@ class SourceDetail extends StatelessWidget {
               _Content(library: library, source: source),
               RulesEditor(library: library, sourceId: source.id),
               EpgCoverageView(library: library, sourceId: source.id),
+              HealthView(library: library, sourceId: source.id),
               DuplicatesPage(
                 library: library,
                 sourceId: source.id,
