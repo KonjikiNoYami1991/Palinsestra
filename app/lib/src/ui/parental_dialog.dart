@@ -196,6 +196,9 @@ class _ParentalDialogState extends State<_ParentalDialog> {
   final _confirm = TextEditingController();
   final _current = TextEditingController();
   final _search = TextEditingController();
+  late final _keywords = TextEditingController(
+    text: widget.parental.extraKeywords.join(', '),
+  );
   String? _pinError;
   String? _pinNote;
 
@@ -203,7 +206,7 @@ class _ParentalDialogState extends State<_ParentalDialog> {
 
   @override
   void dispose() {
-    for (final c in [_newPin, _confirm, _current, _search]) {
+    for (final c in [_newPin, _confirm, _current, _search, _keywords]) {
       c.dispose();
     }
     super.dispose();
@@ -234,6 +237,9 @@ class _ParentalDialogState extends State<_ParentalDialog> {
       }
     });
   }
+
+  void _saveKeywords() =>
+      p.extraKeywords = _keywords.text.split(RegExp(r'[,;\n]'));
 
   Future<void> _removePin() async {
     final ok = await p.removePin(_current.text);
@@ -339,6 +345,33 @@ class _ParentalDialogState extends State<_ParentalDialog> {
                 value: p.hideAdult,
                 onChanged: (v) => p.hideAdult = v,
               ),
+              TextField(
+                key: const Key('parental-keywords'),
+                controller: _keywords,
+                decoration: InputDecoration(
+                  labelText: 'Altre parole (separate da virgole)',
+                  helperText: 'Parole intere, maiuscole indifferenti',
+                  suffixIcon: IconButton(
+                    key: const Key('parental-keywords-save'),
+                    tooltip: 'Applica le parole',
+                    onPressed: _saveKeywords,
+                    icon: const Icon(Icons.check),
+                  ),
+                ),
+                onSubmitted: (_) => _saveKeywords(),
+              ),
+              if (widget.library.sources.length > 1) ...[
+                heading('Playlist bloccate'),
+                for (final s in widget.library.sources)
+                  CheckboxListTile(
+                    key: Key('parental-source-${s.id}'),
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(s.name),
+                    value: p.isSourceLocked(s.id),
+                    onChanged: (v) => p.setSourceLocked(s.id, v ?? false),
+                  ),
+              ],
               if (lib != null) ...[
                 heading('Gruppi bloccati'),
                 for (final g in _allGroups(lib.root))
@@ -348,7 +381,7 @@ class _ParentalDialogState extends State<_ParentalDialog> {
                     ),
                     dense: true,
                     title: Text(g.name),
-                    subtitle: ParentalControl.isAdultGroup(g)
+                    subtitle: p.isAdultGroup(g)
                         ? const Text('Per adulti: già bloccato')
                         : null,
                     value: p.isGroupLocked(g),

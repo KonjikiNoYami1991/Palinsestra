@@ -38,12 +38,15 @@ class ParentalControl extends ChangeNotifier {
     'per adulti',
   ];
 
-  static final _adult = RegExp(
-    '(^|[^\\p{L}\\p{N}])(${adultKeywords.map(RegExp.escape).join('|')})'
+  /// Espressione per [keywords]: parole intere, maiuscole indifferenti.
+  static RegExp _wordsRegExp(Iterable<String> words) => RegExp(
+    '(^|[^\\p{L}\\p{N}])(${words.map(RegExp.escape).join('|')})'
     '(?=\$|[^\\p{L}\\p{N}])',
     caseSensitive: false,
     unicode: true,
   );
+
+  RegExp _adult = _wordsRegExp(adultKeywords);
 
   /// Iterazioni PBKDF2-HMAC-SHA256: il PIN è corto, l'impronta deve costare.
   static const iterations = 120000;
@@ -57,6 +60,8 @@ class ParentalControl extends ChangeNotifier {
   bool _hideAdult = true;
   final Set<String> _lockedGroups = {};
   final Set<String> _lockedChannels = {};
+  final Set<String> _lockedSources = {};
+  List<String> _extraKeywords = const [];
   DateTime? _unlockedUntil;
   Timer? _relock;
   ChannelLibrary? _cachedFor;
@@ -78,6 +83,12 @@ class ParentalControl extends ChangeNotifier {
           );
           p._lockedChannels.addAll(
             (data['lockedChannels'] as List? ?? const []).whereType<String>(),
+          );
+          p._lockedSources.addAll(
+            (data['lockedSources'] as List? ?? const []).whereType<String>(),
+          );
+          p._setKeywords(
+            (data['extraKeywords'] as List? ?? const []).whereType<String>(),
           );
         }
       }
@@ -111,6 +122,24 @@ class ParentalControl extends ChangeNotifier {
 
   Set<String> get lockedGroups => Set.unmodifiable(_lockedGroups);
   Set<String> get lockedChannels => Set.unmodifiable(_lockedChannels);
+  Set<String> get lockedSources => Set.unmodifiable(_lockedSources);
+
+  /// Parole aggiunte a mano a quelle fisse ([adultKeywords]).
+  List<String> get extraKeywords => _extraKeywords;
+  set extraKeywords(List<String> words) {
+    final before = _extraKeywords;
+    _setKeywords(words);
+    if (before.join('\n') != _extraKeywords.join('\n')) _changed();
+  }
+
+  void _setKeywords(Iterable<String> words) {
+    final clean = <String>{
+      for (final w in words)
+        if (w.trim().toLowerCase() case final v when v.isNotEmpty) v,
+    }..removeAll(adultKeywords);
+    _extraKeywords = List.unmodifiable(clean);
+    _adult = _wordsRegExp([...adultKeywords, ..._extraKeywords]);
+  }
 
   // ------------------------------------------------------------------ PIN
 
@@ -143,6 +172,7 @@ class ParentalControl extends ChangeNotifier {
     _salt = null;
     _lockedGroups.clear();
     _lockedChannels.clear();
+    _lockedSources.clear();
     _unlockedUntil = null;
     _changed();
     return true;
@@ -193,12 +223,22 @@ class ParentalControl extends ChangeNotifier {
     if (changed) _changed();
   }
 
+  /// Playlist intera bloccata: tutti i canali che ne hanno una variante.
+  void setSourceLocked(String sourceId, bool locked) {
+    final changed = locked
+        ? _lockedSources.add(sourceId)
+        : _lockedSources.remove(sourceId);
+    if (changed) _changed();
+  }
+
+  bool isSourceLocked(String sourceId) => _lockedSources.contains(sourceId);
+
   bool isGroupLocked(GroupNode g) => _lockedGroups.contains(g.pathKey);
   bool isChannelLocked(ChannelNode c) => _lockedChannels.contains(c.key.value);
 
   /// Gruppo per adulti: qualche segmento del percorso contiene una delle
-  /// [adultKeywords] come parola intera.
-  static bool isAdultGroup(GroupNode g) =>
+  /// [adultKeywords] (o delle [extraKeywords]) come parola intera.
+  bool isAdultGroup(GroupNode g) =>
       g.path.any((segment) => _adult.hasMatch(segment));
 
   /// Il canale richiede il PIN adesso? (bloccato da solo, dal suo gruppo o
@@ -227,7 +267,9 @@ class ParentalControl extends ChangeNotifier {
       final isLocked = lockedAbove || _lockedGroups.contains(g.pathKey);
       final isAdult = adultAbove || (!g.isRoot && isAdultGroup(g));
       for (final c in g.channels) {
-        if (isLocked || _lockedChannels.contains(c.key.value)) {
+        if (isLocked ||
+            _lockedChannels.contains(c.key.value) ||
+            c.variants.any((v) => _lockedSources.contains(v.source.id))) {
           locked.add(c.key);
         }
         if (isAdult) adult.add(c.key);
@@ -270,6 +312,8 @@ class ParentalControl extends ChangeNotifier {
           'hideAdult': _hideAdult,
           'lockedGroups': [..._lockedGroups],
           'lockedChannels': [..._lockedChannels],
+          'lockedSources': [..._lockedSources],
+          'extraKeywords': _extraKeywords,
         }),
         flush: true,
       );

@@ -56,7 +56,7 @@ recordings and an optional homelab server.
 - True fullscreen and a libmpv-based player, using the playlist's headers (`#EXTVLCOPT`, `|` suffix)
 - **Safe failover** between variants of the same channel; if they all fail it stays on the channel and retries by
   itself (growing delay, or "Retry now"), never zapping on its own
-- **Parental control**: PIN (stored only as a hash), locked channels and groups, adult groups hidden, timed unlock
+- **Parental control**: PIN (stored only as a hash), locked channels, groups and playlists, adult groups hidden (also by your own words), timed unlock
   that locks again by itself
 - **Reminders** from the guide: a discreet notice two minutes before with "Watch" and "Dismiss"
 - **Settings** with dark, light or system theme, resume the last channel at startup; list sorting and timer

@@ -56,7 +56,7 @@ registrazioni e un server facoltativo per l'homelab.
 - Schermo intero vero e lettore basato su libmpv, con gli header della playlist (`#EXTVLCOPT`, suffisso `|`)
 - **Failover sicuro** tra le varianti dello stesso canale; se cadono tutte resta sul canale e riprova da solo
   (attesa crescente, oppure "Riprova ora"), mai zapping automatico
-- **Controllo parentale**: PIN (salvato solo come impronta), canali e gruppi bloccati, gruppi per adulti nascosti,
+- **Controllo parentale**: PIN (salvato solo come impronta), canali, gruppi e playlist bloccati, gruppi per adulti nascosti (anche con parole tue),
   sblocco a tempo che poi si richiude da solo
 - **Promemoria** dalla guida: avviso discreto due minuti prima con "Guarda" e "Ignora"
 - **Impostazioni** con tema scuro, chiaro o del sistema, ripresa dell'ultimo canale all'avvio, ordinamento della
