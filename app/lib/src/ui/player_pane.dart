@@ -81,11 +81,13 @@ class _PlayerPaneState extends State<PlayerPane> {
           Positioned(
             top: 4,
             right: 4,
+            // Fondo scuro: il pulsante resta leggibile su qualsiasi video.
             child: IconButton(
               tooltip: widget.fullscreen
                   ? 'Esci dallo schermo intero (Esc)'
                   : 'Schermo intero (F)',
-              color: Colors.white70,
+              color: Colors.white,
+              style: IconButton.styleFrom(backgroundColor: Colors.black54),
               onPressed: widget.onToggleFullscreen,
               icon: Icon(
                 widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
@@ -117,7 +119,10 @@ class _InfoBar extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.transparent, Colors.black87],
+          // Sfumatura solo nella fascia alta: sotto il testo il fondo è
+          // scuro quanto basta per il contrasto su qualsiasi video.
+          colors: [Colors.transparent, Colors.black87, Colors.black87],
+          stops: [0, 0.35, 1],
         ),
       ),
       child: DefaultTextStyle(
@@ -228,13 +233,20 @@ class _VolumeButton extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      const Icon(Icons.volume_up, color: Colors.white70, size: 20),
+      const ExcludeSemantics(
+        child: Icon(Icons.volume_up, color: Colors.white70, size: 20),
+      ),
       SizedBox(
         width: 110,
-        child: Slider(
-          value: playback.volume,
-          max: 100,
-          onChanged: playback.setVolume,
+        child: Semantics(
+          label: 'Volume',
+          child: Slider(
+            value: playback.volume,
+            max: 100,
+            divisions: 20,
+            semanticFormatterCallback: (v) => '${v.round()}%',
+            onChanged: playback.setVolume,
+          ),
         ),
       ),
     ],

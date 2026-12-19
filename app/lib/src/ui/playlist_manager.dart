@@ -221,9 +221,13 @@ class _SourceList extends StatelessWidget {
                       ? null
                       : () => library.moveSource(s.id, 1),
                 ),
-                Switch(
-                  value: s.enabled,
-                  onChanged: (v) => library.editSource(s.copyWith(enabled: v)),
+                Tooltip(
+                  message: 'Playlist attiva',
+                  child: Switch(
+                    value: s.enabled,
+                    onChanged: (v) =>
+                        library.editSource(s.copyWith(enabled: v)),
+                  ),
                 ),
               ],
             ),

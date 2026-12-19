@@ -22,7 +22,9 @@ import 'sources_dialog.dart';
 /// `PagSu`/`PagGiù` = canale precedente/successivo nell'elenco,
 /// `Ctrl+D` = canale in visione nei/fuori dai preferiti,
 /// `Ctrl+1`…`Ctrl+9` = lista di preferiti, `Ctrl+0` = tutti i canali,
-/// `G` = guida a griglia.
+/// `G` = guida a griglia. Telecomando: frecce e OK per muoversi e scegliere,
+/// `CH+`/`CH-` = canale successivo/precedente, Indietro = esci dallo schermo
+/// intero. Le scorciatoie di una lettera tacciono mentre si scrive (ricerca).
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -92,7 +94,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
-      const SingleActivator(LogicalKeyboardKey.keyG): () =>
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyG)): () =>
           showGuide(context, library: lib, playback: player),
       const SingleActivator(LogicalKeyboardKey.keyD, control: true):
           _toggleCurrentFavorite,
@@ -100,45 +102,80 @@ class _HomePageState extends State<HomePage> {
           lib.selectGroup(const []),
       for (var i = 0; i < _digits.length; i++)
         SingleActivator(_digits[i], control: true): () => _showFavoriteList(i),
-      const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyF)):
+          _toggleFullscreen,
       const SingleActivator(LogicalKeyboardKey.f11): _toggleFullscreen,
       const SingleActivator(LogicalKeyboardKey.escape): () =>
           _setFullscreen(false),
       const SingleActivator(LogicalKeyboardKey.pageDown): () => _zap(1),
       const SingleActivator(LogicalKeyboardKey.pageUp): () => _zap(-1),
+      const SingleActivator(LogicalKeyboardKey.channelUp): () => _zap(1),
+      const SingleActivator(LogicalKeyboardKey.channelDown): () => _zap(-1),
     },
-    child: Focus(
-      autofocus: true,
-      child: Scaffold(
-        body: ListenableBuilder(
-          listenable: Listenable.merge([lib, player]),
-          builder: (context, _) {
-            final pane = PlayerPane(
-              library: lib,
-              playback: player,
-              video: widget.video,
-              fullscreen: _fullscreen,
-              onToggleFullscreen: _toggleFullscreen,
-            );
-            if (_fullscreen) return pane;
-            if (lib.isEmpty) return _EmptyState(library: lib);
-            return Row(
-              children: [
-                SizedBox(width: 230, child: _GroupPanel(library: lib)),
-                const VerticalDivider(width: 1),
-                SizedBox(
-                  width: 340,
-                  child: _ChannelPanel(library: lib, playback: player),
-                ),
-                const VerticalDivider(width: 1),
-                Expanded(child: pane),
-              ],
-            );
-          },
+    child: PopScope(
+      // Indietro (telecomando, Android) esce prima dallo schermo intero.
+      canPop: !_fullscreen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _setFullscreen(false);
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          body: ListenableBuilder(
+            listenable: Listenable.merge([lib, player]),
+            builder: (context, _) {
+              final pane = PlayerPane(
+                library: lib,
+                playback: player,
+                video: widget.video,
+                fullscreen: _fullscreen,
+                onToggleFullscreen: _toggleFullscreen,
+              );
+              if (_fullscreen) return pane;
+              if (lib.isEmpty) return _EmptyState(library: lib);
+              return Row(
+                children: [
+                  SizedBox(width: 230, child: _GroupPanel(library: lib)),
+                  const VerticalDivider(width: 1),
+                  SizedBox(
+                    width: 340,
+                    child: _ChannelPanel(library: lib, playback: player),
+                  ),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: pane),
+                ],
+              );
+            },
+          ),
         ),
       ),
     ),
   );
+}
+
+/// Scorciatoia che non scatta mentre il focus è in un campo di testo: così
+/// "g" e "f" si possono scrivere nella ricerca.
+class _UnlessTyping extends ShortcutActivator {
+  const _UnlessTyping(this.inner);
+
+  final SingleActivator inner;
+
+  static bool get _typing {
+    final c = FocusManager.instance.primaryFocus?.context;
+    return c != null &&
+        (c.widget is EditableText ||
+            c.findAncestorWidgetOfExactType<EditableText>() != null);
+  }
+
+  @override
+  Iterable<LogicalKeyboardKey>? get triggers => inner.triggers;
+
+  @override
+  bool accepts(KeyEvent event, HardwareKeyboard state) =>
+      !_typing && inner.accepts(event, state);
+
+  @override
+  String debugDescribeKeys() => inner.debugDescribeKeys();
 }
 
 class _EmptyState extends StatelessWidget {
@@ -363,9 +400,33 @@ class _ChannelPanel extends StatelessWidget {
                       channels[i].name,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    trailing: ReorderableDragStartListener(
-                      index: i,
-                      child: const Icon(Icons.drag_handle),
+                    // Frecce oltre al trascinamento: servono a tastiera,
+                    // telecomando e a chi non può trascinare (WCAG 2.5.7).
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Sposta su ${channels[i].name}',
+                          icon: const Icon(Icons.arrow_upward),
+                          onPressed: i == 0
+                              ? null
+                              : () => library.reorder(i, i - 1),
+                        ),
+                        IconButton(
+                          tooltip: 'Sposta giù ${channels[i].name}',
+                          icon: const Icon(Icons.arrow_downward),
+                          onPressed: i == channels.length - 1
+                              ? null
+                              : () => library.reorder(i, i + 1),
+                        ),
+                        ReorderableDragStartListener(
+                          index: i,
+                          child: const Icon(
+                            Icons.drag_handle,
+                            semanticLabel: 'Trascina per riordinare',
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 )
@@ -530,18 +591,31 @@ class _ReorderBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     color: Theme.of(context).colorScheme.secondaryContainer,
-    padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
-    child: Row(
+    padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
+    // Testo sopra e pulsanti sotto: nel pannello stretto (e con il testo
+    // ingrandito) una riga sola non basta.
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Expanded(child: Text('Trascina i canali per riordinarli')),
-        if (library.canResetOrder)
-          TextButton(
-            onPressed: library.resetOrder,
-            child: const Text('Ordine della playlist'),
+        Text(
+          'Trascina i canali o usa le frecce per riordinarli',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSecondaryContainer,
           ),
-        TextButton(
-          onPressed: () => library.setReordering(false),
-          child: const Text('Fine'),
+        ),
+        Wrap(
+          alignment: WrapAlignment.end,
+          children: [
+            if (library.canResetOrder)
+              TextButton(
+                onPressed: library.resetOrder,
+                child: const Text('Ordine della playlist'),
+              ),
+            TextButton(
+              onPressed: () => library.setReordering(false),
+              child: const Text('Fine'),
+            ),
+          ],
         ),
       ],
     ),
