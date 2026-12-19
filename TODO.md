@@ -64,7 +64,8 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Modifica della durata `#EXTINF` (`entry.duration = '3600'`/`null`: cambia solo quel token)
 - [ ] Parsing in streaming/isolate per playlist molto grandi (>100k canali) + benchmark
 - [ ] Unione di playlist (merge) con deduplica per `tvg-id`/URL
-- [ ] Export: M3U standard, M3U per Kodi (IPTV Simple), JSON, CSV
+- [x] Export: M3U standard, M3U per Kodi (IPTV Simple), JSON, CSV (`exportDocument`; scelta del formato nella
+      finestra "Esporta" dell'app, sempre senza credenziali di base; CSV con le formule neutralizzate)
 - [ ] Fixture reali anonimizzate in `test/fixtures/` (protette da `.gitattributes -text`)
 
 ## epg_core (guida XMLTV)
