@@ -400,8 +400,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Promemoria aggiornati se l'EPG sposta l'orario del programma (stesso canale e titolo, entro 3 ore)
 
 ## Guida con anteprima e barra info (ispirazione: OpenATV/enigma2)
-- [ ] **Guida con il canale in un riquadro** (picture-in-guide): il video continua in un angolo mentre
-      si sfoglia la guida o la lista canali
+- [x] **Guida con il canale in un riquadro** (picture-in-guide): il video continua in un angolo mentre
+      si sfoglia la guida (riducibile a un pulsante); nella lista canali il video è già accanto
 - [ ] **Barra info al cambio canale**: rettangolo semitrasparente in basso con numero e nome canale, logo,
       programma in corso (titolo, orario, barra di avanzamento), programma successivo, qualità/audio/sottotitoli
 - [x] La barra sparisce da sola dopo pochi secondi (3/5/10 s o sempre visibile); tasto Info o tocco per richiamarla

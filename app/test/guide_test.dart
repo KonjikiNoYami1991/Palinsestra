@@ -128,6 +128,14 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
     await settle(tester);
     expect(find.text('Adesso'), findsOneWidget);
+    // Il canale in visione continua nel riquadro, che si riduce e si riapre.
+    expect(find.byKey(const Key('pip')), findsOneWidget);
+    await tester.tap(find.byTooltip('Riduci il video'));
+    await settle(tester);
+    expect(find.byKey(const Key('pip')), findsNothing);
+    await tester.tap(find.byKey(const Key('pip-open')));
+    await settle(tester);
+    expect(find.byKey(const Key('pip')), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester);
     expect(find.text('Adesso'), findsNothing);
