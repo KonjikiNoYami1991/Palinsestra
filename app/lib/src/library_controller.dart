@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
 import 'backend.dart';
+import 'epg_coverage.dart';
 import 'guide_data.dart';
 import 'keychain_vault.dart';
 
@@ -223,6 +224,19 @@ class LibraryController extends ChangeNotifier {
   /// Aggiornamenti con cambiamenti (canali aggiunti, tolti, cambiati).
   Future<List<ChangeRecord>> changeHistory(String sourceId) =>
       backend.changeHistory(sourceId);
+
+  /// Copertura della guida EPG di una playlist.
+  Future<EpgCoverage> epgCoverage(String sourceId) =>
+      backend.epgCoverage(sourceId, _now());
+
+  Future<List<GuideChannel>> guideChannels() => backend.guideChannels();
+
+  /// Abbina (id del canale della guida) o scollega (`null`) voci alla guida.
+  /// Vale solo per la guida: il failover non cambia.
+  Future<void> setEpgLinks(Map<VariantKey, String?> links) async {
+    if (links.isEmpty) return;
+    _apply(await backend.setEpgLinks(links));
+  }
 
   /// Regole automatiche di una playlist (si riapplicano a ogni
   /// aggiornamento, sopra l'originale).
@@ -570,7 +584,7 @@ class LibraryController extends ChangeNotifier {
 /// Chiave EPG di una variante: `tvg-id` e spostamento `tvg-shift` (ore,
 /// anche frazionarie). `null` senza `tvg-id`.
 NowNextKey? epgKeyOf(ChannelVariant v) {
-  final id = v.tvgId;
+  final id = v.epgId;
   if (id == null || id.isEmpty) return null;
   final shift = double.tryParse(v.entry.attribute('tvg-shift') ?? '');
   return (tvgId: id, shift: Duration(minutes: ((shift ?? 0) * 60).round()));

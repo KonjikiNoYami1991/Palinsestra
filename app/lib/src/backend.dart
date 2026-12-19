@@ -8,6 +8,7 @@ import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
+import 'epg_coverage.dart';
 import 'services.dart';
 
 /// Crea i servizi **dentro** l'isolate di lavoro. Riceve il portachiavi
@@ -298,6 +299,40 @@ final class Backend {
   /// Aggiornamenti con cambiamenti della sorgente [sourceId], dal più recente.
   Future<List<ChangeRecord>> changeHistory(String sourceId) =>
       _call((w) => w.services.library.changeHistory(sourceId));
+
+  /// Copertura della guida EPG per le voci visibili di [sourceId].
+  Future<EpgCoverage> epgCoverage(String sourceId, DateTime now) => _call((w) {
+    final epg = w.services.epg;
+    return computeEpgCoverage(
+      variants: [
+        for (final c in w.library.allChannels)
+          for (final v in c.variants)
+            if (v.source.id == sourceId) v,
+      ],
+      guideEnds: epg.guideEnds(),
+      guideChannels: [
+        for (final c in epg.channels())
+          (id: c.id, names: [for (final n in c.displayNames) n.value]),
+      ],
+      now: now.toUtc(),
+      normalizer: w.services.library.loadRules().normalizer,
+    );
+  });
+
+  /// Canali delle guide caricate (per scegliere un abbinamento a mano).
+  Future<List<GuideChannel>> guideChannels() => _call(
+    (w) => [
+      for (final c in w.services.epg.channels())
+        (id: c.id, names: [for (final n in c.displayNames) n.value]),
+    ],
+  );
+
+  /// Abbina (id) o scollega (`null`) voci alla guida; l'albero si ricostruisce.
+  Future<LibraryUpdate> setEpgLinks(Map<VariantKey, String?> links) =>
+      _update((w) {
+        w.services.library.setEpgLinks(links);
+        return w.rebuild();
+      });
 
   /// Regole automatiche di [sourceId].
   Future<List<SourceRule>> sourceRules(String sourceId) =>
