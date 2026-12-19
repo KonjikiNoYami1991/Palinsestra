@@ -26,6 +26,7 @@ class AppSettings extends ChangeNotifier {
     this._resumeLastChannel = false,
     this._lastChannel,
     this._reminderAutoSwitch = false,
+    this._reminderLeadMinutes = 2,
     this._hardwareDecoding = true,
     this._audioLanguage,
     this._deinterlace = false,
@@ -121,6 +122,10 @@ class AppSettings extends ChangeNotifier {
         final int v when stillWatchingChoices.contains(v) => v,
         _ => 0,
       },
+      reminderLeadMinutes: switch (data['reminderLeadMinutes']) {
+        final int v when reminderLeadChoices.contains(v) => v,
+        _ => 2,
+      },
       infoBarSeconds: switch (data['infoBarSeconds']) {
         final int v when infoBarChoices.contains(v) => v,
         _ => 5,
@@ -151,6 +156,7 @@ class AppSettings extends ChangeNotifier {
   String? _audioLanguage;
   bool _deinterlace;
   int _infoBarSeconds;
+  int _reminderLeadMinutes;
   bool _wheelZaps;
   int _bufferSeconds;
   bool _lowQuality;
@@ -223,6 +229,12 @@ class AppSettings extends ChangeNotifier {
 
   /// Durate proposte per la barra informazioni (0 = sempre visibile).
   static const infoBarChoices = [3, 5, 10, 0];
+
+  /// Anticipo dell'avviso dei promemoria, in minuti.
+  static const reminderLeadChoices = [1, 2, 5, 10, 15];
+  int get reminderLeadMinutes => _reminderLeadMinutes;
+  set reminderLeadMinutes(int v) =>
+      _set(() => _reminderLeadMinutes = v, _reminderLeadMinutes != v);
 
   /// Secondi di visibilità della barra informazioni senza movimenti.
   int get infoBarSeconds => _infoBarSeconds;
@@ -351,6 +363,7 @@ class AppSettings extends ChangeNotifier {
     'audioLanguage': ?_audioLanguage,
     'deinterlace': _deinterlace,
     'infoBarSeconds': _infoBarSeconds,
+    'reminderLeadMinutes': _reminderLeadMinutes,
     'wheelZaps': _wheelZaps,
     'bufferSeconds': _bufferSeconds,
     'lowQuality': _lowQuality,

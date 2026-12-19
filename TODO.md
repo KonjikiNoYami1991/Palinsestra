@@ -403,11 +403,12 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Configurazione del multiview ricordata (disposizione e canali dei riquadri, in `settings.json`)
 
 ## Promemoria dei programmi
-- [~] Promemoria dalla guida EPG su un programma (anche ricorrente per titolo). Fatto il singolo programma
-      (pulsante "Promemoria" nei dettagli della guida, `app/lib/src/reminders.dart`, `reminders.json`); manca il ricorrente
+- [x] Promemoria dalla guida EPG su un programma (anche ricorrente per titolo): "Promemoria" e "Tutte le puntate"
+      nei dettagli della guida (stesso canale e titolo senza maiuscole, prossimi 7 giorni, puntate tolte a mano non
+      rimesse), elenco e serie nelle Impostazioni; `app/lib/src/reminders.dart`, `reminders.json`
 - [~] Notifica discreta prima dell'inizio (anticipo configurabile) con azioni: "Guarda", "Registra", "Ignora".
-      Fatto: avviso in basso 2 minuti prima, letto dagli screen reader, con "Guarda" e "Ignora"; mancano anticipo
-      configurabile, "Registra" (dopo le registrazioni) e notifiche di sistema ad app chiusa
+      Fatto: avviso in basso 1/2/5/10/15 minuti prima (Impostazioni › Promemoria), letto dagli screen reader, con
+      "Guarda" e "Ignora"; mancano "Registra" (dopo le registrazioni) e notifiche di sistema ad app chiusa
 - [x] Opzione di passaggio automatico al canale all'inizio del programma (solo se scelto dall'utente: Impostazioni ›
       Promemoria; passa dal PIN del controllo parentale se il canale è bloccato)
 - [x] Elenco promemoria gestibile (Impostazioni, con "togli"); sovrapposizioni tra promemoria di canali diversi
