@@ -279,7 +279,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Cerca in nome, `tvg-name`, gruppo, numero canale e (opzionale) programmi EPG in onda/futuri
 - [ ] Filtri: sorgente, gruppo, preferiti, solo canali con EPG, solo funzionanti
 - [ ] Risultati raggruppati come nell'albero (niente doppioni) e cronologia delle ricerche recenti
-- [ ] Digitazione del numero canale da telecomando/tastiera
+- [x] Digitazione del numero canale da telecomando/tastiera (cifre e tastierino, Invio per non aspettare;
+      `tvg-chno` nella vista e poi in tutta la libreria, altrimenti la posizione nell'elenco)
 
 ## Menù Playlist
 - [ ] Elenco sorgenti con stato (ultimo aggiornamento, n. canali, errori), aggiungi/modifica/duplica/elimina
@@ -356,7 +357,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Tasti multimediali, numeri canale, CH+/CH−, Info, Guida, Rosso/Verde/Giallo/Blu, gamepad
 - [ ] Scorciatoie da tastiera per tutto (zapping, volume, audio, sottotitoli, qualità, registra, preferiti, cerca)
 - [ ] Mappatura personalizzabile con rilevamento dei conflitti e ripristino predefiniti
-- [ ] Riepilogo scorciatoie richiamabile (tasto `?`)
+- [x] Riepilogo scorciatoie richiamabile (tasto `?`)
 
 ## Multiview
 - [ ] Più canali contemporaneamente: layout 2 (affiancati), 3, 4 (griglia 2×2), 1 grande + piccoli

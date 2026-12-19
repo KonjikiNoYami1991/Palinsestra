@@ -167,6 +167,25 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  /// Canale con il numero [n] digitato da tastiera o telecomando: prima
+  /// per `tvg-chno` (nella vista, poi in tutta la libreria), altrimenti la
+  /// posizione n-esima nella vista attuale (da 1). `null` se non c'è.
+  ChannelNode? channelByNumber(int n) {
+    final lib = _library;
+    if (lib == null || n <= 0) return null;
+    final visible = visibleChannels;
+    for (final list in [visible, lib.root.allChannels]) {
+      for (final c in list) {
+        if (channelNumber(c) == n) return c;
+      }
+    }
+    // Nessun numero nella playlist: vale la posizione nell'elenco.
+    final anyNumbered = lib.root.allChannels.any(
+      (c) => channelNumber(c) != null,
+    );
+    return !anyNumbered && n <= visible.length ? visible[n - 1] : null;
+  }
+
   /// Ordinamento della vista: di base quello della playlist. Gli altri
   /// (alfabetico, per numero) cambiano solo la vista, mai la playlist né
   /// l'ordine personalizzato.
