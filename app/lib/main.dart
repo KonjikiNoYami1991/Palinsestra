@@ -21,6 +21,7 @@ import 'src/playback.dart';
 import 'src/reminders.dart';
 import 'src/services.dart';
 import 'src/settings.dart';
+import 'src/tracks.dart';
 import 'src/ui/app.dart';
 import 'src/window.dart';
 
@@ -48,9 +49,22 @@ Future<void> main() async {
     PalinsestraApp(
       library: library,
       playback: playback,
-      video: (_) => Video(
-        controller: engine.controller,
-        controls: null, // controlli nostri (barra informazioni)
+      video: (_) => ValueListenableBuilder(
+        valueListenable: playback.aspect,
+        builder: (_, aspect, _) => Video(
+          controller: engine.controller,
+          controls: null, // controlli nostri (barra informazioni)
+          fit: switch (aspect) {
+            VideoAspect.fill => BoxFit.cover,
+            VideoAspect.stretch => BoxFit.fill,
+            _ => BoxFit.contain,
+          },
+          aspectRatio: switch (aspect) {
+            VideoAspect.wide => 16 / 9,
+            VideoAspect.classic => 4 / 3,
+            _ => null,
+          },
+        ),
       ),
       window: const NativeWindow(),
       settings: settings,

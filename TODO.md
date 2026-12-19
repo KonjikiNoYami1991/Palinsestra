@@ -329,7 +329,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       tema scuro/chiaro/sistema, ordinamento della lista e azione del timer ricordati in `settings.json` nella
       cartella dei dati (`app/lib/src/settings.dart`, scrittura sicura); "Riprendi l'ultimo canale guardato"
       (solo la chiave del canale, mai l'indirizzo). Manca la lingua
-- [ ] Player: decodifica hardware, buffer, qualità preferita, lingue audio/sottotitoli
+- [x] Player: decodifica hardware o solo software, lingue preferite di audio e sottotitoli
+- [ ] Player: buffer, qualità preferita
 - [ ] EPG: sorgenti, frequenza di aggiornamento, giorni da conservare, fuso orario/offset
 - [ ] Registrazioni: cartella, formato, margini, spazio minimo libero
 - [ ] Rete: timeout, tentativi, proxy, User-Agent predefinito
@@ -340,8 +341,10 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Riconnessione automatica con backoff + failover alla variante successiva **dello stesso canale** (vedi "Failover sicuro");
       header del canale (`#EXTVLCOPT`, suffisso `|`) passati al player, User-Agent della sorgente come base
 - [ ] Buffer configurabile, pausa e riavvolgimento del live (timeshift locale)
-- [ ] Tracce audio e sottotitoli (anche DVB/teletext se presenti), sincronizzazione A/V e sottotitoli
-- [ ] Rapporto d'aspetto, zoom/ritaglio, deinterlacciamento, normalizzazione volume
+- [x] Tracce audio e sottotitoli scelte durante la visione (pulsante o tasto T, tasto Sottotitoli del telecomando)
+- [ ] Sottotitoli DVB/teletext da provare su flussi veri, sincronizzazione A/V e sottotitoli
+- [x] Rapporto d'aspetto e zoom/ritaglio: automatico, 16:9, 4:3, riempi, allarga (tasto R)
+- [ ] Deinterlacciamento, normalizzazione volume
 - [x] Schermo intero vero (finestra del sistema + solo video): `F`, `F11`, doppio clic o pulsante sul video; `Esc` esce
 - [ ] Picture-in-picture, sempre in primo piano
 - [x] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi; pulsante e tasto I)

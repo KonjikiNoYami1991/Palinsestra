@@ -68,6 +68,10 @@ void main() {
     expect(engine.hardwareDecoding, isFalse);
     s.hardwareDecoding = true;
     expect(engine.hardwareDecoding, isTrue);
+    expect(engine.languages, isNull);
+    s.audioLanguage = 'deu';
+    expect(engine.languages?.$1, ['deu', 'de', 'ger']);
+    expect(engine.languages?.$2, isEmpty);
 
     lib.setChannelSort(ChannelSort.number);
     expect(s.channelSort, ChannelSort.number);
@@ -150,6 +154,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.themeMode, ThemeMode.light);
     expect(Theme.of(ctx()).brightness, Brightness.light);
+    await tester.tap(find.byKey(const Key('settings-hwdec')));
+    await tester.pump();
+    expect(settings.hardwareDecoding, isFalse);
+    expect(find.byKey(const Key('settings-audio-language')), findsOneWidget);
+    expect(find.byKey(const Key('settings-subtitle-language')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('settings-sleep-close')));
     await tester.tap(find.byKey(const Key('settings-sleep-close')));
     await tester.pump();
     expect(settings.sleepAction, SleepAction.closeApp);

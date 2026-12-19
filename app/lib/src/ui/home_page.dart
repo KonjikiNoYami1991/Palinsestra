@@ -21,6 +21,7 @@ import 'parental_dialog.dart';
 import 'profile_menu.dart';
 import 'settings_dialog.dart';
 import 'sources_dialog.dart';
+import 'tracks_dialog.dart';
 
 /// Pagina principale (desktop): gruppi · canali · player.
 ///
@@ -241,6 +242,25 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _openTracks() {
+    if (player.channel != null) showTracksDialog(context, player);
+  }
+
+  /// Adattamento successivo, scritto per un attimo: col solo tasto non si
+  /// capirebbe quale è attivo.
+  void _cycleAspect() {
+    if (player.channel == null) return;
+    player.cycleAspect();
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Immagine: ${player.aspect.value.label}'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
   void _toggleCurrentFavorite() {
     final c = player.channel;
     if (c != null) lib.toggleFavorite(c);
@@ -297,6 +317,13 @@ class _HomePageState extends State<HomePage> {
       const SingleActivator(LogicalKeyboardKey.f11): _toggleFullscreen,
       const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyI)): () =>
           player.showStats.value = !player.showStats.value,
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyT)):
+          _openTracks,
+      const SingleActivator(LogicalKeyboardKey.closedCaptionToggle):
+          _openTracks,
+      const SingleActivator(LogicalKeyboardKey.subtitle): _openTracks,
+      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyR)):
+          _cycleAspect,
       const SingleActivator(LogicalKeyboardKey.escape): () =>
           _setFullscreen(false),
       const SingleActivator(LogicalKeyboardKey.pageDown): () => _zap(1),
@@ -566,6 +593,11 @@ Future<void> showShortcutsHelp(BuildContext context) => showDialog<void>(
       ('Esc / Indietro', 'Esci dallo schermo intero'),
       ('G', 'Guida a griglia'),
       ('I', 'Statistiche del flusso (qualità, bitrate, decodifica)'),
+      ('T / Sottotitoli', 'Audio, sottotitoli e immagine'),
+      (
+        'R',
+        'Adattamento dell\'immagine (automatico, 16:9, 4:3, riempi, allarga)',
+      ),
       ('Ctrl+D', 'Canale in visione nei/fuori dai preferiti'),
       ('Ctrl+1 … Ctrl+9', 'Lista di preferiti 1…9'),
       ('Ctrl+0', 'Tutti i canali'),
