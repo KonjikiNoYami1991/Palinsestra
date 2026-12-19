@@ -76,7 +76,7 @@ registrazioni e un server facoltativo per l'homelab.
 - **Guida col video in un riquadro**: il canale in visione continua in un angolo mentre si sfoglia la guida
 - **Menù del canale** (clic destro o pressione lunga): guarda, scegli la variante, preferiti e scheda del canale
   (numero, gruppo, guida, sorgenti; mai gli indirizzi)
-- **Volume**: rotella sul video, +/−, tasti volume e muto (M, tasto centrale del mouse) con ritorno al volume di prima
+- **Volume**: rotella sul video (o, a scelta, cambio canale), +/−, tasti volume e muto (M, tasto centrale del mouse) con ritorno al volume di prima
 
 ## ✨ Cosa farà
 

@@ -408,7 +408,7 @@ class _HomePageState extends State<HomePage> {
         autofocus: true,
         child: Scaffold(
           body: ListenableBuilder(
-            listenable: Listenable.merge([lib, player]),
+            listenable: Listenable.merge([lib, player, widget.settings]),
             builder: (context, _) {
               final pane = PlayerPane(
                 library: lib,
@@ -416,6 +416,8 @@ class _HomePageState extends State<HomePage> {
                 video: widget.video,
                 fullscreen: _fullscreen,
                 onToggleFullscreen: _toggleFullscreen,
+                onZap: _zap,
+                wheelZaps: widget.settings.wheelZaps,
               );
               final Widget body;
               if (_fullscreen) {

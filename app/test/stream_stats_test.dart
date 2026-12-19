@@ -158,6 +158,18 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       expect(opacity(), 0);
 
+      // Rotella: volume (in su = più forte).
+      final before = playback.volume;
+      await tester.sendEventToBinding(
+        const PointerScrollEvent(
+          position: Offset(1000, 450),
+          kind: PointerDeviceKind.mouse,
+          scrollDelta: Offset(0, 20),
+        ),
+      );
+      await tester.pump();
+      expect(playback.volume, before - 5);
+
       // In errore resta visibile.
       engine.fail();
       await tester.pump(const Duration(seconds: 6));

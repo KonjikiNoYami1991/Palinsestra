@@ -129,6 +129,14 @@ class _SettingsDialog extends StatelessWidget {
               onChanged: (on) => settings.hardwareDecoding = on,
             ),
             SwitchListTile(
+              key: const Key('settings-wheel-zaps'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Rotella del mouse: cambia canale'),
+              subtitle: const Text('Spento: la rotella regola il volume'),
+              value: settings.wheelZaps,
+              onChanged: (on) => settings.wheelZaps = on,
+            ),
+            SwitchListTile(
               key: const Key('settings-deinterlace'),
               contentPadding: EdgeInsets.zero,
               title: const Text('Deinterlacciamento'),
