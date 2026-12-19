@@ -22,6 +22,34 @@ void main() {
     stop: start.add(const Duration(hours: 2)),
   );
 
+  test('sovrapposizioni tra canali diversi', () {
+    fakeAsync((async) {
+      final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));
+      final r = Reminders(now: clock.now);
+      final film = at(DateTime.utc(2026, 12, 19, 21)); // 21–23 su Uno
+      final tg = Reminder(
+        channelKey: 'id:due.it',
+        channelName: 'Due',
+        title: 'TG',
+        start: DateTime.utc(2026, 12, 19, 22),
+      ); // senza fine: un'ora
+      final dopo = Reminder(
+        channelKey: 'id:due.it',
+        channelName: 'Due',
+        title: 'Dopo',
+        start: DateTime.utc(2026, 12, 19, 23),
+      );
+      final stesso = at(DateTime.utc(2026, 12, 19, 22), 'Replica');
+      for (final x in [film, tg, dopo, stesso]) {
+        r.add(x);
+      }
+      expect(r.conflictsWith(film).map((x) => x.title), ['TG']);
+      expect(r.conflictsWith(tg).map((x) => x.title), ['Film', 'Replica']);
+      expect(r.conflictsWith(dopo).map((x) => x.title), ['Replica']);
+      r.dispose();
+    });
+  });
+
   test('avviso due minuti prima, poi via; i passati non entrano', () {
     fakeAsync((async) {
       final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));

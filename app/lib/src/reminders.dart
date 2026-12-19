@@ -108,6 +108,19 @@ class Reminders extends ChangeNotifier {
   List<Reminder> get upcoming =>
       _items.values.toList()..sort((a, b) => a.start.compareTo(b.start));
 
+  /// Altri promemoria su canali diversi che si sovrappongono a [r]: non si
+  /// possono guardare entrambi. Senza ora di fine vale un'ora.
+  List<Reminder> conflictsWith(Reminder r) {
+    DateTime end(Reminder x) => x.stop ?? x.start.add(const Duration(hours: 1));
+    return [
+      for (final x in upcoming)
+        if (x.channelKey != r.channelKey &&
+            x.start.isBefore(end(r)) &&
+            r.start.isBefore(end(x)))
+          x,
+    ];
+  }
+
   /// Avvisi da mostrare adesso (scattati e non ancora gestiti).
   List<Reminder> get due => List.unmodifiable(_due);
 

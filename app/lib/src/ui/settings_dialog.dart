@@ -263,9 +263,20 @@ class _SettingsDialog extends StatelessWidget {
                 for (final x in r.upcoming)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.notifications_none),
+                    leading: r.conflictsWith(x).isEmpty
+                        ? const Icon(Icons.notifications_none)
+                        : const Icon(
+                            Icons.warning_amber,
+                            semanticLabel: 'In sovrapposizione',
+                          ),
                     title: Text(x.title.isEmpty ? '(senza titolo)' : x.title),
-                    subtitle: Text('${x.channelName} · ${_when(x.start)}'),
+                    subtitle: Text(
+                      [
+                        '${x.channelName} · ${_when(x.start)}',
+                        for (final c in r.conflictsWith(x))
+                          'Si sovrappone a ${c.title} (${c.channelName})',
+                      ].join('\n'),
+                    ),
                     trailing: IconButton(
                       tooltip: 'Togli il promemoria di ${x.title}',
                       icon: const Icon(Icons.delete_outline),
