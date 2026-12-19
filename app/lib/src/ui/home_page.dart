@@ -8,6 +8,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import '../parental.dart';
 import '../playback.dart';
 import '../settings.dart';
 import 'about.dart';
@@ -15,6 +16,7 @@ import 'guide_page.dart';
 import '../window.dart';
 import 'player_pane.dart';
 import 'playlist_manager.dart';
+import 'parental_dialog.dart';
 import 'profile_menu.dart';
 import 'settings_dialog.dart';
 import 'sources_dialog.dart';
@@ -38,6 +40,7 @@ class HomePage extends StatefulWidget {
     required this.video,
     this.window = const NoWindow(),
     required this.settings,
+    required this.parental,
   });
 
   final LibraryController library;
@@ -45,6 +48,7 @@ class HomePage extends StatefulWidget {
   final WidgetBuilder video;
   final WindowControl window;
   final AppSettings settings;
+  final ParentalControl parental;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -61,9 +65,16 @@ class _HomePageState extends State<HomePage> {
 
   late VoidCallback _unbind;
 
+  ParentalControl get parental => widget.parental;
+
   @override
   void initState() {
     super.initState();
+    // Il controllo parentale va collegato prima delle preferenze: la
+    // ripresa dell'ultimo canale deve già passare dal PIN.
+    _applyParental();
+    parental.addListener(_applyParental);
+    player.gate = _allowed;
     _unbind = widget.settings.bind(lib, player);
   }
 
@@ -71,7 +82,36 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _numberTimer?.cancel();
     _unbind();
+    parental.removeListener(_applyParental);
+    if (player.gate == _allowed) player.gate = null;
     super.dispose();
+  }
+
+  void _applyParental() {
+    lib.setVisibilityFilter(
+      channel: parental.active ? parental.hides : null,
+      group: parental.active ? parental.hidesGroup : null,
+    );
+    // Sblocco scaduto: un canale bloccato non continua in sottofondo.
+    final current = player.channel, library = lib.library;
+    if (current != null &&
+        library != null &&
+        parental.requiresPin(current, library)) {
+      player.stop();
+    }
+  }
+
+  Future<bool> _allowed(ChannelNode channel) async {
+    final library = lib.library;
+    if (library == null || !parental.requiresPin(channel, library)) {
+      return true;
+    }
+    if (!mounted) return false;
+    return askUnlock(
+      context,
+      parental,
+      reason: '"${channel.name}" è bloccato. Scrivi il PIN per guardarlo.',
+    );
   }
 
   void _digit(int d) {
@@ -256,6 +296,7 @@ class _HomePageState extends State<HomePage> {
           library: lib,
           playback: player,
           settings: widget.settings,
+          parental: parental,
         ),
       ),
       const VerticalDivider(width: 1),
@@ -452,10 +493,11 @@ class _GroupPanel extends StatelessWidget {
         trailing: Text('${g.allChannels.length}'),
         onTap: () => library.selectGroup(g.path),
       );
-      if (g.groups.isEmpty) return item;
+      final subs = library.subgroups(g);
+      if (subs.isEmpty) return item;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [item, for (final s in g.groups) tile(s, depth + 1)],
+        children: [item, for (final s in subs) tile(s, depth + 1)],
       );
     }
 
@@ -514,11 +556,18 @@ class _ChannelPanel extends StatelessWidget {
     required this.library,
     required this.playback,
     required this.settings,
+    required this.parental,
   });
 
   final LibraryController library;
   final PlaybackController playback;
   final AppSettings settings;
+  final ParentalControl parental;
+
+  bool _locked(ChannelNode c) {
+    final lib = library.library;
+    return lib != null && parental.requiresPin(c, lib);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -587,7 +636,12 @@ class _ChannelPanel extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: 'Impostazioni',
-                  onPressed: () => showSettingsDialog(context, settings),
+                  onPressed: () => showSettingsDialog(
+                    context,
+                    settings,
+                    parental: parental,
+                    library: library,
+                  ),
                   icon: const Icon(Icons.settings_outlined),
                 ),
                 IconButton(
@@ -689,6 +743,7 @@ class _ChannelPanel extends StatelessWidget {
                   itemBuilder: (context, i) => _ChannelTile(
                     channel: channels[i],
                     library: library,
+                    locked: _locked(channels[i]),
                     selected: channels[i].key == current,
                     onTap: () => playback.play(channels[i]),
                   ),
@@ -703,12 +758,16 @@ class _ChannelTile extends StatelessWidget {
   const _ChannelTile({
     required this.channel,
     required this.library,
+    required this.locked,
     required this.selected,
     required this.onTap,
   });
 
   final ChannelNode channel;
   final LibraryController library;
+
+  /// Chiede il PIN (scritto con un'icona e nel nome letto a voce).
+  final bool locked;
   final bool selected;
   final VoidCallback onTap;
 
@@ -720,8 +779,19 @@ class _ChannelTile extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       leading: ChannelLogo(url: logo, name: channel.name),
-      title: Text(channel.name, overflow: TextOverflow.ellipsis),
-      subtitle: now == null
+      title: Row(
+        children: [
+          if (locked)
+            const Padding(
+              padding: EdgeInsets.only(right: 4),
+              child: Icon(Icons.lock, size: 16, semanticLabel: 'Bloccato'),
+            ),
+          Flexible(child: Text(channel.name, overflow: TextOverflow.ellipsis)),
+        ],
+      ),
+      subtitle: locked
+          ? null
+          : now == null
           ? null
           : Text(now.title, overflow: TextOverflow.ellipsis),
       trailing: Row(

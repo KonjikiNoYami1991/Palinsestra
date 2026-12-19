@@ -4,23 +4,32 @@
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../library_controller.dart';
+import '../parental.dart';
 import '../settings.dart';
 import '../sleep_timer.dart';
+import 'parental_dialog.dart';
 
 /// Impostazioni generali: tema, ordinamento della lista, timer.
-Future<void> showSettingsDialog(BuildContext context, AppSettings settings) =>
-    showDialog<void>(
-      context: context,
-      builder: (context) => ListenableBuilder(
-        listenable: settings,
-        builder: (context, _) => _SettingsDialog(settings),
-      ),
-    );
+Future<void> showSettingsDialog(
+  BuildContext context,
+  AppSettings settings, {
+  ParentalControl? parental,
+  LibraryController? library,
+}) => showDialog<void>(
+  context: context,
+  builder: (context) => ListenableBuilder(
+    listenable: settings,
+    builder: (context, _) => _SettingsDialog(settings, parental, library),
+  ),
+);
 
 class _SettingsDialog extends StatelessWidget {
-  const _SettingsDialog(this.settings);
+  const _SettingsDialog(this.settings, this.parental, this.library);
 
   final AppSettings settings;
+  final ParentalControl? parental;
+  final LibraryController? library;
 
   static const _sorts = {
     ChannelSort.playlist: 'Ordine della playlist',
@@ -109,6 +118,22 @@ class _SettingsDialog extends StatelessWidget {
                   ? SleepAction.closeApp
                   : SleepAction.stopPlayback,
             ),
+            if ((parental, library) case (final p?, final l?)) ...[
+              heading('Controllo parentale'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const Key('settings-parental'),
+                  onPressed: () => showParentalDialog(context, p, l),
+                  icon: Icon(p.enabled ? Icons.lock : Icons.lock_open),
+                  label: Text(
+                    p.enabled
+                        ? 'Controllo parentale (attivo)…'
+                        : 'Controllo parentale (spento)…',
+                  ),
+                ),
+              ),
+            ],
             if (settings.file case final f?)
               Padding(
                 padding: const EdgeInsets.only(top: 16),

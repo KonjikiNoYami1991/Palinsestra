@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import '../parental.dart';
 import '../playback.dart';
 import '../settings.dart';
 import '../window.dart';
@@ -20,8 +21,10 @@ class PalinsestraApp extends StatelessWidget {
     required this.video,
     this.window = const NoWindow(),
     AppSettings? settings,
+    ParentalControl? parental,
     ThemeMode themeMode = ThemeMode.dark,
-  }) : settings = settings ?? AppSettings(themeMode: themeMode);
+  }) : settings = settings ?? AppSettings(themeMode: themeMode),
+       parental = parental ?? ParentalControl();
 
   final LibraryController library;
   final PlaybackController playback;
@@ -35,6 +38,9 @@ class PalinsestraApp extends StatelessWidget {
   /// Preferenze (tema chiaro, scuro come predefinito o del sistema…). Senza,
   /// solo in memoria con il tema [themeMode].
   final AppSettings settings;
+
+  /// Controllo parentale (senza: in memoria e spento).
+  final ParentalControl parental;
 
   @override
   Widget build(BuildContext context) =>
@@ -53,6 +59,7 @@ class PalinsestraApp extends StatelessWidget {
       video: video,
       window: window,
       settings: settings,
+      parental: parental,
     ),
   );
 }
