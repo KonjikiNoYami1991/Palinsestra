@@ -16,6 +16,7 @@ import 'src/media_kit_engine.dart';
 import 'src/playback.dart';
 import 'src/services.dart';
 import 'src/ui/app.dart';
+import 'src/window.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +37,7 @@ Future<void> main() async {
         controller: engine.controller,
         controls: null, // controlli nostri (barra informazioni)
       ),
+      window: const NativeWindow(),
     ),
   );
   unawaited(library.start());

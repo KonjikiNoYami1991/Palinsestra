@@ -32,7 +32,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   di TiviMate, Televizo e Hypnotix.
 - ✅ `app/`: scheletro Flutter 3.50 desktop (gruppi · canali · video libmpv, barra info EPG, failover sicuro,
   playlist e guide `url-tvg` collegate ai pianificatori, credenziali nel portachiavi del sistema,
-  archivi e pianificatori in un isolate separato, preferiti e ordine dei canali), 23 test, build Linux provata. CI `app.yml`.
+  archivi e pianificatori in un isolate separato, preferiti e ordine dei canali, schermo intero nativo), 23 test, build Linux provata. CI `app.yml`.
 - ⏳ `server/`, `sidecar/`: cartelle vuote.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
@@ -78,7 +78,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   Build Linux: `libgtk-3-dev libmpv-dev libsecret-1-dev`; mimalloc arriva da `third_party/` (qui GitHub ne blocca il download).
 
 ## 7. Prossimi passi consigliati (in ordine)
-1. App: schermo intero del sistema, guida EPG a griglia.
+1. App: guida EPG a griglia (poi: provare a mano su Windows/macOS/Linux schermo intero e preferiti).
 2. Poi: editor, registrazioni, Android TV, server (immagine Docker), sidecar WorldLiveTV (vedi `TODO.md`).
 
 ## 8. Mappa dei documenti

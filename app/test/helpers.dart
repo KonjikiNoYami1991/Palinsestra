@@ -9,6 +9,15 @@ import 'package:library_core/library_core.dart';
 import 'package:palinsestra/src/backend.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/services.dart';
+import 'package:palinsestra/src/window.dart';
+
+/// Finestra finta: registra le richieste di schermo intero.
+class FakeWindow implements WindowControl {
+  final fullscreen = <bool>[];
+
+  @override
+  Future<void> setFullscreen(bool on) async => fullscreen.add(on);
+}
 
 /// Motore finto: registra gli indirizzi aperti, gli errori si iniettano.
 class FakeEngine implements PlaybackEngine {
