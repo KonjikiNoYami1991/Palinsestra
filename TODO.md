@@ -108,7 +108,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Mostrare nell'elenco playlist le sorgenti "in attesa di scelta" (oggi si annulla e si toglie)
 - [ ] Unione per sorgente con criteri a scelta (solo `tvg-id`, solo indirizzo, anche gruppi con lo stesso nome):
       oggi l'unione fa tutto insieme
-- [ ] **README: declinazione di responsabilità** (richiesta utente): Palinsestra è solo un lettore, non fornisce
+- [x] **README: declinazione di responsabilità** (richiesta utente): Palinsestra è solo un lettore, non fornisce
       contenuti né playlist, va usato solo con sorgenti legali e chi lo usa risponde di ciò che riproduce.
       Consigliare una revisione legale per un testo con valore legale
 
