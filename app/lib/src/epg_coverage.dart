@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'package:library_core/library_core.dart';
+
+/// Stato della guida per una voce della playlist.
+enum CoverageStatus {
+  /// La guida c'è e copre le prossime ore.
+  covered,
+
+  /// La guida c'è ma finisce presto (va aggiornata).
+  ending,
+
+  /// Il canale è nella guida, ma i programmi sono finiti.
+  expired,
+
+  /// Ha un `tvg-id` che nessuna guida conosce.
+  unknownId,
+
+  /// Senza `tvg-id` (né abbinamento a mano).
+  noId;
+
+  bool get hasGuide => this == covered || this == ending;
+}
+
+/// Canale della guida proposto per una voce (abbinamento per nome).
+class EpgSuggestion {
+  const EpgSuggestion(this.id, this.name, {required this.hasData});
+
+  final String id;
+  final String name;
+
+  /// Ha programmi da adesso in poi.
+  final bool hasData;
+}
+
+/// Una voce della playlist con il suo stato nella guida.
+class CoverageItem {
+  const CoverageItem({
+    required this.key,
+    required this.title,
+    required this.group,
+    required this.epgId,
+    required this.linked,
+    required this.status,
+    this.until,
+    this.suggestions = const [],
+  });
+
+  final VariantKey key;
+  final String title;
+  final String? group;
+
+  /// Id usato per la guida (`tvg-id` o abbinamento a mano), minuscolo.
+  final String? epgId;
+  final bool linked;
+  final CoverageStatus status;
+
+  /// Fine dell'ultimo programma in guida.
+  final DateTime? until;
+  final List<EpgSuggestion> suggestions;
+
+  /// Un solo canale della guida con lo stesso nome e con programmi:
+  /// abbinamento proposto anche in blocco ("abbina i suggerimenti sicuri").
+  EpgSuggestion? get sureSuggestion =>
+      suggestions.length == 1 && suggestions.single.hasData
+      ? suggestions.single
+      : null;
+}
+
+/// Copertura EPG di una playlist.
+class EpgCoverage {
+  const EpgCoverage(this.items, {required this.guideChannels});
+
+  final List<CoverageItem> items;
+
+  /// Canali presenti nelle guide caricate (0 = nessuna guida).
+  final int guideChannels;
+
+  int count(CoverageStatus s) => items.where((i) => i.status == s).length;
+
+  /// Quota di voci con la guida (0–1).
+  double get ratio => items.isEmpty
+      ? 0
+      : items.where((i) => i.status.hasGuide).length / items.length;
+
+  Iterable<CoverageItem> get sure =>
+      items.where((i) => !i.status.hasGuide && i.sureSuggestion != null);
+}
+
+/// Canale della guida, in forma leggera: id e nomi.
+typedef GuideChannel = ({String id, List<String> names});
+
+/// Chiave per l'abbinamento per nome: chiave del nome senza spazi né
+/// segni (`Rai 1 HD` → `rai1`, `rai1.it` → `rai1`), senza maiuscole.
+String guideNameKey(String s, NameNormalizer n) => n
+    .channelKey(s)
+    .toLowerCase()
+    .replaceAll(RegExp(r'[^\p{L}\p{N}+]', unicode: true), '');
+
+/// Calcola la copertura delle voci [variants] di una playlist.
+///
+/// [guideEnds]: fine della guida per id (minuscolo), vedi `EpgStore.guideEnds`.
+/// Una guida che finisce entro [soon] da [now] è "in scadenza".
+EpgCoverage computeEpgCoverage({
+  required Iterable<ChannelVariant> variants,
+  required Map<String, DateTime> guideEnds,
+  required List<GuideChannel> guideChannels,
+  required DateTime now,
+  NameNormalizer normalizer = const NameNormalizer(),
+  Duration soon = const Duration(hours: 12),
+}) {
+  final byName = <String, Map<String, String>>{};
+  final known = <String>{};
+  for (final c in guideChannels) {
+    final id = c.id.toLowerCase();
+    known.add(id);
+    final label = c.names.firstOrNull ?? c.id;
+    final dot = c.id.indexOf('.');
+    for (final n in [...c.names, dot > 0 ? c.id.substring(0, dot) : c.id]) {
+      final k = guideNameKey(n, normalizer);
+      if (k.isEmpty) continue;
+      byName.putIfAbsent(k, () => {})[id] = label;
+    }
+  }
+  bool live(String id) => guideEnds[id]?.isAfter(now) ?? false;
+
+  List<EpgSuggestion> suggest(String title, String? exclude) {
+    final hits = byName[guideNameKey(title, normalizer)];
+    if (hits == null) return const [];
+    final list = [
+      for (final MapEntry(key: id, value: name) in hits.entries)
+        if (id != exclude) EpgSuggestion(id, name, hasData: live(id)),
+    ]..sort((a, b) => (b.hasData ? 1 : 0) - (a.hasData ? 1 : 0));
+    return list.take(3).toList();
+  }
+
+  final items = <CoverageItem>[];
+  for (final v in variants) {
+    final id = v.epgId;
+    final until = id == null ? null : guideEnds[id];
+    final status = switch (id) {
+      null => CoverageStatus.noId,
+      _ when until == null =>
+        known.contains(id) ? CoverageStatus.expired : CoverageStatus.unknownId,
+      _ when !until.isAfter(now) => CoverageStatus.expired,
+      _ when until.isBefore(now.add(soon)) => CoverageStatus.ending,
+      _ => CoverageStatus.covered,
+    };
+    items.add(
+      CoverageItem(
+        key: v.key,
+        title: v.title,
+        group: v.entry.group,
+        epgId: id,
+        linked: v.epgLinked,
+        status: status,
+        until: until,
+        suggestions: status.hasGuide ? const [] : suggest(v.title, id),
+      ),
+    );
+  }
+  return EpgCoverage(items, guideChannels: known.length);
+}

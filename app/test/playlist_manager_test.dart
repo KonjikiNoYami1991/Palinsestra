@@ -85,6 +85,11 @@ void main() {
       findsOneWidget,
     );
 
+    // Copertura EPG: qui nessuna guida caricata.
+    await openTab('Guida');
+    expect(find.text('Nessuna guida EPG caricata'), findsOneWidget);
+    expect(find.textContaining('canali ha la guida'), findsOneWidget);
+
     // ... e la versione precedente è in cronologia.
     await openTab('Cronologia');
     expect(find.text('Prima di: Regole automatiche'), findsOneWidget);

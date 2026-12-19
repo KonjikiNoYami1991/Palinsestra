@@ -161,6 +161,19 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       gruppi senza sottogruppi e nelle liste di preferiti, pulsante "Ordine della playlist" per tornare all'originale
 - [ ] Ordine personalizzato dei **gruppi** (archivio e interfaccia) e dei canali in gruppi con sottogruppi
 - [ ] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
+- [ ] **Ordinamento LCN** (numerazione logica dei canali) **per tutti i paesi del mondo** (richiesta utente),
+      solo se scelto dall'utente (il default resta l'ordine della playlist). Tabelle LCN per paese come **file di
+      dati aggiornabili** (non nel codice), con fonte e data indicate; abbinamento canale ↔ LCN tramite `tvg-id`,
+      poi nome normalizzato senza maiuscole, poi abbinamento a mano; `tvg-chno` della playlist come alternativa.
+      Paese scelto dall'utente o proposto dal prefisso del gruppo/`tvg-id` (es. `.it`, `IT:`).
+      Da verificare (incerto): fonti affidabili e licenze d'uso delle tabelle (es. elenchi ufficiali delle
+      autorità nazionali, dati DVB-SI/NIT, liste comunitarie); per molti paesi l'LCN cambia per regione o
+      piattaforma (digitale terrestre, satellite, cavo): serve anche la scelta della piattaforma/regione
+- [ ] **Priorità per le liste miste** (richiesta utente): con canali di paesi o sorgenti diversi nella stessa
+      lista, regole chiare e modificabili su chi vince: ordine dei paesi (es. prima Italia, poi Svizzera),
+      numeri in conflitto (stesso LCN in due paesi → secondo paese spostato in un blocco a parte, es. +1000 o
+      dopo l'ultimo numero), canali senza LCN in fondo nel loro ordine originale, priorità della sorgente come
+      spareggio. Tutto reversibile e mostrato in anteprima prima di applicarlo
 
 ## Preferiti
 - [x] Preferiti per canale (il nodo, non la singola variante): sopravvivono agli aggiornamenti delle playlist
@@ -268,6 +281,20 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       programma in corso (titolo, orario, barra di avanzamento), programma successivo, qualità/audio/sottotitoli
 - [ ] La barra sparisce da sola dopo pochi secondi (tempo configurabile); tasto Info per richiamarla ed espanderla
 - [ ] Anteprima del canale selezionato nella lista prima di confermare lo zapping (opzionale)
+
+## Registrazioni automatiche dalla guida (equivalente dell'AutoTimer di enigma2, richiesta utente)
+Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
+- [ ] Regole di registrazione automatica: cercano nella guida EPG per titolo (esatto, contiene, inizia con,
+      espressione regolare), parole nella descrizione, canali o gruppi, giorni della settimana e fasce orarie
+- [ ] Ogni aggiornamento della guida riapplica le regole e programma le registrazioni (anche sul server, 24/7)
+- [ ] Niente doppioni: salta episodi già registrati o programmati (titolo + sottotitolo/episodio/descrizione,
+      a scelta), anche se trasmessi su un altro canale o in replica
+- [ ] Margini prima/dopo, cartella e nome del file per regola, limite di registrazioni da tenere
+- [ ] Conflitti con le altre registrazioni (sintonizzatori/connessioni massime del provider): avviso e scelta
+- [ ] Anteprima "cosa registrerebbe questa regola" prima di salvarla; elenco delle registrazioni create da
+      ogni regola; ricerca di prova sulla guida attuale
+- [ ] Insensibile alle maiuscole (vedi "Maiuscole indifferenti"); regole esportabili come le regole delle playlist
+- [ ] Interfaccia anche su telefono e TV (telecomando), come il gestore delle playlist
 
 ## Registrazioni: pannello dettagliato (desktop)
 - [ ] Nella scheda Registrazioni, **elenco dettagliato delle registrazioni in corso**: canale, programma corrente
