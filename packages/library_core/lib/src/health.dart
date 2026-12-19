@@ -148,14 +148,15 @@ final class StreamProbe {
     }
     final text = latin1.decode(head, allowInvalid: true).trimLeft();
     final type = res.headers.contentType?.mimeType.toLowerCase() ?? '';
-    if (text.startsWith('#EXTM3U')) {
+    // Etichette HLS confrontate senza maiuscole: alcuni server le storpiano.
+    bool tag(String l, String t) =>
+        l.length >= t.length && l.substring(0, t.length).toUpperCase() == t;
+    if (tag(text, '#EXTM3U')) {
       final lines = const LineSplitter().convert(text);
-      if (lines.any((l) => l.startsWith('#EXTINF'))) {
+      if (lines.any((l) => tag(l, '#EXTINF'))) {
         return _alive(code, latency, hls: true);
       }
-      final variant = lines.indexWhere(
-        (l) => l.startsWith('#EXT-X-STREAM-INF'),
-      );
+      final variant = lines.indexWhere((l) => tag(l, '#EXT-X-STREAM-INF'));
       if (variant >= 0 && depth == 0) {
         final next = lines
             .skip(variant + 1)

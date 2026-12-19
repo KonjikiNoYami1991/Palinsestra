@@ -1048,14 +1048,14 @@ final class _BackendWorker {
     final known = {for (final f in epg.feeds()) f.name: f};
     // Una figlia ripete le guide delle madri: la stessa guida non si
     // scarica due volte.
+    // Indirizzi confrontati con schema e host senza maiuscole.
     final locations = <String, String>{
-      for (final f in known.values) f.location: f.name,
+      for (final f in known.values) streamUrlKey(f.location) ?? '': f.name,
     };
     var added = false;
     for (final p in playlists) {
-      final header = p.document.headerAttributes;
-      final raw = header['url-tvg'] ?? header['x-tvg-url'];
-      if (raw == null || raw.trim().isEmpty) continue;
+      final raw = declaredEpgUrls(p.document.headerAttributes);
+      if (raw == null) continue;
       // Alcune playlist ne elencano più di una, separate da virgole.
       final urls = raw
           .split(',')
@@ -1073,8 +1073,8 @@ final class _BackendWorker {
             c,
           );
         }
-        if (locations[extracted.template] case final other?
-            when other != name) {
+        final location = streamUrlKey(extracted.template) ?? '';
+        if (locations[location] case final other? when other != name) {
           continue;
         }
         final feed = EpgFeed(
@@ -1082,7 +1082,7 @@ final class _BackendWorker {
           kind: EpgFeedKind.url,
           location: extracted.template,
         );
-        locations[feed.location] = name;
+        locations[location] = name;
         if (known[name] != feed) {
           epg.saveFeed(feed);
           added = true;
@@ -1091,6 +1091,22 @@ final class _BackendWorker {
     }
     if (added) await services.epgScheduler.refresh();
   }
+}
+
+/// Guide dichiarate nell'intestazione di una playlist: `url-tvg`, oppure
+/// `x-tvg-url` se manca; i nomi degli attributi si confrontano senza
+/// maiuscole (`URL-TVG` vale come `url-tvg`). `null` se non ce ne sono.
+String? declaredEpgUrls(Map<String, String> header) {
+  String? find(String name) {
+    for (final e in header.entries) {
+      if (e.key.toLowerCase() == name && e.value.trim().isNotEmpty) {
+        return e.value;
+      }
+    }
+    return null;
+  }
+
+  return find('url-tvg') ?? find('x-tvg-url');
 }
 
 /// Indirizzo http(s)?

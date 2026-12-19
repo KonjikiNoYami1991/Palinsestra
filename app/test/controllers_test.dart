@@ -12,6 +12,20 @@ import 'package:palinsestra/src/services.dart';
 import 'helpers.dart';
 
 void main() {
+  test('guide dichiarate: nomi degli attributi senza maiuscole', () {
+    expect(declaredEpgUrls({'URL-TVG': 'http://a'}), 'http://a');
+    expect(declaredEpgUrls({'X-Tvg-Url': 'http://b'}), 'http://b');
+    expect(
+      declaredEpgUrls({'x-tvg-url': 'http://b', 'Url-Tvg': 'http://a'}),
+      'http://a',
+    );
+    expect(
+      declaredEpgUrls({'url-tvg': ' ', 'x-tvg-url': 'http://b'}),
+      'http://b',
+    );
+    expect(declaredEpgUrls({'catchup': 'x'}), isNull);
+  });
+
   group('LibraryController', () {
     test(
       'aggiunta di un file, albero, ricerca, guida EPG dichiarata',
@@ -39,6 +53,8 @@ void main() {
         expect(c.visibleChannels, hasLength(2));
         c.selectGroup(const []);
         c.search('due');
+        expect(c.visibleChannels.single.name, 'Due');
+        c.search('DUE');
         expect(c.visibleChannels.single.name, 'Due');
 
         // url-tvg della playlist → sorgente EPG con segnaposto, credenziali a parte.

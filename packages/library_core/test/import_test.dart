@@ -81,6 +81,7 @@ void main() {
       ).build([a, b]);
       expect(lib.group(['a', 'Cinema']), isNull);
       expect(lib.group(['b', 'Cinema'])!.channels.single.name, 'Film 1');
+      expect(lib.group(['B', 'cinema']), isNotNull);
     });
 
     test('gruppi nuovi: inclusi o esclusi secondo la scelta', () {
