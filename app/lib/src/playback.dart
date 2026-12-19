@@ -34,6 +34,9 @@ abstract interface class PlaybackEngine {
   /// Volume livellato: niente sbalzi tra pubblicità e programmi.
   Future<void> setVolumeNormalization(bool enabled);
 
+  /// Fotogramma attuale in PNG (`null` se non c'è video).
+  Future<Uint8List?> screenshot();
+
   /// Tracce audio e sottotitoli del flusso attuale.
   Future<List<MediaTrack>> tracks();
 

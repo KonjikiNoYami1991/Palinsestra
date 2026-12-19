@@ -13,6 +13,7 @@ import '../playback.dart';
 import '../sleep_timer.dart';
 import '../stream_stats.dart';
 import 'home_page.dart' show ChannelLogo;
+import 'screenshot.dart';
 import 'tracks_dialog.dart';
 
 /// Video con barra informazioni (canale, variante, programma in onda e
@@ -200,20 +201,38 @@ class _PlayerPaneState extends State<PlayerPane> {
                 right: 4,
                 // Fondo scuro: il pulsante resta leggibile su qualsiasi video.
                 child: _overlay(
-                  IconButton(
-                    tooltip: widget.fullscreen
-                        ? 'Esci dallo schermo intero (Esc)'
-                        : 'Schermo intero (F)',
-                    color: Colors.white,
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black54,
-                    ),
-                    onPressed: widget.onToggleFullscreen,
-                    icon: Icon(
-                      widget.fullscreen
-                          ? Icons.fullscreen_exit
-                          : Icons.fullscreen,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (p.channel != null) ...[
+                        IconButton(
+                          key: const Key('player-screenshot'),
+                          tooltip: 'Salva il fotogramma (S)',
+                          color: Colors.white,
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.black54,
+                          ),
+                          onPressed: () => takeScreenshot(context, p),
+                          icon: const Icon(Icons.photo_camera_outlined),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      IconButton(
+                        tooltip: widget.fullscreen
+                            ? 'Esci dallo schermo intero (Esc)'
+                            : 'Schermo intero (F)',
+                        color: Colors.white,
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.black54,
+                        ),
+                        onPressed: widget.onToggleFullscreen,
+                        icon: Icon(
+                          widget.fullscreen
+                              ? Icons.fullscreen_exit
+                              : Icons.fullscreen,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
