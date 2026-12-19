@@ -394,7 +394,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       (qualità ridotta automatica nei riquadri piccoli). Fatto: avviso nel menù delle disposizioni ed errori
       scritti nel riquadro; mancano il conteggio dei decoder e la qualità ridotta
 - [x] Failover sicuro valido anche per ogni riquadro (ogni riquadro ha il suo player con nuovi tentativi)
-- [ ] Configurazioni di multiview salvabili
+- [x] Configurazione del multiview ricordata (disposizione e canali dei riquadri, in `settings.json`)
 
 ## Promemoria dei programmi
 - [~] Promemoria dalla guida EPG su un programma (anche ricorrente per titolo). Fatto il singolo programma

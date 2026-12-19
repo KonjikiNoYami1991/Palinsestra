@@ -117,6 +117,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Multiview'), findsNothing);
     expect(engine.opened.last, tiles[1].opened.last);
+
+    // Configurazione ricordata: alla riapertura tornano gli stessi canali.
+    tiles.clear();
+    await tester.tap(find.byKey(const Key('open-multiview')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tiles[1].opened.single, engine.opened.last);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(tester.takeException(), isNull);
   });
 }

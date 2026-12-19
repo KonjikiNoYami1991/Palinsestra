@@ -31,13 +31,16 @@ class AppSettings extends ChangeNotifier {
     this._deinterlace = false,
     this._infoBarSeconds = 5,
     this._wheelZaps = false,
+    this._multiviewLayout,
+    List<String?> multiviewChannels = const [],
     this._stillWatchingHours = 0,
     List<String> recentSearches = const [],
     Map<AppAction, List<LogicalKeyboardKey>> keyBindings = const {},
     this._volumeNormalization = false,
     this._subtitleLanguage,
     this.file,
-  }) : _recentSearches = List.of(recentSearches),
+  }) : _multiviewChannels = List.of(multiviewChannels),
+       _recentSearches = List.of(recentSearches),
        _keys = {
          for (final MapEntry(:key, :value) in keyBindings.entries)
            key: List.of(value),
@@ -75,6 +78,16 @@ class AppSettings extends ChangeNotifier {
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
       wheelZaps: data['wheelZaps'] == true,
+      multiviewLayout: switch (data['multiviewLayout']) {
+        final String v => v,
+        _ => null,
+      },
+      multiviewChannels: switch (data['multiviewChannels']) {
+        final List<Object?> l => [
+          for (final k in l.take(4)) k is String ? k : null,
+        ],
+        _ => const [],
+      },
       keyBindings: switch (data['keyBindings']) {
         final Map<String, Object?> m => {
           for (final MapEntry(:key, :value) in m.entries)
@@ -132,6 +145,8 @@ class AppSettings extends ChangeNotifier {
   bool _deinterlace;
   int _infoBarSeconds;
   bool _wheelZaps;
+  String? _multiviewLayout;
+  final List<String?> _multiviewChannels;
   int _stillWatchingHours;
   final List<String> _recentSearches;
 
@@ -170,6 +185,18 @@ class AppSettings extends ChangeNotifier {
   bool get hardwareDecoding => _hardwareDecoding;
   set hardwareDecoding(bool v) =>
       _set(() => _hardwareDecoding = v, _hardwareDecoding != v);
+
+  /// Ultima disposizione del multiview (nome) e canali dei riquadri
+  /// (`ChannelKey.value`, `null` per un riquadro vuoto).
+  String? get multiviewLayout => _multiviewLayout;
+  List<String?> get multiviewChannels => List.unmodifiable(_multiviewChannels);
+
+  void saveMultiview(String layout, List<String?> channels) => _set(() {
+    _multiviewLayout = layout;
+    _multiviewChannels
+      ..clear()
+      ..addAll(channels);
+  }, true);
 
   /// Rotella del mouse sul video: cambia canale invece del volume.
   bool get wheelZaps => _wheelZaps;
@@ -306,6 +333,8 @@ class AppSettings extends ChangeNotifier {
     'deinterlace': _deinterlace,
     'infoBarSeconds': _infoBarSeconds,
     'wheelZaps': _wheelZaps,
+    'multiviewLayout': ?_multiviewLayout,
+    if (_multiviewChannels.isNotEmpty) 'multiviewChannels': _multiviewChannels,
     'stillWatchingHours': _stillWatchingHours,
     if (_recentSearches.isNotEmpty) 'recentSearches': _recentSearches,
     if (_keys.isNotEmpty)
