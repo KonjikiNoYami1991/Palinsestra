@@ -65,7 +65,7 @@ final class LibraryStore {
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 5;
+  static const schemaVersion = 6;
 
   final Database _db;
 
@@ -83,6 +83,7 @@ final class LibraryStore {
       if (version < 3) _migrateToV3();
       if (version < 4) _migrateToV4();
       if (version < 5) _migrateToV5();
+      if (version < 6) _migrateToV6();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -232,6 +233,19 @@ final class LibraryStore {
         ''');
   }
 
+  /// v6: abbinamenti a mano tra voci e canali della guida EPG.
+  void _migrateToV6() {
+    _db.execute('''
+        CREATE TABLE epg_link(
+          source_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          ordinal INTEGER NOT NULL,
+          epg_id TEXT NOT NULL,
+          PRIMARY KEY (source_id, title, ordinal)
+        );
+        ''');
+  }
+
   // ---------------------------------------------------------------- sorgenti
 
   /// Aggiunge o aggiorna una sorgente; una nuova va in fondo all'elenco.
@@ -358,6 +372,7 @@ final class LibraryStore {
       'source_snapshot',
       'source_change',
       'choice_history',
+      'epg_link',
     ]) {
       _db.execute('DELETE FROM $t WHERE source_id = ?', [id]);
     }
@@ -394,6 +409,7 @@ final class LibraryStore {
       sourceFilters: _loadFilters(),
       mergedSources: mergedSources,
       sourceRules: _loadSourceRules(),
+      epgLinks: epgLinks(),
     );
   }
 
@@ -604,12 +620,56 @@ final class LibraryStore {
     ]);
   }
 
+  // ------------------------------------------------- abbinamenti alla guida
+
+  /// Abbinamenti a mano voce → canale della guida (di una sola sorgente
+  /// con [sourceId]).
+  Map<VariantKey, String> epgLinks({String? sourceId}) => {
+    for (final r in _db.select(
+      sourceId == null
+          ? 'SELECT * FROM epg_link'
+          : 'SELECT * FROM epg_link WHERE source_id = ?',
+      [?sourceId],
+    ))
+      _vk(r): r['epg_id'] as String,
+  };
+
+  /// Abbina (id) o scollega (`null`) voci alla guida; lo stato precedente
+  /// di ogni sorgente toccata va nella cronologia delle scelte.
+  void setEpgLinks(
+    Map<VariantKey, String?> links, {
+    String label = 'Abbinamenti alla guida',
+  }) => _transaction(() {
+    for (final id in {for (final k in links.keys) k.sourceId}) {
+      _recordChoices(id, label);
+    }
+    _writeEpgLinks(links);
+  });
+
+  void _writeEpgLinks(Map<VariantKey, String?> links) {
+    for (final MapEntry(key: k, value: id) in links.entries) {
+      if (id == null || id.trim().isEmpty) {
+        _db.execute(
+          'DELETE FROM epg_link WHERE source_id = ? AND title = ? '
+          'AND ordinal = ?',
+          _vkArgs(k),
+        );
+      } else {
+        _db.execute('INSERT OR REPLACE INTO epg_link VALUES (?, ?, ?, ?)', [
+          ..._vkArgs(k),
+          id.trim(),
+        ]);
+      }
+    }
+  }
+
   // ------------------------------------------------ cronologia delle scelte
 
   /// Scelte attuali della sorgente [sourceId] (filtro e regole).
   SourceChoices choices(String sourceId) => SourceChoices(
     filter: sourceFilter(sourceId),
     rules: sourceRules(sourceId),
+    epgLinks: epgLinks(sourceId: sourceId),
   );
 
   /// Sostituisce tutte le scelte (ripristino o importazione); lo stato
@@ -622,6 +682,11 @@ final class LibraryStore {
     _recordChoices(sourceId, label);
     _writeFilter(sourceId, choices.filter);
     _writeRules(sourceId, choices.rules);
+    _db.execute('DELETE FROM epg_link WHERE source_id = ?', [sourceId]);
+    _writeEpgLinks({
+      for (final MapEntry(:key, :value) in choices.epgLinks.entries)
+        if (key.sourceId == sourceId) key: value,
+    });
   });
 
   /// Versioni salvate delle scelte, dalla più recente.

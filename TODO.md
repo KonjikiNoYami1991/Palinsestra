@@ -23,6 +23,9 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Identità visiva propria: logo, palette, tipografia e animazioni di Palinsestra
 
 ## Infrastruttura
+- [ ] **Regola fissa**: aggiornare il README man mano, sia `README.md` (ita) sia `README.en.md` (eng), a ogni
+      funzione completata (richiesta utente). Recupero in corso: stato dell'app, gestore delle playlist
+      (Fasi 1 e 2), copertura EPG
 - [x] Repo, README (italiano e inglese), licenza GPL-3.0-or-later
 - [x] `tools/bootstrap.sh` (Dart SDK + dipendenze) e `tools/check.sh` (format + analyze + test a output minimo)
 - [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` su push/PR, solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire

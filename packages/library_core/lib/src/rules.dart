@@ -19,6 +19,7 @@ class LibraryRules {
     this.sourceFilters = const {},
     this.mergedSources = const [],
     this.sourceRules = const {},
+    this.epgLinks = const {},
   });
 
   /// Separatori che creano la gerarchia dei gruppi.
@@ -52,6 +53,10 @@ class LibraryRules {
   /// Regole automatiche per sorgente (nascondi, rinomina, sposta),
   /// applicate dopo il filtro d'importazione, in ordine.
   final Map<String, List<SourceRule>> sourceRules;
+
+  /// Abbinamenti scelti dall'utente tra voci e canali della guida EPG
+  /// (solo guida, mai failover).
+  final Map<VariantKey, String> epgLinks;
 
   /// Id dell'unità a cui appartiene la sorgente: `m<n>` se unita ad altre,
   /// altrimenti il suo stesso id.

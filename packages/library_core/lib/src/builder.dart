@@ -93,6 +93,7 @@ class LibraryBuilder {
           order: order++,
           nameKey: norm.channelKey(title),
           excludedFromFailover: rules.excludedFromFailover.contains(key),
+          epgIdOverride: rules.epgLinks[key],
         );
         var g = top;
         for (final seg in splitGroupPathFor(group)) {
