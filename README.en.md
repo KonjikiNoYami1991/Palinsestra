@@ -32,6 +32,8 @@ recordings and an optional homelab server.
     clear results and the option to hide channels that have been failing for a while
   - **adaptive refresh**: playlists that change often are checked more often, quiet ones less often, always
     within safe limits and following the server's caching hints
+  - **statistics** for each playlist: groups, quality stated in the names, live/movies/series/radio, how many
+    channels have a guide id, logo and catch-up, and how much is left in your library after your choices
 - True fullscreen and a libmpv-based player
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*
