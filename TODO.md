@@ -382,10 +382,14 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Failover sicuro valido anche per ogni riquadro; configurazioni di multiview salvabili
 
 ## Promemoria dei programmi
-- [ ] Promemoria dalla guida EPG su un programma (anche ricorrente per titolo)
-- [ ] Notifica discreta prima dell'inizio (anticipo configurabile) con azioni: "Guarda", "Registra", "Ignora"
+- [~] Promemoria dalla guida EPG su un programma (anche ricorrente per titolo). Fatto il singolo programma
+      (pulsante "Promemoria" nei dettagli della guida, `app/lib/src/reminders.dart`, `reminders.json`); manca il ricorrente
+- [~] Notifica discreta prima dell'inizio (anticipo configurabile) con azioni: "Guarda", "Registra", "Ignora".
+      Fatto: avviso in basso 2 minuti prima, letto dagli screen reader, con "Guarda" e "Ignora"; mancano anticipo
+      configurabile, "Registra" (dopo le registrazioni) e notifiche di sistema ad app chiusa
 - [ ] Opzione di passaggio automatico al canale all'inizio del programma (solo se scelto dall'utente)
-- [ ] Elenco promemoria gestibile; conflitti con registrazioni e altri promemoria segnalati
+- [~] Elenco promemoria gestibile; conflitti con registrazioni e altri promemoria segnalati. Fatto l'elenco in
+      Impostazioni con "togli"; mancano i conflitti
 - [ ] Promemoria aggiornati se l'EPG sposta l'orario del programma
 
 ## Guida con anteprima e barra info (ispirazione: OpenATV/enigma2)

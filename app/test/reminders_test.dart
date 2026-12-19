@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/reminders.dart';
+import 'package:palinsestra/src/ui/app.dart';
+
+import 'helpers.dart';
+
+void main() {
+  Reminder at(DateTime start, [String title = 'Film']) => Reminder(
+    channelKey: 'id:uno.it',
+    channelName: 'Uno',
+    title: title,
+    start: start,
+    stop: start.add(const Duration(hours: 2)),
+  );
+
+  test('avviso due minuti prima, poi via; i passati non entrano', () {
+    fakeAsync((async) {
+      final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));
+      final r = Reminders(now: clock.now);
+      final start = DateTime.utc(2026, 12, 19, 21);
+      expect(r.add(at(DateTime.utc(2026, 12, 19, 19))), isFalse);
+      expect(r.add(at(start)), isTrue);
+      expect(r.has('id:uno.it', start), isTrue);
+      expect(r.due, isEmpty);
+
+      async.elapse(const Duration(minutes: 57, seconds: 59));
+      expect(r.due, isEmpty);
+      async.elapse(const Duration(seconds: 2));
+      expect(r.due.single.title, 'Film');
+
+      r.dismiss(r.due.single);
+      expect(r.due, isEmpty);
+      expect(r.upcoming, isEmpty);
+      r.dispose();
+    });
+  });
+
+  test('salvati su file e riletti; i vecchi si tolgono', () async {
+    final dir = Directory.systemTemp.createTempSync('reminders');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/reminders.json');
+    final r = Reminders(file: file);
+    final start = DateTime.now().toUtc().add(const Duration(days: 1));
+    r.add(at(start, 'Domani'));
+    await r.flush();
+    expect(file.readAsStringSync(), isNot(contains('http')));
+    final again = await Reminders.load(file);
+    expect(again.upcoming.single.title, 'Domani');
+    expect(again.upcoming.single.start, start);
+    r.dispose();
+    again.dispose();
+
+    file.writeAsStringSync(
+      '[{"channelKey":"k","start":"2020-01-01T00:00:00Z"}, 5, {"x":1}]',
+    );
+    final old = await Reminders.load(file);
+    expect(old.upcoming, isEmpty);
+    old.dispose();
+  });
+
+  testWidgets('avviso sullo schermo: Guarda porta al canale', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final t = (await tester.runAsync(testBackend))!;
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+    });
+    final lib = LibraryController(t.backend);
+    await tester.runAsync(
+      () => lib.addSource(name: 'P', location: t.playlistFile.path),
+    );
+    final due = lib.visibleChannels.firstWhere((c) => c.name == 'Due');
+    final reminders = Reminders();
+    addTearDown(reminders.dispose);
+    final engine = FakeEngine();
+    await tester.pumpWidget(
+      PalinsestraApp(
+        library: lib,
+        playback: PlaybackController(engine),
+        video: (_) => const SizedBox(),
+        reminders: reminders,
+      ),
+    );
+    expect(find.byKey(const Key('reminder-banner')), findsNothing);
+    reminders.add(
+      Reminder(
+        channelKey: due.key.value,
+        channelName: 'Due',
+        title: 'Notiziario',
+        start: DateTime.now().toUtc().add(const Duration(minutes: 1)),
+      ),
+    );
+    await tester.pump();
+    expect(find.textContaining('Notiziario'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('reminder-watch')));
+    await tester.pump();
+    expect(engine.opened.last, 'http://flussi.example/due');
+    expect(find.byKey(const Key('reminder-banner')), findsNothing);
+    expect(reminders.upcoming, isEmpty);
+  });
+}

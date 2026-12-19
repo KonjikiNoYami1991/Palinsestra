@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import '../playback.dart';
+import '../reminders.dart';
 import 'home_page.dart' show ChannelLogo;
 
 /// Apre la guida a griglia sui canali della vista attuale (gruppo, lista
@@ -20,9 +21,11 @@ Future<void> showGuide(
   BuildContext context, {
   required LibraryController library,
   required PlaybackController playback,
+  Reminders? reminders,
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (_) => GuidePage(library: library, playback: playback),
+    builder: (_) =>
+        GuidePage(library: library, playback: playback, reminders: reminders),
   ),
 );
 
@@ -37,11 +40,15 @@ class GuidePage extends StatefulWidget {
     super.key,
     required this.library,
     required this.playback,
+    this.reminders,
     this.clock = DateTime.now,
   });
 
   final LibraryController library;
   final PlaybackController playback;
+
+  /// Promemoria dei programmi (senza: niente pulsante "Promemoria").
+  final Reminders? reminders;
   final DateTime Function() clock;
 
   /// Scala del tempo: pixel per minuto.
@@ -329,6 +336,30 @@ class _GuidePageState extends State<GuidePage> {
               onPressed: () => Navigator.pop(context, false),
               child: const Text('Chiudi'),
             ),
+            if (widget.reminders case final r? when p.start.isAfter(now))
+              ListenableBuilder(
+                listenable: r,
+                builder: (context, _) {
+                  final on = r.has(channel.key.value, p.start);
+                  final reminder = Reminder(
+                    channelKey: channel.key.value,
+                    channelName: channel.name,
+                    title: p.title,
+                    start: p.start,
+                    stop: p.stop,
+                  );
+                  return OutlinedButton.icon(
+                    key: const Key('guide-reminder'),
+                    onPressed: () => on ? r.remove(reminder) : r.add(reminder),
+                    icon: Icon(
+                      on
+                          ? Icons.notifications_active
+                          : Icons.notifications_none,
+                    ),
+                    label: Text(on ? 'Togli promemoria' : 'Promemoria'),
+                  );
+                },
+              ),
             FilledButton.icon(
               onPressed: () => Navigator.pop(context, true),
               icon: const Icon(Icons.play_arrow),

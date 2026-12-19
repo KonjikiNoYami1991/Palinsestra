@@ -58,6 +58,7 @@ registrazioni e un server facoltativo per l'homelab.
   (attesa crescente, oppure "Riprova ora"), mai zapping automatico
 - **Controllo parentale**: PIN (salvato solo come impronta), canali e gruppi bloccati, gruppi per adulti nascosti,
   sblocco a tempo che poi si richiude da solo
+- **Promemoria** dalla guida: avviso discreto due minuti prima con "Guarda" e "Ignora"
 - **Impostazioni** con tema scuro, chiaro o del sistema, ripresa dell'ultimo canale all'avvio, ordinamento della
   lista e timer ricordati tra un avvio e l'altro
 - **Timer di spegnimento**: 15/30/60/90 minuti, a scelta o "a fine programma" dalla guida; avviso nell'ultimo

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import '../parental.dart';
 import '../playback.dart';
+import '../reminders.dart';
 import '../settings.dart';
 import '../window.dart';
 import 'focus_ring.dart';
@@ -22,9 +23,11 @@ class PalinsestraApp extends StatelessWidget {
     this.window = const NoWindow(),
     AppSettings? settings,
     ParentalControl? parental,
+    Reminders? reminders,
     ThemeMode themeMode = ThemeMode.dark,
   }) : settings = settings ?? AppSettings(themeMode: themeMode),
-       parental = parental ?? ParentalControl();
+       parental = parental ?? ParentalControl(),
+       reminders = reminders ?? Reminders();
 
   final LibraryController library;
   final PlaybackController playback;
@@ -41,6 +44,9 @@ class PalinsestraApp extends StatelessWidget {
 
   /// Controllo parentale (senza: in memoria e spento).
   final ParentalControl parental;
+
+  /// Promemoria dei programmi (senza: in memoria).
+  final Reminders reminders;
 
   @override
   Widget build(BuildContext context) =>
@@ -60,6 +66,7 @@ class PalinsestraApp extends StatelessWidget {
       window: window,
       settings: settings,
       parental: parental,
+      reminders: reminders,
     ),
   );
 }
