@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../backend.dart' show isHttpUrl;
 
 import '../library_controller.dart';
 import 'import_dialog.dart';
@@ -30,6 +33,27 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   final _location = TextEditingController();
   bool _busy = false;
   bool _choose = true;
+
+  /// Cosa succederà al link incollato: credenziali tolte e/o link di
+  /// condivisione trasformato. Mai mostrate le credenziali stesse.
+  ({bool secrets, bool shared, String saved})? _preview;
+
+  void _inspect(String value) {
+    final text = value.trim();
+    final direct = directDownloadUrl(text);
+    if (!isHttpUrl(direct)) {
+      if (_preview != null) setState(() => _preview = null);
+      return;
+    }
+    final extracted = extractCredentials(direct);
+    setState(
+      () => _preview = (
+        secrets: extracted.credentials != null,
+        shared: direct != text,
+        saved: redactUrl(extracted.template),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -78,8 +102,11 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
             decoration: const InputDecoration(
               labelText: 'Link (http/https) o percorso del file M3U',
             ),
+            onChanged: _inspect,
             onSubmitted: (_) => _add(),
           ),
+          if (_preview case final p? when p.secrets || p.shared)
+            _LinkNotice(preview: p),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
@@ -106,4 +133,69 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
       ),
     ],
   );
+}
+
+/// Avviso sotto il link: credenziali riconosciute e/o link di condivisione.
+class _LinkNotice extends StatelessWidget {
+  const _LinkNotice({required this.preview});
+
+  final ({bool secrets, bool shared, String saved}) preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    return Semantics(
+      key: const Key('add-source-notice'),
+      liveRegion: true,
+      child: Container(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: scheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              preview.secrets ? Icons.key : Icons.link,
+              size: 18,
+              color: scheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (preview.secrets)
+                    Text(
+                      'Nel link ci sono credenziali: vanno nel portachiavi e '
+                      'non si vedranno più.',
+                      style: t.bodySmall?.copyWith(
+                        color: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                  if (preview.shared)
+                    Text(
+                      'Link di condivisione: la playlist si scaricherà '
+                      'direttamente.',
+                      style: t.bodySmall?.copyWith(
+                        color: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                  Text(
+                    'Salvato come: ${preview.saved}',
+                    style: t.bodySmall?.copyWith(
+                      color: scheme.onSecondaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
