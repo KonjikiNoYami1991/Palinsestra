@@ -76,7 +76,7 @@ recordings and an optional homelab server.
 - **Guide with a video inset**: the current channel keeps playing in a corner while you browse the guide
 - **Channel menu** (right click or long press): watch, pick a variant, favourites and channel details (number,
   group, guide, sources; never the addresses)
-- **Volume**: mouse wheel on the video, +/−, volume keys and mute (M, middle mouse button) back to the previous level
+- **Volume**: mouse wheel on the video (or, if you prefer, channel switching), +/−, volume keys and mute (M, middle mouse button) back to the previous level
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*
 

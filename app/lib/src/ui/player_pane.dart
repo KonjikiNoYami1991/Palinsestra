@@ -25,7 +25,15 @@ class PlayerPane extends StatefulWidget {
     required this.video,
     required this.fullscreen,
     required this.onToggleFullscreen,
+    this.onZap,
+    this.wheelZaps = false,
   });
+
+  /// Canale successivo (+1) o precedente (−1).
+  final ValueChanged<int>? onZap;
+
+  /// Rotella sul video: zapping invece del volume.
+  final bool wheelZaps;
 
   final LibraryController library;
   final PlaybackController playback;
@@ -131,10 +139,16 @@ class _PlayerPaneState extends State<PlayerPane> {
       child: Listener(
         // Rotella sul video: volume (in su = più forte).
         onPointerSignal: (e) {
-          if (e is PointerScrollEvent && widget.playback.channel != null) {
-            widget.playback.changeVolume(e.scrollDelta.dy < 0 ? 5 : -5);
-            _poke();
+          if (e is! PointerScrollEvent || widget.playback.channel == null) {
+            return;
           }
+          final up = e.scrollDelta.dy < 0;
+          if (widget.onZap case final zap? when widget.wheelZaps) {
+            zap(up ? -1 : 1);
+          } else {
+            widget.playback.changeVolume(up ? 5 : -5);
+          }
+          _poke();
         },
         child: ColoredBox(
           color: Colors.black,
@@ -283,12 +297,15 @@ class _InfoBar extends StatelessWidget {
                   ),
                 ),
                 if (!channel.isFlat)
-                  Text(
-                    '${variant.source.name} · '
-                    '${channel.variants.indexOf(variant) + 1}/'
-                    '${channel.variants.length}'
-                    // Scritto, non solo colorato: si vede che è un ripiego.
-                    '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
+                  Flexible(
+                    child: Text(
+                      '${variant.source.name} · '
+                      '${channel.variants.indexOf(variant) + 1}/'
+                      '${channel.variants.length}'
+                      // Scritto, non solo colorato: si vede che è un ripiego.
+                      '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 const SizedBox(width: 12),
                 IconButton(

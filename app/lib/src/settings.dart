@@ -28,6 +28,7 @@ class AppSettings extends ChangeNotifier {
     this._audioLanguage,
     this._deinterlace = false,
     this._infoBarSeconds = 5,
+    this._wheelZaps = false,
     this._stillWatchingHours = 0,
     List<String> recentSearches = const [],
     this._volumeNormalization = false,
@@ -66,6 +67,7 @@ class AppSettings extends ChangeNotifier {
       hardwareDecoding: data['hardwareDecoding'] != false,
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
+      wheelZaps: data['wheelZaps'] == true,
       recentSearches: switch (data['recentSearches']) {
         final List<Object?> l => [
           for (final q in l.take(maxRecentSearches))
@@ -107,6 +109,7 @@ class AppSettings extends ChangeNotifier {
   String? _audioLanguage;
   bool _deinterlace;
   int _infoBarSeconds;
+  bool _wheelZaps;
   int _stillWatchingHours;
   final List<String> _recentSearches;
   bool _volumeNormalization;
@@ -142,6 +145,10 @@ class AppSettings extends ChangeNotifier {
   bool get hardwareDecoding => _hardwareDecoding;
   set hardwareDecoding(bool v) =>
       _set(() => _hardwareDecoding = v, _hardwareDecoding != v);
+
+  /// Rotella del mouse sul video: cambia canale invece del volume.
+  bool get wheelZaps => _wheelZaps;
+  set wheelZaps(bool v) => _set(() => _wheelZaps = v, _wheelZaps != v);
 
   /// Durate proposte per la barra informazioni (0 = sempre visibile).
   static const infoBarChoices = [3, 5, 10, 0];
@@ -230,6 +237,7 @@ class AppSettings extends ChangeNotifier {
     'audioLanguage': ?_audioLanguage,
     'deinterlace': _deinterlace,
     'infoBarSeconds': _infoBarSeconds,
+    'wheelZaps': _wheelZaps,
     'stillWatchingHours': _stillWatchingHours,
     if (_recentSearches.isNotEmpty) 'recentSearches': _recentSearches,
     'volumeNormalization': _volumeNormalization,
