@@ -81,6 +81,46 @@ class _HomePageState extends State<HomePage> {
     parental.addListener(_applyParental);
     player.gate = _allowed;
     _unbind = widget.settings.bind(lib, player);
+    widget.reminders.onStart = _reminderStarted;
+    lib.guide.addListener(_followGuide);
+    lib.addListener(_followGuide);
+    _followGuide();
+  }
+
+  void _reminderStarted(Reminder r) {
+    if (widget.settings.reminderAutoSwitch && mounted) _watchReminder(r);
+  }
+
+  /// Se la guida sposta un programma con promemoria (stesso canale e stesso
+  /// titolo, entro 3 ore), il promemoria segue il nuovo orario.
+  void _followGuide() {
+    final root = lib.library?.root;
+    if (root == null) return;
+    for (final r in widget.reminders.upcoming) {
+      final channel = root.allChannels
+          .where((c) => c.key.value == r.channelKey)
+          .firstOrNull;
+      final key = channel == null ? null : epgKeyOf(channel.primary);
+      if (key == null) continue;
+      const window = Duration(hours: 3);
+      final list = lib.guide.programmes(
+        key,
+        r.start.subtract(window),
+        r.start.add(window),
+      );
+      if (list == null) continue; // in arrivo: si riprova alla notifica
+      final title = r.title.toLowerCase();
+      final same = list.where((p) => p.title.toLowerCase() == title).toList()
+        ..sort(
+          (a, b) => a.start
+              .difference(r.start)
+              .abs()
+              .compareTo(b.start.difference(r.start).abs()),
+        );
+      if (same.firstOrNull case final p?) {
+        widget.reminders.move(r, p.start, p.stop);
+      }
+    }
   }
 
   @override
@@ -88,6 +128,11 @@ class _HomePageState extends State<HomePage> {
     _numberTimer?.cancel();
     _unbind();
     parental.removeListener(_applyParental);
+    lib.guide.removeListener(_followGuide);
+    lib.removeListener(_followGuide);
+    if (widget.reminders.onStart == _reminderStarted) {
+      widget.reminders.onStart = null;
+    }
     if (player.gate == _allowed) player.gate = null;
     super.dispose();
   }

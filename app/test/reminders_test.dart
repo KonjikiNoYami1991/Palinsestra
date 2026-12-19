@@ -44,6 +44,32 @@ void main() {
     });
   });
 
+  test('inizio del programma e orario spostato dalla guida', () {
+    fakeAsync((async) {
+      final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));
+      final r = Reminders(now: clock.now);
+      final started = <String>[];
+      r.onStart = (x) => started.add(x.title);
+      r.add(at(DateTime.utc(2026, 12, 19, 21)));
+
+      // La guida sposta il film alle 21:30: avviso e inizio seguono.
+      r.move(
+        r.upcoming.single,
+        DateTime.utc(2026, 12, 19, 21, 30),
+        DateTime.utc(2026, 12, 19, 23, 30),
+      );
+      expect(r.upcoming.single.start, DateTime.utc(2026, 12, 19, 21, 30));
+      async.elapse(const Duration(hours: 1, minutes: 1));
+      expect(r.due, isEmpty);
+      expect(started, isEmpty);
+      async.elapse(const Duration(minutes: 28));
+      expect(r.due, hasLength(1));
+      async.elapse(const Duration(minutes: 1, seconds: 1));
+      expect(started, ['Film']);
+      r.dispose();
+    });
+  });
+
   test('salvati su file e riletti; i vecchi si tolgono', () async {
     final dir = Directory.systemTemp.createTempSync('reminders');
     addTearDown(() => dir.deleteSync(recursive: true));

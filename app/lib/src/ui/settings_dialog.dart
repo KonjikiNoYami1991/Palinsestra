@@ -151,6 +151,16 @@ class _SettingsDialog extends StatelessWidget {
             ],
             if (reminders case final r?) ...[
               heading('Promemoria'),
+              SwitchListTile(
+                key: const Key('settings-reminder-switch'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Passa da solo al canale quando inizia'),
+                subtitle: const Text(
+                  'Spento: solo l\'avviso due minuti prima, con "Guarda".',
+                ),
+                value: settings.reminderAutoSwitch,
+                onChanged: (v) => settings.reminderAutoSwitch = v,
+              ),
               if (r.upcoming.isEmpty)
                 const Text(
                   'Nessuno. Si aggiungono dalla guida: apri un programma che '
