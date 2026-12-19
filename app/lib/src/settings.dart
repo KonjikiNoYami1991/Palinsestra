@@ -27,6 +27,7 @@ class AppSettings extends ChangeNotifier {
     this._hardwareDecoding = true,
     this._audioLanguage,
     this._deinterlace = false,
+    this._infoBarSeconds = 5,
     this._volumeNormalization = false,
     this._subtitleLanguage,
     this.file,
@@ -63,6 +64,10 @@ class AppSettings extends ChangeNotifier {
       hardwareDecoding: data['hardwareDecoding'] != false,
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
+      infoBarSeconds: switch (data['infoBarSeconds']) {
+        final int v when infoBarChoices.contains(v) => v,
+        _ => 5,
+      },
       volumeNormalization: data['volumeNormalization'] == true,
       subtitleLanguage: _language(data['subtitleLanguage']),
       lastChannel: switch (data['lastChannel']) {
@@ -88,6 +93,7 @@ class AppSettings extends ChangeNotifier {
   bool _hardwareDecoding;
   String? _audioLanguage;
   bool _deinterlace;
+  int _infoBarSeconds;
   bool _volumeNormalization;
   String? _subtitleLanguage;
   String? _lastChannel;
@@ -121,6 +127,17 @@ class AppSettings extends ChangeNotifier {
   bool get hardwareDecoding => _hardwareDecoding;
   set hardwareDecoding(bool v) =>
       _set(() => _hardwareDecoding = v, _hardwareDecoding != v);
+
+  /// Durate proposte per la barra informazioni (0 = sempre visibile).
+  static const infoBarChoices = [3, 5, 10, 0];
+
+  /// Secondi di visibilità della barra informazioni senza movimenti.
+  int get infoBarSeconds => _infoBarSeconds;
+  set infoBarSeconds(int v) =>
+      _set(() => _infoBarSeconds = v, _infoBarSeconds != v);
+
+  Duration? get _infoBarTimeout =>
+      _infoBarSeconds == 0 ? null : Duration(seconds: _infoBarSeconds);
 
   /// Deinterlacciamento sempre acceso (di base spento: costa calcolo e
   /// la maggior parte dei flussi IPTV è già progressiva).
@@ -164,6 +181,7 @@ class AppSettings extends ChangeNotifier {
     'hardwareDecoding': _hardwareDecoding,
     'audioLanguage': ?_audioLanguage,
     'deinterlace': _deinterlace,
+    'infoBarSeconds': _infoBarSeconds,
     'volumeNormalization': _volumeNormalization,
     'subtitleLanguage': ?_subtitleLanguage,
     'lastChannel': ?_lastChannel,
@@ -198,6 +216,7 @@ class AppSettings extends ChangeNotifier {
     var hwdec = _hardwareDecoding;
     // Il predefinito del motore è già l'hardware: si cambia solo se serve.
     if (!hwdec) unawaited(playback.engine.setHardwareDecoding(false));
+    playback.infoBarTimeout = _infoBarTimeout;
     var filters = (_deinterlace, _volumeNormalization);
     if (_deinterlace) unawaited(playback.engine.setDeinterlace(true));
     if (_volumeNormalization) {
@@ -248,6 +267,7 @@ class AppSettings extends ChangeNotifier {
         hwdec = _hardwareDecoding;
         unawaited(playback.engine.setHardwareDecoding(hwdec));
       }
+      playback.infoBarTimeout = _infoBarTimeout;
       if (filters.$1 != _deinterlace) {
         unawaited(playback.engine.setDeinterlace(_deinterlace));
       }

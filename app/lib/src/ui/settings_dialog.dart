@@ -101,6 +101,22 @@ class _SettingsDialog extends StatelessWidget {
               onChanged: (on) => settings.resumeLastChannel = on,
             ),
             heading('Riproduzione'),
+            DropdownMenu<int>(
+              key: const Key('settings-infobar'),
+              label: const Text('Barra informazioni'),
+              width: 240,
+              initialSelection: settings.infoBarSeconds,
+              onSelected: (v) {
+                if (v != null) settings.infoBarSeconds = v;
+              },
+              dropdownMenuEntries: [
+                for (final s in AppSettings.infoBarChoices)
+                  DropdownMenuEntry(
+                    value: s,
+                    label: s == 0 ? 'Sempre visibile' : 'Sparisce dopo $s s',
+                  ),
+              ],
+            ),
             SwitchListTile(
               key: const Key('settings-hwdec'),
               contentPadding: EdgeInsets.zero,

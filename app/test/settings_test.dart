@@ -77,6 +77,9 @@ void main() {
     expect(engine.volumeNormalization, isTrue);
     s.volumeNormalization = false;
     expect(engine.volumeNormalization, isFalse);
+    expect(playback.infoBarTimeout, const Duration(seconds: 5));
+    s.infoBarSeconds = 0;
+    expect(playback.infoBarTimeout, isNull);
     s.audioLanguage = 'deu';
     expect(engine.languages?.$1, ['deu', 'de', 'ger']);
     expect(engine.languages?.$2, isEmpty);

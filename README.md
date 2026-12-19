@@ -68,6 +68,8 @@ registrazioni e un server facoltativo per l'homelab.
 - **Audio, sottotitoli e immagine** (pulsante o tasto T): scelta della traccia audio e dei sottotitoli, lingue
   preferite nelle impostazioni, adattamento automatico, 16:9, 4:3, riempi o allarga (tasto R); deinterlacciamento
   e volume livellato tra programmi e pubblicità
+- **Barra informazioni discreta**: sparisce dopo qualche secondo insieme al puntatore e torna col mouse, un tocco
+  o il tasto Info (sempre visibile con il lettore di schermo)
 
 ## ✨ Cosa farà
 
