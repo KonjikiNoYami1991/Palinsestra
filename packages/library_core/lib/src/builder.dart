@@ -16,8 +16,8 @@ import 'source_rules.dart';
 ///   compaiono nell'ordine della loro prima apparizione. Mai riordinare;
 /// - **playlist separate**: ogni sorgente ha i suoi gruppi e canali; se le
 ///   unità sono più d'una, ciascuna diventa un gruppo di primo livello col
-///   nome della playlist. Si uniscono solo le sorgenti che l'utente ha
-///   scelto ([LibraryRules.mergedSources]);
+///   nome della playlist. Per mischiare più playlist si crea una playlist
+///   derivata (`derived.dart`): è una sorgente come le altre;
 /// - dentro un'unità, i gruppi con lo stesso nome vengono uniti;
 /// - nello stesso gruppo, le voci dello stesso canale diventano un nodo:
 ///   stesso `tvg-id`, oppure stesso nome normalizzato se i `tvg-id` non sono
@@ -45,9 +45,7 @@ class LibraryBuilder {
     final unitNames = <String, List<String>>{};
     for (final (_, pl) in ordered) {
       if (!pl.source.enabled) continue;
-      unitNames
-          .putIfAbsent(rules.unitOf(pl.source.id), () => [])
-          .add(pl.source.name);
+      unitNames.putIfAbsent(pl.source.id, () => []).add(pl.source.name);
     }
     final unitRoots = <String, GroupNode>{};
     if (unitNames.length > 1) {
@@ -67,7 +65,7 @@ class LibraryBuilder {
     var order = 0;
     for (final (_, pl) in ordered) {
       if (!pl.source.enabled) continue;
-      final top = unitRoots[rules.unitOf(pl.source.id)] ?? root;
+      final top = unitRoots[pl.source.id] ?? root;
       final seen = <String, int>{};
       final filter = rules.sourceFilters[pl.source.id] ?? SourceFilter.none;
       final auto = rules.sourceRules[pl.source.id] ?? const <SourceRule>[];

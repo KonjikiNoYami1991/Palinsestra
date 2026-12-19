@@ -109,6 +109,12 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       (`PlaylistLoader`: le pagine HTML e le risposte vuote non sostituiscono mai la copia buona)
 - [x] Pianificatore degli aggiornamenti (`RefreshScheduler`): controlli periodici, "aggiorna ora", nuovi tentativi
       con attesa crescente, eventi solo quando la libreria cambia davvero
+- [ ] **Sorgenti non comuni, su tutte le piattaforme della release** (richiesta utente): oltre a file e
+      HTTP(S), playlist da link di condivisione **Google Drive, Dropbox, OneDrive** (conversione automatica al
+      link di scaricamento diretto), **WebDAV** (anche Nextcloud/ownCloud), **FTP/FTPS, SFTP**, condivisioni
+      **SMB/NFS** e simili. Stesse garanzie di oggi: cache e ultima copia valida, aggiornamento condizionale
+      dove il protocollo lo permette (data/dimensione per FTP/SFTP/WebDAV), credenziali solo nel portachiavi,
+      mai nei messaggi d'errore. Valgono anche per le guide EPG
 - [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
       _Modello, archivio SQLite (`LibraryStore`) e lettura (`PlaylistLoader`) in `packages/library_core`;
       manca l'interfaccia._
@@ -257,6 +263,15 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Gestione 401/403 con richiesta di nuove credenziali (fatto `PlaylistHttpException.isAuthError`;
       manca l'interfaccia)
 - [ ] Credenziali per i link dei singoli canali (es. percorsi Xtream nei flussi) quando si esporta una playlist
+
+## VPN integrata (richiesta utente, su tutte le piattaforme della release)
+- [ ] Supporto integrato alle VPN: profili **WireGuard** e **OpenVPN** importabili (file o QR), connessione e
+      disconnessione dall'app, stato sempre visibile, riconnessione automatica
+- [ ] Scelta per playlist/guida: "passa dalla VPN" sì/no (tunnel diviso quando il sistema lo permette); blocco
+      del traffico se la VPN cade, per le sorgenti che la richiedono
+- [ ] Per piattaforma: Android/Android TV con `VpnService`; Windows/macOS/Linux con i servizi di sistema (o
+      WireGuard in spazio utente); iOS/tvOS con Network Extension. Chiavi solo nel portachiavi
+- [ ] Solo per privacy e sicurezza, mai per aggirare blocchi geografici o licenze (vedi declinazione nel README)
 
 ## Menù Impostazioni
 - [ ] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale
