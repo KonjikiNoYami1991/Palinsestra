@@ -105,7 +105,7 @@ registrazioni e un server facoltativo per l'homelab.
 | Percorso | Contenuto |
 |---|---|
 | `app/` | Applicazione Flutter (interfaccia e player tramite media_kit/libmpv) |
-| `packages/m3u_core/` | Parser/serializer M3U senza perdite ✅ |
+| `packages/m3u_core/` | Parser/serializer M3U senza perdite (UTF-8, Latin-1, UTF-16) ✅ |
 | `packages/epg_core/` | Lettura in streaming XMLTV (xml / xml.gz) e indicizzazione |
 | `server/` | Server facoltativo per homelab |
 | `sidecar/wltv_resolver/` | Risolutore dei link `plugin://` di WorldLiveTV |

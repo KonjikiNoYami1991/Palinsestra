@@ -59,8 +59,9 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] `#EXTGRP`, `#KODIPROP`, `#EXTVLCOPT`, header `url|Header=...`, `plugin://`
 - [x] Modifiche chirurgiche: attributi, titolo, gruppo, URL, KODIPROP/EXTVLCOPT, intestazione
 - [x] Aggiunta, rimozione, spostamento canali; righe orfane
-- [ ] Decodifica UTF-16 (BOM `FF FE` / `FE FF`): oggi ricade su Latin-1 (lossless ma illeggibile)
-- [ ] Modifica della durata `#EXTINF`
+- [x] Decodifica UTF-16 (BOM `FF FE` / `FE FF`, numero pari di byte): leggibile e sempre identica byte per byte,
+      anche con surrogati spaiati; senza BOM o con byte dispari resta il fallback Latin-1
+- [x] Modifica della durata `#EXTINF` (`entry.duration = '3600'`/`null`: cambia solo quel token)
 - [ ] Parsing in streaming/isolate per playlist molto grandi (>100k canali) + benchmark
 - [ ] Unione di playlist (merge) con deduplica per `tvg-id`/URL
 - [ ] Export: M3U standard, M3U per Kodi (IPTV Simple), JSON, CSV

@@ -54,6 +54,35 @@ void main() {
       expect(doc.toBytes(), bytes);
     });
 
+    test('UTF-16 LE e BE con BOM', () {
+      const text = '#EXTM3U\r\n#EXTINF:-1 tvg-id="ç",Città 📺\r\nhttp://x\r\n';
+      for (final little in [true, false]) {
+        final bytes = <int>[little ? 0xFF : 0xFE, little ? 0xFE : 0xFF];
+        for (final u in text.codeUnits) {
+          bytes.addAll(little ? [u & 0xFF, u >> 8] : [u >> 8, u & 0xFF]);
+        }
+        final doc = M3uDocument.parse(bytes);
+        expect(
+            doc.encoding, little ? M3uEncoding.utf16le : M3uEncoding.utf16be);
+        expect(doc.entries.single.title, 'Città 📺');
+        expect(doc.entries.single.tvgId, 'ç');
+        expect(doc.toBytes(), bytes);
+        doc.entries.single.title = 'Nuovo';
+        final again = M3uDocument.parse(doc.toBytes());
+        expect(again.encoding, doc.encoding);
+        expect(again.entries.single.title, 'Nuovo');
+      }
+    });
+
+    test('UTF-16: surrogati spaiati e byte dispari restano identici', () {
+      // Surrogato alto da solo (0xD800) in UTF-16 LE.
+      expectRoundTrip([0xFF, 0xFE, 0x41, 0x00, 0x00, 0xD8, 0x0A, 0x00]);
+      // Numero dispari di byte: non è UTF-16, ricade su Latin-1.
+      final odd = [0xFF, 0xFE, 0x41, 0x00, 0x42];
+      expect(M3uDocument.parse(odd).encoding, M3uEncoding.latin1);
+      expectRoundTrip(odd);
+    });
+
     test('file vuoto e solo spazi', () {
       expectRoundTrip([]);
       expectRoundTrip(b('   \n\n\t'));
@@ -190,6 +219,39 @@ void main() {
   });
 
   group('modifiche chirurgiche', () {
+    test('durata di #EXTINF: cambia solo il suo token', () {
+      String edit(String line, String? value) {
+        final doc = M3uDocument.parse(b('$line\nhttp://x\n'));
+        doc.entries.single.duration = value;
+        return utf8.decode(doc.toBytes()).split('\n').first;
+      }
+
+      expect(
+          edit('#EXTINF:-1 tvg-id="a",T', '3600'), '#EXTINF:3600 tvg-id="a",T');
+      expect(
+          edit('#EXTINF: -1  tvg-id="a",T', '0'), '#EXTINF: 0  tvg-id="a",T');
+      expect(edit('#EXTINF:-1,T', '120.5'), '#EXTINF:120.5,T');
+      expect(edit('#EXTINF:tvg-id="a",T', '-1'), '#EXTINF:-1 tvg-id="a",T');
+      expect(edit('#EXTINF:,T', '-1'), '#EXTINF:-1,T');
+      expect(edit('#EXTINF:-1 tvg-id="a",T', null), '#EXTINF:tvg-id="a",T');
+      expect(edit('#EXTINF:-1,T', null), '#EXTINF:,T');
+      expect(edit('#EXTINF:,T', null), '#EXTINF:,T');
+      expect(edit('#EXTINF', '-1'), '#EXTINF:-1,');
+      final doc = M3uDocument.parse(b('#EXTINF:-1 a="1",T\nhttp://x\n'));
+      doc.entries.single.duration = '30';
+      expect(doc.entries.single.duration, '30');
+      expect(doc.entries.single.attribute('a'), '1');
+      expect(doc.entries.single.title, 'T');
+      expect(() => doc.entries.single.duration = '1 2', throwsArgumentError);
+      expect(() => doc.entries.single.duration = '', throwsArgumentError);
+    });
+
+    test('durata su un canale senza #EXTINF', () {
+      final doc = M3uDocument.parse(b('#EXTM3U\nhttp://x\n'));
+      doc.entries.single.duration = '10';
+      expect(utf8.decode(doc.toBytes()), contains('#EXTINF:10,'));
+    });
+
     test('cambiare un attributo tocca solo quella riga', () {
       final bytes = b(sample.replaceAll('\n', '\r\n'));
       final doc = M3uDocument.parse(bytes);

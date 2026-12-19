@@ -107,7 +107,7 @@ recordings and an optional homelab server.
 | Path | Contents |
 |---|---|
 | `app/` | Flutter application (UI and player via media_kit/libmpv) |
-| `packages/m3u_core/` | Lossless M3U parser/serializer ✅ |
+| `packages/m3u_core/` | Lossless M3U parser/serializer (UTF-8, Latin-1, UTF-16) ✅ |
 | `packages/epg_core/` | Streaming XMLTV reader (xml / xml.gz) and indexing |
 | `server/` | Optional homelab server |
 | `sidecar/wltv_resolver/` | Resolver for WorldLiveTV `plugin://` links |
