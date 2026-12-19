@@ -84,10 +84,32 @@ tools/bootstrap.sh   # installa il Dart SDK se manca e scarica le dipendenze
 tools/check.sh       # formato + analisi + test di tutti i pacchetti
 ```
 
-## ⚖️ Uso legale
+## ⚖️ Uso legale e declinazione di responsabilità
 
-Palinsestra è **solo un lettore**: non include, non distribuisce e non promuove contenuti.
-Usalo esclusivamente con sorgenti che hai il diritto di guardare. Non aggira protezioni DRM.
+Palinsestra è **solo un lettore**: non include, non fornisce, non vende, non distribuisce e non
+promuove canali, playlist, guide o altri contenuti. Non aggira protezioni DRM né altre misure
+tecniche di protezione.
+
+- **Solo sorgenti legali.** Usa Palinsestra esclusivamente con playlist, flussi e guide che hai il
+  diritto di ricevere e guardare (per esempio servizi in chiaro, abbonamenti regolari o contenuti tuoi).
+- **La responsabilità è di chi lo usa.** Chi usa il programma risponde, secondo le leggi del proprio
+  Paese, delle sorgenti che aggiunge e di ciò che riproduce, registra o condivide. Gli autori e i
+  contributori di Palinsestra non controllano né verificano le sorgenti scelte dagli utenti e
+  **declinano ogni responsabilità per usi impropri o illeciti** del programma.
+- **Nessuna affiliazione.** Palinsestra non è collegato a fornitori IPTV, emittenti, Kodi,
+  WorldLiveTV o ad altri programmi o servizi citati: i loro nomi servono solo a indicare la
+  compatibilità e appartengono ai rispettivi titolari.
+- **Nessuna garanzia.** Il programma è fornito "così com'è", senza garanzie di alcun tipo e senza
+  responsabilità per danni derivanti dal suo uso, nei limiti consentiti dalla legge (vedi le
+  sezioni 15 e 16 della licenza GPL-3.0).
+
+Questa sezione è un avviso informativo e non costituisce consulenza legale.
+
+> **English summary.** Palinsestra is only a media player: it provides no channels, playlists or
+> content and does not circumvent DRM. Use it only with sources you are legally entitled to access.
+> Users are solely responsible for what they add, play, record or share; the authors and
+> contributors disclaim any liability for improper or unlawful use. Provided "as is", without
+> warranty (GPL-3.0, sections 15–16).
 
 ## 📄 Licenza
 
