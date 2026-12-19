@@ -836,6 +836,20 @@ class _ChannelPanel extends StatelessWidget {
   final Reminders reminders;
   final VoidCallback onGuide;
 
+  /// Con il controllo parentale attivo, impostazioni e playlist chiedono
+  /// il PIN (da lì si potrebbero togliere i blocchi o aggiungere canali).
+  Future<void> _guarded(
+    BuildContext context,
+    String reason,
+    Future<void> Function() open,
+  ) async {
+    if (parental.active &&
+        !await askUnlock(context, parental, reason: reason)) {
+      return;
+    }
+    if (context.mounted) await open();
+  }
+
   bool _locked(ChannelNode c) {
     final lib = library.library;
     return lib != null && parental.requiresPin(c, lib);
@@ -900,12 +914,16 @@ class _ChannelPanel extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: 'Impostazioni',
-                  onPressed: () => showSettingsDialog(
+                  onPressed: () => _guarded(
                     context,
-                    settings,
-                    parental: parental,
-                    library: library,
-                    reminders: reminders,
+                    'Le impostazioni sono protette dal PIN.',
+                    () => showSettingsDialog(
+                      context,
+                      settings,
+                      parental: parental,
+                      library: library,
+                      reminders: reminders,
+                    ),
                   ),
                   icon: const Icon(Icons.settings_outlined),
                 ),
@@ -917,7 +935,11 @@ class _ChannelPanel extends StatelessWidget {
                 if (library.profiles.isNotEmpty) ProfileMenu(library: library),
                 IconButton(
                   tooltip: 'Playlist',
-                  onPressed: () => showPlaylistManager(context, library),
+                  onPressed: () => _guarded(
+                    context,
+                    'Le playlist sono protette dal PIN.',
+                    () => showPlaylistManager(context, library),
+                  ),
                   icon: Badge(
                     isLabelVisible: library.errors.isNotEmpty,
                     child: const Icon(Icons.playlist_play),
