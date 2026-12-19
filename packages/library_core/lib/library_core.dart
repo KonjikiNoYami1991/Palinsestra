@@ -7,6 +7,7 @@ library;
 export 'package:storage_core/storage_core.dart' show RetryBackoff;
 
 export 'src/builder.dart';
+export 'src/compare.dart';
 export 'src/credentials.dart';
 export 'src/duplicates.dart';
 export 'src/filter.dart';

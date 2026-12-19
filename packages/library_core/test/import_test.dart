@@ -79,7 +79,8 @@ void main() {
           },
         ),
       ).build([a, b]);
-      expect(lib.group(['Cinema'])!.channels.single.primary.source.id, 'b');
+      expect(lib.group(['a', 'Cinema']), isNull);
+      expect(lib.group(['b', 'Cinema'])!.channels.single.name, 'Film 1');
     });
 
     test('gruppi nuovi: inclusi o esclusi secondo la scelta', () {
@@ -197,6 +198,43 @@ void main() {
 
       final dismissed = findDuplicates(lib, dismissed: {sets.last.id});
       expect(dismissed, hasLength(2));
+    });
+  });
+
+  group('confronto e liste sorelle', () {
+    final a = src('a', [
+      ('Uno', 'G', null, 'http://x/1'),
+      ('Due', 'G', 'due', 'http://x/2'),
+      ('Tre', 'G', null, 'http://x/3'),
+      ('Quattro', 'G', null, 'http://x/4'),
+    ]);
+    final b = src('b', [
+      ('Uno HD', 'G', null, 'HTTP://X/1'),
+      ('Due', 'G', 'DUE', 'http://altro/2'),
+      ('Tre', 'G', null, 'http://x/3'),
+      ('Quattro', 'G', null, 'http://x/4'),
+      ('Cinque', 'G', null, 'http://x/5'),
+    ]);
+    final c = src('c', [('Tre', 'G', null, 'http://y/3')]);
+
+    test('in comune per indirizzo o tvg-id, mai per nome', () {
+      final cmp = PlaylistComparison.of(a, b);
+      expect(cmp.common.map((p) => p.$1.title), [
+        'Uno',
+        'Due',
+        'Tre',
+        'Quattro',
+      ]);
+      expect(cmp.onlyA, isEmpty);
+      expect(cmp.onlyB.map((e) => e.title), ['Cinque']);
+      expect(cmp.overlap, 1);
+      expect(cmp.similarity, closeTo(0.8, 1e-9));
+      expect(PlaylistComparison.of(a, c).common, isEmpty);
+    });
+
+    test('sorelle: la lista quasi uguale sì, quella diversa no', () {
+      final s = findSisters(b, [a, b, c]);
+      expect(s.map((x) => x.b.id), ['a']);
     });
   });
 

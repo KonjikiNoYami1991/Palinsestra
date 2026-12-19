@@ -13,7 +13,11 @@ import 'source.dart';
 /// - **ordine della playlist**: sorgenti per priorità (poi ordine di elenco),
 ///   dentro ogni sorgente l'ordine delle voci; gruppi, canali e varianti
 ///   compaiono nell'ordine della loro prima apparizione. Mai riordinare;
-/// - gruppi con lo stesso nome (anche da sorgenti diverse) vengono uniti;
+/// - **playlist separate**: ogni sorgente ha i suoi gruppi e canali; se le
+///   unità sono più d'una, ciascuna diventa un gruppo di primo livello col
+///   nome della playlist. Si uniscono solo le sorgenti che l'utente ha
+///   scelto ([LibraryRules.mergedSources]);
+/// - dentro un'unità, i gruppi con lo stesso nome vengono uniti;
 /// - nello stesso gruppo, le voci dello stesso canale diventano un nodo:
 ///   stesso `tvg-id`, oppure stesso nome normalizzato se i `tvg-id` non sono
 ///   in conflitto, oppure conferma dell'utente;
@@ -35,9 +39,34 @@ class LibraryBuilder {
             return p != 0 ? p : a.$1.compareTo(b.$1);
           });
 
+    // Unità (sorgente singola o unione scelta dall'utente) in ordine di
+    // priorità; con più unità ognuna ha il suo gruppo di primo livello.
+    final unitNames = <String, List<String>>{};
+    for (final (_, pl) in ordered) {
+      if (!pl.source.enabled) continue;
+      unitNames
+          .putIfAbsent(rules.unitOf(pl.source.id), () => [])
+          .add(pl.source.name);
+    }
+    final unitRoots = <String, GroupNode>{};
+    if (unitNames.length > 1) {
+      final used = <String, int>{};
+      for (final MapEntry(key: unit, value: names) in unitNames.entries) {
+        var name = names.join(' + ');
+        final n = used[name] = (used[name] ?? 0) + 1;
+        if (n > 1) name = '$name ($n)';
+        final key = '${GroupNode.unitKeyPrefix}$unit';
+        final g = GroupNode(name, key, [name], key, unit: unit);
+        root.groups.add(g);
+        buckets[g] = [];
+        unitRoots[unit] = g;
+      }
+    }
+
     var order = 0;
     for (final (_, pl) in ordered) {
       if (!pl.source.enabled) continue;
+      final top = unitRoots[rules.unitOf(pl.source.id)] ?? root;
       final seen = <String, int>{};
       final filter = rules.sourceFilters[pl.source.id] ?? SourceFilter.none;
       for (final entry in pl.document.entries) {
@@ -57,7 +86,7 @@ class LibraryBuilder {
           nameKey: norm.channelKey(title),
           excludedFromFailover: rules.excludedFromFailover.contains(key),
         );
-        var g = root;
+        var g = top;
         for (final seg in splitGroupPathFor(entry.group)) {
           final k = norm.groupKey(seg);
           var child = g.groups.where((c) => c.key == k).firstOrNull;
@@ -77,12 +106,31 @@ class LibraryBuilder {
 
     for (final MapEntry(key: group, value: variants) in buckets.entries) {
       final nodes = _groupVariants(variants);
-      final saved = rules.customOrders[group.pathKey];
+      final saved =
+          rules.customOrders[group.pathKey] ??
+          rules.customOrders[_legacyOrderKey(group.pathKey, unitNames.keys)];
       group.channels.addAll(
         saved == null ? nodes : applyCustomOrder(nodes, saved),
       );
     }
+    // Playlist in attesa di scelta o tutta esclusa: niente cartella vuota.
+    root.groups.removeWhere(
+      (g) => g.unit != null && g.groups.isEmpty && g.channels.isEmpty,
+    );
     return ChannelLibrary(root, norm);
+  }
+
+  /// Ordini salvati quando le unità erano diverse (una sola playlist ↔ più
+  /// playlist): stessa chiave con o senza il prefisso dell'unità.
+  static String _legacyOrderKey(String pathKey, Iterable<String> units) {
+    const sep = GroupNode.pathKeySeparator;
+    if (pathKey.startsWith(GroupNode.unitKeyPrefix)) {
+      final i = pathKey.indexOf(sep);
+      return i < 0 ? '' : pathKey.substring(i + 1);
+    }
+    return units.length == 1
+        ? '${GroupNode.unitKeyPrefix}${units.first}$sep$pathKey'
+        : pathKey;
   }
 
   List<String> splitGroupPathFor(String? raw) =>

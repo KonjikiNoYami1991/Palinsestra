@@ -62,7 +62,7 @@ final class LibraryStore {
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
 
   final Database _db;
 
@@ -78,6 +78,7 @@ final class LibraryStore {
       if (version < 1) _createV1();
       if (version < 2) _migrateToV2();
       if (version < 3) _migrateToV3();
+      if (version < 4) _migrateToV4();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -176,6 +177,16 @@ final class LibraryStore {
           PRIMARY KEY (source_id, title, ordinal)
         );
         CREATE TABLE dismissed_duplicate(id TEXT PRIMARY KEY);
+        ''');
+  }
+
+  /// v4: unione di sorgenti scelta dall'utente (di default sono separate).
+  void _migrateToV4() {
+    _db.execute('''
+        CREATE TABLE source_merge(
+          source_id TEXT PRIMARY KEY,
+          merge_id INTEGER NOT NULL
+        );
         ''');
   }
 
@@ -300,6 +311,7 @@ final class LibraryStore {
       'source_filter',
       'filter_group',
       'hidden_variant',
+      'source_merge',
     ]) {
       _db.execute('DELETE FROM $t WHERE source_id = ?', [id]);
     }
@@ -334,8 +346,67 @@ final class LibraryStore {
       },
       customOrders: orders,
       sourceFilters: _loadFilters(),
+      mergedSources: mergedSources,
     );
   }
+
+  // ---------------------------------------------------- unione di sorgenti
+
+  /// Insiemi di sorgenti unite dall'utente (solo quelli con almeno due).
+  List<Set<String>> get mergedSources {
+    final sets = <int, Set<String>>{};
+    for (final r in _db.select(
+      'SELECT * FROM source_merge ORDER BY merge_id, source_id',
+    )) {
+      sets
+          .putIfAbsent(r['merge_id'] as int, () => {})
+          .add(r['source_id'] as String);
+    }
+    return [
+      for (final s in sets.values)
+        if (s.length > 1) s,
+    ];
+  }
+
+  /// Unisce le sorgenti [ids] (e quelle già unite a una di esse).
+  void mergeSources(Set<String> ids) {
+    if (ids.length < 2) return;
+    _transaction(() {
+      final existing = <int>{};
+      for (final id in ids) {
+        final r = _db.select(
+          'SELECT merge_id FROM source_merge WHERE source_id = ?',
+          [id],
+        );
+        if (r.isNotEmpty) existing.add(r.first.columnAt(0) as int);
+      }
+      final target = existing.isEmpty
+          ? (_db
+                    .select(
+                      'SELECT coalesce(max(merge_id) + 1, 0) FROM source_merge',
+                    )
+                    .first
+                    .columnAt(0)
+                as int)
+          : (existing.toList()..sort()).first;
+      for (final m in existing) {
+        _db.execute('UPDATE source_merge SET merge_id = ? WHERE merge_id = ?', [
+          target,
+          m,
+        ]);
+      }
+      for (final id in ids) {
+        _db.execute('INSERT OR REPLACE INTO source_merge VALUES (?, ?)', [
+          id,
+          target,
+        ]);
+      }
+    });
+  }
+
+  /// Separa di nuovo una sorgente dalle altre.
+  void separateSource(String id) =>
+      _db.execute('DELETE FROM source_merge WHERE source_id = ?', [id]);
 
   Map<String, SourceFilter> _loadFilters() {
     final policy = {

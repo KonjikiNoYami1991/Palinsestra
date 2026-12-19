@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:library_core/library_core.dart';
@@ -71,6 +72,40 @@ void main() {
   List<String> titles(SourceLoad l) => [
     for (final e in l.playlist.document.entries) e.title,
   ];
+
+  group('originali intatti', () {
+    test('playlist da link: copia in cache e documento byte per byte', () async {
+      body =
+          '\uFEFF#EXTM3U x-tvg-url="http://e/g.xml"  ignota="1"\r\n'
+          '#EXTINF:-1 tvg-id="uno" group-title="Italia | Sport" strano,Uno\r\n'
+          '#EXTVLCOPT:http-user-agent=X\r\n'
+          'http://x/1\r\n'
+          '# commento\n'
+          '#EXTINF:-1,Due\nhttp://x/2';
+      final served = utf8.encode(body);
+      final load = await loader.load(urlSource());
+      expect(load.playlist.document.toBytes(), served);
+      // Filtri, voci nascoste e libreria non scrivono nell'originale.
+      store.setSourceFilter(
+        'u',
+        SourceFilter(
+          excludedGroups: const {'italia'},
+          excludedVariants: {const VariantKey('u', 'Due')},
+        ),
+      );
+      LibraryBuilder(store.loadRules()).build([load.playlist]);
+      expect(load.playlist.document.toBytes(), served);
+      final cached = Directory('${tmp.path}/cache')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => !f.path.endsWith('.tmp'))
+          .toList();
+      expect(cached, isNotEmpty);
+      for (final f in cached) {
+        expect(f.readAsBytesSync(), served, reason: f.path);
+      }
+    });
+  });
 
   group('URL', () {
     test('download, poi 304 condizionale, poi contenuto nuovo', () async {
