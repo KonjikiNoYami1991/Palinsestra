@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Palinsestra – app desktop (Flutter)
 
-Scheletro dell'app per Linux, Windows e macOS: lista canali a gruppi, player libmpv
+Per installarla e usarla: [guide](../docs/guide/README.md). Qui ci sono le note per chi sviluppa.
+
+App per Linux, Windows e macOS: lista canali a gruppi, player libmpv
 (media_kit) con failover sicuro tra le varianti dello stesso canale e barra informazioni
 con la guida EPG.
 

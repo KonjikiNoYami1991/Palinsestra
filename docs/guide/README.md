@@ -1,0 +1,127 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<div align="center">
+
+# 📺 Guide di Palinsestra
+
+**Dall'installazione alla prima serata sul divano, un passo alla volta.**
+
+</div>
+
+Palinsestra è un lettore IPTV per le **tue** playlist legali: guarda i canali, mostra la guida TV e mette
+ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti tu
+([uso legale](../../README.md#️-uso-legale-e-declinazione-di-responsabilità)).
+
+![La finestra principale: gruppi a sinistra, canali al centro, video a destra](immagini/principale.webp)
+
+> [!NOTE]
+> Le schermate sono vere, ma canali e programmi sono inventati per queste guide.
+
+## 🧭 Da dove comincio?
+
+| Voglio… | Leggi |
+|---|---|
+| guardare la TV sul mio computer | [Installare l'app](installare-app.md), poi [Primi passi](primi-passi.md) |
+| scoprire tutto quello che fa il lettore | [Usare l'app](usare-app.md) |
+| sistemare playlist disordinate, unirle, modificarle | [Playlist ed editor](playlist.md) |
+| avere gli stessi canali su TV, telefono e Kodi | [Installare il server](installare-server.md), poi [Usare il server](usare-server.md) |
+| vedere i canali WorldLiveTV | [Canali WorldLiveTV](worldlivetv.md) |
+| capire perché qualcosa non va | [Problemi e soluzioni](problemi.md) |
+
+**Se hai un dubbio, parti dalla sola app.** Il server è facoltativo e si può aggiungere in seguito.
+
+## 🧩 I tre pezzi, in breve
+
+```mermaid
+flowchart LR
+    P["📄 Le tue playlist<br>e guide TV"]
+    subgraph casa["🏠 Casa tua"]
+        A["🖥️ App<br>Windows, macOS, Linux"]
+        S["🗄️ Server<br>facoltativo, sempre acceso"]
+        K["📺 Kodi, VLC<br>e altri lettori"]
+        W["🧩 WorldLiveTV<br>facoltativo"]
+    end
+    P --> A
+    P --> S
+    S --> A
+    S --> K
+    W -.-> A
+    W -.-> S
+```
+
+| Pezzo | A che serve | Ti serve se… |
+|---|---|---|
+| **App** | guardare i canali, con guida, preferiti, multiview ed editor | vuoi guardare la TV dal computer |
+| **Server** | raccogliere playlist e guida in un posto solo e darle a tutti i dispositivi; registrare | hai più schermi, usi Kodi, o vuoi registrare |
+| **WorldLiveTV** | aprire i canali con indirizzo `plugin://plugin.video.wltvhelper/…` | usi le playlist WorldLiveTV |
+
+## 🚧 A che punto è
+
+Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
+
+- **Non c'è ancora un programma pronto da scaricare.** L'app e il server si compilano sul tuo computer: ci pensa
+  uno [script](#-gli-script-dinstallazione), oppure segui i passi a mano.
+- **Android, Android TV, Fire TV e iPhone non hanno ancora l'app.** Con il server puoi però usare Kodi, VLC e
+  altri lettori.
+- Che cosa è stato provato davvero:
+
+| | Stato |
+|---|---|
+| App su Linux (Ubuntu 24.04, PC a 64 bit) | ✅ compilata, installata e usata |
+| App su Windows e macOS | ⚠️ la versione attuale non è ancora stata provata |
+| Server, avviato direttamente o in Docker | ✅ provato su PC a 64 bit |
+| Costruzione completa dell'immagine Docker | ⚠️ da provare |
+| Server in un container LXC di Proxmox | ⚠️ da provare; provato in un container Ubuntu con systemd |
+| Server su NAS o schede ARM | ⚠️ da provare |
+| Canali WorldLiveTV reali | ⚠️ da provare |
+
+## ⬇️ Scaricare Palinsestra
+
+Serve una copia del repository. Per ora è **privato**: devi avere un account GitHub con il permesso di vederlo.
+
+**Con Git (consigliato, così gli aggiornamenti sono un comando solo).** Su Windows e macOS il primo download può
+aprire il browser per farti accedere a GitHub:
+
+```sh
+git clone https://github.com/KonjikiNoYami1991/Palinsestra.git
+cd Palinsestra
+```
+
+Su un server senza browser è più comodo il programma ufficiale di GitHub (`gh`), che ti dà un codice da
+scrivere sul telefono o su un altro computer:
+
+```sh
+sudo apt install git gh        # Debian e Ubuntu; se sei già root togli «sudo»
+gh auth login
+gh repo clone KonjikiNoYami1991/Palinsestra
+cd Palinsestra
+```
+
+**Senza Git:** nella pagina del repository premi **Code › Download ZIP** ed estrai il file. Per aggiornare dovrai
+scaricarlo di nuovo.
+
+> [!TIP]
+> Tieni la cartella in un posto stabile e con un percorso corto, per esempio `C:\Palinsestra` o `~/Palinsestra`:
+> servirà anche per gli aggiornamenti.
+
+## 🧰 Gli script d'installazione
+
+Sono **facoltativi**: ogni guida spiega anche i passi a mano. Si lanciano dalla cartella `Palinsestra`.
+
+| Script | Per | Prima prova a vuoto |
+|---|---|---|
+| [`install/app.sh`](../../install/app.sh) | app su Linux e macOS | `install/app.sh --prova` |
+| [`install/app.ps1`](../../install/app.ps1) | app su Windows | `… -File install\app.ps1 -Prova` |
+| [`install/server-docker.sh`](../../install/server-docker.sh) | server con Docker | `install/server-docker.sh --prova` |
+| [`install/server-linux.sh`](../../install/server-linux.sh) | server senza Docker (LXC, macchina virtuale) | `install/server-linux.sh --prova` |
+
+Le loro promesse:
+
+- **Ti dicono prima che cosa faranno**, e chiedono conferma prima di installare programmi sul sistema.
+- **Non cancellano mai i tuoi dati**: playlist, preferiti e impostazioni restano anche se disinstalli.
+- **La prova a vuoto** elenca i comandi senza eseguirli.
+- **Aggiornano**: dopo `git pull`, rilancia lo stesso script.
+
+---
+
+Per chi sviluppa: [README del progetto](../../README.md) · [architettura](../ARCHITECTURE.md) ·
+[riferimento tecnico del server](../../server/README.md)

@@ -1,0 +1,182 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+[← Tutte le guide](README.md)
+
+# 🩹 Problemi e soluzioni
+
+Cerca quello che vedi. Prima di tutto, due domande che risolvono molti casi:
+
+1. **Capita con tutti i canali o con uno solo?** Se è uno, quasi sempre è il canale.
+2. **Lo stesso link funziona in VLC?** Se no, il problema è la playlist, l'abbonamento o la connessione.
+
+[Installazione](#installazione) · [Playlist](#playlist) · [Video e audio](#video-e-audio) · [Guida TV](#guida-tv) ·
+[App](#app) · [Server](#server) · [Registrazioni](#registrazioni) · [Chiedere aiuto](#chiedere-aiuto)
+
+---
+
+## Installazione
+
+### GitHub dice «repository not found»
+
+Il repository è privato: il tuo account deve avere il permesso, e il computer deve aver fatto l'accesso.
+Vedi [Scaricare Palinsestra](README.md#️-scaricare-palinsestra).
+
+### Windows: «l'esecuzione di script è disabilitata»
+
+Usa il comando completo, che vale solo per quella volta:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install\app.ps1
+```
+
+### Windows: errore sui «symlink»
+
+Attiva la **Modalità sviluppatore**: Win+R, `ms-settings:developers`, sposta l'interruttore.
+
+### «Il file scaricato non è quello atteso»
+
+Il download si è rovinato e lo script lo ha buttato. Rilancialo. Se succede sempre, un antivirus o la rete stanno cambiando
+i file.
+
+### La compilazione si ferma
+
+Controlla lo **spazio libero**: servono parecchi GB. Poi rilancia lo script, che riusa quello già scaricato.
+
+## Playlist
+
+### «File non trovato» aggiungendo una playlist
+
+Scrivi il percorso completo **senza virgolette**: Windows le aggiunge con «Copia come percorso». Su macOS usa un link, perché
+le protezioni del sistema possono impedire all'app di leggere il file.
+
+### «Il server rifiuta le credenziali o ne mancano»
+
+Utente o password sono cambiati o scaduti. **Gestore playlist › Panoramica › Credenziali…**
+
+### L'app chiede le credenziali a ogni avvio
+
+Manca il portachiavi del sistema. Su Linux installa e sblocca GNOME Keyring o KWallet.
+
+### Vedo i canali due volte
+
+Hai creato una figlia e la madre è ancora accesa: [spegni la madre](playlist.md#creare-una-figlia-e-modificarla).
+Altrimenti usa **Doppioni**.
+
+### Mancano dei canali
+
+Controlla nell'ordine: **Filtri** attivi, playlist **spenta**, scheda **Contenuto**, scheda **Nascosti**, **Regole**.
+
+## Video e audio
+
+### «Canale non disponibile»
+
+- **Un canale solo**: è probabilmente fermo alla fonte. Riprova più tardi.
+- **Tutti**: controlla connessione e abbonamento. Molti fornitori permettono **una connessione alla volta**: chiudi gli altri
+  lettori e la multiview.
+- **Tutti, su un computer senza casse né cuffie**: l'app ha bisogno di un'uscita audio.
+
+### Video nero o a scatti, ma si sente
+
+**Impostazioni › Decodifica hardware**: spegnila e cambia canale.
+
+### Si interrompe spesso
+
+Aumenta il **Buffer** e, se puoi, usa il cavo di rete al posto del Wi-Fi. Premi **I** per vedere che cosa succede.
+
+### Righe "a pettine" nelle scene veloci
+
+**Impostazioni › Deinterlacciamento**.
+
+### Lingua sbagliata
+
+Premi **T**. Per una scelta fissa: **Impostazioni › Lingua audio**.
+
+## Guida TV
+
+### La guida TV è vuota
+
+L'app usa la guida indicata **dalla playlist**. Se non ce n'è una:
+
+- chiedi al fornitore un link che la comprenda;
+- oppure usa il [server](usare-server.md#-playlist-e-guide), dove puoi aggiungerne una a parte.
+
+### Ce l'hanno solo alcuni canali
+
+Gli altri non sono abbinati: **Gestore playlist › Guida**, e accetta i suggerimenti sicuri.
+
+### Gli orari sono sbagliati
+
+Controlla data, ora e fuso del computer. Se sono giusti, l'errore è nella guida del fornitore.
+
+## App
+
+### Ho dimenticato il PIN
+
+Non si recupera. Chiudi l'app e cancella `parental.json` dalla
+[cartella dei dati](usare-app.md#-dove-stanno-i-miei-dati). Perderai anche i blocchi.
+
+### I promemoria non arrivano
+
+Funzionano solo con l'app aperta.
+
+### Non trovo le istantanee
+
+Sono nella cartella **Immagini**. Su macOS le protezioni del sistema potrebbero impedirne il salvataggio.
+
+## Server
+
+### La pagina non si apre
+
+1. È acceso? `docker compose ps` dalla cartella `server`, oppure `systemctl status palinsestra`.
+2. Indirizzo e porta sono giusti? Comincia con `http://`, non `https://`.
+3. Il firewall del NAS o del computer lascia passare la porta 8750 **dalla rete di casa**?
+4. Che cosa dice il registro? `docker compose logs --tail 50 palinsestra` oppure `journalctl -u palinsestra -n 50`.
+
+### La porta è già usata
+
+Scegline un'altra: `install/server-docker.sh --porta 8751`, oppure senza Docker
+[così](installare-server.md#cambiare-porta-o-cartella-delle-registrazioni).
+
+### Con Docker continua a riavviarsi, o parla di permessi
+
+Le cartelle `data` e `secrets` appartengono a un altro utente. Confronta `ls -ln` con `PUID` e `PGID` in `server/.env`, poi
+correggi (con i **tuoi** numeri):
+
+```sh
+sudo chown -R 1000:1000 data secrets
+```
+
+### «Token mancante o non valido»
+
+Copia di nuovo il [token](usare-server.md#-entrare), senza spazi. Un lettore va aggiornato se hai cambiato gli indirizzi del
+suo utente.
+
+### «Il server accetta solo la rete locale»
+
+Ti stai collegando da fuori. Usa una [VPN](usare-server.md#-fuori-casa), non aprire la porta.
+
+### Un canale va nell'app ma non dal server
+
+Alcuni tipi (DASH, `udp://`, `rtp://`, `rtsp://`, `rtmp://`) passano al lettore con l'indirizzo originale: deve saperli
+aprire lui, e deve poterli raggiungere.
+
+## Registrazioni
+
+### Non parte o si è fermata da sola
+
+Leggi lo stato nella pagina. Le cause più comuni:
+
+- **manca spazio**: elimina qualcosa o abbassa il minimo nelle [impostazioni](usare-server.md#️-impostazioni-generali);
+- **il canale non si può registrare**: è cifrato, DASH o con l'audio separato.
+
+### «Il server non riesce a scrivere in quella cartella»
+
+Va prima autorizzata: [con Docker](installare-server.md#registrare-e-fare-i-backup-su-unaltra-cartella) o
+[senza](installare-server.md#cambiare-porta-o-cartella-delle-registrazioni).
+
+## Chiedere aiuto
+
+Apri una segnalazione nella scheda **Issues** del repository. Scrivi sistema operativo, che cosa hai fatto, che cosa ti
+aspettavi e che cosa è successo, con il messaggio esatto.
+
+> [!CAUTION]
+> **Prima di incollare qualcosa, togli i link delle playlist, utenti, password e token.** Coprili anche nelle schermate.

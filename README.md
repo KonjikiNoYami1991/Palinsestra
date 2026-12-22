@@ -13,6 +13,19 @@ registrazioni e un server facoltativo per l'homelab.
 
 ---
 
+<div align="center">
+
+### 📖 [Guide passo passo](docs/guide/README.md)
+
+[Installare l'app](docs/guide/installare-app.md) · [Primi passi](docs/guide/primi-passi.md) ·
+[Usare l'app](docs/guide/usare-app.md) · [Playlist ed editor](docs/guide/playlist.md)<br>
+[Installare il server](docs/guide/installare-server.md) · [Usare il server](docs/guide/usare-server.md) ·
+[WorldLiveTV](docs/guide/worldlivetv.md) · [Problemi](docs/guide/problemi.md)
+
+[![La finestra principale di Palinsestra](docs/guide/immagini/principale.webp)](docs/guide/README.md)
+
+</div>
+
 > ⚠️ **Stato:** in sviluppo, non ancora pronto per l'uso quotidiano. I pacchetti di base (playlist, guida EPG,
 > libreria dei canali, archivi) sono completi e testati; l'app desktop funziona ma non è ancora stata provata a
 > fondo su tutti i sistemi. Avanzamento in [`TODO.md`](TODO.md).
@@ -124,7 +137,7 @@ registrazioni e un server facoltativo per l'homelab.
 - Pannello dettagliato con la **salute del flusso registrato** e i tasti ▶ ⏸ ⏹
 
 **🖥️ Palinsestra Server (facoltativo)**
-- Prima versione pronta ([guida](server/README.md)): vedi "Già pronto"
+- Prima versione pronta ([guida](docs/guide/installare-server.md)): vedi "Già pronto"
 - In arrivo: registrazioni dalla guida dell'app, sincronizzazione di preferiti, ordini e impostazioni
 
 **🧩 Compatibilità WorldLiveTV / Kodi**: link `plugin://` risolti da un componente separato.
@@ -150,8 +163,9 @@ registrazioni e un server facoltativo per l'homelab.
 | `packages/backend_core/` | Archivi e aggiornamenti in sottofondo, condivisi tra app e server |
 | `server/` | [Server facoltativo](server/README.md) per homelab |
 | `sidecar/wltv_resolver/` | Risolutore dei link `plugin://` di WorldLiveTV |
+| `install/` | Script d'installazione facoltativi per app e server ([guide](docs/guide/README.md#-gli-script-dinstallazione)) |
 | `tools/` | `bootstrap.sh` (installa Dart) e `check.sh` (formato, analisi e test) |
-| `docs/` | [Architettura](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [analisi di altri player](docs/ANALISI_PLAYER.md), [master per nuove sessioni](docs/MASTER.md) |
+| `docs/` | [Guide per chi lo usa](docs/guide/README.md), [architettura](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [analisi di altri player](docs/ANALISI_PLAYER.md), [master per nuove sessioni](docs/MASTER.md) |
 
 ## 🛠️ Sviluppo
 

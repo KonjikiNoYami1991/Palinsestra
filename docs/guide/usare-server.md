@@ -1,0 +1,166 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+[← Tutte le guide](README.md)
+
+# 📡 Usare il server
+
+Il server si governa da una pagina web: `http://INDIRIZZO-DEL-SERVER:8750`
+
+[Entrare](#-entrare) · [Playlist e guide](#-playlist-e-guide) · [Collegare l'app](#️-collegare-lapp) ·
+[Kodi](#-kodi) · [Altri lettori](#-vlc-e-altri-lettori) · [Utenti](#-utenti) · [Registrare](#️-registrare) ·
+[Impostazioni](#️-impostazioni-generali) · [Backup](#-backup) · [Fuori casa](#-fuori-casa)
+
+---
+
+## 🔑 Entrare
+
+![La pagina d'accesso del server](immagini/server-accesso.png)
+
+Serve il **token di amministrazione**, scritto alla fine dell'installazione. Per rileggerlo, sul server:
+
+| Installazione | Comando |
+|---|---|
+| Docker | `cat server/data/server-token` |
+| Senza Docker | `sudo cat /var/lib/palinsestra/server-token` |
+
+È una password: chi ce l'ha controlla il server. Ai lettori ne arriva **un altro**, che permette solo di guardare ed è già
+dentro gli indirizzi che copi.
+
+## 📥 Playlist e guide
+
+![Le playlist sul server](immagini/server-playlist.png)
+
+1. In **Playlist** incolla il link e aggiungilo.
+2. Se la playlist non ha una guida, aggiungine una in **Guide EPG** (formato XMLTV, anche `.gz`).
+
+Per usare un **file**, copialo prima nella cartella `playlists` dentro quella dei dati (`server/data/playlists`, oppure
+`/var/lib/palinsestra/playlists`): per sicurezza il server legge solo da lì.
+
+Il server si collega alla sorgente **una volta sola** per canale: se tre TV guardano lo stesso, il fornitore vede una
+connessione. Se una variante cade passa a un'altra dello stesso canale, senza che il lettore se ne accorga.
+
+In **Indirizzi per i player** trovi i due link da dare ai lettori:
+
+![Gli indirizzi per i lettori](immagini/server-indirizzi.png)
+
+> [!WARNING]
+> Anche questi link sono riservati: chi li ha può guardare i tuoi canali.
+
+## 🖥️ Collegare l'app
+
+1. Nell'app: **Aggiungi playlist › Collega un server Palinsestra**.
+2. Scrivi l'indirizzo (per esempio `192.168.1.10`; se la porta è 8750 puoi ometterla) e il token.
+
+![Il collegamento dell'app al server](immagini/collega-server.png)
+
+Va bene il token di amministrazione, che l'app usa una volta e **non conserva**. Puoi anche incollare l'indirizzo completo
+della playlist, per esempio quello di [un utente](#-utenti). I canali si aggiornano ogni ora.
+
+## 📺 Kodi
+
+Serve il componente gratuito **PVR IPTV Simple Client**. I nomi dei menù possono cambiare un po' con la versione; qui è
+Kodi 20 o successivo, in inglese.
+
+1. **Settings › Add-ons › Install from repository › PVR clients › PVR IPTV Simple Client**, poi **Install**.
+2. Apri **Configure**, poi **Add add-on configuration**.
+3. In **General**: *Location* → **Remote path**; in *M3U play list URL* il link di **Copia playlist**.
+4. In **EPG**: *Location* → **Remote path**; in *XMLTV URL* il link di **Copia guida**.
+5. Conferma e riavvia Kodi. I canali sono nella sezione **TV**.
+
+Scrivere quei link con il telecomando è una penitenza: conviene l'app **Kore** o **Yatse** sul telefono, che incolla il
+testo.
+
+<sub>Fonte: [pagina del componente sul wiki di Kodi](https://kodi.wiki/view/Add-on:PVR_IPTV_Simple_Client).</sub>
+
+## 📱 VLC e altri lettori
+
+- **VLC**: **Media › Apri flusso di rete** e incolla il link della playlist. VLC non mostra la guida TV.
+- **Altri lettori** su telefono, tablet e TV: cerca "aggiungi playlist M3U da URL" e, per la guida, "URL EPG" o "XMLTV".
+
+## 👥 Utenti
+
+![Le preferenze di un utente](immagini/server-utenti.png)
+
+Facoltativi. In **Utenti › Aggiungi un utente** scrivi un nome e ottieni **indirizzi suoi**, da mettere sui suoi
+dispositivi. Per ognuno scegli:
+
+- i **gruppi da nascondere**;
+- se **vede le registrazioni**.
+
+**Cambia i suoi indirizzi** rende inutili quelli vecchi: comodo se un link è finito nelle mani sbagliate o hai perso un
+telefono.
+
+> [!NOTE]
+> Non è un controllo parentale: chi conosce l'indirizzo comune vede tutto. A chi deve vedere meno dai solo il suo. Questi
+> utenti sono anche separati da quelli dell'app.
+
+## ⏺️ Registrare
+
+![L'elenco delle registrazioni](immagini/server-registrazioni.png)
+
+In **Registrazioni › Registra un canale**:
+
+1. scegli il **canale**;
+2. lascia vuoto il **titolo** per prenderlo dalla guida;
+3. lascia vuoto l'**inizio** per partire subito, oppure scegli giorno e ora;
+4. scrivi la **durata**, al massimo 24 ore. Abbonda di qualche minuto: non ci sono margini automatici.
+
+Le registrazioni finite si scaricano da lì e compaiono in ogni lettore nel gruppo **«Registrazioni»**. I file si chiamano
+così:
+
+```text
+2026.12.22-20.30.05.123-Rai 1-Telegiornale.ts
+└─ data ─┘ └─ ora ────┘ └canale┘ └programma┘
+```
+
+**Lo spazio è sotto controllo.** Se resta meno di 5 GB liberi (si può cambiare) il server non comincia, e se sta
+registrando si ferma **tenendo il file**. Una registrazione programmata aspetta che si liberi spazio.
+
+Se il canale cade o il server si riavvia, riprende da solo nello stesso file. La parte persa nel frattempo manca.
+
+**Non si possono registrare** i canali cifrati, quelli DASH e quelli con l'audio separato dal video: il server te lo
+dice. Per ora non si registra dalla guida dell'app. Registra solo quello che la legge e il tuo contratto ti permettono.
+
+## ⚙️ Impostazioni generali
+
+![Le impostazioni generali](immagini/server-impostazioni.png)
+
+Valgono per tutti e **subito**, senza riavviare. Svuotando un campo si torna al valore di partenza.
+
+Prima di cambiare la **cartella delle registrazioni** il server deve poterci scrivere:
+[con Docker](installare-server.md#registrare-e-fare-i-backup-su-unaltra-cartella) va collegata al container,
+[senza Docker](installare-server.md#cambiare-porta-o-cartella-delle-registrazioni) va autorizzata. Quelle già fatte restano
+dove sono e continuano a comparire.
+
+## 💾 Backup
+
+Il server copia da solo il suo archivio ogni 24 ore e tiene le ultime 7 copie. **Fai un backup adesso** ne crea una al
+volo. Le copie stanno in `backups`, dentro la cartella dei dati: tienine qualcuna anche su un altro disco.
+
+Nel backup **non** ci sono registrazioni, utenti, impostazioni, token e credenziali delle playlist. Per salvare proprio
+tutto, ferma il server e copia la cartella dei dati e quella `secrets`, e custodiscile bene.
+
+<details>
+<summary><b>Ripristinare un backup</b></summary>
+
+`DATI` è `server/data` con Docker, `/var/lib/palinsestra` senza.
+
+1. Ferma il server: `docker compose stop` (da `server`) oppure `systemctl stop palinsestra`.
+2. Metti da parte il file `DATI/db/library.db`, per sicurezza.
+3. Copia al suo posto `DATI/backups/library-….db`, chiamandolo `library.db`.
+4. Se ci sono, togli `library.db-wal` e `library.db-shm` dalla cartella `DATI/db`.
+5. Senza Docker: `chown palinsestra: /var/lib/palinsestra/db/library.db`
+6. Riavvia: `docker compose start` oppure `systemctl start palinsestra`.
+
+</details>
+
+## 🌍 Fuori casa
+
+**Usa una VPN**, come WireGuard (spesso già nel router) o [Tailscale](https://tailscale.com/). Il dispositivo si comporta
+come se fosse in casa e non devi aprire la porta del server.
+
+Chi ha già un reverse proxy con HTTPS trova i dettagli nel
+[riferimento tecnico](../../server/README.md#sicurezza).
+
+---
+
+**Avanti:** [Canali WorldLiveTV →](worldlivetv.md) · [Problemi e soluzioni →](problemi.md)

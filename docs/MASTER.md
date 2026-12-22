@@ -114,6 +114,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 | File | A cosa serve |
 |---|---|
 | `CLAUDE.md` | Regole brevi caricate automaticamente a ogni turno |
+| `docs/guide/` | Guide per chi usa app e server (da aggiornare insieme alle funzioni), con schermate |
+| `install/` | Script d'installazione facoltativi: app (Linux, macOS, Windows), server (Docker, systemd) |
 | `docs/MASTER.md` | Questo documento: contesto e decisioni |
 | `TODO.md` | Elenco operativo completo, per area |
 | `docs/ARCHITECTURE.md` | Schema dei componenti e principi tecnici |

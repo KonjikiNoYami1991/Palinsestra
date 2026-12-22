@@ -1,0 +1,215 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+[← Tutte le guide](README.md)
+
+# 🖥️ Installare l'app
+
+Scegli il tuo sistema: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-linux)
+
+Non c'è ancora un programma già pronto: l'app si **compila sul tuo computer**. Non serve saper programmare, ma
+servono pazienza e spazio: gli strumenti occupano alcuni GB (di più su Windows e macOS) e la prima volta è la più
+lunga. Dopo puoi [recuperare lo spazio](#recuperare-spazio).
+
+**Prima di tutto** [scarica Palinsestra](README.md#️-scaricare-palinsestra) e apri un terminale nella sua cartella.
+
+---
+
+## 🪟 Windows
+
+Windows 10 o 11 a 64 bit.
+
+> [!WARNING]
+> La versione attuale non è ancora stata provata su Windows, script compreso. Se qualcosa si ferma, il messaggio
+> d'errore è prezioso: conservalo.
+
+### Con lo script
+
+1. Se non hai Git, installalo dal terminale e poi **riapri il terminale**:
+
+   ```powershell
+   winget install -e --id Git.Git
+   ```
+
+2. Dalla cartella `Palinsestra`:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File install\app.ps1
+   ```
+
+3. Lo script controlla che cosa manca e chiede conferma prima di ogni download. Durante il percorso Windows può
+   chiederti due cose:
+   - il **permesso di amministratore** per gli strumenti C++ di Microsoft (diversi GB);
+   - di attivare la **Modalità sviluppatore**: lo script apre la pagina giusta delle Impostazioni, tu sposti
+     l'interruttore e torni al terminale.
+
+4. Alla fine trovi **Palinsestra** nel menu Start.
+
+`-ExecutionPolicy Bypass` vale solo per questo comando: non cambia le regole di sicurezza del computer.
+
+<details>
+<summary><b>A mano, senza script</b></summary>
+
+1. Installa **Git**: `winget install -e --id Git.Git`
+2. Installa **Visual Studio** (la versione Community è gratuita) da
+   [visualstudio.microsoft.com](https://visualstudio.microsoft.com/). Nell'installazione spunta **Sviluppo di
+   applicazioni desktop con C++** e, nei dettagli a destra, anche **C++ ATL** per gli strumenti più recenti.
+   Visual Studio *Code* è un altro programma e non basta.
+3. Attiva la **Modalità sviluppatore**: premi Win+R, scrivi `ms-settings:developers`, dai Invio e sposta
+   l'interruttore.
+4. Scarica [Flutter 3.50.3 per Windows](https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.3-stable.zip)
+   ed estrailo in una cartella tua, per esempio `C:\flutter` (non in `Programmi`).
+5. Dalla cartella `Palinsestra`:
+
+   ```powershell
+   cd app
+   C:\flutter\bin\flutter.bat pub get --enforce-lockfile
+   C:\flutter\bin\flutter.bat build windows --release
+   ```
+
+6. L'app è `app\build\windows\x64\runner\Release\palinsestra.exe`. Sposta dove vuoi **tutta** la cartella
+   `Release`, non solo il file `.exe`, e crea un collegamento.
+
+</details>
+
+---
+
+## 🍎 macOS
+
+macOS 12 o successivo, processore Apple o Intel.
+
+> [!WARNING]
+> La versione attuale non è ancora stata provata su un Mac, script compreso. Ci sono tre limiti prevedibili,
+> dovuti alle protezioni di macOS sull'app:
+> - le playlist da **file** potrebbero non aprirsi: usa un **link**;
+> - il **portachiavi** potrebbe non essere disponibile; in quel caso l'app ti avvisa e ricorda le credenziali solo
+>   fino alla chiusura;
+> - i canali **WorldLiveTV** potrebbero funzionare solo passando dal [server](worldlivetv.md#con-il-server).
+
+### Con lo script
+
+1. Installa **Xcode** dall'App Store (gratuito, molto grande), aprilo una volta e accetta la licenza. Poi, nel
+   Terminale:
+
+   ```sh
+   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+   ```
+
+2. Installa **CocoaPods**. Con [Homebrew](https://brew.sh/it/): `brew install cocoapods`
+3. Dalla cartella `Palinsestra`:
+
+   ```sh
+   install/app.sh
+   ```
+
+4. Trovi **Palinsestra** nella cartella Applicazioni **della tua cartella Inizio** (`~/Applications`), non in
+   quella generale: così non serve la password.
+
+<details>
+<summary><b>A mano, senza script</b></summary>
+
+Dopo i passi 1 e 2 qui sopra:
+
+1. Scarica Flutter 3.50.3: [processori Apple](https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.3-stable.zip)
+   oppure [Intel](https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_3.50.3-stable.zip).
+   Estrailo nella tua cartella Inizio, così da avere `~/flutter`.
+2. Dalla cartella `Palinsestra`:
+
+   ```sh
+   export PATH="$HOME/flutter/bin:$PATH"
+   (cd app && flutter pub get --enforce-lockfile)
+   tools/deps.sh install macos
+   (cd app && flutter build macos --release)
+   mkdir -p ~/Applications
+   cp -R app/build/macos/Build/Products/Release/Palinsestra.app ~/Applications/
+   ```
+
+</details>
+
+---
+
+## 🐧 Linux
+
+Provato su Ubuntu 24.04. Lo script riconosce anche Debian e derivate, Fedora e Arch, dove però non è ancora stato
+provato.
+
+### Con lo script
+
+Dalla cartella `Palinsestra`, **senza** `sudo`:
+
+```sh
+install/app.sh
+```
+
+Se mancano dei pacchetti, lo script ti mostra il comando esatto e chiede il permesso prima di usare `sudo`. Alla
+fine trovi **Palinsestra** nel menù delle applicazioni.
+
+Per conservare le password delle playlist serve un portachiavi attivo: GNOME e KDE lo hanno già (GNOME Keyring,
+KWallet). Senza, l'app funziona ma dimentica le credenziali alla chiusura, e te lo dice.
+
+<details>
+<summary><b>A mano, senza script</b></summary>
+
+1. Installa i pacchetti necessari. Su Ubuntu e Debian:
+
+   ```sh
+   sudo apt update
+   sudo apt install curl git unzip xz-utils clang g++ cmake ninja-build pkg-config \
+     libgtk-3-dev libmpv-dev libsecret-1-dev python3 python3-requests
+   ```
+
+   (`python3-requests` serve solo ai canali WorldLiveTV.)
+
+2. Scarica Flutter 3.50.3 nella tua cartella:
+
+   ```sh
+   curl -L https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz | tar -xJ -C ~
+   export PATH="$HOME/flutter/bin:$PATH"
+   ```
+
+3. Dalla cartella `Palinsestra`, compila e avvia:
+
+   ```sh
+   cd app
+   flutter pub get --enforce-lockfile
+   flutter build linux --release
+   build/linux/x64/release/bundle/palinsestra
+   ```
+
+La cartella `bundle` è l'app completa: puoi spostarla dove vuoi, purché intera.
+
+</details>
+
+---
+
+## 🔄 Aggiornare
+
+Chiudi Palinsestra, poi dalla sua cartella:
+
+```sh
+git pull
+```
+
+e rilancia lo stesso script (o gli stessi comandi di compilazione). Gli strumenti già scaricati si riusano;
+playlist, preferiti e impostazioni restano.
+
+## 🗑️ Disinstallare
+
+| Sistema | Comando |
+|---|---|
+| Windows | `powershell -ExecutionPolicy Bypass -File install\app.ps1 -Disinstalla` |
+| macOS, Linux | `install/app.sh --disinstalla` |
+
+**I tuoi dati restano**, così puoi reinstallare senza ricominciare. Se vuoi eliminare anche quelli, cancella tu la
+[cartella dei dati](usare-app.md#-dove-stanno-i-miei-dati).
+
+### Recuperare spazio
+
+Dopo l'installazione puoi cancellare gli strumenti; al prossimo aggiornamento si riscaricheranno.
+
+| Sistema | Flutter scaricato dallo script | File della compilazione |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\palinsestra-build` | `app\build` |
+| macOS, Linux | `~/.cache/palinsestra-build` | `app/build` |
+
+---
+
+**Avanti:** [Primi passi →](primi-passi.md)

@@ -13,6 +13,19 @@ recordings and an optional homelab server.
 
 ---
 
+<div align="center">
+
+### 📖 [Step-by-step guides](docs/guide/README.md) (in Italian)
+
+[Install the app](docs/guide/installare-app.md) · [First steps](docs/guide/primi-passi.md) ·
+[Use the app](docs/guide/usare-app.md) · [Playlists and editor](docs/guide/playlist.md)<br>
+[Install the server](docs/guide/installare-server.md) · [Use the server](docs/guide/usare-server.md) ·
+[WorldLiveTV](docs/guide/worldlivetv.md) · [Troubleshooting](docs/guide/problemi.md)
+
+[![Palinsestra main window](docs/guide/immagini/principale.webp)](docs/guide/README.md)
+
+</div>
+
 > ⚠️ **Status:** in development, not ready for daily use yet. The core packages (playlists, EPG guide,
 > channel library, storage) are complete and tested; the desktop app works but has not been thoroughly
 > tried on every system yet. Progress is tracked in [`TODO.md`](TODO.md) (in Italian).
@@ -151,6 +164,7 @@ recordings and an optional homelab server.
 | `packages/backend_core/` | Storage and background updates shared by app and server |
 | `server/` | [Optional homelab server](server/README.md) |
 | `sidecar/wltv_resolver/` | Resolver for WorldLiveTV `plugin://` links |
+| `install/` | Optional install scripts for app and server ([guides](docs/guide/README.md), in Italian) |
 | `tools/` | `bootstrap.sh` (installs Dart) and `check.sh` (format, analysis and tests) |
 | `docs/` | Architecture, roadmap and analysis of other players (in Italian) |
 

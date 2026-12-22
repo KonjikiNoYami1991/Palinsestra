@@ -1,0 +1,130 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+[← Tutte le guide](README.md)
+
+# 🗂️ Playlist ed editor
+
+Per chi ha liste lunghe, disordinate o più di una. Si fa tutto dal **Gestore playlist**: l'icona a destra nella barra
+sopra i canali.
+
+> [!TIP]
+> **Puoi provare senza paura.** Palinsestra non modifica mai la playlist originale: le tue scelte sono salvate a parte
+> e sopravvivono agli aggiornamenti.
+
+## Quale strumento mi serve?
+
+| Voglio… | Usa |
+|---|---|
+| togliere gruppi o canali che non guardo | [Contenuto](#scegliere-gruppi-e-canali) |
+| rinominare o spostare gruppi, sempre, anche in futuro | [Regole](#regole-automatiche) |
+| rinominare, spostare o aggiungere singoli canali | [una figlia e l'editor](#creare-una-figlia-e-modificarla) |
+| unire più playlist in una | [una figlia con più madri](#creare-una-figlia-e-modificarla) |
+| togliere i canali ripetuti | [Doppioni](#togliere-i-doppioni) |
+| scoprire quali canali non funzionano più | [Salute](#controllare-i-canali) |
+| sistemare i canali senza guida | [Guida](#abbinare-la-guida) |
+| usare la lista in un altro programma | [Esporta](#esportare) |
+
+## Aggiungere e gestire
+
+![Il gestore: a sinistra le playlist, in alto le schede](immagini/gestore.png)
+
+Il **+** in alto a destra aggiunge una playlist. Per ognuna puoi:
+
+- **spegnerla** con l'interruttore: i canali spariscono, ma non perdi nulla;
+- **spostarla** con le frecce: tra canali uguali ha la precedenza la playlist più in alto;
+- in **Impostazioni**, decidere ogni quanto aggiornarla. Di norma ogni 12 ore, più di rado se non cambia mai;
+- in **Panoramica**, aggiornare subito, correggere le **Credenziali…** o eliminarla.
+
+L'icona con i livelli, in alto, salva un insieme di playlist accese come **profilo** ("Casa", "Sport"), da richiamare
+con un clic.
+
+### Scegliere gruppi e canali
+
+Nella scheda **Contenuto** spunta quello che vuoi vedere. La scelta si riapplica a ogni aggiornamento.
+
+### Regole automatiche
+
+Nella scheda **Regole** premi **Aggiungi regola**. Una regola può nascondere gruppi o canali, rinominare gruppi o
+spostare canali. Qualche esempio:
+
+- *nascondi* i gruppi che contengono `XXX`;
+- *rinomina* il gruppo `ITA | SPORT` in `Sport`;
+- *sposta* in `Notizie` i canali che contengono `TG`.
+
+Si applicano dall'alto in basso, ognuna sul risultato della precedente. Con **Copia regole** e **Incolla regole** le porti
+su un'altra playlist.
+
+## Creare una figlia e modificarla
+
+Per cambiare i singoli canali si crea una **figlia**: una copia che continua a seguire l'originale.
+
+```mermaid
+flowchart LR
+    A["📄 Playlist A<br>originale, intatta"] --> F["✏️ La mia lista<br>figlia, modificabile"]
+    B["📄 Playlist B<br>originale, intatta"] --> F
+    A -. "canali nuovi e aggiornamenti" .-> F
+```
+
+1. Scegli la playlist, apri **Famiglia** e premi **Crea una figlia**.
+2. Dalle un nome e spunta una o più **madri**: con più madri ottieni una lista sola.
+3. Lascia acceso **Segue le madri** per ricevere i canali nuovi. Le tue modifiche restano.
+
+![La creazione di una figlia](immagini/figlia.png)
+
+4. Ora madre e figlia sono accese insieme e vedresti i canali due volte: **spegni la madre** con il suo interruttore.
+   La figlia continua ad aggiornarsi.
+
+### L'editor
+
+Scegli la figlia e apri **Editor**.
+
+![L'editor dei canali](immagini/editor.png)
+
+- Il menù **⋮** modifica, duplica o elimina un canale; le frecce lo spostano.
+- Spunta più canali, oppure usa **Su tutti i visibili** dopo una ricerca, per **cambiare gruppo**, **trovare e
+  sostituire** o **togliere i doppioni** in un colpo solo.
+- **Ctrl+Z** annulla, **Ctrl+Y** ripete.
+- In **Strumenti** trovi la vista del testo M3U e le **Versioni salvate**: prima delle modifiche se ne salva una da sola,
+  e puoi sempre tornare indietro.
+
+Se tu e la playlist originale cambiate la stessa cosa, il canale compare in **Conflitti**: vale la tua versione finché non
+scegli **Usa il valore della madre**.
+
+## Pulizia
+
+### Togliere i doppioni
+
+Nella scheda **Doppioni**, o con l'icona della scopa per tutte le playlist insieme. Quelli **certi** (stesso indirizzo) si
+nascondono in blocco; quelli con un **nome simile** vanno guardati uno per uno. Si nasconde soltanto: dalla scheda
+**Nascosti** recuperi tutto.
+
+### Controllare i canali
+
+La scheda **Salute** apre un canale alla volta, legge pochi dati e ti dice quali rispondono. È lento di proposito, per non
+disturbare il fornitore. Se il tuo abbonamento permette una sola connessione, non guardare la TV nel frattempo.
+
+### Abbinare la guida
+
+La scheda **Guida** mostra quali canali hanno i programmi e propone gli abbinamenti per gli altri. I suggerimenti sicuri si
+accettano tutti insieme.
+
+> [!NOTE]
+> L'app usa la guida **indicata nella playlist** e per ora non permette di aggiungerne un'altra. Se la tua lista non ne ha
+> una, puoi aggiungerla sul [server](usare-server.md#-playlist-e-guide).
+
+### Tornare indietro
+
+La scheda **Cronologia** elenca che cosa è cambiato a ogni aggiornamento e conserva le tue scelte precedenti, da
+ripristinare con un clic.
+
+## Esportare
+
+In **Editor › Strumenti › Esporta…** scegli il formato: M3U così com'è, M3U per i lettori comuni, M3U per Kodi, JSON o CSV
+per i fogli di calcolo.
+
+> [!WARNING]
+> Di norma utenti, password e token vengono **tolti** dal file, che quindi può non funzionare così com'è. Attiva
+> **Includi le credenziali** solo per un file che resta tuo: chi lo riceve potrebbe usare il tuo abbonamento.
+
+---
+
+**Avanti:** [Installare il server →](installare-server.md) · [Problemi e soluzioni →](problemi.md)

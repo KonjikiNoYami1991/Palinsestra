@@ -59,6 +59,17 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       app bundle o `--split-per-abi` (libmpv per 4 architetture, ~23 MB compressi)
 - [ ] macOS/iOS: provare su un Mac vero `tools/deps.sh install macos|ios` + build senza rete
 
+## Guide e installazione (richiesta utente: "belle guide da mettere su github" e script facoltativi)
+- [x] Guide per chi usa app, server e WorldLiveTV, con schermate vere e canali inventati (`docs/guide/`)
+- [x] Script facoltativi (`install/`): app su Linux provata da zero, con aggiornamento e rimozione (Ubuntu 24.04);
+      server con systemd idem; server con Docker provato con l'immagine già pronta
+- [ ] Provare: `install/app.ps1` su Windows, `install/app.sh` su macOS, Fedora e Arch, costruzione completa
+      dell'immagine Docker, LXC vero, ARM
+- [ ] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV
+- [ ] App: aggiungere una guida EPG a parte (oggi solo quella della playlist; il testo della copertura rimanda a
+      un'impostazione che non c'è)
+- [ ] Guide in inglese
+
 ## m3u_core (parser M3U)
 - [x] Round-trip byte per byte (BOM, CRLF/LF/CR, Latin-1, nessun a capo finale) + fuzz test
 - [x] Attributi tolleranti (virgolette doppie/singole/assenti/non chiuse, attaccati, virgole)
