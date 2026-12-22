@@ -109,7 +109,7 @@ così:
 
 ```text
 2026.12.22-20.30.05.123-Rai 1-Telegiornale.ts
-└─ data ─┘ └─ ora ────┘ └canale┘ └programma┘
+└──data──┘ └───ora────┘ └─tv┘ └programma─┘
 ```
 
 **Lo spazio è sotto controllo.** Se resta meno di 5 GB liberi (si può cambiare) il server non comincia, e se sta
