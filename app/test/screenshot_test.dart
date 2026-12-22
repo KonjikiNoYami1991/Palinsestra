@@ -17,9 +17,9 @@ void main() {
     final at = DateTime(2026, 12, 19, 21, 5, 9);
     expect(
       screenshotName('Rai 1 HD / "Prova"?', at),
-      'palinsestra-Rai-1-HD-Prova-20261219-210509.png',
+      "palinsestra-Rai-1-HD-'Prova'-20261219-210509",
     );
-    expect(screenshotName(':::', at), 'palinsestra-video-20261219-210509.png');
+    expect(screenshotName(':::', at), 'palinsestra-video-20261219-210509');
   });
 
   testWidgets('fotogramma salvato e percorso scritto', (tester) async {

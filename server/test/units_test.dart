@@ -172,14 +172,6 @@ void main() {
     );
   });
 
-  test('nomi dei file validi ovunque', () {
-    expect(safeFileName('C\'è: "Posta" per te?'), "C'è 'Posta' per te");
-    expect(safeFileName('Sport 24/7 | <HD>...'), 'Sport 24 7 HD');
-    expect(safeFileName(' ?*. '), Recorder.untitled);
-    final long = safeFileName('è' * 100, maxBytes: 75);
-    expect(utf8.encode(long).length, 74);
-  });
-
   test('spazio libero letto dal sistema', () async {
     expect(await freeSpace(tmp.path), greaterThan(0));
     expect(await freeSpace('${tmp.path}/manca'), isNull);

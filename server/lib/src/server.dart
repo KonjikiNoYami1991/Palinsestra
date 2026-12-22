@@ -687,7 +687,8 @@ final class PalinsestraServer {
       throw const ApiError(400, 'invalid', 'id: solo lettere, cifre, - e _');
     }
     final all = await _readSources(backend);
-    if (all.any((e) => e.$1.id == id)) {
+    // L'id dà il nome al file di cache: su Windows le maiuscole non contano.
+    if (all.any((e) => e.$1.id.toLowerCase() == id.toLowerCase())) {
       throw const ApiError(
         409,
         'exists',

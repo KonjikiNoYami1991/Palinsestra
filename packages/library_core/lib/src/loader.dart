@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'adaptive.dart';
 import 'credentials.dart';
@@ -492,7 +493,7 @@ final class PlaylistLoader {
 
   /// Nome di file sicuro su ogni sistema; gli id "strani" diventano esadecimali.
   static String _safeName(String id) =>
-      RegExp(r'^[A-Za-z0-9_-]{1,100}$').hasMatch(id)
+      RegExp(r'^[A-Za-z0-9_-]{1,100}$').hasMatch(id) && !isReservedFileName(id)
       ? id
       : '~${utf8.encode(id).map((b) => b.toRadixString(16).padLeft(2, '0')).join()}';
 }

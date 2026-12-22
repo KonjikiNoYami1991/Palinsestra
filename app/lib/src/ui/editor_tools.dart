@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/storage_core.dart';
 
 import '../library_controller.dart';
 import 'playlist_manager.dart' show formatWhen;
@@ -509,7 +510,8 @@ class _ExportDialogState extends State<_ExportDialog> {
     String? path;
     if (_desktop) {
       final loc = await getSaveLocation(
-        suggestedName: '${widget.source.name}.$ext',
+        suggestedName:
+            '${safeFileName(widget.source.name, fallback: 'playlist')}.$ext',
         acceptedTypeGroups: [
           switch (_format) {
             M3uExportFormat.json => const XTypeGroup(
@@ -540,11 +542,15 @@ class _ExportDialogState extends State<_ExportDialog> {
         // Il file M3U appena scritto diventa il formato scelto.
         final text = await _text();
         if (text == null) return;
-        final file = File(out);
         var target = out;
         if (path == null) {
-          target = '${out.substring(0, out.lastIndexOf('.'))}.$ext';
-          if (target != out) file.deleteSync();
+          final file = File(out);
+          target = createFreeFile(
+            file.parent.path,
+            safeFileName(widget.source.name, fallback: 'playlist'),
+            ext,
+          ).path;
+          file.deleteSync();
         }
         File(target).writeAsStringSync(text, flush: true);
         out = target;

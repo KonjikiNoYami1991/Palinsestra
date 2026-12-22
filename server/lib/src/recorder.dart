@@ -7,6 +7,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:storage_core/storage_core.dart';
+
 /// Byte liberi per l'utente nel disco che contiene [directory]; `null` se
 /// non si riesce a saperlo. Usa `df` (Linux, macOS, immagine Docker).
 Future<int?> freeSpace(String directory) async {
@@ -355,17 +357,6 @@ final class Recorder {
     _save();
     log('Registrazione ${r.state.name}: ${r.title}');
   }
-
-  /// Nome libero in [directory]: quello di [recordingBaseName], con ` (2)`,
-  /// ` (3)`… in fondo solo se è già usato.
-  String newName(Recording r, String extension) {
-    final base = recordingBaseName(r.start, r.channel, r.title);
-    var name = '$base.$extension';
-    for (var i = 2; File('$directory/$name').existsSync(); i++) {
-      name = '$base ($i).$extension';
-    }
-    return name;
-  }
 }
 
 /// Formato dei nomi dei file registrati, definito solo qui:
@@ -380,31 +371,7 @@ String recordingBaseName(DateTime start, String channel, String title) {
       '-${pad(t.hour)}.${pad(t.minute)}.${pad(t.second)}'
       '.${pad(t.millisecond, 3)}'
       '-${safeFileName(channel, maxBytes: 40)}'
-      '-${safeFileName(title, maxBytes: 68)}';
-}
-
-/// [text] valido come parte del nome di un file anche su Windows e sulle
-/// condivisioni di rete, lungo al massimo [maxBytes] in UTF-8.
-String safeFileName(String text, {int maxBytes = 75}) {
-  String trim(String s) => s.replaceAll(RegExp(r'^[. ]+|[. ]+$'), '');
-  final clean = trim(
-    text
-        .replaceAll(RegExp(r'[\s\x00-\x1f\x7f]+'), ' ')
-        .replaceAll(RegExp(r' ?[:/\\|] ?'), ' ')
-        .replaceAll('"', "'")
-        .replaceAll(RegExp('[<>?*]'), '')
-        .replaceAll(RegExp(' +'), ' '),
-  );
-  final out = StringBuffer();
-  var bytes = 0;
-  for (final rune in clean.runes) {
-    final c = String.fromCharCode(rune);
-    bytes += utf8.encode(c).length;
-    if (bytes > maxBytes) break;
-    out.write(c);
-  }
-  final short = trim('$out');
-  return short.isEmpty ? Recorder.untitled : short;
+      '-${safeFileName(title, maxBytes: 68, fallback: Recorder.untitled)}';
 }
 
 /// Una registrazione in corso.
@@ -461,13 +428,13 @@ final class _Job {
 
   Future<void> _write(List<int> bytes, String extension) async {
     if (_out == null) {
-      if (r.file == null) {
-        // Creato subito: due registrazioni che partono insieme non possono
-        // prendersi lo stesso nome.
-        final name = owner.newName(r, extension);
-        File('${owner.directory}/$name').createSync(exclusive: true);
-        r.file = name;
-      }
+      // Creato subito: due registrazioni che partono insieme non possono
+      // prendersi lo stesso nome.
+      r.file ??= createFreeFile(
+        owner.directory,
+        recordingBaseName(r.start, r.channel, r.title),
+        extension,
+      ).uri.pathSegments.last;
       _out = await owner.fileOf(r)!.open(mode: FileMode.writeOnlyAppend);
       owner._save();
     }

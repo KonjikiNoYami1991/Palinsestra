@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
+import 'package:storage_core/storage_core.dart';
 
 import 'epg_coverage.dart';
 import 'services.dart';
@@ -616,17 +617,12 @@ final class Backend {
     if (target == null) {
       final root = w.services.dataDir?.root;
       if (root == null) throw StateError('Nessuna cartella dei dati');
-      final name = lib
-          .sources()
-          .firstWhere((s) => s.id == id)
-          .name
-          .replaceAll(RegExp(r'[^\p{L}\p{N} ._+-]', unicode: true), '_')
-          .trim();
-      final dir = Directory('$root${Platform.pathSeparator}esportazioni')
-        ..createSync(recursive: true);
-      target =
-          '${dir.path}${Platform.pathSeparator}'
-          '${name.isEmpty ? 'playlist' : name}.m3u';
+      final name = lib.sources().firstWhere((s) => s.id == id).name;
+      target = createFreeFile(
+        '$root${Platform.pathSeparator}esportazioni',
+        safeFileName(name, fallback: 'playlist'),
+        'm3u',
+      ).path;
     }
     File(target).writeAsStringSync(
       exportText(doc, withCredentials: withCredentials),

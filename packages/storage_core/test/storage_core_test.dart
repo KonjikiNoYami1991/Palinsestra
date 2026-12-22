@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart';
@@ -17,6 +18,30 @@ grpcfuse /host fuse.grpcfuse rw 0 0
 ''';
 
 void main() {
+  group('nomi dei file', () {
+    test('caratteri vietati sostituiti, mai un errore', () {
+      expect(safeFileName('C\'è: "Posta" per te?'), "C'è 'Posta' per te");
+      expect(safeFileName('Sport 24/7 | <HD>...'), 'Sport 24 7 HD');
+      expect(safeFileName('a\u0000b\tc\u202e'), 'a b c');
+      expect(safeFileName(' ?*. ', fallback: 'x'), 'x');
+      expect(utf8.encode(safeFileName('è' * 100, maxBytes: 75)).length, 74);
+      for (final bad in ['CON', 'nul.m3u', 'Com1', 'LPT².txt', 'aux .x']) {
+        expect(safeFileName(bad), '_$bad');
+      }
+      expect(safeFileName('Console'), 'Console');
+    });
+
+    test('mai sopra un file esistente, maiuscole comprese', () {
+      final dir = Directory.systemTemp.createTempSync('palinsestra-nomi');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      String next(String base) =>
+          createFreeFile('${dir.path}/x', base, 'ts').uri.pathSegments.last;
+      expect(next('Rai 1'), 'Rai 1.ts');
+      expect(next('RAI 1'), 'RAI 1 (2).ts');
+      expect(next('Rai 1'), 'Rai 1 (3).ts');
+    });
+  });
+
   group('DataDir', () {
     test('variabili d\'ambiente (bind mount Docker)', () {
       final d = DataDir.resolve(

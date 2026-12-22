@@ -76,6 +76,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   scalabile, bersagli grandi, focus visibile, tastiera e telecomando). Dettagli in `TODO.md`.
 - **Sorgenti non comuni e VPN** (richiesta utente, per tutte le piattaforme della release): playlist anche da
   link Drive/Dropbox/OneDrive, WebDAV, FTP/SFTP, HTTP(S) ecc., e VPN integrata. Dettagli in `TODO.md`.
+- **Nomi di file validi su Windows ovunque** (richiesta utente): ogni nome che dipende da dati variabili passa
+  da `safeFileName` e si crea con `createFreeFile` (`packages/storage_core`), su qualunque sistema. I caratteri
+  vietati si sostituiscono da soli: un nome non deve mai far fallire una scrittura o dare un errore.
 - Dopo ogni commit si fa il push su `main` (un controllo automatico dell'ambiente lo richiede).
 
 ## 5. Come lavora l'utente (preferenze di metodo)

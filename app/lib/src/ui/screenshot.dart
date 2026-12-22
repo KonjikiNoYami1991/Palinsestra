@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/storage_core.dart';
 
 import '../playback.dart';
 
@@ -27,17 +28,14 @@ Future<Directory> picturesDirectory() async {
   return await pictures.exists() ? pictures : Directory(home);
 }
 
-/// Nome del file: canale e ora, senza caratteri vietati nei nomi di file.
+/// Nome del file, senza estensione: canale e ora.
 String screenshotName(String channel, DateTime at) {
   String two(int n) => n.toString().padLeft(2, '0');
-  final safe = channel
-      .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '')
-      .replaceAll(RegExp(r'\s+'), '-')
-      .trim();
+  final safe = safeFileName(channel, fallback: 'video').replaceAll(' ', '-');
   final stamp =
       '${at.year}${two(at.month)}${two(at.day)}-'
       '${two(at.hour)}${two(at.minute)}${two(at.second)}';
-  return 'palinsestra-${safe.isEmpty ? 'video' : safe}-$stamp.png';
+  return 'palinsestra-$safe-$stamp';
 }
 
 /// Salva il fotogramma attuale e lo dice in basso (con il percorso).
@@ -55,11 +53,10 @@ Future<void> takeScreenshot(
     if (bytes == null || bytes.isEmpty) {
       text = 'Nessun fotogramma da salvare';
     } else {
-      final dir = await folder();
-      await dir.create(recursive: true);
-      final file = File(
-        '${dir.path}${Platform.pathSeparator}'
-        '${screenshotName(channel.name, DateTime.now())}',
+      final file = createFreeFile(
+        (await folder()).path,
+        screenshotName(channel.name, DateTime.now()),
+        'png',
       );
       await file.writeAsBytes(bytes, flush: true);
       text = 'Immagine salvata in ${file.path}';
