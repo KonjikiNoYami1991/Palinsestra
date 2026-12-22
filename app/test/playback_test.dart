@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
@@ -33,6 +35,7 @@ const _two =
     '#EXTINF:-1 tvg-id="x",X\nhttp://s/sd\n';
 
 void main() {
+  wltvTests();
   test('tutte le varianti cadono: resta sul canale e riprova', () {
     fakeAsync((async) {
       final engine = FakeEngine();
@@ -174,4 +177,128 @@ void main() {
       });
     },
   );
+}
+
+/// Resolver finto: risponde secondo la mappa (eccezione o stream).
+class _FakeResolver implements PluginResolver {
+  _FakeResolver(this.answers);
+  final Map<String, Object> answers;
+  final asked = <String>[];
+  Completer<void>? gate;
+
+  @override
+  bool handles(String url) => isWltvUrl(url);
+
+  @override
+  Future<ResolvedStream> resolve(String url) async {
+    asked.add(url);
+    if (gate case final g?) await g.future;
+    return switch (answers[url]) {
+      final ResolvedStream s => s,
+      final WltvException e => throw e,
+      _ => throw const WltvException('not_found', 'Non disponibile'),
+    };
+  }
+}
+
+const _wltv = 'plugin://plugin.video.wltvhelper/?play/rai/Rai 1';
+const _wltvAndHttp =
+    '#EXTM3U\n'
+    '#EXTINF:-1 tvg-id="r",Rai 1\n$_wltv\n'
+    '#EXTINF:-1 tvg-id="r",Rai 1 bis\nhttp://s/rai\n';
+
+void wltvTests() {
+  group('canali WorldLiveTV (plugin://)', () {
+    test('risolti dal sidecar, con gli header del broadcaster', () async {
+      final engine = FakeEngine();
+      final resolver = _FakeResolver({
+        _wltv: const ResolvedStream(
+          url: 'https://cdn/rai1.m3u8',
+          headers: {'user-agent': 'Broadcaster', 'Referer': 'https://rai'},
+        ),
+      });
+      final p = PlaybackController(engine, pluginResolver: resolver);
+      await p.play(_channel(_wltvAndHttp, userAgent: 'Sorgente'));
+      expect(resolver.asked, [_wltv]);
+      expect(engine.opened, ['https://cdn/rai1.m3u8']);
+      expect(engine.headers.single, {
+        'user-agent': 'Broadcaster',
+        'Referer': 'https://rai',
+      });
+      expect(p.state, PlaybackState.opening);
+    });
+
+    test('errore del resolver: failover alla variante normale', () async {
+      final engine = FakeEngine();
+      final p = PlaybackController(
+        engine,
+        pluginResolver: _FakeResolver({
+          _wltv: const WltvException('timeout', 'Il sito non ha risposto'),
+        }),
+      );
+      await p.play(_channel(_wltvAndHttp));
+      await Future<void>.delayed(Duration.zero);
+      expect(engine.opened, ['http://s/rai']);
+      expect(p.message, startsWith('Il sito non ha risposto, passo a'));
+    });
+
+    test('DRM: si dice e non si riprova', () {
+      fakeAsync((async) {
+        final engine = FakeEngine();
+        final p = PlaybackController(
+          engine,
+          pluginResolver: _FakeResolver({
+            _wltv: const ResolvedStream(
+              url: 'https://cdn/x.mpd',
+              drmSystem: 'widevine',
+            ),
+          }),
+        );
+        p.play(_channel('#EXTM3U\n#EXTINF:-1 tvg-id="r",Rai 1\n$_wltv\n'));
+        async.flushMicrotasks();
+        expect(engine.opened, isEmpty);
+        expect(p.state, PlaybackState.failed);
+        expect(p.message, contains('DRM (widevine)'));
+        expect(p.retryAt, isNull);
+      });
+    });
+
+    test('errore temporaneo senza alternative: riprova più tardi', () {
+      fakeAsync((async) {
+        final resolver = _FakeResolver({
+          _wltv: const WltvException('timeout', 'Il sito non ha risposto'),
+        });
+        final p = PlaybackController(FakeEngine(), pluginResolver: resolver);
+        p.play(_channel('#EXTM3U\n#EXTINF:-1 tvg-id="r",Rai 1\n$_wltv\n'));
+        async.flushMicrotasks();
+        expect(p.message, contains('Il sito non ha risposto. Nuovo tentativo'));
+        async.elapse(const Duration(seconds: 5));
+        expect(resolver.asked, hasLength(2));
+      });
+    });
+
+    test('risposta arrivata dopo un cambio di canale: scartata', () async {
+      final engine = FakeEngine();
+      final resolver = _FakeResolver({
+        _wltv: const ResolvedStream(url: 'https://cdn/tardi.m3u8'),
+      })..gate = Completer<void>();
+      final p = PlaybackController(engine, pluginResolver: resolver);
+      final pending = p.play(
+        _channel('#EXTM3U\n#EXTINF:-1 tvg-id="r",Rai 1\n$_wltv\n'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      await p.play(_channel(_two));
+      resolver.gate!.complete();
+      await pending;
+      expect(engine.opened, ['http://s/hd']);
+    });
+
+    test('senza resolver: lo dice', () async {
+      final engine = FakeEngine();
+      final p = PlaybackController(engine);
+      await p.play(_channel('#EXTM3U\n#EXTINF:-1,R\n$_wltv\n'));
+      expect(engine.opened, isEmpty);
+      expect(p.message, contains('Python 3'));
+    });
+  });
 }

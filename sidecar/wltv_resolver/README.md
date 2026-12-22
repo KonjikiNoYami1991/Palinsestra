@@ -55,6 +55,14 @@ Token: header `Authorization: Bearer <token>` o parametro `token`. Errori:
 | `PALINSESTRA_WLTV_DENY` | broadcaster esclusi, separati da virgola |
 | `PALINSESTRA_WLTV_DEBUG` | `1` per i log dell'addon su stderr |
 
+## Uso dall'app
+L'app avvia il sidecar da sola al primo canale `plugin://` (`WltvSidecar` in
+`packages/library_core/lib/src/wltv.dart`), con un token nuovo a ogni avvio, e lo chiude
+all'uscita. Se cade, la richiesta successiva lo riavvia. Cerca:
+- Python: `PALINSESTRA_WLTV_PYTHON` (es. `py -3`), altrimenti `python3`/`python` (`py -3` su Windows);
+- il sidecar: `PALINSESTRA_WLTV_SIDECAR_DIR`, altrimenti una cartella `sidecar/wltv_resolver`
+  accanto all'eseguibile o in una cartella superiore (va bene per le build di sviluppo).
+
 ## Legalità e DRM
 Palinsestra serve solo per sorgenti legali: chi usa il sidecar resta responsabile delle
 liste che carica. Con `PALINSESTRA_WLTV_DENY` si escludono i broadcaster che non si vogliono

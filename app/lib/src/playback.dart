@@ -77,6 +77,7 @@ class PlaybackController extends ChangeNotifier {
       base: Duration(seconds: 5),
       max: Duration(minutes: 2),
     ),
+    this.pluginResolver,
   }) {
     _subs = [
       engine.errors.listen(_onError),
@@ -97,6 +98,14 @@ class PlaybackController extends ChangeNotifier {
   }
 
   final PlaybackEngine engine;
+
+  /// Risolve i link `plugin://` (sidecar WorldLiveTV); `null` = non
+  /// disponibile, e quei canali lo dicono invece di provare ad aprirsi.
+  final PluginResolver? pluginResolver;
+
+  /// Cresce a ogni apertura: una risoluzione lenta arrivata dopo un cambio
+  /// di canale viene scartata.
+  int _openSeq = 0;
 
   /// Attesa tra un giro di tentativi e il successivo.
   final RetryBackoff retryBackoff;
@@ -195,6 +204,7 @@ class PlaybackController extends ChangeNotifier {
     _message = null;
     _replay = title;
     _state = PlaybackState.opening;
+    _openSeq++;
     notifyListeners();
     await engine.open(url, headers: headersOf(v));
     return true;
@@ -251,6 +261,7 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> stop() async {
     _cancelRetry();
+    _openSeq++; // una risoluzione ancora in corso non riapre nulla
     // Così ⏯ e "ultimo canale" riprendono proprio quello fermato.
     if (_channel case final c?) _previous = c;
     _failures = 0;
@@ -296,21 +307,55 @@ class PlaybackController extends ChangeNotifier {
   Future<void> _open(ChannelVariant v) async {
     _variant = v;
     _tried.add(v.key);
-    final url = v.entry.streamUrl;
+    final seq = ++_openSeq;
+    var url = v.entry.streamUrl;
+    var headers = headersOf(v);
     if (url.toLowerCase().startsWith('plugin://')) {
       // Le playlist WorldLiveTV/Kodi non hanno indirizzi diretti.
-      _fail(
-        'Questo canale richiede il resolver WorldLiveTV (non ancora '
-        'disponibile)',
-      );
-      return;
+      final resolver = pluginResolver;
+      if (resolver == null || !resolver.handles(url)) {
+        _fail(
+          resolver == null
+              ? 'Questo canale richiede il resolver WorldLiveTV (Python 3 e '
+                    'la cartella sidecar non trovati)'
+              : 'Link plugin:// non supportato (solo WorldLiveTV)',
+        );
+        return;
+      }
+      _state = PlaybackState.opening;
+      notifyListeners();
+      final ResolvedStream stream;
+      try {
+        stream = await resolver.resolve(url);
+      } on WltvException catch (e) {
+        if (seq != _openSeq) return; // nel frattempo si è cambiato canale
+        _onError(e.message, reason: e.message, retry: e.transient);
+        return;
+      }
+      if (seq != _openSeq) return;
+      if (stream.drmSystem case final drm?) {
+        // Il DRM si segnala e basta: libmpv non lo gestisce, e non si aggira.
+        final reason = 'Canale protetto da DRM ($drm): non riproducibile';
+        _onError(reason, reason: reason, retry: false);
+        return;
+      }
+      url = stream.url;
+      // Gli header del broadcaster sono i più specifici e vincono.
+      for (final MapEntry(:key, :value) in stream.headers.entries) {
+        headers.removeWhere((k, _) => k.toLowerCase() == key.toLowerCase());
+        headers[key] = value;
+      }
+    } else {
+      _state = PlaybackState.opening;
+      notifyListeners();
     }
-    _state = PlaybackState.opening;
-    notifyListeners();
-    await engine.open(url, headers: headersOf(v));
+    await engine.open(url, headers: headers);
   }
 
-  void _onError(String error) {
+  /// [reason]: causa da mostrare all'utente (altrimenti un messaggio
+  /// generico, perché gli errori di libmpv sono tecnici). [retry] `false`:
+  /// riprovare non serve (es. DRM), quindi niente tentativi automatici.
+  void _onError(String error, {String? reason, bool retry = true}) {
     final channel = _channel, current = _variant;
     if (channel == null || current == null) return;
     if (_replay != null) {
@@ -323,6 +368,10 @@ class PlaybackController extends ChangeNotifier {
         .where((c) => !_tried.contains(c.key))
         .firstOrNull;
     if (next == null) {
+      if (!retry) {
+        _fail(reason ?? 'Canale non disponibile');
+        return;
+      }
       _failures++;
       final wait = retryBackoff.after(_failures);
       _retryAt = DateTime.now().add(wait);
@@ -332,13 +381,14 @@ class PlaybackController extends ChangeNotifier {
         unawaited(retryNow());
       });
       _fail(
-        'Canale non disponibile. Nuovo tentativo tra ${_seconds(wait)} '
-        '(resto su questo canale)',
+        '${reason ?? 'Canale non disponibile'}. Nuovo tentativo tra '
+        '${_seconds(wait)} (resto su questo canale)',
       );
       return;
     }
     _failoverAt = DateTime.now();
-    _message = 'Variante non disponibile, passo a: ${next.source.name}';
+    _message =
+        '${reason ?? 'Variante non disponibile'}, passo a: ${next.source.name}';
     unawaited(_open(next));
   }
 

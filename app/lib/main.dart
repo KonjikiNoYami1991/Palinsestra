@@ -11,6 +11,8 @@ import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:library_core/library_core.dart'
+    show WltvSidecar, WltvSidecarConfig;
 import 'package:storage_core/storage_core.dart' show DataDir;
 
 import 'src/keychain_vault.dart';
@@ -35,9 +37,15 @@ Future<void> main() async {
   );
   final engine = MediaKitEngine();
   final library = LibraryController(backend);
-  final playback = PlaybackController(engine);
+  final dataRoot = DataDir.resolve().root;
+  // Sidecar WorldLiveTV: parte solo al primo canale plugin:// (serve Python 3).
+  final wltvConfig = WltvSidecarConfig.discover(
+    environment: {'PALINSESTRA_DATA_DIR': dataRoot},
+  );
+  final wltv = wltvConfig == null ? null : WltvSidecar(wltvConfig);
+  final playback = PlaybackController(engine, pluginResolver: wltv);
   // Preferenze dell'interfaccia nella cartella dei dati (stessa del backend).
-  final root = '${DataDir.resolve().root}${Platform.pathSeparator}';
+  final root = '$dataRoot${Platform.pathSeparator}';
   final settings = await AppSettings.load(File('${root}settings.json'));
   final parental = await ParentalControl.load(File('${root}parental.json'));
   final reminders = await Reminders.load(File('${root}reminders.json'));
@@ -69,6 +77,7 @@ Future<void> main() async {
       window: const NativeWindow(),
       multiview: MultiviewSupport(
         createEngine: MediaKitEngine.new,
+        pluginResolver: wltv,
         video: (_, engine) => Video(
           controller: (engine as MediaKitEngine).controller,
           controls: null,
@@ -87,6 +96,7 @@ Future<void> main() async {
       await parental.flush();
       await reminders.flush();
       await engine.dispose();
+      await wltv?.dispose();
       library.dispose();
       await backend.close();
       return AppExitResponse.exit;

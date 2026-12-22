@@ -37,7 +37,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ `sidecar/wltv_resolver`: sidecar Python che risolve i link `plugin://plugin.video.wltvhelper/…`
   eseguendo i broadcaster dell'addon ufficiale (scaricato dall'upstream, MD5, hotfix) con un'imitazione
   minima di Kodi, worker isolato con timeout, API HTTP locale con token, 28 test (`tools/check.sh sidecar`).
-  Manca il collegamento con l'app (client Dart). Vedi `sidecar/wltv_resolver/README.md`.
+  L'app lo avvia al primo canale `plugin://` (`WltvSidecar` in `library_core`, serve Python 3 con
+  `requests`). Mancano l'impostazione dei percorsi e la distribuzione nei pacchetti. Vedi
+  `sidecar/wltv_resolver/README.md`.
 - ⏳ `server/`: cartella vuota.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)

@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:library_core/library_core.dart';
+import 'package:test/test.dart';
+
+const _link = 'plugin://plugin.video.wltvhelper/?play/rai/Rai 1';
+
+/// Sidecar finto: risponde come l'API HTTP vera.
+Future<HttpServer> _fakeSidecar(String token) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  server.listen((req) async {
+    final resp = req.response..headers.contentType = ContentType.json;
+    final auth = req.headers.value(HttpHeaders.authorizationHeader);
+    if (req.uri.path == '/health') {
+      resp.write(jsonEncode({'ok': true}));
+    } else if (auth != 'Bearer $token') {
+      resp.statusCode = 401;
+      resp.write(jsonEncode({'error': 'unauthorized'}));
+    } else {
+      final url = req.uri.queryParameters['url'] ?? '';
+      if (url.contains('drm')) {
+        resp.write(
+          jsonEncode({
+            'url': 'https://cdn/x.mpd',
+            'manifest': 'dash',
+            'drm': {'system': 'widevine', 'license_key': 'k'},
+          }),
+        );
+      } else if (url.contains('requests')) {
+        resp.statusCode = 502;
+        resp.write(
+          jsonEncode({
+            'error': 'broadcaster_error',
+            'message': "ModuleNotFoundError: No module named 'requests'",
+          }),
+        );
+      } else if (url == _link) {
+        resp.write(
+          jsonEncode({
+            'url': 'https://cdn/live.m3u8',
+            'headers': {'User-Agent': 'UA', 'Referer': 'https://rai'},
+            'manifest': 'hls',
+            'drm': null,
+            'title': 'Rai 1',
+          }),
+        );
+      } else {
+        resp.statusCode = 404;
+        resp.write(jsonEncode({'error': 'not_found', 'message': 'vuoto'}));
+      }
+    }
+    await resp.close();
+  });
+  return server;
+}
+
+void main() {
+  group('WltvClient', () {
+    late HttpServer server;
+    late WltvClient client;
+
+    setUp(() async {
+      server = await _fakeSidecar('t0k');
+      client = WltvClient(Uri.parse('http://127.0.0.1:${server.port}'), 't0k');
+    });
+    tearDown(() async {
+      client.close();
+      await server.close(force: true);
+    });
+
+    test('risolve un link', () async {
+      expect(client.handles(_link), isTrue);
+      expect(client.handles('https://x/y.m3u8'), isFalse);
+      final s = await client.resolve(_link);
+      expect(s.url, 'https://cdn/live.m3u8');
+      expect(s.headers, {'User-Agent': 'UA', 'Referer': 'https://rai'});
+      expect((s.manifest, s.drmSystem, s.title), ('hls', null, 'Rai 1'));
+      expect(await client.ping(), isTrue);
+    });
+
+    test('DRM solo segnalato', () async {
+      final s = await client.resolve('${_link}drm');
+      expect(s.drmSystem, 'widevine');
+    });
+
+    test('errori tradotti per l\'utente', () async {
+      await expectLater(
+        client.resolve('${_link}x'),
+        throwsA(
+          isA<WltvException>()
+              .having((e) => e.code, 'code', 'not_found')
+              .having((e) => e.transient, 'transient', isFalse),
+        ),
+      );
+      await expectLater(
+        client.resolve('${_link}requests'),
+        throwsA(
+          isA<WltvException>().having(
+            (e) => e.message,
+            'message',
+            contains('pip install requests'),
+          ),
+        ),
+      );
+      final wrong = WltvClient(client.base, 'sbagliato');
+      await expectLater(
+        wrong.resolve(_link),
+        throwsA(
+          isA<WltvException>().having((e) => e.code, 'code', 'unavailable'),
+        ),
+      );
+      wrong.close();
+    });
+
+    test('sidecar spento', () async {
+      await server.close(force: true);
+      await expectLater(
+        client.resolve(_link),
+        throwsA(
+          isA<WltvException>().having((e) => e.code, 'code', 'unavailable'),
+        ),
+      );
+      expect(await client.ping(), isFalse);
+    });
+  });
+
+  group('WltvSidecarConfig.discover', () {
+    test('variabili d\'ambiente', () {
+      final c = WltvSidecarConfig.discover(
+        env: {
+          'PALINSESTRA_WLTV_SIDECAR_DIR': '/opt/wltv',
+          'PALINSESTRA_WLTV_PYTHON': 'py -3',
+        },
+      )!;
+      expect(c.sidecarDir, '/opt/wltv');
+      expect(c.python, ['py', '-3']);
+    });
+
+    test('cerca la cartella risalendo dall\'eseguibile', () {
+      final tmp = Directory.systemTemp.createTempSync('wltv');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      File('${tmp.path}/sidecar/wltv_resolver/wltv_resolver/__main__.py')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('');
+      final exe = '${tmp.path}/app/build/bundle/palinsestra';
+      final c = WltvSidecarConfig.discover(env: {}, executable: exe)!;
+      expect(c.sidecarDir, '${tmp.path}/sidecar/wltv_resolver');
+      expect(
+        WltvSidecarConfig.discover(env: {}, executable: '/nessuna/parte/x'),
+        isNull,
+      );
+    });
+
+    test('interpreti predefiniti', () {
+      expect(WltvSidecarConfig.defaultPythons('windows').first, ['py', '-3']);
+      expect(WltvSidecarConfig.defaultPythons('linux').first, ['python3']);
+    });
+  });
+
+  group('WltvSidecar', () {
+    const config = WltvSidecarConfig(
+      sidecarDir: '.',
+      startTimeout: Duration(seconds: 5),
+    );
+
+    test('Python mancante', () async {
+      final tried = <String>[];
+      final sidecar = WltvSidecar(
+        config,
+        spawn: (cmd, env) async {
+          tried.add(cmd.first);
+          throw ProcessException(cmd.first, cmd.sublist(1));
+        },
+      );
+      await expectLater(
+        sidecar.resolve(_link),
+        throwsA(
+          isA<WltvException>()
+              .having((e) => e.code, 'code', 'unavailable')
+              .having((e) => e.message, 'message', contains('Python 3')),
+        ),
+      );
+      expect(tried, isNotEmpty);
+      expect(sidecar.running, isFalse);
+    });
+
+    test('processo che si chiude all\'avvio', () async {
+      final sidecar = WltvSidecar(
+        const WltvSidecarConfig(sidecarDir: '.', python: ['finto']),
+        spawn: (cmd, env) => Process.start('sh', [
+          '-c',
+          'echo "No module named wltv_resolver" >&2; exit 1',
+        ]),
+      );
+      await expectLater(
+        sidecar.resolve(_link),
+        throwsA(
+          isA<WltvException>().having(
+            (e) => e.message,
+            'message',
+            contains('non trovato'),
+          ),
+        ),
+      );
+    }, testOn: '!windows');
+  });
+
+  // Prova completa con il sidecar Python vero e un addon finto (quello dei
+  // test Python): saltata se Python 3 o `requests` non ci sono.
+  group('sidecar vero', () {
+    final sidecarDir = Directory('../../sidecar/wltv_resolver').absolute.path;
+    final hasPython = () {
+      try {
+        return Process.runSync('python3', ['-c', 'import requests']).exitCode ==
+            0;
+      } on ProcessException {
+        return false;
+      }
+    }();
+
+    test('avvio pigro, risoluzione e riavvio', () async {
+      final tmp = Directory.systemTemp.createTempSync('wltv-e2e');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final repo = Process.runSync('python3', [
+        '-c',
+        'import sys; from pathlib import Path; from tests.support import '
+            'write_repo; print(write_repo(Path(sys.argv[1])))',
+        '${tmp.path}/repo',
+      ], workingDirectory: sidecarDir);
+      expect(repo.exitCode, 0, reason: '${repo.stderr}');
+      final sidecar = WltvSidecar(
+        WltvSidecarConfig(
+          sidecarDir: sidecarDir,
+          python: const ['python3'],
+          environment: {
+            'PALINSESTRA_DATA_DIR': tmp.path,
+            'PALINSESTRA_WLTV_REPO': '${repo.stdout}'.trim(),
+          },
+        ),
+      );
+      addTearDown(sidecar.dispose);
+      expect(sidecar.running, isFalse);
+
+      const link = 'plugin://plugin.video.wltvhelper/play/fake/Rai 1';
+      Future<ResolvedStream> resolveWhenReady() async {
+        // Al primo avvio l'addon si scarica in sottofondo.
+        for (var i = 0; ; i++) {
+          try {
+            return await sidecar.resolve(link);
+          } on WltvException catch (e) {
+            if (e.code != 'not_installed' || i > 50) rethrow;
+            await Future<void>.delayed(const Duration(milliseconds: 200));
+          }
+        }
+      }
+
+      final s = await resolveWhenReady();
+      expect(sidecar.running, isTrue);
+      expect(s.url, 'https://cdn.example/Rai_1/0/index.m3u8');
+      expect(s.headers['User-Agent'], 'UA-Finto');
+      await expectLater(
+        sidecar.resolve('plugin://plugin.video.wltvhelper/play/boom/x'),
+        throwsA(isA<WltvException>().having((e) => e.transient, 't', isTrue)),
+      );
+
+      // Dopo la chiusura riparte da solo alla richiesta successiva.
+      await sidecar.dispose();
+      expect(sidecar.running, isFalse);
+      expect((await resolveWhenReady()).url, s.url);
+    }, skip: hasPython ? false : 'serve python3 con requests');
+  });
+}

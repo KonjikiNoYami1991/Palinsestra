@@ -9,9 +9,16 @@ import 'playback.dart';
 /// Come creare i player in più per il multiview e la loro superficie
 /// video (libmpv nell'app, finti nei test).
 class MultiviewSupport {
-  const MultiviewSupport({required this.createEngine, required this.video});
+  const MultiviewSupport({
+    required this.createEngine,
+    required this.video,
+    this.pluginResolver,
+  });
 
   final PlaybackEngine Function() createEngine;
+
+  /// Resolver dei link `plugin://` condiviso con il player principale.
+  final PluginResolver? pluginResolver;
   final Widget Function(BuildContext context, PlaybackEngine engine) video;
 }
 
@@ -73,7 +80,10 @@ class MultiviewSession extends ChangeNotifier {
 
   void _fit() {
     while (_tiles.length < _layout.tiles) {
-      final p = PlaybackController(support.createEngine())..gate = gate;
+      final p = PlaybackController(
+        support.createEngine(),
+        pluginResolver: support.pluginResolver,
+      )..gate = gate;
       p.addListener(notifyListeners);
       _tiles.add(p);
     }

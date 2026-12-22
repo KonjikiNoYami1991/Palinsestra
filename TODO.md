@@ -697,9 +697,13 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [x] Servizio Python locale (`sidecar/wltv_resolver`): `plugin://…` → URL reale (HTTP su 127.0.0.1 con token)
 - [x] Aggiornamento automatico dell'addon e dell'hotfix dal repo upstream (MD5, ultima copia valida)
 - [x] Gestione errori/timeout: worker in un processo figlio, codici di errore stabili, cache 10 minuti
-- [ ] Client Dart in `library_core` (`/v1/resolve`) e avvio del sidecar dall'app solo quando serve,
-      con failover alle varianti se la risoluzione fallisce
-- [ ] Distribuzione: Python incluso per Windows/macOS (embeddable), sidecar nell'immagine del server
+- [x] Client Dart in `library_core` (`wltv.dart`: `WltvClient`, `WltvSidecar`) e avvio del sidecar
+      dall'app solo al primo canale `plugin://`, con failover alle varianti se la risoluzione fallisce,
+      DRM segnalato senza nuovi tentativi, risposte arrivate dopo un cambio di canale scartate
+- [ ] Impostazioni: percorso di Python e del sidecar dall'interfaccia (ora variabili
+      `PALINSESTRA_WLTV_PYTHON` / `PALINSESTRA_WLTV_SIDECAR_DIR` o ricerca accanto all'eseguibile)
+- [ ] Distribuzione: sidecar copiato nei pacchetti desktop, Python incluso per Windows/macOS
+      (embeddable), sidecar nell'immagine del server
 - [ ] Android/TV: tramite il server (vedi sopra) o soluzione dedicata, da decidere
 - [ ] Prova reale con rete libera sui broadcaster principali (qui la rete verso i siti è bloccata)
 
