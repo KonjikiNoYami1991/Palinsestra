@@ -24,10 +24,14 @@ Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
 - [x] `tvg-id` ↔ guida EPG: programmi cercati in minuscolo (archivio EPG v4, migra i dati esistenti)
 - [x] Già senza maiuscole: `tvg-id` nella libreria (varianti, failover, doppioni, confronto), chiavi dei nomi
       di canali e gruppi (`NameNormalizer`), regole automatiche, host nei confronti degli URL
-- [ ] Da controllare/estendere: ricerca canali e guida, filtri e anteprima d'importazione, nomi delle
-      sorgenti EPG e delle playlist, preferiti per nome, abbinamento per nome nella copertura EPG,
-      lettore XMLTV (`channel` dei programmi), sidecar WorldLiveTV. Mai cambiare i byte dell'originale:
-      solo i confronti diventano insensibili alle maiuscole
+- [x] Controllati: ricerca canali e guida (anche accenti), filtri e anteprima d'importazione (chiavi dei
+      gruppi), preferiti (chiavi), abbinamento per nome nella copertura EPG, lettore XMLTV (`channel` in
+      minuscolo), ricerca della copertura. Estesi: `url-tvg`/`x-tvg-url` con qualsiasi maiuscola e guide
+      doppie riconosciute con schema/host senza maiuscole, etichette HLS nel controllo salute
+      (`#extinf`), gruppi-playlist per nome, ordine delle sorgenti EPG (`COLLATE NOCASE`).
+      Mai cambiare i byte dell'originale: solo i confronti diventano insensibili alle maiuscole
+- [ ] Da fare: sidecar WorldLiveTV (ancora vuoto); chiavi `#KODIPROP`/`#EXTVLCOPT` da valutare (lasciate com'è
+      per non cambiare il comportamento verso Kodi)
 
 ## Ispirazione (solo ispirazione!)
 Palinsestra è un programma **originale**. Da Televizo, TiviMate e Hypnotix si studiano solo le **idee** di

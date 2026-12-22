@@ -201,7 +201,9 @@ class ChannelLibrary {
     for (final seg in path) {
       final k = normalizer.groupKey(seg);
       final next = g.groups.where(
-        (c) => c.key == k || (c.unit != null && c.name == seg),
+        (c) =>
+            c.key == k ||
+            (c.unit != null && c.name.toLowerCase() == seg.toLowerCase()),
       );
       if (next.isEmpty) return null;
       g = next.first;
