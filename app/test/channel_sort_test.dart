@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:library_core/library_core.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/settings.dart';
+
+import 'helpers.dart';
+
+void main() {
+  test('ordinamento della vista: solo su richiesta, mai salvato', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final lib = LibraryController(t.backend);
+    await lib.addSource(name: 'A', location: t.playlistFile.path);
+    List<String> names() => [for (final c in lib.visibleChannels) c.name];
+
+    final playlistOrder = names();
+    expect(playlistOrder, hasLength(4));
+    expect(lib.channelSort, ChannelSort.playlist);
+
+    lib.setChannelSort(ChannelSort.name);
+    expect(names(), [...playlistOrder]..sort());
+
+    // Con un ordinamento diverso dalla playlist non si riordina a mano.
+    lib.selectGroup(['Musica']);
+    expect(lib.canReorder, isFalse);
+    lib.setChannelSort(ChannelSort.playlist);
+    expect(lib.canReorder, isTrue);
+
+    // La ricerca rispetta l'ordinamento scelto.
+    lib.selectGroup(const []);
+    lib.setChannelSort(ChannelSort.name);
+    lib.search('u');
+    // "Radio Tre" c'è per il gruppo "Musica".
+    expect(names(), ['Due', 'Plugin', 'Radio Tre', 'Uno HD']);
+  });
+
+  test('filtri: sorgente, preferiti, guida; niente riordino', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final lib = LibraryController(t.backend);
+    await lib.addSource(name: 'A', location: t.playlistFile.path);
+    List<String> names() => [for (final c in lib.visibleChannels) c.name];
+    final all = names();
+
+    lib.selectGroup(['Musica']);
+    expect(lib.canReorder, isTrue);
+    lib.setFilters(favoritesOnly: true);
+    expect(names(), isEmpty);
+    expect(lib.canReorder, isFalse);
+    lib.selectGroup(const []);
+    await lib.toggleFavorite(lib.library!.root.allChannels.last);
+    expect(names(), [all.last]);
+
+    lib.clearFilters();
+    expect(lib.hasFilters, isFalse);
+    expect(names(), all);
+
+    final source = lib.sources.single.id;
+    lib.setFilters(source: source);
+    expect(names(), all);
+    lib.setFilters(source: 'nessuna');
+    expect(names(), isEmpty);
+    lib.setFilters(clearSource: true, withGuide: true);
+    expect(
+      lib.visibleChannels.every(
+        (c) => c.variants.any((v) => epgKeyOf(v) != null),
+      ),
+      isTrue,
+    );
+    lib.dispose();
+  });
+
+  test(
+    'ordine dei gruppi: su/giù, nelle preferenze, ritorno alla playlist',
+    () async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      final lib = LibraryController(t.backend);
+      final playback = PlaybackController(FakeEngine());
+      final file = File('${t.dir.path}/settings.json');
+      final settings = AppSettings(file: file);
+      final unbind = settings.bind(lib, playback);
+      await lib.addSource(name: 'A', location: t.playlistFile.path);
+      List<String> top() => [for (final g in lib.topGroups) g.name];
+
+      expect(top(), ['Italia', 'Musica']);
+      final musica = lib.topGroups.last;
+      expect(lib.moveGroup(musica, 1), isFalse, reason: 'già in fondo');
+      expect(lib.moveGroup(musica, -1), isTrue);
+      expect(top(), ['Musica', 'Italia']);
+      expect(lib.hasGroupOrder(lib.library!.root), isTrue);
+      expect(
+        settings.groupOrder,
+        isNotEmpty,
+        reason: 'salvato nelle preferenze',
+      );
+      await settings.flush();
+      unbind();
+
+      // Nuova sessione: l'ordine torna dalle preferenze.
+      final again = await AppSettings.load(file);
+      final lib2 = LibraryController(t.backend);
+      again.bind(lib2, PlaybackController(FakeEngine()));
+      await lib2.start();
+      expect([for (final g in lib2.topGroups) g.name], ['Musica', 'Italia']);
+      lib2.resetGroupOrder(lib2.library!.root);
+      expect([for (final g in lib2.topGroups) g.name], ['Italia', 'Musica']);
+      expect(again.groupOrder, isEmpty);
+    },
+  );
+}

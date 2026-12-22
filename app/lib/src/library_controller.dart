@@ -57,6 +57,9 @@ class LibraryController extends ChangeNotifier {
   Favorites _favorites = (lists: const [], channels: const {});
   int? _favoriteList;
   bool _reordering = false;
+  ChannelSort _sort = ChannelSort.playlist;
+  bool Function(ChannelNode, ChannelLibrary)? _hideChannel;
+  bool Function(GroupNode)? _hideGroup;
   var _applied = 0;
   List<PlaylistSource> _sources = const [];
   Map<String, SourceStatus> _statuses = const {};
@@ -128,36 +131,197 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Filtri della vista (ricerca compresa): sorgente, solo con guida, solo
+  // preferiti. Non si salvano: sono uno sguardo del momento.
+  String? _filterSource;
+  bool _filterGuide = false;
+  bool _filterFavorites = false;
+
+  String? get filterSource => _filterSource;
+  bool get filterGuide => _filterGuide;
+  bool get filterFavorites => _filterFavorites;
+  bool get hasFilters =>
+      _filterSource != null || _filterGuide || _filterFavorites;
+
+  /// Cambia i filtri indicati; `clearSource` toglie quello per sorgente.
+  void setFilters({
+    String? source,
+    bool clearSource = false,
+    bool? withGuide,
+    bool? favoritesOnly,
+  }) {
+    if (clearSource) _filterSource = null;
+    if (source != null) _filterSource = source;
+    if (withGuide != null) _filterGuide = withGuide;
+    if (favoritesOnly != null) _filterFavorites = favoritesOnly;
+    if (hasFilters) _reordering = false;
+    notifyListeners();
+  }
+
+  void clearFilters() =>
+      setFilters(clearSource: true, withGuide: false, favoritesOnly: false);
+
+  Iterable<ChannelNode> _filtered(Iterable<ChannelNode> all) {
+    if (!hasFilters) return all;
+    final source = _filterSource;
+    return all.where(
+      (c) =>
+          (source == null || c.variants.any((v) => v.source.id == source)) &&
+          (!_filterGuide || c.variants.any((v) => epgKeyOf(v) != null)) &&
+          (!_filterFavorites || listsContaining(c.key).isNotEmpty),
+    );
+  }
+
   void search(String text) {
     _query = text.trim();
     if (_query.isNotEmpty) _reordering = false;
     notifyListeners();
   }
 
-  /// Gruppi di primo livello.
-  List<GroupNode> get topGroups => _library?.root.groups ?? const [];
+  /// Gruppi di primo livello (senza quelli nascosti, vedi
+  /// [setVisibilityFilter]).
+  List<GroupNode> get topGroups => subgroups(_library?.root);
+
+  /// Ordine personalizzato dei gruppi: per ogni gruppo padre (`pathKey`,
+  /// vuoto = primo livello) le chiavi dei figli nell'ordine scelto. I gruppi
+  /// nuovi vanno in fondo, nell'ordine della playlist. Salvato nelle
+  /// preferenze (`settings.json`), non nell'archivio.
+  Map<String, List<String>> get groupOrder => Map.unmodifiable(_groupOrder);
+  Map<String, List<String>> _groupOrder = const {};
+
+  void setGroupOrder(Map<String, List<String>> order) {
+    _groupOrder = {
+      for (final e in order.entries)
+        if (e.value.isNotEmpty) e.key: List.unmodifiable(e.value),
+    };
+    notifyListeners();
+  }
+
+  /// `true` se i figli di [parent] hanno un ordine scelto a mano.
+  bool hasGroupOrder(GroupNode? parent) =>
+      _groupOrder.containsKey(parent?.pathKey ?? '');
+
+  List<GroupNode> _ordered(GroupNode? parent) {
+    final all = parent?.groups ?? const <GroupNode>[];
+    final order = _groupOrder[parent?.pathKey ?? ''];
+    if (order == null) return all;
+    final at = {for (final (i, k) in order.indexed) k: i};
+    final indexed = [...all.indexed]
+      ..sort((a, b) {
+        final c = (at[a.$2.key] ?? order.length + a.$1).compareTo(
+          at[b.$2.key] ?? order.length + b.$1,
+        );
+        return c != 0 ? c : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, g) in indexed) g];
+  }
+
+  /// Sposta [g] di un posto (su con [delta] −1, giù con +1) tra i gruppi
+  /// visibili dello stesso padre. `false` se è già al bordo.
+  bool moveGroup(GroupNode g, int delta) {
+    if (g.path.isEmpty) return false;
+    final parent = _library?.group(g.path.sublist(0, g.path.length - 1));
+    if (parent == null) return false;
+    final visible = subgroups(parent);
+    final i = visible.indexWhere((x) => x.key == g.key);
+    final j = i + delta.sign;
+    if (i < 0 || j < 0 || j >= visible.length) return false;
+    final all = [for (final x in _ordered(parent)) x.key];
+    final a = all.indexOf(g.key), b = all.indexOf(visible[j].key);
+    all[a] = visible[j].key;
+    all[b] = g.key;
+    setGroupOrder({..._groupOrder, parent.pathKey: all});
+    return true;
+  }
+
+  /// Torna all'ordine della playlist per i figli di [parent].
+  void resetGroupOrder(GroupNode? parent) {
+    final key = parent?.pathKey ?? '';
+    if (!_groupOrder.containsKey(key)) return;
+    setGroupOrder({..._groupOrder}..remove(key));
+  }
+
+  /// Sottogruppi visibili di [g], nell'ordine scelto.
+  List<GroupNode> subgroups(GroupNode? g) {
+    final hide = _hideGroup;
+    final all = _ordered(g);
+    return hide == null
+        ? all
+        : [
+            for (final s in all)
+              if (!hide(s)) s,
+          ];
+  }
+
+  /// Nasconde canali e gruppi ovunque (lista, ricerca, guida, numeri,
+  /// zapping): serve al controllo parentale. `null` toglie il filtro.
+  void setVisibilityFilter({
+    bool Function(ChannelNode, ChannelLibrary)? channel,
+    bool Function(GroupNode)? group,
+  }) {
+    _hideChannel = channel;
+    _hideGroup = group;
+    notifyListeners();
+  }
+
+  Iterable<ChannelNode> _shown(Iterable<ChannelNode> all) {
+    final hide = _hideChannel, lib = _library;
+    return hide == null || lib == null ? all : all.where((c) => !hide(c, lib));
+  }
 
   /// Canali da mostrare: del gruppo selezionato (con i sottogruppi) e, se
-  /// c'è una ricerca, solo quelli il cui nome la contiene.
+  /// c'è una ricerca, solo quelli che le corrispondono (vedi
+  /// `ChannelSearch`).
   List<ChannelNode> get visibleChannels {
     final lib = _library;
     if (lib == null) return const [];
     final Iterable<ChannelNode> all;
     if (_favoriteList case final id?) {
-      all = favoritesOf(id);
+      all = _filtered(_shown(favoritesOf(id)));
     } else {
       final group = _groupPath.isEmpty ? lib.root : lib.group(_groupPath);
-      all = group?.allChannels ?? const <ChannelNode>[];
+      all = _filtered(_shown(group?.allChannels ?? const <ChannelNode>[]));
     }
-    if (_query.isEmpty) return all.toList();
-    final q = lib.normalizer.channelKey(_query);
-    final plain = _query.toLowerCase();
-    return [
-      for (final c in all)
-        if (c.name.toLowerCase().contains(plain) ||
-            (q.isNotEmpty && lib.normalizer.channelKey(c.name).contains(q)))
-          c,
-    ];
+    if (_query.isEmpty) {
+      return sortChannels(all, _sort, normalizer: lib.normalizer);
+    }
+    // Ricerca tollerante (accenti, refusi, gruppo, numero): con l'ordine
+    // della playlist vengono prima i più somiglianti, altrimenti vale
+    // l'ordinamento scelto.
+    final found = ChannelSearch(_query, normalizer: lib.normalizer).rank(all);
+    return _sort == ChannelSort.playlist
+        ? found
+        : sortChannels(found, _sort, normalizer: lib.normalizer);
+  }
+
+  /// Canale con il numero [n] digitato da tastiera o telecomando: prima
+  /// per `tvg-chno` (nella vista, poi in tutta la libreria), altrimenti la
+  /// posizione n-esima nella vista attuale (da 1). `null` se non c'è.
+  ChannelNode? channelByNumber(int n) {
+    final lib = _library;
+    if (lib == null || n <= 0) return null;
+    final visible = visibleChannels;
+    for (final list in [visible, _shown(lib.root.allChannels)]) {
+      for (final c in list) {
+        if (channelNumber(c) == n) return c;
+      }
+    }
+    // Nessun numero nella playlist: vale la posizione nell'elenco.
+    final anyNumbered = lib.root.allChannels.any(
+      (c) => channelNumber(c) != null,
+    );
+    return !anyNumbered && n <= visible.length ? visible[n - 1] : null;
+  }
+
+  /// Ordinamento della vista: di base quello della playlist. Gli altri
+  /// (alfabetico, per numero) cambiano solo la vista, mai la playlist né
+  /// l'ordine personalizzato.
+  ChannelSort get channelSort => _sort;
+
+  void setChannelSort(ChannelSort sort) {
+    _sort = sort;
+    if (sort != ChannelSort.playlist) _reordering = false;
+    notifyListeners();
   }
 
   /// Aggiunge una sorgente (file o link). Le credenziali nell'indirizzo
@@ -170,7 +334,8 @@ class LibraryController extends ChangeNotifier {
     required String location,
     bool choose = false,
   }) async {
-    final text = location.trim();
+    // Link di condivisione (Drive, Dropbox, OneDrive): scaricamento diretto.
+    final text = directDownloadUrl(location.trim());
     final isUrl = isHttpUrl(text);
     var saved = text;
     final id = 's${DateTime.now().microsecondsSinceEpoch}';
@@ -520,6 +685,7 @@ class LibraryController extends ChangeNotifier {
   Future<void> editSource(PlaylistSource source) async {
     var s = source;
     if (s.kind == SourceKind.url) {
+      s = s.copyWith(location: directDownloadUrl(s.location));
       final extracted = extractCredentials(s.location);
       if (extracted.credentials case final c?) {
         await backend.credentials.write(s.id, c);
@@ -629,7 +795,10 @@ class LibraryController extends ChangeNotifier {
   /// Si può riordinare la vista attuale (lista di preferiti o gruppo
   /// "foglia", senza ricerca)?
   bool get canReorder =>
-      _query.isEmpty && (_favoriteList != null || _orderableGroup != null);
+      _query.isEmpty &&
+      !hasFilters &&
+      _sort == ChannelSort.playlist &&
+      (_favoriteList != null || _orderableGroup != null);
 
   /// Modalità "modifica ordine": l'ordine cambia solo su richiesta.
   bool get reordering => _reordering && canReorder;
@@ -696,6 +865,38 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// "Aggiorna ora" (una sorgente o tutte).
+  /// Nome utente salvato per una sorgente. La password non torna mai
+  /// all'interfaccia: si può solo sostituire.
+  Future<String?> usernameOf(String sourceId) async =>
+      (await backend.credentials.read(sourceId))?.username;
+
+  /// Aggiorna le credenziali di una sorgente nel portachiavi e la riscarica.
+  /// `null` (o vuoto) per [password] e [token] = lasciale come sono;
+  /// [username] vuoto lo toglie.
+  Future<void> updateCredentials(
+    String sourceId, {
+    required String username,
+    String? password,
+    String? token,
+  }) async {
+    final old =
+        await backend.credentials.read(sourceId) ?? const SourceCredentials();
+    String? keep(String? v, String? previous) =>
+        v == null || v.isEmpty ? previous : v;
+    final user = username.trim();
+    await backend.credentials.write(
+      sourceId,
+      SourceCredentials(
+        username: user.isEmpty ? null : user,
+        password: keep(password, old.password),
+        token: keep(token, old.token),
+        headers: old.headers,
+        values: old.values,
+      ),
+    );
+    await refreshNow(sourceId: sourceId);
+  }
+
   Future<void> refreshNow({String? sourceId}) async {
     _setLoading(true);
     try {

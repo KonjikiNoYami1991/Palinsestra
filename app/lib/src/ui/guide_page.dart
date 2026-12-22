@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import '../playback.dart';
+import '../reminders.dart';
 import 'home_page.dart' show ChannelLogo;
 
 /// Apre la guida a griglia sui canali della vista attuale (gruppo, lista
@@ -20,9 +21,16 @@ Future<void> showGuide(
   BuildContext context, {
   required LibraryController library,
   required PlaybackController playback,
+  Reminders? reminders,
+  WidgetBuilder? video,
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (_) => GuidePage(library: library, playback: playback),
+    builder: (_) => GuidePage(
+      library: library,
+      playback: playback,
+      reminders: reminders,
+      video: video,
+    ),
   ),
 );
 
@@ -37,11 +45,20 @@ class GuidePage extends StatefulWidget {
     super.key,
     required this.library,
     required this.playback,
+    this.reminders,
+    this.video,
     this.clock = DateTime.now,
   });
 
+  /// Video del canale in visione, mostrato in un riquadro mentre si
+  /// sfoglia la guida (senza: niente riquadro).
+  final WidgetBuilder? video;
+
   final LibraryController library;
   final PlaybackController playback;
+
+  /// Promemoria dei programmi (senza: niente pulsante "Promemoria").
+  final Reminders? reminders;
   final DateTime Function() clock;
 
   /// Scala del tempo: pixel per minuto.
@@ -146,13 +163,31 @@ class _GuidePageState extends State<GuidePage> {
     return lib.query.isEmpty ? base : '$base · "${lib.query}"';
   }
 
+  /// Frecce ←/→: con il focus su una cella della griglia si passa al
+  /// programma accanto (spostando il tempo se è fuori vista, come col
+  /// telecomando); altrimenti si scorre il tempo di mezz'ora.
+  void _arrow(TraversalDirection direction, Duration step) {
+    final focus = FocusManager.instance.primaryFocus;
+    final inGrid =
+        focus?.context?.findAncestorWidgetOfExactType<_GuideRow>() != null;
+    if (focus == null || !inGrid) {
+      _scrollTime(step);
+      return;
+    }
+    if (focus.focusInDirection(direction)) return;
+    _scrollTime(step);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (focus.context?.mounted ?? false) focus.focusInDirection(direction);
+    });
+  }
+
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
       const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-          _scrollTime(const Duration(minutes: -30)),
+          _arrow(TraversalDirection.left, const Duration(minutes: -30)),
       const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-          _scrollTime(const Duration(minutes: 30)),
+          _arrow(TraversalDirection.right, const Duration(minutes: 30)),
       const SingleActivator(LogicalKeyboardKey.home): _goNow,
       const SingleActivator(LogicalKeyboardKey.escape): () =>
           Navigator.of(context).maybePop(),
@@ -161,6 +196,8 @@ class _GuidePageState extends State<GuidePage> {
     },
     child: Focus(
       autofocus: true,
+      // Solo per ricevere i tasti: le frecce non devono finire qui.
+      skipTraversal: true,
       child: Scaffold(
         appBar: AppBar(
           title: Text('Guida · $_title', overflow: TextOverflow.ellipsis),
@@ -188,9 +225,24 @@ class _GuidePageState extends State<GuidePage> {
           builder: (context, box) {
             _gridWidth = math.max(0, box.maxWidth - GuidePage.channelWidth);
             _offset = _offset.clamp(0, _maxOffset);
-            return ListenableBuilder(
-              listenable: Listenable.merge([lib, lib.guide]),
-              builder: (context, _) => _grid(context),
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([lib, lib.guide]),
+                    builder: (context, _) => _grid(context),
+                  ),
+                ),
+                if (widget.video case final video?)
+                  Positioned(
+                    right: 16,
+                    bottom: 16,
+                    child: _PictureInGuide(
+                      playback: widget.playback,
+                      video: video,
+                    ),
+                  ),
+              ],
             );
           },
         ),
@@ -273,11 +325,20 @@ class _GuidePageState extends State<GuidePage> {
     return lib.guide.programmes(key, from, to);
   }
 
+  /// Programmi del canale nei prossimi 7 giorni (per le serie).
+  List<EpgProgramme>? _upcomingOf(ChannelNode c, DateTime now) =>
+      _programmesOf(c, now, now.add(const Duration(days: 7)));
+
   Future<void> _showProgramme(ChannelNode channel, EpgProgramme p) async {
     final now = widget.clock();
     final stop = p.stop;
     final live = !p.start.isAfter(now) && (stop == null || stop.isAfter(now));
-    final watch = await showDialog<bool>(
+    final archive = PlaybackController.replayVariant(channel);
+    final replay =
+        stop != null &&
+        archive != null &&
+        canReplay(archive.$2, p.start, now: now);
+    final watch = await showDialog<_GuideChoice>(
       context: context,
       builder: (context) {
         final t = Theme.of(context).textTheme;
@@ -326,11 +387,73 @@ class _GuidePageState extends State<GuidePage> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(context),
               child: const Text('Chiudi'),
             ),
+            if (widget.reminders case final r?
+                when p.title.trim().isNotEmpty &&
+                    (stop == null || stop.isAfter(now)))
+              ListenableBuilder(
+                listenable: r,
+                builder: (context, _) {
+                  final on = r.hasSeries(channel.key.value, p.title);
+                  final series = ReminderSeries(
+                    channelKey: channel.key.value,
+                    channelName: channel.name,
+                    title: p.title,
+                  );
+                  return OutlinedButton.icon(
+                    key: const Key('guide-series'),
+                    onPressed: () {
+                      if (on) {
+                        r.removeSeries(series);
+                        return;
+                      }
+                      r.addSeries(series);
+                      final list = _upcomingOf(channel, now);
+                      r.fillSeries(series, [
+                        for (final x in list ?? const <EpgProgramme>[])
+                          (title: x.title, start: x.start, stop: x.stop),
+                      ]);
+                    },
+                    icon: Icon(on ? Icons.event_busy : Icons.event_repeat),
+                    label: Text(on ? 'Togli le puntate' : 'Tutte le puntate'),
+                  );
+                },
+              ),
+            if (widget.reminders case final r? when p.start.isAfter(now))
+              ListenableBuilder(
+                listenable: r,
+                builder: (context, _) {
+                  final on = r.has(channel.key.value, p.start);
+                  final reminder = Reminder(
+                    channelKey: channel.key.value,
+                    channelName: channel.name,
+                    title: p.title,
+                    start: p.start,
+                    stop: p.stop,
+                  );
+                  return OutlinedButton.icon(
+                    key: const Key('guide-reminder'),
+                    onPressed: () => on ? r.remove(reminder) : r.add(reminder),
+                    icon: Icon(
+                      on
+                          ? Icons.notifications_active
+                          : Icons.notifications_none,
+                    ),
+                    label: Text(on ? 'Togli promemoria' : 'Promemoria'),
+                  );
+                },
+              ),
+            if (replay)
+              OutlinedButton.icon(
+                key: const Key('guide-replay'),
+                onPressed: () => Navigator.pop(context, _GuideChoice.replay),
+                icon: const Icon(Icons.replay),
+                label: Text(live ? 'Dall\'inizio' : 'Rivedi'),
+              ),
             FilledButton.icon(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(context, _GuideChoice.live),
               icon: const Icon(Icons.play_arrow),
               label: Text(live ? 'Guarda ora' : 'Guarda il canale'),
             ),
@@ -338,7 +461,22 @@ class _GuidePageState extends State<GuidePage> {
         );
       },
     );
-    if ((watch ?? false) && mounted) _watch(channel);
+    if (!mounted) return;
+    switch (watch) {
+      case _GuideChoice.live:
+        _watch(channel);
+      case _GuideChoice.replay:
+        final ok = await widget.playback.playReplay(
+          channel,
+          title: p.title,
+          start: p.start,
+          end: stop!,
+          now: now,
+        );
+        if (ok && mounted) Navigator.of(context).maybePop();
+      case null:
+        break;
+    }
   }
 }
 
@@ -611,3 +749,78 @@ String formatDay(DateTime t) {
   final l = t.toLocal();
   return '${_days[l.weekday - 1]} ${l.day} ${_months[l.month - 1]}';
 }
+
+/// Riquadro col canale in visione sopra la guida: il video continua mentre
+/// si sfoglia. Si riduce a un pulsante e si riapre.
+class _PictureInGuide extends StatefulWidget {
+  const _PictureInGuide({required this.playback, required this.video});
+
+  final PlaybackController playback;
+  final WidgetBuilder video;
+
+  @override
+  State<_PictureInGuide> createState() => _PictureInGuideState();
+}
+
+class _PictureInGuideState extends State<_PictureInGuide> {
+  bool _open = true;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.playback,
+    builder: (context, _) {
+      final channel = widget.playback.channel;
+      if (channel == null) return const SizedBox.shrink();
+      if (!_open) {
+        return FloatingActionButton.small(
+          key: const Key('pip-open'),
+          tooltip: 'Mostra il video (${channel.name})',
+          onPressed: () => setState(() => _open = true),
+          child: const Icon(Icons.picture_in_picture_alt),
+        );
+      }
+      return Material(
+        key: const Key('pip'),
+        elevation: 8,
+        color: Colors.black,
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: 320,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: ExcludeSemantics(child: widget.video(context)),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        channel.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Riduci il video',
+                      color: Colors.white,
+                      onPressed: () => setState(() => _open = false),
+                      icon: const Icon(Icons.close_fullscreen),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Scelta nella scheda di un programma.
+enum _GuideChoice { live, replay }

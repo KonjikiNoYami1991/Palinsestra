@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/stream_stats.dart';
+import 'package:palinsestra/src/ui/app.dart';
+
+import 'helpers.dart';
+
+void main() {
+  test('descrizione: solo i dati presenti, decodifica sempre', () {
+    expect(const StreamStats().describe(), [('Decodifica', 'software')]);
+    const s = StreamStats(
+      width: 1280,
+      height: 720,
+      audioCodec: 'aac',
+      audioBitrate: 128000,
+      hwdec: 'no',
+    );
+    expect(s.hardware, isFalse);
+    expect(s.describe(), [
+      ('Risoluzione', '1280×720 (HD)'),
+      ('Audio', 'aac'),
+      ('Bitrate audio', '128 kbit/s'),
+      ('Decodifica', 'software'),
+    ]);
+    expect(formatBitrate(4.25e6), '4.3 Mbit/s');
+  });
+
+  testWidgets('riquadro statistiche con pulsante e tasto I', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final t = (await tester.runAsync(testBackend))!;
+    final lib = LibraryController(t.backend);
+    final engine = FakeEngine();
+    final playback = PlaybackController(engine);
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+    });
+    await tester.pumpWidget(
+      PalinsestraApp(
+        library: lib,
+        playback: playback,
+        video: (_) => const ColoredBox(color: Color(0xFF000000)),
+        window: FakeWindow(),
+      ),
+    );
+    await tester.runAsync(
+      () => lib.addSource(name: 'Prova', location: t.playlistFile.path),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(engine.opened, isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.byKey(const Key('player-stats')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Risoluzione: 1920×1080 (Full HD)'), findsOneWidget);
+    expect(find.text('Bitrate video: 4.2 Mbit/s'), findsOneWidget);
+    expect(find.text('Decodifica: hardware (vaapi)'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Buffer: 3.0 s'), findsOneWidget);
+
+    // I chiude e riapre (fuori dai campi di testo).
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
+    await tester.pump();
+    expect(find.textContaining('Decodifica:'), findsNothing);
+    expect(playback.showStats.value, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Decodifica: hardware (vaapi)'), findsOneWidget);
+    playback.showStats.value = false;
+    await tester.pump();
+  });
+
+  testWidgets(
+    'barra informazioni: sparisce, torna col mouse e col tasto Info',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final t = (await tester.runAsync(testBackend))!;
+      final lib = LibraryController(t.backend);
+      final engine = FakeEngine();
+      final playback = PlaybackController(engine);
+      addTearDown(() async {
+        await tester.runAsync(() async {
+          await t.backend.close();
+          t.dir.deleteSync(recursive: true);
+        });
+      });
+      await tester.pumpWidget(
+        PalinsestraApp(
+          library: lib,
+          playback: playback,
+          video: (_) => const ColoredBox(color: Color(0xFF000000)),
+          window: FakeWindow(),
+        ),
+      );
+      await tester.runAsync(
+        () => lib.addSource(name: 'Prova', location: t.playlistFile.path),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      engine.ready();
+      await tester.pump();
+      expect(playback.state, PlaybackState.playing);
+
+      double opacity() => tester
+          .widget<AnimatedOpacity>(
+            find
+                .ancestor(
+                  of: find.byKey(const Key('player-tracks')),
+                  matching: find.byType(AnimatedOpacity),
+                )
+                .first,
+          )
+          .opacity;
+      expect(opacity(), 1);
+      await tester.pump(const Duration(seconds: 6));
+      expect(opacity(), 0);
+
+      // Tasto Info del telecomando.
+      await tester.sendKeyEvent(
+        LogicalKeyboardKey.info,
+        physicalKey: PhysicalKeyboardKey.f14,
+      );
+      await tester.pump();
+      expect(opacity(), 1);
+      await tester.pump(const Duration(seconds: 6));
+      expect(opacity(), 0);
+
+      // Mouse che si muove sul video.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(1000, 300));
+      await mouse.moveTo(const Offset(1010, 310));
+      await tester.pump();
+      expect(opacity(), 1);
+      await mouse.moveTo(const Offset(1, 1));
+      await tester.pump(const Duration(seconds: 6));
+      expect(opacity(), 0);
+
+      // Rotella: volume (in su = più forte).
+      final before = playback.volume;
+      await tester.sendEventToBinding(
+        const PointerScrollEvent(
+          position: Offset(1000, 450),
+          kind: PointerDeviceKind.mouse,
+          scrollDelta: Offset(0, 20),
+        ),
+      );
+      await tester.pump();
+      expect(playback.volume, before - 5);
+
+      // In errore resta visibile.
+      engine.fail();
+      await tester.pump(const Duration(seconds: 6));
+      expect(opacity(), 1);
+      playback.stop();
+      await tester.pump(const Duration(seconds: 6));
+    },
+  );
+}

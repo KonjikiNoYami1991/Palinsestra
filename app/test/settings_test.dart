@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/settings.dart';
+import 'package:palinsestra/src/sleep_timer.dart';
+import 'package:palinsestra/src/ui/app.dart';
+
+import 'helpers.dart';
+
+void main() {
+  late Directory dir;
+  setUp(() => dir = Directory.systemTemp.createTempSync('settings'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  test(
+    'predefiniti, salvataggio e rilettura; file rovinato ignorato',
+    () async {
+      final file = File('${dir.path}/sub/settings.json');
+      final s = await AppSettings.load(file);
+      expect(s.themeMode, ThemeMode.dark);
+      expect(s.channelSort, ChannelSort.playlist);
+      expect(s.sleepAction, SleepAction.stopPlayback);
+
+      s
+        ..themeMode = ThemeMode.light
+        ..channelSort = ChannelSort.number
+        ..sleepAction = SleepAction.closeApp
+        ..hardwareDecoding = false;
+      await s.flush();
+      expect(File('${file.path}.tmp').existsSync(), isFalse);
+      final again = await AppSettings.load(file);
+      expect(again.themeMode, ThemeMode.light);
+      expect(again.channelSort, ChannelSort.number);
+      expect(again.sleepAction, SleepAction.closeApp);
+      expect(again.hardwareDecoding, isFalse);
+      expect(again.deinterlace, isFalse);
+
+      file.writeAsStringSync('{non è json');
+      expect((await AppSettings.load(file)).themeMode, ThemeMode.dark);
+      file.writeAsStringSync('{"themeMode": "viola", "channelSort": "name"}');
+      final odd = await AppSettings.load(file);
+      expect(odd.themeMode, ThemeMode.dark);
+      expect(odd.channelSort, ChannelSort.name);
+    },
+  );
+
+  test('legate alla lista canali e al timer, nei due sensi', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final lib = LibraryController(t.backend);
+    final engine = FakeEngine();
+    final playback = PlaybackController(engine);
+    final s = AppSettings(
+      channelSort: ChannelSort.name,
+      hardwareDecoding: false,
+    );
+    final unbind = s.bind(lib, playback);
+    expect(lib.channelSort, ChannelSort.name);
+    expect(engine.hardwareDecoding, isFalse);
+    s.hardwareDecoding = true;
+    expect(engine.hardwareDecoding, isTrue);
+    expect(engine.languages, isNull);
+    s
+      ..deinterlace = true
+      ..volumeNormalization = true;
+    expect(engine.deinterlace, isTrue);
+    expect(engine.volumeNormalization, isTrue);
+    s.volumeNormalization = false;
+    expect(engine.volumeNormalization, isFalse);
+    s
+      ..bufferSeconds = 15
+      ..lowQuality = true;
+    expect(engine.buffer, const Duration(seconds: 15));
+    expect(engine.lowQuality, isTrue);
+    expect(playback.infoBarTimeout, const Duration(seconds: 5));
+    s.infoBarSeconds = 0;
+    expect(playback.idleCheck.after, isNull);
+    s.stillWatchingHours = 3;
+    expect(playback.idleCheck.after, const Duration(hours: 3));
+    expect(playback.infoBarTimeout, isNull);
+    lib.search('Due');
+    await lib.addSource(name: 'A', location: t.playlistFile.path);
+    await playback.play(lib.visibleChannels.first);
+    expect(s.recentSearches, ['Due']);
+    s
+      ..addRecentSearch('due')
+      ..addRecentSearch('rai');
+    expect(s.recentSearches, ['rai', 'due']);
+    s.clearRecentSearches();
+    expect(s.recentSearches, isEmpty);
+    lib.search('');
+    s.audioLanguage = 'deu';
+    expect(engine.languages?.$1, ['deu', 'de', 'ger']);
+    expect(engine.languages?.$2, isEmpty);
+
+    lib.setChannelSort(ChannelSort.number);
+    expect(s.channelSort, ChannelSort.number);
+    playback.sleepTimer.action = SleepAction.closeApp;
+    expect(s.sleepAction, SleepAction.closeApp);
+    s.channelSort = ChannelSort.playlist;
+    expect(lib.channelSort, ChannelSort.playlist);
+
+    unbind();
+    lib.setChannelSort(ChannelSort.name);
+    expect(s.channelSort, ChannelSort.playlist);
+    playback.dispose();
+  });
+
+  test('riprende l\'ultimo canale quando la libreria arriva', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final engine = FakeEngine();
+    final file = File('${dir.path}/s.json');
+
+    // Prima sessione: si guarda "Due", la preferenza lo ricorda.
+    final first = await AppSettings.load(file);
+    first.resumeLastChannel = true;
+    final lib1 = LibraryController(t.backend);
+    final p1 = PlaybackController(engine);
+    final unbind1 = first.bind(lib1, p1);
+    await lib1.addSource(name: 'L', location: t.playlistFile.path);
+    await p1.play(lib1.visibleChannels.firstWhere((c) => c.name == 'Due'));
+    expect(first.lastChannel, isNotNull);
+    await first.flush();
+    unbind1();
+    p1.dispose();
+
+    // Seconda: appena la libreria è pronta riparte da "Due".
+    final second = await AppSettings.load(file);
+    final lib2 = LibraryController(t.backend);
+    final p2 = PlaybackController(engine);
+    second.bind(lib2, p2);
+    await lib2.start();
+    for (var i = 0; i < 100 && p2.channel == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(p2.channel?.name, 'Due');
+    expect(engine.opened.last, 'http://flussi.example/due');
+    p2.dispose();
+  });
+
+  testWidgets('finestra Impostazioni: il tema cambia subito', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final t = (await tester.runAsync(testBackend))!;
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+    });
+    final settings = AppSettings();
+    final lib = LibraryController(t.backend);
+    await tester.runAsync(
+      () => lib.addSource(name: 'P', location: t.playlistFile.path),
+    );
+    await tester.pumpWidget(
+      PalinsestraApp(
+        library: lib,
+        playback: PlaybackController(FakeEngine()),
+        video: (_) => const SizedBox(),
+        settings: settings,
+      ),
+    );
+    BuildContext ctx() => tester.element(find.byType(Scaffold).first);
+    expect(Theme.of(ctx()).brightness, Brightness.dark);
+    await tester.tap(find.byTooltip('Impostazioni'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chiaro'));
+    await tester.pumpAndSettle();
+    expect(settings.themeMode, ThemeMode.light);
+    expect(Theme.of(ctx()).brightness, Brightness.light);
+    await tester.tap(find.byKey(const Key('settings-hwdec')));
+    await tester.pump();
+    expect(settings.hardwareDecoding, isFalse);
+    expect(find.byKey(const Key('settings-audio-language')), findsOneWidget);
+    expect(find.byKey(const Key('settings-subtitle-language')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('settings-sleep-close')));
+    await tester.tap(find.byKey(const Key('settings-sleep-close')));
+    await tester.pump();
+    expect(settings.sleepAction, SleepAction.closeApp);
+    await tester.tap(find.text('Chiudi'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+}

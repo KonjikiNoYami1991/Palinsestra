@@ -123,6 +123,53 @@ class M3uEntry extends M3uNode {
   /// Durata grezza (`-1` per i canali live).
   String? get duration => _parseExtinf()?.duration;
 
+  /// Cambia solo il token della durata (es. `-1` → `3600`); il resto della
+  /// riga resta identico. Con `null` la durata viene tolta.
+  set duration(String? value) {
+    if (value != null &&
+        (value.isEmpty ||
+            value.contains(RegExp(r'[\s,="]')) ||
+            value.contains("'"))) {
+      throw ArgumentError.value(value, 'duration', 'durata non valida');
+    }
+    final l = _ensureExtinf();
+    final colon = l.text.indexOf(':');
+    if (colon < 0) {
+      if (value == null) return;
+      // `#EXTINF` senza due punti: si aggiungono, il resto è il titolo.
+      const n = '#EXTINF'.length;
+      l.text = '${l.text.substring(0, n)}:$value,${l.text.substring(n)}';
+      return;
+    }
+    var start = colon + 1;
+    while (start < l.text.length &&
+        (l.text.codeUnitAt(start) == 0x20 ||
+            l.text.codeUnitAt(start) == 0x09)) {
+      start++;
+    }
+    final old = _parseExtinf()!.duration;
+    if (old != null) {
+      final end = start + old.length;
+      if (value != null) {
+        l.text = l.text.replaceRange(start, end, value);
+        return;
+      }
+      // Toglie la durata e gli spazi che la separavano dagli attributi.
+      var after = end;
+      while (after < l.text.length &&
+          (l.text.codeUnitAt(after) == 0x20 ||
+              l.text.codeUnitAt(after) == 0x09)) {
+        after++;
+      }
+      l.text = l.text.replaceRange(colon + 1, after, '');
+      return;
+    }
+    if (value == null) return;
+    final next = start < l.text.length ? l.text[start] : '';
+    l.text = l.text.replaceRange(
+        start, start, next.isEmpty || next == ',' ? value : '$value ');
+  }
+
   /// Titolo visualizzato; se manca, si usa `tvg-name` o l'URL.
   String get title {
     final l = extinfLine;

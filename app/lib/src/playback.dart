@@ -6,6 +6,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
+import 'sleep_timer.dart';
+import 'stream_stats.dart';
+import 'tracks.dart';
+
 /// Motore di riproduzione. L'implementazione vera usa libmpv (media_kit);
 /// i test ne usano una finta.
 abstract interface class PlaybackEngine {
@@ -16,6 +20,43 @@ abstract interface class PlaybackEngine {
   /// Errori di apertura o di flusso (messaggi di libmpv).
   Stream<String> get errors;
   Stream<bool> get buffering;
+
+  /// Statistiche del flusso attuale (riquadro di diagnosi).
+  Future<StreamStats> stats();
+
+  /// Decodifica hardware automatica (predefinita) o solo software, per i
+  /// sistemi in cui il decoder hardware dà problemi.
+  Future<void> setHardwareDecoding(bool enabled);
+
+  /// Deinterlacciamento (per i canali trasmessi a semiquadri, 576i/1080i).
+  Future<void> setDeinterlace(bool enabled);
+
+  /// Volume livellato: niente sbalzi tra pubblicità e programmi.
+  Future<void> setVolumeNormalization(bool enabled);
+
+  /// Quanto flusso tenere pronto davanti alla riproduzione (più alto =
+  /// meno scatti con reti ballerine, ma cambio canale un po' più lento).
+  Future<void> setBuffer(Duration ahead);
+
+  /// Variante preferita nei flussi a più qualità (HLS): massima o minima.
+  Future<void> setLowQuality(bool low);
+
+  /// Fotogramma attuale in PNG (`null` se non c'è video).
+  Future<Uint8List?> screenshot();
+
+  /// Tracce audio e sottotitoli del flusso attuale.
+  Future<List<MediaTrack>> tracks();
+
+  /// Sceglie una traccia; [id] `null` = automatica per l'audio, nessuna
+  /// per i sottotitoli.
+  Future<void> selectTrack(TrackKind kind, String? id);
+
+  /// Lingue preferite (codici ISO 639, in ordine): valgono per ogni flusso
+  /// aperto dopo. Liste vuote = scelta del flusso.
+  Future<void> setPreferredLanguages({
+    required List<String> audio,
+    required List<String> subtitle,
+  });
   Future<void> dispose();
 }
 
@@ -25,13 +66,30 @@ enum PlaybackState { idle, opening, playing, failed }
 /// Gestisce cosa si sta guardando e il **failover sicuro**: se una variante
 /// non va, passa solo alle varianti dello stesso canale
 /// (`ChannelNode.failoverCandidates`), mai a un canale diverso.
+///
+/// Se cadono tutte, resta sul canale e riprova da solo con un'attesa
+/// crescente ([retryBackoff]), ripartendo dalla variante preferita: **mai
+/// zapping automatico**. [retryNow] riprova subito.
 class PlaybackController extends ChangeNotifier {
-  PlaybackController(this.engine) {
+  PlaybackController(
+    this.engine, {
+    this.retryBackoff = const RetryBackoff(
+      base: Duration(seconds: 5),
+      max: Duration(minutes: 2),
+    ),
+  }) {
     _subs = [
       engine.errors.listen(_onError),
       engine.buffering.listen((b) {
         if (_state == PlaybackState.opening && !b) {
           _state = PlaybackState.playing;
+          _failures = 0; // funziona: i tentativi ripartono da capo
+          // Se cade più tardi, si riprovano anche le varianti già scartate.
+          if (_variant case final v?) {
+            _tried
+              ..clear()
+              ..add(v.key);
+          }
           notifyListeners();
         }
       }),
@@ -39,7 +97,39 @@ class PlaybackController extends ChangeNotifier {
   }
 
   final PlaybackEngine engine;
+
+  /// Attesa tra un giro di tentativi e il successivo.
+  final RetryBackoff retryBackoff;
   late final List<StreamSubscription<Object?>> _subs;
+
+  /// Riquadro delle statistiche del flusso acceso o spento (tasto `I`).
+  final showStats = ValueNotifier<bool>(false);
+
+  /// Per quanto resta visibile la barra informazioni dopo un cambio di
+  /// canale o un movimento del mouse (`null` = sempre visibile).
+  Duration? infoBarTimeout = const Duration(seconds: 5);
+
+  /// Richieste di mostrare la barra informazioni (tasto Info).
+  final infoRequests = ValueNotifier<int>(0);
+
+  void showInfo() => infoRequests.value++;
+
+  /// Adattamento dell'immagine (tasto `R` per passare al successivo).
+  final aspect = ValueNotifier<VideoAspect>(VideoAspect.auto);
+
+  void cycleAspect() => aspect.value =
+      VideoAspect.values[(aspect.value.index + 1) % VideoAspect.values.length];
+
+  /// Timer di spegnimento legato a questo player.
+  late final SleepTimer sleepTimer = SleepTimer(this);
+
+  /// "Stai ancora guardando?" (spento finché le impostazioni non lo
+  /// accendono).
+  late final IdleCheck idleCheck = IdleCheck(this);
+  Timer? _retry;
+  int _failures = 0;
+  DateTime? _retryAt;
+  DateTime? _failoverAt;
 
   ChannelNode? _channel;
   ChannelVariant? _variant;
@@ -48,26 +138,127 @@ class PlaybackController extends ChangeNotifier {
   String? _message;
   double _volume = 100;
 
+  ChannelNode? _previous;
+
   ChannelNode? get channel => _channel;
+
+  /// Canale guardato prima di quello attuale ("ultimo canale").
+  ChannelNode? get previous => _previous;
   ChannelVariant? get variant => _variant;
+
+  /// Programma che si sta rivedendo dall'archivio (`null` = diretta).
+  String? get replayTitle => _replay;
+  String? _replay;
+
+  /// Prima variante di [channel] che dichiara il catch-up, con le sue
+  /// informazioni (`null` = il canale non si può rivedere).
+  static (ChannelVariant, CatchupInfo)? replayVariant(ChannelNode channel) {
+    for (final v in channel.variants) {
+      if (catchupOf(v.entry) case final info?) return (v, info);
+    }
+    return null;
+  }
+
+  /// Rivede dall'archivio il programma [title] da [start] a [end] (anche
+  /// quello in onda, "dall'inizio"). Niente failover né nuovi tentativi:
+  /// se l'archivio non risponde lo si dice e basta. `false` = il canale
+  /// non ha catch-up o il controllo (PIN) ha detto di no.
+  Future<bool> playReplay(
+    ChannelNode channel, {
+    required String title,
+    required DateTime start,
+    required DateTime end,
+    DateTime? now,
+  }) async {
+    final found = replayVariant(channel);
+    if (found == null) return false;
+    final (v, info) = found;
+    final url = catchupUrl(
+      v.entry,
+      info,
+      start: start,
+      end: end,
+      now: now ?? DateTime.now(),
+    );
+    if (url == null) return false;
+    final check = gate;
+    if (check != null && _channel?.key != channel.key) {
+      if (!await check(channel)) return false;
+    }
+    _cancelRetry();
+    if (_channel case final old? when old.key != channel.key) _previous = old;
+    _channel = channel;
+    _variant = v;
+    _tried.clear();
+    _failures = 0;
+    _failoverAt = null;
+    _message = null;
+    _replay = title;
+    _state = PlaybackState.opening;
+    notifyListeners();
+    await engine.open(url, headers: headersOf(v));
+    return true;
+  }
+
   PlaybackState get state => _state;
 
   /// Ultimo messaggio per l'utente (errore o failover), senza credenziali.
   String? get message => _message;
   double get volume => _volume;
 
+  /// Quando partirà il prossimo tentativo automatico (`null`: nessuno).
+  DateTime? get retryAt => _retryAt;
+
+  /// Giri di tentativi falliti di fila sul canale attuale.
+  int get failures => _failures;
+
+  /// Ultimo passaggio a un'altra variante dello stesso canale (`null` se
+  /// si guarda ancora quella scelta all'inizio).
+  DateTime? get failoverAt => _failoverAt;
+
+  /// Controllo prima di guardare un canale (es. PIN del controllo
+  /// parentale): `false` = non si guarda e resta quello di prima.
+  Future<bool> Function(ChannelNode channel)? gate;
+
   /// Guarda [channel], dalla variante preferita (o da [variant]).
   Future<void> play(ChannelNode channel, {ChannelVariant? variant}) async {
+    final check = gate;
+    if (check != null && _channel?.key != channel.key) {
+      if (!await check(channel)) return;
+    }
+    _cancelRetry();
+    if (_channel case final old? when old.key != channel.key) _previous = old;
     _channel = channel;
     _tried.clear();
     _message = null;
+    _failures = 0;
+    _failoverAt = null;
+    _replay = null;
     await _open(variant ?? channel.primary);
   }
 
+  /// Riprova subito il canale attuale, dalla variante preferita.
+  Future<void> retryNow() async {
+    final channel = _channel;
+    if (channel == null) return;
+    _cancelRetry();
+    _tried.clear();
+    _message = null;
+    _failoverAt = null;
+    _replay = null;
+    await _open(channel.primary);
+  }
+
   Future<void> stop() async {
+    _cancelRetry();
+    // Così ⏯ e "ultimo canale" riprendono proprio quello fermato.
+    if (_channel case final c?) _previous = c;
+    _failures = 0;
+    _failoverAt = null;
     await engine.stop();
     _channel = null;
     _variant = null;
+    _replay = null;
     _state = PlaybackState.idle;
     _message = null;
     notifyListeners();
@@ -75,8 +266,31 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> setVolume(double percent) async {
     _volume = percent.clamp(0, 100).toDouble();
+    _unmuted = null;
     await engine.setVolume(_volume);
     notifyListeners();
+  }
+
+  /// Volume da ripristinare togliendo il muto (`null` = audio acceso).
+  double? _unmuted;
+
+  bool get muted => _unmuted != null;
+
+  /// Su/giù di [delta] punti (rotella, tasti volume); toglie il muto.
+  Future<void> changeVolume(double delta) =>
+      setVolume((_unmuted ?? _volume) + delta);
+
+  /// Muto e ritorno al volume di prima.
+  Future<void> toggleMute() async {
+    if (_unmuted case final v?) {
+      await setVolume(v);
+    } else {
+      final before = _volume;
+      await setVolume(0);
+      // Da muto a volume zero non si torna a niente: si riparte da 50.
+      _unmuted = before > 0 ? before : 50;
+      notifyListeners();
+    }
   }
 
   Future<void> _open(ChannelVariant v) async {
@@ -93,22 +307,49 @@ class PlaybackController extends ChangeNotifier {
     }
     _state = PlaybackState.opening;
     notifyListeners();
-    await engine.open(url, headers: _headersOf(v));
+    await engine.open(url, headers: headersOf(v));
   }
 
   void _onError(String error) {
     final channel = _channel, current = _variant;
     if (channel == null || current == null) return;
+    if (_replay != null) {
+      // Le altre varianti non hanno lo stesso archivio: meglio dirlo.
+      _fail('Replay non disponibile: l\'archivio del canale non risponde');
+      return;
+    }
     final next = channel
         .failoverCandidates(current)
         .where((c) => !_tried.contains(c.key))
         .firstOrNull;
     if (next == null) {
-      _fail('Canale non disponibile');
+      _failures++;
+      final wait = retryBackoff.after(_failures);
+      _retryAt = DateTime.now().add(wait);
+      _retry = Timer(wait, () {
+        _retry = null;
+        _retryAt = null;
+        unawaited(retryNow());
+      });
+      _fail(
+        'Canale non disponibile. Nuovo tentativo tra ${_seconds(wait)} '
+        '(resto su questo canale)',
+      );
       return;
     }
+    _failoverAt = DateTime.now();
     _message = 'Variante non disponibile, passo a: ${next.source.name}';
     unawaited(_open(next));
+  }
+
+  static String _seconds(Duration d) => d.inSeconds < 60
+      ? '${d.inSeconds} s'
+      : '${d.inMinutes} min${d.inSeconds % 60 == 0 ? '' : ' ${d.inSeconds % 60} s'}';
+
+  void _cancelRetry() {
+    _retry?.cancel();
+    _retry = null;
+    _retryAt = null;
   }
 
   void _fail(String message) {
@@ -117,14 +358,36 @@ class PlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Intestazioni dichiarate nella playlist (`#EXTVLCOPT`, `tvg-…`):
-  /// per ora solo lo User-Agent della sorgente.
-  static Map<String, String> _headersOf(ChannelVariant v) => {
-    'User-Agent': ?v.source.userAgent,
-  };
+  /// Intestazioni per lo stream: lo User-Agent della sorgente come base,
+  /// poi quelle del canale nella playlist (`#EXTVLCOPT`, suffisso `|`), che
+  /// sono più specifiche e vincono.
+  static Map<String, String> headersOf(ChannelVariant v) {
+    final out = <String, String>{'User-Agent': ?v.source.userAgent};
+    for (final MapEntry(:key, :value) in v.entry.httpHeaders.entries) {
+      out.removeWhere((k, _) => k.toLowerCase() == key.toLowerCase());
+      out[key] = value;
+    }
+    return out;
+  }
+
+  // Le operazioni asincrone (stop, volume) possono finire dopo dispose:
+  // allora non si avvisa più nessuno.
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
 
   @override
   void dispose() {
+    _disposed = true;
+    _cancelRetry();
+    sleepTimer.dispose();
+    idleCheck.dispose();
+    showStats.dispose();
+    aspect.dispose();
+    infoRequests.dispose();
     for (final s in _subs) {
       s.cancel();
     }

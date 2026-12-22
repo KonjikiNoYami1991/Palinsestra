@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,15 +106,63 @@ class _RulesEditorState extends State<RulesEditor> {
     );
   }
 
+  static bool get _desktop =>
+      Platform.isLinux || Platform.isMacOS || Platform.isWindows;
+
+  static const _jsonType = XTypeGroup(
+    label: 'Regole di Palinsestra (JSON)',
+    extensions: ['json'],
+  );
+
+  /// Salva scelte e regole in un file JSON (stesso testo di "Copia").
+  Future<void> _saveFile() async {
+    final loc = await getSaveLocation(
+      suggestedName: 'regole.json',
+      acceptedTypeGroups: const [_jsonType],
+    );
+    if (loc == null) return;
+    final text = await widget.library.exportChoices(widget.sourceId);
+    final messenger = mounted ? ScaffoldMessenger.of(context) : null;
+    try {
+      await File(loc.path).writeAsString(text, flush: true);
+      messenger?.showSnackBar(
+        SnackBar(content: Text('Salvate in ${loc.path}')),
+      );
+    } on FileSystemException catch (e) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text('Salvataggio non riuscito: ${e.message}')),
+      );
+    }
+  }
+
+  Future<void> _openFile() async {
+    final file = await openFile(acceptedTypeGroups: const [_jsonType]);
+    if (file == null) return;
+    final String text;
+    try {
+      text = await file.readAsString();
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('File illeggibile')));
+      }
+      return;
+    }
+    await _apply(text.trim(), from: 'Nel file');
+  }
+
   Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
+    await _apply(data?.text?.trim() ?? '', from: 'Negli appunti');
+  }
+
+  /// Sostituisce scelte e regole con [text] (JSON `palinsestra-regole`),
+  /// dopo conferma.
+  Future<void> _apply(String text, {required String from}) async {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    final text = data?.text?.trim() ?? '';
     if (text.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Negli appunti non c\'è niente')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text('$from non c\'è niente')));
       return;
     }
     final ok = await showDialog<bool>(
@@ -179,6 +230,20 @@ class _RulesEditorState extends State<RulesEditor> {
               icon: const Icon(Icons.paste),
               label: const Text('Incolla regole'),
             ),
+            if (_desktop) ...[
+              OutlinedButton.icon(
+                key: const Key('rules-save-file'),
+                onPressed: _saveFile,
+                icon: const Icon(Icons.save_alt),
+                label: const Text('Salva su file…'),
+              ),
+              OutlinedButton.icon(
+                key: const Key('rules-open-file'),
+                onPressed: _openFile,
+                icon: const Icon(Icons.file_open_outlined),
+                label: const Text('Apri da file…'),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 12),

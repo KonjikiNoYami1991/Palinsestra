@@ -7,4 +7,6 @@ library;
 export 'src/codec.dart' show M3uEncoding;
 export 'src/document.dart';
 export 'src/entry.dart';
+export 'src/export.dart';
+export 'src/merge.dart';
 export 'src/line.dart';

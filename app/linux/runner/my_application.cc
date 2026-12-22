@@ -3,11 +3,21 @@
 
 #include <flutter_linux/flutter_linux.h>
 
+#include <cstring>
+
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // Canale "palinsestra/window": mini lettore sempre in primo piano.
+  FlMethodChannel* window_channel;
+  GtkWindow* window;
+  gboolean mini;
+  gint saved_width;
+  gint saved_height;
+  // Schermo acceso durante la visione (0 = nessuna richiesta attiva).
+  guint inhibit_cookie;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -15,6 +25,65 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+}
+
+// Mini lettore: finestra 16:9 piccola e sopra le altre, poi ritorno alla
+// dimensione di prima.
+static void set_mini_player(MyApplication* self, gboolean on) {
+  GtkWindow* window = self->window;
+  if (on && !self->mini) {
+    gtk_window_get_size(window, &self->saved_width, &self->saved_height);
+    gtk_window_unmaximize(window);
+    gtk_window_resize(window, 480, 270);
+    gtk_window_set_keep_above(window, TRUE);
+    self->mini = TRUE;
+  } else if (!on && self->mini) {
+    gtk_window_set_keep_above(window, FALSE);
+    gtk_window_resize(window, self->saved_width, self->saved_height);
+    self->mini = FALSE;
+  }
+}
+
+// Niente salvaschermo né sospensione mentre si guarda (tramite la sessione
+// del desktop: GNOME, KDE e gli altri che seguono le specifiche freedesktop).
+static void set_keep_awake(MyApplication* self, gboolean on) {
+  if (on && self->inhibit_cookie == 0) {
+    self->inhibit_cookie = gtk_application_inhibit(
+        GTK_APPLICATION(self), self->window,
+        static_cast<GtkApplicationInhibitFlags>(GTK_APPLICATION_INHIBIT_IDLE |
+                                                GTK_APPLICATION_INHIBIT_SUSPEND),
+        "Riproduzione video in corso");
+  } else if (!on && self->inhibit_cookie != 0) {
+    gtk_application_uninhibit(GTK_APPLICATION(self), self->inhibit_cookie);
+    self->inhibit_cookie = 0;
+  }
+}
+
+static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
+                             gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  FlValue* args = fl_method_call_get_args(call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  const gchar* method = fl_method_call_get_name(call);
+  const bool is_bool =
+      args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL;
+  const bool mini = strcmp(method, "setMiniPlayer") == 0;
+  const bool awake = strcmp(method, "setKeepAwake") == 0;
+  if (is_bool && (mini || awake)) {
+    if (mini) {
+      set_mini_player(self, fl_value_get_bool(args));
+    } else {
+      set_keep_awake(self, fl_value_get_bool(args));
+    }
+    g_autoptr(FlValue) ok = fl_value_new_bool(TRUE);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(ok));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(call, response, &error)) {
+    g_warning("palinsestra/window: %s", error->message);
+  }
 }
 
 // Implements GApplication::activate.
@@ -56,6 +125,14 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  self->window = window;
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->window_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "palinsestra/window", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->window_channel,
+                                            window_method_cb, self, nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -103,6 +180,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->window_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

@@ -8,6 +8,7 @@ export 'package:storage_core/storage_core.dart' show RetryBackoff;
 
 export 'src/adaptive.dart';
 export 'src/builder.dart';
+export 'src/catchup.dart';
 export 'src/compare.dart';
 export 'src/credentials.dart';
 export 'src/derived.dart';
@@ -27,6 +28,9 @@ export 'src/redact.dart';
 export 'src/rules.dart';
 export 'src/scheduler.dart';
 export 'src/source.dart';
+export 'src/search.dart';
+export 'src/share_links.dart';
+export 'src/sort.dart';
 export 'src/source_rules.dart';
 export 'src/stats.dart';
 export 'src/changes.dart';

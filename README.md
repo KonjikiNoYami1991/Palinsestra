@@ -20,7 +20,8 @@ registrazioni e un server facoltativo per l'homelab.
 ## ✅ Già pronto
 
 - **Playlist da file e link**, con credenziali nel portachiavi, aggiornamento automatico e originali **mai modificati**
-- **Albero dei canali** con varianti, ordine della playlist rispettato, preferiti e ordine personalizzato
+- **Albero dei canali** con varianti, ordine della playlist rispettato, preferiti e ordine personalizzato;
+  a richiesta, vista in ordine alfabetico (con i numeri in ordine naturale) o per numero di canale
 - **Guida EPG** XMLTV (anche `.xml.gz` enormi) con griglia, "in onda / dopo" e `tvg-id` abbinati senza badare alle maiuscole
 - **Importazione parziale** (scegli gruppi e canali) e **pulizia dei doppioni**, già all'importazione
 - **Gestore delle playlist**, anche su telefono e TV:
@@ -36,8 +37,8 @@ registrazioni e un server facoltativo per l'homelab.
     regolari, header HTTP, elimina) e **validatore** (doppioni, `tvg-id` senza guida, indirizzi non validi,
     `#KODIPROP` fuori posto, righe senza canale) con **correzioni rapide** (togli i doppioni, rimetti in ordine
     le proprietà); scorciatoie da tastiera (Ctrl+Z/Ctrl+Y, Ctrl+F, Canc); **vista grezza** del testo M3U, **abbinamento alla guida** per
-    nome con conferma in massa, **versioni salvate** da ripristinare, **esportazione** in file M3U (credenziali
-    tolte, a meno che tu non chieda di includerle), disponibile anche per le playlist originali
+    nome con conferma in massa, **versioni salvate** da ripristinare, **esportazione** in M3U così com'è, M3U
+    per i lettori più comuni, M3U per Kodi, JSON o CSV (credenziali tolte, a meno che tu non chieda di includerle), disponibile anche per le playlist originali
   - **regole automatiche** (nascondi, rinomina, sposta) riapplicate a ogni aggiornamento, copiabili tra playlist
   - **cronologia**: cosa è cambiato a ogni aggiornamento e versioni precedenti delle tue scelte, da ripristinare
   - **copertura della guida**: quanti canali hanno l'EPG, quali no e perché, con abbinamenti proposti
@@ -49,20 +50,54 @@ registrazioni e un server facoltativo per l'homelab.
     canali hanno id della guida, logo e archivio, quanto resta in libreria dopo le tue scelte
   - **profili di playlist** (per esempio "Casa" e "Sport"): cambi con un clic quali playlist sono attive,
     con annulla
-- Schermo intero vero e lettore basato su libmpv
+- **Ricerca** mentre scrivi, senza badare ad accenti e maiuscole, anche con qualche refuso, in nome, gruppo e numero
+- Numero del canale da tastiera o telecomando, ultimo canale, tasti dei media e tasti colorati del telecomando;
+  riepilogo delle scorciatoie col tasto `?`
+- Schermo intero vero e lettore basato su libmpv, con gli header della playlist (`#EXTVLCOPT`, suffisso `|`)
+- **Failover sicuro** tra le varianti dello stesso canale; se cadono tutte resta sul canale e riprova da solo
+  (attesa crescente, oppure "Riprova ora"), mai zapping automatico
+- **Controllo parentale**: PIN (salvato solo come impronta), canali, gruppi e playlist bloccati, gruppi per adulti nascosti (anche con parole tue),
+  sblocco a tempo che poi si richiude da solo
+- **Promemoria** dalla guida, anche per tutte le puntate di un programma: avviso discreto da 1 a 15 minuti prima con "Guarda" e "Ignora"
+- **Impostazioni** con tema scuro, chiaro o del sistema, ripresa dell'ultimo canale all'avvio, ordinamento della
+  lista e timer ricordati tra un avvio e l'altro
+- **Timer di spegnimento**: 15/30/60/90 minuti, a scelta o "a fine programma" dalla guida; avviso nell'ultimo
+  minuto con "Rimanda"/"Annulla", volume che scende piano, poi ferma la riproduzione o chiude l'app; a scelta
+  "Stai ancora guardando?" dopo alcune ore senza tasti né mouse
+- **Statistiche del flusso** (pulsante sul video o tasto I): risoluzione, fotogrammi, codec, bitrate, buffer e
+  decodifica hardware o software, aggiornate ogni secondo; nelle impostazioni si può forzare la decodifica software
+- **Audio, sottotitoli e immagine** (pulsante o tasto T): scelta della traccia audio e dei sottotitoli, lingue
+  preferite nelle impostazioni, adattamento automatico, 16:9, 4:3, riempi o allarga (tasto R); deinterlacciamento
+  e volume livellato tra programmi e pubblicità; buffer regolabile e risparmio dati
+- **Barra informazioni discreta**: sparisce dopo qualche secondo insieme al puntatore e torna col mouse, un tocco
+  o il tasto Info (sempre visibile con il lettore di schermo)
+- **Filtri della lista**: solo una playlist, solo preferiti, solo canali con la guida (anche insieme alla ricerca);
+  ricerche recenti a portata di clic
+- **Finestre strette e telefoni**: gruppi in un cassetto, video sopra e canali sotto
+- **Fotogramma come immagine** (tasto S o pulsante sul video), salvato nella cartella Immagini
+- **Mini lettore** (tasto P): finestra piccola sempre in primo piano, solo video
+- **Ordine dei gruppi** a scelta (clic destro o pressione lunga sul gruppo), con ritorno all'ordine della playlist
+- **Schermo sempre acceso** mentre guardi (niente salvaschermo né standby), anche in multiview
+- **Multiview**: 2, 3 o 4 canali insieme, audio da un riquadro solo, zapping e ingrandimento per riquadro (tasto V)
+- **Replay** (catch-up): dalla guida "Rivedi" un programma passato o "Dall'inizio" quello in onda, se la playlist dichiara `catchup` (default, append, shift, Flussonic, Xtream, vod)
+- **Scorciatoie personalizzabili** per tastiera e telecomando (Impostazioni › Scorciatoie), senza conflitti
+- **Guida col video in un riquadro**: il canale in visione continua in un angolo mentre si sfoglia la guida
+- **Menù del canale** (clic destro o pressione lunga): guarda, scegli la variante, preferiti e scheda del canale
+  (numero, gruppo, guida, sorgenti; mai gli indirizzi)
+- **Volume**: rotella sul video (o, a scelta, cambio canale), +/−, tasti volume e muto (M, tasto centrale del mouse) con ritorno al volume di prima
 
 ## ✨ Cosa farà
 
 **🎬 Player robusto e completo** (libmpv)
 - HLS, DASH, MPEG-TS; accelerazione hardware automatica con ripiego sul software
-- Pausa e riavvolgimento del live, catch-up, tracce audio, sottotitoli, teletext
+- Pausa e riavvolgimento del live, tracce audio, sottotitoli, teletext
 - Preferenze per i flussi multiqualità (automatica, massima, fissa, limiti per rete Wi-Fi/mobile)
 - Riconnessione automatica e **failover sicuro**: passa solo a un'altra variante **dello stesso canale**, mai a un canale diverso
 - Multiview, picture-in-picture, finestre staccabili su più schermi con controlli e zapping propri
 - Barra info semitrasparente al cambio canale e guida con il video in un riquadro
 
 **🗂️ Playlist e canali**
-- Sorgenti **file e/o link**, mescolabili, con credenziali custodite nel portachiavi del sistema
+- Sorgenti **file e/o link**, mescolabili, con credenziali custodite nel portachiavi del sistema; i link di condivisione di Google Drive, Dropbox e OneDrive si incollano così come sono
 - Lista ad **albero intelligente**: niente doppioni, le varianti dello stesso canale in un unico nodo, gruppi annidati
 - **Ordine della playlist sempre rispettato**; altri ordinamenti solo se li scegli tu
 - Preferiti, ricerca istantanea tollerante ai refusi, controllo parentale con PIN e profili
@@ -105,7 +140,7 @@ registrazioni e un server facoltativo per l'homelab.
 | Percorso | Contenuto |
 |---|---|
 | `app/` | Applicazione Flutter (interfaccia e player tramite media_kit/libmpv) |
-| `packages/m3u_core/` | Parser/serializer M3U senza perdite ✅ |
+| `packages/m3u_core/` | Parser/serializer M3U senza perdite (UTF-8, Latin-1, UTF-16) ✅ |
 | `packages/epg_core/` | Lettura in streaming XMLTV (xml / xml.gz) e indicizzazione |
 | `server/` | Server facoltativo per homelab |
 | `sidecar/wltv_resolver/` | Risolutore dei link `plugin://` di WorldLiveTV |

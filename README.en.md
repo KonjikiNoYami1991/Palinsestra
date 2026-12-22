@@ -20,7 +20,8 @@ recordings and an optional homelab server.
 ## ✅ Already working
 
 - **Playlists from files and links**, credentials kept in the system keychain, automatic refresh, originals **never modified**
-- **Channel tree** with variants, playlist order respected, favourites and custom order
+- **Channel tree** with variants, playlist order respected, favourites and custom order;
+  on request, alphabetical view (numbers in natural order) or by channel number
 - **XMLTV EPG guide** (even huge `.xml.gz` files) with a grid, "now / next" and case-insensitive `tvg-id` matching
 - **Partial import** (pick groups and channels) and **duplicate cleanup**, already at import time
 - **Playlist manager**, on phones and TVs too:
@@ -36,8 +37,8 @@ recordings and an optional homelab server.
     and a **validator** (duplicates, `tvg-id` unknown to the guide, invalid URLs, misplaced `#KODIPROP`,
     lines without a channel) with **quick fixes** (remove duplicates, put properties back in order); keyboard
     shortcuts (Ctrl+Z/Ctrl+Y, Ctrl+F, Delete); **raw view** of the M3U text, **guide matching** by name with bulk
-    confirmation, **saved versions** to restore, **export** to an M3U file (credentials removed unless you
-    ask to include them), also available for original playlists
+    confirmation, **saved versions** to restore, **export** as the M3U as it is, M3U for
+    common players, M3U for Kodi, JSON or CSV (credentials removed unless you ask to include them), also available for original playlists
   - **automatic rules** (hide, rename, move) re-applied at every refresh, copyable between playlists
   - **history**: what changed at each refresh and earlier versions of your choices, ready to restore
   - **guide coverage**: how many channels have EPG data, which don't and why, with suggested matches
@@ -49,7 +50,41 @@ recordings and an optional homelab server.
     channels have a guide id, logo and catch-up, and how much is left in your library after your choices
   - **playlist profiles** (for example "Home" and "Sports"): switch which playlists are active in one click,
     with undo
-- True fullscreen and a libmpv-based player
+- **Search** as you type, ignoring accents and case, even with typos, in name, group and number
+- Channel number from keyboard or remote, last channel, media keys and the remote's colour keys; shortcut list
+  on the `?` key
+- True fullscreen and a libmpv-based player, using the playlist's headers (`#EXTVLCOPT`, `|` suffix)
+- **Safe failover** between variants of the same channel; if they all fail it stays on the channel and retries by
+  itself (growing delay, or "Retry now"), never zapping on its own
+- **Parental control**: PIN (stored only as a hash), locked channels, groups and playlists, adult groups hidden (also by your own words), timed unlock
+  that locks again by itself
+- **Reminders** from the guide, also for every episode of a show: a discreet notice 1 to 15 minutes before with "Watch" and "Dismiss"
+- **Settings** with dark, light or system theme, resume the last channel at startup; list sorting and timer
+  remembered between launches
+- **Sleep timer**: 15/30/60/90 minutes, custom or "at the end of the programme" from the guide; a warning in the last
+  minute with "Snooze"/"Cancel", volume fading out, then it stops playback or closes the app; optional
+  "Still watching?" after a few hours without keys or mouse
+- **Stream statistics** (button on the video or the I key): resolution, frame rate, codecs, bitrate, buffer and
+  hardware or software decoding, refreshed every second; software-only decoding can be forced in the settings
+- **Audio, subtitles and picture** (button or the T key): audio and subtitle track choice, preferred
+  languages in the settings, automatic, 16:9, 4:3, fill or stretch picture (R key); deinterlacing and
+  levelled volume between programmes and ads; adjustable buffer and data saver
+- **Unobtrusive info bar**: it fades out after a few seconds together with the pointer and comes back with the
+  mouse, a tap or the Info key (always visible with a screen reader)
+- **List filters**: one playlist only, favourites only, only channels with a guide (also together with search);
+  recent searches one click away
+- **Narrow windows and phones**: groups in a drawer, video on top and channels below
+- **Frame grab** (S key or button on the video), saved to your Pictures folder
+- **Mini player** (P key): a small always-on-top window with just the video
+- **Custom group order** (right click or long press on a group), with a way back to the playlist order
+- **Screen stays on** while you watch (no screensaver or sleep), multiview included
+- **Multiview**: 2, 3 or 4 channels at once, audio from one tile only, per-tile zapping and zoom (V key)
+- **Replay** (catch-up): "Rewatch" a past programme or "From the start" the one on air from the guide, when the playlist declares `catchup` (default, append, shift, Flussonic, Xtream, vod)
+- **Customisable shortcuts** for keyboard and remote (Settings › Shortcuts), with no conflicts
+- **Guide with a video inset**: the current channel keeps playing in a corner while you browse the guide
+- **Channel menu** (right click or long press): watch, pick a variant, favourites and channel details (number,
+  group, guide, sources; never the addresses)
+- **Volume**: mouse wheel on the video (or, if you prefer, channel switching), +/−, volume keys and mute (M, middle mouse button) back to the previous level
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*
 
@@ -57,14 +92,14 @@ recordings and an optional homelab server.
 
 **🎬 Robust, full-featured player** (libmpv)
 - HLS, DASH, MPEG-TS; automatic hardware acceleration with software fallback
-- Live pause and rewind, catch-up, audio tracks, subtitles, teletext
+- Live pause and rewind, audio tracks, subtitles, teletext
 - Preferences for multi-quality streams (auto, highest, fixed, limits per Wi-Fi/mobile network)
 - Automatic reconnection and **safe failover**: it only switches to another variant **of the same channel**, never to a different one
 - Multiview, picture-in-picture, detachable windows for multi-monitor setups, each with its own controls and zapping
 - Semi-transparent info bar on channel change and a guide with live video in a corner
 
 **🗂️ Playlists and channels**
-- **File and/or URL** sources, freely mixed, with credentials kept in the system keychain
+- **File and/or URL** sources, freely mixed, with credentials kept in the system keychain; Google Drive, Dropbox and OneDrive share links can be pasted as they are
 - **Smart tree** list: no duplicates, variants of the same channel grouped in one node, nested groups
 - **Playlist order always respected**; other sort orders only when you choose them
 - Favorites, instant typo-tolerant search, parental control with PIN and profiles
@@ -107,7 +142,7 @@ recordings and an optional homelab server.
 | Path | Contents |
 |---|---|
 | `app/` | Flutter application (UI and player via media_kit/libmpv) |
-| `packages/m3u_core/` | Lossless M3U parser/serializer ✅ |
+| `packages/m3u_core/` | Lossless M3U parser/serializer (UTF-8, Latin-1, UTF-16) ✅ |
 | `packages/epg_core/` | Streaming XMLTV reader (xml / xml.gz) and indexing |
 | `server/` | Optional homelab server |
 | `sidecar/wltv_resolver/` | Resolver for WorldLiveTV `plugin://` links |

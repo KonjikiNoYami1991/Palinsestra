@@ -5,6 +5,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import 'credentials_dialog.dart';
 import 'duplicates_page.dart';
 import 'epg_coverage_view.dart';
 import 'editor_view.dart';
@@ -365,7 +366,8 @@ class _OverviewState extends State<_Overview> {
                   : [for (final p in parents) names[p] ?? p].join(', '),
             )
           else
-            row('Origine', _s.location),
+            // Mai credenziali a vista, anche se l'indirizzo ne avesse.
+            row('Origine', redactUrl(_s.location)),
           row('Voci', '${st?.entries ?? '—'}'),
           row('Ultimo aggiornamento', formatWhen(st?.updatedAt)),
           row('Ultimo controllo', formatWhen(st?.checkedAt)),
@@ -391,6 +393,11 @@ class _OverviewState extends State<_Overview> {
               color: theme.colorScheme.error,
             ),
           ),
+          if (isCredentialError(error))
+            const Text(
+              'Il server rifiuta le credenziali o ne mancano: aggiornale qui '
+              'sotto con "Credenziali…".',
+            ),
         ],
         const SizedBox(height: 16),
         Wrap(
@@ -406,6 +413,20 @@ class _OverviewState extends State<_Overview> {
                 derived ? 'Aggiorna dalle madri ora' : 'Aggiorna ora',
               ),
             ),
+            if (_s.kind == SourceKind.url)
+              isCredentialError(error)
+                  ? FilledButton.icon(
+                      key: const Key('overview-credentials'),
+                      onPressed: () => showCredentialsDialog(context, _lib, _s),
+                      icon: const Icon(Icons.key),
+                      label: const Text('Credenziali…'),
+                    )
+                  : OutlinedButton.icon(
+                      key: const Key('overview-credentials'),
+                      onPressed: () => showCredentialsDialog(context, _lib, _s),
+                      icon: const Icon(Icons.key),
+                      label: const Text('Credenziali…'),
+                    ),
             OutlinedButton.icon(
               onPressed: _others.isEmpty ? null : _compare,
               icon: const Icon(Icons.compare_arrows),

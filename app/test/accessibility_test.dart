@@ -135,6 +135,19 @@ void main() {
       await tester.tap(find.text('Annulla'));
       await wait(tester, 5);
 
+      await tester.tap(find.byTooltip('Impostazioni'));
+      await wait(tester, 5);
+      await checkAccessible(tester, 'impostazioni');
+      await tester.ensureVisible(find.byKey(const Key('settings-keys')));
+      await wait(tester, 5);
+      await tester.tap(find.byKey(const Key('settings-keys')));
+      await wait(tester, 5);
+      await checkAccessible(tester, 'scorciatoie');
+      await tester.tap(find.text('Chiudi').last);
+      await wait(tester, 5);
+      await tester.tap(find.text('Chiudi'));
+      await wait(tester, 5);
+
       await tester.tap(find.byTooltip('Informazioni'));
       await wait(tester, 5);
       await checkAccessible(tester, 'informazioni');
@@ -180,7 +193,7 @@ void main() {
         'Panoramica',
         'Famiglia',
         'Contenuto',
-        // 'Editor': controllato a parte.
+        'Editor',
         'Statistiche',
         'Regole',
         'Guida',
@@ -200,6 +213,33 @@ void main() {
       await tester.tap(find.byTooltip('Aggiungi playlist'));
       await wait(tester, 5);
       await checkAccessible(tester, 'aggiungi playlist');
+      // Credenziali e link di condivisione riconosciuti mentre si scrive.
+      await tester.enterText(
+        find.widgetWithText(
+          TextField,
+          'Link (http/https) o percorso del file M3U',
+        ),
+        'http://io:segreta@h.example/lista.m3u',
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('add-source-notice')), findsOneWidget);
+      expect(find.textContaining('portachiavi e non'), findsOneWidget);
+      expect(
+        find.textContaining('segreta'),
+        findsOneWidget,
+        reason: 'solo nel campo',
+      );
+      await checkAccessible(tester, 'avviso credenziali');
+      await tester.enterText(
+        find.widgetWithText(
+          TextField,
+          'Link (http/https) o percorso del file M3U',
+        ),
+        'https://www.dropbox.com/s/abc/lista.m3u?dl=0',
+      );
+      await tester.pump();
+      expect(find.textContaining('Link di condivisione'), findsOneWidget);
+      expect(find.textContaining('dl=1'), findsOneWidget);
       await tester.tap(find.text('Annulla'));
       await wait(tester, 5);
 

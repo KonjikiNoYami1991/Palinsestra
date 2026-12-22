@@ -11,6 +11,8 @@ import 'package:library_core/library_core.dart';
 import 'package:palinsestra/src/backend.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/services.dart';
+import 'package:palinsestra/src/stream_stats.dart';
+import 'package:palinsestra/src/tracks.dart';
 import 'package:palinsestra/src/window.dart';
 
 /// Finestra finta: registra le richieste di schermo intero.
@@ -19,6 +21,16 @@ class FakeWindow implements WindowControl {
 
   @override
   Future<void> setFullscreen(bool on) async => fullscreen.add(on);
+
+  final mini = <bool>[];
+
+  @override
+  Future<void> setMiniPlayer(bool on) async => mini.add(on);
+
+  final awake = <bool>[];
+
+  @override
+  Future<void> setKeepAwake(bool on) async => awake.add(on);
 }
 
 /// Motore finto: registra gli indirizzi aperti, gli errori si iniettano.
@@ -53,6 +65,62 @@ class FakeEngine implements PlaybackEngine {
   @override
   Stream<bool> get buffering => _buffering.stream;
 
+  bool hardwareDecoding = true;
+  List<MediaTrack> trackList = const [];
+  bool deinterlace = false;
+  Duration? buffer;
+  bool lowQuality = false;
+
+  @override
+  Future<void> setBuffer(Duration ahead) async => buffer = ahead;
+
+  @override
+  Future<void> setLowQuality(bool low) async => lowQuality = low;
+  Uint8List? frame = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+
+  @override
+  Future<Uint8List?> screenshot() async => frame;
+  bool volumeNormalization = false;
+
+  @override
+  Future<void> setDeinterlace(bool enabled) async => deinterlace = enabled;
+
+  @override
+  Future<void> setVolumeNormalization(bool enabled) async =>
+      volumeNormalization = enabled;
+  final selectedTracks = <(TrackKind, String?)>[];
+  (List<String>, List<String>)? languages;
+
+  @override
+  Future<List<MediaTrack>> tracks() async => trackList;
+
+  @override
+  Future<void> selectTrack(TrackKind kind, String? id) async =>
+      selectedTracks.add((kind, id));
+
+  @override
+  Future<void> setPreferredLanguages({
+    required List<String> audio,
+    required List<String> subtitle,
+  }) async => languages = (audio, subtitle);
+
+  @override
+  Future<void> setHardwareDecoding(bool enabled) async =>
+      hardwareDecoding = enabled;
+
+  @override
+  Future<StreamStats> stats() async => const StreamStats(
+    width: 1920,
+    height: 1080,
+    fps: 25,
+    videoCodec: 'h264',
+    audioCodec: 'aac',
+    audioChannels: 2,
+    videoBitrate: 4.2e6,
+    buffer: Duration(seconds: 3),
+    hwdec: 'vaapi',
+  );
+
   @override
   Future<void> dispose() async {
     await _errors.close();
@@ -66,7 +134,7 @@ const playlist =
 http://flussi.example/uno-hd
 #EXTINF:-1 tvg-id="uno.it" group-title="Italia | Generalisti",Uno
 http://flussi.example/uno
-#EXTINF:-1 tvg-id="due.it" group-title="Italia | Generalisti",Due
+#EXTINF:-1 tvg-id="due.it" group-title="Italia | Generalisti" catchup="shift",Due
 http://flussi.example/due
 #EXTINF:-1 group-title="Musica",Radio Tre
 http://flussi.example/tre

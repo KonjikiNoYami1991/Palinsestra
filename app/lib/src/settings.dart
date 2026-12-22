@@ -1,0 +1,543 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'key_bindings.dart';
+import 'library_controller.dart';
+import 'playback.dart';
+import 'sleep_timer.dart';
+import 'tracks.dart';
+
+/// Preferenze dell'interfaccia (tema, ordinamento, timer), salvate in un
+/// piccolo file JSON nella cartella dei dati. Niente credenziali né dati
+/// delle playlist: quelli stanno nel portachiavi e negli archivi.
+class AppSettings extends ChangeNotifier {
+  AppSettings({
+    this._themeMode = ThemeMode.dark,
+    this._channelSort = ChannelSort.playlist,
+    this._sleepAction = SleepAction.stopPlayback,
+    this._resumeLastChannel = false,
+    this._lastChannel,
+    this._reminderAutoSwitch = false,
+    this._reminderLeadMinutes = 2,
+    this._hardwareDecoding = true,
+    this._audioLanguage,
+    this._deinterlace = false,
+    this._infoBarSeconds = 5,
+    this._wheelZaps = false,
+    this._bufferSeconds = 1,
+    this._lowQuality = false,
+    this._multiviewLayout,
+    List<String?> multiviewChannels = const [],
+    this._stillWatchingHours = 0,
+    List<String> recentSearches = const [],
+    Map<String, List<String>> groupOrder = const {},
+    Map<AppAction, List<LogicalKeyboardKey>> keyBindings = const {},
+    this._volumeNormalization = false,
+    this._subtitleLanguage,
+    this.file,
+  }) : _multiviewChannels = List.of(multiviewChannels),
+       _recentSearches = List.of(recentSearches),
+       _groupOrder = {
+         for (final e in groupOrder.entries) e.key: List.of(e.value),
+       },
+       _keys = {
+         for (final MapEntry(:key, :value) in keyBindings.entries)
+           key: List.of(value),
+       };
+
+  /// Legge [file]; se manca o è illeggibile si parte dai predefiniti (un
+  /// file rovinato non deve mai impedire l'avvio).
+  static Future<AppSettings> load(File file) async {
+    Map<String, Object?> data = const {};
+    try {
+      if (await file.exists()) {
+        final decoded = jsonDecode(await file.readAsString());
+        if (decoded is Map<String, Object?>) data = decoded;
+      }
+    } on Object {
+      // Predefiniti.
+    }
+    T pick<T extends Enum>(List<T> values, String key, T fallback) =>
+        values.where((v) => v.name == data[key]).firstOrNull ?? fallback;
+    return AppSettings(
+      themeMode: pick(ThemeMode.values, 'themeMode', ThemeMode.dark),
+      channelSort: pick(
+        ChannelSort.values,
+        'channelSort',
+        ChannelSort.playlist,
+      ),
+      sleepAction: pick(
+        SleepAction.values,
+        'sleepAction',
+        SleepAction.stopPlayback,
+      ),
+      resumeLastChannel: data['resumeLastChannel'] == true,
+      reminderAutoSwitch: data['reminderAutoSwitch'] == true,
+      hardwareDecoding: data['hardwareDecoding'] != false,
+      audioLanguage: _language(data['audioLanguage']),
+      deinterlace: data['deinterlace'] == true,
+      wheelZaps: data['wheelZaps'] == true,
+      bufferSeconds: switch (data['bufferSeconds']) {
+        final int v when bufferChoices.contains(v) => v,
+        _ => 1,
+      },
+      lowQuality: data['lowQuality'] == true,
+      multiviewLayout: switch (data['multiviewLayout']) {
+        final String v => v,
+        _ => null,
+      },
+      multiviewChannels: switch (data['multiviewChannels']) {
+        final List<Object?> l => [
+          for (final k in l.take(4)) k is String ? k : null,
+        ],
+        _ => const [],
+      },
+      keyBindings: switch (data['keyBindings']) {
+        final Map<String, Object?> m => {
+          for (final MapEntry(:key, :value) in m.entries)
+            if (AppAction.values.where((a) => a.name == key).firstOrNull
+                case final action?)
+              if (value case final List<Object?> ids)
+                action: [
+                  for (final id in ids)
+                    if (id is int)
+                      LogicalKeyboardKey.findKeyByKeyId(id) ??
+                          LogicalKeyboardKey(id),
+                ],
+        },
+        _ => const {},
+      },
+      groupOrder: switch (data['groupOrder']) {
+        final Map<String, Object?> m => {
+          for (final MapEntry(:key, :value) in m.entries)
+            if (value is List<Object?>) key: value.whereType<String>().toList(),
+        },
+        _ => const {},
+      },
+      recentSearches: switch (data['recentSearches']) {
+        final List<Object?> l => [
+          for (final q in l.take(maxRecentSearches))
+            if (q is String && q.trim().isNotEmpty) q,
+        ],
+        _ => const [],
+      },
+      stillWatchingHours: switch (data['stillWatchingHours']) {
+        final int v when stillWatchingChoices.contains(v) => v,
+        _ => 0,
+      },
+      reminderLeadMinutes: switch (data['reminderLeadMinutes']) {
+        final int v when reminderLeadChoices.contains(v) => v,
+        _ => 2,
+      },
+      infoBarSeconds: switch (data['infoBarSeconds']) {
+        final int v when infoBarChoices.contains(v) => v,
+        _ => 5,
+      },
+      volumeNormalization: data['volumeNormalization'] == true,
+      subtitleLanguage: _language(data['subtitleLanguage']),
+      lastChannel: switch (data['lastChannel']) {
+        final String v => v,
+        _ => null,
+      },
+      file: file,
+    );
+  }
+
+  /// Solo le lingue proposte: un valore strano nel file vale "nessuna".
+  static String? _language(Object? v) =>
+      preferableLanguages.any((p) => p.$1 == v) ? v! as String : null;
+
+  /// Dove si salvano (`null`: solo in memoria, come nei test).
+  final File? file;
+
+  ThemeMode _themeMode;
+  ChannelSort _channelSort;
+  SleepAction _sleepAction;
+  bool _resumeLastChannel;
+  bool _reminderAutoSwitch;
+  bool _hardwareDecoding;
+  String? _audioLanguage;
+  bool _deinterlace;
+  int _infoBarSeconds;
+  int _reminderLeadMinutes;
+  bool _wheelZaps;
+  int _bufferSeconds;
+  bool _lowQuality;
+  String? _multiviewLayout;
+  final List<String?> _multiviewChannels;
+  int _stillWatchingHours;
+  final List<String> _recentSearches;
+  Map<String, List<String>> _groupOrder;
+
+  /// Ordine personalizzato dei gruppi (vedi `LibraryController.groupOrder`).
+  Map<String, List<String>> get groupOrder => Map.unmodifiable(_groupOrder);
+  set groupOrder(Map<String, List<String>> v) {
+    if (_sameOrder(v, _groupOrder)) return;
+    _set(
+      () => _groupOrder = {for (final e in v.entries) e.key: List.of(e.value)},
+      true,
+    );
+  }
+
+  static bool _sameOrder(
+    Map<String, List<String>> a,
+    Map<String, List<String>> b,
+  ) => jsonEncode(a) == jsonEncode(b);
+
+  /// Solo le azioni con tasti diversi dai predefiniti.
+  final Map<AppAction, List<LogicalKeyboardKey>> _keys;
+  bool _volumeNormalization;
+  String? _subtitleLanguage;
+  String? _lastChannel;
+  Future<void> _saving = Future.value();
+
+  ThemeMode get themeMode => _themeMode;
+  set themeMode(ThemeMode v) => _set(() => _themeMode = v, _themeMode != v);
+
+  /// Ordinamento della lista canali ricordato tra un avvio e l'altro.
+  ChannelSort get channelSort => _channelSort;
+  set channelSort(ChannelSort v) =>
+      _set(() => _channelSort = v, _channelSort != v);
+
+  /// Cosa fa il timer di spegnimento alla fine.
+  SleepAction get sleepAction => _sleepAction;
+  set sleepAction(SleepAction v) =>
+      _set(() => _sleepAction = v, _sleepAction != v);
+
+  /// All'avvio riprende l'ultimo canale guardato.
+  bool get resumeLastChannel => _resumeLastChannel;
+  set resumeLastChannel(bool v) =>
+      _set(() => _resumeLastChannel = v, _resumeLastChannel != v);
+
+  /// All'inizio di un programma con promemoria passa da solo al suo canale
+  /// (solo se scelto: di base resta l'avviso).
+  bool get reminderAutoSwitch => _reminderAutoSwitch;
+  set reminderAutoSwitch(bool v) =>
+      _set(() => _reminderAutoSwitch = v, _reminderAutoSwitch != v);
+
+  /// Decodifica hardware automatica; spenta = solo software.
+  bool get hardwareDecoding => _hardwareDecoding;
+  set hardwareDecoding(bool v) =>
+      _set(() => _hardwareDecoding = v, _hardwareDecoding != v);
+
+  /// Ultima disposizione del multiview (nome) e canali dei riquadri
+  /// (`ChannelKey.value`, `null` per un riquadro vuoto).
+  String? get multiviewLayout => _multiviewLayout;
+  List<String?> get multiviewChannels => List.unmodifiable(_multiviewChannels);
+
+  void saveMultiview(String layout, List<String?> channels) => _set(() {
+    _multiviewLayout = layout;
+    _multiviewChannels
+      ..clear()
+      ..addAll(channels);
+  }, true);
+
+  /// Secondi di flusso tenuti pronti (1 = predefinito di libmpv).
+  static const bufferChoices = [1, 5, 15, 30];
+  int get bufferSeconds => _bufferSeconds;
+  set bufferSeconds(int v) =>
+      _set(() => _bufferSeconds = v, _bufferSeconds != v);
+
+  /// Qualità minima nei flussi a più varianti (risparmio di dati).
+  bool get lowQuality => _lowQuality;
+  set lowQuality(bool v) => _set(() => _lowQuality = v, _lowQuality != v);
+
+  /// Rotella del mouse sul video: cambia canale invece del volume.
+  bool get wheelZaps => _wheelZaps;
+  set wheelZaps(bool v) => _set(() => _wheelZaps = v, _wheelZaps != v);
+
+  /// Durate proposte per la barra informazioni (0 = sempre visibile).
+  static const infoBarChoices = [3, 5, 10, 0];
+
+  /// Anticipo dell'avviso dei promemoria, in minuti.
+  static const reminderLeadChoices = [1, 2, 5, 10, 15];
+  int get reminderLeadMinutes => _reminderLeadMinutes;
+  set reminderLeadMinutes(int v) =>
+      _set(() => _reminderLeadMinutes = v, _reminderLeadMinutes != v);
+
+  /// Secondi di visibilità della barra informazioni senza movimenti.
+  int get infoBarSeconds => _infoBarSeconds;
+  set infoBarSeconds(int v) =>
+      _set(() => _infoBarSeconds = v, _infoBarSeconds != v);
+
+  Duration? get _infoBarTimeout =>
+      _infoBarSeconds == 0 ? null : Duration(seconds: _infoBarSeconds);
+
+  /// Tasti dell'azione [a] (personalizzati o predefiniti).
+  List<LogicalKeyboardKey> keysOf(AppAction a) =>
+      List.unmodifiable(_keys[a] ?? defaultKeyBindings[a]!);
+
+  /// Azione legata al tasto [k], se c'è.
+  AppAction? actionOf(LogicalKeyboardKey k) =>
+      AppAction.values.where((a) => keysOf(a).contains(k)).firstOrNull;
+
+  bool get customKeys => _keys.isNotEmpty;
+
+  /// Lega [k] ad [a]. Se il tasto era di un'altra azione glielo toglie e
+  /// la restituisce (per dirlo a chi l'ha scelto): niente conflitti.
+  /// Errore per i tasti riservati (cifre, Invio, Esc, frecce…).
+  AppAction? bindKey(AppAction a, LogicalKeyboardKey k) {
+    if (isReservedKey(k)) {
+      throw ArgumentError.value(k, 'k', 'tasto riservato');
+    }
+    final previous = actionOf(k);
+    if (previous == a) return null;
+    _set(() {
+      if (previous != null) {
+        _setKeys(previous, [...keysOf(previous)]..remove(k));
+      }
+      _setKeys(a, [...keysOf(a), k]);
+    }, true);
+    return previous;
+  }
+
+  void unbindKey(AppAction a, LogicalKeyboardKey k) {
+    if (!keysOf(a).contains(k)) return;
+    _set(() => _setKeys(a, [...keysOf(a)]..remove(k)), true);
+  }
+
+  /// Torna ai tasti predefiniti per tutte le azioni.
+  void resetKeys() => _set(_keys.clear, _keys.isNotEmpty);
+
+  void _setKeys(AppAction a, List<LogicalKeyboardKey> keys) {
+    final defaults = defaultKeyBindings[a]!;
+    final same =
+        keys.length == defaults.length && keys.every(defaults.contains);
+    same ? _keys.remove(a) : _keys[a] = keys;
+  }
+
+  static const maxRecentSearches = 8;
+
+  /// Ricerche da cui si è guardato un canale, la più recente prima.
+  List<String> get recentSearches => List.unmodifiable(_recentSearches);
+
+  void addRecentSearch(String query) {
+    final q = query.trim();
+    if (q.isEmpty) return;
+    if (_recentSearches.firstOrNull == q) return;
+    _set(() {
+      _recentSearches
+        ..removeWhere((r) => r.toLowerCase() == q.toLowerCase())
+        ..insert(0, q);
+      if (_recentSearches.length > maxRecentSearches) {
+        _recentSearches.removeRange(maxRecentSearches, _recentSearches.length);
+      }
+    }, true);
+  }
+
+  void clearRecentSearches() =>
+      _set(_recentSearches.clear, _recentSearches.isNotEmpty);
+
+  /// Ore proposte per "Stai ancora guardando?" (0 = mai).
+  static const stillWatchingChoices = [0, 2, 3, 4, 6];
+
+  /// Ore senza tasti né mouse prima di chiedere se c'è ancora qualcuno.
+  int get stillWatchingHours => _stillWatchingHours;
+  set stillWatchingHours(int v) =>
+      _set(() => _stillWatchingHours = v, _stillWatchingHours != v);
+
+  Duration? get _stillWatching =>
+      _stillWatchingHours == 0 ? null : Duration(hours: _stillWatchingHours);
+
+  /// Deinterlacciamento sempre acceso (di base spento: costa calcolo e
+  /// la maggior parte dei flussi IPTV è già progressiva).
+  bool get deinterlace => _deinterlace;
+  set deinterlace(bool v) => _set(() => _deinterlace = v, _deinterlace != v);
+
+  /// Volume livellato tra programmi e pubblicità.
+  bool get volumeNormalization => _volumeNormalization;
+  set volumeNormalization(bool v) =>
+      _set(() => _volumeNormalization = v, _volumeNormalization != v);
+
+  /// Lingua audio preferita (ISO 639-2); `null` = quella del flusso.
+  String? get audioLanguage => _audioLanguage;
+  set audioLanguage(String? v) =>
+      _set(() => _audioLanguage = v, _audioLanguage != v);
+
+  /// Lingua dei sottotitoli da accendere da soli; `null` = spenti (salvo
+  /// quelli che il flusso segna come obbligatori).
+  String? get subtitleLanguage => _subtitleLanguage;
+  set subtitleLanguage(String? v) =>
+      _set(() => _subtitleLanguage = v, _subtitleLanguage != v);
+
+  /// Chiave dell'ultimo canale guardato (`ChannelKey.value`): solo
+  /// l'identità del canale, mai il suo indirizzo.
+  String? get lastChannel => _lastChannel;
+  set lastChannel(String? v) => _set(() => _lastChannel = v, _lastChannel != v);
+
+  void _set(void Function() change, bool changed) {
+    if (!changed) return;
+    change();
+    notifyListeners();
+    _saving = _saving.then((_) => _save());
+  }
+
+  Map<String, Object?> toJson() => {
+    'themeMode': _themeMode.name,
+    'channelSort': _channelSort.name,
+    'sleepAction': _sleepAction.name,
+    'resumeLastChannel': _resumeLastChannel,
+    'reminderAutoSwitch': _reminderAutoSwitch,
+    'hardwareDecoding': _hardwareDecoding,
+    'audioLanguage': ?_audioLanguage,
+    'deinterlace': _deinterlace,
+    'infoBarSeconds': _infoBarSeconds,
+    'reminderLeadMinutes': _reminderLeadMinutes,
+    'wheelZaps': _wheelZaps,
+    'bufferSeconds': _bufferSeconds,
+    'lowQuality': _lowQuality,
+    'multiviewLayout': ?_multiviewLayout,
+    if (_multiviewChannels.isNotEmpty) 'multiviewChannels': _multiviewChannels,
+    'stillWatchingHours': _stillWatchingHours,
+    if (_recentSearches.isNotEmpty) 'recentSearches': _recentSearches,
+    if (_groupOrder.isNotEmpty) 'groupOrder': _groupOrder,
+    if (_keys.isNotEmpty)
+      'keyBindings': {
+        for (final MapEntry(:key, :value) in _keys.entries)
+          key.name: [for (final k in value) k.keyId],
+      },
+    'volumeNormalization': _volumeNormalization,
+    'subtitleLanguage': ?_subtitleLanguage,
+    'lastChannel': ?_lastChannel,
+  };
+
+  /// Scrittura sicura: file temporaneo e poi rinomina, così un'interruzione
+  /// non lascia mai un file a metà.
+  Future<void> _save() async {
+    final f = file;
+    if (f == null) return;
+    try {
+      await f.parent.create(recursive: true);
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(toJson()),
+        flush: true,
+      );
+      await tmp.rename(f.path);
+    } on FileSystemException {
+      // Preferenze non salvate: restano valide per questa sessione.
+    }
+  }
+
+  /// Attende la fine dei salvataggi in corso (uscita, test).
+  Future<void> flush() => _saving;
+
+  /// Collega le preferenze alla lista canali e al timer: valori iniziali
+  /// da qui, poi ogni cambio fatto dai menù viene ricordato.
+  VoidCallback bind(LibraryController library, PlaybackController playback) {
+    library.setChannelSort(_channelSort);
+    if (_groupOrder.isNotEmpty) library.setGroupOrder(_groupOrder);
+    playback.sleepTimer.action = _sleepAction;
+    var hwdec = _hardwareDecoding;
+    // Il predefinito del motore è già l'hardware: si cambia solo se serve.
+    if (!hwdec) unawaited(playback.engine.setHardwareDecoding(false));
+    playback.infoBarTimeout = _infoBarTimeout;
+    playback.idleCheck.after = _stillWatching;
+    var stream = (_bufferSeconds, _lowQuality);
+    if (_bufferSeconds != 1) {
+      unawaited(playback.engine.setBuffer(Duration(seconds: _bufferSeconds)));
+    }
+    if (_lowQuality) unawaited(playback.engine.setLowQuality(true));
+    var filters = (_deinterlace, _volumeNormalization);
+    if (_deinterlace) unawaited(playback.engine.setDeinterlace(true));
+    if (_volumeNormalization) {
+      unawaited(playback.engine.setVolumeNormalization(true));
+    }
+    var languages = (_audioLanguage, _subtitleLanguage);
+    void applyLanguages() => unawaited(
+      playback.engine.setPreferredLanguages(
+        audio: languageCodes(languages.$1),
+        subtitle: languageCodes(languages.$2),
+      ),
+    );
+    if (languages != (null, null)) applyLanguages();
+    // Ultimo canale: si riprende una volta sola, appena la libreria c'è.
+    var resumed = !_resumeLastChannel || _lastChannel == null;
+    void resume() {
+      if (resumed || playback.channel != null) {
+        resumed = true;
+        return;
+      }
+      final root = library.library?.root;
+      if (root == null) return;
+      final key = _lastChannel;
+      final channel = root.allChannels
+          .where((c) => c.key.value == key)
+          .firstOrNull;
+      if (channel == null) return; // la playlist può arrivare più tardi
+      resumed = true;
+      playback.play(channel);
+    }
+
+    var playing = playback.channel?.key.value;
+    void fromPlayback() {
+      final key = playback.channel?.key.value;
+      if (key == null || key == playing) return;
+      playing = key;
+      lastChannel = key;
+      // Una ricerca "riuscita" (ha portato a un nuovo canale) si ricorda.
+      if (library.query.isNotEmpty) addRecentSearch(library.query);
+    }
+
+    void fromLibrary() {
+      channelSort = library.channelSort;
+      groupOrder = library.groupOrder;
+      resume();
+    }
+
+    void fromTimer() => sleepAction = playback.sleepTimer.action;
+    void toOthers() {
+      if (library.channelSort != _channelSort) {
+        library.setChannelSort(_channelSort);
+      }
+      if (!_sameOrder(library.groupOrder, _groupOrder)) {
+        library.setGroupOrder(_groupOrder);
+      }
+      playback.sleepTimer.action = _sleepAction;
+      if (hwdec != _hardwareDecoding) {
+        hwdec = _hardwareDecoding;
+        unawaited(playback.engine.setHardwareDecoding(hwdec));
+      }
+      playback.infoBarTimeout = _infoBarTimeout;
+      playback.idleCheck.after = _stillWatching;
+      if (stream.$1 != _bufferSeconds) {
+        unawaited(playback.engine.setBuffer(Duration(seconds: _bufferSeconds)));
+      }
+      if (stream.$2 != _lowQuality) {
+        unawaited(playback.engine.setLowQuality(_lowQuality));
+      }
+      stream = (_bufferSeconds, _lowQuality);
+      if (filters.$1 != _deinterlace) {
+        unawaited(playback.engine.setDeinterlace(_deinterlace));
+      }
+      if (filters.$2 != _volumeNormalization) {
+        unawaited(playback.engine.setVolumeNormalization(_volumeNormalization));
+      }
+      filters = (_deinterlace, _volumeNormalization);
+      if (languages != (_audioLanguage, _subtitleLanguage)) {
+        languages = (_audioLanguage, _subtitleLanguage);
+        applyLanguages();
+      }
+    }
+
+    library.addListener(fromLibrary);
+    playback.addListener(fromPlayback);
+    playback.sleepTimer.addListener(fromTimer);
+    addListener(toOthers);
+    resume();
+    return () {
+      library.removeListener(fromLibrary);
+      playback.removeListener(fromPlayback);
+      playback.sleepTimer.removeListener(fromTimer);
+      removeListener(toOthers);
+    };
+  }
+}

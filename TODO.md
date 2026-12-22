@@ -7,18 +7,20 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
 - [~] Aspetto: tema coerente (chiaro/scuro), spaziature e gerarchia tipografica curate, stati vuoti/caricamento/errore
       chiari, animazioni sobrie. Fatto: tema unico in `app/lib/src/ui/theme.dart` (densità standard, focus marcato),
-      transizioni di pagina spente con "riduci movimento". Manca: scelta chiaro/scuro/sistema nelle impostazioni,
-      rifinitura di spaziature e stati vuoti, layout stretto della schermata principale (telefono)
+      transizioni di pagina spente con "riduci movimento", scelta chiaro/scuro/sistema nelle Impostazioni. Manca:
+      rifinitura di spaziature e stati vuoti. Fatto anche il layout stretto: sotto i 1000 px i gruppi vanno in un
+      cassetto, sotto i 700 px (telefono) il video sta sopra e i canali sotto
 - [~] Accessibilità (riferimento WCAG 2.2 AA): contrasto almeno 4.5:1 per il testo (3:1 per testo grande e icone),
       etichette `Semantics`/tooltip per ogni icona e pulsante, testo scalabile fino al 200% senza tagli,
       bersagli tattili ≥ 48×48 dp, focus sempre visibile, navigazione completa da tastiera e telecomando,
       informazioni mai affidate solo al colore. Fatto: anello di focus comune (`focus_ring.dart`), lettere G/F
       inattive mentre si scrive, CH+/CH- e Indietro del telecomando, riordino con frecce (2.5.7), volume con
       etichetta, controlli sul video con fondo scuro, stato dei programmi in guida anche a voce.
-      Manca: icone (3:1) non coperte dai test automatici, navigazione a frecce dentro le celle della guida
+      Frecce ←/→/↑/↓ tra le celle della guida (il tempo scorre da solo quando il programma accanto è fuori vista).
+      Manca: icone (3:1) non coperte dai test automatici
 - [x] Revisione delle schermate esistenti (lista canali, guida, gestore, player) e test automatici
       (`app/test/accessibility_test.dart`: bersagli, etichette, contrasto in tema scuro e chiaro, testo al 200%,
-      tastiera/telecomando). L'editor ha bisogno di un suo test a parte
+      tastiera/telecomando), scheda Editor compresa
 
 ## Maiuscole indifferenti (richiesta utente: "rendi tutto il più possibile case-insensitive")
 - [x] `tvg-id` ↔ guida EPG: programmi cercati in minuscolo (archivio EPG v4, migra i dati esistenti)
@@ -63,11 +65,18 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] `#EXTGRP`, `#KODIPROP`, `#EXTVLCOPT`, header `url|Header=...`, `plugin://`
 - [x] Modifiche chirurgiche: attributi, titolo, gruppo, URL, KODIPROP/EXTVLCOPT, intestazione
 - [x] Aggiunta, rimozione, spostamento canali; righe orfane
-- [ ] Decodifica UTF-16 (BOM `FF FE` / `FE FF`): oggi ricade su Latin-1 (lossless ma illeggibile)
-- [ ] Modifica della durata `#EXTINF`
-- [ ] Parsing in streaming/isolate per playlist molto grandi (>100k canali) + benchmark
-- [ ] Unione di playlist (merge) con deduplica per `tvg-id`/URL
-- [ ] Export: M3U standard, M3U per Kodi (IPTV Simple), JSON, CSV
+- [x] Decodifica UTF-16 (BOM `FF FE` / `FE FF`, numero pari di byte): leggibile e sempre identica byte per byte,
+      anche con surrogati spaiati; senza BOM o con byte dispari resta il fallback Latin-1
+- [x] Modifica della durata `#EXTINF` (`entry.duration = '3600'`/`null`: cambia solo quel token)
+- [x] Parsing in streaming/isolate per playlist molto grandi (>100k canali) + benchmark
+      (`packages/m3u_core/benchmark/parse_benchmark.dart`: 200 000 canali, 33 MB → lettura ~0,55 s, campi ~0,6 s,
+      riscrittura ~0,3 s in JIT nell'ambiente cloud; l'app legge già nell'isolate degli archivi, quindi lo
+      streaming non serve per ora. Da rifare se le playlist reali superano il milione di voci)
+- [x] Unione di playlist (merge) con deduplica per `tvg-id`/URL (`mergeDocuments`: per indirizzo di default,
+      `tvg-id` solo a scelta perché unisce le varianti HD/SD; guide EPG riunite; canali copiati riga per riga).
+      Nell'app l'unione resta quella delle playlist figlie; questa serve al server e agli strumenti
+- [x] Export: M3U standard, M3U per Kodi (IPTV Simple), JSON, CSV (`exportDocument`; scelta del formato nella
+      finestra "Esporta" dell'app, sempre senza credenziali di base; CSV con le formule neutralizzate)
 - [ ] Fixture reali anonimizzate in `test/fixtures/` (protette da `.gitattributes -text`)
 
 ## epg_core (guida XMLTV)
@@ -153,6 +162,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       **SMB/NFS** e simili. Stesse garanzie di oggi: cache e ultima copia valida, aggiornamento condizionale
       dove il protocollo lo permette (data/dimensione per FTP/SFTP/WebDAV), credenziali solo nel portachiavi,
       mai nei messaggi d'errore. Valgono anche per le guide EPG
+- [x] Link di condivisione **Google Drive, Dropbox, OneDrive** convertiti da soli nel link di scaricamento diretto
+      all'aggiunta o alla modifica di una playlist (`directDownloadUrl` in library_core)
 - [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
       _Modello, archivio SQLite (`LibraryStore`) e lettura (`PlaylistLoader`) in `packages/library_core`;
       manca l'interfaccia._
@@ -207,8 +218,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       **Il gestore deve esserci anche su mobile e TV** (richiesta utente): impaginazione a una colonna su
       telefono (elenco → dettaglio), navigazione completa col telecomando su TV (focus visibile, niente
       trascinamento obbligatorio: priorità anche con pulsanti su/giù, niente azioni solo al passaggio del mouse)
-- [ ] Regole automatiche: anteprima anche per i canali (oggi solo per i gruppi), regole comuni a tutte le
+- [~] Regole automatiche: anteprima anche per i canali (oggi solo per i gruppi), regole comuni a tutte le
       playlist, esportazione su file oltre agli appunti
+      Fatto: "Salva su file…" e "Apri da file…" (JSON `palinsestra-regole`, su desktop) oltre agli appunti
 - [ ] Mostrare nell'elenco playlist le sorgenti "in attesa di scelta" (oggi si annulla e si toglie)
 - [ ] Unione per sorgente con criteri a scelta (solo `tvg-id`, solo indirizzo, anche gruppi con lo stesso nome):
       oggi l'unione fa tutto insieme
@@ -230,8 +242,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       confermato dall'utente. Le somiglianze solo "fuzzy" del nome non bastano
 - [x] Mai confondere canali simili ma diversi: `+1`/timeshift, regionali (`Rai 3` vs `Rai 3 TGR …`),
       versioni locali/estere, canali "HD" con palinsesto diverso
-- [ ] Se tutte le varianti cadono: si resta sul canale con un messaggio chiaro e nuovi tentativi, **mai zapping automatico**
-- [ ] Indicatore visibile della variante in uso e di quando è scattato il failover
+- [x] Se tutte le varianti cadono: si resta sul canale con un messaggio chiaro e nuovi tentativi, **mai zapping automatico**
+      (attesa 5 s, 10 s, 20 s… fino a 2 min, dalla variante preferita; "Riprova ora"; azzerati quando torna a funzionare)
+- [x] Indicatore visibile della variante in uso e di quando è scattato il failover ("sorgente · 2/3 · ripiego alle 21:03")
 - [x] Possibilità di escludere una variante dal failover
 
 ## Ordinamento (rispetta la playlist!)
@@ -239,13 +252,18 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Mai riordinare in automatico, al contrario di molti player
 - [x] Gruppi uniti da sorgenti diverse: posizione = priorità della sorgente, poi prima apparizione
 - [x] Varianti di un canale: nell'ordine in cui compaiono, salvo una variante preferita scelta dall'utente
-- [ ] Ordinamenti alternativi **solo su richiesta**: alfabetico, per numero canale (`tvg-chno`), personalizzato
+- [x] Ordinamenti alternativi **solo su richiesta**: alfabetico (senza maiuscole né accenti, numeri naturali),
+      per numero canale (`tvg-chno`, chi non ce l'ha in fondo), personalizzato (`sortChannels`, menù "Ordina"
+      sopra la lista; vale anche per ricerca e preferiti; con un ordinamento attivo niente "Modifica ordine").
+      Ricordata tra un avvio e l'altro nelle preferenze
 - [x] Ordine personalizzato salvato e stabile anche dopo l'aggiornamento della playlist
       (i canali nuovi si inseriscono vicino ai loro "vicini" originali, non in fondo a caso)
 - [x] Trascinamento nell'interfaccia per l'ordine dei canali: modalità "Modifica ordine" (solo su richiesta) nei
       gruppi senza sottogruppi e nelle liste di preferiti, pulsante "Ordine della playlist" per tornare all'originale
-- [ ] Ordine personalizzato dei **gruppi** (archivio e interfaccia) e dei canali in gruppi con sottogruppi
-- [ ] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
+- [~] Ordine personalizzato dei **gruppi** (archivio e interfaccia) e dei canali in gruppi con sottogruppi.
+      Fatti i gruppi: clic destro o pressione lunga › "Sposta su/giù", "Ordine della playlist" (per livello; i
+      gruppi nuovi in fondo), salvato in `settings.json`. Mancano i canali nei gruppi con sottogruppi
+- [x] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
 - [ ] **Ordinamento LCN** (numerazione logica dei canali) **per tutti i paesi del mondo** (richiesta utente),
       solo se scelto dall'utente (il default resta l'ordine della playlist). Tabelle LCN per paese come **file di
       dati aggiornabili** (non nel codice), con fonte e data indicate; abbinamento canale ↔ LCN tramite `tvg-id`,
@@ -271,11 +289,16 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Accesso rapido da telecomando (Android TV) e tasti configurabili
 
 ## Ricerca canali
-- [ ] Ricerca istantanea mentre scrivi, tollerante a maiuscole, accenti, spazi e refusi
-- [ ] Cerca in nome, `tvg-name`, gruppo, numero canale e (opzionale) programmi EPG in onda/futuri
-- [ ] Filtri: sorgente, gruppo, preferiti, solo canali con EPG, solo funzionanti
-- [ ] Risultati raggruppati come nell'albero (niente doppioni) e cronologia delle ricerche recenti
-- [ ] Digitazione del numero canale da telecomando/tastiera
+- [x] Ricerca istantanea mentre scrivi, tollerante a maiuscole, accenti, spazi e refusi (`ChannelSearch` in
+      library_core: parole in qualsiasi ordine, una lettera sbagliata da 4 lettere, due da 8; i più somiglianti prima)
+- [~] Cerca in nome, `tvg-name`, gruppo, numero canale e (opzionale) programmi EPG in onda/futuri. Fatti nome,
+      `tvg-name`, gruppo e numero; mancano i programmi (serve FTS5 nell'archivio EPG)
+- [x] Filtri: sorgente, preferiti, solo canali con la guida (il gruppo è quello aperto a sinistra)
+- [ ] Filtro "solo funzionanti" (serve lo stato di salute dei canali, PR 2)
+- [x] Risultati come nell'albero, senza doppioni (un canale con più varianti è una riga sola)
+- [x] Ricerche recenti (quelle da cui si è guardato un canale, al massimo 8), con pulsante per svuotarle
+- [x] Digitazione del numero canale da telecomando/tastiera (cifre e tastierino, Invio per non aspettare;
+      `tvg-chno` nella vista e poi in tutta la libreria, altrimenti la posizione nell'elenco)
 
 ## Menù Playlist
 - [ ] Elenco sorgenti con stato (ultimo aggiornamento, n. canali, errori), aggiungi/modifica/duplica/elimina
@@ -295,11 +318,14 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Da provare su un Mac vero: Keychain classico, senza entitlement `keychain-access-groups`)
 - [x] Server: `SecretsFileVault` in sola lettura (`PALINSESTRA_SECRETS_FILE`, es. secret Docker).
       Nota: i secret di Compose senza Swarm sono file in chiaro sull'host (vedi `docs/DATI_E_BACKUP.md`)
-- [ ] Credenziali nell'URL (`user:pass@host`, parametri query): rilevate e mascherate nell'interfaccia
+- [x] Credenziali nell'URL (`user:pass@host`, parametri query): rilevate e mascherate nell'interfaccia
       (fatti `extractCredentials` per toglierle all'inserimento, `redactUrl` e mascheratura dei valori
-      segreti anche nei percorsi Xtream `/live/utente/password/` negli errori; manca l'interfaccia)
-- [ ] Gestione 401/403 con richiesta di nuove credenziali (fatto `PlaylistHttpException.isAuthError`;
-      manca l'interfaccia)
+      segreti anche nei percorsi Xtream `/live/utente/password/` negli errori; nel gestore l'origine si mostra
+      sempre con `redactUrl`); nel dialogo di aggiunta avviso mentre si scrive (credenziali riconosciute, link di
+      condivisione) con l'indirizzo come verrà salvato
+- [x] Gestione 401/403 con richiesta di nuove credenziali: nel gestore, pulsante "Credenziali…" per i link
+      (in evidenza con 401/403 o segnaposto mancanti), nome utente, password e token solo nel portachiavi (la
+      password non torna mai all'interfaccia: si sostituisce), poi la playlist si riscarica
 - [ ] Credenziali per i link dei singoli canali (es. percorsi Xtream nei flussi) quando si esporta una playlist
 
 ## VPN integrata (richiesta utente, su tutte le piattaforme della release)
@@ -312,8 +338,12 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Solo per privacy e sicurezza, mai per aggirare blocchi geografici o licenze (vedi declinazione nel README)
 
 ## Menù Impostazioni
-- [ ] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale
-- [ ] Player: decodifica hardware, buffer, qualità preferita, lingue audio/sottotitoli
+- [~] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale. Fatti: finestra "Impostazioni" (ingranaggio),
+      tema scuro/chiaro/sistema, ordinamento della lista e azione del timer ricordati in `settings.json` nella
+      cartella dei dati (`app/lib/src/settings.dart`, scrittura sicura); "Riprendi l'ultimo canale guardato"
+      (solo la chiave del canale, mai l'indirizzo). Manca la lingua
+- [x] Player: decodifica hardware o solo software, lingue preferite di audio e sottotitoli
+- [x] Player: buffer (1/5/15/30 s) e qualità preferita (risparmio dati = variante più bassa nei flussi HLS)
 - [ ] EPG: sorgenti, frequenza di aggiornamento, giorni da conservare, fuso orario/offset
 - [ ] Registrazioni: cartella, formato, margini, spazio minimo libero
 - [ ] Rete: timeout, tentativi, proxy, User-Agent predefinito
@@ -321,16 +351,28 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Backup/ripristino di impostazioni, sorgenti, preferiti e ordini personalizzati (credenziali escluse)
 
 ## Player (robusto e completo, non scarno)
-- [ ] Riconnessione automatica con backoff + failover alla variante successiva **dello stesso canale** (vedi "Failover sicuro")
-- [ ] Buffer configurabile, pausa e riavvolgimento del live (timeshift locale)
-- [ ] Tracce audio e sottotitoli (anche DVB/teletext se presenti), sincronizzazione A/V e sottotitoli
-- [ ] Rapporto d'aspetto, zoom/ritaglio, deinterlacciamento, normalizzazione volume
+- [x] Riconnessione automatica con backoff + failover alla variante successiva **dello stesso canale** (vedi "Failover sicuro");
+      header del canale (`#EXTVLCOPT`, suffisso `|`) passati al player, User-Agent della sorgente come base
+- [x] Buffer configurabile (Impostazioni › Riproduzione)
+- [ ] Pausa e riavvolgimento del live (timeshift locale)
+- [x] Tracce audio e sottotitoli scelte durante la visione (pulsante o tasto T, tasto Sottotitoli del telecomando)
+- [ ] Sottotitoli DVB/teletext da provare su flussi veri, sincronizzazione A/V e sottotitoli
+- [x] Rapporto d'aspetto e zoom/ritaglio: automatico, 16:9, 4:3, riempi, allarga (tasto R)
+- [x] Deinterlacciamento e volume livellato (impostazioni)
 - [x] Schermo intero vero (finestra del sistema + solo video): `F`, `F11`, doppio clic o pulsante sul video; `Esc` esce
-- [ ] Picture-in-picture, sempre in primo piano
-- [ ] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi)
-- [ ] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando
-- [ ] Scorciatoie da tastiera e telecomando configurabili; screenshot
-- [ ] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`)
+- [x] Picture-in-picture, sempre in primo piano: mini lettore (tasto P o pulsante sul video) con finestra 16:9
+      piccola sopra le altre, Esc per tornare; canale `palinsestra/window` scritto nei runner desktop (niente
+      plugin in più). Da provare a mano su Windows e macOS; su Android serve il PiP di sistema (con `app/android/`)
+- [x] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi; pulsante e tasto I)
+- [~] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando.
+      Fatti ultimo canale (Backspace, giallo) e numeri; manca il precaricamento
+- [x] Scorciatoie da tastiera e telecomando configurabili
+- [x] Screenshot del video (tasto S o pulsante sul video): PNG nella cartella Immagini, percorso mostrato
+- [x] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`, `catchup-days`,
+      `catchup-correction`; modi default, append, shift, Flussonic, Xtream, vod): "Rivedi"/"Dall'inizio" nella guida,
+      "Torna alla diretta" sul video, niente failover in replay
+- [ ] Catch-up: valori predefiniti dall'intestazione `#EXTM3U` (la funzione li accetta, ma l'app non ha ancora
+      l'intestazione: serve `backend.dart`, PR 2) e `{catchup-id}` dalla guida
 - [ ] **Contenuti protetti da DRM, solo in modo legittimo** (richiesta utente: "non per aggirare"): riprodurli
       quando il servizio fornisce una licenza valida, con i componenti ufficiali previsti (es. Widevine tramite il
       sistema operativo/la piattaforma, ClearKey dichiarato dalla playlist con `#KODIPROP`/`license_key`). **Mai**
@@ -344,36 +386,50 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Rilevamento automatico del decoder hardware disponibile (mpv `hwdec=auto-safe`):
       NVDEC/D3D11VA (Windows), VideoToolbox (macOS/iOS), VA-API (Linux), MediaCodec (Android)
 - [ ] Fallback software immediato e silenzioso se il decoder hardware fallisce, per singolo codec
-- [ ] Indicatore nel riquadro statistiche (hardware/software) e override manuale nelle impostazioni
+- [x] Indicatore nel riquadro statistiche (hardware/software)
+- [x] Override manuale della decodifica nelle impostazioni (hardware automatica / solo software)
 
 ## Telecomando e scorciatoie
 - [ ] Navigazione completa con frecce/OK/Indietro (Android TV, telecomandi IR/MCE, HDMI-CEC tramite la TV)
-- [ ] Tasti multimediali, numeri canale, CH+/CH−, Info, Guida, Rosso/Verde/Giallo/Blu, gamepad
+- [~] Tasti multimediali, numeri canale, CH+/CH−, Info, Guida, Rosso/Verde/Giallo/Blu, gamepad. Fatti: numeri,
+      CH+/CH−, ⏭/⏮, ⏯ (ferma o riprende), ⏹, Guida, Info, rosso preferiti, verde guida, giallo ultimo canale, blu
+      scorciatoie, zoom = schermo intero. Manca il gamepad
 - [ ] Scorciatoie da tastiera per tutto (zapping, volume, audio, sottotitoli, qualità, registra, preferiti, cerca)
-- [ ] Mappatura personalizzabile con rilevamento dei conflitti e ripristino predefiniti
-- [ ] Riepilogo scorciatoie richiamabile (tasto `?`)
+- [x] Mappatura personalizzabile con rilevamento dei conflitti e ripristino predefiniti (Impostazioni ›
+      Scorciatoie: si preme il tasto da aggiungere; un tasto già usato passa alla nuova azione e lo si dice)
+- [x] Riepilogo scorciatoie richiamabile (tasto `?`)
 
 ## Multiview
-- [ ] Più canali contemporaneamente: layout 2 (affiancati), 3, 4 (griglia 2×2), 1 grande + piccoli
-- [ ] Audio su un solo riquadro alla volta (quello selezionato), cambio con clic/tasto/tocco
-- [ ] Ingrandire un riquadro a schermo intero e tornare alla griglia; zapping indipendente per riquadro
-- [ ] Limiti rispettati e segnalati: decoder hardware disponibili, banda, connessioni massime del provider
-      (qualità ridotta automatica nei riquadri piccoli)
-- [ ] Failover sicuro valido anche per ogni riquadro; configurazioni di multiview salvabili
+- [x] Più canali contemporaneamente: layout 2 (affiancati), 3, 4 (griglia 2×2), 1 grande + piccoli (tasto V o
+      pulsante nella lista canali; il canale in visione va nel primo riquadro e all'uscita si riprende quello con l'audio)
+- [x] Audio su un solo riquadro alla volta (quello selezionato), cambio con clic/tasto (1…4)/tocco
+- [x] Ingrandire un riquadro (doppio clic o F) e tornare alla griglia (Esc); zapping indipendente per riquadro
+- [~] Limiti rispettati e segnalati: decoder hardware disponibili, banda, connessioni massime del provider
+      (qualità ridotta automatica nei riquadri piccoli). Fatto: avviso nel menù delle disposizioni ed errori
+      scritti nel riquadro; mancano il conteggio dei decoder e la qualità ridotta
+- [x] Failover sicuro valido anche per ogni riquadro (ogni riquadro ha il suo player con nuovi tentativi)
+- [x] Configurazione del multiview ricordata (disposizione e canali dei riquadri, in `settings.json`)
 
 ## Promemoria dei programmi
-- [ ] Promemoria dalla guida EPG su un programma (anche ricorrente per titolo)
-- [ ] Notifica discreta prima dell'inizio (anticipo configurabile) con azioni: "Guarda", "Registra", "Ignora"
-- [ ] Opzione di passaggio automatico al canale all'inizio del programma (solo se scelto dall'utente)
-- [ ] Elenco promemoria gestibile; conflitti con registrazioni e altri promemoria segnalati
-- [ ] Promemoria aggiornati se l'EPG sposta l'orario del programma
+- [x] Promemoria dalla guida EPG su un programma (anche ricorrente per titolo): "Promemoria" e "Tutte le puntate"
+      nei dettagli della guida (stesso canale e titolo senza maiuscole, prossimi 7 giorni, puntate tolte a mano non
+      rimesse), elenco e serie nelle Impostazioni; `app/lib/src/reminders.dart`, `reminders.json`
+- [~] Notifica discreta prima dell'inizio (anticipo configurabile) con azioni: "Guarda", "Registra", "Ignora".
+      Fatto: avviso in basso 1/2/5/10/15 minuti prima (Impostazioni › Promemoria), letto dagli screen reader, con
+      "Guarda" e "Ignora"; mancano "Registra" (dopo le registrazioni) e notifiche di sistema ad app chiusa
+- [x] Opzione di passaggio automatico al canale all'inizio del programma (solo se scelto dall'utente: Impostazioni ›
+      Promemoria; passa dal PIN del controllo parentale se il canale è bloccato)
+- [x] Elenco promemoria gestibile (Impostazioni, con "togli"); sovrapposizioni tra promemoria di canali diversi
+      segnalate con un avviso
+- [ ] Conflitti con le registrazioni (quando esisteranno)
+- [x] Promemoria aggiornati se l'EPG sposta l'orario del programma (stesso canale e titolo, entro 3 ore)
 
 ## Guida con anteprima e barra info (ispirazione: OpenATV/enigma2)
-- [ ] **Guida con il canale in un riquadro** (picture-in-guide): il video continua in un angolo mentre
-      si sfoglia la guida o la lista canali
-- [ ] **Barra info al cambio canale**: rettangolo semitrasparente in basso con numero e nome canale, logo,
-      programma in corso (titolo, orario, barra di avanzamento), programma successivo, qualità/audio/sottotitoli
-- [ ] La barra sparisce da sola dopo pochi secondi (tempo configurabile); tasto Info per richiamarla ed espanderla
+- [x] **Guida con il canale in un riquadro** (picture-in-guide): il video continua in un angolo mentre
+      si sfoglia la guida (riducibile a un pulsante); nella lista canali il video è già accanto
+- [x] **Barra info al cambio canale**: fascia scura in basso con logo, numero e nome del canale, programma in
+      corso (titolo, orario, avanzamento) e successivo; qualità e tracce nel riquadro statistiche e nel menù tracce
+- [x] La barra sparisce da sola dopo pochi secondi (3/5/10 s o sempre visibile); tasto Info o tocco per richiamarla
 - [ ] Anteprima del canale selezionato nella lista prima di confermare lo zapping (opzionale)
 
 ## Registrazioni automatiche dalla guida (equivalente dell'AutoTimer di enigma2, richiesta utente)
@@ -406,25 +462,38 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [ ] Limiti di risorse condivisi con il multiview (decoder, banda, connessioni)
 
 ## Timer di spegnimento
-- [ ] Durate rapide (15/30/60/90 min, personalizzata) e **"a fine programma"** usando l'EPG
-- [ ] Avviso prima dello scadere con "Rimanda" / "Annulla"; volume che si abbassa gradualmente
-- [ ] Azione finale configurabile: ferma riproduzione, chiudi app, sospensione del PC/dispositivo
-- [ ] Opzionale "Stai ancora guardando?" dopo X ore di inattività
+- [x] Durate rapide (15/30/60/90 min, personalizzata 1–720) e **"a fine programma"** usando l'EPG
+      (`app/lib/src/sleep_timer.dart`, menù con la luna nella barra del player)
+- [x] Avviso prima dello scadere con "Rimanda" / "Annulla" (nell'ultimo minuto, nella barra, letto dagli screen
+      reader); volume che si abbassa negli ultimi 30 s e torna com'era dopo
+- [~] Azione finale configurabile: ferma riproduzione o chiudi app (uscita ordinata) fatte; manca la sospensione
+      del PC/dispositivo (serve codice per ogni sistema)
+- [x] Opzionale "Stai ancora guardando?" dopo 2/3/4/6 ore senza tasti né mouse (senza risposta in 1 min si ferma)
 - [ ] Non interrompe mai le registrazioni in corso
 
 ## Controllo parentale
-- [ ] PIN (salvato solo come hash, mai in chiaro) per sbloccare canali, gruppi o sorgenti bloccati
+- [x] PIN (salvato solo come hash, mai in chiaro) per sbloccare canali, gruppi o sorgenti bloccati. Fatto
+      (`app/lib/src/parental.dart`, `parental.json`): PIN di 4–8 cifre come PBKDF2-HMAC-SHA256 con sale (120 000 giri,
+      in un isolate), canali, gruppi (anche i sottogruppi) e playlist intere bloccati, finestra da Impostazioni ›
+      Controllo parentale
 - [ ] Blocco per classificazione EPG (`<rating>` XMLTV) quando disponibile, e per fascia oraria
-- [ ] Nascondere automaticamente i gruppi per adulti (parole chiave configurabili), non solo bloccarli
-- [ ] Sblocco temporaneo (es. 1 ora o fino alla chiusura), poi blocco automatico
+- [x] Nascondere automaticamente i gruppi per adulti (parole chiave configurabili), non solo bloccarli: parole fisse
+      a parola intera (adult, adulti, xxx, 18+, porn, erotic…) più quelle aggiunte nella finestra
+- [x] Sblocco temporaneo (30 min, 1 ora, 3 ore o fino alla chiusura), poi blocco automatico (il canale bloccato
+      in visione si ferma); "Blocca adesso"
 - [ ] Profili (es. "Bambini") con lista canali e impostazioni ridotte
-- [ ] Impostazioni e modifiche alle playlist protette dal PIN; recupero del PIN previsto
-- [ ] Applicato ovunque: lista, guida, ricerca, multiview, registrazioni e promemoria
+- [x] Impostazioni e modifiche alle playlist protette dal PIN; recupero del PIN previsto: con i blocchi attivi
+      Impostazioni e gestore delle playlist chiedono il PIN; recupero = cancellare `parental.json` (scritto nella finestra)
+- [~] Applicato ovunque: lista, guida, ricerca, multiview, registrazioni e promemoria. Fatto per lista, ricerca,
+      guida, preferiti, numeri, zapping e ripresa all'avvio (filtro in `LibraryController`, cancello in
+      `PlaybackController.gate`); multiview/registrazioni/promemoria quando esisteranno
 
 ## Controlli desktop: mouse, trackpad, telecomando PC
-- [ ] Mouse: clic per selezionare, doppio clic schermo intero, rotella per volume (o zapping, configurabile),
-      tasto centrale = muto, clic destro = menù contestuale (preferiti, registra, info, qualità, varianti)
-- [ ] Puntatore e overlay che si nascondono da soli quando il mouse è fermo; overlay che compaiono al passaggio
+- [x] Mouse: clic per selezionare, doppio clic schermo intero, rotella per volume, tasto centrale = muto
+- [x] Clic destro (o pressione lunga) sul canale = menù: guarda, guarda una variante, preferiti, informazioni
+- [x] Mouse: rotella per lo zapping in alternativa al volume (Impostazioni › Riproduzione)
+- [ ] "Registra" nel menù del canale quando ci saranno le registrazioni
+- [x] Puntatore e overlay che si nascondono da soli quando il mouse è fermo; overlay che compaiono al passaggio
 - [ ] Trackpad: scorrimento a due dita nella guida EPG (orizzontale = tempo, verticale = canali),
       pizzico per zoom/riempimento del video, gesti a due dita per lo zapping (configurabili)
 - [ ] Trascinamento: playlist nella finestra, canali nei preferiti e nell'ordine personalizzato
@@ -531,7 +600,9 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [ ] Finestra: sempre in primo piano, mini-player, multi-monitor, posizione ricordata
 - [ ] Tasti multimediali della tastiera e integrazione con i controlli multimediali del sistema
       (Windows SMTC, macOS Now Playing, Linux MPRIS)
-- [ ] Inibizione dello standby e dello screensaver durante la visione
+- [x] Inibizione dello standby e dello screensaver durante la visione (anche in multiview; non con il lettore
+      fermo o in errore): `KeepAwake` + canale `palinsestra/window` (GTK `gtk_application_inhibit`, Windows
+      `SetThreadExecutionState`, macOS `IOPMAssertion`). Da provare a mano sui tre sistemi
 - [ ] Percorsi dati corretti per ogni OS (AppData, Application Support, XDG)
 - [ ] Build e test automatici per i tre sistemi nella CI
 

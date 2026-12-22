@@ -116,6 +116,42 @@ void main() {
       reason: 'canali senza tvg-id',
     );
 
+    // Frecce sulle celle: si passa al programma accanto.
+    Focus.of(tester.element(find.text('Telegiornale'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    final focused = FocusManager.instance.primaryFocus!.context!;
+    expect(
+      find.descendant(
+        of: find.byElementPredicate((e) => e == focused),
+        matching: find.text('Documentario'),
+      ),
+      findsOneWidget,
+    );
+
+    // Dall'inizio: il canale dichiara il catch-up.
+    await tester.tap(find.text('Telegiornale'));
+    await settle(tester);
+    expect(find.text('Dall\'inizio'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('guide-replay')));
+    await settle(tester);
+    expect(engine.opened.last, startsWith('http://flussi.example/due?utc='));
+    expect(playback.replayTitle, 'Telegiornale');
+    expect(find.text('Adesso'), findsNothing, reason: 'guida chiusa');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+    await settle(tester);
+    for (
+      var i = 0;
+      i < 50 && find.text('Telegiornale').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+
     await tester.tap(find.text('Telegiornale'));
     await settle(tester);
     expect(find.text('Guarda ora'), findsOneWidget);
@@ -128,6 +164,14 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
     await settle(tester);
     expect(find.text('Adesso'), findsOneWidget);
+    // Il canale in visione continua nel riquadro, che si riduce e si riapre.
+    expect(find.byKey(const Key('pip')), findsOneWidget);
+    await tester.tap(find.byTooltip('Riduci il video'));
+    await settle(tester);
+    expect(find.byKey(const Key('pip')), findsNothing);
+    await tester.tap(find.byKey(const Key('pip-open')));
+    await settle(tester);
+    expect(find.byKey(const Key('pip')), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester);
     expect(find.text('Adesso'), findsNothing);

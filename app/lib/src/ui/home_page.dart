@@ -1,19 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
+
+import 'package:flutter/gestures.dart'
+    show GestureBinding, PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../key_bindings.dart';
 import '../library_controller.dart';
+import '../multiview.dart';
+import '../parental.dart';
 import '../playback.dart';
+import '../reminders.dart';
+import '../settings.dart';
 import 'about.dart';
 import 'guide_page.dart';
+import '../keep_awake.dart';
 import '../window.dart';
 import 'player_pane.dart';
 import 'playlist_manager.dart';
+import 'parental_dialog.dart';
 import 'profile_menu.dart';
+import 'settings_dialog.dart';
+import 'multiview_page.dart';
+import 'screenshot.dart';
 import 'sources_dialog.dart';
+import 'tracks_dialog.dart';
 
 /// Pagina principale (desktop): gruppi · canali · player.
 ///
@@ -22,7 +37,10 @@ import 'sources_dialog.dart';
 /// `PagSu`/`PagGiù` = canale precedente/successivo nell'elenco,
 /// `Ctrl+D` = canale in visione nei/fuori dai preferiti,
 /// `Ctrl+1`…`Ctrl+9` = lista di preferiti, `Ctrl+0` = tutti i canali,
-/// `G` = guida a griglia. Telecomando: frecce e OK per muoversi e scegliere,
+/// `G` = guida a griglia, `0`…`9` = numero del canale, `?` = elenco delle
+/// scorciatoie, Backspace = ultimo canale. Telecomando anche: Guida, Info,
+/// tasti colorati (rosso preferiti, verde guida, giallo ultimo canale, blu
+/// scorciatoie), ⏯/⏹/⏭/⏮. Telecomando: frecce e OK per muoversi e scegliere,
 /// `CH+`/`CH-` = canale successivo/precedente, Indietro = esci dallo schermo
 /// intero. Le scorciatoie di una lettera tacciono mentre si scrive (ricerca).
 class HomePage extends StatefulWidget {
@@ -32,12 +50,20 @@ class HomePage extends StatefulWidget {
     required this.playback,
     required this.video,
     this.window = const NoWindow(),
+    this.multiview,
+    required this.settings,
+    required this.parental,
+    required this.reminders,
   });
 
   final LibraryController library;
   final PlaybackController playback;
   final WidgetBuilder video;
   final WindowControl window;
+  final MultiviewSupport? multiview;
+  final AppSettings settings;
+  final ParentalControl parental;
+  final Reminders reminders;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -46,12 +72,217 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   bool _fullscreen = false;
 
+  /// Cifre del numero di canale digitate finora, e messaggio se il numero
+  /// non esiste.
+  String _typed = '';
+  String? _numberMessage;
+  Timer? _numberTimer;
+
+  late VoidCallback _unbind;
+
+  ParentalControl get parental => widget.parental;
+
+  @override
+  void initState() {
+    super.initState();
+    // Il controllo parentale va collegato prima delle preferenze: la
+    // ripresa dell'ultimo canale deve già passare dal PIN.
+    _applyParental();
+    parental.addListener(_applyParental);
+    player.gate = _allowed;
+    _unbind = widget.settings.bind(lib, player);
+    _awake = KeepAwake(widget.window, player);
+    widget.reminders.onStart = _reminderStarted;
+    lib.guide.addListener(_followGuide);
+    lib.addListener(_followGuide);
+    _followGuide();
+    // Ogni tasto, tocco o movimento del mouse conta come "ci sono".
+    HardwareKeyboard.instance.addHandler(_onAnyKey);
+    _keySignature = _keys();
+    widget.settings.addListener(_onSettings);
+    widget.reminders.lead = Duration(
+      minutes: widget.settings.reminderLeadMinutes,
+    );
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onAnyPointer);
+  }
+
+  // Le scorciatoie si ricostruiscono solo se cambiano i tasti.
+  late String _keySignature;
+
+  String _keys() => [
+    for (final a in AppAction.values)
+      widget.settings.keysOf(a).map((k) => k.keyId).join(','),
+  ].join(';');
+
+  void _onSettings() {
+    widget.reminders.lead = Duration(
+      minutes: widget.settings.reminderLeadMinutes,
+    );
+    final now = _keys();
+    if (now != _keySignature && mounted) setState(() => _keySignature = now);
+  }
+
+  bool _onAnyKey(KeyEvent _) {
+    player.idleCheck.activity();
+    return false; // il tasto prosegue verso le scorciatoie
+  }
+
+  void _onAnyPointer(PointerEvent _) => player.idleCheck.activity();
+
+  void _reminderStarted(Reminder r) {
+    if (widget.settings.reminderAutoSwitch && mounted) _watchReminder(r);
+  }
+
+  /// Se la guida sposta un programma con promemoria (stesso canale e stesso
+  /// titolo, entro 3 ore), il promemoria segue il nuovo orario.
+  void _followGuide() {
+    final root = lib.library?.root;
+    if (root == null) return;
+    // Promemoria ricorrenti: le puntate dei prossimi 7 giorni.
+    final now = DateTime.now().toUtc();
+    for (final series in widget.reminders.series) {
+      final channel = root.allChannels
+          .where((c) => c.key.value == series.channelKey)
+          .firstOrNull;
+      final key = channel == null ? null : epgKeyOf(channel.primary);
+      if (key == null) continue;
+      final list = lib.guide.programmes(
+        key,
+        now,
+        now.add(const Duration(days: 7)),
+      );
+      if (list == null) continue;
+      widget.reminders.fillSeries(series, [
+        for (final p in list) (title: p.title, start: p.start, stop: p.stop),
+      ]);
+    }
+    for (final r in widget.reminders.upcoming) {
+      final channel = root.allChannels
+          .where((c) => c.key.value == r.channelKey)
+          .firstOrNull;
+      final key = channel == null ? null : epgKeyOf(channel.primary);
+      if (key == null) continue;
+      const window = Duration(hours: 3);
+      final list = lib.guide.programmes(
+        key,
+        r.start.subtract(window),
+        r.start.add(window),
+      );
+      if (list == null) continue; // in arrivo: si riprova alla notifica
+      final title = r.title.toLowerCase();
+      final same = list.where((p) => p.title.toLowerCase() == title).toList()
+        ..sort(
+          (a, b) => a.start
+              .difference(r.start)
+              .abs()
+              .compareTo(b.start.difference(r.start).abs()),
+        );
+      if (same.firstOrNull case final p?) {
+        widget.reminders.move(r, p.start, p.stop);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _numberTimer?.cancel();
+    HardwareKeyboard.instance.removeHandler(_onAnyKey);
+    widget.settings.removeListener(_onSettings);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
+    _unbind();
+    _awake.dispose();
+    parental.removeListener(_applyParental);
+    lib.guide.removeListener(_followGuide);
+    lib.removeListener(_followGuide);
+    if (widget.reminders.onStart == _reminderStarted) {
+      widget.reminders.onStart = null;
+    }
+    if (player.gate == _allowed) player.gate = null;
+    super.dispose();
+  }
+
+  void _applyParental() {
+    lib.setVisibilityFilter(
+      channel: parental.active ? parental.hides : null,
+      group: parental.active ? parental.hidesGroup : null,
+    );
+    // Sblocco scaduto: un canale bloccato non continua in sottofondo.
+    final current = player.channel, library = lib.library;
+    if (current != null &&
+        library != null &&
+        parental.requiresPin(current, library)) {
+      player.stop();
+    }
+  }
+
+  Future<bool> _allowed(ChannelNode channel) async {
+    final library = lib.library;
+    if (library == null || !parental.requiresPin(channel, library)) {
+      return true;
+    }
+    if (!mounted) return false;
+    return askUnlock(
+      context,
+      parental,
+      reason: '"${channel.name}" è bloccato. Scrivi il PIN per guardarlo.',
+    );
+  }
+
+  void _digit(int d) {
+    _numberTimer?.cancel();
+    setState(() {
+      _numberMessage = null;
+      _typed = '$_typed$d';
+      if (_typed.length > 5) _typed = _typed.substring(_typed.length - 5);
+    });
+    _numberTimer = Timer(HomePageNumbers.delay, _goToNumber);
+  }
+
+  void _goToNumber() {
+    _numberTimer?.cancel();
+    final n = int.tryParse(_typed);
+    final channel = n == null ? null : lib.channelByNumber(n);
+    if (channel != null) {
+      player.play(channel);
+      setState(() => _typed = '');
+      return;
+    }
+    // Il numero resta visibile un attimo con il motivo, poi sparisce.
+    setState(() => _numberMessage = 'Nessun canale con il numero $_typed');
+    _numberTimer = Timer(HomePageNumbers.delay, () {
+      if (mounted) {
+        setState(() {
+          _typed = '';
+          _numberMessage = null;
+        });
+      }
+    });
+  }
+
   LibraryController get lib => widget.library;
   PlaybackController get player => widget.playback;
 
   /// Schermo intero vero: finestra a tutto schermo **e** solo il video.
+  /// Mini lettore: solo il video, in una finestra piccola sempre in primo
+  /// piano (picture-in-picture del desktop).
+  bool _mini = false;
+
+  void _setMini(bool on) {
+    if (on == _mini) return;
+    if (on) _setFullscreen(false);
+    setState(() => _mini = on);
+    widget.window.setMiniPlayer(on);
+  }
+
+  void _toggleMini() => _setMini(!_mini);
+
+  /// Esc e Indietro: prima dallo schermo intero, poi dal mini lettore.
+  void _leaveVideoOnly() =>
+      _fullscreen ? _setFullscreen(false) : _setMini(false);
+
   void _setFullscreen(bool on) {
     if (on == _fullscreen) return;
+    if (on) _setMini(false);
     setState(() => _fullscreen = on);
     widget.window.setFullscreen(on);
   }
@@ -69,6 +300,77 @@ class _HomePageState extends State<HomePage> {
     player.play(next);
   }
 
+  /// "Guarda" su un promemoria: il canale, se c'è ancora nella libreria.
+  void _watchReminder(Reminder r) {
+    widget.reminders.dismiss(r);
+    final channel = lib.library?.root.allChannels
+        .where((c) => c.key.value == r.channelKey)
+        .firstOrNull;
+    if (channel != null) player.play(channel);
+  }
+
+  /// Torna al canale guardato prima (e premendo di nuovo, a questo).
+  void _lastChannel() {
+    if (player.previous case final p?) player.play(p);
+  }
+
+  /// Play/pausa del telecomando: senza un canale riprende l'ultimo.
+  void _playPause() {
+    if (player.channel != null) {
+      player.stop();
+    } else if (player.previous case final p?) {
+      player.play(p);
+    }
+  }
+
+  /// Schermo acceso durante la visione.
+  late final KeepAwake _awake;
+
+  Future<void> _openMultiview() async {
+    if (widget.multiview case final support?) {
+      _awake.multiview = true;
+      try {
+        await showMultiview(
+          context,
+          library: lib,
+          playback: player,
+          support: support,
+          settings: widget.settings,
+        );
+      } finally {
+        _awake.multiview = false;
+      }
+    }
+  }
+
+  /// Guida a griglia, col canale in visione in un riquadro.
+  void _openGuide() => showGuide(
+    context,
+    library: lib,
+    playback: player,
+    reminders: widget.reminders,
+    video: widget.video,
+  );
+
+  void _openTracks() {
+    if (player.channel != null) showTracksDialog(context, player);
+  }
+
+  /// Adattamento successivo, scritto per un attimo: col solo tasto non si
+  /// capirebbe quale è attivo.
+  void _cycleAspect() {
+    if (player.channel == null) return;
+    player.cycleAspect();
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Immagine: ${player.aspect.value.label}'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
   void _toggleCurrentFavorite() {
     final c = player.channel;
     if (c != null) lib.toggleFavorite(c);
@@ -78,6 +380,19 @@ class _HomePageState extends State<HomePage> {
     final lists = lib.favoriteLists;
     if (n < lists.length) lib.selectFavorites(lists[n].id);
   }
+
+  static const _plainDigits = [
+    (LogicalKeyboardKey.digit0, LogicalKeyboardKey.numpad0),
+    (LogicalKeyboardKey.digit1, LogicalKeyboardKey.numpad1),
+    (LogicalKeyboardKey.digit2, LogicalKeyboardKey.numpad2),
+    (LogicalKeyboardKey.digit3, LogicalKeyboardKey.numpad3),
+    (LogicalKeyboardKey.digit4, LogicalKeyboardKey.numpad4),
+    (LogicalKeyboardKey.digit5, LogicalKeyboardKey.numpad5),
+    (LogicalKeyboardKey.digit6, LogicalKeyboardKey.numpad6),
+    (LogicalKeyboardKey.digit7, LogicalKeyboardKey.numpad7),
+    (LogicalKeyboardKey.digit8, LogicalKeyboardKey.numpad8),
+    (LogicalKeyboardKey.digit9, LogicalKeyboardKey.numpad9),
+  ];
 
   static const _digits = [
     LogicalKeyboardKey.digit1,
@@ -91,38 +406,91 @@ class _HomePageState extends State<HomePage> {
     LogicalKeyboardKey.digit9,
   ];
 
+  /// Cosa fa ogni azione personalizzabile.
+  VoidCallback _handler(AppAction a) => switch (a) {
+    AppAction.channelUp => () => _zap(1),
+    AppAction.channelDown => () => _zap(-1),
+    AppAction.lastChannel => _lastChannel,
+    AppAction.playPause => _playPause,
+    AppAction.stop => () => player.stop(),
+    AppAction.guide => _openGuide,
+    AppAction.favorite => _toggleCurrentFavorite,
+    AppAction.fullscreen => _toggleFullscreen,
+    AppAction.miniPlayer => _toggleMini,
+    AppAction.stats => () => player.showStats.value = !player.showStats.value,
+    AppAction.tracks => _openTracks,
+    AppAction.aspect => _cycleAspect,
+    AppAction.mute => player.toggleMute,
+    AppAction.volumeUp => () => player.changeVolume(5),
+    AppAction.volumeDown => () => player.changeVolume(-5),
+    AppAction.info => player.showInfo,
+    AppAction.screenshot => () => takeScreenshot(context, player),
+    AppAction.multiview => _openMultiview,
+    AppAction.help => () => showShortcutsHelp(context, widget.settings),
+  };
+
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyG)): () =>
-          showGuide(context, library: lib, playback: player),
+      // Fissi: Ctrl+…, cifre, Invio, Esc e "?".
       const SingleActivator(LogicalKeyboardKey.keyD, control: true):
           _toggleCurrentFavorite,
       const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
           lib.selectGroup(const []),
       for (var i = 0; i < _digits.length; i++)
         SingleActivator(_digits[i], control: true): () => _showFavoriteList(i),
-      const _UnlessTyping(SingleActivator(LogicalKeyboardKey.keyF)):
-          _toggleFullscreen,
-      const SingleActivator(LogicalKeyboardKey.f11): _toggleFullscreen,
-      const SingleActivator(LogicalKeyboardKey.escape): () =>
-          _setFullscreen(false),
-      const SingleActivator(LogicalKeyboardKey.pageDown): () => _zap(1),
-      const SingleActivator(LogicalKeyboardKey.pageUp): () => _zap(-1),
-      const SingleActivator(LogicalKeyboardKey.channelUp): () => _zap(1),
-      const SingleActivator(LogicalKeyboardKey.channelDown): () => _zap(-1),
+      const SingleActivator(LogicalKeyboardKey.escape): _leaveVideoOnly,
+      for (final (i, (key, pad)) in _plainDigits.indexed) ...{
+        _UnlessTyping(SingleActivator(key)): () => _digit(i),
+        _UnlessTyping(SingleActivator(pad)): () => _digit(i),
+      },
+      if (_typed.isNotEmpty) ...{
+        const _UnlessTyping(SingleActivator(LogicalKeyboardKey.enter)):
+            _goToNumber,
+        const _UnlessTyping(SingleActivator(LogicalKeyboardKey.numpadEnter)):
+            _goToNumber,
+      },
+      const _UnlessTyping(CharacterActivator('?')): () =>
+          showShortcutsHelp(context, widget.settings),
+      // Personalizzabili (Impostazioni › Scorciatoie); le lettere non
+      // scattano mentre si scrive.
+      for (final a in AppAction.values)
+        for (final k in widget.settings.keysOf(a))
+          isTypingKey(k)
+              ? _UnlessTyping(SingleActivator(k))
+              : SingleActivator(k): _handler(
+            a,
+          ),
     },
     child: PopScope(
       // Indietro (telecomando, Android) esce prima dallo schermo intero.
-      canPop: !_fullscreen,
+      canPop: !_fullscreen && !_mini,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _setFullscreen(false);
+        if (!didPop) _leaveVideoOnly();
       },
       child: Focus(
         autofocus: true,
         child: Scaffold(
+          key: _scaffold,
+          // Finestra stretta (telefono, mezzo schermo): i gruppi stanno in
+          // un cassetto che si apre dal pulsante della lista canali.
+          drawer: _wide(context) || _fullscreen || _mini
+              ? null
+              : Drawer(
+                  child: SafeArea(
+                    child: Builder(
+                      builder: (context) => ListenableBuilder(
+                        listenable: lib,
+                        builder: (context, _) => _GroupPanel(
+                          library: lib,
+                          onPicked: () => Navigator.of(context).maybePop(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
           body: ListenableBuilder(
-            listenable: Listenable.merge([lib, player]),
+            listenable: Listenable.merge([lib, player, widget.settings]),
             builder: (context, _) {
               final pane = PlayerPane(
                 library: lib,
@@ -130,19 +498,41 @@ class _HomePageState extends State<HomePage> {
                 video: widget.video,
                 fullscreen: _fullscreen,
                 onToggleFullscreen: _toggleFullscreen,
+                mini: _mini,
+                onToggleMini: _toggleMini,
+                onZap: _zap,
+                wheelZaps: widget.settings.wheelZaps,
               );
-              if (_fullscreen) return pane;
-              if (lib.isEmpty) return _EmptyState(library: lib);
-              return Row(
+              final Widget body;
+              if (_fullscreen || _mini) {
+                body = pane;
+              } else if (lib.isEmpty) {
+                return _EmptyState(library: lib);
+              } else {
+                body = _mainLayout(pane);
+              }
+              // Sempre lo stesso Stack: il video non si ricrea mentre si
+              // digita un numero.
+              return Stack(
                 children: [
-                  SizedBox(width: 230, child: _GroupPanel(library: lib)),
-                  const VerticalDivider(width: 1),
-                  SizedBox(
-                    width: 340,
-                    child: _ChannelPanel(library: lib, playback: player),
+                  Positioned.fill(child: body),
+                  Positioned(
+                    left: 16,
+                    bottom: 16,
+                    child: _ReminderBanner(
+                      reminders: widget.reminders,
+                      onWatch: _watchReminder,
+                    ),
                   ),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: pane),
+                  if (_typed.isNotEmpty)
+                    Positioned(
+                      top: 16,
+                      right: 72,
+                      child: _NumberEntry(
+                        typed: _typed,
+                        message: _numberMessage,
+                      ),
+                    ),
                 ],
               );
             },
@@ -151,14 +541,267 @@ class _HomePageState extends State<HomePage> {
       ),
     ),
   );
+
+  final _scaffold = GlobalKey<ScaffoldState>();
+
+  /// Tre colonne (gruppi, canali, video) solo se c'è spazio.
+  static bool _wide(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= 1000;
+
+  Widget _mainLayout(Widget pane) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width >= 1000) return _threeColumns(pane);
+    final channels = _ChannelPanel(
+      library: lib,
+      playback: player,
+      settings: widget.settings,
+      parental: parental,
+      reminders: widget.reminders,
+      onGuide: _openGuide,
+      onMultiview: widget.multiview == null ? null : _openMultiview,
+      onOpenGroups: () => _scaffold.currentState?.openDrawer(),
+    );
+    // Media larghezza: canali e video affiancati; telefono: video sopra
+    // (16:9) e canali sotto.
+    if (width >= 700) {
+      return Row(
+        children: [
+          SizedBox(width: 340, child: channels),
+          const VerticalDivider(width: 1),
+          Expanded(child: pane),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        AspectRatio(aspectRatio: 16 / 9, child: pane),
+        const Divider(height: 1),
+        Expanded(child: channels),
+      ],
+    );
+  }
+
+  Widget _threeColumns(Widget pane) => Row(
+    children: [
+      SizedBox(width: 230, child: _GroupPanel(library: lib)),
+      const VerticalDivider(width: 1),
+      SizedBox(
+        width: 340,
+        child: _ChannelPanel(
+          library: lib,
+          playback: player,
+          settings: widget.settings,
+          parental: parental,
+          reminders: widget.reminders,
+          onGuide: _openGuide,
+          onMultiview: widget.multiview == null ? null : _openMultiview,
+        ),
+      ),
+      const VerticalDivider(width: 1),
+      Expanded(child: pane),
+    ],
+  );
 }
+
+/// Avviso discreto di un promemoria in arrivo: niente popup sul video,
+/// letto dagli screen reader.
+class _ReminderBanner extends StatelessWidget {
+  const _ReminderBanner({required this.reminders, required this.onWatch});
+
+  final Reminders reminders;
+  final void Function(Reminder) onWatch;
+
+  static String _hm(DateTime t) {
+    final l = t.toLocal();
+    return '${l.hour.toString().padLeft(2, '0')}:'
+        '${l.minute.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: reminders,
+    builder: (context, _) {
+      final r = reminders.due.firstOrNull;
+      if (r == null) return const SizedBox.shrink();
+      return Semantics(
+        liveRegion: true,
+        container: true,
+        child: Material(
+          key: const Key('reminder-banner'),
+          color: Colors.black87,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: DefaultTextStyle(
+                style: const TextStyle(color: Colors.white),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.notifications_active,
+                          color: Colors.amberAccent,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'Alle ${_hm(r.start)} su ${r.channelName}: '
+                            '${r.title}',
+                          ),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => reminders.dismiss(r),
+                          child: const Text('Ignora'),
+                        ),
+                        FilledButton(
+                          key: const Key('reminder-watch'),
+                          onPressed: () => onWatch(r),
+                          child: const Text('Guarda'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Tempi della digitazione del numero di canale.
+abstract final class HomePageNumbers {
+  /// Pausa dopo l'ultima cifra prima di cambiare canale.
+  static const delay = Duration(milliseconds: 1500);
+}
+
+/// Numero di canale che si sta digitando, in alto sul video.
+class _NumberEntry extends StatelessWidget {
+  const _NumberEntry({required this.typed, this.message});
+
+  final String typed;
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.black87,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: DefaultTextStyle(
+        style: const TextStyle(color: Colors.white),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              typed,
+              key: const Key('channel-number'),
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: Colors.white,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            Text(message ?? 'Canale numero… (Invio per andare subito)'),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Elenco delle scorciatoie (tasto `?`).
+Future<void> showShortcutsHelp(BuildContext context, [AppSettings? settings]) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        String keys(AppAction a) => [
+          for (final k in settings?.keysOf(a) ?? defaultKeyBindings[a]!)
+            keyName(k),
+        ].join(' / ');
+        final rows = [
+          ('0 … 9', 'Vai al canale con quel numero (Invio per non aspettare)'),
+          for (final a in AppAction.values)
+            if (keys(a).isNotEmpty) (keys(a), a.label),
+          ('Doppio clic', 'Schermo intero'),
+          ('Esc / Indietro', 'Esci dallo schermo intero'),
+          ('Rotella, tasto centrale', 'Volume (o canali, a scelta) e muto'),
+          ('Ctrl+D', 'Canale in visione nei/fuori dai preferiti'),
+          ('Ctrl+1 … Ctrl+9', 'Lista di preferiti 1…9'),
+          ('Ctrl+0', 'Tutti i canali'),
+          ('?', 'Questo elenco'),
+          ('Editor: Ctrl+Z / Ctrl+Y', 'Annulla / ripeti'),
+          ('Editor: Ctrl+F', 'Cerca'),
+          ('Editor: Canc', 'Elimina i canali scelti'),
+        ];
+        final t = Theme.of(context).textTheme;
+        return AlertDialog(
+          title: const Text('Scorciatoie da tastiera e telecomando'),
+          scrollable: true,
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (keys, what) in rows)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Wrap(
+                      spacing: 16,
+                      children: [
+                        SizedBox(
+                          width: 190,
+                          child: Text(keys, style: t.labelLarge),
+                        ),
+                        Text(what),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Le scorciatoie di una lettera o di una cifra non scattano '
+                  'mentre scrivi in un campo di testo.',
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            FilledButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Chiudi'),
+            ),
+          ],
+        );
+      },
+    );
 
 /// Scorciatoia che non scatta mentre il focus è in un campo di testo: così
 /// "g" e "f" si possono scrivere nella ricerca.
 class _UnlessTyping extends ShortcutActivator {
   const _UnlessTyping(this.inner);
 
-  final SingleActivator inner;
+  final ShortcutActivator inner;
 
   static bool get _typing {
     final c = FocusManager.instance.primaryFocus?.context;
@@ -176,6 +819,14 @@ class _UnlessTyping extends ShortcutActivator {
 
   @override
   String debugDescribeKeys() => inner.debugDescribeKeys();
+
+  // Due attivatori uguali sono la stessa scorciatoia (chiavi della mappa).
+  @override
+  bool operator ==(Object other) =>
+      other is _UnlessTyping && other.inner == inner;
+
+  @override
+  int get hashCode => Object.hash(_UnlessTyping, inner);
 }
 
 class _EmptyState extends StatelessWidget {
@@ -208,9 +859,12 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _GroupPanel extends StatelessWidget {
-  const _GroupPanel({required this.library});
+  const _GroupPanel({required this.library, this.onPicked});
 
   final LibraryController library;
+
+  /// Dopo la scelta di un gruppo o di una lista (chiude il cassetto).
+  final VoidCallback? onPicked;
 
   @override
   Widget build(BuildContext context) {
@@ -219,18 +873,43 @@ class _GroupPanel extends StatelessWidget {
         : library.groupPath.join(GroupNode.pathKeySeparator);
     Widget tile(GroupNode g, int depth) {
       final key = g.path.join(GroupNode.pathKeySeparator);
-      final item = ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.only(left: 16.0 + depth * 14, right: 8),
-        selected: key == selected,
-        title: Text(g.name, overflow: TextOverflow.ellipsis),
-        trailing: Text('${g.allChannels.length}'),
-        onTap: () => library.selectGroup(g.path),
+      // Clic destro o pressione lunga: sposta su/giù o torna all'ordine
+      // della playlist (anche da telecomando, senza trascinare).
+      final item = Builder(
+        builder: (context) => Listener(
+          onPointerDown: (e) {
+            if (e.kind == PointerDeviceKind.mouse &&
+                e.buttons & kSecondaryMouseButton != 0) {
+              _groupMenu(context, g, e.position);
+            }
+          },
+          child: ListTile(
+            key: ValueKey('group-${g.pathKey}'),
+            dense: true,
+            contentPadding: EdgeInsets.only(left: 16.0 + depth * 14, right: 8),
+            selected: key == selected,
+            title: Text(g.name, overflow: TextOverflow.ellipsis),
+            trailing: Text('${g.allChannels.length}'),
+            onTap: () {
+              library.selectGroup(g.path);
+              onPicked?.call();
+            },
+            onLongPress: () {
+              final box = context.findRenderObject()! as RenderBox;
+              _groupMenu(
+                context,
+                g,
+                box.localToGlobal(box.size.center(Offset.zero)),
+              );
+            },
+          ),
+        ),
       );
-      if (g.groups.isEmpty) return item;
+      final subs = library.subgroups(g);
+      if (subs.isEmpty) return item;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [item, for (final s in g.groups) tile(s, depth + 1)],
+        children: [item, for (final s in subs) tile(s, depth + 1)],
       );
     }
 
@@ -241,7 +920,10 @@ class _GroupPanel extends StatelessWidget {
           leading: const Icon(Icons.apps),
           title: const Text('Tutti i canali'),
           selected: favoriteSelected == null && library.groupPath.isEmpty,
-          onTap: () => library.selectGroup(const []),
+          onTap: () {
+            library.selectGroup(const []);
+            onPicked?.call();
+          },
         ),
         const Divider(height: 1),
         ListTile(
@@ -268,7 +950,10 @@ class _GroupPanel extends StatelessWidget {
             leading: const Icon(Icons.star, size: 20),
             title: Text(l.name, overflow: TextOverflow.ellipsis),
             selected: favoriteSelected == l.id,
-            onTap: () => library.selectFavorites(l.id),
+            onTap: () {
+              library.selectFavorites(l.id);
+              onPicked?.call();
+            },
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -284,11 +969,88 @@ class _GroupPanel extends StatelessWidget {
   }
 }
 
+extension on _GroupPanel {
+  Future<void> _groupMenu(BuildContext context, GroupNode g, Offset at) async {
+    final parent = library.library?.group(g.path.sublist(0, g.path.length - 1));
+    if (parent == null) return;
+    final siblings = library.subgroups(parent);
+    final i = siblings.indexWhere((x) => x.key == g.key);
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final action = await showMenu<VoidCallback>(
+      context: context,
+      position: RelativeRect.fromRect(
+        at & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        PopupMenuItem(
+          key: const Key('group-up'),
+          enabled: i > 0,
+          value: () => library.moveGroup(g, -1),
+          child: const Text('Sposta su'),
+        ),
+        PopupMenuItem(
+          key: const Key('group-down'),
+          enabled: i >= 0 && i < siblings.length - 1,
+          value: () => library.moveGroup(g, 1),
+          child: const Text('Sposta giù'),
+        ),
+        PopupMenuItem(
+          key: const Key('group-reset'),
+          enabled: library.hasGroupOrder(parent),
+          value: () => library.resetGroupOrder(parent),
+          child: const Text('Ordine della playlist'),
+        ),
+      ],
+    );
+    action?.call();
+  }
+}
+
 class _ChannelPanel extends StatelessWidget {
-  const _ChannelPanel({required this.library, required this.playback});
+  const _ChannelPanel({
+    required this.library,
+    required this.playback,
+    required this.settings,
+    required this.parental,
+    required this.reminders,
+    required this.onGuide,
+    this.onOpenGroups,
+    this.onMultiview,
+  });
+
+  /// Apre il multiview (se l'app lo offre).
+  final VoidCallback? onMultiview;
+
+  /// Apre il cassetto dei gruppi (solo nelle finestre strette).
+  final VoidCallback? onOpenGroups;
 
   final LibraryController library;
   final PlaybackController playback;
+  final AppSettings settings;
+  final ParentalControl parental;
+  final Reminders reminders;
+  final VoidCallback onGuide;
+
+  /// Con il controllo parentale attivo, impostazioni e playlist chiedono
+  /// il PIN (da lì si potrebbero togliere i blocchi o aggiungere canali).
+  Future<void> _guarded(
+    BuildContext context,
+    String reason,
+    Future<void> Function() open,
+  ) async {
+    if (parental.active &&
+        !await askUnlock(context, parental, reason: reason)) {
+      return;
+    }
+    if (context.mounted) await open();
+  }
+
+  bool _locked(ChannelNode c) {
+    final lib = library.library;
+    return lib != null && parental.requiresPin(c, lib);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -317,57 +1079,100 @@ class _ChannelPanel extends StatelessWidget {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 4, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Cerca canale',
-                    prefixIcon: Icon(Icons.search),
-                    isDense: true,
-                    border: OutlineInputBorder(),
+          // Pannello stretto (o testo ingrandito): la ricerca va su una riga
+          // sua e i pulsanti sotto, così nessuno viene schiacciato.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final search = _SearchField(library: library, settings: settings);
+              final buttons = <Widget>[
+                if (onOpenGroups case final open?)
+                  IconButton(
+                    key: const Key('open-groups'),
+                    tooltip: 'Gruppi e preferiti',
+                    onPressed: open,
+                    icon: const Icon(Icons.menu),
                   ),
-                  onChanged: library.search,
-                ),
-              ),
-              if (library.canReorder)
+                _SortMenu(library: library),
+                _FilterMenu(library: library),
+                if (library.canReorder)
+                  IconButton(
+                    tooltip: 'Modifica ordine',
+                    isSelected: library.reordering,
+                    onPressed: () => library.setReordering(!library.reordering),
+                    icon: const Icon(Icons.swap_vert),
+                  ),
                 IconButton(
-                  tooltip: 'Modifica ordine',
-                  isSelected: library.reordering,
-                  onPressed: () => library.setReordering(!library.reordering),
-                  icon: const Icon(Icons.swap_vert),
+                  tooltip: 'Guida (G)',
+                  onPressed: onGuide,
+                  icon: const Icon(Icons.calendar_view_week),
                 ),
-              IconButton(
-                tooltip: 'Guida (G)',
-                onPressed: () =>
-                    showGuide(context, library: library, playback: playback),
-                icon: const Icon(Icons.calendar_view_week),
-              ),
-              IconButton(
-                tooltip: 'Aggiorna playlist',
-                onPressed: library.loading ? null : library.refreshNow,
-                icon: library.loading
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh),
-              ),
-              IconButton(
-                tooltip: 'Informazioni',
-                onPressed: () => showPalinsestraAbout(context),
-                icon: const Icon(Icons.info_outline),
-              ),
-              if (library.profiles.isNotEmpty) ProfileMenu(library: library),
-              IconButton(
-                tooltip: 'Playlist',
-                onPressed: () => showPlaylistManager(context, library),
-                icon: Badge(
-                  isLabelVisible: library.errors.isNotEmpty,
-                  child: const Icon(Icons.playlist_play),
+                if (onMultiview case final open?)
+                  IconButton(
+                    key: const Key('open-multiview'),
+                    tooltip: 'Multiview (V)',
+                    onPressed: open,
+                    icon: const Icon(Icons.grid_view),
+                  ),
+                IconButton(
+                  tooltip: 'Aggiorna playlist',
+                  onPressed: library.loading ? null : library.refreshNow,
+                  icon: library.loading
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh),
                 ),
-              ),
-            ],
+                IconButton(
+                  tooltip: 'Impostazioni',
+                  onPressed: () => _guarded(
+                    context,
+                    'Le impostazioni sono protette dal PIN.',
+                    () => showSettingsDialog(
+                      context,
+                      settings,
+                      parental: parental,
+                      library: library,
+                      reminders: reminders,
+                    ),
+                  ),
+                  icon: const Icon(Icons.settings_outlined),
+                ),
+                IconButton(
+                  tooltip: 'Informazioni',
+                  onPressed: () => showPalinsestraAbout(context),
+                  icon: const Icon(Icons.info_outline),
+                ),
+                if (library.profiles.isNotEmpty) ProfileMenu(library: library),
+                IconButton(
+                  tooltip: 'Playlist',
+                  onPressed: () => _guarded(
+                    context,
+                    'Le playlist sono protette dal PIN.',
+                    () => showPlaylistManager(context, library),
+                  ),
+                  icon: Badge(
+                    isLabelVisible: library.errors.isNotEmpty,
+                    child: const Icon(Icons.playlist_play),
+                  ),
+                ),
+              ];
+              if (constraints.maxWidth >= 560) {
+                return Row(
+                  children: [
+                    Expanded(child: search),
+                    ...buttons,
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  search,
+                  Wrap(alignment: WrapAlignment.end, children: buttons),
+                ],
+              );
+            },
           ),
         ),
         if (library.reordering) _ReorderBar(library: library),
@@ -436,8 +1241,11 @@ class _ChannelPanel extends StatelessWidget {
                   itemBuilder: (context, i) => _ChannelTile(
                     channel: channels[i],
                     library: library,
+                    locked: _locked(channels[i]),
                     selected: channels[i].key == current,
                     onTap: () => playback.play(channels[i]),
+                    onPlayVariant: (v) =>
+                        playback.play(channels[i], variant: v),
                   ),
                 ),
         ),
@@ -450,12 +1258,18 @@ class _ChannelTile extends StatelessWidget {
   const _ChannelTile({
     required this.channel,
     required this.library,
+    required this.locked,
     required this.selected,
     required this.onTap,
+    required this.onPlayVariant,
   });
 
   final ChannelNode channel;
   final LibraryController library;
+  final ValueChanged<ChannelVariant> onPlayVariant;
+
+  /// Chiede il PIN (scritto con un'icona e nel nome letto a voce).
+  final bool locked;
   final bool selected;
   final VoidCallback onTap;
 
@@ -463,31 +1277,160 @@ class _ChannelTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = library.nowNext(channel.primary)?.now;
     final logo = channel.primary.entry.attribute('tvg-logo');
-    return ListTile(
-      selected: selected,
-      onTap: onTap,
-      leading: ChannelLogo(url: logo, name: channel.name),
-      title: Text(channel.name, overflow: TextOverflow.ellipsis),
-      subtitle: now == null
-          ? null
-          : Text(now.title, overflow: TextOverflow.ellipsis),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!channel.isFlat)
-            Tooltip(
-              message: '${channel.variants.length} varianti',
-              child: Chip(
-                label: Text('${channel.variants.length}'),
-                visualDensity: VisualDensity.compact,
+    // Clic destro o pressione lunga: menù del canale.
+    // Listener e non GestureDetector: niente nodo di accessibilità in più
+    // senza nome; la pressione lunga passa dal ListTile (e dai lettori).
+    return Listener(
+      onPointerDown: (e) {
+        if (e.kind == PointerDeviceKind.mouse &&
+            e.buttons & kSecondaryMouseButton != 0) {
+          _menu(context, e.position);
+        }
+      },
+      child: ListTile(
+        onLongPress: () {
+          final box = context.findRenderObject()! as RenderBox;
+          _menu(context, box.localToGlobal(box.size.center(Offset.zero)));
+        },
+        selected: selected,
+        onTap: onTap,
+        leading: ChannelLogo(url: logo, name: channel.name),
+        title: Row(
+          children: [
+            if (locked)
+              const Padding(
+                padding: EdgeInsets.only(right: 4),
+                child: Icon(Icons.lock, size: 16, semanticLabel: 'Bloccato'),
               ),
+            Flexible(
+              child: Text(channel.name, overflow: TextOverflow.ellipsis),
             ),
-          _FavoriteButton(library: library, channel: channel),
-        ],
+          ],
+        ),
+        subtitle: locked
+            ? null
+            : now == null
+            ? null
+            : Text(now.title, overflow: TextOverflow.ellipsis),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!channel.isFlat)
+              Tooltip(
+                message: '${channel.variants.length} varianti',
+                child: Chip(
+                  label: Text('${channel.variants.length}'),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            _FavoriteButton(library: library, channel: channel),
+          ],
+        ),
       ),
     );
   }
+
+  Future<void> _menu(BuildContext context, Offset at) async {
+    final favorite = library.listsContaining(channel.key).isNotEmpty;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final action = await showMenu<VoidCallback>(
+      context: context,
+      position: RelativeRect.fromRect(
+        at & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        PopupMenuItem(value: onTap, child: const Text('Guarda')),
+        if (!channel.isFlat)
+          for (final (i, v) in channel.variants.indexed)
+            PopupMenuItem(
+              value: () => onPlayVariant(v),
+              child: Text('Guarda la variante ${i + 1} (${v.source.name})'),
+            ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: () => library.toggleFavorite(channel),
+          child: Text(
+            favorite ? 'Togli dai preferiti' : 'Aggiungi ai preferiti',
+          ),
+        ),
+        PopupMenuItem(
+          value: () => _showChannelInfo(context, channel, library),
+          child: const Text('Informazioni sul canale'),
+        ),
+      ],
+    );
+    action?.call();
+  }
 }
+
+/// Scheda del canale: nome, numero, gruppo, guida e sorgenti. Mai gli
+/// indirizzi dei flussi (possono contenere credenziali).
+Future<void> _showChannelInfo(
+  BuildContext context,
+  ChannelNode channel,
+  LibraryController library,
+) => showDialog<void>(
+  context: context,
+  builder: (context) {
+    final e = channel.primary.entry;
+    final number = channelNumber(channel);
+    final now = library.nowNext(channel.primary)?.now;
+    final rows = [
+      if (number != null) ('Numero', _formatNumber(number)),
+      if (e.attribute('group-title') case final g? when g.isNotEmpty)
+        ('Gruppo', g),
+      if (channel.primary.tvgId case final id? when id.isNotEmpty)
+        ('Guida (tvg-id)', id),
+      if (now != null) ('In onda', now.title),
+      (
+        channel.isFlat ? 'Sorgente' : 'Varianti',
+        [
+          for (final (i, v) in channel.variants.indexed)
+            channel.isFlat ? v.source.name : '${i + 1}. ${v.source.name}',
+        ].join('\n'),
+      ),
+    ];
+    final t = Theme.of(context).textTheme;
+    return AlertDialog(
+      title: Text(channel.name),
+      scrollable: true,
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (label, value) in rows)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 130,
+                      child: Text(label, style: t.labelLarge),
+                    ),
+                    Expanded(child: SelectableText(value)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Chiudi'),
+        ),
+      ],
+    );
+  },
+);
+
+String _formatNumber(num n) =>
+    n == n.roundToDouble() ? '${n.round()}' : '$n'.replaceAll('.', ',');
 
 /// Stella del canale: con una lista sola (o nessuna) mette/toglie subito;
 /// con più liste apre un menù con una casella per lista.
@@ -580,6 +1523,176 @@ class _FavoriteListMenu extends StatelessWidget {
       PopupMenuItem(value: 'delete', child: Text('Elimina')),
     ],
   );
+}
+
+/// Campo di ricerca con le ricerche recenti (quelle da cui si è poi
+/// guardato un canale), richiamabili dal pulsante con l'orologio.
+class _SearchField extends StatefulWidget {
+  const _SearchField({required this.library, required this.settings});
+
+  final LibraryController library;
+  final AppSettings settings;
+
+  @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField> {
+  late final _text = TextEditingController(text: widget.library.query);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _use(String q) {
+    _text.text = q;
+    _text.selection = TextSelection.collapsed(offset: q.length);
+    widget.library.search(q);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([widget.settings, _text]),
+    builder: (context, _) {
+      final recent = widget.settings.recentSearches;
+      final Widget? suffix = _text.text.isNotEmpty
+          ? IconButton(
+              tooltip: 'Svuota la ricerca',
+              onPressed: () => _use(''),
+              icon: const Icon(Icons.close),
+            )
+          : recent.isEmpty
+          ? null
+          : PopupMenuButton<String?>(
+              key: const Key('recent-searches'),
+              tooltip: 'Ricerche recenti',
+              icon: const Icon(Icons.history),
+              onSelected: (q) =>
+                  q == null ? widget.settings.clearRecentSearches() : _use(q),
+              itemBuilder: (_) => [
+                for (final q in recent) PopupMenuItem(value: q, child: Text(q)),
+                const PopupMenuDivider(),
+                const PopupMenuItem<String?>(
+                  value: null,
+                  child: Text('Cancella le ricerche recenti'),
+                ),
+              ],
+            );
+      return TextField(
+        controller: _text,
+        decoration: InputDecoration(
+          hintText: 'Cerca canale, gruppo o numero',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: suffix,
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
+        onChanged: widget.library.search,
+      );
+    },
+  );
+}
+
+/// Filtri della vista: sorgente, solo con guida, solo preferiti. Con un
+/// filtro attivo l'icona è piena e il suggerimento lo dice.
+class _FilterMenu extends StatelessWidget {
+  const _FilterMenu({required this.library});
+
+  final LibraryController library;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = library.hasFilters;
+    final sources = library.sources;
+    return MenuAnchor(
+      menuChildren: [
+        CheckboxMenuButton(
+          key: const Key('filter-guide'),
+          value: library.filterGuide,
+          onChanged: (v) => library.setFilters(withGuide: v ?? false),
+          child: const Text('Solo canali con la guida'),
+        ),
+        CheckboxMenuButton(
+          key: const Key('filter-favorites'),
+          value: library.filterFavorites,
+          onChanged: (v) => library.setFilters(favoritesOnly: v ?? false),
+          child: const Text('Solo preferiti'),
+        ),
+        if (sources.length > 1) ...[
+          const Divider(),
+          RadioMenuButton<String?>(
+            value: null,
+            groupValue: library.filterSource,
+            onChanged: (_) => library.setFilters(clearSource: true),
+            child: const Text('Tutte le playlist'),
+          ),
+          for (final s in sources)
+            RadioMenuButton<String?>(
+              key: Key('filter-source-${s.id}'),
+              value: s.id,
+              groupValue: library.filterSource,
+              onChanged: (_) => library.setFilters(source: s.id),
+              child: Text('Solo ${s.name}'),
+            ),
+        ],
+        if (active) ...[
+          const Divider(),
+          MenuItemButton(
+            key: const Key('filter-clear'),
+            leadingIcon: const Icon(Icons.filter_alt_off),
+            onPressed: library.clearFilters,
+            child: const Text('Togli i filtri'),
+          ),
+        ],
+      ],
+      builder: (context, menu, _) => IconButton(
+        key: const Key('channel-filter'),
+        tooltip: active ? 'Filtri (attivi)' : 'Filtri',
+        isSelected: active,
+        style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        icon: const Icon(Icons.filter_alt_outlined),
+        selectedIcon: const Icon(Icons.filter_alt),
+      ),
+    );
+  }
+}
+
+/// Menù dell'ordinamento della vista; di base l'ordine della playlist.
+class _SortMenu extends StatelessWidget {
+  const _SortMenu({required this.library});
+
+  final LibraryController library;
+
+  static const _labels = {
+    ChannelSort.playlist: 'Ordine della playlist',
+    ChannelSort.name: 'Alfabetico (A-Z)',
+    ChannelSort.number: 'Per numero di canale',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final current = library.channelSort;
+    return PopupMenuButton<ChannelSort>(
+      key: const Key('channel-sort'),
+      // Il suggerimento dice anche l'ordinamento attivo (non solo l'icona).
+      tooltip: 'Ordina: ${_labels[current]}',
+      icon: const Icon(Icons.sort),
+      // Bersaglio di almeno 48×48 anche nella barra compatta.
+      style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+      onSelected: library.setChannelSort,
+      itemBuilder: (_) => [
+        for (final MapEntry(:key, :value) in _labels.entries)
+          CheckedPopupMenuItem(
+            value: key,
+            checked: key == current,
+            child: Text(value),
+          ),
+      ],
+    );
+  }
 }
 
 /// Barra della modalità "modifica ordine".

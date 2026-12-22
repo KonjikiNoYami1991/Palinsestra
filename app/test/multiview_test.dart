@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/multiview.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/ui/app.dart';
+
+import 'helpers.dart';
+
+void main() {
+  test('riquadri, audio da uno solo, disposizioni', () async {
+    final engines = <FakeEngine>[];
+    final session = MultiviewSession(
+      MultiviewSupport(
+        createEngine: () {
+          final e = FakeEngine();
+          engines.add(e);
+          return e;
+        },
+        video: (_, _) => const SizedBox(),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(session.tiles, hasLength(4));
+    expect([for (final e in engines) e.volume], [100, 0, 0, 0]);
+
+    session.select(2);
+    await Future<void>.delayed(Duration.zero);
+    expect([for (final e in engines) e.volume], [0, 0, 100, 0]);
+    session.select(1, audio: false);
+    expect(session.audioTile, 2);
+    expect(session.selected, 1);
+
+    session.layout = MultiviewLayout.two;
+    expect(session.tiles, hasLength(2));
+    expect(session.audioTile, 0, reason: 'il riquadro 3 non c\'è più');
+    session.toggleMaximized();
+    expect(session.maximized, 1);
+    session.dispose();
+  });
+
+  testWidgets('dal player al multiview e ritorno', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final t = (await tester.runAsync(testBackend))!;
+    final lib = LibraryController(t.backend);
+    final engine = FakeEngine();
+    final playback = PlaybackController(engine);
+    final tiles = <FakeEngine>[];
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+    });
+    await tester.pumpWidget(
+      PalinsestraApp(
+        library: lib,
+        playback: playback,
+        video: (_) => const ColoredBox(color: Color(0xFF000000)),
+        window: FakeWindow(),
+        multiview: MultiviewSupport(
+          createEngine: () {
+            final e = FakeEngine();
+            tiles.add(e);
+            return e;
+          },
+          video: (_, _) => const ColoredBox(color: Color(0xFF101010)),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => lib.addSource(name: 'Prova', location: t.playlistFile.path),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(engine.opened.last, 'http://flussi.example/tre');
+
+    await tester.tap(find.byKey(const Key('open-multiview')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Multiview'), findsOneWidget);
+    expect(playback.channel, isNull, reason: 'il player principale si ferma');
+    expect(tiles.first.opened.single, 'http://flussi.example/tre');
+    expect(find.text('Scegli un canale'), findsNWidgets(3));
+
+    // Riquadro 2, poi Invio: elenco con ricerca.
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.enterText(find.byKey(const Key('multiview-search')), 'due');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tiles[1].opened.single, 'http://flussi.example/due');
+    expect(tiles[1].volume, 100);
+    expect(tiles[0].volume, 0);
+
+    // PagGiù cambia canale solo nel riquadro scelto.
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pump();
+    expect(tiles[1].opened, hasLength(2));
+    expect(tiles[0].opened, hasLength(1));
+
+    // Esc: si torna al player col canale del riquadro con l'audio.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Multiview'), findsNothing);
+    expect(engine.opened.last, tiles[1].opened.last);
+
+    // Configurazione ricordata: alla riapertura tornano gli stessi canali.
+    tiles.clear();
+    await tester.tap(find.byKey(const Key('open-multiview')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tiles[1].opened.single, engine.opened.last);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), isNull);
+  });
+}
