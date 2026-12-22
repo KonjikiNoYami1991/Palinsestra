@@ -411,14 +411,7 @@ class PlaybackController extends ChangeNotifier {
   /// Intestazioni per lo stream: lo User-Agent della sorgente come base,
   /// poi quelle del canale nella playlist (`#EXTVLCOPT`, suffisso `|`), che
   /// sono più specifiche e vincono.
-  static Map<String, String> headersOf(ChannelVariant v) {
-    final out = <String, String>{'User-Agent': ?v.source.userAgent};
-    for (final MapEntry(:key, :value) in v.entry.httpHeaders.entries) {
-      out.removeWhere((k, _) => k.toLowerCase() == key.toLowerCase());
-      out[key] = value;
-    }
-    return out;
-  }
+  static Map<String, String> headersOf(ChannelVariant v) => v.streamHeaders;
 
   // Le operazioni asincrone (stop, volume) possono finire dopo dispose:
   // allora non si avvisa più nessuno.

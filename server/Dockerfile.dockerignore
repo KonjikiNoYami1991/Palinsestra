@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Nell'immagine entra solo ciò che serve a compilare il server.
+*
+!LICENSE
+!packages
+!server
+!third_party/sqlite
+**/.dart_tool
+**/build
+**/test

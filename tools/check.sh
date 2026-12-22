@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Formato + analisi + test con output minimo: in caso di successo stampa una
 # riga per pacchetto, in caso di errore solo i dettagli utili.
-# Uso: tools/check.sh [nome_pacchetto ... | app | sidecar]
-#      (default: tutti i pacchetti; l'app e il sidecar solo se nominati)
+# Uso: tools/check.sh [nome_pacchetto ... | app | server | sidecar]
+#      (default: tutti i pacchetti; app, server e sidecar solo se nominati)
 # L'app Flutter (app/) usa flutter analyze/test: serve Flutter (tools/bootstrap.sh --flutter).
 # Il sidecar Python (sidecar/wltv_resolver) usa ruff (se installato) e unittest.
 # Con CI=true la formattazione non viene corretta: un file non formattato fa fallire il controllo.
@@ -41,18 +41,21 @@ for name in "${pkgs[@]}"; do
   if [ "$name" = app ]; then
     d="$ROOT/app"; tool=flutter
     command -v flutter >/dev/null 2>&1 || { echo "✗ app: Flutter mancante (tools/bootstrap.sh --flutter)"; fail=1; continue; }
+  elif [ "$name" = server ]; then
+    d="$ROOT/server"; tool=dart
   else
     d="$ROOT/packages/$name"; tool=dart
   fi
   cd "$d" || { echo "✗ $name: pacchetto inesistente"; fail=1; continue; }
+  dirs=(lib test); [ -d bin ] && dirs+=(bin)
   [ -f .dart_tool/package_config.json ] || $tool pub get >/dev/null 2>&1
-  if ! dart format --output=none --set-exit-if-changed lib test >/dev/null 2>&1; then
+  if ! dart format --output=none --set-exit-if-changed "${dirs[@]}" >/dev/null 2>&1; then
     # In CI (CI=true, impostata da GitHub Actions) un file non formattato è un errore.
     if [ "${CI:-}" = "true" ]; then
-      echo "✗ $name: formato"; dart format --output=none lib test 2>&1 | grep "^Changed" | head -20
+      echo "✗ $name: formato"; dart format --output=none "${dirs[@]}" 2>&1 | grep "^Changed" | head -20
       fail=1; continue
     fi
-    dart format lib test >/dev/null; echo "• $name: formattazione corretta automaticamente"
+    dart format "${dirs[@]}" >/dev/null; echo "• $name: formattazione corretta automaticamente"
   fi
   if ! out="$($tool analyze --fatal-infos 2>&1)"; then
     echo "✗ $name: analyze"; echo "$out" | grep -E '^\s*(error|warning|info)' | head -20; fail=1; continue

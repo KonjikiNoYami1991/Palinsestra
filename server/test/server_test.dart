@@ -1,0 +1,499 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:backend_core/backend_core.dart';
+import 'package:epg_core/epg_core.dart';
+import 'package:library_core/library_core.dart';
+import 'package:palinsestra_server/palinsestra_server.dart';
+import 'package:storage_core/storage_core.dart';
+import 'package:test/test.dart';
+
+/// Sorgente finta: playlist, guida e stream di vario tipo.
+class Upstream {
+  late final HttpServer http;
+
+  /// Connessioni aperte adesso e richieste ricevute, per percorso.
+  final open = <String, int>{};
+  final hits = <String, int>{};
+  final agents = <String, String?>{};
+
+  /// Percorsi che ora rispondono 503.
+  final down = <String>{};
+
+  /// Flussi in corso da interrompere a comando.
+  final _live = <String, List<HttpResponse>>{};
+  String playlist = '';
+
+  String get base => 'http://127.0.0.1:${http.port}';
+
+  Future<void> start() async {
+    http = await HttpServer.bind('127.0.0.1', 0);
+    http.listen(_handle);
+  }
+
+  /// Interrompe i flussi in corso su [path].
+  void cut(String path) => _live.remove(path);
+
+  Future<void> _handle(HttpRequest req) async {
+    final path = req.uri.path;
+    final res = req.response;
+    hits[path] = (hits[path] ?? 0) + 1;
+    agents[path] = req.headers.value('user-agent');
+    if (down.contains(path)) {
+      res.statusCode = 503;
+      return res.close();
+    }
+    switch (path) {
+      case '/list.m3u':
+        res.write(playlist);
+      case '/epg.xml':
+        String t(int h) => xmltvTime(DateTime.now().add(Duration(hours: h)));
+        res.write(
+          '<tv><channel id="Uno.it"><display-name>Uno</display-name></channel>'
+          '<programme start="${t(-1)}" stop="${t(1)}" channel="Uno.it">'
+          '<title>Tizio &amp; Caio</title></programme></tv>',
+        );
+      case '/page':
+        res.headers.contentType = ContentType.html;
+        res.write('<html>scaduto</html>');
+      case '/film.mp4':
+        const body = '0123456789';
+        final range = req.headers.value('range');
+        res.headers.set('content-type', 'video/mp4');
+        final m = RegExp(r'bytes=(\d+)-').firstMatch(range ?? '');
+        final part = m == null ? body : body.substring(int.parse(m[1]!));
+        if (m != null) {
+          res.statusCode = 206;
+          res.headers.set('content-range', 'bytes ${m[1]}-9/10');
+        }
+        res.contentLength = part.length;
+        res.write(part);
+      case '/hls/master.m3u8':
+        res.write(
+          '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmedia.m3u8?k=segreto\n',
+        );
+      case '/hls/media.m3u8':
+        res.write('#EXTM3U\n#EXTINF:4,\nseg.ts?k=segreto\n');
+      case '/hls/seg.ts':
+        res.contentLength = 4;
+        res.write('SEGM');
+      case _ when path.startsWith('/live/'):
+        res
+          ..bufferOutput = false
+          ..headers.set('content-type', 'video/mp2t');
+        open[path] = (open[path] ?? 0) + 1;
+        (_live[path] ??= []).add(res);
+        var running = true;
+        unawaited(
+          res.done.then((_) {}, onError: (_) {}).whenComplete(() {
+            running = false;
+          }),
+        );
+        // Un pacchetto "TS" riconoscibile ogni 20 ms.
+        while (running && (_live[path]?.contains(res) ?? false)) {
+          res.add(List.filled(188, path.codeUnitAt(path.length - 1)));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        open[path] = open[path]! - 1;
+      default:
+        res.statusCode = 404;
+    }
+    await res.close();
+  }
+}
+
+class FakeResolver implements PluginResolver {
+  FakeResolver(this.url);
+  final String url;
+
+  @override
+  bool handles(String url) => isWltvUrl(url);
+
+  @override
+  Future<ResolvedStream> resolve(String _) async =>
+      ResolvedStream(url: url, headers: {'User-Agent': 'da-sidecar'});
+}
+
+/// A parte: la closure va nell'isolate degli archivi.
+ServicesFactory servicesIn(String dir) => (vault) {
+  final data = DataDir.resolve(root: dir, environment: const {})..ensure();
+  return AppServices.create(
+    library: LibraryStore.openIn(data),
+    epg: EpgStore.openIn(data),
+    cacheDir: '${data.cache}/playlists',
+    credentials: vault,
+    dataDir: data,
+  );
+};
+
+void main() {
+  const admin = 'token-di-prova-abbastanza-lungo';
+  late Directory tmp;
+  late Upstream up;
+  late PalinsestraServer server;
+  late HttpClient client;
+
+  setUp(() async {
+    tmp = Directory.systemTemp.createTempSync('palinsestra-srv');
+    up = Upstream();
+    await up.start();
+    final b = up.base;
+    up.playlist =
+        '''
+#EXTM3U url-tvg="$b/epg.xml"
+#EXTINF:-1 tvg-id="Uno.it" tvg-logo="http://l/1.png" group-title="Italia | News",Uno
+#EXTVLCOPT:http-user-agent=Speciale
+$b/live/a
+#EXTINF:-1 tvg-id="Uno.it" group-title="Italia | News",Uno HD
+$b/live/b
+#EXTINF:-1 group-title="Altro",Due
+$b/hls/master.m3u8
+#EXTINF:3600 group-title="Film",Tre
+$b/film.mp4
+#EXTINF:-1 group-title="Altro",Quattro
+udp://@239.0.0.1:1234
+#EXTINF:-1 group-title="Altro",Cinque
+plugin://plugin.video.wltvhelper/?play/rai/Rai 1
+#EXTINF:-1 group-title="Altro",Sei
+$b/page
+''';
+    server = await PalinsestraServer.start(
+      ServerConfig(
+        dataDir: DataDir.resolve(root: tmp.path, environment: const {}),
+        playlistDir: '${tmp.path}/playlists',
+        backupDir: '${tmp.path}/backups',
+        host: '127.0.0.1',
+        port: 0,
+        backupEvery: Duration.zero,
+        backupKeep: 2,
+      ),
+      backend: await Backend.spawn(
+        servicesIn(tmp.path),
+        credentials: ServerVault('${tmp.path}/secrets.json'),
+      ),
+      tokens: AccessTokens(admin),
+      hub: StreamHub(
+        resolver: FakeResolver('$b/live/p'),
+        stallTimeout: const Duration(milliseconds: 600),
+        retry: const RetryBackoff(base: Duration(milliseconds: 50)),
+        giveUpAfter: const Duration(seconds: 2),
+        playlistTtl: const Duration(milliseconds: 300),
+      ),
+      log: (_) {},
+    );
+    await server.ready;
+    client = HttpClient();
+  });
+
+  tearDown(() async {
+    client.close(force: true);
+    await server.close();
+    await up.http.close(force: true);
+    tmp.deleteSync(recursive: true);
+  });
+
+  Future<HttpClientResponse> send(
+    String method,
+    String path, {
+    String? token,
+    Object? body,
+    Map<String, String> headers = const {},
+  }) async {
+    final req = await client.openUrl(
+      method,
+      Uri.parse('http://127.0.0.1:${server.port}').resolve(path),
+    );
+    if (token != null) req.headers.set('authorization', 'Bearer $token');
+    headers.forEach(req.headers.set);
+    if (body != null) req.write(jsonEncode(body));
+    return req.close();
+  }
+
+  Future<String> text(HttpClientResponse r) => utf8.decodeStream(r);
+
+  Future<Object?> api(
+    String method,
+    String path, {
+    Object? body,
+    int status = 200,
+  }) async {
+    final r = await send(method, '/v1/$path', token: admin, body: body);
+    final t = await text(r);
+    expect(r.statusCode, status, reason: t);
+    return jsonDecode(t);
+  }
+
+  Future<void> addList() => api(
+    'POST',
+    'sources',
+    status: 201,
+    body: {'name': 'Prova', 'location': '${up.base}/list.m3u', 'id': 'p'},
+  );
+
+  /// Percorso (con token) dello stream del canale [name].
+  Future<String> streamOf(String name) async {
+    final all = await api('GET', 'channels') as List;
+    final c = all.cast<Map<String, Object?>>().firstWhere(
+      (c) => c['name'] == name,
+    );
+    return '/stream/${c['id']}?token=${server.tokens.player}';
+  }
+
+  Future<void> until(bool Function() ok) async {
+    for (var i = 0; i < 250 && !ok(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(ok(), isTrue);
+  }
+
+  test('token: ognuno apre solo ciò che gli spetta', () async {
+    final player = server.tokens.player;
+    Future<int> code(String path, [String? token]) async {
+      final r = await send('GET', path, token: token);
+      await r.drain<void>();
+      return r.statusCode;
+    }
+
+    expect(await code('/health'), 200);
+    expect(await code('/'), 200);
+    expect(await code('/playlist.m3u'), 401);
+    expect(await code('/playlist.m3u?token=$player'), 200);
+    expect(await code('/v1/status'), 401);
+    expect(await code('/v1/status', player), 401);
+    expect(await code('/v1/status?token=$admin'), 401);
+    expect(await code('/v1/status', admin), 200);
+    expect(await code('/v1/niente', admin), 404);
+  });
+
+  test('playlist e guida unificate', () async {
+    await addList();
+    final m3u = await text(
+      await send('GET', '/playlist.m3u', token: server.tokens.player),
+    );
+    expect(m3u, startsWith('#EXTM3U url-tvg="http://127.0.0.1:'));
+    // Le due varianti sono un canale solo; gli indirizzi passano da qui.
+    expect('#EXTINF'.allMatches(m3u), hasLength(6));
+    expect(m3u, isNot(contains(up.base)));
+    expect(m3u, contains('group-title="Italia | News",Uno\n'));
+    expect(m3u, contains('udp://@239.0.0.1:1234'));
+    expect(m3u, isNot(contains('plugin://')));
+    expect(m3u, isNot(contains(admin)));
+
+    var xml = '';
+    for (var i = 0; i < 50 && !xml.contains('<programme'); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final r = await send('GET', '/epg.xml.gz?token=${server.tokens.player}');
+      xml = await utf8.decodeStream(r.transform(gzip.decoder));
+    }
+    expect(xml, contains('<channel id="uno.it">'));
+    expect(xml, contains('<title>Tizio &amp; Caio</title>'));
+    final items = await const XmltvReader()
+        .read(Stream.value(utf8.encode(xml)))
+        .toList();
+    expect(items.whereType<EpgProgramme>(), hasLength(1));
+
+    final all = await api('GET', 'channels') as List;
+    expect(((all.first as Map)['now'] as Map)['title'], 'Tizio & Caio');
+  });
+
+  test(
+    'diretta: una connessione sola per più client, chiusa alla fine',
+    () async {
+      await addList();
+      final path = await streamOf('Uno');
+      final a = StreamIterator(await send('GET', path));
+      await a.moveNext();
+      final b = StreamIterator(await send('GET', path));
+      await b.moveNext();
+      expect(up.open['/live/a'], 1);
+      expect(up.hits['/live/a'], 1);
+      expect(up.agents['/live/a'], 'Speciale');
+      final status = await api('GET', 'status') as Map;
+      expect(((status['streams'] as List).single as Map)['clients'], 2);
+      await a.cancel();
+      await until(() => server.hub.active.single.clients == 1);
+      expect(up.open['/live/a'], 1);
+      await b.cancel();
+      await until(() => server.hub.active.isEmpty && up.open['/live/a'] == 0);
+    },
+  );
+
+  test('due client insieme: comunque una connessione sola', () async {
+    await addList();
+    final path = await streamOf('Uno');
+    final both = await Future.wait([send('GET', path), send('GET', path)]);
+    final its = [for (final r in both) StreamIterator(r)];
+    for (final it in its) {
+      expect(await it.moveNext(), isTrue);
+    }
+    expect(up.hits['/live/a'], 1);
+    for (final it in its) {
+      await it.cancel();
+    }
+  });
+
+  test('failover sicuro senza chiudere il client', () async {
+    await addList();
+    final r = await send('GET', await streamOf('Uno'));
+    final seen = <int>{};
+    final sub = r.listen((c) => seen.addAll(c));
+    await until(() => seen.contains('a'.codeUnitAt(0)));
+    up.down.add('/live/a');
+    up.cut('/live/a');
+    await until(() => seen.contains('b'.codeUnitAt(0)));
+    expect(server.hub.active.single.clients, 1);
+    await sub.cancel();
+  });
+
+  test(
+    'tutte le varianti giù: si chiude dopo un po\', mai altri canali',
+    () async {
+      await addList();
+      final r = await send('GET', await streamOf('Uno'));
+      final seen = <int>{};
+      final done = r.forEach(seen.addAll);
+      await until(() => seen.isNotEmpty);
+      up.down.addAll(['/live/a', '/live/b']);
+      up.cut('/live/a');
+      await done.timeout(const Duration(seconds: 10));
+      expect(seen, {'a'.codeUnitAt(0)});
+      expect(server.hub.active, isEmpty);
+
+      final again = await send('GET', await streamOf('Uno'));
+      expect(again.statusCode, 502);
+      expect(await text(again), isNot(contains('127.0.0.1')));
+    },
+  );
+
+  test('HLS: tutto passa dal server, segmenti scaricati una volta', () async {
+    await addList();
+    final path = await streamOf('Due');
+    final base = Uri.parse(path);
+    String next(String playlist) =>
+        playlist.split('\n').firstWhere((l) => l.isNotEmpty && l[0] != '#');
+
+    final master = await text(await send('GET', path));
+    expect(master, isNot(contains('segreto')));
+    final mediaUri = base.resolve(next(master));
+    final media = await text(await send('GET', '$mediaUri'));
+    expect(media, isNot(contains('segreto')));
+    final seg = '${mediaUri.resolve(next(media))}';
+    final parts = await Future.wait([
+      for (var i = 0; i < 3; i++) send('GET', seg).then(text),
+    ]);
+    expect(parts, everyElement('SEGM'));
+    expect(up.hits['/hls/seg.ts'], 1);
+    expect((await send('GET', seg.split('?').first)).statusCode, 401);
+    final unknown = '${base.path}/${'0' * 64}?${base.query}';
+    expect((await send('GET', unknown)).statusCode, 404);
+  });
+
+  test('film: Range inoltrato, nessuna condivisione', () async {
+    await addList();
+    final path = await streamOf('Tre');
+    final whole = await send('GET', path);
+    expect(whole.contentLength, 10);
+    expect(await text(whole), '0123456789');
+    final r = await send('GET', path, headers: {'range': 'bytes=6-'});
+    expect(r.statusCode, 206);
+    expect(r.headers.value('content-range'), 'bytes 6-9/10');
+    expect(await text(r), '6789');
+  });
+
+  test('WorldLiveTV tramite il resolver; pagine web rifiutate', () async {
+    await addList();
+    final it = StreamIterator(await send('GET', await streamOf('Cinque')));
+    expect(await it.moveNext(), isTrue);
+    expect(up.agents['/live/p'], 'da-sidecar');
+    await it.cancel();
+    expect((await send('GET', await streamOf('Sei'))).statusCode, 502);
+  });
+
+  test('sorgenti: credenziali a parte, modifica ed eliminazione', () async {
+    final added = await api(
+      'POST',
+      'sources',
+      status: 201,
+      body: {
+        'name': 'Con password',
+        'id': 'x',
+        'location': '${up.base}/list.m3u?username=u&password=segreta',
+      },
+    ) as Map;
+    expect(added['error'], isNull);
+    expect(jsonEncode(added), isNot(contains('segreta')));
+    expect(
+      File('${tmp.path}/secrets.json').readAsStringSync(),
+      contains('segreta'),
+    );
+    final edited =
+        await api('PATCH', 'sources/x', body: {'enabled': false}) as Map;
+    expect(edited['enabled'], false);
+    expect(await api('GET', 'channels'), isEmpty);
+    await api('DELETE', 'sources/x');
+    await api('DELETE', 'sources/x', status: 404);
+    expect(
+      File('${tmp.path}/secrets.json').readAsStringSync(),
+      isNot(contains('segreta')),
+    );
+  });
+
+  test('file solo dalla cartella delle playlist', () async {
+    File('${tmp.path}/fuori.m3u').writeAsStringSync('#EXTM3U\n');
+    File('${tmp.path}/playlists/casa.m3u')
+        .writeAsStringSync('#EXTM3U\n#EXTINF:-1,Casa\nhttp://h/1\n');
+    Link('${tmp.path}/playlists/furbo.m3u').createSync('${tmp.path}/fuori.m3u');
+    for (final bad in [
+      '../fuori.m3u',
+      '${tmp.path}/fuori.m3u',
+      'furbo.m3u',
+      '/etc/passwd',
+      'manca.m3u',
+    ]) {
+      await api('POST', 'sources', status: 400, body: {'location': bad});
+    }
+    final ok = await api(
+      'POST',
+      'sources',
+      status: 201,
+      body: {'location': 'casa.m3u'},
+    ) as Map;
+    expect(ok['entries'], 1);
+  });
+
+  test('guide aggiunte a mano', () async {
+    await api(
+      'POST',
+      'guides',
+      status: 201,
+      body: {'name': 'mia', 'location': '${up.base}/epg.xml'},
+    );
+    await until(() => up.hits['/epg.xml'] == 1);
+    await api(
+      'POST',
+      'guides',
+      status: 409,
+      body: {'name': 'mia', 'location': 'http://h/'},
+    );
+    expect(await api('DELETE', 'guides/mia'), isEmpty);
+  });
+
+  test('backup con rotazione', () async {
+    await addList();
+    final dir = Directory('${tmp.path}/backups')..createSync();
+    final mine = File('${dir.path}/library-mio.db')..writeAsStringSync('x');
+    for (final d in ['20200101', '20200102']) {
+      File('${dir.path}/library-$d-000000.db').writeAsStringSync('x');
+    }
+    final list = await api('POST', 'backups', status: 201) as List;
+    expect(list, hasLength(2));
+    expect(mine.existsSync(), isTrue);
+    final store = LibraryStore.open(server.backup.existing().last.path);
+    expect(store.sources().single.id, 'p');
+    store.close();
+  });
+}

@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:epg_core/epg_core.dart';
+import 'package:library_core/library_core.dart';
+
+/// Un canale della libreria con l'identificativo usato negli indirizzi.
+final class ServedChannel {
+  const ServedChannel(this.id, this.node, this.group);
+
+  final String id;
+  final ChannelNode node;
+
+  /// Percorso dei gruppi.
+  final List<String> group;
+
+  /// Varianti che il server sa aprire, dalla preferita: http(s) e, con
+  /// [resolver], i link `plugin://`. Solo quelle del failover sicuro, cioè
+  /// dello **stesso** canale.
+  List<ChannelVariant> relayable(PluginResolver? resolver) => [
+    for (final v in [node.primary, ...node.failoverCandidates(node.primary)])
+      if (_canOpen(v.entry.streamUrl, resolver)) v,
+  ];
+
+  static bool _canOpen(String url, PluginResolver? resolver) =>
+      isHttp(url) || (resolver?.handles(url) ?? false);
+
+  static bool isHttp(String url) {
+    final u = url.trim().toLowerCase();
+    return u.startsWith('http://') || u.startsWith('https://');
+  }
+}
+
+/// Canali di una libreria, nell'ordine dell'albero, con identificativi
+/// stabili tra un aggiornamento e l'altro.
+final class ChannelIndex {
+  ChannelIndex._(this.channels) : _byId = {for (final c in channels) c.id: c};
+
+  factory ChannelIndex.of(ChannelLibrary library) {
+    final out = <ServedChannel>[];
+    final seen = <ChannelKey, int>{};
+    void visit(GroupNode g) {
+      for (final node in g.channels) {
+        // Lo stesso canale può stare in più gruppi: un numero li distingue.
+        final n = seen.update(node.key, (n) => n + 1, ifAbsent: () => 0);
+        final raw = n == 0 ? node.key.value : '${node.key.value}\n$n';
+        final id = sha256.convert(utf8.encode(raw)).toString().substring(0, 20);
+        out.add(ServedChannel(id, node, g.path));
+      }
+      g.groups.forEach(visit);
+    }
+
+    visit(library.root);
+    return ChannelIndex._(out);
+  }
+
+  static final empty = ChannelIndex._(const []);
+
+  final List<ServedChannel> channels;
+  final Map<String, ServedChannel> _byId;
+
+  ServedChannel? operator [](String id) => _byId[id];
+}
+
+/// Playlist M3U unica con tutti i canali: un canale per voce (le varianti le
+/// gestisce il server) e indirizzi che passano dal server.
+///
+/// I canali che il server non può inoltrare (udp, rtsp, `plugin://` senza
+/// [resolver]) restano con il loro indirizzo originale.
+String buildPlaylist(
+  ChannelIndex index, {
+  required String base,
+  required String token,
+  PluginResolver? resolver,
+}) {
+  final sb = StringBuffer()
+    ..write('#EXTM3U url-tvg="$base/epg.xml.gz?token=$token"\n');
+  for (final c in index.channels) {
+    final v = c.node.primary;
+    final e = v.entry;
+    sb.write('#EXTINF:${e.duration ?? '-1'}');
+    void attribute(String key, String? value) {
+      if (value == null || value.isEmpty) return;
+      sb.write(' $key="${_line(value).replaceAll('"', "'")}"');
+    }
+
+    attribute('tvg-id', v.epgId);
+    attribute('tvg-name', e.tvgName);
+    attribute('tvg-logo', e.tvgLogo);
+    attribute('tvg-chno', e.tvgChno);
+    attribute('tvg-shift', e.attribute('tvg-shift'));
+    attribute('radio', e.attribute('radio'));
+    attribute('group-title', c.group.join(' | '));
+    sb.write(',${_line(c.node.name)}\n');
+    if (c.relayable(resolver).isNotEmpty) {
+      sb.write('$base/stream/${c.id}?token=$token\n');
+    } else {
+      sb.write('${_line(e.url)}\n');
+    }
+  }
+  return sb.toString();
+}
+
+String _line(String s) => s.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
+
+/// Canali della guida da mettere nell'XMLTV: id usato dalle playlist → nome.
+Map<String, ServedChannel> guideChannelsOf(ChannelIndex index) {
+  final out = <String, ServedChannel>{};
+  for (final c in index.channels) {
+    if (c.node.primary.epgId case final id? when id.isNotEmpty) {
+      out.putIfAbsent(id, () => c);
+    }
+  }
+  return out;
+}
+
+/// Guida XMLTV unica dei canali in libreria, a pezzi: anche con migliaia di
+/// canali non serve tenerla tutta in memoria.
+Stream<String> buildXmltv(
+  ChannelIndex index,
+  Future<Map<String, List<EpgProgramme>>> Function(List<String> ids) load, {
+  int batch = 50,
+}) async* {
+  final channels = guideChannelsOf(index);
+  final head = StringBuffer()
+    ..write('<?xml version="1.0" encoding="UTF-8"?>\n')
+    ..write('<tv generator-info-name="Palinsestra">\n');
+  for (final MapEntry(key: id, value: c) in channels.entries) {
+    head
+      ..write('<channel id="${xmlEscape(id)}">')
+      ..write('<display-name>${xmlEscape(c.node.name)}</display-name>');
+    if (c.node.primary.entry.tvgLogo case final logo?) {
+      head.write('<icon src="${xmlEscape(logo)}"/>');
+    }
+    head.write('</channel>\n');
+  }
+  yield head.toString();
+  final ids = channels.keys.toList();
+  for (var i = 0; i < ids.length; i += batch) {
+    final part = ids.skip(i).take(batch).toList();
+    final programmes = await load(part);
+    final sb = StringBuffer();
+    for (final id in part) {
+      for (final p in programmes[id] ?? const <EpgProgramme>[]) {
+        _programme(sb, id, p);
+      }
+    }
+    if (sb.isNotEmpty) yield sb.toString();
+  }
+  yield '</tv>\n';
+}
+
+void _programme(StringBuffer sb, String id, EpgProgramme p) {
+  sb.write('<programme start="${xmltvTime(p.start)}"');
+  if (p.stop case final stop?) sb.write(' stop="${xmltvTime(stop)}"');
+  sb.write(' channel="${xmlEscape(id)}">');
+  void texts(String tag, List<EpgText> list) {
+    for (final t in list) {
+      final lang = t.lang == null ? '' : ' lang="${xmlEscape(t.lang!)}"';
+      sb.write('<$tag$lang>${xmlEscape(t.value)}</$tag>');
+    }
+  }
+
+  texts('title', p.titles);
+  texts('sub-title', p.subTitles);
+  texts('desc', p.descriptions);
+  texts('category', p.categories);
+  for (final icon in p.icons) {
+    sb.write('<icon src="${xmlEscape(icon)}"/>');
+  }
+  for (final n in p.episodeNums) {
+    final system = n.lang == null ? '' : ' system="${xmlEscape(n.lang!)}"';
+    sb.write('<episode-num$system>${xmlEscape(n.value)}</episode-num>');
+  }
+  for (final r in p.ratings) {
+    final system = r.lang == null ? '' : ' system="${xmlEscape(r.lang!)}"';
+    sb.write('<rating$system><value>${xmlEscape(r.value)}</value></rating>');
+  }
+  p.extra.forEach(sb.write);
+  sb.write('</programme>\n');
+}
+
+/// Orario XMLTV in UTC (`20261222180000 +0000`).
+String xmltvTime(DateTime t) {
+  final s = t.toUtc().toIso8601String();
+  return '${s.substring(0, 19).replaceAll(RegExp('[-:T]'), '')} +0000';
+}
+
+final _notXml = RegExp('[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]');
+
+/// Testo per XML: caratteri speciali protetti, quelli vietati tolti.
+String xmlEscape(String s) => s
+    .replaceAll(_notXml, '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');

@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copia questo file e `.env.example` (come `.env`) e avvia con:
+#   docker compose up -d --build
+# I dati restano in ./data, accanto a questo file: è la cartella da salvare.
+services:
+  palinsestra:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    image: palinsestra-server
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "${PALINSESTRA_PORT:-8750}:8750"
+    environment:
+      TZ: ${TZ:-Europe/Rome}
+      PALINSESTRA_SECRETS_FILE: /secrets/credentials.json
+      PALINSESTRA_PUBLIC_URL: ${PALINSESTRA_PUBLIC_URL:-}
+      # Canali WorldLiveTV: attivi solo con `--profile wltv`.
+      PALINSESTRA_WLTV_URL: ${PALINSESTRA_WLTV_URL:-}
+      PALINSESTRA_WLTV_TOKEN: ${PALINSESTRA_WLTV_TOKEN:-}
+    volumes:
+      - ./data:/data
+      - ./secrets:/secrets            # credenziali: fuori dai backup normali
+      # - /mnt/nas/backup:/data/backups
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  wltv:
+    profiles: [wltv]
+    build: ../sidecar/wltv_resolver
+    image: palinsestra-wltv
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      PALINSESTRA_WLTV_TOKEN: ${PALINSESTRA_WLTV_TOKEN:-}
+    volumes:
+      - ./data-wltv:/data
+    tmpfs: [/tmp]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped

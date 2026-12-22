@@ -99,6 +99,18 @@ class ChannelVariant {
 
   String get title => entry.title;
 
+  /// Intestazioni per lo stream: lo User-Agent della sorgente come base,
+  /// poi quelle del canale nella playlist (`#EXTVLCOPT`, suffisso `|`), che
+  /// sono più specifiche e vincono.
+  Map<String, String> get streamHeaders {
+    final out = <String, String>{'User-Agent': ?source.userAgent};
+    for (final MapEntry(:key, :value) in entry.httpHeaders.entries) {
+      out.removeWhere((k, _) => k.toLowerCase() == key.toLowerCase());
+      out[key] = value;
+    }
+    return out;
+  }
+
   @override
   String toString() => 'ChannelVariant(${source.id}: $title)';
 }

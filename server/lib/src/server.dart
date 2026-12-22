@@ -1,0 +1,714 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:backend_core/backend_core.dart';
+import 'package:epg_core/epg_core.dart';
+import 'package:library_core/library_core.dart';
+
+import 'access.dart';
+import 'admin_page.dart';
+import 'backup.dart';
+import 'config.dart';
+import 'outputs.dart';
+import 'stream_hub.dart';
+import 'vault.dart';
+
+/// Errore da mandare al client come JSON.
+final class ApiError implements Exception {
+  const ApiError(this.status, this.code, this.message);
+
+  final int status;
+  final String code;
+  final String message;
+}
+
+/// Il server: API, playlist, guida, stream e pagina di amministrazione.
+final class PalinsestraServer {
+  PalinsestraServer._(
+    this.config,
+    this.tokens,
+    this.backend,
+    this.hub,
+    this.backup,
+    this._http,
+    this._log,
+  );
+
+  /// Avvia il server. Risponde subito; le playlist si caricano intanto.
+  static Future<PalinsestraServer> start(
+    ServerConfig config, {
+    required Backend backend,
+    required AccessTokens tokens,
+    StreamHub? hub,
+    void Function(String message) log = print,
+  }) async {
+    Directory(config.playlistDir).createSync(recursive: true);
+    final server = PalinsestraServer._(
+      config,
+      tokens,
+      backend,
+      hub ?? StreamHub(),
+      BackupJob(
+        backend,
+        directory: config.backupDir,
+        every: config.backupEvery,
+        keep: config.backupKeep,
+        log: log,
+      ),
+      await HttpServer.bind(config.host, config.port),
+      log,
+    );
+    server._updates = backend.libraryUpdates.listen(server._apply);
+    server._http.listen(
+      (r) => unawaited(server._handle(r)),
+      onError: (Object e) => log('Errore di rete: $e'),
+    );
+    server.ready = server._load();
+    server.backup.start();
+    return server;
+  }
+
+  final ServerConfig config;
+  final AccessTokens tokens;
+  final Backend backend;
+  final StreamHub hub;
+  final BackupJob backup;
+  final HttpServer _http;
+  final void Function(String message) _log;
+  final _started = DateTime.now();
+  late final StreamSubscription<LibraryUpdate> _updates;
+
+  /// Finito il primo caricamento delle playlist.
+  late final Future<void> ready;
+
+  /// `null` finché la libreria non è pronta: meglio dire "riprova" che dare
+  /// a un player una playlist vuota.
+  ChannelIndex? _index;
+  LibraryUpdate? _latest;
+
+  int get port => _http.port;
+
+  Future<void> _load() async {
+    try {
+      _apply(await backend.start());
+      _log('Libreria pronta: ${_index?.channels.length ?? 0} canali');
+    } on Object catch (e) {
+      _log('Caricamento della libreria non riuscito: $e');
+    }
+  }
+
+  void _apply(LibraryUpdate u) {
+    if (_latest case final old? when u.seq <= old.seq) return;
+    _latest = u;
+    if (u.library case final library?) _index = ChannelIndex.of(library);
+  }
+
+  Future<void> close() async {
+    backup.stop();
+    await hub.close();
+    await _http.close(force: true);
+    await _updates.cancel();
+    await backend.close();
+  }
+
+  // --------------------------------------------------------------- richieste
+
+  Future<void> _handle(HttpRequest req) async {
+    final res = req.response;
+    res.headers
+      ..set('X-Content-Type-Options', 'nosniff')
+      ..set('Referrer-Policy', 'no-referrer');
+    try {
+      await _route(req);
+    } on ApiError catch (e) {
+      await _error(res, e.status, e.code, e.message);
+    } on StreamUnavailable catch (e) {
+      await _error(res, HttpStatus.badGateway, 'stream', e.message);
+    } on VaultReadOnlyException catch (e) {
+      await _error(res, HttpStatus.conflict, 'credentials', '$e');
+    } on Object catch (e) {
+      // Solo il tipo: il testo potrebbe contenere indirizzi.
+      _log('Errore interno su ${req.method}: ${e.runtimeType}');
+      await _error(res, 500, 'internal', 'Errore interno del server');
+    }
+  }
+
+  Future<void> _error(
+    HttpResponse res,
+    int status,
+    String code,
+    String message,
+  ) async {
+    try {
+      res.statusCode = status;
+      if (status == HttpStatus.unauthorized) {
+        res.headers.set(HttpHeaders.wwwAuthenticateHeader, 'Bearer');
+      }
+      if (status == HttpStatus.serviceUnavailable) {
+        res.headers.set(HttpHeaders.retryAfterHeader, '10');
+      }
+      await _json(res, {'error': code, 'message': message});
+    } on Object {
+      // Risposta già iniziata: si può solo chiudere.
+      await res.close().then<void>((_) {}, onError: (_) {});
+    }
+  }
+
+  Future<void> _json(HttpResponse res, Object? data) {
+    final bytes = utf8.encode(jsonEncode(data));
+    res.headers
+      ..contentType = ContentType.json
+      ..set(HttpHeaders.cacheControlHeader, 'no-store');
+    res
+      ..contentLength = bytes.length
+      ..add(bytes);
+    return res.close();
+  }
+
+  Future<void> _route(HttpRequest req) async {
+    final from = req.connectionInfo?.remoteAddress;
+    if (!config.allowRemote && (from == null || !isLocalNetwork(from))) {
+      throw const ApiError(
+        HttpStatus.forbidden,
+        'not_local',
+        'Il server accetta solo la rete locale',
+      );
+    }
+    final List<String> path;
+    try {
+      path = req.uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    } on FormatException {
+      throw const ApiError(400, 'invalid', 'Indirizzo non valido');
+    }
+    switch (path) {
+      case []:
+        return _asset(req, 'text/html', adminHtml);
+      case ['admin.css']:
+        return _asset(req, 'text/css', adminCss);
+      case ['admin.js']:
+        return _asset(req, 'text/javascript', adminJs);
+      case ['health']:
+        _allow(req, const {'GET', 'HEAD'});
+        return _json(req.response, {'status': 'ok', 'ready': _index != null});
+      case ['playlist.m3u' || 'playlist.m3u8']:
+        _need(req, AccessLevel.player);
+        return _playlist(req);
+      case ['epg.xml']:
+        _need(req, AccessLevel.player);
+        return _xmltv(req, zipped: false);
+      case ['epg.xml.gz']:
+        _need(req, AccessLevel.player);
+        return _xmltv(req, zipped: true);
+      case ['stream', final id]:
+        _need(req, AccessLevel.player);
+        return _stream(req, id);
+      case ['stream', final id, final part]:
+        _need(req, AccessLevel.player);
+        _allow(req, const {'GET'});
+        return hub.servePart(req, id, part, query: _query(req));
+      case ['v1', ...final rest]:
+        _need(req, AccessLevel.admin);
+        return _api(req, rest);
+    }
+    throw _notFound;
+  }
+
+  static const _notFound = ApiError(404, 'not_found', 'Non trovato');
+
+  void _allow(HttpRequest req, Set<String> methods) {
+    if (methods.contains(req.method)) return;
+    req.response.headers.set(HttpHeaders.allowHeader, methods.join(', '));
+    throw const ApiError(405, 'method', 'Metodo non ammesso');
+  }
+
+  /// Token dall'intestazione; nell'indirizzo solo per ciò che aprono i
+  /// player, così quello di amministrazione non finisce in cronologie e log.
+  void _need(HttpRequest req, AccessLevel level) {
+    if (tokens.levelOf(_tokenOf(req, level)).index < level.index) {
+      throw const ApiError(
+        HttpStatus.unauthorized,
+        'unauthorized',
+        'Token mancante o non valido',
+      );
+    }
+  }
+
+  static String? _tokenOf(HttpRequest req, AccessLevel level) {
+    final header = req.headers.value(HttpHeaders.authorizationHeader);
+    if (header != null && header.toLowerCase().startsWith('bearer ')) {
+      return header.substring(7).trim();
+    }
+    return level == AccessLevel.player
+        ? req.uri.queryParameters['token']
+        : null;
+  }
+
+  /// Le playlist HLS riscritte usano sempre il token dei player.
+  String _query(HttpRequest req) => 'token=${tokens.player}';
+
+  Future<void> _asset(HttpRequest req, String type, String text) {
+    _allow(req, const {'GET', 'HEAD'});
+    final bytes = utf8.encode(text);
+    req.response.headers
+      ..set(HttpHeaders.contentTypeHeader, '$type; charset=utf-8')
+      ..set(HttpHeaders.cacheControlHeader, 'no-cache')
+      ..set('X-Frame-Options', 'DENY')
+      ..set(
+        'Content-Security-Policy',
+        "default-src 'none'; script-src 'self'; style-src 'self'; "
+            "connect-src 'self'; form-action 'none'; base-uri 'none'; "
+            "frame-ancestors 'none'",
+      );
+    req.response
+      ..contentLength = bytes.length
+      ..add(req.method == 'HEAD' ? const [] : bytes);
+    return req.response.close();
+  }
+
+  // ----------------------------------------------------- uscite per i player
+
+  ChannelIndex get _library =>
+      _index ??
+      (throw const ApiError(
+        HttpStatus.serviceUnavailable,
+        'loading',
+        'La libreria si sta ancora caricando',
+      ));
+
+  String _base(HttpRequest req) =>
+      config.publicUrl ?? 'http://${req.requestedUri.authority}';
+
+  Future<void> _playlist(HttpRequest req) async {
+    _allow(req, const {'GET', 'HEAD'});
+    final bytes = utf8.encode(
+      buildPlaylist(
+        _library,
+        base: _base(req),
+        token: tokens.player,
+        resolver: hub.resolver,
+      ),
+    );
+    req.response.headers
+      ..set(HttpHeaders.contentTypeHeader, 'audio/x-mpegurl; charset=utf-8')
+      ..set(HttpHeaders.cacheControlHeader, 'no-store');
+    req.response.contentLength = bytes.length;
+    if (req.method == 'GET') req.response.add(bytes);
+    await req.response.close();
+  }
+
+  Future<void> _xmltv(HttpRequest req, {required bool zipped}) async {
+    _allow(req, const {'GET', 'HEAD'});
+    final index = _library;
+    final res = req.response
+      ..headers.set(
+        HttpHeaders.contentTypeHeader,
+        zipped ? 'application/gzip' : 'application/xml; charset=utf-8',
+      )
+      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+    if (req.method == 'GET') {
+      final now = DateTime.now().toUtc();
+      final from = now.subtract(const Duration(days: 1));
+      final to = now.add(const Duration(days: 8));
+      final text = buildXmltv(index, (ids) async {
+        final found = await backend.programmes(
+          [for (final id in ids) (tvgId: id, shift: Duration.zero)],
+          from,
+          to,
+        );
+        return {for (final e in found.entries) e.key.tvgId: e.value};
+      }).transform(utf8.encoder);
+      await res.addStream(zipped ? text.transform(gzip.encoder) : text);
+    }
+    await res.close();
+  }
+
+  Future<void> _stream(HttpRequest req, String id) async {
+    _allow(req, const {'GET', 'HEAD'});
+    final channel = _library[id] ?? (throw _notFound);
+    // Alcuni player provano prima con HEAD: non si apre la sorgente.
+    if (req.method == 'HEAD') return req.response.close();
+    await hub.serve(req, channel, query: _query(req));
+  }
+
+  // -------------------------------------------------------------------- API
+
+  Future<void> _api(HttpRequest req, List<String> path) async {
+    final res = req.response;
+    switch ((req.method, path)) {
+      case ('GET', ['status']):
+        return _json(res, _status(req));
+      case ('GET', ['channels']):
+        return _json(res, await _channels());
+      case ('GET', ['channels', final id, 'guide']):
+        return _json(res, await _guide(req, id));
+      case ('GET', ['sources']):
+        return _json(res, await _sources());
+      case ('POST', ['sources']):
+        final id = await _addSource(await _body(req));
+        res.statusCode = HttpStatus.created;
+        return _json(res, await _source(id));
+      case ('PATCH', ['sources', final id]):
+        await _editSource(id, await _body(req));
+        return _json(res, await _source(id));
+      case ('DELETE', ['sources', final id]):
+        await _source(id);
+        _apply(await backend.removeSource(id));
+        return _json(res, {'removed': id});
+      case ('POST', ['refresh']):
+        final id = req.uri.queryParameters['source'];
+        if (id != null) await _source(id);
+        _apply(await backend.refreshNow(sourceId: id));
+        return _json(res, await _sources());
+      case ('GET', ['guides']):
+        return _json(res, await _guides());
+      case ('POST', ['guides']):
+        await _addGuide(await _body(req));
+        res.statusCode = HttpStatus.created;
+        return _json(res, await _guides());
+      case ('DELETE', ['guides', final name]):
+        if (!await _removeGuide(backend, name)) throw _notFound;
+        await backend.credentials.delete(AppServices.epgCredentialKey(name));
+        return _json(res, await _guides());
+      case ('GET', ['backups']):
+        return _json(res, _backups());
+      case ('POST', ['backups']):
+        await backup.run();
+        res.statusCode = HttpStatus.created;
+        return _json(res, _backups());
+    }
+    throw _notFound;
+  }
+
+  Map<String, Object?> _status(HttpRequest req) {
+    final base = _base(req);
+    return {
+      'ready': _index != null,
+      'startedAt': _time(_started),
+      'channels': _index?.channels.length ?? 0,
+      'playlistUrl': '$base/playlist.m3u?token=${tokens.player}',
+      'guideUrl': '$base/epg.xml.gz?token=${tokens.player}',
+      'pluginResolver': hub.resolver != null,
+      'streams': [
+        for (final s in hub.active)
+          {
+            'channel': s.channelId,
+            'name': s.name,
+            'source': s.source,
+            'kind': s.kind,
+            'clients': s.clients,
+            'bytes': s.bytes,
+            'since': _time(s.since),
+          },
+      ],
+    };
+  }
+
+  static NowNextKey? _guideKey(ServedChannel c) {
+    final v = c.node.primary;
+    final id = v.epgId;
+    return id == null
+        ? null
+        : (tvgId: id, shift: parseTvgShift(v.entry.attribute('tvg-shift')));
+  }
+
+  Future<List<Object?>> _channels() async {
+    final index = _library;
+    final keys = {for (final c in index.channels) ?_guideKey(c)};
+    final now = await backend.nowNext(keys, DateTime.now());
+    return [
+      for (final c in index.channels)
+        {
+          'id': c.id,
+          'name': c.node.name,
+          'group': c.group,
+          'logo': c.node.primary.entry.tvgLogo,
+          'number': c.node.primary.entry.tvgChno,
+          'guideId': c.node.primary.epgId,
+          'variants': c.node.variants.length,
+          'relayed': c.relayable(hub.resolver).isNotEmpty,
+          'now': _programme(now[_guideKey(c)]?.now),
+          'next': _programme(now[_guideKey(c)]?.next),
+        },
+    ];
+  }
+
+  Future<List<Object?>> _guide(HttpRequest req, String id) async {
+    final key = _guideKey(_library[id] ?? (throw _notFound));
+    if (key == null) return const [];
+    DateTime time(String name, DateTime fallback) {
+      final raw = req.uri.queryParameters[name];
+      if (raw == null) return fallback;
+      return DateTime.tryParse(raw) ??
+          (throw ApiError(400, 'invalid', '$name: data non valida'));
+    }
+
+    final from = time('from', DateTime.now());
+    final to = time('to', from.add(const Duration(days: 1)));
+    final found = await backend.programmes([key], from, to);
+    return [
+      for (final p in found[key] ?? const <EpgProgramme>[]) _programme(p),
+    ];
+  }
+
+  static Map<String, Object?>? _programme(EpgProgramme? p) => p == null
+      ? null
+      : {
+          'title': p.title,
+          'start': _time(p.start),
+          'stop': _time(p.stop),
+          'description': p.descriptions.firstOrNull?.value,
+        };
+
+  static String? _time(DateTime? t) => t?.toUtc().toIso8601String();
+
+  // --------------------------------------------------------------- sorgenti
+
+  Future<List<Map<String, Object?>>> _sources() async {
+    final all = await _readSources(backend);
+    return [
+      for (final (s, st) in all)
+        {
+          'id': s.id,
+          'name': s.name,
+          'kind': s.kind.name,
+          'location': redactUrl(s.location),
+          'enabled': s.enabled,
+          'priority': s.priority,
+          'refreshHours': s.refreshInterval == null
+              ? null
+              : s.refreshInterval!.inMinutes / 60,
+          'entries': st?.entries,
+          'checkedAt': _time(st?.checkedAt),
+          'updatedAt': _time(st?.updatedAt),
+          'error': _latest?.errors[s.id] ?? st?.error,
+        },
+    ];
+  }
+
+  Future<Map<String, Object?>> _source(String id) async =>
+      (await _sources()).where((s) => s['id'] == id).firstOrNull ??
+      (throw _notFound);
+
+  Future<String> _addSource(Map<String, Object?> body) async {
+    final location = _text(body, 'location', max: 4096);
+    if (location == null) {
+      throw const ApiError(400, 'invalid', 'location: campo obbligatorio');
+    }
+    final id =
+        _text(body, 'id', max: 64) ??
+        's${DateTime.now().microsecondsSinceEpoch}';
+    if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(id)) {
+      throw const ApiError(400, 'invalid', 'id: solo lettere, cifre, - e _');
+    }
+    final all = await _readSources(backend);
+    if (all.any((e) => e.$1.id == id)) {
+      throw const ApiError(
+        409,
+        'exists',
+        'Esiste già una playlist con quell\'id',
+      );
+    }
+    final (kind, saved) = await _location(id, location);
+    final hours = _hours(body);
+    await backend.saveSource(
+      PlaylistSource(
+        id: id,
+        name: _text(body, 'name') ?? 'Playlist ${all.length + 1}',
+        kind: kind,
+        location: saved,
+        priority: all.length,
+        userAgent: _text(body, 'userAgent'),
+        refreshInterval: kind == SourceKind.url
+            ? hours ?? const Duration(hours: 12)
+            : null,
+      ),
+    );
+    _apply(await backend.refreshNow(sourceId: id));
+    return id;
+  }
+
+  Future<void> _editSource(String id, Map<String, Object?> body) async {
+    final all = await _readSources(backend);
+    final old = all.where((e) => e.$1.id == id).firstOrNull?.$1;
+    if (old == null) throw _notFound;
+    var next = old.copyWith(
+      name: _text(body, 'name'),
+      enabled: _typed<bool>(body, 'enabled'),
+      priority: _typed<int>(body, 'priority'),
+      refreshInterval: _hours(body),
+      userAgent: _text(body, 'userAgent'),
+    );
+    if (_text(body, 'location', max: 4096) case final location?) {
+      if (old.kind == SourceKind.derived) {
+        throw const ApiError(
+          400,
+          'invalid',
+          'Una playlist derivata non ha un indirizzo',
+        );
+      }
+      final (kind, saved) = await _location(id, location);
+      next = next.copyWith(kind: kind, location: saved);
+    }
+    _apply(await backend.editSource(next));
+  }
+
+  /// Controlla un indirizzo e ne toglie le credenziali (salvate a parte con
+  /// la chiave [credentialKey]).
+  Future<(SourceKind, String)> _location(
+    String credentialKey,
+    String raw,
+  ) async {
+    final text = directDownloadUrl(raw);
+    if (!isHttpUrl(text)) {
+      return (SourceKind.file, _playlistFile(text));
+    }
+    final extracted = extractCredentials(text);
+    if (extracted.credentials case final c?) {
+      // I segnaposto scritti a mano non sono credenziali da salvare.
+      if (!SourceCredentials.placeholder.hasMatch(text)) {
+        await backend.credentials.write(credentialKey, c);
+        return (SourceKind.url, extracted.template);
+      }
+    }
+    return (SourceKind.url, text);
+  }
+
+  /// File ammessi solo dentro [ServerConfig.playlistDir], collegamenti
+  /// compresi: chi ha il token non deve poter leggere altro dal disco.
+  String _playlistFile(String name) {
+    const outside = ApiError(
+      400,
+      'invalid',
+      'Serve un indirizzo http(s) o un file nella cartella delle playlist',
+    );
+    try {
+      final root = Directory(config.playlistDir).resolveSymbolicLinksSync();
+      final file = File.fromUri(Directory(root).uri.resolveUri(Uri.file(name)))
+          .resolveSymbolicLinksSync();
+      if (!file.startsWith('$root${Platform.pathSeparator}')) throw outside;
+      return file;
+    } on FileSystemException {
+      throw outside;
+    }
+  }
+
+  // ------------------------------------------------------------------ guide
+
+  Future<List<Object?>> _guides() async => [
+    for (final g in await _readGuides(backend))
+      {
+        'name': g.name,
+        'location': redactUrl(g.feed?.location ?? ''),
+        'fromPlaylist': g.name.startsWith('playlist:'),
+        'checkedAt': _time(g.checkedAt),
+        'importedAt': _time(g.importedAt),
+        'error': g.error,
+      },
+  ];
+
+  Future<void> _addGuide(Map<String, Object?> body) async {
+    final name = _text(body, 'name');
+    final location = _text(body, 'location', max: 4096);
+    if (name == null || location == null) {
+      throw const ApiError(400, 'invalid', 'Servono name e location');
+    }
+    if (name.contains('/') || name.startsWith('playlist:')) {
+      throw const ApiError(400, 'invalid', 'name: nome non ammesso');
+    }
+    if ((await _readGuides(backend)).any((g) => g.name == name)) {
+      throw const ApiError(409, 'exists', 'Esiste già una guida con quel nome');
+    }
+    final (kind, saved) = await _location(
+      AppServices.epgCredentialKey(name),
+      location,
+    );
+    await _saveGuide(
+      backend,
+      EpgFeed(
+        name: name,
+        kind: kind == SourceKind.file ? EpgFeedKind.file : EpgFeedKind.url,
+        location: saved,
+        refreshInterval: _hours(body) ?? const Duration(hours: 12),
+      ),
+    );
+  }
+
+  List<Object?> _backups() => [
+    for (final f in backup.existing().reversed)
+      {
+        'name': f.uri.pathSegments.last,
+        'bytes': f.lengthSync(),
+        'at': _time(f.lastModifiedSync()),
+      },
+  ];
+
+  // ------------------------------------------------------------------ corpo
+
+  static Future<Map<String, Object?>> _body(HttpRequest req) async {
+    final bytes = <int>[];
+    await for (final chunk in req) {
+      bytes.addAll(chunk);
+      if (bytes.length > 64 * 1024) {
+        throw const ApiError(413, 'too_large', 'Richiesta troppo grande');
+      }
+    }
+    try {
+      final data = jsonDecode(utf8.decode(bytes));
+      if (data is Map<String, Object?>) return data;
+    } on FormatException {
+      // Sotto.
+    }
+    throw const ApiError(400, 'invalid', 'Serve un oggetto JSON');
+  }
+
+  static T? _typed<T extends Object>(Map<String, Object?> body, String key) {
+    final v = body[key];
+    if (v == null) return null;
+    return v is T ? v : throw ApiError(400, 'invalid', '$key: tipo non valido');
+  }
+
+  static String? _text(Map<String, Object?> body, String key, {int max = 200}) {
+    final v = _typed<String>(body, key)?.trim();
+    if (v == null || v.isEmpty) return null;
+    if (v.length > max || v.contains(RegExp(r'[\x00-\x1f]'))) {
+      throw ApiError(400, 'invalid', '$key: valore non valido');
+    }
+    return v;
+  }
+
+  static Duration? _hours(Map<String, Object?> body) {
+    final h = _typed<num>(body, 'refreshHours');
+    if (h == null) return null;
+    if (h < 0.5 || h > 24 * 30) {
+      throw const ApiError(400, 'invalid', 'refreshHours: tra 0,5 e 720');
+    }
+    return Duration(minutes: (h * 60).round());
+  }
+}
+
+// Funzioni a sé: le closure mandate all'isolate degli archivi non devono
+// portarsi dietro il server (socket e timer non si possono trasferire).
+
+Future<List<(PlaylistSource, SourceStatus?)>> _readSources(Backend b) => b.run(
+  (s) => [
+    for (final p in s.library.sources()) (p, s.library.sourceStatus(p.id)),
+  ],
+);
+
+Future<List<EpgSource>> _readGuides(Backend b) =>
+    b.run((s) => s.epg.sourceInfos());
+
+Future<void> _saveGuide(Backend b, EpgFeed feed) => b.run((s) {
+  s.epg.saveFeed(feed);
+  unawaited(s.epgScheduler.refresh());
+});
+
+Future<bool> _removeGuide(Backend b, String name) => b.run((s) {
+  if (s.epg.sourceInfo(name) == null) return false;
+  s.epg.removeSource(name);
+  return true;
+});
