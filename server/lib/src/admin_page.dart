@@ -67,13 +67,14 @@ const adminHtml = '''
   </section>
   <section aria-labelledby="h-recordings">
     <h2 id="h-recordings">Registrazioni</h2>
+    <p id="space"></p>
     <ul id="recordings"></ul>
     <form id="add-recording">
       <h3>Registra un canale</h3>
       <label for="rec-channel">Canale</label>
       <input id="rec-channel" list="rec-channels" required autocomplete="off">
       <datalist id="rec-channels"></datalist>
-      <label for="rec-title">Titolo (facoltativo)</label>
+      <label for="rec-title">Titolo (vuoto = quello della guida)</label>
       <input id="rec-title" maxlength="200" autocomplete="off">
       <label for="rec-start">Inizio (vuoto = adesso)</label>
       <input id="rec-start" type="datetime-local">
@@ -179,7 +180,19 @@ async function run(button, action) {
   finally { button.disabled = false; }
 }
 
+// Stima a 8 Mbit/s, tipica di un canale HD.
+function showSpace(s) {
+  const spare = s.free - s.minFree;
+  const hours = Math.floor(spare / 3.6e9);
+  $('space').className = s.free === null || spare < 0 ? 'bad' : '';
+  $('space').textContent = s.free === null ? 'Non riesco a leggere lo spazio libero: le registrazioni sono sospese.'
+    : 'Spazio libero: ' + size(s.free) + '. ' + (spare < 0
+      ? 'Troppo poco: le registrazioni sono sospese finché non superi ' + size(s.minFree) + '.'
+      : 'Bastano per ' + (hours < 1 ? 'meno di un\'ora' : 'circa ' + hours + (hours === 1 ? ' ora' : ' ore')) + ' in HD, lasciando liberi ' + size(s.minFree) + '.');
+}
+
 function showStatus(s) {
+  showSpace(s.recordingSpace);
   $('playlist-url').value = s.playlistUrl;
   $('guide-url').value = s.guideUrl;
   list('streams', s.streams.map((x) => ({

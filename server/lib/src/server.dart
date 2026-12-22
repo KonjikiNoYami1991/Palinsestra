@@ -37,6 +37,7 @@ final class PalinsestraServer {
     this.backup,
     this._http,
     this._log,
+    this._free,
   );
 
   /// Avvia il server. Risponde subito; le playlist si caricano intanto.
@@ -45,6 +46,7 @@ final class PalinsestraServer {
     required Backend backend,
     required AccessTokens tokens,
     StreamHub? hub,
+    Future<int?> Function(String directory) free = freeSpace,
     void Function(String message) log = print,
   }) async {
     Directory(config.playlistDir).createSync(recursive: true);
@@ -62,6 +64,7 @@ final class PalinsestraServer {
       ),
       await HttpServer.bind(config.host, config.port),
       log,
+      free,
     );
     server._updates = backend.libraryUpdates.listen(server._apply);
     server._http.listen(
@@ -83,6 +86,9 @@ final class PalinsestraServer {
     directory: config.recordingsDir,
     indexFile: '${config.dataDir.root}/recordings.json',
     log: _log,
+    titleFor: _titleFor,
+    minFree: config.minFreeGb * 1000000000,
+    free: _free,
     streamUrl: (id) => Uri(
       scheme: 'http',
       host: _http.address.address == '0.0.0.0'
@@ -97,6 +103,7 @@ final class PalinsestraServer {
   );
   final HttpServer _http;
   final void Function(String message) _log;
+  final Future<int?> Function(String directory) _free;
   final _started = DateTime.now();
   late final StreamSubscription<LibraryUpdate> _updates;
 
@@ -427,7 +434,7 @@ final class PalinsestraServer {
     final res = req.response;
     switch ((req.method, path)) {
       case ('GET', ['status']):
-        return _json(res, _status(req));
+        return _json(res, await _status(req));
       case ('GET', ['channels']):
         return _json(res, await _channels());
       case ('GET', ['channels', final id, 'guide']):
@@ -463,7 +470,7 @@ final class PalinsestraServer {
       case ('GET', ['recordings']):
         return _json(res, _recordings(req));
       case ('POST', ['recordings']):
-        _addRecording(await _body(req));
+        await _addRecording(await _body(req));
         res.statusCode = HttpStatus.created;
         return _json(res, _recordings(req));
       case ('POST', ['recordings', final id, 'stop']):
@@ -482,7 +489,7 @@ final class PalinsestraServer {
     throw _notFound;
   }
 
-  Map<String, Object?> _status(HttpRequest req) {
+  Future<Map<String, Object?>> _status(HttpRequest req) async {
     final base = _base(req);
     return {
       'ready': _index != null,
@@ -490,6 +497,10 @@ final class PalinsestraServer {
       'channels': _index?.channels.length ?? 0,
       'playlistUrl': '$base/playlist.m3u?token=${tokens.player}',
       'guideUrl': '$base/epg.xml.gz?token=${tokens.player}',
+      'recordingSpace': {
+        'free': await _free(config.recordingsDir),
+        'minFree': recorder.minFree,
+      },
       'pluginResolver': hub.resolver != null,
       'streams': [
         for (final s in hub.active)
@@ -517,7 +528,7 @@ final class PalinsestraServer {
       },
   ];
 
-  void _addRecording(Map<String, Object?> body) {
+  Future<void> _addRecording(Map<String, Object?> body) async {
     final channel = _library[_text(body, 'channel') ?? ''];
     if (channel == null) {
       throw const ApiError(400, 'invalid', 'channel: canale sconosciuto');
@@ -542,13 +553,40 @@ final class PalinsestraServer {
     if (stop.difference(start) > Recorder.maxLength) {
       throw const ApiError(400, 'invalid', 'Al massimo 24 ore');
     }
-    recorder.add(
+    // Per una registrazione futura lo spazio si ricontrolla quando comincia.
+    if (!start.isAfter(now)) {
+      if (await recorder.spaceProblem() case final problem?) {
+        throw ApiError(HttpStatus.insufficientStorage, 'space', problem);
+      }
+    }
+    await recorder.add(
       channelId: channel.id,
       channel: channel.node.name,
-      title: _text(body, 'title') ?? channel.node.name,
+      title: _text(body, 'title'),
       start: start,
       stop: stop,
     );
+  }
+
+  /// Trasmissione che occupa la parte più lunga di una registrazione (così i
+  /// minuti in più prima e dopo non cambiano il nome).
+  Future<String?> _titleFor(String id, DateTime from, DateTime to) async {
+    final c = _index?[id];
+    final key = c == null ? null : _guideKey(c);
+    if (key == null) return null;
+    final found = await backend.programmes([key], from, to);
+    String? best;
+    var longest = Duration.zero;
+    for (final p in found[key] ?? const <EpgProgramme>[]) {
+      final stop = p.stop ?? p.start.add(EpgStore.fallbackDuration);
+      final a = p.start.isAfter(from) ? p.start : from;
+      final b = stop.isBefore(to) ? stop : to;
+      if (b.difference(a) > longest) {
+        longest = b.difference(a);
+        best = p.title;
+      }
+    }
+    return best;
   }
 
   static NowNextKey? _guideKey(ServedChannel c) {

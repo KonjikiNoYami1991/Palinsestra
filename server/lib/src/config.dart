@@ -20,6 +20,7 @@ final class ServerConfig {
     this.allowRemote = false,
     this.backupEvery = const Duration(hours: 24),
     this.backupKeep = 7,
+    this.minFreeGb = 5,
   });
 
   factory ServerConfig.fromEnvironment([Map<String, String>? environment]) {
@@ -67,6 +68,7 @@ final class ServerConfig {
       backupDir: read(envBackupDir) ?? '${data.root}/backups',
       recordingsDir: read(envRecordingsDir) ?? '${data.root}/recordings',
       backupEvery: Duration(hours: number(envBackupHours, 24, min: 0)),
+      minFreeGb: number(envMinFreeGb, 5, min: 1),
       backupKeep: number(envBackupKeep, 7, min: 1),
     );
   }
@@ -80,6 +82,7 @@ final class ServerConfig {
   static const envPlaylistDir = 'PALINSESTRA_PLAYLIST_DIR';
   static const envBackupDir = 'PALINSESTRA_BACKUP_DIR';
   static const envRecordingsDir = 'PALINSESTRA_RECORDINGS_DIR';
+  static const envMinFreeGb = 'PALINSESTRA_RECORDINGS_MIN_FREE_GB';
   static const envBackupHours = 'PALINSESTRA_BACKUP_HOURS';
   static const envBackupKeep = 'PALINSESTRA_BACKUP_KEEP';
 
@@ -105,4 +108,7 @@ final class ServerConfig {
   /// Ogni quanto fare il backup ([Duration.zero] = mai).
   final Duration backupEvery;
   final int backupKeep;
+
+  /// GB da lasciare sempre liberi nel disco delle registrazioni.
+  final int minFreeGb;
 }

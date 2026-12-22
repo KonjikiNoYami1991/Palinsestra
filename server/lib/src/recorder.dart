@@ -7,6 +7,27 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+/// Byte liberi per l'utente nel disco che contiene [directory]; `null` se
+/// non si riesce a saperlo. Usa `df` (Linux, macOS, immagine Docker).
+Future<int?> freeSpace(String directory) async {
+  if (Platform.isWindows) return null;
+  try {
+    // Un NAS spento può bloccare df: meglio non aspettarlo per sempre.
+    final r = await Process.run(
+      'df',
+      ['-Pk', directory],
+      environment: const {'LC_ALL': 'C'},
+    ).timeout(const Duration(seconds: 5));
+    if (r.exitCode != 0) return null;
+    final row = const LineSplitter().convert('${r.stdout}'.trim()).last;
+    // …  usati  liberi  percentuale%  punto di montaggio
+    final m = RegExp(r'\s(\d+)\s+\d+%\s').firstMatch(row);
+    return m == null ? null : int.parse(m[1]!) * 1024;
+  } on Object {
+    return null;
+  }
+}
+
 enum RecordingState { scheduled, recording, done, failed }
 
 /// Una registrazione, in programma, in corso o finita.
@@ -18,6 +39,7 @@ final class Recording {
     required this.title,
     required this.start,
     required this.stop,
+    this.autoTitle = false,
     this.state = RecordingState.scheduled,
     this.file,
     this.error,
@@ -30,6 +52,7 @@ final class Recording {
     title: j['title']! as String,
     start: DateTime.parse(j['start']! as String),
     stop: DateTime.parse(j['stop']! as String),
+    autoTitle: j['autoTitle'] == true,
     state: RecordingState.values.byName(j['state']! as String),
     file: j['file'] as String?,
     error: j['error'] as String?,
@@ -38,7 +61,11 @@ final class Recording {
   final String id;
   final String channelId;
   final String channel;
-  final String title;
+  String title;
+
+  /// Titolo da prendere dalla guida (non scelto a mano): si ricontrolla
+  /// all'inizio, perché la guida può essere arrivata o cambiata.
+  final bool autoTitle;
   final DateTime start;
   DateTime stop;
   RecordingState state;
@@ -54,6 +81,7 @@ final class Recording {
     'channelId': channelId,
     'channel': channel,
     'title': title,
+    'autoTitle': autoTitle,
     'start': start.toUtc().toIso8601String(),
     'stop': stop.toUtc().toIso8601String(),
     'state': state.name,
@@ -87,8 +115,12 @@ final class Recorder {
     required this.indexFile,
     required this.streamUrl,
     required this.log,
+    this.titleFor,
     this.retryAfter = const Duration(seconds: 3),
     this.stall = const Duration(seconds: 30),
+    this.minFree = defaultMinFree,
+    this.checkEvery = const Duration(seconds: 5),
+    this.free = freeSpace,
   });
 
   final String directory;
@@ -97,12 +129,44 @@ final class Recorder {
   /// Indirizzo locale dello stream di un canale, token compreso.
   final Uri Function(String channelId) streamUrl;
   final void Function(String message) log;
+
+  /// Trasmissione in guida su un canale in un intervallo (`null` = non c'è).
+  final Future<String?> Function(String channelId, DateTime from, DateTime to)?
+  titleFor;
+
+  /// Titolo quando la guida non sa niente.
+  static const untitled = 'Registrazione';
   final Duration retryAfter;
   final Duration stall;
+
+  /// Spazio da lasciare sempre libero: sotto questa soglia non si comincia,
+  /// e chi sta registrando si ferma tenendo il file.
+  int minFree;
+  static const defaultMinFree = 5 * 1000 * 1000 * 1000;
+
+  /// Ogni quanto controllare orari e spazio.
+  final Duration checkEvery;
+  final Future<int?> Function(String directory) free;
+
+  static const lowSpace = 'Spazio su disco insufficiente';
+  static const stoppedForSpace =
+      'Fermata prima della fine: il disco era quasi pieno';
+  static const unknownSpace =
+      'Spazio libero sconosciuto: per sicurezza non si registra';
+
+  /// Perché ora non si può registrare (`null` = si può). Se lo spazio non si
+  /// riesce a leggere si dice di no: meglio che riempire il disco.
+  Future<String?> spaceProblem() async {
+    final f = await free(directory);
+    if (f == null) return unknownSpace;
+    return f < minFree ? lowSpace : null;
+  }
 
   final _all = <String, Recording>{};
   final _running = <String, _Job>{};
   Timer? _timer;
+  bool _closed = false;
+  Future<void>? _checking;
 
   static const maxLength = Duration(hours: 24);
 
@@ -129,14 +193,15 @@ final class Recorder {
         _all[r.id] = r;
       }
     }
-    _tick();
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _tick());
+    unawaited(_tick());
+    _timer = Timer.periodic(checkEvery, (_) => _tick());
   }
 
   /// Chiusura del server: le registrazioni in corso restano "in corso", così
   /// al riavvio riprendono.
   Future<void> close() async {
     _timer?.cancel();
+    _closed = true;
     final jobs = _running.values.toList();
     for (final j in jobs) {
       j.end();
@@ -144,24 +209,36 @@ final class Recorder {
     await Future.wait([for (final j in jobs) j.finished]);
   }
 
-  Recording add({
+  Future<String?> _titleOf(String id, DateTime from, DateTime to) async {
+    try {
+      final t = (await titleFor?.call(id, from, to))?.trim();
+      return t == null || t.isEmpty ? null : t;
+    } on Object {
+      return null; // senza titolo, ma si registra lo stesso
+    }
+  }
+
+  /// Senza [title] si usa quello della guida.
+  Future<Recording> add({
     required String channelId,
     required String channel,
-    required String title,
     required DateTime start,
     required DateTime stop,
-  }) {
+    String? title,
+  }) async {
+    final name = title ?? await _titleOf(channelId, start, stop) ?? untitled;
     final id = '${DateTime.now().microsecondsSinceEpoch}';
     final r = _all[id] = Recording(
       id: id,
       channelId: channelId,
       channel: channel,
-      title: title,
+      title: name,
+      autoTitle: title == null,
       start: start,
       stop: stop,
     );
     _save();
-    _tick();
+    unawaited(_tick());
     return r;
   }
 
@@ -192,7 +269,47 @@ final class Recorder {
     tmp.renameSync(indexFile);
   }
 
-  void _tick() {
+  /// Un controllo alla volta; chi arriva durante un giro ne chiede un altro.
+  Future<void> _tick() async {
+    while (_checking != null) {
+      await _checking;
+    }
+    final run = _checking = _check();
+    try {
+      await run;
+    } finally {
+      _checking = null;
+    }
+  }
+
+  Future<void> _check() async {
+    final due = _all.values.any(
+      (r) =>
+          _running.containsKey(r.id) ||
+          (r.state.index < RecordingState.done.index &&
+              !r.start.isAfter(DateTime.now())),
+    );
+    if (!due || _closed) return;
+    final problem = await spaceProblem();
+    if (_closed) return;
+    // Una lettura mancata non ferma chi sta già registrando: un disco pieno
+    // davvero dà comunque errore in scrittura.
+    if (problem == lowSpace) {
+      for (final job in _running.values.toList()) {
+        job.r.error = stoppedForSpace;
+        job.fatal = true;
+        job.end();
+      }
+    }
+    for (final r in _all.values.toList()) {
+      if (r.autoTitle &&
+          r.file == null &&
+          r.state == RecordingState.scheduled &&
+          !r.start.isAfter(DateTime.now())) {
+        r.title = await _titleOf(r.channelId, r.start, r.stop) ?? r.title;
+      }
+    }
+    if (_closed) return;
     final now = DateTime.now();
     for (final r in _all.values.toList()) {
       final open =
@@ -207,6 +324,16 @@ final class Recorder {
         _finish(r);
         continue;
       }
+      if (problem != null) {
+        // Si riprova fino all'ora di fine: nel frattempo può liberarsi.
+        if (r.error != problem) {
+          r.error = problem;
+          log('Registrazione in attesa: $problem');
+          _save();
+        }
+        continue;
+      }
+      if (r.state == RecordingState.scheduled) r.error = null;
       r.state = RecordingState.recording;
       final job = _running[r.id] = _Job(this, r);
       log('Registrazione iniziata: ${r.title}');
@@ -229,14 +356,17 @@ final class Recorder {
     log('Registrazione ${r.state.name}: ${r.title}');
   }
 
-  /// Nome valido ovunque, Windows compreso, e mai già usato.
+  /// Nome `AAAA.mm.GG-canale-trasmissione` (data locale d'inizio), con ` (2)`,
+  /// ` (3)`… in fondo solo se è già usato.
   String newName(Recording r, String extension) {
     String two(int n) => n.toString().padLeft(2, '0');
     final t = r.start.toLocal();
+    // In tutto meno di 143 byte: il limite delle cartelle cifrate di alcuni
+    // NAS (altrove è 255).
     final base =
-        '${safeFileName('${r.title} - ${r.channel}')} - '
-        '${t.year}-${two(t.month)}-${two(t.day)} '
-        '${two(t.hour)}.${two(t.minute)}';
+        '${t.year}.${two(t.month)}.${two(t.day)}'
+        '-${safeFileName(r.channel, maxBytes: 40)}'
+        '-${safeFileName(r.title, maxBytes: 75)}';
     var name = '$base.$extension';
     for (var i = 2; File('$directory/$name').existsSync(); i++) {
       name = '$base ($i).$extension';
@@ -245,14 +375,28 @@ final class Recorder {
   }
 }
 
-/// [text] senza i caratteri vietati nei nomi dei file e non troppo lungo.
-String safeFileName(String text) {
-  final clean = text
-      .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .replaceAll(RegExp(r'^[. ]+|[. ]+$'), '');
-  final short = String.fromCharCodes(clean.runes.take(60)).trim();
-  return short.isEmpty ? 'Registrazione' : short;
+/// [text] valido come parte del nome di un file anche su Windows e sulle
+/// condivisioni di rete, lungo al massimo [maxBytes] in UTF-8.
+String safeFileName(String text, {int maxBytes = 75}) {
+  String trim(String s) => s.replaceAll(RegExp(r'^[. ]+|[. ]+$'), '');
+  final clean = trim(
+    text
+        .replaceAll(RegExp(r'[\s\x00-\x1f\x7f]+'), ' ')
+        .replaceAll(RegExp(r' ?[:/\\|] ?'), ' ')
+        .replaceAll('"', "'")
+        .replaceAll(RegExp('[<>?*]'), '')
+        .replaceAll(RegExp(' +'), ' '),
+  );
+  final out = StringBuffer();
+  var bytes = 0;
+  for (final rune in clean.runes) {
+    final c = String.fromCharCode(rune);
+    bytes += utf8.encode(c).length;
+    if (bytes > maxBytes) break;
+    out.write(c);
+  }
+  final short = trim('$out');
+  return short.isEmpty ? Recorder.untitled : short;
 }
 
 /// Una registrazione in corso.
@@ -289,6 +433,7 @@ final class _Job {
       try {
         await _capture(owner.streamUrl(r.channelId));
       } on _Fatal catch (e) {
+        if (_end.isCompleted) break;
         r.error = e.message;
         fatal = true;
         break;
@@ -308,9 +453,14 @@ final class _Job {
 
   Future<void> _write(List<int> bytes, String extension) async {
     if (_out == null) {
-      final name = r.file ??= owner.newName(r, extension);
-      _out = await File('${owner.directory}/$name')
-          .open(mode: FileMode.writeOnlyAppend);
+      if (r.file == null) {
+        // Creato subito: due registrazioni che partono insieme non possono
+        // prendersi lo stesso nome.
+        final name = owner.newName(r, extension);
+        File('${owner.directory}/$name').createSync(exclusive: true);
+        r.file = name;
+      }
+      _out = await owner.fileOf(r)!.open(mode: FileMode.writeOnlyAppend);
       owner._save();
     }
     await _out!.writeFrom(bytes);

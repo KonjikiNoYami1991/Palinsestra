@@ -675,8 +675,8 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 
 **Registrazioni 24/7**
 - [~] Registrazioni eseguite dal server direttamente sul NAS, anche con tutti i client spenti. Fatto: subito o a
-      orario, ripresa dopo cadute e riavvii, pagina web e API. Mancano: avvio dalla guida dell'app, margini prima e
-      dopo, serie e regole, controllo dello spazio, HLS con audio separato, salute del flusso registrato
+      orario, ripresa dopo cadute e riavvii, controllo dello spazio prima e durante, pagina web e API. Mancano: avvio dalla guida dell'app, margini prima e
+      dopo, serie e regole, HLS con audio separato, salute del flusso registrato
 - [ ] Il pannello registrazioni dei client (salute del flusso, ▶ ⏸ ⏹) si collega al server
 - [~] Libreria delle registrazioni riproducibile da ogni dispositivo (fatto: gruppo «Registrazioni»), con ripresa dal punto di interruzione
 

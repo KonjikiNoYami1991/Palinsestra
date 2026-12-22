@@ -17,6 +17,9 @@ dei player, nel portachiavi (e nella copia locale della playlist).
 - **Registrazioni** (prima versione): subito o programmate, con lo stesso collegamento di chi guarda. Se il
   flusso cade si riprende nello stesso file, anche dopo un riavvio del server. Quelle finite compaiono in ogni
   player nel gruppo «Registrazioni».
+  I file si chiamano `AAAA.mm.GG-canale-trasmissione`, con il titolo preso dalla guida.
+  Lo spazio libero si controlla prima di iniziare e di continuo: sotto la soglia (5 GB) non si comincia, e chi
+  registra si ferma tenendo il file. Una registrazione programmata aspetta che si liberi spazio.
 - **Pagina web** per playlist, guide, registrazioni, stream in corso e backup. **Backup** automatico con rotazione.
 
 Nessuna ricodifica: i byte passano come arrivano.
@@ -83,6 +86,7 @@ I dati vanno su un disco locale del container, non su NFS/SMB (vedi `docs/DATI_E
 | `PALINSESTRA_SECRETS_FILE` | nessuno | file JSON delle credenziali; se è scrivibile lo aggiorna il server |
 | `PALINSESTRA_PLAYLIST_DIR` | `<dati>/playlists` | unica cartella da cui aggiungere playlist da file |
 | `PALINSESTRA_RECORDINGS_DIR` | `<dati>/recordings` | registrazioni (va bene anche il NAS) |
+| `PALINSESTRA_RECORDINGS_MIN_FREE_GB` | `5` | spazio da lasciare sempre libero |
 | `PALINSESTRA_BACKUP_DIR` | `<dati>/backups` | |
 | `PALINSESTRA_BACKUP_HOURS` / `_KEEP` | `24` / `7` | ogni quanto (`0` = mai) e quante copie tenere |
 | `PALINSESTRA_WLTV_URL` / `_TOKEN` | nessuno | sidecar WorldLiveTV già avviato |
@@ -125,8 +129,8 @@ file di `PALINSESTRA_SECRETS_FILE`.
 - DASH: rinvio all'indirizzo originale (che quindi il player vede), e solo se non servono intestazioni proprie.
 - udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. DRM: non supportato.
 - Il replay (catch-up) non passa ancora dal server.
-- Registrazioni: non si registrano stream cifrati, DASH o HLS con l'audio separato dal video; nessun controllo
-  dello spazio libero né margini automatici prima e dopo il programma.
+- Registrazioni: non si registrano stream cifrati, DASH o HLS con l'audio separato dal video; niente margini
+  automatici prima e dopo il programma.
 - Mancano: registrare dalla guida dell'app, sincronizzazione dei preferiti, utenti (vedi `TODO.md`).
 
 Verifica: `tools/check.sh server`.

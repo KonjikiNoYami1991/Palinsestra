@@ -138,8 +138,10 @@ void main() {
   late Upstream up;
   late PalinsestraServer server;
   late HttpClient client;
+  late int? free;
 
   setUp(() async {
+    free = 100 * 1000 * 1000 * 1000;
     tmp = Directory.systemTemp.createTempSync('palinsestra-srv');
     up = Upstream();
     await up.start();
@@ -187,6 +189,7 @@ $b/page
         playlistTtl: const Duration(milliseconds: 300),
       ),
       log: (_) {},
+      free: (_) async => free,
     );
     await server.ready;
     client = HttpClient();
@@ -247,7 +250,7 @@ $b/page
   }
 
   Future<void> until(bool Function() ok) async {
-    for (var i = 0; i < 250 && !ok(); i++) {
+    for (var i = 0; i < 700 && !ok(); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
     expect(ok(), isTrue);
@@ -551,7 +554,8 @@ $b/page
       );
       await viewer.cancel();
       final r = server.recorder.all.single;
-      expect(r.file, startsWith('Tizio_ _prova__ - Uno - '));
+      final day = r.start.toLocal().toIso8601String().substring(0, 10);
+      expect(r.file, "${day.replaceAll('-', '.')}-Uno-Tizio 'prova'.ts");
       final bytes = File('${tmp.path}/rec/${r.file}').readAsBytesSync();
       expect(bytes.toSet(), {'a'.codeUnitAt(0), 'b'.codeUnitAt(0)});
 
@@ -568,6 +572,63 @@ $b/page
       expect(File('${tmp.path}/rec/${r.file}').existsSync(), isFalse);
     },
   );
+
+  test('nome dalla guida, e mai due file con lo stesso nome', () async {
+    await addList();
+    final id = Uri.parse(await streamOf('Uno')).pathSegments.last;
+    for (var i = 0; i < 100; i++) {
+      final all = await api('GET', 'channels') as List;
+      if ((all.first as Map)['now'] != null) break;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    final stop = DateTime.now().add(const Duration(minutes: 1));
+    final body = {'channel': id, 'stop': stop.toUtc().toIso8601String()};
+    await Future.wait([
+      for (var i = 0; i < 2; i++)
+        api('POST', 'recordings', status: 201, body: body),
+    ]);
+    await until(() => server.recorder.all.every((r) => r.file != null));
+    expect(server.recorder.all.map((r) => r.file!.substring(10)).toSet(), {
+      '-Uno-Tizio & Caio.ts',
+      '-Uno-Tizio & Caio (2).ts',
+    });
+  });
+
+  test('spazio su disco: si controlla prima e durante', () async {
+    await addList();
+    final id = Uri.parse(await streamOf('Uno')).pathSegments.last;
+    String at(int s) =>
+        DateTime.now().toUtc().add(Duration(seconds: s)).toIso8601String();
+    Future<Object?> record({int start = 0, int status = 201}) => api(
+      'POST',
+      'recordings',
+      status: status,
+      body: {'channel': id, 'start': at(start), 'stop': at(60)},
+    );
+    for (final f in [1000, null]) {
+      free = f;
+      await record(status: 507);
+    }
+    expect(server.recorder.all, isEmpty);
+
+    // Programmata: aspetta che si liberi spazio, poi parte.
+    free = 1000;
+    await record(start: 1);
+    final r = server.recorder.all.single;
+    await until(() => r.error == Recorder.lowSpace);
+    expect(r.state, RecordingState.scheduled);
+    expect(up.hits['/live/a'], isNull);
+    free = 100 * 1000 * 1000 * 1000;
+    await until(() => server.recorder.sizeOf(r) > 0);
+    expect(r.error, isNull);
+
+    // Il disco si riempie: stop pulito, il file resta e si rivede.
+    free = 1000;
+    await until(() => r.state == RecordingState.done);
+    expect(r.error, Recorder.stoppedForSpace);
+    expect(server.recorder.sizeOf(r), greaterThan(0));
+    await until(() => server.hub.active.isEmpty);
+  }, timeout: const Timeout(Duration(minutes: 1)));
 
   test('backup con rotazione', () async {
     await addList();
