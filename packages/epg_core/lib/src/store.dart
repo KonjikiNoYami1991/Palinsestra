@@ -279,6 +279,7 @@ final class EpgStore {
   }) async {
     var channels = 0, programmes = 0, duplicates = 0;
     _db.execute('BEGIN IMMEDIATE');
+    final changes = _duringImport = [];
     final insertChannel = _db.prepare(
       'INSERT OR REPLACE INTO channel(source, id, data) VALUES (?, ?, ?)',
     );
@@ -352,6 +353,10 @@ final class EpgStore {
     } finally {
       insertChannel.close();
       insertProgramme.close();
+      _duringImport = null;
+      for (final change in changes) {
+        change();
+      }
     }
   }
 
@@ -375,7 +380,10 @@ final class EpgStore {
   /// Riordina le priorità: le sorgenti di [order] vengono per prime, in
   /// quell'ordine; le altre le seguono mantenendo l'ordine attuale. I nomi
   /// sconosciuti si ignorano.
-  void setPriorities(List<String> order) {
+  void setPriorities(List<String> order) =>
+      _change(() => _setPriorities(order));
+
+  void _setPriorities(List<String> order) {
     final current = sources();
     final listed = [
       for (final n in order.toSet())
@@ -407,7 +415,9 @@ final class EpgStore {
 
   /// Salva la configurazione di una sorgente da pianificare. Una sorgente
   /// nuova va in fondo all'ordine di priorità (i dati arrivano dopo).
-  void saveFeed(EpgFeed feed) {
+  void saveFeed(EpgFeed feed) => _change(() => _saveFeed(feed));
+
+  void _saveFeed(EpgFeed feed) {
     _db.execute(
       '''
       INSERT INTO source(name, priority, kind, location, refresh_secs)
@@ -440,19 +450,35 @@ final class EpgStore {
   }
 
   /// Elimina una sorgente.
-  void removeSource(String source) => _transaction(() {
+  void removeSource(String source) => _change(() => _removeSource(source));
+
+  void _removeSource(String source) => _transaction(() {
     _db.execute('DELETE FROM programme WHERE source = ?', [source]);
     _db.execute('DELETE FROM channel WHERE source = ?', [source]);
     _db.execute('DELETE FROM source WHERE name = ?', [source]);
   });
 
+  /// Modifiche arrivate mentre [import] ha una transazione aperta (`null` =
+  /// nessuna importazione in corso).
+  List<void Function()>? _duringImport;
+
+  /// Esegue subito [body], che dev'essere ripetibile. Durante un'importazione
+  /// si ripete anche alla fine: così vale sia se l'importazione si annulla,
+  /// sia se nel frattempo ha riscritto la stessa sorgente.
+  void _change(void Function() body) {
+    body();
+    _duringImport?.add(body);
+  }
+
   void _transaction(void Function() body) {
-    _db.execute('BEGIN IMMEDIATE');
+    final nested = _duringImport != null;
+    _db.execute(nested ? 'SAVEPOINT change' : 'BEGIN IMMEDIATE');
     try {
       body();
-      _db.execute('COMMIT');
+      _db.execute(nested ? 'RELEASE change' : 'COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      _db.execute(nested ? 'ROLLBACK TO change' : 'ROLLBACK');
+      if (nested) _db.execute('RELEASE change');
       rethrow;
     }
   }

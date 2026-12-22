@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -305,6 +306,31 @@ void main() {
       expect(store.channels(source: 'b').first.id, 'rai2.it');
       store.removeSource('a');
       expect(store.sources(), ['b']);
+    });
+
+    test('modifiche durante un\'importazione: valgono comunque', () async {
+      await load('a', sample);
+      await load('b', sample);
+      for (final fails in [false, true]) {
+        final items = StreamController<XmltvItem>();
+        final done = store.import('b', items.stream);
+        items.add(const EpgChannel(id: 'nuovo.it'));
+        await pumpEventQueue();
+        store
+          ..removeSource('b')
+          ..saveFeed(
+            const EpgFeed(
+              name: 'c',
+              kind: EpgFeedKind.url,
+              location: 'http://h',
+            ),
+          );
+        if (fails) items.addError(StateError('interrotta'));
+        unawaited(items.close());
+        await (fails ? expectLater(done, throwsStateError) : done);
+        expect(store.sources(), ['a', 'c']);
+        expect(store.channels().map((c) => c.id), isNot(contains('nuovo.it')));
+      }
     });
 
     test('importazione fallita: resta la versione precedente', () async {
