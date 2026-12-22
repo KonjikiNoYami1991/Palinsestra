@@ -16,6 +16,8 @@ struct _MyApplication {
   gboolean mini;
   gint saved_width;
   gint saved_height;
+  // Schermo acceso durante la visione (0 = nessuna richiesta attiva).
+  guint inhibit_cookie;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -42,14 +44,37 @@ static void set_mini_player(MyApplication* self, gboolean on) {
   }
 }
 
+// Niente salvaschermo né sospensione mentre si guarda (tramite la sessione
+// del desktop: GNOME, KDE e gli altri che seguono le specifiche freedesktop).
+static void set_keep_awake(MyApplication* self, gboolean on) {
+  if (on && self->inhibit_cookie == 0) {
+    self->inhibit_cookie = gtk_application_inhibit(
+        GTK_APPLICATION(self), self->window,
+        static_cast<GtkApplicationInhibitFlags>(GTK_APPLICATION_INHIBIT_IDLE |
+                                                GTK_APPLICATION_INHIBIT_SUSPEND),
+        "Riproduzione video in corso");
+  } else if (!on && self->inhibit_cookie != 0) {
+    gtk_application_uninhibit(GTK_APPLICATION(self), self->inhibit_cookie);
+    self->inhibit_cookie = 0;
+  }
+}
+
 static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
                              gpointer user_data) {
   MyApplication* self = MY_APPLICATION(user_data);
   FlValue* args = fl_method_call_get_args(call);
   g_autoptr(FlMethodResponse) response = nullptr;
-  if (strcmp(fl_method_call_get_name(call), "setMiniPlayer") == 0 &&
-      args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL) {
-    set_mini_player(self, fl_value_get_bool(args));
+  const gchar* method = fl_method_call_get_name(call);
+  const bool is_bool =
+      args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL;
+  const bool mini = strcmp(method, "setMiniPlayer") == 0;
+  const bool awake = strcmp(method, "setKeepAwake") == 0;
+  if (is_bool && (mini || awake)) {
+    if (mini) {
+      set_mini_player(self, fl_value_get_bool(args));
+    } else {
+      set_keep_awake(self, fl_value_get_bool(args));
+    }
     g_autoptr(FlValue) ok = fl_value_new_bool(TRUE);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(ok));
   } else {

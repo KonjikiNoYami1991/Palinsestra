@@ -26,6 +26,11 @@ class FakeWindow implements WindowControl {
 
   @override
   Future<void> setMiniPlayer(bool on) async => mini.add(on);
+
+  final awake = <bool>[];
+
+  @override
+  Future<void> setKeepAwake(bool on) async => awake.add(on);
 }
 
 /// Motore finto: registra gli indirizzi aperti, gli errori si iniettano.

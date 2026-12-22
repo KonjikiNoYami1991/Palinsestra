@@ -596,7 +596,9 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [ ] Finestra: sempre in primo piano, mini-player, multi-monitor, posizione ricordata
 - [ ] Tasti multimediali della tastiera e integrazione con i controlli multimediali del sistema
       (Windows SMTC, macOS Now Playing, Linux MPRIS)
-- [ ] Inibizione dello standby e dello screensaver durante la visione
+- [x] Inibizione dello standby e dello screensaver durante la visione (anche in multiview; non con il lettore
+      fermo o in errore): `KeepAwake` + canale `palinsestra/window` (GTK `gtk_application_inhibit`, Windows
+      `SetThreadExecutionState`, macOS `IOPMAssertion`). Da provare a mano sui tre sistemi
 - [ ] Percorsi dati corretti per ogni OS (AppData, Application Support, XDG)
 - [ ] Build e test automatici per i tre sistemi nella CI
 

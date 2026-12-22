@@ -40,11 +40,17 @@ bool FlutterWindow::OnCreate() {
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
         const auto* on = std::get_if<bool>(call.arguments());
-        if (call.method_name() != "setMiniPlayer" || on == nullptr) {
+        const auto& method = call.method_name();
+        if (on == nullptr ||
+            (method != "setMiniPlayer" && method != "setKeepAwake")) {
           result->NotImplemented();
           return;
         }
-        SetMiniPlayer(*on);
+        if (method == "setMiniPlayer") {
+          SetMiniPlayer(*on);
+        } else {
+          SetKeepAwake(*on);
+        }
         result->Success(flutter::EncodableValue(true));
       });
 
@@ -86,8 +92,16 @@ void FlutterWindow::SetMiniPlayer(bool on) {
   mini_ = on;
 }
 
+// Niente salvaschermo né sospensione mentre si guarda.
+void FlutterWindow::SetKeepAwake(bool on) {
+  SetThreadExecutionState(on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED |
+                                   ES_SYSTEM_REQUIRED
+                             : ES_CONTINUOUS);
+}
+
 void FlutterWindow::OnDestroy() {
   window_channel_ = nullptr;
+  SetKeepAwake(false);
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
