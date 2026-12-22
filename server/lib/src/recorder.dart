@@ -356,23 +356,31 @@ final class Recorder {
     log('Registrazione ${r.state.name}: ${r.title}');
   }
 
-  /// Nome `AAAA.mm.GG-canale-trasmissione` (data locale d'inizio), con ` (2)`,
+  /// Nome libero in [directory]: quello di [recordingBaseName], con ` (2)`,
   /// ` (3)`… in fondo solo se è già usato.
   String newName(Recording r, String extension) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    final t = r.start.toLocal();
-    // In tutto meno di 143 byte: il limite delle cartelle cifrate di alcuni
-    // NAS (altrove è 255).
-    final base =
-        '${t.year}.${two(t.month)}.${two(t.day)}'
-        '-${safeFileName(r.channel, maxBytes: 40)}'
-        '-${safeFileName(r.title, maxBytes: 75)}';
+    final base = recordingBaseName(r.start, r.channel, r.title);
     var name = '$base.$extension';
     for (var i = 2; File('$directory/$name').existsSync(); i++) {
       name = '$base ($i).$extension';
     }
     return name;
   }
+}
+
+/// Formato dei nomi dei file registrati, definito solo qui:
+/// `AAAA.mm.GG-HH.mm.SS.mmm-canale-trasmissione`, con l'ora locale d'inizio e
+/// i millesimi sempre a tre cifre.
+String recordingBaseName(DateTime start, String channel, String title) {
+  String pad(int n, [int width = 2]) => n.toString().padLeft(width, '0');
+  final t = start.toLocal();
+  // In tutto al massimo 143 byte: il limite delle cartelle cifrate di alcuni
+  // NAS (altrove è 255).
+  return '${pad(t.year, 4)}.${pad(t.month)}.${pad(t.day)}'
+      '-${pad(t.hour)}.${pad(t.minute)}.${pad(t.second)}'
+      '.${pad(t.millisecond, 3)}'
+      '-${safeFileName(channel, maxBytes: 40)}'
+      '-${safeFileName(title, maxBytes: 68)}';
 }
 
 /// [text] valido come parte del nome di un file anche su Windows e sulle

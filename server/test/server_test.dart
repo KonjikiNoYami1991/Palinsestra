@@ -554,8 +554,10 @@ $b/page
       );
       await viewer.cancel();
       final r = server.recorder.all.single;
-      final day = r.start.toLocal().toIso8601String().substring(0, 10);
-      expect(r.file, "${day.replaceAll('-', '.')}-Uno-Tizio 'prova'.ts");
+      expect(
+        r.file,
+        '${recordingBaseName(r.start, 'Uno', "Tizio 'prova'")}.ts',
+      );
       final bytes = File('${tmp.path}/rec/${r.file}').readAsBytesSync();
       expect(bytes.toSet(), {'a'.codeUnitAt(0), 'b'.codeUnitAt(0)});
 
@@ -582,13 +584,18 @@ $b/page
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     final stop = DateTime.now().add(const Duration(minutes: 1));
-    final body = {'channel': id, 'stop': stop.toUtc().toIso8601String()};
+    final start = DateTime.now().toUtc().toIso8601String();
+    final body = {
+      'channel': id,
+      'start': start,
+      'stop': stop.toUtc().toIso8601String(),
+    };
     await Future.wait([
       for (var i = 0; i < 2; i++)
         api('POST', 'recordings', status: 201, body: body),
     ]);
     await until(() => server.recorder.all.every((r) => r.file != null));
-    expect(server.recorder.all.map((r) => r.file!.substring(10)).toSet(), {
+    expect(server.recorder.all.map((r) => r.file!.substring(23)).toSet(), {
       '-Uno-Tizio & Caio.ts',
       '-Uno-Tizio & Caio (2).ts',
     });

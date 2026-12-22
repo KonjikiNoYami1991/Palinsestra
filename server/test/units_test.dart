@@ -161,6 +161,17 @@ void main() {
     );
   });
 
+  test('nomi dei file: data, ora con millesimi, canale e trasmissione', () {
+    expect(
+      recordingBaseName(
+        DateTime(2026, 12, 2, 20, 30, 5, 7),
+        'Rai 1',
+        'Telegiornale',
+      ),
+      '2026.12.02-20.30.05.007-Rai 1-Telegiornale',
+    );
+  });
+
   test('nomi dei file validi ovunque', () {
     expect(safeFileName('C\'è: "Posta" per te?'), "C'è 'Posta' per te");
     expect(safeFileName('Sport 24/7 | <HD>...'), 'Sport 24 7 HD');

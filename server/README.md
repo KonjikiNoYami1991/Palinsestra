@@ -17,7 +17,7 @@ dei player, nel portachiavi (e nella copia locale della playlist).
 - **Registrazioni** (prima versione): subito o programmate, con lo stesso collegamento di chi guarda. Se il
   flusso cade si riprende nello stesso file, anche dopo un riavvio del server. Quelle finite compaiono in ogni
   player nel gruppo «Registrazioni».
-  I file si chiamano `AAAA.mm.GG-canale-trasmissione`, con il titolo preso dalla guida.
+  I file si chiamano `AAAA.mm.GG-HH.mm.SS.mmm-canale-trasmissione` (ora locale d'inizio, millesimi compresi), con il titolo preso dalla guida.
   Lo spazio libero si controlla prima di iniziare e di continuo: sotto la soglia (5 GB) non si comincia, e chi
   registra si ferma tenendo il file. Una registrazione programmata aspetta che si liberi spazio.
 - **Pagina web** per playlist, guide, registrazioni, stream in corso e backup. **Backup** automatico con rotazione.
