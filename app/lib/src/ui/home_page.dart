@@ -18,6 +18,7 @@ import '../reminders.dart';
 import '../settings.dart';
 import 'about.dart';
 import 'guide_page.dart';
+import '../keep_awake.dart';
 import '../window.dart';
 import 'player_pane.dart';
 import 'playlist_manager.dart';
@@ -90,6 +91,7 @@ class _HomePageState extends State<HomePage> {
     parental.addListener(_applyParental);
     player.gate = _allowed;
     _unbind = widget.settings.bind(lib, player);
+    _awake = KeepAwake(widget.window, player);
     widget.reminders.onStart = _reminderStarted;
     lib.guide.addListener(_followGuide);
     lib.addListener(_followGuide);
@@ -188,6 +190,7 @@ class _HomePageState extends State<HomePage> {
     widget.settings.removeListener(_onSettings);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
     _unbind();
+    _awake.dispose();
     parental.removeListener(_applyParental);
     lib.guide.removeListener(_followGuide);
     lib.removeListener(_followGuide);
@@ -320,15 +323,23 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _openMultiview() {
+  /// Schermo acceso durante la visione.
+  late final KeepAwake _awake;
+
+  Future<void> _openMultiview() async {
     if (widget.multiview case final support?) {
-      showMultiview(
-        context,
-        library: lib,
-        playback: player,
-        support: support,
-        settings: widget.settings,
-      );
+      _awake.multiview = true;
+      try {
+        await showMultiview(
+          context,
+          library: lib,
+          playback: player,
+          support: support,
+          settings: widget.settings,
+        );
+      } finally {
+        _awake.multiview = false;
+      }
     }
   }
 

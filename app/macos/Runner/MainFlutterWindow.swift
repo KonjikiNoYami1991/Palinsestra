@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Cocoa
 import FlutterMacOS
+import IOKit.pwr_mgt
 
 class MainFlutterWindow: NSWindow {
   // Canale "palinsestra/window": mini lettore sempre in primo piano.
   private var windowChannel: FlutterMethodChannel?
   private var savedFrame: NSRect?
+  // Schermo acceso durante la visione (0 = nessuna richiesta attiva).
+  private var awakeAssertion: IOPMAssertionID = 0
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -19,17 +22,37 @@ class MainFlutterWindow: NSWindow {
       name: "palinsestra/window",
       binaryMessenger: flutterViewController.engine.binaryMessenger)
     channel.setMethodCallHandler { [weak self] call, result in
-      guard call.method == "setMiniPlayer", let on = call.arguments as? Bool
-      else {
+      guard let on = call.arguments as? Bool else {
         result(FlutterMethodNotImplemented)
         return
       }
-      self?.setMiniPlayer(on)
+      switch call.method {
+      case "setMiniPlayer": self?.setMiniPlayer(on)
+      case "setKeepAwake": self?.setKeepAwake(on)
+      default:
+        result(FlutterMethodNotImplemented)
+        return
+      }
       result(true)
     }
     windowChannel = channel
 
     super.awakeFromNib()
+  }
+
+  // Niente salvaschermo né stop dello schermo mentre si guarda.
+  private func setKeepAwake(_ on: Bool) {
+    if on, awakeAssertion == 0 {
+      var id: IOPMAssertionID = 0
+      let ok = IOPMAssertionCreateWithName(
+        kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+        IOPMAssertionLevel(kIOPMAssertionLevelOn),
+        "Riproduzione video in corso" as CFString, &id)
+      if ok == kIOReturnSuccess { awakeAssertion = id }
+    } else if !on, awakeAssertion != 0 {
+      IOPMAssertionRelease(awakeAssertion)
+      awakeAssertion = 0
+    }
   }
 
   // Finestra 16:9 piccola sopra le altre, in basso a destra dello schermo;

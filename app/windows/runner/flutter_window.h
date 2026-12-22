@@ -40,6 +40,7 @@ class FlutterWindow : public Win32Window {
   RECT saved_frame_{};
 
   void SetMiniPlayer(bool on);
+  void SetKeepAwake(bool on);
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
