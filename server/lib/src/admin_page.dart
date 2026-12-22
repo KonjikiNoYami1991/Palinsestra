@@ -65,6 +65,23 @@ const adminHtml = '''
     <h2 id="h-streams">In visione adesso</h2>
     <ul id="streams"></ul>
   </section>
+  <section aria-labelledby="h-recordings">
+    <h2 id="h-recordings">Registrazioni</h2>
+    <ul id="recordings"></ul>
+    <form id="add-recording">
+      <h3>Registra un canale</h3>
+      <label for="rec-channel">Canale</label>
+      <input id="rec-channel" list="rec-channels" required autocomplete="off">
+      <datalist id="rec-channels"></datalist>
+      <label for="rec-title">Titolo (facoltativo)</label>
+      <input id="rec-title" maxlength="200" autocomplete="off">
+      <label for="rec-start">Inizio (vuoto = adesso)</label>
+      <input id="rec-start" type="datetime-local">
+      <label for="rec-minutes">Durata in minuti</label>
+      <input id="rec-minutes" type="number" min="1" max="1440" value="60" required>
+      <button>Registra</button>
+    </form>
+  </section>
   <section aria-labelledby="h-backups">
     <h2 id="h-backups">Backup</h2>
     <ul id="backups"></ul>
@@ -171,9 +188,34 @@ function showStatus(s) {
   })), 'Nessuno sta guardando.');
 }
 
+const states = { scheduled: 'In programma', recording: 'In registrazione', done: 'Finita', failed: 'Non riuscita' };
+let channels = [];
+
+function showRecordings(all) {
+  list('recordings', all.map((r) => ({
+    title: r.title,
+    lines: [
+      [states[r.state] + ' · ' + r.channel + ' · ' + when(r.start) + ' – ' + when(r.stop) + ' · ' + size(r.bytes)],
+      ...(r.error ? [[r.error, true]] : []),
+    ],
+    actions: [
+      ...(r.url ? [['Scarica', async () => { location.href = r.url; return 'Scaricamento avviato.'; }]] : []),
+      ...(r.state === 'recording' ? [['Ferma', () => api('POST', 'recordings/' + r.id + '/stop').then(() => 'Registrazione fermata.')]] : []),
+      ['Elimina', () => remove('«' + r.title + '», file compreso', 'recordings/' + r.id)],
+    ],
+  })), 'Nessuna registrazione.');
+}
+
+// Nomi uguali distinti dal gruppo.
+async function loadChannels() {
+  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, label: c.name + ' — ' + c.group.join(' › ') }));
+  $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
+}
+
 async function load() {
-  const [status, sources, guides, backups] = await Promise.all(['status', 'sources', 'guides', 'backups'].map((p) => api('GET', p)));
+  const [status, sources, guides, backups, recordings] = await Promise.all(['status', 'sources', 'guides', 'backups', 'recordings'].map((p) => api('GET', p)));
   showStatus(status);
+  showRecordings(recordings);
   list('sources', sources.map((s) => ({
     title: s.name,
     lines: [
@@ -208,7 +250,8 @@ async function enter() {
     $('panel').hidden = $('logout').hidden = false;
     say('');
     clearInterval(timer);
-    timer = setInterval(() => { if (!document.hidden) api('GET', 'status').then(showStatus).catch(() => {}); }, 5000);
+    timer = setInterval(() => { if (!document.hidden) { api('GET', 'status').then(showStatus).catch(() => {}); api('GET', 'recordings').then(showRecordings).catch(() => {}); } }, 5000);
+    loadChannels().catch(() => {});
   } catch (e) { say(e.message, true); }
 }
 
@@ -226,6 +269,20 @@ $('login').onsubmit = (e) => {
   enter();
 };
 $('logout').onclick = () => { logout(); say('Accesso chiuso.'); $('token').focus(); };
+$('rec-channel').onfocus = () => { if (!channels.length) loadChannels().catch(() => {}); };
+$('add-recording').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    const text = $('rec-channel').value.trim().toLowerCase();
+    const c = channels.find((c) => c.label.toLowerCase() === text) || channels.find((c) => c.label.toLowerCase().startsWith(text));
+    if (!c) throw new Error('Canale non trovato: sceglilo dall\'elenco.');
+    const start = $('rec-start').value ? new Date($('rec-start').value) : new Date();
+    const stop = new Date(start.getTime() + $('rec-minutes').value * 60000);
+    await api('POST', 'recordings', { channel: c.id, title: $('rec-title').value, start: start.toISOString(), stop: stop.toISOString() });
+    e.target.reset();
+    return 'Registrazione programmata.';
+  });
+};
 $('refresh').onclick = (e) => run(e.target, () => api('POST', 'refresh').then(() => 'Playlist aggiornate.'));
 $('backup').onclick = (e) => run(e.target, () => api('POST', 'backups').then(() => 'Backup fatto.'));
 for (const [form, path, label] of [['source', 'sources', 'Playlist aggiunta.'], ['guide', 'guides', 'Guida aggiunta: si scarica in sottofondo.']]) {

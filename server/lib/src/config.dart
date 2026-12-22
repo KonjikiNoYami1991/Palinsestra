@@ -12,6 +12,7 @@ final class ServerConfig {
     required this.dataDir,
     required this.playlistDir,
     required this.backupDir,
+    required this.recordingsDir,
     this.host = '0.0.0.0',
     this.port = defaultPort,
     this.token,
@@ -64,6 +65,7 @@ final class ServerConfig {
       }.contains(read(envAllowRemote)?.toLowerCase()),
       playlistDir: read(envPlaylistDir) ?? '${data.root}/playlists',
       backupDir: read(envBackupDir) ?? '${data.root}/backups',
+      recordingsDir: read(envRecordingsDir) ?? '${data.root}/recordings',
       backupEvery: Duration(hours: number(envBackupHours, 24, min: 0)),
       backupKeep: number(envBackupKeep, 7, min: 1),
     );
@@ -77,6 +79,7 @@ final class ServerConfig {
   static const envAllowRemote = 'PALINSESTRA_ALLOW_REMOTE';
   static const envPlaylistDir = 'PALINSESTRA_PLAYLIST_DIR';
   static const envBackupDir = 'PALINSESTRA_BACKUP_DIR';
+  static const envRecordingsDir = 'PALINSESTRA_RECORDINGS_DIR';
   static const envBackupHours = 'PALINSESTRA_BACKUP_HOURS';
   static const envBackupKeep = 'PALINSESTRA_BACKUP_KEEP';
 
@@ -97,6 +100,7 @@ final class ServerConfig {
   /// Unica cartella da cui si possono aggiungere playlist da file.
   final String playlistDir;
   final String backupDir;
+  final String recordingsDir;
 
   /// Ogni quanto fare il backup ([Duration.zero] = mai).
   final Duration backupEvery;

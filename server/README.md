@@ -2,8 +2,9 @@
 # Palinsestra Server
 
 Componente **facoltativo** per l'homelab: tiene playlist e guida in un posto solo e le dà a tutti i
-dispositivi di casa, anche a Kodi, VLC e altri player. L'app funziona anche senza (e per ora non si
-collega ancora al server: usa la playlist unificata come una sorgente qualsiasi).
+dispositivi di casa, anche a Kodi, VLC e altri player. L'app funziona anche senza; per collegarla:
+**Aggiungi playlist › Collega un server Palinsestra**, con indirizzo e token. Nell'app resta solo il token
+dei player, nel portachiavi (e nella copia locale della playlist).
 
 ## Cosa fa
 - **Una playlist e una guida per tutti**: un canale per voce (le varianti le gestisce il server), indirizzi
@@ -13,7 +14,10 @@ collega ancora al server: usa la playlist unificata come una sorgente qualsiasi)
 - **Failover sicuro**: se una variante cade si passa a un'altra dello **stesso** canale, senza chiudere il
   player. Mai a un canale solo simile.
 - **WorldLiveTV**: i link `plugin://` funzionano su ogni dispositivo, tramite il sidecar.
-- **Pagina web** per playlist, guide, stream in corso e backup. **Backup** automatico con rotazione.
+- **Registrazioni** (prima versione): subito o programmate, con lo stesso collegamento di chi guarda. Se il
+  flusso cade si riprende nello stesso file, anche dopo un riavvio del server. Quelle finite compaiono in ogni
+  player nel gruppo «Registrazioni».
+- **Pagina web** per playlist, guide, registrazioni, stream in corso e backup. **Backup** automatico con rotazione.
 
 Nessuna ricodifica: i byte passano come arrivano.
 
@@ -78,6 +82,7 @@ I dati vanno su un disco locale del container, non su NFS/SMB (vedi `docs/DATI_E
 | `PALINSESTRA_ALLOW_REMOTE` | no | `1` = accetta anche indirizzi non privati |
 | `PALINSESTRA_SECRETS_FILE` | nessuno | file JSON delle credenziali; se è scrivibile lo aggiorna il server |
 | `PALINSESTRA_PLAYLIST_DIR` | `<dati>/playlists` | unica cartella da cui aggiungere playlist da file |
+| `PALINSESTRA_RECORDINGS_DIR` | `<dati>/recordings` | registrazioni (va bene anche il NAS) |
 | `PALINSESTRA_BACKUP_DIR` | `<dati>/backups` | |
 | `PALINSESTRA_BACKUP_HOURS` / `_KEEP` | `24` / `7` | ogni quanto (`0` = mai) e quante copie tenere |
 | `PALINSESTRA_WLTV_URL` / `_TOKEN` | nessuno | sidecar WorldLiveTV già avviato |
@@ -104,10 +109,12 @@ Tutte sotto `/v1`, con il token di amministrazione. Errori: `{"error": codice, "
 | `PATCH sources/<id>` · `DELETE sources/<id>` | modifica (anche `enabled`, `priority`) · elimina |
 | `POST refresh[?source=<id>]` | aggiorna subito |
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
+| `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`) |
+| `POST recordings/<id>/stop` · `DELETE recordings/<id>` | ferma tenendo il file · annulla o elimina, file compreso |
 | `GET backups` · `POST backups` | copie presenti · fanne una adesso |
 
 Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.m3u`, `/epg.xml`,
-`/epg.xml.gz`, `/stream/<id>`.
+`/epg.xml.gz`, `/stream/<id>`, `/recordings/<id>`.
 
 ## Ripristino di un backup
 A server fermo: copia il file `library-….db` scelto al posto di `<dati>/db/library.db`, togli gli eventuali
@@ -118,6 +125,8 @@ file di `PALINSESTRA_SECRETS_FILE`.
 - DASH: rinvio all'indirizzo originale (che quindi il player vede), e solo se non servono intestazioni proprie.
 - udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. DRM: non supportato.
 - Il replay (catch-up) non passa ancora dal server.
-- Mancano: collegamento dall'app, registrazioni, sincronizzazione dei preferiti, utenti (vedi `TODO.md`).
+- Registrazioni: non si registrano stream cifrati, DASH o HLS con l'audio separato dal video; nessun controllo
+  dello spazio libero né margini automatici prima e dopo il programma.
+- Mancano: registrare dalla guida dell'app, sincronizzazione dei preferiti, utenti (vedi `TODO.md`).
 
 Verifica: `tools/check.sh server`.

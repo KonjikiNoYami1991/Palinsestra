@@ -139,6 +139,28 @@ void main() {
     });
   });
 
+  test('registrazioni HLS: variante migliore con audio, formati rifiutati', () {
+    expect(
+      bestVariant(
+        '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",URI="a.m3u8"\n'
+        '#EXT-X-STREAM-INF:BANDWIDTH=900,AUDIO="a"\nsenza.m3u8\n'
+        '#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=999,BANDWIDTH=100\nbassa.m3u8\n'
+        '#EXT-X-STREAM-INF:BANDWIDTH=500\nalta.m3u8\n',
+      ),
+      'alta.m3u8',
+    );
+    final p = MediaPlaylist.parse(
+      '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:7\n'
+      '#EXT-X-MAP:URI="i.mp4"\n#EXTINF:4,\na.m4s\n#EXT-X-ENDLIST\n',
+    );
+    expect((p.first, p.target, p.ended, p.unsupported), (7, 4, true, null));
+    expect(p.segments.single, (uri: 'a.m4s', map: 'i.mp4'));
+    expect(
+      MediaPlaylist.parse('#EXT-X-KEY:METHOD=AES-128,URI="k"\n').unsupported,
+      contains('cifrato'),
+    );
+  });
+
   test('XML: caratteri speciali e vietati, orari in UTC', () {
     expect(xmlEscape('a<b & "c"\u0001'), 'a&lt;b &amp; &quot;c&quot;');
     expect(

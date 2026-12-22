@@ -168,6 +168,7 @@ $b/page
         dataDir: DataDir.resolve(root: tmp.path, environment: const {}),
         playlistDir: '${tmp.path}/playlists',
         backupDir: '${tmp.path}/backups',
+        recordingsDir: '${tmp.path}/rec',
         host: '127.0.0.1',
         port: 0,
         backupEvery: Duration.zero,
@@ -519,6 +520,54 @@ $b/page
     );
     expect(await api('DELETE', 'guides/mia'), isEmpty);
   });
+
+  test(
+    'registrazione: stessa connessione di chi guarda, poi si rivede',
+    () async {
+      await addList();
+      final path = await streamOf('Uno');
+      final id = Uri.parse(path).pathSegments.last;
+      final viewer = StreamIterator(await send('GET', path));
+      await viewer.moveNext();
+      await api('POST', 'recordings', status: 400, body: {'channel': id});
+      final stop = DateTime.now().add(const Duration(milliseconds: 1500));
+      await api(
+        'POST',
+        'recordings',
+        status: 201,
+        body: {
+          'channel': id,
+          'title': 'Tizio: "prova"?',
+          'stop': stop.toUtc().toIso8601String(),
+        },
+      );
+      await until(() => server.recorder.all.single.file != null);
+      expect(up.hits['/live/a'], 1);
+      // Cade la sorgente: si continua sull'altra variante, nello stesso file.
+      up.down.add('/live/a');
+      up.cut('/live/a');
+      await until(
+        () => server.recorder.all.single.state == RecordingState.done,
+      );
+      await viewer.cancel();
+      final r = server.recorder.all.single;
+      expect(r.file, startsWith('Tizio_ _prova__ - Uno - '));
+      final bytes = File('${tmp.path}/rec/${r.file}').readAsBytesSync();
+      expect(bytes.toSet(), {'a'.codeUnitAt(0), 'b'.codeUnitAt(0)});
+
+      final m3u = await text(
+        await send('GET', '/playlist.m3u', token: server.tokens.player),
+      );
+      expect(m3u, contains('group-title="Registrazioni"'));
+      final url = '/recordings/${r.id}?token=${server.tokens.player}';
+      final part = await send('GET', url, headers: {'range': 'bytes=0-9'});
+      expect(part.statusCode, 206);
+      expect(part.headers.value('content-range'), 'bytes 0-9/${bytes.length}');
+      await part.drain<void>();
+      await api('DELETE', 'recordings/${r.id}');
+      expect(File('${tmp.path}/rec/${r.file}').existsSync(), isFalse);
+    },
+  );
 
   test('backup con rotazione', () async {
     await addList();

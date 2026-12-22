@@ -21,7 +21,8 @@ registrazioni e un server facoltativo per l'homelab.
 
 - **[Palinsestra Server](server/README.md)** (facoltativo) per Docker o LXC: una playlist e una guida per tutti i
   player di casa, una sola connessione per canale, passaggio automatico alle varianti dello stesso canale,
-  pagina web di amministrazione e backup automatici
+  registrazioni (prima versione), pagina web di amministrazione e backup automatici; l'app si collega con
+  indirizzo e token
 - **Playlist da file e link**, con credenziali nel portachiavi, aggiornamento automatico e originali **mai modificati**
 - **Albero dei canali** con varianti, ordine della playlist rispettato, preferiti e ordine personalizzato;
   a richiesta, vista in ordine alfabetico (con i numeri in ordine naturale) o per numero di canale
@@ -122,7 +123,7 @@ registrazioni e un server facoltativo per l'homelab.
 
 **🖥️ Palinsestra Server (facoltativo)**
 - Prima versione pronta ([guida](server/README.md)): vedi "Già pronto"
-- In arrivo: registrazioni 24/7, collegamento dall'app, sincronizzazione di preferiti, ordini e impostazioni
+- In arrivo: registrazioni dalla guida dell'app, sincronizzazione di preferiti, ordini e impostazioni
 
 **🧩 Compatibilità WorldLiveTV / Kodi**: link `plugin://` risolti da un componente separato.
 

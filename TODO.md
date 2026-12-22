@@ -667,15 +667,18 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [x] **Proxy/relay degli stream**: una sola connessione verso la sorgente condivisa tra più client
       (MPEG-TS e HLS), failover sicuro lato server, senza ricodifica
 - [ ] Proxy: DASH, replay (catch-up), udp/rtp/rtsp, limite di connessioni per sorgente
-- [ ] App: aggiungere un server Palinsestra (indirizzo e token) come libreria
+- [x] App: «Collega un server Palinsestra» (indirizzo e token); nell'app resta solo il token dei player
+- [x] Le guide dichiarate dalle playlist (`url-tvg`) si riaggiornano da sole ogni 3-12 ore (prima una volta sola)
 - [ ] Transcodifica opzionale con accelerazione hardware (es. VA-API sulla iGPU del mini PC) per client lenti
       o connessioni remote
 - [ ] Emulazione di sintonizzatore HDHomeRun per usare i canali in Plex/Jellyfin/Emby (da valutare)
 
 **Registrazioni 24/7**
-- [ ] Registrazioni eseguite dal server direttamente sul NAS, anche con tutti i client spenti
+- [~] Registrazioni eseguite dal server direttamente sul NAS, anche con tutti i client spenti. Fatto: subito o a
+      orario, ripresa dopo cadute e riavvii, pagina web e API. Mancano: avvio dalla guida dell'app, margini prima e
+      dopo, serie e regole, controllo dello spazio, HLS con audio separato, salute del flusso registrato
 - [ ] Il pannello registrazioni dei client (salute del flusso, ▶ ⏸ ⏹) si collega al server
-- [ ] Libreria delle registrazioni riproducibile da ogni dispositivo, con ripresa dal punto di interruzione
+- [~] Libreria delle registrazioni riproducibile da ogni dispositivo (fatto: gruppo «Registrazioni»), con ripresa dal punto di interruzione
 
 **Sincronizzazione tra dispositivi**
 - [ ] Preferiti, ordini personalizzati, promemoria, cronologia, impostazioni e posizione di visione condivisi

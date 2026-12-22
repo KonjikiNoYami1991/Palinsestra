@@ -14,6 +14,7 @@ import 'admin_page.dart';
 import 'backup.dart';
 import 'config.dart';
 import 'outputs.dart';
+import 'recorder.dart';
 import 'stream_hub.dart';
 import 'vault.dart';
 
@@ -69,6 +70,7 @@ final class PalinsestraServer {
     );
     server.ready = server._load();
     server.backup.start();
+    server.recorder.start();
     return server;
   }
 
@@ -77,6 +79,22 @@ final class PalinsestraServer {
   final Backend backend;
   final StreamHub hub;
   final BackupJob backup;
+  late final Recorder recorder = Recorder(
+    directory: config.recordingsDir,
+    indexFile: '${config.dataDir.root}/recordings.json',
+    log: _log,
+    streamUrl: (id) => Uri(
+      scheme: 'http',
+      host: _http.address.address == '0.0.0.0'
+          ? '127.0.0.1'
+          : _http.address.address == '::'
+          ? '::1'
+          : _http.address.address,
+      port: port,
+      path: '/stream/$id',
+      query: 'token=${tokens.player}',
+    ),
+  );
   final HttpServer _http;
   final void Function(String message) _log;
   final _started = DateTime.now();
@@ -109,6 +127,7 @@ final class PalinsestraServer {
 
   Future<void> close() async {
     backup.stop();
+    await recorder.close();
     await hub.close();
     await _http.close(force: true);
     await _updates.cancel();
@@ -210,6 +229,9 @@ final class PalinsestraServer {
         _need(req, AccessLevel.player);
         _allow(req, const {'GET'});
         return hub.servePart(req, id, part, query: _query(req));
+      case ['recordings', final id]:
+        _need(req, AccessLevel.player);
+        return _recordingFile(req, id);
       case ['v1', ...final rest]:
         _need(req, AccessLevel.admin);
         return _api(req, rest);
@@ -284,14 +306,27 @@ final class PalinsestraServer {
 
   Future<void> _playlist(HttpRequest req) async {
     _allow(req, const {'GET', 'HEAD'});
-    final bytes = utf8.encode(
+    final base = _base(req);
+    final text = StringBuffer(
       buildPlaylist(
         _library,
-        base: _base(req),
+        base: base,
         token: tokens.player,
         resolver: hub.resolver,
       ),
     );
+    // Le registrazioni finite si vedono da ogni player, come un gruppo.
+    for (final r in recorder.all) {
+      if (r.state != RecordingState.done) continue;
+      final length = r.stop.difference(r.start).inSeconds;
+      final day = r.start.toLocal().toIso8601String().substring(0, 16);
+      text.write(
+        '#EXTINF:${length < 1 ? 1 : length} group-title="Registrazioni",'
+        '${r.title} (${r.channel}, ${day.replaceFirst('T', ' ')})\n'
+        '$base/recordings/${r.id}?token=${tokens.player}\n',
+      );
+    }
+    final bytes = utf8.encode('$text');
     req.response.headers
       ..set(HttpHeaders.contentTypeHeader, 'audio/x-mpegurl; charset=utf-8')
       ..set(HttpHeaders.cacheControlHeader, 'no-store');
@@ -343,6 +378,49 @@ final class PalinsestraServer {
     await hub.serve(req, channel, query: _query(req));
   }
 
+  /// File di una registrazione finita, con `Range` per saltare.
+  Future<void> _recordingFile(HttpRequest req, String id) async {
+    _allow(req, const {'GET', 'HEAD'});
+    final r = recorder[id];
+    final file = r == null ? null : recorder.fileOf(r);
+    if (r?.state != RecordingState.done || file == null || !file.existsSync()) {
+      throw _notFound;
+    }
+    final size = file.lengthSync();
+    final res = req.response;
+    res.headers
+      ..set(
+        HttpHeaders.contentTypeHeader,
+        file.path.endsWith('.mp4') ? 'video/mp4' : 'video/mp2t',
+      )
+      ..set(HttpHeaders.acceptRangesHeader, 'bytes');
+    var start = 0, end = size;
+    final m = RegExp(r'^bytes=(\d*)-(\d*)$')
+        .firstMatch(req.headers.value(HttpHeaders.rangeHeader)?.trim() ?? '');
+    if (m != null && (m[1]!.isNotEmpty || m[2]!.isNotEmpty)) {
+      final a = int.tryParse(m[1]!), b = int.tryParse(m[2]!);
+      start = a ?? (size - (b ?? 0)).clamp(0, size);
+      end = a == null || b == null ? size : (b + 1).clamp(0, size);
+      if (start >= size || end <= start) {
+        res.headers.set(HttpHeaders.contentRangeHeader, 'bytes */$size');
+        throw const ApiError(416, 'range', 'Intervallo non valido');
+      }
+      res
+        ..statusCode = HttpStatus.partialContent
+        ..headers.set(
+          HttpHeaders.contentRangeHeader,
+          'bytes $start-${end - 1}/$size',
+        );
+    }
+    res.contentLength = end - start;
+    try {
+      if (req.method == 'GET') await res.addStream(file.openRead(start, end));
+      await res.close();
+    } on Object {
+      // Client andato via.
+    }
+  }
+
   // -------------------------------------------------------------------- API
 
   Future<void> _api(HttpRequest req, List<String> path) async {
@@ -382,6 +460,18 @@ final class PalinsestraServer {
         if (!await _removeGuide(backend, name)) throw _notFound;
         await backend.credentials.delete(AppServices.epgCredentialKey(name));
         return _json(res, await _guides());
+      case ('GET', ['recordings']):
+        return _json(res, _recordings(req));
+      case ('POST', ['recordings']):
+        _addRecording(await _body(req));
+        res.statusCode = HttpStatus.created;
+        return _json(res, _recordings(req));
+      case ('POST', ['recordings', final id, 'stop']):
+        await recorder.stop(recorder[id] ?? (throw _notFound));
+        return _json(res, _recordings(req));
+      case ('DELETE', ['recordings', final id]):
+        await recorder.remove(recorder[id] ?? (throw _notFound));
+        return _json(res, _recordings(req));
       case ('GET', ['backups']):
         return _json(res, _backups());
       case ('POST', ['backups']):
@@ -414,6 +504,51 @@ final class PalinsestraServer {
           },
       ],
     };
+  }
+
+  List<Object?> _recordings(HttpRequest req) => [
+    for (final r in recorder.all)
+      {
+        ...r.toJson(),
+        'bytes': recorder.sizeOf(r),
+        'url': r.state == RecordingState.done
+            ? '${_base(req)}/recordings/${r.id}?token=${tokens.player}'
+            : null,
+      },
+  ];
+
+  void _addRecording(Map<String, Object?> body) {
+    final channel = _library[_text(body, 'channel') ?? ''];
+    if (channel == null) {
+      throw const ApiError(400, 'invalid', 'channel: canale sconosciuto');
+    }
+    DateTime? time(String key) {
+      final raw = _text(body, key);
+      if (raw == null) return null;
+      return DateTime.tryParse(raw) ??
+          (throw ApiError(400, 'invalid', '$key: data non valida'));
+    }
+
+    final now = DateTime.now();
+    final start = time('start') ?? now;
+    final stop = time('stop');
+    if (stop == null || !stop.isAfter(now) || !stop.isAfter(start)) {
+      throw const ApiError(
+        400,
+        'invalid',
+        'stop: serve un\'ora di fine futura',
+      );
+    }
+    if (stop.difference(start) > Recorder.maxLength) {
+      throw const ApiError(400, 'invalid', 'Al massimo 24 ore');
+    }
+    recorder.add(
+      channelId: channel.id,
+      channel: channel.node.name,
+      title: _text(body, 'title') ?? channel.node.name,
+      start: start,
+      stop: stop,
+    );
   }
 
   static NowNextKey? _guideKey(ServedChannel c) {

@@ -22,6 +22,7 @@ services:
       - ./data:/data
       - ./secrets:/secrets            # credenziali: fuori dai backup normali
       # - /mnt/nas/backup:/data/backups
+      # - /mnt/nas/registrazioni:/data/recordings
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

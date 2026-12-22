@@ -10,6 +10,7 @@ export 'src/backup.dart';
 export 'src/config.dart';
 export 'src/hls.dart';
 export 'src/outputs.dart';
+export 'src/recorder.dart';
 export 'src/server.dart';
 export 'src/stream_hub.dart';
 export 'src/vault.dart';
