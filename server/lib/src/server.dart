@@ -15,7 +15,9 @@ import 'backup.dart';
 import 'config.dart';
 import 'outputs.dart';
 import 'recorder.dart';
+import 'settings.dart';
 import 'stream_hub.dart';
+import 'users.dart';
 import 'vault.dart';
 
 /// Errore da mandare al client come JSON.
@@ -34,6 +36,8 @@ final class PalinsestraServer {
     this.tokens,
     this.backend,
     this.hub,
+    this.settings,
+    this.users,
     this.backup,
     this._http,
     this._log,
@@ -50,16 +54,24 @@ final class PalinsestraServer {
     void Function(String message) log = print,
   }) async {
     Directory(config.playlistDir).createSync(recursive: true);
+    final root = config.dataDir.root;
+    final settings = ServerSettings.load(
+      config,
+      File('$root/settings.json'),
+      log,
+    );
     final server = PalinsestraServer._(
       config,
       tokens,
       backend,
       hub ?? StreamHub(),
+      settings,
+      ServerUsers.load(File('$root/users.json'), log),
       BackupJob(
         backend,
         directory: config.backupDir,
-        every: config.backupEvery,
-        keep: config.backupKeep,
+        every: Duration(hours: settings.backupHours),
+        keep: settings.backupKeep,
         log: log,
       ),
       await HttpServer.bind(config.host, config.port),
@@ -81,13 +93,16 @@ final class PalinsestraServer {
   final AccessTokens tokens;
   final Backend backend;
   final StreamHub hub;
+  final ServerSettings settings;
+  final ServerUsers users;
   final BackupJob backup;
   late final Recorder recorder = Recorder(
-    directory: config.recordingsDir,
+    defaultDirectory: config.recordingsDir,
+    directory: settings.recordingsDir,
     indexFile: '${config.dataDir.root}/recordings.json',
     log: _log,
     titleFor: _titleFor,
-    minFree: config.minFreeGb * 1000000000,
+    minFree: settings.minFreeGb * 1000000000,
     free: _free,
     streamUrl: (id) => Uri(
       scheme: 'http',
@@ -221,26 +236,22 @@ final class PalinsestraServer {
         _allow(req, const {'GET', 'HEAD'});
         return _json(req.response, {'status': 'ok', 'ready': _index != null});
       case ['playlist.m3u' || 'playlist.m3u8']:
-        _need(req, AccessLevel.player);
-        return _playlist(req);
+        return _playlist(req, _viewer(req));
       case ['epg.xml']:
-        _need(req, AccessLevel.player);
-        return _xmltv(req, zipped: false);
+        return _xmltv(req, _viewer(req), zipped: false);
       case ['epg.xml.gz']:
-        _need(req, AccessLevel.player);
-        return _xmltv(req, zipped: true);
+        return _xmltv(req, _viewer(req), zipped: true);
       case ['stream', final id]:
-        _need(req, AccessLevel.player);
-        return _stream(req, id);
+        return _stream(req, _viewer(req), id);
       case ['stream', final id, final part]:
-        _need(req, AccessLevel.player);
+        final viewer = _viewer(req);
         _allow(req, const {'GET'});
-        return hub.servePart(req, id, part, query: _query(req));
+        if (_index?[id] case final c? when !viewer.sees(c)) throw _notFound;
+        return hub.servePart(req, id, part, query: 'token=${viewer.token}');
       case ['recordings', final id]:
-        _need(req, AccessLevel.player);
-        return _recordingFile(req, id);
+        return _recordingFile(req, _viewer(req), id);
       case ['v1', ...final rest]:
-        _need(req, AccessLevel.admin);
+        _needAdmin(req);
         return _api(req, rest);
     }
     throw _notFound;
@@ -256,28 +267,34 @@ final class PalinsestraServer {
 
   /// Token dall'intestazione; nell'indirizzo solo per ciò che aprono i
   /// player, così quello di amministrazione non finisce in cronologie e log.
-  void _need(HttpRequest req, AccessLevel level) {
-    if (tokens.levelOf(_tokenOf(req, level)).index < level.index) {
-      throw const ApiError(
-        HttpStatus.unauthorized,
-        'unauthorized',
-        'Token mancante o non valido',
-      );
-    }
+  void _needAdmin(HttpRequest req) {
+    if (tokens.levelOf(_headerToken(req)) != AccessLevel.admin) throw _denied;
   }
 
-  static String? _tokenOf(HttpRequest req, AccessLevel level) {
+  static const _denied = ApiError(
+    HttpStatus.unauthorized,
+    'unauthorized',
+    'Token mancante o non valido',
+  );
+
+  /// Chi guarda: un utente, o "tutti" con il token comune dei player.
+  _Viewer _viewer(HttpRequest req) {
+    final token = _headerToken(req) ?? req.uri.queryParameters['token'];
+    if (tokens.levelOf(token) != AccessLevel.none) {
+      // Negli indirizzi riscritti mai il token di amministrazione.
+      return _Viewer(tokens.player, null);
+    }
+    final user = token == null ? null : users.byToken(token);
+    return user == null ? throw _denied : _Viewer(user.token, user);
+  }
+
+  static String? _headerToken(HttpRequest req) {
     final header = req.headers.value(HttpHeaders.authorizationHeader);
     if (header != null && header.toLowerCase().startsWith('bearer ')) {
       return header.substring(7).trim();
     }
-    return level == AccessLevel.player
-        ? req.uri.queryParameters['token']
-        : null;
+    return null;
   }
-
-  /// Le playlist HLS riscritte usano sempre il token dei player.
-  String _query(HttpRequest req) => 'token=${tokens.player}';
 
   Future<void> _asset(HttpRequest req, String type, String text) {
     _allow(req, const {'GET', 'HEAD'});
@@ -311,26 +328,28 @@ final class PalinsestraServer {
   String _base(HttpRequest req) =>
       config.publicUrl ?? 'http://${req.requestedUri.authority}';
 
-  Future<void> _playlist(HttpRequest req) async {
+  Future<void> _playlist(HttpRequest req, _Viewer viewer) async {
     _allow(req, const {'GET', 'HEAD'});
     final base = _base(req);
     final text = StringBuffer(
       buildPlaylist(
-        _library,
+        viewer.filter(_library),
         base: base,
-        token: tokens.player,
+        token: viewer.token,
         resolver: hub.resolver,
       ),
     );
     // Le registrazioni finite si vedono da ogni player, come un gruppo.
     for (final r in recorder.all) {
-      if (r.state != RecordingState.done) continue;
+      if (r.state != RecordingState.done || !_seesRecording(viewer, r)) {
+        continue;
+      }
       final length = r.stop.difference(r.start).inSeconds;
       final day = r.start.toLocal().toIso8601String().substring(0, 16);
       text.write(
         '#EXTINF:${length < 1 ? 1 : length} group-title="Registrazioni",'
         '${r.title} (${r.channel}, ${day.replaceFirst('T', ' ')})\n'
-        '$base/recordings/${r.id}?token=${tokens.player}\n',
+        '$base/recordings/${r.id}?token=${viewer.token}\n',
       );
     }
     final bytes = utf8.encode('$text');
@@ -342,9 +361,23 @@ final class PalinsestraServer {
     await req.response.close();
   }
 
-  Future<void> _xmltv(HttpRequest req, {required bool zipped}) async {
+  /// Una registrazione si vede se si vede il suo canale. Se il canale non c'è
+  /// più, chi ha gruppi nascosti non la vede: potrebbe venire da uno di quelli.
+  bool _seesRecording(_Viewer viewer, Recording r) {
+    final user = viewer.user;
+    if (user == null) return true;
+    if (!user.recordings) return false;
+    final c = _index?[r.channelId];
+    return c == null ? user.hiddenGroups.isEmpty : user.sees(c);
+  }
+
+  Future<void> _xmltv(
+    HttpRequest req,
+    _Viewer viewer, {
+    required bool zipped,
+  }) async {
     _allow(req, const {'GET', 'HEAD'});
-    final index = _library;
+    final index = viewer.filter(_library);
     // Una guida vuota sembrerebbe buona: i player la terrebbero per ore.
     final guides = await _readGuides(backend);
     if (guides.isNotEmpty && guides.every((g) => g.importedAt == null)) {
@@ -377,20 +410,29 @@ final class PalinsestraServer {
     await res.close();
   }
 
-  Future<void> _stream(HttpRequest req, String id) async {
+  Future<void> _stream(HttpRequest req, _Viewer viewer, String id) async {
     _allow(req, const {'GET', 'HEAD'});
-    final channel = _library[id] ?? (throw _notFound);
+    final channel = _library[id];
+    if (channel == null || !viewer.sees(channel)) throw _notFound;
     // Alcuni player provano prima con HEAD: non si apre la sorgente.
     if (req.method == 'HEAD') return req.response.close();
-    await hub.serve(req, channel, query: _query(req));
+    await hub.serve(req, channel, query: 'token=${viewer.token}');
   }
 
   /// File di una registrazione finita, con `Range` per saltare.
-  Future<void> _recordingFile(HttpRequest req, String id) async {
+  Future<void> _recordingFile(
+    HttpRequest req,
+    _Viewer viewer,
+    String id,
+  ) async {
     _allow(req, const {'GET', 'HEAD'});
     final r = recorder[id];
     final file = r == null ? null : recorder.fileOf(r);
-    if (r?.state != RecordingState.done || file == null || !file.existsSync()) {
+    if (r == null ||
+        r.state != RecordingState.done ||
+        !_seesRecording(viewer, r) ||
+        file == null ||
+        !file.existsSync()) {
       throw _notFound;
     }
     final size = file.lengthSync();
@@ -479,6 +521,32 @@ final class PalinsestraServer {
       case ('DELETE', ['recordings', final id]):
         await recorder.remove(recorder[id] ?? (throw _notFound));
         return _json(res, _recordings(req));
+      case ('GET', ['settings']):
+        return _json(res, settings.toJson());
+      case ('PATCH', ['settings']):
+        _changeSettings(await _body(req));
+        return _json(res, settings.toJson());
+      case ('GET', ['groups']):
+        return _json(res, _groups());
+      case ('GET', ['users']):
+        return _json(res, _users(req));
+      case ('POST', ['users']):
+        final name = _userName(await _body(req));
+        users.add(name ?? (throw _noName));
+        res.statusCode = HttpStatus.created;
+        return _json(res, _users(req));
+      case ('PATCH', ['users', final id]):
+        _editUser(id, await _body(req));
+        return _json(res, _users(req));
+      case ('POST', ['users', final id, 'token']):
+        users.save(
+          (users[id] ?? (throw _notFound)).copyWith(token: newToken()),
+        );
+        return _json(res, _users(req));
+      case ('DELETE', ['users', final id]):
+        if (users[id] == null) throw _notFound;
+        users.remove(id);
+        return _json(res, _users(req));
       case ('GET', ['backups']):
         return _json(res, _backups());
       case ('POST', ['backups']):
@@ -498,7 +566,7 @@ final class PalinsestraServer {
       'playlistUrl': '$base/playlist.m3u?token=${tokens.player}',
       'guideUrl': '$base/epg.xml.gz?token=${tokens.player}',
       'recordingSpace': {
-        'free': await _free(config.recordingsDir),
+        'free': await _free(recorder.directory),
         'minFree': recorder.minFree,
       },
       'pluginResolver': hub.resolver != null,
@@ -820,6 +888,70 @@ final class PalinsestraServer {
     );
   }
 
+  // ------------------------------------------------- impostazioni e utenti
+
+  void _changeSettings(Map<String, Object?> body) {
+    try {
+      settings.update(body);
+    } on FormatException catch (e) {
+      throw ApiError(400, 'invalid', e.message);
+    }
+    recorder
+      ..directory = settings.recordingsDir
+      ..minFree = settings.minFreeGb * 1000000000;
+    backup
+      ..every = Duration(hours: settings.backupHours)
+      ..keep = settings.backupKeep;
+  }
+
+  /// Gruppi dei canali nell'ordine dell'albero, contenitori compresi.
+  List<String> _groups() => {
+    for (final c in _library.channels)
+      for (var n = 1; n <= c.group.length; n++)
+        ServerUser.groupName(c.group.take(n)),
+  }.toList();
+
+  static const _noName = ApiError(400, 'invalid', 'name: serve un nome');
+
+  String? _userName(Map<String, Object?> body, {String? except}) {
+    final name = _text(body, 'name', max: 60);
+    if (name != null && users.nameTaken(name, except: except)) {
+      throw const ApiError(409, 'exists', 'Esiste già un utente con quel nome');
+    }
+    return name;
+  }
+
+  void _editUser(String id, Map<String, Object?> body) {
+    final user = users[id] ?? (throw _notFound);
+    final hidden = _typed<List<Object?>>(body, 'hiddenGroups');
+    if (hidden != null &&
+        (hidden.length > 5000 || hidden.any((g) => g is! String))) {
+      throw const ApiError(400, 'invalid', 'hiddenGroups: elenco non valido');
+    }
+    users.save(
+      user.copyWith(
+        name: _userName(body, except: id),
+        hiddenGroups: hidden?.cast<String>().toSet(),
+        recordings: _typed<bool>(body, 'recordings'),
+      ),
+    );
+  }
+
+  List<Object?> _users(HttpRequest req) {
+    final base = _base(req);
+    return [
+      for (final u in users.all)
+        {
+          'id': u.id,
+          'name': u.name,
+          'hiddenGroups': u.hiddenGroups.toList(),
+          'recordings': u.recordings,
+          'playlistUrl': '$base/playlist.m3u?token=${u.token}',
+          'guideUrl': '$base/epg.xml.gz?token=${u.token}',
+        },
+    ];
+  }
+
   List<Object?> _backups() => [
     for (final f in backup.existing().reversed)
       {
@@ -871,6 +1003,20 @@ final class PalinsestraServer {
     }
     return Duration(minutes: (h * 60).round());
   }
+}
+
+/// Chi sta guardando: il token da scrivere nei suoi indirizzi e, se non è
+/// quello comune, l'utente.
+final class _Viewer {
+  const _Viewer(this.token, this.user);
+
+  final String token;
+  final ServerUser? user;
+
+  bool sees(ServedChannel c) => user?.sees(c) ?? true;
+
+  ChannelIndex filter(ChannelIndex index) =>
+      user == null ? index : index.where(sees);
 }
 
 // Funzioni a sé: le closure mandate all'isolate degli archivi non devono

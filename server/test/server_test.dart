@@ -484,6 +484,157 @@ $b/page
     );
   });
 
+  test('impostazioni generali: subito, salvate e controllate', () async {
+    final before = await api('GET', 'settings') as Map;
+    expect(before['minFreeGb'], 5);
+    expect(before['recordingsDir'], '${tmp.path}/rec');
+    final after = await api(
+      'PATCH',
+      'settings',
+      body: {
+        'recordingsDir': '${tmp.path}/altra',
+        'minFreeGb': 20,
+        'backupHours': 6,
+        'backupKeep': 3,
+      },
+    ) as Map;
+    expect(after['backupKeep'], 3);
+    expect(server.recorder.minFree, 20 * 1000000000);
+    expect(server.backup.every, const Duration(hours: 6));
+    for (final bad in [
+      {'minFreeGb': 0},
+      {'minFreeGb': 'dieci'},
+      {'recordingsDir': 'relativa'},
+      {'recordingsDir': '/proc/no'},
+      {'boh': 1},
+    ]) {
+      await api(
+        'PATCH',
+        'settings',
+        status: 400,
+        body: {'backupKeep': 9, ...bad},
+      );
+    }
+    expect((await api('GET', 'settings') as Map)['backupKeep'], 3);
+    // Restano dopo un riavvio; null torna al valore di partenza.
+    ServerSettings load() => ServerSettings.load(
+      server.config,
+      File('${tmp.path}/settings.json'),
+      (_) {},
+    );
+    expect(load().minFreeGb, 20);
+    await api('PATCH', 'settings', body: {'minFreeGb': null});
+    expect(load().minFreeGb, 5);
+    expect(load().recordingsDir, '${tmp.path}/altra');
+  });
+
+  test(
+    'cartella cambiata: le registrazioni vecchie restano visibili',
+    () async {
+      await addList();
+      final id = Uri.parse(await streamOf('Uno')).pathSegments.last;
+      Future<void> record(String title) async {
+        final all = await api(
+          'POST',
+          'recordings',
+          status: 201,
+          body: {
+            'channel': id,
+            'title': title,
+            'stop': DateTime.now()
+                .add(const Duration(minutes: 1))
+                .toUtc()
+                .toIso8601String(),
+          },
+        ) as List;
+        final r = server.recorder[(all.first as Map)['id'] as String]!;
+        await until(() => server.recorder.sizeOf(r) > 0);
+        await api('POST', 'recordings/${r.id}/stop');
+      }
+
+      await record('Prima');
+      await api(
+        'PATCH',
+        'settings',
+        body: {'recordingsDir': '${tmp.path}/altra'},
+      );
+      await record('Dopo');
+      expect(Directory('${tmp.path}/rec').listSync(), hasLength(1));
+      expect(Directory('${tmp.path}/altra').listSync(), hasLength(1));
+      for (final r in server.recorder.all) {
+        final path = '/recordings/${r.id}?token=${server.tokens.player}';
+        expect((await send('HEAD', path)).statusCode, 200, reason: r.title);
+      }
+    },
+  );
+
+  test('utenti: indirizzi propri e solo i gruppi scelti', () async {
+    await addList();
+    expect(
+      await api('GET', 'groups'),
+      containsAll(['Italia', 'Italia | News']),
+    );
+    final made = await api(
+      'POST',
+      'users',
+      status: 201,
+      body: {'name': 'Salotto'},
+    ) as List;
+    final user = made.single as Map;
+    final id = user['id'];
+    await api('POST', 'users', status: 409, body: {'name': 'SALOTTO'});
+    await api('POST', 'users', status: 400, body: {'name': ' '});
+    var token = Uri.parse(user['playlistUrl'] as String)
+        .queryParameters['token']!;
+    // Solo per guardare.
+    expect((await send('GET', '/v1/status', token: token)).statusCode, 401);
+
+    final due = Uri.parse(await streamOf('Due')).pathSegments.last;
+    final uno = Uri.parse(await streamOf('Uno')).pathSegments.last;
+    final hls = await text(await send('GET', '/stream/$due?token=$token'));
+    expect(hls, contains('token=$token'));
+    expect(hls, isNot(contains(server.tokens.player)));
+
+    await api(
+      'PATCH',
+      'users/$id',
+      body: {
+        'hiddenGroups': ['Italia'],
+        'recordings': false,
+      },
+    );
+    final m3u = await text(await send('GET', '/playlist.m3u?token=$token'));
+    expect(m3u, contains(',Due\n'));
+    expect(m3u, isNot(contains(',Uno\n')));
+    expect(m3u, isNot(contains(server.tokens.player)));
+    expect((await send('GET', '/stream/$uno?token=$token')).statusCode, 404);
+    // Gli altri vedono ancora tutto.
+    expect(
+      await text(
+        await send('GET', '/playlist.m3u', token: server.tokens.player),
+      ),
+      contains(',Uno\n'),
+    );
+    // L'app si collega anche con l'indirizzo di un utente.
+    final link = await ServerLink.connect('127.0.0.1:${server.port}', token);
+    expect(link.playlistUrl, endsWith('token=$token'));
+
+    // Riletti dal file, che nessun altro può leggere.
+    final file = File('${tmp.path}/users.json');
+    expect(file.statSync().mode & 0x3f, 0);
+    expect(ServerUsers.load(file, (_) {}).byToken(token)?.name, 'Salotto');
+
+    final old = token;
+    final renewed =
+        (await api('POST', 'users/$id/token') as List).single as Map;
+    token = Uri.parse(renewed['playlistUrl'] as String)
+        .queryParameters['token']!;
+    expect((await send('GET', '/playlist.m3u?token=$old')).statusCode, 401);
+    expect((await send('GET', '/playlist.m3u?token=$token')).statusCode, 200);
+    await api('DELETE', 'users/$id');
+    expect((await send('GET', '/playlist.m3u?token=$token')).statusCode, 401);
+  });
+
   test('file solo dalla cartella delle playlist', () async {
     File('${tmp.path}/fuori.m3u').writeAsStringSync('#EXTM3U\n');
     File('${tmp.path}/playlists/casa.m3u')

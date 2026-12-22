@@ -12,5 +12,7 @@ export 'src/hls.dart';
 export 'src/outputs.dart';
 export 'src/recorder.dart';
 export 'src/server.dart';
+export 'src/settings.dart';
 export 'src/stream_hub.dart';
+export 'src/users.dart';
 export 'src/vault.dart';

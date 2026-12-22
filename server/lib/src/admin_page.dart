@@ -36,6 +36,34 @@ const adminHtml = '''
     <label for="guide-url">Guida XMLTV</label>
     <div class="row"><input id="guide-url" readonly><button type="button" data-copy="guide-url">Copia guida</button></div>
   </section>
+  <section aria-labelledby="h-users">
+    <h2 id="h-users">Utenti</h2>
+    <p>Facoltativi: ognuno ha i suoi indirizzi e vede solo ciò che gli interessa. Gli indirizzi qui sopra restano per tutti e mostrano tutto.</p>
+    <ul id="users"></ul>
+    <form id="edit-user" hidden aria-labelledby="h-edit-user">
+      <h3 id="h-edit-user" tabindex="-1"></h3>
+      <label for="user-playlist">La sua playlist M3U</label>
+      <div class="row"><input id="user-playlist" readonly><button type="button" data-copy="user-playlist">Copia playlist</button></div>
+      <label for="user-guide">La sua guida XMLTV</label>
+      <div class="row"><input id="user-guide" readonly><button type="button" data-copy="user-guide">Copia guida</button></div>
+      <label for="user-rename">Nome</label>
+      <input id="user-rename" required maxlength="60" autocomplete="off">
+      <label class="check"><input type="checkbox" id="user-recordings"> Vede le registrazioni</label>
+      <fieldset>
+        <legend>Gruppi da nascondere (con i loro sottogruppi)</legend>
+        <div id="user-groups"></div>
+      </fieldset>
+      <button>Salva preferenze</button>
+      <button type="button" id="user-token" class="plain">Cambia i suoi indirizzi</button>
+      <button type="button" id="user-close" class="plain">Chiudi</button>
+    </form>
+    <form id="add-user">
+      <h3>Aggiungi un utente</h3>
+      <label for="user-name">Nome</label>
+      <input id="user-name" required maxlength="60" autocomplete="off">
+      <button>Aggiungi utente</button>
+    </form>
+  </section>
   <section aria-labelledby="h-sources">
     <h2 id="h-sources">Playlist</h2>
     <ul id="sources"></ul>
@@ -83,6 +111,22 @@ const adminHtml = '''
       <button>Registra</button>
     </form>
   </section>
+  <section aria-labelledby="h-settings">
+    <h2 id="h-settings">Impostazioni generali</h2>
+    <p>Valgono per tutti e da subito, senza riavviare. Un campo vuoto torna al valore di partenza.</p>
+    <form id="settings">
+      <label for="set-recordingsDir">Cartella delle registrazioni</label>
+      <input id="set-recordingsDir" autocomplete="off" aria-describedby="set-dir-help">
+      <p id="set-dir-help">Percorso intero sul server. Con Docker la cartella va prima collegata al container. Le registrazioni già fatte restano dove sono e continuano a comparire.</p>
+      <label for="set-minFreeGb">Spazio da lasciare sempre libero (GB)</label>
+      <input id="set-minFreeGb" type="number" min="1" max="100000">
+      <label for="set-backupHours">Backup automatico ogni quante ore (0 = mai)</label>
+      <input id="set-backupHours" type="number" min="0" max="2160">
+      <label for="set-backupKeep">Copie di backup da tenere</label>
+      <input id="set-backupKeep" type="number" min="1" max="365">
+      <button>Salva impostazioni</button>
+    </form>
+  </section>
   <section aria-labelledby="h-backups">
     <h2 id="h-backups">Backup</h2>
     <ul id="backups"></ul>
@@ -106,8 +150,12 @@ section, #login { background: var(--card); border-radius: .75rem; padding: 1.25r
 p { color: var(--soft); max-width: 65ch; } #message:empty { display: none; } #message { color: var(--text); } .bad { color: var(--bad) !important; }
 label { display: block; margin: .75rem 0 .25rem; }
 input { width: 100%; min-height: 3rem; padding: .5rem .75rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; }
+input[type=checkbox] { width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.check { display: flex; align-items: center; gap: .75rem; min-height: 3rem; margin: 0; overflow-wrap: anywhere; }
+fieldset { margin: .75rem 0 0; border: 1px solid var(--line); border-radius: .5rem; } #user-groups { max-height: 20rem; overflow-y: auto; }
 button { min-height: 3rem; padding: .5rem 1rem; margin-top: .75rem; font: inherit; font-weight: 600; color: var(--on-accent); background: var(--accent); border: 0; border-radius: .5rem; cursor: pointer; }
-li button { color: var(--text); background: transparent; border: 1px solid var(--line); margin: 0; }
+li button, .plain { color: var(--text); background: transparent; border: 1px solid var(--line); }
+li button { margin: 0; }
 button:disabled { opacity: .6; cursor: progress; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .row { display: flex; gap: .5rem; } .row button { margin: 0; flex: none; }
@@ -225,10 +273,72 @@ async function loadChannels() {
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
 }
 
+let editing = null;
+
+function showUsers(all) {
+  list('users', all.map((u) => ({
+    title: u.name,
+    lines: [[(u.hiddenGroups.length ? (u.hiddenGroups.length === 1 ? '1 gruppo nascosto' : u.hiddenGroups.length + ' gruppi nascosti') : 'Vede tutti i canali') + (u.recordings ? '' : ' · senza registrazioni')]],
+    actions: [
+      ['Indirizzi e preferenze', () => editUser(u)],
+      ['Elimina', async () => {
+        const done = await remove('l\'utente «' + u.name + '»? I suoi indirizzi smetteranno di funzionare', 'users/' + u.id);
+        if (editing === u.id && done === 'Eliminata.') closeUser();
+        return done;
+      }],
+    ],
+  })), 'Nessun utente.');
+}
+
+async function editUser(u) {
+  const groups = await api('GET', 'groups');
+  editing = u.id;
+  $('h-edit-user').textContent = 'Preferenze di ' + u.name;
+  showUserLinks(u);
+  $('user-rename').value = u.name;
+  $('user-recordings').checked = u.recordings;
+  // Anche i gruppi nascosti che ora non ci sono: non si perdono salvando.
+  $('user-groups').replaceChildren(...[...new Set([...groups, ...u.hiddenGroups])].map((g) => {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    label.className = 'check';
+    box.type = 'checkbox';
+    box.value = g;
+    box.checked = u.hiddenGroups.includes(g);
+    label.append(box, g);
+    return label;
+  }));
+  $('edit-user').hidden = false;
+  $('h-edit-user').focus();
+  return 'Ecco le preferenze di ' + u.name + '.';
+}
+
+function showUserLinks(u) {
+  $('user-playlist').value = u.playlistUrl;
+  $('user-guide').value = u.guideUrl;
+}
+
+function closeUser() {
+  editing = null;
+  $('edit-user').hidden = true;
+}
+
+const settingKeys = ['recordingsDir', 'minFreeGb', 'backupHours', 'backupKeep'];
+
+function showSettings(s) {
+  for (const k of settingKeys) {
+    // Mai sopra a quello che si sta scrivendo.
+    if (!$('settings').contains(document.activeElement)) $('set-' + k).value = s[k];
+    $('set-' + k).placeholder = s.defaults[k];
+  }
+}
+
 async function load() {
-  const [status, sources, guides, backups, recordings] = await Promise.all(['status', 'sources', 'guides', 'backups', 'recordings'].map((p) => api('GET', p)));
+  const [status, sources, guides, backups, recordings, users, settings] = await Promise.all(['status', 'sources', 'guides', 'backups', 'recordings', 'users', 'settings'].map((p) => api('GET', p)));
   showStatus(status);
   showRecordings(recordings);
+  showUsers(users);
+  showSettings(settings);
   list('sources', sources.map((s) => ({
     title: s.name,
     lines: [
@@ -251,7 +361,7 @@ async function load() {
 }
 
 async function remove(what, path) {
-  if (!confirm('Eliminare ' + what + '?')) return 'Non è cambiato nulla.';
+  if (!confirm('Eliminare ' + what + (what.includes('?') ? '.' : '?'))) return 'Non è cambiato nulla.';
   await api('DELETE', path);
   return 'Eliminata.';
 }
@@ -269,6 +379,7 @@ async function enter() {
 }
 
 function logout() {
+  closeUser();
   sessionStorage.removeItem(KEY);
   clearInterval(timer);
   $('login').hidden = false;
@@ -294,6 +405,44 @@ $('add-recording').onsubmit = (e) => {
     await api('POST', 'recordings', { channel: c.id, title: $('rec-title').value, start: start.toISOString(), stop: stop.toISOString() });
     e.target.reset();
     return 'Registrazione programmata.';
+  });
+};
+$('add-user').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    const all = await api('POST', 'users', { name: $('user-name').value });
+    e.target.reset();
+    return editUser(all[all.length - 1]);
+  });
+};
+$('edit-user').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    await api('PATCH', 'users/' + editing, {
+      name: $('user-rename').value,
+      recordings: $('user-recordings').checked,
+      hiddenGroups: [...$('user-groups').querySelectorAll('input:checked')].map((b) => b.value),
+    });
+    closeUser();
+    return 'Preferenze salvate. I player le vedono al prossimo aggiornamento della playlist.';
+  });
+};
+$('user-token').onclick = (e) => run(e.target, async () => {
+  if (!confirm('Cambiare gli indirizzi? Quelli di adesso smetteranno di funzionare.')) return 'Non è cambiato nulla.';
+  showUserLinks((await api('POST', 'users/' + editing + '/token')).find((u) => u.id === editing));
+  return 'Indirizzi cambiati: dai i nuovi a chi li usa.';
+});
+$('user-close').onclick = () => { closeUser(); $('h-users').scrollIntoView(); };
+$('settings').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    const body = {};
+    for (const k of settingKeys) {
+      const v = $('set-' + k).value.trim();
+      body[k] = v === '' ? null : k === 'recordingsDir' ? v : Number(v);
+    }
+    showSettings(await api('PATCH', 'settings', body));
+    return 'Impostazioni salvate.';
   });
 };
 $('refresh').onclick = (e) => run(e.target, () => api('POST', 'refresh').then(() => 'Playlist aggiornate.'));

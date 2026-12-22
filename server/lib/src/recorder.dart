@@ -44,6 +44,7 @@ final class Recording {
     this.autoTitle = false,
     this.state = RecordingState.scheduled,
     this.file,
+    this.directory,
     this.error,
   });
 
@@ -57,6 +58,7 @@ final class Recording {
     autoTitle: j['autoTitle'] == true,
     state: RecordingState.values.byName(j['state']! as String),
     file: j['file'] as String?,
+    directory: j['directory'] as String?,
     error: j['error'] as String?,
   );
 
@@ -75,6 +77,10 @@ final class Recording {
   /// Nome del file nella cartella delle registrazioni (dal primo byte).
   String? file;
 
+  /// Cartella del file, se non è quella di partenza
+  /// ([Recorder.defaultDirectory]).
+  String? directory;
+
   /// Ultimo problema (anche se poi la registrazione è andata avanti).
   String? error;
 
@@ -88,6 +94,7 @@ final class Recording {
     'stop': stop.toUtc().toIso8601String(),
     'state': state.name,
     'file': file,
+    'directory': ?directory,
     'error': error,
   };
 }
@@ -113,7 +120,7 @@ final class _Retry implements Exception {
 /// riavvio le registrazioni in corso riprendono.
 final class Recorder {
   Recorder({
-    required this.directory,
+    required this.defaultDirectory,
     required this.indexFile,
     required this.streamUrl,
     required this.log,
@@ -123,9 +130,14 @@ final class Recorder {
     this.minFree = defaultMinFree,
     this.checkEvery = const Duration(seconds: 5),
     this.free = freeSpace,
-  });
+    String? directory,
+  }) : directory = directory ?? defaultDirectory;
 
-  final String directory;
+  final String defaultDirectory;
+
+  /// Cartella delle prossime registrazioni: quelle già iniziate restano dove
+  /// sono.
+  String directory;
   final String indexFile;
 
   /// Indirizzo locale dello stream di un canale, token compreso.
@@ -158,8 +170,8 @@ final class Recorder {
 
   /// Perché ora non si può registrare (`null` = si può). Se lo spazio non si
   /// riesce a leggere si dice di no: meglio che riempire il disco.
-  Future<String?> spaceProblem() async {
-    final f = await free(directory);
+  Future<String?> spaceProblem([String? folder]) async {
+    final f = await free(folder ?? directory);
     if (f == null) return unknownSpace;
     return f < minFree ? lowSpace : null;
   }
@@ -178,8 +190,11 @@ final class Recorder {
 
   Recording? operator [](String id) => _all[id];
 
+  String _folderOf(Recording r) =>
+      r.file == null ? directory : r.directory ?? defaultDirectory;
+
   File? fileOf(Recording r) =>
-      r.file == null ? null : File('$directory/${r.file}');
+      r.file == null ? null : File('${_folderOf(r)}/${r.file}');
 
   int sizeOf(Recording r) {
     final f = fileOf(r);
@@ -285,23 +300,25 @@ final class Recorder {
   }
 
   Future<void> _check() async {
-    final due = _all.values.any(
-      (r) =>
-          _running.containsKey(r.id) ||
-          (r.state.index < RecordingState.done.index &&
-              !r.start.isAfter(DateTime.now())),
-    );
-    if (!due || _closed) return;
-    final problem = await spaceProblem();
+    if (_closed) return;
+    // Problemi di spazio di ogni cartella che serve adesso.
+    final folders = {
+      for (final r in _all.values)
+        if (_running.containsKey(r.id) ||
+            (r.state.index < RecordingState.done.index &&
+                !r.start.isAfter(DateTime.now())))
+          _folderOf(r),
+    };
+    if (folders.isEmpty) return;
+    final problems = {for (final f in folders) f: await spaceProblem(f)};
     if (_closed) return;
     // Una lettura mancata non ferma chi sta già registrando: un disco pieno
     // davvero dà comunque errore in scrittura.
-    if (problem == lowSpace) {
-      for (final job in _running.values.toList()) {
-        job.r.error = stoppedForSpace;
-        job.fatal = true;
-        job.end();
-      }
+    for (final job in _running.values.toList()) {
+      if (problems[_folderOf(job.r)] != lowSpace) continue;
+      job.r.error = stoppedForSpace;
+      job.fatal = true;
+      job.end();
     }
     for (final r in _all.values.toList()) {
       if (r.autoTitle &&
@@ -326,6 +343,9 @@ final class Recorder {
         _finish(r);
         continue;
       }
+      // Cartella cambiata in questo istante: se ne riparla al prossimo giro.
+      if (!problems.containsKey(_folderOf(r))) continue;
+      final problem = problems[_folderOf(r)];
       if (problem != null) {
         // Si riprova fino all'ora di fine: nel frattempo può liberarsi.
         if (r.error != problem) {
@@ -430,11 +450,16 @@ final class _Job {
     if (_out == null) {
       // Creato subito: due registrazioni che partono insieme non possono
       // prendersi lo stesso nome.
-      r.file ??= createFreeFile(
-        owner.directory,
-        recordingBaseName(r.start, r.channel, r.title),
-        extension,
-      ).uri.pathSegments.last;
+      if (r.file == null) {
+        final folder = owner.directory;
+        r
+          ..file = createFreeFile(
+            folder,
+            recordingBaseName(r.start, r.channel, r.title),
+            extension,
+          ).uri.pathSegments.last
+          ..directory = folder == owner.defaultDirectory ? null : folder;
+      }
       _out = await owner.fileOf(r)!.open(mode: FileMode.writeOnlyAppend);
       owner._save();
     }

@@ -41,10 +41,7 @@ final class AccessTokens {
       final saved = file.readAsStringSync().trim();
       if (saved.isNotEmpty) return AccessTokens(saved);
     }
-    final random = Random.secure();
-    final token = base64Url
-        .encode([for (var i = 0; i < 32; i++) random.nextInt(256)])
-        .replaceAll('=', '');
+    final token = newToken();
     file.parent.createSync(recursive: true);
     file.writeAsStringSync('');
     restrictToOwner(file.path);
@@ -59,21 +56,29 @@ final class AccessTokens {
 
   AccessLevel levelOf(String? token) {
     if (token == null || token.isEmpty) return AccessLevel.none;
-    if (_same(token, admin)) return AccessLevel.admin;
-    if (_same(token, player)) return AccessLevel.player;
+    if (sameToken(token, admin)) return AccessLevel.admin;
+    if (sameToken(token, player)) return AccessLevel.player;
     return AccessLevel.none;
   }
+}
 
-  /// Confronto a tempo costante (sulle impronte, lunghezza compresa).
-  static bool _same(String a, String b) {
-    final x = sha256.convert(utf8.encode(a)).bytes;
-    final y = sha256.convert(utf8.encode(b)).bytes;
-    var diff = 0;
-    for (var i = 0; i < x.length; i++) {
-      diff |= x[i] ^ y[i];
-    }
-    return diff == 0;
+/// Token casuale da 256 bit, valido negli indirizzi.
+String newToken() {
+  final random = Random.secure();
+  return base64Url
+      .encode([for (var i = 0; i < 32; i++) random.nextInt(256)])
+      .replaceAll('=', '');
+}
+
+/// Confronto a tempo costante (sulle impronte, lunghezza compresa).
+bool sameToken(String a, String b) {
+  final x = sha256.convert(utf8.encode(a)).bytes;
+  final y = sha256.convert(utf8.encode(b)).bytes;
+  var diff = 0;
+  for (var i = 0; i < x.length; i++) {
+    diff |= x[i] ^ y[i];
   }
+  return diff == 0;
 }
 
 /// Permessi `600` dove esistono (non su Windows).

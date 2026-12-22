@@ -57,6 +57,10 @@ final class ChannelIndex {
     return ChannelIndex._(out);
   }
 
+  /// Solo i canali che [test] accetta, con gli stessi identificativi.
+  ChannelIndex where(bool Function(ServedChannel c) test) =>
+      ChannelIndex._(channels.where(test).toList());
+
   static final empty = ChannelIndex._(const []);
 
   final List<ServedChannel> channels;

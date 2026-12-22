@@ -20,6 +20,14 @@ dei player, nel portachiavi (e nella copia locale della playlist).
   I file si chiamano `AAAA.mm.GG-HH.mm.SS.mmm-canale-trasmissione` (ora locale d'inizio, millesimi compresi), con il titolo preso dalla guida.
   Lo spazio libero si controlla prima di iniziare e di continuo: sotto la soglia (5 GB) non si comincia, e chi
   registra si ferma tenendo il file. Una registrazione programmata aspetta che si liberi spazio.
+- **Impostazioni generali** dalla pagina web: cartella delle registrazioni, spazio da lasciare libero, backup.
+  Valgono subito, senza riavviare. Le variabili d'ambiente restano il valore di partenza; ciò che si sceglie
+  nella pagina (salvato in `<dati>/settings.json`) ha la precedenza. Le registrazioni già fatte restano nella
+  loro cartella e continuano a comparire.
+- **Utenti** (facoltativi): ognuno ha i suoi indirizzi per playlist e guida, i gruppi da nascondere e la scelta se
+  vedere le registrazioni. Niente password: gli indirizzi li dà chi amministra, e si possono cambiare o togliere
+  uno alla volta. L'indirizzo comune resta e mostra tutto. Non è ancora un controllo parentale: chi conosce
+  l'indirizzo comune vede tutto. Uno stream già aperto finisce quando si chiude il player.
 - **Pagina web** per playlist, guide, registrazioni, stream in corso e backup. **Backup** automatico con rotazione.
 
 Nessuna ricodifica: i byte passano come arrivano.
@@ -77,6 +85,8 @@ cat /var/lib/palinsestra/server-token
 I dati vanno su un disco locale del container, non su NFS/SMB (vedi `docs/DATI_E_BACKUP.md`).
 
 ## Variabili d'ambiente
+Cartella delle registrazioni, spazio libero e backup si possono cambiare anche dalla pagina web, che ha la precedenza.
+
 | Variabile | Predefinito | |
 |---|---|---|
 | `PALINSESTRA_PORT` / `_HOST` | `8750` / `0.0.0.0` | dove ascolta |
@@ -93,7 +103,7 @@ I dati vanno su un disco locale del container, non su NFS/SMB (vedi `docs/DATI_E
 | `PALINSESTRA_DATA_DIR`, `_DB_DIR`, `_CACHE_DIR`, `_DB_JOURNAL` | | vedi `docs/DATI_E_BACKUP.md` |
 
 ## Sicurezza
-- Due token: quello di **amministrazione** (solo nell'intestazione `Authorization: Bearer`) e quello dei
+- Un token per ogni utente, che permette solo di guardare i suoi gruppi. Più due comuni: quello di **amministrazione** (solo nell'intestazione `Authorization: Bearer`) e quello dei
   **player**, ricavato dal primo, che finisce negli indirizzi e permette solo di guardare. Cambiando il
   primo cambiano entrambi.
 - Si accettano solo indirizzi privati (LAN, VPN tipo Tailscale). **Attenzione:** con Docker o un reverse
@@ -115,6 +125,11 @@ Tutte sotto `/v1`, con il token di amministrazione. Errori: `{"error": codice, "
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
 | `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`) |
 | `POST recordings/<id>/stop` · `DELETE recordings/<id>` | ferma tenendo il file · annulla o elimina, file compreso |
+| `GET settings` · `PATCH settings` | impostazioni generali (`recordingsDir`, `minFreeGb`, `backupHours`, `backupKeep`; `null` = valore di partenza) |
+| `GET users` · `POST users` | elenco con gli indirizzi · aggiungi (`name`) |
+| `PATCH users/<id>` · `DELETE users/<id>` | modifica (`name`, `hiddenGroups`, `recordings`) · elimina |
+| `POST users/<id>/token` | cambia i suoi indirizzi |
+| `GET groups` | gruppi che si possono nascondere |
 | `GET backups` · `POST backups` | copie presenti · fanne una adesso |
 
 Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.m3u`, `/epg.xml`,
@@ -131,6 +146,6 @@ file di `PALINSESTRA_SECRETS_FILE`.
 - Il replay (catch-up) non passa ancora dal server.
 - Registrazioni: non si registrano stream cifrati, DASH o HLS con l'audio separato dal video; niente margini
   automatici prima e dopo il programma.
-- Mancano: registrare dalla guida dell'app, sincronizzazione dei preferiti, utenti (vedi `TODO.md`).
+- Mancano: registrare dalla guida dell'app, sincronizzazione dei preferiti e delle preferenze dell'app (vedi `TODO.md`).
 
 Verifica: `tools/check.sh server`.

@@ -20,8 +20,10 @@ final class BackupJob {
 
   final Backend backend;
   final String directory;
-  final Duration every;
-  final int keep;
+
+  /// Modificabili dalle impostazioni ([Duration.zero] = mai).
+  Duration every;
+  int keep;
   final void Function(String message) log;
   final DateTime Function() _now;
   Timer? _timer;
@@ -32,7 +34,6 @@ final class BackupJob {
   /// Controlla ogni ora se è il momento: così un riavvio al giorno non fa
   /// saltare né ripetere i backup.
   void start() {
-    if (every == Duration.zero) return;
     unawaited(_ifDue());
     _timer = Timer.periodic(const Duration(hours: 1), (_) => _ifDue());
   }
@@ -40,6 +41,7 @@ final class BackupJob {
   void stop() => _timer?.cancel();
 
   Future<void> _ifDue() async {
+    if (every == Duration.zero) return;
     try {
       final last = existing().lastOrNull;
       if (last != null) {

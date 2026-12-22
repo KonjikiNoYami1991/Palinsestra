@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'config.dart';
+import 'json_file.dart';
+
+/// Impostazioni generali del server, regolabili dalla pagina web.
+///
+/// Si salvano solo i valori scelti lì: gli altri vengono dalle variabili
+/// d'ambiente ([ServerConfig]), che restano il valore di partenza.
+final class ServerSettings {
+  ServerSettings._(this._config, this._file, this._saved);
+
+  factory ServerSettings.load(
+    ServerConfig config,
+    File file,
+    void Function(String message) log,
+  ) {
+    final saved = <String, Object>{};
+    if (readJsonFile(file, log) case final Map<String, Object?> data) {
+      for (final MapEntry(:key, :value) in data.entries) {
+        // Un valore non più valido vale come "non scelto".
+        if (value != null && _problem(key, value) == null) saved[key] = value;
+      }
+    }
+    return ServerSettings._(config, file, saved);
+  }
+
+  final ServerConfig _config;
+  final File _file;
+  final Map<String, Object> _saved;
+
+  static const _limits = {
+    'minFreeGb': (1, 100000),
+    'backupHours': (0, 24 * 90),
+    'backupKeep': (1, 365),
+  };
+
+  String get recordingsDir =>
+      _saved['recordingsDir'] as String? ?? _config.recordingsDir;
+  int get minFreeGb => _saved['minFreeGb'] as int? ?? _config.minFreeGb;
+
+  /// Zero = mai.
+  int get backupHours =>
+      _saved['backupHours'] as int? ?? _config.backupEvery.inHours;
+  int get backupKeep => _saved['backupKeep'] as int? ?? _config.backupKeep;
+
+  static String? _problem(String key, Object value) {
+    if (key == 'recordingsDir') {
+      return value is String && Directory(value).isAbsolute
+          ? null
+          : 'La cartella va scritta per intero, per esempio /data/recordings';
+    }
+    final limits = _limits[key];
+    if (limits == null) return '$key: impostazione sconosciuta';
+    final (min, max) = limits;
+    return value is int && value >= min && value <= max
+        ? null
+        : '$key: serve un numero intero tra $min e $max';
+  }
+
+  /// Applica [changes] tutte insieme o nessuna; `null` torna al valore di
+  /// partenza. Lancia [FormatException] con un messaggio da mostrare.
+  void update(Map<String, Object?> changes) {
+    final next = {..._saved};
+    for (final MapEntry(:key, :value) in changes.entries) {
+      if (!_defaults.containsKey(key)) {
+        throw FormatException('$key: impostazione sconosciuta');
+      }
+      if (value != null) {
+        if (_problem(key, value) case final problem?) {
+          throw FormatException(problem);
+        }
+      }
+      value == null ? next.remove(key) : next[key] = value;
+    }
+    if (next['recordingsDir'] case final String dir
+        when dir != _saved['recordingsDir']) {
+      _checkWritable(dir);
+    }
+    writeJsonFile(_file, next);
+    _saved
+      ..clear()
+      ..addAll(next);
+  }
+
+  static void _checkWritable(String dir) {
+    try {
+      Directory(dir).createSync(recursive: true);
+      File('$dir${Platform.pathSeparator}.palinsestra-write-test')
+        ..writeAsStringSync('ok', flush: true)
+        ..deleteSync();
+    } on FileSystemException {
+      throw const FormatException(
+        'Il server non riesce a scrivere in quella cartella: controlla che '
+        'esista e i permessi (con Docker va prima collegata al container)',
+      );
+    }
+  }
+
+  Map<String, Object> get _defaults => {
+    'recordingsDir': _config.recordingsDir,
+    'minFreeGb': _config.minFreeGb,
+    'backupHours': _config.backupEvery.inHours,
+    'backupKeep': _config.backupKeep,
+  };
+
+  Map<String, Object?> toJson() => {
+    'recordingsDir': recordingsDir,
+    'minFreeGb': minFreeGb,
+    'backupHours': backupHours,
+    'backupKeep': backupKeep,
+    'defaults': _defaults,
+  };
+}
