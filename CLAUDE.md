@@ -29,7 +29,8 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
 - `packages/storage_core/`: cartella dati (variabili `PALINSESTRA_*_DIR`), apertura SQLite, backup. Gli archivi
   si aprono **sempre** con `openDatabase`, mai con `sqlite3.open` diretto.
 - `app/`: Flutter (media_kit/libmpv). Da fare.
-- `server/`: server facoltativo (Dart, Docker/LXC) che riusa i pacchetti. Da fare.
+- `server/`: server facoltativo (Dart, Docker/LXC) che riusa i pacchetti: API, playlist/guida unificate,
+  inoltro degli stream. Dettagli in `server/README.md`; verifica con `tools/check.sh server`.
 - `sidecar/wltv_resolver/`: Python, risolve `plugin://plugin.video.wltvhelper/...` (le playlist
   WorldLiveTV non hanno URL diretti). Processo separato.
 - `third_party/`: dipendenze native incluse (SQLite, mimalloc, libmpv); controllo con `tools/deps.sh`.

@@ -19,6 +19,9 @@ registrazioni e un server facoltativo per l'homelab.
 
 ## ✅ Già pronto
 
+- **[Palinsestra Server](server/README.md)** (facoltativo) per Docker o LXC: una playlist e una guida per tutti i
+  player di casa, una sola connessione per canale, passaggio automatico alle varianti dello stesso canale,
+  pagina web di amministrazione e backup automatici
 - **Playlist da file e link**, con credenziali nel portachiavi, aggiornamento automatico e originali **mai modificati**
 - **Albero dei canali** con varianti, ordine della playlist rispettato, preferiti e ordine personalizzato;
   a richiesta, vista in ordine alfabetico (con i numeri in ordine naturale) o per numero di canale
@@ -118,9 +121,8 @@ registrazioni e un server facoltativo per l'homelab.
 - Pannello dettagliato con la **salute del flusso registrato** e i tasti ▶ ⏸ ⏹
 
 **🖥️ Palinsestra Server (facoltativo)**
-- Per Proxmox (LXC/VM) o NAS con Docker: libreria condivisa, proxy degli stream, registrazioni 24/7
-- Sincronizzazione di preferiti, ordini e impostazioni tra tutti i dispositivi
-- Playlist e guida "pulite" utilizzabili anche da altri player
+- Prima versione pronta ([guida](server/README.md)): vedi "Già pronto"
+- In arrivo: registrazioni 24/7, collegamento dall'app, sincronizzazione di preferiti, ordini e impostazioni
 
 **🧩 Compatibilità WorldLiveTV / Kodi**: link `plugin://` risolti da un componente separato.
 
@@ -142,7 +144,8 @@ registrazioni e un server facoltativo per l'homelab.
 | `app/` | Applicazione Flutter (interfaccia e player tramite media_kit/libmpv) |
 | `packages/m3u_core/` | Parser/serializer M3U senza perdite (UTF-8, Latin-1, UTF-16) ✅ |
 | `packages/epg_core/` | Lettura in streaming XMLTV (xml / xml.gz) e indicizzazione |
-| `server/` | Server facoltativo per homelab |
+| `packages/backend_core/` | Archivi e aggiornamenti in sottofondo, condivisi tra app e server |
+| `server/` | [Server facoltativo](server/README.md) per homelab |
 | `sidecar/wltv_resolver/` | Risolutore dei link `plugin://` di WorldLiveTV |
 | `tools/` | `bootstrap.sh` (installa Dart) e `check.sh` (formato, analisi e test) |
 | `docs/` | [Architettura](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [analisi di altri player](docs/ANALISI_PLAYER.md), [master per nuove sessioni](docs/MASTER.md) |

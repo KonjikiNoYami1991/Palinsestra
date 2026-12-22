@@ -31,6 +31,7 @@ services:
     profiles: [wltv]
     build: ../sidecar/wltv_resolver
     image: palinsestra-wltv
+    init: true
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
       PALINSESTRA_WLTV_TOKEN: ${PALINSESTRA_WLTV_TOKEN:-}

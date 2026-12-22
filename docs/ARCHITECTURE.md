@@ -15,8 +15,9 @@
 
 ## Server (facoltativo)
 
-`server/` (Dart, headless) riusa `m3u_core`, `library_core` ed `epg_core`: libreria centralizzata, proxy degli stream,
-registrazioni 24/7, sincronizzazione tra dispositivi, sidecar WorldLiveTV. Gira su Proxmox (LXC/VM)
+`server/` (Dart, headless) usa `backend_core`, lo stesso dell'app: libreria centralizzata, playlist e guida
+unificate, inoltro degli stream (una connessione per canale), sidecar WorldLiveTV. In seguito: registrazioni
+24/7 e sincronizzazione tra dispositivi. Gira su Proxmox (LXC/VM)
 o NAS con Docker. I client funzionano anche senza server.
 
 ## Principi

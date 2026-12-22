@@ -40,7 +40,10 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   L'app lo avvia al primo canale `plugin://` (`WltvSidecar` in `library_core`, serve Python 3 con
   `requests`). Mancano l'impostazione dei percorsi e la distribuzione nei pacchetti. Vedi
   `sidecar/wltv_resolver/README.md`.
-- ⏳ `server/`: cartella vuota.
+- ✅ `packages/backend_core`: archivi e pianificatori in un isolate, senza Flutter, usati da app e server.
+- ✅ `server/`: prima versione (playlist e guida unificate, stream condivisi con failover sicuro, WorldLiveTV
+  tramite sidecar, pagina di amministrazione, backup, Docker/LXC), 22 test. Mancano registrazioni,
+  sincronizzazione e il collegamento dall'app. Vedi `server/README.md`.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
 | Tema | Decisione | Perché |
@@ -100,7 +103,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
    salvate sono copie della figlia nell'archivio locale, quindi contengono gli indirizzi come la figlia stessa
    (non sono la "Cronologia" degli aggiornamenti, che resta senza credenziali). Prove a mano su Windows/macOS/Linux (e TV col telecomando) di gestore, importazione, doppioni, guida,
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
-2. Poi: editor, registrazioni, Android TV, server (immagine Docker), sidecar WorldLiveTV (vedi `TODO.md`).
+2. Poi: collegamento dell'app al server, registrazioni, Android TV (vedi `TODO.md`).
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |

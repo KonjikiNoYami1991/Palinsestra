@@ -568,7 +568,7 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
       controllo in CI
 - [ ] Windows: provare su un PC vero che il video parta senza `d3dcompiler_47.dll` nel pacchetto
 - [x] Portachiavi del sistema dietro `CredentialVault` (`KeychainVault`; pulizia delle voci di sorgenti rimosse)
-- [x] Archivi in un isolate separato (`app/lib/src/backend.dart`): archivi, caricamento playlist, pianificatori,
+- [x] Archivi in un isolate separato (`packages/backend_core`, condiviso col server): archivi, caricamento playlist, pianificatori,
       costruzione dell'albero e sincronizzazione delle guide `url-tvg` girano lì; l'interfaccia riceve copie
       (`LibraryUpdate`) e chiede "in onda/successivo" in blocco, con cache fino alla fine del programma.
       Il portachiavi resta nell'isolate principale (plugin di sistema) e l'isolate lo usa via messaggi
@@ -646,24 +646,28 @@ Componente **facoltativo** e senza interfaccia grafica: le app funzionano anche 
 condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con Docker.
 
 **Installazione e gestione**
-- [ ] Immagine Docker (x64 e ARM64) + guida per container LXC su Proxmox; pacchetto per NAS con Docker
+- [~] Immagine Docker + guida per container LXC su Proxmox (`server/README.md`). Da provare: compilazione
+      completa dell'immagine con rete libera, ARM64, LXC reale; pacchetto per NAS
 - [x] Percorsi dei dati configurabili (`PALINSESTRA_DATA_DIR`/`_DB_DIR`/`_CACHE_DIR`) per volumi e bind mount,
       journal SQLite sicuro su NFS/SMB e backup a caldo (`storage_core`, vedi `docs/DATI_E_BACKUP.md`)
-- [ ] Immagine: `PALINSESTRA_DATA_DIR=/data`, utente non root con PUID/PGID, esempio `docker-compose.yml` con bind mount
-- [ ] Comando e pianificazione del backup a caldo (`store.backup`) con rotazione delle copie
-- [ ] Interfaccia web di amministrazione (responsive): sorgenti, EPG, editor, registrazioni, utenti, stato
+- [x] Immagine: `PALINSESTRA_DATA_DIR=/data`, utente non root con PUID/PGID, esempio `docker-compose.yml` con bind mount
+- [x] Backup a caldo a richiesta (pagina e API) e pianificato, con rotazione delle copie
+- [~] Interfaccia web di amministrazione (responsive): fatti sorgenti, EPG, stato e backup; mancano editor,
+      scelta di gruppi e canali, registrazioni, utenti
 - [ ] Aggiornamenti semplici, backup/ripristino della configurazione, log consultabili
-- [ ] Linguaggio: Dart, per **riusare** `m3u_core` ed `epg_core` (stesso codice di client e server)
+- [x] Linguaggio: Dart, per **riusare** i pacchetti (`backend_core`: stesso codice di client e server)
 
 **Libreria centralizzata**
-- [ ] Sorgenti (file e link), credenziali (custodite **solo** sul server), EPG scaricata e indicizzata una volta sola
-- [ ] Cache loghi condivisa; albero canali, varianti, ordini e abbinamenti EPG calcolati sul server
-- [ ] Sidecar WorldLiveTV sul server: i link `plugin://` funzionano anche su TV e telefoni senza Python
+- [x] Sorgenti (file e link), credenziali (custodite **solo** sul server), EPG scaricata e indicizzata una volta sola
+- [~] Albero canali, varianti, ordini e abbinamenti EPG calcolati sul server (fatto); manca la cache dei loghi
+- [x] Sidecar WorldLiveTV sul server (container a parte): i link `plugin://` funzionano anche su TV e telefoni senza Python
 
 **Uscite verso qualsiasi client**
-- [ ] Playlist M3U "pulita" e XMLTV unificata generate dal server (anche per Kodi, VLC e altri player)
-- [ ] **Proxy/relay degli stream**: una sola connessione verso la sorgente condivisa tra più client
-      (rispetta i limiti di connessione), failover sicuro lato server, remux senza ricodifica
+- [x] Playlist M3U "pulita" e XMLTV unificata generate dal server (anche per Kodi, VLC e altri player)
+- [x] **Proxy/relay degli stream**: una sola connessione verso la sorgente condivisa tra più client
+      (MPEG-TS e HLS), failover sicuro lato server, senza ricodifica
+- [ ] Proxy: DASH, replay (catch-up), udp/rtp/rtsp, limite di connessioni per sorgente
+- [ ] App: aggiungere un server Palinsestra (indirizzo e token) come libreria
 - [ ] Transcodifica opzionale con accelerazione hardware (es. VA-API sulla iGPU del mini PC) per client lenti
       o connessioni remote
 - [ ] Emulazione di sintonizzatore HDHomeRun per usare i canali in Plex/Jellyfin/Emby (da valutare)
@@ -680,7 +684,7 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 
 **Rete e sicurezza**
 - [ ] Rilevamento automatico in LAN (mDNS/Zeroconf) e abbinamento con codice o QR
-- [ ] Autenticazione con token, HTTPS, accesso solo LAN di default
+- [~] Autenticazione con token (amministrazione e player) e accesso solo LAN di default (fatti); HTTPS diretto
 - [ ] Accesso da fuori casa consigliato tramite VPN (WireGuard/Tailscale), **non** esponendo il server su Internet
 - [ ] Limiti per client (banda, stream simultanei), registro degli accessi
 

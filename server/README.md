@@ -1,0 +1,123 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+# Palinsestra Server
+
+Componente **facoltativo** per l'homelab: tiene playlist e guida in un posto solo e le dà a tutti i
+dispositivi di casa, anche a Kodi, VLC e altri player. L'app funziona anche senza (e per ora non si
+collega ancora al server: usa la playlist unificata come una sorgente qualsiasi).
+
+## Cosa fa
+- **Una playlist e una guida per tutti**: un canale per voce (le varianti le gestisce il server), indirizzi
+  e credenziali originali mai visibili ai player.
+- **Una connessione per canale**: se tre TV guardano lo stesso canale, la sorgente ne vede una.
+  Per HLS ogni segmento si scarica una volta sola.
+- **Failover sicuro**: se una variante cade si passa a un'altra dello **stesso** canale, senza chiudere il
+  player. Mai a un canale solo simile.
+- **WorldLiveTV**: i link `plugin://` funzionano su ogni dispositivo, tramite il sidecar.
+- **Pagina web** per playlist, guide, stream in corso e backup. **Backup** automatico con rotazione.
+
+Nessuna ricodifica: i byte passano come arrivano.
+
+## Docker (NAS, VM)
+```sh
+cd server
+cp .env.example .env              # controlla PUID e PGID (comando: id)
+mkdir -p data secrets data-wltv   # create da te, non da root
+docker compose up -d --build
+cat data/server-token             # token di amministrazione
+```
+Poi apri `http://indirizzo-del-server:8750`, entra col token e aggiungi le playlist.
+I canali WorldLiveTV richiedono le due righe in fondo a `.env` e
+`docker compose --profile wltv up -d --build`.
+
+Per aggiornare: `git pull` e di nuovo `docker compose up -d --build`.
+
+## LXC su Proxmox (senza Docker)
+In un container Debian 13 non privilegiato, da root:
+```sh
+apt install -y git curl unzip clang lld llvm
+git clone <indirizzo del repository> /opt/src/palinsestra && cd /opt/src/palinsestra
+tools/bootstrap.sh
+cd server && dart pub get && dart build cli -o /tmp/out
+rm -rf /opt/palinsestra && mv /tmp/out/bundle /opt/palinsestra
+useradd --system --home /var/lib/palinsestra palinsestra
+```
+`/etc/systemd/system/palinsestra.service`:
+```ini
+[Unit]
+Description=Palinsestra Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=palinsestra
+StateDirectory=palinsestra
+Environment=PALINSESTRA_DATA_DIR=/var/lib/palinsestra
+Environment=PALINSESTRA_SECRETS_FILE=/var/lib/palinsestra/secrets/credentials.json
+ExecStart=/opt/palinsestra/bin/palinsestra_server
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+```
+```sh
+systemctl enable --now palinsestra
+cat /var/lib/palinsestra/server-token
+```
+I dati vanno su un disco locale del container, non su NFS/SMB (vedi `docs/DATI_E_BACKUP.md`).
+
+## Variabili d'ambiente
+| Variabile | Predefinito | |
+|---|---|---|
+| `PALINSESTRA_PORT` / `_HOST` | `8750` / `0.0.0.0` | dove ascolta |
+| `PALINSESTRA_TOKEN` | generato in `<dati>/server-token` | token di amministrazione, almeno 16 caratteri |
+| `PALINSESTRA_PUBLIC_URL` | indirizzo usato dal client | da scrivere nelle playlist, dietro un reverse proxy |
+| `PALINSESTRA_ALLOW_REMOTE` | no | `1` = accetta anche indirizzi non privati |
+| `PALINSESTRA_SECRETS_FILE` | nessuno | file JSON delle credenziali; se è scrivibile lo aggiorna il server |
+| `PALINSESTRA_PLAYLIST_DIR` | `<dati>/playlists` | unica cartella da cui aggiungere playlist da file |
+| `PALINSESTRA_BACKUP_DIR` | `<dati>/backups` | |
+| `PALINSESTRA_BACKUP_HOURS` / `_KEEP` | `24` / `7` | ogni quanto (`0` = mai) e quante copie tenere |
+| `PALINSESTRA_WLTV_URL` / `_TOKEN` | nessuno | sidecar WorldLiveTV già avviato |
+| `PALINSESTRA_DATA_DIR`, `_DB_DIR`, `_CACHE_DIR`, `_DB_JOURNAL` | | vedi `docs/DATI_E_BACKUP.md` |
+
+## Sicurezza
+- Due token: quello di **amministrazione** (solo nell'intestazione `Authorization: Bearer`) e quello dei
+  **player**, ricavato dal primo, che finisce negli indirizzi e permette solo di guardare. Cambiando il
+  primo cambiano entrambi.
+- Si accettano solo indirizzi privati (LAN, VPN tipo Tailscale). **Attenzione:** con Docker o un reverse
+  proxy il server può vedere l'indirizzo di questi al posto di quello vero, e il filtro non basta: non
+  aprire la porta sul router.
+- Il server parla HTTP: per usarlo da fuori, VPN (WireGuard, Tailscale) o un reverse proxy con HTTPS.
+
+## API
+Tutte sotto `/v1`, con il token di amministrazione. Errori: `{"error": codice, "message": testo}`.
+
+| Richiesta | |
+|---|---|
+| `GET status` | stato, indirizzi per i player, stream in corso |
+| `GET channels` | canali con gruppo, logo, in onda e successivo |
+| `GET channels/<id>/guide?from=&to=` | programmi (date ISO 8601; predefinito: le prossime 24 ore) |
+| `GET sources` · `POST sources` | elenco · aggiungi (`location`, e volendo `name`, `id`, `refreshHours`, `userAgent`) |
+| `PATCH sources/<id>` · `DELETE sources/<id>` | modifica (anche `enabled`, `priority`) · elimina |
+| `POST refresh[?source=<id>]` | aggiorna subito |
+| `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
+| `GET backups` · `POST backups` | copie presenti · fanne una adesso |
+
+Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.m3u`, `/epg.xml`,
+`/epg.xml.gz`, `/stream/<id>`.
+
+## Ripristino di un backup
+A server fermo: copia il file `library-….db` scelto al posto di `<dati>/db/library.db`, togli gli eventuali
+`library.db-wal` e `library.db-shm` accanto, riavvia. Le credenziali non sono nel backup: stanno nel
+file di `PALINSESTRA_SECRETS_FILE`.
+
+## Limiti attuali
+- DASH: rinvio all'indirizzo originale (che quindi il player vede), e solo se non servono intestazioni proprie.
+- udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. DRM: non supportato.
+- Il replay (catch-up) non passa ancora dal server.
+- Mancano: collegamento dall'app, registrazioni, sincronizzazione dei preferiti, utenti (vedi `TODO.md`).
+
+Verifica: `tools/check.sh server`.

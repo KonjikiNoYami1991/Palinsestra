@@ -19,24 +19,10 @@ La cache si può escludere dal backup: si ricrea da sola. Unica conseguenza: dop
 sorgente irraggiungibile non ha più la sua "ultima copia valida" finché non risponde di nuovo.
 
 ## Docker: bind mount consigliato
-Esempio indicativo: il server e la sua immagine non esistono ancora.
+Il file pronto è [`server/docker-compose.yml`](../server/docker-compose.yml): i dati stanno in `./data`, le
+credenziali in `./secrets`. Istruzioni in [`server/README.md`](../server/README.md).
 
-```yaml
-# docker-compose.yml, nella cartella del progetto (es. /srv/palinsestra)
-services:
-  palinsestra:
-    image: palinsestra-server   # da fare
-    environment:
-      PALINSESTRA_DATA_DIR: /data
-    volumes:
-      - ./data:/data                 # DB, impostazioni: da salvare
-      - ./cache:/data/cache          # facoltativo: fuori dal backup
-      - /mnt/nas/registrazioni:/recordings   # registrazioni sul NAS
-    restart: unless-stopped
-```
-
-Con `./data:/data` tutto finisce in `/srv/palinsestra/data` sull'host: per il backup
-basta la cartella `/srv/palinsestra`. Se il container gira con un utente non root,
+Con `./data:/data` tutto finisce accanto al file compose: per il backup basta quella cartella. Se il container gira con un utente non root,
 la cartella dell'host deve appartenere a quell'utente (`chown`); in caso contrario
 `DataDir.ensure()` dà un errore che lo spiega.
 
@@ -59,8 +45,9 @@ registrazioni e copie di backup sul NAS.
 
 ## Credenziali sul server
 
-Le credenziali **non** stanno in `library.db` né nella cartella dei dati: il server le legge da
-un file JSON in sola lettura indicato da `PALINSESTRA_SECRETS_FILE`:
+Le credenziali **non** stanno in `library.db` né nei backup: il server le legge da un file JSON indicato da
+`PALINSESTRA_SECRETS_FILE`. Se il file è scrivibile lo aggiorna da solo quando aggiungi una playlist (con
+permessi `600`); se è in sola lettura, come un secret di Docker, si modifica a mano:
 
 ```json
 { "id-sorgente": { "username": "…", "password": "…" } }
@@ -85,7 +72,7 @@ copi nei backup "normali" (o cifra quel backup) e, se puoi, su un disco cifrato.
 - **A caldo, coerente:** `store.backup(destinazione)` (`LibraryStore`, `EpgStore`) usa
   `VACUUM INTO` di SQLite e produce un solo file compatto, senza `-wal`/`-shm`, mentre il
   programma è in funzione ([documentazione](https://www.sqlite.org/lang_vacuum.html#vacuuminto)).
-  Da esporre nel server come comando/pianificazione (vedi `TODO.md`, server).
+  Il server lo fa da solo ogni giorno per `library.db`, tenendo le ultime 7 copie (`server/README.md`).
 - **A freddo:** a container fermo, copia la cartella `data/`. A container acceso non copiare
   solo i `.db`: senza i file `-wal`/`-shm` la copia può essere incompleta.
 - `epg.db` si può sempre ricreare riscaricando la guida; `library.db` contiene invece le
