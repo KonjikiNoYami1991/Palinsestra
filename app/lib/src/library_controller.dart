@@ -3,12 +3,11 @@
 
 import 'dart:async';
 
+import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
-import 'backend.dart';
-import 'epg_coverage.dart';
 import 'health_run.dart';
 import 'guide_data.dart';
 import 'keychain_vault.dart';

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test/test.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
-import 'package:palinsestra/src/epg_coverage.dart';
+import 'package:backend_core/backend_core.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 19, 12);

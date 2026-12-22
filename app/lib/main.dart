@@ -6,13 +6,13 @@ import 'dart:io';
 
 import 'dart:ui' show AppExitResponse, AppExitType;
 
+import 'package:backend_core/backend_core.dart';
 import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:storage_core/storage_core.dart' show DataDir;
 
-import 'src/backend.dart';
 import 'src/keychain_vault.dart';
 import 'src/library_controller.dart';
 import 'src/media_kit_engine.dart';
@@ -20,7 +20,6 @@ import 'src/multiview.dart';
 import 'src/parental.dart';
 import 'src/playback.dart';
 import 'src/reminders.dart';
-import 'src/services.dart';
 import 'src/settings.dart';
 import 'src/tracks.dart';
 import 'src/ui/app.dart';

@@ -6,7 +6,6 @@ import 'dart:isolate';
 import 'dart:io';
 
 import 'package:epg_core/epg_core.dart';
-import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 
@@ -124,14 +123,22 @@ typedef NowNextKey = ({String tvgId, Duration shift});
 /// sistema vivono nell'isolate principale): l'isolate di lavoro lo usa con
 /// messaggi.
 final class Backend {
-  Backend._(this._port, this._toWorker, this._isolate, this.credentials) {
+  Backend._(
+    this._port,
+    this._toWorker,
+    this._isolate,
+    this.credentials,
+    this._log,
+  ) {
     _port.handler = _onMessage;
   }
 
-  /// Avvia l'isolate di lavoro e vi crea i servizi con [open].
+  /// Avvia l'isolate di lavoro e vi crea i servizi con [open]. Gli errori
+  /// non legati a una chiamata finiscono in [log].
   static Future<Backend> spawn(
     ServicesFactory open, {
     required CredentialVault credentials,
+    void Function(String message) log = _logToStderr,
   }) async {
     final port = RawReceivePort(null, 'palinsestra-backend');
     final toWorker = Completer<SendPort>();
@@ -164,7 +171,7 @@ final class Backend {
       port.close();
       rethrow;
     }
-    final backend = Backend._(port, worker, isolate, credentials);
+    final backend = Backend._(port, worker, isolate, credentials, log);
     await backend._ready.future;
     return backend;
   }
@@ -172,6 +179,9 @@ final class Backend {
   final RawReceivePort _port;
   final SendPort _toWorker;
   final Isolate _isolate;
+  final void Function(String message) _log;
+
+  static void _logToStderr(String message) => stderr.writeln(message);
 
   /// Portachiavi vero (isolate principale).
   final CredentialVault credentials;
@@ -754,7 +764,7 @@ final class Backend {
     try {
       await _call((w) => w.close()).timeout(const Duration(seconds: 10));
     } on Object catch (e) {
-      debugPrint('Chiusura degli archivi non riuscita: $e');
+      _log('Chiusura degli archivi non riuscita: $e');
     }
     _closed = true;
     _isolate.kill(priority: Isolate.immediate);
@@ -814,10 +824,10 @@ final class Backend {
         unawaited(_answerVault(r));
       case [final String error, final String? stack]:
         // Errore non gestito nell'isolate di lavoro (non fatale).
-        debugPrint('Errore negli archivi: $error\n${stack ?? ''}');
+        _log('Errore negli archivi: $error\n${stack ?? ''}');
       case null:
         // L'isolate è terminato.
-        if (!_closed) debugPrint('Isolate degli archivi terminato');
+        if (!_closed) _log('Isolate degli archivi terminato');
         if (!_ready.isCompleted) {
           _ready.completeError(StateError('Isolate degli archivi terminato'));
         }

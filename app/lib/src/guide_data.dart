@@ -3,10 +3,9 @@
 
 import 'dart:async';
 
+import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
-
-import 'backend.dart';
 
 /// Programmi per la guida a griglia, letti dall'isolate degli archivi a
 /// blocchi di [blockSize] (allineati all'epoca Unix, quindi uguali in ogni

@@ -12,6 +12,8 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
+  backend_core:
+    path: ../packages/backend_core
   epg_core:
     path: ../packages/epg_core
   library_core:

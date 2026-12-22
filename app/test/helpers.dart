@@ -5,12 +5,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
-import 'package:palinsestra/src/backend.dart';
 import 'package:palinsestra/src/playback.dart';
-import 'package:palinsestra/src/services.dart';
 import 'package:palinsestra/src/stream_stats.dart';
 import 'package:palinsestra/src/tracks.dart';
 import 'package:palinsestra/src/window.dart';

@@ -25,6 +25,7 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
   modifiche chirurgiche (cambia solo il token toccato); attributi/direttive sconosciuti mai persi.
 - `packages/epg_core/`: XMLTV in streaming (xml/xml.gz) + SQLite.
 - `packages/library_core/`: libreria canali (sorgenti, albero, varianti, ordine, failover sicuro) + archivio SQLite.
+- `packages/backend_core/`: servizi e archivi in un isolate (`Backend`), senza Flutter: condiviso tra app e server.
 - `packages/storage_core/`: cartella dati (variabili `PALINSESTRA_*_DIR`), apertura SQLite, backup. Gli archivi
   si aprono **sempre** con `openDatabase`, mai con `sqlite3.open` diretto.
 - `app/`: Flutter (media_kit/libmpv). Da fare.

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:backend_core/backend_core.dart';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../backend.dart';
 import '../library_controller.dart';
 import 'editor_tools.dart';
 import 'family_view.dart';
