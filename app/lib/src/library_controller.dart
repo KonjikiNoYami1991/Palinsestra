@@ -332,6 +332,7 @@ class LibraryController extends ChangeNotifier {
     required String name,
     required String location,
     bool choose = false,
+    Duration refreshInterval = const Duration(hours: 12),
   }) async {
     // Link di condivisione (Drive, Dropbox, OneDrive): scaricamento diretto.
     final text = directDownloadUrl(location.trim());
@@ -352,7 +353,7 @@ class LibraryController extends ChangeNotifier {
         kind: isUrl ? SourceKind.url : SourceKind.file,
         location: saved,
         priority: sources.length,
-        refreshInterval: isUrl ? const Duration(hours: 12) : null,
+        refreshInterval: isUrl ? refreshInterval : null,
       ),
     );
     if (choose) {
@@ -361,6 +362,23 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
     await refreshNow(sourceId: id);
     return id;
+  }
+
+  /// Collega un server Palinsestra: la sua playlist unificata diventa una
+  /// sorgente (la guida arriva con lei). Lancia [ServerLinkException] senza
+  /// aggiungere nulla se il server non risponde o il token è sbagliato.
+  Future<String> addServer({
+    required String name,
+    required String address,
+    required String token,
+  }) async {
+    final link = await ServerLink.connect(address, token);
+    return addSource(
+      name: name.trim().isEmpty ? 'Palinsestra Server' : name,
+      location: link.playlistUrl,
+      // È in casa e costa poco: le modifiche fatte sul server arrivano presto.
+      refreshInterval: const Duration(hours: 1),
+    );
   }
 
   // ------------------------------------- importazione parziale e doppioni

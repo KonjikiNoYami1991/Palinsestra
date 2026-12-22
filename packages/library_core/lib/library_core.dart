@@ -29,6 +29,7 @@ export 'src/rules.dart';
 export 'src/scheduler.dart';
 export 'src/source.dart';
 export 'src/search.dart';
+export 'src/server_link.dart';
 export 'src/share_links.dart';
 export 'src/sort.dart';
 export 'src/source_rules.dart';

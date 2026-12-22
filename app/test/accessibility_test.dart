@@ -240,6 +240,17 @@ void main() {
       await tester.pump();
       expect(find.textContaining('Link di condivisione'), findsOneWidget);
       expect(find.textContaining('dl=1'), findsOneWidget);
+      await tester.tap(find.text('Collega un server Palinsestra'));
+      await wait(tester, 5);
+      // Indirizzo sbagliato: errore scritto, finestra ancora aperta.
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Indirizzo del server'),
+        'ftp://nas',
+      );
+      await tester.tap(find.text('Collega'));
+      await wait(tester, 5);
+      expect(find.text('Indirizzo del server non valido'), findsOneWidget);
+      await checkAccessible(tester, 'collega un server');
       await tester.tap(find.text('Annulla'));
       await wait(tester, 5);
 

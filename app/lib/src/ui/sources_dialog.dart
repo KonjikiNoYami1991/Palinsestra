@@ -18,6 +18,134 @@ Future<void> showAddSourceDialog(
   builder: (_) => _AddSourceDialog(library: library),
 );
 
+/// Finestra per collegare un server Palinsestra (indirizzo e token).
+Future<void> showAddServerDialog(
+  BuildContext context,
+  LibraryController library,
+) => showDialog<void>(
+  context: context,
+  builder: (_) => _AddServerDialog(library: library),
+);
+
+class _AddServerDialog extends StatefulWidget {
+  const _AddServerDialog({required this.library});
+
+  final LibraryController library;
+
+  @override
+  State<_AddServerDialog> createState() => _AddServerDialogState();
+}
+
+class _AddServerDialogState extends State<_AddServerDialog> {
+  final _name = TextEditingController();
+  final _address = TextEditingController();
+  final _token = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _address.dispose();
+    _token.dispose();
+    super.dispose();
+  }
+
+  Future<void> _connect() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String? error;
+    try {
+      await widget.library.addServer(
+        name: _name.text,
+        address: _address.text,
+        token: _token.text,
+      );
+    } on ServerLinkException catch (e) {
+      error = e.message;
+    } on Object {
+      error = 'Collegamento non riuscito';
+    }
+    if (!mounted) return;
+    if (error == null) return Navigator.of(context).pop();
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('Collega un server Palinsestra'),
+      scrollable: true,
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            TextField(
+              controller: _address,
+              autofocus: true,
+              autocorrect: false,
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Indirizzo del server',
+                helperText: 'Per esempio 192.168.1.10',
+              ),
+            ),
+            TextField(
+              controller: _token,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(labelText: 'Token'),
+              onSubmitted: (_) => _connect(),
+            ),
+            TextField(
+              controller: _name,
+              decoration: const InputDecoration(
+                labelText: 'Nome (facoltativo)',
+              ),
+              onSubmitted: (_) => _connect(),
+            ),
+            if (_error case final error?)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  error,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+            Text(
+              'Canali e guida arrivano dal server. Se usi il token di '
+              'amministrazione, qui resta solo quello per guardare.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Annulla'),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _connect,
+          child: Text(_busy ? 'Collegamento…' : 'Collega'),
+        ),
+      ],
+    );
+  }
+}
+
 class _AddSourceDialog extends StatefulWidget {
   const _AddSourceDialog({required this.library});
 
@@ -117,6 +245,17 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
             'Utente, password e token nel link vanno nel portachiavi del '
             'sistema: con la playlist resta solo l\'indirizzo senza segreti.',
             style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: _busy
+                ? null
+                : () {
+                    final navigator = Navigator.of(context)..pop();
+                    showAddServerDialog(navigator.context, widget.library);
+                  },
+            icon: const Icon(Icons.dns_outlined),
+            label: const Text('Collega un server Palinsestra'),
           ),
         ],
       ),

@@ -130,6 +130,8 @@ ServicesFactory servicesIn(String dir) => (vault) {
   );
 };
 
+Future<List<EpgFeed>> _feeds(Backend b) => b.run((s) => s.epg.feeds());
+
 void main() {
   const admin = 'token-di-prova-abbastanza-lungo';
   late Directory tmp;
@@ -287,6 +289,10 @@ $b/page
     for (var i = 0; i < 50 && !xml.contains('<programme'); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final r = await send('GET', '/epg.xml.gz?token=${server.tokens.player}');
+      if (r.statusCode == 503) {
+        await r.drain<void>();
+        continue;
+      }
       xml = await utf8.decodeStream(r.transform(gzip.decoder));
     }
     expect(xml, contains('<channel id="uno.it">'));
@@ -298,6 +304,38 @@ $b/page
 
     final all = await api('GET', 'channels') as List;
     expect(((all.first as Map)['now'] as Map)['title'], 'Tizio & Caio');
+  });
+
+  test('collegamento dall\'app: basta uno dei due token', () async {
+    await addList();
+    final address = '127.0.0.1:${server.port}';
+    final expected =
+        'http://$address/playlist.m3u?token=${server.tokens.player}';
+    for (final token in [admin, server.tokens.player]) {
+      final link = await ServerLink.connect(address, token);
+      expect(link.playlistUrl, expected);
+    }
+    // Indirizzo della playlist copiato dalla pagina del server.
+    expect((await ServerLink.connect(expected, '')).playlistUrl, expected);
+    Future<void> fails(String to, String token, String part) => expectLater(
+      ServerLink.connect(to, token),
+      throwsA(
+        isA<ServerLinkException>().having(
+          (e) => e.message,
+          'message',
+          contains(part),
+        ),
+      ),
+    );
+    await fails(address, 'token-sbagliato', 'token');
+    await fails('127.0.0.1:${up.http.port}', admin, 'server Palinsestra');
+  });
+
+  test('le guide delle playlist si riaggiornano da sole', () async {
+    await addList();
+    await until(() => up.hits['/epg.xml'] == 1);
+    final feeds = await _feeds(server.backend);
+    expect(feeds.single.refreshInterval, const Duration(hours: 12));
   });
 
   test(

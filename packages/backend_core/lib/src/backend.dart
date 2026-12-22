@@ -1051,6 +1051,14 @@ final class _BackendWorker {
     }
   }
 
+  /// Ogni quanto riscaricare la guida di una playlist: come la playlist, ma
+  /// tra 3 e 12 ore (le guide sono grandi e cambiano poche volte al giorno).
+  static Duration _guideInterval(Duration? playlist) {
+    const min = Duration(hours: 3), max = Duration(hours: 12);
+    if (playlist == null || playlist > max) return max;
+    return playlist < min ? min : playlist;
+  }
+
   /// Le guide dichiarate dalle playlist (`url-tvg` / `x-tvg-url`) diventano
   /// sorgenti EPG. Eventuali credenziali vanno nel portachiavi.
   Future<void> _syncEpgFeeds(List<LoadedPlaylist> playlists) async {
@@ -1091,6 +1099,7 @@ final class _BackendWorker {
           name: name,
           kind: EpgFeedKind.url,
           location: extracted.template,
+          refreshInterval: _guideInterval(p.source.refreshInterval),
         );
         locations[location] = name;
         if (known[name] != feed) {

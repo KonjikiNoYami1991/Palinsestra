@@ -303,6 +303,15 @@ final class PalinsestraServer {
   Future<void> _xmltv(HttpRequest req, {required bool zipped}) async {
     _allow(req, const {'GET', 'HEAD'});
     final index = _library;
+    // Una guida vuota sembrerebbe buona: i player la terrebbero per ore.
+    final guides = await _readGuides(backend);
+    if (guides.isNotEmpty && guides.every((g) => g.importedAt == null)) {
+      throw const ApiError(
+        HttpStatus.serviceUnavailable,
+        'loading',
+        'La guida si sta ancora scaricando',
+      );
+    }
     final res = req.response
       ..headers.set(
         HttpHeaders.contentTypeHeader,
