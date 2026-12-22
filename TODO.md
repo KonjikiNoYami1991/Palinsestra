@@ -617,10 +617,16 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 **Ispirazione (solo idee)**: TVHeadend, Threadfin/xTeVe, Dispatcharr, Jellyfin Live TV.
 
 ## Sidecar WorldLiveTV
-- [ ] Studiare `plugin.video.wltvhelper` (GPL-3.0-or-later): API dei "broadcaster"
-- [ ] Servizio Python locale: `plugin://…` → URL reale (HTTP su localhost)
-- [ ] Aggiornamento automatico dei resolver dal repo upstream
-- [ ] Gestione errori/timeout: un crash del sidecar non blocca il player
+- [x] Studiare `plugin.video.wltvhelper` (GPL-3.0-or-later): ogni `broadcaster/<nome>.py` espone
+      `play(canale)` → `BroadcasterResult` (URL, header, DRM); link `?play/<broadcaster>/<canale>`
+- [x] Servizio Python locale (`sidecar/wltv_resolver`): `plugin://…` → URL reale (HTTP su 127.0.0.1 con token)
+- [x] Aggiornamento automatico dell'addon e dell'hotfix dal repo upstream (MD5, ultima copia valida)
+- [x] Gestione errori/timeout: worker in un processo figlio, codici di errore stabili, cache 10 minuti
+- [ ] Client Dart in `library_core` (`/v1/resolve`) e avvio del sidecar dall'app solo quando serve,
+      con failover alle varianti se la risoluzione fallisce
+- [ ] Distribuzione: Python incluso per Windows/macOS (embeddable), sidecar nell'immagine del server
+- [ ] Android/TV: tramite il server (vedi sopra) o soluzione dedicata, da decidere
+- [ ] Prova reale con rete libera sui broadcaster principali (qui la rete verso i siti è bloccata)
 
 ## Limiti noti
 - libmpv non gestisce DRM Widevine: per i canali protetti vedi "Contenuti DRM (da studiare)".
