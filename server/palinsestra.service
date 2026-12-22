@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Palinsestra Server senza Docker (LXC, VM, mini PC). Va in /etc/systemd/system/.
+# Per cambiare qualcosa non toccare questo file: `systemctl edit palinsestra`.
+[Unit]
+Description=Palinsestra Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=palinsestra
+StateDirectory=palinsestra
+Environment=PALINSESTRA_DATA_DIR=/var/lib/palinsestra
+Environment=PALINSESTRA_SECRETS_FILE=/var/lib/palinsestra/secrets/credentials.json
+ExecStart=/opt/palinsestra/bin/palinsestra_server
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

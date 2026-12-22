@@ -8,3 +8,8 @@
 **/.dart_tool
 **/build
 **/test
+# Mai nell'immagine: dati, registrazioni e credenziali di un'installazione già avviata.
+server/data
+server/data-wltv
+server/secrets
+server/.env

@@ -2,3 +2,4 @@ data/
 data-wltv/
 secrets/
 .env
+docker-compose.override.yml

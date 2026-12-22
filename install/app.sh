@@ -1,0 +1,248 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Palinsestra contributors
+#
+# Compila e installa l'app Palinsestra su Linux o macOS, solo per il tuo utente.
+# Guida passo per passo, anche senza script: docs/guide/installare-app.md
+#
+#   install/app.sh                 installa, oppure aggiorna dopo `git pull`
+#   install/app.sh --prova         mostra che cosa farebbe, senza fare nulla
+#   install/app.sh --si            non chiede conferme
+#   install/app.sh --disinstalla   toglie l'app; playlist e preferenze restano
+#
+# Compatibile con la bash 3.2 di macOS.
+set -euo pipefail
+
+FLUTTER_VERSION=3.50.3
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OS="$(uname -s)"
+ARCH="$(uname -m)"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+TOOLS="${PALINSESTRA_TOOLS_DIR:-$HOME/.cache/palinsestra-build}"
+
+YES=0 DRY=0 REMOVE=0
+for arg in "$@"; do
+  case "$arg" in
+    --si|-y) YES=1 ;;
+    --prova) DRY=1 ;;
+    --disinstalla) REMOVE=1 ;;
+    -h|--aiuto|--help) sed -n '5,13p' "$0" | cut -c3-; exit 0 ;;
+    *) echo "Opzione sconosciuta: $arg (vedi --aiuto)" >&2; exit 64 ;;
+  esac
+done
+
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+die() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
+run() { printf '  $ %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
+ask() {
+  [ "$YES" = 0 ] && [ "$DRY" = 0 ] || return 0
+  [ -t 0 ] || die "Serve una conferma: rilancia da un terminale, oppure con --si."
+  printf '%s [s/N] ' "$1"
+  local answer; read -r answer
+  case "$answer" in s|S|si|SI|Si|sì|Sì|y|Y) ;; *) return 1 ;; esac
+}
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+case "$OS" in
+  Linux)
+    PLATFORM=linux
+    DEST="${PALINSESTRA_APP_DIR:-$HOME/.local/opt/palinsestra}"
+    MARKER="$DEST/palinsestra"
+    LINK="$HOME/.local/bin/palinsestra"
+    MENU="$DATA_HOME/applications/org.palinsestra.palinsestra.desktop" ;;
+  Darwin)
+    PLATFORM=macos
+    DEST="${PALINSESTRA_APP_DIR:-$HOME/Applications/Palinsestra.app}"
+    MARKER="$DEST/Contents/MacOS/Palinsestra" ;;
+  *) die "Questo script è per Linux e macOS. Su Windows usa install\\app.ps1." ;;
+esac
+
+# Si sostituisce o si toglie solo una cartella che contiene davvero l'app.
+check_dest() {
+  if [ -e "$DEST" ] && [ ! -f "$MARKER" ]; then
+    die "$DEST esiste ma non sembra Palinsestra: non la tocco. Spostala, o scegli un'altra cartella con PALINSESTRA_APP_DIR."
+  fi
+}
+
+# --------------------------------------------------------- disinstallazione
+if [ "$REMOVE" = 1 ]; then
+  check_dest
+  say "Tolgo l'app"
+  echo "  $DEST"
+  [ "$PLATFORM" = linux ] && printf '  %s\n  %s\n' "$LINK" "$MENU"
+  echo "  $TOOLS (gli strumenti per compilare, se ci sono)"
+  ask "Procedo?" || { echo "Non ho cambiato nulla."; exit 0; }
+  [ -e "$DEST" ] && run rm -rf "$DEST"
+  if [ "$PLATFORM" = linux ]; then
+    [ "$(readlink "$LINK" 2>/dev/null || true)" = "$DEST/palinsestra" ] && run rm -f "$LINK"
+    [ -f "$MENU" ] && run rm -f "$MENU"
+    data="${PALINSESTRA_DATA_DIR:-$DATA_HOME/palinsestra}"
+  else
+    data="$HOME/Library/Containers/org.palinsestra.palinsestra"
+  fi
+  [ -d "$TOOLS/flutter-$FLUTTER_VERSION" ] && run rm -rf "$TOOLS/flutter-$FLUTTER_VERSION"
+  [ -d "$TOOLS" ] && { rmdir "$TOOLS" 2>/dev/null || true; }
+  say "✓ Fatto. Playlist, preferiti e impostazioni sono rimasti in:"
+  echo "  $data"
+  exit 0
+fi
+
+[ "$(id -u)" != 0 ] || die "Lancia lo script col tuo utente, senza sudo: la password serve solo per i pacchetti di sistema, e te la chiedo prima."
+[ -f "$ROOT/app/pubspec.yaml" ] || die "Lo script va lanciato dalla copia completa del repository."
+check_dest
+
+# ------------------------------------------------------ programmi necessari
+say "1/4 · Programmi necessari"
+if [ "$PLATFORM" = linux ]; then
+  # La build cerca compilatore e librerie; `requests` serve ai canali WorldLiveTV.
+  missing=""
+  for c in curl git unzip xz clang cmake ninja pkg-config; do
+    command -v "$c" >/dev/null 2>&1 || missing="$missing $c"
+  done
+  for lib in gtk+-3.0 mpv libsecret-1; do
+    pkg-config --exists "$lib" 2>/dev/null || missing="$missing $lib"
+  done
+  python3 -c 'import requests' 2>/dev/null || missing="$missing python3-requests"
+  if [ -n "$missing" ]; then
+    echo "  Mancano:$missing"
+    if command -v apt-get >/dev/null 2>&1; then
+      set -- apt-get install -y curl git unzip xz-utils clang g++ cmake ninja-build pkg-config \
+        libgtk-3-dev libmpv-dev libsecret-1-dev python3 python3-requests
+    elif command -v dnf >/dev/null 2>&1; then
+      set -- dnf install -y curl git unzip xz clang gcc-c++ cmake ninja-build pkgconf-pkg-config \
+        gtk3-devel mpv-devel libsecret-devel python3 python3-requests
+    elif command -v pacman >/dev/null 2>&1; then
+      set -- pacman -S --needed --noconfirm curl git unzip xz clang cmake ninja pkgconf \
+        gtk3 mpv libsecret python python-requests
+    else
+      die "Non riconosco il gestore dei pacchetti: installa a mano quelli elencati e rilancia."
+    fi
+    echo "  Per installarli serve la password di amministratore. Il comando è:"
+    echo "    sudo $*"
+    ask "Lo eseguo?" || die "Senza questi pacchetti l'app non si compila."
+    # Elenco dei pacchetti vecchio o assente: su Debian e derivate va aggiornato prima.
+    [ "$1" != apt-get ] || run sudo apt-get update
+    run sudo "$@"
+  else
+    echo "  ✓ Ci sono già tutti"
+  fi
+else
+  xcodebuild -version >/dev/null 2>&1 ||
+    die "Serve Xcode (gratis, dall'App Store). Dopo averlo installato aprilo una volta, poi: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
+  command -v pod >/dev/null 2>&1 ||
+    die "Serve CocoaPods. Con Homebrew: brew install cocoapods"
+  echo "  ✓ Xcode e CocoaPods ci sono"
+fi
+
+# ----------------------------------------------------------------- Flutter
+say "2/4 · Flutter $FLUTTER_VERSION"
+if command -v flutter >/dev/null 2>&1 &&
+  flutter --version 2>/dev/null | grep -q "^Flutter $FLUTTER_VERSION "; then
+  FLUTTER="$(command -v flutter)"
+  echo "  ✓ Uso quello già installato: $FLUTTER"
+else
+  FLUTTER="$TOOLS/flutter-$FLUTTER_VERSION/bin/flutter"
+  base=https://storage.googleapis.com/flutter_infra_release/releases/stable
+  case "$PLATFORM-$ARCH" in
+    linux-x86_64)
+      url="$base/linux/flutter_linux_$FLUTTER_VERSION-stable.tar.xz"
+      hash=2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce ;;
+    macos-arm64)
+      url="$base/macos/flutter_macos_arm64_$FLUTTER_VERSION-stable.zip"
+      hash=2a6c9fef5472d4edf8ca56ac32ba9b09220146c10e07ca219cd4b7d65cb981ae ;;
+    macos-x86_64)
+      url="$base/macos/flutter_macos_$FLUTTER_VERSION-stable.zip"
+      hash=f28ce50c8d1b6263bc9eba2f6e666e7d646a1d2d7e9260a8853e4c9618e38bde ;;
+    linux-aarch64) url="" hash="" ;; # nessun archivio ufficiale: si usa git
+    *) die "Processore non supportato: $ARCH" ;;
+  esac
+  if [ -x "$FLUTTER" ]; then
+    echo "  ✓ Già scaricato in $TOOLS"
+  else
+    echo "  Lo scarico in $TOOLS: circa 1,5 GB, usati solo per compilare."
+    ask "Procedo?" || die "Senza Flutter l'app non si compila."
+    # In una cartella provvisoria: un download interrotto non lascia un Flutter a metà.
+    tmp="$TOOLS/scaricamento"
+    run rm -rf "$tmp"
+    run mkdir -p "$tmp"
+    if [ -n "$url" ]; then
+      run curl -fL --retry 3 --progress-bar -o "$tmp/${url##*/}" "$url"
+      if [ "$DRY" = 0 ]; then
+        [ "$(sha256 "$tmp/${url##*/}")" = "$hash" ] ||
+          { rm -rf "$tmp"; die "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Riprova."; }
+      fi
+      case "$url" in
+        *.zip) run unzip -q "$tmp/${url##*/}" -d "$tmp" ;;
+        *) run tar -xJf "$tmp/${url##*/}" -C "$tmp" ;;
+      esac
+    else
+      run git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$tmp/flutter"
+    fi
+    run mv "$tmp/flutter" "$TOOLS/flutter-$FLUTTER_VERSION"
+    run rm -rf "$tmp"
+  fi
+fi
+FLUTTER_BIN="$(dirname "$FLUTTER")"
+
+# ------------------------------------------------------------- compilazione
+say "3/4 · Compilo l'app (la prima volta possono volerci diversi minuti)"
+if [ "$PLATFORM" = linux ]; then
+  case "$ARCH" in aarch64) dir=arm64 ;; *) dir=x64 ;; esac
+  BUILT="$ROOT/app/build/linux/$dir/release/bundle"
+else
+  BUILT="$ROOT/app/build/macos/Build/Products/Release"
+fi
+cd "$ROOT/app"
+run "$FLUTTER" pub get --enforce-lockfile
+if [ "$PLATFORM" = macos ]; then run "$ROOT/tools/deps.sh" install macos; fi
+run "$FLUTTER" build "$PLATFORM" --release
+run "$FLUTTER_BIN/dart" tool/notices.dart "$PLATFORM" "$BUILT"
+
+# ------------------------------------------------------------ installazione
+say "4/4 · Installo in $DEST"
+if [ "$PLATFORM" = linux ] && [ "$DRY" = 0 ] && pgrep -u "$(id -u)" -x palinsestra >/dev/null 2>&1; then
+  echo "  Palinsestra è aperta: la versione nuova parte dalla prossima apertura."
+fi
+new="$DEST.nuova"
+run rm -rf "$new"
+run mkdir -p "$(dirname "$DEST")"
+if [ "$PLATFORM" = linux ]; then
+  run cp -R "$BUILT" "$new"
+  # Il componente WorldLiveTV: l'app lo cerca accanto al suo eseguibile.
+  run mkdir -p "$new/sidecar/wltv_resolver"
+  run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$new/sidecar/wltv_resolver/"
+else
+  run cp -R "$BUILT/Palinsestra.app" "$new"
+fi
+[ ! -e "$DEST" ] || run rm -rf "$DEST"
+run mv "$new" "$DEST"
+
+if [ "$PLATFORM" = linux ]; then
+  run mkdir -p "$(dirname "$LINK")" "$(dirname "$MENU")"
+  if [ ! -e "$LINK" ] || [ -L "$LINK" ]; then run ln -sfn "$DEST/palinsestra" "$LINK"; fi
+  echo "  Voce nel menù: $MENU"
+  [ "$DRY" = 1 ] || cat > "$MENU" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Palinsestra
+GenericName=Lettore IPTV
+Comment=Guarda le tue playlist IPTV legali
+Exec="$DEST/palinsestra"
+Icon=video-television
+Categories=AudioVideo;Video;Player;TV;
+StartupWMClass=org.palinsestra.palinsestra
+EOF
+fi
+
+[ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla."; exit 0; }
+say "✓ Palinsestra è installata"
+if [ "$PLATFORM" = linux ]; then
+  echo "  Aprila dal menù delle applicazioni, oppure con: $DEST/palinsestra"
+else
+  echo "  La trovi in Applicazioni, dentro la tua cartella Inizio: $DEST"
+fi
+echo "  Per aggiornarla: git pull, poi di nuovo questo script."
+echo "  Primi passi: docs/guide/primi-passi.md"

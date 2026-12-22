@@ -32,7 +32,11 @@ dei player, nel portachiavi (e nella copia locale della playlist).
 
 Nessuna ricodifica: i byte passano come arrivano.
 
+Guide passo passo per chi lo usa: [installare il server](../docs/guide/installare-server.md) e
+[usare il server](../docs/guide/usare-server.md). Qui c'è il riferimento tecnico.
+
 ## Docker (NAS, VM)
+Script facoltativo: `install/server-docker.sh`. A mano:
 ```sh
 cd server
 cp .env.example .env              # controlla PUID e PGID (comando: id)
@@ -47,38 +51,15 @@ I canali WorldLiveTV richiedono le due righe in fondo a `.env` e
 Per aggiornare: `git pull` e di nuovo `docker compose up -d --build`.
 
 ## LXC su Proxmox (senza Docker)
-In un container Debian 13 non privilegiato, da root:
+In un container Debian 13 non privilegiato, da root, nella cartella del repository: `install/server-linux.sh`
+(facoltativo, `--prova` mostra i comandi senza eseguirli). A mano:
 ```sh
 apt install -y git curl unzip clang lld llvm
-git clone <indirizzo del repository> /opt/src/palinsestra && cd /opt/src/palinsestra
 tools/bootstrap.sh
 cd server && dart pub get && dart build cli -o /tmp/out
 rm -rf /opt/palinsestra && mv /tmp/out/bundle /opt/palinsestra
 useradd --system --home /var/lib/palinsestra palinsestra
-```
-`/etc/systemd/system/palinsestra.service`:
-```ini
-[Unit]
-Description=Palinsestra Server
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=palinsestra
-StateDirectory=palinsestra
-Environment=PALINSESTRA_DATA_DIR=/var/lib/palinsestra
-Environment=PALINSESTRA_SECRETS_FILE=/var/lib/palinsestra/secrets/credentials.json
-ExecStart=/opt/palinsestra/bin/palinsestra_server
-Restart=on-failure
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-
-[Install]
-WantedBy=multi-user.target
-```
-```sh
+install -m 644 palinsestra.service /etc/systemd/system/
 systemctl enable --now palinsestra
 cat /var/lib/palinsestra/server-token
 ```
