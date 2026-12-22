@@ -15,9 +15,17 @@ import 'playback.dart';
 import 'sleep_timer.dart';
 import 'tracks.dart';
 
+/// Una persona che usa questa copia dell'app.
+typedef AppUser = ({String id, String name});
+
 /// Preferenze dell'interfaccia (tema, ordinamento, timer), salvate in un
 /// piccolo file JSON nella cartella dei dati. Niente credenziali né dati
 /// delle playlist: quelli stanno nel portachiavi e negli archivi.
+///
+/// Quelle legate al computer ([generalKeys]) valgono per tutti; le altre sono
+/// dell'utente attivo. Nel file le preferenze dell'utente principale restano
+/// al primo livello, come prima degli utenti; quelle degli altri stanno in
+/// `users`.
 class AppSettings extends ChangeNotifier {
   AppSettings({
     this._themeMode = ThemeMode.dark,
@@ -65,6 +73,10 @@ class AppSettings extends ChangeNotifier {
     } on Object {
       // Predefiniti.
     }
+    return AppSettings._parse(data, file).._loadUsers(data);
+  }
+
+  static AppSettings _parse(Map<String, Object?> data, File? file) {
     T pick<T extends Enum>(List<T> values, String key, T fallback) =>
         values.where((v) => v.name == data[key]).firstOrNull ?? fallback;
     return AppSettings(
@@ -149,6 +161,125 @@ class AppSettings extends ChangeNotifier {
       },
       file: file,
     );
+  }
+
+  /// Preferenze generali: dipendono dal computer, non da chi guarda.
+  static const generalKeys = {
+    'hardwareDecoding',
+    'bufferSeconds',
+    'lowQuality',
+    'deinterlace',
+  };
+
+  static const mainUserId = 'main';
+  static const _mainUserName = 'Principale';
+
+  final List<AppUser> _users = [(id: mainUserId, name: _mainUserName)];
+  String _active = mainUserId;
+
+  /// Preferenze degli utenti non attivi, come nel file.
+  final _others = <String, Map<String, Object?>>{};
+
+  List<AppUser> get users => List.unmodifiable(_users);
+  AppUser get user => _users.firstWhere((u) => u.id == _active);
+
+  void _loadUsers(Map<String, Object?> data) {
+    if (data['mainUserName'] case final String name when name.isNotEmpty) {
+      _users[0] = (id: mainUserId, name: name);
+    }
+    if (data['users'] case final List<Object?> list) {
+      for (final u in list) {
+        if (u
+            case {
+              'id': final String id,
+              'name': final String name,
+              'settings': final Map<String, Object?> prefs,
+            }
+            when id != mainUserId && !_others.containsKey(id)) {
+          _users.add((id: id, name: name));
+          _others[id] = prefs;
+        }
+      }
+    }
+    final active = data['activeUser'];
+    if (active is String && _others.containsKey(active)) {
+      _others[mainUserId] = _personal();
+      _active = active;
+      _takePersonal(_others.remove(active)!);
+    }
+  }
+
+  bool _nameTaken(String name, {String? except}) => _users.any(
+    (u) => u.id != except && u.name.toLowerCase() == name.toLowerCase(),
+  );
+
+  /// Nuovo utente, con le preferenze di partenza, che diventa quello attivo.
+  /// `null` se il nome c'è già.
+  AppUser? addUser(String name) {
+    if (_nameTaken(name)) return null;
+    final u = (id: 'u${DateTime.now().microsecondsSinceEpoch}', name: name);
+    _users.add(u);
+    _others[u.id] = const {};
+    switchUser(u.id);
+    return u;
+  }
+
+  /// `false` se il nome è già di un altro.
+  bool renameUser(String id, String name) {
+    final i = _users.indexWhere((u) => u.id == id);
+    if (i < 0 || _nameTaken(name, except: id)) return false;
+    _set(() => _users[i] = (id: id, name: name), _users[i].name != name);
+    return true;
+  }
+
+  /// Elimina un utente e le sue preferenze (mai il principale).
+  void removeUser(String id) {
+    if (id == mainUserId || !_users.any((u) => u.id == id)) return;
+    if (id == _active) switchUser(mainUserId);
+    _set(() {
+      _users.removeWhere((u) => u.id == id);
+      _others.remove(id);
+    }, true);
+  }
+
+  void switchUser(String id) => _set(() {
+    _others[_active] = _personal();
+    _active = id;
+    _takePersonal(_others.remove(id)!);
+  }, id != _active && _others.containsKey(id));
+
+  Map<String, Object?> _personal() =>
+      _preferences()..removeWhere((k, _) => generalKeys.contains(k));
+
+  /// Copia le preferenze personali di [data], con gli stessi controlli della
+  /// lettura dal file.
+  void _takePersonal(Map<String, Object?> data) {
+    final p = AppSettings._parse(data, null);
+    _themeMode = p._themeMode;
+    _channelSort = p._channelSort;
+    _sleepAction = p._sleepAction;
+    _resumeLastChannel = p._resumeLastChannel;
+    _lastChannel = p._lastChannel;
+    _reminderAutoSwitch = p._reminderAutoSwitch;
+    _reminderLeadMinutes = p._reminderLeadMinutes;
+    _audioLanguage = p._audioLanguage;
+    _subtitleLanguage = p._subtitleLanguage;
+    _infoBarSeconds = p._infoBarSeconds;
+    _wheelZaps = p._wheelZaps;
+    _multiviewLayout = p._multiviewLayout;
+    _multiviewChannels
+      ..clear()
+      ..addAll(p._multiviewChannels);
+    _stillWatchingHours = p._stillWatchingHours;
+    _recentSearches
+      ..clear()
+      ..addAll(p._recentSearches);
+    _groupOrder = p._groupOrder;
+    _keys
+      ..clear()
+      ..addAll(p._keys);
+    _volumeNormalization = p._volumeNormalization;
+    p.dispose();
   }
 
   /// Solo le lingue proposte: un valore strano nel file vale "nessuna".
@@ -380,7 +511,30 @@ class AppSettings extends ChangeNotifier {
     _saving = _saving.then((_) => _save());
   }
 
-  Map<String, Object?> toJson() => {
+  Map<String, Object?> toJson() {
+    final current = _preferences();
+    return {
+      if (_active == mainUserId)
+        ...current
+      else ...{
+        ...?_others[mainUserId],
+        for (final k in generalKeys) k: current[k],
+        'activeUser': _active,
+      },
+      if (_users.first.name != _mainUserName) 'mainUserName': _users.first.name,
+      if (_users.length > 1)
+        'users': [
+          for (final u in _users.skip(1))
+            {
+              'id': u.id,
+              'name': u.name,
+              'settings': u.id == _active ? _personal() : _others[u.id],
+            },
+        ],
+    };
+  }
+
+  Map<String, Object?> _preferences() => {
     'themeMode': _themeMode.name,
     'channelSort': _channelSort.name,
     'sleepAction': _sleepAction.name,
@@ -487,14 +641,23 @@ class AppSettings extends ChangeNotifier {
       if (library.query.isNotEmpty) addRecentSearch(library.query);
     }
 
+    // Mentre si applicano le preferenze gli altri hanno ancora valori
+    // vecchi: non devono tornare indietro (un cambio di utente ne cambia
+    // tanti insieme).
+    var applying = false;
     void fromLibrary() {
+      if (applying) return;
       channelSort = library.channelSort;
       groupOrder = library.groupOrder;
       resume();
     }
 
-    void fromTimer() => sleepAction = playback.sleepTimer.action;
+    void fromTimer() {
+      if (!applying) sleepAction = playback.sleepTimer.action;
+    }
+
     void toOthers() {
+      applying = true;
       if (library.channelSort != _channelSort) {
         library.setChannelSort(_channelSort);
       }
@@ -502,6 +665,7 @@ class AppSettings extends ChangeNotifier {
         library.setGroupOrder(_groupOrder);
       }
       playback.sleepTimer.action = _sleepAction;
+      applying = false;
       if (hwdec != _hardwareDecoding) {
         hwdec = _hardwareDecoding;
         unawaited(playback.engine.setHardwareDecoding(hwdec));

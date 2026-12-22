@@ -43,7 +43,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ `packages/backend_core`: archivi e pianificatori in un isolate, senza Flutter, usati da app e server.
 - ✅ `server/`: prima versione (playlist e guida unificate, stream condivisi con failover sicuro, WorldLiveTV
   tramite sidecar, pagina di amministrazione, registrazioni essenziali, backup, Docker/LXC). L'app si collega con indirizzo e token.
-  Mancano registrazioni dalla guida dell'app e sincronizzazione. Vedi `server/README.md`.
+  Impostazioni generali (`settings.json`, vincono sulle variabili d'ambiente) e utenti senza password, ognuno con
+  il suo token (`users.json`). Nell'app gli utenti stanno in `settings.json`: diversi dai «profili», che sono
+  insiemi di playlist. Mancano registrazioni dalla guida dell'app e sincronizzazione. Vedi `server/README.md`.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
 | Tema | Decisione | Perché |

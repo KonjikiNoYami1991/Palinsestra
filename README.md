@@ -21,7 +21,7 @@ registrazioni e un server facoltativo per l'homelab.
 
 - **[Palinsestra Server](server/README.md)** (facoltativo) per Docker o LXC: una playlist e una guida per tutti i
   player di casa, una sola connessione per canale, passaggio automatico alle varianti dello stesso canale,
-  registrazioni (prima versione), pagina web di amministrazione e backup automatici; l'app si collega con
+  registrazioni con controllo dello spazio, utenti con i loro gruppi, pagina web di amministrazione e backup automatici; l'app si collega con
   indirizzo e token
 - **Playlist da file e link**, con credenziali nel portachiavi, aggiornamento automatico e originali **mai modificati**
 - **Albero dei canali** con varianti, ordine della playlist rispettato, preferiti e ordine personalizzato;
@@ -63,6 +63,8 @@ registrazioni e un server facoltativo per l'homelab.
 - **Controllo parentale**: PIN (salvato solo come impronta), canali, gruppi e playlist bloccati, gruppi per adulti nascosti (anche con parole tue),
   sblocco a tempo che poi si richiude da solo
 - **Promemoria** dalla guida, anche per tutte le puntate di un programma: avviso discreto da 1 a 15 minuti prima con "Guarda" e "Ignora"
+- **Utenti e impostazioni**: ogni persona ha le sue preferenze (tema, lingue, ordinamento, tasti, ricerche…), le
+  impostazioni legate al computer valgono per tutti; si gestisce tutto da Impostazioni
 - **Impostazioni** con tema scuro, chiaro o del sistema, ripresa dell'ultimo canale all'avvio, ordinamento della
   lista e timer ricordati tra un avvio e l'altro
 - **Timer di spegnimento**: 15/30/60/90 minuti, a scelta o "a fine programma" dalla guida; avviso nell'ultimo

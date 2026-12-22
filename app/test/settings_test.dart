@@ -51,6 +51,65 @@ void main() {
     },
   );
 
+  test('utenti: preferenze separate, generali in comune', () async {
+    final file = File('${dir.path}/settings.json')
+      // File di prima degli utenti.
+      ..writeAsStringSync('{"themeMode": "light", "bufferSeconds": 5}');
+    final s = await AppSettings.load(file);
+    expect(s.users.single.name, 'Principale');
+    final u = s.addUser('Bimbi')!;
+    expect(s.addUser('BIMBI'), isNull);
+    expect(s.themeMode, ThemeMode.dark);
+    expect(s.bufferSeconds, 5);
+    s
+      ..channelSort = ChannelSort.name
+      ..bufferSeconds = 15;
+    await s.flush();
+
+    final again = await AppSettings.load(file);
+    expect(again.user, u);
+    expect(again.channelSort, ChannelSort.name);
+    again.switchUser(AppSettings.mainUserId);
+    expect(again.themeMode, ThemeMode.light);
+    expect(again.channelSort, ChannelSort.playlist);
+    expect(again.bufferSeconds, 15);
+    expect(again.renameUser(u.id, 'principale'), isFalse);
+    again
+      ..switchUser(u.id)
+      ..removeUser(u.id)
+      ..removeUser(AppSettings.mainUserId);
+    await again.flush();
+    final last = await AppSettings.load(file);
+    expect(last.users, hasLength(1));
+    expect(last.themeMode, ThemeMode.light);
+  });
+
+  test('cambio di utente: la lista segue, senza mescolare i valori', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final lib = LibraryController(t.backend);
+    final s = AppSettings(
+      channelSort: ChannelSort.name,
+      groupOrder: const {
+        '': ['B', 'A'],
+      },
+    );
+    final unbind = s.bind(lib, PlaybackController(FakeEngine()));
+    addTearDown(unbind);
+    s.addUser('Altro');
+    expect(s.groupOrder, isEmpty);
+    expect(lib.groupOrder, isEmpty);
+    expect(lib.channelSort, ChannelSort.playlist);
+    s.switchUser(AppSettings.mainUserId);
+    expect(lib.groupOrder, {
+      '': ['B', 'A'],
+    });
+    expect(lib.channelSort, ChannelSort.name);
+  });
+
   test('legate alla lista canali e al timer, nei due sensi', () async {
     final t = await testBackend();
     addTearDown(() async {
@@ -184,6 +243,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.themeMode, ThemeMode.light);
     expect(Theme.of(ctx()).brightness, Brightness.light);
+    await tester.ensureVisible(find.byKey(const Key('settings-hwdec')));
     await tester.tap(find.byKey(const Key('settings-hwdec')));
     await tester.pump();
     expect(settings.hardwareDecoding, isFalse);
@@ -193,6 +253,26 @@ void main() {
     await tester.tap(find.byKey(const Key('settings-sleep-close')));
     await tester.pump();
     expect(settings.sleepAction, SleepAction.closeApp);
+    // Nuovo utente: parte dai predefiniti, le impostazioni generali restano.
+    await tester.ensureVisible(find.byKey(const Key('user-add')));
+    await tester.tap(find.byKey(const Key('user-add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('user-name')), 'Ospite');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Preferenze di Ospite'), findsOneWidget);
+    expect(Theme.of(ctx()).brightness, Brightness.dark);
+    expect(settings.hardwareDecoding, isFalse);
+    await tester.tap(find.text('Chiudi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('user-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Principale'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(Theme.of(ctx()).brightness, Brightness.light);
+    await tester.tap(find.byTooltip('Impostazioni'));
+    await tester.pumpAndSettle();
+    expect(find.text('Preferenze di Principale'), findsOneWidget);
     await tester.tap(find.text('Chiudi'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

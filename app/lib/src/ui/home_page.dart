@@ -29,6 +29,7 @@ import 'multiview_page.dart';
 import 'screenshot.dart';
 import 'sources_dialog.dart';
 import 'tracks_dialog.dart';
+import 'user_menu.dart';
 
 /// Pagina principale (desktop): gruppi · canali · player.
 ///
@@ -1144,6 +1145,7 @@ class _ChannelPanel extends StatelessWidget {
                   icon: const Icon(Icons.info_outline),
                 ),
                 if (library.profiles.isNotEmpty) ProfileMenu(library: library),
+                if (settings.users.length > 1) UserMenu(settings: settings),
                 IconButton(
                   tooltip: 'Playlist',
                   onPressed: () => _guarded(
@@ -1157,7 +1159,8 @@ class _ChannelPanel extends StatelessWidget {
                   ),
                 ),
               ];
-              if (constraints.maxWidth >= 560) {
+              if (constraints.maxWidth >= 560 &&
+                  constraints.maxWidth >= buttons.length * 48 + 140) {
                 return Row(
                   children: [
                     Expanded(child: search),

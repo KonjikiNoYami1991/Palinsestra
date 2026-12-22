@@ -12,8 +12,10 @@ import '../sleep_timer.dart';
 import '../tracks.dart';
 import 'key_bindings_dialog.dart';
 import 'parental_dialog.dart';
+import 'user_menu.dart';
 
-/// Impostazioni generali: tema, ordinamento della lista, timer.
+/// Impostazioni: prima quelle dell'utente attivo, poi quelle di tutto il
+/// programma.
 Future<void> showSettingsDialog(
   BuildContext context,
   AppSettings settings, {
@@ -61,6 +63,10 @@ class _SettingsDialog extends StatelessWidget {
       padding: const EdgeInsets.only(top: 16, bottom: 8),
       child: Text(text, style: t.titleSmall),
     );
+    Widget part(String text) => Padding(
+      padding: const EdgeInsets.only(top: 24, bottom: 8),
+      child: Semantics(header: true, child: Text(text, style: t.titleMedium)),
+    );
     return AlertDialog(
       title: const Text('Impostazioni'),
       scrollable: true,
@@ -70,6 +76,9 @@ class _SettingsDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            part('Utente'),
+            UserSection(settings: settings),
+            part('Preferenze di ${settings.user.name}'),
             heading('Aspetto'),
             SegmentedButton<ThemeMode>(
               key: const Key('settings-theme'),
@@ -133,62 +142,12 @@ class _SettingsDialog extends StatelessWidget {
               ],
             ),
             SwitchListTile(
-              key: const Key('settings-hwdec'),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Decodifica hardware'),
-              subtitle: const Text(
-                'Spegnila se il video resta nero o va a scatti: '
-                'vale dal prossimo canale',
-              ),
-              value: settings.hardwareDecoding,
-              onChanged: (on) => settings.hardwareDecoding = on,
-            ),
-            SwitchListTile(
               key: const Key('settings-wheel-zaps'),
               contentPadding: EdgeInsets.zero,
               title: const Text('Rotella del mouse: cambia canale'),
               subtitle: const Text('Spento: la rotella regola il volume'),
               value: settings.wheelZaps,
               onChanged: (on) => settings.wheelZaps = on,
-            ),
-            const SizedBox(height: 8),
-            DropdownMenu<int>(
-              key: const Key('settings-buffer'),
-              label: const Text('Buffer'),
-              width: 300,
-              initialSelection: settings.bufferSeconds,
-              onSelected: (v) {
-                if (v != null) settings.bufferSeconds = v;
-              },
-              dropdownMenuEntries: [
-                for (final s in AppSettings.bufferChoices)
-                  DropdownMenuEntry(
-                    value: s,
-                    label: s == 1
-                        ? 'Normale (1 s, cambio canale rapido)'
-                        : '$s secondi (meno scatti, più attesa)',
-                  ),
-              ],
-            ),
-            SwitchListTile(
-              key: const Key('settings-low-quality'),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Risparmio dati'),
-              subtitle: const Text(
-                'Nei flussi con più qualità sceglie la più bassa',
-              ),
-              value: settings.lowQuality,
-              onChanged: (on) => settings.lowQuality = on,
-            ),
-            SwitchListTile(
-              key: const Key('settings-deinterlace'),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Deinterlacciamento'),
-              subtitle: const Text(
-                'Per i canali con righe "a pettine" nelle scene in movimento',
-              ),
-              value: settings.deinterlace,
-              onChanged: (on) => settings.deinterlace = on,
             ),
             SwitchListTile(
               key: const Key('settings-normalize'),
@@ -270,22 +229,6 @@ class _SettingsDialog extends StatelessWidget {
                   ),
               ],
             ),
-            if ((parental, library) case (final p?, final l?)) ...[
-              heading('Controllo parentale'),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  key: const Key('settings-parental'),
-                  onPressed: () => showParentalDialog(context, p, l),
-                  icon: Icon(p.enabled ? Icons.lock : Icons.lock_open),
-                  label: Text(
-                    p.enabled
-                        ? 'Controllo parentale (attivo)…'
-                        : 'Controllo parentale (spento)…',
-                  ),
-                ),
-              ),
-            ],
             if (reminders case final r?) ...[
               heading('Promemoria'),
               SwitchListTile(
@@ -357,6 +300,75 @@ class _SettingsDialog extends StatelessWidget {
                       onPressed: () => r.remove(x),
                     ),
                   ),
+            ],
+            part('Tutto il programma'),
+            const Text('Uguali per ogni utente.'),
+            heading('Video'),
+            SwitchListTile(
+              key: const Key('settings-hwdec'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Decodifica hardware'),
+              subtitle: const Text(
+                'Spegnila se il video resta nero o va a scatti: '
+                'vale dal prossimo canale',
+              ),
+              value: settings.hardwareDecoding,
+              onChanged: (on) => settings.hardwareDecoding = on,
+            ),
+            const SizedBox(height: 8),
+            DropdownMenu<int>(
+              key: const Key('settings-buffer'),
+              label: const Text('Buffer'),
+              width: 300,
+              initialSelection: settings.bufferSeconds,
+              onSelected: (v) {
+                if (v != null) settings.bufferSeconds = v;
+              },
+              dropdownMenuEntries: [
+                for (final s in AppSettings.bufferChoices)
+                  DropdownMenuEntry(
+                    value: s,
+                    label: s == 1
+                        ? 'Normale (1 s, cambio canale rapido)'
+                        : '$s secondi (meno scatti, più attesa)',
+                  ),
+              ],
+            ),
+            SwitchListTile(
+              key: const Key('settings-low-quality'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Risparmio dati'),
+              subtitle: const Text(
+                'Nei flussi con più qualità sceglie la più bassa',
+              ),
+              value: settings.lowQuality,
+              onChanged: (on) => settings.lowQuality = on,
+            ),
+            SwitchListTile(
+              key: const Key('settings-deinterlace'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Deinterlacciamento'),
+              subtitle: const Text(
+                'Per i canali con righe "a pettine" nelle scene in movimento',
+              ),
+              value: settings.deinterlace,
+              onChanged: (on) => settings.deinterlace = on,
+            ),
+            if ((parental, library) case (final p?, final l?)) ...[
+              heading('Controllo parentale'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const Key('settings-parental'),
+                  onPressed: () => showParentalDialog(context, p, l),
+                  icon: Icon(p.enabled ? Icons.lock : Icons.lock_open),
+                  label: Text(
+                    p.enabled
+                        ? 'Controllo parentale (attivo)…'
+                        : 'Controllo parentale (spento)…',
+                  ),
+                ),
+              ),
             ],
             if (settings.file case final f?)
               Padding(

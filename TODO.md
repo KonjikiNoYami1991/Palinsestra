@@ -338,6 +338,10 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Solo per privacy e sicurezza, mai per aggirare blocchi geografici o licenze (vedi declinazione nel README)
 
 ## Menù Impostazioni
+- [~] Impostazioni generali e **per utente** (richiesta utente), nell'app e nel server. Fatto: app con utenti gestiti da
+      Impostazioni e cambio rapido nella barra (`app/lib/src/settings.dart`; generali = `generalKeys`), server con
+      impostazioni generali e utenti con indirizzi propri dalla pagina web. Mancano: preferiti, promemoria e parentale
+      per utente (ora comuni), scelta dell'utente all'avvio, stesse preferenze su più dispositivi tramite il server
 - [~] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale. Fatti: finestra "Impostazioni" (ingranaggio),
       tema scuro/chiaro/sistema, ordinamento della lista e azione del timer ricordati in `settings.json` nella
       cartella dei dati (`app/lib/src/settings.dart`, scrittura sicura); "Riprendi l'ultimo canale guardato"
@@ -653,7 +657,7 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [x] Immagine: `PALINSESTRA_DATA_DIR=/data`, utente non root con PUID/PGID, esempio `docker-compose.yml` con bind mount
 - [x] Backup a caldo a richiesta (pagina e API) e pianificato, con rotazione delle copie
 - [~] Interfaccia web di amministrazione (responsive): fatti sorgenti, EPG, stato e backup; mancano editor,
-      scelta di gruppi e canali, registrazioni, utenti
+      scelta di gruppi e canali
 - [ ] Aggiornamenti semplici, backup/ripristino della configurazione, log consultabili
 - [x] Linguaggio: Dart, per **riusare** i pacchetti (`backend_core`: stesso codice di client e server)
 
@@ -682,7 +686,8 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 
 **Sincronizzazione tra dispositivi**
 - [ ] Preferiti, ordini personalizzati, promemoria, cronologia, impostazioni e posizione di visione condivisi
-- [ ] Utenti e profili (anche "Bambini") con controllo parentale applicato dal server
+- [~] Utenti con indirizzi propri, gruppi nascosti e registrazioni sì/no (fatto, `server/lib/src/users.dart`);
+      mancano controllo parentale applicato dal server e preferenze dell'app sincronizzate
 - [ ] Funzionamento offline del client con riallineamento quando il server torna disponibile
 
 **Rete e sicurezza**

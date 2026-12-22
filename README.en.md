@@ -21,7 +21,7 @@ recordings and an optional homelab server.
 
 - **[Palinsestra Server](server/README.md)** (optional) for Docker or LXC: one playlist and one guide for every
   player at home, a single connection per channel, automatic switch between variants of the same channel,
-  recordings (first version), web admin page and automatic backups; the app connects with address and token
+  recordings with disk space checks, users with their own groups, web admin page and automatic backups; the app connects with address and token
 - **Playlists from files and links**, credentials kept in the system keychain, automatic refresh, originals **never modified**
 - **Channel tree** with variants, playlist order respected, favourites and custom order;
   on request, alphabetical view (numbers in natural order) or by channel number
@@ -62,6 +62,8 @@ recordings and an optional homelab server.
 - **Parental control**: PIN (stored only as a hash), locked channels, groups and playlists, adult groups hidden (also by your own words), timed unlock
   that locks again by itself
 - **Reminders** from the guide, also for every episode of a show: a discreet notice 1 to 15 minutes before with "Watch" and "Dismiss"
+- **Users and settings**: everyone has their own preferences (theme, languages, sorting, keys, searches…), while
+  computer-related settings are shared; all managed from Settings
 - **Settings** with dark, light or system theme, resume the last channel at startup; list sorting and timer
   remembered between launches
 - **Sleep timer**: 15/30/60/90 minutes, custom or "at the end of the programme" from the guide; a warning in the last
