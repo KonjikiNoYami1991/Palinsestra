@@ -14,8 +14,8 @@ Alla prima apertura premi **Aggiungi playlist**.
 
 - **Nome**: facoltativo, per riconoscerla ("Casa", "Sport"…).
 - **Link o percorso del file**: incolla il link così com'è. Vanno bene anche i link di condivisione di Google Drive,
-  Dropbox e OneDrive. Per un file scrivi il percorso completo, per esempio `C:\Users\Anna\canali.m3u` o
-  `/home/anna/canali.m3u`, **senza virgolette**.
+  Dropbox e OneDrive. Per un file premi **Sfoglia**, oppure scrivi il percorso completo, per esempio
+  `C:\Users\Anna\canali.m3u`, **senza virgolette**.
 - **Scegli gruppi e canali prima di importare**: lascialo spuntato se la lista è lunga e te ne interessa una parte.
 
 🔐 Se nel link ci sono utente, password o token, Palinsestra se ne accorge: li sposta nel portachiavi del sistema e
@@ -53,18 +53,19 @@ Premi **G**, oppure l'icona a colonne sopra i canali.
 
 ![La guida a griglia con il canale in visione nel riquadro](immagini/guida.webp)
 
-Il canale che stai guardando continua in un riquadro. Con un clic su un programma puoi guardarlo o farti avvisare
-quando comincia.
+Il canale che stai guardando continua in un riquadro. Con un clic su un programma puoi guardarlo, registrarlo o
+farti avvisare quando comincia.
 
 La guida arriva **dalla playlist**, se questa ne indica una, e puoi
 [aggiungerne altre](playlist.md#aggiungere-una-guida-tv). Se è vuota: [La guida TV non c'è](problemi.md#la-guida-tv-è-vuota).
 
-## 5. Tre tasti da ricordare
+## 5. Quattro tasti da ricordare
 
 | Tasto | Fa |
 |---|---|
 | **F** | schermo intero (per uscire: **Esc**) |
 | **PagSu / PagGiù** | canale precedente / successivo |
+| **K** | pausa e ripresa della diretta |
 | **?** | l'elenco di tutte le scorciatoie |
 
 ---

@@ -10,22 +10,22 @@ Visione per fasi. L'elenco operativo dettagliato è in [`TODO.md`](../TODO.md).
 - [x] `library_core`: modello della libreria canali (albero, varianti, ordine, failover sicuro)
 
 ## Fase 1 – MVP desktop
-- [ ] App Flutter con player media_kit
-- [ ] Playlist manager (URL / file, aggiornamento)
-- [ ] Guida EPG a griglia
-- [ ] Cache dei loghi
+- [x] App Flutter con player media_kit
+- [x] Playlist manager (URL / file, aggiornamento)
+- [x] Guida EPG a griglia
+- [ ] Cache dei loghi su disco
 
 ## Fase 2 – Editor
-- [ ] Vista semantica e vista grezza
-- [ ] Undo/redo e cronologia delle versioni
-- [ ] Associazione EPG fuzzy
-- [ ] Validatore (link morti, duplicati, loghi rotti)
-- [ ] Export: M3U standard, M3U per Kodi, JSON, CSV
+- [x] Vista semantica e vista grezza
+- [x] Undo/redo e cronologia delle versioni
+- [x] Associazione EPG fuzzy
+- [x] Validatore (duplicati, id senza guida, indirizzi non validi)
+- [x] Export: M3U standard, M3U per Kodi, JSON, CSV
 
 ## Fase 3 – WorldLiveTV
-- [ ] Sidecar `wltv_resolver`
-- [ ] Aggiornamento automatico dei resolver
+- [x] Sidecar `wltv_resolver`
+- [x] Aggiornamento automatico dei resolver
 
 ## Fase 4 – Mobile e TV
-- [ ] Android / Android TV (interfaccia per telecomando)
-- [ ] iOS
+- [ ] Android / Android TV (interfaccia per telecomando): progetto scritto, da compilare e provare
+- [ ] iOS: progetto scritto, da compilare e provare

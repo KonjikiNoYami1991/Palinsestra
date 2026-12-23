@@ -3,6 +3,11 @@
 Elenco operativo e dettagliato. La visione per fasi è in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 
+## Prove che può fare solo l'utente (dicembre 2026)
+- [ ] Windows vero: `install/app.ps1` (mai eseguito, nemmeno a vuoto) e app compilata
+- [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
+- [ ] Mac vero, Android/Android TV, iPhone: mai compilati
+
 ## Interfaccia curata e accessibile (richiesta utente: "l'interfaccia dev'essere ottima e bella da vedere, deve seguire le regole per l'accessibilità")
 Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
 - [~] Aspetto: tema coerente (chiaro/scuro), spaziature e gerarchia tipografica curate, stati vuoti/caricamento/errore
@@ -55,8 +60,9 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Aggiungere Flutter SDK a `bootstrap.sh` quando nasce `app/` (`tools/bootstrap.sh --flutter`)
 - [x] Dipendenze native incluse in `third_party/` (SQLite 3.55.0 compilato dal sorgente, mimalloc, libmpv per
       Windows/macOS/iOS/Android) con sha256 in `deps.tsv` e `tools/deps.sh` (verify/fetch/install): niente download da GitHub
-- [ ] Android: collegare `tools/deps.sh install android` a Gradle quando nasce `app/android/`; pubblicare come
+- [~] Android: collegare `tools/deps.sh install android` a Gradle quando nasce `app/android/`; pubblicare come
       app bundle o `--split-per-abi` (libmpv per 4 architetture, ~23 MB compressi)
+      Fatto il collegamento (`app/android/settings.gradle.kts`); mai compilato: in cloud la rete blocca dl.google.com
 - [ ] macOS/iOS: provare su un Mac vero `tools/deps.sh install macos|ios` + build senza rete
 
 ## Guide e installazione (richiesta utente: "belle guide da mettere su github" e script facoltativi)
@@ -65,7 +71,8 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       server con systemd idem; server con Docker provato con l'immagine già pronta
 - [ ] Provare: `install/app.ps1` su Windows, `install/app.sh` su macOS, Fedora e Arch, costruzione completa
       dell'immagine Docker, LXC vero, ARM
-- [ ] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV
+- [x] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV
+      Risolto togliendo la sandbox (l'app si distribuisce fuori dall'App Store); resta la prova su un Mac vero
 - [x] App: guide EPG a parte, da link o file (`app/lib/src/ui/guides_dialog.dart`)
 - [ ] Guide in inglese
 
@@ -105,7 +112,8 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Test con file da centinaia di MB (60 MB sempre, 250 MB con `-t pesante`): memoria limitata
 - [ ] Opzione per tenere un XMLTV troncato (oggi l'importazione si annulla e resta la versione precedente)
 - [x] Nell'app: `EpgStore` in un isolate separato (l'API di `sqlite3` è sincrona) (vedi "App (Flutter)")
-- [ ] Ricerca nei programmi (FTS5) per la ricerca canali/programmi
+- [x] Ricerca nei programmi (FTS5) per la ricerca canali/programmi
+      Fatta senza FTS5 (`findProgrammes` in backend_core): app con Ctrl+F nella guida, server con `GET /v1/search`
 
 ## Playlist derivate ed editor
 Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (copie logiche) ed editor".
@@ -301,10 +309,12 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 ## Ricerca canali
 - [x] Ricerca istantanea mentre scrivi, tollerante a maiuscole, accenti, spazi e refusi (`ChannelSearch` in
       library_core: parole in qualsiasi ordine, una lettera sbagliata da 4 lettere, due da 8; i più somiglianti prima)
-- [~] Cerca in nome, `tvg-name`, gruppo, numero canale e (opzionale) programmi EPG in onda/futuri. Fatti nome,
+- [x] Cerca in nome, `tvg-name`, gruppo, numero canale e (opzionale) programmi EPG in onda/futuri. Fatti nome,
       `tvg-name`, gruppo e numero; mancano i programmi (serve FTS5 nell'archivio EPG)
+      I programmi si cercano dalla guida (Ctrl+F)
 - [x] Filtri: sorgente, preferiti, solo canali con la guida (il gruppo è quello aperto a sinistra)
-- [ ] Filtro "solo funzionanti" (serve lo stato di salute dei canali, PR 2)
+- [x] Filtro "solo funzionanti" (serve lo stato di salute dei canali, PR 2)
+      "Senza quelli guasti all'ultimo controllo"
 - [x] Risultati come nell'albero, senza doppioni (un canale con più varianti è una riga sola)
 - [x] Ricerche recenti (quelle da cui si è guardato un canale, al massimo 8), con pulsante per svuotarle
 - [x] Digitazione del numero canale da telecomando/tastiera (cifre e tastierino, Invio per non aspettare;
@@ -359,16 +369,19 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Player: decodifica hardware o solo software, lingue preferite di audio e sottotitoli
 - [x] Player: buffer (1/5/15/30 s) e qualità preferita (risparmio dati = variante più bassa nei flussi HLS)
 - [ ] EPG: sorgenti, frequenza di aggiornamento, giorni da conservare, fuso orario/offset
-- [ ] Registrazioni: cartella, formato, margini, spazio minimo libero
+- [x] Registrazioni: cartella, formato, margini, spazio minimo libero
+      Formato: quello del flusso (TS o MP4), senza scelta
 - [ ] Rete: timeout, tentativi, proxy, User-Agent predefinito
 - [ ] Cache: dimensione e pulizia (loghi, EPG, playlist)
-- [ ] Backup/ripristino di impostazioni, sorgenti, preferiti e ordini personalizzati (credenziali escluse)
+- [x] Backup/ripristino di impostazioni, sorgenti, preferiti e ordini personalizzati (credenziali escluse)
+      `app/lib/src/backup.dart`, Impostazioni
 
 ## Player (robusto e completo, non scarno)
 - [x] Riconnessione automatica con backoff + failover alla variante successiva **dello stesso canale** (vedi "Failover sicuro");
       header del canale (`#EXTVLCOPT`, suffisso `|`) passati al player, User-Agent della sorgente come base
 - [x] Buffer configurabile (Impostazioni › Riproduzione)
-- [ ] Pausa e riavvolgimento del live (timeshift locale)
+- [x] Pausa e riavvolgimento del live (timeshift locale)
+      In memoria (128 MB–4 GB), tasti K/J/L/D: `transport_bar.dart`
 - [x] Tracce audio e sottotitoli scelte durante la visione (pulsante o tasto T, tasto Sottotitoli del telecomando)
 - [ ] Sottotitoli DVB/teletext da provare su flussi veri, sincronizzazione A/V e sottotitoli
 - [x] Rapporto d'aspetto e zoom/ritaglio: automatico, 16:9, 4:3, riempi, allarga (tasto R)
@@ -385,8 +398,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`, `catchup-days`,
       `catchup-correction`; modi default, append, shift, Flussonic, Xtream, vod): "Rivedi"/"Dall'inizio" nella guida,
       "Torna alla diretta" sul video, niente failover in replay
-- [ ] Catch-up: valori predefiniti dall'intestazione `#EXTM3U` (la funzione li accetta, ma l'app non ha ancora
+- [~] Catch-up: valori predefiniti dall'intestazione `#EXTM3U` (la funzione li accetta, ma l'app non ha ancora
       l'intestazione: serve `backend.dart`, PR 2) e `{catchup-id}` dalla guida
+      Fatti i valori dell'intestazione; manca `{catchup-id}` dalla guida
 - [ ] **Contenuti protetti da DRM, solo in modo legittimo** (richiesta utente: "non per aggirare"): riprodurli
       quando il servizio fornisce una licenza valida, con i componenti ufficiali previsti (es. Widevine tramite il
       sistema operativo/la piattaforma, ClearKey dichiarato dalla playlist con `#KODIPROP`/`license_key`). **Mai**
@@ -408,7 +422,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [~] Tasti multimediali, numeri canale, CH+/CH−, Info, Guida, Rosso/Verde/Giallo/Blu, gamepad. Fatti: numeri,
       CH+/CH−, ⏭/⏮, ⏯ (ferma o riprende), ⏹, Guida, Info, rosso preferiti, verde guida, giallo ultimo canale, blu
       scorciatoie, zoom = schermo intero. Manca il gamepad
-- [ ] Scorciatoie da tastiera per tutto (zapping, volume, audio, sottotitoli, qualità, registra, preferiti, cerca)
+- [x] Scorciatoie da tastiera per tutto (zapping, volume, audio, sottotitoli, qualità, registra, preferiti, cerca)
 - [x] Mappatura personalizzabile con rilevamento dei conflitti e ripristino predefiniti (Impostazioni ›
       Scorciatoie: si preme il tasto da aggiungere; un tasto già usato passa alla nuova azione e lo si dice)
 - [x] Riepilogo scorciatoie richiamabile (tasto `?`)
@@ -448,24 +462,30 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 
 ## Registrazioni automatiche dalla guida (equivalente dell'AutoTimer di enigma2, richiesta utente)
 Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
-- [ ] Regole di registrazione automatica: cercano nella guida EPG per titolo (esatto, contiene, inizia con,
+- [~] Regole di registrazione automatica: cercano nella guida EPG per titolo (esatto, contiene, inizia con,
       espressione regolare), parole nella descrizione, canali o gruppi, giorni della settimana e fasce orarie
-- [ ] Ogni aggiornamento della guida riapplica le regole e programma le registrazioni (anche sul server, 24/7)
-- [ ] Niente doppioni: salta episodi già registrati o programmati (titolo + sottotitolo/episodio/descrizione,
+      Fatto (app e server, `stream_core`): titolo, trama, un canale, giorni, ora. Mancano espressioni regolari e gruppi
+- [x] Ogni aggiornamento della guida riapplica le regole e programma le registrazioni (anche sul server, 24/7)
+- [x] Niente doppioni: salta episodi già registrati o programmati (titolo + sottotitolo/episodio/descrizione,
       a scelta), anche se trasmessi su un altro canale o in replica
-- [ ] Margini prima/dopo, cartella e nome del file per regola, limite di registrazioni da tenere
+- [~] Margini prima/dopo, cartella e nome del file per regola, limite di registrazioni da tenere
+      Fatti margini generali e numero da conservare; mancano cartella e nome per regola
 - [ ] Conflitti con le altre registrazioni (sintonizzatori/connessioni massime del provider): avviso e scelta
-- [ ] Anteprima "cosa registrerebbe questa regola" prima di salvarla; elenco delle registrazioni create da
+- [x] Anteprima "cosa registrerebbe questa regola" prima di salvarla; elenco delle registrazioni create da
       ogni regola; ricerca di prova sulla guida attuale
-- [ ] Insensibile alle maiuscole (vedi "Maiuscole indifferenti"); regole esportabili come le regole delle playlist
-- [ ] Interfaccia anche su telefono e TV (telecomando), come il gestore delle playlist
+- [~] Insensibile alle maiuscole (vedi "Maiuscole indifferenti"); regole esportabili come le regole delle playlist
+      Manca l'esportazione
+- [~] Interfaccia anche su telefono e TV (telecomando), come il gestore delle playlist
+      Scritta per tastiera e tocco, mai provata su un dispositivo
 
 ## Registrazioni: pannello dettagliato (desktop)
-- [ ] Nella scheda Registrazioni, **elenco dettagliato delle registrazioni in corso**: canale, programma corrente
+- [~] Nella scheda Registrazioni, **elenco dettagliato delle registrazioni in corso**: canale, programma corrente
       dall'EPG, inizio/fine previsti, durata registrata, dimensione del file, spazio residuo stimato
+      Fatti canale, orari, dimensione; mancano programma corrente e spazio stimato
 - [ ] **Salute del flusso registrato fin lì**: bitrate attuale e medio, interruzioni e riconnessioni,
       segmenti persi, errori di continuità, linea temporale con i "buchi" evidenziati, stato a colori (ok/attenzione/errore)
-- [ ] Tasti per ogni registrazione: **▶ guarda** (anche mentre registra), **⏸ pausa**, **⏹ stop**
+- [~] Tasti per ogni registrazione: **▶ guarda** (anche mentre registra), **⏸ pausa**, **⏹ stop**
+      Fatti guarda (anche mentre registra) e stop; manca la pausa
 - [ ] Le registrazioni continuano anche chiudendo il pannello o la finestra principale
 
 ## Finestre staccabili (desktop, multi-schermo)
@@ -483,7 +503,7 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [~] Azione finale configurabile: ferma riproduzione o chiudi app (uscita ordinata) fatte; manca la sospensione
       del PC/dispositivo (serve codice per ogni sistema)
 - [x] Opzionale "Stai ancora guardando?" dopo 2/3/4/6 ore senza tasti né mouse (senza risposta in 1 min si ferma)
-- [ ] Non interrompe mai le registrazioni in corso
+- [x] Non interrompe mai le registrazioni in corso
 
 ## Controllo parentale
 - [x] PIN (salvato solo come hash, mai in chiaro) per sbloccare canali, gruppi o sorgenti bloccati. Fatto
@@ -506,7 +526,7 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [x] Mouse: clic per selezionare, doppio clic schermo intero, rotella per volume, tasto centrale = muto
 - [x] Clic destro (o pressione lunga) sul canale = menù: guarda, guarda una variante, preferiti, informazioni
 - [x] Mouse: rotella per lo zapping in alternativa al volume (Impostazioni › Riproduzione)
-- [ ] "Registra" nel menù del canale quando ci saranno le registrazioni
+- [x] "Registra" nel menù del canale quando ci saranno le registrazioni
 - [x] Puntatore e overlay che si nascondono da soli quando il mouse è fermo; overlay che compaiono al passaggio
 - [ ] Trackpad: scorrimento a due dita nella guida EPG (orizzontale = tempo, verticale = canali),
       pizzico per zoom/riempimento del video, gesti a due dita per lo zapping (configurabili)
@@ -526,21 +546,27 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 ## Flussi multiqualità (HLS/DASH)
 - [ ] Modalità: automatica (ABR), qualità massima, qualità fissa, limite di risoluzione o di bitrate
 - [ ] Preferenze per tipo di rete (Wi-Fi/Ethernet vs mobile) e per singolo canale
-- [ ] Selettore qualità nel player, con le varianti reali del manifest (risoluzione, fps, bitrate, codec)
+- [x] Selettore qualità nel player, con le varianti reali del manifest (risoluzione, fps, bitrate, codec)
+      Nel menù delle tracce (T)
 - [ ] Preferenza codec (es. H.264 vs HEVC/AV1 secondo l'hardware) e lingua audio preferita
 - [ ] Stessa logica per le varianti di canale raggruppate nell'albero
 
 ## Registrazioni (menù a parte, senza disturbare la visione)
-- [ ] Menù "Registrazioni" separato: in corso, programmate, completate, errori
-- [ ] Registrazione immediata del canale in visione o di qualsiasi altro, **anche di più canali insieme**
-- [ ] Motore separato dal player (copia del flusso senza ricodifica): la visione non rallenta
-- [~] Programmazione dalla guida EPG (fatto, sul server collegato: `app/lib/src/server_recorder.dart`); con margini
+- [x] Menù "Registrazioni" separato: in corso, programmate, completate, errori
+      `app/lib/src/ui/recordings_page.dart` (H)
+- [x] Registrazione immediata del canale in visione o di qualsiasi altro, **anche di più canali insieme**
+      E, oppure "Registra…" nel menù del canale: `app/lib/src/local_recorder.dart`
+- [x] Motore separato dal player (copia del flusso senza ricodifica): la visione non rallenta
+- [x] Programmazione dalla guida EPG (fatto, sul server collegato: `app/lib/src/server_recorder.dart`); con margini
       regolabili; mancano ricorrenze per titolo o fascia oraria
-- [ ] Controllo spazio libero, conflitti di banda/connessioni, ripresa dopo interruzioni dello stream
+      Anche sul computer e con regole per titolo e fascia oraria
+- [~] Controllo spazio libero, conflitti di banda/connessioni, ripresa dopo interruzioni dello stream
+      Mancano i conflitti tra collegamenti
 - [ ] Qualità da registrare (ABR o fissa), formato TS/MKV
-- [ ] **Nomi file dall'EPG** se disponibile (titolo, episodio, canale, data/ora), altrimenti canale + data/ora;
+- [~] **Nomi file dall'EPG** se disponibile (titolo, episodio, canale, data/ora), altrimenti canale + data/ora;
       modello personalizzabile (es. `{titolo} - {canale} - {data}`)
-- [ ] Nomi **sempre validi per Windows** (anche su Linux/macOS, per NAS e condivisioni): niente `< > : " / \ | ? *`
+      Schema fisso scelto dall'utente: `AAAA.mm.GG-HH.mm.SS.mmm-canale-trasmissione`
+- [x] Nomi **sempre validi per Windows** (anche su Linux/macOS, per NAS e condivisioni): niente `< > : " / \ | ? *`
       e caratteri di controllo, niente punto/spazio finale, niente nomi riservati (`CON`, `PRN`, `AUX`, `NUL`,
       `COM1`–`COM9`, `LPT1`–`LPT9`), limite di lunghezza del percorso, numerazione se il file esiste già
 - [ ] Notifiche discrete (inizio/fine/errore) senza interrompere la visione
@@ -597,10 +623,12 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
       scorrimento con trascinamento, Maiusc+rotella, trackpad, frecce, "Adesso"/±2 ore/giorno dopo; clic su un
       programma = dettagli e "Guarda", clic sul canale = sintonizza. Dati a blocchi di 6 ore dall'isolate
       (`GuideData`), una richiesta per blocco con tutti i canali visibili
-- [ ] Guida: video in un riquadro mentre si sfoglia (vedi "Guida con anteprima"), salto a data/ora,
+- [~] Guida: video in un riquadro mentre si sfoglia (vedi "Guida con anteprima"), salto a data/ora,
       promemoria e registrazione dal programma, navigazione completa da tastiera/telecomando tra le celle
+      Manca il salto a una data a scelta
 - [ ] Guida: provarla a mano con una guida vera e molti canali (fluidità dello scorrimento)
-- [ ] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
+- [~] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
+      Progetti scritti (`app/android`, `app/ios`), mai compilati
 
 ## Desktop: Windows, macOS, Linux
 - [ ] **Windows** 10/11 x64 (poi ARM64): installer (MSIX o Inno Setup) + versione portable; decodifica D3D11VA/NVDEC
@@ -612,18 +640,19 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [ ] Schermo intero: provarlo a mano su Windows, macOS e Linux; se l'utente esce dallo schermo intero dal sistema
       (es. pulsante verde di macOS) l'app non lo sa e resta in "solo video": servono gli eventi della finestra
 - [ ] Schermo intero: nascondere il puntatore del mouse dopo qualche secondo di inattività
-- [ ] Finestra: sempre in primo piano, mini-player, multi-monitor, posizione ricordata
+- [~] Finestra: sempre in primo piano, mini-player, multi-monitor, posizione ricordata
 - [ ] Tasti multimediali della tastiera e integrazione con i controlli multimediali del sistema
       (Windows SMTC, macOS Now Playing, Linux MPRIS)
 - [x] Inibizione dello standby e dello screensaver durante la visione (anche in multiview; non con il lettore
       fermo o in errore): `KeepAwake` + canale `palinsestra/window` (GTK `gtk_application_inhibit`, Windows
       `SetThreadExecutionState`, macOS `IOPMAssertion`). Da provare a mano sui tre sistemi
-- [ ] Percorsi dati corretti per ogni OS (AppData, Application Support, XDG)
+- [x] Percorsi dati corretti per ogni OS (AppData, Application Support, XDG)
 - [ ] Build e test automatici per i tre sistemi nella CI
 
 ## Android TV e Google TV
-- [ ] Requisiti del launcher TV: categoria `LEANBACK_LAUNCHER`, banner 320×180, `leanback` e `touchscreen`
+- [x] Requisiti del launcher TV: categoria `LEANBACK_LAUNCHER`, banner 320×180, `leanback` e `touchscreen`
       dichiarati come non obbligatori (stessa APK per telefoni, tablet e TV)
+      Nel manifest; da provare su una TV
 - [ ] Interfaccia "10-foot": focus sempre visibile, nessun elemento raggiungibile solo col tocco, testi grandi
 - [ ] **Cambio automatico della frequenza dello schermo** (50/60 Hz) in base al flusso: in Italia le TV sono a 50 fps,
       senza adattamento le immagini scattano
@@ -691,7 +720,7 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 **Registrazioni 24/7**
 - [~] Registrazioni eseguite dal server direttamente sul NAS, anche con tutti i client spenti. Fatto: subito o a
       orario, ripresa dopo cadute e riavvii, controllo dello spazio prima e durante, pagina web e API. Anche dalla guida dell'app, con margini prima e
-      dopo. Mancano: serie e regole, HLS con audio separato, salute del flusso registrato
+      dopo. Con regole per le serie. Mancano: HLS con audio separato, salute del flusso registrato
 - [ ] Il pannello registrazioni dei client (salute del flusso, ▶ ⏸ ⏹) si collega al server
 - [~] Libreria delle registrazioni riproducibile da ogni dispositivo (fatto: gruppo «Registrazioni»), con ripresa dal punto di interruzione
 
@@ -723,10 +752,12 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [x] Client Dart in `library_core` (`wltv.dart`: `WltvClient`, `WltvSidecar`) e avvio del sidecar
       dall'app solo al primo canale `plugin://`, con failover alle varianti se la risoluzione fallisce,
       DRM segnalato senza nuovi tentativi, risposte arrivate dopo un cambio di canale scartate
-- [ ] Impostazioni: percorso di Python e del sidecar dall'interfaccia (ora variabili
+- [~] Impostazioni: percorso di Python e del sidecar dall'interfaccia (ora variabili
       `PALINSESTRA_WLTV_PYTHON` / `PALINSESTRA_WLTV_SIDECAR_DIR` o ricerca accanto all'eseguibile)
-- [ ] Distribuzione: sidecar copiato nei pacchetti desktop, Python incluso per Windows/macOS
+      Fatto il controllo dalle Impostazioni; il percorso si trova da solo o con le variabili
+- [~] Distribuzione: sidecar copiato nei pacchetti desktop, Python incluso per Windows/macOS
       (embeddable), sidecar nell'immagine del server
+      Fatto negli script d'installazione (Python con `requests` su Windows); non nell'immagine del server
 - [ ] Android/TV: tramite il server (vedi sopra) o soluzione dedicata, da decidere
 - [ ] Prova reale con rete libera sui broadcaster principali (qui la rete verso i siti è bloccata)
 

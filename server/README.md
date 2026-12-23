@@ -109,6 +109,10 @@ Tutte sotto `/v1`, con il token di amministrazione. Errori: `{"error": codice, "
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
 | `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`) |
 | `POST recordings/<id>/stop` · `DELETE recordings/<id>` | ferma tenendo il file · annulla o elimina, file compreso |
+| `GET rules` · `POST rules` | regole automatiche: elenco · aggiungi (`text`, e volendo `match`: `contains`, `startsWith`, `exact`; `everywhere`, `channelId`, `days` da 1 a 7, `fromMinute`, `toMinute`, `keep`, `enabled`) |
+| `POST rules/preview` | che cosa registrerebbe una regola, senza salvarla |
+| `PUT rules/<id>` · `DELETE rules/<id>` | sostituisce · elimina (le registrazioni fatte restano) |
+| `GET search?q=` | trasmissioni dei prossimi 14 giorni |
 | `GET settings` · `PATCH settings` | impostazioni generali (`recordingsDir`, `minFreeGb`, `marginBefore`, `marginAfter`, `backupHours`, `backupKeep`; `null` = valore di partenza) |
 | `GET users` · `POST users` | elenco con gli indirizzi · aggiungi (`name`) |
 | `PATCH users/<id>` · `DELETE users/<id>` | modifica (`name`, `hiddenGroups`, `recordings`) · elimina |

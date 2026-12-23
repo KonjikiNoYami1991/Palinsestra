@@ -16,9 +16,14 @@
 ## Server (facoltativo)
 
 `server/` (Dart, headless) usa `backend_core`, lo stesso dell'app: libreria centralizzata, playlist e guida
-unificate, inoltro degli stream (una connessione per canale), sidecar WorldLiveTV. In seguito: registrazioni
-24/7 e sincronizzazione tra dispositivi. Gira su Proxmox (LXC/VM)
+unificate, inoltro degli stream (una connessione per canale), sidecar WorldLiveTV, registrazioni e regole. In seguito:
+sincronizzazione tra dispositivi. Gira su Proxmox (LXC/VM)
 o NAS con Docker. I client funzionano anche senza server.
+
+`packages/stream_core` contiene inoltro degli stream (`StreamHub`), registratore (`Recorder`) e regole (`AutoRecorder`),
+usati da server e app. Nell'app li avvia `LocalRecorder` (`app/lib/src/local_recorder.dart`) dietro un indirizzo
+`127.0.0.1` con chiave casuale: se il canale in visione è anche in registrazione, il player passa da lì e la sorgente vede
+un solo collegamento.
 
 ## Principi
 

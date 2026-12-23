@@ -27,14 +27,14 @@ recordings and an optional homelab server.
 </div>
 
 > ⚠️ **Status:** in development, not ready for daily use yet. The core packages (playlists, EPG guide,
-> channel library, storage) are complete and tested; the desktop app works but has not been thoroughly
-> tried on every system yet. Progress is tracked in [`TODO.md`](TODO.md) (in Italian).
+> channel library, storage) are complete and tested; the desktop app has been used on Linux with test
+> streams, never built on real Windows or macOS machines. Android and iOS have a project that was never built. Progress is tracked in [`TODO.md`](TODO.md) (in Italian).
 
 ## ✅ Already working
 
 - **[Palinsestra Server](server/README.md)** (optional) for Docker or LXC: one playlist and one guide for every
   player at home, a single connection per channel, automatic switch between variants of the same channel,
-  recordings with disk space checks, users with their own groups, web admin page and automatic backups; the app connects with address and token
+  recordings with disk space checks and automatic rules for series, users with their own groups, web admin page and automatic backups; the app connects with address and token
   and records on the server from its own guide
 - **Playlists from files and links**, credentials kept in the system keychain, automatic refresh, originals **never modified**
 - **Channel tree** with variants, playlist order respected, favourites and custom order;
@@ -93,6 +93,13 @@ recordings and an optional homelab server.
 - **List filters**: one playlist only, favourites only, only channels with a guide (also together with search);
   recent searches one click away
 - **Narrow windows and phones**: groups in a drawer, video on top and channels below
+- **Live pause**: pause, 10 seconds back or forward and back to live, with adjustable memory; quality choice for streams
+  that offer more than one
+- **Recordings on your computer**, several channels at once and while you watch something else: right away, from the guide
+  or with **automatic rules** for series (repeats skipped, margins, how many to keep); a single connection when you watch
+  and record the same channel, disk space checks, file names from the guide that are always valid on Windows
+- **Guide search**: when a programme is on, across all channels
+- **Backup and restore** from Settings, and a check for **WorldLiveTV** channels
 - **Frame grab** (S key or button on the video), saved to your Pictures folder
 - **Mini player** (P key): a small always-on-top window with just the video
 - **Custom group order** (right click or long press on a group), with a way back to the playlist order
@@ -111,8 +118,8 @@ recordings and an optional homelab server.
 
 **🎬 Robust, full-featured player** (libmpv)
 - HLS, DASH, MPEG-TS; automatic hardware acceleration with software fallback
-- Live pause and rewind, audio tracks, subtitles, teletext
-- Preferences for multi-quality streams (auto, highest, fixed, limits per Wi-Fi/mobile network)
+- Teletext and DVB subtitles tried on real channels
+- Quality limits per Wi-Fi or mobile network
 - Automatic reconnection and **safe failover**: it only switches to another variant **of the same channel**, never to a different one
 - Multiview, picture-in-picture, detachable windows for multi-monitor setups, each with its own controls and zapping
 - Semi-transparent info bar on channel change and a guide with live video in a corner
@@ -134,8 +141,7 @@ recordings and an optional homelab server.
 - Program reminders and an "end of program" sleep timer
 
 **⏺️ Recordings**
-- Several channels at once without disturbing playback; scheduling from the guide
-- File names taken from the EPG and always valid on Windows too
+- Channels with audio separate from video
 - Detailed panel with the **health of the recorded stream** and ▶ ⏸ ⏹ buttons
 
 **🖥️ Palinsestra Server (optional)**
@@ -148,11 +154,12 @@ recordings and an optional homelab server.
 
 | Platform | Status |
 |---|---|
-| Windows · macOS · Linux | First release target (mouse, trackpad, keyboard and PC remotes) |
-| Android · Android TV · Google TV | Planned (gestures on mobile, remote on TV, automatic 50/60 Hz) |
-| Fire TV Stick (Fire OS) | Planned (same Android app) |
+| Linux | Works (tried with test streams) |
+| Windows · macOS | Ready to build, never tried on a real computer |
+| Android · Android TV · Google TV | Project ready, never built; gestures, picture-in-picture and automatic 50/60 Hz missing |
+| Fire TV Stick (Fire OS) | Same as Android (same app) |
 | Fire TV on Vega OS | Under evaluation (cannot run Android apps) |
-| iOS | Planned, distribution to be evaluated |
+| iOS | Project ready, never built; no recordings; distribution to be evaluated |
 | Apple TV | Postponed |
 
 ## 🏗️ Layout
@@ -163,6 +170,7 @@ recordings and an optional homelab server.
 | `packages/m3u_core/` | Lossless M3U parser/serializer (UTF-8, Latin-1, UTF-16) ✅ |
 | `packages/epg_core/` | Streaming XMLTV reader (xml / xml.gz) and indexing |
 | `packages/backend_core/` | Storage and background updates shared by app and server |
+| `packages/stream_core/` | Stream relay, recordings and rules shared by app and server |
 | `server/` | [Optional homelab server](server/README.md) |
 | `sidecar/wltv_resolver/` | Resolver for WorldLiveTV `plugin://` links |
 | `install/` | Optional install scripts for app and server ([guides](docs/guide/README.md), in Italian) |

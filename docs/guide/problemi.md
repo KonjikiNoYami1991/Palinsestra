@@ -123,7 +123,7 @@ Funzionano solo con l'app aperta.
 
 ### Non trovo le istantanee
 
-Sono nella cartella **Immagini**. Su macOS le protezioni del sistema potrebbero impedirne il salvataggio.
+Sono nella cartella **Immagini**.
 
 ## Server
 
@@ -166,7 +166,13 @@ aprire lui, e deve poterli raggiungere.
 
 ### Nella guida dell'app non c'è «Registra»
 
-Il pulsante compare solo se il canale arriva da un [server collegato](usare-server.md) e la trasmissione non è già finita.
+Manca se la trasmissione è già finita, se il canale è un file o usa un tipo di flusso che non si può registrare (`udp://`,
+`rtp://`, `rtsp://`, `rtmp://`).
+
+### La registrazione programmata non è partita
+
+Quelle dell'app partono solo se **l'app è aperta** e il computer è acceso, non sospeso. Per registrare sempre usa il
+[server](usare-server.md#️-registrare).
 
 ### «Il server non accetta il token»
 
@@ -175,7 +181,7 @@ utenti e quello della playlist permettono solo di guardare.
 
 ### Non parte o si è fermata da sola
 
-Leggi lo stato nella pagina. Le cause più comuni:
+Leggi lo stato in **Registrazioni**, nell'app (**H**) o nella pagina del server. Le cause più comuni:
 
 - **manca spazio**: elimina qualcosa o abbassa il minimo nelle [impostazioni](usare-server.md#️-impostazioni-generali);
 - **il canale non si può registrare**: è cifrato, DASH o con l'audio separato.

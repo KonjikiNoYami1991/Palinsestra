@@ -6,7 +6,8 @@
 Quello che trovi oltre il primo canale. Non devi leggerla tutta: scegli l'argomento.
 
 [Trovare un canale](#-trovare-un-canale) · [Preferiti](#-preferiti) · [Durante la visione](#️-durante-la-visione) ·
-[Guida e promemoria](#️-guida-tv-e-promemoria) · [Multiview](#-multiview-fino-a-quattro-canali-insieme) ·
+[Pausa della diretta](#️-mettere-in-pausa-la-diretta) · [Guida e promemoria](#️-guida-tv-e-promemoria) ·
+[Registrare](#️-registrare) · [Multiview](#-multiview-fino-a-quattro-canali-insieme) ·
 [Più utenti](#-più-utenti-sullo-stesso-computer) · [Controllo parentale](#-controllo-parentale) ·
 [Impostazioni](#️-impostazioni) · [Scorciatoie](#️-scorciatoie) · [I miei dati](#-dove-stanno-i-miei-dati)
 
@@ -15,11 +16,12 @@ Quello che trovi oltre il primo canale. Non devi leggerla tutta: scegli l'argome
 ## 🔎 Trovare un canale
 
 - **Cerca**: scrivi nome, gruppo o numero. Piccoli errori di battitura sono perdonati.
-- **Filtri** (icona a imbuto): solo i preferiti, solo i canali con la guida, una sola playlist.
+- **Filtri** (icona a imbuto): solo i preferiti, solo i canali con la guida, una sola playlist, oppure
+  «Senza quelli guasti all'ultimo controllo» (vale dopo un [controllo dei canali](playlist.md#controllare-i-canali)).
 - **Ordina** (icona con le tre righe): ordine della playlist, alfabetico o per numero.
 - **Numero**: digita le cifre sulla tastiera e l'app va a quel canale. **Invio** per non aspettare.
 
-Con un **clic destro** su un canale trovi il suo menù: preferiti, varianti, informazioni.
+Con un **clic destro** su un canale trovi il suo menù: preferiti, varianti, registrazione, informazioni.
 
 ![Il menù di un canale](immagini/menu-canale.webp)
 
@@ -37,7 +39,8 @@ Muovi il mouse sul video per vedere i comandi.
 
 | Vuoi… | Fai |
 |---|---|
-| cambiare lingua o mettere i sottotitoli | **T** |
+| cambiare lingua, sottotitoli o qualità del video | **T** |
+| registrare quello che vedi | **E** |
 | cambiare le proporzioni dell'immagine | **R** |
 | una finestrella sempre in primo piano | **P** |
 | salvare un fotogramma | **S**: finisce nella cartella Immagini |
@@ -48,6 +51,20 @@ Muovi il mouse sul video per vedere i comandi.
 **Se un canale cade**, l'app riprova e poi passa a un'altra variante dello **stesso** canale, avvisandoti. Non ti
 porta mai su un canale diverso.
 
+## ⏯️ Mettere in pausa la diretta
+
+Suona il telefono? Premi **K**, o il tasto ⏯ della tastiera. Quando torni riprendi da lì: in basso leggi quanto sei indietro.
+
+| Tasto | Fa |
+|---|---|
+| **K** | pausa e ripresa |
+| **J** / **L** | indietro / avanti di 10 secondi |
+| **D** | torna in diretta |
+
+Quanto si può tornare indietro dipende dalla **Memoria per la pausa della diretta** (Impostazioni, da 128 MB a 4 GB): con
+512 MB, il valore di partenza, un canale HD da 8 Mbit/s tiene circa 4 minuti (metà della memoria
+serve a ciò che hai già visto, metà a ciò che deve ancora arrivare). Se cambi canale si ricomincia da capo.
+
 ## 🗓️ Guida TV e promemoria
 
 Premi **G**. Con un clic su un programma si apre la sua scheda:
@@ -57,13 +74,39 @@ Premi **G**. Con un clic su un programma si apre la sua scheda:
 - **Guarda ora** passa al canale.
 - **Promemoria** ti avvisa poco prima dell'inizio; **Tutte le puntate** lo fa ogni volta che il titolo torna in guida.
 - **Rivedi** e **Dall'inizio** compaiono solo se il tuo fornitore offre il replay.
-- **Registra** compare solo sui canali che arrivano dal [server](usare-server.md#dalla-guida-dellapp): registra lui, anche
-  se poi chiudi l'app.
+- **Registra** e **Registra sempre…**: vedi [Registrare](#️-registrare).
+
+**Quando danno quel film?** Nella guida premi **Ctrl+F** (o la lente) e scrivi il titolo: cerca in tutti i canali, a
+richiesta anche in sottotitolo e trama. Dal risultato puoi mettere un promemoria o registrare.
 
 Se la guida manca o è incompleta, puoi [aggiungerne una](playlist.md#aggiungere-una-guida-tv).
 
 > [!IMPORTANT]
-> I promemoria funzionano solo **finché l'app è aperta**. Le registrazioni no: le fa il [server](usare-server.md#️-registrare).
+> I promemoria funzionano solo **finché l'app è aperta**.
+
+## ⏺️ Registrare
+
+L'app registra **sul tuo computer**, anche più canali insieme e anche mentre guardi altro.
+
+- **Subito**: **E** sul canale che guardi, di nuovo **E** per fermare. Oppure **Registra…** nel menù di un canale, per
+  scegliere fino a quando.
+- **Una trasmissione**: cliccala nella guida e premi **Registra**. Parte 2 minuti prima e finisce 10 minuti dopo; i due
+  margini si cambiano nelle Impostazioni.
+- **Un programma ogni volta**: **Registra sempre…** crea una regola. Scegli il titolo, il canale, i giorni, l'ora e quante
+  registrazioni conservare; **Che cosa registrerebbe?** te lo mostra prima di salvare. Le repliche già registrate si
+  saltano.
+
+Con **H** apri le **Registrazioni**: quelle in corso, programmate e finite, più le tue regole. Da lì le guardi (anche
+mentre sono in corso), le fermi, le elimini o apri la loro cartella. Per cambiare cartella: **Impostazioni**.
+
+> [!IMPORTANT]
+> Il computer registra solo **con l'app aperta e il PC acceso**. Se chiudi mentre registra, l'app ti chiede conferma. Per
+> registrare sempre c'è il [server](usare-server.md#️-registrare): sui suoi canali, **Registra** nella guida lascia fare a lui.
+
+Sotto i 5 GB liberi non si comincia, e una registrazione in corso si ferma **tenendo il file**. Guardare e registrare lo
+**stesso** canale usa un solo collegamento; registrarne un altro ne usa un secondo, che il tuo abbonamento potrebbe non
+permettere. Non si registrano i canali cifrati, DASH o con l'audio separato dal video. Registra solo quello che la legge e
+il tuo contratto ti permettono.
 
 ## 🔲 Multiview: fino a quattro canali insieme
 
@@ -133,6 +176,9 @@ Premi **?** nell'app per l'elenco completo. Si cambiano in **Impostazioni › Ta
 | **0…9** | numero di canale | **P** | mini lettore |
 | **+ / −** | volume | **S** | salva il fotogramma |
 | **M** | muto | **I** | statistiche |
+| **K** | pausa e ripresa | **E** | registra o ferma |
+| **J** / **L** | 10 s indietro / avanti | **H** | registrazioni |
+| **D** | torna in diretta | **Ctrl+F** (in guida) | cerca nella guida |
 | **Ctrl+D** | preferito | **Ctrl+0…9** | tutti i canali, liste |
 
 Con un telecomando: 🔴 preferiti · 🟢 guida · 🟡 canale di prima · 🔵 aiuto.
@@ -142,11 +188,13 @@ Con un telecomando: 🔴 preferiti · 🟢 guida · 🟡 canale di prima · 🔵
 | Sistema | Cartella |
 |---|---|
 | Windows | `%APPDATA%\Palinsestra` |
-| macOS | `~/Library/Containers/org.palinsestra.palinsestra/Data/Library/Application Support/Palinsestra` |
+| macOS | `~/Library/Application Support/Palinsestra` |
 | Linux | `~/.local/share/palinsestra` |
 
-**Per fare una copia di sicurezza** chiudi l'app e copia tutta la cartella. Utenti e password delle playlist non sono lì:
-restano nel portachiavi del sistema, e su un altro computer vanno riscritti.
+**Per fare una copia di sicurezza**: **Impostazioni › Salva un backup…** e scegli una cartella. Per tornare indietro, o
+passare a un altro computer: **Ripristina…**, poi chiudi e riapri l'app. I dati di prima finiscono nella sottocartella
+`prima-del-ripristino`, così puoi ripensarci. Utenti e password delle playlist restano nel portachiavi del sistema e su un
+altro computer vanno riscritti; i video registrati non fanno parte del backup.
 
 L'app non invia statistiche né dati d'uso. Si collega solo agli indirizzi delle tue playlist, guide e loghi.
 

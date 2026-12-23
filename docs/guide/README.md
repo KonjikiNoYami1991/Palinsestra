@@ -50,8 +50,8 @@ flowchart LR
 
 | Pezzo | A che serve | Ti serve se… |
 |---|---|---|
-| **App** | guardare i canali, con guida, preferiti, multiview ed editor | vuoi guardare la TV dal computer |
-| **Server** | raccogliere playlist e guida in un posto solo e darle a tutti i dispositivi; registrare | hai più schermi, usi Kodi, o vuoi registrare |
+| **App** | guardare e registrare i canali, con guida, preferiti, multiview ed editor | vuoi guardare la TV dal computer |
+| **Server** | raccogliere playlist e guida in un posto solo e darle a tutti i dispositivi; registrare anche a computer spento | hai più schermi, usi Kodi, o vuoi registrare sempre |
 | **WorldLiveTV** | aprire i canali con indirizzo `plugin://plugin.video.wltvhelper/…` | usi le playlist WorldLiveTV |
 
 ## 🚧 A che punto è
@@ -60,14 +60,17 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 
 - **Non c'è ancora un programma pronto da scaricare.** L'app e il server si compilano sul tuo computer: ci pensa
   uno [script](#-gli-script-dinstallazione), oppure segui i passi a mano.
-- **Android, Android TV, Fire TV e iPhone non hanno ancora l'app.** Con il server puoi però usare Kodi, VLC e
-  altri lettori.
+- **Android, Android TV, Fire TV e iPhone**: il progetto dell'app c'è, ma non è mai stato compilato né provato
+  ([come tentare](installare-app.md#-android-android-tv-e-iphone-sperimentale)). Con il server puoi intanto usare Kodi, VLC
+  e altri lettori.
 - Che cosa è stato provato davvero:
 
 | | Stato |
 |---|---|
 | App su Linux (Ubuntu 24.04, PC a 64 bit) | ✅ compilata, installata e usata |
 | App su Windows e macOS | ⚠️ la versione attuale non è ancora stata provata |
+| Registrazioni, pausa della diretta e ricerca nella guida dell'app | ✅ usate su Linux con flussi di prova; ⚠️ mai con canali veri |
+| App su Android, Android TV, Fire TV e iPhone | ⚠️ mai compilata |
 | Server, avviato direttamente o in Docker | ✅ provato su PC a 64 bit |
 | Costruzione completa dell'immagine Docker | ⚠️ da provare |
 | Server in un container LXC di Proxmox | ⚠️ da provare; provato in un container Ubuntu con systemd |

@@ -113,6 +113,12 @@ computer, e chi usa quell'app potrà registrare.
 
 Dalla stessa scheda puoi annullarla, o fermarla tenendo la parte già registrata.
 
+### Le serie: regole automatiche
+
+In **Nuova regola** scrivi un titolo e, se vuoi, limitalo a un canale, ad alcuni giorni o a una fascia oraria. Il server
+registra da solo ogni nuova puntata trovata nei prossimi 7 giorni e salta le repliche. Prima di salvare puoi vedere che cosa
+registrerebbe; con **Da conservare** elimina da solo le più vecchie.
+
 ### Minuti in più prima e dopo
 
 I programmi cominciano prima o finiscono tardi: per questo ogni registrazione parte **2 minuti prima** e finisce

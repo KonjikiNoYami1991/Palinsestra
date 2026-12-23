@@ -27,14 +27,14 @@ registrazioni e un server facoltativo per l'homelab.
 </div>
 
 > ⚠️ **Stato:** in sviluppo, non ancora pronto per l'uso quotidiano. I pacchetti di base (playlist, guida EPG,
-> libreria dei canali, archivi) sono completi e testati; l'app desktop funziona ma non è ancora stata provata a
-> fondo su tutti i sistemi. Avanzamento in [`TODO.md`](TODO.md).
+> libreria dei canali, archivi) sono completi e testati; l'app desktop è stata usata su Linux con flussi di prova, mai
+> compilata su Windows e macOS veri. Android e iOS hanno il progetto, mai compilato. Avanzamento in [`TODO.md`](TODO.md).
 
 ## ✅ Già pronto
 
 - **[Palinsestra Server](server/README.md)** (facoltativo) per Docker o LXC: una playlist e una guida per tutti i
   player di casa, una sola connessione per canale, passaggio automatico alle varianti dello stesso canale,
-  registrazioni con controllo dello spazio, utenti con i loro gruppi, pagina web di amministrazione e backup automatici; l'app si collega con
+  registrazioni con controllo dello spazio e regole automatiche per le serie, utenti con i loro gruppi, pagina web di amministrazione e backup automatici; l'app si collega con
   indirizzo e token e registra sul server dalla sua guida
 - **Playlist da file e link**, con credenziali nel portachiavi, aggiornamento automatico e originali **mai modificati**
 - **Albero dei canali** con varianti, ordine della playlist rispettato, preferiti e ordine personalizzato;
@@ -93,6 +93,13 @@ registrazioni e un server facoltativo per l'homelab.
 - **Filtri della lista**: solo una playlist, solo preferiti, solo canali con la guida (anche insieme alla ricerca);
   ricerche recenti a portata di clic
 - **Finestre strette e telefoni**: gruppi in un cassetto, video sopra e canali sotto
+- **Pausa della diretta**: pausa, 10 secondi indietro o avanti e ritorno in diretta, con memoria regolabile; scelta della
+  qualità nei flussi che ne hanno più di una
+- **Registrazioni sul computer**, anche di più canali insieme e mentre guardi altro: subito, dalla guida o con **regole
+  automatiche** per le serie (repliche saltate, margini, quante conservarne); un solo collegamento se guardi e registri lo
+  stesso canale, controllo dello spazio, nomi dalla guida sempre validi su Windows
+- **Ricerca nella guida**: quando danno un programma, su tutti i canali
+- **Backup e ripristino** dalle Impostazioni e controllo dei canali **WorldLiveTV**
 - **Fotogramma come immagine** (tasto S o pulsante sul video), salvato nella cartella Immagini
 - **Mini lettore** (tasto P): finestra piccola sempre in primo piano, solo video
 - **Ordine dei gruppi** a scelta (clic destro o pressione lunga sul gruppo), con ritorno all'ordine della playlist
@@ -109,8 +116,8 @@ registrazioni e un server facoltativo per l'homelab.
 
 **🎬 Player robusto e completo** (libmpv)
 - HLS, DASH, MPEG-TS; accelerazione hardware automatica con ripiego sul software
-- Pausa e riavvolgimento del live, tracce audio, sottotitoli, teletext
-- Preferenze per i flussi multiqualità (automatica, massima, fissa, limiti per rete Wi-Fi/mobile)
+- Teletext e sottotitoli DVB provati su canali veri
+- Limiti di qualità per rete Wi-Fi o mobile
 - Riconnessione automatica e **failover sicuro**: passa solo a un'altra variante **dello stesso canale**, mai a un canale diverso
 - Multiview, picture-in-picture, finestre staccabili su più schermi con controlli e zapping propri
 - Barra info semitrasparente al cambio canale e guida con il video in un riquadro
@@ -132,8 +139,7 @@ registrazioni e un server facoltativo per l'homelab.
 - Promemoria dei programmi e timer di spegnimento "a fine programma"
 
 **⏺️ Registrazioni**
-- Più canali insieme, senza disturbare la visione; programmazione dalla guida
-- Nomi dei file presi dall'EPG e sempre validi anche su Windows
+- Canali con l'audio separato dal video
 - Pannello dettagliato con la **salute del flusso registrato** e i tasti ▶ ⏸ ⏹
 
 **🖥️ Palinsestra Server (facoltativo)**
@@ -146,11 +152,12 @@ registrazioni e un server facoltativo per l'homelab.
 
 | Piattaforma | Stato |
 |---|---|
-| Windows · macOS · Linux | Prima versione prevista (mouse, trackpad, tastiera e telecomandi PC) |
-| Android · Android TV · Google TV | Previsto (gesti su mobile, telecomando su TV, 50/60 Hz automatico) |
-| Fire TV Stick (Fire OS) | Previsto (stessa app Android) |
+| Linux | Funziona (provata con flussi di prova) |
+| Windows · macOS | Pronta da compilare, mai provata su un computer vero |
+| Android · Android TV · Google TV | Progetto pronto, mai compilato; mancano gesti, picture-in-picture e 50/60 Hz automatico |
+| Fire TV Stick (Fire OS) | Come Android (stessa app) |
 | Fire TV con Vega OS | Da valutare (non esegue app Android) |
-| iOS | Previsto, distribuzione da valutare |
+| iOS | Progetto pronto, mai compilato; niente registrazioni; distribuzione da valutare |
 | Apple TV | Rimandata |
 
 ## 🏗️ Struttura
@@ -161,6 +168,7 @@ registrazioni e un server facoltativo per l'homelab.
 | `packages/m3u_core/` | Parser/serializer M3U senza perdite (UTF-8, Latin-1, UTF-16) ✅ |
 | `packages/epg_core/` | Lettura in streaming XMLTV (xml / xml.gz) e indicizzazione |
 | `packages/backend_core/` | Archivi e aggiornamenti in sottofondo, condivisi tra app e server |
+| `packages/stream_core/` | Inoltro degli stream, registrazioni e regole, condivisi tra app e server |
 | `server/` | [Server facoltativo](server/README.md) per homelab |
 | `sidecar/wltv_resolver/` | Risolutore dei link `plugin://` di WorldLiveTV |
 | `install/` | Script d'installazione facoltativi per app e server ([guide](docs/guide/README.md#-gli-script-dinstallazione)) |

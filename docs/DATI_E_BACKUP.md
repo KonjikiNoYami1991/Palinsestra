@@ -69,6 +69,8 @@ Attenzione: con Docker Compose (senza Swarm) un secret `file:` è solo un file d
 copi nei backup "normali" (o cifra quel backup) e, se puoi, su un disco cifrato.
 
 ## Backup
+- **App:** Impostazioni › Salva un backup (`app/lib/src/backup.dart`). Il ripristino si prepara in `<dati>/ripristino` e
+  si applica all'avvio, prima di aprire gli archivi; i file sostituiti vanno in `<dati>/prima-del-ripristino`.
 - **A caldo, coerente:** `store.backup(destinazione)` (`LibraryStore`, `EpgStore`) usa
   `VACUUM INTO` di SQLite e produce un solo file compatto, senza `-wal`/`-shm`, mentre il
   programma è in funzione ([documentazione](https://www.sqlite.org/lang_vacuum.html#vacuuminto)).

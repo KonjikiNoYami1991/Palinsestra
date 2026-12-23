@@ -3,7 +3,8 @@
 
 # 🖥️ Installare l'app
 
-Scegli il tuo sistema: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-linux)
+Scegli il tuo sistema: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-linux) ·
+[Android e iPhone](#-android-android-tv-e-iphone-sperimentale)
 
 Non c'è ancora un programma già pronto: l'app si **compila sul tuo computer**. Non serve saper programmare, ma
 servono pazienza e spazio: gli strumenti occupano alcuni GB (di più su Windows e macOS) e la prima volta è la più
@@ -41,6 +42,8 @@ Windows 10 o 11 a 64 bit.
    - di attivare la **Modalità sviluppatore**: lo script apre la pagina giusta delle Impostazioni, tu sposti
      l'interruttore e torni al terminale.
 
+   Ti propone anche **Python**: serve solo ai [canali WorldLiveTV](worldlivetv.md), quindi puoi rispondere di no.
+
 4. Alla fine trovi **Palinsestra** nel menu Start.
 
 `-ExecutionPolicy Bypass` vale solo per questo comando: non cambia le regole di sicurezza del computer.
@@ -77,12 +80,9 @@ Windows 10 o 11 a 64 bit.
 macOS 12 o successivo, processore Apple o Intel.
 
 > [!WARNING]
-> La versione attuale non è ancora stata provata su un Mac, script compreso. Ci sono tre limiti prevedibili,
-> dovuti alle protezioni di macOS sull'app:
-> - le playlist da **file** potrebbero non aprirsi: usa un **link**;
-> - il **portachiavi** potrebbe non essere disponibile; in quel caso l'app ti avvisa e ricorda le credenziali solo
->   fino alla chiusura;
-> - i canali **WorldLiveTV** potrebbero funzionare solo passando dal [server](worldlivetv.md#con-il-server).
+> La versione attuale non è ancora stata provata su un Mac, script compreso. Un limite prevedibile: senza la firma
+> di uno sviluppatore Apple il **portachiavi** potrebbe non essere disponibile. In quel caso l'app ti avvisa e ricorda
+> le credenziali solo fino alla chiusura.
 
 ### Con lo script
 
@@ -177,6 +177,34 @@ KWallet). Senza, l'app funziona ma dimentica le credenziali alla chiusura, e te 
 La cartella `bundle` è l'app completa: puoi spostarla dove vuoi, purché intera.
 
 </details>
+
+---
+
+## 📱 Android, Android TV e iPhone (sperimentale)
+
+> [!WARNING]
+> I progetti sono pronti, ma **nessuno li ha ancora compilati**: aspettati qualche intoppo. Non ci sono script.
+
+**Android, Android TV e Fire TV** (la stessa app per tutti):
+
+1. installa Flutter 3.50.3 come per il tuo sistema, qui sopra, e [Android Studio](https://developer.android.com/studio),
+   che porta con sé gli strumenti di Android; poi lancia `flutter doctor --android-licenses`;
+2. dalla cartella `Palinsestra`:
+
+   ```sh
+   cd app
+   flutter pub get --enforce-lockfile
+   flutter build apk --release --split-per-abi
+   ```
+
+3. copia sul dispositivo il file adatto da `app/build/app/outputs/flutter-apk/`: di solito quello `arm64-v8a`, su molte
+   Fire TV Stick quello `armeabi-v7a`. È firmato con una chiave di prova: va bene per te, non per un negozio di app.
+
+**iPhone e iPad** (serve un Mac con Xcode): `tools/deps.sh install ios`, poi apri `app/ios/Runner.xcworkspace`, scegli il
+tuo Apple ID in **Signing & Capabilities** e avvia sul telefono collegato.
+
+Sui telefoni si registra **solo con l'app aperta e in primo piano**, e su iPhone non si registra affatto. I canali
+WorldLiveTV passano solo dal [server](worldlivetv.md#con-il-server).
 
 ---
 

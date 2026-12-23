@@ -9,7 +9,7 @@ Palinsestra è un lettore IPTV **originale**, multipiattaforma, solo per sorgent
 guida EPG XMLTV, editor di playlist senza perdite, lista canali ad albero, registrazioni, server facoltativo
 per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 
-## 2. Stato attuale (19/12/2026)
+## 2. Stato attuale (23/12/2026)
 - ✅ Repository `KonjikiNoYami1991/Palinsestra` (privato), branch `main`, README italiano + inglese.
 - ✅ Licenza **GPL-3.0-or-later**, copyright "Palinsestra contributors".
 - ✅ `packages/m3u_core`: parser M3U senza perdite, 23 test (incluso fuzz su 3000 documenti), tutti verdi.
@@ -38,8 +38,13 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   eseguendo i broadcaster dell'addon ufficiale (scaricato dall'upstream, MD5, hotfix) con un'imitazione
   minima di Kodi, worker isolato con timeout, API HTTP locale con token, 28 test (`tools/check.sh sidecar`).
   L'app lo avvia al primo canale `plugin://` (`WltvSidecar` in `library_core`, serve Python 3 con
-  `requests`). Mancano l'impostazione dei percorsi e la distribuzione nei pacchetti. Vedi
+  `requests`). Gli script d'installazione preparano Python e `requests`. Vedi
   `sidecar/wltv_resolver/README.md`.
+- ✅ `packages/stream_core`: inoltro degli stream, registratore e regole, condivisi tra server e app.
+- ✅ App: registrazioni sul computer (con regole), pausa della diretta, ricerca nella guida, backup e ripristino, controllo
+  WorldLiveTV. Usata a mano su Linux con flussi di prova, mai con canali veri.
+- ⚠️ `app/android` e `app/ios`: progetti scritti ma **mai compilati** (in cloud la rete blocca `dl.google.com`). Windows e
+  macOS mai compilati su macchine vere; `install/app.ps1` mai eseguito.
 - ✅ `packages/backend_core`: archivi e pianificatori in un isolate, senza Flutter, usati da app e server.
 - ✅ `server/`: prima versione (playlist e guida unificate, stream condivisi con failover sicuro, WorldLiveTV
   tramite sidecar, pagina di amministrazione, registrazioni essenziali, backup, Docker/LXC). L'app si collega con indirizzo e token.
@@ -109,7 +114,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
    salvate sono copie della figlia nell'archivio locale, quindi contengono gli indirizzi come la figlia stessa
    (non sono la "Cronologia" degli aggiornamenti, che resta senza credenziali). Prove a mano su Windows/macOS/Linux (e TV col telecomando) di gestore, importazione, doppioni, guida,
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
-2. Poi: Android TV (vedi `TODO.md`).
+2. Correggere ciò che emerge dalle prove dell'utente su Windows e con canali veri ("Prove che può fare solo l'utente" in
+   `TODO.md`). Niente release: repository privato, l'app si compila sul PC con `install/app.ps1`.
+3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, sincronizzazione app-server, VPN.
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |
