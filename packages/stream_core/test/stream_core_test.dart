@@ -74,6 +74,60 @@ void main() {
     );
   });
 
+  test('salute: velocità, buchi, giudizio, andata e ritorno in JSON', () {
+    final h = RecordingHealth();
+    final t = DateTime.utc(2026);
+    for (var i = 0; i <= 60; i++) {
+      h.received(1000000, t.add(Duration(seconds: i)));
+    }
+    final now = t.add(const Duration(seconds: 60));
+    expect(h.rate(now), 8000000);
+    expect(h.averageRate, closeTo(8000000, 200000));
+    expect(h.quality, RecordingQuality.good);
+    // Un'attesa breve o senza errori non è un buco.
+    h.received(1, now.add(const Duration(seconds: 2)), broken: true);
+    expect(h.holeCount, 0);
+    h.received(1, now.add(const Duration(seconds: 12)), broken: true);
+    expect(h.lost, const Duration(seconds: 10));
+    expect(h.quality, RecordingQuality.poor);
+    // Una pausa voluta non conta.
+    h.pause();
+    h.received(1, now.add(const Duration(minutes: 9)), broken: true);
+    expect(h.holeCount, 1);
+    final back = RecordingHealth.fromJson(jsonDecode(jsonEncode(h.toJson())));
+    expect(back.toJson(), h.toJson());
+    expect(RecordingHealth.fromJson('x').quality, RecordingQuality.good);
+  });
+
+  test('continuità MPEG-TS, anche con pacchetti spezzati', () {
+    List<int> packet(int pid, int counter, {bool announced = false}) => [
+      0x47,
+      pid >> 8,
+      pid & 0xff,
+      (announced ? 0x30 : 0x10) | counter,
+      if (announced) ...[1, 0x80],
+      ...List.filled(announced ? 182 : 184, 0),
+    ];
+    final data = [
+      for (var i = 0; i < 40; i++) ...packet(0x100, i % 16),
+      ...packet(0x100, 7), // doppione: 39 % 16
+      ...packet(0x1fff, 3),
+      ...packet(0x100, 11), // salto
+      ...packet(0x100, 2, announced: true), // salto annunciato
+      ...packet(0x100, 3),
+    ];
+    for (final size in [data.length, 100, 188, 1000]) {
+      final c = TsContinuity();
+      var jumps = 0;
+      for (var i = 0; i < data.length; i += size) {
+        jumps += c.scan(
+          data.sublist(i, i + size > data.length ? data.length : i + size),
+        );
+      }
+      expect(jumps, 1, reason: '$size');
+    }
+  });
+
   test('spazio libero letto dal sistema', () async {
     expect(await freeSpace(tmp.path), greaterThan(0));
     expect(await freeSpace('${tmp.path}/manca'), isNull);

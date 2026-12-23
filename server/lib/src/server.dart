@@ -553,6 +553,12 @@ final class PalinsestraServer {
       case ('POST', ['recordings', final id, 'stop']):
         await recorder.stop(recorder[id] ?? (throw _notFound));
         return _json(res, _recordings(req));
+      case ('POST', ['recordings', final id, 'pause' || 'resume']):
+        recorder.setPaused(
+          recorder[id] ?? (throw _notFound),
+          path.last == 'pause',
+        );
+        return _json(res, _recordings(req));
       case ('DELETE', ['recordings', final id]):
         await recorder.remove(recorder[id] ?? (throw _notFound));
         return _json(res, _recordings(req));
@@ -643,6 +649,15 @@ final class PalinsestraServer {
       {
         ...r.toJson(),
         'bytes': recorder.sizeOf(r),
+        'paused': r.paused,
+        if (r.health.bytes > 0) ...{
+          'quality': r.health.quality.name,
+          'rate': r.health.rate(DateTime.now()),
+          'averageRate': r.health.averageRate,
+          'holeCount': r.health.holeCount,
+          'lostSeconds': r.health.lost.inSeconds,
+          'streamErrors': r.health.errors,
+        },
         'url': r.state == RecordingState.done
             ? '${_base(req)}/recordings/${r.id}?token=${tokens.player}'
             : null,

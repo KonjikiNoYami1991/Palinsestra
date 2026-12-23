@@ -821,6 +821,10 @@ $b/page
       );
       final bytes = File('${tmp.path}/rec/${r.file}').readAsBytesSync();
       expect(bytes.toSet(), {'a'.codeUnitAt(0), 'b'.codeUnitAt(0)});
+      expect(r.health.bytes, bytes.length);
+      final shown = (await api('GET', 'recordings') as List).single as Map;
+      expect(shown['quality'], isNotNull);
+      expect(shown['paused'], isFalse);
 
       final m3u = await text(
         await send('GET', '/playlist.m3u', token: server.tokens.player),

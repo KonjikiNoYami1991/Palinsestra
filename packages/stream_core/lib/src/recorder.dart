@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:storage_core/storage_core.dart';
 
 import 'free_space.dart';
+import 'recording_health.dart';
 
 enum RecordingState { scheduled, recording, done, failed }
 
@@ -30,7 +31,8 @@ final class Recording {
     this.directory,
     this.error,
     this.rule,
-  });
+    RecordingHealth? health,
+  }) : health = health ?? RecordingHealth();
 
   factory Recording.fromJson(Map<String, Object?> j) => Recording(
     id: j['id']! as String,
@@ -47,6 +49,7 @@ final class Recording {
     directory: j['directory'] as String?,
     error: j['error'] as String?,
     rule: j['rule'] as String?,
+    health: RecordingHealth.fromJson(j['health']),
   );
 
   final String id;
@@ -88,6 +91,12 @@ final class Recording {
   /// Regola automatica che l'ha creata (`null` = scelta a mano).
   final String? rule;
 
+  final RecordingHealth health;
+
+  /// In pausa per scelta di chi registra: il collegamento resta aperto ma non
+  /// si scrive niente.
+  bool paused = false;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'channelId': channelId,
@@ -103,6 +112,7 @@ final class Recording {
     'directory': ?directory,
     'error': error,
     'rule': ?rule,
+    if (health.bytes > 0) 'health': health.toJson(),
   };
 }
 
@@ -290,6 +300,14 @@ final class Recorder {
     return r;
   }
 
+  /// Pausa e ripresa di una registrazione in corso, nello stesso file.
+  void setPaused(Recording r, bool on) {
+    if (!_running.containsKey(r.id) || r.paused == on) return;
+    r.paused = on;
+    if (on) r.health.pause();
+    onChange?.call();
+  }
+
   /// Ferma una registrazione in corso, tenendo il file.
   Future<void> stop(Recording r) async {
     final job = _running[r.id];
@@ -445,6 +463,13 @@ final class _Job {
   String? _map;
   bool fatal = false;
 
+  /// Solo per i flussi continui: ogni segmento HLS può numerare da capo.
+  final _continuity = TsContinuity();
+
+  /// Il prossimo dato arriva dopo un'interruzione.
+  bool _broken = false;
+  bool _steady = false;
+
   Future<void> get finished => _finished.future;
   void done() => _finished.complete();
 
@@ -472,13 +497,16 @@ final class _Job {
         if (_end.isCompleted) break;
         r.error = e is _Retry ? e.message : 'Stream interrotto';
       }
+      _broken = true;
       await Future.any([Future<void>.delayed(owner.retryAfter), _end.future]);
     }
     end();
     await _out?.close();
+    r.paused = false;
   }
 
   Future<void> _write(List<int> bytes, String extension) async {
+    if (r.paused) return;
     if (_out == null) {
       // Creato subito: due registrazioni che partono insieme non possono
       // prendersi lo stesso nome.
@@ -496,6 +524,13 @@ final class _Job {
       owner._save();
     }
     await _out!.writeFrom(bytes);
+    r.health.received(
+      bytes.length,
+      DateTime.now(),
+      broken: _broken,
+      steady: _steady,
+    );
+    _broken = false;
   }
 
   Future<HttpClientResponse> _get(Uri url) async {
@@ -521,13 +556,17 @@ final class _Job {
     if (res.contentLength >= 0) {
       throw const _Fatal('Film e file non si registrano: sono già completi');
     }
+    _continuity.reset();
+    _steady = true;
     await for (final chunk in res.timeout(owner.stall)) {
       if (_end.isCompleted) return;
       await _write(chunk, 'ts');
+      if (!r.paused) r.health.errors += _continuity.scan(chunk);
     }
   }
 
   Future<void> _hls(Uri url, String text) async {
+    _steady = false;
     var at = url;
     var playlist = text;
     if (text.contains('#EXT-X-STREAM-INF')) {
@@ -543,6 +582,11 @@ final class _Job {
       final from = last == null || restarted
           ? (p.ended ? 0 : max(0, p.segments.length - 3))
           : max(0, last + 1 - p.first);
+      // La finestra della sorgente è andata oltre: quei segmenti non ci sono
+      // più. Dopo un'interruzione il buco lo misura già l'orologio.
+      if (last != null && !restarted && !_broken && p.first > last + 1) {
+        _missing((p.first - last - 1) * p.target);
+      }
       for (var i = from; i < p.segments.length; i++) {
         if (_end.isCompleted) return;
         final s = p.segments[i];
@@ -560,6 +604,7 @@ final class _Job {
         } on Object {
           if (_end.isCompleted) return;
           r.error = 'Manca qualche secondo: un segmento non è arrivato';
+          _missing(p.target);
         }
         _lastSegment = p.first + i;
       }
@@ -572,6 +617,10 @@ final class _Job {
       if (_end.isCompleted) return;
       playlist = await _text(at);
     }
+  }
+
+  void _missing(int seconds) {
+    if (!r.paused) r.health.hole(DateTime.now(), Duration(seconds: seconds));
   }
 
   static const _noAudio = _Fatal(

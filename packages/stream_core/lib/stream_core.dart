@@ -10,4 +10,5 @@ export 'src/free_space.dart';
 export 'src/hls.dart';
 export 'src/outputs.dart';
 export 'src/recorder.dart';
+export 'src/recording_health.dart';
 export 'src/stream_hub.dart';

@@ -292,16 +292,32 @@ function margins(before, after) {
   return parts.length ? 'più ' + parts.join(' e ') : '';
 }
 
+const qualities = { good: 'Flusso buono', fair: 'Flusso con qualche problema', poor: 'Flusso con molti problemi' };
+const mbit = (n) => (n / 1e6).toFixed(1).replace('.', ',') + ' Mbit/s';
+
+function health(r) {
+  if (!r.quality) return [];
+  return [[
+    r.paused ? 'In pausa' : qualities[r.quality],
+    ...(r.state === 'recording' && r.rate ? ['adesso ' + mbit(r.rate)] : []),
+    ...(r.averageRate ? ['media ' + mbit(r.averageRate)] : []),
+    ...(r.holeCount ? [r.holeCount + (r.holeCount === 1 ? ' interruzione' : ' interruzioni') + ', ' + r.lostSeconds + ' s persi'] : []),
+    ...(r.streamErrors ? [r.streamErrors + ' errori nel flusso'] : []),
+  ].join(' · ')]];
+}
+
 function showRecordings(all) {
   list('recordings', all.map((r) => ({
     title: r.title,
     lines: [
       [states[r.state] + ' · ' + r.channel + ' · ' + when(r.start) + ' – ' + when(r.stop) + ' · ' + size(r.bytes)],
       ...(margins(Math.round(r.before / 60), Math.round(r.after / 60)) ? [[margins(Math.round(r.before / 60), Math.round(r.after / 60))]] : []),
+      ...health(r),
       ...(r.error ? [[r.error, true]] : []),
     ],
     actions: [
       ...(r.url ? [['Scarica', async () => { location.href = r.url; return 'Scaricamento avviato.'; }]] : []),
+      ...(r.state === 'recording' ? [[r.paused ? 'Riprendi' : 'Pausa', () => api('POST', 'recordings/' + r.id + (r.paused ? '/resume' : '/pause')).then(() => r.paused ? 'Registrazione ripresa.' : 'Registrazione in pausa: questo tratto non resta nel file.')]] : []),
       ...(r.state === 'recording' ? [['Ferma', () => api('POST', 'recordings/' + r.id + '/stop').then(() => 'Registrazione fermata.')]] : []),
       ['Elimina', () => remove('«' + r.title + '», file compreso', 'recordings/' + r.id)],
     ],

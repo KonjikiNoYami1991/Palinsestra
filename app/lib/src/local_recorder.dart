@@ -169,6 +169,9 @@ class LocalRecorder extends ChangeNotifier {
   File? fileOf(Recording r) => _recorder.fileOf(r);
   int sizeOf(Recording r) => _recorder.sizeOf(r);
 
+  /// Pausa e ripresa: il tratto in pausa non finisce nel file.
+  void setPaused(Recording r, bool on) => _recorder.setPaused(r, on);
+
   /// Sta registrando qualcosa adesso.
   bool get active => all.any((r) => r.state == RecordingState.recording);
 

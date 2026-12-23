@@ -12,6 +12,7 @@ import '../folders.dart';
 import '../local_recorder.dart';
 import '../playback.dart';
 import 'guide_page.dart' show formatDay, formatSpan, formatTime;
+import 'recording_health_view.dart';
 import 'rule_dialog.dart';
 
 Future<void> showRecordings(
@@ -70,6 +71,12 @@ class _RecordingsPageState extends State<RecordingsPage> {
     final free = await _recorder.freeBytes();
     if (mounted) setState(() => _free = free);
   }
+
+  /// Byte che si possono ancora scrivere senza toccare la riserva.
+  int? get _spare => switch (_free) {
+    final f? => f - _recorder.settings.minFreeGb * 1000000000,
+    _ => null,
+  };
 
   void _say(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -167,28 +174,36 @@ class _RecordingsPageState extends State<RecordingsPage> {
         ),
       },
       title: Text(r.title.isEmpty ? '(senza titolo)' : r.title),
-      subtitle: Text.rich(
-        TextSpan(
-          children: [
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text.rich(
             TextSpan(
-              text: [
-                '${r.channel} · ${formatDay(r.start)}, '
-                    '${formatSpan(r.start, r.stop)}',
-                if (running) 'fino alle ${formatTime(r.to)}',
-                if (size > 0) formatSize(size),
-                if (r.rule != null) 'da una regola',
-                if (r.state == RecordingState.done && !exists)
-                  'il file non c\'è più',
-              ].join(' · '),
+              children: [
+                TextSpan(
+                  text: [
+                    '${r.channel} · ${formatDay(r.start)}, '
+                        '${formatSpan(r.start, r.stop)}',
+                    if (running) 'fino alle ${formatTime(r.to)}',
+                    if (size > 0) formatSize(size),
+                    if (r.rule != null) 'da una regola',
+                    if (r.state == RecordingState.done && !exists)
+                      'il file non c\'è più',
+                  ].join(' · '),
+                ),
+                if (r.error case final e?)
+                  TextSpan(
+                    text: '\n$e',
+                    style: TextStyle(color: scheme.error),
+                  ),
+              ],
             ),
-            if (r.error case final e?)
-              TextSpan(
-                text: '\n$e',
-                style: TextStyle(color: scheme.error),
-              ),
-          ],
-        ),
+          ),
+          if (r.health.bytes > 0)
+            RecordingHealthView(recording: r, free: running ? _spare : null),
+        ],
       ),
+      isThreeLine: r.health.bytes > 0,
       onTap: exists && size > 0 ? () => _watch(r) : null,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -198,6 +213,12 @@ class _RecordingsPageState extends State<RecordingsPage> {
               tooltip: 'Guarda ${r.title}',
               onPressed: () => _watch(r),
               icon: const Icon(Icons.play_arrow),
+            ),
+          if (running)
+            IconButton(
+              tooltip: r.paused ? 'Riprendi ${r.title}' : 'Pausa ${r.title}',
+              onPressed: () => _recorder.setPaused(r, !r.paused),
+              icon: Icon(r.paused ? Icons.play_circle_outline : Icons.pause),
             ),
           if (running)
             IconButton(
