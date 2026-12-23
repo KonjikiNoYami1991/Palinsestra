@@ -34,6 +34,8 @@ final class ServerSettings {
 
   static const _limits = {
     'minFreeGb': (1, 100000),
+    'marginBefore': (0, 60),
+    'marginAfter': (0, 180),
     'backupHours': (0, 24 * 90),
     'backupKeep': (1, 365),
   };
@@ -41,6 +43,12 @@ final class ServerSettings {
   String get recordingsDir =>
       _saved['recordingsDir'] as String? ?? _config.recordingsDir;
   int get minFreeGb => _saved['minFreeGb'] as int? ?? _config.minFreeGb;
+
+  /// Minuti in più prima e dopo ogni registrazione.
+  int get marginBefore => _saved['marginBefore'] as int? ?? defaultMarginBefore;
+  int get marginAfter => _saved['marginAfter'] as int? ?? defaultMarginAfter;
+  static const defaultMarginBefore = 2;
+  static const defaultMarginAfter = 10;
 
   /// Zero = mai.
   int get backupHours =>
@@ -103,6 +111,8 @@ final class ServerSettings {
   Map<String, Object> get _defaults => {
     'recordingsDir': _config.recordingsDir,
     'minFreeGb': _config.minFreeGb,
+    'marginBefore': defaultMarginBefore,
+    'marginAfter': defaultMarginAfter,
     'backupHours': _config.backupEvery.inHours,
     'backupKeep': _config.backupKeep,
   };
@@ -110,6 +120,8 @@ final class ServerSettings {
   Map<String, Object?> toJson() => {
     'recordingsDir': recordingsDir,
     'minFreeGb': minFreeGb,
+    'marginBefore': marginBefore,
+    'marginAfter': marginAfter,
     'backupHours': backupHours,
     'backupKeep': backupKeep,
     'defaults': _defaults,

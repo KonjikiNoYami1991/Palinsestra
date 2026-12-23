@@ -165,6 +165,9 @@ plugin://plugin.video.wltvhelper/?play/rai/Rai 1
 #EXTINF:-1 group-title="Altro",Sei
 $b/page
 ''';
+    // Prove brevi: niente margini, se non dove servono.
+    File('${tmp.path}/settings.json')
+        .writeAsStringSync('{"marginBefore": 0, "marginAfter": 0}');
     server = await PalinsestraServer.start(
       ServerConfig(
         dataDir: DataDir.resolve(root: tmp.path, environment: const {}),
@@ -564,15 +567,21 @@ $b/page
       body: {
         'recordingsDir': '${tmp.path}/altra',
         'minFreeGb': 20,
+        'marginBefore': 3,
+        'marginAfter': null,
         'backupHours': 6,
         'backupKeep': 3,
       },
     ) as Map;
     expect(after['backupKeep'], 3);
     expect(server.recorder.minFree, 20 * 1000000000);
+    expect(server.recorder.before, const Duration(minutes: 3));
+    expect(server.recorder.after, const Duration(minutes: 10));
     expect(server.backup.every, const Duration(hours: 6));
     for (final bad in [
       {'minFreeGb': 0},
+      {'marginBefore': -1},
+      {'marginAfter': 181},
       {'minFreeGb': 'dieci'},
       {'recordingsDir': 'relativa'},
       {'recordingsDir': '/proc/no'},
@@ -795,6 +804,53 @@ $b/page
       expect(File('${tmp.path}/rec/${r.file}').existsSync(), isFalse);
     },
   );
+
+  test('margini: due trasmissioni di fila, due file interi', () async {
+    await addList();
+    final id = Uri.parse(await streamOf('Uno')).pathSegments.last;
+    final recorder = server.recorder
+      ..before = const Duration(seconds: 2)
+      ..after = const Duration(seconds: 2);
+    final t0 = DateTime.now();
+    final change = t0.add(const Duration(seconds: 1));
+    final end = change.add(const Duration(seconds: 1));
+    final a = await recorder.add(
+      channelId: id,
+      channel: 'Uno',
+      title: 'Prima',
+      start: t0,
+      stop: change,
+    );
+    final b = await recorder.add(
+      channelId: id,
+      channel: 'Uno',
+      title: 'Seconda',
+      start: change,
+      stop: end,
+    );
+    expect(a.before, Duration.zero, reason: 'nel passato non si registra');
+    expect(b.before, greaterThan(Duration.zero));
+    expect(b.from.isBefore(change), isTrue);
+    await until(() => a.file != null && b.file != null);
+    // Dopo il cambio registrano ancora tutte e due.
+    await until(() => DateTime.now().isAfter(change));
+    expect(a.state, RecordingState.recording);
+    expect(b.state, RecordingState.recording);
+    expect(up.hits['/live/a'], 1, reason: 'un solo collegamento');
+    await until(() => b.state == RecordingState.done);
+    expect(DateTime.now().isBefore(b.to), isFalse);
+    expect(a.state, RecordingState.done);
+    expect({a.file, b.file}, hasLength(2));
+    for (final r in [a, b]) {
+      expect(recorder.sizeOf(r), greaterThan(0));
+      expect(r.error, isNull);
+    }
+    // Il riavvio non perde i margini.
+    final again = Recording.fromJson(
+      jsonDecode(jsonEncode(b.toJson())) as Map<String, Object?>,
+    );
+    expect(again.to.isAtSameMomentAs(b.to), isTrue);
+  });
 
   test('nome dalla guida, e mai due file con lo stesso nome', () async {
     await addList();

@@ -106,6 +106,17 @@ class _RecordSectionState extends State<RecordSection> {
         : 'Registrazione annullata';
   });
 
+  /// Minuti in più decisi nelle impostazioni del server.
+  static String _margins(ServerRecording r) {
+    final before = (r.before.inSeconds / 60).round();
+    final after = (r.after.inSeconds / 60).round();
+    final parts = [
+      if (before > 0) '$before min prima',
+      if (after > 0) '$after min dopo',
+    ];
+    return parts.isEmpty ? '' : ', più ${parts.join(' e ')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -116,8 +127,8 @@ class _RecordSectionState extends State<RecordSection> {
             ? null
             : r.error ??
                   (r.recording
-                      ? 'Il server sta registrando'
-                      : 'In programma sul server'));
+                      ? 'Il server sta registrando${_margins(r)}'
+                      : 'In programma sul server${_margins(r)}'));
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: Wrap(

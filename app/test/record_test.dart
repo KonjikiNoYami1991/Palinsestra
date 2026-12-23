@@ -41,6 +41,8 @@ class _Server {
             'start': body['start'] ?? DateTime.now().toUtc().toIso8601String(),
             'stop': body['stop'],
             'state': body['start'] == null ? 'recording' : 'scheduled',
+            'before': body['start'] == null ? 0 : 120,
+            'after': 600,
             'error': null,
           });
         } else if (r.method == 'DELETE') {
@@ -142,7 +144,10 @@ void main() {
     );
     await tester.enterText(find.byType(TextField), _token);
     await tester.tap(find.text('Continua'));
-    await _until(tester, () => shown('In programma sul server'));
+    await _until(
+      tester,
+      () => shown('In programma sul server, più 2 min prima e 10 min dopo'),
+    );
     expect(server.recordings.single['channelId'], _channel);
     expect(server.recordings.single['title'], 'Film dopo');
 

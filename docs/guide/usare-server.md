@@ -103,7 +103,7 @@ In **Registrazioni › Registra un canale**:
 1. scegli il **canale**;
 2. lascia vuoto il **titolo** per prenderlo dalla guida;
 3. lascia vuoto l'**inizio** per partire subito, oppure scegli giorno e ora;
-4. scrivi la **durata**, al massimo 24 ore. Abbonda di qualche minuto: non ci sono margini automatici.
+4. scrivi la **durata**, al massimo 24 ore. Ai [margini](#minuti-in-più-prima-e-dopo) pensa il server.
 
 ### Dalla guida dell'app
 
@@ -111,8 +111,17 @@ Nell'app collegata al server premi **G**, scegli una trasmissione e premi **Regi
 momento. La prima volta serve il **token di amministrazione**, lo stesso di questa pagina: resta nel portachiavi del
 computer, e chi usa quell'app potrà registrare.
 
-Dalla stessa scheda puoi annullarla, o fermarla tenendo la parte già registrata. Anche qui non ci sono minuti in più prima
-e dopo: se il programma sfora, la fine manca.
+Dalla stessa scheda puoi annullarla, o fermarla tenendo la parte già registrata.
+
+### Minuti in più prima e dopo
+
+I programmi cominciano prima o finiscono tardi: per questo ogni registrazione parte **2 minuti prima** e finisce
+**10 minuti dopo**. I due valori si cambiano in [Impostazioni generali](#️-impostazioni-generali) (0 = nessun margine) e
+valgono per le registrazioni che aggiungi da quel momento.
+
+Se registri **due programmi di fila sullo stesso canale**, i margini si sovrappongono ma non si perde niente: hai due file
+interi, e il server si collega alla sorgente una volta sola. Su **canali diversi** servono per qualche minuto due
+collegamenti: se il tuo abbonamento ne permette uno solo, metti i margini a 0.
 
 ### Dove finiscono
 

@@ -103,6 +103,8 @@ final class PalinsestraServer {
     log: _log,
     titleFor: _titleFor,
     minFree: settings.minFreeGb * 1000000000,
+    before: Duration(minutes: settings.marginBefore),
+    after: Duration(minutes: settings.marginAfter),
     free: _free,
     streamUrl: (id) => Uri(
       scheme: 'http',
@@ -344,7 +346,7 @@ final class PalinsestraServer {
       if (r.state != RecordingState.done || !_seesRecording(viewer, r)) {
         continue;
       }
-      final length = r.stop.difference(r.start).inSeconds;
+      final length = r.to.difference(r.from).inSeconds;
       final day = r.start.toLocal().toIso8601String().substring(0, 16);
       text.write(
         '#EXTINF:${length < 1 ? 1 : length} group-title="Registrazioni",'
@@ -621,7 +623,7 @@ final class PalinsestraServer {
       throw const ApiError(400, 'invalid', 'Al massimo 24 ore');
     }
     // Per una registrazione futura lo spazio si ricontrolla quando comincia.
-    if (!start.isAfter(now)) {
+    if (!start.subtract(recorder.before).isAfter(now)) {
       if (await recorder.spaceProblem() case final problem?) {
         throw ApiError(HttpStatus.insufficientStorage, 'space', problem);
       }
@@ -896,7 +898,9 @@ final class PalinsestraServer {
     }
     recorder
       ..directory = settings.recordingsDir
-      ..minFree = settings.minFreeGb * 1000000000;
+      ..minFree = settings.minFreeGb * 1000000000
+      ..before = Duration(minutes: settings.marginBefore)
+      ..after = Duration(minutes: settings.marginAfter);
     backup
       ..every = Duration(hours: settings.backupHours)
       ..keep = settings.backupKeep;

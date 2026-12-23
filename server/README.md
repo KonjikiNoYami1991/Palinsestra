@@ -18,10 +18,12 @@ amministrazione: lo chiede la prima volta e lo tiene nel portachiavi.
 - **Registrazioni** (prima versione): subito o programmate, con lo stesso collegamento di chi guarda. Se il
   flusso cade si riprende nello stesso file, anche dopo un riavvio del server. Quelle finite compaiono in ogni
   player nel gruppo «Registrazioni».
-  I file si chiamano `AAAA.mm.GG-HH.mm.SS.mmm-canale-trasmissione` (ora locale d'inizio, millesimi compresi), con il titolo preso dalla guida.
+  I file si chiamano `AAAA.mm.GG-HH.mm.SS.mmm-canale-trasmissione` (ora locale d'inizio della trasmissione, margini esclusi, millesimi compresi), con il titolo preso dalla guida.
+  Margini regolabili dalla pagina web: 2 minuti prima e 10 dopo. Due trasmissioni di fila sullo stesso canale
+  danno due file interi con un solo collegamento.
   Lo spazio libero si controlla prima di iniziare e di continuo: sotto la soglia (5 GB) non si comincia, e chi
   registra si ferma tenendo il file. Una registrazione programmata aspetta che si liberi spazio.
-- **Impostazioni generali** dalla pagina web: cartella delle registrazioni, spazio da lasciare libero, backup.
+- **Impostazioni generali** dalla pagina web: cartella delle registrazioni, spazio da lasciare libero, margini, backup.
   Valgono subito, senza riavviare. Le variabili d'ambiente restano il valore di partenza; ciò che si sceglie
   nella pagina (salvato in `<dati>/settings.json`) ha la precedenza. Le registrazioni già fatte restano nella
   loro cartella e continuano a comparire.
@@ -107,7 +109,7 @@ Tutte sotto `/v1`, con il token di amministrazione. Errori: `{"error": codice, "
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
 | `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`) |
 | `POST recordings/<id>/stop` · `DELETE recordings/<id>` | ferma tenendo il file · annulla o elimina, file compreso |
-| `GET settings` · `PATCH settings` | impostazioni generali (`recordingsDir`, `minFreeGb`, `backupHours`, `backupKeep`; `null` = valore di partenza) |
+| `GET settings` · `PATCH settings` | impostazioni generali (`recordingsDir`, `minFreeGb`, `marginBefore`, `marginAfter`, `backupHours`, `backupKeep`; `null` = valore di partenza) |
 | `GET users` · `POST users` | elenco con gli indirizzi · aggiungi (`name`) |
 | `PATCH users/<id>` · `DELETE users/<id>` | modifica (`name`, `hiddenGroups`, `recordings`) · elimina |
 | `POST users/<id>/token` | cambia i suoi indirizzi |
@@ -126,8 +128,7 @@ file di `PALINSESTRA_SECRETS_FILE`.
 - DASH: rinvio all'indirizzo originale (che quindi il player vede), e solo se non servono intestazioni proprie.
 - udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. DRM: non supportato.
 - Il replay (catch-up) non passa ancora dal server.
-- Registrazioni: non si registrano stream cifrati, DASH o HLS con l'audio separato dal video; niente margini
-  automatici prima e dopo il programma.
+- Registrazioni: non si registrano stream cifrati, DASH o HLS con l'audio separato dal video.
 - Mancano: sincronizzazione dei preferiti e delle preferenze dell'app (vedi `TODO.md`).
 
 Verifica: `tools/check.sh server`.

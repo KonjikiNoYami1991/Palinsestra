@@ -99,6 +99,7 @@ const adminHtml = '''
     <ul id="recordings"></ul>
     <form id="add-recording">
       <h3>Registra un canale</h3>
+      <p id="rec-margins"></p>
       <label for="rec-channel">Canale</label>
       <input id="rec-channel" list="rec-channels" required autocomplete="off">
       <datalist id="rec-channels"></datalist>
@@ -120,6 +121,11 @@ const adminHtml = '''
       <p id="set-dir-help">Percorso intero sul server. Con Docker la cartella va prima collegata al container. Le registrazioni già fatte restano dove sono e continuano a comparire.</p>
       <label for="set-minFreeGb">Spazio da lasciare sempre libero (GB)</label>
       <input id="set-minFreeGb" type="number" min="1" max="100000">
+      <label for="set-marginBefore">Minuti in più prima di ogni registrazione (0 = nessuno)</label>
+      <input id="set-marginBefore" type="number" min="0" max="60" aria-describedby="set-margin-help">
+      <label for="set-marginAfter">Minuti in più dopo ogni registrazione (0 = nessuno)</label>
+      <input id="set-marginAfter" type="number" min="0" max="180" aria-describedby="set-margin-help">
+      <p id="set-margin-help">Per i programmi che cominciano prima o finiscono tardi. Valgono per le prossime registrazioni: quelle già in elenco non cambiano.</p>
       <label for="set-backupHours">Backup automatico ogni quante ore (0 = mai)</label>
       <input id="set-backupHours" type="number" min="0" max="2160">
       <label for="set-backupKeep">Copie di backup da tenere</label>
@@ -252,11 +258,17 @@ function showStatus(s) {
 const states = { scheduled: 'In programma', recording: 'In registrazione', done: 'Finita', failed: 'Non riuscita' };
 let channels = [];
 
+function margins(before, after) {
+  const parts = [...(before > 0 ? [before + ' min prima'] : []), ...(after > 0 ? [after + ' min dopo'] : [])];
+  return parts.length ? 'più ' + parts.join(' e ') : '';
+}
+
 function showRecordings(all) {
   list('recordings', all.map((r) => ({
     title: r.title,
     lines: [
       [states[r.state] + ' · ' + r.channel + ' · ' + when(r.start) + ' – ' + when(r.stop) + ' · ' + size(r.bytes)],
+      ...(margins(Math.round(r.before / 60), Math.round(r.after / 60)) ? [[margins(Math.round(r.before / 60), Math.round(r.after / 60))]] : []),
       ...(r.error ? [[r.error, true]] : []),
     ],
     actions: [
@@ -323,9 +335,11 @@ function closeUser() {
   $('edit-user').hidden = true;
 }
 
-const settingKeys = ['recordingsDir', 'minFreeGb', 'backupHours', 'backupKeep'];
+const settingKeys = ['recordingsDir', 'minFreeGb', 'marginBefore', 'marginAfter', 'backupHours', 'backupKeep'];
 
 function showSettings(s) {
+  const m = margins(s.marginBefore, s.marginAfter);
+  $('rec-margins').textContent = m ? 'All\'orario che scegli si aggiungono i margini: ' + m + '. Si cambiano in Impostazioni generali.' : '';
   for (const k of settingKeys) {
     // Mai sopra a quello che si sta scrivendo.
     if (!$('settings').contains(document.activeElement)) $('set-' + k).value = s[k];

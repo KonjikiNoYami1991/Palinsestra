@@ -197,14 +197,21 @@ final class ServerRecording {
     required this.start,
     required this.stop,
     required this.state,
+    this.before = Duration.zero,
+    this.after = Duration.zero,
     this.error,
   });
 
   final String id;
   final String channelId;
   final String title;
+
+  /// Orario della trasmissione: il server registra anche i margini
+  /// [before] e [after].
   final DateTime start;
   final DateTime stop;
+  final Duration before;
+  final Duration after;
 
   /// `scheduled`, `recording`, `done` o `failed`.
   final String state;
@@ -233,6 +240,8 @@ final class ServerRecording {
         start: from,
         stop: to,
         state: state,
+        before: Duration(seconds: j['before'] as int? ?? 0),
+        after: Duration(seconds: j['after'] as int? ?? 0),
         error: j['error'] as String?,
       );
     }

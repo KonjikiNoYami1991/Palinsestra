@@ -41,6 +41,8 @@ final class Recording {
     required this.title,
     required this.start,
     required this.stop,
+    this.before = Duration.zero,
+    this.after = Duration.zero,
     this.autoTitle = false,
     this.state = RecordingState.scheduled,
     this.file,
@@ -55,6 +57,8 @@ final class Recording {
     title: j['title']! as String,
     start: DateTime.parse(j['start']! as String),
     stop: DateTime.parse(j['stop']! as String),
+    before: Duration(seconds: j['before'] as int? ?? 0),
+    after: Duration(seconds: j['after'] as int? ?? 0),
     autoTitle: j['autoTitle'] == true,
     state: RecordingState.values.byName(j['state']! as String),
     file: j['file'] as String?,
@@ -70,9 +74,23 @@ final class Recording {
   /// Titolo da prendere dalla guida (non scelto a mano): si ricontrolla
   /// all'inizio, perché la guida può essere arrivata o cambiata.
   final bool autoTitle;
+
+  /// Orario della trasmissione, margini esclusi.
   final DateTime start;
   DateTime stop;
+
+  /// Margini: si registra da [from] a [to].
+  final Duration before;
+  Duration after;
+  DateTime get from => start.subtract(before);
+  DateTime get to => stop.add(after);
   RecordingState state;
+
+  /// Finisce adesso, senza coda.
+  void endNow() {
+    stop = DateTime.now();
+    after = Duration.zero;
+  }
 
   /// Nome del file nella cartella delle registrazioni (dal primo byte).
   String? file;
@@ -92,6 +110,8 @@ final class Recording {
     'autoTitle': autoTitle,
     'start': start.toUtc().toIso8601String(),
     'stop': stop.toUtc().toIso8601String(),
+    'before': before.inSeconds,
+    'after': after.inSeconds,
     'state': state.name,
     'file': file,
     'directory': ?directory,
@@ -128,6 +148,8 @@ final class Recorder {
     this.retryAfter = const Duration(seconds: 3),
     this.stall = const Duration(seconds: 30),
     this.minFree = defaultMinFree,
+    this.before = Duration.zero,
+    this.after = Duration.zero,
     this.checkEvery = const Duration(seconds: 5),
     this.free = freeSpace,
     String? directory,
@@ -157,6 +179,13 @@ final class Recorder {
   /// e chi sta registrando si ferma tenendo il file.
   int minFree;
   static const defaultMinFree = 5 * 1000 * 1000 * 1000;
+
+  /// Margini delle prossime registrazioni: quelle già in elenco tengono i
+  /// loro. Due trasmissioni di fila sullo stesso canale si sovrappongono per
+  /// qualche minuto: sono due file completi, con un solo collegamento alla
+  /// sorgente.
+  Duration before;
+  Duration after;
 
   /// Ogni quanto controllare orari e spazio.
   final Duration checkEvery;
@@ -244,7 +273,10 @@ final class Recorder {
     String? title,
   }) async {
     final name = title ?? await _titleOf(channelId, start, stop) ?? untitled;
-    final id = '${DateTime.now().microsecondsSinceEpoch}';
+    final now = DateTime.now();
+    final id = '${now.microsecondsSinceEpoch}';
+    // Non si può cominciare nel passato.
+    final early = start.isAfter(now) ? start.difference(now) : Duration.zero;
     final r = _all[id] = Recording(
       id: id,
       channelId: channelId,
@@ -253,6 +285,8 @@ final class Recorder {
       autoTitle: title == null,
       start: start,
       stop: stop,
+      before: early < before ? early : before,
+      after: after,
     );
     _save();
     unawaited(_tick());
@@ -263,7 +297,7 @@ final class Recorder {
   Future<void> stop(Recording r) async {
     final job = _running[r.id];
     if (job == null) return;
-    r.stop = DateTime.now();
+    r.endNow();
     job.end();
     await job.finished;
   }
@@ -306,7 +340,7 @@ final class Recorder {
       for (final r in _all.values)
         if (_running.containsKey(r.id) ||
             (r.state.index < RecordingState.done.index &&
-                !r.start.isAfter(DateTime.now())))
+                !r.from.isAfter(DateTime.now())))
           _folderOf(r),
     };
     if (folders.isEmpty) return;
@@ -324,7 +358,7 @@ final class Recorder {
       if (r.autoTitle &&
           r.file == null &&
           r.state == RecordingState.scheduled &&
-          !r.start.isAfter(DateTime.now())) {
+          !r.from.isAfter(DateTime.now())) {
         r.title = await _titleOf(r.channelId, r.start, r.stop) ?? r.title;
       }
     }
@@ -334,10 +368,10 @@ final class Recorder {
       final open =
           r.state == RecordingState.scheduled ||
           r.state == RecordingState.recording;
-      if (!open || _running.containsKey(r.id) || r.start.isAfter(now)) {
+      if (!open || _running.containsKey(r.id) || r.from.isAfter(now)) {
         continue;
       }
-      if (!r.stop.isAfter(now)) {
+      if (!r.to.isAfter(now)) {
         // Il server era spento.
         r.error ??= 'Il server era spento';
         _finish(r);
@@ -364,7 +398,7 @@ final class Recorder {
           _running.remove(r.id);
           // Mezzo secondo di margine: i timer arrotondano.
           final now = DateTime.now().add(const Duration(milliseconds: 500));
-          if (job.fatal || !r.stop.isAfter(now)) _finish(r);
+          if (job.fatal || !r.to.isAfter(now)) _finish(r);
           job.done();
         }),
       );
@@ -397,7 +431,7 @@ String recordingBaseName(DateTime start, String channel, String title) {
 /// Una registrazione in corso.
 final class _Job {
   _Job(this.owner, this.r) {
-    _timer = Timer(r.stop.difference(DateTime.now()), end);
+    _timer = Timer(r.to.difference(DateTime.now()), end);
   }
 
   final Recorder owner;
@@ -532,7 +566,7 @@ final class _Job {
         _lastSegment = p.first + i;
       }
       if (p.ended) {
-        r.stop = DateTime.now();
+        r.endNow();
         return end();
       }
       final wait = Duration(milliseconds: max(500, p.target * 500));
