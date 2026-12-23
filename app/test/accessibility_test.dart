@@ -217,7 +217,7 @@ void main() {
       await tester.enterText(
         find.widgetWithText(
           TextField,
-          'Link (http/https) o percorso del file M3U',
+          'Link (http, ftp, WebDAV) o percorso del file M3U',
         ),
         'http://io:segreta@h.example/lista.m3u',
       );
@@ -233,7 +233,7 @@ void main() {
       await tester.enterText(
         find.widgetWithText(
           TextField,
-          'Link (http/https) o percorso del file M3U',
+          'Link (http, ftp, WebDAV) o percorso del file M3U',
         ),
         'https://www.dropbox.com/s/abc/lista.m3u?dl=0',
       );

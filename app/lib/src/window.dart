@@ -21,6 +21,9 @@ abstract interface class WindowControl {
   /// (picture-in-picture di Android).
   void onMiniPlayer(void Function(bool on)? listener);
 
+  /// Porta la finestra davanti alle altre.
+  Future<void> present();
+
   /// Luminosità dello schermo, da 0 a 1; `null` dove non si può regolare.
   Future<double?> brightness();
   Future<void> setBrightness(double value);
@@ -71,6 +74,15 @@ final class NativeWindow implements WindowControl {
       );
 
   @override
+  Future<void> present() async {
+    try {
+      await _channel.invokeMethod<bool>('present', true);
+    } on MissingPluginException {
+      // Resta dov'è.
+    }
+  }
+
+  @override
   Future<double?> brightness() async {
     try {
       return await _channel.invokeMethod<double>('getBrightness');
@@ -106,6 +118,9 @@ final class NoWindow implements WindowControl {
 
   @override
   void onMiniPlayer(void Function(bool on)? listener) {}
+
+  @override
+  Future<void> present() async {}
 
   @override
   Future<double?> brightness() async => null;

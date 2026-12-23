@@ -31,6 +31,7 @@ class PalinsestraApp extends StatelessWidget {
     this.tools,
     this.sync,
     this.windows,
+    this.toOpen,
     AppSettings? settings,
     ParentalControl? parental,
     Reminders? reminders,
@@ -63,6 +64,9 @@ class PalinsestraApp extends StatelessWidget {
   /// Finestre staccate (senza: niente pulsante).
   final DetachedWindows? windows;
 
+  /// Playlist da aggiungere, chiesta da fuori (file aperto con l'app).
+  final ValueNotifier<String?>? toOpen;
+
   /// Preferenze (tema chiaro, scuro come predefinito o del sistema…). Senza,
   /// solo in memoria con il tema [themeMode].
   final AppSettings settings;
@@ -94,6 +98,7 @@ class PalinsestraApp extends StatelessWidget {
       tools: tools,
       sync: sync,
       windows: windows,
+      toOpen: toOpen,
       settings: settings,
       parental: parental,
       reminders: reminders,

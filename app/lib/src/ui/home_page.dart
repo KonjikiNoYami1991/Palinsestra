@@ -65,6 +65,7 @@ class HomePage extends StatefulWidget {
     this.tools,
     this.sync,
     this.windows,
+    this.toOpen,
     required this.settings,
     required this.parental,
     required this.reminders,
@@ -79,6 +80,7 @@ class HomePage extends StatefulWidget {
   final AppTools? tools;
   final DeviceSync? sync;
   final DetachedWindows? windows;
+  final ValueNotifier<String?>? toOpen;
   final AppSettings settings;
   final ParentalControl parental;
   final Reminders reminders;
@@ -122,6 +124,8 @@ class _HomePageState extends State<HomePage> {
     }
     widget.reminders.onStart = _reminderStarted;
     widget.windows?.onReturn = player.play;
+    widget.toOpen?.addListener(_openPlaylist);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPlaylist());
     lib.guide.addListener(_followGuide);
     lib.addListener(_followGuide);
     _followGuide();
@@ -233,6 +237,7 @@ class _HomePageState extends State<HomePage> {
       if (player.relay == _relay) player.relay = null;
     }
     widget.windows?.onReturn = null;
+    widget.toOpen?.removeListener(_openPlaylist);
     if (player.gate == _allowed) player.gate = null;
     super.dispose();
   }
@@ -358,6 +363,15 @@ class _HomePageState extends State<HomePage> {
         });
       }
     });
+  }
+
+  /// Una playlist aperta dal gestore dei file: si propone, non si aggiunge
+  /// da sola.
+  void _openPlaylist() {
+    final location = widget.toOpen?.value;
+    if (!mounted || location == null) return;
+    widget.toOpen!.value = null;
+    unawaited(showAddSourceDialog(context, lib, location: location));
   }
 
   LibraryController get lib => widget.library;

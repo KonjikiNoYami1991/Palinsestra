@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/single_instance.dart';
+import 'package:palinsestra/src/ui/app.dart';
+
+import 'helpers.dart';
+
+void main() {
+  test('una copia sola: la seconda passa la playlist alla prima', () async {
+    final dir = await Directory.systemTemp.createTemp('istanza');
+    addTearDown(() => dir.delete(recursive: true));
+    final list = File('${dir.path}/Casa mia.M3U')..writeAsStringSync('#EXTM3U');
+    expect(SingleInstance.playlistIn(['--x', list.path]), list.path);
+    expect(SingleInstance.playlistIn(['${list.uri}']), list.path);
+    expect(SingleInstance.playlistIn(['/manca.m3u', 'foto.png']), isNull);
+
+    final first = (await SingleInstance.claim(dir.path))!;
+    final opened = <String?>[];
+    first.onOpen = opened.add;
+    expect(await SingleInstance.claim(dir.path, playlist: list.path), isNull);
+    expect(await SingleInstance.claim(dir.path), isNull);
+    expect(opened, [list.path, null]);
+
+    // Chiusa di colpo: il file resta, ma non blocca l'avvio.
+    final file = File('${dir.path}/${SingleInstance.fileName}');
+    final left = file.readAsStringSync();
+    await first.close();
+    file.writeAsStringSync(left);
+    final again = await SingleInstance.claim(dir.path);
+    expect(again, isNotNull);
+    await again!.close();
+    expect(file.existsSync(), isFalse);
+  });
+
+  testWidgets('playlist aperta da fuori: finestra già compilata', (
+    tester,
+  ) async {
+    final t = (await tester.runAsync(testBackend))!;
+    final open = ValueNotifier<String?>(t.playlistFile.path);
+    addTearDown(open.dispose);
+    await tester.pumpWidget(
+      PalinsestraApp(
+        library: LibraryController(t.backend),
+        playback: PlaybackController(FakeEngine()),
+        video: (_) => const SizedBox(),
+        toOpen: open,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Aggiungi playlist'), findsWidgets);
+    expect(find.text(t.playlistFile.path), findsOneWidget);
+    expect(open.value, isNull, reason: 'una volta sola');
+  });
+}

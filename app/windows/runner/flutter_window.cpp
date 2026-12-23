@@ -42,12 +42,17 @@ bool FlutterWindow::OnCreate() {
         const auto* on = std::get_if<bool>(call.arguments());
         const auto& method = call.method_name();
         if (on == nullptr ||
-            (method != "setMiniPlayer" && method != "setKeepAwake")) {
+            (method != "setMiniPlayer" && method != "setKeepAwake" &&
+             method != "present")) {
           result->NotImplemented();
           return;
         }
         if (method == "setMiniPlayer") {
           SetMiniPlayer(*on);
+        } else if (method == "present") {
+          // Se Windows non lascia passare davanti, lampeggia nella barra.
+          if (IsIconic(GetHandle())) ShowWindow(GetHandle(), SW_RESTORE);
+          SetForegroundWindow(GetHandle());
         } else {
           SetKeepAwake(*on);
         }

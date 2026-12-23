@@ -37,6 +37,9 @@ class FakeWindow implements WindowControl {
   void onMiniPlayer(void Function(bool on)? listener) =>
       miniListener = listener;
 
+  @override
+  Future<void> present() async {}
+
   double? light;
 
   @override

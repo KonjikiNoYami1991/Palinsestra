@@ -69,8 +69,11 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
       args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL;
   const bool mini = strcmp(method, "setMiniPlayer") == 0;
   const bool awake = strcmp(method, "setKeepAwake") == 0;
-  if (is_bool && (mini || awake)) {
-    if (mini) {
+  const bool present = strcmp(method, "present") == 0;
+  if (is_bool && (mini || awake || present)) {
+    if (present) {
+      gtk_window_present(self->window);
+    } else if (mini) {
       set_mini_player(self, fl_value_get_bool(args));
     } else {
       set_keep_awake(self, fl_value_get_bool(args));

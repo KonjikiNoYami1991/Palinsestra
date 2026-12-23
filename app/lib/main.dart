@@ -30,12 +30,13 @@ import 'src/parental.dart';
 import 'src/playback.dart';
 import 'src/reminders.dart';
 import 'src/settings.dart';
+import 'src/single_instance.dart';
 import 'src/tracks.dart';
 import 'src/ui/app.dart';
 import 'src/ui/detached_page.dart';
 import 'src/window.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   // Una finestra staccata non apre archivi: le basta quella principale.
@@ -44,6 +45,21 @@ Future<void> main() async {
   }
   final folders = await AppFolders.find();
   final data = folders.data;
+  // Una copia sola: se è già aperta, le si passa la playlist e basta.
+  final toOpen = ValueNotifier<String?>(SingleInstance.playlistIn(args));
+  SingleInstance? instance;
+  if (!AppFolders.mobile) {
+    try {
+      instance = await SingleInstance.claim(data.root, playlist: toOpen.value);
+      if (instance == null) exit(0);
+      instance.onOpen = (playlist) {
+        unawaited(const NativeWindow().present());
+        if (playlist != null) toOpen.value = playlist;
+      };
+    } on IOException catch (e) {
+      debugPrint('Controllo delle copie aperte non riuscito: $e');
+    }
+  }
   // Un ripristino scelto l'altra volta va fatto ad archivi chiusi.
   try {
     AppBackup.applyPending(data);
@@ -132,6 +148,7 @@ Future<void> main() async {
       recorder: recorder,
       sync: sync,
       windows: windows,
+      toOpen: toOpen,
       // Su telefoni e TV le cartelle scelte non sono scrivibili come file.
       tools: AppFolders.mobile
           ? null
@@ -188,6 +205,8 @@ Future<void> main() async {
         }
         await r.close();
       }
+      // Da qui chi riapre l'app parte davvero.
+      await instance?.close();
       await settings.flush();
       await parental.flush();
       await reminders.flush();

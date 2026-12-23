@@ -229,10 +229,13 @@ void main() {
       () => find.textContaining('due collegamenti').evaluate().isNotEmpty,
     );
     expect(find.byKey(const Key('reminder-banner')), findsNothing);
-    await tester.runAsync(
-      () => recorder.remove(
-        recorder.all.firstWhere((r) => r.title == 'Notiziario'),
-      ),
+    // Coi margini è già partita: si toglie nella zona del test, come sopra.
+    unawaited(
+      recorder.remove(recorder.all.firstWhere((r) => r.title == 'Notiziario')),
+    );
+    await _until(
+      tester,
+      () => !recorder.all.any((r) => r.title == 'Notiziario'),
     );
 
     // Elimina la registrazione, file compreso.

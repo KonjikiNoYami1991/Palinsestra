@@ -13,10 +13,11 @@ import 'playlist_manager.dart';
 /// Finestra per aggiungere una playlist (file locale o link).
 Future<void> showAddSourceDialog(
   BuildContext context,
-  LibraryController library,
-) => showDialog<void>(
+  LibraryController library, {
+  String? location,
+}) => showDialog<void>(
   context: context,
-  builder: (_) => _AddSourceDialog(library: library),
+  builder: (_) => _AddSourceDialog(library: library, location: location),
 );
 
 /// Finestra per collegare un server Palinsestra (indirizzo e token).
@@ -149,9 +150,12 @@ class _AddServerDialogState extends State<_AddServerDialog> {
 }
 
 class _AddSourceDialog extends StatefulWidget {
-  const _AddSourceDialog({required this.library});
+  const _AddSourceDialog({required this.library, this.location});
 
   final LibraryController library;
+
+  /// Link o percorso già scritto (playlist aperta da fuori).
+  final String? location;
 
   @override
   State<_AddSourceDialog> createState() => _AddSourceDialogState();
@@ -159,7 +163,7 @@ class _AddSourceDialog extends StatefulWidget {
 
 class _AddSourceDialogState extends State<_AddSourceDialog> {
   final _name = TextEditingController();
-  final _location = TextEditingController();
+  late final _location = TextEditingController(text: widget.location);
   bool _busy = false;
   bool _choose = true;
 
