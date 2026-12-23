@@ -725,7 +725,10 @@ class _GuideRow extends StatelessWidget {
                               color: past ? scheme.outline : null,
                             ),
                           ),
-                          if (w > 70)
+                          // Con il testo ingrandito resta solo il titolo: l'ora
+                          // è nel righello e nella scheda.
+                          if (w > 70 &&
+                              MediaQuery.textScalerOf(context).scale(36) <= 42)
                             Text(
                               formatSpan(p.start, p.stop),
                               maxLines: 1,

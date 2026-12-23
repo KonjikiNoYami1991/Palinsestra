@@ -140,46 +140,39 @@ class _TransportBarState extends State<TransportBar> {
         ),
       ?widget.trailing,
     ];
-    return LayoutBuilder(
-      builder: (context, box) {
-        if (!canSeek || box.maxWidth < 600) {
-          return Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [...buttons, ...end],
-          );
-        }
-        final min = t.start.inMilliseconds / 1000;
-        final max = t.end.inMilliseconds / 1000;
-        // In diretta il cursore sta in fondo: i secondi già in memoria non
-        // sono un ritardo.
-        final value =
-            _drag ?? (late || !t.live ? t.position.inMilliseconds / 1000 : max);
-        return Row(
-          children: [
-            ...buttons,
-            Expanded(
-              child: Slider(
-                key: const Key('player-position'),
-                min: min,
-                max: max,
-                value: value.clamp(min, max),
-                semanticFormatterCallback: (v) => t.live
-                    ? '${formatClock(Duration(seconds: (max - v).round()))} '
-                          'dietro la diretta'
-                    : formatClock(Duration(seconds: v.round())),
-                onChanged: (v) => setState(() => _drag = v),
-                onChangeEnd: (v) => _do(() async {
-                  await p.engine.seekTo(
-                    Duration(milliseconds: (v * 1000).round()),
-                  );
-                  _drag = null;
-                }),
-              ),
-            ),
-            ...end,
-          ],
-        );
-      },
+    final controls = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [...buttons, ...end],
+    );
+    if (!canSeek) return controls;
+    final min = t.start.inMilliseconds / 1000;
+    final max = t.end.inMilliseconds / 1000;
+    // In diretta il cursore sta in fondo: i secondi già in memoria non sono
+    // un ritardo.
+    final value =
+        _drag ?? (late || !t.live ? t.position.inMilliseconds / 1000 : max);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Su una riga sua: ci sta in ogni finestra e con il testo ingrandito.
+        Slider(
+          key: const Key('player-position'),
+          min: min,
+          max: max,
+          value: value.clamp(min, max),
+          semanticFormatterCallback: (v) => t.live
+              ? '${formatClock(Duration(seconds: (max - v).round()))} '
+                    'dietro la diretta'
+              : formatClock(Duration(seconds: v.round())),
+          onChanged: (v) => setState(() => _drag = v),
+          onChangeEnd: (v) => _do(() async {
+            await p.engine.seekTo(Duration(milliseconds: (v * 1000).round()));
+            _drag = null;
+          }),
+        ),
+        controls,
+      ],
     );
   }
 }

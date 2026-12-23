@@ -501,7 +501,7 @@ class _RecordingSettings extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        SelectableText(
+        Text(
           settings.recordingsDir ?? recorder.standardDirectory,
           key: const Key('settings-recordings-dir'),
         ),
