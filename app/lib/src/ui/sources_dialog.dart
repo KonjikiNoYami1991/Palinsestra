@@ -126,7 +126,8 @@ class _AddServerDialogState extends State<_AddServerDialog> {
               ),
             Text(
               'Canali e guida arrivano dal server. Se usi il token di '
-              'amministrazione, qui resta solo quello per guardare.',
+              'amministrazione, qui resta solo quello per guardare: l\'altro '
+              'ti verrà chiesto quando registri dalla guida.',
               style: theme.textTheme.bodySmall,
             ),
           ],

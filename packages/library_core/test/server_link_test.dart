@@ -20,4 +20,22 @@ void main() {
     expect('${pasted.base}', 'http://nas:8750/');
     expect(pasted.token, 'abc');
   });
+
+  test('server e canale dall\'indirizzo dello stream', () {
+    const id = '0123456789abcdef0123';
+    final s = ServerAdmin.parseStream(
+      'https://tv.example/iptv/stream/$id?token=a',
+    )!;
+    expect('${s.base}', 'https://tv.example/iptv/');
+    expect(s.channelId, id);
+    for (final other in [
+      'http://tv.example/stream/$id',
+      'http://tv.example/stream/canale?token=a',
+      'http://tv.example/stream/$id/x.ts?token=a',
+      'udp://tv.example/stream/$id?token=a',
+      '',
+    ]) {
+      expect(ServerAdmin.parseStream(other), isNull, reason: other);
+    }
+  });
 }

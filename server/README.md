@@ -4,7 +4,8 @@
 Componente **facoltativo** per l'homelab: tiene playlist e guida in un posto solo e le dà a tutti i
 dispositivi di casa, anche a Kodi, VLC e altri player. L'app funziona anche senza; per collegarla:
 **Aggiungi playlist › Collega un server Palinsestra**, con indirizzo e token. Nell'app resta solo il token
-dei player, nel portachiavi (e nella copia locale della playlist).
+dei player, nel portachiavi (e nella copia locale della playlist). Per registrare dalla guida dell'app serve quello di
+amministrazione: lo chiede la prima volta e lo tiene nel portachiavi.
 
 ## Cosa fa
 - **Una playlist e una guida per tutti**: un canale per voce (le varianti le gestisce il server), indirizzi
@@ -127,6 +128,6 @@ file di `PALINSESTRA_SECRETS_FILE`.
 - Il replay (catch-up) non passa ancora dal server.
 - Registrazioni: non si registrano stream cifrati, DASH o HLS con l'audio separato dal video; niente margini
   automatici prima e dopo il programma.
-- Mancano: registrare dalla guida dell'app, sincronizzazione dei preferiti e delle preferenze dell'app (vedi `TODO.md`).
+- Mancano: sincronizzazione dei preferiti e delle preferenze dell'app (vedi `TODO.md`).
 
 Verifica: `tools/check.sh server`.

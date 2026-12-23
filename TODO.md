@@ -66,8 +66,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Provare: `install/app.ps1` su Windows, `install/app.sh` su macOS, Fedora e Arch, costruzione completa
       dell'immagine Docker, LXC vero, ARM
 - [ ] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV
-- [ ] App: aggiungere una guida EPG a parte (oggi solo quella della playlist; il testo della copertura rimanda a
-      un'impostazione che non c'è)
+- [x] App: guide EPG a parte, da link o file (`app/lib/src/ui/guides_dialog.dart`)
 - [ ] Guide in inglese
 
 ## m3u_core (parser M3U)
@@ -535,7 +534,8 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [ ] Menù "Registrazioni" separato: in corso, programmate, completate, errori
 - [ ] Registrazione immediata del canale in visione o di qualsiasi altro, **anche di più canali insieme**
 - [ ] Motore separato dal player (copia del flusso senza ricodifica): la visione non rallenta
-- [ ] Programmazione dalla guida EPG, con margini prima/dopo; ricorrenze per titolo o fascia oraria
+- [~] Programmazione dalla guida EPG (fatto, sul server collegato: `app/lib/src/server_recorder.dart`); mancano margini
+      prima/dopo e ricorrenze per titolo o fascia oraria
 - [ ] Controllo spazio libero, conflitti di banda/connessioni, ripresa dopo interruzioni dello stream
 - [ ] Qualità da registrare (ABR o fissa), formato TS/MKV
 - [ ] **Nomi file dall'EPG** se disponibile (titolo, episodio, canale, data/ora), altrimenti canale + data/ora;
@@ -690,7 +690,7 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 
 **Registrazioni 24/7**
 - [~] Registrazioni eseguite dal server direttamente sul NAS, anche con tutti i client spenti. Fatto: subito o a
-      orario, ripresa dopo cadute e riavvii, controllo dello spazio prima e durante, pagina web e API. Mancano: avvio dalla guida dell'app, margini prima e
+      orario, ripresa dopo cadute e riavvii, controllo dello spazio prima e durante, pagina web e API. Anche dalla guida dell'app. Mancano: margini prima e
       dopo, serie e regole, HLS con audio separato, salute del flusso registrato
 - [ ] Il pannello registrazioni dei client (salute del flusso, ▶ ⏸ ⏹) si collega al server
 - [~] Libreria delle registrazioni riproducibile da ogni dispositivo (fatto: gruppo «Registrazioni»), con ripresa dal punto di interruzione

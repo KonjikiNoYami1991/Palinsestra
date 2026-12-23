@@ -80,6 +80,14 @@ final class AppServices {
   /// Chiave delle credenziali di una sorgente EPG nel portachiavi.
   static String epgCredentialKey(String feedName) => 'epg:$feedName';
 
+  /// Chiave del token di amministrazione del server da cui arriva una
+  /// playlist (serve solo per registrare).
+  static String serverCredentialKey(String sourceId) => 'server:$sourceId';
+
+  /// Le guide dichiarate da una playlist si gestiscono con lei.
+  static bool isPlaylistGuide(String feedName) =>
+      feedName.startsWith('playlist:');
+
   Future<void> close() async {
     await refresh.dispose();
     await epgScheduler.dispose();

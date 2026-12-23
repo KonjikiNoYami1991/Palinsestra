@@ -13,7 +13,10 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import '../playback.dart';
 import '../reminders.dart';
+import '../server_recorder.dart';
+import 'guides_dialog.dart';
 import 'home_page.dart' show ChannelLogo;
+import 'record_section.dart';
 
 /// Apre la guida a griglia sui canali della vista attuale (gruppo, lista
 /// di preferiti o ricerca).
@@ -218,6 +221,11 @@ class _GuidePageState extends State<GuidePage> {
               onPressed: () => _scrollTime(const Duration(days: 1)),
               icon: const Icon(Icons.keyboard_double_arrow_right),
             ),
+            IconButton(
+              tooltip: 'Guide TV: aggiungi o togli',
+              onPressed: () => showGuidesDialog(context, lib),
+              icon: const Icon(Icons.playlist_add),
+            ),
             const SizedBox(width: 8),
           ],
         ),
@@ -333,6 +341,7 @@ class _GuidePageState extends State<GuidePage> {
     final now = widget.clock();
     final stop = p.stop;
     final live = !p.start.isAfter(now) && (stop == null || stop.isAfter(now));
+    final recordable = programmeEnd(p).isAfter(now);
     final archive = PlaybackController.replayVariant(channel);
     final replay =
         stop != null &&
@@ -381,6 +390,18 @@ class _GuidePageState extends State<GuidePage> {
                       ],
                     ),
                   ],
+                  if (ServerRecorder.channelOf(channel) case final target?
+                      when recordable)
+                    RecordSection(
+                      recorder: ServerRecorder(lib.backend),
+                      target: target,
+                      programme: p,
+                      clock: widget.clock,
+                      // Come per guardare: un canale bloccato chiede il PIN.
+                      allowed: () async =>
+                          widget.playback.channel?.key == channel.key ||
+                          (await widget.playback.gate?.call(channel) ?? true),
+                    ),
                 ],
               ),
             ),

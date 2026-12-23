@@ -6,6 +6,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import 'guides_dialog.dart';
 import 'playlist_manager.dart' show formatWhen;
 
 String coverageLabel(CoverageStatus s) => switch (s) {
@@ -78,6 +79,11 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
     );
   }
 
+  Future<void> _guides() async {
+    await showGuidesDialog(context, widget.library);
+    if (mounted) setState(() => _coverage = _load());
+  }
+
   Future<void> _choose(CoverageItem item) async {
     final id = await showDialog<String>(
       context: context,
@@ -117,10 +123,18 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
             title: Text('Nessuna guida EPG caricata'),
             subtitle: Text(
               'Le guide dichiarate dalla playlist si scaricano da sole; '
-              'altrimenti aggiungine una dalle impostazioni della guida.',
+              'altrimenti aggiungine una con "Guide TV".',
             ),
           ),
         ),
+      Align(
+        alignment: Alignment.centerRight,
+        child: OutlinedButton.icon(
+          onPressed: _guides,
+          icon: const Icon(Icons.playlist_add),
+          label: const Text('Guide TV'),
+        ),
+      ),
       Text(
         '${(c.ratio * 100).round()}% dei ${c.items.length} canali ha la guida',
         style: theme.textTheme.titleMedium,

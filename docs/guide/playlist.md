@@ -107,9 +107,18 @@ disturbare il fornitore. Se il tuo abbonamento permette una sola connessione, no
 La scheda **Guida** mostra quali canali hanno i programmi e propone gli abbinamenti per gli altri. I suggerimenti sicuri si
 accettano tutti insieme.
 
-> [!NOTE]
-> L'app usa la guida **indicata nella playlist** e per ora non permette di aggiungerne un'altra. Se la tua lista non ne ha
-> una, puoi aggiungerla sul [server](usare-server.md#-playlist-e-guide).
+### Aggiungere una guida TV
+
+L'app usa da sola la guida **indicata nella playlist**. Per aggiungerne un'altra, in formato XMLTV (`.xml` o `.xml.gz`):
+
+1. premi **Guide TV** nella scheda **Guida**, oppure l'ultima icona in alto nella guida a griglia (**G**);
+2. incolla il **link**, o il percorso completo di un file sul computer;
+3. dai un nome, se vuoi, e premi **Aggiungi**.
+
+L'elenco dice quando ogni guida è stata aggiornata, o perché non si scarica. Quelle da link si riscaricano ogni 12 ore,
+i file quando cambiano. Se un canale è in più guide, vale la prima dell'elenco.
+
+I canali si riconoscono dall'identificativo (`tvg-id`): se restano vuoti, [abbinali](#abbinare-la-guida).
 
 ### Tornare indietro
 

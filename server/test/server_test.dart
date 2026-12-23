@@ -335,6 +335,76 @@ $b/page
     await fails('127.0.0.1:${up.http.port}', admin, 'server Palinsestra');
   });
 
+  test('registrazioni comandate dall\'app', () async {
+    await addList();
+    final path = await streamOf('Uno');
+    final target = ServerAdmin.parseStream(
+      'http://127.0.0.1:${server.port}$path',
+    )!;
+    expect('${target.base}', 'http://127.0.0.1:${server.port}/');
+    final app = ServerAdmin(target.base, admin);
+    expect(await app.recordings(), isEmpty);
+    final start = DateTime.now().add(const Duration(hours: 1));
+    final planned = (await app.record(
+      channelId: target.channelId,
+      title: 'Prima\n${'lungo ' * 60}',
+      start: start,
+      stop: start.add(const Duration(hours: 1)),
+    )).single;
+    expect(planned.scheduled, isTrue);
+    expect(planned.title, startsWith('Prima lungo'));
+    expect(planned.start.isAtSameMomentAs(start), isTrue);
+    expect(await app.cancel(planned.id), isEmpty);
+
+    // Cominciata: "annulla" la ferma ma il file resta.
+    await app.record(
+      channelId: target.channelId,
+      stop: DateTime.now().add(const Duration(hours: 1)),
+    );
+    await until(() => server.recorder.all.single.file != null);
+    final r = (await app.recordings()).single;
+    expect(r.recording, isTrue);
+    expect((await app.cancel(r.id)).single.state, 'done');
+    expect(
+      File('${tmp.path}/rec/${server.recorder.all.single.file}').existsSync(),
+      isTrue,
+    );
+
+    Future<void> fails(ServerAdmin a, String part, {bool token = false}) =>
+        expectLater(
+          a.record(
+            channelId: 'f' * 20,
+            stop: DateTime.now().add(const Duration(hours: 1)),
+          ),
+          throwsA(
+            isA<ServerLinkException>()
+                .having((e) => e.message, 'message', contains(part))
+                .having((e) => e.unauthorized, 'unauthorized', token),
+          ),
+        );
+    await fails(app, 'aggiorna la playlist');
+    // Con il token per guardare non si registra.
+    await fails(
+      ServerAdmin(target.base, server.tokens.player),
+      'amministrazione',
+      token: true,
+    );
+    free = 0;
+    await expectLater(
+      app.record(
+        channelId: target.channelId,
+        stop: DateTime.now().add(const Duration(hours: 1)),
+      ),
+      throwsA(
+        isA<ServerLinkException>().having(
+          (e) => e.message,
+          'message',
+          Recorder.lowSpace,
+        ),
+      ),
+    );
+  });
+
   test('le guide delle playlist si riaggiornano da sole', () async {
     await addList();
     await until(() => up.hits['/epg.xml'] == 1);

@@ -35,11 +35,11 @@ registrazioni e un server facoltativo per l'homelab.
 - **[Palinsestra Server](server/README.md)** (facoltativo) per Docker o LXC: una playlist e una guida per tutti i
   player di casa, una sola connessione per canale, passaggio automatico alle varianti dello stesso canale,
   registrazioni con controllo dello spazio, utenti con i loro gruppi, pagina web di amministrazione e backup automatici; l'app si collega con
-  indirizzo e token
+  indirizzo e token e registra sul server dalla sua guida
 - **Playlist da file e link**, con credenziali nel portachiavi, aggiornamento automatico e originali **mai modificati**
 - **Albero dei canali** con varianti, ordine della playlist rispettato, preferiti e ordine personalizzato;
   a richiesta, vista in ordine alfabetico (con i numeri in ordine naturale) o per numero di canale
-- **Guida EPG** XMLTV (anche `.xml.gz` enormi) con griglia, "in onda / dopo" e `tvg-id` abbinati senza badare alle maiuscole
+- **Guida EPG** XMLTV (anche `.xml.gz` enormi) dalla playlist o aggiunta a mano, con griglia, "in onda / dopo" e `tvg-id` abbinati senza badare alle maiuscole
 - **Importazione parziale** (scegli gruppi e canali) e **pulizia dei doppioni**, già all'importazione
 - **Gestore delle playlist**, anche su telefono e TV:
   - playlist separate di default, priorità con i pulsanti, liste "sorelle" e confronto
@@ -138,7 +138,7 @@ registrazioni e un server facoltativo per l'homelab.
 
 **🖥️ Palinsestra Server (facoltativo)**
 - Prima versione pronta ([guida](docs/guide/installare-server.md)): vedi "Già pronto"
-- In arrivo: registrazioni dalla guida dell'app, sincronizzazione di preferiti, ordini e impostazioni
+- In arrivo: sincronizzazione di preferiti, ordini e impostazioni
 
 **🧩 Compatibilità WorldLiveTV / Kodi**: link `plugin://` risolti da un componente separato.
 

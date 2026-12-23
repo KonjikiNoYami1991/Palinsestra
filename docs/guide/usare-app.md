@@ -57,9 +57,13 @@ Premi **G**. Con un clic su un programma si apre la sua scheda:
 - **Guarda ora** passa al canale.
 - **Promemoria** ti avvisa poco prima dell'inizio; **Tutte le puntate** lo fa ogni volta che il titolo torna in guida.
 - **Rivedi** e **Dall'inizio** compaiono solo se il tuo fornitore offre il replay.
+- **Registra** compare solo sui canali che arrivano dal [server](usare-server.md#dalla-guida-dellapp): registra lui, anche
+  se poi chiudi l'app.
+
+Se la guida manca o è incompleta, puoi [aggiungerne una](playlist.md#aggiungere-una-guida-tv).
 
 > [!IMPORTANT]
-> I promemoria funzionano solo **finché l'app è aperta**. Per registrare serve il [server](usare-server.md#️-registrare).
+> I promemoria funzionano solo **finché l'app è aperta**. Le registrazioni no: le fa il [server](usare-server.md#️-registrare).
 
 ## 🔲 Multiview: fino a quattro canali insieme
 

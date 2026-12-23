@@ -52,7 +52,8 @@ In **Indirizzi per i player** trovi i due link da dare ai lettori:
 
 ![Il collegamento dell'app al server](immagini/collega-server.png)
 
-Va bene il token di amministrazione, che l'app usa una volta e **non conserva**. Puoi anche incollare l'indirizzo completo
+Va bene il token di amministrazione, che l'app usa una volta e **non conserva**: te lo richiede solo se vuoi
+[registrare dalla guida](#dalla-guida-dellapp). Puoi anche incollare l'indirizzo completo
 della playlist, per esempio quello di [un utente](#-utenti). I canali si aggiornano ogni ora.
 
 ## 📺 Kodi
@@ -104,7 +105,18 @@ In **Registrazioni › Registra un canale**:
 3. lascia vuoto l'**inizio** per partire subito, oppure scegli giorno e ora;
 4. scrivi la **durata**, al massimo 24 ore. Abbonda di qualche minuto: non ci sono margini automatici.
 
-Le registrazioni finite si scaricano da lì e compaiono in ogni lettore nel gruppo **«Registrazioni»**. I file si chiamano
+### Dalla guida dell'app
+
+Nell'app collegata al server premi **G**, scegli una trasmissione e premi **Registra**. Se è già in onda, parte da quel
+momento. La prima volta serve il **token di amministrazione**, lo stesso di questa pagina: resta nel portachiavi del
+computer, e chi usa quell'app potrà registrare.
+
+Dalla stessa scheda puoi annullarla, o fermarla tenendo la parte già registrata. Anche qui non ci sono minuti in più prima
+e dopo: se il programma sfora, la fine manca.
+
+### Dove finiscono
+
+Le registrazioni finite si scaricano dalla pagina del server e compaiono in ogni lettore nel gruppo **«Registrazioni»**. I file si chiamano
 così:
 
 ```text
@@ -118,7 +130,7 @@ registrando si ferma **tenendo il file**. Una registrazione programmata aspetta 
 Se il canale cade o il server si riavvia, riprende da solo nello stesso file. La parte persa nel frattempo manca.
 
 **Non si possono registrare** i canali cifrati, quelli DASH e quelli con l'audio separato dal video: il server te lo
-dice. Per ora non si registra dalla guida dell'app. Registra solo quello che la legge e il tuo contratto ti permettono.
+dice. Registra solo quello che la legge e il tuo contratto ti permettono.
 
 ## ⚙️ Impostazioni generali
 

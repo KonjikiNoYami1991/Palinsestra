@@ -379,7 +379,7 @@ final class PalinsestraServer {
     _allow(req, const {'GET', 'HEAD'});
     final index = viewer.filter(_library);
     // Una guida vuota sembrerebbe buona: i player la terrebbero per ore.
-    final guides = await _readGuides(backend);
+    final guides = await backend.guides();
     if (guides.isNotEmpty && guides.every((g) => g.importedAt == null)) {
       throw const ApiError(
         HttpStatus.serviceUnavailable,
@@ -506,8 +506,7 @@ final class PalinsestraServer {
         res.statusCode = HttpStatus.created;
         return _json(res, await _guides());
       case ('DELETE', ['guides', final name]):
-        if (!await _removeGuide(backend, name)) throw _notFound;
-        await backend.credentials.delete(AppServices.epgCredentialKey(name));
+        if (!await backend.removeGuide(name)) throw _notFound;
         return _json(res, await _guides());
       case ('GET', ['recordings']):
         return _json(res, _recordings(req));
@@ -850,11 +849,11 @@ final class PalinsestraServer {
   // ------------------------------------------------------------------ guide
 
   Future<List<Object?>> _guides() async => [
-    for (final g in await _readGuides(backend))
+    for (final g in await backend.guides())
       {
         'name': g.name,
         'location': redactUrl(g.feed?.location ?? ''),
-        'fromPlaylist': g.name.startsWith('playlist:'),
+        'fromPlaylist': AppServices.isPlaylistGuide(g.name),
         'checkedAt': _time(g.checkedAt),
         'importedAt': _time(g.importedAt),
         'error': g.error,
@@ -867,18 +866,17 @@ final class PalinsestraServer {
     if (name == null || location == null) {
       throw const ApiError(400, 'invalid', 'Servono name e location');
     }
-    if (name.contains('/') || name.startsWith('playlist:')) {
+    if (name.contains('/') || AppServices.isPlaylistGuide(name)) {
       throw const ApiError(400, 'invalid', 'name: nome non ammesso');
     }
-    if ((await _readGuides(backend)).any((g) => g.name == name)) {
+    if ((await backend.guides()).any((g) => g.name == name)) {
       throw const ApiError(409, 'exists', 'Esiste già una guida con quel nome');
     }
     final (kind, saved) = await _location(
       AppServices.epgCredentialKey(name),
       location,
     );
-    await _saveGuide(
-      backend,
+    await backend.saveGuide(
       EpgFeed(
         name: name,
         kind: kind == SourceKind.file ? EpgFeedKind.file : EpgFeedKind.url,
@@ -1027,17 +1025,3 @@ Future<List<(PlaylistSource, SourceStatus?)>> _readSources(Backend b) => b.run(
     for (final p in s.library.sources()) (p, s.library.sourceStatus(p.id)),
   ],
 );
-
-Future<List<EpgSource>> _readGuides(Backend b) =>
-    b.run((s) => s.epg.sourceInfos());
-
-Future<void> _saveGuide(Backend b, EpgFeed feed) => b.run((s) {
-  s.epg.saveFeed(feed);
-  unawaited(s.epgScheduler.refresh());
-});
-
-Future<bool> _removeGuide(Backend b, String name) => b.run((s) {
-  if (s.epg.sourceInfo(name) == null) return false;
-  s.epg.removeSource(name);
-  return true;
-});

@@ -56,8 +56,8 @@ Premi **G**, oppure l'icona a colonne sopra i canali.
 Il canale che stai guardando continua in un riquadro. Con un clic su un programma puoi guardarlo o farti avvisare
 quando comincia.
 
-La guida arriva **dalla playlist**, se questa ne indica una. Se è vuota:
-[La guida TV non c'è](problemi.md#la-guida-tv-è-vuota).
+La guida arriva **dalla playlist**, se questa ne indica una, e puoi
+[aggiungerne altre](playlist.md#aggiungere-una-guida-tv). Se è vuota: [La guida TV non c'è](problemi.md#la-guida-tv-è-vuota).
 
 ## 5. Tre tasti da ricordare
 

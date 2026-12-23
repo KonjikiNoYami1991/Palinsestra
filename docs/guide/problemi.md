@@ -97,7 +97,10 @@ Premi **T**. Per una scelta fissa: **Impostazioni › Lingua audio**.
 L'app usa la guida indicata **dalla playlist**. Se non ce n'è una:
 
 - chiedi al fornitore un link che la comprenda;
-- oppure usa il [server](usare-server.md#-playlist-e-guide), dove puoi aggiungerne una a parte.
+- oppure [aggiungine una a parte](playlist.md#aggiungere-una-guida-tv), dall'app o sul
+  [server](usare-server.md#-playlist-e-guide).
+
+Se l'hai aggiunta e resta vuota, riapri **Guide TV**: accanto a ogni guida c'è scritto se si è scaricata o che errore dà.
 
 ### Ce l'hanno solo alcuni canali
 
@@ -160,6 +163,15 @@ Alcuni tipi (DASH, `udp://`, `rtp://`, `rtsp://`, `rtmp://`) passano al lettore 
 aprire lui, e deve poterli raggiungere.
 
 ## Registrazioni
+
+### Nella guida dell'app non c'è «Registra»
+
+Il pulsante compare solo se il canale arriva da un [server collegato](usare-server.md) e la trasmissione non è già finita.
+
+### «Il server non accetta il token»
+
+Per registrare serve il token di **amministrazione**, quello con cui entri nella pagina del server. Gli indirizzi degli
+utenti e quello della playlist permettono solo di guardare.
 
 ### Non parte o si è fermata da sola
 

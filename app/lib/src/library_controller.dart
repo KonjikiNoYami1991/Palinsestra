@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
+import 'dart:io' show File;
 
 import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
@@ -22,11 +23,7 @@ class LibraryController extends ChangeNotifier {
     : _now = clock ?? DateTime.now {
     _sub = backend.libraryUpdates.listen(_apply);
     _epgSub = backend.epgEvents.listen((e) {
-      if (e.guideChanged) {
-        _guide.clear();
-        guide.clear();
-        notifyListeners();
-      }
+      if (e.guideChanged) _guideChanged();
     });
     _keychain?.problem.addListener(notifyListeners);
     if (backend.latest case final u?) _apply(u);
@@ -42,6 +39,13 @@ class LibraryController extends ChangeNotifier {
   late final guide = GuideData(backend);
   late final StreamSubscription<LibraryUpdate> _sub;
   late final StreamSubscription<EpgRefreshEvent> _epgSub;
+
+  void _guideChanged() {
+    if (_disposed) return;
+    _guide.clear();
+    guide.clear();
+    notifyListeners();
+  }
 
   KeychainVault? get _keychain => switch (backend.credentials) {
     final KeychainVault v => v,
@@ -379,6 +383,62 @@ class LibraryController extends ChangeNotifier {
       // È in casa e costa poco: le modifiche fatte sul server arrivano presto.
       refreshInterval: const Duration(hours: 1),
     );
+  }
+
+  // ------------------------------------------------------ guide TV (XMLTV)
+
+  /// Guide configurate, in ordine di priorità: quelle delle playlist e quelle
+  /// aggiunte a mano.
+  Future<List<EpgSource>> guides() async => [
+    for (final g in await backend.guides())
+      if (g.feed != null) g,
+  ];
+
+  /// Aggiunge una guida XMLTV (link o file, anche `.gz`). Restituisce il
+  /// motivo se non si può (`null` = aggiunta, il download è partito).
+  Future<String?> addGuide({
+    required String name,
+    required String location,
+  }) async {
+    final text = directDownloadUrl(location.trim());
+    if (text.isEmpty) return 'Scrivi un link o il percorso di un file';
+    final isUrl = isHttpUrl(text);
+    if (!isUrl) {
+      if (text.contains('://')) return 'Il link deve iniziare con http o https';
+      if (!File(text).isAbsolute || !File(text).existsSync()) {
+        return 'File non trovato: serve il percorso completo';
+      }
+    } else if ((Uri.tryParse(text)?.host ?? '').isEmpty) {
+      return 'Link non valido';
+    }
+    final title = name.trim().isEmpty ? _defaultName(text) : name.trim();
+    if (AppServices.isPlaylistGuide(title)) return 'Nome non ammesso';
+    final extracted = isUrl ? extractCredentials(text) : null;
+    final saved = extracted?.template ?? text;
+    final all = await backend.guides();
+    if (all.any((g) => g.name == title)) {
+      return 'C\'è già una guida con questo nome: scegline un altro';
+    }
+    if (all.any((g) => g.feed?.location == saved)) {
+      return 'Questa guida c\'è già';
+    }
+    if (extracted?.credentials case final c?) {
+      await backend.credentials.write(AppServices.epgCredentialKey(title), c);
+    }
+    await backend.saveGuide(
+      EpgFeed(
+        name: title,
+        kind: isUrl ? EpgFeedKind.url : EpgFeedKind.file,
+        location: saved,
+      ),
+    );
+    return null;
+  }
+
+  /// Elimina una guida aggiunta a mano, con i suoi programmi.
+  Future<void> removeGuide(String name) async {
+    await backend.removeGuide(name);
+    _guideChanged();
   }
 
   // ------------------------------------- importazione parziale e doppioni
@@ -878,6 +938,7 @@ class LibraryController extends ChangeNotifier {
     _apply(
       await backend.removeSource(id, removeFromChildren: removeFromChildren),
     );
+    await backend.credentials.delete(AppServices.serverCredentialKey(id));
     await loadFamily();
   }
 

@@ -745,10 +745,38 @@ final class Backend {
     );
   }
 
+  /// Guide EPG con il loro stato, in ordine di priorità.
+  Future<List<EpgSource>> guides() =>
+      _call((w) => w.services.epg.sourceInfos());
+
+  /// Salva una guida EPG e la scarica in sottofondo (l'esito arriva da
+  /// [epgEvents]). Le credenziali vanno già scritte nel portachiavi.
+  Future<void> saveGuide(EpgFeed feed) => _call((w) {
+    w.services.epg.saveFeed(feed);
+    unawaited(w.services.epgScheduler.refresh());
+    return null;
+  });
+
+  /// Elimina una guida EPG con programmi e credenziali; `false` se non c'è.
+  Future<bool> removeGuide(String name) async {
+    final found = await _removeGuide(name);
+    if (found) await credentials.delete(AppServices.epgCredentialKey(name));
+    return found;
+  }
+
+  Future<bool> _removeGuide(String name) => _call((w) {
+    if (w.services.epg.sourceInfo(name) == null) return false;
+    w.services.epg.removeSource(name);
+    return true;
+  });
+
   /// Chiavi del portachiavi ancora in uso (sorgenti e guide EPG).
   Future<Set<String>> credentialKeys() => _call(
     (w) => {
-      for (final s in w.services.library.sources()) s.id,
+      for (final s in w.services.library.sources()) ...[
+        s.id,
+        AppServices.serverCredentialKey(s.id),
+      ],
       for (final f in w.services.epg.feeds())
         AppServices.epgCredentialKey(f.name),
     },

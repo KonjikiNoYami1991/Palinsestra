@@ -45,7 +45,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   tramite sidecar, pagina di amministrazione, registrazioni essenziali, backup, Docker/LXC). L'app si collega con indirizzo e token.
   Impostazioni generali (`settings.json`, vincono sulle variabili d'ambiente) e utenti senza password, ognuno con
   il suo token (`users.json`). Nell'app gli utenti stanno in `settings.json`: diversi dai «profili», che sono
-  insiemi di playlist. Mancano registrazioni dalla guida dell'app e sincronizzazione. Vedi `server/README.md`.
+  insiemi di playlist. L'app registra dalla sua guida con
+  il token di amministrazione, chiesto alla prima registrazione e tenuto nel portachiavi. Manca la sincronizzazione. Vedi `server/README.md`.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
 | Tema | Decisione | Perché |
@@ -108,7 +109,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
    salvate sono copie della figlia nell'archivio locale, quindi contengono gli indirizzi come la figlia stessa
    (non sono la "Cronologia" degli aggiornamenti, che resta senza credenziali). Prove a mano su Windows/macOS/Linux (e TV col telecomando) di gestore, importazione, doppioni, guida,
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
-2. Poi: registrazioni dalla guida dell'app, Android TV (vedi `TODO.md`).
+2. Poi: Android TV (vedi `TODO.md`).
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |
