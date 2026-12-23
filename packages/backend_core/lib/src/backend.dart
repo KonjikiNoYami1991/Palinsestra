@@ -11,6 +11,7 @@ import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 import 'package:storage_core/storage_core.dart';
 
 import 'epg_coverage.dart';
+import 'programme_query.dart';
 import 'services.dart';
 
 /// Crea i servizi **dentro** l'isolate di lavoro. Riceve il portachiavi
@@ -742,6 +743,28 @@ final class Backend {
             shift: k.shift,
           ),
       },
+    );
+  }
+
+  /// Cerca nella guida, dal programma più vicino. Gli orari sono quelli della
+  /// guida, senza il `tvg-shift` dei canali.
+  Future<List<EpgProgramme>> searchProgrammes(
+    ProgrammeQuery query,
+    DateTime from,
+    DateTime to, {
+    int limit = 500,
+  }) {
+    if (query.isEmpty) return Future.value(const []);
+    final lo = from.toUtc(), hi = to.toUtc();
+    return _call(
+      (w) => w.services.epg.search(
+        query.text,
+        from: lo,
+        to: hi,
+        test: query.matches,
+        everywhere: query.everywhere,
+        limit: limit,
+      ),
     );
   }
 

@@ -84,6 +84,9 @@ final class PalinsestraServer {
     server.ready = server._load();
     server.backup.start();
     server.recorder.start();
+    // Le regole aspettano la libreria: gli identificativi dei canali.
+    server.auto.start();
+    unawaited(server.ready.then((_) => server.auto.run()));
     return server;
   }
 
@@ -115,6 +118,13 @@ final class PalinsestraServer {
       path: '/stream/$id',
       query: 'token=${tokens.player}',
     ),
+  );
+  late final AutoRecorder auto = AutoRecorder(
+    backend: backend,
+    recorder: recorder,
+    index: () => _index,
+    file: File('${config.dataDir.root}/record-rules.json'),
+    log: _log,
   );
   final HttpServer _http;
   final void Function(String message) _log;
@@ -149,6 +159,7 @@ final class PalinsestraServer {
 
   Future<void> close() async {
     backup.stop();
+    await auto.close();
     await recorder.close();
     await hub.close();
     await _http.close(force: true);
@@ -520,6 +531,23 @@ final class PalinsestraServer {
       case ('DELETE', ['recordings', final id]):
         await recorder.remove(recorder[id] ?? (throw _notFound));
         return _json(res, _recordings(req));
+      case ('GET', ['rules']):
+        return _json(res, _rules());
+      case ('POST', ['rules']):
+        await auto.save(_rule(await _body(req)));
+        res.statusCode = HttpStatus.created;
+        return _json(res, _rules());
+      case ('POST', ['rules', 'preview']):
+        return _json(res, _found(await auto.preview(_rule(await _body(req)))));
+      case ('PUT', ['rules', final id]):
+        if (!auto.rules.any((r) => r.id == id)) throw _notFound;
+        await auto.save(_rule(await _body(req), id: id));
+        return _json(res, _rules());
+      case ('DELETE', ['rules', final id]):
+        if (!await auto.remove(id)) throw _notFound;
+        return _json(res, _rules());
+      case ('GET', ['search']):
+        return _json(res, await _search(req));
       case ('GET', ['settings']):
         return _json(res, settings.toJson());
       case ('PATCH', ['settings']):
@@ -632,6 +660,61 @@ final class PalinsestraServer {
       title: _text(body, 'title'),
       start: start,
       stop: stop,
+    );
+  }
+
+  List<Object?> _rules() => [
+    for (final r in auto.rules)
+      {
+        ...r.toJson(),
+        'planned': recorder.all
+            .where((x) => x.rule == r.id && x.state == RecordingState.scheduled)
+            .length,
+      },
+  ];
+
+  RecordRule _rule(Map<String, Object?> body, {String? id}) {
+    final channelId = _text(body, 'channelId');
+    final channel = channelId == null ? null : _library[channelId];
+    if (channelId != null && channel == null) {
+      throw const ApiError(400, 'invalid', 'channelId: canale sconosciuto');
+    }
+    try {
+      return RecordRule.fromJson({
+        ...body,
+        'channel': channel?.node.name,
+      }, id: id ?? RecordRule.newId());
+    } on FormatException catch (e) {
+      throw ApiError(400, 'invalid', e.message);
+    }
+  }
+
+  static List<Object?> _found(List<FoundProgramme> all) => [
+    for (final f in all.take(200))
+      {
+        'channelId': f.channel.id,
+        'channel': f.channel.node.name,
+        'title': AutoRecorder.titleOf(f.programme),
+        'start': _time(f.start),
+        'stop': _time(f.stop),
+      },
+  ];
+
+  /// Ricerca nella guida, per i prossimi 14 giorni.
+  Future<List<Object?>> _search(HttpRequest req) async {
+    final text = (req.uri.queryParameters['q'] ?? '').trim();
+    if (text.length < 2) {
+      throw const ApiError(400, 'invalid', 'q: scrivi almeno due lettere');
+    }
+    final now = DateTime.now();
+    return _found(
+      await findProgrammes(
+        backend,
+        _library,
+        ProgrammeQuery(text, everywhere: true),
+        from: now,
+        to: now.add(const Duration(days: 14)),
+      ),
     );
   }
 

@@ -5,6 +5,7 @@
 /// sicuro, playlist e guida in uscita, registratore su file.
 library;
 
+export 'src/auto_recorder.dart';
 export 'src/free_space.dart';
 export 'src/hls.dart';
 export 'src/outputs.dart';

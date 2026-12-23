@@ -30,6 +30,9 @@ class Upstream {
 
   String get base => 'http://127.0.0.1:${http.port}';
 
+  /// Altri programmi in guida.
+  String moreGuide = '';
+
   Future<void> start() async {
     http = await HttpServer.bind('127.0.0.1', 0);
     http.listen(_handle);
@@ -55,7 +58,7 @@ class Upstream {
         res.write(
           '<tv><channel id="Uno.it"><display-name>Uno</display-name></channel>'
           '<programme start="${t(-1)}" stop="${t(1)}" channel="Uno.it">'
-          '<title>Tizio &amp; Caio</title></programme></tv>',
+          '<title>Tizio &amp; Caio</title></programme>$moreGuide</tv>',
         );
       case '/page':
         res.headers.contentType = ContentType.html;
@@ -877,6 +880,72 @@ $b/page
       '-Uno-Tizio & Caio (2).ts',
     });
   });
+
+  test(
+    'regole automatiche: puntate nuove una volta sola, repliche no',
+    () async {
+      String show(int h, String sub, {int minutes = 0}) {
+        String t(int m) =>
+            xmltvTime(DateTime.now().add(Duration(hours: h, minutes: m)));
+        return '<programme start="${t(minutes)}" stop="${t(minutes + 30)}" '
+            'channel="Uno.it"><title>Perché NO?</title>'
+            '<sub-title>$sub</sub-title></programme>';
+      }
+
+      up.moreGuide = show(3, 'Prima') + show(5, 'Prima') + show(27, 'Seconda');
+      await addList();
+      Future<List<Object?>> search(String q) async =>
+          await api('GET', 'search?q=${Uri.encodeQueryComponent(q)}') as List;
+      for (var i = 0; i < 100 && (await search('perche no')).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(await search('perche no'), hasLength(3));
+      expect(await search('SECONDA'), hasLength(1));
+
+      await api('POST', 'rules', status: 400, body: {'text': ' '});
+      final rule = {'text': 'perche', 'match': 'startsWith'};
+      final found = await api('POST', 'rules/preview', body: rule) as List;
+      expect(
+        [for (final f in found) (f as Map)['title']],
+        ['Perché NO? - Prima', 'Perché NO? - Seconda'],
+      );
+      final rules = await api('POST', 'rules', status: 201, body: rule) as List;
+      final id = (rules.single as Map)['id'];
+      expect((rules.single as Map)['planned'], 2);
+
+      // Annullata a mano: non torna.
+      final all = server.recorder.all;
+      expect(all.map((r) => r.rule).toSet(), {id});
+      await api('DELETE', 'recordings/${all.last.id}');
+      await server.auto.run();
+      expect(server.recorder.all, hasLength(1));
+
+      // La guida sposta la puntata: si sposta anche la registrazione.
+      final before = server.recorder.all.single.start;
+      up.moreGuide = show(27, 'Seconda', minutes: 20);
+      // Il giro delle guide è orario: qui lo si anticipa.
+      await api('DELETE', 'sources/p');
+      await addList();
+      await until(
+        () =>
+            server.recorder.all.length == 1 &&
+            server.recorder.all.single.start.difference(before).inMinutes >= 19,
+      );
+
+      // Spenta: niente più in programma; riaccesa: di nuovo.
+      await api('PUT', 'rules/$id', body: {...rule, 'enabled': false});
+      expect(server.recorder.all, isEmpty);
+      await api('PUT', 'rules/$id', body: rule);
+      expect(server.recorder.all, hasLength(1));
+      // Riletta dal file; tolta la regola, spariscono anche le programmate.
+      expect(
+        File('${tmp.path}/record-rules.json').readAsStringSync(),
+        contains('"startsWith"'),
+      );
+      await api('DELETE', 'rules/$id');
+      expect(server.recorder.all, isEmpty);
+    },
+  );
 
   test('spazio su disco: si controlla prima e durante', () async {
     await addList();

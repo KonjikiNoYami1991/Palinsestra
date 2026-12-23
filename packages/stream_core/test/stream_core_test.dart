@@ -86,4 +86,31 @@ void main() {
       '20261222180500 +0000',
     );
   });
+
+  test('regole automatiche: giorni, fascia oltre la mezzanotte, errori', () {
+    RecordRule rule(Map<String, Object?> j) =>
+        RecordRule.fromJson({'text': 'x', ...j});
+    final night = rule({'fromMinute': 22 * 60, 'toMinute': 60});
+    // Lunedì.
+    expect(night.acceptsStart(DateTime(2026, 12, 21, 23)), isTrue);
+    expect(night.acceptsStart(DateTime(2026, 12, 21, 0, 30)), isTrue);
+    expect(night.acceptsStart(DateTime(2026, 12, 21, 12)), isFalse);
+    final monday = rule({
+      'days': [1],
+    });
+    expect(monday.acceptsStart(DateTime(2026, 12, 21, 12)), isTrue);
+    expect(monday.acceptsStart(DateTime(2026, 12, 22, 12)), isFalse);
+    expect(RecordRule.fromJson(night.toJson()).toJson(), night.toJson());
+    for (final bad in [
+      {'text': ''},
+      {
+        'days': [8],
+      },
+      {'fromMinute': 1440},
+      {'keep': 'tre'},
+      {'match': 'boh'},
+    ]) {
+      expect(() => rule(bad), throwsFormatException, reason: '$bad');
+    }
+  });
 }

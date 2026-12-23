@@ -112,6 +112,34 @@ const adminHtml = '''
       <button>Registra</button>
     </form>
   </section>
+  <section aria-labelledby="h-rules">
+    <h2 id="h-rules">Registrazioni automatiche</h2>
+    <p>Una regola cerca un titolo nella guida e registra da sola ogni nuova puntata dei prossimi 7 giorni. Le repliche si saltano.</p>
+    <ul id="rules"></ul>
+    <form id="add-rule">
+      <h3 id="h-add-rule">Nuova regola</h3>
+      <label for="rule-text">Titolo da cercare</label>
+      <input id="rule-text" required maxlength="200" autocomplete="off">
+      <label for="rule-match">Il titolo</label>
+      <select id="rule-match"><option value="contains">contiene queste parole</option><option value="startsWith">inizia così</option><option value="exact">è proprio questo</option></select>
+      <label class="check"><input type="checkbox" id="rule-everywhere"> Cerca anche in sottotitolo e trama</label>
+      <label for="rule-channel">Solo su un canale (vuoto = tutti)</label>
+      <input id="rule-channel" list="rec-channels" autocomplete="off">
+      <fieldset>
+        <legend>Giorni (nessuno = tutti)</legend>
+        <div id="rule-days" class="days"></div>
+      </fieldset>
+      <label for="rule-from">Inizia dalle (facoltativo)</label>
+      <input id="rule-from" type="time">
+      <label for="rule-to">e non oltre le (facoltativo)</label>
+      <input id="rule-to" type="time">
+      <label for="rule-keep">Registrazioni da tenere: le più vecchie si eliminano (0 = tutte)</label>
+      <input id="rule-keep" type="number" min="0" max="1000" value="0" required>
+      <button type="button" id="rule-preview" class="plain">Che cosa registrerebbe?</button>
+      <button>Salva regola</button>
+      <ul id="rule-found" hidden></ul>
+    </form>
+  </section>
   <section aria-labelledby="h-settings">
     <h2 id="h-settings">Impostazioni generali</h2>
     <p>Valgono per tutti e da subito, senza riavviare. Un campo vuoto torna al valore di partenza.</p>
@@ -155,7 +183,7 @@ h1 { font-size: 1.5rem; } h2 { font-size: 1.2rem; margin-top: 0; } h3 { font-siz
 section, #login { background: var(--card); border-radius: .75rem; padding: 1.25rem; margin: 0 0 1rem; }
 p { color: var(--soft); max-width: 65ch; } #message:empty { display: none; } #message { color: var(--text); } .bad { color: var(--bad) !important; }
 label { display: block; margin: .75rem 0 .25rem; }
-input { width: 100%; min-height: 3rem; padding: .5rem .75rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; }
+input, select { width: 100%; min-height: 3rem; padding: .5rem .75rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; }
 input[type=checkbox] { width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
 .check { display: flex; align-items: center; gap: .75rem; min-height: 3rem; margin: 0; overflow-wrap: anywhere; }
 fieldset { margin: .75rem 0 0; border: 1px solid var(--line); border-radius: .5rem; } #user-groups { max-height: 20rem; overflow-y: auto; }
@@ -164,6 +192,7 @@ li button, .plain { color: var(--text); background: transparent; border: 1px sol
 li button { margin: 0; }
 button:disabled { opacity: .6; cursor: progress; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.days { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .row { display: flex; gap: .5rem; } .row button { margin: 0; flex: none; }
 ul { list-style: none; margin: 0; padding: 0; }
 li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 40%, transparent); }
@@ -285,6 +314,59 @@ async function loadChannels() {
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
 }
 
+const dayNames = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+$('rule-days').replaceChildren(...dayNames.map((d, i) => {
+  const label = document.createElement('label');
+  const box = document.createElement('input');
+  label.className = 'check';
+  box.type = 'checkbox';
+  box.value = i + 1;
+  label.append(box, d);
+  return label;
+}));
+const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+
+function showRules(all) {
+  list('rules', all.map((r) => ({
+    title: r.text,
+    lines: [
+      [[
+        { contains: 'nel titolo', startsWith: 'a inizio titolo', exact: 'titolo esatto' }[r.match] + (r.everywhere ? ' o nella trama' : ''),
+        r.channel || 'tutti i canali',
+        r.days.length ? r.days.map((d) => dayNames[d - 1]).join(', ') : 'tutti i giorni',
+        ...(r.fromMinute !== undefined || r.toMinute !== undefined ? ['dalle ' + hm(r.fromMinute ?? 0) + ' alle ' + hm(r.toMinute ?? 1439)] : []),
+        ...(r.keep ? ['tiene le ultime ' + r.keep] : []),
+      ].join(' · ')],
+      [r.enabled ? 'In programma: ' + r.planned : 'Spenta'],
+    ],
+    actions: [
+      [r.enabled ? 'Spegni' : 'Accendi', () => api('PUT', 'rules/' + r.id, { ...r, enabled: !r.enabled }).then(() => 'Fatto.')],
+      ['Elimina', () => remove('la regola «' + r.text + '»? Le registrazioni già fatte restano', 'rules/' + r.id)],
+    ],
+  })), 'Nessuna regola.');
+}
+
+function findChannel(text) {
+  text = text.trim().toLowerCase();
+  const c = channels.find((c) => c.label.toLowerCase() === text) || channels.find((c) => c.label.toLowerCase().startsWith(text));
+  if (!c) throw new Error('Canale non trovato: sceglilo dall\'elenco.');
+  return c;
+}
+
+function readRule() {
+  const minutes = (id) => { const v = $(id).value; return v ? Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5)) : null; };
+  return {
+    text: $('rule-text').value,
+    match: $('rule-match').value,
+    everywhere: $('rule-everywhere').checked,
+    channelId: $('rule-channel').value.trim() ? findChannel($('rule-channel').value).id : null,
+    days: [...$('rule-days').querySelectorAll('input:checked')].map((b) => Number(b.value)),
+    fromMinute: minutes('rule-from'),
+    toMinute: minutes('rule-to'),
+    keep: Number($('rule-keep').value),
+  };
+}
+
 let editing = null;
 
 function showUsers(all) {
@@ -348,10 +430,11 @@ function showSettings(s) {
 }
 
 async function load() {
-  const [status, sources, guides, backups, recordings, users, settings] = await Promise.all(['status', 'sources', 'guides', 'backups', 'recordings', 'users', 'settings'].map((p) => api('GET', p)));
+  const [status, sources, guides, backups, recordings, users, settings, rules] = await Promise.all(['status', 'sources', 'guides', 'backups', 'recordings', 'users', 'settings', 'rules'].map((p) => api('GET', p)));
   showStatus(status);
   showRecordings(recordings);
   showUsers(users);
+  showRules(rules);
   showSettings(settings);
   list('sources', sources.map((s) => ({
     title: s.name,
@@ -411,14 +494,31 @@ $('rec-channel').onfocus = () => { if (!channels.length) loadChannels().catch(()
 $('add-recording').onsubmit = (e) => {
   e.preventDefault();
   run(e.submitter, async () => {
-    const text = $('rec-channel').value.trim().toLowerCase();
-    const c = channels.find((c) => c.label.toLowerCase() === text) || channels.find((c) => c.label.toLowerCase().startsWith(text));
-    if (!c) throw new Error('Canale non trovato: sceglilo dall\'elenco.');
+    const c = findChannel($('rec-channel').value);
     const start = $('rec-start').value ? new Date($('rec-start').value) : new Date();
     const stop = new Date(start.getTime() + $('rec-minutes').value * 60000);
     await api('POST', 'recordings', { channel: c.id, title: $('rec-title').value, start: start.toISOString(), stop: stop.toISOString() });
     e.target.reset();
     return 'Registrazione programmata.';
+  });
+};
+$('rule-channel').onfocus = $('rec-channel').onfocus;
+$('rule-preview').onclick = (e) => {
+  if (!$('add-rule').reportValidity()) return;
+  run(e.target, async () => {
+    const all = await api('POST', 'rules/preview', readRule());
+    list('rule-found', all.map((f) => ({ title: f.title, lines: [[f.channel + ' · ' + when(f.start) + ' – ' + when(f.stop)]] })), 'Niente nei prossimi 7 giorni.');
+    $('rule-found').hidden = false;
+    return all.length === 1 ? 'Una trasmissione trovata.' : all.length + ' trasmissioni trovate.';
+  });
+};
+$('add-rule').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    await api('POST', 'rules', readRule());
+    e.target.reset();
+    $('rule-found').hidden = true;
+    return 'Regola salvata.';
   });
 };
 $('add-user').onsubmit = (e) => {

@@ -522,6 +522,44 @@ final class EpgStore {
     return [for (final r in rows) _programmeFromRow(channelId, r, shift)];
   }
 
+  /// Programmi con [text] nel titolo (o, con [everywhere], anche in
+  /// sottotitolo e trama) che si sovrappongono a [[from], [to]), dal più
+  /// vicino.
+  ///
+  /// SQLite confronta senza maiuscole solo le lettere ASCII: qui si cercano i
+  /// candidati ignorando le lettere che possono avere accenti, poi [test]
+  /// decide davvero. Vale la solita fusione tra le sorgenti: un programma
+  /// coperto da una guida migliore non si trova.
+  List<EpgProgramme> search(
+    String text, {
+    required DateTime from,
+    required DateTime to,
+    required bool Function(EpgProgramme p) test,
+    bool everywhere = false,
+    int limit = 500,
+  }) {
+    final loose = text.trim().toLowerCase().replaceAll(
+      RegExp('[^bdfghjklmpqrtvwxz0-9]+'),
+      '%',
+    );
+    final channels = _db.select(
+      'SELECT DISTINCT channel_id FROM programme '
+      'WHERE start < ? AND IFNULL(stop, start + ?) > ? '
+      "AND ${everywhere ? 'data' : 'title'} LIKE ?",
+      [_secs(to), fallbackDuration.inSeconds, _secs(from), '%$loose%'],
+    );
+    final found = [
+      for (final c in channels)
+        for (final p in programmes(
+          c['channel_id'] as String,
+          from: from,
+          to: to,
+        ))
+          if (test(p)) p,
+    ]..sort((a, b) => a.start.compareTo(b.start));
+    return found.length > limit ? found.sublist(0, limit) : found;
+  }
+
   /// Programmi che si sovrappongono a [[lo], [hi]) (secondi), ordinati per
   /// priorità della sorgente e poi per inizio.
   List<Row> _rows(String channelId, int lo, int hi, {String? source}) =>

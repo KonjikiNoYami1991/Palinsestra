@@ -29,6 +29,7 @@ final class Recording {
     this.file,
     this.directory,
     this.error,
+    this.rule,
   });
 
   factory Recording.fromJson(Map<String, Object?> j) => Recording(
@@ -45,6 +46,7 @@ final class Recording {
     file: j['file'] as String?,
     directory: j['directory'] as String?,
     error: j['error'] as String?,
+    rule: j['rule'] as String?,
   );
 
   final String id;
@@ -83,6 +85,9 @@ final class Recording {
   /// Ultimo problema (anche se poi la registrazione è andata avanti).
   String? error;
 
+  /// Regola automatica che l'ha creata (`null` = scelta a mano).
+  final String? rule;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'channelId': channelId,
@@ -97,6 +102,7 @@ final class Recording {
     'file': file,
     'directory': ?directory,
     'error': error,
+    'rule': ?rule,
   };
 }
 
@@ -134,6 +140,7 @@ final class Recorder {
     this.checkEvery = const Duration(seconds: 5),
     this.free = freeSpace,
     this.offMessage = 'Il server era spento',
+    this.onChange,
     String? directory,
   }) : directory = directory ?? defaultDirectory;
 
@@ -172,6 +179,9 @@ final class Recorder {
   /// Ogni quanto controllare orari e spazio.
   final Duration checkEvery;
   final Future<int?> Function(String directory) free;
+
+  /// Elenco o stato di una registrazione cambiato.
+  final void Function()? onChange;
 
   /// Che cosa scrivere se all'ora giusta il programma era chiuso.
   final String offMessage;
@@ -256,6 +266,7 @@ final class Recorder {
     required DateTime start,
     required DateTime stop,
     String? title,
+    String? rule,
   }) async {
     final name = title ?? await _titleOf(channelId, start, stop) ?? untitled;
     final now = DateTime.now();
@@ -272,6 +283,7 @@ final class Recorder {
       stop: stop,
       before: early < before ? early : before,
       after: after,
+      rule: rule,
     );
     _save();
     unawaited(_tick());
@@ -303,6 +315,7 @@ final class Recorder {
         flush: true,
       );
     tmp.renameSync(indexFile);
+    onChange?.call();
   }
 
   /// Un controllo alla volta; chi arriva durante un giro ne chiede un altro.
