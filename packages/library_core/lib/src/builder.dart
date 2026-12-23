@@ -69,6 +69,7 @@ class LibraryBuilder {
       final seen = <String, int>{};
       final filter = rules.sourceFilters[pl.source.id] ?? SourceFilter.none;
       final auto = rules.sourceRules[pl.source.id] ?? const <SourceRule>[];
+      final defaults = pl.document.headerAttributes;
       for (final entry in pl.document.entries) {
         final title = entry.title;
         final ordinal = seen[title] ?? 0;
@@ -92,6 +93,7 @@ class LibraryBuilder {
           nameKey: norm.channelKey(title),
           excludedFromFailover: rules.excludedFromFailover.contains(key),
           epgIdOverride: rules.epgLinks[key],
+          playlistDefaults: defaults,
         );
         var g = top;
         for (final seg in splitGroupPathFor(group)) {

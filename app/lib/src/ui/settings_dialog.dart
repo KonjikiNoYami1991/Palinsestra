@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app_tools.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
 import '../parental.dart';
@@ -14,6 +15,7 @@ import '../sleep_timer.dart';
 import '../tracks.dart';
 import 'key_bindings_dialog.dart';
 import 'parental_dialog.dart';
+import 'tools_section.dart';
 import 'user_menu.dart';
 
 /// Impostazioni: prima quelle dell'utente attivo, poi quelle di tutto il
@@ -25,12 +27,19 @@ Future<void> showSettingsDialog(
   LibraryController? library,
   Reminders? reminders,
   LocalRecorder? recorder,
+  AppTools? tools,
 }) => showDialog<void>(
   context: context,
   builder: (context) => ListenableBuilder(
     listenable: Listenable.merge([settings, ?reminders]),
-    builder: (context, _) =>
-        _SettingsDialog(settings, parental, library, reminders, recorder),
+    builder: (context, _) => _SettingsDialog(
+      settings,
+      parental,
+      library,
+      reminders,
+      recorder,
+      tools,
+    ),
   ),
 );
 
@@ -41,6 +50,7 @@ class _SettingsDialog extends StatelessWidget {
     this.library,
     this.reminders,
     this.recorder,
+    this.tools,
   );
 
   final AppSettings settings;
@@ -48,6 +58,7 @@ class _SettingsDialog extends StatelessWidget {
   final LibraryController? library;
   final Reminders? reminders;
   final LocalRecorder? recorder;
+  final AppTools? tools;
 
   static String _when(DateTime t) {
     final l = t.toLocal();
@@ -399,6 +410,7 @@ class _SettingsDialog extends StatelessWidget {
                 ),
               ),
             ],
+            if (tools case final x?) ToolsSection(tools: x),
             if (settings.file case final f?)
               Padding(
                 padding: const EdgeInsets.only(top: 16),

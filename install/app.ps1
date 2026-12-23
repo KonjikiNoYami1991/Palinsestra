@@ -182,6 +182,41 @@ Invoke-Step "Copio l'app e il componente WorldLiveTV" {
     if (Test-Path $Dest) { Remove-Item -Recurse -Force $Dest }
     Move-Item $New $Dest
 }
+# L'addon WorldLiveTV vuole Python con il modulo requests: in un ambiente a
+# parte, dentro la cartella dell'app. Se manca, tutto il resto funziona.
+function Find-Python {
+    foreach ($Try in @('py', '-3'), @('python'), @('python3')) {
+        if (-not (Get-Command $Try[0] -ErrorAction SilentlyContinue)) { continue }
+        $Extra = @($Try | Select-Object -Skip 1)
+        # Il finto "python" del Microsoft Store non stampa nulla.
+        $Found = try { & $Try[0] @Extra -c 'import sys; print(sys.executable if sys.version_info >= (3, 10) else str())' 2>$null } catch { $null }
+        if ($Found -and (Test-Path $Found)) { return $Found }
+    }
+}
+$Python = Find-Python
+if (-not $Python -and (Get-Command winget -ErrorAction SilentlyContinue) -and
+    (Confirm-Step '  Per i canali WorldLiveTV serve Python 3 (facoltativo). Lo installo con winget?')) {
+    Invoke-Step 'winget install -e --id Python.Python.3.13 --scope user' {
+        & winget install -e --id Python.Python.3.13 --scope user --accept-package-agreements --accept-source-agreements
+    }
+    # Il PATH di questo terminale non si aggiorna da solo.
+    $Fresh = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'
+    $Python = if (Test-Path $Fresh) { $Fresh } else { Find-Python }
+}
+if ($Python -or $Prova) {
+    $Venv = Join-Path $Dest 'sidecar\python'
+    Invoke-Step "Preparo Python per WorldLiveTV in $Venv" {
+        # I messaggi di pip su stderr non sono errori per lo script.
+        $ErrorActionPreference = 'Continue'
+        & $Python -m venv $Venv
+        if ($LASTEXITCODE -eq 0) { & (Join-Path $Venv 'Scripts\python.exe') -m pip install -q --disable-pip-version-check requests }
+        if ($LASTEXITCODE -ne 0) {
+            if (Test-Path $Venv) { Remove-Item -Recurse -Force $Venv }
+            Write-Host '  ! Non riuscito: i canali WorldLiveTV non funzioneranno, tutto il resto sì.' -ForegroundColor Yellow
+        }
+    }
+}
+else { Write-Host '  ! Senza Python i canali WorldLiveTV non funzionano; tutto il resto sì.' -ForegroundColor Yellow }
 Invoke-Step "Creo la voce nel menu Start: $Shortcut" {
     $Link = (New-Object -ComObject WScript.Shell).CreateShortcut($Shortcut)
     $Link.TargetPath = $Exe

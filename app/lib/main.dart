@@ -15,6 +15,8 @@ import 'package:library_core/library_core.dart'
     show WltvSidecar, WltvSidecarConfig;
 import 'package:storage_core/storage_core.dart' show DataDir;
 
+import 'src/app_tools.dart';
+import 'src/backup.dart';
 import 'src/keychain_vault.dart';
 import 'src/library_controller.dart';
 import 'src/local_recorder.dart';
@@ -31,6 +33,13 @@ import 'src/window.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  final data = DataDir.resolve();
+  // Un ripristino scelto l'altra volta va fatto ad archivi chiusi.
+  try {
+    AppBackup.applyPending(data);
+  } on Object catch (e) {
+    debugPrint('Ripristino non riuscito: $e');
+  }
   // Archivi e pianificatori nel loro isolate; il portachiavi resta qui.
   final backend = await Backend.spawn(
     AppServices.open,
@@ -38,7 +47,7 @@ Future<void> main() async {
   );
   final engine = MediaKitEngine();
   final library = LibraryController(backend);
-  final dataRoot = DataDir.resolve().root;
+  final dataRoot = data.root;
   // Sidecar WorldLiveTV: parte solo al primo canale plugin:// (serve Python 3).
   final wltvConfig = WltvSidecarConfig.discover(
     environment: {'PALINSESTRA_DATA_DIR': dataRoot},
@@ -99,6 +108,28 @@ Future<void> main() async {
         ),
       ),
       recorder: recorder,
+      tools: AppTools(
+        backup: (folder) async {
+          await settings.flush();
+          await parental.flush();
+          await reminders.flush();
+          final dir = await AppBackup.save(
+            backend,
+            root: dataRoot,
+            folder: folder,
+          );
+          return dir.path;
+        },
+        restore: (folder) async => AppBackup.stage(folder, data),
+        quit: () async {
+          await ServicesBinding.instance.exitApplication(
+            AppExitType.cancelable,
+          );
+        },
+        checkWorldLive: () async => wltv == null
+            ? 'Il componente WorldLiveTV non è nella cartella dell\'app'
+            : await wltv.check(),
+      ),
       settings: settings,
       parental: parental,
       reminders: reminders,

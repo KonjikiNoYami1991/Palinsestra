@@ -65,11 +65,16 @@ class ChannelVariant {
     required this.nameKey,
     required this.excludedFromFailover,
     String? epgIdOverride,
+    this.playlistDefaults = const {},
   }) : tvgId = entry.tvgId?.toLowerCase(),
        epgId = epgIdOverride?.toLowerCase() ?? entry.tvgId?.toLowerCase(),
        epgLinked = epgIdOverride != null;
 
   final PlaylistSource source;
+
+  /// Attributi di `#EXTM3U`: valori predefiniti di tutta la playlist (per il
+  /// catch-up).
+  final Map<String, String> playlistDefaults;
 
   /// Voce originale: le modifiche dell'editor passano da qui (chirurgiche).
   final M3uEntry entry;

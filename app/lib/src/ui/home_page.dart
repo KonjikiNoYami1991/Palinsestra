@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app_tools.dart';
 import '../key_bindings.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
@@ -56,6 +57,7 @@ class HomePage extends StatefulWidget {
     this.window = const NoWindow(),
     this.multiview,
     this.recorder,
+    this.tools,
     required this.settings,
     required this.parental,
     required this.reminders,
@@ -67,6 +69,7 @@ class HomePage extends StatefulWidget {
   final WindowControl window;
   final MultiviewSupport? multiview;
   final LocalRecorder? recorder;
+  final AppTools? tools;
   final AppSettings settings;
   final ParentalControl parental;
   final Reminders reminders;
@@ -658,6 +661,7 @@ class _HomePageState extends State<HomePage> {
       parental: parental,
       reminders: widget.reminders,
       recorder: widget.recorder,
+      tools: widget.tools,
       onRecordings: widget.recorder == null ? null : _openRecordings,
       onGuide: _openGuide,
       onMultiview: widget.multiview == null ? null : _openMultiview,
@@ -696,6 +700,7 @@ class _HomePageState extends State<HomePage> {
           parental: parental,
           reminders: widget.reminders,
           recorder: widget.recorder,
+          tools: widget.tools,
           onRecordings: widget.recorder == null ? null : _openRecordings,
           onGuide: _openGuide,
           onMultiview: widget.multiview == null ? null : _openMultiview,
@@ -1121,12 +1126,14 @@ class _ChannelPanel extends StatelessWidget {
     required this.reminders,
     required this.onGuide,
     this.recorder,
+    this.tools,
     this.onRecordings,
     this.onOpenGroups,
     this.onMultiview,
   });
 
   final LocalRecorder? recorder;
+  final AppTools? tools;
   final VoidCallback? onRecordings;
 
   /// Apre il multiview (se l'app lo offre).
@@ -1251,6 +1258,7 @@ class _ChannelPanel extends StatelessWidget {
                       library: library,
                       reminders: reminders,
                       recorder: recorder,
+                      tools: tools,
                     ),
                   ),
                   icon: const Icon(Icons.settings_outlined),
@@ -1753,6 +1761,13 @@ class _FilterMenu extends StatelessWidget {
           value: library.filterFavorites,
           onChanged: (v) => library.setFilters(favoritesOnly: v ?? false),
           child: const Text('Solo preferiti'),
+        ),
+        CheckboxMenuButton(
+          key: const Key('filter-working'),
+          value: library.filterWorking,
+          onChanged: (v) => library.setFilters(working: v ?? false),
+          // Lo stato viene dal controllo di salute nel gestore delle playlist.
+          child: const Text("Senza quelli guasti all'ultimo controllo"),
         ),
         if (sources.length > 1) ...[
           const Divider(),

@@ -81,7 +81,7 @@ if [ "$REMOVE" = 1 ]; then
     [ -f "$MENU" ] && run rm -f "$MENU"
     data="${PALINSESTRA_DATA_DIR:-$DATA_HOME/palinsestra}"
   else
-    data="$HOME/Library/Containers/org.palinsestra.palinsestra"
+    data="$HOME/Library/Application Support/Palinsestra"
   fi
   [ -d "$TOOLS/flutter-$FLUTTER_VERSION" ] && run rm -rf "$TOOLS/flutter-$FLUTTER_VERSION"
   [ -d "$TOOLS" ] && { rmdir "$TOOLS" 2>/dev/null || true; }
@@ -216,6 +216,13 @@ if [ "$PLATFORM" = linux ]; then
   run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$new/sidecar/wltv_resolver/"
 else
   run cp -R "$BUILT/Palinsestra.app" "$new"
+  res="$new/Contents/Resources/sidecar"
+  run mkdir -p "$res/wltv_resolver"
+  run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$res/wltv_resolver/"
+  python3 -c 'import requests' 2>/dev/null ||
+    echo "  ! Per i canali WorldLiveTV servono Python 3.10 o superiore e il modulo requests: vedi la guida."
+  # I file aggiunti cambiano il contenuto dell'app: la firma locale va rifatta.
+  run codesign --force --sign - --preserve-metadata=entitlements "$new"
 fi
 [ ! -e "$DEST" ] || run rm -rf "$DEST"
 run mv "$new" "$DEST"

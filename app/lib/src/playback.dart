@@ -242,7 +242,8 @@ class PlaybackController extends ChangeNotifier {
   /// informazioni (`null` = il canale non si può rivedere).
   static (ChannelVariant, CatchupInfo)? replayVariant(ChannelNode channel) {
     for (final v in channel.variants) {
-      if (catchupOf(v.entry) case final info?) return (v, info);
+      final info = catchupOf(v.entry, header: v.playlistDefaults);
+      if (info != null) return (v, info);
     }
     return null;
   }

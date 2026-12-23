@@ -3,6 +3,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../app_tools.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
 import '../multiview.dart';
@@ -25,6 +26,7 @@ class PalinsestraApp extends StatelessWidget {
     this.window = const NoWindow(),
     this.multiview,
     this.recorder,
+    this.tools,
     AppSettings? settings,
     ParentalControl? parental,
     Reminders? reminders,
@@ -47,6 +49,9 @@ class PalinsestraApp extends StatelessWidget {
 
   /// Registrazione su questo computer (senza: solo dai server).
   final LocalRecorder? recorder;
+
+  /// Backup e controlli (senza: niente voci nelle impostazioni).
+  final AppTools? tools;
 
   /// Preferenze (tema chiaro, scuro come predefinito o del sistema…). Senza,
   /// solo in memoria con il tema [themeMode].
@@ -76,6 +81,7 @@ class PalinsestraApp extends StatelessWidget {
       window: window,
       multiview: multiview,
       recorder: recorder,
+      tools: tools,
       settings: settings,
       parental: parental,
       reminders: reminders,

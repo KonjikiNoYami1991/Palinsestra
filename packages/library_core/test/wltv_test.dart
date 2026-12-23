@@ -156,6 +156,23 @@ void main() {
       );
     });
 
+    test('Python preparato dallo script accanto al sidecar', () {
+      final tmp = Directory.systemTemp.createTempSync('wltv');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      File('${tmp.path}/sidecar/wltv_resolver/wltv_resolver/__main__.py')
+          .createSync(recursive: true);
+      final exe = '${tmp.path}/palinsestra';
+      expect(
+        WltvSidecarConfig.discover(env: {}, executable: exe)!.python,
+        isEmpty,
+      );
+      final python = File('${tmp.path}/sidecar/python/bin/python3')
+        ..createSync(recursive: true);
+      expect(WltvSidecarConfig.discover(env: {}, executable: exe)!.python, [
+        python.path,
+      ]);
+    });
+
     test('interpreti predefiniti', () {
       expect(WltvSidecarConfig.defaultPythons('windows').first, ['py', '-3']);
       expect(WltvSidecarConfig.defaultPythons('linux').first, ['python3']);

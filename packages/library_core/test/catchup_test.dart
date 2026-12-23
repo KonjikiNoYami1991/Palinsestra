@@ -95,4 +95,26 @@ void main() {
     expect(catchupOf(entry('catchup="boh"', 'http://h/x')), isNull);
     expect(catchupOf(entry('catchup="default"', 'http://h/x')), isNull);
   });
+
+  test('valori predefiniti dall\'intestazione della playlist', () {
+    final library = LibraryBuilder(const LibraryRules()).build([
+      LoadedPlaylist(
+        const PlaylistSource(
+          id: 'a',
+          name: 'A',
+          kind: SourceKind.file,
+          location: '',
+        ),
+        M3uDocument.parseString(
+          '#EXTM3U catchup="shift" catchup-days="3"\n'
+          '#EXTINF:-1,Uno\nhttp://x.example/1\n',
+        ),
+      ),
+    ]);
+    final v = library.root.allChannels.first.primary;
+    expect(catchupOf(v.entry), isNull);
+    final info = catchupOf(v.entry, header: v.playlistDefaults)!;
+    expect(info.mode, CatchupMode.shift);
+    expect(info.days, 3);
+  });
 }

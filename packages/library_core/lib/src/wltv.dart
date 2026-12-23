@@ -168,6 +168,22 @@ class WltvClient implements PluginResolver {
     throw WltvException.fromJson(body);
   }
 
+  /// Stato del sidecar: `null` se è tutto a posto, altrimenti che cosa manca.
+  Future<String?> problem() async {
+    final (status, body) = await _get(base.replace(path: '/health'));
+    if (status != 200) return 'Il resolver WorldLiveTV non risponde';
+    if (body['requests'] == false) {
+      return 'A Python manca il modulo "requests": pip install requests';
+    }
+    if (body['addon'] == null) {
+      final why = body['update_error'];
+      return why == null
+          ? 'Sto ancora scaricando il componente WorldLiveTV: riprova tra poco'
+          : 'Il componente WorldLiveTV non si scarica ($why)';
+    }
+    return null;
+  }
+
   /// `true` se il sidecar risponde.
   Future<bool> ping() async {
     try {
@@ -232,6 +248,17 @@ class WltvSidecarConfig {
   final Map<String, String> environment;
   final Duration startTimeout;
 
+  /// Ambiente Python preparato dagli script d'installazione accanto al
+  /// sidecar (`python/`), con quel che serve all'addon.
+  static List<String> _bundledPython(String dir) {
+    final root = '${File(dir).parent.path}/python';
+    for (final rel in const ['Scripts/python.exe', 'bin/python3']) {
+      final f = File('$root/$rel');
+      if (f.existsSync()) return [f.path];
+    }
+    return const [];
+  }
+
   /// Interpreti provati in ordine.
   static List<List<String>> defaultPythons([String? os]) =>
       (os ?? Platform.operatingSystem) == 'windows'
@@ -241,6 +268,11 @@ class WltvSidecarConfig {
           ['python3'],
         ]
       : [
+          // Un'app aperta dal Finder non vede il PATH di Homebrew.
+          if ((os ?? Platform.operatingSystem) == 'macos') ...[
+            ['/opt/homebrew/bin/python3'],
+            ['/usr/local/bin/python3'],
+          ],
           ['python3'],
           ['python'],
         ];
@@ -266,7 +298,11 @@ class WltvSidecarConfig {
     } else {
       var current = File(executable ?? Platform.resolvedExecutable).parent;
       for (var i = 0; i < 8 && dir == null; i++) {
-        for (final rel in const ['sidecar/wltv_resolver', 'wltv_resolver']) {
+        for (final rel in const [
+          'sidecar/wltv_resolver',
+          'wltv_resolver',
+          'Resources/sidecar/wltv_resolver', // dentro l'app su macOS
+        ]) {
           final candidate = Directory('${current.path}/$rel');
           if (File('${candidate.path}/wltv_resolver/__main__.py')
               .existsSync()) {
@@ -281,7 +317,7 @@ class WltvSidecarConfig {
     if (dir == null) return null;
     return WltvSidecarConfig(
       sidecarDir: dir,
-      python: python,
+      python: python.isEmpty ? _bundledPython(dir) : python,
       environment: environment,
     );
   }
@@ -324,6 +360,25 @@ class WltvSidecar implements PluginResolver {
       // Il sidecar è caduto: un solo riavvio, poi si rinuncia.
       await _reset();
       return (await _ensureStarted()).resolve(url);
+    }
+  }
+
+  /// Avvia il sidecar e dice che cosa manca (`null` = pronto). Al primo avvio
+  /// aspetta un po' che l'addon si scarichi.
+  Future<String?> check({
+    Duration wait = const Duration(seconds: 20),
+    Duration every = const Duration(seconds: 1),
+  }) async {
+    try {
+      final client = await _ensureStarted();
+      final watch = Stopwatch()..start();
+      while (true) {
+        final problem = await client.problem();
+        if (problem == null || watch.elapsed >= wait) return problem;
+        await Future<void>.delayed(every);
+      }
+    } on WltvException catch (e) {
+      return e.message;
     }
   }
 

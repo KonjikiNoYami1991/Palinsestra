@@ -14,6 +14,7 @@ Il token va nell'header `Authorization: Bearer <token>` oppure nel parametro `to
 from __future__ import annotations
 
 import hmac
+import importlib.util
 import json
 import logging
 import threading
@@ -112,6 +113,8 @@ def make_server(
                 {
                     "ok": True,
                     "version": __version__,
+                    # Serve all'addon: senza, nessun canale si apre.
+                    "requests": importlib.util.find_spec("requests") is not None,
                     "addon": (
                         {"version": current.version, "hotfix": current.hotfix} if current else None
                     ),

@@ -139,12 +139,18 @@ class LibraryController extends ChangeNotifier {
   String? _filterSource;
   bool _filterGuide = false;
   bool _filterFavorites = false;
+  bool _filterWorking = false;
+  Set<VariantKey> _broken = const {};
 
   String? get filterSource => _filterSource;
   bool get filterGuide => _filterGuide;
   bool get filterFavorites => _filterFavorites;
+  bool get filterWorking => _filterWorking;
   bool get hasFilters =>
-      _filterSource != null || _filterGuide || _filterFavorites;
+      _filterSource != null ||
+      _filterGuide ||
+      _filterFavorites ||
+      _filterWorking;
 
   /// Cambia i filtri indicati; `clearSource` toglie quello per sorgente.
   void setFilters({
@@ -152,7 +158,12 @@ class LibraryController extends ChangeNotifier {
     bool clearSource = false,
     bool? withGuide,
     bool? favoritesOnly,
+    bool? working,
   }) {
+    if (working != null) {
+      _filterWorking = working;
+      if (working) unawaited(_readBroken());
+    }
     if (clearSource) _filterSource = null;
     if (source != null) _filterSource = source;
     if (withGuide != null) _filterGuide = withGuide;
@@ -161,8 +172,28 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void clearFilters() =>
-      setFilters(clearSource: true, withGuide: false, favoritesOnly: false);
+  void clearFilters() => setFilters(
+    clearSource: true,
+    withGuide: false,
+    favoritesOnly: false,
+    working: false,
+  );
+
+  /// Voci che all'ultimo controllo di salute non andavano.
+  Future<void> _readBroken() async {
+    final out = <VariantKey>{};
+    try {
+      for (final s in sources) {
+        for (final e in (await backend.health(s.id)).entries) {
+          if (e.value.result.status.isProblem) out.add(e.key);
+        }
+      }
+    } on Object {
+      return; // Archivio chiuso: resta com'era.
+    }
+    _broken = out;
+    if (!_disposed) notifyListeners();
+  }
 
   Iterable<ChannelNode> _filtered(Iterable<ChannelNode> all) {
     if (!hasFilters) return all;
@@ -171,7 +202,10 @@ class LibraryController extends ChangeNotifier {
       (c) =>
           (source == null || c.variants.any((v) => v.source.id == source)) &&
           (!_filterGuide || c.variants.any((v) => epgKeyOf(v) != null)) &&
-          (!_filterFavorites || listsContaining(c.key).isNotEmpty),
+          (!_filterFavorites || listsContaining(c.key).isNotEmpty) &&
+          // Un canale mai controllato resta: non si sa.
+          (!_filterWorking ||
+              !c.variants.every((v) => _broken.contains(v.key))),
     );
   }
 
@@ -633,6 +667,7 @@ class LibraryController extends ChangeNotifier {
       // Un errore nel salvataggio (archivio chiuso) non deve far danni.
       run.start().catchError((Object _) {}).whenComplete(() {
         probe?.close();
+        if (_filterWorking) unawaited(_readBroken());
         if (!_disposed) notifyListeners();
       }),
     );
