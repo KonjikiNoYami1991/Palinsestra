@@ -10,6 +10,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_tools.dart';
+import '../folders.dart';
 import '../key_bindings.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
@@ -601,7 +602,8 @@ class _HomePageState extends State<HomePage> {
                 fullscreen: _fullscreen,
                 onToggleFullscreen: _toggleFullscreen,
                 mini: _mini,
-                onToggleMini: _toggleMini,
+                // Telefoni e TV: niente finestre.
+                onToggleMini: AppFolders.mobile ? null : _toggleMini,
                 onZap: _zap,
                 wheelZaps: widget.settings.wheelZaps,
                 recorder: recorder,

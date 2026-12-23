@@ -6,6 +6,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_tools.dart';
+import '../folders.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
 import '../parental.dart';
@@ -504,27 +505,29 @@ class _RecordingSettings extends StatelessWidget {
           settings.recordingsDir ?? recorder.standardDirectory,
           key: const Key('settings-recordings-dir'),
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () async {
-                final dir = await getDirectoryPath(
-                  confirmButtonText: 'Registra qui',
-                );
-                if (dir != null) settings.recordingsDir = dir;
-              },
-              icon: const Icon(Icons.folder_open),
-              label: const Text('Cambia cartella…'),
-            ),
-            if (settings.recordingsDir != null)
-              TextButton(
-                onPressed: () => settings.recordingsDir = null,
-                child: const Text('Torna alla cartella Video'),
+        // Su telefoni e TV la cartella la decide il sistema.
+        if (!AppFolders.mobile)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final dir = await getDirectoryPath(
+                    confirmButtonText: 'Registra qui',
+                  );
+                  if (dir != null) settings.recordingsDir = dir;
+                },
+                icon: const Icon(Icons.folder_open),
+                label: const Text('Cambia cartella…'),
               ),
-          ],
-        ),
+              if (settings.recordingsDir != null)
+                TextButton(
+                  onPressed: () => settings.recordingsDir = null,
+                  child: const Text('Torna alla cartella Video'),
+                ),
+            ],
+          ),
         Wrap(
           spacing: 16,
           runSpacing: 12,

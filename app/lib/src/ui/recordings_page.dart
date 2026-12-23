@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stream_core/stream_core.dart';
 
+import '../folders.dart';
 import '../local_recorder.dart';
 import '../playback.dart';
 import 'guide_page.dart' show formatDay, formatSpan, formatTime;
@@ -279,11 +280,12 @@ class _RecordingsPageState extends State<RecordingsPage> {
               onPressed: () => showRuleDialog(context, _recorder),
               icon: const Icon(Icons.add),
             ),
-            IconButton(
-              tooltip: 'Apri la cartella',
-              onPressed: _openFolder,
-              icon: const Icon(Icons.folder_open),
-            ),
+            if (!AppFolders.mobile)
+              IconButton(
+                tooltip: 'Apri la cartella',
+                onPressed: _openFolder,
+                icon: const Icon(Icons.folder_open),
+              ),
             const SizedBox(width: 8),
           ],
         ),
@@ -321,11 +323,14 @@ class _RecordingsPageState extends State<RecordingsPage> {
                     ].join(' · '),
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: Text(
-                    'Per registrare, il computer deve restare acceso con '
-                    'Palinsestra aperta.',
+                    AppFolders.mobile
+                        ? 'Per registrare, Palinsestra deve restare aperta e '
+                              'in primo piano.'
+                        : 'Per registrare, il computer deve restare acceso '
+                              'con Palinsestra aperta.',
                   ),
                 ),
                 if (all.isEmpty && _recorder.rules.isEmpty)

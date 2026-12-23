@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import 'playlist_manager.dart' show formatWhen;
+import 'pick_file.dart';
 
 /// Guide TV (XMLTV): quelle delle playlist e quelle aggiunte a mano.
 Future<void> showGuidesDialog(
@@ -164,9 +165,14 @@ class _GuidesDialogState extends State<_GuidesDialog> {
             TextField(
               controller: _location,
               autocorrect: false,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Link (http/https) o percorso del file XMLTV',
                 helperText: 'Vanno bene i file .xml e .xml.gz',
+                suffixIcon: BrowseButton(
+                  label: 'Guida XMLTV',
+                  extensions: const ['xml', 'gz'],
+                  onPicked: (path) => _location.text = path,
+                ),
               ),
               onSubmitted: (_) => _add(),
             ),

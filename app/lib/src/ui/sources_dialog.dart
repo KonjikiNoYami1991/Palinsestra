@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import 'import_dialog.dart';
+import 'pick_file.dart';
 import 'playlist_manager.dart';
 
 /// Finestra per aggiungere una playlist (file locale o link).
@@ -227,8 +228,17 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
           TextField(
             controller: _location,
             autofocus: true,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Link (http/https) o percorso del file M3U',
+              suffixIcon: BrowseButton(
+                key: const Key('add-source-browse'),
+                label: 'Playlist',
+                extensions: const ['m3u', 'm3u8'],
+                onPicked: (path) {
+                  _location.text = path;
+                  _inspect(path);
+                },
+              ),
             ),
             onChanged: _inspect,
             onSubmitted: (_) => _add(),

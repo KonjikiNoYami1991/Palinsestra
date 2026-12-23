@@ -23,8 +23,9 @@ final class AppServices {
 
   /// Apre (o crea) la cartella dei dati e gli archivi. [credentials] è il
   /// portachiavi del sistema, raggiunto dall'isolate principale.
-  factory AppServices.open(CredentialVault credentials) {
-    final dir = DataDir.resolve()..ensure();
+  /// Su telefoni e TV [dir] è obbligatoria: la cartella la decide il sistema.
+  factory AppServices.open(CredentialVault credentials, {DataDir? dir}) {
+    dir = (dir ?? DataDir.resolve())..ensure();
     return AppServices.create(
       library: LibraryStore.openIn(dir),
       epg: EpgStore.openIn(dir),

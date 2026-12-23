@@ -211,6 +211,7 @@ run rm -rf "$new"
 run mkdir -p "$(dirname "$DEST")"
 if [ "$PLATFORM" = linux ]; then
   run cp -R "$BUILT" "$new"
+  run cp "$ROOT/app/linux/palinsestra.png" "$new/"
   # Il componente WorldLiveTV: l'app lo cerca accanto al suo eseguibile.
   run mkdir -p "$new/sidecar/wltv_resolver"
   run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$new/sidecar/wltv_resolver/"
@@ -238,7 +239,7 @@ Name=Palinsestra
 GenericName=Lettore IPTV
 Comment=Guarda le tue playlist IPTV legali
 Exec="$DEST/palinsestra"
-Icon=video-television
+Icon=$DEST/palinsestra.png
 Categories=AudioVideo;Video;Player;TV;
 StartupWMClass=org.palinsestra.palinsestra
 EOF

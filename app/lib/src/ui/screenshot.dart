@@ -6,11 +6,15 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart';
 
+import '../folders.dart';
 import '../playback.dart';
 
 /// Cartella delle immagini dell'utente: quella di sistema (su Linux anche
 /// localizzata, es. `~/Immagini`, via `xdg-user-dir`), altrimenti la home.
 Future<Directory> picturesDirectory() async {
+  if (AppFolders.mobile) {
+    return Directory((await AppFolders.find()).pictures!);
+  }
   final env = Platform.environment;
   final home = env['HOME'] ?? env['USERPROFILE'] ?? Directory.current.path;
   if (Platform.isLinux) {

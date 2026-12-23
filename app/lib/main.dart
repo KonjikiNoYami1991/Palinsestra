@@ -12,11 +12,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:library_core/library_core.dart'
-    show WltvSidecar, WltvSidecarConfig;
+    show ChannelNode, CredentialVault, WltvSidecar, WltvSidecarConfig;
 import 'package:storage_core/storage_core.dart' show DataDir;
 
 import 'src/app_tools.dart';
 import 'src/backup.dart';
+import 'src/folders.dart';
 import 'src/keychain_vault.dart';
 import 'src/library_controller.dart';
 import 'src/local_recorder.dart';
@@ -33,7 +34,8 @@ import 'src/window.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  final data = DataDir.resolve();
+  final folders = await AppFolders.find();
+  final data = folders.data;
   // Un ripristino scelto l'altra volta va fatto ad archivi chiusi.
   try {
     AppBackup.applyPending(data);
@@ -42,7 +44,7 @@ Future<void> main() async {
   }
   // Archivi e pianificatori nel loro isolate; il portachiavi resta qui.
   final backend = await Backend.spawn(
-    AppServices.open,
+    _openServices(data.root, data.databases, data.cache),
     credentials: KeychainVault(SystemSecretStore()),
   );
   final engine = MediaKitEngine();
@@ -66,6 +68,7 @@ Future<void> main() async {
       library: library,
       settings: settings,
       root: dataRoot,
+      directory: folders.videos,
       resolver: wltv,
     );
   } on Object catch (e) {
@@ -108,34 +111,53 @@ Future<void> main() async {
         ),
       ),
       recorder: recorder,
-      tools: AppTools(
-        backup: (folder) async {
-          await settings.flush();
-          await parental.flush();
-          await reminders.flush();
-          final dir = await AppBackup.save(
-            backend,
-            root: dataRoot,
-            folder: folder,
-          );
-          return dir.path;
-        },
-        restore: (folder) async => AppBackup.stage(folder, data),
-        quit: () async {
-          await ServicesBinding.instance.exitApplication(
-            AppExitType.cancelable,
-          );
-        },
-        checkWorldLive: () async => wltv == null
-            ? 'Il componente WorldLiveTV non è nella cartella dell\'app'
-            : await wltv.check(),
-      ),
+      // Su telefoni e TV le cartelle scelte non sono scrivibili come file.
+      tools: AppFolders.mobile
+          ? null
+          : AppTools(
+              backup: (folder) async {
+                await settings.flush();
+                await parental.flush();
+                await reminders.flush();
+                final dir = await AppBackup.save(
+                  backend,
+                  root: dataRoot,
+                  folder: folder,
+                );
+                return dir.path;
+              },
+              restore: (folder) async => AppBackup.stage(folder, data),
+              quit: () async {
+                await ServicesBinding.instance.exitApplication(
+                  AppExitType.cancelable,
+                );
+              },
+              checkWorldLive: () async => wltv == null
+                  ? 'Il componente WorldLiveTV non è nella cartella dell\'app'
+                  : await wltv.check(),
+            ),
       settings: settings,
       parental: parental,
       reminders: reminders,
     ),
   );
   unawaited(library.start());
+  if (AppFolders.mobile) {
+    // App non più in vista: si lascia il collegamento alla sorgente, e al
+    // ritorno si riprende da lì. Una registrazione in corso invece continua.
+    ChannelNode? left;
+    AppLifecycleListener(
+      onHide: () {
+        if (recorder?.active ?? false) return;
+        left = playback.channel;
+        if (left != null) unawaited(playback.stop());
+      },
+      onShow: () {
+        if (left case final c?) unawaited(playback.play(c));
+        left = null;
+      },
+    );
+  }
   // Alla chiusura: archivi chiusi in ordine (journal e WAL puliti).
   AppLifecycleListener(
     onExitRequested: () async {
@@ -156,3 +178,15 @@ Future<void> main() async {
     },
   );
 }
+
+/// Fuori da [main], così la funzione mandata all'isolate porta con sé solo i
+/// percorsi.
+AppServices Function(CredentialVault) _openServices(
+  String root,
+  String databases,
+  String cache,
+) =>
+    (vault) => AppServices.open(
+      vault,
+      dir: DataDir.resolve(root: root, databases: databases, cache: cache),
+    );
