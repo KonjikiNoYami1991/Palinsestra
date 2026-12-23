@@ -256,6 +256,8 @@ final class EpgScheduler {
       TimeoutException() => 'Nessun dato dal server',
       SocketException(:final message, :final osError) =>
         'Rete: ${osError?.message ?? message}',
+      // Su Windows un collegamento rifiutato può arrivare così.
+      OSError(:final message) => 'Rete: $message',
       HandshakeException() => 'Errore TLS/certificato',
       HttpException(:final message) => 'HTTP: $message',
       FileSystemException(:final message, :final osError) =>

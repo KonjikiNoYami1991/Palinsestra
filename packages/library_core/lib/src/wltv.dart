@@ -192,10 +192,10 @@ class WltvClient implements PluginResolver {
     } on TimeoutException {
       throw const WltvException('timeout', 'Il resolver non ha risposto');
     } on IOException {
-      throw const WltvException(
-        'unavailable',
-        'Resolver WorldLiveTV non raggiungibile',
-      );
+      throw _unreachable;
+    } on OSError {
+      // Su Windows un collegamento rifiutato può arrivare così.
+      throw _unreachable;
     } on FormatException {
       throw const WltvException(
         'internal',
@@ -203,6 +203,11 @@ class WltvClient implements PluginResolver {
       );
     }
   }
+
+  static const _unreachable = WltvException(
+    'unavailable',
+    'Resolver WorldLiveTV non raggiungibile',
+  );
 
   void close() => _client.close(force: true);
 }
@@ -385,29 +390,28 @@ class WltvSidecar implements PluginResolver {
     final ready = Completer<WltvClient>();
     final errors = <String>[];
     final stderrDone = process.stderr
-        .transform(utf8.decoder)
+        .transform(_text)
         .transform(const LineSplitter())
         .forEach((line) {
           if (errors.length > 20) errors.removeAt(0);
           errors.add(line);
         });
-    process.stdout
-        .transform(utf8.decoder)
-        .transform(const LineSplitter())
-        .listen((line) {
-          if (ready.isCompleted) return;
-          try {
-            final json = jsonDecode(line);
-            if (json is Map && json['event'] == 'ready') {
-              final port = json['port'] as int;
-              ready.complete(
-                WltvClient(Uri.parse('http://127.0.0.1:$port'), token),
-              );
-            }
-          } on FormatException {
-            // righe che non sono JSON: si ignorano
-          }
-        });
+    process.stdout.transform(_text).transform(const LineSplitter()).listen((
+      line,
+    ) {
+      if (ready.isCompleted) return;
+      try {
+        final json = jsonDecode(line);
+        if (json is Map && json['event'] == 'ready') {
+          final port = json['port'] as int;
+          ready.complete(
+            WltvClient(Uri.parse('http://127.0.0.1:$port'), token),
+          );
+        }
+      } on FormatException {
+        // righe che non sono JSON: si ignorano
+      }
+    });
     unawaited(
       process.exitCode.then((code) async {
         // Si aspetta stderr fino in fondo: contiene il motivo della chiusura.
@@ -438,6 +442,10 @@ class WltvSidecar implements PluginResolver {
 
   /// Chiude il sidecar (all'uscita dall'app).
   Future<void> dispose() => _reset();
+
+  /// Windows può scrivere messaggi in un'altra codifica: non devono fermare
+  /// la diagnosi.
+  static const _text = Utf8Decoder(allowMalformed: true);
 
   static String _token() {
     final rnd = Random.secure();

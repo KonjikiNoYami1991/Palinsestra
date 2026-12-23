@@ -99,6 +99,8 @@ String journalModeOf(Database db) =>
     db.select('PRAGMA journal_mode').first.columnAt(0).toString().toLowerCase();
 
 bool _onUnsafeFilesystem(String dir, String? mountsTable) {
+  // Cartella di rete di Windows (due barre rovesciate davanti al nome del NAS).
+  if (dir.startsWith(r'\\')) return true;
   final fs = filesystemTypeOf(dir, mountsTable: mountsTable);
   return fs != null && isUnsafeForWal(fs);
 }

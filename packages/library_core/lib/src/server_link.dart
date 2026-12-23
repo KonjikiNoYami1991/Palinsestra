@@ -132,13 +132,18 @@ Future<T> _talk<T>(
   } on HandshakeException {
     throw const ServerLinkException('Certificato HTTPS del server non valido');
   } on IOException {
-    throw const ServerLinkException(
-      'Server non raggiungibile: controlla indirizzo e porta',
-    );
+    throw _unreachable;
+  } on OSError {
+    // Su Windows un collegamento rifiutato può arrivare così.
+    throw _unreachable;
   } finally {
     client.close(force: true);
   }
 }
+
+const _unreachable = ServerLinkException(
+  'Server non raggiungibile: controlla indirizzo e porta',
+);
 
 /// Prima di mandare un token si controlla con chi si sta parlando.
 Future<void> _checkServer(HttpClient client, Uri base) async {

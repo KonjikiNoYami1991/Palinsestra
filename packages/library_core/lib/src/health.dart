@@ -114,6 +114,9 @@ final class StreamProbe {
       return const ProbeResult(HealthStatus.unreachable);
     } on HttpException {
       return const ProbeResult(HealthStatus.unreachable);
+    } on OSError {
+      // Su Windows un collegamento rifiutato può arrivare così.
+      return const ProbeResult(HealthStatus.unreachable);
     }
   }
 
