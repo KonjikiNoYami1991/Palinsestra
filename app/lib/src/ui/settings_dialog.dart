@@ -374,7 +374,7 @@ class _SettingsDialog extends StatelessWidget {
             DropdownMenu<int>(
               key: const Key('settings-timeshift'),
               label: const Text('Memoria per la pausa della diretta'),
-              width: 300,
+              width: 340,
               initialSelection: settings.timeshiftMb,
               onSelected: (v) {
                 if (v != null) settings.timeshiftMb = v;

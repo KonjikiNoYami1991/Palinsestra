@@ -150,7 +150,10 @@ class _TransportBarState extends State<TransportBar> {
         }
         final min = t.start.inMilliseconds / 1000;
         final max = t.end.inMilliseconds / 1000;
-        final value = _drag ?? t.position.inMilliseconds / 1000;
+        // In diretta il cursore sta in fondo: i secondi già in memoria non
+        // sono un ritardo.
+        final value =
+            _drag ?? (late || !t.live ? t.position.inMilliseconds / 1000 : max);
         return Row(
           children: [
             ...buttons,

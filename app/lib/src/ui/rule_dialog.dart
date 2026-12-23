@@ -182,7 +182,7 @@ class _RuleDialogState extends State<_RuleDialog> {
             ),
             DropdownMenu<TitleMatch>(
               label: const Text('Il titolo'),
-              width: 240,
+              width: 300,
               initialSelection: _match,
               onSelected: (v) => setState(() => _match = v ?? _match),
               dropdownMenuEntries: const [
