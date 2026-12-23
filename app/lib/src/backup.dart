@@ -7,6 +7,8 @@ import 'package:backend_core/backend_core.dart';
 import 'package:library_core/library_core.dart' show LibraryStore;
 import 'package:storage_core/storage_core.dart';
 
+import 'device_sync.dart';
+
 /// Backup dell'app in una cartella: libreria (sorgenti, preferiti, ordini,
 /// modifiche) e preferenze. **Mai** le credenziali, che stanno nel
 /// portachiavi; la guida non serve, si riscarica.
@@ -105,6 +107,7 @@ abstract final class AppBackup {
         next.copySync(path);
       }
     }
+    DeviceSync.forgetBase(File(_in(data.root, 'sync.json')));
     staged.deleteSync(recursive: true);
     return true;
   }

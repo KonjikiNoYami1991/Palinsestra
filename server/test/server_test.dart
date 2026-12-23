@@ -281,6 +281,34 @@ $b/page
     expect(await code('/v1/niente', admin), 404);
   });
 
+  test('sincronizzazione: ogni utente ha il suo stato', () async {
+    final base = Uri.parse('http://127.0.0.1:${server.port}/');
+    final all = ServerSync(base, server.tokens.player);
+    SyncState fav(List<String> l) => SyncState(favorites: {'Preferiti': l});
+    await all.update((_) => fav(['a']));
+    // Due dispositivi insieme: nessuno copre l'altro.
+    await Future.wait([
+      for (final id in ['b', 'c', 'd'])
+        all.update((r) => fav([...?r.favorites['Preferiti'], id])),
+    ]);
+    final now = await all.update((r) => r);
+    expect(now.favorites['Preferiti'], unorderedEquals(['a', 'b', 'c', 'd']));
+
+    final anna = server.users.add('Anna');
+    final hers = ServerSync(base, anna.token);
+    expect((await hers.update((r) => r)).favorites, isEmpty);
+    await hers.update((_) => fav(['z']));
+    expect(File('${tmp.path}/sync/${anna.id}.json').existsSync(), isTrue);
+    await api('DELETE', 'users/${anna.id}');
+    expect(File('${tmp.path}/sync/${anna.id}.json').existsSync(), isFalse);
+    await expectLater(
+      hers.update((r) => r),
+      throwsA(
+        isA<ServerLinkException>().having((e) => e.unauthorized, 'no', isTrue),
+      ),
+    );
+  });
+
   test('playlist e guida unificate', () async {
     await addList();
     final m3u = await text(

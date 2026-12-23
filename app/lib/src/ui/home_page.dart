@@ -10,6 +10,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_tools.dart';
+import '../device_sync.dart';
 import '../folders.dart';
 import '../key_bindings.dart';
 import '../library_controller.dart';
@@ -59,6 +60,7 @@ class HomePage extends StatefulWidget {
     this.multiview,
     this.recorder,
     this.tools,
+    this.sync,
     required this.settings,
     required this.parental,
     required this.reminders,
@@ -71,6 +73,7 @@ class HomePage extends StatefulWidget {
   final MultiviewSupport? multiview;
   final LocalRecorder? recorder;
   final AppTools? tools;
+  final DeviceSync? sync;
   final AppSettings settings;
   final ParentalControl parental;
   final Reminders reminders;
@@ -664,6 +667,7 @@ class _HomePageState extends State<HomePage> {
       reminders: widget.reminders,
       recorder: widget.recorder,
       tools: widget.tools,
+      sync: widget.sync,
       onRecordings: widget.recorder == null ? null : _openRecordings,
       onGuide: _openGuide,
       onMultiview: widget.multiview == null ? null : _openMultiview,
@@ -703,6 +707,7 @@ class _HomePageState extends State<HomePage> {
           reminders: widget.reminders,
           recorder: widget.recorder,
           tools: widget.tools,
+          sync: widget.sync,
           onRecordings: widget.recorder == null ? null : _openRecordings,
           onGuide: _openGuide,
           onMultiview: widget.multiview == null ? null : _openMultiview,
@@ -1129,6 +1134,7 @@ class _ChannelPanel extends StatelessWidget {
     required this.onGuide,
     this.recorder,
     this.tools,
+    this.sync,
     this.onRecordings,
     this.onOpenGroups,
     this.onMultiview,
@@ -1136,6 +1142,7 @@ class _ChannelPanel extends StatelessWidget {
 
   final LocalRecorder? recorder;
   final AppTools? tools;
+  final DeviceSync? sync;
   final VoidCallback? onRecordings;
 
   /// Apre il multiview (se l'app lo offre).
@@ -1261,6 +1268,7 @@ class _ChannelPanel extends StatelessWidget {
                       reminders: reminders,
                       recorder: recorder,
                       tools: tools,
+                      sync: sync,
                     ),
                   ),
                   icon: const Icon(Icons.settings_outlined),

@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'package:library_core/library_core.dart';
+
+import 'json_file.dart';
+
+/// Preferiti e promemoria condivisi tra i dispositivi, uno stato per utente
+/// (`null` = chi usa il token comune), ognuno nel suo file.
+final class SharedStates {
+  SharedStates(this._dir, this._log);
+
+  final Directory _dir;
+  final void Function(String message) _log;
+  final _all = <String?, ({int rev, SyncState state})>{};
+
+  File _file(String? owner) => File('${_dir.path}/${owner ?? 'tutti'}.json');
+
+  ({int rev, SyncState state}) _of(String? owner) => _all.putIfAbsent(
+    owner,
+    () {
+      final data = readJsonFile(_file(owner), _log);
+      return data is Map<String, Object?> && data['rev'] is int
+          ? (rev: data['rev']! as int, state: SyncState.fromJson(data['state']))
+          : (rev: 0, state: const SyncState());
+    },
+  );
+
+  Map<String, Object?> read(String? owner) {
+    final s = _of(owner);
+    return {'rev': s.rev, 'state': s.state.toJson()};
+  }
+
+  /// `false` se [rev] non è più l'ultima: chi scrive deve prima rileggere.
+  bool save(String? owner, int rev, SyncState state) {
+    if (_of(owner).rev != rev) return false;
+    final next = (rev: rev + 1, state: state);
+    writeJsonFile(_file(owner), {
+      'rev': next.rev,
+      'state': state.toJson(),
+    }, private: true);
+    _all[owner] = next;
+    return true;
+  }
+
+  void forget(String owner) {
+    _all.remove(owner);
+    final file = _file(owner);
+    if (file.existsSync()) file.deleteSync();
+  }
+}

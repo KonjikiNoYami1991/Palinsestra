@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_tools.dart';
+import '../device_sync.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
 import '../multiview.dart';
@@ -27,6 +28,7 @@ class PalinsestraApp extends StatelessWidget {
     this.multiview,
     this.recorder,
     this.tools,
+    this.sync,
     AppSettings? settings,
     ParentalControl? parental,
     Reminders? reminders,
@@ -52,6 +54,9 @@ class PalinsestraApp extends StatelessWidget {
 
   /// Backup e controlli (senza: niente voci nelle impostazioni).
   final AppTools? tools;
+
+  /// Preferiti e promemoria in comune con gli altri dispositivi.
+  final DeviceSync? sync;
 
   /// Preferenze (tema chiaro, scuro come predefinito o del sistema…). Senza,
   /// solo in memoria con il tema [themeMode].
@@ -82,6 +87,7 @@ class PalinsestraApp extends StatelessWidget {
       multiview: multiview,
       recorder: recorder,
       tools: tools,
+      sync: sync,
       settings: settings,
       parental: parental,
       reminders: reminders,

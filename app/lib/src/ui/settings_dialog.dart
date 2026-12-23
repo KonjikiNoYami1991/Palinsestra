@@ -6,6 +6,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_tools.dart';
+import '../device_sync.dart';
 import '../folders.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
@@ -29,10 +30,11 @@ Future<void> showSettingsDialog(
   Reminders? reminders,
   LocalRecorder? recorder,
   AppTools? tools,
+  DeviceSync? sync,
 }) => showDialog<void>(
   context: context,
   builder: (context) => ListenableBuilder(
-    listenable: Listenable.merge([settings, ?reminders]),
+    listenable: Listenable.merge([settings, ?reminders, ?sync]),
     builder: (context, _) => _SettingsDialog(
       settings,
       parental,
@@ -40,6 +42,7 @@ Future<void> showSettingsDialog(
       reminders,
       recorder,
       tools,
+      sync,
     ),
   ),
 );
@@ -52,6 +55,7 @@ class _SettingsDialog extends StatelessWidget {
     this.reminders,
     this.recorder,
     this.tools,
+    this.sync,
   );
 
   final AppSettings settings;
@@ -60,6 +64,7 @@ class _SettingsDialog extends StatelessWidget {
   final Reminders? reminders;
   final LocalRecorder? recorder;
   final AppTools? tools;
+  final DeviceSync? sync;
 
   static String _when(DateTime t) {
     final l = t.toLocal();
@@ -410,6 +415,22 @@ class _SettingsDialog extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
+            if (sync case final s? when s.available || s.enabled) ...[
+              heading('Con gli altri dispositivi'),
+              SwitchListTile(
+                key: const Key('settings-sync'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Preferiti e promemoria in comune'),
+                subtitle: const Text(
+                  'Uguali su tutti i dispositivi che usano gli stessi '
+                  'indirizzi del server. Solo per i canali del server.',
+                ),
+                value: s.enabled,
+                onChanged: (v) => s.enabled = v,
+              ),
+              if (s.status case final text?)
+                Semantics(liveRegion: true, child: Text(text)),
             ],
             if (tools case final x?) ToolsSection(tools: x),
             if (settings.file case final f?)

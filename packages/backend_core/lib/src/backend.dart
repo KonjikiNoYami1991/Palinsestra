@@ -259,6 +259,10 @@ final class Backend {
   Future<Favorites> setFavoriteOrder(int listId, List<ChannelKey> order) =>
       _favorites((s) => s.setFavoriteOrder(listId, order));
 
+  /// Sostituisce tutti i canali della lista.
+  Future<Favorites> setFavorites(int listId, List<ChannelKey> channels) =>
+      _favorites((s) => s.setFavorites(listId, channels));
+
   /// Ordine personalizzato dei canali di un gruppo (`GroupNode.pathKey`;
   /// lista vuota = ordine della playlist). L'albero si ricostruisce.
   Future<LibraryUpdate> setCustomOrder(

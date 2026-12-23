@@ -15,6 +15,7 @@ import 'admin_page.dart';
 import 'backup.dart';
 import 'config.dart';
 import 'settings.dart';
+import 'shared_state.dart';
 import 'users.dart';
 import 'vault.dart';
 
@@ -118,6 +119,10 @@ final class PalinsestraServer {
       path: '/stream/$id',
       query: 'token=${tokens.player}',
     ),
+  );
+  late final SharedStates shared = SharedStates(
+    Directory('${config.dataDir.root}/sync'),
+    _log,
   );
   late final AutoRecorder auto = AutoRecorder(
     backend: backend,
@@ -261,11 +266,31 @@ final class PalinsestraServer {
         return hub.servePart(req, id, part, query: 'token=${viewer.token}');
       case ['recordings', final id]:
         return _recordingFile(req, _viewer(req), id);
+      case ['sync']:
+        return _sync(req, _viewer(req));
       case ['v1', ...final rest]:
         _needAdmin(req);
         return _api(req, rest);
     }
     throw _notFound;
+  }
+
+  /// Preferiti e promemoria in comune tra i dispositivi di chi guarda: ognuno
+  /// i suoi, tutti insieme quelli del token comune.
+  Future<void> _sync(HttpRequest req, _Viewer viewer) async {
+    _allow(req, const {'GET', 'PUT'});
+    final owner = viewer.user?.id;
+    if (req.method == 'PUT') {
+      final body = await _body(req, max: 1024 * 1024);
+      final rev = _typed<int>(body, 'rev') ?? 0;
+      final state = _typed<Map<String, Object?>>(body, 'state');
+      if (state == null) throw const ApiError(400, 'invalid', 'state: manca');
+      if (!shared.save(owner, rev, SyncState.fromJson(state))) {
+        // Un altro dispositivo è arrivato prima: riceve lo stato di adesso.
+        req.response.statusCode = HttpStatus.conflict;
+      }
+    }
+    return _json(req.response, shared.read(owner));
   }
 
   static const _notFound = ApiError(404, 'not_found', 'Non trovato');
@@ -573,6 +598,7 @@ final class PalinsestraServer {
       case ('DELETE', ['users', final id]):
         if (users[id] == null) throw _notFound;
         users.remove(id);
+        shared.forget(id);
         return _json(res, _users(req));
       case ('GET', ['backups']):
         return _json(res, _backups());
@@ -1046,11 +1072,14 @@ final class PalinsestraServer {
 
   // ------------------------------------------------------------------ corpo
 
-  static Future<Map<String, Object?>> _body(HttpRequest req) async {
+  static Future<Map<String, Object?>> _body(
+    HttpRequest req, {
+    int max = 64 * 1024,
+  }) async {
     final bytes = <int>[];
     await for (final chunk in req) {
       bytes.addAll(chunk);
-      if (bytes.length > 64 * 1024) {
+      if (bytes.length > max) {
         throw const ApiError(413, 'too_large', 'Richiesta troppo grande');
       }
     }

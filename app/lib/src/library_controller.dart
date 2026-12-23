@@ -97,6 +97,15 @@ class LibraryController extends ChangeNotifier {
       ?_byKey[k],
   ];
 
+  /// Tutto ciò che è salvato in una lista, canali spariti compresi.
+  List<ChannelKey> favoriteKeys(int listId) =>
+      List.unmodifiable(_favorites.channels[listId] ?? const <ChannelKey>[]);
+
+  Future<void> setFavoriteKeys(int listId, List<ChannelKey> keys) async {
+    if (listEquals(keys, favoriteKeys(listId))) return;
+    _setFavorites(await backend.setFavorites(listId, keys));
+  }
+
   /// Liste che contengono il canale.
   List<int> listsContaining(ChannelKey key) => [
     for (final l in _favorites.lists)

@@ -17,6 +17,7 @@ import 'package:storage_core/storage_core.dart' show DataDir;
 
 import 'src/app_tools.dart';
 import 'src/backup.dart';
+import 'src/device_sync.dart';
 import 'src/folders.dart';
 import 'src/keychain_vault.dart';
 import 'src/library_controller.dart';
@@ -61,6 +62,11 @@ Future<void> main() async {
   final settings = await AppSettings.load(File('${root}settings.json'));
   final parental = await ParentalControl.load(File('${root}parental.json'));
   final reminders = await Reminders.load(File('${root}reminders.json'));
+  final sync = DeviceSync(
+    library: library,
+    reminders: reminders,
+    file: File('${root}sync.json'),
+  );
   // Se la rete locale non lo permette si guarda lo stesso, senza registrare.
   LocalRecorder? recorder;
   try {
@@ -111,6 +117,7 @@ Future<void> main() async {
         ),
       ),
       recorder: recorder,
+      sync: sync,
       // Su telefoni e TV le cartelle scelte non sono scrivibili come file.
       tools: AppFolders.mobile
           ? null
@@ -170,6 +177,7 @@ Future<void> main() async {
       await settings.flush();
       await parental.flush();
       await reminders.flush();
+      sync.dispose();
       await engine.dispose();
       await wltv?.dispose();
       library.dispose();

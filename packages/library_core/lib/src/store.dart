@@ -1462,6 +1462,14 @@ final class LibraryStore {
     );
   });
 
+  /// La lista diventa proprio [channels], in quest'ordine.
+  void setFavorites(int listId, List<ChannelKey> channels) => _transaction(() {
+    _db.execute('DELETE FROM favorite WHERE list_id = ?', [listId]);
+    for (final k in channels) {
+      addFavorite(listId, k);
+    }
+  });
+
   // ------------------------------------------------- ordine personalizzato
 
   /// Salva l'ordine personalizzato dei canali del gruppo [groupPathKey]

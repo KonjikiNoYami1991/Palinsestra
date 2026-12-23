@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'sync.dart';
+
 /// Collegamento a un server Palinsestra non riuscito, con un messaggio già
 /// adatto all'utente (mai token o indirizzi).
 final class ServerLinkException implements Exception {
@@ -365,4 +367,67 @@ final class ServerAdmin {
           : message,
     );
   });
+}
+
+/// Stato condiviso tra i dispositivi di chi usa lo stesso token dei player.
+final class ServerSync {
+  const ServerSync(
+    this.base,
+    this.token, {
+    this.timeout = const Duration(seconds: 10),
+  });
+
+  /// Indirizzo del server, con la barra finale.
+  final Uri base;
+
+  /// Token dei player (di tutti o di un utente): ognuno ha il suo stato.
+  final String token;
+  final Duration timeout;
+
+  /// Legge lo stato, lo passa a [change] e salva il risultato. Se intanto un
+  /// altro dispositivo ha scritto, si ricomincia da ciò che c'è adesso.
+  Future<SyncState> update(SyncState Function(SyncState remote) change) =>
+      _talk(timeout, (client) async {
+        await _checkServer(client, base);
+        var (code, data) = await _send(
+          client,
+          base.resolve('sync'),
+          token: token,
+        );
+        for (var i = 0; i < 5; i++) {
+          final (rev, remote) = _read(code, data);
+          final next = change(remote);
+          if (next.sameAs(remote)) return next;
+          (code, data) = await _send(
+            client,
+            base.resolve('sync'),
+            token: token,
+            method: 'PUT',
+            body: {'rev': rev, 'state': next.toJson()},
+          );
+          if (code == HttpStatus.ok) return next;
+        }
+        throw const ServerLinkException('Il server è occupato: riprovo dopo');
+      });
+
+  static (int, SyncState) _read(int code, Object? data) {
+    if ((code == HttpStatus.ok || code == HttpStatus.conflict) &&
+        data is Map &&
+        data['rev'] is int) {
+      return (data['rev'] as int, SyncState.fromJson(data['state']));
+    }
+    throw switch (code) {
+      HttpStatus.unauthorized => const ServerLinkException(
+        'Il server non riconosce il token: collegalo di nuovo',
+        unauthorized: true,
+      ),
+      HttpStatus.notFound => const ServerLinkException(
+        'Il server è di una versione che non sincronizza: aggiornalo',
+      ),
+      HttpStatus.requestEntityTooLarge => const ServerLinkException(
+        'Preferiti e promemoria sono troppi per il server',
+      ),
+      _ => const ServerLinkException('Risposta del server non valida'),
+    };
+  }
 }
