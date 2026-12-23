@@ -5,14 +5,12 @@
 /// tutti i dispositivi di casa.
 library;
 
+export 'package:stream_core/stream_core.dart';
+
 export 'src/access.dart';
 export 'src/backup.dart';
 export 'src/config.dart';
-export 'src/hls.dart';
-export 'src/outputs.dart';
-export 'src/recorder.dart';
 export 'src/server.dart';
 export 'src/settings.dart';
-export 'src/stream_hub.dart';
 export 'src/users.dart';
 export 'src/vault.dart';

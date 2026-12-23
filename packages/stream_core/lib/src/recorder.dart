@@ -9,26 +9,7 @@ import 'dart:typed_data';
 
 import 'package:storage_core/storage_core.dart';
 
-/// Byte liberi per l'utente nel disco che contiene [directory]; `null` se
-/// non si riesce a saperlo. Usa `df` (Linux, macOS, immagine Docker).
-Future<int?> freeSpace(String directory) async {
-  if (Platform.isWindows) return null;
-  try {
-    // Un NAS spento può bloccare df: meglio non aspettarlo per sempre.
-    final r = await Process.run(
-      'df',
-      ['-Pk', directory],
-      environment: const {'LC_ALL': 'C'},
-    ).timeout(const Duration(seconds: 5));
-    if (r.exitCode != 0) return null;
-    final row = const LineSplitter().convert('${r.stdout}'.trim()).last;
-    // …  usati  liberi  percentuale%  punto di montaggio
-    final m = RegExp(r'\s(\d+)\s+\d+%\s').firstMatch(row);
-    return m == null ? null : int.parse(m[1]!) * 1024;
-  } on Object {
-    return null;
-  }
-}
+import 'free_space.dart';
 
 enum RecordingState { scheduled, recording, done, failed }
 
@@ -152,6 +133,7 @@ final class Recorder {
     this.after = Duration.zero,
     this.checkEvery = const Duration(seconds: 5),
     this.free = freeSpace,
+    this.offMessage = 'Il server era spento',
     String? directory,
   }) : directory = directory ?? defaultDirectory;
 
@@ -190,6 +172,9 @@ final class Recorder {
   /// Ogni quanto controllare orari e spazio.
   final Duration checkEvery;
   final Future<int?> Function(String directory) free;
+
+  /// Che cosa scrivere se all'ora giusta il programma era chiuso.
+  final String offMessage;
 
   static const lowSpace = 'Spazio su disco insufficiente';
   static const stoppedForSpace =
@@ -372,8 +357,8 @@ final class Recorder {
         continue;
       }
       if (!r.to.isAfter(now)) {
-        // Il server era spento.
-        r.error ??= 'Il server era spento';
+        // Il programma era spento.
+        r.error ??= offMessage;
         _finish(r);
         continue;
       }
