@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_tools.dart';
+import '../detached.dart';
 import '../device_sync.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
@@ -29,6 +30,7 @@ class PalinsestraApp extends StatelessWidget {
     this.recorder,
     this.tools,
     this.sync,
+    this.windows,
     AppSettings? settings,
     ParentalControl? parental,
     Reminders? reminders,
@@ -57,6 +59,9 @@ class PalinsestraApp extends StatelessWidget {
 
   /// Preferiti e promemoria in comune con gli altri dispositivi.
   final DeviceSync? sync;
+
+  /// Finestre staccate (senza: niente pulsante).
+  final DetachedWindows? windows;
 
   /// Preferenze (tema chiaro, scuro come predefinito o del sistema…). Senza,
   /// solo in memoria con il tema [themeMode].
@@ -88,6 +93,7 @@ class PalinsestraApp extends StatelessWidget {
       recorder: recorder,
       tools: tools,
       sync: sync,
+      windows: windows,
       settings: settings,
       parental: parental,
       reminders: reminders,

@@ -644,6 +644,43 @@ class AppSettings extends ChangeNotifier {
     }
   }
 
+  /// Preferenze che servono anche alle finestre staccate.
+  Map<String, Object?> shared() {
+    const keys = {
+      'themeMode',
+      'hardwareDecoding',
+      'audioLanguage',
+      'subtitleLanguage',
+      'deinterlace',
+      'bufferSeconds',
+      'lowQuality',
+      'timeshiftMb',
+      'volumeNormalization',
+      'keyBindings',
+    };
+    return _preferences()..removeWhere((k, _) => !keys.contains(k));
+  }
+
+  /// Preferenze ricevute da [shared]: solo in memoria.
+  factory AppSettings.fromJson(Map<String, Object?> data) =>
+      AppSettings._parse(data, null);
+
+  /// Applica tutto a un motore appena creato.
+  Future<void> applyTo(PlaybackEngine engine) async {
+    if (!_hardwareDecoding) await engine.setHardwareDecoding(false);
+    await engine.setTimeshift(_timeshiftMb);
+    if (_bufferSeconds != 1) {
+      await engine.setBuffer(Duration(seconds: _bufferSeconds));
+    }
+    if (_lowQuality) await engine.setLowQuality(true);
+    if (_deinterlace) await engine.setDeinterlace(true);
+    if (_volumeNormalization) await engine.setVolumeNormalization(true);
+    await engine.setPreferredLanguages(
+      audio: languageCodes(_audioLanguage),
+      subtitle: languageCodes(_subtitleLanguage),
+    );
+  }
+
   /// Attende la fine dei salvataggi in corso (uscita, test).
   Future<void> flush() => _saving;
 

@@ -10,6 +10,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_tools.dart';
+import '../detached.dart';
 import '../device_sync.dart';
 import '../folders.dart';
 import '../key_bindings.dart';
@@ -61,6 +62,7 @@ class HomePage extends StatefulWidget {
     this.recorder,
     this.tools,
     this.sync,
+    this.windows,
     required this.settings,
     required this.parental,
     required this.reminders,
@@ -74,6 +76,7 @@ class HomePage extends StatefulWidget {
   final LocalRecorder? recorder;
   final AppTools? tools;
   final DeviceSync? sync;
+  final DetachedWindows? windows;
   final AppSettings settings;
   final ParentalControl parental;
   final Reminders reminders;
@@ -113,6 +116,7 @@ class _HomePageState extends State<HomePage> {
       _onRecorder();
     }
     widget.reminders.onStart = _reminderStarted;
+    widget.windows?.onReturn = player.play;
     lib.guide.addListener(_followGuide);
     lib.addListener(_followGuide);
     _followGuide();
@@ -223,6 +227,7 @@ class _HomePageState extends State<HomePage> {
       if (r.confirmExit == _confirmExit) r.confirmExit = null;
       if (player.relay == _relay) player.relay = null;
     }
+    widget.windows?.onReturn = null;
     if (player.gate == _allowed) player.gate = null;
     super.dispose();
   }
@@ -420,6 +425,23 @@ class _HomePageState extends State<HomePage> {
     player.showInfo();
   }
 
+  /// Il canale passa in una finestra a parte: qui si ferma, così resta un
+  /// solo collegamento.
+  Future<void> _detach() async {
+    final channel = player.channel, windows = widget.windows;
+    if (channel == null || windows == null) return;
+    await player.stop();
+    try {
+      await windows.open(channel);
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Non riesco ad aprire una finestra')),
+      );
+      await player.play(channel);
+    }
+  }
+
   /// Schermo acceso durante la visione.
   late final KeepAwake _awake;
 
@@ -532,6 +554,7 @@ class _HomePageState extends State<HomePage> {
     AppAction.info => player.showInfo,
     AppAction.screenshot => () => takeScreenshot(context, player),
     AppAction.multiview => _openMultiview,
+    AppAction.detach => _detach,
     AppAction.help => () => showShortcutsHelp(context, widget.settings),
   };
 
@@ -547,23 +570,23 @@ class _HomePageState extends State<HomePage> {
         SingleActivator(_digits[i], control: true): () => _showFavoriteList(i),
       const SingleActivator(LogicalKeyboardKey.escape): _leaveVideoOnly,
       for (final (i, (key, pad)) in _plainDigits.indexed) ...{
-        _UnlessTyping(SingleActivator(key)): () => _digit(i),
-        _UnlessTyping(SingleActivator(pad)): () => _digit(i),
+        UnlessTyping(SingleActivator(key)): () => _digit(i),
+        UnlessTyping(SingleActivator(pad)): () => _digit(i),
       },
       if (_typed.isNotEmpty) ...{
-        const _UnlessTyping(SingleActivator(LogicalKeyboardKey.enter)):
+        const UnlessTyping(SingleActivator(LogicalKeyboardKey.enter)):
             _goToNumber,
-        const _UnlessTyping(SingleActivator(LogicalKeyboardKey.numpadEnter)):
+        const UnlessTyping(SingleActivator(LogicalKeyboardKey.numpadEnter)):
             _goToNumber,
       },
-      const _UnlessTyping(CharacterActivator('?')): () =>
+      const UnlessTyping(CharacterActivator('?')): () =>
           showShortcutsHelp(context, widget.settings),
       // Personalizzabili (Impostazioni › Scorciatoie); le lettere non
       // scattano mentre si scrive.
       for (final a in AppAction.values)
         for (final k in widget.settings.keysOf(a))
           isTypingKey(k)
-              ? _UnlessTyping(SingleActivator(k))
+              ? UnlessTyping(SingleActivator(k))
               : SingleActivator(k): _handler(
             a,
           ),
@@ -609,6 +632,7 @@ class _HomePageState extends State<HomePage> {
                 onToggleMini: AppFolders.mobile ? null : _toggleMini,
                 onZap: _zap,
                 wheelZaps: widget.settings.wheelZaps,
+                onDetach: widget.windows == null ? null : _detach,
                 recorder: recorder,
               );
               final Widget body;
@@ -914,8 +938,8 @@ Future<void> showShortcutsHelp(BuildContext context, [AppSettings? settings]) =>
 
 /// Scorciatoia che non scatta mentre il focus è in un campo di testo: così
 /// "g" e "f" si possono scrivere nella ricerca.
-class _UnlessTyping extends ShortcutActivator {
-  const _UnlessTyping(this.inner);
+class UnlessTyping extends ShortcutActivator {
+  const UnlessTyping(this.inner);
 
   final ShortcutActivator inner;
 
@@ -939,10 +963,10 @@ class _UnlessTyping extends ShortcutActivator {
   // Due attivatori uguali sono la stessa scorciatoia (chiavi della mappa).
   @override
   bool operator ==(Object other) =>
-      other is _UnlessTyping && other.inner == inner;
+      other is UnlessTyping && other.inner == inner;
 
   @override
-  int get hashCode => Object.hash(_UnlessTyping, inner);
+  int get hashCode => Object.hash(UnlessTyping, inner);
 }
 
 class _EmptyState extends StatelessWidget {

@@ -29,6 +29,7 @@ enum AppAction {
   info('Barra informazioni del canale'),
   screenshot('Salva il fotogramma come immagine'),
   multiview('Multiview: più canali insieme'),
+  detach('Apri il canale in una finestra a parte (e ritorno)'),
   help('Elenco delle scorciatoie');
 
   const AppAction(this.label);
@@ -101,6 +102,7 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
   AppAction.screenshot: [LogicalKeyboardKey.keyS],
   AppAction.multiview: [LogicalKeyboardKey.keyV],
   AppAction.miniPlayer: [LogicalKeyboardKey.keyP],
+  AppAction.detach: [LogicalKeyboardKey.keyW],
   AppAction.help: [LogicalKeyboardKey.colorF3Blue],
 };
 

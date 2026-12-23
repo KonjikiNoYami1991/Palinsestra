@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/detached.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/settings.dart';
+import 'package:palinsestra/src/ui/detached_page.dart';
+
+import 'helpers.dart';
+
+class _Resolver implements PluginResolver {
+  @override
+  bool handles(String url) => url.contains('wltv');
+
+  @override
+  Future<ResolvedStream> resolve(String url) async => url.endsWith('no')
+      ? throw const WltvException('internal', 'Non va')
+      : const ResolvedStream(url: 'http://x/ok', headers: {'Referer': 'r'});
+}
+
+void main() {
+  testWidgets('finestra staccata: canali, zapping, resolver, ritorno', (
+    tester,
+  ) async {
+    final t = (await tester.runAsync(testBackend))!;
+    t.playlistFile.writeAsStringSync(
+      '#EXTM3U\n'
+      '#EXTINF:-1 tvg-id="a",Uno HD\n'
+      '#EXTVLCOPT:http-user-agent=Tizio\n'
+      'http://x/uno-hd\n'
+      '#EXTINF:-1 tvg-id="a",Uno SD\nhttp://x/uno-sd\n'
+      '#EXTINF:-1 tvg-id="b",Due\nplugin://wltv/due\n'
+      '#EXTINF:-1 tvg-id="c",Segreto\nhttp://x/segreto\n',
+    );
+    final lib = LibraryController(t.backend);
+    await tester.runAsync(
+      () => lib.addSource(name: 'Casa', location: t.playlistFile.path),
+    );
+    lib.setVisibilityFilter(channel: (c, _) => c.name == 'Segreto');
+
+    final ChannelNode uno = lib.library!.allChannels.first;
+    ChannelNode? back;
+    late DetachedLink link;
+    final engine = FakeEngine();
+    await tester.runAsync(() async {
+      final address = Completer<String>();
+      final windows = DetachedWindows(
+        library: lib,
+        settings: AppSettings(themeMode: ThemeMode.light, bufferSeconds: 15),
+        resolver: _Resolver(),
+        start: (env) async => address.complete(env.values.single),
+      )..onReturn = (c) => back = c;
+      addTearDown(windows.close);
+      await windows.open(uno);
+      final a = await address.future;
+      // Senza la chiave giusta non si ottiene niente.
+      await expectLater(
+        DetachedLink.connect('${a.split(':').first}:no'),
+        throwsA(isA<SocketException>()),
+      );
+      link = await DetachedLink.connect(a);
+      await expectLater(
+        DetachedLink.connect(a),
+        throwsA(isA<SocketException>()),
+      );
+      expect(windows.count, 1);
+      await expectLater(
+        link.resolve('plugin://wltv/no'),
+        throwsA(isA<WltvException>().having((e) => e.message, 'm', 'Non va')),
+      );
+      await link.settings.applyTo(engine);
+    });
+    expect(engine.buffer, const Duration(seconds: 15));
+    expect([for (final c in link.channels) c.name], ['Uno HD', 'Due']);
+
+    final playback = PlaybackController(engine, pluginResolver: link);
+    var closed = false;
+    await tester.pumpWidget(
+      DetachedApp(
+        link: link,
+        playback: playback,
+        video: (_) => const SizedBox.expand(),
+        window: FakeWindow(),
+        onClose: () async => closed = true,
+      ),
+    );
+    await tester.pump();
+    expect(engine.opened, ['http://x/uno-hd']);
+    expect(engine.headers.last, {'User-Agent': 'Tizio'});
+    // Failover solo sullo stesso canale, anche qui.
+    engine.fail();
+    await tester.pump();
+    expect(engine.opened.last, 'http://x/uno-sd');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    expect(engine.opened.last, 'http://x/ok');
+    expect(engine.headers.last, containsPair('Referer', 'r'));
+
+    await tester.tap(find.byKey(const Key('detached-list')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('detached-search')), 'uno');
+    await tester.pump();
+    expect(find.widgetWithText(ListTile, 'Due'), findsNothing);
+    await tester.tap(find.widgetWithText(ListTile, 'Uno HD'));
+    await tester.pump();
+    expect(playback.channel?.name, 'Uno HD');
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('detached-back')));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    expect(back?.key, uno.key);
+    expect(closed, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+    playback.dispose();
+    link.close();
+  });
+}

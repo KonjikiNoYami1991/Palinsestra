@@ -31,6 +31,7 @@ class PlayerPane extends StatefulWidget {
     required this.onToggleFullscreen,
     this.mini = false,
     this.onToggleMini,
+    this.onDetach,
     this.onZap,
     this.wheelZaps = false,
     this.recorder,
@@ -54,6 +55,9 @@ class PlayerPane extends StatefulWidget {
   /// Mini lettore sempre in primo piano (`null` = pulsante nascosto).
   final bool mini;
   final VoidCallback? onToggleMini;
+
+  /// Apre il canale in una finestra a parte (`null` = pulsante nascosto).
+  final VoidCallback? onDetach;
 
   @override
   State<PlayerPane> createState() => _PlayerPaneState();
@@ -235,6 +239,22 @@ class _PlayerPaneState extends State<PlayerPane> {
                         ),
                         const SizedBox(width: 4),
                       ],
+                      if (widget.onDetach case final detach?
+                          when p.channel != null &&
+                              !widget.mini &&
+                              !widget.fullscreen) ...[
+                        IconButton(
+                          key: const Key('player-detach'),
+                          tooltip: 'Apri in una finestra a parte (W)',
+                          color: Colors.white,
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.black54,
+                          ),
+                          onPressed: detach,
+                          icon: const Icon(Icons.open_in_new),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
                       if (widget.onToggleMini case final toggle?
                           when !widget.fullscreen) ...[
                         IconButton(
@@ -384,7 +404,7 @@ class _InfoBar extends StatelessWidget {
                   timer: playback.sleepTimer,
                   programmeEnd: epg?.now?.stop,
                 ),
-                _VolumeButton(playback: playback),
+                VolumeButton(playback: playback),
               ],
             ),
             _SleepStatus(timer: playback.sleepTimer),
@@ -743,8 +763,8 @@ class _MinutesDialogState extends State<_MinutesDialog> {
   );
 }
 
-class _VolumeButton extends StatelessWidget {
-  const _VolumeButton({required this.playback});
+class VolumeButton extends StatelessWidget {
+  const VolumeButton({super.key, required this.playback});
 
   final PlaybackController playback;
 

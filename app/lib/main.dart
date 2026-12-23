@@ -17,6 +17,7 @@ import 'package:storage_core/storage_core.dart' show DataDir;
 
 import 'src/app_tools.dart';
 import 'src/backup.dart';
+import 'src/detached.dart';
 import 'src/device_sync.dart';
 import 'src/folders.dart';
 import 'src/keychain_vault.dart';
@@ -30,11 +31,16 @@ import 'src/reminders.dart';
 import 'src/settings.dart';
 import 'src/tracks.dart';
 import 'src/ui/app.dart';
+import 'src/ui/detached_page.dart';
 import 'src/window.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  // Una finestra staccata non apre archivi: le basta quella principale.
+  if (Platform.environment[DetachedWindows.variable] case final address?) {
+    return _detached(address);
+  }
   final folders = await AppFolders.find();
   final data = folders.data;
   // Un ripristino scelto l'altra volta va fatto ad archivi chiusi.
@@ -80,6 +86,14 @@ Future<void> main() async {
   } on Object catch (e) {
     debugPrint('Registrazioni non disponibili: $e');
   }
+  final windows = AppFolders.mobile
+      ? null
+      : DetachedWindows(
+          library: library,
+          settings: settings,
+          parental: parental,
+          resolver: wltv,
+        );
   // "Chiudi l'app" del timer: stessa uscita ordinata della finestra.
   playback.sleepTimer.onCloseApp = () async {
     // Una registrazione in corso vale più del timer: l'app resta aperta.
@@ -90,23 +104,7 @@ Future<void> main() async {
     PalinsestraApp(
       library: library,
       playback: playback,
-      video: (_) => ValueListenableBuilder(
-        valueListenable: playback.aspect,
-        builder: (_, aspect, _) => Video(
-          controller: engine.controller,
-          controls: null, // controlli nostri (barra informazioni)
-          fit: switch (aspect) {
-            VideoAspect.fill => BoxFit.cover,
-            VideoAspect.stretch => BoxFit.fill,
-            _ => BoxFit.contain,
-          },
-          aspectRatio: switch (aspect) {
-            VideoAspect.wide => 16 / 9,
-            VideoAspect.classic => 4 / 3,
-            _ => null,
-          },
-        ),
-      ),
+      video: (_) => _surface(playback, engine),
       window: const NativeWindow(),
       multiview: MultiviewSupport(
         createEngine: MediaKitEngine.new,
@@ -118,6 +116,7 @@ Future<void> main() async {
       ),
       recorder: recorder,
       sync: sync,
+      windows: windows,
       // Su telefoni e TV le cartelle scelte non sono scrivibili come file.
       tools: AppFolders.mobile
           ? null
@@ -178,12 +177,64 @@ Future<void> main() async {
       await parental.flush();
       await reminders.flush();
       sync.dispose();
+      await windows?.close();
       await engine.dispose();
       await wltv?.dispose();
       library.dispose();
       await backend.close();
       return AppExitResponse.exit;
     },
+  );
+}
+
+/// Video del player, con l'adattamento scelto. I controlli sono nostri.
+Widget _surface(PlaybackController playback, MediaKitEngine engine) =>
+    ValueListenableBuilder(
+      valueListenable: playback.aspect,
+      builder: (_, aspect, _) => Video(
+        controller: engine.controller,
+        controls: null,
+        fit: switch (aspect) {
+          VideoAspect.fill => BoxFit.cover,
+          VideoAspect.stretch => BoxFit.fill,
+          _ => BoxFit.contain,
+        },
+        aspectRatio: switch (aspect) {
+          VideoAspect.wide => 16 / 9,
+          VideoAspect.classic => 4 / 3,
+          _ => null,
+        },
+      ),
+    );
+
+/// Finestra staccata: vive finché c'è quella principale.
+Future<void> _detached(String address) async {
+  final DetachedLink link;
+  try {
+    link = await DetachedLink.connect(address);
+  } on Object catch (e) {
+    debugPrint('Finestra principale non raggiungibile: $e');
+    exit(1);
+  }
+  final engine = MediaKitEngine();
+  // Senza aspettare: il motore è pronto solo quando la finestra c'è.
+  unawaited(link.settings.applyTo(engine));
+  final playback = PlaybackController(engine, pluginResolver: link);
+  Future<void> close() async {
+    await engine.dispose();
+    link.close();
+    exit(0);
+  }
+
+  unawaited(link.closed.then((_) => close()));
+  runApp(
+    DetachedApp(
+      link: link,
+      playback: playback,
+      video: (_) => _surface(playback, engine),
+      window: const NativeWindow(),
+      onClose: close,
+    ),
   );
 }
 
