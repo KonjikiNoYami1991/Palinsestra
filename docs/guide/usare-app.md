@@ -88,8 +88,8 @@ Se la guida manca o è incompleta, puoi [aggiungerne una](playlist.md#aggiungere
 
 L'app registra **sul tuo computer**, anche più canali insieme e anche mentre guardi altro.
 
-- **Subito**: **E** sul canale che guardi, di nuovo **E** per fermare. Oppure **Registra…** nel menù di un canale, per
-  scegliere fino a quando.
+- **Subito**: premi **E** sul canale che guardi e scegli fino a quando; di nuovo **E** per fermare. Per un altro canale
+  c'è **Registra…** nel suo menù.
 - **Una trasmissione**: cliccala nella guida e premi **Registra**. Parte 2 minuti prima e finisce 10 minuti dopo; i due
   margini si cambiano nelle Impostazioni.
 - **Un programma ogni volta**: **Registra sempre…** crea una regola. Scegli il titolo, il canale, i giorni, l'ora e quante
