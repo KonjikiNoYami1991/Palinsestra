@@ -84,6 +84,16 @@ Decisione dell'utente (dicembre 2026). Gli originali non si modificano mai: si m
 - **Editor** solo sulle figlie (su un originale: "Crea una figlia per modificarla"); esportazione in
   file per altri programmi, credenziali inserite solo su richiesta esplicita.
 
+## Rete, più finestre, più dispositivi
+
+- **Rete:** ogni client HTTP nasce da `NetworkOptions.client` (storage_core), che legge le preferenze a ogni richiesta;
+  `Backend.setNetwork` le porta anche nell'isolate degli archivi, `MediaKitEngine.open` a mpv. Mai `HttpClient()` diretto.
+- **FTP:** `ftpGet` (storage_core) per playlist e guide; data e dimensione fanno da `ETag`.
+- **Finestre staccate:** secondo processo dell'app, senza archivi, che chiede tutto al primo su 127.0.0.1 con una chiave
+  usa e getta (`detached.dart`).
+- **Copia unica:** `single_instance.dart`; la seconda copia passa la playlist alla prima e si chiude.
+- **Sincronizzazione:** `SyncState.merge(base, locale, remoto)` in library_core, `/sync` sul server, `DeviceSync` nell'app.
+
 ## Limiti noti
 
 - libmpv non supporta DRM Widevine: i canali protetti non si riproducono.

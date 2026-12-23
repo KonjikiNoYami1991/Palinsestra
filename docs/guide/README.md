@@ -70,6 +70,8 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | App su Linux (Ubuntu 24.04, PC a 64 bit) | ✅ compilata, installata e usata |
 | App su Windows e macOS | ⚠️ la versione attuale non è ancora stata provata |
 | Registrazioni, pausa della diretta e ricerca nella guida dell'app | ✅ usate su Linux con flussi di prova; ⚠️ mai con canali veri |
+| Finestre staccate e apertura dei file `.m3u` | ✅ usate su Linux |
+| Gesti col dito, preferiti in comune, proxy | ⚠️ solo test automatici |
 | App su Android, Android TV, Fire TV e iPhone | ⚠️ mai compilata |
 | Server, avviato direttamente o in Docker | ✅ provato su PC a 64 bit |
 | Costruzione completa dell'immagine Docker | ⚠️ da provare |

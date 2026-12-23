@@ -101,6 +101,12 @@ recordings and an optional homelab server.
 - **Guide search**: when a programme is on, across all channels
 - **Backup and restore** from Settings, and a check for **WorldLiveTV** channels
 - **Frame grab** (S key or button on the video), saved to your Pictures folder
+- **Detached windows** (W key): a channel in its own window, with its own controls and zapping, also on another screen
+- **Shared favourites and reminders** across the devices linked to the same server (turned on in Settings)
+- **Recording health**: speed, interruptions with the gaps highlighted, space left, pause and resume; a warning when two recordings need two connections at once
+- **Touch gestures** on the video: volume, brightness, back and forward, channel change, fill; touch lock (yet to be tried on a phone)
+- **Network settings**: proxy, timeout and User-Agent; playlists and guides also from **FTP, WebDAV and Nextcloud links**
+- **Logos kept** on disk; `.m3u` files open with Palinsestra from the file manager
 - **Mini player** (P key): a small always-on-top window with just the video
 - **Custom group order** (right click or long press on a group), with a way back to the playlist order
 - **Screen stays on** while you watch (no screensaver or sleep), multiview included
@@ -121,7 +127,6 @@ recordings and an optional homelab server.
 - Teletext and DVB subtitles tried on real channels
 - Quality limits per Wi-Fi or mobile network
 - Automatic reconnection and **safe failover**: it only switches to another variant **of the same channel**, never to a different one
-- Multiview, picture-in-picture, detachable windows for multi-monitor setups, each with its own controls and zapping
 - Semi-transparent info bar on channel change and a guide with live video in a corner
 
 **🗂️ Playlists and channels**
@@ -137,16 +142,15 @@ recordings and an optional homelab server.
 
 **📅 EPG guide**
 - XMLTV `.xml` and `.xml.gz` parsed as a stream, even huge files; multiple sources with priorities
-- Logos from playlist, guide or repositories, with caching
+- Logos also from the guide or repositories
 - Program reminders and an "end of program" sleep timer
 
 **⏺️ Recordings**
 - Channels with audio separate from video
-- Detailed panel with the **health of the recorded stream** and ▶ ⏸ ⏹ buttons
 
 **🖥️ Palinsestra Server (optional)**
 - First version available ([guide, in Italian](server/README.md)): see the ready features above
-- Coming: sync of favorites, orders and settings
+- Coming: orders and settings shared across devices
 
 **🧩 WorldLiveTV / Kodi compatibility**: `plugin://` links resolved by a separate component.
 

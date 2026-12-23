@@ -7,6 +7,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Windows vero: `install/app.ps1` (mai eseguito, nemmeno a vuoto) e app compilata
 - [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
 - [ ] Mac vero, Android/Android TV, iPhone: mai compilati
+- [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
 
 ## Interfaccia curata e accessibile (richiesta utente: "l'interfaccia dev'essere ottima e bella da vedere, deve seguire le regole per l'accessibilità")
 Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
@@ -174,12 +175,14 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       (`PlaylistLoader`: le pagine HTML e le risposte vuote non sostituiscono mai la copia buona)
 - [x] Pianificatore degli aggiornamenti (`RefreshScheduler`): controlli periodici, "aggiorna ora", nuovi tentativi
       con attesa crescente, eventi solo quando la libreria cambia davvero
-- [ ] **Sorgenti non comuni, su tutte le piattaforme della release** (richiesta utente): oltre a file e
+- [~] **Sorgenti non comuni, su tutte le piattaforme della release** (richiesta utente): oltre a file e
       HTTP(S), playlist da link di condivisione **Google Drive, Dropbox, OneDrive** (conversione automatica al
       link di scaricamento diretto), **WebDAV** (anche Nextcloud/ownCloud), **FTP/FTPS, SFTP**, condivisioni
       **SMB/NFS** e simili. Stesse garanzie di oggi: cache e ultima copia valida, aggiornamento condizionale
       dove il protocollo lo permette (data/dimensione per FTP/SFTP/WebDAV), credenziali solo nel portachiavi,
       mai nei messaggi d'errore. Valgono anche per le guide EPG
+      Fatti link Drive/Dropbox/OneDrive/Nextcloud, WebDAV (`webdav://`, `webdavs://` = http/https), FTP e FTPS
+      (`storage_core/ftp.dart`), anche per le guide; SMB/NFS come cartella montata. Manca SFTP
 - [x] Link di condivisione **Google Drive, Dropbox, OneDrive** convertiti da soli nel link di scaricamento diretto
       all'aggiunta o alla modifica di una playlist (`directDownloadUrl` in library_core)
 - [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
@@ -351,6 +354,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 ## VPN integrata (richiesta utente, su tutte le piattaforme della release)
 - [ ] Supporto integrato alle VPN: profili **WireGuard** e **OpenVPN** importabili (file o QR), connessione e
       disconnessione dall'app, stato sempre visibile, riconnessione automatica
+      Rimandata (23/12): servono servizi di sistema con permessi di amministratore e l'estensione VPN a pagamento di Apple
 - [ ] Scelta per playlist/guida: "passa dalla VPN" sì/no (tunnel diviso quando il sistema lo permette); blocco
       del traffico se la VPN cade, per le sorgenti che la richiedono
 - [ ] Per piattaforma: Android/Android TV con `VpnService`; Windows/macOS/Linux con i servizi di sistema (o
@@ -361,7 +365,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [~] Impostazioni generali e **per utente** (richiesta utente), nell'app e nel server. Fatto: app con utenti gestiti da
       Impostazioni e cambio rapido nella barra (`app/lib/src/settings.dart`; generali = `generalKeys`), server con
       impostazioni generali e utenti con indirizzi propri dalla pagina web. Mancano: preferiti, promemoria e parentale
-      per utente (ora comuni), scelta dell'utente all'avvio, stesse preferenze su più dispositivi tramite il server
+      per utente (ora comuni), scelta dell'utente all'avvio, stesse preferenze su più dispositivi tramite il server (preferiti e promemoria: fatto, `device_sync.dart`)
 - [~] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale. Fatti: finestra "Impostazioni" (ingranaggio),
       tema scuro/chiaro/sistema, ordinamento della lista e azione del timer ricordati in `settings.json` nella
       cartella dei dati (`app/lib/src/settings.dart`, scrittura sicura); "Riprendi l'ultimo canale guardato"
@@ -371,8 +375,10 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] EPG: sorgenti, frequenza di aggiornamento, giorni da conservare, fuso orario/offset
 - [x] Registrazioni: cartella, formato, margini, spazio minimo libero
       Formato: quello del flusso (TS o MP4), senza scelta
-- [ ] Rete: timeout, tentativi, proxy, User-Agent predefinito
-- [ ] Cache: dimensione e pulizia (loghi, EPG, playlist)
+- [x] Rete: timeout, tentativi, proxy, User-Agent predefinito
+      `NetworkOptions` in storage_core: proxy HTTP senza nome utente, attesa, User-Agent (la rete di casa resta diretta)
+- [~] Cache: dimensione e pulizia (loghi, EPG, playlist)
+      Loghi: al massimo 100 MB, pulizia da sola all'avvio. Mancano la pulizia a mano e le altre cache
 - [x] Backup/ripristino di impostazioni, sorgenti, preferiti e ordini personalizzati (credenziali escluse)
       `app/lib/src/backup.dart`, Impostazioni
 
@@ -444,12 +450,13 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       rimesse), elenco e serie nelle Impostazioni; `app/lib/src/reminders.dart`, `reminders.json`
 - [~] Notifica discreta prima dell'inizio (anticipo configurabile) con azioni: "Guarda", "Registra", "Ignora".
       Fatto: avviso in basso 1/2/5/10/15 minuti prima (Impostazioni › Promemoria), letto dagli screen reader, con
-      "Guarda" e "Ignora"; mancano "Registra" (dopo le registrazioni) e notifiche di sistema ad app chiusa
+      "Guarda", "Registra" e "Ignora"; mancano le notifiche di sistema ad app chiusa
 - [x] Opzione di passaggio automatico al canale all'inizio del programma (solo se scelto dall'utente: Impostazioni ›
       Promemoria; passa dal PIN del controllo parentale se il canale è bloccato)
 - [x] Elenco promemoria gestibile (Impostazioni, con "togli"); sovrapposizioni tra promemoria di canali diversi
       segnalate con un avviso
-- [ ] Conflitti con le registrazioni (quando esisteranno)
+- [x] Conflitti con le registrazioni (quando esisteranno)
+      Avviso se alla stessa ora si registra un altro canale
 - [x] Promemoria aggiornati se l'EPG sposta l'orario del programma (stesso canale e titolo, entro 3 ore)
 
 ## Guida con anteprima e barra info (ispirazione: OpenATV/enigma2)
@@ -470,7 +477,8 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
       a scelta), anche se trasmessi su un altro canale o in replica
 - [~] Margini prima/dopo, cartella e nome del file per regola, limite di registrazioni da tenere
       Fatti margini generali e numero da conservare; mancano cartella e nome per regola
-- [ ] Conflitti con le altre registrazioni (sintonizzatori/connessioni massime del provider): avviso e scelta
+- [~] Conflitti con le altre registrazioni (sintonizzatori/connessioni massime del provider): avviso e scelta
+      Fatto l'avviso; manca la scelta automatica in base alle connessioni del fornitore
 - [x] Anteprima "cosa registrerebbe questa regola" prima di salvarla; elenco delle registrazioni create da
       ogni regola; ricerca di prova sulla guida attuale
 - [~] Insensibile alle maiuscole (vedi "Maiuscole indifferenti"); regole esportabili come le regole delle playlist
@@ -481,18 +489,21 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 ## Registrazioni: pannello dettagliato (desktop)
 - [~] Nella scheda Registrazioni, **elenco dettagliato delle registrazioni in corso**: canale, programma corrente
       dall'EPG, inizio/fine previsti, durata registrata, dimensione del file, spazio residuo stimato
-      Fatti canale, orari, dimensione; mancano programma corrente e spazio stimato
-- [ ] **Salute del flusso registrato fin lì**: bitrate attuale e medio, interruzioni e riconnessioni,
+      Fatti canale, orari, dimensione, spazio stimato; manca il programma corrente
+- [x] **Salute del flusso registrato fin lì**: bitrate attuale e medio, interruzioni e riconnessioni,
       segmenti persi, errori di continuità, linea temporale con i "buchi" evidenziati, stato a colori (ok/attenzione/errore)
-- [~] Tasti per ogni registrazione: **▶ guarda** (anche mentre registra), **⏸ pausa**, **⏹ stop**
-      Fatti guarda (anche mentre registra) e stop; manca la pausa
-- [ ] Le registrazioni continuano anche chiudendo il pannello o la finestra principale
+      `recording_health.dart`; errori di continuità solo nei flussi TS diretti
+- [x] Tasti per ogni registrazione: **▶ guarda** (anche mentre registra), **⏸ pausa**, **⏹ stop**
+- [~] Le registrazioni continuano anche chiudendo il pannello o la finestra principale
+      Continuano chiudendo il pannello; chiudendo la finestra l'app chiede conferma e le ferma
 
 ## Finestre staccabili (desktop, multi-schermo)
-- [ ] **Staccare un canale in una finestra separata**, spostabile su un altro schermo
-- [ ] Ogni finestra staccata ha i suoi **controlli dello stream** (volume, audio, sottotitoli, qualità, schermo intero)
+- [x] **Staccare un canale in una finestra separata**, spostabile su un altro schermo
+      Tasto W o pulsante: `app/lib/src/detached.dart` (un secondo processo collegato al primo)
+- [x] Ogni finestra staccata ha i suoi **controlli dello stream** (volume, audio, sottotitoli, qualità, schermo intero)
       e un modo per fare **zapping** (lista canali compatta, CH+/CH−, ricerca rapida)
-- [ ] Riaggancio alla finestra principale con un clic; posizione e schermo ricordati
+- [~] Riaggancio alla finestra principale con un clic; posizione e schermo ricordati
+      Riaggancio fatto; mancano posizione e schermo ricordati
 - [ ] Limiti di risorse condivisi con il multiview (decoder, banda, connessioni)
 
 ## Timer di spegnimento
@@ -530,18 +541,22 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [x] Puntatore e overlay che si nascondono da soli quando il mouse è fermo; overlay che compaiono al passaggio
 - [ ] Trackpad: scorrimento a due dita nella guida EPG (orizzontale = tempo, verticale = canali),
       pizzico per zoom/riempimento del video, gesti a due dita per lo zapping (configurabili)
-- [ ] Trascinamento: playlist nella finestra, canali nei preferiti e nell'ordine personalizzato
+- [~] Trascinamento: playlist nella finestra, canali nei preferiti e nell'ordine personalizzato
+      Al posto del trascinamento: `.m3u` aperto con l'app o come argomento (`single_instance.dart`)
 - [ ] Telecomandi PC: MCE/IR (es. Flirc), air mouse, tastierine con tasti multimediali, numeri canale
 - [ ] Ogni azione raggiungibile con mouse, tastiera **o** telecomando, senza vicoli ciechi
 
 ## Controlli a gesti (mobile)
-- [ ] Tocco: mostra/nasconde i controlli; doppio tocco a sinistra/destra = indietro/avanti nel timeshift
-- [ ] Scorrimento verticale: metà sinistra = luminosità, metà destra = volume
-- [ ] Scorrimento orizzontale = avanzamento nel timeshift; scorrimento a due dita in su/giù = zapping
-- [ ] Pizzico = zoom/riempimento; pressione lunga = info del programma e menù rapido
+- [x] Tocco: mostra/nasconde i controlli; doppio tocco a sinistra/destra = indietro/avanti nel timeshift
+- [x] Scorrimento verticale: metà sinistra = luminosità, metà destra = volume
+- [x] Scorrimento orizzontale = avanzamento nel timeshift; scorrimento a due dita in su/giù = zapping
+- [~] Pizzico = zoom/riempimento; pressione lunga = info del programma e menù rapido
+      `touch_gestures.dart`, mai provato su un dispositivo; manca il menù rapido
 - [ ] Scorrimento dal bordo = pannello canali / guida EPG senza fermare la visione
-- [ ] Gesti personalizzabili o disattivabili, feedback aptico, blocco schermo contro tocchi accidentali
-- [ ] Rotazione automatica/bloccata, PiP all'uscita dall'app, controlli nella schermata di blocco
+- [~] Gesti personalizzabili o disattivabili, feedback aptico, blocco schermo contro tocchi accidentali
+      Si spengono, vibrazione breve, blocco dei tocchi a schermo intero; non personalizzabili
+- [~] Rotazione automatica/bloccata, PiP all'uscita dall'app, controlli nella schermata di blocco
+      PiP di Android col pulsante del mini lettore, mai provato; il resto manca
 
 ## Flussi multiqualità (HLS/DASH)
 - [ ] Modalità: automatica (ABR), qualità massima, qualità fissa, limite di risoluzione o di bitrate
@@ -589,8 +604,10 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 
 ## Loghi
 - [ ] Priorità: `tvg-logo` → `<icon>` EPG → repository loghi
-- [ ] Cache su disco con scadenza
-- [ ] Placeholder generato (iniziali + colore)
+- [x] Cache su disco con scadenza
+      `logo_cache.dart`: 14 giorni, copia vecchia se il server non risponde
+- [~] Placeholder generato (iniziali + colore)
+      Iniziali fatte
 
 ## App (Flutter)
 - [x] `flutter create` in `app/` (Flutter 3.50, Linux/Windows/macOS): scheletro con gruppi · canali · video,

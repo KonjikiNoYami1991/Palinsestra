@@ -43,6 +43,7 @@ Muovi il mouse sul video per vedere i comandi.
 | registrare quello che vedi | **E** |
 | cambiare le proporzioni dell'immagine | **R** |
 | una finestrella sempre in primo piano | **P** |
+| il canale in una finestra a parte | **W**; di nuovo **W** lì dentro lo riporta indietro |
 | salvare un fotogramma | **S**: finisce nella cartella Immagini |
 | controllare qualità e connessione | **I** |
 | tornare al canale di prima | **Backspace** |
@@ -50,6 +51,24 @@ Muovi il mouse sul video per vedere i comandi.
 
 **Se un canale cade**, l'app riprova e poi passa a un'altra variante dello **stesso** canale, avvisandoti. Non ti
 porta mai su un canale diverso.
+
+**Finestre a parte.** Con **W** il canale si stacca e puoi portarlo su un altro schermo, mentre nella finestra
+principale ne guardi un altro. Ogni finestra ha i suoi comandi e cambia canale da sola, e usa **un collegamento in più**
+al tuo fornitore. Chiudendo Palinsestra si chiudono tutte.
+
+### Col dito
+
+| Gesto sul video | Fa |
+|---|---|
+| su o giù a destra / a sinistra | volume / luminosità (solo telefoni e tablet) |
+| trascinare di lato | indietro o avanti nella diretta |
+| doppio tocco ai lati | 10 secondi indietro o avanti; al centro, schermo intero |
+| due dita su o giù | canale dopo o prima |
+| pizzico | l'immagine riempie lo schermo, o torna intera |
+| pressione lunga | informazioni sul programma |
+
+Sul telefono, a schermo intero, il **lucchetto** blocca i tocchi. I gesti si spengono da **Impostazioni › Gesti col dito
+sul video**. Sono nuovi e non ancora provati su un telefono vero.
 
 ## ⏯️ Mettere in pausa la diretta
 
@@ -72,7 +91,7 @@ Premi **G**. Con un clic su un programma si apre la sua scheda:
 ![La scheda di un programma nella guida](immagini/programma.webp)
 
 - **Guarda ora** passa al canale.
-- **Promemoria** ti avvisa poco prima dell'inizio; **Tutte le puntate** lo fa ogni volta che il titolo torna in guida.
+- **Promemoria** ti avvisa poco prima dell'inizio, e dall'avviso puoi guardare o **registrare**; **Tutte le puntate** lo fa ogni volta che il titolo torna in guida.
 - **Rivedi** e **Dall'inizio** compaiono solo se il tuo fornitore offre il replay.
 - **Registra** e **Registra sempre…**: vedi [Registrare](#️-registrare).
 
@@ -95,6 +114,10 @@ L'app registra **sul tuo computer**, anche più canali insieme e anche mentre gu
 - **Un programma ogni volta**: **Registra sempre…** crea una regola. Scegli il titolo, il canale, i giorni, l'ora e quante
   registrazioni conservare; **Che cosa registrerebbe?** te lo mostra prima di salvare. Le repliche già registrate si
   saltano.
+
+**Come sta andando?** Sotto ogni registrazione leggi se il flusso è buono, la velocità, quante volte si è interrotto e
+quanto si è perso (la barra mostra dove), e per quanto tempo basta il disco. Con **⏸** la sospendi, per esempio durante la
+pubblicità: quel tratto non finisce nel file.
 
 Con **H** apri le **Registrazioni**: quelle in corso, programmate e finite, più le tue regole. Da lì le guardi (anche
 mentre sono in corso), le fermi, le elimini o apri la loro cartella. Per cambiare cartella: **Impostazioni**.
@@ -128,7 +151,7 @@ da lì si cambia con due clic.
 
 ![Le impostazioni, con la scelta dell'utente](immagini/impostazioni.png)
 
-Playlist, **preferiti, promemoria e controllo parentale sono per ora in comune**, e gli utenti non hanno password:
+Su questo computer playlist, **preferiti, promemoria e controllo parentale sono per ora in comune**, e gli utenti non hanno password:
 servono alla comodità, non a proteggere qualcosa. Eliminare un utente cancella solo le sue preferenze.
 
 ## 🔒 Controllo parentale
@@ -160,8 +183,16 @@ Le più utili quando qualcosa non ti convince:
 | la pubblicità urla | accendi **Volume livellato** |
 | vuoi ripartire da dov'eri | accendi **Riprendi l'ultimo canale guardato** |
 | ti addormenti con la TV accesa | scegli dopo quanto chiederti **"Stai ancora guardando?"** |
+| sei dietro un proxy, o i download scadono | **Proxy HTTP** e **Attesa per collegarsi** |
 
-Decodifica hardware, buffer, risparmio dati e deinterlacciamento riguardano tutto il programma, il resto solo te.
+Decodifica hardware, rete, buffer, risparmio dati e deinterlacciamento riguardano tutto il programma, il resto solo te.
+
+### Preferiti e promemoria su più dispositivi
+
+Se più dispositivi usano lo stesso [server](usare-server.md#️-collegare-lapp), accendi su ognuno **Con gli altri
+dispositivi** nelle Impostazioni: preferiti e promemoria dei canali **del server** diventano gli stessi ovunque. Chi si
+collega con l'indirizzo di un utente li condivide solo con quell'utente. I canali aggiunti da altre playlist restano su
+questo computer.
 
 ## ⌨️ Scorciatoie
 

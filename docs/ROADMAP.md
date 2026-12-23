@@ -13,7 +13,7 @@ Visione per fasi. L'elenco operativo dettagliato è in [`TODO.md`](../TODO.md).
 - [x] App Flutter con player media_kit
 - [x] Playlist manager (URL / file, aggiornamento)
 - [x] Guida EPG a griglia
-- [ ] Cache dei loghi su disco
+- [x] Cache dei loghi su disco
 
 ## Fase 2 – Editor
 - [x] Vista semantica e vista grezza

@@ -56,6 +56,8 @@ Va bene il token di amministrazione, che l'app usa una volta e **non conserva**:
 [registrare dalla guida](#dalla-guida-dellapp). Puoi anche incollare l'indirizzo completo
 della playlist, per esempio quello di [un utente](#-utenti). I canali si aggiornano ogni ora.
 
+Per avere gli stessi preferiti e promemoria su tutti i dispositivi: [come si accende](usare-app.md#preferiti-e-promemoria-su-più-dispositivi).
+
 ## 📺 Kodi
 
 Serve il componente gratuito **PVR IPTV Simple Client**. I nomi dei menù possono cambiare un po' con la versione; qui è
@@ -104,6 +106,9 @@ In **Registrazioni › Registra un canale**:
 2. lascia vuoto il **titolo** per prenderlo dalla guida;
 3. lascia vuoto l'**inizio** per partire subito, oppure scegli giorno e ora;
 4. scrivi la **durata**, al massimo 24 ore. Ai [margini](#minuti-in-più-prima-e-dopo) pensa il server.
+
+Nell'elenco leggi anche come sta andando il flusso: velocità, interruzioni e secondi persi. **Pausa** e **Riprendi**
+lasciano fuori dal file un tratto che non ti interessa.
 
 ### Dalla guida dell'app
 

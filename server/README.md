@@ -108,6 +108,7 @@ Tutte sotto `/v1`, con il token di amministrazione. Errori: `{"error": codice, "
 | `POST refresh[?source=<id>]` | aggiorna subito |
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
 | `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`) |
+| `POST recordings/<id>/pause` · `POST recordings/<id>/resume` | sospende (il tratto non finisce nel file) · riprende |
 | `POST recordings/<id>/stop` · `DELETE recordings/<id>` | ferma tenendo il file · annulla o elimina, file compreso |
 | `GET rules` · `POST rules` | regole automatiche: elenco · aggiungi (`text`, e volendo `match`: `contains`, `startsWith`, `exact`; `everywhere`, `channelId`, `days` da 1 a 7, `fromMinute`, `toMinute`, `keep`, `enabled`) |
 | `POST rules/preview` | che cosa registrerebbe una regola, senza salvarla |
@@ -122,6 +123,9 @@ Tutte sotto `/v1`, con il token di amministrazione. Errori: `{"error": codice, "
 
 Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.m3u`, `/epg.xml`,
 `/epg.xml.gz`, `/stream/<id>`, `/recordings/<id>`.
+
+`GET /sync` e `PUT /sync` (stesso token dei lettori) tengono preferiti e promemoria in comune tra le app: `{rev, state}`,
+`409` se nel frattempo è cambiato qualcosa, al massimo 1 MB. Stanno in `<dati>/sync/`, un file per utente.
 
 ## Ripristino di un backup
 A server fermo: copia il file `library-….db` scelto al posto di `<dati>/db/library.db`, togli gli eventuali

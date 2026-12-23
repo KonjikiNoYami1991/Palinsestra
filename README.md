@@ -101,6 +101,12 @@ registrazioni e un server facoltativo per l'homelab.
 - **Ricerca nella guida**: quando danno un programma, su tutti i canali
 - **Backup e ripristino** dalle Impostazioni e controllo dei canali **WorldLiveTV**
 - **Fotogramma come immagine** (tasto S o pulsante sul video), salvato nella cartella Immagini
+- **Finestre staccate** (tasto W): un canale in una finestra a parte, con i suoi comandi e il suo zapping, anche su un altro schermo
+- **Preferiti e promemoria in comune** tra i dispositivi collegati allo stesso server (si accende nelle Impostazioni)
+- **Salute delle registrazioni**: velocità, interruzioni con i buchi in evidenza, spazio che resta, pausa e ripresa; avviso se due registrazioni chiedono due collegamenti insieme
+- **Gesti col dito** sul video: volume, luminosità, avanti e indietro, cambio canale, riempi; blocco dei tocchi (su telefono da provare)
+- **Rete regolabile**: proxy, attesa e User-Agent; playlist e guide anche da **FTP, WebDAV e link Nextcloud**
+- **Loghi conservati** su disco; i file `.m3u` si aprono con Palinsestra dal gestore dei file
 - **Mini lettore** (tasto P): finestra piccola sempre in primo piano, solo video
 - **Ordine dei gruppi** a scelta (clic destro o pressione lunga sul gruppo), con ritorno all'ordine della playlist
 - **Schermo sempre acceso** mentre guardi (niente salvaschermo né standby), anche in multiview
@@ -119,7 +125,6 @@ registrazioni e un server facoltativo per l'homelab.
 - Teletext e sottotitoli DVB provati su canali veri
 - Limiti di qualità per rete Wi-Fi o mobile
 - Riconnessione automatica e **failover sicuro**: passa solo a un'altra variante **dello stesso canale**, mai a un canale diverso
-- Multiview, picture-in-picture, finestre staccabili su più schermi con controlli e zapping propri
 - Barra info semitrasparente al cambio canale e guida con il video in un riquadro
 
 **🗂️ Playlist e canali**
@@ -135,16 +140,15 @@ registrazioni e un server facoltativo per l'homelab.
 
 **📅 Guida EPG**
 - XMLTV `.xml` e `.xml.gz` letti in streaming, anche file enormi; più sorgenti con priorità
-- Loghi da playlist, guida o repository, con cache
+- Loghi anche dalla guida o da repository
 - Promemoria dei programmi e timer di spegnimento "a fine programma"
 
 **⏺️ Registrazioni**
 - Canali con l'audio separato dal video
-- Pannello dettagliato con la **salute del flusso registrato** e i tasti ▶ ⏸ ⏹
 
 **🖥️ Palinsestra Server (facoltativo)**
 - Prima versione pronta ([guida](docs/guide/installare-server.md)): vedi "Già pronto"
-- In arrivo: sincronizzazione di preferiti, ordini e impostazioni
+- In arrivo: ordini e impostazioni in comune tra i dispositivi
 
 **🧩 Compatibilità WorldLiveTV / Kodi**: link `plugin://` risolti da un componente separato.
 

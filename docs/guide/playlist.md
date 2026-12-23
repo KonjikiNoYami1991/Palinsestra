@@ -37,6 +37,14 @@ Il **+** in alto a destra aggiunge una playlist. Per ognuna puoi:
 L'icona con i livelli, in alto, salva un insieme di playlist accese come **profilo** ("Casa", "Sport"), da richiamare
 con un clic.
 
+**Da dove può arrivare.** Un file, un link `http` o `https`, un link di condivisione di Google Drive, Dropbox, OneDrive o
+Nextcloud, un indirizzo `ftp://` o `ftps://`, oppure WebDAV (`webdav://` o `webdavs://`). Per una cartella del NAS basta
+scegliere il file dalla condivisione. Utente e password si scrivono nel link, come `ftp://nome:password@nas/lista.m3u`, e
+finiscono nel portachiavi. Attenzione: `ftp`, `http` e `webdav` li mandano in chiaro, quindi usali solo in casa.
+
+Puoi anche aprire un file `.m3u` dal gestore dei file scegliendo Palinsestra: se è già aperta, la proposta di aggiungerlo
+compare lì.
+
 ### Scegliere gruppi e canali
 
 Nella scheda **Contenuto** spunta quello che vuoi vedere. La scelta si riapplica a ogni aggiornamento.

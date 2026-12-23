@@ -51,7 +51,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   Impostazioni generali (`settings.json`, vincono sulle variabili d'ambiente) e utenti senza password, ognuno con
   il suo token (`users.json`). Nell'app gli utenti stanno in `settings.json`: diversi dai «profili», che sono
   insiemi di playlist. L'app registra dalla sua guida con
-  il token di amministrazione, chiesto alla prima registrazione e tenuto nel portachiavi. Manca la sincronizzazione. Vedi `server/README.md`.
+  il token di amministrazione, chiesto alla prima registrazione e tenuto nel portachiavi. Preferiti e promemoria in comune tramite il server (`device_sync.dart`). Vedi `server/README.md`.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
 | Tema | Decisione | Perché |
@@ -116,7 +116,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
 2. Correggere ciò che emerge dalle prove dell'utente su Windows e con canali veri ("Prove che può fare solo l'utente" in
    `TODO.md`). Niente release: repository privato, l'app si compila sul PC con `install/app.ps1`.
-3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, sincronizzazione app-server, VPN.
+3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, ordinamento LCN, profili. VPN integrata e DRM Widevine rimandati: servono servizi di sistema, accordi o licenze esterne.
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |
