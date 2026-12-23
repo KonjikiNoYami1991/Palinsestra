@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/local_recorder.dart';
 import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/reminders.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/app.dart';
 import 'package:stream_core/stream_core.dart';
@@ -108,8 +109,11 @@ void main() {
         t.dir.deleteSync(recursive: true);
       }),
     );
+    final reminders = Reminders();
+    addTearDown(reminders.dispose);
     await tester.pumpWidget(
       PalinsestraApp(
+        reminders: reminders,
         library: lib,
         playback: playback,
         video: (_) => const SizedBox.expand(),
@@ -201,6 +205,35 @@ void main() {
     );
     await _until(tester, () => recorder.find(uno, film) != null);
     expect(recorder.find(uno, film)!.rule, '1');
+
+    // Da un promemoria: "Registra", con l'avviso dei due collegamenti.
+    final due = lib.library!.root.allChannels.last;
+    final soon = DateTime.now().toUtc().add(const Duration(minutes: 1));
+    reminders.add(
+      Reminder(
+        channelKey: due.key.value,
+        channelName: 'Due',
+        title: 'Notiziario',
+        start: soon,
+        stop: soon.add(const Duration(hours: 1)),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('reminder-record')));
+    await _until(
+      tester,
+      () => recorder.all.any((r) => r.title == 'Notiziario'),
+    );
+    await _until(
+      tester,
+      () => find.textContaining('due collegamenti').evaluate().isNotEmpty,
+    );
+    expect(find.byKey(const Key('reminder-banner')), findsNothing);
+    await tester.runAsync(
+      () => recorder.remove(
+        recorder.all.firstWhere((r) => r.title == 'Notiziario'),
+      ),
+    );
 
     // Elimina la registrazione, file compreso.
     final path = recorder.fileOf(r)!.path;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-import 'package:backend_core/backend_core.dart' show isHttpUrl;
+import 'package:backend_core/backend_core.dart' show isRemoteUrl;
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -170,7 +170,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   void _inspect(String value) {
     final text = value.trim();
     final direct = directDownloadUrl(text);
-    if (!isHttpUrl(direct)) {
+    if (!isRemoteUrl(direct)) {
       if (_preview != null) setState(() => _preview = null);
       return;
     }
@@ -229,7 +229,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
             controller: _location,
             autofocus: true,
             decoration: InputDecoration(
-              labelText: 'Link (http/https) o percorso del file M3U',
+              labelText: 'Link (http, ftp, WebDAV) o percorso del file M3U',
               suffixIcon: BrowseButton(
                 key: const Key('add-source-browse'),
                 label: 'Playlist',

@@ -16,6 +16,7 @@ import '../settings.dart';
 import '../sleep_timer.dart';
 import '../tracks.dart';
 import 'key_bindings_dialog.dart';
+import 'network_fields.dart';
 import 'parental_dialog.dart';
 import 'tools_section.dart';
 import 'user_menu.dart';
@@ -377,6 +378,9 @@ class _SettingsDialog extends StatelessWidget {
               value: settings.lowQuality,
               onChanged: (on) => settings.lowQuality = on,
             ),
+            const SizedBox(height: 8),
+            NetworkFields(settings: settings),
+            const SizedBox(height: 8),
             SwitchListTile(
               key: const Key('settings-deinterlace'),
               contentPadding: EdgeInsets.zero,

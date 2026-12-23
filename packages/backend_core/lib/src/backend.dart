@@ -235,6 +235,12 @@ final class Backend {
   }) => _update((w) => w.removeSource(id, removeFromChildren));
 
   /// Preferiti attuali.
+  /// Proxy, attese e User-Agent, qui e nell'isolate degli archivi.
+  Future<void> setNetwork(NetworkOptions options) {
+    NetworkOptions.current = options;
+    return _call((_) => NetworkOptions.current = options);
+  }
+
   Future<Favorites> favorites() => _call((w) => w.favorites());
 
   /// Nuova lista di preferiti (in fondo); restituisce il suo id e lo stato.
@@ -1132,7 +1138,7 @@ final class _BackendWorker {
           .where((s) => s.isNotEmpty);
       var i = 0;
       for (final url in urls) {
-        if (!isHttpUrl(url)) continue;
+        if (!isRemoteUrl(url)) continue;
         final name = 'playlist:${p.source.id}${i == 0 ? '' : ':$i'}';
         i++;
         final extracted = extractCredentials(url);
@@ -1179,9 +1185,9 @@ String? declaredEpgUrls(Map<String, String> header) {
   return find('url-tvg') ?? find('x-tvg-url');
 }
 
-/// Indirizzo http(s)?
-bool isHttpUrl(String s) =>
-    RegExp(r'^https?://', caseSensitive: false).hasMatch(s);
+/// Indirizzo da scaricare (http, https, ftp, ftps) e non un file?
+bool isRemoteUrl(String s) =>
+    RegExp(r'^(https?|ftps?)://', caseSensitive: false).hasMatch(s);
 
 /// Portachiavi visto dall'isolate di lavoro: inoltra all'isolate principale.
 final class _RemoteVault implements CredentialVault {

@@ -389,7 +389,7 @@ class LibraryController extends ChangeNotifier {
   }) async {
     // Link di condivisione (Drive, Dropbox, OneDrive): scaricamento diretto.
     final text = directDownloadUrl(location.trim());
-    final isUrl = isHttpUrl(text);
+    final isUrl = isRemoteUrl(text);
     var saved = text;
     final id = 's${DateTime.now().microsecondsSinceEpoch}';
     if (isUrl) {
@@ -451,9 +451,11 @@ class LibraryController extends ChangeNotifier {
   }) async {
     final text = directDownloadUrl(location.trim());
     if (text.isEmpty) return 'Scrivi un link o il percorso di un file';
-    final isUrl = isHttpUrl(text);
+    final isUrl = isRemoteUrl(text);
     if (!isUrl) {
-      if (text.contains('://')) return 'Il link deve iniziare con http o https';
+      if (text.contains('://')) {
+        return 'Il link deve iniziare con http, https, ftp o webdav';
+      }
       if (!File(text).isAbsolute || !File(text).existsSync()) {
         return 'File non trovato: serve il percorso completo';
       }

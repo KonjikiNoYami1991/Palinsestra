@@ -100,6 +100,15 @@ typedef RequestDecorator = FutureOr<void> Function(
   HttpClientRequest request,
 );
 
+/// Quello che serve di una risposta, http o ftp.
+typedef _Response = ({
+  int status,
+  String? etag,
+  String? lastModified,
+  Duration? fresh,
+  Stream<List<int>> body,
+});
+
 /// Legge le sorgenti della libreria, file locali o link remoti.
 ///
 /// - **URL:** download condizionale (`ETag` / `Last-Modified`): con `304`
@@ -121,16 +130,14 @@ final class PlaylistLoader {
     HttpClient? client,
     this.idleTimeout = const Duration(seconds: 60),
     this.maxBytes = 256 * 1024 * 1024,
-    this.userAgent = 'Palinsestra',
+    this.userAgent,
     this.decorate,
     this.credentials,
     this.adaptive = const AdaptiveRefresh(),
     DateTime Function()? clock,
-  }) : _client = client ?? (HttpClient()..connectionTimeout = _connect),
+  }) : _client = client ?? NetworkOptions.client(),
        _ownsClient = client == null,
        _now = clock ?? (() => DateTime.now().toUtc());
-
-  static const _connect = Duration(seconds: 30);
 
   final LibraryStore store;
   final String cacheDir;
@@ -141,8 +148,9 @@ final class PlaylistLoader {
   /// Dimensione massima accettata per una playlist.
   final int maxBytes;
 
-  /// User-Agent predefinito (la sorgente può averne uno suo).
-  final String userAgent;
+  /// User-Agent predefinito (la sorgente può averne uno suo); `null` = quello
+  /// delle preferenze di rete.
+  final String? userAgent;
   final RequestDecorator? decorate;
 
   /// Portachiavi da cui leggere le credenziali delle sorgenti URL. Nella
@@ -290,34 +298,18 @@ final class PlaylistLoader {
     final conditional =
         !force && cache.existsSync() && prev?.fetchedUrl == source.location;
 
-    final request = await _client.getUrl(url);
-    request.headers.set(
-      HttpHeaders.userAgentHeader,
-      source.userAgent ?? userAgent,
-    );
-    if (conditional) {
-      if (prev!.etag case final etag?) {
-        request.headers.set(HttpHeaders.ifNoneMatchHeader, etag);
-      }
-      if (prev.lastModified case final lm?) {
-        request.headers.set(HttpHeaders.ifModifiedSinceHeader, lm);
-      }
-    }
-    c.headersFor(source.location).forEach(request.headers.set);
-    await decorate?.call(source, request);
-    final response = await request.close();
-    final etag = response.headers.value(HttpHeaders.etagHeader);
-    final lastModified = response.headers.value(HttpHeaders.lastModifiedHeader);
     final now = _now();
-    final fresh = serverFreshness(
-      cacheControl: response.headers.value(HttpHeaders.cacheControlHeader),
-      expires: response.headers.value(HttpHeaders.expiresHeader),
-      date: response.headers.value(HttpHeaders.dateHeader),
-      now: now,
-    );
+    final response = isFtp(url)
+        ? await _requestFtp(
+            url,
+            c.headersFor(source.location),
+            conditional ? prev?.etag : null,
+          )
+        : await _requestHttp(source, url, c, conditional ? prev : null, now);
+    final (:etag, :lastModified, :fresh, :body, :status) = response;
 
-    if (response.statusCode == HttpStatus.notModified && conditional) {
-      await response.drain<void>();
+    if (status == HttpStatus.notModified && conditional) {
+      await body.drain<void>();
       final doc = M3uDocument.parse(await cache.readAsBytes());
       store.saveSourceStatus(
         source.id,
@@ -335,13 +327,13 @@ final class PlaylistLoader {
       );
       return SourceLoad(LoadedPlaylist(source, doc), LoadOrigin.notModified);
     }
-    if (response.statusCode != HttpStatus.ok) {
-      await response.drain<void>();
-      throw PlaylistHttpException(response.statusCode, safe);
+    if (status != HttpStatus.ok) {
+      await body.drain<void>();
+      throw PlaylistHttpException(status, safe);
     }
 
     final bytes = BytesBuilder(copy: false);
-    await for (final chunk in response.timeout(idleTimeout)) {
+    await for (final chunk in body.timeout(idleTimeout)) {
       bytes.add(chunk);
       if (bytes.length > maxBytes) {
         throw InvalidPlaylistException('più grande di $maxBytes byte');
@@ -373,6 +365,66 @@ final class PlaylistLoader {
       ),
     );
     return SourceLoad(LoadedPlaylist(source, doc), LoadOrigin.downloaded);
+  }
+
+  /// Risposta a una richiesta http(s), condizionale se si conosce [prev].
+  Future<_Response> _requestHttp(
+    PlaylistSource source,
+    Uri url,
+    SourceCredentials c,
+    SourceStatus? prev,
+    DateTime now,
+  ) async {
+    final network = NetworkOptions.current;
+    if (_ownsClient) _client.connectionTimeout = network.timeout;
+    final request = await _client.getUrl(url);
+    request.headers.set(
+      HttpHeaders.userAgentHeader,
+      source.userAgent ?? userAgent ?? network.userAgent,
+    );
+    if (prev != null) {
+      if (prev.etag case final etag?) {
+        request.headers.set(HttpHeaders.ifNoneMatchHeader, etag);
+      }
+      if (prev.lastModified case final lm?) {
+        request.headers.set(HttpHeaders.ifModifiedSinceHeader, lm);
+      }
+    }
+    c.headersFor(source.location).forEach(request.headers.set);
+    await decorate?.call(source, request);
+    final response = await request.close();
+    return (
+      status: response.statusCode,
+      etag: response.headers.value(HttpHeaders.etagHeader),
+      lastModified: response.headers.value(HttpHeaders.lastModifiedHeader),
+      body: response,
+      fresh: serverFreshness(
+        cacheControl: response.headers.value(HttpHeaders.cacheControlHeader),
+        expires: response.headers.value(HttpHeaders.expiresHeader),
+        date: response.headers.value(HttpHeaders.dateHeader),
+        now: now,
+      ),
+    );
+  }
+
+  Future<_Response> _requestFtp(
+    Uri url,
+    Map<String, String> headers,
+    String? tag,
+  ) async {
+    final file = await ftpGet(
+      url,
+      headers: headers,
+      knownTag: tag,
+      timeout: NetworkOptions.current.timeout,
+    );
+    return (
+      status: file.body == null ? HttpStatus.notModified : HttpStatus.ok,
+      etag: file.tag,
+      lastModified: null,
+      fresh: null,
+      body: file.body ?? const Stream<List<int>>.empty(),
+    );
   }
 
   // ----------------------------------------------------------------- file
@@ -460,6 +512,7 @@ final class PlaylistLoader {
   String _describe(Object e, PlaylistSource s, SourceCredentials? creds) {
     final text = switch (e) {
       PlaylistHttpException() ||
+      FtpException() ||
       InvalidPlaylistException() ||
       MissingCredentialsException() => e.toString(),
       TimeoutException() => 'Nessun dato per ${idleTimeout.inSeconds} s',

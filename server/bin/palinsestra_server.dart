@@ -75,7 +75,7 @@ PluginResolver? _resolver() {
   final url = Platform.environment['PALINSESTRA_WLTV_URL']?.trim() ?? '';
   if (url.isEmpty) return null;
   final uri = Uri.tryParse(url);
-  if (uri == null || !isHttpUrl(url) || uri.host.isEmpty) {
+  if (uri == null || !url.startsWith(RegExp('https?://')) || uri.host.isEmpty) {
     throw const FormatException('PALINSESTRA_WLTV_URL: indirizzo non valido');
   }
   final token = Platform.environment['PALINSESTRA_WLTV_TOKEN']?.trim() ?? '';

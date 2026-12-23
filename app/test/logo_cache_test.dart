@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:palinsestra/src/logo_cache.dart';
+
+void main() {
+  test('loghi: una richiesta sola, copia vecchia senza rete, limite', () async {
+    final dir = await Directory.systemTemp.createTemp('loghi');
+    addTearDown(() => dir.delete(recursive: true));
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var hits = 0;
+    server.listen((r) async {
+      hits++;
+      if (r.uri.path == '/no') {
+        r.response.statusCode = 404;
+      } else {
+        r.response.add(List.filled(1000, 7));
+      }
+      await r.response.close();
+    });
+    final base = 'http://127.0.0.1:${server.port}';
+    final cache = LogoCache(dir);
+    addTearDown(cache.close);
+    await Future.wait([cache.load('$base/a'), cache.load('$base/a')]);
+    expect(await cache.load('$base/a'), hasLength(1000));
+    expect(hits, 1);
+    // Quello che non c'è si chiede una volta sola.
+    await expectLater(cache.load('$base/no'), throwsA(isA<HttpException>()));
+    await expectLater(cache.load('$base/no'), throwsA(isA<HttpException>()));
+    expect(hits, 2);
+    // Più di sei insieme: arrivano tutti.
+    await Future.wait([for (var i = 0; i < 20; i++) cache.load('$base/$i')]);
+    expect(hits, 22);
+
+    await server.close(force: true);
+    final old = LogoCache(dir, freshFor: Duration.zero, maxTotal: 5000);
+    addTearDown(old.close);
+    expect(await old.load('$base/a'), hasLength(1000));
+    await old.trim();
+    expect(dir.listSync(), hasLength(5));
+  });
+}

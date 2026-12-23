@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:stream_core/stream_core.dart';
 
 import '../local_recorder.dart';
+import '../server_recorder.dart' show programmeEnd;
 import 'guide_page.dart' show formatTime;
 import 'rule_dialog.dart';
 
@@ -181,6 +182,11 @@ class _LocalRecordSectionState extends State<LocalRecordSection> {
       final theme = Theme.of(context);
       final r = _recorder.find(widget.channel, widget.programme);
       final running = r?.state == RecordingState.recording;
+      final conflict = _recorder.conflict(
+        widget.channel,
+        widget.programme.start,
+        programmeEnd(widget.programme),
+      );
       final status =
           _problem ??
           r?.error ??
@@ -222,11 +228,11 @@ class _LocalRecordSectionState extends State<LocalRecordSection> {
               icon: const Icon(Icons.repeat),
               label: const Text('Registra sempre…'),
             ),
-            if (status != null)
+            if (status != null || conflict != null)
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  status,
+                  [?status, ?conflict].join('. '),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: _problem != null || r?.error != null
                         ? theme.colorScheme.error

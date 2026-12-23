@@ -4,6 +4,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:storage_core/storage_core.dart';
+
 import 'reader.dart';
 import 'store.dart';
 
@@ -61,18 +63,18 @@ final class EpgUpdater {
     this.reader = const XmltvReader(),
     this.tempDir,
     this.idleTimeout = const Duration(seconds: 60),
-    this.userAgent = 'Palinsestra',
-  }) : _client = client ?? (HttpClient()..connectionTimeout = _connect),
+    this.userAgent,
+  }) : _client = client ?? NetworkOptions.client(),
        _ownsClient = client == null;
-
-  static const _connect = Duration(seconds: 30);
 
   final EpgStore store;
   final XmltvReader reader;
 
   /// Tempo massimo senza ricevere byte prima di abbandonare il download.
   final Duration idleTimeout;
-  final String userAgent;
+
+  /// `null` = quello delle preferenze di rete.
+  final String? userAgent;
 
   /// Dove salvare i download prima dell'importazione (default: temporanea
   /// di sistema).
@@ -101,8 +103,29 @@ final class EpgUpdater {
   }) async {
     final saved = savedUrl ?? url.toString();
     final prev = store.sourceInfo(source);
+    final network = NetworkOptions.current;
+    if (isFtp(url)) {
+      final known = !force && prev?.importedAt != null && prev?.url == saved
+          ? prev!.etag
+          : null;
+      final file = await ftpGet(
+        url,
+        headers: headers,
+        knownTag: known,
+        timeout: network.timeout,
+      );
+      if (file.body case final body?) {
+        return _import(source, body, saved, file.tag, null);
+      }
+      store.markChecked(source, etag: file.tag);
+      return const EpgUpdateResult(EpgUpdateStatus.notModified);
+    }
+    if (_ownsClient) _client.connectionTimeout = network.timeout;
     final request = await _client.getUrl(url);
-    request.headers.set(HttpHeaders.userAgentHeader, userAgent);
+    request.headers.set(
+      HttpHeaders.userAgentHeader,
+      userAgent ?? network.userAgent,
+    );
     headers.forEach(request.headers.set);
     if (!force &&
         prev != null &&
@@ -129,11 +152,22 @@ final class EpgUpdater {
       throw EpgHttpException(response.statusCode, url);
     }
 
+    return _import(source, response, saved, etag, lastModified);
+  }
+
+  /// Prima tutto in un file, poi nell'archivio in una volta sola.
+  Future<EpgUpdateResult> _import(
+    String source,
+    Stream<List<int>> body,
+    String saved,
+    String? etag,
+    String? lastModified,
+  ) async {
     final dir = await (tempDir ?? Directory.systemTemp).createTemp('epg');
     try {
       final file = File('${dir.path}/download');
       var bytes = 0;
-      await response
+      await body
           .timeout(idleTimeout)
           .map((chunk) {
             bytes += chunk.length;

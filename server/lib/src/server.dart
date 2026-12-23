@@ -937,7 +937,7 @@ final class PalinsestraServer {
     String raw,
   ) async {
     final text = directDownloadUrl(raw);
-    if (!isHttpUrl(text)) {
+    if (!isRemoteUrl(text)) {
       return (SourceKind.file, _playlistFile(text));
     }
     final extracted = extractCredentials(text);
@@ -957,7 +957,7 @@ final class PalinsestraServer {
     const outside = ApiError(
       400,
       'invalid',
-      'Serve un indirizzo http(s) o un file nella cartella delle playlist',
+      'Serve un indirizzo http, ftp o webdav, o un file nella cartella delle playlist',
     );
     try {
       final root = Directory(config.playlistDir).resolveSymbolicLinksSync();

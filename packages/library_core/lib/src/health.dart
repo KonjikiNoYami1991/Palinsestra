@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:storage_core/storage_core.dart';
+
 import 'model.dart';
 
 /// Esito del controllo di uno stream.
@@ -81,13 +83,13 @@ final class StreamProbe {
     HttpClient? client,
     this.timeout = const Duration(seconds: 10),
     this.slowAfter = const Duration(seconds: 3),
-    this.userAgent = 'Palinsestra',
-  }) : _client = client ?? (HttpClient()..connectionTimeout = timeout),
+    this.userAgent,
+  }) : _client = client ?? NetworkOptions.client(timeout: timeout),
        _ownsClient = client == null;
 
   final Duration timeout;
   final Duration slowAfter;
-  final String userAgent;
+  final String? userAgent;
   final HttpClient _client;
   final bool _ownsClient;
 
@@ -127,7 +129,10 @@ final class StreamProbe {
     required int depth,
   }) async {
     final req = await _client.getUrl(uri);
-    req.headers.set(HttpHeaders.userAgentHeader, userAgent ?? this.userAgent);
+    req.headers.set(
+      HttpHeaders.userAgentHeader,
+      userAgent ?? this.userAgent ?? NetworkOptions.current.userAgent,
+    );
     final res = await req.close();
     final code = res.statusCode;
     final head = await _sniff(res);

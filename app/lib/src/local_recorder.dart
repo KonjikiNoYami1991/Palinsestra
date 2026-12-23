@@ -249,6 +249,25 @@ class LocalRecorder extends ChangeNotifier {
         .firstOrNull;
   }
 
+  /// Avviso se tra [from] e [to] si registra anche un altro canale: servono
+  /// più collegamenti insieme, e molti abbonamenti ne danno uno solo.
+  String? conflict(ChannelNode node, DateTime from, DateTime to) {
+    final id = channelOf(node)?.id;
+    final other = all
+        .where(
+          (r) =>
+              r.channelId != id &&
+              r.state.index < RecordingState.done.index &&
+              r.start.isBefore(to) &&
+              r.stop.isAfter(from),
+        )
+        .firstOrNull;
+    return other == null
+        ? null
+        : 'Alla stessa ora registro anche "${other.title}" su '
+              '${other.channel}: servono due collegamenti insieme';
+  }
+
   Future<void> stop(Recording r) => _recorder.stop(r);
 
   /// Annulla o elimina, file compreso. Può fallire se il file è aperto (su

@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'key_bindings.dart';
 import 'library_controller.dart';
@@ -43,6 +44,9 @@ class AppSettings extends ChangeNotifier {
     this._wheelZaps = false,
     this._touchGestures = true,
     this._bufferSeconds = 1,
+    this._proxy,
+    this._networkTimeout = 30,
+    this._userAgent,
     this._lowQuality = false,
     this._multiviewLayout,
     this._recordingsDir,
@@ -110,6 +114,18 @@ class AppSettings extends ChangeNotifier {
         _ => 1,
       },
       lowQuality: data['lowQuality'] == true,
+      proxy: switch (data['proxy']) {
+        final String v => _proxyOrNull(v),
+        _ => null,
+      },
+      networkTimeout: switch (data['networkTimeout']) {
+        final int v when networkTimeoutChoices.contains(v) => v,
+        _ => 30,
+      },
+      userAgent: switch (data['userAgent']) {
+        final String v when validUserAgent(v) => v,
+        _ => null,
+      },
       recordingsDir: switch (data['recordingsDir']) {
         final String v when Directory(v).isAbsolute => v,
         _ => null,
@@ -190,6 +206,9 @@ class AppSettings extends ChangeNotifier {
     'hardwareDecoding',
     'bufferSeconds',
     'lowQuality',
+    'proxy',
+    'networkTimeout',
+    'userAgent',
     'deinterlace',
     'recordingsDir',
     'minFreeGb',
@@ -330,6 +349,9 @@ class AppSettings extends ChangeNotifier {
   bool _wheelZaps;
   bool _touchGestures;
   int _bufferSeconds;
+  String? _proxy;
+  int _networkTimeout;
+  String? _userAgent;
   bool _lowQuality;
   String? _recordingsDir;
   int _minFreeGb;
@@ -406,6 +428,38 @@ class AppSettings extends ChangeNotifier {
   }, true);
 
   /// Secondi di flusso tenuti pronti (1 = predefinito di libmpv).
+  /// Proxy HTTP `host:porta` per playlist, guide e canali.
+  String? get proxy => _proxy;
+  set proxy(String? v) => _set(() => _proxy = v, _proxy != v);
+
+  /// Secondi di attesa per collegarsi.
+  static const networkTimeoutChoices = [10, 30, 60, 120];
+  int get networkTimeout => _networkTimeout;
+  set networkTimeout(int v) =>
+      _set(() => _networkTimeout = v, _networkTimeout != v);
+
+  /// Come si presenta l'app ai server (`null` = Palinsestra).
+  String? get userAgent => _userAgent;
+  set userAgent(String? v) => _set(() => _userAgent = v, _userAgent != v);
+
+  /// Solo caratteri che possono stare in un'intestazione HTTP.
+  static bool validUserAgent(String v) =>
+      v.length <= 300 && RegExp(r'^[\x20-\x7e]+$').hasMatch(v);
+
+  static String? _proxyOrNull(String v) {
+    try {
+      return NetworkOptions.parseProxy(v);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  NetworkOptions get network => NetworkOptions(
+    proxy: _proxy,
+    timeout: Duration(seconds: _networkTimeout),
+    userAgent: _userAgent ?? NetworkOptions.defaultUserAgent,
+  );
+
   static const bufferChoices = [1, 5, 15, 30];
   int get bufferSeconds => _bufferSeconds;
   set bufferSeconds(int v) =>
@@ -615,6 +669,9 @@ class AppSettings extends ChangeNotifier {
     'wheelZaps': _wheelZaps,
     'touchGestures': _touchGestures,
     'bufferSeconds': _bufferSeconds,
+    'proxy': ?_proxy,
+    'networkTimeout': _networkTimeout,
+    'userAgent': ?_userAgent,
     'lowQuality': _lowQuality,
     'recordingsDir': ?_recordingsDir,
     'minFreeGb': _minFreeGb,
@@ -664,6 +721,9 @@ class AppSettings extends ChangeNotifier {
       'deinterlace',
       'bufferSeconds',
       'lowQuality',
+      'proxy',
+      'networkTimeout',
+      'userAgent',
       'timeshiftMb',
       'volumeNormalization',
       'keyBindings',
@@ -677,6 +737,7 @@ class AppSettings extends ChangeNotifier {
 
   /// Applica tutto a un motore appena creato.
   Future<void> applyTo(PlaybackEngine engine) async {
+    NetworkOptions.current = network;
     if (!_hardwareDecoding) await engine.setHardwareDecoding(false);
     await engine.setTimeshift(_timeshiftMb);
     if (_bufferSeconds != 1) {

@@ -23,6 +23,7 @@ import 'src/folders.dart';
 import 'src/keychain_vault.dart';
 import 'src/library_controller.dart';
 import 'src/local_recorder.dart';
+import 'src/logo_cache.dart';
 import 'src/media_kit_engine.dart';
 import 'src/multiview.dart';
 import 'src/parental.dart';
@@ -54,6 +55,11 @@ Future<void> main() async {
     _openServices(data.root, data.databases, data.cache),
     credentials: KeychainVault(SystemSecretStore()),
   );
+  final logos = LogoCache(
+    Directory('${data.cache}${Platform.pathSeparator}loghi'),
+  );
+  LogoCache.instance = logos;
+  unawaited(logos.trim());
   final engine = MediaKitEngine();
   final library = LibraryController(backend);
   final dataRoot = data.root;
@@ -66,6 +72,15 @@ Future<void> main() async {
   // Preferenze dell'interfaccia nella cartella dei dati (stessa del backend).
   final root = '$dataRoot${Platform.pathSeparator}';
   final settings = await AppSettings.load(File('${root}settings.json'));
+  // Prima del primo download, e a ogni cambio.
+  var network = (settings.proxy, settings.networkTimeout, settings.userAgent);
+  await backend.setNetwork(settings.network);
+  settings.addListener(() {
+    final now = (settings.proxy, settings.networkTimeout, settings.userAgent);
+    if (now == network) return;
+    network = now;
+    unawaited(backend.setNetwork(settings.network));
+  });
   final parental = await ParentalControl.load(File('${root}parental.json'));
   final reminders = await Reminders.load(File('${root}reminders.json'));
   final sync = DeviceSync(

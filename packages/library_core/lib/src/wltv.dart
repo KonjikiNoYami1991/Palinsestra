@@ -16,6 +16,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:storage_core/storage_core.dart';
+
 /// Chi sa risolvere un link `plugin://` (il sidecar, o un finto nei test).
 abstract interface class PluginResolver {
   /// `true` se [url] è un link che questo resolver conosce.
@@ -517,6 +519,11 @@ class WltvSidecar implements PluginResolver {
           ...env,
           'PYTHONPATH': config.sidecarDir,
           'PYTHONIOENCODING': 'utf-8',
+          if (NetworkOptions.current.proxy case final p?) ...{
+            'HTTP_PROXY': 'http://$p',
+            'HTTPS_PROXY': 'http://$p',
+            'NO_PROXY': 'localhost,127.0.0.1',
+          },
         },
       );
 }

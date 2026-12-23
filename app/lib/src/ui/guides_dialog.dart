@@ -166,7 +166,7 @@ class _GuidesDialogState extends State<_GuidesDialog> {
               controller: _location,
               autocorrect: false,
               decoration: InputDecoration(
-                labelText: 'Link (http/https) o percorso del file XMLTV',
+                labelText: 'Link (http, ftp, WebDAV) o percorso del file XMLTV',
                 helperText: 'Vanno bene i file .xml e .xml.gz',
                 suffixIcon: BrowseButton(
                   label: 'Guida XMLTV',

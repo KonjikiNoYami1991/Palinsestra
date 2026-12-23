@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'playback.dart';
 import 'stream_stats.dart';
@@ -38,13 +39,41 @@ final class MediaKitEngine implements PlaybackEngine {
   late final VideoController controller;
 
   @override
-  Future<void> open(String url, {Map<String, String> headers = const {}}) {
+  Future<void> open(
+    String url, {
+    Map<String, String> headers = const {},
+  }) async {
     _opened++;
     _reported = false;
     final media = Media(url, httpHeaders: headers);
     _uri = media.uri;
+    await _applyNetwork(url);
     return player.open(media);
   }
+
+  /// Preferenze di rete, indirizzo per indirizzo: quello che sta in casa (o
+  /// nell'app stessa) non passa dal proxy.
+  Future<void> _applyNetwork(String url) async {
+    final n = NetworkOptions.current;
+    final uri = Uri.tryParse(url);
+    final proxy = uri == null ? null : n.proxyFor(uri);
+    if (proxy != _proxy) {
+      _proxy = proxy;
+      await _set('http-proxy', proxy == null ? '' : 'http://$proxy');
+    }
+    if (n.userAgent != _agent) {
+      _agent = n.userAgent;
+      await _set('user-agent', n.userAgent);
+    }
+    if (n.timeout != _timeout) {
+      _timeout = n.timeout;
+      await _set('network-timeout', '${n.timeout.inSeconds}');
+    }
+  }
+
+  String? _proxy;
+  String _agent = NetworkOptions.defaultUserAgent;
+  Duration _timeout = NetworkOptions.defaultTimeout;
 
   @override
   Future<void> stop() {

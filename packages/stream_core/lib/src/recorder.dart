@@ -455,7 +455,7 @@ final class _Job {
   late final Timer _timer;
   final _end = Completer<void>();
   final _finished = Completer<void>();
-  final _client = HttpClient();
+  final _client = NetworkOptions.client();
   RandomAccessFile? _out;
 
   /// Ultimo segmento HLS scritto, anche tra un tentativo e l'altro.

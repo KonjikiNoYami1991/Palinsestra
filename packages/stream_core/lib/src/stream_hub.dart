@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'hls.dart';
 import 'outputs.dart';
@@ -52,7 +53,7 @@ final class StreamHub {
   StreamHub({
     this.resolver,
     HttpClient? client,
-    this.userAgent = 'Palinsestra',
+    this.userAgent,
     this.openTimeout = const Duration(seconds: 15),
     this.stallTimeout = const Duration(seconds: 12),
     this.giveUpAfter = const Duration(minutes: 2),
@@ -65,14 +66,16 @@ final class StreamHub {
     this.maxLag = 16 * 1024 * 1024,
     this.maxCache = 96 * 1024 * 1024,
     this.playlistTtl = const Duration(seconds: 1),
-  }) : _client = client ?? (HttpClient()..connectionTimeout = openTimeout) {
+  }) : _client = client ?? NetworkOptions.client(timeout: openTimeout) {
     // I byte si inoltrano come arrivano.
     _client.autoUncompress = false;
   }
 
   /// Per i link `plugin://` (sidecar WorldLiveTV), se configurato.
   final PluginResolver? resolver;
-  final String userAgent;
+
+  /// `null` = quello delle preferenze di rete.
+  final String? userAgent;
 
   /// Attesa massima della prima risposta di una sorgente.
   final Duration openTimeout;
@@ -372,7 +375,10 @@ final class StreamHub {
         r.abort();
         throw const StreamUnavailable('Tempo scaduto');
       }
-      r.headers.set(HttpHeaders.userAgentHeader, userAgent);
+      r.headers.set(
+        HttpHeaders.userAgentHeader,
+        userAgent ?? NetworkOptions.current.userAgent,
+      );
       r.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
       headers.forEach(r.headers.set);
       if (range != null) r.headers.set(HttpHeaders.rangeHeader, range);

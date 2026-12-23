@@ -16,6 +16,7 @@ import '../device_sync.dart';
 import '../folders.dart';
 import '../key_bindings.dart';
 import '../library_controller.dart';
+import '../logo_cache.dart';
 import '../local_recorder.dart';
 import '../multiview.dart';
 import '../parental.dart';
@@ -404,10 +405,53 @@ class _HomePageState extends State<HomePage> {
   /// "Guarda" su un promemoria: il canale, se c'è ancora nella libreria.
   void _watchReminder(Reminder r) {
     widget.reminders.dismiss(r);
-    final channel = lib.library?.root.allChannels
-        .where((c) => c.key.value == r.channelKey)
-        .firstOrNull;
-    if (channel != null) player.play(channel);
+    if (_reminderChannel(r) case final channel?) player.play(channel);
+  }
+
+  ChannelNode? _reminderChannel(Reminder r) => lib.library?.root.allChannels
+      .where((c) => c.key.value == r.channelKey)
+      .firstOrNull;
+
+  bool _canRecordReminder(Reminder r) => switch (_reminderChannel(r)) {
+    final c? => recorder?.canRecord(c) ?? false,
+    _ => false,
+  };
+
+  /// "Registra" su un promemoria: il programma intero, senza guardarlo.
+  Future<void> _recordReminder(Reminder r) async {
+    final channel = _reminderChannel(r), recorder = this.recorder;
+    if (channel == null || recorder == null) return;
+    if (!await allowedToRecord(recorder, channel)) return;
+    final now = DateTime.now();
+    final start = r.start.isAfter(now) ? r.start : now;
+    // Senza una fine nella guida, due ore.
+    final stop = r.stop ?? r.start.add(const Duration(hours: 2));
+    String text;
+    try {
+      final problem = await recorder.spaceProblem();
+      if (problem == null) {
+        final conflict = recorder.conflict(channel, start, stop);
+        final job = await recorder.record(
+          channel,
+          start: start,
+          stop: stop,
+          title: r.title,
+        );
+        widget.reminders.dismiss(r);
+        text = [
+          'Registro "${job.title}" fino alle ${formatTime(job.to)}',
+          ?conflict,
+        ].join('. ');
+      } else {
+        text = problem;
+      }
+    } on Object {
+      text = 'Non riesco a scrivere in ${recorder.directory}';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   /// Torna al canale guardato prima (e premendo di nuovo, a questo).
@@ -658,10 +702,13 @@ class _HomePageState extends State<HomePage> {
                   Positioned.fill(child: body),
                   Positioned(
                     left: 16,
-                    bottom: 16,
+                    // Sopra i messaggi in fondo, che altrimenti lo coprono.
+                    bottom: 72,
                     child: _ReminderBanner(
                       reminders: widget.reminders,
                       onWatch: _watchReminder,
+                      canRecord: _canRecordReminder,
+                      onRecord: _recordReminder,
                     ),
                   ),
                   if (_typed.isNotEmpty)
@@ -754,10 +801,17 @@ class _HomePageState extends State<HomePage> {
 /// Avviso discreto di un promemoria in arrivo: niente popup sul video,
 /// letto dagli screen reader.
 class _ReminderBanner extends StatelessWidget {
-  const _ReminderBanner({required this.reminders, required this.onWatch});
+  const _ReminderBanner({
+    required this.reminders,
+    required this.onWatch,
+    required this.canRecord,
+    required this.onRecord,
+  });
 
   final Reminders reminders;
   final void Function(Reminder) onWatch;
+  final bool Function(Reminder) canRecord;
+  final void Function(Reminder) onRecord;
 
   static String _hm(DateTime t) {
     final l = t.toLocal();
@@ -805,8 +859,8 @@ class _ReminderBanner extends StatelessWidget {
                         ),
                       ],
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+                    Wrap(
+                      spacing: 4,
                       children: [
                         TextButton(
                           style: TextButton.styleFrom(
@@ -815,6 +869,15 @@ class _ReminderBanner extends StatelessWidget {
                           onPressed: () => reminders.dismiss(r),
                           child: const Text('Ignora'),
                         ),
+                        if (canRecord(r))
+                          TextButton(
+                            key: const Key('reminder-record'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () => onRecord(r),
+                            child: const Text('Registra'),
+                          ),
                         FilledButton(
                           key: const Key('reminder-watch'),
                           onPressed: () => onWatch(r),
@@ -2019,8 +2082,17 @@ class ChannelLogo extends StatelessWidget {
     if (u == null || !u.startsWith('http')) return fallback;
     return SizedBox.square(
       dimension: 40,
-      child: Image.network(
-        u,
+      child: Image(
+        // Decodificato piccolo: migliaia di loghi in un elenco pesano.
+        image: ResizeImage(
+          switch (LogoCache.instance) {
+            final cache? => LogoImage(cache, u),
+            _ => NetworkImage(u),
+          },
+          width: 160,
+          height: 160,
+          policy: ResizeImagePolicy.fit,
+        ),
         fit: BoxFit.contain,
         errorBuilder: (_, _, _) => fallback,
       ),

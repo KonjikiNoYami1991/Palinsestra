@@ -12,13 +12,22 @@ import 'dart:convert';
 ///   `https://drive.google.com/uc?export=download&id=<id>` (i file molto
 ///   grandi possono chiedere una conferma che qui non c'è).
 /// - Dropbox: `dl=0` diventa `dl=1` (link vecchi `/s/` e nuovi `/scl/fi/`).
+/// - Nextcloud e ownCloud: a un link di condivisione (`…/s/<15 lettere>`)
+///   si aggiunge `/download`.
+/// - WebDAV: `webdav://` e `webdavs://` (o `dav`, `davs`) sono http e https.
 /// - OneDrive: il link (anche corto `1drv.ms`) passa dall'API di
 ///   condivisione, `https://api.onedrive.com/v1.0/shares/u!<base64url>/root/content`.
 String directDownloadUrl(String url) {
   final text = url.trim();
   final uri = Uri.tryParse(text);
-  if (uri == null || !uri.hasScheme || !uri.scheme.startsWith('http')) {
-    return url;
+  if (uri == null || !uri.hasScheme) return url;
+  final web = _webDav[uri.scheme];
+  if (web != null) {
+    return directDownloadUrl(web + text.substring(uri.scheme.length));
+  }
+  if (!uri.scheme.startsWith('http')) return url;
+  if (_nextcloud.hasMatch(uri.path) && !uri.hasQuery) {
+    return '${text.replaceFirst(RegExp(r'[/#]*$'), '')}/download';
   }
   final host = uri.host.toLowerCase();
 
@@ -53,3 +62,12 @@ String directDownloadUrl(String url) {
 
   return url;
 }
+
+const _webDav = {
+  'webdav': 'http',
+  'dav': 'http',
+  'webdavs': 'https',
+  'davs': 'https',
+};
+
+final _nextcloud = RegExp(r'/s/[A-Za-z0-9]{15}/?$');

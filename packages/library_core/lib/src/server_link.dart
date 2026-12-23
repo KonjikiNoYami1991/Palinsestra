@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:storage_core/storage_core.dart';
+
 import 'sync.dart';
 
 /// Collegamento a un server Palinsestra non riuscito, con un messaggio già
@@ -126,7 +128,7 @@ Future<T> _talk<T>(
   Duration timeout,
   Future<T> Function(HttpClient client) body,
 ) async {
-  final client = HttpClient()..connectionTimeout = timeout;
+  final client = NetworkOptions.client(timeout: timeout);
   try {
     return await body(client).timeout(timeout * 2);
   } on TimeoutException {

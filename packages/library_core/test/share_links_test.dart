@@ -21,6 +21,19 @@ void main() {
     expect(directDownloadUrl(folder), folder);
   });
 
+  test('Nextcloud e WebDAV', () {
+    const share = 'https://nuvola.example/index.php/s/AbCdEf123456789';
+    expect(directDownloadUrl(share), '$share/download');
+    expect(directDownloadUrl('$share/'), '$share/download');
+    expect(directDownloadUrl('$share/download'), '$share/download');
+    // Un link corto qualunque non si tocca.
+    expect(directDownloadUrl('https://x.example/s/abc'), endsWith('/s/abc'));
+    expect(
+      directDownloadUrl('webdavs://a:b@nas.example/dav/tv.m3u'),
+      'https://a:b@nas.example/dav/tv.m3u',
+    );
+  });
+
   test('Dropbox: dl=1, vecchi e nuovi link', () {
     expect(
       directDownloadUrl('https://www.dropbox.com/s/abc123/lista.m3u?dl=0'),

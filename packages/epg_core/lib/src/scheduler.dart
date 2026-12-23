@@ -4,7 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:storage_core/storage_core.dart' show RetryBackoff;
+import 'package:storage_core/storage_core.dart' show FtpException, RetryBackoff;
 
 import 'store.dart';
 import 'updater.dart';
@@ -253,6 +253,7 @@ final class EpgScheduler {
   static String _describe(Object e, EpgFeed feed, EpgRequest? request) {
     var text = switch (e) {
       EpgHttpException(:final statusCode) => 'HTTP $statusCode',
+      FtpException() => e.toString(),
       TimeoutException() => 'Nessun dato dal server',
       SocketException(:final message, :final osError) =>
         'Rete: ${osError?.message ?? message}',
