@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import '../local_recorder.dart';
 import '../multiview.dart';
 import '../parental.dart';
 import '../playback.dart';
@@ -23,6 +24,7 @@ class PalinsestraApp extends StatelessWidget {
     required this.video,
     this.window = const NoWindow(),
     this.multiview,
+    this.recorder,
     AppSettings? settings,
     ParentalControl? parental,
     Reminders? reminders,
@@ -42,6 +44,9 @@ class PalinsestraApp extends StatelessWidget {
 
   /// Player in più per il multiview (senza: niente multiview).
   final MultiviewSupport? multiview;
+
+  /// Registrazione su questo computer (senza: solo dai server).
+  final LocalRecorder? recorder;
 
   /// Preferenze (tema chiaro, scuro come predefinito o del sistema…). Senza,
   /// solo in memoria con il tema [themeMode].
@@ -70,6 +75,7 @@ class PalinsestraApp extends StatelessWidget {
       video: video,
       window: window,
       multiview: multiview,
+      recorder: recorder,
       settings: settings,
       parental: parental,
       reminders: reminders,

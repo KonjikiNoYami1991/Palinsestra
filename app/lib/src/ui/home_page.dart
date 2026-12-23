@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../key_bindings.dart';
 import '../library_controller.dart';
+import '../local_recorder.dart';
 import '../multiview.dart';
 import '../parental.dart';
 import '../playback.dart';
@@ -26,6 +27,8 @@ import 'parental_dialog.dart';
 import 'profile_menu.dart';
 import 'settings_dialog.dart';
 import 'multiview_page.dart';
+import 'record_now.dart';
+import 'recordings_page.dart';
 import 'screenshot.dart';
 import 'sources_dialog.dart';
 import 'tracks_dialog.dart';
@@ -52,6 +55,7 @@ class HomePage extends StatefulWidget {
     required this.video,
     this.window = const NoWindow(),
     this.multiview,
+    this.recorder,
     required this.settings,
     required this.parental,
     required this.reminders,
@@ -62,6 +66,7 @@ class HomePage extends StatefulWidget {
   final WidgetBuilder video;
   final WindowControl window;
   final MultiviewSupport? multiview;
+  final LocalRecorder? recorder;
   final AppSettings settings;
   final ParentalControl parental;
   final Reminders reminders;
@@ -93,6 +98,13 @@ class _HomePageState extends State<HomePage> {
     player.gate = _allowed;
     _unbind = widget.settings.bind(lib, player);
     _awake = KeepAwake(widget.window, player);
+    if (recorder case final r?) {
+      r.allowed = _mayRecord;
+      r.confirmExit = _confirmExit;
+      r.addListener(_onRecorder);
+      player.relay = _relay;
+      _onRecorder();
+    }
     widget.reminders.onStart = _reminderStarted;
     lib.guide.addListener(_followGuide);
     lib.addListener(_followGuide);
@@ -198,6 +210,12 @@ class _HomePageState extends State<HomePage> {
     if (widget.reminders.onStart == _reminderStarted) {
       widget.reminders.onStart = null;
     }
+    if (recorder case final r?) {
+      r.removeListener(_onRecorder);
+      if (r.allowed == _mayRecord) r.allowed = null;
+      if (r.confirmExit == _confirmExit) r.confirmExit = null;
+      if (player.relay == _relay) player.relay = null;
+    }
     if (player.gate == _allowed) player.gate = null;
     super.dispose();
   }
@@ -227,6 +245,71 @@ class _HomePageState extends State<HomePage> {
       parental,
       reason: '"${channel.name}" è bloccato. Scrivi il PIN per guardarlo.',
     );
+  }
+
+  LocalRecorder? get recorder => widget.recorder;
+
+  /// Ultima registrazione per cui il player è passato dal flusso condiviso.
+  String? _relayed;
+
+  /// Il canale in visione si sta registrando: si guarda lo stesso flusso,
+  /// con un solo collegamento alla sorgente.
+  String? _relay(ChannelNode channel) {
+    final r = recorder?.recordingOf(channel);
+    if (r == null) return null;
+    _relayed = r.id;
+    return recorder!.relayUrl(channel);
+  }
+
+  void _onRecorder() {
+    final r = recorder!;
+    _awake.recording = r.active;
+    final channel = player.channel;
+    // In pausa non si tocca nulla: si perderebbe la parte in memoria.
+    if (channel == null || player.paused) return;
+    final running = r.recordingOf(channel);
+    if (running != null && running.id != _relayed) unawaited(player.reopen());
+  }
+
+  /// Il canale in visione ha già passato il PIN.
+  Future<bool> _mayRecord(ChannelNode channel) async =>
+      player.channel?.key == channel.key || await _allowed(channel);
+
+  Future<bool> _confirmExit() async {
+    if (!mounted) return true;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Chiudere mentre si registra?'),
+        content: const Text(
+          'La registrazione in corso si ferma. La parte già registrata resta.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Chiudi Palinsestra'),
+          ),
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Continua a registrare'),
+          ),
+        ],
+      ),
+    );
+    return sure ?? false;
+  }
+
+  void _openRecordings() {
+    if (recorder case final r?) {
+      showRecordings(context, recorder: r, playback: player);
+    }
+  }
+
+  void _toggleRecord() {
+    if ((recorder, player.channel) case (final r?, final c?)) {
+      toggleRecording(context, r, c);
+    }
   }
 
   void _digit(int d) {
@@ -315,13 +398,19 @@ class _HomePageState extends State<HomePage> {
     if (player.previous case final p?) player.play(p);
   }
 
-  /// Play/pausa del telecomando: senza un canale riprende l'ultimo.
+  /// Pausa e ripresa: senza un canale riprende l'ultimo.
   void _playPause() {
     if (player.channel != null) {
-      player.stop();
+      player.setPaused(!player.paused);
+      player.showInfo();
     } else if (player.previous case final p?) {
       player.play(p);
     }
+  }
+
+  void _seek(int seconds) {
+    player.seekBy(Duration(seconds: seconds));
+    player.showInfo();
   }
 
   /// Schermo acceso durante la visione.
@@ -351,6 +440,7 @@ class _HomePageState extends State<HomePage> {
     playback: player,
     reminders: widget.reminders,
     video: widget.video,
+    recorder: recorder,
   );
 
   void _openTracks() {
@@ -413,6 +503,14 @@ class _HomePageState extends State<HomePage> {
     AppAction.channelDown => () => _zap(-1),
     AppAction.lastChannel => _lastChannel,
     AppAction.playPause => _playPause,
+    AppAction.rewind => () => _seek(-10),
+    AppAction.forward => () => _seek(10),
+    AppAction.live => () {
+      player.goLive();
+      player.showInfo();
+    },
+    AppAction.record => _toggleRecord,
+    AppAction.recordings => _openRecordings,
     AppAction.stop => () => player.stop(),
     AppAction.guide => _openGuide,
     AppAction.favorite => _toggleCurrentFavorite,
@@ -503,6 +601,7 @@ class _HomePageState extends State<HomePage> {
                 onToggleMini: _toggleMini,
                 onZap: _zap,
                 wheelZaps: widget.settings.wheelZaps,
+                recorder: recorder,
               );
               final Widget body;
               if (_fullscreen || _mini) {
@@ -558,6 +657,8 @@ class _HomePageState extends State<HomePage> {
       settings: widget.settings,
       parental: parental,
       reminders: widget.reminders,
+      recorder: widget.recorder,
+      onRecordings: widget.recorder == null ? null : _openRecordings,
       onGuide: _openGuide,
       onMultiview: widget.multiview == null ? null : _openMultiview,
       onOpenGroups: () => _scaffold.currentState?.openDrawer(),
@@ -594,6 +695,8 @@ class _HomePageState extends State<HomePage> {
           settings: widget.settings,
           parental: parental,
           reminders: widget.reminders,
+          recorder: widget.recorder,
+          onRecordings: widget.recorder == null ? null : _openRecordings,
           onGuide: _openGuide,
           onMultiview: widget.multiview == null ? null : _openMultiview,
         ),
@@ -1017,9 +1120,14 @@ class _ChannelPanel extends StatelessWidget {
     required this.parental,
     required this.reminders,
     required this.onGuide,
+    this.recorder,
+    this.onRecordings,
     this.onOpenGroups,
     this.onMultiview,
   });
+
+  final LocalRecorder? recorder;
+  final VoidCallback? onRecordings;
 
   /// Apre il multiview (se l'app lo offre).
   final VoidCallback? onMultiview;
@@ -1107,6 +1215,13 @@ class _ChannelPanel extends StatelessWidget {
                   onPressed: onGuide,
                   icon: const Icon(Icons.calendar_view_week),
                 ),
+                if (onRecordings case final open?)
+                  IconButton(
+                    key: const Key('open-recordings'),
+                    tooltip: 'Registrazioni (H)',
+                    onPressed: open,
+                    icon: const Icon(Icons.video_library_outlined),
+                  ),
                 if (onMultiview case final open?)
                   IconButton(
                     key: const Key('open-multiview'),
@@ -1135,6 +1250,7 @@ class _ChannelPanel extends StatelessWidget {
                       parental: parental,
                       library: library,
                       reminders: reminders,
+                      recorder: recorder,
                     ),
                   ),
                   icon: const Icon(Icons.settings_outlined),
@@ -1244,6 +1360,7 @@ class _ChannelPanel extends StatelessWidget {
                   itemBuilder: (context, i) => _ChannelTile(
                     channel: channels[i],
                     library: library,
+                    recorder: recorder,
                     locked: _locked(channels[i]),
                     selected: channels[i].key == current,
                     onTap: () => playback.play(channels[i]),
@@ -1265,7 +1382,10 @@ class _ChannelTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.onPlayVariant,
+    this.recorder,
   });
+
+  final LocalRecorder? recorder;
 
   final ChannelNode channel;
   final LibraryController library;
@@ -1351,6 +1471,17 @@ class _ChannelTile extends StatelessWidget {
               value: () => onPlayVariant(v),
               child: Text('Guarda la variante ${i + 1} (${v.source.name})'),
             ),
+        if (recorder case final r? when r.canRecord(channel))
+          PopupMenuItem(
+            value: () {
+              if (context.mounted) toggleRecording(context, r, channel);
+            },
+            child: Text(
+              r.recordingOf(channel) == null
+                  ? 'Registra…'
+                  : 'Ferma la registrazione',
+            ),
+          ),
         const PopupMenuDivider(),
         PopupMenuItem(
           value: () => library.toggleFavorite(channel),

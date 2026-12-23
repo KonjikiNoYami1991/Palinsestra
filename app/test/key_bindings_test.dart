@@ -24,10 +24,10 @@ void main() {
     expect(s.keysOf(AppAction.stats), [LogicalKeyboardKey.keyI]);
     expect(s.customKeys, isFalse);
 
-    expect(s.bindKey(AppAction.stats, LogicalKeyboardKey.keyJ), isNull);
+    expect(s.bindKey(AppAction.stats, LogicalKeyboardKey.keyU), isNull);
     // I passa da "statistiche" a "info": tolto dalla prima.
     expect(s.bindKey(AppAction.info, LogicalKeyboardKey.keyI), AppAction.stats);
-    expect(s.keysOf(AppAction.stats), [LogicalKeyboardKey.keyJ]);
+    expect(s.keysOf(AppAction.stats), [LogicalKeyboardKey.keyU]);
     expect(s.actionOf(LogicalKeyboardKey.keyI), AppAction.info);
     expect(
       () => s.bindKey(AppAction.mute, LogicalKeyboardKey.digit5),
@@ -40,7 +40,7 @@ void main() {
 
     await s.flush();
     final again = await AppSettings.load(file);
-    expect(again.keysOf(AppAction.stats), [LogicalKeyboardKey.keyJ]);
+    expect(again.keysOf(AppAction.stats), [LogicalKeyboardKey.keyU]);
     expect(again.keysOf(AppAction.info), [
       LogicalKeyboardKey.info,
       LogicalKeyboardKey.keyI,
@@ -51,7 +51,7 @@ void main() {
 
     // Tornati come i predefiniti: non si salvano come personalizzati.
     s
-      ..unbindKey(AppAction.stats, LogicalKeyboardKey.keyJ)
+      ..unbindKey(AppAction.stats, LogicalKeyboardKey.keyU)
       ..unbindKey(AppAction.info, LogicalKeyboardKey.keyI)
       ..bindKey(AppAction.stats, LogicalKeyboardKey.keyI);
     expect(s.customKeys, isFalse);
@@ -125,9 +125,9 @@ void main() {
       ),
     );
     await tester.pump();
-    s.bindKey(AppAction.stats, LogicalKeyboardKey.keyJ);
+    s.bindKey(AppAction.stats, LogicalKeyboardKey.keyU);
     await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyU);
     expect(playback.showStats.value, isTrue);
     s.unbindKey(AppAction.stats, LogicalKeyboardKey.keyI);
     await tester.pump();

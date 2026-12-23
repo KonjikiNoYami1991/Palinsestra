@@ -17,6 +17,7 @@ import 'package:storage_core/storage_core.dart' show DataDir;
 
 import 'src/keychain_vault.dart';
 import 'src/library_controller.dart';
+import 'src/local_recorder.dart';
 import 'src/media_kit_engine.dart';
 import 'src/multiview.dart';
 import 'src/parental.dart';
@@ -49,8 +50,22 @@ Future<void> main() async {
   final settings = await AppSettings.load(File('${root}settings.json'));
   final parental = await ParentalControl.load(File('${root}parental.json'));
   final reminders = await Reminders.load(File('${root}reminders.json'));
+  // Se la rete locale non lo permette si guarda lo stesso, senza registrare.
+  LocalRecorder? recorder;
+  try {
+    recorder = await LocalRecorder.start(
+      library: library,
+      settings: settings,
+      root: dataRoot,
+      resolver: wltv,
+    );
+  } on Object catch (e) {
+    debugPrint('Registrazioni non disponibili: $e');
+  }
   // "Chiudi l'app" del timer: stessa uscita ordinata della finestra.
   playback.sleepTimer.onCloseApp = () async {
+    // Una registrazione in corso vale più del timer: l'app resta aperta.
+    if (recorder?.active ?? false) return;
     await ServicesBinding.instance.exitApplication(AppExitType.cancelable);
   };
   runApp(
@@ -83,6 +98,7 @@ Future<void> main() async {
           controls: null,
         ),
       ),
+      recorder: recorder,
       settings: settings,
       parental: parental,
       reminders: reminders,
@@ -92,6 +108,12 @@ Future<void> main() async {
   // Alla chiusura: archivi chiusi in ordine (journal e WAL puliti).
   AppLifecycleListener(
     onExitRequested: () async {
+      if (recorder case final r?) {
+        if (r.active && !(await r.confirmExit?.call() ?? true)) {
+          return AppExitResponse.cancel;
+        }
+        await r.close();
+      }
       await settings.flush();
       await parental.flush();
       await reminders.flush();

@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
+import 'package:stream_core/stream_core.dart' show StreamHub;
 
 import 'sleep_timer.dart';
 import 'stream_stats.dart';
@@ -41,6 +42,20 @@ abstract interface class PlaybackEngine {
   /// Variante preferita nei flussi a più qualità (HLS): massima o minima.
   Future<void> setLowQuality(bool low);
 
+  /// Il flusso è finito (film arrivato in fondo, diretta chiusa dalla
+  /// sorgente).
+  Stream<void> get ended;
+
+  Future<void> setPaused(bool paused);
+
+  /// Memoria per mettere in pausa e riavvolgere la diretta.
+  Future<void> setTimeshift(int megabytes);
+  Future<void> seekBy(Duration delta);
+  Future<void> seekTo(Duration position);
+
+  /// Dove siamo e fin dove si può andare (`null` = non si può spostarsi).
+  Future<Timeline?> timeline();
+
   /// Fotogramma attuale in PNG (`null` se non c'è video).
   Future<Uint8List?> screenshot();
 
@@ -58,6 +73,30 @@ abstract interface class PlaybackEngine {
     required List<String> subtitle,
   });
   Future<void> dispose();
+}
+
+/// Tratto in cui ci si può spostare: tutto il film, o la parte di diretta
+/// ancora in memoria.
+final class Timeline {
+  const Timeline({
+    required this.position,
+    required this.start,
+    required this.end,
+    required this.live,
+  });
+
+  final Duration position;
+  final Duration start;
+  final Duration end;
+  final bool live;
+
+  /// Ritardo rispetto alla diretta.
+  Duration get behind => end - position;
+
+  /// In diretta c'è sempre qualche secondo già in memoria: fin lì si è "in
+  /// diretta".
+  static const edge = Duration(seconds: 12);
+  bool get atLive => live && behind <= edge;
 }
 
 /// Stato del player per l'interfaccia.
@@ -81,9 +120,11 @@ class PlaybackController extends ChangeNotifier {
   }) {
     _subs = [
       engine.errors.listen(_onError),
+      engine.ended.listen((_) => _onEnded()),
       engine.buffering.listen((b) {
         if (_state == PlaybackState.opening && !b) {
           _state = PlaybackState.playing;
+          _playingSince = DateTime.now();
           _failures = 0; // funziona: i tentativi ripartono da capo
           // Se cade più tardi, si riprovano anche le varianti già scartate.
           if (_variant case final v?) {
@@ -98,6 +139,44 @@ class PlaybackController extends ChangeNotifier {
   }
 
   final PlaybackEngine engine;
+
+  /// Indirizzo locale del canale quando l'app lo sta già ricevendo per
+  /// registrarlo: un solo collegamento alla sorgente (`null` = nessuno).
+  String? Function(ChannelNode channel)? relay;
+
+  DateTime? _playingSince;
+  bool _paused = false;
+
+  /// In pausa (la diretta intanto si accumula in memoria).
+  bool get paused => _paused;
+
+  Future<void> setPaused(bool on) async {
+    if (_channel == null || on == _paused) return;
+    _paused = on;
+    notifyListeners();
+    await engine.setPaused(on);
+  }
+
+  /// Si sposta di [delta], senza uscire da ciò che è disponibile.
+  Future<void> seekBy(Duration delta) async {
+    final t = await engine.timeline();
+    if (t == null) return;
+    if (t.live && t.position + delta >= t.end - const Duration(seconds: 2)) {
+      await goLive();
+    } else if (t.position + delta <= t.start) {
+      await engine.seekTo(t.start);
+    } else {
+      await engine.seekBy(delta);
+    }
+  }
+
+  /// Torna in diretta (e toglie la pausa).
+  Future<void> goLive() async {
+    await setPaused(false);
+    final t = await engine.timeline();
+    if (t == null || !t.live || t.atLive) return;
+    await engine.seekTo(t.end - const Duration(seconds: 3));
+  }
 
   /// Risolve i link `plugin://` (sidecar WorldLiveTV); `null` = non
   /// disponibile, e quei canali lo dicono invece di provare ad aprirsi.
@@ -205,6 +284,7 @@ class PlaybackController extends ChangeNotifier {
     _replay = title;
     _state = PlaybackState.opening;
     _openSeq++;
+    _paused = false;
     notifyListeners();
     await engine.open(url, headers: headersOf(v));
     return true;
@@ -247,6 +327,29 @@ class PlaybackController extends ChangeNotifier {
     await _open(variant ?? channel.primary);
   }
 
+  /// Un film che finisce si ferma lì. Una diretta non finisce: se la sorgente
+  /// chiude si riapre subito, o come per un errore se era appena partita.
+  void _onEnded() {
+    final v = _variant, since = _playingSince;
+    if (v == null || _replay != null || _state != PlaybackState.playing) return;
+    if (StreamHub.isFile(v)) return;
+    if (since != null &&
+        DateTime.now().difference(since) > const Duration(seconds: 20)) {
+      unawaited(_open(v));
+    } else {
+      _onError('fine del flusso', reason: 'La sorgente ha chiuso il flusso');
+    }
+  }
+
+  /// Riapre il canale attuale senza cambiare variante (es. per passare da
+  /// [relay] quando comincia una registrazione).
+  Future<void> reopen() async {
+    if (_variant case final v? when _replay == null) {
+      _cancelRetry();
+      await _open(v);
+    }
+  }
+
   /// Riprova subito il canale attuale, dalla variante preferita.
   Future<void> retryNow() async {
     final channel = _channel;
@@ -272,6 +375,7 @@ class PlaybackController extends ChangeNotifier {
     _replay = null;
     _state = PlaybackState.idle;
     _message = null;
+    _paused = false;
     notifyListeners();
   }
 
@@ -308,6 +412,18 @@ class PlaybackController extends ChangeNotifier {
     _variant = v;
     _tried.add(v.key);
     final seq = ++_openSeq;
+    // Aprire un flusso toglie sempre la pausa.
+    _paused = false;
+    // Dopo un problema si va diretti alla sorgente.
+    final local = _tried.length == 1 && _channel != null
+        ? relay?.call(_channel!)
+        : null;
+    if (local != null) {
+      _state = PlaybackState.opening;
+      notifyListeners();
+      await engine.open(local);
+      return;
+    }
     var url = v.entry.streamUrl;
     var headers = headersOf(v);
     if (url.toLowerCase().startsWith('plugin://')) {

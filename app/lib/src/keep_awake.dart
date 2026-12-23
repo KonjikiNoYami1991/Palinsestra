@@ -8,7 +8,7 @@ import 'window.dart';
 
 /// Tiene acceso lo schermo (niente salvaschermo né standby) mentre si
 /// guarda qualcosa: canale in apertura o in riproduzione, oppure il
-/// multiview aperto. Fermo, in errore o senza canale: il sistema torna a
+/// multiview aperto, o mentre si registra. Fermo, in errore o senza canale: il sistema torna a
 /// decidere da solo.
 class KeepAwake {
   KeepAwake(this.window, this.playback) {
@@ -19,6 +19,7 @@ class KeepAwake {
   final WindowControl window;
   final PlaybackController playback;
   bool _multiview = false;
+  bool _recording = false;
   bool _on = false;
   bool _disposed = false;
 
@@ -31,10 +32,17 @@ class KeepAwake {
     _update();
   }
 
+  /// Se il computer dorme la registrazione si interrompe.
+  set recording(bool v) {
+    _recording = v;
+    _update();
+  }
+
   void _update() {
     if (_disposed) return;
     final want =
         _multiview ||
+        _recording ||
         playback.state == PlaybackState.opening ||
         playback.state == PlaybackState.playing;
     if (want == _on) return;

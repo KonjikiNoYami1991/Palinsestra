@@ -32,6 +32,7 @@ class _TracksDialog extends StatefulWidget {
 }
 
 class _TracksDialogState extends State<_TracksDialog> {
+  late String? _video = _selected(TrackKind.video);
   late String? _audio = _selected(TrackKind.audio);
   late String? _subtitle = _selected(TrackKind.subtitle);
 
@@ -42,13 +43,26 @@ class _TracksDialogState extends State<_TracksDialog> {
       widget.tracks.where((t) => t.kind == kind).toList();
 
   Future<void> _choose(TrackKind kind, String? id) async {
-    setState(() => kind == TrackKind.audio ? _audio = id : _subtitle = id);
+    setState(() {
+      switch (kind) {
+        case TrackKind.video:
+          _video = id;
+        case TrackKind.audio:
+          _audio = id;
+        case TrackKind.subtitle:
+          _subtitle = id;
+      }
+    });
     await widget.playback.engine.selectTrack(kind, id);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final video = _of(TrackKind.video)
+      ..sort(
+        (a, b) => (b.bitrate ?? b.height ?? 0) - (a.bitrate ?? a.height ?? 0),
+      );
     final audio = _of(TrackKind.audio);
     final subtitles = _of(TrackKind.subtitle);
     Widget heading(String text) => Padding(
@@ -70,6 +84,19 @@ class _TracksDialogState extends State<_TracksDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (video.length > 1) ...[
+              heading('Qualità'),
+              RadioGroup<String?>(
+                groupValue: _video,
+                onChanged: (id) => _choose(TrackKind.video, id),
+                child: Column(
+                  children: [
+                    for (final (i, v) in video.indexed)
+                      option(TrackKind.video, v.id, v.qualityLabel(i)),
+                  ],
+                ),
+              ),
+            ],
             heading('Audio'),
             if (audio.length < 2)
               Text(

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:file_selector/file_selector.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import '../local_recorder.dart';
 import '../parental.dart';
 import '../reminders.dart';
 import '../settings.dart';
@@ -22,12 +24,13 @@ Future<void> showSettingsDialog(
   ParentalControl? parental,
   LibraryController? library,
   Reminders? reminders,
+  LocalRecorder? recorder,
 }) => showDialog<void>(
   context: context,
   builder: (context) => ListenableBuilder(
     listenable: Listenable.merge([settings, ?reminders]),
     builder: (context, _) =>
-        _SettingsDialog(settings, parental, library, reminders),
+        _SettingsDialog(settings, parental, library, reminders, recorder),
   ),
 );
 
@@ -37,12 +40,14 @@ class _SettingsDialog extends StatelessWidget {
     this.parental,
     this.library,
     this.reminders,
+    this.recorder,
   );
 
   final AppSettings settings;
   final ParentalControl? parental;
   final LibraryController? library;
   final Reminders? reminders;
+  final LocalRecorder? recorder;
 
   static String _when(DateTime t) {
     final l = t.toLocal();
@@ -354,6 +359,30 @@ class _SettingsDialog extends StatelessWidget {
               value: settings.deinterlace,
               onChanged: (on) => settings.deinterlace = on,
             ),
+            const SizedBox(height: 8),
+            DropdownMenu<int>(
+              key: const Key('settings-timeshift'),
+              label: const Text('Memoria per la pausa della diretta'),
+              width: 300,
+              initialSelection: settings.timeshiftMb,
+              onSelected: (v) {
+                if (v != null) settings.timeshiftMb = v;
+              },
+              dropdownMenuEntries: [
+                for (final mb in AppSettings.timeshiftChoices)
+                  DropdownMenuEntry(
+                    value: mb,
+                    // A 8 Mbit/s, un canale HD: 1 MB al secondo.
+                    label:
+                        '${mb < 1024 ? '$mb MB' : '${mb ~/ 1024} GB'} '
+                        '(circa ${mb ~/ 60} min in HD)',
+                  ),
+              ],
+            ),
+            if (recorder case final r?) ...[
+              heading('Registrazioni su questo computer'),
+              _RecordingSettings(settings: settings, recorder: r),
+            ],
             if ((parental, library) case (final p?, final l?)) ...[
               heading('Controllo parentale'),
               Align(
@@ -418,4 +447,103 @@ class _LanguageMenu extends StatelessWidget {
         DropdownMenuEntry(value: code, label: languageName(code)!),
     ],
   );
+}
+
+/// Cartella, spazio da lasciare libero e minuti in più.
+class _RecordingSettings extends StatelessWidget {
+  const _RecordingSettings({required this.settings, required this.recorder});
+
+  final AppSettings settings;
+  final LocalRecorder recorder;
+
+  Widget _menu(
+    Key key,
+    String label,
+    int value,
+    List<int> choices,
+    String Function(int) name,
+    ValueChanged<int> set,
+  ) => DropdownMenu<int>(
+    key: key,
+    label: Text(label),
+    width: 230,
+    initialSelection: value,
+    onSelected: (v) {
+      if (v != null) set(v);
+    },
+    dropdownMenuEntries: [
+      for (final n in {...choices, value}.toList()..sort())
+        DropdownMenuEntry(value: n, label: name(n)),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    String minutes(int n) => n == 0
+        ? 'Niente'
+        : n == 1
+        ? '1 minuto'
+        : '$n minuti';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        SelectableText(
+          settings.recordingsDir ?? recorder.standardDirectory,
+          key: const Key('settings-recordings-dir'),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () async {
+                final dir = await getDirectoryPath(
+                  confirmButtonText: 'Registra qui',
+                );
+                if (dir != null) settings.recordingsDir = dir;
+              },
+              icon: const Icon(Icons.folder_open),
+              label: const Text('Cambia cartella…'),
+            ),
+            if (settings.recordingsDir != null)
+              TextButton(
+                onPressed: () => settings.recordingsDir = null,
+                child: const Text('Torna alla cartella Video'),
+              ),
+          ],
+        ),
+        Wrap(
+          spacing: 16,
+          runSpacing: 12,
+          children: [
+            _menu(
+              const Key('settings-margin-before'),
+              'Comincia prima',
+              settings.marginBefore,
+              const [0, 1, 2, 5, 10],
+              minutes,
+              (v) => settings.marginBefore = v,
+            ),
+            _menu(
+              const Key('settings-margin-after'),
+              'Finisci dopo',
+              settings.marginAfter,
+              const [0, 5, 10, 15, 30, 60],
+              minutes,
+              (v) => settings.marginAfter = v,
+            ),
+            _menu(
+              const Key('settings-min-free'),
+              'Spazio da lasciare libero',
+              settings.minFreeGb,
+              const [1, 5, 10, 20, 50, 100],
+              (n) => '$n GB',
+              (v) => settings.minFreeGb = v,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }

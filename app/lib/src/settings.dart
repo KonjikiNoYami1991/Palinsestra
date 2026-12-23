@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'key_bindings.dart';
 import 'library_controller.dart';
+import 'local_recorder.dart';
 import 'playback.dart';
 import 'sleep_timer.dart';
 import 'tracks.dart';
@@ -43,6 +44,11 @@ class AppSettings extends ChangeNotifier {
     this._bufferSeconds = 1,
     this._lowQuality = false,
     this._multiviewLayout,
+    this._recordingsDir,
+    this._minFreeGb = 5,
+    this._marginBefore = 2,
+    this._marginAfter = 10,
+    this._timeshiftMb = 512,
     List<String?> multiviewChannels = const [],
     this._stillWatchingHours = 0,
     List<String> recentSearches = const [],
@@ -102,6 +108,17 @@ class AppSettings extends ChangeNotifier {
         _ => 1,
       },
       lowQuality: data['lowQuality'] == true,
+      recordingsDir: switch (data['recordingsDir']) {
+        final String v when Directory(v).isAbsolute => v,
+        _ => null,
+      },
+      minFreeGb: _within(data['minFreeGb'], 1, 100000, 5),
+      marginBefore: _within(data['marginBefore'], 0, 60, 2),
+      marginAfter: _within(data['marginAfter'], 0, 180, 10),
+      timeshiftMb: switch (data['timeshiftMb']) {
+        final int v when timeshiftChoices.contains(v) => v,
+        _ => 512,
+      },
       multiviewLayout: switch (data['multiviewLayout']) {
         final String v => v,
         _ => null,
@@ -163,12 +180,20 @@ class AppSettings extends ChangeNotifier {
     );
   }
 
+  static int _within(Object? v, int min, int max, int fallback) =>
+      v is int && v >= min && v <= max ? v : fallback;
+
   /// Preferenze generali: dipendono dal computer, non da chi guarda.
   static const generalKeys = {
     'hardwareDecoding',
     'bufferSeconds',
     'lowQuality',
     'deinterlace',
+    'recordingsDir',
+    'minFreeGb',
+    'marginBefore',
+    'marginAfter',
+    'timeshiftMb',
   };
 
   static const mainUserId = 'main';
@@ -302,6 +327,11 @@ class AppSettings extends ChangeNotifier {
   bool _wheelZaps;
   int _bufferSeconds;
   bool _lowQuality;
+  String? _recordingsDir;
+  int _minFreeGb;
+  int _marginBefore;
+  int _marginAfter;
+  int _timeshiftMb;
   String? _multiviewLayout;
   final List<String?> _multiviewChannels;
   int _stillWatchingHours;
@@ -377,6 +407,26 @@ class AppSettings extends ChangeNotifier {
   set bufferSeconds(int v) =>
       _set(() => _bufferSeconds = v, _bufferSeconds != v);
 
+  /// Cartella delle registrazioni (`null` = Video › Palinsestra).
+  String? get recordingsDir => _recordingsDir;
+  set recordingsDir(String? v) =>
+      _set(() => _recordingsDir = v, _recordingsDir != v);
+
+  /// GB da lasciare sempre liberi.
+  int get minFreeGb => _minFreeGb;
+  set minFreeGb(int v) => _set(() => _minFreeGb = v, _minFreeGb != v);
+
+  /// Minuti in più prima e dopo ogni registrazione.
+  int get marginBefore => _marginBefore;
+  set marginBefore(int v) => _set(() => _marginBefore = v, _marginBefore != v);
+  int get marginAfter => _marginAfter;
+  set marginAfter(int v) => _set(() => _marginAfter = v, _marginAfter != v);
+
+  /// Memoria per pausa e riavvolgimento della diretta, in MB.
+  static const timeshiftChoices = [128, 512, 1024, 2048, 4096];
+  int get timeshiftMb => _timeshiftMb;
+  set timeshiftMb(int v) => _set(() => _timeshiftMb = v, _timeshiftMb != v);
+
   /// Qualità minima nei flussi a più varianti (risparmio di dati).
   bool get lowQuality => _lowQuality;
   set lowQuality(bool v) => _set(() => _lowQuality = v, _lowQuality != v);
@@ -403,8 +453,16 @@ class AppSettings extends ChangeNotifier {
       _infoBarSeconds == 0 ? null : Duration(seconds: _infoBarSeconds);
 
   /// Tasti dell'azione [a] (personalizzati o predefiniti).
-  List<LogicalKeyboardKey> keysOf(AppAction a) =>
-      List.unmodifiable(_keys[a] ?? defaultKeyBindings[a]!);
+  ///
+  /// Un tasto scelto dall'utente vince sui predefiniti delle altre azioni
+  /// (anche di quelle arrivate con una versione successiva).
+  List<LogicalKeyboardKey> keysOf(AppAction a) {
+    if (_keys[a] case final own?) return List.unmodifiable(own);
+    final taken = {for (final keys in _keys.values) ...keys};
+    return List.unmodifiable(
+      defaultKeyBindings[a]!.where((k) => !taken.contains(k)),
+    );
+  }
 
   /// Azione legata al tasto [k], se c'è.
   AppAction? actionOf(LogicalKeyboardKey k) =>
@@ -548,6 +606,11 @@ class AppSettings extends ChangeNotifier {
     'wheelZaps': _wheelZaps,
     'bufferSeconds': _bufferSeconds,
     'lowQuality': _lowQuality,
+    'recordingsDir': ?_recordingsDir,
+    'minFreeGb': _minFreeGb,
+    'marginBefore': _marginBefore,
+    'marginAfter': _marginAfter,
+    'timeshiftMb': _timeshiftMb,
     'multiviewLayout': ?_multiviewLayout,
     if (_multiviewChannels.isNotEmpty) 'multiviewChannels': _multiviewChannels,
     'stillWatchingHours': _stillWatchingHours,
@@ -595,6 +658,8 @@ class AppSettings extends ChangeNotifier {
     if (!hwdec) unawaited(playback.engine.setHardwareDecoding(false));
     playback.infoBarTimeout = _infoBarTimeout;
     playback.idleCheck.after = _stillWatching;
+    var timeshift = _timeshiftMb;
+    unawaited(playback.engine.setTimeshift(timeshift));
     var stream = (_bufferSeconds, _lowQuality);
     if (_bufferSeconds != 1) {
       unawaited(playback.engine.setBuffer(Duration(seconds: _bufferSeconds)));
@@ -635,6 +700,11 @@ class AppSettings extends ChangeNotifier {
     void fromPlayback() {
       final key = playback.channel?.key.value;
       if (key == null || key == playing) return;
+      // Una registrazione non è "l'ultimo canale".
+      if (playback.channel?.primary.source.id ==
+          LocalRecorder.recordingSource) {
+        return;
+      }
       playing = key;
       lastChannel = key;
       // Una ricerca "riuscita" (ha portato a un nuovo canale) si ricorda.
@@ -672,6 +742,10 @@ class AppSettings extends ChangeNotifier {
       }
       playback.infoBarTimeout = _infoBarTimeout;
       playback.idleCheck.after = _stillWatching;
+      if (timeshift != _timeshiftMb) {
+        timeshift = _timeshiftMb;
+        unawaited(playback.engine.setTimeshift(timeshift));
+      }
       if (stream.$1 != _bufferSeconds) {
         unawaited(playback.engine.setBuffer(Duration(seconds: _bufferSeconds)));
       }

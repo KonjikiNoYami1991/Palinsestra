@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:media_kit/media_kit.dart';
@@ -21,26 +23,86 @@ final class MediaKitEngine implements PlaybackEngine {
       player,
       configuration: const VideoControllerConfiguration(hwdec: 'auto-safe'),
     );
+    // media_kit tiene la memoria del flusso su disco, in un file che cresce
+    // finché non si cambia canale: con la TV accesa per ore sono decine di GB.
+    unawaited(_set('cache-on-disk', 'no'));
+    unawaited(_set('demuxer-seekable-cache', 'yes'));
+    // Mai un limite in secondi: con la diretta in pausa deve continuare ad
+    // accumulare (il limite è la memoria, vedi [setTimeshift]).
+    unawaited(_set('cache-secs', '36000'));
+    _log = player.stream.error.listen(_onLog);
+    _buffer = player.stream.buffering.listen(_onBuffering);
   }
 
   final Player player;
   late final VideoController controller;
 
   @override
-  Future<void> open(String url, {Map<String, String> headers = const {}}) =>
-      player.open(Media(url, httpHeaders: headers));
+  Future<void> open(String url, {Map<String, String> headers = const {}}) {
+    _opened++;
+    _reported = false;
+    final media = Media(url, httpHeaders: headers);
+    _uri = media.uri;
+    return player.open(media);
+  }
 
   @override
-  Future<void> stop() => player.stop();
+  Future<void> stop() {
+    _opened++;
+    return player.stop();
+  }
+
+  late final StreamSubscription<String> _log;
+  late final StreamSubscription<bool> _buffer;
+  final _buffering = StreamController<bool>.broadcast();
+  String? _uri;
+  final _errors = StreamController<String>.broadcast();
+  var _opened = 0;
+  var _reported = false;
+
+  /// media_kit annuncia "pronto" già all'apertura, prima di aver ricevuto
+  /// qualcosa: un canale morto sembrerebbe partito. Qui è pronto solo quando
+  /// il flusso nuovo ha davvero cominciato a scorrere.
+  Future<void> _onBuffering(bool on) async {
+    final opened = _opened;
+    if (!on) {
+      while (await _prop('path') != _uri || await _prop('time-pos') == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (opened != _opened || _reported || _buffering.isClosed) return;
+        if (player.state.buffering) return; // arriverà un altro "pronto"
+      }
+    }
+    if (opened == _opened && !_buffering.isClosed) _buffering.add(on);
+  }
+
+  /// media_kit chiama "errore" ogni riga d'errore del registro di mpv, anche
+  /// quelle innocue: un fotogramma rovinato all'inizio di una diretta, il
+  /// computer senza casse. Un errore conta solo se mpv ha smesso di suonare.
+  Future<void> _onLog(String text) async {
+    final opened = _opened;
+    void report() {
+      if (_reported || opened != _opened || _errors.isClosed) return;
+      _reported = true;
+      _errors.add(text);
+    }
+
+    // Il formato video non è supportato: resterebbe solo l'audio.
+    if (text.contains('initialize a video decoder')) return report();
+    for (final wait in const [200, 800, 2000, 4000]) {
+      await Future<void>.delayed(Duration(milliseconds: wait));
+      if (opened != _opened || _errors.isClosed) return;
+      if (await _prop('idle-active') == 'yes') return report();
+    }
+  }
 
   @override
   Future<void> setVolume(double percent) => player.setVolume(percent);
 
   @override
-  Stream<String> get errors => player.stream.error;
+  Stream<String> get errors => _errors.stream;
 
   @override
-  Stream<bool> get buffering => player.stream.buffering;
+  Stream<bool> get buffering => _buffering.stream;
 
   @override
   Future<void> setHardwareDecoding(bool enabled) async {
@@ -62,9 +124,80 @@ final class MediaKitEngine implements PlaybackEngine {
   @override
   Future<void> setBuffer(Duration ahead) async {
     final secs = ahead.inMilliseconds / 1000;
-    await _set('cache', 'yes');
+    // Una diretta non si può leggere in anticipo: per avere un margine si
+    // aspetta di averlo accumulato prima di cominciare.
     await _set('demuxer-readahead-secs', '$secs');
-    await _set('cache-secs', '${secs < 10 ? 10 : secs}');
+    await _set('cache-pause-initial', secs > 1 ? 'yes' : 'no');
+    await _set('cache-pause-wait', '$secs');
+  }
+
+  @override
+  Stream<void> get ended => player.stream.completed.where((done) => done);
+
+  @override
+  Future<void> setPaused(bool paused) =>
+      paused ? player.pause() : player.play();
+
+  @override
+  Future<void> setTimeshift(int megabytes) async {
+    // Metà per ciò che si è già visto, metà per ciò che arriva in pausa.
+    final half = '${megabytes ~/ 2}MiB';
+    await _set('demuxer-max-back-bytes', half);
+    await _set('demuxer-max-bytes', half);
+  }
+
+  Future<void> _command(List<String> args) async {
+    final native = player.platform;
+    if (native is NativePlayer) await native.command(args);
+  }
+
+  @override
+  Future<void> seekBy(Duration delta) =>
+      _command(['seek', '${delta.inMilliseconds / 1000}', 'relative+exact']);
+
+  @override
+  Future<void> seekTo(Duration position) =>
+      _command(['seek', '${position.inMilliseconds / 1000}', 'absolute+exact']);
+
+  static Duration _secs(num s) => Duration(milliseconds: (s * 1000).round());
+
+  @override
+  Future<Timeline?> timeline() async {
+    final position = double.tryParse(await _prop('time-pos') ?? '');
+    if (position == null) return null;
+    // Con una durata vera (file, replay) si va ovunque; in una diretta solo
+    // dentro ciò che è rimasto in memoria.
+    final duration = double.tryParse(await _prop('duration') ?? '') ?? 0;
+    final cache = await _prop('demuxer-cache-state');
+    final state = cache == null ? null : jsonDecode(cache);
+    final ranges = state is Map ? state['seekable-ranges'] : null;
+    double? start, end;
+    if (ranges is List) {
+      for (final r in ranges.whereType<Map<String, Object?>>()) {
+        final (from, to) = (r['start'], r['end']);
+        if (from is num && to is num && position >= from - 1) {
+          if (position <= to + 5) (start, end) = (from + 0.0, to + 0.0);
+        }
+      }
+    }
+    final network = await _prop('demuxer-via-network') == 'yes';
+    final seekable = await _prop('seekable') == 'yes';
+    final partial = await _prop('partially-seekable') == 'yes';
+    if (duration > 0 && seekable && !partial) {
+      return Timeline(
+        position: _secs(position),
+        start: Duration.zero,
+        end: _secs(duration),
+        live: false,
+      );
+    }
+    if (start == null || end == null) return null;
+    return Timeline(
+      position: _secs(position),
+      start: _secs(start),
+      end: _secs(end),
+      live: network || partial,
+    );
   }
 
   // Opzione del demuxer di libavformat per HLS.
@@ -88,7 +221,20 @@ final class MediaKitEngine implements PlaybackEngine {
     final current = player.state.track;
     // `auto` e `no` sono scelte del motore, non tracce del flusso.
     bool real(String id) => id != 'auto' && id != 'no';
+    final video = all.video.where((t) => real(t.id)).toList();
+    // Con "auto" il motore non dice quale sta usando: lo si chiede a mpv.
+    final currentVideo = await _prop('vid');
     return [
+      for (final t in video)
+        MediaTrack(
+          kind: TrackKind.video,
+          id: t.id,
+          title: t.title,
+          codec: t.codec,
+          height: t.h,
+          bitrate: await _hlsBitrate(video.indexOf(t)),
+          selected: t.id == currentVideo,
+        ),
       for (final t in all.audio.where((t) => real(t.id)))
         MediaTrack(
           kind: TrackKind.audio,
@@ -114,6 +260,10 @@ final class MediaKitEngine implements PlaybackEngine {
   Future<void> selectTrack(TrackKind kind, String? id) async {
     final all = player.state.tracks;
     switch (kind) {
+      case TrackKind.video:
+        await player.setVideoTrack(
+          all.video.where((t) => t.id == id).firstOrNull ?? VideoTrack.auto(),
+        );
       case TrackKind.audio:
         await player.setAudioTrack(
           all.audio.where((t) => t.id == id).firstOrNull ?? AudioTrack.auto(),
@@ -137,35 +287,53 @@ final class MediaKitEngine implements PlaybackEngine {
     await native.setProperty('slang', subtitle.join(','));
   }
 
+  Future<String?> _prop(String name) async {
+    final native = player.platform;
+    if (native is! NativePlayer) return null;
+    try {
+      final v = await native.getProperty(name);
+      return v.isEmpty ? null : v;
+    } on Object {
+      return null; // proprietà non disponibile per questo flusso
+    }
+  }
+
+  /// Banda dichiarata della [i]-esima traccia video (varianti HLS).
+  Future<int?> _hlsBitrate(int i) async {
+    final list = jsonDecode(await _prop('track-list') ?? '[]');
+    if (list is! List) return null;
+    final video = [
+      for (final t in list)
+        if (t is Map && t['type'] == 'video' && t['albumart'] != true) t,
+    ];
+    final rate = i < video.length ? video[i]['hls-bitrate'] : null;
+    return rate is num ? rate.round() : null;
+  }
+
   @override
   Future<StreamStats> stats() async {
-    final native = player.platform;
-    Future<String?> prop(String name) async {
-      if (native is! NativePlayer) return null;
-      try {
-        final v = await native.getProperty(name);
-        return v.isEmpty ? null : v;
-      } on Object {
-        return null; // proprietà non disponibile per questo flusso
-      }
-    }
-
     final s = player.state;
     return StreamStats(
       width: s.videoParams.w ?? s.width,
       height: s.videoParams.h ?? s.height,
-      fps: double.tryParse(await prop('estimated-vf-fps') ?? ''),
-      videoCodec: await prop('video-codec'),
-      audioCodec: await prop('audio-codec-name'),
+      fps: double.tryParse(await _prop('estimated-vf-fps') ?? ''),
+      videoCodec: await _prop('video-codec'),
+      audioCodec: await _prop('audio-codec-name'),
       audioChannels: s.audioParams.channelCount,
-      videoBitrate: double.tryParse(await prop('video-bitrate') ?? ''),
+      videoBitrate: double.tryParse(await _prop('video-bitrate') ?? ''),
       audioBitrate:
-          s.audioBitrate ?? double.tryParse(await prop('audio-bitrate') ?? ''),
+          s.audioBitrate ?? double.tryParse(await _prop('audio-bitrate') ?? ''),
       buffer: s.buffer > s.position ? s.buffer - s.position : null,
-      hwdec: await prop('hwdec-current'),
+      hwdec: await _prop('hwdec-current'),
     );
   }
 
   @override
-  Future<void> dispose() => player.dispose();
+  Future<void> dispose() async {
+    await _log.cancel();
+    await _buffer.cancel();
+    await _errors.close();
+    await _buffering.close();
+    await player.dispose();
+  }
 }

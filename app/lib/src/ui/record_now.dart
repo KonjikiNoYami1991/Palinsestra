@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+
+import 'package:epg_core/epg_core.dart';
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:stream_core/stream_core.dart';
+
+import '../local_recorder.dart';
+import 'guide_page.dart' show formatTime;
+import 'rule_dialog.dart';
+
+/// Come per guardare: un canale bloccato chiede il PIN.
+Future<bool> allowedToRecord(LocalRecorder recorder, ChannelNode channel) =>
+    recorder.allowed?.call(channel) ?? Future.value(true);
+
+/// Registra subito [channel], chiedendo fino a quando; se lo sta già
+/// registrando, ferma.
+Future<void> toggleRecording(
+  BuildContext context,
+  LocalRecorder recorder,
+  ChannelNode channel,
+) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  void say(String text) => messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+  if (recorder.recordingOf(channel) case final running?) {
+    await recorder.stop(running);
+    say('Registrazione fermata: "${running.title}"');
+    return;
+  }
+  if (!recorder.canRecord(channel)) {
+    say('"${channel.name}" non si può registrare');
+    return;
+  }
+  if (!await allowedToRecord(recorder, channel)) return;
+  if (!context.mounted) return;
+  final now = recorder.library.nowNext(channel.primary)?.now;
+  final stop = await showDialog<DateTime>(
+    context: context,
+    builder: (_) => _UntilDialog(channel: channel, now: now),
+  );
+  if (stop == null) return;
+  try {
+    if (await recorder.spaceProblem() case final problem?) {
+      say(problem);
+      return;
+    }
+    // Con il titolo della guida solo se si registra quella trasmissione.
+    final r = await recorder.record(
+      channel,
+      stop: stop,
+      title: now != null && now.stop == stop ? AutoRecorder.titleOf(now) : null,
+    );
+    say('Registro "${r.title}" fino alle ${formatTime(r.to)}');
+  } on Object {
+    say('Non riesco a scrivere in ${recorder.directory}');
+  }
+}
+
+class _UntilDialog extends StatelessWidget {
+  const _UntilDialog({required this.channel, required this.now});
+
+  final ChannelNode channel;
+  final EpgProgramme? now;
+
+  static const _lengths = [
+    (30, '30 minuti'),
+    (60, "Un'ora"),
+    (120, '2 ore'),
+    (180, '3 ore'),
+    (360, '6 ore'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final at = DateTime.now();
+    final end = now?.stop;
+    return SimpleDialog(
+      title: Text('Registra ${channel.name}'),
+      children: [
+        if (end != null && end.isAfter(at))
+          SimpleDialogOption(
+            key: const Key('record-programme'),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            onPressed: () => Navigator.pop(context, end),
+            child: Text(
+              'Fino alla fine di "${now!.title}" (${formatTime(end)})',
+            ),
+          ),
+        for (final (minutes, label) in _lengths)
+          SimpleDialogOption(
+            key: Key('record-$minutes'),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            onPressed: () =>
+                Navigator.pop(context, at.add(Duration(minutes: minutes))),
+            child: Text(label),
+          ),
+        SimpleDialogOption(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annulla'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Registrazione di un programma su questo computer, nella sua scheda della
+/// guida.
+class LocalRecordSection extends StatefulWidget {
+  const LocalRecordSection({
+    super.key,
+    required this.recorder,
+    required this.channel,
+    required this.programme,
+    this.clock = DateTime.now,
+  });
+
+  final LocalRecorder recorder;
+  final ChannelNode channel;
+  final EpgProgramme programme;
+  final DateTime Function() clock;
+
+  @override
+  State<LocalRecordSection> createState() => _LocalRecordSectionState();
+}
+
+class _LocalRecordSectionState extends State<LocalRecordSection> {
+  String? _problem;
+  bool _busy = false;
+
+  LocalRecorder get _recorder => widget.recorder;
+
+  Future<void> _toggle(Recording? current) async {
+    if (current == null && !await allowedToRecord(_recorder, widget.channel)) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    try {
+      if (current == null) {
+        final problem = await _recorder.spaceProblem();
+        if (problem == null) {
+          await _recorder.recordProgramme(
+            widget.channel,
+            widget.programme,
+            now: widget.clock(),
+          );
+        }
+        _problem = problem;
+      } else if (current.state == RecordingState.recording) {
+        await _recorder.stop(current);
+      } else {
+        await _recorder.remove(current);
+      }
+    } on Object {
+      _problem = 'Non riesco a scrivere in ${_recorder.directory}';
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  static String _margins(Recording r) {
+    final parts = [
+      if (r.before.inMinutes > 0) '${r.before.inMinutes} min prima',
+      if (r.after.inMinutes > 0) '${r.after.inMinutes} min dopo',
+    ];
+    return parts.isEmpty ? '' : ', più ${parts.join(' e ')}';
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _recorder,
+    builder: (context, _) {
+      final theme = Theme.of(context);
+      final r = _recorder.find(widget.channel, widget.programme);
+      final running = r?.state == RecordingState.recording;
+      final status =
+          _problem ??
+          r?.error ??
+          (r == null
+              ? null
+              : running
+              ? 'Sto registrando${_margins(r)}'
+              : 'In programma${_margins(r)}. Palinsestra deve restare aperta');
+      return Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            OutlinedButton.icon(
+              key: const Key('guide-record-local'),
+              onPressed: _busy ? null : () => _toggle(r),
+              icon: Icon(
+                r == null ? Icons.fiber_manual_record : Icons.stop,
+                color: _busy ? null : theme.colorScheme.error,
+              ),
+              label: Text(
+                r == null
+                    ? 'Registra'
+                    : running
+                    ? 'Ferma la registrazione'
+                    : 'Annulla la registrazione',
+              ),
+            ),
+            OutlinedButton.icon(
+              key: const Key('guide-record-always'),
+              onPressed: () => showRuleDialog(
+                context,
+                _recorder,
+                title: widget.programme.title,
+                channel: widget.channel,
+              ),
+              icon: const Icon(Icons.repeat),
+              label: const Text('Registra sempre…'),
+            ),
+            if (status != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  status,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: _problem != null || r?.error != null
+                        ? theme.colorScheme.error
+                        : null,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}

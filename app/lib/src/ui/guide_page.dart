@@ -9,13 +9,17 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:stream_core/stream_core.dart' show ChannelIndex;
 
 import '../library_controller.dart';
+import '../local_recorder.dart';
 import '../playback.dart';
 import '../reminders.dart';
 import '../server_recorder.dart';
+import 'guide_search_page.dart';
 import 'guides_dialog.dart';
 import 'home_page.dart' show ChannelLogo;
+import 'record_now.dart';
 import 'record_section.dart';
 
 /// Apre la guida a griglia sui canali della vista attuale (gruppo, lista
@@ -26,6 +30,7 @@ Future<void> showGuide(
   required PlaybackController playback,
   Reminders? reminders,
   WidgetBuilder? video,
+  LocalRecorder? recorder,
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
     builder: (_) => GuidePage(
@@ -33,6 +38,7 @@ Future<void> showGuide(
       playback: playback,
       reminders: reminders,
       video: video,
+      recorder: recorder,
     ),
   ),
 );
@@ -50,6 +56,7 @@ class GuidePage extends StatefulWidget {
     required this.playback,
     this.reminders,
     this.video,
+    this.recorder,
     this.clock = DateTime.now,
   });
 
@@ -59,6 +66,9 @@ class GuidePage extends StatefulWidget {
 
   final LibraryController library;
   final PlaybackController playback;
+
+  /// Registrazione su questo computer (senza: solo dai server).
+  final LocalRecorder? recorder;
 
   /// Promemoria dei programmi (senza: niente pulsante "Promemoria").
   final Reminders? reminders;
@@ -166,6 +176,51 @@ class _GuidePageState extends State<GuidePage> {
     return lib.query.isEmpty ? base : '$base · "${lib.query}"';
   }
 
+  /// Cerca in tutta la guida; la scheda del risultato è quella solita.
+  Future<void> _search() async {
+    final watching = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => GuideSearchPage(
+          library: lib,
+          clock: widget.clock,
+          index: () =>
+              widget.recorder?.index ??
+              switch (lib.library) {
+                final l? => ChannelIndex.of(l),
+                null => ChannelIndex.empty,
+              },
+          onProgramme: (f) => _showProgramme(
+            f.channel.node,
+            // Con gli orari del canale (`tvg-shift`).
+            EpgProgramme(
+              channelId: f.programme.channelId,
+              start: f.start,
+              stop: f.stop,
+              titles: f.programme.titles,
+              subTitles: f.programme.subTitles,
+              descriptions: f.programme.descriptions,
+              categories: f.programme.categories,
+              episodeNums: f.programme.episodeNums,
+              icons: f.programme.icons,
+              ratings: f.programme.ratings,
+              extra: f.programme.extra,
+            ),
+          ),
+        ),
+      ),
+    );
+    if (watching == true && mounted) {
+      await Navigator.of(context).maybePop();
+    }
+  }
+
+  /// Dalla griglia: scelto di guardare, la guida si chiude.
+  Future<void> _openProgramme(ChannelNode channel, EpgProgramme p) async {
+    if (await _showProgramme(channel, p) && mounted) {
+      await Navigator.of(context).maybePop();
+    }
+  }
+
   /// Frecce ←/→: con il focus su una cella della griglia si passa al
   /// programma accanto (spostando il tempo se è fuori vista, come col
   /// telecomando); altrimenti si scorre il tempo di mezz'ora.
@@ -192,6 +247,7 @@ class _GuidePageState extends State<GuidePage> {
       const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
           _arrow(TraversalDirection.right, const Duration(minutes: 30)),
       const SingleActivator(LogicalKeyboardKey.home): _goNow,
+      const SingleActivator(LogicalKeyboardKey.keyF, control: true): _search,
       const SingleActivator(LogicalKeyboardKey.escape): () =>
           Navigator.of(context).maybePop(),
       const SingleActivator(LogicalKeyboardKey.keyG): () =>
@@ -220,6 +276,12 @@ class _GuidePageState extends State<GuidePage> {
               tooltip: 'Giorno dopo',
               onPressed: () => _scrollTime(const Duration(days: 1)),
               icon: const Icon(Icons.keyboard_double_arrow_right),
+            ),
+            IconButton(
+              key: const Key('open-guide-search'),
+              tooltip: 'Cerca una trasmissione (Ctrl+F)',
+              onPressed: _search,
+              icon: const Icon(Icons.search),
             ),
             IconButton(
               tooltip: 'Guide TV: aggiungi o togli',
@@ -316,7 +378,7 @@ class _GuidePageState extends State<GuidePage> {
                         nowX: nowX,
                         width: _gridWidth,
                         onChannel: () => _watch(channels[i]),
-                        onProgramme: (p) => _showProgramme(channels[i], p),
+                        onProgramme: (p) => _openProgramme(channels[i], p),
                       ),
                     ),
                   ),
@@ -337,7 +399,8 @@ class _GuidePageState extends State<GuidePage> {
   List<EpgProgramme>? _upcomingOf(ChannelNode c, DateTime now) =>
       _programmesOf(c, now, now.add(const Duration(days: 7)));
 
-  Future<void> _showProgramme(ChannelNode channel, EpgProgramme p) async {
+  /// Scheda di un programma; `true` se si è scelto di guardare.
+  Future<bool> _showProgramme(ChannelNode channel, EpgProgramme p) async {
     final now = widget.clock();
     final stop = p.stop;
     final live = !p.start.isAfter(now) && (stop == null || stop.isAfter(now));
@@ -401,6 +464,14 @@ class _GuidePageState extends State<GuidePage> {
                       allowed: () async =>
                           widget.playback.channel?.key == channel.key ||
                           (await widget.playback.gate?.call(channel) ?? true),
+                    )
+                  else if (widget.recorder case final r?
+                      when recordable && r.canRecord(channel))
+                    LocalRecordSection(
+                      recorder: r,
+                      channel: channel,
+                      programme: p,
+                      clock: widget.clock,
                     ),
                 ],
               ),
@@ -482,21 +553,21 @@ class _GuidePageState extends State<GuidePage> {
         );
       },
     );
-    if (!mounted) return;
+    if (!mounted) return false;
     switch (watch) {
       case _GuideChoice.live:
-        _watch(channel);
+        unawaited(widget.playback.play(channel));
+        return true;
       case _GuideChoice.replay:
-        final ok = await widget.playback.playReplay(
+        return widget.playback.playReplay(
           channel,
           title: p.title,
           start: p.start,
           end: stop!,
           now: now,
         );
-        if (ok && mounted) Navigator.of(context).maybePop();
       case null:
-        break;
+        return false;
     }
   }
 }

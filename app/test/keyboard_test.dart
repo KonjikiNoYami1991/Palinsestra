@@ -78,7 +78,7 @@ void main() {
     await tester.pump();
     expect(engine.opened.last, 'http://flussi.example/due');
 
-    // ⏭ cambia canale; ⏯ ferma e riprende.
+    // ⏭ cambia canale; ⏯ mette in pausa e riprende.
     await tester.sendKeyEvent(
       LogicalKeyboardKey.mediaTrackNext,
       physicalKey: PhysicalKeyboardKey.mediaTrackNext,
@@ -90,12 +90,14 @@ void main() {
       physicalKey: PhysicalKeyboardKey.mediaPlayPause,
     );
     await tester.pump();
-    expect(playback.channel, isNull);
+    expect(engine.paused, isTrue);
+    expect(playback.channel, isNotNull);
     await tester.sendKeyEvent(
       LogicalKeyboardKey.mediaPlayPause,
       physicalKey: PhysicalKeyboardKey.mediaPlayPause,
     );
     await tester.pump();
+    expect(engine.paused, isFalse);
     expect(engine.opened.last, 'http://flussi.example/tre');
 
     // "?" apre l'elenco delle scorciatoie.

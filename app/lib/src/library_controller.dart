@@ -267,6 +267,12 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Nascosto dal filtro di [setVisibilityFilter].
+  bool isHidden(ChannelNode c) {
+    final hide = _hideChannel, lib = _library;
+    return hide != null && lib != null && hide(c, lib);
+  }
+
   Iterable<ChannelNode> _shown(Iterable<ChannelNode> all) {
     final hide = _hideChannel, lib = _library;
     return hide == null || lib == null ? all : all.where((c) => !hide(c, lib));

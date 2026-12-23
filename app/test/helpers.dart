@@ -52,6 +52,33 @@ class FakeEngine implements PlaybackEngine {
     this.headers.add(headers);
   }
 
+  final _ended = StreamController<void>.broadcast(sync: true);
+  void end() => _ended.add(null);
+
+  @override
+  Stream<void> get ended => _ended.stream;
+
+  bool paused = false;
+  int? timeshift;
+  Timeline? line;
+  final seeks = <Duration>[];
+
+  @override
+  Future<void> setPaused(bool on) async => paused = on;
+
+  @override
+  Future<void> setTimeshift(int megabytes) async => timeshift = megabytes;
+
+  @override
+  Future<void> seekBy(Duration delta) async =>
+      seeks.add((line?.position ?? Duration.zero) + delta);
+
+  @override
+  Future<void> seekTo(Duration position) async => seeks.add(position);
+
+  @override
+  Future<Timeline?> timeline() async => line;
+
   @override
   Future<void> stop() async {}
 
@@ -123,6 +150,7 @@ class FakeEngine implements PlaybackEngine {
   @override
   Future<void> dispose() async {
     await _errors.close();
+    await _ended.close();
     await _buffering.close();
   }
 }

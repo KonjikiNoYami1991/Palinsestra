@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 /// Tipo di traccia sceglibile durante la visione.
-enum TrackKind { audio, subtitle }
+enum TrackKind { video, audio, subtitle }
 
 /// Traccia audio o sottotitoli del flusso in riproduzione.
 class MediaTrack {
@@ -12,6 +12,8 @@ class MediaTrack {
     this.title,
     this.language,
     this.codec,
+    this.height,
+    this.bitrate,
     this.selected = false,
   });
 
@@ -24,7 +26,21 @@ class MediaTrack {
   /// Codice ISO 639 (`ita`, `en`, …) quando il flusso lo dichiara.
   final String? language;
   final String? codec;
+
+  /// Solo per il video: qualità dichiarata dal flusso.
+  final int? height;
+  final int? bitrate;
   final bool selected;
+
+  /// Nome di una qualità video: "1080p · 6,0 Mbit/s".
+  String qualityLabel(int index) {
+    final parts = [
+      if (height case final h? when h > 0) '${h}p',
+      if (bitrate case final b? when b > 0)
+        '${(b / 1e6).toStringAsFixed(1).replaceAll('.', ',')} Mbit/s',
+    ];
+    return parts.isEmpty ? 'Qualità ${index + 1}' : parts.join(' · ');
+  }
 
   /// Nome da mostrare: lingua per esteso, titolo e codec quando ci sono.
   String label(int index) {

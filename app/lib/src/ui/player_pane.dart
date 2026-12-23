@@ -9,12 +9,15 @@ import 'package:library_core/library_core.dart' show ChannelNode, channelNumber;
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import '../local_recorder.dart';
 import '../playback.dart';
 import '../sleep_timer.dart';
 import '../stream_stats.dart';
 import 'home_page.dart' show ChannelLogo;
+import 'record_now.dart';
 import 'screenshot.dart';
 import 'tracks_dialog.dart';
+import 'transport_bar.dart';
 
 /// Video con barra informazioni (canale, variante, programma in onda e
 /// successivo). Doppio clic = solo video.
@@ -30,7 +33,11 @@ class PlayerPane extends StatefulWidget {
     this.onToggleMini,
     this.onZap,
     this.wheelZaps = false,
+    this.recorder,
   });
+
+  /// Registrazione su questo computer (senza: niente pulsante).
+  final LocalRecorder? recorder;
 
   /// Canale successivo (+1) o precedente (−1).
   final ValueChanged<int>? onZap;
@@ -192,7 +199,12 @@ class _PlayerPaneState extends State<PlayerPane> {
                     onEnter: (_) => setState(() => _hovering = true),
                     onExit: (_) => setState(() => _hovering = false),
                     child: _overlay(
-                      _InfoBar(library: widget.library, playback: p),
+                      _InfoBar(
+                        library: widget.library,
+                        playback: p,
+                        recorder: widget.recorder,
+                        visible: visible,
+                      ),
                     ),
                   ),
                 ),
@@ -271,7 +283,15 @@ class _PlayerPaneState extends State<PlayerPane> {
 }
 
 class _InfoBar extends StatelessWidget {
-  const _InfoBar({required this.library, required this.playback});
+  const _InfoBar({
+    required this.library,
+    required this.playback,
+    required this.recorder,
+    required this.visible,
+  });
+
+  final LocalRecorder? recorder;
+  final bool visible;
 
   final LibraryController library;
   final PlaybackController playback;
@@ -415,6 +435,18 @@ class _InfoBar extends StatelessWidget {
               ),
             if (epg?.now case final now?) _Programme(now, current: true),
             if (epg?.next case final next?) _Programme(next, current: false),
+            if (playback.state == PlaybackState.playing)
+              TransportBar(
+                playback: playback,
+                visible: visible,
+                trailing: switch (recorder) {
+                  final r? when r.canRecord(channel) => _RecordButton(
+                    recorder: r,
+                    channel: channel,
+                  ),
+                  _ => null,
+                },
+              ),
             if (message != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -444,6 +476,32 @@ class _InfoBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Registra il canale in visione, o ferma la registrazione.
+class _RecordButton extends StatelessWidget {
+  const _RecordButton({required this.recorder, required this.channel});
+
+  final LocalRecorder recorder;
+  final ChannelNode channel;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: recorder,
+    builder: (context, _) {
+      final on = recorder.recordingOf(channel) != null;
+      return TextButton.icon(
+        key: const Key('player-record'),
+        style: TextButton.styleFrom(foregroundColor: Colors.white),
+        onPressed: () => toggleRecording(context, recorder, channel),
+        icon: Icon(
+          on ? Icons.stop : Icons.fiber_manual_record,
+          color: Colors.redAccent,
+        ),
+        label: Text(on ? 'Ferma la registrazione' : 'Registra'),
+      );
+    },
+  );
 }
 
 class _Programme extends StatelessWidget {
