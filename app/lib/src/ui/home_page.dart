@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/gestures.dart'
     show GestureBinding, PointerDeviceKind, kSecondaryMouseButton;
@@ -108,6 +109,9 @@ class _HomePageState extends State<HomePage> {
     player.gate = _allowed;
     _unbind = widget.settings.bind(lib, player);
     _awake = KeepAwake(widget.window, player);
+    widget.window.onMiniPlayer((on) {
+      if (mounted && on != _mini) setState(() => _mini = on);
+    });
     if (recorder case final r?) {
       r.allowed = _mayRecord;
       r.confirmExit = _confirmExit;
@@ -366,7 +370,8 @@ class _HomePageState extends State<HomePage> {
   void _setMini(bool on) {
     if (on == _mini) return;
     if (on) _setFullscreen(false);
-    setState(() => _mini = on);
+    // Su Android lo apre il sistema, che poi avvisa (o rifiuta).
+    if (!Platform.isAndroid) setState(() => _mini = on);
     widget.window.setMiniPlayer(on);
   }
 
@@ -628,8 +633,11 @@ class _HomePageState extends State<HomePage> {
                 fullscreen: _fullscreen,
                 onToggleFullscreen: _toggleFullscreen,
                 mini: _mini,
-                // Telefoni e TV: niente finestre.
-                onToggleMini: AppFolders.mobile ? null : _toggleMini,
+                // Su iPhone e iPad serve il lettore di sistema: non c'è.
+                onToggleMini: Platform.isIOS ? null : _toggleMini,
+                window: widget.window,
+                gestures: widget.settings.touchGestures,
+                touchLock: AppFolders.mobile,
                 onZap: _zap,
                 wheelZaps: widget.settings.wheelZaps,
                 onDetach: widget.windows == null ? null : _detach,

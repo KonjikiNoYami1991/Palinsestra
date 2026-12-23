@@ -4,7 +4,7 @@
 import Flutter
 import UIKit
 
-/// Stesso canale dei runner desktop: schermo acceso e cartelle dell'app.
+/// Stesso canale dei runner desktop: schermo acceso, luminosità e cartelle dell'app.
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   override func application(
@@ -24,6 +24,11 @@ import UIKit
       switch call.method {
       case "setKeepAwake":
         UIApplication.shared.isIdleTimerDisabled = (call.arguments as? Bool) ?? false
+        result(true)
+      case "getBrightness":
+        result(Double(UIScreen.main.brightness))
+      case "setBrightness":
+        UIScreen.main.brightness = CGFloat((call.arguments as? Double) ?? 0.5)
         result(true)
       case "folders":
         let files = FileManager.default

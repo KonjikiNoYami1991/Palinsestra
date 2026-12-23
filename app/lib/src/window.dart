@@ -16,6 +16,14 @@ abstract interface class WindowControl {
 
   /// Niente salvaschermo né standby finché è `true`.
   Future<void> setKeepAwake(bool on);
+
+  /// Avvisa quando è il sistema ad aprire o chiudere il mini lettore
+  /// (picture-in-picture di Android).
+  void onMiniPlayer(void Function(bool on)? listener);
+
+  /// Luminosità dello schermo, da 0 a 1; `null` dove non si può regolare.
+  Future<double?> brightness();
+  Future<void> setBrightness(double value);
 }
 
 /// Finestra vera: usa lo schermo intero nativo già incluso in
@@ -49,6 +57,38 @@ final class NativeWindow implements WindowControl {
       // Piattaforma senza il canale: decide il sistema.
     }
   }
+
+  @override
+  void onMiniPlayer(void Function(bool on)? listener) =>
+      _channel.setMethodCallHandler(
+        listener == null
+            ? null
+            : (call) async {
+                if (call.method == 'miniPlayer') {
+                  listener(call.arguments == true);
+                }
+              },
+      );
+
+  @override
+  Future<double?> brightness() async {
+    try {
+      return await _channel.invokeMethod<double>('getBrightness');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setBrightness(double value) async {
+    try {
+      await _channel.invokeMethod<bool>('setBrightness', value);
+    } on MissingPluginException {
+      // Come sopra: resta la luminosità del sistema.
+    }
+  }
 }
 
 /// Nessuna finestra da controllare (test, anteprime).
@@ -63,4 +103,13 @@ final class NoWindow implements WindowControl {
 
   @override
   Future<void> setKeepAwake(bool on) async {}
+
+  @override
+  void onMiniPlayer(void Function(bool on)? listener) {}
+
+  @override
+  Future<double?> brightness() async => null;
+
+  @override
+  Future<void> setBrightness(double value) async {}
 }

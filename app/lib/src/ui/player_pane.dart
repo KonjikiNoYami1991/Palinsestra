@@ -13,9 +13,11 @@ import '../local_recorder.dart';
 import '../playback.dart';
 import '../sleep_timer.dart';
 import '../stream_stats.dart';
+import '../window.dart';
 import 'home_page.dart' show ChannelLogo;
 import 'record_now.dart';
 import 'screenshot.dart';
+import 'touch_gestures.dart';
 import 'tracks_dialog.dart';
 import 'transport_bar.dart';
 
@@ -33,6 +35,9 @@ class PlayerPane extends StatefulWidget {
     this.onToggleMini,
     this.onDetach,
     this.onZap,
+    this.window,
+    this.gestures = true,
+    this.touchLock = false,
     this.wheelZaps = false,
     this.recorder,
   });
@@ -42,6 +47,15 @@ class PlayerPane extends StatefulWidget {
 
   /// Canale successivo (+1) o precedente (−1).
   final ValueChanged<int>? onZap;
+
+  /// Per la luminosità dello schermo (telefoni e tablet).
+  final WindowControl? window;
+
+  /// Gesti col dito sul video.
+  final bool gestures;
+
+  /// Pulsante che blocca i tocchi a schermo intero.
+  final bool touchLock;
 
   /// Rotella sul video: zapping invece del volume.
   final bool wheelZaps;
@@ -72,6 +86,7 @@ class _PlayerPaneState extends State<PlayerPane> {
   bool _hovering = false;
   Timer? _hide;
   String? _channelKey;
+  bool _locked = false;
 
   @override
   void initState() {
@@ -96,6 +111,13 @@ class _PlayerPaneState extends State<PlayerPane> {
     widget.playback.infoRequests.removeListener(_poke);
     widget.playback.idleCheck.removeListener(_onIdle);
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(PlayerPane old) {
+    super.didUpdateWidget(old);
+    // Col tasto Indietro si esce sempre: niente schermo bloccato in finestra.
+    if (!widget.fullscreen) _locked = false;
   }
 
   void _onPlayback() {
@@ -140,11 +162,14 @@ class _PlayerPaneState extends State<PlayerPane> {
       widget.playback.state != PlaybackState.playing ||
       (MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
 
-  Widget _overlay(Widget child) => AnimatedOpacity(
-    opacity: _overlayVisible ? 1 : 0,
-    duration: const Duration(milliseconds: 200),
-    child: IgnorePointer(ignoring: !_overlayVisible, child: child),
-  );
+  Widget _overlay(Widget child, {bool unlock = false}) {
+    final shown = _overlayVisible && _locked == unlock;
+    return AnimatedOpacity(
+      opacity: shown ? 1 : 0,
+      duration: const Duration(milliseconds: 200),
+      child: IgnorePointer(ignoring: !shown, child: child),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -177,11 +202,13 @@ class _PlayerPaneState extends State<PlayerPane> {
                 label: p.channel == null
                     ? null
                     : 'Video: tocca per mostrare o nascondere i controlli',
-                child: GestureDetector(
+                child: TouchGestures(
+                  playback: p,
+                  enabled: widget.gestures && !_locked,
+                  window: widget.window,
                   onTap: _toggleOverlay,
-                  // Tasto centrale del mouse: muto.
-                  onTertiaryTapUp: (_) => widget.playback.toggleMute(),
-                  onDoubleTap: widget.onToggleFullscreen,
+                  onDoubleTap: _locked ? _poke : widget.onToggleFullscreen,
+                  onZap: widget.onZap,
                   child: p.channel == null
                       ? const Center(
                           child: Text(
@@ -236,6 +263,24 @@ class _PlayerPaneState extends State<PlayerPane> {
                           ),
                           onPressed: () => takeScreenshot(context, p),
                           icon: const Icon(Icons.photo_camera_outlined),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      if (widget.touchLock &&
+                          widget.fullscreen &&
+                          p.channel != null) ...[
+                        IconButton(
+                          key: const Key('player-lock'),
+                          tooltip: 'Blocca i tocchi',
+                          color: Colors.white,
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.black54,
+                          ),
+                          onPressed: () {
+                            setState(() => _locked = true);
+                            _poke();
+                          },
+                          icon: const Icon(Icons.lock_open),
                         ),
                         const SizedBox(width: 4),
                       ],
@@ -294,6 +339,23 @@ class _PlayerPaneState extends State<PlayerPane> {
                   ),
                 ),
               ),
+              if (_locked)
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: _overlay(
+                    unlock: true,
+                    FilledButton.icon(
+                      key: const Key('player-unlock'),
+                      onPressed: () {
+                        setState(() => _locked = false);
+                        _poke();
+                      },
+                      icon: const Icon(Icons.lock),
+                      label: const Text('Sblocca i tocchi'),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

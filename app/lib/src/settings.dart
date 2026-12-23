@@ -41,6 +41,7 @@ class AppSettings extends ChangeNotifier {
     this._deinterlace = false,
     this._infoBarSeconds = 5,
     this._wheelZaps = false,
+    this._touchGestures = true,
     this._bufferSeconds = 1,
     this._lowQuality = false,
     this._multiviewLayout,
@@ -103,6 +104,7 @@ class AppSettings extends ChangeNotifier {
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
       wheelZaps: data['wheelZaps'] == true,
+      touchGestures: data['touchGestures'] != false,
       bufferSeconds: switch (data['bufferSeconds']) {
         final int v when bufferChoices.contains(v) => v,
         _ => 1,
@@ -291,6 +293,7 @@ class AppSettings extends ChangeNotifier {
     _subtitleLanguage = p._subtitleLanguage;
     _infoBarSeconds = p._infoBarSeconds;
     _wheelZaps = p._wheelZaps;
+    _touchGestures = p._touchGestures;
     _multiviewLayout = p._multiviewLayout;
     _multiviewChannels
       ..clear()
@@ -325,6 +328,7 @@ class AppSettings extends ChangeNotifier {
   int _infoBarSeconds;
   int _reminderLeadMinutes;
   bool _wheelZaps;
+  bool _touchGestures;
   int _bufferSeconds;
   bool _lowQuality;
   String? _recordingsDir;
@@ -434,6 +438,11 @@ class AppSettings extends ChangeNotifier {
   /// Rotella del mouse sul video: cambia canale invece del volume.
   bool get wheelZaps => _wheelZaps;
   set wheelZaps(bool v) => _set(() => _wheelZaps = v, _wheelZaps != v);
+
+  /// Gesti col dito sul video: volume, luminosità, canali, tempo.
+  bool get touchGestures => _touchGestures;
+  set touchGestures(bool v) =>
+      _set(() => _touchGestures = v, _touchGestures != v);
 
   /// Durate proposte per la barra informazioni (0 = sempre visibile).
   static const infoBarChoices = [3, 5, 10, 0];
@@ -604,6 +613,7 @@ class AppSettings extends ChangeNotifier {
     'infoBarSeconds': _infoBarSeconds,
     'reminderLeadMinutes': _reminderLeadMinutes,
     'wheelZaps': _wheelZaps,
+    'touchGestures': _touchGestures,
     'bufferSeconds': _bufferSeconds,
     'lowQuality': _lowQuality,
     'recordingsDir': ?_recordingsDir,

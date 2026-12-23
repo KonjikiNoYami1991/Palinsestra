@@ -172,6 +172,17 @@ class _SettingsDialog extends StatelessWidget {
               onChanged: (on) => settings.wheelZaps = on,
             ),
             SwitchListTile(
+              key: const Key('settings-touch-gestures'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Gesti col dito sul video'),
+              subtitle: const Text(
+                'Su e giù: volume a destra, luminosità a sinistra. Di lato: '
+                'avanti e indietro. Due dita: cambia canale. Pizzico: riempi',
+              ),
+              value: settings.touchGestures,
+              onChanged: (on) => settings.touchGestures = on,
+            ),
+            SwitchListTile(
               key: const Key('settings-normalize'),
               contentPadding: EdgeInsets.zero,
               title: const Text('Volume livellato'),
