@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Package fake è un server WireGuard finto per le prove: dietro il tunnel ci
+// sono un DNS e un sito che da fuori non esistono. Se una prova li raggiunge,
+// il traffico è passato davvero dal tunnel.
+package fake
+
+import (
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"fmt"
+	"net"
+	"net/netip"
+	"strings"
+	"sync/atomic"
+
+	"golang.org/x/net/dns/dnsmessage"
+	"golang.zx2c4.com/wireguard/conn"
+	"golang.zx2c4.com/wireguard/device"
+	"golang.zx2c4.com/wireguard/tun/netstack"
+)
+
+const (
+	// Host è il nome del sito, noto solo al DNS nel tunnel.
+	Host = "canale.prova.test"
+	// Outside è un nome che porta fuori da AllowedIPs ristretti.
+	Outside = "altrove.prova.test"
+	site    = "203.0.113.10"
+	gateway = "10.9.0.1"
+	client  = "10.9.0.2"
+)
+
+// Server è il capo remoto del tunnel.
+type Server struct {
+	Net     *netstack.Net
+	Queries atomic.Int64 // domande arrivate al DNS
+	dev     *device.Device
+	port    int
+	public  string
+	secret  string
+}
+
+func pair() (secret, public []byte) {
+	k, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	return k.Bytes(), k.PublicKey().Bytes()
+}
+
+// Start apre il server su una porta UDP locale libera.
+func Start() (*Server, error) {
+	own, ownPublic := pair()
+	peer, peerPublic := pair()
+	tun, stack, err := netstack.CreateNetTUN(
+		[]netip.Addr{netip.MustParseAddr(gateway), netip.MustParseAddr(site)}, nil, 1420)
+	if err != nil {
+		return nil, err
+	}
+	// Porta scelta qui: senza IPv6 wireguard-go non dice quale ha preso.
+	free, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		return nil, err
+	}
+	port := free.LocalAddr().(*net.UDPAddr).Port
+	free.Close()
+	dev := device.NewDevice(tun, conn.NewDefaultBind(), device.NewLogger(device.LogLevelSilent, ""))
+	err = dev.IpcSet(fmt.Sprintf("private_key=%s\nlisten_port=%d\npublic_key=%s\nallowed_ip=%s/32\n",
+		hex.EncodeToString(own), port, hex.EncodeToString(peerPublic), client))
+	if err == nil {
+		err = dev.Up()
+	}
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{
+		Net: stack, dev: dev, port: port,
+		public: base64.StdEncoding.EncodeToString(ownPublic),
+		secret: base64.StdEncoding.EncodeToString(peer),
+	}
+	dns, err := stack.ListenUDPAddrPort(netip.MustParseAddrPort(gateway + ":53"))
+	if err != nil {
+		return nil, err
+	}
+	go s.answer(dns)
+	return s, nil
+}
+
+// Config è il file .conf per collegarsi, con le reti indicate.
+func (s *Server) Config(allowed string) string {
+	return fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s/32\nDNS = %s\n\n"+
+		"[Peer]\nPublicKey = %s\nEndpoint = 127.0.0.1:%d\nAllowedIPs = %s\n",
+		s.secret, client, gateway, s.public, s.port, allowed)
+}
+
+// Listen apre una porta TCP del sito, dentro il tunnel.
+func (s *Server) Listen(port uint16) (net.Listener, error) {
+	return s.Net.ListenTCPAddrPort(netip.AddrPortFrom(netip.MustParseAddr(site), port))
+}
+
+func (s *Server) Close() { s.dev.Close() }
+
+func (s *Server) answer(c net.PacketConn) {
+	buf := make([]byte, 1500)
+	for {
+		n, from, err := c.ReadFrom(buf)
+		if err != nil {
+			return
+		}
+		var q dnsmessage.Message
+		if q.Unpack(buf[:n]) != nil || len(q.Questions) == 0 {
+			continue
+		}
+		s.Queries.Add(1)
+		q.Response, q.Additionals = true, nil
+		name := strings.TrimSuffix(q.Questions[0].Name.String(), ".")
+		address, known := map[string]string{Host: site, Outside: "198.51.100.5"}[name]
+		if !known {
+			q.RCode = dnsmessage.RCodeNameError
+		} else if q.Questions[0].Type == dnsmessage.TypeA {
+			q.Answers = []dnsmessage.Resource{{
+				Header: dnsmessage.ResourceHeader{
+					Name: q.Questions[0].Name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET, TTL: 60,
+				},
+				Body: &dnsmessage.AResource{A: netip.MustParseAddr(address).As4()},
+			}}
+		}
+		if out, err := q.Pack(); err == nil {
+			_, _ = c.WriteTo(out, from)
+		}
+	}
+}

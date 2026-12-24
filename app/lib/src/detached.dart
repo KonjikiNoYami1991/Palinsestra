@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'library_controller.dart';
 import 'parental.dart';
@@ -27,7 +28,15 @@ class DetachedWindows extends ChangeNotifier {
     this.parental,
     this.resolver,
     this.start = _startProcess,
-  });
+  }) {
+    _tunnel = NetworkOptions.tunnelChanges.listen((t) {
+      for (final s in _open) {
+        _send(s, {'tunnel': t?.toJson()});
+      }
+    });
+  }
+
+  late final StreamSubscription<NetworkTunnel?> _tunnel;
 
   /// Variabile con cui la finestra sa dove collegarsi (`porta:chiave`).
   static const variable = 'PALINSESTRA_FINESTRA';
@@ -148,6 +157,8 @@ class DetachedWindows extends ChangeNotifier {
     return {
       'channel': first.key.value,
       'settings': settings.shared(),
+      // La VPN la tiene la finestra principale: qui arriva il suo proxy.
+      'tunnel': NetworkOptions.tunnel?.toJson(),
       'channels': [
         for (final c in lib?.allChannels ?? const <ChannelNode>[])
           // I canali bloccati non escono dalla finestra col controllo
@@ -173,6 +184,7 @@ class DetachedWindows extends ChangeNotifier {
       s.destroy();
     }
     _open.clear();
+    await _tunnel.cancel();
     await _server?.close();
   }
 }
@@ -309,6 +321,9 @@ class DetachedLink implements PluginResolver {
 
     messagesOf(socket).listen(
       (m) {
+        if (m.containsKey('tunnel')) {
+          NetworkOptions.tunnel = NetworkTunnel.fromJson(m['tunnel']);
+        }
         if (!hello.isCompleted) return hello.complete(m);
         link._answers.remove(m['id'])?.complete(m);
       },

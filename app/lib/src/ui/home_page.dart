@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/storage_core.dart' show NetworkOptions;
 
 import '../app_tools.dart';
 import '../detached.dart';
@@ -26,6 +27,7 @@ import '../settings.dart';
 import 'about.dart';
 import 'guide_page.dart';
 import '../keep_awake.dart';
+import '../vpn.dart';
 import '../window.dart';
 import 'player_pane.dart';
 import 'playlist_manager.dart';
@@ -39,6 +41,7 @@ import 'screenshot.dart';
 import 'sources_dialog.dart';
 import 'tracks_dialog.dart';
 import 'user_menu.dart';
+import 'vpn_section.dart';
 
 /// Pagina principale (desktop): gruppi · canali · player.
 ///
@@ -1293,6 +1296,7 @@ class _ChannelPanel extends StatelessWidget {
     final problem = library.credentialProblem;
     return Column(
       children: [
+        if (tools?.vpn case final vpn?) _VpnNotice(vpn: vpn),
         if (problem != null)
           Container(
             width: double.infinity,
@@ -1364,6 +1368,15 @@ class _ChannelPanel extends StatelessWidget {
                         )
                       : const Icon(Icons.refresh),
                 ),
+                if (tools?.vpn case final vpn?)
+                  _VpnButton(
+                    vpn: vpn,
+                    onOpen: () => _guarded(
+                      context,
+                      'La VPN è protetta dal PIN.',
+                      () => showVpnDialog(context, vpn),
+                    ),
+                  ),
                 IconButton(
                   tooltip: 'Impostazioni',
                   onPressed: () => _guarded(
@@ -2076,6 +2089,64 @@ class _NameDialogState extends State<_NameDialog> {
   );
 }
 
+/// Scudo con lo stato della VPN; non c'è finché non se ne importa una.
+class _VpnButton extends StatelessWidget {
+  const _VpnButton({required this.vpn, required this.onOpen});
+
+  final VpnController vpn;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: vpn,
+    builder: (context, _) => vpn.profiles.isEmpty && !vpn.enabled
+        ? const SizedBox.shrink()
+        : IconButton(
+            key: const Key('open-vpn'),
+            tooltip: 'VPN: ${vpnStatusText(vpn)}',
+            onPressed: onOpen,
+            color: switch (vpn.state) {
+              VpnState.up => Theme.of(context).colorScheme.primary,
+              VpnState.down ||
+              VpnState.failed => Theme.of(context).colorScheme.error,
+              _ => null,
+            },
+            icon: Icon(vpnIcon(vpn.state)),
+          ),
+  );
+}
+
+/// Avviso sopra i canali quando la VPN è accesa ma non funziona.
+class _VpnNotice extends StatelessWidget {
+  const _VpnNotice({required this.vpn});
+
+  final VpnController vpn;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: vpn,
+    builder: (context, _) {
+      if (vpn.state != VpnState.down && vpn.state != VpnState.failed) {
+        return const SizedBox.shrink();
+      }
+      final colors = Theme.of(context).colorScheme;
+      return Container(
+        width: double.infinity,
+        color: colors.errorContainer,
+        padding: const EdgeInsets.all(8),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            vpnStatusText(vpn),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.onErrorContainer),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// Logo del canale (`tvg-logo`) o, se manca o non si carica, le iniziali.
 class ChannelLogo extends StatelessWidget {
   const ChannelLogo({super.key, required this.url, required this.name});
@@ -2094,6 +2165,11 @@ class ChannelLogo extends StatelessWidget {
     final fallback = CircleAvatar(child: Text(initials));
     final u = url;
     if (u == null || !u.startsWith('http')) return fallback;
+    // Senza la nostra memoria dei loghi li scaricherebbe Flutter, che non sa
+    // nulla della VPN.
+    if (LogoCache.instance == null && NetworkOptions.tunnel != null) {
+      return fallback;
+    }
     return SizedBox.square(
       dimension: 40,
       child: Image(

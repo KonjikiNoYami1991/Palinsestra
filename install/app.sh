@@ -14,6 +14,7 @@
 set -euo pipefail
 
 FLUTTER_VERSION=3.50.3
+GO_VERSION=1.27.5
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OS="$(uname -s)"
 ARCH="$(uname -m)"
@@ -84,6 +85,9 @@ if [ "$REMOVE" = 1 ]; then
     data="$HOME/Library/Application Support/Palinsestra"
   fi
   [ -d "$TOOLS/flutter-$FLUTTER_VERSION" ] && run rm -rf "$TOOLS/flutter-$FLUTTER_VERSION"
+  for d in "go-$GO_VERSION" go-moduli go-cache; do
+    [ -d "$TOOLS/$d" ] && run rm -rf "${TOOLS:?}/$d"
+  done
   [ -d "$TOOLS" ] && { rmdir "$TOOLS" 2>/dev/null || true; }
   say "✓ Fatto. Playlist, preferiti e impostazioni sono rimasti in:"
   echo "  $data"
@@ -138,7 +142,7 @@ else
 fi
 
 # ----------------------------------------------------------------- Flutter
-say "2/4 · Flutter $FLUTTER_VERSION"
+say "2/4 · Flutter $FLUTTER_VERSION e Go $GO_VERSION"
 if command -v flutter >/dev/null 2>&1 &&
   flutter --version 2>/dev/null | grep -q "^Flutter $FLUTTER_VERSION "; then
   FLUTTER="$(command -v flutter)"
@@ -187,6 +191,50 @@ else
 fi
 FLUTTER_BIN="$(dirname "$FLUTTER")"
 
+# Go compila il componente della VPN. Archivio ufficiale (quello che Go stesso
+# scarica per aggiornarsi), con lo sha256 verificato su sum.golang.org. Se
+# qualcosa va storto manca solo la VPN: l'installazione continua.
+case "$PLATFORM-$ARCH" in
+  linux-x86_64) goarch=linux-amd64 gohash=4759eb3a2fe575e774414e1d470f4ba6306dabcd41721064d788ef09836a1476 ;;
+  linux-aarch64) goarch=linux-arm64 gohash=925e6c32e83fc4081e5728484cfb43feefb530e39d38ee355a9753dba7d0993e ;;
+  macos-arm64) goarch=darwin-arm64 gohash=1d2284c0d7ad8581c9013f112bbcf7d5d920bb1eaaf81c504acc11f0b9d536a0 ;;
+  *) goarch=darwin-amd64 gohash=a81f9857a8c0b7894dea9881dadd966e6e30289f90d607138d4e6fe35d92eb8b ;;
+esac
+GO_DIR="$TOOLS/go-$GO_VERSION"
+get_go() {
+  local tmp="$TOOLS/scaricamento-go" name="v0.0.1-go$GO_VERSION.$goarch"
+  run rm -rf "$tmp" && run mkdir -p "$tmp" &&
+    run curl -fL --retry 3 --progress-bar -o "$tmp/go.zip" \
+      "https://proxy.golang.org/golang.org/toolchain/@v/$name.zip" || return 1
+  if [ "$DRY" = 0 ] && [ "$(sha256 "$tmp/go.zip")" != "$gohash" ]; then
+    echo "  Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato."
+    rm -rf "$tmp"
+    return 1
+  fi
+  run unzip -q "$tmp/go.zip" -d "$tmp" || return 1
+  # Questo archivio non conserva i permessi di esecuzione.
+  run chmod -R u+x "$tmp/golang.org/toolchain@$name/bin" "$tmp/golang.org/toolchain@$name/pkg/tool" || return 1
+  run mv "$tmp/golang.org/toolchain@$name" "$GO_DIR" && run rm -rf "$tmp"
+}
+if [ -x "$GO_DIR/bin/go" ]; then
+  echo "  ✓ Go già scaricato in $TOOLS"
+elif ask "  Per la VPN integrata serve Go (circa 80 MB, usato solo per compilare). Lo scarico?"; then
+  get_go || echo "  ! Go non scaricato: la VPN integrata non ci sarà, tutto il resto sì."
+fi
+# build_vpn FILE: compila il componente della VPN.
+build_vpn() {
+  if [ "$DRY" = 0 ] && [ ! -x "$GO_DIR/bin/go" ]; then
+    echo "  ! Senza Go niente VPN integrata; tutto il resto sì."
+    return 0
+  fi
+  echo "  Componente della VPN: $1"
+  [ "$DRY" = 0 ] || return 0
+  (cd "$ROOT/vpn" && env GOROOT="$GO_DIR" GOTOOLCHAIN=local GOWORK=off CGO_ENABLED=0 \
+    GOFLAGS="-mod=readonly -modcacherw" GOMODCACHE="$TOOLS/go-moduli" GOCACHE="$TOOLS/go-cache" \
+    "$GO_DIR/bin/go" build -trimpath -ldflags '-s -w' -o "$1" .) ||
+    echo "  ! Non riuscito: la VPN integrata non ci sarà, tutto il resto sì."
+}
+
 # ------------------------------------------------------------- compilazione
 say "3/4 · Compilo l'app (la prima volta possono volerci diversi minuti)"
 if [ "$PLATFORM" = linux ]; then
@@ -215,6 +263,7 @@ if [ "$PLATFORM" = linux ]; then
   # Il componente WorldLiveTV: l'app lo cerca accanto al suo eseguibile.
   run mkdir -p "$new/sidecar/wltv_resolver"
   run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$new/sidecar/wltv_resolver/"
+  build_vpn "$new/palinsestra-vpn"
 else
   run cp -R "$BUILT/Palinsestra.app" "$new"
   res="$new/Contents/Resources/sidecar"
@@ -222,6 +271,9 @@ else
   run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$res/wltv_resolver/"
   python3 -c 'import requests' 2>/dev/null ||
     echo "  ! Per i canali WorldLiveTV servono Python 3.10 o superiore e il modulo requests: vedi la guida."
+  helper="$new/Contents/MacOS/palinsestra-vpn"
+  build_vpn "$helper"
+  [ ! -f "$helper" ] || run codesign --force --sign - "$helper"
   # I file aggiunti cambiano il contenuto dell'app: la firma locale va rifatta.
   run codesign --force --sign - --preserve-metadata=entitlements "$new"
 fi

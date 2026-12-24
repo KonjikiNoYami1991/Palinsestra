@@ -13,6 +13,7 @@ import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/detached_page.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'helpers.dart';
 
@@ -129,5 +130,38 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     playback.dispose();
     link.close();
+  });
+
+  test('la VPN accesa arriva alle finestre, anche quando cambia', () async {
+    final t = await testBackend();
+    t.playlistFile.writeAsStringSync('#EXTM3U\n#EXTINF:-1,Uno\nhttp://x/1\n');
+    final lib = LibraryController(t.backend);
+    await lib.addSource(name: 'Casa', location: t.playlistFile.path);
+    final address = Completer<String>();
+    final windows = DetachedWindows(
+      library: lib,
+      settings: AppSettings(),
+      start: (env) async => address.complete(env.values.single),
+    );
+    addTearDown(windows.close);
+    addTearDown(() => NetworkOptions.tunnel = null);
+    await windows.open(lib.library!.allChannels.first);
+    final [port, key] = (await address.future).split(':');
+    NetworkOptions.tunnel = const NetworkTunnel();
+    final socket = await Socket.connect('127.0.0.1', int.parse(port));
+    addTearDown(socket.destroy);
+    socket.writeln('{"key":"$key"}');
+    final messages = StreamIterator(messagesOf(socket));
+    await messages.moveNext();
+    // Accesa ma ferma: la finestra lo sa prima di aprire il canale.
+    expect(messages.current['tunnel'], {'proxy': null, 'private': <Object?>[]});
+    NetworkOptions.tunnel = const NetworkTunnel(proxy: '127.0.0.1:9');
+    await messages.moveNext();
+    expect(messages.current, {
+      'tunnel': {'proxy': '127.0.0.1:9', 'private': <Object?>[]},
+    });
+    NetworkOptions.tunnel = null;
+    await messages.moveNext();
+    expect(messages.current, {'tunnel': null});
   });
 }

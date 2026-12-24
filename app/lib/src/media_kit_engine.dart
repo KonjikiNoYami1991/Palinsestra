@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show InternetAddress;
 import 'dart:typed_data';
 
 import 'package:media_kit/media_kit.dart';
@@ -33,6 +34,7 @@ final class MediaKitEngine implements PlaybackEngine {
     unawaited(_set('cache-secs', '36000'));
     _log = player.stream.error.listen(_onLog);
     _buffer = player.stream.buffering.listen(_onBuffering);
+    _tunnel = NetworkOptions.tunnelChanges.listen((_) => _onTunnel());
   }
 
   final Player player;
@@ -47,16 +49,77 @@ final class MediaKitEngine implements PlaybackEngine {
     _reported = false;
     final media = Media(url, httpHeaders: headers);
     _uri = media.uri;
+    _remote = _leaves(url);
+    if (_blocked(url) case final why?) {
+      _reported = true;
+      _remote = false;
+      await player.stop();
+      if (!_errors.isClosed) _errors.add(why);
+      return;
+    }
+    final opened = _opened;
     await _applyNetwork(url);
+    // Nel frattempo si è cambiato canale, o si è accesa la VPN.
+    if (opened != _opened) return;
     return player.open(media);
   }
+
+  /// Il flusso aperto adesso arriva da fuori dal computer.
+  bool _remote = false;
+
+  /// Vero se [url] fa uscire traffico dal computer. Una lettera sola è il
+  /// disco di un percorso Windows.
+  static bool _leaves(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return url.contains('://');
+    if (uri.scheme.length < 2 || uri.isScheme('file')) {
+      return uri.path.toLowerCase().contains('.m3u');
+    }
+    return uri.host != 'localhost' &&
+        !(InternetAddress.tryParse(uri.host)?.isLoopback ?? false);
+  }
+
+  /// Perché [url] non si può aprire con la VPN accesa (`null` = si può).
+  /// libmpv passa dal proxy solo con HTTP: tutto il resto uscirebbe in chiaro.
+  static String? _blocked(String url) {
+    final tunnel = NetworkOptions.tunnel;
+    if (tunnel == null || !_leaves(url)) return null;
+    if (tunnel.proxy == null) return EngineNotice.vpnDown;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return EngineNotice.notOverVpn('?');
+    if (uri.scheme.length < 2 ||
+        const {'file', 'http', 'https'}.contains(uri.scheme)) {
+      return null;
+    }
+    final home =
+        InternetAddress.tryParse(uri.host) != null && !tunnel.covers(uri.host);
+    return home ? null : EngineNotice.notOverVpn(uri.scheme);
+  }
+
+  /// VPN accesa, spenta o ripartita: il collegamento di prima va lasciato
+  /// subito. A riaprire il canale ci pensa chi ascolta gli errori.
+  void _onTunnel() {
+    if (!_remote) return;
+    _remote = false;
+    _opened++;
+    _reported = true;
+    unawaited(player.stop());
+    if (!_errors.isClosed) _errors.add(EngineNotice.vpnChanged);
+  }
+
+  late final StreamSubscription<NetworkTunnel?> _tunnel;
 
   /// Preferenze di rete, indirizzo per indirizzo: quello che sta in casa (o
   /// nell'app stessa) non passa dal proxy.
   Future<void> _applyNetwork(String url) async {
     final n = NetworkOptions.current;
     final uri = Uri.tryParse(url);
-    final proxy = uri == null ? null : n.proxyFor(uri);
+    // Con la VPN sempre dal suo proxy, anche verso casa: una playlist HLS sul
+    // NAS può portare a segmenti altrove. Decide lui che cosa è di casa.
+    final proxy = switch (NetworkOptions.tunnel) {
+      final t? => _leaves(url) ? t.proxy : null,
+      _ => uri == null ? null : n.proxyFor(uri),
+    };
     if (proxy != _proxy) {
       _proxy = proxy;
       await _set('http-proxy', proxy == null ? '' : 'http://$proxy');
@@ -78,6 +141,7 @@ final class MediaKitEngine implements PlaybackEngine {
   @override
   Future<void> stop() {
     _opened++;
+    _remote = false;
     return player.stop();
   }
 
@@ -361,6 +425,7 @@ final class MediaKitEngine implements PlaybackEngine {
   Future<void> dispose() async {
     await _log.cancel();
     await _buffer.cancel();
+    await _tunnel.cancel();
     await _errors.close();
     await _buffering.close();
     await player.dispose();

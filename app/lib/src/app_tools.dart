@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'vpn.dart';
+
 /// Operazioni sull'app intera, preparate in `main.dart` e usate dalle
 /// Impostazioni.
 final class AppTools {
@@ -9,6 +11,7 @@ final class AppTools {
     required this.restore,
     required this.quit,
     required this.checkWorldLive,
+    this.vpn,
   });
 
   /// Salva un backup dentro la cartella indicata; restituisce dov'è.
@@ -22,4 +25,7 @@ final class AppTools {
   /// Prova il componente WorldLiveTV: `null` = pronto, altrimenti che cosa
   /// manca.
   final Future<String?> Function() checkWorldLive;
+
+  /// La VPN dell'app (senza: niente voci nelle impostazioni).
+  final VpnController? vpn;
 }

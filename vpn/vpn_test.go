@@ -1,0 +1,339 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"palinsestra/vpn/fake"
+)
+
+const key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE="
+
+func conf(allowed string) string {
+	return "\ufeff[Interface]\r\nPrivateKey = " + key + "\r\nAddress = 10.2.0.2/32, fd00::2/128\r\n" +
+		"DNS = 10.2.0.1, casa.example # commento\r\nPostUp = rm -rf /\r\n" +
+		"[Peer]\r\nPublicKey=" + key + "\r\nEndpoint = vpn.example:51820\r\nAllowedIPs = " + allowed + "\r\n"
+}
+
+func TestParseConfig(t *testing.T) {
+	c, err := parseConfig(conf("0.0.0.0/0, ::/0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Addresses) != 2 || len(c.DNS) != 1 || c.MTU != 1420 || c.Peers[0].keepalive != 25 {
+		t.Fatalf("%+v", c)
+	}
+	if !c.full() || len(c.privateRanges()) != 0 {
+		t.Fatal("tutto il traffico, rete di casa diretta")
+	}
+	for allowed, full := range map[string]bool{
+		"0.0.0.0/1, 128.0.0.0/1": true, "192.168.7.0/24": false, "10.2.0.1/32,8.0.0.0/8": false,
+	} {
+		c, err := parseConfig(conf(allowed))
+		if err != nil || c.full() != full {
+			t.Errorf("%s: %v %v", allowed, c.full(), err)
+		}
+	}
+}
+
+func TestParseConfigErrors(t *testing.T) {
+	good := conf("0.0.0.0/0")
+	secret := "QUESTA-NON-SI-DEVE-LEGGERE"
+	for name, text := range map[string]string{
+		"vuoto":        "",
+		"playlist":     "#EXTM3U\nhttp://a.example/x",
+		"openvpn":      "client\ndev tun\nremote a 1194",
+		"chiave":       strings.Replace(good, "PrivateKey = "+key, "PrivateKey = "+secret, 1),
+		"amnezia":      strings.Replace(good, "[Peer]", "Jc = 4\n[Peer]", 1),
+		"senza server": strings.Replace(good, "Endpoint = vpn.example:51820", "", 1),
+		"porta":        strings.Replace(good, "51820", "0", 1),
+		"reti":         strings.Replace(good, "0.0.0.0/0", "tutto", 1),
+	} {
+		_, err := parseConfig(text)
+		if err == nil {
+			t.Errorf("%s: accettato", name)
+		} else if strings.Contains(err.Error(), secret) {
+			t.Errorf("%s: il messaggio contiene la chiave", name)
+		}
+	}
+}
+
+func TestHealth(t *testing.T) {
+	start := time.Unix(1e9, 0)
+	var h health
+	check := func(sec int, s Status, want string) {
+		t.Helper()
+		if got := h.next(s, start.Add(time.Duration(sec)*time.Second)); got != want {
+			t.Errorf("a %d s: %s invece di %s", sec, got, want)
+		}
+	}
+	check(0, Status{Handshake: -1, Sent: 148}, "connecting")
+	check(1, Status{Handshake: 0, Received: 92, Sent: 148}, "up")
+	check(60, Status{Handshake: 59, Received: 92, Sent: 212}, "up")    // fermo, solo segnali
+	check(61, Status{Handshake: 60, Received: 92, Sent: 2000}, "down") // chiede e nessuno risponde
+	check(62, Status{Handshake: 61, Received: 5000, Sent: 2100}, "up")
+	check(63, Status{Handshake: 181, Received: 5100, Sent: 2100}, "down")
+}
+
+// client avvia il programma intero, come fa l'app.
+type client struct {
+	t      *testing.T
+	in     *io.PipeWriter
+	events *json.Decoder
+	done   chan int
+	port   int
+	proxy  *http.Client
+}
+
+func start(t *testing.T, config string) *client {
+	t.Helper()
+	in, stdin := io.Pipe()
+	stdout, out := io.Pipe()
+	c := &client{t: t, in: stdin, events: json.NewDecoder(stdout), done: make(chan int, 1)}
+	go func() { c.done <- run(in, out); out.Close() }()
+	line, _ := json.Marshal(request{Config: config})
+	if _, err := stdin.Write(append(line, '\n')); err != nil {
+		t.Fatal(err)
+	}
+	var ready summary
+	if err := c.events.Decode(&ready); err != nil || ready.Event != "ready" {
+		t.Fatalf("%+v %v", ready, err)
+	}
+	c.port = ready.Port
+	at := &url.URL{Scheme: "http", Host: fmt.Sprintf("127.0.0.1:%d", ready.Port)}
+	c.proxy = &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(at)}, Timeout: 25 * time.Second}
+	t.Cleanup(func() { stdin.Close(); go io.Copy(io.Discard, stdout) })
+	return c
+}
+
+func (c *client) waitFor(state string) {
+	c.t.Helper()
+	for {
+		var e statusEvent
+		if err := c.events.Decode(&e); err != nil {
+			c.t.Fatal(err)
+		}
+		if e.State == state {
+			go func() {
+				for c.events.Decode(&e) == nil {
+				}
+			}()
+			return
+		}
+	}
+}
+
+func (c *client) get(url string) (int, string) {
+	c.t.Helper()
+	res, err := c.proxy.Get(url)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	return res.StatusCode, string(body)
+}
+
+func server(t *testing.T) *fake.Server {
+	t.Helper()
+	s, err := fake.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	return s
+}
+
+func TestTunnel(t *testing.T) {
+	s := server(t)
+	l, err := s.Listen(80)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen http.Header
+	go http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = r.Header.Clone()
+		if r.URL.Path == "/lungo" { // a pezzi, senza Content-Length
+			for i := range 3 {
+				fmt.Fprintf(w, "%d", i)
+				w.(http.Flusher).Flush()
+			}
+			return
+		}
+		fmt.Fprint(w, r.Host, " ", strings.Split(r.RemoteAddr, ":")[0], " ", r.URL)
+	}))
+	c := start(t, s.Config("0.0.0.0/0, ::/0"))
+	c.waitFor("up")
+
+	// http, con il DNS che risponde solo nel tunnel.
+	if code, body := c.get("http://" + fake.Host + "/a?b=c"); code != 200 || body != fake.Host+" 10.9.0.2 /a?b=c" {
+		t.Fatal(code, body)
+	}
+	if s.Queries.Load() == 0 {
+		t.Fatal("il nome non è passato dal DNS del tunnel")
+	}
+	if _, ok := seen["X-Forwarded-For"]; ok || seen.Get("Via") != "" {
+		t.Fatal("il proxy si fa vedere", seen)
+	}
+	if _, body := c.get("http://" + fake.Host + "/lungo"); body != "012" {
+		t.Fatal(body)
+	}
+
+	// CONNECT, con molti dati.
+	big := bytes.Repeat([]byte("palinsestra "), 200_000)
+	tls, err := s.Listen(443)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		x, err := tls.Accept()
+		if err == nil {
+			x.Write(big)
+			x.Close()
+		}
+	}()
+	raw := c.connect(fake.Host + ":443")
+	if got, _ := io.ReadAll(raw); !bytes.Equal(got, big) {
+		t.Fatalf("arrivati %d byte su %d", len(got), len(big))
+	}
+
+	// Radio che rispondono "ICY 200 OK": passano com'è.
+	radio, err := s.Listen(8000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		x, err := radio.Accept()
+		if err == nil {
+			http.ReadRequest(bufio.NewReader(x))
+			io.WriteString(x, "ICY 200 OK\r\nicy-name: x\r\n\r\nmusica")
+			x.Close()
+		}
+	}()
+	x, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", c.port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprintf(x, "GET http://%s:8000/ HTTP/1.1\r\nHost: %s:8000\r\n\r\n", fake.Host, fake.Host)
+	if got, _ := io.ReadAll(x); string(got) != "ICY 200 OK\r\nicy-name: x\r\n\r\nmusica" {
+		t.Fatalf("%q", got)
+	}
+
+	// La rete di casa resta raggiungibile, direttamente.
+	home := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "casa") }))
+	defer home.Close()
+	if _, body := c.get(home.URL); body != "casa" {
+		t.Fatal(body)
+	}
+
+	// L'app si chiude: il programma pure, e con lui il proxy.
+	c.in.Close()
+	select {
+	case code := <-c.done:
+		if code != 0 {
+			t.Fatal(code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("resta acceso")
+	}
+	if x, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", c.port)); err == nil {
+		x.Close()
+		t.Fatal("il proxy risponde ancora")
+	}
+}
+
+// connect apre un CONNECT e restituisce il collegamento.
+func (c *client) connect(address string) io.Reader {
+	c.t.Helper()
+	x, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", c.port))
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	c.t.Cleanup(func() { x.Close() })
+	fmt.Fprintf(x, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n", address, address)
+	r := bufio.NewReader(x)
+	res, err := http.ReadResponse(r, &http.Request{Method: http.MethodConnect})
+	if err != nil || res.StatusCode != 200 {
+		c.t.Fatal(res, err)
+	}
+	return r
+}
+
+func TestOnlyAllowedNetworks(t *testing.T) {
+	s := server(t)
+	c := start(t, s.Config("10.9.0.1/32"))
+	c.waitFor("up")
+	if code, _ := c.get("http://" + fake.Outside + "/"); code != http.StatusForbidden {
+		t.Fatal("fuori dalle reti del tunnel deve essere rifiutato:", code)
+	}
+}
+
+// Il server sparisce: niente deve uscire in chiaro, e lo stato lo deve dire.
+func TestServerGone(t *testing.T) {
+	outside := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("uscito in chiaro")
+	}))
+	defer outside.Close()
+	s := server(t)
+	c := start(t, s.Config("0.0.0.0/0, ::/0"))
+	c.waitFor("up")
+	s.Close()
+	go c.proxy.Get("http://" + fake.Host + "/")
+	res, err := c.proxy.Get("http://" + fake.Host + "/")
+	if err == nil && res.StatusCode < 500 {
+		t.Fatal(res.Status)
+	}
+}
+
+func TestServerGoneStatus(t *testing.T) {
+	s := server(t)
+	c := start(t, s.Config("0.0.0.0/0"))
+	var e statusEvent
+	for e.State != "up" {
+		if err := c.events.Decode(&e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Close()
+	go c.proxy.Get("http://" + fake.Host + "/")
+	limit := time.Now().Add(50 * time.Second)
+	for e.State != "down" {
+		if err := c.events.Decode(&e); err != nil || time.Now().After(limit) {
+			t.Fatal("la caduta non si vede", e, err)
+		}
+	}
+}
+
+func TestIsLocal(t *testing.T) {
+	c, err := parseConfig(conf("0.0.0.0/0, 192.168.7.0/24"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tunnel := &Tunnel{config: c}
+	for host, want := range map[string]bool{
+		"127.0.0.1": true, "::1": true, "192.168.1.5": true, "nas": true, "tv.lan": true,
+		"192.168.7.5": false, "8.8.8.8": false, "example.com": false, "::ffff:8.8.8.8": false,
+		"localhost": true, "::ffff:127.0.0.1": true,
+	} {
+		if tunnel.isLocal(host) != want {
+			t.Errorf("%s: atteso %v", host, want)
+		}
+	}
+	if isHome(netip.MustParseAddr("8.8.8.8")) {
+		t.Error("un nome locale non può portare a un indirizzo pubblico")
+	}
+}

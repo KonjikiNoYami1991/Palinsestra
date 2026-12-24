@@ -20,6 +20,7 @@ import 'network_fields.dart';
 import 'parental_dialog.dart';
 import 'tools_section.dart';
 import 'user_menu.dart';
+import 'vpn_section.dart';
 
 /// Impostazioni: prima quelle dell'utente attivo, poi quelle di tutto il
 /// programma.
@@ -411,6 +412,10 @@ class _SettingsDialog extends StatelessWidget {
                   ),
               ],
             ),
+            if (tools?.vpn case final v?) ...[
+              heading('VPN'),
+              VpnSection(vpn: v),
+            ],
             if (recorder case final r?) ...[
               heading('Registrazioni su questo computer'),
               _RecordingSettings(settings: settings, recorder: r),

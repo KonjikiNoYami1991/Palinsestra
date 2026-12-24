@@ -25,6 +25,10 @@ $ProgressPreference = 'SilentlyContinue' # senza, su PowerShell 5.1 i download s
 
 $FlutterVersion = '3.50.3'
 $FlutterHash = '83e0f5179acbef95a2f01db609753820296834fb7b4e15907a425726fb9963b3'
+# Go serve a compilare il componente della VPN. Archivio ufficiale: è quello che
+# Go stesso scarica per aggiornarsi, e lo sha256 è verificato con sum.golang.org.
+$GoVersion = '1.27.5'
+$GoHash = '3c723b5608c6d2b010c6630aa84da3471880731447dc122892e004897e0f01f6'
 $Root = Split-Path -Parent $PSScriptRoot
 $Tools = Join-Path $env:LOCALAPPDATA 'palinsestra-build'
 $Dest = Join-Path $env:LOCALAPPDATA 'Programs\Palinsestra'
@@ -122,7 +126,7 @@ else {
 }
 
 # ----------------------------------------------------------------- Flutter
-Say "2/4 - Flutter $FlutterVersion"
+Say "2/4 - Flutter $FlutterVersion e Go $GoVersion"
 $FlutterDir = Join-Path $Tools "flutter-$FlutterVersion"
 $Flutter = Join-Path $FlutterDir 'bin\flutter.bat'
 $Installed = Get-Command flutter -ErrorAction SilentlyContinue
@@ -158,6 +162,33 @@ else {
 }
 $Dart = Join-Path (Split-Path -Parent $Flutter) 'dart.bat'
 
+# Senza Go manca solo la VPN: un problema qui non ferma l'installazione.
+$GoDir = Join-Path $Tools "go-$GoVersion"
+$Go = Join-Path $GoDir 'bin\go.exe'
+if (Test-Path $Go) { Write-Host "  OK Go già scaricato in $Tools" }
+elseif (Confirm-Step '  Per la VPN integrata serve Go (circa 80 MB, usato solo per compilare). Lo scarico?') {
+    $Temp = Join-Path $Tools 'tmp'
+    $Zip = Join-Path $Temp 'go.zip'
+    $Name = "v0.0.1-go$GoVersion.windows-amd64"
+    $Url = "https://proxy.golang.org/golang.org/toolchain/@v/$Name.zip"
+    try {
+        Invoke-Step "Scarico $Url" {
+            if (Test-Path $Temp) { Remove-Item -Recurse -Force $Temp }
+            New-Item -ItemType Directory -Force $Temp | Out-Null
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Zip
+            if ((Get-FileHash $Zip -Algorithm SHA256).Hash -ne $GoHash) { throw 'sha256 diverso da quello atteso' }
+        }
+        Invoke-Step "Estraggo in $GoDir" {
+            & (Join-Path $env:SystemRoot 'System32\tar.exe') -xf $Zip -C $Temp
+            if ($LASTEXITCODE -ne 0) { throw 'estrazione non riuscita' }
+            Move-Item (Join-Path $Temp "golang.org\toolchain@$Name") $GoDir
+        }
+    }
+    catch { Write-Host "  ! Go non scaricato ($($_.Exception.Message)): la VPN integrata non ci sarà, tutto il resto sì." -ForegroundColor Yellow }
+    finally { if (-not $Prova -and (Test-Path $Temp)) { Remove-Item -Recurse -Force $Temp } }
+}
+
 # ------------------------------------------------------------- compilazione
 Say "3/4 - Compilo l'app (la prima volta possono volerci diversi minuti)"
 $Built = Join-Path $Root 'app\build\windows\x64\runner\Release'
@@ -179,6 +210,34 @@ Invoke-Step "Copio l'app e il componente WorldLiveTV" {
     $Sidecar = Join-Path $New 'sidecar\wltv_resolver'
     New-Item -ItemType Directory -Force $Sidecar | Out-Null
     Copy-Item -Recurse (Join-Path $Root 'sidecar\wltv_resolver\wltv_resolver') $Sidecar
+}
+if ($Prova -or (Test-Path $Go)) {
+    $VpnExe = Join-Path $New 'palinsestra-vpn.exe'
+    Invoke-Step "Compilo il componente della VPN: $VpnExe" {
+        # Go racconta su stderr che cosa scarica: non sono errori per lo script.
+        $ErrorActionPreference = 'Continue'
+        $GoEnv = @{
+            GOROOT = $GoDir; GOTOOLCHAIN = 'local'; GOWORK = 'off'; CGO_ENABLED = '0'; GOOS = 'windows'; GOARCH = 'amd64'
+            GOFLAGS = '-mod=readonly -modcacherw'; GOMODCACHE = (Join-Path $Tools 'go-moduli'); GOCACHE = (Join-Path $Tools 'go-cache')
+        }
+        $Before = @{}
+        foreach ($Name in $GoEnv.Keys) {
+            $Before[$Name] = [Environment]::GetEnvironmentVariable($Name)
+            [Environment]::SetEnvironmentVariable($Name, $GoEnv[$Name])
+        }
+        Push-Location (Join-Path $Root 'vpn')
+        try { & $Go build -trimpath -ldflags '-s -w -H=windowsgui' -o $VpnExe . }
+        finally {
+            Pop-Location
+            foreach ($Name in $Before.Keys) { [Environment]::SetEnvironmentVariable($Name, $Before[$Name]) }
+        }
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host '  ! Non riuscito: la VPN integrata non ci sarà, tutto il resto sì.' -ForegroundColor Yellow
+        }
+    }
+}
+else { Write-Host '  ! Senza Go niente VPN integrata; tutto il resto sì.' -ForegroundColor Yellow }
+Invoke-Step "Metto tutto in $Dest" {
     if (Test-Path $Dest) { Remove-Item -Recurse -Force $Dest }
     Move-Item $New $Dest
 }

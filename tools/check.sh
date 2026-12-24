@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Formato + analisi + test con output minimo: in caso di successo stampa una
 # riga per pacchetto, in caso di errore solo i dettagli utili.
-# Uso: tools/check.sh [nome_pacchetto ... | app | server | sidecar]
-#      (default: tutti i pacchetti; app, server e sidecar solo se nominati)
+# Uso: tools/check.sh [nome_pacchetto ... | app | server | sidecar | vpn]
+#      (default: tutti i pacchetti; app, server, sidecar e vpn solo se nominati)
 # L'app Flutter (app/) usa flutter analyze/test: serve Flutter (tools/bootstrap.sh --flutter).
 # Il sidecar Python (sidecar/wltv_resolver) usa ruff (se installato) e unittest.
+# Il programma della VPN (vpn/, in Go) usa gofmt, go vet e go test.
 # Con CI=true la formattazione non viene corretta: un file non formattato fa fallire il controllo.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,7 +15,7 @@ if [ $# -gt 0 ]; then pkgs=("$@"); else
 fi
 # Dart serve solo se c'è almeno un pacchetto Dart o l'app.
 for name in "${pkgs[@]}"; do
-  if [ "$name" != sidecar ]; then
+  if [ "$name" != sidecar ] && [ "$name" != vpn ]; then
     command -v dart >/dev/null 2>&1 || "$ROOT/tools/bootstrap.sh" >/dev/null
     break
   fi
@@ -36,6 +37,18 @@ for name in "${pkgs[@]}"; do
       echo "✗ sidecar: test"; echo "$out" | tail -60; fail=1; continue
     fi
     echo "✓ sidecar: $(echo "$out" | grep -E '^Ran ' )"
+    continue
+  fi
+  if [ "$name" = vpn ]; then
+    command -v go >/dev/null 2>&1 || { echo "✗ vpn: Go mancante (https://go.dev/dl/)"; fail=1; continue; }
+    cd "$ROOT/vpn" || { fail=1; continue; }
+    if [ -n "$(gofmt -l .)" ]; then
+      if [ "${CI:-}" = "true" ]; then echo "✗ vpn: formato"; gofmt -l .; fail=1; continue; fi
+      gofmt -w .; echo "• vpn: formattazione corretta automaticamente"
+    fi
+    if ! out="$(go vet ./... 2>&1)"; then echo "✗ vpn: vet"; echo "$out" | head -20; fail=1; continue; fi
+    if ! out="$(go test ./... 2>&1)"; then echo "✗ vpn: test"; echo "$out" | head -60; fail=1; continue; fi
+    echo "✓ vpn: $(echo "$out" | grep '^ok' | head -1)"
     continue
   fi
   if [ "$name" = app ]; then

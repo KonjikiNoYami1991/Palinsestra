@@ -386,13 +386,28 @@ class WltvSidecar implements PluginResolver {
     }
   }
 
-  Future<WltvClient> _ensureStarted() {
-    if (_client case final c?) return Future.value(c);
+  /// Il proxy che il sidecar userebbe adesso; con la VPN è il suo.
+  static String? _proxy() => switch (NetworkOptions.tunnel) {
+    final t? => t.proxy,
+    _ => NetworkOptions.current.proxy,
+  };
+
+  Future<WltvClient> _ensureStarted() async {
+    if (NetworkOptions.tunnel case NetworkTunnel(proxy: null)) {
+      await _reset();
+      throw WltvException('unavailable', const VpnDownException().message);
+    }
+    // Il proxy lo legge solo all'avvio: se è cambiato si riparte.
+    if (_client != null && _startedWith != _proxy()) await _reset();
+    if (_client case final c?) return c;
     return _starting ??= _start().whenComplete(() => _starting = null);
   }
 
+  String? _startedWith;
+
   Future<WltvClient> _start() async {
     final token = _token();
+    _startedWith = _proxy();
     final candidates = config.python.isNotEmpty
         ? [config.python]
         : WltvSidecarConfig.defaultPythons();
@@ -521,11 +536,14 @@ class WltvSidecar implements PluginResolver {
           ...env,
           'PYTHONPATH': config.sidecarDir,
           'PYTHONIOENCODING': 'utf-8',
-          if (NetworkOptions.current.proxy case final p?) ...{
-            'HTTP_PROXY': 'http://$p',
-            'HTTPS_PROXY': 'http://$p',
-            'NO_PROXY': 'localhost,127.0.0.1',
-          },
+          if (_proxy() case final p?)
+            // Minuscole e maiuscole: vincono sempre queste.
+            for (final name in const ['http_proxy', 'https_proxy']) ...{
+              name: 'http://$p',
+              name.toUpperCase(): 'http://$p',
+              'no_proxy': 'localhost,127.0.0.1',
+              'NO_PROXY': 'localhost,127.0.0.1',
+            },
         },
       );
 }

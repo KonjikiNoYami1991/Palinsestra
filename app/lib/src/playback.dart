@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/storage_core.dart' show NetworkOptions;
 import 'package:stream_core/stream_core.dart' show DrmSession, StreamHub;
 
 import 'drm_engine.dart' show DrmFailure;
@@ -87,6 +88,18 @@ abstract interface class ProtectedPlayback {
   ValueListenable<bool> get videoOnTop;
 }
 
+/// Errori del motore dovuti alla VPN, che si trattano a parte.
+abstract final class EngineNotice {
+  /// La VPN è accesa ma non c'è ancora: il canale aspetta.
+  static const vpnDown = 'La VPN non è pronta: il canale aspetta';
+
+  /// La VPN è cambiata mentre si guardava: il flusso si è fermato.
+  static const vpnChanged = 'La VPN è cambiata';
+
+  static const _protocol = 'Non può passare dalla VPN: usa ';
+  static String notOverVpn(String scheme) => '$_protocol$scheme://';
+}
+
 /// Tratto in cui ci si può spostare: tutto il film, o la parte di diretta
 /// ancora in memoria.
 final class Timeline {
@@ -137,6 +150,13 @@ class PlaybackController extends ChangeNotifier {
         p.failures.listen(
           (f) => _onError(f.message, reason: f.message, retry: f.retry),
         ),
+      NetworkOptions.tunnelChanges.listen((tunnel) {
+        // Tornata (o spenta): chi aspettava riparte subito.
+        final ready = tunnel == null || tunnel.proxy != null;
+        if (ready && _state == PlaybackState.failed && _replay == null) {
+          unawaited(retryNow());
+        }
+      }),
       engine.buffering.listen((b) {
         if (_state == PlaybackState.opening && !b) {
           _state = PlaybackState.playing;
@@ -533,6 +553,22 @@ class PlaybackController extends ChangeNotifier {
   void _onError(String error, {String? reason, bool retry = true}) {
     final channel = _channel, current = _variant;
     if (channel == null || current == null) return;
+    if (error == EngineNotice.vpnChanged) {
+      if (_replay != null) {
+        _fail('La VPN è cambiata: fai ripartire il programma');
+      } else {
+        _cancelRetry();
+        _tried.clear();
+        unawaited(_open(current));
+      }
+      return;
+    }
+    final waiting = error == EngineNotice.vpnDown;
+    if (waiting) {
+      reason = error;
+    } else if (error.startsWith(EngineNotice._protocol)) {
+      (reason, retry) = (error, false);
+    }
     if (_replay != null) {
       // Le altre varianti non hanno lo stesso archivio: meglio dirlo.
       _fail(
@@ -540,10 +576,13 @@ class PlaybackController extends ChangeNotifier {
       );
       return;
     }
-    final next = channel
-        .failoverCandidates(current)
-        .where((c) => !_tried.contains(c.key))
-        .firstOrNull;
+    // Senza VPN le altre varianti non andrebbero meglio.
+    final next = waiting
+        ? null
+        : channel
+              .failoverCandidates(current)
+              .where((c) => !_tried.contains(c.key))
+              .firstOrNull;
     if (next == null) {
       if (!retry) {
         _fail(reason ?? 'Canale non disponibile');

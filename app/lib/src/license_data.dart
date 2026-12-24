@@ -39,6 +39,7 @@ class NativeComponent {
 const _all = 'Windows, macOS, iOS, Android';
 const _noAndroid = 'Windows, macOS, iOS';
 const _win = 'Windows';
+const _desktop = 'Windows, macOS, Linux';
 
 /// Componenti nativi distribuiti con l'app. Su Linux libmpv è quello di
 /// sistema (non incluso). Le librerie Dart/Flutter le aggiunge Flutter da sé.
@@ -141,6 +142,11 @@ const nativeComponents = <NativeComponent>[
     'libcxx.LICENSE',
   ]),
   NativeComponent('mimalloc', 'MIT', 'Linux', ['mimalloc.LICENSE']),
+  // Dentro palinsestra-vpn, il programma della VPN.
+  NativeComponent('wireguard-go', 'MIT', _desktop, ['wireguard-go.LICENSE']),
+  NativeComponent('gVisor', 'Apache-2.0', _desktop, ['Apache-2.0']),
+  NativeComponent('BTree (Google)', 'Apache-2.0', _desktop, ['Apache-2.0']),
+  NativeComponent('Go', 'BSD-3-Clause', _desktop, ['go.LICENSE']),
 ];
 
 /// Percorso dell'asset di un testo di licenza.

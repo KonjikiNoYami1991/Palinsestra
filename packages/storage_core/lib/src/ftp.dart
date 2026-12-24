@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'network.dart';
+
 /// Errore di un server FTP, senza mai l'indirizzo né le credenziali.
 final class FtpException implements IOException {
   const FtpException(this.message);
@@ -48,7 +50,7 @@ Future<FtpFile> ftpGet(
     }
   }
   final c = _Control(
-    await Socket.connect(
+    await NetworkOptions.connect(
       url.host,
       url.hasPort ? url.port : 21,
       timeout: timeout,
@@ -215,7 +217,10 @@ final class _Control {
     if (port == null || port < 1 || port > 65535) {
       throw const FtpException('risposta inattesa del server');
     }
-    return Socket.connect(_socket.remoteAddress, port, timeout: _timeout);
+    // Dal tunnel l'indirizzo vero lo sa solo l'altro capo.
+    return NetworkOptions.tunnel?.covers(_host) ?? false
+        ? NetworkOptions.connect(_host, port, timeout: _timeout)
+        : Socket.connect(_socket.remoteAddress, port, timeout: _timeout);
   }
 
   Future<Socket> secureData(Socket data) async => _secure ? _wrap(data) : data;

@@ -37,6 +37,7 @@ import 'src/tracks.dart';
 import 'src/ui/app.dart';
 import 'src/ui/detached_page.dart';
 import 'src/ui/drm_surface.dart';
+import 'src/vpn.dart';
 import 'src/window.dart';
 
 Future<void> main(List<String> args) async {
@@ -70,9 +71,10 @@ Future<void> main(List<String> args) async {
     debugPrint('Ripristino non riuscito: $e');
   }
   // Archivi e pianificatori nel loro isolate; il portachiavi resta qui.
+  final secrets = SystemSecretStore();
   final backend = await Backend.spawn(
     _openServices(data.root, data.databases, data.cache),
-    credentials: KeychainVault(SystemSecretStore()),
+    credentials: KeychainVault(secrets),
   );
   final logos = LogoCache(
     Directory('${data.cache}${Platform.pathSeparator}loghi'),
@@ -103,6 +105,19 @@ Future<void> main(List<String> args) async {
     network = now;
     unawaited(backend.setNetwork(settings.network));
   });
+  // Anche la VPN prima del primo download: se era accesa, da qui in poi non
+  // esce più nulla finché il tunnel non c'è.
+  final vpn = AppFolders.mobile
+      ? null
+      : await VpnController.load(
+          File('${root}vpn.json'),
+          secrets: secrets,
+          apply: (tunnel) async {
+            await backend.setTunnel(tunnel);
+            // Il sidecar riparte da solo con il proxy giusto.
+            await wltv?.dispose();
+          },
+        );
   final parental = await ParentalControl.load(File('${root}parental.json'));
   final reminders = await Reminders.load(File('${root}reminders.json'));
   final sync = DeviceSync(
@@ -179,6 +194,7 @@ Future<void> main(List<String> args) async {
               checkWorldLive: () async => wltv == null
                   ? 'Il componente WorldLiveTV non è nella cartella dell\'app'
                   : await wltv.check(),
+              vpn: vpn,
             ),
       settings: settings,
       parental: parental,
@@ -220,6 +236,7 @@ Future<void> main(List<String> args) async {
       await windows?.close();
       await engine.dispose();
       await wltv?.dispose();
+      await vpn?.close();
       library.dispose();
       await backend.close();
       return AppExitResponse.exit;
