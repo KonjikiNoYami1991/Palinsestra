@@ -89,7 +89,8 @@ install/server-docker.sh --worldlivetv
 
 ## Che cosa non può fare
 
-- **I canali protetti da DRM non si vedono.** Palinsestra li segnala e non aggira nessuna protezione.
+- **I canali protetti da DRM** si aprono con il modulo ufficiale del sistema, se il sito dà la licenza
+  ([come funziona](usare-app.md#-canali-protetti-drm)). Palinsestra non aggira nessuna protezione.
 - Alcuni canali si vedono solo dal loro Paese.
 - Se un sito cambia, il canale può fermarsi finché WorldLiveTV non aggiorna il suo componente. L'aggiornamento arriva da
   solo.

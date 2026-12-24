@@ -7,6 +7,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Windows vero: `install/app.ps1` (mai eseguito, nemmeno a vuoto) e app compilata
 - [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
 - [ ] Mac vero, Android/Android TV, iPhone: mai compilati
+- [ ] Un canale protetto vero (Widevine o PlayReady) su Windows
 - [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
 
 ## Interfaccia curata e accessibile (richiesta utente: "l'interfaccia dev'essere ottima e bella da vedere, deve seguire le regole per l'accessibilità")
@@ -407,14 +408,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [~] Catch-up: valori predefiniti dall'intestazione `#EXTM3U` (la funzione li accetta, ma l'app non ha ancora
       l'intestazione: serve `backend.dart`, PR 2) e `{catchup-id}` dalla guida
       Fatti i valori dell'intestazione; manca `{catchup-id}` dalla guida
-- [ ] **Contenuti protetti da DRM, solo in modo legittimo** (richiesta utente: "non per aggirare"): riprodurli
-      quando il servizio fornisce una licenza valida, con i componenti ufficiali previsti (es. Widevine tramite il
-      sistema operativo/la piattaforma, ClearKey dichiarato dalla playlist con `#KODIPROP`/`license_key`). **Mai**
-      aggirare, rimuovere o decifrare protezioni senza licenza, né chiavi ottenute illecitamente; niente
-      registrazione di flussi protetti se la licenza non lo consente. Da verificare prima di scrivere codice
-      (incerto): libmpv/FFmpeg gestiscono ClearKey ma non Widevine; Widevine è disponibile in modo nativo su
-      Android (MediaDrm/ExoPlayer) e su desktop richiede accordi di licenza con Google, quindi forse solo su
-      alcune piattaforme. Aggiornare poi README (ita/eng) e la declinazione di responsabilità
+- [x] **Contenuti protetti da DRM, solo in modo legittimo**: vedi «Contenuti DRM»
 
 ## Accelerazione hardware automatica
 - [ ] Rilevamento automatico del decoder hardware disponibile (mpv `hwdec=auto-safe`):
@@ -594,13 +588,15 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [ ] Animazioni brevi e disattivabili; contrasti e dimensioni leggibili anche dal divano (modalità TV)
 - [ ] Layout adattivo: desktop, tablet, telefono, TV
 
-## Contenuti DRM (da studiare)
-- [ ] Ricerca: come riprodurre **legittimamente** flussi protetti (Widevine, PlayReady, ClearKey)
-- [ ] Android: valutare il player di sistema Media3/ExoPlayer (supporto Widevine nativo tramite MediaDrm)
-      come motore alternativo per i soli canali DRM
-- [ ] Desktop: valutare le opzioni lecite (es. ClearKey; CDM disponibili tramite componenti di sistema)
-- [ ] Scelta automatica del motore per canale: libmpv per i flussi in chiaro, motore DRM solo dove serve
-- [ ] Vincolo: solo riproduzione autorizzata, **nessun aggiramento delle protezioni**
+## Contenuti DRM
+Come funziona: `docs/ARCHITECTURE.md`, «Canali protetti (DRM)». Vincolo: solo riproduzione autorizzata con i moduli
+ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
+- [x] Dati DRM dalle playlist (`#KODIPROP`, tre forme) e da WorldLiveTV; motore scelto da solo canale per canale
+- [x] Windows: WebView2 nell'app, con ripiego sul browser · Linux e macOS: browser predefinito · Android: WebView
+- [ ] Provare con un servizio vero: Widevine e PlayReady (qui provato solo ClearKey con un flusso fatto in casa)
+- [ ] Windows vero: riquadro WebView2 (posizione, clic che arrivano all'app, menù) e se contiene Widevine
+- [ ] Android: compilare e provare `DrmView.kt`; se la WebView limita troppo la qualità, valutare Media3
+- [ ] FairPlay (iPhone, iPad, Safari): serve il certificato del servizio, che le playlist non portano
 
 ## Loghi
 - [ ] Priorità: `tvg-logo` → `<icon>` EPG → repository loghi
@@ -779,4 +775,4 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [ ] Prova reale con rete libera sui broadcaster principali (qui la rete verso i siti è bloccata)
 
 ## Limiti noti
-- libmpv non gestisce DRM Widevine: per i canali protetti vedi "Contenuti DRM (da studiare)".
+- libmpv non gestisce i DRM: i canali protetti usano l'altro motore, vedi "Contenuti DRM".

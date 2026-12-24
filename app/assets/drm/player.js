@@ -253,6 +253,8 @@ function connect() {
     current = null;
     turn = turn.then(unload);
     say('Palinsestra non è più collegata. Puoi chiudere questa pagina.');
+    // Dove il browser lo permette si chiude da sola, così non se ne accumulano.
+    window.close();
   };
 }
 

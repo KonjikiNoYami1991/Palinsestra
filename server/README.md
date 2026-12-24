@@ -134,7 +134,7 @@ file di `PALINSESTRA_SECRETS_FILE`.
 
 ## Limiti attuali
 - DASH: rinvio all'indirizzo originale (che quindi il player vede), e solo se non servono intestazioni proprie.
-- udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. DRM: non supportato.
+- udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. I canali protetti da DRM non passano dal server.
 - Il replay (catch-up) non passa ancora dal server.
 - Registrazioni: non si registrano stream cifrati, DASH o HLS con l'audio separato dal video.
 - Mancano: sincronizzazione dei preferiti e delle preferenze dell'app (vedi `TODO.md`).

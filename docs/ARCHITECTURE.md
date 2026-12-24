@@ -94,6 +94,23 @@ Decisione dell'utente (dicembre 2026). Gli originali non si modificano mai: si m
 - **Copia unica:** `single_instance.dart`; la seconda copia passa la playlist alla prima e si chiude.
 - **Sincronizzazione:** `SyncState.merge(base, locale, remoto)` in library_core, `/sync` sul server, `DeviceSync` nell'app.
 
+## Canali protetti (DRM)
+
+libmpv non gestisce i DRM, quindi c'è un secondo motore, usato solo per i canali che dichiarano una protezione.
+
+- `library_core/drm.dart` legge i dati dalle proprietà di InputStream Adaptive (`license_type`/`license_key`,
+  `drm_legacy`, `drm`) e dalla risposta del sidecar WorldLiveTV.
+- `stream_core/drm_gateway.dart` serve su 127.0.0.1, con un codice casuale, una pagina con Shaka Player
+  (`app/assets/drm/`). Fa da tramite per manifest, segmenti (ancora cifrati) e richieste di licenza, perché una pagina web
+  non può mandare le intestazioni volute dalla sorgente. La pagina prende i comandi da un WebSocket.
+- **La decifrazione è solo del modulo ufficiale (EME)** di chi apre la pagina: WebView2 su Windows
+  (`runner/drm_view.cpp`), WebView su Android (`DrmView.kt`), il browser predefinito su Linux e macOS.
+- `HybridEngine` sceglie il motore; il failover resta quello di sempre.
+- Su Windows il video è una finestra di sistema sopra Flutter: la pagina gli lascia il posto (`VideoSlot`) e lo nasconde
+  sotto dialoghi e menù. La finestra è disabilitata, così mouse e tasti arrivano all'app.
+- Vincoli voluti: niente registrazioni né inoltro (`ServedChannel.relayable`), niente istantanee, e niente chiavi in
+  chiaro se il manifest dichiara solo un DRM commerciale (`publishedKeysNotAllowed`).
+
 ## Limiti noti
 
-- libmpv non supporta DRM Widevine: i canali protetti non si riproducono.
+- Canali protetti: niente SmoothStreaming (Shaka Player non lo legge), niente FairPlay su iPhone e iPad.

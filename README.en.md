@@ -103,6 +103,8 @@ recordings and an optional homelab server.
 - **Frame grab** (S key or button on the video), saved to your Pictures folder
 - **Detached windows** (W key): a channel in its own window, with its own controls and zapping, also on another screen
 - **Shared favourites and reminders** across the devices linked to the same server (turned on in Settings)
+- **DRM-protected channels** (Widevine, PlayReady, ClearKey) with the system's official module and your service's
+  licence: inside the app on Windows and Android, in the browser on Linux and Mac; they cannot be recorded
 - **Recording health**: speed, interruptions with the gaps highlighted, space left, pause and resume; a warning when two recordings need two connections at once
 - **Touch gestures** on the video: volume, brightness, back and forward, channel change, fill; touch lock (yet to be tried on a phone)
 - **Network settings**: proxy, timeout and User-Agent; playlists and guides also from **FTP, WebDAV and Nextcloud links**
@@ -192,7 +194,7 @@ tools/check.sh       # format + analysis + tests for all packages
 
 Palinsestra is **only a player**: it does not include, provide, sell, distribute or promote channels,
 playlists, guides or any other content. It does not circumvent DRM or other technical protection
-measures: protected content will only be playable with a valid licence provided by the service and the
+measures: protected content only plays with a valid licence provided by the service and the
 official components meant for it, never by removing or bypassing the protection.
 
 - **Legal sources only.** Use Palinsestra only with playlists, streams and guides you are entitled to

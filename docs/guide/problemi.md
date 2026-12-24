@@ -74,6 +74,16 @@ Controlla nell'ordine: **Filtri** attivi, playlist **spenta**, scheda **Contenut
   lettori e la multiview.
 - **Tutti, su un computer senza casse né cuffie**: l'app ha bisogno di un'uscita audio.
 
+### Un canale protetto non si apre
+
+Il motivo è scritto sotto al nome del canale:
+
+- **«Licenza negata»**: il servizio non riconosce il tuo accesso. Controlla l'abbonamento e aggiorna la playlist.
+- **«Manca il modulo … ufficiale»**: scegli Chrome, Edge o Firefox come browser predefinito. Safari non ha Widevine; in
+  Firefox attiva **Impostazioni → Generale → Riproduci contenuti protetti da DRM**.
+- **«Chiavi che chi trasmette non ha pubblicato»**: la playlist non è regolare e Palinsestra non la usa.
+- **Il browser aspetta un clic**: premi **Avvia il video** nella pagina.
+
 ### Video nero o a scatti, ma si sente
 
 **Impostazioni › Decodifica hardware**: spegnila e cambia canale.

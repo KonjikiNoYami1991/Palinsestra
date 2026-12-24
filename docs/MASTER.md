@@ -45,6 +45,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   WorldLiveTV. Usata a mano su Linux con flussi di prova, mai con canali veri.
 - ⚠️ `app/android` e `app/ios`: progetti scritti ma **mai compilati** (in cloud la rete blocca `dl.google.com`). Windows e
   macOS mai compilati su macchine vere; `install/app.ps1` mai eseguito.
+- ✅ Canali DRM: provati con un flusso cifrato ClearKey, app su Linux + Chrome. Mai provati: Widevine e PlayReady veri,
+  WebView2 su Windows, WebView su Android. Vedi `docs/ARCHITECTURE.md`, «Canali protetti (DRM)».
 - ✅ `packages/backend_core`: archivi e pianificatori in un isolate, senza Flutter, usati da app e server.
 - ✅ `server/`: prima versione (playlist e guida unificate, stream condivisi con failover sicuro, WorldLiveTV
   tramite sidecar, pagina di amministrazione, registrazioni essenziali, backup, Docker/LXC). L'app si collega con indirizzo e token.
@@ -68,7 +70,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 | Failover | Solo tra varianti **dello stesso canale** (`tvg-id` uguale o conferma utente) | Mai finire su un canale diverso |
 | Varianti | Raggruppate per nome normalizzato **solo nella vista**; nodi per gruppo, non globali | Comodità senza rischi |
 | Priorità piattaforme | Desktop → Android/Android TV/Fire OS → iOS | Apple TV **rimandata**; Vega OS da valutare |
-| DRM | Da studiare, **mai aggirare** le protezioni | Legalità |
+| DRM | Secondo motore (Shaka Player) con i soli moduli **ufficiali** del sistema o del browser; **mai aggirare** le protezioni, mai registrare | Legalità; niente licenza Google da chiedere, perché il modulo non lo distribuiamo noi |
 | Dati | Tutto sotto `PALINSESTRA_DATA_DIR` (bind mount), DB su disco locale, WAL solo dove sicuro | Backup = copiare la cartella del progetto |
 | Ispirazione | TiviMate, Televizo, Hypnotix, OpenATV: **solo idee** | Il programma deve essere originale |
 
@@ -116,7 +118,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
 2. Correggere ciò che emerge dalle prove dell'utente su Windows e con canali veri ("Prove che può fare solo l'utente" in
    `TODO.md`). Niente release: repository privato, l'app si compila sul PC con `install/app.ps1`.
-3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, ordinamento LCN, profili. VPN integrata e DRM Widevine rimandati: servono servizi di sistema, accordi o licenze esterne.
+3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, ordinamento LCN, profili. VPN integrata: vedi `TODO.md`.
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |

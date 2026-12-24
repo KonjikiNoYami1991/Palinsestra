@@ -196,7 +196,7 @@ final class DrmGateway {
 
   Future<void> _connect(WebSocket socket) async {
     // Una pagina sola: l'ultima aperta.
-    unawaited(_page?.close(WebSocketStatus.goingAway, 'altra pagina'));
+    unawaited(_page?.close(4000, 'altra pagina'));
     _page = socket..pingInterval = const Duration(seconds: 10);
     _events.add({'ev': 'connected'});
     if (_open case final open?) _send(open);

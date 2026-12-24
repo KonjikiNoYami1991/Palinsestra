@@ -131,6 +131,22 @@ Sotto i 5 GB liberi non si comincia, e una registrazione in corso si ferma **ten
 permettere. Non si registrano i canali cifrati, DASH o con l'audio separato dal video. Registra solo quello che la legge e
 il tuo contratto ti permettono.
 
+## 🔐 Canali protetti (DRM)
+
+Se la playlist dice che un canale è protetto, Palinsestra cambia lettore da sola. Serve un accesso regolare: la licenza
+la dà il tuo servizio, e a decifrare è solo il modulo ufficiale del sistema.
+
+| Sistema | Dove si vede |
+|---|---|
+| Windows | dentro l'app; se lì manca il modulo giusto, si apre nel browser |
+| Linux, Mac | nel browser predefinito, comandato dall'app: usa Chrome, Edge o Firefox |
+| Android | dentro l'app |
+| iPhone, iPad | non si vede |
+
+- Volume, pausa, tracce audio e sottotitoli funzionano come sempre.
+- **Non si registrano**, non si fotografano e non entrano nel multiview né nel server.
+- La qualità massima la decide il servizio: su molti computer si ferma sotto il Full HD.
+
 ## 🔲 Multiview: fino a quattro canali insieme
 
 Premi **V**.

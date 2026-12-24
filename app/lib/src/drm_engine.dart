@@ -451,7 +451,7 @@ String describeDrmError(int code, int? status) => switch (code) {
     'Licenza negata: il servizio dice che non hai accesso a questo canale',
   6007 => 'Il server delle licenze non risponde${_code(status)}',
   6008 => 'Il server delle licenze ha mandato una risposta non valida',
-  6012 => 'La playlist non dice dove chiedere la licenza di questo canale',
+  6012 => 'Manca l\'indirizzo della licenza per il DRM usato da questo canale',
   6014 => 'La licenza di questo canale è scaduta',
   6015 => 'Il servizio vuole un certificato che la playlist non contiene',
   4012 =>

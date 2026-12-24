@@ -103,6 +103,8 @@ registrazioni e un server facoltativo per l'homelab.
 - **Fotogramma come immagine** (tasto S o pulsante sul video), salvato nella cartella Immagini
 - **Finestre staccate** (tasto W): un canale in una finestra a parte, con i suoi comandi e il suo zapping, anche su un altro schermo
 - **Preferiti e promemoria in comune** tra i dispositivi collegati allo stesso server (si accende nelle Impostazioni)
+- **Canali protetti da DRM** (Widevine, PlayReady, ClearKey) con il modulo ufficiale del sistema e la licenza del tuo
+  servizio: dentro l'app su Windows e Android, nel browser su Linux e Mac; non si registrano
 - **Salute delle registrazioni**: velocità, interruzioni con i buchi in evidenza, spazio che resta, pausa e ripresa; avviso se due registrazioni chiedono due collegamenti insieme
 - **Gesti col dito** sul video: volume, luminosità, avanti e indietro, cambio canale, riempi; blocco dei tocchi (su telefono da provare)
 - **Rete regolabile**: proxy, attesa e User-Agent; playlist e guide anche da **FTP, WebDAV e link Nextcloud**
@@ -190,7 +192,7 @@ tools/check.sh       # formato + analisi + test di tutti i pacchetti
 
 Palinsestra è **solo un lettore**: non include, non fornisce, non vende, non distribuisce e non
 promuove canali, playlist, guide o altri contenuti. Non aggira protezioni DRM né altre misure
-tecniche di protezione: i contenuti protetti si potranno riprodurre solo con una licenza valida
+tecniche di protezione: i contenuti protetti si riproducono solo con una licenza valida
 fornita dal servizio e con i componenti ufficiali previsti, mai rimuovendo o eludendo la protezione.
 
 - **Solo sorgenti legali.** Usa Palinsestra esclusivamente con playlist, flussi e guide che hai il
