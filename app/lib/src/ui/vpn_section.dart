@@ -3,61 +3,159 @@
 
 import 'dart:io';
 
+import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../library_controller.dart';
 import '../vpn.dart';
 import 'pick_file.dart';
 
-/// Stato della VPN in una riga.
+/// Stato di una VPN in una riga.
+String vpnProfileText(VpnController vpn, VpnProfile p) {
+  final meanwhile = p.block
+      ? 'ciò che ci deve passare resta fermo'
+      : 'intanto si usa la rete normale';
+  final why = vpn.problemOf(p.id);
+  return switch (vpn.stateOf(p.id)) {
+    VpnState.off when !vpn.enabled => 'Spenta',
+    VpnState.off => 'Non ci passa ancora nulla',
+    VpnState.idle => 'Pronta: si collega da sola quando serve',
+    VpnState.connecting => why == null ? 'Si collega…' : '$why: $meanwhile',
+    VpnState.up => 'Collegata',
+    VpnState.down => 'Il server non risponde: $meanwhile',
+    VpnState.failed => '${why ?? 'Non funziona'}: $meanwhile',
+  };
+}
+
+/// Stato di tutte le VPN in una riga: quella messa peggio.
 String vpnStatusText(VpnController vpn) {
-  final name = vpn.selected?.name ?? 'VPN';
-  return switch (vpn.state) {
-    VpnState.off => 'Spenta: Palinsestra usa la rete normale',
-    VpnState.connecting =>
-      vpn.problem ?? 'Mi collego a $name… intanto non esce nulla',
-    VpnState.up => 'Collegata a $name',
-    VpnState.down =>
-      '$name non risponde: canali fermi, non esce nulla in chiaro',
-    VpnState.failed =>
-      '${vpn.problem ?? 'VPN ferma'}. Finché è accesa non esce nulla',
+  if (vpn.problem case final problem?) return problem;
+  if (!vpn.enabled) return 'spenta, si usa la rete normale';
+  return switch (vpn.worst) {
+    final p? => '${p.name}. ${vpnProfileText(vpn, p)}',
+    _ => 'non ci passa ancora nulla',
   };
 }
 
 IconData vpnIcon(VpnState state) => switch (state) {
   VpnState.off => Icons.shield_outlined,
+  VpnState.idle => Icons.shield,
   VpnState.up => Icons.verified_user,
   VpnState.connecting => Icons.sync_lock,
   VpnState.down || VpnState.failed => Icons.gpp_bad_outlined,
 };
 
-/// La VPN in una finestra sua, dal pulsante con lo scudo.
-Future<void> showVpnDialog(BuildContext context, VpnController vpn) =>
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('VPN'),
-        scrollable: true,
-        content: SizedBox(width: 480, child: VpnSection(vpn: vpn)),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Chiudi'),
-          ),
-        ],
-      ),
-    );
+bool _isBad(VpnState s) => s == VpnState.down || s == VpnState.failed;
 
-/// Accensione, scelta e importazione delle configurazioni WireGuard.
+/// La VPN in una finestra sua, dal pulsante con lo scudo.
+Future<void> showVpnDialog(
+  BuildContext context,
+  VpnController vpn,
+  LibraryController library,
+) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: const Text('VPN'),
+    scrollable: true,
+    content: SizedBox(
+      width: 520,
+      child: VpnSection(vpn: vpn, library: library),
+    ),
+    actions: [
+      FilledButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Chiudi'),
+      ),
+    ],
+  ),
+);
+
+/// Da dove passa un canale, un gruppo o una playlist: [route] sono i suoi
+/// bersagli (`ChannelVariant.route`), il primo è quello a cui si dà la regola.
+Future<void> showVpnChoice(
+  BuildContext context,
+  VpnController vpn, {
+  required String label,
+  required List<String> route,
+}) async {
+  final target = route.first;
+  final rule = vpn.rule(target);
+  final inherited = vpn.profileOf(route.skip(1).toList());
+  const auto = '-', direct = '';
+  final picked = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Da dove passa "$label"'),
+      scrollable: true,
+      content: RadioGroup<String>(
+        groupValue: rule == null ? auto : rule.vpn ?? direct,
+        onChanged: (v) => Navigator.pop(context, v),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RadioListTile(
+              key: const Key('vpn-choice-auto'),
+              value: auto,
+              autofocus: true,
+              title: const Text('Automatico'),
+              subtitle: Text(
+                'Come ciò che lo contiene: '
+                '${inherited?.name ?? 'rete normale'}',
+              ),
+            ),
+            for (final p in vpn.profiles)
+              RadioListTile(
+                key: Key('vpn-choice-${p.name}'),
+                value: p.id,
+                title: Text('Sempre da ${p.name}'),
+                subtitle: const Text('Si collega e si scollega da sola'),
+              ),
+            const RadioListTile(
+              key: Key('vpn-choice-direct'),
+              value: direct,
+              title: Text('Sempre dalla rete normale'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annulla'),
+        ),
+      ],
+    ),
+  );
+  if (picked == null) return;
+  if (picked == auto) return vpn.clearRule(target);
+  await vpn.setRule(
+    VpnRule(
+      target: target,
+      label: label,
+      vpn: picked == direct ? null : picked,
+    ),
+  );
+}
+
+/// Importazione delle configurazioni e scelta di che cosa ci passa.
 class VpnSection extends StatefulWidget {
-  const VpnSection({super.key, required this.vpn, this.pick = _pickConf});
+  const VpnSection({
+    super.key,
+    required this.vpn,
+    this.library,
+    this.pick = _pickConfig,
+  });
 
   final VpnController vpn;
+
+  /// Playlist, gruppi e canali tra cui scegliere.
+  final LibraryController? library;
 
   /// Scelta del file (sostituibile nei test).
   final Future<String?> Function() pick;
 
-  static Future<String?> _pickConf() =>
-      pickFile('Configurazione WireGuard', const ['conf']);
+  static Future<String?> _pickConfig() =>
+      pickFile('Configurazione OpenVPN o WireGuard', const ['ovpn', 'conf']);
 
   @override
   State<VpnSection> createState() => _VpnSectionState();
@@ -67,6 +165,9 @@ class _VpnSectionState extends State<VpnSection> {
   bool _busy = false;
   String? _message;
 
+  /// Esito dell'ultima prova, per configurazione.
+  final _tests = <String, String>{};
+
   VpnController get vpn => widget.vpn;
 
   Future<void> _add(String name, String config) async {
@@ -74,14 +175,28 @@ class _VpnSectionState extends State<VpnSection> {
       _busy = true;
       _message = null;
     });
-    String message;
+    String? message;
     try {
-      final p = await vpn.add(name, config);
+      VpnProfile p;
+      try {
+        p = await vpn.add(name, config);
+      } on VpnLoginNeeded {
+        if (!mounted) return;
+        final login = await showDialog<(String, String)>(
+          context: context,
+          builder: (_) => _LoginDialog(name: name),
+        );
+        if (login == null) {
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+        p = await vpn.add(name, config, username: login.$1, password: login.$2);
+      }
       message = p.full
-          ? '"${p.name}" aggiunta. Se il file ti è rimasto nei Download '
-                'puoi cancellarlo: contiene la chiave'
-          : '"${p.name}" porta solo alcune reti (AllowedIPs): con questa '
-                'accesa i canali che stanno altrove non si aprono';
+          ? '"${p.name}" aggiunta: scegli che cosa ci passa. Se il file ti è '
+                'rimasto nei Download puoi cancellarlo, contiene le chiavi'
+          : '"${p.name}" porta solo alcune reti: i canali che stanno altrove '
+                'da qui non si aprono';
     } on VpnException catch (e) {
       message = e.message;
     }
@@ -99,16 +214,19 @@ class _VpnSectionState extends State<VpnSection> {
     final String text;
     try {
       // Un file di configurazione è piccolo: il resto è un errore di scelta.
-      if (await File(path).length() > 64 * 1024) throw const FormatException();
+      if (await File(path).length() > 256 * 1024) throw const FormatException();
       text = await File(path).readAsString();
     } on Object {
       if (mounted) {
-        setState(() => _message = 'Non è un file di configurazione WireGuard');
+        setState(() => _message = 'Non è un file di configurazione VPN');
       }
       return;
     }
     final file = path.split(RegExp(r'[/\\]')).last;
-    await _add(file.replaceFirst(RegExp(r'\.conf$'), ''), text);
+    await _add(
+      file.replaceFirst(RegExp(r'\.(conf|ovpn)$', caseSensitive: false), ''),
+      text,
+    );
   }
 
   Future<void> _paste() async {
@@ -119,16 +237,32 @@ class _VpnSectionState extends State<VpnSection> {
     if (entered case (final name, final config)) await _add(name, config);
   }
 
+  Future<void> _login(VpnProfile p) async {
+    final login = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => _LoginDialog(name: p.name),
+    );
+    if (login case (final user, final password)) {
+      await vpn.setLogin(p.id, user, password);
+    }
+  }
+
+  Future<void> _test(VpnProfile p) async {
+    setState(() => _tests[p.id] = 'Mi collego…');
+    final problem = await vpn.test(p.id);
+    if (mounted) {
+      setState(() => _tests[p.id] = problem ?? 'Funziona ✓');
+    }
+  }
+
   Future<void> _remove(VpnProfile p) async {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Togliere "${p.name}"?'),
         content: Text(
-          vpn.enabled && p.id == vpn.selected?.id
-              ? 'La VPN si spegne e Palinsestra torna alla rete normale. Le '
-                    'chiavi vengono cancellate da questo computer.'
-              : 'Le chiavi vengono cancellate da questo computer.',
+          '${vpn.inUse(p.id) ? 'Ciò che ci passa torna alla rete normale. ' : ''}'
+          'Le chiavi vengono cancellate da questo computer.',
         ),
         actions: [
           TextButton(
@@ -145,13 +279,173 @@ class _VpnSectionState extends State<VpnSection> {
     if (sure ?? false) await vpn.remove(p.id);
   }
 
+  Future<void> _choose(String? id) async {
+    final library = widget.library;
+    if (library == null) return;
+    final picked = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => _TargetDialog(library: library),
+    );
+    if (picked case (final target, final label)) {
+      await vpn.setRule(VpnRule(target: target, label: label, vpn: id));
+    }
+  }
+
+  Widget _rules(String? id, String title) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title),
+      const SizedBox(height: 4),
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final r in vpn.rules)
+            if (r.vpn == id)
+              InputChip(
+                avatar: Icon(_iconOf(r.target), size: 18),
+                label: Text(r.label),
+                deleteButtonTooltipMessage: 'Togli ${r.label}',
+                onDeleted: () => vpn.clearRule(r.target),
+              ),
+          if (widget.library != null)
+            ActionChip(
+              key: Key('vpn-choose-${vpn.profile(id)?.name ?? ''}'),
+              avatar: const Icon(Icons.add, size: 18),
+              label: const Text('Aggiungi…'),
+              tooltip: 'Scegli una playlist, un gruppo o un canale',
+              onPressed: () => _choose(id),
+            ),
+        ],
+      ),
+    ],
+  );
+
+  static IconData _iconOf(String target) => switch (target[0]) {
+    's' => Icons.playlist_play,
+    'g' => Icons.folder_outlined,
+    _ => Icons.live_tv,
+  };
+
+  Widget _card(BuildContext context, VpnProfile p) {
+    final t = Theme.of(context);
+    final state = vpn.stateOf(p.id);
+    return Card(
+      key: ValueKey('vpn-${p.id}'),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  vpnIcon(state),
+                  color: _isBad(state)
+                      ? t.colorScheme.error
+                      : state == VpnState.up
+                      ? t.colorScheme.primary
+                      : null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(p.name, style: t.textTheme.titleMedium),
+                      Text(
+                        [
+                          p.kindName,
+                          p.endpoint,
+                          if (!p.full) 'solo alcune reti',
+                        ].join(' · '),
+                        style: t.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                if (p.login)
+                  IconButton(
+                    tooltip: 'Nome utente e password di ${p.name}',
+                    icon: const Icon(Icons.key_outlined),
+                    onPressed: () => _login(p),
+                  ),
+                IconButton(
+                  tooltip: 'Togli ${p.name}',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => _remove(p),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      switch (_tests[p.id]) {
+                        final test? => 'Prova: $test',
+                        _ => vpnProfileText(vpn, p),
+                      },
+                      style: _isBad(state)
+                          ? TextStyle(color: t.colorScheme.error)
+                          : null,
+                    ),
+                  ),
+                ),
+                if (state == VpnState.failed)
+                  TextButton(
+                    onPressed: () {
+                      setState(() => _tests.remove(p.id));
+                      vpn.retry(p.id);
+                    },
+                    child: const Text('Riprova'),
+                  )
+                else
+                  TextButton(
+                    key: Key('vpn-test-${p.name}'),
+                    onPressed: () => _test(p),
+                    child: const Text('Prova'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _rules(p.id, 'Ci passano sempre:'),
+            CheckboxListTile(
+              key: Key('vpn-all-${p.name}'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('Anche tutto il resto di Palinsestra'),
+              value: vpn.everything == p.id,
+              onChanged: (on) => vpn.setEverything(on ?? false ? p.id : null),
+            ),
+            SwitchListTile(
+              key: Key('vpn-block-${p.name}'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('Se cade, blocca'),
+              subtitle: Text(
+                p.block
+                    ? 'Senza VPN questi canali si fermano'
+                    : 'Senza VPN si va avanti dalla rete normale',
+              ),
+              value: p.block,
+              onChanged: (on) => vpn.setBlock(p.id, on),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: vpn,
     builder: (context, _) {
       final t = Theme.of(context);
-      final bad = vpn.state == VpnState.down || vpn.state == VpnState.failed;
-      if (!vpn.available && !vpn.enabled) {
+      final empty = vpn.profiles.isEmpty;
+      if (!vpn.available && empty) {
         return const Text(
           'Manca il componente della VPN: rilancia lo script '
           'd\'installazione dell\'app.',
@@ -160,77 +454,40 @@ class _VpnSectionState extends State<VpnSection> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Playlist, guide, loghi, canali e registrazioni di questo '
-            'computer passano dalla tua VPN WireGuard. Gli altri programmi '
-            'restano come sono.',
+          Text(
+            empty
+                ? 'Importa il file del tuo servizio VPN o del tuo router: '
+                      '.ovpn (OpenVPN) o .conf (WireGuard). Poi scegli quali '
+                      'playlist, gruppi o canali ci passano.'
+                : 'La VPN si collega da sola quando apri qualcosa che ci '
+                      'passa, e si scollega dopo tre minuti che non serve. '
+                      'Gli altri programmi restano come sono.',
           ),
-          SwitchListTile(
-            key: const Key('vpn-switch'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Usa la VPN'),
-            value: vpn.enabled,
-            onChanged: vpn.enabled || vpn.selected != null
-                ? vpn.setEnabled
-                : null,
-          ),
-          Semantics(
-            liveRegion: true,
-            child: Row(
-              children: [
-                Icon(
-                  vpnIcon(vpn.state),
-                  size: 20,
-                  color: bad ? t.colorScheme.error : null,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    vpn.profiles.isEmpty && !vpn.enabled
-                        ? 'Importa il file .conf che ti dà il tuo servizio VPN '
-                              'o il tuo router'
-                        : vpnStatusText(vpn),
-                    key: const Key('vpn-status'),
-                  ),
-                ),
-                if (vpn.state == VpnState.failed)
-                  TextButton(
-                    onPressed: vpn.retry,
-                    child: const Text('Riprova'),
-                  ),
-              ],
+          if (!empty)
+            SwitchListTile(
+              key: const Key('vpn-switch'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Usa le VPN'),
+              subtitle: vpn.enabled
+                  ? null
+                  : const Text('Spente: tutto va dalla rete normale'),
+              value: vpn.enabled,
+              onChanged: vpn.setEnabled,
             ),
-          ),
-          if (!vpn.enabled && vpn.problem != null)
+          if (vpn.problem case final problem?)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(vpn.problem!),
+              child: Text(
+                problem,
+                style: TextStyle(color: t.colorScheme.error),
+              ),
             ),
-          const SizedBox(height: 8),
-          RadioGroup<String>(
-            groupValue: vpn.selected?.id,
-            onChanged: (id) {
-              if (id != null) vpn.select(id);
-            },
-            child: Column(
-              children: [
-                for (final p in vpn.profiles)
-                  RadioListTile<String>(
-                    contentPadding: EdgeInsets.zero,
-                    value: p.id,
-                    title: Text(p.name),
-                    subtitle: Text(
-                      p.full ? p.endpoint : '${p.endpoint} · solo alcune reti',
-                    ),
-                    secondary: IconButton(
-                      tooltip: 'Togli ${p.name}',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => _remove(p),
-                    ),
-                  ),
-              ],
+          for (final p in vpn.profiles) _card(context, p),
+          if (vpn.everything != null || vpn.rules.any((r) => r.vpn == null))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: _rules(null, 'Sempre dalla rete normale:'),
             ),
-          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -240,7 +497,7 @@ class _VpnSectionState extends State<VpnSection> {
                 key: const Key('vpn-import'),
                 onPressed: _busy ? null : _import,
                 icon: const Icon(Icons.file_open_outlined),
-                label: const Text('Importa file .conf…'),
+                label: const Text('Importa file .ovpn o .conf…'),
               ),
               TextButton(
                 key: const Key('vpn-paste'),
@@ -256,14 +513,217 @@ class _VpnSectionState extends State<VpnSection> {
             ),
           const SizedBox(height: 8),
           Text(
-            'Le chiavi stanno nel portachiavi del sistema, mai nei backup. La '
-            'rete di casa resta diretta. Ciò che riceve o registra '
+            'Vince la scelta più precisa: canale, poi gruppo, poi playlist. '
+            'Chiavi e password stanno nel portachiavi del sistema, mai nei '
+            'backup. La rete di casa resta diretta. Ciò che riceve o registra '
             'Palinsestra Server passa dalla rete del server.',
             style: t.textTheme.bodySmall,
           ),
         ],
       );
     },
+  );
+}
+
+/// Scelta di una playlist, un gruppo o un canale: `(bersaglio, nome)`.
+class _TargetDialog extends StatefulWidget {
+  const _TargetDialog({required this.library});
+
+  final LibraryController library;
+
+  @override
+  State<_TargetDialog> createState() => _TargetDialogState();
+}
+
+class _TargetDialogState extends State<_TargetDialog> {
+  /// Oltre non si scorre: si cerca.
+  static const _max = 200;
+
+  String _text = '';
+
+  late final List<(String, String, IconData, String)> _all = _collect();
+
+  List<(String, String, IconData, String)> _collect() {
+    final library = widget.library;
+    final out = <(String, String, IconData, String)>[
+      for (final s in library.sources)
+        (RouteTarget.source(s.id), s.name, Icons.playlist_play, 'Playlist'),
+    ];
+    final root = library.library?.root;
+    if (root == null) return out;
+    void groups(GroupNode g) {
+      for (final child in g.groups) {
+        if (child.unit == null) {
+          if (RouteTarget.group(child) case final target?) {
+            out.add((
+              target,
+              child.path.join(' › '),
+              Icons.folder_outlined,
+              'Gruppo, ${child.allChannels.length} canali',
+            ));
+          }
+        }
+        groups(child);
+      }
+    }
+
+    groups(root);
+    final seen = <ChannelKey>{};
+    for (final c in root.allChannels) {
+      if (!library.isHidden(c) && seen.add(c.key)) {
+        out.add((
+          RouteTarget.channel(c.key),
+          c.name,
+          Icons.live_tv,
+          'Canale, ${c.primary.source.name}',
+        ));
+      }
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = _text.toLowerCase().split(RegExp(r'\s+'));
+    final found = _all
+        .where((e) => words.every(e.$2.toLowerCase().contains))
+        .take(_max + 1)
+        .toList();
+    return AlertDialog(
+      title: const Text('Che cosa ci passa'),
+      content: SizedBox(
+        width: 440,
+        height: 460,
+        child: Column(
+          children: [
+            TextField(
+              key: const Key('vpn-target-search'),
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Cerca playlist, gruppo o canale',
+                prefixIcon: Icon(Icons.search),
+              ),
+              onChanged: (v) => setState(() => _text = v),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: found.isEmpty
+                  ? const Center(child: Text('Non trovo nulla'))
+                  : ListView.builder(
+                      itemCount: found.length,
+                      itemBuilder: (context, i) {
+                        if (i == _max) {
+                          return const ListTile(
+                            dense: true,
+                            title: Text('Ce ne sono altri: scrivi il nome'),
+                          );
+                        }
+                        final (target, name, icon, about) = found[i];
+                        return ListTile(
+                          dense: true,
+                          leading: Icon(icon),
+                          title: Text(name),
+                          subtitle: Text(about),
+                          onTap: () => Navigator.pop(context, (target, name)),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annulla'),
+        ),
+      ],
+    );
+  }
+}
+
+class _LoginDialog extends StatefulWidget {
+  const _LoginDialog({required this.name});
+
+  final String name;
+
+  @override
+  State<_LoginDialog> createState() => _LoginDialogState();
+}
+
+class _LoginDialogState extends State<_LoginDialog> {
+  final _user = TextEditingController();
+  final _password = TextEditingController();
+  bool _visible = false;
+
+  @override
+  void dispose() {
+    _user.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    if (_user.text.trim().isEmpty || _password.text.isEmpty) return;
+    Navigator.pop(context, (_user.text.trim(), _password.text));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Accesso a "${widget.name}"'),
+    scrollable: true,
+    content: SizedBox(
+      width: 420,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Spesso non sono l\'email e la password del sito: nella pagina del '
+            'tuo servizio dedicata alla configurazione manuale cerca le '
+            '"credenziali di servizio".',
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const Key('vpn-user'),
+            controller: _user,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(labelText: 'Nome utente'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('vpn-password'),
+            controller: _password,
+            obscureText: !_visible,
+            autocorrect: false,
+            enableSuggestions: false,
+            onSubmitted: (_) => _done(),
+            decoration: InputDecoration(
+              labelText: 'Password',
+              suffixIcon: IconButton(
+                tooltip: _visible ? 'Nascondi' : 'Mostra',
+                icon: Icon(_visible ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setState(() => _visible = !_visible),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Annulla'),
+      ),
+      FilledButton(
+        key: const Key('vpn-login-ok'),
+        onPressed: _done,
+        child: const Text('Continua'),
+      ),
+    ],
   );
 }
 
@@ -309,8 +769,7 @@ class _PasteDialogState extends State<_PasteDialog> {
             autocorrect: false,
             enableSuggestions: false,
             decoration: const InputDecoration(
-              labelText: 'Testo del file .conf',
-              hintText: '[Interface]\nPrivateKey = …',
+              labelText: 'Testo del file .conf o .ovpn',
               alignLabelWithHint: true,
             ),
           ),

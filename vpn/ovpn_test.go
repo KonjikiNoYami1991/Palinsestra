@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"palinsestra/vpn/fake"
+)
+
+func openvpnServer(t *testing.T) *fake.Server {
+	t.Helper()
+	s, err := fake.StartOpenVPN()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	l, err := s.Listen(80)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, strings.Split(r.RemoteAddr, ":")[0])
+	}))
+	return s
+}
+
+func login(s *fake.Server) request {
+	return request{Config: s.Config(""), Username: fake.User, Password: fake.Password, Block: true}
+}
+
+func TestOpenVPN(t *testing.T) {
+	t.Parallel()
+	s := openvpnServer(t)
+	c := startWith(t, login(s))
+	go io.Copy(io.Discard, io.MultiReader(c.events.Buffered(), c.out))
+	// Nessuno l'ha collegata: lo fa la prima richiesta.
+	if code, body := c.get("http://" + fake.Host + "/"); code != 200 || !strings.HasPrefix(body, "10.9.0.") {
+		t.Fatal(code, body)
+	}
+	if s.Queries.Load() == 0 {
+		t.Fatal("il nome non è passato dal DNS del tunnel")
+	}
+}
+
+func TestOpenVPNWrongPassword(t *testing.T) {
+	t.Parallel()
+	s := openvpnServer(t)
+	req := login(s)
+	req.Password = "sbagliata"
+	c := startWith(t, req)
+	c.send(`{"connect": true}`)
+	limit := time.Now().Add(20 * time.Second)
+	for {
+		var e statusEvent
+		if err := c.events.Decode(&e); err != nil || time.Now().After(limit) {
+			t.Fatal(e, err)
+		}
+		if e.State == "failed" {
+			if !strings.Contains(e.Problem, "password") {
+				t.Fatal(e.Problem)
+			}
+			return
+		}
+	}
+}
+
+func TestOpenVPNGone(t *testing.T) {
+	t.Parallel()
+	s := openvpnServer(t)
+	c := startWith(t, login(s))
+	c.waitUp()
+	s.Close()
+	go c.proxy.Get("http://" + fake.Host + "/")
+	limit := time.Now().Add(50 * time.Second)
+	for {
+		var e statusEvent
+		if err := c.events.Decode(&e); err != nil || time.Now().After(limit) {
+			t.Fatal("la caduta non si vede", e, err)
+		}
+		if e.State != "up" {
+			return
+		}
+	}
+}
+
+// Senza blocco, quello che la VPN non porta passa dalla rete normale.
+func TestFallback(t *testing.T) {
+	t.Parallel()
+	s := openvpnServer(t)
+	req := login(s)
+	s.Close()
+	link := newLink(mustPlan(t, req), false)
+	defer link.close()
+	link.wake()
+	link.mu.Lock()
+	link.since = time.Now().Add(-patience) // già aspettato abbastanza
+	link.mu.Unlock()
+	home := httptest.NewServer(http.NotFoundHandler())
+	defer home.Close()
+	// Un indirizzo pubblico che dalla rete normale rifiuta subito: conta che
+	// ci si provi, non che risponda.
+	_, err := link.Dial(t.Context(), "localhost.invalid:1")
+	if err == nil || err == errDown {
+		t.Fatal("non ha provato la rete normale:", err)
+	}
+	link.block = true
+	if _, err := link.Dial(t.Context(), "localhost.invalid:1"); err != errDown {
+		t.Fatal("bloccata, ma è uscita:", err)
+	}
+}
+
+// Il tunnel cade mentre ci si sta collegando a un sito: si passa subito alla
+// rete normale, senza aspettare la scadenza.
+func TestDropWhileDialing(t *testing.T) {
+	t.Parallel()
+	s := openvpnServer(t)
+	link := newLink(mustPlan(t, login(s)), false)
+	defer link.close()
+	link.wake()
+	connect(t, link)
+	s.Close()
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		link.mu.Lock()
+		link.set(Status{State: "down"})
+		link.mu.Unlock()
+	}()
+	begun := time.Now()
+	ctx, cancel := context.WithTimeout(t.Context(), dialTimeout)
+	defer cancel()
+	if _, err := link.Dial(ctx, "localhost.invalid:1"); err == nil || err == errDown {
+		t.Fatal("non ha provato la rete normale:", err)
+	}
+	if d := time.Since(begun); d > 5*time.Second {
+		t.Fatal("ha aspettato troppo:", d)
+	}
+}
+
+func connect(t *testing.T, link *Link) {
+	t.Helper()
+	limit := time.Now().Add(15 * time.Second)
+	for {
+		link.tick(time.Now())
+		if s, _ := link.current(); s.State == "up" {
+			return
+		}
+		if time.Now().After(limit) {
+			t.Fatal("non si collega")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func TestIdle(t *testing.T) {
+	t.Parallel()
+	s := openvpnServer(t)
+	link := newLink(mustPlan(t, login(s)), true)
+	defer link.close()
+	link.wake()
+	connect(t, link)
+	c, err := link.Dial(t.Context(), fake.Host+":80")
+	if err != nil {
+		t.Fatal(err)
+	}
+	link.tick(time.Now().Add(time.Hour))
+	if s, _ := link.current(); s.State != "up" {
+		t.Fatal("scollegata mentre serve:", s.State)
+	}
+	c.Close()
+	link.tick(time.Now().Add(idleAfter / 2))
+	if s, _ := link.current(); s.State != "up" {
+		t.Fatal("scollegata troppo presto")
+	}
+	link.tick(time.Now().Add(2 * idleAfter))
+	if s, _ := link.current(); s.State != "idle" {
+		t.Fatal("resta collegata:", s.State)
+	}
+}
+
+func mustPlan(t *testing.T, r request) *plan {
+	t.Helper()
+	p, err := makePlan(r.Config, r.Username, r.Password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+const ca = "<ca>\n-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n</ca>\n"
+
+func TestParseOpenVPN(t *testing.T) {
+	text := "\ufeff# commento\r\nclient\r\ndev tun\r\nproto tcp-client\r\nport 443\r\n" +
+		"remote uno.example\r\nremote due.example 1195 udp ; fine\r\n" +
+		"<connection>\nremote tre.example 80 tcp\n</connection>\n" +
+		"verify-x509-name \"CN=il server\" name\nauth sha256\ndata-ciphers AES-256-GCM:?AES-128-CBC\n" +
+		"dhcp-option DNS 10.0.0.1\nroute 192.168.7.0 255.255.255.0\nauth-user-pass credenziali.txt\n" +
+		"up \"rm -rf /\"\nopzione-inventata 3\n" + ca
+	if !isOpenVPN(text) || isOpenVPN(conf("0.0.0.0/0")) || isOpenVPN("#EXTM3U\nhttp://a.example") {
+		t.Fatal("tipo non riconosciuto")
+	}
+	c, err := parseOpenVPN(text, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := c.options.Transport.Remotes
+	if len(r) != 3 || r[0].Port != 443 || r[0].Protocol != "tcp" || r[1].Port != 1195 || r[1].Protocol != "udp" ||
+		r[2].Host != "tre.example" || r[2].Port != 80 {
+		t.Fatalf("%+v", r)
+	}
+	if c.options.TLS.VerifyX509Name != "CN=il server" || c.options.DataChannel.Auth != "SHA256" || !c.needsLogin ||
+		len(c.private) != 1 || c.private[0].String() != "192.168.7.0/24" || len(c.dns) != 1 {
+		t.Fatalf("%+v", c)
+	}
+	for name, bad := range map[string]string{
+		"senza server": "client\n" + ca,
+		"senza ca":     "client\nremote a\n",
+		"file esterno": "client\nremote a\nca ca.crt\n",
+		"tap":          "client\nremote a\ndev tap\n" + ca,
+		"blocco":       "client\nremote a\n<ca>\nAAAA\n",
+		"cifrario":     "client\nremote a\ncipher INVENTATO\n" + ca,
+		"porta":        "client\nremote a 99999\n" + ca,
+	} {
+		if _, err := parseOpenVPN(bad, "", ""); err == nil {
+			t.Errorf("%s: accettato", name)
+		}
+	}
+}

@@ -11,14 +11,17 @@ import 'package:storage_core/storage_core.dart';
 
 import 'keychain_vault.dart';
 
-/// Una configurazione WireGuard importata, senza le chiavi.
+/// Una configurazione importata (WireGuard o OpenVPN), senza le chiavi.
 @immutable
 final class VpnProfile {
   const VpnProfile({
     required this.id,
     required this.name,
     this.endpoint = '',
+    this.kind = '',
     this.full = true,
+    this.login = false,
+    this.block = false,
   });
 
   final String id;
@@ -27,14 +30,42 @@ final class VpnProfile {
   /// Server a cui si collega (`host:porta`).
   final String endpoint;
 
+  /// `wireguard` o `openvpn`.
+  final String kind;
+
   /// Porta tutta Internet, o solo alcune reti.
   final bool full;
+
+  /// Vuole nome utente e password.
+  final bool login;
+
+  /// Se cade ferma ciò che ci deve passare, invece di usare la rete normale.
+  final bool block;
+
+  String get kindName => switch (kind) {
+    'openvpn' => 'OpenVPN',
+    'wireguard' => 'WireGuard',
+    _ => 'VPN',
+  };
+
+  VpnProfile withBlock(bool block) => VpnProfile(
+    id: id,
+    name: name,
+    endpoint: endpoint,
+    kind: kind,
+    full: full,
+    login: login,
+    block: block,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
     'endpoint': endpoint,
+    'kind': kind,
     'full': full,
+    'login': login,
+    'block': block,
   };
 
   static VpnProfile? fromJson(Object? data) => switch (data) {
@@ -42,18 +73,54 @@ final class VpnProfile {
       id: id,
       name: name,
       endpoint: data['endpoint'] as String? ?? '',
+      kind: data['kind'] as String? ?? 'wireguard',
       full: data['full'] != false,
+      login: data['login'] == true,
+      block: data['block'] == true,
     ),
     _ => null,
   };
 }
 
-/// [connecting] vale anche dopo una caduta del programma d'appoggio, mentre
-/// riparte; [down] = il server non risponde più; [failed] = serve l'utente.
-enum VpnState { off, connecting, up, down, failed }
+/// Da dove passa un canale, un gruppo o una playlist ([target] è un nome di
+/// `RouteTarget`).
+@immutable
+final class VpnRule {
+  const VpnRule({required this.target, required this.label, this.vpn});
+
+  final String target;
+
+  /// Nome da mostrare: il canale può non essere più in nessuna playlist.
+  final String label;
+
+  /// Id della configurazione; `null` = sempre rete normale.
+  final String? vpn;
+
+  Map<String, Object?> toJson() => {
+    'target': target,
+    'label': label,
+    'vpn': vpn,
+  };
+
+  static VpnRule? fromJson(Object? data) => switch (data) {
+    {'target': final String target, 'label': final String label} => VpnRule(
+      target: target,
+      label: label,
+      vpn: data['vpn'] as String?,
+    ),
+    _ => null,
+  };
+}
+
+/// Dal meno al più grave: lo stato di tutte insieme è il peggiore.
+///
+/// [idle] = pronta, si collega quando serve; [connecting] vale anche dopo una
+/// caduta, mentre riparte; [down] = il server non risponde più; [failed] =
+/// serve l'utente.
+enum VpnState { off, idle, up, connecting, down, failed }
 
 /// Errore da mostrare così com'è (mai con le chiavi).
-final class VpnException implements Exception {
+base class VpnException implements Exception {
   const VpnException(this.message);
   final String message;
 
@@ -61,16 +128,21 @@ final class VpnException implements Exception {
   String toString() => message;
 }
 
-/// La VPN dell'app: importa i file `.conf` di WireGuard e fa passare dal
-/// tunnel tutto il traffico di Palinsestra (non quello del computer).
+/// La configurazione è buona ma vuole nome utente e password.
+final class VpnLoginNeeded extends VpnException {
+  const VpnLoginNeeded() : super('Servono nome utente e password della VPN');
+}
+
+/// Le VPN dell'app: importa i file di configurazione e decide che cosa passa
+/// da quale. Vale solo per Palinsestra, non per il resto del computer.
 ///
-/// Il tunnel lo tiene un programma a parte (`vpn/`, in Go), senza permessi di
-/// amministratore: apre un proxy su 127.0.0.1 e l'app usa solo quello
-/// ([NetworkTunnel]). Finché la VPN è accesa e il proxy non c'è, l'app non fa
-/// uscire nulla.
+/// Ogni VPN in uso ha un programma a parte (`vpn/`, in Go), senza permessi di
+/// amministratore: apre un proxy su 127.0.0.1, si collega alla prima
+/// richiesta e si scollega quando non serve più. Le regole arrivano al resto
+/// dell'app come [NetworkRoutes].
 ///
 /// Le configurazioni complete stanno nel portachiavi e al programma arrivano
-/// dal suo ingresso; in `vpn.json` ci sono solo nomi e server.
+/// dal suo ingresso; in `vpn.json` ci sono solo nomi, server e regole.
 class VpnController extends ChangeNotifier {
   VpnController._(
     this._file,
@@ -80,13 +152,12 @@ class VpnController extends ChangeNotifier {
     this._environment,
   );
 
-  /// Legge lo stato salvato e, se la VPN era accesa, blocca subito la rete:
-  /// va aspettato prima di qualunque download. [apply] porta il tunnel a
-  /// tutti gli isolate.
+  /// Legge lo stato salvato e prepara le VPN in uso: va aspettato prima di
+  /// qualunque download. [apply] porta le regole a tutti gli isolate.
   static Future<VpnController> load(
     File file, {
     required SecretStore secrets,
-    required Future<void> Function(NetworkTunnel? tunnel) apply,
+    required Future<void> Function(NetworkRoutes routes) apply,
     String? helper,
     Map<String, String>? environment,
   }) async {
@@ -105,36 +176,74 @@ class VpnController extends ChangeNotifier {
 
   final File _file;
   final SecretStore _secrets;
-  final Future<void> Function(NetworkTunnel?) _apply;
+  final Future<void> Function(NetworkRoutes) _apply;
   final String? _helper;
   final Map<String, String> _environment;
 
   final _profiles = <VpnProfile>[];
-
-  /// Configurazioni di questa sessione: il portachiavi può non esserci.
-  final _configs = <String, String>{};
-  String? _selected;
-  VpnState _state = VpnState.off;
+  final _rules = <String, VpnRule>{};
+  String? _everything;
+  bool _enabled = true;
   String? _problem;
-  bool _enabled = false;
 
-  Process? _process;
-  Timer? _restart;
-  int _failures = 0;
+  /// Segreti di questa sessione: il portachiavi può non esserci.
+  final _known = <String, _VpnSecret>{};
+  final _runners = <String, _Runner>{};
 
-  /// Cresce a ogni accensione e spegnimento: ciò che arriva da un programma
-  /// di prima si scarta.
-  int _run = 0;
+  /// Configurazioni in prova, anche se non ci passa nulla.
+  final _testing = <String>{};
+  bool _closed = false;
   Future<void> _saving = Future.value();
+  Future<void> _applying = Future.value();
 
   List<VpnProfile> get profiles => List.unmodifiable(_profiles);
-  VpnProfile? get selected =>
-      _profiles.where((p) => p.id == _selected).firstOrNull;
-  bool get enabled => _enabled;
-  VpnState get state => _state;
+  VpnProfile? profile(String? id) =>
+      _profiles.where((p) => p.id == id).firstOrNull;
 
-  /// Che cosa non va, da mostrare.
+  /// Interruttore generale: da spento tutto va dalla rete normale, e le
+  /// scelte restano per la prossima volta.
+  bool get enabled => _enabled;
+
+  /// Regole, nell'ordine in cui sono state date.
+  Iterable<VpnRule> get rules => _rules.values;
+  VpnRule? rule(String target) => _rules[target];
+
+  /// Id della VPN di tutto ciò che non ha una regola (`null` = nessuna).
+  String? get everything => _everything;
+
+  /// Che cosa non va, oltre alle singole VPN.
   String? get problem => _problem;
+
+  /// Da che VPN passa adesso [route] (`null` = rete normale).
+  VpnProfile? profileOf(List<String> route) {
+    for (final t in route) {
+      if (_rules[t] case final r?) return profile(r.vpn);
+    }
+    return profile(_everything);
+  }
+
+  bool inUse(String id) =>
+      _everything == id || _rules.values.any((r) => r.vpn == id);
+
+  VpnState stateOf(String id) => _runners[id]?.state ?? VpnState.off;
+  String? problemOf(String id) => _runners[id]?.problem;
+
+  /// La VPN messa peggio tra quelle in uso.
+  VpnProfile? get worst {
+    VpnProfile? out;
+    for (final p in _profiles) {
+      if (_runners.containsKey(p.id) &&
+          (out == null || stateOf(p.id).index > stateOf(out.id).index)) {
+        out = p;
+      }
+    }
+    return out;
+  }
+
+  VpnState get state => switch (worst) {
+    final p? => stateOf(p.id),
+    _ => VpnState.off,
+  };
 
   /// Il programma d'appoggio è installato.
   bool get available => _helper != null;
@@ -166,20 +275,38 @@ class VpnController extends ChangeNotifier {
       _profiles.addAll([
         for (final p in data['profiles'] as List) ?VpnProfile.fromJson(p),
       ]);
-      _selected = data['selected'] as String?;
-      _enabled = data['enabled'] == true;
-      if (_enabled) await _start();
+      for (final r in data['rules'] as List? ?? const []) {
+        if (VpnRule.fromJson(r) case final rule?) _rules[rule.target] = rule;
+      }
+      // `selected`: la prima versione, con una VPN sola per tutto.
+      _everything = (data['everything'] ?? data['selected']) as String?;
+      _enabled = data['enabled'] != false;
     } on Object {
-      // Era accesa o no? Nel dubbio non esce nulla, e lo si dice.
-      _enabled = true;
-      await _fail('Non riesco a leggere le impostazioni della VPN');
+      _profiles.clear();
+      _rules.clear();
+      _everything = null;
+      _problem =
+          'Non riesco a leggere le impostazioni della VPN: importa di nuovo '
+          'i file. Intanto si usa la rete normale';
+      return;
     }
+    // Chi non blocca userebbe la rete normale finché il programma non è
+    // pronto: al primo download deve già esserlo.
+    await _sync().timeout(const Duration(seconds: 8), onTimeout: () {});
   }
 
-  /// Controlla e aggiunge una configurazione (il testo di un file `.conf`).
-  /// Lancia [VpnException] se non va bene.
-  Future<VpnProfile> add(String name, String config) async {
-    final about = await _check(config);
+  /// Controlla e aggiunge una configurazione (il testo di un file `.conf` o
+  /// `.ovpn`). Lancia [VpnLoginNeeded] se servono nome utente e password,
+  /// [VpnException] se non va bene.
+  Future<VpnProfile> add(
+    String name,
+    String config, {
+    String username = '',
+    String password = '',
+  }) async {
+    final secret = _VpnSecret(config, username, password);
+    final about = await _check(secret);
+    if (about['login'] == true) throw const VpnLoginNeeded();
     final id = List.generate(
       16,
       (_) => Random.secure().nextInt(16).toRadixString(16),
@@ -189,30 +316,64 @@ class VpnController extends ChangeNotifier {
       id: id,
       name: clean.isEmpty ? 'VPN' : clean,
       endpoint: about['endpoint'] as String? ?? '',
+      kind: about['kind'] as String? ?? '',
       full: about['full'] != false,
+      login: username.isNotEmpty,
     );
-    _configs[id] = config;
-    String? warning;
-    try {
-      await _secrets.write('$_secretPrefix$id', config);
-    } on Object catch (e) {
-      debugPrint('Portachiavi non disponibile (${e.runtimeType})');
-      warning =
-          'Portachiavi non disponibile: "${profile.name}" vale solo finché '
-          'l\'app resta aperta';
-    }
+    _problem = null;
+    await _remember(profile, secret);
     _profiles.add(profile);
-    _selected ??= id;
-    if (!_enabled) _problem = warning;
     _save();
     notifyListeners();
     return profile;
   }
 
-  Future<Map<String, Object?>> _check(String config) async {
+  Future<void> _remember(VpnProfile p, _VpnSecret secret) async {
+    _known[p.id] = secret;
+    try {
+      await _secrets.write('$_secretPrefix${p.id}', secret.encode());
+    } on Object catch (e) {
+      debugPrint('Portachiavi non disponibile (${e.runtimeType})');
+      _problem =
+          'Portachiavi non disponibile: "${p.name}" vale solo finché l\'app '
+          'resta aperta';
+    }
+  }
+
+  /// Nuovi nome utente e password per una configurazione che li chiede.
+  Future<void> setLogin(String id, String username, String password) async {
+    final p = profile(id);
+    if (p == null) return;
+    final _VpnSecret secret;
+    try {
+      secret = await _secretOf(p);
+    } on VpnException catch (e) {
+      _problem = e.message;
+      notifyListeners();
+      return;
+    }
+    await _remember(p, _VpnSecret(secret.config, username, password));
+    await _restart(id);
+  }
+
+  Future<_VpnSecret> _secretOf(VpnProfile p) async {
+    try {
+      return _known[p.id] ??= _VpnSecret.decode(
+        await _secrets.read('$_secretPrefix${p.id}') ??
+            (throw const FormatException()),
+      );
+    } on Object {
+      throw VpnException(
+        'Le chiavi di "${p.name}" non sono nel portachiavi: importa di nuovo '
+        'il file',
+      );
+    }
+  }
+
+  Future<Map<String, Object?>> _check(_VpnSecret secret) async {
     final Process process;
     try {
-      process = await _spawn(config, check: true);
+      process = await _spawn(secret, check: true);
     } on ProcessException {
       throw const VpnException('Il componente della VPN non parte');
     }
@@ -231,16 +392,14 @@ class VpnController extends ChangeNotifier {
     throw const VpnException('Il componente della VPN non risponde');
   }
 
+  /// Toglie una configurazione e le regole che la usano.
   Future<void> remove(String id) async {
-    if (id == _selected) {
-      await setEnabled(false);
-      _selected = null;
-    }
     _profiles.removeWhere((p) => p.id == id);
-    _configs.remove(id);
-    _selected ??= _profiles.firstOrNull?.id;
-    _save();
-    notifyListeners();
+    _rules.removeWhere((_, r) => r.vpn == id);
+    if (_everything == id) _everything = null;
+    _known.remove(id);
+    _testing.remove(id);
+    await _changed();
     try {
       await _secrets.delete('$_secretPrefix$id');
     } on Object catch (e) {
@@ -248,143 +407,210 @@ class VpnController extends ChangeNotifier {
     }
   }
 
-  /// Sceglie la configurazione; con la VPN accesa ci passa subito.
-  Future<void> select(String id) async {
-    if (id == _selected || !_profiles.any((p) => p.id == id)) return;
-    _selected = id;
-    _save();
-    if (_enabled) {
-      _failures = 0;
-      await _start();
-    } else {
-      notifyListeners();
-    }
-  }
-
   Future<void> setEnabled(bool on) async {
     if (on == _enabled) return;
-    if (on && selected == null) return;
     _enabled = on;
-    _failures = 0;
+    await _changed();
+  }
+
+  /// La VPN di tutto ciò che non ha una regola sua (`null` = nessuna).
+  Future<void> setEverything(String? id) async {
+    if (id == _everything) return;
+    _everything = id;
+    await _changed();
+  }
+
+  Future<void> setRule(VpnRule rule) async {
+    _rules[rule.target] = rule;
+    await _changed();
+  }
+
+  /// [target] torna a seguire il suo gruppo, la sua playlist o la scelta
+  /// generale.
+  Future<void> clearRule(String target) async {
+    if (_rules.remove(target) != null) await _changed();
+  }
+
+  Future<void> setBlock(String id, bool block) async {
+    final i = _profiles.indexWhere((p) => p.id == id);
+    if (i < 0 || _profiles[i].block == block) return;
+    _profiles[i] = _profiles[i].withBlock(block);
     _save();
-    if (on) return _start();
-    _run++;
-    _stopProcess();
-    _state = VpnState.off;
-    _problem = null;
+    await _restart(id);
+  }
+
+  Future<void> _changed() {
+    _save();
     notifyListeners();
-    await _apply(null);
+    return _sync();
   }
 
   /// Riprova subito dopo un errore.
-  Future<void> retry() async {
-    if (!_enabled) return;
-    _failures = 0;
-    await _start();
+  Future<void> retry(String id) => _restart(id);
+
+  Future<void> _restart(String id) {
+    _runners.remove(id)?.stop();
+    notifyListeners();
+    return _sync();
   }
 
-  Future<void> _start() async {
-    final run = ++_run;
-    _stopProcess();
-    _state = VpnState.connecting;
-    _problem = null;
+  /// Si collega davvero, anche se non ci passa ancora nulla. Dice com'è
+  /// andata (`null` = bene).
+  Future<String?> test(String id) async {
+    _testing.add(id);
+    try {
+      await _sync();
+      final runner = _runners[id];
+      if (runner == null) return 'La VPN non c\'è più';
+      runner.send({'connect': true});
+      final limit = DateTime.now().add(const Duration(seconds: 40));
+      while (DateTime.now().isBefore(limit)) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        if (_runners[id] != runner) return 'Prova interrotta';
+        switch (runner.state) {
+          case VpnState.up:
+            return null;
+          case VpnState.failed:
+            return runner.problem ?? 'Collegamento non riuscito';
+          default:
+        }
+      }
+      return runner.problem ?? 'Il server non risponde';
+    } finally {
+      _testing.remove(id);
+      await _sync();
+    }
+  }
+
+  /// Fa partire e ferma i programmi d'appoggio secondo le regole, e manda le
+  /// regole a tutta l'app. Finisce quando ognuno è pronto o ha un problema.
+  Future<void> _sync() async {
+    if (_closed) return;
+    bool wanted(String id) =>
+        profile(id) != null &&
+        (_testing.contains(id) || (_enabled && inUse(id)));
+    for (final id in _runners.keys.toList()) {
+      if (!wanted(id)) _runners.remove(id)?.stop();
+    }
+    final started = <Future<void>>[];
+    for (final p in _profiles) {
+      if (!wanted(p.id) || _runners.containsKey(p.id)) continue;
+      final r = _runners[p.id] = _Runner(p);
+      started.add(_start(r));
+    }
+    // Chi blocca deve bloccare già adesso.
+    await _sendRoutes();
+    if (started.isEmpty) return;
     notifyListeners();
-    // Prima si chiude tutto, poi si cerca il tunnel.
-    await _apply(const NetworkTunnel());
-    if (run != _run) return;
-    final profile = selected;
-    if (profile == null) return _fail('Nessuna configurazione scelta');
+    await Future.wait(started);
+  }
+
+  Future<void> _sendRoutes() {
+    final routes = !_enabled
+        ? const NetworkRoutes()
+        : NetworkRoutes(
+            tunnels: {
+              for (final p in _profiles)
+                if (inUse(p.id))
+                  p.id: NetworkTunnel(
+                    proxy: _runners[p.id]?.proxy,
+                    private: _runners[p.id]?.private ?? const [],
+                    block: p.block,
+                  ),
+            },
+            rules: {for (final r in _rules.values) r.target: r.vpn},
+            everything: _everything,
+          );
+    return _applying = _applying.then((_) => _apply(routes));
+  }
+
+  Future<void> _start(_Runner r) async {
+    final p = r.profile;
+    void fail(String message) {
+      if (r.stopped) return;
+      r
+        ..release()
+        ..state = VpnState.failed
+        ..problem = message;
+      notifyListeners();
+      unawaited(_sendRoutes());
+    }
+
     if (_leakyNoProxy()) {
-      return _fail(
+      return fail(
         'La variabile no_proxy di questo computer farebbe uscire alcuni canali '
         'senza VPN: toglila e riapri l\'app',
       );
     }
-    final String? config;
-    try {
-      config = _configs[profile.id] ??=
-          await _secrets.read('$_secretPrefix${profile.id}') ??
-          (throw const FormatException());
-    } on Object {
-      if (run != _run) return;
-      return _fail(
-        'Le chiavi di "${profile.name}" non sono nel portachiavi: importa di '
-        'nuovo il file',
-      );
-    }
-    if (run != _run) return;
     final Process process;
     try {
-      process = await _spawn(config);
+      process = await _spawn(await _secretOf(p), block: p.block);
     } on VpnException catch (e) {
-      if (run == _run) await _fail(e.message);
-      return;
+      return fail(e.message);
     } on ProcessException {
-      if (run == _run) await _fail('Il componente della VPN non parte');
-      return;
+      return fail('Il componente della VPN non parte');
     }
-    if (run != _run) {
+    if (r.stopped) {
       process.kill();
       return;
     }
-    _process = process;
-    var refused = false;
+    r.process = process;
+    final ready = Completer<void>();
+    void done() {
+      if (!ready.isCompleted) ready.complete();
+    }
+
     _messages(process).listen(
       (m) {
-        if (run != _run) return;
+        if (r.stopped || r.process != process) return;
         switch (m) {
           case {'event': 'ready', 'port': final int port}:
-            unawaited(
-              _apply(
-                NetworkTunnel(
-                  proxy: '127.0.0.1:$port',
-                  private: [...(m['private'] as List? ?? const []).cast()],
-                ),
-              ),
-            );
+            r
+              ..proxy = '127.0.0.1:$port'
+              ..private = [...(m['private'] as List? ?? const []).cast()]
+              ..state = VpnState.idle
+              ..problem = null;
+            notifyListeners();
+            unawaited(_sendRoutes().whenComplete(done));
           case {'event': 'status', 'state': final String state}:
-            _onStatus(state, m['problem'] as String?);
+            _onStatus(r, state, m['problem'] as String?);
           case {'event': 'error', 'message': final String message}:
-            refused = true;
-            unawaited(_fail('VPN non partita: $message'));
+            fail('VPN non partita: $message');
         }
       },
       onDone: () {
-        if (run != _run || refused) return;
-        // Caduto da solo: la rete resta chiusa finché non riparte.
-        _process = null;
-        _state = VpnState.connecting;
-        _problem = 'Il componente della VPN si è chiuso: lo riavvio';
+        done();
+        if (r.stopped || r.process != process) return;
+        // Caduto da solo: riparte, sempre più di rado.
+        r
+          ..release()
+          ..state = VpnState.connecting
+          ..problem = 'Il componente della VPN si è chiuso: lo riavvio';
         notifyListeners();
-        unawaited(_apply(const NetworkTunnel()));
-        _restart = Timer(
-          Duration(seconds: min(30, 1 << min(5, _failures++))),
-          () => unawaited(_start()),
+        unawaited(_sendRoutes());
+        r.restart = Timer(
+          Duration(seconds: min(30, 1 << min(5, r.failures++))),
+          () => unawaited(_start(r)),
         );
       },
     );
+    await ready.future;
   }
 
-  void _onStatus(String name, String? problem) {
+  void _onStatus(_Runner r, String name, String? problem) {
     final state = switch (name) {
+      'idle' => VpnState.idle,
       'up' => VpnState.up,
       'down' => VpnState.down,
+      'failed' => VpnState.failed,
       _ => VpnState.connecting,
     };
-    if (state == VpnState.up) _failures = 0;
-    if (state == _state && problem == _problem) return;
-    _state = state;
-    _problem = problem;
+    if (state == VpnState.up) r.failures = 0;
+    if (state == r.state && problem == r.problem) return;
+    r
+      ..state = state
+      ..problem = problem;
     notifyListeners();
-  }
-
-  Future<void> _fail(String message) async {
-    _run++;
-    _stopProcess();
-    _state = VpnState.failed;
-    _problem = message;
-    notifyListeners();
-    await _apply(const NetworkTunnel());
   }
 
   /// libmpv salta il proxy per i nomi in `no_proxy`, e non c'è modo di
@@ -401,7 +627,11 @@ class VpnController extends ChangeNotifier {
     });
   }
 
-  Future<Process> _spawn(String config, {bool check = false}) async {
+  Future<Process> _spawn(
+    _VpnSecret secret, {
+    bool check = false,
+    bool block = false,
+  }) async {
     final helper = _helper;
     if (helper == null) {
       throw const VpnException(
@@ -414,7 +644,11 @@ class VpnController extends ChangeNotifier {
     // Dall'ingresso: la riga di comando la vedono anche gli altri programmi.
     // Resta aperto: se l'app si chiude, anche male, si chiude anche il tunnel.
     process.stdin.writeln(
-      jsonEncode({'config': config, if (check) 'check': true}),
+      jsonEncode({
+        ...secret.toJson(),
+        if (check) 'check': true,
+        if (block) 'block': true,
+      }),
     );
     return process;
   }
@@ -432,18 +666,12 @@ class VpnController extends ChangeNotifier {
         }
       });
 
-  void _stopProcess() {
-    _restart?.cancel();
-    _restart = null;
-    _process?.kill();
-    _process = null;
-  }
-
   void _save() {
     final text = const JsonEncoder.withIndent('  ').convert({
       'enabled': _enabled,
-      'selected': ?_selected,
+      'everything': ?_everything,
       'profiles': [for (final p in _profiles) p.toJson()],
+      'rules': [for (final r in _rules.values) r.toJson()],
     });
     _saving = _saving.then((_) async {
       try {
@@ -457,13 +685,86 @@ class VpnController extends ChangeNotifier {
     });
   }
 
+  @override
+  void notifyListeners() {
+    if (!_closed) super.notifyListeners();
+  }
+
   /// Attende la fine dei salvataggi in corso (uscita, test).
   Future<void> flush() => _saving;
 
-  /// Chiusura dell'app: la rete resta com'è, il programma si ferma.
+  /// Chiusura dell'app: le regole restano com'erano, i programmi si fermano.
   Future<void> close() async {
-    _run++;
-    _stopProcess();
+    _closed = true;
+    for (final r in _runners.values) {
+      r.stop();
+    }
+    _runners.clear();
     await flush();
+  }
+}
+
+/// Il contenuto del portachiavi per una configurazione.
+final class _VpnSecret {
+  const _VpnSecret(this.config, [this.username = '', this.password = '']);
+
+  final String config;
+  final String username;
+  final String password;
+
+  Map<String, String> toJson() => {
+    'config': config,
+    if (username.isNotEmpty) 'username': username,
+    if (password.isNotEmpty) 'password': password,
+  };
+
+  String encode() => jsonEncode(toJson());
+
+  /// Senza JSON è della prima versione: solo il testo del file.
+  static _VpnSecret decode(String text) {
+    if (!text.startsWith('{')) return _VpnSecret(text);
+    final m = jsonDecode(text) as Map;
+    return _VpnSecret(
+      m['config'] as String,
+      m['username'] as String? ?? '',
+      m['password'] as String? ?? '',
+    );
+  }
+}
+
+/// Il programma d'appoggio di una configurazione.
+final class _Runner {
+  _Runner(this.profile);
+
+  final VpnProfile profile;
+  Process? process;
+  Timer? restart;
+  int failures = 0;
+  bool stopped = false;
+  String? proxy;
+  List<String> private = const [];
+  VpnState state = VpnState.connecting;
+  String? problem;
+
+  void send(Map<String, Object?> command) {
+    try {
+      process?.stdin.writeln(jsonEncode(command));
+    } on Object {
+      // Già chiuso: se ne accorge chi ascolta le sue uscite.
+    }
+  }
+
+  /// Il programma non c'è più, o non serve più.
+  void release() {
+    restart?.cancel();
+    restart = null;
+    process?.kill();
+    process = null;
+    proxy = null;
+  }
+
+  void stop() {
+    stopped = true;
+    release();
   }
 }

@@ -8,6 +8,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/storage_core.dart' show NetworkOptions;
 
 import 'health_run.dart';
 import 'guide_data.dart';
@@ -670,7 +671,11 @@ class LibraryController extends ChangeNotifier {
       pause: pause,
       probe:
           _probe ??
-          (v) => probe!.probe(v.entry.streamUrl, userAgent: v.source.userAgent),
+          (v) => NetworkOptions.via(
+            v.route,
+            () =>
+                probe!.probe(v.entry.streamUrl, userAgent: v.source.userAgent),
+          ),
       save: backend.saveHealth,
     );
     notifyListeners();

@@ -414,7 +414,7 @@ class _SettingsDialog extends StatelessWidget {
             ),
             if (tools?.vpn case final v?) ...[
               heading('VPN'),
-              VpnSection(vpn: v),
+              VpnSection(vpn: v, library: library),
             ],
             if (recorder case final r?) ...[
               heading('Registrazioni su questo computer'),

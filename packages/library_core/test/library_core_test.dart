@@ -162,6 +162,41 @@ void main() {
       );
     });
 
+    test('bersagli per la VPN: uguali con una o più playlist', () {
+      const entries = [
+        ('RSI LA 1', 'Svizzera|Ticino', 'rsi1.ch'),
+        ('SRF 1', 'Svizzera', null),
+        ('Senza gruppo', null, null),
+      ];
+      final one = build([pl('a', entries)]);
+      final two = build([
+        pl('a', entries),
+        pl('b', [('Rai 1', 'Italia', null)]),
+      ]);
+      List<List<String>> routes(ChannelLibrary l) => [
+        for (final c in l.allChannels)
+          if (c.primary.source.id == 'a') c.primary.route,
+      ];
+      expect(routes(one), routes(two));
+      final rsi = one.allChannels.firstWhere((c) => c.name == 'RSI LA 1');
+      final ticino = one.root.groups
+          .firstWhere((g) => g.name == 'Svizzera')
+          .groups
+          .single;
+      expect(rsi.primary.route, [
+        'c:id:rsi1.ch',
+        RouteTarget.group(ticino),
+        'g:a/svizzera',
+        's:a',
+      ]);
+      expect(RouteTarget.routeOf(ticino), rsi.primary.route.skip(1));
+      final lone = one.allChannels.firstWhere((c) => c.name == 'Senza gruppo');
+      expect(lone.primary.route, hasLength(2));
+      final unit = two.root.groups.firstWhere((g) => g.unit == 'a');
+      expect(RouteTarget.group(unit), 's:a');
+      expect(RouteTarget.group(unit.groups.first), 'g:a/svizzera');
+    });
+
     test('una sola playlist: nessun livello in più', () {
       final lib = build([
         pl('a', [('A', 'G', null)]),

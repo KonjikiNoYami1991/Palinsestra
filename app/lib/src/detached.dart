@@ -29,14 +29,14 @@ class DetachedWindows extends ChangeNotifier {
     this.resolver,
     this.start = _startProcess,
   }) {
-    _tunnel = NetworkOptions.tunnelChanges.listen((t) {
+    _routes = NetworkOptions.routesChanges.listen((routes) {
       for (final s in _open) {
-        _send(s, {'tunnel': t?.toJson()});
+        _send(s, {'routes': routes.toJson()});
       }
     });
   }
 
-  late final StreamSubscription<NetworkTunnel?> _tunnel;
+  late final StreamSubscription<NetworkRoutes> _routes;
 
   /// Variabile con cui la finestra sa dove collegarsi (`porta:chiave`).
   static const variable = 'PALINSESTRA_FINESTRA';
@@ -111,7 +111,13 @@ class DetachedWindows extends ChangeNotifier {
         }
         switch (m) {
           case {'resolve': final int id, 'url': final String url}:
-            _send(socket, {'id': id, ...await _resolve(url)});
+            final targets = [
+              for (final t in m['route'] as List? ?? const []) '$t',
+            ];
+            _send(socket, {
+              'id': id,
+              ...await NetworkOptions.via(targets, () => _resolve(url)),
+            });
           case {'now': final int id, 'channel': final String key}:
             _send(socket, {'id': id, 'title': _titleOn(key)});
           case {'back': final String key}:
@@ -157,8 +163,8 @@ class DetachedWindows extends ChangeNotifier {
     return {
       'channel': first.key.value,
       'settings': settings.shared(),
-      // La VPN la tiene la finestra principale: qui arriva il suo proxy.
-      'tunnel': NetworkOptions.tunnel?.toJson(),
+      // Le VPN le tiene la finestra principale: qui arrivano i loro proxy.
+      'routes': NetworkOptions.routes.toJson(),
       'channels': [
         for (final c in lib?.allChannels ?? const <ChannelNode>[])
           // I canali bloccati non escono dalla finestra col controllo
@@ -184,7 +190,7 @@ class DetachedWindows extends ChangeNotifier {
       s.destroy();
     }
     _open.clear();
-    await _tunnel.cancel();
+    await _routes.cancel();
     await _server?.close();
   }
 }
@@ -214,6 +220,7 @@ Map<String, Object?> channelToJson(ChannelNode c) => {
         'headers': v.streamHeaders,
         'source': v.source.name,
         'class': v.failoverClass,
+        'route': v.route,
         if (v.excludedFromFailover) 'alone': true,
         'drm': ?v.drm?.toJson(),
       },
@@ -249,6 +256,7 @@ ChannelNode? channelFromJson(Object? data) {
             excludedFromFailover: v['alone'] == true,
             headers: {for (final e in headers.entries) e.key: '${e.value}'},
             drm: DrmInfo.fromJson(v['drm']),
+            route: [for (final t in v['route'] as List? ?? const []) '$t'],
           )..failoverClass = failover,
         );
       }
@@ -269,7 +277,11 @@ class _DetachedVariant extends ChannelVariant {
     required super.excludedFromFailover,
     required this.headers,
     required this.drm,
+    required this.route,
   });
+
+  @override
+  final List<String> route;
 
   @override
   final DrmInfo? drm;
@@ -321,8 +333,8 @@ class DetachedLink implements PluginResolver {
 
     messagesOf(socket).listen(
       (m) {
-        if (m.containsKey('tunnel')) {
-          NetworkOptions.tunnel = NetworkTunnel.fromJson(m['tunnel']);
+        if (m.containsKey('routes')) {
+          NetworkOptions.routes = NetworkRoutes.fromJson(m['routes']);
         }
         if (!hello.isCompleted) return hello.complete(m);
         link._answers.remove(m['id'])?.complete(m);
@@ -371,7 +383,9 @@ class DetachedLink implements PluginResolver {
 
   @override
   Future<ResolvedStream> resolve(String url) async {
-    final m = await _ask((id) => {'resolve': id, 'url': url});
+    final m = await _ask(
+      (id) => {'resolve': id, 'url': url, 'route': NetworkOptions.targets},
+    );
     if (m['url'] is String) return ResolvedStream.fromJson(m);
     throw WltvException(
       m['error'] as String? ?? 'unavailable',

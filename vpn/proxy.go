@@ -20,7 +20,7 @@ import (
 type dialFunc func(ctx context.Context, address string) (net.Conn, error)
 
 const (
-	dialTimeout = 20 * time.Second
+	dialTimeout = 30 * time.Second
 	headTimeout = 30 * time.Second
 	maxHead     = 64 << 10
 )

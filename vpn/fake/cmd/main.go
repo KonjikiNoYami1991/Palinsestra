@@ -22,10 +22,14 @@ import (
 )
 
 func main() {
-	if len(os.Args) != 3 {
-		log.Fatal("uso: go run ./fake/cmd <cartella> <file.conf>")
+	if len(os.Args) < 3 {
+		log.Fatal("uso: go run ./fake/cmd <cartella> <file.conf> [openvpn]")
 	}
-	s, err := fake.Start()
+	open := fake.Start
+	if len(os.Args) > 3 {
+		open = fake.StartOpenVPN
+	}
+	s, err := open()
 	if err != nil {
 		log.Fatal(err)
 	}

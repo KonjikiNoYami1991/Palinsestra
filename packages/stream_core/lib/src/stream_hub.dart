@@ -334,7 +334,11 @@ final class StreamHub {
         const StreamUnavailable('Il server non può aprire questo canale');
   }
 
-  Future<_Upstream> _openVariant(ChannelVariant v, {String? range}) async {
+  /// Dalla VPN del canale, se ne ha una (anche per chiedere l'indirizzo).
+  Future<_Upstream> _openVariant(ChannelVariant v, {String? range}) =>
+      NetworkOptions.via(v.route, () => _openRouted(v, range: range));
+
+  Future<_Upstream> _openRouted(ChannelVariant v, {String? range}) async {
     var url = v.entry.streamUrl.trim();
     var headers = v.streamHeaders;
     if (!ServedChannel.isHttp(url)) {
@@ -357,7 +361,10 @@ final class StreamHub {
   }
 
   Future<_Upstream> _openTarget(_Target t, {String? range}) =>
-      _open(t.uri, t.headers, t.variant, range: range, isPart: true);
+      NetworkOptions.via(
+        t.variant.route,
+        () => _open(t.uri, t.headers, t.variant, range: range, isPart: true),
+      );
 
   Future<_Upstream> _open(
     Uri uri,

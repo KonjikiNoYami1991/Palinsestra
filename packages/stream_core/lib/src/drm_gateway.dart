@@ -65,6 +65,9 @@ final class DrmGateway {
   WebSocket? _page;
   Map<String, Object?>? _open;
   DrmSession? _session;
+
+  /// Per conto di chi si è aperto: decide da quale VPN si passa.
+  List<String> _route = const [];
   var _id = 0;
   final _cookies = <String, Map<String, Cookie>>{};
   final _events = StreamController<Map<String, Object?>>.broadcast();
@@ -80,6 +83,7 @@ final class DrmGateway {
   /// Fa partire [session] nella pagina, adesso o appena si collega.
   void open(DrmSession session, {Map<String, Object?> options = const {}}) {
     _session = session;
+    _route = NetworkOptions.targets;
     _cookies.clear();
     final configs = session.drm.configs;
     _open = {
@@ -229,6 +233,16 @@ final class DrmGateway {
   /// Risposta e indirizzo da cui arriva davvero. I rinvii si seguono a mano:
   /// `dart:io` per strada perde le intestazioni della sorgente.
   Future<(HttpClientResponse, Uri)> _fetch(
+    String method,
+    Uri uri,
+    Map<String, String> headers, {
+    List<int>? body,
+  }) => NetworkOptions.via(
+    _route,
+    () => _follow(method, uri, headers, body: body),
+  );
+
+  Future<(HttpClientResponse, Uri)> _follow(
     String method,
     Uri uri,
     Map<String, String> headers, {

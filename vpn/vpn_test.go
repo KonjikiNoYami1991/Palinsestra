@@ -56,7 +56,6 @@ func TestParseConfigErrors(t *testing.T) {
 	for name, text := range map[string]string{
 		"vuoto":        "",
 		"playlist":     "#EXTM3U\nhttp://a.example/x",
-		"openvpn":      "client\ndev tun\nremote a 1194",
 		"chiave":       strings.Replace(good, "PrivateKey = "+key, "PrivateKey = "+secret, 1),
 		"amnezia":      strings.Replace(good, "[Peer]", "Jc = 4\n[Peer]", 1),
 		"senza server": strings.Replace(good, "Endpoint = vpn.example:51820", "", 1),
@@ -94,6 +93,7 @@ type client struct {
 	t      *testing.T
 	in     *io.PipeWriter
 	events *json.Decoder
+	out    io.Reader
 	done   chan int
 	port   int
 	proxy  *http.Client
@@ -101,11 +101,16 @@ type client struct {
 
 func start(t *testing.T, config string) *client {
 	t.Helper()
+	return startWith(t, request{Config: config, Block: true})
+}
+
+func startWith(t *testing.T, req request) *client {
+	t.Helper()
 	in, stdin := io.Pipe()
 	stdout, out := io.Pipe()
-	c := &client{t: t, in: stdin, events: json.NewDecoder(stdout), done: make(chan int, 1)}
+	c := &client{t: t, in: stdin, out: stdout, events: json.NewDecoder(stdout), done: make(chan int, 1)}
 	go func() { c.done <- run(in, out); out.Close() }()
-	line, _ := json.Marshal(request{Config: config})
+	line, _ := json.Marshal(req)
 	if _, err := stdin.Write(append(line, '\n')); err != nil {
 		t.Fatal(err)
 	}
@@ -120,8 +125,18 @@ func start(t *testing.T, config string) *client {
 	return c
 }
 
+// send manda un comando, come fa l'app dopo la prima riga.
+func (c *client) send(line string) {
+	c.t.Helper()
+	if _, err := io.WriteString(c.in, line+"\n"); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+// waitFor fa partire il collegamento e aspetta che arrivi allo stato voluto.
 func (c *client) waitFor(state string) {
 	c.t.Helper()
+	c.send(`{"connect": true}`)
 	for {
 		var e statusEvent
 		if err := c.events.Decode(&e); err != nil {
@@ -133,6 +148,18 @@ func (c *client) waitFor(state string) {
 				}
 			}()
 			return
+		}
+	}
+}
+
+// waitUp aspetta il collegamento e lascia gli eventi a chi chiama.
+func (c *client) waitUp() {
+	c.t.Helper()
+	c.send(`{"connect": true}`)
+	var e statusEvent
+	for e.State != "up" {
+		if err := c.events.Decode(&e); err != nil {
+			c.t.Fatal(err)
 		}
 	}
 }
@@ -159,6 +186,7 @@ func server(t *testing.T) *fake.Server {
 }
 
 func TestTunnel(t *testing.T) {
+	t.Parallel()
 	s := server(t)
 	l, err := s.Listen(80)
 	if err != nil {
@@ -284,6 +312,7 @@ func TestOnlyAllowedNetworks(t *testing.T) {
 
 // Il server sparisce: niente deve uscire in chiaro, e lo stato lo deve dire.
 func TestServerGone(t *testing.T) {
+	t.Parallel()
 	outside := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("uscito in chiaro")
 	}))
@@ -300,8 +329,10 @@ func TestServerGone(t *testing.T) {
 }
 
 func TestServerGoneStatus(t *testing.T) {
+	t.Parallel()
 	s := server(t)
 	c := start(t, s.Config("0.0.0.0/0"))
+	c.send(`{"connect": true}`)
 	var e statusEvent
 	for e.State != "up" {
 		if err := c.events.Decode(&e); err != nil {
@@ -323,13 +354,12 @@ func TestIsLocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tunnel := &Tunnel{config: c}
 	for host, want := range map[string]bool{
 		"127.0.0.1": true, "::1": true, "192.168.1.5": true, "nas": true, "tv.lan": true,
 		"192.168.7.5": false, "8.8.8.8": false, "example.com": false, "::ffff:8.8.8.8": false,
 		"localhost": true, "::ffff:127.0.0.1": true,
 	} {
-		if tunnel.isLocal(host) != want {
+		if isLocal(host, c.privateRanges()) != want {
 			t.Errorf("%s: atteso %v", host, want)
 		}
 	}

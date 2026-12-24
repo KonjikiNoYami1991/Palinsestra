@@ -152,11 +152,13 @@ class WltvClient implements PluginResolver {
   @override
   bool handles(String url) => isWltvUrl(url);
 
+  /// [proxy] vale solo per questa richiesta: `''` = nessuno, `null` = quello
+  /// con cui è partito il sidecar.
   @override
-  Future<ResolvedStream> resolve(String url) async {
+  Future<ResolvedStream> resolve(String url, {String? proxy}) async {
     final uri = base.replace(
       path: '/v1/resolve',
-      queryParameters: {'url': url},
+      queryParameters: {'url': url, 'proxy': ?proxy},
     );
     final (status, body) = await _get(uri);
     if (status == 200) {
@@ -358,12 +360,12 @@ class WltvSidecar implements PluginResolver {
   Future<ResolvedStream> resolve(String url) async {
     final client = await _ensureStarted();
     try {
-      return await client.resolve(url);
+      return await client.resolve(url, proxy: _ownProxy());
     } on WltvException catch (e) {
       if (e.code != 'unavailable') rethrow;
       // Il sidecar è caduto: un solo riavvio, poi si rinuncia.
       await _reset();
-      return (await _ensureStarted()).resolve(url);
+      return (await _ensureStarted()).resolve(url, proxy: _ownProxy());
     }
   }
 
@@ -386,16 +388,33 @@ class WltvSidecar implements PluginResolver {
     }
   }
 
-  /// Il proxy che il sidecar userebbe adesso; con la VPN è il suo.
-  static String? _proxy() => switch (NetworkOptions.tunnel) {
+  /// Il proxy del sidecar stesso, che scarica il componente WorldLiveTV:
+  /// quello di chi non ha una regola sua.
+  static String? _proxy() => switch (NetworkOptions.tunnelFor(const [])) {
     final t? => t.proxy,
     _ => NetworkOptions.current.proxy,
   };
 
+  /// Il proxy del canale chiesto adesso, se non è quello del sidecar.
+  String? _ownProxy() {
+    final own = switch (NetworkOptions.tunnel) {
+      final t? => t.proxy ?? (throw _vpnDown),
+      _ => NetworkOptions.current.proxy,
+    };
+    return own == _startedWith ? null : own ?? '';
+  }
+
+  static final _vpnDown = WltvException(
+    'unavailable',
+    const VpnDownException().message,
+  );
+
   Future<WltvClient> _ensureStarted() async {
-    if (NetworkOptions.tunnel case NetworkTunnel(proxy: null)) {
-      await _reset();
-      throw WltvException('unavailable', const VpnDownException().message);
+    for (final t in [
+      NetworkOptions.tunnel,
+      NetworkOptions.tunnelFor(const []),
+    ]) {
+      if (t != null && t.proxy == null) throw _vpnDown;
     }
     // Il proxy lo legge solo all'avvio: se è cambiato si riparte.
     if (_client != null && _startedWith != _proxy()) await _reset();

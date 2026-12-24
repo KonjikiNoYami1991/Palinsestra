@@ -19,6 +19,8 @@ dependencies:
     path: ../storage_core
 dev_dependencies:
   lints: ^5.0.0
+  m3u_core:
+    path: ../m3u_core
   test: ^1.34.0
 
 # SQLite compilato dal sorgente incluso nel repository (come negli altri pacchetti).

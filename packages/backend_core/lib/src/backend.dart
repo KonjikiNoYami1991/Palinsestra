@@ -242,9 +242,9 @@ final class Backend {
   }
 
   /// VPN accesa, spenta o ferma, qui e nell'isolate degli archivi.
-  Future<void> setTunnel(NetworkTunnel? tunnel) {
-    NetworkOptions.tunnel = tunnel;
-    return _call((_) => NetworkOptions.tunnel = tunnel);
+  Future<void> setRoutes(NetworkRoutes routes) {
+    NetworkOptions.routes = routes;
+    return _call((_) => NetworkOptions.routes = routes);
   }
 
   Future<Favorites> favorites() => _call((w) => w.favorites());

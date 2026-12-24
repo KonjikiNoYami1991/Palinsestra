@@ -115,6 +115,17 @@ class LibraryBuilder {
 
     for (final MapEntry(key: group, value: variants) in buckets.entries) {
       final nodes = _groupVariants(variants);
+      final chains = <String, List<String>>{};
+      for (final n in nodes) {
+        for (final v in n.variants) {
+          v
+            ..routeChannel = RouteTarget.channel(n.key)
+            ..routeGroups = chains[v.source.id] ??= RouteTarget.chain(
+              v.source.id,
+              group.pathKey,
+            );
+        }
+      }
       final saved =
           rules.customOrders[group.pathKey] ??
           rules.customOrders[_legacyOrderKey(group.pathKey, unitNames.keys)];

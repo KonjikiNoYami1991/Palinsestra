@@ -105,18 +105,14 @@ Future<void> main(List<String> args) async {
     network = now;
     unawaited(backend.setNetwork(settings.network));
   });
-  // Anche la VPN prima del primo download: se era accesa, da qui in poi non
-  // esce più nulla finché il tunnel non c'è.
+  // Anche le VPN prima del primo download: ognuno deve già sapere da dove
+  // passare.
   final vpn = AppFolders.mobile
       ? null
       : await VpnController.load(
           File('${root}vpn.json'),
           secrets: secrets,
-          apply: (tunnel) async {
-            await backend.setTunnel(tunnel);
-            // Il sidecar riparte da solo con il proxy giusto.
-            await wltv?.dispose();
-          },
+          apply: backend.setRoutes,
         );
   final parental = await ParentalControl.load(File('${root}parental.json'));
   final reminders = await Reminders.load(File('${root}reminders.json'));

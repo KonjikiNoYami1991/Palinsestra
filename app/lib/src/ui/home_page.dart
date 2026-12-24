@@ -678,6 +678,8 @@ class _HomePageState extends State<HomePage> {
                         listenable: lib,
                         builder: (context, _) => _GroupPanel(
                           library: lib,
+                          vpn: widget.tools?.vpn,
+                          parental: parental,
                           onPicked: () => Navigator.of(context).maybePop(),
                         ),
                       ),
@@ -791,7 +793,14 @@ class _HomePageState extends State<HomePage> {
 
   Widget _threeColumns(Widget pane) => Row(
     children: [
-      SizedBox(width: 230, child: _GroupPanel(library: lib)),
+      SizedBox(
+        width: 230,
+        child: _GroupPanel(
+          library: lib,
+          vpn: widget.tools?.vpn,
+          parental: parental,
+        ),
+      ),
       const VerticalDivider(width: 1),
       SizedBox(
         width: 340,
@@ -1089,10 +1098,12 @@ class _EmptyState extends StatelessWidget {
               listenable: v,
               builder: (context, _) => TextButton.icon(
                 key: const Key('empty-vpn'),
-                onPressed: () => showVpnDialog(context, v),
+                onPressed: () => showVpnDialog(context, v, library),
                 icon: Icon(vpnIcon(v.state)),
                 label: Text(
-                  v.enabled ? 'VPN: ${vpnStatusText(v)}' : 'Usa una VPN…',
+                  v.profiles.isEmpty
+                      ? 'Usa una VPN…'
+                      : 'VPN: ${vpnStatusText(v)}',
                 ),
               ),
             ),
@@ -1104,7 +1115,15 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _GroupPanel extends StatelessWidget {
-  const _GroupPanel({required this.library, this.onPicked});
+  const _GroupPanel({
+    required this.library,
+    required this.parental,
+    this.vpn,
+    this.onPicked,
+  });
+
+  final VpnController? vpn;
+  final ParentalControl parental;
 
   final LibraryController library;
 
@@ -1246,6 +1265,13 @@ extension on _GroupPanel {
           enabled: library.hasGroupOrder(parent),
           value: () => library.resetGroupOrder(parent),
           child: const Text('Ordine della playlist'),
+        ),
+        ?_vpnMenuItem(
+          context,
+          vpn,
+          parental,
+          label: g.name,
+          route: RouteTarget.routeOf(g),
         ),
       ],
     );
@@ -1391,7 +1417,7 @@ class _ChannelPanel extends StatelessWidget {
                     onOpen: () => _guarded(
                       context,
                       'La VPN è protetta dal PIN.',
-                      () => showVpnDialog(context, vpn),
+                      () => showVpnDialog(context, vpn, library),
                     ),
                   ),
                 IconButton(
@@ -1518,6 +1544,8 @@ class _ChannelPanel extends StatelessWidget {
                     channel: channels[i],
                     library: library,
                     recorder: recorder,
+                    vpn: tools?.vpn,
+                    parental: parental,
                     locked: _locked(channels[i]),
                     selected: channels[i].key == current,
                     onTap: () => playback.play(channels[i]),
@@ -1539,8 +1567,13 @@ class _ChannelTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.onPlayVariant,
+    required this.parental,
     this.recorder,
+    this.vpn,
   });
+
+  final VpnController? vpn;
+  final ParentalControl parental;
 
   final LocalRecorder? recorder;
 
@@ -1646,6 +1679,13 @@ class _ChannelTile extends StatelessWidget {
             favorite ? 'Togli dai preferiti' : 'Aggiungi ai preferiti',
           ),
         ),
+        ?_vpnMenuItem(
+          context,
+          vpn,
+          parental,
+          label: channel.name,
+          route: channel.primary.route,
+        ),
         PopupMenuItem(
           value: () => _showChannelInfo(context, channel, library),
           child: const Text('Informazioni sul canale'),
@@ -1654,6 +1694,35 @@ class _ChannelTile extends StatelessWidget {
     );
     action?.call();
   }
+}
+
+/// Voce dei menù per scegliere la VPN di un canale o di un gruppo (`null` se
+/// non ce n'è nessuna). Protetta dal PIN come la finestra della VPN.
+PopupMenuItem<VoidCallback>? _vpnMenuItem(
+  BuildContext context,
+  VpnController? vpn,
+  ParentalControl parental, {
+  required String label,
+  required List<String> route,
+}) {
+  if (vpn == null || vpn.profiles.isEmpty || route.isEmpty) return null;
+  return PopupMenuItem(
+    key: const Key('menu-vpn'),
+    value: () async {
+      if (parental.active &&
+          !await askUnlock(
+            context,
+            parental,
+            reason: 'La VPN è protetta dal PIN.',
+          )) {
+        return;
+      }
+      if (context.mounted) {
+        await showVpnChoice(context, vpn, label: label, route: route);
+      }
+    },
+    child: Text('Passa da: ${vpn.profileOf(route)?.name ?? 'rete normale'}…'),
+  );
 }
 
 /// Scheda del canale: nome, numero, gruppo, guida e sorgenti. Mai gli
@@ -2116,7 +2185,7 @@ class _VpnButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: vpn,
-    builder: (context, _) => vpn.profiles.isEmpty && !vpn.enabled
+    builder: (context, _) => vpn.profiles.isEmpty && vpn.problem == null
         ? const SizedBox.shrink()
         : IconButton(
             key: const Key('open-vpn'),
@@ -2133,7 +2202,7 @@ class _VpnButton extends StatelessWidget {
   );
 }
 
-/// Avviso sopra i canali quando la VPN è accesa ma non funziona.
+/// Avviso sopra i canali quando una VPN in uso non funziona.
 class _VpnNotice extends StatelessWidget {
   const _VpnNotice({required this.vpn});
 
@@ -2143,7 +2212,9 @@ class _VpnNotice extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: vpn,
     builder: (context, _) {
-      if (vpn.state != VpnState.down && vpn.state != VpnState.failed) {
+      if (vpn.problem == null &&
+          vpn.state != VpnState.down &&
+          vpn.state != VpnState.failed) {
         return const SizedBox.shrink();
       }
       final colors = Theme.of(context).colorScheme;
@@ -2154,7 +2225,7 @@ class _VpnNotice extends StatelessWidget {
         child: Semantics(
           liveRegion: true,
           child: Text(
-            vpnStatusText(vpn),
+            'VPN: ${vpnStatusText(vpn)}',
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: colors.onErrorContainer),
           ),

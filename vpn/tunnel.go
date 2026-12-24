@@ -21,11 +21,12 @@ import (
 
 // Status è ciò che l'app mostra.
 type Status struct {
-	State string `json:"state"` // connecting, up, down
+	State string `json:"state"` // idle, connecting, up, down, failed
 	// Secondi dall'ultimo accordo con il server (-1 = mai).
 	Handshake int64  `json:"handshake"`
 	Received  uint64 `json:"rx"`
 	Sent      uint64 `json:"tx"`
+	Problem   string `json:"problem,omitempty"`
 }
 
 // Tunnel è un collegamento WireGuard tutto dentro questo processo: nessuna
@@ -35,8 +36,9 @@ type Tunnel struct {
 	dev    *device.Device
 	net    *netstack.Net
 
-	mu     sync.Mutex
-	health health
+	mu      sync.Mutex
+	health  health
+	problem string
 }
 
 func openTunnel(c *Config) (*Tunnel, error) {
@@ -66,6 +68,7 @@ func openTunnel(c *Config) (*Tunnel, error) {
 		dev.Close()
 		return nil, errors.New("non riesco ad aprire una porta UDP")
 	}
+	go t.resolve()
 	return t, nil
 }
 
@@ -104,9 +107,32 @@ func (t *Tunnel) resolveEndpoints(ctx context.Context) error {
 	return failed
 }
 
-// rebind riapre la porta UDP: dopo una sospensione o un cambio di rete quella
-// vecchia può restare legata a una scheda che non c'è più.
-func (t *Tunnel) rebind() { _ = t.dev.BindUpdate() }
+func (t *Tunnel) resolve() {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	problem := ""
+	if err := t.resolveEndpoints(ctx); err != nil {
+		problem = err.Error()
+	}
+	t.mu.Lock()
+	t.problem = problem
+	t.mu.Unlock()
+}
+
+// recover riapre anche la porta UDP: dopo una sospensione o un cambio di rete
+// quella vecchia può restare legata a una scheda che non c'è più.
+func (t *Tunnel) recover() bool {
+	_ = t.dev.BindUpdate()
+	go t.resolve()
+	return false
+}
+
+// probe non serve: se il server tace, WireGuard rifà l'accordo da sé.
+func (t *Tunnel) probe() {}
+
+func (t *Tunnel) network() (*netstack.Net, []netip.Addr) { return t.net, t.config.Addresses }
+
+func (t *Tunnel) allows(addr netip.Addr) bool { return t.config.allows(addr) }
 
 // Status legge contatori e ultimo accordo.
 func (t *Tunnel) Status(now time.Time) Status {
@@ -133,7 +159,7 @@ func (t *Tunnel) Status(now time.Time) Status {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	s.State = t.health.next(s, now)
+	s.State, s.Problem = t.health.next(s, now), t.problem
 	return s
 }
 
@@ -165,99 +191,4 @@ func (h *health) next(s Status, now time.Time) string {
 		return "down"
 	}
 	return "up"
-}
-
-var (
-	errNotAllowed = errors.New("indirizzo fuori dalle reti della VPN")
-	errNotLocal   = errors.New("nome locale con indirizzo pubblico")
-)
-
-// Dial apre un collegamento TCP: dal tunnel, oppure diretto per la rete di
-// casa. Nessun altro indirizzo esce mai direttamente.
-func (t *Tunnel) Dial(ctx context.Context, address string) (net.Conn, error) {
-	host, portText, err := net.SplitHostPort(address)
-	if err != nil {
-		return nil, err
-	}
-	port, err := strconv.ParseUint(portText, 10, 16)
-	if err != nil || port == 0 {
-		return nil, errors.New("porta non valida")
-	}
-	if t.isLocal(host) {
-		return dialLocal(ctx, host, uint16(port))
-	}
-	names, err := t.net.LookupContextHost(ctx, host)
-	if err != nil {
-		return nil, err
-	}
-	failure := errNotAllowed
-	for i, name := range names {
-		addr, err := netip.ParseAddr(name)
-		if err != nil || !t.config.allows(addr) || !t.speaks(addr) {
-			continue
-		}
-		// Un indirizzo che non risponde lascia tempo agli altri.
-		one, cancel := ctx, context.CancelFunc(func() {})
-		if deadline, ok := ctx.Deadline(); ok {
-			one, cancel = context.WithTimeout(ctx, time.Until(deadline)/time.Duration(len(names)-i))
-		}
-		c, err := t.net.DialContextTCPAddrPort(one, netip.AddrPortFrom(addr, uint16(port)))
-		cancel()
-		if err == nil {
-			return c, nil
-		}
-		failure = err
-	}
-	return nil, failure
-}
-
-// speaks: senza un indirizzo IPv6 nel tunnel l'IPv6 non va da nessuna parte.
-func (t *Tunnel) speaks(addr netip.Addr) bool {
-	for _, a := range t.config.Addresses {
-		if a.Is4() == addr.Is4() {
-			return true
-		}
-	}
-	return false
-}
-
-// isLocal segue le stesse regole di NetworkOptions.isLocal nell'app.
-func (t *Tunnel) isLocal(host string) bool {
-	addr, err := netip.ParseAddr(host)
-	if err != nil {
-		h := strings.ToLower(strings.TrimSuffix(host, "."))
-		return !strings.Contains(h, ".") || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".lan")
-	}
-	addr = addr.Unmap()
-	for _, p := range t.config.privateRanges() {
-		if p.Contains(addr) {
-			return false
-		}
-	}
-	return isHome(addr)
-}
-
-func isHome(addr netip.Addr) bool {
-	addr = addr.Unmap()
-	return addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast()
-}
-
-func dialLocal(ctx context.Context, host string, port uint16) (net.Conn, error) {
-	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-	if err != nil {
-		return nil, err
-	}
-	failure := errNotLocal
-	for _, addr := range addrs {
-		if !isHome(addr) {
-			continue
-		}
-		var d net.Dialer
-		c, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(addr.Unmap(), port).String())
-		if err == nil {
-			return c, nil
-		}
-		failure = err
-	}
-	return nil, failure
 }

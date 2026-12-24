@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/storage_core.dart';
 import 'package:test/test.dart';
 
 const _link = 'plugin://plugin.video.wltvhelper/?play/rai/Rai 1';
@@ -282,6 +283,27 @@ void main() {
       expect(s.headers['User-Agent'], 'UA-Finto');
       await expectLater(
         sidecar.resolve('plugin://plugin.video.wltvhelper/play/boom/x'),
+        throwsA(isA<WltvException>().having((e) => e.transient, 't', isTrue)),
+      );
+
+      // Ogni canale dalla sua VPN, senza riavviare il sidecar.
+      addTearDown(() => NetworkOptions.routes = const NetworkRoutes());
+      NetworkOptions.routes = const NetworkRoutes(
+        tunnels: {
+          'ch': NetworkTunnel(proxy: '127.0.0.1:7'),
+          'giu': NetworkTunnel(block: true),
+        },
+        rules: {'c:rsi': 'ch', 'c:fermo': 'giu'},
+      );
+      const asks = 'plugin://plugin.video.wltvhelper/play/proxy/x';
+      Future<String> proxyOf(List<String> targets) => NetworkOptions.via(
+        targets,
+        () async => (await sidecar.resolve(asks)).url,
+      );
+      expect(await proxyOf(['c:rsi']), contains('http://127.0.0.1:7'));
+      expect(await proxyOf(['c:rai']), isNot(contains('127.0.0.1:7')));
+      await expectLater(
+        proxyOf(['c:fermo']),
         throwsA(isA<WltvException>().having((e) => e.transient, 't', isTrue)),
       );
 

@@ -11,6 +11,7 @@ import 'package:storage_core/storage_core.dart';
 
 import 'adaptive.dart';
 import 'credentials.dart';
+import 'model.dart';
 import 'redact.dart';
 import 'source.dart';
 import 'store.dart';
@@ -167,7 +168,12 @@ final class PlaylistLoader {
 
   /// Carica la sorgente. Con [force] il download non è condizionale.
   /// Lancia [SourceLoadException] solo se non c'è nemmeno una copia in cache.
-  Future<SourceLoad> load(PlaylistSource source, {bool force = false}) async {
+  Future<SourceLoad> load(PlaylistSource source, {bool force = false}) =>
+      NetworkOptions.via([
+        RouteTarget.source(source.id),
+      ], () => _load(source, force));
+
+  Future<SourceLoad> _load(PlaylistSource source, bool force) async {
     if (source.kind == SourceKind.derived) {
       throw ArgumentError('Le playlist derivate si ricavano dalle madri');
     }

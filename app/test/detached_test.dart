@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -144,24 +145,34 @@ void main() {
       start: (env) async => address.complete(env.values.single),
     );
     addTearDown(windows.close);
-    addTearDown(() => NetworkOptions.tunnel = null);
+    addTearDown(() => NetworkOptions.routes = const NetworkRoutes());
     await windows.open(lib.library!.allChannels.first);
     final [port, key] = (await address.future).split(':');
-    NetworkOptions.tunnel = const NetworkTunnel();
+    const down = NetworkRoutes(
+      tunnels: {'ch': NetworkTunnel(block: true)},
+      rules: {'c:x': 'ch'},
+    );
+    NetworkOptions.routes = down;
     final socket = await Socket.connect('127.0.0.1', int.parse(port));
     addTearDown(socket.destroy);
     socket.writeln('{"key":"$key"}');
     final messages = StreamIterator(messagesOf(socket));
     await messages.moveNext();
-    // Accesa ma ferma: la finestra lo sa prima di aprire il canale.
-    expect(messages.current['tunnel'], {'proxy': null, 'private': <Object?>[]});
-    NetworkOptions.tunnel = const NetworkTunnel(proxy: '127.0.0.1:9');
+    // La finestra sa da dove passare prima di aprire il canale.
+    expect(NetworkRoutes.fromJson(messages.current['routes']), down);
+    final first = lib.library!.allChannels.first;
+    expect(
+      channelFromJson(jsonDecode(jsonEncode(channelToJson(first))))!
+          .primary
+          .route,
+      first.primary.route,
+    );
+    NetworkOptions.routes = const NetworkRoutes();
     await messages.moveNext();
-    expect(messages.current, {
-      'tunnel': {'proxy': '127.0.0.1:9', 'private': <Object?>[]},
-    });
-    NetworkOptions.tunnel = null;
-    await messages.moveNext();
-    expect(messages.current, {'tunnel': null});
+    expect(messages.current.keys, ['routes']);
+    expect(
+      NetworkRoutes.fromJson(messages.current['routes']),
+      const NetworkRoutes(),
+    );
   });
 }

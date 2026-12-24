@@ -63,6 +63,7 @@ final class AppServices {
         updater: updater,
         tick: tick,
         resolve: (feed) => resolveEpgRequest(vault, feed),
+        route: guideRoute,
       ),
       credentials: vault,
       dataDir: dataDir,
@@ -88,6 +89,13 @@ final class AppServices {
   /// Le guide dichiarate da una playlist si gestiscono con lei.
   static bool isPlaylistGuide(String feedName) =>
       feedName.startsWith('playlist:');
+
+  /// Una guida dichiarata da una playlist passa dalla VPN della playlist.
+  static List<String> guideRoute(String feedName) => [
+    if (_ofPlaylist.firstMatch(feedName) case final m?)
+      RouteTarget.source(m[1]!),
+  ];
+  static final _ofPlaylist = RegExp(r'^playlist:(.+?)(?::\d+)?$');
 
   Future<void> close() async {
     await refresh.dispose();

@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
+import 'dart:io' show InternetAddress;
 
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
-import 'package:storage_core/storage_core.dart' show NetworkOptions;
+import 'package:storage_core/storage_core.dart'
+    show NetworkOptions, NetworkTunnel;
 import 'package:stream_core/stream_core.dart' show DrmSession, StreamHub;
 
 import 'drm_engine.dart' show DrmFailure;
@@ -96,6 +98,20 @@ abstract final class EngineNotice {
   /// La VPN è cambiata mentre si guardava: il flusso si è fermato.
   static const vpnChanged = 'La VPN è cambiata';
 
+  /// Protocollo di [url] se [tunnel] non lo può portare (`null` = può, o è in
+  /// casa). libmpv passa da un proxy solo con HTTP.
+  static String? outsideVpn(NetworkTunnel tunnel, String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return '?';
+    if (uri.scheme.length < 2 ||
+        const {'file', 'http', 'https'}.contains(uri.scheme)) {
+      return null;
+    }
+    final home =
+        InternetAddress.tryParse(uri.host) != null && !tunnel.covers(uri.host);
+    return home ? null : uri.scheme;
+  }
+
   static const _protocol = 'Non può passare dalla VPN: usa ';
   static String notOverVpn(String scheme) => '$_protocol$scheme://';
 }
@@ -150,8 +166,9 @@ class PlaybackController extends ChangeNotifier {
         p.failures.listen(
           (f) => _onError(f.message, reason: f.message, retry: f.retry),
         ),
-      NetworkOptions.tunnelChanges.listen((tunnel) {
+      NetworkOptions.routesChanges.listen((_) {
         // Tornata (o spenta): chi aspettava riparte subito.
+        final tunnel = NetworkOptions.tunnelFor(_variant?.route ?? const []);
         final ready = tunnel == null || tunnel.proxy != null;
         if (ready && _state == PlaybackState.failed && _replay == null) {
           unawaited(retryNow());
@@ -331,11 +348,13 @@ class PlaybackController extends ChangeNotifier {
     _openSeq++;
     _paused = false;
     notifyListeners();
-    if (v.drm case final drm?) {
-      await _openProtected(url, headersOf(v), drm);
-    } else {
-      await engine.open(url, headers: headersOf(v));
-    }
+    await NetworkOptions.via(
+      v.route,
+      () => switch (v.drm) {
+        final drm? => _openProtected(url, headersOf(v), drm),
+        _ => _openClear(url, headersOf(v)),
+      },
+    );
     return true;
   }
 
@@ -457,7 +476,23 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
-  Future<void> _open(ChannelVariant v) async {
+  /// Dalla VPN del canale, se ne ha una.
+  Future<void> _open(ChannelVariant v) =>
+      NetworkOptions.via(v.route, () => _openRouted(v));
+
+  Future<void> _openClear(String url, Map<String, String> headers) {
+    if (NetworkOptions.tunnel case final t? when !t.block) {
+      if (EngineNotice.outsideVpn(t, url) case final scheme?) {
+        _message =
+            'I canali $scheme:// non possono passare dalla VPN: questo usa la '
+            'rete normale';
+        notifyListeners();
+      }
+    }
+    return engine.open(url, headers: headers);
+  }
+
+  Future<void> _openRouted(ChannelVariant v) async {
     _variant = v;
     _tried.add(v.key);
     final seq = ++_openSeq;
@@ -513,7 +548,7 @@ class PlaybackController extends ChangeNotifier {
     if (drm != null) {
       await _openProtected(url, headers, drm);
     } else {
-      await engine.open(url, headers: headers);
+      await _openClear(url, headers);
     }
   }
 

@@ -4,7 +4,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:storage_core/storage_core.dart' show FtpException, RetryBackoff;
+import 'package:storage_core/storage_core.dart'
+    show FtpException, NetworkOptions, RetryBackoff;
 
 import 'store.dart';
 import 'updater.dart';
@@ -72,6 +73,7 @@ final class EpgScheduler {
     this.backoff = const RetryBackoff(base: Duration(minutes: 5)),
     this.keepPast = const Duration(days: 1),
     EpgRequestResolver? resolve,
+    this.route,
     DateTime Function()? clock,
   }) : _resolve = resolve ?? _plain,
        _now = clock ?? (() => DateTime.now().toUtc());
@@ -83,6 +85,9 @@ final class EpgScheduler {
 
   /// Quanto passato tenere nella guida (`null`: tutto).
   final Duration? keepPast;
+
+  /// Per conto di chi si scarica una sorgente (vedi `NetworkOptions.via`).
+  final List<String> Function(String feedName)? route;
 
   final EpgRequestResolver _resolve;
   final DateTime Function() _now;
@@ -190,12 +195,16 @@ final class EpgScheduler {
             );
           case EpgFeedKind.url:
             request = await _resolve(feed);
-            result = await updater.update(
-              feed.name,
-              request.url,
-              force: force,
-              savedUrl: feed.location,
-              headers: request.headers,
+            final EpgRequest(:url, :headers) = request;
+            result = await NetworkOptions.via(
+              route?.call(feed.name) ?? const [],
+              () => updater.update(
+                feed.name,
+                url,
+                force: force,
+                savedUrl: feed.location,
+                headers: headers,
+              ),
             );
         }
         _failures.remove(feed.name);

@@ -34,7 +34,7 @@ python -m wltv_resolver serve   # stampa {"event":"ready","port":...,"token":...
 | Endpoint | Cosa fa |
 |---|---|
 | `GET /health` | stato e versione dell'addon (senza token) |
-| `GET /v1/resolve?url=<link>` | JSON: `url`, `headers`, `manifest` (`hls`/`dash`/null), `verify_tls`, `drm`, `kodi_url`, `alternatives`, `subtitles`, `title` |
+| `GET /v1/resolve?url=<link>[&proxy=host:porta]` | JSON (con `proxy` vale solo per quella richiesta, vuoto = nessuno): `url`, `headers`, `manifest` (`hls`/`dash`/null), `verify_tls`, `drm`, `kodi_url`, `alternatives`, `subtitles`, `title` |
 | `GET /v1/play?url=<link>` | redirect 302 allo stream; 409 se servono header o DRM |
 | `POST /v1/update[?force=1]` | aggiorna subito l'addon |
 

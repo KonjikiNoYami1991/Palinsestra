@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// palinsestra-vpn porta il traffico di Palinsestra dentro un tunnel WireGuard
-// senza toccare la rete del computer: apre un proxy HTTP su 127.0.0.1 e tutto
-// quello che ci passa esce dal tunnel.
+// palinsestra-vpn porta parte del traffico di Palinsestra dentro una VPN
+// (WireGuard o OpenVPN) senza toccare la rete del computer: apre un proxy HTTP
+// su 127.0.0.1 e quello che ci passa esce dal tunnel. Il tunnel si collega
+// alla prima richiesta e si scollega da solo quando non serve più.
 //
-// Lo avvia l'app. Riceve una riga JSON dall'ingresso (mai la configurazione
-// sulla riga di comando o in un file: contiene la chiave privata), scrive una
-// riga JSON per evento e si chiude quando l'ingresso si chiude.
+// Lo avvia l'app, uno per configurazione. Riceve una riga JSON dall'ingresso
+// (mai la configurazione sulla riga di comando o in un file: contiene la chiave
+// privata), scrive una riga JSON per evento e si chiude quando l'ingresso si
+// chiude.
 //
-//	{"config": "[Interface]…"}                 collega
+//	{"config": "[Interface]…"}                 apre il proxy
 //	{"config": "[Interface]…", "check": true}  controlla e basta
+//	{"config": "client…", "username": "…", "password": "…", "block": true}
+//
+// Dopo la prima riga: {"connect": true} collega subito, {"connect": false}
+// scollega.
 package main
 
 import (
@@ -25,14 +31,22 @@ import (
 )
 
 type request struct {
-	Config string `json:"config"`
-	Check  bool   `json:"check"`
+	Config   string `json:"config"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+	Block    bool   `json:"block"`
+	Check    bool   `json:"check"`
+}
+
+type command struct {
+	Connect *bool `json:"connect"`
 }
 
 // summary descrive una configurazione senza le sue chiavi.
 type summary struct {
 	Event    string         `json:"event"`
-	Message  string         `json:"message,omitempty"`
+	Kind     string         `json:"kind"`
+	Login    bool           `json:"login"`
 	Port     int            `json:"port,omitempty"`
 	Endpoint string         `json:"endpoint"`
 	Full     bool           `json:"full"`
@@ -42,7 +56,8 @@ type summary struct {
 type statusEvent struct {
 	Event string `json:"event"`
 	Status
-	Problem string `json:"problem,omitempty"`
+	// Con la VPN giù si sta usando la rete normale.
+	Direct bool `json:"direct"`
 }
 
 func main() { os.Exit(run(os.Stdin, os.Stdout)) }
@@ -59,25 +74,16 @@ func run(in io.Reader, out io.Writer) int {
 	if err != nil && len(line) == 0 || json.Unmarshal(line, &req) != nil {
 		return fail("richiesta non valida")
 	}
-	config, err := parseConfig(req.Config)
+	p, err := makePlan(req.Config, req.Username, req.Password)
 	if err != nil {
 		return fail(err.Error())
 	}
-	about := summary{
-		Endpoint: config.Peers[0].Endpoint,
-		Full:     config.full(),
-		Private:  config.privateRanges(),
-	}
+	about := summary{Kind: p.kind, Login: p.login, Endpoint: p.endpoint, Full: p.full, Private: p.private}
 	if req.Check {
 		about.Event = "checked"
 		_ = encoder.Encode(about)
 		return 0
 	}
-	tunnel, err := openTunnel(config)
-	if err != nil {
-		return fail(err.Error())
-	}
-	defer tunnel.Close()
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return fail("non riesco ad aprire una porta locale")
@@ -87,51 +93,57 @@ func run(in io.Reader, out io.Writer) int {
 	if encoder.Encode(about) != nil {
 		return 1
 	}
-	go func() { _ = serveProxy(listener, tunnel.Dial) }()
+	link := newLink(p, req.Block)
+	defer link.close()
+	go func() { _ = serveProxy(listener, link.Dial) }()
 
 	// L'app si è chiusa, anche male: niente tunnel orfani.
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
-		_, _ = io.Copy(io.Discard, reader)
-		cancel()
+		defer cancel()
+		for {
+			line, err := reader.ReadBytes('\n')
+			if err != nil {
+				return
+			}
+			var c command
+			if json.Unmarshal(line, &c) != nil || c.Connect == nil {
+				continue
+			}
+			link.sleep()
+			if *c.Connect {
+				link.wake()
+			}
+		}
 	}()
-	watch(ctx, tunnel, func(e statusEvent) { _ = encoder.Encode(e) })
+	watch(ctx, link, func(e statusEvent) { _ = encoder.Encode(e) })
 	return 0
 }
 
-// watch racconta lo stato e, finché il tunnel non c'è, ricomincia da capo la
-// ricerca del server.
-func watch(ctx context.Context, t *Tunnel, emit func(statusEvent)) {
-	const every, report, again = time.Second, 5 * time.Second, 15 * time.Second
-	ticker := time.NewTicker(every)
+// watch tiene vivo il collegamento e ne racconta lo stato.
+func watch(ctx context.Context, l *Link, emit func(statusEvent)) {
+	const report = 5 * time.Second
+	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	var last statusEvent
-	var reported, tried time.Time
-	problem := ""
-	resolve := func() {
-		look, cancel := context.WithTimeout(ctx, 10*time.Second)
-		defer cancel()
-		problem, tried = "", time.Now()
-		if err := t.resolveEndpoints(look); err != nil {
-			problem = err.Error()
-		}
-	}
-	resolve()
+	var reported time.Time
 	for {
 		now := time.Now()
-		e := statusEvent{Event: "status", Status: t.Status(now), Problem: problem}
-		if e.State != "up" && now.Sub(tried) > again {
-			t.rebind()
-			resolve()
-			e.Problem = problem
-		}
-		if e.State != last.State || e.Problem != last.Problem || now.Sub(reported) >= report {
+		l.tick(now)
+		l.mu.Lock()
+		changed := l.changed
+		l.mu.Unlock()
+		e := statusEvent{Event: "status"}
+		e.Status, e.Direct = l.current()
+		if e.State != last.State || e.Problem != last.Problem || e.Direct != last.Direct ||
+			e.State != "idle" && now.Sub(reported) >= report {
 			emit(e)
 			last, reported = e, now
 		}
 		select {
 		case <-ctx.Done():
 			return
+		case <-changed:
 		case <-ticker.C:
 		}
 	}

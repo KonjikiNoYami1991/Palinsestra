@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -15,6 +16,9 @@ from pathlib import Path
 from . import plugin_url
 from .result import EmptyResult, ResolvedStream, normalize
 from .updater import AddonStore
+
+_PROXY = re.compile(r"[\w.\-\[\]:]+:\d{1,5}")
+_PROXY_NAMES = {"http_proxy", "https_proxy", "all_proxy", "no_proxy"}
 
 _PACKAGE_DIR = Path(__file__).resolve().parent
 WORKER = _PACKAGE_DIR / "worker.py"
@@ -77,38 +81,46 @@ class Resolver:
         if deny is None:
             deny = {n.strip().lower() for n in env.get("PALINSESTRA_WLTV_DENY", "").split(",")}
         self.deny = {d for d in deny if d}
-        self._cache: dict[str, _CacheEntry] = {}
+        self._cache: dict[tuple[str, str | None], _CacheEntry] = {}
         self._cache_lock = threading.Lock()
-        self._key_locks: dict[str, threading.Lock] = {}
+        self._key_locks: dict[tuple[str, str | None], threading.Lock] = {}
         self._slots = threading.BoundedSemaphore(max_workers)
 
     def clear_cache(self) -> None:
         with self._cache_lock:
             self._cache.clear()
 
-    def resolve(self, url: str) -> ResolvedStream:
+    def resolve(self, url: str, proxy: str | None = None) -> ResolvedStream:
+        """[proxy] `host:porta` solo per questa richiesta (la VPN del canale);
+        vuoto = nessuno; `None` = quello con cui è partito il sidecar."""
+        if proxy and not _PROXY.fullmatch(proxy):
+            raise ResolveError("invalid_url", "proxy non valido")
         try:
             route = plugin_url.parse(url)
         except plugin_url.InvalidPluginUrl as exc:
             raise ResolveError("invalid_url", str(exc)) from exc
-        return self._resolve_route(route, depth=0)
+        return self._resolve_route(route, proxy, depth=0)
 
-    def _resolve_route(self, route: plugin_url.Route, depth: int) -> ResolvedStream:
+    def _resolve_route(
+        self, route: plugin_url.Route, proxy: str | None, depth: int
+    ) -> ResolvedStream:
         if route.broadcaster.lower() in self.deny:
             raise ResolveError("not_allowed", f"broadcaster '{route.broadcaster}' escluso")
+        # Visto da un altro Paese un canale può avere un altro indirizzo.
+        key = (route.key, proxy)
         now = time.monotonic()
         with self._cache_lock:
-            entry = self._cache.get(route.key)
+            entry = self._cache.get(key)
             if entry and entry.expires > now:
                 return entry.stream
-            lock = self._key_locks.setdefault(route.key, threading.Lock())
+            lock = self._key_locks.setdefault(key, threading.Lock())
         # Due richieste uguali in contemporanea (zapping rapido) eseguono un solo worker.
         with lock:
             with self._cache_lock:
-                entry = self._cache.get(route.key)
+                entry = self._cache.get(key)
                 if entry and entry.expires > time.monotonic():
                     return entry.stream
-            raw, messages = self._run_worker(route)
+            raw, messages = self._run_worker(route, proxy)
             redirect = (raw or {}).get("RedirectPlugin")
             if redirect:
                 if depth >= MAX_REDIRECTS:
@@ -117,7 +129,7 @@ class Resolver:
                     target = plugin_url.parse(redirect)
                 except plugin_url.InvalidPluginUrl as exc:
                     raise ResolveError("broadcaster_error", str(exc)) from exc
-                stream = self._resolve_route(target, depth + 1)
+                stream = self._resolve_route(target, proxy, depth + 1)
             else:
                 try:
                     stream = normalize(raw, route.headers)
@@ -125,21 +137,25 @@ class Resolver:
                     raise ResolveError("not_found", str(exc), messages) from exc
             if self.cache_ttl > 0:
                 with self._cache_lock:
-                    self._cache[route.key] = _CacheEntry(stream, time.monotonic() + self.cache_ttl)
+                    self._cache[key] = _CacheEntry(stream, time.monotonic() + self.cache_ttl)
             return stream
 
-    def _run_worker(self, route: plugin_url.Route) -> tuple[dict | None, list[str]]:
+    def _run_worker(
+        self, route: plugin_url.Route, proxy: str | None
+    ) -> tuple[dict | None, list[str]]:
         installed = self.store.current()
         if installed is None:
             raise ResolveError("not_installed", "addon WorldLiveTV non ancora scaricato")
         if not self._slots.acquire(timeout=self.timeout):
             raise ResolveError("busy", "troppe risoluzioni in corso")
         try:
-            return self._spawn(installed.path, route)
+            return self._spawn(installed.path, route, proxy)
         finally:
             self._slots.release()
 
-    def _spawn(self, addon_path: str, route: plugin_url.Route) -> tuple[dict | None, list[str]]:
+    def _spawn(
+        self, addon_path: str, route: plugin_url.Route, proxy: str | None
+    ) -> tuple[dict | None, list[str]]:
         self.profile.mkdir(parents=True, exist_ok=True)
         env = dict(os.environ)
         env.update(
@@ -147,6 +163,14 @@ class Resolver:
             PALINSESTRA_WLTV_HOME=str(self.profile / "home"),
             PYTHONIOENCODING="utf-8",
         )
+        if proxy is not None:
+            for name in [n for n in env if n.lower() in _PROXY_NAMES]:
+                del env[name]
+            # Senza `no_proxy` requests chiederebbe al sistema (Windows, macOS).
+            env["NO_PROXY"] = "localhost,127.0.0.1" if proxy else "*"
+            if proxy:
+                env["HTTP_PROXY"] = env["HTTPS_PROXY"] = f"http://{proxy}"
+                env["http_proxy"] = env["https_proxy"] = f"http://{proxy}"
         request = json.dumps(
             {
                 "kind": route.kind,

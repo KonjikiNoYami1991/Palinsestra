@@ -146,6 +146,18 @@ const nativeComponents = <NativeComponent>[
   NativeComponent('wireguard-go', 'MIT', _desktop, ['wireguard-go.LICENSE']),
   NativeComponent('gVisor', 'Apache-2.0', _desktop, ['Apache-2.0']),
   NativeComponent('BTree (Google)', 'Apache-2.0', _desktop, ['Apache-2.0']),
+  NativeComponent('sing e sing-openvpn', 'GPL-3.0-or-later', _desktop, [
+    'sing.LICENSE',
+    'GPL-3.0',
+  ]),
+  NativeComponent('go-krypto', 'MIT', _desktop, ['go-krypto.LICENSE']),
+  NativeComponent('go-lzo', 'MIT', _desktop, ['go-lzo.LICENSE']),
+  NativeComponent('go-camellia', 'MIT', _desktop, ['go-camellia.LICENSE']),
+  NativeComponent('lz4 per Go', 'BSD-3-Clause', _desktop, ['lz4-go.LICENSE']),
+  NativeComponent('GMSM', 'Apache-2.0', _desktop, ['Apache-2.0']),
+  NativeComponent('certificate-transparency-go', 'Apache-2.0', _desktop, [
+    'Apache-2.0',
+  ]),
   NativeComponent('Go', 'BSD-3-Clause', _desktop, ['go.LICENSE']),
 ];
 

@@ -4,6 +4,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:library_core/library_core.dart';
+import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/storage_core.dart';
 import 'package:stream_core/stream_core.dart';
 import 'package:test/test.dart';
 
@@ -166,5 +169,72 @@ void main() {
     ]) {
       expect(() => rule(bad), throwsFormatException, reason: '$bad');
     }
+  });
+
+  test('ogni canale dalla sua VPN', () async {
+    Future<(int, List<String>)> proxy() async {
+      final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => s.close(force: true));
+      final asked = <String>[];
+      s.listen((r) async {
+        asked.add(r.uri.path);
+        r.response.write('#EXTM3U\n#EXTINF:4,\nsegmento.ts\n');
+        await r.response.close();
+      });
+      return (s.port, asked);
+    }
+
+    final ((vpn, viaVpn), (normal, viaNormal)) = (await proxy(), await proxy());
+    addTearDown(() {
+      NetworkOptions.current = const NetworkOptions();
+      NetworkOptions.routes = const NetworkRoutes();
+    });
+    NetworkOptions.current = NetworkOptions(proxy: '127.0.0.1:$normal');
+    NetworkOptions.routes = NetworkRoutes(
+      tunnels: {'ch': NetworkTunnel(proxy: '127.0.0.1:$vpn')},
+      rules: const {'c:id:rsi.ch': 'ch'},
+    );
+    final library = const LibraryBuilder().build([
+      LoadedPlaylist(
+        const PlaylistSource(
+          id: 'a',
+          name: 'a',
+          kind: SourceKind.url,
+          location: '',
+        ),
+        M3uDocument.parseString(
+          '#EXTM3U\n#EXTINF:-1 tvg-id="rsi.ch",RSI\nhttp://a.example/1/x.m3u8\n'
+          '#EXTINF:-1 tvg-id="rai.it",Rai\nhttp://a.example/2/x.m3u8\n',
+        ),
+      ),
+    ]);
+    final hub = StreamHub();
+    addTearDown(hub.close);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((r) {
+      final n = library.allChannels.elementAt(
+        int.parse(r.uri.pathSegments.first),
+      );
+      final id = r.uri.pathSegments.first;
+      if (r.uri.pathSegments.last != 'x') {
+        hub.servePart(r, id, r.uri.pathSegments.last, query: '');
+      } else {
+        hub.serve(r, ServedChannel(id, n, const []), query: '');
+      }
+    });
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    addTearDown(() => client.close(force: true));
+    Future<String> get(Uri url) async =>
+        utf8.decodeStream(await (await client.getUrl(url)).close());
+    for (var i = 0; i < 2; i++) {
+      final url = Uri.parse('http://127.0.0.1:${server.port}/$i/x');
+      final part = (await get(url)).trim().split('\n').last;
+      await get(
+        url.replace(path: '/$i/${part.split('?').first.split('/').last}'),
+      );
+    }
+    expect(viaVpn, ['/1/x.m3u8', '/1/segmento.ts']);
+    expect(viaNormal, ['/2/x.m3u8', '/2/segmento.ts']);
   });
 }

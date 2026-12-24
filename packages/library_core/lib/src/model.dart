@@ -55,6 +55,53 @@ class ChannelKey {
   String toString() => 'ChannelKey($value)';
 }
 
+/// Nomi con cui le regole della VPN indicano canali, gruppi e playlist
+/// (`NetworkRoutes.rules`).
+abstract final class RouteTarget {
+  static String channel(ChannelKey key) => 'c:${key.value}';
+  static String source(String id) => 's:$id';
+
+  /// [group] di una sola playlist: la stessa chiave anche quando le altre
+  /// playlist si aggiungono o si tolgono. `null` se è vuoto.
+  static String? group(GroupNode group) {
+    final id = group.allChannels.firstOrNull?.primary.source.id;
+    if (id == null) return null;
+    if (group.unit != null) return source(id);
+    return _group(id, _ownPath(group.pathKey));
+  }
+
+  /// Come [ChannelVariant.route], per un gruppo intero.
+  static List<String> routeOf(GroupNode g) {
+    final target = group(g);
+    return [
+      ...?g.allChannels.firstOrNull?.primary.routeGroups.skipWhile(
+        (t) => t != target,
+      ),
+    ];
+  }
+
+  static String _group(String source, String path) => 'g:$source/$path';
+
+  /// Senza il segmento della playlist, che c'è solo se sono più d'una.
+  static String _ownPath(String pathKey) {
+    if (!pathKey.startsWith(GroupNode.unitKeyPrefix)) return pathKey;
+    final i = pathKey.indexOf(GroupNode.pathKeySeparator);
+    return i < 0 ? '' : pathKey.substring(i + 1);
+  }
+
+  /// Dal gruppo [pathKey] in su, fino alla playlist.
+  static List<String> chain(String source, String pathKey) {
+    var path = _ownPath(pathKey);
+    final out = <String>[];
+    while (path.isNotEmpty) {
+      out.add(_group(source, path));
+      final cut = path.lastIndexOf(GroupNode.pathKeySeparator);
+      path = cut < 0 ? '' : path.substring(0, cut);
+    }
+    return out..add(RouteTarget.source(source));
+  }
+}
+
 /// Una voce della playlist vista come variante di un canale.
 /// L'origine (sorgente e voce M3U) resta sempre tracciata.
 class ChannelVariant {
@@ -102,6 +149,15 @@ class ChannelVariant {
   /// Classe di failover dentro il nodo: varianti con la stessa classe sono
   /// lo **stesso canale** con certezza (`tvg-id` uguale o conferma utente).
   int failoverClass = -1;
+
+  /// Per conto di chi si apre questa voce: canale, gruppi, playlist, dal più
+  /// preciso (per `NetworkOptions.via`).
+  List<String> get route => [?routeChannel, ...routeGroups];
+
+  String? routeChannel;
+
+  /// Gruppi e playlist, in comune tra le voci dello stesso gruppo.
+  late List<String> routeGroups = [RouteTarget.source(source.id)];
 
   String get title => entry.title;
 

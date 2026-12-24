@@ -37,13 +37,17 @@ class _Secrets implements SecretStore {
 const _helper = r'''#!/bin/sh
 read -r line
 case "$line" in
-  *BUONA*'"check":true'*) echo '{"event":"checked","endpoint":"vpn.example:51820","full":true,"private":[]}'; exit 0 ;;
+  *BUONA*'"check":true'*) echo '{"event":"checked","kind":"wireguard","login":false,"endpoint":"vpn.example:51820","full":true,"private":[]}'; exit 0 ;;
+  *CHIUSA*'"username":"io"'*'"check":true'*) echo '{"event":"checked","kind":"openvpn","login":false,"endpoint":"ch.example:1194","full":true,"private":[]}'; exit 0 ;;
+  *CHIUSA*'"check":true'*) echo '{"event":"checked","kind":"openvpn","login":true,"endpoint":"ch.example:1194","full":true,"private":[]}'; exit 0 ;;
   *'"check":true'*) echo '{"event":"error","message":"manca PrivateKey"}'; exit 1 ;;
 esac
 echo '{"event":"ready","port":4321,"private":["192.168.7.0/24"]}'
-echo '{"event":"status","state":"up","rx":1,"tx":1}'
+echo '{"event":"status","state":"idle"}'
 case "$line" in *cade*) exit 1 ;; esac
-cat >/dev/null
+while read -r line; do
+  case "$line" in *'"connect":true'*) echo '{"event":"status","state":"up","rx":1,"tx":1}' ;; esac
+done
 ''';
 
 void main() {
@@ -51,7 +55,7 @@ void main() {
   late File file;
   late String helper;
   late _Secrets secrets;
-  late List<NetworkTunnel?> applied;
+  late List<NetworkRoutes> applied;
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('vpn');
@@ -63,7 +67,7 @@ void main() {
     applied = [];
   });
   tearDown(() {
-    NetworkOptions.tunnel = null;
+    NetworkOptions.routes = const NetworkRoutes();
     dir.deleteSync(recursive: true);
   });
 
@@ -74,7 +78,7 @@ void main() {
     final vpn = await VpnController.load(
       file,
       secrets: secrets,
-      apply: (t) async => applied.add(NetworkOptions.tunnel = t),
+      apply: (t) async => applied.add(NetworkOptions.routes = t),
       helper: at ?? helper,
       environment: env,
     );
@@ -93,8 +97,11 @@ void main() {
     proxy: '127.0.0.1:4321',
     private: ['192.168.7.0/24'],
   );
+  const rsi = VpnRule(target: 'c:rsi', label: 'RSI LA 1');
+  VpnRule via(VpnProfile p, VpnRule r) =>
+      VpnRule(target: r.target, label: r.label, vpn: p.id);
 
-  test('importa, accende, spegne; le chiavi solo nel portachiavi', () async {
+  test('importa, sceglie, spegne; le chiavi solo nel portachiavi', () async {
     final vpn = await load();
     await expectLater(
       vpn.add('x', 'sbagliata'),
@@ -107,86 +114,159 @@ void main() {
       ),
     );
     final p = await vpn.add('Casa', 'BUONA SEGRETO');
-    expect(p.endpoint, 'vpn.example:51820');
-    await vpn.setEnabled(true);
-    await until(() => vpn.state == VpnState.up);
-    // Prima si chiude tutto, poi arriva il tunnel.
-    expect(applied, [const NetworkTunnel(), ready]);
+    expect((p.endpoint, p.block), ('vpn.example:51820', false));
+    // Da sola non cambia nulla: niente ci passa ancora.
+    expect(applied, isEmpty);
+    expect(vpn.state, VpnState.off);
+
+    await vpn.setRule(via(p, rsi));
+    expect(vpn.state, VpnState.idle);
+    expect(applied.last.of(['c:rsi', 's:a']), ready);
+    expect(applied.last.of(['c:rai', 's:a']), isNull);
+    expect(vpn.profileOf(['c:rsi', 's:a']), p);
     await vpn.flush();
     expect(file.readAsStringSync(), isNot(contains('SEGRETO')));
-    expect(secrets.all.values, ['BUONA SEGRETO']);
+    expect(secrets.all.values.single, contains('BUONA SEGRETO'));
 
     await vpn.setEnabled(false);
-    expect(applied.last, isNull);
+    expect(applied.last, const NetworkRoutes());
+    expect(vpn.rules, hasLength(1), reason: 'le scelte restano');
+    await vpn.setEnabled(true);
+    expect(applied.last.of(['c:rsi']), ready);
     await vpn.remove(p.id);
-    expect(secrets.all, isEmpty);
-    expect(vpn.profiles, isEmpty);
+    expect(applied.last, const NetworkRoutes());
+    expect([...secrets.all.keys, ...vpn.profiles, ...vpn.rules], isEmpty);
   });
 
-  test('riaperta: riparte da sola, bloccando prima la rete', () async {
+  test('OpenVPN: chiede nome utente e password, e li ricorda', () async {
+    final vpn = await load();
+    await expectLater(
+      vpn.add('Svizzera', 'CHIUSA'),
+      throwsA(isA<VpnLoginNeeded>()),
+    );
+    expect(vpn.profiles, isEmpty);
+    final p = await vpn.add(
+      'Svizzera',
+      'CHIUSA',
+      username: 'io',
+      password: 'segreta',
+    );
+    expect((p.login, p.kindName), (true, 'OpenVPN'));
+    await vpn.flush();
+    expect(file.readAsStringSync(), isNot(contains('segreta')));
+    expect(secrets.all.values.single, contains('segreta'));
+    await vpn.setRule(via(p, rsi));
+    await vpn.setLogin(p.id, 'io', 'nuova');
+    expect(secrets.all.values.single, contains('nuova'));
+    expect(vpn.stateOf(p.id), VpnState.idle);
+  });
+
+  test('tutto, tranne ciò che si esclude', () async {
+    final vpn = await load();
+    final p = await vpn.add('Casa', 'BUONA');
+    await vpn.setEverything(p.id);
+    await vpn.setRule(const VpnRule(target: 's:rai', label: 'Rai'));
+    expect(applied.last.of(['c:rai1', 's:rai']), isNull);
+    expect(applied.last.of(['c:rsi', 's:altro']), ready);
+    expect(applied.last.of(const []), ready);
+    await vpn.clearRule('s:rai');
+    expect(applied.last.of(['c:rai1', 's:rai']), ready);
+  });
+
+  test('riaperta: quando finisce di caricare è già pronta', () async {
     final first = await load();
-    await first.add('Casa', 'BUONA');
-    await first.setEnabled(true);
+    final p = await first.add('Casa', 'BUONA');
+    await first.setRule(via(p, rsi));
+    await first.setBlock(p.id, true);
     await first.close();
     applied.clear();
     final again = await load();
-    expect(applied.first, const NetworkTunnel());
-    await until(() => again.state == VpnState.up);
-    expect(applied.last, ready);
+    // Chi blocca, blocca già prima che il programma sia pronto.
+    expect(applied.first.of(['c:rsi']), const NetworkTunnel(block: true));
+    expect(applied.last.of(['c:rsi'])!.proxy, ready.proxy);
+    expect(again.profiles.single.block, isTrue);
+    expect(again.rules.single.label, 'RSI LA 1');
   });
 
-  test('in ogni guaio la rete resta chiusa e lo si dice', () async {
+  test('impostazioni della prima versione: una VPN sola per tutto', () async {
+    file.writeAsStringSync(
+      '{"enabled":true,"selected":"a","profiles":'
+      '[{"id":"a","name":"Casa","endpoint":"x:1","full":true}]}',
+    );
+    secrets.all['palinsestra.vpn.a'] = 'BUONA';
     final vpn = await load();
-    await vpn.add('Casa', 'BUONA');
-    await vpn.setEnabled(true);
+    expect(vpn.everything, 'a');
+    expect(applied.last.of(const []), ready);
+  });
+
+  test('guai: si dice che cosa, e blocca solo chi lo vuole', () async {
+    final vpn = await load();
+    final p = await vpn.add('Casa', 'BUONA');
+    await vpn.setRule(via(p, rsi));
     await vpn.close();
     final saved = file.readAsStringSync();
 
-    Future<void> blocked(
+    Future<void> broken(
       String about, {
       String? at,
       Map<String, String> env = const {},
     }) async {
-      applied.clear();
       final v = await load(at: at, env: env);
-      await until(() => v.state == VpnState.failed);
-      expect(v.problem, contains(about));
-      expect(applied.toSet(), {const NetworkTunnel()});
+      expect(v.state, VpnState.failed);
+      expect(v.problemOf(p.id), contains(about));
+      expect(NetworkOptions.tunnelFor(['c:rsi']), isNull);
+      await v.setBlock(p.id, true);
+      expect(
+        NetworkOptions.tunnelFor(['c:rsi']),
+        const NetworkTunnel(block: true),
+      );
+      expect(NetworkOptions.tunnelFor(['c:rai']), isNull);
+      await v.setBlock(p.id, false);
+      await v.close();
     }
 
-    await blocked('non parte', at: '${dir.path}/manca');
-    await blocked('no_proxy', env: {'NO_PROXY': 'localhost,.example.com'});
+    await broken('non parte', at: '${dir.path}/manca');
+    await broken('no_proxy', env: {'NO_PROXY': 'localhost,.example.com'});
     secrets.all.clear();
-    await blocked('portachiavi');
+    await broken('portachiavi');
     file.writeAsStringSync('{rovinato');
-    await blocked('Non riesco a leggere');
+    final v = await load();
+    expect(v.problem, contains('Non riesco a leggere'));
     file.writeAsStringSync(saved);
   });
 
-  test('il programma cade: rete chiusa e riavvio', () async {
+  test('il programma cade: riparte da solo', () async {
     final vpn = await load();
-    await vpn.add('Casa', 'BUONA cade');
-    await vpn.setEnabled(true);
-    await until(() => applied.where((t) => t == ready).length >= 2);
-    final i = applied.indexOf(ready);
-    expect(applied[i + 1], const NetworkTunnel());
-    expect(applied, isNot(contains(null)));
+    final p = await vpn.add('Casa', 'BUONA cade');
+    await vpn.setEverything(p.id);
+    bool isReady(NetworkRoutes r) => r.of(const []) == ready;
+    await until(() => applied.where(isReady).length >= 2);
+    final i = applied.indexWhere(isReady);
+    expect(applied[i + 1].of(const [])!.proxy, isNull);
+  });
+
+  test('prova: si collega davvero, poi tutto come prima', () async {
+    final vpn = await load();
+    final p = await vpn.add('Casa', 'BUONA');
+    expect(await vpn.test(p.id), isNull);
+    expect(vpn.stateOf(p.id), VpnState.off);
+    expect(applied.toSet(), {const NetworkRoutes()});
   });
 
   test('senza portachiavi vale per la sessione, e lo dice', () async {
     final vpn = await load();
     secrets.broken = true;
-    await vpn.add('Casa', 'BUONA');
+    final p = await vpn.add('Casa', 'BUONA');
     expect(vpn.problem, contains('Portachiavi'));
-    await vpn.setEnabled(true);
-    await until(() => vpn.state == VpnState.up);
+    await vpn.setEverything(p.id);
+    expect(vpn.state, VpnState.idle);
   });
 
   test('no_proxy con soli indirizzi di casa va bene', () async {
     final vpn = await load(env: {'no_proxy': 'localhost,127.0.0.1,*.local'});
-    await vpn.add('Casa', 'BUONA');
-    await vpn.setEnabled(true);
-    await until(() => vpn.state == VpnState.up);
+    final p = await vpn.add('Casa', 'BUONA');
+    await vpn.setEverything(p.id);
+    expect(vpn.state, VpnState.idle);
   });
 
   test('il canale aspetta la VPN e riparte appena c\'è', () async {
@@ -219,23 +299,56 @@ void main() {
     engine.fail(EngineNotice.vpnDown);
     expect(p.state, PlaybackState.failed);
     expect(p.message, contains('VPN'));
-    NetworkOptions.tunnel = const NetworkTunnel();
+    const rules = {'c:id:x': 'ch'};
+    NetworkOptions.routes = const NetworkRoutes(
+      tunnels: {'ch': NetworkTunnel(block: true)},
+      rules: rules,
+    );
     expect(engine.opened, hasLength(2), reason: 'ancora ferma');
-    NetworkOptions.tunnel = ready;
+    NetworkOptions.routes = const NetworkRoutes(
+      tunnels: {'ch': ready},
+      rules: rules,
+    );
     await Future<void>.delayed(Duration.zero);
     expect(engine.opened, hasLength(3));
     expect(p.variant, channel.primary);
   });
 
-  testWidgets('impostazioni: importa un file e accende', (tester) async {
+  test('che cosa libmpv non può far passare dalla VPN', () {
+    String? out(String url) => EngineNotice.outsideVpn(ready, url);
+    expect(out('https://a.example/x.m3u8'), isNull);
+    expect(out('rtsp://a.example/x'), 'rtsp');
+    expect(out('udp://@239.0.0.1:1234'), 'udp');
+    expect(out('rtsp://192.168.1.9/x'), isNull);
+    expect(out('rtsp://192.168.7.9/x'), 'rtsp', reason: 'rete della VPN');
+  });
+
+  testWidgets('importa un file con password, poi la scelta di un canale', (
+    tester,
+  ) async {
     late VpnController vpn;
-    final conf = File('${dir.path}/ufficio.conf')..writeAsStringSync('BUONA');
+    final conf = File('${dir.path}/svizzera.ovpn')..writeAsStringSync('CHIUSA');
     await tester.runAsync(() async => vpn = await load());
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: VpnSection(vpn: vpn, pick: () async => conf.path),
+            child: Column(
+              children: [
+                VpnSection(vpn: vpn, pick: () async => conf.path),
+                Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => showVpnChoice(
+                      context,
+                      vpn,
+                      label: 'RSI LA 1',
+                      route: const ['c:rsi', 's:a'],
+                    ),
+                    child: const Text('apri'),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -245,26 +358,40 @@ void main() {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 25)),
         );
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
       }
       expect(done(), isTrue);
     }
 
-    final toggle = find.byKey(const Key('vpn-switch'));
-    expect(tester.widget<SwitchListTile>(toggle).onChanged, isNull);
+    expect(find.byKey(const Key('vpn-switch')), findsNothing);
     // Fuori dal tempo finto: qui partono processi veri.
-    await tester.runAsync(
-      () => tester.tap(find.byKey(const Key('vpn-import'))),
-    );
+    Future<void> tap(Finder f) => tester.runAsync(() => tester.tap(f));
+    await tap(find.byKey(const Key('vpn-import')));
+    final ok = find.byKey(const Key('vpn-login-ok'));
+    await waitFor(() => ok.evaluate().isNotEmpty);
+    await tester.enterText(find.byKey(const Key('vpn-user')), 'io');
+    await tester.enterText(find.byKey(const Key('vpn-password')), 'segreta');
+    await tap(ok);
     await waitFor(() => vpn.profiles.isNotEmpty);
-    await tester.pump();
-    expect(find.text('ufficio'), findsOneWidget);
-    await tester.runAsync(() => tester.tap(toggle));
-    await waitFor(() => vpn.state == VpnState.up);
-    await tester.pump();
-    expect(find.text('Collegata a ufficio'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('svizzera'), findsOneWidget);
+    expect(find.text('Non ci passa ancora nulla'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('apri'));
+    await tap(find.text('apri'));
+    await tester.pumpAndSettle();
+    expect(find.text('Come ciò che lo contiene: rete normale'), findsOneWidget);
+    await tap(find.byKey(const Key('vpn-choice-svizzera')));
+    await waitFor(() => vpn.state == VpnState.idle);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(InputChip, 'RSI LA 1'), findsOneWidget);
+    expect(find.textContaining('Pronta'), findsOneWidget);
+    final block = find.byKey(const Key('vpn-block-svizzera'));
+    expect(tester.widget<SwitchListTile>(block).value, isFalse);
     await tester.runAsync(vpn.flush);
-    expect(jsonDecode(file.readAsStringSync())['enabled'], isTrue);
+    expect(jsonDecode(file.readAsStringSync())['rules'], [
+      {'target': 'c:rsi', 'label': 'RSI LA 1', 'vpn': vpn.profiles.single.id},
+    ]);
     await tester.runAsync(vpn.close);
   }, skip: Platform.isWindows);
 }

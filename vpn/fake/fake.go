@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Package fake è un server WireGuard finto per le prove: dietro il tunnel ci
+// Package fake sono due server finti per le prove, WireGuard e OpenVPN: dietro il tunnel ci
 // sono un DNS e un sito che da fuori non esistono. Se una prova li raggiunge,
 // il traffico è passato davvero dal tunnel.
 package fake
@@ -37,10 +37,8 @@ const (
 type Server struct {
 	Net     *netstack.Net
 	Queries atomic.Int64 // domande arrivate al DNS
-	dev     *device.Device
-	port    int
-	public  string
-	secret  string
+	stop    func()
+	conf    func(allowed string) string
 }
 
 func pair() (secret, public []byte) {
@@ -51,7 +49,7 @@ func pair() (secret, public []byte) {
 	return k.Bytes(), k.PublicKey().Bytes()
 }
 
-// Start apre il server su una porta UDP locale libera.
+// Start apre il server WireGuard su una porta UDP locale libera.
 func Start() (*Server, error) {
 	own, ownPublic := pair()
 	peer, peerPublic := pair()
@@ -76,11 +74,16 @@ func Start() (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{
-		Net: stack, dev: dev, port: port,
-		public: base64.StdEncoding.EncodeToString(ownPublic),
-		secret: base64.StdEncoding.EncodeToString(peer),
-	}
+	return serve(stack, dev.Close, func(allowed string) string {
+		return fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s/32\nDNS = %s\n\n"+
+			"[Peer]\nPublicKey = %s\nEndpoint = 127.0.0.1:%d\nAllowedIPs = %s\n",
+			base64.StdEncoding.EncodeToString(peer), client, gateway,
+			base64.StdEncoding.EncodeToString(ownPublic), port, allowed)
+	})
+}
+
+func serve(stack *netstack.Net, stop func(), conf func(string) string) (*Server, error) {
+	s := &Server{Net: stack, stop: stop, conf: conf}
 	dns, err := stack.ListenUDPAddrPort(netip.MustParseAddrPort(gateway + ":53"))
 	if err != nil {
 		return nil, err
@@ -89,19 +92,15 @@ func Start() (*Server, error) {
 	return s, nil
 }
 
-// Config è il file .conf per collegarsi, con le reti indicate.
-func (s *Server) Config(allowed string) string {
-	return fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s/32\nDNS = %s\n\n"+
-		"[Peer]\nPublicKey = %s\nEndpoint = 127.0.0.1:%d\nAllowedIPs = %s\n",
-		s.secret, client, gateway, s.public, s.port, allowed)
-}
+// Config è il file per collegarsi, con le reti indicate (solo WireGuard).
+func (s *Server) Config(allowed string) string { return s.conf(allowed) }
 
 // Listen apre una porta TCP del sito, dentro il tunnel.
 func (s *Server) Listen(port uint16) (net.Listener, error) {
 	return s.Net.ListenTCPAddrPort(netip.AddrPortFrom(netip.MustParseAddr(site), port))
 }
 
-func (s *Server) Close() { s.dev.Close() }
+func (s *Server) Close() { s.stop() }
 
 func (s *Server) answer(c net.PacketConn) {
 	buf := make([]byte, 1500)

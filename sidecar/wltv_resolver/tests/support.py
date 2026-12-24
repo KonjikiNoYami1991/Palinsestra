@@ -91,6 +91,16 @@ import os
 def play(channel):
     os._exit(3)
 """,
+    "proxy": """
+import os
+from lib.broadcaster_result import BroadcasterResult
+
+def play(channel):
+    names = ("http_proxy", "HTTPS_PROXY", "NO_PROXY")
+    res = BroadcasterResult()
+    res.Url = "https://cdn.example/?" + ";".join(os.environ.get(n, "-") for n in names)
+    return res
+""",
     "count": """
 import os
 from lib.broadcaster_result import BroadcasterResult

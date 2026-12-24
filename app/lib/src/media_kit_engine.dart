@@ -42,7 +42,7 @@ final class MediaKitEngine implements PlaybackEngine {
     unawaited(_set('cache-secs', '36000'));
     _log = player.stream.error.listen(_onLog);
     _buffer = player.stream.buffering.listen(_onBuffering);
-    _tunnel = NetworkOptions.tunnelChanges.listen((_) => _onTunnel());
+    _routes = NetworkOptions.routesChanges.listen((_) => _onRoutes());
   }
 
   final Player player;
@@ -58,6 +58,8 @@ final class MediaKitEngine implements PlaybackEngine {
     final media = Media(url, httpHeaders: headers);
     _uri = media.uri;
     _remote = _leaves(url);
+    _targets = NetworkOptions.targets;
+    _through = NetworkOptions.tunnel?.proxy;
     if (_blocked(url) case final why?) {
       _reported = true;
       _remote = false;
@@ -75,6 +77,10 @@ final class MediaKitEngine implements PlaybackEngine {
   /// Il flusso aperto adesso arriva da fuori dal computer.
   bool _remote = false;
 
+  /// Per conto di chi si è aperto, e il proxy della VPN che gli spettava.
+  List<String> _targets = const [];
+  String? _through;
+
   /// Vero se [url] fa uscire traffico dal computer. Una lettera sola è il
   /// disco di un percorso Windows.
   static bool _leaves(String url) {
@@ -87,27 +93,23 @@ final class MediaKitEngine implements PlaybackEngine {
         !(InternetAddress.tryParse(uri.host)?.isLoopback ?? false);
   }
 
-  /// Perché [url] non si può aprire con la VPN accesa (`null` = si può).
-  /// libmpv passa dal proxy solo con HTTP: tutto il resto uscirebbe in chiaro.
+  /// Perché [url] non si può aprire quando la VPN blocca (`null` = si può).
   static String? _blocked(String url) {
     final tunnel = NetworkOptions.tunnel;
-    if (tunnel == null || !_leaves(url)) return null;
+    if (tunnel == null || !tunnel.block || !_leaves(url)) return null;
     if (tunnel.proxy == null) return EngineNotice.vpnDown;
-    final uri = Uri.tryParse(url);
-    if (uri == null) return EngineNotice.notOverVpn('?');
-    if (uri.scheme.length < 2 ||
-        const {'file', 'http', 'https'}.contains(uri.scheme)) {
-      return null;
-    }
-    final home =
-        InternetAddress.tryParse(uri.host) != null && !tunnel.covers(uri.host);
-    return home ? null : EngineNotice.notOverVpn(uri.scheme);
+    return switch (EngineNotice.outsideVpn(tunnel, url)) {
+      final scheme? => EngineNotice.notOverVpn(scheme),
+      _ => null,
+    };
   }
 
-  /// VPN accesa, spenta o ripartita: il collegamento di prima va lasciato
-  /// subito. A riaprire il canale ci pensa chi ascolta gli errori.
-  void _onTunnel() {
+  /// La strada di questo canale è cambiata (VPN accesa, spenta, ripartita o
+  /// un'altra regola): il collegamento di prima va lasciato subito. A riaprire
+  /// il canale ci pensa chi ascolta gli errori.
+  void _onRoutes() {
     if (!_remote) return;
+    if (NetworkOptions.tunnelFor(_targets)?.proxy == _through) return;
     _remote = false;
     _opened++;
     _reported = true;
@@ -115,7 +117,7 @@ final class MediaKitEngine implements PlaybackEngine {
     if (!_errors.isClosed) _errors.add(EngineNotice.vpnChanged);
   }
 
-  late final StreamSubscription<NetworkTunnel?> _tunnel;
+  late final StreamSubscription<NetworkRoutes> _routes;
 
   /// Preferenze di rete, indirizzo per indirizzo: quello che sta in casa (o
   /// nell'app stessa) non passa dal proxy.
@@ -433,7 +435,7 @@ final class MediaKitEngine implements PlaybackEngine {
   Future<void> dispose() async {
     await _log.cancel();
     await _buffer.cancel();
-    await _tunnel.cancel();
+    await _routes.cancel();
     await _errors.close();
     await _buffering.close();
     await player.dispose();

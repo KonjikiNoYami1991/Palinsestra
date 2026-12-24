@@ -3,6 +3,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.support import write_repo
 from wltv_resolver.resolver import ResolveError, Resolver
@@ -87,6 +88,19 @@ class ResolverTest(unittest.TestCase):
         self.assertEqual(results, ["https://cdn.example/1.m3u8"] * 4)
         r.clear_cache()
         self.assertEqual(r.resolve(P + "count/x").url, "https://cdn.example/2.m3u8")
+
+    def test_proxy_per_request(self):
+        r = self.resolver(cache_ttl=60)
+        with mock.patch.dict("os.environ", {"HTTPS_PROXY": "http://casa:1", "NO_PROXY": "x"}):
+
+            def ask(proxy):
+                return r.resolve(P + "proxy/x", proxy).url.split("?")[1]
+
+            vpn = "http://127.0.0.1:7"
+            self.assertEqual(ask("127.0.0.1:7"), f"{vpn};{vpn};localhost,127.0.0.1")
+            self.assertEqual(ask(None).split(";")[1:], ["http://casa:1", "x"])
+            self.assertEqual(ask(""), "-;-;*")
+        self.assertCode("invalid_url", lambda: r.resolve(P + "proxy/x", "http://a b"))
 
     def test_no_cache(self):
         r = self.resolver(cache_ttl=0)

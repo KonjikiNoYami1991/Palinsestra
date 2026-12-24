@@ -3,7 +3,8 @@
 
 Endpoint (tutti GET salvo `/v1/update`):
 - `/health`                 stato e copia dell'addon in uso (senza token, nessun dato sensibile)
-- `/v1/resolve?url=<link>`  JSON con lo stream risolto
+- `/v1/resolve?url=<link>`  JSON con lo stream risolto (`&proxy=host:porta`: solo per
+                            questa richiesta; vuoto = nessun proxy)
 - `/v1/play?url=<link>`     redirect 302 verso lo stream (per player esterni e per il server);
                             409 se lo stream richiede header o DRM: in quel caso serve `/v1/resolve`
 - `POST /v1/update`         scarica subito l'ultima versione dell'addon
@@ -127,7 +128,7 @@ def make_server(
 
         def do_GET(self):
             parts = urlsplit(self.path)
-            query = parse_qs(parts.query)
+            query = parse_qs(parts.query, keep_blank_values=True)
             if parts.path == "/health":
                 return self._health()
             if parts.path not in ("/v1/resolve", "/v1/play"):
@@ -136,7 +137,7 @@ def make_server(
                 return self._send(401, {"error": "unauthorized", "message": "token mancante"})
             url = (query.get("url") or [""])[0]
             try:
-                stream = resolver.resolve(url)
+                stream = resolver.resolve(url, query.get("proxy", [None])[0])
             except ResolveError as exc:
                 return self._send(exc.http_status, exc.to_json())
             except Exception:  # un errore inatteso non deve far cadere il server
