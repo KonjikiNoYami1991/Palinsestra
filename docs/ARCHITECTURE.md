@@ -111,6 +111,26 @@ libmpv non gestisce i DRM, quindi c'è un secondo motore, usato solo per i canal
 - Vincoli voluti: niente registrazioni né inoltro (`ServedChannel.relayable`), niente istantanee, e niente chiavi in
   chiaro se il manifest dichiara solo un DRM commerciale (`publishedKeysNotAllowed`).
 
+## VPN dell'app (WireGuard)
+
+`vpn/` (Go) produce `palinsestra-vpn`, un processo separato con wireguard-go e la pila di rete gVisor **in spazio utente**:
+niente scheda di rete, driver o amministratore. Offre un proxy HTTP su una porta casuale di 127.0.0.1.
+
+- **Avvio:** `VpnController` (`app/lib/src/vpn.dart`) gli passa la configurazione su stdin, mai negli argomenti o in un file, e
+  ne legge lo stato in JSON da stdout. Chiuso stdin, il processo esce: non sopravvive all'app.
+- **Blocco:** `NetworkOptions.tunnel` vale per ogni isolate. `null` = spenta; con `proxy` nullo è accesa ma ferma, e ogni
+  collegamento verso l'esterno dà `VpnDownException`. Accenderla chiude i collegamenti diretti già aperti.
+- **Chi ci passa:** client HTTP e FTP, mpv (`http-proxy`), inoltro e registrazioni, tramite DRM, sidecar (variabili `*_proxy`),
+  finestre staccate (il proxy arriva dalla finestra principale).
+- **DNS:** i nomi si risolvono nel tunnel. Fuori resta solo il nome del server VPN.
+- **mpv:** serve `httpproxy` nella lista dei protocolli di media_kit, altrimenti i segmenti HLS in https falliscono. Gli
+  schemi non HTTP si rifiutano; con `no_proxy` verso nomi esterni la VPN non parte, perché mpv salterebbe il proxy.
+- **Rete di casa:** diretta, salvo `AllowedIPs` che nominano reti private. Fuori da `AllowedIPs` il proxy risponde 403.
+- **Stato:** "giù" se il server tace per 20 s mentre si trasmette, o senza un handshake da 180 s; poi si riprova ogni 15 s.
+- **Prove:** `tools/check.sh vpn` usa il finto server WireGuard di `vpn/fake`.
+
 ## Limiti noti
+
+- VPN: solo WireGuard e solo desktop; niente UDP, RTP, RTSP o RTMP da Internet; il modulo DRM può collegarsi per conto suo.
 
 - Canali protetti: niente SmoothStreaming (Shaka Player non lo legge), niente FairPlay su iPhone e iPad.

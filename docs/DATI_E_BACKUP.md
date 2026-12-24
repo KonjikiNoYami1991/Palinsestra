@@ -17,7 +17,8 @@ del programma → variabile d'ambiente → predefinito del sistema operativo.
 
 Altri file nella radice dei dati: `settings.json`, `parental.json`, `reminders.json`, `recordings.json` e `sync.json`
 (app), `istanza.json` (app aperta adesso: porta e chiave locali, non serve copiarlo), `sync/` (server: preferiti e
-promemoria in comune). I loghi stanno in `<cache>/loghi`, al massimo 100 MB.
+promemoria in comune). `vpn.json` (app) tiene nomi e server delle VPN importate, senza chiavi: le configurazioni sono nel
+portachiavi (`palinsestra.vpn.<id>`) e nessuna delle due cose entra nel backup. I loghi stanno in `<cache>/loghi`, al massimo 100 MB.
 
 La cache si può escludere dal backup: si ricrea da sola. Unica conseguenza: dopo un ripristino senza cache, una
 sorgente irraggiungibile non ha più la sua "ultima copia valida" finché non risponde di nuovo.

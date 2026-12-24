@@ -42,7 +42,8 @@ Windows 10 o 11 a 64 bit.
    - di attivare la **Modalità sviluppatore**: lo script apre la pagina giusta delle Impostazioni, tu sposti
      l'interruttore e torni al terminale.
 
-   Ti propone anche **Python**: serve solo ai [canali WorldLiveTV](worldlivetv.md), quindi puoi rispondere di no.
+   Ti propone anche **Python**, che serve solo ai [canali WorldLiveTV](worldlivetv.md), e **Go** (circa 80 MB), che
+   serve a compilare la [VPN dell'app](usare-app.md#️-vpn). Se non ti interessano, rispondi di no.
 
 4. Alla fine trovi **Palinsestra** nel menu Start.
 
@@ -180,6 +181,22 @@ La cartella `bundle` è l'app completa: puoi spostarla dove vuoi, purché intera
 
 ---
 
+## 🛡️ Il componente della VPN, a mano
+
+Gli script lo preparano da soli. Se compili a mano e vuoi la [VPN dell'app](usare-app.md#️-vpn), installa
+[Go 1.27.5](https://go.dev/dl/) o successivo, poi dalla cartella `Palinsestra`:
+
+| Sistema | Comandi |
+|---|---|
+| Windows | `cd vpn`, poi `go build -trimpath -ldflags "-s -w -H=windowsgui" -o palinsestra-vpn.exe .` |
+| macOS, Linux | `cd vpn`, poi `go build -trimpath -ldflags "-s -w" -o palinsestra-vpn .` |
+
+Sposta il file accanto al programma dell'app: nella cartella `Release` su Windows, in `bundle` su Linux, in
+`Palinsestra.app/Contents/MacOS` su Mac. Su Mac va poi rifirmata l'app, come fa
+[`install/app.sh`](../../install/app.sh).
+
+---
+
 ## 📱 Android, Android TV e iPhone (sperimentale)
 
 > [!WARNING]
@@ -203,7 +220,7 @@ La cartella `bundle` è l'app completa: puoi spostarla dove vuoi, purché intera
 **iPhone e iPad** (serve un Mac con Xcode): `tools/deps.sh install ios`, poi apri `app/ios/Runner.xcworkspace`, scegli il
 tuo Apple ID in **Signing & Capabilities** e avvia sul telefono collegato.
 
-Sui telefoni si registra **solo con l'app aperta e in primo piano**, e su iPhone non si registra affatto. I canali
+Sui telefoni non c'è la VPN dell'app: usa quella del sistema. Si registra **solo con l'app aperta e in primo piano**, e su iPhone non si registra affatto. I canali
 WorldLiveTV passano solo dal [server](worldlivetv.md#con-il-server).
 
 ---
@@ -233,7 +250,7 @@ playlist, preferiti e impostazioni restano.
 
 Dopo l'installazione puoi cancellare gli strumenti; al prossimo aggiornamento si riscaricheranno.
 
-| Sistema | Flutter scaricato dallo script | File della compilazione |
+| Sistema | Flutter e Go scaricati dallo script | File della compilazione |
 |---|---|---|
 | Windows | `%LOCALAPPDATA%\palinsestra-build` | `app\build` |
 | macOS, Linux | `~/.cache/palinsestra-build` | `app/build` |

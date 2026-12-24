@@ -8,6 +8,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
 - [ ] Mac vero, Android/Android TV, iPhone: mai compilati
 - [ ] Un canale protetto vero (Widevine o PlayReady) su Windows
+- [ ] VPN: una configurazione WireGuard vera, su Windows (importa, guarda, stacca la rete e guarda se si ferma)
 - [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
 
 ## Interfaccia curata e accessibile (richiesta utente: "l'interfaccia dev'essere ottima e bella da vedere, deve seguire le regole per l'accessibilità")
@@ -353,13 +354,12 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Credenziali per i link dei singoli canali (es. percorsi Xtream nei flussi) quando si esporta una playlist
 
 ## VPN integrata (richiesta utente, su tutte le piattaforme della release)
-- [ ] Supporto integrato alle VPN: profili **WireGuard** e **OpenVPN** importabili (file o QR), connessione e
-      disconnessione dall'app, stato sempre visibile, riconnessione automatica
-      Rimandata (23/12): servono servizi di sistema con permessi di amministratore e l'estensione VPN a pagamento di Apple
-- [ ] Scelta per playlist/guida: "passa dalla VPN" sì/no (tunnel diviso quando il sistema lo permette); blocco
-      del traffico se la VPN cade, per le sorgenti che la richiedono
-- [ ] Per piattaforma: Android/Android TV con `VpnService`; Windows/macOS/Linux con i servizi di sistema (o
-      WireGuard in spazio utente); iOS/tvOS con Network Extension. Chiavi solo nel portachiavi
+- [x] **WireGuard su desktop**: importazione da file o testo, più configurazioni, stato sempre visibile, riconnessione,
+      blocco del traffico se cade, chiavi nel portachiavi. In spazio utente, senza amministratore (`vpn/`,
+      `app/lib/src/vpn.dart`; vedi `docs/ARCHITECTURE.md`)
+- [ ] OpenVPN; importazione da codice QR
+- [ ] Scelta per playlist/guida: "passa dalla VPN" sì/no (oggi vale per tutta l'app, rete di casa esclusa)
+- [ ] Android/Android TV con `VpnService`; iOS/tvOS con Network Extension (estensione a pagamento di Apple)
 - [ ] Solo per privacy e sicurezza, mai per aggirare blocchi geografici o licenze (vedi declinazione nel README)
 
 ## Menù Impostazioni
@@ -659,6 +659,8 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [x] Inibizione dello standby e dello screensaver durante la visione (anche in multiview; non con il lettore
       fermo o in errore): `KeepAwake` + canale `palinsestra/window` (GTK `gtk_application_inhibit`, Windows
       `SetThreadExecutionState`, macOS `IOPMAssertion`). Da provare a mano sui tre sistemi
+- [ ] Linux senza un servizio portachiavi nella sessione D-Bus: l'app si chiude all'avvio (`LibsecretError` da
+      flutter_secure_storage), invece di avvisare e proseguire. Visto il 24/12 in una sessione ridotta di prova
 - [x] Percorsi dati corretti per ogni OS (AppData, Application Support, XDG)
 - [ ] Build e test automatici per i tre sistemi nella CI
 

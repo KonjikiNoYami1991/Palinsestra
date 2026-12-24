@@ -105,6 +105,8 @@ recordings and an optional homelab server.
 - **Shared favourites and reminders** across the devices linked to the same server (turned on in Settings)
 - **DRM-protected channels** (Widevine, PlayReady, ClearKey) with the system's official module and your service's
   licence: inside the app on Windows and Android, in the browser on Linux and Mac; they cannot be recorded
+- **Built-in WireGuard VPN** (Windows, macOS, Linux): import your service's configuration and the app's traffic goes through
+  it, with no administrator rights; if the VPN drops, nothing leaves in the clear
 - **Recording health**: speed, interruptions with the gaps highlighted, space left, pause and resume; a warning when two recordings need two connections at once
 - **Touch gestures** on the video: volume, brightness, back and forward, channel change, fill; touch lock (yet to be tried on a phone)
 - **Network settings**: proxy, timeout and User-Agent; playlists and guides also from **FTP, WebDAV and Nextcloud links**

@@ -8,7 +8,7 @@ Quello che trovi oltre il primo canale. Non devi leggerla tutta: scegli l'argome
 [Trovare un canale](#-trovare-un-canale) · [Preferiti](#-preferiti) · [Durante la visione](#️-durante-la-visione) ·
 [Pausa della diretta](#️-mettere-in-pausa-la-diretta) · [Guida e promemoria](#️-guida-tv-e-promemoria) ·
 [Registrare](#️-registrare) · [Multiview](#-multiview-fino-a-quattro-canali-insieme) ·
-[Più utenti](#-più-utenti-sullo-stesso-computer) · [Controllo parentale](#-controllo-parentale) ·
+[VPN](#️-vpn) · [Più utenti](#-più-utenti-sullo-stesso-computer) · [Controllo parentale](#-controllo-parentale) ·
 [Impostazioni](#️-impostazioni) · [Scorciatoie](#️-scorciatoie) · [I miei dati](#-dove-stanno-i-miei-dati)
 
 ---
@@ -159,6 +159,40 @@ Si sente un solo riquadro alla volta: cliccalo, o premi il suo numero da **1** a
 Molti fornitori permettono **una sola connessione alla volta**: in quel caso i riquadri in più non partono. È un limite
 dell'abbonamento, non un guasto.
 
+## 🛡️ VPN
+
+Se hai un servizio VPN che usa **WireGuard**, Palinsestra ci fa passare il proprio traffico: playlist, guide, loghi, canali e
+registrazioni. Gli altri programmi restano sulla rete normale e non serve il permesso di amministratore. Palinsestra non
+fornisce una VPN: ci vuole la tua. Per ora c'è su Windows, macOS e Linux.
+
+1. Scarica dal sito del tuo servizio la configurazione WireGuard: un file **`.conf`**. Va bene anche quella del router di casa.
+2. Premi lo **scudo** nella barra (o **Impostazioni › VPN**) e poi **Importa file .conf…**, oppure **Incolla il testo…**.
+3. Accendi **Usa la VPN**. Alla prossima apertura si ricollega da sola.
+
+| Lo scudo dice | Vuol dire |
+|---|---|
+| Collegata a … | tutto passa dalla VPN |
+| Mi collego a … | sta provando; intanto **non esce nulla** |
+| … non risponde (con una barra rossa) | canali e download si fermano e riprendono da soli quando torna |
+| Spenta | Palinsestra usa la rete normale |
+
+**Se la VPN cade, Palinsestra non passa di nascosto alla rete normale**: aspetta. Per tornarci la spegni tu.
+
+Da sapere:
+
+- **La rete di casa resta diretta**, così il tuo server e il NAS si raggiungono come prima. Fa eccezione una
+  configurazione che nomina proprio quegli indirizzi (`AllowedIPs`).
+- **I canali `udp://`, `rtp://`, `rtsp://` e `rtmp://` da Internet** non possono passarci: con la VPN accesa non si aprono,
+  e l'app dice perché.
+- **Quello che fa [Palinsestra Server](usare-server.md)**, registrazioni comprese, usa la rete del server.
+- **Canali protetti**: video e licenze passano dalla VPN. Il modulo DRM di Windows o del browser può però collegarsi per
+  conto suo, per attivarsi o aggiornarsi.
+- **Le chiavi** stanno nel portachiavi del sistema: mai nei backup, mai nel registro. Su un altro computer reimporta il file.
+  Il `.conf` rimasto nei Download contiene la chiave: cancellalo.
+- **Solo WireGuard**: OpenVPN e le varianti come AmneziaWG non funzionano.
+
+La VPN serve a proteggere la connessione. Non dà diritto a canali che nel tuo Paese non potresti vedere.
+
 ## 👥 Più utenti sullo stesso computer
 
 In **Impostazioni › Utente** premi **Nuovo…** e scrivi un nome. Ognuno ha il suo tema, le sue lingue, il suo
@@ -242,6 +276,8 @@ Con un telecomando: 🔴 preferiti · 🟢 guida · 🟡 canale di prima · 🔵
 passare a un altro computer: **Ripristina…**, poi chiudi e riapri l'app. I dati di prima finiscono nella sottocartella
 `prima-del-ripristino`, così puoi ripensarci. Utenti e password delle playlist restano nel portachiavi del sistema e su un
 altro computer vanno riscritti; i video registrati non fanno parte del backup.
+
+Anche le chiavi della [VPN](#️-vpn) vanno importate di nuovo.
 
 L'app non invia statistiche né dati d'uso. Si collega solo agli indirizzi delle tue playlist, guide e loghi.
 

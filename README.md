@@ -105,6 +105,8 @@ registrazioni e un server facoltativo per l'homelab.
 - **Preferiti e promemoria in comune** tra i dispositivi collegati allo stesso server (si accende nelle Impostazioni)
 - **Canali protetti da DRM** (Widevine, PlayReady, ClearKey) con il modulo ufficiale del sistema e la licenza del tuo
   servizio: dentro l'app su Windows e Android, nel browser su Linux e Mac; non si registrano
+- **VPN WireGuard integrata** (Windows, macOS, Linux): importi la configurazione del tuo servizio e il traffico dell'app passa
+  da lì, senza permessi di amministratore; se la VPN cade non esce nulla in chiaro
 - **Salute delle registrazioni**: velocità, interruzioni con i buchi in evidenza, spazio che resta, pausa e ripresa; avviso se due registrazioni chiedono due collegamenti insieme
 - **Gesti col dito** sul video: volume, luminosità, avanti e indietro, cambio canale, riempi; blocco dei tocchi (su telefono da provare)
 - **Rete regolabile**: proxy, attesa e User-Agent; playlist e guide anche da **FTP, WebDAV e link Nextcloud**

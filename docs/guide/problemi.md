@@ -8,7 +8,7 @@ Cerca quello che vedi. Prima di tutto, due domande che risolvono molti casi:
 1. **Capita con tutti i canali o con uno solo?** Se è uno, quasi sempre è il canale.
 2. **Lo stesso link funziona in VLC?** Se no, il problema è la playlist, l'abbonamento o la connessione.
 
-[Installazione](#installazione) · [Playlist](#playlist) · [Video e audio](#video-e-audio) · [Guida TV](#guida-tv) ·
+[Installazione](#installazione) · [Playlist](#playlist) · [Video e audio](#video-e-audio) · [Guida TV](#guida-tv) · [VPN](#vpn) ·
 [App](#app) · [Server](#server) · [Registrazioni](#registrazioni) · [Chiedere aiuto](#chiedere-aiuto)
 
 ---
@@ -119,6 +119,40 @@ Gli altri non sono abbinati: **Gestore playlist › Guida**, e accetta i suggeri
 ### Gli orari sono sbagliati
 
 Controlla data, ora e fuso del computer. Se sono giusti, l'errore è nella guida del fornitore.
+
+## VPN
+
+### «Manca il componente della VPN»
+
+Durante l'installazione hai detto no a Go, o qualcosa non si è scaricato. Rilancia lo
+[script d'installazione](installare-app.md) e rispondi sì.
+
+### Resta su «Mi collego…» o «Non risponde»
+
+Nell'ordine:
+
+1. **La stessa configurazione funziona nell'app ufficiale di WireGuard?** Se no, è scaduta o è sbagliata: scaricane una nuova
+   dal tuo servizio.
+2. **È già in uso altrove?** Molti servizi vogliono un file diverso per ogni dispositivo.
+3. **La rete blocca WireGuard?** Alberghi, uffici e alcuni telefoni lo fanno: usa UDP. Prova da un'altra rete.
+4. **Windows ha chiesto il permesso del firewall** per `palinsestra-vpn`? Consentilo.
+5. **Data e ora** del computer sono giuste?
+
+### Con la VPN un canale non si apre
+
+- **«Non può passare dalla VPN»**: è un tipo di flusso che la VPN dell'app non porta. Spegnila per quel canale, se ti va bene
+  usare la rete normale.
+- **Altri canali funzionano**: molti fornitori rifiutano gli indirizzi delle VPN. Prova un altro server del tuo servizio.
+
+### Con la VPN va a scatti
+
+Scegli un server più vicino, poi aumenta il **Buffer**. Se la VPN del router o del computer è già accesa, non serve anche
+quella dell'app.
+
+### La VPN non parte e parla di `no_proxy`
+
+Il computer ha una variabile d'ambiente `no_proxy` che farebbe uscire alcuni indirizzi fuori dalla VPN. Togli da lì i nomi che
+non sono di casa, poi riapri l'app.
 
 ## App
 
