@@ -708,7 +708,7 @@ class _HomePageState extends State<HomePage> {
               if (_fullscreen || _mini) {
                 body = pane;
               } else if (lib.isEmpty) {
-                return _EmptyState(library: lib);
+                return _EmptyState(library: lib, vpn: widget.tools?.vpn);
               } else {
                 body = _mainLayout(pane);
               }
@@ -1058,9 +1058,12 @@ class UnlessTyping extends ShortcutActivator {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.library});
+  const _EmptyState({required this.library, this.vpn});
 
   final LibraryController library;
+
+  /// Da qui si può accendere prima ancora di scaricare la prima playlist.
+  final VpnController? vpn;
 
   @override
   Widget build(BuildContext context) {
@@ -1080,6 +1083,20 @@ class _EmptyState extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('Aggiungi playlist'),
           ),
+          if (vpn case final v?) ...[
+            const SizedBox(height: 12),
+            ListenableBuilder(
+              listenable: v,
+              builder: (context, _) => TextButton.icon(
+                key: const Key('empty-vpn'),
+                onPressed: () => showVpnDialog(context, v),
+                icon: Icon(vpnIcon(v.state)),
+                label: Text(
+                  v.enabled ? 'VPN: ${vpnStatusText(v)}' : 'Usa una VPN…',
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

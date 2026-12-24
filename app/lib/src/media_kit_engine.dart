@@ -19,7 +19,15 @@ import 'tracks.dart';
 final class MediaKitEngine implements PlaybackEngine {
   MediaKitEngine()
     : player = Player(
-        configuration: const PlayerConfiguration(title: 'Palinsestra'),
+        configuration: const PlayerConfiguration(
+          title: 'Palinsestra',
+          // Quelli di media_kit più `httpproxy`: senza, i segmenti https di un
+          // canale HLS non passano da un proxy, quindi nemmeno dalla VPN.
+          protocolWhitelist: [
+            'udp', 'rtp', 'tcp', 'tls', 'data', 'file', 'http', 'https', //
+            'crypto', 'httpproxy',
+          ],
+        ),
       ) {
     controller = VideoController(
       player,
