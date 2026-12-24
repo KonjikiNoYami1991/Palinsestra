@@ -33,6 +33,9 @@ final class MediaKitEngine implements PlaybackEngine {
       player,
       configuration: const VideoControllerConfiguration(hwdec: 'auto-safe'),
     );
+    // Quando un canale non si apre mpv ci riproverebbe con yt-dlp, se è nel
+    // computer: un altro programma, che non sa nulla della VPN.
+    unawaited(_set('ytdl', 'no'));
     // media_kit tiene la memoria del flusso su disco, in un file che cresce
     // finché non si cambia canale: con la TV accesa per ore sono decine di GB.
     unawaited(_set('cache-on-disk', 'no'));

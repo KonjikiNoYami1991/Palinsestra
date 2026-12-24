@@ -127,22 +127,31 @@ Controlla data, ora e fuso del computer. Se sono giusti, l'errore è nella guida
 Durante l'installazione hai detto no a Go, o qualcosa non si è scaricato. Rilancia lo
 [script d'installazione](installare-app.md) e rispondi sì.
 
-### Resta su «Mi collego…» o «Non risponde»
+### La VPN non si collega o «non risponde»
 
-Nell'ordine:
+Nella finestra della VPN premi **Prova** e leggi che cosa dice. Nell'ordine:
 
-1. **La stessa configurazione funziona nell'app ufficiale di WireGuard?** Se no, è scaduta o è sbagliata: scaricane una nuova
+1. **«Nome utente o password rifiutati»?** Molti servizi vogliono credenziali **diverse da quelle del sito**, chiamate «credenziali
+   di servizio». Le cambi con l'icona della **chiave**.
+2. **Lo stesso file funziona nell'app ufficiale di OpenVPN o di WireGuard?** Se no, è scaduto o è sbagliato: scaricane un altro
    dal tuo servizio.
-2. **È già in uso altrove?** Molti servizi vogliono un file diverso per ogni dispositivo.
-3. **La rete blocca WireGuard?** Alberghi, uffici e alcuni telefoni lo fanno: usa UDP. Prova da un'altra rete.
-4. **Windows ha chiesto il permesso del firewall** per `palinsestra-vpn`? Consentilo.
-5. **Data e ora** del computer sono giuste?
+3. **La stessa chiave WireGuard è accesa altrove?** Una chiave vale per un dispositivo alla volta: creane un'altra.
+4. **La rete la blocca?** Alberghi, uffici e alcuni telefoni lo fanno. Con OpenVPN prova il file **TCP** (spesso «porta 443»)
+   al posto di quello UDP; WireGuard usa solo UDP.
+5. **Windows ha chiesto il permesso del firewall** per `palinsestra-vpn`? Consentilo.
+6. **Data e ora** del computer sono giuste?
+
+### Il canale si vede, ma non dalla VPN
+
+- Clic destro sul canale: **Passa da** dice da dove passa adesso.
+- Con **Se cade, blocca** spento, quando la VPN non funziona si usa la rete normale: lo scudo diventa rosso e lo dice.
+- I canali `udp://`, `rtp://`, `rtsp://` e `rtmp://` non possono passarci.
 
 ### Con la VPN un canale non si apre
 
-- **«Non può passare dalla VPN»**: è un tipo di flusso che la VPN dell'app non porta. Spegnila per quel canale, se ti va bene
-  usare la rete normale.
-- **Altri canali funzionano**: molti fornitori rifiutano gli indirizzi delle VPN. Prova un altro server del tuo servizio.
+- **«Non può passare dalla VPN»**: è un tipo di flusso che la VPN dell'app non porta, e hai acceso il blocco. Clic destro ›
+  **Passa da** › **Sempre dalla rete normale**, se ti va bene.
+- **Altri canali funzionano**: molte emittenti rifiutano gli indirizzi delle VPN. Prova un altro server del tuo servizio.
 
 ### Con la VPN va a scatti
 

@@ -8,7 +8,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
 - [ ] Mac vero, Android/Android TV, iPhone: mai compilati
 - [ ] Un canale protetto vero (Widevine o PlayReady) su Windows
-- [ ] VPN: una configurazione WireGuard vera, su Windows (importa, guarda, stacca la rete e guarda se si ferma)
+- [ ] VPN: un file `.ovpn` vero, su Windows (importa, **Prova**, un gruppo dalla VPN, un canale fuori, lo scollegamento da sola)
 - [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
 
 ## Interfaccia curata e accessibile (richiesta utente: "l'interfaccia dev'essere ottima e bella da vedere, deve seguire le regole per l'accessibilità")
@@ -354,11 +354,11 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Credenziali per i link dei singoli canali (es. percorsi Xtream nei flussi) quando si esporta una playlist
 
 ## VPN integrata (richiesta utente, su tutte le piattaforme della release)
-- [x] **WireGuard su desktop**: importazione da file o testo, più configurazioni, stato sempre visibile, riconnessione,
-      blocco del traffico se cade, chiavi nel portachiavi. In spazio utente, senza amministratore (`vpn/`,
+- [x] **OpenVPN e WireGuard su desktop**: importazione da file o testo, più configurazioni insieme, collegamento a richiesta e
+      scollegamento dopo 3 minuti, chiavi nel portachiavi. In spazio utente, senza amministratore (`vpn/`,
       `app/lib/src/vpn.dart`; vedi `docs/ARCHITECTURE.md`)
-- [ ] OpenVPN; importazione da codice QR
-- [ ] Scelta per playlist/guida: "passa dalla VPN" sì/no (oggi vale per tutta l'app, rete di casa esclusa)
+- [x] Scelta per playlist, gruppo e canale, con esclusioni (`NetworkRoutes`, `RouteTarget`); blocco se cade facoltativo
+- [ ] Importazione da codice QR; loghi dalla VPN del loro canale; codici usa e getta (2FA) di OpenVPN
 - [ ] Android/Android TV con `VpnService`; iOS/tvOS con Network Extension (estensione a pagamento di Apple)
 - [ ] Solo per privacy e sicurezza, mai per aggirare blocchi geografici o licenze (vedi declinazione nel README)
 

@@ -15,14 +15,17 @@ String vpnProfileText(VpnController vpn, VpnProfile p) {
   final meanwhile = p.block
       ? 'ciò che ci deve passare resta fermo'
       : 'intanto si usa la rete normale';
-  final why = vpn.problemOf(p.id);
+  final problem = vpn.problemOf(p.id);
+  final why = problem == null || problem.isEmpty
+      ? null
+      : problem[0].toUpperCase() + problem.substring(1);
   return switch (vpn.stateOf(p.id)) {
     VpnState.off when !vpn.enabled => 'Spenta',
     VpnState.off => 'Non ci passa ancora nulla',
     VpnState.idle => 'Pronta: si collega da sola quando serve',
     VpnState.connecting => why == null ? 'Si collega…' : '$why: $meanwhile',
     VpnState.up => 'Collegata',
-    VpnState.down => 'Il server non risponde: $meanwhile',
+    VpnState.down => '${why ?? 'Il server non risponde'}: $meanwhile',
     VpnState.failed => '${why ?? 'Non funziona'}: $meanwhile',
   };
 }
@@ -284,7 +287,10 @@ class _VpnSectionState extends State<VpnSection> {
     if (library == null) return;
     final picked = await showDialog<(String, String)>(
       context: context,
-      builder: (_) => _TargetDialog(library: library),
+      builder: (_) => _TargetDialog(
+        library: library,
+        title: id == null ? 'Sempre dalla rete normale' : 'Che cosa ci passa',
+      ),
     );
     if (picked case (final target, final label)) {
       await vpn.setRule(VpnRule(target: target, label: label, vpn: id));
@@ -527,7 +533,9 @@ class _VpnSectionState extends State<VpnSection> {
 
 /// Scelta di una playlist, un gruppo o un canale: `(bersaglio, nome)`.
 class _TargetDialog extends StatefulWidget {
-  const _TargetDialog({required this.library});
+  const _TargetDialog({required this.library, required this.title});
+
+  final String title;
 
   final LibraryController library;
 
@@ -590,7 +598,7 @@ class _TargetDialogState extends State<_TargetDialog> {
         .take(_max + 1)
         .toList();
     return AlertDialog(
-      title: const Text('Che cosa ci passa'),
+      title: Text(widget.title),
       content: SizedBox(
         width: 440,
         height: 460,

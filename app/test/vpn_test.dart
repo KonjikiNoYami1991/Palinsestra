@@ -253,6 +253,25 @@ void main() {
     expect(applied.toSet(), {const NetworkRoutes()});
   });
 
+  test('mentre riprova, se si fa senza VPN lo si dice', () async {
+    File(helper).writeAsStringSync(r'''#!/bin/sh
+read -r line
+case "$line" in *'"check":true'*) echo '{"event":"checked","full":true}'; exit 0 ;; esac
+echo '{"event":"ready","port":4321,"private":[]}'
+echo '{"event":"status","state":"connecting"}'
+echo '{"event":"status","state":"connecting","problem":"non riesco","direct":true}'
+cat >/dev/null
+''');
+    final vpn = await load();
+    final p = await vpn.add('Casa', 'BUONA');
+    await vpn.setEverything(p.id);
+    await until(() => vpn.state == VpnState.down);
+    expect(
+      vpnStatusText(vpn),
+      'Casa. Non riesco: intanto si usa la rete normale',
+    );
+  });
+
   test('senza portachiavi vale per la sessione, e lo dice', () async {
     final vpn = await load();
     secrets.broken = true;

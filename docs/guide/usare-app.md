@@ -161,37 +161,67 @@ dell'abbonamento, non un guasto.
 
 ## 🛡️ VPN
 
-Se hai un servizio VPN che usa **WireGuard**, Palinsestra ci fa passare il proprio traffico: playlist, guide, loghi, canali e
-registrazioni. Gli altri programmi restano sulla rete normale e non serve il permesso di amministratore. Palinsestra non
-fornisce una VPN: ci vuole la tua. Per ora c'è su Windows, macOS e Linux.
+Palinsestra può far passare da una VPN **solo quello che scegli tu**: un canale, un gruppo, una playlist, oppure tutto. La VPN
+si collega da sola quando apri qualcosa che ci passa e si scollega **dopo tre minuti che non serve più**: non devi ricordarti
+niente. Gli altri programmi del computer restano sulla rete normale e non serve il permesso di amministratore.
 
-1. Scarica dal sito del tuo servizio la configurazione WireGuard: un file **`.conf`**. Va bene anche quella del router di casa.
-2. Premi lo **scudo** nella barra (o **Impostazioni › VPN**) e poi **Importa file .conf…**, oppure **Incolla il testo…**.
-3. Accendi **Usa la VPN**. Alla prossima apertura si ricollega da sola.
+Palinsestra non fornisce una VPN: ci vuole la tua. Va bene qualunque servizio (o router, o server tuo) che dia un file
+**`.ovpn`** (OpenVPN) o **`.conf`** (WireGuard). Per ora c'è su Windows, macOS e Linux.
 
-| Lo scudo dice | Vuol dire |
+### Aggiungere una VPN
+
+1. Scarica dal sito del tuo servizio il file di configurazione. Di solito sta in una pagina chiamata «configurazione
+   manuale», «router» o «OpenVPN/WireGuard», e c'è **un file per ogni server** (cioè per ogni Paese o città).
+2. Premi lo **scudo** nella barra (o **Impostazioni › VPN**), poi **Importa file .ovpn o .conf…**, oppure **Incolla il testo…**.
+3. Se la VPN chiede **nome utente e password**, scrivi quelli per la configurazione manuale. Spesso **non sono l'email e la
+   password del sito**: nella stessa pagina cerca le «credenziali di servizio».
+4. Premi **Prova**: si collega davvero e ti dice se funziona.
+
+Puoi aggiungerne quante ne vuoi, per esempio una per Paese, e usarle insieme per canali diversi.
+
+### Scegliere che cosa ci passa
+
+- **Dal canale o dal gruppo:** clic destro (o pressione lunga) › **Passa da: …**, poi la VPN, **Sempre dalla rete normale**, o
+  **Automatico** per togliere la scelta.
+- **Dalla finestra della VPN:** **Aggiungi…** e cerca playlist, gruppo o canale. La **×** lo toglie.
+- **Tutto il resto:** spunta **Anche tutto il resto di Palinsestra**. Sotto compare **Sempre dalla rete normale**, dove metti le
+  eccezioni.
+
+Vince sempre la scelta **più precisa**: prima il canale, poi il gruppo, poi la playlist, poi il resto. Vale anche per
+registrazioni, multiview e finestre staccate. Se scegli una playlist intera ci passano anche il suo download e la sua guida.
+
+> **Esempio.** Hai una VPN svizzera e vuoi usarla solo per il gruppo «Svizzera». Clic destro sul gruppo › **Passa da** › la
+> VPN. Apri un canale svizzero e si collega; passi a un canale italiano e quello va dalla rete normale; dopo tre minuti la VPN
+> si scollega.
+
+### Se la VPN cade
+
+Decidi tu, per ogni VPN, con **Se cade, blocca**:
+
+| | Che cosa succede |
 |---|---|
-| Collegata a … | tutto passa dalla VPN |
-| Mi collego a … | sta provando; intanto **non esce nulla** |
-| … non risponde (con una barra rossa) | canali e download si fermano e riprendono da soli quando torna |
-| Spenta | Palinsestra usa la rete normale |
+| **Spento** (di partenza) | si va avanti dalla **rete normale**, e un avviso lo dice; quando la VPN torna, si riprende da lì |
+| **Acceso** | ciò che ci deve passare **si ferma** e riparte quando torna; il resto continua |
 
-**Se la VPN cade, Palinsestra non passa di nascosto alla rete normale**: aspetta. Per tornarci la spegni tu.
+Senza blocco, finché la VPN non funziona il sito del canale vede il tuo indirizzo vero. Se per te è un problema, accendilo.
 
-Da sapere:
+### Da sapere
 
 - **La rete di casa resta diretta**, così il tuo server e il NAS si raggiungono come prima. Fa eccezione una
-  configurazione che nomina proprio quegli indirizzi (`AllowedIPs`).
-- **I canali `udp://`, `rtp://`, `rtsp://` e `rtmp://` da Internet** non possono passarci: con la VPN accesa non si aprono,
-  e l'app dice perché.
+  configurazione che nomina proprio quegli indirizzi.
+- **I canali `udp://`, `rtp://`, `rtsp://` e `rtmp://` da Internet** non possono passarci: vanno dalla rete normale, oppure non
+  si aprono se hai acceso il blocco. L'app lo dice.
+- **I loghi** seguono la scelta «tutto il resto», non quella del loro canale.
 - **Quello che fa [Palinsestra Server](usare-server.md)**, registrazioni comprese, usa la rete del server.
-- **Canali protetti**: video e licenze passano dalla VPN. Il modulo DRM di Windows o del browser può però collegarsi per
-  conto suo, per attivarsi o aggiornarsi.
-- **Le chiavi** stanno nel portachiavi del sistema: mai nei backup, mai nel registro. Su un altro computer reimporta il file.
-  Il `.conf` rimasto nei Download contiene la chiave: cancellalo.
-- **Solo WireGuard**: OpenVPN e le varianti come AmneziaWG non funzionano.
+- **Canali protetti**: video e licenze seguono la VPN del canale. Il modulo DRM di Windows o del browser può però collegarsi
+  per conto suo, per attivarsi o aggiornarsi.
+- **Chiavi e password** stanno nel portachiavi del sistema: mai nei backup, mai nel registro. Su un altro computer reimporta il
+  file. Quello rimasto nei Download contiene le chiavi: cancellalo.
+- **Non si leggono** i file `.ovpn` che rimandano ad altri file (servono i certificati dentro), quelli in modalità `tap` e
+  quelli che chiedono un codice usa e getta. I programmi scritti nel file (`up`, `PostUp`…) non si eseguono mai.
 
-La VPN serve a proteggere la connessione. Non dà diritto a canali che nel tuo Paese non potresti vedere.
+La VPN serve a proteggere la connessione. Non dà diritto a canali che nel tuo Paese non potresti vedere, e alcune emittenti
+rifiutano gli indirizzi delle VPN.
 
 ## 👥 Più utenti sullo stesso computer
 

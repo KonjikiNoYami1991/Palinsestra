@@ -111,26 +111,34 @@ libmpv non gestisce i DRM, quindi c'è un secondo motore, usato solo per i canal
 - Vincoli voluti: niente registrazioni né inoltro (`ServedChannel.relayable`), niente istantanee, e niente chiavi in
   chiaro se il manifest dichiara solo un DRM commerciale (`publishedKeysNotAllowed`).
 
-## VPN dell'app (WireGuard)
+## VPN dell'app
 
-`vpn/` (Go) produce `palinsestra-vpn`, un processo separato con wireguard-go e la pila di rete gVisor **in spazio utente**:
-niente scheda di rete, driver o amministratore. Offre un proxy HTTP su una porta casuale di 127.0.0.1.
+`vpn/` (Go) produce `palinsestra-vpn`, con wireguard-go, sing-openvpn e la pila di rete gVisor **in spazio utente**: niente
+scheda di rete, driver o amministratore. Ogni configurazione in uso ha il suo processo, che offre un proxy HTTP su una porta
+casuale di 127.0.0.1.
 
-- **Avvio:** `VpnController` (`app/lib/src/vpn.dart`) gli passa la configurazione su stdin, mai negli argomenti o in un file, e
-  ne legge lo stato in JSON da stdout. Chiuso stdin, il processo esce: non sopravvive all'app.
-- **Blocco:** `NetworkOptions.tunnel` vale per ogni isolate. `null` = spenta; con `proxy` nullo è accesa ma ferma, e ogni
-  collegamento verso l'esterno dà `VpnDownException`. Accenderla chiude i collegamenti diretti già aperti.
-- **Chi ci passa:** client HTTP e FTP, mpv (`http-proxy`), inoltro e registrazioni, tramite DRM, sidecar (variabili `*_proxy`),
-  finestre staccate (il proxy arriva dalla finestra principale).
-- **DNS:** i nomi si risolvono nel tunnel. Fuori resta solo il nome del server VPN.
-- **mpv:** serve `httpproxy` nella lista dei protocolli di media_kit, altrimenti i segmenti HLS in https falliscono. Gli
-  schemi non HTTP si rifiutano; con `no_proxy` verso nomi esterni la VPN non parte, perché mpv salterebbe il proxy.
-- **Rete di casa:** diretta, salvo `AllowedIPs` che nominano reti private. Fuori da `AllowedIPs` il proxy risponde 403.
-- **Stato:** "giù" se il server tace per 20 s mentre si trasmette, o senza un handshake da 180 s; poi si riprova ogni 15 s.
-- **Prove:** `tools/check.sh vpn` usa il finto server WireGuard di `vpn/fake`.
+- **Avvio:** `VpnController` (`app/lib/src/vpn.dart`) gli passa configurazione, nome utente e password su stdin, mai negli
+  argomenti o in un file, e ne legge lo stato in JSON da stdout. Chiuso stdin, il processo esce: non sopravvive all'app.
+- **A richiesta** (`vpn/link.go`): il processo aspetta fermo; la prima richiesta al proxy collega il tunnel, 3 minuti senza
+  collegamenti lo chiudono. Chi chiede aspetta fino a 12 s; poi, senza blocco, il proxy apre dalla rete normale, col blocco
+  risponde 504. Così ripiego e ritorno non toccano il resto dell'app.
+- **Regole:** `NetworkOptions.routes` (`NetworkRoutes`), uguali in ogni isolate e nelle finestre staccate. `NetworkOptions.via`
+  esegue un lavoro per conto di `ChannelVariant.route` (canale, gruppi, playlist) con una zona di Dart: client HTTP, FTP e
+  sidecar guardano da lì quale regola vale, e vince la prima. Chi apre qualcosa per un canale o una playlist **deve** usarla.
+- **Cambi:** i collegamenti diretti che ora toccano a una VPN si chiudono; il player riapre solo se è cambiata la sua strada.
+- **Processo fermo:** `proxy` nullo. Senza blocco vale la rete normale, col blocco `VpnDownException`.
+- **DNS:** i nomi si risolvono nel tunnel. Fuori resta solo il nome del server VPN (e ciò che ripiega sulla rete normale).
+- **mpv:** serve `httpproxy` nella lista dei protocolli di media_kit, altrimenti i segmenti HLS in https falliscono;
+  `ytdl` resta spento, o un canale che non si apre verrebbe ritentato da yt-dlp fuori dalla VPN. Gli schemi non HTTP vanno
+  diretti, o si rifiutano col blocco; con `no_proxy` verso nomi esterni la VPN non parte, perché mpv salterebbe il proxy.
+- **Sidecar:** un processo solo; il proxy del canale va con ogni richiesta (`/v1/resolve?...&proxy=`).
+- **Rete di casa:** diretta, salvo `AllowedIPs` o `route` che nominano reti private. Fuori dalle reti della VPN il proxy
+  risponde 403.
+- **OpenVPN** (`vpn/ovpn.go`): solo `tun`, certificati dentro il file; script, file esterni, `tap` e 2FA rifiutati o ignorati.
+- **Prove:** `tools/check.sh vpn` usa i finti server WireGuard e OpenVPN di `vpn/fake`.
 
 ## Limiti noti
 
-- VPN: solo WireGuard e solo desktop; niente UDP, RTP, RTSP o RTMP da Internet; il modulo DRM può collegarsi per conto suo.
+- VPN: solo desktop; niente UDP, RTP, RTSP o RTMP da Internet; il modulo DRM può collegarsi per conto suo.
 
 - Canali protetti: niente SmoothStreaming (Shaka Player non lo legge), niente FairPlay su iPhone e iPad.

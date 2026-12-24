@@ -71,7 +71,7 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | App su Windows e macOS | ⚠️ la versione attuale non è ancora stata provata |
 | Registrazioni, pausa della diretta e ricerca nella guida dell'app | ✅ usate su Linux con flussi di prova; ⚠️ mai con canali veri |
 | Finestre staccate e apertura dei file `.m3u` | ✅ usate su Linux |
-| VPN dell'app (WireGuard) | ✅ usata su Linux con un server di prova; ⚠️ mai con un servizio VPN vero, né su Windows o Mac |
+| VPN dell'app (OpenVPN e WireGuard) | ✅ usata su Linux con server di prova; ⚠️ mai con un servizio VPN vero, né su Windows o Mac |
 | Gesti col dito, preferiti in comune, proxy | ⚠️ solo test automatici |
 | App su Android, Android TV, Fire TV e iPhone | ⚠️ mai compilata |
 | Server, avviato direttamente o in Docker | ✅ provato su PC a 64 bit |

@@ -573,7 +573,12 @@ class VpnController extends ChangeNotifier {
             notifyListeners();
             unawaited(_sendRoutes().whenComplete(done));
           case {'event': 'status', 'state': final String state}:
-            _onStatus(r, state, m['problem'] as String?);
+            _onStatus(
+              r,
+              state,
+              m['problem'] as String?,
+              direct: m['direct'] == true,
+            );
           case {'event': 'error', 'message': final String message}:
             fail('VPN non partita: $message');
         }
@@ -597,12 +602,19 @@ class VpnController extends ChangeNotifier {
     await ready.future;
   }
 
-  void _onStatus(_Runner r, String name, String? problem) {
+  void _onStatus(
+    _Runner r,
+    String name,
+    String? problem, {
+    required bool direct,
+  }) {
     final state = switch (name) {
       'idle' => VpnState.idle,
       'up' => VpnState.up,
       'down' => VpnState.down,
       'failed' => VpnState.failed,
+      // Riprova, ma intanto si sta facendo senza: va detto.
+      _ when direct || problem != null => VpnState.down,
       _ => VpnState.connecting,
     };
     if (state == VpnState.up) r.failures = 0;
