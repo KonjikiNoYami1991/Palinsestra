@@ -6,6 +6,8 @@
 library;
 
 export 'src/auto_recorder.dart';
+export 'src/drm_gateway.dart';
+export 'src/drm_license.dart';
 export 'src/free_space.dart';
 export 'src/hls.dart';
 export 'src/outputs.dart';

@@ -3,6 +3,7 @@
 
 import 'package:m3u_core/m3u_core.dart';
 
+import 'drm.dart';
 import 'normalize.dart';
 import 'source.dart';
 
@@ -103,6 +104,9 @@ class ChannelVariant {
   int failoverClass = -1;
 
   String get title => entry.title;
+
+  /// Protezione dichiarata nella playlist (`null` = canale in chiaro).
+  DrmInfo? get drm => drmOf(entry);
 
   /// Intestazioni per lo stream: lo User-Agent della sorgente come base,
   /// poi quelle del canale nella playlist (`#EXTVLCOPT`, suffisso `|`), che

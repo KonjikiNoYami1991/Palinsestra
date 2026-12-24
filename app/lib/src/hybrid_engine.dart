@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:stream_core/stream_core.dart' show DrmSession;
+
+import 'drm_engine.dart';
+import 'playback.dart';
+import 'stream_stats.dart';
+import 'tracks.dart';
+
+/// I due motori insieme: [clear] (libmpv) per i canali in chiaro, [protected]
+/// solo per quelli che dichiarano un DRM. Ne suona sempre uno solo.
+final class HybridEngine implements PlaybackEngine, ProtectedPlayback {
+  HybridEngine(this.clear, this.protected);
+
+  final PlaybackEngine clear;
+  final DrmEngine protected;
+
+  bool _useProtected = false;
+
+  PlaybackEngine get _active => _useProtected ? protected : clear;
+
+  @override
+  Future<void> open(
+    String url, {
+    Map<String, String> headers = const {},
+  }) async {
+    if (_useProtected) {
+      _useProtected = false;
+      await protected.stop();
+    }
+    await clear.open(url, headers: headers);
+  }
+
+  @override
+  Future<void> openProtected(DrmSession session) async {
+    if (!_useProtected) {
+      _useProtected = true;
+      await clear.stop();
+      if (!_useProtected) return; // intanto si è aperto altro
+    }
+    await protected.openProtected(session);
+  }
+
+  @override
+  Stream<DrmFailure> get failures => protected.failures;
+
+  @override
+  ValueListenable<bool> get videoOnTop => protected.onTop;
+
+  @override
+  Future<void> stop() async {
+    final e = _active;
+    _useProtected = false;
+    await e.stop();
+  }
+
+  /// Eventi del solo motore in uso.
+  Stream<T> _both<T>(Stream<T> Function(PlaybackEngine e) of) {
+    late final StreamController<T> out;
+    final subs = <StreamSubscription<T>>[];
+    out = StreamController<T>.broadcast(
+      onListen: () {
+        for (final e in [clear, protected]) {
+          subs.add(
+            of(e).listen((v) {
+              if (identical(e, _active)) out.add(v);
+            }),
+          );
+        }
+      },
+      onCancel: () {
+        for (final s in subs) {
+          unawaited(s.cancel());
+        }
+        subs.clear();
+      },
+    );
+    return out.stream;
+  }
+
+  @override
+  late final Stream<String> errors = _both((e) => e.errors);
+  @override
+  late final Stream<bool> buffering = _both((e) => e.buffering);
+  @override
+  late final Stream<void> ended = _both((e) => e.ended);
+
+  // Preferenze: valgono per entrambi, qualunque sia il prossimo canale.
+  Future<void> _all(Future<void> Function(PlaybackEngine e) set) async {
+    await set(clear);
+    await set(protected);
+  }
+
+  @override
+  Future<void> setVolume(double percent) => _all((e) => e.setVolume(percent));
+  @override
+  Future<void> setHardwareDecoding(bool enabled) =>
+      _all((e) => e.setHardwareDecoding(enabled));
+  @override
+  Future<void> setDeinterlace(bool enabled) =>
+      _all((e) => e.setDeinterlace(enabled));
+  @override
+  Future<void> setVolumeNormalization(bool enabled) =>
+      _all((e) => e.setVolumeNormalization(enabled));
+  @override
+  Future<void> setBuffer(Duration ahead) => _all((e) => e.setBuffer(ahead));
+  @override
+  Future<void> setLowQuality(bool low) => _all((e) => e.setLowQuality(low));
+  @override
+  Future<void> setTimeshift(int megabytes) =>
+      _all((e) => e.setTimeshift(megabytes));
+  @override
+  Future<void> setPreferredLanguages({
+    required List<String> audio,
+    required List<String> subtitle,
+  }) => _all((e) => e.setPreferredLanguages(audio: audio, subtitle: subtitle));
+
+  // Tutto il resto riguarda il canale attuale.
+  @override
+  Future<StreamStats> stats() => _active.stats();
+  @override
+  Future<void> setPaused(bool paused) => _active.setPaused(paused);
+  @override
+  Future<void> seekBy(Duration delta) => _active.seekBy(delta);
+  @override
+  Future<void> seekTo(Duration position) => _active.seekTo(position);
+  @override
+  Future<Timeline?> timeline() => _active.timeline();
+  @override
+  Future<Uint8List?> screenshot() => _active.screenshot();
+  @override
+  Future<List<MediaTrack>> tracks() => _active.tracks();
+  @override
+  Future<void> selectTrack(TrackKind kind, String? id) =>
+      _active.selectTrack(kind, id);
+
+  @override
+  Future<void> dispose() async {
+    await protected.dispose();
+    await clear.dispose();
+  }
+}

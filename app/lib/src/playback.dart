@@ -5,8 +5,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
-import 'package:stream_core/stream_core.dart' show StreamHub;
+import 'package:stream_core/stream_core.dart' show DrmSession, StreamHub;
 
+import 'drm_engine.dart' show DrmFailure;
 import 'sleep_timer.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
@@ -75,6 +76,17 @@ abstract interface class PlaybackEngine {
   Future<void> dispose();
 }
 
+/// Motore che sa aprire anche i canali protetti, con il modulo DRM ufficiale
+/// del sistema.
+abstract interface class ProtectedPlayback {
+  Future<void> openProtected(DrmSession session);
+  Stream<DrmFailure> get failures;
+
+  /// Il video sta sopra a tutto il resto (finestra di sistema su Windows): i
+  /// comandi vanno messi attorno.
+  ValueListenable<bool> get videoOnTop;
+}
+
 /// Tratto in cui ci si può spostare: tutto il film, o la parte di diretta
 /// ancora in memoria.
 final class Timeline {
@@ -121,6 +133,10 @@ class PlaybackController extends ChangeNotifier {
     _subs = [
       engine.errors.listen(_onError),
       engine.ended.listen((_) => _onEnded()),
+      if (engine case final ProtectedPlayback p)
+        p.failures.listen(
+          (f) => _onError(f.message, reason: f.message, retry: f.retry),
+        ),
       engine.buffering.listen((b) {
         if (_state == PlaybackState.opening && !b) {
           _state = PlaybackState.playing;
@@ -201,6 +217,14 @@ class PlaybackController extends ChangeNotifier {
   final infoRequests = ValueNotifier<int>(0);
 
   void showInfo() => infoRequests.value++;
+
+  static final _never = ValueNotifier<bool>(false);
+
+  /// Vedi [ProtectedPlayback.videoOnTop].
+  ValueListenable<bool> get videoOnTop => switch (engine) {
+    final ProtectedPlayback p => p.videoOnTop,
+    _ => _never,
+  };
 
   /// Adattamento dell'immagine (tasto `R` per passare al successivo).
   final aspect = ValueNotifier<VideoAspect>(VideoAspect.auto);
@@ -287,7 +311,11 @@ class PlaybackController extends ChangeNotifier {
     _openSeq++;
     _paused = false;
     notifyListeners();
-    await engine.open(url, headers: headersOf(v));
+    if (v.drm case final drm?) {
+      await _openProtected(url, headersOf(v), drm);
+    } else {
+      await engine.open(url, headers: headersOf(v));
+    }
     return true;
   }
 
@@ -427,6 +455,7 @@ class PlaybackController extends ChangeNotifier {
     }
     var url = v.entry.streamUrl;
     var headers = headersOf(v);
+    var drm = v.drm;
     if (url.toLowerCase().startsWith('plugin://')) {
       // Le playlist WorldLiveTV/Kodi non hanno indirizzi diretti.
       final resolver = pluginResolver;
@@ -450,12 +479,7 @@ class PlaybackController extends ChangeNotifier {
         return;
       }
       if (seq != _openSeq) return;
-      if (stream.drmSystem case final drm?) {
-        // Il DRM si segnala e basta: libmpv non lo gestisce, e non si aggira.
-        final reason = 'Canale protetto da DRM ($drm): non riproducibile';
-        _onError(reason, reason: reason, retry: false);
-        return;
-      }
+      drm = stream.drm ?? drm;
       url = stream.url;
       // Gli header del broadcaster sono i più specifici e vincono.
       for (final MapEntry(:key, :value) in stream.headers.entries) {
@@ -466,7 +490,41 @@ class PlaybackController extends ChangeNotifier {
       _state = PlaybackState.opening;
       notifyListeners();
     }
-    await engine.open(url, headers: headers);
+    if (drm != null) {
+      await _openProtected(url, headers, drm);
+    } else {
+      await engine.open(url, headers: headers);
+    }
+  }
+
+  /// libmpv non gestisce i DRM: serve l'altro motore, se c'è. La protezione
+  /// non si aggira mai: dove non si può, lo si dice.
+  Future<void> _openProtected(
+    String url,
+    Map<String, String> headers,
+    DrmInfo drm,
+  ) async {
+    final player = engine;
+    final reason = drm.configs.isEmpty
+        ? 'Canale protetto da un DRM che l\'app non conosce (${drm.label})'
+        : drm.manifest == 'smooth'
+        ? 'Canale protetto in formato SmoothStreaming: non gestito'
+        : player is! ProtectedPlayback
+        ? 'Canale protetto da DRM (${drm.label}): si vede solo nel lettore '
+              'principale'
+        : null;
+    if (reason != null) {
+      _onError(reason, reason: reason, retry: false);
+      return;
+    }
+    await (player as ProtectedPlayback).openProtected(
+      DrmSession(
+        url: url,
+        headers: headers,
+        drm: drm,
+        title: _channel?.name ?? '',
+      ),
+    );
   }
 
   /// [reason]: causa da mostrare all'utente (altrimenti un messaggio
@@ -477,7 +535,9 @@ class PlaybackController extends ChangeNotifier {
     if (channel == null || current == null) return;
     if (_replay != null) {
       // Le altre varianti non hanno lo stesso archivio: meglio dirlo.
-      _fail('Replay non disponibile: l\'archivio del canale non risponde');
+      _fail(
+        reason ?? 'Replay non disponibile: l\'archivio del canale non risponde',
+      );
       return;
     }
     final next = channel

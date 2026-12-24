@@ -57,7 +57,7 @@ verify() {
 }
 
 fetch() {
-  local tmp plat file hash url dest
+  local tmp plat file hash url dest inside
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
   while IFS=$'\t' read -r plat file hash url; do
     dest="$TP/$file"
@@ -68,6 +68,14 @@ fetch() {
       *.zip) # archivio ufficiale di SQLite: si estrae il singolo file
         [ -f "$tmp/${url##*/}" ] || curl -sSfL --retry 3 -o "$tmp/${url##*/}" "$url"
         unzip -p "$tmp/${url##*/}" "*/$(basename "$file")" > "$tmp/part" ;;
+      *.nupkg) # pacchetto NuGet (uno zip): il file a 64 bit, le intestazioni o la licenza
+        [ -f "$tmp/${url##*/}" ] || curl -sSfL --retry 3 -o "$tmp/${url##*/}" "$url"
+        case "$file" in
+          *.dll) inside="build/native/x64/$(basename "$file")" ;;
+          *.h) inside="build/native/include/$(basename "$file")" ;;
+          *) inside="$(basename "$file")" ;;
+        esac
+        unzip -p "$tmp/${url##*/}" "$inside" > "$tmp/part" ;;
       *) curl -sSfL --retry 3 -o "$tmp/part" "$url" ;;
     esac
     if [ "$(sha256 "$tmp/part")" != "$hash" ]; then

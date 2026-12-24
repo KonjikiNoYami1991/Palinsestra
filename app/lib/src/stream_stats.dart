@@ -15,6 +15,7 @@ class StreamStats {
     this.audioBitrate,
     this.buffer,
     this.hwdec,
+    this.drm,
   });
 
   final int? width;
@@ -33,6 +34,9 @@ class StreamStats {
 
   /// Decoder hardware in uso (`null` o `no` = software).
   final String? hwdec;
+
+  /// Modulo DRM in uso (solo canali protetti).
+  final String? drm;
 
   bool get hardware => hwdec != null && hwdec != 'no' && hwdec!.isNotEmpty;
 
@@ -56,7 +60,10 @@ class StreamStats {
       ('Bitrate audio', formatBitrate(audioBitrate!)),
     if (buffer != null)
       ('Buffer', '${(buffer!.inMilliseconds / 1000).toStringAsFixed(1)} s'),
-    ('Decodifica', hardware ? 'hardware ($hwdec)' : 'software'),
+    if (drm case final d?)
+      ('Protezione', d)
+    else
+      ('Decodifica', hardware ? 'hardware ($hwdec)' : 'software'),
   ];
 
   static String _quality(int h) => switch (h) {

@@ -19,7 +19,9 @@ import 'src/app_tools.dart';
 import 'src/backup.dart';
 import 'src/detached.dart';
 import 'src/device_sync.dart';
+import 'src/drm_engine.dart';
 import 'src/folders.dart';
+import 'src/hybrid_engine.dart';
 import 'src/keychain_vault.dart';
 import 'src/library_controller.dart';
 import 'src/local_recorder.dart';
@@ -34,6 +36,7 @@ import 'src/single_instance.dart';
 import 'src/tracks.dart';
 import 'src/ui/app.dart';
 import 'src/ui/detached_page.dart';
+import 'src/ui/drm_surface.dart';
 import 'src/window.dart';
 
 Future<void> main(List<String> args) async {
@@ -76,7 +79,9 @@ Future<void> main(List<String> args) async {
   );
   LogoCache.instance = logos;
   unawaited(logos.trim());
-  final engine = MediaKitEngine();
+  final clear = MediaKitEngine();
+  final drm = DrmEngine();
+  final engine = HybridEngine(clear, drm);
   final library = LibraryController(backend);
   final dataRoot = data.root;
   // Sidecar WorldLiveTV: parte solo al primo canale plugin:// (serve Python 3).
@@ -85,6 +90,7 @@ Future<void> main(List<String> args) async {
   );
   final wltv = wltvConfig == null ? null : WltvSidecar(wltvConfig);
   final playback = PlaybackController(engine, pluginResolver: wltv);
+  playback.aspect.addListener(() => drm.setAspect(playback.aspect.value));
   // Preferenze dell'interfaccia nella cartella dei dati (stessa del backend).
   final root = '$dataRoot${Platform.pathSeparator}';
   final settings = await AppSettings.load(File('${root}settings.json'));
@@ -135,7 +141,7 @@ Future<void> main(List<String> args) async {
     PalinsestraApp(
       library: library,
       playback: playback,
-      video: (_) => _surface(playback, engine),
+      video: (_) => _surface(playback, clear, drm),
       window: const NativeWindow(),
       multiview: MultiviewSupport(
         createEngine: MediaKitEngine.new,
@@ -222,24 +228,34 @@ Future<void> main(List<String> args) async {
 }
 
 /// Video del player, con l'adattamento scelto. I controlli sono nostri.
-Widget _surface(PlaybackController playback, MediaKitEngine engine) =>
-    ValueListenableBuilder(
-      valueListenable: playback.aspect,
-      builder: (_, aspect, _) => Video(
-        controller: engine.controller,
-        controls: null,
-        fit: switch (aspect) {
-          VideoAspect.fill => BoxFit.cover,
-          VideoAspect.stretch => BoxFit.fill,
-          _ => BoxFit.contain,
-        },
-        aspectRatio: switch (aspect) {
-          VideoAspect.wide => 16 / 9,
-          VideoAspect.classic => 4 / 3,
-          _ => null,
-        },
-      ),
-    );
+///
+/// Il video in chiaro si toglie mentre se ne guarda uno protetto.
+Widget _surface(
+  PlaybackController playback,
+  MediaKitEngine engine,
+  DrmEngine drm,
+) => ValueListenableBuilder(
+  valueListenable: drm.place,
+  builder: (_, place, _) => place != null
+      ? DrmSurface(engine: drm)
+      : ValueListenableBuilder(
+          valueListenable: playback.aspect,
+          builder: (_, aspect, _) => Video(
+            controller: engine.controller,
+            controls: null,
+            fit: switch (aspect) {
+              VideoAspect.fill => BoxFit.cover,
+              VideoAspect.stretch => BoxFit.fill,
+              _ => BoxFit.contain,
+            },
+            aspectRatio: switch (aspect) {
+              VideoAspect.wide => 16 / 9,
+              VideoAspect.classic => 4 / 3,
+              _ => null,
+            },
+          ),
+        ),
+);
 
 /// Finestra staccata: vive finché c'è quella principale.
 Future<void> _detached(String address) async {
@@ -250,10 +266,13 @@ Future<void> _detached(String address) async {
     debugPrint('Finestra principale non raggiungibile: $e');
     exit(1);
   }
-  final engine = MediaKitEngine();
+  final clear = MediaKitEngine();
+  final drm = DrmEngine();
+  final engine = HybridEngine(clear, drm);
   // Senza aspettare: il motore è pronto solo quando la finestra c'è.
   unawaited(link.settings.applyTo(engine));
   final playback = PlaybackController(engine, pluginResolver: link);
+  playback.aspect.addListener(() => drm.setAspect(playback.aspect.value));
   Future<void> close() async {
     await engine.dispose();
     link.close();
@@ -265,7 +284,7 @@ Future<void> _detached(String address) async {
     DetachedApp(
       link: link,
       playback: playback,
-      video: (_) => _surface(playback, engine),
+      video: (_) => _surface(playback, clear, drm),
       window: const NativeWindow(),
       onClose: close,
     ),

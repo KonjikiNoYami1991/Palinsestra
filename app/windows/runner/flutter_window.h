@@ -10,6 +10,7 @@
 
 #include <memory>
 
+#include "drm_view.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -36,9 +37,15 @@ class FlutterWindow : public Win32Window {
   // Canale "palinsestra/window": mini lettore sempre in primo piano.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
+
+  // Canale "palinsestra/drm": video dei canali protetti.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      drm_channel_;
+  std::unique_ptr<DrmView> drm_view_;
   bool mini_ = false;
   RECT saved_frame_{};
 
+  void CreateDrmChannel();
   void SetMiniPlayer(bool on);
   void SetKeepAwake(bool on);
 };

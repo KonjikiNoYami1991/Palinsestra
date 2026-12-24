@@ -135,11 +135,7 @@ class DetachedWindows extends ChangeNotifier {
         );
       }
       final s = await r.resolve(url);
-      return {
-        'url': s.url,
-        'headers': s.headers,
-        if (s.drmSystem case final d?) 'drm': {'system': d},
-      };
+      return {'url': s.url, 'headers': s.headers, 'drm': ?s.drm?.toJson()};
     } on WltvException catch (e) {
       return {'error': e.code, 'message': e.message};
     }
@@ -207,6 +203,7 @@ Map<String, Object?> channelToJson(ChannelNode c) => {
         'source': v.source.name,
         'class': v.failoverClass,
         if (v.excludedFromFailover) 'alone': true,
+        'drm': ?v.drm?.toJson(),
       },
   ],
 };
@@ -239,6 +236,7 @@ ChannelNode? channelFromJson(Object? data) {
             nameKey: title,
             excludedFromFailover: v['alone'] == true,
             headers: {for (final e in headers.entries) e.key: '${e.value}'},
+            drm: DrmInfo.fromJson(v['drm']),
           )..failoverClass = failover,
         );
       }
@@ -258,7 +256,11 @@ class _DetachedVariant extends ChannelVariant {
     required super.nameKey,
     required super.excludedFromFailover,
     required this.headers,
+    required this.drm,
   });
+
+  @override
+  final DrmInfo? drm;
 
   final Map<String, String> headers;
 

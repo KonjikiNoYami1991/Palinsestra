@@ -74,6 +74,12 @@ const nativeComponents = <NativeComponent>[
   NativeComponent('media_kit (libmediakitandroidhelper)', 'MIT', 'Android', [
     'media-kit.LICENSE',
   ]),
+  NativeComponent('Shaka Player', 'Apache-2.0', 'tutti', [
+    'shaka-player.LICENSE',
+  ]),
+  NativeComponent('Microsoft WebView2 (SDK)', 'BSD-3-Clause', _win, [
+    'webview2.LICENSE',
+  ]),
   NativeComponent('zlib', 'Zlib', _win, ['zlib.LICENSE']),
   NativeComponent('Little CMS', 'MIT', _win, ['lcms2.LICENSE']),
   NativeComponent('MuJS', 'ISC', _win, ['mujs.COPYING']),

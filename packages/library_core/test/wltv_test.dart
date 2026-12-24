@@ -79,13 +79,13 @@ void main() {
       final s = await client.resolve(_link);
       expect(s.url, 'https://cdn/live.m3u8');
       expect(s.headers, {'User-Agent': 'UA', 'Referer': 'https://rai'});
-      expect((s.manifest, s.drmSystem, s.title), ('hls', null, 'Rai 1'));
+      expect((s.manifest, s.drm, s.title), ('hls', null, 'Rai 1'));
       expect(await client.ping(), isTrue);
     });
 
-    test('DRM solo segnalato', () async {
+    test('DRM segnalato, con i dati per la licenza', () async {
       final s = await client.resolve('${_link}drm');
-      expect(s.drmSystem, 'widevine');
+      expect(s.drm?.label, 'Widevine');
     });
 
     test('errori tradotti per l\'utente', () async {

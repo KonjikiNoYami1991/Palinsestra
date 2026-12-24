@@ -14,6 +14,7 @@ import '../playback.dart';
 import '../sleep_timer.dart';
 import '../stream_stats.dart';
 import '../window.dart';
+import 'drm_surface.dart';
 import 'home_page.dart' show ChannelLogo;
 import 'record_now.dart';
 import 'screenshot.dart';
@@ -87,6 +88,7 @@ class _PlayerPaneState extends State<PlayerPane> {
   Timer? _hide;
   String? _channelKey;
   bool _locked = false;
+  final _bar = GlobalKey();
 
   @override
   void initState() {
@@ -216,13 +218,24 @@ class _PlayerPaneState extends State<PlayerPane> {
                             style: TextStyle(color: Colors.white70),
                           ),
                         )
-                      : widget.video(context),
+                      : ValueListenableBuilder(
+                          valueListenable: p.showStats,
+                          builder: (context, stats, _) => VideoSlot(
+                            onTop: p.videoOnTop,
+                            controls: visible || _locked && _shown,
+                            bar: _bar,
+                            top: 56,
+                            left: stats ? 340 : 0,
+                            child: widget.video(context),
+                          ),
+                        ),
                 ),
               ),
               if (p.state == PlaybackState.opening)
                 const Center(child: CircularProgressIndicator()),
               if (p.channel != null)
                 Positioned(
+                  key: _bar,
                   left: 0,
                   right: 0,
                   bottom: 0,

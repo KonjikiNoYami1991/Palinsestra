@@ -250,7 +250,7 @@ void wltvTests() {
           pluginResolver: _FakeResolver({
             _wltv: const ResolvedStream(
               url: 'https://cdn/x.mpd',
-              drmSystem: 'widevine',
+              drm: DrmInfo([DrmConfig(DrmSystem.widevine)]),
             ),
           }),
         );
@@ -258,7 +258,7 @@ void wltvTests() {
         async.flushMicrotasks();
         expect(engine.opened, isEmpty);
         expect(p.state, PlaybackState.failed);
-        expect(p.message, contains('DRM (widevine)'));
+        expect(p.message, contains('DRM (Widevine)'));
         expect(p.retryAt, isNull);
       });
     });

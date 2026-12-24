@@ -59,6 +59,8 @@ bool FlutterWindow::OnCreate() {
         result->Success(flutter::EncodableValue(true));
       });
 
+  CreateDrmChannel();
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -69,6 +71,60 @@ bool FlutterWindow::OnCreate() {
   flutter_controller_->ForceRedraw();
 
   return true;
+}
+
+// Dart dice dove sta il video protetto; se WebView2 non parte lo si avvisa
+// ("failed") e il canale si apre nel browser.
+void FlutterWindow::CreateDrmChannel() {
+  drm_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "palinsestra/drm",
+          &flutter::StandardMethodCodec::GetInstance());
+  drm_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        const auto& method = call.method_name();
+        if (method == "available") {
+          result->Success(flutter::EncodableValue(DrmView::Available()));
+          return;
+        }
+        if (method == "hide") {
+          if (drm_view_) drm_view_->Hide();
+          result->Success();
+          return;
+        }
+        const auto* args = std::get_if<flutter::EncodableList>(call.arguments());
+        if (method != "show" || args == nullptr || args->size() != 5) {
+          result->NotImplemented();
+          return;
+        }
+        const auto* url = std::get_if<std::string>(&(*args)[0]);
+        LONG frame[4]{};
+        for (size_t i = 0; i < 4; ++i) {
+          const auto* value = std::get_if<int32_t>(&(*args)[i + 1]);
+          if (value == nullptr) {
+            result->Error("arguments");
+            return;
+          }
+          frame[i] = *value;
+        }
+        if (url == nullptr) {
+          result->Error("arguments");
+          return;
+        }
+        if (!drm_view_) {
+          drm_view_ = std::make_unique<DrmView>(
+              flutter_controller_->view()->GetNativeWindow(), [this]() {
+                if (drm_channel_) drm_channel_->InvokeMethod("failed", nullptr);
+              });
+        }
+        // L'indirizzo e' solo ASCII (127.0.0.1 e un codice).
+        drm_view_->Show(std::wstring(url->begin(), url->end()),
+                        RECT{frame[0], frame[1], frame[0] + frame[2],
+                             frame[1] + frame[3]});
+        result->Success();
+      });
 }
 
 // Mini lettore: finestra 16:9 piccola e sopra le altre (in basso a destra
@@ -105,6 +161,8 @@ void FlutterWindow::SetKeepAwake(bool on) {
 }
 
 void FlutterWindow::OnDestroy() {
+  drm_view_ = nullptr;
+  drm_channel_ = nullptr;
   window_channel_ = nullptr;
   SetKeepAwake(false);
   if (flutter_controller_) {

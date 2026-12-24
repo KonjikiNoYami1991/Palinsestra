@@ -19,10 +19,11 @@ final class ServedChannel {
 
   /// Varianti che il server sa aprire, dalla preferita: http(s) e, con
   /// [resolver], i link `plugin://`. Solo quelle del failover sicuro, cioè
-  /// dello **stesso** canale.
+  /// dello **stesso** canale. Mai quelle protette da DRM: non si inoltrano e
+  /// non si registrano.
   List<ChannelVariant> relayable(PluginResolver? resolver) => [
     for (final v in [node.primary, ...node.failoverCandidates(node.primary)])
-      if (_canOpen(v.entry.streamUrl, resolver)) v,
+      if (v.drm == null && _canOpen(v.entry.streamUrl, resolver)) v,
   ];
 
   static bool _canOpen(String url, PluginResolver? resolver) =>

@@ -1,0 +1,296 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+'use strict';
+
+// Lettore dei canali protetti. La decifrazione è tutta del modulo DRM ufficiale del browser (EME);
+// l'app comanda da un WebSocket locale e fa da tramite verso la sorgente (drm_gateway.dart).
+
+const video = document.getElementById('video');
+const note = document.getElementById('note');
+const text = document.getElementById('text');
+const start = document.getElementById('start');
+// "?browser": pagina aperta nel browser, che ha bisogno dei suoi comandi.
+const standalone = location.search === '?browser';
+const base = new URL('.', location.href).href;
+
+let socket = null;
+let current = null; // ultimo comando "open"
+let player = null;
+let turn = Promise.resolve(); // apre e chiude un flusso alla volta
+
+function say(message, withButton = false) {
+  text.textContent = message || '';
+  start.hidden = !withButton;
+  note.hidden = !message;
+}
+
+function send(ev, data = {}) {
+  if (socket && socket.readyState === WebSocket.OPEN && current) {
+    socket.send(JSON.stringify({ ev, id: current.id, ...data }));
+  }
+}
+
+const base64 = (bytes) => {
+  let s = '';
+  const view = shaka.util.BufferUtils.toUint8(bytes);
+  for (const b of view) s += String.fromCharCode(b);
+  return btoa(s);
+};
+
+/** Ogni richiesta passa dall'app, che aggiunge le intestazioni della sorgente. */
+function route(open, type, request) {
+  const RequestType = shaka.net.NetworkingEngine.RequestType;
+  request.uris = request.uris.map((uri) => {
+    if (!/^https?:/i.test(uri) || uri.startsWith(base)) return uri;
+    const q = new URLSearchParams({ id: open.id, u: uri });
+    if (type === RequestType.LICENSE) {
+      q.set('system', request.drmInfo ? request.drmInfo.keySystem : '');
+      return `${base}license?${q}`;
+    }
+    q.set('t', type === RequestType.MANIFEST ? 'manifest' : 'media');
+    return `${base}get?${q}`;
+  });
+  if (type === RequestType.LICENSE) {
+    const kids = request.drmInfo && request.drmInfo.keyIds ? [...request.drmInfo.keyIds] : [];
+    request.headers = {
+      'X-Drm': encodeURIComponent(JSON.stringify({
+        session: request.sessionId || '',
+        kid: kids[0] || '',
+        init: request.initData ? base64(request.initData) : '',
+        headers: request.headers,
+      })),
+    };
+  }
+}
+
+/** Gli indirizzi relativi del manifest partono da quello vero, non da quello locale. */
+function restore(type, response) {
+  const real = response.headers['x-final-url'];
+  if (real) {
+    response.uri = decodeURIComponent(real);
+  }
+}
+
+function config(open) {
+  const certificates = {};
+  for (const [system, cert] of Object.entries(open.certificates)) {
+    certificates[system] = {
+      serverCertificate: Uint8Array.from(atob(cert), (c) => c.charCodeAt(0)),
+    };
+  }
+  const languages = (list) => (list || []).map((language) => ({ language }));
+  return {
+    preferredAudio: languages(open.audio),
+    preferredText: languages(open.subtitle),
+    drm: {
+      servers: open.servers,
+      clearKeys: open.keys,
+      preferredKeySystems: open.systems,
+      advanced: certificates,
+    },
+    streaming: { bufferingGoal: Math.max(10, open.buffer || 0) },
+    abr: { restrictions: open.low ? { maxHeight: 480 } : {} },
+  };
+}
+
+function report(error) {
+  const e = error && error.detail ? error.detail : error;
+  if (!e || e.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
+  if (e.severity === shaka.util.Error.Severity.RECOVERABLE) return;
+  // Mai indirizzi: possono contenere credenziali.
+  const status = e.category === shaka.util.Error.Category.NETWORK || e.code === 6007
+    ? httpStatus(e) : null;
+  send('error', { code: e.code || 0, status });
+  say(standalone ? 'Il canale non si apre: il motivo è scritto nell\'app.' : '');
+}
+
+function httpStatus(e) {
+  if (e.code === shaka.util.Error.Code.BAD_HTTP_STATUS) return e.data[1];
+  const inner = e.data && e.data[0];
+  return inner && inner.code === shaka.util.Error.Code.BAD_HTTP_STATUS ? inner.data[1] : null;
+}
+
+async function unload() {
+  if (player) {
+    const old = player;
+    player = null;
+    // Una chiusura che non finisce non deve fermare il canale dopo.
+    await Promise.race([old.destroy(), new Promise((r) => setTimeout(r, 2000))]);
+  }
+}
+
+async function load(open) {
+  document.title = open.title ? `${open.title} · Palinsestra` : 'Palinsestra';
+  say('Apro il canale…');
+  video.controls = standalone;
+  setVolume(open.volume);
+  setAspect(open.aspect);
+  const p = player = new shaka.Player();
+  try {
+    await p.attach(video);
+    p.configure(config(open));
+    const net = p.getNetworkingEngine();
+    net.registerRequestFilter((type, request) => route(open, type, request));
+    net.registerResponseFilter(restore);
+    p.addEventListener('error', report);
+    p.addEventListener('buffering', (e) => send('buffering', { on: e.buffering }));
+    p.addEventListener('trackschanged', sendTracks);
+    p.addEventListener('adaptation', sendTracks);
+    p.addEventListener('variantchanged', sendTracks);
+    p.addEventListener('textchanged', sendTracks);
+    const types = { dash: 'application/dash+xml', hls: 'application/x-mpegurl' };
+    await p.load(open.url, null, types[open.type]);
+    if (player !== p) return;
+    say('');
+    sendTracks();
+    if (!open.paused) await play();
+  } catch (e) {
+    if (player === p) report(e);
+  }
+}
+
+async function play() {
+  try {
+    await video.play();
+    say('');
+  } catch (e) {
+    if (e.name !== 'NotAllowedError') return;
+    // Il browser vuole un clic prima di far sentire l'audio.
+    say('Il browser aspetta un tuo clic per far partire il video.', true);
+    send('blocked');
+  }
+}
+
+function setVolume(percent) {
+  if (typeof percent !== 'number') return;
+  video.volume = Math.min(1, Math.max(0, percent / 100));
+}
+
+function setAspect(name) {
+  const ratio = { wide: '16 / 9', classic: '4 / 3' }[name];
+  video.style.objectFit = { fill: 'cover' }[name] || (ratio || name === 'stretch' ? 'fill' : 'contain');
+  video.style.aspectRatio = ratio || '';
+  // Con un rapporto fisso il riquadro si adatta alla finestra, senza uscire.
+  const [w, h] = ratio ? ratio.split(' / ') : [];
+  video.style.width = ratio ? `min(100vw, calc(100vh * ${w} / ${h}))` : '100%';
+  video.style.height = ratio ? 'auto' : '100%';
+}
+
+const trackId = (t) => [t.language, t.label, (t.roles || []).join('+'), t.channelsCount || ''].join('|');
+
+function sendTracks() {
+  if (!player) return;
+  send('tracks', {
+    video: player.getVideoTracks().map((t, i) => ({
+      id: String(i), height: t.height, bitrate: t.bandwidth, codec: t.codecs,
+      on: t.active && !player.getConfiguration().abr.enabled,
+    })),
+    audio: player.getAudioTracks().map((t) => ({
+      id: trackId(t), language: t.language, title: t.label, codec: t.codecs, on: t.active,
+    })),
+    text: player.getTextTracks().map((t) => ({
+      id: String(t.id), language: t.language, title: t.label, on: t.active,
+    })),
+  });
+}
+
+function select({ kind, track }) {
+  if (!player) return;
+  if (kind === 'video') {
+    const t = player.getVideoTracks()[Number(track)];
+    player.configure('abr.enabled', !t);
+    if (t) player.selectVideoTrack(t, true);
+  } else if (kind === 'audio') {
+    const t = player.getAudioTracks().find((a) => trackId(a) === track);
+    if (t) player.selectAudioTrack(t);
+  } else {
+    player.selectTextTrack(player.getTextTracks().find((s) => String(s.id) === track) || null);
+  }
+  sendTracks();
+}
+
+function goLive() {
+  if (player && player.isLive()) player.goToLive();
+}
+
+const commands = {
+  open(open) {
+    current = open;
+    // Si aspetta solo la chiusura di prima, mai che un canale lento si apra.
+    turn = turn.then(unload).then(() => { if (current === open) load(open); });
+  },
+  stop() {
+    current = null;
+    turn = turn.then(unload);
+    say(standalone ? 'Riproduzione fermata dall\'app. Puoi chiudere questa pagina.' : '');
+  },
+  pause: ({ value }) => (value ? video.pause() : play()),
+  volume: ({ value }) => setVolume(value),
+  aspect: ({ value }) => setAspect(value),
+  seek: ({ value }) => {
+    if (!player) return;
+    const range = player.seekRange();
+    if (player.isLive() && value >= range.end - 4) goLive();
+    else video.currentTime = Math.min(range.end, Math.max(range.start, value));
+  },
+  track: ({ value }) => select(value),
+  low: ({ value }) => player && player.configure('abr.restrictions.maxHeight', value ? 480 : Infinity),
+  languages: ({ value }) => player && player.configure({
+    preferredAudio: value.audio.map((language) => ({ language })),
+    preferredText: value.subtitle.map((language) => ({ language })),
+  }),
+};
+
+function connect() {
+  socket = new WebSocket(`${base.replace(/^http/, 'ws')}ws`);
+  socket.onmessage = (m) => {
+    const message = JSON.parse(m.data);
+    const run = commands[message.cmd];
+    if (run) run(message);
+  };
+  socket.onclose = () => {
+    // App chiusa, o canale aperto in un'altra pagina: qui si smette.
+    current = null;
+    turn = turn.then(unload);
+    say('Palinsestra non è più collegata. Puoi chiudere questa pagina.');
+  };
+}
+
+video.addEventListener('playing', () => { say(''); send('playing'); });
+video.addEventListener('pause', () => send('paused', { on: true }));
+video.addEventListener('play', () => send('paused', { on: false }));
+video.addEventListener('ended', () => send('ended'));
+start.addEventListener('click', play);
+
+setInterval(() => {
+  if (!player || !current || !video.readyState) return;
+  const range = player.seekRange();
+  const stats = player.getStats();
+  let ahead = 0;
+  for (let i = 0; i < video.buffered.length; i++) {
+    if (video.buffered.start(i) <= video.currentTime + 0.1) {
+      ahead = Math.max(0, video.buffered.end(i) - video.currentTime);
+    }
+  }
+  const track = player.getVariantTracks().find((t) => t.active) || {};
+  send('status', {
+    position: video.currentTime,
+    start: range.start,
+    end: range.end,
+    live: player.isLive(),
+    width: video.videoWidth,
+    height: video.videoHeight,
+    fps: track.frameRate || null,
+    videoCodec: track.videoCodec || null,
+    audioCodec: track.audioCodec || null,
+    channels: track.channelsCount || null,
+    videoBitrate: track.videoBandwidth || stats.streamBandwidth || null,
+    audioBitrate: track.audioBandwidth || null,
+    buffer: ahead,
+    system: player.drmInfo() ? player.drmInfo().keySystem : null,
+  });
+}, 1000);
+
+shaka.polyfill.installAll();
+if (shaka.Player.isBrowserSupported()) connect();
+else say('Questo browser è troppo vecchio per i canali protetti. Usa Chrome, Edge o Firefox aggiornati.');

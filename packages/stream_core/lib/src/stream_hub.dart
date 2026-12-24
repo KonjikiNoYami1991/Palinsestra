@@ -340,7 +340,7 @@ final class StreamHub {
     if (!ServedChannel.isHttp(url)) {
       try {
         final r = await resolver!.resolve(url);
-        if (r.drmSystem != null) {
+        if (r.drm != null) {
           throw const StreamUnavailable('Canale protetto da DRM');
         }
         url = r.url;

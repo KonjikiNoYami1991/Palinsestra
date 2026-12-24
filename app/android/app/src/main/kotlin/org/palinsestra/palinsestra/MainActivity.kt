@@ -21,6 +21,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flutterEngine.platformViewsController.registry
+            .registerViewFactory("palinsestra/drm", DrmViewFactory())
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         channel = MethodChannel(messenger, "palinsestra/window").apply {
             setMethodCallHandler { call, result ->

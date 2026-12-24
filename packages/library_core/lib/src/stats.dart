@@ -3,6 +3,7 @@
 
 import 'package:m3u_core/m3u_core.dart';
 
+import 'drm.dart';
 import 'duplicates.dart' show streamUrlKey;
 import 'health.dart';
 import 'model.dart';
@@ -224,9 +225,7 @@ final class PlaylistStats {
         catchup++;
       }
       if (e.httpHeaders.isNotEmpty) headers++;
-      if (e.kodiProps.keys.any(
-        (k) => k.toLowerCase().startsWith('inputstream.adaptive.license'),
-      )) {
+      if (drmOf(e) != null) {
         drm++;
       }
       if (streamUrlKey(e.streamUrl) case final u?) {

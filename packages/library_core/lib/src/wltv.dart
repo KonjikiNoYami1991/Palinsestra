@@ -18,6 +18,8 @@ import 'dart:math';
 
 import 'package:storage_core/storage_core.dart';
 
+import 'drm.dart';
+
 /// Chi sa risolvere un link `plugin://` (il sidecar, o un finto nei test).
 abstract interface class PluginResolver {
   /// `true` se [url] è un link che questo resolver conosce.
@@ -33,13 +35,13 @@ class ResolvedStream {
     required this.url,
     this.headers = const {},
     this.manifest,
-    this.drmSystem,
+    this.drm,
     this.title = '',
   });
 
   factory ResolvedStream.fromJson(Map<String, Object?> json) {
     final headers = json['headers'];
-    final drm = json['drm'];
+    final manifest = json['manifest'] as String?;
     return ResolvedStream(
       url: json['url'] as String? ?? '',
       headers: headers is Map
@@ -48,8 +50,8 @@ class ResolvedStream {
                 '$key': '$value',
             }
           : const {},
-      manifest: json['manifest'] as String?,
-      drmSystem: drm is Map ? '${drm['system'] ?? 'drm'}' : null,
+      manifest: manifest,
+      drm: DrmInfo.fromJson(json['drm'], manifest: manifest),
       title: json['title'] as String? ?? '',
     );
   }
@@ -62,9 +64,9 @@ class ResolvedStream {
   /// `hls`, `dash` oppure `null` (file o stream progressivo).
   final String? manifest;
 
-  /// Sistema DRM dichiarato (`widevine`, `clearkey`, ...): `null` se
-  /// lo stream è in chiaro. Il DRM viene solo segnalato, mai aggirato.
-  final String? drmSystem;
+  /// Protezione dichiarata, con le istruzioni per la licenza: `null` se lo
+  /// stream è in chiaro. La gestisce il modulo DRM del sistema.
+  final DrmInfo? drm;
   final String title;
 }
 

@@ -113,7 +113,7 @@ class _StatsViewState extends State<StatsView> {
           if (s.withDrm > 0)
             _Line(
               'Con licenza DRM dichiarata',
-              '${s.withDrm} (servono un lettore e una licenza legittimi)',
+              '${s.withDrm} (serve una licenza regolare)',
             ),
         ]),
         if (s.health.isNotEmpty)

@@ -8,6 +8,7 @@ project(runner LANGUAGES CXX)
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
+  "drm_view.cpp"
   "flutter_window.cpp"
   "main.cpp"
   "utils.cpp"
@@ -36,6 +37,10 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
+
+# WebView2 (canali protetti): intestazioni e caricatore inclusi in third_party/. Il motore vero e' quello
+# di Windows, non lo distribuiamo.
+target_include_directories(${BINARY_NAME} SYSTEM PRIVATE "${CMAKE_SOURCE_DIR}/../../third_party/webview2")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)

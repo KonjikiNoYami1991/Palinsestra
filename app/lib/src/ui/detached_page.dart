@@ -18,6 +18,7 @@ import 'home_page.dart' show UnlessTyping;
 import 'player_pane.dart' show VolumeButton;
 import 'screenshot.dart';
 import 'theme.dart';
+import 'drm_surface.dart';
 import 'tracks_dialog.dart';
 import 'transport_bar.dart';
 
@@ -229,6 +230,8 @@ class _DetachedPageState extends State<DetachedPage> {
     ),
   );
 
+  final _barKey = GlobalKey();
+
   Widget _player(BuildContext context) => MouseRegion(
     cursor: _visible ? MouseCursor.defer : SystemMouseCursors.none,
     onHover: (_) => _poke(),
@@ -240,12 +243,18 @@ class _DetachedPageState extends State<DetachedPage> {
           child: GestureDetector(
             onTap: _poke,
             onDoubleTap: () => _setFullscreen(!_fullscreen),
-            child: widget.video(context),
+            child: VideoSlot(
+              onTop: player.videoOnTop,
+              controls: _visible,
+              bar: _barKey,
+              child: widget.video(context),
+            ),
           ),
         ),
         if (player.state == PlaybackState.opening)
           const Center(child: CircularProgressIndicator()),
         Positioned(
+          key: _barKey,
           left: 0,
           right: 0,
           bottom: 0,

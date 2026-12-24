@@ -1,0 +1,470 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:library_core/library_core.dart' show DrmSystem;
+import 'package:stream_core/stream_core.dart';
+
+import 'playback.dart';
+import 'stream_stats.dart';
+import 'tracks.dart';
+
+/// Dove si vede il lettore protetto.
+enum DrmPlace {
+  /// Dentro l'app (WebView2 su Windows, WebView di sistema su Android).
+  embedded,
+
+  /// Nel browser del computer, comandato dall'app.
+  browser,
+
+  /// Il sistema non ha un modulo DRM che l'app possa usare.
+  nowhere,
+}
+
+/// Parti che dipendono dal sistema (finte nei test).
+class DrmHost {
+  const DrmHost();
+
+  /// Canale scritto nel runner di Windows (`windows/runner/drm_view.cpp`).
+  static const channel = MethodChannel('palinsestra/drm');
+
+  /// [failed]: il riquadro dentro l'app non è partito.
+  void listen(void Function() failed) {
+    if (!Platform.isWindows) return;
+    channel.setMethodCallHandler((call) async {
+      if (call.method == 'failed') failed();
+    });
+  }
+
+  Future<DrmPlace> place() async {
+    if (Platform.isAndroid) return DrmPlace.embedded;
+    if (Platform.isIOS) return DrmPlace.nowhere;
+    if (Platform.isWindows) {
+      try {
+        if (await channel.invokeMethod<bool>('available') ?? false) {
+          return DrmPlace.embedded;
+        }
+      } on PlatformException {
+        // Si passa al browser.
+      } on MissingPluginException {
+        // Idem.
+      }
+    }
+    return DrmPlace.browser;
+  }
+
+  /// Apre [address] nel browser predefinito.
+  Future<void> openBrowser(Uri address) async {
+    final (command, args) = Platform.isWindows
+        ? ('rundll32', ['url.dll,FileProtocolHandler', '$address'])
+        : (Platform.isMacOS ? 'open' : 'xdg-open', ['$address']);
+    final p = await Process.start(command, args);
+    // Le uscite vanno lette, altrimenti il processo si può bloccare.
+    unawaited(p.stdout.drain<void>());
+    unawaited(p.stderr.drain<void>());
+  }
+
+  Future<List<int>> asset(String name) async {
+    final data = await rootBundle.load('assets/drm/$name');
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  }
+}
+
+/// Canale che non si può vedere, con il motivo per l'utente.
+final class DrmFailure {
+  const DrmFailure(this.message, {this.retry = false});
+
+  final String message;
+
+  /// Riprovare più tardi può servire (rete, server occupato).
+  final bool retry;
+}
+
+/// Motore dei canali protetti: una pagina locale con il lettore Shaka, che
+/// usa il modulo DRM **ufficiale** del browser. L'app non vede mai né chiavi
+/// né immagini decifrate, quindi niente istantanee e niente registrazioni.
+final class DrmEngine implements PlaybackEngine {
+  DrmEngine({this.host = const DrmHost()});
+
+  final DrmHost host;
+
+  /// Dove sta il video del canale attuale (`null` = nessun canale protetto).
+  final place = ValueNotifier<DrmPlace?>(null);
+
+  /// Vero quando il video è una finestra di Windows sopra quella dell'app.
+  final onTop = ValueNotifier<bool>(false);
+
+  /// La pagina aspetta un clic dell'utente (succede nei browser).
+  final waitingForClick = ValueNotifier<bool>(false);
+
+  DrmGateway? _gateway;
+  Future<DrmGateway>? _starting;
+  DrmSession? _session;
+  var _opened = 0;
+  Timer? _patience;
+  Map<String, Object?> _status = const {};
+  Map<String, Object?> _tracks = const {};
+  bool _reported = false;
+
+  double _volume = 100;
+  Duration _buffer = Duration.zero;
+  bool _low = false;
+  List<String> _audio = const [];
+  List<String> _subtitle = const [];
+  VideoAspect _aspect = VideoAspect.auto;
+
+  final _errors = StreamController<String>.broadcast();
+  final _failures = StreamController<DrmFailure>.broadcast();
+  final _buffering = StreamController<bool>.broadcast();
+  final _ended = StreamController<void>.broadcast();
+
+  /// Indirizzo della pagina, per chi la mostra dentro l'app.
+  Uri? get address => _gateway?.address;
+
+  Stream<DrmFailure> get failures => _failures.stream;
+
+  @override
+  Stream<String> get errors => _errors.stream;
+  @override
+  Stream<bool> get buffering => _buffering.stream;
+  @override
+  Stream<void> get ended => _ended.stream;
+
+  /// Un indirizzo in chiaro non passa mai di qui.
+  @override
+  Future<void> open(String url, {Map<String, String> headers = const {}}) =>
+      throw UnsupportedError('Solo canali protetti');
+
+  Future<void> openProtected(DrmSession session) async {
+    final turn = ++_opened;
+    _session = session;
+    _reported = false;
+    var where = await host.place();
+    if (where == DrmPlace.embedded && !_embeddedWorks) where = DrmPlace.browser;
+    if (turn != _opened) return;
+    if (where == DrmPlace.nowhere) {
+      return _fail(
+        'Canale protetto da ${session.drm.label}: su questo sistema non si '
+        'può vedere',
+      );
+    }
+    await _show(session, where, turn);
+  }
+
+  Future<void> _show(DrmSession session, DrmPlace where, int turn) async {
+    _reported = false;
+    _status = const {};
+    _tracks = const {};
+    waitingForClick.value = false;
+    final DrmGateway gateway;
+    try {
+      gateway = await (_starting ??= _start());
+    } on Object {
+      _starting = null;
+      if (turn == _opened) _fail('Il lettore dei canali protetti non parte');
+      return;
+    }
+    if (turn != _opened) return;
+    gateway.open(
+      session,
+      options: {
+        'volume': _volume,
+        'audio': _audio,
+        'subtitle': _subtitle,
+        'buffer': _buffer.inSeconds,
+        'low': _low,
+        'aspect': _aspect.name,
+      },
+    );
+    final browser = where == DrmPlace.browser;
+    // Il browser già aperto si riusa: niente pagine nuove a ogni canale.
+    final launch = browser && !(place.value == where && gateway.connected);
+    place.value = where;
+    onTop.value = where == DrmPlace.embedded && Platform.isWindows;
+    _patience?.cancel();
+    if (launch) {
+      try {
+        await showBrowser();
+      } on Object {
+        if (turn == _opened) {
+          _fail('Non riesco ad aprire il browser, che serve per questo canale');
+        }
+        return;
+      }
+      if (turn != _opened) return;
+    }
+    _patience = Timer(Duration(seconds: browser ? 60 : 25), () {
+      if (turn == _opened && !gateway.connected) {
+        _fail(
+          browser
+              ? 'La pagina del canale non si è aperta nel browser'
+              : 'Il lettore dei canali protetti non risponde',
+          retry: true,
+        );
+      }
+    });
+  }
+
+  Future<DrmGateway> _start() async {
+    final g = await DrmGateway.start(host.asset);
+    g.events.listen(_onEvent);
+    host.listen(_onNoView);
+    return _gateway = g;
+  }
+
+  /// WebView2 c'è ma non parte: resta il browser.
+  void _onNoView() {
+    _embeddedWorks = false;
+    if (_session case final s? when place.value == DrmPlace.embedded) {
+      unawaited(_show(s, DrmPlace.browser, _opened));
+    }
+  }
+
+  bool _embeddedWorks = true;
+
+  /// (Ri)apre la pagina nel browser.
+  Future<void> showBrowser() =>
+      host.openBrowser(_gateway!.address.replace(query: 'browser'));
+
+  void _onEvent(Map<String, Object?> e) {
+    if (_session == null) return;
+    switch (e['ev']) {
+      case 'connected':
+        _patience?.cancel();
+      case 'disconnected':
+        if (place.value == DrmPlace.browser) {
+          _fail('La pagina del canale nel browser è stata chiusa');
+        } else if (place.value == DrmPlace.embedded) {
+          // Il riquadro si toglie: al prossimo tentativo se ne crea uno nuovo.
+          place.value = null;
+          onTop.value = false;
+          _fail('Il lettore dei canali protetti si è chiuso', retry: true);
+        }
+      case 'playing':
+        waitingForClick.value = false;
+        _buffering.add(false);
+      case 'buffering':
+        if (e['on'] == true) _buffering.add(true);
+      case 'blocked':
+        waitingForClick.value = true;
+      case 'ended':
+        _ended.add(null);
+      case 'status':
+        _status = e;
+      case 'tracks':
+        _tracks = e;
+      case 'refused':
+        _fail(
+          'La playlist porta chiavi che chi trasmette non ha pubblicato: '
+          'questo canale va visto con una licenza regolare',
+        );
+      case 'error':
+        _onError((e['code'] as num?)?.toInt() ?? 0, e['status']);
+    }
+  }
+
+  void _onError(int code, Object? status) {
+    if (_reported) return;
+    final session = _session!;
+    // 6000/6001/6020: nel riquadro manca il modulo che la sorgente chiede. Su
+    // Windows il browser può averlo (Widevine sta in Edge, Chrome e Firefox).
+    if (const {6000, 6001, 6020}.contains(code)) {
+      if (place.value == DrmPlace.embedded && Platform.isWindows) {
+        unawaited(_show(session, DrmPlace.browser, _opened));
+        return;
+      }
+      return _fail(
+        'Manca il modulo ${session.drm.label} ufficiale'
+        '${place.value == DrmPlace.browser ? ': prova con Chrome, Edge o Firefox come browser predefinito' : ' su questo dispositivo'}',
+      );
+    }
+    _fail(
+      describeDrmError(code, status is num ? status.toInt() : null),
+      retry: code < 4000 && !(status is num && status >= 400 && status < 500),
+    );
+  }
+
+  void _fail(String message, {bool retry = false}) {
+    if (_reported) return;
+    _reported = true;
+    _patience?.cancel();
+    _failures.add(DrmFailure(message, retry: retry));
+  }
+
+  @override
+  Future<void> stop() async {
+    _opened++;
+    _session = null;
+    _patience?.cancel();
+    place.value = null;
+    onTop.value = false;
+    waitingForClick.value = false;
+    _gateway?.stop();
+  }
+
+  void _command(String name, Object? value) {
+    if (_session != null) _gateway?.command(name, value);
+  }
+
+  @override
+  Future<void> setVolume(double percent) async {
+    _volume = percent;
+    _command('volume', percent);
+  }
+
+  @override
+  Future<void> setPaused(bool paused) async {
+    _command('pause', paused);
+  }
+
+  void setAspect(VideoAspect aspect) {
+    _aspect = aspect;
+    _command('aspect', aspect.name);
+  }
+
+  @override
+  Future<void> setBuffer(Duration ahead) async => _buffer = ahead;
+
+  @override
+  Future<void> setLowQuality(bool low) async {
+    _low = low;
+    _command('low', low);
+  }
+
+  @override
+  Future<void> setPreferredLanguages({
+    required List<String> audio,
+    required List<String> subtitle,
+  }) async {
+    _audio = audio;
+    _subtitle = subtitle;
+    _command('languages', {'audio': audio, 'subtitle': subtitle});
+  }
+
+  // Decidono il browser e il modulo DRM.
+  @override
+  Future<void> setHardwareDecoding(bool enabled) async {}
+  @override
+  Future<void> setDeinterlace(bool enabled) async {}
+  @override
+  Future<void> setVolumeNormalization(bool enabled) async {}
+  @override
+  Future<void> setTimeshift(int megabytes) async {}
+
+  /// Il video protetto non si copia, nemmeno un fotogramma.
+  @override
+  Future<Uint8List?> screenshot() async => null;
+
+  static Duration _time(Object? seconds) => Duration(
+    milliseconds: seconds is num && seconds.isFinite
+        ? (seconds * 1000).round()
+        : 0,
+  );
+
+  @override
+  Future<Timeline?> timeline() async {
+    final s = _status;
+    final t = Timeline(
+      position: _time(s['position']),
+      start: _time(s['start']),
+      end: _time(s['end']),
+      live: s['live'] == true,
+    );
+    return t.end - t.start < const Duration(seconds: 1) ? null : t;
+  }
+
+  @override
+  Future<void> seekTo(Duration position) async =>
+      _command('seek', position.inMilliseconds / 1000);
+
+  @override
+  Future<void> seekBy(Duration delta) async =>
+      seekTo(_time(_status['position']) + delta);
+
+  @override
+  Future<StreamStats> stats() async {
+    final s = _status;
+    int? whole(String key) => (s[key] as num?)?.toInt();
+    double? real(String key) => (s[key] as num?)?.toDouble();
+    return StreamStats(
+      width: whole('width'),
+      height: whole('height'),
+      fps: real('fps'),
+      videoCodec: s['videoCodec'] as String?,
+      audioCodec: s['audioCodec'] as String?,
+      audioChannels: whole('channels'),
+      videoBitrate: real('videoBitrate'),
+      audioBitrate: real('audioBitrate'),
+      buffer: s.isEmpty ? null : _time(s['buffer']),
+      drm: switch (s['system']) {
+        final String id => DrmSystem.parse(id)?.label ?? id,
+        _ => null,
+      },
+    );
+  }
+
+  @override
+  Future<List<MediaTrack>> tracks() async => [
+    for (final (key, kind) in const [
+      ('video', TrackKind.video),
+      ('audio', TrackKind.audio),
+      ('text', TrackKind.subtitle),
+    ])
+      for (final t in _tracks[key] as List<Object?>? ?? const [])
+        if (t is Map)
+          MediaTrack(
+            kind: kind,
+            id: '${t['id']}',
+            title: t['title'] as String?,
+            language: t['language'] as String?,
+            codec: t['codec'] as String?,
+            height: (t['height'] as num?)?.toInt(),
+            bitrate: (t['bitrate'] as num?)?.toInt(),
+            selected: t['on'] == true,
+          ),
+  ];
+
+  @override
+  Future<void> selectTrack(TrackKind kind, String? id) async =>
+      _command('track', {
+        'kind': switch (kind) {
+          TrackKind.subtitle => 'text',
+          _ => kind.name,
+        },
+        'track': id,
+      });
+
+  @override
+  Future<void> dispose() async {
+    await stop();
+    await _gateway?.close();
+  }
+}
+
+/// Codici di Shaka Player in parole semplici.
+String describeDrmError(int code, int? status) => switch (code) {
+  6007 when status == 401 || status == 403 =>
+    'Licenza negata: il servizio dice che non hai accesso a questo canale',
+  6007 => 'Il server delle licenze non risponde${_code(status)}',
+  6008 => 'Il server delle licenze ha mandato una risposta non valida',
+  6012 => 'La playlist non dice dove chiedere la licenza di questo canale',
+  6014 => 'La licenza di questo canale è scaduta',
+  6015 => 'Il servizio vuole un certificato che la playlist non contiene',
+  4012 =>
+    'Qualità non permessa dal modulo DRM di questo dispositivo o dallo schermo',
+  >= 6000 && < 7000 =>
+    'Il modulo DRM non è riuscito ad aprire il canale (codice $code)',
+  >= 4000 && < 5000 => 'Formato del canale protetto non gestito (codice $code)',
+  >= 3000 && < 4000 => 'Il video protetto non è leggibile (codice $code)',
+  1001 when status == 401 || status == 403 =>
+    'La sorgente non dà accesso a questo canale',
+  >= 1000 && < 2000 => 'La sorgente del canale non risponde${_code(status)}',
+  _ => 'Canale protetto non disponibile (codice $code)',
+};
+
+String _code(int? status) =>
+    status == null || status == 0 ? '' : ' (codice $status)';

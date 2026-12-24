@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:library_core/library_core.dart';
+import 'package:m3u_core/m3u_core.dart';
+import 'package:palinsestra/src/detached.dart';
+import 'package:palinsestra/src/drm_engine.dart';
+import 'package:palinsestra/src/hybrid_engine.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/tracks.dart';
+import 'package:palinsestra/src/ui/drm_surface.dart';
+
+import 'helpers.dart';
+
+const _protected =
+    '#EXTM3U\n#EXTINF:-1 tvg-id="r",Rai 1\n'
+    '#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha\n'
+    '#KODIPROP:inputstream.adaptive.license_key=https://lic.example/w\n'
+    'https://cdn.example/x.mpd\n';
+
+ChannelNode _node(String m3u) => LibraryBuilder()
+    .build([
+      LoadedPlaylist(
+        PlaylistSource(
+          id: 's',
+          name: 'Prova',
+          kind: SourceKind.file,
+          location: '',
+        ),
+        M3uDocument.parseString(m3u),
+      ),
+    ])
+    .allChannels
+    .first;
+
+/// Sistema finto: il "browser" è un WebSocket che risponde come la pagina.
+class _Host extends DrmHost {
+  _Host(this.where);
+
+  final DrmPlace where;
+  final opened = <Uri>[];
+  final commands = <Map<String, Object?>>[];
+  WebSocket? page;
+
+  @override
+  void listen(void Function() failed) {}
+
+  @override
+  Future<DrmPlace> place() async => where;
+
+  @override
+  Future<List<int>> asset(String name) async => utf8.encode(name);
+
+  @override
+  Future<void> openBrowser(Uri address) async {
+    opened.add(address);
+    page = await WebSocket.connect(
+      '${address.replace(scheme: 'ws', query: '')}'.replaceFirst('?', 'ws'),
+      headers: {'Origin': address.origin},
+    );
+    page!.listen((m) => commands.add(jsonDecode('$m') as Map<String, Object?>));
+  }
+
+  void say(String ev, [Map<String, Object?> data = const {}]) => page!.add(
+    jsonEncode({
+      'ev': ev,
+      'id': commands.lastWhere((c) => c['cmd'] == 'open')['id'],
+      ...data,
+    }),
+  );
+}
+
+Future<void> _until(bool Function() ok) async {
+  for (var i = 0; i < 200 && !ok(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  expect(ok(), isTrue);
+}
+
+void main() {
+  late FakeEngine clear;
+  late DrmEngine drm;
+  late PlaybackController p;
+
+  void start(_Host host) {
+    clear = FakeEngine();
+    drm = DrmEngine(host: host);
+    p = PlaybackController(HybridEngine(clear, drm));
+    addTearDown(() async {
+      p.dispose();
+      await drm.dispose();
+      await host.page?.close();
+    });
+  }
+
+  test('canale protetto: altro motore, comandi e ritorno in chiaro', () async {
+    final host = _Host(DrmPlace.browser);
+    start(host);
+    await p.setVolume(40);
+    await p.play(_node(_protected));
+    await _until(() => host.commands.isNotEmpty);
+    expect(clear.opened, isEmpty);
+    expect(host.opened.single.query, 'browser');
+    final open = host.commands.first;
+    expect(open['url'], 'https://cdn.example/x.mpd');
+    expect(open['systems'], ['com.widevine.alpha']);
+    expect(open['volume'], 40);
+    expect(p.state, PlaybackState.opening);
+
+    host.say('playing');
+    await _until(() => p.state == PlaybackState.playing);
+    host
+      ..say('status', {
+        'position': 50.5,
+        'start': 0,
+        'end': 60,
+        'live': true,
+        'width': 1280,
+        'height': 720,
+        'system': 'com.widevine.alpha',
+      })
+      ..say('tracks', {
+        'audio': [
+          {'id': 'it', 'language': 'it', 'on': true},
+        ],
+      });
+    await _until(() => drm.address != null);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect((await p.engine.timeline())!.behind.inMilliseconds, 9500);
+    expect(
+      (await p.engine.stats()).describe(),
+      contains(('Protezione', 'Widevine')),
+    );
+    expect((await p.engine.tracks()).single.kind, TrackKind.audio);
+    expect(await p.engine.screenshot(), isNull);
+
+    await p.setPaused(true);
+    await _until(() => host.commands.last['cmd'] == 'pause');
+    // Un altro canale protetto usa la stessa pagina.
+    await p.play(_node(_protected.replaceAll('x.mpd', 'y.mpd')));
+    await _until(() => host.commands.last['url'] != null);
+    expect(host.commands.last['url'], endsWith('y.mpd'));
+    expect(host.opened, hasLength(1));
+
+    await p.play(_node('#EXTM3U\n#EXTINF:-1,Due\nhttp://s/due\n'));
+    expect(clear.opened, ['http://s/due']);
+    expect(drm.place.value, isNull);
+    await _until(() => host.commands.last['cmd'] == 'stop');
+  });
+
+  test('licenza negata: si dice perché e non si riprova', () async {
+    final host = _Host(DrmPlace.browser);
+    start(host);
+    await p.play(_node(_protected));
+    await _until(() => host.commands.isNotEmpty);
+    host.say('error', {'code': 6007, 'status': 403});
+    await _until(() => p.state == PlaybackState.failed);
+    expect(p.message, startsWith('Licenza negata'));
+    expect(p.retryAt, isNull);
+  });
+
+  test('pagina chiusa: si dice, e si può riprovare', () async {
+    final host = _Host(DrmPlace.browser);
+    start(host);
+    await p.play(_node(_protected));
+    await _until(() => host.commands.isNotEmpty);
+    await host.page!.close();
+    await _until(() => p.state == PlaybackState.failed);
+    expect(p.message, contains('è stata chiusa'));
+    await p.retryNow();
+    await _until(() => host.opened.length == 2);
+  });
+
+  test('dove non si può, passa alla variante in chiaro o lo dice', () async {
+    start(_Host(DrmPlace.nowhere));
+    await p.play(_node(_protected));
+    await _until(() => p.state == PlaybackState.failed);
+    expect(p.message, contains('protetto da Widevine'));
+    await p.play(
+      _node('$_protected#EXTINF:-1 tvg-id="r",Rai 1\nhttp://s/rai\n'),
+    );
+    await _until(() => clear.opened.isNotEmpty);
+    expect(clear.opened, ['http://s/rai']);
+  });
+
+  test('senza il secondo motore (multiview) il canale si spiega', () async {
+    final only = PlaybackController(FakeEngine());
+    addTearDown(only.dispose);
+    await only.play(_node(_protected));
+    expect(only.message, contains('solo nel lettore principale'));
+  });
+
+  testWidgets('video sopra a tutto: si restringe attorno ai comandi', (
+    tester,
+  ) async {
+    final onTop = ValueNotifier(false);
+    final bar = GlobalKey();
+    const video = Key('video');
+    Future<Rect> show({required bool controls}) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              VideoSlot(
+                onTop: onTop,
+                controls: controls,
+                bar: bar,
+                top: 56,
+                child: const SizedBox.expand(key: video),
+              ),
+              Positioned(
+                key: bar,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: const SizedBox(height: 120),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.getRect(find.byKey(video));
+    }
+
+    expect(await show(controls: true), const Rect.fromLTWH(0, 0, 800, 600));
+    onTop.value = true;
+    expect(await show(controls: true), const Rect.fromLTRB(0, 56, 800, 480));
+    expect(await show(controls: false), const Rect.fromLTWH(0, 0, 800, 600));
+  });
+
+  test('la finestra staccata riceve anche i dati della licenza', () {
+    final sent = jsonDecode(jsonEncode(channelToJson(_node(_protected))));
+    final v = channelFromJson(sent)!.primary;
+    expect(v.drm!.configs.single.licenseUrl, 'https://lic.example/w');
+  });
+}
