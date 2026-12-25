@@ -404,8 +404,7 @@ Map<String, String> _keys(String text) {
         return {
           for (final k in list)
             if (k is Map)
-              if (_hexOfBase64('${k['kid']}') case final kid?)
-                if (_hexOfBase64('${k['k']}') case final key?) kid: key,
+              ?_hexOfBase64('${k['kid']}'): ?_hexOfBase64('${k['k']}'),
         };
       }
       return _hexKeys(json);

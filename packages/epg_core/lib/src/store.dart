@@ -434,10 +434,7 @@ final class EpgStore {
   }
 
   /// Sorgenti configurate ([saveFeed]), in ordine di priorità.
-  List<EpgFeed> feeds() => [
-    for (final s in sourceInfos())
-      if (s.feed case final f?) f,
-  ];
+  List<EpgFeed> feeds() => [for (final s in sourceInfos()) ?s.feed];
 
   /// Registra un errore di aggiornamento (il messaggio non deve contenere
   /// credenziali). I dati già importati restano.

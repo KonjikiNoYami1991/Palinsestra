@@ -5,8 +5,7 @@ import 'package:library_core/library_core.dart';
 import 'package:test/test.dart';
 
 void main() {
-  SyncState fav(List<String>? l) =>
-      SyncState(favorites: {if (l != null) 'Preferiti': l});
+  SyncState fav(List<String>? l) => SyncState(favorites: {'Preferiti': ?l});
   List<String>? merged(List<String>? b, List<String>? l, List<String>? r) =>
       SyncState.merge(fav(b), fav(l), fav(r)).favorites['Preferiti'];
 

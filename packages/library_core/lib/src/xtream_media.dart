@@ -262,8 +262,7 @@ final class XtreamMedia {
     final names = <int, String>{
       if (data['seasons'] case final List<Object?> list)
         for (final s in list.whereType<Map<Object?, Object?>>())
-          if (xtreamInt(s['season_number']) case final n?)
-            n: ?xtreamText(s['name']),
+          ?xtreamInt(s['season_number']): ?xtreamText(s['name']),
     };
     // Di solito un oggetto {"1": […]}; alcuni server mandano un elenco di
     // elenchi, o tutti gli episodi in fila.

@@ -98,10 +98,7 @@ final class DrmGateway {
       },
       'systems': [for (final c in configs) c.system.id],
       'keys': {for (final c in configs) ...c.keys},
-      'certificates': {
-        for (final c in configs)
-          if (c.certificate case final cert?) c.system.id: cert,
-      },
+      'certificates': {for (final c in configs) c.system.id: ?c.certificate},
       ...options,
     };
     _send(_open!);

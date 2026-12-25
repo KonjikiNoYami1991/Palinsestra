@@ -335,8 +335,7 @@ final class RefreshScheduler {
       store.sources().where((s) => s.enabled).toList();
 
   List<LoadedPlaylist> _snapshot(List<PlaylistSource> sources) => [
-    for (final s in sources)
-      if (_current[s.id] case final p?) p,
+    for (final s in sources) ?_current[s.id],
   ];
 
   static bool _sameBytes(LoadedPlaylist a, LoadedPlaylist b) =>
