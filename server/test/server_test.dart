@@ -281,6 +281,100 @@ $b/page
     expect(await code('/v1/niente', admin), 404);
   });
 
+  // Un errore di sintassi blocca l'intera pagina, e gli altri test non lo vedono.
+  final node = Platform.isWindows ? 'node.exe' : 'node';
+  final hasNode = (Platform.environment['PATH'] ?? '')
+      .split(Platform.isWindows ? ';' : ':')
+      .any((d) => File('$d/$node').existsSync());
+  test('il JavaScript delle pagine è valido', () async {
+    for (final path in ['/admin.js', '/tv/tv.js']) {
+      final js = File('${tmp.path}/pagina.js')
+        ..writeAsStringSync(await text(await send('GET', path)));
+      final r = Process.runSync('node', ['--check', js.path]);
+      expect(r.exitCode, 0, reason: '$path: ${r.stderr}');
+    }
+  }, skip: hasNode ? false : 'serve Node.js');
+
+  test('TV: codice, canali visibili, numeri e guida', () async {
+    await addList();
+    final page = await send('GET', '/tv');
+    expect(page.statusCode, 200);
+    expect(
+      page.headers.value('content-security-policy'),
+      contains("media-src 'self' blob:"),
+    );
+    await page.drain<void>();
+    final lib = await send('GET', '/tv/mpegts.js');
+    expect(
+      await text(lib),
+      File('../third_party/mpegts/mpegts.js').readAsStringSync(),
+      reason: 'da rigenerare con tools/embed_tv.dart',
+    );
+    expect(
+      await text(await send('GET', '/tv/tv.js')),
+      File('../tv/ui/tv.js').readAsStringSync(),
+      reason: 'da rigenerare con tools/embed_tv.dart',
+    );
+    final health = await send('GET', '/health');
+    expect(health.headers.value('access-control-allow-origin'), '*');
+    await health.drain<void>();
+
+    Future<Map<String, Object?>> tv(String path, {String? token}) async {
+      final r = await send('GET', '/tv/$path', token: token);
+      expect(r.statusCode, 200);
+      return jsonDecode(await text(r)) as Map<String, Object?>;
+    }
+
+    // La TV chiede un codice, chi amministra lo scrive, la TV ritira il token.
+    final r = await send('POST', '/tv/pair');
+    final asked = jsonDecode(await text(r)) as Map<String, Object?>;
+    expect(asked['code'], matches(r'^\d{6}$'));
+    expect(await tv('pair/${asked['key']}'), {'token': null});
+    final wrong = asked['code'] == '000000' ? '111111' : '000000';
+    await api('POST', 'tv', body: {'code': wrong}, status: 404);
+    final anna = server.users.add('Anna');
+    server.users.save(anna.copyWith(hiddenGroups: {'Italia'}));
+    await api('POST', 'tv', body: {'code': asked['code'], 'user': anna.id});
+    final token = (await tv('pair/${asked['key']}'))['token']! as String;
+    expect(token, anna.token);
+    final again = await send('GET', '/tv/pair/${asked['key']}');
+    await again.drain<void>();
+    expect(again.statusCode, 404);
+
+    final denied = await send('GET', '/tv/channels');
+    await denied.drain<void>();
+    expect(denied.statusCode, 401);
+
+    List<Object?> numbers(Map<String, Object?> d) => [
+      for (final c in (d['channels']! as List).cast<Map<String, Object?>>())
+        (c['name'], c['number'], c['kind']),
+    ];
+    // "Quattro" (udp) non si può inoltrare: non compare, ma si conta.
+    final all = await tv('channels', token: server.tokens.player);
+    expect(numbers(all), [
+      ('Uno', null, null),
+      ('Due', null, 'hls'),
+      ('Cinque', null, null),
+      ('Sei', null, null),
+      ('Tre', null, 'file'),
+    ]);
+    expect(all['numbered'], isFalse);
+    expect(all['skipped'], 1);
+    // Anna non vede "Italia".
+    final hers = await tv('channels', token: token);
+    expect(numbers(hers).first, ('Due', null, 'hls'));
+
+    final id = ((all['channels']! as List).first as Map)['id'];
+    var now = <String, Object?>{};
+    for (var i = 0; i < 50; i++) {
+      now = await tv('now?ids=$id,niente', token: server.tokens.player);
+      if ((now[id]! as Map)['now'] != null) break;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(((now[id]! as Map)['now'] as Map)['title'], 'Tizio & Caio');
+    expect(await tv('now?ids=$id', token: token), isEmpty);
+  });
+
   test('sincronizzazione: ogni utente ha il suo stato', () async {
     final base = Uri.parse('http://127.0.0.1:${server.port}/');
     final all = ServerSync(base, server.tokens.player);

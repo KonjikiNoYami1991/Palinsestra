@@ -78,6 +78,22 @@ void main() {
     );
   });
 
+  test('TV: un codice vale una volta sola e scade', () async {
+    final p = TvPairing(lifetime: const Duration(milliseconds: 50));
+    final a = p.begin();
+    expect(p.collect(a.key), (token: null));
+    expect(p.approve(a.code, 't'), isTrue);
+    expect(p.approve(a.code, 'altro'), isFalse);
+    expect(p.collect(a.key), (token: 't'));
+    expect(p.collect(a.key), isNull);
+    final b = p.begin();
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(p.approve(b.code, 't'), isFalse);
+    for (var i = 0; i < 50; i++) {
+      p.begin();
+    }
+  });
+
   group('credenziali', () {
     const secret = SourceCredentials(username: 'u', password: 'p');
 

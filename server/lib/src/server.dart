@@ -14,8 +14,11 @@ import 'access.dart';
 import 'admin_page.dart';
 import 'backup.dart';
 import 'config.dart';
+import 'mpegts_js.dart';
 import 'settings.dart';
 import 'shared_state.dart';
+import 'tv.dart';
+import 'tv_page.dart';
 import 'users.dart';
 import 'vault.dart';
 
@@ -131,6 +134,7 @@ final class PalinsestraServer {
     file: File('${config.dataDir.root}/record-rules.json'),
     log: _log,
   );
+  final pairing = TvPairing();
   final HttpServer _http;
   final void Function(String message) _log;
   final Future<int?> Function(String directory) _free;
@@ -248,8 +252,38 @@ final class PalinsestraServer {
         return _asset(req, 'text/css', adminCss);
       case ['admin.js']:
         return _asset(req, 'text/javascript', adminJs);
+      case ['tv']:
+        if (req.uri.path.endsWith('/')) {
+          // Gli indirizzi della pagina sono relativi a "/tv".
+          return req.response.redirect(Uri(path: '../tv'));
+        }
+        return _asset(req, 'text/html', tvHtml, policy: _tvPolicy);
+      case ['tv', 'tv.css']:
+        return _asset(req, 'text/css', tvCss);
+      case ['tv', 'tv.js']:
+        return _asset(req, 'text/javascript', tvJs);
+      case ['tv', 'mpegts.js']:
+        return _mpegts(req);
+      case ['tv', 'pair']:
+        _allow(req, const {'POST'});
+        final (:code, :key) = pairing.begin();
+        return _json(req.response, {'code': code, 'key': key});
+      case ['tv', 'pair', final key]:
+        _allow(req, const {'GET'});
+        final found = pairing.collect(key) ?? (throw _notFound);
+        return _json(req.response, {'token': found.token});
+      case ['tv', 'channels']:
+        final viewer = _viewer(req);
+        _allow(req, const {'GET'});
+        return _json(req.response, _tvChannels(viewer));
+      case ['tv', 'now']:
+        final viewer = _viewer(req);
+        _allow(req, const {'GET'});
+        return _json(req.response, await _tvNow(req, viewer));
       case ['health']:
         _allow(req, const {'GET', 'HEAD'});
+        // L'app per la TV controlla l'indirizzo da un'altra origine.
+        req.response.headers.set('Access-Control-Allow-Origin', '*');
         return _json(req.response, {'status': 'ok', 'ready': _index != null});
       case ['playlist.m3u' || 'playlist.m3u8']:
         return _playlist(req, _viewer(req));
@@ -332,19 +366,42 @@ final class PalinsestraServer {
     return null;
   }
 
-  Future<void> _asset(HttpRequest req, String type, String text) {
+  static const _adminPolicy =
+      "default-src 'none'; script-src 'self'; style-src 'self'; "
+      "connect-src 'self'; form-action 'none'; base-uri 'none'; "
+      "frame-ancestors 'none'";
+
+  /// Come sopra, più i loghi (ovunque siano) e i video.
+  static const _tvPolicy =
+      "$_adminPolicy; img-src 'self' http: https: data:; "
+      "media-src 'self' blob:";
+
+  Future<void> _asset(
+    HttpRequest req,
+    String type,
+    String text, {
+    String policy = _adminPolicy,
+  }) {
     _allow(req, const {'GET', 'HEAD'});
     final bytes = utf8.encode(text);
     req.response.headers
       ..set(HttpHeaders.contentTypeHeader, '$type; charset=utf-8')
       ..set(HttpHeaders.cacheControlHeader, 'no-cache')
       ..set('X-Frame-Options', 'DENY')
-      ..set(
-        'Content-Security-Policy',
-        "default-src 'none'; script-src 'self'; style-src 'self'; "
-            "connect-src 'self'; form-action 'none'; base-uri 'none'; "
-            "frame-ancestors 'none'",
-      );
+      ..set('Content-Security-Policy', policy);
+    req.response
+      ..contentLength = bytes.length
+      ..add(req.method == 'HEAD' ? const [] : bytes);
+    return req.response.close();
+  }
+
+  Future<void> _mpegts(HttpRequest req) {
+    _allow(req, const {'GET', 'HEAD'});
+    final bytes = base64.decode(mpegtsJsGz);
+    req.response.headers
+      ..set(HttpHeaders.contentTypeHeader, 'text/javascript; charset=utf-8')
+      ..set(HttpHeaders.contentEncodingHeader, 'gzip')
+      ..set(HttpHeaders.cacheControlHeader, 'max-age=86400');
     req.response
       ..contentLength = bytes.length
       ..add(req.method == 'HEAD' ? const [] : bytes);
@@ -586,6 +643,9 @@ final class PalinsestraServer {
         return _json(res, settings.toJson());
       case ('GET', ['groups']):
         return _json(res, _groups());
+      case ('POST', ['tv']):
+        _pairTv(await _body(req));
+        return _json(res, {'paired': true});
       case ('GET', ['users']):
         return _json(res, _users(req));
       case ('POST', ['users']):
@@ -807,6 +867,70 @@ final class PalinsestraServer {
           'next': _programme(now[_guideKey(c)]?.next),
         },
     ];
+  }
+
+  /// Canali che la TV può vedere. I numeri seguono la regola di
+  /// [ChannelNumbers]: con `numbered` falso vale la posizione nell'elenco.
+  Map<String, Object?> _tvChannels(_Viewer viewer) {
+    final all = _library.channels;
+    const numbers = ChannelNumbers();
+    final channels = <Object?>[];
+    var skipped = 0;
+    for (final c in all) {
+      if (!viewer.sees(c)) continue;
+      if (c.relayable(hub.resolver).isEmpty) {
+        skipped++;
+        continue;
+      }
+      channels.add({
+        'id': c.id,
+        'name': c.node.name,
+        'number': numbers.of(c.node),
+        'group': c.group,
+        'logo': c.node.primary.entry.tvgLogo,
+        'kind': tvKind(c, hub.resolver),
+      });
+    }
+    return {
+      'channels': channels,
+      'numbered': all.any((c) => numbers.of(c.node) != null),
+      'skipped': skipped,
+    };
+  }
+
+  /// In onda e a seguire, solo per i canali sullo schermo (`ids`).
+  Future<Map<String, Object?>> _tvNow(HttpRequest req, _Viewer viewer) async {
+    final index = _library;
+    final ids = (req.uri.queryParameters['ids'] ?? '').split(',').take(50);
+    final keys = {
+      for (final id in ids)
+        if (index[id] case final c? when viewer.sees(c)) id: ?_guideKey(c),
+    };
+    final now = await backend.nowNext(keys.values.toSet(), DateTime.now());
+    return {
+      for (final MapEntry(key: id, value: key) in keys.entries)
+        id: {
+          'now': _programme(now[key]?.now),
+          'next': _programme(now[key]?.next),
+        },
+    };
+  }
+
+  /// Chi amministra scrive il codice mostrato dalla TV; con `user` la TV vede
+  /// solo ciò che vede quell'utente.
+  void _pairTv(Map<String, Object?> body) {
+    final code = (_text(body, 'code') ?? '').replaceAll(RegExp(r'\s'), '');
+    final id = _text(body, 'user');
+    final token = id == null
+        ? tokens.player
+        : (users[id] ?? (throw _notFound)).token;
+    if (!pairing.approve(code, token)) {
+      throw const ApiError(
+        404,
+        'code',
+        'Codice non trovato: controlla quello che la TV mostra adesso',
+      );
+    }
   }
 
   Future<List<Object?>> _guide(HttpRequest req, String id) async {

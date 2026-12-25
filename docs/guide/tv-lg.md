@@ -1,0 +1,92 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+# 📺 Palinsestra su una TV LG (webOS)
+
+[← Tutte le guide](README.md)
+
+L'app per la TV **funziona da sola** con le tue liste (link M3U o Xtream Codes). Se hai il
+[server Palinsestra](installare-server.md) può usare quello. Pensata per webOS 22 e successivi.
+
+> [!WARNING]
+> Prima versione: provata in un browser con canali finti, **mai ancora su una TV vera**.
+
+## 1. Installa l'app
+
+LG permette di installare app proprie con la **modalità sviluppatore**, gratuita.
+
+**Sulla TV**
+1. Crea un account su [webostv.developer.lge.com](https://webostv.developer.lge.com/).
+2. Dal negozio della TV installa **Developer Mode**, aprila ed entra con quell'account.
+3. Attiva **Dev Mode Status**: la TV si riavvia. Riapri l'app e attiva **Key Server**. Annota l'indirizzo IP e la
+   *passphrase* di sei caratteri.
+
+**Sul computer** (serve [Node.js](https://nodejs.org/)), nella cartella di Palinsestra:
+```sh
+npm install -g @webos-tools/cli
+ares-setup-device                          # "add": nome tv, IP della TV, porta 9922, utente prisoner
+ares-novacom --device tv --getkey          # chiede la passphrase
+node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.2.0_all.ipk
+ares-launch --device tv org.palinsestra.tv
+```
+
+> [!IMPORTANT]
+> La modalità sviluppatore **scade dopo 1000 ore** (circa 41 giorni) e la TV toglie l'app. Ogni tanto apri **Developer
+> Mode** e premi **EXTEND**: riparte da capo. Va fatto prima della scadenza.
+
+## 2. Aggiungi una lista
+
+1. Scegli **Dalle mie liste**, poi **Aggiungi dal telefono o dal computer**.
+2. Sul telefono, collegato alla stessa rete, apri l'indirizzo mostrato dalla TV (per esempio `http://192.168.1.50:8755`).
+3. Scrivi il codice di quattro cifre e la lista. La TV la controlla e la aggiunge da sola.
+
+Si può anche scrivere tutto col telecomando. Per aggiungere o togliere liste in seguito: ultimo gruppo dell'elenco,
+**Liste e impostazioni**.
+
+La guida TV arriva dal link indicato nella lista. Liste e guida si ricaricano a ogni avvio e ogni 12 ore.
+
+Le liste, password comprese, restano nella memoria dell'app sulla TV, senza cifratura. Dal telefono alla TV viaggiano in
+chiaro nella rete di casa: usa una rete di cui ti fidi.
+
+## 3. Oppure usa il server
+
+Scegli **Da un server Palinsestra** e scrivi il suo indirizzo (basta `192.168.1.10`). La TV mostra un codice di sei cifre
+da scrivere nella pagina del server, in **Collega una TV**. In *Chi la usa* puoi scegliere un utente: la TV vedrà solo i
+suoi gruppi. Per cambiare indirizzo premi **OK** mentre si collega.
+
+Con il server si può provare anche senza installare l'app: nel browser della TV apri `http://192.168.1.10:8750/tv`.
+
+| | App da sola | Con il server |
+|---|---|---|
+| Liste M3U e Xtream Codes, guida, numeri | ✅ | ✅ |
+| Flussi che chiedono intestazioni proprie | ✅ | ✅ |
+| Se una copia del canale cade, passa a un'altra | no | ✅ |
+| Un solo collegamento per più schermi | no | ✅ |
+| Canali WorldLiveTV (`plugin://`) | no | ✅ |
+
+La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno dal server o dal computer.
+
+## 🎮 Telecomando
+
+| Tasto | Mentre guardi | Nell'elenco |
+|---|---|---|
+| ↑ ↓ | canale dopo / prima | scorre |
+| CH+ CH− (se la TV li passa) | canale dopo / prima | pagina su / giù |
+| numeri | vai al canale | vai al canale |
+| OK | apre l'elenco | guarda |
+| ← | apre l'elenco (nei film: 30 secondi indietro) | gruppi |
+| → | che cosa c'è in onda (nei film: 30 secondi avanti) | canali |
+| Indietro | ferma e torna all'elenco | torna al video, oppure esce |
+
+**CH+ e CH−**: LG [dichiara](https://forum.webostv.developer.lge.com/t/cannot-press-channel-up-down-to-trigger-an-event/18008)
+che la TV non li passa alle app. Palinsestra li ascolta comunque, ma conta sulle frecce. Funzionano anche il puntatore e
+la rotella del telecomando.
+
+I numeri sono quelli della playlist (`tvg-chno`) o, se non ne ha nessuno, la posizione nell'elenco. Quelli scelti a mano
+nell'app sul computer non arrivano alla TV.
+
+## Che cosa non si vede
+
+- Canali protetti da DRM, DASH, `udp`, `rtp` e `rtsp`: non compaiono.
+- Film e serie Xtream Codes, registrazioni, preferiti, replay: non ancora.
+- Un canale resta nero o muto? La TV non conosce quel formato (per esempio l'audio DTS). Non c'è ricodifica.
+- Liste enormi: l'app da sola si ferma a 100.000 canali per lista.

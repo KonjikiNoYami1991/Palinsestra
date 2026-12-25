@@ -18,3 +18,6 @@ android	media_kit/android/v1.1.7/default-x86.jar	94c13cb6188b774710e5e487afff6e5
 windows	webview2/WebView2.h	730fa7bf0c90f0f3caebff4a2fd3827afa894c67bbc8fe06ffff0037183c9198	https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4443.33/microsoft.web.webview2.1.0.4443.33.nupkg
 windows	webview2/WebView2Loader.dll	dd047a017443d2464760e48a135908e95a87d4b2a08e12e2b60ce54d94596044	https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4443.33/microsoft.web.webview2.1.0.4443.33.nupkg
 windows	webview2/LICENSE.txt	0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55	https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4443.33/microsoft.web.webview2.1.0.4443.33.nupkg
+all	mpegts/mpegts.js	bda31748736a69cb610c2edf4623e633f1f4f47b5bda83668c8d287e51b0c3a8	https://registry.npmjs.org/mpegts.js/-/mpegts.js-1.8.2.tgz
+all	mpegts/mpegts.js.LICENSE.txt	dc4d5273f129801a2575dcb2649d5ad2ca06be1334c9be2a8f7929118e0e8668	https://registry.npmjs.org/mpegts.js/-/mpegts.js-1.8.2.tgz
+all	mpegts/LICENSE	58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd	https://registry.npmjs.org/mpegts.js/-/mpegts.js-1.8.2.tgz

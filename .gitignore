@@ -31,3 +31,4 @@ cache/
 # Programma della VPN compilato (vpn/)
 /vpn/palinsestra-vpn
 /vpn/palinsestra-vpn.exe
+tv/webos/build/
