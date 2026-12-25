@@ -5,6 +5,8 @@
 Compila e installa l'app Palinsestra su Windows 10/11, solo per il tuo utente.
 
 .DESCRIPTION
+Fa tutto da solo, senza chiedere conferme: dice che cosa manca, lo installa (accettando le licenze
+di quei programmi) e prosegue. Restano solo le richieste di permesso di Windows.
 Guida passo per passo, anche senza script: docs\guide\installare-app.md
 
 Dalla cartella del repository:
@@ -15,7 +17,7 @@ Scarica la versione nuova di Palinsestra e la installa.
 .PARAMETER Prova
 Mostra che cosa farebbe, senza fare nulla.
 .PARAMETER Si
-Non chiede conferme (tranne quelle di Windows) e accetta le licenze dei programmi che installa.
+Con -Disinstalla, toglie l'app senza chiedere conferma. Altrove non serve.
 .PARAMETER Disinstalla
 Toglie l'app. Playlist e preferenze restano.
 #>
@@ -40,10 +42,6 @@ $Data = Join-Path $env:APPDATA 'Palinsestra'
 
 function Say($Text) { Write-Host "`n$Text" -ForegroundColor Cyan }
 function Stop-Here($Text) { Write-Host "`nX $Text" -ForegroundColor Red; exit 1 }
-function Confirm-Step($Question) {
-    if ($Si -or $Prova) { return $true }
-    return (Read-Host "$Question [s/N]") -match '^(s|si|sì|y|yes)$'
-}
 # Mostra il comando, poi lo esegue (con -Prova si ferma alla prima parte).
 function Invoke-Step($Text, [scriptblock]$Action) {
     Write-Host "  > $Text"
@@ -71,21 +69,20 @@ function Install-Package($Id, [string[]]$Extra = @()) {
     }
 }
 # Esegue un programma come amministratore: Windows chiede il permesso.
-# Dice se è partito; se il permesso è negato torna $false.
+# Torna il codice d'uscita; $null se il permesso è negato.
 function Invoke-Elevated($File, [string]$Arguments) {
     Write-Host "  > (amministratore) $File $Arguments"
-    if ($Prova) { return $true }
+    if ($Prova) { return 0 }
     try {
-        Start-Process -FilePath $File -ArgumentList $Arguments -Verb RunAs -Wait -WorkingDirectory $env:SystemRoot
-        return $true
+        $Process = Start-Process -FilePath $File -ArgumentList $Arguments -Verb RunAs -Wait -PassThru -WorkingDirectory $env:SystemRoot
+        return [int]$Process.ExitCode
     }
-    catch { return $false }
+    catch { return $null }
 }
 # Serve anche a Flutter, non solo per aggiornare.
 function Install-Git {
     if (Get-Command git -ErrorAction SilentlyContinue) { Write-Host '  OK Git'; return }
     Write-Host '  Manca Git. Lo installo con winget: Windows ti chiederà il permesso.'
-    if (-not (Confirm-Step '  Procedo?')) { Stop-Here "Senza Git l'app non si compila." }
     Install-Package 'Git.Git'
     if (-not $Prova -and -not (Get-Command git -ErrorAction SilentlyContinue)) {
         Stop-Here 'Git non risulta installato: qui sopra c''è il motivo. Se dice che è andato bene, riapri il terminale e rilancia.'
@@ -104,7 +101,10 @@ if (-not $Prova -and (Get-Process -Name palinsestra -ErrorAction SilentlyContinu
 if ($Disinstalla) {
     Say "Tolgo l'app"
     Write-Host "  $Dest`n  $Shortcut`n  $Tools (gli strumenti per compilare)"
-    if (-not (Confirm-Step 'Procedo?')) { Write-Host 'Non ho cambiato nulla.'; exit 0 }
+    # L'unica conferma di tutto lo script: qui si cancella.
+    if (-not ($Si -or $Prova) -and (Read-Host 'Procedo? [s/N]') -notmatch '^(s|si|sì|y|yes)$') {
+        Write-Host 'Non ho cambiato nulla.'; exit 0
+    }
     foreach ($Path in $Dest, $Shortcut, $Tools) {
         if (Test-Path $Path) { Invoke-Step "Rimuovo $Path" { Remove-Item -Recurse -Force $Path } }
     }
@@ -136,14 +136,12 @@ if ($Aggiorna) {
     else {
         Write-Host "  Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:`n    $Source"
         Write-Host '  Il repository è privato: la prima volta si apre il browser per entrare in GitHub.'
-        if (-not (Confirm-Step '  Procedo?')) { Write-Host 'Non ho cambiato nulla.'; exit 0 }
         Invoke-Tool 'git' @('clone', 'https://github.com/KonjikiNoYami1991/Palinsestra.git', $Source)
         Write-Host "  La cartella dello ZIP resta dov'è. D'ora in poi usa $Source"
     }
     if ($Prova) { Say 'Era solo una prova: non ho cambiato nulla.'; exit 0 }
     # Riparte lo script appena scaricato.
     $Again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Source 'install\app.ps1'))
-    if ($Si) { $Again += '-Si' }
     & (Get-Process -Id $PID).Path @Again
     exit $LASTEXITCODE
 }
@@ -152,37 +150,65 @@ if ($Aggiorna) {
 Say '1/4 - Programmi necessari'
 Install-Git
 
-$VsWhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+# Gli stessi requisiti che controlla Flutter (visual_studio.dart): il carico di lavoro C++, non solo
+# i singoli componenti, e il Windows SDK. In più ATL, che serve al portachiavi dell'app.
+$VsDir = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
+$VsWhere = Join-Path $VsDir 'vswhere.exe'
 $Needed = 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
 'Microsoft.VisualStudio.Component.VC.CMake.Project',
 'Microsoft.VisualStudio.Component.VC.ATL'
-function Find-Vs([string[]]$Filter) {
-    if (Test-Path $VsWhere) { & $VsWhere -latest -products * @Filter -property installationPath }
+# In Visual Studio il carico si chiama in un modo, nei soli Build Tools in un altro.
+$Workloads = 'Microsoft.VisualStudio.Workload.NativeDesktop', 'Microsoft.VisualStudio.Workload.VCTools'
+function Find-Vs($Property, [string[]]$Filter = @()) {
+    if (Test-Path $VsWhere) { & $VsWhere -latest -products * -version 16 @Filter -property $Property }
 }
-$VsPath = Find-Vs (@('-requires') + $Needed)
-if ($VsPath) { Write-Host "  OK Strumenti C++: $VsPath" }
+function Find-VsReady($Property) {
+    foreach ($Workload in $Workloads) {
+        $Found = Find-Vs $Property (@('-requires', $Workload) + $Needed)
+        if ($Found) { return $Found }
+    }
+}
+function Test-WindowsSdk {
+    $Key = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Microsoft SDKs\Windows\v10.0'
+    $Folder = (Get-ItemProperty $Key -ErrorAction SilentlyContinue).InstallationFolder
+    return [bool]($Folder -and (Test-Path (Join-Path $Folder 'Include\10.*')))
+}
+$VsPath = Find-VsReady 'installationPath'
+if ($VsPath -and (Test-WindowsSdk)) { Write-Host "  OK Strumenti C++: $VsPath" }
 else {
-    Write-Host '  Mancano gli strumenti C++ di Microsoft (compilatore, CMake e componente ATL).'
-    Write-Host '  Li installo: sono diversi GB e Windows ti chiederà il permesso.'
-    if (-not (Confirm-Step '  Procedo?')) { Stop-Here "Senza questi strumenti l'app non si compila." }
-    $Parts = '--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --add ' + ($Needed -join ' --add ')
-    $Existing = Find-Vs @()
+    Write-Host '  Mancano gli strumenti C++ di Microsoft (compilatore, CMake, ATL e Windows SDK).'
+    Write-Host '  Li installo: sono diversi GB e Windows ti chiederà il permesso. Può volerci parecchio.'
+    $Existing = if ($VsPath) { $VsPath } else { Find-Vs 'installationPath' }
+    $Code = 0
     if ($Existing) {
         # Visual Studio c'è ma incompleto: winget non aggiunge componenti, il suo programma d'installazione sì.
-        $Setup = Join-Path (Split-Path -Parent $VsWhere) 'setup.exe'
-        $Parts = '--add ' + ($Needed -join ' --add ')
-        if (-not (Invoke-Elevated $Setup "modify --installPath `"$Existing`" $Parts --passive --norestart")) {
-            Stop-Here 'Serve il permesso di amministratore per aggiungere i componenti.'
-        }
+        $Product = if ($VsPath) { Find-VsReady 'productId' } else { Find-Vs 'productId' }
+        $Workload = if ($Product -eq 'Microsoft.VisualStudio.Product.BuildTools') { $Workloads[1] } else { $Workloads[0] }
+        # Il Windows SDK arriva con i componenti consigliati del carico di lavoro.
+        $Parts = "--add $Workload --includeRecommended --add " + ($Needed -join ' --add ')
+        $Code = Invoke-Elevated (Join-Path $VsDir 'setup.exe') "modify --installPath `"$Existing`" $Parts --passive --norestart"
+        if ($null -eq $Code) { Stop-Here 'Serve il permesso di amministratore per aggiungere i componenti. Rilancia e rispondi Sì a Windows.' }
     }
-    else { Install-Package 'Microsoft.VisualStudio.BuildTools' @('--override', "--passive --wait --norestart $Parts") }
+    else {
+        $Parts = "--add $($Workloads[1]) --includeRecommended --add " + ($Needed -join ' --add ')
+        Install-Package 'Microsoft.VisualStudio.BuildTools' @('--override', "--passive --wait --norestart $Parts")
+    }
     if (-not $Prova) {
-        $VsPath = Find-Vs (@('-requires') + $Needed)
-        if (-not $VsPath) {
-            Stop-Here ('Gli strumenti C++ non risultano completi. Apri "Visual Studio Installer", scegli Modifica, ' +
-                'spunta "Sviluppo di applicazioni desktop con C++" e, a destra, "C++ ATL"; poi rilancia lo script.')
+        $VsPath = Find-VsReady 'installationPath'
+        if ($Code -in 1641, 3010) { Stop-Here 'Componenti installati, ma Windows va riavviato. Riavvia il PC e rilancia lo stesso comando.' }
+        if (-not $VsPath -or -not (Test-WindowsSdk)) {
+            if ($Code -in 1001, 1003, 1618, 8006) {
+                Stop-Here "Visual Studio, o un'altra installazione, è in uso (codice $Code). Chiudi tutto e rilancia lo stesso comando."
+            }
+            Stop-Here ("Gli strumenti C++ non risultano completi (codice $Code). Apri ""Visual Studio Installer"", scegli Modifica, " +
+                'spunta "Sviluppo di applicazioni desktop con C++" e, a destra, "C++ ATL" e "Windows SDK"; poi rilancia lo script.')
         }
+        Write-Host "  OK Strumenti C++: $VsPath"
     }
+}
+# Con un riavvio in sospeso Flutter scarta Visual Studio, dicendo solo che non lo trova.
+if (-not $Prova -and (Find-VsReady 'isRebootRequired') -in '1', 'true') {
+    Stop-Here 'Visual Studio aspetta un riavvio di Windows. Riavvia il PC e rilancia lo stesso comando.'
 }
 
 # Flutter collega i suoi componenti con link simbolici: Windows li permette solo così.
@@ -194,14 +220,12 @@ if (Test-DevMode) { Write-Host '  OK Modalità sviluppatore attiva' }
 else {
     Write-Host '  Serve la "Modalità sviluppatore" di Windows, che permette i collegamenti usati da Flutter.'
     Write-Host '  La attivo io (Windows ti chiederà il permesso); dopo l''installazione puoi spegnerla.'
-    if (Confirm-Step '  Procedo?') {
-        [void](Invoke-Elevated (Join-Path $env:SystemRoot 'System32\reg.exe') ('add "' + $DevKey.Replace('HKLM:', 'HKLM') +
-                '" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1'))
-    }
+    [void](Invoke-Elevated (Join-Path $env:SystemRoot 'System32\reg.exe') ('add "' + $DevKey.Replace('HKLM:', 'HKLM') +
+            '" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1'))
     if (-not $Prova -and -not (Test-DevMode)) {
-        Write-Host '  Non è attiva. Apro la pagina delle Impostazioni: attivala lì e torna qui.'
+        Write-Host '  Non è attiva. Apro la pagina delle Impostazioni: attivala lì, io aspetto (5 minuti al massimo).'
         Start-Process 'ms-settings:developers'
-        Read-Host '  Premi Invio quando è attiva' | Out-Null
+        for ($Try = 0; $Try -lt 150 -and -not (Test-DevMode); $Try++) { Start-Sleep -Seconds 2 }
         if (-not (Test-DevMode)) { Stop-Here 'La Modalità sviluppatore non risulta attiva.' }
     }
 }
@@ -218,7 +242,6 @@ if ($Installed -and ((& $Installed.Source --version 2>$null) -match "^Flutter $(
 elseif (Test-Path $Flutter) { Write-Host "  OK Già scaricato in $Tools" }
 else {
     Write-Host "  Lo scarico in ${Tools}: più di 1 GB, usato solo per compilare."
-    if (-not (Confirm-Step 'Procedo?')) { Stop-Here "Senza Flutter l'app non si compila." }
     # In una cartella provvisoria: un download interrotto non lascia un Flutter a metà.
     $Temp = Join-Path $Tools 'tmp'
     $Zip = Join-Path $Temp 'flutter.zip'
@@ -247,7 +270,8 @@ $Dart = Join-Path (Split-Path -Parent $Flutter) 'dart.bat'
 $GoDir = Join-Path $Tools "go-$GoVersion"
 $Go = Join-Path $GoDir 'bin\go.exe'
 if (Test-Path $Go) { Write-Host "  OK Go già scaricato in $Tools" }
-elseif (Confirm-Step '  Per la VPN integrata serve Go (circa 80 MB, usato solo per compilare). Lo scarico?') {
+else {
+    Write-Host '  Per la VPN integrata serve Go (circa 80 MB, usato solo per compilare).'
     $Temp = Join-Path $Tools 'tmp'
     $Zip = Join-Path $Temp 'go.zip'
     $Name = "v0.0.1-go$GoVersion.windows-amd64"
@@ -334,8 +358,8 @@ function Find-Python {
     }
 }
 $Python = Find-Python
-if (-not $Python -and (Get-Command winget -ErrorAction SilentlyContinue) -and
-    (Confirm-Step '  Per i canali WorldLiveTV serve Python 3 (facoltativo). Lo installo con winget?')) {
+if (-not $Python -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Write-Host '  Per i canali WorldLiveTV serve Python 3: lo installo con winget, solo per il tuo utente.'
     Install-Package 'Python.Python.3.13' @('--scope', 'user')
     $Fresh = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'
     $Python = if (Test-Path $Fresh) { $Fresh } else { Find-Python }
