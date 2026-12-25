@@ -87,20 +87,16 @@ macOS 12 o successivo, processore Apple o Intel.
 
 ### Con lo script
 
-1. Installa **Xcode** dall'App Store (gratuito, molto grande), aprilo una volta e accetta la licenza. Poi, nel
-   Terminale:
-
-   ```sh
-   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-   sudo xcodebuild -runFirstLaunch
-   ```
-
-2. Installa **CocoaPods**. Con [Homebrew](https://brew.sh/it/): `brew install cocoapods`
-3. Dalla cartella `Palinsestra`:
+1. Installa **Xcode** dall'App Store: è gratuito ma molto grande, ed è l'unica cosa che lo script non può fare da solo.
+2. Dalla cartella `Palinsestra`:
 
    ```sh
    install/app.sh
    ```
+
+3. Se manca altro, lo script lo sistema e prosegue: licenza e componenti di Xcode, [Homebrew](https://brew.sh/it/),
+   CocoaPods, Flutter. Chiede conferma prima di ogni passo e, quando serve, la password del Mac: mentre la scrivi non si
+   vede nulla, è normale.
 
 4. Trovi **Palinsestra** nella cartella Applicazioni **della tua cartella Inizio** (`~/Applications`), non in
    quella generale: così non serve la password.
@@ -108,12 +104,20 @@ macOS 12 o successivo, processore Apple o Intel.
 <details>
 <summary><b>A mano, senza script</b></summary>
 
-Dopo i passi 1 e 2 qui sopra:
+1. Installa Xcode dall'App Store, poi nel Terminale completa Xcode e aggiungi CocoaPods, con
+   [Homebrew](https://brew.sh/it/):
 
-1. Scarica Flutter 3.50.3: [processori Apple](https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.3-stable.zip)
+   ```sh
+   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+   sudo xcodebuild -license accept      # accetti la licenza di Xcode
+   sudo xcodebuild -runFirstLaunch
+   brew install cocoapods
+   ```
+
+2. Scarica Flutter 3.50.3: [processori Apple](https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.3-stable.zip)
    oppure [Intel](https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_3.50.3-stable.zip).
    Estrailo nella tua cartella Inizio, così da avere `~/flutter`.
-2. Dalla cartella `Palinsestra`:
+3. Dalla cartella `Palinsestra`:
 
    ```sh
    export PATH="$HOME/flutter/bin:$PATH"
@@ -230,12 +234,16 @@ WorldLiveTV passano solo dal [server](worldlivetv.md#con-il-server).
 
 Chiudi Palinsestra, poi dalla sua cartella:
 
-```sh
-git pull
-```
+| Sistema | Comando |
+|---|---|
+| macOS, Linux | `install/app.sh --aggiorna` |
+| Windows | `git pull`, poi di nuovo lo script |
 
-e rilancia lo stesso script (o gli stessi comandi di compilazione). Gli strumenti già scaricati si riusano;
-playlist, preferiti e impostazioni restano.
+Gli strumenti già scaricati si riusano; playlist, preferiti e impostazioni restano. A mano: `git pull`, poi di nuovo i
+comandi di compilazione.
+
+**Se avevi scaricato lo ZIP**, la prima volta `--aggiorna` crea una copia che si può aggiornare, in `~/Palinsestra`, e apre
+il browser per farti entrare in GitHub. Da lì in poi usa quella: la cartella dello ZIP si può cancellare.
 
 ## 🗑️ Disinstallare
 

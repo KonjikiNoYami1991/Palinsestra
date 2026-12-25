@@ -5,9 +5,10 @@
 # Compila e installa l'app Palinsestra su Linux o macOS, solo per il tuo utente.
 # Guida passo per passo, anche senza script: docs/guide/installare-app.md
 #
-#   install/app.sh                 installa, oppure aggiorna dopo `git pull`
+#   install/app.sh                 installa; se manca qualcosa lo sistema, chiedendo prima
+#   install/app.sh --aggiorna      scarica la versione nuova di Palinsestra e la installa
 #   install/app.sh --prova         mostra che cosa farebbe, senza fare nulla
-#   install/app.sh --si            non chiede conferme
+#   install/app.sh --si            non chiede conferme (su Mac accetta anche la licenza di Xcode)
 #   install/app.sh --disinstalla   toglie l'app; playlist e preferenze restano
 #
 # Compatibile con la bash 3.2 di macOS.
@@ -21,13 +22,14 @@ ARCH="$(uname -m)"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 TOOLS="${PALINSESTRA_TOOLS_DIR:-$HOME/.cache/palinsestra-build}"
 
-YES=0 DRY=0 REMOVE=0
+YES=0 DRY=0 REMOVE=0 UPDATE=0
 for arg in "$@"; do
   case "$arg" in
     --si|-y) YES=1 ;;
     --prova) DRY=1 ;;
     --disinstalla) REMOVE=1 ;;
-    -h|--aiuto|--help) sed -n '5,13p' "$0" | cut -c3-; exit 0 ;;
+    --aggiorna) UPDATE=1 ;;
+    -h|--aiuto|--help) sed -n '5,14p' "$0" | cut -c3-; exit 0 ;;
     *) echo "Opzione sconosciuta: $arg (vedi --aiuto)" >&2; exit 64 ;;
   esac
 done
@@ -98,6 +100,67 @@ fi
 [ -f "$ROOT/app/pubspec.yaml" ] || die "Lo script va lanciato dalla copia completa del repository."
 check_dest
 
+# ------------------------------------------------------- Homebrew (solo Mac)
+# Un Homebrew già installato può non essere nel PATH del terminale.
+use_brew() {
+  local b
+  for b in "$(command -v brew || true)" /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    if [ -x "$b" ]; then eval "$("$b" shellenv)"; return 0; fi
+  done
+  return 1
+}
+# need_brew COSA: Homebrew c'è, oppure lo installa col programma ufficiale.
+need_brew() {
+  if use_brew; then return 0; fi
+  echo "  Per $1 serve Homebrew, il gestore di programmi più usato su Mac (https://brew.sh/it/)."
+  echo "  Lo installo col suo programma ufficiale: ti chiede la password e un Invio di conferma."
+  ask "  Procedo?" || die "Senza Homebrew installa a mano ciò che manca ($1), poi rilancia lo script."
+  local installer="${TMPDIR:-/tmp}/palinsestra-homebrew.sh"
+  run curl -fsSL -o "$installer" https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
+  run /bin/bash "$installer"
+  run rm -f "$installer"
+  [ "$DRY" = 1 ] || use_brew || die "Homebrew non risulta installato: qui sopra c'è il motivo."
+}
+
+# ----------------------------------------------------------- aggiornamento
+if [ "$UPDATE" = 1 ]; then
+  say "Scarico la versione nuova"
+  src="$ROOT"
+  if [ ! -e "$ROOT/.git" ]; then
+    # Copia scaricata come ZIP: si passa una volta per tutte a una copia che si aggiorna da sola.
+    src="${PALINSESTRA_SOURCE_DIR:-$HOME/Palinsestra}"
+    if [ -e "$src" ] && { [ ! -e "$src/.git" ] || [ ! -f "$src/install/app.sh" ]; }; then
+      die "$src esiste già e non è una copia aggiornabile di Palinsestra: non la tocco. Spostala, o scegli un'altra cartella con PALINSESTRA_SOURCE_DIR."
+    fi
+  fi
+  if [ -e "$src/.git" ]; then
+    run git -C "$src" pull --ff-only ||
+      die "Aggiornamento non riuscito: qui sopra c'è il motivo. Se hai modificato dei file, mettili da parte e riprova."
+  else
+    echo "  Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:"
+    echo "    $src"
+    echo "  Il repository è privato: la prima volta si apre il browser per entrare in GitHub."
+    ask "  Procedo?" || { echo "Non ho cambiato nulla."; exit 0; }
+    if ! command -v gh >/dev/null 2>&1; then
+      [ "$PLATFORM" = macos ] ||
+        die "Serve il programma ufficiale di GitHub (gh): installalo dai pacchetti del tuo sistema, poi rilancia."
+      need_brew "entrare in GitHub"
+      command -v gh >/dev/null 2>&1 || run brew install gh
+    fi
+    if [ "$DRY" = 1 ] || ! gh auth status --hostname github.com >/dev/null 2>&1; then
+      run gh auth login --hostname github.com --git-protocol https --web
+    fi
+    run gh auth setup-git --hostname github.com
+    run gh repo clone KonjikiNoYami1991/Palinsestra "$src" ||
+      die "Non riesco a scaricare Palinsestra: controlla che il tuo account GitHub possa vedere il repository."
+    echo "  La cartella dello ZIP resta dov'è. D'ora in poi usa $src"
+  fi
+  [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla."; exit 0; }
+  # Riparte lo script appena scaricato.
+  if [ "$YES" = 1 ]; then exec bash "$src/install/app.sh" --si; fi
+  exec bash "$src/install/app.sh"
+fi
+
 # ------------------------------------------------------ programmi necessari
 say "1/4 · Programmi necessari"
 if [ "$PLATFORM" = linux ]; then
@@ -134,18 +197,60 @@ if [ "$PLATFORM" = linux ]; then
     echo "  ✓ Ci sono già tutti"
   fi
 else
-  xcodebuild -version >/dev/null 2>&1 ||
-    die "Serve Xcode (gratis, dall'App Store). Dopo averlo installato aprilo una volta, poi: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
-  # Senza il primo avvio mancano dei componenti e la compilazione si ferma più avanti, con un errore oscuro.
-  # 0 = tutto a posto; 64 = opzione sconosciuta a un Xcode vecchio, quindi non si può dire.
-  first_launch=0
-  xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1 || first_launch=$?
-  case "$first_launch" in
-    0 | 64) ;;
-    *) die "Xcode deve ancora completare il primo avvio. Lancia questo comando, poi di nuovo lo script: sudo xcodebuild -runFirstLaunch" ;;
-  esac
-  command -v pod >/dev/null 2>&1 ||
-    die "Serve CocoaPods. Con Homebrew: brew install cocoapods"
+  # Il percorso attivo può indicare i soli strumenti da riga di comando, anche se Xcode c'è.
+  dev="$(xcode-select -p 2>/dev/null || true)"
+  if [ ! -x "$dev/usr/bin/xcodebuild" ]; then
+    dev=""
+    for x in /Applications/Xcode.app /Applications/Xcode*.app "$HOME"/Applications/Xcode*.app; do
+      if [ -x "$x/Contents/Developer/usr/bin/xcodebuild" ]; then dev="$x/Contents/Developer"; break; fi
+    done
+    if [ -z "$dev" ]; then
+      echo "  Manca Xcode, il programma di Apple per compilare: è gratuito ma molto grande."
+      echo "  Si scarica solo dall'App Store, col tuo account Apple."
+      ask "  Ti apro la pagina giusta?" && run open "macappstore://apps.apple.com/app/id497799835"
+      [ "$DRY" = 1 ] || die "Quando Xcode è installato, rilancia lo script: al resto penso io."
+      dev=/Applications/Xcode.app/Contents/Developer
+    fi
+    # Vale solo per questo script: la scelta del sistema non cambia.
+    export DEVELOPER_DIR="$dev"
+    echo "  Uso Xcode in ${dev%/Contents/Developer}"
+  fi
+  # Licenza e primo avvio: senza, la compilazione si ferma più avanti con un errore oscuro.
+  # 64 = opzione sconosciuta a un Xcode vecchio, quindi non si può dire.
+  xcode_todo() {
+    local code=0
+    "$dev/usr/bin/xcodebuild" "$@" </dev/null >/dev/null 2>&1 || code=$?
+    [ "$code" != 0 ] && [ "$code" != 64 ]
+  }
+  license=0 first_launch=0
+  if xcode_todo -license check; then license=1; fi
+  if xcode_todo -checkFirstLaunchStatus; then first_launch=1; fi
+  if [ "$license$first_launch" != 00 ]; then
+    echo "  Xcode va completato. Con la tua password di amministratore:"
+    [ "$license" = 0 ] || echo "    • accetto a nome tuo la licenza di Xcode (https://www.apple.com/legal/sla/)"
+    [ "$first_launch" = 0 ] || echo "    • installo i componenti del primo avvio"
+    echo "  Mentre scrivi la password non si vede nulla: è normale."
+    ask "  Procedo?" || die "Senza questi passaggi l'app non si compila."
+    if [ "$license" = 1 ]; then
+      run sudo "$dev/usr/bin/xcodebuild" -license accept || die "Licenza non accettata: qui sopra c'è il motivo."
+    fi
+    if [ "$first_launch" = 1 ]; then
+      run sudo "$dev/usr/bin/xcodebuild" -runFirstLaunch || die "Componenti di Xcode non installati: qui sopra c'è il motivo."
+      if [ "$DRY" = 0 ] && xcode_todo -checkFirstLaunchStatus; then
+        echo "  ! Xcode dice ancora di non essere a posto: provo lo stesso. Se si ferma, aprilo una volta e rilancia."
+      fi
+    fi
+  fi
+  use_brew || true
+  if ! command -v pod >/dev/null 2>&1; then
+    need_brew "CocoaPods"
+    if ! command -v pod >/dev/null 2>&1; then
+      echo "  Manca CocoaPods, che collega il lettore video all'app."
+      ask "  Lo installo con Homebrew?" || die "Senza CocoaPods l'app non si compila."
+      run brew install cocoapods
+      [ "$DRY" = 1 ] || command -v pod >/dev/null 2>&1 || die "CocoaPods non risulta installato: qui sopra c'è il motivo."
+    fi
+  fi
   echo "  ✓ Xcode e CocoaPods ci sono"
 fi
 
@@ -313,5 +418,5 @@ if [ "$PLATFORM" = linux ]; then
 else
   echo "  La trovi in Applicazioni, dentro la tua cartella Inizio: $DEST"
 fi
-echo "  Per aggiornarla: git pull, poi di nuovo questo script."
+echo "  Per aggiornarla: install/app.sh --aggiorna"
 echo "  Primi passi: docs/guide/primi-passi.md"

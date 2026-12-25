@@ -34,8 +34,8 @@ Attiva la **Modalità sviluppatore**: Win+R, `ms-settings:developers`, sposta l'
 
 ### Mac: errore su `CoreSimulator` o «xcodebuild failed to load a required plug-in»
 
-Xcode non ha completato il primo avvio, per esempio dopo un aggiornamento. Lancia `sudo xcodebuild -runFirstLaunch`, poi di
-nuovo lo script.
+Xcode non ha completato il primo avvio, per esempio dopo un aggiornamento. Lo script attuale se ne accorge e lo sistema da
+solo; a mano: `sudo xcodebuild -runFirstLaunch`.
 
 ### «Il file scaricato non è quello atteso»
 
