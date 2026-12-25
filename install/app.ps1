@@ -124,6 +124,8 @@ function Install-Git {
 # si scrive a che punto si è, e PALINSESTRA_UPDATE_PID: si compila con l'app aperta e la si
 # sostituisce quando si chiude. Se nella cartella c'è il file "restart", poi si riapre.
 $State = $env:PALINSESTRA_UPDATE_DIR
+# L'app legge i messaggi da un file: in UTF-8, non con la codifica della console.
+if ($State) { try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { Write-Verbose "$_" } }
 function Set-State($Name) {
     if ($State) { [IO.File]::WriteAllText((Join-Path $State 'state'), $Name) }
 }

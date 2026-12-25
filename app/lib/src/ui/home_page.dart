@@ -837,7 +837,15 @@ class _HomePageState extends State<HomePage> {
               if (_fullscreen || _mini) {
                 body = pane;
               } else if (lib.isEmpty) {
-                return _EmptyState(library: lib, vpn: widget.tools?.vpn);
+                return Column(
+                  children: [
+                    if (widget.tools?.updater case final updater?)
+                      UpdateNotice(updater: updater),
+                    Expanded(
+                      child: _EmptyState(library: lib, vpn: widget.tools?.vpn),
+                    ),
+                  ],
+                );
               } else {
                 body = _mainLayout(pane);
               }
