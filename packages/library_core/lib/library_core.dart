@@ -25,6 +25,7 @@ export 'src/import_selection.dart';
 export 'src/model.dart';
 export 'src/loader.dart';
 export 'src/normalize.dart';
+export 'src/numbers.dart';
 export 'src/profiles.dart';
 export 'src/raw.dart';
 export 'src/redact.dart';

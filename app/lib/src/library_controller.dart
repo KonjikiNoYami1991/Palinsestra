@@ -373,7 +373,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// Numero di un canale: quello dato dall'utente, altrimenti il `tvg-chno`.
-  num? numberOf(ChannelNode c) => _numbers[c.key.value] ?? channelNumber(c);
+  num? numberOf(ChannelNode c) => ChannelNumbers(_numbers).of(c);
 
   /// Dà [n] a [c] (`null` = torna al numero della playlist). Un numero sta su
   /// un canale solo: chi l'aveva ricevuto dall'utente lo perde.
@@ -396,28 +396,16 @@ class LibraryController extends ChangeNotifier {
     });
   }
 
-  /// Canale con il numero [n] digitato da tastiera o telecomando: prima i
-  /// numeri dati dall'utente, poi il `tvg-chno` (nella vista, poi in tutta la
-  /// libreria), altrimenti la posizione n-esima nella vista attuale (da 1).
-  /// `null` se non c'è.
+  /// Canale con il numero [n] digitato da tastiera o telecomando, con la
+  /// regola di [ChannelNumbers]. `null` se non c'è.
   ChannelNode? channelByNumber(int n) {
     final lib = _library;
-    if (lib == null || n <= 0) return null;
-    final visible = visibleChannels;
-    for (final own in [true, false]) {
-      if (own && !_numbers.containsValue(n)) continue;
-      for (final list in [visible, _shown(lib.root.allChannels)]) {
-        for (final c in list) {
-          final mine = _numbers[c.key.value];
-          if (own ? mine == n : mine == null && channelNumber(c) == n) return c;
-        }
-      }
-    }
-    // Nessun numero nella playlist: vale la posizione nell'elenco.
-    final anyNumbered = lib.root.allChannels.any(
-      (c) => channelNumber(c) != null,
+    if (lib == null) return null;
+    return ChannelNumbers(_numbers).find(
+      n,
+      visible: visibleChannels,
+      all: _shown(lib.root.allChannels),
     );
-    return !anyNumbered && n <= visible.length ? visible[n - 1] : null;
   }
 
   /// Ordinamento della vista: di base quello della playlist. Gli altri

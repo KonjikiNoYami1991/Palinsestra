@@ -35,6 +35,14 @@ Scegli il tipo di lista e l'app ti chiede solo quello che serve:
 Togli la spunta ai gruppi che non vuoi; con la freccia apri un gruppo e scegli i singoli canali. Poi premi
 **Importa**.
 
+Con una lista enorme fai prima così:
+
+- **Cerca** un gruppo (per esempio `italia sport`) e premi **Solo questi**: tutto il resto resta fuori. Con
+  **Aggiungi questi** e **Togli questi** cambi solo i gruppi trovati, e poi puoi cercarne altri.
+- **Un intervallo**: spunta il primo gruppo, poi **Maiusc+clic** sull'ultimo. Senza tastiera, dal menù a destra del gruppo.
+- **Un ramo intero**: dal menù a destra del gruppo, **Solo questo gruppo**.
+- **Tutti**, **Nessuno** e **Inverti** valgono per tutta la lista, o per ciò che hai cercato.
+
 In basso decidi che cosa fare dei **gruppi nuovi** che compariranno in futuro: importarli o ignorarli. Puoi
 cambiare idea quando vuoi, e il file originale non viene mai modificato.
 
@@ -45,9 +53,12 @@ cambiare idea quando vuoi, e il file originale non viene mai modificato.
 Tre colonne: **gruppi**, **canali**, **video**. Un clic su un canale e parte.
 
 - ⭐ La stella mette il canale nei **preferiti**.
-- Un **numero** accanto al canale (per esempio `2`) indica quante varianti esistono, come SD e HD. Se una smette di
+- Un **numero con la freccia** accanto al canale (per esempio `2 ⌄`) indica quante varianti esistono, come SD e HD:
+  cliccalo per vederle e sceglierne una. Se una smette di
   funzionare, l'app passa all'altra: sempre lo **stesso canale**, mai uno diverso.
 - In basso vedi il programma in onda e quello dopo. La barra sparisce da sola: muovi il mouse per riaverla.
+
+Con **«** nascondi la colonna dei gruppi o quella dei canali (tasti **B** e **C**, che le riportano anche indietro).
 
 Se la finestra è stretta, i gruppi finiscono in un cassetto che si apre con **☰**.
 

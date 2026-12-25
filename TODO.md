@@ -4,8 +4,8 @@ Elenco operativo e dettagliato. La visione per fasi è in [`docs/ROADMAP.md`](do
 Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 
 ## Prove che può fare solo l'utente (dicembre 2026)
-- [~] Windows vero: `install/app.ps1` provato fino alla compilazione, fermata da componenti di Visual Studio mancanti
-      (corretto, da riprovare); poi app compilata e avviata
+- [x] Windows vero: `install/app.ps1` compila e installa, l'app parte e funziona
+- [ ] Windows: `-Aggiorna`, registrazioni
 - [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
 - [x] Mac vero (macOS 27.3): `install/app.sh` compila, l'app parte, canali veri di una lista gratuita e flusso diretto 4K
 - [ ] Mac: `--aggiorna`, registrazioni, VPN, canali DRM · Android/Android TV, iPhone: mai compilati
@@ -79,7 +79,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Script bilingui, italiano e inglese (richiesta utente): lingua del sistema, `--lingua`/`--lang` per forzarla
 - [x] Versioni aggiornate (richiesta utente): `tools/versions.py` controlla e aggiorna Flutter, Dart e Go con gli sha256
 - [ ] Android: script per compilare l'APK, dopo una prima compilazione riuscita
-- [ ] Provare: `install/app.ps1` su Windows, `install/app.sh` su Fedora e Arch, costruzione completa
+- [ ] Provare: `install/app.sh` su Fedora e Arch, costruzione completa
       dell'immagine Docker, LXC vero, ARM
 - [x] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV
       Risolto togliendo la sandbox (l'app si distribuisce fuori dall'App Store); resta la prova su un Mac vero
@@ -268,8 +268,13 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Consigliare una revisione legale per un testo con valore legale
 
 ## Lista canali "furba" (albero)
+- [x] Scelta rapida dei gruppi da importare (richiesta utente): ricerca, "Solo questi", inverti, ramo, intervallo con
+      Maiusc (`import_selection.dart`); intervallo con Maiusc anche nell'editor delle figlie
 - [x] Niente doppioni in fila: le varianti dello stesso canale (stesso `tvg-id`, o nome normalizzato
       come `Rai 1` / `Rai 1 HD` / `RAI 1 FHD`) diventano **un solo nodo** con le varianti come figli
+- [x] Varianti visibili (richiesta utente): il numero accanto al canale le apre sotto, con nome e playlist; un clic e si
+      guarda quella
+- [x] Colonne dei gruppi e dei canali nascondibili (richiesta utente): « in cima alla colonna, tasti B e C
 - [x] Albero solo se necessario: un nodo con un solo figlio resta piatto
 - [x] Gruppi gerarchici da separatori nei nomi dei gruppi (`Italia | Sport`, `Italia/Sport`) → `Italia › Sport`
 - [x] Gruppi con lo stesso nome provenienti da sorgenti diverse vengono uniti
@@ -340,6 +345,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Ricerche recenti (quelle da cui si è guardato un canale, al massimo 8), con pulsante per svuotarle
 - [x] Digitazione del numero canale da telecomando/tastiera (cifre e tastierino, Invio per non aspettare;
       `tvg-chno` nella vista e poi in tutta la libreria, altrimenti la posizione nell'elenco)
+- [x] Numeri dati dall'utente (richiesta utente): menù del canale, o in blocco dal menù "Ordina" per l'elenco in vista;
+      vincono su quelli della playlist, che non cambia. Xtream Codes: arriva anche il numero del fornitore (`num`)
+- [ ] Controllo parentale: con molti gruppi si bloccano ancora uno alla volta
 
 ## Menù Playlist
 - [ ] Elenco sorgenti con stato (ultimo aggiornamento, n. canali, errori), aggiungi/modifica/duplica/elimina

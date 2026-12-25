@@ -1270,6 +1270,8 @@ class _GroupPanel extends StatelessWidget {
       children: [
         ListTile(
           leading: const Icon(Icons.apps),
+          contentPadding: const EdgeInsets.only(left: 16, right: 4),
+          horizontalTitleGap: 12,
           title: const Text('Tutti i canali'),
           trailing: switch (onHide) {
             final hide? => IconButton(

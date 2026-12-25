@@ -396,7 +396,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Text(
             'Per un intervallo: spunta il primo, poi Maiusc+clic sull\'ultimo '
-            '(o ⋮ › «Fino a qui»).',
+            '(o il menù a destra).',
             style: theme.textTheme.bodySmall,
           ),
         ),

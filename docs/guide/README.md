@@ -69,7 +69,7 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 |---|---|
 | App su Linux (Ubuntu 24.04, PC a 64 bit) | ✅ compilata, installata e usata |
 | App su macOS 27.3 | ✅ compilata, avviata e usata con canali veri; ⚠️ da provare registrazioni, VPN, canali protetti |
-| App su Windows | ⚠️ script provato in parte su un PC vero; app mai compilata |
+| App su Windows | ✅ compilata, installata e funzionante su un PC vero; ⚠️ da provare registrazioni, VPN, canali protetti |
 | Registrazioni, pausa della diretta e ricerca nella guida dell'app | ✅ usate su Linux con flussi di prova; ⚠️ mai con canali veri, né su Mac o Windows |
 | Finestre staccate e apertura dei file `.m3u` | ✅ usate su Linux |
 | VPN dell'app (OpenVPN e WireGuard) | ✅ usata su Linux con server di prova; ⚠️ mai con un servizio VPN vero, né su Windows o Mac |
