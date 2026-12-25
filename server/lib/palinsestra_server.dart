@@ -12,5 +12,6 @@ export 'src/backup.dart';
 export 'src/config.dart';
 export 'src/server.dart';
 export 'src/settings.dart';
+export 'src/tv.dart';
 export 'src/users.dart';
 export 'src/vault.dart';

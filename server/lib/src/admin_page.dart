@@ -64,6 +64,17 @@ const adminHtml = '''
       <button>Aggiungi utente</button>
     </form>
   </section>
+  <section aria-labelledby="h-tv">
+    <h2 id="h-tv">Collega una TV</h2>
+    <p>Sulla TV apri l'app Palinsestra, oppure <code id="tv-url"></code> nel browser: mostra un codice di sei cifre da scrivere qui.</p>
+    <form id="pair-tv">
+      <label for="tv-code">Codice mostrato dalla TV</label>
+      <input id="tv-code" required inputmode="numeric" maxlength="9" autocomplete="off">
+      <label for="tv-user">Chi la usa</label>
+      <select id="tv-user"></select>
+      <button>Collega la TV</button>
+    </form>
+  </section>
   <section aria-labelledby="h-sources">
     <h2 id="h-sources">Playlist</h2>
     <ul id="sources"></ul>
@@ -386,6 +397,10 @@ function readRule() {
 let editing = null;
 
 function showUsers(all) {
+  const chosen = $('tv-user').value;
+  $('tv-user').replaceChildren(new Option('Tutti (vede ogni canale)', ''), ...all.map((u) => new Option(u.name, u.id)));
+  if (all.some((u) => u.id === chosen)) $('tv-user').value = chosen;
+  $('tv-url').textContent = location.origin + '/tv';
   list('users', all.map((u) => ({
     title: u.name,
     lines: [[(u.hiddenGroups.length ? (u.hiddenGroups.length === 1 ? '1 gruppo nascosto' : u.hiddenGroups.length + ' gruppi nascosti') : 'Vede tutti i canali') + (u.recordings ? '' : ' · senza registrazioni')]],
@@ -535,6 +550,14 @@ $('add-rule').onsubmit = (e) => {
     e.target.reset();
     $('rule-found').hidden = true;
     return 'Regola salvata.';
+  });
+};
+$('pair-tv').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    await api('POST', 'tv', { code: $('tv-code').value, user: $('tv-user').value || null });
+    $('tv-code').value = '';
+    return 'TV collegata: tra pochi secondi mostra i canali.';
   });
 };
 $('add-user').onsubmit = (e) => {

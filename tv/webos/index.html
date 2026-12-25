@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Palinsestra</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<h1>Palinsestra</h1>
+<form id="form" novalidate hidden>
+  <label for="address">Indirizzo del server Palinsestra</label>
+  <input id="address" type="url" placeholder="192.168.1.10" autocomplete="off" aria-describedby="help">
+  <p id="help">È quello che apri sul computer per la pagina del server. La porta 8750 si può omettere.</p>
+  <button>Collega</button>
+</form>
+<p id="message" role="status" aria-live="polite"></p>
+<script src="app.js"></script>
+</body>
+</html>

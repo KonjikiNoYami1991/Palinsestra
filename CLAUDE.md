@@ -32,6 +32,7 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
 - `app/`: Flutter (media_kit/libmpv): desktop, più i progetti `android/` e `ios/` (mai compilati in cloud).
 - `server/`: server facoltativo (Dart, Docker/LXC) che riusa i pacchetti: API, playlist/guida unificate,
   inoltro degli stream. Dettagli in `server/README.md`; verifica con `tools/check.sh server`.
+- `tv/webos/`: app per le TV LG, solo HTML/JS: apre `/tv` del server (`server/lib/src/tv_page.dart`).
 - `vpn/`: Go, componente della VPN (OpenVPN, WireGuard) dell'app (processo separato, proxy locale); verifica con
   `tools/check.sh vpn`.
 - `sidecar/wltv_resolver/`: Python, risolve `plugin://plugin.video.wltvhelper/...` (le playlist

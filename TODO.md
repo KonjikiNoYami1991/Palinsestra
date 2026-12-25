@@ -690,6 +690,14 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [x] Percorsi dati corretti per ogni OS (AppData, Application Support, XDG)
 - [ ] Build e test automatici per i tre sistemi nella CI
 
+## TV LG (webOS)
+- [x] Prima versione: pagina `/tv` del server (`tv_page.dart`) e app `tv/webos/` che la apre; codice di collegamento,
+      gruppi, canali, in onda, numeri, zapping con le frecce, ripresa dopo un'interruzione. Provata in Chrome con HLS, MPEG-TS
+      e 20.000 canali finti; pacchetto `.ipk` creato con gli strumenti LG
+- [ ] Prova su una TV vera (65UT80006LA, nata con webOS 24): MPEG-TS col lettore della TV, numeri, CH+/CH−, avvio da `file://`
+- [ ] Preferiti (`/sync`), registrazioni, replay, film e serie, scelta di audio e sottotitoli
+- [ ] DRM: la TV ha Widevine e PlayReady, ma il server non inoltra i canali protetti
+
 ## Android TV e Google TV
 - [x] Requisiti del launcher TV: categoria `LEANBACK_LAUNCHER`, banner 320×180, `leanback` e `touchscreen`
       dichiarati come non obbligatori (stessa APK per telefoni, tablet e TV)

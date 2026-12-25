@@ -71,6 +71,10 @@ fetch() {
       *.zip) # archivio ufficiale di SQLite: si estrae il singolo file
         [ -f "$tmp/${url##*/}" ] || curl -sSfL --retry 3 -o "$tmp/${url##*/}" "$url"
         unzip -p "$tmp/${url##*/}" "*/$(basename "$file")" > "$tmp/part" ;;
+      *.tgz) # pacchetto npm
+        [ -f "$tmp/${url##*/}" ] || curl -sSfL --retry 3 -o "$tmp/${url##*/}" "$url"
+        case "$file" in */LICENSE) inside=package/LICENSE ;; *) inside="package/dist/$(basename "$file")" ;; esac
+        tar -xzOf "$tmp/${url##*/}" "$inside" > "$tmp/part" ;;
       *.nupkg) # pacchetto NuGet (uno zip): il file a 64 bit, le intestazioni o la licenza
         [ -f "$tmp/${url##*/}" ] || curl -sSfL --retry 3 -o "$tmp/${url##*/}" "$url"
         case "$file" in

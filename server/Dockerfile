@@ -16,6 +16,7 @@ FROM debian:stable-slim
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/bundle /opt/palinsestra
 COPY LICENSE /opt/palinsestra/
+COPY third_party/mpegts/LICENSE /opt/palinsestra/LICENSE.mpegts
 ENV PALINSESTRA_DATA_DIR=/data
 # Utente non root; con compose si cambia con `user: PUID:PGID`.
 RUN mkdir /data && chown 1000:1000 /data

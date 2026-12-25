@@ -66,6 +66,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   il suo token (`users.json`). Nell'app gli utenti stanno in `settings.json`: diversi dai «profili», che sono
   insiemi di playlist. L'app registra dalla sua guida con
   il token di amministrazione, chiesto alla prima registrazione e tenuto nel portachiavi. Preferiti e promemoria in comune tramite il server (`device_sync.dart`). Vedi `server/README.md`.
+- ⚠️ TV LG (webOS): `tv/webos/` è solo una porta verso la pagina `/tv` del server (`server/lib/src/tv_page.dart`). Provata in Chrome
+  con flussi finti, mai su una TV. Vedi `docs/guide/tv-lg.md`.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
 | Tema | Decisione | Perché |
@@ -82,6 +84,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 | Failover | Solo tra varianti **dello stesso canale** (`tvg-id` uguale o conferma utente) | Mai finire su un canale diverso |
 | Varianti | Raggruppate per nome normalizzato **solo nella vista**; nodi per gruppo, non globali | Comodità senza rischi |
 | Priorità piattaforme | Desktop → Android/Android TV/Fire OS → iOS | Apple TV **rimandata**; Vega OS da valutare |
+| TV LG | App web leggera appoggiata al server, non Flutter | Il Flutter di LG parte da webOS 26, libmpv non è un componente di webOS; il server risolve già CORS, intestazioni e credenziali |
 | DRM | Secondo motore (Shaka Player) con i soli moduli **ufficiali** del sistema o del browser; **mai aggirare** le protezioni, mai registrare | Legalità; niente licenza Google da chiedere, perché il modulo non lo distribuiamo noi |
 | VPN | OpenVPN e WireGuard **in spazio utente** dietro un proxy locale, solo per ciò che si sceglie; si collega a richiesta; il blocco se cade è facoltativo e spento di partenza (richiesta utente) | Niente amministratore né driver; la configurazione è dell'utente, non forniamo servizi VPN |
 | Dati | Tutto sotto `PALINSESTRA_DATA_DIR` (bind mount), DB su disco locale, WAL solo dove sicuro | Backup = copiare la cartella del progetto |
