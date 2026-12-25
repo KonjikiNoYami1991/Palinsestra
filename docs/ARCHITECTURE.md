@@ -141,6 +141,14 @@ casuale di 127.0.0.1.
 - **OpenVPN** (`vpn/ovpn.go`): solo `tun`, certificati dentro il file; script, file esterni, `tap` e 2FA rifiutati o ignorati.
 - **Prove:** `tools/check.sh vpn` usa i finti server WireGuard e OpenVPN di `vpn/fake`.
 
+## Aggiornamenti dell'app
+Niente pacchetti pronti: il repository è privato e senza release. Gli script d'installazione scrivono `install.json` (clone,
+commit, data) dentro l'app; `app/lib/src/updater.dart` fa `git fetch` in quel clone e guarda se tra quel commit e il ramo
+remoto cambia qualcosa che finisce nell'app. Per installare lancia lo stesso script con `PALINSESTRA_UPDATE_DIR` (stato e
+messaggi) e `PALINSESTRA_UPDATE_PID`: lo script compila a priorità bassa, scrive `ready`, aspetta che l'app si chiuda,
+scambia le cartelle (con ritorno indietro) e, se trova il file `restart`, la riapre. Le credenziali restano quelle di Git o
+di `gh`: il controllo non apre mai finestre che le chiedono.
+
 ## Limiti noti
 
 - VPN: solo desktop; niente UDP, RTP, RTSP o RTMP da Internet; il modulo DRM può collegarsi per conto suo.
