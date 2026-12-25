@@ -22,12 +22,13 @@ LG permette di installare app proprie con la **modalità sviluppatore**, gratuit
 **Sul computer** (serve [Node.js](https://nodejs.org/)), nella cartella di Palinsestra:
 ```sh
 npm install -g @webos-tools/cli
-ares-setup-device                          # "add": nome tv, IP della TV, porta 9922, utente prisoner
+ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.2.0_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.3.0_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
+Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi installati con npm.
 
 > [!IMPORTANT]
 > La modalità sviluppatore **scade dopo 1000 ore** (circa 41 giorni) e la TV toglie l'app. Ogni tanto apri **Developer
