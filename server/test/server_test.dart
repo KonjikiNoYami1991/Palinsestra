@@ -308,7 +308,12 @@ $b/page
     expect(
       await text(lib),
       File('../third_party/mpegts/mpegts.js').readAsStringSync(),
-      reason: 'da rigenerare con tools/embed_mpegts.dart',
+      reason: 'da rigenerare con tools/embed_tv.dart',
+    );
+    expect(
+      await text(await send('GET', '/tv/tv.js')),
+      File('../tv/ui/tv.js').readAsStringSync(),
+      reason: 'da rigenerare con tools/embed_tv.dart',
     );
     final health = await send('GET', '/health');
     expect(health.headers.value('access-control-allow-origin'), '*');

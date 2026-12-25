@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Pagina per le TV (`/tv`): canali, visione e telecomando. La apre l'app per
-/// webOS (`tv/webos/`) o il browser della TV. Stesse regole della pagina di
-/// amministrazione: niente richieste verso l'esterno (loghi esclusi) e testi
-/// scritti solo con `textContent`.
-///
-/// JavaScript volutamente prudente: il motore di una TV è fermo a quello
-/// dell'anno del suo webOS (Chromium 108 per webOS 24).
+// Generato da tools/embed_tv.dart: si modificano i file in tv/ui/.
+
+/// Interfaccia per le TV, servita su `/tv`.
 library;
 
-const tvHtml = '''
+const tvHtml = r'''
 <!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <html lang="it">
 <head>
 <meta charset="utf-8">
@@ -48,7 +45,8 @@ const tvHtml = '''
 </html>
 ''';
 
-const tvCss = '''
+const tvCss = r'''
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 :root { color-scheme: dark; --bg: #0f1613; --panel: rgba(15, 22, 19, .93); --row: #1d2925; --text: #f2f6f4; --soft: #b9c8c1; --accent: #7fdcc0; --on-accent: #06261d; --bad: #ffb8ad; }
 /* Tutto in proporzione allo schermo: 1rem = 16px su 1920. */
 html { font-size: calc(100vw / 120); }
@@ -97,10 +95,21 @@ h1 { font-size: 3rem; }
 
 const tvJs = r'''
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Interfaccia per le TV: canali, visione e telecomando. La danno sia il server
+// (`/tv`, che la incorpora con tools/embed_tv.dart) sia l'app per webOS.
+// Niente richieste verso l'esterno (loghi esclusi) e testi scritti solo con
+// `textContent`. JavaScript prudente: il motore di una TV resta quello del suo
+// webOS (Chromium 108 per webOS 24, 87 per webOS 22).
 'use strict';
+// Presente solo nell'app che fa da sé (tv/webos/app/host.js): dà l'indirizzo
+// del servizio interno al posto di quello del server.
+const host = window.palinsestraHost || null;
+const at = (path) => (host ? host.base : '') + path;
 const $ = (id) => document.getElementById(id);
 const TOKEN = 'palinsestra-tv-token', LAST = 'palinsestra-tv-last';
-const ALL = 'Tutti i canali';
+const ALL = 'Tutti i canali', SETTINGS = 'Liste e impostazioni';
 
 // Memoria della TV: se è spenta si va avanti senza.
 const store = {
@@ -108,7 +117,7 @@ const store = {
   set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* pazienza */ } },
 };
 
-let token = store.get(TOKEN);
+let token = host ? null : store.get(TOKEN);
 let channels = [], groups = [], shown = [], numbered = false;
 let group = 0, selected = 0, column = 'channels';
 let playing = null;      // canale scelto, anche se deve ancora partire
@@ -134,8 +143,16 @@ function say(text, bad, stay) {
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 async function get(path) {
-  const r = await fetch('tv/' + path, { headers: { Authorization: 'Bearer ' + token } });
-  if (r.status === 401) { token = null; store.set(TOKEN, null); stop(); pair(); throw new Error('unpaired'); }
+  const ask = () => fetch(at('tv/' + path), { headers: { Authorization: 'Bearer ' + token } });
+  let r;
+  if (host) {
+    // webOS può aver chiuso il servizio interno: si riavvia e si richiede.
+    r = await ask().catch(() => null);
+    if (!r || r.status === 401) { await host.start(); token = host.token; r = await ask(); }
+  } else {
+    r = await ask();
+    if (r.status === 401) { token = null; store.set(TOKEN, null); stop(); pair(); throw new Error('unpaired'); }
+  }
   if (!r.ok) throw new Error('http ' + r.status);
   return r.json();
 }
@@ -180,18 +197,23 @@ let retryTimer;
 async function start() {
   clearTimeout(retryTimer);
   try {
+    if (host) { await host.start(); token = host.token; }
     const data = await get('channels');
     numbered = data.numbered;
     setChannels(data.channels);
     if (view === 'pair') show('browse');
-    if (!channels.length) say(data.skipped ? 'I canali di queste playlist non si possono vedere sulla TV.' : 'Nessun canale: aggiungi una playlist dalla pagina del server.', false, true);
+    // Solo dall'app: le liste che non si sono caricate.
+    const problem = (data.errors || []).join(' ');
+    if (problem) say(problem, true, !channels.length);
+    else if (!channels.length && host) say('Nessun canale da mostrare in queste liste.', false, true);
+    else if (!channels.length) say(data.skipped ? 'I canali di queste playlist non si possono vedere sulla TV.' : 'Nessun canale: aggiungi una playlist dalla pagina del server.', false, true);
     else say('');
     retryTimer = setTimeout(start, channels.length ? 600000 : 10000);
   } catch (e) {
-    if (!token) return;
+    if (!token && !host) return;
     // 503: il server si sta avviando. Chi guarda non va disturbato.
-    if (!channels.length) say('Aspetto il server…', false, true);
-    retryTimer = setTimeout(start, 5000);
+    if (!channels.length) { if (host && view === 'pair') show('browse'); say(host ? 'Carico le liste…' : 'Aspetto il server…', false, true); }
+    retryTimer = setTimeout(start, host ? 1000 : 5000);
   }
 }
 
@@ -206,6 +228,7 @@ function setChannels(all) {
     byName.get(c.groupName).push(c);
   }
   groups = [...byName].map(([name, list]) => ({ name, list }));
+  if (host) groups.push({ name: SETTINGS, list: [], settings: true });
   if (playing) playing = all.find((c) => c.id === playing.id) || playing;
   openGroup(Math.max(0, groups.findIndex((g) => g.name === oldGroup)), oldId);
 }
@@ -250,7 +273,7 @@ function render() {
     const g = groups[i];
     const e = element('div', 'row');
     e.dataset.key = g.name;
-    e.append(element('span', 'name', g.name), element('span', 'count', g.list.length));
+    e.append(element('span', 'name', g.name), element('span', 'count', g.settings ? '' : g.list.length));
     return e;
   });
   const [from, to] = drawList($('channels'), shown.length, selected, (i, old) => {
@@ -361,8 +384,10 @@ function play(channel) {
 
 /// Modi di aprire un canale, dal migliore: il lettore della TV conosce più
 /// formati (MPEG-2, Dolby); mpegts.js è la riserva per i flussi continui.
-function ways(channel) {
-  const native = (type) => (video, url) => {
+/// [where] ha l'indirizzo per il lettore (`url`) e quello che passa da qui
+/// (`relay`), l'unico che una pagina può leggere: col server sono lo stesso.
+function ways(channel, where) {
+  const native = (type, url) => (video) => {
     if (!type) { video.src = url; return; }
     const source = element('source');
     source.type = type;
@@ -370,11 +395,25 @@ function ways(channel) {
     source.onerror = () => video.dispatchEvent(new Event('error'));
     video.append(source);
   };
-  const hls = native('application/vnd.apple.mpegurl'), ts = native('video/mp2t');
-  if (channel.kind === 'file') return [native('')];
-  if (channel.kind === 'hls') return [hls];
-  if (channel.kind === 'ts') return [ts, withMpegts];
-  return [native(''), hls, withMpegts];
+  const HLS = 'application/vnd.apple.mpegurl', TS = 'video/mp2t';
+  const both = (type) => (where.url === where.relay ? [native(type, where.url)] : [native(type, where.url), native(type, where.relay)]);
+  const library = (video, alive) => withMpegts(video, where.relay, alive);
+  if (channel.kind === 'file') return both('');
+  if (channel.kind === 'hls') return both(HLS);
+  if (channel.kind === 'ts') return [native(TS, where.url), library];
+  return [native('', where.url), native(HLS, where.url), library];
+}
+
+/// Dove si trova il video. Nell'app lo dice il servizio interno.
+async function locate(channel, alive) {
+  if (host) {
+    const found = await get('source?id=' + encodeURIComponent(channel.id));
+    channel.kind = found.kind;
+    return { url: found.url, relay: at(found.relay) };
+  }
+  if (!channel.kind) await sniff(channel, alive);
+  const url = 'stream/' + encodeURIComponent(channel.id) + '?token=' + encodeURIComponent(token);
+  return { url, relay: url };
 }
 
 /// Formato di un canale che l'indirizzo non dice: lo dice il server aprendolo.
@@ -399,16 +438,16 @@ function endProbes() {
   probes = [];
 }
 
-let library;
+let mpegtsReady;
 async function withMpegts(video, url, alive) {
-  library = library || new Promise((done, failed) => {
+  mpegtsReady = mpegtsReady || new Promise((done, failed) => {
     const s = element('script');
     s.src = 'tv/mpegts.js';
     s.onload = done;
-    s.onerror = () => { library = null; failed(new Error('mpegts.js')); };
+    s.onerror = () => { mpegtsReady = null; failed(new Error('mpegts.js')); };
     document.head.append(s);
   });
-  await library;
+  await mpegtsReady;
   if (!alive()) return;
   if (!window.mpegts || !mpegts.isSupported()) throw new Error('mse');
   engine = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: new URL(url, location.href).href }, { enableWorker: false, lazyLoad: false, autoCleanupSourceBuffer: true });
@@ -423,11 +462,11 @@ function open(channel, index) {
   const mine = attempt, alive = () => mine === attempt;
   const video = element('video');
   video.autoplay = true;
-  let started = false;
+  let started = false, list = [null];
   const failed = () => {
     if (!alive()) return;
     close();
-    if (!started && channel.kind && index + 1 < ways(channel).length) { open(channel, index + 1); return; }
+    if (!started && index + 1 < list.length) { open(channel, index + 1); return; }
     // Caduto mentre andava, o mai partito: qualche altro tentativo, sempre
     // più distanziato, poi si lascia scegliere a chi guarda.
     failures = started ? 1 : failures + 1;
@@ -449,14 +488,30 @@ function open(channel, index) {
   });
   $('stage').append(video);
   startTimer = setTimeout(failed, 20000);
-  Promise.resolve(channel.kind ? null : sniff(channel, alive))
-    .then(() => { if (alive()) return ways(channel)[index](video, 'stream/' + encodeURIComponent(channel.id) + '?token=' + encodeURIComponent(token), alive); })
+  watch(video, failed, alive, () => started);
+  locate(channel, alive)
+    .then((where) => {
+      if (!alive()) return null;
+      list = ways(channel, where);
+      return list[Math.min(index, list.length - 1)](video, alive);
+    })
     .then(() => { if (alive()) return video.play(); })
     .catch((e) => {
       if (!alive() || (e && e.name === 'AbortError')) return;
       if (e && e.name === 'NotAllowedError') { clearTimeout(startTimer); say('Premi OK per far partire il video.', false, true); paused = true; return; }
       failed();
     });
+}
+
+/// Un video può fermarsi senza dare errore: se per 15 secondi non va avanti,
+/// si riapre.
+function watch(video, failed, alive, started) {
+  let last = -1, still = 0;
+  const timer = setInterval(() => {
+    if (!alive()) { clearInterval(timer); return; }
+    if (!started() || paused || video.paused || video.currentTime !== last) { still = 0; last = video.currentTime; return; }
+    if (++still >= 5) { clearInterval(timer); failed(); }
+  }, 3000);
 }
 
 function togglePause(want) {
@@ -563,7 +618,8 @@ function browseKey(key) {
     case 'left': column = 'groups'; render(); break;
     case 'right': column = 'channels'; render(); break;
     case 'ok':
-      if (column === 'groups') { column = 'channels'; render(); }
+      if (groups[group].settings) { stop(); host.settings(); }
+      else if (column === 'groups') { column = 'channels'; render(); }
       else if (shown[selected]) {
         if (playing && playing.id === shown[selected].id) { show('watch'); showBar(); } else play(shown[selected]);
       }
@@ -627,7 +683,7 @@ for (const id of ['groups', 'channels']) {
     const row = e.target.closest('.row');
     if (!row) return;
     const i = Number(row.dataset.index);
-    if (id === 'groups') { column = 'channels'; openGroup(i, playing && playing.id); }
+    if (id === 'groups') { column = 'channels'; openGroup(i, playing && playing.id); if (groups[i].settings) browseKey('ok'); }
     else { column = id; selected = i; browseKey('ok'); }
   });
   $(id).addEventListener('wheel', (e) => { column = id; move(e.deltaY > 0 ? 3 : -3); }, { passive: true });
@@ -638,7 +694,11 @@ $('stage').addEventListener('wheel', (e) => { if (view === 'watch') zap(e.deltaY
 // Tasto Home: si libera la connessione, al ritorno si riprende.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { clearTimeout(zapTimer); close(); }
-  else if (playing) { failures = 0; paused = false; say(''); open(playing); }
+  else {
+    // La TV può aver chiuso il servizio interno mentre l'app era nascosta.
+    const again = () => { if (playing) { failures = 0; paused = false; say(''); open(playing); } };
+    if (host) host.start().then(again, again); else again();
+  }
 });
 window.addEventListener('resize', render);
 
@@ -646,5 +706,5 @@ const tick = () => { $('clock').textContent = new Date().toLocaleTimeString('it-
 tick();
 setInterval(() => { tick(); render(); drawBar(); }, 30000);
 
-if (token) start(); else pair();
+if (host || token) start(); else pair();
 ''';

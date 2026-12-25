@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Generato da tools/embed_mpegts.dart: non modificare a mano.
+// Generato da tools/embed_tv.dart: non modificare a mano.
 // mpegts.js, licenza in third_party/mpegts/LICENSE.
 
 /// mpegts.js compresso con gzip, in base64.

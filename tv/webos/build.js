@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Prepara l'app per webOS e, se ci sono gli strumenti di LG, crea l'ipk:
+//   npm install -g @webos-tools/cli
+//   node tv/webos/build.js
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const here = __dirname, root = path.join(here, '..', '..'), out = path.join(here, 'build');
+const app = path.join(out, 'app'), service = path.join(out, 'service');
+
+fs.rmSync(out, { recursive: true, force: true });
+const copy = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); };
+for (const [from, to] of [[path.join(here, 'app'), app], [path.join(here, 'service'), service]]) for (const f of fs.readdirSync(from)) copy(path.join(from, f), path.join(to, f));
+for (const f of ['tv.css', 'tv.js']) copy(path.join(root, 'tv', 'ui', f), path.join(app, 'tv', f));
+copy(path.join(root, 'third_party', 'mpegts', 'mpegts.js'), path.join(app, 'tv', 'mpegts.js'));
+copy(path.join(root, 'third_party', 'mpegts', 'LICENSE'), path.join(app, 'tv', 'mpegts.LICENSE'));
+copy(path.join(root, 'LICENSE'), path.join(app, 'LICENSE'));
+// La stessa interfaccia del server, con il servizio interno al suo posto.
+const page = fs.readFileSync(path.join(root, 'tv', 'ui', 'index.html'), 'utf8');
+const script = '<script src="tv/tv.js"></script>';
+if (!page.includes(script)) throw new Error('tv/ui/index.html è cambiato: aggiorna build.js');
+fs.writeFileSync(path.join(app, 'tv.html'), page.replace(script, '<script src="host.js"></script>\n' + script));
+
+const r = spawnSync('ares-package', ['--no-minify', app, service, '-o', out], { stdio: 'inherit', shell: process.platform === 'win32' });
+if (r.error) console.log('App pronta in ' + out + '. Per creare l\'ipk servono gli strumenti di LG: npm install -g @webos-tools/cli');
+process.exitCode = r.error ? 0 : r.status;

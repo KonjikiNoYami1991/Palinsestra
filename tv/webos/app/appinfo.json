@@ -1,6 +1,6 @@
 {
   "id": "org.palinsestra.tv",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "vendor": "Palinsestra contributors",
   "type": "web",
   "main": "index.html",
@@ -9,6 +9,5 @@
   "largeIcon": "largeIcon.png",
   "bgColor": "#0f1613",
   "resolution": "1920x1080",
-  "disableBackHistoryAPI": true,
-  "requiredACG": []
+  "disableBackHistoryAPI": true
 }

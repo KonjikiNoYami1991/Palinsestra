@@ -3,22 +3,13 @@
 
 [← Tutte le guide](README.md)
 
-La TV fa da schermo: canali, guida e collegamenti li gestisce il [server](installare-server.md), che deve essere **acceso
-e nella stessa rete**. Pensata per webOS 22 e successivi.
+L'app per la TV **funziona da sola** con le tue liste (link M3U o Xtream Codes). Se hai il
+[server Palinsestra](installare-server.md) può usare quello. Pensata per webOS 22 e successivi.
 
 > [!WARNING]
 > Prima versione: provata in un browser con canali finti, **mai ancora su una TV vera**.
 
-## 1. Prova subito, senza installare nulla
-
-1. Sul computer controlla che la pagina del server si apra, per esempio `http://192.168.1.10:8750`.
-2. Sulla TV apri il **browser web** e vai a `http://192.168.1.10:8750/tv` (col tuo indirizzo).
-3. La TV mostra un codice di sei cifre. Nella pagina del server, in **Collega una TV**, scrivilo e premi **Collega la TV**.
-   In *Chi la usa* puoi scegliere un utente: la TV vedrà solo i suoi gruppi.
-
-Se i canali si vedono, si vedranno anche nell'app. Nel browser alcuni tasti del telecomando possono non funzionare.
-
-## 2. Installa l'app
+## 1. Installa l'app
 
 LG permette di installare app proprie con la **modalità sviluppatore**, gratuita.
 
@@ -33,18 +24,46 @@ LG permette di installare app proprie con la **modalità sviluppatore**, gratuit
 npm install -g @webos-tools/cli
 ares-setup-device                          # "add": nome tv, IP della TV, porta 9922, utente prisoner
 ares-novacom --device tv --getkey          # chiede la passphrase
-ares-package tv/webos                      # crea org.palinsestra.tv_0.1.0_all.ipk
-ares-install --device tv org.palinsestra.tv_0.1.0_all.ipk
+node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.2.0_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
-Al primo avvio l'app chiede l'indirizzo del server (basta `192.168.1.10`), poi il codice come sopra. Per cambiare
-indirizzo premi **OK** mentre si collega.
 
 > [!IMPORTANT]
 > La modalità sviluppatore **scade dopo 1000 ore** (circa 41 giorni) e la TV toglie l'app. Ogni tanto apri **Developer
 > Mode** e premi **EXTEND**: riparte da capo. Va fatto prima della scadenza.
 
-Gli aggiornamenti arrivano da soli col server: l'app non va reinstallata.
+## 2. Aggiungi una lista
+
+1. Scegli **Dalle mie liste**, poi **Aggiungi dal telefono o dal computer**.
+2. Sul telefono, collegato alla stessa rete, apri l'indirizzo mostrato dalla TV (per esempio `http://192.168.1.50:8755`).
+3. Scrivi il codice di quattro cifre e la lista. La TV la controlla e la aggiunge da sola.
+
+Si può anche scrivere tutto col telecomando. Per aggiungere o togliere liste in seguito: ultimo gruppo dell'elenco,
+**Liste e impostazioni**.
+
+La guida TV arriva dal link indicato nella lista. Liste e guida si ricaricano a ogni avvio e ogni 12 ore.
+
+Le liste, password comprese, restano nella memoria dell'app sulla TV, senza cifratura. Dal telefono alla TV viaggiano in
+chiaro nella rete di casa: usa una rete di cui ti fidi.
+
+## 3. Oppure usa il server
+
+Scegli **Da un server Palinsestra** e scrivi il suo indirizzo (basta `192.168.1.10`). La TV mostra un codice di sei cifre
+da scrivere nella pagina del server, in **Collega una TV**. In *Chi la usa* puoi scegliere un utente: la TV vedrà solo i
+suoi gruppi. Per cambiare indirizzo premi **OK** mentre si collega.
+
+Con il server si può provare anche senza installare l'app: nel browser della TV apri `http://192.168.1.10:8750/tv`.
+
+| | App da sola | Con il server |
+|---|---|---|
+| Liste M3U e Xtream Codes, guida, numeri | ✅ | ✅ |
+| Flussi che chiedono intestazioni proprie | ✅ | ✅ |
+| Se una copia del canale cade, passa a un'altra | no | ✅ |
+| Un solo collegamento per più schermi | no | ✅ |
+| Canali WorldLiveTV (`plugin://`) | no | ✅ |
+
+La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno dal server o dal computer.
 
 ## 🎮 Telecomando
 
@@ -67,6 +86,7 @@ nell'app sul computer non arrivano alla TV.
 
 ## Che cosa non si vede
 
-- Canali protetti da DRM, `udp`, `rtp` e `rtsp`: non passano dal server, quindi non compaiono.
+- Canali protetti da DRM, DASH, `udp`, `rtp` e `rtsp`: non compaiono.
 - Film e serie Xtream Codes, registrazioni, preferiti, replay: non ancora.
-- Un canale resta nero o muto? La TV non conosce quel formato (per esempio l'audio DTS). Il server non ricodifica.
+- Un canale resta nero o muto? La TV non conosce quel formato (per esempio l'audio DTS). Non c'è ricodifica.
+- Liste enormi: l'app da sola si ferma a 100.000 canali per lista.

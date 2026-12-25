@@ -1,0 +1,7 @@
+{
+  "id": "org.palinsestra.tv.service",
+  "description": "Palinsestra: liste e flussi, senza server",
+  "services": [
+    { "name": "org.palinsestra.tv.service", "description": "Palinsestra: liste e flussi, senza server" }
+  ]
+}

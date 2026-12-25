@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palinsestra</title>
+<link rel="stylesheet" href="tv/tv.css">
+</head>
+<body>
+<div id="stage"></div>
+<section id="pair" class="page" hidden>
+  <h1>Collega questa TV</h1>
+  <p>Su un computer o un telefono apri <strong id="pair-url"></strong>, entra col token di amministrazione e scrivi questo codice in «Collega una TV».</p>
+  <p id="pair-code" aria-live="polite"></p>
+</section>
+<section id="browse" hidden>
+  <header><h1>Palinsestra</h1><p id="clock"></p></header>
+  <div id="groups" role="listbox" aria-label="Gruppi" tabindex="0"></div>
+  <div id="channels" role="listbox" aria-label="Canali" tabindex="0"></div>
+  <footer id="hints"></footer>
+</section>
+<section id="bar" hidden>
+  <p id="bar-number"></p>
+  <div>
+    <h2 id="bar-name"></h2>
+    <p id="bar-now"></p>
+    <div class="progress"><span id="bar-progress"></span></div>
+    <p id="bar-next"></p>
+  </div>
+</section>
+<p id="digits" aria-live="assertive" hidden></p>
+<p id="message" role="status" aria-live="polite" hidden></p>
+<script src="tv/tv.js"></script>
+</body>
+</html>

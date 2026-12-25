@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+html { font-size: calc(100vw / 120); }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { height: 100vh; overflow: hidden; padding: 4rem 10rem; background: #0f1613; color: #f2f6f4; font: 1.9rem/1.4 system-ui, sans-serif; display: flex; flex-direction: column; justify-content: center; gap: 2rem; }
+h1 { font-size: 3.5rem; color: #7fdcc0; }
+h2 { font-size: 2.4rem; }
+section, form { display: flex; flex-direction: column; gap: 1.2rem; }
+form { max-width: 70rem; }
+input, button { font: inherit; padding: 1rem 2rem; border-radius: 1rem; border: .3rem solid #6f8279; background: #1d2925; color: #f2f6f4; }
+button { align-self: flex-start; font-weight: 700; text-align: left; }
+input:focus, button:focus { outline: none; border-color: #fff; background: #7fdcc0; color: #06261d; }
+.row { display: flex; gap: 1.5rem; }
+.big { font-size: 5rem; font-weight: 700; color: #7fdcc0; line-height: 1.2; }
+#all { display: flex; flex-direction: column; gap: 1rem; max-height: 30rem; overflow: hidden; }
+#all .row { align-items: center; }
+#all span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#help { color: #b9c8c1; font-size: 1.6rem; }
+#message { min-height: 2.7rem; }

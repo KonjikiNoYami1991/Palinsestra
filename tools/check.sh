@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Formato + analisi + test con output minimo: in caso di successo stampa una
 # riga per pacchetto, in caso di errore solo i dettagli utili.
-# Uso: tools/check.sh [nome_pacchetto ... | app | server | sidecar | vpn]
-#      (default: tutti i pacchetti; app, server, sidecar e vpn solo se nominati)
+# Uso: tools/check.sh [nome_pacchetto ... | app | server | sidecar | vpn | tv]
+#      (default: tutti i pacchetti; app, server, sidecar, vpn e tv solo se nominati)
 # L'app Flutter (app/) usa flutter analyze/test: serve Flutter (tools/bootstrap.sh --flutter).
 # Il sidecar Python (sidecar/wltv_resolver) usa ruff (se installato) e unittest.
+# L'app per le TV (tv/, JavaScript) usa Node: controllo della sintassi e test del servizio interno.
 # Il programma della VPN (vpn/, in Go) usa gofmt, go vet e go test.
 # Con CI=true la formattazione non viene corretta: un file non formattato fa fallire il controllo.
 set -uo pipefail
@@ -15,7 +16,7 @@ if [ $# -gt 0 ]; then pkgs=("$@"); else
 fi
 # Dart serve solo se c'è almeno un pacchetto Dart o l'app.
 for name in "${pkgs[@]}"; do
-  if [ "$name" != sidecar ] && [ "$name" != vpn ]; then
+  if [ "$name" != sidecar ] && [ "$name" != vpn ] && [ "$name" != tv ]; then
     command -v dart >/dev/null 2>&1 || "$ROOT/tools/bootstrap.sh" >/dev/null
     break
   fi
@@ -49,6 +50,18 @@ for name in "${pkgs[@]}"; do
     if ! out="$(go vet ./... 2>&1)"; then echo "✗ vpn: vet"; echo "$out" | head -20; fail=1; continue; fi
     if ! out="$(go test ./... 2>&1)"; then echo "✗ vpn: test"; echo "$out" | head -60; fail=1; continue; fi
     echo "✓ vpn: $(echo "$out" | grep '^ok' | head -1)"
+    continue
+  fi
+  if [ "$name" = tv ]; then
+    command -v node >/dev/null 2>&1 || { echo "✗ tv: Node.js mancante (https://nodejs.org/)"; fail=1; continue; }
+    cd "$ROOT/tv" || { fail=1; continue; }
+    bad=0
+    for f in ui/*.js webos/*.js webos/app/*.js webos/service/*.js webos/test/*.js; do
+      if ! out="$(node --check "$f" 2>&1)"; then echo "✗ tv: $f"; echo "$out" | head -8; bad=1; fi
+    done
+    [ $bad = 0 ] || { fail=1; continue; }
+    if ! out="$(node webos/test/service.test.js 2>&1)"; then echo "✗ tv: test"; echo "$out" | head -40; fail=1; continue; fi
+    echo "✓ tv: $(echo "$out" | tail -1)"
     continue
   fi
   if [ "$name" = app ]; then

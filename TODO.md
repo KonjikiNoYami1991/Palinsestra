@@ -694,6 +694,8 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [x] Prima versione: pagina `/tv` del server (`tv_page.dart`) e app `tv/webos/` che la apre; codice di collegamento,
       gruppi, canali, in onda, numeri, zapping con le frecce, ripresa dopo un'interruzione. Provata in Chrome con HLS, MPEG-TS
       e 20.000 canali finti; pacchetto `.ipk` creato con gli strumenti LG
+- [x] App che funziona senza server (richiesta utente): servizio interno `tv/webos/service/`, liste M3U e Xtream Codes, guida,
+      intestazioni proprie, lista mandata dal telefono con un codice. Con 100.000 canali finti: circa 220 MB di memoria sul PC
 - [ ] Prova su una TV vera (65UT80006LA, nata con webOS 24): MPEG-TS col lettore della TV, numeri, CH+/CH−, avvio da `file://`
 - [ ] Preferiti (`/sync`), registrazioni, replay, film e serie, scelta di audio e sottotitoli
 - [ ] DRM: la TV ha Widevine e PlayReady, ma il server non inoltra i canali protetti
