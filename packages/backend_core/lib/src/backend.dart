@@ -1006,6 +1006,7 @@ final class _BackendWorker {
   ]) async {
     services.library.removeSource(id, removeFromChildren: removeFromChildren);
     services.loader.forget(id);
+    services.media.forget(id);
     // Anche le guide EPG dichiarate da quella playlist.
     for (final f in services.epg.feeds()) {
       if (f.name == 'playlist:$id' || f.name.startsWith('playlist:$id:')) {

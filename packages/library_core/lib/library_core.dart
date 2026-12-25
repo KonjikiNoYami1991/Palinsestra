@@ -38,7 +38,16 @@ export 'src/sort.dart';
 export 'src/source_rules.dart';
 export 'src/stats.dart';
 export 'src/wltv.dart';
-export 'src/xtream.dart';
+export 'src/xtream.dart'
+    hide
+        xtreamImage,
+        xtreamInt,
+        xtreamJson,
+        xtreamList,
+        xtreamRating,
+        xtreamText;
+export 'src/xtream_catalog.dart';
+export 'src/xtream_media.dart';
 export 'src/changes.dart';
 export 'src/choices.dart';
 export 'src/store.dart';

@@ -100,6 +100,23 @@ final class XtreamLogin {
       '$base$file.php?username=${Uri.encodeQueryComponent(username)}'
       '&password=${Uri.encodeQueryComponent(password)}';
 
+  /// La sorgente salvata con [location] (credenziali già tolte) è un accesso
+  /// Xtream Codes?
+  static bool isSource(String location) =>
+      Uri.tryParse(location.replaceAll(RegExp('[{}]'), ''))?.path
+          .endsWith('/player_api.php') ??
+      false;
+
+  /// Indirizzo di un film, con l'estensione dichiarata dal server.
+  String movieUrl(int id, String format) => _file('movie', id, format);
+
+  String episodeUrl(int id, String format) => _file('series', id, format);
+
+  String _file(String kind, int id, String format) =>
+      '$base$kind/${Uri.encodeComponent(username)}/'
+      '${Uri.encodeComponent(password)}/$id.'
+      '${RegExp(r'^[A-Za-z0-9]{1,8}$').hasMatch(format) ? format : 'mp4'}';
+
   /// Controlla l'accesso prima di salvarlo. Lancia [XtreamException] se il
   /// server non risponde o non lo accetta.
   Future<void> check({Duration timeout = const Duration(seconds: 15)}) async {
@@ -155,14 +172,14 @@ final class XtreamLogin {
     required List<int> streams,
   }) {
     final groups = {
-      for (final c in _list(categories))
+      for (final c in xtreamList(categories))
         '${c['category_id']}': _clean(c['category_name']),
     };
     final user = Uri.encodeComponent(username);
     final pass = Uri.encodeComponent(password);
     final out = StringBuffer('#EXTM3U url-tvg="$guideUrl"\n');
-    for (final s in _list(streams)) {
-      final id = _int(s['stream_id']);
+    for (final s in xtreamList(streams)) {
+      final id = xtreamInt(s['stream_id']);
       if (id == null) continue;
       final name = _clean(s['name']);
       void attribute(String key, String value) {
@@ -175,9 +192,9 @@ final class XtreamLogin {
       attribute('tvg-id', _clean(s['epg_channel_id']));
       attribute('tvg-logo', _clean(s['stream_icon']));
       attribute('group-title', groups['${s['category_id']}'] ?? '');
-      if (_int(s['tv_archive']) == 1) {
+      if (xtreamInt(s['tv_archive']) == 1) {
         attribute('catchup', 'xc');
-        final days = _int(s['tv_archive_duration']) ?? 0;
+        final days = xtreamInt(s['tv_archive_duration']) ?? 0;
         if (days > 0) attribute('catchup-days', '$days');
         if (account.offsetHours != 0) {
           attribute('catchup-correction', '${account.offsetHours}');
@@ -198,14 +215,14 @@ final class XtreamAccount {
   /// Legge la risposta di `player_api.php`. Lancia [XtreamException] se
   /// l'accesso non è valido o non è più attivo.
   factory XtreamAccount.parse(List<int> body) {
-    final data = _json(body);
+    final data = xtreamJson(body);
     final user = data is Map ? data['user_info'] : null;
     if (user is! Map) {
       throw const XtreamException(
         'A questo indirizzo non risponde un server Xtream Codes',
       );
     }
-    if (_int(user['auth']) == 0) {
+    if (xtreamInt(user['auth']) == 0) {
       throw const XtreamException('Il server non riconosce utente o password');
     }
     switch ('${user['status']}'.toLowerCase()) {
@@ -233,7 +250,7 @@ final class XtreamAccount {
   final double offsetHours;
 
   static double _offset(Map<Object?, Object?> server) {
-    final stamp = _int(server['timestamp_now']);
+    final stamp = xtreamInt(server['timestamp_now']);
     final local = DateTime.tryParse(
       '${server['time_now']}'.trim().replaceFirst(' ', 'T'),
     );
@@ -254,7 +271,7 @@ final class XtreamAccount {
   }
 }
 
-Object? _json(List<int> body) {
+Object? xtreamJson(List<int> body) {
   try {
     return jsonDecode(utf8.decode(body, allowMalformed: true));
   } on FormatException {
@@ -262,10 +279,28 @@ Object? _json(List<int> body) {
   }
 }
 
+/// Testo su una riga, `null` se manca o è vuoto.
+String? xtreamText(Object? v) {
+  final text = v is String || v is num ? _clean(v) : '';
+  return text.isEmpty || text == 'null' ? null : text;
+}
+
+/// Indirizzo di un'immagine (solo http), anche dentro un elenco.
+String? xtreamImage(Object? v) {
+  final text = xtreamText(v is List ? v.firstOrNull : v);
+  return text != null && text.startsWith(RegExp('https?://')) ? text : null;
+}
+
+/// Voto da 0 a 10; zero vuol dire "nessun voto".
+double? xtreamRating(Object? v) {
+  final n = double.tryParse('$v'.replaceFirst(',', '.'));
+  return n == null || !(n > 0 && n <= 10) ? null : n;
+}
+
 /// Elenco di oggetti. Alcuni server lo mandano come oggetto con chiavi
 /// numeriche.
-Iterable<Map<Object?, Object?>> _list(List<int> body) {
-  final data = _json(body);
+Iterable<Map<Object?, Object?>> xtreamList(List<int> body) {
+  final data = xtreamJson(body);
   final items = switch (data) {
     List() => data,
     Map() when !data.containsKey('user_info') => data.values,
@@ -277,7 +312,7 @@ Iterable<Map<Object?, Object?>> _list(List<int> body) {
 }
 
 /// I server mescolano numeri, testi e vero/falso.
-int? _int(Object? v) => switch (v) {
+int? xtreamInt(Object? v) => switch (v) {
   int() => v,
   bool() => v ? 1 : 0,
   num() => v.toInt(),

@@ -18,6 +18,7 @@ final class AppServices {
     required this.epgUpdater,
     required this.epgScheduler,
     required this.credentials,
+    required this.media,
     this.dataDir,
   });
 
@@ -30,16 +31,19 @@ final class AppServices {
       library: LibraryStore.openIn(dir),
       epg: EpgStore.openIn(dir),
       cacheDir: '${dir.cache}/playlists',
+      catalogPath: '${dir.cache}/${XtreamCatalog.fileName}',
       credentials: credentials,
       dataDir: dir,
     );
   }
 
   /// Collega i servizi agli archivi dati (anche in memoria, per i test).
+  /// Senza [catalogPath] anche il catalogo di film e serie sta in memoria.
   factory AppServices.create({
     required LibraryStore library,
     required EpgStore epg,
     required String cacheDir,
+    String? catalogPath,
     CredentialVault? credentials,
     DataDir? dataDir,
     Duration tick = const Duration(minutes: 1),
@@ -66,6 +70,7 @@ final class AppServices {
         route: guideRoute,
       ),
       credentials: vault,
+      media: XtreamMedia(vault, path: catalogPath),
       dataDir: dataDir,
     );
   }
@@ -77,6 +82,9 @@ final class AppServices {
   final EpgUpdater epgUpdater;
   final EpgScheduler epgScheduler;
   final CredentialVault credentials;
+
+  /// Film e serie degli accessi Xtream Codes.
+  final XtreamMedia media;
   final DataDir? dataDir;
 
   /// Chiave delle credenziali di una sorgente EPG nel portachiavi.
@@ -101,6 +109,7 @@ final class AppServices {
     await refresh.dispose();
     await epgScheduler.dispose();
     loader.close();
+    media.close();
     epgUpdater.close();
     library.close();
     epg.close();
