@@ -51,8 +51,10 @@ dato un link lungo con `get.php`, incollalo nel campo del server: gli altri due 
 
 - Prima di aggiungere la lista l'app controlla l'accesso, e se non va ti dice perché: password sbagliata, abbonamento
   scaduto, server che non risponde.
-- Arrivano i **canali in diretta** con i loro gruppi, la **guida TV** e il **replay** dove il server lo offre. Film e serie
-  per ora no: se li vuoi, aggiungi il link `get.php` come **Link M3U**.
+- Arrivano i **canali in diretta** con i loro gruppi, la **guida TV** e il **replay** dove il server lo offre. I
+  **film** e le **serie** del server non finiscono tra i canali: hanno la loro pagina,
+  [Film e serie](usare-app.md#-film-e-serie) (tasto **N**).
+- Per film e serie serve il tipo **Xtream Codes**: con lo stesso link aggiunto come **Link M3U** la pagina resta vuota.
 - La password sta nel portachiavi, ma con Xtream Codes fa parte dell'indirizzo di ogni canale: compare quindi anche nella
   copia della lista che l'app tiene sul disco. Quando [esporti](#esportare) viene tolta.
 - Se il server comincia con `http://`, utente e password viaggiano in chiaro. Se il fornitore ha un indirizzo `https://`,

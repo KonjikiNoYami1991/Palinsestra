@@ -119,13 +119,14 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 - **Live pause**, with 10 seconds back or forward and back to live
 - **Replay** (catch-up): "Rewatch" a past programme or "From the start" the one on air, when the playlist declares it (default,
   append, shift, Flussonic, Xtream, vod)
+- **Movies and series** from Xtream Codes logins (N): posters, plots, seasons and episodes, search, "Continue watching"
 - **Multiview** up to 4 channels (V key), **detached windows** (W) and an always-on-top **mini player** (P)
 - **Audio, subtitles and picture** (T): tracks, preferred languages, aspect ratio, deinterlacing, levelled volume
 - **Sleep timer**, also "at the end of the programme", and an optional "Still watching?"
 - **Screen stays on** while you watch, frame grab (S), info bar that fades out by itself
 
 ### 🗂️ Channels and playlists
-- **Playlists from files and links**, **Xtream Codes** logins (live channels, guide and catch-up), including FTP, WebDAV and Google Drive, Dropbox, OneDrive and Nextcloud links; credentials in the
+- **Playlists from files and links**, **Xtream Codes** logins (live channels, guide, catch-up, movies and series), including FTP, WebDAV and Google Drive, Dropbox, OneDrive and Nextcloud links; credentials in the
   system keychain and originals **never modified**
 - **Channel tree**: variants of the same channel in a single entry, in playlist order; alphabetical, numeric or custom order
   only if you choose it

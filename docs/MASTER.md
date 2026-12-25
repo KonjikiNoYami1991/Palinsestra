@@ -41,7 +41,10 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   `requests`). Gli script d'installazione preparano Python e `requests`. Vedi
   `sidecar/wltv_resolver/README.md`.
 - ✅ Xtream Codes (`library_core/xtream.dart`): canali in diretta, guida e replay da server, utente e password; nell'app la
-  finestra «Aggiungi playlist» chiede prima il tipo di lista. Provato solo con un server finto; mancano film e serie.
+  finestra «Aggiungi playlist» chiede prima il tipo di lista. Film e serie:
+  catalogo SQLite in cache (`xtream_catalog.dart`, `xtream_media.dart`), pagine `media_page.dart` e
+  `media_details_page.dart`, ripresa e visti in `viewing.json` per utente (`media_library.dart`). Il film che si guarda è
+  un `ChannelNode` con chiave `media:`. Provato solo con un server finto.
 - ✅ `packages/stream_core`: inoltro degli stream, registratore e regole, condivisi tra server e app.
 - ✅ App: registrazioni sul computer (con regole), pausa della diretta, ricerca nella guida, backup e ripristino, controllo
   WorldLiveTV. Usata a mano su Linux con flussi di prova, mai con canali veri.

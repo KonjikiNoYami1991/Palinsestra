@@ -120,13 +120,14 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 - **Pausa della diretta**, con 10 secondi indietro o avanti e ritorno in diretta
 - **Replay** (catch-up): "Rivedi" un programma passato o "Dall'inizio" quello in onda, se la playlist lo dichiara (default,
   append, shift, Flussonic, Xtream, vod)
+- **Film e serie** dalle liste Xtream Codes (N): locandine, trame, stagioni ed episodi, ricerca, "Continua a guardare"
 - **Multiview** fino a 4 canali (tasto V), **finestre staccate** (W) e **mini lettore** sempre in primo piano (P)
 - **Audio, sottotitoli e immagine** (T): tracce, lingue preferite, formato, deinterlacciamento, volume livellato
 - **Timer di spegnimento**, anche "a fine programma", e "Stai ancora guardando?" a scelta
 - **Schermo sempre acceso** durante la visione, fotogramma salvato come immagine (S), barra informazioni che sparisce da sola
 
 ### 🗂️ Canali e playlist
-- **Playlist da file e link**, accessi **Xtream Codes** (canali in diretta, guida e replay), anche FTP, WebDAV e link di Google Drive, Dropbox, OneDrive e Nextcloud; credenziali nel portachiavi e
+- **Playlist da file e link**, accessi **Xtream Codes** (canali in diretta, guida, replay, film e serie), anche FTP, WebDAV e link di Google Drive, Dropbox, OneDrive e Nextcloud; credenziali nel portachiavi e
   originali **mai modificati**
 - **Albero dei canali**: le varianti dello stesso canale in una voce sola, nell'ordine della playlist; ordine alfabetico, per
   numero o personalizzato solo se lo scegli tu

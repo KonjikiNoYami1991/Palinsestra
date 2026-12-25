@@ -6,7 +6,7 @@
 Quello che trovi oltre il primo canale. Non devi leggerla tutta: scegli l'argomento.
 
 [Trovare un canale](#-trovare-un-canale) · [Preferiti](#-preferiti) · [Durante la visione](#️-durante-la-visione) ·
-[Pausa della diretta](#️-mettere-in-pausa-la-diretta) · [Guida e promemoria](#️-guida-tv-e-promemoria) ·
+[Pausa della diretta](#️-mettere-in-pausa-la-diretta) · [Film e serie](#-film-e-serie) · [Guida e promemoria](#️-guida-tv-e-promemoria) ·
 [Registrare](#️-registrare) · [Multiview](#-multiview-fino-a-quattro-canali-insieme) ·
 [VPN](#️-vpn) · [Più utenti](#-più-utenti-sullo-stesso-computer) · [Controllo parentale](#-controllo-parentale) ·
 [Impostazioni](#️-impostazioni) · [Scorciatoie](#️-scorciatoie) · [I miei dati](#-dove-stanno-i-miei-dati)
@@ -83,6 +83,33 @@ Suona il telefono? Premi **K**, o il tasto ⏯ della tastiera. Quando torni ripr
 Quanto si può tornare indietro dipende dalla **Memoria per la pausa della diretta** (Impostazioni, da 128 MB a 4 GB): con
 512 MB, il valore di partenza, un canale HD da 8 Mbit/s tiene circa 4 minuti (metà della memoria
 serve a ciò che hai già visto, metà a ciò che deve ancora arrivare). Se cambi canale si ricomincia da capo.
+
+## 🎬 Film e serie
+
+Se hai una lista [Xtream Codes](playlist.md#accesso-xtream-codes) e il server offre film o serie, li trovi premendo **N** o
+il pulsante **Film e serie** sopra i canali.
+
+![Il catalogo dei film con la riga Continua a guardare](immagini/film.webp)
+
+- **Trovare un titolo**: scegli **Film** o **Serie**, poi una categoria a sinistra, oppure cerca: bastano pezzi di parole,
+  anche senza accenti. Si può ordinare per novità, nome o voto.
+- **La scheda** mostra trama, durata, genere, regia e attori, se il server li fornisce. Con **Invio** parte subito.
+- **Continua a guardare** riprende da dove eri rimasto, anche dopo aver chiuso l'app. La **✕** toglie un titolo dalla riga.
+- **Dall'inizio** ricomincia un film lasciato a metà; **La mia lista** tiene da parte quelli da vedere.
+- Verso la fine un titolo risulta **già visto**. Puoi segnarlo o toglierlo anche a mano.
+
+![La scheda di una serie, con stagioni ed episodi](immagini/serie.webp)
+
+Nelle **serie** scegli stagione ed episodio. Durante la visione, i pulsanti accanto al tempo portano all'episodio prima o
+dopo; quando ne finisci uno, il successivo ti aspetta in **Continua a guardare**. Non parte da solo.
+
+Da sapere:
+
+- Ogni utente ha la sua lista e i suoi punti di ripresa. Valgono su questo computer e fanno parte del backup.
+- Il catalogo si aggiorna quando apri la pagina, con la stessa cadenza della playlist. **⟳** in alto lo aggiorna subito.
+- Col [controllo parentale](#-controllo-parentale) attivo le categorie per adulti spariscono.
+- Se la lista passa da una [VPN](#️-vpn), ci passano anche i suoi film.
+- I film non si scaricano e non si aprono nelle finestre staccate, e dal server Palinsestra non arrivano.
 
 ## 🗓️ Guida TV e promemoria
 
@@ -310,6 +337,7 @@ Premi **?** nell'app per l'elenco completo. Si cambiano in **Impostazioni › Ta
 | **J** / **L** | 10 s indietro / avanti | **H** | registrazioni |
 | **D** | torna in diretta | **Ctrl+F** (in guida) | cerca nella guida |
 | **Ctrl+D** | preferito | **Ctrl+0…9** | tutti i canali, liste |
+| **N** | film e serie | | |
 
 Con un telecomando: 🔴 preferiti · 🟢 guida · 🟡 canale di prima · 🔵 aiuto.
 

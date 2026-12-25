@@ -193,7 +193,10 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] **Xtream Codes** (`library_core/xtream.dart`): salvato come link a `player_api.php` con i segnaposto; il caricatore
       legge categorie e canali in diretta e ne fa una playlist M3U con guida (`xmltv.php`) e replay (`xc`, ora del server).
       Vale anche per il server Palinsestra, aggiungendo il link `player_api.php`. Provato solo con un server finto
-- [ ] Xtream Codes: film e serie; campi dedicati anche nella pagina del server
+- [x] **Film e serie Xtream** (richiesta utente): catalogo con categorie, locandine, ricerca e ordinamento, schede,
+      stagioni ed episodi, ripresa, visti, "La mia lista", tasto N. Provato con un server finto e 100 mila titoli
+- [ ] Xtream Codes: campi dedicati nella pagina del server; film e serie anche dal server Palinsestra; un titolo in più
+      categorie compare solo nella prima; episodio successivo in automatico (a scelta)
 - [x] Link di condivisione **Google Drive, Dropbox, OneDrive** convertiti da soli nel link di scaricamento diretto
       all'aggiunta o alla modifica di una playlist (`directDownloadUrl` in library_core)
 - [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
