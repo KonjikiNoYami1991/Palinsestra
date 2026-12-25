@@ -297,7 +297,7 @@ const mbit = (n) => (n / 1e6).toFixed(1).replace('.', ',') + ' Mbit/s';
 
 function health(r) {
   if (!r.quality) return [];
-  return [[
+  return [[[
     r.paused ? 'In pausa' : qualities[r.quality],
     ...(r.state === 'recording' && r.rate ? ['adesso ' + mbit(r.rate)] : []),
     ...(r.averageRate ? ['media ' + mbit(r.averageRate)] : []),
