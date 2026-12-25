@@ -4,10 +4,10 @@
 """Versioni degli strumenti che gli script d'installazione scaricano (Flutter, Dart, Go).
 
   tools/versions.py            dice se sono le ultime stabili (esce con 1 se qualcuna è vecchia)
-  tools/versions.py aggiorna   scrive le ultime, con gli sha256 nuovi, ovunque compaiano
+  tools/versions.py update   scrive le ultime, con gli sha256 nuovi, ovunque compaiano
 
 Negli script le versioni restano fisse, con la loro impronta: chi installa usa così solo versioni già
-provate. Dopo "aggiorna" vanno quindi rifatti i controlli (tools/check.sh) prima di pubblicare.
+provate. Dopo "update" vanno quindi rifatti i controlli (tools/check.sh) prima di pubblicare.
 """
 
 import base64
@@ -141,7 +141,7 @@ def update(tool, old, new):
 
 
 def main():
-    if sys.argv[1:] not in ([], ["aggiorna"]):
+    if sys.argv[1:] not in ([], ["update"]):
         sys.exit(__doc__)
     outdated = False
     for tool in TOOLS:
@@ -155,7 +155,7 @@ def main():
             outdated = True
             print(f"! {tool} {old}: è uscita la {new}")
     if outdated:
-        print("Per aggiornare: tools/versions.py aggiorna, poi tools/check.sh")
+        print("Per aggiornare: tools/versions.py update, poi tools/check.sh")
         sys.exit(1)
 
 

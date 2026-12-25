@@ -6,7 +6,7 @@
 # container LXC di Proxmox, macchina virtuale, mini PC. Da lanciare come root.
 # Guida passo per passo, anche senza script: docs/guide/installare-server.md
 #
-# Opzioni: install/server-linux.sh --aiuto
+# Opzioni: install/server-linux.sh --help
 #
 # I dati stanno in /var/lib/palinsestra: lo script non li cancella mai.
 set -euo pipefail
@@ -28,10 +28,10 @@ container LXC di Proxmox, macchina virtuale, mini PC. Da lanciare come root.
 Guida passo per passo, anche senza script: docs/guide/installare-server.md
 
   install/server-linux.sh                 installa, senza chiedere conferme
-  install/server-linux.sh --aggiorna      scarica la versione nuova e la installa
-  install/server-linux.sh --prova         mostra che cosa farebbe, senza fare nulla
-  install/server-linux.sh --disinstalla   toglie il server; i dati restano (con --si non chiede conferma)
-  install/server-linux.sh --lingua en     messaggi in inglese (it = italiano); senza, segue il sistema
+  install/server-linux.sh --update        scarica la versione nuova e la installa
+  install/server-linux.sh --dry-run       mostra che cosa farebbe, senza fare nulla
+  install/server-linux.sh --uninstall     toglie il server; i dati restano (con --yes non chiede conferma)
+  install/server-linux.sh --lang en       messaggi in inglese (it = italiano); senza, segue il sistema
 
 I dati stanno in /var/lib/palinsestra: lo script non li cancella mai.
 EOF
@@ -54,12 +54,12 @@ EOF
 REMOVE=0 UPDATE=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --aggiorna | --update) UPDATE=1 ;;
-    --prova | --dry-run) DRY=1 ;;
-    --si | --yes | -y) YES=1 ;;
-    --disinstalla | --uninstall) REMOVE=1 ;;
-    --lingua | --lang) shift ;; # già letta da comune.sh
-    -h | --aiuto | --help) usage; exit 0 ;;
+    --update | --aggiorna) UPDATE=1 ;;
+    --dry-run | --prova) DRY=1 ;;
+    --yes | -y | --si) YES=1 ;;
+    --uninstall | --disinstalla) REMOVE=1 ;;
+    --lang | --lingua) shift ;; # già letta da comune.sh
+    -h | --help | --aiuto) usage; exit 0 ;;
     *) unknown_option "$1" ;;
   esac
   shift
@@ -106,7 +106,7 @@ if [ "$UPDATE" = 1 ]; then
     "Update failed: the reason is shown above."
   # Riparte lo script appena scaricato, con le stesse opzioni.
   set --
-  [ "$DRY" = 0 ] || set -- "$@" --prova
+  [ "$DRY" = 0 ] || set -- "$@" --dry-run
   exec bash "$ROOT/install/server-linux.sh" "$@"
 fi
 

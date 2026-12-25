@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Palinsestra contributors
 # shellcheck shell=bash
 #
-# Usato dagli altri script con `--aggiorna`: non si lancia da solo.
+# Usato dagli altri script con `--update`: non si lancia da solo.
 # Chi lo carica ha già caricato comune.sh. Compatibile con la bash 3.2 di macOS.
 
 # pull_source CARTELLA: scarica la versione nuova del repository privato.

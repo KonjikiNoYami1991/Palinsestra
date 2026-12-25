@@ -5,7 +5,7 @@
 # Compila e installa l'app Palinsestra su Linux o macOS, solo per il tuo utente.
 # Guida passo per passo, anche senza script: docs/guide/installare-app.md
 #
-# Opzioni: install/app.sh --aiuto
+# Opzioni: install/app.sh --help
 #
 # Compatibile con la bash 3.2 di macOS.
 set -euo pipefail
@@ -27,10 +27,10 @@ Compila e installa l'app Palinsestra su Linux o macOS, solo per il tuo utente.
 Guida passo per passo, anche senza script: docs/guide/installare-app.md
 
   install/app.sh                 installa da solo tutto ciò che manca, senza chiedere conferme
-  install/app.sh --aggiorna      scarica la versione nuova di Palinsestra e la installa
-  install/app.sh --prova         mostra che cosa farebbe, senza fare nulla
-  install/app.sh --disinstalla   toglie l'app; playlist e preferenze restano (con --si non chiede conferma)
-  install/app.sh --lingua en     messaggi in inglese (it = italiano); senza, segue il sistema
+  install/app.sh --update        scarica la versione nuova di Palinsestra e la installa
+  install/app.sh --dry-run       mostra che cosa farebbe, senza fare nulla
+  install/app.sh --uninstall     toglie l'app; playlist e preferenze restano (con --yes non chiede conferma)
+  install/app.sh --lang en       messaggi in inglese (it = italiano); senza, segue il sistema
 
 Può chiedere la password di amministratore. Su Mac accetta a nome tuo la licenza di Xcode.
 EOF
@@ -52,12 +52,12 @@ EOF
 REMOVE=0 UPDATE=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --aggiorna | --update) UPDATE=1 ;;
-    --prova | --dry-run) DRY=1 ;;
-    --si | --yes | -y) YES=1 ;;
-    --disinstalla | --uninstall) REMOVE=1 ;;
-    --lingua | --lang) shift ;; # già letta da comune.sh
-    -h | --aiuto | --help) usage; exit 0 ;;
+    --update | --aggiorna) UPDATE=1 ;;
+    --dry-run | --prova) DRY=1 ;;
+    --yes | -y | --si) YES=1 ;;
+    --uninstall | --disinstalla) REMOVE=1 ;;
+    --lang | --lingua) shift ;; # già letta da comune.sh
+    -h | --help | --aiuto) usage; exit 0 ;;
     *) unknown_option "$1" ;;
   esac
   shift
@@ -499,5 +499,5 @@ else
   info "La trovi in Applicazioni, dentro la tua cartella Inizio: $DEST" \
     "It is in Applications, inside your home folder: $DEST"
 fi
-info "Per aggiornarla: install/app.sh --aggiorna" "To update it: install/app.sh --update"
+info "Per aggiornarla: install/app.sh --update" "To update it: install/app.sh --update"
 info "Primi passi: docs/guide/primi-passi.md" "Getting started: docs/guide/primi-passi.md (in Italian)"

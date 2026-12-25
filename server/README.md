@@ -55,7 +55,7 @@ Per aggiornare: `git pull` e di nuovo `docker compose up -d --build`.
 
 ## LXC su Proxmox (senza Docker)
 In un container Debian 13 non privilegiato, da root, nella cartella del repository: `install/server-linux.sh`
-(facoltativo, `--prova` mostra i comandi senza eseguirli). A mano:
+(facoltativo, `--dry-run` mostra i comandi senza eseguirli). A mano:
 ```sh
 apt install -y git curl unzip clang lld llvm
 tools/bootstrap.sh

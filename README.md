@@ -46,7 +46,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
 { command -v gh >/dev/null || brew install gh; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-~/Palinsestra/install/app.sh --aggiorna
+~/Palinsestra/install/app.sh --update
 ```
 
 </details>
@@ -57,7 +57,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
 In **PowerShell** (non serve aprirlo come amministratore):
 
 ```powershell
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; $env:Path += ";$env:ProgramFiles\Git\cmd" }; if (-not (Test-Path "$HOME\Palinsestra")) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$HOME\Palinsestra" }; powershell -ExecutionPolicy Bypass -File "$HOME\Palinsestra\install\app.ps1" -Aggiorna
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; $env:Path += ";$env:ProgramFiles\Git\cmd" }; if (-not (Test-Path "$HOME\Palinsestra")) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$HOME\Palinsestra" }; powershell -ExecutionPolicy Bypass -File "$HOME\Palinsestra\install\app.ps1" -Update
 ```
 
 </details>
@@ -69,7 +69,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --
 { command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-~/Palinsestra/install/app.sh --aggiorna
+~/Palinsestra/install/app.sh --update
 ```
 
 Per Debian e Ubuntu; per Fedora e Arch cambia la prima riga: vedi la [guida](docs/guide/installare-app.md#-linux).
@@ -85,7 +85,7 @@ Docker dev'essere già installato.
 { command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-~/Palinsestra/install/server-docker.sh --aggiorna
+~/Palinsestra/install/server-docker.sh --update
 ```
 
 </details>
@@ -97,13 +97,13 @@ Docker dev'essere già installato.
 { command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-$(command -v sudo) ~/Palinsestra/install/server-linux.sh --aggiorna
+$(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 ```
 
 </details>
 
 Il progetto è privato: **la prima volta si apre il browser per entrare in GitHub**, con un account che può vederlo.
-Gli script parlano **italiano o inglese**, secondo la lingua del sistema; per sceglierla: `--lingua it` (`-Lingua it` su Windows).
+Gli script parlano **italiano o inglese**, secondo la lingua del sistema; per sceglierla: `--lang it` (`-Lang it` su Windows).
 L'accesso lo conserva il programma di GitHub (su Windows, Git); nei comandi non ci sono password né token.
 
 Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs/guide/installare-app.md),

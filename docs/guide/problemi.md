@@ -35,7 +35,7 @@ Lo script attiva da solo la **Modalità sviluppatore**. A mano: Win+R, `ms-setti
 ### Windows: «Unable to find suitable Visual Studio toolchain»
 
 In Visual Studio manca **Sviluppo di applicazioni desktop con C++**, oppure Windows aspetta un riavvio. Chiudi Visual Studio e
-rilancia lo script con `-Aggiorna`: aggiunge da solo quello che manca. A mano: *Visual Studio Installer* → **Modifica** →
+rilancia lo script con `-Update`: aggiunge da solo quello che manca. A mano: *Visual Studio Installer* → **Modifica** →
 spunta quella voce e controlla che a destra ci siano **C++ ATL** e **Windows SDK**.
 
 ### Mac: errore su `CoreSimulator` o «xcodebuild failed to load a required plug-in»
@@ -212,7 +212,7 @@ Sono nella cartella **Immagini**.
 
 ### La porta è già usata
 
-Scegline un'altra: `install/server-docker.sh --porta 8751`, oppure senza Docker
+Scegline un'altra: `install/server-docker.sh --port 8751`, oppure senza Docker
 [così](installare-server.md#cambiare-porta-o-cartella-delle-registrazioni).
 
 ### Con Docker continua a riavviarsi, o parla di permessi
