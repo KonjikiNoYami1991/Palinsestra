@@ -129,7 +129,9 @@ done
 # ---------------------------------------------------------------------- avvio
 say "2/3 · Costruisco e avvio (la prima volta possono volerci diversi minuti)"
 if [ "$WLTV" = 1 ]; then set -- --profile wltv; else set --; fi
-run docker compose "$@" up -d --build
+# --pull: anche le immagini di base (Dart, Debian) sono quelle aggiornate.
+run docker compose "$@" build --pull
+run docker compose "$@" up -d
 [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla."; exit 0; }
 
 say "3/3 · Controllo che risponda"

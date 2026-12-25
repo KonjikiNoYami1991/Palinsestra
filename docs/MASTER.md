@@ -50,7 +50,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   WorldLiveTV. Usata a mano su Linux con flussi di prova, mai con canali veri.
 - ⚠️ `app/android` e `app/ios`: progetti scritti ma **mai compilati** (in cloud la rete blocca `dl.google.com`). macOS
   27.3: compilata con `install/app.sh`, parte, canali veri ok (non ancora VPN, DRM, registrazioni). Windows mai compilato su
-  una macchina vera; `install/app.ps1` mai eseguito.
+  una macchina vera; `install/app.ps1` provato fino alla compilazione.
 - ✅ Canali DRM: provati con un flusso cifrato ClearKey, app su Linux + Chrome. Mai provati: Widevine e PlayReady veri,
   WebView2 su Windows, WebView su Android. Vedi `docs/ARCHITECTURE.md`, «Canali protetti (DRM)».
 - ✅ VPN dell'app, OpenVPN e WireGuard (`vpn/`, Go, spazio utente), a richiesta e solo per playlist, gruppi o canali scelti:
@@ -115,7 +115,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - Dipendenze native **incluse** in `third_party/` (vedi il suo README): SQLite 3.55.0 compilato dal sorgente
   dal build hook di `sqlite3` (`source: source` nei `pubspec.yaml`; serve un compilatore C), mimalloc e libmpv
   per Windows/macOS/iOS/Android con sha256 in `deps.tsv`. `tools/deps.sh verify|fetch|install <piattaforma>`.
-- Flutter: `tools/bootstrap.sh --flutter` (3.50.3 in `/opt/flutter`); verifica dell'app con `tools/check.sh app`.
+- **Versioni non obsolete** (richiesta utente): `tools/versions.py` dice se Flutter, Dart e Go degli script sono gli ultimi
+  stabili; `tools/versions.py aggiorna` li cambia ovunque. Poi `pub upgrade` nei pacchetti e tutti i controlli.
+- Flutter: `tools/bootstrap.sh --flutter` (3.50.4 in `/opt/flutter`); verifica dell'app con `tools/check.sh app`.
   Build Linux: `libgtk-3-dev libmpv-dev libsecret-1-dev`; mimalloc arriva da `third_party/` (qui GitHub ne blocca il download).
 
 ## 7. Prossimi passi consigliati (in ordine)

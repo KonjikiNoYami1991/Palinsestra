@@ -14,7 +14,7 @@
 # Compatibile con la bash 3.2 di macOS.
 set -euo pipefail
 
-FLUTTER_VERSION=3.50.3
+FLUTTER_VERSION=3.50.4
 GO_VERSION=1.27.5
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OS="$(uname -s)"
@@ -272,13 +272,13 @@ else
   case "$PLATFORM-$ARCH" in
     linux-x86_64)
       url="$base/linux/flutter_linux_$FLUTTER_VERSION-stable.tar.xz"
-      hash=2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce ;;
+      hash=42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468 ;;
     macos-arm64)
       url="$base/macos/flutter_macos_arm64_$FLUTTER_VERSION-stable.zip"
-      hash=2a6c9fef5472d4edf8ca56ac32ba9b09220146c10e07ca219cd4b7d65cb981ae ;;
+      hash=1a2b7f8d79929ac65234d9e779f88be6f7ef94b1244abd694637c371ed72f8ed ;;
     macos-x86_64)
       url="$base/macos/flutter_macos_$FLUTTER_VERSION-stable.zip"
-      hash=f28ce50c8d1b6263bc9eba2f6e666e7d646a1d2d7e9260a8853e4c9618e38bde ;;
+      hash=e8bda45ddb055a6358e5d466f98390a713e52de3703980fd248e9660be03a539 ;;
     linux-aarch64) url="" hash="" ;; # nessun archivio ufficiale: si usa git
     *) die "Processore non supportato: $ARCH" ;;
   esac
@@ -416,6 +416,14 @@ Categories=AudioVideo;Video;Player;TV;
 StartupWMClass=org.palinsestra.palinsestra
 EOF
 fi
+
+# Le versioni precedenti degli strumenti, scaricate da questo script, non servono più.
+for old in "$TOOLS"/flutter-[0-9]* "$TOOLS"/go-[0-9]*; do
+  case "$old" in *'*' | "$TOOLS/flutter-$FLUTTER_VERSION" | "$GO_DIR") continue ;; esac
+  # I moduli di Go sono in sola lettura.
+  run chmod -R u+w "$old"
+  run rm -rf "$old"
+done
 
 [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla."; exit 0; }
 say "✓ Palinsestra è installata"

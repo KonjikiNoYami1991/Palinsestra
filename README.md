@@ -27,7 +27,7 @@ registrazioni e un server facoltativo per l'homelab.
 </div>
 
 > ⚠️ **Stato (dicembre 2026):** in sviluppo. L'app per computer è completa per le prime prove: su Linux è stata compilata e
-> usata con flussi di prova, su macOS **parte e mostra canali veri**, su Windows **non è mai stata avviata**.
+> usata con flussi di prova, su macOS **parte e mostra canali veri**, su Windows **non è mai stata compilata**.
 > Android e iOS hanno il progetto, mai compilato. Il dettaglio è in [Che cosa è stato provato](#-che-cosa-è-stato-provato).
 
 ## 🚀 Per iniziare
@@ -42,7 +42,7 @@ Prima installa **Xcode** dall'App Store e aprilo una volta. Poi, nel Terminale:
 
 ```sh
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
-{ command -v brew >/dev/null || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; } &&
+{ command -v brew >/dev/null || { sudo -v && NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; }; } &&
 { command -v gh >/dev/null || brew install gh; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
@@ -185,7 +185,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 |---|---|---|
 | Playlist, guida, libreria, archivi | Test automatici | Playlist e guide vere |
 | App su Linux | Compilata, installata e usata con flussi di prova | Canali veri; Fedora e Arch |
-| App su Windows | Solo parti del codice, da Linux | Tutto: script `install\app.ps1`, compilazione e uso |
+| App su Windows | Parti del codice, da Linux; script su un PC vero, fino alla compilazione | Compilazione e uso |
 | App su macOS | Su macOS 27.3: compilata con lo script, avviata, canali veri di una lista gratuita e un flusso diretto in 4K | Aggiornamento, registrazioni, VPN, canali DRM |
 | Server | Test automatici; installazione su Ubuntu 24.04 | Costruzione completa dell'immagine Docker, LXC, ARM |
 | VPN | Su Linux con server di prova | Un servizio VPN vero, Windows e macOS |
@@ -199,7 +199,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 |---|---|
 | Linux | Funziona con flussi di prova |
 | macOS | Funziona con canali veri (provata su macOS 27.3) |
-| Windows | Pronta da compilare, mai provata su un computer vero |
+| Windows | Pronta da compilare, script provato in parte su un PC vero |
 | Android · Android TV · Google TV | Progetto scritto (gesti e picture-in-picture compresi), mai compilato; senza VPN e senza cambio automatico 50/60 Hz |
 | Fire TV Stick (Fire OS) | Come Android (stessa app) |
 | Fire TV con Vega OS | Da valutare (non esegue app Android) |

@@ -32,6 +32,12 @@ powershell -ExecutionPolicy Bypass -File install\app.ps1
 
 Lo script attiva da solo la **Modalità sviluppatore**. A mano: Win+R, `ms-settings:developers`, sposta l'interruttore.
 
+### Windows: «Unable to find suitable Visual Studio toolchain»
+
+In Visual Studio manca **Sviluppo di applicazioni desktop con C++**, oppure Windows aspetta un riavvio. Chiudi Visual Studio e
+rilancia lo script con `-Aggiorna`: aggiunge da solo quello che manca. A mano: *Visual Studio Installer* → **Modifica** →
+spunta quella voce e controlla che a destra ci siano **C++ ATL** e **Windows SDK**.
+
 ### Mac: errore su `CoreSimulator` o «xcodebuild failed to load a required plug-in»
 
 Xcode non ha completato il primo avvio, per esempio dopo un aggiornamento. Lo script attuale se ne accorge e lo sistema da

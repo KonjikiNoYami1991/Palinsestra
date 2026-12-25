@@ -27,7 +27,7 @@ recordings and an optional homelab server.
 </div>
 
 > ⚠️ **Status (December 2026):** in development. The desktop app is complete enough for first trials: on Linux it has been
-> built and used with test streams, on macOS it **starts and plays real channels**, on Windows it has **never been started**.
+> built and used with test streams, on macOS it **starts and plays real channels**, on Windows it has **never been built**.
 > Android and iOS have a project that was never built. Details in [What has been tried](#-what-has-been-tried).
 
 ## 🚀 Getting started
@@ -42,7 +42,7 @@ First install **Xcode** from the App Store and open it once. Then, in Terminal:
 
 ```sh
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
-{ command -v brew >/dev/null || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; } &&
+{ command -v brew >/dev/null || { sudo -v && NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; }; } &&
 { command -v gh >/dev/null || brew install gh; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
@@ -187,7 +187,7 @@ Python; see the [guide](docs/guide/worldlivetv.md).
 |---|---|---|
 | Playlists, guide, library, storage | Automated tests | Real playlists and guides |
 | App on Linux | Built, installed and used with test streams | Real channels; Fedora and Arch |
-| App on Windows | Only parts of the code, from Linux | Everything: `install\app.ps1` script, build and use |
+| App on Windows | Parts of the code, from Linux; script on a real PC, up to the build | Build and use |
 | App on macOS | On macOS 27.3: built with the script, started, real channels from a free list and a direct 4K stream | Updating, recordings, VPN, DRM channels |
 | Server | Automated tests; installation on Ubuntu 24.04 | Full Docker image build, LXC, ARM |
 | VPN | On Linux with test servers | A real VPN service, Windows and macOS |
@@ -201,7 +201,7 @@ Python; see the [guide](docs/guide/worldlivetv.md).
 |---|---|
 | Linux | Works with test streams |
 | macOS | Works with real channels (tried on macOS 27.3) |
-| Windows | Ready to build, never tried on a real computer |
+| Windows | Ready to build, script partly tried on a real PC |
 | Android · Android TV · Google TV | Project written (gestures and picture-in-picture included), never built; no VPN and no automatic 50/60 Hz switching |
 | Fire TV Stick (Fire OS) | Same as Android (same app) |
 | Fire TV on Vega OS | Under evaluation (cannot run Android apps) |

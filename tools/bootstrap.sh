@@ -18,7 +18,7 @@ if ! command -v dart >/dev/null 2>&1; then
   ln -sf "$SDK/bin/dart" /usr/local/bin/dart
 fi
 if [ "${1:-}" = "--flutter" ] && ! command -v flutter >/dev/null 2>&1; then
-  FLUTTER_VERSION=3.50.3   # Dart 3.14, come i pacchetti
+  FLUTTER_VERSION=3.50.4   # Dart 3.14, come i pacchetti
   if [ ! -x /opt/flutter/bin/flutter ]; then
     echo "Scarico Flutter $FLUTTER_VERSION..."
     curl -sSfL --retry 3 \

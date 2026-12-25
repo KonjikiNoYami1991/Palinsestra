@@ -27,8 +27,8 @@ param([switch]$Prova, [switch]$Si, [switch]$Disinstalla, [switch]$Aggiorna)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # senza, su PowerShell 5.1 i download sono lentissimi
 
-$FlutterVersion = '3.50.3'
-$FlutterHash = '83e0f5179acbef95a2f01db609753820296834fb7b4e15907a425726fb9963b3'
+$FlutterVersion = '3.50.4'
+$FlutterHash = 'e0a7cffff696d6ecb906d4d67b1366a2b35889927f833c47aa994266693bece2'
 # Go serve a compilare il componente della VPN. Archivio ufficiale: è quello che
 # Go stesso scarica per aggiornarsi, e lo sha256 è verificato con sum.golang.org.
 $GoVersion = '1.27.5'
@@ -360,8 +360,8 @@ function Find-Python {
 $Python = Find-Python
 if (-not $Python -and (Get-Command winget -ErrorAction SilentlyContinue)) {
     Write-Host '  Per i canali WorldLiveTV serve Python 3: lo installo con winget, solo per il tuo utente.'
-    Install-Package 'Python.Python.3.13' @('--scope', 'user')
-    $Fresh = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'
+    Install-Package 'Python.Python.3.14' @('--scope', 'user')
+    $Fresh = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\python.exe'
     $Python = if (Test-Path $Fresh) { $Fresh } else { Find-Python }
 }
 if ($Python -or $Prova) {
@@ -385,6 +385,13 @@ Invoke-Step "Creo la voce nel menu Start: $Shortcut" {
     $Link.Description = 'Lettore IPTV per le tue playlist legali'
     $Link.Save()
 }
+# Le versioni precedenti degli strumenti, scaricate da questo script, non servono più.
+Get-ChildItem $Tools -Directory -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match '^(flutter|go)-\d' -and $_.FullName -notin $FlutterDir, $GoDir } |
+    ForEach-Object {
+        $Old = $_.FullName
+        Invoke-Step "Rimuovo $Old" { Remove-Item -Recurse -Force $Old -ErrorAction SilentlyContinue }
+    }
 if ($Prova) { Say 'Era solo una prova: non ho cambiato nulla.'; exit 0 }
 
 Say 'Palinsestra è installata: la trovi nel menu Start.'

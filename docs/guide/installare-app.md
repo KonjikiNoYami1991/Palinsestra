@@ -21,8 +21,8 @@ tua cartella Inizio. Il progetto è privato: la prima volta si apre il browser p
 Windows 10 o 11 a 64 bit.
 
 > [!WARNING]
-> La versione attuale non è ancora stata provata su Windows, script compreso. Se qualcosa si ferma, il messaggio
-> d'errore è prezioso: conservalo.
+> Su un PC vero lo script ha installato i programmi e scaricato gli strumenti, ma l'app non è ancora stata compilata né
+> avviata. Se qualcosa si ferma, il messaggio d'errore è prezioso: conservalo.
 
 ### Con un comando
 
@@ -34,12 +34,14 @@ Windows 10 o 11 a 64 bit.
 
    Se hai già la cartella: `powershell -ExecutionPolicy Bypass -File install\app.ps1`
 
-2. Quello che manca lo installa lo script, chiedendo conferma prima di ogni passo: Git, gli strumenti C++ di Microsoft
-   (diversi GB), la **Modalità sviluppatore** e Flutter. Quando serve, Windows ti chiede il **permesso di
-   amministratore**. Confermando accetti anche le licenze dei programmi installati.
+2. Lo script fa tutto da solo, **senza chiederti conferme**: installa ciò che manca e prosegue. Se hai Visual Studio,
+   chiudilo prima. L'unica cosa che può chiederti è il **permesso di amministratore** di Windows. Ecco che cosa installa,
+   accettandone le licenze a nome tuo:
 
-   Ti propone anche **Python**, che serve solo ai [canali WorldLiveTV](worldlivetv.md), e **Go** (circa 80 MB), che
-   serve a compilare la [VPN dell'app](usare-app.md#️-vpn). Se non ti interessano, rispondi di no.
+   - **Git** e gli **strumenti C++ di Microsoft**, col Windows SDK (diversi GB). Se hai già Visual Studio, li aggiunge lì;
+   - la **Modalità sviluppatore** di Windows, che puoi spegnere dopo l'installazione;
+   - **Flutter** e **Go** (per la [VPN dell'app](usare-app.md#️-vpn)), in una cartella a parte, usati solo per compilare;
+   - **Python**, se manca, per i [canali WorldLiveTV](worldlivetv.md).
 
 3. Alla fine trovi **Palinsestra** nel menu Start.
 
@@ -51,11 +53,11 @@ Windows 10 o 11 a 64 bit.
 1. Installa **Git**: `winget install -e --id Git.Git`
 2. Installa **Visual Studio** (la versione Community è gratuita) da
    [visualstudio.microsoft.com](https://visualstudio.microsoft.com/). Nell'installazione spunta **Sviluppo di
-   applicazioni desktop con C++** e, nei dettagli a destra, anche **C++ ATL** per gli strumenti più recenti.
+   applicazioni desktop con C++** e, nei dettagli a destra, controlla che ci siano **C++ ATL** e **Windows SDK**.
    Visual Studio *Code* è un altro programma e non basta.
 3. Attiva la **Modalità sviluppatore**: premi Win+R, scrivi `ms-settings:developers`, dai Invio e sposta
    l'interruttore.
-4. Scarica [Flutter 3.50.3 per Windows](https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.3-stable.zip)
+4. Scarica [Flutter 3.50.4 per Windows](https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.4-stable.zip)
    ed estrailo in una cartella tua, per esempio `C:\flutter` (non in `Programmi`).
 5. Dalla cartella `Palinsestra`:
 
@@ -89,7 +91,7 @@ macOS 12 o successivo, processore Apple o Intel.
 
    ```sh
    export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
-   { command -v brew >/dev/null || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; } &&
+   { command -v brew >/dev/null || { sudo -v && NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; }; } &&
    { command -v gh >/dev/null || brew install gh; } &&
    { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
    { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
@@ -99,8 +101,8 @@ macOS 12 o successivo, processore Apple o Intel.
    Se hai già la cartella, da lì basta `install/app.sh`.
 
 3. Se manca altro, lo script lo sistema e prosegue: licenza e componenti di Xcode, [Homebrew](https://brew.sh/it/),
-   CocoaPods, Flutter. Chiede conferma prima di ogni passo e, quando serve, la password del Mac: mentre la scrivi non si
-   vede nulla, è normale.
+   CocoaPods, Flutter. Non chiede conferme, e accetta a nome tuo la licenza di Xcode. Quando serve ti chiede la password
+   del Mac: mentre la scrivi non si vede nulla, è normale.
 
 4. Trovi **Palinsestra** nella cartella Applicazioni **della tua cartella Inizio** (`~/Applications`), non in
    quella generale: così non serve la password.
@@ -118,8 +120,8 @@ macOS 12 o successivo, processore Apple o Intel.
    brew install cocoapods
    ```
 
-2. Scarica Flutter 3.50.3: [processori Apple](https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.3-stable.zip)
-   oppure [Intel](https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_3.50.3-stable.zip).
+2. Scarica Flutter 3.50.4: [processori Apple](https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.4-stable.zip)
+   oppure [Intel](https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_3.50.4-stable.zip).
    Estrailo nella tua cartella Inizio, così da avere `~/flutter`.
 3. Dalla cartella `Palinsestra`:
 
@@ -157,11 +159,11 @@ Su altri sistemi cambia solo la prima riga:
 | Sistema | Prima riga |
 |---|---|
 | Fedora | `{ command -v gh >/dev/null \|\| sudo dnf install -y git gh; } &&` |
-| Arch | `{ command -v gh >/dev/null \|\| sudo pacman -S --needed git github-cli; } &&` |
+| Arch | `{ command -v gh >/dev/null \|\| sudo pacman -S --needed --noconfirm git github-cli; } &&` |
 
 Se hai già la cartella, da lì basta `install/app.sh`, **senza** `sudo`.
 
-Se mancano dei pacchetti, lo script ti mostra il comando esatto e chiede il permesso prima di usare `sudo`. Alla
+Se mancano dei pacchetti, lo script ti mostra il comando esatto e li installa con `sudo`, che può chiederti la password. Alla
 fine trovi **Palinsestra** nel menù delle applicazioni.
 
 Per conservare le password delle playlist serve un portachiavi attivo: GNOME e KDE lo hanno già (GNOME Keyring,
@@ -180,10 +182,10 @@ KWallet). Senza, l'app funziona ma dimentica le credenziali alla chiusura, e te 
 
    (`python3-requests` serve solo ai canali WorldLiveTV.)
 
-2. Scarica Flutter 3.50.3 nella tua cartella:
+2. Scarica Flutter 3.50.4 nella tua cartella:
 
    ```sh
-   curl -L https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz | tar -xJ -C ~
+   curl -L https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.4-stable.tar.xz | tar -xJ -C ~
    export PATH="$HOME/flutter/bin:$PATH"
    ```
 
@@ -230,7 +232,7 @@ Sposta il file accanto al programma dell'app: nella cartella `Release` su Window
 
 **Android, Android TV e Fire TV** (la stessa app per tutti):
 
-1. installa Flutter 3.50.3 come per il tuo sistema, qui sopra, e [Android Studio](https://developer.android.com/studio),
+1. installa Flutter 3.50.4 come per il tuo sistema, qui sopra, e [Android Studio](https://developer.android.com/studio),
    che porta con sé gli strumenti di Android; poi lancia `flutter doctor --android-licenses`;
 2. dalla cartella `Palinsestra`:
 

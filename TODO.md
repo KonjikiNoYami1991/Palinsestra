@@ -4,7 +4,8 @@ Elenco operativo e dettagliato. La visione per fasi è in [`docs/ROADMAP.md`](do
 Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 
 ## Prove che può fare solo l'utente (dicembre 2026)
-- [ ] Windows vero: `install/app.ps1` (mai eseguito, nemmeno a vuoto) e app compilata
+- [~] Windows vero: `install/app.ps1` provato fino alla compilazione, fermata da componenti di Visual Studio mancanti
+      (corretto, da riprovare); poi app compilata e avviata
 - [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
 - [x] Mac vero (macOS 27.3): `install/app.sh` compila, l'app parte, canali veri di una lista gratuita e flusso diretto 4K
 - [ ] Mac: `--aggiorna`, registrazioni, VPN, canali DRM · Android/Android TV, iPhone: mai compilati
@@ -74,6 +75,8 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Script facoltativi (`install/`): app su Linux provata da zero, con aggiornamento e rimozione (Ubuntu 24.04);
       server con systemd idem; server con Docker provato con l'immagine già pronta
 - [x] Un comando solo per scaricare, installare e aggiornare (README e guide), con accesso a GitHub da browser
+- [x] Niente conferme negli script, tranne per disinstallare (richiesta utente)
+- [x] Versioni aggiornate (richiesta utente): `tools/versions.py` controlla e aggiorna Flutter, Dart e Go con gli sha256
 - [ ] Android: script per compilare l'APK, dopo una prima compilazione riuscita
 - [ ] Provare: `install/app.ps1` su Windows, `install/app.sh` su Fedora e Arch, costruzione completa
       dell'immagine Docker, LXC vero, ARM

@@ -132,6 +132,10 @@ else
   run mv "$tmp/dart-sdk" "$SDK"
   run rm -rf "$tmp"
 fi
+# Le versioni precedenti scaricate da questo script non servono più.
+for old in "$TOOLS"/dart-[0-9]*; do
+  case "$old" in *'*' | "$SDK") ;; *) run rm -rf "$old" ;; esac
+done
 
 say "3/4 · Compilo il server"
 out="$TOOLS/uscita"

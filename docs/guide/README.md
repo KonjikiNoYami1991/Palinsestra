@@ -69,7 +69,7 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 |---|---|
 | App su Linux (Ubuntu 24.04, PC a 64 bit) | ✅ compilata, installata e usata |
 | App su macOS 27.3 | ✅ compilata, avviata e usata con canali veri; ⚠️ da provare registrazioni, VPN, canali protetti |
-| App su Windows | ⚠️ da provare |
+| App su Windows | ⚠️ script provato in parte su un PC vero; app mai compilata |
 | Registrazioni, pausa della diretta e ricerca nella guida dell'app | ✅ usate su Linux con flussi di prova; ⚠️ mai con canali veri, né su Mac o Windows |
 | Finestre staccate e apertura dei file `.m3u` | ✅ usate su Linux |
 | VPN dell'app (OpenVPN e WireGuard) | ✅ usata su Linux con server di prova; ⚠️ mai con un servizio VPN vero, né su Windows o Mac |
@@ -124,7 +124,10 @@ Sono **facoltativi**: ogni guida spiega anche i passi a mano. Si lanciano dalla 
 
 Le loro promesse:
 
-- **Ti dicono prima che cosa faranno**, e chiedono conferma prima di installare programmi sul sistema.
+- **Ti dicono prima che cosa faranno**, poi vanno avanti da soli: niente conferme, al massimo la password o il permesso di
+  amministratore. Le licenze dei programmi che installano le accettano a nome tuo. Chiedono conferma solo per disinstallare.
+- **Usano versioni recenti e controllate** di Flutter, Dart e Go: le ultime provate con Palinsestra, verificate con la loro
+  impronta (sha256) prima di usarle.
 - **Non cancellano mai i tuoi dati**: playlist, preferiti e impostazioni restano anche se disinstalli.
 - **La prova a vuoto** elenca i comandi senza eseguirli.
 - **Sistemano da soli quello che manca** e proseguono, dove si può fare in modo sicuro.
