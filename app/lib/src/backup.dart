@@ -19,6 +19,7 @@ abstract final class AppBackup {
     'parental.json',
     'reminders.json',
     'record-rules.json',
+    'viewing.json',
   ];
 
   static String _in(String dir, String name) =>

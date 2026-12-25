@@ -19,6 +19,7 @@ import '../key_bindings.dart';
 import '../library_controller.dart';
 import '../logo_cache.dart';
 import '../local_recorder.dart';
+import '../media_library.dart';
 import '../multiview.dart';
 import '../parental.dart';
 import '../playback.dart';
@@ -34,6 +35,7 @@ import 'playlist_manager.dart';
 import 'parental_dialog.dart';
 import 'profile_menu.dart';
 import 'settings_dialog.dart';
+import 'media_page.dart';
 import 'multiview_page.dart';
 import 'record_now.dart';
 import 'recordings_page.dart';
@@ -65,6 +67,7 @@ class HomePage extends StatefulWidget {
     this.window = const NoWindow(),
     this.multiview,
     this.recorder,
+    this.media,
     this.tools,
     this.sync,
     this.windows,
@@ -80,6 +83,7 @@ class HomePage extends StatefulWidget {
   final WindowControl window;
   final MultiviewSupport? multiview;
   final LocalRecorder? recorder;
+  final MediaLibrary? media;
   final AppTools? tools;
   final DeviceSync? sync;
   final DetachedWindows? windows;
@@ -359,6 +363,16 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// Film e serie, se c'è almeno un accesso Xtream Codes.
+  VoidCallback? get _openMedia => switch (widget.media) {
+    final m? when m.sources.isNotEmpty => () => showMedia(
+      context,
+      media: m,
+      parental: parental,
+    ),
+    _ => null,
+  };
+
   void _toggleRecord() {
     if ((recorder, player.channel) case (final r?, final c?)) {
       toggleRecording(context, r, c);
@@ -437,6 +451,13 @@ class _HomePageState extends State<HomePage> {
   void _toggleFullscreen() => _setFullscreen(!_fullscreen);
 
   void _zap(int delta) {
+    // Da un film non si finisce per sbaglio su un canale; in una serie si
+    // passa all'episodio accanto.
+    if (MediaLibrary.isMedia(player.channel)) {
+      unawaited(widget.media?.playNeighbour(delta));
+      player.showInfo();
+      return;
+    }
     final list = lib.visibleChannels;
     if (list.isEmpty) return;
     final current = player.channel;
@@ -523,7 +544,9 @@ class _HomePageState extends State<HomePage> {
   /// solo collegamento.
   Future<void> _detach() async {
     final channel = player.channel, windows = widget.windows;
-    if (channel == null || windows == null) return;
+    if (channel == null || windows == null || MediaLibrary.isMedia(channel)) {
+      return;
+    }
     await player.stop();
     try {
       await windows.open(channel);
@@ -587,7 +610,7 @@ class _HomePageState extends State<HomePage> {
 
   void _toggleCurrentFavorite() {
     final c = player.channel;
-    if (c != null) lib.toggleFavorite(c);
+    if (c != null && !MediaLibrary.isMedia(c)) lib.toggleFavorite(c);
   }
 
   void _showFavoriteList(int n) {
@@ -634,6 +657,7 @@ class _HomePageState extends State<HomePage> {
     },
     AppAction.record => _toggleRecord,
     AppAction.recordings => _openRecordings,
+    AppAction.movies => () => _openMedia?.call(),
     AppAction.stop => () => player.stop(),
     AppAction.guide => _openGuide,
     AppAction.favorite => _toggleCurrentFavorite,
@@ -731,8 +755,13 @@ class _HomePageState extends State<HomePage> {
                 touchLock: AppFolders.mobile,
                 onZap: _zap,
                 wheelZaps: widget.settings.wheelZaps,
-                onDetach: widget.windows == null ? null : _detach,
+                onDetach:
+                    widget.windows == null ||
+                        MediaLibrary.isMedia(player.channel)
+                    ? null
+                    : _detach,
                 recorder: recorder,
+                media: widget.media,
               );
               final Widget body;
               if (_fullscreen || _mini) {
@@ -795,6 +824,7 @@ class _HomePageState extends State<HomePage> {
       tools: widget.tools,
       sync: widget.sync,
       onRecordings: widget.recorder == null ? null : _openRecordings,
+      onMedia: _openMedia,
       onGuide: _openGuide,
       onMultiview: widget.multiview == null ? null : _openMultiview,
       onOpenGroups: () => _scaffold.currentState?.openDrawer(),
@@ -842,6 +872,7 @@ class _HomePageState extends State<HomePage> {
           tools: widget.tools,
           sync: widget.sync,
           onRecordings: widget.recorder == null ? null : _openRecordings,
+          onMedia: _openMedia,
           onGuide: _openGuide,
           onMultiview: widget.multiview == null ? null : _openMultiview,
         ),
@@ -1322,6 +1353,7 @@ class _ChannelPanel extends StatelessWidget {
     this.tools,
     this.sync,
     this.onRecordings,
+    this.onMedia,
     this.onOpenGroups,
     this.onMultiview,
   });
@@ -1330,6 +1362,7 @@ class _ChannelPanel extends StatelessWidget {
   final AppTools? tools;
   final DeviceSync? sync;
   final VoidCallback? onRecordings;
+  final VoidCallback? onMedia;
 
   /// Apre il multiview (se l'app lo offre).
   final VoidCallback? onMultiview;
@@ -1418,6 +1451,13 @@ class _ChannelPanel extends StatelessWidget {
                   onPressed: onGuide,
                   icon: const Icon(Icons.calendar_view_week),
                 ),
+                if (onMedia case final open?)
+                  IconButton(
+                    key: const Key('open-media'),
+                    tooltip: 'Film e serie (N)',
+                    onPressed: open,
+                    icon: const Icon(Icons.movie_outlined),
+                  ),
                 if (onRecordings case final open?)
                   IconButton(
                     key: const Key('open-recordings'),

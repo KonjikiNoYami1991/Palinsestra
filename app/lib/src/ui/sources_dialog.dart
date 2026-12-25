@@ -525,8 +525,8 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
           ),
         if (type != _SourceType.file)
           Text(
-            '${type == _SourceType.xtream ? 'Arrivano i canali in diretta e la '
-                      'guida TV, non film e serie. ' : ''}'
+            '${type == _SourceType.xtream ? 'Arrivano canali in diretta, guida '
+                      'TV, film e serie. ' : ''}'
             'Utente, password e token vanno nel portachiavi del sistema: '
             'con la playlist resta solo l\'indirizzo senza segreti.',
             style: theme.textTheme.bodySmall,

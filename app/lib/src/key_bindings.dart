@@ -15,6 +15,7 @@ enum AppAction {
   live('Torna in diretta'),
   record('Registra il canale, o ferma la registrazione'),
   recordings('Registrazioni'),
+  movies('Film e serie'),
   stop('Ferma'),
   guide('Guida a griglia'),
   favorite('Canale in visione nei/fuori dai preferiti'),
@@ -67,6 +68,7 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
   AppAction.live: [LogicalKeyboardKey.keyD],
   AppAction.record: [LogicalKeyboardKey.keyE, LogicalKeyboardKey.mediaRecord],
   AppAction.recordings: [LogicalKeyboardKey.keyH],
+  AppAction.movies: [LogicalKeyboardKey.keyN],
   AppAction.stop: [LogicalKeyboardKey.mediaStop],
   AppAction.guide: [
     LogicalKeyboardKey.keyG,

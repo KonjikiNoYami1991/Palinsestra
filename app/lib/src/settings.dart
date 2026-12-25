@@ -13,6 +13,7 @@ import 'package:storage_core/storage_core.dart';
 import 'key_bindings.dart';
 import 'library_controller.dart';
 import 'local_recorder.dart';
+import 'media_library.dart';
 import 'playback.dart';
 import 'sleep_timer.dart';
 import 'tracks.dart';
@@ -808,7 +809,8 @@ class AppSettings extends ChangeNotifier {
     void fromPlayback() {
       final key = playback.channel?.key.value;
       if (key == null || key == playing) return;
-      // Una registrazione non è "l'ultimo canale".
+      // Una registrazione o un film non sono "l'ultimo canale".
+      if (MediaLibrary.isMedia(playback.channel)) return;
       if (playback.channel?.primary.source.id ==
           LocalRecorder.recordingSource) {
         return;

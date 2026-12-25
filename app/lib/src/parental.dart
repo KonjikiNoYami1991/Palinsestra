@@ -11,6 +11,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
+import 'media_library.dart';
+
 /// Controllo parentale: PIN (salvato solo come impronta PBKDF2 con sale,
 /// mai in chiaro), gruppi e canali bloccati, gruppi per adulti nascosti.
 ///
@@ -241,10 +243,19 @@ class ParentalControl extends ChangeNotifier {
   bool isAdultGroup(GroupNode g) =>
       g.path.any((segment) => _adult.hasMatch(segment));
 
+  /// Categoria per adulti da nascondere adesso? (film e serie)
+  bool hidesName(String category) =>
+      active && _hideAdult && _adult.hasMatch(category);
+
   /// Il canale richiede il PIN adesso? (bloccato da solo, dal suo gruppo o
   /// da un gruppo per adulti.)
   bool requiresPin(ChannelNode c, ChannelLibrary lib) {
     if (!active) return false;
+    if (MediaLibrary.isMedia(c)) {
+      // Film ed episodi non stanno nell'albero dei canali.
+      return _lockedSources.contains(c.primary.source.id) ||
+          _adult.hasMatch(c.primary.entry.group ?? '');
+    }
     _refresh(lib);
     return _cachedLocked.contains(c.key) || _cachedAdult.contains(c.key);
   }

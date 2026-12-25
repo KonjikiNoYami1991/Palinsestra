@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import '../local_recorder.dart';
+import '../media_library.dart';
 import '../playback.dart';
 import '../sleep_timer.dart';
 import '../stream_stats.dart';
@@ -41,10 +42,12 @@ class PlayerPane extends StatefulWidget {
     this.touchLock = false,
     this.wheelZaps = false,
     this.recorder,
+    this.media,
   });
 
   /// Registrazione su questo computer (senza: niente pulsante).
   final LocalRecorder? recorder;
+  final MediaLibrary? media;
 
   /// Canale successivo (+1) o precedente (−1).
   final ValueChanged<int>? onZap;
@@ -247,6 +250,7 @@ class _PlayerPaneState extends State<PlayerPane> {
                         library: widget.library,
                         playback: p,
                         recorder: widget.recorder,
+                        media: widget.media,
                         visible: visible,
                       ),
                     ),
@@ -382,8 +386,11 @@ class _InfoBar extends StatelessWidget {
     required this.library,
     required this.playback,
     required this.recorder,
+    required this.media,
     required this.visible,
   });
+
+  final MediaLibrary? media;
 
   final LocalRecorder? recorder;
   final bool visible;
@@ -535,6 +542,9 @@ class _InfoBar extends StatelessWidget {
                 playback: playback,
                 visible: visible,
                 trailing: switch (recorder) {
+                  _ when MediaLibrary.isMedia(channel) => _EpisodeButtons(
+                    media: media,
+                  ),
                   final r? when r.canRecord(channel) => _RecordButton(
                     recorder: r,
                     channel: channel,
@@ -574,6 +584,40 @@ class _InfoBar extends StatelessWidget {
 }
 
 /// Registra il canale in visione, o ferma la registrazione.
+/// Episodio prima e dopo (niente, per un film).
+class _EpisodeButtons extends StatelessWidget {
+  const _EpisodeButtons({required this.media});
+
+  final MediaLibrary? media;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = media;
+    if (m == null) return const SizedBox.shrink();
+    final before = m.neighbour(-1), after = m.neighbour(1);
+    return Wrap(
+      children: [
+        if (before != null)
+          IconButton(
+            key: const Key('player-episode-before'),
+            tooltip: 'Episodio precedente',
+            color: Colors.white,
+            onPressed: () => m.playNeighbour(-1),
+            icon: const Icon(Icons.skip_previous),
+          ),
+        if (after case final e?)
+          TextButton.icon(
+            key: const Key('player-episode-after'),
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            onPressed: () => m.playNeighbour(1),
+            icon: const Icon(Icons.skip_next),
+            label: Text('Prossimo: S${e.season} E${e.number}'),
+          ),
+      ],
+    );
+  }
+}
+
 class _RecordButton extends StatelessWidget {
   const _RecordButton({required this.recorder, required this.channel});
 

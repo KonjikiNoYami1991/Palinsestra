@@ -26,6 +26,7 @@ import 'src/hybrid_engine.dart';
 import 'src/keychain_vault.dart';
 import 'src/library_controller.dart';
 import 'src/local_recorder.dart';
+import 'src/media_library.dart';
 import 'src/logo_cache.dart';
 import 'src/media_kit_engine.dart';
 import 'src/multiview.dart';
@@ -79,6 +80,8 @@ Future<void> main(List<String> args) async {
   );
   final logos = LogoCache(
     Directory('${data.cache}${Platform.pathSeparator}loghi'),
+    // Ci stanno anche le locandine di film e serie.
+    maxTotal: 300 * 1000 * 1000,
   );
   LogoCache.instance = logos;
   unawaited(logos.trim());
@@ -125,6 +128,12 @@ Future<void> main(List<String> args) async {
     reminders: reminders,
     file: File('${root}sync.json'),
   );
+  final media = await MediaLibrary.load(
+    File('${root}viewing.json'),
+    library: library,
+    playback: playback,
+    settings: settings,
+  );
   // Se la rete locale non lo permette si guarda lo stesso, senza registrare.
   LocalRecorder? recorder;
   try {
@@ -168,6 +177,7 @@ Future<void> main(List<String> args) async {
         ),
       ),
       recorder: recorder,
+      media: media,
       sync: sync,
       windows: windows,
       toOpen: toOpen,
@@ -179,6 +189,7 @@ Future<void> main(List<String> args) async {
                 await settings.flush();
                 await parental.flush();
                 await reminders.flush();
+                await media.flush();
                 final dir = await AppBackup.save(
                   backend,
                   root: dataRoot,
@@ -210,6 +221,7 @@ Future<void> main(List<String> args) async {
     AppLifecycleListener(
       onHide: () {
         if (recorder?.active ?? false) return;
+        unawaited(media.flush());
         left = playback.channel;
         if (left != null) unawaited(playback.stop());
       },
@@ -233,6 +245,8 @@ Future<void> main(List<String> args) async {
       await settings.flush();
       await parental.flush();
       await reminders.flush();
+      await media.flush();
+      media.dispose();
       sync.dispose();
       await windows?.close();
       await engine.dispose();

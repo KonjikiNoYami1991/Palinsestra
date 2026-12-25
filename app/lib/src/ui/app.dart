@@ -8,6 +8,7 @@ import '../detached.dart';
 import '../device_sync.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
+import '../media_library.dart';
 import '../multiview.dart';
 import '../parental.dart';
 import '../playback.dart';
@@ -28,6 +29,7 @@ class PalinsestraApp extends StatelessWidget {
     this.window = const NoWindow(),
     this.multiview,
     this.recorder,
+    this.media,
     this.tools,
     this.sync,
     this.windows,
@@ -54,6 +56,9 @@ class PalinsestraApp extends StatelessWidget {
 
   /// Registrazione su questo computer (senza: solo dai server).
   final LocalRecorder? recorder;
+
+  /// Film e serie degli accessi Xtream Codes (senza: niente catalogo).
+  final MediaLibrary? media;
 
   /// Backup e controlli (senza: niente voci nelle impostazioni).
   final AppTools? tools;
@@ -95,6 +100,7 @@ class PalinsestraApp extends StatelessWidget {
       window: window,
       multiview: multiview,
       recorder: recorder,
+      media: media,
       tools: tools,
       sync: sync,
       windows: windows,
