@@ -203,6 +203,7 @@ Python; see the [guide](docs/guide/worldlivetv.md).
 | Linux | Works with test streams |
 | macOS | Works with real channels (tried on macOS 27.3) |
 | Windows | Works (tried on a real PC) |
+| LG TVs (webOS 22 and later) | First version, standalone or with the server; tried in a browser, never on a TV: [guide, in Italian](docs/guide/tv-lg.md) |
 | Android · Android TV · Google TV | Project written (gestures and picture-in-picture included), never built; no VPN and no automatic 50/60 Hz switching |
 | Fire TV Stick (Fire OS) | Same as Android (same app) |
 | Fire TV on Vega OS | Under evaluation (cannot run Android apps) |
@@ -234,6 +235,7 @@ The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADM
 | `packages/storage_core/` | Data folder, SQLite databases, backups, safe file names |
 | `packages/backend_core/` | Storage and background updates shared by app and server |
 | `packages/stream_core/` | Stream relay, recordings and rules shared by app and server |
+| `tv/webos/` | App for LG TVs, standalone or with the server |
 | `server/` | [Optional homelab server](server/README.md) |
 | `sidecar/wltv_resolver/` | [Resolver](sidecar/wltv_resolver/README.md) for WorldLiveTV `plugin://` links (Python) |
 | `vpn/` | VPN component, OpenVPN and WireGuard (Go) |

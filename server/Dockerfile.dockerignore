@@ -5,6 +5,7 @@
 !packages
 !server
 !third_party/sqlite
+!third_party/mpegts
 **/.dart_tool
 **/build
 **/test

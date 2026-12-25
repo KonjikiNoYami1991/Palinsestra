@@ -31,6 +31,8 @@ amministrazione: lo chiede la prima volta e lo tiene nel portachiavi.
   vedere le registrazioni. Niente password: gli indirizzi li dà chi amministra, e si possono cambiare o togliere
   uno alla volta. L'indirizzo comune resta e mostra tutto. Non è ancora un controllo parentale: chi conosce
   l'indirizzo comune vede tutto. Uno stream già aperto finisce quando si chiude il player.
+- **TV LG** (o il browser di una TV): la pagina `/tv` mostra canali e guida e si usa col telecomando. Si collega con un
+  codice di sei cifre, valido 10 minuti. Vedi [la guida](../docs/guide/tv-lg.md).
 - **Pagina web** per playlist, guide, registrazioni, stream in corso e backup. **Backup** automatico con rotazione.
 
 Nessuna ricodifica: i byte passano come arrivano.
@@ -118,11 +120,15 @@ Tutte sotto `/v1`, con il token di amministrazione. Errori: `{"error": codice, "
 | `GET users` · `POST users` | elenco con gli indirizzi · aggiungi (`name`) |
 | `PATCH users/<id>` · `DELETE users/<id>` | modifica (`name`, `hiddenGroups`, `recordings`) · elimina |
 | `POST users/<id>/token` | cambia i suoi indirizzi |
+| `POST tv` | collega la TV che mostra `code`, e volendo solo con i canali di `user` |
 | `GET groups` | gruppi che si possono nascondere |
 | `GET backups` · `POST backups` | copie presenti · fanne una adesso |
 
 Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.m3u`, `/epg.xml`,
 `/epg.xml.gz`, `/stream/<id>`, `/recordings/<id>`.
+
+Per la TV: `GET /tv` (pagina), `POST /tv/pair` e `GET /tv/pair/<chiave>` (senza token: codice e ritiro del token), `GET
+/tv/channels` e `GET /tv/now?ids=` (token dei player).
 
 `GET /sync` e `PUT /sync` (stesso token dei lettori) tengono preferiti e promemoria in comune tra le app: `{rev, state}`,
 `409` se nel frattempo è cambiato qualcosa, al massimo 1 MB. Stanno in `<dati>/sync/`, un file per utente.
