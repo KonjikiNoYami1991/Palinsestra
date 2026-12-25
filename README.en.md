@@ -26,170 +26,163 @@ recordings and an optional homelab server.
 
 </div>
 
-> ⚠️ **Status:** in development, not ready for daily use yet. The core packages (playlists, EPG guide,
-> channel library, storage) are complete and tested; the desktop app has been used on Linux with test
-> streams, never built on real Windows or macOS machines. Android and iOS have a project that was never built. Progress is tracked in [`TODO.md`](TODO.md) (in Italian).
+> ⚠️ **Status (December 2026):** in development. The desktop app is complete enough for first trials: on Linux it has been
+> built and used with test streams, on Windows and macOS it has **never been started**, and no version has met real channels
+> yet. Android and iOS have a project that was never built. Details in [What has been tried](#-what-has-been-tried).
 
-## ✅ Already working
+## 🚀 Getting started
 
-- **[Palinsestra Server](server/README.md)** (optional) for Docker or LXC: one playlist and one guide for every
-  player at home, a single connection per channel, automatic switch between variants of the same channel,
-  recordings with disk space checks and automatic rules for series, users with their own groups, web admin page and automatic backups; the app connects with address and token
-  and records on the server from its own guide
-- **Playlists from files and links**, credentials kept in the system keychain, automatic refresh, originals **never modified**
-- **Channel tree** with variants, playlist order respected, favourites and custom order;
-  on request, alphabetical view (numbers in natural order) or by channel number
-- **XMLTV EPG guide** (even huge `.xml.gz` files), from the playlist or added by hand, with a grid, "now / next" and case-insensitive `tvg-id` matching
-- **Partial import** (pick groups and channels) and **duplicate cleanup**, already at import time
-- **Playlist manager**, on phones and TVs too:
-  - playlists kept separate by default, priority buttons, "sister" lists and comparison
-  - **child playlists**: logical copies of one or more playlists to mix as you like, without touching the
-    originals (you can always go back to them); they follow their parents field by field while keeping your
-    edits, or stay frozen; new channels are added, ignored or wait for your approval (one by one, by group or
-    all at once); in a conflict your edit wins, but you can take the parent's value; the manager shows them
-    as a tree under each parent, and when you delete a parent you choose which channels leave its children
-  - **child playlist editor**: search, filters (conflicts, missing, added by you, group), edit name, URL,
-    group and attributes, add/duplicate/delete, up/down buttons (remote-friendly), unlimited undo/redo;
-    **bulk edits** (group, prefix, find and replace with optional regular expressions, HTTP headers, delete)
-    and a **validator** (duplicates, `tvg-id` unknown to the guide, invalid URLs, misplaced `#KODIPROP`,
-    lines without a channel) with **quick fixes** (remove duplicates, put properties back in order); keyboard
-    shortcuts (Ctrl+Z/Ctrl+Y, Ctrl+F, Delete); **raw view** of the M3U text, **guide matching** by name with bulk
-    confirmation, **saved versions** to restore, **export** as the M3U as it is, M3U for
-    common players, M3U for Kodi, JSON or CSV (credentials removed unless you ask to include them), also available for original playlists
-  - **automatic rules** (hide, rename, move) re-applied at every refresh, copyable between playlists
-  - **history**: what changed at each refresh and earlier versions of your choices, ready to restore
-  - **guide coverage**: how many channels have EPG data, which don't and why, with suggested matches
-  - **stream health**: a manual, slow check (one channel at a time) that never downloads the stream, with
-    clear results and the option to hide channels that have been failing for a while
-  - **adaptive refresh**: playlists that change often are checked more often, quiet ones less often, always
-    within safe limits and following the server's caching hints
-  - **statistics** for each playlist: groups, quality stated in the names, live/movies/series/radio, how many
-    channels have a guide id, logo and catch-up, and how much is left in your library after your choices
-  - **playlist profiles** (for example "Home" and "Sports"): switch which playlists are active in one click,
-    with undo
-- **Search** as you type, ignoring accents and case, even with typos, in name, group and number
-- Channel number from keyboard or remote, last channel, media keys and the remote's colour keys; shortcut list
-  on the `?` key
-- True fullscreen and a libmpv-based player, using the playlist's headers (`#EXTVLCOPT`, `|` suffix)
-- **Safe failover** between variants of the same channel; if they all fail it stays on the channel and retries by
-  itself (growing delay, or "Retry now"), never zapping on its own
-- **Parental control**: PIN (stored only as a hash), locked channels, groups and playlists, adult groups hidden (also by your own words), timed unlock
-  that locks again by itself
-- **Reminders** from the guide, also for every episode of a show: a discreet notice 1 to 15 minutes before with "Watch" and "Dismiss"
-- **Users and settings**: everyone has their own preferences (theme, languages, sorting, keys, searches…), while
-  computer-related settings are shared; all managed from Settings
-- **Settings** with dark, light or system theme, resume the last channel at startup; list sorting and timer
-  remembered between launches
-- **Sleep timer**: 15/30/60/90 minutes, custom or "at the end of the programme" from the guide; a warning in the last
-  minute with "Snooze"/"Cancel", volume fading out, then it stops playback or closes the app; optional
-  "Still watching?" after a few hours without keys or mouse
-- **Stream statistics** (button on the video or the I key): resolution, frame rate, codecs, bitrate, buffer and
-  hardware or software decoding, refreshed every second; software-only decoding can be forced in the settings
-- **Audio, subtitles and picture** (button or the T key): audio and subtitle track choice, preferred
-  languages in the settings, automatic, 16:9, 4:3, fill or stretch picture (R key); deinterlacing and
-  levelled volume between programmes and ads; adjustable buffer and data saver
-- **Unobtrusive info bar**: it fades out after a few seconds together with the pointer and comes back with the
-  mouse, a tap or the Info key (always visible with a screen reader)
-- **List filters**: one playlist only, favourites only, only channels with a guide (also together with search);
-  recent searches one click away
-- **Narrow windows and phones**: groups in a drawer, video on top and channels below
-- **Live pause**: pause, 10 seconds back or forward and back to live, with adjustable memory; quality choice for streams
-  that offer more than one
-- **Recordings on your computer**, several channels at once and while you watch something else: right away, from the guide
-  or with **automatic rules** for series (repeats skipped, margins, how many to keep); a single connection when you watch
-  and record the same channel, disk space checks, file names from the guide that are always valid on Windows
-- **Guide search**: when a programme is on, across all channels
-- **Backup and restore** from Settings, and a check for **WorldLiveTV** channels
-- **Frame grab** (S key or button on the video), saved to your Pictures folder
-- **Detached windows** (W key): a channel in its own window, with its own controls and zapping, also on another screen
-- **Shared favourites and reminders** across the devices linked to the same server (turned on in Settings)
-- **DRM-protected channels** (Widevine, PlayReady, ClearKey) with the system's official module and your service's
-  licence: inside the app on Windows and Android, in the browser on Linux and Mac; they cannot be recorded
-- **Built-in VPN, OpenVPN and WireGuard** (Windows, macOS, Linux): import your service's file and choose which playlists,
-  groups or channels use it; it connects and disconnects by itself, with no administrator rights
-- **Recording health**: speed, interruptions with the gaps highlighted, space left, pause and resume; a warning when two recordings need two connections at once
-- **Touch gestures** on the video: volume, brightness, back and forward, channel change, fill; touch lock (yet to be tried on a phone)
-- **Network settings**: proxy, timeout and User-Agent; playlists and guides also from **FTP, WebDAV and Nextcloud links**
-- **Logos kept** on disk; `.m3u` files open with Palinsestra from the file manager
-- **Mini player** (P key): a small always-on-top window with just the video
-- **Custom group order** (right click or long press on a group), with a way back to the playlist order
-- **Screen stays on** while you watch (no screensaver or sleep), multiview included
-- **Multiview**: 2, 3 or 4 channels at once, audio from one tile only, per-tile zapping and zoom (V key)
-- **Replay** (catch-up): "Rewatch" a past programme or "From the start" the one on air from the guide, when the playlist declares `catchup` (default, append, shift, Flussonic, Xtream, vod)
-- **Customisable shortcuts** for keyboard and remote (Settings › Shortcuts), with no conflicts
-- **Guide with a video inset**: the current channel keeps playing in a corner while you browse the guide
-- **Channel menu** (right click or long press): watch, pick a variant, favourites and channel details (number,
-  group, guide, sources; never the addresses)
-- **Volume**: mouse wheel on the video (or, if you prefer, channel switching), +/−, volume keys and mute (M, middle mouse button) back to the previous level
+There is no ready-made program to download: app and server are **built on your own computer**. A script takes care of it and
+checks what is missing. From the project folder (the guides are in Italian):
+
+| What | Command | Guide |
+|---|---|---|
+| App on Windows 10/11 | `powershell -ExecutionPolicy Bypass -File install\app.ps1` | [Windows](docs/guide/installare-app.md#-windows) |
+| App on Linux | `install/app.sh` | [Linux](docs/guide/installare-app.md#-linux) |
+| App on macOS | `install/app.sh` | [macOS](docs/guide/installare-app.md#-macos) |
+| Server with Docker | `install/server-docker.sh` | [Docker](docs/guide/installare-server.md#-strada-a-docker) |
+| Server without Docker (LXC too) | `install/server-linux.sh` | [Linux with systemd](docs/guide/installare-server.md#-strada-b-senza-docker) |
+
+The `.sh` scripts accept `--prova` (dry run): they show what they would do without doing it. Then move on to the
+[first steps](docs/guide/primi-passi.md).
+
+## ✅ What it does
+
+### 🎬 Watching
+- **libmpv-based player**: hardware or software decoding, the playlist's headers (`#EXTVLCOPT`, `|` suffix), quality choice,
+  adjustable buffer, data saver and stream statistics (I key)
+- **Safe failover**: if a stream drops it switches to another variant **of the same channel**. If they all fail it stays there
+  and retries by itself, never zapping on its own
+- **Live pause**, with 10 seconds back or forward and back to live
+- **Replay** (catch-up): "Rewatch" a past programme or "From the start" the one on air, when the playlist declares it (default,
+  append, shift, Flussonic, Xtream, vod)
+- **Multiview** up to 4 channels (V key), **detached windows** (W) and an always-on-top **mini player** (P)
+- **Audio, subtitles and picture** (T): tracks, preferred languages, aspect ratio, deinterlacing, levelled volume
+- **Sleep timer**, also "at the end of the programme", and an optional "Still watching?"
+- **Screen stays on** while you watch, frame grab (S), info bar that fades out by itself
+
+### 🗂️ Channels and playlists
+- **Playlists from files and links**, including FTP, WebDAV and Google Drive, Dropbox, OneDrive and Nextcloud links; credentials in the
+  system keychain and originals **never modified**
+- **Channel tree**: variants of the same channel in a single entry, in playlist order; alphabetical, numeric or custom order
+  only if you choose it
+- **Search** as you type, even with typos and without accents; filters, several favourites lists, channel number from the keyboard
+- **Partial import** (pick groups and channels) and **duplicate cleanup**
+- **Child playlists**: logical copies of one or more playlists, to mix and edit without touching the parents. They follow
+  their parents' updates while keeping your edits, or stay frozen
+- **Editor**: unlimited undo and redo, bulk edits, validator with quick fixes, raw view of the M3U text, saved versions, export
+  as M3U, M3U for Kodi, JSON or CSV (without credentials, unless you ask)
+- **Manager**: automatic rules (hide, rename, move), history, comparison, statistics, guide coverage, stream health, adaptive
+  refresh and profiles such as "Home" and "Sports"
+
+### 📅 TV guide
+- **XMLTV** `.xml` and `.xml.gz`, even huge ones, from the playlist or added by hand from a link or file; several guides with
+  priorities
+- **Grid** with a video inset and **search** for a programme across all channels
+- **Matching** of channels by `tvg-id`, ignoring case, or by name with your confirmation
+- **Reminders** 1 to 15 minutes before, also for every episode
+
+### ⏺️ Recordings
+- **On your computer or on the server**: right away, from the guide or with **automatic rules** for series (repeats skipped,
+  how many to keep). On the computer, recording only works while the app is open
+- Adjustable **margins** before and after, several channels at once, a single connection when you watch and record the same channel
+- **Continuous disk space checks** and recording health, with interruptions highlighted, pause and resume
+- **File names** with date, channel and programme, always valid on Windows too
+
+### 🔐 VPN and protected channels
+- **Built-in VPN, OpenVPN and WireGuard** (Windows, macOS, Linux): import your service's file and choose which playlists, groups
+  or channels use it. It connects and disconnects by itself, with no administrator rights; blocking when the VPN drops is
+  optional ([guide](docs/guide/usare-app.md))
+- **DRM channels** (Widevine, PlayReady, ClearKey) with the system's official modules and your service's licence: inside the app
+  on Windows and Android, in the browser on Linux and Mac. No protection is bypassed and these channels cannot be recorded
+
+### 🛋️ Convenience
+- **Users** with their own preferences, light, dark or system theme, **backup and restore**
+- **Parental control** with a PIN: locked channels, groups and playlists, timed unlock
+- **Customisable shortcuts** for keyboard and remote (`?` key for the list) and touch gestures
+- **Accessibility**: visible focus, screen reader labels, text up to 200%
+- **Proxy**, timeout and User-Agent settings; `.m3u` files open with Palinsestra from the file manager
+
+### 🖥️ Palinsestra Server (optional)
+- **One playlist and one guide for the whole home**, also for Kodi, VLC and other players, with a single connection per channel
+- **Recordings** even with the computer off, failover between variants, automatic backups
+- **Web page** for playlists, guides, recordings, general settings and users, each with their own groups
+- **The app connects** with address and token, records on the server from its own guide and can share favourites and reminders
+
+Technical details in [`server/README.md`](server/README.md) (in Italian).
+
+### 🧩 WorldLiveTV
+WorldLiveTV `plugin://` links are resolved by a [separate component](sidecar/wltv_resolver/README.md), without Kodi. It needs
+Python; see the [guide](docs/guide/worldlivetv.md).
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*
 
-## ✨ What it will do
+## 🧪 What has been tried
 
-**🎬 Robust, full-featured player** (libmpv)
-- HLS, DASH, MPEG-TS; automatic hardware acceleration with software fallback
-- Teletext and DVB subtitles tried on real channels
-- Quality limits per Wi-Fi or mobile network
-- Automatic reconnection and **safe failover**: it only switches to another variant **of the same channel**, never to a different one
-- Semi-transparent info bar on channel change and a guide with live video in a corner
-
-**🗂️ Playlists and channels**
-- **File and/or URL** sources, freely mixed, with credentials kept in the system keychain; Google Drive, Dropbox and OneDrive share links can be pasted as they are
-- **Smart tree** list: no duplicates, variants of the same channel grouped in one node, nested groups
-- **Playlist order always respected**; other sort orders only when you choose them
-- Favorites, instant typo-tolerant search, parental control with PIN and profiles
-
-**✏️ Smart, robust editor**
-- Rewrites playlists **without losing a single byte** and only touches what you change
-- Tolerates malformed files and unknown attributes (future-proof against provider changes)
-- Automatic and manual EPG matching, validator, undo/redo, Kodi export
-
-**📅 EPG guide**
-- XMLTV `.xml` and `.xml.gz` parsed as a stream, even huge files; multiple sources with priorities
-- Logos also from the guide or repositories
-- Program reminders and an "end of program" sleep timer
-
-**⏺️ Recordings**
-- Channels with audio separate from video
-
-**🖥️ Palinsestra Server (optional)**
-- First version available ([guide, in Italian](server/README.md)): see the ready features above
-- Coming: orders and settings shared across devices
-
-**🧩 WorldLiveTV / Kodi compatibility**: `plugin://` links resolved by a separate component.
+| Part | Tried | Yet to be tried |
+|---|---|---|
+| Playlists, guide, library, storage | Automated tests | Real playlists and guides |
+| App on Linux | Built, installed and used with test streams | Real channels; Fedora and Arch |
+| App on Windows | Only parts of the code, from Linux | Everything: `install\app.ps1` script, build and use |
+| App on macOS | Nothing | Everything: script, build and use |
+| Server | Automated tests; installation on Ubuntu 24.04 | Full Docker image build, LXC, ARM |
+| VPN | On Linux with test servers | A real VPN service, Windows and macOS |
+| DRM channels | ClearKey on Linux with Chrome | Widevine and PlayReady with a real licence, Windows |
+| WorldLiveTV | Automated tests | Real channels |
+| Gestures, proxy, shared favourites | Automated tests | Real use |
 
 ## 💻 Platforms
 
 | Platform | Status |
 |---|---|
-| Linux | Works (tried with test streams) |
+| Linux | Works with test streams |
 | Windows · macOS | Ready to build, never tried on a real computer |
-| Android · Android TV · Google TV | Project ready, never built; gestures, picture-in-picture and automatic 50/60 Hz missing |
+| Android · Android TV · Google TV | Project written (gestures and picture-in-picture included), never built; no VPN and no automatic 50/60 Hz switching |
 | Fire TV Stick (Fire OS) | Same as Android (same app) |
 | Fire TV on Vega OS | Under evaluation (cannot run Android apps) |
-| iOS | Project ready, never built; no recordings; distribution to be evaluated |
+| iPhone · iPad | Project written, never built; no recordings, VPN or DRM channels; distribution to be evaluated |
 | Apple TV | Postponed |
+
+On phones and TVs, in the meantime, you can use Kodi, VLC and other players connected to the server.
+
+## 🔭 What is missing
+
+- **Real-world trials**: Windows, macOS and real channels, first of all
+- **Phones and TVs**: building and trying Android, Android TV and iOS, a couch-friendly interface, automatic 50/60 Hz
+- **Player**: teletext and DVB subtitles on real channels, quality limits per Wi-Fi or mobile network
+- **Recordings**: HLS channels with audio separate from video
+- **Channels**: LCN ordering by country, playlists from SFTP
+- **Server**: DASH and replay, parental control, orders and settings shared across devices
+- **Other**: installation packages, guides in English, profiles for children
+
+The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADMAP.md) (both in Italian).
 
 ## 🏗️ Layout
 
 | Path | Contents |
 |---|---|
 | `app/` | Flutter application (UI and player via media_kit/libmpv) |
-| `packages/m3u_core/` | Lossless M3U parser/serializer (UTF-8, Latin-1, UTF-16) ✅ |
-| `packages/epg_core/` | Streaming XMLTV reader (xml / xml.gz) and indexing |
+| `packages/m3u_core/` | M3U reading and writing without losing a byte (UTF-8, Latin-1, UTF-16) |
+| `packages/epg_core/` | Streaming XMLTV reader (xml / xml.gz) and guide storage |
+| `packages/library_core/` | Channel library: sources, tree, variants, order, failover, child playlists |
+| `packages/storage_core/` | Data folder, SQLite databases, backups, safe file names |
 | `packages/backend_core/` | Storage and background updates shared by app and server |
 | `packages/stream_core/` | Stream relay, recordings and rules shared by app and server |
 | `server/` | [Optional homelab server](server/README.md) |
-| `sidecar/wltv_resolver/` | Resolver for WorldLiveTV `plugin://` links |
-| `install/` | Optional install scripts for app and server ([guides](docs/guide/README.md), in Italian) |
-| `tools/` | `bootstrap.sh` (installs Dart) and `check.sh` (format, analysis and tests) |
-| `docs/` | Architecture, roadmap and analysis of other players (in Italian) |
+| `sidecar/wltv_resolver/` | [Resolver](sidecar/wltv_resolver/README.md) for WorldLiveTV `plugin://` links (Python) |
+| `vpn/` | VPN component, OpenVPN and WireGuard (Go) |
+| `third_party/` | [Bundled native dependencies](third_party/README.md): SQLite, mimalloc, libmpv |
+| `install/` | Optional install scripts for app and server |
+| `tools/` | Development tools: setup, checks, dependencies |
+| `docs/` | In Italian: [guides](docs/guide/README.md), [architecture](docs/ARCHITECTURE.md), [data and backups](docs/DATI_E_BACKUP.md), [roadmap](docs/ROADMAP.md), [analysis of other players](docs/ANALISI_PLAYER.md) |
 
 ## 🛠️ Development
 
 ```bash
-tools/bootstrap.sh   # installs the Dart SDK if missing and fetches dependencies
-tools/check.sh       # format + analysis + tests for all packages
+tools/bootstrap.sh             # installs the Dart SDK if missing and fetches dependencies
+tools/bootstrap.sh --flutter   # Flutter too, to work on the app
+tools/check.sh                 # format, analysis and tests of the packages in packages/
+tools/check.sh app             # the same for one part only: app, server, sidecar or vpn
 ```
 
 ## ⚖️ Legal use and disclaimer
