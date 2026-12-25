@@ -10,15 +10,17 @@ Guida passo per passo, anche senza script: docs\guide\installare-app.md
 Dalla cartella del repository:
   powershell -ExecutionPolicy Bypass -File install\app.ps1
 
+.PARAMETER Aggiorna
+Scarica la versione nuova di Palinsestra e la installa.
 .PARAMETER Prova
 Mostra che cosa farebbe, senza fare nulla.
 .PARAMETER Si
-Non chiede conferme (tranne quella di Windows per Visual Studio).
+Non chiede conferme (tranne quelle di Windows) e accetta le licenze dei programmi che installa.
 .PARAMETER Disinstalla
 Toglie l'app. Playlist e preferenze restano.
 #>
 [CmdletBinding()]
-param([switch]$Prova, [switch]$Si, [switch]$Disinstalla)
+param([switch]$Prova, [switch]$Si, [switch]$Disinstalla, [switch]$Aggiorna)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # senza, su PowerShell 5.1 i download sono lentissimi
@@ -54,6 +56,42 @@ function Invoke-Tool($File, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { Stop-Here "Il comando qui sopra non è riuscito (codice $LASTEXITCODE)." }
 }
 
+# Installa un programma con winget. Il codice d'uscita non dice molto (3010 =
+# "da riavviare"): chi chiama controlla il risultato.
+function Install-Package($Id, [string[]]$Extra = @()) {
+    if (-not $Prova -and -not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        Stop-Here "winget non c'è: segui la guida (docs\guide\installare-app.md) per installare a mano $Id."
+    }
+    $All = @('install', '-e', '--id', $Id, '--accept-package-agreements', '--accept-source-agreements') + $Extra
+    Invoke-Step "winget $($All -join ' ')" { & winget @All | Out-Host }
+    # Il PATH di questo terminale non si aggiorna da solo.
+    if (-not $Prova) {
+        $env:Path = @($env:Path, [Environment]::GetEnvironmentVariable('Path', 'Machine'),
+            [Environment]::GetEnvironmentVariable('Path', 'User')) -join ';'
+    }
+}
+# Esegue un programma come amministratore: Windows chiede il permesso.
+# Dice se è partito; se il permesso è negato torna $false.
+function Invoke-Elevated($File, [string]$Arguments) {
+    Write-Host "  > (amministratore) $File $Arguments"
+    if ($Prova) { return $true }
+    try {
+        Start-Process -FilePath $File -ArgumentList $Arguments -Verb RunAs -Wait -WorkingDirectory $env:SystemRoot
+        return $true
+    }
+    catch { return $false }
+}
+# Serve anche a Flutter, non solo per aggiornare.
+function Install-Git {
+    if (Get-Command git -ErrorAction SilentlyContinue) { Write-Host '  OK Git'; return }
+    Write-Host '  Manca Git. Lo installo con winget: Windows ti chiederà il permesso.'
+    if (-not (Confirm-Step '  Procedo?')) { Stop-Here "Senza Git l'app non si compila." }
+    Install-Package 'Git.Git'
+    if (-not $Prova -and -not (Get-Command git -ErrorAction SilentlyContinue)) {
+        Stop-Here 'Git non risulta installato: qui sopra c''è il motivo. Se dice che è andato bene, riapri il terminale e rilancia.'
+    }
+}
+
 # Si sostituisce o si toglie solo una cartella che contiene davvero l'app.
 if ((Test-Path $Dest) -and -not (Test-Path $Exe)) {
     Stop-Here "$Dest esiste ma non sembra Palinsestra: non la tocco."
@@ -78,32 +116,68 @@ if (-not (Test-Path (Join-Path $Root 'app\pubspec.yaml'))) {
     Stop-Here 'Lo script va lanciato dalla copia completa del repository.'
 }
 
+# ----------------------------------------------------------- aggiornamento
+if ($Aggiorna) {
+    Say 'Scarico la versione nuova'
+    Install-Git
+    $Source = $Root
+    if (-not (Test-Path (Join-Path $Root '.git'))) {
+        # Copia scaricata come ZIP: si passa una volta per tutte a una copia che si aggiorna da sola.
+        $Source = if ($env:PALINSESTRA_SOURCE_DIR) { $env:PALINSESTRA_SOURCE_DIR } else { Join-Path $env:USERPROFILE 'Palinsestra' }
+        if ((Test-Path $Source) -and
+            -not ((Test-Path (Join-Path $Source '.git')) -and (Test-Path (Join-Path $Source 'install\app.ps1')))) {
+            Stop-Here ("$Source esiste già e non è una copia aggiornabile di Palinsestra: non la tocco. " +
+                'Spostala, o scegli un''altra cartella con PALINSESTRA_SOURCE_DIR.')
+        }
+    }
+    # Git racconta su stderr che cosa fa: non sono errori per lo script.
+    $ErrorActionPreference = 'Continue'
+    if (Test-Path (Join-Path $Source '.git')) { Invoke-Tool 'git' @('-C', $Source, 'pull', '--ff-only') }
+    else {
+        Write-Host "  Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:`n    $Source"
+        Write-Host '  Il repository è privato: la prima volta si apre il browser per entrare in GitHub.'
+        if (-not (Confirm-Step '  Procedo?')) { Write-Host 'Non ho cambiato nulla.'; exit 0 }
+        Invoke-Tool 'git' @('clone', 'https://github.com/KonjikiNoYami1991/Palinsestra.git', $Source)
+        Write-Host "  La cartella dello ZIP resta dov'è. D'ora in poi usa $Source"
+    }
+    if ($Prova) { Say 'Era solo una prova: non ho cambiato nulla.'; exit 0 }
+    # Riparte lo script appena scaricato.
+    $Again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Source 'install\app.ps1'))
+    if ($Si) { $Again += '-Si' }
+    & (Get-Process -Id $PID).Path @Again
+    exit $LASTEXITCODE
+}
+
 # ------------------------------------------------------ programmi necessari
 Say '1/4 - Programmi necessari'
-if (Get-Command git -ErrorAction SilentlyContinue) { Write-Host '  OK Git' }
-else { Stop-Here 'Serve Git (anche a Flutter). Installalo con: winget install -e --id Git.Git   poi riapri il terminale.' }
+Install-Git
 
 $VsWhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $Needed = 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
 'Microsoft.VisualStudio.Component.VC.CMake.Project',
 'Microsoft.VisualStudio.Component.VC.ATL'
-$VsPath = if (Test-Path $VsWhere) { & $VsWhere -latest -products * -requires $Needed -property installationPath }
+function Find-Vs([string[]]$Filter) {
+    if (Test-Path $VsWhere) { & $VsWhere -latest -products * @Filter -property installationPath }
+}
+$VsPath = Find-Vs (@('-requires') + $Needed)
 if ($VsPath) { Write-Host "  OK Strumenti C++: $VsPath" }
 else {
     Write-Host '  Mancano gli strumenti C++ di Microsoft (compilatore, CMake e componente ATL).'
-    Write-Host '  Li installo con winget: sono diversi GB e Windows ti chiederà il permesso.'
-    if (-not (Get-Command winget -ErrorAction SilentlyContinue) -and -not $Prova) {
-        Stop-Here 'winget non c''è. Segui la guida (docs\guide\installare-app.md) per installarli a mano.'
+    Write-Host '  Li installo: sono diversi GB e Windows ti chiederà il permesso.'
+    if (-not (Confirm-Step '  Procedo?')) { Stop-Here "Senza questi strumenti l'app non si compila." }
+    $Parts = '--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --add ' + ($Needed -join ' --add ')
+    $Existing = Find-Vs @()
+    if ($Existing) {
+        # Visual Studio c'è ma incompleto: winget non aggiunge componenti, il suo programma d'installazione sì.
+        $Setup = Join-Path (Split-Path -Parent $VsWhere) 'setup.exe'
+        $Parts = '--add ' + ($Needed -join ' --add ')
+        if (-not (Invoke-Elevated $Setup "modify --installPath `"$Existing`" $Parts --passive --norestart")) {
+            Stop-Here 'Serve il permesso di amministratore per aggiungere i componenti.'
+        }
     }
-    if (-not (Confirm-Step 'Procedo?')) { Stop-Here "Senza questi strumenti l'app non si compila." }
-    $Setup = '--passive --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --add ' +
-    ($Needed -join ' --add ')
-    # Il codice d'uscita non dice molto (3010 = "da riavviare"): si controlla il risultato.
-    Invoke-Step "winget install -e --id Microsoft.VisualStudio.BuildTools --override `"$Setup`"" {
-        & winget install -e --id Microsoft.VisualStudio.BuildTools --override $Setup
-    }
+    else { Install-Package 'Microsoft.VisualStudio.BuildTools' @('--override', "--passive --wait --norestart $Parts") }
     if (-not $Prova) {
-        $VsPath = if (Test-Path $VsWhere) { & $VsWhere -latest -products * -requires $Needed -property installationPath }
+        $VsPath = Find-Vs (@('-requires') + $Needed)
         if (-not $VsPath) {
             Stop-Here ('Gli strumenti C++ non risultano completi. Apri "Visual Studio Installer", scegli Modifica, ' +
                 'spunta "Sviluppo di applicazioni desktop con C++" e, a destra, "C++ ATL"; poi rilancia lo script.')
@@ -113,15 +187,22 @@ else {
 
 # Flutter collega i suoi componenti con link simbolici: Windows li permette solo così.
 $DevKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
-$DevMode = (Get-ItemProperty $DevKey -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense
-if ($DevMode -eq 1) { Write-Host '  OK Modalità sviluppatore attiva' }
-elseif ($Prova) { Write-Host '  Manca la Modalità sviluppatore: ti chiederei di attivarla.' }
+function Test-DevMode {
+    (Get-ItemProperty $DevKey -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense -eq 1
+}
+if (Test-DevMode) { Write-Host '  OK Modalità sviluppatore attiva' }
 else {
-    Write-Host '  Serve la "Modalità sviluppatore" di Windows. Apro la pagina delle Impostazioni: attivala e torna qui.'
-    Start-Process 'ms-settings:developers'
-    Read-Host '  Premi Invio quando è attiva' | Out-Null
-    if ((Get-ItemProperty $DevKey -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense -ne 1) {
-        Stop-Here 'La Modalità sviluppatore non risulta attiva.'
+    Write-Host '  Serve la "Modalità sviluppatore" di Windows, che permette i collegamenti usati da Flutter.'
+    Write-Host '  La attivo io (Windows ti chiederà il permesso); dopo l''installazione puoi spegnerla.'
+    if (Confirm-Step '  Procedo?') {
+        [void](Invoke-Elevated (Join-Path $env:SystemRoot 'System32\reg.exe') ('add "' + $DevKey.Replace('HKLM:', 'HKLM') +
+                '" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1'))
+    }
+    if (-not $Prova -and -not (Test-DevMode)) {
+        Write-Host '  Non è attiva. Apro la pagina delle Impostazioni: attivala lì e torna qui.'
+        Start-Process 'ms-settings:developers'
+        Read-Host '  Premi Invio quando è attiva' | Out-Null
+        if (-not (Test-DevMode)) { Stop-Here 'La Modalità sviluppatore non risulta attiva.' }
     }
 }
 
@@ -255,10 +336,7 @@ function Find-Python {
 $Python = Find-Python
 if (-not $Python -and (Get-Command winget -ErrorAction SilentlyContinue) -and
     (Confirm-Step '  Per i canali WorldLiveTV serve Python 3 (facoltativo). Lo installo con winget?')) {
-    Invoke-Step 'winget install -e --id Python.Python.3.13 --scope user' {
-        & winget install -e --id Python.Python.3.13 --scope user --accept-package-agreements --accept-source-agreements
-    }
-    # Il PATH di questo terminale non si aggiorna da solo.
+    Install-Package 'Python.Python.3.13' @('--scope', 'user')
     $Fresh = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'
     $Python = if (Test-Path $Fresh) { $Fresh } else { Find-Python }
 }
@@ -286,5 +364,5 @@ Invoke-Step "Creo la voce nel menu Start: $Shortcut" {
 if ($Prova) { Say 'Era solo una prova: non ho cambiato nulla.'; exit 0 }
 
 Say 'Palinsestra è installata: la trovi nel menu Start.'
-Write-Host '  Per aggiornarla: git pull, poi di nuovo questo script.'
+Write-Host '  Per aggiornarla: powershell -ExecutionPolicy Bypass -File install\app.ps1 -Aggiorna'
 Write-Host '  Primi passi: docs\guide\primi-passi.md'

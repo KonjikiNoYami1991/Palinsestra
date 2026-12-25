@@ -30,7 +30,7 @@ powershell -ExecutionPolicy Bypass -File install\app.ps1
 
 ### Windows: errore sui «symlink»
 
-Attiva la **Modalità sviluppatore**: Win+R, `ms-settings:developers`, sposta l'interruttore.
+Lo script attiva da solo la **Modalità sviluppatore**. A mano: Win+R, `ms-settings:developers`, sposta l'interruttore.
 
 ### Mac: errore su `CoreSimulator` o «xcodebuild failed to load a required plug-in»
 

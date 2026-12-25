@@ -24,28 +24,20 @@ Windows 10 o 11 a 64 bit.
 
 ### Con lo script
 
-1. Se non hai Git, installalo dal terminale e poi **riapri il terminale**:
-
-   ```powershell
-   winget install -e --id Git.Git
-   ```
-
-2. Dalla cartella `Palinsestra`:
+1. Dalla cartella `Palinsestra`:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File install\app.ps1
    ```
 
-3. Lo script controlla che cosa manca e chiede conferma prima di ogni download. Durante il percorso Windows può
-   chiederti due cose:
-   - il **permesso di amministratore** per gli strumenti C++ di Microsoft (diversi GB);
-   - di attivare la **Modalità sviluppatore**: lo script apre la pagina giusta delle Impostazioni, tu sposti
-     l'interruttore e torni al terminale.
+2. Quello che manca lo installa lo script, chiedendo conferma prima di ogni passo: Git, gli strumenti C++ di Microsoft
+   (diversi GB), la **Modalità sviluppatore** e Flutter. Quando serve, Windows ti chiede il **permesso di
+   amministratore**. Confermando accetti anche le licenze dei programmi installati.
 
    Ti propone anche **Python**, che serve solo ai [canali WorldLiveTV](worldlivetv.md), e **Go** (circa 80 MB), che
    serve a compilare la [VPN dell'app](usare-app.md#️-vpn). Se non ti interessano, rispondi di no.
 
-4. Alla fine trovi **Palinsestra** nel menu Start.
+3. Alla fine trovi **Palinsestra** nel menu Start.
 
 `-ExecutionPolicy Bypass` vale solo per questo comando: non cambia le regole di sicurezza del computer.
 
@@ -237,13 +229,13 @@ Chiudi Palinsestra, poi dalla sua cartella:
 | Sistema | Comando |
 |---|---|
 | macOS, Linux | `install/app.sh --aggiorna` |
-| Windows | `git pull`, poi di nuovo lo script |
+| Windows | `powershell -ExecutionPolicy Bypass -File install\app.ps1 -Aggiorna` |
 
 Gli strumenti già scaricati si riusano; playlist, preferiti e impostazioni restano. A mano: `git pull`, poi di nuovo i
 comandi di compilazione.
 
-**Se avevi scaricato lo ZIP**, la prima volta `--aggiorna` crea una copia che si può aggiornare, in `~/Palinsestra`, e apre
-il browser per farti entrare in GitHub. Da lì in poi usa quella: la cartella dello ZIP si può cancellare.
+**Se avevi scaricato lo ZIP**, la prima volta lo stesso comando crea una copia che si può aggiornare, `Palinsestra` nella tua
+cartella Inizio, e apre il browser per farti entrare in GitHub. Da lì in poi usa quella: la cartella dello ZIP si può cancellare.
 
 ## 🗑️ Disinstallare
 

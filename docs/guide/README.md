@@ -102,8 +102,8 @@ gh repo clone KonjikiNoYami1991/Palinsestra
 cd Palinsestra
 ```
 
-**Senza Git:** nella pagina del repository premi **Code › Download ZIP** ed estrai il file. Per aggiornare dovrai
-scaricarlo di nuovo.
+**Senza Git:** nella pagina del repository premi **Code › Download ZIP** ed estrai il file. Al primo aggiornamento lo
+script dell'app ti crea una copia che si aggiorna da sola; per il server dovrai scaricarlo di nuovo.
 
 > [!TIP]
 > Tieni la cartella in un posto stabile e con un percorso corto, per esempio `C:\Palinsestra` o `~/Palinsestra`:
@@ -125,7 +125,8 @@ Le loro promesse:
 - **Ti dicono prima che cosa faranno**, e chiedono conferma prima di installare programmi sul sistema.
 - **Non cancellano mai i tuoi dati**: playlist, preferiti e impostazioni restano anche se disinstalli.
 - **La prova a vuoto** elenca i comandi senza eseguirli.
-- **Aggiornano**: dopo `git pull`, rilancia lo stesso script.
+- **Sistemano da soli quello che manca** e proseguono, dove si può fare in modo sicuro.
+- **Aggiornano**: quelli dell'app con `--aggiorna` (`-Aggiorna` su Windows), quelli del server dopo `git pull`.
 
 ---
 
