@@ -97,6 +97,8 @@ class ImportPreview {
     final norm = rules.normalizer;
     final root = ImportGroup('', '');
     final seen = <String, int>{};
+    // Con migliaia di gruppi non si scorre ogni volta l'elenco dei fratelli.
+    final byPath = <String, ImportGroup>{};
     for (final entry in playlist.document.entries) {
       final title = entry.title;
       final ordinal = seen[title] ?? 0;
@@ -108,8 +110,11 @@ class ImportPreview {
         final pathKey = g.isRoot
             ? k
             : '${g.pathKey}${GroupNode.pathKeySeparator}$k';
-        var child = g.groups.where((c) => c.pathKey == pathKey).firstOrNull;
-        if (child == null) g.groups.add(child = ImportGroup(seg, pathKey));
+        var child = byPath[pathKey];
+        if (child == null) {
+          child = byPath[pathKey] = ImportGroup(seg, pathKey);
+          g.groups.add(child);
+        }
         g = child;
       }
 

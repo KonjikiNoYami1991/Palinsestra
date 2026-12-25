@@ -21,6 +21,7 @@ export 'src/duplicates.dart';
 export 'src/filter.dart';
 export 'src/health.dart';
 export 'src/import_preview.dart';
+export 'src/import_selection.dart';
 export 'src/model.dart';
 export 'src/loader.dart';
 export 'src/normalize.dart';

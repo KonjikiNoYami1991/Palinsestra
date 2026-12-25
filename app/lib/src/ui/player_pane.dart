@@ -5,7 +5,7 @@ import 'dart:async';
 
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
-import 'package:library_core/library_core.dart' show ChannelNode, channelNumber;
+import 'package:library_core/library_core.dart' show ChannelNode;
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
@@ -398,10 +398,10 @@ class _InfoBar extends StatelessWidget {
   final LibraryController library;
   final PlaybackController playback;
 
-  /// Numero del canale: `tvg-chno`, altrimenti la posizione nella lista
+  /// Numero del canale: dato dall'utente o `tvg-chno`, altrimenti la posizione nella lista
   /// (lo stesso che si digita da tastiera o telecomando).
   String? _number(ChannelNode channel) {
-    if (channelNumber(channel) case final n?) {
+    if (library.numberOf(channel) case final n?) {
       return n == n.roundToDouble()
           ? '${n.round()}'
           : '$n'.replaceAll('.', ',');

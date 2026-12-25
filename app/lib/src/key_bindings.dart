@@ -31,6 +31,8 @@ enum AppAction {
   screenshot('Salva il fotogramma come immagine'),
   multiview('Multiview: più canali insieme'),
   detach('Apri il canale in una finestra a parte (e ritorno)'),
+  groupsColumn('Mostra o nascondi la colonna dei gruppi'),
+  channelsColumn('Mostra o nascondi la colonna dei canali'),
   help('Elenco delle scorciatoie');
 
   const AppAction(this.label);
@@ -105,6 +107,8 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
   AppAction.multiview: [LogicalKeyboardKey.keyV],
   AppAction.miniPlayer: [LogicalKeyboardKey.keyP],
   AppAction.detach: [LogicalKeyboardKey.keyW],
+  AppAction.groupsColumn: [LogicalKeyboardKey.keyB],
+  AppAction.channelsColumn: [LogicalKeyboardKey.keyC],
   AppAction.help: [LogicalKeyboardKey.colorF3Blue],
 };
 

@@ -25,6 +25,7 @@ List<ChannelNode> sortChannels(
   Iterable<ChannelNode> channels,
   ChannelSort sort, {
   NameNormalizer normalizer = const NameNormalizer(),
+  num? Function(ChannelNode c) numberOf = channelNumber,
 }) {
   final list = channels.toList();
   switch (sort) {
@@ -36,7 +37,7 @@ List<ChannelNode> sortChannels(
       };
       return _stableSort(list, (a, b) => _compareParts(keys[a]!, keys[b]!));
     case ChannelSort.number:
-      final nums = {for (final c in list) c: channelNumber(c)};
+      final nums = {for (final c in list) c: numberOf(c)};
       return _stableSort(list, (a, b) {
         final x = nums[a], y = nums[b];
         if (x == null || y == null) {
@@ -48,7 +49,8 @@ List<ChannelNode> sortChannels(
 }
 
 /// Numero di canale: il `tvg-chno` della prima variante che ne ha uno
-/// valido (anche decimale, es. `5.1`). `null` se nessuna ce l'ha.
+/// valido (anche decimale, es. `5.1`). `null` se nessuna ce l'ha. I numeri
+/// dati dall'utente stanno nell'app: chi li conosce passa il suo `numberOf`.
 num? channelNumber(ChannelNode c) {
   for (final v in c.variants) {
     final raw = v.entry.tvgChno?.trim();

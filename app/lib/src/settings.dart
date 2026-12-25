@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,6 +44,8 @@ class AppSettings extends ChangeNotifier {
     this._deinterlace = false,
     this._infoBarSeconds = 5,
     this._wheelZaps = false,
+    this._showGroups = true,
+    this._showChannels = true,
     this._touchGestures = true,
     this._bufferSeconds = 1,
     this._proxy,
@@ -59,6 +62,7 @@ class AppSettings extends ChangeNotifier {
     this._stillWatchingHours = 0,
     List<String> recentSearches = const [],
     Map<String, List<String>> groupOrder = const {},
+    Map<String, int> channelNumbers = const {},
     Map<AppAction, List<LogicalKeyboardKey>> keyBindings = const {},
     this._volumeNormalization = false,
     this._subtitleLanguage,
@@ -68,6 +72,7 @@ class AppSettings extends ChangeNotifier {
        _groupOrder = {
          for (final e in groupOrder.entries) e.key: List.of(e.value),
        },
+       _channelNumbers = Map.of(channelNumbers),
        _keys = {
          for (final MapEntry(:key, :value) in keyBindings.entries)
            key: List.of(value),
@@ -109,6 +114,8 @@ class AppSettings extends ChangeNotifier {
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
       wheelZaps: data['wheelZaps'] == true,
+      showGroups: data['showGroups'] != false,
+      showChannels: data['showChannels'] != false,
       touchGestures: data['touchGestures'] != false,
       bufferSeconds: switch (data['bufferSeconds']) {
         final int v when bufferChoices.contains(v) => v,
@@ -167,6 +174,13 @@ class AppSettings extends ChangeNotifier {
         final Map<String, Object?> m => {
           for (final MapEntry(:key, :value) in m.entries)
             if (value is List<Object?>) key: value.whereType<String>().toList(),
+        },
+        _ => const {},
+      },
+      channelNumbers: switch (data['channelNumbers']) {
+        final Map<String, Object?> m => {
+          for (final MapEntry(:key, :value) in m.entries)
+            if (value is int && value > 0) key: value,
         },
         _ => const {},
       },
@@ -313,6 +327,8 @@ class AppSettings extends ChangeNotifier {
     _subtitleLanguage = p._subtitleLanguage;
     _infoBarSeconds = p._infoBarSeconds;
     _wheelZaps = p._wheelZaps;
+    _showGroups = p._showGroups;
+    _showChannels = p._showChannels;
     _touchGestures = p._touchGestures;
     _multiviewLayout = p._multiviewLayout;
     _multiviewChannels
@@ -323,6 +339,7 @@ class AppSettings extends ChangeNotifier {
       ..clear()
       ..addAll(p._recentSearches);
     _groupOrder = p._groupOrder;
+    _channelNumbers = p._channelNumbers;
     _keys
       ..clear()
       ..addAll(p._keys);
@@ -348,6 +365,8 @@ class AppSettings extends ChangeNotifier {
   int _infoBarSeconds;
   int _reminderLeadMinutes;
   bool _wheelZaps;
+  bool _showGroups;
+  bool _showChannels;
   bool _touchGestures;
   int _bufferSeconds;
   String? _proxy;
@@ -373,6 +392,14 @@ class AppSettings extends ChangeNotifier {
       () => _groupOrder = {for (final e in v.entries) e.key: List.of(e.value)},
       true,
     );
+  }
+
+  /// Numeri dati ai canali (vedi `LibraryController.numbers`).
+  Map<String, int> _channelNumbers;
+  Map<String, int> get channelNumbers => Map.unmodifiable(_channelNumbers);
+  set channelNumbers(Map<String, int> v) {
+    if (mapEquals(v, _channelNumbers)) return;
+    _set(() => _channelNumbers = Map.of(v), true);
   }
 
   static bool _sameOrder(
@@ -493,6 +520,15 @@ class AppSettings extends ChangeNotifier {
   /// Rotella del mouse sul video: cambia canale invece del volume.
   bool get wheelZaps => _wheelZaps;
   set wheelZaps(bool v) => _set(() => _wheelZaps = v, _wheelZaps != v);
+
+  /// Colonna dei gruppi visibile (finestre larghe).
+  bool get showGroups => _showGroups;
+  set showGroups(bool v) => _set(() => _showGroups = v, _showGroups != v);
+
+  /// Colonna dei canali visibile (non vale sul telefono, dove i canali stanno
+  /// sotto il video).
+  bool get showChannels => _showChannels;
+  set showChannels(bool v) => _set(() => _showChannels = v, _showChannels != v);
 
   /// Gesti col dito sul video: volume, luminosità, canali, tempo.
   bool get touchGestures => _touchGestures;
@@ -668,6 +704,8 @@ class AppSettings extends ChangeNotifier {
     'infoBarSeconds': _infoBarSeconds,
     'reminderLeadMinutes': _reminderLeadMinutes,
     'wheelZaps': _wheelZaps,
+    'showGroups': _showGroups,
+    'showChannels': _showChannels,
     'touchGestures': _touchGestures,
     'bufferSeconds': _bufferSeconds,
     'proxy': ?_proxy,
@@ -684,6 +722,7 @@ class AppSettings extends ChangeNotifier {
     'stillWatchingHours': _stillWatchingHours,
     if (_recentSearches.isNotEmpty) 'recentSearches': _recentSearches,
     if (_groupOrder.isNotEmpty) 'groupOrder': _groupOrder,
+    if (_channelNumbers.isNotEmpty) 'channelNumbers': _channelNumbers,
     if (_keys.isNotEmpty)
       'keyBindings': {
         for (final MapEntry(:key, :value) in _keys.entries)
@@ -761,6 +800,7 @@ class AppSettings extends ChangeNotifier {
   VoidCallback bind(LibraryController library, PlaybackController playback) {
     library.setChannelSort(_channelSort);
     if (_groupOrder.isNotEmpty) library.setGroupOrder(_groupOrder);
+    if (_channelNumbers.isNotEmpty) library.setNumbers(_channelNumbers);
     playback.sleepTimer.action = _sleepAction;
     var hwdec = _hardwareDecoding;
     // Il predefinito del motore è già l'hardware: si cambia solo se serve.
@@ -829,6 +869,7 @@ class AppSettings extends ChangeNotifier {
       if (applying) return;
       channelSort = library.channelSort;
       groupOrder = library.groupOrder;
+      channelNumbers = library.numbers;
       resume();
     }
 
@@ -843,6 +884,9 @@ class AppSettings extends ChangeNotifier {
       }
       if (!_sameOrder(library.groupOrder, _groupOrder)) {
         library.setGroupOrder(_groupOrder);
+      }
+      if (!mapEquals(library.numbers, _channelNumbers)) {
+        library.setNumbers(_channelNumbers);
       }
       playback.sleepTimer.action = _sleepAction;
       applying = false;

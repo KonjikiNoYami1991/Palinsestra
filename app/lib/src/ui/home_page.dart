@@ -30,6 +30,7 @@ import 'guide_page.dart';
 import '../keep_awake.dart';
 import '../vpn.dart';
 import '../window.dart';
+import 'channel_numbers.dart';
 import 'player_pane.dart';
 import 'playlist_manager.dart';
 import 'parental_dialog.dart';
@@ -673,6 +674,8 @@ class _HomePageState extends State<HomePage> {
     AppAction.screenshot => () => takeScreenshot(context, player),
     AppAction.multiview => _openMultiview,
     AppAction.detach => _detach,
+    AppAction.groupsColumn => _toggleGroups,
+    AppAction.channelsColumn => _toggleChannels,
     AppAction.help => () => showShortcutsHelp(context, widget.settings),
   };
 
@@ -811,13 +814,24 @@ class _HomePageState extends State<HomePage> {
   static bool _wide(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= 1000;
 
+  void _toggleGroups() =>
+      widget.settings.showGroups = !widget.settings.showGroups;
+
+  void _toggleChannels() =>
+      widget.settings.showChannels = !widget.settings.showChannels;
+
   Widget _mainLayout(Widget pane) {
     final width = MediaQuery.sizeOf(context).width;
-    if (width >= 1000) return _threeColumns(pane);
+    // Telefono: video sopra (16:9) e canali sotto. Finestra media: canali e
+    // video affiancati, i gruppi nel cassetto. Larga: tre colonne. Le colonne
+    // si possono nascondere: resta una striscia sottile per riaverle.
+    final phone = width < 700, wide = _wide(context);
+    final settings = widget.settings;
+    final groups = wide && settings.showGroups;
     final channels = _ChannelPanel(
       library: lib,
       playback: player,
-      settings: widget.settings,
+      settings: settings,
       parental: parental,
       reminders: widget.reminders,
       recorder: widget.recorder,
@@ -827,60 +841,68 @@ class _HomePageState extends State<HomePage> {
       onMedia: _openMedia,
       onGuide: _openGuide,
       onMultiview: widget.multiview == null ? null : _openMultiview,
-      onOpenGroups: () => _scaffold.currentState?.openDrawer(),
+      onOpenGroups: !wide
+          ? () => _scaffold.currentState?.openDrawer()
+          : groups
+          ? null
+          : _toggleGroups,
+      onHide: phone ? null : _toggleChannels,
     );
-    // Media larghezza: canali e video affiancati; telefono: video sopra
-    // (16:9) e canali sotto.
-    if (width >= 700) {
-      return Row(
+    if (phone) {
+      return Column(
         children: [
-          SizedBox(width: 340, child: channels),
-          const VerticalDivider(width: 1),
-          Expanded(child: pane),
+          AspectRatio(aspectRatio: 16 / 9, child: pane),
+          const Divider(height: 1),
+          Expanded(child: channels),
         ],
       );
     }
-    return Column(
+    return Row(
       children: [
-        AspectRatio(aspectRatio: 16 / 9, child: pane),
-        const Divider(height: 1),
-        Expanded(child: channels),
+        if (groups) ...[
+          SizedBox(
+            width: 230,
+            child: _GroupPanel(
+              library: lib,
+              vpn: widget.tools?.vpn,
+              parental: parental,
+              onHide: _toggleGroups,
+              // Scelto un gruppo, si vogliono vedere i suoi canali.
+              onPicked: () => settings.showChannels = true,
+            ),
+          ),
+          const VerticalDivider(width: 1),
+        ],
+        if (settings.showChannels)
+          SizedBox(width: 340, child: channels)
+        else
+          SizedBox(
+            width: 48,
+            child: Column(
+              children: [
+                const SizedBox(height: 8),
+                IconButton(
+                  key: const Key('show-channels'),
+                  tooltip: 'Mostra i canali (C)',
+                  onPressed: _toggleChannels,
+                  icon: const Icon(Icons.format_list_bulleted),
+                ),
+                if (wide && !groups)
+                  IconButton(
+                    key: const Key('show-groups'),
+                    tooltip: 'Mostra i gruppi (B)',
+                    onPressed: _toggleGroups,
+                    icon: const Icon(Icons.folder_outlined),
+                  ),
+              ],
+            ),
+          ),
+        const VerticalDivider(width: 1),
+        // Con la chiave il video resta lo stesso quando cambiano le colonne.
+        Expanded(key: const ValueKey('player'), child: pane),
       ],
     );
   }
-
-  Widget _threeColumns(Widget pane) => Row(
-    children: [
-      SizedBox(
-        width: 230,
-        child: _GroupPanel(
-          library: lib,
-          vpn: widget.tools?.vpn,
-          parental: parental,
-        ),
-      ),
-      const VerticalDivider(width: 1),
-      SizedBox(
-        width: 340,
-        child: _ChannelPanel(
-          library: lib,
-          playback: player,
-          settings: widget.settings,
-          parental: parental,
-          reminders: widget.reminders,
-          recorder: widget.recorder,
-          tools: widget.tools,
-          sync: widget.sync,
-          onRecordings: widget.recorder == null ? null : _openRecordings,
-          onMedia: _openMedia,
-          onGuide: _openGuide,
-          onMultiview: widget.multiview == null ? null : _openMultiview,
-        ),
-      ),
-      const VerticalDivider(width: 1),
-      Expanded(child: pane),
-    ],
-  );
 }
 
 /// Avviso discreto di un promemoria in arrivo: niente popup sul video,
@@ -1182,6 +1204,7 @@ class _GroupPanel extends StatelessWidget {
     required this.parental,
     this.vpn,
     this.onPicked,
+    this.onHide,
   });
 
   final VpnController? vpn;
@@ -1191,6 +1214,9 @@ class _GroupPanel extends StatelessWidget {
 
   /// Dopo la scelta di un gruppo o di una lista (chiude il cassetto).
   final VoidCallback? onPicked;
+
+  /// Nasconde la colonna (`null` nel cassetto).
+  final VoidCallback? onHide;
 
   @override
   Widget build(BuildContext context) {
@@ -1245,6 +1271,15 @@ class _GroupPanel extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.apps),
           title: const Text('Tutti i canali'),
+          trailing: switch (onHide) {
+            final hide? => IconButton(
+              key: const Key('hide-groups'),
+              tooltip: 'Nascondi i gruppi (B)',
+              onPressed: hide,
+              icon: const Icon(Icons.keyboard_double_arrow_left),
+            ),
+            _ => null,
+          },
           selected: favoriteSelected == null && library.groupPath.isEmpty,
           onTap: () {
             library.selectGroup(const []);
@@ -1355,6 +1390,7 @@ class _ChannelPanel extends StatelessWidget {
     this.onRecordings,
     this.onMedia,
     this.onOpenGroups,
+    this.onHide,
     this.onMultiview,
   });
 
@@ -1367,8 +1403,12 @@ class _ChannelPanel extends StatelessWidget {
   /// Apre il multiview (se l'app lo offre).
   final VoidCallback? onMultiview;
 
-  /// Apre il cassetto dei gruppi (solo nelle finestre strette).
+  /// Mostra i gruppi: il cassetto nelle finestre strette, la colonna in
+  /// quelle larghe se è nascosta.
   final VoidCallback? onOpenGroups;
+
+  /// Nasconde questa colonna (`null` sul telefono).
+  final VoidCallback? onHide;
 
   final LibraryController library;
   final PlaybackController playback;
@@ -1436,6 +1476,13 @@ class _ChannelPanel extends StatelessWidget {
                     tooltip: 'Gruppi e preferiti',
                     onPressed: open,
                     icon: const Icon(Icons.menu),
+                  ),
+                if (onHide case final hide?)
+                  IconButton(
+                    key: const Key('hide-channels'),
+                    tooltip: 'Nascondi i canali (C)',
+                    onPressed: hide,
+                    icon: const Icon(Icons.keyboard_double_arrow_left),
                   ),
                 _SortMenu(library: library),
                 _FilterMenu(library: library),
@@ -1608,24 +1655,98 @@ class _ChannelPanel extends StatelessWidget {
                     ),
                   ),
                 )
-              : ListView.builder(
-                  itemCount: channels.length,
-                  itemExtent: 60,
-                  itemBuilder: (context, i) => _ChannelTile(
-                    channel: channels[i],
+              : _ChannelList(
+                  channels: channels,
+                  playback: playback,
+                  tile: (channel, open, onVariants) => _ChannelTile(
+                    channel: channel,
                     library: library,
                     recorder: recorder,
                     vpn: tools?.vpn,
                     parental: parental,
-                    locked: _locked(channels[i]),
-                    selected: channels[i].key == current,
-                    onTap: () => playback.play(channels[i]),
-                    onPlayVariant: (v) =>
-                        playback.play(channels[i], variant: v),
+                    locked: _locked(channel),
+                    selected: channel.key == current,
+                    onTap: () => playback.play(channel),
+                    onPlayVariant: (v) => playback.play(channel, variant: v),
+                    variantsOpen: open,
+                    onVariants: onVariants,
                   ),
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// Elenco dei canali: quelli con più varianti si aprono sul posto, e ogni
+/// variante si può guardare con un clic.
+class _ChannelList extends StatefulWidget {
+  const _ChannelList({
+    required this.channels,
+    required this.playback,
+    required this.tile,
+  });
+
+  final List<ChannelNode> channels;
+  final PlaybackController playback;
+  final Widget Function(ChannelNode c, bool open, VoidCallback onVariants) tile;
+
+  @override
+  State<_ChannelList> createState() => _ChannelListState();
+}
+
+class _ChannelListState extends State<_ChannelList> {
+  final _open = <ChannelKey>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <(ChannelNode, int?)>[
+      for (final c in widget.channels) ...[
+        (c, null),
+        if (!c.isFlat && _open.contains(c.key))
+          for (var i = 0; i < c.variants.length; i++) (c, i),
+      ],
+    ];
+    return ListView.builder(
+      itemCount: rows.length,
+      itemExtent: 60,
+      itemBuilder: (context, i) => switch (rows[i]) {
+        (final c, final n?) => _variantTile(context, c, n),
+        (final c, _) => widget.tile(
+          c,
+          _open.contains(c.key),
+          () => setState(
+            () =>
+                _open.contains(c.key) ? _open.remove(c.key) : _open.add(c.key),
+          ),
+        ),
+      },
+    );
+  }
+
+  Widget _variantTile(BuildContext context, ChannelNode c, int n) {
+    final v = c.variants[n], p = widget.playback;
+    final watching = p.channel?.key == c.key && p.variant?.key == v.key;
+    return ListTile(
+      key: ValueKey('variant-${c.key.value}-$n'),
+      dense: true,
+      contentPadding: const EdgeInsets.only(left: 40, right: 16),
+      selected: watching,
+      leading: Icon(
+        watching ? Icons.play_circle : Icons.subdirectory_arrow_right,
+        size: 20,
+      ),
+      title: Text(
+        '${n + 1}. ${v.title}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        [if (watching) 'In visione', v.source.name].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      onTap: () => p.play(c, variant: v),
     );
   }
 }
@@ -1638,6 +1759,8 @@ class _ChannelTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.onPlayVariant,
+    required this.variantsOpen,
+    required this.onVariants,
     required this.parental,
     this.recorder,
     this.vpn,
@@ -1651,6 +1774,10 @@ class _ChannelTile extends StatelessWidget {
   final ChannelNode channel;
   final LibraryController library;
   final ValueChanged<ChannelVariant> onPlayVariant;
+
+  /// Le varianti sono aperte sotto il canale; [onVariants] le apre o chiude.
+  final bool variantsOpen;
+  final VoidCallback onVariants;
 
   /// Chiede il PIN (scritto con un'icona e nel nome letto a voce).
   final bool locked;
@@ -1686,6 +1813,14 @@ class _ChannelTile extends StatelessWidget {
                 padding: EdgeInsets.only(right: 4),
                 child: Icon(Icons.lock, size: 16, semanticLabel: 'Bloccato'),
               ),
+            if (library.numberOf(channel) case final n?)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Text(
+                  formatChannelNumber(n),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             Flexible(
               child: Text(channel.name, overflow: TextOverflow.ellipsis),
             ),
@@ -1701,10 +1836,22 @@ class _ChannelTile extends StatelessWidget {
           children: [
             if (!channel.isFlat)
               Tooltip(
-                message: '${channel.variants.length} varianti',
-                child: Chip(
+                message: variantsOpen
+                    ? 'Chiudi le varianti'
+                    : 'Mostra le ${channel.variants.length} varianti',
+                child: TextButton.icon(
+                  key: ValueKey('variants-${channel.key.value}'),
+                  onPressed: onVariants,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size.square(48),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                  ),
+                  iconAlignment: IconAlignment.end,
+                  icon: Icon(
+                    variantsOpen ? Icons.expand_less : Icons.expand_more,
+                    size: 18,
+                  ),
                   label: Text('${channel.variants.length}'),
-                  visualDensity: VisualDensity.compact,
                 ),
               ),
             _FavoriteButton(library: library, channel: channel),
@@ -1730,7 +1877,9 @@ class _ChannelTile extends StatelessWidget {
           for (final (i, v) in channel.variants.indexed)
             PopupMenuItem(
               value: () => onPlayVariant(v),
-              child: Text('Guarda la variante ${i + 1} (${v.source.name})'),
+              child: Text(
+                'Guarda la variante ${i + 1}: ${v.title} (${v.source.name})',
+              ),
             ),
         if (recorder case final r? when r.canRecord(channel))
           PopupMenuItem(
@@ -1749,6 +1898,14 @@ class _ChannelTile extends StatelessWidget {
           child: Text(
             favorite ? 'Togli dai preferiti' : 'Aggiungi ai preferiti',
           ),
+        ),
+        PopupMenuItem(
+          key: const Key('menu-number'),
+          value: () => showNumberDialog(context, library, channel),
+          child: Text(switch (library.numberOf(channel)) {
+            final n? => 'Cambia numero (${formatChannelNumber(n)})…',
+            _ => 'Assegna un numero…',
+          }),
         ),
         ?_vpnMenuItem(
           context,
@@ -1806,10 +1963,10 @@ Future<void> _showChannelInfo(
   context: context,
   builder: (context) {
     final e = channel.primary.entry;
-    final number = channelNumber(channel);
+    final number = library.numberOf(channel);
     final now = library.nowNext(channel.primary)?.now;
     final rows = [
-      if (number != null) ('Numero', _formatNumber(number)),
+      if (number != null) ('Numero', formatChannelNumber(number)),
       if (e.attribute('group-title') case final g? when g.isNotEmpty)
         ('Gruppo', g),
       if (channel.primary.tvgId case final id? when id.isNotEmpty)
@@ -1819,7 +1976,9 @@ Future<void> _showChannelInfo(
         channel.isFlat ? 'Sorgente' : 'Varianti',
         [
           for (final (i, v) in channel.variants.indexed)
-            channel.isFlat ? v.source.name : '${i + 1}. ${v.source.name}',
+            channel.isFlat
+                ? v.source.name
+                : '${i + 1}. ${v.title} (${v.source.name})',
         ].join('\n'),
       ),
     ];
@@ -1859,9 +2018,6 @@ Future<void> _showChannelInfo(
     );
   },
 );
-
-String _formatNumber(num n) =>
-    n == n.roundToDouble() ? '${n.round()}' : '$n'.replaceAll('.', ',');
 
 /// Stella del canale: con una lista sola (o nessuna) mette/toglie subito;
 /// con più liste apre un menù con una casella per lista.
@@ -2113,20 +2269,36 @@ class _SortMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = library.channelSort;
-    return PopupMenuButton<ChannelSort>(
+    return PopupMenuButton<Object>(
       key: const Key('channel-sort'),
       // Il suggerimento dice anche l'ordinamento attivo (non solo l'icona).
       tooltip: 'Ordina: ${_labels[current]}',
       icon: const Icon(Icons.sort),
       // Bersaglio di almeno 48×48 anche nella barra compatta.
       style: IconButton.styleFrom(minimumSize: const Size.square(48)),
-      onSelected: library.setChannelSort,
+      onSelected: (choice) => switch (choice) {
+        final ChannelSort sort => library.setChannelSort(sort),
+        'number' => showNumberInOrder(context, library),
+        _ => clearNumbers(context, library),
+      },
       itemBuilder: (_) => [
         for (final MapEntry(:key, :value) in _labels.entries)
           CheckedPopupMenuItem(
             value: key,
             checked: key == current,
             child: Text(value),
+          ),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          key: Key('number-in-order'),
+          value: 'number',
+          child: Text('Numera i canali in elenco…'),
+        ),
+        if (library.numbers.isNotEmpty)
+          const PopupMenuItem(
+            key: Key('clear-numbers'),
+            value: 'clear',
+            child: Text('Togli i numeri dati da me'),
           ),
       ],
     );
