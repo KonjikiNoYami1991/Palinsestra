@@ -141,7 +141,7 @@ class SleepTimer extends ChangeNotifier {
     final volume = _volumeBefore;
     _volumeBefore = null;
     cancel();
-    await playback.stop();
+    await playback.stopAll();
     // Il volume torna com'era per la prossima visione.
     if (volume != null) await playback.setVolume(volume);
     if (close) await onCloseApp?.call();
@@ -238,7 +238,7 @@ class IdleCheck extends ChangeNotifier {
       _asking = false;
       _last = _now();
       notifyListeners();
-      playback.stop();
+      playback.stopAll();
       _schedule();
     });
   }

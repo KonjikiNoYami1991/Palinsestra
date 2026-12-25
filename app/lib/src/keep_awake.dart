@@ -19,6 +19,7 @@ class KeepAwake {
   final WindowControl window;
   final PlaybackController playback;
   bool _multiview = false;
+  bool _pip = false;
   bool _recording = false;
   bool _on = false;
   bool _disposed = false;
@@ -32,6 +33,13 @@ class KeepAwake {
     _update();
   }
 
+  /// Ci sono riquadri aperti, anche col lettore principale fermo.
+  set pip(bool v) {
+    if (v == _pip) return;
+    _pip = v;
+    _update();
+  }
+
   /// Se il computer dorme la registrazione si interrompe.
   set recording(bool v) {
     _recording = v;
@@ -42,6 +50,7 @@ class KeepAwake {
     if (_disposed) return;
     final want =
         _multiview ||
+        _pip ||
         _recording ||
         playback.state == PlaybackState.opening ||
         playback.state == PlaybackState.playing;

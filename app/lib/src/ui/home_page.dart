@@ -22,6 +22,7 @@ import '../local_recorder.dart';
 import '../media_library.dart';
 import '../multiview.dart';
 import '../parental.dart';
+import '../pip.dart';
 import '../playback.dart';
 import '../reminders.dart';
 import '../settings.dart';
@@ -30,6 +31,7 @@ import 'guide_page.dart';
 import '../keep_awake.dart';
 import '../vpn.dart';
 import '../window.dart';
+import 'pip_view.dart';
 import 'player_pane.dart';
 import 'playlist_manager.dart';
 import 'parental_dialog.dart';
@@ -65,6 +67,7 @@ class HomePage extends StatefulWidget {
     required this.playback,
     required this.video,
     this.window = const NoWindow(),
+    this.pip,
     this.multiview,
     this.recorder,
     this.media,
@@ -81,6 +84,7 @@ class HomePage extends StatefulWidget {
   final PlaybackController playback;
   final WidgetBuilder video;
   final WindowControl window;
+  final PipSession? pip;
   final MultiviewSupport? multiview;
   final LocalRecorder? recorder;
   final MediaLibrary? media;
@@ -131,6 +135,7 @@ class _HomePageState extends State<HomePage> {
     }
     widget.reminders.onStart = _reminderStarted;
     widget.windows?.onReturn = player.play;
+    widget.pip?.addListener(_onPip);
     widget.tools?.vpn?.found.addListener(_onVpnFound);
     widget.toOpen?.addListener(_openPlaylist);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openPlaylist());
@@ -245,6 +250,7 @@ class _HomePageState extends State<HomePage> {
       if (player.relay == _relay) player.relay = null;
     }
     widget.windows?.onReturn = null;
+    widget.pip?.removeListener(_onPip);
     widget.tools?.vpn?.found.removeListener(_onVpnFound);
     widget.toOpen?.removeListener(_openPlaylist);
     if (player.gate == _allowed) player.gate = null;
@@ -263,6 +269,52 @@ class _HomePageState extends State<HomePage> {
         parental.requiresPin(current, library)) {
       player.stop();
     }
+    if (library != null) {
+      for (final t in widget.pip?.tiles ?? const <PipTile>[]) {
+        final c = t.channel;
+        if (c != null && parental.requiresPin(c, library)) widget.pip!.close(t);
+      }
+    }
+  }
+
+  /// I riquadri tengono acceso lo schermo come il canale grande.
+  void _onPip() => _awake.pip = widget.pip!.tiles.isNotEmpty;
+
+  /// Il canale grande diventa un riquadro, e se ne sceglie un altro.
+  Future<void> _shrink() async {
+    final pip = widget.pip;
+    if (pip == null) return;
+    final name = player.channel?.name;
+    final problem = await pip.shrink();
+    if (!mounted) return;
+    showPipMessage(
+      context,
+      problem ??
+          '$name è nel riquadro. Ora scegli il canale grande'
+              '${_fullscreen ? ': PagSu e PagGiù, o il numero' : ''}',
+    );
+  }
+
+  Future<void> _addPip(ChannelNode c) async {
+    final problem = await widget.pip!.add(c);
+    if (mounted) showPipMessage(context, problem);
+  }
+
+  Future<void> _swapPip() async {
+    final text = await widget.pip?.swapNext();
+    if (mounted) showPipMessage(context, text);
+  }
+
+  void _closePip() {
+    if (widget.pip?.tiles.lastOrNull case final t?) widget.pip!.close(t);
+  }
+
+  /// Finestra sempre in primo piano.
+  bool _onTop = false;
+
+  void _toggleOnTop() {
+    setState(() => _onTop = !_onTop);
+    unawaited(widget.window.setAlwaysOnTop(_onTop));
   }
 
   Future<bool> _allowed(ChannelNode channel) async {
@@ -565,6 +617,9 @@ class _HomePageState extends State<HomePage> {
   Future<void> _openMultiview() async {
     if (widget.multiview case final support?) {
       _awake.multiview = true;
+      // I suoi riquadri bastano: niente doppi collegamenti.
+      await widget.pip?.closeAll();
+      if (!mounted) return;
       try {
         await showMultiview(
           context,
@@ -590,7 +645,9 @@ class _HomePageState extends State<HomePage> {
   );
 
   void _openTracks() {
-    if (player.channel != null) showTracksDialog(context, player);
+    if (player.channel != null) {
+      showTracksDialog(context, player, settings: widget.settings);
+    }
   }
 
   /// Adattamento successivo, scritto per un attimo: col solo tasto non si
@@ -669,7 +726,11 @@ class _HomePageState extends State<HomePage> {
     AppAction.mute => player.toggleMute,
     AppAction.volumeUp => () => player.changeVolume(5),
     AppAction.volumeDown => () => player.changeVolume(-5),
-    AppAction.info => player.showInfo,
+    AppAction.info => player.toggleInfo,
+    AppAction.pip => _shrink,
+    AppAction.pipSwap => _swapPip,
+    AppAction.pipClose => _closePip,
+    AppAction.alwaysOnTop => _toggleOnTop,
     AppAction.screenshot => () => takeScreenshot(context, player),
     AppAction.multiview => _openMultiview,
     AppAction.detach => _detach,
@@ -742,7 +803,12 @@ class _HomePageState extends State<HomePage> {
             listenable: Listenable.merge([lib, player, widget.settings]),
             builder: (context, _) {
               final pane = PlayerPane(
-                library: lib,
+                guide: _guide,
+                settings: widget.settings,
+                pip: widget.pip,
+                onPip: _shrink,
+                onTop: _onTop,
+                onToggleOnTop: AppFolders.mobile ? null : _toggleOnTop,
                 playback: player,
                 video: widget.video,
                 fullscreen: _fullscreen,
@@ -805,6 +871,23 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
+  late final _guide = PlayerGuide(
+    nowNext: (c) => lib.nowNext(player.variant ?? c.primary),
+    number: _numberOf,
+  );
+
+  /// Numero del canale: `tvg-chno`, altrimenti la posizione nella lista
+  /// (lo stesso che si digita da tastiera o telecomando).
+  String? _numberOf(ChannelNode channel) {
+    if (channelNumber(channel) case final n?) {
+      return n == n.roundToDouble()
+          ? '${n.round()}'
+          : '$n'.replaceAll('.', ',');
+    }
+    final i = lib.visibleChannels.indexWhere((c) => c.key == channel.key);
+    return i < 0 ? null : '${i + 1}';
+  }
+
   final _scaffold = GlobalKey<ScaffoldState>();
 
   /// Tre colonne (gruppi, canali, video) solo se c'è spazio.
@@ -827,6 +910,7 @@ class _HomePageState extends State<HomePage> {
       onMedia: _openMedia,
       onGuide: _openGuide,
       onMultiview: widget.multiview == null ? null : _openMultiview,
+      onPip: widget.pip == null ? null : _addPip,
       onOpenGroups: () => _scaffold.currentState?.openDrawer(),
     );
     // Media larghezza: canali e video affiancati; telefono: video sopra
@@ -875,6 +959,7 @@ class _HomePageState extends State<HomePage> {
           onMedia: _openMedia,
           onGuide: _openGuide,
           onMultiview: widget.multiview == null ? null : _openMultiview,
+          onPip: widget.pip == null ? null : _addPip,
         ),
       ),
       const VerticalDivider(width: 1),
@@ -1356,7 +1441,11 @@ class _ChannelPanel extends StatelessWidget {
     this.onMedia,
     this.onOpenGroups,
     this.onMultiview,
+    this.onPip,
   });
+
+  /// Apre un canale in un riquadro (se l'app lo offre).
+  final ValueChanged<ChannelNode>? onPip;
 
   final LocalRecorder? recorder;
   final AppTools? tools;
@@ -1620,6 +1709,7 @@ class _ChannelPanel extends StatelessWidget {
                     locked: _locked(channels[i]),
                     selected: channels[i].key == current,
                     onTap: () => playback.play(channels[i]),
+                    onPip: onPip == null ? null : () => onPip!(channels[i]),
                     onPlayVariant: (v) =>
                         playback.play(channels[i], variant: v),
                   ),
@@ -1641,7 +1731,11 @@ class _ChannelTile extends StatelessWidget {
     required this.parental,
     this.recorder,
     this.vpn,
+    this.onPip,
   });
+
+  /// Apre il canale in un riquadro.
+  final VoidCallback? onPip;
 
   final VpnController? vpn;
   final ParentalControl parental;
@@ -1726,6 +1820,12 @@ class _ChannelTile extends StatelessWidget {
       ),
       items: [
         PopupMenuItem(value: onTap, child: const Text('Guarda')),
+        if (onPip case final open?)
+          PopupMenuItem(
+            key: const Key('channel-pip'),
+            value: open,
+            child: const Text('Guarda in un riquadro (PiP)'),
+          ),
         if (!channel.isFlat)
           for (final (i, v) in channel.variants.indexed)
             PopupMenuItem(

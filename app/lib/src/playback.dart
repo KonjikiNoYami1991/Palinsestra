@@ -10,6 +10,7 @@ import 'package:storage_core/storage_core.dart'
     show NetworkOptions, NetworkTunnel;
 import 'package:stream_core/stream_core.dart' show DrmSession, StreamHub;
 
+import 'audio_output.dart';
 import 'drm_engine.dart' show DrmFailure;
 import 'sleep_timer.dart';
 import 'stream_stats.dart';
@@ -38,6 +39,10 @@ abstract interface class PlaybackEngine {
 
   /// Volume livellato: niente sbalzi tra pubblicità e programmi.
   Future<void> setVolumeNormalization(bool enabled);
+
+  /// Su quante casse far uscire l'audio, e se mandarlo ancora compresso al
+  /// sintoamplificatore.
+  Future<void> setAudioOutput(AudioOutput output, {bool passthrough});
 
   /// Quanto flusso tenere pronto davanti alla riproduzione (più alto =
   /// meno scatti con reti ballerine, ma cambio canale un po' più lento).
@@ -267,6 +272,28 @@ class PlaybackController extends ChangeNotifier {
 
   void showInfo() => infoRequests.value++;
 
+  /// Richieste di mostrarla o nasconderla (tasto O).
+  final infoToggles = ValueNotifier<int>(0);
+
+  void toggleInfo() => infoToggles.value++;
+
+  /// Se c'è, può soddisfare da sé la richiesta di un canale (è già aperto in
+  /// un riquadro): `true` = fatto.
+  bool Function(ChannelNode channel)? divert;
+
+  /// Messaggio quando un canale non si apre e riprovare farebbe danni (la
+  /// sorgente non dà altri collegamenti); `null` = si riprova come sempre.
+  String? Function(ChannelVariant variant)? refusal;
+
+  /// Ferma anche ciò che gira accanto (riquadri): per il timer di spegnimento
+  /// e le altre fermate automatiche.
+  Future<void> Function()? stopOthers;
+
+  Future<void> stopAll() async {
+    await stopOthers?.call();
+    await stop();
+  }
+
   static final _never = ValueNotifier<bool>(false);
 
   /// Vedi [ProtectedPlayback.videoOnTop].
@@ -392,6 +419,7 @@ class PlaybackController extends ChangeNotifier {
 
   /// Guarda [channel], dalla variante preferita (o da [variant]).
   Future<void> play(ChannelNode channel, {ChannelVariant? variant}) async {
+    if (variant == null && (divert?.call(channel) ?? false)) return;
     final check = gate;
     if (check != null && _channel?.key != channel.key) {
       if (!await check(channel)) return;
@@ -444,12 +472,15 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> stop() async {
     _cancelRetry();
-    _openSeq++; // una risoluzione ancora in corso non riapre nulla
+    // Una risoluzione ancora in corso non riapre nulla.
+    final seq = ++_openSeq;
     // Così ⏯ e "ultimo canale" riprendono proprio quello fermato.
     if (_channel case final c?) _previous = c;
     _failures = 0;
     _failoverAt = null;
     await engine.stop();
+    // Mentre si fermava si è scelto un altro canale: ormai comanda quello.
+    if (seq != _openSeq) return;
     _channel = null;
     _variant = null;
     _replay = null;
@@ -464,6 +495,92 @@ class PlaybackController extends ChangeNotifier {
     _unmuted = null;
     await engine.setVolume(_volume);
     notifyListeners();
+  }
+
+  /// Scambia ciò che si guarda con [other]; i motori veri li ha già scambiati
+  /// chi chiama, quindi i flussi non si interrompono. Volume, tasti e
+  /// preferenze restano a ciascuno.
+  void exchangeWith(PlaybackController other) {
+    final tried = {..._tried};
+    _tried
+      ..clear()
+      ..addAll(other._tried);
+    other._tried
+      ..clear()
+      ..addAll(tried);
+    final (
+      channel,
+      variant,
+      state,
+      message,
+      replay,
+      paused,
+      failures,
+      failoverAt,
+      playingSince,
+      through,
+      seen,
+    ) = (
+      _channel,
+      _variant,
+      _state,
+      _message,
+      _replay,
+      _paused,
+      _failures,
+      _failoverAt,
+      _playingSince,
+      _through,
+      _seen,
+    );
+    _channel = other._channel;
+    other._channel = channel;
+    _variant = other._variant;
+    other._variant = variant;
+    _state = other._state;
+    other._state = state;
+    _message = other._message;
+    other._message = message;
+    _replay = other._replay;
+    other._replay = replay;
+    _paused = other._paused;
+    other._paused = paused;
+    _failures = other._failures;
+    other._failures = failures;
+    _failoverAt = other._failoverAt;
+    other._failoverAt = failoverAt;
+    _playingSince = other._playingSince;
+    other._playingSince = playingSince;
+    _through = other._through;
+    other._through = through;
+    _seen = other._seen;
+    other._seen = seen;
+    for (final p in [this, other]) {
+      // Ciò che era a metà parlava col motore di prima.
+      p._openSeq++;
+      p._cancelRetry();
+      unawaited(p.engine.setVolume(p._volume));
+      p.notifyListeners();
+    }
+    for (final p in [this, other]) {
+      if (p._state == PlaybackState.opening) {
+        if (p._variant case final v? when p._replay == null) {
+          unawaited(p._open(v));
+        }
+      }
+    }
+  }
+
+  /// Tiene [channel] fermo con [message], senza aprirlo.
+  void hold(ChannelNode channel, String message) {
+    _openSeq++;
+    _cancelRetry();
+    _channel = channel;
+    _variant = channel.primary;
+    _tried.clear();
+    _replay = null;
+    unawaited(engine.stop());
+    _fail(message);
   }
 
   /// Volume da ripristinare togliendo il muto (`null` = audio acceso).
@@ -632,6 +749,10 @@ class PlaybackController extends ChangeNotifier {
               .where((c) => !_tried.contains(c.key))
               .firstOrNull;
     if (next == null) {
+      if (refusal?.call(current) case final why? when !waiting && retry) {
+        _fail(why);
+        return;
+      }
       if (!retry) {
         _fail(reason ?? 'Canale non disponibile');
         return;
@@ -710,6 +831,7 @@ class PlaybackController extends ChangeNotifier {
     showStats.dispose();
     aspect.dispose();
     infoRequests.dispose();
+    infoToggles.dispose();
     for (final s in _subs) {
       s.cancel();
     }

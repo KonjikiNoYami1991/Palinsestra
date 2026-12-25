@@ -16,7 +16,19 @@ class StreamStats {
     this.buffer,
     this.hwdec,
     this.drm,
+    this.audioOutput,
+    this.passthrough = false,
+    this.upmixed = false,
   });
+
+  /// Canali mandati alle casse (`null` = non si sa).
+  final int? audioOutput;
+
+  /// Audio mandato compresso al sintoamplificatore.
+  final bool passthrough;
+
+  /// Le casse in più sono riempite dall'app.
+  final bool upmixed;
 
   final int? width;
   final int? height;
@@ -52,7 +64,18 @@ class StreamStats {
         'Audio',
         audioChannels == null
             ? audioCodec!
-            : '$audioCodec, $audioChannels canali',
+            : '$audioCodec, ${speakers(audioChannels!)}',
+      ),
+    if (passthrough)
+      ('Uscita audio', 'compressa, al sintoamplificatore')
+    else if (audioOutput case final out?)
+      (
+        'Uscita audio',
+        '${speakers(out)}${upmixed
+            ? ' (upmix)'
+            : audioChannels != null && out < audioChannels!
+            ? ' (downmix)'
+            : ''}',
       ),
     if (videoBitrate != null && videoBitrate! > 0)
       ('Bitrate video', formatBitrate(videoBitrate!)),
@@ -65,6 +88,22 @@ class StreamStats {
     else
       ('Decodifica', hardware ? 'hardware ($hwdec)' : 'software'),
   ];
+
+  /// Nome comune di un numero di canali audio.
+  static String speakers(int n) => switch (n) {
+    1 => 'mono',
+    2 => 'stereo',
+    6 => '5.1',
+    8 => '7.1',
+    _ => '$n canali',
+  };
+
+  /// Etichetta breve della risoluzione (`null` = non si sa).
+  String? get qualityLabel => height == null
+      ? null
+      : _quality(height!)
+            .replaceAll(RegExp(r'[() ]'), '')
+            .replaceFirst('FullHD', 'Full HD');
 
   static String _quality(int h) => switch (h) {
     >= 2160 => ' (4K)',

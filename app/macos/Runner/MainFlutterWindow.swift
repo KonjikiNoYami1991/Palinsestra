@@ -7,6 +7,8 @@ class MainFlutterWindow: NSWindow {
   // Canale "palinsestra/window": mini lettore sempre in primo piano.
   private var windowChannel: FlutterMethodChannel?
   private var savedFrame: NSRect?
+  // Finestra sopra le altre, scelta dall'utente.
+  private var alwaysOnTop = false
   // Schermo acceso durante la visione (0 = nessuna richiesta attiva).
   private var awakeAssertion: IOPMAssertionID = 0
 
@@ -29,6 +31,7 @@ class MainFlutterWindow: NSWindow {
       switch call.method {
       case "setMiniPlayer": self?.setMiniPlayer(on)
       case "setKeepAwake": self?.setKeepAwake(on)
+      case "setAlwaysOnTop": self?.setAlwaysOnTop(on)
       default:
         result(FlutterMethodNotImplemented)
         return
@@ -38,6 +41,12 @@ class MainFlutterWindow: NSWindow {
     windowChannel = channel
 
     super.awakeFromNib()
+  }
+
+  // Il mini lettore è sempre in primo piano: lì la scelta vale dopo.
+  private func setAlwaysOnTop(_ on: Bool) {
+    alwaysOnTop = on
+    if savedFrame == nil { level = on ? .floating : .normal }
   }
 
   // Niente salvaschermo né stop dello schermo mentre si guarda.
@@ -69,7 +78,7 @@ class MainFlutterWindow: NSWindow {
       level = .floating
       setFrame(mini, display: true, animate: true)
     } else if !on, let saved = savedFrame {
-      level = .normal
+      level = alwaysOnTop ? .floating : .normal
       setFrame(saved, display: true, animate: true)
       savedFrame = nil
     }

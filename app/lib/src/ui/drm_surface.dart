@@ -211,6 +211,7 @@ class VideoSlot extends StatefulWidget {
     required this.child,
     this.top = 0,
     this.left = 0,
+    this.right = 0,
   });
 
   final ValueListenable<bool> onTop;
@@ -221,7 +222,10 @@ class VideoSlot extends StatefulWidget {
   /// La barra in basso, da misurare.
   final GlobalKey bar;
   final double top;
+
+  /// Spazio di ciò che sta di lato anche senza comandi (info, riquadri).
   final double left;
+  final double right;
   final Widget child;
 
   @override
@@ -245,8 +249,13 @@ class _VideoSlotState extends State<VideoSlot> {
         });
       }
       return Padding(
-        padding: around
-            ? EdgeInsets.fromLTRB(widget.left, widget.top, 0, _bar)
+        padding: onTop
+            ? EdgeInsets.fromLTRB(
+                widget.left,
+                around ? widget.top : 0,
+                widget.right,
+                around ? _bar : 0,
+              )
             : EdgeInsets.zero,
         child: widget.child,
       );

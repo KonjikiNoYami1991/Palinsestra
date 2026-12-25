@@ -19,6 +19,7 @@ import 'key_bindings_dialog.dart';
 import 'network_fields.dart';
 import 'parental_dialog.dart';
 import 'tools_section.dart';
+import 'tracks_dialog.dart' show AudioOutputMenu;
 import 'user_menu.dart';
 import 'vpn_section.dart';
 
@@ -166,6 +167,17 @@ class _SettingsDialog extends StatelessWidget {
               ],
             ),
             SwitchListTile(
+              key: const Key('settings-infobar-anywhere'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Barra a ogni movimento del mouse'),
+              subtitle: const Text(
+                'Spento: compare solo col mouse vicino al bordo in basso o in '
+                'alto, o con il tasto O',
+              ),
+              value: settings.infoBarAnywhere,
+              onChanged: (on) => settings.infoBarAnywhere = on,
+            ),
+            SwitchListTile(
               key: const Key('settings-wheel-zaps'),
               contentPadding: EdgeInsets.zero,
               title: const Text('Rotella del mouse: cambia canale'),
@@ -193,6 +205,8 @@ class _SettingsDialog extends StatelessWidget {
               onChanged: (on) => settings.volumeNormalization = on,
             ),
             const SizedBox(height: 8),
+            AudioOutputMenu(settings: settings),
+            const SizedBox(height: 16),
             Wrap(
               spacing: 16,
               runSpacing: 12,

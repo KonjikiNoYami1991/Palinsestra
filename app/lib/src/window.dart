@@ -14,6 +14,9 @@ abstract interface class WindowControl {
   /// dimensione di prima.
   Future<void> setMiniPlayer(bool on);
 
+  /// Finestra sempre sopra le altre, della dimensione che ha.
+  Future<void> setAlwaysOnTop(bool on);
+
   /// Niente salvaschermo né standby finché è `true`.
   Future<void> setKeepAwake(bool on);
 
@@ -49,6 +52,15 @@ final class NativeWindow implements WindowControl {
       await _channel.invokeMethod<bool>('setMiniPlayer', on);
     } on MissingPluginException {
       // Piattaforma senza finestre: resta solo il video a tutta pagina.
+    }
+  }
+
+  @override
+  Future<void> setAlwaysOnTop(bool on) async {
+    try {
+      await _channel.invokeMethod<bool>('setAlwaysOnTop', on);
+    } on MissingPluginException {
+      // Piattaforma senza finestre.
     }
   }
 
@@ -112,6 +124,9 @@ final class NoWindow implements WindowControl {
 
   @override
   Future<void> setMiniPlayer(bool on) async {}
+
+  @override
+  Future<void> setAlwaysOnTop(bool on) async {}
 
   @override
   Future<void> setKeepAwake(bool on) async {}

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart' show DrmSystem;
 import 'package:stream_core/stream_core.dart';
 
+import 'audio_output.dart';
 import 'playback.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
@@ -352,6 +353,11 @@ final class DrmEngine implements PlaybackEngine {
   Future<void> setDeinterlace(bool enabled) async {}
   @override
   Future<void> setVolumeNormalization(bool enabled) async {}
+  @override
+  Future<void> setAudioOutput(
+    AudioOutput output, {
+    bool passthrough = false,
+  }) async {}
   @override
   Future<void> setTimeshift(int megabytes) async {}
 

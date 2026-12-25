@@ -21,6 +21,7 @@ import 'src/backup.dart';
 import 'src/detached.dart';
 import 'src/device_sync.dart';
 import 'src/drm_engine.dart';
+import 'src/engine_slot.dart';
 import 'src/folders.dart';
 import 'src/hybrid_engine.dart';
 import 'src/keychain_vault.dart';
@@ -31,6 +32,7 @@ import 'src/logo_cache.dart';
 import 'src/media_kit_engine.dart';
 import 'src/multiview.dart';
 import 'src/parental.dart';
+import 'src/pip.dart';
 import 'src/playback.dart';
 import 'src/reminders.dart';
 import 'src/settings.dart';
@@ -85,7 +87,7 @@ Future<void> main(List<String> args) async {
   );
   LogoCache.instance = logos;
   unawaited(logos.trim());
-  final clear = MediaKitEngine();
+  final clear = EngineSlot(MediaKitEngine());
   final drm = DrmEngine();
   final engine = HybridEngine(clear, drm);
   final library = LibraryController(backend);
@@ -121,6 +123,15 @@ Future<void> main(List<String> args) async {
   if (vpn != null) {
     playback.rescue = CountryRescue(vpn, resolver: wltv).call;
   }
+  Widget plainVideo(BuildContext _, PlaybackEngine engine) =>
+      Video(controller: (engine as MediaKitEngine).controller, controls: null);
+  final pip = PipSession(
+    main: playback,
+    mainSlot: clear,
+    createEngine: MediaKitEngine.new,
+    video: plainVideo,
+    settings: settings,
+  );
   final parental = await ParentalControl.load(File('${root}parental.json'));
   final reminders = await Reminders.load(File('${root}reminders.json'));
   final sync = DeviceSync(
@@ -171,11 +182,9 @@ Future<void> main(List<String> args) async {
         createEngine: MediaKitEngine.new,
         pluginResolver: wltv,
         rescue: playback.rescue,
-        video: (_, engine) => Video(
-          controller: (engine as MediaKitEngine).controller,
-          controls: null,
-        ),
+        video: plainVideo,
       ),
+      pip: pip,
       recorder: recorder,
       media: media,
       sync: sync,
@@ -223,7 +232,7 @@ Future<void> main(List<String> args) async {
         if (recorder?.active ?? false) return;
         unawaited(media.flush());
         left = playback.channel;
-        if (left != null) unawaited(playback.stop());
+        unawaited(playback.stopAll());
       },
       onShow: () {
         if (left case final c?) unawaited(playback.play(c));
@@ -249,6 +258,7 @@ Future<void> main(List<String> args) async {
       media.dispose();
       sync.dispose();
       await windows?.close();
+      pip.dispose();
       await engine.dispose();
       await wltv?.dispose();
       await vpn?.close();
@@ -262,32 +272,35 @@ Future<void> main(List<String> args) async {
 /// Video del player, con l'adattamento scelto. I controlli sono nostri.
 ///
 /// Il video in chiaro si toglie mentre se ne guarda uno protetto.
-Widget _surface(
-  PlaybackController playback,
-  MediaKitEngine engine,
-  DrmEngine drm,
-) => ValueListenableBuilder(
-  valueListenable: drm.place,
-  builder: (_, place, _) => place != null
-      ? DrmSurface(engine: drm)
-      : ValueListenableBuilder(
-          valueListenable: playback.aspect,
-          builder: (_, aspect, _) => Video(
-            controller: engine.controller,
-            controls: null,
-            fit: switch (aspect) {
-              VideoAspect.fill => BoxFit.cover,
-              VideoAspect.stretch => BoxFit.fill,
-              _ => BoxFit.contain,
-            },
-            aspectRatio: switch (aspect) {
-              VideoAspect.wide => 16 / 9,
-              VideoAspect.classic => 4 / 3,
-              _ => null,
-            },
-          ),
-        ),
-);
+Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
+    ValueListenableBuilder(
+      valueListenable: drm.place,
+      builder: (_, place, _) => place != null
+          ? DrmSurface(engine: drm)
+          : ListenableBuilder(
+              listenable: Listenable.merge([slot.engine, playback.aspect]),
+              builder: (_, _) {
+                final engine = slot.engine.value as MediaKitEngine;
+                final aspect = playback.aspect.value;
+                return Video(
+                  // Un riquadro diventato grande porta con sé il suo video.
+                  key: ObjectKey(engine),
+                  controller: engine.controller,
+                  controls: null,
+                  fit: switch (aspect) {
+                    VideoAspect.fill => BoxFit.cover,
+                    VideoAspect.stretch => BoxFit.fill,
+                    _ => BoxFit.contain,
+                  },
+                  aspectRatio: switch (aspect) {
+                    VideoAspect.wide => 16 / 9,
+                    VideoAspect.classic => 4 / 3,
+                    _ => null,
+                  },
+                );
+              },
+            ),
+    );
 
 /// Finestra staccata: vive finché c'è quella principale.
 Future<void> _detached(String address) async {
@@ -298,7 +311,7 @@ Future<void> _detached(String address) async {
     debugPrint('Finestra principale non raggiungibile: $e');
     exit(1);
   }
-  final clear = MediaKitEngine();
+  final clear = EngineSlot(MediaKitEngine());
   final drm = DrmEngine();
   final engine = HybridEngine(clear, drm);
   // Senza aspettare: il motore è pronto solo quando la finestra c'è.

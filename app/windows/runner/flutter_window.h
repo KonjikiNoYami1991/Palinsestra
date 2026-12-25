@@ -43,10 +43,12 @@ class FlutterWindow : public Win32Window {
       drm_channel_;
   std::unique_ptr<DrmView> drm_view_;
   bool mini_ = false;
+  bool on_top_ = false;
   RECT saved_frame_{};
 
   void CreateDrmChannel();
   void SetMiniPlayer(bool on);
+  void SetAlwaysOnTop(bool on);
   void SetKeepAwake(bool on);
 };
 

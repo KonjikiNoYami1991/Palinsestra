@@ -68,21 +68,21 @@ void main() {
     await tester.tap(find.byKey(const Key('player-stats')));
     await tester.pump();
     await tester.pump();
-    expect(find.text('Risoluzione: 1920×1080 (Full HD)'), findsOneWidget);
-    expect(find.text('Bitrate video: 4.2 Mbit/s'), findsOneWidget);
-    expect(find.text('Decodifica: hardware (vaapi)'), findsOneWidget);
+    expect(find.text('1920×1080 (Full HD)'), findsOneWidget);
+    expect(find.text('4.2 Mbit/s'), findsOneWidget);
+    expect(find.text('hardware (vaapi)'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
-    expect(find.text('Buffer: 3.0 s'), findsOneWidget);
+    expect(find.text('3.0 s'), findsOneWidget);
 
     // I chiude e riapre (fuori dai campi di testo).
     await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
     await tester.pump();
-    expect(find.textContaining('Decodifica:'), findsNothing);
+    expect(find.text('Decodifica'), findsNothing);
     expect(playback.showStats.value, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
     await tester.pump();
     await tester.pump();
-    expect(find.text('Decodifica: hardware (vaapi)'), findsOneWidget);
+    expect(find.text('hardware (vaapi)'), findsOneWidget);
     playback.showStats.value = false;
     await tester.pump();
   });
@@ -150,8 +150,38 @@ void main() {
       // Mouse che si muove sul video.
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
-      await mouse.addPointer(location: const Offset(1000, 300));
-      await mouse.moveTo(const Offset(1010, 310));
+      await mouse.addPointer(location: const Offset(1000, 450));
+      await mouse.moveTo(const Offset(1010, 440));
+      await tester.pump();
+      expect(opacity(), 0, reason: 'in mezzo al video non disturba');
+      await mouse.moveTo(const Offset(1010, 880));
+      await tester.pump();
+      expect(opacity(), 1);
+      // Via il mouse dal bordo, via la barra, senza aspettare i 5 secondi.
+      await mouse.moveTo(const Offset(1010, 400));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
+      expect(opacity(), 0);
+
+      // Chiusa a mano sparisce subito, e il mouse fermo lì non la richiama.
+      await mouse.moveTo(const Offset(1010, 880));
+      await tester.pump();
+      expect(opacity(), 1);
+      await tester.tap(find.byKey(const Key('osd-close')));
+      await tester.pump();
+      expect(opacity(), 0);
+      await mouse.moveTo(const Offset(1030, 890));
+      await tester.pump();
+      expect(opacity(), 0);
+      await mouse.moveTo(const Offset(1030, 400));
+      await mouse.moveTo(const Offset(1030, 890));
+      await tester.pump();
+      expect(opacity(), 1);
+      // Tasto O: la nasconde e la richiama.
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+      await tester.pump();
+      expect(opacity(), 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
       await tester.pump();
       expect(opacity(), 1);
       await mouse.moveTo(const Offset(1, 1));
@@ -169,12 +199,25 @@ void main() {
       );
       await tester.pump();
       expect(playback.volume, before - 5);
+      expect(find.byKey(const Key('volume-hint')), findsOneWidget);
+      expect(opacity(), 0, reason: 'per il volume non serve tutta la barra');
 
       // In errore resta visibile.
       engine.fail();
       await tester.pump(const Duration(seconds: 6));
       expect(opacity(), 1);
-      playback.stop();
+      // Stop: fermo davvero, e si può riprendere.
+      final stops = engine.stops;
+      await tester.tap(find.byKey(const Key('player-stop')));
+      await tester.pump();
+      expect(engine.stops, stops + 1);
+      expect(playback.state, PlaybackState.idle);
+      await tester.tap(find.byKey(const Key('player-resume')));
+      await tester.pump();
+      expect(playback.state, PlaybackState.opening);
+      await tester.sendKeyEvent(LogicalKeyboardKey.period);
+      await tester.pump();
+      expect(playback.channel, isNull);
       await tester.pump(const Duration(seconds: 6));
     },
   );

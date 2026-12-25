@@ -86,6 +86,33 @@ final class XtreamLogin {
       !url.queryParameters.containsKey('action') &&
       fromLink(url.toString()) != null;
 
+  /// L'accesso da cui viene l'indirizzo di un canale in diretta
+  /// (`…/live/utente/password/123.ts`); `null` per gli altri.
+  static XtreamLogin? fromStream(String text) {
+    final u = Uri.tryParse(text);
+    if (u == null || !(u.isScheme('http') || u.isScheme('https'))) return null;
+    final List<String> path;
+    try {
+      path = u.pathSegments;
+    } on FormatException {
+      return null;
+    } on ArgumentError {
+      return null; // Codifica `%` sbagliata.
+    }
+    final i = path.length - 4;
+    if (i < 0 || path[i] != 'live' || path[i + 1].isEmpty) return null;
+    return XtreamLogin(
+      Uri(
+        scheme: u.scheme,
+        host: u.host,
+        port: u.hasPort ? u.port : null,
+        pathSegments: [...path.take(i), ''],
+      ),
+      path[i + 1],
+      path[i + 2],
+    );
+  }
+
   static final _link = RegExp(r'/(get|player_api)\.php$', caseSensitive: false);
 
   String get apiUrl => _php('player_api');
@@ -119,10 +146,12 @@ final class XtreamLogin {
 
   /// Controlla l'accesso prima di salvarlo. Lancia [XtreamException] se il
   /// server non risponde o non lo accetta.
-  Future<void> check({Duration timeout = const Duration(seconds: 15)}) async {
+  Future<XtreamAccount> check({
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
     final client = NetworkOptions.client(timeout: timeout);
     try {
-      await (() async {
+      return await (() async {
         final request = await client.getUrl(Uri.parse(apiUrl));
         request.headers.set(
           HttpHeaders.userAgentHeader,
@@ -144,7 +173,7 @@ final class XtreamLogin {
         if (code != HttpStatus.ok) {
           throw XtreamException('Il server risponde con un errore: HTTP $code');
         }
-        XtreamAccount.parse(bytes);
+        return XtreamAccount.parse(bytes);
       })().timeout(timeout * 2);
     } on TimeoutException {
       throw const XtreamException('Il server non risponde in tempo');
@@ -210,7 +239,11 @@ final class XtreamLogin {
 
 /// Quello che serve della risposta di accesso.
 final class XtreamAccount {
-  const XtreamAccount({this.format = 'ts', this.offsetHours = 0});
+  const XtreamAccount({
+    this.format = 'ts',
+    this.offsetHours = 0,
+    this.maxConnections,
+  });
 
   /// Legge la risposta di `player_api.php`. Lancia [XtreamException] se
   /// l'accesso non è valido o non è più attivo.
@@ -239,8 +272,15 @@ final class XtreamAccount {
           ? 'm3u8'
           : 'ts',
       offsetHours: server is Map ? _offset(server) : 0,
+      maxConnections: switch (xtreamInt(user['max_connections'])) {
+        final int n when n > 0 => n,
+        _ => null, // zero vuol dire senza limite, o non dichiarato
+      },
     );
   }
+
+  /// Flussi permessi insieme (`null` = senza limite, o non lo dice).
+  final int? maxConnections;
 
   /// Estensione dei flussi: `ts`, o `m3u8` se il server dà solo quella.
   final String format;

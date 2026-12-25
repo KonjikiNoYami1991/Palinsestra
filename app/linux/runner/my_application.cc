@@ -17,6 +17,7 @@ struct _MyApplication {
   gint saved_width;
   gint saved_height;
   // Schermo acceso durante la visione (0 = nessuna richiesta attiva).
+  gboolean on_top;
   guint inhibit_cookie;
 };
 
@@ -38,10 +39,16 @@ static void set_mini_player(MyApplication* self, gboolean on) {
     gtk_window_set_keep_above(window, TRUE);
     self->mini = TRUE;
   } else if (!on && self->mini) {
-    gtk_window_set_keep_above(window, FALSE);
+    gtk_window_set_keep_above(window, self->on_top);
     gtk_window_resize(window, self->saved_width, self->saved_height);
     self->mini = FALSE;
   }
+}
+
+// Finestra sopra le altre (su Wayland decide il desktop, e può ignorarlo).
+static void set_always_on_top(MyApplication* self, gboolean on) {
+  self->on_top = on;
+  if (!self->mini) gtk_window_set_keep_above(self->window, on);
 }
 
 // Niente salvaschermo né sospensione mentre si guarda (tramite la sessione
@@ -69,10 +76,13 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
       args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL;
   const bool mini = strcmp(method, "setMiniPlayer") == 0;
   const bool awake = strcmp(method, "setKeepAwake") == 0;
+  const bool on_top = strcmp(method, "setAlwaysOnTop") == 0;
   const bool present = strcmp(method, "present") == 0;
-  if (is_bool && (mini || awake || present)) {
+  if (is_bool && (mini || awake || on_top || present)) {
     if (present) {
       gtk_window_present(self->window);
+    } else if (on_top) {
+      set_always_on_top(self, fl_value_get_bool(args));
     } else if (mini) {
       set_mini_player(self, fl_value_get_bool(args));
     } else {

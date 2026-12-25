@@ -10,10 +10,12 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart';
 
+import 'audio_output.dart';
 import 'key_bindings.dart';
 import 'library_controller.dart';
 import 'local_recorder.dart';
 import 'media_library.dart';
+import 'pip_layout.dart';
 import 'playback.dart';
 import 'sleep_timer.dart';
 import 'tracks.dart';
@@ -61,6 +63,11 @@ class AppSettings extends ChangeNotifier {
     Map<String, List<String>> groupOrder = const {},
     Map<AppAction, List<LogicalKeyboardKey>> keyBindings = const {},
     this._volumeNormalization = false,
+    this._audioOutput = AudioOutput.auto,
+    this._audioPassthrough = false,
+    this._infoBarAnywhere = false,
+    this._pipCorner = PipCorner.topRight,
+    this._pipSize = PipSize.medium,
     this._subtitleLanguage,
     this.file,
   }) : _multiviewChannels = List.of(multiviewChannels),
@@ -190,6 +197,11 @@ class AppSettings extends ChangeNotifier {
         _ => 5,
       },
       volumeNormalization: data['volumeNormalization'] == true,
+      audioOutput: pick(AudioOutput.values, 'audioOutput', AudioOutput.auto),
+      audioPassthrough: data['audioPassthrough'] == true,
+      infoBarAnywhere: data['infoBarAnywhere'] == true,
+      pipCorner: pick(PipCorner.values, 'pipCorner', PipCorner.topRight),
+      pipSize: pick(PipSize.values, 'pipSize', PipSize.medium),
       subtitleLanguage: _language(data['subtitleLanguage']),
       lastChannel: switch (data['lastChannel']) {
         final String v => v,
@@ -211,6 +223,8 @@ class AppSettings extends ChangeNotifier {
     'networkTimeout',
     'userAgent',
     'deinterlace',
+    'audioOutput',
+    'audioPassthrough',
     'recordingsDir',
     'minFreeGb',
     'marginBefore',
@@ -327,6 +341,9 @@ class AppSettings extends ChangeNotifier {
       ..clear()
       ..addAll(p._keys);
     _volumeNormalization = p._volumeNormalization;
+    _infoBarAnywhere = p._infoBarAnywhere;
+    _pipCorner = p._pipCorner;
+    _pipSize = p._pipSize;
     p.dispose();
   }
 
@@ -383,6 +400,11 @@ class AppSettings extends ChangeNotifier {
   /// Solo le azioni con tasti diversi dai predefiniti.
   final Map<AppAction, List<LogicalKeyboardKey>> _keys;
   bool _volumeNormalization;
+  AudioOutput _audioOutput;
+  bool _audioPassthrough;
+  bool _infoBarAnywhere;
+  PipCorner _pipCorner;
+  PipSize _pipSize;
   String? _subtitleLanguage;
   String? _lastChannel;
   Future<void> _saving = Future.value();
@@ -513,6 +535,28 @@ class AppSettings extends ChangeNotifier {
   set infoBarSeconds(int v) =>
       _set(() => _infoBarSeconds = v, _infoBarSeconds != v);
 
+  /// La barra compare ovunque si muova il mouse, non solo vicino ai bordi.
+  bool get infoBarAnywhere => _infoBarAnywhere;
+  set infoBarAnywhere(bool v) =>
+      _set(() => _infoBarAnywhere = v, _infoBarAnywhere != v);
+
+  /// Angolo e misura dei riquadri con gli altri canali.
+  PipCorner get pipCorner => _pipCorner;
+  set pipCorner(PipCorner v) => _set(() => _pipCorner = v, _pipCorner != v);
+  PipSize get pipSize => _pipSize;
+  set pipSize(PipSize v) => _set(() => _pipSize = v, _pipSize != v);
+
+  /// Su quante casse far uscire l'audio.
+  AudioOutput get audioOutput => _audioOutput;
+  set audioOutput(AudioOutput v) =>
+      _set(() => _audioOutput = v, _audioOutput != v);
+
+  /// Dolby Digital e DTS compressi, al sintoamplificatore.
+  bool get audioPassthrough => _audioPassthrough;
+  set audioPassthrough(bool v) =>
+      _set(() => _audioPassthrough = v, _audioPassthrough != v);
+
+  /// Secondi della barra (`null` = sempre visibile).
   Duration? get _infoBarTimeout =>
       _infoBarSeconds == 0 ? null : Duration(seconds: _infoBarSeconds);
 
@@ -690,6 +734,11 @@ class AppSettings extends ChangeNotifier {
           key.name: [for (final k in value) k.keyId],
       },
     'volumeNormalization': _volumeNormalization,
+    'audioOutput': _audioOutput.name,
+    'audioPassthrough': _audioPassthrough,
+    'infoBarAnywhere': _infoBarAnywhere,
+    'pipCorner': _pipCorner.name,
+    'pipSize': _pipSize.name,
     'subtitleLanguage': ?_subtitleLanguage,
     'lastChannel': ?_lastChannel,
   };
@@ -727,6 +776,12 @@ class AppSettings extends ChangeNotifier {
       'userAgent',
       'timeshiftMb',
       'volumeNormalization',
+      'audioOutput',
+      'audioPassthrough',
+      'infoBarSeconds',
+      'infoBarAnywhere',
+      'touchGestures',
+      'wheelZaps',
       'keyBindings',
     };
     return _preferences()..removeWhere((k, _) => !keys.contains(k));
@@ -737,21 +792,30 @@ class AppSettings extends ChangeNotifier {
       AppSettings._parse(data, null);
 
   /// Applica tutto a un motore appena creato.
-  Future<void> applyTo(PlaybackEngine engine) async {
+  ///
+  /// [small]: per un riquadro. Qualità più bassa se il canale la offre, poca
+  /// memoria (non si mette in pausa), e niente audio compresso, che non si può
+  /// abbassare. Si ripassa di qui a ogni scambio, quindi si scrive tutto.
+  Future<void> applyTo(PlaybackEngine engine, {bool small = false}) async {
     NetworkOptions.current = network;
-    if (!_hardwareDecoding) await engine.setHardwareDecoding(false);
-    await engine.setTimeshift(_timeshiftMb);
-    if (_bufferSeconds != 1) {
-      await engine.setBuffer(Duration(seconds: _bufferSeconds));
-    }
-    if (_lowQuality) await engine.setLowQuality(true);
-    if (_deinterlace) await engine.setDeinterlace(true);
-    if (_volumeNormalization) await engine.setVolumeNormalization(true);
+    await engine.setHardwareDecoding(_hardwareDecoding);
+    await engine.setTimeshift(small ? smallTimeshiftMb : _timeshiftMb);
+    await engine.setBuffer(Duration(seconds: _bufferSeconds));
+    await engine.setLowQuality(small || _lowQuality);
+    await engine.setDeinterlace(_deinterlace);
+    await engine.setVolumeNormalization(_volumeNormalization);
+    await engine.setAudioOutput(
+      _audioOutput,
+      passthrough: _audioPassthrough && !small,
+    );
     await engine.setPreferredLanguages(
       audio: languageCodes(_audioLanguage),
       subtitle: languageCodes(_subtitleLanguage),
     );
   }
+
+  /// Memoria di un riquadro: basta a superare un attimo di rete lenta.
+  static const smallTimeshiftMb = 32;
 
   /// Attende la fine dei salvataggi in corso (uscita, test).
   Future<void> flush() => _saving;
@@ -779,6 +843,11 @@ class AppSettings extends ChangeNotifier {
     if (_volumeNormalization) {
       unawaited(playback.engine.setVolumeNormalization(true));
     }
+    var sound = (_audioOutput, _audioPassthrough);
+    void applySound() => unawaited(
+      playback.engine.setAudioOutput(sound.$1, passthrough: sound.$2),
+    );
+    if (sound != (AudioOutput.auto, false)) applySound();
     var languages = (_audioLanguage, _subtitleLanguage);
     void applyLanguages() => unawaited(
       playback.engine.setPreferredLanguages(
@@ -870,6 +939,10 @@ class AppSettings extends ChangeNotifier {
         unawaited(playback.engine.setVolumeNormalization(_volumeNormalization));
       }
       filters = (_deinterlace, _volumeNormalization);
+      if (sound != (_audioOutput, _audioPassthrough)) {
+        sound = (_audioOutput, _audioPassthrough);
+        applySound();
+      }
       if (languages != (_audioLanguage, _subtitleLanguage)) {
         languages = (_audioLanguage, _subtitleLanguage);
         applyLanguages();

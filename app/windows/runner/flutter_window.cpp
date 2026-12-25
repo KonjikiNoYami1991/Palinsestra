@@ -43,12 +43,14 @@ bool FlutterWindow::OnCreate() {
         const auto& method = call.method_name();
         if (on == nullptr ||
             (method != "setMiniPlayer" && method != "setKeepAwake" &&
-             method != "present")) {
+             method != "setAlwaysOnTop" && method != "present")) {
           result->NotImplemented();
           return;
         }
         if (method == "setMiniPlayer") {
           SetMiniPlayer(*on);
+        } else if (method == "setAlwaysOnTop") {
+          SetAlwaysOnTop(*on);
         } else if (method == "present") {
           // Se Windows non lascia passare davanti, lampeggia nella barra.
           if (IsIconic(GetHandle())) ShowWindow(GetHandle(), SW_RESTORE);
@@ -146,11 +148,20 @@ void FlutterWindow::SetMiniPlayer(bool on) {
                  info.rcWork.bottom - height - margin, width, height,
                  SWP_SHOWWINDOW);
   } else {
-    SetWindowPos(hwnd, HWND_NOTOPMOST, saved_frame_.left, saved_frame_.top,
+    SetWindowPos(hwnd, on_top_ ? HWND_TOPMOST : HWND_NOTOPMOST,
+                 saved_frame_.left, saved_frame_.top,
                  saved_frame_.right - saved_frame_.left,
                  saved_frame_.bottom - saved_frame_.top, SWP_SHOWWINDOW);
   }
   mini_ = on;
+}
+
+// Finestra sopra le altre, dov'e' e com'e'. Il mini lettore lo e' sempre.
+void FlutterWindow::SetAlwaysOnTop(bool on) {
+  on_top_ = on;
+  if (mini_ || GetHandle() == nullptr) return;
+  SetWindowPos(GetHandle(), on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+               SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
 // Niente salvaschermo né sospensione mentre si guarda.

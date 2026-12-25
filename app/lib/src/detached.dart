@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
@@ -119,7 +120,7 @@ class DetachedWindows extends ChangeNotifier {
               ...await NetworkOptions.via(targets, () => _resolve(url)),
             });
           case {'now': final int id, 'channel': final String key}:
-            _send(socket, {'id': id, 'title': _titleOn(key)});
+            _send(socket, {'id': id, ..._guideOn(key)});
           case {'back': final String key}:
             if (_find(key) case final c?) onReturn?.call(c);
             close();
@@ -134,11 +135,21 @@ class DetachedWindows extends ChangeNotifier {
   ChannelNode? _find(String key) =>
       library.library?.allChannels.where((c) => c.key.value == key).firstOrNull;
 
-  /// Programma in onda (`null` = non si sa, o la guida sta arrivando).
-  String? _titleOn(String key) => switch (_find(key)) {
-    final c? => library.nowNext(c.primary)?.now?.title,
-    _ => null,
-  };
+  /// Programma in onda e successivo (niente = non si sa, o la guida sta
+  /// arrivando).
+  Map<String, Object?> _guideOn(String key) {
+    final c = _find(key);
+    if (c == null) return const {};
+    final guide = library.nowNext(c.primary);
+    Map<String, Object?>? pack(EpgProgramme? p) => p == null
+        ? null
+        : {
+            'title': p.title,
+            'start': p.start.millisecondsSinceEpoch,
+            'stop': ?p.stop?.millisecondsSinceEpoch,
+          };
+    return {'now': ?pack(guide?.now), 'next': ?pack(guide?.next)};
+  }
 
   Future<Map<String, Object?>> _resolve(String url) async {
     try {
@@ -212,6 +223,8 @@ Stream<Map<String, Object?>> messagesOf(Socket socket) => socket
 /// Il necessario per guardare [c] da un'altra finestra.
 Map<String, Object?> channelToJson(ChannelNode c) => {
   'key': c.key.value,
+  'logo': ?c.primary.entry.attribute('tvg-logo'),
+  'number': ?channelNumber(c),
   'variants': [
     for (final v in c.variants)
       {
@@ -249,7 +262,14 @@ ChannelNode? channelFromJson(Object? data) {
               kind: SourceKind.url,
               location: '',
             ),
-            entry: M3uEntry.create(title: title, url: url),
+            entry: M3uEntry.create(
+              title: title,
+              url: url,
+              attributes: {
+                if (data['logo'] case final String logo) 'tvg-logo': logo,
+                if (data['number'] case final num n) 'tvg-chno': '$n',
+              },
+            ),
             key: VariantKey('s${all.length}', title, all.length),
             order: all.length,
             nameKey: title,
@@ -366,10 +386,26 @@ class DetachedLink implements PluginResolver {
     return answer.future;
   }
 
-  /// Programma in onda su [channel], se la guida lo sa.
-  Future<String?> nowOn(ChannelNode channel) async {
+  /// In onda e subito dopo su [channel], se la guida lo sa.
+  Future<NowNext?> nowOn(ChannelNode channel) async {
     final m = await _ask((id) => {'now': id, 'channel': channel.key.value});
-    return m['title'] as String?;
+    EpgProgramme? unpack(Object? p) => switch (p) {
+      {'title': final String title, 'start': final int start} => EpgProgramme(
+        channelId: channel.key.value,
+        titles: [EpgText(title)],
+        start: DateTime.fromMillisecondsSinceEpoch(start, isUtc: true),
+        stop: switch (p['stop']) {
+          final int stop => DateTime.fromMillisecondsSinceEpoch(
+            stop,
+            isUtc: true,
+          ),
+          _ => null,
+        },
+      ),
+      _ => null,
+    };
+    final now = unpack(m['now']), next = unpack(m['next']);
+    return now == null && next == null ? null : (now: now, next: next);
   }
 
   /// Il canale torna nella finestra principale.

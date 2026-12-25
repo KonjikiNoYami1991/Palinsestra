@@ -11,6 +11,7 @@ import '../local_recorder.dart';
 import '../media_library.dart';
 import '../multiview.dart';
 import '../parental.dart';
+import '../pip.dart';
 import '../playback.dart';
 import '../reminders.dart';
 import '../settings.dart';
@@ -27,6 +28,7 @@ class PalinsestraApp extends StatelessWidget {
     required this.playback,
     required this.video,
     this.window = const NoWindow(),
+    this.pip,
     this.multiview,
     this.recorder,
     this.media,
@@ -52,6 +54,7 @@ class PalinsestraApp extends StatelessWidget {
   final WindowControl window;
 
   /// Player in più per il multiview (senza: niente multiview).
+  final PipSession? pip;
   final MultiviewSupport? multiview;
 
   /// Registrazione su questo computer (senza: solo dai server).
@@ -99,6 +102,7 @@ class PalinsestraApp extends StatelessWidget {
       video: video,
       window: window,
       multiview: multiview,
+      pip: pip,
       recorder: recorder,
       media: media,
       tools: tools,

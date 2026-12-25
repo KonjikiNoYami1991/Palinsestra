@@ -2,37 +2,56 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:epg_core/epg_core.dart';
-import 'package:flutter/gestures.dart' show PointerScrollEvent;
-import 'package:library_core/library_core.dart' show ChannelNode, channelNumber;
+import 'package:flutter/gestures.dart'
+    show PointerHoverEvent, PointerScrollEvent;
+import 'package:library_core/library_core.dart' show ChannelNode;
 import 'package:material_ui/material_ui.dart';
 
-import '../library_controller.dart';
 import '../local_recorder.dart';
 import '../media_library.dart';
+import '../pip.dart';
+import '../pip_layout.dart';
 import '../playback.dart';
+import '../settings.dart';
 import '../sleep_timer.dart';
 import '../stream_stats.dart';
 import '../window.dart';
 import 'drm_surface.dart';
 import 'home_page.dart' show ChannelLogo;
+import 'pip_view.dart';
 import 'record_now.dart';
 import 'screenshot.dart';
+import 'stream_info_panel.dart';
+import 'theme.dart';
 import 'touch_gestures.dart';
 import 'tracks_dialog.dart';
 import 'transport_bar.dart';
 
-/// Video con barra informazioni (canale, variante, programma in onda e
-/// successivo). Doppio clic = solo video.
+/// Che cosa sa la guida del canale in visione: nella finestra principale
+/// viene dalla libreria, in quelle staccate dalla finestra principale.
+class PlayerGuide {
+  const PlayerGuide({required this.nowNext, required this.number});
+
+  final NowNext? Function(ChannelNode channel) nowNext;
+
+  /// Numero con cui si richiama il canale, già scritto.
+  final String? Function(ChannelNode channel) number;
+}
+
+/// Video con la barra del canale (che cosa c'è in onda, comandi), i riquadri
+/// con altri canali e le info tecniche. Doppio clic = solo video.
 class PlayerPane extends StatefulWidget {
   const PlayerPane({
     super.key,
-    required this.library,
+    required this.guide,
     required this.playback,
     required this.video,
     required this.fullscreen,
     required this.onToggleFullscreen,
+    this.settings,
     this.mini = false,
     this.onToggleMini,
     this.onDetach,
@@ -43,11 +62,34 @@ class PlayerPane extends StatefulWidget {
     this.wheelZaps = false,
     this.recorder,
     this.media,
+    this.pip,
+    this.onPip,
+    this.onTop = false,
+    this.onToggleOnTop,
+    this.extra = const [],
   });
+
+  final PlayerGuide guide;
+
+  /// Preferenze (senza: quelle di partenza, e niente scelta dell'audio).
+  final AppSettings? settings;
 
   /// Registrazione su questo computer (senza: niente pulsante).
   final LocalRecorder? recorder;
   final MediaLibrary? media;
+
+  /// Riquadri con altri canali (senza: niente pulsante).
+  final PipSession? pip;
+
+  /// Mette il canale in visione in un riquadro.
+  final VoidCallback? onPip;
+
+  /// Finestra sempre in primo piano (`null` = pulsante nascosto).
+  final bool onTop;
+  final VoidCallback? onToggleOnTop;
+
+  /// Pulsanti in più nella barra.
+  final List<Widget> extra;
 
   /// Canale successivo (+1) o precedente (−1).
   final ValueChanged<int>? onZap;
@@ -64,7 +106,6 @@ class PlayerPane extends StatefulWidget {
   /// Rotella sul video: zapping invece del volume.
   final bool wheelZaps;
 
-  final LibraryController library;
   final PlaybackController playback;
   final WidgetBuilder video;
   final bool fullscreen;
@@ -84,22 +125,59 @@ class PlayerPane extends StatefulWidget {
 class _PlayerPaneState extends State<PlayerPane> {
   Timer? _clock;
 
-  // Barra e pulsanti sopra il video: visibili dopo un cambio di canale, un
-  // movimento del mouse, un tocco o il tasto Info; poi si nascondono.
+  // Barra e pulsanti sopra il video. Compaiono dopo un cambio di canale, un
+  // tocco, il tasto Info, o col mouse vicino ai bordi; poi si nascondono.
   bool _shown = true;
   bool _hovering = false;
   Timer? _hide;
   String? _channelKey;
   bool _locked = false;
+
+  /// Chiusi apposta: restano chiusi finché il mouse non si allontana e torna,
+  /// o non succede qualcosa da leggere.
+  bool _dismissed = false;
+  bool _armed = true;
+  bool _byMouse = false;
+
+  // Puntatore: si vede quando si muove davvero, poi sparisce.
+  bool _pointer = true;
+  Timer? _pointerHide;
+  Offset? _from;
+  DateTime _lastMove = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Movimento minimo: un colpetto al tavolo non conta.
+  static const _slop = 6.0;
+
+  /// Parte bassa e alta del video in cui il mouse chiama la barra.
+  static const _bottomZone = 0.25;
+  static const _topZone = 0.12;
+
   final _bar = GlobalKey();
+  final _controls = FocusNode(
+    debugLabel: 'Comandi del lettore',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+  FocusNode? _lastFocus;
+  double _barHeight = 0;
+
+  double? _volume;
+  bool _volumeShown = false;
+  Timer? _volumeHide;
+  String? _message;
+
+  PlaybackController get _player => widget.playback;
 
   @override
   void initState() {
     super.initState();
-    widget.playback.addListener(_onPlayback);
-    widget.playback.infoRequests.addListener(_poke);
-    widget.playback.idleCheck.addListener(_onIdle);
-    _channelKey = widget.playback.channel?.key.value;
+    _player.addListener(_onPlayback);
+    _player.infoRequests.addListener(_poke);
+    _player.infoToggles.addListener(_toggleOverlay);
+    _player.idleCheck.addListener(_onIdle);
+    FocusManager.instance.addListener(_onFocus);
+    _channelKey = _player.channel?.key.value;
+    _volume = _player.volume;
     _poke();
     // Il programma in onda cambia anche senza eventi: si ridisegna ogni 30 s.
     _clock = Timer.periodic(
@@ -112,9 +190,14 @@ class _PlayerPaneState extends State<PlayerPane> {
   void dispose() {
     _clock?.cancel();
     _hide?.cancel();
-    widget.playback.removeListener(_onPlayback);
-    widget.playback.infoRequests.removeListener(_poke);
-    widget.playback.idleCheck.removeListener(_onIdle);
+    _pointerHide?.cancel();
+    _volumeHide?.cancel();
+    _player.removeListener(_onPlayback);
+    _player.infoRequests.removeListener(_poke);
+    _player.infoToggles.removeListener(_toggleOverlay);
+    _player.idleCheck.removeListener(_onIdle);
+    FocusManager.instance.removeListener(_onFocus);
+    _controls.dispose();
     super.dispose();
   }
 
@@ -126,10 +209,23 @@ class _PlayerPaneState extends State<PlayerPane> {
   }
 
   void _onPlayback() {
-    final key = widget.playback.channel?.key.value;
+    final key = _player.channel?.key.value;
     if (key != _channelKey) {
       _channelKey = key;
       _poke();
+    }
+    // Un errore nuovo si legge anche se la barra era stata chiusa.
+    if (_player.message != _message) {
+      _message = _player.message;
+      if (_message != null) _poke();
+    }
+    if (_player.volume != _volume) {
+      _volume = _player.volume;
+      _volumeHide?.cancel();
+      _volumeHide = Timer(const Duration(milliseconds: 1200), () {
+        if (mounted) setState(() => _volumeShown = false);
+      });
+      if (mounted) setState(() => _volumeShown = true);
     }
   }
 
@@ -137,66 +233,169 @@ class _PlayerPaneState extends State<PlayerPane> {
     if (mounted) setState(() {});
   }
 
-  void _poke() {
-    _hide?.cancel();
-    if (!_shown && mounted) setState(() => _shown = true);
-    final after = widget.playback.infoBarTimeout;
-    if (after != null) {
-      _hide = Timer(after, () {
-        if (mounted) setState(() => _shown = false);
-      });
+  /// Tab o telecomando dentro la barra: resta visibile.
+  void _onFocus() {
+    final now = FocusManager.instance.primaryFocus;
+    if (now == _lastFocus) return;
+    _lastFocus = now;
+    if (_controls.hasFocus &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional) {
+      _poke();
     }
   }
 
-  void _toggleOverlay() {
-    if (_overlayVisible) {
-      _hide?.cancel();
-      setState(() => _shown = false);
+  void _poke() => _show();
+
+  void _show({bool byMouse = false}) {
+    _hide?.cancel();
+    if (!byMouse || !_shown) _byMouse = byMouse;
+    if (mounted && (!_shown || _dismissed)) {
+      setState(() {
+        _shown = true;
+        _dismissed = false;
+      });
+    }
+    final after = _player.infoBarTimeout;
+    if (after != null) _hideIn(after);
+  }
+
+  void _hideIn(Duration after) {
+    _hide?.cancel();
+    _hide = Timer(after, () {
+      if (mounted) setState(() => _shown = false);
+    });
+  }
+
+  /// Via subito, senza aspettare.
+  void _dismiss() {
+    _hide?.cancel();
+    setState(() {
+      _shown = false;
+      _hovering = false;
+      _dismissed = true;
+      _armed = false;
+    });
+  }
+
+  void _toggleOverlay() => _overlayVisible ? _dismiss() : _poke();
+
+  /// Il mouse si muove sul video. Come nei lettori da scrivania, la barra non
+  /// compare a ogni movimento: solo vicino ai bordi, dove stanno i comandi.
+  void _onHover(PointerHoverEvent e) {
+    final now = DateTime.now();
+    if (now.difference(_lastMove) > const Duration(milliseconds: 400)) {
+      _from = e.localPosition;
+    }
+    _lastMove = now;
+    final moved = (e.localPosition - (_from ??= e.localPosition)).distance;
+    if (moved < _slop) return;
+    _pointerHide?.cancel();
+    if (!_pointer) setState(() => _pointer = true);
+    _pointerHide = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _pointer = false);
+    });
+    final height = context.size?.height ?? 1;
+    final y = e.localPosition.dy;
+    final near =
+        y > height * (1 - _bottomZone) ||
+        y < height * _topZone ||
+        // Già a schermo: finché ci si sta sopra non sparisce.
+        _overlayVisible && y > height - _barHeight;
+    if (near || (widget.settings?.infoBarAnywhere ?? false)) {
+      if (_armed) _show(byMouse: true);
+      if (!near) _armed = true;
     } else {
-      _poke();
+      _armed = true;
+      // L'aveva chiamata il mouse, e se n'è andato.
+      if (_shown && _byMouse && _player.infoBarTimeout != null) {
+        _byMouse = false;
+        _hideIn(const Duration(milliseconds: 600));
+      }
     }
   }
 
   /// Sempre visibili mentre il canale apre o è in errore, col puntatore
   /// sopra, e per chi usa un lettore di schermo (niente controlli che
-  /// spariscono sotto le dita).
+  /// spariscono sotto le dita). Chiusi apposta, restano chiusi.
   bool get _overlayVisible =>
-      _shown ||
-      _hovering ||
-      widget.playback.idleCheck.asking ||
-      widget.playback.state != PlaybackState.playing ||
-      (MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
+      _player.idleCheck.asking ||
+      !_dismissed &&
+          (_shown ||
+              _hovering ||
+              _player.state != PlaybackState.playing ||
+              (MediaQuery.maybeAccessibleNavigationOf(context) ?? false));
 
   Widget _overlay(Widget child, {bool unlock = false}) {
     final shown = _overlayVisible && _locked == unlock;
     return AnimatedOpacity(
       opacity: shown ? 1 : 0,
-      duration: const Duration(milliseconds: 200),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
       child: IgnorePointer(ignoring: !shown, child: child),
     );
   }
 
+  /// La barra è alta quanto serve: i riquadri in basso le stanno sopra.
+  void _measureBar() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final h = _bar.currentContext?.size?.height ?? 0;
+      if (mounted && (h - _barHeight).abs() > 1) {
+        setState(() => _barHeight = h);
+      }
+    });
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final p = widget.playback;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_player.showStats, ?widget.pip]),
+    builder: (context, _) =>
+        LayoutBuilder(builder: (context, box) => _pane(context, box.biggest)),
+  );
+
+  Widget _pane(BuildContext context, Size size) {
+    final p = _player;
     final visible = _overlayVisible;
+    final compact = size.height < 360 || size.width < 560;
+    final pip = widget.pip;
+    final tiles = pip?.tiles.length ?? 0;
+    final corner = pip?.settings.pipCorner ?? PipCorner.topRight;
+    final top = visible ? 60.0 : pipGap;
+    final bottom = visible && p.channel != null
+        ? min(_barHeight, size.height / 2) + pipGap
+        : pipGap;
+    final tile = tiles == 0
+        ? Size.zero
+        : pipTileSize(
+            size.width,
+            size.height - top - bottom + pipGap * 2,
+            tiles,
+            pip!.settings.pipSize,
+          );
+    final stats = p.showStats.value && p.channel != null;
+    _measureBar();
     return MouseRegion(
-      // Mouse fermo sul video: spariscono anche il puntatore e i controlli.
-      cursor: visible ? MouseCursor.defer : SystemMouseCursors.none,
-      onHover: (_) => _poke(),
+      // Mouse fermo sul video: sparisce anche il puntatore.
+      cursor: visible || _pointer || p.channel == null
+          ? MouseCursor.defer
+          : SystemMouseCursors.none,
+      onHover: _onHover,
+      onExit: (_) {
+        _armed = true;
+        if (_shown && _byMouse && p.infoBarTimeout != null) {
+          _hideIn(const Duration(milliseconds: 600));
+        }
+      },
       child: Listener(
         // Rotella sul video: volume (in su = più forte).
         onPointerSignal: (e) {
-          if (e is! PointerScrollEvent || widget.playback.channel == null) {
-            return;
-          }
+          if (e is! PointerScrollEvent || p.channel == null) return;
           final up = e.scrollDelta.dy < 0;
           if (widget.onZap case final zap? when widget.wheelZaps) {
             zap(up ? -1 : 1);
           } else {
-            widget.playback.changeVolume(up ? 5 : -5);
+            p.changeVolume(up ? 5 : -5);
           }
-          _poke();
         },
         child: ColoredBox(
           color: Colors.black,
@@ -215,375 +414,653 @@ class _PlayerPaneState extends State<PlayerPane> {
                   onDoubleTap: _locked ? _poke : widget.onToggleFullscreen,
                   onZap: widget.onZap,
                   child: p.channel == null
-                      ? const Center(
-                          child: Text(
-                            'Scegli un canale',
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                        )
-                      : ValueListenableBuilder(
-                          valueListenable: p.showStats,
-                          builder: (context, stats, _) => VideoSlot(
-                            onTop: p.videoOnTop,
-                            controls: visible || _locked && _shown,
-                            bar: _bar,
-                            top: 56,
-                            left: stats ? 340 : 0,
-                            child: widget.video(context),
-                          ),
+                      ? const SizedBox.expand()
+                      : VideoSlot(
+                          onTop: p.videoOnTop,
+                          controls: visible || _locked && _shown,
+                          bar: _bar,
+                          top: 60,
+                          left:
+                              (stats ? StreamInfoPanel.width + 24 : 0) +
+                              (tiles > 0 && corner.left
+                                  ? tile.width + pipGap * 2
+                                  : 0),
+                          right: tiles > 0 && !corner.left
+                              ? tile.width + pipGap * 2
+                              : 0,
+                          child: widget.video(context),
                         ),
                 ),
               ),
+              if (p.channel == null) _Stopped(playback: p, tiles: tiles > 0),
               if (p.state == PlaybackState.opening)
                 const Center(child: CircularProgressIndicator()),
-              if (p.channel != null)
+              if (pip != null && tiles > 0)
+                AnimatedPositioned(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  left: corner.left ? pipGap : null,
+                  right: corner.left ? null : pipGap,
+                  top: corner.top ? top : null,
+                  bottom: corner.top ? null : bottom,
+                  child: PipView(session: pip, tile: tile, area: size),
+                ),
+              if (stats)
                 Positioned(
-                  key: _bar,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: MouseRegion(
-                    onEnter: (_) => setState(() => _hovering = true),
-                    onExit: (_) => setState(() => _hovering = false),
-                    child: _overlay(
-                      _InfoBar(
-                        library: widget.library,
-                        playback: p,
-                        recorder: widget.recorder,
-                        media: widget.media,
-                        visible: visible,
-                      ),
-                    ),
+                  key: const ValueKey('stats'),
+                  top: 12,
+                  bottom: 12,
+                  left: tiles > 0 && corner.left ? tile.width + pipGap * 2 : 12,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    widthFactor: 1,
+                    child: StreamInfoPanel(playback: p),
                   ),
                 ),
-              if (p.channel != null)
-                Positioned(
-                  top: 4,
-                  left: 4,
-                  child: _overlay(_StatsOverlay(playback: p)),
-                ),
-              Positioned(
-                top: 4,
-                right: 4,
-                // Fondo scuro: il pulsante resta leggibile su qualsiasi video.
-                child: _overlay(
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (p.channel != null) ...[
-                        IconButton(
-                          key: const Key('player-screenshot'),
-                          tooltip: 'Salva il fotogramma (S)',
-                          color: Colors.white,
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.black54,
-                          ),
-                          onPressed: () => takeScreenshot(context, p),
-                          icon: const Icon(Icons.photo_camera_outlined),
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                      if (widget.touchLock &&
-                          widget.fullscreen &&
-                          p.channel != null) ...[
-                        IconButton(
-                          key: const Key('player-lock'),
-                          tooltip: 'Blocca i tocchi',
-                          color: Colors.white,
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.black54,
-                          ),
-                          onPressed: () {
-                            setState(() => _locked = true);
-                            _poke();
+              if (_volumeShown && p.channel != null)
+                IgnorePointer(child: _VolumeHint(playback: p)),
+              Focus(
+                focusNode: _controls,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (p.channel != null)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: MouseRegion(
+                          onEnter: (_) {
+                            if (!_dismissed) setState(() => _hovering = true);
                           },
-                          icon: const Icon(Icons.lock_open),
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                      if (widget.onDetach case final detach?
-                          when p.channel != null &&
-                              !widget.mini &&
-                              !widget.fullscreen) ...[
-                        IconButton(
-                          key: const Key('player-detach'),
-                          tooltip: 'Apri in una finestra a parte (W)',
-                          color: Colors.white,
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.black54,
+                          onExit: (_) => setState(() => _hovering = false),
+                          child: _overlay(
+                            ConstrainedBox(
+                              key: _bar,
+                              constraints: BoxConstraints(
+                                maxHeight: size.height,
+                              ),
+                              child: _InfoBar(
+                                guide: widget.guide,
+                                playback: p,
+                                recorder: widget.recorder,
+                                media: widget.media,
+                                settings: widget.settings,
+                                visible: visible,
+                                compact: compact,
+                                onClose: _dismiss,
+                                pip: pip,
+                                onPip: widget.onPip,
+                                extra: widget.extra,
+                              ),
+                            ),
                           ),
-                          onPressed: detach,
-                          icon: const Icon(Icons.open_in_new),
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                      if (widget.onToggleMini case final toggle?
-                          when !widget.fullscreen) ...[
-                        IconButton(
-                          key: const Key('player-mini'),
-                          tooltip: widget.mini
-                              ? 'Torna alla finestra normale (Esc)'
-                              : 'Mini lettore in primo piano (P)',
-                          color: Colors.white,
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.black54,
-                          ),
-                          onPressed: toggle,
-                          icon: Icon(
-                            widget.mini
-                                ? Icons.open_in_full
-                                : Icons.picture_in_picture_alt,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                      IconButton(
-                        tooltip: widget.fullscreen
-                            ? 'Esci dallo schermo intero (Esc)'
-                            : 'Schermo intero (F)',
-                        color: Colors.white,
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.black54,
-                        ),
-                        onPressed: widget.onToggleFullscreen,
-                        icon: Icon(
-                          widget.fullscreen
-                              ? Icons.fullscreen_exit
-                              : Icons.fullscreen,
                         ),
                       ),
-                    ],
-                  ),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: _overlay(_corner(context, p)),
+                    ),
+                    if (_locked)
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: _overlay(
+                          unlock: true,
+                          FilledButton.icon(
+                            key: const Key('player-unlock'),
+                            onPressed: () {
+                              setState(() => _locked = false);
+                              _poke();
+                            },
+                            icon: const Icon(Icons.lock),
+                            label: const Text('Sblocca i tocchi'),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              if (_locked)
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: _overlay(
-                    unlock: true,
-                    FilledButton.icon(
-                      key: const Key('player-unlock'),
-                      onPressed: () {
-                        setState(() => _locked = false);
-                        _poke();
-                      },
-                      icon: const Icon(Icons.lock),
-                      label: const Text('Sblocca i tocchi'),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
       ),
     );
   }
+
+  /// Pulsanti della finestra, in alto a destra.
+  Widget _corner(BuildContext context, PlaybackController p) {
+    // Fondo scuro: il pulsante resta leggibile su qualsiasi video.
+    Widget button(
+      String key,
+      String tooltip,
+      IconData icon,
+      VoidCallback onPressed, {
+      bool selected = false,
+    }) => Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: IconButton(
+        key: Key(key),
+        tooltip: tooltip,
+        color: selected ? Colors.black : Colors.white,
+        style: IconButton.styleFrom(
+          backgroundColor: selected ? Colors.white : const Color(0xD9101418),
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon),
+      ),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (p.channel != null)
+          button(
+            'player-screenshot',
+            'Salva il fotogramma (S)',
+            Icons.photo_camera_outlined,
+            () => takeScreenshot(context, p),
+          ),
+        if (widget.touchLock && widget.fullscreen && p.channel != null)
+          button('player-lock', 'Blocca i tocchi', Icons.lock_open, () {
+            setState(() => _locked = true);
+            _poke();
+          }),
+        if (widget.onToggleOnTop case final toggle? when !widget.mini)
+          button(
+            'player-on-top',
+            widget.onTop
+                ? 'Non tenere più la finestra in primo piano (A)'
+                : 'Finestra sempre in primo piano (A)',
+            widget.onTop ? Icons.push_pin : Icons.push_pin_outlined,
+            toggle,
+            selected: widget.onTop,
+          ),
+        if (widget.onDetach case final detach?
+            when p.channel != null && !widget.mini && !widget.fullscreen)
+          button(
+            'player-detach',
+            'Apri in una finestra a parte (W)',
+            Icons.open_in_new,
+            detach,
+          ),
+        if (widget.onToggleMini case final toggle? when !widget.fullscreen)
+          button(
+            'player-mini',
+            widget.mini
+                ? 'Torna alla finestra normale (Esc)'
+                : 'Mini lettore in primo piano (P)',
+            widget.mini ? Icons.open_in_full : Icons.branding_watermark,
+            toggle,
+          ),
+        button(
+          'player-fullscreen',
+          widget.fullscreen
+              ? 'Esci dallo schermo intero (Esc)'
+              : 'Schermo intero (F)',
+          widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+          widget.onToggleFullscreen,
+        ),
+      ],
+    );
+  }
 }
 
+/// Niente in riproduzione: si può riprendere ciò che si è fermato.
+class _Stopped extends StatelessWidget {
+  const _Stopped({required this.playback, required this.tiles});
+
+  final PlaybackController playback;
+  final bool tiles;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          tiles ? 'Scegli il canale grande' : 'Scegli un canale',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        if (playback.previous case final p? when !tiles) ...[
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            key: const Key('player-resume'),
+            onPressed: () => playback.play(p),
+            icon: const Icon(Icons.play_arrow),
+            label: Text(
+              'Riprendi ${p.name}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Volume, scritto per un attimo: per cambiarlo non serve tutta la barra.
+class _VolumeHint extends StatelessWidget {
+  const _VolumeHint({required this.playback});
+
+  final PlaybackController playback;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: const Alignment(0, -0.85),
+    child: Container(
+      key: const Key('volume-hint'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xD9101418),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            playback.volume == 0 ? Icons.volume_off : Icons.volume_up,
+            color: Colors.white,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            playback.muted ? 'Muto' : '${playback.volume.round()}%',
+            style: const TextStyle(color: Colors.white),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// La barra del canale.
 class _InfoBar extends StatelessWidget {
   const _InfoBar({
-    required this.library,
+    required this.guide,
     required this.playback,
     required this.recorder,
     required this.media,
+    required this.settings,
     required this.visible,
+    required this.compact,
+    required this.onClose,
+    required this.pip,
+    required this.onPip,
+    required this.extra,
   });
 
-  final MediaLibrary? media;
-
+  final PlayerGuide guide;
+  final PlaybackController playback;
   final LocalRecorder? recorder;
+  final MediaLibrary? media;
+  final AppSettings? settings;
   final bool visible;
 
-  final LibraryController library;
-  final PlaybackController playback;
+  /// Poco spazio: solo l'essenziale.
+  final bool compact;
+  final VoidCallback onClose;
+  final PipSession? pip;
+  final VoidCallback? onPip;
+  final List<Widget> extra;
 
-  /// Numero del canale: `tvg-chno`, altrimenti la posizione nella lista
-  /// (lo stesso che si digita da tastiera o telecomando).
-  String? _number(ChannelNode channel) {
-    if (channelNumber(channel) case final n?) {
-      return n == n.roundToDouble()
-          ? '${n.round()}'
-          : '$n'.replaceAll('.', ',');
-    }
-    final i = library.visibleChannels.indexWhere((c) => c.key == channel.key);
-    return i < 0 ? null : '${i + 1}';
-  }
+  static final _theme = palinsestraTheme(Brightness.dark);
+
+  Widget _button(
+    String key,
+    String tooltip,
+    IconData icon,
+    VoidCallback? onPressed,
+  ) => IconButton(
+    key: Key(key),
+    tooltip: tooltip,
+    color: Colors.white,
+    disabledColor: Colors.white38,
+    onPressed: onPressed,
+    icon: Icon(icon),
+  );
 
   @override
   Widget build(BuildContext context) {
     final channel = playback.channel!;
     final variant = playback.variant ?? channel.primary;
-    final epg = library.nowNext(variant);
-    final t = Theme.of(context).textTheme;
+    final epg = guide.nowNext(channel);
+    final t = _theme.textTheme;
     final message = playback.message;
     final failoverAt = playback.failoverAt;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          // Sfumatura solo nella fascia alta: sotto il testo il fondo è
-          // scuro quanto basta per il contrasto su qualsiasi video.
-          colors: [Colors.transparent, Colors.black87, Colors.black87],
-          stops: [0, 0.35, 1],
-        ),
-      ),
-      child: DefaultTextStyle(
-        style: const TextStyle(color: Colors.white),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                ExcludeSemantics(
-                  child: ChannelLogo(
-                    url: channel.primary.entry.attribute('tvg-logo'),
-                    name: channel.name,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                if (_number(channel) case final n?)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: Text(
-                      n,
-                      style: t.titleLarge?.copyWith(
-                        color: Colors.white70,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+    final title = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!compact) ...[
+          ExcludeSemantics(
+            child: Container(
+              width: 64,
+              height: 64,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white10,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              alignment: Alignment.center,
+              child: ChannelLogo(
+                url: channel.primary.entry.attribute('tvg-logo'),
+                name: channel.name,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  if (guide.number(channel) case final n?)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: Text(
+                        n,
+                        style: t.titleLarge?.copyWith(
+                          color: _theme.colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
-                  ),
-                Expanded(
-                  child: Text(
-                    channel.name,
-                    style: t.titleLarge?.copyWith(color: Colors.white),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (!channel.isFlat)
                   Flexible(
                     child: Text(
-                      '${variant.source.name} · '
-                      '${channel.variants.indexOf(variant) + 1}/'
-                      '${channel.variants.length}'
-                      // Scritto, non solo colorato: si vede che è un ripiego.
-                      '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
+                      channel.name,
+                      style: t.titleLarge?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                const SizedBox(width: 12),
-                IconButton(
-                  key: const Key('player-tracks'),
-                  tooltip: 'Audio, sottotitoli e immagine (T)',
-                  color: Colors.white,
-                  onPressed: () => showTracksDialog(context, playback),
-                  icon: const Icon(Icons.subtitles_outlined),
-                ),
-                _SleepButton(
-                  timer: playback.sleepTimer,
-                  programmeEnd: epg?.now?.stop,
-                ),
-                VolumeButton(playback: playback),
-              ],
-            ),
-            _SleepStatus(timer: playback.sleepTimer),
-            if (playback.replayTitle case final title?)
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                children: [
-                  const Icon(Icons.replay, size: 16, color: Colors.white70),
-                  Text(
-                    'Replay: ${title.isEmpty ? '(senza titolo)' : title}',
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                  TextButton(
-                    key: const Key('replay-live'),
-                    onPressed: () => playback.play(channel),
-                    child: const Text('Torna alla diretta'),
-                  ),
                 ],
               ),
-            if (playback.idleCheck.asking)
-              Semantics(
-                liveRegion: true,
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  children: [
-                    const Icon(
-                      Icons.visibility,
-                      size: 16,
-                      color: Colors.amberAccent,
-                    ),
-                    const Text(
-                      'Stai ancora guardando? Senza risposta la riproduzione '
-                      'si ferma tra un minuto.',
-                      style: TextStyle(color: Colors.amberAccent),
-                    ),
-                    TextButton(
-                      key: const Key('still-watching'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
+              if (!compact || epg?.now == null)
+                _Badges(
+                  playback: playback,
+                  visible: visible,
+                  variant: channel.isFlat
+                      ? null
+                      : '${variant.source.name} · '
+                            '${channel.variants.indexOf(variant) + 1}/'
+                            '${channel.variants.length}'
+                            // Scritto, non solo colorato: è un ripiego.
+                            '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
+                ),
+            ],
+          ),
+        ),
+        _button('osd-close', 'Nascondi la barra (O)', Icons.close, onClose),
+      ],
+    );
+    return Theme(
+      data: _theme,
+      child: Padding(
+        padding: EdgeInsets.all(compact ? 6 : 14),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: Material(
+              // Quasi pieno: sotto il testo il contrasto basta su qualsiasi
+              // video.
+              color: const Color(0xEB101418),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(compact ? 14 : 20),
+                side: const BorderSide(color: Colors.white12),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: SingleChildScrollView(
+                // Se non ci sta tutto, si vedono prima i comandi.
+                reverse: true,
+                padding: compact
+                    ? const EdgeInsets.fromLTRB(12, 4, 4, 4)
+                    : const EdgeInsets.fromLTRB(16, 14, 8, 8),
+                child: DefaultTextStyle(
+                  style: const TextStyle(color: Colors.white),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      title,
+                      ..._notices(context, channel),
+                      if (epg?.now case final now?)
+                        _Programme(now, current: true),
+                      if (epg?.next case final next? when !compact)
+                        _Programme(next, current: false),
+                      if (message != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              message,
+                              style: TextStyle(
+                                color: playback.state == PlaybackState.failed
+                                    ? const Color(0xFFFF8A80)
+                                    : Colors.amberAccent,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (playback.state == PlaybackState.failed &&
+                          playback.retryAt != null)
+                        TextButton.icon(
+                          key: const Key('player-retry'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: playback.retryNow,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Riprova ora'),
+                        ),
+                      TransportBar(
+                        playback: playback,
+                        visible: visible,
+                        trailing: _tools(context, channel, epg?.now?.stop),
                       ),
-                      onPressed: playback.idleCheck.activity,
-                      child: const Text('Sì, continua'),
-                    ),
-                  ],
-                ),
-              ),
-            if (epg?.now case final now?) _Programme(now, current: true),
-            if (epg?.next case final next?) _Programme(next, current: false),
-            if (playback.state == PlaybackState.playing)
-              TransportBar(
-                playback: playback,
-                visible: visible,
-                trailing: switch (recorder) {
-                  _ when MediaLibrary.isMedia(channel) => _EpisodeButtons(
-                    media: media,
-                  ),
-                  final r? when r.canRecord(channel) => _RecordButton(
-                    recorder: r,
-                    channel: channel,
-                  ),
-                  _ => null,
-                },
-              ),
-            if (message != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  message,
-                  style: TextStyle(
-                    color: playback.state == PlaybackState.failed
-                        ? Colors.redAccent
-                        : Colors.amberAccent,
+                    ],
                   ),
                 ),
               ),
-            if (playback.state == PlaybackState.failed &&
-                playback.retryAt != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: const Key('player-retry'),
-                  style: TextButton.styleFrom(foregroundColor: Colors.white),
-                  onPressed: playback.retryNow,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Riprova ora'),
-                ),
-              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Avvisi che chiedono qualcosa a chi guarda.
+  List<Widget> _notices(BuildContext context, ChannelNode channel) => [
+    _SleepStatus(timer: playback.sleepTimer),
+    if (playback.replayTitle case final title?)
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          const Icon(Icons.replay, size: 16, color: Colors.white70),
+          Text(
+            'Replay: ${title.isEmpty ? '(senza titolo)' : title}',
+            style: const TextStyle(color: Colors.white70),
+          ),
+          TextButton(
+            key: const Key('replay-live'),
+            onPressed: () => playback.play(channel),
+            child: const Text('Torna alla diretta'),
+          ),
+        ],
+      ),
+    if (playback.idleCheck.asking)
+      Semantics(
+        liveRegion: true,
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            const Icon(Icons.visibility, size: 16, color: Colors.amberAccent),
+            const Text(
+              'Stai ancora guardando? Senza risposta la riproduzione '
+              'si ferma tra un minuto.',
+              style: TextStyle(color: Colors.amberAccent),
+            ),
+            TextButton(
+              key: const Key('still-watching'),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: playback.idleCheck.activity,
+              child: const Text('Sì, continua'),
+            ),
           ],
         ),
+      ),
+  ];
+
+  List<Widget> _tools(
+    BuildContext context,
+    ChannelNode channel,
+    DateTime? programmeEnd,
+  ) => [
+    if (MediaLibrary.isMedia(channel))
+      _EpisodeButtons(media: media)
+    else if (recorder case final r? when r.canRecord(channel))
+      _RecordButton(recorder: r, channel: channel),
+    if (pip != null && onPip != null)
+      _button(
+        'player-pip',
+        'Riduci in un riquadro e guarda altro (Y)',
+        Icons.picture_in_picture_alt,
+        onPip,
+      ),
+    if (pip case final s? when s.tiles.isNotEmpty)
+      _button(
+        'player-pip-swap',
+        'Scambia col riquadro (X)',
+        Icons.swap_horiz,
+        () async {
+          final text = await s.swapNext();
+          if (context.mounted) showPipMessage(context, text);
+        },
+      ),
+    _button(
+      'player-tracks',
+      'Audio, sottotitoli e immagine (T)',
+      Icons.subtitles_outlined,
+      () => showTracksDialog(context, playback, settings: settings),
+    ),
+    _button(
+      'player-stats',
+      playback.showStats.value
+          ? 'Chiudi le info tecniche (I)'
+          : 'Info tecniche (I)',
+      Icons.analytics_outlined,
+      () => playback.showStats.value = !playback.showStats.value,
+    ),
+    _SleepButton(timer: playback.sleepTimer, programmeEnd: programmeEnd),
+    ...extra,
+    VolumeButton(playback: playback, slider: !compact),
+  ];
+}
+
+/// Etichette: variante, qualità misurata e canali audio.
+class _Badges extends StatefulWidget {
+  const _Badges({
+    required this.playback,
+    required this.visible,
+    required this.variant,
+  });
+
+  final PlaybackController playback;
+  final bool visible;
+  final String? variant;
+
+  @override
+  State<_Badges> createState() => _BadgesState();
+}
+
+class _BadgesState extends State<_Badges> {
+  StreamStats? _stats;
+  Timer? _again;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_read());
+  }
+
+  @override
+  void didUpdateWidget(_Badges old) {
+    super.didUpdateWidget(old);
+    // La barra si ridisegna a ogni cambio di stato: basta chiedere allora.
+    unawaited(_read());
+  }
+
+  @override
+  void dispose() {
+    _again?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _read() async {
+    if (!widget.visible) return;
+    if (widget.playback.state != PlaybackState.playing) {
+      if (_stats != null) setState(() => _stats = null);
+      return;
+    }
+    try {
+      final s = await widget.playback.engine.stats();
+      if (!mounted) return;
+      if (s.qualityLabel != _stats?.qualityLabel ||
+          s.audioChannels != _stats?.audioChannels) {
+        setState(() => _stats = s);
+      }
+      // Appena partito non si sa ancora tutto.
+      if (s.height == null && !(_again?.isActive ?? false)) {
+        _again = Timer(const Duration(seconds: 1), () => unawaited(_read()));
+      }
+    } on Object {
+      // Motore chiuso: niente etichette.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final audio = _stats?.audioChannels;
+    final labels = [
+      ?widget.variant,
+      ?_stats?.qualityLabel,
+      if (audio != null && audio != 2) StreamStats.speakers(audio),
+    ];
+    if (labels.isEmpty) return const SizedBox(height: 4);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          for (final text in labels)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2A3138),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                text,
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
+            ),
+        ],
       ),
     );
   }
 }
 
-/// Registra il canale in visione, o ferma la registrazione.
 /// Episodio prima e dopo (niente, per un film).
 class _EpisodeButtons extends StatelessWidget {
   const _EpisodeButtons({required this.media});
@@ -618,6 +1095,7 @@ class _EpisodeButtons extends StatelessWidget {
   }
 }
 
+/// Registra il canale in visione, o ferma la registrazione.
 class _RecordButton extends StatelessWidget {
   const _RecordButton({required this.recorder, required this.channel});
 
@@ -664,31 +1142,45 @@ class _Programme extends StatelessWidget {
       final done = DateTime.now().toUtc().difference(p.start).inSeconds;
       if (total > 0) progress = (done / total).clamp(0, 1).toDouble();
     }
+    final time = stop == null ? _hm(p.start) : '${_hm(p.start)}–${_hm(stop)}';
     return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Row(
+      padding: EdgeInsets.only(top: current ? 10 : 6, right: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 110,
-            child: Text(
-              stop == null ? _hm(p.start) : '${_hm(p.start)}–${_hm(stop)}',
-              style: const TextStyle(color: Colors.white70),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              current ? p.title : 'Dopo: ${p.title}',
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: current ? FontWeight.w600 : FontWeight.normal,
-                color: current ? Colors.white : Colors.white70,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  current ? p.title : 'Dopo: ${p.title}',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: current ? 16 : 14,
+                    fontWeight: current ? FontWeight.w600 : FontWeight.normal,
+                    color: current ? Colors.white : Colors.white70,
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 12),
+              Text(
+                time,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
           ),
           if (progress != null)
-            SizedBox(
-              width: 120,
-              child: LinearProgressIndicator(value: progress),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 4,
+                borderRadius: BorderRadius.circular(2),
+                backgroundColor: Colors.white24,
+                semanticsLabel: 'Avanzamento del programma',
+              ),
             ),
         ],
       ),
@@ -883,7 +1375,10 @@ class _MinutesDialogState extends State<_MinutesDialog> {
 }
 
 class VolumeButton extends StatelessWidget {
-  const VolumeButton({super.key, required this.playback});
+  const VolumeButton({super.key, required this.playback, this.slider = true});
+
+  /// Anche il cursore, non solo il muto.
+  final bool slider;
 
   final PlaybackController playback;
 
@@ -902,126 +1397,20 @@ class VolumeButton extends StatelessWidget {
               : Icons.volume_up,
         ),
       ),
-      SizedBox(
-        width: 110,
-        child: Semantics(
-          label: 'Volume',
-          child: Slider(
-            value: playback.volume,
-            max: 100,
-            divisions: 20,
-            semanticFormatterCallback: (v) => '${v.round()}%',
-            onChanged: playback.setVolume,
+      if (slider)
+        SizedBox(
+          width: 110,
+          child: Semantics(
+            label: 'Volume',
+            child: Slider(
+              value: playback.volume,
+              max: 100,
+              divisions: 20,
+              semanticFormatterCallback: (v) => '${v.round()}%',
+              onChanged: playback.setVolume,
+            ),
           ),
         ),
-      ),
     ],
   );
-}
-
-/// Riquadro di diagnosi: risoluzione, codec, bitrate, buffer e tipo di
-/// decodifica. Chiuso mostra solo il pulsante; aperto si aggiorna ogni secondo.
-class _StatsOverlay extends StatefulWidget {
-  const _StatsOverlay({required this.playback});
-
-  final PlaybackController playback;
-
-  @override
-  State<_StatsOverlay> createState() => _StatsOverlayState();
-}
-
-class _StatsOverlayState extends State<_StatsOverlay> {
-  Timer? _poll;
-  StreamStats? _stats;
-
-  ValueNotifier<bool> get _open => widget.playback.showStats;
-
-  @override
-  void initState() {
-    super.initState();
-    _open.addListener(_sync);
-    _sync();
-  }
-
-  @override
-  void dispose() {
-    _open.removeListener(_sync);
-    _poll?.cancel();
-    super.dispose();
-  }
-
-  void _sync() {
-    _poll?.cancel();
-    _poll = null;
-    if (_open.value) {
-      _refresh();
-      _poll = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
-    }
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _refresh() async {
-    try {
-      final s = await widget.playback.engine.stats();
-      if (mounted && _open.value) setState(() => _stats = s);
-    } on Object {
-      // Statistiche non disponibili (motore chiuso o flusso finito): si
-      // lascia l'ultimo valore letto.
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final open = _open.value;
-    final rows = open
-        ? (_stats?.describe() ?? const <(String, String)>[])
-        : const <(String, String)>[];
-    final t = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          key: const Key('player-stats'),
-          tooltip: open ? 'Nascondi statistiche (I)' : 'Statistiche (I)',
-          color: Colors.white,
-          isSelected: open,
-          style: IconButton.styleFrom(backgroundColor: Colors.black54),
-          onPressed: () => _open.value = !open,
-          icon: const Icon(Icons.analytics_outlined),
-          selectedIcon: const Icon(Icons.analytics),
-        ),
-        if (open)
-          Container(
-            margin: const EdgeInsets.only(top: 4),
-            padding: const EdgeInsets.all(10),
-            constraints: const BoxConstraints(maxWidth: 320),
-            decoration: BoxDecoration(
-              color: Colors.black87,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Semantics(
-              container: true,
-              label: 'Statistiche del flusso',
-              child: DefaultTextStyle(
-                style: (t.bodySmall ?? const TextStyle()).copyWith(
-                  color: Colors.white,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-                child: rows.isEmpty
-                    ? const Text('Statistiche non ancora disponibili')
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final (label, value) in rows)
-                            Text('$label: $value'),
-                        ],
-                      ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }

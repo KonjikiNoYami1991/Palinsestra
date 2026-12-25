@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:io' show Platform;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../audio_output.dart';
 import '../playback.dart';
+import '../settings.dart';
 import '../tracks.dart';
 
 /// Scelta di audio, sottotitoli e adattamento dell'immagine per il canale
@@ -11,18 +15,26 @@ import '../tracks.dart';
 /// all'altro.
 Future<void> showTracksDialog(
   BuildContext context,
-  PlaybackController playback,
-) async {
+  PlaybackController playback, {
+  AppSettings? settings,
+}) async {
   final tracks = await playback.engine.tracks();
   if (!context.mounted) return;
   await showDialog<void>(
     context: context,
-    builder: (context) => _TracksDialog(playback: playback, tracks: tracks),
+    builder: (context) =>
+        _TracksDialog(playback: playback, tracks: tracks, settings: settings),
   );
 }
 
 class _TracksDialog extends StatefulWidget {
-  const _TracksDialog({required this.playback, required this.tracks});
+  const _TracksDialog({
+    required this.playback,
+    required this.tracks,
+    required this.settings,
+  });
+
+  final AppSettings? settings;
 
   final PlaybackController playback;
   final List<MediaTrack> tracks;
@@ -115,6 +127,10 @@ class _TracksDialogState extends State<_TracksDialog> {
                   ],
                 ),
               ),
+            if (widget.settings case final s?) ...[
+              const SizedBox(height: 12),
+              AudioOutputMenu(settings: s),
+            ],
             heading('Sottotitoli'),
             if (subtitles.isEmpty)
               const Text('Questo canale non ha sottotitoli')
@@ -158,4 +174,63 @@ class _TracksDialogState extends State<_TracksDialog> {
       ],
     );
   }
+}
+
+/// Su quante casse far uscire l'audio, e se lasciarlo compresso.
+class AudioOutputMenu extends StatelessWidget {
+  const AudioOutputMenu({super.key, required this.settings});
+
+  final AppSettings settings;
+
+  static String _about(AudioOutput o) => switch (o) {
+    AudioOutput.auto when Platform.isMacOS =>
+      'Se il canale ha più audio delle casse, lo riduce',
+    AudioOutput.auto =>
+      'Si adatta alle casse: riduce un 5.1 allo stereo, e riempie il surround '
+          'se il canale è stereo',
+    AudioOutput.original =>
+      'Riduce se servono meno casse, ma non riempie quelle in più',
+    AudioOutput.mono => 'Tutto su un solo canale',
+    AudioOutput.stereo => 'Sempre due casse, o le cuffie',
+    _ when Platform.isMacOS =>
+      'Su Mac le casse in più restano mute con i canali stereo',
+    _ => 'Riempie anche con i canali stereo',
+  };
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: settings,
+    builder: (context, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownMenu<AudioOutput>(
+          key: const Key('audio-output'),
+          label: const Text('Uscita audio'),
+          expandedInsets: EdgeInsets.zero,
+          helperText: _about(settings.audioOutput),
+          initialSelection: settings.audioOutput,
+          onSelected: (v) {
+            if (v != null) settings.audioOutput = v;
+          },
+          dropdownMenuEntries: [
+            for (final o in AudioOutput.values)
+              DropdownMenuEntry(value: o, label: o.label),
+          ],
+        ),
+        // La libmpv per macOS, telefoni e TV non lo sa fare.
+        if (Platform.isWindows || Platform.isLinux)
+          SwitchListTile(
+            key: const Key('audio-passthrough'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Dolby e DTS al sintoamplificatore'),
+            subtitle: const Text(
+              'Li manda compressi (HDMI o ottico). Il volume si regola '
+              'dall\'amplificatore, e su Windows le altre app restano mute',
+            ),
+            value: settings.audioPassthrough,
+            onChanged: (on) => settings.audioPassthrough = on,
+          ),
+      ],
+    ),
+  );
 }

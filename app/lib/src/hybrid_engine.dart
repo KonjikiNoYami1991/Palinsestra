@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:stream_core/stream_core.dart' show DrmSession;
 
 import 'drm_engine.dart';
+import 'audio_output.dart';
 import 'playback.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
@@ -107,6 +108,9 @@ final class HybridEngine implements PlaybackEngine, ProtectedPlayback {
   @override
   Future<void> setVolumeNormalization(bool enabled) =>
       _all((e) => e.setVolumeNormalization(enabled));
+  @override
+  Future<void> setAudioOutput(AudioOutput output, {bool passthrough = false}) =>
+      _all((e) => e.setAudioOutput(output, passthrough: passthrough));
   @override
   Future<void> setBuffer(Duration ahead) => _all((e) => e.setBuffer(ahead));
   @override

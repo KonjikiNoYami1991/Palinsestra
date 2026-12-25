@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:epg_core/epg_core.dart' show NowNext;
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,12 +16,10 @@ import '../settings.dart';
 import '../window.dart';
 import 'focus_ring.dart';
 import 'home_page.dart' show UnlessTyping;
-import 'player_pane.dart' show VolumeButton;
+import 'player_pane.dart';
 import 'screenshot.dart';
 import 'theme.dart';
-import 'drm_surface.dart';
 import 'tracks_dialog.dart';
-import 'transport_bar.dart';
 
 /// Una finestra staccata: un canale con i suoi controlli, il suo zapping e la
 /// sua lista.
@@ -88,10 +87,9 @@ class _DetachedPageState extends State<DetachedPage> {
   final _search = TextEditingController();
   bool _list = false;
   bool _fullscreen = false;
-  bool _shown = true;
-  Timer? _hide;
+  bool _onTop = false;
   Timer? _clock;
-  String? _now;
+  NowNext? _now;
   ChannelKey? _asked;
 
   @override
@@ -99,18 +97,17 @@ class _DetachedPageState extends State<DetachedPage> {
     super.initState();
     _awake;
     player.addListener(_onPlayer);
-    player.infoRequests.addListener(_poke);
     _clock = Timer.periodic(const Duration(seconds: 30), (_) => _askNow());
+    player.infoBarTimeout = settings.infoBarSeconds == 0
+        ? null
+        : Duration(seconds: settings.infoBarSeconds);
     unawaited(player.play(widget.link.first));
-    _poke();
   }
 
   @override
   void dispose() {
-    _hide?.cancel();
     _clock?.cancel();
     player.removeListener(_onPlayer);
-    player.infoRequests.removeListener(_poke);
     _awake.dispose();
     _search.dispose();
     super.dispose();
@@ -120,7 +117,6 @@ class _DetachedPageState extends State<DetachedPage> {
     if (player.channel?.key != _asked) {
       _now = null;
       unawaited(_askNow());
-      _poke();
     }
     if (mounted) setState(() {});
   }
@@ -130,29 +126,15 @@ class _DetachedPageState extends State<DetachedPage> {
     final c = player.channel;
     _asked = c?.key;
     if (c == null) return;
-    var title = await widget.link.nowOn(c);
-    if (title == null) {
+    var guide = await widget.link.nowOn(c);
+    if (guide == null) {
       // La guida può essere ancora in arrivo: si richiede una volta sola.
       await Future<void>.delayed(const Duration(seconds: 2));
       if (!mounted || player.channel?.key != c.key) return;
-      title = await widget.link.nowOn(c);
+      guide = await widget.link.nowOn(c);
     }
-    if (mounted && player.channel?.key == c.key) setState(() => _now = title);
+    if (mounted && player.channel?.key == c.key) setState(() => _now = guide);
   }
-
-  void _poke() {
-    _hide?.cancel();
-    if (!_shown && mounted) setState(() => _shown = true);
-    _hide = Timer(const Duration(seconds: 5), () {
-      if (mounted) setState(() => _shown = false);
-    });
-  }
-
-  bool get _visible =>
-      _shown ||
-      _list ||
-      player.state != PlaybackState.playing ||
-      (MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
 
   void _zap(int delta) {
     final all = widget.link.channels;
@@ -179,6 +161,25 @@ class _DetachedPageState extends State<DetachedPage> {
     await widget.onClose();
   }
 
+  void _seek(int seconds) {
+    player.seekBy(Duration(seconds: seconds));
+    player.showInfo();
+  }
+
+  void _toggleOnTop() {
+    setState(() => _onTop = !_onTop);
+    unawaited(widget.window.setAlwaysOnTop(_onTop));
+  }
+
+  late final _guide = PlayerGuide(
+    nowNext: (c) => c.key == _asked ? _now : null,
+    number: (c) => switch (channelNumber(c)) {
+      final n? =>
+        n == n.roundToDouble() ? '${n.round()}' : '$n'.replaceAll('.', ','),
+      _ => null,
+    },
+  );
+
   /// Solo le azioni che qui hanno un senso.
   VoidCallback? _handler(AppAction a) => switch (a) {
     AppAction.channelUp => () => _zap(1),
@@ -186,17 +187,34 @@ class _DetachedPageState extends State<DetachedPage> {
     AppAction.lastChannel => () {
       if (player.previous case final p?) player.play(p);
     },
-    AppAction.playPause => () => player.setPaused(!player.paused),
-    AppAction.rewind => () => player.seekBy(const Duration(seconds: -10)),
-    AppAction.forward => () => player.seekBy(const Duration(seconds: 10)),
-    AppAction.live => player.goLive,
+    AppAction.playPause => () {
+      if (player.channel != null) {
+        player.setPaused(!player.paused);
+        player.showInfo();
+      } else if (player.previous case final p?) {
+        player.play(p);
+      }
+    },
+    AppAction.rewind => () => _seek(-10),
+    AppAction.forward => () => _seek(10),
+    AppAction.live => () {
+      player.goLive();
+      player.showInfo();
+    },
+    AppAction.stop => player.stop,
+    AppAction.stats => () => player.showStats.value = !player.showStats.value,
+    AppAction.alwaysOnTop => _toggleOnTop,
     AppAction.fullscreen => () => _setFullscreen(!_fullscreen),
-    AppAction.tracks => () => showTracksDialog(context, player),
+    AppAction.tracks => () {
+      if (player.channel != null) {
+        showTracksDialog(context, player, settings: settings);
+      }
+    },
     AppAction.aspect => player.cycleAspect,
     AppAction.mute => player.toggleMute,
     AppAction.volumeUp => () => player.changeVolume(5),
     AppAction.volumeDown => () => player.changeVolume(-5),
-    AppAction.info => _poke,
+    AppAction.info => player.toggleInfo,
     AppAction.screenshot => () => takeScreenshot(context, player),
     AppAction.detach => _giveBack,
     _ => null,
@@ -210,11 +228,9 @@ class _DetachedPageState extends State<DetachedPage> {
         if (_handler(a) case final run?)
           for (final k in settings.keysOf(a))
             isTypingKey(k)
-                ? UnlessTyping(SingleActivator(k))
-                : SingleActivator(k): () {
-              run();
-              _poke();
-            },
+                    ? UnlessTyping(SingleActivator(k))
+                    : SingleActivator(k):
+                run,
     },
     child: Focus(
       autofocus: true,
@@ -230,46 +246,8 @@ class _DetachedPageState extends State<DetachedPage> {
     ),
   );
 
-  final _barKey = GlobalKey();
-
-  Widget _player(BuildContext context) => MouseRegion(
-    cursor: _visible ? MouseCursor.defer : SystemMouseCursors.none,
-    onHover: (_) => _poke(),
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        Semantics(
-          label: 'Video: tocca per mostrare i controlli',
-          child: GestureDetector(
-            onTap: _poke,
-            onDoubleTap: () => _setFullscreen(!_fullscreen),
-            child: VideoSlot(
-              onTop: player.videoOnTop,
-              controls: _visible,
-              bar: _barKey,
-              child: widget.video(context),
-            ),
-          ),
-        ),
-        if (player.state == PlaybackState.opening)
-          const Center(child: CircularProgressIndicator()),
-        Positioned(
-          key: _barKey,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: AnimatedOpacity(
-            opacity: _visible ? 1 : 0,
-            duration: const Duration(milliseconds: 200),
-            child: IgnorePointer(ignoring: !_visible, child: _bar(context)),
-          ),
-        ),
-      ],
-    ),
-  );
-
-  Widget _bar(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+  /// Gli stessi comandi della finestra principale.
+  Widget _player(BuildContext context) {
     Widget button(
       String key,
       String label,
@@ -282,72 +260,45 @@ class _DetachedPageState extends State<DetachedPage> {
       onPressed: onPressed,
       icon: Icon(icon),
     );
-    return Container(
-      color: Colors.black87,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: DefaultTextStyle(
-        style: const TextStyle(color: Colors.white),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              player.channel?.name ?? '',
-              style: t.titleMedium?.copyWith(color: Colors.white),
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (_now case final now?)
-              Text(now, maxLines: 1, overflow: TextOverflow.ellipsis),
-            if (player.message case final m?)
-              Semantics(liveRegion: true, child: Text(m)),
-            TransportBar(playback: player, visible: _visible),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                button(
-                  'detached-previous',
-                  'Canale precedente (PagSu)',
-                  Icons.skip_previous,
-                  () => _zap(-1),
-                ),
-                button(
-                  'detached-next',
-                  'Canale successivo (PagGiù)',
-                  Icons.skip_next,
-                  () => _zap(1),
-                ),
-                button(
-                  'detached-list',
-                  _list ? 'Chiudi la lista dei canali' : 'Lista dei canali',
-                  Icons.list,
-                  () => _setList(!_list),
-                ),
-                VolumeButton(playback: player),
-                button(
-                  'detached-tracks',
-                  'Audio, sottotitoli e immagine (T)',
-                  Icons.subtitles_outlined,
-                  () => showTracksDialog(context, player),
-                ),
-                button(
-                  'detached-fullscreen',
-                  _fullscreen
-                      ? 'Esci dallo schermo intero (Esc)'
-                      : 'Schermo intero (F)',
-                  _fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
-                  () => _setFullscreen(!_fullscreen),
-                ),
-                button(
-                  'detached-back',
-                  'Riporta nella finestra principale (W)',
-                  Icons.input,
-                  _giveBack,
-                ),
-              ],
-            ),
-          ],
+    return PlayerPane(
+      guide: _guide,
+      settings: settings,
+      playback: player,
+      video: widget.video,
+      fullscreen: _fullscreen,
+      onToggleFullscreen: () => _setFullscreen(!_fullscreen),
+      window: widget.window,
+      gestures: settings.touchGestures,
+      onZap: _zap,
+      wheelZaps: settings.wheelZaps,
+      onTop: _onTop,
+      onToggleOnTop: _toggleOnTop,
+      extra: [
+        button(
+          'detached-previous',
+          'Canale precedente (PagSu)',
+          Icons.skip_previous,
+          () => _zap(-1),
         ),
-      ),
+        button(
+          'detached-next',
+          'Canale successivo (PagGiù)',
+          Icons.skip_next,
+          () => _zap(1),
+        ),
+        button(
+          'detached-list',
+          _list ? 'Chiudi la lista dei canali' : 'Lista dei canali',
+          Icons.list,
+          () => _setList(!_list),
+        ),
+        button(
+          'detached-back',
+          'Riporta nella finestra principale (W)',
+          Icons.input,
+          _giveBack,
+        ),
+      ],
     );
   }
 

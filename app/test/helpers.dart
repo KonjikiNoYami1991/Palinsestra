@@ -9,6 +9,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
+import 'package:palinsestra/src/audio_output.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/stream_stats.dart';
 import 'package:palinsestra/src/tracks.dart';
@@ -36,6 +37,11 @@ class FakeWindow implements WindowControl {
   @override
   void onMiniPlayer(void Function(bool on)? listener) =>
       miniListener = listener;
+
+  final onTop = <bool>[];
+
+  @override
+  Future<void> setAlwaysOnTop(bool on) async => onTop.add(on);
 
   @override
   Future<void> present() async {}
@@ -97,7 +103,7 @@ class FakeEngine implements PlaybackEngine {
   Future<Timeline?> timeline() async => line;
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async => stops++;
 
   @override
   Future<void> setVolume(double percent) async => volume = percent;
@@ -127,6 +133,16 @@ class FakeEngine implements PlaybackEngine {
 
   @override
   Future<void> setDeinterlace(bool enabled) async => deinterlace = enabled;
+
+  (AudioOutput, bool)? audioOutput;
+
+  @override
+  Future<void> setAudioOutput(
+    AudioOutput output, {
+    bool passthrough = false,
+  }) async => audioOutput = (output, passthrough);
+
+  int stops = 0;
 
   @override
   Future<void> setVolumeNormalization(bool enabled) async =>

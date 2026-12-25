@@ -16,14 +16,14 @@ String formatClock(Duration d) {
       : '${s ~/ 3600}:${two(s ~/ 60 % 60)}:${two(s % 60)}';
 }
 
-/// Pausa, salti di 10 secondi, posizione e ritorno in diretta. In diretta ci
+/// Pausa, stop, salti di 10 secondi, posizione e ritorno in diretta. In diretta ci
 /// si muove nella parte ancora in memoria.
 class TransportBar extends StatefulWidget {
   const TransportBar({
     super.key,
     required this.playback,
     required this.visible,
-    this.trailing,
+    this.trailing = const [],
   });
 
   final PlaybackController playback;
@@ -31,14 +31,17 @@ class TransportBar extends StatefulWidget {
   /// Barra nascosta: non si chiede la posizione al motore.
   final bool visible;
 
-  /// Pulsante in più, in fondo (la registrazione).
-  final Widget? trailing;
+  /// Pulsanti in più, in fondo.
+  final List<Widget> trailing;
 
   @override
   State<TransportBar> createState() => _TransportBarState();
 }
 
 class _TransportBarState extends State<TransportBar> {
+  bool get _playing => widget.playback.state == PlaybackState.playing;
+  late bool _was = _playing;
+
   Timer? _tick;
   Timeline? _line;
 
@@ -54,7 +57,9 @@ class _TransportBarState extends State<TransportBar> {
   @override
   void didUpdateWidget(TransportBar old) {
     super.didUpdateWidget(old);
-    if (old.visible != widget.visible) _follow();
+    final playing = _playing;
+    if (old.visible != widget.visible || playing != _was) _follow();
+    _was = playing;
   }
 
   @override
@@ -65,7 +70,7 @@ class _TransportBarState extends State<TransportBar> {
 
   void _follow() {
     _tick?.cancel();
-    if (!widget.visible) return;
+    if (!widget.visible || !_playing) return;
     unawaited(_read());
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => _read());
   }
@@ -84,40 +89,55 @@ class _TransportBarState extends State<TransportBar> {
   @override
   Widget build(BuildContext context) {
     final p = widget.playback;
-    final t = _line;
+    // Mentre il canale si apre o è in errore si può solo fermarlo.
+    final playing = _playing;
+    final t = playing ? _line : null;
     final canSeek = t != null && t.end - t.start > const Duration(seconds: 2);
     IconButton button(
       String key,
       String tooltip,
       IconData icon,
-      Future<void> Function()? action,
-    ) => IconButton(
+      Future<void> Function()? action, {
+      VoidCallback? direct,
+    }) => IconButton(
       key: Key(key),
       tooltip: tooltip,
       color: Colors.white,
       disabledColor: Colors.white38,
-      onPressed: action == null ? null : () => _do(action),
+      onPressed: direct ?? (action == null ? null : () => _do(action)),
       icon: Icon(icon),
     );
+    final stop = button(
+      'player-stop',
+      'Ferma (.)',
+      Icons.stop,
+      // Non passa da [_do]: dopo, questa barra non c'è più.
+      null,
+      direct: () => unawaited(p.stop()),
+    );
     final buttons = [
-      button(
-        'player-pause',
-        p.paused ? 'Riprendi (K)' : 'Pausa (K)',
-        p.paused ? Icons.play_arrow : Icons.pause,
-        () => p.setPaused(!p.paused),
-      ),
-      button(
-        'player-rewind',
-        'Indietro di 10 secondi (J)',
-        Icons.replay_10,
-        canSeek ? () => p.seekBy(const Duration(seconds: -10)) : null,
-      ),
-      button(
-        'player-forward',
-        'Avanti di 10 secondi (L)',
-        Icons.forward_10,
-        canSeek ? () => p.seekBy(const Duration(seconds: 10)) : null,
-      ),
+      if (playing)
+        button(
+          'player-pause',
+          p.paused ? 'Riprendi (K)' : 'Pausa (K)',
+          p.paused ? Icons.play_arrow : Icons.pause,
+          () => p.setPaused(!p.paused),
+        ),
+      stop,
+      if (playing) ...[
+        button(
+          'player-rewind',
+          'Indietro di 10 secondi (J)',
+          Icons.replay_10,
+          canSeek ? () => p.seekBy(const Duration(seconds: -10)) : null,
+        ),
+        button(
+          'player-forward',
+          'Avanti di 10 secondi (L)',
+          Icons.forward_10,
+          canSeek ? () => p.seekBy(const Duration(seconds: 10)) : null,
+        ),
+      ],
     ];
     final late = t != null && t.live && (p.paused || !t.atLive);
     final label = t == null
@@ -138,7 +158,7 @@ class _TransportBarState extends State<TransportBar> {
           onPressed: () => _do(p.goLive),
           child: const Text('Torna in diretta'),
         ),
-      ?widget.trailing,
+      ...widget.trailing,
     ];
     final controls = Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,

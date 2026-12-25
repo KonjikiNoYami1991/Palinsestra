@@ -10,6 +10,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:storage_core/storage_core.dart';
 
+import 'audio_output.dart';
 import 'playback.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
@@ -45,6 +46,9 @@ final class MediaKitEngine implements PlaybackEngine {
     unawaited(_set('cache-secs', '36000'));
     _log = player.stream.error.listen(_onLog);
     _buffer = player.stream.buffering.listen(_onBuffering);
+    _audio = player.stream.audioParams.listen((_) => _fitAudio());
+    // Collegate o staccate delle casse.
+    _devices = player.stream.audioDevices.listen((_) => _fitAudio());
     _routes = NetworkOptions.routesChanges.listen((_) => _onRoutes());
   }
 
@@ -72,6 +76,12 @@ final class MediaKitEngine implements PlaybackEngine {
     }
     final opened = _opened;
     await _applyNetwork(url);
+    // La qualità scelta a mano vale per il canale di prima: in questo quella
+    // traccia può non esserci.
+    if (_videoPicked) {
+      _videoPicked = false;
+      await _set('vid', 'auto');
+    }
     // Nel frattempo si è cambiato canale, o si è accesa la VPN.
     if (opened != _opened) return;
     return player.open(media);
@@ -306,10 +316,24 @@ final class MediaKitEngine implements PlaybackEngine {
     );
   }
 
-  // Opzione del demuxer di libavformat per HLS.
+  // Opzione del demuxer di libavformat per HLS: vale dall'apertura. Per il
+  // canale già aperto si passa alla traccia giusta.
   @override
-  Future<void> setLowQuality(bool low) =>
-      _set('hls-bitrate', low ? 'min' : 'max');
+  Future<void> setLowQuality(bool low) async {
+    if (low == _low) return;
+    _low = low;
+    await _set('hls-bitrate', low ? 'min' : 'max');
+    if (_uri == null) return;
+    final video = [
+      for (final t in await tracks())
+        if (t.kind == TrackKind.video && t.bitrate != null) t,
+    ]..sort((a, b) => a.bitrate! - b.bitrate!);
+    if (video.length < 2) return;
+    await selectTrack(TrackKind.video, (low ? video.first : video.last).id);
+  }
+
+  bool _low = false;
+  bool _videoPicked = false;
 
   @override
   Future<void> setDeinterlace(bool enabled) =>
@@ -317,9 +341,108 @@ final class MediaKitEngine implements PlaybackEngine {
 
   // Normalizzazione dinamica di ffmpeg: lavora in tempo reale, adatta al
   // live (loudnorm vorrebbe tutto il brano).
+  static const _leveller = 'dynaudnorm=f=250:g=31';
+
   @override
-  Future<void> setVolumeNormalization(bool enabled) =>
-      _set('af', enabled ? 'lavfi=[dynaudnorm=f=250:g=31]' : '');
+  Future<void> setVolumeNormalization(bool enabled) async {
+    _normalize = enabled;
+    await _fitAudio();
+  }
+
+  @override
+  Future<void> setAudioOutput(
+    AudioOutput output, {
+    bool passthrough = false,
+  }) async {
+    if (output != _output) {
+      _output = output;
+      // Prima via il filtro: l'uscita si riaprirebbe su misura di quello.
+      _fitting++;
+      _filters = '';
+      await _set('af', '');
+      await _set('audio-channels', output.mpvChannels);
+    }
+    if (passthrough != _passthrough) {
+      _passthrough = passthrough;
+      await _set('audio-spdif', passthrough ? passthroughCodecs : '');
+      // Il decodificatore già aperto non se ne accorge: si riparte da capo.
+      final track = await _prop('aid');
+      if (_uri != null && track != null && track != 'no') {
+        await _set('aid', 'no');
+        await _set('aid', track);
+      }
+    }
+    await _fitAudio();
+  }
+
+  bool _normalize = false;
+  bool _passthrough = false;
+  AudioOutput _output = AudioOutput.auto;
+  String _filters = '';
+  int _fitting = 0;
+  late final StreamSubscription<AudioParams> _audio;
+  late final StreamSubscription<List<AudioDevice>> _devices;
+
+  /// Sceglie i filtri per l'audio che arriva e le casse che ci sono. Si rifà
+  /// quando cambia uno dei due.
+  Future<void> _fitAudio() async {
+    final turn = ++_fitting;
+    String? upmix;
+    if (_output.upmixes && _uri != null) {
+      // Cambiando canale (o casse) mpv riapre l'uscita: fino ad allora
+      // dichiara quella di prima.
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (turn != _fitting) return;
+      // L'uscita si apre un attimo dopo il primo suono.
+      for (var i = 0; i < 20; i++) {
+        final format = await _prop('audio-params/format');
+        final source = int.tryParse(
+          await _prop('audio-params/channel-count') ?? '',
+        );
+        final output =
+            _output.channels ??
+            int.tryParse(await _prop('audio-out-params/channel-count') ?? '');
+        if (turn != _fitting) return;
+        if (source == null) break;
+        // In automatico solo WASAPI dice quante casse ci sono davvero. Su Linux
+        // PulseAudio e PipeWire riempiono da sé le casse in più.
+        if (_output == AudioOutput.auto) {
+          final driver = await _prop('current-ao');
+          if (turn != _fitting) return;
+          if (driver != null && driver != 'wasapi') break;
+        }
+        if (output != null) {
+          // Compresso: ci pensa il sintoamplificatore.
+          if (format != null && !format.startsWith('spdif')) {
+            upmix = upmixFilter(source, output);
+          }
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        if (turn != _fitting) return;
+      }
+    }
+    final wanted = [
+      if (_normalize && await hasFilter('dynaudnorm')) 'lavfi=[$_leveller]',
+      if (upmix != null && await hasFilter('pan')) 'lavfi=[$upmix]',
+    ].join(',');
+    if (turn != _fitting || wanted == _filters) return;
+    _filters = wanted;
+    await _set('af', wanted);
+  }
+
+  static final _known = <String, bool>{};
+
+  /// La libmpv distribuita per Windows e macOS non ha tutti i filtri di
+  /// ffmpeg. mpv rifiuta un filtro che non conosce se lo si chiama per nome:
+  /// così lo si scopre.
+  Future<bool> hasFilter(String name) async {
+    if (_known[name] case final known?) return known;
+    await _set('af', 'lavfi-$name');
+    final found = (await _prop('af'))?.contains(name) ?? false;
+    await _set('af', _filters);
+    return _known[name] = found;
+  }
 
   @override
   Future<List<MediaTrack>> tracks() async {
@@ -367,6 +490,7 @@ final class MediaKitEngine implements PlaybackEngine {
     final all = player.state.tracks;
     switch (kind) {
       case TrackKind.video:
+        _videoPicked = true;
         await player.setVideoTrack(
           all.video.where((t) => t.id == id).firstOrNull ?? VideoTrack.auto(),
         );
@@ -431,11 +555,20 @@ final class MediaKitEngine implements PlaybackEngine {
           s.audioBitrate ?? double.tryParse(await _prop('audio-bitrate') ?? ''),
       buffer: s.buffer > s.position ? s.buffer - s.position : null,
       hwdec: await _prop('hwdec-current'),
+      audioOutput: int.tryParse(
+        await _prop('audio-out-params/channel-count') ?? '',
+      ),
+      passthrough:
+          (await _prop('audio-out-params/format'))?.startsWith('spdif') ??
+          false,
+      upmixed: _filters.contains('pan='),
     );
   }
 
   @override
   Future<void> dispose() async {
+    await _audio.cancel();
+    await _devices.cancel();
     await _log.cancel();
     await _buffer.cancel();
     await _routes.cancel();
