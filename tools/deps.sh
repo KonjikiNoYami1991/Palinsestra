@@ -13,6 +13,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TP="$ROOT/third_party"
 MANIFEST="$TP/deps.tsv"
+# shellcheck source=install/comune.sh
+. "$ROOT/install/comune.sh"
 
 # Versioni dei pacchetti per cui valgono gli archivi inclusi (devono combaciare con app/pubspec.lock).
 EXPECTED_LOCK="media_kit_libs_linux=1.2.1 media_kit_libs_windows_video=1.0.11
@@ -37,7 +39,8 @@ check_lock() {
     name="${pair%%=*}"; want="${pair#*=}"
     got="$(grep -A6 "^  $name:" "$lock" | sed -n 's/^    version: "\(.*\)"/\1/p' | head -1)"
     if [ -n "$got" ] && [ "$got" != "$want" ]; then
-      echo "⚠ $name è $got in app/pubspec.lock, gli archivi inclusi sono per $want: aggiornare third_party/" >&2
+      info "⚠ $name è $got in app/pubspec.lock, gli archivi inclusi sono per $want: aggiornare third_party/" \
+        "⚠ $name is $got in app/pubspec.lock, the bundled archives are for $want: update third_party/" >&2
       ok=1
     fi
   done
@@ -48,11 +51,11 @@ verify() {
   local bad=0 n=0 plat file hash url
   while IFS=$'\t' read -r plat file hash url; do
     n=$((n + 1))
-    if [ ! -f "$TP/$file" ]; then echo "✗ manca third_party/$file" >&2; bad=1
-    elif [ "$(sha256 "$TP/$file")" != "$hash" ]; then echo "✗ sha256 errato: third_party/$file" >&2; bad=1; fi
+    if [ ! -f "$TP/$file" ]; then info "✗ manca third_party/$file" "✗ third_party/$file is missing" >&2; bad=1
+    elif [ "$(sha256 "$TP/$file")" != "$hash" ]; then info "✗ sha256 errato: third_party/$file" "✗ wrong sha256: third_party/$file" >&2; bad=1; fi
   done < <(entries "${1:-}")
   check_lock || bad=1
-  [ $bad -eq 0 ] && echo "✓ deps: $n file verificati"
+  [ $bad -eq 0 ] && info "✓ deps: $n file verificati" "✓ deps: $n files verified"
   return $bad
 }
 
@@ -62,7 +65,7 @@ fetch() {
   while IFS=$'\t' read -r plat file hash url; do
     dest="$TP/$file"
     [ -f "$dest" ] && [ "$(sha256 "$dest")" = "$hash" ] && continue
-    echo "Scarico $file..."
+    info "Scarico $file..." "Downloading $file..."
     mkdir -p "$(dirname "$dest")"
     case "$url" in
       *.zip) # archivio ufficiale di SQLite: si estrae il singolo file
@@ -79,7 +82,7 @@ fetch() {
       *) curl -sSfL --retry 3 -o "$tmp/part" "$url" ;;
     esac
     if [ "$(sha256 "$tmp/part")" != "$hash" ]; then
-      echo "✗ sha256 errato per $url: file scartato" >&2; return 1
+      info "✗ sha256 errato per $url: file scartato" "✗ wrong sha256 for $url: file discarded" >&2; return 1
     fi
     mv "$tmp/part" "$dest"
   done < <(entries "${1:-}")
@@ -89,13 +92,13 @@ fetch() {
 # Cartella di un pacchetto Dart risolto per l'app (da app/.dart_tool/package_config.json).
 package_root() {
   local cfg="$ROOT/app/.dart_tool/package_config.json" uri
-  [ -f "$cfg" ] || { echo "✗ manca $cfg: eseguire prima 'flutter pub get' in app/" >&2; return 1; }
+  [ -f "$cfg" ] || { info "✗ manca $cfg: eseguire prima 'flutter pub get' in app/" "✗ $cfg is missing: run 'flutter pub get' in app/ first" >&2; return 1; }
   uri="$(grep -A2 "\"name\": \"$1\"" "$cfg" | sed -n 's/.*"rootUri": "\(.*\)".*/\1/p' | head -1)"
   case "$uri" in
     file://*) uri="${uri#file://}" ;;
     *) uri="$ROOT/app/.dart_tool/$uri" ;;
   esac
-  [ -d "$uri" ] || { echo "✗ pacchetto $1 non trovato" >&2; return 1; }
+  [ -d "$uri" ] || { info "✗ pacchetto $1 non trovato" "✗ package $1 not found" >&2; return 1; }
   (cd "$uri" && pwd)
 }
 
@@ -113,10 +116,10 @@ install_deps() {
       # Gradle li cerca in build/<plugin>/v1.1.7/ (cartella di build di Flutter: app/build).
       mkdir -p "$ROOT/app/build/media_kit_libs_android_video/v1.1.7"
       cp "$TP"/media_kit/android/v1.1.7/*.jar "$ROOT/app/build/media_kit_libs_android_video/v1.1.7/" ;;
-    linux|windows) echo "Niente da fare: ci pensa app/$plat/CMakeLists.txt" ;;
-    *) echo "Piattaforma sconosciuta: $plat" >&2; return 2 ;;
+    linux|windows) info "Niente da fare: ci pensa app/$plat/CMakeLists.txt" "Nothing to do: app/$plat/CMakeLists.txt takes care of it" ;;
+    *) info "Piattaforma sconosciuta: $plat" "Unknown platform: $plat" >&2; return 2 ;;
   esac
-  echo "✓ deps $plat pronte"
+  info "✓ deps $plat pronte" "✓ deps $plat ready"
 }
 
 case "${1:-verify}" in

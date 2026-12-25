@@ -122,6 +122,18 @@ Sono **facoltativi**: ogni guida spiega anche i passi a mano. Si lanciano dalla 
 | [`install/server-docker.sh`](../../install/server-docker.sh) | server con Docker | `install/server-docker.sh --prova` |
 | [`install/server-linux.sh`](../../install/server-linux.sh) | server senza Docker (LXC, macchina virtuale) | `install/server-linux.sh --prova` |
 
+Parlano **italiano o inglese**: seguono la lingua del sistema, e in ogni altra lingua usano l'inglese. Per sceglierla aggiungi
+`--lingua it` o `--lingua en` (`-Lingua it` su Windows). Anche le opzioni hanno il nome inglese:
+
+| Italiano | Inglese | Windows |
+|---|---|---|
+| `--aggiorna` | `--update` | `-Aggiorna`, `-Update` |
+| `--prova` | `--dry-run` | `-Prova`, `-DryRun` |
+| `--disinstalla` | `--uninstall` | `-Disinstalla`, `-Uninstall` |
+| `--si` | `--yes` | `-Si`, `-Yes` |
+| `--porta` (server con Docker) | `--port` | |
+| `--lingua` | `--lang` | `-Lingua`, `-Lang` |
+
 Le loro promesse:
 
 - **Ti dicono prima che cosa faranno**, poi vanno avanti da soli: niente conferme, al massimo la password o il permesso di

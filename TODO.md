@@ -76,6 +76,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       server con systemd idem; server con Docker provato con l'immagine già pronta
 - [x] Un comando solo per scaricare, installare e aggiornare (README e guide), con accesso a GitHub da browser
 - [x] Niente conferme negli script, tranne per disinstallare (richiesta utente)
+- [x] Script bilingui, italiano e inglese (richiesta utente): lingua del sistema, `--lingua`/`--lang` per forzarla
 - [x] Versioni aggiornate (richiesta utente): `tools/versions.py` controlla e aggiorna Flutter, Dart e Go con gli sha256
 - [ ] Android: script per compilare l'APK, dopo una prima compilazione riuscita
 - [ ] Provare: `install/app.ps1` su Windows, `install/app.sh` su Fedora e Arch, costruzione completa

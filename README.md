@@ -103,6 +103,7 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --aggiorna
 </details>
 
 Il progetto è privato: **la prima volta si apre il browser per entrare in GitHub**, con un account che può vederlo.
+Gli script parlano **italiano o inglese**, secondo la lingua del sistema; per sceglierla: `--lingua it` (`-Lingua it` su Windows).
 L'accesso lo conserva il programma di GitHub (su Windows, Git); nei comandi non ci sono password né token.
 
 Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs/guide/installare-app.md),

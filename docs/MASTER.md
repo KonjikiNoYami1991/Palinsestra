@@ -137,7 +137,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 |---|---|
 | `CLAUDE.md` | Regole brevi caricate automaticamente a ogni turno |
 | `docs/guide/` | Guide per chi usa app e server (da aggiornare insieme alle funzioni), con schermate |
-| `install/` | Script d'installazione facoltativi: app (Linux, macOS, Windows), server (Docker, systemd) |
+| `install/` | Script d'installazione facoltativi: app (Linux, macOS, Windows), server (Docker, systemd). Messaggi in italiano e inglese (richiesta utente): `info "italiano" "inglese"`, vedi `comune.sh` |
 | `docs/MASTER.md` | Questo documento: contesto e decisioni |
 | `TODO.md` | Elenco operativo completo, per area |
 | `docs/ARCHITECTURE.md` | Schema dei componenti e principi tecnici |

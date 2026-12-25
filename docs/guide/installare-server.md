@@ -134,6 +134,8 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --aggiorna
 La prima volta `gh`, il programma ufficiale di GitHub, ti dà un codice da scrivere nel browser, anche sul telefono o su un altro
 computer. **Lo stesso comando aggiorna il server.** Se hai già la cartella, da lì basta `sudo install/server-linux.sh`.
 
+Se i messaggi escono in inglese (sui server la lingua di sistema spesso non è impostata), aggiungi `--lingua it`.
+
 Lo script elenca che cosa installa e va avanti da solo, senza conferme. Alla fine il server parte da solo a ogni accensione, e trovi
 scritti **indirizzo** e **token**. Passa a [Usare il server](usare-server.md).
 

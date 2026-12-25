@@ -6,10 +6,7 @@
 # container LXC di Proxmox, macchina virtuale, mini PC. Da lanciare come root.
 # Guida passo per passo, anche senza script: docs/guide/installare-server.md
 #
-#   install/server-linux.sh                 installa, senza chiedere conferme
-#   install/server-linux.sh --aggiorna      scarica la versione nuova e la installa
-#   install/server-linux.sh --prova         mostra che cosa farebbe, senza fare nulla
-#   install/server-linux.sh --disinstalla   toglie il server; i dati restano (con --si non chiede conferma)
+# Opzioni: install/server-linux.sh --aiuto
 #
 # I dati stanno in /var/lib/palinsestra: lo script non li cancella mai.
 set -euo pipefail
@@ -21,71 +18,103 @@ DATA=/var/lib/palinsestra
 UNIT=/etc/systemd/system/palinsestra.service
 TOOLS=/opt/palinsestra-build
 
-YES=0 DRY=0 REMOVE=0 UPDATE=0
-for arg in "$@"; do
-  case "$arg" in
-    --si|-y) YES=1 ;;
-    --prova) DRY=1 ;;
-    --disinstalla) REMOVE=1 ;;
-    --aggiorna) UPDATE=1 ;;
-    -h|--aiuto|--help) sed -n '5,14p' "$0" | cut -c3-; exit 0 ;;
-    *) echo "Opzione sconosciuta: $arg (vedi --aiuto)" >&2; exit 64 ;;
-  esac
-done
+# shellcheck source=install/comune.sh
+. "$ROOT/install/comune.sh"
 
-say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
-die() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
-run() { printf '  $ %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
-# Solo per la disinstallazione: il resto va avanti da solo.
-ask() {
-  [ "$YES" = 0 ] && [ "$DRY" = 0 ] || return 0
-  [ -t 0 ] || die "Serve una conferma: rilancia da un terminale, oppure con --si."
-  printf '%s [s/N] ' "$1"
-  local answer; read -r answer
-  case "$answer" in s|S|si|SI|Si|sì|Sì|y|Y) ;; *) return 1 ;; esac
+usage() {
+  if [ "$UI_LANG" = it ]; then cat <<'EOF'
+Installa Palinsestra Server senza Docker su Debian o Ubuntu con systemd:
+container LXC di Proxmox, macchina virtuale, mini PC. Da lanciare come root.
+Guida passo per passo, anche senza script: docs/guide/installare-server.md
+
+  install/server-linux.sh                 installa, senza chiedere conferme
+  install/server-linux.sh --aggiorna      scarica la versione nuova e la installa
+  install/server-linux.sh --prova         mostra che cosa farebbe, senza fare nulla
+  install/server-linux.sh --disinstalla   toglie il server; i dati restano (con --si non chiede conferma)
+  install/server-linux.sh --lingua en     messaggi in inglese (it = italiano); senza, segue il sistema
+
+I dati stanno in /var/lib/palinsestra: lo script non li cancella mai.
+EOF
+  else cat <<'EOF'
+Installs Palinsestra Server without Docker on Debian or Ubuntu with systemd:
+Proxmox LXC container, virtual machine, mini PC. Run it as root.
+Step-by-step guide, also without the script (in Italian): docs/guide/installare-server.md
+
+  install/server-linux.sh               installs, without asking for confirmation
+  install/server-linux.sh --update      downloads the new version and installs it
+  install/server-linux.sh --dry-run     shows what it would do, without doing anything
+  install/server-linux.sh --uninstall   removes the server; the data stays (--yes skips the confirmation)
+  install/server-linux.sh --lang it     messages in Italian (en = English); by default it follows the system
+
+The data is in /var/lib/palinsestra: this script never deletes it.
+EOF
+  fi
 }
 
-[ "$DRY" = 1 ] || [ "$(id -u)" = 0 ] || die "Servono i permessi di amministratore: sudo $0"
+REMOVE=0 UPDATE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --aggiorna | --update) UPDATE=1 ;;
+    --prova | --dry-run) DRY=1 ;;
+    --si | --yes | -y) YES=1 ;;
+    --disinstalla | --uninstall) REMOVE=1 ;;
+    --lingua | --lang) shift ;; # già letta da comune.sh
+    -h | --aiuto | --help) usage; exit 0 ;;
+    *) unknown_option "$1" ;;
+  esac
+  shift
+done
+
+[ "$DRY" = 1 ] || [ "$(id -u)" = 0 ] || die "Servono i permessi di amministratore: sudo $0" \
+  "Administrator rights are needed: sudo $0"
 [ -d /run/systemd/system ] || [ "$DRY" = 1 ] ||
-  die "Qui non c'è systemd in funzione. Con Docker usa invece install/server-docker.sh"
+  die "Qui non c'è systemd in funzione. Con Docker usa invece install/server-docker.sh" \
+    "systemd is not running here. With Docker, use install/server-docker.sh instead"
 if [ -e "$DEST" ] && [ ! -f "$DEST/bin/palinsestra_server" ]; then
-  die "$DEST esiste ma non sembra Palinsestra Server: non la tocco."
+  die "$DEST esiste ma non sembra Palinsestra Server: non la tocco." \
+    "$DEST exists but does not look like Palinsestra Server: leaving it alone."
 fi
 
 # --------------------------------------------------------- disinstallazione
 if [ "$REMOVE" = 1 ]; then
-  say "Fermo e tolgo il server"
+  say "Fermo e tolgo il server" "Stopping and removing the server"
   printf '  %s\n' "$DEST" "$UNIT" "$TOOLS"
-  echo "  I dati in $DATA e l'utente palinsestra restano."
-  ask "Procedo?" || { echo "Non ho cambiato nulla."; exit 0; }
+  info "I dati in $DATA e l'utente palinsestra restano." "The data in $DATA and the palinsestra user stay."
+  if ! ask "Procedo?" "Continue?"; then
+    info "Non ho cambiato nulla." "Nothing was changed."
+    exit 0
+  fi
   if [ -f "$UNIT" ]; then
     run systemctl disable --now palinsestra
     run rm -f "$UNIT"
     run systemctl daemon-reload
   fi
   run rm -rf "$DEST" "$TOOLS"
-  say "✓ Fatto. I tuoi dati sono ancora in $DATA"
+  say "✓ Fatto. I tuoi dati sono ancora in $DATA" "✓ Done. Your data is still in $DATA"
   exit 0
 fi
 
 # ----------------------------------------------------------- aggiornamento
 if [ "$UPDATE" = 1 ]; then
-  say "Scarico la versione nuova"
+  say "Scarico la versione nuova" "Downloading the new version"
   [ -e "$ROOT/.git" ] ||
-    die "Questa cartella viene da uno ZIP, che non si può aggiornare: vedi docs/guide/installare-server.md, «Aggiornare»."
+    die "Questa cartella viene da uno ZIP, che non si può aggiornare: vedi docs/guide/installare-server.md, «Aggiornare»." \
+      "This folder comes from a ZIP, which cannot be updated: see docs/guide/installare-server.md, «Aggiornare» (in Italian)."
   # shellcheck source=install/aggiorna.sh
   . "$ROOT/install/aggiorna.sh"
-  pull_source "$ROOT" || die "Aggiornamento non riuscito: qui sopra c'è il motivo."
+  pull_source "$ROOT" || die "Aggiornamento non riuscito: qui sopra c'è il motivo." \
+    "Update failed: the reason is shown above."
   # Riparte lo script appena scaricato, con le stesse opzioni.
   set --
   [ "$DRY" = 0 ] || set -- "$@" --prova
   exec bash "$ROOT/install/server-linux.sh" "$@"
 fi
 
-command -v apt-get >/dev/null 2>&1 || die "Questo script è per Debian e Ubuntu. Su altri sistemi usa Docker."
+command -v apt-get >/dev/null 2>&1 || die "Questo script è per Debian e Ubuntu. Su altri sistemi usa Docker." \
+  "This script is for Debian and Ubuntu. On other systems use Docker."
 
-say "Che cosa sto per fare"
-cat <<EOF
+say "Che cosa sto per fare" "What is about to happen"
+if [ "$UI_LANG" = it ]; then cat <<EOF
   • installare con apt gli strumenti per compilare (curl, unzip, clang, lld, llvm)
   • scaricare Dart $DART_VERSION in $TOOLS
   • mettere il programma in $DEST
@@ -93,6 +122,15 @@ cat <<EOF
   • creare il servizio $UNIT, che parte da solo all'accensione
   I dati staranno in $DATA. Se ci sono già, restano come sono.
 EOF
+else cat <<EOF
+  • install the build tools with apt (curl, unzip, clang, lld, llvm)
+  • download Dart $DART_VERSION to $TOOLS
+  • put the program in $DEST
+  • create the «palinsestra» system user, with no password or login
+  • create the $UNIT service, which starts by itself at boot
+  The data will be in $DATA. If it is already there, it stays as it is.
+EOF
+fi
 
 # La porta può essere cambiata con `systemctl edit palinsestra`.
 read_port() {
@@ -101,10 +139,11 @@ read_port() {
 }
 read_port
 if ! systemctl is-active --quiet palinsestra && (: <"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
-  die "La porta $port è già usata da un altro programma: chiudilo, oppure vedi docs/guide/problemi.md"
+  die "La porta $port è già usata da un altro programma: chiudilo, oppure vedi docs/guide/problemi.md" \
+    "Port $port is already used by another program: close it, or see docs/guide/problemi.md (in Italian)"
 fi
 
-say "1/4 · Pacchetti"
+say "1/4 · Pacchetti" "1/4 · Packages"
 run apt-get update -q
 run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
   ca-certificates curl unzip clang lld llvm libc6-dev
@@ -113,11 +152,11 @@ say "2/4 · Dart $DART_VERSION"
 case "$(uname -m)" in
   x86_64) arch=x64 hash=a3adc63537fd9b84a3cc53bd3efff002f9360afb73ca9da6c43e1295e1b1051c ;;
   aarch64) arch=arm64 hash=7558b59d3e4c1155a18227a57cbeef7d03169037cb56c08a7e09dca0b80bf8f5 ;;
-  *) die "Processore non supportato: $(uname -m)" ;;
+  *) die "Processore non supportato: $(uname -m)" "Unsupported processor: $(uname -m)" ;;
 esac
 SDK="$TOOLS/dart-$DART_VERSION"
 if [ -x "$SDK/bin/dart" ]; then
-  echo "  ✓ C'è già"
+  info "✓ C'è già" "✓ Already there"
 else
   tmp="$TOOLS/scaricamento"
   run rm -rf "$tmp"
@@ -126,7 +165,8 @@ else
     "https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-linux-$arch-release.zip"
   if [ "$DRY" = 0 ]; then
     echo "$hash  $tmp/dart.zip" | sha256sum -c --quiet - ||
-      { rm -rf "$tmp"; die "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Riprova."; }
+      { rm -rf "$tmp"; die "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Riprova." \
+        "The downloaded file is not the expected one (different sha256): it was discarded. Try again."; }
   fi
   run unzip -q "$tmp/dart.zip" -d "$tmp"
   run mv "$tmp/dart-sdk" "$SDK"
@@ -137,7 +177,7 @@ for old in "$TOOLS"/dart-[0-9]*; do
   case "$old" in *'*' | "$SDK") ;; *) run rm -rf "$old" ;; esac
 done
 
-say "3/4 · Compilo il server"
+say "3/4 · Compilo il server" "3/4 · Building the server"
 out="$TOOLS/uscita"
 run rm -rf "$out"
 # Cache dei pacchetti dentro la cartella degli strumenti, non nella home di root.
@@ -147,7 +187,7 @@ run "$SDK/bin/dart" --disable-analytics
 run "$SDK/bin/dart" pub get --enforce-lockfile
 run "$SDK/bin/dart" build cli -o "$out"
 
-say "4/4 · Installo e avvio"
+say "4/4 · Installo e avvio" "4/4 · Installing and starting"
 if ! id palinsestra >/dev/null 2>&1; then
   run useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin palinsestra
 fi
@@ -158,7 +198,8 @@ run cp "$ROOT/LICENSE" "$DEST/"
 run install -m 644 "$ROOT/server/palinsestra.service" "$UNIT"
 run systemctl daemon-reload
 run systemctl enable --now palinsestra
-[ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla."; exit 0; }
+[ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
+  "This was only a dry run: nothing was changed."; exit 0; }
 
 read_port # solo ora il servizio è caricato con le sue modifiche
 ok=0
@@ -169,11 +210,15 @@ for _ in $(seq 1 30); do
 done
 if [ "$ok" = 0 ]; then
   journalctl -u palinsestra -n 20 --no-pager >&2 || true
-  die "Il server non risponde: qui sopra ci sono le sue ultime righe. Vedi docs/guide/problemi.md"
+  die "Il server non risponde: qui sopra ci sono le sue ultime righe. Vedi docs/guide/problemi.md" \
+    "The server is not responding: its last lines are shown above. See docs/guide/problemi.md (in Italian)"
 fi
 ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
-say "✓ Palinsestra Server è acceso"
-echo "  Apri dal browser:  http://${ip:-indirizzo-di-questa-macchina}:$port"
-if [ -r "$DATA/server-token" ]; then echo "  Token per entrare: $(cat "$DATA/server-token")"; fi
-echo "  Il token è una password: non condividerlo, e non aprire la porta $port sul router."
-echo "  Adesso: docs/guide/usare-server.md"
+say "✓ Palinsestra Server è acceso" "✓ Palinsestra Server is running"
+info "Apri dal browser:  http://${ip:-indirizzo-di-questa-macchina}:$port" \
+  "Open in your browser:  http://${ip:-address-of-this-machine}:$port"
+if [ -r "$DATA/server-token" ]; then info "Token per entrare: $(cat "$DATA/server-token")" \
+  "Sign-in token: $(cat "$DATA/server-token")"; fi
+info "Il token è una password: non condividerlo, e non aprire la porta $port sul router." \
+  "The token is a password: do not share it, and do not open port $port on your router."
+info "Adesso: docs/guide/usare-server.md" "Next: docs/guide/usare-server.md (in Italian)"
