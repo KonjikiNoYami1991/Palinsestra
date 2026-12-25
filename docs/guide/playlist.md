@@ -39,11 +39,26 @@ con un clic.
 
 **Da dove può arrivare.** Un file, un link `http` o `https`, un link di condivisione di Google Drive, Dropbox, OneDrive o
 Nextcloud, un indirizzo `ftp://` o `ftps://`, oppure WebDAV (`webdav://` o `webdavs://`). Per una cartella del NAS basta
-scegliere il file dalla condivisione. Utente e password si scrivono nel link, come `ftp://nome:password@nas/lista.m3u`, e
-finiscono nel portachiavi. Attenzione: `ftp`, `http` e `webdav` li mandano in chiaro, quindi usali solo in casa.
+scegliere il file dalla condivisione. Utente e password hanno i loro campi e finiscono nel portachiavi. Attenzione: `ftp`, `http` e `webdav` li mandano in chiaro, quindi usali solo in casa.
 
 Puoi anche aprire un file `.m3u` dal gestore dei file scegliendo Palinsestra: se è già aperta, la proposta di aggiungerlo
 compare lì.
+
+### Accesso Xtream Codes
+
+Se il fornitore ti ha dato **indirizzo del server, nome utente e password**, premi **+** e scegli **Xtream Codes**. Se ti ha
+dato un link lungo con `get.php`, incollalo nel campo del server: gli altri due si riempiono da soli.
+
+- Prima di aggiungere la lista l'app controlla l'accesso, e se non va ti dice perché: password sbagliata, abbonamento
+  scaduto, server che non risponde.
+- Arrivano i **canali in diretta** con i loro gruppi, la **guida TV** e il **replay** dove il server lo offre. Film e serie
+  per ora no: se li vuoi, aggiungi il link `get.php` come **Link M3U**.
+- La password sta nel portachiavi, ma con Xtream Codes fa parte dell'indirizzo di ogni canale: compare quindi anche nella
+  copia della lista che l'app tiene sul disco. Quando [esporti](#esportare) viene tolta.
+- Se il server comincia con `http://`, utente e password viaggiano in chiaro. Se il fornitore ha un indirizzo `https://`,
+  usa quello.
+
+![I campi per un accesso Xtream Codes](immagini/xtream.png)
 
 ### Scegliere gruppi e canali
 

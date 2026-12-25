@@ -47,7 +47,7 @@ In **Indirizzi per i player** trovi i due link da dare ai lettori:
 
 ## 🖥️ Collegare l'app
 
-1. Nell'app: **Aggiungi playlist › Collega un server Palinsestra**.
+1. Nell'app: **Aggiungi playlist › Server Palinsestra**.
 2. Scrivi l'indirizzo (per esempio `192.168.1.10`; se la porta è 8750 puoi ometterla) e il token.
 
 ![Il collegamento dell'app al server](immagini/collega-server.png)

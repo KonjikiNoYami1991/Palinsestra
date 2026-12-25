@@ -15,6 +15,7 @@ import 'model.dart';
 import 'redact.dart';
 import 'source.dart';
 import 'store.dart';
+import 'xtream.dart';
 
 /// Da dove arriva la playlist restituita da [PlaylistLoader.load].
 enum LoadOrigin {
@@ -311,6 +312,8 @@ final class PlaylistLoader {
             c.headersFor(source.location),
             conditional ? prev?.etag : null,
           )
+        : XtreamLogin.isApi(url)
+        ? await _requestXtream(source, url, c, now)
         : await _requestHttp(source, url, c, conditional ? prev : null, now);
     final (:etag, :lastModified, :fresh, :body, :status) = response;
 
@@ -338,14 +341,7 @@ final class PlaylistLoader {
       throw PlaylistHttpException(status, safe);
     }
 
-    final bytes = BytesBuilder(copy: false);
-    await for (final chunk in body.timeout(idleTimeout)) {
-      bytes.add(chunk);
-      if (bytes.length > maxBytes) {
-        throw InvalidPlaylistException('più grande di $maxBytes byte');
-      }
-    }
-    final data = bytes.takeBytes();
+    final data = await _read(body);
     final doc = _validate(data);
     // Stessi byte di prima (server senza ETag/Last-Modified, o "Aggiorna
     // ora"): non è un cambiamento, né per la data né per l'adattivo.
@@ -371,6 +367,51 @@ final class PlaylistLoader {
       ),
     );
     return SourceLoad(LoadedPlaylist(source, doc), LoadOrigin.downloaded);
+  }
+
+  Future<Uint8List> _read(Stream<List<int>> body) async {
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in body.timeout(idleTimeout)) {
+      bytes.add(chunk);
+      if (bytes.length > maxBytes) {
+        throw InvalidPlaylistException('più grande di $maxBytes byte');
+      }
+    }
+    return bytes.takeBytes();
+  }
+
+  /// Accesso Xtream Codes: le risposte dell'API diventano una playlist M3U,
+  /// che da qui in poi è una playlist come le altre.
+  Future<_Response> _requestXtream(
+    PlaylistSource source,
+    Uri url,
+    SourceCredentials c,
+    DateTime now,
+  ) async {
+    final login = XtreamLogin.fromLink(url.toString())!;
+    Future<Uint8List> get(Uri uri) async {
+      final r = await _requestHttp(source, uri, c, null, now);
+      if (r.status != HttpStatus.ok) {
+        await r.body.drain<void>();
+        throw PlaylistHttpException(r.status, redactUrl(source.location));
+      }
+      return _read(r.body);
+    }
+
+    // Una alla volta: molti accessi permettono una sola connessione.
+    final account = XtreamAccount.parse(await get(url));
+    final text = login.playlist(
+      account,
+      categories: await get(login.action('get_live_categories')),
+      streams: await get(login.action('get_live_streams')),
+    );
+    return (
+      status: HttpStatus.ok,
+      etag: null,
+      lastModified: null,
+      fresh: null,
+      body: Stream.value(utf8.encode(text)),
+    );
   }
 
   /// Risposta a una richiesta http(s), condizionale se si conosce [prev].
@@ -519,6 +560,7 @@ final class PlaylistLoader {
     final text = switch (e) {
       PlaylistHttpException() ||
       FtpException() ||
+      XtreamException() ||
       InvalidPlaylistException() ||
       MissingCredentialsException() => e.toString(),
       TimeoutException() => 'Nessun dato per ${idleTimeout.inSeconds} s',

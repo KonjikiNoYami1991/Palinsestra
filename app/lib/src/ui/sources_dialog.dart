@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:io';
+
 import 'package:backend_core/backend_core.dart' show isRemoteUrl;
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +12,7 @@ import 'import_dialog.dart';
 import 'pick_file.dart';
 import 'playlist_manager.dart';
 
-/// Finestra per aggiungere una playlist (file locale o link).
+/// Finestra per aggiungere una playlist: prima il tipo, poi i suoi campi.
 Future<void> showAddSourceDialog(
   BuildContext context,
   LibraryController library, {
@@ -149,6 +151,42 @@ class _AddServerDialogState extends State<_AddServerDialog> {
   }
 }
 
+/// Tipi di lista accettati, con ciò che serve per aggiungerla.
+enum _SourceType {
+  link(
+    Icons.link,
+    'Link M3U',
+    'Un indirizzo web, anche condiviso da Google Drive, Dropbox, OneDrive o '
+        'Nextcloud. Vale anche per le liste WorldLiveTV',
+  ),
+  xtream(
+    Icons.vpn_key_outlined,
+    'Xtream Codes',
+    'Indirizzo del server, nome utente e password',
+  ),
+  file(
+    Icons.insert_drive_file_outlined,
+    'File sul dispositivo',
+    'Un file .m3u o .m3u8',
+  ),
+  network(
+    Icons.folder_shared_outlined,
+    'FTP o WebDAV',
+    'Un file su un NAS o un server, con utente e password se servono',
+  ),
+  server(
+    Icons.dns_outlined,
+    'Server Palinsestra',
+    'Indirizzo e token del tuo server',
+  );
+
+  const _SourceType(this.icon, this.title, this.hint);
+
+  final IconData icon;
+  final String title;
+  final String hint;
+}
+
 class _AddSourceDialog extends StatefulWidget {
   const _AddSourceDialog({required this.library, this.location});
 
@@ -164,27 +202,42 @@ class _AddSourceDialog extends StatefulWidget {
 class _AddSourceDialogState extends State<_AddSourceDialog> {
   final _name = TextEditingController();
   late final _location = TextEditingController(text: widget.location);
+  final _user = TextEditingController();
+  final _password = TextEditingController();
+  bool _hidden = true;
   bool _busy = false;
   bool _choose = true;
+  String? _error;
+
+  /// `null` = si sta ancora scegliendo.
+  late _SourceType? _type = switch (widget.location) {
+    null => null,
+    final l when isRemoteUrl(directDownloadUrl(l)) => _SourceType.link,
+    _ => _SourceType.file,
+  };
 
   /// Cosa succederà al link incollato: credenziali tolte e/o link di
   /// condivisione trasformato. Mai mostrate le credenziali stesse.
-  ({bool secrets, bool shared, String saved})? _preview;
+  ({bool secrets, bool shared, bool xtream, String saved})? _preview;
 
-  void _inspect(String value) {
+  @override
+  void initState() {
+    super.initState();
+    if (_type == _SourceType.link) _preview = _inspect(_location.text);
+  }
+
+  static ({bool secrets, bool shared, bool xtream, String saved})? _inspect(
+    String value,
+  ) {
     final text = value.trim();
     final direct = directDownloadUrl(text);
-    if (!isRemoteUrl(direct)) {
-      if (_preview != null) setState(() => _preview = null);
-      return;
-    }
+    if (!isRemoteUrl(direct)) return null;
     final extracted = extractCredentials(direct);
-    setState(
-      () => _preview = (
-        secrets: extracted.credentials != null,
-        shared: direct != text,
-        saved: redactUrl(extracted.template),
-      ),
+    return (
+      secrets: extracted.credentials != null,
+      shared: direct != text,
+      xtream: XtreamLogin.fromLink(direct) != null,
+      saved: redactUrl(extracted.template),
     );
   }
 
@@ -192,18 +245,122 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   void dispose() {
     _name.dispose();
     _location.dispose();
+    _user.dispose();
+    _password.dispose();
     super.dispose();
   }
 
+  void _pick(_SourceType? type) {
+    if (type == _SourceType.server) {
+      final navigator = Navigator.of(context)..pop();
+      showAddServerDialog(navigator.context, widget.library);
+      return;
+    }
+    setState(() {
+      _type = type;
+      _error = null;
+      _preview = null;
+      _location.clear();
+      _user.clear();
+      _password.clear();
+    });
+  }
+
+  /// Un link completo (`get.php?username=…`) riempie i tre campi.
+  void _fillXtream(XtreamLogin login) => setState(() {
+    _type = _SourceType.xtream;
+    _error = null;
+    _preview = null;
+    _location.text = '${login.base}';
+    _user.text = login.username;
+    _password.text = login.password;
+  });
+
+  void _changed(String value) {
+    if (_type == _SourceType.xtream) {
+      if (XtreamLogin.fromLink(value) case final login?) _fillXtream(login);
+    } else if (_type == _SourceType.link) {
+      setState(() => _preview = _inspect(value));
+    }
+  }
+
+  /// Aggiunge la lista e ne restituisce l'id. Se manca qualcosa lancia
+  /// [XtreamException] o [FormatException] con il motivo.
+  Future<String> _save() async {
+    final lib = widget.library;
+    final text = _location.text.trim();
+    final user = _user.text.trim();
+    var location = text;
+    switch (_type!) {
+      case _SourceType.xtream:
+        final server = XtreamLogin.parse(text);
+        if (server == null) {
+          throw const FormatException('Indirizzo del server non valido');
+        }
+        if (user.isEmpty || _password.text.isEmpty) {
+          throw const FormatException('Servono nome utente e password');
+        }
+        return lib.addXtream(
+          name: _name.text,
+          login: XtreamLogin(server.base, user, _password.text),
+          choose: _choose,
+        );
+      case _SourceType.link:
+        if (!isRemoteUrl(directDownloadUrl(text))) {
+          throw const FormatException(
+            'Il link deve iniziare con http:// o https://',
+          );
+        }
+      case _SourceType.network:
+        final uri = Uri.tryParse(text);
+        if (uri == null ||
+            uri.host.isEmpty ||
+            !isRemoteUrl(directDownloadUrl(text))) {
+          throw const FormatException(
+            'L\'indirizzo deve iniziare con ftp://, ftps://, webdav:// o '
+            'webdavs://',
+          );
+        }
+        if (user.isNotEmpty) {
+          final info =
+              '${Uri.encodeComponent(user)}:'
+              '${Uri.encodeComponent(_password.text)}';
+          location = uri.replace(userInfo: info).toString();
+        }
+      case _SourceType.file:
+        if (!File(text).existsSync()) {
+          throw const FormatException(
+            'File non trovato: serve il percorso completo, senza virgolette',
+          );
+        }
+      case _SourceType.server:
+        throw StateError('Ha la sua finestra');
+    }
+    return lib.addSource(name: _name.text, location: location, choose: _choose);
+  }
+
   Future<void> _add() async {
-    if (_location.text.trim().isEmpty) return;
-    setState(() => _busy = true);
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     final navigator = Navigator.of(context);
-    final id = await widget.library.addSource(
-      name: _name.text,
-      location: _location.text,
-      choose: _choose,
-    );
+    final String id;
+    try {
+      id = await _save();
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = switch (e) {
+          XtreamException(:final message) => message,
+          FormatException(:final message) => message,
+          _ => 'Aggiunta non riuscita',
+        };
+      });
+      return;
+    }
     if (!mounted) return;
     navigator.pop();
     final context2 = navigator.context;
@@ -217,82 +374,176 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Aggiungi playlist'),
-    content: SizedBox(
-      width: 480,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _name,
-            decoration: const InputDecoration(labelText: 'Nome (facoltativo)'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _location,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: 'Link (http, ftp, WebDAV) o percorso del file M3U',
-              suffixIcon: BrowseButton(
-                key: const Key('add-source-browse'),
-                label: 'Playlist',
-                extensions: const ['m3u', 'm3u8'],
-                onPicked: (path) {
-                  _location.text = path;
-                  _inspect(path);
-                },
-              ),
-            ),
-            onChanged: _inspect,
-            onSubmitted: (_) => _add(),
-          ),
-          if (_preview case final p? when p.secrets || p.shared)
-            _LinkNotice(preview: p),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: _choose,
-            onChanged: (v) => setState(() => _choose = v ?? true),
-            title: const Text('Scegli gruppi e canali prima di importare'),
-          ),
-          Text(
-            'Utente, password e token nel link vanno nel portachiavi del '
-            'sistema: con la playlist resta solo l\'indirizzo senza segreti.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: _busy
-                ? null
-                : () {
-                    final navigator = Navigator.of(context)..pop();
-                    showAddServerDialog(navigator.context, widget.library);
-                  },
-            icon: const Icon(Icons.dns_outlined),
-            label: const Text('Collega un server Palinsestra'),
-          ),
-        ],
+  Widget build(BuildContext context) {
+    final type = _type;
+    return AlertDialog(
+      title: Text(type == null ? 'Aggiungi playlist' : type.title),
+      scrollable: true,
+      content: SizedBox(
+        width: 480,
+        child: type == null ? _types() : _form(context, type),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Annulla'),
-      ),
-      FilledButton(
-        onPressed: _busy ? null : _add,
-        child: const Text('Aggiungi'),
-      ),
+      actions: [
+        if (type != null)
+          TextButton(
+            onPressed: _busy ? null : () => _pick(null),
+            child: const Text('Cambia tipo'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Annulla'),
+        ),
+        if (type != null)
+          FilledButton(
+            onPressed: _busy ? null : _add,
+            child: Text(_busy ? 'Un attimo…' : 'Aggiungi'),
+          ),
+      ],
+    );
+  }
+
+  Widget _types() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text('Che tipo di lista hai?'),
+      const SizedBox(height: 8),
+      for (final t in _SourceType.values)
+        ListTile(
+          key: Key('source-type-${t.name}'),
+          autofocus: t == _SourceType.values.first,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          leading: Icon(t.icon),
+          title: Text(t.title),
+          subtitle: Text(t.hint),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _pick(t),
+        ),
     ],
   );
+
+  Widget _form(BuildContext context, _SourceType type) {
+    final theme = Theme.of(context);
+    final login = type == _SourceType.xtream || type == _SourceType.network;
+    final optional = type == _SourceType.network ? ' (facoltativo)' : '';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        TextField(
+          key: const Key('source-location'),
+          controller: _location,
+          autofocus: true,
+          autocorrect: false,
+          keyboardType: type == _SourceType.file ? null : TextInputType.url,
+          textInputAction: login ? TextInputAction.next : null,
+          decoration: InputDecoration(
+            labelText: switch (type) {
+              _SourceType.link => 'Link della playlist',
+              _SourceType.file => 'Percorso del file',
+              _SourceType.network => 'Indirizzo del file',
+              _ => 'Indirizzo del server',
+            },
+            helperText: switch (type) {
+              _SourceType.link => 'Per esempio https://esempio.it/lista.m3u',
+              _SourceType.file => null,
+              _SourceType.network =>
+                'Per esempio ftp://nas/lista.m3u o webdavs://nas/lista.m3u',
+              _ =>
+                'Per esempio http://tv.esempio.it:8080. Se hai un link '
+                    'completo, incollalo qui',
+            },
+            helperMaxLines: 2,
+            suffixIcon: type == _SourceType.file
+                ? BrowseButton(
+                    key: const Key('add-source-browse'),
+                    label: 'Playlist',
+                    extensions: const ['m3u', 'm3u8'],
+                    onPicked: (path) => _location.text = path,
+                  )
+                : null,
+          ),
+          onChanged: _changed,
+          onSubmitted: login ? null : (_) => _add(),
+        ),
+        if (_preview case final p? when p.secrets || p.shared)
+          _LinkNotice(
+            preview: p,
+            onXtream: p.xtream
+                ? () => _fillXtream(XtreamLogin.fromLink(_location.text)!)
+                : null,
+          ),
+        if (login) ...[
+          TextField(
+            key: const Key('source-username'),
+            controller: _user,
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(labelText: 'Nome utente$optional'),
+          ),
+          TextField(
+            key: const Key('source-password'),
+            controller: _password,
+            obscureText: _hidden,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText: 'Password$optional',
+              suffixIcon: IconButton(
+                tooltip: _hidden
+                    ? 'Mostra la password'
+                    : 'Nascondi la password',
+                icon: Icon(_hidden ? Icons.visibility : Icons.visibility_off),
+                onPressed: () => setState(() => _hidden = !_hidden),
+              ),
+            ),
+            onSubmitted: (_) => _add(),
+          ),
+        ],
+        TextField(
+          controller: _name,
+          decoration: const InputDecoration(labelText: 'Nome (facoltativo)'),
+          onSubmitted: (_) => _add(),
+        ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _choose,
+          onChanged: (v) => setState(() => _choose = v ?? true),
+          title: const Text('Scegli gruppi e canali prima di importare'),
+        ),
+        if (_error case final error?)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error,
+              key: const Key('add-source-error'),
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
+        if (type != _SourceType.file)
+          Text(
+            '${type == _SourceType.xtream ? 'Arrivano i canali in diretta e la '
+                      'guida TV, non film e serie. ' : ''}'
+            'Utente, password e token vanno nel portachiavi del sistema: '
+            'con la playlist resta solo l\'indirizzo senza segreti.',
+            style: theme.textTheme.bodySmall,
+          ),
+      ],
+    );
+  }
 }
 
 /// Avviso sotto il link: credenziali riconosciute e/o link di condivisione.
 class _LinkNotice extends StatelessWidget {
-  const _LinkNotice({required this.preview});
+  const _LinkNotice({required this.preview, this.onXtream});
 
-  final ({bool secrets, bool shared, String saved}) preview;
+  final ({bool secrets, bool shared, bool xtream, String saved}) preview;
+
+  /// Passa ai campi Xtream Codes, se il link è di quel tipo.
+  final VoidCallback? onXtream;
 
   @override
   Widget build(BuildContext context) {
@@ -302,7 +553,6 @@ class _LinkNotice extends StatelessWidget {
       key: const Key('add-source-notice'),
       liveRegion: true,
       child: Container(
-        margin: const EdgeInsets.only(top: 8),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: scheme.secondaryContainer,
@@ -343,6 +593,22 @@ class _LinkNotice extends StatelessWidget {
                       color: scheme.onSecondaryContainer,
                     ),
                   ),
+                  if (onXtream case final use?) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'È un accesso Xtream Codes: usandolo come tale arriva '
+                      'anche la guida TV.',
+                      style: t.bodySmall?.copyWith(
+                        color: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    FilledButton(
+                      key: const Key('use-xtream'),
+                      onPressed: use,
+                      child: const Text('Usa come Xtream Codes'),
+                    ),
+                  ],
                 ],
               ),
             ),

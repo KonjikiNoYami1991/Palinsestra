@@ -3,8 +3,8 @@
 
 # 🚀 Primi passi
 
-Dalla finestra vuota al primo canale. Serve solo una playlist: un **link** o un **file** `.m3u` / `.m3u8` che hai il
-diritto di usare, per esempio quella fornita con il tuo abbonamento.
+Dalla finestra vuota al primo canale. Serve solo una lista di canali che hai il diritto di usare, per esempio quella
+fornita con il tuo abbonamento: un **link**, un **file** `.m3u` / `.m3u8` o un accesso **Xtream Codes**.
 
 ## 1. Aggiungi la playlist
 
@@ -12,17 +12,21 @@ Alla prima apertura premi **Aggiungi playlist**.
 
 ![La finestra per aggiungere una playlist](immagini/aggiungi-playlist.png)
 
+Scegli il tipo di lista e l'app ti chiede solo quello che serve:
+
+| Hai… | Scegli | Che cosa scrivere |
+|---|---|---|
+| un indirizzo web, anche condiviso da Google Drive, Dropbox, OneDrive o Nextcloud | **Link M3U** | il link così com'è |
+| server, nome utente e password | **Xtream Codes** | i tre dati, nei loro campi ([dettagli](playlist.md#accesso-xtream-codes)) |
+| un file `.m3u` o `.m3u8` | **File sul dispositivo** | premi l'icona della cartella e sceglilo |
+| un file su un NAS o un server | **FTP o WebDAV** | indirizzo del file, più utente e password se servono |
+| un [server Palinsestra](usare-server.md#️-collegare-lapp) | **Server Palinsestra** | indirizzo e token |
+
 - **Nome**: facoltativo, per riconoscerla ("Casa", "Sport"…).
-- **Link o percorso del file**: incolla il link così com'è. Vanno bene anche i link di condivisione di Google Drive,
-  Dropbox e OneDrive. Per un file premi **Sfoglia**, oppure scrivi il percorso completo, per esempio
-  `C:\Users\Anna\canali.m3u`, **senza virgolette**.
 - **Scegli gruppi e canali prima di importare**: lascialo spuntato se la lista è lunga e te ne interessa una parte.
+- **Cambia tipo** torna all'elenco.
 
-🔐 Se nel link ci sono utente, password o token, Palinsestra se ne accorge: li sposta nel portachiavi del sistema e
-non li mostra più.
-
-Hai già un [server Palinsestra](usare-server.md#️-collegare-lapp)? Premi **Collega un server Palinsestra** invece di
-incollare un link.
+🔐 Utente, password e token, anche quelli dentro un link, finiscono nel portachiavi del sistema.
 
 ## 2. Scegli che cosa importare
 

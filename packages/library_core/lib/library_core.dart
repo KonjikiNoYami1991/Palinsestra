@@ -38,6 +38,7 @@ export 'src/sort.dart';
 export 'src/source_rules.dart';
 export 'src/stats.dart';
 export 'src/wltv.dart';
+export 'src/xtream.dart';
 export 'src/changes.dart';
 export 'src/choices.dart';
 export 'src/store.dart';

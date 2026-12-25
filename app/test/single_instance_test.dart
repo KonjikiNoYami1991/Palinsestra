@@ -54,7 +54,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Aggiungi playlist'), findsWidgets);
+    expect(find.text('File sul dispositivo'), findsOneWidget);
     expect(find.text(t.playlistFile.path), findsOneWidget);
     expect(open.value, isNull, reason: 'una volta sola');
   });

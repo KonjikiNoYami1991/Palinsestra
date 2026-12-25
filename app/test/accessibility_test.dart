@@ -213,12 +213,44 @@ void main() {
       await tester.tap(find.byTooltip('Aggiungi playlist'));
       await wait(tester, 5);
       await checkAccessible(tester, 'aggiungi playlist');
+      // Xtream Codes: campi suoi; un link completo li riempie da solo.
+      await tester.tap(find.byKey(const Key('source-type-xtream')));
+      await wait(tester, 5);
+      await checkAccessible(tester, 'accesso Xtream Codes');
+      await tester.enterText(
+        find.byKey(const Key('source-location')),
+        'tv.example:8080',
+      );
+      await tester.tap(find.text('Aggiungi'));
+      await wait(tester, 5);
+      expect(find.text('Servono nome utente e password'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('source-location')),
+        'http://tv.example:8080/get.php?username=io&password=segreta',
+      );
+      await tester.pump();
+      expect(find.text('http://tv.example:8080/'), findsOneWidget);
+      expect(find.text('io'), findsOneWidget);
+      await tester.tap(find.text('Cambia tipo'));
+      await wait(tester, 5);
+      await tester.tap(find.byKey(const Key('source-type-link')));
+      await wait(tester, 5);
+      await tester.enterText(
+        find.byKey(const Key('source-location')),
+        'http://tv.example/get.php?username=io&password=segreta',
+      );
+      await tester.pump();
+      await checkAccessible(tester, 'link Xtream riconosciuto');
+      await tester.tap(find.byKey(const Key('use-xtream')));
+      await tester.pump();
+      expect(find.byKey(const Key('source-password')), findsOneWidget);
+      await tester.tap(find.text('Cambia tipo'));
+      await wait(tester, 5);
+      await tester.tap(find.byKey(const Key('source-type-link')));
+      await wait(tester, 5);
       // Credenziali e link di condivisione riconosciuti mentre si scrive.
       await tester.enterText(
-        find.widgetWithText(
-          TextField,
-          'Link (http, ftp, WebDAV) o percorso del file M3U',
-        ),
+        find.byKey(const Key('source-location')),
         'http://io:segreta@h.example/lista.m3u',
       );
       await tester.pump();
@@ -231,16 +263,15 @@ void main() {
       );
       await checkAccessible(tester, 'avviso credenziali');
       await tester.enterText(
-        find.widgetWithText(
-          TextField,
-          'Link (http, ftp, WebDAV) o percorso del file M3U',
-        ),
+        find.byKey(const Key('source-location')),
         'https://www.dropbox.com/s/abc/lista.m3u?dl=0',
       );
       await tester.pump();
       expect(find.textContaining('Link di condivisione'), findsOneWidget);
       expect(find.textContaining('dl=1'), findsOneWidget);
-      await tester.tap(find.text('Collega un server Palinsestra'));
+      await tester.tap(find.text('Cambia tipo'));
+      await wait(tester, 5);
+      await tester.tap(find.byKey(const Key('source-type-server')));
       await wait(tester, 5);
       // Indirizzo sbagliato: errore scritto, finestra ancora aperta.
       await tester.enterText(

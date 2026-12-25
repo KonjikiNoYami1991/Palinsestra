@@ -1113,7 +1113,10 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text('Nessuna playlist', style: t.headlineSmall),
           const SizedBox(height: 8),
-          const Text('Aggiungi un file M3U o un link alla tua playlist.'),
+          const Text(
+            'Link o file M3U, Xtream Codes, FTP, WebDAV o server Palinsestra.',
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: () => showAddSourceDialog(context, library),

@@ -188,6 +188,12 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       mai nei messaggi d'errore. Valgono anche per le guide EPG
       Fatti link Drive/Dropbox/OneDrive/Nextcloud, WebDAV (`webdav://`, `webdavs://` = http/https), FTP e FTPS
       (`storage_core/ftp.dart`), anche per le guide; SMB/NFS come cartella montata. Manca SFTP
+- [x] **Tipo di lista scelto all'aggiunta** (richiesta utente): link M3U, Xtream Codes, file, FTP/WebDAV, server Palinsestra,
+      ognuno con i suoi campi; link `get.php` riconosciuto e proposto come Xtream Codes
+- [x] **Xtream Codes** (`library_core/xtream.dart`): salvato come link a `player_api.php` con i segnaposto; il caricatore
+      legge categorie e canali in diretta e ne fa una playlist M3U con guida (`xmltv.php`) e replay (`xc`, ora del server).
+      Vale anche per il server Palinsestra, aggiungendo il link `player_api.php`. Provato solo con un server finto
+- [ ] Xtream Codes: film e serie; campi dedicati anche nella pagina del server
 - [x] Link di condivisione **Google Drive, Dropbox, OneDrive** convertiti da soli nel link di scaricamento diretto
       all'aggiunta o alla modifica di una playlist (`directDownloadUrl` in library_core)
 - [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata

@@ -125,7 +125,7 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 - **Screen stays on** while you watch, frame grab (S), info bar that fades out by itself
 
 ### 🗂️ Channels and playlists
-- **Playlists from files and links**, including FTP, WebDAV and Google Drive, Dropbox, OneDrive and Nextcloud links; credentials in the
+- **Playlists from files and links**, **Xtream Codes** logins (live channels, guide and catch-up), including FTP, WebDAV and Google Drive, Dropbox, OneDrive and Nextcloud links; credentials in the
   system keychain and originals **never modified**
 - **Channel tree**: variants of the same channel in a single entry, in playlist order; alphabetical, numeric or custom order
   only if you choose it

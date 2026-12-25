@@ -126,7 +126,7 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 - **Schermo sempre acceso** durante la visione, fotogramma salvato come immagine (S), barra informazioni che sparisce da sola
 
 ### 🗂️ Canali e playlist
-- **Playlist da file e link**, anche FTP, WebDAV e link di Google Drive, Dropbox, OneDrive e Nextcloud; credenziali nel portachiavi e
+- **Playlist da file e link**, accessi **Xtream Codes** (canali in diretta, guida e replay), anche FTP, WebDAV e link di Google Drive, Dropbox, OneDrive e Nextcloud; credenziali nel portachiavi e
   originali **mai modificati**
 - **Albero dei canali**: le varianti dello stesso canale in una voce sola, nell'ordine della playlist; ordine alfabetico, per
   numero o personalizzato solo se lo scegli tu

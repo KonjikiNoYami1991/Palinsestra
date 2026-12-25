@@ -3,7 +3,7 @@
 
 Componente **facoltativo** per l'homelab: tiene playlist e guida in un posto solo e le dà a tutti i
 dispositivi di casa, anche a Kodi, VLC e altri player. L'app funziona anche senza; per collegarla:
-**Aggiungi playlist › Collega un server Palinsestra**, con indirizzo e token. Nell'app resta solo il token
+**Aggiungi playlist › Server Palinsestra**, con indirizzo e token. Nell'app resta solo il token
 dei player, nel portachiavi (e nella copia locale della playlist). Per registrare dalla guida dell'app serve quello di
 amministrazione: lo chiede la prima volta e lo tiene nel portachiavi.
 

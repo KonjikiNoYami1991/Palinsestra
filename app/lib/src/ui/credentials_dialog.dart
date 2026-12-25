@@ -12,6 +12,7 @@ bool isCredentialError(String? error) =>
     error != null &&
     (error.contains('HTTP 401') ||
         error.contains('HTTP 403') ||
+        error.contains('non riconosce utente o password') ||
         error.startsWith('Credenziali mancanti'));
 
 /// Nuove credenziali per una sorgente: finiscono solo nel portachiavi, poi

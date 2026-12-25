@@ -435,6 +435,22 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  /// Aggiunge un accesso Xtream Codes: canali in diretta e guida arrivano
+  /// dal server. Lancia [XtreamException] senza aggiungere nulla se il
+  /// server non risponde o non accetta l'accesso.
+  Future<String> addXtream({
+    required String name,
+    required XtreamLogin login,
+    bool choose = false,
+  }) async {
+    await login.check();
+    return addSource(
+      name: name.trim().isEmpty ? login.base.host : name,
+      location: login.apiUrl,
+      choose: choose,
+    );
+  }
+
   // ------------------------------------------------------ guide TV (XMLTV)
 
   /// Guide configurate, in ordine di priorità: quelle delle playlist e quelle
