@@ -207,7 +207,6 @@ class AudioOutputMenu extends StatelessWidget {
           key: const Key('audio-output'),
           label: const Text('Uscita audio'),
           expandedInsets: EdgeInsets.zero,
-          helperText: _about(settings.audioOutput),
           initialSelection: settings.audioOutput,
           onSelected: (v) {
             if (v != null) settings.audioOutput = v;
@@ -216,6 +215,13 @@ class AudioOutputMenu extends StatelessWidget {
             for (final o in AudioOutput.values)
               DropdownMenuEntry(value: o, label: o.label),
           ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _about(settings.audioOutput),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ),
         // La libmpv per macOS, telefoni e TV non lo sa fare.
         if (Platform.isWindows || Platform.isLinux)

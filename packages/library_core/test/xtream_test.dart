@@ -178,6 +178,10 @@ void main() {
       );
       await login().check();
       await expectLater(login('no').check(), fails('utente o password'));
+      user = {'auth': 1, 'status': 'Active', 'max_connections': '2'};
+      expect((await login().check()).maxConnections, 2);
+      user = {'auth': 1, 'status': 'Active', 'max_connections': '0'};
+      expect((await login().check()).maxConnections, isNull);
       user = {'auth': '1', 'status': 'Expired'};
       await expectLater(login().check(), fails('scaduto'));
       user = null;
@@ -185,6 +189,19 @@ void main() {
       final gone = login();
       await server.close(force: true);
       await expectLater(gone.check(), fails('non raggiungibile'));
+    });
+    test('riconosce l’accesso da un flusso della lista', () {
+      final found = XtreamLogin.fromStream('http://tv.test:81/live/u/p/7.ts');
+      expect((found?.username, found?.password), ('u', 'p'));
+      expect(found?.base.toString(), 'http://tv.test:81/');
+      for (final other in [
+        'http://tv.test/canale.m3u8',
+        'http://tv.test/live//p/7.ts',
+        'rtsp://tv.test/live/u/p/7',
+        'http://tv.test/live/%ff/p/7.ts',
+      ]) {
+        expect(XtreamLogin.fromStream(other), isNull, reason: other);
+      }
     });
   });
 }

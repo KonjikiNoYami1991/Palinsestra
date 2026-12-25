@@ -853,6 +853,11 @@ class AppSettings extends ChangeNotifier {
     );
   }
 
+  /// Uscita audio scelta adesso (se è già quella, il motore non fa nulla).
+  void applySound(PlaybackEngine engine) => unawaited(
+    engine.setAudioOutput(_audioOutput, passthrough: _audioPassthrough),
+  );
+
   /// Memoria di un riquadro: basta a superare un attimo di rete lenta.
   static const smallTimeshiftMb = 32;
 
@@ -884,10 +889,7 @@ class AppSettings extends ChangeNotifier {
       unawaited(playback.engine.setVolumeNormalization(true));
     }
     var sound = (_audioOutput, _audioPassthrough);
-    void applySound() => unawaited(
-      playback.engine.setAudioOutput(sound.$1, passthrough: sound.$2),
-    );
-    if (sound != (AudioOutput.auto, false)) applySound();
+    if (sound != (AudioOutput.auto, false)) applySound(playback.engine);
     var languages = (_audioLanguage, _subtitleLanguage);
     void applyLanguages() => unawaited(
       playback.engine.setPreferredLanguages(
@@ -985,7 +987,7 @@ class AppSettings extends ChangeNotifier {
       filters = (_deinterlace, _volumeNormalization);
       if (sound != (_audioOutput, _audioPassthrough)) {
         sound = (_audioOutput, _audioPassthrough);
-        applySound();
+        applySound(playback.engine);
       }
       if (languages != (_audioLanguage, _subtitleLanguage)) {
         languages = (_audioLanguage, _subtitleLanguage);

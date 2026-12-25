@@ -432,7 +432,7 @@ class _PlayerPaneState extends State<PlayerPane> {
                         ),
                 ),
               ),
-              if (p.channel == null) _Stopped(playback: p, tiles: tiles > 0),
+              if (p.channel == null) _Stopped(playback: p, pip: pip),
               if (p.state == PlaybackState.opening)
                 const Center(child: CircularProgressIndicator()),
               if (pip != null && tiles > 0)
@@ -609,10 +609,10 @@ class _PlayerPaneState extends State<PlayerPane> {
 
 /// Niente in riproduzione: si può riprendere ciò che si è fermato.
 class _Stopped extends StatelessWidget {
-  const _Stopped({required this.playback, required this.tiles});
+  const _Stopped({required this.playback, required this.pip});
 
   final PlaybackController playback;
-  final bool tiles;
+  final PipSession? pip;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -620,10 +620,13 @@ class _Stopped extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          tiles ? 'Scegli il canale grande' : 'Scegli un canale',
+          (pip?.tiles.isNotEmpty ?? false)
+              ? 'Scegli il canale grande'
+              : 'Scegli un canale',
           style: const TextStyle(color: Colors.white70),
         ),
-        if (playback.previous case final p? when !tiles) ...[
+        if (playback.previous case final p?
+            when !(pip?.tiles.any((t) => t.channel == p) ?? false)) ...[
           const SizedBox(height: 12),
           FilledButton.tonalIcon(
             key: const Key('player-resume'),
