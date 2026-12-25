@@ -53,7 +53,7 @@ Su Debian e Ubuntu:
 { command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-~/Palinsestra/install/server-docker.sh --aggiorna
+~/Palinsestra/install/server-docker.sh --update
 ```
 
 La prima volta `gh`, il programma ufficiale di GitHub, ti dà un codice da scrivere nel browser, anche sul telefono o su un altro
@@ -61,7 +61,7 @@ computer. **Lo stesso comando aggiorna il server.** Se hai già la cartella, da 
 Sui NAS `gh` di solito non c'è: scarica la cartella in altro modo.
 
 Con i canali [WorldLiveTV](worldlivetv.md): `install/server-docker.sh --worldlivetv`
-Con un'altra porta, se la 8750 è occupata: `install/server-docker.sh --porta 8751`
+Con un'altra porta, se la 8750 è occupata: `install/server-docker.sh --port 8751`
 
 Alla fine lo script scrive l'**indirizzo** da aprire e il **token** per entrare. Passa a
 [Usare il server](usare-server.md).
@@ -128,13 +128,13 @@ Le misure sono una nostra stima, e un vero container LXC non è ancora stato pro
 { command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-$(command -v sudo) ~/Palinsestra/install/server-linux.sh --aggiorna
+$(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 ```
 
 La prima volta `gh`, il programma ufficiale di GitHub, ti dà un codice da scrivere nel browser, anche sul telefono o su un altro
 computer. **Lo stesso comando aggiorna il server.** Se hai già la cartella, da lì basta `sudo install/server-linux.sh`.
 
-Se i messaggi escono in inglese (sui server la lingua di sistema spesso non è impostata), aggiungi `--lingua it`.
+Se i messaggi escono in inglese (sui server la lingua di sistema spesso non è impostata), aggiungi `--lang it`.
 
 Lo script elenca che cosa installa e va avanti da solo, senza conferme. Alla fine il server parte da solo a ogni accensione, e trovi
 scritti **indirizzo** e **token**. Passa a [Usare il server](usare-server.md).
@@ -190,8 +190,8 @@ Incolla di nuovo lo stesso comando dell'installazione. Oppure, dalla cartella `P
 
 | Strada | Comando |
 |---|---|
-| A, Docker | `install/server-docker.sh --aggiorna` |
-| B, senza Docker | `sudo install/server-linux.sh --aggiorna` |
+| A, Docker | `install/server-docker.sh --update` |
+| B, senza Docker | `sudo install/server-linux.sh --update` |
 
 A mano: `git pull`, poi `docker compose up -d --build` dalla cartella `server`. Playlist, token e impostazioni restano. Una registrazione in corso si interrompe per qualche istante e riprende nello stesso file.
 
@@ -204,7 +204,7 @@ strada B non serve: i dati stanno altrove.
 | | Comando | I dati restano in |
 |---|---|---|
 | **Docker** | `docker compose --profile wltv down`, da `server` | `server/data` e `server/secrets` |
-| **Senza Docker** | `install/server-linux.sh --disinstalla` | `/var/lib/palinsestra` |
+| **Senza Docker** | `install/server-linux.sh --uninstall` | `/var/lib/palinsestra` |
 
 ---
 

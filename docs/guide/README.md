@@ -117,22 +117,23 @@ Sono **facoltativi**: ogni guida spiega anche i passi a mano. Si lanciano dalla 
 
 | Script | Per | Prima prova a vuoto |
 |---|---|---|
-| [`install/app.sh`](../../install/app.sh) | app su Linux e macOS | `install/app.sh --prova` |
-| [`install/app.ps1`](../../install/app.ps1) | app su Windows | `… -File install\app.ps1 -Prova` |
-| [`install/server-docker.sh`](../../install/server-docker.sh) | server con Docker | `install/server-docker.sh --prova` |
-| [`install/server-linux.sh`](../../install/server-linux.sh) | server senza Docker (LXC, macchina virtuale) | `install/server-linux.sh --prova` |
+| [`install/app.sh`](../../install/app.sh) | app su Linux e macOS | `install/app.sh --dry-run` |
+| [`install/app.ps1`](../../install/app.ps1) | app su Windows | `… -File install\app.ps1 -DryRun` |
+| [`install/server-docker.sh`](../../install/server-docker.sh) | server con Docker | `install/server-docker.sh --dry-run` |
+| [`install/server-linux.sh`](../../install/server-linux.sh) | server senza Docker (LXC, macchina virtuale) | `install/server-linux.sh --dry-run` |
 
 Parlano **italiano o inglese**: seguono la lingua del sistema, e in ogni altra lingua usano l'inglese. Per sceglierla aggiungi
-`--lingua it` o `--lingua en` (`-Lingua it` su Windows). Anche le opzioni hanno il nome inglese:
+`--lang it` o `--lang en` (`-Lang it` su Windows). I parametri hanno nomi inglesi, uguali per tutti:
 
-| Italiano | Inglese | Windows |
+| Parametro | Su Windows | Che cosa fa |
 |---|---|---|
-| `--aggiorna` | `--update` | `-Aggiorna`, `-Update` |
-| `--prova` | `--dry-run` | `-Prova`, `-DryRun` |
-| `--disinstalla` | `--uninstall` | `-Disinstalla`, `-Uninstall` |
-| `--si` | `--yes` | `-Si`, `-Yes` |
-| `--porta` (server con Docker) | `--port` | |
-| `--lingua` | `--lang` | `-Lingua`, `-Lang` |
+| `--update` | `-Update` | scarica la versione nuova e la installa |
+| `--dry-run` | `-DryRun` | mostra che cosa farebbe, senza fare nulla |
+| `--uninstall` | `-Uninstall` | disinstalla; i tuoi dati restano (non c'è per il server con Docker) |
+| `--yes` | `-Yes` | con la disinstallazione, non chiede conferma |
+| `--port 9000` | | cambia la porta (solo server con Docker) |
+| `--lang it` | `-Lang it` | sceglie la lingua dei messaggi |
+| `--help` | | elenca i parametri |
 
 Le loro promesse:
 
@@ -143,7 +144,7 @@ Le loro promesse:
 - **Non cancellano mai i tuoi dati**: playlist, preferiti e impostazioni restano anche se disinstalli.
 - **La prova a vuoto** elenca i comandi senza eseguirli.
 - **Sistemano da soli quello che manca** e proseguono, dove si può fare in modo sicuro.
-- **Aggiornano**: con `--aggiorna` (`-Aggiorna` su Windows) scaricano la versione nuova e la installano.
+- **Aggiornano**: con `--update` (`-Update` su Windows) scaricano la versione nuova e la installano.
 
 ---
 

@@ -17,29 +17,30 @@ Step-by-step guide, also without the script (in Italian): docs\guide\installare-
 Dalla cartella del repository / From the repository folder:
   powershell -ExecutionPolicy Bypass -File install\app.ps1
 
-.PARAMETER Aggiorna
+.PARAMETER Update
 Scarica la versione nuova di Palinsestra e la installa.
--Update: downloads the new version of Palinsestra and installs it.
-.PARAMETER Prova
+Downloads the new version of Palinsestra and installs it.
+.PARAMETER DryRun
 Mostra che cosa farebbe, senza fare nulla.
--DryRun: shows what it would do, without doing anything.
-.PARAMETER Si
-Con -Disinstalla, toglie l'app senza chiedere conferma. Altrove non serve.
--Yes: with -Uninstall, removes the app without asking for confirmation. Not needed elsewhere.
-.PARAMETER Disinstalla
+Shows what it would do, without doing anything.
+.PARAMETER Uninstall
 Toglie l'app. Playlist e preferenze restano.
--Uninstall: removes the app. Playlists and settings stay.
-.PARAMETER Lingua
+Removes the app. Playlists and settings stay.
+.PARAMETER Yes
+Con -Uninstall, toglie l'app senza chiedere conferma. Altrove non serve.
+With -Uninstall, removes the app without asking for confirmation. Not needed elsewhere.
+.PARAMETER Lang
 Lingua dei messaggi, it o en. Senza, segue quella di Windows.
--Lang: language of the messages, it or en. By default it follows Windows.
+Language of the messages, it or en. By default it follows Windows.
 #>
+# I nomi italiani sono quelli di prima: valgono ancora, per i comandi già salvati.
 [CmdletBinding()]
 param(
-    [Alias('DryRun')][switch]$Prova,
-    [Alias('Yes')][switch]$Si,
-    [Alias('Uninstall')][switch]$Disinstalla,
-    [Alias('Update')][switch]$Aggiorna,
-    [Alias('Lang')][ValidateSet('it', 'en')][string]$Lingua
+    [Alias('Prova')][switch]$DryRun,
+    [Alias('Si')][switch]$Yes,
+    [Alias('Disinstalla')][switch]$Uninstall,
+    [Alias('Aggiorna')][switch]$Update,
+    [Alias('Lingua')][ValidateSet('it', 'en')][string]$Lang
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,8 +59,8 @@ $Exe = Join-Path $Dest 'palinsestra.exe'
 $Shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Palinsestra.lnk'
 $Data = Join-Path $env:APPDATA 'Palinsestra'
 
-# Vince -Lingua, poi PALINSESTRA_LANG, poi la lingua di Windows; se non è l'italiano si usa l'inglese.
-if ($Lingua) { $env:PALINSESTRA_LANG = $Lingua } # vale anche per lo script che riparte dopo un aggiornamento
+# Vince -Lang, poi PALINSESTRA_LANG, poi la lingua di Windows; se non è l'italiano si usa l'inglese.
+if ($Lang) { $env:PALINSESTRA_LANG = $Lang } # vale anche per lo script che riparte dopo un aggiornamento
 $Wanted = if ($env:PALINSESTRA_LANG) { $env:PALINSESTRA_LANG } else { (Get-UICulture).Name }
 $Italian = $Wanted -match '^it\b'
 # Ogni messaggio si scrive nelle due lingue, prima italiano e poi inglese.
@@ -68,14 +69,14 @@ function Say($It, $En) { Write-Host "`n$(Select-Text $It $En)" -ForegroundColor 
 function Stop-Here($It, $En) { Write-Host "`nX $(Select-Text $It $En)" -ForegroundColor Red; exit 1 }
 function Write-Info($It, $En) { Write-Host "  $(Select-Text $It $En)" }
 function Write-Problem($It, $En) { Write-Host "  ! $(Select-Text $It $En)" -ForegroundColor Yellow }
-# Mostra il comando, poi lo esegue (con -Prova si ferma alla prima parte).
+# Mostra il comando, poi lo esegue (con -DryRun si ferma alla prima parte).
 function Invoke-Step($Text, [scriptblock]$Action) {
     Write-Host "  > $Text"
-    if (-not $Prova) { & $Action }
+    if (-not $DryRun) { & $Action }
 }
 function Invoke-Tool($File, [string[]]$Arguments) {
     Write-Host "  > $File $($Arguments -join ' ')"
-    if ($Prova) { return }
+    if ($DryRun) { return }
     & $File @Arguments
     if ($LASTEXITCODE -ne 0) { Stop-Here "Il comando qui sopra non è riuscito (codice $LASTEXITCODE)." `
         "The command above failed (code $LASTEXITCODE)." }
@@ -84,14 +85,14 @@ function Invoke-Tool($File, [string[]]$Arguments) {
 # Installa un programma con winget. Il codice d'uscita non dice molto (3010 =
 # "da riavviare"): chi chiama controlla il risultato.
 function Install-Package($Id, [string[]]$Extra = @()) {
-    if (-not $Prova -and -not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    if (-not $DryRun -and -not (Get-Command winget -ErrorAction SilentlyContinue)) {
         Stop-Here "winget non c'è: segui la guida (docs\guide\installare-app.md) per installare a mano $Id." `
             "winget is missing: follow the guide (docs\guide\installare-app.md, in Italian) to install $Id by hand."
     }
     $All = @('install', '-e', '--id', $Id, '--accept-package-agreements', '--accept-source-agreements') + $Extra
     Invoke-Step "winget $($All -join ' ')" { & winget @All | Out-Host }
     # Il PATH di questo terminale non si aggiorna da solo.
-    if (-not $Prova) {
+    if (-not $DryRun) {
         $env:Path = @($env:Path, [Environment]::GetEnvironmentVariable('Path', 'Machine'),
             [Environment]::GetEnvironmentVariable('Path', 'User')) -join ';'
     }
@@ -100,7 +101,7 @@ function Install-Package($Id, [string[]]$Extra = @()) {
 # Torna il codice d'uscita; $null se il permesso è negato.
 function Invoke-Elevated($File, [string]$Arguments) {
     Write-Host "  > ($(Select-Text 'amministratore' 'administrator')) $File $Arguments"
-    if ($Prova) { return 0 }
+    if ($DryRun) { return 0 }
     try {
         $Process = Start-Process -FilePath $File -ArgumentList $Arguments -Verb RunAs -Wait -PassThru -WorkingDirectory $env:SystemRoot
         return [int]$Process.ExitCode
@@ -113,7 +114,7 @@ function Install-Git {
     Write-Info 'Manca Git. Lo installo con winget: Windows ti chiederà il permesso.' `
         'Git is missing. Installing it with winget: Windows will ask for permission.'
     Install-Package 'Git.Git'
-    if (-not $Prova -and -not (Get-Command git -ErrorAction SilentlyContinue)) {
+    if (-not $DryRun -and -not (Get-Command git -ErrorAction SilentlyContinue)) {
         Stop-Here 'Git non risulta installato: qui sopra c''è il motivo. Se dice che è andato bene, riapri il terminale e rilancia.' `
             'Git does not appear to be installed: the reason is shown above. If it says it went well, reopen the terminal and run this again.'
     }
@@ -124,17 +125,17 @@ if ((Test-Path $Dest) -and -not (Test-Path $Exe)) {
     Stop-Here "$Dest esiste ma non sembra Palinsestra: non la tocco." `
         "$Dest exists but does not look like Palinsestra: leaving it alone."
 }
-if (-not $Prova -and (Get-Process -Name palinsestra -ErrorAction SilentlyContinue)) {
+if (-not $DryRun -and (Get-Process -Name palinsestra -ErrorAction SilentlyContinue)) {
     Stop-Here 'Palinsestra è aperta: chiudila e rilancia lo script.' `
         'Palinsestra is open: close it and run this script again.'
 }
 
 # --------------------------------------------------------- disinstallazione
-if ($Disinstalla) {
+if ($Uninstall) {
     Say "Tolgo l'app" "Removing the app"
     Write-Info "$Dest`n  $Shortcut`n  $Tools (gli strumenti per compilare)" "$Dest`n  $Shortcut`n  $Tools (the build tools)"
     # L'unica conferma di tutto lo script: qui si cancella.
-    if (-not ($Si -or $Prova) -and (Read-Host (Select-Text 'Procedo? [s/N]' 'Continue? [y/N]')) -notmatch '^(s|si|sì|y|yes)$') {
+    if (-not ($Yes -or $DryRun) -and (Read-Host (Select-Text 'Procedo? [s/N]' 'Continue? [y/N]')) -notmatch '^(s|si|sì|y|yes)$') {
         Write-Info 'Non ho cambiato nulla.' 'Nothing was changed.'
         exit 0
     }
@@ -152,7 +153,7 @@ if (-not (Test-Path (Join-Path $Root 'app\pubspec.yaml'))) {
 }
 
 # ----------------------------------------------------------- aggiornamento
-if ($Aggiorna) {
+if ($Update) {
     Say 'Scarico la versione nuova' 'Downloading the new version'
     Install-Git
     $Source = $Root
@@ -179,7 +180,7 @@ if ($Aggiorna) {
         Write-Info "La cartella dello ZIP resta dov'è. D'ora in poi usa $Source" `
             "The ZIP folder stays where it is. From now on use $Source"
     }
-    if ($Prova) { Say 'Era solo una prova: non ho cambiato nulla.' 'This was only a dry run: nothing was changed.'; exit 0 }
+    if ($DryRun) { Say 'Era solo una prova: non ho cambiato nulla.' 'This was only a dry run: nothing was changed.'; exit 0 }
     # Riparte lo script appena scaricato.
     $Again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Source 'install\app.ps1'))
     & (Get-Process -Id $PID).Path @Again
@@ -236,7 +237,7 @@ else {
         $Parts = "--add $($Workloads[1]) --includeRecommended --add " + ($Needed -join ' --add ')
         Install-Package 'Microsoft.VisualStudio.BuildTools' @('--override', "--passive --wait --norestart $Parts")
     }
-    if (-not $Prova) {
+    if (-not $DryRun) {
         $VsPath = Find-VsReady 'installationPath'
         if ($Code -in 1641, 3010) { Stop-Here 'Componenti installati, ma Windows va riavviato. Riavvia il PC e rilancia lo stesso comando.' `
             'Components installed, but Windows needs a restart. Restart the PC and run the same command again.' }
@@ -254,7 +255,7 @@ else {
     }
 }
 # Con un riavvio in sospeso Flutter scarta Visual Studio, dicendo solo che non lo trova.
-if (-not $Prova -and (Find-VsReady 'isRebootRequired') -in '1', 'true') {
+if (-not $DryRun -and (Find-VsReady 'isRebootRequired') -in '1', 'true') {
     Stop-Here 'Visual Studio aspetta un riavvio di Windows. Riavvia il PC e rilancia lo stesso comando.' `
         'Visual Studio is waiting for a Windows restart. Restart the PC and run the same command again.'
 }
@@ -272,7 +273,7 @@ else {
         'Turning it on (Windows will ask for permission); you can turn it off after the installation.'
     [void](Invoke-Elevated (Join-Path $env:SystemRoot 'System32\reg.exe') ('add "' + $DevKey.Replace('HKLM:', 'HKLM') +
             '" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1'))
-    if (-not $Prova -and -not (Test-DevMode)) {
+    if (-not $DryRun -and -not (Test-DevMode)) {
         Write-Info 'Non è attiva. Apro la pagina delle Impostazioni: attivala lì, io aspetto (5 minuti al massimo).' `
             'It is not on. Opening the Settings page: turn it on there, this script waits (5 minutes at most).'
         Start-Process 'ms-settings:developers'
@@ -347,7 +348,7 @@ else {
     }
     catch { Write-Problem "Go non scaricato ($($_.Exception.Message)): la VPN integrata non ci sarà, tutto il resto sì." `
         "Go not downloaded ($($_.Exception.Message)): the built-in VPN will be missing, everything else will work." }
-    finally { if (-not $Prova -and (Test-Path $Temp)) { Remove-Item -Recurse -Force $Temp } }
+    finally { if (-not $DryRun -and (Test-Path $Temp)) { Remove-Item -Recurse -Force $Temp } }
 }
 
 # ------------------------------------------------------------- compilazione
@@ -373,7 +374,7 @@ Invoke-Step (Select-Text "Copio l'app e il componente WorldLiveTV" "Copying the 
     New-Item -ItemType Directory -Force $Sidecar | Out-Null
     Copy-Item -Recurse (Join-Path $Root 'sidecar\wltv_resolver\wltv_resolver') $Sidecar
 }
-if ($Prova -or (Test-Path $Go)) {
+if ($DryRun -or (Test-Path $Go)) {
     $VpnExe = Join-Path $New 'palinsestra-vpn.exe'
     Invoke-Step (Select-Text "Compilo il componente della VPN: $VpnExe" "Building the VPN component: $VpnExe") {
         # Go racconta su stderr che cosa scarica: non sono errori per lo script.
@@ -424,7 +425,7 @@ if (-not $Python -and (Get-Command winget -ErrorAction SilentlyContinue)) {
     $Fresh = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\python.exe'
     $Python = if (Test-Path $Fresh) { $Fresh } else { Find-Python }
 }
-if ($Python -or $Prova) {
+if ($Python -or $DryRun) {
     $Venv = Join-Path $Dest 'sidecar\python'
     Invoke-Step (Select-Text "Preparo Python per WorldLiveTV in $Venv" "Preparing Python for WorldLiveTV in $Venv") {
         # I messaggi di pip su stderr non sono errori per lo script.
@@ -454,10 +455,10 @@ Get-ChildItem $Tools -Directory -ErrorAction SilentlyContinue |
         $Old = $_.FullName
         Invoke-Step (Select-Text "Rimuovo $Old" "Removing $Old") { Remove-Item -Recurse -Force $Old -ErrorAction SilentlyContinue }
     }
-if ($Prova) { Say 'Era solo una prova: non ho cambiato nulla.' 'This was only a dry run: nothing was changed.'; exit 0 }
+if ($DryRun) { Say 'Era solo una prova: non ho cambiato nulla.' 'This was only a dry run: nothing was changed.'; exit 0 }
 
 Say 'Palinsestra è installata: la trovi nel menu Start.' `
     'Palinsestra is installed: you will find it in the Start menu.'
-Write-Info 'Per aggiornarla: powershell -ExecutionPolicy Bypass -File install\app.ps1 -Aggiorna' `
+Write-Info 'Per aggiornarla: powershell -ExecutionPolicy Bypass -File install\app.ps1 -Update' `
     'To update it: powershell -ExecutionPolicy Bypass -File install\app.ps1 -Update'
 Write-Info 'Primi passi: docs\guide\primi-passi.md' 'Getting started: docs\guide\primi-passi.md (in Italian)'

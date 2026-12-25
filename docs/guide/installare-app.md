@@ -29,7 +29,7 @@ Windows 10 o 11 a 64 bit.
 1. Apri **PowerShell** (non serve come amministratore) e incolla:
 
    ```powershell
-   if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; $env:Path += ";$env:ProgramFiles\Git\cmd" }; if (-not (Test-Path "$HOME\Palinsestra")) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$HOME\Palinsestra" }; powershell -ExecutionPolicy Bypass -File "$HOME\Palinsestra\install\app.ps1" -Aggiorna
+   if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; $env:Path += ";$env:ProgramFiles\Git\cmd" }; if (-not (Test-Path "$HOME\Palinsestra")) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$HOME\Palinsestra" }; powershell -ExecutionPolicy Bypass -File "$HOME\Palinsestra\install\app.ps1" -Update
    ```
 
    Se hai già la cartella: `powershell -ExecutionPolicy Bypass -File install\app.ps1`
@@ -95,7 +95,7 @@ macOS 12 o successivo, processore Apple o Intel.
    { command -v gh >/dev/null || brew install gh; } &&
    { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
    { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-   ~/Palinsestra/install/app.sh --aggiorna
+   ~/Palinsestra/install/app.sh --update
    ```
 
    Se hai già la cartella, da lì basta `install/app.sh`.
@@ -151,7 +151,7 @@ Su Debian e Ubuntu, col tuo utente:
 { command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-~/Palinsestra/install/app.sh --aggiorna
+~/Palinsestra/install/app.sh --update
 ```
 
 Su altri sistemi cambia solo la prima riga:
@@ -259,8 +259,8 @@ Chiudi Palinsestra e **incolla di nuovo lo stesso comando** dell'installazione. 
 
 | Sistema | Comando |
 |---|---|
-| macOS, Linux | `install/app.sh --aggiorna` |
-| Windows | `powershell -ExecutionPolicy Bypass -File install\app.ps1 -Aggiorna` |
+| macOS, Linux | `install/app.sh --update` |
+| Windows | `powershell -ExecutionPolicy Bypass -File install\app.ps1 -Update` |
 
 Gli strumenti già scaricati si riusano; playlist, preferiti e impostazioni restano. A mano: `git pull`, poi di nuovo i
 comandi di compilazione.
@@ -272,8 +272,8 @@ cartella Inizio, e apre il browser per farti entrare in GitHub. Da lì in poi us
 
 | Sistema | Comando |
 |---|---|
-| Windows | `powershell -ExecutionPolicy Bypass -File install\app.ps1 -Disinstalla` |
-| macOS, Linux | `install/app.sh --disinstalla` |
+| Windows | `powershell -ExecutionPolicy Bypass -File install\app.ps1 -Uninstall` |
+| macOS, Linux | `install/app.sh --uninstall` |
 
 **I tuoi dati restano**, così puoi reinstallare senza ricominciare. Se vuoi eliminare anche quelli, cancella tu la
 [cartella dei dati](usare-app.md#-dove-stanno-i-miei-dati).

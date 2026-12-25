@@ -7,13 +7,16 @@
 
 YES=0 DRY=0
 
-# choose_lang OPZIONI...: imposta UI_LANG (it, en). Vince --lingua, poi PALINSESTRA_LANG,
+# I parametri hanno nomi inglesi. Gli script accettano ancora quelli italiani di prima, per i
+# comandi già salvati.
+
+# choose_lang OPZIONI...: imposta UI_LANG (it, en). Vince --lang, poi PALINSESTRA_LANG,
 # poi la lingua del sistema; se non è l'italiano si usa l'inglese.
 choose_lang() {
   local wanted="${PALINSESTRA_LANG:-}"
   while [ $# -gt 0 ]; do
     case "$1" in
-      --lingua | --lang)
+      --lang | --lingua)
         case "${2:-}" in
           it | en) wanted="$2" ;;
           *) echo "$1: it / en" >&2; exit 64 ;;
@@ -40,14 +43,14 @@ say() { printf '\n\033[1m%s\033[0m\n' "$(txt "$@")"; }
 die() { printf '\n✗ %s\n' "$(txt "$@")" >&2; exit 1; }
 # shellcheck disable=SC2317
 unknown_option() {
-  printf '%s\n' "$(txt "Opzione sconosciuta: $1 (vedi --aiuto)" "Unknown option: $1 (see --help)")" >&2
+  printf '%s\n' "$(txt "Opzione sconosciuta: $1 (vedi --help)" "Unknown option: $1 (see --help)")" >&2
   exit 64
 }
 run() { printf '  $ %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
 # Solo per la disinstallazione: il resto va avanti da solo.
 ask() {
   [ "$YES" = 0 ] && [ "$DRY" = 0 ] || return 0
-  [ -t 0 ] || die "Serve una conferma: rilancia da un terminale, oppure con --si." \
+  [ -t 0 ] || die "Serve una conferma: rilancia da un terminale, oppure con --yes." \
     "Confirmation needed: run it again from a terminal, or with --yes."
   printf '%s %s ' "$(txt "$@")" "$(txt '[s/N]' '[y/N]')"
   local answer; read -r answer

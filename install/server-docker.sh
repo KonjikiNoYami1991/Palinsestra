@@ -5,10 +5,10 @@
 # Prepara e avvia Palinsestra Server con Docker (NAS, VM, mini PC).
 # Guida passo per passo, anche senza script: docs/guide/installare-server.md
 #
-# Opzioni: install/server-docker.sh --aiuto
+# Opzioni: install/server-docker.sh --help
 #
 # I dati stanno in server/data: lo script non li tocca mai. Nel file server/.env
-# aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con --porta.
+# aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con --port.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,14 +22,14 @@ Prepara e avvia Palinsestra Server con Docker (NAS, VM, mini PC).
 Guida passo per passo, anche senza script: docs/guide/installare-server.md
 
   install/server-docker.sh                 installa
-  install/server-docker.sh --aggiorna      scarica la versione nuova e la avvia
+  install/server-docker.sh --update        scarica la versione nuova e la avvia
   install/server-docker.sh --worldlivetv   aggiunge i canali WorldLiveTV
-  install/server-docker.sh --porta 9000    usa un'altra porta (predefinita: 8750)
-  install/server-docker.sh --prova         mostra che cosa farebbe, senza fare nulla
-  install/server-docker.sh --lingua en     messaggi in inglese (it = italiano); senza, segue il sistema
+  install/server-docker.sh --port 9000     usa un'altra porta (predefinita: 8750)
+  install/server-docker.sh --dry-run       mostra che cosa farebbe, senza fare nulla
+  install/server-docker.sh --lang en       messaggi in inglese (it = italiano); senza, segue il sistema
 
 I dati stanno in server/data: lo script non li tocca mai. Nel file server/.env
-aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con --porta.
+aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con --port.
 EOF
   else cat <<'EOF'
 Prepares and starts Palinsestra Server with Docker (NAS, VM, mini PC).
@@ -52,20 +52,20 @@ WLTV=0 UPDATE=0 PORT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --worldlivetv) WLTV=1 ;;
-    --aggiorna | --update) UPDATE=1 ;;
-    --porta | --port) PORT="${2:-manca}"; shift || true ;;
-    --prova | --dry-run) DRY=1 ;;
-    --lingua | --lang) shift ;; # già letta da comune.sh
-    -h | --aiuto | --help) usage; exit 0 ;;
+    --update | --aggiorna) UPDATE=1 ;;
+    --port | --porta) PORT="${2:-manca}"; shift || true ;;
+    --dry-run | --prova) DRY=1 ;;
+    --lang | --lingua) shift ;; # già letta da comune.sh
+    -h | --help | --aiuto) usage; exit 0 ;;
     *) unknown_option "$1" ;;
   esac
   shift || true
 done
 
 if [ -n "$PORT" ]; then
-  case "$PORT" in *[!0-9]*) die "--porta: serve un numero tra 1 e 65535" \
+  case "$PORT" in *[!0-9]*) die "--port: serve un numero tra 1 e 65535" \
     "--port: a number between 1 and 65535 is needed" ;; esac
-  { [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || die "--porta: serve un numero tra 1 e 65535" \
+  { [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || die "--port: serve un numero tra 1 e 65535" \
     "--port: a number between 1 and 65535 is needed"
 fi
 
@@ -93,8 +93,8 @@ if [ "$UPDATE" = 1 ]; then
   # Riparte lo script appena scaricato, con le stesse opzioni.
   set --
   [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
-  [ -z "$PORT" ] || set -- "$@" --porta "$PORT"
-  [ "$DRY" = 0 ] || set -- "$@" --prova
+  [ -z "$PORT" ] || set -- "$@" --port "$PORT"
+  [ "$DRY" = 0 ] || set -- "$@" --dry-run
   exec bash "$ROOT/install/server-docker.sh" "$@"
 fi
 

@@ -119,7 +119,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   dal build hook di `sqlite3` (`source: source` nei `pubspec.yaml`; serve un compilatore C), mimalloc e libmpv
   per Windows/macOS/iOS/Android con sha256 in `deps.tsv`. `tools/deps.sh verify|fetch|install <piattaforma>`.
 - **Versioni non obsolete** (richiesta utente): `tools/versions.py` dice se Flutter, Dart e Go degli script sono gli ultimi
-  stabili; `tools/versions.py aggiorna` li cambia ovunque. Poi `pub upgrade` nei pacchetti e tutti i controlli.
+  stabili; `tools/versions.py update` li cambia ovunque. Poi `pub upgrade` nei pacchetti e tutti i controlli.
 - Flutter: `tools/bootstrap.sh --flutter` (3.50.4 in `/opt/flutter`); verifica dell'app con `tools/check.sh app`.
   Build Linux: `libgtk-3-dev libmpv-dev libsecret-1-dev`; mimalloc arriva da `third_party/` (qui GitHub ne blocca il download).
 
