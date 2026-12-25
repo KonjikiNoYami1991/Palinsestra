@@ -43,8 +43,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ `packages/stream_core`: inoltro degli stream, registratore e regole, condivisi tra server e app.
 - ✅ App: registrazioni sul computer (con regole), pausa della diretta, ricerca nella guida, backup e ripristino, controllo
   WorldLiveTV. Usata a mano su Linux con flussi di prova, mai con canali veri.
-- ⚠️ `app/android` e `app/ios`: progetti scritti ma **mai compilati** (in cloud la rete blocca `dl.google.com`). Windows e
-  macOS mai compilati su macchine vere; `install/app.ps1` mai eseguito.
+- ⚠️ `app/android` e `app/ios`: progetti scritti ma **mai compilati** (in cloud la rete blocca `dl.google.com`). macOS
+  27.3: compilata con `install/app.sh`, parte, canali veri ok (non ancora VPN, DRM, registrazioni). Windows mai compilato su
+  una macchina vera; `install/app.ps1` mai eseguito.
 - ✅ Canali DRM: provati con un flusso cifrato ClearKey, app su Linux + Chrome. Mai provati: Widevine e PlayReady veri,
   WebView2 su Windows, WebView su Android. Vedi `docs/ARCHITECTURE.md`, «Canali protetti (DRM)».
 - ✅ VPN dell'app, OpenVPN e WireGuard (`vpn/`, Go, spazio utente), a richiesta e solo per playlist, gruppi o canali scelti:

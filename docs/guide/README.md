@@ -68,8 +68,9 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | | Stato |
 |---|---|
 | App su Linux (Ubuntu 24.04, PC a 64 bit) | ✅ compilata, installata e usata |
-| App su Windows e macOS | ⚠️ la versione attuale non è ancora stata provata |
-| Registrazioni, pausa della diretta e ricerca nella guida dell'app | ✅ usate su Linux con flussi di prova; ⚠️ mai con canali veri |
+| App su macOS 27.3 | ✅ compilata, avviata e usata con canali veri; ⚠️ da provare registrazioni, VPN, canali protetti |
+| App su Windows | ⚠️ da provare |
+| Registrazioni, pausa della diretta e ricerca nella guida dell'app | ✅ usate su Linux con flussi di prova; ⚠️ mai con canali veri, né su Mac o Windows |
 | Finestre staccate e apertura dei file `.m3u` | ✅ usate su Linux |
 | VPN dell'app (OpenVPN e WireGuard) | ✅ usata su Linux con server di prova; ⚠️ mai con un servizio VPN vero, né su Windows o Mac |
 | Gesti col dito, preferiti in comune, proxy | ⚠️ solo test automatici |
@@ -82,9 +83,10 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 
 ## ⬇️ Scaricare Palinsestra
 
-Serve una copia del repository. Per ora è **privato**: devi avere un account GitHub con il permesso di vederlo.
+**Di solito non serve:** ci pensa il comando unico di [app](installare-app.md) e [server](installare-server.md). Qui ci sono i
+modi per farlo a parte. Il repository per ora è **privato**: devi avere un account GitHub con il permesso di vederlo.
 
-**Con Git (consigliato, così gli aggiornamenti sono un comando solo).** Su Windows e macOS il primo download può
+**Con Git.** Su Windows e macOS il primo download può
 aprire il browser per farti accedere a GitHub:
 
 ```sh
@@ -126,7 +128,7 @@ Le loro promesse:
 - **Non cancellano mai i tuoi dati**: playlist, preferiti e impostazioni restano anche se disinstalli.
 - **La prova a vuoto** elenca i comandi senza eseguirli.
 - **Sistemano da soli quello che manca** e proseguono, dove si può fare in modo sicuro.
-- **Aggiornano**: quelli dell'app con `--aggiorna` (`-Aggiorna` su Windows), quelli del server dopo `git pull`.
+- **Aggiornano**: con `--aggiorna` (`-Aggiorna` su Windows) scaricano la versione nuova e la installano.
 
 ---
 

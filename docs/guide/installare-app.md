@@ -10,7 +10,9 @@ Non c'è ancora un programma già pronto: l'app si **compila sul tuo computer**.
 servono pazienza e spazio: gli strumenti occupano alcuni GB (di più su Windows e macOS) e la prima volta è la più
 lunga. Dopo puoi [recuperare lo spazio](#recuperare-spazio).
 
-**Prima di tutto** [scarica Palinsestra](README.md#️-scaricare-palinsestra) e apri un terminale nella sua cartella.
+Per ogni sistema c'è **un solo comando** che scarica, installa e in seguito **aggiorna**. Crea la cartella `Palinsestra` nella
+tua cartella Inizio. Il progetto è privato: la prima volta si apre il browser per entrare in GitHub. Se hai già una copia
+[scaricata in altro modo](README.md#️-scaricare-palinsestra), puoi lanciare lo script direttamente da lì.
 
 ---
 
@@ -22,13 +24,15 @@ Windows 10 o 11 a 64 bit.
 > La versione attuale non è ancora stata provata su Windows, script compreso. Se qualcosa si ferma, il messaggio
 > d'errore è prezioso: conservalo.
 
-### Con lo script
+### Con un comando
 
-1. Dalla cartella `Palinsestra`:
+1. Apri **PowerShell** (non serve come amministratore) e incolla:
 
    ```powershell
-   powershell -ExecutionPolicy Bypass -File install\app.ps1
+   if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; $env:Path += ";$env:ProgramFiles\Git\cmd" }; if (-not (Test-Path "$HOME\Palinsestra")) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$HOME\Palinsestra" }; powershell -ExecutionPolicy Bypass -File "$HOME\Palinsestra\install\app.ps1" -Aggiorna
    ```
+
+   Se hai già la cartella: `powershell -ExecutionPolicy Bypass -File install\app.ps1`
 
 2. Quello che manca lo installa lo script, chiedendo conferma prima di ogni passo: Git, gli strumenti C++ di Microsoft
    (diversi GB), la **Modalità sviluppatore** e Flutter. Quando serve, Windows ti chiede il **permesso di
@@ -72,19 +76,27 @@ Windows 10 o 11 a 64 bit.
 
 macOS 12 o successivo, processore Apple o Intel.
 
-> [!WARNING]
-> La versione attuale non è ancora stata provata su un Mac, script compreso. Un limite prevedibile: senza la firma
-> di uno sviluppatore Apple il **portachiavi** potrebbe non essere disponibile. In quel caso l'app ti avvisa e ricorda
-> le credenziali solo fino alla chiusura.
+> [!NOTE]
+> Su macOS 27.3 l'app si compila con lo script, parte e mostra canali veri. Mancano ancora le prove di aggiornamento,
+> registrazioni, VPN e canali protetti. Senza la firma di uno sviluppatore Apple il **portachiavi** potrebbe non essere
+> disponibile: in quel caso l'app ti avvisa e ricorda le credenziali solo fino alla chiusura.
 
-### Con lo script
+### Con un comando
 
 1. Installa **Xcode** dall'App Store: è gratuito ma molto grande, ed è l'unica cosa che lo script non può fare da solo.
-2. Dalla cartella `Palinsestra`:
+   Aprilo una volta e accetta la licenza.
+2. Apri il **Terminale** e incolla:
 
    ```sh
-   install/app.sh
+   export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
+   { command -v brew >/dev/null || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; } &&
+   { command -v gh >/dev/null || brew install gh; } &&
+   { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+   { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+   ~/Palinsestra/install/app.sh --aggiorna
    ```
+
+   Se hai già la cartella, da lì basta `install/app.sh`.
 
 3. Se manca altro, lo script lo sistema e prosegue: licenza e componenti di Xcode, [Homebrew](https://brew.sh/it/),
    CocoaPods, Flutter. Chiede conferma prima di ogni passo e, quando serve, la password del Mac: mentre la scrivi non si
@@ -129,13 +141,25 @@ macOS 12 o successivo, processore Apple o Intel.
 Provato su Ubuntu 24.04. Lo script riconosce anche Debian e derivate, Fedora e Arch, dove però non è ancora stato
 provato.
 
-### Con lo script
+### Con un comando
 
-Dalla cartella `Palinsestra`, **senza** `sudo`:
+Su Debian e Ubuntu, col tuo utente:
 
 ```sh
-install/app.sh
+{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
+{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+~/Palinsestra/install/app.sh --aggiorna
 ```
+
+Su altri sistemi cambia solo la prima riga:
+
+| Sistema | Prima riga |
+|---|---|
+| Fedora | `{ command -v gh >/dev/null \|\| sudo dnf install -y git gh; } &&` |
+| Arch | `{ command -v gh >/dev/null \|\| sudo pacman -S --needed git github-cli; } &&` |
+
+Se hai già la cartella, da lì basta `install/app.sh`, **senza** `sudo`.
 
 Se mancano dei pacchetti, lo script ti mostra il comando esatto e chiede il permesso prima di usare `sudo`. Alla
 fine trovi **Palinsestra** nel menù delle applicazioni.
@@ -197,7 +221,12 @@ Sposta il file accanto al programma dell'app: nella cartella `Release` su Window
 ## 📱 Android, Android TV e iPhone (sperimentale)
 
 > [!WARNING]
-> I progetti sono pronti, ma **nessuno li ha ancora compilati**: aspettati qualche intoppo. Non ci sono script.
+> I progetti sono pronti, ma **nessuno li ha ancora compilati**: aspettati qualche intoppo.
+>
+> **Perché non c'è un comando?** Per **Android** si potrà fare, dopo una prima compilazione riuscita: dal computer si crea il
+> file e lo si copia sul dispositivo. Un comando da lanciare sul telefono no: lì l'app non si può compilare. Per **iPhone e
+> iPad** nemmeno dopo: Apple vuole che l'app sia firmata da Xcode col tuo Apple ID, e con un account gratuito
+> [la firma scade](https://developer.apple.com/forums/thread/761325) e l'app va reinstallata.
 
 **Android, Android TV e Fire TV** (la stessa app per tutti):
 
@@ -224,7 +253,7 @@ WorldLiveTV passano solo dal [server](worldlivetv.md#con-il-server).
 
 ## 🔄 Aggiornare
 
-Chiudi Palinsestra, poi dalla sua cartella:
+Chiudi Palinsestra e **incolla di nuovo lo stesso comando** dell'installazione. Oppure, dalla sua cartella:
 
 | Sistema | Comando |
 |---|---|

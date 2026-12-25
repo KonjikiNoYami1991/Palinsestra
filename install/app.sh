@@ -134,7 +134,9 @@ if [ "$UPDATE" = 1 ]; then
     fi
   fi
   if [ -e "$src/.git" ]; then
-    run git -C "$src" pull --ff-only ||
+    # shellcheck source=install/aggiorna.sh
+    . "$ROOT/install/aggiorna.sh"
+    pull_source "$src" ||
       die "Aggiornamento non riuscito: qui sopra c'è il motivo. Se hai modificato dei file, mettili da parte e riprova."
   else
     echo "  Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:"

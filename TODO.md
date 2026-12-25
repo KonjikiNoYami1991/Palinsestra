@@ -6,7 +6,8 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 ## Prove che può fare solo l'utente (dicembre 2026)
 - [ ] Windows vero: `install/app.ps1` (mai eseguito, nemmeno a vuoto) e app compilata
 - [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
-- [ ] Mac vero, Android/Android TV, iPhone: mai compilati
+- [x] Mac vero (macOS 27.3): `install/app.sh` compila, l'app parte, canali veri di una lista gratuita e flusso diretto 4K
+- [ ] Mac: `--aggiorna`, registrazioni, VPN, canali DRM · Android/Android TV, iPhone: mai compilati
 - [ ] Un canale protetto vero (Widevine o PlayReady) su Windows
 - [ ] VPN: un file `.ovpn` vero, su Windows (importa, **Prova**, un gruppo dalla VPN, un canale fuori, lo scollegamento da sola)
 - [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
@@ -72,7 +73,9 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Guide per chi usa app, server e WorldLiveTV, con schermate vere e canali inventati (`docs/guide/`)
 - [x] Script facoltativi (`install/`): app su Linux provata da zero, con aggiornamento e rimozione (Ubuntu 24.04);
       server con systemd idem; server con Docker provato con l'immagine già pronta
-- [ ] Provare: `install/app.ps1` su Windows, `install/app.sh` su macOS, Fedora e Arch, costruzione completa
+- [x] Un comando solo per scaricare, installare e aggiornare (README e guide), con accesso a GitHub da browser
+- [ ] Android: script per compilare l'APK, dopo una prima compilazione riuscita
+- [ ] Provare: `install/app.ps1` su Windows, `install/app.sh` su Fedora e Arch, costruzione completa
       dell'immagine Docker, LXC vero, ARM
 - [x] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV
       Risolto togliendo la sandbox (l'app si distribuisce fuori dall'App Store); resta la prova su un Mac vero

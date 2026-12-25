@@ -27,23 +27,87 @@ registrazioni e un server facoltativo per l'homelab.
 </div>
 
 > ⚠️ **Stato (dicembre 2026):** in sviluppo. L'app per computer è completa per le prime prove: su Linux è stata compilata e
-> usata con flussi di prova, su Windows e macOS **non è mai stata avviata**, e nessuna versione ha ancora visto canali veri.
+> usata con flussi di prova, su macOS **parte e mostra canali veri**, su Windows **non è mai stata avviata**.
 > Android e iOS hanno il progetto, mai compilato. Il dettaglio è in [Che cosa è stato provato](#-che-cosa-è-stato-provato).
 
 ## 🚀 Per iniziare
 
-Non c'è un programma già pronto da scaricare: app e server **si compilano sul tuo computer**. Ci pensa uno script, che
-controlla che cosa manca. Dalla cartella del progetto:
+**Un solo comando** da copiare e incollare nel terminale: scarica Palinsestra, installa quello che manca e la compila sul tuo
+computer. **Lo stesso comando la aggiorna**; i tuoi dati restano.
 
-| Che cosa | Comando | Guida |
-|---|---|---|
-| App su Windows 10/11 | `powershell -ExecutionPolicy Bypass -File install\app.ps1` | [Windows](docs/guide/installare-app.md#-windows) |
-| App su Linux | `install/app.sh` | [Linux](docs/guide/installare-app.md#-linux) |
-| App su macOS | `install/app.sh` | [macOS](docs/guide/installare-app.md#-macos) |
-| Server con Docker | `install/server-docker.sh` | [Docker](docs/guide/installare-server.md#-strada-a-docker) |
-| Server senza Docker (anche LXC) | `install/server-linux.sh` | [Linux con systemd](docs/guide/installare-server.md#-strada-b-senza-docker) |
+<details>
+<summary><b>🍎 App su macOS</b></summary>
 
-Gli script `.sh` accettano `--prova`: mostrano che cosa farebbero, senza fare nulla. Poi si passa ai
+Prima installa **Xcode** dall'App Store e aprilo una volta. Poi, nel Terminale:
+
+```sh
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
+{ command -v brew >/dev/null || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; } &&
+{ command -v gh >/dev/null || brew install gh; } &&
+{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+~/Palinsestra/install/app.sh --aggiorna
+```
+
+</details>
+
+<details>
+<summary><b>🪟 App su Windows 10/11</b></summary>
+
+In **PowerShell** (non serve aprirlo come amministratore):
+
+```powershell
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; $env:Path += ";$env:ProgramFiles\Git\cmd" }; if (-not (Test-Path "$HOME\Palinsestra")) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$HOME\Palinsestra" }; powershell -ExecutionPolicy Bypass -File "$HOME\Palinsestra\install\app.ps1" -Aggiorna
+```
+
+</details>
+
+<details>
+<summary><b>🐧 App su Linux</b></summary>
+
+```sh
+{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
+{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+~/Palinsestra/install/app.sh --aggiorna
+```
+
+Per Debian e Ubuntu; per Fedora e Arch cambia la prima riga: vedi la [guida](docs/guide/installare-app.md#-linux).
+
+</details>
+
+<details>
+<summary><b>🐳 Server con Docker</b></summary>
+
+Docker dev'essere già installato.
+
+```sh
+{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
+{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+~/Palinsestra/install/server-docker.sh --aggiorna
+```
+
+</details>
+
+<details>
+<summary><b>🗄️ Server senza Docker (Debian o Ubuntu, anche LXC)</b></summary>
+
+```sh
+{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
+{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+$(command -v sudo) ~/Palinsestra/install/server-linux.sh --aggiorna
+```
+
+</details>
+
+Il progetto è privato: **la prima volta si apre il browser per entrare in GitHub**, con un account che può vederlo.
+L'accesso lo conserva il programma di GitHub (su Windows, Git); nei comandi non ci sono password né token.
+
+Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs/guide/installare-app.md),
+[server](docs/guide/installare-server.md). Android e iPhone non hanno ancora un comando:
+[ecco perché](docs/guide/installare-app.md#-android-android-tv-e-iphone-sperimentale). Dopo si passa ai
 [primi passi](docs/guide/primi-passi.md).
 
 ## ✅ Che cosa fa
@@ -121,7 +185,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 | Playlist, guida, libreria, archivi | Test automatici | Playlist e guide vere |
 | App su Linux | Compilata, installata e usata con flussi di prova | Canali veri; Fedora e Arch |
 | App su Windows | Solo parti del codice, da Linux | Tutto: script `install\app.ps1`, compilazione e uso |
-| App su macOS | Niente | Tutto: script, compilazione e uso |
+| App su macOS | Su macOS 27.3: compilata con lo script, avviata, canali veri di una lista gratuita e un flusso diretto in 4K | Aggiornamento, registrazioni, VPN, canali DRM |
 | Server | Test automatici; installazione su Ubuntu 24.04 | Costruzione completa dell'immagine Docker, LXC, ARM |
 | VPN | Su Linux con server di prova | Un servizio VPN vero, Windows e macOS |
 | Canali DRM | ClearKey su Linux con Chrome | Widevine e PlayReady con una licenza vera, Windows |
@@ -133,7 +197,8 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 | Piattaforma | Stato |
 |---|---|
 | Linux | Funziona con flussi di prova |
-| Windows · macOS | Pronta da compilare, mai provata su un computer vero |
+| macOS | Funziona con canali veri (provata su macOS 27.3) |
+| Windows | Pronta da compilare, mai provata su un computer vero |
 | Android · Android TV · Google TV | Progetto scritto (gesti e picture-in-picture compresi), mai compilato; senza VPN e senza cambio automatico 50/60 Hz |
 | Fire TV Stick (Fire OS) | Come Android (stessa app) |
 | Fire TV con Vega OS | Da valutare (non esegue app Android) |

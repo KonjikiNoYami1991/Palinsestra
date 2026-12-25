@@ -27,23 +27,86 @@ recordings and an optional homelab server.
 </div>
 
 > ⚠️ **Status (December 2026):** in development. The desktop app is complete enough for first trials: on Linux it has been
-> built and used with test streams, on Windows and macOS it has **never been started**, and no version has met real channels
-> yet. Android and iOS have a project that was never built. Details in [What has been tried](#-what-has-been-tried).
+> built and used with test streams, on macOS it **starts and plays real channels**, on Windows it has **never been started**.
+> Android and iOS have a project that was never built. Details in [What has been tried](#-what-has-been-tried).
 
 ## 🚀 Getting started
 
-There is no ready-made program to download: app and server are **built on your own computer**. A script takes care of it and
-checks what is missing. From the project folder (the guides are in Italian):
+**A single command** to copy and paste into the terminal: it downloads Palinsestra, installs what is missing and builds it on
+your own computer. **The same command updates it**; your data stays. Script messages and guides are in Italian.
 
-| What | Command | Guide |
-|---|---|---|
-| App on Windows 10/11 | `powershell -ExecutionPolicy Bypass -File install\app.ps1` | [Windows](docs/guide/installare-app.md#-windows) |
-| App on Linux | `install/app.sh` | [Linux](docs/guide/installare-app.md#-linux) |
-| App on macOS | `install/app.sh` | [macOS](docs/guide/installare-app.md#-macos) |
-| Server with Docker | `install/server-docker.sh` | [Docker](docs/guide/installare-server.md#-strada-a-docker) |
-| Server without Docker (LXC too) | `install/server-linux.sh` | [Linux with systemd](docs/guide/installare-server.md#-strada-b-senza-docker) |
+<details>
+<summary><b>🍎 App on macOS</b></summary>
 
-The `.sh` scripts accept `--prova` (dry run): they show what they would do without doing it. Then move on to the
+First install **Xcode** from the App Store and open it once. Then, in Terminal:
+
+```sh
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
+{ command -v brew >/dev/null || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; } &&
+{ command -v gh >/dev/null || brew install gh; } &&
+{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+~/Palinsestra/install/app.sh --aggiorna
+```
+
+</details>
+
+<details>
+<summary><b>🪟 App on Windows 10/11</b></summary>
+
+In **PowerShell** (no need to run it as administrator):
+
+```powershell
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; $env:Path += ";$env:ProgramFiles\Git\cmd" }; if (-not (Test-Path "$HOME\Palinsestra")) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$HOME\Palinsestra" }; powershell -ExecutionPolicy Bypass -File "$HOME\Palinsestra\install\app.ps1" -Aggiorna
+```
+
+</details>
+
+<details>
+<summary><b>🐧 App on Linux</b></summary>
+
+```sh
+{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
+{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+~/Palinsestra/install/app.sh --aggiorna
+```
+
+For Debian and Ubuntu; on Fedora and Arch the first line changes: see the [guide](docs/guide/installare-app.md#-linux).
+
+</details>
+
+<details>
+<summary><b>🐳 Server with Docker</b></summary>
+
+Docker must already be installed.
+
+```sh
+{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
+{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+~/Palinsestra/install/server-docker.sh --aggiorna
+```
+
+</details>
+
+<details>
+<summary><b>🗄️ Server without Docker (Debian or Ubuntu, LXC too)</b></summary>
+
+```sh
+{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
+{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+$(command -v sudo) ~/Palinsestra/install/server-linux.sh --aggiorna
+```
+
+</details>
+
+The project is private: **the first time, the browser opens to sign in to GitHub**, with an account that can see it. The
+sign-in is kept by GitHub's own program (on Windows, by Git); the commands contain no passwords or tokens.
+
+Prefer to look first, or do it by hand? The guides explain every step: [app](docs/guide/installare-app.md),
+[server](docs/guide/installare-server.md). Android and iPhone have no command yet. Then move on to the
 [first steps](docs/guide/primi-passi.md).
 
 ## ✅ What it does
@@ -124,7 +187,7 @@ Python; see the [guide](docs/guide/worldlivetv.md).
 | Playlists, guide, library, storage | Automated tests | Real playlists and guides |
 | App on Linux | Built, installed and used with test streams | Real channels; Fedora and Arch |
 | App on Windows | Only parts of the code, from Linux | Everything: `install\app.ps1` script, build and use |
-| App on macOS | Nothing | Everything: script, build and use |
+| App on macOS | On macOS 27.3: built with the script, started, real channels from a free list and a direct 4K stream | Updating, recordings, VPN, DRM channels |
 | Server | Automated tests; installation on Ubuntu 24.04 | Full Docker image build, LXC, ARM |
 | VPN | On Linux with test servers | A real VPN service, Windows and macOS |
 | DRM channels | ClearKey on Linux with Chrome | Widevine and PlayReady with a real licence, Windows |
@@ -136,7 +199,8 @@ Python; see the [guide](docs/guide/worldlivetv.md).
 | Platform | Status |
 |---|---|
 | Linux | Works with test streams |
-| Windows · macOS | Ready to build, never tried on a real computer |
+| macOS | Works with real channels (tried on macOS 27.3) |
+| Windows | Ready to build, never tried on a real computer |
 | Android · Android TV · Google TV | Project written (gestures and picture-in-picture included), never built; no VPN and no automatic 50/60 Hz switching |
 | Fire TV Stick (Fire OS) | Same as Android (same app) |
 | Fire TV on Vega OS | Under evaluation (cannot run Android apps) |

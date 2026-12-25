@@ -6,7 +6,8 @@
 # container LXC di Proxmox, macchina virtuale, mini PC. Da lanciare come root.
 # Guida passo per passo, anche senza script: docs/guide/installare-server.md
 #
-#   install/server-linux.sh                 installa, oppure aggiorna dopo `git pull`
+#   install/server-linux.sh                 installa
+#   install/server-linux.sh --aggiorna      scarica la versione nuova e la installa
 #   install/server-linux.sh --prova         mostra che cosa farebbe, senza fare nulla
 #   install/server-linux.sh --si            non chiede conferme
 #   install/server-linux.sh --disinstalla   toglie il server; i dati restano
@@ -21,13 +22,14 @@ DATA=/var/lib/palinsestra
 UNIT=/etc/systemd/system/palinsestra.service
 TOOLS=/opt/palinsestra-build
 
-YES=0 DRY=0 REMOVE=0
+YES=0 DRY=0 REMOVE=0 UPDATE=0
 for arg in "$@"; do
   case "$arg" in
     --si|-y) YES=1 ;;
     --prova) DRY=1 ;;
     --disinstalla) REMOVE=1 ;;
-    -h|--aiuto|--help) sed -n '5,14p' "$0" | cut -c3-; exit 0 ;;
+    --aggiorna) UPDATE=1 ;;
+    -h|--aiuto|--help) sed -n '5,15p' "$0" | cut -c3-; exit 0 ;;
     *) echo "Opzione sconosciuta: $arg (vedi --aiuto)" >&2; exit 64 ;;
   esac
 done
@@ -64,6 +66,21 @@ if [ "$REMOVE" = 1 ]; then
   run rm -rf "$DEST" "$TOOLS"
   say "✓ Fatto. I tuoi dati sono ancora in $DATA"
   exit 0
+fi
+
+# ----------------------------------------------------------- aggiornamento
+if [ "$UPDATE" = 1 ]; then
+  say "Scarico la versione nuova"
+  [ -e "$ROOT/.git" ] ||
+    die "Questa cartella viene da uno ZIP, che non si può aggiornare: vedi docs/guide/installare-server.md, «Aggiornare»."
+  # shellcheck source=install/aggiorna.sh
+  . "$ROOT/install/aggiorna.sh"
+  pull_source "$ROOT" || die "Aggiornamento non riuscito: qui sopra c'è il motivo."
+  # Riparte lo script appena scaricato, con le stesse opzioni.
+  set --
+  [ "$YES" = 0 ] || set -- "$@" --si
+  [ "$DRY" = 0 ] || set -- "$@" --prova
+  exec bash "$ROOT/install/server-linux.sh" "$@"
 fi
 
 command -v apt-get >/dev/null 2>&1 || die "Questo script è per Debian e Ubuntu. Su altri sistemi usa Docker."

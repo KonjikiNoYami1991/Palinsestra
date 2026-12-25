@@ -5,7 +5,8 @@
 # Prepara e avvia Palinsestra Server con Docker (NAS, VM, mini PC).
 # Guida passo per passo, anche senza script: docs/guide/installare-server.md
 #
-#   install/server-docker.sh                 installa, oppure aggiorna dopo `git pull`
+#   install/server-docker.sh                 installa
+#   install/server-docker.sh --aggiorna      scarica la versione nuova e la avvia
 #   install/server-docker.sh --worldlivetv   aggiunge i canali WorldLiveTV
 #   install/server-docker.sh --porta 9000    usa un'altra porta (predefinita: 8750)
 #   install/server-docker.sh --prova         mostra che cosa farebbe, senza fare nulla
@@ -15,13 +16,14 @@
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")/../server" && pwd)"
-WLTV=0 DRY=0 PORT=""
+WLTV=0 DRY=0 UPDATE=0 PORT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --worldlivetv) WLTV=1 ;;
+    --aggiorna) UPDATE=1 ;;
     --porta) PORT="${2:-manca}"; shift || true ;;
     --prova) DRY=1 ;;
-    -h|--aiuto|--help) sed -n '5,14p' "$0" | cut -c3-; exit 0 ;;
+    -h|--aiuto|--help) sed -n '5,15p' "$0" | cut -c3-; exit 0 ;;
     *) echo "Opzione sconosciuta: $1 (vedi --aiuto)" >&2; exit 64 ;;
   esac
   shift || true
@@ -43,6 +45,23 @@ docker compose version >/dev/null 2>&1 ||
   die "Manca Docker Compose v2 (il comando «docker compose»): https://docs.docker.com/compose/install/"
 docker info >/dev/null 2>&1 ||
   die "Docker non risponde: è spento, oppure il tuo utente non può usarlo. Prova con: sudo $0"
+
+# ------------------------------------------------------------- aggiornamento
+if [ "$UPDATE" = 1 ]; then
+  say "Scarico la versione nuova"
+  root="$(dirname "$DIR")"
+  [ -e "$root/.git" ] ||
+    die "Questa cartella viene da uno ZIP, che non si può aggiornare: vedi docs/guide/installare-server.md, «Aggiornare»."
+  # shellcheck source=install/aggiorna.sh
+  . "$root/install/aggiorna.sh"
+  pull_source "$root" || die "Aggiornamento non riuscito: qui sopra c'è il motivo."
+  # Riparte lo script appena scaricato, con le stesse opzioni.
+  set --
+  [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
+  [ -z "$PORT" ] || set -- "$@" --porta "$PORT"
+  [ "$DRY" = 0 ] || set -- "$@" --prova
+  exec bash "$root/install/server-docker.sh" "$@"
+fi
 
 # Con sudo i dati devono restare dell'utente vero, non di root.
 OWNER_UID="${SUDO_UID:-$(id -u)}"

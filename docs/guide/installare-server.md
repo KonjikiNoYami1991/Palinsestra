@@ -24,8 +24,14 @@ flowchart TD
 > locali, dietro Docker, può non bastare. Per usarlo da fuori serve una VPN: vedi
 > [Fuori casa](usare-server.md#-fuori-casa).
 
-**Prima di tutto** [scarica Palinsestra](README.md#️-scaricare-palinsestra) **sul computer che farà da server** e apri un
-terminale nella sua cartella.
+Per ogni strada c'è **un solo comando**, da incollare nel terminale **del computer che farà da server**: scarica Palinsestra in
+`~/Palinsestra`, la installa e in seguito la aggiorna. In alternativa puoi [scaricarla in altro modo](README.md#️-scaricare-palinsestra)
+e lanciare gli script dalla sua cartella.
+
+> [!NOTE]
+> L'accesso a GitHub resta salvato su quel computer, a volte in un file leggibile dal tuo utente, e vale per tutti i tuoi
+> repository. Se il server lo usano anche altri, dopo l'installazione esegui `gh auth logout`: il prossimo aggiornamento te lo
+> richiederà.
 
 ---
 
@@ -39,11 +45,20 @@ applicazioni del produttore, e i comandi si danno collegandosi in **SSH**. Se il
 > La costruzione completa dell'immagine e i NAS con processore ARM non sono ancora stati provati. Il server dentro Docker,
 > invece, sì.
 
-### Con lo script
+### Con un comando
+
+Su Debian e Ubuntu:
 
 ```sh
-install/server-docker.sh
+{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
+{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+~/Palinsestra/install/server-docker.sh --aggiorna
 ```
+
+La prima volta `gh`, il programma ufficiale di GitHub, ti dà un codice da scrivere nel browser, anche sul telefono o su un altro
+computer. **Lo stesso comando aggiorna il server.** Se hai già la cartella, da lì basta `install/server-docker.sh`.
+Sui NAS `gh` di solito non c'è: scarica la cartella in altro modo.
 
 Con i canali [WorldLiveTV](worldlivetv.md): `install/server-docker.sh --worldlivetv`
 Con un'altra porta, se la 8750 è occupata: `install/server-docker.sh --porta 8751`
@@ -107,13 +122,17 @@ Le misure sono una nostra stima, e un vero container LXC non è ancora stato pro
 
 </details>
 
-### Con lo script
-
-Da `root`, oppure con `sudo` davanti:
+### Con un comando
 
 ```sh
-install/server-linux.sh
+{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
+{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
+{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+$(command -v sudo) ~/Palinsestra/install/server-linux.sh --aggiorna
 ```
+
+La prima volta `gh`, il programma ufficiale di GitHub, ti dà un codice da scrivere nel browser, anche sul telefono o su un altro
+computer. **Lo stesso comando aggiorna il server.** Se hai già la cartella, da lì basta `sudo install/server-linux.sh`.
 
 Lo script elenca che cosa installerà e chiede conferma. Alla fine il server parte da solo a ogni accensione, e trovi
 scritti **indirizzo** e **token**. Passa a [Usare il server](usare-server.md).
@@ -165,14 +184,14 @@ Poi `systemctl restart palinsestra`. La cartella deve essere scrivibile dall'ute
 
 ## 🔄 Aggiornare
 
-Dalla cartella `Palinsestra`:
+Incolla di nuovo lo stesso comando dell'installazione. Oppure, dalla cartella `Palinsestra`:
 
-```sh
-git pull
-```
+| Strada | Comando |
+|---|---|
+| A, Docker | `install/server-docker.sh --aggiorna` |
+| B, senza Docker | `sudo install/server-linux.sh --aggiorna` |
 
-e rilancia lo stesso script, oppure a mano `docker compose up -d --build` dalla cartella `server`. Playlist, token e
-impostazioni restano. Una registrazione in corso si interrompe per qualche istante e riprende nello stesso file.
+A mano: `git pull`, poi `docker compose up -d --build` dalla cartella `server`. Playlist, token e impostazioni restano. Una registrazione in corso si interrompe per qualche istante e riprende nello stesso file.
 
 **Senza Git**, con lo ZIP: prima di sostituire la vecchia cartella salva `server/data`, `server/data-wltv`,
 `server/secrets`, `server/.env` e l'eventuale `server/docker-compose.override.yml`, e rimettili in quella nuova. Con la
