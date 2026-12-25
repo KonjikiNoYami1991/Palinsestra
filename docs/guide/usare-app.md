@@ -7,7 +7,7 @@ Quello che trovi oltre il primo canale. Non devi leggerla tutta: scegli l'argome
 
 [Trovare un canale](#-trovare-un-canale) · [Preferiti](#-preferiti) · [Durante la visione](#️-durante-la-visione) ·
 [Pausa della diretta](#️-mettere-in-pausa-la-diretta) · [Film e serie](#-film-e-serie) · [Guida e promemoria](#️-guida-tv-e-promemoria) ·
-[Registrare](#️-registrare) · [Multiview](#-multiview-fino-a-quattro-canali-insieme) ·
+[Registrare](#️-registrare) · [Riquadri](#-riquadri-altri-canali-in-un-angolo) · [Multiview](#-multiview-fino-a-quattro-canali-insieme) ·
 [VPN](#️-vpn) · [Più utenti](#-più-utenti-sullo-stesso-computer) · [Controllo parentale](#-controllo-parentale) ·
 [Impostazioni](#️-impostazioni) · [Scorciatoie](#️-scorciatoie) · [I miei dati](#-dove-stanno-i-miei-dati)
 
@@ -44,17 +44,22 @@ non c'è, togli ricerca e filtri e rimetti «Ordine della playlist».
 
 ## ▶️ Durante la visione
 
-Muovi il mouse sul video per vedere i comandi.
+Porta il mouse **in basso o in alto** sul video, oppure fai un clic: compaiono i comandi. In mezzo all'immagine il mouse non
+li fa apparire. Spariscono da soli; per chiuderli subito c'è la **✕**, o il tasto **O**. Se li preferivi a ogni
+movimento: **Impostazioni › Barra a ogni movimento del mouse**.
 
 | Vuoi… | Fai |
 |---|---|
 | cambiare lingua, sottotitoli o qualità del video | **T** |
 | registrare quello che vedi | **E** |
 | cambiare le proporzioni dell'immagine | **R** |
+| fermare il canale | **.** (punto) o ⏹: il flusso si chiude davvero; le registrazioni continuano |
+| tenerlo piccolo in un angolo e guardarne altri | **Y** ([riquadri](#-riquadri-altri-canali-in-un-angolo)) |
 | una finestrella sempre in primo piano | **P** |
+| la finestra che hai davanti sempre sopra le altre | **A**; di nuovo **A** per smettere |
 | il canale in una finestra a parte | **W**; di nuovo **W** lì dentro lo riporta indietro |
 | salvare un fotogramma | **S**: finisce nella cartella Immagini |
-| controllare qualità e connessione | **I** |
+| controllare qualità e connessione | **I**: pannello a parte, resta finché non lo chiudi |
 | tornare al canale di prima | **Backspace** |
 | spegnere da solo dopo un po' | **Timer di spegnimento**, tra i comandi del video: a tempo o a fine programma |
 
@@ -62,8 +67,22 @@ Muovi il mouse sul video per vedere i comandi.
 porta mai su un canale diverso.
 
 **Finestre a parte.** Con **W** il canale si stacca e puoi portarlo su un altro schermo, mentre nella finestra
-principale ne guardi un altro. Ogni finestra ha i suoi comandi e cambia canale da sola, e usa **un collegamento in più**
+principale ne guardi un altro. Ogni finestra ha gli stessi comandi della principale, cambia canale da sola, può
+stare sempre in primo piano (**A**) e usa **un collegamento in più**
 al tuo fornitore. Chiudendo Palinsestra si chiudono tutte.
+
+### Uscita audio
+
+Premi **T**, poi **Uscita audio**. In **Automatico** un canale 5.1 si riduce da solo allo stereo se hai due casse o le cuffie,
+e uno stereo riempie il surround. Oppure decidi tu: **Come l'originale**, **Mono**, **Stereo**, **Surround 5.1** o **7.1**.
+La scelta vale per tutti i canali. Con **I** vedi l'audio che arriva e quello che esce.
+
+Se hai un sintoamplificatore collegato in HDMI o con cavo ottico, **Dolby e DTS al sintoamplificatore** gli manda l'audio
+originale e lascia decodificare a lui.
+
+> [!NOTE]
+> Su Mac si può solo ridurre: niente surround dallo stereo né Dolby e DTS compressi. L'automatico di Windows e il
+> collegamento a un sintoamplificatore vero non sono ancora stati provati.
 
 ### Col dito
 
@@ -182,6 +201,26 @@ la dà il tuo servizio, e a decifrare è solo il modulo ufficiale del sistema.
 - Volume, pausa, tracce audio e sottotitoli funzionano come sempre.
 - **Non si registrano**, non si fotografano e non entrano nel multiview né nel server.
 - La qualità massima la decide il servizio: su molti computer si ferma sotto il Full HD.
+
+## 📌 Riquadri: altri canali in un angolo
+
+![Un canale grande e due piccoli nell'angolo](immagini/riquadri.webp)
+
+Premi **Y**: il canale che guardi si riduce in un angolo e continua, e tu ne scegli un altro. Oppure, dal menù di un canale
+nella lista, **Guarda in un riquadro (PiP)**. Si arriva a **cinque canali insieme**: uno grande e quattro piccoli.
+
+| Vuoi… | Fai |
+|---|---|
+| scambiare un piccolo con il grande | clic sul riquadro, o **X** per passarli in ordine: nessuno dei due riparte da capo |
+| spostarli in un altro angolo | trascinane uno |
+| cambiare grandezza | tasto destro su un riquadro |
+| chiuderne uno | la **✕** quando ci passi sopra, o **Z** per l'ultimo |
+
+Si sente solo il canale grande. I piccoli usano meno memoria e, quando il canale offre più qualità, la più bassa.
+
+**Se il fornitore rifiuta** un canale in più, si ferma solo quel riquadro e dice perché; gli altri continuano. Molti
+abbonamenti permettono pochi collegamenti insieme, spesso uno. Con **Prova lo stesso** ritenti tu.
+Canali protetti, film e replay stanno solo nel grande.
 
 ## 🔲 Multiview: fino a quattro canali insieme
 
@@ -315,7 +354,7 @@ Le più utili quando qualcosa non ti convince:
 | il canale si interrompe spesso | aumenta il **Buffer** |
 | la connessione è lenta o a consumo | accendi **Risparmio dati** |
 | vedi righe "a pettine" nelle scene veloci | accendi **Deinterlacciamento** |
-| la pubblicità urla | accendi **Volume livellato** |
+| la pubblicità urla | accendi **Volume livellato** (per ora solo su Linux) |
 | vuoi ripartire da dov'eri | accendi **Riprendi l'ultimo canale guardato** |
 | ti addormenti con la TV accesa | scegli dopo quanto chiederti **"Stai ancora guardando?"** |
 | sei dietro un proxy, o i download scadono | **Proxy HTTP** e **Attesa per collegarsi** |
@@ -341,11 +380,14 @@ Premi **?** nell'app per l'elenco completo. Si cambiano in **Impostazioni › Ta
 | **Backspace** | canale di prima | **R** | proporzioni |
 | **0…9** | numero di canale | **P** | mini lettore |
 | **+ / −** | volume | **S** | salva il fotogramma |
-| **M** | muto | **I** | statistiche |
+| **M** | muto | **I** | info tecniche |
 | **K** | pausa e ripresa | **E** | registra o ferma |
 | **J** / **L** | 10 s indietro / avanti | **H** | registrazioni |
 | **D** | torna in diretta | **Ctrl+F** (in guida) | cerca nella guida |
 | **Ctrl+D** | preferito | **Ctrl+0…9** | tutti i canali, liste |
+| **.** | ferma il canale | **O** | mostra o chiudi i comandi |
+| **Y** | riduci in un riquadro | **X** | scambia con il riquadro |
+| **Z** | chiudi l'ultimo riquadro | **A** | sempre in primo piano |
 | **N** | film e serie | **B** / **C** | colonna dei gruppi / dei canali |
 
 Con un telecomando: 🔴 preferiti · 🟢 guida · 🟡 canale di prima · 🔵 aiuto.

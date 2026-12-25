@@ -11,6 +11,8 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Mac: `--update`, registrazioni, VPN, canali DRM · Android/Android TV, iPhone: mai compilati
 - [ ] Un canale protetto vero (Widevine o PlayReady) su Windows
 - [ ] VPN: un file `.ovpn` vero, su Windows (importa, **Prova**, un gruppo dalla VPN, un canale fuori, lo scollegamento da sola)
+- [ ] Windows: riquadri, "sempre in primo piano", uscita audio automatica con casse 5.1/7.1, Dolby e DTS a un sintoamplificatore
+- [ ] Mac: riquadri e "sempre in primo piano" · Riquadri con un fornitore vero che limita i collegamenti
 - [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
 
 ## Interfaccia curata e accessibile (richiesta utente: "l'interfaccia dev'essere ottima e bella da vedere, deve seguire le regole per l'accessibilità")
@@ -419,6 +421,13 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Sottotitoli DVB/teletext da provare su flussi veri, sincronizzazione A/V e sottotitoli
 - [x] Rapporto d'aspetto e zoom/ritaglio: automatico, 16:9, 4:3, riempi, allarga (tasto R)
 - [x] Deinterlacciamento e volume livellato (impostazioni)
+- [ ] Volume livellato su Windows e macOS: la libmpv inclusa non ha `dynaudnorm`, quindi lì non fa nulla; serve un altro
+      filtro presente in quelle libmpv, o avvisare nelle Impostazioni
+- [x] Barra dei comandi meno sensibile (solo ai bordi del video), chiudibile con ✕ o O; info tecniche in un pannello a parte (I)
+- [x] Fermare davvero un canale (tasto `.` o ⏹), senza toccare le registrazioni; pulsante "Riprendi"
+- [x] Uscita audio: automatica, come l'originale, mono, stereo, 5.1, 7.1 e passaggio diretto di Dolby/DTS (`audio_output.dart`)
+- [x] Riquadri (PiP): 1 canale grande + 4 piccoli, scambio senza riaprire i flussi, rifiuti del fornitore scritti nel
+      riquadro (`pip.dart`)
 - [x] Schermo intero vero (finestra del sistema + solo video): `F`, `F11`, doppio clic o pulsante sul video; `Esc` esce
 - [x] Picture-in-picture, sempre in primo piano: mini lettore (tasto P o pulsante sul video) con finestra 16:9
       piccola sopra le altre, Esc per tornare; canale `palinsestra/window` scritto nei runner desktop (niente
@@ -520,7 +529,8 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 ## Finestre staccabili (desktop, multi-schermo)
 - [x] **Staccare un canale in una finestra separata**, spostabile su un altro schermo
       Tasto W o pulsante: `app/lib/src/detached.dart` (un secondo processo collegato al primo)
-- [x] Ogni finestra staccata ha i suoi **controlli dello stream** (volume, audio, sottotitoli, qualità, schermo intero)
+- [x] Ogni finestra staccata ha i suoi **controlli dello stream** (volume, audio, sottotitoli, qualità, schermo intero,
+      stop, info tecniche, sempre in primo piano)
       e un modo per fare **zapping** (lista canali compatta, CH+/CH−, ricerca rapida)
 - [~] Riaggancio alla finestra principale con un clic; posizione e schermo ricordati
       Riaggancio fatto; mancano posizione e schermo ricordati

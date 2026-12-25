@@ -33,7 +33,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   di TiviMate, Televizo e Hypnotix.
 - ✅ `app/`: scheletro Flutter 3.50 desktop (gruppi · canali · video libmpv, barra info EPG, failover sicuro,
   playlist e guide `url-tvg` collegate ai pianificatori, credenziali nel portachiavi del sistema,
-  archivi e pianificatori in un isolate separato, preferiti e ordine dei canali, schermo intero nativo, guida EPG a griglia, importazione parziale e pulizia doppioni, gestore delle playlist con sorgenti separate, regole automatiche, cronologia, copertura EPG, salute degli stream, aggiornamento adattivo, statistiche, profili di sorgenti e playlist figlie ad albero), 37 test, build Linux provata. CI `app.yml`.
+  archivi e pianificatori in un isolate separato, preferiti e ordine dei canali, schermo intero nativo, riquadri (PiP) fino a 1+4 canali, uscita audio regolabile, guida EPG a griglia, importazione parziale e pulizia doppioni, gestore delle playlist con sorgenti separate, regole automatiche, cronologia, copertura EPG, salute degli stream, aggiornamento adattivo, statistiche, profili di sorgenti e playlist figlie ad albero), 37 test, build Linux provata. CI `app.yml`.
 - ✅ `sidecar/wltv_resolver`: sidecar Python che risolve i link `plugin://plugin.video.wltvhelper/…`
   eseguendo i broadcaster dell'addon ufficiale (scaricato dall'upstream, MD5, hotfix) con un'imitazione
   minima di Kodi, worker isolato con timeout, API HTTP locale con token, 28 test (`tools/check.sh sidecar`).

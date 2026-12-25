@@ -107,6 +107,15 @@ Aumenta il **Buffer** e, se puoi, usa il cavo di rete al posto del Wi-Fi. Premi 
 
 **Impostazioni › Deinterlacciamento**.
 
+### Voci troppo basse, o audio solo da alcune casse
+
+Premi **T** › **Uscita audio** e scegli **Stereo**, oppure **Surround 5.1** se hai le casse. Se hai acceso **Dolby e DTS al
+sintoamplificatore** e non senti niente, spegnilo.
+
+### Un riquadro non parte
+
+Se dice che la sorgente non dà il flusso insieme agli altri, l'abbonamento ha un limite di collegamenti: chiudine uno.
+
 ### Lingua sbagliata
 
 Premi **T**. Per una scelta fissa: **Impostazioni › Lingua audio**.

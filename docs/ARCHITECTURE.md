@@ -91,6 +91,12 @@ Decisione dell'utente (dicembre 2026). Gli originali non si modificano mai: si m
 - **FTP:** `ftpGet` (storage_core) per playlist e guide; data e dimensione fanno da `ETag`.
 - **Finestre staccate:** secondo processo dell'app, senza archivi, che chiede tutto al primo su 127.0.0.1 con una chiave
   usa e getta (`detached.dart`).
+- **Riquadri:** `PipSession` (`pip.dart`) tiene un `PlaybackController` per riquadro. Lo scambio non riapre i flussi:
+  `EngineSlot.exchange` inverte i motori sotto i controller. Un rifiuto della sorgente ferma il riquadro senza tentativi
+  automatici; se cade il grande subito dopo l'apertura di un riquadro della stessa sorgente, cede il riquadro.
+- **Uscita audio:** `audio_output.dart` (matrici `pan`), scelta in `MediaKitEngine._fitAudio`. La riduzione la fa mpv; in
+  automatico il riempimento serve solo con WASAPI, perché su Linux lo fanno PulseAudio e PipeWire. I filtri che la libmpv
+  inclusa non ha si saltano (`hasFilter`): `pan` manca su macOS, `dynaudnorm` su Windows e macOS.
 - **Copia unica:** `single_instance.dart`; la seconda copia passa la playlist alla prima e si chiude.
 - **Sincronizzazione:** `SyncState.merge(base, locale, remoto)` in library_core, `/sync` sul server, `DeviceSync` nell'app.
 
