@@ -5,10 +5,10 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 
 ## Prove che può fare solo l'utente (dicembre 2026)
 - [x] Windows vero: `install/app.ps1` compila e installa, l'app parte e funziona
-- [ ] Windows: `-Update`, registrazioni
+- [ ] Windows: `-Update`, aggiornamento dall'app, registrazioni
 - [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
 - [x] Mac vero (macOS 27.3): `install/app.sh` compila, l'app parte, canali veri di una lista gratuita e flusso diretto 4K
-- [ ] Mac: `--update`, registrazioni, VPN, canali DRM · Android/Android TV, iPhone: mai compilati
+- [ ] Mac: `--update`, aggiornamento dall'app, registrazioni, VPN, canali DRM · Android/Android TV, iPhone: mai compilati
 - [ ] Un canale protetto vero (Widevine o PlayReady) su Windows
 - [ ] VPN: un file `.ovpn` vero, su Windows (importa, **Prova**, un gruppo dalla VPN, un canale fuori, lo scollegamento da sola)
 - [ ] Windows: riquadri, "sempre in primo piano", uscita audio automatica con casse 5.1/7.1, Dolby e DTS a un sintoamplificatore
@@ -79,6 +79,10 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Un comando solo per scaricare, installare e aggiornare (README e guide), con accesso a GitHub da browser
 - [x] Niente conferme negli script, tranne per disinstallare (richiesta utente)
 - [x] Script bilingui, italiano e inglese (richiesta utente): lingua del sistema, `--lang` per forzarla, parametri in inglese
+- [x] Aggiornatore nell'app (richiesta utente): controllo automatico, un clic, compilazione locale, sostituzione alla
+      chiusura. Provato davvero su Linux
+- [ ] Aggiornatore del server: dalla pagina web non può (gira senza privilegi); possibile un timer notturno, che però deve
+      evitare le registrazioni in corso
 - [x] Versioni aggiornate (richiesta utente): `tools/versions.py` controlla e aggiorna Flutter, Dart e Go con gli sha256
 - [ ] Android: script per compilare l'APK, dopo una prima compilazione riuscita
 - [ ] Provare: `install/app.sh` su Fedora e Arch, costruzione completa

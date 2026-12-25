@@ -83,6 +83,24 @@ case "$OS" in
     "This script is for Linux and macOS. On Windows use install\\app.ps1." ;;
 esac
 
+# Quando è l'app ad aggiornarsi (app/lib/src/updater.dart) ci sono PALINSESTRA_UPDATE_DIR, dove
+# si scrive a che punto si è, e PALINSESTRA_UPDATE_PID: si compila con l'app aperta e la si
+# sostituisce quando si chiude. Se nella cartella c'è il file "restart", poi si riapre.
+STATE="${PALINSESTRA_UPDATE_DIR:-}"
+step() { [ -z "$STATE" ] || printf '%s' "$1" > "$STATE/state"; }
+closed=0
+reopen() {
+  local code=$?
+  [ "$closed" = 1 ] || return 0
+  if [ "$code" = 0 ]; then step "done"; else step failed; fi
+  [ -e "$STATE/restart" ] || return 0
+  rm -f "$STATE/restart"
+  unset PALINSESTRA_UPDATE_DIR PALINSESTRA_UPDATE_PID
+  cd "$HOME"
+  if [ "$PLATFORM" = macos ]; then open "$DEST"
+  else nohup "$MARKER" >/dev/null 2>&1 & fi
+}
+
 # Si sostituisce o si toglie solo una cartella che contiene davvero l'app.
 check_dest() {
   if [ -e "$DEST" ] && [ ! -f "$MARKER" ]; then
@@ -425,17 +443,30 @@ fi
 cd "$ROOT/app"
 run "$FLUTTER" pub get --enforce-lockfile
 if [ "$PLATFORM" = macos ]; then run "$ROOT/tools/deps.sh" install macos; fi
-run "$FLUTTER" build "$PLATFORM" --release
+step build
+# Con l'app aperta la compilazione cede il passo a chi guarda o registra.
+set --
+[ -z "$STATE" ] || set -- nice -n 10
+run "$@" "$FLUTTER" build "$PLATFORM" --release
 run "$FLUTTER_BIN/dart" tool/notices.dart "$PLATFORM" "$BUILT"
 
 # ------------------------------------------------------------ installazione
 say "4/4 · Installo in $DEST" "4/4 · Installing to $DEST"
-if [ "$PLATFORM" = linux ] && [ "$DRY" = 0 ] && pgrep -u "$(id -u)" -x palinsestra >/dev/null 2>&1; then
+if [ -z "$STATE" ] && [ "$PLATFORM" = linux ] && [ "$DRY" = 0 ] && pgrep -u "$(id -u)" -x palinsestra >/dev/null 2>&1; then
   info "Palinsestra è aperta: la versione nuova parte dalla prossima apertura." \
     "Palinsestra is open: the new version starts the next time you open it."
 fi
 new="$DEST.nuova"
 run rm -rf "$new"
+# write_origin FILE: da dove viene questa copia, per accorgersi delle versioni nuove.
+write_origin() {
+  local commit date
+  commit="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
+  if [ "$DRY" = 1 ] || [ -z "$commit" ]; then return 0; fi
+  date="$(git -C "$ROOT" log -1 --format=%cI)"
+  printf '{"source": "%s", "commit": "%s", "date": "%s"}\n' \
+    "$(printf '%s' "$ROOT" | sed 's/[\\"]/\\&/g')" "$commit" "$date" > "$1"
+}
 run mkdir -p "$(dirname "$DEST")"
 if [ "$PLATFORM" = linux ]; then
   run cp -R "$BUILT" "$new"
@@ -444,6 +475,7 @@ if [ "$PLATFORM" = linux ]; then
   run mkdir -p "$new/sidecar/wltv_resolver"
   run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$new/sidecar/wltv_resolver/"
   build_vpn "$new/palinsestra-vpn"
+  write_origin "$new/install.json"
 else
   run cp -R "$BUILT/Palinsestra.app" "$new"
   res="$new/Contents/Resources/sidecar"
@@ -454,12 +486,28 @@ else
       "! WorldLiveTV channels need Python 3.10 or later and the requests module: see the guide."
   helper="$new/Contents/MacOS/palinsestra-vpn"
   build_vpn "$helper"
+  write_origin "$new/Contents/Resources/install.json"
   [ ! -f "$helper" ] || run codesign --force --sign - "$helper"
   # I file aggiunti cambiano il contenuto dell'app: la firma locale va rifatta.
   run codesign --force --sign - --preserve-metadata=entitlements "$new"
 fi
-[ ! -e "$DEST" ] || run rm -rf "$DEST"
-run mv "$new" "$DEST"
+if [ -n "$STATE" ]; then
+  step ready
+  info "Pronta: la sostituisco quando chiudi Palinsestra." "Ready: it is swapped in when you close Palinsestra."
+  while kill -0 "$PALINSESTRA_UPDATE_PID" 2>/dev/null; do sleep 1; done
+  closed=1
+  trap reopen EXIT
+fi
+# La versione di prima si butta solo quando la nuova è al suo posto.
+old_app="$DEST.vecchia"
+run rm -rf "$old_app"
+[ ! -e "$DEST" ] || run mv "$DEST" "$old_app"
+if ! run mv "$new" "$DEST"; then
+  [ ! -e "$old_app" ] || run mv "$old_app" "$DEST"
+  die "Non riesco a mettere al suo posto la versione nuova: resta quella di prima." \
+    "Could not put the new version in place: the previous one stays."
+fi
+run rm -rf "$old_app"
 
 if [ "$PLATFORM" = linux ]; then
   run mkdir -p "$(dirname "$LINK")" "$(dirname "$MENU")"

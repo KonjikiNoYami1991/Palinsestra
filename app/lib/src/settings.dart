@@ -54,6 +54,7 @@ class AppSettings extends ChangeNotifier {
     this._networkTimeout = 30,
     this._userAgent,
     this._lowQuality = false,
+    this._checkUpdates = true,
     this._multiviewLayout,
     this._recordingsDir,
     this._minFreeGb = 5,
@@ -129,6 +130,7 @@ class AppSettings extends ChangeNotifier {
         _ => 1,
       },
       lowQuality: data['lowQuality'] == true,
+      checkUpdates: data['checkUpdates'] != false,
       proxy: switch (data['proxy']) {
         final String v => _proxyOrNull(v),
         _ => null,
@@ -233,6 +235,7 @@ class AppSettings extends ChangeNotifier {
     'hardwareDecoding',
     'bufferSeconds',
     'lowQuality',
+    'checkUpdates',
     'proxy',
     'networkTimeout',
     'userAgent',
@@ -390,6 +393,7 @@ class AppSettings extends ChangeNotifier {
   int _networkTimeout;
   String? _userAgent;
   bool _lowQuality;
+  bool _checkUpdates;
   String? _recordingsDir;
   int _minFreeGb;
   int _marginBefore;
@@ -534,6 +538,10 @@ class AppSettings extends ChangeNotifier {
   static const timeshiftChoices = [128, 512, 1024, 2048, 4096];
   int get timeshiftMb => _timeshiftMb;
   set timeshiftMb(int v) => _set(() => _timeshiftMb = v, _timeshiftMb != v);
+
+  /// Controlla da sola se c'è una versione nuova dell'app.
+  bool get checkUpdates => _checkUpdates;
+  set checkUpdates(bool v) => _set(() => _checkUpdates = v, _checkUpdates != v);
 
   /// Qualità minima nei flussi a più varianti (risparmio di dati).
   bool get lowQuality => _lowQuality;
@@ -756,6 +764,7 @@ class AppSettings extends ChangeNotifier {
     'networkTimeout': _networkTimeout,
     'userAgent': ?_userAgent,
     'lowQuality': _lowQuality,
+    'checkUpdates': _checkUpdates,
     'recordingsDir': ?_recordingsDir,
     'minFreeGb': _minFreeGb,
     'marginBefore': _marginBefore,

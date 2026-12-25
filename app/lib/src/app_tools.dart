@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'updater.dart';
 import 'vpn.dart';
 
 /// Operazioni sull'app intera, preparate in `main.dart` e usate dalle
@@ -12,6 +13,7 @@ final class AppTools {
     required this.quit,
     required this.checkWorldLive,
     this.vpn,
+    this.updater,
   });
 
   /// Salva un backup dentro la cartella indicata; restituisce dov'è.
@@ -28,4 +30,8 @@ final class AppTools {
 
   /// La VPN dell'app (senza: niente voci nelle impostazioni).
   final VpnController? vpn;
+
+  /// Aggiornamenti (senza: questa copia non viene dallo script
+  /// d'installazione).
+  final AppUpdater? updater;
 }

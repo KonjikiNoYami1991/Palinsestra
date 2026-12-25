@@ -20,6 +20,7 @@ import 'network_fields.dart';
 import 'parental_dialog.dart';
 import 'tools_section.dart';
 import 'tracks_dialog.dart' show AudioOutputMenu;
+import 'update_section.dart';
 import 'user_menu.dart';
 import 'vpn_section.dart';
 
@@ -466,7 +467,10 @@ class _SettingsDialog extends StatelessWidget {
               if (s.status case final text?)
                 Semantics(liveRegion: true, child: Text(text)),
             ],
-            if (tools case final x?) ToolsSection(tools: x),
+            if (tools case final x?) ...[
+              UpdateSection(updater: x.updater),
+              ToolsSection(tools: x),
+            ],
             if (settings.file case final f?)
               Padding(
                 padding: const EdgeInsets.only(top: 16),

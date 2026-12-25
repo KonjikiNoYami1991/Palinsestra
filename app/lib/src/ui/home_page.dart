@@ -45,6 +45,7 @@ import 'recordings_page.dart';
 import 'screenshot.dart';
 import 'sources_dialog.dart';
 import 'tracks_dialog.dart';
+import 'update_section.dart';
 import 'user_menu.dart';
 import 'vpn_section.dart';
 
@@ -836,7 +837,15 @@ class _HomePageState extends State<HomePage> {
               if (_fullscreen || _mini) {
                 body = pane;
               } else if (lib.isEmpty) {
-                return _EmptyState(library: lib, vpn: widget.tools?.vpn);
+                return Column(
+                  children: [
+                    if (widget.tools?.updater case final updater?)
+                      UpdateNotice(updater: updater),
+                    Expanded(
+                      child: _EmptyState(library: lib, vpn: widget.tools?.vpn),
+                    ),
+                  ],
+                );
               } else {
                 body = _mainLayout(pane);
               }
@@ -1533,6 +1542,7 @@ class _ChannelPanel extends StatelessWidget {
     final problem = library.credentialProblem;
     return Column(
       children: [
+        if (tools?.updater case final updater?) UpdateNotice(updater: updater),
         if (tools?.vpn case final vpn?) _VpnNotice(vpn: vpn),
         if (problem != null)
           Container(

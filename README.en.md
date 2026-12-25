@@ -166,6 +166,7 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 
 ### 🛋️ Convenience
 - **Users** with their own preferences, light, dark or system theme, **backup and restore**
+- **Updates itself**: tells you when there is a new version and installs it with one click (tried on Linux)
 - **Parental control** with a PIN: locked channels, groups and playlists, timed unlock
 - **Customisable shortcuts** for keyboard and remote (`?` key for the list) and touch gestures
 - **Accessibility**: visible focus, screen reader labels, text up to 200%

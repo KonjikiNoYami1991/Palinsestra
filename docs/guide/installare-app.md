@@ -255,7 +255,21 @@ WorldLiveTV passano solo dal [server](worldlivetv.md#con-il-server).
 
 ## 🔄 Aggiornare
 
-Chiudi Palinsestra e **incolla di nuovo lo stesso comando** dell'installazione. Oppure, dalla sua cartella:
+**Fa tutto l'app.** All'apertura e ogni 6 ore controlla se c'è una versione nuova e te lo dice sopra l'elenco dei canali:
+
+1. Premi **Aggiorna**. L'app prepara la versione nuova su questo computer: ci vuole qualche minuto e intanto puoi guardare.
+2. Quando è pronta premi **Riavvia adesso**: Palinsestra si chiude e si riapre aggiornata. Oppure premi **Più tardi**: si
+   installa da sola quando la chiudi.
+
+Se qualcosa non riesce, resta la versione di prima e l'app ti dice perché. Il controllo si spegne in **Impostazioni →
+Aggiornamenti**, dove c'è anche **Controlla adesso**. Funziona se hai installato con lo script da una copia scaricata con
+Git, come fanno i comandi di questa pagina.
+
+> [!NOTE]
+> Se hai installato Palinsestra prima di questa novità, aggiorna ancora una volta col comando: dalla volta dopo ci pensa l'app.
+> Provato finora solo su Linux.
+
+**Col comando.** Chiudi Palinsestra e incolla di nuovo lo stesso comando dell'installazione. Oppure, dalla sua cartella:
 
 | Sistema | Comando |
 |---|---|

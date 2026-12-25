@@ -146,7 +146,7 @@ Le loro promesse:
 - **Non cancellano mai i tuoi dati**: playlist, preferiti e impostazioni restano anche se disinstalli.
 - **La prova a vuoto** elenca i comandi senza eseguirli.
 - **Sistemano da soli quello che manca** e proseguono, dove si può fare in modo sicuro.
-- **Aggiornano**: con `--update` (`-Update` su Windows) scaricano la versione nuova e la installano.
+- **Aggiornano**: l'app per computer [si aggiorna anche da sola](installare-app.md#-aggiornare); con `--update` (`-Update` su Windows) scaricano la versione nuova e la installano.
 
 ---
 

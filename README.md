@@ -167,6 +167,7 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 
 ### 🛋️ Comodità
 - **Utenti** con le proprie preferenze, tema chiaro, scuro o di sistema, **backup e ripristino**
+- **Si aggiorna da sola**: avvisa quando c'è una versione nuova e la installa con un clic (provato su Linux)
 - **Controllo parentale** con PIN: canali, gruppi e playlist bloccati, sblocco a tempo
 - **Scorciatoie personalizzabili** per tastiera e telecomando (tasto `?` per l'elenco) e gesti col dito
 - **Accessibilità**: focus visibile, etichette per il lettore di schermo, testo fino al 200%
