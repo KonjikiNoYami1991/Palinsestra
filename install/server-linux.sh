@@ -6,11 +6,10 @@
 # container LXC di Proxmox, macchina virtuale, mini PC. Da lanciare come root.
 # Guida passo per passo, anche senza script: docs/guide/installare-server.md
 #
-#   install/server-linux.sh                 installa
+#   install/server-linux.sh                 installa, senza chiedere conferme
 #   install/server-linux.sh --aggiorna      scarica la versione nuova e la installa
 #   install/server-linux.sh --prova         mostra che cosa farebbe, senza fare nulla
-#   install/server-linux.sh --si            non chiede conferme
-#   install/server-linux.sh --disinstalla   toglie il server; i dati restano
+#   install/server-linux.sh --disinstalla   toglie il server; i dati restano (con --si non chiede conferma)
 #
 # I dati stanno in /var/lib/palinsestra: lo script non li cancella mai.
 set -euo pipefail
@@ -29,7 +28,7 @@ for arg in "$@"; do
     --prova) DRY=1 ;;
     --disinstalla) REMOVE=1 ;;
     --aggiorna) UPDATE=1 ;;
-    -h|--aiuto|--help) sed -n '5,15p' "$0" | cut -c3-; exit 0 ;;
+    -h|--aiuto|--help) sed -n '5,14p' "$0" | cut -c3-; exit 0 ;;
     *) echo "Opzione sconosciuta: $arg (vedi --aiuto)" >&2; exit 64 ;;
   esac
 done
@@ -37,6 +36,7 @@ done
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 die() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
 run() { printf '  $ %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
+# Solo per la disinstallazione: il resto va avanti da solo.
 ask() {
   [ "$YES" = 0 ] && [ "$DRY" = 0 ] || return 0
   [ -t 0 ] || die "Serve una conferma: rilancia da un terminale, oppure con --si."
@@ -78,7 +78,6 @@ if [ "$UPDATE" = 1 ]; then
   pull_source "$ROOT" || die "Aggiornamento non riuscito: qui sopra c'è il motivo."
   # Riparte lo script appena scaricato, con le stesse opzioni.
   set --
-  [ "$YES" = 0 ] || set -- "$@" --si
   [ "$DRY" = 0 ] || set -- "$@" --prova
   exec bash "$ROOT/install/server-linux.sh" "$@"
 fi
@@ -94,7 +93,6 @@ cat <<EOF
   • creare il servizio $UNIT, che parte da solo all'accensione
   I dati staranno in $DATA. Se ci sono già, restano come sono.
 EOF
-ask "Procedo?" || { echo "Non ho cambiato nulla."; exit 0; }
 
 # La porta può essere cambiata con `systemctl edit palinsestra`.
 read_port() {

@@ -5,12 +5,12 @@
 # Compila e installa l'app Palinsestra su Linux o macOS, solo per il tuo utente.
 # Guida passo per passo, anche senza script: docs/guide/installare-app.md
 #
-#   install/app.sh                 installa; se manca qualcosa lo sistema, chiedendo prima
+#   install/app.sh                 installa da solo tutto ciò che manca, senza chiedere conferme
 #   install/app.sh --aggiorna      scarica la versione nuova di Palinsestra e la installa
 #   install/app.sh --prova         mostra che cosa farebbe, senza fare nulla
-#   install/app.sh --si            non chiede conferme (su Mac accetta anche la licenza di Xcode)
-#   install/app.sh --disinstalla   toglie l'app; playlist e preferenze restano
+#   install/app.sh --disinstalla   toglie l'app; playlist e preferenze restano (con --si non chiede conferma)
 #
+# Può chiedere la password di amministratore. Su Mac accetta a nome tuo la licenza di Xcode.
 # Compatibile con la bash 3.2 di macOS.
 set -euo pipefail
 
@@ -29,7 +29,7 @@ for arg in "$@"; do
     --prova) DRY=1 ;;
     --disinstalla) REMOVE=1 ;;
     --aggiorna) UPDATE=1 ;;
-    -h|--aiuto|--help) sed -n '5,14p' "$0" | cut -c3-; exit 0 ;;
+    -h|--aiuto|--help) sed -n '5,13p' "$0" | cut -c3-; exit 0 ;;
     *) echo "Opzione sconosciuta: $arg (vedi --aiuto)" >&2; exit 64 ;;
   esac
 done
@@ -37,6 +37,7 @@ done
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 die() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
 run() { printf '  $ %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
+# Solo per la disinstallazione: il resto va avanti da solo.
 ask() {
   [ "$YES" = 0 ] && [ "$DRY" = 0 ] || return 0
   [ -t 0 ] || die "Serve una conferma: rilancia da un terminale, oppure con --si."
@@ -113,11 +114,19 @@ use_brew() {
 need_brew() {
   if use_brew; then return 0; fi
   echo "  Per $1 serve Homebrew, il gestore di programmi più usato su Mac (https://brew.sh/it/)."
-  echo "  Lo installo col suo programma ufficiale: ti chiede la password e un Invio di conferma."
-  ask "  Procedo?" || die "Senza Homebrew installa a mano ciò che manca ($1), poi rilancia lo script."
+  echo "  Lo installo col suo programma ufficiale, con la tua password di amministratore."
+  echo "  Mentre la scrivi non si vede nulla: è normale."
   local installer="${TMPDIR:-/tmp}/palinsestra-homebrew.sh"
   run curl -fsSL -o "$installer" https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
-  run /bin/bash "$installer"
+  run sudo -v || die "Senza password di amministratore Homebrew non si installa."
+  # Senza domande, Homebrew non può richiedere la password: la si tiene valida finché lavora.
+  local keep=""
+  if [ "$DRY" = 0 ]; then
+    while kill -0 "$$" 2>/dev/null && sudo -n -v 2>/dev/null; do sleep 50; done &
+    keep=$!
+  fi
+  run env NONINTERACTIVE=1 /bin/bash "$installer" || true
+  [ -z "$keep" ] || kill "$keep" 2>/dev/null || true
   run rm -f "$installer"
   [ "$DRY" = 1 ] || use_brew || die "Homebrew non risulta installato: qui sopra c'è il motivo."
 }
@@ -142,7 +151,6 @@ if [ "$UPDATE" = 1 ]; then
     echo "  Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:"
     echo "    $src"
     echo "  Il repository è privato: la prima volta si apre il browser per entrare in GitHub."
-    ask "  Procedo?" || { echo "Non ho cambiato nulla."; exit 0; }
     if ! command -v gh >/dev/null 2>&1; then
       [ "$PLATFORM" = macos ] ||
         die "Serve il programma ufficiale di GitHub (gh): installalo dai pacchetti del tuo sistema, poi rilancia."
@@ -159,7 +167,6 @@ if [ "$UPDATE" = 1 ]; then
   fi
   [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla."; exit 0; }
   # Riparte lo script appena scaricato.
-  if [ "$YES" = 1 ]; then exec bash "$src/install/app.sh" --si; fi
   exec bash "$src/install/app.sh"
 fi
 
@@ -191,7 +198,6 @@ if [ "$PLATFORM" = linux ]; then
     fi
     echo "  Per installarli serve la password di amministratore. Il comando è:"
     echo "    sudo $*"
-    ask "Lo eseguo?" || die "Senza questi pacchetti l'app non si compila."
     # Elenco dei pacchetti vecchio o assente: su Debian e derivate va aggiornato prima.
     [ "$1" != apt-get ] || run sudo apt-get update
     run sudo "$@"
@@ -209,7 +215,7 @@ else
     if [ -z "$dev" ]; then
       echo "  Manca Xcode, il programma di Apple per compilare: è gratuito ma molto grande."
       echo "  Si scarica solo dall'App Store, col tuo account Apple."
-      ask "  Ti apro la pagina giusta?" && run open "macappstore://apps.apple.com/app/id497799835"
+      run open "macappstore://apps.apple.com/app/id497799835" || true
       [ "$DRY" = 1 ] || die "Quando Xcode è installato, rilancia lo script: al resto penso io."
       dev=/Applications/Xcode.app/Contents/Developer
     fi
@@ -232,7 +238,6 @@ else
     [ "$license" = 0 ] || echo "    • accetto a nome tuo la licenza di Xcode (https://www.apple.com/legal/sla/)"
     [ "$first_launch" = 0 ] || echo "    • installo i componenti del primo avvio"
     echo "  Mentre scrivi la password non si vede nulla: è normale."
-    ask "  Procedo?" || die "Senza questi passaggi l'app non si compila."
     if [ "$license" = 1 ]; then
       run sudo "$dev/usr/bin/xcodebuild" -license accept || die "Licenza non accettata: qui sopra c'è il motivo."
     fi
@@ -247,8 +252,7 @@ else
   if ! command -v pod >/dev/null 2>&1; then
     need_brew "CocoaPods"
     if ! command -v pod >/dev/null 2>&1; then
-      echo "  Manca CocoaPods, che collega il lettore video all'app."
-      ask "  Lo installo con Homebrew?" || die "Senza CocoaPods l'app non si compila."
+      echo "  Manca CocoaPods, che collega il lettore video all'app: lo installo con Homebrew."
       run brew install cocoapods
       [ "$DRY" = 1 ] || command -v pod >/dev/null 2>&1 || die "CocoaPods non risulta installato: qui sopra c'è il motivo."
     fi
@@ -282,7 +286,6 @@ else
     echo "  ✓ Già scaricato in $TOOLS"
   else
     echo "  Lo scarico in $TOOLS: circa 1,5 GB, usati solo per compilare."
-    ask "Procedo?" || die "Senza Flutter l'app non si compila."
     # In una cartella provvisoria: un download interrotto non lascia un Flutter a metà.
     tmp="$TOOLS/scaricamento"
     run rm -rf "$tmp"
@@ -333,7 +336,8 @@ get_go() {
 }
 if [ -x "$GO_DIR/bin/go" ]; then
   echo "  ✓ Go già scaricato in $TOOLS"
-elif ask "  Per la VPN integrata serve Go (circa 80 MB, usato solo per compilare). Lo scarico?"; then
+else
+  echo "  Per la VPN integrata serve Go (circa 80 MB, usato solo per compilare)."
   get_go || echo "  ! Go non scaricato: la VPN integrata non ci sarà, tutto il resto sì."
 fi
 # build_vpn FILE: compila il componente della VPN.
