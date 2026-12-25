@@ -45,6 +45,7 @@ import 'recordings_page.dart';
 import 'screenshot.dart';
 import 'sources_dialog.dart';
 import 'tracks_dialog.dart';
+import 'update_section.dart';
 import 'user_menu.dart';
 import 'vpn_section.dart';
 
@@ -1533,6 +1534,7 @@ class _ChannelPanel extends StatelessWidget {
     final problem = library.credentialProblem;
     return Column(
       children: [
+        if (tools?.updater case final updater?) UpdateNotice(updater: updater),
         if (tools?.vpn case final vpn?) _VpnNotice(vpn: vpn),
         if (problem != null)
           Container(

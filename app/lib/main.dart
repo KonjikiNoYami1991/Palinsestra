@@ -41,6 +41,7 @@ import 'src/tracks.dart';
 import 'src/ui/app.dart';
 import 'src/ui/detached_page.dart';
 import 'src/ui/drm_surface.dart';
+import 'src/updater.dart';
 import 'src/vpn.dart';
 import 'src/window.dart';
 
@@ -166,11 +167,24 @@ Future<void> main(List<String> args) async {
           parental: parental,
           resolver: wltv,
         );
+  Future<void> quit() async {
+    await ServicesBinding.instance.exitApplication(AppExitType.cancelable);
+  }
+
+  final origin = AppFolders.mobile ? null : InstallOrigin.find();
+  final updater = origin == null
+      ? null
+      : (AppUpdater(
+          origin: origin,
+          settings: settings,
+          folder: Directory('${data.cache}${Platform.pathSeparator}update'),
+          quit: quit,
+        )..begin());
   // "Chiudi l'app" del timer: stessa uscita ordinata della finestra.
   playback.sleepTimer.onCloseApp = () async {
     // Una registrazione in corso vale più del timer: l'app resta aperta.
     if (recorder?.active ?? false) return;
-    await ServicesBinding.instance.exitApplication(AppExitType.cancelable);
+    await quit();
   };
   runApp(
     PalinsestraApp(
@@ -207,15 +221,12 @@ Future<void> main(List<String> args) async {
                 return dir.path;
               },
               restore: (folder) async => AppBackup.stage(folder, data),
-              quit: () async {
-                await ServicesBinding.instance.exitApplication(
-                  AppExitType.cancelable,
-                );
-              },
+              quit: quit,
               checkWorldLive: () async => wltv == null
                   ? 'Il componente WorldLiveTV non è nella cartella dell\'app'
                   : await wltv.check(),
               vpn: vpn,
+              updater: updater,
             ),
       settings: settings,
       parental: parental,
@@ -249,6 +260,7 @@ Future<void> main(List<String> args) async {
         }
         await r.close();
       }
+      updater?.dispose();
       // Da qui chi riapre l'app parte davvero.
       await instance?.close();
       await settings.flush();

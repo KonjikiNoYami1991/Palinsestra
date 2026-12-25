@@ -120,12 +120,34 @@ function Install-Git {
     }
 }
 
+# Quando è l'app ad aggiornarsi (app/lib/src/updater.dart) ci sono PALINSESTRA_UPDATE_DIR, dove
+# si scrive a che punto si è, e PALINSESTRA_UPDATE_PID: si compila con l'app aperta e la si
+# sostituisce quando si chiude. Se nella cartella c'è il file "restart", poi si riapre.
+$State = $env:PALINSESTRA_UPDATE_DIR
+function Set-State($Name) {
+    if ($State) { [IO.File]::WriteAllText((Join-Path $State 'state'), $Name) }
+}
+function Restart-App($Name) {
+    Set-State $Name
+    $Flag = Join-Path $State 'restart'
+    if (-not (Test-Path $Flag)) { return }
+    Remove-Item -Force $Flag
+    Remove-Item Env:PALINSESTRA_UPDATE_DIR, Env:PALINSESTRA_UPDATE_PID
+    (Get-Process -Id $PID).PriorityClass = 'Normal' # chi parte da qui la eredita
+    Start-Process -FilePath $Exe -WorkingDirectory $Dest
+}
+# Un errore dopo la chiusura dell'app riguarda solo le rifiniture: la si riapre lo stesso.
+trap {
+    if ($script:Swapped) { Restart-App 'done' }
+    break
+}
+
 # Si sostituisce o si toglie solo una cartella che contiene davvero l'app.
 if ((Test-Path $Dest) -and -not (Test-Path $Exe)) {
     Stop-Here "$Dest esiste ma non sembra Palinsestra: non la tocco." `
         "$Dest exists but does not look like Palinsestra: leaving it alone."
 }
-if (-not $DryRun -and (Get-Process -Name palinsestra -ErrorAction SilentlyContinue)) {
+if (-not $DryRun -and -not $State -and (Get-Process -Name palinsestra -ErrorAction SilentlyContinue)) {
     Stop-Here 'Palinsestra è aperta: chiudila e rilancia lo script.' `
         'Palinsestra is open: close it and run this script again.'
 }
@@ -354,6 +376,9 @@ else {
 # ------------------------------------------------------------- compilazione
 Say "3/4 - Compilo l'app (la prima volta possono volerci diversi minuti)" `
     "3/4 - Building the app (the first time this can take several minutes)"
+Set-State 'build'
+# Con l'app aperta la compilazione cede il passo a chi guarda o registra.
+if ($State) { (Get-Process -Id $PID).PriorityClass = 'BelowNormal' }
 $Built = Join-Path $Root 'app\build\windows\x64\runner\Release'
 Push-Location (Join-Path $Root 'app')
 try {
@@ -403,8 +428,40 @@ if ($DryRun -or (Test-Path $Go)) {
 else { Write-Problem 'Senza Go niente VPN integrata; tutto il resto sì.' `
     'No built-in VPN without Go; everything else will work.' }
 Invoke-Step (Select-Text "Metto tutto in $Dest" "Moving everything to $Dest") {
-    if (Test-Path $Dest) { Remove-Item -Recurse -Force $Dest }
-    Move-Item $New $Dest
+    # Da dove viene questa copia, per accorgersi delle versioni nuove.
+    if (Test-Path (Join-Path $Root '.git')) {
+        $Origin = @{
+            source = $Root
+            commit = "$(& git -C $Root rev-parse HEAD)"
+            date   = "$(& git -C $Root log -1 --format=%cI)"
+        }
+        [IO.File]::WriteAllText((Join-Path $New 'install.json'), ($Origin | ConvertTo-Json))
+    }
+    if ($State) {
+        Set-State 'ready'
+        Write-Info 'Pronta: la sostituisco quando chiudi Palinsestra.' 'Ready: it is swapped in when you close Palinsestra.'
+        Wait-Process -Id $env:PALINSESTRA_UPDATE_PID -ErrorAction SilentlyContinue
+    }
+    # La versione di prima si butta solo quando la nuova è al suo posto. Windows può tenere
+    # occupati i file ancora per qualche secondo dopo la chiusura.
+    $OldApp = "$Dest.vecchia"
+    if (Test-Path $OldApp) { Remove-Item -Recurse -Force $OldApp }
+    for ($Try = 1; ; $Try++) {
+        try {
+            if (Test-Path $Dest) { Move-Item $Dest $OldApp }
+            Move-Item $New $Dest
+            break
+        }
+        catch {
+            if ((Test-Path $OldApp) -and -not (Test-Path $Dest)) { Move-Item $OldApp $Dest }
+            if ($Try -lt 30) { Start-Sleep -Seconds 1; continue }
+            if ($State) { Restart-App 'failed' }
+            Stop-Here "Non riesco a mettere al suo posto la versione nuova: resta quella di prima. $($_.Exception.Message)" `
+                "Could not put the new version in place: the previous one stays. $($_.Exception.Message)"
+        }
+    }
+    if ($State) { $script:Swapped = $true }
+    Remove-Item -Recurse -Force $OldApp -ErrorAction SilentlyContinue
 }
 # L'addon WorldLiveTV vuole Python con il modulo requests: in un ambiente a
 # parte, dentro la cartella dell'app. Se manca, tutto il resto funziona.
@@ -457,6 +514,7 @@ Get-ChildItem $Tools -Directory -ErrorAction SilentlyContinue |
     }
 if ($DryRun) { Say 'Era solo una prova: non ho cambiato nulla.' 'This was only a dry run: nothing was changed.'; exit 0 }
 
+if ($State) { Restart-App 'done' }
 Say 'Palinsestra è installata: la trovi nel menu Start.' `
     'Palinsestra is installed: you will find it in the Start menu.'
 Write-Info 'Per aggiornarla: powershell -ExecutionPolicy Bypass -File install\app.ps1 -Update' `
