@@ -126,6 +126,10 @@ casuale di 127.0.0.1.
   esegue un lavoro per conto di `ChannelVariant.route` (canale, gruppi, playlist) con una zona di Dart: client HTTP, FTP e
   sidecar guardano da lì quale regola vale, e vince la prima. Chi apre qualcosa per un canale o una playlist **deve** usarla.
 - **Cambi:** i collegamenti diretti che ora toccano a una VPN si chiudono; il player riapre solo se è cambiata la sua strada.
+- **Blocco per Paese** (`app/lib/src/country_rescue.dart`): quando `PlaybackController` ha finito le varianti, `StreamProbe` guarda
+  la risposta (451 o testo esplicito = dichiarato, 403 = possibile, altro = no), `countriesOf` ricava il Paese del canale e
+  `VpnController.through` ripete la prova dalle VPN di quel Paese (al massimo 3, regola riservata `v:<id>`). Se va, salva una
+  regola del canale con `auto`; qualunque scelta dell'utente sulla sua strada vince o la cancella.
 - **Processo fermo:** `proxy` nullo. Senza blocco vale la rete normale, col blocco `VpnDownException`.
 - **DNS:** i nomi si risolvono nel tunnel. Fuori resta solo il nome del server VPN (e ciò che ripiega sulla rete normale).
 - **mpv:** serve `httpproxy` nella lista dei protocolli di media_kit, altrimenti i segmenti HLS in https falliscono;

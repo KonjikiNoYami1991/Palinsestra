@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/country_rescue.dart';
 import 'package:palinsestra/src/keychain_vault.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/ui/vpn_section.dart';
@@ -250,7 +251,17 @@ void main() {
     final p = await vpn.add('Casa', 'BUONA');
     expect(await vpn.test(p.id), isNull);
     expect(vpn.stateOf(p.id), VpnState.off);
-    expect(applied.toSet(), {const NetworkRoutes()});
+    expect(applied.last, const NetworkRoutes());
+    // La strada della prova non riguarda nessun canale.
+    expect(
+      {
+        for (final r in applied) ...[
+          r.of(const []),
+          r.of(const ['c:x', 's:a']),
+        ],
+      },
+      {null},
+    );
   });
 
   test('mentre riprova, se si fa senza VPN lo si dice', () async {
@@ -331,6 +342,121 @@ cat >/dev/null
     await Future<void>.delayed(Duration.zero);
     expect(engine.opened, hasLength(3));
     expect(p.variant, channel.primary);
+  });
+
+  group('blocco per Paese', () {
+    const ok = ProbeResult(HealthStatus.ok);
+    const denied = ProbeResult(
+      HealthStatus.denied,
+      httpCode: 403,
+      countryBlock: CountryBlock.maybe,
+    );
+    ChannelNode channel(String id) => const LibraryBuilder()
+        .build([
+          LoadedPlaylist(
+            const PlaylistSource(
+              id: 'a',
+              name: 'A',
+              kind: SourceKind.url,
+              location: '',
+            ),
+            M3uDocument.parseString(
+              '#EXTM3U\n#EXTINF:-1 tvg-id="$id" group-title="G",RSI\n'
+              'http://s/x\n',
+            ),
+          ),
+        ])
+        .allChannels
+        .single;
+    late int asked;
+    setUp(() => asked = 0);
+
+    /// Dalla rete normale rifiuta sempre; dalla VPN risponde [there].
+    CountryRescue rescue(VpnController vpn, [ProbeResult there = ok]) =>
+        CountryRescue(
+          vpn,
+          probe: (url, headers) async {
+            asked++;
+            return NetworkOptions.tunnel == null ? denied : there;
+          },
+        );
+
+    test('trova la VPN del Paese, se lo ricorda e il canale riparte', () async {
+      final vpn = await load();
+      await vpn.add('Italia', 'BUONA');
+      final p = await vpn.add('Svizzera', 'BUONA');
+      expect(p.country, 'ch');
+      final engine = FakeEngine();
+      final playback = PlaybackController(engine)..rescue = rescue(vpn).call;
+      addTearDown(playback.dispose);
+      final rsi = channel('rsi.ch');
+      await playback.play(rsi);
+      engine.fail();
+      await until(() => vpn.found.value != null);
+      expect(vpn.rule('c:id:rsi.ch')!.vpn, p.id);
+      expect(asked, 2, reason: 'mai dalla VPN italiana');
+      expect(NetworkOptions.tunnelFor(rsi.primary.route), ready);
+      expect(NetworkOptions.tunnelFor(['c:altro', 's:a']), isNull);
+      await until(() => engine.opened.length == 2);
+
+      await vpn.close();
+      expect((await load()).rule('c:id:rsi.ch')!.auto, rsi.primary.route);
+    });
+
+    test(
+      'non funziona nemmeno da lì: nessuna regola, nessuna insistenza',
+      () async {
+        final vpn = await load();
+        final p = await vpn.add('Svizzera', 'BUONA');
+        final r = rescue(vpn, denied);
+        expect(await r(channel('rsi.ch')), contains('nemmeno da Svizzera'));
+        expect(await r(channel('rsi.ch')), contains('nemmeno da Svizzera'));
+        expect(asked, 2);
+        expect((vpn.rules.length, vpn.stateOf(p.id)), (0, VpnState.off));
+      },
+    );
+
+    test('senza la VPN giusta o senza sapere il Paese lo dice', () async {
+      final vpn = await load();
+      await vpn.add('Italia', 'BUONA');
+      final r = rescue(vpn);
+      expect(await r(channel('rsi.ch')), contains('Svizzera. Non hai una VPN'));
+      expect(await r(channel('boh')), contains('Non so di che Paese'));
+      expect(asked, 2);
+      // Un canale spento non è un blocco.
+      final off = CountryRescue(
+        vpn,
+        probe: (_, _) async => const ProbeResult(HealthStatus.notFound),
+      );
+      expect(await off(channel('rai.it')), isNull);
+      expect(vpn.rules, isEmpty);
+    });
+
+    test('le scelte dell\'utente vincono sempre', () async {
+      final vpn = await load();
+      final p = await vpn.add('Svizzera', 'BUONA');
+      final r = rescue(vpn), rsi = channel('rsi.ch');
+      const group = VpnRule(target: 'g:a/g', label: 'G');
+      await vpn.setRule(group);
+      expect(await r(rsi), isNull);
+      await vpn.clearRule(group.target);
+      await vpn.setEverything(p.id);
+      expect(await r(rsi), isNull);
+      await vpn.setEverything(null);
+      vpn.setAuto(false);
+      expect(await r(rsi), isNull);
+      expect(asked, 0);
+      vpn.setAuto(true);
+      await r(rsi);
+      expect(vpn.profileOf(rsi.primary.route)?.id, p.id);
+      // Tolta la scelta trovata, si può cercare di nuovo.
+      await vpn.clearRule('c:id:rsi.ch');
+      await r(rsi);
+      expect(vpn.profileOf(rsi.primary.route)?.id, p.id);
+      // Scelto dopo, a mano, per tutto il gruppo.
+      await vpn.setRule(group);
+      expect(vpn.profileOf(rsi.primary.route), isNull);
+    });
   });
 
   test('che cosa libmpv non può far passare dalla VPN', () {

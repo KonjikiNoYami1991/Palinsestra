@@ -360,7 +360,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Scelta per playlist, gruppo e canale, con esclusioni (`NetworkRoutes`, `RouteTarget`); blocco se cade facoltativo
 - [ ] Importazione da codice QR; loghi dalla VPN del loro canale; codici usa e getta (2FA) di OpenVPN
 - [ ] Android/Android TV con `VpnService`; iOS/tvOS con Network Extension (estensione a pagamento di Apple)
-- [ ] Solo per privacy e sicurezza, mai per aggirare blocchi geografici o licenze (vedi declinazione nel README)
+- [x] Blocco per Paese (richiesta utente del 25/12, supera il vecchio "mai per i blocchi geografici"): prova da sola la VPN del
+      Paese del canale e se la ricorda (`app/lib/src/country_rescue.dart`). Mai per aggirare DRM, abbonamenti o licenze
+- [ ] Lo stesso per registrazioni e finestre staccate (oggi usano ciò che il player principale ha trovato)
 
 ## Menù Impostazioni
 - [~] Impostazioni generali e **per utente** (richiesta utente), nell'app e nel server. Fatto: app con utenti gestiti da

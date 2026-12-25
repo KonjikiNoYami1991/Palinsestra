@@ -52,6 +52,36 @@ enum HealthStatus {
   bool get isProblem => !isAlive && this != unchecked && this != needsResolver;
 }
 
+/// Quanto una risposta somiglia a un blocco per Paese. Non c'è un modo certo
+/// di saperlo se la sorgente non lo dice.
+enum CountryBlock {
+  no,
+
+  /// Rifiuto senza spiegazioni (403): può essere il Paese, ma anche un link
+  /// scaduto o un abbonamento.
+  maybe,
+
+  /// Lo dice la sorgente (codice 451 o un testo che ne parla).
+  declared;
+
+  static final _words = RegExp(
+    r'geo[ _-]?(block|restrict|fenc|blocc)|'
+    r'(available|allowed|accessible|viewable)[^.<]{0,40}'
+    r'(country|region|territory|location)|'
+    r'(disponibil|visibil|accessibil)[^.<]{0,40}(paese|territorio|estero)|'
+    r'(land|region)[^.<]{0,20}nicht verf|'
+    r'disponible[^.<]{0,40}(pays|territoire)',
+    caseSensitive: false,
+  );
+
+  static CountryBlock of(int code, String text) =>
+      code == 451 || code >= 400 && _words.hasMatch(text)
+      ? declared
+      : code == 403
+      ? maybe
+      : no;
+}
+
 /// Risultato del controllo di uno stream. Non contiene mai l'URL (può
 /// avere credenziali): solo esito, tempi e codice HTTP.
 class ProbeResult {
@@ -60,9 +90,13 @@ class ProbeResult {
     this.latency,
     this.httpCode,
     this.hls = false,
+    this.countryBlock = CountryBlock.no,
   });
 
   final HealthStatus status;
+
+  /// La sorgente rifiuta chi si collega da questo Paese? Non si salva.
+  final CountryBlock countryBlock;
 
   /// Tempo fino al primo byte.
   final Duration? latency;
@@ -96,7 +130,11 @@ final class StreamProbe {
   /// Byte letti al massimo per riconoscere il contenuto.
   static const sniffBytes = 64 * 1024;
 
-  Future<ProbeResult> probe(String url, {String? userAgent}) async {
+  Future<ProbeResult> probe(
+    String url, {
+    String? userAgent,
+    Map<String, String> headers = const {},
+  }) async {
     final lower = url.trim().toLowerCase();
     if (lower.startsWith('plugin://')) {
       return const ProbeResult(HealthStatus.needsResolver);
@@ -107,7 +145,12 @@ final class StreamProbe {
     }
     final watch = Stopwatch()..start();
     try {
-      return await _probe(uri, userAgent, watch, depth: 0).timeout(timeout);
+      return await _probe(
+        uri,
+        {'User-Agent': ?userAgent, ...headers},
+        watch,
+        depth: 0,
+      ).timeout(timeout);
     } on TimeoutException {
       return const ProbeResult(HealthStatus.timeout);
     } on SocketException {
@@ -124,27 +167,36 @@ final class StreamProbe {
 
   Future<ProbeResult> _probe(
     Uri uri,
-    String? userAgent,
+    Map<String, String> headers,
     Stopwatch watch, {
     required int depth,
   }) async {
     final req = await _client.getUrl(uri);
     req.headers.set(
       HttpHeaders.userAgentHeader,
-      userAgent ?? this.userAgent ?? NetworkOptions.current.userAgent,
+      userAgent ?? NetworkOptions.current.userAgent,
     );
+    headers.forEach(req.headers.set);
     final res = await req.close();
     final code = res.statusCode;
     final head = await _sniff(res);
     final latency = watch.elapsed;
+    final text = latin1.decode(head, allowInvalid: true).trimLeft();
+    final block = CountryBlock.of(code, text);
     if (code == 401 || code == 403) {
-      return ProbeResult(HealthStatus.denied, httpCode: code, latency: latency);
+      return ProbeResult(
+        HealthStatus.denied,
+        httpCode: code,
+        latency: latency,
+        countryBlock: block,
+      );
     }
     if (code == 404 || code == 410) {
       return ProbeResult(
         HealthStatus.notFound,
         httpCode: code,
         latency: latency,
+        countryBlock: block,
       );
     }
     if (code < 200 || code >= 300) {
@@ -152,9 +204,9 @@ final class StreamProbe {
         HealthStatus.serverError,
         httpCode: code,
         latency: latency,
+        countryBlock: block,
       );
     }
-    final text = latin1.decode(head, allowInvalid: true).trimLeft();
     final type = res.headers.contentType?.mimeType.toLowerCase() ?? '';
     // Etichette HLS confrontate senza maiuscole: alcuni server le storpiano.
     bool tag(String l, String t) =>
@@ -174,7 +226,7 @@ final class StreamProbe {
         if (next != null) {
           final r = await _probe(
             uri.resolve(next),
-            userAgent,
+            headers,
             Stopwatch()..start(),
             depth: 1,
           );

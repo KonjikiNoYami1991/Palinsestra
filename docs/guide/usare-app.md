@@ -194,6 +194,25 @@ registrazioni, multiview e finestre staccate. Se scegli una playlist intera ci p
 > VPN. Apri un canale svizzero e si collega; passi a un canale italiano e quello va dalla rete normale; dopo tre minuti la VPN
 > si scollega.
 
+### Quando un canale è bloccato per Paese
+
+Se un canale non si apre e sembra riservato a un altro Paese, Palinsestra prova da sola la VPN **di quel Paese**, tra quelle che
+hai importato. Se da lì si vede, il canale riparte, un avviso te lo dice e **la scelta resta solo per quel canale**.
+
+- **Non ti va?** Premi **Annulla** nell'avviso: quel canale resterà sulla rete normale. Più tardi puoi cambiare idea con clic
+  destro › **Passa da: …** (**Automatico** toglie la scelta).
+- **Le tue scelte vincono sempre.** Se hai già deciso per il canale, il suo gruppo, la sua playlist o tutto il resto,
+  l'app non prova nulla.
+- **Il Paese della VPN** si ricava dal nome del file o del server. Controlla **Paese** nella finestra della VPN e, se è sbagliato
+  o manca, sceglilo.
+- **Il Paese del canale** si ricava dalla playlist (`tvg-country`, `tvg-id`, gruppo, nome). Se non c'è alcun indizio l'app te lo
+  dice: scegli tu la VPN con il clic destro.
+- **Per spegnerlo:** **Trova da sola la VPN giusta**, nella finestra della VPN.
+
+**Non sempre si può riconoscere.** Alcune emittenti lo dicono chiaramente; altre rifiutano e basta, come con un link scaduto: in
+quel caso conta la prova dalla VPN. Se invece mandano un filmato «non disponibile», o non rispondono affatto, l'app non può
+capirlo: scegli tu. Registrazioni e finestre staccate usano le scelte già trovate, ma non ne cercano di nuove.
+
 ### Se la VPN cade
 
 Decidi tu, per ogni VPN, con **Se cade, blocca**:

@@ -13,12 +13,16 @@ class MultiviewSupport {
     required this.createEngine,
     required this.video,
     this.pluginResolver,
+    this.rescue,
   });
 
   final PlaybackEngine Function() createEngine;
 
   /// Resolver dei link `plugin://` condiviso con il player principale.
   final PluginResolver? pluginResolver;
+
+  /// Vedi [PlaybackController.rescue].
+  final Future<String?> Function(ChannelNode channel)? rescue;
   final Widget Function(BuildContext context, PlaybackEngine engine) video;
 }
 
@@ -80,10 +84,13 @@ class MultiviewSession extends ChangeNotifier {
 
   void _fit() {
     while (_tiles.length < _layout.tiles) {
-      final p = PlaybackController(
-        support.createEngine(),
-        pluginResolver: support.pluginResolver,
-      )..gate = gate;
+      final p =
+          PlaybackController(
+              support.createEngine(),
+              pluginResolver: support.pluginResolver,
+            )
+            ..gate = gate
+            ..rescue = support.rescue;
       p.addListener(notifyListeners);
       _tiles.add(p);
     }

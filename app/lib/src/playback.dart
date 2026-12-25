@@ -169,6 +169,8 @@ class PlaybackController extends ChangeNotifier {
       NetworkOptions.routesChanges.listen((_) {
         // Tornata (o spenta): chi aspettava riparte subito.
         final tunnel = NetworkOptions.tunnelFor(_variant?.route ?? const []);
+        if (tunnel == _seen) return; // è cambiata la strada di altri
+        _seen = tunnel;
         final ready = tunnel == null || tunnel.proxy != null;
         if (ready && _state == PlaybackState.failed && _replay == null) {
           unawaited(retryNow());
@@ -196,6 +198,16 @@ class PlaybackController extends ChangeNotifier {
   /// Indirizzo locale del canale quando l'app lo sta già ricevendo per
   /// registrarlo: un solo collegamento alla sorgente (`null` = nessuno).
   String? Function(ChannelNode channel)? relay;
+
+  /// Che fare quando un canale non si apre in nessun modo (cercare una VPN):
+  /// restituisce un messaggio per l'utente, o `null`.
+  Future<String?> Function(ChannelNode channel)? rescue;
+
+  /// Da dove passava l'ultima apertura.
+  NetworkTunnel? _through;
+
+  /// L'ultima strada di questo canale annunciata dalla rete.
+  NetworkTunnel? _seen;
 
   DateTime? _playingSince;
   bool _paused = false;
@@ -493,6 +505,7 @@ class PlaybackController extends ChangeNotifier {
   }
 
   Future<void> _openRouted(ChannelVariant v) async {
+    _through = _seen = NetworkOptions.tunnel;
     _variant = v;
     _tried.add(v.key);
     final seq = ++_openSeq;
@@ -635,12 +648,27 @@ class PlaybackController extends ChangeNotifier {
         '${reason ?? 'Canale non disponibile'}. Nuovo tentativo tra '
         '${_seconds(wait)} (resto su questo canale)',
       );
+      if (!waiting) unawaited(_askRescue(channel));
       return;
     }
     _failoverAt = DateTime.now();
     _message =
         '${reason ?? 'Variante non disponibile'}, passo a: ${next.source.name}';
     unawaited(_open(next));
+  }
+
+  Future<void> _askRescue(ChannelNode channel) async {
+    final seq = _openSeq;
+    final text = await rescue?.call(channel);
+    if (_state != PlaybackState.failed || channel != _channel) return;
+    // Un tentativo già partito dalla vecchia strada può essere finito dopo la
+    // scoperta di quella giusta.
+    if (NetworkOptions.tunnelFor(_variant?.route ?? const []) != _through) {
+      return retryNow();
+    }
+    if (text == null || seq != _openSeq) return;
+    _message = text;
+    notifyListeners();
   }
 
   static String _seconds(Duration d) => d.inSeconds < 60

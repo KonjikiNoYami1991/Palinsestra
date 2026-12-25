@@ -152,6 +152,18 @@ Nella finestra della VPN premi **Prova** e leggi che cosa dice. Nell'ordine:
 - Con **Se cade, blocca** spento, quando la VPN non funziona si usa la rete normale: lo scudo diventa rosso e lo dice.
 - I canali `udp://`, `rtp://`, `rtsp://` e `rtmp://` non possono passarci.
 
+### «Può essere un blocco per Paese»
+
+La sorgente ha rifiutato il collegamento. Il resto del messaggio dice che cosa manca:
+
+- **«Non hai una VPN di lì»**: importa il file di un server di quel Paese. Se ce l'hai già, controlla **Paese** nella finestra VPN.
+- **«Non so di che Paese è il canale»**: clic destro sul canale › **Passa da** › la VPN giusta.
+- **«Non si apre nemmeno da…»**: può essere un link scaduto, un abbonamento, o un'emittente che rifiuta le VPN. Prova un altro
+  server dello stesso Paese.
+
+Dopo una prova andata male l'app aspetta dieci minuti prima di rifarla, o riprova subito se cambi le VPN.
+[Come funziona](usare-app.md#quando-un-canale-è-bloccato-per-paese).
+
 ### Con la VPN un canale non si apre
 
 - **«Non può passare dalla VPN»**: è un tipo di flusso che la VPN dell'app non porta, e hai acceso il blocco. Clic destro ›

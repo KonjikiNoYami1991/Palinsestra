@@ -127,6 +127,7 @@ class _HomePageState extends State<HomePage> {
     }
     widget.reminders.onStart = _reminderStarted;
     widget.windows?.onReturn = player.play;
+    widget.tools?.vpn?.found.addListener(_onVpnFound);
     widget.toOpen?.addListener(_openPlaylist);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openPlaylist());
     lib.guide.addListener(_followGuide);
@@ -240,6 +241,7 @@ class _HomePageState extends State<HomePage> {
       if (player.relay == _relay) player.relay = null;
     }
     widget.windows?.onReturn = null;
+    widget.tools?.vpn?.found.removeListener(_onVpnFound);
     widget.toOpen?.removeListener(_openPlaylist);
     if (player.gate == _allowed) player.gate = null;
     super.dispose();
@@ -270,6 +272,32 @@ class _HomePageState extends State<HomePage> {
       parental,
       reason: '"${channel.name}" è bloccato. Scrivi il PIN per guardarlo.',
     );
+  }
+
+  /// Un canale bloccato per Paese passa ora da una VPN: si dice, e si può
+  /// disfare.
+  void _onVpnFound() {
+    final vpn = widget.tools?.vpn;
+    final rule = vpn?.found.value;
+    if (vpn == null || rule == null || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 12),
+          persist: false,
+          content: Text(
+            '${rule.label} sembra bloccato da qui: ora passa da '
+            '${vpn.profile(rule.vpn)?.name}, e me lo ricordo',
+          ),
+          action: SnackBarAction(
+            label: 'Annulla',
+            // Una scelta esplicita: da qui in poi non ci riprova.
+            onPressed: () =>
+                vpn.setRule(VpnRule(target: rule.target, label: rule.label)),
+          ),
+        ),
+      );
   }
 
   LocalRecorder? get recorder => widget.recorder;

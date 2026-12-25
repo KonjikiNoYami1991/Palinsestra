@@ -91,7 +91,7 @@ Gli script `.sh` accettano `--prova`: mostrano che cosa farebbero, senza fare nu
 ### 🔐 VPN e canali protetti
 - **VPN integrata, OpenVPN e WireGuard** (Windows, macOS, Linux): importi il file del tuo servizio e scegli quali playlist,
   gruppi o canali ci passano. Si collega e si scollega da sola, senza permessi di amministratore; il blocco se la VPN cade
-  è facoltativo ([guida](docs/guide/usare-app.md))
+  è facoltativo. Se un canale è bloccato per Paese prova da sola la VPN di quel Paese e se lo ricorda ([guida](docs/guide/usare-app.md))
 - **Canali DRM** (Widevine, PlayReady, ClearKey) con i moduli ufficiali del sistema e la licenza del tuo servizio: dentro
   l'app su Windows e Android, nel browser su Linux e Mac. Nessuna protezione viene aggirata e questi canali non si registrano
 

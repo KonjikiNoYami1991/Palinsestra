@@ -15,6 +15,7 @@ import 'package:library_core/library_core.dart'
     show ChannelNode, CredentialVault, WltvSidecar, WltvSidecarConfig;
 import 'package:storage_core/storage_core.dart' show DataDir;
 
+import 'src/country_rescue.dart';
 import 'src/app_tools.dart';
 import 'src/backup.dart';
 import 'src/detached.dart';
@@ -114,6 +115,9 @@ Future<void> main(List<String> args) async {
           secrets: secrets,
           apply: backend.setRoutes,
         );
+  if (vpn != null) {
+    playback.rescue = CountryRescue(vpn, resolver: wltv).call;
+  }
   final parental = await ParentalControl.load(File('${root}parental.json'));
   final reminders = await Reminders.load(File('${root}reminders.json'));
   final sync = DeviceSync(
@@ -157,6 +161,7 @@ Future<void> main(List<String> args) async {
       multiview: MultiviewSupport(
         createEngine: MediaKitEngine.new,
         pluginResolver: wltv,
+        rescue: playback.rescue,
         video: (_, engine) => Video(
           controller: (engine as MediaKitEngine).controller,
           controls: null,

@@ -92,7 +92,7 @@ The `.sh` scripts accept `--prova` (dry run): they show what they would do witho
 ### 🔐 VPN and protected channels
 - **Built-in VPN, OpenVPN and WireGuard** (Windows, macOS, Linux): import your service's file and choose which playlists, groups
   or channels use it. It connects and disconnects by itself, with no administrator rights; blocking when the VPN drops is
-  optional ([guide](docs/guide/usare-app.md))
+  optional. If a channel is blocked by country, it tries your VPN for that country and remembers it ([guide](docs/guide/usare-app.md))
 - **DRM channels** (Widevine, PlayReady, ClearKey) with the system's official modules and your service's licence: inside the app
   on Windows and Android, in the browser on Linux and Mac. No protection is bypassed and these channels cannot be recorded
 

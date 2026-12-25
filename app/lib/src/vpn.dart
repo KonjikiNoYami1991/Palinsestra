@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:library_core/library_core.dart' show countryOfVpn;
 import 'package:storage_core/storage_core.dart';
 
 import 'keychain_vault.dart';
@@ -22,6 +23,7 @@ final class VpnProfile {
     this.full = true,
     this.login = false,
     this.block = false,
+    this.country = '',
   });
 
   final String id;
@@ -42,20 +44,24 @@ final class VpnProfile {
   /// Se cade ferma ciò che ci deve passare, invece di usare la rete normale.
   final bool block;
 
+  /// Paese da cui si esce (codice ISO in minuscolo); vuoto = non si sa.
+  final String country;
+
   String get kindName => switch (kind) {
     'openvpn' => 'OpenVPN',
     'wireguard' => 'WireGuard',
     _ => 'VPN',
   };
 
-  VpnProfile withBlock(bool block) => VpnProfile(
+  VpnProfile copyWith({bool? block, String? country}) => VpnProfile(
     id: id,
     name: name,
     endpoint: endpoint,
     kind: kind,
     full: full,
     login: login,
-    block: block,
+    block: block ?? this.block,
+    country: country ?? this.country,
   );
 
   Map<String, Object?> toJson() => {
@@ -66,6 +72,7 @@ final class VpnProfile {
     'full': full,
     'login': login,
     'block': block,
+    'country': country,
   };
 
   static VpnProfile? fromJson(Object? data) => switch (data) {
@@ -77,6 +84,10 @@ final class VpnProfile {
       full: data['full'] != false,
       login: data['login'] == true,
       block: data['block'] == true,
+      country:
+          data['country'] as String? ??
+          countryOfVpn(name, data['endpoint'] as String? ?? '') ??
+          '',
     ),
     _ => null,
   };
@@ -86,7 +97,12 @@ final class VpnProfile {
 /// `RouteTarget`).
 @immutable
 final class VpnRule {
-  const VpnRule({required this.target, required this.label, this.vpn});
+  const VpnRule({
+    required this.target,
+    required this.label,
+    this.vpn,
+    this.auto,
+  });
 
   final String target;
 
@@ -96,10 +112,15 @@ final class VpnRule {
   /// Id della configurazione; `null` = sempre rete normale.
   final String? vpn;
 
+  /// Trovata da sola per un blocco del Paese: i bersagli del canale, dal più
+  /// preciso (`null` = scelta dall'utente, che vince sempre).
+  final List<String>? auto;
+
   Map<String, Object?> toJson() => {
     'target': target,
     'label': label,
     'vpn': vpn,
+    'auto': ?auto,
   };
 
   static VpnRule? fromJson(Object? data) => switch (data) {
@@ -107,6 +128,7 @@ final class VpnRule {
       target: target,
       label: label,
       vpn: data['vpn'] as String?,
+      auto: (data['auto'] as List?)?.cast(),
     ),
     _ => null,
   };
@@ -184,6 +206,7 @@ class VpnController extends ChangeNotifier {
   final _rules = <String, VpnRule>{};
   String? _everything;
   bool _enabled = true;
+  bool _auto = true;
   String? _problem;
 
   /// Segreti di questa sessione: il portachiavi può non esserci.
@@ -203,6 +226,16 @@ class VpnController extends ChangeNotifier {
   /// Interruttore generale: da spento tutto va dalla rete normale, e le
   /// scelte restano per la prossima volta.
   bool get enabled => _enabled;
+
+  /// Se un canale è bloccato per Paese, cerca da sola la VPN giusta.
+  bool get auto => _auto;
+
+  /// L'ultima regola trovata da sola, da dire all'utente.
+  final found = ValueNotifier<VpnRule?>(null);
+
+  /// L'utente ha già deciso da dove passa [route].
+  bool decided(List<String> route) =>
+      _everything != null || route.any(_rules.containsKey);
 
   /// Regole, nell'ordine in cui sono state date.
   Iterable<VpnRule> get rules => _rules.values;
@@ -281,6 +314,7 @@ class VpnController extends ChangeNotifier {
       // `selected`: la prima versione, con una VPN sola per tutto.
       _everything = (data['everything'] ?? data['selected']) as String?;
       _enabled = data['enabled'] != false;
+      _auto = data['auto'] != false;
     } on Object {
       _profiles.clear();
       _rules.clear();
@@ -319,6 +353,7 @@ class VpnController extends ChangeNotifier {
       kind: about['kind'] as String? ?? '',
       full: about['full'] != false,
       login: username.isNotEmpty,
+      country: countryOfVpn(clean, about['endpoint'] as String? ?? '') ?? '',
     );
     _problem = null;
     await _remember(profile, secret);
@@ -420,7 +455,26 @@ class VpnController extends ChangeNotifier {
     await _changed();
   }
 
+  void setAuto(bool on) {
+    _auto = on;
+    _save();
+    notifyListeners();
+  }
+
+  void setCountry(String id, String country) {
+    final i = _profiles.indexWhere((p) => p.id == id);
+    if (i < 0) return;
+    _profiles[i] = _profiles[i].copyWith(country: country);
+    _save();
+    notifyListeners();
+  }
+
   Future<void> setRule(VpnRule rule) async {
+    // Scegliere un gruppo o una playlist annulla ciò che si era trovato da
+    // solo per i loro canali.
+    if (rule.auto == null) {
+      _rules.removeWhere((_, r) => r.auto?.contains(rule.target) ?? false);
+    }
     _rules[rule.target] = rule;
     await _changed();
   }
@@ -434,7 +488,7 @@ class VpnController extends ChangeNotifier {
   Future<void> setBlock(String id, bool block) async {
     final i = _profiles.indexWhere((p) => p.id == id);
     if (i < 0 || _profiles[i].block == block) return;
-    _profiles[i] = _profiles[i].withBlock(block);
+    _profiles[i] = _profiles[i].copyWith(block: block);
     _save();
     await _restart(id);
   }
@@ -456,30 +510,44 @@ class VpnController extends ChangeNotifier {
 
   /// Si collega davvero, anche se non ci passa ancora nulla. Dice com'è
   /// andata (`null` = bene).
-  Future<String?> test(String id) async {
+  Future<String?> test(String id) => through(id, (problem) => problem);
+
+  /// Collega la VPN [id] ed esegue [body] passando da lì, qualunque siano le
+  /// regole. [body] riceve il problema, se non si è collegata.
+  Future<T> through<T>(
+    String id,
+    FutureOr<T> Function(String? problem) body,
+  ) async {
     _testing.add(id);
     try {
-      await _sync();
-      final runner = _runners[id];
-      if (runner == null) return 'La VPN non c\'è più';
-      runner.send({'connect': true});
-      final limit = DateTime.now().add(const Duration(seconds: 40));
-      while (DateTime.now().isBefore(limit)) {
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-        if (_runners[id] != runner) return 'Prova interrotta';
-        switch (runner.state) {
-          case VpnState.up:
-            return null;
-          case VpnState.failed:
-            return runner.problem ?? 'Collegamento non riuscito';
-          default:
-        }
-      }
-      return runner.problem ?? 'Il server non risponde';
+      final problem = await _connect(id);
+      return await NetworkOptions.via([_only(id)], () async => body(problem));
     } finally {
       _testing.remove(id);
       await _sync();
     }
+  }
+
+  static String _only(String id) => 'v:$id';
+
+  Future<String?> _connect(String id) async {
+    await _sync();
+    final runner = _runners[id];
+    if (runner == null) return 'La VPN non c\'è più';
+    runner.send({'connect': true});
+    final limit = DateTime.now().add(const Duration(seconds: 40));
+    while (DateTime.now().isBefore(limit)) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (_runners[id] != runner) return 'Prova interrotta';
+      switch (runner.state) {
+        case VpnState.up:
+          return null;
+        case VpnState.failed:
+          return runner.problem ?? 'Collegamento non riuscito';
+        default:
+      }
+    }
+    return runner.problem ?? 'Il server non risponde';
   }
 
   /// Fa partire e ferma i programmi d'appoggio secondo le regole, e manda le
@@ -506,20 +574,24 @@ class VpnController extends ChangeNotifier {
   }
 
   Future<void> _sendRoutes() {
-    final routes = !_enabled
+    final routes = !_enabled && _testing.isEmpty
         ? const NetworkRoutes()
         : NetworkRoutes(
             tunnels: {
               for (final p in _profiles)
-                if (inUse(p.id))
+                if (_testing.contains(p.id) || _enabled && inUse(p.id))
                   p.id: NetworkTunnel(
                     proxy: _runners[p.id]?.proxy,
                     private: _runners[p.id]?.private ?? const [],
                     block: p.block,
                   ),
             },
-            rules: {for (final r in _rules.values) r.target: r.vpn},
-            everything: _everything,
+            rules: {
+              if (_enabled)
+                for (final r in _rules.values) r.target: r.vpn,
+              for (final id in _testing) _only(id): id,
+            },
+            everything: _enabled ? _everything : null,
           );
     return _applying = _applying.then((_) => _apply(routes));
   }
@@ -681,6 +753,7 @@ class VpnController extends ChangeNotifier {
   void _save() {
     final text = const JsonEncoder.withIndent('  ').convert({
       'enabled': _enabled,
+      'auto': _auto,
       'everything': ?_everything,
       'profiles': [for (final p in _profiles) p.toJson()],
       'rules': [for (final r in _rules.values) r.toJson()],

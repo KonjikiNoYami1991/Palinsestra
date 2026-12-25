@@ -309,8 +309,14 @@ class _VpnSectionState extends State<VpnSection> {
           for (final r in vpn.rules)
             if (r.vpn == id)
               InputChip(
-                avatar: Icon(_iconOf(r.target), size: 18),
+                avatar: Icon(
+                  r.auto != null ? Icons.auto_awesome : _iconOf(r.target),
+                  size: 18,
+                ),
                 label: Text(r.label),
+                tooltip: r.auto != null
+                    ? 'Trovata da sola: da qui era bloccato'
+                    : null,
                 deleteButtonTooltipMessage: 'Togli ${r.label}',
                 onDeleted: () => vpn.clearRule(r.target),
               ),
@@ -326,6 +332,36 @@ class _VpnSectionState extends State<VpnSection> {
       ),
     ],
   );
+
+  /// Serve a sapere da quale VPN provare un canale bloccato per Paese.
+  Widget _country(BuildContext context, VpnProfile p) =>
+      PopupMenuButton<String>(
+        key: Key('vpn-country-${p.name}'),
+        tooltip: 'Paese di ${p.name}',
+        initialValue: p.country,
+        onSelected: (c) => vpn.setCountry(p.id, c),
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: '', child: Text('Non lo so')),
+          for (final c
+              in knownCountries.toList()
+                ..sort((a, b) => countryName(a).compareTo(countryName(b))))
+            PopupMenuItem(value: c, child: Text(countryName(c))),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                p.country.isEmpty
+                    ? 'Paese: scegli'
+                    : 'Paese: ${countryName(p.country)}',
+              ),
+              const Icon(Icons.arrow_drop_down),
+            ],
+          ),
+        ),
+      );
 
   static IconData _iconOf(String target) => switch (target[0]) {
     's' => Icons.playlist_play,
@@ -368,6 +404,7 @@ class _VpnSectionState extends State<VpnSection> {
                         ].join(' · '),
                         style: t.textTheme.bodySmall,
                       ),
+                      _country(context, p),
                     ],
                   ),
                 ),
@@ -479,6 +516,18 @@ class _VpnSectionState extends State<VpnSection> {
                   : const Text('Spente: tutto va dalla rete normale'),
               value: vpn.enabled,
               onChanged: vpn.setEnabled,
+            ),
+          if (!empty)
+            SwitchListTile(
+              key: const Key('vpn-auto'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Trova da sola la VPN giusta'),
+              subtitle: const Text(
+                'Se un canale è bloccato per Paese prova la VPN di quel Paese, '
+                'e se funziona se lo ricorda',
+              ),
+              value: vpn.auto,
+              onChanged: vpn.enabled ? vpn.setAuto : null,
             ),
           if (vpn.problem case final problem?)
             Padding(
