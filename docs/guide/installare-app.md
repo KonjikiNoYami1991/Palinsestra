@@ -92,6 +92,7 @@ macOS 12 o successivo, processore Apple o Intel.
 
    ```sh
    sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+   sudo xcodebuild -runFirstLaunch
    ```
 
 2. Installa **CocoaPods**. Con [Homebrew](https://brew.sh/it/): `brew install cocoapods`

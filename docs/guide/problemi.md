@@ -32,6 +32,11 @@ powershell -ExecutionPolicy Bypass -File install\app.ps1
 
 Attiva la **Modalità sviluppatore**: Win+R, `ms-settings:developers`, sposta l'interruttore.
 
+### Mac: errore su `CoreSimulator` o «xcodebuild failed to load a required plug-in»
+
+Xcode non ha completato il primo avvio, per esempio dopo un aggiornamento. Lancia `sudo xcodebuild -runFirstLaunch`, poi di
+nuovo lo script.
+
 ### «Il file scaricato non è quello atteso»
 
 Il download si è rovinato e lo script lo ha buttato. Rilancialo. Se succede sempre, un antivirus o la rete stanno cambiando

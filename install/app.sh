@@ -136,6 +136,14 @@ if [ "$PLATFORM" = linux ]; then
 else
   xcodebuild -version >/dev/null 2>&1 ||
     die "Serve Xcode (gratis, dall'App Store). Dopo averlo installato aprilo una volta, poi: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
+  # Senza il primo avvio mancano dei componenti e la compilazione si ferma più avanti, con un errore oscuro.
+  # 0 = tutto a posto; 64 = opzione sconosciuta a un Xcode vecchio, quindi non si può dire.
+  first_launch=0
+  xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1 || first_launch=$?
+  case "$first_launch" in
+    0 | 64) ;;
+    *) die "Xcode deve ancora completare il primo avvio. Lancia questo comando, poi di nuovo lo script: sudo xcodebuild -runFirstLaunch" ;;
+  esac
   command -v pod >/dev/null 2>&1 ||
     die "Serve CocoaPods. Con Homebrew: brew install cocoapods"
   echo "  ✓ Xcode e CocoaPods ci sono"
