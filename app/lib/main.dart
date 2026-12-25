@@ -328,6 +328,8 @@ Future<void> _detached(String address) async {
   final engine = HybridEngine(clear, drm);
   // Senza aspettare: il motore è pronto solo quando la finestra c'è.
   unawaited(link.settings.applyTo(engine));
+  // L'uscita audio si cambia anche dal menù di questa finestra.
+  link.settings.addListener(() => link.settings.applySound(engine));
   final playback = PlaybackController(engine, pluginResolver: link);
   playback.aspect.addListener(() => drm.setAspect(playback.aspect.value));
   Future<void> close() async {

@@ -81,6 +81,7 @@ final class MediaKitEngine implements PlaybackEngine {
     if (_videoPicked) {
       _videoPicked = false;
       await _set('vid', 'auto');
+      await _set('aid', 'auto');
     }
     // Nel frattempo si è cambiato canale, o si è accesa la VPN.
     if (opened != _opened) return;
@@ -330,6 +331,24 @@ final class MediaKitEngine implements PlaybackEngine {
     ]..sort((a, b) => a.bitrate! - b.bitrate!);
     if (video.length < 2) return;
     await selectTrack(TrackKind.video, (low ? video.first : video.last).id);
+    await _followAudio((low ? video.first : video.last).bitrate!);
+  }
+
+  /// In HLS ogni qualità ha il suo audio: tenendo quello di prima si
+  /// scaricherebbero tutte e due.
+  Future<void> _followAudio(int bitrate) async {
+    final list = jsonDecode(await _prop('track-list') ?? '[]');
+    if (list is! List) return;
+    final audio = [
+      for (final t in list)
+        if (t is Map && t['type'] == 'audio') t,
+    ];
+    final now = audio.where((t) => t['selected'] == true).firstOrNull;
+    if (now == null || now['hls-bitrate'] == bitrate) return;
+    final same = audio
+        .where((t) => t['hls-bitrate'] == bitrate && t['lang'] == now['lang'])
+        .firstOrNull;
+    if (same != null) await _set('aid', '${same['id']}');
   }
 
   bool _low = false;

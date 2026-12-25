@@ -106,7 +106,8 @@ final class XtreamLogin {
         scheme: u.scheme,
         host: u.host,
         port: u.hasPort ? u.port : null,
-        pathSegments: [...path.take(i), ''],
+        // Con `pathSegments` vuoti la barra finale andrebbe persa.
+        path: ['', ...path.take(i).map(Uri.encodeComponent), ''].join('/'),
       ),
       path[i + 1],
       path[i + 2],
