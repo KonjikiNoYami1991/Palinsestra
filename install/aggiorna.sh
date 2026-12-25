@@ -3,7 +3,7 @@
 # shellcheck shell=bash
 #
 # Usato dagli altri script con `--aggiorna`: non si lancia da solo.
-# Chi lo carica definisce DRY (1 = solo prova). Compatibile con la bash 3.2 di macOS.
+# Chi lo carica ha già caricato comune.sh. Compatibile con la bash 3.2 di macOS.
 
 # pull_source CARTELLA: scarica la versione nuova del repository privato.
 # L'accesso è quello del programma di GitHub (gh), se c'è, altrimenti quello
@@ -23,7 +23,7 @@ pull_source() {
     set -- "$@" -c credential.https://github.com.helper= \
       -c 'credential.https://github.com.helper=!gh auth git-credential'
   fi
-  echo "  \$ git -C $dir pull --ff-only"
+  info "\$ git -C $dir pull --ff-only"
   [ "$DRY" = 1 ] || as_owner "$as" "${home:-}" "$@" pull --ff-only
 }
 

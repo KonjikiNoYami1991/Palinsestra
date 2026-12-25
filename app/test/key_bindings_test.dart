@@ -42,6 +42,7 @@ void main() {
     final again = await AppSettings.load(file);
     expect(again.keysOf(AppAction.stats), [LogicalKeyboardKey.keyU]);
     expect(again.keysOf(AppAction.info), [
+      LogicalKeyboardKey.keyO,
       LogicalKeyboardKey.info,
       LogicalKeyboardKey.keyI,
     ]);

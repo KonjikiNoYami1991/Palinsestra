@@ -336,34 +336,73 @@ class LibraryController extends ChangeNotifier {
       all = _filtered(_shown(group?.allChannels ?? const <ChannelNode>[]));
     }
     if (_query.isEmpty) {
-      return sortChannels(all, _sort, normalizer: lib.normalizer);
+      return sortChannels(
+        all,
+        _sort,
+        normalizer: lib.normalizer,
+        numberOf: numberOf,
+      );
     }
     // Ricerca tollerante (accenti, refusi, gruppo, numero): con l'ordine
     // della playlist vengono prima i più somiglianti, altrimenti vale
     // l'ordinamento scelto.
-    final found = ChannelSearch(_query, normalizer: lib.normalizer).rank(all);
+    final found = ChannelSearch(
+      _query,
+      normalizer: lib.normalizer,
+      numberOf: numberOf,
+    ).rank(all);
     return _sort == ChannelSort.playlist
         ? found
-        : sortChannels(found, _sort, normalizer: lib.normalizer);
+        : sortChannels(
+            found,
+            _sort,
+            normalizer: lib.normalizer,
+            numberOf: numberOf,
+          );
   }
 
-  /// Canale con il numero [n] digitato da tastiera o telecomando: prima
-  /// per `tvg-chno` (nella vista, poi in tutta la libreria), altrimenti la
-  /// posizione n-esima nella vista attuale (da 1). `null` se non c'è.
+  /// Numeri dati dall'utente ai canali (chiave del canale → numero). Vincono
+  /// su quelli della playlist, che non viene mai toccata. Salvati nelle
+  /// preferenze (`settings.json`), come l'ordine dei gruppi.
+  Map<String, int> get numbers => Map.unmodifiable(_numbers);
+  Map<String, int> _numbers = const {};
+
+  void setNumbers(Map<String, int> numbers) {
+    _numbers = Map.of(numbers);
+    notifyListeners();
+  }
+
+  /// Numero di un canale: quello dato dall'utente, altrimenti il `tvg-chno`.
+  num? numberOf(ChannelNode c) => ChannelNumbers(_numbers).of(c);
+
+  /// Dà [n] a [c] (`null` = torna al numero della playlist). Un numero sta su
+  /// un canale solo: chi l'aveva ricevuto dall'utente lo perde.
+  void setNumber(ChannelNode c, int? n) => setNumbers({
+    for (final MapEntry(:key, :value) in _numbers.entries)
+      if (key != c.key.value && value != n) key: value,
+    c.key.value: ?n,
+  });
+
+  /// Numera [channels] di seguito a partire da [from].
+  void numberInOrder(Iterable<ChannelNode> channels, int from) {
+    // Lo stesso canale può comparire in più gruppi: conta una volta sola.
+    final keys = {for (final c in channels) c.key.value};
+    final given = {for (final (i, k) in keys.indexed) k: from + i};
+    final taken = given.values.toSet();
+    setNumbers({
+      for (final MapEntry(:key, :value) in _numbers.entries)
+        if (!taken.contains(value)) key: value,
+      ...given,
+    });
+  }
+
+  /// Canale con il numero [n] digitato da tastiera o telecomando, con la
+  /// regola di [ChannelNumbers]. `null` se non c'è.
   ChannelNode? channelByNumber(int n) {
     final lib = _library;
-    if (lib == null || n <= 0) return null;
-    final visible = visibleChannels;
-    for (final list in [visible, _shown(lib.root.allChannels)]) {
-      for (final c in list) {
-        if (channelNumber(c) == n) return c;
-      }
-    }
-    // Nessun numero nella playlist: vale la posizione nell'elenco.
-    final anyNumbered = lib.root.allChannels.any(
-      (c) => channelNumber(c) != null,
-    );
-    return !anyNumbered && n <= visible.length ? visible[n - 1] : null;
+    if (lib == null) return null;
+    return ChannelNumbers(_numbers)
+        .find(n, visible: visibleChannels, all: _shown(lib.root.allChannels));
   }
 
   /// Ordinamento della vista: di base quello della playlist. Gli altri

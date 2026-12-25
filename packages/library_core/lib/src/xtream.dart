@@ -220,6 +220,9 @@ final class XtreamLogin {
       out.write('#EXTINF:-1');
       attribute('tvg-id', _clean(s['epg_channel_id']));
       attribute('tvg-logo', _clean(s['stream_icon']));
+      if (xtreamInt(s['num']) case final n? when n > 0) {
+        attribute('tvg-chno', '$n');
+      }
       attribute('group-title', groups['${s['category_id']}'] ?? '');
       if (xtreamInt(s['tv_archive']) == 1) {
         attribute('catchup', 'xc');

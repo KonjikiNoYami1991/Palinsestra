@@ -27,7 +27,7 @@ recordings and an optional homelab server.
 </div>
 
 > ⚠️ **Status (December 2026):** in development. The desktop app is complete enough for first trials: on Linux it has been
-> built and used with test streams, on macOS it **starts and plays real channels**, on Windows it has **never been built**.
+> built and used with test streams, on macOS it **starts and plays real channels**, on Windows it **installs and works**.
 > Android and iOS have a project that was never built. Details in [What has been tried](#-what-has-been-tried).
 
 ## 🚀 Getting started
@@ -46,7 +46,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
 { command -v gh >/dev/null || brew install gh; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-~/Palinsestra/install/app.sh --aggiorna
+~/Palinsestra/install/app.sh --update
 ```
 
 </details>
@@ -57,7 +57,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
 In **PowerShell** (no need to run it as administrator):
 
 ```powershell
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; $env:Path += ";$env:ProgramFiles\Git\cmd" }; if (-not (Test-Path "$HOME\Palinsestra")) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$HOME\Palinsestra" }; powershell -ExecutionPolicy Bypass -File "$HOME\Palinsestra\install\app.ps1" -Aggiorna
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; $env:Path += ";$env:ProgramFiles\Git\cmd" }; if (-not (Test-Path "$HOME\Palinsestra")) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$HOME\Palinsestra" }; powershell -ExecutionPolicy Bypass -File "$HOME\Palinsestra\install\app.ps1" -Update
 ```
 
 </details>
@@ -69,7 +69,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --
 { command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-~/Palinsestra/install/app.sh --aggiorna
+~/Palinsestra/install/app.sh --update
 ```
 
 For Debian and Ubuntu; on Fedora and Arch the first line changes: see the [guide](docs/guide/installare-app.md#-linux).
@@ -85,7 +85,7 @@ Docker must already be installed.
 { command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-~/Palinsestra/install/server-docker.sh --aggiorna
+~/Palinsestra/install/server-docker.sh --update
 ```
 
 </details>
@@ -97,11 +97,12 @@ Docker must already be installed.
 { command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
 { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
 { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
-$(command -v sudo) ~/Palinsestra/install/server-linux.sh --aggiorna
+$(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 ```
 
 </details>
 
+The scripts speak **English or Italian**, following your system language; to choose it: `--lang en` (`-Lang en` on Windows).
 The project is private: **the first time, the browser opens to sign in to GitHub**, with an account that can see it. The
 sign-in is kept by GitHub's own program (on Windows, by Git); the commands contain no passwords or tokens.
 
@@ -187,7 +188,7 @@ Python; see the [guide](docs/guide/worldlivetv.md).
 |---|---|---|
 | Playlists, guide, library, storage | Automated tests | Real playlists and guides |
 | App on Linux | Built, installed and used with test streams | Real channels; Fedora and Arch |
-| App on Windows | Parts of the code, from Linux; script on a real PC, up to the build | Build and use |
+| App on Windows | On a real PC: built and installed with the script, started and working | Updating, recordings, VPN, DRM channels |
 | App on macOS | On macOS 27.3: built with the script, started, real channels from a free list and a direct 4K stream | Updating, recordings, VPN, DRM channels |
 | Server | Automated tests; installation on Ubuntu 24.04 | Full Docker image build, LXC, ARM |
 | VPN | On Linux with test servers | A real VPN service, Windows and macOS |
@@ -201,7 +202,7 @@ Python; see the [guide](docs/guide/worldlivetv.md).
 |---|---|
 | Linux | Works with test streams |
 | macOS | Works with real channels (tried on macOS 27.3) |
-| Windows | Ready to build, script partly tried on a real PC |
+| Windows | Works (tried on a real PC) |
 | Android · Android TV · Google TV | Project written (gestures and picture-in-picture included), never built; no VPN and no automatic 50/60 Hz switching |
 | Fire TV Stick (Fire OS) | Same as Android (same app) |
 | Fire TV on Vega OS | Under evaluation (cannot run Android apps) |
@@ -212,7 +213,7 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 
 ## 🔭 What is missing
 
-- **Real-world trials**: Windows, macOS and real channels, first of all
+- **Real-world trials**: recordings, VPN and DRM channels on Windows and macOS, first of all
 - **Phones and TVs**: building and trying Android, Android TV and iOS, a couch-friendly interface, automatic 50/60 Hz
 - **Player**: teletext and DVB subtitles on real channels, quality limits per Wi-Fi or mobile network
 - **Recordings**: HLS channels with audio separate from video

@@ -49,13 +49,16 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ App: registrazioni sul computer (con regole), pausa della diretta, ricerca nella guida, backup e ripristino, controllo
   WorldLiveTV. Usata a mano su Linux con flussi di prova, mai con canali veri.
 - ⚠️ `app/android` e `app/ios`: progetti scritti ma **mai compilati** (in cloud la rete blocca `dl.google.com`). macOS
-  27.3: compilata con `install/app.sh`, parte, canali veri ok (non ancora VPN, DRM, registrazioni). Windows mai compilato su
-  una macchina vera; `install/app.ps1` provato fino alla compilazione.
+  27.3: compilata con `install/app.sh`, parte, canali veri ok (non ancora VPN, DRM, registrazioni). Windows:
+  compilata e installata con `install/app.ps1` su un PC vero, funziona (stesse prove mancanti del Mac).
 - ✅ Canali DRM: provati con un flusso cifrato ClearKey, app su Linux + Chrome. Mai provati: Widevine e PlayReady veri,
   WebView2 su Windows, WebView su Android. Vedi `docs/ARCHITECTURE.md`, «Canali protetti (DRM)».
 - ✅ VPN dell'app, OpenVPN e WireGuard (`vpn/`, Go, spazio utente), a richiesta e solo per playlist, gruppi o canali scelti:
   provata su Linux a schermo con un server OpenVPN 2.6. Se un canale è bloccato per Paese trova da sola la VPN giusta
   (provato con un blocco simulato). Mai provati: un servizio VPN vero, Windows e macOS veri. Vedi `docs/ARCHITECTURE.md`, «VPN dell'app».
+- ✅ Listoni: scelta in blocco dei gruppi da importare (`import_selection.dart`), varianti apribili nell'elenco, colonne
+  nascondibili (B, C), numeri dei canali dati dall'utente (`channelNumbers` in `settings.json`, per utente, chiave del
+  canale → numero; vincono sul `tvg-chno`, la playlist non cambia).
 - ✅ `packages/backend_core`: archivi e pianificatori in un isolate, senza Flutter, usati da app e server.
 - ✅ `server/`: prima versione (playlist e guida unificate, stream condivisi con failover sicuro, WorldLiveTV
   tramite sidecar, pagina di amministrazione, registrazioni essenziali, backup, Docker/LXC). L'app si collega con indirizzo e token.
@@ -137,7 +140,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 |---|---|
 | `CLAUDE.md` | Regole brevi caricate automaticamente a ogni turno |
 | `docs/guide/` | Guide per chi usa app e server (da aggiornare insieme alle funzioni), con schermate |
-| `install/` | Script d'installazione facoltativi: app (Linux, macOS, Windows), server (Docker, systemd) |
+| `install/` | Script d'installazione facoltativi: app (Linux, macOS, Windows), server (Docker, systemd). Messaggi in italiano e inglese (richiesta utente): `info "italiano" "inglese"`, vedi `comune.sh` |
 | `docs/MASTER.md` | Questo documento: contesto e decisioni |
 | `TODO.md` | Elenco operativo completo, per area |
 | `docs/ARCHITECTURE.md` | Schema dei componenti e principi tecnici |

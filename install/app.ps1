@@ -3,26 +3,44 @@
 <#
 .SYNOPSIS
 Compila e installa l'app Palinsestra su Windows 10/11, solo per il tuo utente.
+Builds and installs the Palinsestra app on Windows 10/11, for your user only.
 
 .DESCRIPTION
 Fa tutto da solo, senza chiedere conferme: dice che cosa manca, lo installa (accettando le licenze
 di quei programmi) e prosegue. Restano solo le richieste di permesso di Windows.
 Guida passo per passo, anche senza script: docs\guide\installare-app.md
 
-Dalla cartella del repository:
+Does everything by itself, without asking for confirmation: it says what is missing, installs it
+(accepting the licences of those programs) and goes on. Only Windows' own permission prompts remain.
+Step-by-step guide, also without the script (in Italian): docs\guide\installare-app.md
+
+Dalla cartella del repository / From the repository folder:
   powershell -ExecutionPolicy Bypass -File install\app.ps1
 
 .PARAMETER Aggiorna
 Scarica la versione nuova di Palinsestra e la installa.
+-Update: downloads the new version of Palinsestra and installs it.
 .PARAMETER Prova
 Mostra che cosa farebbe, senza fare nulla.
+-DryRun: shows what it would do, without doing anything.
 .PARAMETER Si
 Con -Disinstalla, toglie l'app senza chiedere conferma. Altrove non serve.
+-Yes: with -Uninstall, removes the app without asking for confirmation. Not needed elsewhere.
 .PARAMETER Disinstalla
 Toglie l'app. Playlist e preferenze restano.
+-Uninstall: removes the app. Playlists and settings stay.
+.PARAMETER Lingua
+Lingua dei messaggi, it o en. Senza, segue quella di Windows.
+-Lang: language of the messages, it or en. By default it follows Windows.
 #>
 [CmdletBinding()]
-param([switch]$Prova, [switch]$Si, [switch]$Disinstalla, [switch]$Aggiorna)
+param(
+    [Alias('DryRun')][switch]$Prova,
+    [Alias('Yes')][switch]$Si,
+    [Alias('Uninstall')][switch]$Disinstalla,
+    [Alias('Update')][switch]$Aggiorna,
+    [Alias('Lang')][ValidateSet('it', 'en')][string]$Lingua
+)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # senza, su PowerShell 5.1 i download sono lentissimi
@@ -40,8 +58,16 @@ $Exe = Join-Path $Dest 'palinsestra.exe'
 $Shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Palinsestra.lnk'
 $Data = Join-Path $env:APPDATA 'Palinsestra'
 
-function Say($Text) { Write-Host "`n$Text" -ForegroundColor Cyan }
-function Stop-Here($Text) { Write-Host "`nX $Text" -ForegroundColor Red; exit 1 }
+# Vince -Lingua, poi PALINSESTRA_LANG, poi la lingua di Windows; se non è l'italiano si usa l'inglese.
+if ($Lingua) { $env:PALINSESTRA_LANG = $Lingua } # vale anche per lo script che riparte dopo un aggiornamento
+$Wanted = if ($env:PALINSESTRA_LANG) { $env:PALINSESTRA_LANG } else { (Get-UICulture).Name }
+$Italian = $Wanted -match '^it\b'
+# Ogni messaggio si scrive nelle due lingue, prima italiano e poi inglese.
+function Select-Text($It, $En) { if ($Italian) { $It } else { $En } }
+function Say($It, $En) { Write-Host "`n$(Select-Text $It $En)" -ForegroundColor Cyan }
+function Stop-Here($It, $En) { Write-Host "`nX $(Select-Text $It $En)" -ForegroundColor Red; exit 1 }
+function Write-Info($It, $En) { Write-Host "  $(Select-Text $It $En)" }
+function Write-Problem($It, $En) { Write-Host "  ! $(Select-Text $It $En)" -ForegroundColor Yellow }
 # Mostra il comando, poi lo esegue (con -Prova si ferma alla prima parte).
 function Invoke-Step($Text, [scriptblock]$Action) {
     Write-Host "  > $Text"
@@ -51,14 +77,16 @@ function Invoke-Tool($File, [string[]]$Arguments) {
     Write-Host "  > $File $($Arguments -join ' ')"
     if ($Prova) { return }
     & $File @Arguments
-    if ($LASTEXITCODE -ne 0) { Stop-Here "Il comando qui sopra non è riuscito (codice $LASTEXITCODE)." }
+    if ($LASTEXITCODE -ne 0) { Stop-Here "Il comando qui sopra non è riuscito (codice $LASTEXITCODE)." `
+        "The command above failed (code $LASTEXITCODE)." }
 }
 
 # Installa un programma con winget. Il codice d'uscita non dice molto (3010 =
 # "da riavviare"): chi chiama controlla il risultato.
 function Install-Package($Id, [string[]]$Extra = @()) {
     if (-not $Prova -and -not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        Stop-Here "winget non c'è: segui la guida (docs\guide\installare-app.md) per installare a mano $Id."
+        Stop-Here "winget non c'è: segui la guida (docs\guide\installare-app.md) per installare a mano $Id." `
+            "winget is missing: follow the guide (docs\guide\installare-app.md, in Italian) to install $Id by hand."
     }
     $All = @('install', '-e', '--id', $Id, '--accept-package-agreements', '--accept-source-agreements') + $Extra
     Invoke-Step "winget $($All -join ' ')" { & winget @All | Out-Host }
@@ -71,7 +99,7 @@ function Install-Package($Id, [string[]]$Extra = @()) {
 # Esegue un programma come amministratore: Windows chiede il permesso.
 # Torna il codice d'uscita; $null se il permesso è negato.
 function Invoke-Elevated($File, [string]$Arguments) {
-    Write-Host "  > (amministratore) $File $Arguments"
+    Write-Host "  > ($(Select-Text 'amministratore' 'administrator')) $File $Arguments"
     if ($Prova) { return 0 }
     try {
         $Process = Start-Process -FilePath $File -ArgumentList $Arguments -Verb RunAs -Wait -PassThru -WorkingDirectory $env:SystemRoot
@@ -82,43 +110,50 @@ function Invoke-Elevated($File, [string]$Arguments) {
 # Serve anche a Flutter, non solo per aggiornare.
 function Install-Git {
     if (Get-Command git -ErrorAction SilentlyContinue) { Write-Host '  OK Git'; return }
-    Write-Host '  Manca Git. Lo installo con winget: Windows ti chiederà il permesso.'
+    Write-Info 'Manca Git. Lo installo con winget: Windows ti chiederà il permesso.' `
+        'Git is missing. Installing it with winget: Windows will ask for permission.'
     Install-Package 'Git.Git'
     if (-not $Prova -and -not (Get-Command git -ErrorAction SilentlyContinue)) {
-        Stop-Here 'Git non risulta installato: qui sopra c''è il motivo. Se dice che è andato bene, riapri il terminale e rilancia.'
+        Stop-Here 'Git non risulta installato: qui sopra c''è il motivo. Se dice che è andato bene, riapri il terminale e rilancia.' `
+            'Git does not appear to be installed: the reason is shown above. If it says it went well, reopen the terminal and run this again.'
     }
 }
 
 # Si sostituisce o si toglie solo una cartella che contiene davvero l'app.
 if ((Test-Path $Dest) -and -not (Test-Path $Exe)) {
-    Stop-Here "$Dest esiste ma non sembra Palinsestra: non la tocco."
+    Stop-Here "$Dest esiste ma non sembra Palinsestra: non la tocco." `
+        "$Dest exists but does not look like Palinsestra: leaving it alone."
 }
 if (-not $Prova -and (Get-Process -Name palinsestra -ErrorAction SilentlyContinue)) {
-    Stop-Here 'Palinsestra è aperta: chiudila e rilancia lo script.'
+    Stop-Here 'Palinsestra è aperta: chiudila e rilancia lo script.' `
+        'Palinsestra is open: close it and run this script again.'
 }
 
 # --------------------------------------------------------- disinstallazione
 if ($Disinstalla) {
-    Say "Tolgo l'app"
-    Write-Host "  $Dest`n  $Shortcut`n  $Tools (gli strumenti per compilare)"
+    Say "Tolgo l'app" "Removing the app"
+    Write-Info "$Dest`n  $Shortcut`n  $Tools (gli strumenti per compilare)" "$Dest`n  $Shortcut`n  $Tools (the build tools)"
     # L'unica conferma di tutto lo script: qui si cancella.
-    if (-not ($Si -or $Prova) -and (Read-Host 'Procedo? [s/N]') -notmatch '^(s|si|sì|y|yes)$') {
-        Write-Host 'Non ho cambiato nulla.'; exit 0
+    if (-not ($Si -or $Prova) -and (Read-Host (Select-Text 'Procedo? [s/N]' 'Continue? [y/N]')) -notmatch '^(s|si|sì|y|yes)$') {
+        Write-Info 'Non ho cambiato nulla.' 'Nothing was changed.'
+        exit 0
     }
     foreach ($Path in $Dest, $Shortcut, $Tools) {
-        if (Test-Path $Path) { Invoke-Step "Rimuovo $Path" { Remove-Item -Recurse -Force $Path } }
+        if (Test-Path $Path) { Invoke-Step (Select-Text "Rimuovo $Path" "Removing $Path") { Remove-Item -Recurse -Force $Path } }
     }
-    Say "Fatto. Playlist, preferiti e impostazioni sono rimasti in $Data"
+    Say "Fatto. Playlist, preferiti e impostazioni sono rimasti in $Data" `
+        "Done. Playlists, favourites and settings are still in $Data"
     exit 0
 }
 
 if (-not (Test-Path (Join-Path $Root 'app\pubspec.yaml'))) {
-    Stop-Here 'Lo script va lanciato dalla copia completa del repository.'
+    Stop-Here 'Lo script va lanciato dalla copia completa del repository.' `
+        'Run this script from a full copy of the repository.'
 }
 
 # ----------------------------------------------------------- aggiornamento
 if ($Aggiorna) {
-    Say 'Scarico la versione nuova'
+    Say 'Scarico la versione nuova' 'Downloading the new version'
     Install-Git
     $Source = $Root
     if (-not (Test-Path (Join-Path $Root '.git'))) {
@@ -127,19 +162,24 @@ if ($Aggiorna) {
         if ((Test-Path $Source) -and
             -not ((Test-Path (Join-Path $Source '.git')) -and (Test-Path (Join-Path $Source 'install\app.ps1')))) {
             Stop-Here ("$Source esiste già e non è una copia aggiornabile di Palinsestra: non la tocco. " +
-                'Spostala, o scegli un''altra cartella con PALINSESTRA_SOURCE_DIR.')
+                'Spostala, o scegli un''altra cartella con PALINSESTRA_SOURCE_DIR.') `
+            ("$Source already exists and is not an updatable copy of Palinsestra: leaving it alone. " +
+                'Move it, or choose another folder with PALINSESTRA_SOURCE_DIR.')
         }
     }
     # Git racconta su stderr che cosa fa: non sono errori per lo script.
     $ErrorActionPreference = 'Continue'
     if (Test-Path (Join-Path $Source '.git')) { Invoke-Tool 'git' @('-C', $Source, 'pull', '--ff-only') }
     else {
-        Write-Host "  Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:`n    $Source"
-        Write-Host '  Il repository è privato: la prima volta si apre il browser per entrare in GitHub.'
+        Write-Info "Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:`n    $Source" `
+            "This folder comes from a ZIP, which cannot be updated. Putting an updatable copy in:`n    $Source"
+        Write-Info 'Il repository è privato: la prima volta si apre il browser per entrare in GitHub.' `
+            'The repository is private: the first time, the browser opens so you can sign in to GitHub.'
         Invoke-Tool 'git' @('clone', 'https://github.com/KonjikiNoYami1991/Palinsestra.git', $Source)
-        Write-Host "  La cartella dello ZIP resta dov'è. D'ora in poi usa $Source"
+        Write-Info "La cartella dello ZIP resta dov'è. D'ora in poi usa $Source" `
+            "The ZIP folder stays where it is. From now on use $Source"
     }
-    if ($Prova) { Say 'Era solo una prova: non ho cambiato nulla.'; exit 0 }
+    if ($Prova) { Say 'Era solo una prova: non ho cambiato nulla.' 'This was only a dry run: nothing was changed.'; exit 0 }
     # Riparte lo script appena scaricato.
     $Again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Source 'install\app.ps1'))
     & (Get-Process -Id $PID).Path @Again
@@ -147,7 +187,7 @@ if ($Aggiorna) {
 }
 
 # ------------------------------------------------------ programmi necessari
-Say '1/4 - Programmi necessari'
+Say '1/4 - Programmi necessari' '1/4 - Required programs'
 Install-Git
 
 # Gli stessi requisiti che controlla Flutter (visual_studio.dart): il carico di lavoro C++, non solo
@@ -174,10 +214,12 @@ function Test-WindowsSdk {
     return [bool]($Folder -and (Test-Path (Join-Path $Folder 'Include\10.*')))
 }
 $VsPath = Find-VsReady 'installationPath'
-if ($VsPath -and (Test-WindowsSdk)) { Write-Host "  OK Strumenti C++: $VsPath" }
+if ($VsPath -and (Test-WindowsSdk)) { Write-Info "OK Strumenti C++: $VsPath" "OK C++ tools: $VsPath" }
 else {
-    Write-Host '  Mancano gli strumenti C++ di Microsoft (compilatore, CMake, ATL e Windows SDK).'
-    Write-Host '  Li installo: sono diversi GB e Windows ti chiederà il permesso. Può volerci parecchio.'
+    Write-Info 'Mancano gli strumenti C++ di Microsoft (compilatore, CMake, ATL e Windows SDK).' `
+        'Microsoft''s C++ tools are missing (compiler, CMake, ATL and Windows SDK).'
+    Write-Info 'Li installo: sono diversi GB e Windows ti chiederà il permesso. Può volerci parecchio.' `
+        'Installing them: they are several GB and Windows will ask for permission. This can take a while.'
     $Existing = if ($VsPath) { $VsPath } else { Find-Vs 'installationPath' }
     $Code = 0
     if ($Existing) {
@@ -187,7 +229,8 @@ else {
         # Il Windows SDK arriva con i componenti consigliati del carico di lavoro.
         $Parts = "--add $Workload --includeRecommended --add " + ($Needed -join ' --add ')
         $Code = Invoke-Elevated (Join-Path $VsDir 'setup.exe') "modify --installPath `"$Existing`" $Parts --passive --norestart"
-        if ($null -eq $Code) { Stop-Here 'Serve il permesso di amministratore per aggiungere i componenti. Rilancia e rispondi Sì a Windows.' }
+        if ($null -eq $Code) { Stop-Here 'Serve il permesso di amministratore per aggiungere i componenti. Rilancia e rispondi Sì a Windows.' `
+            'Administrator permission is needed to add the components. Run this again and answer Yes to Windows.' }
     }
     else {
         $Parts = "--add $($Workloads[1]) --includeRecommended --add " + ($Needed -join ' --add ')
@@ -195,20 +238,25 @@ else {
     }
     if (-not $Prova) {
         $VsPath = Find-VsReady 'installationPath'
-        if ($Code -in 1641, 3010) { Stop-Here 'Componenti installati, ma Windows va riavviato. Riavvia il PC e rilancia lo stesso comando.' }
+        if ($Code -in 1641, 3010) { Stop-Here 'Componenti installati, ma Windows va riavviato. Riavvia il PC e rilancia lo stesso comando.' `
+            'Components installed, but Windows needs a restart. Restart the PC and run the same command again.' }
         if (-not $VsPath -or -not (Test-WindowsSdk)) {
             if ($Code -in 1001, 1003, 1618, 8006) {
-                Stop-Here "Visual Studio, o un'altra installazione, è in uso (codice $Code). Chiudi tutto e rilancia lo stesso comando."
+                Stop-Here "Visual Studio, o un'altra installazione, è in uso (codice $Code). Chiudi tutto e rilancia lo stesso comando." `
+                    "Visual Studio, or another installation, is in use (code $Code). Close everything and run the same command again."
             }
             Stop-Here ("Gli strumenti C++ non risultano completi (codice $Code). Apri ""Visual Studio Installer"", scegli Modifica, " +
-                'spunta "Sviluppo di applicazioni desktop con C++" e, a destra, "C++ ATL" e "Windows SDK"; poi rilancia lo script.')
+                'spunta "Sviluppo di applicazioni desktop con C++" e, a destra, "C++ ATL" e "Windows SDK"; poi rilancia lo script.') `
+            ("The C++ tools do not appear to be complete (code $Code). Open ""Visual Studio Installer"", choose Modify, " +
+                'tick "Desktop development with C++" and, on the right, "C++ ATL" and "Windows SDK"; then run this script again.')
         }
-        Write-Host "  OK Strumenti C++: $VsPath"
+        Write-Info "OK Strumenti C++: $VsPath" "OK C++ tools: $VsPath"
     }
 }
 # Con un riavvio in sospeso Flutter scarta Visual Studio, dicendo solo che non lo trova.
 if (-not $Prova -and (Find-VsReady 'isRebootRequired') -in '1', 'true') {
-    Stop-Here 'Visual Studio aspetta un riavvio di Windows. Riavvia il PC e rilancia lo stesso comando.'
+    Stop-Here 'Visual Studio aspetta un riavvio di Windows. Riavvia il PC e rilancia lo stesso comando.' `
+        'Visual Studio is waiting for a Windows restart. Restart the PC and run the same command again.'
 }
 
 # Flutter collega i suoi componenti con link simbolici: Windows li permette solo così.
@@ -216,50 +264,56 @@ $DevKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
 function Test-DevMode {
     (Get-ItemProperty $DevKey -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense -eq 1
 }
-if (Test-DevMode) { Write-Host '  OK Modalità sviluppatore attiva' }
+if (Test-DevMode) { Write-Info 'OK Modalità sviluppatore attiva' 'OK Developer Mode is on' }
 else {
-    Write-Host '  Serve la "Modalità sviluppatore" di Windows, che permette i collegamenti usati da Flutter.'
-    Write-Host '  La attivo io (Windows ti chiederà il permesso); dopo l''installazione puoi spegnerla.'
+    Write-Info 'Serve la "Modalità sviluppatore" di Windows, che permette i collegamenti usati da Flutter.' `
+        'Windows "Developer Mode" is needed: it allows the links Flutter uses.'
+    Write-Info 'La attivo io (Windows ti chiederà il permesso); dopo l''installazione puoi spegnerla.' `
+        'Turning it on (Windows will ask for permission); you can turn it off after the installation.'
     [void](Invoke-Elevated (Join-Path $env:SystemRoot 'System32\reg.exe') ('add "' + $DevKey.Replace('HKLM:', 'HKLM') +
             '" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1'))
     if (-not $Prova -and -not (Test-DevMode)) {
-        Write-Host '  Non è attiva. Apro la pagina delle Impostazioni: attivala lì, io aspetto (5 minuti al massimo).'
+        Write-Info 'Non è attiva. Apro la pagina delle Impostazioni: attivala lì, io aspetto (5 minuti al massimo).' `
+            'It is not on. Opening the Settings page: turn it on there, this script waits (5 minutes at most).'
         Start-Process 'ms-settings:developers'
         for ($Try = 0; $Try -lt 150 -and -not (Test-DevMode); $Try++) { Start-Sleep -Seconds 2 }
-        if (-not (Test-DevMode)) { Stop-Here 'La Modalità sviluppatore non risulta attiva.' }
+        if (-not (Test-DevMode)) { Stop-Here 'La Modalità sviluppatore non risulta attiva.' `
+            'Developer Mode does not appear to be on.' }
     }
 }
 
 # ----------------------------------------------------------------- Flutter
-Say "2/4 - Flutter $FlutterVersion e Go $GoVersion"
+Say "2/4 - Flutter $FlutterVersion e Go $GoVersion" "2/4 - Flutter $FlutterVersion and Go $GoVersion"
 $FlutterDir = Join-Path $Tools "flutter-$FlutterVersion"
 $Flutter = Join-Path $FlutterDir 'bin\flutter.bat'
 $Installed = Get-Command flutter -ErrorAction SilentlyContinue
 if ($Installed -and ((& $Installed.Source --version 2>$null) -match "^Flutter $([regex]::Escape($FlutterVersion)) ")) {
     $Flutter = $Installed.Source
-    Write-Host "  OK Uso quello già installato: $Flutter"
+    Write-Info "OK Uso quello già installato: $Flutter" "OK Using the one already installed: $Flutter"
 }
-elseif (Test-Path $Flutter) { Write-Host "  OK Già scaricato in $Tools" }
+elseif (Test-Path $Flutter) { Write-Info "OK Già scaricato in $Tools" "OK Already downloaded in $Tools" }
 else {
-    Write-Host "  Lo scarico in ${Tools}: più di 1 GB, usato solo per compilare."
+    Write-Info "Lo scarico in ${Tools}: più di 1 GB, usato solo per compilare." `
+        "Downloading it to ${Tools}: more than 1 GB, only used for building."
     # In una cartella provvisoria: un download interrotto non lascia un Flutter a metà.
     $Temp = Join-Path $Tools 'tmp'
     $Zip = Join-Path $Temp 'flutter.zip'
     $Url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$FlutterVersion-stable.zip"
-    Invoke-Step "Scarico $Url" {
+    Invoke-Step (Select-Text "Scarico $Url" "Downloading $Url") {
         if (Test-Path $Temp) { Remove-Item -Recurse -Force $Temp }
         New-Item -ItemType Directory -Force $Temp | Out-Null
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Zip
         if ((Get-FileHash $Zip -Algorithm SHA256).Hash -ne $FlutterHash) {
             Remove-Item -Recurse -Force $Temp
-            Stop-Here "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Riprova."
+            Stop-Here "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Riprova." `
+                "The downloaded file is not the expected one (different sha256): it was discarded. Try again."
         }
     }
-    Invoke-Step "Estraggo in $FlutterDir" {
+    Invoke-Step (Select-Text "Estraggo in $FlutterDir" "Extracting to $FlutterDir") {
         # tar di Windows è molto più veloce di Expand-Archive.
         & (Join-Path $env:SystemRoot 'System32\tar.exe') -xf $Zip -C $Temp
-        if ($LASTEXITCODE -ne 0) { Stop-Here 'Estrazione non riuscita.' }
+        if ($LASTEXITCODE -ne 0) { Stop-Here 'Estrazione non riuscita.' 'Extraction failed.' }
         Move-Item (Join-Path $Temp 'flutter') $FlutterDir
         Remove-Item -Recurse -Force $Temp
     }
@@ -269,33 +323,36 @@ $Dart = Join-Path (Split-Path -Parent $Flutter) 'dart.bat'
 # Senza Go manca solo la VPN: un problema qui non ferma l'installazione.
 $GoDir = Join-Path $Tools "go-$GoVersion"
 $Go = Join-Path $GoDir 'bin\go.exe'
-if (Test-Path $Go) { Write-Host "  OK Go già scaricato in $Tools" }
+if (Test-Path $Go) { Write-Info "OK Go già scaricato in $Tools" "OK Go already downloaded in $Tools" }
 else {
-    Write-Host '  Per la VPN integrata serve Go (circa 80 MB, usato solo per compilare).'
+    Write-Info 'Per la VPN integrata serve Go (circa 80 MB, usato solo per compilare).' `
+        'The built-in VPN needs Go (about 80 MB, only used for building).'
     $Temp = Join-Path $Tools 'tmp'
     $Zip = Join-Path $Temp 'go.zip'
     $Name = "v0.0.1-go$GoVersion.windows-amd64"
     $Url = "https://proxy.golang.org/golang.org/toolchain/@v/$Name.zip"
     try {
-        Invoke-Step "Scarico $Url" {
+        Invoke-Step (Select-Text "Scarico $Url" "Downloading $Url") {
             if (Test-Path $Temp) { Remove-Item -Recurse -Force $Temp }
             New-Item -ItemType Directory -Force $Temp | Out-Null
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
             Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Zip
-            if ((Get-FileHash $Zip -Algorithm SHA256).Hash -ne $GoHash) { throw 'sha256 diverso da quello atteso' }
+            if ((Get-FileHash $Zip -Algorithm SHA256).Hash -ne $GoHash) { throw (Select-Text 'sha256 diverso da quello atteso' 'unexpected sha256') }
         }
-        Invoke-Step "Estraggo in $GoDir" {
+        Invoke-Step (Select-Text "Estraggo in $GoDir" "Extracting to $GoDir") {
             & (Join-Path $env:SystemRoot 'System32\tar.exe') -xf $Zip -C $Temp
-            if ($LASTEXITCODE -ne 0) { throw 'estrazione non riuscita' }
+            if ($LASTEXITCODE -ne 0) { throw (Select-Text 'estrazione non riuscita' 'extraction failed') }
             Move-Item (Join-Path $Temp "golang.org\toolchain@$Name") $GoDir
         }
     }
-    catch { Write-Host "  ! Go non scaricato ($($_.Exception.Message)): la VPN integrata non ci sarà, tutto il resto sì." -ForegroundColor Yellow }
+    catch { Write-Problem "Go non scaricato ($($_.Exception.Message)): la VPN integrata non ci sarà, tutto il resto sì." `
+        "Go not downloaded ($($_.Exception.Message)): the built-in VPN will be missing, everything else will work." }
     finally { if (-not $Prova -and (Test-Path $Temp)) { Remove-Item -Recurse -Force $Temp } }
 }
 
 # ------------------------------------------------------------- compilazione
-Say "3/4 - Compilo l'app (la prima volta possono volerci diversi minuti)"
+Say "3/4 - Compilo l'app (la prima volta possono volerci diversi minuti)" `
+    "3/4 - Building the app (the first time this can take several minutes)"
 $Built = Join-Path $Root 'app\build\windows\x64\runner\Release'
 Push-Location (Join-Path $Root 'app')
 try {
@@ -306,9 +363,9 @@ try {
 finally { Pop-Location }
 
 # ------------------------------------------------------------ installazione
-Say "4/4 - Installo in $Dest"
+Say "4/4 - Installo in $Dest" "4/4 - Installing to $Dest"
 $New = "$Dest.nuova"
-Invoke-Step "Copio l'app e il componente WorldLiveTV" {
+Invoke-Step (Select-Text "Copio l'app e il componente WorldLiveTV" "Copying the app and the WorldLiveTV component") {
     if (Test-Path $New) { Remove-Item -Recurse -Force $New }
     New-Item -ItemType Directory -Force (Split-Path -Parent $Dest) | Out-Null
     Copy-Item -Recurse $Built $New
@@ -318,7 +375,7 @@ Invoke-Step "Copio l'app e il componente WorldLiveTV" {
 }
 if ($Prova -or (Test-Path $Go)) {
     $VpnExe = Join-Path $New 'palinsestra-vpn.exe'
-    Invoke-Step "Compilo il componente della VPN: $VpnExe" {
+    Invoke-Step (Select-Text "Compilo il componente della VPN: $VpnExe" "Building the VPN component: $VpnExe") {
         # Go racconta su stderr che cosa scarica: non sono errori per lo script.
         $ErrorActionPreference = 'Continue'
         $GoEnv = @{
@@ -337,12 +394,14 @@ if ($Prova -or (Test-Path $Go)) {
             foreach ($Name in $Before.Keys) { [Environment]::SetEnvironmentVariable($Name, $Before[$Name]) }
         }
         if ($LASTEXITCODE -ne 0) {
-            Write-Host '  ! Non riuscito: la VPN integrata non ci sarà, tutto il resto sì.' -ForegroundColor Yellow
+            Write-Problem 'Non riuscito: la VPN integrata non ci sarà, tutto il resto sì.' `
+                'Failed: the built-in VPN will be missing, everything else will work.'
         }
     }
 }
-else { Write-Host '  ! Senza Go niente VPN integrata; tutto il resto sì.' -ForegroundColor Yellow }
-Invoke-Step "Metto tutto in $Dest" {
+else { Write-Problem 'Senza Go niente VPN integrata; tutto il resto sì.' `
+    'No built-in VPN without Go; everything else will work.' }
+Invoke-Step (Select-Text "Metto tutto in $Dest" "Moving everything to $Dest") {
     if (Test-Path $Dest) { Remove-Item -Recurse -Force $Dest }
     Move-Item $New $Dest
 }
@@ -359,30 +418,33 @@ function Find-Python {
 }
 $Python = Find-Python
 if (-not $Python -and (Get-Command winget -ErrorAction SilentlyContinue)) {
-    Write-Host '  Per i canali WorldLiveTV serve Python 3: lo installo con winget, solo per il tuo utente.'
+    Write-Info 'Per i canali WorldLiveTV serve Python 3: lo installo con winget, solo per il tuo utente.' `
+        'WorldLiveTV channels need Python 3: installing it with winget, for your user only.'
     Install-Package 'Python.Python.3.14' @('--scope', 'user')
     $Fresh = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\python.exe'
     $Python = if (Test-Path $Fresh) { $Fresh } else { Find-Python }
 }
 if ($Python -or $Prova) {
     $Venv = Join-Path $Dest 'sidecar\python'
-    Invoke-Step "Preparo Python per WorldLiveTV in $Venv" {
+    Invoke-Step (Select-Text "Preparo Python per WorldLiveTV in $Venv" "Preparing Python for WorldLiveTV in $Venv") {
         # I messaggi di pip su stderr non sono errori per lo script.
         $ErrorActionPreference = 'Continue'
         & $Python -m venv $Venv
         if ($LASTEXITCODE -eq 0) { & (Join-Path $Venv 'Scripts\python.exe') -m pip install -q --disable-pip-version-check requests }
         if ($LASTEXITCODE -ne 0) {
             if (Test-Path $Venv) { Remove-Item -Recurse -Force $Venv }
-            Write-Host '  ! Non riuscito: i canali WorldLiveTV non funzioneranno, tutto il resto sì.' -ForegroundColor Yellow
+            Write-Problem 'Non riuscito: i canali WorldLiveTV non funzioneranno, tutto il resto sì.' `
+                'Failed: WorldLiveTV channels will not work, everything else will.'
         }
     }
 }
-else { Write-Host '  ! Senza Python i canali WorldLiveTV non funzionano; tutto il resto sì.' -ForegroundColor Yellow }
-Invoke-Step "Creo la voce nel menu Start: $Shortcut" {
+else { Write-Problem 'Senza Python i canali WorldLiveTV non funzionano; tutto il resto sì.' `
+    'WorldLiveTV channels do not work without Python; everything else does.' }
+Invoke-Step (Select-Text "Creo la voce nel menu Start: $Shortcut" "Creating the Start menu entry: $Shortcut") {
     $Link = (New-Object -ComObject WScript.Shell).CreateShortcut($Shortcut)
     $Link.TargetPath = $Exe
     $Link.WorkingDirectory = $Dest
-    $Link.Description = 'Lettore IPTV per le tue playlist legali'
+    $Link.Description = Select-Text 'Lettore IPTV per le tue playlist legali' 'IPTV player for your legal playlists'
     $Link.Save()
 }
 # Le versioni precedenti degli strumenti, scaricate da questo script, non servono più.
@@ -390,10 +452,12 @@ Get-ChildItem $Tools -Directory -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -match '^(flutter|go)-\d' -and $_.FullName -notin $FlutterDir, $GoDir } |
     ForEach-Object {
         $Old = $_.FullName
-        Invoke-Step "Rimuovo $Old" { Remove-Item -Recurse -Force $Old -ErrorAction SilentlyContinue }
+        Invoke-Step (Select-Text "Rimuovo $Old" "Removing $Old") { Remove-Item -Recurse -Force $Old -ErrorAction SilentlyContinue }
     }
-if ($Prova) { Say 'Era solo una prova: non ho cambiato nulla.'; exit 0 }
+if ($Prova) { Say 'Era solo una prova: non ho cambiato nulla.' 'This was only a dry run: nothing was changed.'; exit 0 }
 
-Say 'Palinsestra è installata: la trovi nel menu Start.'
-Write-Host '  Per aggiornarla: powershell -ExecutionPolicy Bypass -File install\app.ps1 -Aggiorna'
-Write-Host '  Primi passi: docs\guide\primi-passi.md'
+Say 'Palinsestra è installata: la trovi nel menu Start.' `
+    'Palinsestra is installed: you will find it in the Start menu.'
+Write-Info 'Per aggiornarla: powershell -ExecutionPolicy Bypass -File install\app.ps1 -Aggiorna' `
+    'To update it: powershell -ExecutionPolicy Bypass -File install\app.ps1 -Update'
+Write-Info 'Primi passi: docs\guide\primi-passi.md' 'Getting started: docs\guide\primi-passi.md (in Italian)'

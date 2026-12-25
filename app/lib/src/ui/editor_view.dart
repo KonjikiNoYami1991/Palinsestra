@@ -171,6 +171,24 @@ class _EditorViewState extends State<EditorView> {
         r,
   ];
 
+  /// Ultima riga spuntata: con Maiusc si sceglie l'intervallo da lì.
+  int? _anchor;
+
+  void _select(int index, bool on, List<EditorRow> visible) => setState(() {
+    final b = visible.indexWhere((r) => r.index == index);
+    var a = b;
+    if (HardwareKeyboard.instance.isShiftPressed) {
+      final from = visible.indexWhere((r) => r.index == _anchor);
+      if (from >= 0) a = from;
+    }
+    _anchor = index;
+    final range = {
+      for (final r in visible.sublist(a < b ? a : b, (a < b ? b : a) + 1))
+        r.index,
+    };
+    on ? _selected.addAll(range) : _selected.removeAll(range);
+  });
+
   /// Voci su cui agisce una modifica in massa.
   Set<int> _targets(List<EditorRow> visible) => _selected.isNotEmpty
       ? {..._selected}
@@ -305,7 +323,7 @@ class _EditorViewState extends State<EditorView> {
             SliverList.builder(
               itemCount: visible.length,
               itemBuilder: (context, i) =>
-                  _row(context, visible[i], rows.length, names),
+                  _row(context, visible[i], rows.length, names, visible),
             ),
         ],
       ),
@@ -365,6 +383,7 @@ class _EditorViewState extends State<EditorView> {
     EditorRow r,
     int total,
     Map<String, String> names,
+    List<EditorRow> visible,
   ) {
     final theme = Theme.of(context);
     final origin = r.parentId == null
@@ -391,8 +410,7 @@ class _EditorViewState extends State<EditorView> {
         key: Key('editor-select-$i'),
         value: _selected.contains(i),
         semanticLabel: 'Scegli $t',
-        onChanged: (v) =>
-            setState(() => v ?? false ? _selected.add(i) : _selected.remove(i)),
+        onChanged: (v) => _select(i, v ?? false, visible),
       ),
       title: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text.rich(

@@ -5,12 +5,8 @@
 # Compila e installa l'app Palinsestra su Linux o macOS, solo per il tuo utente.
 # Guida passo per passo, anche senza script: docs/guide/installare-app.md
 #
-#   install/app.sh                 installa da solo tutto ciò che manca, senza chiedere conferme
-#   install/app.sh --aggiorna      scarica la versione nuova di Palinsestra e la installa
-#   install/app.sh --prova         mostra che cosa farebbe, senza fare nulla
-#   install/app.sh --disinstalla   toglie l'app; playlist e preferenze restano (con --si non chiede conferma)
+# Opzioni: install/app.sh --aiuto
 #
-# Può chiedere la password di amministratore. Su Mac accetta a nome tuo la licenza di Xcode.
 # Compatibile con la bash 3.2 di macOS.
 set -euo pipefail
 
@@ -22,29 +18,51 @@ ARCH="$(uname -m)"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 TOOLS="${PALINSESTRA_TOOLS_DIR:-$HOME/.cache/palinsestra-build}"
 
-YES=0 DRY=0 REMOVE=0 UPDATE=0
-for arg in "$@"; do
-  case "$arg" in
-    --si|-y) YES=1 ;;
-    --prova) DRY=1 ;;
-    --disinstalla) REMOVE=1 ;;
-    --aggiorna) UPDATE=1 ;;
-    -h|--aiuto|--help) sed -n '5,13p' "$0" | cut -c3-; exit 0 ;;
-    *) echo "Opzione sconosciuta: $arg (vedi --aiuto)" >&2; exit 64 ;;
+# shellcheck source=install/comune.sh
+. "$ROOT/install/comune.sh"
+
+usage() {
+  if [ "$UI_LANG" = it ]; then cat <<'EOF'
+Compila e installa l'app Palinsestra su Linux o macOS, solo per il tuo utente.
+Guida passo per passo, anche senza script: docs/guide/installare-app.md
+
+  install/app.sh                 installa da solo tutto ciò che manca, senza chiedere conferme
+  install/app.sh --aggiorna      scarica la versione nuova di Palinsestra e la installa
+  install/app.sh --prova         mostra che cosa farebbe, senza fare nulla
+  install/app.sh --disinstalla   toglie l'app; playlist e preferenze restano (con --si non chiede conferma)
+  install/app.sh --lingua en     messaggi in inglese (it = italiano); senza, segue il sistema
+
+Può chiedere la password di amministratore. Su Mac accetta a nome tuo la licenza di Xcode.
+EOF
+  else cat <<'EOF'
+Builds and installs the Palinsestra app on Linux or macOS, for your user only.
+Step-by-step guide, also without the script (in Italian): docs/guide/installare-app.md
+
+  install/app.sh               installs everything that is missing, without asking for confirmation
+  install/app.sh --update      downloads the new version of Palinsestra and installs it
+  install/app.sh --dry-run     shows what it would do, without doing anything
+  install/app.sh --uninstall   removes the app; playlists and settings stay (--yes skips the confirmation)
+  install/app.sh --lang it     messages in Italian (en = English); by default it follows the system
+
+It may ask for the administrator password. On a Mac it accepts the Xcode licence on your behalf.
+EOF
+  fi
+}
+
+REMOVE=0 UPDATE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --aggiorna | --update) UPDATE=1 ;;
+    --prova | --dry-run) DRY=1 ;;
+    --si | --yes | -y) YES=1 ;;
+    --disinstalla | --uninstall) REMOVE=1 ;;
+    --lingua | --lang) shift ;; # già letta da comune.sh
+    -h | --aiuto | --help) usage; exit 0 ;;
+    *) unknown_option "$1" ;;
   esac
+  shift
 done
 
-say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
-die() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
-run() { printf '  $ %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
-# Solo per la disinstallazione: il resto va avanti da solo.
-ask() {
-  [ "$YES" = 0 ] && [ "$DRY" = 0 ] || return 0
-  [ -t 0 ] || die "Serve una conferma: rilancia da un terminale, oppure con --si."
-  printf '%s [s/N] ' "$1"
-  local answer; read -r answer
-  case "$answer" in s|S|si|SI|Si|sì|Sì|y|Y) ;; *) return 1 ;; esac
-}
 sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
   else shasum -a 256 "$1" | cut -d' ' -f1; fi
@@ -61,24 +79,29 @@ case "$OS" in
     PLATFORM=macos
     DEST="${PALINSESTRA_APP_DIR:-$HOME/Applications/Palinsestra.app}"
     MARKER="$DEST/Contents/MacOS/Palinsestra" ;;
-  *) die "Questo script è per Linux e macOS. Su Windows usa install\\app.ps1." ;;
+  *) die "Questo script è per Linux e macOS. Su Windows usa install\\app.ps1." \
+    "This script is for Linux and macOS. On Windows use install\\app.ps1." ;;
 esac
 
 # Si sostituisce o si toglie solo una cartella che contiene davvero l'app.
 check_dest() {
   if [ -e "$DEST" ] && [ ! -f "$MARKER" ]; then
-    die "$DEST esiste ma non sembra Palinsestra: non la tocco. Spostala, o scegli un'altra cartella con PALINSESTRA_APP_DIR."
+    die "$DEST esiste ma non sembra Palinsestra: non la tocco. Spostala, o scegli un'altra cartella con PALINSESTRA_APP_DIR." \
+      "$DEST exists but does not look like Palinsestra: leaving it alone. Move it, or choose another folder with PALINSESTRA_APP_DIR."
   fi
 }
 
 # --------------------------------------------------------- disinstallazione
 if [ "$REMOVE" = 1 ]; then
   check_dest
-  say "Tolgo l'app"
-  echo "  $DEST"
+  say "Tolgo l'app" "Removing the app"
+  info "$DEST"
   [ "$PLATFORM" = linux ] && printf '  %s\n  %s\n' "$LINK" "$MENU"
-  echo "  $TOOLS (gli strumenti per compilare, se ci sono)"
-  ask "Procedo?" || { echo "Non ho cambiato nulla."; exit 0; }
+  info "$TOOLS (gli strumenti per compilare, se ci sono)" "$TOOLS (the build tools, if present)"
+  if ! ask "Procedo?" "Continue?"; then
+    info "Non ho cambiato nulla." "Nothing was changed."
+    exit 0
+  fi
   [ -e "$DEST" ] && run rm -rf "$DEST"
   if [ "$PLATFORM" = linux ]; then
     [ "$(readlink "$LINK" 2>/dev/null || true)" = "$DEST/palinsestra" ] && run rm -f "$LINK"
@@ -92,13 +115,16 @@ if [ "$REMOVE" = 1 ]; then
     [ -d "$TOOLS/$d" ] && run rm -rf "${TOOLS:?}/$d"
   done
   [ -d "$TOOLS" ] && { rmdir "$TOOLS" 2>/dev/null || true; }
-  say "✓ Fatto. Playlist, preferiti e impostazioni sono rimasti in:"
-  echo "  $data"
+  say "✓ Fatto. Playlist, preferiti e impostazioni sono rimasti in:" \
+    "✓ Done. Playlists, favourites and settings are still in:"
+  info "$data"
   exit 0
 fi
 
-[ "$(id -u)" != 0 ] || die "Lancia lo script col tuo utente, senza sudo: la password serve solo per i pacchetti di sistema, e te la chiedo prima."
-[ -f "$ROOT/app/pubspec.yaml" ] || die "Lo script va lanciato dalla copia completa del repository."
+[ "$(id -u)" != 0 ] || die "Lancia lo script col tuo utente, senza sudo: la password serve solo per i pacchetti di sistema, e te la chiedo prima." \
+  "Run this script as your own user, without sudo: the password is only needed for system packages, and you will be asked for it."
+[ -f "$ROOT/app/pubspec.yaml" ] || die "Lo script va lanciato dalla copia completa del repository." \
+  "Run this script from a full copy of the repository."
 check_dest
 
 # ------------------------------------------------------- Homebrew (solo Mac)
@@ -113,12 +139,15 @@ use_brew() {
 # need_brew COSA: Homebrew c'è, oppure lo installa col programma ufficiale.
 need_brew() {
   if use_brew; then return 0; fi
-  echo "  Per $1 serve Homebrew, il gestore di programmi più usato su Mac (https://brew.sh/it/)."
-  echo "  Lo installo col suo programma ufficiale, con la tua password di amministratore."
-  echo "  Mentre la scrivi non si vede nulla: è normale."
+  info "Per $1 serve Homebrew, il gestore di programmi più usato su Mac (https://brew.sh/it/)." \
+    "Homebrew, the most widely used Mac package manager (https://brew.sh), is needed for $1."
+  info "Lo installo col suo programma ufficiale, con la tua password di amministratore." \
+    "Installing it with its official installer, using your administrator password."
+  info "Mentre la scrivi non si vede nulla: è normale." "Nothing is shown while you type it: that is normal."
   local installer="${TMPDIR:-/tmp}/palinsestra-homebrew.sh"
   run curl -fsSL -o "$installer" https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
-  run sudo -v || die "Senza password di amministratore Homebrew non si installa."
+  run sudo -v || die "Senza password di amministratore Homebrew non si installa." \
+    "Homebrew cannot be installed without the administrator password."
   # Senza domande, Homebrew non può richiedere la password: la si tiene valida finché lavora.
   local keep=""
   if [ "$DRY" = 0 ]; then
@@ -128,33 +157,39 @@ need_brew() {
   run env NONINTERACTIVE=1 /bin/bash "$installer" || true
   [ -z "$keep" ] || kill "$keep" 2>/dev/null || true
   run rm -f "$installer"
-  [ "$DRY" = 1 ] || use_brew || die "Homebrew non risulta installato: qui sopra c'è il motivo."
+  [ "$DRY" = 1 ] || use_brew || die "Homebrew non risulta installato: qui sopra c'è il motivo." \
+    "Homebrew does not appear to be installed: the reason is shown above."
 }
 
 # ----------------------------------------------------------- aggiornamento
 if [ "$UPDATE" = 1 ]; then
-  say "Scarico la versione nuova"
+  say "Scarico la versione nuova" "Downloading the new version"
   src="$ROOT"
   if [ ! -e "$ROOT/.git" ]; then
     # Copia scaricata come ZIP: si passa una volta per tutte a una copia che si aggiorna da sola.
     src="${PALINSESTRA_SOURCE_DIR:-$HOME/Palinsestra}"
     if [ -e "$src" ] && { [ ! -e "$src/.git" ] || [ ! -f "$src/install/app.sh" ]; }; then
-      die "$src esiste già e non è una copia aggiornabile di Palinsestra: non la tocco. Spostala, o scegli un'altra cartella con PALINSESTRA_SOURCE_DIR."
+      die "$src esiste già e non è una copia aggiornabile di Palinsestra: non la tocco. Spostala, o scegli un'altra cartella con PALINSESTRA_SOURCE_DIR." \
+        "$src already exists and is not an updatable copy of Palinsestra: leaving it alone. Move it, or choose another folder with PALINSESTRA_SOURCE_DIR."
     fi
   fi
   if [ -e "$src/.git" ]; then
     # shellcheck source=install/aggiorna.sh
     . "$ROOT/install/aggiorna.sh"
     pull_source "$src" ||
-      die "Aggiornamento non riuscito: qui sopra c'è il motivo. Se hai modificato dei file, mettili da parte e riprova."
+      die "Aggiornamento non riuscito: qui sopra c'è il motivo. Se hai modificato dei file, mettili da parte e riprova." \
+        "Update failed: the reason is shown above. If you changed any files, set them aside and try again."
   else
-    echo "  Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:"
-    echo "    $src"
-    echo "  Il repository è privato: la prima volta si apre il browser per entrare in GitHub."
+    info "Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:" \
+      "This folder comes from a ZIP, which cannot be updated. Putting an updatable copy in:"
+    info "  $src"
+    info "Il repository è privato: la prima volta si apre il browser per entrare in GitHub." \
+      "The repository is private: the first time, the browser opens so you can sign in to GitHub."
     if ! command -v gh >/dev/null 2>&1; then
       [ "$PLATFORM" = macos ] ||
-        die "Serve il programma ufficiale di GitHub (gh): installalo dai pacchetti del tuo sistema, poi rilancia."
-      need_brew "entrare in GitHub"
+        die "Serve il programma ufficiale di GitHub (gh): installalo dai pacchetti del tuo sistema, poi rilancia." \
+          "GitHub's official program (gh) is needed: install it from your system's packages, then run this again."
+      need_brew "$(txt "entrare in GitHub" "signing in to GitHub")"
       command -v gh >/dev/null 2>&1 || run brew install gh
     fi
     if [ "$DRY" = 1 ] || ! gh auth status --hostname github.com >/dev/null 2>&1; then
@@ -162,16 +197,19 @@ if [ "$UPDATE" = 1 ]; then
     fi
     run gh auth setup-git --hostname github.com
     run gh repo clone KonjikiNoYami1991/Palinsestra "$src" ||
-      die "Non riesco a scaricare Palinsestra: controlla che il tuo account GitHub possa vedere il repository."
-    echo "  La cartella dello ZIP resta dov'è. D'ora in poi usa $src"
+      die "Non riesco a scaricare Palinsestra: controlla che il tuo account GitHub possa vedere il repository." \
+        "Could not download Palinsestra: check that your GitHub account can see the repository."
+    info "La cartella dello ZIP resta dov'è. D'ora in poi usa $src" \
+      "The ZIP folder stays where it is. From now on use $src"
   fi
-  [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla."; exit 0; }
+  [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
+    "This was only a dry run: nothing was changed."; exit 0; }
   # Riparte lo script appena scaricato.
   exec bash "$src/install/app.sh"
 fi
 
 # ------------------------------------------------------ programmi necessari
-say "1/4 · Programmi necessari"
+say "1/4 · Programmi necessari" "1/4 · Required programs"
 if [ "$PLATFORM" = linux ]; then
   # La build cerca compilatore e librerie; `requests` serve ai canali WorldLiveTV.
   missing=""
@@ -183,7 +221,7 @@ if [ "$PLATFORM" = linux ]; then
   done
   python3 -c 'import requests' 2>/dev/null || missing="$missing python3-requests"
   if [ -n "$missing" ]; then
-    echo "  Mancano:$missing"
+    info "Mancano:$missing" "Missing:$missing"
     if command -v apt-get >/dev/null 2>&1; then
       set -- apt-get install -y curl git unzip xz-utils clang g++ cmake ninja-build pkg-config \
         libgtk-3-dev libmpv-dev libsecret-1-dev python3 python3-requests
@@ -194,15 +232,17 @@ if [ "$PLATFORM" = linux ]; then
       set -- pacman -S --needed --noconfirm curl git unzip xz clang cmake ninja pkgconf \
         gtk3 mpv libsecret python python-requests
     else
-      die "Non riconosco il gestore dei pacchetti: installa a mano quelli elencati e rilancia."
+      die "Non riconosco il gestore dei pacchetti: installa a mano quelli elencati e rilancia." \
+        "Unknown package manager: install the ones listed above by hand and run this again."
     fi
-    echo "  Per installarli serve la password di amministratore. Il comando è:"
-    echo "    sudo $*"
+    info "Per installarli serve la password di amministratore. Il comando è:" \
+      "The administrator password is needed to install them. The command is:"
+    info "  sudo $*"
     # Elenco dei pacchetti vecchio o assente: su Debian e derivate va aggiornato prima.
     [ "$1" != apt-get ] || run sudo apt-get update
     run sudo "$@"
   else
-    echo "  ✓ Ci sono già tutti"
+    info "✓ Ci sono già tutti" "✓ All already there"
   fi
 else
   # Il percorso attivo può indicare i soli strumenti da riga di comando, anche se Xcode c'è.
@@ -213,15 +253,18 @@ else
       if [ -x "$x/Contents/Developer/usr/bin/xcodebuild" ]; then dev="$x/Contents/Developer"; break; fi
     done
     if [ -z "$dev" ]; then
-      echo "  Manca Xcode, il programma di Apple per compilare: è gratuito ma molto grande."
-      echo "  Si scarica solo dall'App Store, col tuo account Apple."
+      info "Manca Xcode, il programma di Apple per compilare: è gratuito ma molto grande." \
+        "Xcode, Apple's build tool, is missing: it is free but very large."
+      info "Si scarica solo dall'App Store, col tuo account Apple." \
+        "It can only be downloaded from the App Store, with your Apple account."
       run open "macappstore://apps.apple.com/app/id497799835" || true
-      [ "$DRY" = 1 ] || die "Quando Xcode è installato, rilancia lo script: al resto penso io."
+      [ "$DRY" = 1 ] || die "Quando Xcode è installato, rilancia lo script: al resto penso io." \
+        "Once Xcode is installed, run this script again: it takes care of the rest."
       dev=/Applications/Xcode.app/Contents/Developer
     fi
     # Vale solo per questo script: la scelta del sistema non cambia.
     export DEVELOPER_DIR="$dev"
-    echo "  Uso Xcode in ${dev%/Contents/Developer}"
+    info "Uso Xcode in ${dev%/Contents/Developer}" "Using Xcode in ${dev%/Contents/Developer}"
   fi
   # Licenza e primo avvio: senza, la compilazione si ferma più avanti con un errore oscuro.
   # 64 = opzione sconosciuta a un Xcode vecchio, quindi non si può dire.
@@ -234,17 +277,24 @@ else
   if xcode_todo -license check; then license=1; fi
   if xcode_todo -checkFirstLaunchStatus; then first_launch=1; fi
   if [ "$license$first_launch" != 00 ]; then
-    echo "  Xcode va completato. Con la tua password di amministratore:"
-    [ "$license" = 0 ] || echo "    • accetto a nome tuo la licenza di Xcode (https://www.apple.com/legal/sla/)"
-    [ "$first_launch" = 0 ] || echo "    • installo i componenti del primo avvio"
-    echo "  Mentre scrivi la password non si vede nulla: è normale."
+    info "Xcode va completato. Con la tua password di amministratore:" \
+      "Xcode needs finishing. With your administrator password, this script will:"
+    [ "$license" = 0 ] || info "  • accetto a nome tuo la licenza di Xcode (https://www.apple.com/legal/sla/)" \
+      "  • accept the Xcode licence on your behalf (https://www.apple.com/legal/sla/)"
+    [ "$first_launch" = 0 ] || info "  • installo i componenti del primo avvio" \
+      "  • install the first-launch components"
+    info "Mentre scrivi la password non si vede nulla: è normale." \
+      "Nothing is shown while you type the password: that is normal."
     if [ "$license" = 1 ]; then
-      run sudo "$dev/usr/bin/xcodebuild" -license accept || die "Licenza non accettata: qui sopra c'è il motivo."
+      run sudo "$dev/usr/bin/xcodebuild" -license accept || die "Licenza non accettata: qui sopra c'è il motivo." \
+        "Licence not accepted: the reason is shown above."
     fi
     if [ "$first_launch" = 1 ]; then
-      run sudo "$dev/usr/bin/xcodebuild" -runFirstLaunch || die "Componenti di Xcode non installati: qui sopra c'è il motivo."
+      run sudo "$dev/usr/bin/xcodebuild" -runFirstLaunch || die "Componenti di Xcode non installati: qui sopra c'è il motivo." \
+        "Xcode components not installed: the reason is shown above."
       if [ "$DRY" = 0 ] && xcode_todo -checkFirstLaunchStatus; then
-        echo "  ! Xcode dice ancora di non essere a posto: provo lo stesso. Se si ferma, aprilo una volta e rilancia."
+        info "! Xcode dice ancora di non essere a posto: provo lo stesso. Se si ferma, aprilo una volta e rilancia." \
+          "! Xcode still says it is not ready: trying anyway. If this stops, open it once and run this again."
       fi
     fi
   fi
@@ -252,20 +302,22 @@ else
   if ! command -v pod >/dev/null 2>&1; then
     need_brew "CocoaPods"
     if ! command -v pod >/dev/null 2>&1; then
-      echo "  Manca CocoaPods, che collega il lettore video all'app: lo installo con Homebrew."
+      info "Manca CocoaPods, che collega il lettore video all'app: lo installo con Homebrew." \
+        "CocoaPods, which links the video player to the app, is missing: installing it with Homebrew."
       run brew install cocoapods
-      [ "$DRY" = 1 ] || command -v pod >/dev/null 2>&1 || die "CocoaPods non risulta installato: qui sopra c'è il motivo."
+      [ "$DRY" = 1 ] || command -v pod >/dev/null 2>&1 || die "CocoaPods non risulta installato: qui sopra c'è il motivo." \
+        "CocoaPods does not appear to be installed: the reason is shown above."
     fi
   fi
-  echo "  ✓ Xcode e CocoaPods ci sono"
+  info "✓ Xcode e CocoaPods ci sono" "✓ Xcode and CocoaPods are there"
 fi
 
 # ----------------------------------------------------------------- Flutter
-say "2/4 · Flutter $FLUTTER_VERSION e Go $GO_VERSION"
+say "2/4 · Flutter $FLUTTER_VERSION e Go $GO_VERSION" "2/4 · Flutter $FLUTTER_VERSION and Go $GO_VERSION"
 if command -v flutter >/dev/null 2>&1 &&
   flutter --version 2>/dev/null | grep -q "^Flutter $FLUTTER_VERSION "; then
   FLUTTER="$(command -v flutter)"
-  echo "  ✓ Uso quello già installato: $FLUTTER"
+  info "✓ Uso quello già installato: $FLUTTER" "✓ Using the one already installed: $FLUTTER"
 else
   FLUTTER="$TOOLS/flutter-$FLUTTER_VERSION/bin/flutter"
   base=https://storage.googleapis.com/flutter_infra_release/releases/stable
@@ -280,12 +332,13 @@ else
       url="$base/macos/flutter_macos_$FLUTTER_VERSION-stable.zip"
       hash=e8bda45ddb055a6358e5d466f98390a713e52de3703980fd248e9660be03a539 ;;
     linux-aarch64) url="" hash="" ;; # nessun archivio ufficiale: si usa git
-    *) die "Processore non supportato: $ARCH" ;;
+    *) die "Processore non supportato: $ARCH" "Unsupported processor: $ARCH" ;;
   esac
   if [ -x "$FLUTTER" ]; then
-    echo "  ✓ Già scaricato in $TOOLS"
+    info "✓ Già scaricato in $TOOLS" "✓ Already downloaded in $TOOLS"
   else
-    echo "  Lo scarico in $TOOLS: circa 1,5 GB, usati solo per compilare."
+    info "Lo scarico in $TOOLS: circa 1,5 GB, usati solo per compilare." \
+      "Downloading it to $TOOLS: about 1.5 GB, only used for building."
     # In una cartella provvisoria: un download interrotto non lascia un Flutter a metà.
     tmp="$TOOLS/scaricamento"
     run rm -rf "$tmp"
@@ -294,7 +347,8 @@ else
       run curl -fL --retry 3 --progress-bar -o "$tmp/${url##*/}" "$url"
       if [ "$DRY" = 0 ]; then
         [ "$(sha256 "$tmp/${url##*/}")" = "$hash" ] ||
-          { rm -rf "$tmp"; die "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Riprova."; }
+          { rm -rf "$tmp"; die "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Riprova." \
+            "The downloaded file is not the expected one (different sha256): it was discarded. Try again."; }
       fi
       case "$url" in
         *.zip) run unzip -q "$tmp/${url##*/}" -d "$tmp" ;;
@@ -325,7 +379,8 @@ get_go() {
     run curl -fL --retry 3 --progress-bar -o "$tmp/go.zip" \
       "https://proxy.golang.org/golang.org/toolchain/@v/$name.zip" || return 1
   if [ "$DRY" = 0 ] && [ "$(sha256 "$tmp/go.zip")" != "$gohash" ]; then
-    echo "  Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato."
+    info "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato." \
+      "The downloaded file is not the expected one (different sha256): it was discarded."
     rm -rf "$tmp"
     return 1
   fi
@@ -335,27 +390,32 @@ get_go() {
   run mv "$tmp/golang.org/toolchain@$name" "$GO_DIR" && run rm -rf "$tmp"
 }
 if [ -x "$GO_DIR/bin/go" ]; then
-  echo "  ✓ Go già scaricato in $TOOLS"
+  info "✓ Go già scaricato in $TOOLS" "✓ Go already downloaded in $TOOLS"
 else
-  echo "  Per la VPN integrata serve Go (circa 80 MB, usato solo per compilare)."
-  get_go || echo "  ! Go non scaricato: la VPN integrata non ci sarà, tutto il resto sì."
+  info "Per la VPN integrata serve Go (circa 80 MB, usato solo per compilare)." \
+    "The built-in VPN needs Go (about 80 MB, only used for building)."
+  get_go || info "! Go non scaricato: la VPN integrata non ci sarà, tutto il resto sì." \
+    "! Go not downloaded: the built-in VPN will be missing, everything else will work."
 fi
 # build_vpn FILE: compila il componente della VPN.
 build_vpn() {
   if [ "$DRY" = 0 ] && [ ! -x "$GO_DIR/bin/go" ]; then
-    echo "  ! Senza Go niente VPN integrata; tutto il resto sì."
+    info "! Senza Go niente VPN integrata; tutto il resto sì." \
+      "! No built-in VPN without Go; everything else will work."
     return 0
   fi
-  echo "  Componente della VPN: $1"
+  info "Componente della VPN: $1" "VPN component: $1"
   [ "$DRY" = 0 ] || return 0
   (cd "$ROOT/vpn" && env GOROOT="$GO_DIR" GOTOOLCHAIN=local GOWORK=off CGO_ENABLED=0 \
     GOFLAGS="-mod=readonly -modcacherw" GOMODCACHE="$TOOLS/go-moduli" GOCACHE="$TOOLS/go-cache" \
     "$GO_DIR/bin/go" build -trimpath -ldflags '-s -w' -o "$1" .) ||
-    echo "  ! Non riuscito: la VPN integrata non ci sarà, tutto il resto sì."
+    info "! Non riuscito: la VPN integrata non ci sarà, tutto il resto sì." \
+      "! Failed: the built-in VPN will be missing, everything else will work."
 }
 
 # ------------------------------------------------------------- compilazione
-say "3/4 · Compilo l'app (la prima volta possono volerci diversi minuti)"
+say "3/4 · Compilo l'app (la prima volta possono volerci diversi minuti)" \
+  "3/4 · Building the app (the first time this can take several minutes)"
 if [ "$PLATFORM" = linux ]; then
   case "$ARCH" in aarch64) dir=arm64 ;; *) dir=x64 ;; esac
   BUILT="$ROOT/app/build/linux/$dir/release/bundle"
@@ -369,9 +429,10 @@ run "$FLUTTER" build "$PLATFORM" --release
 run "$FLUTTER_BIN/dart" tool/notices.dart "$PLATFORM" "$BUILT"
 
 # ------------------------------------------------------------ installazione
-say "4/4 · Installo in $DEST"
+say "4/4 · Installo in $DEST" "4/4 · Installing to $DEST"
 if [ "$PLATFORM" = linux ] && [ "$DRY" = 0 ] && pgrep -u "$(id -u)" -x palinsestra >/dev/null 2>&1; then
-  echo "  Palinsestra è aperta: la versione nuova parte dalla prossima apertura."
+  info "Palinsestra è aperta: la versione nuova parte dalla prossima apertura." \
+    "Palinsestra is open: the new version starts the next time you open it."
 fi
 new="$DEST.nuova"
 run rm -rf "$new"
@@ -389,7 +450,8 @@ else
   run mkdir -p "$res/wltv_resolver"
   run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$res/wltv_resolver/"
   python3 -c 'import requests' 2>/dev/null ||
-    echo "  ! Per i canali WorldLiveTV servono Python 3.10 o superiore e il modulo requests: vedi la guida."
+    info "! Per i canali WorldLiveTV servono Python 3.10 o superiore e il modulo requests: vedi la guida." \
+      "! WorldLiveTV channels need Python 3.10 or later and the requests module: see the guide."
   helper="$new/Contents/MacOS/palinsestra-vpn"
   build_vpn "$helper"
   [ ! -f "$helper" ] || run codesign --force --sign - "$helper"
@@ -402,13 +464,15 @@ run mv "$new" "$DEST"
 if [ "$PLATFORM" = linux ]; then
   run mkdir -p "$(dirname "$LINK")" "$(dirname "$MENU")"
   if [ ! -e "$LINK" ] || [ -L "$LINK" ]; then run ln -sfn "$DEST/palinsestra" "$LINK"; fi
-  echo "  Voce nel menù: $MENU"
+  info "Voce nel menù: $MENU" "Menu entry: $MENU"
   [ "$DRY" = 1 ] || cat > "$MENU" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Palinsestra
-GenericName=Lettore IPTV
-Comment=Guarda le tue playlist IPTV legali
+GenericName=IPTV player
+GenericName[it]=Lettore IPTV
+Comment=Watch your legal IPTV playlists
+Comment[it]=Guarda le tue playlist IPTV legali
 Exec="$DEST/palinsestra" %u
 MimeType=audio/x-mpegurl;audio/mpegurl;application/x-mpegurl;application/vnd.apple.mpegurl;
 Icon=$DEST/palinsestra.png
@@ -425,12 +489,15 @@ for old in "$TOOLS"/flutter-[0-9]* "$TOOLS"/go-[0-9]*; do
   run rm -rf "$old"
 done
 
-[ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla."; exit 0; }
-say "✓ Palinsestra è installata"
+[ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
+  "This was only a dry run: nothing was changed."; exit 0; }
+say "✓ Palinsestra è installata" "✓ Palinsestra is installed"
 if [ "$PLATFORM" = linux ]; then
-  echo "  Aprila dal menù delle applicazioni, oppure con: $DEST/palinsestra"
+  info "Aprila dal menù delle applicazioni, oppure con: $DEST/palinsestra" \
+    "Open it from the applications menu, or with: $DEST/palinsestra"
 else
-  echo "  La trovi in Applicazioni, dentro la tua cartella Inizio: $DEST"
+  info "La trovi in Applicazioni, dentro la tua cartella Inizio: $DEST" \
+    "It is in Applications, inside your home folder: $DEST"
 fi
-echo "  Per aggiornarla: install/app.sh --aggiorna"
-echo "  Primi passi: docs/guide/primi-passi.md"
+info "Per aggiornarla: install/app.sh --aggiorna" "To update it: install/app.sh --update"
+info "Primi passi: docs/guide/primi-passi.md" "Getting started: docs/guide/primi-passi.md (in Italian)"

@@ -27,7 +27,7 @@ registrazioni e un server facoltativo per l'homelab.
 </div>
 
 > ⚠️ **Stato (dicembre 2026):** in sviluppo. L'app per computer è completa per le prime prove: su Linux è stata compilata e
-> usata con flussi di prova, su macOS **parte e mostra canali veri**, su Windows **non è mai stata compilata**.
+> usata con flussi di prova, su macOS **parte e mostra canali veri**, su Windows **si installa e funziona**.
 > Android e iOS hanno il progetto, mai compilato. Il dettaglio è in [Che cosa è stato provato](#-che-cosa-è-stato-provato).
 
 ## 🚀 Per iniziare
@@ -103,6 +103,7 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --aggiorna
 </details>
 
 Il progetto è privato: **la prima volta si apre il browser per entrare in GitHub**, con un account che può vederlo.
+Gli script parlano **italiano o inglese**, secondo la lingua del sistema; per sceglierla: `--lingua it` (`-Lingua it` su Windows).
 L'accesso lo conserva il programma di GitHub (su Windows, Git); nei comandi non ci sono password né token.
 
 Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs/guide/installare-app.md),
@@ -185,7 +186,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 |---|---|---|
 | Playlist, guida, libreria, archivi | Test automatici | Playlist e guide vere |
 | App su Linux | Compilata, installata e usata con flussi di prova | Canali veri; Fedora e Arch |
-| App su Windows | Parti del codice, da Linux; script su un PC vero, fino alla compilazione | Compilazione e uso |
+| App su Windows | Su un PC vero: compilata e installata con lo script, avviata e funzionante | Aggiornamento, registrazioni, VPN, canali DRM |
 | App su macOS | Su macOS 27.3: compilata con lo script, avviata, canali veri di una lista gratuita e un flusso diretto in 4K | Aggiornamento, registrazioni, VPN, canali DRM |
 | Server | Test automatici; installazione su Ubuntu 24.04 | Costruzione completa dell'immagine Docker, LXC, ARM |
 | VPN | Su Linux con server di prova | Un servizio VPN vero, Windows e macOS |
@@ -199,7 +200,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 |---|---|
 | Linux | Funziona con flussi di prova |
 | macOS | Funziona con canali veri (provata su macOS 27.3) |
-| Windows | Pronta da compilare, script provato in parte su un PC vero |
+| Windows | Funziona (provata su un PC vero) |
 | Android · Android TV · Google TV | Progetto scritto (gesti e picture-in-picture compresi), mai compilato; senza VPN e senza cambio automatico 50/60 Hz |
 | Fire TV Stick (Fire OS) | Come Android (stessa app) |
 | Fire TV con Vega OS | Da valutare (non esegue app Android) |
@@ -210,7 +211,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 
 ## 🔭 Che cosa manca
 
-- **Prove sul campo**: Windows, macOS e canali veri, prima di tutto
+- **Prove sul campo**: registrazioni, VPN e canali DRM su Windows e macOS, prima di tutto
 - **Telefoni e TV**: compilare e provare Android, Android TV e iOS, interfaccia da divano, 50/60 Hz automatico
 - **Player**: teletext e sottotitoli DVB su canali veri, limiti di qualità per rete Wi-Fi o mobile
 - **Registrazioni**: canali HLS con l'audio separato dal video

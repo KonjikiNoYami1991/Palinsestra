@@ -183,7 +183,7 @@ class DetachedWindows extends ChangeNotifier {
           if (c.key == first.key ||
               !(library.isHidden(c) ||
                   (lock != null && lock.requiresPin(c, lib!))))
-            if (seen.add(c.key)) channelToJson(c),
+            if (seen.add(c.key)) channelToJson(c, number: library.numberOf(c)),
       ],
     };
   }
@@ -221,10 +221,10 @@ Stream<Map<String, Object?>> messagesOf(Socket socket) => socket
     });
 
 /// Il necessario per guardare [c] da un'altra finestra.
-Map<String, Object?> channelToJson(ChannelNode c) => {
+Map<String, Object?> channelToJson(ChannelNode c, {num? number}) => {
   'key': c.key.value,
   'logo': ?c.primary.entry.attribute('tvg-logo'),
-  'number': ?channelNumber(c),
+  'number': ?number,
   'variants': [
     for (final v in c.variants)
       {

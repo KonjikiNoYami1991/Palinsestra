@@ -19,9 +19,18 @@ Quello che trovi oltre il primo canale. Non devi leggerla tutta: scegli l'argome
 - **Filtri** (icona a imbuto): solo i preferiti, solo i canali con la guida, una sola playlist, oppure
   «Senza quelli guasti all'ultimo controllo» (vale dopo un [controllo dei canali](playlist.md#controllare-i-canali)).
 - **Ordina** (icona con le tre righe): ordine della playlist, alfabetico o per numero.
-- **Numero**: digita le cifre sulla tastiera e l'app va a quel canale. **Invio** per non aspettare.
+- **Numero**: digita le cifre sulla tastiera, sul tastierino o sul telecomando e l'app va a quel canale. **Invio** per
+  non aspettare.
 
 Con un **clic destro** su un canale trovi il suo menù: preferiti, varianti, registrazione, informazioni.
+
+### Dare un numero ai canali
+
+Dal menù del canale scegli **Assegna un numero…**: da quel momento digitandolo ci vai, qualunque lista tu stia guardando.
+Se il numero era di un altro canale, l'app te lo dice prima di spostarlo.
+
+Per numerarne tanti insieme, apri un gruppo o una lista di preferiti, poi **Ordina › Numera i canali in elenco…** e scegli
+da dove partire. I tuoi numeri vincono su quelli della playlist, che non viene modificata; ogni utente ha i suoi.
 
 ![Il menù di un canale](immagini/menu-canale.webp)
 
@@ -337,7 +346,7 @@ Premi **?** nell'app per l'elenco completo. Si cambiano in **Impostazioni › Ta
 | **J** / **L** | 10 s indietro / avanti | **H** | registrazioni |
 | **D** | torna in diretta | **Ctrl+F** (in guida) | cerca nella guida |
 | **Ctrl+D** | preferito | **Ctrl+0…9** | tutti i canali, liste |
-| **N** | film e serie | | |
+| **N** | film e serie | **B** / **C** | colonna dei gruppi / dei canali |
 
 Con un telecomando: 🔴 preferiti · 🟢 guida · 🟡 canale di prima · 🔵 aiuto.
 

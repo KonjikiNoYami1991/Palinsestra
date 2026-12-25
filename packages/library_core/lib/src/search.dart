@@ -15,13 +15,17 @@ import 'sort.dart';
 /// 2 tutte le parole nel nome, 3 parole sparse tra nome, `tvg-name` e
 /// gruppo, 4 con refusi.
 class ChannelSearch {
-  ChannelSearch(String text, {this.normalizer = const NameNormalizer()})
-    : _text = _clean(normalizer.fold(text)),
-      _number = num.tryParse(text.trim()) {
+  ChannelSearch(
+    String text, {
+    this.normalizer = const NameNormalizer(),
+    this.numberOf = channelNumber,
+  }) : _text = _clean(normalizer.fold(text)),
+       _number = num.tryParse(text.trim()) {
     _tokens = _words(_text);
   }
 
   final NameNormalizer normalizer;
+  final num? Function(ChannelNode c) numberOf;
   final String _text;
   final num? _number;
   late final List<String> _tokens;
@@ -37,7 +41,7 @@ class ChannelSearch {
 
   int? score(ChannelNode c) {
     if (isEmpty) return 0;
-    if (_number != null && channelNumber(c) == _number) return 0;
+    if (_number != null && numberOf(c) == _number) return 0;
     final name = _clean(normalizer.fold(c.name));
     if (name == _text) return 0;
     if (name.startsWith(_text)) return 1;

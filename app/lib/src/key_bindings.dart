@@ -35,6 +35,8 @@ enum AppAction {
   pipClose("Chiudi l'ultimo riquadro"),
   alwaysOnTop('Finestra sempre in primo piano, sì o no'),
   detach('Apri il canale in una finestra a parte (e ritorno)'),
+  groupsColumn('Mostra o nascondi la colonna dei gruppi'),
+  channelsColumn('Mostra o nascondi la colonna dei canali'),
   help('Elenco delle scorciatoie');
 
   const AppAction(this.label);
@@ -113,6 +115,8 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
   AppAction.pipClose: [LogicalKeyboardKey.keyZ],
   AppAction.alwaysOnTop: [LogicalKeyboardKey.keyA],
   AppAction.detach: [LogicalKeyboardKey.keyW],
+  AppAction.groupsColumn: [LogicalKeyboardKey.keyB],
+  AppAction.channelsColumn: [LogicalKeyboardKey.keyC],
   AppAction.help: [LogicalKeyboardKey.colorF3Blue],
 };
 

@@ -62,6 +62,8 @@ class LibraryBuilder {
       }
     }
 
+    // Sottogruppi per chiave: con migliaia di gruppi non si scorre l'elenco.
+    final children = <GroupNode, Map<String, GroupNode>>{};
     var order = 0;
     for (final (_, pl) in ordered) {
       if (!pl.source.enabled) continue;
@@ -98,13 +100,14 @@ class LibraryBuilder {
         var g = top;
         for (final seg in splitGroupPathFor(group)) {
           final k = norm.groupKey(seg);
-          var child = g.groups.where((c) => c.key == k).firstOrNull;
+          var child = (children[g] ??= {for (final c in g.groups) c.key: c})[k];
           if (child == null) {
             child = GroupNode(seg, k, [
               ...g.path,
               seg,
             ], g.isRoot ? k : '${g.pathKey}${GroupNode.pathKeySeparator}$k');
             g.groups.add(child);
+            children[g]![k] = child;
             buckets[child] = [];
           }
           g = child;
