@@ -5,13 +5,26 @@
 
 Quello che trovi oltre il primo canale. Non devi leggerla tutta: scegli l'argomento.
 
-[Trovare un canale](#-trovare-un-canale) · [Preferiti](#-preferiti) · [Durante la visione](#️-durante-la-visione) ·
+[I menù](#-i-menù) · [Trovare un canale](#-trovare-un-canale) · [Preferiti](#-preferiti) · [Durante la visione](#️-durante-la-visione) ·
 [Pausa della diretta](#️-mettere-in-pausa-la-diretta) · [Film e serie](#-film-e-serie) · [Guida e promemoria](#️-guida-tv-e-promemoria) ·
 [Registrare](#️-registrare) · [Riquadri](#-riquadri-altri-canali-in-un-angolo) · [Multiview](#-multiview-fino-a-quattro-canali-insieme) ·
 [VPN](#️-vpn) · [Più utenti](#-più-utenti-sullo-stesso-computer) · [Controllo parentale](#-controllo-parentale) ·
 [Impostazioni](#️-impostazioni) · [Scorciatoie](#️-scorciatoie) · [I miei dati](#-dove-stanno-i-miei-dati)
 
 ---
+
+## 🧭 I menù
+
+Tutto quello che l'app sa fare è nei menù, con il tasto scritto accanto. Su **Mac** stanno nella barra in cima allo
+schermo; su **Windows e Linux** in cima alla finestra, e si aprono anche con **F10** o con **Alt** e la lettera
+sottolineata. Le voci grigie adesso non si possono usare: per esempio «Film e serie» vuole un accesso Xtream Codes.
+
+La barra del titolo dice il canale e il programma in onda.
+
+Nascosta la **colonna dei gruppi**? Torna con il pulsante **Mostra i gruppi** sopra i canali, con **Vista › Colonna dei
+gruppi** o con **B**.
+
+![Il menù Vista](immagini/menu.webp)
 
 ## 🔎 Trovare un canale
 
@@ -389,6 +402,14 @@ Premi **?** nell'app per l'elenco completo. Si cambiano in **Impostazioni › Ta
 | **Y** | riduci in un riquadro | **X** | scambia con il riquadro |
 | **Z** | chiudi l'ultimo riquadro | **A** | sempre in primo piano |
 | **N** | film e serie | **B** / **C** | colonna dei gruppi / dei canali |
+
+Dai menù, con **Ctrl** (su Mac **⌘**):
+
+| Tasto | Fa | Tasto | Fa |
+|---|---|---|---|
+| **Ctrl+O** | aggiungi playlist | **Ctrl+F** | cerca un canale |
+| **Ctrl+R** | aggiorna le playlist | **Ctrl+,** | impostazioni |
+| **Ctrl+Q** | esci | **F10** | apri i menù (Windows e Linux) |
 
 Con un telecomando: 🔴 preferiti · 🟢 guida · 🟡 canale di prima · 🔵 aiuto.
 

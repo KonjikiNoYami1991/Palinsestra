@@ -6,6 +6,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_tools.dart';
 
+/// Backup, ripristino e controllo di WorldLiveTV in una finestra loro (dai
+/// menù).
+Future<void> showToolsDialog(BuildContext context, AppTools tools) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Backup e controlli'),
+        scrollable: true,
+        content: SizedBox(width: 480, child: ToolsSection(tools: tools)),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Chiudi'),
+          ),
+        ],
+      ),
+    );
+
 /// Backup, ripristino e controllo di WorldLiveTV, dentro le Impostazioni.
 class ToolsSection extends StatefulWidget {
   const ToolsSection({

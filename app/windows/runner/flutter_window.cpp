@@ -39,8 +39,18 @@ bool FlutterWindow::OnCreate() {
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
-        const auto* on = std::get_if<bool>(call.arguments());
         const auto& method = call.method_name();
+        if (method == "setTitleBar") {
+          const auto* bar =
+              std::get_if<flutter::EncodableMap>(call.arguments());
+          if (bar == nullptr || !ApplyTitleBar(*bar)) {
+            result->Error("arguments");
+          } else {
+            result->Success(flutter::EncodableValue(true));
+          }
+          return;
+        }
+        const auto* on = std::get_if<bool>(call.arguments());
         if (on == nullptr ||
             (method != "setMiniPlayer" && method != "setKeepAwake" &&
              method != "setAlwaysOnTop" && method != "present")) {
@@ -131,6 +141,28 @@ void FlutterWindow::CreateDrmChannel() {
 
 // Mini lettore: finestra 16:9 piccola e sopra le altre (in basso a destra
 // dello schermo), poi ritorno a posizione e dimensione di prima.
+bool FlutterWindow::ApplyTitleBar(const flutter::EncodableMap& bar) {
+  const auto value = [&bar](const char* key) -> const flutter::EncodableValue* {
+    const auto it = bar.find(flutter::EncodableValue(key));
+    return it == bar.end() ? nullptr : &it->second;
+  };
+  const auto* line = std::get_if<std::string>(value("line"));
+  const auto* background = std::get_if<int32_t>(value("background"));
+  const auto* foreground = std::get_if<int32_t>(value("foreground"));
+  const auto* dark = std::get_if<bool>(value("dark"));
+  if (!line || !background || !foreground || !dark) return false;
+  const int bytes = static_cast<int>(line->size());
+  const int length =
+      MultiByteToWideChar(CP_UTF8, 0, line->data(), bytes, nullptr, 0);
+  std::wstring title(length, L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, line->data(), bytes, title.data(), length);
+  const auto color = [](int32_t rgb) {
+    return RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+  };
+  SetTitleBar(title, color(*background), color(*foreground), *dark);
+  return true;
+}
+
 void FlutterWindow::SetMiniPlayer(bool on) {
   HWND hwnd = GetHandle();
   if (hwnd == nullptr || on == mini_) return;

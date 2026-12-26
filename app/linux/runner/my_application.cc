@@ -13,6 +13,10 @@ struct _MyApplication {
   // Canale "palinsestra/window": mini lettore sempre in primo piano.
   FlMethodChannel* window_channel;
   GtkWindow* window;
+  // Barra del titolo dei desktop che la vogliono dentro la finestra (GNOME e
+  // simili); negli altri la disegna il gestore delle finestre.
+  GtkHeaderBar* header_bar;
+  GtkCssProvider* title_style;
   gboolean mini;
   gint saved_width;
   gint saved_height;
@@ -66,6 +70,47 @@ static void set_keep_awake(MyApplication* self, gboolean on) {
   }
 }
 
+// Il desktop mette titolo e pulsanti in una barra disegnata dall'app.
+static gboolean wants_header_bar() {
+  const gchar* desktop = g_getenv("XDG_CURRENT_DESKTOP");
+  if (desktop == nullptr) return FALSE;
+  static const gchar* const names[] = {"GNOME", "Unity", "Pantheon", "Budgie"};
+  for (const gchar* name : names) {
+    if (strstr(desktop, name) != nullptr) return TRUE;
+  }
+  return FALSE;
+}
+
+// Titolo e colori della barra. FALSE se manca qualcosa.
+static gboolean set_title_bar(MyApplication* self, FlValue* bar) {
+  FlValue* line = fl_value_lookup_string(bar, "line");
+  FlValue* title = fl_value_lookup_string(bar, "title");
+  FlValue* subtitle = fl_value_lookup_string(bar, "subtitle");
+  FlValue* background = fl_value_lookup_string(bar, "background");
+  FlValue* foreground = fl_value_lookup_string(bar, "foreground");
+  FlValue* dark = fl_value_lookup_string(bar, "dark");
+  if (line == nullptr || title == nullptr || subtitle == nullptr ||
+      background == nullptr || foreground == nullptr || dark == nullptr) {
+    return FALSE;
+  }
+  // Anche senza barra nostra: molti gestori di finestre lo seguono.
+  g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme",
+               static_cast<gboolean>(fl_value_get_bool(dark)), nullptr);
+  gtk_window_set_title(self->window, fl_value_get_string(line));
+  if (self->header_bar == nullptr) return TRUE;
+  const gchar* under = fl_value_get_string(subtitle);
+  gtk_header_bar_set_title(self->header_bar, fl_value_get_string(title));
+  gtk_header_bar_set_subtitle(self->header_bar,
+                              *under == '\0' ? nullptr : under);
+  g_autofree gchar* css = g_strdup_printf(
+      "headerbar.palinsestra { background: #%06x; color: #%06x;"
+      " border: none; box-shadow: none; }",
+      static_cast<guint>(fl_value_get_int(background)),
+      static_cast<guint>(fl_value_get_int(foreground)));
+  gtk_css_provider_load_from_data(self->title_style, css, -1, nullptr);
+  return TRUE;
+}
+
 static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
                              gpointer user_data) {
   MyApplication* self = MY_APPLICATION(user_data);
@@ -78,7 +123,12 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
   const bool awake = strcmp(method, "setKeepAwake") == 0;
   const bool on_top = strcmp(method, "setAlwaysOnTop") == 0;
   const bool present = strcmp(method, "present") == 0;
-  if (is_bool && (mini || awake || on_top || present)) {
+  if (strcmp(method, "setTitleBar") == 0 && args != nullptr &&
+      fl_value_get_type(args) == FL_VALUE_TYPE_MAP &&
+      set_title_bar(self, args)) {
+    g_autoptr(FlValue) ok = fl_value_new_bool(TRUE);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(ok));
+  } else if (is_bool && (mini || awake || on_top || present)) {
     if (present) {
       gtk_window_present(self->window);
     } else if (on_top) {
@@ -107,14 +157,22 @@ static void my_application_activate(GApplication* application) {
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_default_size(window, 1280, 720);
 
-  // If you want to use a header bar, uncomment the following lines.
-  // Header bars are commonly used in GNOME based desktop environments and
-  // allow additional widgets to be added to the title bar.
-  // See https://docs.gtk.org/gtk3/class.HeaderBar.html
-  // GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
-  // gtk_widget_show(GTK_WIDGET(header_bar));
-  // gtk_header_bar_set_show_close_button(header_bar, TRUE);
-  // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
+  if (wants_header_bar()) {
+    self->header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
+    gtk_header_bar_set_title(self->header_bar, "Palinsestra");
+    gtk_header_bar_set_show_close_button(self->header_bar, TRUE);
+    // Sempre alta uguale, con o senza il programma sotto il canale.
+    gtk_header_bar_set_has_subtitle(self->header_bar, TRUE);
+    GtkStyleContext* style =
+        gtk_widget_get_style_context(GTK_WIDGET(self->header_bar));
+    gtk_style_context_add_class(style, "palinsestra");
+    self->title_style = gtk_css_provider_new();
+    gtk_style_context_add_provider(style,
+                                   GTK_STYLE_PROVIDER(self->title_style),
+                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    gtk_widget_show(GTK_WIDGET(self->header_bar));
+    gtk_window_set_titlebar(window, GTK_WIDGET(self->header_bar));
+  }
 
   gtk_window_set_title(window, "Palinsestra");
 
@@ -194,6 +252,7 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->window_channel);
+  g_clear_object(&self->title_style);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

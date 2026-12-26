@@ -26,9 +26,21 @@ import '../pip.dart';
 import '../playback.dart';
 import '../reminders.dart';
 import '../settings.dart';
+import '../audio_output.dart';
+import '../pip_layout.dart';
+import '../sleep_timer.dart';
+import '../tracks.dart';
 import 'about.dart';
+import 'app_menu.dart';
+import 'duplicates_page.dart';
+import 'guides_dialog.dart';
+import 'key_bindings_dialog.dart';
+import 'rule_dialog.dart';
+import 'title_bar.dart';
+import 'tools_section.dart';
 import 'guide_page.dart';
 import '../keep_awake.dart';
+import '../updater.dart' show UpdateStage;
 import '../vpn.dart';
 import '../window.dart';
 import 'pip_view.dart';
@@ -234,6 +246,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _numberTimer?.cancel();
+    _searchFocus.dispose();
     HardwareKeyboard.instance.removeHandler(_onAnyKey);
     widget.settings.removeListener(_onSettings);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
@@ -764,6 +777,10 @@ class _HomePageState extends State<HomePage> {
       },
       const UnlessTyping(CharacterActivator('?')): () =>
           showShortcutsHelp(context, widget.settings),
+      // Quelle dei menù: con ⌘ ci pensa la barra di macOS.
+      if (windowMenuBar)
+        for (final MapEntry(:key, :value) in _menuKeys.entries)
+          SingleActivator(key, control: true): value,
       // Personalizzabili (Impostazioni › Scorciatoie); le lettere non
       // scattano mentre si scrive.
       for (final a in AppAction.values)
@@ -782,106 +799,736 @@ class _HomePageState extends State<HomePage> {
       },
       child: Focus(
         autofocus: true,
-        child: Scaffold(
-          key: _scaffold,
-          // Finestra stretta (telefono, mezzo schermo): i gruppi stanno in
-          // un cassetto che si apre dal pulsante della lista canali.
-          drawer: _wide(context) || _fullscreen || _mini
-              ? null
-              : Drawer(
-                  child: SafeArea(
-                    child: Builder(
-                      builder: (context) => ListenableBuilder(
-                        listenable: lib,
-                        builder: (context, _) => _GroupPanel(
-                          library: lib,
-                          vpn: widget.tools?.vpn,
-                          parental: parental,
-                          onPicked: () => Navigator.of(context).maybePop(),
+        child: _chrome(
+          Scaffold(
+            key: _scaffold,
+            // Finestra stretta (telefono, mezzo schermo): i gruppi stanno in
+            // un cassetto che si apre dal pulsante della lista canali.
+            drawer: _wide(context) || _fullscreen || _mini
+                ? null
+                : Drawer(
+                    child: SafeArea(
+                      child: Builder(
+                        builder: (context) => ListenableBuilder(
+                          listenable: lib,
+                          builder: (context, _) => _GroupPanel(
+                            library: lib,
+                            vpn: widget.tools?.vpn,
+                            parental: parental,
+                            onPicked: () => Navigator.of(context).maybePop(),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-          body: ListenableBuilder(
-            listenable: Listenable.merge([lib, player, widget.settings]),
-            builder: (context, _) {
-              final pane = PlayerPane(
-                guide: _guide,
-                settings: widget.settings,
-                pip: widget.pip,
-                onPip: _shrink,
-                onTop: _onTop,
-                onToggleOnTop: AppFolders.mobile ? null : _toggleOnTop,
-                playback: player,
-                video: widget.video,
-                fullscreen: _fullscreen,
-                onToggleFullscreen: _toggleFullscreen,
-                mini: _mini,
-                // Su iPhone e iPad serve il lettore di sistema: non c'è.
-                onToggleMini: Platform.isIOS ? null : _toggleMini,
-                window: widget.window,
-                gestures: widget.settings.touchGestures,
-                touchLock: AppFolders.mobile,
-                onZap: _zap,
-                wheelZaps: widget.settings.wheelZaps,
-                onDetach:
-                    widget.windows == null ||
-                        MediaLibrary.isMedia(player.channel)
-                    ? null
-                    : _detach,
-                recorder: recorder,
-                media: widget.media,
-              );
-              final Widget body;
-              if (_fullscreen || _mini) {
-                body = pane;
-              } else if (lib.isEmpty) {
-                return Column(
-                  children: [
-                    if (widget.tools?.updater case final updater?)
-                      UpdateNotice(updater: updater),
-                    Expanded(
-                      child: _EmptyState(library: lib, vpn: widget.tools?.vpn),
-                    ),
-                  ],
+            body: ListenableBuilder(
+              listenable: Listenable.merge([lib, player, widget.settings]),
+              builder: (context, _) {
+                final pane = PlayerPane(
+                  guide: _guide,
+                  settings: widget.settings,
+                  pip: widget.pip,
+                  onPip: _shrink,
+                  onTop: _onTop,
+                  onToggleOnTop: AppFolders.mobile ? null : _toggleOnTop,
+                  playback: player,
+                  video: widget.video,
+                  fullscreen: _fullscreen,
+                  onToggleFullscreen: _toggleFullscreen,
+                  mini: _mini,
+                  // Su iPhone e iPad serve il lettore di sistema: non c'è.
+                  onToggleMini: Platform.isIOS ? null : _toggleMini,
+                  window: widget.window,
+                  gestures: widget.settings.touchGestures,
+                  touchLock: AppFolders.mobile,
+                  onZap: _zap,
+                  wheelZaps: widget.settings.wheelZaps,
+                  onDetach:
+                      widget.windows == null ||
+                          MediaLibrary.isMedia(player.channel)
+                      ? null
+                      : _detach,
+                  recorder: recorder,
+                  media: widget.media,
                 );
-              } else {
-                body = _mainLayout(pane);
-              }
-              // Sempre lo stesso Stack: il video non si ricrea mentre si
-              // digita un numero.
-              return Stack(
-                children: [
-                  Positioned.fill(child: body),
-                  Positioned(
-                    left: 16,
-                    // Sopra i messaggi in fondo, che altrimenti lo coprono.
-                    bottom: 72,
-                    child: _ReminderBanner(
-                      reminders: widget.reminders,
-                      onWatch: _watchReminder,
-                      canRecord: _canRecordReminder,
-                      onRecord: _recordReminder,
-                    ),
-                  ),
-                  if (_typed.isNotEmpty)
+                final Widget body;
+                if (_fullscreen || _mini) {
+                  body = pane;
+                } else if (lib.isEmpty) {
+                  return Column(
+                    children: [
+                      if (widget.tools?.updater case final updater?)
+                        UpdateNotice(updater: updater),
+                      Expanded(
+                        child: _EmptyState(
+                          library: lib,
+                          vpn: widget.tools?.vpn,
+                        ),
+                      ),
+                    ],
+                  );
+                } else {
+                  body = _mainLayout(pane);
+                }
+                // Sempre lo stesso Stack: il video non si ricrea mentre si
+                // digita un numero.
+                return Stack(
+                  children: [
+                    Positioned.fill(child: body),
                     Positioned(
-                      top: 16,
-                      right: 72,
-                      child: _NumberEntry(
-                        typed: _typed,
-                        message: _numberMessage,
+                      left: 16,
+                      // Sopra i messaggi in fondo, che altrimenti lo coprono.
+                      bottom: 72,
+                      child: _ReminderBanner(
+                        reminders: widget.reminders,
+                        onWatch: _watchReminder,
+                        canRecord: _canRecordReminder,
+                        onRecord: _recordReminder,
                       ),
                     ),
-                ],
-              );
-            },
+                    if (_typed.isNotEmpty)
+                      Positioned(
+                        top: 16,
+                        right: 72,
+                        child: _NumberEntry(
+                          typed: _typed,
+                          message: _numberMessage,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
     ),
   );
+
+  /// Barra del titolo e menù attorno alla pagina.
+  Widget _chrome(Widget page) {
+    final videoOnly = _fullscreen || _mini;
+    return TitleBarSync(
+      window: widget.window,
+      playback: player,
+      programme: () => switch (player.channel) {
+        final c? => _guide.nowNext(c)?.now?.title,
+        _ => null,
+      },
+      videoOnly: videoOnly,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([
+          lib,
+          player,
+          player.aspect,
+          player.showStats,
+          player.sleepTimer,
+          widget.settings,
+          parental,
+          ?widget.pip,
+          ?recorder,
+          ?widget.tools?.vpn,
+          ?widget.tools?.updater,
+        ]),
+        builder: (context, page) => AppMenuBar(
+          menus: systemMenuBar || windowMenuBar ? _menus() : const [],
+          visible: !videoOnly,
+          child: page!,
+        ),
+        child: page,
+      ),
+    );
+  }
+
+  Future<void> _addPlaylist() => _guarded(
+    context,
+    parental,
+    _playlistsLocked,
+    () => showAddSourceDialog(context, lib),
+  );
+
+  Future<void> _openPlaylists() => _guarded(
+    context,
+    parental,
+    _playlistsLocked,
+    () => showPlaylistManager(context, lib),
+  );
+
+  Future<void> _openSettings() => _guarded(
+    context,
+    parental,
+    _settingsLocked,
+    () => showSettingsDialog(
+      context,
+      widget.settings,
+      parental: parental,
+      library: lib,
+      reminders: widget.reminders,
+      recorder: recorder,
+      tools: widget.tools,
+      sync: widget.sync,
+    ),
+  );
+
+  Future<void> _openVpn() async {
+    if (widget.tools?.vpn case final vpn?) {
+      await _guarded(
+        context,
+        parental,
+        _vpnLocked,
+        () => showVpnDialog(context, vpn, lib),
+      );
+    }
+  }
+
+  void _refreshPlaylists() {
+    if (!lib.loading) unawaited(lib.refreshNow());
+  }
+
+  /// Il cursore nella ricerca, qualunque cosa ci sia a schermo.
+  void _focusSearch() {
+    if (lib.isEmpty) return;
+    _leaveVideoOnly();
+    widget.settings.showChannels = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  Future<void> _askNumber() async {
+    final text = await askName(
+      context,
+      title: 'Vai al canale',
+      label: 'Numero',
+    );
+    if (text == null || !mounted) return;
+    final n = int.tryParse(text);
+    final channel = n == null ? null : lib.channelByNumber(n);
+    if (channel != null) {
+      await player.play(channel);
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Nessun canale con il numero $text')),
+    );
+  }
+
+  Future<void> _newFavoriteList() async {
+    final name = await askName(context, title: 'Nuova lista');
+    if (name != null) {
+      lib.selectFavorites(await lib.createFavoriteList(name));
+    }
+  }
+
+  void _quit() => unawaited(widget.tools?.quit());
+
+  /// Scorciatoie dei menù con Ctrl (⌘ su macOS).
+  late final _menuKeys = <LogicalKeyboardKey, VoidCallback>{
+    LogicalKeyboardKey.keyO: _addPlaylist,
+    LogicalKeyboardKey.keyR: _refreshPlaylists,
+    LogicalKeyboardKey.keyF: _focusSearch,
+    LogicalKeyboardKey.comma: _openSettings,
+    LogicalKeyboardKey.keyQ: _quit,
+  };
+
+  /// Tutto quello che l'app sa fare, in un posto solo.
+  List<MenuGroup> _menus() {
+    const line = MenuLine();
+    final settings = widget.settings, pip = widget.pip, tools = widget.tools;
+    final channel = player.channel;
+    final watching = channel != null;
+    // Un film non è un canale: niente preferiti, numeri o varianti.
+    final live = MediaLibrary.isMedia(channel) ? null : channel;
+    final tiles = pip?.tiles ?? const <PipTile>[];
+    final hasPlaylists = !lib.isEmpty;
+    final timer = player.sleepTimer;
+    final programmeEnd = watching ? _guide.nowNext(channel)?.now?.stop : null;
+
+    /// Un'azione della tastiera, col tasto scelto dall'utente.
+    MenuCommand act(
+      AppAction a,
+      String label, {
+      bool on = true,
+      bool? checked,
+      bool anywhere = false,
+      LogicalKeyboardKey? shortcut,
+      String? hint,
+    }) => MenuCommand(
+      label,
+      on ? _handler(a) : null,
+      checked: checked,
+      hint: hint ?? keyboardHint(settings.keysOf(a)),
+      shortcut: shortcut,
+      action: a,
+      anywhere: anywhere,
+    );
+    MenuCommand flag(String label, bool value, ValueChanged<bool> set) =>
+        MenuCommand(label, () => set(!value), checked: value);
+    MenuCommand withKey(
+      String label,
+      LogicalKeyboardKey key, {
+      bool on = true,
+    }) => MenuCommand(label, on ? _menuKeys[key] : null, shortcut: key);
+
+    final about = MenuCommand(
+      'Informazioni su Palinsestra',
+      () => showPalinsestraAbout(context),
+    );
+    final updates = MenuCommand('Aggiornamenti…', () {
+      final u = tools?.updater;
+      if (u != null &&
+          const {
+            UpdateStage.unknown,
+            UpdateStage.current,
+            UpdateStage.failed,
+          }.contains(u.stage)) {
+        unawaited(u.check());
+      }
+      unawaited(showUpdateDialog(context, u));
+    });
+    final preferences = withKey('Impostazioni…', LogicalKeyboardKey.comma);
+
+    return [
+      if (systemMenuBar)
+        MenuGroup('Palinsestra', [
+          about,
+          updates,
+          line,
+          preferences,
+          line,
+          ...macAppEntries,
+        ]),
+      MenuGroup('&File', [
+        withKey('Aggiungi playlist…', LogicalKeyboardKey.keyO),
+        MenuCommand(
+          'Collega un server Palinsestra…',
+          () => _guarded(
+            context,
+            parental,
+            _playlistsLocked,
+            () => showAddServerDialog(context, lib),
+          ),
+        ),
+        line,
+        MenuCommand('Gestore playlist…', _openPlaylists),
+        withKey(
+          'Aggiorna le playlist',
+          LogicalKeyboardKey.keyR,
+          on: hasPlaylists && !lib.loading,
+        ),
+        MenuCommand(
+          'Pulizia doppioni…',
+          hasPlaylists
+              ? () => _guarded(
+                  context,
+                  parental,
+                  _playlistsLocked,
+                  () => showDuplicates(context, lib),
+                )
+              : null,
+        ),
+        MenuGroup('Profili di playlist', [
+          for (final p in lib.profiles)
+            MenuCommand(
+              p.name,
+              () => applyProfileWithUndo(context, lib, p),
+              checked: p.id == lib.activeSourceProfile?.id,
+            ),
+          if (lib.profiles.isNotEmpty) line,
+          MenuCommand(
+            'Salva le playlist attive come profilo…',
+            hasPlaylists ? () => saveNewProfile(context, lib) : null,
+          ),
+          MenuCommand(
+            'Gestisci profili…',
+            lib.profiles.isEmpty
+                ? null
+                : () => showProfilesDialog(context, lib),
+          ),
+        ]),
+        MenuCommand('Guide TV (XMLTV)…', () => showGuidesDialog(context, lib)),
+        line,
+        MenuCommand(
+          'Backup, ripristino e WorldLiveTV…',
+          tools == null
+              ? null
+              : () => _guarded(
+                  context,
+                  parental,
+                  _settingsLocked,
+                  () => showToolsDialog(context, tools),
+                ),
+        ),
+        if (!systemMenuBar) ...[
+          line,
+          preferences,
+          withKey('Esci', LogicalKeyboardKey.keyQ, on: tools != null),
+        ],
+      ]),
+      if (systemMenuBar) macEditMenu,
+      MenuGroup('&Canali', [
+        withKey('Cerca…', LogicalKeyboardKey.keyF, on: hasPlaylists),
+        MenuCommand(
+          'Vai al numero…',
+          hasPlaylists ? _askNumber : null,
+          hint: '0…9',
+        ),
+        line,
+        act(AppAction.channelUp, 'Canale successivo', on: hasPlaylists),
+        act(AppAction.channelDown, 'Canale precedente', on: hasPlaylists),
+        act(
+          AppAction.lastChannel,
+          'Ultimo canale guardato',
+          on: player.previous != null,
+        ),
+        line,
+        act(
+          AppAction.favorite,
+          'Canale in visione nei preferiti',
+          on: live != null,
+          checked: live != null && lib.listsContaining(live.key).isNotEmpty,
+          shortcut: LogicalKeyboardKey.keyD,
+        ),
+        MenuGroup('Mostra', [
+          MenuCommand(
+            'Tutti i canali',
+            () => lib.selectGroup(const []),
+            checked: lib.favoriteListId == null && lib.groupPath.isEmpty,
+            shortcut: LogicalKeyboardKey.digit0,
+          ),
+          for (final (i, l) in lib.favoriteLists.indexed)
+            MenuCommand(
+              l.name,
+              () => lib.selectFavorites(l.id),
+              checked: lib.favoriteListId == l.id,
+              shortcut: i < _digits.length ? _digits[i] : null,
+            ),
+          line,
+          MenuCommand('Nuova lista di preferiti…', _newFavoriteList),
+        ]),
+        MenuGroup('Ordina', [
+          for (final MapEntry(:key, :value) in _sortLabels.entries)
+            MenuCommand(
+              value,
+              () => lib.setChannelSort(key),
+              checked: lib.channelSort == key,
+            ),
+          line,
+          MenuCommand(
+            'Modifica ordine a mano',
+            lib.canReorder ? () => lib.setReordering(!lib.reordering) : null,
+            checked: lib.reordering,
+          ),
+          MenuCommand(
+            'Numera i canali in elenco…',
+            hasPlaylists ? () => showNumberInOrder(context, lib) : null,
+          ),
+          MenuCommand(
+            'Togli i numeri dati da me',
+            lib.numbers.isEmpty ? null : () => clearNumbers(context, lib),
+          ),
+        ]),
+        MenuGroup('Filtra', [
+          flag(
+            'Solo canali con la guida',
+            lib.filterGuide,
+            (v) => lib.setFilters(withGuide: v),
+          ),
+          flag(
+            'Solo preferiti',
+            lib.filterFavorites,
+            (v) => lib.setFilters(favoritesOnly: v),
+          ),
+          flag(
+            "Senza quelli guasti all'ultimo controllo",
+            lib.filterWorking,
+            (v) => lib.setFilters(working: v),
+          ),
+          if (lib.sources.length > 1) ...[
+            line,
+            MenuCommand(
+              'Tutte le playlist',
+              () => lib.setFilters(clearSource: true),
+              checked: lib.filterSource == null,
+            ),
+            for (final s in lib.sources)
+              MenuCommand(
+                'Solo ${s.name}',
+                () => lib.setFilters(source: s.id),
+                checked: lib.filterSource == s.id,
+              ),
+          ],
+          line,
+          MenuCommand(
+            'Togli i filtri',
+            lib.hasFilters ? lib.clearFilters : null,
+          ),
+        ]),
+        line,
+        MenuGroup('Varianti del canale in visione', [
+          if (live != null && !live.isFlat)
+            for (final (i, v) in live.variants.indexed)
+              MenuCommand(
+                '${i + 1}. ${v.title} (${v.source.name})',
+                () => player.play(live, variant: v),
+                checked: identical(player.variant, v),
+              ),
+        ]),
+        MenuCommand(
+          'Numero del canale in visione…',
+          live == null ? null : () => showNumberDialog(context, lib, live),
+        ),
+        MenuCommand('VPN del canale in visione…', switch (tools?.vpn) {
+          final vpn?
+              when live != null &&
+                  vpn.profiles.isNotEmpty &&
+                  live.primary.route.isNotEmpty =>
+            () => _guarded(
+              context,
+              parental,
+              _vpnLocked,
+              () => showVpnChoice(
+                context,
+                vpn,
+                label: live.name,
+                route: live.primary.route,
+              ),
+            ),
+          _ => null,
+        }),
+        MenuCommand(
+          'Informazioni sul canale in visione',
+          live == null ? null : () => _showChannelInfo(context, live, lib),
+        ),
+      ]),
+      MenuGroup('&Riproduzione', [
+        act(
+          AppAction.playPause,
+          watching && !player.paused ? 'Pausa' : 'Riprendi',
+          on: watching || player.previous != null,
+          anywhere: true,
+        ),
+        act(AppAction.stop, 'Ferma il canale', on: watching, anywhere: true),
+        line,
+        act(AppAction.rewind, 'Indietro di 10 secondi', on: watching),
+        act(AppAction.forward, 'Avanti di 10 secondi', on: watching),
+        act(AppAction.live, 'Torna in diretta', on: watching),
+        line,
+        act(AppAction.mute, 'Muto', checked: player.muted, anywhere: true),
+        act(AppAction.volumeUp, 'Alza il volume', anywhere: true),
+        act(AppAction.volumeDown, 'Abbassa il volume', anywhere: true),
+        MenuGroup('Uscita audio', [
+          for (final o in AudioOutput.values)
+            MenuCommand(
+              o.label,
+              () => settings.audioOutput = o,
+              checked: settings.audioOutput == o,
+            ),
+          line,
+          flag(
+            'Volume livellato',
+            settings.volumeNormalization,
+            (v) => settings.volumeNormalization = v,
+          ),
+          // La libmpv per macOS non lo sa fare.
+          if (!systemMenuBar)
+            flag(
+              'Dolby e DTS al sintoamplificatore',
+              settings.audioPassthrough,
+              (v) => settings.audioPassthrough = v,
+            ),
+        ]),
+        act(AppAction.tracks, 'Audio, sottotitoli e immagine…', on: watching),
+        line,
+        MenuGroup('Timer di spegnimento', [
+          for (final m in sleepChoices)
+            MenuCommand(
+              'Tra $m minuti',
+              () => timer.start(Duration(minutes: m)),
+            ),
+          MenuCommand(
+            'A fine programma',
+            programmeEnd != null && programmeEnd.isAfter(DateTime.now())
+                ? () => timer.startAt(programmeEnd)
+                : null,
+          ),
+          MenuCommand('Scegli tu…', () => askSleepMinutes(context, timer)),
+          line,
+          flag(
+            "Alla fine chiudi l'app",
+            timer.action == SleepAction.closeApp,
+            (v) => timer.action = v
+                ? SleepAction.closeApp
+                : SleepAction.stopPlayback,
+          ),
+          MenuCommand('Annulla il timer', timer.active ? timer.cancel : null),
+        ]),
+      ]),
+      MenuGroup('&Programmi', [
+        act(AppAction.guide, 'Guida TV', on: hasPlaylists),
+        act(AppAction.movies, 'Film e serie', on: _openMedia != null),
+        line,
+        act(
+          AppAction.record,
+          live != null && recorder?.recordingOf(live) != null
+              ? 'Ferma la registrazione'
+              : 'Registra il canale…',
+          on: live != null && (recorder?.canRecord(live) ?? false),
+        ),
+        act(AppAction.recordings, 'Registrazioni', on: recorder != null),
+        MenuCommand('Nuova registrazione automatica…', switch (recorder) {
+          final r? => () => showRuleDialog(context, r, channel: live),
+          _ => null,
+        }),
+      ]),
+      MenuGroup('&Vista', [
+        act(
+          AppAction.groupsColumn,
+          'Colonna dei gruppi',
+          on: hasPlaylists,
+          checked: _wide(context) && settings.showGroups,
+        ),
+        act(
+          AppAction.channelsColumn,
+          'Colonna dei canali',
+          on: hasPlaylists,
+          checked: settings.showChannels,
+        ),
+        line,
+        act(AppAction.info, 'Barra del canale', on: watching),
+        act(
+          AppAction.stats,
+          'Info tecniche',
+          on: watching,
+          checked: player.showStats.value,
+        ),
+        MenuGroup('Immagine', [
+          for (final a in VideoAspect.values)
+            MenuCommand(
+              a.label,
+              () => player.aspect.value = a,
+              checked: player.aspect.value == a,
+            ),
+          line,
+          act(AppAction.aspect, 'Adattamento successivo', on: watching),
+          line,
+          flag(
+            'Deinterlacciamento',
+            settings.deinterlace,
+            (v) => settings.deinterlace = v,
+          ),
+          flag(
+            'Decodifica hardware',
+            settings.hardwareDecoding,
+            (v) => settings.hardwareDecoding = v,
+          ),
+        ]),
+        act(AppAction.screenshot, 'Salva il fotogramma', on: watching),
+        line,
+        act(
+          AppAction.fullscreen,
+          'Schermo intero',
+          on: hasPlaylists,
+          checked: _fullscreen,
+        ),
+        act(
+          AppAction.miniPlayer,
+          'Mini lettore',
+          on: hasPlaylists,
+          checked: _mini,
+        ),
+        act(AppAction.alwaysOnTop, 'Sempre in primo piano', checked: _onTop),
+        act(
+          AppAction.detach,
+          'Canale in una finestra a parte',
+          on: live != null && widget.windows != null,
+        ),
+        line,
+        MenuGroup('Riquadri (PiP)', [
+          act(
+            AppAction.pip,
+            'Riduci il canale in un riquadro',
+            on: live != null && pip != null,
+          ),
+          act(
+            AppAction.pipSwap,
+            'Scambia con il canale grande',
+            on: tiles.isNotEmpty,
+          ),
+          act(
+            AppAction.pipClose,
+            "Chiudi l'ultimo riquadro",
+            on: tiles.isNotEmpty,
+          ),
+          MenuCommand(
+            'Chiudi tutti i riquadri',
+            tiles.isEmpty ? null : () => pip!.closeAll(),
+          ),
+          line,
+          for (final c in PipCorner.values)
+            MenuCommand(
+              c.label,
+              () => settings.pipCorner = c,
+              checked: settings.pipCorner == c,
+            ),
+          line,
+          for (final s in PipSize.values)
+            MenuCommand(
+              s.label,
+              () => settings.pipSize = s,
+              checked: settings.pipSize == s,
+            ),
+        ]),
+        act(
+          AppAction.multiview,
+          'Multiview',
+          on: hasPlaylists && widget.multiview != null,
+        ),
+        line,
+        MenuGroup('Tema', [
+          for (final (mode, label) in const [
+            (ThemeMode.dark, 'Scuro'),
+            (ThemeMode.light, 'Chiaro'),
+            (ThemeMode.system, 'Come il sistema'),
+          ])
+            MenuCommand(
+              label,
+              () => settings.themeMode = mode,
+              checked: settings.themeMode == mode,
+            ),
+        ]),
+      ]),
+      MenuGroup('&Strumenti', [
+        MenuCommand('VPN…', tools?.vpn == null ? null : _openVpn),
+        MenuCommand(
+          'Controllo parentale…',
+          () => showParentalDialog(context, parental, lib),
+        ),
+        MenuCommand(
+          'Blocca subito con il PIN',
+          parental.enabled && parental.unlocked ? parental.lockNow : null,
+        ),
+        line,
+        MenuGroup('Utente', [
+          for (final u in settings.users)
+            MenuCommand(
+              u.name,
+              () => settings.switchUser(u.id),
+              checked: u.id == settings.user.id,
+            ),
+        ]),
+        MenuCommand(
+          'Personalizza le scorciatoie…',
+          () => showKeyBindingsDialog(context, settings),
+        ),
+      ]),
+      if (systemMenuBar) macWindowMenu,
+      MenuGroup('&Aiuto', [
+        act(AppAction.help, 'Scorciatoie da tastiera e telecomando', hint: '?'),
+        if (!systemMenuBar) ...[line, updates, about],
+      ]),
+    ];
+  }
 
   late final _guide = PlayerGuide(
     nowNext: (c) => lib.nowNext(player.variant ?? c.primary),
@@ -901,6 +1548,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   final _scaffold = GlobalKey<ScaffoldState>();
+  final _searchFocus = FocusNode(debugLabel: 'Cerca canale');
 
   /// Tre colonne (gruppi, canali, video) solo se c'è spazio.
   static bool _wide(BuildContext context) =>
@@ -937,12 +1585,15 @@ class _HomePageState extends State<HomePage> {
       reminders: widget.reminders,
       recorder: widget.recorder,
       tools: widget.tools,
-      sync: widget.sync,
       onRecordings: widget.recorder == null ? null : _openRecordings,
       onMedia: _openMedia,
       onGuide: _openGuide,
       onMultiview: widget.multiview == null ? null : _openMultiview,
       onPip: widget.pip == null ? null : _addPip,
+      searchFocus: _searchFocus,
+      onSettings: _openSettings,
+      onVpn: _openVpn,
+      onPlaylists: _openPlaylists,
       onOpenGroups: groups ? null : _toggleGroups,
       onHide: phone ? null : _toggleChannels,
     );
@@ -1484,9 +2135,12 @@ class _ChannelPanel extends StatelessWidget {
     required this.parental,
     required this.reminders,
     required this.onGuide,
+    required this.searchFocus,
+    required this.onSettings,
+    required this.onVpn,
+    required this.onPlaylists,
     this.recorder,
     this.tools,
-    this.sync,
     this.onRecordings,
     this.onMedia,
     this.onOpenGroups,
@@ -1500,7 +2154,10 @@ class _ChannelPanel extends StatelessWidget {
 
   final LocalRecorder? recorder;
   final AppTools? tools;
-  final DeviceSync? sync;
+  final FocusNode searchFocus;
+  final VoidCallback onSettings;
+  final VoidCallback onVpn;
+  final VoidCallback onPlaylists;
   final VoidCallback? onRecordings;
   final VoidCallback? onMedia;
 
@@ -1520,20 +2177,6 @@ class _ChannelPanel extends StatelessWidget {
   final ParentalControl parental;
   final Reminders reminders;
   final VoidCallback onGuide;
-
-  /// Con il controllo parentale attivo, impostazioni e playlist chiedono
-  /// il PIN (da lì si potrebbero togliere i blocchi o aggiungere canali).
-  Future<void> _guarded(
-    BuildContext context,
-    String reason,
-    Future<void> Function() open,
-  ) async {
-    if (parental.active &&
-        !await askUnlock(context, parental, reason: reason)) {
-      return;
-    }
-    if (context.mounted) await open();
-  }
 
   bool _locked(ChannelNode c) {
     final lib = library.library;
@@ -1587,7 +2230,11 @@ class _ChannelPanel extends StatelessWidget {
           // sua e i pulsanti sotto, così nessuno viene schiacciato.
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final search = _SearchField(library: library, settings: settings);
+              final search = _SearchField(
+                library: library,
+                settings: settings,
+                focus: searchFocus,
+              );
               final buttons = <Widget>[
                 // Sul telefono lo spazio è poco: basta l'icona.
                 if (onOpenGroups case final open? when onHide == null)
@@ -1650,30 +2297,10 @@ class _ChannelPanel extends StatelessWidget {
                       : const Icon(Icons.refresh),
                 ),
                 if (tools?.vpn case final vpn?)
-                  _VpnButton(
-                    vpn: vpn,
-                    onOpen: () => _guarded(
-                      context,
-                      'La VPN è protetta dal PIN.',
-                      () => showVpnDialog(context, vpn, library),
-                    ),
-                  ),
+                  _VpnButton(vpn: vpn, onOpen: onVpn),
                 IconButton(
                   tooltip: 'Impostazioni',
-                  onPressed: () => _guarded(
-                    context,
-                    'Le impostazioni sono protette dal PIN.',
-                    () => showSettingsDialog(
-                      context,
-                      settings,
-                      parental: parental,
-                      library: library,
-                      reminders: reminders,
-                      recorder: recorder,
-                      tools: tools,
-                      sync: sync,
-                    ),
-                  ),
+                  onPressed: onSettings,
                   icon: const Icon(Icons.settings_outlined),
                 ),
                 IconButton(
@@ -1685,11 +2312,7 @@ class _ChannelPanel extends StatelessWidget {
                 if (settings.users.length > 1) UserMenu(settings: settings),
                 IconButton(
                   tooltip: 'Playlist',
-                  onPressed: () => _guarded(
-                    context,
-                    'Le playlist sono protette dal PIN.',
-                    () => showPlaylistManager(context, library),
-                  ),
+                  onPressed: onPlaylists,
                   icon: Badge(
                     isLabelVisible: library.errors.isNotEmpty,
                     child: const Icon(Icons.playlist_play),
@@ -2055,6 +2678,24 @@ class _ChannelTile extends StatelessWidget {
   }
 }
 
+const _vpnLocked = 'La VPN è protetta dal PIN.';
+const _playlistsLocked = 'Le playlist sono protette dal PIN.';
+const _settingsLocked = 'Le impostazioni sono protette dal PIN.';
+
+/// Con il controllo parentale attivo, impostazioni e playlist chiedono
+/// il PIN (da lì si potrebbero togliere i blocchi o aggiungere canali).
+Future<void> _guarded(
+  BuildContext context,
+  ParentalControl parental,
+  String reason,
+  Future<void> Function() open,
+) async {
+  if (parental.active && !await askUnlock(context, parental, reason: reason)) {
+    return;
+  }
+  if (context.mounted) await open();
+}
+
 /// Voce dei menù per scegliere la VPN di un canale o di un gruppo (`null` se
 /// non ce n'è nessuna). Protetta dal PIN come la finestra della VPN.
 PopupMenuItem<VoidCallback>? _vpnMenuItem(
@@ -2067,19 +2708,12 @@ PopupMenuItem<VoidCallback>? _vpnMenuItem(
   if (vpn == null || vpn.profiles.isEmpty || route.isEmpty) return null;
   return PopupMenuItem(
     key: const Key('menu-vpn'),
-    value: () async {
-      if (parental.active &&
-          !await askUnlock(
-            context,
-            parental,
-            reason: 'La VPN è protetta dal PIN.',
-          )) {
-        return;
-      }
-      if (context.mounted) {
-        await showVpnChoice(context, vpn, label: label, route: route);
-      }
-    },
+    value: () => _guarded(
+      context,
+      parental,
+      _vpnLocked,
+      () => showVpnChoice(context, vpn, label: label, route: route),
+    ),
     child: Text('Passa da: ${vpn.profileOf(route)?.name ?? 'rete normale'}…'),
   );
 }
@@ -2246,7 +2880,13 @@ class _FavoriteListMenu extends StatelessWidget {
 /// Campo di ricerca con le ricerche recenti (quelle da cui si è poi
 /// guardato un canale), richiamabili dal pulsante con l'orologio.
 class _SearchField extends StatefulWidget {
-  const _SearchField({required this.library, required this.settings});
+  const _SearchField({
+    required this.library,
+    required this.settings,
+    required this.focus,
+  });
+
+  final FocusNode focus;
 
   final LibraryController library;
   final AppSettings settings;
@@ -2299,6 +2939,7 @@ class _SearchFieldState extends State<_SearchField> {
               ],
             );
       return TextField(
+        focusNode: widget.focus,
         controller: _text,
         decoration: InputDecoration(
           hintText: 'Cerca canale, gruppo o numero',
@@ -2385,17 +3026,17 @@ class _FilterMenu extends StatelessWidget {
   }
 }
 
+const _sortLabels = {
+  ChannelSort.playlist: 'Ordine della playlist',
+  ChannelSort.name: 'Alfabetico (A-Z)',
+  ChannelSort.number: 'Per numero di canale',
+};
+
 /// Menù dell'ordinamento della vista; di base l'ordine della playlist.
 class _SortMenu extends StatelessWidget {
   const _SortMenu({required this.library});
 
   final LibraryController library;
-
-  static const _labels = {
-    ChannelSort.playlist: 'Ordine della playlist',
-    ChannelSort.name: 'Alfabetico (A-Z)',
-    ChannelSort.number: 'Per numero di canale',
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -2403,7 +3044,7 @@ class _SortMenu extends StatelessWidget {
     return PopupMenuButton<Object>(
       key: const Key('channel-sort'),
       // Il suggerimento dice anche l'ordinamento attivo (non solo l'icona).
-      tooltip: 'Ordina: ${_labels[current]}',
+      tooltip: 'Ordina: ${_sortLabels[current]}',
       icon: const Icon(Icons.sort),
       // Bersaglio di almeno 48×48 anche nella barra compatta.
       style: IconButton.styleFrom(minimumSize: const Size.square(48)),
@@ -2413,7 +3054,7 @@ class _SortMenu extends StatelessWidget {
         _ => clearNumbers(context, library),
       },
       itemBuilder: (_) => [
-        for (final MapEntry(:key, :value) in _labels.entries)
+        for (final MapEntry(:key, :value) in _sortLabels.entries)
           CheckedPopupMenuItem(
             value: key,
             checked: key == current,

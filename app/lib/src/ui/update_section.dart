@@ -82,6 +82,23 @@ class UpdateNotice extends StatelessWidget {
   );
 }
 
+/// Aggiornamenti in una finestra loro (dai menù).
+Future<void> showUpdateDialog(BuildContext context, AppUpdater? updater) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Palinsestra'),
+        scrollable: true,
+        content: SizedBox(width: 480, child: UpdateSection(updater: updater)),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Chiudi'),
+          ),
+        ],
+      ),
+    );
+
 /// Aggiornamenti dell'app, dentro le Impostazioni.
 class UpdateSection extends StatelessWidget {
   const UpdateSection({super.key, required this.updater});

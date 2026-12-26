@@ -168,6 +168,8 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 - **Users** with their own preferences, light, dark or system theme, **backup and restore**
 - **Updates itself**: tells you when there is a new version and installs it with one click (tried on Linux)
 - **Parental control** with a PIN: locked channels, groups and playlists, timed unlock
+- **Complete menus**: in the system bar on macOS, in the window on Windows and Linux; title bar with channel and
+  programme, in the theme's colours (tested on Linux)
 - **Customisable shortcuts** for keyboard and remote (`?` key for the list) and touch gestures
 - **Accessibility**: visible focus, screen reader labels, text up to 200%
 - **Proxy**, timeout and User-Agent settings; `.m3u` files open with Palinsestra from the file manager

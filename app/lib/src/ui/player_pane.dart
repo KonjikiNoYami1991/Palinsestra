@@ -1191,6 +1191,18 @@ class _Programme extends StatelessWidget {
   }
 }
 
+/// Minuti proposti dal timer di spegnimento.
+const sleepChoices = [15, 30, 60, 90];
+
+/// Timer di spegnimento con i minuti scritti dall'utente.
+Future<void> askSleepMinutes(BuildContext context, SleepTimer timer) async {
+  final minutes = await showDialog<int>(
+    context: context,
+    builder: (_) => const _MinutesDialog(),
+  );
+  if (minutes != null) timer.start(Duration(minutes: minutes));
+}
+
 /// Menù del timer di spegnimento.
 class _SleepButton extends StatelessWidget {
   const _SleepButton({required this.timer, required this.programmeEnd});
@@ -1199,16 +1211,6 @@ class _SleepButton extends StatelessWidget {
 
   /// Fine del programma in onda, se la guida la conosce.
   final DateTime? programmeEnd;
-
-  static const _quick = [15, 30, 60, 90];
-
-  Future<void> _custom(BuildContext context) async {
-    final minutes = await showDialog<int>(
-      context: context,
-      builder: (_) => const _MinutesDialog(),
-    );
-    if (minutes != null) timer.start(Duration(minutes: minutes));
-  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -1230,7 +1232,7 @@ class _SleepButton extends StatelessWidget {
             case 'end':
               if (end != null) timer.startAt(end);
             case 'custom':
-              unawaited(_custom(context));
+              unawaited(askSleepMinutes(context, timer));
             case 'cancel':
               timer.cancel();
             case 'close':
@@ -1242,7 +1244,7 @@ class _SleepButton extends StatelessWidget {
           }
         },
         itemBuilder: (_) => [
-          for (final m in _quick)
+          for (final m in sleepChoices)
             PopupMenuItem(value: '$m', child: Text('Tra $m minuti')),
           if (end != null && end.isAfter(DateTime.now().toUtc()))
             PopupMenuItem(

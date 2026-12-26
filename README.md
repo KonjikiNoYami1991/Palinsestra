@@ -169,6 +169,8 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 - **Utenti** con le proprie preferenze, tema chiaro, scuro o di sistema, **backup e ripristino**
 - **Si aggiorna da sola**: avvisa quando c'è una versione nuova e la installa con un clic (provato su Linux)
 - **Controllo parentale** con PIN: canali, gruppi e playlist bloccati, sblocco a tempo
+- **Menù completi**: nella barra di sistema su macOS, nella finestra su Windows e Linux; barra del titolo con canale e
+  programma, dei colori del tema (provati su Linux)
 - **Scorciatoie personalizzabili** per tastiera e telecomando (tasto `?` per l'elenco) e gesti col dito
 - **Accessibilità**: focus visibile, etichette per il lettore di schermo, testo fino al 200%
 - **Proxy**, attesa e User-Agent regolabili; i file `.m3u` si aprono con Palinsestra dal gestore dei file

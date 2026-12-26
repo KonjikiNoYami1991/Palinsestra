@@ -50,6 +50,10 @@ class Win32Window {
   // window properties. Returns nullptr if the window has been destroyed.
   HWND GetHandle();
 
+  // Titolo e colori della barra, che resta quella del sistema.
+  void SetTitleBar(const std::wstring& title, COLORREF background,
+                   COLORREF foreground, bool dark);
+
   // If true, closing this window will quit the application.
   void SetQuitOnClose(bool quit_on_close);
 
@@ -92,6 +96,9 @@ class Win32Window {
   static void UpdateTheme(HWND const window);
 
   bool quit_on_close_ = false;
+
+  // L'app ha scelto i colori della barra del titolo.
+  bool title_bar_themed_ = false;
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;

@@ -30,7 +30,7 @@ class ProfileMenu extends StatelessWidget {
           library,
           profile,
         ),
-        _SaveNew() => _saveNew(context, library),
+        _SaveNew() => saveNewProfile(context, library),
         _Manage() => showProfilesDialog(context, library),
       },
       itemBuilder: (context) => [
@@ -104,7 +104,11 @@ Future<void> applyProfileWithUndo(
   );
 }
 
-Future<void> _saveNew(BuildContext context, LibraryController library) async {
+/// Le playlist accese adesso diventano un profilo.
+Future<void> saveNewProfile(
+  BuildContext context,
+  LibraryController library,
+) async {
   if (library.enabledSources.isEmpty) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       const SnackBar(content: Text('Accendi almeno una playlist')),
@@ -162,7 +166,7 @@ Future<void> showProfilesDialog(
         ),
         actions: [
           TextButton(
-            onPressed: () => _saveNew(context, library),
+            onPressed: () => saveNewProfile(context, library),
             child: const Text('Nuovo dalle attive'),
           ),
           FilledButton(

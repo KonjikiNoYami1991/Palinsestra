@@ -14,11 +14,13 @@ import '../key_bindings.dart';
 import '../playback.dart';
 import '../settings.dart';
 import '../window.dart';
+import 'app_menu.dart';
 import 'focus_ring.dart';
 import 'home_page.dart' show UnlessTyping;
 import 'player_pane.dart';
 import 'screenshot.dart';
 import 'theme.dart';
+import 'title_bar.dart';
 import 'tracks_dialog.dart';
 
 /// Una finestra staccata: un canale con i suoi controlli, il suo zapping e la
@@ -234,17 +236,106 @@ class _DetachedPageState extends State<DetachedPage> {
     },
     child: Focus(
       autofocus: true,
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Row(
-          children: [
-            Expanded(child: _player(context)),
-            if (_list) SizedBox(width: 300, child: _channels(context)),
-          ],
+      child: _chrome(
+        Scaffold(
+          backgroundColor: Colors.black,
+          body: Row(
+            children: [
+              Expanded(child: _player(context)),
+              if (_list) SizedBox(width: 300, child: _channels(context)),
+            ],
+          ),
         ),
       ),
     ),
   );
+
+  /// Barra del titolo e, su macOS, i menù nella barra di sistema: altrove la
+  /// finestra è piccola e bastano i comandi sul video.
+  Widget _chrome(Widget page) => TitleBarSync(
+    window: widget.window,
+    playback: player,
+    programme: () => _now?.now?.title,
+    videoOnly: true,
+    child: !systemMenuBar
+        ? page
+        : ListenableBuilder(
+            listenable: Listenable.merge([
+              player,
+              player.aspect,
+              player.showStats,
+              settings,
+            ]),
+            builder: (context, page) =>
+                AppMenuBar(menus: _menus(), child: page!),
+            child: page,
+          ),
+  );
+
+  List<MenuGroup> _menus() {
+    const line = MenuLine();
+    final watching = player.channel != null;
+    MenuCommand act(
+      AppAction a,
+      String label, {
+      bool on = true,
+      bool? checked,
+    }) => MenuCommand(
+      label,
+      on ? _handler(a) : null,
+      checked: checked,
+      hint: keyboardHint(settings.keysOf(a)),
+      action: a,
+    );
+    return [
+      const MenuGroup('Palinsestra', macAppEntries),
+      macEditMenu,
+      MenuGroup('Canali', [
+        act(AppAction.channelUp, 'Canale successivo'),
+        act(AppAction.channelDown, 'Canale precedente'),
+        act(
+          AppAction.lastChannel,
+          'Ultimo canale guardato',
+          on: player.previous != null,
+        ),
+        MenuCommand('Lista dei canali', () => _setList(!_list), checked: _list),
+        line,
+        act(AppAction.detach, 'Riporta nella finestra principale'),
+      ]),
+      MenuGroup('Riproduzione', [
+        act(
+          AppAction.playPause,
+          watching && !player.paused ? 'Pausa' : 'Riprendi',
+          on: watching || player.previous != null,
+        ),
+        act(AppAction.stop, 'Ferma il canale', on: watching),
+        line,
+        act(AppAction.rewind, 'Indietro di 10 secondi', on: watching),
+        act(AppAction.forward, 'Avanti di 10 secondi', on: watching),
+        act(AppAction.live, 'Torna in diretta', on: watching),
+        line,
+        act(AppAction.mute, 'Muto', checked: player.muted),
+        act(AppAction.volumeUp, 'Alza il volume'),
+        act(AppAction.volumeDown, 'Abbassa il volume'),
+        act(AppAction.tracks, 'Audio, sottotitoli e immagine…', on: watching),
+      ]),
+      MenuGroup('Vista', [
+        act(AppAction.info, 'Barra del canale', on: watching),
+        act(
+          AppAction.stats,
+          'Info tecniche',
+          on: watching,
+          checked: player.showStats.value,
+        ),
+        act(AppAction.aspect, 'Adattamento successivo', on: watching),
+        act(AppAction.screenshot, 'Salva il fotogramma', on: watching),
+        line,
+        act(AppAction.fullscreen, 'Schermo intero', checked: _fullscreen),
+        act(AppAction.alwaysOnTop, 'Sempre in primo piano', checked: _onTop),
+      ]),
+      macWindowMenu,
+    ];
+  }
 
   /// Gli stessi comandi della finestra principale.
   Widget _player(BuildContext context) {

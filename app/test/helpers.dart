@@ -43,6 +43,11 @@ class FakeWindow implements WindowControl {
   @override
   Future<void> setAlwaysOnTop(bool on) async => onTop.add(on);
 
+  final titleBars = <WindowTitleBar>[];
+
+  @override
+  Future<void> setTitleBar(WindowTitleBar bar) async => titleBars.add(bar);
+
   @override
   Future<void> present() async {}
 

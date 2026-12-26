@@ -17,6 +17,13 @@ namespace {
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
+// DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR e
+// DWMWA_COLOR_DEFAULT: mancano negli SDK precedenti a Windows 11.
+constexpr DWORD kBorderColorAttribute = 34;
+constexpr DWORD kCaptionColorAttribute = 35;
+constexpr DWORD kTextColorAttribute = 36;
+constexpr COLORREF kDefaultColor = 0xFFFFFFFF;
+
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 
 /// Registry key for app theme preference.
@@ -215,7 +222,8 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
 
     case WM_DWMCOLORIZATIONCOLORCHANGED:
-      UpdateTheme(hwnd);
+      // I colori li decide l'app, da quando ne ha scelto uno.
+      if (!title_bar_themed_) UpdateTheme(hwnd);
       return 0;
   }
 
@@ -258,6 +266,32 @@ RECT Win32Window::GetClientArea() {
 
 HWND Win32Window::GetHandle() {
   return window_handle_;
+}
+
+void Win32Window::SetTitleBar(const std::wstring& title, COLORREF background,
+                              COLORREF foreground, bool dark) {
+  if (window_handle_ == nullptr) return;
+  title_bar_themed_ = true;
+  SetWindowText(window_handle_, title.c_str());
+  const BOOL dark_mode = dark;
+  DwmSetWindowAttribute(window_handle_, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                        &dark_mode, sizeof(dark_mode));
+  // Con il contrasto elevato valgono i colori scelti nel sistema.
+  HIGHCONTRAST contrast{};
+  contrast.cbSize = sizeof(contrast);
+  if (SystemParametersInfo(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast,
+                           0) &&
+      (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0) {
+    background = foreground = kDefaultColor;
+  }
+  // Da Windows 11; su Windows 10 le chiamate falliscono e resta la barra
+  // chiara o scura.
+  DwmSetWindowAttribute(window_handle_, kBorderColorAttribute, &background,
+                        sizeof(background));
+  DwmSetWindowAttribute(window_handle_, kCaptionColorAttribute, &background,
+                        sizeof(background));
+  DwmSetWindowAttribute(window_handle_, kTextColorAttribute, &foreground,
+                        sizeof(foreground));
 }
 
 void Win32Window::SetQuitOnClose(bool quit_on_close) {

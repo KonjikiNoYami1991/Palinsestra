@@ -24,6 +24,11 @@ class MainFlutterWindow: NSWindow {
       name: "palinsestra/window",
       binaryMessenger: flutterViewController.engine.binaryMessenger)
     channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "setTitleBar", let bar = call.arguments as? [String: Any] {
+        self?.setTitleBar(bar)
+        result(true)
+        return
+      }
       guard let on = call.arguments as? Bool else {
         result(FlutterMethodNotImplemented)
         return
@@ -41,6 +46,24 @@ class MainFlutterWindow: NSWindow {
     windowChannel = channel
 
     super.awakeFromNib()
+  }
+
+  // Barra del titolo dello stesso colore della pagina, con il canale in
+  // visione. Restano i pulsanti e il trascinamento di macOS.
+  private func setTitleBar(_ bar: [String: Any]) {
+    guard let line = bar["line"] as? String,
+      let rgb = bar["background"] as? Int,
+      let dark = bar["dark"] as? Bool
+    else { return }
+    title = line
+    titlebarAppearsTransparent = true
+    if #available(macOS 11.0, *) { titlebarSeparatorStyle = .none }
+    // Il colore del testo e dei pulsanti segue l'aspetto chiaro o scuro.
+    appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    backgroundColor = NSColor(
+      srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255,
+      green: CGFloat((rgb >> 8) & 0xFF) / 255,
+      blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
   }
 
   // Il mini lettore è sempre in primo piano: lì la scelta vale dopo.

@@ -60,7 +60,7 @@ Tre colonne: **gruppi**, **canali**, **video**. Un clic su un canale e parte.
 
 Con **«** nascondi la colonna dei gruppi o quella dei canali (tasti **B** e **C**, che le riportano anche indietro).
 
-Se la finestra è stretta, i gruppi finiscono in un cassetto che si apre con **☰**.
+Se la finestra è stretta, i gruppi finiscono in un cassetto: si apre con **Mostra i gruppi** o con **B**.
 
 ## 4. Apri la guida TV
 

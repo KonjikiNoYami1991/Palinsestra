@@ -47,6 +47,7 @@ class FlutterWindow : public Win32Window {
   RECT saved_frame_{};
 
   void CreateDrmChannel();
+  bool ApplyTitleBar(const flutter::EncodableMap& bar);
   void SetMiniPlayer(bool on);
   void SetAlwaysOnTop(bool on);
   void SetKeepAwake(bool on);
