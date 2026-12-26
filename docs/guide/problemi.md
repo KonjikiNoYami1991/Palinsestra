@@ -97,7 +97,7 @@ Il motivo è scritto sotto al nome del canale:
 
 ### Video nero o a scatti, ma si sente
 
-**Impostazioni › Decodifica hardware**: spegnila e cambia canale.
+**Impostazioni › Video › Decodifica hardware**: spegnila e cambia canale.
 
 ### Si interrompe spesso
 
@@ -105,7 +105,7 @@ Aumenta il **Buffer** e, se puoi, usa il cavo di rete al posto del Wi-Fi. Premi 
 
 ### Righe "a pettine" nelle scene veloci
 
-**Impostazioni › Deinterlacciamento**.
+**Impostazioni › Video › Deinterlacciamento**.
 
 ### Voci troppo basse, o audio solo da alcune casse
 
@@ -118,7 +118,7 @@ Se dice che la sorgente non dà il flusso insieme agli altri, l'abbonamento ha u
 
 ### Lingua sbagliata
 
-Premi **T**. Per una scelta fissa: **Impostazioni › Lingua audio**.
+Premi **T**. Per una scelta fissa: **Impostazioni › Audio e sottotitoli › Lingua audio**.
 
 ## Guida TV
 

@@ -141,6 +141,22 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: linux);
 
+  testWidgets('Esc vale anche da un menù a tendina', (tester) async {
+    await start(tester, const Size(1400, 900));
+    await ctrl(tester, LogicalKeyboardKey.comma);
+    await tester.enterText(search, 'buffer');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(find.byKey(const Key('settings-buffer')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(page, findsNothing);
+  }, variant: linux);
+
   testWidgets('finestra stretta: prima le sezioni, poi le voci', (
     tester,
   ) async {

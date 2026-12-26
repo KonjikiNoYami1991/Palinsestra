@@ -59,7 +59,7 @@ non c'è, togli ricerca e filtri e rimetti «Ordine della playlist».
 
 Porta il mouse **in basso o in alto** sul video, oppure fai un clic: compaiono i comandi. In mezzo all'immagine il mouse non
 li fa apparire. Spariscono da soli; per chiuderli subito c'è la **✕**, o il tasto **O**. Se li preferivi a ogni
-movimento: **Impostazioni › Barra a ogni movimento del mouse**.
+movimento: **Impostazioni › Comandi › Barra a ogni movimento del mouse**.
 
 | Vuoi… | Fai |
 |---|---|
@@ -108,7 +108,7 @@ originale e lascia decodificare a lui.
 | pizzico | l'immagine riempie lo schermo, o torna intera |
 | pressione lunga | informazioni sul programma |
 
-Sul telefono, a schermo intero, il **lucchetto** blocca i tocchi. I gesti si spengono da **Impostazioni › Gesti col dito
+Sul telefono, a schermo intero, il **lucchetto** blocca i tocchi. I gesti si spengono da **Impostazioni › Comandi › Gesti col dito
 sul video**. Sono nuovi e non ancora provati su un telefono vero.
 
 #### Computer con lo schermo touch
@@ -136,7 +136,7 @@ Suona il telefono? Premi **K**, o il tasto ⏯ della tastiera. Quando torni ripr
 | **J** / **L** | indietro / avanti di 10 secondi |
 | **D** | torna in diretta |
 
-Quanto si può tornare indietro dipende dalla **Memoria per la pausa della diretta** (Impostazioni, da 128 MB a 4 GB): con
+Quanto si può tornare indietro dipende dalla **Memoria per la pausa della diretta** (**Impostazioni › Video**, da 128 MB a 4 GB): con
 512 MB, il valore di partenza, un canale HD da 8 Mbit/s tiene circa 4 minuti (metà della memoria
 serve a ciò che hai già visto, metà a ciò che deve ancora arrivare). Se cambi canale si ricomincia da capo.
 
@@ -193,7 +193,7 @@ L'app registra **sul tuo computer**, anche più canali insieme e anche mentre gu
 - **Subito**: premi **E** sul canale che guardi e scegli fino a quando; di nuovo **E** per fermare. Per un altro canale
   c'è **Registra…** nel suo menù.
 - **Una trasmissione**: cliccala nella guida e premi **Registra**. Parte 2 minuti prima e finisce 10 minuti dopo; i due
-  margini si cambiano nelle Impostazioni.
+  margini si cambiano in **Impostazioni › Registrazioni**.
 - **Un programma ogni volta**: **Registra sempre…** crea una regola. Scegli il titolo, il canale, i giorni, l'ora e quante
   registrazioni conservare; **Che cosa registrerebbe?** te lo mostra prima di salvare. Le repliche già registrate si
   saltano.
@@ -203,7 +203,7 @@ quanto si è perso (la barra mostra dove), e per quanto tempo basta il disco. Co
 pubblicità: quel tratto non finisce nel file.
 
 Con **H** apri le **Registrazioni**: quelle in corso, programmate e finite, più le tue regole. Da lì le guardi (anche
-mentre sono in corso), le fermi, le elimini o apri la loro cartella. Per cambiare cartella: **Impostazioni**.
+mentre sono in corso), le fermi, le elimini o apri la loro cartella. Per cambiare cartella: **Impostazioni › Registrazioni**.
 
 > [!IMPORTANT]
 > Il computer registra solo **con l'app aperta e il PC acceso**. Se chiudi mentre registra, l'app ti chiede conferma. Per
@@ -347,18 +347,16 @@ rifiutano gli indirizzi delle VPN.
 
 ## 👥 Più utenti sullo stesso computer
 
-In **Impostazioni › Utente** premi **Nuovo…** e scrivi un nome. Ognuno ha il suo tema, le sue lingue, il suo
+In **Impostazioni › Utenti e controllo parentale** premi **Nuovo…** e scrivi un nome. Ognuno ha il suo tema, le sue lingue, il suo
 ordinamento, i suoi tasti e le sue ricerche recenti. Con più di un utente compare nella barra l'icona di una **persona**:
 da lì si cambia con due clic.
-
-![Le impostazioni, con la scelta dell'utente](immagini/impostazioni.png)
 
 Su questo computer playlist, **preferiti, promemoria e controllo parentale sono per ora in comune**, e gli utenti non hanno password:
 servono alla comodità, non a proteggere qualcosa. Eliminare un utente cancella solo le sue preferenze.
 
 ## 🔒 Controllo parentale
 
-**Impostazioni › Controllo parentale**, poi **Imposta un PIN** (da 4 a 8 cifre).
+**Impostazioni › Utenti e controllo parentale**, poi **Imposta un PIN** (da 4 a 8 cifre).
 
 - Blocchi intere **playlist**, **gruppi** o singoli **canali**.
 - I **gruppi per adulti** sono riconosciuti dal nome e bloccati da soli. Puoi aggiungere altre parole, o nasconderli
@@ -373,7 +371,18 @@ servono alla comodità, non a proteggere qualcosa. Eliminare un utente cancella 
 
 ## ⚙️ Impostazioni
 
-La finestra ha tre parti: **Utente**, **Preferenze** di chi sta guardando, **Tutto il programma** (uguale per tutti).
+Si aprono con l'**ingranaggio** o con **Ctrl+,** (su Mac **⌘,**). A sinistra ci sono le **sezioni**, a destra le voci; in una
+finestra stretta scegli prima la sezione. Se c'è posto, il canale resta visibile di fianco e continua: ogni scelta vale
+subito, non c'è nulla da salvare.
+
+![Le impostazioni accanto al canale in visione](immagini/impostazioni.png)
+
+- **Non sai dov'è una voce?** Scrivila in **Cerca** (**Ctrl+F**): vanno bene anche parole come "pubblicità" o "casse".
+  **Invio** ti porta alla prima trovata.
+- **Solo con la tastiera o il telecomando**: frecce per spostarti, **Invio** per scegliere, **Esc** per tornare indietro e
+  chiudere.
+- Sotto il titolo c'è scritto se valgono solo per te (**Preferenze di…**) o **per ogni utente**.
+
 Le più utili quando qualcosa non ti convince:
 
 | Se… | Prova |
@@ -387,12 +396,12 @@ Le più utili quando qualcosa non ti convince:
 | ti addormenti con la TV accesa | scegli dopo quanto chiederti **"Stai ancora guardando?"** |
 | sei dietro un proxy, o i download scadono | **Proxy HTTP** e **Attesa per collegarsi** |
 
-Decodifica hardware, rete, buffer, risparmio dati e deinterlacciamento riguardano tutto il programma, il resto solo te.
+Video, rete, registrazioni, VPN e uscita audio riguardano tutto il programma; aspetto, comandi, tasti e lingue solo te.
 
 ### Preferiti e promemoria su più dispositivi
 
-Se più dispositivi usano lo stesso [server](usare-server.md#️-collegare-lapp), accendi su ognuno **Con gli altri
-dispositivi** nelle Impostazioni: preferiti e promemoria dei canali **del server** diventano gli stessi ovunque. Chi si
+Se più dispositivi usano lo stesso [server](usare-server.md#️-collegare-lapp), accendi su ognuno **Impostazioni ›
+Altri dispositivi**: preferiti e promemoria dei canali **del server** diventano gli stessi ovunque. Chi si
 collega con l'indirizzo di un utente li condivide solo con quell'utente. I canali aggiunti da altre playlist restano su
 questo computer.
 
@@ -436,7 +445,7 @@ Con un telecomando: 🔴 preferiti · 🟢 guida · 🟡 canale di prima · 🔵
 | macOS | `~/Library/Application Support/Palinsestra` |
 | Linux | `~/.local/share/palinsestra` |
 
-**Per fare una copia di sicurezza**: **Impostazioni › Salva un backup…** e scegli una cartella. Per tornare indietro, o
+**Per fare una copia di sicurezza**: **Impostazioni › Backup e controlli › Salva un backup…** e scegli una cartella. Per tornare indietro, o
 passare a un altro computer: **Ripristina…**, poi chiudi e riapri l'app. I dati di prima finiscono nella sottocartella
 `prima-del-ripristino`, così puoi ripensarci. Utenti e password delle playlist restano nel portachiavi del sistema e su un
 altro computer vanno riscritti; i video registrati non fanno parte del backup.

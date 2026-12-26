@@ -78,9 +78,15 @@ class SettingEntry {
 
   /// Vero se ogni parola di [query] compare nella voce, senza badare a
   /// maiuscole e accenti.
-  bool matches(String query) {
-    final text = _fold('$title $keywords ${section.label}');
-    return _fold(query).split(RegExp(r'\s+')).every(text.contains);
+  bool matches(String query) =>
+      _contains('$title $keywords ${section.label}', query);
+
+  /// Come [matches], ma solo nel nome.
+  bool named(String query) => _contains(title, query);
+
+  static bool _contains(String text, String query) {
+    final folded = _fold(text);
+    return _fold(query).split(RegExp(r'\s+')).every(folded.contains);
   }
 
   static String _fold(String s) {
@@ -383,6 +389,7 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
       SettingsSection.timers,
       'Timer di spegnimento',
       keywords: "alla fine chiudi l'app sleep dormire",
+      heading: true,
       build: (context) => SwitchListTile(
         key: const Key('settings-sleep-close'),
         contentPadding: EdgeInsets.zero,
@@ -482,7 +489,7 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
       build: (context) => DropdownMenu<int>(
         key: const Key('settings-buffer'),
         label: const Text('Buffer'),
-        width: 300,
+        expandedInsets: EdgeInsets.zero,
         initialSelection: s.bufferSeconds,
         onSelected: (v) {
           if (v != null) s.bufferSeconds = v;

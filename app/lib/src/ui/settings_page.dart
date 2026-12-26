@@ -77,7 +77,29 @@ class _SettingsPageState extends State<SettingsPage> {
   final _search = FocusNode(debugLabel: 'Cerca nelle impostazioni');
 
   @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addEarlyKeyEventHandler(_closedMenuEsc);
+  }
+
+  /// Un menù a tendina si tiene Esc anche da chiuso: allora vale per la
+  /// pagina.
+  KeyEventResult _closedMenuEsc(KeyEvent e) {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (e is! KeyDownEvent ||
+        e.logicalKey != LogicalKeyboardKey.escape ||
+        focused == null ||
+        MenuController.maybeIsOpenOf(focused) != false ||
+        !(ModalRoute.of(context)?.isCurrent ?? false)) {
+      return KeyEventResult.ignored;
+    }
+    Navigator.maybePop(context);
+    return KeyEventResult.handled;
+  }
+
+  @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_closedMenuEsc);
     _foundFocus.dispose();
     _query.dispose();
     _search.dispose();
@@ -170,7 +192,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SizedBox(width: 260, child: nav),
+                      SizedBox(width: 270, child: nav),
                       const VerticalDivider(width: 1),
                       Expanded(child: _content(entries, section!, true)),
                     ],
@@ -193,8 +215,10 @@ class _SettingsPageState extends State<SettingsPage> {
     final results = query.isEmpty
         ? const <SettingEntry>[]
         : [
-            for (final e in entries)
-              if (e.matches(query)) e,
+            // Prima quelle che lo dicono nel nome.
+            for (final byName in [true, false])
+              for (final e in entries)
+                if (e.matches(query) && e.named(query) == byName) e,
           ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -243,6 +267,13 @@ class _SettingsPageState extends State<SettingsPage> {
                     ListTile(
                       key: Key('settings-section-${s.name}'),
                       autofocus: selected == null ? i == 0 : s == selected,
+                      // Accanto alle voci serve vederle tutte insieme.
+                      visualDensity: selected == null
+                          ? null
+                          : VisualDensity.compact,
+                      titleTextStyle: selected == null
+                          ? null
+                          : Theme.of(context).textTheme.bodyMedium,
                       selected: s == selected,
                       leading: Icon(s.icon),
                       title: Text(s.label),
@@ -294,16 +325,29 @@ class _SettingsPageState extends State<SettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (title)
-                Semantics(
-                  header: true,
-                  child: Text(section.label, style: t.textTheme.titleLarge),
+              Padding(
+                // Allineato alle voci, che hanno posto per il bordo.
+                padding: const EdgeInsets.fromLTRB(9, 0, 9, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (title)
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          section.label,
+                          style: t.textTheme.titleLarge,
+                        ),
+                      ),
+                    Text(
+                      allShared
+                          ? 'Uguale per ogni utente'
+                          : 'Preferenze di $user',
+                      style: t.textTheme.bodySmall,
+                    ),
+                  ],
                 ),
-              Text(
-                allShared ? 'Uguale per ogni utente' : 'Preferenze di $user',
-                style: t.textTheme.bodySmall,
               ),
-              const SizedBox(height: 8),
               for (final e in mine) _entry(e, note: e.shared && !allShared),
             ],
           ),

@@ -399,7 +399,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Impostazioni e cambio rapido nella barra (`app/lib/src/settings.dart`; generali = `generalKeys`), server con
       impostazioni generali e utenti con indirizzi propri dalla pagina web. Mancano: preferiti, promemoria e parentale
       per utente (ora comuni), scelta dell'utente all'avvio, stesse preferenze su più dispositivi tramite il server (preferiti e promemoria: fatto, `device_sync.dart`)
-- [~] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale. Fatti: finestra "Impostazioni" (ingranaggio),
+- [~] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale. Fatti: pagina "Impostazioni" (ingranaggio) a sezioni, con
+      ricerca, accanto al video se c'è posto (`settings_page.dart`; voci in `settings_entries.dart`),
       tema scuro/chiaro/sistema, ordinamento della lista e azione del timer ricordati in `settings.json` nella
       cartella dei dati (`app/lib/src/settings.dart`, scrittura sicura); "Riprendi l'ultimo canale guardato"
       (solo la chiave del canale, mai l'indirizzo). Manca la lingua

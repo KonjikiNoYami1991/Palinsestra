@@ -47,7 +47,7 @@ Il resolver parte da solo al primo canale che ne ha bisogno. Serve **Python 3.10
 Se hai compilato l'app a mano e poi l'hai spostata, copia accanto al programma anche la cartella `sidecar/wltv_resolver`
 di Palinsestra, mantenendo gli stessi nomi (`sidecar`, e dentro `wltv_resolver`).
 
-Per sapere se è tutto a posto: **Impostazioni › Canali WorldLiveTV › Controlla se funzionano**. Ti dice anche che cosa
+Per sapere se è tutto a posto: **Impostazioni › Backup e controlli › Controlla se funzionano**. Ti dice anche che cosa
 manca.
 
 Poi aggiungi la playlist come tutte le altre. Il primo canale può metterci un po': il resolver sta scaricando il componente
