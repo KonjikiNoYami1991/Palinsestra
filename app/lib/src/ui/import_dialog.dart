@@ -6,6 +6,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import 'touch_scope.dart';
 
 /// Scelta di gruppi e canali da importare di una playlist già caricata.
 ///
@@ -254,7 +255,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
                       else
                         SliverFixedExtentList.builder(
                           itemCount: rows.length,
-                          itemExtent: 48,
+                          itemExtent: TouchScope.of(context) ? 56 : 48,
                           itemBuilder: (context, i) => switch (rows[i].item) {
                             final it? => _itemRow(rows[i], it),
                             _ => _groupRow(rows[i]),

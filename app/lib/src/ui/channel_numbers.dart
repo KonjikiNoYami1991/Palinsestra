@@ -6,6 +6,8 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import 'number_pad.dart';
+import 'touch_scope.dart';
 
 /// Cifre che si possono digitare da tastiera o telecomando.
 const maxNumberDigits = 5;
@@ -40,6 +42,28 @@ Future<void> showNumberDialog(
     ),
   );
   if (choice case (final n,)) library.setNumber(channel, n);
+}
+
+/// Chiede il numero del canale da guardare, col tastierino; `null` se si
+/// annulla o se il numero non è di nessuno.
+Future<ChannelNode?> askChannelByNumber(
+  BuildContext context,
+  LibraryController library,
+) async {
+  final choice = await showDialog<(int?,)>(
+    context: context,
+    builder: (_) => _NumberDialog(
+      title: 'Vai al canale',
+      confirm: 'Guarda',
+      help: (n) =>
+          library.channelByNumber(n)?.name ?? 'Nessun canale con il numero $n',
+      allowed: (n) => library.channelByNumber(n) != null,
+    ),
+  );
+  return switch (choice) {
+    (final n?,) => library.channelByNumber(n),
+    _ => null,
+  };
 }
 
 /// Numera di seguito i canali dell'elenco, nell'ordine in cui si vedono.
@@ -104,12 +128,16 @@ class _NumberDialog extends StatefulWidget {
     this.initial,
     this.onRemove,
     this.max = 99999,
+    this.allowed,
   });
 
   final String title;
   final String confirm;
   final int? initial;
   final int max;
+
+  /// Altra condizione per confermare.
+  final bool Function(int n)? allowed;
 
   /// Che cosa succede con quel numero, mentre si scrive.
   final String Function(int n) help;
@@ -129,6 +157,15 @@ class _NumberDialogState extends State<_NumberDialog> {
     );
 
   @override
+  void initState() {
+    super.initState();
+    // Anche quando scrive il tastierino a schermo.
+    _text.addListener(_onText);
+  }
+
+  void _onText() => setState(() {});
+
+  @override
   void dispose() {
     _text.dispose();
     super.dispose();
@@ -138,27 +175,39 @@ class _NumberDialogState extends State<_NumberDialog> {
   Widget build(BuildContext context) {
     final n = int.tryParse(_text.text);
     final ok = n != null && n > 0 && n <= widget.max;
+    final can = ok && (widget.allowed?.call(n) ?? true);
     void confirm() => Navigator.of(context).pop((n,));
     return AlertDialog(
       title: Text(widget.title),
+      scrollable: true,
       content: SizedBox(
         width: 380,
-        child: TextField(
-          key: const Key('number-field'),
-          controller: _text,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(maxNumberDigits),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const Key('number-field'),
+              controller: _text,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(maxNumberDigits),
+              ],
+              decoration: InputDecoration(
+                labelText: 'Numero',
+                helperText: ok
+                    ? widget.help(n)
+                    : 'Un numero da 1 a ${widget.max}',
+                helperMaxLines: 3,
+              ),
+              onSubmitted: (_) => can ? confirm() : null,
+            ),
+            if (TouchScope.of(context)) ...[
+              const SizedBox(height: 12),
+              NumberPad(controller: _text, maxLength: maxNumberDigits),
+            ],
           ],
-          decoration: InputDecoration(
-            labelText: 'Numero',
-            helperText: ok ? widget.help(n) : 'Un numero da 1 a ${widget.max}',
-            helperMaxLines: 3,
-          ),
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) => ok ? confirm() : null,
         ),
       ),
       actions: [
@@ -173,7 +222,7 @@ class _NumberDialogState extends State<_NumberDialog> {
         ),
         FilledButton(
           key: const Key('number-confirm'),
-          onPressed: ok ? confirm : null,
+          onPressed: can ? confirm : null,
           child: Text(widget.confirm),
         ),
       ],

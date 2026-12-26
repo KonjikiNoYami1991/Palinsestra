@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../key_bindings.dart';
+import 'touch_scope.dart';
 
 /// Voci dei menù, descritte una volta sola: su macOS finiscono nella barra
 /// di sistema, su Windows e Linux in quella in cima alla finestra.
@@ -307,11 +308,17 @@ class _AppMenuBarState extends State<AppMenuBar> {
     );
   }
 
-  static const _item = ButtonStyle(
-    minimumSize: WidgetStatePropertyAll(Size(220, 36)),
-    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
-    visualDensity: VisualDensity.compact,
-  );
+  /// Righe basse col mouse, alte quanto un dito col tocco.
+  static ButtonStyle _style(BuildContext context, double width, double side) =>
+      ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(
+          Size(width, TouchScope.of(context) ? 56 : 36),
+        ),
+        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: side)),
+        visualDensity: VisualDensity.compact,
+      );
+
+  static ButtonStyle _item(BuildContext context) => _style(context, 220, 12);
 
   Widget _bar(BuildContext context) => MenuBar(
     key: const Key('menu-bar'),
@@ -329,13 +336,7 @@ class _AppMenuBarState extends State<AppMenuBar> {
         SubmenuButton(
           controller: i == 0 ? _firstMenu : null,
           focusNode: i == 0 ? _firstFocus : null,
-          style: const ButtonStyle(
-            minimumSize: WidgetStatePropertyAll(Size(48, 36)),
-            padding: WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: 10),
-            ),
-            visualDensity: VisualDensity.compact,
-          ),
+          style: _style(context, 48, 10),
           menuChildren: [for (final e in m.entries) _entry(context, e)],
           child: MenuAcceleratorLabel(m.label),
         ),
@@ -345,13 +346,13 @@ class _AppMenuBarState extends State<AppMenuBar> {
   Widget _entry(BuildContext context, MenuEntry e) => switch (e) {
     MenuLine() => const Divider(height: 9),
     final MenuGroup g => SubmenuButton(
-      style: _item,
+      style: _item(context),
       leadingIcon: const SizedBox(width: 18),
       menuChildren: [for (final x in g.entries) _entry(context, x)],
       child: Text(g.plainLabel),
     ),
     final MenuCommand c => MenuItemButton(
-      style: _item,
+      style: _item(context),
       onPressed: c.onSelected,
       leadingIcon: SizedBox(
         width: 18,

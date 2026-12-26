@@ -111,6 +111,21 @@ originale e lascia decodificare a lui.
 Sul telefono, a schermo intero, il **lucchetto** blocca i tocchi. I gesti si spengono da **Impostazioni › Gesti col dito
 sul video**. Sono nuovi e non ancora provati su un telefono vero.
 
+#### Computer con lo schermo touch
+
+Appena tocchi lo schermo l'app passa da sola alla **modalità touch**: pulsanti, menù e righe degli elenchi diventano più
+grandi. Appena muovi il mouse torna com'era. Se la vuoi fissa, o mai, scegli **Automatica**, **Sempre** o **Mai** in
+**Vista › Modalità touch** o in **Impostazioni › Comandi**.
+
+- **Pressione lunga** al posto del clic destro, su canali, gruppi e riquadri.
+- Nella barra del canale ci sono anche **canale precedente**, **canale successivo** e il **tastierino** per il numero.
+- Per i numeri dei canali e il PIN compare un tastierino. Per scrivere il resto serve la tastiera a schermo del sistema: se
+  non si apre da sola, richiamala tu (su Windows dall'icona accanto all'orologio).
+- A schermo intero il **lucchetto** blocca i tocchi.
+
+> [!NOTE]
+> Provata solo con tocchi simulati, mai su uno schermo touch vero.
+
 ## ⏯️ Mettere in pausa la diretta
 
 Suona il telefono? Premi **K**, o il tasto ⏯ della tastiera. Quando torni riprendi da lì: in basso leggi quanto sei indietro.

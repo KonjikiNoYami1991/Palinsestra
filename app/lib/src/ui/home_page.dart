@@ -37,6 +37,7 @@ import 'guides_dialog.dart';
 import 'on_top_help.dart';
 import 'rule_dialog.dart';
 import 'title_bar.dart';
+import 'touch_scope.dart';
 import 'guide_page.dart';
 import '../keep_awake.dart';
 import '../updater.dart' show UpdateStage;
@@ -864,6 +865,8 @@ class _HomePageState extends State<HomePage> {
                       : _detach,
                   recorder: recorder,
                   media: widget.media,
+                  // Col mouse c'è la tastiera, e la barra resta corta.
+                  extra: TouchScope.of(context) ? _touchButtons() : const [],
                 );
                 final Widget body;
                 final aside = _settingsOpen
@@ -1028,6 +1031,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _askNumber() async {
+    if (TouchScope.of(context)) {
+      final channel = await askChannelByNumber(context, lib);
+      if (channel != null) await player.play(channel);
+      return;
+    }
     final text = await askName(
       context,
       title: 'Vai al canale',
@@ -1043,6 +1051,39 @@ class _HomePageState extends State<HomePage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Nessun canale con il numero $text')),
     );
+  }
+
+  /// Ciò che a schermo intero si fa solo da tastiera, per chi usa le dita.
+  List<Widget> _touchButtons() {
+    Widget button(
+      String key,
+      String tooltip,
+      IconData icon,
+      VoidCallback onPressed,
+    ) => IconButton(
+      key: Key(key),
+      tooltip: tooltip,
+      color: Colors.white,
+      onPressed: onPressed,
+      icon: Icon(icon),
+    );
+    // Per gli episodi ci sono già i loro pulsanti.
+    if (MediaLibrary.isMedia(player.channel)) return const [];
+    return [
+      button(
+        'touch-previous',
+        'Canale precedente',
+        Icons.skip_previous,
+        () => _zap(-1),
+      ),
+      button('touch-next', 'Canale successivo', Icons.skip_next, () => _zap(1)),
+      button(
+        'touch-number',
+        'Vai al numero del canale',
+        Icons.dialpad,
+        _askNumber,
+      ),
+    ];
   }
 
   Future<void> _newFavoriteList() async {
@@ -1510,6 +1551,14 @@ class _HomePageState extends State<HomePage> {
           on: hasPlaylists && widget.multiview != null,
         ),
         line,
+        MenuGroup('Modalità touch', [
+          for (final m in TouchUi.values)
+            MenuCommand(
+              m.label,
+              () => settings.touchUi = m,
+              checked: settings.touchUi == m,
+            ),
+        ]),
         MenuGroup('Tema', [
           for (final (mode, label) in const [
             (ThemeMode.dark, 'Scuro'),
@@ -2363,7 +2412,11 @@ class _ChannelPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   search,
-                  Wrap(alignment: WrapAlignment.end, children: buttons),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: buttons,
+                  ),
                 ],
               );
             },
@@ -2387,7 +2440,7 @@ class _ChannelPanel extends StatelessWidget {
               ? ReorderableListView.builder(
                   buildDefaultDragHandles: false,
                   itemCount: channels.length,
-                  itemExtent: 60,
+                  itemExtent: TouchScope.of(context) ? 72 : 60,
                   onReorderItem: library.reorder,
                   itemBuilder: (context, i) => ListTile(
                     key: ObjectKey(channels[i]),
@@ -2420,9 +2473,13 @@ class _ChannelPanel extends StatelessWidget {
                         ),
                         ReorderableDragStartListener(
                           index: i,
-                          child: const Icon(
-                            Icons.drag_handle,
-                            semanticLabel: 'Trascina per riordinare',
+                          child: SizedBox.square(
+                            // Col dito l'icona da sola è troppo piccola.
+                            dimension: TouchScope.of(context) ? 56 : 24,
+                            child: const Icon(
+                              Icons.drag_handle,
+                              semanticLabel: 'Trascina per riordinare',
+                            ),
                           ),
                         ),
                       ],
@@ -2470,12 +2527,25 @@ class _ChannelList extends StatefulWidget {
   State<_ChannelList> createState() => _ChannelListState();
 }
 
-class _ChannelListState extends State<_ChannelList> {
+class _ChannelListState extends State<_ChannelList> with TouchRows {
   final _open = <ChannelKey>{};
 
   @override
+  final rows = ScrollController();
+  @override
+  double get mouseRow => 60;
+  @override
+  double get touchRow => 72;
+
+  @override
+  void dispose() {
+    rows.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final rows = <(ChannelNode, int?)>[
+    final items = <(ChannelNode, int?)>[
       for (final c in widget.channels) ...[
         (c, null),
         if (!c.isFlat && _open.contains(c.key))
@@ -2483,9 +2553,10 @@ class _ChannelListState extends State<_ChannelList> {
       ],
     ];
     return ListView.builder(
-      itemCount: rows.length,
-      itemExtent: 60,
-      itemBuilder: (context, i) => switch (rows[i]) {
+      controller: rows,
+      itemCount: items.length,
+      itemExtent: row,
+      itemBuilder: (context, i) => switch (items[i]) {
         (final c, final n?) => _variantTile(context, c, n),
         (final c, _) => widget.tile(
           c,

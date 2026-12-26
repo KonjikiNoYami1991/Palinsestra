@@ -21,6 +21,7 @@ import 'on_top_help.dart';
 import 'player_pane.dart';
 import 'screenshot.dart';
 import 'theme.dart';
+import 'touch_scope.dart';
 import 'title_bar.dart';
 import 'tracks_dialog.dart';
 
@@ -51,7 +52,10 @@ class DetachedApp extends StatelessWidget {
     themeMode: NativeWindow.themeFor(link.settings.themeMode),
     theme: palinsestraTheme(Brightness.light),
     darkTheme: palinsestraTheme(Brightness.dark),
-    builder: (context, child) => FocusRing(child: child!),
+    builder: (context, child) => TouchScope(
+      mode: link.settings.touchUi,
+      child: FocusRing(child: child!),
+    ),
     home: DetachedPage(
       link: link,
       playback: playback,

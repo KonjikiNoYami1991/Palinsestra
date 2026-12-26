@@ -21,6 +21,7 @@ import 'guides_dialog.dart';
 import 'home_page.dart' show ChannelLogo;
 import 'record_now.dart';
 import 'record_section.dart';
+import 'touch_scope.dart';
 
 /// Apre la guida a griglia sui canali della vista attuale (gruppo, lista
 /// di preferiti o ricerca).
@@ -77,6 +78,7 @@ class GuidePage extends StatefulWidget {
   /// Scala del tempo: pixel per minuto.
   static const pxPerMinute = 5.0;
   static const rowHeight = 56.0;
+  static const touchRowHeight = 72.0;
   static const channelWidth = 210.0;
 
   /// Quanto si può tornare indietro e andare avanti rispetto ad adesso.
@@ -87,12 +89,19 @@ class GuidePage extends StatefulWidget {
   State<GuidePage> createState() => _GuidePageState();
 }
 
-class _GuidePageState extends State<GuidePage> {
+class _GuidePageState extends State<GuidePage> with TouchRows {
   late final DateTime _origin;
   late double _offset;
   double _gridWidth = 0;
   Timer? _tick;
   late final ScrollController _vertical;
+
+  @override
+  double get mouseRow => GuidePage.rowHeight;
+  @override
+  double get touchRow => GuidePage.touchRowHeight;
+  @override
+  ScrollController get rows => _vertical;
 
   LibraryController get lib => widget.library;
 
@@ -107,15 +116,25 @@ class _GuidePageState extends State<GuidePage> {
       now.hour,
     ).subtract(GuidePage.past);
     _offset = _x(now.subtract(const Duration(minutes: 30)));
+    // La linea di "adesso" si sposta da sola.
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
+  }
+
+  bool _placed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_placed) return;
+    _placed = true;
     final playing = widget.playback.channel?.key;
     final index = playing == null
         ? -1
         : lib.visibleChannels.indexWhere((c) => c.key == playing);
+    // L'altezza delle righe si sa solo adesso.
     _vertical = ScrollController(
-      initialScrollOffset: math.max(0, (index - 2) * GuidePage.rowHeight),
+      initialScrollOffset: math.max(0, (index - 2) * row),
     );
-    // La linea di "adesso" si sposta da sola.
-    _tick = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
   }
 
   @override
@@ -367,7 +386,7 @@ class _GuidePageState extends State<GuidePage> {
                     child: ListView.builder(
                       controller: _vertical,
                       itemCount: channels.length,
-                      itemExtent: GuidePage.rowHeight,
+                      itemExtent: row,
                       itemBuilder: (context, i) => _GuideRow(
                         channel: channels[i],
                         programmes: _programmesOf(channels[i], from, to),

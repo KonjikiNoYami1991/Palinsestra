@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import '../parental.dart';
+import 'number_pad.dart';
+import 'touch_scope.dart';
 
 /// Durate di sblocco proposte (`null`: fino alla chiusura dell'app).
 const _unlockChoices = <(String, Duration?)>[
@@ -17,7 +19,7 @@ const _unlockChoices = <(String, Duration?)>[
 ];
 
 /// Campo del PIN: solo cifre, nascoste, da 4 a 8.
-class _PinField extends StatelessWidget {
+class _PinField extends StatefulWidget {
   const _PinField({
     required this.controller,
     required this.label,
@@ -35,10 +37,39 @@ class _PinField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
 
   @override
-  Widget build(BuildContext context) => TextField(
-    key: fieldKey,
-    controller: controller,
-    autofocus: autofocus,
+  State<_PinField> createState() => _PinFieldState();
+}
+
+class _PinFieldState extends State<_PinField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _focus,
+    builder: (context, _) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _field(),
+        // Col dito, il tastierino sta sotto il campo in cui si scrive.
+        if (_focus.hasFocus && TouchScope.of(context)) ...[
+          const SizedBox(height: 8),
+          NumberPad(controller: widget.controller, maxLength: 8),
+        ],
+      ],
+    ),
+  );
+
+  Widget _field() => TextField(
+    focusNode: _focus,
+    key: widget.fieldKey,
+    controller: widget.controller,
+    autofocus: widget.autofocus,
     obscureText: true,
     keyboardType: TextInputType.number,
     inputFormatters: [
@@ -46,11 +77,11 @@ class _PinField extends StatelessWidget {
       LengthLimitingTextInputFormatter(8),
     ],
     decoration: InputDecoration(
-      labelText: label,
+      labelText: widget.label,
       helperText: 'Da 4 a 8 cifre',
-      errorText: error,
+      errorText: widget.error,
     ),
-    onSubmitted: onSubmitted,
+    onSubmitted: widget.onSubmitted,
   );
 }
 

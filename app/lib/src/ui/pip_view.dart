@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../pip.dart';
 import '../pip_layout.dart';
 import '../playback.dart';
+import 'touch_scope.dart';
 
 /// Messaggio breve in fondo alla finestra (`null` = niente).
 void showPipMessage(BuildContext context, String? text) {
@@ -154,7 +155,7 @@ class _TileState extends State<_Tile> {
     // Col dito non c'è il passaggio del mouse: il pulsante si vede sempre.
     final touch = switch (Theme.of(context).platform) {
       TargetPlatform.android || TargetPlatform.iOS => true,
-      _ => false,
+      _ => TouchScope.of(context),
     };
     return Focus(
       canRequestFocus: false,

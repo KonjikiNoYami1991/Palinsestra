@@ -584,6 +584,11 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [ ] Telecomandi PC: MCE/IR (es. Flirc), air mouse, tastierine con tasti multimediali, numeri canale
 - [ ] Ogni azione raggiungibile con mouse, tastiera **o** telecomando, senza vicoli ciechi
 
+## Computer con lo schermo touch
+- [x] Modalità touch Automatica / Sempre / Mai (`touch_scope.dart`): comandi da 56 dp, righe più alte, tastierino per numeri
+      e PIN (`number_pad.dart`), canale prima/dopo e numero nella barra, blocco dei tocchi anche su desktop
+- [ ] Prova su uno schermo touch vero (Windows e Linux), compresa la tastiera a schermo del sistema nei campi di testo
+
 ## Controlli a gesti (mobile)
 - [x] Tocco: mostra/nasconde i controlli; doppio tocco a sinistra/destra = indietro/avanti nel timeshift
 - [x] Scorrimento verticale: metà sinistra = luminosità, metà destra = volume

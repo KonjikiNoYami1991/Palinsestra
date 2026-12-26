@@ -19,6 +19,7 @@ import '../window.dart';
 import 'focus_ring.dart';
 import 'home_page.dart';
 import 'theme.dart';
+import 'touch_scope.dart';
 
 /// Radice dell'app: tema (scuro come predefinito) e pagina principale.
 class PalinsestraApp extends StatelessWidget {
@@ -97,7 +98,10 @@ class PalinsestraApp extends StatelessWidget {
     themeMode: NativeWindow.themeFor(settings.themeMode),
     theme: palinsestraTheme(Brightness.light),
     darkTheme: palinsestraTheme(Brightness.dark),
-    builder: (context, child) => FocusRing(child: child!),
+    builder: (context, child) => TouchScope(
+      mode: settings.touchUi,
+      child: FocusRing(child: child!),
+    ),
     home: HomePage(
       library: library,
       playback: playback,

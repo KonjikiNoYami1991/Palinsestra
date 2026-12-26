@@ -6,7 +6,7 @@ import 'dart:math' show min;
 
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/gestures.dart'
-    show PointerHoverEvent, PointerScrollEvent;
+    show PointerDeviceKind, PointerHoverEvent, PointerScrollEvent;
 import 'package:library_core/library_core.dart' show ChannelNode;
 import 'package:material_ui/material_ui.dart';
 
@@ -27,6 +27,7 @@ import 'screenshot.dart';
 import 'stream_info_panel.dart';
 import 'theme.dart';
 import 'touch_gestures.dart';
+import 'touch_scope.dart';
 import 'tracks_dialog.dart';
 import 'transport_bar.dart';
 
@@ -259,6 +260,21 @@ class _PlayerPaneState extends State<PlayerPane> {
     if (after != null) _hideIn(after);
   }
 
+  /// Col dito non c'è un puntatore fermo sopra la barra: finché la si tocca
+  /// resta, e poi il tempo riparte da capo.
+  Widget _holding(Widget child) => Listener(
+    onPointerDown: (e) {
+      if (e.kind != PointerDeviceKind.mouse) _hide?.cancel();
+    },
+    onPointerUp: (e) {
+      if (e.kind != PointerDeviceKind.mouse && _overlayVisible) _show();
+    },
+    onPointerCancel: (e) {
+      if (e.kind != PointerDeviceKind.mouse && _overlayVisible) _show();
+    },
+    child: child,
+  );
+
   void _hideIn(Duration after) {
     _hide?.cancel();
     _hide = Timer(after, () {
@@ -332,7 +348,7 @@ class _PlayerPaneState extends State<PlayerPane> {
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 200),
-      child: IgnorePointer(ignoring: !shown, child: child),
+      child: IgnorePointer(ignoring: !shown, child: _holding(child)),
     );
   }
 
@@ -562,7 +578,9 @@ class _PlayerPaneState extends State<PlayerPane> {
             Icons.photo_camera_outlined,
             () => takeScreenshot(context, p),
           ),
-        if (widget.touchLock && widget.fullscreen && p.channel != null)
+        if ((widget.touchLock || TouchScope.of(context)) &&
+            widget.fullscreen &&
+            p.channel != null)
           button('player-lock', 'Blocca i tocchi', Icons.lock_open, () {
             setState(() => _locked = true);
             _poke();
@@ -710,6 +728,7 @@ class _InfoBar extends StatelessWidget {
   final List<Widget> extra;
 
   static final _theme = palinsestraTheme(Brightness.dark);
+  static final _touchTheme = touchTheme(_theme);
 
   Widget _button(
     String key,
@@ -730,6 +749,7 @@ class _InfoBar extends StatelessWidget {
     final channel = playback.channel!;
     final variant = playback.variant ?? channel.primary;
     final epg = guide.nowNext(channel);
+    final theme = TouchScope.of(context) ? _touchTheme : _theme;
     final t = _theme.textTheme;
     final message = playback.message;
     final failoverAt = playback.failoverAt;
@@ -804,7 +824,7 @@ class _InfoBar extends StatelessWidget {
       ],
     );
     return Theme(
-      data: _theme,
+      data: theme,
       child: Padding(
         padding: EdgeInsets.all(compact ? 6 : 14),
         child: Center(

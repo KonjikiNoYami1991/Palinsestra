@@ -62,6 +62,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ Menù e barra del titolo (`ui/app_menu.dart`, `ui/title_bar.dart`): voci descritte una volta, mostrate nella barra di
   macOS o in cima alla finestra. **Ogni funzione nuova va aggiunta anche lì** (`_menus` in `home_page.dart`). La barra del
   titolo resta quella del sistema, colorata. Nativo provato solo su Linux.
+- ✅ Modalità touch per i desktop (`ui/touch_scope.dart`): Automatica segue l'ultimo input. Nei widget nuovi, ciò che dipende
+  dal mouse o dalla tastiera chiede `TouchScope.of(context)`; le misure arrivano già dal tema. Solo tocchi simulati.
 - ✅ `packages/backend_core`: archivi e pianificatori in un isolate, senza Flutter, usati da app e server.
 - ✅ `server/`: prima versione (playlist e guida unificate, stream condivisi con failover sicuro, WorldLiveTV
   tramite sidecar, pagina di amministrazione, registrazioni essenziali, backup, Docker/LXC). L'app si collega con indirizzo e token.

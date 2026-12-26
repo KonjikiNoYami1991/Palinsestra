@@ -224,6 +224,32 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         onChanged: (on) => s.wheelZaps = on,
       ),
     ),
+    if (!AppFolders.mobile)
+      SettingEntry(
+        SettingsSection.controls,
+        'Modalità touch',
+        keywords: 'tocco dita schermo tattile pulsanti grandi tablet',
+        heading: true,
+        build: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SegmentedButton<TouchUi>(
+              key: const Key('settings-touch-ui'),
+              segments: [
+                for (final m in TouchUi.values)
+                  ButtonSegment(value: m, label: Text(m.label)),
+              ],
+              selected: {s.touchUi},
+              onSelectionChanged: (v) => s.touchUi = v.single,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Comandi più grandi per gli schermi tattili. Automatica: si '
+              'attiva quando tocchi e si spegne quando usi il mouse.',
+            ),
+          ],
+        ),
+      ),
     SettingEntry(
       SettingsSection.controls,
       'Gesti col dito sul video',

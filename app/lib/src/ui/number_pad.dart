@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:math' show min;
+
+import 'package:material_ui/material_ui.dart';
+
+/// Tastierino a schermo per i campi di sole cifre (numeri dei canali, PIN):
+/// col dito non serve la tastiera, né quella del sistema.
+class NumberPad extends StatelessWidget {
+  const NumberPad({
+    super.key,
+    required this.controller,
+    required this.maxLength,
+  });
+
+  final TextEditingController controller;
+  final int maxLength;
+
+  void _type(String digit) {
+    final v = controller.value;
+    final s = v.selection;
+    // Senza cursore si scrive in fondo; il testo scelto si sostituisce.
+    final start = s.isValid ? s.start : v.text.length;
+    final end = s.isValid ? s.end : v.text.length;
+    final text = v.text.replaceRange(start, end, digit);
+    if (text.length <= maxLength) _set(text, start + 1);
+  }
+
+  void _erase() {
+    final v = controller.value;
+    final s = v.selection;
+    final end = s.isValid ? s.end : v.text.length;
+    final start = s.isValid && !s.isCollapsed ? s.start : end - 1;
+    if (start >= 0) _set(v.text.replaceRange(start, end, ''), start);
+  }
+
+  void _set(String text, int cursor) => controller.value = TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: min(cursor, text.length)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    Widget key(String name, VoidCallback onPressed, {Widget? child}) =>
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: FilledButton.tonal(
+              key: Key('pad-$name'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(56, 56),
+                padding: EdgeInsets.zero,
+                textStyle: Theme.of(context).textTheme.titleLarge,
+              ),
+              onPressed: onPressed,
+              child: child ?? Text(name),
+            ),
+          ),
+        );
+    // Fa parte del campo: toccandolo il cursore resta dov'è.
+    return TextFieldTapRegion(
+      child: ExcludeFocus(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final row in const ['123', '456', '789'])
+              Row(
+                children: [
+                  for (final d in row.split('')) key(d, () => _type(d)),
+                ],
+              ),
+            Row(
+              children: [
+                key(
+                  'clear',
+                  () => _set('', 0),
+                  child: const Icon(Icons.clear, semanticLabel: 'Svuota'),
+                ),
+                key('0', () => _type('0')),
+                key(
+                  'erase',
+                  _erase,
+                  child: const Icon(
+                    Icons.backspace_outlined,
+                    semanticLabel: "Cancella l'ultima cifra",
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

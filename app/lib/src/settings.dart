@@ -21,6 +21,17 @@ import 'playback.dart';
 import 'sleep_timer.dart';
 import 'tracks.dart';
 
+/// Quando usare comandi grandi, adatti alle dita, sui computer.
+enum TouchUi {
+  auto('Automatica'),
+  always('Sempre'),
+  never('Mai');
+
+  const TouchUi(this.label);
+
+  final String label;
+}
+
 /// Una persona che usa questa copia dell'app.
 typedef AppUser = ({String id, String name});
 
@@ -49,6 +60,7 @@ class AppSettings extends ChangeNotifier {
     this._showGroups = true,
     this._showChannels = true,
     this._touchGestures = true,
+    this._touchUi = TouchUi.auto,
     this._bufferSeconds = 1,
     this._proxy,
     this._networkTimeout = 30,
@@ -125,6 +137,7 @@ class AppSettings extends ChangeNotifier {
       showGroups: data['showGroups'] != false,
       showChannels: data['showChannels'] != false,
       touchGestures: data['touchGestures'] != false,
+      touchUi: pick(TouchUi.values, 'touchUi', TouchUi.auto),
       bufferSeconds: switch (data['bufferSeconds']) {
         final int v when bufferChoices.contains(v) => v,
         _ => 1,
@@ -347,6 +360,7 @@ class AppSettings extends ChangeNotifier {
     _showGroups = p._showGroups;
     _showChannels = p._showChannels;
     _touchGestures = p._touchGestures;
+    _touchUi = p._touchUi;
     _multiviewLayout = p._multiviewLayout;
     _multiviewChannels
       ..clear()
@@ -388,6 +402,7 @@ class AppSettings extends ChangeNotifier {
   bool _showGroups;
   bool _showChannels;
   bool _touchGestures;
+  TouchUi _touchUi;
   int _bufferSeconds;
   String? _proxy;
   int _networkTimeout;
@@ -564,6 +579,10 @@ class AppSettings extends ChangeNotifier {
   bool get touchGestures => _touchGestures;
   set touchGestures(bool v) =>
       _set(() => _touchGestures = v, _touchGestures != v);
+
+  /// Comandi grandi, adatti alle dita (computer con lo schermo tattile).
+  TouchUi get touchUi => _touchUi;
+  set touchUi(TouchUi v) => _set(() => _touchUi = v, _touchUi != v);
 
   /// Durate proposte per la barra informazioni (0 = sempre visibile).
   static const infoBarChoices = [3, 5, 10, 0];
@@ -759,6 +778,7 @@ class AppSettings extends ChangeNotifier {
     'showGroups': _showGroups,
     'showChannels': _showChannels,
     'touchGestures': _touchGestures,
+    'touchUi': _touchUi.name,
     'bufferSeconds': _bufferSeconds,
     'proxy': ?_proxy,
     'networkTimeout': _networkTimeout,
@@ -829,6 +849,7 @@ class AppSettings extends ChangeNotifier {
       'infoBarSeconds',
       'infoBarAnywhere',
       'touchGestures',
+      'touchUi',
       'wheelZaps',
       'keyBindings',
     };
