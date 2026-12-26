@@ -467,7 +467,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Riepilogo scorciatoie richiamabile (tasto `?`)
 - [~] Menù con tutte le funzioni (`ui/app_menu.dart`, voci in `home_page.dart`; un test controlla che ogni azione della
       tastiera ci sia) e barra del titolo del sistema con canale, programma e colori del tema (`ui/title_bar.dart`,
-      `setTitleBar` nei runner). Provati su Linux; da provare su macOS e Windows
+      `setTitleBar` nei runner). Provati su Linux; sul Mac si compila e parte, il resto da provare; mai su Windows.
+      Sul Mac il pulsante verde ingrandisce e basta (richiesta utente): lo schermo intero è solo del video
 
 ## Multiview
 - [x] Più canali contemporaneamente: layout 2 (affiancati), 3, 4 (griglia 2×2), 1 grande + piccoli (tasto V o

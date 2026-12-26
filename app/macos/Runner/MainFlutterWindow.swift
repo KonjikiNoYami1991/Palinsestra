@@ -45,7 +45,33 @@ class MainFlutterWindow: NSWindow {
     }
     windowChannel = channel
 
+    keepZoomButton()
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(didLeaveFullScreen(_:)),
+      name: NSWindow.didExitFullScreenNotification, object: self)
+
     super.awakeFromNib()
+  }
+
+  // Il pulsante verde ingrandisce la finestra e basta, senza nascondere Dock
+  // e barra dei menù: macOS lo fa solo con le finestre senza schermo intero.
+  private func keepZoomButton() {
+    collectionBehavior.remove(.fullScreenPrimary)
+    collectionBehavior.insert(.fullScreenNone)
+  }
+
+  // Lo schermo intero del video (tasto F, doppio clic, menù) passa di qui: si
+  // permette solo per quel momento.
+  override func toggleFullScreen(_ sender: Any?) {
+    if !styleMask.contains(.fullScreen) {
+      collectionBehavior.remove(.fullScreenNone)
+      collectionBehavior.insert(.fullScreenPrimary)
+    }
+    super.toggleFullScreen(sender)
+  }
+
+  @objc private func didLeaveFullScreen(_ notification: Notification) {
+    keepZoomButton()
   }
 
   // Barra del titolo dello stesso colore della pagina, con il canale in
