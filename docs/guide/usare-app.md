@@ -94,8 +94,8 @@ Se hai un sintoamplificatore collegato in HDMI o con cavo ottico, **Dolby e DTS 
 originale e lascia decodificare a lui.
 
 > [!NOTE]
-> Su Mac si può solo ridurre: niente surround dallo stereo né Dolby e DTS compressi. L'automatico di Windows e il
-> collegamento a un sintoamplificatore vero non sono ancora stati provati.
+> Su Mac l'automatico non riempie il surround: scegli **5.1** o **7.1**. L'automatico di Windows e il collegamento a un
+> sintoamplificatore vero non sono ancora stati provati.
 
 ### Col dito
 
@@ -382,7 +382,7 @@ Le più utili quando qualcosa non ti convince:
 | il canale si interrompe spesso | aumenta il **Buffer** |
 | la connessione è lenta o a consumo | accendi **Risparmio dati** |
 | vedi righe "a pettine" nelle scene veloci | accendi **Deinterlacciamento** |
-| la pubblicità urla | accendi **Volume livellato** (per ora solo su Linux) |
+| la pubblicità urla | accendi **Volume livellato** |
 | vuoi ripartire da dov'eri | accendi **Riprendi l'ultimo canale guardato** |
 | ti addormenti con la TV accesa | scegli dopo quanto chiederti **"Stai ancora guardando?"** |
 | sei dietro un proxy, o i download scadono | **Proxy HTTP** e **Attesa per collegarsi** |

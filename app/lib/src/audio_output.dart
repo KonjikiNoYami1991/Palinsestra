@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:io' show Platform;
+
 /// Su quante casse far uscire l'audio.
 enum AudioOutput {
   auto('Automatico', null, null),
@@ -49,6 +51,11 @@ String? upmixFilter(int source, int output) {
     _ => null,
   };
 }
+
+/// Le libmpv per computer hanno tutto: volume livellato, casse in più da
+/// riempire, Dolby e DTS compressi. Quelle per telefoni e TV no, e lì i comandi
+/// non si mostrano.
+final fullAudio = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
 /// Codec che si possono mandare compressi al sintoamplificatore. Fuori TrueHD
 /// e DTS-HD: vogliono HDMI, e in TV non si usano.

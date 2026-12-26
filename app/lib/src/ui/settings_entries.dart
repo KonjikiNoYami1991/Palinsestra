@@ -12,6 +12,7 @@ import '../library_controller.dart';
 import '../local_recorder.dart';
 import '../parental.dart';
 import '../reminders.dart';
+import '../audio_output.dart';
 import '../settings.dart';
 import '../sleep_timer.dart';
 import '../tracks.dart';
@@ -273,19 +274,20 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
       build: (context) => KeyBindingsSection(settings: s),
     ),
     // Audio
-    SettingEntry(
-      SettingsSection.audio,
-      'Volume livellato',
-      keywords: 'normalizza pubblicità sbalzi',
-      build: (context) => SwitchListTile(
-        key: const Key('settings-normalize'),
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Volume livellato'),
-        subtitle: const Text('Niente sbalzi tra programmi e pubblicità'),
-        value: s.volumeNormalization,
-        onChanged: (on) => s.volumeNormalization = on,
+    if (fullAudio)
+      SettingEntry(
+        SettingsSection.audio,
+        'Volume livellato',
+        keywords: 'normalizza pubblicità sbalzi',
+        build: (context) => SwitchListTile(
+          key: const Key('settings-normalize'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Volume livellato'),
+          subtitle: const Text('Niente sbalzi tra programmi e pubblicità'),
+          value: s.volumeNormalization,
+          onChanged: (on) => s.volumeNormalization = on,
+        ),
       ),
-    ),
     SettingEntry(
       SettingsSection.audio,
       'Uscita audio',

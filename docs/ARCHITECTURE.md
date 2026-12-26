@@ -95,8 +95,9 @@ Decisione dell'utente (dicembre 2026). Gli originali non si modificano mai: si m
   `EngineSlot.exchange` inverte i motori sotto i controller. Un rifiuto della sorgente ferma il riquadro senza tentativi
   automatici; se cade il grande subito dopo l'apertura di un riquadro della stessa sorgente, cede il riquadro.
 - **Uscita audio:** `audio_output.dart` (matrici `pan`), scelta in `MediaKitEngine._fitAudio`. La riduzione la fa mpv; in
-  automatico il riempimento serve solo con WASAPI, perché su Linux lo fanno PulseAudio e PipeWire. I filtri che la libmpv
-  inclusa non ha si saltano (`hasFilter`): `pan` manca su macOS, `dynaudnorm` su Windows e macOS.
+  automatico il riempimento serve solo con WASAPI, perché su Linux lo fanno PulseAudio e PipeWire. Su Windows e macOS la
+  libmpv inclusa è quella completa (`third_party/README.md`); telefoni e TV hanno quella ridotta, senza `pan`, `dynaudnorm`
+  e passaggio diretto: lì i comandi non si mostrano (`fullAudio`).
 - **Copia unica:** `single_instance.dart`; la seconda copia passa la playlist alla prima e si chiude.
 - **Sincronizzazione:** `SyncState.merge(base, locale, remoto)` in library_core, `/sync` sul server, `DeviceSync` nell'app.
 

@@ -425,8 +425,13 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [ ] Sottotitoli DVB/teletext da provare su flussi veri, sincronizzazione A/V e sottotitoli
 - [x] Rapporto d'aspetto e zoom/ritaglio: automatico, 16:9, 4:3, riempi, allarga (tasto R)
 - [x] Deinterlacciamento e volume livellato (impostazioni)
-- [ ] Volume livellato su Windows e macOS: la libmpv inclusa non ha `dynaudnorm`, quindi lì non fa nulla; serve un altro
-      filtro presente in quelle libmpv, o avvisare nelle Impostazioni
+- [x] Volume livellato, upmix e Dolby/DTS diretti su Windows e macOS: libmpv complete al posto di quelle ridotte di
+      media_kit (`third_party/README.md`). Quella di Windows provata con Wine, quella del Mac solo controllata: da
+      provare sui computer veri. Su telefoni e TV i comandi non si mostrano
+- [ ] media_kit e Swift Package Manager: il supporto è nel ramo main di media_kit ma non su pub.dev (issue 1473). Quando
+      esce, aggiornare `media_kit_libs_macos_video` e `media_kit_video`; la loro libmpv nuova è di nuovo quella ridotta,
+      quindi va sostituita con la versione `encodersgpl`. Fino ad allora non passare a una versione di Flutter che
+      rifiuta i plugin senza SPM
 - [x] Barra dei comandi meno sensibile (solo ai bordi del video), chiudibile con ✕ o O; info tecniche in un pannello a parte (I)
 - [x] Fermare davvero un canale (tasto `.` o ⏹), senza toccare le registrazioni; pulsante "Riprendi"
 - [x] Uscita audio: automatica, come l'originale, mono, stereo, 5.1, 7.1 e passaggio diretto di Dolby/DTS (`audio_output.dart`)

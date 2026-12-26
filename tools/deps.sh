@@ -107,15 +107,29 @@ package_root() {
 }
 
 install_deps() {
-  local plat="$1" root plat_file
+  local plat="$1" root plat_file cache stamp hash
   verify "$plat" >/dev/null
   case "$plat" in
     macos|ios)
       # Il podspec esegue `make`, che salta il download se l'archivio è già nella sua cache.
+      # Il nome dev'essere quello che il Makefile si aspetta, anche se la versione scelta è un'altra.
       root="$(package_root "media_kit_libs_${plat}_video")"
       plat_file="$(entries "$plat" | cut -f2 | head -1)"
-      mkdir -p "$root/$plat/.cache/xcframeworks"
-      cp "$TP/$plat_file" "$root/$plat/.cache/xcframeworks/$(basename "$plat_file")" ;;
+      cache="$root/$plat/.cache/xcframeworks/libmpv-xcframeworks-v0.6.0-$plat-universal.tar.gz"
+      if ! cmp -s "$TP/$plat_file" "$cache"; then
+        mkdir -p "$(dirname "$cache")"
+        rm -rf "$root/$plat/Frameworks"
+        cp "$TP/$plat_file" "$cache"
+      fi
+      # `pod install` elenca le librerie una volta sola: se cambiano, va rifatto da capo. Si tolgono
+      # solo cartelle generate dalla build.
+      stamp="$ROOT/app/$plat/Flutter/ephemeral/libmpv.sha256"
+      hash="$(sha256 "$TP/$plat_file")"
+      if [ "$(cat "$stamp" 2>/dev/null)" != "$hash" ]; then
+        rm -rf "$ROOT/app/$plat/Pods" "$ROOT/app/build/$plat"
+        mkdir -p "$(dirname "$stamp")"
+        echo "$hash" > "$stamp"
+      fi ;;
     android)
       # Gradle li cerca in build/<plugin>/v1.1.7/ (cartella di build di Flutter: app/build).
       mkdir -p "$ROOT/app/build/media_kit_libs_android_video/v1.1.7"

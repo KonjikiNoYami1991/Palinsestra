@@ -39,7 +39,7 @@ void main() {
     expect(linux, isNot(contains('FFmpeg (')));
     expect(linux, contains('pacchetto_dart'));
     final windows = notices('Windows');
-    expect(windows, contains('FFmpeg (LGPL-3.0-or-later)'));
+    expect(windows, contains('FFmpeg (GPL-3.0-or-later su Windows'));
     expect(windows, contains('ANGLE (BSD-3-Clause)'));
     expect(windows, isNot(contains('mimalloc')));
     expect(windows, isNot(contains('Librerie Dart e Flutter')));

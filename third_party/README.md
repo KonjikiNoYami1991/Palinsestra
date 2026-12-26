@@ -10,13 +10,25 @@ L'elenco con hash e URL originali è [`deps.tsv`](deps.tsv); lo script è [`tool
 | `sqlite/` | SQLite, sorgente "amalgamation" | 3.55.0 | pubblico dominio | `package:sqlite3` (`source: source` nei `pubspec.yaml`): tutti i pacchetti, l'app e il server |
 | `mimalloc/` | allocatore di memoria, sorgente | 2.1.2 | MIT | build Linux dell'app (`media_kit_libs_linux` 1.2.1) |
 | `media_kit/windows/` | libmpv + ANGLE precompilati | 2023-09-24 / 1.0.1 | vedi sotto | build Windows (`media_kit_libs_windows_video` 1.0.11) |
-| `media_kit/macos/` | libmpv xcframework (universale) | 0.6.0 | vedi sotto | build macOS (`media_kit_libs_macos_video` 1.1.4) |
+| `libmpv/windows/` | libmpv completa, quella che va nel pacchetto | 2024-01-14 (mpv bd35dc8) | GPL-3.0, vedi sotto | build Windows (`app/windows/CMakeLists.txt`) |
+| `media_kit/macos/` | libmpv xcframework completa (universale, versione "encodersgpl") | 0.6.0 | vedi sotto | build macOS (`media_kit_libs_macos_video` 1.1.4) |
 | `media_kit/ios/` | libmpv xcframework (dispositivo + simulatore) | 0.6.0 | vedi sotto | build iOS (`media_kit_libs_ios_video` 1.1.4) |
 | `media_kit/android/` | libmpv per arm64, armv7, x86_64, x86 | 1.1.7 | vedi sotto | build Android (`media_kit_libs_android_video` 1.3.8) |
 | `webview2/` | intestazioni e caricatore di WebView2 (il motore è quello di Windows) | 1.0.4443.33 | BSD-3-Clause | build Windows, canali protetti (`app/windows/runner/drm_view.cpp`) |
 | `mpegts/` | mpegts.js, lettore di MPEG-TS per il browser | 1.8.2 | Apache-2.0 (dentro ha es6-promise, MIT) | pagina `/tv` del server; dopo un aggiornamento `dart tools/embed_tv.dart` |
 
 Su Linux libmpv non è incluso: si usa quello di sistema (`libmpv-dev`).
+
+## Perché libmpv diverse da quelle di media_kit
+Le libmpv scelte da media_kit per Windows e macOS hanno solo i filtri `overlay` ed `equalizer` e nessun muxer: niente
+volume livellato (`dynaudnorm`), niente upmix (`pan`), niente Dolby/DTS diretti (`spdif`; su Windows chiederli bloccava
+la riproduzione). Al loro posto:
+- **macOS**: stessa versione (0.6.0, mpv 0.36, FFmpeg 6.0) e stesso autore, nella variante "encodersgpl", con tutti i
+  filtri e i muxer. `tools/deps.sh install macos` la mette dove il Makefile di media_kit cerca la sua.
+- **Windows**: build di shinchiro (la base di quelle di media_kit), la prima dell'archivio successiva al 9/1/2024, quando
+  FFmpeg ha smesso di essere compilato con `--enable-nonfree` (quelle di prima non si possono distribuire: **non** tornare
+  indietro). I plugin si compilano con la libmpv di media_kit e nel pacchetto si sostituisce solo la dll. Stesse funzioni
+  esportate; provata con Wine: filtri, upmix, AC-3 compresso, immagine via ANGLE e via software.
 
 ## Come vengono usati
 - **SQLite**: il build hook di `package:sqlite3` compila `sqlite/sqlite3.c` con le stesse opzioni dei suoi
@@ -48,11 +60,15 @@ opzioni di configure e funzioni attive (`strings` sulle librerie).
 
 | Piattaforma | mpv | FFmpeg | Funzione `gpl` di mpv |
 |---|---|---|---|
-| Windows (`libmpv-2.dll`) | `-Dgpl=false` → LGPL-2.1-or-later | `--disable-gpl --disable-nonfree --enable-version3` → "LGPL version 3 or later" | assente |
-| macOS, iOS (xcframework "video-default") | `-Dgpl=false` | `--enable-version3` → "LGPL version 3 or later" | assente |
+| Windows, nel pacchetto (shinchiro) | GPL-2.0-or-later | `--enable-gpl --enable-version3`, senza `nonfree` (dallo script di build al commit `874ab66`: la dll non contiene più queste scritte) | presente |
+| Windows, solo per compilare (media_kit) | `-Dgpl=false` → LGPL-2.1-or-later | `--disable-gpl --disable-nonfree --enable-version3` → "LGPL version 3 or later" | assente |
+| macOS (xcframework "video-encodersgpl") | `-Dgpl=false` | `--enable-gpl --enable-version3` → "GPL version 3 or later" | assente |
+| iOS (xcframework "video-default") | `-Dgpl=false` | `--enable-version3` → "LGPL version 3 or later" | assente |
 | Android, 4 architetture (flavor "default") | `-Dgpl=false` | `--disable-gpl --disable-nonfree --enable-version3` → "LGPL version 3 or later" | assente |
 
-Quindi **niente componenti GPL né "nonfree"**: rubberband, libdvdnav ecc., pur presenti negli script di
+Su Windows e macOS i pacchetti contengono quindi componenti **GPL** (x264, x265, Rubber Band, ...), tutti "2 o successiva"
+e compatibili con la GPL-3.0-or-later di Palinsestra, e **niente "nonfree"**. OpenSSL (Windows) è la 3, Apache-2.0.
+Nelle versioni ridotte (iOS, Android, Windows per compilare) niente componenti GPL né "nonfree": rubberband, libdvdnav ecc., pur presenti negli script di
 build Windows, non risultano attivi. `--enable-version3` deriva da mbedtls (Apache-2.0) e porta FFmpeg a
 LGPLv3+ (il README di libmpv-darwin-build dice LGPL-2.1, ma il binario dichiara v3: vale il binario).
 
@@ -84,9 +100,9 @@ aggiornare elenco e testi.
 
 Obblighi quando si distribuiscono le release (vedi `TODO.md`): testi delle licenze e avvisi (LGPL, Apache-2.0,
 citazione FreeType) nell'app e nei pacchetti; indicazione delle sorgenti corrispondenti, cioè i repository di
-build alle versioni usate (Windows: tag `2023-09-24`, codice al commit `2ad4f42` del ramo master;
+build alle versioni usate (Windows: shinchiro/mpv-winbuild-cmake al commit `874ab66`;
 macOS/iOS: tag `v0.6.0`; Android: tag `v1.1.7`); librerie lasciate sostituibili (collegamento dinamico: già così).
-- https://github.com/media-kit/libmpv-win32-video-build
+- https://github.com/shinchiro/mpv-winbuild-cmake
 - https://github.com/media-kit/libmpv-darwin-build
 - https://github.com/media-kit/libmpv-android-video-build
 - https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES

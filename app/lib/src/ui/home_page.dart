@@ -1391,18 +1391,18 @@ class _HomePageState extends State<HomePage> {
               checked: settings.audioOutput == o,
             ),
           line,
-          flag(
-            'Volume livellato',
-            settings.volumeNormalization,
-            (v) => settings.volumeNormalization = v,
-          ),
-          // La libmpv per macOS non lo sa fare.
-          if (!systemMenuBar)
+          if (fullAudio) ...[
+            flag(
+              'Volume livellato',
+              settings.volumeNormalization,
+              (v) => settings.volumeNormalization = v,
+            ),
             flag(
               'Dolby e DTS al sintoamplificatore',
               settings.audioPassthrough,
               (v) => settings.audioPassthrough = v,
             ),
+          ],
         ]),
         act(AppAction.tracks, 'Audio, sottotitoli e immagine…', on: watching),
         line,

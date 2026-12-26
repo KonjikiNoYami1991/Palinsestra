@@ -15,7 +15,7 @@ const sourceCodeUrl = 'https://github.com/KonjikiNoYami1991/Palinsestra';
 /// Dove stanno i sorgenti delle librerie native distribuite già compilate.
 const nativeSourcesNote =
     'Sorgenti delle librerie native già compilate (libmpv, FFmpeg e dipendenze): '
-    'https://github.com/media-kit/libmpv-win32-video-build (2023-09-24), '
+    'https://github.com/shinchiro/mpv-winbuild-cmake (874ab66, 2024-01-14), '
     'https://github.com/media-kit/libmpv-darwin-build (v0.6.0), '
     'https://github.com/media-kit/libmpv-android-video-build (v1.1.7), '
     'https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES (v1.0.1). '
@@ -38,23 +38,37 @@ class NativeComponent {
 
 const _all = 'Windows, macOS, iOS, Android';
 const _noAndroid = 'Windows, macOS, iOS';
+const _noWin = 'macOS, iOS, Android';
 const _win = 'Windows';
+const _winMac = 'Windows, macOS';
 const _desktop = 'Windows, macOS, Linux';
 
 /// Componenti nativi distribuiti con l'app. Su Linux libmpv è quello di
 /// sistema (non incluso). Le librerie Dart/Flutter le aggiunge Flutter da sé.
-const nativeComponents = <NativeComponent>[
+final nativeComponents = <NativeComponent>[
   NativeComponent('Palinsestra', 'GPL-3.0-or-later', 'tutti', ['GPL-3.0']),
   NativeComponent('SQLite', 'Pubblico dominio', 'tutti', ['sqlite.NOTICE']),
-  NativeComponent('mpv (libmpv)', 'LGPL-2.1-or-later', _all, [
-    'mpv.Copyright',
-    'LGPL-2.1',
+  NativeComponent(
+    'mpv (libmpv)',
+    'GPL-2.0-or-later su Windows, LGPL-2.1-or-later altrove',
+    _all,
+    ['mpv.Copyright', 'LGPL-2.1', 'GPL-3.0'],
+  ),
+  NativeComponent(
+    'FFmpeg',
+    'GPL-3.0-or-later su Windows e macOS, LGPL-3.0-or-later altrove',
+    _all,
+    ['ffmpeg.LICENSE', 'LGPL-3.0', 'GPL-3.0'],
+  ),
+  // Solo nelle libmpv complete, quelle con tutti i filtri audio.
+  NativeComponent('x264', 'GPL-2.0-or-later', _winMac, ['GPL-3.0']),
+  NativeComponent('libvpx', 'BSD-3-Clause', _winMac, [
+    'libvpx.LICENSE',
+    'libvpx.PATENTS',
   ]),
-  NativeComponent('FFmpeg', 'LGPL-3.0-or-later', _all, [
-    'ffmpeg.LICENSE',
-    'LGPL-3.0',
-    'GPL-3.0',
-  ]),
+  NativeComponent('libvorbis', 'BSD-3-Clause', _winMac, ['vorbis.COPYING']),
+  NativeComponent('libogg', 'BSD-3-Clause', _winMac, ['ogg.COPYING']),
+  NativeComponent('fftools-ffi', 'GPL-3.0-or-later', 'macOS', ['GPL-3.0']),
   NativeComponent('libass', 'ISC', _all, ['libass.COPYING']),
   NativeComponent('FreeType', 'FTL', _all, [
     'freetype.LICENSE',
@@ -62,7 +76,7 @@ const nativeComponents = <NativeComponent>[
   ]),
   NativeComponent('HarfBuzz', 'MIT', _all, ['harfbuzz.COPYING']),
   NativeComponent('FriBidi', 'LGPL-2.1-or-later', _all, ['LGPL-2.1']),
-  NativeComponent('Mbed TLS', 'Apache-2.0', _all, ['mbedtls.LICENSE']),
+  NativeComponent('Mbed TLS', 'Apache-2.0', _noWin, ['mbedtls.LICENSE']),
   NativeComponent('dav1d', 'BSD-2-Clause', _all, ['dav1d.COPYING']),
   NativeComponent('libxml2', 'MIT', _all, ['libxml2.Copyright']),
   NativeComponent(
@@ -133,6 +147,56 @@ const nativeComponents = <NativeComponent>[
     'libwebp.COPYING',
     'libwebp.PATENTS',
   ]),
+  // GPL "2 o successiva": qui vale la 3, come per l'app.
+  for (final name in const [
+    'x265',
+    'Xvid',
+    'davs2',
+    'Rubber Band',
+    'LZO',
+    'libdvdnav, libdvdread e libdvdcss',
+    'ZVBI',
+  ])
+    NativeComponent(name, 'GPL-2.0-or-later', _win, ['GPL-3.0']),
+  for (final name in const [
+    'libbluray e libudfread',
+    'LAME',
+    'libssh',
+    'libplacebo',
+    'VapourSynth',
+    'Game Music Emu',
+    'AviSynth+ (header)',
+  ])
+    NativeComponent(name, 'LGPL-2.1-or-later', _win, ['LGPL-2.1']),
+  NativeComponent('OpenAL Soft', 'LGPL-2.0-or-later', _win, [
+    'LGPL-2.1',
+    'openal-soft.pffft',
+  ]),
+  NativeComponent('OpenSSL', 'Apache-2.0', _win, ['Apache-2.0']),
+  NativeComponent('Haivision SRT', 'MPL-2.0', _win, ['srt.LICENSE']),
+  NativeComponent('Opus', 'BSD-3-Clause', _win, ['opus.COPYING']),
+  NativeComponent('libaom', 'BSD-2-Clause', _win, [
+    'aom.LICENSE',
+    'aom.PATENTS',
+  ]),
+  NativeComponent('rav1e', 'BSD-2-Clause', _win, [
+    'rav1e.LICENSE',
+    'rav1e.PATENTS',
+  ]),
+  NativeComponent('uavs3d', 'BSD-3-Clause', _win, ['uavs3d.COPYING']),
+  NativeComponent('libopenmpt', 'BSD-3-Clause', _win, ['openmpt.LICENSE']),
+  NativeComponent('libmodplug', 'Pubblico dominio', _win, ['modplug.COPYING']),
+  NativeComponent('libaribcaption', 'MIT', _win, ['libaribcaption.LICENSE']),
+  NativeComponent('LuaJIT', 'MIT', _win, ['luajit.COPYRIGHT']),
+  NativeComponent('SDL', 'Zlib', _win, ['sdl2.LICENSE']),
+  NativeComponent('libva', 'MIT', _win, ['libva.COPYING']),
+  NativeComponent('libsamplerate', 'BSD-2-Clause', _win, [
+    'libsamplerate.COPYING',
+  ]),
+  NativeComponent('xxHash', 'BSD-2-Clause', _win, ['xxhash.LICENSE']),
+  NativeComponent('fast_float', 'MIT', _win, ['fast_float.LICENSE']),
+  NativeComponent('glad', 'MIT', _win, ['glad.LICENSE']),
+  NativeComponent('libdovi', 'MIT', _win, ['libdovi.LICENSE']),
   NativeComponent('ANGLE', 'BSD-3-Clause', _win, ['angle.LICENSE']),
   NativeComponent('SwiftShader', 'Apache-2.0', _win, ['Apache-2.0']),
   NativeComponent('Vulkan Loader', 'Apache-2.0', _win, [

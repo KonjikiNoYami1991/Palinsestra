@@ -452,8 +452,8 @@ final class MediaKitEngine implements PlaybackEngine {
 
   static final _known = <String, bool>{};
 
-  /// La libmpv distribuita per Windows e macOS non ha tutti i filtri di
-  /// ffmpeg. mpv rifiuta un filtro che non conosce se lo si chiama per nome:
+  /// La libmpv per telefoni e TV, e quella di qualche Linux, non ha tutti i
+  /// filtri di ffmpeg. mpv rifiuta un filtro che non conosce se lo si chiama per nome:
   /// così lo si scopre.
   Future<bool> hasFilter(String name) async {
     if (_known[name] case final known?) return known;

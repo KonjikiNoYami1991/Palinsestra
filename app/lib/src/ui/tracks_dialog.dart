@@ -184,6 +184,9 @@ class AudioOutputMenu extends StatelessWidget {
 
   static String _about(AudioOutput o) => switch (o) {
     AudioOutput.auto when Platform.isMacOS =>
+      'Riduce un 5.1 allo stereo se servono meno casse. Per riempire il '
+          'surround con i canali stereo scegli 5.1 o 7.1',
+    AudioOutput.auto when !fullAudio =>
       'Se il canale ha più audio delle casse, lo riduce',
     AudioOutput.auto =>
       'Si adatta alle casse: riduce un 5.1 allo stereo, e riempie il surround '
@@ -192,8 +195,7 @@ class AudioOutputMenu extends StatelessWidget {
       'Riduce se servono meno casse, ma non riempie quelle in più',
     AudioOutput.mono => 'Tutto su un solo canale',
     AudioOutput.stereo => 'Sempre due casse, o le cuffie',
-    _ when Platform.isMacOS =>
-      'Su Mac le casse in più restano mute con i canali stereo',
+    _ when !fullAudio => 'Qui le casse in più restano mute con i canali stereo',
     _ => 'Riempie anche con i canali stereo',
   };
 
@@ -223,15 +225,14 @@ class AudioOutputMenu extends StatelessWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
-        // La libmpv per macOS, telefoni e TV non lo sa fare.
-        if (Platform.isWindows || Platform.isLinux)
+        if (fullAudio)
           SwitchListTile(
             key: const Key('audio-passthrough'),
             contentPadding: EdgeInsets.zero,
             title: const Text('Dolby e DTS al sintoamplificatore'),
             subtitle: const Text(
               'Li manda compressi (HDMI o ottico). Il volume si regola '
-              'dall\'amplificatore, e su Windows le altre app restano mute',
+              'dall\'amplificatore, e su Windows e Mac le altre app restano mute',
             ),
             value: settings.audioPassthrough,
             onChanged: (on) => settings.audioPassthrough = on,

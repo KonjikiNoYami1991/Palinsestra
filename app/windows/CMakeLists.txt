@@ -69,6 +69,26 @@ include(flutter/generated_plugins.cmake)
 # pacchetto. ANGLE lo carica dal sistema, dove è presente da Windows 8.1 (Flutter richiede Windows 10+).
 list(FILTER PLUGIN_BUNDLED_LIBRARIES EXCLUDE REGEX "d3dcompiler_47\\.dll$")
 
+# La libmpv di media_kit è compilata senza i filtri audio e senza il passaggio diretto di Dolby e DTS: nel
+# pacchetto va quella completa (GPL-3.0). I plugin si compilano ancora con la loro: le funzioni sono le stesse.
+set(FULL_LIBMPV "mpv-dev-x86_64-20240114-git-bd35dc8")
+set(FULL_LIBMPV_DIR "${CMAKE_BINARY_DIR}/${FULL_LIBMPV}")
+if(NOT EXISTS "${FULL_LIBMPV_DIR}/ok")
+  file(ARCHIVE_EXTRACT
+    INPUT "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/libmpv/windows/${FULL_LIBMPV}.7z"
+    DESTINATION "${FULL_LIBMPV_DIR}"
+    PATTERNS "libmpv-2.dll")
+  if(NOT EXISTS "${FULL_LIBMPV_DIR}/libmpv-2.dll")
+    message(FATAL_ERROR "libmpv-2.dll non trovata in ${FULL_LIBMPV}.7z")
+  endif()
+  file(WRITE "${FULL_LIBMPV_DIR}/ok" "")
+endif()
+list(TRANSFORM PLUGIN_BUNDLED_LIBRARIES
+  REPLACE "^.*/libmpv-2\\.dll$" "${FULL_LIBMPV_DIR}/libmpv-2.dll")
+if(NOT "${FULL_LIBMPV_DIR}/libmpv-2.dll" IN_LIST PLUGIN_BUNDLED_LIBRARIES)
+  message(FATAL_ERROR "media_kit non distribuisce più libmpv-2.dll: rivedere app/windows/CMakeLists.txt")
+endif()
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can
