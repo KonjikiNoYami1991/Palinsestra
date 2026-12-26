@@ -906,8 +906,17 @@ class _HomePageState extends State<HomePage> {
   static bool _wide(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= 1000;
 
-  void _toggleGroups() =>
+  /// Nella finestra stretta la colonna non ci sta: si apre il cassetto.
+  void _toggleGroups() {
+    final scaffold = _scaffold.currentState;
+    if (_wide(context) || scaffold == null || !scaffold.hasDrawer) {
       widget.settings.showGroups = !widget.settings.showGroups;
+    } else if (scaffold.isDrawerOpen) {
+      scaffold.closeDrawer();
+    } else {
+      scaffold.openDrawer();
+    }
+  }
 
   void _toggleChannels() =>
       widget.settings.showChannels = !widget.settings.showChannels;
@@ -934,11 +943,7 @@ class _HomePageState extends State<HomePage> {
       onGuide: _openGuide,
       onMultiview: widget.multiview == null ? null : _openMultiview,
       onPip: widget.pip == null ? null : _addPip,
-      onOpenGroups: !wide
-          ? () => _scaffold.currentState?.openDrawer()
-          : groups
-          ? null
-          : _toggleGroups,
+      onOpenGroups: groups ? null : _toggleGroups,
       onHide: phone ? null : _toggleChannels,
     );
     if (phone) {
@@ -980,7 +985,7 @@ class _HomePageState extends State<HomePage> {
                   onPressed: _toggleChannels,
                   icon: const Icon(Icons.format_list_bulleted),
                 ),
-                if (wide && !groups)
+                if (!groups)
                   IconButton(
                     key: const Key('show-groups'),
                     tooltip: 'Mostra i gruppi (B)',
@@ -1562,6 +1567,20 @@ class _ChannelPanel extends StatelessWidget {
               ],
             ),
           ),
+        // Scritto per esteso: tra tante icone non si troverebbe.
+        if (onOpenGroups case final open? when onHide != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const Key('open-groups'),
+                onPressed: open,
+                icon: const Icon(Icons.folder_outlined),
+                label: const Text('Mostra i gruppi (B)'),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 4, 4),
           // Pannello stretto (o testo ingrandito): la ricerca va su una riga
@@ -1570,12 +1589,13 @@ class _ChannelPanel extends StatelessWidget {
             builder: (context, constraints) {
               final search = _SearchField(library: library, settings: settings);
               final buttons = <Widget>[
-                if (onOpenGroups case final open?)
+                // Sul telefono lo spazio è poco: basta l'icona.
+                if (onOpenGroups case final open? when onHide == null)
                   IconButton(
                     key: const Key('open-groups'),
-                    tooltip: 'Gruppi e preferiti',
+                    tooltip: 'Mostra i gruppi (B)',
                     onPressed: open,
-                    icon: const Icon(Icons.menu),
+                    icon: const Icon(Icons.folder_outlined),
                   ),
                 if (onHide case final hide?)
                   IconButton(

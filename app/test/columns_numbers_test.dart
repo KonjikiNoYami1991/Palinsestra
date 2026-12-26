@@ -96,6 +96,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('i gruppi nascosti hanno sempre un pulsante per tornare', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.byKey(const Key('hide-groups')));
+    await tester.pump();
+    await tester.tap(find.text('Mostra i gruppi (B)'));
+    await tester.pump();
+    expect(settings.showGroups, isTrue);
+    expect(find.text('Tutti i canali'), findsOneWidget);
+
+    // Finestra media: la colonna non ci sta, pulsante e tasto aprono il
+    // cassetto; anche con i canali nascosti.
+    tester.view.physicalSize = const Size(900, 700);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('hide-channels')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('show-groups')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tutti i canali'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+    await tester.pumpAndSettle();
+    expect(find.text('Tutti i canali'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+    await tester.pumpAndSettle();
+    expect(find.text('Tutti i canali'), findsOneWidget);
+    expect(settings.showGroups, isTrue, reason: 'la scelta non cambia');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('un numero dato a un canale si digita dal tastierino', (
     tester,
   ) async {
