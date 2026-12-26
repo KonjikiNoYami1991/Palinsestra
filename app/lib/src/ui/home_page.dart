@@ -140,6 +140,9 @@ class _HomePageState extends State<HomePage> {
     widget.window.onMiniPlayer((on) {
       if (mounted && on != _mini) setState(() => _mini = on);
     });
+    widget.window.onLeftFullscreen(() {
+      if (mounted) _setFullscreen(false);
+    });
     if (recorder case final r?) {
       r.allowed = _mayRecord;
       r.confirmExit = _confirmExit;

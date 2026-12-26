@@ -102,6 +102,18 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: inWindow);
 
+  testWidgets('usciti dallo schermo intero dal sistema tornano le colonne', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pump();
+    expect(find.text('Tutti i canali'), findsNothing);
+    window.leftFullscreen!();
+    await tester.pump();
+    expect(find.text('Tutti i canali'), findsOneWidget);
+  });
+
   testWidgets('F10 e i tasti con Ctrl', (tester) async {
     await start(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.f10);

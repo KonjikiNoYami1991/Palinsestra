@@ -38,6 +38,11 @@ class FakeWindow implements WindowControl {
   void onMiniPlayer(void Function(bool on)? listener) =>
       miniListener = listener;
 
+  VoidCallback? leftFullscreen;
+
+  @override
+  void onLeftFullscreen(VoidCallback? listener) => leftFullscreen = listener;
+
   final onTop = <bool>[];
 
   @override

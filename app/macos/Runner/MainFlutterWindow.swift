@@ -9,6 +9,8 @@ class MainFlutterWindow: NSWindow {
   private var savedFrame: NSRect?
   // Finestra sopra le altre, scelta dall'utente.
   private var alwaysOnTop = false
+  // Secondo clic sulla barra del titolo, in attesa che si alzi il dito.
+  private var titleBarDoubleClick = false
   // Schermo acceso durante la visione (0 = nessuna richiesta attiva).
   private var awakeAssertion: IOPMAssertionID = 0
 
@@ -58,6 +60,64 @@ class MainFlutterWindow: NSWindow {
   private func keepZoomButton() {
     collectionBehavior.remove(.fullScreenPrimary)
     collectionBehavior.insert(.fullScreenNone)
+    // Resta affiancabile ad altre finestre.
+    collectionBehavior.insert(.fullScreenAllowsTiling)
+  }
+
+  // Doppio clic sulla barra del titolo. Con lo schermo intero tolto e la barra
+  // trasparente AppKit può non farlo: ci pensa l'app, e il doppio clic non
+  // arriva anche a lui, che altrimenti lo disferebbe. Il resto (clic singoli,
+  // trascinamento, pulsanti) non cambia.
+  override func sendEvent(_ event: NSEvent) {
+    switch event.type {
+    case .leftMouseDown:
+      titleBarDoubleClick = event.clickCount == 2 && isOnTitleBar(event.locationInWindow)
+      if titleBarDoubleClick { return }
+    case .leftMouseDragged:
+      if titleBarDoubleClick { return }
+    case .leftMouseUp:
+      if titleBarDoubleClick {
+        titleBarDoubleClick = false
+        runTitleBarAction()
+        return
+      }
+    default:
+      break
+    }
+    super.sendEvent(event)
+  }
+
+  // Sulla barra, ma non sui pulsanti né sul bordo che ridimensiona.
+  private func isOnTitleBar(_ point: NSPoint) -> Bool {
+    if styleMask.contains(.fullScreen) { return false }
+    let edge: CGFloat = 4
+    guard point.y > contentLayoutRect.maxY, point.y < frame.height - edge,
+      point.x > edge, point.x < frame.width - edge
+    else { return false }
+    let kinds: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+    for kind in kinds {
+      if let button = standardWindowButton(kind),
+        button.convert(button.bounds, to: nil).contains(point)
+      {
+        return false
+      }
+    }
+    return true
+  }
+
+  // Quello scelto in Impostazioni di Sistema › Scrivania e Dock. "Riempi" non
+  // si può chiedere dal programma: ingrandire ha lo stesso effetto, e rifarlo
+  // riporta la finestra com'era.
+  private func runTitleBarAction() {
+    let defaults = UserDefaults.standard
+    let action =
+      defaults.string(forKey: "AppleActionOnDoubleClick")
+      ?? (defaults.bool(forKey: "AppleMiniaturizeOnDoubleClick") ? "Minimize" : "Maximize")
+    switch action {
+    case "None": break
+    case "Minimize": performMiniaturize(nil)
+    default: zoom(nil)
+    }
   }
 
   // Lo schermo intero del video (tasto F, doppio clic, menù) passa di qui: si
@@ -72,6 +132,8 @@ class MainFlutterWindow: NSWindow {
 
   @objc private func didLeaveFullScreen(_ notification: Notification) {
     keepZoomButton()
+    // Anche se si è usciti dal pulsante verde: l'app rimette menù e colonne.
+    windowChannel?.invokeMethod("leftFullscreen", arguments: nil)
   }
 
   // Barra del titolo dello stesso colore della pagina, con il canale in

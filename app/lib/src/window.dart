@@ -83,6 +83,10 @@ abstract interface class WindowControl {
   /// (picture-in-picture di Android).
   void onMiniPlayer(void Function(bool on)? listener);
 
+  /// Avvisa quando è il sistema a togliere lo schermo intero (pulsante verde
+  /// di macOS).
+  void onLeftFullscreen(VoidCallback? listener);
+
   /// Porta la finestra davanti alle altre.
   Future<void> present();
 
@@ -144,16 +148,29 @@ final class NativeWindow implements WindowControl {
   }
 
   @override
-  void onMiniPlayer(void Function(bool on)? listener) =>
-      _channel.setMethodCallHandler(
-        listener == null
-            ? null
-            : (call) async {
-                if (call.method == 'miniPlayer') {
-                  listener(call.arguments == true);
-                }
-              },
-      );
+  void onMiniPlayer(void Function(bool on)? listener) {
+    _miniPlayer = listener;
+    _listen();
+  }
+
+  @override
+  void onLeftFullscreen(VoidCallback? listener) {
+    _leftFullscreen = listener;
+    _listen();
+  }
+
+  // Il canale è uno solo, e ha un solo ascoltatore.
+  static void Function(bool on)? _miniPlayer;
+  static VoidCallback? _leftFullscreen;
+
+  static void _listen() => _channel.setMethodCallHandler((call) async {
+    switch (call.method) {
+      case 'miniPlayer':
+        _miniPlayer?.call(call.arguments == true);
+      case 'leftFullscreen':
+        _leftFullscreen?.call();
+    }
+  });
 
   @override
   Future<void> present() async {
@@ -206,6 +223,9 @@ final class NoWindow implements WindowControl {
 
   @override
   void onMiniPlayer(void Function(bool on)? listener) {}
+
+  @override
+  void onLeftFullscreen(VoidCallback? listener) {}
 
   @override
   Future<void> present() async {}

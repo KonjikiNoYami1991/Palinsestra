@@ -99,6 +99,9 @@ class _DetachedPageState extends State<DetachedPage> {
     super.initState();
     _awake;
     player.addListener(_onPlayer);
+    widget.window.onLeftFullscreen(() {
+      if (mounted) _setFullscreen(false);
+    });
     _clock = Timer.periodic(const Duration(seconds: 30), (_) => _askNow());
     player.infoBarTimeout = settings.infoBarSeconds == 0
         ? null
