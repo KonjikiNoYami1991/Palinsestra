@@ -101,6 +101,13 @@ reopen() {
   else nohup "$MARKER" >/dev/null 2>&1 & fi
 }
 
+# Senza questo elenco GNOME, Xfce, Cinnamon, MATE e altri non propongono Palinsestra per aprire i
+# file .m3u. KDE lo rifà da solo, e dove il programma manca non serve.
+update_menu() {
+  command -v update-desktop-database >/dev/null 2>&1 || return 0
+  run update-desktop-database -q "$(dirname "$MENU")" || true
+}
+
 # Si sostituisce o si toglie solo una cartella che contiene davvero l'app.
 check_dest() {
   if [ -e "$DEST" ] && [ ! -f "$MARKER" ]; then
@@ -123,7 +130,10 @@ if [ "$REMOVE" = 1 ]; then
   [ -e "$DEST" ] && run rm -rf "$DEST"
   if [ "$PLATFORM" = linux ]; then
     [ "$(readlink "$LINK" 2>/dev/null || true)" = "$DEST/palinsestra" ] && run rm -f "$LINK"
-    [ -f "$MENU" ] && run rm -f "$MENU"
+    if [ -f "$MENU" ]; then
+      run rm -f "$MENU"
+      update_menu
+    fi
     data="${PALINSESTRA_DATA_DIR:-$DATA_HOME/palinsestra}"
   else
     data="$HOME/Library/Application Support/Palinsestra"
@@ -249,6 +259,9 @@ if [ "$PLATFORM" = linux ]; then
     elif command -v pacman >/dev/null 2>&1; then
       set -- pacman -S --needed --noconfirm curl git unzip xz clang cmake ninja pkgconf \
         gtk3 mpv libsecret python python-requests
+    elif command -v zypper >/dev/null 2>&1; then
+      set -- zypper --non-interactive install curl git unzip xz clang gcc-c++ cmake ninja pkgconf-pkg-config \
+        "pkgconfig(gtk+-3.0)" "pkgconfig(mpv)" "pkgconfig(libsecret-1)" python3 python3-requests
     else
       die "Non riconosco il gestore dei pacchetti: installa a mano quelli elencati e rilancia." \
         "Unknown package manager: install the ones listed above by hand and run this again."
@@ -525,8 +538,11 @@ Exec="$DEST/palinsestra" %u
 MimeType=audio/x-mpegurl;audio/mpegurl;application/x-mpegurl;application/vnd.apple.mpegurl;
 Icon=$DEST/palinsestra.png
 Categories=AudioVideo;Video;Player;TV;
+Keywords=IPTV;TV;M3U;streaming;
+StartupNotify=true
 StartupWMClass=org.palinsestra.palinsestra
 EOF
+  update_menu
 fi
 
 # Le versioni precedenti degli strumenti, scaricate da questo script, non servono più.

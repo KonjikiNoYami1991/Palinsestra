@@ -65,7 +65,7 @@ Utente o password sono cambiati o scaduti. **Gestore playlist › Panoramica ›
 
 ### L'app chiede le credenziali a ogni avvio
 
-Manca il portachiavi del sistema. Su Linux installa e sblocca GNOME Keyring o KWallet.
+Manca il portachiavi del sistema. Su Linux installa e sblocca GNOME Keyring o KWallet, oppure attiva il servizio segreti di KeePassXC, poi riavvia l'app.
 
 ### Vedo i canali due volte
 

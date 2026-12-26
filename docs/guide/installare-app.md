@@ -140,8 +140,10 @@ macOS 12 o successivo, processore Apple o Intel.
 
 ## 🐧 Linux
 
-Provato su Ubuntu 24.04. Lo script riconosce anche Debian e derivate, Fedora e Arch, dove però non è ancora stato
-provato.
+Provato su Ubuntu 24.04. Lo script riconosce anche Debian e derivate, Fedora, Arch e openSUSE, dove però non è ancora
+stato provato.
+
+Il desktop lo scegli tu: vedi [Desktop provati](#desktop-provati).
 
 ### Con un comando
 
@@ -160,6 +162,7 @@ Su altri sistemi cambia solo la prima riga:
 |---|---|
 | Fedora | `{ command -v gh >/dev/null \|\| sudo dnf install -y git gh; } &&` |
 | Arch | `{ command -v gh >/dev/null \|\| sudo pacman -S --needed --noconfirm git github-cli; } &&` |
+| openSUSE | `{ command -v gh >/dev/null \|\| sudo zypper --non-interactive install git gh; } &&` |
 
 Se hai già la cartella, da lì basta `install/app.sh`, **senza** `sudo`.
 
@@ -167,7 +170,24 @@ Se mancano dei pacchetti, lo script ti mostra il comando esatto e li installa co
 fine trovi **Palinsestra** nel menù delle applicazioni.
 
 Per conservare le password delle playlist serve un portachiavi attivo: GNOME e KDE lo hanno già (GNOME Keyring,
-KWallet). Senza, l'app funziona ma dimentica le credenziali alla chiusura, e te lo dice.
+KWallet). Con i desktop più leggeri può mancare: installa GNOME Keyring, oppure attiva in KeePassXC l'integrazione con il
+servizio segreti (Secret Service). Senza, l'app funziona ma dimentica le credenziali alla chiusura, e te lo dice: non le scrive mai in chiaro.
+
+### Desktop provati
+
+| Desktop | Barra del titolo | «Sempre in primo piano» e mini lettore |
+|---|---|---|
+| GNOME, Budgie | dell'app, con canale e programma | su X11 sì · su Wayland li attivi dal desktop |
+| KDE Plasma | del desktop | su X11 sì · su Wayland li attivi dal desktop |
+| Xfce, MATE, Cinnamon, LXQt (Openbox) | del desktop | sì |
+| labwc (Wayland) | del desktop | li attivi dal desktop |
+| Sway, i3 | del desktop | rendi la finestra flottante |
+
+Provati con il loro gestore delle finestre, non con il desktop completo. COSMIC e Hyprland dovrebbero comportarsi come KDE
+su Wayland e come Sway, ma non li abbiamo provati.
+
+Con Wayland nessuna app può mettersi da sola sopra le altre: se scegli «Sempre in primo piano», Palinsestra ti dice come
+fare. Di solito basta il tasto destro sulla barra del titolo. Il tema «Sistema» segue quello chiaro o scuro del desktop.
 
 <details>
 <summary><b>A mano, senza script</b></summary>

@@ -72,7 +72,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --
 ~/Palinsestra/install/app.sh --update
 ```
 
-Per Debian e Ubuntu; per Fedora e Arch cambia la prima riga: vedi la [guida](docs/guide/installare-app.md#-linux).
+Per Debian e Ubuntu; per Fedora, Arch e openSUSE cambia la prima riga: vedi la [guida](docs/guide/installare-app.md#-linux).
 
 </details>
 
@@ -192,7 +192,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 | Parte | Provato | Ancora da provare |
 |---|---|---|
 | Playlist, guida, libreria, archivi | Test automatici | Playlist e guide vere |
-| App su Linux | Compilata, installata e usata con flussi di prova | Canali veri; Fedora e Arch |
+| App su Linux | Compilata, installata e usata con flussi di prova | Canali veri; Fedora, Arch e openSUSE; COSMIC e Hyprland |
 | App su Windows | Su un PC vero: compilata e installata con lo script, avviata e funzionante | Aggiornamento, registrazioni, VPN, canali DRM |
 | App su macOS | Su macOS 27.3: compilata con lo script, avviata, canali veri di una lista gratuita e un flusso diretto in 4K | Aggiornamento, registrazioni, VPN, canali DRM |
 | Server | Test automatici; installazione su Ubuntu 24.04 | Costruzione completa dell'immagine Docker, LXC, ARM |

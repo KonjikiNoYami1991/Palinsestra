@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:library_core/library_core.dart';
 
@@ -149,7 +150,13 @@ final class KeychainVault implements CredentialVault {
   void _report(Object e) {
     // Mai il valore né l'errore grezzo (potrebbe contenere dati): solo il tipo.
     debugPrint('Portachiavi non disponibile (${e.runtimeType})');
-    problem.value = Platform.isLinux
+    // Su Linux il desktop può chiedere la password del portachiavi, e chi usa
+    // l'app può annullare.
+    final locked = e is PlatformException && e.code == 'KeyringLocked';
+    problem.value = locked
+        ? 'Portachiavi bloccato: sbloccalo e riavvia l\'app. Fino ad allora '
+              'le credenziali valgono solo per questa sessione.'
+        : Platform.isLinux
         ? 'Portachiavi non disponibile: avvia un servizio Secret Service '
               '(GNOME Keyring, KWallet o KeePassXC) e riavvia l\'app. Le '
               'credenziali valgono solo per questa sessione.'

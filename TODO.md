@@ -706,7 +706,7 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [ ] Associazione file `.m3u`/`.m3u8`, trascinamento di playlist nella finestra, apertura da riga di comando
 - [x] Finestra: schermo intero nativo tramite `media_kit_video` (nessuna dipendenza in più; `app/lib/src/window.dart`)
 - [ ] Schermo intero: provarlo a mano su Windows, macOS e Linux; se l'utente esce dallo schermo intero dal sistema
-      (es. pulsante verde di macOS) l'app non lo sa e resta in "solo video": servono gli eventi della finestra
+      l'app lo sa su macOS e Linux, non ancora su Windows
 - [ ] Schermo intero: nascondere il puntatore del mouse dopo qualche secondo di inattività
 - [~] Finestra: sempre in primo piano, mini-player, multi-monitor, posizione ricordata
 - [ ] Tasti multimediali della tastiera e integrazione con i controlli multimediali del sistema
@@ -716,6 +716,10 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
       `SetThreadExecutionState`, macOS `IOPMAssertion`). Da provare a mano sui tre sistemi
 - [x] Linux senza un servizio portachiavi: l'app parte e avvisa che le credenziali valgono solo per la sessione. La
       chiusura veniva dal motore di Flutter, che rompeva le eccezioni C++ dei plugin (`runner/CMakeLists.txt`)
+- [x] Linux, desktop principali (richiesta utente): barra del titolo, primo piano, schermo acceso (`runner/keep_awake.cc`),
+      tema, icona, `.m3u`. Provati i gestori di finestre di GNOME, KDE (X11 e Wayland), Xfce, MATE, Cinnamon, Openbox, labwc,
+      Sway e i3, senza GPU e senza il desktop completo attorno
+- [ ] Linux: da provare COSMIC, Hyprland, Budgie e LXQt completi, KWallet e KeePassXC veri, installazione su Fedora, Arch, openSUSE
 - [x] Percorsi dati corretti per ogni OS (AppData, Application Support, XDG)
 - [ ] Build e test automatici per i tre sistemi nella CI
 

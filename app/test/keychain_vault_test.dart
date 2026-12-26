@@ -10,9 +10,10 @@ import 'package:palinsestra/src/keychain_vault.dart';
 class FakeSecretStore implements SecretStore {
   final data = <String, String>{};
   bool broken = false;
+  String code = 'no-keyring';
 
   void _check() {
-    if (broken) throw PlatformException(code: 'no-keyring');
+    if (broken) throw PlatformException(code: code);
   }
 
   @override
@@ -65,6 +66,16 @@ void main() {
     expect(v.problem.value, contains('solo per questa sessione'));
     expect((await v.read('s1'))?.password, 'segreta');
     expect(store.data, isEmpty);
+  });
+
+  test('portachiavi bloccato: lo dice con le parole giuste', () async {
+    final v = KeychainVault(
+      FakeSecretStore()
+        ..broken = true
+        ..code = 'KeyringLocked',
+    );
+    expect(await v.read('s1'), isNull);
+    expect(v.problem.value, startsWith('Portachiavi bloccato'));
   });
 
   test('voce rovinata = credenziali mancanti', () async {
