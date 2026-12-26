@@ -5,7 +5,15 @@
 
 #include <cstring>
 
+#ifdef GDK_WINDOWING_X11
+#include <gdk/gdkx.h>
+#endif
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
+
 #include "flutter/generated_plugin_registrant.h"
+#include "keep_awake.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -20,9 +28,9 @@ struct _MyApplication {
   gboolean mini;
   gint saved_width;
   gint saved_height;
-  // Schermo acceso durante la visione (0 = nessuna richiesta attiva).
   gboolean on_top;
-  guint inhibit_cookie;
+  // Tema scuro scelto nel desktop, prima che l'app imponga il suo.
+  gboolean prefers_dark;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -49,34 +57,82 @@ static void set_mini_player(MyApplication* self, gboolean on) {
   }
 }
 
-// Finestra sopra le altre (su Wayland decide il desktop, e può ignorarlo).
+// Finestra sopra le altre, dove il desktop lo permette (can_keep_above).
 static void set_always_on_top(MyApplication* self, gboolean on) {
   self->on_top = on;
   if (!self->mini) gtk_window_set_keep_above(self->window, on);
 }
 
-// Niente salvaschermo né sospensione mentre si guarda (tramite la sessione
-// del desktop: GNOME, KDE e gli altri che seguono le specifiche freedesktop).
-static void set_keep_awake(MyApplication* self, gboolean on) {
-  if (on && self->inhibit_cookie == 0) {
-    self->inhibit_cookie = gtk_application_inhibit(
-        GTK_APPLICATION(self), self->window,
-        static_cast<GtkApplicationInhibitFlags>(GTK_APPLICATION_INHIBIT_IDLE |
-                                                GTK_APPLICATION_INHIBIT_SUSPEND),
-        "Riproduzione video in corso");
-  } else if (!on && self->inhibit_cookie != 0) {
-    gtk_application_uninhibit(GTK_APPLICATION(self), self->inhibit_cookie);
-    self->inhibit_cookie = 0;
+// Il desktop lascia all'app decidere di stare sopra le altre finestre: su
+// Wayland mai, su X11 quasi sempre (non con i3, per esempio).
+static gboolean can_keep_above(MyApplication* self) {
+#ifdef GDK_WINDOWING_X11
+  GdkScreen* screen = gtk_window_get_screen(self->window);
+  if (GDK_IS_X11_SCREEN(screen)) {
+    return gdk_x11_screen_supports_net_wm_hint(
+        screen, gdk_atom_intern_static_string("_NET_WM_STATE_ABOVE"));
   }
+#endif
+  return FALSE;
 }
 
 // Il desktop mette titolo e pulsanti in una barra disegnata dall'app.
 static gboolean wants_header_bar() {
+#ifdef GDK_WINDOWING_WAYLAND
+  // Compositor che non disegna barre: senza la nostra, GTK ne mette una sua
+  // senza canale né colori.
+  GdkDisplay* display = gdk_display_get_default();
+  if (GDK_IS_WAYLAND_DISPLAY(display) &&
+      !gdk_wayland_display_prefers_ssd(display)) {
+    return TRUE;
+  }
+#endif
   const gchar* desktop = g_getenv("XDG_CURRENT_DESKTOP");
   if (desktop == nullptr) return FALSE;
   static const gchar* const names[] = {"GNOME", "Unity", "Pantheon", "Budgie"};
   for (const gchar* name : names) {
     if (strstr(desktop, name) != nullptr) return TRUE;
+  }
+  return FALSE;
+}
+
+// Il tema GTK del desktop è scuro. Serve dove il portale non lo dice (Xfce,
+// MATE, LXQt): si guarda il colore di fondo, non il nome, che non basta.
+static gboolean system_theme_dark(MyApplication* self) {
+  if (self->prefers_dark) return TRUE;
+  g_autofree gchar* name = nullptr;
+  g_object_get(gtk_settings_get_default(), "gtk-theme-name", &name, nullptr);
+  if (name == nullptr) return FALSE;
+  g_autofree gchar* lower = g_ascii_strdown(name, -1);
+  if (g_str_has_suffix(lower, "-dark")) return TRUE;
+  g_autoptr(GtkStyleContext) style = gtk_style_context_new();
+  GtkWidgetPath* path = gtk_widget_path_new();
+  gtk_widget_path_append_type(path, GTK_TYPE_WINDOW);
+  gtk_style_context_set_path(style, path);
+  gtk_widget_path_unref(path);
+  gtk_style_context_add_provider(
+      style, GTK_STYLE_PROVIDER(gtk_css_provider_get_named(name, nullptr)),
+      GTK_STYLE_PROVIDER_PRIORITY_USER);
+  GdkRGBA color;
+  if (!gtk_style_context_lookup_color(style, "theme_bg_color", &color)) {
+    return FALSE;
+  }
+  return 0.299 * color.red + 0.587 * color.green + 0.114 * color.blue < 0.5;
+}
+
+static void theme_changed_cb(MyApplication* self) {
+  g_autoptr(FlValue) dark = fl_value_new_bool(system_theme_dark(self));
+  fl_method_channel_invoke_method(self->window_channel, "systemDark", dark,
+                                  nullptr, nullptr, nullptr);
+}
+
+// Lo schermo intero può toglierlo anche il desktop, con le sue scorciatoie.
+static gboolean window_state_cb(MyApplication* self,
+                                GdkEventWindowState* event) {
+  if ((event->changed_mask & GDK_WINDOW_STATE_FULLSCREEN) != 0 &&
+      (event->new_window_state & GDK_WINDOW_STATE_FULLSCREEN) == 0) {
+    fl_method_channel_invoke_method(self->window_channel, "leftFullscreen",
+                                    nullptr, nullptr, nullptr, nullptr);
   }
   return FALSE;
 }
@@ -104,8 +160,13 @@ static gboolean set_title_bar(MyApplication* self, FlValue* bar) {
                               *under == '\0' ? nullptr : under);
   g_autofree gchar* css = g_strdup_printf(
       "headerbar.palinsestra { background: #%06x; color: #%06x;"
-      " border: none; box-shadow: none; }",
+      " border: none; box-shadow: none; }"
+      // Alcuni temi danno a testo e pulsanti colori loro.
+      "headerbar.palinsestra .title, headerbar.palinsestra .subtitle,"
+      "headerbar.palinsestra button.titlebutton { color: #%06x;"
+      " text-shadow: none; -gtk-icon-shadow: none; }",
       static_cast<guint>(fl_value_get_int(background)),
+      static_cast<guint>(fl_value_get_int(foreground)),
       static_cast<guint>(fl_value_get_int(foreground)));
   gtk_css_provider_load_from_data(self->title_style, css, -1, nullptr);
   return TRUE;
@@ -123,22 +184,30 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
   const bool awake = strcmp(method, "setKeepAwake") == 0;
   const bool on_top = strcmp(method, "setAlwaysOnTop") == 0;
   const bool present = strcmp(method, "present") == 0;
-  if (strcmp(method, "setTitleBar") == 0 && args != nullptr &&
+  if (strcmp(method, "getSystemDark") == 0) {
+    g_autoptr(FlValue) dark = fl_value_new_bool(system_theme_dark(self));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(dark));
+  } else if (strcmp(method, "setTitleBar") == 0 && args != nullptr &&
       fl_value_get_type(args) == FL_VALUE_TYPE_MAP &&
       set_title_bar(self, args)) {
     g_autoptr(FlValue) ok = fl_value_new_bool(TRUE);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(ok));
   } else if (is_bool && (mini || awake || on_top || present)) {
+    // Falso se il desktop non permette di stare sopra le altre finestre.
+    gboolean done = TRUE;
     if (present) {
       gtk_window_present(self->window);
     } else if (on_top) {
       set_always_on_top(self, fl_value_get_bool(args));
+      done = can_keep_above(self);
     } else if (mini) {
       set_mini_player(self, fl_value_get_bool(args));
+      done = can_keep_above(self);
     } else {
-      set_keep_awake(self, fl_value_get_bool(args));
+      keep_awake_set(GTK_APPLICATION(self), self->window,
+                     fl_value_get_bool(args));
     }
-    g_autoptr(FlValue) ok = fl_value_new_bool(TRUE);
+    g_autoptr(FlValue) ok = fl_value_new_bool(done);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(ok));
   } else {
     response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
@@ -152,6 +221,17 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  g_object_get(gtk_settings_get_default(), "gtk-application-prefer-dark-theme",
+               &self->prefers_dark, nullptr);
+
+  // Per barre e pannelli che non risalgono alla voce nel menù.
+  g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
+  if (exe != nullptr) {
+    g_autofree gchar* folder = g_path_get_dirname(exe);
+    g_autofree gchar* icon =
+        g_build_filename(folder, "palinsestra.png", nullptr);
+    gtk_window_set_default_icon_from_file(icon, nullptr);
+  }
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
@@ -167,9 +247,10 @@ static void my_application_activate(GApplication* application) {
         gtk_widget_get_style_context(GTK_WIDGET(self->header_bar));
     gtk_style_context_add_class(style, "palinsestra");
     self->title_style = gtk_css_provider_new();
-    gtk_style_context_add_provider(style,
-                                   GTK_STYLE_PROVIDER(self->title_style),
-                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    // Per tutto lo schermo: altrimenti non varrebbe per titolo e pulsanti.
+    gtk_style_context_add_provider_for_screen(
+        gdk_screen_get_default(), GTK_STYLE_PROVIDER(self->title_style),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
     gtk_widget_show(GTK_WIDGET(self->header_bar));
     gtk_window_set_titlebar(window, GTK_WIDGET(self->header_bar));
   }
@@ -204,6 +285,10 @@ static void my_application_activate(GApplication* application) {
       "palinsestra/window", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->window_channel,
                                             window_method_cb, self, nullptr);
+  g_signal_connect_swapped(window, "window-state-event",
+                           G_CALLBACK(window_state_cb), self);
+  g_signal_connect_swapped(gtk_settings_get_default(), "notify::gtk-theme-name",
+                           G_CALLBACK(theme_changed_cb), self);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

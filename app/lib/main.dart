@@ -48,6 +48,7 @@ import 'src/window.dart';
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  if (Platform.isLinux) unawaited(NativeWindow.watchSystemDark());
   // Una finestra staccata non apre archivi: le basta quella principale.
   if (Platform.environment[DetachedWindows.variable] case final address?) {
     return _detached(address);
@@ -124,8 +125,11 @@ Future<void> main(List<String> args) async {
   if (vpn != null) {
     playback.rescue = CountryRescue(vpn, resolver: wltv).call;
   }
-  Widget plainVideo(BuildContext _, PlaybackEngine engine) =>
-      Video(controller: (engine as MediaKitEngine).controller, controls: null);
+  Widget plainVideo(BuildContext _, PlaybackEngine engine) => Video(
+    controller: (engine as MediaKitEngine).controller,
+    controls: null,
+    wakelock: _videoWakelock,
+  );
   final pip = PipSession(
     main: playback,
     mainSlot: clear,
@@ -281,6 +285,11 @@ Future<void> main(List<String> args) async {
   );
 }
 
+/// Schermo acceso chiesto anche dal lettore. Su Linux no: ripete la richiesta e
+/// ne annulla solo l'ultima, così lo schermo resterebbe acceso anche a video
+/// fermo. Ci pensa già `KeepAwake`.
+final _videoWakelock = !Platform.isLinux;
+
 /// Video del player, con l'adattamento scelto. I controlli sono nostri.
 ///
 /// Il video in chiaro si toglie mentre se ne guarda uno protetto.
@@ -299,6 +308,7 @@ Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
                   key: ObjectKey(engine),
                   controller: engine.controller,
                   controls: null,
+                  wakelock: _videoWakelock,
                   fit: switch (aspect) {
                     VideoAspect.fill => BoxFit.cover,
                     VideoAspect.stretch => BoxFit.fill,

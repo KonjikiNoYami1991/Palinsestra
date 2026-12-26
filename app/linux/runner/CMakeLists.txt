@@ -9,6 +9,7 @@ project(runner LANGUAGES CXX)
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME}
   "main.cc"
+  "keep_awake.cc"
   "my_application.cc"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
@@ -29,5 +30,7 @@ target_link_libraries(${BINARY_NAME} PRIVATE
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
+# Le usa già GTK: servono per tenere acceso lo schermo su ogni desktop (keep_awake.cc).
+target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::DISPLAY_LIBS)
 
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")

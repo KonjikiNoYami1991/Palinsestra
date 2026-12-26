@@ -13,6 +13,7 @@ import 'package:palinsestra/src/pip_layout.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/app.dart';
+import 'package:palinsestra/src/window.dart';
 
 import 'helpers.dart';
 
@@ -259,6 +260,14 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     expect(window.onTop, [true, false]);
+
+    // Un desktop che non lo permette: lo si dice, e la spunta torna giù.
+    window.mayStayOnTop = false;
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pump();
+    expect(find.text(onTopHelp), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    expect(window.onTop, [true, false, true, true]);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
     s.dispose();

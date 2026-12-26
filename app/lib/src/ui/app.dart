@@ -86,13 +86,15 @@ class PalinsestraApp extends StatelessWidget {
   final Reminders reminders;
 
   @override
-  Widget build(BuildContext context) =>
-      ListenableBuilder(listenable: settings, builder: (context, _) => _app());
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([settings, NativeWindow.systemDark]),
+    builder: (context, _) => _app(),
+  );
 
   Widget _app() => MaterialApp(
     title: 'Palinsestra',
     debugShowCheckedModeBanner: false,
-    themeMode: settings.themeMode,
+    themeMode: NativeWindow.themeFor(settings.themeMode),
     theme: palinsestraTheme(Brightness.light),
     darkTheme: palinsestraTheme(Brightness.dark),
     builder: (context, child) => FocusRing(child: child!),

@@ -25,7 +25,10 @@ class FakeWindow implements WindowControl {
   final mini = <bool>[];
 
   @override
-  Future<void> setMiniPlayer(bool on) async => mini.add(on);
+  Future<bool> setMiniPlayer(bool on) async {
+    mini.add(on);
+    return mayStayOnTop;
+  }
 
   final awake = <bool>[];
 
@@ -46,7 +49,13 @@ class FakeWindow implements WindowControl {
   final onTop = <bool>[];
 
   @override
-  Future<void> setAlwaysOnTop(bool on) async => onTop.add(on);
+  Future<bool> setAlwaysOnTop(bool on) async {
+    onTop.add(on);
+    return mayStayOnTop;
+  }
+
+  /// Falso: desktop che non lascia il primo piano alle app (Wayland).
+  bool mayStayOnTop = true;
 
   final titleBars = <WindowTitleBar>[];
 

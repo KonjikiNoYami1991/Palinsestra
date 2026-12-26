@@ -17,6 +17,7 @@ import '../window.dart';
 import 'app_menu.dart';
 import 'focus_ring.dart';
 import 'home_page.dart' show UnlessTyping;
+import 'on_top_help.dart';
 import 'player_pane.dart';
 import 'screenshot.dart';
 import 'theme.dart';
@@ -47,7 +48,7 @@ class DetachedApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Palinsestra',
     debugShowCheckedModeBanner: false,
-    themeMode: link.settings.themeMode,
+    themeMode: NativeWindow.themeFor(link.settings.themeMode),
     theme: palinsestraTheme(Brightness.light),
     darkTheme: palinsestraTheme(Brightness.dark),
     builder: (context, child) => FocusRing(child: child!),
@@ -173,7 +174,13 @@ class _DetachedPageState extends State<DetachedPage> {
 
   void _toggleOnTop() {
     setState(() => _onTop = !_onTop);
-    unawaited(widget.window.setAlwaysOnTop(_onTop));
+    unawaited(_applyOnTop(_onTop));
+  }
+
+  Future<void> _applyOnTop(bool on) async {
+    if (await widget.window.setAlwaysOnTop(on) || !on || !mounted) return;
+    setState(() => _onTop = false);
+    showOnTopHelp(context);
   }
 
   late final _guide = PlayerGuide(

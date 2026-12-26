@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+
 import 'package:flutter/gestures.dart'
     show GestureBinding, PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart';
@@ -34,6 +35,7 @@ import 'about.dart';
 import 'app_menu.dart';
 import 'duplicates_page.dart';
 import 'guides_dialog.dart';
+import 'on_top_help.dart';
 import 'rule_dialog.dart';
 import 'title_bar.dart';
 import 'guide_page.dart';
@@ -331,7 +333,13 @@ class _HomePageState extends State<HomePage> {
 
   void _toggleOnTop() {
     setState(() => _onTop = !_onTop);
-    unawaited(widget.window.setAlwaysOnTop(_onTop));
+    unawaited(_applyOnTop(_onTop));
+  }
+
+  Future<void> _applyOnTop(bool on) async {
+    if (await widget.window.setAlwaysOnTop(on) || !on || !mounted) return;
+    setState(() => _onTop = false);
+    showOnTopHelp(context);
   }
 
   Future<bool> _allowed(ChannelNode channel) async {
@@ -501,7 +509,12 @@ class _HomePageState extends State<HomePage> {
     if (on) _setFullscreen(false);
     // Su Android lo apre il sistema, che poi avvisa (o rifiuta).
     if (!Platform.isAndroid) setState(() => _mini = on);
-    widget.window.setMiniPlayer(on);
+    unawaited(_applyMini(on));
+  }
+
+  Future<void> _applyMini(bool on) async {
+    if (await widget.window.setMiniPlayer(on) || !on || !mounted) return;
+    showOnTopHelp(context);
   }
 
   void _toggleMini() => _setMini(!_mini);

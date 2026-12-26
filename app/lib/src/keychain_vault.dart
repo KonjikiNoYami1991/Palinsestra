@@ -151,8 +151,8 @@ final class KeychainVault implements CredentialVault {
     debugPrint('Portachiavi non disponibile (${e.runtimeType})');
     problem.value = Platform.isLinux
         ? 'Portachiavi non disponibile: avvia un servizio Secret Service '
-              '(GNOME Keyring o KWallet). Le credenziali valgono solo per '
-              'questa sessione.'
+              '(GNOME Keyring, KWallet o KeePassXC) e riavvia l\'app. Le '
+              'credenziali valgono solo per questa sessione.'
         : 'Portachiavi non disponibile: le credenziali valgono solo per '
               'questa sessione.';
   }

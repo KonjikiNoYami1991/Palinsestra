@@ -3,8 +3,16 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:media_kit_video/media_kit_video.dart'
     show defaultEnterNativeFullscreen, defaultExitNativeFullscreen;
+
+/// Che cosa dire quando il desktop non lascia all'app il primo piano: su Linux
+/// con Wayland, e con i gestori a riquadri.
+const onTopHelp =
+    'Qui è il desktop a decidere quali finestre stanno sopra. Di solito: tasto '
+    'destro sulla barra del titolo, poi "Sempre in primo piano". Con Sway, '
+    'Hyprland o i3: rendi la finestra flottante.';
 
 /// Aspetto della barra del titolo, che resta quella del sistema.
 @immutable
@@ -68,10 +76,14 @@ abstract interface class WindowControl {
 
   /// Finestra piccola (16:9) sempre in primo piano, e ritorno alla
   /// dimensione di prima.
-  Future<void> setMiniPlayer(bool on);
+  ///
+  /// Falso se la finestra non può stare in primo piano da sola: vedi
+  /// [onTopHelp].
+  Future<bool> setMiniPlayer(bool on);
 
   /// Finestra sempre sopra le altre, della dimensione che ha.
-  Future<void> setAlwaysOnTop(bool on);
+  /// Falso se il desktop non lo permette alle app: vedi [onTopHelp].
+  Future<bool> setAlwaysOnTop(bool on);
 
   /// Titolo e colori della barra del titolo.
   Future<void> setTitleBar(WindowTitleBar bar);
@@ -110,20 +122,22 @@ final class NativeWindow implements WindowControl {
   static const _channel = MethodChannel('palinsestra/window');
 
   @override
-  Future<void> setMiniPlayer(bool on) async {
+  Future<bool> setMiniPlayer(bool on) async {
     try {
-      await _channel.invokeMethod<bool>('setMiniPlayer', on);
+      return await _channel.invokeMethod<bool>('setMiniPlayer', on) ?? true;
     } on MissingPluginException {
       // Piattaforma senza finestre: resta solo il video a tutta pagina.
+      return true;
     }
   }
 
   @override
-  Future<void> setAlwaysOnTop(bool on) async {
+  Future<bool> setAlwaysOnTop(bool on) async {
     try {
-      await _channel.invokeMethod<bool>('setAlwaysOnTop', on);
+      return await _channel.invokeMethod<bool>('setAlwaysOnTop', on) ?? true;
     } on MissingPluginException {
       // Piattaforma senza finestre.
+      return true;
     }
   }
 
@@ -169,8 +183,29 @@ final class NativeWindow implements WindowControl {
         _miniPlayer?.call(call.arguments == true);
       case 'leftFullscreen':
         _leftFullscreen?.call();
+      case 'systemDark':
+        systemDark.value = call.arguments == true;
     }
   });
+
+  /// Tema scuro del desktop, dove Flutter non lo sa (su Linux Xfce, MATE,
+  /// LXQt…). Falso anche se non si sa.
+  static final systemDark = ValueNotifier<bool>(false);
+
+  /// Legge [systemDark] e ne segue i cambi. Solo Linux.
+  static Future<void> watchSystemDark() async {
+    _listen();
+    try {
+      systemDark.value =
+          await _channel.invokeMethod<bool>('getSystemDark') ?? false;
+    } on MissingPluginException {
+      // Resta quello che dice Flutter.
+    }
+  }
+
+  /// [mode], tenendo conto di [systemDark].
+  static ThemeMode themeFor(ThemeMode mode) =>
+      mode == ThemeMode.system && systemDark.value ? ThemeMode.dark : mode;
 
   @override
   Future<void> present() async {
@@ -210,10 +245,10 @@ final class NoWindow implements WindowControl {
   Future<void> setFullscreen(bool on) async {}
 
   @override
-  Future<void> setMiniPlayer(bool on) async {}
+  Future<bool> setMiniPlayer(bool on) async => true;
 
   @override
-  Future<void> setAlwaysOnTop(bool on) async {}
+  Future<bool> setAlwaysOnTop(bool on) async => true;
 
   @override
   Future<void> setTitleBar(WindowTitleBar bar) async {}
