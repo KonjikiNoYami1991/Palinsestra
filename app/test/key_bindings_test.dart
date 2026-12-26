@@ -11,7 +11,7 @@ import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/app.dart';
-import 'package:palinsestra/src/ui/key_bindings_dialog.dart';
+import 'package:palinsestra/src/ui/key_bindings_section.dart';
 
 import 'helpers.dart';
 
@@ -61,22 +61,17 @@ void main() {
     expect(keyName(LogicalKeyboardKey.channelUp), 'CH+');
   });
 
-  testWidgets('finestra: aggiungi premendo il tasto, sposta e ripristina', (
+  testWidgets('sezione: aggiungi premendo il tasto, sposta e ripristina', (
     tester,
   ) async {
     final s = AppSettings();
     await tester.pumpWidget(
       MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showKeyBindingsDialog(context, s),
-            child: const Text('apri'),
-          ),
+        home: Scaffold(
+          body: SingleChildScrollView(child: KeyBindingsSection(settings: s)),
         ),
       ),
     );
-    await tester.tap(find.text('apri'));
-    await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const Key('keys-add-stats')));
     await tester.pumpAndSettle();
@@ -94,11 +89,10 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.ensureVisible(find.byKey(const Key('keys-reset')));
     await tester.tap(find.byKey(const Key('keys-reset')));
     await tester.pump();
     expect(s.customKeys, isFalse);
-    await tester.tap(find.text('Chiudi'));
-    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 

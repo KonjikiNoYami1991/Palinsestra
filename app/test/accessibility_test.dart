@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/ui/app.dart';
+import 'package:palinsestra/src/ui/settings_entries.dart';
 import 'package:palinsestra/src/ui/focus_ring.dart';
 import 'package:palinsestra/src/ui/playlist_manager.dart';
 import 'package:palinsestra/src/ui/theme.dart';
@@ -137,15 +138,18 @@ void main() {
 
       await tester.tap(find.byTooltip('Impostazioni'));
       await wait(tester, 5);
-      await checkAccessible(tester, 'impostazioni');
-      await tester.ensureVisible(find.byKey(const Key('settings-keys')));
+      for (final s in SettingsSection.values) {
+        final tile = find.byKey(Key('settings-section-${s.name}'));
+        if (tile.evaluate().isEmpty) continue;
+        await tester.ensureVisible(tile);
+        await tester.tap(tile);
+        await wait(tester, 5);
+        await checkAccessible(tester, 'impostazioni, ${s.label}');
+      }
+      await tester.enterText(find.byKey(const Key('settings-search')), 'video');
       await wait(tester, 5);
-      await tester.tap(find.byKey(const Key('settings-keys')));
-      await wait(tester, 5);
-      await checkAccessible(tester, 'scorciatoie');
-      await tester.tap(find.text('Chiudi').last);
-      await wait(tester, 5);
-      await tester.tap(find.text('Chiudi'));
+      await checkAccessible(tester, 'ricerca nelle impostazioni');
+      await tester.tap(find.byTooltip('Chiudi'));
       await wait(tester, 5);
 
       await tester.tap(find.byTooltip('Informazioni'));

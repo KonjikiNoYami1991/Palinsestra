@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/parental.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/reminders.dart';
+import 'package:palinsestra/src/settings.dart';
+import 'package:palinsestra/src/ui/app.dart';
+import 'package:palinsestra/src/ui/settings_entries.dart';
+
+import 'helpers.dart';
+
+void main() {
+  late LibraryController lib;
+  late AppSettings settings;
+  late PlaybackController playback;
+
+  Future<void> start(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final t = (await tester.runAsync(testBackend))!;
+    lib = LibraryController(t.backend);
+    settings = AppSettings();
+    playback = PlaybackController(FakeEngine());
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+    });
+    await tester.runAsync(
+      () => lib.addSource(name: 'Prova', location: t.playlistFile.path),
+    );
+    await tester.pumpWidget(
+      PalinsestraApp(
+        library: lib,
+        playback: playback,
+        settings: settings,
+        video: (_) =>
+            const ColoredBox(key: Key('video finto'), color: Color(0xFF000000)),
+        window: FakeWindow(),
+      ),
+    );
+    await tester.pump();
+  }
+
+  // Un canale che si apre fa girare una rotella: niente pumpAndSettle.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> ctrl(WidgetTester tester, LogicalKeyboardKey key) async {
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(key);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(tester);
+  }
+
+  final linux = TargetPlatformVariant.only(TargetPlatform.linux);
+  final page = find.byKey(const Key('settings-page'));
+  final search = find.byKey(const Key('settings-search'));
+
+  test('nomi delle voci diversi tra loro, e la ricerca bada poco', () {
+    final entries = settingsEntries(
+      SettingsScope(
+        AppSettings(file: File('settings.json')),
+        parental: ParentalControl(),
+        reminders: Reminders(),
+      ),
+    );
+    final titles = [for (final e in entries) e.title];
+    expect(titles.toSet(), hasLength(titles.length));
+    List<String> found(String q) => [
+      for (final e in entries)
+        if (e.matches(q)) e.title,
+    ];
+    expect(found('QUALITA rete'), ['Risparmio dati']);
+    expect(found('proxy'), ['Attesa per collegarsi, proxy e User-Agent']);
+    expect(found('xyzzy'), isEmpty);
+  });
+
+  testWidgets('accanto al canale in visione, che non si ferma', (tester) async {
+    await start(tester, const Size(1400, 900));
+    await playback.play(lib.visibleChannels.first);
+    await settle(tester);
+    final video = tester.element(find.byKey(const Key('video finto')));
+
+    await ctrl(tester, LogicalKeyboardKey.comma);
+    final panel = tester.getRect(page);
+    final pane = tester.getRect(find.byKey(const Key('video finto')));
+    expect(panel.left, 0);
+    expect(pane.left, greaterThanOrEqualTo(panel.right));
+    expect(pane.right, 1400);
+    expect(video.mounted, isTrue, reason: 'il video resta lo stesso');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(page, findsNothing);
+    expect(playback.channel, isNotNull);
+    expect(find.text('Tutti i canali'), findsOneWidget);
+
+    // Senza niente da guardare occupano tutta la finestra.
+    await playback.stop();
+    await settle(tester);
+    await ctrl(tester, LogicalKeyboardKey.comma);
+    expect(tester.getSize(page).width, 1400);
+    expect(tester.takeException(), isNull);
+  }, variant: linux);
+
+  testWidgets('solo da tastiera: cerca, arriva alla voce, la cambia', (
+    tester,
+  ) async {
+    await start(tester, const Size(1400, 900));
+    await ctrl(tester, LogicalKeyboardKey.comma);
+    await ctrl(tester, LogicalKeyboardKey.keyF);
+    await tester.enterText(search, 'accelerazione');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(find.byKey(const Key('settings-hwdec')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(settings.hardwareDecoding, isFalse);
+
+    // Esc: prima toglie la ricerca, poi chiude.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(page, findsNothing);
+    expect(tester.takeException(), isNull);
+  }, variant: linux);
+
+  testWidgets('finestra stretta: prima le sezioni, poi le voci', (
+    tester,
+  ) async {
+    await start(tester, const Size(420, 800));
+    await ctrl(tester, LogicalKeyboardKey.comma);
+    expect(find.byKey(const Key('settings-theme')), findsNothing);
+    for (final s in SettingsSection.values) {
+      final tile = find.byKey(Key('settings-section-${s.name}'));
+      if (tile.evaluate().isEmpty) continue;
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
+      await settle(tester);
+      expect(search, findsNothing);
+      expect(tester.takeException(), isNull, reason: s.label);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(search, findsOneWidget);
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(page, findsNothing);
+  }, variant: linux);
+
+  testWidgets('dai menù si arriva alla sezione giusta', (tester) async {
+    await start(tester, const Size(1400, 900));
+    await tester.tap(find.text('Strumenti'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Personalizza le scorciatoie…'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('keys-reset')), findsOneWidget);
+    await tester.tap(find.byTooltip('Chiudi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Strumenti'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Controllo parentale…'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('parental-new-pin')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: linux);
+}

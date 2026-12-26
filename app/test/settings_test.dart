@@ -211,7 +211,7 @@ void main() {
     p2.dispose();
   });
 
-  testWidgets('finestra Impostazioni: il tema cambia subito', (tester) async {
+  testWidgets('Impostazioni: il tema cambia subito', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -235,6 +235,11 @@ void main() {
         settings: settings,
       ),
     );
+    Future<void> section(String name) async {
+      await tester.tap(find.byKey(Key('settings-section-$name')));
+      await tester.pumpAndSettle();
+    }
+
     BuildContext ctx() => tester.element(find.byType(Scaffold).first);
     expect(Theme.of(ctx()).brightness, Brightness.dark);
     await tester.tap(find.byTooltip('Impostazioni'));
@@ -243,27 +248,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.themeMode, ThemeMode.light);
     expect(Theme.of(ctx()).brightness, Brightness.light);
-    await tester.ensureVisible(find.byKey(const Key('settings-hwdec')));
+    await section('video');
     await tester.tap(find.byKey(const Key('settings-hwdec')));
     await tester.pump();
     expect(settings.hardwareDecoding, isFalse);
+    await section('audio');
     expect(find.byKey(const Key('settings-audio-language')), findsOneWidget);
     expect(find.byKey(const Key('settings-subtitle-language')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('settings-sleep-close')));
+    await section('timers');
     await tester.tap(find.byKey(const Key('settings-sleep-close')));
     await tester.pump();
     expect(settings.sleepAction, SleepAction.closeApp);
     // Nuovo utente: parte dai predefiniti, le impostazioni generali restano.
-    await tester.ensureVisible(find.byKey(const Key('user-add')));
+    await section('people');
     await tester.tap(find.byKey(const Key('user-add')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('user-name')), 'Ospite');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
+    await section('appearance');
     expect(find.text('Preferenze di Ospite'), findsOneWidget);
     expect(Theme.of(ctx()).brightness, Brightness.dark);
     expect(settings.hardwareDecoding, isFalse);
-    await tester.tap(find.text('Chiudi'));
+    await tester.tap(find.byTooltip('Chiudi'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('user-menu')));
     await tester.pumpAndSettle();
@@ -273,7 +280,7 @@ void main() {
     await tester.tap(find.byTooltip('Impostazioni'));
     await tester.pumpAndSettle();
     expect(find.text('Preferenze di Principale'), findsOneWidget);
-    await tester.tap(find.text('Chiudi'));
+    await tester.tap(find.byTooltip('Chiudi'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

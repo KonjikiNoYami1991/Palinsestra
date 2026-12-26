@@ -87,7 +87,7 @@ Future<void> showUpdateDialog(BuildContext context, AppUpdater? updater) =>
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Palinsestra'),
+        title: const Text('Aggiornamenti'),
         scrollable: true,
         content: SizedBox(width: 480, child: UpdateSection(updater: updater)),
         actions: [
@@ -115,19 +115,11 @@ class UpdateSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final heading = Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Text(
-        'Aggiornamenti',
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
-    );
     final u = updater;
     if (u == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          heading,
           const Text(
             'Questa copia non sa da dove viene, quindi non si aggiorna da '
             'sola. Installala una volta con il comando della guida: dopo ci '
@@ -154,7 +146,6 @@ class UpdateSection extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            heading,
             if (u.origin.date case final d?) Text('Versione del ${_date(d)}'),
             SwitchListTile(
               key: const Key('settings-check-updates'),

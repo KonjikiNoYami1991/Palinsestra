@@ -50,29 +50,6 @@ IconData vpnIcon(VpnState state) => switch (state) {
 
 bool _isBad(VpnState s) => s == VpnState.down || s == VpnState.failed;
 
-/// La VPN in una finestra sua, dal pulsante con lo scudo.
-Future<void> showVpnDialog(
-  BuildContext context,
-  VpnController vpn,
-  LibraryController library,
-) => showDialog<void>(
-  context: context,
-  builder: (context) => AlertDialog(
-    title: const Text('VPN'),
-    scrollable: true,
-    content: SizedBox(
-      width: 520,
-      child: VpnSection(vpn: vpn, library: library),
-    ),
-    actions: [
-      FilledButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Chiudi'),
-      ),
-    ],
-  ),
-);
-
 /// Da dove passa un canale, un gruppo o una playlist: [route] sono i suoi
 /// bersagli (`ChannelVariant.route`), il primo è quello a cui si dà la regola.
 Future<void> showVpnChoice(

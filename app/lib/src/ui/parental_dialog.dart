@@ -156,42 +156,54 @@ class _UnlockDialogState extends State<_UnlockDialog> {
   );
 }
 
-/// Gestione del controllo parentale. Se è attivo e bloccato chiede prima
-/// il PIN.
-Future<void> showParentalDialog(
-  BuildContext context,
-  ParentalControl parental,
-  LibraryController library,
-) async {
-  if (parental.active &&
-      !await askUnlock(
-        context,
-        parental,
-        reason: 'Serve il PIN per cambiare il controllo parentale.',
-      )) {
-    return;
-  }
-  if (!context.mounted) return;
-  await showDialog<void>(
-    context: context,
-    builder: (_) => ListenableBuilder(
-      listenable: Listenable.merge([parental, library]),
-      builder: (context, _) => _ParentalDialog(parental, library),
-    ),
-  );
-}
-
-class _ParentalDialog extends StatefulWidget {
-  const _ParentalDialog(this.parental, this.library);
+/// Gestione del controllo parentale, dentro le Impostazioni. Se è attivo e
+/// bloccato chiede prima il PIN.
+class ParentalSection extends StatelessWidget {
+  const ParentalSection({
+    super.key,
+    required this.parental,
+    required this.library,
+  });
 
   final ParentalControl parental;
   final LibraryController library;
 
   @override
-  State<_ParentalDialog> createState() => _ParentalDialogState();
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([parental, library]),
+    builder: (context, _) => parental.active
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Attivo: i canali bloccati chiedono il PIN.'),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('parental-open'),
+                onPressed: () => askUnlock(
+                  context,
+                  parental,
+                  reason: 'Serve il PIN per cambiare il controllo parentale.',
+                ),
+                icon: const Icon(Icons.lock_open),
+                label: const Text('Sblocca con il PIN…'),
+              ),
+            ],
+          )
+        : _ParentalForm(parental, library),
+  );
 }
 
-class _ParentalDialogState extends State<_ParentalDialog> {
+class _ParentalForm extends StatefulWidget {
+  const _ParentalForm(this.parental, this.library);
+
+  final ParentalControl parental;
+  final LibraryController library;
+
+  @override
+  State<_ParentalForm> createState() => _ParentalFormState();
+}
+
+class _ParentalFormState extends State<_ParentalForm> {
   final _newPin = TextEditingController();
   final _confirm = TextEditingController();
   final _current = TextEditingController();
@@ -271,150 +283,132 @@ class _ParentalDialogState extends State<_ParentalDialog> {
         : until.year == 9999
         ? "Sbloccato fino alla chiusura dell'app."
         : 'Sbloccato fino alle ${_hm(until)}.';
-    return AlertDialog(
-      title: const Text('Controllo parentale'),
-      scrollable: true,
-      content: SizedBox(
-        width: 520,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(status, key: const Key('parental-status')),
+        if (p.enabled && p.unlocked)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: p.lockNow,
+              icon: const Icon(Icons.lock_outline),
+              label: const Text('Blocca adesso'),
+            ),
+          ),
+        heading(p.enabled ? 'Cambia o togli il PIN' : 'Imposta un PIN'),
+        if (p.enabled) _PinField(controller: _current, label: 'PIN attuale'),
+        _PinField(
+          controller: _newPin,
+          fieldKey: const Key('parental-new-pin'),
+          label: p.enabled ? 'Nuovo PIN' : 'PIN',
+        ),
+        _PinField(
+          controller: _confirm,
+          fieldKey: const Key('parental-confirm-pin'),
+          label: 'Ripeti il PIN',
+          error: _pinError,
+        ),
+        if (_pinNote case final note?)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(note, key: const Key('parental-note')),
+          ),
+        Wrap(
+          alignment: WrapAlignment.end,
           children: [
-            Text(status, key: const Key('parental-status')),
-            if (p.enabled && p.unlocked)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () {
-                    p.lockNow();
-                    Navigator.pop(context);
-                  },
-                  icon: const Icon(Icons.lock_outline),
-                  label: const Text('Blocca adesso'),
-                ),
-              ),
-            heading(p.enabled ? 'Cambia o togli il PIN' : 'Imposta un PIN'),
             if (p.enabled)
-              _PinField(controller: _current, label: 'PIN attuale'),
-            _PinField(
-              controller: _newPin,
-              fieldKey: const Key('parental-new-pin'),
-              label: p.enabled ? 'Nuovo PIN' : 'PIN',
-            ),
-            _PinField(
-              controller: _confirm,
-              fieldKey: const Key('parental-confirm-pin'),
-              label: 'Ripeti il PIN',
-              error: _pinError,
-            ),
-            if (_pinNote case final note?)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(note, key: const Key('parental-note')),
+              TextButton(
+                onPressed: _removePin,
+                child: const Text('Togli il PIN'),
               ),
-            Wrap(
-              alignment: WrapAlignment.end,
-              children: [
-                if (p.enabled)
-                  TextButton(
-                    onPressed: _removePin,
-                    child: const Text('Togli il PIN'),
-                  ),
-                FilledButton.tonal(
-                  key: const Key('parental-save-pin'),
-                  onPressed: _savePin,
-                  child: Text(p.enabled ? 'Cambia PIN' : 'Imposta PIN'),
-                ),
-              ],
+            FilledButton.tonal(
+              key: const Key('parental-save-pin'),
+              onPressed: _savePin,
+              child: Text(p.enabled ? 'Cambia PIN' : 'Imposta PIN'),
             ),
-            const Text(
-              'Il PIN non si recupera: se lo dimentichi, cancella il file '
-              '"parental.json" nella cartella dei dati (i blocchi si perdono).',
-            ),
-            if (p.enabled) ...[
-              heading('Gruppi per adulti'),
-              SwitchListTile(
-                key: const Key('parental-hide-adult'),
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Nascondi i gruppi per adulti'),
-                subtitle: Text(
-                  'Riconosciuti da parole come '
-                  '${ParentalControl.adultKeywords.take(5).join(', ')}… '
-                  'Spento: restano visibili ma chiedono il PIN.',
-                ),
-                value: p.hideAdult,
-                onChanged: (v) => p.hideAdult = v,
-              ),
-              TextField(
-                key: const Key('parental-keywords'),
-                controller: _keywords,
-                decoration: InputDecoration(
-                  labelText: 'Altre parole (separate da virgole)',
-                  helperText: 'Parole intere, maiuscole indifferenti',
-                  suffixIcon: IconButton(
-                    key: const Key('parental-keywords-save'),
-                    tooltip: 'Applica le parole',
-                    onPressed: _saveKeywords,
-                    icon: const Icon(Icons.check),
-                  ),
-                ),
-                onSubmitted: (_) => _saveKeywords(),
-              ),
-              if (widget.library.sources.length > 1) ...[
-                heading('Playlist bloccate'),
-                for (final s in widget.library.sources)
-                  CheckboxListTile(
-                    key: Key('parental-source-${s.id}'),
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: Text(s.name),
-                    value: p.isSourceLocked(s.id),
-                    onChanged: (v) => p.setSourceLocked(s.id, v ?? false),
-                  ),
-              ],
-              if (lib != null) ...[
-                heading('Gruppi bloccati'),
-                for (final g in _allGroups(lib.root))
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.only(
-                      left: 16.0 * (g.path.length - 1),
-                    ),
-                    dense: true,
-                    title: Text(g.name),
-                    subtitle: p.isAdultGroup(g)
-                        ? const Text('Per adulti: già bloccato')
-                        : null,
-                    value: p.isGroupLocked(g),
-                    onChanged: (v) => p.setGroupLocked(g, v ?? false),
-                  ),
-                heading('Canali bloccati'),
-                TextField(
-                  key: const Key('parental-search'),
-                  controller: _search,
-                  decoration: const InputDecoration(
-                    labelText: 'Cerca un canale da bloccare',
-                    prefixIcon: Icon(Icons.search),
-                  ),
-                  onChanged: (_) => setState(() {}),
-                ),
-                for (final c in _channels(lib))
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: Text(c.name),
-                    value: p.isChannelLocked(c),
-                    onChanged: (v) => p.setChannelLocked(c, v ?? false),
-                  ),
-              ],
-            ],
           ],
         ),
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Chiudi'),
+        const Text(
+          'Il PIN non si recupera: se lo dimentichi, cancella il file '
+          '"parental.json" nella cartella dei dati (i blocchi si perdono).',
         ),
+        if (p.enabled) ...[
+          heading('Gruppi per adulti'),
+          SwitchListTile(
+            key: const Key('parental-hide-adult'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Nascondi i gruppi per adulti'),
+            subtitle: Text(
+              'Riconosciuti da parole come '
+              '${ParentalControl.adultKeywords.take(5).join(', ')}… '
+              'Spento: restano visibili ma chiedono il PIN.',
+            ),
+            value: p.hideAdult,
+            onChanged: (v) => p.hideAdult = v,
+          ),
+          TextField(
+            key: const Key('parental-keywords'),
+            controller: _keywords,
+            decoration: InputDecoration(
+              labelText: 'Altre parole (separate da virgole)',
+              helperText: 'Parole intere, maiuscole indifferenti',
+              suffixIcon: IconButton(
+                key: const Key('parental-keywords-save'),
+                tooltip: 'Applica le parole',
+                onPressed: _saveKeywords,
+                icon: const Icon(Icons.check),
+              ),
+            ),
+            onSubmitted: (_) => _saveKeywords(),
+          ),
+          if (widget.library.sources.length > 1) ...[
+            heading('Playlist bloccate'),
+            for (final s in widget.library.sources)
+              CheckboxListTile(
+                key: Key('parental-source-${s.id}'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(s.name),
+                value: p.isSourceLocked(s.id),
+                onChanged: (v) => p.setSourceLocked(s.id, v ?? false),
+              ),
+          ],
+          if (lib != null) ...[
+            heading('Gruppi bloccati'),
+            for (final g in _allGroups(lib.root))
+              CheckboxListTile(
+                contentPadding: EdgeInsets.only(
+                  left: 16.0 * (g.path.length - 1),
+                ),
+                dense: true,
+                title: Text(g.name),
+                subtitle: p.isAdultGroup(g)
+                    ? const Text('Per adulti: già bloccato')
+                    : null,
+                value: p.isGroupLocked(g),
+                onChanged: (v) => p.setGroupLocked(g, v ?? false),
+              ),
+            heading('Canali bloccati'),
+            TextField(
+              key: const Key('parental-search'),
+              controller: _search,
+              decoration: const InputDecoration(
+                labelText: 'Cerca un canale da bloccare',
+                prefixIcon: Icon(Icons.search),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            for (final c in _channels(lib))
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(c.name),
+                value: p.isChannelLocked(c),
+                onChanged: (v) => p.setChannelLocked(c, v ?? false),
+              ),
+          ],
+        ],
       ],
     );
   }

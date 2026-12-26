@@ -199,7 +199,14 @@ void main() {
 
       await tester.tap(find.byTooltip('Impostazioni'));
       await _wait(tester, 4);
-      for (final key in ['settings-min-free', 'settings-worldlive']) {
+      for (final (section, key) in [
+        ('recordings', 'settings-min-free'),
+        ('backup', 'settings-worldlive'),
+      ]) {
+        final tile = find.byKey(Key('settings-section-$section'));
+        await tester.ensureVisible(tile);
+        await tester.tap(tile);
+        await _wait(tester, 3);
         await tester.ensureVisible(find.byKey(Key(key)));
         await _wait(tester, 3);
         await check('impostazioni ($key)');

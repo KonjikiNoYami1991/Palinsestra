@@ -34,10 +34,8 @@ import 'about.dart';
 import 'app_menu.dart';
 import 'duplicates_page.dart';
 import 'guides_dialog.dart';
-import 'key_bindings_dialog.dart';
 import 'rule_dialog.dart';
 import 'title_bar.dart';
-import 'tools_section.dart';
 import 'guide_page.dart';
 import '../keep_awake.dart';
 import '../updater.dart' show UpdateStage;
@@ -49,7 +47,8 @@ import 'player_pane.dart';
 import 'playlist_manager.dart';
 import 'parental_dialog.dart';
 import 'profile_menu.dart';
-import 'settings_dialog.dart';
+import 'settings_entries.dart';
+import 'settings_page.dart';
 import 'media_page.dart';
 import 'multiview_page.dart';
 import 'record_now.dart';
@@ -784,7 +783,7 @@ class _HomePageState extends State<HomePage> {
       if (windowMenuBar)
         for (final MapEntry(:key, :value) in _menuKeys.entries)
           SingleActivator(key, control: true): value,
-      // Personalizzabili (Impostazioni › Scorciatoie); le lettere non
+      // Personalizzabili (Impostazioni › Tastiera e telecomando); le lettere non
       // scattano mentre si scrive.
       for (final a in AppAction.values)
         for (final k in widget.settings.keysOf(a))
@@ -855,8 +854,18 @@ class _HomePageState extends State<HomePage> {
                   media: widget.media,
                 );
                 final Widget body;
+                final aside = _settingsOpen
+                    ? settingsPanelWidth(
+                        MediaQuery.sizeOf(context).width,
+                        player,
+                      )
+                    : null;
                 if (_fullscreen || _mini) {
-                  body = pane;
+                  // Sempre dentro un Padding: il video non si ricrea.
+                  body = Padding(
+                    padding: EdgeInsets.only(left: aside ?? 0),
+                    child: pane,
+                  );
                 } else if (lib.isEmpty) {
                   return Column(
                     children: [
@@ -866,12 +875,13 @@ class _HomePageState extends State<HomePage> {
                         child: _EmptyState(
                           library: lib,
                           vpn: widget.tools?.vpn,
+                          onVpn: _openVpn,
                         ),
                       ),
                     ],
                   );
                 } else {
-                  body = _mainLayout(pane);
+                  body = _mainLayout(pane, aside);
                 }
                 // Sempre lo stesso Stack: il video non si ricrea mentre si
                 // digita un numero.
@@ -957,32 +967,39 @@ class _HomePageState extends State<HomePage> {
     () => showPlaylistManager(context, lib),
   );
 
-  Future<void> _openSettings() => _guarded(
+  /// Le impostazioni sono aperte: il video si fa da parte.
+  bool _settingsOpen = false;
+
+  Future<void> _openSettings([SettingsSection? section]) => _guarded(
     context,
     parental,
-    _settingsLocked,
-    () => showSettingsDialog(
-      context,
-      widget.settings,
-      parental: parental,
-      library: lib,
-      reminders: widget.reminders,
-      recorder: recorder,
-      tools: widget.tools,
-      sync: widget.sync,
-    ),
+    section == SettingsSection.vpn ? _vpnLocked : _settingsLocked,
+    () async {
+      // Nella finestrella del mini lettore non ci starebbero.
+      if (_mini) _leaveVideoOnly();
+      setState(() => _settingsOpen = true);
+      try {
+        await showSettings(
+          context,
+          SettingsScope(
+            widget.settings,
+            parental: parental,
+            library: lib,
+            reminders: widget.reminders,
+            recorder: recorder,
+            tools: widget.tools,
+            sync: widget.sync,
+          ),
+          playback: player,
+          section: section,
+        );
+      } finally {
+        if (mounted) setState(() => _settingsOpen = false);
+      }
+    },
   );
 
-  Future<void> _openVpn() async {
-    if (widget.tools?.vpn case final vpn?) {
-      await _guarded(
-        context,
-        parental,
-        _vpnLocked,
-        () => showVpnDialog(context, vpn, lib),
-      );
-    }
-  }
+  Future<void> _openVpn() => _openSettings(SettingsSection.vpn);
 
   void _refreshPlaylists() {
     if (!lib.loading) unawaited(lib.refreshNow());
@@ -1153,14 +1170,7 @@ class _HomePageState extends State<HomePage> {
         line,
         MenuCommand(
           'Backup, ripristino e WorldLiveTV…',
-          tools == null
-              ? null
-              : () => _guarded(
-                  context,
-                  parental,
-                  _settingsLocked,
-                  () => showToolsDialog(context, tools),
-                ),
+          tools == null ? null : () => _openSettings(SettingsSection.backup),
         ),
         if (!systemMenuBar) ...[
           line,
@@ -1505,7 +1515,7 @@ class _HomePageState extends State<HomePage> {
         MenuCommand('VPN…', tools?.vpn == null ? null : _openVpn),
         MenuCommand(
           'Controllo parentale…',
-          () => showParentalDialog(context, parental, lib),
+          () => _openSettings(SettingsSection.people),
         ),
         MenuCommand(
           'Blocca subito con il PIN',
@@ -1522,7 +1532,7 @@ class _HomePageState extends State<HomePage> {
         ]),
         MenuCommand(
           'Personalizza le scorciatoie…',
-          () => showKeyBindingsDialog(context, settings),
+          () => _openSettings(SettingsSection.keys),
         ),
       ]),
       if (systemMenuBar) macWindowMenu,
@@ -1572,7 +1582,8 @@ class _HomePageState extends State<HomePage> {
   void _toggleChannels() =>
       widget.settings.showChannels = !widget.settings.showChannels;
 
-  Widget _mainLayout(Widget pane) {
+  /// [aside]: spazio occupato dalle impostazioni al posto delle colonne.
+  Widget _mainLayout(Widget pane, double? aside) {
     final width = MediaQuery.sizeOf(context).width;
     // Telefono: video sopra (16:9) e canali sotto. Finestra media: canali e
     // video affiancati, i gruppi nel cassetto. Larga: tre colonne. Le colonne
@@ -1611,7 +1622,9 @@ class _HomePageState extends State<HomePage> {
     }
     return Row(
       children: [
-        if (groups) ...[
+        if (aside != null)
+          SizedBox(width: aside)
+        else if (groups) ...[
           SizedBox(
             width: 230,
             child: _GroupPanel(
@@ -1625,7 +1638,9 @@ class _HomePageState extends State<HomePage> {
           ),
           const VerticalDivider(width: 1),
         ],
-        if (settings.showChannels)
+        if (aside != null)
+          const SizedBox.shrink()
+        else if (settings.showChannels)
           SizedBox(width: 340, child: channels)
         else
           SizedBox(
@@ -1900,12 +1915,13 @@ class UnlessTyping extends ShortcutActivator {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.library, this.vpn});
+  const _EmptyState({required this.library, this.vpn, this.onVpn});
 
   final LibraryController library;
 
   /// Da qui si può accendere prima ancora di scaricare la prima playlist.
   final VpnController? vpn;
+  final VoidCallback? onVpn;
 
   @override
   Widget build(BuildContext context) {
@@ -1934,7 +1950,7 @@ class _EmptyState extends StatelessWidget {
               listenable: v,
               builder: (context, _) => TextButton.icon(
                 key: const Key('empty-vpn'),
-                onPressed: () => showVpnDialog(context, v, library),
+                onPressed: onVpn,
                 icon: Icon(vpnIcon(v.state)),
                 label: Text(
                   v.profiles.isEmpty
