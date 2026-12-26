@@ -265,6 +265,7 @@ void main() {
     window.mayStayOnTop = false;
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text(onTopHelp), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     expect(window.onTop, [true, false, true, true]);

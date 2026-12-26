@@ -4,7 +4,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
-
 import 'package:flutter/gestures.dart'
     show GestureBinding, PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart';
