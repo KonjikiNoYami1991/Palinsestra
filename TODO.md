@@ -703,8 +703,8 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [x] Inibizione dello standby e dello screensaver durante la visione (anche in multiview; non con il lettore
       fermo o in errore): `KeepAwake` + canale `palinsestra/window` (GTK `gtk_application_inhibit`, Windows
       `SetThreadExecutionState`, macOS `IOPMAssertion`). Da provare a mano sui tre sistemi
-- [ ] Linux senza un servizio portachiavi nella sessione D-Bus: l'app si chiude all'avvio (`LibsecretError` da
-      flutter_secure_storage), invece di avvisare e proseguire. Visto il 24/12 in una sessione ridotta di prova
+- [x] Linux senza un servizio portachiavi: l'app parte e avvisa che le credenziali valgono solo per la sessione. La
+      chiusura veniva dal motore di Flutter, che rompeva le eccezioni C++ dei plugin (`runner/CMakeLists.txt`)
 - [x] Percorsi dati corretti per ogni OS (AppData, Application Support, XDG)
 - [ ] Build e test automatici per i tre sistemi nella CI
 

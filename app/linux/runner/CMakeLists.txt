@@ -20,6 +20,12 @@ apply_standard_settings(${BINARY_NAME})
 # Add preprocessor definitions for the application ID.
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
+# Per prima libgcc_s, anche se il programma non la usa direttamente: il motore di Flutter esporta
+# una sua _Unwind_RaiseException che, trovata prima, rompe tutte le eccezioni C++ dei plugin
+# (senza un portachiavi l'app si chiudeva all'avvio, benché il plugin gestisca l'errore).
+target_link_libraries(${BINARY_NAME} PRIVATE
+  "-Wl,--push-state,--no-as-needed" gcc_s "-Wl,--pop-state")
+
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
