@@ -31,15 +31,19 @@ conferma con `--accept`. Su GitHub c'è il controllo `lcn`, solo ad avvio manual
 | `ie.json` | Saorview, una sola numerazione | RTÉ, «DTT Channel Line-Up Policy» v15 (sito protetto da un controllo anti-robot) | a mano |
 | `au.json` | Freeview: 49 zone, nazionali solo i numeri uguali dappertutto | [Freeview Australia](https://www.freeview.com.au/) | automatica |
 | `nz.json` | Freeview, antenna UHF | [Freeview New Zealand](https://freeviewnz.tv/channels/) | automatica |
+| `hu.json` | mindigTV, canali in chiaro | [mindigTV](https://mindigtv.hu/csatornakiosztas.html) | automatica |
+| `se.json` | solo i canali di SVT, numeri dal 12/1/2027 | [Teracom](https://teracom.se/om-teracom/aktuellt-fran-teracom/aktuellt-fran-teracom/2026-12-09-forandringar-i-kanalplatser-for-svt-fran-12-januari-2027) | a mano |
 | `hk.json` | digitale terrestre | [OFCA, dati aperti](https://data.gov.hk/en-data/dataset/hk-ofca-ofca-ofca-dataset-20) | automatica |
 | `us.json` | canali virtuali delle stazioni con licenza, stato per stato; nessun numero nazionale | [FCC](https://transition.fcc.gov/fcc-bin/tvq?list=4&status=LIC) | automatica |
 
-Cercati e senza numerazione da usare (in `index.json`, `unnumbered`, con il motivo): Svizzera, Spagna, Germania, Grecia,
-Portogallo, Finlandia, Svezia, Polonia, Ungheria, Canada, Messico, Brasile, Argentina, Giappone, Malesia.
+Cercati e senza numerazione da usare (in `index.json`, `unnumbered`, con motivo e fonte): Svizzera, Spagna, Germania, Grecia,
+Polonia, Romania, Lettonia, Sudafrica, Canada, Brasile, Giappone, Portogallo, Finlandia, Russia, Ucraina, Repubblica Ceca,
+Messico, Argentina, Malesia. Le note distinguono «non esiste» da «non trovato».
 
 **Condizioni delle fonti** (`sources.json`, campo `republish`): qui si riportano solo numeri e nomi, non i documenti. Però
 i siti di Arcom, Freeview (Regno Unito), Freeview New Zealand e Freeview Australia chiedono un consenso per ripubblicare
-i loro contenuti: sono segnati `ask`. MIMIT, RTÉ, FCC e OFCA (dati aperti) sono segnati `facts`. Da decidere prima che il repository sia pubblico.
+i loro contenuti: sono segnati `ask`, come mindigTV e Teracom, di cui le condizioni non sono state lette. MIMIT, RTÉ, FCC e OFCA (dati
+aperti) sono segnati `facts`. Da decidere prima che il repository sia pubblico.
 
 ## Formato
 

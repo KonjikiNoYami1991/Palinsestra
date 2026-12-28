@@ -165,7 +165,11 @@ void main() {
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await calm();
     // Un paese senza numerazione dice solo perché.
-    await tester.ensureVisible(find.text('Svizzera (senza numerazione)').last);
+    await tester.scrollUntilVisible(
+      find.text('Svizzera (senza numerazione)'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await calm();
     await tester.tap(find.text('Svizzera (senza numerazione)').last);
     await calm();
@@ -173,9 +177,10 @@ void main() {
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await calm();
     // Il menù si apre sulla voce scelta: l'Italia è più su.
-    await tester.drag(
-      find.text('Svizzera (senza numerazione)').last,
-      const Offset(0, 900),
+    await tester.scrollUntilVisible(
+      find.text('Numeri LCN: Italia'),
+      -200,
+      scrollable: find.byType(Scrollable).last,
     );
     await calm();
     // Prima il paese, poi «Nazionale» o una regione.

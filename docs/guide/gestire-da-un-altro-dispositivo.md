@@ -76,14 +76,21 @@ uguale dappertutto (computer, telefono, Android TV, TV LG, pagina web, server), 
 | Irlanda | sì | non esistono: i numeri sono gli stessi in tutto il paese | RTÉ, che gestisce Saorview |
 | Australia | pochi canali: quasi tutti i numeri cambiano | 49 zone | Freeview Australia |
 | Nuova Zelanda | sì | non esistono | Freeview New Zealand |
+| Ungheria | sì | non esistono | mindigTV (Antenna Hungária) |
+| Svezia | solo i canali di SVT | non esistono | Teracom |
 | Hong Kong | sì | non esistono | OFCA, dati aperti |
-| Stati Uniti | non esiste | 54 stati e territori: i canali virtuali delle stazioni, coi loro nominativi (WABC-TV) | FCC, dati pubblici |
+| Stati Uniti | non esiste | 54 stati e territori: i canali virtuali delle stazioni, coi loro nominativi (WABC-TV). Per stato e non per città: i dati pubblici dicono il comune della licenza, non la zona servita | FCC, dati pubblici |
 
 Dove le regioni non esistono, l'app lo dice invece di mostrare una scelta vuota. Lo stesso per i paesi cercati e senza una
-numerazione da usare, ognuno col suo motivo: Svizzera (digitale terrestre spento nel 2019), Spagna, Germania e Grecia
-(nessuna numerazione ufficiale), Canada, Brasile e Giappone (numeri diversi da città a città, senza un elenco ufficiale
-unico), Portogallo, Finlandia, Svezia, Polonia, Ungheria, Messico, Argentina e Malesia (elenco ufficiale non trovato). Gli
-altri paesi non sono ancora stati cercati.
+numerazione da usare, ognuno col suo motivo:
+
+- **non esiste, o il gestore pubblica i canali senza numeri**: Svizzera (digitale terrestre spento nel 2019), Grecia,
+  Polonia, Romania, Lettonia, Sudafrica; Spagna e Germania (nessun elenco trovato);
+- **numeri diversi da città a città, senza un elenco ufficiale unico**: Canada, Brasile, Giappone;
+- **esiste ma l'elenco ufficiale non si è trovato o non si riesce a leggere**: Portogallo, Finlandia, Russia, Ucraina,
+  Repubblica Ceca, Messico, Argentina, Malesia.
+
+Gli altri paesi non sono ancora stati cercati.
 
 Alcune regioni italiane sono unite come negli elenchi del ministero (per esempio Puglia e Basilicata). In più aree lo stesso
 numero cambia da una provincia all'altra: in quel caso i canali con lo stesso numero stanno vicini.

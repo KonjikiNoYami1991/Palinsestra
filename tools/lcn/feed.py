@@ -297,6 +297,9 @@ US_STATES = {
 
 def build_us(get):
     """FCC: il canale virtuale di ogni stazione con licenza (piena potenza e classe A), stato per stato."""
+    # Per stato e non per città: la FCC dà il comune della licenza, che non è il mercato (le stazioni di New York
+    # hanno licenze a Newark, Secaucus, Paterson…), e i mercati veri sono dati privati. Nello stesso stato due città
+    # possono usare lo stesso numero: allora il numero porta tutti i nominativi.
     regions = {}
     for line in get(US_URL).decode('utf-8', 'replace').splitlines():
         row = [x.strip() for x in line.split('|')]
@@ -332,6 +335,28 @@ def build_hk(get):
         'country': 'HK', 'name': 'Hong Kong', 'platform': 'Digitale terrestre',
         'prefixes': ['hk', 'hkg', 'hong kong'], 'sources': [HK_URL],
         'regional': 'Hong Kong ha una sola numerazione.',
+        'channels': national, 'regions': {}, 'least': 8,
+    }
+
+
+# ------------------------------------------------------------ Ungheria
+HU_URL = 'https://mindigtv.hu/csatornakiosztas.html'
+
+
+def build_hu(get):
+    """mindigTV: la tabella dei canali in chiaro, televisione e radio, con la loro posizione."""
+    national = {}
+    # La pagina non chiude le celle: si leggono una dopo l'altra, posizione e poi nome.
+    cells = [html.unescape(re.sub(r'<[^>]+>', '', c.split('>', 1)[-1])).strip()
+             for c in re.split(r'(?i)<td\b', get(HU_URL).decode('utf-8', 'replace'))[1:]]
+    for number, name in zip(cells, cells[1:]):
+        if number.isdigit() and name and not name.isdigit():
+            for part in name.split('/'):
+                add(national, int(number), part)
+    return {
+        'country': 'HU', 'name': 'Ungheria', 'platform': 'mindigTV, digitale terrestre: canali in chiaro',
+        'prefixes': ['hu', 'hun', 'hungary', 'magyar'], 'sources': [HU_URL],
+        'regional': 'mindigTV ha una sola numerazione per tutta l\'Ungheria.',
         'channels': national, 'regions': {}, 'least': 8,
     }
 
@@ -394,7 +419,7 @@ def build_au(get):
     }
 
 
-BUILDERS = {'it': build_it, 'us': build_us, 'fr': build_fr, 'gb': build_gb, 'at': build_at, 'nz': build_nz, 'au': build_au, 'hk': build_hk}
+BUILDERS = {'it': build_it, 'us': build_us, 'fr': build_fr, 'gb': build_gb, 'at': build_at, 'nz': build_nz, 'au': build_au, 'hk': build_hk, 'hu': build_hu}
 
 
 # ---------------------------------------------------------------- scrittura
