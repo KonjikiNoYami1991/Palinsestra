@@ -13,6 +13,8 @@
   const video = () => $('stage').querySelector('video');
   const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + ' canali');
   const rate = (bps) => (bps >= 1e6 ? (bps / 1e6).toFixed(1).replace('.', ',') + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
+  // «und», «root» e simili vogliono dire che il flusso non la dice.
+  const known = (code) => /^[a-z]{2,3}(-|$)/i.test(code || '') && !/^(und|mis|mul|zxx|q[a-t][a-z])(-|$)/i.test(code);
   const language = (code) => { try { return new Intl.DisplayNames(['it'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
 
   /// I primi byte di [url]; poi si chiude, senza scaricare il resto.
@@ -103,8 +105,8 @@
     const w = v && v.videoWidth, h = v && v.videoHeight;
     let ahead = null;
     if (v) for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime;
-    const track = v && v.audioTracks && [...v.audioTracks].find((t) => t.enabled && t.language && t.language !== 'und');
-    const languages = track ? [track.language] : f.languages || [];
+    const track = v && v.audioTracks && [...v.audioTracks].find((t) => t.enabled && known(t.language));
+    const languages = track ? [track.language] : (f.languages || []).filter(known);
     const kinds = { hls: 'HLS', ts: 'MPEG-TS continuo', file: 'file' };
     const all = c.variants;
     return [

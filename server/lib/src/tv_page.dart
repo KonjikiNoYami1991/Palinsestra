@@ -1037,9 +1037,9 @@ function browseKey(key) {
 
 function watchKey(key) {
   const video = $('stage').querySelector('video');
-  if (action >= 0 && !$('bar').hidden && barKey(key)) return true;
-  // Indietro chiude prima le informazioni tecniche, e il video resta.
+  // Indietro chiude prima le informazioni tecniche, anche con la barra aperta.
   if (key === 'back' && info.isOpen()) { info.toggle(false); return true; }
+  if (action >= 0 && !$('bar').hidden && barKey(key)) return true;
   if (key === 'info' && !$('bar').hidden) { info.toggle(); return true; }
   if (playing && playing.item) {
     if (key === 'up') { showBar(); action = 0; showBar(); return true; }
@@ -1457,7 +1457,7 @@ function showLink(c, done) {
         + (open ? v.url : v.hidden)
         + (v.final ? '\n\nPorta a:\n' + (open ? v.final : v.finalHidden || v.final) : v.followed ? '\n\nNon rimanda ad altri indirizzi.' : '')
         + (provider ? '' : '\n\nÈ il link del server: quello del fornitore lo vede chi lo amministra.')
-        + (open ? secret ? '\n\nContiene la password o il token: non mostrarlo a chi non conosci.' : '' : '\n\nUtente, password e token sono coperti.');
+        + (open ? secret ? '\n\nContiene la password o il token: non mostrarlo a chi non conosci.' : '' : '\n\nI dati d\'accesso riconosciuti sono coperti.');
       const options = [];
       if (secret) options.push([all ? 'Copri di nuovo' : 'Mostra tutto, con il codice QR', () => { all = !all; draw(); }]);
       if (versions.length > 1) options.push(['Versione dopo', () => { i = (i + 1) % versions.length; draw(secret ? 1 : 0); }]);
@@ -2645,6 +2645,8 @@ const tvInfoJs = r'''
   const video = () => $('stage').querySelector('video');
   const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + ' canali');
   const rate = (bps) => (bps >= 1e6 ? (bps / 1e6).toFixed(1).replace('.', ',') + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
+  // «und», «root» e simili vogliono dire che il flusso non la dice.
+  const known = (code) => /^[a-z]{2,3}(-|$)/i.test(code || '') && !/^(und|mis|mul|zxx|q[a-t][a-z])(-|$)/i.test(code);
   const language = (code) => { try { return new Intl.DisplayNames(['it'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
 
   /// I primi byte di [url]; poi si chiude, senza scaricare il resto.
@@ -2735,8 +2737,8 @@ const tvInfoJs = r'''
     const w = v && v.videoWidth, h = v && v.videoHeight;
     let ahead = null;
     if (v) for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime;
-    const track = v && v.audioTracks && [...v.audioTracks].find((t) => t.enabled && t.language && t.language !== 'und');
-    const languages = track ? [track.language] : f.languages || [];
+    const track = v && v.audioTracks && [...v.audioTracks].find((t) => t.enabled && known(t.language));
+    const languages = track ? [track.language] : (f.languages || []).filter(known);
     const kinds = { hls: 'HLS', ts: 'MPEG-TS continuo', file: 'file' };
     const all = c.variants;
     return [

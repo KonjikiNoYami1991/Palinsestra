@@ -706,13 +706,9 @@ test('info tecniche: codec, HDR, audio e bitrate letti dal flusso', () => {
 });
 
 test('link da mostrare: utente, password e token coperti', () => {
-  const { coverLink } = require('../service/server');
-  for (const [url, shown] of [
-    ['http://h.it/rai1.m3u8', 'http://h.it/rai1.m3u8'],
-    ['http://h.it:8080/live/ugo/segreto/12.ts', 'http://h.it:8080/live/***/***/12.ts'],
-    ['http://h.it/ugo/segreto/12', 'http://h.it/***/***/12'],
-    ['https://ugo:segreto@h.it/a?Token=abc&q=1', 'https://***@h.it/a?Token=***&q=1'],
-  ]) assert.strictEqual(coverLink(url), shown);
+  const { coverLink } = require('../service/links');
+  // Gli stessi esempi dell'app e del server.
+  for (const [url, shown] of require('../../../packages/library_core/test/cover_links.json')) assert.strictEqual(coverLink(url), shown);
 });
 
 test('link di un canale: quello della lista, e quello a cui porta', async () => {

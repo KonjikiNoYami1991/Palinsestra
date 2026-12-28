@@ -180,7 +180,7 @@ class _ChannelLinkDialogState extends State<_ChannelLinkDialog> {
           ),
         ],
         if (!open)
-          const Text('Utente, password e token sono coperti.')
+          const Text('I dati d\'accesso riconosciuti sono coperti.')
         else if (secret)
           const Text(
             'Contiene la password o il token: non darlo a chi non conosci.',
