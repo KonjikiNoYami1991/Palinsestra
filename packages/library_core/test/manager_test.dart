@@ -152,51 +152,6 @@ void main() {
   });
 
   group('cronologia delle scelte', () {
-    test('ogni modifica salva lo stato precedente; ripristino annullabile', () {
-      final store = LibraryStore.inMemory();
-      var now = DateTime(2026, 12, 1);
-      store.clock = () => now;
-      store.setSourceFilter('a', SourceFilter(excludedGroups: const {'x'}));
-      now = DateTime(2026, 12, 2);
-      const rule = SourceRule(action: RuleAction.hideGroup, pattern: 'y');
-      store.setSourceRules('a', const [rule]);
-      store.setHidden({const VariantKey('a', 'T')}, true);
-
-      final h = store.choiceHistory('a');
-      expect(h.map((s) => s.label), [
-        'Voci nascoste',
-        'Regole automatiche',
-        'Scelta di gruppi e canali',
-      ]);
-      expect(h[1].choices.filter.excludedGroups, {'x'});
-      expect(h[1].choices.rules, isEmpty);
-      expect(h.last.choices.isEmpty, isTrue);
-
-      // "Com'era ieri": torna a prima delle regole.
-      store.setChoices('a', h[1].choices);
-      expect(store.sourceRules('a'), isEmpty);
-      expect(store.sourceFilter('a').excludedVariants, isEmpty);
-      // ... e il ripristino stesso si può annullare.
-      final undo = store.choiceHistory('a').first;
-      expect(undo.label, 'Ripristino');
-      expect(undo.choices.rules, [rule]);
-      expect(undo.choices.filter.excludedVariants, {
-        const VariantKey('a', 'T'),
-      });
-      expect(store.loadRules().sourceRules, isEmpty);
-      store.setChoices('a', undo.choices);
-      expect(store.loadRules().sourceRules['a'], [rule]);
-      store.close();
-    });
-
-    test('stato uguale all\'ultimo salvato: niente doppione', () {
-      final store = LibraryStore.inMemory();
-      store.setSourceRules('a', const []);
-      store.setSourceRules('a', const []);
-      expect(store.choiceHistory('a'), hasLength(1));
-      store.close();
-    });
-
     test('esportazione e importazione su un\'altra sorgente', () {
       final choices = SourceChoices(
         filter: SourceFilter(
@@ -222,7 +177,7 @@ void main() {
     });
   });
 
-  test('abbinamenti alla guida: solo EPG, mai failover; in cronologia', () {
+  test('abbinamenti alla guida: solo EPG, mai failover', () {
     final store = LibraryStore.inMemory();
     const k = VariantKey('a', 'Canale X');
     store.setEpgLinks({k: 'Rai1.it'});
@@ -240,12 +195,10 @@ void main() {
     expect(x.variants.single.tvgId, isNull);
     expect(lib.allChannels, hasLength(2), reason: 'niente unione per la guida');
 
-    final h = store.choiceHistory('a');
-    expect(h.first.label, 'Abbinamenti alla guida');
     final exported = SourceChoices.decode('b', store.choices('a').encode());
     expect(exported.epgLinks, {const VariantKey('b', 'Canale X'): 'Rai1.it'});
 
-    store.setChoices('a', h.first.choices);
+    store.setChoices('a', const SourceChoices());
     expect(store.epgLinks(), isEmpty);
     store.setEpgLinks({k: 'x'});
     store.setEpgLinks({k: null});

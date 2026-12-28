@@ -153,7 +153,14 @@ Future<void> main(List<String> args) async {
     File('${root}remote.json'),
     library: library,
     vpn: vpn,
+    user: () => settings.user.id,
   );
+  // Chi fa le modifiche, per la cronologia delle versioni.
+  void author() => backend.author = settings.users.length > 1
+      ? '${settings.user.name}, ${RemoteLists.deviceName}'
+      : RemoteLists.deviceName;
+  author();
+  settings.addListener(author);
   final devices = await DeviceManager.load(
     File('${root}devices.json'),
     vault: backend.credentials,

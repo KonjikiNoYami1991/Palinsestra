@@ -70,6 +70,7 @@ import 'tv_browser.dart';
 import 'tv_menu.dart';
 import 'tv_scope.dart';
 import 'user_menu.dart';
+import 'version_history_page.dart';
 import 'vpn_section.dart';
 
 /// Pagina principale (desktop): gruppi · canali · player.
@@ -1761,6 +1762,16 @@ class _HomePageState extends State<HomePage> {
           MenuCommand(
             'Togli i numeri dati da me',
             lib.numbers.isEmpty ? null : () => clearNumbers(context, lib),
+          ),
+          line,
+          MenuCommand(
+            'Cronologia dell\'ordine…',
+            () => _guarded(
+              context,
+              parental,
+              _playlistsLocked,
+              () => showVersionHistory(context, lib, HistoryScope.order),
+            ),
           ),
         ]),
         MenuGroup('Filtra', [

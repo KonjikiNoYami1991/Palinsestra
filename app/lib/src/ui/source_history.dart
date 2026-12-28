@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 import 'playlist_manager.dart' show formatWhen;
+import 'version_history_page.dart';
 
 // ------------------------------------------------------ regole automatiche
 
@@ -471,8 +472,8 @@ class _RuleDialogState extends State<RuleDialog> {
 
 // --------------------------------------------------------------- cronologia
 
-/// Scheda "Cronologia": cosa è cambiato a ogni aggiornamento della playlist
-/// e versioni precedenti delle scelte, da ripristinare.
+/// Scheda "Cronologia": versioni della playlist da ripristinare e cosa è
+/// cambiato a ogni aggiornamento.
 class SourceHistory extends StatefulWidget {
   const SourceHistory({
     super.key,
@@ -489,7 +490,6 @@ class SourceHistory extends StatefulWidget {
 
 class _SourceHistoryState extends State<SourceHistory> {
   late Future<List<ChangeRecord>> _changes;
-  late Future<List<ChoiceSnapshot>> _choices;
 
   @override
   void initState() {
@@ -497,40 +497,48 @@ class _SourceHistoryState extends State<SourceHistory> {
     _reload();
   }
 
-  void _reload() {
-    _changes = widget.library.changeHistory(widget.sourceId);
-    _choices = widget.library.choiceHistory(widget.sourceId);
-  }
+  void _open(HistoryScope scope, PlaylistSource source) =>
+      showVersionHistory(context, widget.library, scope, source);
 
-  Future<void> _restore(ChoiceSnapshot s) async {
-    await widget.library.restoreChoices(widget.sourceId, s.choices);
-    if (!mounted) return;
-    setState(_reload);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Scelte riportate al ${formatWhen(s.at)}'),
-        action: SnackBarAction(
-          label: 'Annulla',
-          onPressed: () async {
-            final h = await widget.library.choiceHistory(widget.sourceId);
-            if (h.isEmpty) return;
-            await widget.library.restoreChoices(
-              widget.sourceId,
-              h.first.choices,
-            );
-            if (mounted) setState(_reload);
-          },
-        ),
-      ),
-    );
-  }
+  void _reload() => _changes = widget.library.changeHistory(widget.sourceId);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final source = widget.library.sources
+        .where((s) => s.id == widget.sourceId)
+        .firstOrNull;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Text('Versioni', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 4),
+        const Text(
+          'Ogni modifica si salva da sola: puoi vedere che cosa è cambiato e '
+          'tornare indietro quando vuoi.',
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (source?.kind == SourceKind.derived)
+              FilledButton.icon(
+                key: const Key('history-content'),
+                onPressed: () => _open(HistoryScope.editor, source!),
+                icon: const Icon(Icons.history),
+                label: const Text('Contenuto della playlist'),
+              ),
+            if (source != null)
+              FilledButton.tonalIcon(
+                key: const Key('history-settings'),
+                onPressed: () => _open(HistoryScope.playlist, source),
+                icon: const Icon(Icons.tune),
+                label: const Text('Impostazioni, gruppi e regole'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
         Text('Aggiornamenti', style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),
         FutureBuilder(
@@ -547,61 +555,9 @@ class _SourceHistoryState extends State<SourceHistory> {
             return Column(children: [for (final r in list) _ChangeTile(r)]);
           },
         ),
-        const SizedBox(height: 24),
-        Text('Le tue scelte', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 4),
-        Text(
-          'Prima di ogni modifica (gruppi, nascosti, regole) viene salvata la '
-          'versione precedente: puoi tornarci quando vuoi.',
-          style: theme.textTheme.bodySmall,
-        ),
-        FutureBuilder(
-          future: _choices,
-          builder: (context, snap) {
-            final list = snap.data;
-            if (list == null) return const LinearProgressIndicator();
-            if (list.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text('Nessuna versione salvata.'),
-              );
-            }
-            return Column(
-              children: [
-                for (final s in list)
-                  ListTile(
-                    leading: const Icon(Icons.history),
-                    title: Text('Prima di: ${s.label}'),
-                    subtitle: Text(
-                      '${formatWhen(s.at)} · ${summarizeChoices(s.choices)}',
-                    ),
-                    trailing: TextButton(
-                      onPressed: () => _restore(s),
-                      child: const Text('Ripristina'),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
       ],
     );
   }
-}
-
-/// Riassunto di una versione delle scelte.
-String summarizeChoices(SourceChoices c) {
-  if (c.isEmpty) return 'tutto importato, nessuna regola';
-  final f = c.filter;
-  return [
-    if (f.isPending) 'in attesa di scelta',
-    if (f.excludedGroups.isNotEmpty)
-      '${f.excludedGroups.length} gruppi esclusi',
-    if (f.excludedVariants.isNotEmpty)
-      '${f.excludedVariants.length} voci nascoste',
-    if (c.rules.isNotEmpty)
-      c.rules.length == 1 ? '1 regola' : '${c.rules.length} regole',
-  ].join(' · ');
 }
 
 /// Riassunto di un aggiornamento, es. `+3 · −1 · 2 link cambiati`.

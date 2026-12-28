@@ -11,10 +11,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart';
 
 import '../library_controller.dart';
-import 'playlist_manager.dart' show formatWhen;
+import 'version_history_page.dart';
 
 /// Strumenti dell'editor delle figlie: vista grezza, abbinamento alla guida,
-/// versioni salvate ed esportazione.
+/// cronologia delle versioni ed esportazione.
 
 // Costruite fuori dai widget: vanno nel processo in background.
 void Function(DerivedState) _applyRaw(String text) =>
@@ -60,11 +60,9 @@ class EditorToolsMenu extends StatelessWidget {
       MenuItemButton(
         key: const Key('tool-versions'),
         leadingIcon: const Icon(Icons.history),
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => _VersionsDialog(library, source),
-        ),
-        child: const Text('Versioni salvate…'),
+        onPressed: () =>
+            showVersionHistory(context, library, HistoryScope.editor, source),
+        child: const Text('Cronologia delle versioni'),
       ),
       MenuItemButton(
         key: const Key('tool-export'),
@@ -128,7 +126,7 @@ class _RawTextPageState extends State<RawTextPage> {
         widget.source.id,
         'Modifica del testo',
         _applyRaw(_text.text),
-        version: true,
+        alone: true,
       );
       nav.pop();
       messenger.showSnackBar(
@@ -334,105 +332,6 @@ class _GuideMatchDialogState extends State<_GuideMatchDialog> {
             onPressed: _chosen.isEmpty ? null : _apply,
             child: Text('Abbina (${_chosen.length})'),
           ),
-      ],
-    );
-  }
-}
-
-// --------------------------------------------------------------- versioni
-
-class _VersionsDialog extends StatefulWidget {
-  const _VersionsDialog(this.library, this.source);
-
-  final LibraryController library;
-  final PlaylistSource source;
-
-  @override
-  State<_VersionsDialog> createState() => _VersionsDialogState();
-}
-
-class _VersionsDialogState extends State<_VersionsDialog> {
-  List<DerivedVersion>? _list;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final l = await widget.library.derivedVersions(widget.source.id);
-    if (mounted) setState(() => _list = l);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final list = _list;
-    return AlertDialog(
-      title: const Text('Versioni salvate'),
-      scrollable: true,
-      content: SizedBox(
-        width: 520,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Una versione si salva da sola prima delle modifiche (al più '
-              'una ogni dieci minuti), sempre prima del testo a mano e dei '
-              'ripristini; si tengono le ultime ${LibraryStore.keptVersions}. '
-              'Ripristinare si può annullare.',
-            ),
-            const SizedBox(height: 8),
-            if (list == null)
-              const Center(child: CircularProgressIndicator())
-            else if (list.isEmpty)
-              const Text('Ancora nessuna versione.')
-            else
-              for (final v in list)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(v.label),
-                  subtitle: Text(
-                    '${formatWhen(v.at.toLocal())} · ${v.entries} canali',
-                  ),
-                  trailing: TextButton(
-                    key: Key('version-restore-${v.id}'),
-                    onPressed: () async {
-                      final nav = Navigator.of(context);
-                      await widget.library.restoreVersion(
-                        widget.source.id,
-                        v.id,
-                      );
-                      nav.pop();
-                    },
-                    child: const Text('Ripristina'),
-                  ),
-                ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          key: const Key('version-save'),
-          onPressed: () async {
-            final saved = await widget.library.saveDerivedVersion(
-              widget.source.id,
-              'Salvata a mano',
-            );
-            if (!context.mounted) return;
-            _say(
-              context,
-              saved ? 'Versione salvata' : 'Uguale all\'ultima versione',
-            );
-            await _load();
-          },
-          child: const Text('Salva adesso'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Chiudi'),
-        ),
       ],
     );
   }

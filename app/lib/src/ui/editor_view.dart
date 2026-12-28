@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import 'editor_tools.dart';
 import 'family_view.dart';
+import 'version_history_page.dart';
 
 /// Scheda "Editor": tabella dei canali di una playlist figlia, con ricerca,
 /// filtri, modifica, aggiunta, duplicazione, eliminazione, spostamento con
@@ -258,6 +259,17 @@ class _EditorViewState extends State<EditorView> {
                     shortcut: 'Ctrl+Y',
                     label: view.redoLabel,
                     onPressed: () => _undo(redo: true),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('editor-history'),
+                    onPressed: () => showVersionHistory(
+                      context,
+                      _lib,
+                      HistoryScope.editor,
+                      widget.source,
+                    ),
+                    icon: const Icon(Icons.history),
+                    label: const Text('Cronologia'),
                   ),
                   FilledButton.icon(
                     key: const Key('editor-add'),

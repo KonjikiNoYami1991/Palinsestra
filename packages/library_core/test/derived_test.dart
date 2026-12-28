@@ -316,7 +316,11 @@ void main() {
         ..execute('''
           DROP TABLE derived_parent;
           DROP TABLE derived;
-          DROP TABLE derived_version;
+          DROP TABLE history_version;
+          DROP TABLE history_chunk;
+          CREATE TABLE choice_history(
+            id INTEGER PRIMARY KEY, source_id TEXT, at INTEGER,
+            label TEXT, json TEXT);
           CREATE TABLE source_merge(
             source_id TEXT PRIMARY KEY,
             merge_id INTEGER NOT NULL

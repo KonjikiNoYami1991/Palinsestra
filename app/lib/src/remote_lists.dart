@@ -59,7 +59,14 @@ class RemoteLists extends ChangeNotifier {
     this.port = defaultPort,
     Lcn? lcn,
     VpnController? vpn,
+    String Function()? user,
   }) : _view = RemoteView(library, lcn ?? Lcn()) {
+    library.history = _view.history = ListHistory(
+      _view,
+      save: _save,
+      user: user,
+      log: debugPrint,
+    );
     if (vpn != null && vpn.available) {
       _vpn = RemoteVpn(vpn, library, _view);
       _view.ruleOf = _vpn!.ruleOf;
@@ -71,8 +78,14 @@ class RemoteLists extends ChangeNotifier {
     File file, {
     required LibraryController library,
     VpnController? vpn,
+    String Function()? user,
   }) async {
-    final remote = RemoteLists(library: library, file: file, vpn: vpn);
+    final remote = RemoteLists(
+      library: library,
+      file: file,
+      vpn: vpn,
+      user: user,
+    );
     try {
       if (jsonDecode(await file.readAsString()) case {
         'devices': final List<Object?> all,
@@ -190,7 +203,9 @@ class RemoteLists extends ChangeNotifier {
   }
 
   void _follow() {
-    if (!_disposed) _lists.follow();
+    if (_disposed) return;
+    _lists.follow();
+    _view.history?.changed();
   }
 
   /// Apre o chiude la porta secondo il bisogno. Una richiesta alla volta.
@@ -451,7 +466,12 @@ class RemoteLists extends ChangeNotifier {
   ) async {
     if (req.method == 'GET' && path == '/api/state') return _lists.state();
     if (req.method != 'POST') return null;
-    if (path == '/api/groups' || path == '/api/channels') {
+    if (const {
+      '/api/groups',
+      '/api/channels',
+      '/api/history',
+      '/api/compare',
+    }.contains(path)) {
       return _lists.read(path, await _body(req));
     }
     // Con la sincronia passano anche indirizzi e password: mai a un browser.
@@ -489,7 +509,7 @@ class RemoteLists extends ChangeNotifier {
       );
       return const <String, Object?>{};
     }
-    return _lists.run(action, data);
+    return Backend.as(device.name, () => _lists.run(action, data));
   }
 
   // ------------------------------------------------------------- playlist
@@ -515,6 +535,7 @@ class RemoteLists extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _view.history?.close();
     library.removeListener(_follow);
     unawaited(_server?.close(force: true));
     super.dispose();

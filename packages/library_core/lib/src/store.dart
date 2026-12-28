@@ -11,12 +11,14 @@ import 'choices.dart';
 import 'derived.dart';
 import 'filter.dart';
 import 'health.dart';
+import 'history.dart';
 import 'model.dart';
 import 'normalize.dart';
 import 'profiles.dart';
 import 'rules.dart';
 import 'source.dart';
 import 'source_rules.dart';
+import 'version_diff.dart';
 
 /// Una lista di preferiti.
 final class FavoriteList {
@@ -43,6 +45,7 @@ final class LibraryStore {
   LibraryStore._(this._db) {
     _db.execute('PRAGMA foreign_keys = ON');
     _migrate();
+    _tracking = true;
   }
 
   /// Apre (o crea) l'archivio su file.
@@ -68,9 +71,15 @@ final class LibraryStore {
   /// Archivio in memoria (test, anteprime).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 11;
+  static const schemaVersion = 12;
 
   final Database _db;
+
+  /// Cronologia delle versioni di playlist, scelte e ordini.
+  late final history = HistoryStore(_db, _now);
+
+  /// Falso mentre si aggiorna lo schema.
+  bool _tracking = false;
 
   void _migrate() {
     final version = _db.select('PRAGMA user_version').first.columnAt(0) as int;
@@ -92,6 +101,7 @@ final class LibraryStore {
       if (version < 9) _migrateToV9();
       if (version < 10) _migrateToV10();
       if (version < 11) _migrateToV11();
+      if (version < 12) _migrateToV12();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -314,6 +324,32 @@ final class LibraryStore {
         ''');
   }
 
+  /// v12: una cronologia sola per tutto; le versioni già salvate ci entrano.
+  void _migrateToV12() {
+    _db.execute(HistoryStore.schema);
+    DateTime time(Row r) => DateTime.fromMillisecondsSinceEpoch(r['at'] as int);
+    for (final r in _db.select('SELECT * FROM derived_version ORDER BY id')) {
+      history.import(
+        HistoryScope.editor,
+        r['source_id'] as String,
+        time(r),
+        r['label'] as String,
+        [r['doc'] as List<int>, utf8.encode(r['meta'] as String)],
+        entries: r['entries'] as int,
+      );
+    }
+    for (final r in _db.select('SELECT * FROM choice_history ORDER BY id')) {
+      history.import(
+        HistoryScope.playlist,
+        r['source_id'] as String,
+        time(r),
+        'Prima di: ${r['label']}',
+        [utf8.encode('{"choices":${r['json']}}')],
+      );
+    }
+    _db.execute('DROP TABLE derived_version; DROP TABLE choice_history;');
+  }
+
   /// v10: playlist derivate. Le vecchie unioni ("Unisci con…", tabella
   /// `source_merge`, poi eliminata) diventano figlie che seguono le loro
   /// sorgenti; le sorgenti unite si disattivano
@@ -368,6 +404,7 @@ final class LibraryStore {
       );
       _writeDerived(
         DerivedState.empty(id, [for (final m in members) ParentLink(m)]),
+        label: 'Creata',
       );
       for (final m in members) {
         _db.execute('UPDATE source SET enabled = 0 WHERE id = ?', [m]);
@@ -379,7 +416,30 @@ final class LibraryStore {
   // ---------------------------------------------------------------- sorgenti
 
   /// Aggiunge o aggiorna una sorgente; una nuova va in fondo all'elenco.
-  void saveSource(PlaylistSource s) {
+  void saveSource(PlaylistSource s, {String? label}) => _transaction(() {
+    final old = _tracking ? _source(s.id) : null;
+    _tracked(
+      s.id,
+      label ?? _describe(old, s),
+      () => _writeSource(s),
+      isNew: old == null,
+      // Il punto di partenza, a cui si vuole poter tornare.
+      alone: old == null,
+    );
+  });
+
+  PlaylistSource? _source(String id) =>
+      sources().where((s) => s.id == id).firstOrNull;
+
+  static String _describe(PlaylistSource? old, PlaylistSource s) {
+    if (old == null) return 'Aggiunta';
+    if (old.location != s.location) return 'Cambiato il link';
+    if (old.name != s.name) return 'Cambiato il nome in «${s.name}»';
+    if (old.enabled != s.enabled) return s.enabled ? 'Accesa' : 'Spenta';
+    return 'Impostazioni della playlist';
+  }
+
+  void _writeSource(PlaylistSource s) {
     final exists = _db.select('SELECT 1 FROM source WHERE id = ?', [s.id]);
     if (exists.isEmpty) {
       _db.execute(
@@ -512,7 +572,7 @@ final class LibraryStore {
       final st = derivedState(child);
       if (st == null) continue;
       st.detachParent(id, remove: removeFromChildren[child] ?? const {});
-      _writeDerived(st);
+      _writeDerived(st, label: 'Tolta una playlist di partenza');
     }
     _db.execute('DELETE FROM derived_parent WHERE parent_id = ?', [id]);
     _db.execute('DELETE FROM derived_parent WHERE child_id = ?', [id]);
@@ -530,7 +590,6 @@ final class LibraryStore {
       'source_rule',
       'source_snapshot',
       'source_change',
-      'choice_history',
       'epg_link',
       'stream_health',
       'profile_source',
@@ -538,6 +597,9 @@ final class LibraryStore {
       _db.execute('DELETE FROM $t WHERE source_id = ?', [id]);
     }
     _dropSingletonLinks();
+    history
+      ..forget(HistoryScope.editor, id)
+      ..forget(HistoryScope.playlist, id);
   });
 
   // ------------------------------------------------------ playlist derivate
@@ -572,7 +634,10 @@ final class LibraryStore {
           priority: last as int,
         ),
       );
-      _writeDerived(DerivedState.empty(id, parents, follow: follow));
+      _writeDerived(
+        DerivedState.empty(id, parents, follow: follow),
+        label: 'Creata',
+      );
     });
   }
 
@@ -625,7 +690,15 @@ final class LibraryStore {
   }
 
   /// Salva lo stato (anche madri e scelta "segue/ferma"); la versione cresce.
-  void saveDerivedState(DerivedState st) {
+  ///
+  /// La modifica va in cronologia come [label]; [auto] se non l'ha chiesta
+  /// l'utente, [alone] se merita una versione tutta sua.
+  void saveDerivedState(
+    DerivedState st, {
+    String label = 'Modifica',
+    bool auto = false,
+    bool alone = false,
+  }) {
     final parents = derivedParents()..remove(st.sourceId);
     for (final p in st.parents) {
       if (wouldCycle(st.sourceId, p.parentId, {
@@ -635,10 +708,28 @@ final class LibraryStore {
         throw ArgumentError('Collegamento circolare: ${p.parentId}');
       }
     }
-    _transaction(() => _writeDerived(st));
+    _transaction(
+      () => _writeDerived(st, label: label, auto: auto, alone: alone),
+    );
   }
 
-  void _writeDerived(DerivedState st) {
+  void _writeDerived(
+    DerivedState st, {
+    required String label,
+    bool auto = false,
+    bool alone = false,
+  }) {
+    if (_tracking) {
+      history.touch(
+        HistoryScope.editor,
+        st.sourceId,
+        label,
+        live: () => _derivedParts(st.sourceId),
+        entries: st.origins.length,
+        auto: auto,
+        alone: alone,
+      );
+    }
     st.version++;
     _db.execute('INSERT OR REPLACE INTO derived VALUES (?, ?, ?, ?, ?)', [
       st.sourceId,
@@ -658,96 +749,13 @@ final class LibraryStore {
     }
   }
 
-  /// Versioni tenute per ogni figlia (le più vecchie si scartano).
-  static const keptVersions = 30;
-
-  /// Salva lo stato attuale di [id] come versione [label], se è diverso
-  /// dall'ultima e se l'ultima ha più di [minGap] (zero = sempre).
-  /// Restituisce vero se l'ha salvata.
-  bool saveDerivedVersion(
-    String id,
-    String label, {
-    DateTime? now,
-    Duration minGap = Duration.zero,
-  }) {
-    final st = derivedState(id);
-    if (st == null) return false;
-    final at = (now ?? DateTime.now()).toUtc();
-    final bytes = st.document.toBytes();
-    final meta = st.encodeMeta();
-    final last = _db.select(
-      'SELECT at, doc, meta FROM derived_version WHERE source_id = ? '
-      'ORDER BY id DESC LIMIT 1',
-      [id],
-    );
-    if (last.isNotEmpty) {
-      final r = last.first;
-      final lastAt = DateTime.fromMillisecondsSinceEpoch(
-        r['at'] as int,
-        isUtc: true,
-      );
-      if (at.difference(lastAt) < minGap) return false;
-      final doc = r['doc'] as List<int>;
-      if (r['meta'] == meta && _sameBytes(doc, bytes)) return false;
-    }
-    _transaction(() {
-      _db.execute(
-        'INSERT INTO derived_version(source_id, at, label, entries, doc, meta) '
-        'VALUES (?, ?, ?, ?, ?, ?)',
-        [id, at.millisecondsSinceEpoch, label, st.origins.length, bytes, meta],
-      );
-      _db.execute(
-        'DELETE FROM derived_version WHERE source_id = ? AND id NOT IN '
-        '(SELECT id FROM derived_version WHERE source_id = ? '
-        'ORDER BY id DESC LIMIT $keptVersions)',
-        [id, id],
-      );
-    });
-    return true;
-  }
-
-  static bool _sameBytes(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-
-  /// Versioni salvate di [id], dalla più recente.
-  List<DerivedVersion> derivedVersions(String id) => [
-    for (final r in _db.select(
-      'SELECT id, at, label, entries FROM derived_version '
-      'WHERE source_id = ? ORDER BY id DESC',
-      [id],
-    ))
-      DerivedVersion(
-        id: r['id'] as int,
-        at: DateTime.fromMillisecondsSinceEpoch(r['at'] as int, isUtc: true),
-        label: r['label'] as String,
-        entries: r['entries'] as int,
-      ),
-  ];
-
-  /// Stato della figlia com'era nella versione [versionId] (con le madri e la
-  /// scelta "segue/ferma" di adesso), o `null` se non c'è più.
-  DerivedState? derivedVersionState(int versionId) {
-    final rows = _db.select(
-      'SELECT source_id, doc, meta FROM derived_version WHERE id = ?',
-      [versionId],
-    );
-    if (rows.isEmpty) return null;
-    final r = rows.first;
-    final now = derivedState(r['source_id'] as String);
-    if (now == null) return null;
-    return DerivedState.decode(
-      sourceId: now.sourceId,
-      follow: now.follow,
-      parents: now.parents,
-      bytes: r['doc'] as List<int>,
-      meta: r['meta'] as String,
-      version: now.version,
-    );
+  List<List<int>>? _derivedParts(String id) {
+    final r = _db.select('SELECT doc, meta FROM derived WHERE source_id = ?', [
+      id,
+    ]);
+    return r.isEmpty
+        ? null
+        : [r.first['doc'] as List<int>, utf8.encode(r.first['meta'] as String)];
   }
 
   /// Riepiloghi di tutte le playlist derivate.
@@ -863,14 +871,6 @@ final class LibraryStore {
     for (final r in _db.select('SELECT * FROM link_member ORDER BY link_id')) {
       links.putIfAbsent(r['link_id'] as int, () => {}).add(_vk(r));
     }
-    final orders = <String, List<ChannelKey>>{};
-    for (final r in _db.select(
-      'SELECT * FROM custom_order ORDER BY group_key, position',
-    )) {
-      orders
-          .putIfAbsent(r['group_key'] as String, () => [])
-          .add(ChannelKey(r['channel_key'] as String));
-    }
     return LibraryRules(
       groupSeparators: groupSeparators,
       normalizer: normalizer,
@@ -881,11 +881,23 @@ final class LibraryStore {
         for (final r in _db.select('SELECT * FROM preferred_variant'))
           ChannelKey(r['channel_key'] as String): _vk(r),
       },
-      customOrders: orders,
+      customOrders: _customOrders(),
       sourceFilters: _loadFilters(),
       sourceRules: _loadSourceRules(),
       epgLinks: epgLinks(),
     );
+  }
+
+  Map<String, List<ChannelKey>> _customOrders() {
+    final orders = <String, List<ChannelKey>>{};
+    for (final r in _db.select(
+      'SELECT * FROM custom_order ORDER BY group_key, position',
+    )) {
+      orders
+          .putIfAbsent(r['group_key'] as String, () => [])
+          .add(ChannelKey(r['channel_key'] as String));
+    }
+    return orders;
   }
 
   Map<String, SourceFilter> _loadFilters() {
@@ -936,10 +948,9 @@ final class LibraryStore {
     String sourceId,
     SourceFilter filter, {
     String label = 'Scelta di gruppi e canali',
-  }) => _transaction(() {
-    _recordChoices(sourceId, label);
-    _writeFilter(sourceId, filter);
-  });
+  }) => _transaction(
+    () => _tracked(sourceId, label, () => _writeFilter(sourceId, filter)),
+  );
 
   void _writeFilter(String sourceId, SourceFilter filter) {
     for (final t in ['source_filter', 'filter_group', 'hidden_variant']) {
@@ -972,16 +983,17 @@ final class LibraryStore {
   void setHidden(Iterable<VariantKey> variants, bool hidden) =>
       _transaction(() {
         for (final id in {for (final v in variants) v.sourceId}) {
-          _recordChoices(id, hidden ? 'Voci nascoste' : 'Voci rimostrate');
-        }
-        for (final v in variants) {
-          _db.execute(
-            hidden
-                ? 'INSERT OR IGNORE INTO hidden_variant VALUES (?, ?, ?)'
-                : 'DELETE FROM hidden_variant '
-                      'WHERE source_id = ? AND title = ? AND ordinal = ?',
-            _vkArgs(v),
-          );
+          _tracked(id, hidden ? 'Voci nascoste' : 'Voci rimostrate', () {
+            for (final v in variants.where((v) => v.sourceId == id)) {
+              _db.execute(
+                hidden
+                    ? 'INSERT OR IGNORE INTO hidden_variant VALUES (?, ?, ?)'
+                    : 'DELETE FROM hidden_variant '
+                          'WHERE source_id = ? AND title = ? AND ordinal = ?',
+                _vkArgs(v),
+              );
+            }
+          });
         }
       });
 
@@ -1023,10 +1035,9 @@ final class LibraryStore {
     String sourceId,
     List<SourceRule> rules, {
     String label = 'Regole automatiche',
-  }) => _transaction(() {
-    _recordChoices(sourceId, label);
-    _writeRules(sourceId, rules);
-  });
+  }) => _transaction(
+    () => _tracked(sourceId, label, () => _writeRules(sourceId, rules)),
+  );
 
   void _writeRules(String sourceId, List<SourceRule> rules) {
     _db.execute('DELETE FROM source_rule WHERE source_id = ?', [sourceId]);
@@ -1058,9 +1069,15 @@ final class LibraryStore {
     String label = 'Abbinamenti alla guida',
   }) => _transaction(() {
     for (final id in {for (final k in links.keys) k.sourceId}) {
-      _recordChoices(id, label);
+      _tracked(
+        id,
+        label,
+        () => _writeEpgLinks({
+          for (final MapEntry(:key, :value) in links.entries)
+            if (key.sourceId == id) key: value,
+        }),
+      );
     }
-    _writeEpgLinks(links);
   });
 
   void _writeEpgLinks(Map<VariantKey, String?> links) {
@@ -1151,59 +1168,361 @@ final class LibraryStore {
     String sourceId,
     SourceChoices choices, {
     String label = 'Ripristino',
-  }) => _transaction(() {
-    _recordChoices(sourceId, label);
-    _writeFilter(sourceId, choices.filter);
-    _writeRules(sourceId, choices.rules);
-    _db.execute('DELETE FROM epg_link WHERE source_id = ?', [sourceId]);
-    _writeEpgLinks({
-      for (final MapEntry(:key, :value) in choices.epgLinks.entries)
-        if (key.sourceId == sourceId) key: value,
+  }) => _transaction(
+    () => _tracked(sourceId, label, alone: true, () {
+      _writeFilter(sourceId, choices.filter);
+      _writeRules(sourceId, choices.rules);
+      _db.execute('DELETE FROM epg_link WHERE source_id = ?', [sourceId]);
+      _writeEpgLinks({
+        for (final MapEntry(:key, :value) in choices.epgLinks.entries)
+          if (key.sourceId == sourceId) key: value,
+      });
+    }),
+  );
+
+  /// Rimette impostazioni e scelte della versione [versionId]; `false` se non
+  /// c'è più.
+  bool restorePlaylist(String id, int versionId) => _transaction(() {
+    final old = playlistVersion(id, versionId);
+    if (old == null) return false;
+    _tracked(id, restoreLabel(versionId), alone: true, () {
+      _writeSource(old.source);
+      final c = old.choices;
+      _writeFilter(id, c.filter);
+      _writeRules(id, c.rules);
+      _db.execute('DELETE FROM epg_link WHERE source_id = ?', [id]);
+      _writeEpgLinks(c.epgLinks);
     });
+    return true;
   });
 
-  /// Versioni salvate delle scelte, dalla più recente.
-  List<ChoiceSnapshot> choiceHistory(String sourceId) => [
-    for (final r in _db.select(
-      'SELECT * FROM choice_history WHERE source_id = ? ORDER BY id DESC',
-      [sourceId],
-    ))
-      ChoiceSnapshot(
-        r['id'] as int,
-        sourceId,
-        DateTime.fromMillisecondsSinceEpoch(r['at'] as int),
-        r['label'] as String,
-        SourceChoices.fromJson(sourceId, jsonDecode(r['json'] as String)),
-      ),
-  ];
+  // ------------------------------------------------- cronologia delle versioni
 
-  /// Versioni tenute per sorgente nella cronologia delle scelte.
-  static const choiceHistoryLimit = 30;
-
-  /// Salva lo stato attuale prima di cambiarlo (se diverso dall'ultimo).
-  void _recordChoices(String sourceId, String label) {
-    final current = choices(sourceId);
-    final last = _db.select(
-      'SELECT json FROM choice_history WHERE source_id = ? '
-      'ORDER BY id DESC LIMIT 1',
-      [sourceId],
-    );
-    if (last.isNotEmpty &&
-        SourceChoices.fromJson(
-              sourceId,
-              jsonDecode(last.first.columnAt(0) as String),
-            ) ==
-            current) {
-      return;
-    }
-    _db.execute('INSERT INTO choice_history VALUES (NULL, ?, ?, ?, ?)', [
-      sourceId,
-      _now().millisecondsSinceEpoch,
+  /// Esegue [change] sulla playlist [id] e, se qualcosa è cambiato, lo segna
+  /// in cronologia come [label].
+  void _tracked(
+    String id,
+    String label,
+    void Function() change, {
+    bool isNew = false,
+    bool alone = false,
+  }) {
+    if (!_tracking) return change();
+    final before = isNew ? null : _look(id);
+    change();
+    history.record(
+      HistoryScope.playlist,
+      id,
       label,
-      jsonEncode(current.toJson()),
-    ]);
-    _trim('choice_history', sourceId, choiceHistoryLimit);
+      before: before,
+      after: _look(id),
+      alone: alone,
+    );
   }
+
+  /// Impostazioni e scelte di una playlist, come le tiene la cronologia. Nel
+  /// link ci sono i segnaposto, mai le credenziali.
+  String _look(String id) {
+    final s = _source(id);
+    return jsonEncode({
+      if (s != null)
+        'settings': {
+          'name': s.name,
+          'kind': s.kind.name,
+          'location': s.location,
+          'enabled': s.enabled,
+          'refresh': s.refreshInterval?.inSeconds,
+          'userAgent': s.userAgent,
+          'adaptive': s.adaptive,
+        },
+      'choices': choices(id).toJson(),
+    });
+  }
+
+  /// Ordine di playlist e canali, con [view]: ciò che chi mostra i canali
+  /// tiene per conto suo (ordine dei gruppi, numeri).
+  String _order(Map<String, Object?> view) => jsonEncode({
+    'sources': [for (final s in sources()) s.id],
+    'channels': {
+      for (final MapEntry(:key, :value) in _customOrders().entries)
+        key: [for (final k in value) k.value],
+    },
+    ...view,
+  });
+
+  /// Segna l'ordine com'è adesso, se è cambiato dall'ultima volta. [user]
+  /// perché ogni utente può avere il suo.
+  void recordOrder(
+    String user,
+    Map<String, Object?> view, {
+    String? label,
+    bool alone = false,
+  }) => _transaction(() {
+    const scope = HistoryScope.order;
+    final last = history.versions(scope, user).firstOrNull;
+    final before = last == null
+        ? null
+        : utf8.decode(history.content(scope, user, last.id)!.first);
+    final after = _order(view);
+    history.record(
+      scope,
+      user,
+      label ?? (before == null ? 'Com\'era prima' : _whatMoved(before, after)),
+      before: before,
+      after: after,
+      auto: before == null,
+      alone: alone || before == null,
+    );
+  });
+
+  static const _orderParts = {
+    'sources': 'Ordine delle playlist',
+    'groups': 'Ordine dei gruppi',
+    'channels': 'Ordine dei canali',
+    'numbers': 'Numeri dei canali',
+    'sorts': 'Ordine LCN',
+  };
+
+  static String _whatMoved(String before, String after) {
+    final a = jsonDecode(before) as Map, b = jsonDecode(after) as Map;
+    final parts = [
+      for (final MapEntry(:key, :value) in _orderParts.entries)
+        if (jsonEncode(a[key]) != jsonEncode(b[key])) value,
+    ];
+    return parts.isEmpty ? 'Ordine' : parts.join(', ');
+  }
+
+  /// Rimette l'ordine della versione [id] di [user] (playlist e canali) e
+  /// restituisce la parte che tiene chi mostra i canali; `null` se non c'è più.
+  /// Dopo averla rimessa a posto va chiamata [recordOrder].
+  Map<String, Object?>? restoreOrder(String user, int id) => _transaction(() {
+    final parts = history.content(HistoryScope.order, user, id);
+    if (parts == null) return null;
+    final old = jsonDecode(utf8.decode(parts.first)) as Map<String, Object?>;
+    final ids = {for (final s in sources()) s.id};
+    final order = [
+      for (final s in (old['sources'] as List).cast<String>())
+        if (ids.remove(s)) s,
+      ...ids,
+    ];
+    setSourceOrder(order);
+    for (final (i, s) in order.indexed) {
+      _db.execute('UPDATE source SET priority = ? WHERE id = ?', [i, s]);
+    }
+    _db.execute('DELETE FROM custom_order');
+    setCustomOrders({
+      for (final MapEntry(:key, :value)
+          in (old['channels'] as Map<String, Object?>).entries)
+        key: [for (final k in value as List) ChannelKey(k as String)],
+    });
+    return {
+      for (final MapEntry(:key, :value) in old.entries)
+        if (key != 'sources' && key != 'channels') key: value,
+    };
+  });
+
+  static String _restored(DateTime? t) {
+    if (t == null) return 'Ripristinata una versione';
+    String two(int n) => '$n'.padLeft(2, '0');
+    return 'Ripristinata la versione del ${t.day}/${t.month}/${t.year} '
+        '${two(t.hour)}:${two(t.minute)}';
+  }
+
+  /// Come si chiama in cronologia il ripristino della versione [id].
+  String restoreLabel(int id) => _restored(history.timeOf(id));
+
+  /// Playlist modificabile com'era nella versione [versionId] (con le madri e
+  /// la scelta "segue/ferma" di adesso), o `null` se non c'è più.
+  DerivedState? editorVersion(String id, int versionId) {
+    final parts = history.content(HistoryScope.editor, id, versionId);
+    final now = derivedState(id);
+    if (parts == null || now == null) return null;
+    if (parts.isEmpty) return now;
+    return DerivedState.decode(
+      sourceId: id,
+      follow: now.follow,
+      parents: now.parents,
+      bytes: parts[0],
+      meta: utf8.decode(parts[1]),
+      version: now.version,
+    );
+  }
+
+  /// Impostazioni e scelte della playlist [id] nella versione [versionId],
+  /// oppure `null` se non c'è più. Le scelte salvate da edizioni precedenti non
+  /// hanno le impostazioni.
+  ({PlaylistSource source, SourceChoices choices, bool keptLink})?
+  playlistVersion(String id, int versionId) {
+    final parts = history.content(HistoryScope.playlist, id, versionId);
+    final now = _source(id);
+    if (parts == null || parts.isEmpty || now == null) return null;
+    final old = jsonDecode(utf8.decode(parts.first)) as Map<String, Object?>;
+    final choices = SourceChoices.fromJson(id, old['choices']);
+    final s = old['settings'];
+    if (s is! Map) return (source: now, choices: choices, keptLink: false);
+    var location = s['location'] as String;
+    // Le credenziali di adesso non devono arrivare a un server diverso.
+    final other =
+        location != now.location &&
+        now.kind == SourceKind.url &&
+        Uri.tryParse(location)?.place != Uri.tryParse(now.location)?.place;
+    if (other || s['kind'] != now.kind.name) location = now.location;
+    return (
+      source: PlaylistSource(
+        id: id,
+        name: s['name'] as String,
+        kind: now.kind,
+        location: location,
+        enabled: s['enabled'] as bool,
+        priority: now.priority,
+        refreshInterval: switch (s['refresh']) {
+          final int n => Duration(seconds: n),
+          _ => null,
+        },
+        userAgent: s['userAgent'] as String?,
+        adaptive: s['adaptive'] as bool,
+      ),
+      choices: choices,
+      keptLink: other,
+    );
+  }
+
+  /// Differenze dalla versione [from] alla versione [to] (`null` = com'è
+  /// adesso) di [target].
+  VersionDiff? compareVersions(
+    HistoryScope scope,
+    String target,
+    int from, [
+    int? to,
+  ]) {
+    to ??= history.versions(scope, target).firstOrNull?.id;
+    if (to == null) return null;
+    if (scope == HistoryScope.editor) {
+      final a = editorVersion(target, from), b = editorVersion(target, to);
+      return a == null || b == null
+          ? null
+          : VersionDiff.documents(a.document, b.document);
+    }
+    final a = history.content(scope, target, from);
+    final b = history.content(scope, target, to);
+    if (a == null || a.isEmpty || b == null || b.isEmpty) return null;
+    return VersionDiff.of(
+      (scope == HistoryScope.playlist ? _lookChanges : _orderChanges)(
+        jsonDecode(utf8.decode(a.first)) as Map<String, Object?>,
+        jsonDecode(utf8.decode(b.first)) as Map<String, Object?>,
+      ),
+    );
+  }
+
+  static Iterable<VersionChange> _lookChanges(
+    Map<String, Object?> before,
+    Map<String, Object?> after,
+  ) sync* {
+    const changed = VersionChangeKind.changed;
+    if ((before['settings'], after['settings']) case (
+      final Map<String, Object?> a,
+      final Map<String, Object?> b,
+    )) {
+      String every(Object? s) => s is int ? 'ogni ${s ~/ 60} minuti' : 'mai';
+      if (a['name'] != b['name']) {
+        yield VersionChange(changed, 'Nome', '«${a['name']}» → «${b['name']}»');
+      }
+      if (a['location'] != b['location']) {
+        yield const VersionChange(changed, 'Link');
+      }
+      if (a['enabled'] != b['enabled']) {
+        yield VersionChange(
+          changed,
+          b['enabled'] == true ? 'Accesa' : 'Spenta',
+        );
+      }
+      if (a['refresh'] != b['refresh']) {
+        yield VersionChange(
+          changed,
+          'Aggiornamento',
+          '${every(a['refresh'])} → ${every(b['refresh'])}',
+        );
+      }
+      if (a['adaptive'] != b['adaptive']) {
+        yield const VersionChange(changed, 'Aggiornamento adattivo');
+      }
+      if (a['userAgent'] != b['userAgent']) {
+        yield const VersionChange(changed, 'User-Agent');
+      }
+    }
+    final a = SourceChoices.fromJson('', before['choices']);
+    final b = SourceChoices.fromJson('', after['choices']);
+    String group(String key) =>
+        key.isEmpty ? 'Senza gruppo' : key.replaceAll('\u001f', ' › ');
+    yield* VersionDiff.sets(
+      a.filter.excludedGroups.map(group),
+      b.filter.excludedGroups.map(group),
+      'gruppo nascosto',
+    );
+    yield* VersionDiff.sets(
+      a.filter.excludedVariants.map((v) => v.title),
+      b.filter.excludedVariants.map((v) => v.title),
+      'canale nascosto',
+    );
+    if (a.filter.newGroups != b.filter.newGroups) {
+      yield const VersionChange(changed, 'Gruppi nuovi');
+    }
+    yield* VersionDiff.sets(
+      a.rules.map((r) => r.pattern),
+      b.rules.map((r) => r.pattern),
+      'regola automatica',
+    );
+    if (a.rules.length == b.rules.length && a.rules.isNotEmpty) {
+      if (jsonEncode([for (final r in a.rules) r.toJson()]) !=
+          jsonEncode([for (final r in b.rules) r.toJson()])) {
+        yield const VersionChange(changed, 'Regole automatiche');
+      }
+    }
+    yield* VersionDiff.sets(
+      a.epgLinks.entries.map((e) => '${e.key.title} → ${e.value}'),
+      b.epgLinks.entries.map((e) => '${e.key.title} → ${e.value}'),
+      'abbinamento alla guida',
+    );
+  }
+
+  static Iterable<VersionChange> _orderChanges(
+    Map<String, Object?> before,
+    Map<String, Object?> after,
+  ) sync* {
+    if (jsonEncode(before['sources']) != jsonEncode(after['sources'])) {
+      yield const VersionChange(
+        VersionChangeKind.changed,
+        'Ordine delle playlist',
+      );
+    }
+    for (final part in ['groups', 'channels', 'numbers', 'sorts']) {
+      final a = before[part] as Map? ?? const {};
+      final b = after[part] as Map? ?? const {};
+      for (final k in {...a.keys, ...b.keys}) {
+        if (jsonEncode(a[k]) == jsonEncode(b[k])) continue;
+        final where = '$k'.isEmpty
+            ? 'Primo livello'
+            : '$k'.replaceAll('\u001f', ' › ');
+        yield part == 'numbers'
+            ? VersionChange(
+                VersionChangeKind.changed,
+                _channelName(where),
+                'numero ${a[k] ?? 'della playlist'} → '
+                '${b[k] ?? 'della playlist'}',
+              )
+            : VersionChange(
+                VersionChangeKind.changed,
+                part == 'sorts' ? 'Ordine LCN di una playlist' : where,
+                part == 'sorts' ? null : _orderParts[part]!.toLowerCase(),
+              );
+      }
+    }
+  }
+
+  /// Da una chiave come `name:rai 1@s1` a `rai 1`.
+  static String _channelName(String key) => key
+      .replaceFirst(RegExp(r'^\w+:'), '')
+      .replaceFirst(RegExp(r'@[^@]*$'), '');
 
   void _trim(String table, String sourceId, int keep) => _db.execute(
     'DELETE FROM $table WHERE source_id = ? AND id NOT IN '
@@ -1578,4 +1897,9 @@ final class LibraryStore {
       rethrow;
     }
   }
+}
+
+extension on Uri {
+  /// Schema, host e porta, anche per indirizzi strani.
+  String get place => '$scheme://$host:$port';
 }

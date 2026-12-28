@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:library_core/library_core.dart';
 
 import 'lcn.dart';
+import 'list_history.dart';
 import 'list_library.dart';
 
 /// Errore da mostrare a chi sta gestendo le playlist: mai con indirizzi.
@@ -66,6 +67,9 @@ class RemoteView {
 
   /// Scelta della VPN da mostrare accanto a un bersaglio (`{}` se non c'è).
   Map<String, Object?> Function(String? target)? ruleOf;
+
+  /// Cronologia delle versioni; `null` se qui non c'è.
+  ListHistory? history;
 
   /// Playlist in ordine LCN: identificativo → ordine e gruppi (`pathKey`)
   /// riordinati poi a mano.

@@ -320,9 +320,12 @@ void main() {
       final exported = await c.exportChoices(a);
 
       // Ripristino della versione precedente: le regole spariscono.
-      final h = await c.choiceHistory(a);
-      expect(h.first.label, 'Regole automatiche');
-      await c.restoreChoices(a, h.first.choices);
+      final h = await c.versions(HistoryScope.playlist, a);
+      expect(h.first.title, 'Regole automatiche');
+      expect(
+        await c.restoreVersion(HistoryScope.playlist, a, h.last.id),
+        isNull,
+      );
       expect(c.topGroups.map((g) => g.name), ['Italia', 'Musica']);
 
       await c.importChoices(a, exported);

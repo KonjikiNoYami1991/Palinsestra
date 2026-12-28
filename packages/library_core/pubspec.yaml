@@ -8,6 +8,7 @@ publish_to: none
 environment:
   sdk: ^3.14.0
 dependencies:
+  crypto: ^3.0.8
   m3u_core:
     path: ../m3u_core
   sqlite3: ^3.9.3

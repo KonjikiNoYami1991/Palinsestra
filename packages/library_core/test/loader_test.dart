@@ -436,6 +436,7 @@ void main() {
     final path = '${tmp.path}/v1.db';
     final raw = sqlite3.open(path)
       ..execute('''
+        CREATE TABLE setting(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE source(id TEXT PRIMARY KEY, position INTEGER NOT NULL,
           name TEXT NOT NULL, kind TEXT NOT NULL, location TEXT NOT NULL,
           enabled INTEGER NOT NULL, priority INTEGER NOT NULL, refresh_s INTEGER);

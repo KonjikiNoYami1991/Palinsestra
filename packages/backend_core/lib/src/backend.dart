@@ -428,10 +428,6 @@ final class Backend {
   Future<SourceChoices> choices(String sourceId) =>
       _call((w) => w.services.library.choices(sourceId));
 
-  /// Versioni salvate delle scelte di [sourceId], dalla più recente.
-  Future<List<ChoiceSnapshot>> choiceHistory(String sourceId) =>
-      _call((w) => w.services.library.choiceHistory(sourceId));
-
   /// Ripristina o importa le scelte di [sourceId] (annullabile).
   Future<LibraryUpdate> setChoices(
     String sourceId,
@@ -493,7 +489,7 @@ final class Backend {
       }
       st.parents = parents;
     }
-    lib.saveDerivedState(st);
+    lib.saveDerivedState(st, label: 'Playlist di partenza cambiate');
     return w.refreshDue();
   });
 
@@ -507,7 +503,10 @@ final class Backend {
     final st = lib.derivedState(id);
     if (st != null) {
       st.resolvePendingAt(indexes, approve: approve);
-      lib.saveDerivedState(st);
+      lib.saveDerivedState(
+        st,
+        label: approve ? 'Approvati canali nuovi' : 'Scartati canali nuovi',
+      );
     }
     return w.refreshDue();
   });
@@ -518,10 +517,123 @@ final class Backend {
     final st = lib.derivedState(id);
     if (st != null && index < st.origins.length) {
       st.takeParentValues(index);
-      lib.saveDerivedState(st);
+      lib.saveDerivedState(
+        st,
+        label: 'Presi i valori della playlist di partenza',
+      );
     }
     return w.refreshDue();
   });
+
+  // ------------------------------------------- cronologia delle versioni
+
+  /// Chi fa le modifiche, per la cronologia. Vale per tutto ciò che si chiama
+  /// dentro [as]; fuori vale [author].
+  static R as<R>(String who, R Function() body) =>
+      runZoned(body, zoneValues: {_authorKey: who});
+  static const _authorKey = #palinsestraAuthor;
+  static String? get currentAuthor => Zone.current[_authorKey] as String?;
+
+  /// Chi usa questo dispositivo.
+  String? author;
+
+  /// Versioni di [target], dalla più recente.
+  Future<List<HistoryVersion>> versions(HistoryScope scope, String target) =>
+      _call((w) => w.services.library.history.versions(scope, target));
+
+  /// Dà un nome a una versione (vuoto = lo toglie): così non si cancella mai.
+  Future<void> nameVersion(int id, String name) =>
+      _call((w) => w.services.library.history.rename(id, name));
+
+  /// Che cosa cambia da una versione a un'altra (`null` = com'è adesso).
+  Future<VersionDiff?> compareVersions(
+    HistoryScope scope,
+    String target,
+    int from, [
+    int? to,
+  ]) =>
+      _call((w) => w.services.library.compareVersions(scope, target, from, to));
+
+  /// Canali di una versione dell'editor.
+  Future<List<EditorRow>?> versionRows(String id, int version) => _call((w) {
+    final st = w.services.library.editorVersion(id, version);
+    return st == null ? null : editorRows(st);
+  });
+
+  /// Rimette una playlist dell'editor com'era: è una modifica come le altre,
+  /// quindi si può annullare e resta in cronologia. `null` se la versione non
+  /// c'è più.
+  Future<LibraryUpdate?> restoreEditor(String id, int version) async {
+    final done = await _call<bool>((w) {
+      final lib = w.services.library;
+      final st = lib.derivedState(id), old = lib.editorVersion(id, version);
+      if (st == null || old == null) return false;
+      final label = lib.restoreLabel(version);
+      final h = w.history(id)..record(st, label);
+      if (!h.keepIfChanged(old)) return true;
+      lib.saveDerivedState(old, label: label, alone: true);
+      return true;
+    });
+    return done ? _update((w) => w.refreshDue()) : null;
+  }
+
+  /// Rimette impostazioni e scelte di una playlist. `keptLink`: il link è
+  /// rimasto quello di adesso, perché portava a un altro server.
+  Future<({LibraryUpdate update, bool keptLink})?> restorePlaylist(
+    String id,
+    int version,
+  ) async {
+    final got = await _call<({bool keptLink, bool reload})?>((w) {
+      final lib = w.services.library;
+      final now = lib.sources().where((s) => s.id == id).firstOrNull;
+      final old = lib.playlistVersion(id, version);
+      if (now == null || old == null) return null;
+      lib.restorePlaylist(id, version);
+      return (keptLink: old.keptLink, reload: !now.sameFetchAs(old.source));
+    });
+    if (got == null) return null;
+    final update = await _update((w) async {
+      if (got.reload) return w.refreshNow(id);
+      await w.refreshDue();
+      return w.rebuild();
+    });
+    return (update: update, keptLink: got.keptLink);
+  }
+
+  /// Segna l'ordine di playlist, gruppi e canali, se è cambiato.
+  Future<void> recordOrder(
+    String user,
+    Map<String, Object?> view, {
+    String? label,
+    bool alone = false,
+  }) => _call(
+    (w) =>
+        w.services.library.recordOrder(user, view, label: label, alone: alone),
+  );
+
+  /// Rimette l'ordine di playlist e canali; `view` è la parte che tiene chi
+  /// mostra i canali.
+  Future<({LibraryUpdate update, Map<String, Object?> view, String label})?>
+  restoreOrder(String user, int version) async {
+    final got = await _call<(Map<String, Object?>, String)?>((w) {
+      final lib = w.services.library;
+      final label = lib.restoreLabel(version);
+      final view = lib.restoreOrder(user, version);
+      return view == null ? null : (view, label);
+    });
+    if (got == null) return null;
+    final update = await _update((w) => w.rebuild());
+    return (update: update, view: got.$1, label: got.$2);
+  }
+
+  /// Spazio occupato dalla cronologia e spazio massimo.
+  Future<({int bytes, int limitMb})> historySpace() => _call((w) {
+    final h = w.services.library.history;
+    return (bytes: h.size, limitMb: h.limitMb);
+  });
+
+  Future<void> setHistoryLimit(int mb) =>
+      _call((w) => w.services.library.history.limitMb = mb);
 
   // ------------------------------------------------------------ editor
 
@@ -547,23 +659,18 @@ final class Backend {
   /// [label]). Se [op] fallisce non cambia nulla e l'errore torna qui.
   /// Restituisce `null` se la modifica non ha cambiato niente.
   ///
-  /// Prima della modifica si salva una versione nell'archivio: sempre con
-  /// [version], altrimenti se l'ultima ha più di dieci minuti.
+  /// La modifica va nella cronologia delle versioni: insieme a quelle appena
+  /// fatte o, con [alone], in una versione tutta sua.
   Future<LibraryUpdate?> editDerived(
     String id,
     String label,
     void Function(DerivedState state) op, {
-    bool version = false,
+    bool alone = false,
   }) async {
     final changed = await _call<bool>((w) {
       final lib = w.services.library;
       final st = lib.derivedState(id);
       if (st == null) throw StateError('Playlist derivata sparita');
-      lib.saveDerivedVersion(
-        id,
-        'Prima di: $label',
-        minGap: version ? Duration.zero : const Duration(minutes: 10),
-      );
       final h = w.history(id)..record(st, label);
       try {
         op(st);
@@ -572,7 +679,7 @@ final class Backend {
         rethrow;
       }
       if (!h.keepIfChanged(st)) return false;
-      lib.saveDerivedState(st);
+      lib.saveDerivedState(st, label: label, alone: alone);
       return true;
     });
     return changed ? _update((w) => w.refreshDue()) : null;
@@ -581,28 +688,6 @@ final class Backend {
   /// Testo della figlia (vista grezza).
   Future<String?> derivedText(String id) =>
       _call((w) => w.services.library.derivedState(id)?.rawText);
-
-  /// Versioni salvate di una figlia, dalla più recente.
-  Future<List<DerivedVersion>> derivedVersions(String id) =>
-      _call((w) => w.services.library.derivedVersions(id));
-
-  /// Salva subito una versione (falso se uguale all'ultima).
-  Future<bool> saveDerivedVersion(String id, String label) =>
-      _call((w) => w.services.library.saveDerivedVersion(id, label));
-
-  /// Torna alla versione [versionId]: prima salva quella attuale, e il
-  /// ripristino si può annullare come ogni modifica.
-  Future<LibraryUpdate> restoreVersion(String id, int versionId) =>
-      _update((w) {
-        final lib = w.services.library;
-        final st = lib.derivedState(id);
-        final old = lib.derivedVersionState(versionId);
-        if (st == null || old == null) return w.refreshDue();
-        lib.saveDerivedVersion(id, 'Prima del ripristino');
-        w.history(id).record(st, 'Ripristina una versione');
-        lib.saveDerivedState(old);
-        return w.refreshDue();
-      });
 
   /// Proposte di `tvg-id` dalla guida per le voci di una figlia.
   Future<List<TvgSuggestion>> tvgSuggestions(String id) => _call((w) {
@@ -659,8 +744,12 @@ final class Backend {
         final st = lib.derivedState(id);
         if (st != null) {
           final h = w.history(id);
+          final what = redo ? h.redoLabel : h.undoLabel;
           if ((redo ? h.redo(st) : h.undo(st)) case final back?) {
-            lib.saveDerivedState(back);
+            lib.saveDerivedState(
+              back,
+              label: '${redo ? 'Ripetuto' : 'Annullato'}: $what',
+            );
           }
         }
         return w.refreshDue();
@@ -862,7 +951,7 @@ final class Backend {
     if (_closed) throw StateError('Archivi già chiusi');
     final id = _nextCall++;
     // Se il messaggio non è trasferibile, send() fallisce qui, subito.
-    _toWorker.send(_Call(id, fn));
+    _toWorker.send(_Call(id, fn, currentAuthor ?? author));
     final done = Completer<Object?>();
     _calls[id] = done;
     return await done.future as T;
@@ -961,7 +1050,8 @@ final class _BackendWorker {
     }
     port.handler = (Object? m) {
       switch (m) {
-        case _Call(:final id, :final fn):
+        case _Call(:final id, :final fn, :final author):
+          worker.services.library.history.author = author;
           unawaited(worker._run(id, fn));
         case _Result(:final id, :final value):
           vault._complete(id, value);
@@ -1240,7 +1330,8 @@ final class _Ready {
 }
 
 final class _Call {
-  const _Call(this.id, this.fn);
+  const _Call(this.id, this.fn, this.author);
+  final String? author;
   final int id;
   final FutureOr<Object?> Function(_BackendWorker w) fn;
 }

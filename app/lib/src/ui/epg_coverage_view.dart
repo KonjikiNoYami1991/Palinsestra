@@ -57,6 +57,8 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
   Future<EpgCoverage> _load() => widget.library.epgCoverage(widget.sourceId);
 
   Future<void> _link(Map<VariantKey, String?> links, String message) async {
+    final before = (await widget.library.backend.choices(widget.sourceId))
+        .epgLinks;
     await widget.library.setEpgLinks(links);
     if (!mounted) return;
     setState(() => _coverage = _load());
@@ -66,12 +68,9 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
         action: SnackBarAction(
           label: 'Annulla',
           onPressed: () async {
-            final h = await widget.library.choiceHistory(widget.sourceId);
-            if (h.isEmpty) return;
-            await widget.library.restoreChoices(
-              widget.sourceId,
-              h.first.choices,
-            );
+            await widget.library.setEpgLinks({
+              for (final k in links.keys) k: before[k],
+            });
             if (mounted) setState(() => _coverage = _load());
           },
         ),
