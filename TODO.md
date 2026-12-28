@@ -323,7 +323,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       gruppi nuovi in fondo), salvato in `settings.json`. Mancano i canali nei gruppi con sottogruppi
 - [x] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
 - [~] **Ordinamento LCN** per paese e regione (richiesta utente), solo se scelto. Fatto: tabelle in `data/lcn/` (Italia con
-      19 aree, Regno Unito, Francia, Irlanda), scaricate da `main` quando il repository sarà pubblico; scelta per lista dalla
+      19 aree, Francia con oltremare, Regno Unito, Austria, Irlanda, Australia con 49 zone, Nuova Zelanda), rigenerate dalle
+      fonti ufficiali con `tools/lcn/feed.py`; scelta in due passi (Paese, poi nazionale o regione) uguale in app, server, TV
+      LG e pagina; canali senza numero in fondo con l'etichetta «Senza numero LCN», mai col numero di un omonimo; scaricate da `main` quando il repository sarà pubblico; scelta per lista dalla
       pagina di gestione, su TV LG e Android. Mancano: la stessa scelta nell'interfaccia dell'app, altri paesi (solo con fonti
       verificabili: in Spagna non risulta una numerazione ufficiale), altre piattaforme (satellite, cavo), abbinamento a mano
 - [ ] **Priorità per le liste miste** (richiesta utente): con canali di paesi o sorgenti diversi nella stessa

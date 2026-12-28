@@ -170,6 +170,12 @@ void main() {
     expect(find.textContaining('spento nel 2019'), findsOneWidget);
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await calm();
+    // Il menù si apre sulla voce scelta: l'Italia è più su.
+    await tester.drag(
+      find.text('Svizzera (senza numerazione)').last,
+      const Offset(0, 600),
+    );
+    await calm();
     // Prima il paese, poi «Nazionale» o una regione.
     await tester.tap(find.text('Numeri LCN: Italia').last);
     await until(find.text('Ordine cambiato'));

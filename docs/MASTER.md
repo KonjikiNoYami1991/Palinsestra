@@ -96,7 +96,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   comincia: l'app chiede `/api/pull` e scrive con `/api/put`, solo se collegata come app (`app: true` a `/login`).
 - ⚠️ Gestione da un altro dispositivo: pagina `tv/remote/` servita sulla porta 8755 dalla TV LG (`service/remote.js`,
   `view.js`, `lcn.js`) e dall'app, anche su computer (`remote_lists.dart`; `remote_view.dart` e `lcn.dart` in
-  `backend_core`), e dal server su `/lists/`. Stesso protocollo, da tenere uguale. Numeri LCN in `data/lcn/`, un file per paese.
+  `backend_core`), e dal server su `/lists/`. Stesso protocollo, da tenere uguale. Numeri LCN in `data/lcn/`, un file per paese, rigenerati dalle fonti con `tools/lcn/feed.py` (vedi `data/lcn/README.md`).
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
 | Tema | Decisione | Perché |

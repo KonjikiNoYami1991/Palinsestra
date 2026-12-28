@@ -63,21 +63,37 @@ Le scelte restano anche quando la lista si aggiorna. La lista originale non vien
 
 ## Numeri della TV (LCN)
 
-In ogni lista, **Ordine e numeri dei canali** mette i canali come sul televisore: Rai 1 sull'1, Canale 5 sul 5. Chi non ha un
-numero va in fondo, nell'ordine della lista. Puoi spostarli anche dopo.
+In ogni lista, **Ordine e numeri dei canali** mette i canali come sul televisore: Rai 1 sull'1, Canale 5 sul 5. La scelta è
+uguale dappertutto (computer, telefono, Android TV, TV LG, pagina web, server), in due passi: prima il **Paese**, poi
+**Nazionale** oppure una **regione**. La regione aggiunge i suoi canali a quelli nazionali.
 
-| Paese | Scelte |
-|---|---|
-| Italia | nazionale, oppure 19 aree: con la regione arrivano anche le emittenti locali |
-| Regno Unito | Freeview, con le differenze di Scozia, Galles e Irlanda del Nord |
-| Francia | TNT, canali nazionali |
-| Irlanda | Saorview |
+| Paese | Nazionale | Regioni | Fonte |
+|---|---|---|---|
+| Italia | sì | 19 aree, con le emittenti locali | elenchi del ministero (MIMIT) |
+| Francia | sì, con le emittenti locali della metropoli | 11 territori d'oltremare, ognuno con la sua numerazione | Arcom |
+| Regno Unito | sì (Inghilterra) | Scozia, Galles, Irlanda del Nord, Isole del Canale | Freeview |
+| Austria | sì | 4 zone, per l'edizione regionale di ORF 2 | simpliTV |
+| Irlanda | sì | non esistono: i numeri sono gli stessi in tutto il paese | siti non ufficiali |
+| Australia | pochi canali: quasi tutti i numeri cambiano | 49 zone | Freeview Australia |
+| Nuova Zelanda | sì | non esistono | Freeview New Zealand |
+
+Dove le regioni non esistono, l'app lo dice invece di mostrare una scelta vuota. Lo stesso per i paesi cercati e senza una
+numerazione da usare: Svizzera (digitale terrestre spento nel 2019), Spagna e Germania (nessuna numerazione ufficiale
+trovata), Portogallo (fonte ufficiale non leggibile), Stati Uniti, Canada, Brasile e Giappone (numeri diversi da città a
+città), Messico (elenco ufficiale non trovato).
 
 Alcune regioni italiane sono unite come negli elenchi del ministero (per esempio Puglia e Basilicata). In più aree lo stesso
 numero cambia da una provincia all'altra: in quel caso i canali con lo stesso numero stanno vicini.
 
-Gli altri paesi non ci sono ancora: si aggiungono solo con numeri verificabili. In Spagna, per esempio, non risulta una
-numerazione nazionale ufficiale. Fonti e date: [`data/lcn/`](../../data/lcn/README.md).
+### Canali senza numero LCN
+
+Non tutti i canali hanno un numero: alcuni trasmettono solo sul web o sul satellite, altri hanno nella playlist un nome che
+non si riconosce. Non spariscono e non prendono il numero di un canale dal nome simile: restano **in fondo**, dopo quelli
+numerati, con l'etichetta **Senza numero LCN**. Così «Sportitalia Plus» non finisce sul 60 di Sportitalia, e il «Boing»
+spagnolo non prende il 40 di quello italiano. Se un canale ha un numero ma non è stato riconosciuto, aprilo e scegli
+**Numero…**: il numero scelto a mano vince sempre.
+
+Fonti, date e condizioni d'uso: [`data/lcn/`](../../data/lcn/README.md).
 
 ## 📋 Che cosa c'è su ogni dispositivo
 

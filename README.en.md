@@ -226,7 +226,7 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 - **Phones and TVs**: building and trying Android, Android TV and iOS, a couch-friendly interface, automatic 50/60 Hz
 - **Player**: teletext and DVB subtitles on real channels, quality limits per Wi-Fi or mobile network
 - **Recordings**: HLS channels with audio separate from video
-- **Channels**: LCN for more countries, playlists from SFTP
+- **Channels**: LCN for more countries (today Italy, France, UK, Austria, Ireland, Australia, New Zealand), playlists from SFTP
 - **Server**: DASH, parental control, settings shared across devices
 - **Other**: installation packages, guides in English, profiles for children
 

@@ -225,7 +225,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 - **Telefoni e TV**: compilare e provare Android, Android TV e iOS, interfaccia da divano, 50/60 Hz automatico
 - **Player**: teletext e sottotitoli DVB su canali veri, limiti di qualità per rete Wi-Fi o mobile
 - **Registrazioni**: canali HLS con l'audio separato dal video
-- **Canali**: LCN di altri paesi, playlist da SFTP
+- **Canali**: LCN di altri paesi (oggi Italia, Francia, Regno Unito, Austria, Irlanda, Australia, Nuova Zelanda), playlist da SFTP
 - **Server**: DASH, controllo parentale, impostazioni in comune tra i dispositivi
 - **Altro**: pacchetti d'installazione, guide in inglese, profili per bambini
 

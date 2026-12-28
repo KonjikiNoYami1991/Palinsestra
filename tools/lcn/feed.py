@@ -243,7 +243,65 @@ def build_at(get):
     }
 
 
-BUILDERS = {'fr': build_fr, 'gb': build_gb, 'at': build_at}
+# ------------------------------------------------------------ Nuova Zelanda
+NZ_URL = 'https://freeviewnz.tv/channels/'
+
+
+def build_nz(get):
+    """Freeview: l'elenco dice chi si riceve con l'antenna, la pagina di ogni canale il suo numero."""
+    page = get(NZ_URL).decode('utf-8', 'replace')
+    national = {}
+    for platforms, path in re.findall(r'data-platforms="([^"]*)"[^>]*>\s*<a href="(/channels/[a-z0-9-]+/)"', page):
+        if 'platform-aerial' not in platforms:
+            continue
+        title = re.search(r'<title>\s*(.+?) - Freeview channel (\d+)', get('https://freeviewnz.tv' + path).decode('utf-8', 'replace'))
+        if title:
+            add(national, int(title.group(2)), html.unescape(title.group(1)).strip())
+    return {
+        'country': 'NZ', 'name': 'Nuova Zelanda', 'platform': 'Freeview, digitale terrestre (antenna UHF)',
+        'prefixes': ['nz', 'nzl', 'new zealand'], 'sources': [NZ_URL],
+        'regional': 'Freeview usa gli stessi numeri in tutto il paese: alcuni canali locali si ricevono solo nella loro zona.',
+        'channels': national, 'regions': {}, 'least': 15,
+    }
+
+
+# ------------------------------------------------------------ Australia
+AU_URL = 'https://www.freeview.com.au/'
+AU_API = 'https://fvau-api-prod.switch.tv/content/v1/channels/region/%s?limit=100&offset=0'
+AU_STATES = {'act': 'ACT', 'nsw': 'New South Wales', 'nt': 'Northern Territory', 'qld': 'Queensland',
+             'sa': 'South Australia', 'tas': 'Tasmania', 'vic': 'Victoria', 'wa': 'Western Australia'}
+
+
+def build_au(get):
+    """Freeview: i numeri cambiano da una zona all'altra; nazionali solo quelli uguali dappertutto."""
+    codes = sorted(set(re.findall(r'region_[a-z]+_[a-z_]+', get(AU_URL).decode('utf-8', 'replace'))))
+    areas = {}
+    for code in codes:
+        table = {}
+        for channel in json.loads(get(AU_API % code))['data']:
+            if isinstance(channel.get('lcn'), int) and channel.get('channel_name'):
+                add(table, channel['lcn'], channel['channel_name'].strip())
+        if table:
+            areas[code] = lowest(table)
+    national = {}
+    for number, names in next(iter(areas.values())).items():
+        if all(table.get(number) == names for table in areas.values()):
+            national[number] = names
+    regions = {}
+    for code, table in areas.items():
+        state, _, place = code[len('region_'):].partition('_')
+        regions[code[len('region_'):].replace('_', '-')] = {
+            'name': '%s: %s' % (AU_STATES.get(state, state.upper()), ' '.join(w.upper() if w in AU_STATES else w.capitalize() for w in place.split('_'))),
+            'channels': {n: names for n, names in table.items() if n not in national},
+        }
+    return {
+        'country': 'AU', 'name': 'Australia', 'platform': 'Freeview, digitale terrestre: i numeri cambiano da una zona all\'altra',
+        'prefixes': ['au', 'aus', 'australia'], 'sources': [AU_URL],
+        'channels': national, 'regions': regions, 'least': 5,
+    }
+
+
+BUILDERS = {'fr': build_fr, 'gb': build_gb, 'at': build_at, 'nz': build_nz, 'au': build_au}
 
 
 # ---------------------------------------------------------------- scrittura
@@ -375,6 +433,8 @@ def main():
         countries = []
         for code, meta in sources['countries'].items():
             data = read(code)
+            if not data:  # paese nuovo la cui fonte non si è letta
+                continue
             with open(os.path.join(FEED, code + '.json'), 'rb') as f:
                 digest = hashlib.sha256(f.read()).hexdigest()
             countries.append({'code': code, 'name': data['name'], 'updated': data['updated'], 'source': 'auto' if code in BUILDERS else 'manual', 'sha256': digest})
