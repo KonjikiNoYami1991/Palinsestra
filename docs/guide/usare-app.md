@@ -398,6 +398,11 @@ Le più utili quando qualcosa non ti convince:
 
 Video, rete, registrazioni, VPN e uscita audio riguardano tutto il programma; aspetto, comandi, tasti e lingue solo te.
 
+### Gestire le playlist da un altro dispositivo
+
+Su Android, **Impostazioni › Altri dispositivi** apre una pagina da usare col browser del telefono o del computer: liste, gruppi,
+ordine e numeri del digitale terrestre. [Come si fa](gestire-da-un-altro-dispositivo.md).
+
 ### Preferiti e promemoria su più dispositivi
 
 Se più dispositivi usano lo stesso [server](usare-server.md#️-collegare-lapp), accendi su ognuno **Impostazioni ›

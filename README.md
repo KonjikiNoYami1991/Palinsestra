@@ -208,7 +208,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 | Linux | Funziona con flussi di prova |
 | macOS | Funziona con canali veri (provata su macOS 27.3) |
 | Windows | Funziona (provata su un PC vero) |
-| TV LG (webOS 22 e successivi) | Prima versione, da sola o col server; provata in un browser, mai su una TV: [guida](docs/guide/tv-lg.md) |
+| TV LG (webOS 22 e successivi) | In prova, da sola o col server; [gestione da telefono o computer](docs/guide/gestire-da-un-altro-dispositivo.md): [guida](docs/guide/tv-lg.md) |
 | Android · Android TV · Google TV | Progetto scritto (gesti e picture-in-picture compresi), mai compilato; senza VPN e senza cambio automatico 50/60 Hz |
 | Fire TV Stick (Fire OS) | Come Android (stessa app) |
 | Fire TV con Vega OS | Da valutare (non esegue app Android) |
@@ -223,7 +223,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 - **Telefoni e TV**: compilare e provare Android, Android TV e iOS, interfaccia da divano, 50/60 Hz automatico
 - **Player**: teletext e sottotitoli DVB su canali veri, limiti di qualità per rete Wi-Fi o mobile
 - **Registrazioni**: canali HLS con l'audio separato dal video
-- **Canali**: ordinamento LCN per paese, playlist da SFTP
+- **Canali**: LCN di altri paesi e nell'app per computer, playlist da SFTP
 - **Server**: DASH e replay, controllo parentale, ordini e impostazioni in comune tra i dispositivi
 - **Altro**: pacchetti d'installazione, guide in inglese, profili per bambini
 
@@ -240,6 +240,8 @@ L'elenco completo è in [`TODO.md`](TODO.md), le fasi nella [roadmap](docs/ROADM
 | `packages/storage_core/` | Cartella dei dati, archivi SQLite, backup, nomi di file sicuri |
 | `packages/backend_core/` | Archivi e aggiornamenti in sottofondo, condivisi tra app e server |
 | `packages/stream_core/` | Inoltro degli stream, registrazioni e regole, condivisi tra app e server |
+| `tv/remote/` | Pagina per gestire le playlist di TV e Android da un altro dispositivo |
+| `data/lcn/` | Numeri dei canali del digitale terrestre, per paese e regione |
 | `tv/webos/` | App per le TV LG, da sola o col server |
 | `server/` | [Server facoltativo](server/README.md) per homelab |
 | `sidecar/wltv_resolver/` | [Risolutore](sidecar/wltv_resolver/README.md) dei link `plugin://` di WorldLiveTV (Python) |

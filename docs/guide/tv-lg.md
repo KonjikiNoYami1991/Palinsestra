@@ -7,7 +7,7 @@ L'app per la TV **funziona da sola** con le tue liste (link M3U o Xtream Codes).
 [server Palinsestra](installare-server.md) può usare quello. Pensata per webOS 22 e successivi.
 
 > [!WARNING]
-> Prima versione: provata in un browser con canali finti, **mai ancora su una TV vera**.
+> In prova: la 0.3.0 è stata installata e avviata su una TV vera; la 0.4.0 finora solo in un browser.
 
 ## 1. Installa l'app
 
@@ -25,7 +25,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.3.0_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.4.0_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi installati con npm.
@@ -36,14 +36,17 @@ Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi ins
 
 ## 2. Aggiungi una lista
 
-1. Scegli **Dalle mie liste**, poi **Aggiungi dal telefono o dal computer**.
+1. Scegli **Dalle mie liste**, poi **Gestisci dal telefono o dal computer**.
 2. Sul telefono, collegato alla stessa rete, apri l'indirizzo mostrato dalla TV (per esempio `http://192.168.1.50:8755`).
-3. Scrivi il codice di quattro cifre e la lista. La TV la controlla e la aggiunge da sola.
+3. Scrivi il codice di sei cifre (solo la prima volta) e aggiungi la lista.
 
-Si può anche scrivere tutto col telecomando. Per aggiungere o togliere liste in seguito: ultimo gruppo dell'elenco,
-**Liste e impostazioni**.
+Dalla stessa pagina scegli i gruppi, cambi l'ordine e metti i **numeri del digitale terrestre**, anche per regione:
+[tutte le possibilità](gestire-da-un-altro-dispositivo.md). Resta raggiungibile finché l'app è aperta.
 
-La guida TV arriva dal link indicato nella lista. Liste e guida si ricaricano a ogni avvio e ogni 12 ore.
+Si può anche scrivere tutto col telecomando. Per tornare alle liste: ultimo gruppo dell'elenco, **Liste e impostazioni**.
+
+La guida TV arriva dal link indicato nella lista. Se ne indica tante, la TV scarica solo le 6 dei paesi con più canali
+visibili. Liste e guida si ricaricano a ogni avvio e ogni 12 ore.
 
 Le liste, password comprese, restano nella memoria dell'app sulla TV, senza cifratura. Dal telefono alla TV viaggiano in
 chiaro nella rete di casa: usa una rete di cui ti fidi.
@@ -82,7 +85,8 @@ La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno da
 che la TV non li passa alle app. Palinsestra li ascolta comunque, ma conta sulle frecce. Funzionano anche il puntatore e
 la rotella del telecomando.
 
-I numeri sono quelli della playlist (`tvg-chno`) o, se non ne ha nessuno, la posizione nell'elenco. Quelli scelti a mano
+I numeri sono quelli del digitale terrestre se li hai scelti, altrimenti quelli della playlist (`tvg-chno`) o, se non ne ha
+nessuno, la posizione nell'elenco. Se più canali hanno lo stesso numero vince quello del gruppo in cui sei. Quelli scelti a mano
 nell'app sul computer non arrivano alla TV.
 
 ## Che cosa non si vede
