@@ -4,11 +4,32 @@
 // Ponte tra le pagine dell'app e il servizio interno (tv/webos/service).
 'use strict';
 (() => {
-  const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists';
-  let bridge = null, address = null;
+  const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices';
+  let bridge = null, address = null, launching = null;
+  // Ultima modifica ricevuta dal servizio (vedi `rev` in service/server.js).
+  let rev = 0, following = false, pairing = false;
+
+  const load = (key) => { try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const keep = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+  const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+  function lists() {
+    const all = load(LISTS);
+    // Le liste salvate dalle prime versioni non avevano un identificativo.
+    if (all.some((l) => !l.id)) { for (const l of all) if (!l.id) l.id = newId(); keep(LISTS, all); }
+    return all;
+  }
+
+  const push = (load) => call('POST', 'lists', { rev, lists: lists(), devices: loadDevices(), load });
+  const loadDevices = () => load(DEVICES);
 
   /** Tiene aperta la richiesta: finché c'è, webOS non chiude il servizio. */
   function launch() {
+    if (!launching) launching = open().then(() => push(false)).then(() => { launching = null; }, (e) => { launching = null; address = null; throw e; });
+    return launching;
+  }
+
+  function open() {
     return new Promise((done, failed) => {
       if (!window.PalmServiceBridge) { failed(new Error('no webOS')); return; }
       if (bridge) { try { bridge.cancel(); } catch (e) { /* già chiusa */ } }
@@ -20,6 +41,7 @@
         clearTimeout(timer);
         if (!answer.returnValue || !answer.port) { failed(new Error(answer.errorText || 'service')); return; }
         address = { base: 'http://127.0.0.1:' + answer.port + '/', token: answer.token };
+        rev = 0;
         done();
       };
       bridge.call(SERVICE, '{"subscribe":true}');
@@ -33,26 +55,57 @@
     return answer;
   }
 
-  /** Come [call], ma se il servizio si è chiuso lo riavvia. */
-  async function ask(method, path, data) {
+  /** Fa [send]; se il servizio si è chiuso lo riavvia e ripete. */
+  async function trying(send) {
     if (!address) await launch();
-    try { return await call(method, path, data); } catch (e) {
+    try { return await send(); } catch (e) {
       if (e.status && e.status !== 401) throw e;
       address = null;
       await launch();
-      return call(method, path, data);
+      return send();
     }
   }
+  const ask = (method, path, data) => trying(() => call(method, path, data));
 
-  const lists = () => { try { return JSON.parse(localStorage.getItem(LISTS)) || []; } catch (e) { return []; } };
+  /**
+   * Segue le modifiche fatte da telefoni e computer: le salva qui e, con la
+   * richiesta dopo, lo conferma al servizio. Solo se c'è qualcuno collegato.
+   */
+  async function follow() {
+    if (following) return;
+    following = true;
+    while (pairing || loadDevices().length) {
+      try {
+        // Con l'app nascosta webOS può chiudere il servizio: non va riaperto.
+        if (document.hidden) { await new Promise((done) => setTimeout(done, 1000)); continue; }
+        const r = await ask('GET', 'remote?rev=' + rev);
+        if (r.rev === rev) continue;
+        const before = JSON.stringify(lists());
+        keep(LISTS, r.lists);
+        keep(DEVICES, r.devices);
+        rev = r.rev;
+        if (api.onchange) api.onchange({ lists: JSON.stringify(r.lists) !== before, devices: r.devices });
+      } catch (e) { await new Promise((done) => setTimeout(done, 3000)); }
+    }
+    following = false;
+  }
 
-  window.palinsestraHost = {
+  const api = window.palinsestraHost = {
     get base() { return address ? address.base : ''; },
     get token() { return address ? address.token : null; },
-    start: () => ask('POST', 'lists', { lists: lists() }),
+    start: () => { follow(); return trying(() => push(true)); },
     ask,
     lists,
-    save: (all) => localStorage.setItem(LISTS, JSON.stringify(all)),
+    devices: loadDevices,
+    follow,
+    /** Mostra un codice per collegare un dispositivo: `{ urls, code }`. */
+    pair: async () => { const r = await ask('POST', 'pair'); pairing = true; follow(); return r; },
+    stopPairing: () => { pairing = false; return ask('DELETE', 'pair'); },
+    /** Indirizzi da aprire sul telefono, se c'è un dispositivo collegato. */
+    urls: async () => (await ask('GET', 'remote?rev=-1')).urls,
+    save: (all) => { keep(LISTS, all); if (address) push(false).catch(() => {}); },
+    unpairAll: () => { keep(DEVICES, []); return ask('POST', 'lists', { rev, lists: lists(), devices: [] }); },
     settings: () => { location.href = 'index.html#lists'; },
+    onchange: null,
   };
 })();

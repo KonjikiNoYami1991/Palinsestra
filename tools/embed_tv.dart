@@ -3,7 +3,8 @@
 
 // Il server è un eseguibile solo, senza file accanto: l'interfaccia per le TV
 // (tv/ui/) e mpegts.js (third_party/mpegts/) ci entrano come costanti. Da
-// lanciare dopo ogni modifica, dalla radice del repository:
+// lanciare dopo ogni modifica, dalla radice del repository. Allo stesso modo la
+// pagina per gestire le playlist da fuori (tv/remote/) entra nell'app Android.
 //   dart tools/embed_tv.dart
 import 'dart:convert';
 import 'dart:io';
@@ -28,6 +29,26 @@ library;
     page.write("\nconst $name = r'''\n$text''';\n");
   }
   File('server/lib/src/tv_page.dart').writeAsStringSync('$page');
+
+  final remote = StringBuffer('''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Generato da tools/embed_tv.dart: si modificano i file in tv/remote/.
+
+/// Pagina per gestire le playlist da un altro dispositivo.
+library;
+''');
+  for (final (name, file) in [
+    ('remoteHtml', 'index.html'),
+    ('remoteCss', 'remote.css'),
+    ('remoteJs', 'remote.js'),
+  ]) {
+    final text = File('tv/remote/$file').readAsStringSync();
+    if (text.contains("'''")) throw StateError("$file contiene '''");
+    remote.write("\nconst $name = r'''\n$text''';\n");
+  }
+  File('app/lib/src/remote_page.dart').writeAsStringSync('$remote');
 
   final js = File('third_party/mpegts/mpegts.js').readAsBytesSync();
   final text = base64.encode(GZipCodec(level: 9).encode(js));

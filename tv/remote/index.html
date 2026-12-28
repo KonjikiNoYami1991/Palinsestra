@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playlist di Palinsestra</title>
+<link rel="stylesheet" href="remote.css">
+</head>
+<body>
+<header>
+  <a id="back" href="#" hidden aria-label="Indietro">‹</a>
+  <h1 id="title" tabindex="-1">Palinsestra</h1>
+</header>
+
+<form id="login" hidden>
+  <p>Scrivi il codice mostrato sullo schermo di Palinsestra. Questo dispositivo resterà collegato.</p>
+  <label for="code">Codice di sei cifre</label>
+  <input id="code" inputmode="numeric" maxlength="7" autocomplete="off" required>
+  <button class="main">Collega</button>
+</form>
+
+<main id="view" hidden>
+  <p id="info" class="info"></p>
+  <div id="list-buttons" class="row">
+    <button id="change">Modifica</button>
+    <button id="remove">Togli</button>
+  </div>
+  <div id="sort-field">
+    <label for="sort">Ordine e numeri dei canali</label>
+    <select id="sort"></select>
+  </div>
+  <h2 id="subtitle"></h2>
+  <div id="search-field">
+    <label for="search" class="hidden">Cerca</label>
+    <input id="search" type="search" autocomplete="off" placeholder="Cerca…">
+  </div>
+  <div id="bulk" class="row">
+    <button id="all">Mostra tutti</button>
+    <button id="none">Nascondi tutti</button>
+    <button id="reset">Ordine originale</button>
+  </div>
+  <p id="hint" class="info"></p>
+  <ul id="rows"></ul>
+  <button id="more" hidden>Mostra altri</button>
+  <div id="home-buttons" class="row">
+    <a id="add" class="button main" href="#new">Aggiungi playlist</a>
+    <button id="refresh">Aggiorna tutte</button>
+  </div>
+  <button id="leave" class="quiet">Scollega questo dispositivo</button>
+</main>
+
+<form id="edit" novalidate hidden>
+  <div id="type-field">
+    <label for="type">Tipo di lista</label>
+    <select id="type"><option value="m3u">Link M3U</option><option value="xtream">Xtream Codes (server, utente, password)</option></select>
+  </div>
+  <p id="keep" class="info">Indirizzi e password salvati non si possono rileggere: lascia vuoto ciò che non cambia.</p>
+  <div id="m3u">
+    <label for="url">Link della playlist</label>
+    <input id="url" type="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://…">
+  </div>
+  <div id="xtream">
+    <label for="server">Server</label>
+    <input id="server" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="tv.esempio.it:8080">
+    <label for="username">Utente</label>
+    <input id="username" autocapitalize="none" autocomplete="off" spellcheck="false">
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="new-password">
+  </div>
+  <label for="name">Nome <span id="name-note">(facoltativo)</span></label>
+  <input id="name" maxlength="60" autocomplete="off">
+  <div id="guide-field">
+    <label for="guide">Link della guida XMLTV (facoltativo: di solito lo dice la lista)</label>
+    <input id="guide" type="url" autocapitalize="none" autocomplete="off" spellcheck="false">
+  </div>
+  <button id="save" class="main">Salva</button>
+</form>
+
+<p id="message" role="status" aria-live="polite"></p>
+<script src="remote.js"></script>
+</body>
+</html>

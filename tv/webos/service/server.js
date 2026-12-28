@@ -6,15 +6,16 @@
 'use strict';
 const crypto = require('crypto');
 const http = require('http');
-const os = require('os');
 const { open, read, UserError } = require('./http');
 const { M3uReader } = require('./m3u');
 const xtream = require('./xtream');
 const { GuideReader, nowNext } = require('./guide');
-const { phoneHtml, phoneCss, phoneJs } = require('./phone');
+const { Lcn, isLcn, nameKey } = require('./lcn');
+const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numberOf } = require('./view');
+const { Remote, cleanDevices, reply, body, sameText } = require('./remote');
 
 const REFRESH = 12 * 3600000, RETRY = 60000;
-const PHONE_PORT = 8755;
+const SAVE_TIMEOUT = 8000, POLL = 25000, PAGE = 200;
 
 async function loadLink(url) {
   const reader = new M3uReader();
@@ -40,11 +41,12 @@ async function loadList(list) {
   return loadLink((list.url || '').trim());
 }
 
-/** Tiene solo i campi noti, così dal telefono non entra altro. */
+/** Tiene solo i campi noti, così da fuori non entra altro. */
 function cleanList(raw) {
   const s = (k, max) => (typeof (raw || {})[k] === 'string' ? raw[k].trim().slice(0, max || 2000) : '');
   const type = s('type') === 'xtream' ? 'xtream' : 'm3u';
-  const out = { type, name: s('name', 60) || (type === 'xtream' ? 'Xtream Codes' : 'Playlist') };
+  const id = /^[0-9a-f]{16}$/.test(s('id')) ? s('id') : crypto.randomBytes(8).toString('hex');
+  const out = { id, type, name: s('name', 60) || (type === 'xtream' ? 'Xtream Codes' : 'Playlist') };
   if (type === 'xtream') Object.assign(out, { server: s('server'), username: s('username', 200), password: s('password', 200) });
   else {
     out.url = s('url');
@@ -54,24 +56,57 @@ function cleanList(raw) {
     out.guide = s('guide');
     if (!/^https?:\/\//i.test(out.guide)) throw new UserError('Il link della guida deve cominciare con http:// o https://');
   }
+  if (raw && raw.off) out.off = true;
+  // Ultima modifica: servirà a confrontare la lista con quella di un'altra app.
+  if (raw && Number.isSafeInteger(raw.changed) && raw.changed > 0) out.changed = raw.changed;
+  const view = cleanView(raw && raw.view);
+  if (view) out.view = view;
   return out;
 }
 
-const sameText = (a, b) => {
-  const h = (s) => crypto.createHash('sha256').update(String(s)).digest();
-  return crypto.timingSafeEqual(h(a), h(b));
-};
+const NO_GROUP = 'Senza gruppo';
+
+/** Ciò da cui dipendono i canali di una lista. */
+const linkOf = (l) => JSON.stringify([l.type, l.url, l.server, l.username, l.password]);
+
+/** Voci il cui nome contiene ogni parola di `q`. */
+function matching(all, q, nameOf) {
+  const words = nameKey(q || '').split(' ').filter(Boolean);
+  if (!words.length) return all;
+  return all.filter((x) => { const name = nameKey(nameOf(x)); return words.every((w) => name.includes(w)); });
+}
+
+const slice = (all, from) => { const i = Math.max(0, Number(from) || 0); return all.slice(i, i + PAGE); };
+
+/** Dove sta una lista, senza percorso né parametri: possono essere segreti. */
+function hostOf(list) {
+  const text = list.type === 'xtream' ? list.server : list.url;
+  try { return new URL(text.includes('://') ? text : 'http://' + text).host; } catch (e) { return ''; }
+}
+
+/** Ordine di partenza di una lista. */
+const sortOf = (list) => (list.view && list.view.sort) || 'list';
 
 class LocalServer {
   constructor() {
     this.token = crypto.randomBytes(24).toString('hex');
-    this.lists = null;
+    this.lists = [];         // liste attuali, le stesse salvate dalla pagina della TV
+    this.data = new Map();   // id della lista → { key, at, entries, guides, skipped, error }
+    this.wanted = null;      // liste del caricamento in corso
+    this.shown = null;       // ciò di cui `answer` è l'elenco
+    this.guides = null;      // guide già lette, e per quali canali
+    this.lcn = new Lcn();
+    // Cresce a ogni modifica fatta da fuori: la pagina della TV, che ha la
+    // memoria, la segue con `GET /remote` e così conferma di aver salvato.
+    this.rev = 0;
+    this.savedRev = 0;
+    this.waiting = new Set();
+    this.remote = new Remote(this, () => this.changed());
     this.byId = new Map();
     this.answer = null;
     this.programmes = new Map();
     this.loading = null;
     this.generation = 0;
-    this.phone = null;
     this.starting = null;
   }
 
@@ -89,59 +124,100 @@ class LocalServer {
 
   close() {
     this.generation++;
-    this.closePhone();
+    this.remote.close();
     if (this.http) this.http.close();
+    this.wake();
   }
 
   // ---------------------------------------------------------------- liste
 
-  setLists(lists) {
-    const text = JSON.stringify(lists);
-    if (text === this.lists && (this.loading || Date.now() - this.loadedAt < (this.failed ? RETRY : REFRESH))) return;
-    // Un aggiornamento periodico lascia a schermo i canali di prima.
-    if (text !== this.lists) { this.answer = null; this.byId = new Map(); this.programmes = new Map(); }
-    this.lists = text;
+  /** Carica le liste nuove, cambiate o vecchie; delle altre rifà l'elenco. */
+  async refresh(force) {
+    const active = this.lists.filter((l) => !l.off);
+    const old = (l) => {
+      const d = this.data.get(l.id);
+      return force || !d || d.key !== linkOf(l) || Date.now() - d.at >= (d.error ? RETRY : REFRESH);
+    };
+    const wanted = JSON.stringify(active.map((l) => [l.id, linkOf(l), l.guide]));
+    if (this.loading && this.wanted === wanted) { this.compose(); return; }
+    const missing = active.filter(old);
+    // Con una lista mai vista la TV aspetta; chi guarda intanto continua.
+    if (missing.some((l) => !this.data.has(l.id) || this.data.get(l.id).key !== linkOf(l))) this.answer = null;
+    this.wanted = wanted;
     const mine = ++this.generation;
-    this.loadedAt = Date.now();
-    this.loading = this.load(lists, mine).catch(() => {}).then(() => { if (mine === this.generation) this.loading = null; });
+    if (!missing.length) this.compose();
+    this.loading = this.load(missing, mine).catch(() => {}).then(() => { if (mine === this.generation) this.loading = null; });
   }
 
   async load(lists, mine) {
-    const byId = new Map(), channels = [], errors = [], guides = [], seen = new Map();
-    let skipped = 0;
+    if (this.lists.some((l) => !l.off && sortOf(l) !== 'list')) await this.lcn.update();
     // Una alla volta: due listoni insieme sono troppi per la memoria di una TV.
     for (const list of lists) {
-      let data;
-      try { data = await loadList(list); } catch (e) {
-        errors.push('«' + list.name + '»: ' + (e instanceof UserError ? e.message : 'lista non leggibile') + '.');
-        continue;
-      }
       if (mine !== this.generation) return;
-      skipped += data.skipped;
-      for (const g of (list.guide ? [list.guide] : data.guides)) if (!guides.includes(g)) guides.push(g);
-      for (const e of data.entries) {
-        const key = list.name + '\n' + e.group + '\n' + e.name;
-        const n = seen.get(key) || 0;
-        seen.set(key, n + 1);
-        // Stabile tra un aggiornamento e l'altro: la TV ricorda l'ultimo canale.
-        const id = crypto.createHash('sha1').update(key + '\n' + n).digest('hex').slice(0, 16);
-        byId.set(id, e);
-        channels.push({ id, name: e.name, number: e.number, group: e.group ? [e.group] : [], logo: e.logo, kind: e.kind });
+      const key = linkOf(list), before = this.data.get(list.id);
+      try { this.keep(list, await loadList(list)); } catch (e) {
+        // Se un aggiornamento fallisce, meglio i canali di prima.
+        const last = before && before.key === key ? before : { key, entries: [], guides: [], skipped: 0 };
+        this.data.set(list.id, Object.assign({}, last, { at: Date.now(), error: e instanceof UserError ? e.message : 'Lista non leggibile' }));
       }
     }
-    // Se un aggiornamento fallisce del tutto, meglio i canali di prima.
-    if (errors.length) this.failed = true;
-    if (!channels.length && errors.length && this.answer && this.byId.size) return;
-    this.failed = errors.length > 0;
-    this.byId = byId;
-    this.answer = JSON.stringify({ channels, numbered: channels.some((c) => c.number !== null), skipped, errors });
-    await this.loadGuides(guides, mine);
+    if (mine !== this.generation) return;
+    this.compose();
+    await this.loadGuides(mine);
   }
 
-  async loadGuides(urls, mine) {
-    const wanted = new Set();
-    for (const e of this.byId.values()) if (e.tvgId) wanted.add(e.tvgId.toLowerCase());
-    if (!wanted.size) return;
+  /** Tiene i canali appena letti di una lista. */
+  keep(list, data) {
+    const seen = new Map();
+    for (const e of data.entries) {
+      const key = list.id + '\n' + e.group + '\n' + e.name, n = seen.get(key) || 0;
+      seen.set(key, n + 1);
+      // Stabile tra un aggiornamento e l'altro: ci si basano l'ordine scelto
+      // e il ricordo dell'ultimo canale.
+      e.id = crypto.createHash('sha1').update(key + '\n' + n).digest('hex').slice(0, 16);
+    }
+    this.data.set(list.id, { key: linkOf(list), at: Date.now(), entries: data.entries, guides: data.guides, skipped: data.skipped, error: null });
+  }
+
+  /** Rifà l'elenco dei canali da ciò che è già in memoria. */
+  compose() {
+    const active = this.lists.filter((l) => !l.off);
+    for (const id of [...this.data.keys()]) if (!active.some((l) => l.id === id)) this.data.delete(id);
+    if (active.some((l) => { const d = this.data.get(l.id); return !d || d.key !== linkOf(l); })) return;
+    const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).at), this.lcn.version]);
+    if (this.answer && shown === this.shown) return;
+    const byId = new Map(), channels = [], errors = [];
+    let skipped = 0;
+    for (const list of active) {
+      const data = this.data.get(list.id);
+      if (data.error) errors.push('«' + list.name + '»: ' + data.error + '.');
+      skipped += data.skipped;
+      const table = this.lcn.table(sortOf(list));
+      for (const g of groupsOf(data.entries, list.view)) {
+        if (!g.shown) continue;
+        for (const e of channelsOf(g, list.view, table)) {
+          byId.set(e.id, e);
+          channels.push(Object.assign({ id: e.id, name: e.name, group: e.group ? [e.group] : [], logo: e.logo, kind: e.kind }, numberOf(e, table)));
+        }
+      }
+    }
+    this.byId = byId;
+    this.shown = shown;
+    this.answer = JSON.stringify({ channels, numbered: channels.some((c) => c.number !== null), skipped, errors });
+  }
+
+  async loadGuides(mine) {
+    const urls = [], wanted = new Set(), from = [];
+    for (const list of this.lists) {
+      const data = !list.off && this.data.get(list.id);
+      if (!data) continue;
+      from.push([list.id, data.at]);
+      for (const g of (list.guide ? [list.guide] : data.guides)) if (!urls.includes(g)) urls.push(g);
+      // Anche dei gruppi nascosti: mostrarli non deve far riscaricare tutto.
+      for (const e of data.entries) if (e.tvgId) wanted.add(e.tvgId.toLowerCase());
+    }
+    const guides = JSON.stringify([urls, from]);
+    if (!wanted.size || guides === this.guides) return;
     const all = new Map();
     for (const url of urls) {
       const reader = new GuideReader(wanted, Date.now());
@@ -151,6 +227,185 @@ class LocalServer {
       for (const [id, list] of reader.end()) if (!all.has(id)) all.set(id, list);
       this.programmes = new Map(all);
     }
+    this.guides = guides;
+  }
+
+  // ---------------------------------------------------- modifiche da fuori
+
+  /** Ciò che vede il telefono: mai indirizzi completi, utenti o password. */
+  state() {
+    return {
+      device: 'TV LG',
+      guide: true,
+      loading: !!this.loading,
+      orders: this.lcn.options(),
+      lists: this.lists.map((l) => {
+        const d = this.data.get(l.id);
+        return {
+          id: l.id, name: l.name, type: l.type, where: hostOf(l), enabled: !l.off,
+          count: d && (d.entries.length || !d.error) ? d.entries.length : null, error: d ? d.error : null, sort: sortOf(l),
+        };
+      }),
+    };
+  }
+
+  find(data) {
+    const i = this.lists.findIndex((l) => l.id === data.id);
+    if (i < 0) throw new UserError('Questa lista non c\'è più');
+    return i;
+  }
+
+  async add(data) {
+    const list = cleanList(Object.assign({}, data, { id: null, view: null, changed: Date.now() }));
+    const read = await this.check(list);
+    this.keep(list, read);
+    await this.save(this.lists.concat(list));
+  }
+
+  async edit(data) {
+    const old = this.lists[this.find(data)];
+    const given = (k) => typeof data[k] === 'string' && data[k].trim() !== '';
+    // Un server nuovo non deve ricevere la password di quello vecchio.
+    if (old.type === 'xtream' && given('server') && !(given('username') && given('password'))) throw new UserError('Se cambi il server scrivi anche utente e password');
+    const next = Object.assign({}, old);
+    for (const k of ['name', 'guide'].concat(old.type === 'xtream' ? ['server', 'username', 'password'] : ['url'])) if (given(k)) next[k] = data[k];
+    if (typeof data.enabled === 'boolean') next.off = !data.enabled;
+    const list = cleanList(next), read = linkOf(list) !== linkOf(old) ? await this.check(list) : null;
+    // Durante il controllo l'elenco può essere cambiato sulla TV.
+    this.find(data);
+    if (read) this.keep(list, read);
+    await this.replace(data, list);
+  }
+
+  /** Mette `list` al posto di quella con lo stesso identificativo. */
+  async replace(data, list) {
+    const i = this.find(data), all = this.lists.slice();
+    all[i] = Object.assign({}, list, { changed: Date.now() });
+    await this.save(all);
+  }
+
+  async move(data) {
+    const ids = this.lists.map((l) => l.id), i = this.find(data);
+    ids.splice(i, 1);
+    ids.splice(data.to < 0 ? ids.length : Number(data.to) || 0, 0, data.id);
+    await this.save(ids.map((id) => this.lists.find((l) => l.id === id)));
+  }
+
+  async remove(data) {
+    const i = this.find(data);
+    await this.save(this.lists.filter((l, n) => n !== i));
+  }
+
+  async check(list) {
+    const data = await loadList(list);
+    if (!data.entries.length) throw new UserError('Nella lista non c\'è nessun canale che la TV possa aprire');
+    return data;
+  }
+
+  // Gruppi e canali. Le chiavi sono i nomi dei gruppi, com'è nella lista, e
+  // gli identificativi dei canali.
+
+  /** La lista di `data` e i suoi canali già letti. */
+  async read(data) {
+    const list = this.lists[this.find(data)];
+    if (list.off) throw new UserError('Accendi la playlist per vederne i gruppi');
+    if (!this.data.has(list.id)) this.refresh();
+    for (let i = 0; i < 300 && !this.data.has(list.id) && this.loading; i++) await new Promise((done) => setTimeout(done, 100));
+    const read = this.data.get(list.id);
+    if (!read) throw new UserError('La lista si sta ancora caricando: riprova tra poco');
+    return { list, entries: read.entries, view: list.view || {} };
+  }
+
+  async groups(data) {
+    const { entries, view } = await this.read(data);
+    const all = groupsOf(entries, view);
+    const found = matching(all, data.q, (g) => g.name || NO_GROUP);
+    return { total: found.length, of: all.length, shown: all.filter((g) => g.shown).length, items: slice(found, data.from).map((g) => ({ key: g.name, name: g.name || NO_GROUP, count: g.entries.length, shown: g.shown })) };
+  }
+
+  async channels(data) {
+    const { entries, view } = await this.read(data);
+    const group = this.group(entries, view, data);
+    const table = this.lcn.table(view.sort), all = channelsOf(group, view, table);
+    const found = matching(all, data.q, (e) => e.name);
+    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: e.name, number: numberOf(e, table).number })) };
+  }
+
+  group(entries, view, data) {
+    const group = groupsOf(entries, view).find((g) => g.name === data.group);
+    if (!group) throw new UserError('Questo gruppo non c\'è più');
+    return group;
+  }
+
+  /** Mostra o nasconde il gruppo `key`, o tutti quelli trovati con `q`. */
+  async show(data) {
+    const { entries, view } = await this.read(data);
+    const all = groupsOf(entries, view), hidden = new Set(view.hidden);
+    for (const g of typeof data.key === 'string' ? all.filter((x) => x.name === data.key) : matching(all, data.q, (x) => x.name || NO_GROUP)) if (data.shown) hidden.delete(g.name); else hidden.add(g.name);
+    await this.look(data, { hidden: [...hidden] });
+  }
+
+  /** Porta un gruppo, o un canale di `group`, al posto `to` (-1 = in fondo). */
+  async place(data) {
+    const { entries, view } = await this.read(data);
+    const to = Number.isInteger(data.to) ? data.to : 0;
+    if (typeof data.group !== 'string') {
+      const keys = groupsOf(entries, null).map((g) => g.name);
+      await this.look(data, { groups: data.reset ? [] : shortest(keys, placed(keys, view.groups, data.key, to)) });
+      return;
+    }
+    const slot = '$' + data.group, channels = Object.assign({}, view.channels);
+    const keys = baseOrder(this.group(entries, view, data).entries, this.lcn.table(view.sort)).map((e) => e.id);
+    channels[slot] = data.reset ? [] : shortest(keys, placed(keys, channels[slot], data.key, to));
+    await this.look(data, { channels });
+  }
+
+  /** Ordine di partenza dei canali: `list` o un LCN, come `lcn:it/lazio`. Toglie quello a mano. */
+  async sort(data) {
+    if (isLcn(data.sort)) await this.lcn.update();
+    await this.look(data, { sort: data.sort, channels: {} });
+  }
+
+  async look(data, change) {
+    const list = this.lists[this.find(data)];
+    await this.replace(data, cleanList(Object.assign({}, list, { view: Object.assign({}, list.view, change) })));
+  }
+
+  async save(lists) {
+    const before = this.lists;
+    this.lists = lists;
+    try { await this.changed(); } catch (e) {
+      // Nessuno l'ha salvata: si torna a prima, così TV e telefono concordano.
+      if (this.lists === lists) { this.lists = before; this.rev++; this.wake(); }
+      throw e;
+    }
+    this.refresh();
+  }
+
+  wake() {
+    for (const w of [...this.waiting]) w();
+  }
+
+  /** Aspetta `ready`, controllato a ogni novità; falso se scade il tempo. */
+  until(ready, ms) {
+    return new Promise((done) => {
+      if (ready()) { done(true); return; }
+      const end = (ok) => { clearTimeout(timer); this.waiting.delete(look); done(ok); };
+      const look = () => { if (ready()) end(true); else if (!this.http || !this.http.listening) end(false); };
+      const timer = setTimeout(() => end(false), ms);
+      this.waiting.add(look);
+    });
+  }
+
+  /** Avvisa la pagina della TV e aspetta che abbia salvato. */
+  async changed() {
+    const mine = ++this.rev;
+    this.wake();
+    if (!await this.until(() => this.savedRev >= mine, SAVE_TIMEOUT)) throw new UserError('La TV non ha salvato la modifica: porta Palinsestra in primo piano e riprova');
+  }
+
+  remoteState() {
+    return { rev: this.rev, lists: this.lists, devices: this.remote.devices, urls: this.remote.urls(), code: this.remote.code };
   }
 
   // ------------------------------------------------------------- richieste
@@ -160,6 +415,7 @@ class LocalServer {
     // Ciò che protegge è il token, non l'origine.
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type, range');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE');
     if (req.method === 'OPTIONS') { res.statusCode = 204; res.end(); return; }
     try {
       const u = new URL(req.url, 'http://tv');
@@ -176,17 +432,36 @@ class LocalServer {
     const id = u.searchParams.get('id');
     const entry = () => { const e = this.byId.get(id); if (!e) throw new UserError('Canale non trovato'); return e; };
     switch (req.method + ' ' + u.pathname) {
-      case 'POST /lists': this.setLists((await body(req)).lists.map(cleanList)); reply(res, 200, {}); return;
-      case 'POST /check': {
-        const list = cleanList(await body(req));
-        const data = await loadList(list);
-        if (!data.entries.length) throw new UserError('Nella lista non c\'è nessun canale che la TV possa aprire');
-        reply(res, 200, { list, count: data.entries.length });
+      case 'POST /lists': {
+        // Una pagina rimasta indietro non cancella ciò che è arrivato da
+        // fuori: lo riceverà da `GET /remote`.
+        const data = await body(req);
+        if (data.rev === this.rev) {
+          this.lists = data.lists.map(cleanList);
+          this.remote.devices = cleanDevices(data.devices);
+          this.remote.update().catch(() => {});
+        }
+        if (data.load) this.refresh();
+        reply(res, 200, {});
         return;
       }
-      case 'POST /phone': reply(res, 200, await this.openPhone()); return;
-      case 'GET /phone': reply(res, 200, { lists: this.phone ? this.phone.inbox.splice(0) : [] }); return;
-      case 'DELETE /phone': this.closePhone(); reply(res, 200, {}); return;
+      case 'POST /check': {
+        const list = cleanList(await body(req));
+        reply(res, 200, { count: (await this.check(list)).entries.length, list });
+        return;
+      }
+      case 'POST /pair': await this.remote.startPairing(); reply(res, 200, this.remoteState()); return;
+      case 'DELETE /pair': this.remote.stopPairing(); reply(res, 200, {}); return;
+      case 'GET /remote': {
+        await this.remote.update().catch(() => {});
+        const seen = Number(u.searchParams.get('rev'));
+        if (seen === this.rev) { this.savedRev = seen; this.wake(); }
+        let gone = false;
+        res.on('close', () => { gone = true; this.wake(); });
+        await this.until(() => gone || this.rev !== seen, POLL);
+        if (!gone) reply(res, 200, this.remoteState());
+        return;
+      }
       case 'GET /tv/channels':
         if (!this.answer) { reply(res, 503, { message: 'Le liste si stanno caricando' }); return; }
         res.setHeader('Content-Type', 'application/json');
@@ -256,73 +531,6 @@ class LocalServer {
     up.on('aborted', () => res.destroy());
     up.pipe(res);
   }
-
-  // -------------------------------------------------------------- telefono
-
-  /** Pagina per scrivere la lista dal telefono: aperta solo mentre la TV la mostra. */
-  async openPhone() {
-    if (!this.phone) {
-      const phone = { code: String(crypto.randomBytes(4).readUInt32BE(0) % 10000).padStart(4, '0'), inbox: [], wrong: 0, busy: false };
-      phone.http = http.createServer((req, res) => this.handlePhone(phone, req, res));
-      const listen = (port) => new Promise((done, failed) => {
-        phone.http.once('error', failed);
-        phone.http.listen(port, '0.0.0.0', () => { phone.http.removeListener('error', failed); done(); });
-      });
-      await listen(PHONE_PORT).catch(() => listen(0));
-      this.phone = phone;
-    }
-    const port = this.phone.http.address().port;
-    const found = [];
-    const cards = os.networkInterfaces();
-    for (const name of Object.keys(cards)) for (const a of cards[name]) if (!a.internal && (a.family === 'IPv4' || a.family === 4) && !a.address.startsWith('169.254.')) found.push('http://' + a.address + ':' + port);
-    if (!found.length) { this.closePhone(); throw new UserError('La TV non è collegata alla rete di casa'); }
-    return { urls: found, code: this.phone.code };
-  }
-
-  closePhone() {
-    if (this.phone) this.phone.http.close();
-    this.phone = null;
-  }
-
-  async handlePhone(phone, req, res) {
-    res.setHeader('Content-Security-Policy', 'default-src \'none\'; script-src \'self\'; style-src \'self\'; connect-src \'self\'; form-action \'none\'; base-uri \'none\'; frame-ancestors \'none\'');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    const page = { '/': ['text/html', phoneHtml], '/phone.css': ['text/css', phoneCss], '/phone.js': ['text/javascript', phoneJs] }[req.url];
-    if (req.method === 'GET' && page) { res.setHeader('Content-Type', page[0] + '; charset=utf-8'); res.end(page[1]); return; }
-    if (req.method !== 'POST' || req.url !== '/add') { reply(res, 404, { message: 'Non trovato' }); return; }
-    try {
-      const data = await body(req);
-      // Quattro cifre bastano solo se non si può provare a oltranza.
-      if (phone.wrong >= 5) throw new UserError('Troppi codici sbagliati: sulla TV esci da questa schermata e rientra');
-      if (!sameText(data.code, phone.code)) { phone.wrong++; throw new UserError('Codice sbagliato: è quello mostrato dalla TV'); }
-      if (phone.busy) throw new UserError('Sto ancora controllando la lista di prima');
-      phone.busy = true;
-      try {
-        const list = cleanList(data);
-        const loaded = await loadList(list);
-        if (!loaded.entries.length) throw new UserError('Nella lista non c\'è nessun canale che la TV possa aprire');
-        phone.inbox.push(list);
-        reply(res, 200, { count: loaded.entries.length });
-      } finally { phone.busy = false; }
-    } catch (e) { reply(res, 400, { message: e instanceof UserError ? e.message : 'Dati non validi' }); }
-  }
-}
-
-function reply(res, status, data) {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
-  res.end(JSON.stringify(data));
-}
-
-function body(req) {
-  return new Promise((done, failed) => {
-    const parts = [];
-    let size = 0;
-    req.on('data', (c) => { size += c.length; if (size > 200000) { req.destroy(); failed(new UserError('Troppi dati')); } else parts.push(c); });
-    req.on('end', () => { try { done(JSON.parse(Buffer.concat(parts).toString('utf8'))); } catch (e) { failed(new UserError('Dati non validi')); } });
-    req.on('error', failed);
-  });
 }
 
 /** Primo pezzo di una risposta, rimesso al suo posto: chi legge dopo lo ritrova. */

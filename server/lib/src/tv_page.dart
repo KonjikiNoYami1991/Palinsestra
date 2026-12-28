@@ -221,7 +221,9 @@ function setChannels(all) {
   const oldGroup = groups[group] ? groups[group].name : null;
   const oldId = shown[selected] ? shown[selected].id : store.get(LAST);
   channels = all;
-  const byName = new Map([[ALL, all]]);
+  // Coi numeri del digitale terrestre «Tutti i canali» comincia da quelli.
+  const lcn = all.filter((c) => c.lcn).sort((a, b) => a.number - b.number);
+  const byName = new Map([[ALL, lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all]]);
   for (const c of all) {
     c.groupName = c.group.join(' › ') || 'Senza gruppo';
     if (!byName.has(c.groupName)) byName.set(c.groupName, []);
@@ -706,5 +708,7 @@ const tick = () => { $('clock').textContent = new Date().toLocaleTimeString('it-
 tick();
 setInterval(() => { tick(); render(); drawBar(); }, 30000);
 
+// Liste cambiate dal telefono: si prendono i canali nuovi, senza fermare il video.
+if (host) host.onchange = (change) => { if (change.lists) start(); };
 if (host || token) start(); else pair();
 ''';

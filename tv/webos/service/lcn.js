@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Numeri dei canali del digitale terrestre (data/lcn/). Stesse regole di
+// app/lib/src/lcn.dart e, per i nomi, di NameNormalizer in library_core.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { readAll } = require('./http');
+
+// Finché il repository è privato non risponde: vale la copia inclusa.
+const LATEST = 'https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/data/lcn/';
+const AGAIN = 24 * 3600000;
+
+const QUALITY = new Set(('sd hd fhd uhd qhd hq lq 2k 4k 8k hdr hevc h264 h265 avc av1 480p 576p 576i 720p 1080p 1080i 2160p '
+  + '25fps 30fps 50fps 60fps backup alt bk').split(' '));
+const SMALL = { 'ᴴ': 'h', 'ᴰ': 'd', 'ᶠ': 'f', 'ᵁ': 'u', 'ˢ': 's', 'ᴷ': 'k', 'ᴿ': 'r', 'ß': 'ss' };
+const tokens = (s) => s.match(/[a-z0-9]+|\+\d*/g) || [];
+
+/** Chiave del nome di un canale: `RAI1 ᴴᴰ` e `Rai 1` danno `rai 1`. */
+function nameKey(name) {
+  let s = Array.from(String(name).toLowerCase()).map((c) => SMALL[c] || c).join('').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  s = s.replace(/h\.26/g, 'h26').replace(/[([{]([^)\]}]*)[)\]}]/g, (all, inner) => {
+    const t = tokens(inner);
+    return t.length && t.every((x) => QUALITY.has(x)) ? ' ' : ' ' + inner + ' ';
+  });
+  const t = tokens(s);
+  while (t.length > 1 && QUALITY.has(t[t.length - 1])) t.pop();
+  return t.map((x) => x.replace(/([a-z])(?=\d)|(\d)(?=[a-z])/g, '$1$2 ')).join(' ');
+}
+
+class LcnTable {
+  /** Numeri di un paese; con `region`, quelli locali vincono sui nazionali. */
+  constructor(country, region) {
+    this.names = new Map();
+    this.starts = [];
+    this.numbers = new Set();
+    this.prefix = new RegExp('^(' + country.prefixes.join('|') + ') ');
+    if (region) this.add(region.channels);
+    this.add(country.channels);
+  }
+
+  add(channels) {
+    for (const k of Object.keys(channels)) {
+      const n = Number(k);
+      this.numbers.add(n);
+      for (const name of channels[k]) {
+        const key = nameKey(name);
+        if (String(name).endsWith('*')) this.starts.push([key + ' ', n], [key, n]);
+        else if (key && !this.names.has(key)) this.names.set(key, n);
+      }
+    }
+  }
+
+  /** Numero di un canale, dal nome e poi dal `tvg-id`; `null` se non c'è. */
+  of(name, tvgId) {
+    const plain = nameKey(name);
+    // `IT: Rai 1` e `IT | Rai 1`: il paese davanti non fa parte del nome.
+    for (const key of [plain, plain.replace(this.prefix, ''), nameKey(String(tvgId || '').replace(/\.[a-z]{2}(@.*)?$/i, ''))]) {
+      if (this.names.has(key)) return this.names.get(key);
+      const start = key && this.starts.find(([s]) => (s.endsWith(' ') ? key.startsWith(s) : key === s));
+      if (start) return start[1];
+    }
+    return null;
+  }
+}
+
+function checkChannels(channels) {
+  if (!channels || typeof channels !== 'object') throw new Error('tabella non valida');
+  for (const k of Object.keys(channels)) if (!/^[1-9]\d{0,2}$/.test(k) || !Array.isArray(channels[k]) || channels[k].some((n) => typeof n !== 'string')) throw new Error('tabella non valida');
+}
+
+/** Controlla un file di data/lcn/ e lo restituisce. */
+function checkCountry(data) {
+  if (!data || typeof data.updated !== 'string' || typeof data.name !== 'string' || !data.regions || typeof data.regions !== 'object') throw new Error('tabella non valida');
+  if (!Array.isArray(data.prefixes) || !data.prefixes.length || data.prefixes.some((p) => !/^[a-z ]+$/.test(p))) throw new Error('tabella non valida');
+  checkChannels(data.channels);
+  for (const key of Object.keys(data.regions)) {
+    if (!/^[a-z0-9-]+$/.test(key) || typeof data.regions[key].name !== 'string') throw new Error('tabella non valida');
+    checkChannels(data.regions[key].channels);
+  }
+  return data;
+}
+
+const checkIndex = (data) => data.countries.filter((c) => /^[a-z]{2}$/.test(c.code) && typeof c.updated === 'string');
+
+function included() {
+  const near = path.join(__dirname, 'page', 'lcn');
+  const dir = fs.existsSync(near) ? near : path.join(__dirname, '..', '..', '..', 'data', 'lcn');
+  const file = (name) => JSON.parse(fs.readFileSync(path.join(dir, name + '.json'), 'utf8'));
+  return new Map(checkIndex(file('index')).map((c) => [c.code, checkCountry(file(c.code))]));
+}
+
+/** Un ordine per LCN è `lcn:it` (nazionale) oppure `lcn:it/lazio`. */
+const isLcn = (sort) => typeof sort === 'string' && /^lcn:[a-z]{2}(\/[a-z0-9-]+)?$/.test(sort);
+
+class Lcn {
+  constructor(url) { this.url = url || LATEST; this.data = null; this.tables = new Map(); this.version = 0; this.asked = 0; }
+
+  get countries() { return this.data || (this.data = included()); }
+
+  /** Numeri dell'ordine `sort`; `null` se non è per LCN o il paese non c'è. */
+  table(sort) {
+    if (!isLcn(sort)) return null;
+    if (!this.tables.has(sort)) {
+      const [code, region] = sort.slice(4).split('/'), country = this.countries.get(code);
+      this.tables.set(sort, country ? new LcnTable(country, region && country.regions[region]) : null);
+    }
+    return this.tables.get(sort);
+  }
+
+  /** Ordini da proporre, paese per paese. */
+  options() {
+    return [...this.countries].map(([code, c]) => ({
+      name: c.name,
+      items: [{ sort: 'lcn:' + code, name: c.name + ' (nazionale)' }].concat(Object.keys(c.regions).map((r) => ({ sort: 'lcn:' + code + '/' + r, name: c.regions[r].name }))),
+    }));
+  }
+
+  /** Cerca numeri più recenti, al massimo una volta al giorno. In silenzio. */
+  async update() {
+    if (this.asked && Date.now() - this.asked < AGAIN) return;
+    this.asked = Date.now();
+    const file = async (name) => JSON.parse((await readAll(this.url + name + '.json', { max: 1000000, timeout: 5000 })).toString('utf8'));
+    try {
+      for (const c of checkIndex(await file('index'))) {
+        const mine = this.countries.get(c.code);
+        if (mine && mine.updated >= c.updated) continue;
+        this.countries.set(c.code, checkCountry(await file(c.code)));
+        this.tables.clear();
+        this.version++;
+      }
+    } catch (e) { /* valgono quelli che ci sono */ }
+  }
+}
+
+module.exports = { Lcn, isLcn, nameKey };

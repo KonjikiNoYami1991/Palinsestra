@@ -17,15 +17,16 @@
   <h2>Le tue liste</h2>
   <div id="all"></div>
   <button id="watch">Guarda i canali</button>
-  <button data-go="phone">Aggiungi dal telefono o dal computer</button>
+  <button data-go="phone">Gestisci dal telefono o dal computer</button>
   <button data-go="add">Aggiungi scrivendo sulla TV</button>
   <button data-go="server">Usa invece un server Palinsestra</button>
+  <div id="remote" class="row" hidden><span id="remote-text"></span><button id="unpair">Scollega tutti</button></div>
 </section>
 <section id="phone" hidden>
-  <h2>Aggiungi dal telefono</h2>
-  <p>Sul telefono o sul computer, collegato alla stessa rete, apri nel browser:</p>
+  <h2>Gestisci le liste dal telefono o dal computer</h2>
+  <p>Collegalo alla stessa rete della TV e apri nel browser:</p>
   <p id="phone-url" class="big"></p>
-  <p>e scrivi questo codice:</p>
+  <p>e scrivi questo codice. Serve solo la prima volta:</p>
   <p id="phone-code" class="big"></p>
   <button data-go="lists">Annulla</button>
 </section>

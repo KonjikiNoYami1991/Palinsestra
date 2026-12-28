@@ -9,7 +9,7 @@ const SERVER = 'palinsestra-server', MODE = 'palinsestra-mode';
 const host = window.palinsestraHost;
 const $ = (id) => document.getElementById(id);
 const pages = ['choose', 'lists', 'phone', 'add', 'server'];
-let page = null, connecting = 0, phoneTimer = null;
+let page = null, connecting = 0;
 
 const say = (text) => { $('message').textContent = text || ''; };
 
@@ -41,7 +41,7 @@ function check(server) {
 }
 
 function show(name, message) {
-  if (page === 'phone' && name !== 'phone') { clearInterval(phoneTimer); host.ask('DELETE', 'phone').catch(() => {}); }
+  if (page === 'phone' && name !== 'phone') host.stopPairing().catch(() => {});
   connecting++;
   page = name;
   for (const p of pages) $(p).hidden = p !== name;
@@ -60,7 +60,7 @@ function drawLists() {
   $('all').replaceChildren(...all.map((l, i) => {
     const row = document.createElement('div'), name = document.createElement('span'), button = document.createElement('button');
     row.className = 'row';
-    name.textContent = l.name;
+    name.textContent = l.name + (l.off ? ' (spenta)' : '');
     button.textContent = 'Togli';
     button.setAttribute('aria-label', 'Togli ' + l.name);
     button.onclick = () => {
@@ -72,29 +72,50 @@ function drawLists() {
     return row;
   }));
   if (!all.length) $('all').textContent = 'Ancora nessuna. Palinsestra non contiene canali: serve una tua lista legale.';
+  drawRemote();
 }
+
+/** Chi può già gestire le liste da fuori, e a quale indirizzo. */
+async function drawRemote() {
+  const devices = host.devices();
+  $('remote').hidden = !devices.length;
+  if (!devices.length) return;
+  const names = 'Collegati: ' + devices.map((d) => d.name).join(', ') + '.';
+  $('remote-text').textContent = names;
+  try {
+    const urls = await host.urls();
+    if (urls.length) $('remote-text').textContent = names + ' Indirizzo: ' + urls.join('  o  ');
+  } catch (e) { /* bastano i nomi */ }
+}
+
+$('unpair').onclick = () => {
+  if (!$('unpair').dataset.sure) { $('unpair').dataset.sure = '1'; $('unpair').textContent = 'Premi ancora per scollegarli'; return; }
+  host.unpairAll().then(() => show('lists', 'Nessun dispositivo collegato.'), () => say('Non riuscito: riprova.'));
+};
+$('unpair').onblur = () => { delete $('unpair').dataset.sure; $('unpair').textContent = 'Scollega tutti'; };
+
+host.onchange = ({ lists, devices }) => {
+  if (page === 'phone' && devices.length > paired) show('lists', 'Collegato: ora puoi gestire le liste da lì. Compariranno qui.');
+  // Chi sta scrivendo sulla TV non va interrotto.
+  else if (page === 'lists') { show('lists', lists ? 'Liste aggiornate dal telefono o dal computer.' : ''); }
+};
 
 function watch() {
   localStorage.setItem(MODE, 'local');
   location.href = 'tv.html';
 }
 
+let paired = 0;
 async function openPhone() {
   $('phone-url').textContent = '…';
   $('phone-code').textContent = '';
+  paired = host.devices().length;
   try {
-    const { urls, code } = await host.ask('POST', 'phone');
-    if (page !== 'phone') return;
+    const { urls, code } = await host.pair();
+    if (page !== 'phone') { host.stopPairing().catch(() => {}); return; }
     $('phone-url').textContent = urls.join('  o  ');
-    $('phone-code').textContent = code;
-  } catch (e) { if (page === 'phone') show('lists', e.status ? e.message : 'Il servizio interno dell\'app non parte.'); return; }
-  clearInterval(phoneTimer);
-  phoneTimer = setInterval(async () => {
-    try {
-      const { lists } = await host.ask('GET', 'phone');
-      if (lists.length) { host.save(host.lists().concat(lists)); show('lists', 'Aggiunta: ' + lists.map((l) => l.name).join(', ')); }
-    } catch (e) { /* si riprova */ }
-  }, 1500);
+    $('phone-code').textContent = code.slice(0, 3) + ' ' + code.slice(3);
+  } catch (e) { if (page === 'phone') show('lists', e.status ? e.message : 'Il servizio interno dell\'app non parte.'); }
 }
 
 $('add').onsubmit = async (e) => {
@@ -158,6 +179,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+if (host.devices().length) host.follow();
 const mode = localStorage.getItem(MODE), saved = localStorage.getItem(SERVER);
 if (location.hash === '#lists') { history.replaceState(null, '', 'index.html'); show('lists'); }
 else if (mode === 'local' && host.lists().length) location.replace('tv.html');

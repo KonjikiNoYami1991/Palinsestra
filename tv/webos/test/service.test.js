@@ -8,7 +8,9 @@ const zlib = require('zlib');
 const { M3uReader } = require('../service/m3u');
 const { GuideReader, nowNext, time } = require('../service/guide');
 const xtream = require('../service/xtream');
-const { LocalServer } = require('../service/server');
+const { LocalServer, cleanList } = require('../service/server');
+const { Lcn } = require('../service/lcn');
+const { groupsOf, placed, shortest } = require('../service/view');
 
 const tests = [];
 const test = (name, body) => tests.push([name, body]);
@@ -78,7 +80,7 @@ test('Xtream Codes: indirizzi accettati', () => {
   assert.strictEqual(xtream.login('  ', 'u', 'p'), null);
 });
 
-test('dalla lista al flusso, col telefono', async () => {
+test('dalla lista al flusso', async () => {
   let agents = {}, denied = false;
   const up = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -115,25 +117,8 @@ test('dalla lista al flusso, col telefono', async () => {
     assert.strictEqual(bad.status, 502);
     assert.ok(!bad.text.includes(site));
 
-    // Dal telefono: codice sbagliato, poi giusto.
-    const phone = (await post('phone')).json;
-    if (phone.urls) {
-      const u = phone.urls[0];
-      assert.ok((await ask(u + '/')).text.includes('Manda alla TV'));
-      const add = (data) => ask(u + '/add', { method: 'POST', body: JSON.stringify(data) });
-      const wrong = phone.code === '0000' ? '1111' : '0000';
-      assert.strictEqual((await add({ code: wrong, type: 'm3u', url: site + '/vai' })).status, 400);
-      const ok = await add({ code: phone.code, type: 'm3u', url: site + '/vai', name: 'Mia' });
-      assert.deepStrictEqual(ok.json, { count: 3 });
-      assert.deepStrictEqual((await get('phone')).json.lists, [{ type: 'm3u', name: 'Mia', url: site + '/vai' }]);
-      for (let i = 0; i < 5; i++) await add({ code: wrong, type: 'm3u', url: site + '/vai' });
-      assert.ok((await add({ code: phone.code, type: 'm3u', url: site + '/vai' })).json.message.startsWith('Troppi'));
-      await ask(base + 'phone', { method: 'DELETE', headers });
-      await assert.rejects(ask(u + '/'));
-    }
-
     const lists = [{ type: 'm3u', name: 'Mia', url: site + '/vai' }, { type: 'xtream', name: 'X', server: site, username: 'u', password: 'p' }, { type: 'm3u', name: 'Rotta', url: site + '/niente' }];
-    await post('lists', { lists });
+    await post('lists', { rev: 0, lists, load: true });
     let all;
     for (let i = 0; i < 100; i++) { all = await get('tv/channels'); if (all.status === 200) break; await wait(20); }
     assert.deepStrictEqual(all.json.channels.map((c) => [c.name, c.number, c.kind]), [['Uno', null, 'hls'], ['Due', null, null], ['Spento', null, 'ts'], ['Xt', 7, 'ts']]);
@@ -162,6 +147,182 @@ test('dalla lista al flusso, col telefono', async () => {
     denied = true;
     assert.ok((await post('check', lists[1])).json.message.includes('utente o password'));
   } finally { s.close(); up.close(); }
+});
+
+test('LCN: nomi, prefissi e tvg-id', () => {
+  const lcn = new Lcn('http://127.0.0.1:1/');
+  const of = (n, id, sort) => lcn.table(sort || 'lcn:it').of(n, id);
+  for (const [name, n] of [['Rai 1', 1], ['RAI1 ᴴᴰ', 1], ['IT: Rai 1 FHD', 1], ['IT | Canale 5 (HD)', 5], ['Rai 3 TGR Lazio', 3], ['LA7', 7], ['La7 Cinema HD', 29], ['HGTV - Home & Garden TV HD', 56], ['20 Mediaset', 20],
+    ['Rai 1 +1', null], ['Rai 10', null], ['Canale 50', null], ['', null], ['Telelombardia', null]]) assert.strictEqual(of(name), n, name);
+  assert.strictEqual(of('Primo canale', 'Rai1.it'), 1);
+  assert.strictEqual(of('Primo canale', 'Rai1.it@HD'), 1);
+  // La regione vince sui numeri nazionali, che restano.
+  for (const [sort, name, n] of [['lcn:it/lombardia', 'Telelombardia HD', 10], ['lcn:it/lombardia', 'Rai 1', 1], ['lcn:it/lazio', 'Teleuniverso', 12], ['lcn:it/boh', 'Rai 1', 1],
+    ['lcn:gb', 'UK: BBC One HD', 1], ['lcn:gb', 'BBC Four', 9], ['lcn:gb/scotland', 'BBC Four', 24], ['lcn:gb/wales', 'Channel 4', 7], ['lcn:gb', 'ITV2 +1', 29], ['lcn:fr', 'FR | L\'Équipe', 21], ['lcn:ie', 'RTE One', 1]]) assert.strictEqual(of(name, '', sort), n, sort + ' ' + name);
+  assert.strictEqual(lcn.table('list'), null);
+  assert.strictEqual(lcn.table('lcn:zz'), null);
+  assert.strictEqual(lcn.options()[0].items.length, 20);
+});
+
+test('LCN: si scaricano solo i paesi più recenti, e i dati sbagliati si ignorano', async () => {
+  const asked = [], line = (name) => ({ name, updated: '2999-01-01', prefixes: ['xx'], regions: {}, channels: { 7: ['Prova'] } });
+  const files = { index: { countries: [{ code: 'it', updated: '2000-01-01' }, { code: 'xx', updated: '2999-01-01' }, { code: 'fr', updated: '2999-01-01' }] }, xx: line('Nuovo'), fr: Object.assign(line('Rotto'), { channels: { 0: ['a'] } }) };
+  const up = http.createServer((req, res) => { const f = req.url.slice(1, -5); asked.push(f); res.end(JSON.stringify(files[f])); });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  try {
+    const lcn = new Lcn('http://127.0.0.1:' + up.address().port + '/');
+    await lcn.update();
+    await lcn.update();
+    assert.deepStrictEqual(asked, ['index', 'xx', 'fr']);
+    assert.strictEqual(lcn.table('lcn:xx').of('Prova'), 7);
+    assert.strictEqual(lcn.table('lcn:fr').of('TF1'), 1);
+  } finally { up.close(); }
+});
+
+test('ordine: si salva solo ciò che serve e le voci nuove vanno in fondo', () => {
+  const keys = ['a', 'b', 'c', 'd', 'e'];
+  let now = keys, first = [];
+  for (const [key, to] of [['e', 0], ['a', -1], ['c', 1], ['c', 3], ['b', 2], ['d', 0], ['e', 4]]) {
+    first = shortest(keys, placed(keys, first, key, to));
+    now = now.filter((k) => k !== key);
+    now.splice(to < 0 ? now.length : to, 0, key);
+    assert.deepStrictEqual(groupsOf(keys.map((k) => ({ group: k })), { groups: first }).map((g) => g.name), now);
+  }
+  assert.deepStrictEqual(shortest(keys, placed(keys, [], 'd', 0)), ['d']);
+  assert.deepStrictEqual(shortest(keys, placed(keys, ['d'], 'd', 3)), []);
+});
+
+test('gruppi e ordine dal telefono, mantenuti quando la lista cambia', async () => {
+  let extra = '', reads = 0;
+  const up = http.createServer((req, res) => {
+    reads++;
+    const line = (g, n) => '#EXTINF:-1 group-title="' + g + '",' + n + '\nhttp://s/' + encodeURIComponent(n) + '.ts\n';
+    res.end('#EXTM3U\n' + line('Film', 'Zeta') + line('Italia', 'Telelocale') + line('Italia', 'Canale 5 HD') + line('Italia', 'Rai 1') + line('Sport', 'Gol') + extra);
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const s = new LocalServer();
+  s.lcn = new Lcn('http://127.0.0.1:1/');
+  s.changed = async () => { s.rev++; };
+  await s.listen();
+  const seen = () => JSON.parse(s.answer).channels.map((c) => c.name);
+  try {
+    await s.add({ type: 'm3u', url: 'http://127.0.0.1:' + up.address().port + '/' });
+    assert.strictEqual(reads, 1, 'letta una volta sola');
+    const id = s.lists[0].id;
+    assert.deepStrictEqual(seen(), ['Zeta', 'Telelocale', 'Canale 5 HD', 'Rai 1', 'Gol']);
+    await s.place({ id, key: 'Sport', to: 0 });
+    await s.show({ id, key: 'Film', shown: false });
+    await s.sort({ id, sort: 'lcn:it' });
+    assert.deepStrictEqual(seen(), ['Gol', 'Rai 1', 'Canale 5 HD', 'Telelocale']);
+    assert.deepStrictEqual(JSON.parse(s.answer).channels.map((c) => c.number), [null, 1, 5, null]);
+    const italia = (await s.channels({ id, group: 'Italia' })).items;
+    await s.place({ id, group: 'Italia', key: italia[2].key, to: 0 });
+    assert.deepStrictEqual(seen(), ['Gol', 'Telelocale', 'Rai 1', 'Canale 5 HD']);
+    assert.strictEqual(reads, 1, 'le scelte non riscaricano niente');
+    assert.deepStrictEqual((await s.groups({ id, q: 'ital' })).items, [{ key: 'Italia', name: 'Italia', count: 3, shown: true }]);
+
+    extra = '#EXTINF:-1 group-title="Italia",Nuovo\nhttp://s/n.ts\n#EXTINF:-1 group-title="Extra",Altro\nhttp://s/x.ts\n';
+    s.refresh(true);
+    await s.loading;
+    assert.deepStrictEqual(seen(), ['Gol', 'Telelocale', 'Rai 1', 'Canale 5 HD', 'Nuovo', 'Altro']);
+    // Ciò che si salva torna uguale dopo un riavvio.
+    assert.deepStrictEqual(cleanList(JSON.parse(JSON.stringify(s.lists[0]))), s.lists[0]);
+    await s.show({ id, q: '', shown: false });
+    assert.deepStrictEqual(seen(), []);
+    await s.show({ id, q: 'extra', shown: true });
+    await s.place({ id, reset: true });
+    await s.sort({ id, sort: 'list' });
+    await s.show({ id, shown: true });
+    assert.strictEqual(s.lists[0].view, undefined);
+  } finally { s.close(); up.close(); }
+});
+
+test('gestione dal telefono', async () => {
+  let refuse = false;
+  const up = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/player_api.php') {
+      const action = u.searchParams.get('action');
+      res.end(refuse ? '{"user_info":{"auth":0}}' : action === 'get_live_categories' ? '[]' : action === 'get_live_streams' ? '[{"name":"Xt","stream_id":1}]' : '{"user_info":{"auth":1}}');
+    } else if (u.pathname === '/segreto/lista.m3u') res.end('#EXTM3U\n#EXTINF:-1,Uno\nhttp://s/1.ts\n#EXTINF:-1,Due\nhttp://s/2.ts\n');
+    else { res.statusCode = 404; res.end(); }
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const site = 'http://127.0.0.1:' + up.address().port;
+  const s = new LocalServer();
+  const { port, token } = await s.listen();
+  const tv = (method, p, data) => ask('http://127.0.0.1:' + port + '/' + p, { method, headers: { Authorization: 'Bearer ' + token }, body: data && JSON.stringify(data) });
+  // La pagina della TV: salva ciò che arriva e lo conferma.
+  const saved = { rev: 0, lists: [], devices: [] };
+  let following = true;
+  const follow = (async () => { while (following) { const r = (await tv('GET', 'remote?rev=' + saved.rev)).json; if (following) Object.assign(saved, { rev: r.rev, lists: r.lists, devices: r.devices }); } })().catch(() => {});
+  try {
+    const pair = await tv('POST', 'pair');
+    if (pair.status !== 200) return; // macchina senza rete
+    const { code, urls } = pair.json;
+    assert.ok(/^\d{6}$/.test(code));
+    const home = 'http://127.0.0.1:' + new URL(urls[0]).port + '/';
+    for (const f of ['', 'remote.css', 'remote.js']) assert.strictEqual((await ask(home + f)).status, 200);
+    let key = '';
+    const phone = (p, data) => ask(home + p, { method: data ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + key, 'User-Agent': 'Mozilla (iPhone)' }, body: data && JSON.stringify(data) });
+
+    // Senza codice giusto non si vede e non si tocca niente.
+    assert.strictEqual((await phone('api/state')).status, 401);
+    assert.strictEqual((await phone('api/add', { type: 'm3u', url: site })).status, 401);
+    assert.strictEqual((await phone('api/state?token=' + token)).status, 401);
+    const wrong = code === '000000' ? '111111' : '000000';
+    assert.strictEqual((await phone('login', { code: wrong })).status, 400);
+    key = (await phone('login', { code })).json.token;
+    assert.deepStrictEqual(saved.devices.map((d) => d.name), ['iPhone']);
+    assert.ok(!JSON.stringify(saved).includes(key));
+    assert.strictEqual((await phone('login', { code })).status, 400, 'il codice vale una volta');
+    assert.strictEqual((await phone('api/constructor', {})).status, 404);
+
+    let r = await phone('api/add', { type: 'm3u', name: 'Mia', url: site + '/segreto/lista.m3u?token=abc' });
+    assert.strictEqual(r.status, 200, r.text);
+    assert.strictEqual(saved.lists[0].name, 'Mia');
+    r = await phone('api/add', { type: 'xtream', name: 'X', server: site, username: 'utente', password: 'parola' });
+    assert.strictEqual(r.json.lists.length, 2);
+    assert.ok(!/segreto|abc|utente|parola/.test(r.text), 'mai credenziali');
+    assert.strictEqual((await phone('api/add', { type: 'm3u', url: site + '/no' })).status, 400);
+    const [mia, x] = saved.lists.map((l) => l.id);
+    for (let i = 0; i < 100 && (await phone('api/state')).json.loading; i++) await wait(20);
+    assert.deepStrictEqual((await phone('api/state')).json.lists.map((l) => l.count), [2, 1]);
+
+    // Nome e ordine cambiano senza richiedere le credenziali.
+    r = await phone('api/edit', { id: x, name: 'Nuova' });
+    assert.strictEqual(saved.lists[1].password, 'parola');
+    assert.strictEqual(r.json.lists[1].name, 'Nuova');
+    assert.ok((await phone('api/edit', { id: x, server: 'altro.it' })).json.message.includes('password'));
+    refuse = true;
+    assert.strictEqual((await phone('api/edit', { id: x, password: 'sbagliata' })).status, 400);
+    assert.strictEqual(saved.lists[1].password, 'parola');
+    await phone('api/move', { id: x, to: 0 });
+    assert.deepStrictEqual(saved.lists.map((l) => l.id), [x, mia]);
+    r = await phone('api/edit', { id: x, enabled: false });
+    assert.strictEqual(r.json.lists[0].enabled, false);
+    for (let i = 0; i < 100 && (await tv('GET', 'tv/channels')).status !== 200; i++) await wait(20);
+    assert.deepStrictEqual((await tv('GET', 'tv/channels')).json.channels.map((c) => c.name), ['Uno', 'Due']);
+    await phone('api/remove', { id: x });
+    assert.deepStrictEqual(saved.lists.map((l) => l.id), [mia]);
+
+    // Una pagina della TV rimasta indietro non cancella le modifiche.
+    await tv('POST', 'lists', { rev: 0, lists: [], devices: [] });
+    assert.strictEqual((await phone('api/state')).json.lists.length, 1);
+    // Tolti i dispositivi dalla TV, la porta si chiude.
+    await tv('POST', 'lists', { rev: saved.rev, lists: saved.lists, devices: [] });
+    const after = await phone('api/state').catch(() => ({ status: 401 }));
+    assert.strictEqual(after.status, 401);
+
+    // Troppi codici sbagliati: poi non vale più nemmeno quello giusto.
+    const again = (await tv('POST', 'pair')).json;
+    const door = 'http://127.0.0.1:' + new URL(again.urls[0]).port + '/login';
+    const attempt = (c) => ask(door, { method: 'POST', body: JSON.stringify({ code: c }) });
+    for (let i = 0; i < 5; i++) await attempt(again.code === '000000' ? '111111' : '000000');
+    assert.ok((await attempt(again.code)).json.message.startsWith('Troppi'));
+    await tv('DELETE', 'pair');
+    await assert.rejects(attempt(again.code));
+  } finally { following = false; s.close(); up.close(); await follow; }
 });
 
 (async () => {

@@ -56,7 +56,7 @@ for name in "${pkgs[@]}"; do
     command -v node >/dev/null 2>&1 || { echo "✗ tv: Node.js mancante (https://nodejs.org/)"; fail=1; continue; }
     cd "$ROOT/tv" || { fail=1; continue; }
     bad=0
-    for f in ui/*.js webos/*.js webos/app/*.js webos/service/*.js webos/test/*.js; do
+    for f in ui/*.js remote/*.js webos/*.js webos/app/*.js webos/service/*.js webos/test/*.js; do
       if ! out="$(node --check "$f" 2>&1)"; then echo "✗ tv: $f"; echo "$out" | head -8; bad=1; fi
     done
     [ $bad = 0 ] || { fail=1; continue; }
