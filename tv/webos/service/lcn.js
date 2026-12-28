@@ -4,6 +4,7 @@
 // Numeri dei canali del digitale terrestre (data/lcn/). Stesse regole di
 // app/lib/src/lcn.dart e, per i nomi, di NameNormalizer in library_core.
 'use strict';
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { readAll } = require('./http');
@@ -51,7 +52,8 @@ class LcnTable {
     this.numbers = new Set();
     this.prefix = new RegExp('^(' + country.prefixes.join('|') + ') ');
     if (region) this.add(region.channels);
-    this.add(country.channels);
+    // Certi territori hanno una numerazione tutta loro (Francia d'oltremare).
+    if (!region || region.only !== true) this.add(country.channels);
   }
 
   add(channels) {
@@ -96,13 +98,15 @@ function checkCountry(data) {
   return data;
 }
 
+const checkNone = (data) => (Array.isArray(data.unnumbered) ? data.unnumbered : []).filter((c) => c && typeof c.name === 'string' && typeof c.note === 'string').map((c) => ({ name: c.name, note: c.note }));
 const checkIndex = (data) => data.countries.filter((c) => /^[a-z]{2}$/.test(c.code) && typeof c.updated === 'string');
 
 function included() {
   const near = path.join(__dirname, 'page', 'lcn');
   const dir = fs.existsSync(near) ? near : path.join(__dirname, '..', '..', '..', 'data', 'lcn');
   const file = (name) => JSON.parse(fs.readFileSync(path.join(dir, name + '.json'), 'utf8'));
-  return new Map(checkIndex(file('index')).map((c) => [c.code, checkCountry(file(c.code))]));
+  const index = file('index');
+  return { countries: new Map(checkIndex(index).map((c) => [c.code, checkCountry(file(c.code))])), unnumbered: checkNone(index) };
 }
 
 /** Un ordine per LCN è `lcn:it` (nazionale) oppure `lcn:it/lazio`. */
@@ -111,7 +115,7 @@ const isLcn = (sort) => typeof sort === 'string' && /^lcn:[a-z]{2}(\/[a-z0-9-]+)
 class Lcn {
   constructor(url) { this.url = url || LATEST; this.data = null; this.tables = new Map(); this.version = 0; this.asked = 0; }
 
-  get countries() { return this.data || (this.data = included()); }
+  get countries() { if (!this.data) { const all = included(); this.data = all.countries; this.unnumbered = all.unnumbered; } return this.data; }
 
   /** Numeri dell'ordine `sort`; `null` se non è per LCN o il paese non c'è. */
   table(sort) {
@@ -123,27 +127,35 @@ class Lcn {
     return this.tables.get(sort);
   }
 
-  /** Ordini da proporre, paese per paese. */
+  /** Paesi senza numerazione, con il perché. */
+  none() { return this.countries && this.unnumbered; }
+
+  /** Ordini da proporre, paese per paese: il primo è il nazionale. `note` dice perché mancano le regioni. */
   options() {
-    return [...this.countries].map(([code, c]) => ({
+    return [...this.countries].map(([code, c]) => Object.assign({
       name: c.name,
       items: [{ sort: 'lcn:' + code, name: c.name + ' (nazionale)' }].concat(Object.keys(c.regions).map((r) => ({ sort: 'lcn:' + code + '/' + r, name: c.regions[r].name }))),
-    }));
+    }, typeof c.regional === 'string' && !Object.keys(c.regions).length ? { note: c.regional } : {}));
   }
 
   /** Cerca numeri più recenti, al massimo una volta al giorno. In silenzio. */
   async update() {
     if (this.asked && Date.now() - this.asked < AGAIN) return;
     this.asked = Date.now();
-    const file = async (name) => JSON.parse((await readAll(this.url + name + '.json', { max: 1000000, timeout: 5000 })).toString('utf8'));
+    const raw = (name) => readAll(this.url + name + '.json', { max: 1000000, timeout: 5000 });
     try {
-      for (const c of checkIndex(await file('index'))) {
+      const index = JSON.parse((await raw('index')).toString('utf8'));
+      for (const c of checkIndex(index)) {
         const mine = this.countries.get(c.code);
         if (mine && mine.updated >= c.updated) continue;
-        this.countries.set(c.code, checkCountry(await file(c.code)));
+        const bytes = await raw(c.code);
+        // L'impronta dell'indice, se c'è, deve tornare.
+        if (typeof c.sha256 === 'string' && crypto.createHash('sha256').update(bytes).digest('hex') !== c.sha256) throw new Error('impronta diversa');
+        this.countries.set(c.code, checkCountry(JSON.parse(bytes.toString('utf8'))));
         this.tables.clear();
         this.version++;
       }
+      if (Array.isArray(index.unnumbered)) this.unnumbered = checkNone(index);
     } catch (e) { /* valgono quelli che ci sono */ }
   }
 }

@@ -173,6 +173,14 @@ test('LCN: nomi, prefissi e tvg-id', () => {
   assert.strictEqual(lcn.table('list'), null);
   assert.strictEqual(lcn.table('lcn:zz'), null);
   assert.strictEqual(lcn.options()[0].items.length, 20);
+  // Oltremare: una numerazione tutta sua, senza quella della metropoli.
+  for (const [sort, name, n] of [['lcn:fr/martinique', 'Martinique La Première', 1], ['lcn:fr/martinique', 'France 2', 4], ['lcn:fr/martinique', 'TF1', null], ['lcn:fr', 'BFM Lyon Métropole', 30],
+    ['lcn:at/steiermark', 'ORF 2 Steiermark', 2], ['lcn:at', 'ORF2 HD', 2]]) assert.strictEqual(of(name, '', sort), n, sort + ' ' + name);
+  // Dove le regioni non esistono si dice, e così i paesi senza numeri.
+  const ireland = lcn.options().find((c) => c.name === 'Irlanda');
+  assert.strictEqual(ireland.items.length, 1);
+  assert.ok(ireland.note.includes('una sola numerazione'));
+  assert.ok(lcn.none().some((c) => c.name === 'Svizzera'));
 });
 
 test('LCN: si scaricano solo i paesi più recenti, e i dati sbagliati si ignorano', async () => {

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data' show BytesBuilder;
 
+import 'package:crypto/crypto.dart';
 import 'package:library_core/library_core.dart';
 
 import 'lcn_data.dart';
@@ -20,17 +21,19 @@ class LcnCountry {
     this._prefixes,
     this._channels,
     this._regions,
+    this.regional,
   );
 
   /// [FormatException] se i dati non sono come devono.
   factory LcnCountry.parse(String text) => switch (jsonDecode(text)) {
-    {
-      'name': final String name,
-      'updated': final String updated,
-      'prefixes': final List<Object?> prefixes,
-      'channels': final Map<String, Object?> channels,
-      'regions': final Map<String, Object?> regions,
-    }
+    final Map<String, Object?> all &&
+            {
+              'name': final String name,
+              'updated': final String updated,
+              'prefixes': final List<Object?> prefixes,
+              'channels': final Map<String, Object?> channels,
+              'regions': final Map<String, Object?> regions,
+            }
         when prefixes.isNotEmpty &&
             prefixes.every((p) => p is String && _prefix.hasMatch(p)) =>
       LcnCountry._(name, updated, prefixes.cast(), _read(channels), {
@@ -41,10 +44,14 @@ class LcnCountry {
               'channels': final Map<String, Object?> channels,
             }
                 when _key.hasMatch(key) =>
-              (name: name, channels: _read(channels)),
+              (
+                name: name,
+                only: value['only'] == true,
+                channels: _read(channels),
+              ),
             _ => throw const FormatException('regione non valida'),
           },
-      }),
+      }, all['regional'] is String ? all['regional']! as String : null),
     _ => throw const FormatException('tabella non valida'),
   };
 
@@ -68,7 +75,10 @@ class LcnCountry {
   final String updated;
   final List<String> _prefixes;
   final _Channels _channels;
-  final Map<String, ({String name, _Channels channels})> _regions;
+  final Map<String, ({String name, bool only, _Channels channels})> _regions;
+
+  /// Perché non ci sono numeri regionali, quando non ce ne sono.
+  final String? regional;
 }
 
 /// Numeri di un paese, con quelli di una regione se indicata.
@@ -76,8 +86,10 @@ class LcnTable {
   LcnTable._(LcnCountry country, String? region)
     : _prefix = RegExp('^(${country._prefixes.join('|')}) ') {
     // I numeri locali vincono su quelli nazionali.
-    if (country._regions[region] case final r?) _add(r.channels);
-    _add(country._channels);
+    final r = country._regions[region];
+    if (r != null) _add(r.channels);
+    // Certi territori hanno una numerazione tutta loro (Francia d'oltremare).
+    if (r == null || !r.only) _add(country._channels);
   }
 
   static const _normalizer = NameNormalizer();
@@ -157,11 +169,25 @@ class Lcn {
     };
   }
 
-  /// Ordini da proporre, paese per paese.
+  /// Paesi senza numerazione, con il perché: `[{name, note}]`.
+  late List<Map<String, Object?>> unnumbered = _unnumbered(
+    jsonDecode(lcnUnnumbered),
+  );
+
+  static List<Map<String, Object?>> _unnumbered(Object? all) => [
+    if (all case final List<Object?> all)
+      for (final c in all)
+        if (c case {'name': final String name, 'note': final String note})
+          {'name': name, 'note': note},
+  ];
+
+  /// Ordini da proporre, paese per paese: il primo è il nazionale. `note` dice
+  /// perché mancano le regioni.
   List<Map<String, Object?>> options() => [
     for (final MapEntry(key: code, value: c) in _countries.entries)
       {
         'name': c.name,
+        'note': ?(c._regions.isEmpty ? c.regional : null),
         'items': [
           {'sort': 'lcn:$code', 'name': '${c.name} (nazionale)'},
           for (final MapEntry(:key, :value) in c._regions.entries)
@@ -180,16 +206,24 @@ class Lcn {
     _asked = now;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
-      if (jsonDecode(await _read(client, 'index')) case {
-        'countries': final List<Object?> all,
-      }) {
+      final index = jsonDecode(await _read(client, 'index'));
+      if (index case {'countries': final List<Object?> all}) {
         for (final c in all) {
           if (c case {'code': final String code, 'updated': final String date}
               when RegExp(r'^[a-z]{2}$').hasMatch(code) &&
                   date.compareTo(_countries[code]?.updated ?? '') > 0) {
-            _countries[code] = LcnCountry.parse(await _read(client, code));
+            final text = await _read(client, code);
+            // L'impronta dell'indice, se c'è, deve tornare.
+            if (c['sha256'] case final String sum
+                when '${sha256.convert(utf8.encode(text))}' != sum) {
+              throw const FormatException('impronta diversa');
+            }
+            _countries[code] = LcnCountry.parse(text);
             _tables.clear();
           }
+        }
+        if (index['unnumbered'] case final List<Object?> none) {
+          unnumbered = _unnumbered(none);
         }
       }
     } on Exception catch (e) {

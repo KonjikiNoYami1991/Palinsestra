@@ -112,20 +112,31 @@ async function go() {
   watch();
 }
 
-/** Ordini possibili: quello della lista, o i numeri del digitale terrestre di un paese o di una regione. */
+/** Paese senza numerazione che si sta guardando: si dice solo perché. */
+let peeked = -1;
+
+/**
+ * Ordini possibili: quello della lista, o i numeri del digitale terrestre. Prima
+ * il paese, poi «Nazionale» o una regione; dove mancano si dice perché.
+ */
 function orders(now) {
-  const select = $('sort'), option = (sort, name) => new Option(name, sort);
-  const all = JSON.stringify(state.orders);
+  const select = $('sort'), region = $('sort-region'), option = (value, name) => new Option(name, value);
+  const none = state.unnumbered || [], all = JSON.stringify([state.orders, none]);
   if (select.dataset.all !== all) {
     select.dataset.all = all;
-    select.replaceChildren(option('list', 'Come nella lista'), ...state.orders.map((country) => {
-      const group = document.createElement('optgroup');
-      group.label = 'Numeri della TV (LCN): ' + country.name;
-      group.append(...country.items.map((o) => option(o.sort, o.name)));
-      return group;
-    }));
+    const group = (label, items) => { const g = document.createElement('optgroup'); g.label = label; g.append(...items); return g; };
+    select.replaceChildren(option('list', 'Come nella lista'), group('Numeri della TV (LCN)', state.orders.map((c, i) => option('c' + i, c.name))),
+      ...(none.length ? [group('Senza numerazione', none.map((c, i) => option('n' + i, c.name)))] : []));
+    peeked = -1;
   }
-  select.value = now;
+  const at = state.orders.findIndex((c) => c.items.some((o) => o.sort === now)), country = state.orders[at];
+  select.value = peeked >= 0 ? 'n' + peeked : country ? 'c' + at : 'list';
+  const regions = peeked < 0 && country && country.items.length > 1;
+  $('sort-region-label').hidden = region.hidden = !regions;
+  if (regions) { region.replaceChildren(...country.items.map((o, i) => option(o.sort, i ? o.name : 'Nazionale'))); region.value = now; }
+  const note = peeked >= 0 ? none[peeked].note : country && !regions ? country.note || '' : '';
+  $('sort-note').textContent = note;
+  $('sort-note').hidden = !note;
 }
 
 /** Tutto ciò che sta attorno alle righe. */
@@ -572,7 +583,15 @@ const showAll = async (shown) => { const q = $('search').value.trim(); await cha
 $('all').onclick = () => showAll(true);
 $('none').onclick = () => showAll(false);
 $('reset').onclick = async () => { await change('place', where({ reset: true }), 'Ordine originale.'); settle(); };
-$('sort').onchange = async () => { await change('sort', { id: place.list, sort: $('sort').value }, 'Ordine cambiato.'); settle(); };
+const sortBy = async (sort) => { await change('sort', { id: place.list, sort }, 'Ordine cambiato.'); settle(); };
+$('sort').onchange = () => {
+  const v = $('sort').value, list = listNow();
+  peeked = v[0] === 'n' ? Number(v.slice(1)) : -1;
+  // Un paese senza numerazione non cambia niente: si legge solo perché.
+  if (peeked >= 0) { if (list) orders(list.sort); return; }
+  sortBy(v === 'list' ? v : state.orders[Number(v.slice(1))].items[0].sort);
+};
+$('sort-region').onchange = () => sortBy($('sort-region').value);
 $('refresh').onclick = async () => { await change('refresh', {}); settle(); watch(); };
 $('change').onclick = () => { location.hash = link({ edit: place.list }); };
 $('remove').onclick = async () => {

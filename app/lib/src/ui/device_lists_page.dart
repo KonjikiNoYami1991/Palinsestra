@@ -820,6 +820,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               child: _SortField(
                 value: '${list['sort']}',
                 orders: _state?['orders'],
+                unnumbered: _state?['unnumbered'],
                 onChanged: (sort) => _change('sort', {
                   'id': list['id'],
                   'sort': sort,
@@ -1038,52 +1039,141 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
 
 typedef _Undo = ({String path, _Json data});
 
-/// Ordine della lista o numeri del digitale terrestre, per paese e regione.
-class _SortField extends StatelessWidget {
+/// Ordine della lista o numeri del digitale terrestre: prima il paese, poi
+/// «Nazionale» o una regione. Dove mancano si dice perché.
+class _SortField extends StatefulWidget {
   const _SortField({
     required this.value,
     required this.orders,
+    required this.unnumbered,
     required this.onChanged,
   });
 
   final String value;
   final Object? orders;
+  final Object? unnumbered;
   final ValueChanged<String> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final items = <String, (String, bool)>{'list': ('Come nella lista', false)};
-    if (orders case final List<Object?> all) {
-      for (final country in all) {
-        if (country case {'items': final List<Object?> orders}) {
-          for (final (i, o) in orders.indexed) {
-            if (o case {'sort': final String sort, 'name': final String name}) {
-              items[sort] = (i == 0 ? 'Numeri LCN: $name' : name, i > 0);
-            }
-          }
-        }
-      }
-    }
-    return DropdownButtonFormField<String>(
-      key: ValueKey(value),
-      initialValue: items.containsKey(value) ? value : 'list',
-      isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Ordine e numeri dei canali',
-      ),
-      items: [
-        for (final MapEntry(:key, value: (name, inner)) in items.entries)
-          DropdownMenuItem(
-            value: key,
-            child: Padding(
-              padding: EdgeInsetsDirectional.only(start: inner ? 16 : 0),
-              child: Text(name),
-            ),
+  State<_SortField> createState() => _SortFieldState();
+}
+
+typedef _Country = ({
+  String name,
+  String? note,
+  List<({String sort, String name})> items,
+});
+
+class _SortFieldState extends State<_SortField> {
+  /// Paese senza numerazione che si sta guardando: non cambia niente.
+  String? _peeked;
+
+  List<_Country> get _countries => [
+    if (widget.orders case final List<Object?> all)
+      for (final c in all)
+        if (c
+            case {'name': final String name, 'items': final List<Object?> items}
+            when items.isNotEmpty)
+          (
+            name: name,
+            note: c['note'] as String?,
+            items: [
+              for (final o in items)
+                if (o case {
+                  'sort': final String sort,
+                  'name': final String name,
+                })
+                  (sort: sort, name: name),
+            ],
           ),
+  ];
+
+  Map<String, String> get _none => {
+    if (widget.unnumbered case final List<Object?> all)
+      for (final c in all)
+        if (c case {'name': final String name, 'note': final String note})
+          name: note,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final countries = _countries, none = _none;
+    final at = countries.indexWhere(
+      (c) => c.items.any((o) => o.sort == widget.value),
+    );
+    final country = _peeked == null && at >= 0 ? countries[at] : null;
+    final first = _peeked != null && none.containsKey(_peeked)
+        ? 'n:$_peeked'
+        : country != null
+        ? 'c:$at'
+        : 'list';
+    final note = _peeked != null
+        ? none[_peeked]
+        : country != null && country.items.length < 2
+        ? country.note ?? 'Per questo paese ci sono solo i numeri nazionali.'
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        DropdownButtonFormField<String>(
+          key: ValueKey('country $first'),
+          initialValue: first,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            labelText: 'Ordine e numeri dei canali',
+          ),
+          items: [
+            const DropdownMenuItem(
+              value: 'list',
+              child: Text('Come nella lista'),
+            ),
+            for (final (i, c) in countries.indexed)
+              DropdownMenuItem(
+                value: 'c:$i',
+                child: Text('Numeri LCN: ${c.name}'),
+              ),
+            for (final name in none.keys)
+              DropdownMenuItem(
+                value: 'n:$name',
+                child: Text('$name (senza numerazione)'),
+              ),
+          ],
+          onChanged: (v) {
+            if (v == null || v == first) return;
+            setState(
+              () => _peeked = v.startsWith('n:') ? v.substring(2) : null,
+            );
+            if (v == 'list') {
+              if (widget.value != v) widget.onChanged(v);
+            } else if (v.startsWith('c:')) {
+              final picked = countries[int.parse(v.substring(2))];
+              if (!picked.items.any((o) => o.sort == widget.value)) {
+                widget.onChanged(picked.items.first.sort);
+              }
+            }
+          },
+        ),
+        if (country != null && country.items.length > 1)
+          DropdownButtonFormField<String>(
+            key: ValueKey('region ${widget.value}'),
+            initialValue: widget.value,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Nazionale o regione'),
+            items: [
+              for (final (i, o) in country.items.indexed)
+                DropdownMenuItem(
+                  value: o.sort,
+                  child: Text(i == 0 ? 'Nazionale' : o.name),
+                ),
+            ],
+            onChanged: (v) {
+              if (v != null && v != widget.value) widget.onChanged(v);
+            },
+          ),
+        if (note != null)
+          Text(note, style: Theme.of(context).textTheme.bodySmall),
       ],
-      onChanged: (v) {
-        if (v != null && v != value) onChanged(v);
-      },
     );
   }
 }

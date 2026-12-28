@@ -130,6 +130,7 @@ class ListManager {
     'settings': true,
     'loading': library.loading,
     'orders': view.lcn.options(),
+    'unnumbered': view.lcn.unnumbered,
     'history': view.history != null,
     'vpn': vpn?.call(),
     'lists': [

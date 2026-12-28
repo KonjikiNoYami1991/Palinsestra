@@ -164,8 +164,16 @@ void main() {
     expect([for (final g in lib.topGroups) g.name], ['Italia']);
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await calm();
-    await tester.tap(find.text('Numeri LCN: Italia (nazionale)').last);
+    // Un paese senza numerazione dice solo perché.
+    await tester.tap(find.text('Svizzera (senza numerazione)').last);
+    await calm();
+    expect(find.textContaining('spento nel 2019'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await calm();
+    // Prima il paese, poi «Nazionale» o una regione.
+    await tester.tap(find.text('Numeri LCN: Italia').last);
     await until(find.text('Ordine cambiato'));
+    await until(find.text('Nazionale'));
     await tester.tap(find.text('Italia'));
     await until(find.text('1  Rai 1'));
     expect(find.text('7  La7'), findsOneWidget);

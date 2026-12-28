@@ -78,6 +78,10 @@ const lcnData = {
     lcn.write("  '$code': r'''$text''',\n");
   }
   lcn.write('};\n');
+  // I paesi senza numerazione: si dice perché, invece di tacerli.
+  final none = jsonEncode(index['unnumbered'] ?? const []);
+  if (none.contains("'''")) throw StateError("unnumbered contiene '''");
+  lcn.write("\nconst lcnUnnumbered = r'''$none''';\n");
   File('packages/backend_core/lib/src/lcn_data.dart').writeAsStringSync('$lcn');
 
   final js = File('third_party/mpegts/mpegts.js').readAsBytesSync();

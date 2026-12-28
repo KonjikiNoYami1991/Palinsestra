@@ -358,6 +358,19 @@ void main() {
       expect(lcn.table(sort)!.of(name), n, reason: '$sort $name');
     }
     expect(lcn.table('lcn:it')!.of('Primo canale', 'Rai1.it@HD'), 1);
+    // Oltremare: una numerazione tutta sua, senza quella della metropoli.
+    final martinique = lcn.table('lcn:fr/martinique')!;
+    expect(martinique.of('Martinique La Première'), 1);
+    expect(martinique.of('France 2'), 4);
+    expect(martinique.of('TF1'), isNull);
+    expect(lcn.table('lcn:fr')!.of('BFM Lyon Métropole'), 30);
+    expect(lcn.table('lcn:at/steiermark')!.of('ORF 2 Steiermark'), 2);
+    expect(lcn.table('lcn:at')!.of('ORF2 HD'), 2);
+    // Dove le regioni non esistono si dice, e così i paesi senza numeri.
+    final ireland = lcn.options().firstWhere((c) => c['name'] == 'Irlanda');
+    expect(ireland['items'], hasLength(1));
+    expect(ireland['note'], contains('una sola numerazione'));
+    expect(lcn.unnumbered.map((c) => c['name']), contains('Svizzera'));
     expect(lcn.table('list'), isNull);
     expect(lcn.table('lcn:zz'), isNull);
   });

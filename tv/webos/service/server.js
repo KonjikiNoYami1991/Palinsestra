@@ -348,6 +348,7 @@ class LocalServer {
       history: true,
       loading: !!this.loading,
       orders: this.lcn.options(),
+      unnumbered: this.lcn.none(),
       vpn: this.vpn.available ? this.vpn.about() : null,
       lists: this.lists.map((l) => {
         const d = this.data.get(l.id);

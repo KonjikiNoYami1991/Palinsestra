@@ -406,24 +406,28 @@
   }
 
   function sortName(sort) {
-    for (const country of state.orders) for (const o of country.items) if (o.sort === sort) return 'LCN ' + o.name;
+    for (const country of state.orders) for (const [i, o] of country.items.entries()) if (o.sort === sort) return 'LCN ' + (i ? o.name : country.name);
     return 'Come nella lista';
   }
 
+  /** Prima il paese, poi «Nazionale» o una regione; dove mancano si dice perché. */
   function sortPage(id) {
     const back = panel(), now = () => (listOf(id) || {}).sort;
     const pick = async (sort) => { if (await change('sort', { id, sort }, 'Ordine cambiato.', 'Un momento…')) backTo(back); };
-    const row = (o) => ({ key: o.sort, name: o.name, right: now() === o.sort ? '✓' : '', open: () => pick(o.sort) });
+    const row = (o, name) => ({ key: o.sort, name: name || o.name, right: now() === o.sort ? '✓' : '', open: () => pick(o.sort) });
     const p = page({
       title: 'Ordine e numeri dei canali', note: 'LCN = i numeri del digitale terrestre',
-      rows: () => [row({ sort: 'list', name: 'Come nella lista' })].concat(state.orders.map((country) => (country.items.length === 1 ? row(country.items[0]) : {
-        key: country.name, name: country.name, text: 'Nazionale o per regione', right: country.items.some((o) => o.sort === now()) ? '✓' : '',
+      rows: () => [row({ sort: 'list', name: 'Come nella lista' })].concat(state.orders.map((country) => ({
+        key: country.name, name: country.name, text: country.items.length > 1 ? 'Nazionale o per regione' : 'Solo nazionale', right: country.items.some((o) => o.sort === now()) ? '✓' : '',
         open: () => {
-          const inner = page({ title: 'Numeri della TV: ' + country.name, rows: () => country.items.map(row) });
+          const inner = page({
+            title: 'Numeri della TV: ' + country.name,
+            rows: () => country.items.map((o, i) => row(o, i ? o.name : 'Nazionale')).concat(country.items.length > 1 ? [] : [{ key: 'nota', name: 'Regioni', text: country.note || 'Per questo paese ci sono solo i numeri nazionali.', open: null }]),
+          });
           inner.selected = Math.max(0, country.items.findIndex((o) => o.sort === now()));
           drawPanel();
         },
-      }))),
+      })), (state.unnumbered || []).map((c) => ({ key: 'senza ' + c.name, name: c.name, text: c.note, right: 'Senza numeri', off: true, open: () => say(c.name + ': ' + c.note) }))),
     });
     p.selected = Math.max(0, p.rows().findIndex((r) => r.right));
     drawPanel();
