@@ -125,6 +125,8 @@ class Upstream {
           '<programme start="${t(-1)}" stop="${t(1)}" channel="Uno.it">'
           '<title>Tizio &amp; Caio</title></programme>$moreGuide</tv>',
         );
+      case '/bloccato.mp4':
+        res.statusCode = 451;
       case '/page':
         res.headers.contentType = ContentType.html;
         res.write('<html>scaduto</html>');
@@ -200,6 +202,23 @@ ServicesFactory servicesIn(String dir) => (vault) {
 
 Future<List<EpgFeed>> _feeds(Backend b) => b.run((s) => s.epg.feeds());
 
+/// Componente finto della VPN: risponde come quello vero e dichiara come
+/// porta quella scritta nella configurazione.
+const _vpnHelper = r'''#!/bin/sh
+read -r line
+port=$(echo "$line" | sed 's/.*PORTA\([0-9]*\).*/\1/')
+case "$line" in
+  *PASSWORD*'"username"'*'"check":true'*|*BUONA*'"check":true'*) echo '{"event":"checked","kind":"openvpn","login":false,"endpoint":"ch.example:1194","full":true,"private":[]}'; exit 0 ;;
+  *PASSWORD*'"check":true'*) echo '{"event":"checked","kind":"openvpn","login":true,"endpoint":"ch.example:1194","full":true,"private":[]}'; exit 0 ;;
+  *'"check":true'*) echo '{"event":"error","message":"manca PrivateKey"}'; exit 1 ;;
+esac
+echo '{"event":"ready","port":'$port',"private":["127.0.0.0/8"]}'
+echo '{"event":"status","state":"idle"}'
+while read -r line; do
+  case "$line" in *'"connect":true'*) echo '{"event":"status","state":"up"}' ;; esac
+done
+''';
+
 void main() {
   const admin = 'token-di-prova-abbastanza-lungo';
   late Directory tmp;
@@ -236,6 +255,9 @@ $b/page
     // Prove brevi: niente margini, se non dove servono.
     File('${tmp.path}/settings.json')
         .writeAsStringSync('{"marginBefore": 0, "marginAfter": 0}');
+    final helper = File('${tmp.path}/vpn-helper')
+      ..writeAsStringSync(_vpnHelper);
+    Process.runSync('chmod', ['+x', helper.path]);
     server = await PalinsestraServer.start(
       ServerConfig(
         dataDir: DataDir.resolve(root: tmp.path, environment: const {}),
@@ -259,6 +281,8 @@ $b/page
         giveUpAfter: const Duration(seconds: 2),
         playlistTtl: const Duration(milliseconds: 300),
       ),
+      vpnKeys: FileSecretStore(File('${tmp.path}/vpn-keys.json')),
+      vpnHelper: helper.path,
       log: (_) {},
       free: (_) async => free,
     );
@@ -457,6 +481,173 @@ $b/page
     }
     expect(((now[id]! as Map)['now'] as Map)['title'], 'Tizio & Caio');
     expect(await tv('now?ids=$id', token: token), isEmpty);
+  });
+
+  group('VPN', () {
+    late HttpServer proxy;
+    late List<String> passed;
+
+    /// Fa da tunnel: qui arriva ciò che passa dalla VPN.
+    setUp(() async {
+      passed = [];
+      proxy = await HttpServer.bind('127.0.0.1', 0);
+      proxy.listen((r) async {
+        passed.add('${r.uri.host}${r.uri.path}');
+        r.response.headers.set('content-type', 'video/mp4');
+        r.response.contentLength = 4;
+        r.response.write('SVIZ');
+        await r.response.close();
+      });
+    });
+    tearDown(() async {
+      NetworkOptions.routes = const NetworkRoutes();
+      await proxy.close(force: true);
+    });
+
+    Future<Map<String, Object?>> add(String name, String config) async =>
+        await api(
+          'POST',
+          'vpn',
+          status: 201,
+          body: {'name': name, 'config': '$config PORTA${proxy.port} '},
+        ) as Map<String, Object?>;
+
+    String idIn(Map<String, Object?> vpn) =>
+        ((vpn['profiles']! as List).last as Map<String, Object?>)['id']
+            as String;
+
+    Future<void> list(String entries) async {
+      up.playlist = '#EXTM3U\n$entries';
+      await addList();
+    }
+
+    test('solo il canale o il gruppo scelto; le chiavi a parte', () async {
+      // Nomi che fuori dal finto tunnel non esistono.
+      await list(
+        '#EXTINF:-1 group-title="Svizzera",RSI\nhttp://rsi.invalid/f.mp4\n'
+        '#EXTINF:-1 group-title="Svizzera",SRF\nhttp://srf.invalid/f.mp4\n'
+        '#EXTINF:-1 group-title="Italia",Rai\n${up.base}/film.mp4\n',
+      );
+      final v = await add('Svizzera', 'BUONA segretissima');
+      final id = idIn(v);
+      expect(jsonEncode(v), isNot(contains('segretissima')));
+      await server.vpn.flush();
+      expect(
+        File('${tmp.path}/vpn.json').readAsStringSync(),
+        isNot(contains('segretissima')),
+      );
+      final keys = File('${tmp.path}/vpn-keys.json');
+      expect(keys.readAsStringSync(), contains('segretissima'));
+      expect(keys.statSync().modeString(), 'rw-------');
+
+      final rsi = await streamOf('RSI'), srf = await streamOf('SRF');
+      final channel = Uri.parse(rsi).pathSegments.last;
+      await api('PUT', 'vpn/rules', body: {'channel': channel, 'vpn': id});
+      expect(await text(await send('GET', rsi)), 'SVIZ');
+      expect((await send('GET', srf)).statusCode, 502);
+      expect(
+        await text(await send('GET', await streamOf('Rai'))),
+        '0123456789',
+      );
+      expect(passed.toSet(), {'rsi.invalid/f.mp4'});
+
+      final targets = (await api('GET', 'vpn/targets') as List)
+          .cast<Map<String, Object?>>();
+      final group = targets.firstWhere(
+        (t) => (t['label'] as String).endsWith('Svizzera'),
+      );
+      expect(targets.map((t) => t['target']), contains('s:p'));
+      await api(
+        'PUT',
+        'vpn/rules',
+        body: {'target': group['target'], 'vpn': id},
+      );
+      expect(await text(await send('GET', srf)), 'SVIZ');
+      // Il canale vince sul suo gruppo.
+      await api('PUT', 'vpn/rules', body: {'channel': channel, 'vpn': null});
+      expect((await send('GET', rsi)).statusCode, 502);
+
+      await api('DELETE', 'vpn/$id');
+      expect(keys.readAsStringSync(), isNot(contains('segretissima')));
+      expect((await send('GET', srf)).statusCode, 502);
+    });
+
+    test(
+      'chi guarda sceglie per il canale, un utente legge soltanto',
+      () async {
+        await list(
+          '#EXTINF:-1 group-title="G",RSI\nhttp://rsi.invalid/f.mp4\n',
+        );
+        final id = idIn(await add('Svizzera', 'BUONA'));
+        final rsi = await streamOf('RSI');
+        final path = '/tv/vpn?channel=${Uri.parse(rsi).pathSegments.last}';
+        final player = server.tokens.player;
+        Future<Map<String, Object?>> ask(String method, [Object? body]) async =>
+            jsonDecode(
+              await text(await send(method, path, token: player, body: body)),
+            ) as Map<String, Object?>;
+        expect(await ask('GET'), {
+          'enabled': true,
+          'editable': true,
+          'own': false,
+          'vpn': null,
+          'inherited': null,
+          'profiles': [
+            {'id': id, 'name': 'Svizzera', 'state': 'off'},
+          ],
+        });
+        expect((await ask('PUT', {'vpn': id}))['vpn'], id);
+        expect(await text(await send('GET', rsi)), 'SVIZ');
+        expect((await ask('PUT', {'inherit': true}))['own'], false);
+        await api('POST', 'users', status: 201, body: {'name': 'Ospite'});
+        final guest = server.users.all.single.token;
+        expect((await send('GET', path, token: guest)).statusCode, 200);
+        final denied = await send('PUT', path, token: guest, body: {'vpn': id});
+        expect(denied.statusCode, 403);
+        expect((await send('GET', path)).statusCode, 401);
+      },
+    );
+
+    test('bloccato per Paese: trova la VPN da solo e se lo ricorda', () async {
+      // Un proxy normale fa da "Internet da qui", che risponde 451.
+      NetworkOptions.current = NetworkOptions(
+        proxy: '127.0.0.1:${up.http.port}',
+      );
+      addTearDown(() => NetworkOptions.current = const NetworkOptions());
+      await list(
+        '#EXTINF:-1 tvg-id="rsi.ch" group-title="G",RSI\n'
+        'http://rsi.invalid/bloccato.mp4\n',
+      );
+      final id = idIn(await add('Svizzera', 'BUONA'));
+      expect(await text(await send('GET', await streamOf('RSI'))), 'SVIZ');
+      final rules =
+          (await api('GET', 'vpn') as Map<String, Object?>)['rules'] as List;
+      expect(rules.single, containsPair('vpn', id));
+    });
+
+    test('errori chiari: password, file sbagliato, Paese', () async {
+      final r = await api(
+        'POST',
+        'vpn',
+        status: 422,
+        body: {'config': 'PASSWORD'},
+      );
+      expect((r! as Map<String, Object?>)['error'], 'login');
+      await api(
+        'POST',
+        'vpn',
+        status: 201,
+        body: {'config': 'PASSWORD', 'username': 'io', 'password': 'x'},
+      );
+      await api('POST', 'vpn', status: 400, body: {'config': 'boh'});
+      final id = server.vpn.profiles.single.id;
+      await api('PATCH', 'vpn/$id', status: 400, body: {'country': 'svizzera'});
+      await api('PATCH', 'vpn/$id', body: {'country': 'CH', 'block': true});
+      final p = server.vpn.profiles.single;
+      expect((p.country, p.block), ('ch', true));
+      await api('PATCH', 'vpn', status: 404, body: {'everything': 'altra'});
+      await api('PUT', 'vpn/rules', status: 404, body: {'target': 'g:x/y'});
+    });
   });
 
   test('sincronizzazione: ogni utente ha il suo stato', () async {

@@ -273,3 +273,12 @@ final class SecretsFileVault implements CredentialVault {
   Future<void> delete(String sourceId) =>
       write(sourceId, const SourceCredentials());
 }
+
+/// Archivio chiave/valore segreto del sistema (portachiavi, o un file
+/// riservato sul server).
+abstract interface class SecretStore {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+  Future<Map<String, String>> readAll();
+}

@@ -6,6 +6,8 @@
 library;
 
 export 'src/backend.dart';
+export 'src/country_rescue.dart';
 export 'src/epg_coverage.dart';
 export 'src/programme_query.dart';
 export 'src/services.dart';
+export 'src/vpn.dart';

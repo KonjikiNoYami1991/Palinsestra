@@ -20,7 +20,7 @@ class CountryRescue {
     this.again = const Duration(minutes: 10),
   });
 
-  final VpnController vpn;
+  final VpnService vpn;
   final PluginResolver? resolver;
   final Duration again;
 
@@ -136,7 +136,7 @@ class CountryRescue {
           auto: v.route,
         );
         await vpn.setRule(rule);
-        vpn.found.value = rule;
+        vpn.foundRule(rule);
         return true;
       });
       if (ok) return null;

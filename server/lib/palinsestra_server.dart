@@ -15,3 +15,4 @@ export 'src/settings.dart';
 export 'src/tv.dart';
 export 'src/users.dart';
 export 'src/vault.dart';
+export 'src/vpn_keys.dart';

@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../folders.dart';
 import '../library_controller.dart';
 import '../vpn.dart';
 import 'pick_file.dart';
@@ -189,7 +190,20 @@ class _VpnSectionState extends State<VpnSection> {
   }
 
   Future<void> _import() async {
-    final path = await widget.pick();
+    final String? path;
+    try {
+      path = await widget.pick();
+    } on Object {
+      // Molte TV e le Fire TV non hanno una finestra per scegliere i file.
+      if (mounted) {
+        setState(
+          () => _message =
+              'Questo dispositivo non fa scegliere i file: usa "Incolla il '
+              'testo…"',
+        );
+      }
+      return;
+    }
     if (path == null) return;
     final String text;
     try {
@@ -201,6 +215,15 @@ class _VpnSectionState extends State<VpnSection> {
         setState(() => _message = 'Non è un file di configurazione VPN');
       }
       return;
+    } finally {
+      // Lì [path] è una copia fatta per noi: contiene le chiavi, non resta.
+      if (AppFolders.mobile) {
+        try {
+          File(path).deleteSync();
+        } on FileSystemException {
+          // Già tolta.
+        }
+      }
     }
     final file = path.split(RegExp(r'[/\\]')).last;
     await _add(
@@ -242,7 +265,7 @@ class _VpnSectionState extends State<VpnSection> {
         title: Text('Togliere "${p.name}"?'),
         content: Text(
           '${vpn.inUse(p.id) ? 'Ciò che ci passa torna alla rete normale. ' : ''}'
-          'Le chiavi vengono cancellate da questo computer.',
+          'Le chiavi vengono cancellate da questo dispositivo.',
         ),
         actions: [
           TextButton(
