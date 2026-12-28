@@ -57,7 +57,10 @@ class ListManager {
         throw const RemoteRefused('Sto ancora facendo la modifica di prima');
       }
       _busy = true;
-      work = action(data).whenComplete(() => _busy = false);
+      work = action(data)
+          .whenComplete(() => _busy = false)
+          // Subito, finché si sa chi ha fatto la modifica.
+          .then((_) => view.history?.flush());
       if (op is String) _done[op] = work;
       if (_done.length > 20) _done.remove(_done.keys.first);
     }
@@ -90,6 +93,8 @@ class ListManager {
         '/api/groups' => view.groups(_find(data).id, data),
         '/api/channels' => view.channels(_find(data).id, data),
         '/api/settings' => _settings(_find(data)),
+        '/api/history' => view.history?.list(data),
+        '/api/compare' => view.history?.compared(data),
         _ => null,
       };
 
@@ -108,6 +113,8 @@ class ListManager {
         '/api/number' => _number,
         '/api/rules' => _rules,
         '/api/guides' => _guides,
+        '/api/restore' => view.history?.restored,
+        '/api/keep' => view.history?.keep,
         _ => null,
       };
 
@@ -123,6 +130,7 @@ class ListManager {
     'settings': true,
     'loading': library.loading,
     'orders': view.lcn.options(),
+    'history': view.history != null,
     'vpn': vpn?.call(),
     'lists': [
       for (final s in library.sources)

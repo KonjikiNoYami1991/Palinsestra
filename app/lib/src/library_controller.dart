@@ -667,9 +667,9 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     String id,
     String label,
     void Function(DerivedState state) op, {
-    bool version = false,
+    bool alone = false,
   }) async {
-    final u = await backend.editDerived(id, label, op, version: version);
+    final u = await backend.editDerived(id, label, op, alone: alone);
     if (u == null) return false;
     _apply(u);
     await loadFamily();
@@ -677,10 +677,6 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   }
 
   Future<String?> derivedText(String id) => backend.derivedText(id);
-  Future<List<DerivedVersion>> derivedVersions(String id) =>
-      backend.derivedVersions(id);
-  Future<bool> saveDerivedVersion(String id, String label) =>
-      backend.saveDerivedVersion(id, label);
   Future<List<TvgSuggestion>> tvgSuggestions(String id) =>
       backend.tvgSuggestions(id);
   Future<String?> exportDerived(String id, {bool withCredentials = false}) =>
@@ -695,9 +691,35 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     path: path,
   );
 
-  Future<void> restoreVersion(String id, int versionId) async {
-    _apply(await backend.restoreVersion(id, versionId));
-    await loadFamily();
+  /// Cronologia delle versioni. Per seguire da sola i cambi d'ordine la
+  /// sostituisce `RemoteLists`, che sa anche delle playlist in ordine LCN.
+  late ListHistory history = ListHistory(
+    RemoteView(this, Lcn()),
+    save: () async {},
+  );
+
+  /// Versioni di una playlist, o dell'ordine di tutto senza [id].
+  Future<List<HistoryVersion>> versions(HistoryScope scope, String? id) =>
+      history.versions(scope, id);
+
+  Future<VersionDiff?> compareVersions(
+    HistoryScope scope,
+    String? id,
+    int from, [
+    int? to,
+  ]) => history.compare(scope, id, from, to);
+
+  /// Rimette una versione. È una modifica come le altre: quella di adesso
+  /// resta in cronologia. Restituisce un avviso, se qualcosa è rimasto com'era;
+  /// lancia [RemoteRefused] se la versione non c'è più.
+  Future<String?> restoreVersion(
+    HistoryScope scope,
+    String? id,
+    int version,
+  ) async {
+    final note = await history.restore(scope, id, version);
+    if (scope == HistoryScope.editor) await loadFamily();
+    return note;
   }
 
   Future<void> undoEdit(String id, {bool redo = false}) async {
@@ -861,14 +883,6 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
 
   Future<List<String>> sourceGroups(String sourceId) =>
       backend.sourceGroups(sourceId);
-
-  /// Versioni salvate delle scelte, dalla più recente.
-  Future<List<ChoiceSnapshot>> choiceHistory(String sourceId) =>
-      backend.choiceHistory(sourceId);
-
-  /// Torna a una versione salvata (anche questo si può annullare).
-  Future<void> restoreChoices(String sourceId, SourceChoices choices) async =>
-      _apply(await backend.setChoices(sourceId, choices));
 
   /// Testo JSON con le scelte di una playlist (da copiare o salvare).
   Future<String> exportChoices(String sourceId) async =>

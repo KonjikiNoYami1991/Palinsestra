@@ -272,6 +272,76 @@ void main() {
     },
   );
 
+  test('cronologia: chi ha cambiato, confronto e ripristino', () async {
+    final t = await testBackend();
+    final lib = LibraryController(t.backend);
+    final remote = RemoteLists(library: lib, port: 0, user: () => 'io');
+    addTearDown(() async {
+      remote.dispose();
+      lib.dispose();
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    t.backend.author = 'Mac';
+    final id = await lib.addSource(name: 'A', location: t.playlistFile.path);
+    await lib.history.flush();
+    final manager = ListManager(
+      lib,
+      remote.view,
+      device: 'Prova',
+      save: () async {},
+    );
+    Future<Map<String, Object?>> read(String path, Map<String, Object?> d) =>
+        manager.read(path, d)!.then((v) => v! as Map<String, Object?>);
+    Future<Map<String, Object?>> run(String path, Map<String, Object?> d) =>
+        Backend.as('iPhone', () => manager.run(manager.action(path)!, d));
+    List<Map<String, Object?>> items(Map<String, Object?> r) =>
+        (r['items']! as List).cast();
+    List<String> groups() => [for (final g in lib.topGroups) g.name];
+
+    expect(manager.state()['history'], isTrue);
+    final before = groups();
+    final keys = items(await read('/api/groups', {'id': id}));
+    await run('/api/show', {
+      'id': id,
+      'key': keys.first['key'],
+      'shown': false,
+    });
+    await run('/api/place', {'id': id, 'key': keys.last['key'], 'to': 0});
+    expect(groups(), isNot(before));
+
+    final list = items(await read('/api/history', {'id': id}));
+    expect([for (final v in list) v['author']], ['iPhone', 'Mac']);
+    expect(list.first['current'], isTrue);
+    final diff = await read('/api/compare', {
+      'id': id,
+      'version': list.last['id'],
+    });
+    expect(diff['total'], 1);
+    expect(items(diff).single['detail'], 'gruppo nascosto');
+    await run('/api/keep', {
+      'id': id,
+      'version': list.last['id'],
+      'name': 'Buona',
+    });
+    await run('/api/restore', {'id': id, 'version': list.last['id']});
+    final after = items(await read('/api/history', {'id': id}));
+    expect(after, hasLength(3));
+    expect(after.last['name'], 'Buona');
+
+    // Senza playlist: l'ordine di tutto.
+    final order = items(await read('/api/history', {}));
+    expect([for (final v in order) v['author']], ['iPhone', null]);
+    await run('/api/restore', {'version': order.last['id']});
+    expect(groups(), before);
+    expect(items(await read('/api/history', {})), hasLength(3));
+    expect(lib.groupOrder, isEmpty);
+    await expectLater(
+      run('/api/restore', {'version': 9999}),
+      throwsA(isA<RemoteRefused>()),
+    );
+  });
+
   test('LCN: nazionale, regioni e altri paesi', () {
     final lcn = Lcn();
     for (final (sort, name, n) in [

@@ -8,7 +8,7 @@ import 'model.dart';
 import 'source_rules.dart';
 
 /// Tutte le scelte dell'utente su una sorgente: cosa importare, voci
-/// nascoste e regole automatiche. È ciò che la cronologia delle scelte
+/// nascoste e regole automatiche. È ciò che la cronologia delle versioni
 /// salva e ripristina, e ciò che si esporta.
 class SourceChoices {
   const SourceChoices({
@@ -101,23 +101,4 @@ class SourceChoices {
     }
     return true;
   }
-}
-
-/// Una versione salvata delle scelte ("com'era ieri").
-class ChoiceSnapshot {
-  const ChoiceSnapshot(
-    this.id,
-    this.sourceId,
-    this.at,
-    this.label,
-    this.choices,
-  );
-
-  final int id;
-  final String sourceId;
-  final DateTime at;
-
-  /// Cosa stava per cambiare quando è stata salvata.
-  final String label;
-  final SourceChoices choices;
 }

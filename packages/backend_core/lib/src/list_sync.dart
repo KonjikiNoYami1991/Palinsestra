@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:library_core/library_core.dart';
 
+import 'backend.dart';
 import 'device_service.dart';
 import 'list_records.dart';
 
@@ -366,18 +367,24 @@ class ListSyncService {
         }),
       );
     }
+    await Backend.as(d.name, () => _here(link, plan));
+    if (plan.orderThere case final ids?) {
+      await attempt(() => manager.call(d, 'api/order', {'ids': ids}));
+    }
+    if (failed case final e?) throw e;
+    return again;
+  }
+
+  /// Ciò che arriva dall'altro dispositivo: in cronologia porta il suo nome.
+  Future<void> _here(_Link link, SyncPlan plan) async {
     for (final r in plan.createHere) {
       link.memory.pairs.add(SyncPair(await records.create(r), '${r['id']}'));
     }
     for (final MapEntry(:key, :value) in plan.putHere.entries) {
       await records.patch(key, value);
     }
-    if (plan.orderThere case final ids?) {
-      await attempt(() => manager.call(d, 'api/order', {'ids': ids}));
-    }
     if (plan.orderHere case final ids?) await records.order(ids);
-    if (failed case final e?) throw e;
-    return again;
+    await records.view.history?.flush();
   }
 
   void _schedule() {

@@ -297,7 +297,13 @@ final class RefreshScheduler {
       syncDerived(state, docs, pull: pulled);
       final after = state.document.toBytes();
       final updated = !_equal(bytes, after);
-      if (updated || meta != state.encodeMeta()) store.saveDerivedState(state);
+      if (updated || meta != state.encodeMeta()) {
+        store.saveDerivedState(
+          state,
+          label: 'Aggiornata dalle playlist di partenza',
+          auto: true,
+        );
+      }
       _derivedSig[id] = (state.version, sig);
       final st = store.sourceStatus(id);
       store.saveSourceStatus(

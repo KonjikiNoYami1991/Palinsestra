@@ -128,10 +128,22 @@ void main() {
 
     // ... e la versione precedente è in cronologia.
     await openTab('Cronologia');
-    expect(find.text('Prima di: Regole automatiche'), findsOneWidget);
-    await tester.tap(find.text('Ripristina'));
-    await settle(tester);
-    expect(find.textContaining('Scelte riportate'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history-settings')));
+    await animate();
+    expect(find.textContaining('Regole automatiche'), findsWidgets);
+    final a = lib.sources.firstWhere((s) => s.name == 'A').id;
+    final all = await tester.runAsync(
+      () => lib.versions(HistoryScope.playlist, a),
+    );
+    await tester.tap(find.byKey(Key('version-${all!.last.id}')));
+    await animate();
+    expect(find.text('regola automatica'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('version-restore')));
+    await animate();
+    expect(find.textContaining('Versione ripristinata'), findsOneWidget);
+    expect(await tester.runAsync(() => lib.sourceRules(a)), isEmpty);
+    await tester.tap(find.byType(CloseButton));
+    await animate();
 
     // Famiglia: una figlia che mischia A e B compare sotto entrambe.
     await openTab('Famiglia');
@@ -430,13 +442,31 @@ void main() {
 
     // Versioni: c'è quella di prima del testo; ripristinarla torna indietro.
     await tool('tool-versions');
-    expect(find.text('Prima di: Modifica del testo'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Ripristina').first);
+    final versions = await tester.runAsync(
+      () => lib.versions(HistoryScope.editor, id),
+    );
+    expect(versions!.first.title, 'Modifica del testo');
+    await tester.tap(find.byKey(Key('version-${versions[1].id}')));
     await animate();
+    expect(find.textContaining('Da allora: '), findsOneWidget);
+    expect(find.text('nome: «Due» → «Due Mia»'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('version-name')));
+    await animate();
+    await tester.enterText(
+      find.byKey(const Key('version-name-field')),
+      'Quella buona',
+    );
+    await tester.tap(find.byKey(const Key('version-name-save')));
+    await animate();
+    expect(find.text('Quella buona'), findsWidgets);
+    await tester.tap(find.byKey(const Key('version-view-channels')));
+    await animate();
+    expect(find.text('Due'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('version-restore')));
+    await animate();
+    expect(find.textContaining('Ripristinata la versione'), findsWidgets);
     expect(await titles(), before);
-    await tool('tool-versions');
-    expect(find.text('Prima del ripristino'), findsOneWidget);
-    await tester.tap(find.text('Chiudi'));
+    await tester.tap(find.byType(CloseButton));
     await animate();
 
     // Guida: senza guida caricata non c'è niente da proporre.
