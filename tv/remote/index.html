@@ -27,6 +27,7 @@
     <button id="refresh-one">Aggiorna adesso</button>
     <a id="settings-link" class="button">Altre impostazioni</a>
     <button id="remove">Togli</button>
+    <a id="list-past" class="button">Cronologia</a>
   </div>
   <div id="sort-field">
     <label for="sort">Ordine e numeri dei canali</label>
@@ -53,6 +54,7 @@
     <a id="add" class="button main" href="#new">Aggiungi playlist</a>
     <button id="refresh">Aggiorna tutte</button>
     <a id="vpn-link" class="button" href="#vpn">VPN</a>
+    <a id="order-past" class="button" href="#past">Cronologia dell'ordine</a>
   </div>
   <button id="leave" class="quiet">Scollega questo dispositivo</button>
 </main>
@@ -162,6 +164,16 @@
     <input id="vpn-password" type="password" autocomplete="new-password">
     <button id="vpn-save" class="main">Aggiungi</button>
   </form>
+</section>
+
+<section id="past" hidden>
+  <div id="past-of" class="row">
+    <a id="past-settings" class="button">Impostazioni</a>
+    <a id="past-content" class="button">Canali modificati nell'editor</a>
+  </div>
+  <p id="past-info" class="info"></p>
+  <label id="past-named" class="check"><input id="past-only" type="checkbox" class="switch" role="switch"> Solo quelle con un nome</label>
+  <ul id="versions"></ul>
 </section>
 
 <p id="message" role="status" aria-live="polite"></p>

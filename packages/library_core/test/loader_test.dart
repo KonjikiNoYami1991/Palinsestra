@@ -418,27 +418,11 @@ void main() {
       expect(redactUrl('http://h.it/a.m3u'), 'http://h.it/a.m3u');
       expect(redactUrl('/percorso/file.m3u'), '/percorso/file.m3u');
     });
-    test('coverLink', () {
-      for (final (url, shown) in [
-        ('http://h.it/live/io/pw/12.ts', 'http://h.it/live/***/***/12.ts'),
-        ('http://h.it/io/pw/12', 'http://h.it/***/***/12'),
-        (
-          'http://h.it:80/io/pw/12.ts|User-Agent=X&Cookie=a%3Db',
-          'http://h.it:80/***/***/12.ts|User-Agent=X&Cookie=***',
-        ),
-        ('rtsp://io:p w@h.it/a b?q=1', 'rtsp://***@h.it/a b?q=1'),
-        (
-          'http://h.it/a.m3u8?id=3&hdToken=x&key=y',
-          'http://h.it/a.m3u8?id=3&hdToken=***&key=***',
-        ),
-        ('http://h.it/hls/rai/uno.m3u8', 'http://h.it/hls/rai/uno.m3u8'),
-        ('udp://@239.0.0.1:1234', 'udp://@239.0.0.1:1234'),
-        (
-          'plugin://plugin.video.wltvhelper/?play/rai/Rai 1',
-          'plugin://plugin.video.wltvhelper/?play/rai/Rai 1',
-        ),
-      ]) {
-        expect(coverLink(url), shown);
+    test('coverLink: gli stessi esempi della TV LG', () {
+      final all =
+          jsonDecode(File('test/cover_links.json').readAsStringSync()) as List;
+      for (final one in all.cast<List<Object?>>()) {
+        expect(coverLink(one[0]! as String), one[1]);
       }
     });
     test('urlHasCredentials', () {

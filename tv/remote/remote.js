@@ -9,7 +9,7 @@
 // Tre livelli con le stesse righe (maniglia, nome, interruttore): playlist,
 // gruppi, canali. Dove si è lo dice l'indirizzo, così «indietro» funziona:
 // #  ·  #list=ID  ·  #list=ID&in=SOTTOGRUPPI_DI  ·  #list=ID&group=CHIAVE  ·
-// #new  ·  #edit=ID  ·  #settings=ID  ·  #vpn
+// #new  ·  #edit=ID  ·  #settings=ID  ·  #vpn  ·  #past[=ID[&of=content]]
 'use strict';
 const KEY = 'palinsestra-remote';
 const $ = (id) => document.getElementById(id);
@@ -75,7 +75,7 @@ const link = (parts) => '#' + Object.keys(parts).map((k) => k + '=' + encodeURIC
 function showLogin() {
   visit++;
   clearTimeout(timer);
-  $('view').hidden = $('edit').hidden = $('settings').hidden = $('vpn').hidden = $('back').hidden = true;
+  $('view').hidden = $('edit').hidden = $('settings').hidden = $('vpn').hidden = $('past').hidden = $('back').hidden = true;
   $('login').hidden = false;
   $('title').textContent = 'Palinsestra';
   $('code').focus();
@@ -85,7 +85,7 @@ async function go() {
   if (!token) { showLogin(); return; }
   const mine = ++visit;
   const p = new URLSearchParams(location.hash.slice(1));
-  place = { list: p.get('list') || p.get('edit') || p.get('settings'), settings: p.has('settings'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn') };
+  place = { list: p.get('list') || p.get('edit') || p.get('settings') || p.get('past'), settings: p.has('settings'), past: p.has('past'), of: p.get('of'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn') };
   $('search').value = '';
   try {
     if (!state) state = await ask('api/state');
@@ -96,18 +96,19 @@ async function go() {
     return;
   }
   if (mine !== visit) return;
-  if ((place.list && !listNow()) || (place.settings && !state.settings) || (place.vpn && !state.vpn)) { location.replace('#'); return; }
+  if ((place.list && !listNow()) || (place.settings && !state.settings) || (place.vpn && !state.vpn) || (place.past && !state.history)) { location.replace('#'); return; }
   $('login').hidden = true;
   $('edit').hidden = !place.form;
   $('settings').hidden = !place.settings;
-  $('view').hidden = place.form || place.vpn || place.settings;
+  $('view').hidden = place.form || place.vpn || place.settings || place.past;
+  $('past').hidden = !place.past;
   $('vpn').hidden = !place.vpn;
-  $('back').hidden = !(place.form || place.list || place.vpn);
-  $('back').href = (place.form || place.settings) && place.list ? link({ list: place.list }) : place.group !== null || place.in ? link({ list: place.list }) : '#';
+  $('back').hidden = !(place.form || place.list || place.vpn || place.past);
+  $('back').href = (place.form || place.settings || place.past) && place.list ? link({ list: place.list }) : place.group !== null || place.in ? link({ list: place.list }) : '#';
   rows = [];
   $('rows').replaceChildren();
   scrollTo(0, 0);
-  if (place.settings) await openSettings(); else if (place.vpn) { $('title').textContent = 'VPN su ' + state.device; $('vpn-add').reset(); drawVpn(); } else if (place.form) openForm(); else { frame(); await load(); }
+  if (place.settings) await openSettings(); else if (place.vpn) { $('title').textContent = 'VPN su ' + state.device; $('vpn-add').reset(); drawVpn(); } else if (place.past) await openPast(); else if (place.form) openForm(); else { frame(); await load(); }
   watch();
 }
 
@@ -138,6 +139,9 @@ function frame() {
   $('sort-field').hidden = !inside || !list.enabled;
   if (inside) orders(list.sort);
   $('vpn-link').hidden = !state.vpn;
+  $('order-past').hidden = !state.history || !state.lists.length;
+  $('list-past').hidden = !state.history;
+  if (inside) $('list-past').href = link({ past: list.id });
   $('route-field').hidden = !inside || !list.enabled || !hasVpn();
   if (inside && hasVpn()) routes($('route'), 'Come tutto il resto (' + vpnName(state.vpn.everything) + ')', list.vpn);
   $('info').textContent = inside ? [list.where, about(list)].filter(Boolean).join(' · ') : '';
@@ -463,6 +467,102 @@ $('vpn-add').onsubmit = async (e) => {
   if (ok) { $('vpn-add').reset(); scrollTo(0, 0); }
 };
 
+// ------------------------------------------------------------------ cronologia
+
+const pastOf = (data) => Object.assign(place.list ? { id: place.list } : {}, place.of ? { of: place.of } : {}, data);
+let versions = [];
+
+function when(at) {
+  const d = new Date(at), today = new Date(), time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  const days = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
+  if (days === 0) return 'Oggi, ' + time;
+  if (days === 1) return 'Ieri, ' + time;
+  return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' }) + ', ' + time;
+}
+
+/** Le versioni di una playlist, dei canali cambiati nell'editor (`of=content`) o dell'ordine di tutto. */
+async function openPast() {
+  const mine = visit, list = listNow();
+  $('title').textContent = list ? 'Cronologia di «' + list.name + '»' : 'Cronologia dell\'ordine';
+  $('versions').replaceChildren();
+  $('past-only').checked = false;
+  $('past-of').hidden = $('past-named').hidden = true;
+  $('past-info').textContent = 'Un attimo…';
+  let answer;
+  try { answer = await ask('api/history', pastOf()); } catch (e) { if (mine === visit) { $('past-info').textContent = ''; say(e.message, true); } return; }
+  if (mine !== visit) return;
+  versions = answer.items;
+  $('past-of').hidden = !answer.content;
+  if (list) for (const [id, of] of [['past-settings', null], ['past-content', 'content']]) {
+    $(id).href = link(of ? { past: list.id, of } : { past: list.id });
+    if (place.of === of) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
+  }
+  $('past-info').textContent = !versions.length ? 'Ancora nessuna modifica: da qui in poi si tiene ogni versione.'
+    : 'Ripristinare non cancella niente: aggiunge una versione, e si può sempre tornare indietro.'
+      + (list && !answer.order && !place.of ? ' L\'ordine di gruppi e canali ha la sua cronologia, nella pagina con tutte le playlist.' : '');
+  drawPast();
+}
+
+function drawPast() {
+  $('past-named').hidden = !versions.some((v) => v.name) && !$('past-only').checked;
+  $('versions').replaceChildren(...versions.filter((v) => v.name || !$('past-only').checked).map(versionRow));
+}
+$('past-only').onchange = drawPast;
+
+const KINDS = { added: '＋', removed: '－', changed: '✎', moved: '⇅' }, KIND_NAMES = { added: 'Aggiunto', removed: 'Tolto', changed: 'Cambiato', moved: 'Spostato' };
+
+function versionRow(v) {
+  const li = element('li'), name = element('div', 'name', v.name || v.title), buttons = element('div', 'row');
+  li.dataset.key = v.id;
+  if (v.current) name.append(element('small', '', 'Versione attuale'));
+  name.append(element('small', '', [when(v.at), v.author || (v.auto ? 'automatica' : '')].filter(Boolean).join(' · ')));
+  const what = (v.name ? [v.title] : []).concat(v.labels.slice(1));
+  if (what.length) name.append(element('small', '', what.join(' · ') + (v.edits > v.labels.length ? ' · ' + v.edits + ' modifiche' : '')));
+  if (!v.current) buttons.append(button('Che cosa è cambiato', 'diff', async (b) => {
+    const open = li.querySelector('.changes');
+    if (open) { open.remove(); b.setAttribute('aria-expanded', 'false'); return; }
+    b.disabled = true;
+    try {
+      const { total, items } = await ask('api/compare', pastOf({ version: v.id })), ul = element('ul', 'changes');
+      if (!total) ul.append(element('li', '', 'È uguale a quella di adesso.'));
+      else ul.append(element('li', 'info', 'Da questa versione a quella di adesso:'));
+      for (const c of items) {
+        const row = element('li'), sign = element('span', '', KINDS[c.kind] + ' ');
+        sign.setAttribute('aria-hidden', 'true');
+        row.append(sign, element('span', 'hidden', KIND_NAMES[c.kind] + ': '), c.title);
+        if (c.detail) row.append(element('small', '', ' · ' + c.detail));
+        ul.append(row);
+      }
+      if (total > items.length) ul.append(element('li', 'info', 'e altre ' + thousands(total - items.length)));
+      li.append(ul);
+      b.setAttribute('aria-expanded', 'true');
+    } catch (e) { say(e.message, true); }
+    b.disabled = false;
+  }));
+  buttons.append(button(v.name ? 'Cambia nome' : 'Dai un nome', 'name', () => {
+    if (li.querySelector('form')) return;
+    const form = element('form'), field = element('input'), label = element('label', '', 'Nome (una versione con un nome non si cancella mai da sola)');
+    field.value = v.name || '';
+    field.maxLength = 60;
+    field.autocomplete = 'off';
+    label.append(field);
+    form.append(label, element('button', 'main', 'Salva'));
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (await change('keep', pastOf({ version: v.id, name: field.value.trim() }), 'Salvato.')) { v.name = field.value.trim() || null; drawPast(); }
+    };
+    buttons.after(form);
+    field.focus();
+  }));
+  if (!v.current) buttons.append(button('Ripristina', 'restore', async (b) => {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tocca ancora per ripristinare'; b.onblur = () => { delete b.dataset.sure; b.textContent = 'Ripristina'; }; return; }
+    b.disabled = true;
+    if (await change('restore', pastOf({ version: v.id }), 'Ripristinata la versione di ' + when(v.at).toLowerCase() + '.') || place.past) await openPast();
+  }));
+  li.append(name, buttons);
+  return li;
+}
+
 // --------------------------------------------------------------------- comandi
 
 let searching = null;
@@ -672,7 +772,7 @@ function watch() {
   clearTimeout(timer);
   timer = setTimeout(async () => {
     const mine = visit;
-    if (token && !document.hidden && !pending && !place.form && !document.querySelector('.moving, .moves')) {
+    if (token && !document.hidden && !pending && !place.form && !place.past && !document.querySelector('.moving, .moves')) {
       try {
         const fresh = await ask('api/state');
         if (mine === visit && !pending) {

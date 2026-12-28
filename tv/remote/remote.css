@@ -39,6 +39,13 @@ a.name::after { content: none; }
 .undo { margin-left: .75rem; }
 textarea { width: 100%; padding: .6rem .9rem; border-radius: .6rem; border: 1px solid #8fa39a; background: #1d2925; color: inherit; font: .9rem/1.3 ui-monospace, monospace; }
 summary { padding: .8rem 0; cursor: pointer; }
+#versions li { padding: .6rem .9rem; }
+#versions .name { flex: 1 0 100%; min-height: 0; padding: 0; }
+#versions .row, #versions form { width: 100%; margin: .5rem 0 0; }
+#versions .row button { flex: 1 0 auto; padding: .4rem .7rem; }
+#versions .changes { width: 100%; margin: .6rem 0 0; }
+#versions .changes li { display: block; margin: 0; padding: .3rem 0; background: none; border-radius: 0; border-top: 1px solid #2b3d37; }
+#past-of .button[aria-current] { border-color: #7fdcc0; color: #7fdcc0; }
 .check { display: flex; align-items: center; gap: .3rem; }
 .check .switch { margin-left: 0; }
 .moves label { width: 100%; margin: .4rem 0 0; }

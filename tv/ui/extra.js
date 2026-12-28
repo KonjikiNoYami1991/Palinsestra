@@ -316,7 +316,7 @@ function showLink(c, done) {
         + (open ? v.url : v.hidden)
         + (v.final ? '\n\nPorta a:\n' + (open ? v.final : v.finalHidden || v.final) : v.followed ? '\n\nNon rimanda ad altri indirizzi.' : '')
         + (provider ? '' : '\n\nÈ il link del server: quello del fornitore lo vede chi lo amministra.')
-        + (open ? secret ? '\n\nContiene la password o il token: non mostrarlo a chi non conosci.' : '' : '\n\nUtente, password e token sono coperti.');
+        + (open ? secret ? '\n\nContiene la password o il token: non mostrarlo a chi non conosci.' : '' : '\n\nI dati d\'accesso riconosciuti sono coperti.');
       const options = [];
       if (secret) options.push([all ? 'Copri di nuovo' : 'Mostra tutto, con il codice QR', () => { all = !all; draw(); }]);
       if (versions.length > 1) options.push(['Versione dopo', () => { i = (i + 1) % versions.length; draw(secret ? 1 : 0); }]);

@@ -743,13 +743,13 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     if (_browsing && (_browser.currentState?.back() ?? false)) return;
+    if (_statsOpen) {
+      player.showStats.value = false;
+      return;
+    }
     if (_controls.hasFocus) {
       player.toggleInfo();
       _videoFocus.requestFocus();
-      return;
-    }
-    if (_statsOpen) {
-      player.showStats.value = false;
       return;
     }
     final now = DateTime.now();

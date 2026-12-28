@@ -386,10 +386,9 @@ void main() {
     expect(find.text('Fotogrammi persi'), findsOneWidget);
     expect(find.text('non disponibile'), findsWidgets);
     expect(find.byKey(const Key('stream-info-copy')), findsNothing);
-    await back(tester); // la barra
-    expect(find.byKey(const Key('stream-info')), findsOneWidget);
-    await back(tester); // le info
+    await back(tester); // prima le info, poi la barra
     expect(find.byKey(const Key('stream-info')), findsNothing);
+    await back(tester);
     expect(find.text('Premi ancora Indietro per uscire'), findsNothing);
 
     await choose('osd-link');

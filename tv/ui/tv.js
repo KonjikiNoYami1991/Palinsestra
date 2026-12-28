@@ -795,9 +795,9 @@ function browseKey(key) {
 
 function watchKey(key) {
   const video = $('stage').querySelector('video');
-  if (action >= 0 && !$('bar').hidden && barKey(key)) return true;
-  // Indietro chiude prima le informazioni tecniche, e il video resta.
+  // Indietro chiude prima le informazioni tecniche, anche con la barra aperta.
   if (key === 'back' && info.isOpen()) { info.toggle(false); return true; }
+  if (action >= 0 && !$('bar').hidden && barKey(key)) return true;
   if (key === 'info' && !$('bar').hidden) { info.toggle(); return true; }
   if (playing && playing.item) {
     if (key === 'up') { showBar(); action = 0; showBar(); return true; }
