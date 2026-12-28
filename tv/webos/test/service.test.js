@@ -516,6 +516,11 @@ test('VPN: anche https passa dal suo proxy, e ciò che è salvato male si ignora
   const { open } = require('../service/http');
   await assert.rejects(open('https://tv.example/x', { via: { port: proxy.address().port, private: [] } }), /La VPN non raggiunge/);
   assert.deepStrictEqual(asked, ['tv.example:443']);
+  // Aperta la strada, la conversazione cifrata ci passa dentro.
+  proxy.removeAllListeners('connect');
+  const first = new Promise((done) => proxy.on('connect', (req, socket) => { socket.write('HTTP/1.1 200 OK\r\n\r\n'); socket.once('data', (d) => { done(d[0]); socket.destroy(); }); }));
+  await assert.rejects(open('https://tv.example/x', { via: { port: proxy.address().port, private: [] } }));
+  assert.strictEqual(await Promise.race([first, wait(3000)]), 0x16);
   // La rete di casa resta fuori dalla VPN.
   await assert.rejects(open('https://127.0.0.1:1/x', { via: { port: proxy.address().port, private: [] } }), /Sito non raggiungibile/);
   assert.strictEqual(asked.length, 1);

@@ -46,7 +46,8 @@ function connect(target, via, timeout) {
 function start(target, headers, via, socket) {
   if (socket) {
     const name = target.hostname.replace(/^\[|\]$/g, '');
-    return https.get(target, { headers, agent: false, createConnection: () => tls.connect({ socket, servername: net.isIP(name) ? '' : name, host: name }) });
+    // Senza `agent`: con `agent: false` Node ignora createConnection.
+    return https.get(target, { headers, createConnection: () => tls.connect({ socket, servername: net.isIP(name) ? '' : name, host: name }) });
   }
   if (!via) return (target.protocol === 'https:' ? https : http).get(target, { headers });
   return http.get({ path: target.origin + target.pathname + target.search, headers: Object.assign({ Host: target.host }, target.username ? { Authorization: 'Basic ' + Buffer.from(decodeURIComponent(target.username) + ':' + decodeURIComponent(target.password)).toString('base64') } : {}, headers), host: '127.0.0.1', port: via.port, agent: false });
