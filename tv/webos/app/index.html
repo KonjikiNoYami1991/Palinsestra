@@ -10,36 +10,9 @@
 <h1>Palinsestra</h1>
 <section id="choose" hidden>
   <h2>Da dove prendo i canali?</h2>
-  <button data-go="lists">Dalle mie liste (link M3U o Xtream Codes)</button>
+  <button id="mine">Dalle mie liste (link M3U o Xtream Codes)</button>
   <button data-go="server">Da un server Palinsestra che ho in casa</button>
 </section>
-<section id="lists" hidden>
-  <h2>Le tue liste</h2>
-  <div id="all"></div>
-  <button id="watch">Guarda i canali</button>
-  <button data-go="phone">Gestisci dal telefono o dal computer</button>
-  <button data-go="add">Aggiungi scrivendo sulla TV</button>
-  <button data-go="server">Usa invece un server Palinsestra</button>
-  <div id="remote" class="row" hidden><span id="remote-text"></span><button id="unpair">Scollega tutti</button></div>
-</section>
-<section id="phone" hidden>
-  <h2>Gestisci le liste dal telefono o dal computer</h2>
-  <p>Collegalo alla stessa rete della TV e apri nel browser:</p>
-  <p id="phone-url" class="big"></p>
-  <p>e scrivi questo codice. Serve solo la prima volta:</p>
-  <p id="phone-code" class="big"></p>
-  <button data-go="lists">Annulla</button>
-</section>
-<form id="add" novalidate hidden>
-  <h2>Aggiungi una lista</h2>
-  <label for="address-list">Link M3U, oppure server Xtream Codes</label>
-  <input id="address-list" autocomplete="off">
-  <label for="username">Utente (solo Xtream Codes)</label>
-  <input id="username" autocomplete="off">
-  <label for="password">Password (solo Xtream Codes)</label>
-  <input id="password" type="password" autocomplete="off">
-  <div class="row"><button>Aggiungi</button><button type="button" data-go="lists">Annulla</button></div>
-</form>
 <form id="server" novalidate hidden>
   <h2>Server Palinsestra</h2>
   <label for="address">Indirizzo</label>

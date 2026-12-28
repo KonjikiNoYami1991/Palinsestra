@@ -90,6 +90,8 @@ span.logo img { width: 100%; height: 100%; object-fit: contain; }
 #panel.wide #panel-list { grid-column: 1 / 3; }
 #panel-list .row { background: var(--row); }
 #panel-list .count { flex: none; }
+#panel-list .off .name, #panel-list .off .now { opacity: .55; }
+#panel-list .active .row.moving, #panel-list .row.moving { outline: .4rem dashed #fff; outline-offset: -.9rem; }
 #panel-hints { grid-row: 4; grid-column: 1 / 3; font-size: 1.5rem; }
 .empty { padding: 2rem 0; color: var(--soft); }
 #panel .active .row.selected, #ask .row.selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
@@ -130,6 +132,15 @@ span.logo img { width: 100%; height: 100%; object-fit: contain; }
 #ask-code { float: right; width: 26rem; height: 26rem; margin: 1rem 0 1rem 2rem; border-radius: .8rem; image-rendering: pixelated; }
 #ask-list { clear: both; margin-top: 1.5rem; outline: none; }
 #ask .row { height: 4.8rem; background: var(--row); overflow: hidden; white-space: nowrap; }
+/* Scrivere: in alto, perché sotto si apre la tastiera della TV. */
+#type { position: absolute; left: 50%; top: 9rem; transform: translateX(-50%); width: 90rem; padding: 2.5rem; border-radius: 1.2rem; background: var(--bg); border: .15rem solid var(--soft); box-shadow: 0 0 0 100vw rgba(0, 0, 0, .55); display: flex; flex-direction: column; gap: 1.4rem; }
+#type input { width: 100%; padding: 1.2rem 1.5rem; font: inherit; color: inherit; background: var(--row); border: .25rem solid var(--soft); border-radius: .8rem; }
+.type-buttons { display: flex; gap: 1rem; }
+.type-buttons button { padding: .8rem 1.8rem; font: inherit; font-size: 1.6rem; color: inherit; background: var(--row); border: .25rem solid transparent; border-radius: .8rem; }
+#type input:focus { border-color: var(--accent); outline: none; }
+.type-buttons button:focus { background: var(--accent); border-color: #fff; color: var(--on-accent); outline: none; }
+.type-help { color: var(--soft); font-size: 1.5rem; }
+.type-help:empty { display: none; }
 #digits { position: absolute; top: 2.7rem; right: 4.8rem; padding: 1rem 2.5rem; border-radius: 1.2rem; background: var(--panel); font-size: 5rem; font-weight: 700; color: var(--accent); }
 #message { position: absolute; top: 2.7rem; left: 50%; transform: translateX(-50%); max-width: 100rem; padding: 1.2rem 2.5rem; border-radius: 1.2rem; background: var(--panel); border: .15rem solid var(--soft); }
 #message.bad { color: var(--bad); border-color: var(--bad); }

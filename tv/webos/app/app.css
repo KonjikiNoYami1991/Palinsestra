@@ -11,10 +11,5 @@ input, button { font: inherit; padding: 1rem 2rem; border-radius: 1rem; border: 
 button { align-self: flex-start; font-weight: 700; text-align: left; }
 input:focus, button:focus { outline: none; border-color: #fff; background: #7fdcc0; color: #06261d; }
 .row { display: flex; gap: 1.5rem; }
-.big { font-size: 5rem; font-weight: 700; color: #7fdcc0; line-height: 1.2; }
-#all { display: flex; flex-direction: column; gap: 1rem; max-height: 30rem; overflow: hidden; }
-#all .row, #remote { align-items: center; }
-#remote span { flex: 1; font-size: 1.6rem; color: #b9c8c1; }
-#all span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #help { color: #b9c8c1; font-size: 1.6rem; }
 #message { min-height: 2.7rem; }

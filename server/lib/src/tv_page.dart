@@ -183,6 +183,8 @@ span.logo img { width: 100%; height: 100%; object-fit: contain; }
 #panel.wide #panel-list { grid-column: 1 / 3; }
 #panel-list .row { background: var(--row); }
 #panel-list .count { flex: none; }
+#panel-list .off .name, #panel-list .off .now { opacity: .55; }
+#panel-list .active .row.moving, #panel-list .row.moving { outline: .4rem dashed #fff; outline-offset: -.9rem; }
 #panel-hints { grid-row: 4; grid-column: 1 / 3; font-size: 1.5rem; }
 .empty { padding: 2rem 0; color: var(--soft); }
 #panel .active .row.selected, #ask .row.selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
@@ -223,6 +225,15 @@ span.logo img { width: 100%; height: 100%; object-fit: contain; }
 #ask-code { float: right; width: 26rem; height: 26rem; margin: 1rem 0 1rem 2rem; border-radius: .8rem; image-rendering: pixelated; }
 #ask-list { clear: both; margin-top: 1.5rem; outline: none; }
 #ask .row { height: 4.8rem; background: var(--row); overflow: hidden; white-space: nowrap; }
+/* Scrivere: in alto, perché sotto si apre la tastiera della TV. */
+#type { position: absolute; left: 50%; top: 9rem; transform: translateX(-50%); width: 90rem; padding: 2.5rem; border-radius: 1.2rem; background: var(--bg); border: .15rem solid var(--soft); box-shadow: 0 0 0 100vw rgba(0, 0, 0, .55); display: flex; flex-direction: column; gap: 1.4rem; }
+#type input { width: 100%; padding: 1.2rem 1.5rem; font: inherit; color: inherit; background: var(--row); border: .25rem solid var(--soft); border-radius: .8rem; }
+.type-buttons { display: flex; gap: 1rem; }
+.type-buttons button { padding: .8rem 1.8rem; font: inherit; font-size: 1.6rem; color: inherit; background: var(--row); border: .25rem solid transparent; border-radius: .8rem; }
+#type input:focus { border-color: var(--accent); outline: none; }
+.type-buttons button:focus { background: var(--accent); border-color: #fff; color: var(--on-accent); outline: none; }
+.type-help { color: var(--soft); font-size: 1.5rem; }
+.type-help:empty { display: none; }
 #digits { position: absolute; top: 2.7rem; right: 4.8rem; padding: 1rem 2.5rem; border-radius: 1.2rem; background: var(--panel); font-size: 5rem; font-weight: 700; color: var(--accent); }
 #message { position: absolute; top: 2.7rem; left: 50%; transform: translateX(-50%); max-width: 100rem; padding: 1.2rem 2.5rem; border-radius: 1.2rem; background: var(--panel); border: .15rem solid var(--soft); }
 #message.bad { color: var(--bad); border-color: var(--bad); }
@@ -244,7 +255,7 @@ const host = window.palinsestraHost || null;
 const at = (path) => (host ? host.base : '') + path;
 const $ = (id) => document.getElementById(id);
 const TOKEN = 'palinsestra-tv-token', LAST = 'palinsestra-tv-last';
-const ALL = 'Tutti i canali', GUIDE = '▦ Guida TV', SETTINGS = 'Liste e impostazioni';
+const ALL = 'Tutti i canali', GUIDE = '▦ Guida TV', MANAGE = '⚙ Gestisci';
 
 // Memoria della TV: se è spenta si va avanti senza.
 const store = {
@@ -283,6 +294,8 @@ const ICONS = {
   '∞': ['M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5'],
   '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
   '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
+  '⚙': ['M3 7h9M20 7h1M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM3 17h1M12 17h9M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6z'],
+  '⇅': ['M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4'],
   '✓': ['M4 12.5l5.5 5.5L20 6.5'],
   '←': ['M21 12H4M10 5l-7 7 7 7'],
   '→': ['M3 12h17M14 5l7 7-7 7'],
@@ -307,7 +320,7 @@ function write(e, text) {
   e.replaceChildren(...parts.filter(Boolean).map((p) => (ICONS[p] ? icon(p) : p)));
 }
 
-const initials = (name) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const initials = (name) => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 /// Logo di un canale: nell'app lo scarica il servizio interno.
 const pictureOf = (c) => (!c.logo ? '' : host ? host.logo(c.logo) : c.logo);
 /// Vero se [image] sullo sfondo scuro si perde: fondo trasparente e buona
@@ -420,15 +433,18 @@ async function start() {
     if (view === 'pair') show('browse');
     // Solo dall'app: le liste che non si sono caricate.
     const problem = (data.errors || []).join(' ');
-    if (problem) say(problem, true, !channels.length);
-    else if (!channels.length && host) say('Nessun canale da mostrare in queste liste.', false, true);
+    // In «Gestisci» lo dicono già le righe delle liste.
+    if (view === 'panel') { /* niente */ } else if (problem) say(problem, true, !channels.length);
+    else if (!channels.length && host) say('Nessun canale da mostrare: apri «Gestisci» per aggiungere una lista o scegliere i gruppi.', false, true);
     else if (!channels.length) say(data.skipped ? 'I canali di queste playlist non si possono vedere sulla TV.' : 'Nessun canale: aggiungi una playlist dalla pagina del server.', false, true);
     else say('');
     retryTimer = setTimeout(start, channels.length ? 600000 : 10000);
   } catch (e) {
     if (!token && !host) return;
     // 503: il server si sta avviando. Chi guarda non va disturbato.
-    if (!channels.length) { if (host && view === 'pair') show('browse'); say(host ? 'Carico le liste…' : 'Aspetto il server…', false, true); }
+    // «Gestisci» serve anche se le liste non arrivano.
+    if (host && !groups.length) setChannels([]);
+    if (!channels.length) { if (host && view === 'pair') show('browse'); if (view !== 'panel') say(host ? 'Carico le liste…' : 'Aspetto il server…', false, true); }
     retryTimer = setTimeout(start, host ? 1000 : 5000);
   }
 }
@@ -446,8 +462,8 @@ function setChannels(all) {
     byName.get(c.groupName).push(c);
   }
   groups = [...byName].map(([name, list]) => ({ name, list }));
-  if (host) groups.push({ name: SETTINGS, list: [], open: () => { stop(); host.settings(); } });
   if (extra) groups = extra.groups(all).concat(groups);
+  if (window.palinsestraManage) groups.unshift({ name: MANAGE, list: [], open: palinsestraManage.open });
   if (guide && all.length) groups.unshift({ name: GUIDE, list: [], open: openGuideOfAll });
   if (playing) playing = all.find((c) => c.id === playing.id) || playing;
   const same = groups.findIndex((g) => g.name === oldGroup);
@@ -620,10 +636,13 @@ function versionOf(channel) {
   return Math.max(0, all.findIndex((v) => v.id === (detour || chosen()[channel.id])));
 }
 
+function setVersion(channel, id) {
+  const kept = Object.entries(chosen()).filter(([other]) => other !== channel.id).slice(-199);
+  store.set(VARIANTS, JSON.stringify(Object.fromEntries(kept.concat([[channel.id, id]]))));
+}
 function nextVersion(channel) {
-  const all = channel.variants, next = all[(versionOf(channel) + 1) % all.length].id;
-  const kept = Object.entries(chosen()).filter(([id]) => id !== channel.id).slice(-199);
-  store.set(VARIANTS, JSON.stringify(Object.fromEntries(kept.concat([[channel.id, next]]))));
+  const all = channel.variants;
+  setVersion(channel, all[(versionOf(channel) + 1) % all.length].id);
   play(channel);
 }
 
@@ -1108,6 +1127,7 @@ setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 300
 
 // Liste cambiate dal telefono: si prendono i canali nuovi, senza fermare il video.
 if (host) host.onchange = async (change) => {
+  if (window.palinsestraManage) palinsestraManage.changed(change);
   if (change.lists || change.vpn) await start();
   if (!change.vpn || !playing || view !== 'watch') return;
   // Chi guarda riparte solo se la sua strada è cambiata.
@@ -1167,9 +1187,9 @@ const gb = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' GB' : M
 // Una domanda con poche risposte, sopra a tutto (anche al video).
 let choice = null;
 /// [link]: il testo è un indirizzo, scritto intero; [code]: da mostrare anche
-/// come codice QR.
-function choose(title, text, options, selected, { link = false, code = '' } = {}) {
-  choice = { options, selected: selected || 0 };
+/// come codice QR; [closed]: è stata chiusa, con o senza risposta.
+function choose(title, text, options, selected, { link = false, code = '', closed } = {}) {
+  choice = { options, selected: selected || 0, closed };
   $('ask-title').textContent = title;
   $('ask-text').textContent = text || '';
   $('ask-text').hidden = !text;
@@ -1191,8 +1211,10 @@ function drawChoice() {
   $('ask-list').focus();
 }
 function closeChoice() {
+  const { closed } = choice;
   choice = null;
   $('ask').hidden = true;
+  if (closed) closed();
   if (view === 'panel') drawPanel(); else render();
 }
 function choiceKey(key) {
@@ -1208,7 +1230,10 @@ function choiceKey(key) {
 
 // Pagine con un elenco, una sopra l'altra: Indietro torna a quella di prima.
 // Una pagina ha: title, note, count(), row(i) (null = in arrivo), side(i),
-// open(i), selected e, per la ricerca, find(testo).
+// open(i), selected e, per la ricerca, find(testo). Facoltativi: placeholder,
+// filter (la ricerca stringe l'elenco, anche con una lettera o nessuna),
+// key(tasto) per tasti suoi, hints(), shown() quando ci si torna, closed(). Una
+// riga può essere off (spenta) o moving.
 const panels = [];
 let panelFrom = 'browse';
 const panel = () => panels[panels.length - 1];
@@ -1224,14 +1249,15 @@ function showPanel() {
   $('panel-list').replaceChildren();
   $('panel-find').hidden = !p.find;
   $('panel-input').value = p.text || '';
+  $('panel-input').placeholder = p.placeholder || 'Canali, programmi, film e serie';
   show('panel');
   drawPanel();
-  if (p.find && !p.count()) $('panel-input').focus();
+  if (p.find && !p.filter && !p.count()) $('panel-input').focus();
 }
 function closePanel() {
-  panels.pop();
-  if (panels.length) showPanel();
-  else show(panelFrom === 'guide' || (panelFrom === 'watch' && playing) ? panelFrom : 'browse');
+  const { closed } = panels.pop();
+  if (closed) closed();
+  if (panels.length) { showPanel(); if (panel().shown) panel().shown(); } else show(panelFrom === 'guide' || (panelFrom === 'watch' && playing) ? panelFrom : 'browse');
 }
 
 function drawPanel() {
@@ -1264,6 +1290,8 @@ function drawPanel() {
       progress.append(element('span'));
       e.append(text, progress, element('span', 'count'));
     }
+    e.classList.toggle('off', !!r.off);
+    e.classList.toggle('moving', !!r.moving);
     write(e.querySelector('.name'), r.name);
     write(e.querySelector('.now'), r.text || '');
     e.querySelector('.now').hidden = !r.text;
@@ -1284,7 +1312,7 @@ function drawPanel() {
   $('panel-about').textContent = (s && s.title) || '';
   write($('panel-facts'), (s && s.facts) || '');
   $('panel-text').textContent = (s && s.text) || '';
-  write($('panel-hints'), typing ? 'Scrivi e premi OK · ↓ risultati · Indietro torna' : 'OK apre · CH+ CH− pagina' + (p.find ? ' · ↑ in cima per scrivere' : '') + ' · Indietro torna');
+  write($('panel-hints'), typing ? 'Scrivi e premi OK · ↓ risultati · Indietro torna' : p.hints ? p.hints() : 'OK apre · CH+ CH− pagina' + (p.find ? ' · ↑ in cima per scrivere' : '') + ' · Indietro torna');
   if (!typing) $('panel-list').focus();
 }
 $('panel-image').onerror = () => { $('panel-image').hidden = true; };
@@ -1298,6 +1326,7 @@ function panelKey(key, event) {
     if (key === 'down' && p.count()) { $('panel-list').focus(); drawPanel(); return true; }
     return false;
   }
+  if (p.key && p.key(key)) { redraw(p); return true; }
   switch (key) {
     case 'up':
       if (p.find && p.selected === 0) { $('panel-input').focus(); drawPanel(); return true; }
@@ -1314,7 +1343,7 @@ function panelKey(key, event) {
 }
 function find() {
   const p = panel(), text = $('panel-input').value.trim();
-  if (text.length < 2) { say('Scrivi almeno due lettere.'); return; }
+  if (text.length < 2 && !p.filter) { say('Scrivi almeno due lettere.'); return; }
   p.text = text;
   $('panel-list').focus();
   attempted(() => p.find(text));
@@ -1397,7 +1426,7 @@ function chooseVpn(c, done, of) {
   const path = 'tv/vpn?channel=' + encodeURIComponent(c.id) + '&of=' + of;
   attempted(async () => {
     const v = await read(path), names = new Map(v.profiles.map((p) => [p.id, p.name]));
-    if (!v.profiles.length) { say('Nessuna VPN. Si aggiunge ' + (host ? 'dal telefono, con «Gestisci dal telefono o dal computer».' : 'dalla pagina del server.'), true); return; }
+    if (!v.profiles.length) { say('Nessuna VPN. Si aggiunge ' + (host ? 'da «Gestisci», alla voce VPN.' : 'dalla pagina del server.'), true); return; }
     if (!v.editable) { say('La VPN la sceglie chi amministra il server.', true); return; }
     const nameOf = (id) => names.get(id) || 'rete normale';
     const pick = (body) => () => attempted(async () => {
@@ -1958,7 +1987,7 @@ const tvGuideJs = r'''
     $('guide-none').hidden = !empty;
     if (!empty) return;
     const where = host
-      ? 'Da «Liste e impostazioni» (in fondo ai gruppi) apri dal telefono la pagina per gestire le liste, modifica la lista e scrivi il «Link della guida XMLTV».'
+      ? 'Da «Gestisci» (in cima ai gruppi) apri la lista e scrivi il link in «Guida TV».'
       : 'Nella pagina di amministrazione del server, in «Guide EPG», aggiungi un indirizzo XMLTV.';
     $('guide-none').textContent = origin.loading
       ? 'Sto caricando la guida TV…\nLa prima volta può volerci qualche minuto.'

@@ -743,6 +743,9 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [x] Segni nei nomi, come Ⓖ (richiesta utente): `library_core/marks.dart` e `service/marks.js`; via dal nome e dai confronti,
       etichetta «bloccato per Paese», prima le varianti libere
 - [x] Guida TV a griglia (`tv/ui/guide.js`), anche senza tasti colorati; 0 = canale di prima. Mai provata sulla TV vera
+- [~] «Gestisci» sulla TV LG col solo telecomando (richiesta utente): tutto ciò che fa `tv/remote/`, con le stesse operazioni
+      (`/manage/…` in `service/server.js`, pagine in `app/manage.js`). Fuori: file VPN da chiavetta (LG non la fa leggere alle
+      app) e accendere la sincronia, che sta nell'app collegata. Con il server la gestione resta sulla sua pagina. Da provare sulla TV
 - [~] Loghi sulla TV LG (28/12: imgur rifiuta il browser della TV, 429): li scarica il servizio interno (`service/logos.js`), con
       copia su disco e iniziali di riserva: visti sulla TV vera. Fondo chiaro sotto a quelli scuri (0.6.2, da provare lì). Con il server la pagina li chiede ancora ai siti: manca lì
 - [x] Simboli dell'interfaccia disegnati (`ICONS` in `tv/ui/tv.js`): i caratteri della TV non li hanno tutti (☰)

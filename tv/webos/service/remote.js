@@ -13,6 +13,9 @@ const os = require('os');
 const path = require('path');
 const { UserError } = require('./http');
 
+// Letture e modifiche delle playlist, le stesse per chi gestisce da fuori e per
+// la voce «Gestisci» della TV (`/manage/…` in server.js).
+const LOOKS = ['groups', 'channels'], CHANGES = ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn'];
 const PORT = 8755, MAX_DEVICES = 20, MAX_WRONG = 5;
 
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -202,8 +205,8 @@ class Remote {
   async route(req, res, device) {
     const action = req.url.startsWith('/api/') ? req.url.slice(5) : '';
     if (req.method === 'GET' && action === 'state') { reply(res, 200, this.library.state()); return; }
-    const look = action === 'groups' || action === 'channels' || action === 'pull';
-    if (req.method !== 'POST' || !(look || ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'leave', 'put', 'order'].includes(action))) { reply(res, 404, { message: 'Non trovato' }); return; }
+    const look = LOOKS.includes(action) || action === 'pull';
+    if (req.method !== 'POST' || !(look || CHANGES.includes(action) || ['leave', 'put', 'order'].includes(action))) { reply(res, 404, { message: 'Non trovato' }); return; }
     const data = await body(req, 4000000);
     // Con la sincronia passano anche indirizzi e password: mai a un browser.
     if (action === 'pull' || action === 'put' || action === 'order') {
@@ -217,20 +220,25 @@ class Remote {
       reply(res, 200, {});
       return;
     }
+    await this.run(action === 'vpn' ? 'changeVpn' : action, data);
+    reply(res, 200, this.library.state());
+  }
+
+  /** Fa una modifica, una alla volta: da fuori o dal telecomando. */
+  async run(action, data) {
     // Se la rete della TV si inceppa la pagina rimanda la stessa richiesta,
     // con lo stesso `op`: non va eseguita due volte.
     let work = data.op && this.done.get(String(data.op));
     if (!work) {
       if (this.busy) throw new UserError('Sto ancora facendo la modifica di prima');
       this.busy = true;
-      work = this.library[action === 'vpn' ? 'changeVpn' : action](data);
+      work = this.library[action](data);
       const free = () => { this.busy = false; };
       work.then(free, free);
       if (data.op) this.done.set(String(data.op), work);
       if (this.done.size > 20) this.done.delete(this.done.keys().next().value);
     }
     await work;
-    reply(res, 200, this.library.state());
   }
 }
 
@@ -256,4 +264,4 @@ function body(req, max) {
   });
 }
 
-module.exports = { Remote, cleanDevices, reply, body, sameText };
+module.exports = { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText };
