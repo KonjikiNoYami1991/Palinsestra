@@ -69,18 +69,21 @@ uguale dappertutto (computer, telefono, Android TV, TV LG, pagina web, server), 
 
 | Paese | Nazionale | Regioni | Fonte |
 |---|---|---|---|
-| Italia | sì | 19 aree, con le emittenti locali | elenchi del ministero (MIMIT) |
+| Italia | sì | 19 aree, con le emittenti locali | elenchi del ministero (MIMIT), nazionali e regionali |
 | Francia | sì, con le emittenti locali della metropoli | 11 territori d'oltremare, ognuno con la sua numerazione | Arcom |
 | Regno Unito | sì (Inghilterra) | Scozia, Galles, Irlanda del Nord, Isole del Canale | Freeview |
 | Austria | sì | 4 zone, per l'edizione regionale di ORF 2 | simpliTV |
-| Irlanda | sì | non esistono: i numeri sono gli stessi in tutto il paese | siti non ufficiali |
+| Irlanda | sì | non esistono: i numeri sono gli stessi in tutto il paese | RTÉ, che gestisce Saorview |
 | Australia | pochi canali: quasi tutti i numeri cambiano | 49 zone | Freeview Australia |
 | Nuova Zelanda | sì | non esistono | Freeview New Zealand |
+| Hong Kong | sì | non esistono | OFCA, dati aperti |
+| Stati Uniti | non esiste | 54 stati e territori: i canali virtuali delle stazioni, coi loro nominativi (WABC-TV) | FCC, dati pubblici |
 
 Dove le regioni non esistono, l'app lo dice invece di mostrare una scelta vuota. Lo stesso per i paesi cercati e senza una
-numerazione da usare: Svizzera (digitale terrestre spento nel 2019), Spagna e Germania (nessuna numerazione ufficiale
-trovata), Portogallo (fonte ufficiale non leggibile), Stati Uniti, Canada, Brasile e Giappone (numeri diversi da città a
-città), Messico (elenco ufficiale non trovato).
+numerazione da usare, ognuno col suo motivo: Svizzera (digitale terrestre spento nel 2019), Spagna, Germania e Grecia
+(nessuna numerazione ufficiale), Canada, Brasile e Giappone (numeri diversi da città a città, senza un elenco ufficiale
+unico), Portogallo, Finlandia, Svezia, Polonia, Ungheria, Messico, Argentina e Malesia (elenco ufficiale non trovato). Gli
+altri paesi non sono ancora stati cercati.
 
 Alcune regioni italiane sono unite come negli elenchi del ministero (per esempio Puglia e Basilicata). In più aree lo stesso
 numero cambia da una provincia all'altra: in quel caso i canali con lo stesso numero stanno vicini.

@@ -165,6 +165,8 @@ void main() {
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await calm();
     // Un paese senza numerazione dice solo perché.
+    await tester.ensureVisible(find.text('Svizzera (senza numerazione)').last);
+    await calm();
     await tester.tap(find.text('Svizzera (senza numerazione)').last);
     await calm();
     expect(find.textContaining('spento nel 2019'), findsOneWidget);
@@ -173,7 +175,7 @@ void main() {
     // Il menù si apre sulla voce scelta: l'Italia è più su.
     await tester.drag(
       find.text('Svizzera (senza numerazione)').last,
-      const Offset(0, 600),
+      const Offset(0, 900),
     );
     await calm();
     // Prima il paese, poi «Nazionale» o una regione.

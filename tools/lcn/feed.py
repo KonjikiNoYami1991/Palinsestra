@@ -319,6 +319,23 @@ def build_us(get):
     }
 
 
+# ------------------------------------------------------------ Hong Kong
+HK_URL = 'https://www.ofca.gov.hk/filemanager/ofca/common/datagovhk/dtt_tv_frequency_en.csv'
+
+
+def build_hk(get):
+    """OFCA, dati aperti: ogni riga è un trasmettitore, e il servizio comincia col suo numero («81. Jade»)."""
+    national = {}
+    for service in re.findall(r'^"(\d{1,3})\.\s*([^"]+?)\s*"', get(HK_URL).decode('utf-8-sig', 'replace'), re.M):
+        add(national, int(service[0]), service[1])
+    return {
+        'country': 'HK', 'name': 'Hong Kong', 'platform': 'Digitale terrestre',
+        'prefixes': ['hk', 'hkg', 'hong kong'], 'sources': [HK_URL],
+        'regional': 'Hong Kong ha una sola numerazione.',
+        'channels': national, 'regions': {}, 'least': 8,
+    }
+
+
 # ------------------------------------------------------------ Nuova Zelanda
 NZ_URL = 'https://freeviewnz.tv/channels/'
 
@@ -377,7 +394,7 @@ def build_au(get):
     }
 
 
-BUILDERS = {'it': build_it, 'us': build_us, 'fr': build_fr, 'gb': build_gb, 'at': build_at, 'nz': build_nz, 'au': build_au}
+BUILDERS = {'it': build_it, 'us': build_us, 'fr': build_fr, 'gb': build_gb, 'at': build_at, 'nz': build_nz, 'au': build_au, 'hk': build_hk}
 
 
 # ---------------------------------------------------------------- scrittura

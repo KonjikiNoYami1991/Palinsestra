@@ -1,0 +1,27 @@
+{
+  "country": "HK",
+  "name": "Hong Kong",
+  "platform": "Digitale terrestre",
+  "updated": "2026-12-28",
+  "prefixes": ["hk", "hkg", "hong kong"],
+  "sources": ["https://www.ofca.gov.hk/filemanager/ofca/common/datagovhk/dtt_tv_frequency_en.csv"],
+  "regional": "Hong Kong ha una sola numerazione.",
+  "channels": {
+    "31": ["RTHK TV31"],
+    "32": ["RTHK TV32"],
+    "33": ["RTHK TV33"],
+    "34": ["RTHK TV34"],
+    "35": ["RTHK TV35"],
+    "76": ["HOY 76"],
+    "77": ["HOY 77"],
+    "78": ["HOY 78"],
+    "81": ["TVB Jade", "翡翠台", "Jade"],
+    "82": ["TVB+", "TVB Plus"],
+    "83": ["TVB News", "無綫新聞台", "TVB News Channel"],
+    "84": ["TVB Pearl", "明珠台", "Pearl"],
+    "85": ["Phoenix Hong Kong Channel"],
+    "96": ["ViuTV6", "ViuTV Six", "ViuTVsix"],
+    "99": ["Viu TV", "ViuTV"]
+  },
+  "regions": {}
+}

@@ -24,20 +24,22 @@ conferma con `--accept`. Su GitHub c'è il controllo `lcn`, solo ad avvio manual
 
 | File | Che cosa c'è | Fonte | Lettura |
 |---|---|---|---|
-| `it.json` | nazionali e 19 aree regionali | Regioni: elenchi del [MIMIT](https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT01.pdf). Nazionali: due elenchi concordi, non ufficiali | a mano |
+| `it.json` | nazionali e 19 aree regionali | [MIMIT](https://www.mimit.gov.it/it/comunicazioni/televisione/fornitori-di-servizi-di-media-audiovisivi-fsma/banda-700-fsma-nazionali): elenco nazionale e, per le aree, i PDF `LCN_AT…` | nazionali automatica, aree a mano |
 | `fr.json` | TNT: nazionali, locali della metropoli, 11 territori d'oltremare | [Arcom](https://www.csa.fr/Informer/PAF-le-paysage-audiovisuel-francais/Les-chaines-de-la-TNT/) | automatica |
 | `gb.json` | Freeview: Inghilterra, più Scozia, Galles, Irlanda del Nord, Isole del Canale, TV locali | [Freeview](https://www.freeview.co.uk/corporate/platform-management/channel-listings) | automatica |
 | `at.json` | simpliTV: nazionali e 4 zone di ORF 2 | [simpliTV](https://www.simplitv.at/) | automatica |
-| `ie.json` | Saorview, una sola numerazione | rxtvinfo.com e tvchannellists.com (non ufficiali: il sito di Saorview vuole un browser) | a mano |
+| `ie.json` | Saorview, una sola numerazione | RTÉ, «DTT Channel Line-Up Policy» v15 (sito protetto da un controllo anti-robot) | a mano |
 | `au.json` | Freeview: 49 zone, nazionali solo i numeri uguali dappertutto | [Freeview Australia](https://www.freeview.com.au/) | automatica |
 | `nz.json` | Freeview, antenna UHF | [Freeview New Zealand](https://freeviewnz.tv/channels/) | automatica |
+| `hk.json` | digitale terrestre | [OFCA, dati aperti](https://data.gov.hk/en-data/dataset/hk-ofca-ofca-ofca-dataset-20) | automatica |
+| `us.json` | canali virtuali delle stazioni con licenza, stato per stato; nessun numero nazionale | [FCC](https://transition.fcc.gov/fcc-bin/tvq?list=4&status=LIC) | automatica |
 
-Cercati e senza numerazione da usare (in `index.json`, `unnumbered`, con il motivo): Svizzera, Spagna, Germania, Portogallo,
-Stati Uniti, Canada, Messico, Brasile, Giappone.
+Cercati e senza numerazione da usare (in `index.json`, `unnumbered`, con il motivo): Svizzera, Spagna, Germania, Grecia,
+Portogallo, Finlandia, Svezia, Polonia, Ungheria, Canada, Messico, Brasile, Argentina, Giappone, Malesia.
 
 **Condizioni delle fonti** (`sources.json`, campo `republish`): qui si riportano solo numeri e nomi, non i documenti. Però
-i siti di Arcom, Freeview (Regno Unito), Freeview New Zealand chiedono un consenso per ripubblicare i loro contenuti, e le
-condizioni di Freeview Australia non sono state lette: sono segnati `ask`. Da decidere prima che il repository sia pubblico.
+i siti di Arcom, Freeview (Regno Unito), Freeview New Zealand e Freeview Australia chiedono un consenso per ripubblicare
+i loro contenuti: sono segnati `ask`. MIMIT, RTÉ, FCC e OFCA (dati aperti) sono segnati `facts`. Da decidere prima che il repository sia pubblico.
 
 ## Formato
 
