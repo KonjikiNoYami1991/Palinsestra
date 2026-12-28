@@ -71,6 +71,7 @@ class PlayerPane extends StatefulWidget {
     this.extra = const [],
     this.controls,
     this.onControlsHidden,
+    this.leading = const [],
   });
 
   /// Contiene il focus dei comandi: serve al telecomando per entrarci.
@@ -127,6 +128,9 @@ class PlayerPane extends StatefulWidget {
 
   /// Apre il canale in una finestra a parte (`null` = pulsante nascosto).
   final VoidCallback? onDetach;
+
+  /// Primi pulsanti della barra, con la TV: guida, canali, menù.
+  final List<Widget> leading;
 
   @override
   State<PlayerPane> createState() => _PlayerPaneState();
@@ -362,12 +366,21 @@ class _PlayerPaneState extends State<PlayerPane> {
 
   Widget _overlay(Widget child, {bool unlock = false}) {
     final shown = _overlayVisible && _locked == unlock;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
     return AnimatedOpacity(
       opacity: shown ? 1 : 0,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 200),
-      child: IgnorePointer(ignoring: !shown, child: _holding(child)),
+      duration: duration,
+      child: AnimatedSlide(
+        // Solo sulla TV, dove la barra tocca il bordo: entra dal basso.
+        offset: shown || !TvScope.of(context)
+            ? Offset.zero
+            : const Offset(0, 0.12),
+        duration: duration,
+        curve: Curves.easeOut,
+        child: IgnorePointer(ignoring: !shown, child: _holding(child)),
+      ),
     );
   }
 
@@ -528,6 +541,7 @@ class _PlayerPaneState extends State<PlayerPane> {
                                 pip: pip,
                                 onPip: widget.onPip,
                                 extra: widget.extra,
+                                leading: widget.leading,
                               ),
                             ),
                           ),
@@ -732,6 +746,7 @@ class _InfoBar extends StatelessWidget {
     required this.pip,
     required this.onPip,
     required this.extra,
+    required this.leading,
   });
 
   final PlayerGuide guide;
@@ -747,6 +762,7 @@ class _InfoBar extends StatelessWidget {
   final PipSession? pip;
   final VoidCallback? onPip;
   final List<Widget> extra;
+  final List<Widget> leading;
 
   static final _theme = palinsestraTheme(Brightness.dark);
   static final _touchTheme = touchTheme(_theme);
@@ -774,14 +790,16 @@ class _InfoBar extends StatelessWidget {
     final t = _theme.textTheme;
     final message = playback.message;
     final failoverAt = playback.failoverAt;
+    final tv = TvScope.of(context);
+    final name = tv ? t.headlineSmall : t.titleLarge;
     final title = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!compact) ...[
           ExcludeSemantics(
             child: Container(
-              width: 64,
-              height: 64,
+              width: tv ? 104 : 64,
+              height: tv ? 76 : 64,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: Colors.white10,
@@ -807,7 +825,7 @@ class _InfoBar extends StatelessWidget {
                       padding: const EdgeInsets.only(right: 10),
                       child: Text(
                         n,
-                        style: t.titleLarge?.copyWith(
+                        style: name?.copyWith(
                           color: _theme.colorScheme.primary,
                           fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -817,7 +835,7 @@ class _InfoBar extends StatelessWidget {
                   Flexible(
                     child: Text(
                       channel.name,
-                      style: t.titleLarge?.copyWith(
+                      style: name?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
                       ),
@@ -842,16 +860,93 @@ class _InfoBar extends StatelessWidget {
           ),
         ),
         // Col telecomando basta Indietro.
-        if (!TvScope.of(context))
+        if (tv)
+          const TvClock()
+        else
           _button('osd-close', 'Nascondi la barra (O)', Icons.close, onClose),
       ],
     );
+    final content = SingleChildScrollView(
+      // Se non ci sta tutto, si vedono prima i comandi.
+      reverse: true,
+      padding: tv
+          ? const EdgeInsets.only(top: 56)
+          : compact
+          ? const EdgeInsets.fromLTRB(12, 4, 4, 4)
+          : const EdgeInsets.fromLTRB(16, 14, 8, 8),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Colors.white),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            title,
+            ..._notices(context, channel),
+            if (epg?.now case final now?) _Programme(now, current: true),
+            if (epg?.next case final next? when !compact)
+              _Programme(next, current: false),
+            if (message != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    message,
+                    style: TextStyle(
+                      color: playback.state == PlaybackState.failed
+                          ? const Color(0xFFFF8A80)
+                          : Colors.amberAccent,
+                    ),
+                  ),
+                ),
+              ),
+            if (playback.state == PlaybackState.failed &&
+                playback.retryAt != null)
+              TextButton.icon(
+                key: const Key('player-retry'),
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: playback.retryNow,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Riprova ora'),
+              ),
+            TransportBar(
+              leading: leading,
+              playback: playback,
+              visible: visible,
+              trailing: _tools(context, channel, epg?.now?.stop),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (tv) {
+      return Theme(
+        data: theme,
+        child: DecoratedBox(
+          // Da bordo a bordo, sfumata: un disegno solo, leggero anche sui box
+          // più lenti.
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: [Color(0xF7080D0B), Color(0xE6080D0B), Color(0x00080D0B)],
+              stops: [0, 0.72, 1],
+            ),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Padding(
+              padding: TvScope.margin.copyWith(top: 0),
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
     return Theme(
       data: theme,
       child: Padding(
-        padding: TvScope.of(context)
-            ? TvScope.margin
-            : EdgeInsets.all(compact ? 6 : 14),
+        padding: EdgeInsets.all(compact ? 6 : 14),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
@@ -865,59 +960,7 @@ class _InfoBar extends StatelessWidget {
                 side: const BorderSide(color: Colors.white12),
               ),
               clipBehavior: Clip.antiAlias,
-              child: SingleChildScrollView(
-                // Se non ci sta tutto, si vedono prima i comandi.
-                reverse: true,
-                padding: compact
-                    ? const EdgeInsets.fromLTRB(12, 4, 4, 4)
-                    : const EdgeInsets.fromLTRB(16, 14, 8, 8),
-                child: DefaultTextStyle(
-                  style: const TextStyle(color: Colors.white),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      title,
-                      ..._notices(context, channel),
-                      if (epg?.now case final now?)
-                        _Programme(now, current: true),
-                      if (epg?.next case final next? when !compact)
-                        _Programme(next, current: false),
-                      if (message != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              message,
-                              style: TextStyle(
-                                color: playback.state == PlaybackState.failed
-                                    ? const Color(0xFFFF8A80)
-                                    : Colors.amberAccent,
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (playback.state == PlaybackState.failed &&
-                          playback.retryAt != null)
-                        TextButton.icon(
-                          key: const Key('player-retry'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: playback.retryNow,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Riprova ora'),
-                        ),
-                      TransportBar(
-                        playback: playback,
-                        visible: visible,
-                        trailing: _tools(context, channel, epg?.now?.stop),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              child: content,
             ),
           ),
         ),
@@ -1011,7 +1054,9 @@ class _InfoBar extends StatelessWidget {
     ),
     _SleepButton(timer: playback.sleepTimer, programmeEnd: programmeEnd),
     ...extra,
-    VolumeButton(playback: playback, slider: !compact),
+    // Sulla TV il volume è quello del telecomando.
+    if (!TvScope.of(context))
+      VolumeButton(playback: playback, slider: !compact),
   ];
 }
 
@@ -1185,10 +1230,14 @@ class _Programme extends StatelessWidget {
   Widget build(BuildContext context) {
     final stop = p.stop;
     double? progress;
+    int? left;
     if (current && stop != null) {
       final total = stop.difference(p.start).inSeconds;
       final done = DateTime.now().toUtc().difference(p.start).inSeconds;
       if (total > 0) progress = (done / total).clamp(0, 1).toDouble();
+      if (TvScope.of(context) && done < total) {
+        left = ((total - done) / 60).ceil();
+      }
     }
     final time = stop == null ? _hm(p.start) : '${_hm(p.start)}–${_hm(stop)}';
     return Padding(
@@ -1211,7 +1260,7 @@ class _Programme extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                time,
+                left == null ? time : '$time · ancora $left min',
                 style: const TextStyle(
                   color: Colors.white70,
                   fontFeatures: [FontFeature.tabularFigures()],

@@ -396,6 +396,8 @@ class _TvGuideState extends State<TvGuide> {
                   if (p != null)
                     '${formatDay(p.start)}, ${formatSpan(p.start, p.stop)}',
                   ?p?.subTitles.firstOrNull?.value,
+                  if (p == null)
+                    'Per aggiungerne una: OK tenuto premuto, poi «Guide TV»',
                 ].join('  ·  '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

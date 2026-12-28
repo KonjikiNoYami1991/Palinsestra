@@ -458,7 +458,7 @@ con **frecce, OK e Indietro**. Se il tuo box non viene riconosciuto, o usi un co
 | **OK** | apre l'elenco (in pausa: riprende) | guarda | guarda, o apre la scheda se non è in onda |
 | **OK tenuto premuto** o **☰** | menù rapido | opzioni del canale o del gruppo | scheda, giorni, gruppi, ricerca |
 | **←** | apre l'elenco | passa ai gruppi | programma prima |
-| **→** | entra nei comandi: pausa, audio, registra… | opzioni del canale | programma dopo |
+| **→** | entra nei comandi: **Guida TV**, canali, altro, pausa, audio, registra… | opzioni del canale | programma dopo |
 | **Indietro** | due volte per uscire | torna al video | chiude |
 | **CH+ CH−** | canale dopo / prima | pagina su / giù | pagina su / giù |
 | **⏪ ⏩** | 10 secondi indietro / avanti | | 3 ore indietro / avanti |

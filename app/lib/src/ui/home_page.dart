@@ -1190,6 +1190,7 @@ class _HomePageState extends State<HomePage> {
                   media: widget.media,
                   // Col mouse c'è la tastiera, e la barra resta corta.
                   extra: TouchScope.of(context) ? _touchButtons() : const [],
+                  leading: tv ? _tvButtons() : const [],
                 );
                 if (tv) {
                   pane = RemoteTarget(
@@ -1427,6 +1428,37 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Ciò che a schermo intero si fa solo da tastiera, per chi usa le dita.
+  /// Primi pulsanti della barra sulla TV, scritti: la guida non va cercata.
+  List<Widget> _tvButtons() => [
+    for (final (key, icon, label, action) in [
+      ('osd-guide', Icons.grid_on, 'Guida TV', _openGuide),
+      ('osd-channels', Icons.list, 'Canali', () => _showBrowser(true)),
+      ('osd-menu', Icons.more_horiz, 'Altro', _openQuickMenu),
+    ])
+      Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: FilledButton.tonalIcon(
+          key: Key(key),
+          // Chiaro quello scelto: dal divano il solo bordo si vede poco.
+          style: ButtonStyle(
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.focused)
+                  ? const Color(0xFF7FDCC0)
+                  : Colors.white12,
+            ),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.focused)
+                  ? const Color(0xFF06261D)
+                  : Colors.white,
+            ),
+          ),
+          onPressed: action,
+          icon: Icon(icon),
+          label: Text(label),
+        ),
+      ),
+  ];
+
   List<Widget> _touchButtons() {
     Widget button(
       String key,

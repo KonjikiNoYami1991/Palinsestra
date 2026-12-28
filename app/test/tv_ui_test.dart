@@ -144,10 +144,24 @@ void main() {
     expect(engine.opened.last, 'http://flussi.example/uno-hd');
     expect(browser, findsNothing);
 
+    // La guida si trova senza sapere tasti: → e poi OK.
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(
+      Focus.of(tester.element(find.text('Guida TV'))).hasPrimaryFocus,
+      isTrue,
+    );
+    await press(tester, _ok);
+    expect(find.byKey(const Key('tv-guide-title')), findsOneWidget);
+    await back(tester);
+    await back(tester);
+
     // Sul video: il menù rapido, da tutti e due i tasti.
     await hold(tester, _ok);
     expect(menu, findsOneWidget);
-    expect(find.text('Guida TV'), findsOneWidget);
+    expect(
+      find.descendant(of: menu, matching: find.text('Guida TV')),
+      findsOneWidget,
+    );
     await back(tester);
     expect(menu, findsNothing);
     await press(tester, LogicalKeyboardKey.contextMenu);
