@@ -10,6 +10,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
+import 'list_sync.dart';
 import 'remote_lists.dart';
 
 /// Una TV (o un altro dispositivo) con Palinsestra, collegata a questa app. La
@@ -112,6 +113,9 @@ class DeviceManager extends ChangeNotifier {
     return manager;
   }
 
+  /// Tiene uguali le playlist, se l'app lo sa fare.
+  ListSync? sync;
+
   final CredentialVault vault;
   final File? file;
   final int port;
@@ -154,14 +158,27 @@ class DeviceManager extends ChangeNotifier {
     scheduleMicrotask(notifyListeners);
     final addresses = await _neighbours();
     final found = <FoundDevice>[];
-    final queue = addresses.iterator;
-    Future<void> worker() async {
-      while (queue.moveNext()) {
-        if (await _hello(queue.current) case final f?) found.add(f);
+    // Il Wi-Fi di una TV può dormire e perdere le prime richieste: chi non ha
+    // risposto (non chi ha rifiutato) si prova di nuovo, con più pazienza.
+    var left = addresses;
+    for (final seconds in const [1, 3]) {
+      final silent = <Uri>[];
+      final queue = left.iterator;
+      Future<void> worker() async {
+        while (queue.moveNext()) {
+          final address = queue.current;
+          final f = await _hello(
+            address,
+            seconds: seconds,
+            onSilence: () => silent.add(address),
+          );
+          if (f != null) found.add(f);
+        }
       }
-    }
 
-    await Future.wait([for (var i = 0; i < 48; i++) worker()]);
+      await Future.wait([for (var i = 0; i < 48; i++) worker()]);
+      left = silent;
+    }
     _found = [
       for (final f in found)
         if (!(isMe?.call(f.address) ?? false)) f,
@@ -196,7 +213,11 @@ class DeviceManager extends ChangeNotifier {
     ];
   }
 
-  Future<FoundDevice?> _hello(Uri address, {int seconds = 1}) async {
+  Future<FoundDevice?> _hello(
+    Uri address, {
+    int seconds = 1,
+    void Function()? onSilence,
+  }) async {
     // Un collegamento a parte: chi non c'è non deve far aspettare.
     final client = HttpClient()..connectionTimeout = Duration(seconds: seconds);
     try {
@@ -225,7 +246,13 @@ class DeviceManager extends ChangeNotifier {
           _ => null,
         };
       })().timeout(Duration(seconds: seconds + 2));
-    } on Object {
+    } on Object catch (e) {
+      // Una porta chiusa rifiuta subito (con un codice di sistema): lì
+      // Palinsestra non c'è.
+      if (e is TimeoutException ||
+          (e is SocketException && !'$e'.contains('refused'))) {
+        onSilence?.call();
+      }
       return null;
     } finally {
       client.close(force: true);
@@ -253,6 +280,7 @@ class DeviceManager extends ChangeNotifier {
     final answer = await _ask(address, 'login', {
       'code': code.replaceAll(RegExp(r'\D'), ''),
       'name': _myName,
+      'app': true,
     });
     if (answer case {'token': final String token} when token.length >= 32) {
       final id = _hash(token).substring(0, 16);
@@ -326,11 +354,13 @@ class DeviceManager extends ChangeNotifier {
   // --------------------------------------------------------------- richieste
 
   /// Una richiesta a un dispositivo collegato. Se non risponde più al suo
-  /// indirizzo lo si cerca in rete, e si riprova.
+  /// indirizzo lo si cerca in rete, e si riprova (non con [seek] falso: chi
+  /// chiede di continuo non deve scandagliare la rete ogni volta).
   Future<Map<String, Object?>> call(
     ManagedDevice device,
     String path, [
     Map<String, Object?>? data,
+    bool seek = true,
   ]) async {
     final token = (await vault.read(_key(device.id)))?.token;
     if (token == null) {
@@ -353,7 +383,7 @@ class DeviceManager extends ChangeNotifier {
     try {
       return await _ask(before, path, body, token);
     } on DeviceException catch (e) {
-      if (!e.unreachable) rethrow;
+      if (!e.unreachable || !seek) rethrow;
       final there = await _hello(before, seconds: 3);
       if (there == null || !there.keys.contains(device.id)) {
         await search();

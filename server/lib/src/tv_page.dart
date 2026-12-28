@@ -419,7 +419,7 @@ function render() {
     const p = programmes.get(c.id);
     const now = p && p.now;
     e.querySelector('.number').textContent = numberOf(c);
-    e.querySelector('.now').textContent = [now && now.title, c.variants && c.variants.length + ' versioni'].filter(Boolean).join(' · ');
+    e.querySelector('.now').textContent = [now && now.title, c.geo && 'bloccato per Paese', c.variants && c.variants.length + ' versioni'].filter(Boolean).join(' · ');
     e.querySelector('.progress').style.visibility = now ? '' : 'hidden';
     e.querySelector('.progress span').style.width = percent(now);
     e.classList.toggle('playing', !!playing && playing.id === c.id);
@@ -628,7 +628,7 @@ function open(channel, index) {
     const spare = !started && (channel.variants || []).find((v) => v.safe && stream.safe && !tried.has(v.id));
     if (spare) { detour = spare.id; open(channel); showBar(); return; }
     failures = started ? 1 : failures + 1;
-    if (failures > 3) { say('«' + channel.name + '» non parte. OK per riprovare, ' + (channel.variants ? '→ per un\'altra versione, ' : '') + '↑ ↓ per cambiare canale.', true, true); return; }
+    if (failures > 3) { say('«' + channel.name + '» non parte. OK per riprovare, ' + (channel.variants ? '→ e «Versione» per un\'altra, ' : '') + '↑ ↓ per cambiare canale.', true, true); return; }
     say('Nessun segnale da «' + channel.name + '». Riprovo…', true, true);
     againTimer = setTimeout(() => open(channel, started ? index : 0), 2000 * failures);
   };
@@ -764,6 +764,7 @@ function drawBar() {
   } else {
     const p = programmes.get(c.id) || {}, all = c.variants;
     if (all && all[versionOf(c)].name !== c.name) tags.push([all[versionOf(c)].name, '']);
+    if ((all ? all[versionOf(c)] : c).geo) tags.push(['Bloccato per Paese', '']);
     if (extra && extra.active()) tags.push(...extra.tags(c));
     now = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + '  ' + p.now.title : c.groupName;
     if (p.now) left = 'ancora ' + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + ' min';

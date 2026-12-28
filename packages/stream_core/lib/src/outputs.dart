@@ -9,7 +9,7 @@ import 'package:library_core/library_core.dart';
 
 /// Un canale della libreria con l'identificativo usato negli indirizzi.
 final class ServedChannel {
-  const ServedChannel(this.id, this.node, this.group);
+  const ServedChannel(this.id, this.node, this.group, {this.chosen});
 
   final String id;
   final ChannelNode node;
@@ -17,14 +17,32 @@ final class ServedChannel {
   /// Percorso dei gruppi.
   final List<String> group;
 
+  /// Variante scelta da chi guarda (`null` = quella preferita).
+  final ChannelVariant? chosen;
+
+  /// Una per ogni variante, in ordine: servono a sceglierne un'altra, e hanno
+  /// un identificativo loro (`<canale>~<variante>`), stabile finché resta
+  /// l'indirizzo.
+  List<ServedChannel> get versions => [
+    for (final v in node.variants)
+      ServedChannel('$id~${_short(v)}', node, group, chosen: v),
+  ];
+
+  static String _short(ChannelVariant v) => sha256
+      .convert(utf8.encode('${v.source.id}\n${v.entry.streamUrl}'))
+      .toString()
+      .substring(0, 10);
+
   /// Varianti che il server sa aprire, dalla preferita: http(s) e, con
   /// [resolver], i link `plugin://`. Solo quelle del failover sicuro, cioè
   /// dello **stesso** canale. Mai quelle protette da DRM: non si inoltrano e
   /// non si registrano.
   List<ChannelVariant> relayable(PluginResolver? resolver) => [
-    for (final v in [node.primary, ...node.failoverCandidates(node.primary)])
+    for (final v in [_first, ...node.failoverCandidates(_first)])
       if (v.drm == null && _canOpen(v.entry.streamUrl, resolver)) v,
   ];
+
+  ChannelVariant get _first => chosen ?? node.primary;
 
   /// Prima variante http(s) che dichiara il replay, con le sue informazioni
   /// (`null` = il canale non si può rivedere).
@@ -77,7 +95,14 @@ final class ChannelIndex {
   final List<ServedChannel> channels;
   final Map<String, ServedChannel> _byId;
 
-  ServedChannel? operator [](String id) => _byId[id];
+  /// Il canale, o una sua variante ([ServedChannel.versions]).
+  ServedChannel? operator [](String id) {
+    final cut = id.indexOf('~');
+    if (cut < 0) return _byId[id];
+    return _byId[id.substring(0, cut)]?.versions
+        .where((v) => v.id == id)
+        .firstOrNull;
+  }
 }
 
 /// Playlist M3U unica con tutti i canali: un canale per voce (le varianti le

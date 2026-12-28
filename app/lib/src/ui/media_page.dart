@@ -135,6 +135,10 @@ class _MediaPageState extends State<MediaPage> {
     widget.parental.addListener(_onParental);
     unawaited(_reload());
     unawaited(_update());
+    // Visti su un altro dispositivo.
+    for (final s in _media.sources) {
+      unawaited(_media.syncViewing(s.id));
+    }
   }
 
   @override

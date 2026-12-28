@@ -14,6 +14,7 @@ import 'package:library_core/library_core.dart';
 
 import 'lcn.dart';
 import 'library_controller.dart';
+import 'list_records.dart';
 import 'remote_page.dart';
 import 'remote_view.dart';
 
@@ -34,19 +35,31 @@ bool isHomeAddress(InternetAddress address) {
 /// chiave si tiene solo l'impronta.
 @immutable
 class RemoteDevice {
-  const RemoteDevice({required this.name, required this.hash});
+  const RemoteDevice({
+    required this.name,
+    required this.hash,
+    this.app = false,
+  });
 
   final String name;
   final String hash;
 
-  static RemoteDevice? fromJson(Object? data) => switch (data) {
-    {'name': final String name, 'hash': final String hash}
+  /// È un'app Palinsestra: può sincronizzare, un browser no.
+  final bool app;
+
+  static RemoteDevice? fromJson(Object? json) => switch (json) {
+    {'name': final String name, 'hash': final String hash} &&
+            final Map<String, Object?> data
         when hash.length == 64 =>
-      RemoteDevice(name: name, hash: hash),
+      RemoteDevice(name: name, hash: hash, app: data['app'] == true),
     _ => null,
   };
 
-  Map<String, Object?> toJson() => {'name': name, 'hash': hash};
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'hash': hash,
+    if (app) 'app': true,
+  };
 }
 
 /// Gestione delle playlist da un altro dispositivo della rete di casa.
@@ -99,6 +112,9 @@ class RemoteLists extends ChangeNotifier {
   final int port;
 
   final RemoteView _view;
+
+  /// Le playlist come le vedono i dispositivi che si tengono uguali.
+  late final records = ListRecords(library, _view, _save);
 
   @visibleForTesting
   RemoteView get view => _view;
@@ -331,11 +347,14 @@ class RemoteLists extends ChangeNotifier {
     }
   }
 
-  static Future<Map<String, Object?>> _body(HttpRequest req) async {
+  static Future<Map<String, Object?>> _body(
+    HttpRequest req, [
+    int max = _maxBody,
+  ]) async {
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in req) {
       bytes.add(chunk);
-      if (bytes.length > _maxBody) throw const RemoteRefused('Troppi dati');
+      if (bytes.length > max) throw const RemoteRefused('Troppi dati');
     }
     try {
       if (jsonDecode(utf8.decode(bytes.takeBytes()))
@@ -403,6 +422,7 @@ class RemoteLists extends ChangeNotifier {
           final name => name,
         },
         hash: _hash(token),
+        app: data['app'] == true,
       ),
     ];
     await _setDevices(all.sublist(max(0, all.length - _maxDevices)));
@@ -437,6 +457,19 @@ class RemoteLists extends ChangeNotifier {
           ? _view.groups(id, data)
           : _view.channels(id, data);
     }
+    // Con la sincronia passano anche indirizzi e password: mai a un browser.
+    if (const {'/api/pull', '/api/put', '/api/order'}.contains(path) &&
+        !device.app) {
+      throw const RemoteRefused(
+        'Solo un\'app Palinsestra collegata può sincronizzare',
+      );
+    }
+    if (path == '/api/pull') {
+      final known = (await _body(req))['known'];
+      final lists = await records.read();
+      final stamp = '${sha1.convert(utf8.encode(jsonEncode(lists)))}';
+      return known == stamp ? {'same': true} : {'stamp': stamp, 'lists': lists};
+    }
     final Future<void> Function(Map<String, Object?>)? action = switch (path) {
       '/api/add' => _add,
       '/api/edit' => _edit,
@@ -446,11 +479,13 @@ class RemoteLists extends ChangeNotifier {
       '/api/show' => (data) => _view.show(_find(data).id, data),
       '/api/place' => _place,
       '/api/sort' => _sort,
+      '/api/put' => _put,
+      '/api/order' => _order,
       '/api/leave' => null,
       _ => _unknown,
     };
     if (action == _unknown) return null;
-    final data = await _body(req);
+    final data = await _body(req, 4000000);
     if (action == null) {
       // Prima la risposta: senza più dispositivi la porta si chiude.
       Timer(
@@ -630,6 +665,24 @@ class RemoteLists extends ChangeNotifier {
 
   Future<void> _remove(Map<String, Object?> data) =>
       library.removeSource(_find(data).id);
+
+  Future<void> _put(Map<String, Object?> data) async {
+    final list = data['list'];
+    if (list is! Map<String, Object?>) {
+      throw const RemoteRefused('Dati non validi');
+    }
+    final id = list['id'];
+    await (id is String && library.sources.any((s) => s.id == id)
+        ? records.patch(id, list)
+        : records.create(list, id: id is String ? id : null));
+  }
+
+  Future<void> _order(Map<String, Object?> data) => records.order([
+    ...switch (data['ids']) {
+      final List<Object?> ids => ids.whereType<String>(),
+      _ => const <String>[],
+    },
+  ]);
 
   Future<void> _refresh(Map<String, Object?> _) async {
     // Può durare molto: la pagina segue l'avanzamento da sola.

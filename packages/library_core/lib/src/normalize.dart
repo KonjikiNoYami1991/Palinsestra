@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'marks.dart';
+
 /// Normalizzazione dei nomi di canali e gruppi.
 ///
 /// La chiave del nome serve **solo** al raggruppamento visivo delle varianti
@@ -49,7 +51,16 @@ class NameNormalizer {
   static final _countryPrefix = RegExp(r'^\s*[a-z]{2,3}\s*[:|]\s*(?=\S)');
 
   /// Parole che, tra due voci con lo stesso `tvg-id`, non fanno differenza.
-  static const _fillers = {'tv', 'it', 'ita', 'italy', 'live', 'streaming'};
+  static const _fillers = {
+    'tv',
+    'it',
+    'ita',
+    'italy',
+    'live',
+    'streaming',
+    'bis',
+    'riserva',
+  };
 
   static final _one = RegExp(r'(uno|one)$');
   static final _two = RegExp(r'(due|two)$');
@@ -57,7 +68,7 @@ class NameNormalizer {
 
   /// Chiave di raggruppamento del nome di un canale.
   String channelKey(String name) {
-    var s = _fold(name).replaceAll(RegExp(r'h\.26'), 'h26');
+    var s = _fold(NameMarks.bare(name)).replaceAll(RegExp(r'h\.26'), 'h26');
     // Parentesi composte solo da marcatori di qualità: via; le altre restano
     // come parole normali (`Rai 3 (TGR Lazio)` = `Rai 3 TGR Lazio`).
     s = s.replaceAllMapped(_brackets, (m) {

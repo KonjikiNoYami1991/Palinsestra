@@ -368,6 +368,7 @@ function row(r) {
   if (r.note) name.append(element('small', r.bad ? 'bad' : '', r.note));
   li.append(handle);
   if (r.number !== undefined && r.number !== null) li.append(element('span', 'number', String(r.number)));
+  if (r.geo) name.append(element('small', '', 'Bloccato per Paese'));
   if (r.variants > 1) name.append(element('small', '', r.variants + ' versioni'));
   li.append(name);
   if (r.shown !== undefined) {

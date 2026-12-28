@@ -165,7 +165,9 @@ Da sapere:
 - Il catalogo si aggiorna quando apri la pagina, con la stessa cadenza della playlist. **⟳** in alto lo aggiorna subito.
 - Col [controllo parentale](#-controllo-parentale) attivo le categorie per adulti spariscono.
 - Se la lista passa da una [VPN](#️-vpn), ci passano anche i suoi film.
-- I film non si scaricano e non si aprono nelle finestre staccate, e dal server Palinsestra non arrivano.
+- Ci sono anche i film del tuo [server Palinsestra](usare-server.md#️-collegare-lapp): lì ripresa, visti e **La mia lista** seguono
+  il primo utente dell'app su tutti i dispositivi.
+- I film non si scaricano e non si aprono nelle finestre staccate.
 
 ## 🗓️ Guida TV e promemoria
 
@@ -407,8 +409,8 @@ Al contrario, da **TV e altri dispositivi…** quest'app trova le TV con Palinse
 
 ### Preferiti e promemoria su più dispositivi
 
-Se più dispositivi usano lo stesso [server](usare-server.md#️-collegare-lapp), accendi su ognuno **Impostazioni ›
-Altri dispositivi**: preferiti e promemoria dei canali **del server** diventano gli stessi ovunque. Chi si
+Se più dispositivi usano lo stesso [server](usare-server.md#️-collegare-lapp), preferiti e promemoria dei canali
+**del server**, e i film visti, sono gli stessi ovunque. Per tenerli separati spegni **Impostazioni › Altri dispositivi**. Chi si
 collega con l'indirizzo di un utente li condivide solo con quell'utente. I canali aggiunti da altre playlist restano su
 questo computer.
 

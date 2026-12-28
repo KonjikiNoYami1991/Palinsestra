@@ -7,7 +7,7 @@ L'app per la TV **funziona da sola** con le tue liste (link M3U o Xtream Codes).
 [server Palinsestra](installare-server.md) può usare quello. Pensata per webOS 22 e successivi.
 
 > [!WARNING]
-> In prova: la 0.4.0 è stata provata su una TV vera; la 0.5.0, con la guida a griglia, finora solo in un browser.
+> In prova: la 0.4.0 è stata provata su una TV vera; la 0.5.1, con la guida a griglia, finora solo in un browser.
 
 ## 1. Installa l'app
 
@@ -25,7 +25,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.5.0_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.5.1_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi installati con npm.
@@ -67,6 +67,14 @@ Con il server si può provare anche senza installare l'app: nel browser della TV
 | Se una copia del canale cade, passa a un'altra | no | ✅ |
 | Un solo collegamento per più schermi | no | ✅ |
 | Canali WorldLiveTV (`plugin://`) | no | ✅ |
+| Preferiti e promemoria, uguali a quelli dell'app | no | ✅ |
+| Registrare, regole per le serie, rivedere le registrazioni | no | ✅ |
+| Rivedere i programmi già andati in onda, se la lista lo permette | no | ✅ |
+| Film e serie Xtream Codes, con ripresa | no | ✅ |
+| Cercare nella guida | no | ✅ |
+
+Registrazioni, film e serie dipendono da che cosa permetti all'**utente** scelto, nella pagina del server. Una TV collegata
+prima di questa versione guarda tutto ma non registra: ricollegala una volta con un codice nuovo.
 
 La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno dal server o dal computer.
 
@@ -83,6 +91,16 @@ La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno da
 | → | barra coi comandi: guida TV, canali, versione, e col server registra e preferiti (nei film: 30 secondi avanti) | canali; su un canale: la guida |
 | verde | guida TV | guida TV |
 | Indietro | ferma e torna all'elenco | torna al video, oppure esce |
+
+Con il server ci sono anche questi:
+
+| Tasto | Fa |
+|---|---|
+| → su un canale dell'elenco | la guida di quel canale: da ogni programma registri, metti un promemoria o rivedi |
+| rosso | registra, o ferma la registrazione |
+| giallo | aggiunge o toglie dai preferiti |
+| blu | cerca |
+| CH+ CH− nei film | 10 minuti avanti / indietro |
 
 **CH+ e CH−**: LG [dichiara](https://forum.webostv.developer.lge.com/t/cannot-press-channel-up-down-to-trigger-an-event/18008)
 che la TV non li passa alle app. Palinsestra li ascolta comunque, ma conta sulle frecce. Funzionano anche il puntatore e
@@ -115,9 +133,12 @@ Rai 1, Rai 1 HD e la copia di riserva sono **un canale solo**, con scritto «3 v
 scegli **Versione**: la TV ricorda la tua scelta. Se una non parte, passa da sola a un'altra quando la lista dice che è di certo lo stesso
 canale. Edizioni regionali e canali «+1» restano separati.
 
+I segni che alcune liste mettono nei nomi, come Ⓖ o `[Geo-blocked]`, non si vedono: il canale ha scritto «bloccato per Paese», e
+tra le sue versioni si parte da una libera.
+
 ## Che cosa non si vede
 
 - Canali protetti da DRM, DASH, `udp`, `rtp` e `rtsp`: non compaiono.
-- Film e serie Xtream Codes, registrazioni, preferiti, replay: non ancora.
+- Film e serie, registrazioni, preferiti e replay **senza server**: non ancora.
 - Un canale resta nero o muto? La TV non conosce quel formato (per esempio l'audio DTS). Non c'è ricodifica.
 - Liste enormi: l'app da sola si ferma a 100.000 canali per lista.

@@ -11,7 +11,9 @@ const { M3uReader } = require('./m3u');
 const xtream = require('./xtream');
 const { GuideReader, between, nowNext } = require('./guide');
 const { Lcn, isLcn, nameKey } = require('./lcn');
-const { sets, merged, certain } = require('./variants');
+const { geoBlocked, clean } = require('./marks');
+const { sets, freeFirst, merged, certain } = require('./variants');
+const { records, patched, channelId } = require('./sync');
 const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numberOf } = require('./view');
 const { Remote, cleanDevices, reply, body, sameText } = require('./remote');
 
@@ -194,7 +196,8 @@ class LocalServer {
       seen.set(key, n + 1);
       // Stabile tra un aggiornamento e l'altro: ci si basano l'ordine scelto
       // e il ricordo dell'ultimo canale.
-      e.id = crypto.createHash('sha1').update(key + '\n' + n).digest('hex').slice(0, 16);
+      e.id = channelId(list.id, e.group, e.name, n);
+      if (n) e.copy = n;
     }
     this.data.set(list.id, { key: linkOf(list), at: Date.now(), entries: merged(data.entries), guides: data.guides, skipped: data.skipped, error: null });
   }
@@ -225,13 +228,13 @@ class LocalServer {
     found = active.length > 1 ? sets(found) : found.map((f) => [f]);
     const known = new Set();
     const channels = found.map((all) => {
-      const e = all[0].entry, versions = [].concat(...all.map((f) => f.entry.variants || [f.entry])), who = certain(e);
+      const versions = freeFirst([].concat(...all.map((f) => f.entry.variants || [f.entry])), (v) => v.name), e = versions[0], who = certain(e);
       byId.set(e.id, e);
-      const c = Object.assign({ id: e.id, name: e.name, group: e.group ? [e.group] : [], logo: e.logo, kind: e.kind }, (all.find((f) => f.number.lcn) || all[0]).number);
+      const c = Object.assign({ id: e.id, name: clean(e.name), group: e.group ? [e.group] : [], logo: e.logo, kind: e.kind, geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
       if (versions.length > 1) {
         // Se una cade si passa da soli a un'altra solo se è di certo lo stesso
         // canale; le altre si scelgono.
-        c.variants = versions.map((v) => { byId.set(v.id, v); return { id: v.id, name: v.name, kind: v.kind, safe: v === e || (!!who && certain(v) === who) }; });
+        c.variants = versions.map((v) => { byId.set(v.id, v); return { id: v.id, name: clean(v.name), kind: v.kind, geo: geoBlocked(v.name) || undefined, safe: v === e || (!!who && certain(v) === who) }; });
       }
       // Già visto in un altro gruppo: in «Tutti i canali» non si ripete.
       if (who) { if (known.has(who)) c.again = true; else known.add(who); }
@@ -315,6 +318,29 @@ class LocalServer {
     await this.replace(data, list);
   }
 
+  // ------------------------------------------- sincronia con un'altra app
+
+  /** Le liste complete, password comprese: solo per le app collegate. */
+  async pull(data) {
+    const lists = records(this.lists, (id) => { const d = this.data.get(id); return d && d.entries; });
+    const stamp = crypto.createHash('sha1').update(JSON.stringify(lists)).digest('hex');
+    return data.known === stamp ? { same: true } : { stamp, lists };
+  }
+
+  /** Crea la lista `data.list`, o ne cambia i campi indicati. */
+  async put(data) {
+    const given = data.list || {}, i = this.lists.findIndex((l) => l.id === given.id), all = this.lists.slice();
+    const list = Object.assign(cleanList(patched(all[i], given)), { changed: Date.now() });
+    if (i < 0) all.push(list); else all[i] = list;
+    await this.save(all);
+    this.refresh();
+  }
+
+  async order(data) {
+    const ids = Array.isArray(data.ids) ? data.ids : [], at = (l) => { const i = ids.indexOf(l.id); return i < 0 ? ids.length : i; };
+    await this.save(this.lists.slice().sort((a, b) => at(a) - at(b)));
+  }
+
   /** Mette `list` al posto di quella con lo stesso identificativo. */
   async replace(data, list) {
     const i = this.find(data), all = this.lists.slice();
@@ -366,7 +392,7 @@ class LocalServer {
     const group = this.group(entries, view, data);
     const table = this.lcn.table(view.sort), all = channelsOf(group, view, table);
     const found = matching(all, data.q, (e) => e.name);
-    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: e.name, number: numberOf(e, table).number, variants: e.variants ? e.variants.length : undefined })) };
+    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, number: numberOf(e, table).number, variants: e.variants ? e.variants.length : undefined })) };
   }
 
   group(entries, view, data) {

@@ -217,6 +217,13 @@ class LibraryBuilder {
           ? ChannelKey.tvgId(id)
           : ChannelKey.name(first.nameKey, first.source.id);
     }
+    // Prima le varianti che si vedono da ovunque.
+    if (vs.length > 1 && vs.any((v) => v.geoBlocked)) {
+      vs = [
+        ...vs.where((v) => !v.geoBlocked),
+        ...vs.where((v) => v.geoBlocked),
+      ];
+    }
     final preferred = rules.preferredVariants[key];
     if (preferred != null) {
       final i = vs.indexWhere((v) => v.key == preferred);

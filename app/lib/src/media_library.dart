@@ -12,6 +12,7 @@ import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 
 import 'library_controller.dart';
 import 'playback.dart';
+import 'server_recorder.dart';
 import 'settings.dart';
 
 /// Un film o un episodio guardato (o da guardare: il prossimo di una serie).
@@ -261,11 +262,14 @@ class MediaLibrary extends ChangeNotifier {
     this.file,
     this.tick = const Duration(seconds: 5),
     this.seekRetry = const Duration(milliseconds: 250),
+    this.settle = const Duration(seconds: 3),
+    this.shared,
   }) {
     _user = settings.user.id;
     playback.addListener(_onPlayback);
     settings.addListener(_onSettings);
-    library.addListener(notifyListeners);
+    library.addListener(_onLibrary);
+    _onLibrary();
     _ended = playback.engine.ended.listen((_) => unawaited(_onEnded()));
   }
 
@@ -274,12 +278,14 @@ class MediaLibrary extends ChangeNotifier {
     required LibraryController library,
     required PlaybackController playback,
     required AppSettings settings,
+    bool Function()? shared,
   }) async {
     final m = MediaLibrary(
       library: library,
       playback: playback,
       settings: settings,
       file: file,
+      shared: shared,
     );
     try {
       if (await file.exists()) {
@@ -312,6 +318,12 @@ class MediaLibrary extends ChangeNotifier {
   final File? file;
   final Duration tick;
   final Duration seekRetry;
+
+  /// Attesa prima di mandare al server i film visti.
+  final Duration settle;
+
+  /// Il server tiene in comune anche i film visti? (`null` = sì.)
+  final bool Function()? shared;
   final browse = MediaBrowse();
 
   final _shelves = <String, _Shelf>{};
@@ -321,14 +333,72 @@ class MediaLibrary extends ChangeNotifier {
 
   // -------------------------------------------------------------- catalogo
 
-  /// Accessi Xtream Codes accesi.
+  /// Accessi Xtream Codes accesi, e server Palinsestra che hanno film.
   List<PlaylistSource> get sources => [
     for (final s in library.sources)
       if (s.enabled &&
           s.kind == SourceKind.url &&
-          XtreamLogin.isSource(s.location))
+          (XtreamLogin.isSource(s.location) || _servers.containsKey(s.id)))
         s,
   ];
+
+  /// Server Palinsestra con dei film: sorgente → indirizzo e token.
+  final _servers = <String, ConnectedServer>{};
+  String _checked = '';
+  Timer? _checking;
+
+  void _onLibrary() {
+    notifyListeners();
+    if (_disposed) return;
+    // Le playlist di un server si aggiornano ogni ora: si guarda anche allora.
+    final now = [
+      for (final s in library.sources)
+        if (s.enabled && XtreamLogin.maybeServer(s.location)) s.id,
+      library.library?.allChannels.isNotEmpty ?? false,
+    ].join('\n');
+    if (now == _checked) return;
+    _checked = now;
+    unawaited(checkServers());
+  }
+
+  /// Quali server hanno film e serie, e i loro cataloghi.
+  Future<void> checkServers() async {
+    _checking?.cancel();
+    if (_disposed) return;
+    try {
+      final found = await ServerRecorder(library.backend).servers();
+      final ids = {for (final s in found) s.target.sourceId};
+      _servers.removeWhere((id, _) => !ids.contains(id));
+      for (final s in found) {
+        final source = library.sources
+            .where((x) => x.id == s.target.sourceId)
+            .firstOrNull;
+        if (source == null || _disposed) continue;
+        await update(source);
+        // Un server senza film non ha una pagina da mostrare, né errori.
+        var titles = 0;
+        for (final kind in MediaKind.values) {
+          titles += await count(CatalogQuery(sourceId: source.id, kind: kind));
+        }
+        if (_disposed) return;
+        if (titles == 0) {
+          _servers.remove(source.id);
+          _errors.remove(source.id);
+        } else {
+          _servers[source.id] = s;
+          await syncViewing(source.id);
+        }
+      }
+    } on Object catch (e) {
+      if (!_disposed) debugPrint('Film del server: ${e.runtimeType}');
+    }
+    if (_disposed) return;
+    notifyListeners();
+    // Film aggiunti al server più tardi.
+    if (_checked.contains('\n')) {
+      _checking = Timer(const Duration(hours: 1), checkServers);
+    }
+  }
 
   PlaylistSource? source(String id) =>
       sources.where((s) => s.id == id).firstOrNull;
@@ -394,7 +464,11 @@ class MediaLibrary extends ChangeNotifier {
     if (_loading.contains(s.id)) return false;
     if (!force) {
       final at = await library.backend.run(_loadedAt(s.id));
-      final every = s.refreshInterval;
+      // La playlist di un server si rilegge ogni ora, ma un catalogo può essere
+      // molto più grande.
+      final every = XtreamLogin.isSource(s.location)
+          ? s.refreshInterval
+          : const Duration(hours: 6);
       if (at != null &&
           (every == null || DateTime.now().difference(at) < every)) {
         return false;
@@ -453,14 +527,16 @@ class MediaLibrary extends ChangeNotifier {
 
   /// La toglie da "Continua a guardare" (tutta la serie, se è un episodio).
   void forget(WatchEntry e) {
-    _shelf.entries.removeWhere(
-      (k, v) =>
+    _shelf.entries.removeWhere((k, v) {
+      final gone =
           k == e.key ||
           (e.seriesId != null &&
               v.sourceId == e.sourceId &&
               v.seriesId == e.seriesId &&
-              !v.watched),
-    );
+              !v.watched);
+      if (gone) _removed(v.sourceId, 'entries', v.kind, v.id, v.title);
+      return gone;
+    });
     _changed();
   }
 
@@ -481,8 +557,180 @@ class MediaLibrary extends ChangeNotifier {
   bool inMyList(MediaTitle t) => _shelf.list.containsKey(titleKey(t));
 
   void toggleMyList(MediaTitle t) {
-    if (_shelf.list.remove(titleKey(t)) == null) _shelf.list[titleKey(t)] = t;
+    if (_shelf.list.remove(titleKey(t)) == null) {
+      _shelf.list[titleKey(t)] = t;
+      _gone[t.sourceId]?['list']?.remove('${t.kind.name}/${t.id}');
+      if (_canShare) {
+        (_added[t.sourceId] ??= {}).add('${t.kind.name}/${t.id}');
+      }
+    } else {
+      _removed(t.sourceId, 'list', t.kind, t.id, t.name);
+    }
     _changed();
+  }
+
+  // ------------------------------------------- in comune tramite il server
+
+  /// Tolti qui e non ancora detti al server: sorgente → parte → voce.
+  final _gone = <String, Map<String, Map<String, Map<String, Object?>>>>{};
+
+  /// Aggiunti a "La mia lista" e non ancora mandati.
+  final _added = <String, Set<String>>{};
+  final _sending = <String, Timer>{};
+  final _syncing = <String>{};
+  bool _receiving = false;
+
+  void _removed(
+    String sourceId,
+    String part,
+    MediaKind kind,
+    int id,
+    String title,
+  ) {
+    if (!_servers.containsKey(sourceId) || !_canShare) return;
+    _added[sourceId]?.remove('${kind.name}/$id');
+    ((_gone[sourceId] ??= {})[part] ??= {})['${kind.name}/$id'] = {
+      'kind': kind.name,
+      'id': id,
+      'title': title,
+      'removed': true,
+      'at': DateTime.now().toUtc().toIso8601String(),
+    };
+  }
+
+  /// I visti stanno insieme a quelli degli altri dispositivi solo per il
+  /// primo utente dell'app: il server ne conosce uno solo per indirizzo.
+  bool get _canShare =>
+      (shared?.call() ?? true) && settings.users.firstOrNull?.id == _user;
+
+  void _sendSoon() {
+    if (_receiving || !_canShare) return;
+    for (final id in _servers.keys) {
+      _sending[id]?.cancel();
+      _sending[id] = Timer(settle, () => unawaited(syncViewing(id)));
+    }
+  }
+
+  /// Manda i visti cambiati qui e prende quelli cambiati altrove; di ogni voce
+  /// vale la più recente.
+  Future<void> syncViewing(String sourceId) async {
+    final server = _servers[sourceId];
+    if (server == null || !_canShare || !_syncing.add(sourceId)) return;
+    final user = _user;
+    final gone = _gone.remove(sourceId) ?? {};
+    final added = _added.remove(sourceId) ?? {};
+    try {
+      final api = ServerViewing(server.target.base, server.token);
+      var now = await api.exchange();
+      if (_disposed || user != _user) return;
+      String keyOf(Map<String, Object?> j) => '${j['kind']}/${j['id']}';
+      DateTime at(Map<String, Object?>? j) =>
+          DateTime.tryParse('${j?['at']}') ?? DateTime(0);
+      final there = {for (final j in now.entries) keyOf(j): j};
+      final listed = {for (final j in now.list) keyOf(j): j};
+      // Le ore del server hanno i millesimi: sotto non c'è differenza.
+      const same = Duration(milliseconds: 1);
+      final entries = [
+        ...?gone['entries']?.values,
+        for (final e in _shelf.entries.values)
+          if (e.sourceId == sourceId &&
+              e.at.difference(at(there['${e.kind.name}/${e.id}'])) > same)
+            e.toJson()..remove('source'),
+      ];
+      final list = [
+        ...?gone['list']?.values,
+        for (final t in _shelf.list.values)
+          if (t.sourceId == sourceId &&
+              (!listed.containsKey('${t.kind.name}/${t.id}') ||
+                  added.contains('${t.kind.name}/${t.id}')))
+            {
+              'kind': t.kind.name,
+              'id': t.id,
+              'title': t.name,
+              'poster': ?t.poster,
+              'category': t.category,
+              'format': t.format,
+              'year': ?t.year,
+              'rating': ?t.rating,
+              'at': DateTime.now().toUtc().toIso8601String(),
+            },
+      ];
+      for (final p in [entries, list]) {
+        // Il server accetta al massimo 4 MB: il resto al giro dopo.
+        if (p.length > 2000) p.removeRange(2000, p.length);
+      }
+      if (entries.isNotEmpty || list.isNotEmpty) {
+        now = await api.exchange(entries: entries, list: list);
+        if (_disposed || user != _user) return;
+      }
+      _receive(sourceId, now.entries, now.list);
+    } on ServerLinkException {
+      // Si riprova alla prossima modifica: ciò che si è tolto non si perde.
+      for (final MapEntry(key: part, :value) in gone.entries) {
+        final mine = (_gone[sourceId] ??= {})[part] ??= {};
+        for (final e in value.entries) {
+          mine.putIfAbsent(e.key, () => e.value);
+        }
+      }
+      (_added[sourceId] ??= {}).addAll(added);
+    } finally {
+      _syncing.remove(sourceId);
+    }
+  }
+
+  void _receive(
+    String sourceId,
+    List<Map<String, Object?>> entries,
+    List<Map<String, Object?>> list,
+  ) {
+    var changed = false;
+    for (final j in entries) {
+      final e = WatchEntry.fromJson({...j, 'source': sourceId});
+      if (e == null) continue;
+      final old = _shelf.entries[e.key];
+      if (old != null && !e.at.isAfter(old.at)) continue;
+      if (j['removed'] == true) {
+        changed = _shelf.entries.remove(e.key) != null || changed;
+      } else {
+        _shelf.entries[e.key] = e;
+        changed = true;
+      }
+    }
+    for (final j in list) {
+      if (j case {
+        'kind': final String kind,
+        'id': final int id,
+        'title': final String name,
+      }) {
+        final key = '$sourceId/$kind/$id';
+        if (_added[sourceId]?.contains('$kind/$id') ?? false) continue;
+        if (_gone[sourceId]?['list']?.containsKey('$kind/$id') ?? false) {
+          continue;
+        }
+        if (j['removed'] == true) {
+          changed = _shelf.list.remove(key) != null || changed;
+        } else if (!_shelf.list.containsKey(key)) {
+          _shelf.list[key] = MediaTitle(
+            sourceId: sourceId,
+            kind: kind == MediaKind.series.name
+                ? MediaKind.series
+                : MediaKind.movie,
+            id: id,
+            name: name,
+            poster: j['poster'] as String?,
+            category: j['category'] as String? ?? '',
+            format: j['format'] as String? ?? '',
+            year: j['year'] as int?,
+            rating: (j['rating'] as num?)?.toDouble(),
+          );
+          changed = true;
+        }
+      }
+    }
+    if (!changed) return;
+    _receiving = true;
+    _changed();
+    _receiving = false;
   }
 
   // ---------------------------------------------------------- riproduzione
@@ -763,6 +1011,7 @@ class MediaLibrary extends ChangeNotifier {
 
   void _changed() {
     notifyListeners();
+    _sendSoon();
     if (file == null || _disposed) return;
     // Mentre si guarda cambia ogni pochi secondi: si scrive meno spesso.
     _later ??= Timer(const Duration(seconds: 15), () {
@@ -828,11 +1077,15 @@ class MediaLibrary extends ChangeNotifier {
     _disposed = true;
     _tick?.cancel();
     _later?.cancel();
+    _checking?.cancel();
+    for (final t in _sending.values) {
+      t.cancel();
+    }
     _session++;
     unawaited(_ended.cancel());
     playback.removeListener(_onPlayback);
     settings.removeListener(_onSettings);
-    library.removeListener(notifyListeners);
+    library.removeListener(_onLibrary);
     super.dispose();
   }
 }

@@ -581,6 +581,13 @@ class TvBrowserState extends State<TvBrowser> {
         ),
         if (locked)
           Icon(Icons.lock, size: 18, color: color, semanticLabel: 'Bloccato'),
+        if (c.geoBlocked)
+          Icon(
+            Icons.public_off,
+            size: 18,
+            color: color,
+            semanticLabel: 'Bloccato per Paese',
+          ),
         if (lib.isFavorite(c.key))
           Icon(
             Icons.star,
