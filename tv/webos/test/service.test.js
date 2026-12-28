@@ -308,7 +308,11 @@ test('gestione dal telefono', async () => {
     const { code, urls } = pair.json;
     assert.ok(/^\d{6}$/.test(code));
     const home = 'http://127.0.0.1:' + new URL(urls[0]).port + '/';
-    for (const f of ['', 'remote.css', 'remote.js']) assert.strictEqual((await ask(home + f)).status, 200);
+    // Tutto in una risposta, e il browser esegue solo il codice della pagina.
+    const page = await ask(home);
+    assert.ok(page.status === 200 && !/<script src|<link/.test(page.text));
+    const code1 = page.text.match(/<script>([\s\S]*)<\/script>/)[1];
+    assert.ok(page.headers['content-security-policy'].includes('sha256-' + require('crypto').createHash('sha256').update(code1).digest('base64')));
     let key = '';
     const phone = (p, data) => ask(home + p, { method: data ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + key, 'User-Agent': 'Mozilla (iPhone)' }, body: data && JSON.stringify(data) });
 
@@ -527,6 +531,42 @@ test('VPN: anche https passa dal suo proxy, e ciò che è salvato male si ignora
   proxy.close();
   const { cleanVpn } = require('../service/vpn');
   assert.deepStrictEqual(cleanVpn({ profiles: [{ id: 'x' }, null], rules: [{ target: 's:a', vpn: 'x' }, { target: 's:b', vpn: null }], everything: 'x' }), { on: true, auto: true, everything: null, profiles: [], rules: [{ target: 's:b', label: '', vpn: null }] });
+});
+
+test('loghi: dal servizio, una volta sola, con una pausa se il sito rifiuta', async () => {
+  const os = require('os'), png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(40)]), asked = [];
+  const up = http.createServer((req, res) => {
+    asked.push([req.url, req.headers['user-agent']]);
+    if (req.url === '/a.png') res.end(png);
+    else if (req.url === '/b.svg') res.end('<?xml version="1.0"?>\n<!-- x --><svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    else if (req.url === '/no.png') res.end('<html><svg></svg></html>');
+    else { res.statusCode = 429; res.end(); }
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const site = 'http://127.0.0.1:' + up.address().port, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'loghi-'));
+  const { Logos } = require('../service/logos'), s = new LocalServer();
+  s.logos = new Logos([dir]);
+  const { logos, token } = await s.listen();
+  for (const [id, f] of [['a', 'a.png'], ['b', 'b.svg'], ['n', 'no.png'], ['t', 'troppi.png'], ['z', 'dopo.png']]) s.byId.set(id, { id, list: 'l', group: '', name: id, logo: site + '/' + f });
+  const get = (id, key) => ask('http://127.0.0.1:' + logos + '/logo?id=' + id + '&token=' + (key || token));
+  try {
+    assert.strictEqual((await get('a', 'x')).status, 401);
+    assert.strictEqual((await get('ignoto')).status, 404);
+    const [one, two] = await Promise.all([get('a'), get('a')]);
+    assert.strictEqual(one.headers['content-type'], 'image/png');
+    assert.strictEqual(two.status, 200);
+    assert.deepStrictEqual(asked, [['/a.png', 'Palinsestra']]);
+    assert.strictEqual((await get('b')).headers['content-type'], 'image/svg+xml');
+    // Dopo un riavvio, dal disco.
+    await wait(100);
+    s.logos = new Logos([dir]);
+    assert.strictEqual((await get('a')).status, 200);
+    assert.strictEqual(asked.length, 2);
+    // Una pagina non è un logo; e a un sito che dice basta non si insiste.
+    for (const id of ['n', 'n', 't', 'z']) assert.strictEqual((await get(id)).status, 502);
+    assert.deepStrictEqual(asked.slice(2).map((a) => a[0]), ['/no.png', '/troppi.png']);
+    assert.strictEqual((await get('a')).status, 200);
+  } finally { s.close(); up.close(); fs.rmSync ? fs.rmSync(dir, { recursive: true }) : fs.rmdirSync(dir, { recursive: true }); }
 });
 
 (async () => {

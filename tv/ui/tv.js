@@ -34,7 +34,56 @@ const programmes = new Map();
 function element(tag, className, text) {
   const e = document.createElement(tag);
   if (className) e.className = className;
-  if (text !== undefined) e.textContent = text;
+  if (text !== undefined) write(e, text);
+  return e;
+}
+
+/// Simboli disegnati: nei caratteri della TV qualcuno manca, e al suo posto
+/// uscirebbe un rettangolo vuoto. In un quadrato di 24; `true` = pieno.
+const ICONS = {
+  '☰': ['M3 6h18M3 12h18M3 18h18'],
+  '▦': ['M3 4h18v16H3zM3 9.5h18M3 14.75h18M9 4v16'],
+  '⇄': ['M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4'],
+  '●': ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', true],
+  '▶': ['M6 4l14 8-14 8z', true],
+  '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
+  '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
+  '✓': ['M4 12.5l5.5 5.5L20 6.5'],
+  '←': ['M21 12H4M10 5l-7 7 7 7'],
+  '→': ['M3 12h17M14 5l7 7-7 7'],
+  '↑': ['M12 21V4M5 10l7-7 7 7'],
+  '↓': ['M12 3v17M5 14l7 7 7-7'],
+};
+const SVG = 'http://www.w3.org/2000/svg', SYMBOLS = new RegExp('([' + Object.keys(ICONS).join('') + '])');
+function icon(symbol) {
+  const [line, full] = ICONS[symbol], e = document.createElementNS(SVG, 'svg'), path = document.createElementNS(SVG, 'path');
+  e.setAttribute('viewBox', '0 0 24 24');
+  e.setAttribute('class', full ? 'icon full' : 'icon');
+  e.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', line);
+  e.append(path);
+  return e;
+}
+
+/// Mette [text] in [e], coi simboli disegnati.
+function write(e, text) {
+  const parts = String(text).split(SYMBOLS);
+  if (parts.length === 1) { if (e.children.length || e.textContent !== parts[0]) e.textContent = parts[0]; return; }
+  e.replaceChildren(...parts.filter(Boolean).map((p) => (ICONS[p] ? icon(p) : p)));
+}
+
+const initials = (name) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+/// Logo di un canale: nell'app lo scarica il servizio interno.
+const pictureOf = (c) => (!c.logo ? '' : host ? host.logo(c.logo) : c.logo);
+/// Le iniziali, e il logo al loro posto quando arriva.
+function logoOf(c) {
+  const e = element('span', 'logo', initials(c.name)), src = pictureOf(c);
+  if (src) {
+    const image = new Image();
+    image.alt = '';
+    image.onload = () => e.replaceChildren(image);
+    image.src = src;
+  }
   return e;
 }
 
@@ -208,11 +257,7 @@ function render() {
       text.append(element('div', 'name', c.name), element('div', 'now'));
       const progress = element('div', 'progress');
       progress.append(element('span'));
-      const logo = element('img', 'logo');
-      logo.alt = '';
-      logo.onerror = () => { logo.style.visibility = 'hidden'; };
-      if (c.logo) logo.src = c.logo; else logo.style.visibility = 'hidden';
-      e.append(element('span', 'number'), logo, text, progress);
+      e.append(element('span', 'number'), logoOf(c), text, progress);
     }
     const p = programmes.get(c.id);
     const now = p && p.now;
@@ -223,9 +268,9 @@ function render() {
     e.classList.toggle('playing', !!playing && playing.id === c.id);
     return e;
   });
-  $('hints').textContent = column === 'groups'
+  write($('hints'), column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
+    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce'));
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -545,14 +590,14 @@ function quality(video) {
 function drawBar() {
   if ($('bar').hidden || !playing) return;
   const c = playing, video = $('stage').querySelector('video'), tags = [];
-  const image = $('bar-image'), logo = c.logo || '';
+  const image = $('bar-image'), logo = pictureOf(c);
   if (image.dataset.src !== logo) {
     image.dataset.src = logo;
     image.hidden = true;
     if (logo) image.src = logo; else image.removeAttribute('src');
   }
   $('bar-letters').hidden = !image.hidden;
-  $('bar-letters').textContent = c.item ? '▶' : c.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  write($('bar-letters'), c.item ? '▶' : initials(c.name));
   $('bar-clock').textContent = hour(Date.now());
   const picture = quality(video);
   if (picture) tags.push([picture, picture === 'SD' ? '' : 'good']);
@@ -590,7 +635,7 @@ function drawBar() {
     e.dataset.action = i;
     return e;
   }));
-  $('bar-hints').textContent = hints;
+  write($('bar-hints'), hints);
 }
 $('bar-image').onload = () => { $('bar-image').hidden = false; $('bar-letters').hidden = true; };
 $('bar-image').onerror = () => { $('bar-image').hidden = true; $('bar-letters').hidden = false; };

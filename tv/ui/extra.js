@@ -115,8 +115,8 @@ function drawPanel() {
   const typing = document.activeElement === $('panel-input');
   const count = p.count();
   p.selected = Math.max(0, Math.min(count - 1, p.selected));
-  $('panel-title').textContent = p.title;
-  $('panel-note').textContent = p.note || '';
+  write($('panel-title'), p.title);
+  write($('panel-note'), p.note || '');
   $('panel-list').setAttribute('aria-label', p.title);
   $('panel-list').classList.toggle('active', !typing);
   drawList($('panel-list'), count, p.selected, (i, old) => {
@@ -139,10 +139,10 @@ function drawPanel() {
       progress.append(element('span'));
       e.append(text, progress, element('span', 'count'));
     }
-    e.querySelector('.name').textContent = r.name;
-    e.querySelector('.now').textContent = r.text || '';
+    write(e.querySelector('.name'), r.name);
+    write(e.querySelector('.now'), r.text || '');
     e.querySelector('.now').hidden = !r.text;
-    e.querySelector('.count').textContent = r.right || '';
+    write(e.querySelector('.count'), r.right || '');
     e.querySelector('.progress').hidden = !r.progress;
     e.querySelector('.progress span').style.width = Math.min(100, (r.progress || 0) * 100) + '%';
     return e;
@@ -157,9 +157,9 @@ function drawPanel() {
     if (s.image) $('panel-image').src = s.image; else $('panel-image').removeAttribute('src');
   }
   $('panel-about').textContent = (s && s.title) || '';
-  $('panel-facts').textContent = (s && s.facts) || '';
+  write($('panel-facts'), (s && s.facts) || '');
   $('panel-text').textContent = (s && s.text) || '';
-  $('panel-hints').textContent = typing ? 'Scrivi e premi OK · ↓ risultati · Indietro torna' : 'OK apre · CH+ CH− pagina' + (p.find ? ' · ↑ in cima per scrivere' : '') + ' · Indietro torna';
+  write($('panel-hints'), typing ? 'Scrivi e premi OK · ↓ risultati · Indietro torna' : 'OK apre · CH+ CH− pagina' + (p.find ? ' · ↑ in cima per scrivere' : '') + ' · Indietro torna');
   if (!typing) $('panel-list').focus();
 }
 $('panel-image').onerror = () => { $('panel-image').hidden = true; };
@@ -318,7 +318,7 @@ function openGuide(c) {
     },
     side(i) {
       const x = list[i - top];
-      return x ? { title: x.title, facts: moment(x.start) + '–' + hour(x.stop), text: x.description } : { image: c.logo, title: c.name, text: list.length ? '' : p.about };
+      return x ? { title: x.title, facts: moment(x.start) + '–' + hour(x.stop), text: x.description } : { image: pictureOf(c), title: c.name, text: list.length ? '' : p.about };
     },
     open(i) {
       if (i === 0) toggleFavorite(c).then(() => redraw(p));

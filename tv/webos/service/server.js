@@ -10,6 +10,7 @@ const { open, read, UserError } = require('./http');
 const { M3uReader } = require('./m3u');
 const xtream = require('./xtream');
 const { GuideReader, between, nowNext } = require('./guide');
+const { Logos } = require('./logos');
 const { Lcn, isLcn, nameKey } = require('./lcn');
 const { geoBlocked, clean } = require('./marks');
 const { sets, freeFirst, merged, certain } = require('./variants');
@@ -131,6 +132,7 @@ class LocalServer {
     this.byId = new Map();
     this.heads = new Map();  // id di una versione → canale sotto cui sta
     this.vpn = new Vpn();
+    this.logos = new Logos();
     this.sought = new Map(); // canale → ultima ricerca di una VPN
     this.answer = null;
     this.programmes = new Map();
@@ -145,7 +147,11 @@ class LocalServer {
       this.starting = new Promise((done, failed) => {
         this.http = http.createServer((req, res) => this.handle(req, res));
         this.http.on('error', failed);
-        this.http.listen(0, '127.0.0.1', () => done({ port: this.http.address().port, token: this.token }));
+        // I loghi hanno una porta loro: un browser apre al massimo sei
+        // collegamenti per porta, e quelli lenti fermerebbero i canali.
+        this.logoHttp = http.createServer((req, res) => this.logo(req, res));
+        this.logoHttp.on('error', failed);
+        this.logoHttp.listen(0, '127.0.0.1', () => this.http.listen(0, '127.0.0.1', () => done({ port: this.http.address().port, logos: this.logoHttp.address().port, token: this.token })));
       });
     }
     return this.starting;
@@ -156,6 +162,7 @@ class LocalServer {
     this.remote.close();
     this.vpn.close();
     if (this.http) this.http.close();
+    if (this.logoHttp) this.logoHttp.close();
     this.wake();
   }
 
@@ -239,7 +246,7 @@ class LocalServer {
     const channels = found.map((all) => {
       const versions = freeFirst([].concat(...all.map((f) => f.entry.variants || [f.entry])), (v) => v.name), e = versions[0], who = certain(e);
       byId.set(e.id, e);
-      const c = Object.assign({ id: e.id, name: clean(e.name), group: e.group ? [e.group] : [], logo: e.logo, kind: e.kind, geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
+      const c = Object.assign({ id: e.id, name: clean(e.name), group: e.group ? [e.group] : [], logo: e.logo ? 'logo?id=' + e.id : null, kind: e.kind, geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
       if (versions.length > 1) {
         // Se una cade si passa da soli a un'altra solo se è di certo lo stesso
         // canale; le altre si scelgono.
@@ -706,6 +713,25 @@ class LocalServer {
       case 'GET /relay': await this.relay(req, res, entry(), id, u.searchParams.get('u')); return;
       default: reply(res, 404, { message: 'Non trovato' });
     }
+  }
+
+  /** `GET /logo?id=…`: solo i loghi dei canali in elenco. */
+  async logo(req, res) {
+    const u = new URL(req.url, 'http://tv');
+    let gone = false;
+    res.on('close', () => { gone = true; });
+    try {
+      if (!sameText(u.searchParams.get('token') || '', this.token)) { reply(res, 401, { message: 'Token non valido' }); return; }
+      const e = u.pathname === '/logo' && this.byId.get(u.searchParams.get('id'));
+      if (!e || !e.logo) { reply(res, 404, { message: 'Non trovato' }); return; }
+      const { type, bytes } = await this.logos.get(e.logo, () => this.vpn.via(this.wayOf(e)), () => !gone);
+      res.setHeader('Content-Type', type);
+      res.setHeader('Cache-Control', 'private, max-age=86400');
+      // Un SVG può contenere script: aperto da solo non deve poterli eseguire.
+      res.setHeader('Content-Security-Policy', 'default-src \'none\'; style-src \'unsafe-inline\'; sandbox');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.end(bytes);
+    } catch (e) { if (!gone) reply(res, 502, { message: 'Logo non disponibile' }); }
   }
 
   /** Inoltra un flusso con le sue intestazioni; le playlist HLS si riscrivono. */

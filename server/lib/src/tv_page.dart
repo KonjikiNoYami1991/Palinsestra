@@ -108,11 +108,18 @@ h1 { font-size: 3rem; }
 .row .name { flex: 1; min-width: 0; }
 .row .number { width: 5.5rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
 .row .logo { width: 6rem; height: 4rem; object-fit: contain; }
+/* Le iniziali finché il logo non c'è. */
+span.logo { flex: none; display: flex; align-items: center; justify-content: center; border-radius: .6rem; background: rgba(255, 255, 255, .08); color: var(--soft); font-size: 1.8rem; font-weight: 700; }
+span.logo img { width: 100%; height: 100%; object-fit: contain; }
+.active .row.selected span.logo { color: inherit; }
+.icon { pointer-events: none; width: 1em; height: 1em; vertical-align: -.12em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.icon.full { fill: currentColor; stroke-width: 1; }
 .row .progress { width: 9rem; }
-.row.playing .name::before { content: '▶ '; color: var(--accent); }
+.row.playing .name::before { content: ''; display: inline-block; margin-right: .8rem; border: solid transparent; border-width: .6rem 0 .6rem 1rem; border-left-color: var(--accent); }
 .row.selected { border-color: var(--soft); }
 #browse .active .row.selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
-.active .row.selected .now, .active .row.selected .count, .active .row.selected .number, .active .row.selected .name::before { color: var(--on-accent); }
+.active .row.selected .now, .active .row.selected .count, .active .row.selected .number { color: var(--on-accent); }
+.active .row.selected .name::before { border-left-color: var(--on-accent); }
 .progress { height: .6rem; border-radius: .3rem; background: rgba(255, 255, 255, .25); overflow: hidden; }
 .progress span { display: block; height: 100%; width: 0; background: var(--accent); }
 .active .row.selected .progress { background: rgba(6, 38, 29, .3); }
@@ -174,7 +181,7 @@ h1 { font-size: 3rem; }
 .line { height: calc(100% / 7); padding-bottom: .5rem; display: flex; }
 .line .head { width: 26rem; flex: none; padding-right: 1rem; display: flex; align-items: center; gap: 1rem; font-size: 1.6rem; }
 .line .head .number { width: 4rem; flex: none; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
-.line .head img { width: 5rem; height: 3.4rem; flex: none; object-fit: contain; }
+.line .head .logo { width: 5rem; height: 3.4rem; flex: none; object-fit: contain; }
 .line .head .name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .line.current .head .name { color: var(--accent); font-weight: 700; }
 .cells { position: relative; flex: 1; min-width: 0; }
@@ -236,7 +243,56 @@ const programmes = new Map();
 function element(tag, className, text) {
   const e = document.createElement(tag);
   if (className) e.className = className;
-  if (text !== undefined) e.textContent = text;
+  if (text !== undefined) write(e, text);
+  return e;
+}
+
+/// Simboli disegnati: nei caratteri della TV qualcuno manca, e al suo posto
+/// uscirebbe un rettangolo vuoto. In un quadrato di 24; `true` = pieno.
+const ICONS = {
+  '☰': ['M3 6h18M3 12h18M3 18h18'],
+  '▦': ['M3 4h18v16H3zM3 9.5h18M3 14.75h18M9 4v16'],
+  '⇄': ['M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4'],
+  '●': ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', true],
+  '▶': ['M6 4l14 8-14 8z', true],
+  '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
+  '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
+  '✓': ['M4 12.5l5.5 5.5L20 6.5'],
+  '←': ['M21 12H4M10 5l-7 7 7 7'],
+  '→': ['M3 12h17M14 5l7 7-7 7'],
+  '↑': ['M12 21V4M5 10l7-7 7 7'],
+  '↓': ['M12 3v17M5 14l7 7 7-7'],
+};
+const SVG = 'http://www.w3.org/2000/svg', SYMBOLS = new RegExp('([' + Object.keys(ICONS).join('') + '])');
+function icon(symbol) {
+  const [line, full] = ICONS[symbol], e = document.createElementNS(SVG, 'svg'), path = document.createElementNS(SVG, 'path');
+  e.setAttribute('viewBox', '0 0 24 24');
+  e.setAttribute('class', full ? 'icon full' : 'icon');
+  e.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', line);
+  e.append(path);
+  return e;
+}
+
+/// Mette [text] in [e], coi simboli disegnati.
+function write(e, text) {
+  const parts = String(text).split(SYMBOLS);
+  if (parts.length === 1) { if (e.children.length || e.textContent !== parts[0]) e.textContent = parts[0]; return; }
+  e.replaceChildren(...parts.filter(Boolean).map((p) => (ICONS[p] ? icon(p) : p)));
+}
+
+const initials = (name) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+/// Logo di un canale: nell'app lo scarica il servizio interno.
+const pictureOf = (c) => (!c.logo ? '' : host ? host.logo(c.logo) : c.logo);
+/// Le iniziali, e il logo al loro posto quando arriva.
+function logoOf(c) {
+  const e = element('span', 'logo', initials(c.name)), src = pictureOf(c);
+  if (src) {
+    const image = new Image();
+    image.alt = '';
+    image.onload = () => e.replaceChildren(image);
+    image.src = src;
+  }
   return e;
 }
 
@@ -410,11 +466,7 @@ function render() {
       text.append(element('div', 'name', c.name), element('div', 'now'));
       const progress = element('div', 'progress');
       progress.append(element('span'));
-      const logo = element('img', 'logo');
-      logo.alt = '';
-      logo.onerror = () => { logo.style.visibility = 'hidden'; };
-      if (c.logo) logo.src = c.logo; else logo.style.visibility = 'hidden';
-      e.append(element('span', 'number'), logo, text, progress);
+      e.append(element('span', 'number'), logoOf(c), text, progress);
     }
     const p = programmes.get(c.id);
     const now = p && p.now;
@@ -425,9 +477,9 @@ function render() {
     e.classList.toggle('playing', !!playing && playing.id === c.id);
     return e;
   });
-  $('hints').textContent = column === 'groups'
+  write($('hints'), column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
+    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce'));
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -747,14 +799,14 @@ function quality(video) {
 function drawBar() {
   if ($('bar').hidden || !playing) return;
   const c = playing, video = $('stage').querySelector('video'), tags = [];
-  const image = $('bar-image'), logo = c.logo || '';
+  const image = $('bar-image'), logo = pictureOf(c);
   if (image.dataset.src !== logo) {
     image.dataset.src = logo;
     image.hidden = true;
     if (logo) image.src = logo; else image.removeAttribute('src');
   }
   $('bar-letters').hidden = !image.hidden;
-  $('bar-letters').textContent = c.item ? '▶' : c.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  write($('bar-letters'), c.item ? '▶' : initials(c.name));
   $('bar-clock').textContent = hour(Date.now());
   const picture = quality(video);
   if (picture) tags.push([picture, picture === 'SD' ? '' : 'good']);
@@ -792,7 +844,7 @@ function drawBar() {
     e.dataset.action = i;
     return e;
   }));
-  $('bar-hints').textContent = hints;
+  write($('bar-hints'), hints);
 }
 $('bar-image').onload = () => { $('bar-image').hidden = false; $('bar-letters').hidden = true; };
 $('bar-image').onerror = () => { $('bar-image').hidden = true; $('bar-letters').hidden = false; };
@@ -1113,8 +1165,8 @@ function drawPanel() {
   const typing = document.activeElement === $('panel-input');
   const count = p.count();
   p.selected = Math.max(0, Math.min(count - 1, p.selected));
-  $('panel-title').textContent = p.title;
-  $('panel-note').textContent = p.note || '';
+  write($('panel-title'), p.title);
+  write($('panel-note'), p.note || '');
   $('panel-list').setAttribute('aria-label', p.title);
   $('panel-list').classList.toggle('active', !typing);
   drawList($('panel-list'), count, p.selected, (i, old) => {
@@ -1137,10 +1189,10 @@ function drawPanel() {
       progress.append(element('span'));
       e.append(text, progress, element('span', 'count'));
     }
-    e.querySelector('.name').textContent = r.name;
-    e.querySelector('.now').textContent = r.text || '';
+    write(e.querySelector('.name'), r.name);
+    write(e.querySelector('.now'), r.text || '');
     e.querySelector('.now').hidden = !r.text;
-    e.querySelector('.count').textContent = r.right || '';
+    write(e.querySelector('.count'), r.right || '');
     e.querySelector('.progress').hidden = !r.progress;
     e.querySelector('.progress span').style.width = Math.min(100, (r.progress || 0) * 100) + '%';
     return e;
@@ -1155,9 +1207,9 @@ function drawPanel() {
     if (s.image) $('panel-image').src = s.image; else $('panel-image').removeAttribute('src');
   }
   $('panel-about').textContent = (s && s.title) || '';
-  $('panel-facts').textContent = (s && s.facts) || '';
+  write($('panel-facts'), (s && s.facts) || '');
   $('panel-text').textContent = (s && s.text) || '';
-  $('panel-hints').textContent = typing ? 'Scrivi e premi OK · ↓ risultati · Indietro torna' : 'OK apre · CH+ CH− pagina' + (p.find ? ' · ↑ in cima per scrivere' : '') + ' · Indietro torna';
+  write($('panel-hints'), typing ? 'Scrivi e premi OK · ↓ risultati · Indietro torna' : 'OK apre · CH+ CH− pagina' + (p.find ? ' · ↑ in cima per scrivere' : '') + ' · Indietro torna');
   if (!typing) $('panel-list').focus();
 }
 $('panel-image').onerror = () => { $('panel-image').hidden = true; };
@@ -1316,7 +1368,7 @@ function openGuide(c) {
     },
     side(i) {
       const x = list[i - top];
-      return x ? { title: x.title, facts: moment(x.start) + '–' + hour(x.stop), text: x.description } : { image: c.logo, title: c.name, text: list.length ? '' : p.about };
+      return x ? { title: x.title, facts: moment(x.start) + '–' + hour(x.stop), text: x.description } : { image: pictureOf(c), title: c.name, text: list.length ? '' : p.about };
     },
     open(i) {
       if (i === 0) toggleFavorite(c).then(() => redraw(p));
@@ -1846,11 +1898,7 @@ const tvGuideJs = r'''
       let head = logos.get(c.id);
       if (!head) {
         head = element('div', 'head');
-        const logo = element('img');
-        logo.alt = '';
-        logo.onerror = () => { logo.style.visibility = 'hidden'; };
-        if (c.logo) logo.src = c.logo; else logo.style.visibility = 'hidden';
-        head.append(element('span', 'number'), logo, element('span', 'name', c.name));
+        head.append(element('span', 'number'), logoOf(c), element('span', 'name', c.name));
       }
       head.querySelector('.number').textContent = numberOf(c);
       const line = element('div', 'cells'), list = listOf(c).filter((p) => p.to > start && p.from < start + SPAN);
@@ -1878,9 +1926,9 @@ const tvGuideJs = r'''
     $('guide-name').textContent = p ? p.title || '(senza titolo)' : c ? 'Nessuna informazione' : 'Nessun canale in questo gruppo';
     $('guide-facts').textContent = c ? c.name + ' · ' + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
     $('guide-text').textContent = (p && p.description) || '';
-    $('guide-hints').textContent = button >= 0
+    write($('guide-hints'), button >= 0
       ? '← → scegli · OK conferma · ↓ torna ai canali · Indietro chiude'
-      : '← → programma · OK ' + (canDo() ? 'che cosa farne' : 'guarda o dettagli') + ' · CH+ CH− pagina · numeri vai al canale · ↑ in cima per cambiare giorno · Indietro chiude';
+      : '← → programma · OK ' + (canDo() ? 'che cosa farne' : 'guarda o dettagli') + ' · CH+ CH− pagina · numeri vai al canale · ↑ in cima per cambiare giorno · Indietro chiude');
     load();
   }
 

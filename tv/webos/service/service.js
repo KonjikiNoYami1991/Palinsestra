@@ -19,7 +19,7 @@ service.register('start', (message) => {
   if (message.isSubscription) clients.add(message.uniqueToken);
   if (!server) server = new LocalServer();
   server.listen().then(
-    ({ port, token }) => message.respond({ returnValue: true, subscribed: !!message.isSubscription, port, token }),
+    ({ port, logos, token }) => message.respond({ returnValue: true, subscribed: !!message.isSubscription, port, logos, token }),
     () => message.respond({ returnValue: false, errorText: 'Il servizio interno non parte' }),
   );
 }, (message) => {

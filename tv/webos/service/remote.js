@@ -24,6 +24,25 @@ function pageFile(name) {
   return fs.readFileSync(fs.existsSync(near) ? near : path.join(__dirname, '..', '..', 'remote', name));
 }
 
+/**
+ * La pagina con stile e codice dentro: una sola richiesta. Il Wi-Fi della TV
+ * ogni tanto lascia muto un collegamento, e con tre file basta che capiti a
+ * uno. Le impronte dicono al browser che si esegue solo questo codice.
+ */
+let whole = null;
+function page() {
+  if (!whole) {
+    // Il browser calcola le impronte coi soli a capo «\n».
+    const read = (name) => pageFile(name).toString().replace(/\r\n/g, '\n'), css = read('remote.css'), js = read('remote.js');
+    const sum = (text) => '\'sha256-' + crypto.createHash('sha256').update(text).digest('base64') + '\'';
+    whole = {
+      html: read('index.html').replace('<link rel="stylesheet" href="remote.css">', () => '<style>' + css + '</style>').replace('<script src="remote.js"></script>', () => '<script>' + js + '</script>'),
+      policy: 'default-src \'none\'; script-src ' + sum(js) + '; style-src ' + sum(css) + '; connect-src \'self\'; form-action \'none\'; base-uri \'none\'; frame-ancestors \'none\'',
+    };
+  }
+  return whole;
+}
+
 /** Solo reti private, o la stessa della TV: mai rispondere a Internet. */
 function atHome(address) {
   const p = String(address).replace(/^::ffff:/, '').split('.').map(Number);
@@ -84,6 +103,8 @@ class Remote {
         server.once('error', failed);
         server.listen(port, '0.0.0.0', () => { server.removeListener('error', failed); done(); });
       });
+      // Un collegamento che funziona si tiene: aprirne un altro può andare male.
+      server.keepAliveTimeout = 30000;
       // Il browser tiene aperti i collegamenti: chiudendo la porta vanno
       // chiusi anche loro, o parlerebbe ancora con questa e non con la nuova.
       server.sockets = new Set();
@@ -126,16 +147,16 @@ class Remote {
   }
 
   async handle(req, res) {
-    res.setHeader('Content-Security-Policy', 'default-src \'none\'; script-src \'self\'; style-src \'self\'; connect-src \'self\'; form-action \'none\'; base-uri \'none\'; frame-ancestors \'none\'');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     if (!atHome(req.socket.remoteAddress)) { req.destroy(); return; }
     try {
-      const page = { '/': ['text/html', 'index.html'], '/remote.css': ['text/css', 'remote.css'], '/remote.js': ['text/javascript', 'remote.js'] }[req.url];
-      if (req.method === 'GET' && page) {
-        res.setHeader('Content-Type', page[0] + '; charset=utf-8');
+      if (req.method === 'GET' && req.url === '/') {
+        const { html, policy } = page();
+        res.setHeader('Content-Security-Policy', policy);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache');
-        res.end(pageFile(page[1]));
+        res.end(html);
         return;
       }
       // Per farsi trovare dall'app in rete: dice solo che cosa c'è qui, e

@@ -13,6 +13,7 @@
   "marks": [
     ["Rai 1 Ⓖ", "Rai 1", true], ["L'Équipe ⒹⒼ", "L'Équipe", true], ["Rai 1 [Geo-blocked]", "Rai 1", true], ["Uno (GEO)", "Uno", true],
     ["Uno Geo-Blocked", "Uno", true], ["BHT 1 Ⓢ", "BHT 1", false], ["G TV", "G TV", false], ["Canale [G]", "Canale [G]", false],
-    ["Rai 5 [Not 24/7]", "Rai 5 [Not 24/7]", false], ["Nat Geo Wild", "Nat Geo Wild", false], ["Nat Geo", "Nat Geo", false], ["Ⓖ", "Ⓖ", true]
+    ["Rai 5 [Not 24/7]", "Rai 5 [Not 24/7]", false], ["Nat Geo Wild", "Nat Geo Wild", false], ["Nat Geo", "Nat Geo", false], ["Ⓖ", "Ⓖ", true],
+    ["MVM NoticiasⓈ", "MVM Noticias", false], ["Rai 1Ⓖ HD", "Rai 1 HD", true], ["ⒼRai", "ⒼRai", false]
   ]
 }

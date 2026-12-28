@@ -5,15 +5,16 @@
 /// parte. Free-TV usa lettere cerchiate (Ⓖ bloccato per Paese, Ⓢ non in HD, Ⓨ
 /// YouTube), iptv-org scritte tra parentesi (`[Geo-blocked]`, `[Not 24/7]`).
 ///
+/// Il segno può essere attaccato alla parola prima (`MVM NoticiasⓈ`).
 /// Una G normale non si tocca mai: può essere nel nome (`G TV`, `Canale [G]`).
 /// Le stesse regole valgono per la TV LG (`tv/webos/service/marks.js`).
 abstract final class NameMarks {
   static const _circled =
       r'[\u24b6-\u24e9\u{1f110}-\u{1f12b}\u{1f130}-\u{1f149}'
       r'\u{1f150}-\u{1f169}\u{1f170}-\u{1f189}]';
-  static final _symbols = RegExp('(^|\\s)$_circled+(?=\\s|\$)', unicode: true);
+  static final _symbols = RegExp('$_circled+(?=\\s|\$)', unicode: true);
   static final _geoSymbol = RegExp(
-    '(^|\\s)$_circled*'
+    '$_circled*'
     r'[\u24bc\u24d6\u{1f116}\u{1f136}\u{1f156}\u{1f176}]'
     '$_circled*(?=\\s|\$)',
     unicode: true,

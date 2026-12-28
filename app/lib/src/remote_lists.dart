@@ -253,11 +253,24 @@ class RemoteLists extends ChangeNotifier {
 
   // ------------------------------------------------------------- richieste
 
-  static const _pages = {
-    '/': ('text/html', remoteHtml),
-    '/remote.css': ('text/css', remoteCss),
-    '/remote.js': ('text/javascript', remoteJs),
-  };
+  /// La pagina con stile e codice dentro: una sola richiesta, così una rete
+  /// incerta ha meno occasioni di fermarla. Le impronte dicono al browser che
+  /// si esegue solo questo codice. Come in tv/webos/service/remote.js.
+  static final _page = remoteHtml
+      .replaceFirst(
+        '<link rel="stylesheet" href="remote.css">',
+        '<style>$remoteCss</style>',
+      )
+      .replaceFirst(
+        '<script src="remote.js"></script>',
+        '<script>$remoteJs</script>',
+      );
+  static final _policy =
+      "default-src 'none'; script-src ${_sum(remoteJs)}; "
+      "style-src ${_sum(remoteCss)}; connect-src 'self'; "
+      "form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+  static String _sum(String text) =>
+      "'sha256-${base64.encode(sha256.convert(utf8.encode(text)).bytes)}'";
 
   Future<void> _handle(HttpRequest req) async {
     final res = req.response;
@@ -267,20 +280,14 @@ class RemoteLists extends ChangeNotifier {
         return;
       }
       res.headers
-        ..set(
-          'Content-Security-Policy',
-          "default-src 'none'; script-src 'self'; style-src 'self'; "
-              "connect-src 'self'; form-action 'none'; base-uri 'none'; "
-              "frame-ancestors 'none'",
-        )
+        ..set('Content-Security-Policy', _policy)
         ..set('X-Content-Type-Options', 'nosniff')
         ..set('Referrer-Policy', 'no-referrer')
         ..set('Cache-Control', 'no-store');
       final path = req.uri.path;
-      if (req.method == 'GET' && _pages[path] != null) {
-        final (type, text) = _pages[path]!;
-        res.headers.set('Content-Type', '$type; charset=utf-8');
-        res.write(text);
+      if (req.method == 'GET' && path == '/') {
+        res.headers.set('Content-Type', 'text/html; charset=utf-8');
+        res.write(_page);
         await res.close();
         return;
       }
