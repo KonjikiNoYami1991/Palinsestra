@@ -149,7 +149,7 @@
     };
     document.body.append(box);
     input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
+    if (field.replace) input.select(); else input.setSelectionRange(input.value.length, input.value.length);
   }
 
   const drafts = () => { try { return JSON.parse(store.get(DRAFT)) || {}; } catch (e) { return {}; } };
@@ -246,7 +246,8 @@
           l.type === 'xtream'
             ? { name: 'Server, utente e password', text: 'Quelli salvati non si possono rileggere', open: () => loginPage(id) }
             : { name: 'Link della playlist', text: 'Quello salvato non si può rileggere', open: () => type({ name: 'Link nuovo della playlist', help: 'Vuoto = resta quello di prima. «https://» si può omettere.' }, (text) => { if (text) reach(text, (url, end) => quietly(end, () => edit({ url }, 'Salvato.', 'Controllo la lista…'))); }) },
-          { name: 'Guida TV', text: 'Di solito la dice la lista. Se manca, il link di una guida XMLTV', open: () => ask({ name: 'Link della guida XMLTV' }, 'guide') },
+          ...(l.enabled ? [{ name: 'Aggiorna adesso', off: state.loading, open: () => { if (!state.loading) change('refresh', { id }, 'Aggiornamento in corso…'); } }] : []),
+          { name: 'Altre impostazioni', text: 'Aggiornamento automatico, guida, User-Agent, accesso, gruppi nuovi e regole', open: () => settingsPage(id) },
           ...(state.lists.length > 1 ? [
             ...(at > 0 ? [{ name: 'Sposta su', open: () => shift(l, at, at - 1) }] : []),
             ...(at < state.lists.length - 1 ? [{ name: 'Sposta giù', open: () => shift(l, at, at + 1) }] : []),
@@ -335,6 +336,71 @@
         return true;
       },
     });
+  }
+
+  // ------------------------------------------------- altre impostazioni
+
+  const EVERY = [[0, 'Solo a mano'], [60, 'Ogni ora'], [360, 'Ogni 6 ore'], [720, 'Ogni 12 ore'], [1440, 'Ogni giorno'], [10080, 'Ogni settimana']];
+  const ACTIONS = { hideGroup: 'Nascondi gruppi', hideChannel: 'Nascondi canali', renameGroup: 'Rinomina gruppi', moveChannel: 'Sposta canali in un gruppo' };
+  const MODES = { contains: 'contiene', equals: 'è', regex: 'corrisponde all\'espressione regolare' };
+  const everyText = (m) => (EVERY.find((x) => x[0] === m) || [0, 'Ogni ' + (m % 60 ? m + ' minuti' : m / 60 + ' ore')])[1];
+  const onGroup = (r) => r.action === 'hideGroup' || r.action === 'renameGroup', targets = (r) => r.action === 'renameGroup' || r.action === 'moveChannel';
+
+  function settingsPage(id) {
+    let s = null;
+    const read = async () => { try { s = await host.manage('settings', { id }); p.empty = ''; } catch (e) { p.empty = ''; say(reason(e), true); } refresh(); };
+    const send = async (action, data, done, wait) => { const ok = await change(action, Object.assign({ id }, data), done || 'Salvato.', wait); if (ok) await read(); return ok; };
+    const login = (key, name) => ({ name, text: 'Resta com\'era, se non lo cambi', open: () => type({ name, secret: key !== 'username', max: 200 }, (text) => { if (text) send('edit', { [key]: text }, '', 'Controllo la lista…'); }) });
+    const p = page({
+      title: 'Altre impostazioni', empty: 'Un momento…',
+      get note() { return (listOf(id) || {}).name || ''; },
+      rows: () => (!s ? [] : [
+        { name: 'Aggiornamento automatico', text: s.updated ? 'Letta il ' + new Date(s.updated).toLocaleString('it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '', right: everyText(s.every), open: () => choose('Aggiornamento automatico', 'La lista si rilegge comunque quando riapri l\'app.', EVERY.map(([m, name]) => [name, () => send('edit', { every: m })]), Math.max(0, EVERY.findIndex((x) => x[0] === s.every))) },
+        { name: 'Mostra da soli i gruppi nuovi', text: 'Quelli che la lista aggiungerà più avanti', right: yes(s.fresh), open: () => send('edit', { fresh: !s.fresh }) },
+        ...s.guides.map((g) => ({ key: 'guida ' + g.name, name: 'Guida TV', text: g.name, open: g.mine ? () => sure('Togliere questa guida?', g.name + '\nSi torna a quelle indicate dalla lista.', 'Togli', () => send('guides', { remove: g.name }, 'Guida tolta.')) : null })),
+        { name: s.guides.some((g) => g.mine) ? 'Cambia guida' : 'Aggiungi una guida', text: 'Il link di una guida XMLTV: vale al posto di quelle della lista', open: () => type({ name: 'Link della guida XMLTV', help: '«https://» si può omettere.' }, (text) => { if (text) send('guides', { url: /^[a-z]+:\/\//i.test(text) ? text : 'https://' + text }); }) },
+        { name: 'User-Agent', text: 'Solo se il fornitore ne chiede uno', right: s.agent || 'Quello di Palinsestra', open: () => type({ name: 'User-Agent', value: s.agent, max: 300, help: 'Vuoto = quello di Palinsestra.' }, (text) => { if (text !== s.agent) send('edit', { agent: text }, '', 'Controllo la lista…'); }) },
+        ...(s.login ? [login('username', 'Utente'), login('password', 'Password'), login('token', 'Token')] : []),
+        { name: 'Regole', text: 'Nascondono, rinominano e spostano da sole a ogni aggiornamento', right: s.rules.length ? String(s.rules.length) : '', open: rulesPage },
+      ]),
+      update() { if (!listOf(id)) closePanel(); },
+    });
+    read();
+
+    function rulesPage() {
+      page({
+        title: 'Regole', note: 'Dalla prima all\'ultima',
+        rows: () => s.rules.map((r, i) => ({
+          key: String(i), name: ACTIONS[r.action], text: 'Se il ' + (onGroup(r) ? 'gruppo ' : 'nome ') + MODES[r.mode] + ' «' + r.pattern + '»' + (targets(r) ? ' → ' + (r.target || 'nessun gruppo') : ''),
+          right: r.enabled === false ? 'Spenta' : '', off: r.enabled === false, open: () => ruleOptions(r, i),
+        })).concat([{ key: 'nuova', name: 'Aggiungi una regola', text: 'La lista originale non cambia', open: () => rulePage({ action: 'hideGroup', mode: 'contains', pattern: '' }, -1) }]),
+      });
+    }
+
+    const save = (edit, done) => { const all = s.rules.slice(); edit(all); return send('rules', { rules: all }, done); };
+
+    function ruleOptions(r, i) {
+      choose(ACTIONS[r.action], r.pattern, [
+        ['Modifica', () => rulePage(Object.assign({}, r), i)],
+        [r.enabled === false ? 'Accendi' : 'Spegni', () => save((all) => { all[i] = Object.assign({}, r, { enabled: r.enabled === false }); })],
+        ...(i ? [['Sposta su', () => save((all) => { all.splice(i, 1); all.splice(i - 1, 0, r); }, 'Fatto.')]] : []),
+        ['Togli', () => save((all) => { all.splice(i, 1); }, 'Regola tolta.')],
+      ], 0);
+    }
+
+    function rulePage(r, i) {
+      const pick = (title, names, key) => () => choose(title, '', Object.keys(names).map((k) => [names[k], () => { r[key] = k; drawPanel(); }]), Object.keys(names).indexOf(r[key]));
+      page({
+        title: i < 0 ? 'Regola nuova' : 'Modifica la regola',
+        rows: () => [
+          { key: 'action', name: 'Che cosa fare', right: ACTIONS[r.action], open: pick('Che cosa fare', ACTIONS, 'action') },
+          { key: 'mode', name: onGroup(r) ? 'Se il nome del gruppo' : 'Se il nome del canale', right: MODES[r.mode], open: pick('Confronto', MODES, 'mode') },
+          { key: 'pattern', name: 'Testo', text: 'Maiuscole e minuscole sono uguali', right: r.pattern, open: () => type({ name: 'Testo da cercare', value: r.pattern, max: 500 }, (text) => { r.pattern = text; drawPanel(); }) },
+          ...(targets(r) ? [{ key: 'target', name: r.action === 'renameGroup' ? 'Nuovo nome' : 'Gruppo', right: r.target || 'Nessun gruppo', open: () => type({ name: 'Nome del gruppo', value: r.target, max: 200 }, (text) => { r.target = text; drawPanel(); }) }] : []),
+          { key: 'salva', name: 'Salva', open: async () => { if (!r.pattern) { say('Manca il testo.', true); return; } if (await save((all) => { if (i < 0) all.push(r); else all[i] = r; })) closePanel(); } },
+        ],
+      });
+    }
   }
 
   function sortName(sort) {
@@ -439,7 +505,7 @@
     function toggle(item) {
       visit++; // una lettura partita prima direbbe com'era
       item.shown = !item.shown;
-      info.shown += item.shown ? 1 : -1;
+      if (!channels) info.shown += item.shown ? 1 : -1;
       drawPanel();
       change('show', where({ key: item.key, shown: item.shown }));
     }
@@ -449,6 +515,12 @@
       const list = [
         ...(channels ? (c ? [['▶ Guarda', () => play(c)]] : []) : [...(item.shown ? [['Canali del gruppo', () => itemsPage(id, item.key)]] : []), [item.shown ? 'Nascondi' : 'Mostra', () => toggle(item)]]),
         ...(c && c.variants ? [['Versione… (' + c.variants.length + ')', () => choose('Versione da usare', c.name, c.variants.map((v) => [v.name + (v.geo ? ' · bloccato per Paese' : ''), () => { setVersion(c, v.id); say('Fatto.'); }]), versionOf(c))]] : []),
+        ...(channels ? [
+          [item.shown === false ? 'Mostra' : 'Nascondi', () => toggle(item)],
+          ...(item.shown === false ? [] : [['Numero…', () => type({ name: 'Numero di ' + item.name, value: item.number ? String(item.number) : '', max: 5, replace: true, help: 'Vuoto = quello della lista. Un numero sta su un canale solo.' }, (text) => {
+            if (text && !/^\d+$/.test(text)) say('Serve un numero.', true); else change('number', where({ key: item.key, number: text ? Number(text) : null }), 'Salvato.');
+          })]]),
+        ] : []),
         ...(q ? [] : [['⇅ Sposta con le frecce', () => start(item, from)]]),
         ...(from > 0 || q ? [['Porta in cima', () => moveTo(item, from, 0)]] : []),
         ...(from < items.length - 1 || q ? [['Porta in fondo', () => moveTo(item, from, -1)]] : []),
@@ -471,7 +543,7 @@
         if (!x) return null;
         const held = !!moving && x === moving.item;
         return channels
-          ? { key: x.key, name: (x.number === null || x.number === undefined ? '' : x.number + '  ') + x.name, text: join(x.geo && 'bloccato per Paese', x.variants > 1 && x.variants + ' versioni', wayOf(x)), right: held ? '⇅' : '', moving: held }
+          ? { key: x.key, name: (x.number === null || x.number === undefined ? '' : x.number + '  ') + x.name, text: join(x.geo && 'bloccato per Paese', x.variants > 1 && x.variants + ' versioni', wayOf(x)), right: held ? '⇅' : x.shown === false ? 'Nascosto' : '', off: x.shown === false, moving: held }
           : { key: 'g' + x.key, name: x.name, text: join(channelsOf(x.count), wayOf(x)), right: held ? '⇅' : x.shown ? '✓ Visibile' : 'Nascosto', off: !x.shown, moving: held };
       },
       open(i) {
@@ -494,7 +566,7 @@
       hints() {
         if (moving) return '↑ ↓ sposta · CH+ CH− di 8 posti · OK lascia qui · Indietro annulla';
         if (this.selected < commands().length) return 'OK scegli · ↓ ' + (channels ? 'canali' : 'gruppi') + ' · Indietro torna';
-        return (channels ? 'OK sposta e altre scelte' : 'OK mostra o nasconde · → canali, sposta e altre scelte') + ' · CH+ CH− pagina · Indietro torna';
+        return (channels ? 'OK sposta, nascondi, numero e altre scelte' : 'OK mostra o nasconde · → canali, sposta e altre scelte') + ' · CH+ CH− pagina · Indietro torna';
       },
       update() {
         const l = listOf(id);

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:backend_core/backend_core.dart';
+import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 
 import 'json_file.dart';
@@ -195,6 +196,47 @@ final class ServerLists implements ListLibrary {
     ids.insert(j < 0 || j > ids.length ? ids.length : j, id);
     apply(await backend.reorderSources(ids));
   }
+
+  @override
+  Future<void> setSourceRules(String sourceId, List<SourceRule> rules) async =>
+      apply(await backend.setSourceRules(sourceId, rules));
+
+  @override
+  Future<List<EpgSource>> guides() async => [
+    for (final g in await backend.guides())
+      if (g.feed != null) g,
+  ];
+
+  @override
+  Future<String?> addGuide({
+    required String name,
+    required String location,
+  }) async {
+    final title = name.trim().isEmpty
+        ? Uri.tryParse(location.trim())?.host ?? 'Guida'
+        : name.trim();
+    if (title.contains('/') || AppServices.isPlaylistGuide(title)) {
+      return 'Nome non ammesso';
+    }
+    if ((await backend.guides()).any((g) => g.name == title)) {
+      return 'C\'è già una guida con questo nome: scegline un altro';
+    }
+    await backend.saveGuide(
+      EpgFeed(
+        name: title,
+        kind: EpgFeedKind.url,
+        location: await _location(
+          AppServices.epgCredentialKey(title),
+          location,
+        ),
+        refreshInterval: const Duration(hours: 12),
+      ),
+    );
+    return null;
+  }
+
+  @override
+  Future<void> removeGuide(String name) => backend.removeGuide(name);
 
   @override
   Future<void> refreshNow({String? sourceId}) async =>

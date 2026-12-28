@@ -451,7 +451,11 @@ class RemoteLists extends ChangeNotifier {
   ) async {
     if (req.method == 'GET' && path == '/api/state') return _lists.state();
     if (req.method != 'POST') return null;
-    if (path == '/api/groups' || path == '/api/channels') {
+    if (const {
+      '/api/groups',
+      '/api/channels',
+      '/api/settings',
+    }.contains(path)) {
       return _lists.read(path, await _body(req));
     }
     // Con la sincronia passano anche indirizzi e password: mai a un browser.
@@ -490,6 +494,32 @@ class RemoteLists extends ChangeNotifier {
       return const <String, Object?>{};
     }
     return _lists.run(action, data);
+  }
+
+  /// Le stesse richieste della pagina, da questo dispositivo: così si gestisce
+  /// tutto anche col solo telecomando.
+  Future<Map<String, Object?>> call(
+    String path, [
+    Map<String, Object?>? data,
+  ]) async {
+    try {
+      if (data == null) return _lists.state();
+      if (_lists.read('/api/$path', data) case final answer?) {
+        return (await answer)! as Map<String, Object?>;
+      }
+      final action = path == 'vpn' ? _vpn?.change : _lists.action('/api/$path');
+      if (action == null) throw const DeviceException('Qui non si può fare');
+      return await _lists.run(action, data);
+    } on DeviceException {
+      rethrow;
+    } on RemoteRefused catch (e) {
+      throw DeviceException(e.message);
+    } on XtreamException catch (e) {
+      throw DeviceException(e.message);
+    } on Object catch (e) {
+      debugPrint('Gestione da qui: ${e.runtimeType}');
+      throw const DeviceException('Operazione non riuscita');
+    }
   }
 
   // ------------------------------------------------------------- playlist

@@ -77,6 +77,41 @@ class RemoteView {
   /// Ultima anteprima: con un listone rifarla a ogni pagina sarebbe lento.
   ({String id, DateTime? at, ImportPreview preview})? _last;
 
+  /// Gruppi rinominati dalle regole automatiche: `pathKey` nella playlist →
+  /// chiave e nome in libreria. Per ogni playlist, rifatti a ogni lettura.
+  final _renamed = <String, Map<String, ({String key, String name})>>{};
+
+  Future<void> _readRules(String id, ImportPreview preview) async {
+    final rules = await library.backend.sourceRules(id);
+    _renamed[id] = {
+      if (rules.any((r) => r.enabled))
+        for (final g in preview.root.allGroups) g.pathKey: ?_renaming(rules, g),
+    };
+  }
+
+  /// Dove va la maggior parte dei canali di [g], se non resta dov'è.
+  static ({String key, String name})? _renaming(
+    List<SourceRule> rules,
+    ImportGroup g,
+  ) {
+    const builder = LibraryBuilder();
+    final count = <String?, int>{};
+    for (final i in g.items) {
+      final out = applyRules(rules, i.entry);
+      if (!out.hidden) count[out.group] = (count[out.group] ?? 0) + 1;
+    }
+    if (count.isEmpty) return null;
+    final group = count.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+    final key = builder.groupPathKeyOf(group);
+    return key == g.pathKey || key.isEmpty
+        ? null
+        : (key: key, name: builder.splitGroupPathFor(group).last);
+  }
+
+  /// Chiave di [g] nell'ordine dei gruppi.
+  String _slotKey(String id, ImportGroup g) =>
+      (_renamed[id]?[g.pathKey]?.key ?? g.pathKey).split(_sep).last;
+
   void read(Object? data) {
     if (data is! Map<String, Object?>) return;
     for (final MapEntry(:key, :value) in data.entries) {
@@ -104,6 +139,7 @@ class RemoteView {
   Future<ImportPreview> _preview(String id) async {
     final at = library.statusOf(id)?.updatedAt;
     if (_last case final last? when last.id == id && last.at == at) {
+      await _readRules(id, last.preview);
       return last.preview;
     }
     final preview = await library.importPreview(id);
@@ -113,6 +149,7 @@ class RemoteView {
       );
     }
     _last = (id: id, at: at, preview: preview);
+    await _readRules(id, preview);
     return preview;
   }
 
@@ -132,7 +169,8 @@ class RemoteView {
   GroupNode? _node(String id, String pathKey) {
     var g = _base(id);
     if (pathKey.isEmpty) return g;
-    for (final key in pathKey.split(_sep)) {
+    final now = _renamed[id]?[pathKey]?.key ?? pathKey;
+    for (final key in now.split(_sep)) {
       g = g?.groups.where((c) => c.key == key).firstOrNull;
     }
     return g;
@@ -154,13 +192,20 @@ class RemoteView {
     final g = _group(preview, parent);
     final selection = ImportSelection(preview, await library.sourceFilter(id));
     final own = g.items.length;
-    final byKey = {for (final c in g.groups) c.pathKey.split(_sep).last: c};
+    // Una regola può dare lo stesso nome a più gruppi.
+    final byKey = <String, List<ImportGroup>>{};
+    for (final c in g.groups) {
+      (byKey[_slotKey(id, c)] ??= []).add(c);
+    }
     return [
       for (final key in ordered([...byKey.keys], _groupOrder(id, parent)))
-        if (byKey[key]! case final c)
+        for (final c in byKey[key]!)
           _Row(
             key: c.pathKey,
-            name: c.name,
+            name: switch (_renamed[id]?[c.pathKey]) {
+              final now? => '${now.name} (${c.name} nella lista)',
+              _ => c.name,
+            },
             count: selection.totalOf(c),
             shown: selection.selectedOf(c) > 0,
             sub: c.groups.isNotEmpty,
@@ -268,17 +313,24 @@ class RemoteView {
           number: library.numberOf(c),
           variants: c.variants.length,
           geo: c.geoBlocked,
+          shown: true,
         ),
     ];
-    // Un gruppo nascosto non è in libreria: si vedono almeno i nomi.
-    if (all.isEmpty) {
-      for (final (n, i) in g.items.indexed) {
+    // Un gruppo nascosto non è in libreria, e nemmeno un canale nascosto: si
+    // vedono almeno i nomi, in fondo.
+    final whole = all.isEmpty;
+    final selection = whole
+        ? null
+        : ImportSelection(await _preview(id), await library.sourceFilter(id));
+    for (final (n, i) in g.items.indexed) {
+      if (selection == null || !selection.includes(i, g)) {
         all.add((
           key: '$_sep$n',
           name: NameMarks.clean(i.title),
           number: null,
           variants: 1,
           geo: NameMarks.geoBlocked(i.title),
+          shown: whole,
         ));
       }
     }
@@ -295,6 +347,7 @@ class RemoteView {
             'number': c.number,
             if (c.variants > 1) 'variants': c.variants,
             if (c.geo) 'geo': true,
+            'shown': c.shown,
             ...?ruleOf?.call('c:${c.key}'),
           },
       ],
@@ -498,8 +551,55 @@ class RemoteView {
 
   // --------------------------------------------------------------- modifiche
 
-  /// Mostra o nasconde un gruppo, o tutti quelli trovati con `q`.
+  /// I gruppi che il fornitore aggiungerà si vedono da soli?
+  Future<void> fresh(String id, bool shown) async {
+    final now = await library.sourceFilter(id);
+    final policy = shown ? NewGroupPolicy.include : NewGroupPolicy.exclude;
+    if (now.newGroups == policy) return;
+    await library.applyImportChoice(
+      id,
+      ImportSelection(await _preview(id), now).filter(newGroups: policy),
+    );
+  }
+
+  /// Mostra o nasconde un canale di `group`, con le sue versioni.
+  Future<void> _showChannel(
+    String id,
+    String group,
+    String key,
+    bool on,
+  ) async {
+    final path = _pathOf(group);
+    final preview = await _preview(id);
+    final items = _group(preview, path).items;
+    final Set<VariantKey> keys;
+    if (key.startsWith(_sep)) {
+      final n = int.tryParse(key.substring(1)) ?? -1;
+      keys = {if (n >= 0 && n < items.length) items[n].key};
+    } else {
+      final node = _node(
+        id,
+        path,
+      )?.channels.where((c) => c.key.value == key).firstOrNull;
+      final all = {for (final i in items) i.key};
+      keys = {...?node?.variants.map((v) => v.key).where(all.contains)};
+    }
+    if (keys.isEmpty) throw const RemoteRefused('Questo canale non c\'è più');
+    final old = await library.sourceFilter(id);
+    final selection = ImportSelection(preview, old)
+      ..apply(on ? PickAction.include : PickAction.exclude, items: keys);
+    await library.applyImportChoice(
+      id,
+      selection.filter(newGroups: old.newGroups),
+    );
+  }
+
+  /// Mostra o nasconde un gruppo, tutti quelli trovati con `q`, o un canale di
+  /// `group`.
   Future<void> show(String id, Map<String, Object?> data) async {
+    if (data['group'] case final String group) {
+      return _showChannel(id, group, _text(data['key']), data['shown'] == true);
+    }
     final all = await _rows(id, _parent(data));
     final key = data['key'];
     final rows = key is String
@@ -570,16 +670,16 @@ class RemoteView {
     if (key.endsWith(_sep)) {
       throw const RemoteRefused('I canali senza gruppo restano in fondo');
     }
-    final keys = [
-      for (final c in _group(await _preview(id), parent).groups)
-        c.pathKey.split(_sep).last,
-    ];
+    final groups = _group(await _preview(id), parent).groups;
+    final keys = {for (final c in groups) _slotKey(id, c)}.toList();
+    final moving = groups.where((c) => c.pathKey == key).firstOrNull;
+    if (moving == null) throw const RemoteRefused('Questo gruppo non c\'è più');
     library.setGroupOrder({
       ...library.groupOrder,
       slot: placed(
         keys,
         library.groupOrder[slot] ?? const [],
-        key.split(_sep).last,
+        _slotKey(id, moving),
         to,
       ),
     });

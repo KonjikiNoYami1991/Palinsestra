@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 // Che cosa si vede di una lista e in che ordine: gruppi nascosti, ordine dei
-// gruppi e dei canali, numeri LCN. La lista originale non cambia mai.
+// gruppi e dei canali, numeri LCN o
+// scritti a mano. La lista originale non cambia mai.
 //
 // Un ordine è l'elenco delle sole voci che l'utente ha portato in testa, fino
 // all'ultima che ha toccato: il resto segue l'ordine della lista. Così anche in
@@ -22,6 +23,13 @@ function cleanView(raw) {
   const channels = {};
   if (raw.channels && typeof raw.channels === 'object') for (const g of Object.keys(raw.channels)) if (strings(raw.channels[g]).length) channels['$' + g.replace(/^\$/, '')] = strings(raw.channels[g]);
   if (Object.keys(channels).length) out.channels = channels;
+  // Canali nascosti uno per uno.
+  if (strings(raw.off).length) out.off = strings(raw.off);
+  // Gruppi che c'erano quando si è scelto di non mostrare da soli quelli nuovi.
+  if (Array.isArray(raw.known)) out.known = strings(raw.known);
+  const numbers = {};
+  if (raw.numbers && typeof raw.numbers === 'object') for (const id of Object.keys(raw.numbers)) if (/^[0-9a-f]{16}$/.test(id) && Number.isInteger(raw.numbers[id]) && raw.numbers[id] > 0) numbers[id] = raw.numbers[id];
+  if (Object.keys(numbers).length) out.numbers = numbers;
   return Object.keys(out).length ? out : null;
 }
 
@@ -51,11 +59,20 @@ function shortest(keys, first) {
   return first.slice(0, n);
 }
 
-/** Gruppi di una lista, nell'ordine scelto: `[{ name, entries, shown }]`. */
+/** Gruppi di una lista, nell'ordine scelto: `[{ name, own, entries, shown }]`. */
 function groupsOf(entries, view) {
-  const v = view || {}, all = new Map(), hidden = new Set(v.hidden);
+  const v = view || {}, all = new Map(), hidden = new Set(v.hidden), known = v.known && new Set(v.known);
   for (const e of entries) { if (!all.has(e.group)) all.set(e.group, []); all.get(e.group).push(e); }
-  return ordered([...all.keys()], v.groups).map((name) => ({ name, entries: all.get(name), shown: !hidden.has(name) }));
+  // Dove sono finiti i gruppi della lista dopo le regole. Uno solo rinominato
+  // resta com'era, nascosto o conosciuto; uno sparso tra più gruppi non conta.
+  const went = new Map();
+  for (const e of entries) if (e.own !== undefined) went.set(e.own, went.has(e.own) && went.get(e.own) !== e.group ? null : e.group);
+  const before = new Map();
+  for (const [own, name] of went) if (name !== null && own !== name) before.set(name, (before.get(name) || []).concat(own));
+  return ordered([...all.keys()], v.groups).map((name) => {
+    const own = before.get(name) || [], was = own.length && !went.has(name) ? own : [];
+    return { name, own, entries: all.get(name), shown: !hidden.has(name) && !(was.length && was.every((n) => hidden.has(n))) && (!known || known.has(name) || own.some((n) => known.has(n))) };
+  });
 }
 
 /** Canali di un gruppo nell'ordine di partenza: per LCN, o della lista se `table` è nullo. */
@@ -76,12 +93,29 @@ function channelsOf(group, view, table) {
   return ordered(base.map((e) => e.id), [...new Set(first.map((id) => head.get(id) || id))]).map((id) => byId.get(id));
 }
 
-/** Numero di un canale. In ordine LCN un numero della lista non copre un LCN. */
-function numberOf(entry, table) {
-  if (!table) return { number: entry.number, lcn: false };
-  const n = table.of(entry.name, entry.tvgId);
-  if (n !== null) return { number: n, lcn: true };
-  return { number: table.numbers.has(entry.number) ? null : entry.number, lcn: false };
+/** Identificativi di un canale e delle sue versioni. */
+const idsOf = (entry) => (entry.variants || [entry]).map((e) => e.id);
+
+/**
+ * Dà la funzione che numera i canali di una lista. Vince il numero scritto a
+ * mano, che un altro canale non può avere; in ordine LCN un numero della lista
+ * non copre un LCN.
+ */
+function numbering(view, table) {
+  const own = (view && view.numbers) || {}, taken = new Set(Object.keys(own).map((id) => own[id]));
+  return (entry) => {
+    const id = idsOf(entry).find((x) => own[x]);
+    if (id) return { number: own[id], lcn: true };
+    const n = table ? table.of(entry.name, entry.tvgId) : null;
+    if (n !== null) return { number: taken.has(n) ? null : n, lcn: true };
+    return { number: taken.has(entry.number) || (table && table.numbers.has(entry.number)) ? null : entry.number, lcn: false };
+  };
 }
 
-module.exports = { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numberOf };
+/** Il canale è stato nascosto da solo, non col suo gruppo. */
+function hides(view) {
+  const off = new Set(view && view.off);
+  return (entry) => off.size > 0 && idsOf(entry).some((id) => off.has(id));
+}
+
+module.exports = { idsOf, hides, cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numbering };

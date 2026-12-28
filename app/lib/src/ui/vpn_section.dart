@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:library_core/library_core.dart';
@@ -151,6 +152,47 @@ class _VpnSectionState extends State<VpnSection> {
 
   VpnController get vpn => widget.vpn;
 
+  /// Il file di una VPN da un link, se [text] lo è: su una TV non si incolla
+  /// un file intero.
+  static Future<String?> _download(String text) async {
+    final url = Uri.tryParse(text);
+    if (url == null || !(url.isScheme('http') || url.isScheme('https'))) {
+      return null;
+    }
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final res = await (await client.getUrl(url)).close();
+      if (res.statusCode != HttpStatus.ok) {
+        throw VpnException(
+          'Il link risponde con un errore (${res.statusCode})',
+        );
+      }
+      final bytes = <int>[];
+      await for (final part in res.timeout(const Duration(seconds: 20))) {
+        bytes.addAll(part);
+        if (bytes.length > 200000) {
+          throw const VpnException('Non è un file di configurazione VPN');
+        }
+      }
+      final config = utf8.decode(bytes, allowMalformed: true);
+      if (config.trimLeft().startsWith(
+        RegExp(r'<!|<html', caseSensitive: false),
+      )) {
+        throw const VpnException(
+          'A questo indirizzo c\'è una pagina, non il file della VPN',
+        );
+      }
+      return config;
+    } on VpnException {
+      rethrow;
+    } on Exception {
+      throw const VpnException('Il link della VPN non risponde');
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   Future<void> _add(String name, String config) async {
     setState(() {
       _busy = true;
@@ -160,6 +202,7 @@ class _VpnSectionState extends State<VpnSection> {
     try {
       VpnProfile p;
       try {
+        config = await _download(config.trim()) ?? config;
         p = await vpn.add(name, config);
       } on VpnLoginNeeded {
         if (!mounted) return;
@@ -557,7 +600,7 @@ class _VpnSectionState extends State<VpnSection> {
               TextButton(
                 key: const Key('vpn-paste'),
                 onPressed: _busy ? null : _paste,
-                child: const Text('Incolla il testo…'),
+                child: const Text('Incolla il testo o un link…'),
               ),
             ],
           ),
@@ -826,7 +869,7 @@ class _PasteDialogState extends State<_PasteDialog> {
             autocorrect: false,
             enableSuggestions: false,
             decoration: const InputDecoration(
-              labelText: 'Testo del file .conf o .ovpn',
+              labelText: 'Testo del file .conf o .ovpn, o il suo link https://',
               alignLabelWithHint: true,
             ),
           ),

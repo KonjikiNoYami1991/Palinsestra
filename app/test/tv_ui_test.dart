@@ -8,6 +8,7 @@ import 'package:palinsestra/src/key_bindings.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/reminders.dart';
+import 'package:palinsestra/src/remote_lists.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/app.dart';
 import 'package:palinsestra/src/ui/home_page.dart';
@@ -33,6 +34,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(960, 540),
     String? epg,
+    bool managed = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -55,6 +57,7 @@ void main() {
         reminders: Reminders(),
         video: (_) => const ColoredBox(color: Color(0xFF203040)),
         window: FakeWindow(),
+        remote: managed ? RemoteLists(library: lib) : null,
       ),
     );
     await tester.runAsync(() async {
@@ -221,6 +224,91 @@ void main() {
     await back(tester);
     expect(menu, findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Gestisci: liste, gruppi e ordine col solo telecomando', (
+    tester,
+  ) async {
+    await start(tester, managed: true);
+
+    /// Lascia lavorare gli archivi finché [done].
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 80 && !done(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+      await settle(tester);
+    }
+
+    bool shown(String text) => find.text(text).evaluate().isNotEmpty;
+    bool focused(String text) =>
+        FocusManager.instance.primaryFocus?.context != null &&
+        find
+            .descendant(
+              of: find.byElementPredicate(
+                (e) => e == FocusManager.instance.primaryFocus!.context,
+              ),
+              matching: find.text(text),
+            )
+            .evaluate()
+            .isNotEmpty;
+
+    await press(tester, _left);
+    for (var i = 0; i < 9 && selected('Gestisci').evaluate().isEmpty; i++) {
+      await press(tester, _up);
+    }
+    expect(selected('Gestisci'), findsOneWidget);
+    await press(tester, _ok);
+    await until(() => shown('Prova') && shown('Aggiungi una playlist'));
+    expect(focused('Prova'), isTrue);
+
+    // → dice che cosa si può fare con la riga.
+    await press(tester, _right);
+    expect(menu, findsOneWidget);
+    expect(find.text('Spegni'), findsOneWidget);
+    await back(tester);
+    await press(tester, _ok);
+    await until(() => shown('Italia'));
+
+    // Con le frecce si porta una riga più in basso; Indietro la rimette.
+    final before = [for (final g in lib.topGroups) g.name];
+    expect(before.length, greaterThan(1));
+    await until(() => focused(before.first));
+    Future<void> grab() async {
+      await press(tester, _right);
+      for (var i = 0; i < 9 && !focused('Sposta con le frecce'); i++) {
+        await press(tester, _down);
+      }
+      await press(tester, _ok);
+      expect(find.textContaining('OK lascia qui'), findsOneWidget);
+    }
+
+    await grab();
+    await press(tester, _down);
+    await back(tester);
+    await until(() => find.textContaining('OK apre').evaluate().isNotEmpty);
+    expect([for (final g in lib.topGroups) g.name], before);
+    await until(() => focused(before.first));
+    await grab();
+    await press(tester, _down);
+    await press(tester, _ok);
+    await until(() => lib.topGroups.first.name == before[1]);
+    expect(focused(before.first), isTrue);
+
+    // Nascondere, e poi rimostrare: la riga spenta si raggiunge ancora.
+    await press(tester, _right);
+    for (var i = 0; i < 9 && !focused('Nascondi'); i++) {
+      await press(tester, _down);
+    }
+    await press(tester, _ok);
+    await until(() => !lib.topGroups.any((g) => g.name == before.first));
+    await until(() => shown('Nascosto'));
+    await press(tester, _ok);
+    expect(find.text('Mostra'), findsOneWidget);
+    await back(tester);
   });
 
   testWidgets('comandi del lettore con →, e Indietro due volte per uscire', (

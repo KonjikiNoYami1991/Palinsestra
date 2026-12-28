@@ -3,11 +3,13 @@
 
 import 'dart:async';
 
+import 'package:epg_core/epg_core.dart' show EpgSource;
 import 'package:library_core/library_core.dart';
 
 import 'backend.dart';
 import 'list_library.dart';
 import 'remote_view.dart';
+import 'services.dart';
 
 /// Che cosa può fare la pagina `tv/remote/` con le playlist di [library]: le
 /// stesse richieste dell'app per le TV LG (`tv/webos/service/remote.js`).
@@ -87,6 +89,7 @@ class ListManager {
       switch (path) {
         '/api/groups' => view.groups(_find(data).id, data),
         '/api/channels' => view.channels(_find(data).id, data),
+        '/api/settings' => _settings(_find(data)),
         _ => null,
       };
 
@@ -102,6 +105,9 @@ class ListManager {
         '/api/show' => (data) => view.show(_find(data).id, data),
         '/api/place' => _place,
         '/api/sort' => _sort,
+        '/api/number' => _number,
+        '/api/rules' => _rules,
+        '/api/guides' => _guides,
         _ => null,
       };
 
@@ -112,6 +118,9 @@ class ListManager {
   Map<String, Object?> state() => {
     'device': device,
     'guide': false,
+    // Chi gestisce da fuori può essere più vecchio, o più nuovo: così sa se
+    // qui ci sono anche `settings`, `number`, `rules` e `guides`.
+    'settings': true,
     'loading': library.loading,
     'orders': view.lcn.options(),
     'vpn': vpn?.call(),
@@ -174,6 +183,101 @@ class ListManager {
       library.sources.where((s) => s.id == data['id']).firstOrNull ??
       (throw const RemoteRefused('Questa playlist non c\'è più'));
 
+  // --------------------------------------------------- impostazioni di una
+
+  /// Oltre a nome, link e ordine: mai l'indirizzo delle guide o le password.
+  Future<Map<String, Object?>> _settings(PlaylistSource s) async {
+    final status = library.statusOf(s.id);
+    final url = s.kind == SourceKind.url;
+    final names = {for (final x in library.sources) x.id: x.name};
+    return {
+      'every': s.refreshInterval?.inMinutes ?? 0,
+      if (url) 'adaptive': s.adaptive,
+      if (url) 'agent': s.userAgent ?? '',
+      'login': url && !_isXtream(s),
+      'updated': status?.updatedAt?.millisecondsSinceEpoch,
+      'checked': status?.checkedAt?.millisecondsSinceEpoch,
+      'fresh':
+          (await library.sourceFilter(s.id)).newGroups ==
+          NewGroupPolicy.include,
+      'rules': [
+        for (final r in await library.backend.sourceRules(s.id)) r.toJson(),
+      ],
+      'guides': [
+        for (final g in await library.guides())
+          if (!AppServices.isPlaylistGuide(g.name))
+            {'name': g.name, 'mine': true, ..._guideState(g)}
+          else if (g.name.split(':')[1] == s.id)
+            {
+              'name': 'Dalla playlist ${names[s.id]}',
+              'mine': false,
+              ..._guideState(g),
+            },
+      ],
+    };
+  }
+
+  static Map<String, Object?> _guideState(EpgSource g) => {
+    'updated': g.importedAt?.millisecondsSinceEpoch,
+    'error': ?g.error,
+  };
+
+  /// Dà un numero al canale `key` di `group`, o gli rende quello della lista.
+  /// Un numero sta su un canale solo.
+  Future<void> _number(Map<String, Object?> data) async {
+    final group = data['group'], key = data['key'];
+    final found = group is String && key is String
+        ? view.channelTarget(_find(data).id, group, key)
+        : null;
+    if (found == null) {
+      throw const RemoteRefused('Questo canale non si vede: prima mostralo');
+    }
+    final n = data['number'];
+    if (n != null && (n is! int || n < 1 || n > 99999)) {
+      throw const RemoteRefused('Il numero va da 1 a 99999');
+    }
+    library.setNumbers({
+      for (final MapEntry(key: k, :value) in library.numbers.entries)
+        if (k != key && value != n) k: value,
+      if (n is int) key! as String: n,
+    });
+    // Senza un numero suo riprende quello LCN, se la lista lo usa.
+    if (n == null) await view.follow();
+  }
+
+  /// Le regole della playlist, tutte insieme.
+  Future<void> _rules(Map<String, Object?> data) async {
+    final rules = [
+      if (data['rules'] case final List<Object?> all)
+        for (final r in all.take(200))
+          SourceRule.fromJson(r) ??
+              (throw const RemoteRefused('Regola non valida')),
+    ];
+    for (final r in rules) {
+      if (!r.isValid || r.pattern.length > 500 || r.target.length > 200) {
+        throw const RemoteRefused('Il testo della regola non è valido');
+      }
+    }
+    await library.setSourceRules(_find(data).id, rules);
+  }
+
+  /// Aggiunge una guida (`url`, `name`) o toglie quella che si chiama `remove`.
+  Future<void> _guides(Map<String, Object?> data) async {
+    final remove = _text(data, 'remove', 200);
+    if (remove.isNotEmpty) {
+      if (!(await library.guides()).any((g) => g.name == remove) ||
+          AppServices.isPlaylistGuide(remove)) {
+        throw const RemoteRefused('Questa guida non c\'è più');
+      }
+      return library.removeGuide(remove);
+    }
+    final problem = await library.addGuide(
+      name: _text(data, 'name', 60),
+      location: _link(data),
+    );
+    if (problem != null) throw RemoteRefused(problem);
+  }
+
   Future<void> _add(Map<String, Object?> data) async {
     final name = _text(data, 'name', 60);
     if (data['type'] == 'xtream') {
@@ -197,6 +301,7 @@ class ListManager {
     final name = _text(data, 'name', 60);
     final enabled = data['enabled'];
     String? location;
+    var secrets = false;
     if (_isXtream(old)) {
       final server = _text(data, 'server');
       final username = _text(data, 'username', 200);
@@ -221,19 +326,65 @@ class ListManager {
       location = _link(data);
       // Le credenziali del link vecchio non vanno a quello nuovo.
       await library.backend.credentials.delete(old.id);
+    } else if (old.kind == SourceKind.url) {
+      secrets = await _login(old, data);
+    }
+    final every = data['every'], agent = data['agent'];
+    if (every is int && (every < 0 || every > 60 * 24 * 90)) {
+      throw const RemoteRefused('Intervallo non valido');
     }
     await library.editSource(
-      old.copyWith(
-        name: name.isEmpty ? null : name,
-        location: location,
-        enabled: enabled is bool ? enabled : null,
+      PlaylistSource(
+        id: old.id,
+        name: name.isEmpty ? old.name : name,
+        kind: old.kind,
+        location: location ?? old.location,
+        enabled: enabled is bool ? enabled : old.enabled,
+        priority: old.priority,
+        refreshInterval: every is! int
+            ? old.refreshInterval
+            : every == 0
+            ? null
+            : Duration(minutes: every),
+        userAgent: agent is! String
+            ? old.userAgent
+            : agent.trim().isEmpty
+            ? null
+            : _text(data, 'agent', 300).replaceAll(RegExp(r'[\r\n]'), ' '),
+        adaptive: switch (data['adaptive']) {
+          final bool on => on,
+          _ => old.adaptive,
+        },
       ),
     );
+    if (data['fresh'] case final bool fresh) await view.fresh(old.id, fresh);
     // Con le sole credenziali cambiate l'indirizzo salvato resta lo stesso, e
     // da sé non si ricaricherebbe.
-    if (location != null && _find(data).location == old.location) {
+    if (secrets || location != null && _find(data).location == old.location) {
       await library.refreshNow(sourceId: old.id);
     }
+  }
+
+  /// Utente, password o token nuovi per lo stesso link; vuoto = come prima.
+  Future<bool> _login(PlaylistSource s, Map<String, Object?> data) async {
+    final username = _text(data, 'username', 200);
+    final password = _text(data, 'password', 200);
+    final token = _text(data, 'token', 2000);
+    if (username.isEmpty && password.isEmpty && token.isEmpty) return false;
+    final vault = library.backend.credentials;
+    final old = await vault.read(s.id) ?? const SourceCredentials();
+    String? pick(String now, String? before) => now.isEmpty ? before : now;
+    await vault.write(
+      s.id,
+      SourceCredentials(
+        username: pick(username, old.username),
+        password: pick(password, old.password),
+        token: pick(token, old.token),
+        headers: old.headers,
+        values: old.values,
+      ),
+    );
+    return true;
   }
 
   Future<void> _move(Map<String, Object?> data) =>
@@ -255,10 +406,12 @@ class ListManager {
   Future<void> _remove(Map<String, Object?> data) =>
       library.removeSource(_find(data).id);
 
-  Future<void> _refresh(Map<String, Object?> _) async {
+  /// Una playlist, o tutte senza `id`.
+  Future<void> _refresh(Map<String, Object?> data) async {
+    final id = data['id'] == null ? null : _find(data).id;
     // Può durare molto: la pagina segue l'avanzamento da sola.
     unawaited(
-      library.refreshNow().catchError((Object e) {
+      library.refreshNow(sourceId: id).catchError((Object e) {
         log?.call('Aggiornamento non riuscito: ${e.runtimeType}');
       }),
     );

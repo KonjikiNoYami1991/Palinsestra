@@ -9,7 +9,7 @@
 // Tre livelli con le stesse righe (maniglia, nome, interruttore): playlist,
 // gruppi, canali. Dove si è lo dice l'indirizzo, così «indietro» funziona:
 // #  ·  #list=ID  ·  #list=ID&in=SOTTOGRUPPI_DI  ·  #list=ID&group=CHIAVE  ·
-// #new  ·  #edit=ID  ·  #vpn
+// #new  ·  #edit=ID  ·  #settings=ID  ·  #vpn
 'use strict';
 const KEY = 'palinsestra-remote';
 const $ = (id) => document.getElementById(id);
@@ -75,7 +75,7 @@ const link = (parts) => '#' + Object.keys(parts).map((k) => k + '=' + encodeURIC
 function showLogin() {
   visit++;
   clearTimeout(timer);
-  $('view').hidden = $('edit').hidden = $('vpn').hidden = $('back').hidden = true;
+  $('view').hidden = $('edit').hidden = $('settings').hidden = $('vpn').hidden = $('back').hidden = true;
   $('login').hidden = false;
   $('title').textContent = 'Palinsestra';
   $('code').focus();
@@ -85,7 +85,7 @@ async function go() {
   if (!token) { showLogin(); return; }
   const mine = ++visit;
   const p = new URLSearchParams(location.hash.slice(1));
-  place = { list: p.get('list') || p.get('edit'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn') };
+  place = { list: p.get('list') || p.get('edit') || p.get('settings'), settings: p.has('settings'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn') };
   $('search').value = '';
   try {
     if (!state) state = await ask('api/state');
@@ -96,17 +96,18 @@ async function go() {
     return;
   }
   if (mine !== visit) return;
-  if ((place.list && !listNow()) || (place.vpn && !state.vpn)) { location.replace('#'); return; }
+  if ((place.list && !listNow()) || (place.settings && !state.settings) || (place.vpn && !state.vpn)) { location.replace('#'); return; }
   $('login').hidden = true;
   $('edit').hidden = !place.form;
-  $('view').hidden = place.form || place.vpn;
+  $('settings').hidden = !place.settings;
+  $('view').hidden = place.form || place.vpn || place.settings;
   $('vpn').hidden = !place.vpn;
   $('back').hidden = !(place.form || place.list || place.vpn);
-  $('back').href = place.form && place.list ? link({ list: place.list }) : place.group !== null || place.in ? link({ list: place.list }) : '#';
+  $('back').href = (place.form || place.settings) && place.list ? link({ list: place.list }) : place.group !== null || place.in ? link({ list: place.list }) : '#';
   rows = [];
   $('rows').replaceChildren();
   scrollTo(0, 0);
-  if (place.vpn) { $('title').textContent = 'VPN su ' + state.device; $('vpn-add').reset(); drawVpn(); } else if (place.form) openForm(); else { frame(); await load(); }
+  if (place.settings) await openSettings(); else if (place.vpn) { $('title').textContent = 'VPN su ' + state.device; $('vpn-add').reset(); drawVpn(); } else if (place.form) openForm(); else { frame(); await load(); }
   watch();
 }
 
@@ -132,6 +133,8 @@ function frame() {
   $('title').textContent = list ? list.name : 'Playlist su ' + state.device;
   document.title = $('title').textContent + ' · Palinsestra';
   $('list-buttons').hidden = !inside;
+  $('refresh-one').hidden = $('settings-link').hidden = !state.settings;
+  if (inside) { $('settings-link').href = link({ settings: list.id }); $('refresh-one').disabled = state.loading || !list.enabled; }
   $('sort-field').hidden = !inside || !list.enabled;
   if (inside) orders(list.sort);
   $('vpn-link').hidden = !state.vpn;
@@ -176,7 +179,7 @@ async function load(more) {
       try { answer = await ask('api/' + (place.group !== null ? 'channels' : 'groups'), data); } catch (e) { if (mine === visit) { $('hint').textContent = ''; say(e.message, true); } return; }
       if (mine !== visit || q !== $('search').value.trim()) return;
       next = next.concat(answer.items.map((i) => (place.group !== null
-        ? { key: i.key, name: i.name, number: i.number, variants: i.variants, vpn: i.vpn }
+        ? { key: i.key, name: i.name, number: i.number, variants: i.variants, geo: i.geo, vpn: i.vpn, shown: i.shown }
         : { key: i.key, name: i.name, note: i.count === 1 ? '1 canale' : thousands(i.count) + ' canali', vpn: i.vpn, shown: i.shown, href: i.shown ? link(i.sub ? { list: list.id, in: i.key } : { list: list.id, group: i.key }) : null })));
     } while (answer.items.length && next.length < want && next.length < answer.total);
     rows = next;
@@ -327,6 +330,16 @@ function drag(li, handle, r) {
       if (i < rows.length - 1) choice('Giù', i + 1);
     }
     choice('In fondo', -1);
+    if (place.group !== null && state.settings && r.shown !== false) {
+      const label = element('label', '', 'Numero (vuoto = quello della lista)'), input = element('input');
+      input.inputMode = 'numeric';
+      input.maxLength = 5;
+      input.className = 'number-input';
+      input.value = r.number === undefined || r.number === null ? '' : String(r.number);
+      input.onchange = async () => { const text = input.value.trim(); input.blur(); await change('number', where({ key: r.key, number: text ? Number(text) : null }), 'Salvato.'); bar.remove(); settle(); };
+      label.append(input);
+      bar.append(label);
+    }
     if (hasVpn()) {
       const label = element('label', '', 'Passa da'), select = document.createElement('select');
       select.className = 'route';
@@ -479,6 +492,114 @@ $('leave').onclick = async () => {
   say('Dispositivo scollegato.');
 };
 
+// ----------------------------------------------- altre impostazioni di una lista
+
+const EVERY = [[0, 'Solo a mano'], [60, 'Ogni ora'], [360, 'Ogni 6 ore'], [720, 'Ogni 12 ore'], [1440, 'Ogni giorno'], [10080, 'Ogni settimana']];
+const ACTIONS = { hideGroup: 'Nascondi gruppi', hideChannel: 'Nascondi canali', renameGroup: 'Rinomina gruppi', moveChannel: 'Sposta canali in un gruppo' };
+const MODES = { contains: 'contiene', equals: 'è', regex: 'corrisponde all\'espressione regolare' };
+const everyText = (m) => (EVERY.find((x) => x[0] === m) || [0, 'Ogni ' + (m % 60 ? m + ' minuti' : m / 60 + ' ore')])[1];
+const onGroup = (action) => action === 'hideGroup' || action === 'renameGroup';
+const ruleText = (r) => ACTIONS[r.action] + ': se il ' + (onGroup(r.action) ? 'gruppo' : 'nome') + ' ' + MODES[r.mode] + ' «' + r.pattern + '»' + (onGroup(r.action) && r.action !== 'renameGroup' || r.action === 'hideChannel' ? '' : ' → ' + (r.target || 'nessun gruppo'));
+let settings = null, editing = -1; // regola che si sta modificando
+
+async function openSettings() {
+  $('title').textContent = 'Impostazioni di «' + listNow().name + '»';
+  settings = null;
+  for (const f of ['set-agent-form', 'set-login', 'set-guide']) $(f).reset();
+  editRule(-1);
+  await readSettings();
+}
+
+async function readSettings() {
+  const mine = visit;
+  try { settings = await ask('api/settings', { id: place.list }); } catch (e) { if (mine === visit) say(e.message, true); return; }
+  if (mine === visit) drawSettings();
+}
+
+function drawSettings() {
+  const s = settings, date = (ms) => new Date(ms).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' });
+  $('set-when').textContent = [s.updated && 'Cambiata il ' + date(s.updated), s.checked && 'controllata il ' + date(s.checked)].filter(Boolean).join(', ') || 'Non ancora letta.';
+  const choices = EVERY.some((x) => x[0] === s.every) ? EVERY : EVERY.concat([[s.every, everyText(s.every)]]);
+  $('set-every').replaceChildren(...choices.map(([m, name]) => new Option(name, m)));
+  $('set-every').value = s.every;
+  $('set-adaptive-row').hidden = s.adaptive === undefined || !s.every;
+  $('set-adaptive').checked = !!s.adaptive;
+  $('set-fresh').checked = s.fresh;
+  $('set-agent-form').hidden = s.agent === undefined;
+  if (document.activeElement !== $('set-agent')) $('set-agent').value = s.agent || '';
+  $('set-login').hidden = !s.login;
+  $('set-guides').replaceChildren(...s.guides.map((g) => {
+    const li = element('li', 'vpn'), text = element('div', '', g.name);
+    if (g.error || g.updated) text.append(element('small', g.error ? 'bad' : '', g.error || 'Aggiornata il ' + date(g.updated)));
+    li.append(text);
+    if (g.mine) { const row = element('div', 'row'); row.append(button('Togli', 'guide ' + g.name, () => setting('guides', { remove: g.name }, 'Guida tolta.'))); li.append(row); }
+    return li;
+  }));
+  $('set-rules').replaceChildren(...s.rules.map((r, i) => {
+    const li = element('li', 'vpn' + (r.enabled === false ? ' off' : '')), row = element('div', 'row');
+    const save = (change, done) => { const all = s.rules.slice(); change(all); setting('rules', { rules: all }, done); };
+    row.append(button('Modifica', 'edit ' + i, () => editRule(i)), button(r.enabled === false ? 'Accendi' : 'Spegni', 'turn ' + i, () => save((all) => { all[i] = Object.assign({}, r, { enabled: r.enabled === false }); }, 'Fatto.')));
+    if (i) row.append(button('Su', 'up ' + i, () => save((all) => { all.splice(i, 1); all.splice(i - 1, 0, r); }, 'Fatto.')));
+    row.append(button('Togli', 'remove ' + i, () => save((all) => { all.splice(i, 1); }, 'Regola tolta.')));
+    li.append(element('div', '', ruleText(r) + (r.enabled === false ? ' (spenta)' : '')), row);
+    return li;
+  }));
+}
+
+/** Una modifica, e poi si rilegge com'è. */
+async function setting(action, data, done) {
+  const ok = await change(action, Object.assign({ id: place.list }, data), done || 'Salvato.');
+  if (place.settings && !pending) await readSettings();
+  return ok;
+}
+
+function editRule(i) {
+  editing = i;
+  const r = i < 0 ? { action: 'hideGroup', mode: 'contains', pattern: '' } : settings.rules[i];
+  for (const [id, names] of [['rule-action', ACTIONS], ['rule-mode', MODES]]) if (!$(id).options.length) $(id).replaceChildren(...Object.keys(names).map((k) => new Option(names[k], k)));
+  $('rule-action').value = r.action;
+  $('rule-mode').value = r.mode;
+  $('rule-pattern').value = r.pattern;
+  $('rule-target').value = r.target || '';
+  $('rule-save').textContent = i < 0 ? 'Aggiungi la regola' : 'Salva la regola';
+  $('rule-cancel').hidden = i < 0;
+  $('rule-action').onchange();
+  if (i >= 0) $('rule-pattern').focus();
+}
+$('rule-action').onchange = () => {
+  const action = $('rule-action').value;
+  $('rule-mode-label').textContent = onGroup(action) ? 'Se il nome del gruppo' : 'Se il nome del canale';
+  $('rule-target-field').hidden = action === 'hideGroup' || action === 'hideChannel';
+};
+$('rule-cancel').onclick = () => editRule(-1);
+$('set-rule').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!settings) return;
+  const all = settings.rules.slice(), rule = { action: $('rule-action').value, mode: $('rule-mode').value, pattern: $('rule-pattern').value };
+  if (!$('rule-target-field').hidden) rule.target = $('rule-target').value.trim();
+  if (editing < 0) all.push(rule); else { if (all[editing].enabled === false) rule.enabled = false; all[editing] = rule; }
+  if (await setting('rules', { rules: all })) editRule(-1);
+};
+$('set-every').onchange = () => setting('edit', { every: Number($('set-every').value) });
+$('set-adaptive').onchange = () => setting('edit', { adaptive: $('set-adaptive').checked });
+$('set-fresh').onchange = () => setting('edit', { fresh: $('set-fresh').checked });
+$('set-agent-form').onsubmit = (e) => { e.preventDefault(); $('set-agent').blur(); say('Controllo la lista…'); setting('edit', { agent: $('set-agent').value.trim() }); };
+$('set-login').onsubmit = async (e) => {
+  e.preventDefault();
+  const data = {};
+  for (const [id, key] of [['set-user', 'username'], ['set-password', 'password'], ['set-token', 'token']]) if ($(id).value.trim()) data[key] = $(id).value.trim();
+  if (!Object.keys(data).length) return;
+  say('Controllo la lista…');
+  if (await setting('edit', data)) $('set-login').reset();
+};
+$('set-guide').onsubmit = async (e) => {
+  e.preventDefault();
+  let url = $('set-guide-url').value.trim();
+  if (!/^[a-z]+:\/\//i.test(url)) url = 'http://' + url;
+  if (await setting('guides', { url }, 'Guida aggiunta.')) $('set-guide').reset();
+};
+$('refresh-one').onclick = async () => { await change('refresh', { id: place.list }); settle(); watch(); };
+
 const typeNow = () => (place.list ? listNow().type : $('type').value);
 function fields() {
   const type = typeNow();
@@ -487,7 +608,8 @@ function fields() {
   $('name-note').hidden = !!place.list;
   $('m3u').hidden = type !== 'm3u';
   $('xtream').hidden = type !== 'xtream';
-  $('guide-field').hidden = !state.guide || type === 'other';
+  // Dove c'è la pagina delle impostazioni, dopo le guide stanno lì.
+  $('guide-field').hidden = !state.guide || type === 'other' || (!!place.list && state.settings);
 }
 function openForm() {
   $('edit').reset();
@@ -558,7 +680,7 @@ function watch() {
           state = fresh;
           if ($('message').className === 'bad' && $('message').textContent.startsWith('Palinsestra non risponde')) say('');
           if (place.list && !listNow()) { location.replace('#'); return; }
-          if (changed && place.vpn) { if (state.vpn) drawVpn(); else location.replace('#'); } else if (changed) { frame(); await load(); }
+          if (changed && place.vpn) { if (state.vpn) drawVpn(); else location.replace('#'); } else if (changed && !place.settings) { frame(); await load(); }
         }
       } catch (e) { if (mine === visit) say(e.message, true); }
     }

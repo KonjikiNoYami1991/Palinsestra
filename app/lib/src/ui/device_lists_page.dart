@@ -3,28 +3,49 @@
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart' show XtreamLogin;
 import 'package:material_ui/material_ui.dart';
 
-import '../device_manager.dart';
+import '../device_manager.dart' show DeviceException;
+import 'app_menu.dart';
+import 'tv_menu.dart';
+import 'tv_scope.dart';
 
 typedef _Json = Map<String, Object?>;
 
+/// Una richiesta della pagina `tv/remote/`, a un altro dispositivo o a questo.
+/// Se non va lancia [DeviceException].
+typedef ListsCall = Future<Map<String, Object?>> Function(
+  String path, [
+  Map<String, Object?>? data,
+]);
+
+/// Un'altra cosa da gestire, in fondo alle playlist.
+typedef ManageEntry = ({IconData icon, String label, VoidCallback open});
+
 /// Playlist di un dispositivo collegato e, scendendo, i gruppi e i canali di
 /// una playlist. Come la pagina `tv/remote/`, ma dentro l'app.
+///
+/// Sulla TV basta il telecomando: OK apre la riga, → o ☰ dicono che cosa ci si
+/// può fare, e «Sposta con le frecce» la porta dove si vuole.
 class DeviceListsPage extends StatefulWidget {
   const DeviceListsPage({
     super.key,
-    required this.manager,
-    required this.device,
+    required this.call,
+    this.name,
+    this.entries = const [],
     this.list,
     this.parent,
     this.group,
     this.title,
   });
 
-  final DeviceManager manager;
-  final ManagedDevice device;
+  final ListsCall call;
+
+  /// Nome del dispositivo (`null`: è questo).
+  final String? name;
+  final List<ManageEntry> entries;
 
   /// Playlist aperta (`null`: il loro elenco).
   final String? list;
@@ -50,6 +71,8 @@ class _Row {
     this.on,
     this.number,
     this.sub = false,
+    this.ruled = false,
+    this.vpn,
   });
 
   final String key;
@@ -61,6 +84,10 @@ class _Row {
   final bool? on;
   final num? number;
   final bool sub;
+
+  /// Ha una scelta sua su dove passare: [vpn], o la rete normale se è `null`.
+  final bool ruled;
+  final String? vpn;
 }
 
 class _DeviceListsPageState extends State<DeviceListsPage> {
@@ -75,6 +102,11 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   bool _loading = true;
   int _pending = 0;
   Future<void> _queue = Future.value();
+  bool _reading = false;
+
+  /// Riga che si sta spostando con le frecce, e l'elenco com'era prima.
+  String? _moving;
+  List<_Row> _before = const [];
 
   bool get _atLists => widget.list == null;
   bool get _atList =>
@@ -110,8 +142,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     _ => loading ? 'Si sta caricando…' : 'Non ancora caricata',
   };
 
-  Future<_Json> _call(String path, [_Json? data]) =>
-      widget.manager.call(widget.device, 'api/$path', data);
+  Future<_Json> _call(String path, [_Json? data]) => widget.call(path, data);
 
   _Json _where(_Json data) => {
     'id': ?widget.list,
@@ -121,9 +152,11 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   };
 
   Future<void> _load({bool more = false}) async {
+    if (_moving != null) return;
     final q = _search.text.trim();
     try {
       _state = await _call('state');
+      if (_moving != null) return;
       if (_atLists) {
         _rows = [
           for (final l in _lists)
@@ -133,6 +166,8 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               note: _about(l, _state?['loading'] == true),
               bad: l['enabled'] == true && l['error'] != null,
               on: l['enabled'] == true,
+              ruled: l.containsKey('vpn'),
+              vpn: l['vpn'] as String?,
             ),
         ];
         _total = _of = _rows.length;
@@ -155,10 +190,12 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               _Row(
                 key: '${i['key']}',
                 name: '${i['name']}',
-                note: _atChannels ? null : _channels(i['count']),
+                note: _atChannels ? _marks(i) : _channels(i['count']),
                 on: _atChannels ? null : i['shown'] == true,
                 number: i['number'] as num?,
                 sub: i['sub'] == true,
+                ruled: i.containsKey('vpn'),
+                vpn: i['vpn'] as String?,
               ),
             );
           }
@@ -168,7 +205,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
             break;
           }
         }
-        if (q != _search.text.trim()) return;
+        if (q != _search.text.trim() || _moving != null) return;
         _rows = next;
       }
       _error = null;
@@ -232,7 +269,15 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     _rows = [
       for (final r in _rows)
         r == row
-            ? _Row(key: r.key, name: r.name, note: r.note, on: on, sub: r.sub)
+            ? _Row(
+                key: r.key,
+                name: r.name,
+                note: r.note,
+                on: on,
+                sub: r.sub,
+                ruled: r.ruled,
+                vpn: r.vpn,
+              )
             : r,
     ];
   });
@@ -262,13 +307,272 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     );
   }
 
+  // ------------------------------------------------------------------- VPN
+
+  _Json? get _vpn => switch (_state?['vpn']) {
+    final _Json vpn => vpn,
+    _ => null,
+  };
+
+  List<({String id, String name})> get _vpns => switch (_vpn?['profiles']) {
+    final List<Object?> all => [
+      for (final p in all)
+        if (p case {'id': final String id, 'name': final String name})
+          (id: id, name: name),
+    ],
+    _ => const [],
+  };
+
+  String _vpnName(Object? id) =>
+      switch (_vpns.where((p) => p.id == id).firstOrNull) {
+        final p? => 'VPN ${p.name}',
+        _ => 'rete normale',
+      };
+
+  /// «Passa da» di una playlist, un gruppo o un canale.
+  Future<void> _chooseWay(_Row row) async {
+    const inherit = '-', normal = '';
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Da dove passa «${row.name}»'),
+        scrollable: true,
+        content: RadioGroup<String>(
+          groupValue: row.ruled ? row.vpn ?? normal : inherit,
+          onChanged: (v) => Navigator.pop(context, v),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_vpn?['on'] == false)
+                const Text(
+                  'Le VPN adesso sono spente: la scelta vale quando si '
+                  'riaccendono.',
+                ),
+              for (final (value, label) in [
+                (
+                  inherit,
+                  _atChannels
+                      ? 'Come il gruppo'
+                      : _atLists
+                      ? 'Come tutto il resto '
+                            '(${_vpnName(_vpn?['everything'])})'
+                      : 'Come la playlist',
+                ),
+                (normal, 'Rete normale'),
+                for (final p in _vpns) (p.id, 'VPN ${p.name}'),
+              ])
+                RadioListTile(
+                  value: value,
+                  autofocus: value == inherit,
+                  title: Text(label),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annulla'),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    unawaited(
+      _change('vpn', {
+        'do': 'rule',
+        if (_atLists) ...{
+          'of': 'playlist',
+          'id': row.key,
+        } else ...{
+          'of': _atChannels ? 'channel' : 'group',
+          ..._where({'key': row.key}),
+        },
+        if (picked == inherit)
+          'inherit': true
+        else
+          'vpn': picked == normal ? null : picked,
+      }, done: 'Fatto'),
+    );
+  }
+
+  // ----------------------------------------------------------- telecomando
+
+  /// Che cosa si può fare con una riga.
+  void _options(_Row row) {
+    final i = _rows.indexOf(row);
+    if (i < 0) return;
+    final whole = _search.text.trim().isEmpty;
+    final list = _atLists
+        ? _lists.where((l) => l['id'] == row.key).firstOrNull
+        : null;
+    unawaited(
+      showTvMenu(
+        context,
+        title: row.name,
+        entries: () => [
+          if (!_atChannels && (_atLists || row.on != false))
+            MenuCommand('Apri', () => _open(row)),
+          if (row.on case final on?)
+            MenuCommand(
+              _atLists
+                  ? (on ? 'Spegni' : 'Accendi')
+                  : (on ? 'Nascondi' : 'Mostra'),
+              () => _toggle(row, !on),
+            ),
+          if (whole && _rows.length > 1)
+            MenuCommand('Sposta con le frecce', () => _grab(row)),
+          if (i > 0 || !whole)
+            MenuCommand('Porta in cima', () => _move(row, 0)),
+          if (i < _total - 1 || !whole)
+            MenuCommand('Porta in fondo', () => _move(row, -1)),
+          if (_vpns.isNotEmpty && row.on != false)
+            MenuCommand('Passa da…', () => _chooseWay(row)),
+          if (list != null) ...[
+            MenuCommand('Modifica…', () => _edit(list)),
+            MenuCommand('Togli…', () => _remove(list)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _grab(_Row row) => setState(() {
+    _moving = row.key;
+    _before = _rows;
+  });
+
+  void _drop({bool cancel = false}) {
+    final key = _moving;
+    if (key == null) return;
+    final to = _rows.indexWhere((r) => r.key == key);
+    final from = _before.indexWhere((r) => r.key == key);
+    setState(() {
+      _moving = null;
+      _rows = _before;
+    });
+    if (cancel || to == from) {
+      unawaited(_load());
+    } else {
+      _move(_rows[from], to);
+    }
+  }
+
+  void _step(int delta) {
+    final from = _rows.indexWhere((r) => r.key == _moving);
+    final to = (from + delta).clamp(0, _rows.length - 1);
+    if (to == from) return;
+    setState(() {
+      final all = [..._rows];
+      _rows = all..insert(to, all.removeAt(from));
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = FocusManager.instance.primaryFocus?.context;
+      if (row != null && _moving != null) {
+        unawaited(Scrollable.ensureVisible(row, alignment: 0.5));
+      }
+    });
+  }
+
+  KeyEventResult _onKey(_Row row, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (_moving == null) {
+      if (k != LogicalKeyboardKey.arrowRight || e is! KeyDownEvent) {
+        return KeyEventResult.ignored;
+      }
+      _options(row);
+      return KeyEventResult.handled;
+    }
+    switch (k) {
+      case LogicalKeyboardKey.arrowUp:
+        _step(-1);
+      case LogicalKeyboardKey.arrowDown:
+        _step(1);
+      case LogicalKeyboardKey.channelUp || LogicalKeyboardKey.pageUp:
+        _step(-8);
+      case LogicalKeyboardKey.channelDown || LogicalKeyboardKey.pageDown:
+        _step(8);
+      case LogicalKeyboardKey.arrowLeft || LogicalKeyboardKey.arrowRight:
+        break;
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Vicino alla fine arrivano da sole le righe dopo.
+  Future<void> _near(int i) async {
+    if (_reading || i < _rows.length - 8 || _rows.length >= _total) return;
+    _reading = true;
+    await _load(more: true);
+    _reading = false;
+  }
+
+  Widget _tvTile(int i) {
+    final row = _rows[i];
+    final scheme = Theme.of(context).colorScheme;
+    final moving = _moving == row.key;
+    return Focus(
+      key: ValueKey(row.key),
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, e) => _onKey(row, e),
+      child: ListTile(
+        autofocus: i == 0,
+        selected: moving,
+        selectedTileColor: scheme.secondaryContainer,
+        onFocusChange: (on) => on ? unawaited(_near(i)) : null,
+        onTap: _moving != null
+            ? _drop
+            : _atChannels || row.on == false && !_atLists
+            ? () => _options(row)
+            : () => _open(row),
+        onLongPress: _moving != null ? null : () => _options(row),
+        leading: moving ? const Icon(Icons.swap_vert) : null,
+        title: Text(
+          row.number == null ? row.name : '${row.number}  ${row.name}',
+          style: row.on == false ? TextStyle(color: scheme.outline) : null,
+        ),
+        subtitle: _note(row),
+        trailing: switch (row.on) {
+          true => Text(_atLists ? 'Accesa' : 'Visibile'),
+          false => Text(_atLists ? 'Spenta' : 'Nascosto'),
+          null => null,
+        },
+      ),
+    );
+  }
+
+  static String? _marks(_Json channel) {
+    final marks = [
+      if (channel['geo'] == true) 'Bloccato per Paese',
+      if (channel['variants'] case final int n) '$n versioni',
+    ];
+    return marks.isEmpty ? null : marks.join(' · ');
+  }
+
+  Widget? _note(_Row row) {
+    final text = [
+      ?row.note,
+      if (row.ruled && _vpns.isNotEmpty) 'Passa da: ${_vpnName(row.vpn)}',
+    ].join(' · ');
+    if (text.isEmpty) return null;
+    return Text(
+      text,
+      style: row.bad
+          ? TextStyle(color: Theme.of(context).colorScheme.error)
+          : null,
+    );
+  }
+
   void _open(_Row row) => unawaited(
     Navigator.of(context)
         .push(
           MaterialPageRoute<void>(
             builder: (_) => DeviceListsPage(
-              manager: widget.manager,
-              device: widget.device,
+              call: widget.call,
+              name: widget.name,
               list: widget.list ?? row.key,
               parent: !_atLists && row.sub ? row.key : null,
               group: !_atLists && !row.sub ? row.key : null,
@@ -290,7 +594,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
       list == null ? 'add' : 'edit',
       {...data, 'id': ?list?['id']},
       done: list == null
-          ? 'Aggiunta: tocca la lista per scegliere i gruppi'
+          ? 'Aggiunta: apri la lista per scegliere i gruppi'
           : 'Salvato',
     );
   }
@@ -300,7 +604,12 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Togliere «${list['name']}»?'),
-        content: Text('Sparisce da ${widget.device.name}, non da questa app.'),
+        content: Text(
+          widget.name == null
+              ? 'Sparisce da questo dispositivo, con le scelte fatte su gruppi '
+                    'e canali.'
+              : 'Sparisce da ${widget.name}, non da questa app.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -314,7 +623,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
       ),
     );
     if (sure != true || !mounted) return;
-    if (await _change('remove', {'id': list['id']}) && mounted) {
+    if (await _change('remove', {'id': list['id']}) && mounted && _atList) {
       Navigator.of(context).pop();
     }
   }
@@ -331,9 +640,13 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   Widget build(BuildContext context) {
     final list = _list;
     final q = _search.text.trim();
-    return Scaffold(
+    final tv = TvScope.of(context);
+    final page = Scaffold(
       appBar: AppBar(
-        title: Text(widget.title ?? 'Playlist su ${widget.device.name}'),
+        title: Text(
+          widget.title ??
+              (widget.name == null ? 'Gestisci' : 'Playlist su ${widget.name}'),
+        ),
         actions: [
           if (_atLists)
             IconButton(
@@ -363,7 +676,8 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               )
             : null,
       ),
-      floatingActionButton: _atLists && _state != null
+      // Sulla TV è una riga dell'elenco: ci si arriva con le frecce.
+      floatingActionButton: _atLists && _state != null && !tv
           ? FloatingActionButton.extended(
               onPressed: _edit,
               icon: const Icon(Icons.add),
@@ -456,13 +770,54 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 ],
               ),
             ),
-          Expanded(child: _body(q)),
+          Expanded(child: _body(q, tv)),
+          if (tv && _rows.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Text(
+                _moving != null
+                    ? '↑ ↓ sposta · OK lascia qui · Indietro annulla'
+                    : _atChannels
+                    ? 'OK sposta e altre scelte · Indietro torna'
+                    : 'OK apre · → sposta e altre scelte · Indietro torna',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
         ],
       ),
     );
+    return PopScope(
+      canPop: _moving == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _drop(cancel: true);
+      },
+      child: page,
+    );
   }
 
-  Widget _body(String q) {
+  /// In fondo alle playlist: aggiungerne una, e il resto che si gestisce.
+  Widget _more(bool tv) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (tv && _state != null)
+        ListTile(
+          autofocus: _rows.isEmpty,
+          leading: const Icon(Icons.add),
+          title: const Text('Aggiungi una playlist'),
+          onTap: _edit,
+        ),
+      for (final e in widget.entries)
+        ListTile(leading: Icon(e.icon), title: Text(e.label), onTap: e.open),
+    ],
+  );
+
+  Widget _body(String q, bool tv) {
+    if (_atLists &&
+        _rows.isEmpty &&
+        !_loading &&
+        (tv || widget.entries.isNotEmpty)) {
+      return ListView(children: [_more(tv)]);
+    }
     if (_rows.isEmpty) {
       return Center(
         child: Padding(
@@ -488,7 +843,9 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
       buildDefaultDragHandles: false,
       itemCount: _rows.length,
       onReorderItem: (from, to) => _move(_rows[from], to),
-      footer: more
+      footer: _atLists
+          ? _more(tv)
+          : more && !tv
           ? Padding(
               padding: const EdgeInsets.all(16),
               child: OutlinedButton(
@@ -497,7 +854,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               ),
             )
           : null,
-      itemBuilder: (context, i) => _tile(i, q.isEmpty),
+      itemBuilder: (context, i) => tv ? _tvTile(i) : _tile(i, q.isEmpty),
     );
   }
 
@@ -525,13 +882,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         row.number == null ? row.name : '${row.number}  ${row.name}',
         style: row.on == false ? TextStyle(color: scheme.outline) : null,
       ),
-      subtitle: switch (row.note) {
-        final note? => Text(
-          note,
-          style: row.bad ? TextStyle(color: scheme.error) : null,
-        ),
-        _ => null,
-      },
+      subtitle: _note(row),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -558,6 +909,11 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                     onPressed: () => _move(row, to),
                     child: Text(label),
                   ),
+              if (_vpns.isNotEmpty && row.on != false)
+                MenuItemButton(
+                  onPressed: () => _chooseWay(row),
+                  child: const Text('Passa da…'),
+                ),
             ],
           ),
         ],

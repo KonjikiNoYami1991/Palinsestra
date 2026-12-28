@@ -24,6 +24,8 @@
   <p id="info" class="info"></p>
   <div id="list-buttons" class="row">
     <button id="change">Modifica</button>
+    <button id="refresh-one">Aggiorna adesso</button>
+    <a id="settings-link" class="button">Altre impostazioni</a>
     <button id="remove">Togli</button>
   </div>
   <div id="sort-field">
@@ -81,6 +83,53 @@
   </div>
   <button id="save" class="main">Salva</button>
 </form>
+
+<section id="settings" hidden>
+  <p id="set-when" class="info"></p>
+  <label for="set-every">Aggiornamento automatico</label>
+  <select id="set-every"></select>
+  <label id="set-adaptive-row" class="check"><input id="set-adaptive" type="checkbox" class="switch" role="switch"> Adattivo: più spesso se la lista cambia spesso, più di rado se resta uguale</label>
+  <label class="check"><input id="set-fresh" type="checkbox" class="switch" role="switch"> Mostra da soli i gruppi che la lista aggiungerà</label>
+  <form id="set-agent-form">
+    <label for="set-agent">User-Agent (solo se il fornitore lo chiede)</label>
+    <input id="set-agent" maxlength="300" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Quello di Palinsestra">
+    <div class="row"><button>Salva</button></div>
+  </form>
+  <form id="set-login">
+    <h2>Accesso</h2>
+    <p class="info">Per cambiare utente, password o token senza riscrivere il link. Quelli salvati non si possono rileggere: lascia vuoto ciò che non cambia.</p>
+    <label for="set-user">Utente</label>
+    <input id="set-user" autocapitalize="none" autocomplete="off" spellcheck="false">
+    <label for="set-password">Password</label>
+    <input id="set-password" type="password" autocomplete="new-password">
+    <label for="set-token">Token</label>
+    <input id="set-token" type="password" autocomplete="new-password">
+    <div class="row"><button>Salva l'accesso</button></div>
+  </form>
+  <h2>Guide TV</h2>
+  <ul id="set-guides"></ul>
+  <form id="set-guide">
+    <label for="set-guide-url">Aggiungi il link di una guida XMLTV</label>
+    <input id="set-guide-url" type="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://…" required>
+    <div class="row"><button>Aggiungi la guida</button></div>
+  </form>
+  <h2>Regole</h2>
+  <p class="info">Si riapplicano da sole a ogni aggiornamento, dalla prima all'ultima. La lista originale non cambia.</p>
+  <ul id="set-rules"></ul>
+  <form id="set-rule">
+    <label for="rule-action">Che cosa fare</label>
+    <select id="rule-action"></select>
+    <label for="rule-mode" id="rule-mode-label">Se il nome</label>
+    <select id="rule-mode"></select>
+    <label for="rule-pattern">Testo (maiuscole indifferenti)</label>
+    <input id="rule-pattern" maxlength="500" autocapitalize="none" autocomplete="off" spellcheck="false" required>
+    <div id="rule-target-field">
+      <label for="rule-target">Nome del gruppo (vuoto = nessun gruppo)</label>
+      <input id="rule-target" maxlength="200" autocomplete="off">
+    </div>
+    <div class="row"><button id="rule-save">Aggiungi la regola</button><button id="rule-cancel" type="button" hidden>Annulla</button></div>
+  </form>
+</section>
 
 <section id="vpn" hidden>
   <div id="vpn-general">
