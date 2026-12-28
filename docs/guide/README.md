@@ -25,6 +25,7 @@ ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti 
 | sistemare playlist disordinate, unirle, modificarle | [Playlist ed editor](playlist.md) |
 | avere gli stessi canali su TV, telefono e Kodi | [Installare il server](installare-server.md), poi [Usare il server](usare-server.md) |
 | guardare i canali su una TV LG | [TV LG (webOS)](tv-lg.md) |
+| gestire le liste di TV e Android dal telefono o dal computer | [Gestire da un altro dispositivo](gestire-da-un-altro-dispositivo.md) |
 | vedere i canali WorldLiveTV | [Canali WorldLiveTV](worldlivetv.md) |
 | capire perché qualcosa non va | [Problemi e soluzioni](problemi.md) |
 
@@ -61,7 +62,7 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 
 - **Non c'è ancora un programma pronto da scaricare.** L'app e il server si compilano sul tuo computer: ci pensa
   uno [script](#-gli-script-dinstallazione), oppure segui i passi a mano.
-- **Android, Android TV, Fire TV e iPhone**: il progetto dell'app c'è, compila per Android ma non è mai stato provato
+- **Android, Android TV, Fire TV e iPhone**: per Android gli APK si compilano ma non sono ancora stati provati, per iPhone nemmeno quello
   ([come tentare](installare-app.md#-android-android-tv-e-iphone-sperimentale)). Con il server puoi intanto usare Kodi, VLC
   e altri lettori.
 - Che cosa è stato provato davvero:
@@ -76,8 +77,10 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | Riquadri, fermo del canale, uscita audio mono/stereo/5.1/7.1 | ✅ usati su Linux con flussi di prova; ⚠️ da provare su Windows e Mac, con fornitori veri e con un sintoamplificatore |
 | VPN dell'app (OpenVPN e WireGuard) | ✅ usata su Linux con server di prova; ⚠️ mai con un servizio VPN vero, né su Windows o Mac |
 | Gesti col dito, preferiti in comune, proxy | ⚠️ solo test automatici |
-| App su Android, Android TV, Fire TV | ⚠️ compilata, mai provata |
+| App su Android, Android TV, Fire TV | ⚠️ compilata, mai avviata |
 | App su iPhone | ⚠️ mai compilata |
+| App su TV LG | ⚠️ installata e avviata su una TV vera, prove in corso |
+| Gestione delle playlist da un altro dispositivo, numeri LCN | ✅ usata in un browser con 60.000 canali di prova; ⚠️ da provare su TV e telefoni veri |
 | Server, avviato direttamente o in Docker | ✅ provato su PC a 64 bit |
 | Costruzione completa dell'immagine Docker | ⚠️ da provare |
 | Server in un container LXC di Proxmox | ⚠️ da provare; provato in un container Ubuntu con systemd |

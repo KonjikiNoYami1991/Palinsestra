@@ -13,6 +13,7 @@ import '../multiview.dart';
 import '../parental.dart';
 import '../pip.dart';
 import '../playback.dart';
+import '../remote_lists.dart';
 import '../reminders.dart';
 import '../settings.dart';
 import '../window.dart';
@@ -36,6 +37,7 @@ class PalinsestraApp extends StatelessWidget {
     this.media,
     this.tools,
     this.sync,
+    this.remote,
     this.windows,
     this.toOpen,
     AppSettings? settings,
@@ -70,6 +72,9 @@ class PalinsestraApp extends StatelessWidget {
 
   /// Preferiti e promemoria in comune con gli altri dispositivi.
   final DeviceSync? sync;
+
+  /// Playlist gestite da un altro dispositivo (senza: niente voci).
+  final RemoteLists? remote;
 
   /// Finestre staccate (senza: niente pulsante).
   final DetachedWindows? windows;
@@ -117,6 +122,7 @@ class PalinsestraApp extends StatelessWidget {
       media: media,
       tools: tools,
       sync: sync,
+      remote: remote,
       windows: windows,
       toOpen: toOpen,
       settings: settings,

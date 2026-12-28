@@ -332,6 +332,9 @@ class TvBrowserState extends State<TvBrowser> {
     final scheme = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     final channel = _channels.elementAtOrNull(_channel);
+    // Su uno schermo stretto c'è posto solo per l'elenco.
+    final size = MediaQuery.sizeOf(context).width;
+    final wide = size >= 800;
     return RemoteTarget(
       key: const Key('tv-browser'),
       focusNode: _focus,
@@ -355,12 +358,12 @@ class TvBrowserState extends State<TvBrowser> {
                   TvScope.margin.bottom,
                 ),
                 child: SizedBox(
-                  width: 580,
+                  width: wide ? 580 : size - TvScope.margin.left - 12,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SizedBox(
-                        width: 200,
+                        width: wide ? 200 : size * 0.32,
                         child: _rows(
                           count: _groups.length,
                           selected: _group,
@@ -415,36 +418,37 @@ class TvBrowserState extends State<TvBrowser> {
                 ),
               ),
             ),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  TvScope.margin.top,
-                  TvScope.margin.right,
-                  TvScope.margin.bottom,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    const _Plate(child: TvClock()),
-                    const Spacer(),
-                    if (channel != null && !widget.locked(channel))
-                      _Plate(child: _details(t, channel)),
-                    const SizedBox(height: 8),
-                    _Plate(
-                      child: Text(
-                        _onGroups
-                            ? 'OK o →  canali'
-                                  '${widget.onClose == null ? '' : '  ·  Indietro  video'}'
-                            : 'OK  guarda  ·  tieni premuto OK  opzioni  ·  '
-                                  '←  gruppi',
-                        style: t.bodySmall,
+            if (wide)
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    TvScope.margin.top,
+                    TvScope.margin.right,
+                    TvScope.margin.bottom,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      const _Plate(child: TvClock()),
+                      const Spacer(),
+                      if (channel != null && !widget.locked(channel))
+                        _Plate(child: _details(t, channel)),
+                      const SizedBox(height: 8),
+                      _Plate(
+                        child: Text(
+                          _onGroups
+                              ? 'OK o →  canali'
+                                    '${widget.onClose == null ? '' : '  ·  Indietro  video'}'
+                              : 'OK  guarda  ·  tieni premuto OK  opzioni  ·  '
+                                    '←  gruppi',
+                          style: t.bodySmall,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

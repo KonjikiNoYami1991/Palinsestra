@@ -316,14 +316,10 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Fatti i gruppi: clic destro o pressione lunga › "Sposta su/giù", "Ordine della playlist" (per livello; i
       gruppi nuovi in fondo), salvato in `settings.json`. Mancano i canali nei gruppi con sottogruppi
 - [x] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
-- [ ] **Ordinamento LCN** (numerazione logica dei canali) **per tutti i paesi del mondo** (richiesta utente),
-      solo se scelto dall'utente (il default resta l'ordine della playlist). Tabelle LCN per paese come **file di
-      dati aggiornabili** (non nel codice), con fonte e data indicate; abbinamento canale ↔ LCN tramite `tvg-id`,
-      poi nome normalizzato senza maiuscole, poi abbinamento a mano; `tvg-chno` della playlist come alternativa.
-      Paese scelto dall'utente o proposto dal prefisso del gruppo/`tvg-id` (es. `.it`, `IT:`).
-      Da verificare (incerto): fonti affidabili e licenze d'uso delle tabelle (es. elenchi ufficiali delle
-      autorità nazionali, dati DVB-SI/NIT, liste comunitarie); per molti paesi l'LCN cambia per regione o
-      piattaforma (digitale terrestre, satellite, cavo): serve anche la scelta della piattaforma/regione
+- [~] **Ordinamento LCN** per paese e regione (richiesta utente), solo se scelto. Fatto: tabelle in `data/lcn/` (Italia con
+      19 aree, Regno Unito, Francia, Irlanda), scaricate da `main` quando il repository sarà pubblico; scelta per lista dalla
+      pagina di gestione, su TV LG e Android. Mancano: la stessa scelta nell'interfaccia dell'app, altri paesi (solo con fonti
+      verificabili: in Spagna non risulta una numerazione ufficiale), altre piattaforme (satellite, cavo), abbinamento a mano
 - [ ] **Priorità per le liste miste** (richiesta utente): con canali di paesi o sorgenti diversi nella stessa
       lista, regole chiare e modificabili su chi vince: ordine dei paesi (es. prima Italia, poi Svizzera),
       numeri in conflitto (stesso LCN in due paesi → secondo paese spostato in un blocco a parte, es. +1000 o
@@ -734,6 +730,15 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
       e 20.000 canali finti; pacchetto `.ipk` creato con gli strumenti LG
 - [x] App che funziona senza server (richiesta utente): servizio interno `tv/webos/service/`, liste M3U e Xtream Codes, guida,
       intestazioni proprie, lista mandata dal telefono con un codice. Con 100.000 canali finti: circa 220 MB di memoria sul PC
+- [x] Gestione da un altro dispositivo (richiesta utente), anche su Android: pagina `tv/remote/` con codice e porta 8755, liste,
+      gruppi, ordine, LCN. Provata in Chromium con 60.000 canali su entrambi; mai su una TV o un telefono veri
+- [ ] **Manager** (richiesta utente): l'app per computer e telefono trova da sola le TV in rete (`GET /hello` sulla porta 8755,
+      più IP a mano) e ne gestisce le playlist, con lo stesso protocollo della pagina
+- [ ] **Sincronia** (richiesta utente) tra app e TV, nei due sensi: liste, gruppi, ordine, preferiti; attivabile per ogni TV, al
+      primo collegamento si uniscono le liste. Ogni lista della TV ha già `id` stabile e data di modifica (`changed`)
+- [ ] **Server come gestore** (richiesta utente): stessi dispositivi associati, modifiche consegnate quando una TV si riaccende
+- [ ] **Tutte le funzioni** per chi si appoggia al server, webOS e Android TV comprese (richiesta utente): registrazioni,
+      preferiti, film e serie, replay, VPN fatta dal server
 - [ ] Prova su una TV vera (65UT80006LA, nata con webOS 24): MPEG-TS col lettore della TV, numeri, CH+/CH−, avvio da `file://`
 - [ ] Preferiti (`/sync`), registrazioni, replay, film e serie, scelta di audio e sottotitoli
 - [ ] DRM: la TV ha Widevine e PlayReady, ma il server non inoltra i canali protetti

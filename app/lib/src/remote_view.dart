@@ -1,0 +1,465 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:math';
+
+import 'package:library_core/library_core.dart';
+
+import 'lcn.dart';
+import 'library_controller.dart';
+
+/// Errore da mostrare a chi sta gestendo le playlist: mai con indirizzi.
+class RemoteRefused implements Exception {
+  const RemoteRefused(this.message);
+  final String message;
+}
+
+/// [keys] con in testa quelle di [first] che esistono ancora.
+List<T> ordered<T>(List<T> keys, List<T> first) {
+  final there = {...keys};
+  return [
+    for (final k in first)
+      if (there.remove(k)) k,
+    for (final k in keys)
+      if (there.contains(k)) k,
+  ];
+}
+
+/// Nuovo inizio dell'ordine di [keys] con [key] al posto [to] (-1 = in fondo).
+///
+/// Un ordine è l'elenco delle sole voci portate in testa, fino all'ultima
+/// toccata: le altre seguono la playlist, e quelle nuove finiscono in fondo da
+/// sole. Come in `tv/webos/service/view.js`.
+List<T> placed<T>(List<T> keys, List<T> first, T key, int to) {
+  final now = ordered(keys, first);
+  final from = now.indexOf(key);
+  if (from < 0) return first;
+  final end = to < 0 ? now.length - 1 : min(to, now.length - 1);
+  now
+    ..removeAt(from)
+    ..insert(end, key);
+  final there = {...keys};
+  final kept = first.where(there.contains).length;
+  final all = now.sublist(0, max(kept, max(from, end) + 1));
+  // Ciò che in fondo è già nell'ordine della playlist non serve.
+  var n = all.length;
+  while (n > 0) {
+    final head = {...all.take(n - 1)};
+    if (keys.firstWhere((k) => !head.contains(k)) != all[n - 1]) break;
+    n--;
+  }
+  return all.sublist(0, n);
+}
+
+/// Gruppi e canali delle playlist visti da un altro dispositivo: che cosa
+/// mostrare e in che ordine. Usa le stesse scelte dell'interfaccia dell'app
+/// (importazione, ordine dei gruppi e dei canali, numeri), così le modifiche
+/// si vedono da tutt'e due le parti.
+class RemoteView {
+  RemoteView(this.library, this.lcn);
+
+  final LibraryController library;
+  final Lcn lcn;
+
+  /// Playlist in ordine LCN: identificativo → ordine e gruppi (`pathKey`)
+  /// riordinati poi a mano.
+  final lists = <String, ({String sort, Set<String> manual})>{};
+
+  static const _sep = GroupNode.pathKeySeparator;
+  static const _page = 200;
+
+  /// Ultima anteprima: con un listone rifarla a ogni pagina sarebbe lento.
+  ({String id, DateTime? at, ImportPreview preview})? _last;
+
+  void read(Object? data) {
+    if (data is! Map<String, Object?>) return;
+    for (final MapEntry(:key, :value) in data.entries) {
+      if (value
+          case {'sort': final String sort, 'manual': final List<Object?> manual}
+          when Lcn.isLcn(sort)) {
+        lists[key] = (sort: sort, manual: {...manual.whereType<String>()});
+      }
+    }
+  }
+
+  Map<String, Object?> toJson() => {
+    for (final MapEntry(:key, :value) in lists.entries)
+      if (library.sources.any((s) => s.id == key))
+        key: {
+          'sort': value.sort,
+          'manual': [...value.manual],
+        },
+  };
+
+  String sortOf(String id) => lists[id]?.sort ?? 'list';
+
+  // ----------------------------------------------------------------- letture
+
+  Future<ImportPreview> _preview(String id) async {
+    final at = library.statusOf(id)?.updatedAt;
+    if (_last case final last? when last.id == id && last.at == at) {
+      return last.preview;
+    }
+    final preview = await library.importPreview(id);
+    if (preview == null) {
+      throw const RemoteRefused(
+        'Questa playlist non si legge: aggiornala o controlla il link',
+      );
+    }
+    _last = (id: id, at: at, preview: preview);
+    return preview;
+  }
+
+  /// La cartella della libreria con i gruppi della playlist: la radice, o
+  /// quella della playlist se le sorgenti restano separate.
+  GroupNode? _base(String id) {
+    final root = library.library?.root;
+    if (root == null) return null;
+    final units = root.groups.where((g) => g.unit != null);
+    if (units.isEmpty) return root;
+    return units.where((g) => g.unit == id).firstOrNull;
+  }
+
+  static String _join(String base, String key) =>
+      base.isEmpty || key.isEmpty ? '$base$key' : '$base$_sep$key';
+
+  GroupNode? _node(String id, String pathKey) {
+    var g = _base(id);
+    if (pathKey.isEmpty) return g;
+    for (final key in pathKey.split(_sep)) {
+      g = g?.groups.where((c) => c.key == key).firstOrNull;
+    }
+    return g;
+  }
+
+  static ImportGroup _group(ImportPreview preview, String pathKey) =>
+      pathKey.isEmpty
+      ? preview.root
+      : preview.root.allGroups.where((g) => g.pathKey == pathKey).firstOrNull ??
+            (throw const RemoteRefused('Questo gruppo non c\'è più'));
+
+  /// I canali sciolti di un gruppo che ha anche sottogruppi stanno in una
+  /// riga a parte, con la sua chiave e il separatore in fondo.
+  static String _pathOf(String key) =>
+      key.endsWith(_sep) ? key.substring(0, key.length - 1) : key;
+
+  Future<List<_Row>> _rows(String id, String parent) async {
+    final preview = await _preview(id);
+    final g = _group(preview, parent);
+    final selection = ImportSelection(preview, await library.sourceFilter(id));
+    final own = g.items.length;
+    final byKey = {for (final c in g.groups) c.pathKey.split(_sep).last: c};
+    return [
+      for (final key in ordered([...byKey.keys], _groupOrder(id, parent)))
+        if (byKey[key]! case final c)
+          _Row(
+            key: c.pathKey,
+            name: c.name,
+            count: selection.totalOf(c),
+            shown: selection.selectedOf(c) > 0,
+            sub: c.groups.isNotEmpty,
+            groups: {c.pathKey},
+          ),
+      if (own > 0)
+        _Row(
+          key: '$parent$_sep',
+          name: g.isRoot ? 'Senza gruppo' : '${g.name}, canali sciolti',
+          count: own,
+          shown: g.items.any((i) => selection.includes(i, g)),
+          items: {for (final i in g.items) i.key},
+        ),
+    ];
+  }
+
+  List<String> _groupOrder(String id, String parent) {
+    final base = _base(id);
+    if (base == null) return const [];
+    return library.groupOrder[_join(base.pathKey, parent)] ?? const [];
+  }
+
+  static String _parent(Map<String, Object?> data) => switch (data['in']) {
+    final String s => s,
+    _ => '',
+  };
+
+  static List<T> _matching<T>(
+    List<T> all,
+    Map<String, Object?> data,
+    String Function(T) nameOf,
+  ) {
+    const norm = NameNormalizer();
+    final q = data['q'];
+    final words = norm
+        .channelKey(q is String ? q : '')
+        .split(' ')
+        .where((w) => w.isNotEmpty);
+    if (words.isEmpty) return all;
+    return [
+      for (final x in all)
+        if (norm.channelKey(nameOf(x)) case final name
+            when words.every(name.contains))
+          x,
+    ];
+  }
+
+  static Iterable<T> _slice<T>(List<T> all, Map<String, Object?> data) => all
+      .skip(switch (data['from']) {
+        final int n when n > 0 => n,
+        _ => 0,
+      })
+      .take(_page);
+
+  Future<Map<String, Object?>> groups(
+    String id,
+    Map<String, Object?> data,
+  ) async {
+    final all = await _rows(id, _parent(data));
+    final found = _matching(all, data, (r) => r.name);
+    return {
+      'total': found.length,
+      'of': all.length,
+      'shown': all.where((r) => r.shown).length,
+      'items': [
+        for (final r in _slice(found, data))
+          {
+            'key': r.key,
+            'name': r.name,
+            'count': r.count,
+            'shown': r.shown,
+            if (r.sub) 'sub': true,
+          },
+      ],
+    };
+  }
+
+  Future<Map<String, Object?>> channels(
+    String id,
+    Map<String, Object?> data,
+  ) async {
+    final path = _pathOf(_text(data['group']));
+    final g = _group(await _preview(id), path);
+    final all = [
+      for (final c in _node(id, path)?.channels ?? const <ChannelNode>[])
+        (key: c.key.value, name: c.name, number: library.numberOf(c)),
+    ];
+    // Un gruppo nascosto non è in libreria: si vedono almeno i nomi.
+    if (all.isEmpty) {
+      for (final (n, i) in g.items.indexed) {
+        all.add((key: '$_sep$n', name: i.title, number: null));
+      }
+    }
+    final found = _matching(all, data, (c) => c.name);
+    return {
+      'name': g.isRoot ? 'Senza gruppo' : g.name,
+      'total': found.length,
+      'of': all.length,
+      'items': [
+        for (final c in _slice(found, data))
+          {'key': c.key, 'name': c.name, 'number': c.number},
+      ],
+    };
+  }
+
+  static String _text(Object? v) => v is String ? v : '';
+
+  // --------------------------------------------------------------- modifiche
+
+  /// Mostra o nasconde un gruppo, o tutti quelli trovati con `q`.
+  Future<void> show(String id, Map<String, Object?> data) async {
+    final all = await _rows(id, _parent(data));
+    final key = data['key'];
+    final rows = key is String
+        ? all.where((r) => r.key == key).toList()
+        : _matching(all, data, (r) => r.name);
+    final old = await library.sourceFilter(id);
+    final selection = ImportSelection(await _preview(id), old)
+      ..apply(
+        data['shown'] == true ? PickAction.include : PickAction.exclude,
+        groups: {for (final r in rows) ...r.groups},
+        items: {for (final r in rows) ...r.items},
+      );
+    await library.applyImportChoice(
+      id,
+      selection.filter(newGroups: old.newGroups),
+    );
+  }
+
+  /// Porta un gruppo, o un canale di `group`, al posto `to` (-1 = in fondo).
+  Future<void> place(String id, Map<String, Object?> data) async {
+    final key = _text(data['key']);
+    final reset = data['reset'] == true;
+    final to = switch (data['to']) {
+      final int n => n,
+      _ => 0,
+    };
+    if (data['group'] case final String group) {
+      final path = _pathOf(group);
+      final node = _node(id, path);
+      if (node == null || node.channels.isEmpty) {
+        throw const RemoteRefused(
+          'Questo gruppo è nascosto: mostralo e poi ordina i suoi canali',
+        );
+      }
+      final list = lists[id];
+      if (reset) {
+        final table = lcn.table(list?.sort);
+        list?.manual.remove(node.pathKey);
+        await library.setChannelOrders({node.pathKey: const []});
+        if (table != null) {
+          await library.setChannelOrders({
+            node.pathKey: _byNumber(_node(id, path) ?? node, table),
+          });
+        }
+        return;
+      }
+      final now = [for (final c in node.channels) c.key];
+      final from = now.indexWhere((k) => k.value == key);
+      if (from < 0) throw const RemoteRefused('Questo canale non c\'è più');
+      final moved = now.removeAt(from);
+      now.insert(to < 0 ? now.length : min(to, now.length), moved);
+      list?.manual.add(node.pathKey);
+      await library.setChannelOrders({node.pathKey: now});
+      return;
+    }
+    final base = _base(id);
+    if (base == null) {
+      throw const RemoteRefused(
+        'Questa playlist non ha gruppi visibili: mostrane almeno uno',
+      );
+    }
+    final parent = _parent(data);
+    final slot = _join(base.pathKey, parent);
+    if (reset) {
+      library.setGroupOrder({...library.groupOrder}..remove(slot));
+      return;
+    }
+    if (key.endsWith(_sep)) {
+      throw const RemoteRefused('I canali senza gruppo restano in fondo');
+    }
+    final keys = [
+      for (final c in _group(await _preview(id), parent).groups)
+        c.pathKey.split(_sep).last,
+    ];
+    library.setGroupOrder({
+      ...library.groupOrder,
+      slot: placed(
+        keys,
+        library.groupOrder[slot] ?? const [],
+        key.split(_sep).last,
+        to,
+      ),
+    });
+  }
+
+  /// Ordine di partenza dei canali: `list` o un LCN, come `lcn:it/lazio`.
+  /// Toglie quello a mano.
+  Future<void> sort(String id, String sort) async {
+    if (sort != 'list' && !Lcn.isLcn(sort)) {
+      throw const RemoteRefused('Ordine non valido');
+    }
+    if (sort != 'list') await lcn.update();
+    final base = _base(id);
+    final old = lcn.table(lists.remove(id)?.sort);
+    final now = lcn.table(sort);
+    if (now != null) lists[id] = (sort: sort, manual: {});
+    if (base == null) return;
+    final numbers = {...library.numbers};
+    if (old != null) {
+      // Solo i numeri messi da qui: quelli scritti a mano restano.
+      for (final c in base.allChannels) {
+        if (numbers[c.key.value] == _numberOf(c, old)) {
+          numbers.remove(c.key.value);
+        }
+      }
+    }
+    _number(base.allChannels, now, numbers);
+    library.setNumbers(numbers);
+    await library.setChannelOrders({
+      for (final g in _all(base)) g.pathKey: const [],
+    });
+    // Ora i gruppi sono di nuovo come nella playlist.
+    final fresh = _base(id);
+    if (now == null || fresh == null) return;
+    await library.setChannelOrders({
+      for (final g in _all(fresh))
+        if (g.channels.any((c) => _numberOf(c, now) != null))
+          g.pathKey: _byNumber(g, now),
+    });
+  }
+
+  /// Dopo un aggiornamento numera i canali nuovi delle playlist in ordine LCN.
+  Future<void> follow() async {
+    final orders = <String, List<ChannelKey>>{};
+    final numbers = {...library.numbers};
+    for (final MapEntry(key: id, value: list) in lists.entries) {
+      final base = _base(id), table = lcn.table(list.sort);
+      if (base == null || table == null) continue;
+      for (final g in _all(base)) {
+        final fresh = [
+          for (final c in g.channels)
+            if (!numbers.containsKey(c.key.value) &&
+                _numberOf(c, table) != null)
+              c,
+        ];
+        if (fresh.isEmpty) continue;
+        _number(fresh, table, numbers);
+        if (!list.manual.contains(g.pathKey)) {
+          orders[g.pathKey] = _byNumber(g, table);
+        }
+      }
+    }
+    if (numbers.length != library.numbers.length) library.setNumbers(numbers);
+    await library.setChannelOrders(orders);
+  }
+
+  static Iterable<GroupNode> _all(GroupNode g) sync* {
+    if (g.channels.isNotEmpty) yield g;
+    for (final c in g.groups) {
+      yield* _all(c);
+    }
+  }
+
+  static int? _numberOf(ChannelNode c, LcnTable table) =>
+      table.of(c.name, c.variants.first.tvgId);
+
+  static void _number(
+    Iterable<ChannelNode> channels,
+    LcnTable? table,
+    Map<String, int> numbers,
+  ) {
+    if (table == null) return;
+    for (final c in channels) {
+      if (_numberOf(c, table) case final n?) numbers[c.key.value] = n;
+    }
+  }
+
+  /// Prima i canali con un numero, in ordine; poi gli altri com'erano.
+  static List<ChannelKey> _byNumber(GroupNode g, LcnTable table) {
+    final all = [
+      for (final (i, c) in g.channels.indexed)
+        (_numberOf(c, table) ?? 1000, i, c.key),
+    ]..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+    return [for (final (_, _, key) in all) key];
+  }
+}
+
+/// Riga della pagina: un gruppo, o i canali sciolti di quello aperto.
+class _Row {
+  const _Row({
+    required this.key,
+    required this.name,
+    required this.count,
+    required this.shown,
+    this.sub = false,
+    this.groups = const {},
+    this.items = const {},
+  });
+
+  final String key;
+  final String name;
+  final int count;
+  final bool shown;
+  final bool sub;
+  final Set<String> groups;
+  final Set<VariantKey> items;
+}

@@ -36,3 +36,4 @@ a.name::after { content: none; }
 .moves button { flex: 1; padding: .4rem; }
 #message { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: .9rem 1rem; text-align: center; background: #22312c; }
 #message:empty { display: none; }
+.undo { margin-left: .75rem; }

@@ -586,9 +586,12 @@ function numberOf(c) {
 function goToNumber() {
   const number = Number(digits);
   clearDigits();
-  let c = numbered ? shown.find((x) => x.number === number) : shown[number - 1];
+  // Con più canali sullo stesso numero vince quello vero (LCN), poi quello
+  // del gruppo in cui si è: in «Tutti i canali», il gruppo del canale scelto.
+  const here = shown[selected] && shown[selected].groupName, same = shown.filter((x) => x.number === number);
+  let c = numbered ? same.find((x) => x.lcn) || same.find((x) => x.groupName === here) || same[0] : shown[number - 1];
   if (!c && numbered) {
-    c = channels.find((x) => x.number === number);
+    c = channels.find((x) => x.number === number && x.lcn) || channels.find((x) => x.number === number);
     if (c) openGroup(0, c.id);
   }
   if (c) play(c); else say('Nessun canale ' + number + '.');

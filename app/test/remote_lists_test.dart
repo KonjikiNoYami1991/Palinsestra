@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/lcn.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/remote_lists.dart';
+import 'package:palinsestra/src/remote_view.dart';
+import 'package:palinsestra/src/ui/remote_section.dart';
+
+import 'helpers.dart';
+
+void main() {
+  test('gestione dal browser di un altro dispositivo', () async {
+    final t = await testBackend();
+    final lib = LibraryController(t.backend);
+    // La finestra di prova bloccherebbe ogni collegamento vero.
+    HttpOverrides.global = null;
+    var refuse = false;
+    final asked = <String, String?>{};
+    final up = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    up.listen((req) {
+      asked[req.uri.path] = req.headers.value('authorization');
+      final res = req.response;
+      switch (req.uri.path) {
+        case '/segreto/lista.m3u' || '/altra.m3u':
+          res.write('#EXTM3U\n#EXTINF:-1,Uno\nhttp://s/1.ts\n');
+        case '/player_api.php':
+          res.write(switch (req.uri.queryParameters['action']) {
+            _ when refuse => '{"user_info":{"auth":0}}',
+            null => '{"user_info":{"auth":1,"status":"Active"}}',
+            'get_live_streams' => '[{"name":"Xt","stream_id":1}]',
+            _ => '[]',
+          });
+        default:
+          res.statusCode = 404;
+      }
+      res.close();
+    });
+    final file = File('${t.dir.path}/remote.json');
+    // Porta 0: una libera, le prove possono girare insieme.
+    var remote = RemoteLists(library: lib, file: file, port: 0);
+    final client = HttpClient();
+    addTearDown(() async {
+      client.close(force: true);
+      remote.dispose();
+      await up.close(force: true);
+      lib.dispose();
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+
+    var token = '';
+    var home = Uri();
+    Future<(int, String)> ask(String path, [Object? data]) async {
+      final req = await client.openUrl(
+        data == null ? 'GET' : 'POST',
+        home.resolve(path),
+      );
+      req.headers
+        ..set('authorization', 'Bearer $token')
+        ..set('user-agent', 'Mozilla (iPhone)');
+      if (data != null) req.write(jsonEncode(data));
+      final res = await req.close();
+      return (res.statusCode, await utf8.decodeStream(res));
+    }
+
+    await remote.startPairing();
+    if (remote.urls.isEmpty) return; // Macchina senza rete.
+    home = Uri.parse('${remote.urls.first}/');
+    final code = remote.code!;
+    expect(code, matches(r'^\d{6}$'));
+    for (final p in ['', 'remote.css', 'remote.js']) {
+      expect((await ask(p)).$1, 200);
+    }
+    expect((await ask('api/state')).$1, 401);
+    expect((await ask('api/remove', {'id': 'x'})).$1, 401);
+    final wrong = code == '000000' ? '111111' : '000000';
+    expect((await ask('login', {'code': wrong})).$1, 400);
+    final login = await ask('login', {'code': code});
+    token = (jsonDecode(login.$2) as Map)['token'] as String;
+    expect(remote.devices.single.name, 'iPhone');
+    expect(remote.code, isNull);
+    expect((await ask('login', {'code': code})).$1, 400);
+    expect(file.readAsStringSync(), isNot(contains(token)));
+    expect((await ask('api/boh', {})).$1, 404);
+
+    final site = 'http://127.0.0.1:${up.port}';
+    var r = await ask('api/add', {
+      'type': 'm3u',
+      'name': 'Mia',
+      'url': 'http://utente:parola@127.0.0.1:${up.port}/segreto/lista.m3u',
+    });
+    expect(r.$1, 200, reason: r.$2);
+    r = await ask('api/add', {
+      'type': 'xtream',
+      'name': 'X',
+      'server': site,
+      'username': 'utente',
+      'password': 'parola',
+    });
+    expect(r.$1, 200, reason: r.$2);
+    expect(r.$2, isNot(matches('utente|parola|segreto')));
+    final lists = (jsonDecode(r.$2) as Map)['lists'] as List;
+    expect([for (final l in lists) (l as Map)['type']], ['m3u', 'xtream']);
+    expect([for (final l in lists) (l as Map)['count']], [1, 1]);
+    final [mia, x] = [for (final s in lib.sources) s.id];
+    expect((await ask('api/add', {'type': 'm3u', 'url': 'boh'})).$1, 400);
+
+    // Il link nuovo non riceve le credenziali di quello vecchio.
+    expect(asked['/segreto/lista.m3u'], startsWith('Basic '));
+    await ask('api/edit', {'id': mia, 'url': '$site/altra.m3u'});
+    expect(asked.containsKey('/altra.m3u'), isTrue);
+    expect(asked['/altra.m3u'], isNull);
+
+    r = await ask('api/edit', {'id': x, 'server': 'altro.it'});
+    expect(r.$2, contains('password'));
+    refuse = true;
+    expect((await ask('api/edit', {'id': x, 'password': 'sbagliata'})).$1, 400);
+    expect((await t.backend.credentials.read(x))?.password, 'parola');
+    refuse = false;
+    await ask('api/edit', {'id': x, 'password': 'nuova', 'name': 'Nuova'});
+    expect((await t.backend.credentials.read(x))?.password, 'nuova');
+    expect((await t.backend.credentials.read(x))?.username, 'utente');
+    await ask('api/move', {'id': x, 'to': 0});
+    expect([for (final s in lib.sources) s.id], [x, mia]);
+    await ask('api/edit', {'id': x, 'enabled': false});
+    expect(lib.sources.first.enabled, isFalse);
+    expect(lib.sources.first.name, 'Nuova');
+    expect(XtreamLogin.isSource(lib.sources.first.location), isTrue);
+    expect((await ask('api/refresh', {})).$1, 200);
+    await ask('api/remove', {'id': x});
+    expect(lib.sources.single.id, mia);
+
+    // Riaprendo l'app il dispositivo resta collegato.
+    remote.dispose();
+    remote = await RemoteLists.load(file, library: lib);
+    home = Uri.parse('${remote.urls.first}/');
+    expect((await ask('api/state')).$1, 200);
+    await remote.unpairAll();
+    expect(remote.urls, isEmpty);
+    await expectLater(ask('api/state'), throwsA(isA<Exception>()));
+
+    // Troppi codici sbagliati: poi non vale più nemmeno quello giusto.
+    await remote.startPairing();
+    home = Uri.parse('${remote.urls.first}/');
+    final again = remote.code!;
+    for (var i = 0; i < 5; i++) {
+      await ask('login', {'code': again == '000000' ? '111111' : '000000'});
+    }
+    expect((await ask('login', {'code': again})).$2, contains('Troppi'));
+  });
+
+  test('LCN: nazionale, regioni e altri paesi', () {
+    final lcn = Lcn();
+    for (final (sort, name, n) in [
+      ('lcn:it', 'RAI1 ᴴᴰ', 1),
+      ('lcn:it', 'IT | Canale 5 (HD)', 5),
+      ('lcn:it', 'Rai 3 TGR Lazio', 3),
+      ('lcn:it', 'Rai 1 +1', null),
+      ('lcn:it', 'Telelombardia', null),
+      ('lcn:it/lombardia', 'Telelombardia HD', 10),
+      ('lcn:it/boh', 'Rai 1', 1),
+      ('lcn:gb/scotland', 'BBC Four', 24),
+      ('lcn:fr', "FR | L'Équipe", 21),
+    ]) {
+      expect(lcn.table(sort)!.of(name), n, reason: '$sort $name');
+    }
+    expect(lcn.table('lcn:it')!.of('Primo canale', 'Rai1.it@HD'), 1);
+    expect(lcn.table('list'), isNull);
+    expect(lcn.table('lcn:zz'), isNull);
+  });
+
+  test('un ordine salva solo ciò che serve', () {
+    const keys = ['a', 'b', 'c', 'd', 'e'];
+    var now = [...keys], first = <String>[];
+    for (final (key, to) in [
+      ('e', 0),
+      ('a', -1),
+      ('c', 1),
+      ('c', 3),
+      ('b', 2),
+      ('d', 0),
+      ('e', 4),
+    ]) {
+      first = placed(keys, first, key, to);
+      now.remove(key);
+      now.insert(to < 0 ? now.length : to, key);
+      expect(ordered(keys, first), now);
+    }
+    expect(placed(keys, const [], 'd', 0), ['d']);
+    expect(placed(keys, const ['d'], 'd', 3), isEmpty);
+  });
+
+  test('gruppi, ordine e LCN restano quando la lista cambia', () async {
+    final t = await testBackend();
+    final lib = LibraryController(t.backend);
+    final remote = RemoteLists(library: lib, port: 0);
+    addTearDown(() async {
+      remote.dispose();
+      lib.dispose();
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    String line(String g, String n) =>
+        '#EXTINF:-1 group-title="$g",$n\nhttp://s/${Uri.encodeComponent(n)}\n';
+    final base = [
+      line('Film', 'Zeta'),
+      line('Italia', 'Telelocale'),
+      line('Italia', 'Canale 5 HD'),
+      line('Italia', 'Rai 1'),
+      line('Sport|Calcio', 'Gol'),
+      line('Sport', 'Tennis'),
+      '#EXTINF:-1,Sciolto\nhttp://s/x\n',
+    ].join();
+    final file = File('${t.dir.path}/lista.m3u')
+      ..writeAsStringSync('#EXTM3U\n$base');
+    final id = await lib.addSource(name: 'Mia', location: file.path);
+    final view = remote.view;
+    Future<List<Object?>> items(
+      Future<Map<String, Object?>> answer,
+      String key,
+    ) async => [
+      for (final i in (await answer)['items']! as List) (i as Map)[key],
+    ];
+    Future<List<Object?>> channels(String group, [String key = 'name']) =>
+        items(view.channels(id, {'group': group}), key);
+
+    var all = await items(view.groups(id, {}), 'name');
+    expect(all, ['Film', 'Italia', 'Sport', 'Senza gruppo']);
+    await view.place(id, {'key': 'sport', 'to': 0});
+    await view.show(id, {'key': 'film', 'shown': false});
+    all = await items(view.groups(id, {}), 'shown');
+    expect(all, [true, false, true, true]);
+    expect([for (final g in lib.topGroups) g.name], ['Sport', 'Italia']);
+    expect(await items(view.groups(id, {'q': 'ital'}), 'key'), ['italia']);
+    expect(await items(view.groups(id, {'in': 'sport'}), 'name'), [
+      'Calcio',
+      'Sport, canali sciolti',
+    ]);
+    expect(await channels('sport\u001f'), ['Tennis']);
+    expect(await channels('\u001f'), ['Sciolto']);
+    expect(await channels('film'), ['Zeta']);
+
+    await view.sort(id, 'lcn:it');
+    expect(await channels('italia'), ['Rai 1', 'Canale 5 HD', 'Telelocale']);
+    expect(await channels('italia', 'number'), [1, 5, null]);
+    final keys = await channels('italia', 'key');
+    await view.place(id, {'group': 'italia', 'key': keys[2], 'to': 0});
+    expect(await channels('italia'), ['Telelocale', 'Rai 1', 'Canale 5 HD']);
+
+    file.writeAsStringSync(
+      '#EXTM3U\n$base${line('Italia', 'Rai 2')}${line('Extra', 'La7')}',
+    );
+    await lib.refreshNow();
+    for (var i = 0; i < 50 && !lib.numbers.containsValue(2); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(await channels('italia'), [
+      'Telelocale',
+      'Rai 1',
+      'Rai 2',
+      'Canale 5 HD',
+    ]);
+    expect(lib.numbers.values, unorderedEquals([1, 2, 5, 7]));
+
+    await view.show(id, {'q': '', 'shown': true});
+    await view.sort(id, 'list');
+    await view.place(id, {'reset': true});
+    expect(lib.numbers, isEmpty);
+    expect(lib.groupOrder, isEmpty);
+    expect(await channels('italia'), [
+      'Telelocale',
+      'Canale 5 HD',
+      'Rai 1',
+      'Rai 2',
+    ]);
+    expect(
+      (await items(view.groups(id, {}), 'shown')).contains(false),
+      isFalse,
+    );
+
+    // Con un'altra playlist i gruppi stanno in cartelle separate.
+    final other = File('${t.dir.path}/altra.m3u')
+      ..writeAsStringSync('#EXTM3U\n${line('Italia', 'Rai 3')}');
+    final id2 = await lib.addSource(name: 'Altra', location: other.path);
+    expect(await items(view.channels(id2, {'group': 'italia'}), 'name'), [
+      'Rai 3',
+    ]);
+    await view.sort(id2, 'lcn:it');
+    expect(lib.numbers.values, [3]);
+    expect((await channels('italia')).length, 4);
+  });
+
+  testWidgets('il codice vale solo mentre si vede', (tester) async {
+    final t = (await tester.runAsync(testBackend))!;
+    final lib = LibraryController(t.backend);
+    final remote = RemoteLists(library: lib, port: 0);
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        remote.dispose();
+        lib.dispose();
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+    });
+    Future<void> wait() => tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: RemoteSection(remote: remote)),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('remote-pair')));
+    for (var i = 0; i < 20 && remote.urls.isEmpty; i++) {
+      await wait();
+      await tester.pump();
+    }
+    await tester.pump();
+    if (remote.problem == null) {
+      expect(find.byKey(const Key('remote-code')), findsOneWidget);
+    }
+    expect(remote.code, isNotNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 1));
+    await wait();
+    expect(remote.code, isNull);
+  });
+}

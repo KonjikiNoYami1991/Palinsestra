@@ -280,10 +280,14 @@ final class Backend {
   Future<LibraryUpdate> setCustomOrder(
     String groupPathKey,
     List<ChannelKey> order,
-  ) => _update((w) {
-    w.services.library.setCustomOrder(groupPathKey, order);
-    return w.rebuild();
-  });
+  ) => setCustomOrders({groupPathKey: order});
+
+  /// Come [setCustomOrder], per più gruppi: l'albero si rifà una volta sola.
+  Future<LibraryUpdate> setCustomOrders(Map<String, List<ChannelKey>> orders) =>
+      _update((w) {
+        w.services.library.setCustomOrders(orders);
+        return w.rebuild();
+      });
 
   // ------------------------------------- importazione parziale e doppioni
 

@@ -11,6 +11,7 @@ import '../folders.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
 import '../parental.dart';
+import '../remote_lists.dart';
 import '../reminders.dart';
 import '../audio_output.dart';
 import '../settings.dart';
@@ -19,6 +20,7 @@ import '../tracks.dart';
 import 'key_bindings_section.dart';
 import 'network_fields.dart';
 import 'parental_dialog.dart';
+import 'remote_section.dart';
 import 'tools_section.dart';
 import 'tracks_dialog.dart' show AudioOutputMenu;
 import 'update_section.dart';
@@ -115,6 +117,7 @@ class SettingsScope {
     this.recorder,
     this.tools,
     this.sync,
+    this.remote,
   });
 
   final AppSettings settings;
@@ -124,6 +127,7 @@ class SettingsScope {
   final LocalRecorder? recorder;
   final AppTools? tools;
   final DeviceSync? sync;
+  final RemoteLists? remote;
 
   Listenable get changes =>
       Listenable.merge([settings, ?parental, ?reminders, ?sync]);
@@ -578,6 +582,15 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         heading: true,
         shared: true,
         build: (context) => ParentalSection(parental: p, library: l),
+      ),
+    if (scope.remote case final r?)
+      SettingEntry(
+        SettingsSection.devices,
+        'Gestisci le playlist da un altro dispositivo',
+        keywords: 'telefono computer remoto distanza browser codice collega',
+        heading: true,
+        shared: true,
+        build: (context) => RemoteSection(remote: r),
       ),
     if (scope.sync case final x? when x.available || x.enabled)
       SettingEntry(

@@ -24,6 +24,7 @@ import '../multiview.dart';
 import '../parental.dart';
 import '../pip.dart';
 import '../playback.dart';
+import '../remote_lists.dart';
 import '../reminders.dart';
 import '../settings.dart';
 import '../audio_output.dart';
@@ -55,6 +56,7 @@ import 'media_page.dart';
 import 'multiview_page.dart';
 import 'record_now.dart';
 import 'recordings_page.dart';
+import 'remote_section.dart';
 import 'screenshot.dart';
 import 'sources_dialog.dart';
 import 'tracks_dialog.dart';
@@ -91,6 +93,7 @@ class HomePage extends StatefulWidget {
     this.media,
     this.tools,
     this.sync,
+    this.remote,
     this.windows,
     this.toOpen,
     required this.settings,
@@ -108,6 +111,7 @@ class HomePage extends StatefulWidget {
   final MediaLibrary? media;
   final AppTools? tools;
   final DeviceSync? sync;
+  final RemoteLists? remote;
   final DetachedWindows? windows;
   final ValueNotifier<String?>? toOpen;
   final AppSettings settings;
@@ -1216,6 +1220,7 @@ class _HomePageState extends State<HomePage> {
                           library: lib,
                           vpn: widget.tools?.vpn,
                           onVpn: _openVpn,
+                          onRemote: _openRemote,
                         ),
                       ),
                     ],
@@ -1310,6 +1315,17 @@ class _HomePageState extends State<HomePage> {
     () => showAddSourceDialog(context, lib),
   );
 
+  /// Playlist da gestire col telefono (dove si può: vedi `main.dart`).
+  VoidCallback? get _openRemote => switch (widget.remote) {
+    final r? => () => _guarded(
+      context,
+      parental,
+      _playlistsLocked,
+      () => showRemoteDialog(context, r),
+    ),
+    _ => null,
+  };
+
   Future<void> _openPlaylists() => _guarded(
     context,
     parental,
@@ -1339,6 +1355,7 @@ class _HomePageState extends State<HomePage> {
             recorder: recorder,
             tools: widget.tools,
             sync: widget.sync,
+            remote: widget.remote,
           ),
           playback: player,
           section: section,
@@ -1523,6 +1540,8 @@ class _HomePageState extends State<HomePage> {
         ),
         line,
         MenuCommand('Gestore playlist…', _openPlaylists),
+        if (_openRemote case final open?)
+          MenuCommand('Gestisci da un altro dispositivo…', open),
         withKey(
           'Aggiorna le playlist',
           LogicalKeyboardKey.keyR,
@@ -2324,13 +2343,21 @@ class UnlessTyping extends ShortcutActivator {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.library, this.vpn, this.onVpn});
+  const _EmptyState({
+    required this.library,
+    this.vpn,
+    this.onVpn,
+    this.onRemote,
+  });
 
   final LibraryController library;
 
   /// Da qui si può accendere prima ancora di scaricare la prima playlist.
   final VpnController? vpn;
   final VoidCallback? onVpn;
+
+  /// Sulle TV scrivere un link col telecomando è scomodo.
+  final VoidCallback? onRemote;
 
   @override
   Widget build(BuildContext context) {
@@ -2354,6 +2381,15 @@ class _EmptyState extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('Aggiungi playlist'),
           ),
+          if (onRemote case final open?) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('empty-remote'),
+              onPressed: open,
+              icon: const Icon(Icons.phonelink_outlined),
+              label: const Text('Usa il telefono o il computer'),
+            ),
+          ],
           if (vpn case final v?) ...[
             const SizedBox(height: 12),
             ListenableBuilder(

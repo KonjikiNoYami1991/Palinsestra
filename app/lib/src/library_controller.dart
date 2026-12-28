@@ -859,10 +859,16 @@ class LibraryController extends ChangeNotifier {
 
   /// Sposta una sorgente di [delta] posizioni (priorità: prima = più alta).
   Future<void> moveSource(String id, int delta) async {
+    final j = sources.indexWhere((s) => s.id == id) + delta;
+    if (j >= 0 && j < sources.length) await placeSource(id, j);
+  }
+
+  /// Porta una sorgente al posto [j] dell'elenco (-1 = in fondo).
+  Future<void> placeSource(String id, int j) async {
     final ids = [for (final s in sources) s.id];
     final i = ids.indexOf(id);
-    final j = i + delta;
-    if (i < 0 || j < 0 || j >= ids.length) return;
+    if (i < 0) return;
+    if (j < 0 || j >= ids.length) j = ids.length - 1;
     ids
       ..removeAt(i)
       ..insert(j, id);
@@ -1031,6 +1037,12 @@ class LibraryController extends ChangeNotifier {
       notifyListeners();
       _apply(await backend.setCustomOrder(g.pathKey, keys));
     }
+  }
+
+  /// Ordine dei canali di più gruppi (`GroupNode.pathKey` → chiavi, vuoto =
+  /// quello della playlist): per chi lo cambia da fuori della vista.
+  Future<void> setChannelOrders(Map<String, List<ChannelKey>> orders) async {
+    if (orders.isNotEmpty) _apply(await backend.setCustomOrders(orders));
   }
 
   /// Torna all'ordine della playlist per il gruppo selezionato.

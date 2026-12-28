@@ -25,11 +25,11 @@ let rows = [], total = 0; // righe a schermo e quante ce ne sono in tutto
 let visit = 0;           // cambia a ogni pagina: le risposte in ritardo si buttano
 let pending = 0, queue = Promise.resolve(), timer = null, sayTimer = null;
 
-function say(text, bad) {
+function say(text, bad, ms) {
   clearTimeout(sayTimer);
   $('message').textContent = text || '';
   $('message').className = bad ? 'bad' : '';
-  if (text && !bad) sayTimer = setTimeout(() => say(''), 4000);
+  if (text && !bad) sayTimer = setTimeout(() => say(''), ms || 4000);
 }
 
 /**
@@ -260,8 +260,19 @@ async function moveTo(r, to) {
   const from = rows.indexOf(r);
   if (from < 0) return;
   if (!$('search').value.trim() && to >= 0) { rows.splice(from, 1); rows.splice(to, 0, r); draw(); }
-  if (place.list) await change('place', where({ key: r.key, to })); else await change('move', { id: r.key, to });
+  const send = (n) => (place.list ? ['place', where({ key: r.key, to: n })] : ['move', { id: r.key, to: n }]);
+  // Il posto di prima si conosce solo guardando l'elenco intero.
+  const back = $('search').value.trim() ? null : send(from);
+  if (await change(...send(to)) && back) offerUndo('Spostato «' + r.name + '».', back);
   settle();
+}
+
+/** Propone per qualche secondo di annullare ciò che si è appena fatto. */
+function offerUndo(text, back) {
+  say(text + ' ', false, 8000);
+  const button = element('button', 'undo', 'Annulla');
+  $('message').append(button);
+  button.onclick = async () => { say(''); await change(...back); settle(); };
 }
 
 function drag(li, handle, r) {
@@ -359,21 +370,38 @@ function openForm() {
   say('');
 }
 $('type').onchange = fields;
+/** Un link `get.php` è un Xtream Codes: così si hanno anche guida, film e serie. */
+$('url').oninput = () => {
+  if (place.list) return;
+  let link;
+  try { link = new URL($('url').value.trim()); } catch (e) { return; }
+  const user = link.searchParams.get('username'), pass = link.searchParams.get('password');
+  if (!/\/(get|player_api)\.php$/.test(link.pathname) || !user || !pass) return;
+  $('server').value = link.origin;
+  $('username').value = user;
+  $('password').value = pass;
+  $('url').value = '';
+  $('type').value = 'xtream';
+  fields();
+  say('È un link Xtream Codes: ho riempito io i campi.');
+};
 $('edit').onsubmit = async (e) => {
   e.preventDefault();
   const type = typeNow(), data = place.list ? { id: place.list } : { type };
   const names = ['name'].concat(type === 'm3u' ? ['url'] : type === 'xtream' ? ['server', 'username', 'password'] : [], state.guide && type !== 'other' ? ['guide'] : []);
   for (const f of names) if ($(f).value.trim()) data[f] = $(f).value.trim();
+  if (data.url && !/^[a-z]+:\/\//i.test(data.url)) data.url = 'http://' + data.url;
   const known = state.lists.map((l) => l.id);
   $('save').disabled = true;
   say('Controllo la lista…');
   clearTimeout(sayTimer);
-  const ok = await change(place.list ? 'edit' : 'add', data, place.list ? 'Salvato.' : 'Aggiunta: qui sotto scegli i gruppi da vedere.');
+  const ok = await change(place.list ? 'edit' : 'add', data, place.list ? 'Salvato.' : '');
   $('save').disabled = false;
   if (!ok) return;
   $('edit').reset();
   // Appena aggiunta si va ai suoi gruppi: di solito è la cosa da fare dopo.
-  const fresh = place.list || (state.lists.find((l) => !known.includes(l.id)) || {}).id;
+  const added = state.lists.find((l) => !known.includes(l.id)), fresh = place.list || (added || {}).id;
+  if (added) say('Aggiunta: ' + about(added) + '. Qui sotto scegli i gruppi da vedere.');
   location.replace(fresh ? link({ list: fresh }) : '#');
 };
 

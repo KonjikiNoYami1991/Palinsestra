@@ -1475,7 +1475,12 @@ final class LibraryStore {
   /// Salva l'ordine personalizzato dei canali del gruppo [groupPathKey]
   /// (`GroupNode.pathKey`). Lista vuota = torna all'ordine della playlist.
   void setCustomOrder(String groupPathKey, List<ChannelKey> order) =>
-      _transaction(() {
+      setCustomOrders({groupPathKey: order});
+
+  /// Come [setCustomOrder], per più gruppi insieme.
+  void setCustomOrders(Map<String, List<ChannelKey>> orders) => _transaction(
+    () {
+      for (final MapEntry(key: groupPathKey, value: order) in orders.entries) {
         _db.execute('DELETE FROM custom_order WHERE group_key = ?', [
           groupPathKey,
         ]);
@@ -1489,7 +1494,9 @@ final class LibraryStore {
             pos++,
           ]);
         }
-      });
+      }
+    },
+  );
 
   /// Chiude l'archivio.
   /// Backup coerente "a caldo" della libreria in [destination] (un solo

@@ -78,9 +78,12 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   il suo token (`users.json`). Nell'app gli utenti stanno in `settings.json`: diversi dai «profili», che sono
   insiemi di playlist. L'app registra dalla sua guida con
   il token di amministrazione, chiesto alla prima registrazione e tenuto nel portachiavi. Preferiti e promemoria in comune tramite il server (`device_sync.dart`). Vedi `server/README.md`.
-- ⚠️ TV LG (webOS): `tv/webos/`, app che fa da sé (M3U, Xtream Codes, guida, lista scritta dal telefono) con un servizio Node
+- ⚠️ TV LG (webOS): `tv/webos/`, app che fa da sé (M3U, Xtream Codes, guida) con un servizio Node
   interno, oppure apre la pagina `/tv` del server; l'interfaccia è la stessa, `tv/ui/`. Provata in Chrome con flussi finti e il
-  servizio con Node 12, 16 e 20; mai su una TV. Vedi `docs/guide/tv-lg.md`.
+  servizio con Node 12, 16 e 20; la 0.3.0 si avvia su una TV vera, la 0.4.0 è da provare. Vedi `docs/guide/tv-lg.md`.
+- ⚠️ Gestione da un altro dispositivo: pagina `tv/remote/` servita sulla porta 8755 dalla TV LG (`service/remote.js`,
+  `view.js`, `lcn.js`) e dall'app Android (`remote_lists.dart`, `remote_view.dart`, `lcn.dart`). Stesso protocollo, da
+  tenere uguale: prossimi passi l'app che gestisce le TV e il server. Numeri LCN in `data/lcn/`, un file per paese.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
 | Tema | Decisione | Perché |
@@ -149,7 +152,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
 2. Correggere ciò che emerge dalle prove dell'utente su Windows e con canali veri ("Prove che può fare solo l'utente" in
    `TODO.md`). Niente release: repository privato, l'app si compila sul PC con `install/app.ps1`.
-3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, ordinamento LCN, profili, VPN su Android.
+3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, profili, VPN su Android.
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |

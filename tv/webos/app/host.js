@@ -10,7 +10,43 @@
   let rev = 0, following = false, pairing = false;
 
   const load = (key) => { try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
-  const keep = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+  const keep = (key, value) => { localStorage.setItem(key, JSON.stringify(value)); backup(); };
+
+  // localStorage arriva sul disco con qualche secondo di ritardo: se intanto
+  // la TV si spegne, la modifica si perde. Una copia va subito in IndexedDB e
+  // all'avvio vale la più recente.
+  const AT = 'palinsestra-saved';
+  const database = new Promise((done) => {
+    try {
+      const open = indexedDB.open('palinsestra', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('copy');
+      open.onsuccess = () => done(open.result);
+      open.onerror = () => done(null);
+    } catch (e) { done(null); }
+  });
+  function backup() {
+    const at = Date.now(), copy = { at, [LISTS]: localStorage.getItem(LISTS), [DEVICES]: localStorage.getItem(DEVICES) };
+    localStorage.setItem(AT, String(at));
+    return database.then((db) => new Promise((done) => {
+      if (!db) { done(); return; }
+      const t = db.transaction('copy', 'readwrite');
+      t.objectStore('copy').put(copy, 'last');
+      t.oncomplete = t.onerror = t.onabort = () => done();
+    })).catch(() => {});
+  }
+  const ready = database.then((db) => new Promise((done) => {
+    if (!db) { done(); return; }
+    const get = db.transaction('copy').objectStore('copy').get('last');
+    get.onerror = () => done();
+    get.onsuccess = () => {
+      const copy = get.result;
+      if (copy && copy.at > Number(localStorage.getItem(AT) || 0)) {
+        for (const key of [LISTS, DEVICES]) if (copy[key]) localStorage.setItem(key, copy[key]);
+        localStorage.setItem(AT, String(copy.at));
+      } else if (!copy && localStorage.getItem(LISTS)) backup();
+      done();
+    };
+  })).catch(() => {});
   const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
   function lists() {
@@ -25,7 +61,7 @@
 
   /** Tiene aperta la richiesta: finché c'è, webOS non chiude il servizio. */
   function launch() {
-    if (!launching) launching = open().then(() => push(false)).then(() => { launching = null; }, (e) => { launching = null; address = null; throw e; });
+    if (!launching) launching = ready.then(open).then(() => push(false)).then(() => { launching = null; }, (e) => { launching = null; address = null; throw e; });
     return launching;
   }
 
@@ -83,6 +119,7 @@
         const before = JSON.stringify(lists());
         keep(LISTS, r.lists);
         keep(DEVICES, r.devices);
+        await backup();
         rev = r.rev;
         if (api.onchange) api.onchange({ lists: JSON.stringify(r.lists) !== before, devices: r.devices });
       } catch (e) { await new Promise((done) => setTimeout(done, 3000)); }
@@ -93,7 +130,9 @@
   const api = window.palinsestraHost = {
     get base() { return address ? address.base : ''; },
     get token() { return address ? address.token : null; },
-    start: () => { follow(); return trying(() => push(true)); },
+    /** Pronta la memoria: prima le liste potrebbero non essere le ultime. */
+    ready,
+    start: () => ready.then(() => { follow(); return trying(() => push(true)); }),
     ask,
     lists,
     devices: loadDevices,
@@ -103,7 +142,8 @@
     stopPairing: () => { pairing = false; return ask('DELETE', 'pair'); },
     /** Indirizzi da aprire sul telefono, se c'è un dispositivo collegato. */
     urls: async () => (await ask('GET', 'remote?rev=-1')).urls,
-    save: (all) => { keep(LISTS, all); if (address) push(false).catch(() => {}); },
+    /** Falso se la TV non ha spazio o non permette di salvare. */
+    save: (all) => { try { keep(LISTS, all); } catch (e) { return false; } if (address) push(false).catch(() => {}); return true; },
     unpairAll: () => { keep(DEVICES, []); return ask('POST', 'lists', { rev, lists: lists(), devices: [] }); },
     settings: () => { location.href = 'index.html#lists'; },
     onchange: null,

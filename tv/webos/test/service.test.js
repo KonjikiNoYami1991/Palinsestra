@@ -8,7 +8,7 @@ const zlib = require('zlib');
 const { M3uReader } = require('../service/m3u');
 const { GuideReader, nowNext, time } = require('../service/guide');
 const xtream = require('../service/xtream');
-const { LocalServer, cleanList } = require('../service/server');
+const { LocalServer, bestGuides, cleanList } = require('../service/server');
 const { Lcn } = require('../service/lcn');
 const { groupsOf, placed, shortest } = require('../service/view');
 
@@ -190,6 +190,14 @@ test('ordine: si salva solo ciò che serve e le voci nuove vanno in fondo', () =
   }
   assert.deepStrictEqual(shortest(keys, placed(keys, [], 'd', 0)), ['d']);
   assert.deepStrictEqual(shortest(keys, placed(keys, ['d'], 'd', 3)), []);
+});
+
+test('di tante guide si tengono quelle dei paesi che si vedono', () => {
+  const urls = 'AL1 AR1 DE1 ES1 FR1 HU1 IT1 PT1 US1'.split(' ').map((c) => 'https://epg.example.com/files/epg_ripper_' + c + '.xml.gz');
+  const best = bestGuides(urls, [[{ tvgId: 'Rai1.it' }, { tvgId: 'Rai2.it@HD' }, { tvgId: 'TF1.fr' }, { tvgId: '' }]]);
+  assert.strictEqual(best.length, 6);
+  assert.deepStrictEqual(best.slice(0, 2), [urls[6], urls[4]]);
+  assert.deepStrictEqual(bestGuides(urls.slice(0, 3), []), urls.slice(0, 3));
 });
 
 test('gruppi e ordine dal telefono, mantenuti quando la lista cambia', async () => {
