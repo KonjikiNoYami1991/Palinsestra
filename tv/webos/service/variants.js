@@ -8,6 +8,7 @@
 // Regionali, `+1` e canali numerati restano separati.
 'use strict';
 const { nameKey, identityKey } = require('./lcn');
+const { geoBlocked } = require('./marks');
 
 /** Unisce le voci di ogni gruppo: `[[prima, altra, …], …]`, in ordine. */
 function sets(entries) {
@@ -30,10 +31,14 @@ function sets(entries) {
   return [...out.values()];
 }
 
+/** Prima ciò che si vede da ovunque, poi ciò che è bloccato per Paese. */
+const freeFirst = (all, nameOf) => all.filter((x) => !geoBlocked(nameOf(x))).concat(all.filter((x) => geoBlocked(nameOf(x))));
+
 /** Voci di una lista senza doppioni: le altre stanno in `variants` della prima. */
 function merged(entries) {
   for (const e of entries) { e.plain = nameKey(e.name); e.same = e.tvgId ? identityKey(e.name) : ''; }
-  return sets(entries).map((all) => {
+  return sets(entries).map((found) => {
+    const all = freeFirst(found, (e) => e.name);
     if (all.length > 1) {
       all[0].variants = all;
       const known = !all[0].tvgId && all.find((e) => e.tvgId);
@@ -46,4 +51,4 @@ function merged(entries) {
 /** Chi è il canale, con certezza, anche in un altro gruppo; vuoto se non si sa. */
 const certain = (e) => (e.tvgId ? e.tvgId.toLowerCase() + '\n' + identityKey(e.name) : '');
 
-module.exports = { sets, merged, certain };
+module.exports = { sets, freeFirst, merged, certain };

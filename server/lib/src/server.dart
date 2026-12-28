@@ -335,6 +335,15 @@ final class PalinsestraServer {
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
         return _json(req.response, await _tvNow(req, viewer));
+      case ['tv', 'guide-state']:
+        _viewer(req);
+        _allow(req, const {'GET'});
+        final guides = await backend.guides();
+        return _json(req.response, {
+          'sources': guides.length,
+          'loading':
+              guides.isNotEmpty && guides.every((g) => g.importedAt == null),
+        });
       case ['tv', 'guide']:
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
@@ -1454,6 +1463,7 @@ final class PalinsestraServer {
     final all = _library.channels;
     const numbers = ChannelNumbers();
     final channels = <Object?>[];
+    final seen = <ChannelKey>{};
     var skipped = 0;
     for (final c in all) {
       if (!viewer.sees(c)) continue;
@@ -1461,6 +1471,13 @@ final class PalinsestraServer {
         skipped++;
         continue;
       }
+      final primary = c.node.primary;
+      final versions = c.node.variants.length < 2
+          ? const <ServedChannel>[]
+          : [
+              for (final v in c.versions)
+                if (v.relayable(hub.resolver).firstOrNull == v.chosen) v,
+            ];
       channels.add({
         'id': c.id,
         'name': c.node.name,
@@ -1468,6 +1485,19 @@ final class PalinsestraServer {
         'group': c.group,
         'logo': c.node.primary.entry.tvgLogo,
         'kind': tvKind(c, hub.resolver),
+        // Già mostrato in un altro gruppo.
+        if (!seen.add(c.node.key)) 'again': true,
+        // La prima è il canale stesso: il server la cambia da solo se cade.
+        if (versions.length > 1)
+          'variants': [
+            for (final v in versions)
+              {
+                'id': v.chosen == primary ? c.id : v.id,
+                'name': v.chosen!.title,
+                'kind': tvKind(v, hub.resolver),
+                'safe': v.chosen!.failoverClass == primary.failoverClass,
+              },
+          ],
         if (c.replay case (_, final info))
           'replayDays': info.days ?? CatchupInfo.defaultDays,
       });

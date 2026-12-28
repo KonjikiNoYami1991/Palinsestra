@@ -11,7 +11,9 @@ const { M3uReader } = require('./m3u');
 const xtream = require('./xtream');
 const { GuideReader, between, nowNext } = require('./guide');
 const { Lcn, isLcn, nameKey } = require('./lcn');
-const { sets, merged, certain } = require('./variants');
+const { geoBlocked, clean } = require('./marks');
+const { sets, freeFirst, merged, certain } = require('./variants');
+const { records, patched, channelId } = require('./sync');
 const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numberOf } = require('./view');
 const { Vpn, cleanVpn } = require('./vpn');
 const { code, countriesOf, countryName } = require('./country');
@@ -118,6 +120,7 @@ class LocalServer {
     this.wanted = null;      // liste del caricamento in corso
     this.shown = null;       // ciò di cui `answer` è l'elenco
     this.guides = null;      // guide già lette, e per quali canali
+    this.guideSources = 0;   // guide indicate dalle liste
     this.lcn = new Lcn();
     // Cresce a ogni modifica fatta da fuori: la pagina della TV, che ha la
     // memoria, la segue con `GET /remote` e così conferma di aver salvato.
@@ -202,7 +205,8 @@ class LocalServer {
       // Stabile tra un aggiornamento e l'altro: ci si basano l'ordine scelto
       // e il ricordo dell'ultimo canale.
       e.list = list.id;
-      e.id = crypto.createHash('sha1').update(key + '\n' + n).digest('hex').slice(0, 16);
+      e.id = channelId(list.id, e.group, e.name, n);
+      if (n) e.copy = n;
     }
     this.data.set(list.id, { key: linkOf(list), at: Date.now(), entries: merged(data.entries), guides: data.guides, skipped: data.skipped, error: null });
   }
@@ -233,13 +237,13 @@ class LocalServer {
     found = active.length > 1 ? sets(found) : found.map((f) => [f]);
     const known = new Set();
     const channels = found.map((all) => {
-      const e = all[0].entry, versions = [].concat(...all.map((f) => f.entry.variants || [f.entry])), who = certain(e);
+      const versions = freeFirst([].concat(...all.map((f) => f.entry.variants || [f.entry])), (v) => v.name), e = versions[0], who = certain(e);
       byId.set(e.id, e);
-      const c = Object.assign({ id: e.id, name: e.name, group: e.group ? [e.group] : [], logo: e.logo, kind: e.kind }, (all.find((f) => f.number.lcn) || all[0]).number);
+      const c = Object.assign({ id: e.id, name: clean(e.name), group: e.group ? [e.group] : [], logo: e.logo, kind: e.kind, geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
       if (versions.length > 1) {
         // Se una cade si passa da soli a un'altra solo se è di certo lo stesso
         // canale; le altre si scelgono.
-        c.variants = versions.map((v) => { byId.set(v.id, v); heads.set(v.id, e.id); return { id: v.id, name: v.name, kind: v.kind, safe: v === e || (!!who && certain(v) === who) }; });
+        c.variants = versions.map((v) => { byId.set(v.id, v); heads.set(v.id, e.id); return { id: v.id, name: clean(v.name), kind: v.kind, geo: geoBlocked(v.name) || undefined, safe: v === e || (!!who && certain(v) === who) }; });
       }
       // Già visto in un altro gruppo: in «Tutti i canali» non si ripete.
       if (who) { if (known.has(who)) c.again = true; else known.add(who); }
@@ -262,6 +266,7 @@ class LocalServer {
       // Anche dei gruppi nascosti: mostrarli non deve far riscaricare tutto.
       for (const e of data.entries) if (e.tvgId) wanted.add(e.tvgId.toLowerCase());
     }
+    this.guideSources = urls.length;
     const guides = JSON.stringify([urls, from]);
     if (!wanted.size || guides === this.guides) return;
     const all = new Map();
@@ -324,6 +329,29 @@ class LocalServer {
     await this.replace(data, list);
   }
 
+  // ------------------------------------------- sincronia con un'altra app
+
+  /** Le liste complete, password comprese: solo per le app collegate. */
+  async pull(data) {
+    const lists = records(this.lists, (id) => { const d = this.data.get(id); return d && d.entries; });
+    const stamp = crypto.createHash('sha1').update(JSON.stringify(lists)).digest('hex');
+    return data.known === stamp ? { same: true } : { stamp, lists };
+  }
+
+  /** Crea la lista `data.list`, o ne cambia i campi indicati. */
+  async put(data) {
+    const given = data.list || {}, i = this.lists.findIndex((l) => l.id === given.id), all = this.lists.slice();
+    const list = Object.assign(cleanList(patched(all[i], given)), { changed: Date.now() });
+    if (i < 0) all.push(list); else all[i] = list;
+    await this.save(all);
+    this.refresh();
+  }
+
+  async order(data) {
+    const ids = Array.isArray(data.ids) ? data.ids : [], at = (l) => { const i = ids.indexOf(l.id); return i < 0 ? ids.length : i; };
+    await this.save(this.lists.slice().sort((a, b) => at(a) - at(b)));
+  }
+
   /** Mette `list` al posto di quella con lo stesso identificativo. */
   async replace(data, list) {
     const i = this.find(data), all = this.lists.slice();
@@ -375,7 +403,7 @@ class LocalServer {
     const group = this.group(entries, view, data);
     const table = this.lcn.table(view.sort), all = channelsOf(group, view, table);
     const found = matching(all, data.q, (e) => e.name);
-    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: e.name, number: numberOf(e, table).number, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
+    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, number: numberOf(e, table).number, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
   }
 
   group(entries, view, data) {
@@ -483,7 +511,7 @@ class LocalServer {
           const { entries, view } = await this.read(data), e = this.group(entries, view, data).entries.find((x) => x.id === data.key);
           if (!e) throw new UserError('Questo canale non c\'è più');
           target = 'c:' + e.id;
-          label = e.name;
+          label = clean(e.name);
         }
         await this.saveVpn(v.ruled(target, label, data.inherit ? undefined : data.vpn || null));
         return;
@@ -495,7 +523,7 @@ class LocalServer {
   /** Come `/tv/vpn` del server: la scelta per un canale, dal telecomando. */
   async channelVpn(e, of, change) {
     const route = this.wayOf(e), list = this.lists.find((l) => l.id === e.list);
-    const levels = { channel: [0, e.name], group: [route.length - 2, e.group || NO_GROUP], playlist: [route.length - 1, list ? list.name : ''] };
+    const levels = { channel: [0, clean(e.name)], group: [route.length - 2, e.group || NO_GROUP], playlist: [route.length - 1, list ? list.name : ''] };
     if (!Object.prototype.hasOwnProperty.call(levels, of)) throw new UserError('Dati non validi');
     const [at, label] = levels[of], v = this.vpn, target = route[at];
     if (change) await this.saveVpn(v.ruled(target, label, change.inherit ? undefined : change.vpn || null));
@@ -526,8 +554,10 @@ class LocalServer {
     const v = this.vpn, look = async (via) => probe(e, via);
     let status = 0;
     try { await look(null); return null; } catch (error) { status = error.status || 0; }
-    if (status !== 451 && status !== 403) return null;
-    const what = status === 451 ? 'La sorgente dice che da questo Paese non si vede' : 'La sorgente rifiuta il collegamento: può essere un blocco per Paese o un link scaduto';
+    // Chi è già segnato così nella lista può anche tacere, invece di rifiutare.
+    const marked = geoBlocked(e.name);
+    if (status !== 451 && status !== 403 && !marked) return null;
+    const what = marked ? 'La lista lo segna come bloccato per Paese' : status === 451 ? 'La sorgente dice che da questo Paese non si vede' : 'La sorgente rifiuta il collegamento: può essere un blocco per Paese o un link scaduto';
     const countries = countriesOf(e), right = v.data.profiles.filter((p) => countries.includes(p.country)).slice(0, MOST);
     if (!countries.length) return what + '.';
     if (!right.length) return what + '. Il canale sembra di: ' + countries.map(countryName).join(', ') + '. Non hai una VPN di lì.';
@@ -536,7 +566,7 @@ class LocalServer {
       try {
         const works = await v.through(p.id, (via) => look(via).then(() => true, () => false));
         if (!works || v.decided(route)) continue;
-        await this.saveVpn(v.ruled(route[0], (this.byId.get(route[0].slice(2)) || e).name, p.id, route));
+        await this.saveVpn(v.ruled(route[0], clean((this.byId.get(route[0].slice(2)) || e).name), p.id, route));
         return 'Era bloccato per Paese: adesso passa dalla VPN «' + p.name + '», e me lo ricordo.';
       } catch (error) { trouble = error.message; }
     }
@@ -638,6 +668,9 @@ class LocalServer {
         reply(res, 200, out);
         return;
       }
+      case 'GET /tv/guide-state':
+        reply(res, 200, { sources: this.guideSources, loading: !!this.loading });
+        return;
       case 'GET /tv/guide': {
         const out = {}, from = Date.parse(u.searchParams.get('from')), to = Date.parse(u.searchParams.get('to'));
         for (const one of (u.searchParams.get('ids') || '').split(',').slice(0, 50)) {

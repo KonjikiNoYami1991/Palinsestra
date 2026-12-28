@@ -663,13 +663,28 @@ extra = {
   channel: openGuide,
   key(name) {
     const c = view === 'watch' ? playing : view === 'browse' ? shown[selected] : view === 'guide' ? guide.channel() : null;
-    if (!features && extra.vpn && name === 'yellow' && c) { chooseVpn(c); return true; }
-    if (!features) return false;
+    if (!features) {
+      if (name !== 'yellow' || !extra.vpn || !c) return false;
+      chooseVpn(c);
+      return true;
+    }
     if (name === 'blue') { openSearch(); return true; }
     if (!c || c.item) return false;
     if (name === 'red') recordNow(c); else if (name === 'yellow') toggleFavorite(c).then(render); else return false;
     return true;
   },
+  /// Pulsanti e etichette per la barra sul video.
+  actions: (c) => (!features ? extra.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : [] : [
+    ...(features.recordings ? [['● Registra', () => recordNow(c)]] : []),
+    [isFavorite(c) ? '★ Togli dai preferiti' : '☆ Preferito', () => toggleFavorite(c).then(showBar)],
+    ['Programmi del canale', () => openGuide(c)],
+    ...(features.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : []),
+  ]),
+  tags: (c) => [
+    ...(recordings.some((r) => r.channelId === c.id && r.state === 'recording') ? [['● REC', 'live']] : []),
+    ...(isFavorite(c) ? [['★', '']] : []),
+    ...(c.replayDays ? [['Replay', '']] : []),
+  ],
   modal: () => !!choice,
   choiceKey,
   panelKey,

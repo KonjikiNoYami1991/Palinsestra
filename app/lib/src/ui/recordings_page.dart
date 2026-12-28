@@ -14,6 +14,7 @@ import '../playback.dart';
 import 'guide_page.dart' show formatDay, formatSpan, formatTime;
 import 'recording_health_view.dart';
 import 'rule_dialog.dart';
+import 'server_recordings.dart';
 
 Future<void> showRecordings(
   BuildContext context, {
@@ -335,6 +336,11 @@ class _RecordingsPageState extends State<RecordingsPage> {
             );
             return ListView(
               children: [
+                ServerRecordings(
+                  library: _recorder.library,
+                  playback: widget.playback,
+                  allowed: _recorder.allowed,
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Text(

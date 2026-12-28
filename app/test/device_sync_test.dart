@@ -91,6 +91,10 @@ void main() {
     );
 
     expect(syncA.available, isTrue);
+    // Accesa da sé, finché non la si spegne.
+    expect(syncA.enabled, isTrue);
+    syncA.enabled = false;
+    syncB.enabled = false;
     await toggle(libA, 'Canale 1');
     await toggle(libA, 'soloa');
     await toggle(libA, 'Canale 2');

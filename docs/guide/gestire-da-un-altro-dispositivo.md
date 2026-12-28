@@ -25,6 +25,16 @@ gestisci liste, gruppi e ordine come nella pagina, anche di più TV. Se il route
 Non compare? Le TV con una versione precedente alla 0.4.0 non rispondono alla ricerca, e così quelle su un'altra rete. Puoi
 anche scrivere l'indirizzo a mano. Su Mac, alla prima ricerca, consenti l'accesso alla rete locale.
 
+### Tenere uguali le playlist
+
+Sotto ogni dispositivo collegato c'è **Tieni uguali le playlist**. Accendilo e le playlist di qui e della TV si uniscono, senza
+doppioni; poi ogni modifica a playlist, gruppi, ordine e numeri arriva dall'altra parte in pochi secondi, in tutt'e due i sensi.
+
+- Funziona mentre l'app e la TV sono aperte. Se la TV è spenta, le modifiche arrivano alla prossima occasione.
+- La stessa cosa cambiata da tutt'e due le parti? Vale quella fatta nell'app.
+- Una playlist tolta non sparisce da sola dall'altra parte: l'app chiede **Togli anche lì**, **Rimettila** o **Lascia così**.
+- Restano fuori i file, le playlist derivate, i server Palinsestra e i preferiti.
+
 ## Che cosa si può fare
 
 - **Aggiungere** una lista M3U o Xtream Codes. Se incolli un link Xtream (`…/get.php?username=…`) i campi si riempiono da
@@ -58,7 +68,8 @@ numerazione nazionale ufficiale. Fonti e date: [`data/lcn/`](../../data/lcn/READ
 ## Sicurezza
 
 - Risponde solo a dispositivi della rete di casa, e solo con il codice. Dopo cinque errori il codice non vale più.
-- Password e indirizzi completi salvati **non si possono rileggere** dalla pagina, solo sostituire.
+- Password e indirizzi completi salvati **non si possono rileggere** dalla pagina, solo sostituire. Li riceve solo
+  un'app Palinsestra collegata col codice, perché le servono per tenere uguali le playlist.
 - Il collegamento **non è cifrato**: usalo in una rete di cui ti fidi, non in quella di un albergo.
 - Per togliere l'accesso a tutti: **Scollega tutti**, sulla TV o nelle Impostazioni. Dal telefono: **Scollega questo dispositivo**.
 

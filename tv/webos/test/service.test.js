@@ -12,6 +12,8 @@ const { GuideReader, nowNext, time } = require('../service/guide');
 const xtream = require('../service/xtream');
 const { LocalServer, bestGuides, cleanList } = require('../service/server');
 const { Lcn, nameKey, identityKey } = require('../service/lcn');
+const { channelId, records, patched } = require('../service/sync');
+const { clean, geoBlocked } = require('../service/marks');
 const { merged } = require('../service/variants');
 const { channelsOf, groupsOf, placed, shortest } = require('../service/view');
 
@@ -132,6 +134,7 @@ test('dalla lista al flusso', async () => {
     for (let i = 0; i < 100; i++) { now = (await get('tv/now?ids=' + uno + ',' + due)).json; if (now[uno].now) break; await wait(20); }
     assert.strictEqual(now[uno].now.title, 'In onda');
     assert.strictEqual(now[due].now, null);
+    assert.strictEqual((await get('tv/guide-state')).json.sources, 2); // la lista e Xtream
     const range = (a, b) => '&from=' + new Date(Date.now() + a * 3600000).toISOString() + '&to=' + new Date(Date.now() + b * 3600000).toISOString();
     const grid = (await get('tv/guide?ids=' + uno + ',' + due + range(0, 2))).json;
     assert.deepStrictEqual([grid[uno].map((p) => p.title), grid[due]], [['In onda'], []]);
@@ -188,6 +191,8 @@ test('LCN: si scaricano solo i paesi più recenti, e i dati sbagliati si ignoran
 
 test('nomi uguali e diversi: gli stessi casi di library_core', () => {
   const cases = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../packages/library_core/test/names.json'), 'utf8'));
+  for (const [name, plain, geo] of cases.marks) assert.deepStrictEqual([clean(name), geoBlocked(name)], [plain, geo], name);
+  delete cases.marks;
   for (const kind of Object.keys(cases)) for (const [a, b] of cases[kind]) {
     assert.strictEqual(nameKey(a) === nameKey(b), kind === 'same', a + ' / ' + b);
     assert.strictEqual(identityKey(a) === identityKey(b), kind !== 'different', a + ' / ' + b);
@@ -202,6 +207,14 @@ test('canali doppi: una volta sola, con le varianti', () => {
   // Un ordine salvato su quella che ora è una variante vale per il canale.
   const all = make([['Uno'], ['Due'], ['Due HD']]);
   assert.deepStrictEqual(channelsOf({ name: 'G', entries: all }, { channels: { $G: ['2'] } }, null).map((e) => e.name), ['Due', 'Uno']);
+});
+
+test('sincronia: i canali ordinati si riconoscono dal nome', () => {
+  const put = patched({ id: 'aaaaaaaaaaaaaaaa', type: 'm3u', url: 'http://x/l' }, { sort: 'lcn:it', channels: { G: ['Due\n0', 'Uno\n1'] } });
+  const entries = [['Uno', 0], ['Uno', 1], ['Due', 0]].map(([name, copy]) => ({ id: channelId(put.id, 'G', name, copy), name, copy }));
+  assert.deepStrictEqual(put.view.channels.$G, [entries[2].id, entries[1].id]);
+  assert.deepStrictEqual(records([put], () => entries)[0].channels, { G: ['Due\n0', 'Uno\n1'] });
+  assert.strictEqual(records([put], () => null)[0].channels, undefined);
 });
 
 test('ordine: si salva solo ciò che serve e le voci nuove vanno in fondo', () => {
@@ -339,6 +352,26 @@ test('gestione dal telefono', async () => {
     await phone('api/remove', { id: x });
     assert.deepStrictEqual(saved.lists.map((l) => l.id), [mia]);
 
+    // Un browser non può sincronizzare: leggerebbe le password.
+    assert.strictEqual((await phone('api/pull', {})).status, 400);
+    const door2 = (await tv('POST', 'pair')).json;
+    const app = (await phone('login', { code: door2.code, name: 'App', app: true })).json.token;
+    const sync = (p, data) => ask(home + p, { method: 'POST', headers: { Authorization: 'Bearer ' + app }, body: JSON.stringify(data) });
+    assert.strictEqual(saved.devices[1].app, true);
+    await tv('POST', 'lists', { rev: saved.rev, lists: saved.lists, devices: saved.devices, load: true });
+    for (let i = 0; i < 100 && (await phone('api/state')).json.loading; i++) await wait(20);
+    r = (await sync('api/pull', {})).json;
+    assert.strictEqual(r.lists[0].link.url, saved.lists[0].url);
+    assert.deepStrictEqual((await sync('api/pull', { known: r.stamp })).json, { same: true });
+    await sync('api/put', { op: 'p1', list: { id: mia, name: 'Dall\'app' } });
+    assert.strictEqual(saved.lists[0].name, 'Dall\'app');
+    assert.strictEqual(saved.lists[0].url, r.lists[0].link.url);
+    await sync('api/put', { op: 'p2', list: { id: 'abababababababab', name: 'Altra', enabled: false, link: { type: 'm3u', url: 'http://x.it/l' }, hidden: ['Film'] } });
+    await sync('api/order', { op: 'p3', ids: ['abababababababab', mia] });
+    assert.deepStrictEqual(saved.lists.map((l) => l.name), ['Altra', 'Dall\'app']);
+    assert.deepStrictEqual((await sync('api/pull', {})).json.lists[0].hidden, ['Film']);
+    await phone('api/remove', { id: 'abababababababab' });
+
     // Una pagina della TV rimasta indietro non cancella le modifiche.
     await tv('POST', 'lists', { rev: 0, lists: [], devices: [] });
     assert.strictEqual((await phone('api/state')).json.lists.length, 1);
@@ -396,9 +429,9 @@ test('VPN: scelte, blocco, file dal telefono e canali bloccati per Paese', async
   const up = http.createServer((req, res) => {
     const vpn = req.headers['x-vpn'] === 'si';
     seen.push(req.url + (vpn ? ' vpn' : ''));
-    if (req.url === '/lista.m3u') res.end('#EXTM3U\n#EXTINF:-1 group-title="G",Uno\nhttp://' + req.headers.host + '/uno.m3u8\n#EXTINF:-1 group-title="G" tvg-id="rsi.ch",RSI\nhttp://' + req.headers.host + '/chiuso\n');
+    if (req.url === '/lista.m3u') res.end('#EXTM3U\n#EXTINF:-1 group-title="G",Uno\nhttp://' + req.headers.host + '/uno.m3u8\n#EXTINF:-1 group-title="G" tvg-id="rsi.ch",RSI\nhttp://' + req.headers.host + '/chiuso\n#EXTINF:-1 group-title="Svizzera",Muto Ⓖ\nhttp://' + req.headers.host + '/muto\n');
     else if (req.url === '/uno.m3u8') res.end('#EXTM3U\n#EXTINF:4,\npezzo.ts\n');
-    else if (req.url === '/chiuso' && !vpn) { res.statusCode = 451; res.end(); } else { res.setHeader('Content-Type', 'video/mp2t'); res.write(Buffer.alloc(188, 0x47)); res.end(); }
+    else if (req.url === '/muto' && !vpn) { res.statusCode = 404; res.end(); } else if (req.url === '/chiuso' && !vpn) { res.statusCode = 451; res.end(); } else { res.setHeader('Content-Type', 'video/mp2t'); res.write(Buffer.alloc(188, 0x47)); res.end(); }
   });
   await new Promise((done) => up.listen(0, '127.0.0.1', done));
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'vpn'));
@@ -415,7 +448,7 @@ test('VPN: scelte, blocco, file dal telefono e canali bloccati per Paese', async
     await tv('POST', 'lists', { rev: 0, load: true, lists: [{ id, url: 'http://127.0.0.1:' + up.address().port + '/lista.m3u' }] });
     while (!s.answer) await wait(20);
     assert.strictEqual((await tv('GET', 'tv/channels')).vpn, false);
-    const [uno, rsi] = (await tv('GET', 'tv/channels')).channels;
+    const [uno, rsi, muto] = (await tv('GET', 'tv/channels')).channels;
     const refused = (data, part) => assert.rejects(s.changeVpn(data), (e) => e.message.includes(part));
     await refused({ do: 'add', config: 'boh' }, 'PrivateKey');
     await refused({ do: 'add', config: 'BUONA CHIUSA' }, 'nome utente');
@@ -454,6 +487,9 @@ test('VPN: scelte, blocco, file dal telefono e canali bloccati per Paese', async
     assert.deepStrictEqual([at.kind, at.vpn], ['ts', vpn]);
     assert.ok(at.note.includes('Casa'));
     assert.ok(s.vpn.data.rules[0].auto);
+    // Uno segnato nella lista si prova anche se risponde altro.
+    assert.strictEqual((await tv('GET', 'tv/source?id=' + muto.id)).vpn, vpn);
+    await s.changeVpn({ do: 'drop', target: 'c:' + muto.id });
     // Una scelta a mano per tutto il gruppo annulla quella trovata da sola.
     await s.changeVpn({ do: 'rule', of: 'group', id, key: 'G', vpn: null });
     assert.strictEqual(s.vpn.data.rules.length, 1);

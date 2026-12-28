@@ -43,7 +43,7 @@ class DeviceSync extends ChangeNotifier {
   /// Attesa dopo una modifica, per mandarne più d'una insieme.
   final Duration settle;
 
-  bool _enabled = false;
+  bool _enabled = true;
   SyncState _base = const SyncState();
 
   /// A chi appartiene [_base]: server e token (solo l'impronta del token).
@@ -55,7 +55,7 @@ class DeviceSync extends ChangeNotifier {
   bool _closed = false;
   String? _status;
 
-  /// Attiva solo se l'utente l'ha chiesto.
+  /// Accesa finché non la si spegne: unisce senza togliere nulla.
   bool get enabled => _enabled;
   set enabled(bool v) {
     if (v == _enabled) return;
@@ -322,11 +322,12 @@ class DeviceSync extends ChangeNotifier {
   /// che al backup mancava.
   static void forgetBase(File file) {
     if (!file.existsSync()) return;
-    var enabled = false;
+    var enabled = true;
     try {
-      enabled = (jsonDecode(file.readAsStringSync()) as Map)['enabled'] == true;
+      enabled =
+          (jsonDecode(file.readAsStringSync()) as Map)['enabled'] != false;
     } on Object {
-      // File rovinato: resta spenta.
+      // File rovinato: resta accesa.
     }
     file.writeAsStringSync(jsonEncode({'enabled': enabled}));
   }
@@ -336,7 +337,7 @@ class DeviceSync extends ChangeNotifier {
       if (file case final f? when f.existsSync()) {
         final data = jsonDecode(f.readAsStringSync());
         if (data is! Map<String, Object?>) return;
-        _enabled = data['enabled'] == true;
+        _enabled = data['enabled'] != false;
         _owner = data['owner'] as String?;
         _base = SyncState.fromJson(data['base']);
       }

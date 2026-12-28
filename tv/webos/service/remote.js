@@ -48,7 +48,7 @@ function deviceName(agent) {
 /** Tiene solo ciò che serve di un elenco di dispositivi salvato dalla TV. */
 function cleanDevices(raw) {
   return (Array.isArray(raw) ? raw : []).filter((d) => d && typeof d.hash === 'string' && /^[0-9a-f]{64}$/.test(d.hash))
-    .slice(-MAX_DEVICES).map((d) => ({ hash: d.hash, name: String(d.name || 'Browser').slice(0, 40) }));
+    .slice(-MAX_DEVICES).map((d) => ({ hash: d.hash, name: String(d.name || 'Browser').slice(0, 40), app: d.app === true || undefined }));
 }
 
 class Remote {
@@ -157,14 +157,14 @@ class Remote {
   }
 
   async login(req, res) {
-    const { code, name } = await body(req);
+    const { code, name, app } = await body(req);
     if (!this.code) throw new UserError('La TV non sta mostrando nessun codice: apri «Gestisci dal telefono o dal computer»');
     // Sei cifre bastano solo se non si può provare a oltranza.
     if (this.wrong >= MAX_WRONG) throw new UserError('Troppi codici sbagliati: sulla TV esci da quella schermata e rientra');
     if (!sameText(code, this.code)) { this.wrong++; throw new UserError('Codice sbagliato: è quello mostrato dalla TV'); }
     this.code = null; // vale una volta sola
     const token = crypto.randomBytes(32).toString('hex');
-    await this.setDevices(this.devices.concat({ hash: hash(token), name: (typeof name === 'string' && name.trim().slice(0, 40)) || deviceName(req.headers['user-agent']) }).slice(-MAX_DEVICES));
+    await this.setDevices(this.devices.concat({ hash: hash(token), name: (typeof name === 'string' && name.trim().slice(0, 40)) || deviceName(req.headers['user-agent']), app: app === true || undefined }).slice(-MAX_DEVICES));
     reply(res, 200, { token });
   }
 
@@ -181,9 +181,13 @@ class Remote {
   async route(req, res, device) {
     const action = req.url.startsWith('/api/') ? req.url.slice(5) : '';
     if (req.method === 'GET' && action === 'state') { reply(res, 200, this.library.state()); return; }
-    const look = action === 'groups' || action === 'channels';
-    if (req.method !== 'POST' || !(look || ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'leave'].includes(action))) { reply(res, 404, { message: 'Non trovato' }); return; }
-    const data = await body(req);
+    const look = action === 'groups' || action === 'channels' || action === 'pull';
+    if (req.method !== 'POST' || !(look || ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'leave', 'put', 'order'].includes(action))) { reply(res, 404, { message: 'Non trovato' }); return; }
+    const data = await body(req, 4000000);
+    // Con la sincronia passano anche indirizzi e password: mai a un browser.
+    if (action === 'pull' || action === 'put' || action === 'order') {
+      if (!device.app) throw new UserError('Solo un\'app Palinsestra collegata può sincronizzare');
+    }
     if (look) { reply(res, 200, await this.library[action](data)); return; }
     if (action === 'leave') {
       this.leaving++;

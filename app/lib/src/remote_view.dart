@@ -40,8 +40,11 @@ List<T> placed<T>(List<T> keys, List<T> first, T key, int to) {
     ..insert(end, key);
   final there = {...keys};
   final kept = first.where(there.contains).length;
-  final all = now.sublist(0, max(kept, max(from, end) + 1));
-  // Ciò che in fondo è già nell'ordine della playlist non serve.
+  return shortest(keys, now.sublist(0, max(kept, max(from, end) + 1)));
+}
+
+/// Toglie dalla fine di [all] ciò che è già nell'ordine di [keys].
+List<T> shortest<T>(List<T> keys, List<T> all) {
   var n = all.length;
   while (n > 0) {
     final head = {...all.take(n - 1)};
@@ -264,12 +267,19 @@ class RemoteView {
           name: c.name,
           number: library.numberOf(c),
           variants: c.variants.length,
+          geo: c.geoBlocked,
         ),
     ];
     // Un gruppo nascosto non è in libreria: si vedono almeno i nomi.
     if (all.isEmpty) {
       for (final (n, i) in g.items.indexed) {
-        all.add((key: '$_sep$n', name: i.title, number: null, variants: 1));
+        all.add((
+          key: '$_sep$n',
+          name: NameMarks.clean(i.title),
+          number: null,
+          variants: 1,
+          geo: NameMarks.geoBlocked(i.title),
+        ));
       }
     }
     final found = _matching(all, data, (c) => c.name);
@@ -284,6 +294,7 @@ class RemoteView {
             'name': c.name,
             'number': c.number,
             if (c.variants > 1) 'variants': c.variants,
+            if (c.geo) 'geo': true,
             ...?ruleOf?.call('c:${c.key}'),
           },
       ],
@@ -291,6 +302,199 @@ class RemoteView {
   }
 
   static String _text(Object? v) => v is String ? v : '';
+
+  // --------------------------------------------------------------- sincronia
+
+  /// I nomi di gruppi e canali della playlist, com'è scritta: gli stessi che
+  /// vede un altro dispositivo.
+  static ({
+    Map<String, String> groups,
+    Map<VariantKey, ({String group, String name})> channels,
+  })
+  _names(ImportPreview preview) {
+    final groups = <String, String>{};
+    final channels = <VariantKey, ({String group, String name})>{};
+    final seen = <String, int>{};
+    for (final g in [preview.root, ...preview.root.allGroups]) {
+      for (final i in g.items) {
+        final raw = i.entry.group ?? '';
+        groups[raw] = g.pathKey;
+        final n = seen['$raw\n${i.title}'] ?? 0;
+        seen['$raw\n${i.title}'] = n + 1;
+        channels[i.key] = (group: raw, name: '${i.title}\n$n');
+      }
+    }
+    return (groups: groups, channels: channels);
+  }
+
+  /// Canali di [g] nell'ordine di partenza: della playlist, o LCN.
+  static List<ChannelNode> _natural(GroupNode g, LcnTable? table) {
+    int first(ChannelNode c) => c.variants.map((v) => v.order).reduce(min);
+    final all = [
+      for (final c in g.channels)
+        (table == null ? 0 : _numberOf(c, table) ?? 1000, first(c), c),
+    ]..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+    return [for (final (_, _, c) in all) c];
+  }
+
+  static VariantKey _head(ChannelNode c) =>
+      c.variants.reduce((a, b) => a.order <= b.order ? a : b).key;
+
+  /// Che cosa si vede della playlist e in che ordine, come campi di una
+  /// `ListRecord`. Ciò che non si può sapere manca.
+  Future<ListRecord> choices(String id) async {
+    final out = <String, Object?>{'sort': sortOf(id)};
+    final ImportPreview preview;
+    try {
+      preview = await _preview(id);
+    } on RemoteRefused {
+      return out;
+    }
+    final names = _names(preview);
+    final selection = ImportSelection(preview, await library.sourceFilter(id));
+    final shown = {
+      for (final g in [preview.root, ...preview.root.allGroups])
+        for (final i in g.items)
+          if (selection.includes(i, g)) i.entry.group ?? '',
+    };
+    out['hidden'] = [
+      for (final raw in names.groups.keys)
+        if (!shown.contains(raw)) raw,
+    ]..sort();
+    final base = _base(id);
+    if (base == null) return out;
+
+    final display = <String>[];
+    void walk(ImportGroup g) {
+      final byKey = {for (final c in g.groups) c.pathKey.split(_sep).last: c};
+      for (final k in ordered([...byKey.keys], _groupOrder(id, g.pathKey))) {
+        final c = byKey[k]!;
+        display.addAll(
+          names.groups.entries
+              .where((e) => e.value == c.pathKey)
+              .map((e) => e.key),
+        );
+        walk(c);
+      }
+    }
+
+    final custom = library.groupOrder.keys.any(
+      (k) =>
+          base.isRoot ||
+          k == base.pathKey ||
+          k.startsWith('${base.pathKey}$_sep'),
+    );
+    if (custom) walk(preview.root);
+    out['groups'] = shortest(
+      [
+        for (final raw in names.groups.keys)
+          if (raw.isNotEmpty) raw,
+      ],
+      [...display.where((raw) => raw.isNotEmpty)],
+    );
+
+    final table = lcn.table(lists[id]?.sort);
+    final channels = <String, Object?>{};
+    for (final g in _all(base)) {
+      final natural = _natural(g, table);
+      final moved = shortest(natural, g.channels);
+      if (moved.isEmpty) continue;
+      final raw = names.channels[_head(natural.first)]?.group;
+      if (raw != null) {
+        channels[raw] = [
+          for (final c in moved) ?names.channels[_head(c)]?.name,
+        ];
+      }
+    }
+    out['channels'] = channels;
+    return out;
+  }
+
+  /// Applica i campi di [r] che ci sono: il contrario di [choices].
+  Future<void> choose(String id, ListRecord r) async {
+    if (r['sort'] case final String s when s != sortOf(id)) await sort(id, s);
+    final preview = await _preview(id);
+    final names = _names(preview);
+    if (r['hidden'] case final List<Object?> hidden) {
+      final old = await library.sourceFilter(id);
+      final now = ImportSelection(preview, old);
+      // Le scelte sui singoli canali di un gruppo visibile restano.
+      final all = <String, Set<VariantKey>>{}, on = <String>{};
+      for (final g in [preview.root, ...preview.root.allGroups]) {
+        for (final i in g.items) {
+          final raw = i.entry.group ?? '';
+          (all[raw] ??= {}).add(i.key);
+          if (now.includes(i, g)) on.add(raw);
+        }
+      }
+      now
+        ..apply(
+          PickAction.exclude,
+          items: {
+            for (final raw in on)
+              if (hidden.contains(raw)) ...all[raw]!,
+          },
+        )
+        ..apply(
+          PickAction.include,
+          items: {
+            for (final raw in all.keys)
+              if (!on.contains(raw) && !hidden.contains(raw)) ...all[raw]!,
+          },
+        );
+      await library.applyImportChoice(id, now.filter(newGroups: old.newGroups));
+    }
+    final base = _base(id);
+    if (base == null) return;
+    if (r['groups'] case final List<Object?> groups) {
+      final slots = <String, List<String>>{};
+      for (final raw in groups) {
+        final path = names.groups[raw]?.split(_sep) ?? const <String>[];
+        for (var i = 0; i < path.length; i++) {
+          final slot = _join(base.pathKey, path.sublist(0, i).join(_sep));
+          final keys = slots[slot] ??= [];
+          if (!keys.contains(path[i])) keys.add(path[i]);
+        }
+      }
+      library.setGroupOrder({
+        for (final MapEntry(:key, :value) in library.groupOrder.entries)
+          if (!base.isRoot &&
+              key != base.pathKey &&
+              !key.startsWith('${base.pathKey}$_sep'))
+            key: value,
+        ...slots,
+      });
+    }
+    if (r['channels'] case final Map<Object?, Object?> channels) {
+      final table = lcn.table(lists[id]?.sort);
+      final orders = <String, List<ChannelKey>>{};
+      for (final g in _all(base)) {
+        final natural = _natural(g, table);
+        final byName = {
+          for (final c in natural)
+            for (final v in c.variants)
+              if (names.channels[v.key] case final n?) n.name: c,
+        };
+        final raw = names.channels[_head(natural.first)]?.group;
+        final first = switch (channels[raw]) {
+          final List<Object?> l => {for (final n in l) ?byName[n]},
+          _ => const <ChannelNode>{},
+        };
+        final wanted = ordered(natural, [...first]);
+        final manual = lists[id]?.manual;
+        first.isEmpty ? manual?.remove(g.pathKey) : manual?.add(g.pathKey);
+        var same = true;
+        for (final (i, c) in wanted.indexed) {
+          same = same && identical(c, g.channels[i]);
+        }
+        if (same) continue;
+        orders[g.pathKey] = first.isEmpty && table == null
+            ? const []
+            : [for (final c in wanted) c.key];
+      }
+      await library.setChannelOrders(orders);
+    }
+  }
 
   // --------------------------------------------------------------- modifiche
 

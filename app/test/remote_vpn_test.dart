@@ -65,8 +65,9 @@ void main() {
     final view = RemoteView(lib, Lcn());
     final remote = RemoteVpn(vpn, lib, view);
     view.ruleOf = remote.ruleOf;
-    Matcher refused(String part) =>
-        throwsA(isA<RemoteRefused>().having((e) => e.message, 'm', contains(part)));
+    Matcher refused(String part) => throwsA(
+      isA<RemoteRefused>().having((e) => e.message, 'm', contains(part)),
+    );
 
     await expectLater(remote.change({'do': 'add'}), refused('Scegli il file'));
     await expectLater(
@@ -119,8 +120,16 @@ void main() {
     expect(remote.ruleOf('s:$source'), {'vpn': id});
     await remote.change({'do': 'general', 'on': false, 'everything': id});
     expect((vpn.enabled, vpn.everything), (false, id));
-    await remote.change({'do': 'set', 'vpn': id, 'block': true, 'country': 'IT'});
-    expect((vpn.profiles.single.block, vpn.profiles.single.country), (true, 'it'));
+    await remote.change({
+      'do': 'set',
+      'vpn': id,
+      'block': true,
+      'country': 'IT',
+    });
+    expect(
+      (vpn.profiles.single.block, vpn.profiles.single.country),
+      (true, 'it'),
+    );
     await expectLater(
       remote.change({'do': 'rule', 'id': source, 'vpn': 'altra'}),
       refused('non c\'è più'),

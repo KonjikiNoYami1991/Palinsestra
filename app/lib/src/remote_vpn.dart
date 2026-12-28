@@ -149,10 +149,9 @@ class RemoteVpn {
   }
 
   /// Scelta fatta proprio per [target], da aggiungere a una riga.
-  Map<String, Object?> ruleOf(String? target) => switch (vpn.rule(
-    target ?? '',
-  )) {
-    final r? => {'vpn': r.vpn},
-    _ => const {},
-  };
+  Map<String, Object?> ruleOf(String? target) =>
+      switch (vpn.rule(target ?? '')) {
+        final r? => {'vpn': r.vpn},
+        _ => const {},
+      };
 }

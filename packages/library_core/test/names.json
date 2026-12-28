@@ -1,12 +1,18 @@
 {
   "same": [
     ["Rai 1", "RAI1 ᴴᴰ"], ["Rai 1", "Rai 1 Ⓖ"], ["Rai 1", "Rai 1 (1080p) backup"], ["Россия 1", "Россия 1 HD"],
-    ["L'Équipe", "L'Equipe Ⓨ"], ["TV Puls (1080p)", "TV Puls HD"], ["日本テレビ", "日本テレビ Ⓖ"]
+    ["L'Équipe", "L'Equipe Ⓨ"], ["TV Puls (1080p)", "TV Puls HD"], ["日本テレビ", "日本テレビ Ⓖ"], ["Rai 1", "Rai 1 [Geo-blocked] [Not 24/7]"], ["TV8", "TV8 ⒹⒼ HD"]
   ],
-  "sameWithId": [["Rai 1", "Rai Uno"], ["Rai 1", "IT: Rai 1 HD"], ["Cielo", "Cielo TV"], ["TGCOM24", "TG Com 24"], ["BBC One", "BBC 1 HD"]],
+  "sameWithId": [["Rai 1", "Rai Uno"], ["Rai 1", "IT: Rai 1 HD"], ["Cielo", "Cielo TV"], ["TGCOM24", "TG Com 24"], ["BBC One", "BBC 1 HD"], ["Rai 1", "Rai 1 bis"]],
   "different": [
+    ["G TV", "TV"], ["Canale", "Canale [G]"],
     ["Canale 5", "Canale 5 +1"], ["Rai 3", "Rai 3 TGR Lazio"], ["Rai 3 TGR Lazio", "Rai 3 TGR Puglia"], ["Canal", "Canal+"],
     ["Abu Dhabi Sports 1", "Abu Dhabi Sports 2"], ["Chilevisión", "Chilevisión Deportes"], ["НТВ", "СТС"],
     ["Москва 24", "Самара 24"], ["日本テレビ", "テレビ朝日"], ["BBC One London", "BBC One Wales"]
+  ],
+  "marks": [
+    ["Rai 1 Ⓖ", "Rai 1", true], ["L'Équipe ⒹⒼ", "L'Équipe", true], ["Rai 1 [Geo-blocked]", "Rai 1", true], ["Uno (GEO)", "Uno", true],
+    ["Uno Geo-Blocked", "Uno", true], ["BHT 1 Ⓢ", "BHT 1", false], ["G TV", "G TV", false], ["Canale [G]", "Canale [G]", false],
+    ["Rai 5 [Not 24/7]", "Rai 5 [Not 24/7]", false], ["Nat Geo Wild", "Nat Geo Wild", false], ["Nat Geo", "Nat Geo", false], ["Ⓖ", "Ⓖ", true]
   ]
 }

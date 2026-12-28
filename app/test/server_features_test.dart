@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Con un server Palinsestra collegato l'app offre tutto ciò che dà il server:
+// film e serie, visti in comune, registrazioni e regole.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/media_library.dart';
+import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/server_recorder.dart';
+import 'package:palinsestra/src/settings.dart';
+import 'package:palinsestra/src/ui/server_recordings.dart';
+
+import 'helpers.dart';
+
+final _channel = '1'.padLeft(20, '0');
+
+class _Server {
+  _Server({this.films = true});
+
+  final bool films;
+  late final HttpServer http;
+  final viewing = {
+    'entries': <String, Map<String, Object?>>{},
+    'list': <String, Map<String, Object?>>{},
+  };
+  var recordings = <Map<String, Object?>>[];
+  var rules = <Map<String, Object?>>[];
+  final asked = <String>[];
+
+  String get base => 'http://127.0.0.1:${http.port}';
+
+  Future<void> start() async {
+    http = await HttpServer.bind('127.0.0.1', 0);
+    http.listen((r) async {
+      final body = await utf8.decodeStream(r);
+      final auth = r.headers.value('authorization');
+      final path = r.uri.path;
+      if (path.startsWith('/v1/') && path != '/v1/control') {
+        asked.add('${r.method} $path $auth');
+      }
+      Object? out;
+      if (path == '/health') {
+        out = {'status': 'ok', 'ready': true};
+      } else if (path == '/playlist.m3u') {
+        r.response.write(
+          '#EXTM3U\n#EXTINF:-1 tvg-id="uno",Uno\n'
+          '$base/stream/$_channel?token=guarda\n',
+        );
+        return r.response.close();
+      } else if (path == '/player_api.php') {
+        out = _xtream(r.uri.queryParameters['action']);
+      } else if (path == '/viewing' && auth == 'Bearer guarda') {
+        if (r.method == 'POST') {
+          final sent = jsonDecode(body) as Map<String, Object?>;
+          for (final MapEntry(key: part, value: state) in viewing.entries) {
+            for (final v
+                in (sent[part]! as List).cast<Map<String, Object?>>()) {
+              final key = '${v['kind']}/${v['id']}';
+              final old = state[key];
+              if (old == null ||
+                  DateTime.parse('${v['at']}')
+                      .isAfter(DateTime.parse('${old['at']}'))) {
+                state[key] = v;
+              }
+            }
+          }
+        }
+        out = {
+          for (final MapEntry(:key, :value) in viewing.entries)
+            key: value.values.toList(),
+        };
+      } else if (path == '/v1/control' && auth == 'Bearer admin') {
+        out = {'control': 'registra'};
+      } else if (path.startsWith('/v1/recordings') &&
+          (auth == 'Bearer registra' || auth == 'Bearer admin')) {
+        if (r.method == 'DELETE') {
+          recordings = [
+            for (final x in recordings)
+              if (!path.endsWith('/${x['id']}')) x,
+          ];
+        }
+        out = recordings;
+      } else if (path.startsWith('/v1/rules') && auth == 'Bearer registra') {
+        if (r.method == 'PUT') {
+          rules = [jsonDecode(body) as Map<String, Object?>..['id'] = 'r'];
+        }
+        if (r.method == 'DELETE') rules = [];
+        out = rules;
+      } else {
+        r.response.statusCode = 401;
+        out = {'error': 'unauthorized', 'message': 'no'};
+      }
+      r.response.write(jsonEncode(out));
+      await r.response.close();
+    });
+  }
+
+  Object? _xtream(String? action) => switch (action) {
+    null => {
+      'user_info': {'auth': 1, 'status': 'Active'},
+    },
+    'get_vod_categories' when films => [
+      {'category_id': '1', 'category_name': 'Commedie'},
+    ],
+    'get_vod_streams' when films => [
+      for (var i = 1; i <= 3; i++)
+        {
+          'stream_id': i,
+          'name': 'Film $i',
+          'category_id': '1',
+          'container_extension': 'mkv',
+        },
+    ],
+    _ => <Object?>[],
+  };
+}
+
+typedef _Device = ({
+  LibraryController lib,
+  FakeEngine engine,
+  PlaybackController playback,
+  MediaLibrary media,
+  AppSettings settings,
+  String source,
+});
+
+void main() {
+  setUp(() => HttpOverrides.global = null);
+
+  Future<void> pause([int ms = 80]) =>
+      Future<void>.delayed(Duration(milliseconds: ms));
+
+  Future<void> until(bool Function() done) async {
+    for (var i = 0; i < 100 && !done(); i++) {
+      await pause(30);
+    }
+    expect(done(), isTrue);
+  }
+
+  Future<_Device> device(_Server server) async {
+    final t = await testBackend();
+    final lib = LibraryController(t.backend);
+    final playback = PlaybackController(FakeEngine());
+    final settings = AppSettings();
+    final media = MediaLibrary(
+      library: lib,
+      playback: playback,
+      settings: settings,
+      tick: const Duration(milliseconds: 20),
+      settle: const Duration(milliseconds: 20),
+    );
+    final source = await lib.addSource(
+      name: 'Casa',
+      location: '${server.base}/playlist.m3u?token=guarda',
+    );
+    addTearDown(() async {
+      media.dispose();
+      playback.dispose();
+      lib.dispose();
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    return (
+      lib: lib,
+      engine: playback.engine as FakeEngine,
+      playback: playback,
+      media: media,
+      settings: settings,
+      source: source,
+    );
+  }
+
+  test('film del server: si guardano e i visti seguono', () async {
+    final server = _Server();
+    await server.start();
+    addTearDown(() => server.http.close(force: true));
+    final a = await device(server), b = await device(server);
+    await until(() => a.media.sources.isNotEmpty && b.media.sources.isNotEmpty);
+    Future<MediaTitle> first(_Device d) async => (await d.media.titles(
+      CatalogQuery(sourceId: d.source, kind: MediaKind.movie),
+      offset: 0,
+      limit: 1,
+    )).single;
+    final film = await first(a), same = await first(b);
+    await a.media.playMovie(film);
+    expect(a.engine.opened.last, startsWith('${server.base}/movie/'));
+    expect(a.engine.opened.last, endsWith('/guarda/1.mkv'));
+    a.engine.line = const Timeline(
+      position: Duration(seconds: 1500),
+      start: Duration.zero,
+      end: Duration(seconds: 6000),
+      live: false,
+    );
+    a.engine.ready();
+    await pause();
+    await a.playback.stop();
+    a.media.toggleMyList(film);
+    await until(() => server.viewing['list']!.isNotEmpty);
+
+    await b.media.syncViewing(b.source);
+    expect(b.media.continueWatching.single.position.inSeconds, 1500);
+    expect(b.media.inMyList(same), isTrue);
+
+    // Tolto su uno, sparisce anche dall'altro.
+    b.media.forget(b.media.continueWatching.single);
+    await until(
+      () => server.viewing['entries']!.values.any((v) => v['removed'] == true),
+    );
+    await a.media.syncViewing(a.source);
+    expect(a.media.continueWatching, isEmpty);
+    // Un altro utente dell'app ha i suoi.
+    b.settings.addUser('Altro');
+    expect(b.media.inMyList(same), isFalse);
+  });
+
+  test('server senza film: nessuna pagina vuota', () async {
+    final server = _Server(films: false);
+    await server.start();
+    addTearDown(() => server.http.close(force: true));
+    final d = await device(server);
+    await d.media.checkServers();
+    expect(d.media.sources, isEmpty);
+    expect(await ServerRecorder(d.lib.backend).servers(), hasLength(1));
+  });
+
+  testWidgets('registrazioni del server: permesso, elenco, regole', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> settle(bool Function() done) async {
+      for (var i = 0; i < 100 && !done(); i++) {
+        await tester.runAsync(() => pause(20));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(done(), isTrue);
+    }
+
+    bool shown(String text) => find.text(text).evaluate().isNotEmpty;
+    final server = _Server(films: false);
+    await tester.runAsync(server.start);
+    final now = DateTime.now().toUtc();
+    server
+      ..recordings = [
+        for (final (id, state) in [('1', 'done'), ('2', 'recording')])
+          {
+            'id': id,
+            'channelId': _channel,
+            'channel': 'Uno',
+            'title': 'Trasmissione $id',
+            'start': now.subtract(const Duration(hours: 1)).toIso8601String(),
+            'stop': now.toIso8601String(),
+            'state': state,
+            'bytes': 5000000,
+            if (state == 'done')
+              'url': '${server.base}/recordings/$id?token=guarda',
+          },
+      ]
+      ..rules = [
+        {'id': 'r', 'text': 'Telefilm', 'enabled': true, 'planned': 2},
+      ];
+    final d = (await tester.runAsync(() => device(server)))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ServerRecordings(library: d.lib, playback: d.playback),
+          ),
+        ),
+      ),
+    );
+    final connect = find.byKey(const Key('server-recordings-connect'));
+    await settle(() => connect.evaluate().isNotEmpty);
+    await tester.tap(connect);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'admin');
+    await tester.tap(find.text('Continua'));
+    await settle(() => shown('Trasmissione 1') && shown('Telefilm'));
+
+    // Nel portachiavi resta solo il permesso di registrare.
+    final target = ServerRecorder.channelOf(d.lib.library!.allChannels.first)!;
+    final saved = await tester.runAsync(
+      () => ServerRecorder(d.lib.backend).accessTo(target),
+    );
+    expect(saved!.token, 'registra');
+
+    for (final g in [androidTapTargetGuideline, labeledTapTargetGuideline]) {
+      await expectLater(tester, meetsGuideline(g));
+    }
+    await tester.tap(find.byType(Switch));
+    await settle(() => server.rules.single['enabled'] == false);
+    await settle(() => !tester.widget<Switch>(find.byType(Switch)).value);
+    await tester.tap(find.byTooltip('Elimina Trasmissione 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('server-recording-delete-confirm')));
+    await settle(() => !shown('Trasmissione 1'));
+    expect(server.asked.last, endsWith('Bearer registra'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => server.http.close(force: true));
+  });
+}

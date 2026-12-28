@@ -620,11 +620,11 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         shared: true,
         build: (context) => RemoteSection(remote: r),
       ),
-    if (scope.sync case final x? when x.available || x.enabled)
+    if (scope.sync case final x? when x.available)
       SettingEntry(
         SettingsSection.devices,
-        'Preferiti e promemoria in comune',
-        keywords: 'server sincronizza dispositivi',
+        'Preferiti, promemoria e film visti in comune',
+        keywords: 'server sincronizza dispositivi serie riprendi',
         shared: true,
         build: (context) => _SyncSetting(x),
       ),
@@ -768,10 +768,11 @@ class _SyncSetting extends StatelessWidget {
       SwitchListTile(
         key: const Key('settings-sync'),
         contentPadding: EdgeInsets.zero,
-        title: const Text('Preferiti e promemoria in comune'),
+        title: const Text('Preferiti, promemoria e film visti in comune'),
         subtitle: const Text(
           'Uguali su tutti i dispositivi che usano gli stessi '
-          'indirizzi del server. Solo per i canali del server.',
+          'indirizzi del server. Solo per ciò che arriva dal server; i '
+          'film visti valgono per il primo utente di questa app.',
         ),
         value: s.enabled,
         onChanged: (v) => s.enabled = v,
