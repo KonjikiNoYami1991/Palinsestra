@@ -75,7 +75,7 @@
     $('guide-none').hidden = !empty;
     if (!empty) return;
     const where = host
-      ? 'Da «Liste e impostazioni» (in fondo ai gruppi) apri dal telefono la pagina per gestire le liste, modifica la lista e scrivi il «Link della guida XMLTV».'
+      ? 'Da «Gestisci» (in cima ai gruppi) apri la lista e scrivi il link in «Guida TV».'
       : 'Nella pagina di amministrazione del server, in «Guide EPG», aggiungi un indirizzo XMLTV.';
     $('guide-none').textContent = origin.loading
       ? 'Sto caricando la guida TV…\nLa prima volta può volerci qualche minuto.'

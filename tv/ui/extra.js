@@ -45,8 +45,9 @@ const gb = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' GB' : M
 
 // Una domanda con poche risposte, sopra a tutto (anche al video).
 let choice = null;
-function choose(title, text, options, selected) {
-  choice = { options, selected: selected || 0 };
+/// [closed] dice che è stata chiusa, con o senza risposta.
+function choose(title, text, options, selected, closed) {
+  choice = { options, selected: selected || 0, closed };
   $('ask-title').textContent = title;
   $('ask-text').textContent = text || '';
   $('ask-text').hidden = !text;
@@ -66,8 +67,10 @@ function drawChoice() {
   $('ask-list').focus();
 }
 function closeChoice() {
+  const { closed } = choice;
   choice = null;
   $('ask').hidden = true;
+  if (closed) closed();
   if (view === 'panel') drawPanel(); else render();
 }
 function choiceKey(key) {
@@ -83,7 +86,10 @@ function choiceKey(key) {
 
 // Pagine con un elenco, una sopra l'altra: Indietro torna a quella di prima.
 // Una pagina ha: title, note, count(), row(i) (null = in arrivo), side(i),
-// open(i), selected e, per la ricerca, find(testo).
+// open(i), selected e, per la ricerca, find(testo). Facoltativi: placeholder,
+// filter (la ricerca stringe l'elenco, anche con una lettera o nessuna),
+// key(tasto) per tasti suoi, hints(), shown() quando ci si torna, closed(). Una
+// riga può essere off (spenta) o moving.
 const panels = [];
 let panelFrom = 'browse';
 const panel = () => panels[panels.length - 1];
@@ -99,14 +105,15 @@ function showPanel() {
   $('panel-list').replaceChildren();
   $('panel-find').hidden = !p.find;
   $('panel-input').value = p.text || '';
+  $('panel-input').placeholder = p.placeholder || 'Canali, programmi, film e serie';
   show('panel');
   drawPanel();
-  if (p.find && !p.count()) $('panel-input').focus();
+  if (p.find && !p.filter && !p.count()) $('panel-input').focus();
 }
 function closePanel() {
-  panels.pop();
-  if (panels.length) showPanel();
-  else show(panelFrom === 'guide' || (panelFrom === 'watch' && playing) ? panelFrom : 'browse');
+  const { closed } = panels.pop();
+  if (closed) closed();
+  if (panels.length) { showPanel(); if (panel().shown) panel().shown(); } else show(panelFrom === 'guide' || (panelFrom === 'watch' && playing) ? panelFrom : 'browse');
 }
 
 function drawPanel() {
@@ -139,6 +146,8 @@ function drawPanel() {
       progress.append(element('span'));
       e.append(text, progress, element('span', 'count'));
     }
+    e.classList.toggle('off', !!r.off);
+    e.classList.toggle('moving', !!r.moving);
     write(e.querySelector('.name'), r.name);
     write(e.querySelector('.now'), r.text || '');
     e.querySelector('.now').hidden = !r.text;
@@ -159,7 +168,7 @@ function drawPanel() {
   $('panel-about').textContent = (s && s.title) || '';
   write($('panel-facts'), (s && s.facts) || '');
   $('panel-text').textContent = (s && s.text) || '';
-  write($('panel-hints'), typing ? 'Scrivi e premi OK · ↓ risultati · Indietro torna' : 'OK apre · CH+ CH− pagina' + (p.find ? ' · ↑ in cima per scrivere' : '') + ' · Indietro torna');
+  write($('panel-hints'), typing ? 'Scrivi e premi OK · ↓ risultati · Indietro torna' : p.hints ? p.hints() : 'OK apre · CH+ CH− pagina' + (p.find ? ' · ↑ in cima per scrivere' : '') + ' · Indietro torna');
   if (!typing) $('panel-list').focus();
 }
 $('panel-image').onerror = () => { $('panel-image').hidden = true; };
@@ -173,6 +182,7 @@ function panelKey(key, event) {
     if (key === 'down' && p.count()) { $('panel-list').focus(); drawPanel(); return true; }
     return false;
   }
+  if (p.key && p.key(key)) { redraw(p); return true; }
   switch (key) {
     case 'up':
       if (p.find && p.selected === 0) { $('panel-input').focus(); drawPanel(); return true; }
@@ -189,7 +199,7 @@ function panelKey(key, event) {
 }
 function find() {
   const p = panel(), text = $('panel-input').value.trim();
-  if (text.length < 2) { say('Scrivi almeno due lettere.'); return; }
+  if (text.length < 2 && !p.filter) { say('Scrivi almeno due lettere.'); return; }
   p.text = text;
   $('panel-list').focus();
   attempted(() => p.find(text));
@@ -272,7 +282,7 @@ function chooseVpn(c, done, of) {
   const path = 'tv/vpn?channel=' + encodeURIComponent(c.id) + '&of=' + of;
   attempted(async () => {
     const v = await read(path), names = new Map(v.profiles.map((p) => [p.id, p.name]));
-    if (!v.profiles.length) { say('Nessuna VPN. Si aggiunge ' + (host ? 'dal telefono, con «Gestisci dal telefono o dal computer».' : 'dalla pagina del server.'), true); return; }
+    if (!v.profiles.length) { say('Nessuna VPN. Si aggiunge ' + (host ? 'da «Gestisci», alla voce VPN.' : 'dalla pagina del server.'), true); return; }
     if (!v.editable) { say('La VPN la sceglie chi amministra il server.', true); return; }
     const nameOf = (id) => names.get(id) || 'rete normale';
     const pick = (body) => () => attempted(async () => {

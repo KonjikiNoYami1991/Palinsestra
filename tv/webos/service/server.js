@@ -6,7 +6,7 @@
 'use strict';
 const crypto = require('crypto');
 const http = require('http');
-const { open, read, UserError } = require('./http');
+const { open, read, readAll, UserError } = require('./http');
 const { M3uReader } = require('./m3u');
 const xtream = require('./xtream');
 const { GuideReader, between, nowNext } = require('./guide');
@@ -18,7 +18,7 @@ const { records, patched, channelId } = require('./sync');
 const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numberOf } = require('./view');
 const { Vpn, cleanVpn } = require('./vpn');
 const { code, countriesOf, countryName } = require('./country');
-const { Remote, cleanDevices, reply, body, sameText } = require('./remote');
+const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require('./remote');
 
 const REFRESH = 12 * 3600000, RETRY = 60000;
 const SAVE_TIMEOUT = 8000, POLL = 25000, PAGE = 200;
@@ -629,6 +629,7 @@ class LocalServer {
   async route(req, res, u) {
     const id = u.searchParams.get('id');
     const entry = () => { const e = this.byId.get(id); if (!e) throw new UserError('Canale non trovato'); return e; };
+    if (u.pathname.startsWith('/manage/')) { await this.manage(req, res, u.pathname.slice(8)); return; }
     switch (req.method + ' ' + u.pathname) {
       case 'POST /lists': {
         // Una pagina rimasta indietro non cancella ciò che è arrivato da
@@ -713,6 +714,30 @@ class LocalServer {
       case 'GET /relay': await this.relay(req, res, entry(), id, u.searchParams.get('u')); return;
       default: reply(res, 404, { message: 'Non trovato' });
     }
+  }
+
+  /**
+   * «Gestisci» sulla TV: le stesse operazioni della pagina per il telefono, più
+   * ciò che si fa solo da qui (dispositivi, VPN da un indirizzo).
+   */
+  async manage(req, res, action) {
+    if (req.method === 'POST' && LOOKS.includes(action)) { reply(res, 200, await this[action](await body(req))); return; }
+    if (req.method === 'POST') {
+      const data = await body(req);
+      if (action === 'unpair') await this.remote.setDevices(this.remote.devices.filter((d) => data.id && !d.hash.startsWith(data.id)));
+      else if (CHANGES.includes(action)) {
+        if (action === 'vpn' && data.do === 'add' && data.url) data.config = await this.vpnFile(String(data.url));
+        await this.remote.run(action === 'vpn' ? 'changeVpn' : action, data);
+      } else { reply(res, 404, { message: 'Non trovato' }); return; }
+    } else if (action !== 'state') { reply(res, 404, { message: 'Non trovato' }); return; }
+    reply(res, 200, Object.assign(this.state(), { devices: this.remote.devices.map((d) => ({ id: d.hash.slice(0, 16), name: d.name, app: !!d.app })) }));
+  }
+
+  /** Il file di una VPN da un indirizzo web: le app della TV non leggono le chiavette USB. */
+  async vpnFile(url) {
+    const text = (await readAll(url, { via: await this.vpn.via([]), max: 200000 })).toString('utf8');
+    if (/^\s*</.test(text)) throw new UserError('A questo indirizzo c\'è una pagina, non il file della VPN');
+    return text;
   }
 
   /** `GET /logo?id=…`: solo i loghi dei canali in elenco. */

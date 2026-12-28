@@ -569,6 +569,43 @@ test('loghi: dal servizio, una volta sola, con una pausa se il sito rifiuta', as
   } finally { s.close(); up.close(); fs.rmSync ? fs.rmSync(dir, { recursive: true }) : fs.rmdirSync(dir, { recursive: true }); }
 });
 
+test('gestione dal telecomando: le operazioni della pagina, senza dispositivi collegati', async () => {
+  const up = http.createServer((req, res) => {
+    if (req.url === '/html') res.end('<html></html>');
+    else if (req.url === '/l.m3u') res.end('#EXTM3U\n' + ['A', 'B', 'C'].map((g) => '#EXTINF:-1 group-title="' + g + '",' + g + '1\nhttp://x/' + g + '.ts\n').join(''));
+    else { res.statusCode = 404; res.end(); }
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const site = 'http://127.0.0.1:' + up.address().port, s = new LocalServer();
+  const { port, token } = await s.listen();
+  const tv = (method, p, data, key) => ask('http://127.0.0.1:' + port + '/' + p, { method, headers: { Authorization: 'Bearer ' + (key || token) }, body: data && JSON.stringify(data) });
+  const saved = { rev: 0, lists: [] };
+  let following = true;
+  const follow = (async () => { while (following) { const r = (await tv('GET', 'remote?rev=' + saved.rev)).json; if (following) Object.assign(saved, { rev: r.rev, lists: r.lists }); } })().catch(() => {});
+  const manage = (action, data) => tv(data ? 'POST' : 'GET', 'manage/' + action, data);
+  try {
+    assert.strictEqual((await tv('GET', 'manage/state', null, 'x')).status, 401);
+    assert.strictEqual((await manage('add', { type: 'm3u', url: site + '/niente' })).status, 502);
+    const { lists: [list], devices } = (await manage('add', { type: 'm3u', url: site + '/l.m3u', name: 'Mia' })).json;
+    assert.deepStrictEqual([list.name, list.count, devices.length, saved.lists.length], ['Mia', 3, 0, 1]);
+    assert.ok(!JSON.stringify((await manage('state')).json).includes('l.m3u'));
+    await manage('show', { id: list.id, key: 'B', shown: false });
+    await manage('place', { id: list.id, key: 'C', to: 0 });
+    assert.deepStrictEqual((await manage('groups', { id: list.id })).json.items.map((g) => [g.key, g.shown]), [['C', true], ['A', true], ['B', false]]);
+    // Lo stesso `op` due volte vale una volta sola.
+    for (let i = 0; i < 2; i++) await manage('place', { id: list.id, key: 'C', to: -1, op: 'x' });
+    assert.strictEqual((await manage('channels', { id: list.id, group: 'A' })).json.items[0].name, 'A1');
+    for (const no of ['pull', 'put', 'leave', 'constructor']) assert.strictEqual((await manage(no, {})).status, 404);
+    assert.ok((await manage('vpn', { do: 'add', url: site + '/html' })).json.message.includes('una pagina'));
+    s.remote.devices = [{ hash: 'a'.repeat(64), name: 'Uno' }, { hash: 'b'.repeat(64), name: 'Due', app: true }];
+    const left = (await manage('unpair', { id: 'a'.repeat(16) })).json.devices;
+    assert.deepStrictEqual(left, [{ id: 'b'.repeat(16), name: 'Due', app: true }]);
+    assert.deepStrictEqual((await manage('unpair', {})).json.devices, []);
+    assert.deepStrictEqual((await manage('remove', { id: list.id })).json.lists, []);
+    assert.deepStrictEqual(saved.lists, []);
+  } finally { following = false; s.close(); up.close(); await follow; }
+});
+
 (async () => {
   for (const [name, body] of tests) {
     try { await body(); } catch (e) { console.log('✗ ' + name + '\n' + e.stack); process.exit(1); }

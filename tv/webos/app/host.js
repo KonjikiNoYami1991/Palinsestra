@@ -7,7 +7,7 @@
   const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices', VPN = 'palinsestra-vpn';
   let bridge = null, address = null, launching = null;
   // Ultima modifica ricevuta dal servizio (vedi `rev` in service/server.js).
-  let rev = 0, following = false, pairing = false;
+  let rev = 0, following = false, pairing = false, managing = 0;
 
   const load = (key) => { try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   const keep = (key, value) => { localStorage.setItem(key, JSON.stringify(value)); backup(); };
@@ -115,7 +115,7 @@
     following = true;
     // Anche tolto l'ultimo dispositivo c'è da confermarlo al servizio.
     let unconfirmed = false;
-    while (pairing || unconfirmed || loadDevices().length || hasVpn()) {
+    while (pairing || managing || unconfirmed || loadDevices().length || hasVpn()) {
       try {
         // Con l'app nascosta webOS può chiudere il servizio: non va riaperto.
         if (document.hidden) { await new Promise((done) => setTimeout(done, 1000)); continue; }
@@ -146,15 +146,22 @@
     lists,
     devices: loadDevices,
     follow,
+    /**
+     * Le operazioni di «Gestisci»: `state` si legge, le altre hanno `data`.
+     * Il servizio risponde quando la modifica è salvata qui, quindi la si segue.
+     */
+    manage: async (action, data) => {
+      managing++;
+      follow();
+      try { return await ask(data ? 'POST' : 'GET', 'manage/' + action, data && Object.assign({ op: newId() }, data)); } finally { managing--; }
+    },
     /** Mostra un codice per collegare un dispositivo: `{ urls, code }`. */
     pair: async () => { const r = await ask('POST', 'pair'); pairing = true; follow(); return r; },
     stopPairing: () => { pairing = false; return ask('DELETE', 'pair'); },
     /** Indirizzi da aprire sul telefono, se c'è un dispositivo collegato. */
     urls: async () => (await ask('GET', 'remote?rev=-1')).urls,
-    /** Falso se la TV non ha spazio o non permette di salvare. */
-    save: (all) => { try { keep(LISTS, all); } catch (e) { return false; } if (address) push(false).catch(() => {}); return true; },
-    unpairAll: () => { keep(DEVICES, []); return ask('POST', 'lists', { rev, lists: lists(), devices: [], vpn: loadVpn() }); },
-    settings: () => { location.href = 'index.html#lists'; },
+    /** Per passare a un server Palinsestra. */
+    settings: () => { location.href = 'index.html#choose'; },
     onchange: null,
   };
 })();

@@ -13,7 +13,7 @@ const host = window.palinsestraHost || null;
 const at = (path) => (host ? host.base : '') + path;
 const $ = (id) => document.getElementById(id);
 const TOKEN = 'palinsestra-tv-token', LAST = 'palinsestra-tv-last';
-const ALL = 'Tutti i canali', GUIDE = '▦ Guida TV', SETTINGS = 'Liste e impostazioni';
+const ALL = 'Tutti i canali', GUIDE = '▦ Guida TV', MANAGE = '⚙ Gestisci';
 
 // Memoria della TV: se è spenta si va avanti senza.
 const store = {
@@ -48,6 +48,8 @@ const ICONS = {
   '▶': ['M6 4l14 8-14 8z', true],
   '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
   '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
+  '⚙': ['M3 7h9M20 7h1M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM3 17h1M12 17h9M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6z'],
+  '⇅': ['M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4'],
   '✓': ['M4 12.5l5.5 5.5L20 6.5'],
   '←': ['M21 12H4M10 5l-7 7 7 7'],
   '→': ['M3 12h17M14 5l7 7-7 7'],
@@ -72,7 +74,7 @@ function write(e, text) {
   e.replaceChildren(...parts.filter(Boolean).map((p) => (ICONS[p] ? icon(p) : p)));
 }
 
-const initials = (name) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const initials = (name) => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 /// Logo di un canale: nell'app lo scarica il servizio interno.
 const pictureOf = (c) => (!c.logo ? '' : host ? host.logo(c.logo) : c.logo);
 /// Vero se [image] sullo sfondo scuro si perde: fondo trasparente e buona
@@ -185,15 +187,18 @@ async function start() {
     if (view === 'pair') show('browse');
     // Solo dall'app: le liste che non si sono caricate.
     const problem = (data.errors || []).join(' ');
-    if (problem) say(problem, true, !channels.length);
-    else if (!channels.length && host) say('Nessun canale da mostrare in queste liste.', false, true);
+    // In «Gestisci» lo dicono già le righe delle liste.
+    if (view === 'panel') { /* niente */ } else if (problem) say(problem, true, !channels.length);
+    else if (!channels.length && host) say('Nessun canale da mostrare: apri «Gestisci» per aggiungere una lista o scegliere i gruppi.', false, true);
     else if (!channels.length) say(data.skipped ? 'I canali di queste playlist non si possono vedere sulla TV.' : 'Nessun canale: aggiungi una playlist dalla pagina del server.', false, true);
     else say('');
     retryTimer = setTimeout(start, channels.length ? 600000 : 10000);
   } catch (e) {
     if (!token && !host) return;
     // 503: il server si sta avviando. Chi guarda non va disturbato.
-    if (!channels.length) { if (host && view === 'pair') show('browse'); say(host ? 'Carico le liste…' : 'Aspetto il server…', false, true); }
+    // «Gestisci» serve anche se le liste non arrivano.
+    if (host && !groups.length) setChannels([]);
+    if (!channels.length) { if (host && view === 'pair') show('browse'); if (view !== 'panel') say(host ? 'Carico le liste…' : 'Aspetto il server…', false, true); }
     retryTimer = setTimeout(start, host ? 1000 : 5000);
   }
 }
@@ -211,8 +216,8 @@ function setChannels(all) {
     byName.get(c.groupName).push(c);
   }
   groups = [...byName].map(([name, list]) => ({ name, list }));
-  if (host) groups.push({ name: SETTINGS, list: [], open: () => { stop(); host.settings(); } });
   if (extra) groups = extra.groups(all).concat(groups);
+  if (window.palinsestraManage) groups.unshift({ name: MANAGE, list: [], open: palinsestraManage.open });
   if (guide && all.length) groups.unshift({ name: GUIDE, list: [], open: openGuideOfAll });
   if (playing) playing = all.find((c) => c.id === playing.id) || playing;
   const same = groups.findIndex((g) => g.name === oldGroup);
@@ -384,10 +389,13 @@ function versionOf(channel) {
   return Math.max(0, all.findIndex((v) => v.id === (detour || chosen()[channel.id])));
 }
 
+function setVersion(channel, id) {
+  const kept = Object.entries(chosen()).filter(([other]) => other !== channel.id).slice(-199);
+  store.set(VARIANTS, JSON.stringify(Object.fromEntries(kept.concat([[channel.id, id]]))));
+}
 function nextVersion(channel) {
-  const all = channel.variants, next = all[(versionOf(channel) + 1) % all.length].id;
-  const kept = Object.entries(chosen()).filter(([id]) => id !== channel.id).slice(-199);
-  store.set(VARIANTS, JSON.stringify(Object.fromEntries(kept.concat([[channel.id, next]]))));
+  const all = channel.variants;
+  setVersion(channel, all[(versionOf(channel) + 1) % all.length].id);
   play(channel);
 }
 
@@ -865,6 +873,7 @@ setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 300
 
 // Liste cambiate dal telefono: si prendono i canali nuovi, senza fermare il video.
 if (host) host.onchange = async (change) => {
+  if (window.palinsestraManage) palinsestraManage.changed(change);
   if (change.lists || change.vpn) await start();
   if (!change.vpn || !playing || view !== 'watch') return;
   // Chi guarda riparte solo se la sua strada è cambiata.

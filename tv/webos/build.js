@@ -27,7 +27,7 @@ copy(path.join(root, 'LICENSE'), path.join(app, 'LICENSE'));
 const page = fs.readFileSync(path.join(root, 'tv', 'ui', 'index.html'), 'utf8');
 const script = '<script src="tv/tv.js"></script>';
 if (!page.includes(script)) throw new Error('tv/ui/index.html è cambiato: aggiorna build.js');
-fs.writeFileSync(path.join(app, 'tv.html'), page.replace(script, '<script src="host.js"></script>\n' + script));
+fs.writeFileSync(path.join(app, 'tv.html'), page.replace(script, '<script src="host.js"></script>\n' + script).replace('</body>', '<script src="manage.js"></script>\n</body>'));
 
 // Il componente della VPN: un programma nostro, statico, che il servizio avvia.
 const helper = path.join(service, 'palinsestra-vpn');

@@ -39,14 +39,33 @@ Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi ins
 
 ## 2. Aggiungi una lista
 
-1. Scegli **Dalle mie liste**, poi **Gestisci dal telefono o dal computer**.
+1. Scegli **Dalle mie liste**, poi **Aggiungi una playlist** → **Dal telefono o dal computer**.
 2. Sul telefono, collegato alla stessa rete, apri l'indirizzo mostrato dalla TV (per esempio `http://192.168.1.50:8755`).
 3. Scrivi il codice di sei cifre (solo la prima volta) e aggiungi la lista.
 
 Dalla stessa pagina scegli i gruppi, cambi l'ordine e metti i **numeri del digitale terrestre**, anche per regione:
 [tutte le possibilità](gestire-da-un-altro-dispositivo.md). Resta raggiungibile finché l'app è aperta.
 
-Si può anche scrivere tutto col telecomando. Per tornare alle liste: ultimo gruppo dell'elenco, **Liste e impostazioni**.
+### Tutto col telecomando
+
+Senza telefono né computer fai le stesse cose dalla voce **Gestisci**, in cima ai gruppi:
+
+| Che cosa | Dove |
+|---|---|
+| Aggiungere una lista M3U o Xtream Codes | **Aggiungi una playlist**. `https://` si può omettere, e ciò che hai scritto resta se qualcosa va storto |
+| Accendere, rinominare, spostare, togliere, cambiare link o password, indicare una guida | apri la lista |
+| Mostrare e nascondere i gruppi | lista → **Gruppi e canali**: **OK** mostra o nasconde, in cima ci sono *Mostra tutti* e *Nascondi tutti* |
+| Trovare un gruppo tra tanti | **↑** fino in cima e scrivi una parola: i comandi valgono per i trovati |
+| Spostare un gruppo o un canale | **→** sul gruppo, o **OK** sul canale, poi *Sposta*: ↑ ↓ e **OK**. Per annullare, di nuovo **→** |
+| Numeri del digitale terrestre, per Paese e regione | lista → **Ordine e numeri dei canali** |
+| VPN | **VPN**; per una lista, un gruppo o un canale c'è **Passa da** |
+| Dispositivi collegati | **Telefoni, computer e app collegati** |
+| Passare a un server | **Usa un server Palinsestra** |
+
+Due cose dal telecomando non si possono fare: leggere un file da una **chiavetta USB**, perché
+[LG non lo permette alle app](https://forum.webostv.developer.lge.com/t/service-to-see-usb-storage/2820), e accendere la
+**sincronia**, che si sceglie nell'app Palinsestra collegata. Il file di una VPN arriva dal telefono, dal computer o da un
+indirizzo web.
 
 La guida TV arriva dal link indicato nella lista. Se ne indica tante, la TV scarica solo le 6 dei paesi con più canali
 visibili. Liste e guida si ricaricano a ogni avvio e ogni 12 ore.
@@ -87,6 +106,9 @@ Le registrazioni si fanno dal server o dal computer.
 La TV non ha una VPN sua, ma l'app sì: ci passa **solo quello che scegli** (un canale, un gruppo, una lista, o tutto), e il
 resto della TV non se ne accorge. Ti serve il file `.ovpn` o `.conf` del tuo servizio: vedi
 [come procurartelo](usare-app.md#aggiungere-una-vpn).
+
+Senza telefono né computer: **Gestisci** → **VPN** → **Aggiungi una VPN** → **Da un indirizzo web**, se il file si scarica da un
+link. Altrimenti:
 
 1. Collega il telefono o il computer alla TV (vedi [sopra](#2-aggiungi-una-lista)).
 2. Nella pagina che si apre premi **VPN**, scegli il file e, se il servizio li chiede, scrivi utente e password.
@@ -141,7 +163,7 @@ nell'app sul computer non arrivano alla TV.
 Si apre dalla voce **▦ Guida TV** in cima ai gruppi, o con **→** e **OK** mentre guardi un canale: i tasti colorati non
 servono. C'è anche il
 tasto **verde**, che mostra il gruppo in cui sei. Se la lista non ha una guida la TV lo dice: il link XMLTV si aggiunge
-dalla pagina di gestione, modificando la lista.
+da **Gestisci**, aprendo la lista, alla voce **Guida TV**.
 
 | Tasto | Che cosa fa |
 |---|---|
