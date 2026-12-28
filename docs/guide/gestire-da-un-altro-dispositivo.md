@@ -52,6 +52,9 @@ insieme app e server sullo stesso dispositivo.
   sbagliato? **Annulla**.
 - **Usare una VPN**: con il pulsante **VPN** aggiungi il file `.ovpn` o `.conf` del tuo servizio, poi scegli che cosa ci passa: una
   lista intera (**Passa da**), oppure un gruppo o un canale (tocca **⠿**). Vedi [VPN](usare-app.md#️-vpn).
+- **Tornare a com'era**: **Cronologia**, dentro una lista, mostra ogni modifica con data e dispositivo. Guardi che cosa è
+  cambiato, dai un nome alle versioni importanti e ripristini. **Cronologia dell'ordine** è nella pagina con tutte le liste.
+  Sull'app e sul server contiene anche l'ordine di gruppi e canali; sulla TV LG quello sta nella cronologia di ogni lista.
 
 Le scelte restano anche quando la lista si aggiorna. La lista originale non viene mai toccata.
 

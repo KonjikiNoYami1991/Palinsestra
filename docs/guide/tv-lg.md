@@ -58,6 +58,7 @@ Senza telefono né computer fai le stesse cose dalla voce **Gestisci**, in cima 
 | Trovare un gruppo tra tanti | **↑** fino in cima e scrivi una parola: i comandi valgono per i trovati |
 | Spostare un gruppo o un canale | **→** sul gruppo, o **OK** sul canale, poi *Sposta*: ↑ ↓ e **OK**. Per annullare, di nuovo **→** |
 | Numeri del digitale terrestre, per Paese e regione | lista → **Ordine e numeri dei canali** |
+| Tornare a com'era prima | lista → **Cronologia**: **OK** su una versione per vedere che cosa è cambiato, ripristinarla o darle un nome |
 | VPN | **VPN**; per una lista, un gruppo o un canale c'è **Passa da** |
 | Collegare e scollegare altri dispositivi | **Gestisci dal telefono o dal computer** |
 | Passare a un server | **Usa un server Palinsestra** |

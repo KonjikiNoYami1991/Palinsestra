@@ -7,6 +7,7 @@ import 'package:library_core/library_core.dart' show XtreamLogin;
 import 'package:material_ui/material_ui.dart';
 
 import '../device_manager.dart';
+import 'device_history_page.dart';
 
 typedef _Json = Map<String, Object?>;
 
@@ -279,6 +280,22 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         .then((_) => mounted ? _load() : null),
   );
 
+  void _history() => unawaited(
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => DeviceHistoryPage(
+              call: _call,
+              list: widget.list,
+              title: _atLists
+                  ? 'Cronologia dell\'ordine'
+                  : 'Cronologia di «${_list?['name'] ?? widget.title}»',
+            ),
+          ),
+        )
+        .then((_) => mounted ? _load() : null),
+  );
+
   Future<void> _edit([_Json? list]) async {
     final data = await showDialog<_Json>(
       context: context,
@@ -335,6 +352,13 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
       appBar: AppBar(
         title: Text(widget.title ?? 'Playlist su ${widget.device.name}'),
         actions: [
+          if (_state?['history'] == true && (_atLists || _atList))
+            IconButton(
+              key: const ValueKey('device-history'),
+              tooltip: _atLists ? 'Cronologia dell\'ordine' : 'Cronologia',
+              icon: const Icon(Icons.history),
+              onPressed: _history,
+            ),
           if (_atLists)
             IconButton(
               tooltip: 'Aggiorna tutte',

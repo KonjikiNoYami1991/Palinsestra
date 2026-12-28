@@ -158,8 +158,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
    fatte (figlie, editor, in massa e validatore, vista grezza/guida/versioni/esportazione), più le rifiniture
    (`#KODIPROP` prima di `#EXTINF` legato al canale che segue, correzioni rapide, scorciatoie, esportazione
    delle originali). Nota: le versioni
-   salvate sono copie della figlia nell'archivio locale, quindi contengono gli indirizzi come la figlia stessa
-   (non sono la "Cronologia" degli aggiornamenti, che resta senza credenziali). Prove a mano su Windows/macOS/Linux (e TV col telecomando) di gestore, importazione, doppioni, guida,
+   della cronologia (28/12, ovunque: vedi ARCHITECTURE) contengono gli indirizzi come la figlia stessa; gli
+   "Aggiornamenti" no. Prove a mano su Windows/macOS/Linux (e TV col telecomando) di gestore, importazione, doppioni, guida,
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
 2. Correggere ciò che emerge dalle prove dell'utente su Windows e con canali veri ("Prove che può fare solo l'utente" in
    `TODO.md`). Niente release: repository privato, l'app si compila sul PC con `install/app.ps1`.

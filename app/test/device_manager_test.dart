@@ -171,6 +171,31 @@ void main() {
     expect(find.text('7  La7'), findsOneWidget);
     await calm();
 
+    // Dalla cronologia si torna a com'era, con chi aveva cambiato che cosa.
+    await tester.pageBack();
+    await calm();
+    await tester.tap(find.byKey(const ValueKey('device-history')));
+    await until(find.text('Attuale'));
+    expect(find.textContaining('Palinsestra ('), findsWidgets);
+    await tester.tap(find.byIcon(Icons.history).last);
+    await until(find.byKey(const ValueKey('version-diff')));
+    await calm();
+    await tester.tap(find.byKey(const ValueKey('version-diff')));
+    await until(find.text('gruppo nascosto'));
+    await calm();
+    await tester.tap(find.text('Ripristina…'));
+    await calm();
+    await tester.tap(find.widgetWithText(FilledButton, 'Ripristina'));
+    await until(find.textContaining('Ripristinata la versione'));
+    for (var i = 0; i < 60 && lib.topGroups.length != 2; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    expect(lib.topGroups, hasLength(2));
+    await calm();
+
     // Dove la rete non risponde la ricerca dura di più della prova.
     manager.close();
     for (var i = 0; i < 100 && manager.searching; i++) {

@@ -16,6 +16,12 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Mac: riquadri e "sempre in primo piano" · Riquadri con un fornitore vero che limita i collegamenti
 - [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
 
+## Cronologia delle versioni (richiesta utente: "alla googledrive, su tutta la suite, specialmente l'editor")
+- [x] Archivio v12, editor, impostazioni delle playlist, ordine; app, server, pagina di gestione, TV LG (dettagli in
+      ARCHITECTURE). Le vecchie versioni salvate si importano da sole
+- [ ] Prova dell'utente: app desktop, TV LG vera, telefono
+- [ ] Forse: cestino per le playlist tolte; nome dell'utente del server che ha fatto la modifica
+
 ## Interfaccia curata e accessibile (richiesta utente: "l'interfaccia dev'essere ottima e bella da vedere, deve seguire le regole per l'accessibilità")
 Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
 - [~] Aspetto: tema coerente (chiaro/scuro), spaziature e gerarchia tipografica curate, stati vuoti/caricamento/errore
@@ -170,9 +176,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       **vista grezza** (testo M3U modificabile a tutto schermo; le voci identiche o con lo stesso stream non
       ambiguo continuano a seguire la madre, le altre diventano autonome; annullabile); **abbina alla guida**
       (per nome, anche approssimato con coppie di lettere; mai nomi con numeri diversi; i sicuri già spuntati,
-      conferma in massa; scrive il `tvg-id` nella figlia); **versioni salvate** (archivio v11, tabella
-      `derived_version`: una prima delle modifiche al più ogni 10 minuti, sempre prima del testo a mano e dei
-      ripristini, ultime 30, cancellate con la figlia; "Salva adesso"; ripristino annullabile); **esporta**
+      conferma in massa; scrive il `tvg-id` nella figlia); **versioni salvate** (sostituite dalla cronologia,
+      vedi "Cronologia delle versioni"); **esporta**
       (senza credenziali di base: utente:password@, parametri tipo `username`/`password`/`token`, percorsi
       Xtream e header `|Cookie=` diventano `xxx`; "Includi le credenziali" solo a richiesta, con avviso;
       "Copia il testo" o file: "Salva come…" con `file_selector` su desktop, altrove nella cartella

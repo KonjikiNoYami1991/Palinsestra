@@ -84,6 +84,26 @@ Decisione dell'utente (dicembre 2026). Gli originali non si modificano mai: si m
 - **Editor** solo sulle figlie (su un originale: "Crea una figlia per modificarla"); esportazione in
   file per altri programmi, credenziali inserite solo su richiesta esplicita.
 
+## Cronologia delle versioni
+
+Richiesta dell'utente (28 dicembre 2026): «alla googledrive, su tutta la suite, specialmente l'editor».
+
+- **Un archivio solo:** `history.dart` in library_core, tabelle `history_version` e `history_chunk` (archivio v12). Una versione è
+  lo stato **dopo** un gruppo di modifiche della stessa persona (pausa di 10 minuti, 30 al massimo). Si scrive nella stessa
+  transazione della modifica: o ci sono tutt'e due, o nessuna.
+- **Spazio:** i contenuti si dividono in pezzi nei punti decisi dal contenuto, compressi e salvati una volta sola: un canale
+  cambiato in un listone costa pochi KB. Quella in corso non ha copia: è il contenuto vivo.
+- **Tre ambiti** (`HistoryScope`): `editor` (contenuto di una figlia), `playlist` (impostazioni, filtro, regole, guide), `order`
+  (ordini, numeri, LCN; uno per utente dell'app). Una modifica nuova a una playlist passa da `_tracked` in `store.dart`.
+- **Chi:** `Backend.as(nome, …)` porta l'autore fino all'isolate; dalla sincronia e dalla pagina di gestione arriva il nome del
+  dispositivo. Ripristinare è una modifica normale, quindi si sincronizza e si può annullare.
+- **Credenziali:** quelle nel portachiavi non entrano mai in cronologia; i link delle voci dell'editor sì, come nella figlia.
+  Il confronto non mostra indirizzi. Se il link di allora porta a un altro server resta quello di adesso.
+- **TV LG:** stesse regole in `tv/webos/service/history.js`, liste intere compresse in IndexedDB accanto alle liste (60 per lista,
+  600 KB in tutto). Le richieste sono le stesse: `history`, `compare`, `restore`, `keep`.
+- **Fuori:** aggiornamenti dal fornitore (restano i riassunti in "Aggiornamenti", senza credenziali), preferiti, VPN,
+  impostazioni generali (backup).
+
 ## Rete, più finestre, più dispositivi
 
 - **Rete:** ogni client HTTP nasce da `NetworkOptions.client` (storage_core), che legge le preferenze a ogni richiesta;

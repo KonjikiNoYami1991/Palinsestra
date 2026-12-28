@@ -141,7 +141,7 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 - **Playlist figlie**: copie logiche di una o più playlist, da mischiare e modificare senza toccare le madri. Seguono i loro
   aggiornamenti tenendo le tue modifiche, oppure restano ferme
 - **Editor**: annulla e ripeti illimitati, modifiche in massa, validatore con correzioni rapide, vista grezza del testo M3U,
-  versioni salvate, esportazione in M3U, M3U per Kodi, JSON o CSV (senza credenziali, salvo tua richiesta)
+  **cronologia delle versioni** (chi, quando e che cosa; confronto, nomi e ripristino), esportazione in M3U, M3U per Kodi, JSON o CSV (senza credenziali, salvo tua richiesta)
 - **Gestore**: regole automatiche (nascondi, rinomina, sposta), cronologia, confronto, statistiche, copertura della guida,
   salute degli stream, aggiornamento adattivo e profili come "Casa" e "Sport"
 
