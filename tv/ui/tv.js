@@ -109,7 +109,7 @@ async function start() {
     if (host) { await host.start(); token = host.token; }
     const data = await get('channels');
     numbered = data.numbered;
-    if (extra) extra.ready(data.features);
+    if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
     setChannels(data.channels);
     if (view === 'pair') show('browse');
     // Solo dall'app: le liste che non si sono caricate.
@@ -225,7 +225,7 @@ function render() {
   });
   $('hints').textContent = column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
+    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -510,12 +510,12 @@ function hideBar() {
 function actions() {
   const c = playing;
   if (!c || c.item) return [];
-  const all = c.variants, server = extra && extra.active();
+  const all = c.variants;
   return [
     ['▦ Guida TV', () => guide.open()],
     ['☰ Canali', openList],
     ...(all ? [['Versione ' + (versionOf(c) + 1) + ' di ' + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
-    ...(server ? extra.actions(c) : []),
+    ...(extra ? extra.actions(c) : []),
   ];
 }
 

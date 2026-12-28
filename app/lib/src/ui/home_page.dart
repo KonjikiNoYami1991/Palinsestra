@@ -51,6 +51,7 @@ import 'player_pane.dart';
 import 'playlist_manager.dart';
 import 'parental_dialog.dart';
 import 'profile_menu.dart';
+import 'server_vpn_dialog.dart';
 import 'settings_entries.dart';
 import 'settings_page.dart';
 import 'media_page.dart';
@@ -1742,7 +1743,21 @@ class _HomePageState extends State<HomePage> {
                 route: live.primary.route,
               ),
             ),
-          _ => null,
+          _ => switch (live == null ? null : serverVpnOf(live)) {
+            final server? => () => _guarded(
+              context,
+              parental,
+              _vpnLocked,
+              () async {
+                if (await showServerVpnChoice(context, server) &&
+                    player.channel?.key == live!.key) {
+                  // Chi guarda riparte dalla strada nuova.
+                  await player.play(live);
+                }
+              },
+            ),
+            _ => null,
+          },
         }),
         MenuCommand(
           'Informazioni sul canale in visione',
@@ -3214,6 +3229,17 @@ Future<void> _showChannelMenu(
         label: channel.name,
         route: channel.primary.route,
       ),
+      if (serverVpnOf(channel) case final server?)
+        PopupMenuItem(
+          key: const Key('menu-server-vpn'),
+          value: () => _guarded(
+            context,
+            parental,
+            _vpnLocked,
+            () => showServerVpnChoice(context, server),
+          ),
+          child: const Text('VPN del server per questo canale…'),
+        ),
       PopupMenuItem(
         value: () => _showChannelInfo(context, channel, library),
         child: const Text('Informazioni sul canale'),
