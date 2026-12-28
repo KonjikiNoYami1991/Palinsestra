@@ -14,6 +14,7 @@ import 'health_view.dart';
 import 'import_dialog.dart';
 import 'profile_menu.dart';
 import 'source_history.dart';
+import 'version_history_page.dart';
 import 'sources_dialog.dart';
 import 'stats_view.dart';
 
@@ -101,6 +102,13 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
             title: const Text('Gestore playlist'),
             actions: [
               if (sources.isNotEmpty) ProfileMenu(library: _lib),
+              IconButton(
+                key: const Key('order-history'),
+                tooltip: 'Cronologia dell\'ordine di playlist, gruppi e canali',
+                icon: const Icon(Icons.history),
+                onPressed: () =>
+                    showVersionHistory(context, _lib, HistoryScope.order),
+              ),
               IconButton(
                 tooltip: 'Pulizia doppioni (tutte le playlist)',
                 icon: const Icon(Icons.cleaning_services_outlined),

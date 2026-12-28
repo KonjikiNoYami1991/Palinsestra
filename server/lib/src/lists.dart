@@ -35,6 +35,8 @@ final class ServerLists implements ListLibrary {
       }
       view.read(data['lists']);
     }
+    view.history = history;
+    backend.author = 'Palinsestra Server';
   }
 
   @override
@@ -61,6 +63,8 @@ final class ServerLists implements ListLibrary {
     log: _log,
   );
 
+  late final history = ListHistory(view, save: save, log: _log);
+
   LibraryUpdate? _latest;
   ChannelLibrary? _library;
   Map<String, List<String>> _groupOrder = const {};
@@ -70,6 +74,7 @@ final class ServerLists implements ListLibrary {
     _latest = u;
     if (u.library case final library?) _library = library;
     manager.follow();
+    history.changed();
   }
 
   Future<void> save() async => writeJsonFile(_file, {
@@ -100,6 +105,7 @@ final class ServerLists implements ListLibrary {
     };
     unawaited(save());
     changed();
+    history.changed();
   }
 
   @override
@@ -110,6 +116,7 @@ final class ServerLists implements ListLibrary {
     _numbers = Map.of(numbers);
     unawaited(save());
     changed();
+    history.changed();
   }
 
   @override
