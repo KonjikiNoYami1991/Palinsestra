@@ -1402,6 +1402,12 @@ class _HomePageState extends State<HomePage> {
                 label: 'Gestisci dal telefono o dal computer',
                 open: () => unawaited(showRemoteDialog(context, r)),
               ),
+              if (widget.devices case final d?)
+                (
+                  icon: Icons.connected_tv,
+                  label: 'TV e altri dispositivi, sincronia',
+                  open: () => unawaited(openDevicesPage(context, d)),
+                ),
               (
                 icon: Icons.playlist_play,
                 label: 'File, guide e altre opzioni delle playlist',
@@ -1430,7 +1436,7 @@ class _HomePageState extends State<HomePage> {
     context,
     parental,
     _playlistsLocked,
-    () => showPlaylistManager(context, lib),
+    () => showPlaylistManager(context, lib, onManage: _openManage),
   );
 
   /// Le impostazioni sono aperte: il video si fa da parte.

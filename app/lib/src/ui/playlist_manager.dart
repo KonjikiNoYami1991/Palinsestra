@@ -23,9 +23,14 @@ Future<void> showPlaylistManager(
   BuildContext context,
   LibraryController library, {
   String? select,
+  VoidCallback? onManage,
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (_) => PlaylistManagerPage(library: library, initial: select),
+    builder: (_) => PlaylistManagerPage(
+      library: library,
+      initial: select,
+      onManage: onManage,
+    ),
   ),
 );
 
@@ -41,10 +46,18 @@ const _wideLayout = 840.0;
 /// raggiungibile col telecomando: pulsanti su/giù invece del trascinamento,
 /// nessuna azione solo al passaggio del mouse).
 class PlaylistManagerPage extends StatefulWidget {
-  const PlaylistManagerPage({super.key, required this.library, this.initial});
+  const PlaylistManagerPage({
+    super.key,
+    required this.library,
+    this.initial,
+    this.onManage,
+  });
 
   final LibraryController library;
   final String? initial;
+
+  /// Apre «Gestisci» (numeri LCN, ordine, numeri dei canali).
+  final VoidCallback? onManage;
 
   @override
   State<PlaylistManagerPage> createState() => _PlaylistManagerPageState();
@@ -71,6 +84,7 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
         final selected = sources.where((s) => s.id == _selected).firstOrNull;
         final list = _SourceList(
           library: _lib,
+          onManage: widget.onManage,
           selected: wide ? selected?.id : null,
           onOpen: (s) {
             if (wide) {
@@ -157,9 +171,11 @@ class _SourceList extends StatelessWidget {
     required this.library,
     required this.selected,
     required this.onOpen,
+    this.onManage,
   });
 
   final LibraryController library;
+  final VoidCallback? onManage;
   final String? selected;
   final void Function(PlaylistSource) onOpen;
 
@@ -169,8 +185,16 @@ class _SourceList extends StatelessWidget {
     final rows = familyTree(sources, library.parentsOf);
     final theme = Theme.of(context);
     return ListView.builder(
-      itemCount: rows.length,
+      itemCount: rows.length + (onManage == null ? 0 : 1),
       itemBuilder: (context, r) {
+        if (r == rows.length) {
+          return ListTile(
+            leading: const Icon(Icons.format_list_numbered),
+            title: const Text('Numeri LCN, canali e impostazioni'),
+            subtitle: const Text('Ordine del digitale terrestre per regione'),
+            onTap: onManage,
+          );
+        }
         final row = rows[r];
         final s = row.source;
         final i = sources.indexOf(s);

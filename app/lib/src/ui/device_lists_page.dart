@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../device_manager.dart' show DeviceException;
 import 'app_menu.dart';
+import 'device_history_page.dart';
 import 'list_settings_page.dart';
 import 'tv_menu.dart';
 import 'tv_scope.dart';
@@ -491,6 +492,8 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               MenuCommand('Altre impostazioni…', () => _settings(list)),
             ],
             MenuCommand('Modifica…', () => _edit(list)),
+            if (_state?['history'] == true)
+              MenuCommand('Cronologia…', () => _history(list)),
             MenuCommand('Togli…', () => _remove(list)),
           ],
         ],
@@ -645,6 +648,23 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         .then((_) => mounted ? _load() : null),
   );
 
+  /// Cronologia della playlist [list] o, senza, dell'ordine di tutto.
+  void _history([_Json? list]) => unawaited(
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => DeviceHistoryPage(
+              call: _call,
+              list: list?['id'] as String?,
+              title: list == null
+                  ? 'Cronologia dell\'ordine'
+                  : 'Cronologia di «${list['name']}»',
+            ),
+          ),
+        )
+        .then((_) => mounted ? _load() : null),
+  );
+
   Future<void> _edit([_Json? list]) async {
     final data = await showDialog<_Json>(
       context: context,
@@ -710,6 +730,13 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               (widget.name == null ? 'Gestisci' : 'Playlist su ${widget.name}'),
         ),
         actions: [
+          if (_state?['history'] == true && (_atLists || list != null))
+            IconButton(
+              key: const ValueKey('device-history'),
+              tooltip: _atLists ? 'Cronologia dell\'ordine' : 'Cronologia',
+              icon: const Icon(Icons.history),
+              onPressed: () => _history(list),
+            ),
           if (_atLists)
             IconButton(
               tooltip: 'Aggiorna tutte',
@@ -881,6 +908,12 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
           leading: const Icon(Icons.add),
           title: const Text('Aggiungi una playlist'),
           onTap: _edit,
+        ),
+      if (tv && _state?['history'] == true && _rows.isNotEmpty)
+        ListTile(
+          leading: const Icon(Icons.history),
+          title: const Text('Cronologia dell\'ordine'),
+          onTap: _history,
         ),
       for (final e in widget.entries)
         ListTile(leading: Icon(e.icon), title: Text(e.label), onTap: e.open),

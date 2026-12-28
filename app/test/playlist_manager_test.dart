@@ -168,11 +168,17 @@ void main() {
     addTearDown(tester.view.reset);
     final lib = await setUpLibrary(tester);
 
+    var managed = 0;
     await tester.pumpWidget(
-      MaterialApp(home: PlaylistManagerPage(library: lib)),
+      MaterialApp(
+        home: PlaylistManagerPage(library: lib, onManage: () => managed++),
+      ),
     );
     await settle(tester);
     expect(find.text('Panoramica'), findsNothing);
+    // Sul telefono non c'è il menù File: ai numeri LCN si arriva da qui.
+    await tester.tap(find.text('Numeri LCN, canali e impostazioni'));
+    expect(managed, 1);
     await tester.tap(find.text('B'));
     await settle(tester);
     expect(find.text('Panoramica'), findsOneWidget);

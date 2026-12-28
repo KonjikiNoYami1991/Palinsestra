@@ -52,6 +52,12 @@ insieme app e server sullo stesso dispositivo.
   sbagliato? **Annulla**.
 - **Usare una VPN**: con il pulsante **VPN** aggiungi il file `.ovpn` o `.conf` del tuo servizio, poi scegli che cosa ci passa: una
   lista intera (**Passa da**), oppure un gruppo o un canale (tocca **⠿**). Vedi [VPN](usare-app.md#️-vpn).
+- **Dare un numero a un canale, o nasconderlo**: apri il gruppo, tocca **⠿** e **Numero…**, o usa l'interruttore.
+- **Altre impostazioni** di ogni lista: ogni quanto si aggiorna, se mostrare da soli i gruppi nuovi, la guida TV, lo User-Agent,
+  utente e password, e le [regole](playlist.md) che nascondono, rinominano o spostano da sole.
+- **Tornare a com'era**: **Cronologia**, dentro una lista, mostra ogni modifica con data e dispositivo. Guardi che cosa è
+  cambiato, dai un nome alle versioni importanti e ripristini. **Cronologia dell'ordine** è nella pagina con tutte le liste.
+  Sull'app e sul server contiene anche l'ordine di gruppi e canali; sulla TV LG quello sta nella cronologia di ogni lista.
 
 Le scelte restano anche quando la lista si aggiorna. La lista originale non viene mai toccata.
 
@@ -72,6 +78,53 @@ numero cambia da una provincia all'altra: in quel caso i canali con lo stesso nu
 
 Gli altri paesi non ci sono ancora: si aggiungono solo con numeri verificabili. In Spagna, per esempio, non risulta una
 numerazione nazionale ufficiale. Fonti e date: [`data/lcn/`](../../data/lcn/README.md).
+
+## 📋 Che cosa c'è su ogni dispositivo
+
+Senza telefono né computer si fa tutto dal posto in cui guardi la TV:
+
+- **TV LG**: **Gestisci**, in cima ai gruppi;
+- **Android TV e Fire TV**: **Gestisci**, in cima ai gruppi (o dal menù rapido);
+- **smartphone, tablet e computer**: **Gestore playlist › Numeri LCN, canali e impostazioni**, in fondo all'elenco (sul computer
+  anche dal menù **File**)
+
+| Impostazione di una playlist | Computer | Smartphone | Android TV | TV LG | Pagina nel browser |
+|---|---|---|---|---|---|
+| Aggiungere M3U e Xtream Codes | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Nome, accesa o spenta, posto, togliere | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Link, utente, password | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Aggiungere un file | ✅ | ✅ | ✅ ¹ | ❌ ² | ❌ ² |
+| Numeri LCN per Paese e regione | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Numero scelto da te per un canale | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Mostrare, nascondere e ordinare i gruppi | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Nascondere e ordinare i singoli canali | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Regole automatiche | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Mostrare da soli i gruppi nuovi | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Guida TV: aggiungerla e toglierla | ✅ | ✅ | ✅ | ✅ ³ | ✅ |
+| Ogni quanto si aggiorna, e subito | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Intervallo adattivo | ✅ | ✅ | ✅ | ❌ ⁴ | ✅ ⁴ |
+| User-Agent | ✅ | ✅ | ✅ | ✅ | ✅ |
+| VPN per playlist, gruppo o canale | ✅ | ✅ ⁵ | ✅ | ✅ | ✅ |
+| Cronologia e ripristino | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Accendere la sincronia | ✅ | ✅ | ✅ | ❌ ⁶ | ❌ ⁶ |
+| Playlist derivate, confronto, pulizia dei doppioni, editor | ✅ | ✅ | ✅ ¹ | ❌ ⁷ | ❌ ⁷ |
+
+1. Da **Gestisci › File, guide e altre opzioni delle playlist**. Sono finestre pensate per dito e mouse: col telecomando sono
+   più scomode, e su certe TV il sistema non ha nulla con cui scegliere un file.
+2. LG [non lascia leggere le chiavette alle app](https://forum.webostv.developer.lge.com/t/service-to-see-usb-storage/2820), e la
+   pagina accetta solo indirizzi: metti il file su un indirizzo web.
+3. Sulla TV LG la guida che aggiungi vale per quella lista, al posto delle sue. Nell'app le guide valgono per tutte le playlist.
+4. Sulla TV LG non serve: rilegge le liste a ogni avvio. La pagina lo mostra quando gestisce l'app.
+5. Su iPhone e iPad la VPN non c'è.
+6. La sincronia la guida l'app o il server: si accende da lì, per ogni dispositivo.
+7. Sono strumenti per preparare le liste, e li ha solo l'app. I doppioni la TV LG li unisce già da sola.
+
+**Proxy** e tempo massimo di attesa non sono di una playlist ma di tutta l'app (**Impostazioni**); sulla TV LG non ci sono, si usa
+la VPN. Numero massimo di collegamenti e icona di una playlist non esistono da nessuna parte. Se la TV usa **Palinsestra Server**,
+le playlist si gestiscono sulla pagina del server.
+
+Non viaggiano con la sincronia, quindi restano su ogni dispositivo: intervallo, User-Agent, regole, numeri scelti da te e
+singoli canali nascosti.
 
 ## Sicurezza
 

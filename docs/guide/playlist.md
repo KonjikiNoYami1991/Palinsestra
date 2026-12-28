@@ -108,8 +108,9 @@ Scegli la figlia e apri **Editor**.
 - Spunta più canali, oppure usa **Su tutti i visibili** dopo una ricerca, per **cambiare gruppo**, **trovare e
   sostituire** o **togliere i doppioni** in un colpo solo.
 - **Ctrl+Z** annulla, **Ctrl+Y** ripete.
-- In **Strumenti** trovi la vista del testo M3U e le **Versioni salvate**: prima delle modifiche se ne salva una da sola,
-  e puoi sempre tornare indietro.
+- In **Strumenti** trovi la vista del testo M3U.
+- **Cronologia** mostra tutte le versioni della playlist: ogni modifica si salva da sola. Vedi
+  [Tornare a una versione di prima](#tornare-a-una-versione-di-prima).
 
 Se tu e la playlist originale cambiate la stessa cosa, il canale compare in **Conflitti**: vale la tua versione finché non
 scegli **Usa il valore della madre**.
@@ -145,10 +146,37 @@ i file quando cambiano. Se un canale è in più guide, vale la prima dell'elenco
 
 I canali si riconoscono dall'identificativo (`tvg-id`): se restano vuoti, [abbinali](#abbinare-la-guida).
 
-### Tornare indietro
+## Tornare a una versione di prima
 
-La scheda **Cronologia** elenca che cosa è cambiato a ogni aggiornamento e conserva le tue scelte precedenti, da
-ripristinare con un clic.
+Funziona come la cronologia delle versioni di Google Drive: non devi salvare niente. A ogni modifica Palinsestra tiene una
+versione, con data, ora, dispositivo e che cosa è cambiato.
+
+| Che cosa vuoi recuperare | Dove |
+|---|---|
+| I canali cambiati nell'editor | **Editor › Cronologia** |
+| Nome, link, gruppi scelti, regole e guide di una playlist | la playlist, scheda **Cronologia › Impostazioni, gruppi e regole** |
+| L'ordine di playlist, gruppi e canali, e i numeri | l'icona dell'orologio in cima al gestore, o **Cronologia dell'ordine…** nei menù |
+
+Scegli una versione e:
+
+- **guarda che cosa è cambiato**: canali aggiunti, tolti, modificati e spostati;
+- **dalle un nome**, per esempio «Prima del riordino»: una versione con un nome non si cancella mai da sola;
+- **ripristinala**. Non perdi niente: il ripristino è una versione in più, e puoi tornare a quella di adesso.
+
+> [!TIP]
+> Le modifiche fatte di fila (entro dieci minuti) stanno in una versione sola. Per i passi singoli c'è **Ctrl+Z**.
+
+**Quanto si tiene.** Tutte le versioni degli ultimi due giorni (fino a 100), poi una al giorno per un mese, una alla settimana
+per un anno e una al mese dopo. Lo spazio massimo è 200 MB per tutte: lo vedi e lo cambi con l'icona in alto nella cronologia.
+In pratica ne occupa pochi, perché si salva solo ciò che cambia.
+
+**Che cosa resta fuori.** Preferiti, VPN e impostazioni dell'app: per quelle c'è il
+[backup](usare-app.md). Se togli una playlist, sparisce anche la sua cronologia. Gli aggiornamenti che arrivano dal
+fornitore non sono versioni: la scheda **Cronologia** elenca che cosa hanno cambiato, sotto **Aggiornamenti**.
+
+> [!IMPORTANT]
+> Le versioni di una playlist dell'editor contengono i link completi, come la playlist stessa. Restano nell'archivio di
+> Palinsestra su questo dispositivo.
 
 ## Esportare
 

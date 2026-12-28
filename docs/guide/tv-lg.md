@@ -56,8 +56,12 @@ Senza telefono né computer fai le stesse cose dalla voce **Gestisci**, in cima 
 | Accendere, rinominare, spostare, togliere, cambiare link o password, indicare una guida | apri la lista |
 | Mostrare e nascondere i gruppi | lista → **Gruppi e canali**: **OK** mostra o nasconde, in cima ci sono *Mostra tutti* e *Nascondi tutti* |
 | Trovare un gruppo tra tanti | **↑** fino in cima e scrivi una parola: i comandi valgono per i trovati |
+| Nascondere un canale, o dargli un numero | gruppo → canale → **Nascondi** o **Numero…** |
 | Spostare un gruppo o un canale | **→** sul gruppo, o **OK** sul canale, poi *Sposta*: ↑ ↓ e **OK**. Per annullare, di nuovo **→** |
 | Numeri del digitale terrestre, per Paese e regione | lista → **Ordine e numeri dei canali** |
+| Tornare a com'era prima | lista → **Cronologia**: **OK** su una versione per vedere che cosa è cambiato, ripristinarla o darle un nome |
+| Rileggere subito una lista | lista → **Aggiorna adesso** |
+| Ogni quanto si aggiorna, gruppi nuovi, guida TV, User-Agent, utente e password, regole | lista → **Altre impostazioni** |
 | VPN | **VPN**; per una lista, un gruppo o un canale c'è **Passa da** |
 | Collegare e scollegare altri dispositivi | **Gestisci dal telefono o dal computer** |
 | Passare a un server | **Usa un server Palinsestra** |
@@ -68,10 +72,13 @@ Due cose dal telecomando non si possono fare: leggere un file da una **chiavetta
 indirizzo web.
 
 La guida TV arriva dal link indicato nella lista. Se ne indica tante, la TV scarica solo le 6 dei paesi con più canali
-visibili. Liste e guida si ricaricano a ogni avvio e ogni 12 ore.
+visibili. Liste e guida si ricaricano a ogni avvio e, se non scegli altro, ogni 12 ore.
 
 Le liste, password comprese, restano nella memoria dell'app sulla TV, senza cifratura. Dal telefono alla TV viaggiano in
 chiaro nella rete di casa: usa una rete di cui ti fidi.
+
+Il confronto voce per voce tra TV, telefono e computer è in
+[Gestire le playlist](gestire-da-un-altro-dispositivo.md#-che-cosa-c-su-ogni-dispositivo).
 
 ## 3. Oppure usa il server
 

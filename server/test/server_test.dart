@@ -497,6 +497,21 @@ $b/page
         '': ['film'],
       }),
     );
+    // Dalla cronologia si torna a com'era, e la playlist servita la segue.
+    Future<List<Map<String, Object?>>> past([String? id]) async =>
+        ((await ask('history', {'id': ?id}))['items'] as List).cast();
+    final order = await past(), settings = await past('p');
+    expect(order.first['author'], 'Palinsestra Server');
+    expect((await ask('compare', {'version': order.last['id']}))['total'], 1);
+    await ask('restore', {'version': order.last['id']});
+    await ask('keep', {
+      'id': 'p',
+      'version': settings.last['id'],
+      'name': 'Tutto acceso',
+    });
+    await ask('restore', {'id': 'p', 'version': settings.last['id']});
+    expect((await groups()).first, 'Italia | News');
+    expect((await past('p')).last['name'], 'Tutto acceso');
     await ask('leave', {});
     final gone = await send('GET', '/lists/api/state', token: token);
     await gone.drain<void>();

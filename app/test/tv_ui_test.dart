@@ -325,6 +325,28 @@ void main() {
     await press(tester, _ok);
     await until(() => focused('Aggiungi una regola'));
     await back(tester);
+
+    // Dalla cronologia si torna a com'era, sempre con le frecce.
+    await back(tester);
+    await until(() => focused('Prova'));
+    await press(tester, _right);
+    for (var i = 0; i < 12 && !focused('Cronologia…'); i++) {
+      await press(tester, _down);
+    }
+    await press(tester, _ok);
+    await until(() => shown('Attuale'));
+    final versions = find.byIcon(Icons.history).evaluate().length;
+    for (var i = 1; i < versions; i++) {
+      await press(tester, _down);
+    }
+    await press(tester, _ok);
+    await until(() => focused('Che cosa è cambiato da allora'));
+    await press(tester, _down);
+    await press(tester, _ok);
+    await settle(tester);
+    expect(focused('Ripristina'), isTrue);
+    await press(tester, _ok);
+    await until(() => lib.topGroups.any((g) => g.name == before.first));
   });
 
   testWidgets('comandi del lettore con →, e Indietro due volte per uscire', (

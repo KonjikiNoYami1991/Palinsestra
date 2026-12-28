@@ -1264,6 +1264,10 @@ final class LibraryStore {
         ? null
         : utf8.decode(history.content(scope, user, last.id)!.first);
     final after = _order(view);
+    // Una playlist aggiunta o tolta non è un ordine nuovo.
+    if (label == null && before != null && _moved(before, after).isEmpty) {
+      return;
+    }
     history.record(
       scope,
       user,
@@ -1283,13 +1287,26 @@ final class LibraryStore {
     'sorts': 'Ordine LCN',
   };
 
-  static String _whatMoved(String before, String after) {
+  static List<String> _moved(String before, String after) {
     final a = jsonDecode(before) as Map, b = jsonDecode(after) as Map;
-    final parts = [
+    return [
       for (final MapEntry(:key, :value) in _orderParts.entries)
-        if (jsonEncode(a[key]) != jsonEncode(b[key])) value,
+        if (key == 'sources'
+            ? _reordered(a[key], b[key])
+            : jsonEncode(a[key]) != jsonEncode(b[key]))
+          value,
     ];
+  }
+
+  static String _whatMoved(String before, String after) {
+    final parts = _moved(before, after);
     return parts.isEmpty ? 'Ordine' : parts.join(', ');
+  }
+
+  /// Se le voci in comune tra [before] e [after] sono in un altro ordine.
+  static bool _reordered(Object? before, Object? after) {
+    final a = before as List? ?? const [], b = after as List? ?? const [];
+    return a.where(b.contains).join('\n') != b.where(a.contains).join('\n');
   }
 
   /// Rimette l'ordine della versione [id] di [user] (playlist e canali) e
@@ -1489,7 +1506,7 @@ final class LibraryStore {
     Map<String, Object?> before,
     Map<String, Object?> after,
   ) sync* {
-    if (jsonEncode(before['sources']) != jsonEncode(after['sources'])) {
+    if (_reordered(before['sources'], after['sources'])) {
       yield const VersionChange(
         VersionChangeKind.changed,
         'Ordine delle playlist',

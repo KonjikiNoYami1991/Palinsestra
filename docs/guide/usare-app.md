@@ -279,14 +279,15 @@ e iPad no.
 
 1. Scarica dal sito del tuo servizio il file di configurazione. Di solito sta in una pagina chiamata «configurazione
    manuale», «router» o «OpenVPN/WireGuard», e c'è **un file per ogni server** (cioè per ogni Paese o città).
-2. Premi lo **scudo** nella barra (o **Impostazioni › VPN**), poi **Importa file .ovpn o .conf…**, oppure **Incolla il testo…**.
+2. Premi lo **scudo** nella barra (o **Impostazioni › VPN**), poi **Importa file .ovpn o .conf…**, oppure **Incolla il testo o
+   un link…**.
 3. Se la VPN chiede **nome utente e password**, scrivi quelli per la configurazione manuale. Spesso **non sono l'email e la
    password del sito**: nella stessa pagina cerca le «credenziali di servizio».
 4. Premi **Prova**: si collega davvero e ti dice se funziona.
 
-> **Su Android TV e Fire TV** scegliere un file col telecomando di solito non si può. Collega il telefono o il computer con
-> [Altri dispositivi](gestire-da-un-altro-dispositivo.md), apri la pagina nel browser e premi **VPN**: da lì aggiungi il file e
-> scegli che cosa ci passa.
+> **Su Android TV e Fire TV** scegliere un file col telecomando di solito non si può. Scrivi il link del file in **Incolla il
+> testo o un link…**, oppure collega il telefono o il computer con [Altri dispositivi](gestire-da-un-altro-dispositivo.md): dalla
+> pagina, **VPN**, aggiungi il file e scegli che cosa ci passa.
 
 Puoi aggiungerne quante ne vuoi, per esempio una per Paese, e usarle insieme per canali diversi.
 
