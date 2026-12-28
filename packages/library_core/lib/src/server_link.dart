@@ -462,3 +462,126 @@ final class ServerSync {
     };
   }
 }
+
+/// Da dove passa un canale del server, il suo gruppo o la sua playlist.
+final class ServerVpnChoice {
+  const ServerVpnChoice({
+    required this.level,
+    required this.levels,
+    required this.label,
+    required this.enabled,
+    required this.editable,
+    required this.own,
+    required this.vpn,
+    required this.inherited,
+    required this.profiles,
+  });
+
+  /// `channel`, `group` o `playlist`, e quali di questi si possono scegliere.
+  final String level;
+  final List<String> levels;
+  final String label;
+
+  /// Le VPN del server sono accese.
+  final bool enabled;
+
+  /// Chi guarda può cambiare la scelta, che vale per tutto il server.
+  final bool editable;
+
+  /// C'è una scelta fatta proprio a questo livello.
+  final bool own;
+
+  /// Id della VPN da cui passa adesso, e di quella che si userebbe senza la
+  /// scelta di questo livello (`null` = rete normale).
+  final String? vpn;
+  final String? inherited;
+
+  /// Id e nome di ogni VPN del server.
+  final List<({String id, String name})> profiles;
+
+  String nameOf(String? id) =>
+      profiles.where((p) => p.id == id).firstOrNull?.name ?? 'rete normale';
+
+  static ServerVpnChoice? _of(String level, Object? j) => switch (j) {
+    {
+      'levels': final List<Object?> levels,
+      'profiles': final List<Object?> profiles,
+    } =>
+      ServerVpnChoice(
+        level: level,
+        levels: [...levels.whereType<String>()],
+        label: '${j['label'] ?? ''}',
+        enabled: j['enabled'] != false,
+        editable: j['editable'] == true,
+        own: j['own'] == true,
+        vpn: j['vpn'] as String?,
+        inherited: j['inherited'] as String?,
+        profiles: [
+          for (final p in profiles)
+            if (p case {'id': final String id, 'name': final String name})
+              (id: id, name: name),
+        ],
+      ),
+    _ => null,
+  };
+}
+
+/// Le VPN di un Palinsestra Server, scelte da un'app collegata: il flusso
+/// arriva già dal server, quindi è lui che deve passare dalla VPN.
+final class ServerVpn {
+  const ServerVpn(
+    this.base,
+    this.token,
+    this.channelId, {
+    this.timeout = const Duration(seconds: 20),
+  });
+
+  /// Da un indirizzo di stream dato dal server; `null` per tutti gli altri.
+  static ServerVpn? ofStream(String url) {
+    final s = ServerAdmin.parseStream(url);
+    final token = Uri.tryParse(url.trim())?.queryParameters['token'];
+    return s == null || token == null || token.isEmpty
+        ? null
+        : ServerVpn(s.base, token, s.channelId);
+  }
+
+  final Uri base;
+  final String token;
+  final String channelId;
+  final Duration timeout;
+
+  Future<ServerVpnChoice> read([String level = 'channel']) => _call(level);
+
+  /// Passa dalla VPN [id]; `null` = rete normale.
+  Future<ServerVpnChoice> choose(String level, String? id) =>
+      _call(level, {'vpn': id});
+
+  /// Torna a seguire il gruppo, la playlist o la scelta generale.
+  Future<ServerVpnChoice> inherit(String level) =>
+      _call(level, const {'inherit': true});
+
+  Future<ServerVpnChoice> _call(String level, [Object? body]) => _talk(
+    timeout,
+    (client) async {
+      final (code, data) = await _send(
+        client,
+        base
+            .resolve('tv/vpn')
+            .replace(queryParameters: {'channel': channelId, 'of': level}),
+        token: token,
+        method: body == null ? 'GET' : 'PUT',
+        body: body,
+      );
+      final choice = ServerVpnChoice._of(level, data);
+      if (code == HttpStatus.ok && choice != null) return choice;
+      throw ServerLinkException(switch (code) {
+        HttpStatus.notFound =>
+          'Il server non conosce questo canale, o è di una versione senza '
+              'VPN: aggiorna la playlist e il server',
+        HttpStatus.unauthorized => 'Il server non riconosce il token',
+        _ when data is Map && data['message'] is String => '${data['message']}',
+        _ => 'Risposta del server non valida',
+      });
+    },
+  );
+}

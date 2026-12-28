@@ -593,6 +593,15 @@ $b/page
           allOf(containsPair('label', 'G'), containsPair('own', true)),
         );
         expect(await ask('GET'), containsPair('inherited', id));
+        // Come la vede un'app collegata.
+        final app = ServerVpn.ofStream(
+          'http://127.0.0.1:${server.port}$rsi',
+        )!;
+        final seen = await app.read();
+        expect((seen.own, seen.nameOf(seen.inherited)), (false, 'Svizzera'));
+        expect((await app.choose('channel', null)).vpn, isNull);
+        expect((await app.inherit('group')).own, isFalse);
+        expect((await app.inherit('channel')).own, isFalse);
         await api('POST', 'users', status: 201, body: {'name': 'Ospite'});
         final guest = server.users.all.single.token;
         expect((await send('GET', path, token: guest)).statusCode, 200);
