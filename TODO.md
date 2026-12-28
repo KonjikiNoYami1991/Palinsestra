@@ -739,6 +739,7 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
       `/api/put`, `/api/order`. Provata tra due app e col servizio webOS vero (Free-TV); mai con una TV vera. Mancano i preferiti
 - [x] Segni nei nomi, come Ⓖ (richiesta utente): `library_core/marks.dart` e `service/marks.js`; via dal nome e dai confronti,
       etichetta «bloccato per Paese», prima le varianti libere
+- [x] Guida TV a griglia (`tv/ui/guide.js`), anche senza tasti colorati; 0 = canale di prima. Mai provata sulla TV vera
 - [x] Canali doppi una volta sola, con le varianti, anche sulla TV LG e nella pagina di gestione (richiesta utente): stessi
       criteri nell'app (`normalize.dart`, `builder.dart`) e sulla TV (`service/variants.js`), casi comuni in
       `library_core/test/names.json`. Corretto anche nell'app: i nomi non latini diventavano un canale solo, e così i canali

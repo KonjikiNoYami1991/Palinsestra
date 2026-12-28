@@ -205,7 +205,7 @@ const _wltv = 'plugin://plugin.video.wltvhelper/?play/rai/Rai 1';
 const _wltvAndHttp =
     '#EXTM3U\n'
     '#EXTINF:-1 tvg-id="r",Rai 1\n$_wltv\n'
-    '#EXTINF:-1 tvg-id="r",Rai 1 bis\nhttp://s/rai\n';
+    '#EXTINF:-1 tvg-id="r",Rai 1 HD\nhttp://s/rai\n';
 
 void wltvTests() {
   group('canali WorldLiveTV (plugin://)', () {

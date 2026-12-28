@@ -134,6 +134,10 @@ test('dalla lista al flusso', async () => {
     for (let i = 0; i < 100; i++) { now = (await get('tv/now?ids=' + uno + ',' + due)).json; if (now[uno].now) break; await wait(20); }
     assert.strictEqual(now[uno].now.title, 'In onda');
     assert.strictEqual(now[due].now, null);
+    const range = (a, b) => '&from=' + new Date(Date.now() + a * 3600000).toISOString() + '&to=' + new Date(Date.now() + b * 3600000).toISOString();
+    const grid = (await get('tv/guide?ids=' + uno + ',' + due + range(0, 2))).json;
+    assert.deepStrictEqual([grid[uno].map((p) => p.title), grid[due]], [['In onda'], []]);
+    assert.deepStrictEqual((await get('tv/guide?ids=' + uno + range(2, 4))).json[uno], []);
 
     // Con intestazioni proprie passa da qui, segmenti compresi.
     const a = (await get('tv/source?id=' + uno)).json;

@@ -27,6 +27,31 @@ fi
 cd "$ROOT/app"
 flutter pub get --enforce-lockfile >/dev/null
 mkdir -p build/apk
+
+# Componente della VPN. Con cgo, perché i nomi si cercano come fa Android (in Go
+# puro cercherebbe /etc/resolv.conf, che lì non c'è). Pagine da 16 KB: le
+# vogliono i dispositivi nuovi.
+build_vpn() {
+  local ndk out
+  rm -rf build/vpn
+  command -v go >/dev/null 2>&1 || { echo "! Go mancante: APK senza VPN" >&2; return 0; }
+  # La stessa versione dell'app (`ndkVersion`), se c'è; se no la più recente.
+  ndk="$(ls -d "$ANDROID_HOME"/ndk/28.* 2>/dev/null | sort -V | tail -1)"
+  [ -n "$ndk" ] || ndk="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)"
+  [ -n "$ndk" ] || { echo "! NDK mancante: APK senza VPN" >&2; return 0; }
+  ndk="$(ls -d "$ndk"/toolchains/llvm/prebuilt/*/bin)"
+  for abi in armeabi-v7a:arm:armv7a-linux-androideabi26 arm64-v8a:arm64:aarch64-linux-android26; do
+    IFS=: read -r abi goarch target <<<"$abi"
+    out="$PWD/build/vpn/jniLibs/$abi/libpalinsestra_vpn.so"
+    mkdir -p "$(dirname "$out")"
+    (cd "$ROOT/vpn" && env CC="$ndk/$target-clang" GOOS=android GOARCH="$goarch" GOARM=7 CGO_ENABLED=1 \
+      GOWORK=off GOFLAGS=-mod=readonly go build -trimpath \
+      -ldflags '-s -w -extldflags=-Wl,-z,max-page-size=16384' -o "$out" .)
+  done
+  echo "✓ componente della VPN (arm 32 e 64 bit)"
+}
+[ -n "${ANDROID_HOME:-}" ] || { echo "✗ ANDROID_HOME non impostata" >&2; exit 1; }
+build_vpn
 for flavor in "$@"; do
   flutter build apk --release --flavor "$flavor" --target-platform android-arm,android-arm64
   cp "build/app/outputs/flutter-apk/app-$flavor-release.apk" "build/apk/palinsestra-$flavor.apk"

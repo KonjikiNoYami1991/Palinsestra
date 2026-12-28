@@ -90,6 +90,38 @@ const adminHtml = '''
       <button>Aggiungi playlist</button>
     </form>
   </section>
+  <section aria-labelledby="h-vpn">
+    <h2 id="h-vpn">VPN</h2>
+    <p>Il server può far passare da una VPN solo ciò che scegli: vale per tutti i dispositivi collegati, TV comprese. Serve il file <code>.ovpn</code> o <code>.conf</code> del tuo servizio.</p>
+    <p id="vpn-problem" class="bad" hidden></p>
+    <ul id="vpns"></ul>
+    <h3>Che cosa ci passa</h3>
+    <label for="vpn-everything">Tutto il resto passa da</label>
+    <select id="vpn-everything"></select>
+    <ul id="vpn-rules"></ul>
+    <form id="add-vpn-rule">
+      <label for="vpn-target">Canale, gruppo o playlist</label>
+      <input id="vpn-target" list="vpn-targets" required autocomplete="off">
+      <datalist id="vpn-targets"></datalist>
+      <label for="vpn-via">Passa da</label>
+      <select id="vpn-via"></select>
+      <button>Salva la scelta</button>
+    </form>
+    <label class="check"><input type="checkbox" id="vpn-enabled"> VPN accese</label>
+    <label class="check"><input type="checkbox" id="vpn-auto"> Se un canale è bloccato per Paese, trova da sola la VPN giusta</label>
+    <form id="add-vpn">
+      <h3>Aggiungi una VPN</h3>
+      <label for="vpn-file">File .ovpn o .conf</label>
+      <input id="vpn-file" type="file" required>
+      <label for="vpn-name">Nome (vuoto = quello del file)</label>
+      <input id="vpn-name" maxlength="200" autocomplete="off">
+      <label for="vpn-user">Nome utente, se la VPN lo chiede (spesso non è l'email dell'abbonamento)</label>
+      <input id="vpn-user" autocomplete="off">
+      <label for="vpn-password">Password, se la VPN la chiede</label>
+      <input id="vpn-password" type="password" autocomplete="off">
+      <button>Aggiungi VPN</button>
+    </form>
+  </section>
   <section aria-labelledby="h-guides">
     <h2 id="h-guides">Guide EPG</h2>
     <ul id="guides"></ul>
@@ -462,12 +494,53 @@ function showSettings(s) {
   }
 }
 
+const vpnStates = { off: 'Non ci passa ancora nulla', idle: 'Pronta: si collega quando serve', up: 'Collegata', connecting: 'Si collega…', down: 'Il server non risponde', failed: 'Non funziona' };
+let vpnTargets = [];
+
+function showVpn(v) {
+  const names = Object.fromEntries(v.profiles.map((p) => [p.id, p.name]));
+  $('vpn-problem').hidden = v.available && !v.problem;
+  $('vpn-problem').textContent = v.available ? v.problem || '' : 'Manca il componente della VPN: rilancia lo script d\'installazione del server.';
+  list('vpns', v.profiles.map((p) => ({
+    title: p.name,
+    lines: [
+      [p.kindName + ' · ' + p.endpoint + (p.country ? ' · Paese: ' + p.country.toUpperCase() : ' · Paese non noto')],
+      [(p.problem || (v.enabled ? vpnStates[p.state] : 'Spenta')) + (p.block ? ' · se cade, blocca' : ' · se cade, usa la rete normale'), v.enabled && (p.state === 'down' || p.state === 'failed')],
+    ],
+    actions: [
+      ['Prova', () => api('POST', 'vpn/' + p.id + '/test').then((r) => { if (r.problem) throw new Error(p.name + ': ' + r.problem); return p.name + ' funziona.'; })],
+      [p.block ? 'Non bloccare' : 'Se cade, blocca', () => api('PATCH', 'vpn/' + p.id, { block: !p.block }).then(() => 'Fatto.')],
+      ['Paese', async () => { const c = prompt('Da che Paese esce ' + p.name + '? Due lettere, come it o ch', p.country); if (c === null) return 'Non è cambiato nulla.'; await api('PATCH', 'vpn/' + p.id, { country: c }); return 'Paese salvato.'; }],
+      ['Elimina', () => remove('la VPN «' + p.name + '»? Ciò che ci passa torna alla rete normale', 'vpn/' + p.id)],
+    ],
+  })), 'Nessuna VPN: aggiungi la prima qui sotto.');
+  list('vpn-rules', v.rules.map((r) => ({
+    title: r.label,
+    lines: [[(r.vpn ? 'Passa da ' + names[r.vpn] : 'Sempre dalla rete normale') + (r.auto ? ' · trovata da sola' : '')]],
+    actions: [['Togli', () => api('DELETE', 'vpn/rules?target=' + encodeURIComponent(r.target)).then(() => 'Scelta tolta.')]],
+  })), 'Nessuna scelta.');
+  for (const [id, first, value] of [['vpn-everything', 'Rete normale', v.everything], ['vpn-via', 'Sempre dalla rete normale', $('vpn-via').value]]) {
+    if (document.activeElement === $(id)) continue;
+    $(id).replaceChildren(new Option(first, ''), ...v.profiles.map((p) => new Option(p.name, p.id)));
+    $(id).value = value && names[value] ? value : '';
+  }
+  $('vpn-enabled').checked = v.enabled;
+  $('vpn-auto').checked = v.auto;
+}
+
+async function loadVpnTargets() {
+  if (!channels.length) await loadChannels();
+  vpnTargets = [...(await api('GET', 'vpn/targets')).map((t) => ({ label: t.label, body: { target: t.target } })), ...channels.map((c) => ({ label: c.label, body: { channel: c.id } }))];
+  $('vpn-targets').replaceChildren(...vpnTargets.map((t) => { const o = document.createElement('option'); o.value = t.label; return o; }));
+}
+
 async function load() {
-  const [status, sources, guides, backups, recordings, users, settings, rules] = await Promise.all(['status', 'sources', 'guides', 'backups', 'recordings', 'users', 'settings', 'rules'].map((p) => api('GET', p)));
+  const [status, sources, guides, backups, recordings, users, settings, rules, vpn] = await Promise.all(['status', 'sources', 'guides', 'backups', 'recordings', 'users', 'settings', 'rules', 'vpn'].map((p) => api('GET', p)));
   showStatus(status);
   showRecordings(recordings);
   showUsers(users);
   showRules(rules);
+  showVpn(vpn);
   showSettings(settings);
   list('sources', sources.map((s) => ({
     title: s.name,
@@ -503,7 +576,7 @@ async function enter() {
     $('panel').hidden = $('logout').hidden = false;
     say('');
     clearInterval(timer);
-    timer = setInterval(() => { if (!document.hidden) { api('GET', 'status').then(showStatus).catch(() => {}); api('GET', 'recordings').then(showRecordings).catch(() => {}); } }, 5000);
+    timer = setInterval(() => { if (!document.hidden) { api('GET', 'status').then(showStatus).catch(() => {}); api('GET', 'recordings').then(showRecordings).catch(() => {}); api('GET', 'vpn').then(showVpn).catch(() => {}); } }, 5000);
     loadChannels().catch(() => {});
   } catch (e) { say(e.message, true); }
 }
@@ -600,6 +673,31 @@ $('settings').onsubmit = (e) => {
     }
     showSettings(await api('PATCH', 'settings', body));
     return 'Impostazioni salvate.';
+  });
+};
+$('vpn-target').onfocus = () => loadVpnTargets().catch(() => {});
+for (const [id, key] of [['vpn-enabled', 'enabled'], ['vpn-auto', 'auto']]) $(id).onchange = (e) => run(e.target, () => api('PATCH', 'vpn', { [key]: e.target.checked }).then(() => 'Fatto.'));
+$('vpn-everything').onchange = (e) => { e.target.blur(); run(e.target, () => api('PATCH', 'vpn', { everything: e.target.value || null }).then(() => 'Fatto.')); };
+$('add-vpn-rule').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    const text = $('vpn-target').value.trim().toLowerCase();
+    if (!vpnTargets.length) await loadVpnTargets();
+    const t = vpnTargets.find((t) => t.label.toLowerCase() === text);
+    if (!t) throw new Error('Non trovato: sceglilo dall\'elenco.');
+    await api('PUT', 'vpn/rules', { ...t.body, vpn: $('vpn-via').value || null });
+    $('vpn-target').value = '';
+    return 'Scelta salvata: vale da subito.';
+  });
+};
+$('add-vpn').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    const file = $('vpn-file').files[0];
+    if (file.size > 256 * 1024) throw new Error('Non è un file di configurazione VPN.');
+    await api('POST', 'vpn', { name: $('vpn-name').value || file.name.replace(/\.(conf|ovpn)$/i, ''), config: await file.text(), username: $('vpn-user').value, password: $('vpn-password').value });
+    e.target.reset();
+    return 'VPN aggiunta: scegli che cosa ci passa.';
   });
 };
 $('refresh').onclick = (e) => run(e.target, () => api('POST', 'refresh').then(() => 'Playlist aggiornate.'));

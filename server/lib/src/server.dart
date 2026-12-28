@@ -23,6 +23,7 @@ import 'tv_page.dart';
 import 'users.dart';
 import 'vault.dart';
 import 'viewing.dart';
+import 'vpn_keys.dart';
 
 /// Errore da mandare al client come JSON.
 final class ApiError implements Exception {
@@ -43,6 +44,7 @@ final class PalinsestraServer {
     this.settings,
     this.users,
     this.backup,
+    this.vpn,
     this._http,
     this._log,
     this._free,
@@ -54,6 +56,8 @@ final class PalinsestraServer {
     required Backend backend,
     required AccessTokens tokens,
     StreamHub? hub,
+    SecretStore? vpnKeys,
+    String? vpnHelper,
     Future<int?> Function(String directory) free = freeSpace,
     void Function(String message) log = print,
   }) async {
@@ -76,6 +80,15 @@ final class PalinsestraServer {
         directory: config.backupDir,
         every: Duration(hours: settings.backupHours),
         keep: settings.backupKeep,
+        log: log,
+      ),
+      VpnService(
+        File('$root/vpn.json'),
+        secrets: vpnKeys ?? FileSecretStore.beside(root),
+        apply: backend.setRoutes,
+        helper: vpnHelper,
+        // `no_proxy` inganna solo mpv, che qui non c'è.
+        environment: const {},
         log: log,
       ),
       await HttpServer.bind(config.host, config.port),
@@ -105,6 +118,11 @@ final class PalinsestraServer {
   final ServerSettings settings;
   final ServerUsers users;
   final BackupJob backup;
+
+  /// Le VPN del server, le stesse dell'app: valgono per ciò che il server
+  /// scarica e inoltra, quindi per ogni dispositivo che ci si collega.
+  final VpnService vpn;
+  late final CountryRescue _rescue = CountryRescue(vpn, resolver: hub.resolver);
   late final Recorder recorder = Recorder(
     defaultDirectory: config.recordingsDir,
     directory: settings.recordingsDir,
@@ -161,11 +179,14 @@ final class PalinsestraServer {
   /// a un player una playlist vuota.
   ChannelIndex? _index;
   LibraryUpdate? _latest;
+  GroupNode? _tree;
 
   int get port => _http.port;
 
   Future<void> _load() async {
     try {
+      // Prima di qualunque download: ognuno deve sapere da dove passare.
+      await vpn.start();
       _apply(await backend.start());
       _log('Libreria pronta: ${_index?.channels.length ?? 0} canali');
     } on Object catch (e) {
@@ -176,7 +197,10 @@ final class PalinsestraServer {
   void _apply(LibraryUpdate u) {
     if (_latest case final old? when u.seq <= old.seq) return;
     _latest = u;
-    if (u.library case final library?) _index = ChannelIndex.of(library);
+    if (u.library case final library?) {
+      _index = ChannelIndex.of(library);
+      _tree = library.root;
+    }
   }
 
   /// Sorgenti cambiate: film e serie seguono, senza far aspettare nessuno.
@@ -192,6 +216,7 @@ final class PalinsestraServer {
     await auto.close();
     await recorder.close();
     await hub.close();
+    await vpn.close();
     await _http.close(force: true);
     await _updates.cancel();
     await backend.close();
@@ -287,6 +312,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/javascript', tvJs);
       case ['tv', 'extra.js']:
         return _asset(req, 'text/javascript', tvExtraJs);
+      case ['tv', 'guide.js']:
+        return _asset(req, 'text/javascript', tvGuideJs);
       case ['tv', 'mpegts.js']:
         return _mpegts(req);
       case ['tv', 'pair']:
@@ -308,6 +335,12 @@ final class PalinsestraServer {
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
         return _json(req.response, await _tvNow(req, viewer));
+      case ['tv', 'guide']:
+        final viewer = _viewer(req);
+        _allow(req, const {'GET'});
+        return _json(req.response, await _tvGuide(req, viewer));
+      case ['tv', 'vpn']:
+        return _channelVpn(req, _viewer(req));
       case ['health']:
         _allow(req, const {'GET', 'HEAD'});
         // L'app per la TV controlla l'indirizzo da un'altra origine.
@@ -604,7 +637,182 @@ final class PalinsestraServer {
     if (channel == null || !viewer.sees(channel)) throw _notFound;
     // Alcuni player provano prima con HEAD: non si apre la sorgente.
     if (req.method == 'HEAD') return req.response.close();
-    await hub.serve(req, channel, query: 'token=${viewer.token}');
+    final query = 'token=${viewer.token}';
+    try {
+      await hub.serve(req, channel, query: query);
+    } on StreamUnavailable {
+      // Forse è bloccato per Paese: come nell'app, si provano le sue VPN.
+      final route = channel.node.primary.route;
+      if (vpn.profiles.isEmpty || vpn.decided(route)) rethrow;
+      final why = await _rescue(channel.node);
+      if (vpn.decided(route)) return hub.serve(req, channel, query: query);
+      if (why != null) throw StreamUnavailable(why);
+      rethrow;
+    }
+  }
+
+  // -------------------------------------------------------------------- VPN
+
+  Map<String, Object?> _vpn() => {
+    'available': vpn.available,
+    'enabled': vpn.enabled,
+    'auto': vpn.auto,
+    'everything': vpn.everything,
+    'problem': vpn.problem,
+    'profiles': [
+      for (final p in vpn.profiles)
+        {
+          ...p.toJson(),
+          'kindName': p.kindName,
+          'state': vpn.stateOf(p.id).name,
+          'problem': vpn.problemOf(p.id),
+        },
+    ],
+    'rules': [for (final r in vpn.rules) r.toJson()],
+  };
+
+  /// Gruppi e playlist che possono avere una VPN.
+  List<Map<String, Object?>> _vpnTargets() {
+    final out = <String, Map<String, Object?>>{};
+    void visit(GroupNode g) {
+      if (RouteTarget.group(g) case final target? when g.path.isNotEmpty) {
+        out.putIfAbsent(
+          target,
+          () => {'target': target, 'label': g.path.join(' › ')},
+        );
+      }
+      g.groups.forEach(visit);
+    }
+
+    if (_tree case final root?) visit(root);
+    // Con una playlist sola l'albero non la nomina.
+    for (final c in _index?.channels ?? const <ServedChannel>[]) {
+      final s = c.node.primary.source;
+      out.putIfAbsent(
+        RouteTarget.source(s.id),
+        () => {
+          'target': RouteTarget.source(s.id),
+          'label': 'Playlist ${s.name}',
+        },
+      );
+    }
+    return out.values.toList();
+  }
+
+  VpnProfile _vpnProfile(String id) => vpn.profile(id) ?? (throw _notFound);
+
+  /// `null` = rete normale.
+  String? _vpnChoice(Map<String, Object?> body, String key) {
+    final id = _text(body, key);
+    if (id != null) _vpnProfile(id);
+    return id;
+  }
+
+  Future<void> _addVpn(Map<String, Object?> body) async {
+    final config = _typed<String>(body, 'config');
+    if (config == null || config.trim().isEmpty) {
+      throw const ApiError(400, 'invalid', 'config: manca il file della VPN');
+    }
+    try {
+      await vpn.add(
+        _text(body, 'name') ?? '',
+        config,
+        username: _typed<String>(body, 'username') ?? '',
+        password: _typed<String>(body, 'password') ?? '',
+      );
+    } on VpnLoginNeeded catch (e) {
+      throw ApiError(HttpStatus.unprocessableEntity, 'login', e.message);
+    } on VpnException catch (e) {
+      throw ApiError(400, 'vpn', e.message);
+    }
+  }
+
+  Future<void> _editVpn(String id, Map<String, Object?> body) async {
+    _vpnProfile(id);
+    final country = _typed<String>(body, 'country')?.trim().toLowerCase();
+    if (country != null && !RegExp(r'^([a-z]{2})?$').hasMatch(country)) {
+      throw const ApiError(400, 'invalid', 'country: due lettere, come ch');
+    }
+    final block = _typed<bool>(body, 'block');
+    final user = _typed<String>(body, 'username');
+    if (country != null) vpn.setCountry(id, country);
+    if (block != null) await vpn.setBlock(id, block);
+    if (user != null) {
+      await vpn.setLogin(id, user, _typed<String>(body, 'password') ?? '');
+    }
+  }
+
+  Future<void> _setVpnRule(Map<String, Object?> body) async {
+    final id = _vpnChoice(body, 'vpn');
+    if (_text(body, 'channel') case final channel?) {
+      final c = _library[channel] ?? (throw _notFound);
+      return vpn.setRule(
+        VpnRule(target: _targetOf(c), label: c.node.name, vpn: id),
+      );
+    }
+    final target = _typed<String>(body, 'target');
+    final found =
+        _vpnTargets().where((t) => t['target'] == target).firstOrNull ??
+        (throw _notFound);
+    await vpn.setRule(
+      VpnRule(target: target!, label: found['label']! as String, vpn: id),
+    );
+  }
+
+  static String _targetOf(ServedChannel c) => c.node.primary.route.first;
+
+  /// Da dove passa un canale, per chi guarda da un'app o da una TV collegata:
+  /// si legge e si sceglie. Con `of=group` o `of=playlist` vale per il suo
+  /// gruppo o la sua playlist. È una scelta per tutti, quindi chi è un utente
+  /// con i suoi limiti può solo leggere.
+  Future<void> _channelVpn(HttpRequest req, _Viewer viewer) async {
+    _allow(req, const {'GET', 'PUT'});
+    final id = req.uri.queryParameters['channel'] ?? '';
+    final channel = _library[id];
+    if (channel == null || !viewer.sees(channel)) throw _notFound;
+    final route = channel.node.primary.route;
+    final levels = {
+      'channel': (0, channel.node.name),
+      if (route.length > 2)
+        'group': (1, channel.node.primary.entry.group ?? ''),
+      if (route.length > 1)
+        'playlist': (route.length - 1, channel.node.primary.source.name),
+    };
+    final (index, label) =
+        levels[req.uri.queryParameters['of'] ?? 'channel'] ?? (throw _notFound);
+    final target = route[index];
+    if (req.method == 'PUT') {
+      if (viewer.user != null) {
+        throw const ApiError(
+          HttpStatus.forbidden,
+          'user',
+          'La VPN la sceglie chi amministra il server',
+        );
+      }
+      final body = await _body(req);
+      if (_typed<bool>(body, 'inherit') ?? false) {
+        await vpn.clearRule(target);
+      } else {
+        await vpn.setRule(
+          VpnRule(target: target, label: label, vpn: _vpnChoice(body, 'vpn')),
+        );
+      }
+    }
+    final chosen = route.sublist(index);
+    return _json(req.response, {
+      'enabled': vpn.enabled,
+      'editable': viewer.user == null,
+      'levels': [...levels.keys],
+      'label': label,
+      // Una scelta fatta proprio qui; se non c'è vale quella più larga.
+      'own': vpn.rule(target) != null,
+      'vpn': vpn.profileOf(chosen)?.id,
+      'inherited': vpn.profileOf(chosen.sublist(1))?.id,
+      'profiles': [
+        for (final p in vpn.profiles)
+          {'id': p.id, 'name': p.name, 'state': vpn.stateOf(p.id).name},
+      ],
+    });
   }
 
   /// File di una registrazione finita, con `Range` per saltare.
@@ -893,6 +1101,40 @@ final class PalinsestraServer {
       case ('PATCH', ['settings']):
         _changeSettings(await _body(req));
         return _json(res, settings.toJson());
+      case ('GET', ['vpn']):
+        return _json(res, _vpn());
+      case ('POST', ['vpn']):
+        await _addVpn(await _body(req, max: 512 * 1024));
+        res.statusCode = HttpStatus.created;
+        return _json(res, _vpn());
+      case ('PATCH', ['vpn']):
+        final body = await _body(req);
+        final on = _typed<bool>(body, 'enabled');
+        final auto = _typed<bool>(body, 'auto');
+        if (body.containsKey('everything')) {
+          await vpn.setEverything(_vpnChoice(body, 'everything'));
+        }
+        if (auto != null) vpn.setAuto(auto);
+        if (on != null) await vpn.setEnabled(on);
+        return _json(res, _vpn());
+      case ('GET', ['vpn', 'targets']):
+        return _json(res, _vpnTargets());
+      case ('PUT', ['vpn', 'rules']):
+        await _setVpnRule(await _body(req));
+        return _json(res, _vpn());
+      case ('DELETE', ['vpn', 'rules']):
+        await vpn.clearRule(req.uri.queryParameters['target'] ?? '');
+        return _json(res, _vpn());
+      case ('PATCH', ['vpn', final id]):
+        await _editVpn(id, await _body(req));
+        return _json(res, _vpn());
+      case ('DELETE', ['vpn', final id]):
+        _vpnProfile(id);
+        await vpn.remove(id);
+        return _json(res, _vpn());
+      case ('POST', ['vpn', final id, 'test']):
+        _vpnProfile(id);
+        return _json(res, {'problem': await vpn.test(id)});
       case ('GET', ['groups']):
         return _json(res, [..._groups(), ...await films.groups()]);
       case ('POST', ['tv']):
@@ -1238,6 +1480,7 @@ final class PalinsestraServer {
       'features': {
         'recordings': viewer.user?.recordings ?? true,
         'films': films.any && (viewer.user?.films ?? true),
+        'vpn': viewer.user == null && vpn.profiles.isNotEmpty,
       },
     };
   }
@@ -1258,6 +1501,38 @@ final class PalinsestraServer {
           'next': _programme(now[key]?.next),
         },
     };
+  }
+
+  /// Programmi tra `from` e `to` (al massimo un giorno) di più canali (`ids`):
+  /// la guida a griglia ne chiede una schermata per volta.
+  Future<Map<String, Object?>> _tvGuide(HttpRequest req, _Viewer viewer) async {
+    final index = _library;
+    final ids = (req.uri.queryParameters['ids'] ?? '').split(',').take(50);
+    final keys = {
+      for (final id in ids)
+        if (index[id] case final c? when viewer.sees(c)) id: ?_guideKey(c),
+    };
+    final from = _queryTime(req, 'from', DateTime.now());
+    final wanted = _queryTime(req, 'to', from.add(const Duration(hours: 6)));
+    final last = from.add(const Duration(days: 1));
+    final found = await backend.programmes(
+      keys.values.toSet().toList(),
+      from,
+      wanted.isBefore(last) ? wanted : last,
+    );
+    return {
+      for (final MapEntry(key: id, value: key) in keys.entries)
+        id: [
+          for (final p in found[key] ?? const <EpgProgramme>[]) _programme(p),
+        ],
+    };
+  }
+
+  static DateTime _queryTime(HttpRequest req, String name, DateTime fallback) {
+    final raw = req.uri.queryParameters[name];
+    if (raw == null) return fallback;
+    return DateTime.tryParse(raw) ??
+        (throw ApiError(400, 'invalid', '$name: data non valida'));
   }
 
   /// Chi amministra scrive il codice mostrato dalla TV; con `user` la TV vede
@@ -1286,15 +1561,8 @@ final class PalinsestraServer {
     if (channel == null || !viewer.sees(channel)) throw _notFound;
     final key = _guideKey(channel);
     if (key == null) return const [];
-    DateTime time(String name, DateTime fallback) {
-      final raw = req.uri.queryParameters[name];
-      if (raw == null) return fallback;
-      return DateTime.tryParse(raw) ??
-          (throw ApiError(400, 'invalid', '$name: data non valida'));
-    }
-
-    final from = time('from', DateTime.now());
-    final to = time('to', from.add(const Duration(days: 1)));
+    final from = _queryTime(req, 'from', DateTime.now());
+    final to = _queryTime(req, 'to', from.add(const Duration(days: 1)));
     final found = await backend.programmes([key], from, to);
     return [
       for (final p in found[key] ?? const <EpgProgramme>[]) _programme(p),

@@ -15,7 +15,6 @@ import 'package:library_core/library_core.dart'
     show ChannelNode, CredentialVault, WltvSidecar, WltvSidecarConfig;
 import 'package:storage_core/storage_core.dart' show DataDir;
 
-import 'src/country_rescue.dart';
 import 'src/app_tools.dart';
 import 'src/backup.dart';
 import 'src/detached.dart';
@@ -118,12 +117,13 @@ Future<void> main(List<String> args) async {
   });
   // Anche le VPN prima del primo download: ognuno deve già sapere da dove
   // passare.
-  final vpn = AppFolders.mobile
+  final vpn = AppFolders.mobile && folders.vpnHelper == null
       ? null
       : await VpnController.load(
           File('${root}vpn.json'),
           secrets: secrets,
           apply: backend.setRoutes,
+          helper: folders.vpnHelper,
         );
   if (vpn != null) {
     playback.rescue = CountryRescue(vpn, resolver: wltv).call;
@@ -233,7 +233,7 @@ Future<void> main(List<String> args) async {
       toOpen: toOpen,
       // Su telefoni e TV le cartelle scelte non sono scrivibili come file.
       tools: AppFolders.mobile
-          ? null
+          ? (vpn == null ? null : AppTools.mobile(vpn: vpn))
           : AppTools(
               backup: (folder) async {
                 await settings.flush();

@@ -9,14 +9,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:library_core/library_core.dart';
 
-/// Archivio chiave/valore segreto del sistema (interfaccia minima, per poter
-/// provare [KeychainVault] senza il portachiavi vero).
-abstract interface class SecretStore {
-  Future<String?> read(String key);
-  Future<void> write(String key, String value);
-  Future<void> delete(String key);
-  Future<Map<String, String>> readAll();
-}
+export 'package:library_core/library_core.dart' show SecretStore;
 
 /// [SecretStore] sul portachiavi del sistema tramite `flutter_secure_storage`:
 /// - macOS: Keychain (quello "classico", senza Keychain Sharing: non serve

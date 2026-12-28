@@ -50,6 +50,20 @@ const tvHtml = r'''
   <div id="panel-list" role="listbox" tabindex="0"></div>
   <footer id="panel-hints"></footer>
 </section>
+<section id="guide" hidden>
+  <header><h1 id="guide-title"></h1><div id="guide-buttons"></div><p id="guide-day"></p></header>
+  <div id="guide-grid">
+    <div id="guide-hours"></div>
+    <div id="guide-rows"></div>
+    <div id="guide-now"></div>
+  </div>
+  <div id="guide-about" aria-live="polite">
+    <h2 id="guide-name"></h2>
+    <p id="guide-facts"></p>
+    <p id="guide-text"></p>
+  </div>
+  <footer id="guide-hints"></footer>
+</section>
 <section id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-text" hidden>
   <h2 id="ask-title"></h2>
   <p id="ask-text"></p>
@@ -59,6 +73,7 @@ const tvHtml = r'''
 <p id="message" role="status" aria-live="polite" hidden></p>
 <script src="tv/tv.js"></script>
 <script src="tv/extra.js"></script>
+<script src="tv/guide.js"></script>
 </body>
 </html>
 ''';
@@ -123,6 +138,35 @@ h1 { font-size: 3rem; }
 #panel-hints { grid-row: 4; grid-column: 1 / 3; font-size: 1.5rem; }
 .empty { padding: 2rem 0; color: var(--soft); }
 #panel .active .row.selected, #ask .row.selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
+#guide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 2.7rem 4.8rem; background: var(--panel); display: grid; grid-template: auto 1fr 10rem auto / 100%; gap: 1.2rem; }
+#guide header { display: flex; align-items: center; gap: 2.5rem; }
+#guide h1 { flex: 1; min-width: 0; font-size: 2.25rem; color: var(--accent); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#guide-buttons { display: flex; gap: .8rem; }
+#guide-buttons button { padding: .5rem 1.4rem; font: inherit; font-size: 1.5rem; color: inherit; background: var(--row); border: .25rem solid transparent; border-radius: .8rem; cursor: pointer; }
+#guide-buttons .selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
+#guide-day { color: var(--soft); }
+#guide-grid { position: relative; min-height: 0; display: flex; flex-direction: column; }
+#guide-hours { position: relative; height: 2.6rem; margin-left: 26rem; color: var(--soft); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+#guide-hours span { position: absolute; }
+#guide-rows { flex: 1; min-height: 0; }
+.line { height: calc(100% / 7); padding-bottom: .5rem; display: flex; }
+.line .head { width: 26rem; flex: none; padding-right: 1rem; display: flex; align-items: center; gap: 1rem; font-size: 1.6rem; }
+.line .head .number { width: 4rem; flex: none; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
+.line .head img { width: 5rem; height: 3.4rem; flex: none; object-fit: contain; }
+.line .head .name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.line.current .head .name { color: var(--accent); font-weight: 700; }
+.cells { position: relative; flex: 1; min-width: 0; }
+.cell { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; }
+.cell { padding: 0 1rem; overflow: hidden; white-space: nowrap; background: var(--row); border: .2rem solid #0f1613; border-radius: .8rem; cursor: pointer; font-size: 1.6rem; }
+.cell.none { background: rgba(29, 41, 37, .4); }
+.cell.over { color: var(--soft); }
+.cell.live { background: #2b433b; }
+.cell.selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
+#guide-now { position: absolute; top: 2.6rem; bottom: .5rem; left: calc(26rem + (100% - 26rem) * var(--at, 0)); width: .2rem; background: #fff; pointer-events: none; }
+#guide-about { overflow: hidden; }
+#guide-about h2, #guide-facts { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#guide-facts, #guide-hints { color: var(--soft); font-size: 1.5rem; }
+#guide-text { font-size: 1.5rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #ask { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 62rem; max-height: 92vh; overflow: hidden; padding: 2.5rem; border-radius: 1.2rem; background: var(--bg); border: .15rem solid var(--soft); box-shadow: 0 0 0 100vw rgba(0, 0, 0, .55); }
 #ask-text { margin: 1rem 0 0; color: var(--soft); white-space: pre-line; max-height: 24rem; overflow: hidden; }
 #ask-list { margin-top: 1.5rem; outline: none; }
@@ -148,7 +192,7 @@ const host = window.palinsestraHost || null;
 const at = (path) => (host ? host.base : '') + path;
 const $ = (id) => document.getElementById(id);
 const TOKEN = 'palinsestra-tv-token', LAST = 'palinsestra-tv-last';
-const ALL = 'Tutti i canali', SETTINGS = 'Liste e impostazioni';
+const ALL = 'Tutti i canali', GUIDE = '▦ Guida TV', SETTINGS = 'Liste e impostazioni';
 
 // Memoria della TV: se è spenta si va avanti senza.
 const store = {
@@ -160,8 +204,10 @@ let token = host ? null : store.get(TOKEN);
 let channels = [], groups = [], shown = [], numbered = false;
 let group = 0, selected = 0, column = 'channels';
 let playing = null;      // canale scelto, anche se deve ancora partire
-let view = 'pair';       // pair, browse, watch, panel (extra.js)
+let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.js)
 let extra = null;        // le funzioni in più di un server: tv/ui/extra.js
+let guide = null;        // la guida a griglia: tv/ui/guide.js
+let previous = null;     // canale guardato prima di questo (tasto 0)
 const programmes = new Map();
 
 function element(tag, className, text) {
@@ -242,7 +288,7 @@ async function start() {
     if (host) { await host.start(); token = host.token; }
     const data = await get('channels');
     numbered = data.numbered;
-    if (extra) extra.ready(data.features);
+    if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
     setChannels(data.channels);
     if (view === 'pair') show('browse');
     // Solo dall'app: le liste che non si sono caricate.
@@ -275,9 +321,17 @@ function setChannels(all) {
   groups = [...byName].map(([name, list]) => ({ name, list }));
   if (host) groups.push({ name: SETTINGS, list: [], open: () => { stop(); host.settings(); } });
   if (extra) groups = extra.groups(all).concat(groups);
+  if (guide && all.length) groups.unshift({ name: GUIDE, list: [], open: openGuideOfAll });
   if (playing) playing = all.find((c) => c.id === playing.id) || playing;
   const same = groups.findIndex((g) => g.name === oldGroup);
   openGroup(same < 0 ? groups.findIndex((g) => g.name === ALL) : same, oldId);
+}
+
+/// Dalla voce in cima ai gruppi: la guida di tutti i canali.
+function openGuideOfAll() {
+  openGroup(groups.findIndex((g) => g.name === ALL), playing ? playing.id : store.get(LAST));
+  column = 'channels';
+  guide.open();
 }
 
 function openGroup(index, id) {
@@ -350,7 +404,7 @@ function render() {
   });
   $('hints').textContent = column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale' + (extra && extra.active() ? ' · → guida, registra, preferiti' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
+    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -437,6 +491,7 @@ function nextVersion(channel) {
 /// Passa a un canale. Il video parte un attimo dopo: chi scorre veloce non
 /// apre una connessione per ogni canale saltato.
 function play(channel) {
+  if (playing && !playing.item && playing.id !== channel.id) previous = playing;
   stop();
   playing = channel;
   detour = null;
@@ -653,7 +708,9 @@ function show(name) {
   $('pair').hidden = name !== 'pair';
   $('browse').hidden = name !== 'browse';
   $('panel').hidden = name !== 'panel';
-  if (name === 'panel') $('bar').hidden = true;
+  $('guide').hidden = name !== 'guide';
+  if (name === 'panel' || name === 'guide') $('bar').hidden = true;
+  if (name === 'guide') guide.draw();
   if (name === 'browse') { $('bar').hidden = true; render(); }
 }
 
@@ -682,8 +739,10 @@ function numberOf(c) {
 
 /// Prima nel gruppo aperto, poi in tutta la lista.
 function goToNumber() {
-  const number = Number(digits);
+  const number = Number(digits), back = digits === '0';
   clearDigits();
+  // Lo zero da solo torna al canale di prima.
+  if (back && previous && view !== 'guide') { play(channels.find((c) => c.id === previous.id) || previous); return; }
   // Con più canali sullo stesso numero vince quello vero (LCN), poi quello
   // del gruppo in cui si è: in «Tutti i canali», il gruppo del canale scelto.
   const here = shown[selected] && shown[selected].groupName, same = shown.filter((x) => x.number === number);
@@ -692,7 +751,7 @@ function goToNumber() {
     c = channels.find((x) => x.number === number && x.lcn) || channels.find((x) => x.number === number);
     if (c) openGroup(0, c.id);
   }
-  if (c) play(c); else say('Nessun canale ' + number + '.');
+  if (c && view === 'guide') guide.select(c); else if (c) play(c); else say('Nessun canale ' + number + '.');
 }
 
 function exit() {
@@ -704,7 +763,7 @@ function exit() {
 const keys = {
   13: 'ok', 37: 'left', 38: 'up', 39: 'right', 40: 'down', 33: 'pageUp', 34: 'pageDown', 427: 'pageUp', 428: 'pageDown',
   461: 'back', 27: 'back', 8: 'back', 415: 'play', 19: 'pause', 179: 'toggle', 10252: 'toggle', 32: 'toggle', 413: 'stop', 178: 'stop', 457: 'info', 73: 'info',
-  403: 'red', 404: 'green', 405: 'yellow', 406: 'blue',
+  412: 'rewind', 417: 'forward', 458: 'guide', 403: 'red', 404: 'green', 405: 'yellow', 406: 'blue',
 };
 const names = { ChannelUp: 'pageUp', ChannelDown: 'pageDown', PageUp: 'pageUp', PageDown: 'pageDown', GoBack: 'back', BrowserBack: 'back' };
 
@@ -723,8 +782,10 @@ function browseKey(key) {
     case 'right':
       if (groups[group].open) groups[group].open();
       else if (column === 'channels' && extra && extra.active() && shown[selected]) extra.channel(shown[selected]);
+      else if (column === 'channels' && shown[selected]) guide.open();
       else { column = 'channels'; render(); }
       break;
+    case 'green': case 'guide': guide.open(); break;
     case 'ok':
       if (groups[group].open) groups[group].open();
       else if (column === 'groups') { column = 'channels'; render(); }
@@ -742,7 +803,7 @@ function browseKey(key) {
 function watchKey(key) {
   const video = $('stage').querySelector('video');
   if (playing && playing.item) {
-    const step = { left: -30, right: 30, pageUp: 600, pageDown: -600 }[key];
+    const step = { left: -30, right: 30, rewind: -30, forward: 30, pageUp: 600, pageDown: -600 }[key];
     if (step) { if (video) extra.seek(playing, video, step); showBar(); return true; }
     if (key === 'back' || key === 'stop') { const item = playing; stop(); say(''); extra.closed(item); return true; }
     if (key === 'ok' && failures <= 3) { togglePause(); showBar(); return true; }
@@ -763,6 +824,7 @@ function watchKey(key) {
     case 'left': openList(); break;
     case 'right': if (playing && playing.variants) nextVersion(playing); else showBar(); break;
     case 'info': showBar(); break;
+    case 'green': case 'guide': guide.open(); break;
     case 'play': togglePause(false); break;
     case 'pause': togglePause(true); break;
     case 'toggle': togglePause(); break;
@@ -790,7 +852,7 @@ document.addEventListener('keydown', (e) => {
   else if (d >= 0) { if (channels.length) digit(d); used = true; }
   else if (digits && key === 'ok') { goToNumber(); used = true; }
   else if (digits && key === 'back') { clearDigits(); used = true; }
-  else if (key) used = view === 'browse' ? browseKey(key) : watchKey(key);
+  else if (key) used = view === 'guide' ? guide.key(key) : view === 'browse' ? browseKey(key) : watchKey(key);
   if (used) e.preventDefault();
 });
 
@@ -817,11 +879,11 @@ document.addEventListener('visibilitychange', () => {
     if (host) host.start().then(again, again); else again();
   }
 });
-window.addEventListener('resize', render);
+window.addEventListener('resize', () => { render(); if (guide) guide.draw(); });
 
 const tick = () => { $('clock').textContent = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
 tick();
-setInterval(() => { tick(); render(); drawBar(); }, 30000);
+setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 30000);
 
 // Liste cambiate dal telefono: si prendono i canali nuovi, senza fermare il video.
 if (host) host.onchange = (change) => { if (change.lists) start(); };
@@ -845,6 +907,7 @@ let features = null;
 
 /// Richiesta al server. Con [control] vale il permesso di registrare.
 async function ask(method, path, body, control) {
+  if (host) return { status: 200, data: await host.ask(method, path, body) };
   const r = await fetch(path, {
     method,
     headers: { Authorization: 'Bearer ' + (control ? store.get(CONTROL) : token) },
@@ -936,7 +999,7 @@ function showPanel() {
 function closePanel() {
   panels.pop();
   if (panels.length) showPanel();
-  else show(panelFrom === 'watch' && playing ? 'watch' : 'browse');
+  else show(panelFrom === 'guide' || (panelFrom === 'watch' && playing) ? panelFrom : 'browse');
 }
 
 function drawPanel() {
@@ -1092,6 +1155,33 @@ function checkReminders() {
   }
 }
 
+// --------------------------------------------------------------------- VPN
+
+const VPN_LEVELS = { channel: 'Solo questo canale', group: 'Tutto il gruppo', playlist: 'Tutta la playlist' };
+
+/// Da dove passa un canale, il suo gruppo o la sua playlist ([of]).
+function chooseVpn(c, done, of) {
+  of = of || 'channel';
+  const path = 'tv/vpn?channel=' + encodeURIComponent(c.id) + '&of=' + of;
+  attempted(async () => {
+    const v = await read(path), names = new Map(v.profiles.map((p) => [p.id, p.name]));
+    if (!v.profiles.length) { say('Nessuna VPN. Si aggiunge ' + (host ? 'dal telefono: Impostazioni, «Gestisci dal telefono o dal computer».' : 'dalla pagina del server.'), true); return; }
+    if (!v.editable) { say('La VPN la sceglie chi amministra il server.', true); return; }
+    const nameOf = (id) => names.get(id) || 'rete normale';
+    const pick = (body) => () => attempted(async () => {
+      await ask('PUT', path, body);
+      if (done) done();
+      // Chi guarda riparte dalla strada nuova.
+      if (playing && !playing.item) { failures = 0; open(playing); }
+    });
+    const options = [[(of === 'playlist' ? 'Come tutto il resto' : 'Come ' + (of === 'group' ? 'la playlist' : 'il gruppo')) + ' (' + nameOf(v.inherited) + ')', pick({ inherit: true })], ['Rete normale', pick({ vpn: null })]]
+      .concat(v.profiles.map((p) => ['VPN ' + p.name, pick({ vpn: p.id })]));
+    const now = !v.own ? 0 : v.vpn === null ? 1 : 2 + v.profiles.findIndex((p) => p.id === v.vpn);
+    for (const level of v.levels) if (level !== of) options.push([VPN_LEVELS[level] + '…', () => chooseVpn(c, done, level)]);
+    choose('Passa da…', (v.label || c.name) + ' · ' + VPN_LEVELS[of].toLowerCase() + (v.enabled ? '' : '\nLe VPN adesso sono spente: la scelta vale quando si riaccendono.'), options, now);
+  });
+}
+
 // ----------------------------------------------- guida di un canale, replay
 
 const canReplay = (c, p) => c.replayDays && Date.parse(p.start) < Date.now() && Date.parse(p.start) > Date.now() - c.replayDays * 86400000;
@@ -1105,7 +1195,7 @@ const recordingOf = (c, p) => recordings.find((r) => r.channelId === c.id && (r.
 
 function openGuide(c) {
   let list = [];
-  const top = 2;
+  const top = features.vpn ? 3 : 2;
   const p = {
     title: c.name,
     note: c.groupName,
@@ -1114,6 +1204,7 @@ function openGuide(c) {
     row(i) {
       if (i === 0) return { key: 'preferito', name: isFavorite(c) ? '★ Togli dai preferiti' : '☆ Aggiungi ai preferiti' };
       if (i === 1) return { key: 'registra', name: '● Registra adesso…' };
+      if (i < top) return { key: 'vpn', name: '⇄ Passa da…', right: 'VPN' };
       const x = list[i - top];
       const right = recordingOf(c, x) ? '● Si registra' : shared.state.reminders[reminderKey(c, x)] ? 'Promemoria' : isLive(x) ? 'In onda' : canReplay(c, x) ? 'Da rivedere' : '';
       return { key: x.start, name: x.title || '(senza titolo)', text: moment(x.start) + '–' + hour(x.stop), right, progress: isLive(x) ? parseFloat(percent(x)) / 100 : 0 };
@@ -1125,6 +1216,7 @@ function openGuide(c) {
     open(i) {
       if (i === 0) toggleFavorite(c).then(() => redraw(p));
       else if (i === 1) recordNow(c, () => redraw(p));
+      else if (i < top) chooseVpn(c, () => redraw(p));
       else openProgramme(c, list[i - top], () => redraw(p));
     },
     about: 'Carico la guida…',
@@ -1176,7 +1268,7 @@ function playItem(item) {
   item.item = true;
   item.at = item.at || 0;
   item.groupName = item.about;
-  item.back = view === 'panel' ? 'panel' : 'browse';
+  item.back = view === 'panel' || view === 'guide' ? view : 'browse';
   play(item);
 }
 
@@ -1459,13 +1551,15 @@ extra = {
   ready(found) { features = found || null; if (features) loadShared().catch(() => {}); },
   paired(control) { store.set(CONTROL, control || null); },
   active: () => !!features,
-  channel: openGuide,
+  /// Nell'app che fa da sé, di tutto questo c'è solo la scelta della VPN.
+  vpn: false,
+  channel: (c) => (features ? openGuide(c) : chooseVpn(c)),
   key(name) {
     if (!features) return false;
-    const c = view === 'watch' ? playing : view === 'browse' ? shown[selected] : null;
+    const c = view === 'watch' ? playing : view === 'browse' ? shown[selected] : view === 'guide' ? guide.channel() : null;
     if (name === 'blue') { openSearch(); return true; }
     if (!c || c.item) return false;
-    if (name === 'red') recordNow(c); else if (name === 'green') openGuide(c); else if (name === 'yellow') toggleFavorite(c).then(render); else return false;
+    if (name === 'red') recordNow(c); else if (name === 'yellow') toggleFavorite(c).then(render); else return false;
     return true;
   },
   modal: () => !!choice,
@@ -1473,7 +1567,7 @@ extra = {
   panelKey,
   redraw: drawPanel,
   /// Fine di un film o di una replica: si torna da dove si era partiti.
-  closed(item) { if (item.back === 'panel' && panels.length) showPanel(); else show('browse'); },
+  closed(item) { if (item.back === 'panel' && panels.length) showPanel(); else show(item.back === 'guide' ? 'guide' : 'browse'); },
   progress,
   finished(item) { if (item.entry && !item.entry.watched) finished(item, 0); },
   seek: seekItem,
@@ -1496,4 +1590,235 @@ $('panel-list').addEventListener('wheel', (e) => { const p = panel(); if (p) { p
 $('ask-list').addEventListener('click', (e) => { const row = e.target.closest('.row'); if (row && choice) { choice.selected = Number(row.dataset.index); choiceKey('ok'); } });
 setInterval(checkReminders, 15000);
 setInterval(() => { if (features && token && !document.hidden) loadShared().catch(() => {}); }, 300000);
+''';
+
+const tvGuideJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Guida TV a griglia: i canali del gruppo aperto per le ore. Vale col server e
+// senza (l'app che fa da sé). La selezione è un canale e un'ora: salendo e
+// scendendo si resta alla stessa ora. In cima, i pulsanti per cambiare ora:
+// così bastano frecce, OK e Indietro anche coi telecomandi senza tasti colorati.
+'use strict';
+{
+  const MINUTE = 60000, HOUR = 60 * MINUTE, SPAN = 150 * MINUTE, ROWS = 7, BLOCK = 6 * HOUR;
+  const half = (t) => Math.floor(t / (30 * MINUTE)) * 30 * MINUTE;
+  const buttons = [
+    ['Adesso', () => Date.now()],
+    ['Stasera', () => { const d = new Date(); d.setHours(21, 0, 0, 0); return Math.max(d.getTime(), Date.now()); }],
+    ['− 1 giorno', () => cursor - 24 * HOUR],
+    ['+ 1 giorno', () => cursor + 24 * HOUR],
+  ];
+  let row = 0, cursor = 0, start = 0, button = -1, from = 'browse', timer;
+  // Pezzi di sei ore: chiave «canale@pezzo» → { at, list }.
+  let blocks = new Map();
+  const keyOf = (c, b) => c.id + '@' + b;
+
+  const canDo = () => !!extra && extra.active();
+  /// Quanto indietro e avanti ha senso andare: senza server la TV tiene in
+  /// memoria solo le ore vicine.
+  const limit = (t) => Math.max(Date.now() - (canDo() ? 7 * 24 : 4) * HOUR, Math.min(Date.now() + (canDo() ? 14 * 24 : 36) * HOUR, t));
+
+  function listOf(c) {
+    const found = new Map();
+    for (let b = Math.floor(start / BLOCK) - 1; b <= Math.floor((start + SPAN) / BLOCK) + 1; b++) {
+      for (const p of (blocks.get(keyOf(c, b)) || { list: [] }).list) found.set(p.start, p);
+    }
+    const list = [...found.values()].sort((a, b) => a.from - b.from);
+    // Chi non dice quando finisce arriva fino al programma dopo.
+    list.forEach((p, i) => {
+      const next = list[i + 1] ? list[i + 1].from : Infinity;
+      p.to = Math.min(p.stop ? Date.parse(p.stop) : p.from + HOUR, next);
+    });
+    return list.filter((p) => p.to > p.from);
+  }
+  const programmeAt = (c, t) => (c ? listOf(c).find((p) => p.from <= t && p.to > t) : undefined);
+
+  function load() {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const first = Math.floor(start / BLOCK), last = Math.floor((start + SPAN) / BLOCK), now = Date.now();
+      const top = topRow(), near = shown.slice(Math.max(0, top - 2), top + ROWS + ROWS);
+      for (let b = first; b <= last; b++) {
+        const missing = near.filter((c) => { const x = blocks.get(keyOf(c, b)); return !x || now - x.at > 10 * MINUTE; });
+        if (!missing.length) continue;
+        if (blocks.size > 4000) blocks = new Map();
+        // Segnati subito, per non chiederli due volte; se va male si riprova.
+        for (const c of missing) blocks.set(keyOf(c, b), { at: now, list: (blocks.get(keyOf(c, b)) || { list: [] }).list });
+        try {
+          const found = await get('guide?ids=' + missing.map((c) => c.id).join(',') + '&from=' + new Date(b * BLOCK).toISOString() + '&to=' + new Date((b + 1) * BLOCK).toISOString());
+          for (const c of missing) {
+            const list = (found[c.id] || []).map((p) => Object.assign(p, { from: Date.parse(p.start) }));
+            // Appena avviata la TV sta ancora leggendo la guida.
+            blocks.set(keyOf(c, b), { at: list.length ? now : now - 9.5 * MINUTE, list });
+          }
+          draw();
+        } catch (e) {
+          for (const c of missing) blocks.delete(keyOf(c, b));
+          return;
+        }
+      }
+    }, 200);
+  }
+
+  const topRow = () => Math.max(0, Math.min(row - Math.floor(ROWS / 2), shown.length - ROWS));
+
+  function draw() {
+    if (view !== 'guide') return;
+    row = Math.max(0, Math.min(shown.length - 1, row));
+    const place = (e, a, b) => {
+      e.style.left = (Math.max(a, start) - start) / SPAN * 100 + '%';
+      e.style.width = (Math.min(b, start + SPAN) - Math.max(a, start)) / SPAN * 100 + '%';
+    };
+    $('guide-title').textContent = 'Guida TV · ' + groups[group].name;
+    $('guide-day').textContent = new Date(cursor).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('guide-buttons').replaceChildren(...buttons.map(([name], i) => {
+      const e = element('button', i === button ? 'selected' : '', name);
+      e.type = 'button';
+      e.tabIndex = -1;
+      e.dataset.button = i;
+      return e;
+    }));
+    $('guide-hours').replaceChildren(...[0, 1, 2, 3, 4].map((i) => {
+      const e = element('span', '', hour(start + i * 30 * MINUTE));
+      place(e, start + i * 30 * MINUTE, start + (i + 1) * 30 * MINUTE);
+      return e;
+    }));
+    const logos = new Map([...$('guide-rows').children].map((e) => [e.dataset.key, e.querySelector('.head')]));
+    const now = Date.now(), top = topRow();
+    $('guide-rows').replaceChildren(...shown.slice(top, top + ROWS).map((c, i) => {
+      const r = top + i, e = element('div', 'line' + (r === row ? ' current' : ''));
+      e.dataset.key = c.id;
+      e.dataset.row = r;
+      let head = logos.get(c.id);
+      if (!head) {
+        head = element('div', 'head');
+        const logo = element('img');
+        logo.alt = '';
+        logo.onerror = () => { logo.style.visibility = 'hidden'; };
+        if (c.logo) logo.src = c.logo; else logo.style.visibility = 'hidden';
+        head.append(element('span', 'number'), logo, element('span', 'name', c.name));
+      }
+      head.querySelector('.number').textContent = numberOf(c);
+      const line = element('div', 'cells'), list = listOf(c).filter((p) => p.to > start && p.from < start + SPAN);
+      const chosen = r === row && button < 0;
+      const cell = (p, a, b) => {
+        const x = element('div', 'cell' + (p ? '' : ' none') + (p && p.to <= now ? ' over' : '') + (p && p.from <= now && p.to > now ? ' live' : '') + (chosen && a <= cursor && b > cursor ? ' selected' : ''), p ? p.title || '(senza titolo)' : '');
+        place(x, a, b);
+        x.dataset.at = Math.max(a, start);
+        line.append(x);
+      };
+      let t = start;
+      for (const p of list) {
+        if (p.from > t) cell(null, t, p.from);
+        cell(p, p.from, p.to);
+        t = p.to;
+      }
+      if (t < start + SPAN) cell(null, t, start + SPAN);
+      e.append(head, line);
+      return e;
+    }));
+    $('guide-now').hidden = now < start || now > start + SPAN;
+    $('guide-now').style.setProperty('--at', (now - start) / SPAN);
+    const c = shown[row], p = programmeAt(c, cursor);
+    $('guide-name').textContent = p ? p.title || '(senza titolo)' : c ? 'Nessuna informazione' : 'Nessun canale in questo gruppo';
+    $('guide-facts').textContent = c ? c.name + ' · ' + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
+    $('guide-text').textContent = (p && p.description) || '';
+    $('guide-hints').textContent = button >= 0
+      ? '← → scegli · OK conferma · ↓ torna ai canali · Indietro chiude'
+      : '← → programma · OK ' + (canDo() ? 'che cosa farne' : 'guarda o dettagli') + ' · CH+ CH− pagina · numeri vai al canale · ↑ in cima per cambiare giorno · Indietro chiude';
+    load();
+  }
+
+  /// Porta la selezione all'ora [t], spostando le ore visibili se serve.
+  function goTo(t) {
+    cursor = limit(t);
+    if (cursor < start || cursor >= start + SPAN) start = half(cursor);
+    draw();
+  }
+
+  function sideways(step) {
+    const p = programmeAt(shown[row], cursor);
+    if (step > 0) { goTo(p ? p.to : half(cursor) + 30 * MINUTE); return; }
+    const before = (p ? Math.min(p.from, cursor) : half(cursor)) - 1;
+    const q = programmeAt(shown[row], before);
+    // Un programma lungo cominciato prima delle ore visibili: ci si ferma lì.
+    goTo(q ? Math.max(q.from, before - SPAN) : half(before));
+  }
+
+  function openCell() {
+    const c = shown[row], p = programmeAt(c, cursor);
+    if (!c) return;
+    const watch = () => { selected = row; play(c); };
+    if (!p) { watch(); return; }
+    if (canDo()) { openProgramme(c, Object.assign({}, p, { stop: new Date(p.to).toISOString() }), draw); return; }
+    if (p.from <= Date.now() && p.to > Date.now()) { watch(); return; }
+    choose(p.title || '(senza titolo)', c.name + ' · ' + moment(p.start) + '–' + hour(p.to) + (p.description ? '\n' + p.description : ''), [['Guarda il canale adesso', watch], ['Chiudi', null]]);
+  }
+
+  function guideKey(key) {
+    if (button >= 0 && ['left', 'right', 'ok', 'up', 'down'].includes(key)) {
+      if (key === 'left') button = Math.max(0, button - 1);
+      else if (key === 'right') button = Math.min(buttons.length - 1, button + 1);
+      else if (key === 'down') button = -1;
+      else if (key === 'ok') { goTo(buttons[button][1]()); return true; }
+      draw();
+      return true;
+    }
+    switch (key) {
+      case 'up': if (row > 0) row--; else button = 0; break;
+      case 'down': row++; break;
+      case 'pageUp': row -= ROWS; break;
+      case 'pageDown': row += ROWS; button = -1; break;
+      case 'left': sideways(-1); return true;
+      case 'right': sideways(1); return true;
+      case 'rewind': goTo(cursor - 3 * HOUR); return true;
+      case 'forward': goTo(cursor + 3 * HOUR); return true;
+      case 'ok': openCell(); return true;
+      case 'back': case 'green': guide.close(); return true;
+      case 'stop': case 'play': case 'pause': case 'toggle': return true;
+      default: return !!extra && extra.key(key);
+    }
+    draw();
+    return true;
+  }
+
+  guide = {
+    /// Apre la griglia sul canale scelto (o su quello che si guarda).
+    open() {
+      if (view === 'watch' && playing && playing.item) return;
+      if (view !== 'guide') from = view;
+      const here = view === 'watch' ? shown.findIndex((c) => c.id === playing.id) : column === 'channels' ? selected : 0;
+      row = Math.max(0, here);
+      button = -1;
+      cursor = Date.now();
+      start = half(cursor);
+      show('guide');
+    },
+    close() {
+      if (from === 'watch' && playing) { show('watch'); return; }
+      selected = Math.max(0, row);
+      column = 'channels';
+      show('browse');
+    },
+    key: guideKey,
+    draw,
+    channel: () => shown[row],
+    /// Numero scritto col telecomando: la selezione va su quel canale.
+    select(c) { row = Math.max(0, shown.indexOf(c)); button = -1; draw(); },
+  };
+
+  $('guide-buttons').addEventListener('click', (e) => { const i = e.target.dataset.button; if (i !== undefined) { button = Number(i); guideKey('ok'); } });
+  $('guide-rows').addEventListener('click', (e) => {
+    const line = e.target.closest('.line'), cell = e.target.closest('.cell');
+    if (!line) return;
+    row = Number(line.dataset.row);
+    button = -1;
+    if (cell) cursor = Number(cell.dataset.at);
+    draw();
+    if (cell) openCell();
+  });
+  $('guide-rows').addEventListener('wheel', (e) => { row += e.deltaY > 0 ? 3 : -3; draw(); }, { passive: true });
+}
 ''';
