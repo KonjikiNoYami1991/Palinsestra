@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:test/test.dart';
@@ -243,6 +246,46 @@ void main() {
       ]);
       expect(lib.allChannels.single.variants.length, 2);
       expect(lib.allChannels.single.key, ChannelKey.tvgId('Rai1.it'));
+    });
+
+    test('stesso tvg-id su canali diversi: restano separati', () {
+      final lib = build([
+        pl('a', [
+          ('Sports 1', 'G', 'sports.ae'),
+          ('Sports 2', 'G', 'sports.ae'),
+          ('Sports 2 HD', 'G', 'sports.ae'),
+          ('НТВ', 'G', null),
+          ('СТС', 'G', null),
+        ]),
+      ]);
+      expect(
+        [for (final c in lib.allChannels) c.variants.length],
+        [1, 2, 1, 1],
+      );
+      expect({for (final c in lib.allChannels) c.key}.length, 4);
+    });
+
+    // Gli stessi casi li controlla l'app per TV LG.
+    test('nomi uguali e diversi (names.json)', () {
+      const norm = NameNormalizer();
+      final cases = jsonDecode(
+        File('test/names.json').readAsStringSync(),
+      ) as Map<String, Object?>;
+      for (final MapEntry(:key, :value) in cases.entries) {
+        for (final pair in (value! as List).cast<List<Object?>>()) {
+          final [a, b] = pair.cast<String>();
+          expect(
+            norm.channelKey(a) == norm.channelKey(b),
+            key == 'same',
+            reason: '$a / $b',
+          );
+          expect(
+            norm.identityKey(a) == norm.identityKey(b),
+            key != 'different',
+            reason: '$a / $b',
+          );
+        }
+      }
     });
 
     test('stesso nome ma tvg-id diversi → canali diversi', () {

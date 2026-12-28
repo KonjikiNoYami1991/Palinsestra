@@ -176,9 +176,12 @@ class LibraryBuilder {
       if (split[i]) continue;
       final id = vs[i].tvgId;
       if (id != null) {
-        final j = byId[id];
+        // Lo stesso id su nomi diversi (`Sports 1` e `Sports 2`) è un errore
+        // della lista: sono canali diversi.
+        final same = '$id\n${rules.normalizer.identityKey(vs[i].title)}';
+        final j = byId[same];
         if (j == null) {
-          byId[id] = i;
+          byId[same] = i;
         } else {
           uf.union(i, j, force: true);
         }
@@ -197,17 +200,20 @@ class LibraryBuilder {
     for (var i = 0; i < vs.length; i++) {
       members.putIfAbsent(uf.find(i), () => []).add(vs[i]);
     }
-    return [for (final list in members.values) _makeNode(list)];
+    final ids = <String>{};
+    return [for (final list in members.values) _makeNode(list, ids)];
   }
 
-  ChannelNode _makeNode(List<ChannelVariant> vs) {
+  /// [ids]: `tvg-id` già usati come chiave nel gruppo; il secondo canale con lo
+  /// stesso id si riconosce dal nome.
+  ChannelNode _makeNode(List<ChannelVariant> vs, Set<String> ids) {
     final first = vs.first;
     final ChannelKey key;
     if (vs.length == 1 && rules.splitVariants.contains(first.key)) {
       key = ChannelKey.variant(first.key);
     } else {
       final id = vs.map((v) => v.tvgId).nonNulls.firstOrNull;
-      key = id != null
+      key = id != null && ids.add(id)
           ? ChannelKey.tvgId(id)
           : ChannelKey.name(first.nameKey, first.source.id);
     }

@@ -15,18 +15,31 @@ const AGAIN = 24 * 3600000;
 const QUALITY = new Set(('sd hd fhd uhd qhd hq lq 2k 4k 8k hdr hevc h264 h265 avc av1 480p 576p 576i 720p 1080p 1080i 2160p '
   + '25fps 30fps 50fps 60fps backup alt bk').split(' '));
 const SMALL = { 'ᴴ': 'h', 'ᴰ': 'd', 'ᶠ': 'f', 'ᵁ': 'u', 'ˢ': 's', 'ᴷ': 'k', 'ᴿ': 'r', 'ß': 'ss' };
-const tokens = (s) => s.match(/[a-z0-9]+|\+\d*/g) || [];
+// Lettere di ogni alfabeto, o «НТВ» e «СТС» sembrerebbero lo stesso canale.
+const tokens = (s) => s.match(/[\p{L}\p{M}\p{N}]+|\+\d*/gu) || [];
 
 /** Chiave del nome di un canale: `RAI1 ᴴᴰ` e `Rai 1` danno `rai 1`. */
 function nameKey(name) {
-  let s = Array.from(String(name).toLowerCase()).map((c) => SMALL[c] || c).join('').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  let s = Array.from(String(name).toLowerCase()).map((c) => SMALL[c] || c).join('')
+    // Simboli come Ⓖ: NFKD ne farebbe una lettera.
+    .replace(/\p{So}/gu, ' ').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
   s = s.replace(/h\.26/g, 'h26').replace(/[([{]([^)\]}]*)[)\]}]/g, (all, inner) => {
     const t = tokens(inner);
     return t.length && t.every((x) => QUALITY.has(x)) ? ' ' : ' ' + inner + ' ';
   });
   const t = tokens(s);
   while (t.length > 1 && QUALITY.has(t[t.length - 1])) t.pop();
-  return t.map((x) => x.replace(/([a-z])(?=\d)|(\d)(?=[a-z])/g, '$1$2 ')).join(' ');
+  if (!t.length) return s.trim();
+  return t.map((x) => x.replace(/([\p{L}\p{M}])(?=\d)|(\d)(?=\p{L})/gu, '$1$2 ')).join(' ');
+}
+
+const FILLERS = new Set(['tv', 'it', 'ita', 'italy', 'live', 'streaming']);
+
+/** Nome all'osso, per due voci con lo stesso `tvg-id`: come NameNormalizer.identityKey. */
+function identityKey(name) {
+  const all = nameKey(String(name).toLowerCase().replace(/^\s*[a-z]{2,3}\s*[:|]\s*(?=\S)/, '')).split(' ');
+  const kept = all.filter((t) => !FILLERS.has(t) && !QUALITY.has(t));
+  return (kept.length ? kept : all).join('').replace(/(uno|one)$/, '1').replace(/(due|two)$/, '2').replace(/(tre|three)$/, '3');
 }
 
 class LcnTable {
@@ -134,4 +147,4 @@ class Lcn {
   }
 }
 
-module.exports = { Lcn, isLcn, nameKey };
+module.exports = { Lcn, isLcn, nameKey, identityKey };

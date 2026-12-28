@@ -732,7 +732,10 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [~] **Manager** (richiesta utente): l'app per computer e telefono trova da sola le TV in rete e ne gestisce le liste
       (`device_manager.dart`, «TV e altri dispositivi…»; mai provato con una TV vera). Manca la sincronia nei due sensi:
       attivabile per ogni TV, prima volta = unione, cancellazioni sempre chieste
-- [ ] Canali doppi una volta sola, con le varianti, anche sulla TV LG e nella pagina di gestione (richiesta utente)
+- [x] Canali doppi una volta sola, con le varianti, anche sulla TV LG e nella pagina di gestione (richiesta utente): stessi
+      criteri nell'app (`normalize.dart`, `builder.dart`) e sulla TV (`service/variants.js`), casi comuni in
+      `library_core/test/names.json`. Corretto anche nell'app: i nomi non latini diventavano un canale solo, e così i canali
+      diversi con lo stesso `tvg-id`. Provato con la playlist Free-TV (2168 voci)
 - [ ] **Server come gestore** (richiesta utente): stessi dispositivi associati, modifiche consegnate quando una TV si riaccende
 - [ ] **Tutte le funzioni** per chi si appoggia al server, webOS e Android TV comprese (richiesta utente): registrazioni,
       preferiti, film e serie, replay, VPN fatta dal server
