@@ -66,12 +66,13 @@ class Remote {
     this.http = null;
     this.opening = null;
     this.busy = false;
+    this.leaving = 0; // risposte da finire prima di chiudere la porta
     this.done = new Map(); // richieste recenti: `op` → esito
   }
 
   /** Apre o chiude la porta secondo il bisogno. */
   update() {
-    if (this.code || this.devices.length) return this.listen();
+    if (this.code || this.devices.length || this.leaving) return this.listen();
     this.close();
     return Promise.resolve();
   }
@@ -137,8 +138,9 @@ class Remote {
         res.end(pageFile(page[1]));
         return;
       }
-      // Per farsi trovare dall'app in rete: dice solo che cosa c'è qui.
-      if (req.method === 'GET' && req.url === '/hello') { reply(res, 200, { app: 'palinsestra', device: 'TV LG', pairing: !!this.code }); return; }
+      // Per farsi trovare dall'app in rete: dice solo che cosa c'è qui, e
+      // con l'inizio delle impronte chi è già collegato ci riconosce.
+      if (req.method === 'GET' && req.url === '/hello') { reply(res, 200, { app: 'palinsestra', device: 'TV LG', pairing: !!this.code, keys: this.devices.map((d) => d.hash.slice(0, 16)) }); return; }
       if (req.method === 'POST' && req.url === '/login') { await this.login(req, res); return; }
       const device = this.deviceOf(req);
       if (!device) { reply(res, 401, { message: 'Dispositivo non collegato: serve il codice mostrato dalla TV' }); return; }
@@ -155,21 +157,25 @@ class Remote {
   }
 
   async login(req, res) {
-    const { code } = await body(req);
+    const { code, name } = await body(req);
     if (!this.code) throw new UserError('La TV non sta mostrando nessun codice: apri «Gestisci dal telefono o dal computer»');
     // Sei cifre bastano solo se non si può provare a oltranza.
     if (this.wrong >= MAX_WRONG) throw new UserError('Troppi codici sbagliati: sulla TV esci da quella schermata e rientra');
     if (!sameText(code, this.code)) { this.wrong++; throw new UserError('Codice sbagliato: è quello mostrato dalla TV'); }
     this.code = null; // vale una volta sola
     const token = crypto.randomBytes(32).toString('hex');
-    await this.setDevices(this.devices.concat({ hash: hash(token), name: deviceName(req.headers['user-agent']) }).slice(-MAX_DEVICES));
+    await this.setDevices(this.devices.concat({ hash: hash(token), name: (typeof name === 'string' && name.trim().slice(0, 40)) || deviceName(req.headers['user-agent']) }).slice(-MAX_DEVICES));
     reply(res, 200, { token });
   }
 
   async setDevices(devices) {
     const before = this.devices;
     this.devices = devices;
-    try { await this.changed(); } catch (e) { this.devices = before; throw e; }
+    try { await this.changed(); } catch (e) {
+      // Chi è stato tolto resta fuori comunque; chi non è salvato non entra.
+      this.devices = devices.filter((d) => before.includes(d));
+      throw e;
+    }
   }
 
   async route(req, res, device) {
@@ -180,8 +186,9 @@ class Remote {
     const data = await body(req);
     if (look) { reply(res, 200, await this.library[action](data)); return; }
     if (action === 'leave') {
+      this.leaving++;
+      res.on('close', () => { this.leaving--; this.update().catch(() => {}); });
       await this.setDevices(this.devices.filter((d) => d !== device));
-      res.on('finish', () => this.update().catch(() => {}));
       reply(res, 200, {});
       return;
     }

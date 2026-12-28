@@ -330,6 +330,18 @@ test('gestione dal telefono', async () => {
     assert.ok((await attempt(again.code)).json.message.startsWith('Troppi'));
     await tv('DELETE', 'pair');
     await assert.rejects(attempt(again.code));
+
+    // L'unico dispositivo si scollega: riceve la conferma, poi la porta si
+    // chiude e il suo token non vale più nemmeno se la TV tarda a salvare.
+    const last = (await tv('POST', 'pair')).json;
+    const at = 'http://127.0.0.1:' + new URL(last.urls[0]).port;
+    const pass = (await ask(at + '/login', { method: 'POST', body: JSON.stringify({ code: last.code }) })).json.token;
+    await tv('DELETE', 'pair');
+    const left = await ask(at + '/api/leave', { method: 'POST', headers: { Authorization: 'Bearer ' + pass }, body: '{}' });
+    assert.strictEqual(left.status, 200);
+    assert.deepStrictEqual(saved.devices, []);
+    await wait(100);
+    await assert.rejects(ask(at + '/hello'));
   } finally { following = false; s.close(); up.close(); await follow; }
 });
 

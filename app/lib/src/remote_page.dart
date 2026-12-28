@@ -482,7 +482,8 @@ $('remove').onclick = async () => {
 };
 $('remove').onblur = () => { delete $('remove').dataset.sure; $('remove').textContent = 'Togli'; };
 $('leave').onclick = async () => {
-  try { await ask('api/leave', {}); } catch (e) { say(e.message, true); return; }
+  // Senza più il token la TV l'ha già scollegato: si era persa la risposta.
+  try { await ask('api/leave', {}); } catch (e) { if (token) { say(e.message, true); return; } }
   token = state = null;
   store.set(null);
   showLogin();

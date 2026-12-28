@@ -17,6 +17,19 @@ import 'library_controller.dart';
 import 'remote_page.dart';
 import 'remote_view.dart';
 
+/// Un indirizzo IPv4 privato, cioè di una rete di casa (o di questo stesso
+/// dispositivo).
+bool isHomeAddress(InternetAddress address) {
+  final p = address.rawAddress;
+  return p.length == 4 &&
+      (p[0] == 10 ||
+          p[0] == 127 ||
+          (p[0] == 172 && p[1] >= 16 && p[1] < 32) ||
+          (p[0] == 192 && p[1] == 168) ||
+          (p[0] == 169 && p[1] == 254) ||
+          (p[0] == 100 && p[1] >= 64 && p[1] < 128));
+}
+
 /// Un telefono o un computer che può gestire le playlist da fuori. Della sua
 /// chiave si tiene solo l'impronta.
 @immutable
@@ -224,16 +237,9 @@ class RemoteLists extends ChangeNotifier {
   /// Solo reti private, o la stessa di questo dispositivo: la pagina non deve
   /// mai rispondere a Internet.
   static Future<bool> _atHome(InternetAddress address) async {
+    if (isHomeAddress(address)) return true;
     final p = address.rawAddress;
     if (p.length != 4) return false;
-    if (p[0] == 10 ||
-        p[0] == 127 ||
-        (p[0] == 172 && p[1] >= 16 && p[1] < 32) ||
-        (p[0] == 192 && p[1] == 168) ||
-        (p[0] == 169 && p[1] == 254) ||
-        (p[0] == 100 && p[1] >= 64 && p[1] < 128)) {
-      return true;
-    }
     return (await _own()).any((a) {
       final mine = a.rawAddress;
       return mine[0] == p[0] && mine[1] == p[1] && mine[2] == p[2];
@@ -275,11 +281,13 @@ class RemoteLists extends ChangeNotifier {
       }
       final Object? answer;
       if (req.method == 'GET' && path == '/hello') {
-        // Per farsi trovare dall'app in rete: dice solo che cosa c'è qui.
+        // Per farsi trovare dall'app in rete: dice solo che cosa c'è qui, e
+        // con l'inizio delle impronte chi è già collegato ci riconosce.
         answer = {
           'app': 'palinsestra',
           'device': 'Android',
           'pairing': _code != null,
+          'keys': [for (final d in _devices) d.hash.substring(0, 16)],
         };
       } else if (req.method == 'POST' && path == '/login') {
         answer = await _login(req);
@@ -390,7 +398,10 @@ class RemoteLists extends ChangeNotifier {
     final all = [
       ..._devices,
       RemoteDevice(
-        name: _nameOf(req.headers.value(HttpHeaders.userAgentHeader) ?? ''),
+        name: switch (_text(data, 'name', 40)) {
+          '' => _nameOf(req.headers.value(HttpHeaders.userAgentHeader) ?? ''),
+          final name => name,
+        },
         hash: _hash(token),
       ),
     ];
