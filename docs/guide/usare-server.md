@@ -45,6 +45,15 @@ In **Indirizzi per i player** trovi i due link da dare ai lettori:
 > [!WARNING]
 > Anche questi link sono riservati: chi li ha può guardare i tuoi canali.
 
+### Il link di un canale solo
+
+In **Canali e link** cerca il canale e premi **Link**. Per ogni versione trovi due indirizzi da copiare:
+
+- **Link del server**: va bene per qualunque lettore di casa;
+- **Link originale**: quello del fornitore, scritto nella tua playlist.
+
+Utente, password e token sono coperti da `***` finché non premi **Mostra tutto**. **Copia** prende sempre il link intero.
+
 ### Gruppi, ordine e numeri
 
 **Gruppi e ordine dei canali** apre la stessa pagina che gestisce le TV: nascondi i gruppi che non guardi, trascina per
@@ -124,6 +133,8 @@ Facoltativi. In **Utenti › Aggiungi un utente** scrivi un nome e ottieni **ind
 dispositivi. Per ognuno scegli:
 
 - i **gruppi da nascondere**;
+- se **vede il link originale dei canali**: spento all'inizio, perché può contenere le credenziali del tuo abbonamento. Senza,
+  sui suoi dispositivi compare il link del server. Lo stesso vale per chi usa l'indirizzo comune;
 - se **vede le registrazioni**, se può **registrare** e se vede **film e serie**. Gli utenti a cui avevi già nascosto dei gruppi
   partono senza film e senza registrare: decidi tu se accenderli.
 

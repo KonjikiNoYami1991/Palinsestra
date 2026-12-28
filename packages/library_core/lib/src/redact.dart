@@ -40,3 +40,40 @@ String redactUrl(String url) {
   }
   return out.toString();
 }
+
+final _userInfo = RegExp(
+  r'^([a-z][a-z0-9+.\-]*://)[^/?#|]+@',
+  caseSensitive: false,
+);
+final _parameter = RegExp(r'([?&|])([^=&|?#]+)=([^&|#]*)');
+final _secretName = RegExp(
+  'token|pass|auth|secret|cookie|signature|api_?key',
+  caseSensitive: false,
+);
+final _xtreamPath = RegExp(
+  r'^([a-z]+://[^/?#|]+(?:/[^/?#|]+)*?/(?:live|movie|series|timeshift))/[^/?#|]+/[^/?#|]+/',
+  caseSensitive: false,
+);
+final _xtreamShort = RegExp(
+  r'^([a-z]+://[^/?#|]+)/[^/?#|]+/[^/?#|]+/(\d+(?:\.\w+)?(?:[?#|]|$))',
+  caseSensitive: false,
+);
+
+/// Il link di un canale da far vedere a chi guarda, con utente, password e
+/// token coperti finché non chiede di vederli.
+///
+/// Rispetto a [redactUrl] copre anche il percorso degli Xtream Codes
+/// (`/live/utente/password/1.ts`, `/utente/password/1`) e le intestazioni
+/// dopo `|`, e funziona pure con gli indirizzi scritti male. Meglio coprire
+/// qualcosa di troppo: il link intero resta a un clic.
+String coverLink(String url) => url
+    .trim()
+    .replaceFirstMapped(_userInfo, (m) => '${m[1]}***@')
+    .replaceAllMapped(_parameter, (m) {
+      final name = m[2]!.toLowerCase();
+      return secretQueryKeys.contains(name) || _secretName.hasMatch(name)
+          ? '${m[1]}${m[2]}=***'
+          : m[0]!;
+    })
+    .replaceFirstMapped(_xtreamPath, (m) => '${m[1]}/***/***/')
+    .replaceFirstMapped(_xtreamShort, (m) => '${m[1]}/***/***/${m[2]}');

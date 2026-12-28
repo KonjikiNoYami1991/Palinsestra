@@ -824,6 +824,8 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [x] Playlist M3U "pulita" e XMLTV unificata generate dal server (anche per Kodi, VLC e altri player)
 - [x] **Proxy/relay degli stream**: una sola connessione verso la sorgente condivisa tra più client
       (MPEG-TS e HLS), failover sicuro lato server, senza ricodifica
+- [x] Link di ogni canale nella pagina di amministrazione (richiesta utente): del server e originale, credenziali coperte,
+      copia; `GET /tv/link` per TV e app, link originale solo con il permesso dell'utente (`providerLinks`)
 - [x] Replay (catch-up) tramite il server; film e serie Xtream con la stessa API (`/player_api.php`)
 - [ ] Proxy: DASH, udp/rtp/rtsp, limite di connessioni per sorgente
 - [x] App: «Collega un server Palinsestra» (indirizzo e token); nell'app resta solo il token dei player
