@@ -15,6 +15,10 @@ enum AccessLevel {
   /// player, quindi non deve permettere altro).
   player,
 
+  /// Come [player], e in più registrare. Mai negli indirizzi: lo ricevono
+  /// solo i dispositivi collegati da chi amministra.
+  control,
+
   /// Tutto.
   admin,
 }
@@ -54,9 +58,19 @@ final class AccessTokens {
   final String admin;
   final String player;
 
+  /// Token per registrare che accompagna [viewer], cioè [player] o quello di
+  /// un utente: cambiando quello cambia anche questo.
+  String controlOf(String viewer) => Hmac(
+    sha256,
+    utf8.encode(admin),
+  ).convert(utf8.encode('palinsestra-control\n$viewer')).toString();
+
+  late final String control = controlOf(player);
+
   AccessLevel levelOf(String? token) {
     if (token == null || token.isEmpty) return AccessLevel.none;
     if (sameToken(token, admin)) return AccessLevel.admin;
+    if (sameToken(token, control)) return AccessLevel.control;
     if (sameToken(token, player)) return AccessLevel.player;
     return AccessLevel.none;
   }

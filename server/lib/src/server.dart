@@ -14,6 +14,7 @@ import 'access.dart';
 import 'admin_page.dart';
 import 'backup.dart';
 import 'config.dart';
+import 'films.dart';
 import 'mpegts_js.dart';
 import 'settings.dart';
 import 'shared_state.dart';
@@ -21,6 +22,7 @@ import 'tv.dart';
 import 'tv_page.dart';
 import 'users.dart';
 import 'vault.dart';
+import 'viewing.dart';
 
 /// Errore da mandare al client come JSON.
 final class ApiError implements Exception {
@@ -87,6 +89,8 @@ final class PalinsestraServer {
     );
     server.ready = server._load();
     server.backup.start();
+    server.films.start();
+    unawaited(server.ready.then((_) => server._checkFilms()));
     server.recorder.start();
     // Le regole aspettano la libreria: gli identificativi dei canali.
     server.auto.start();
@@ -134,6 +138,15 @@ final class PalinsestraServer {
     file: File('${config.dataDir.root}/record-rules.json'),
     log: _log,
   );
+  late final ViewingStates viewing = ViewingStates(
+    Directory('${config.dataDir.root}/sync'),
+    _log,
+  );
+  late final Films films = Films(
+    backend,
+    File('${config.dataDir.root}/film-sources.json'),
+    _log,
+  );
   final pairing = TvPairing();
   final HttpServer _http;
   final void Function(String message) _log;
@@ -166,8 +179,16 @@ final class PalinsestraServer {
     if (u.library case final library?) _index = ChannelIndex.of(library);
   }
 
+  /// Sorgenti cambiate: film e serie seguono, senza far aspettare nessuno.
+  void _checkFilms({String? force}) => unawaited(
+    films
+        .check(force: force)
+        .onError<Object>((e, _) => _log('Film e serie: ${e.runtimeType}')),
+  );
+
   Future<void> close() async {
     backup.stop();
+    films.close();
     await auto.close();
     await recorder.close();
     await hub.close();
@@ -189,6 +210,8 @@ final class PalinsestraServer {
       await _error(res, e.status, e.code, e.message);
     } on StreamUnavailable catch (e) {
       await _error(res, HttpStatus.badGateway, 'stream', e.message);
+    } on XtreamException catch (e) {
+      await _error(res, HttpStatus.badGateway, 'catalogue', e.message);
     } on VaultReadOnlyException catch (e) {
       await _error(res, HttpStatus.conflict, 'credentials', '$e');
     } on Object catch (e) {
@@ -262,6 +285,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/css', tvCss);
       case ['tv', 'tv.js']:
         return _asset(req, 'text/javascript', tvJs);
+      case ['tv', 'extra.js']:
+        return _asset(req, 'text/javascript', tvExtraJs);
       case ['tv', 'mpegts.js']:
         return _mpegts(req);
       case ['tv', 'pair']:
@@ -271,7 +296,10 @@ final class PalinsestraServer {
       case ['tv', 'pair', final key]:
         _allow(req, const {'GET'});
         final found = pairing.collect(key) ?? (throw _notFound);
-        return _json(req.response, {'token': found.token});
+        return _json(req.response, {
+          'token': found.token,
+          'control': ?found.control,
+        });
       case ['tv', 'channels']:
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
@@ -300,8 +328,48 @@ final class PalinsestraServer {
         return hub.servePart(req, id, part, query: 'token=${viewer.token}');
       case ['recordings', final id]:
         return _recordingFile(req, _viewer(req), id);
+      case ['tv', 'recordings']:
+        // Chi può solo guardare vede solo quelle finite.
+        final viewer = _viewer(req);
+        _allow(req, const {'GET'});
+        return _json(req.response, [
+          for (final r in _recordings(req, viewer))
+            if (viewer.control || (r! as Map)['state'] == 'done') r,
+        ]);
+      case ['tv', 'films', ...final rest]:
+        _allow(req, const {'GET'});
+        return _films(req, _viewer(req), rest);
+      case ['replay', final id]:
+        return _replay(req, _viewer(req), id);
+      case ['replay', final key, final part]:
+        final viewer = _viewer(req);
+        _allow(req, const {'GET'});
+        final c = _index?[key.split('-').first];
+        if (c == null || !viewer.sees(c)) throw _notFound;
+        return hub.servePart(req, key, part, query: 'token=${viewer.token}');
+      case ['player_api.php']:
+        return _xtream(req);
+      case [('movie' || 'series') && final kind, _, final token, final file]:
+        return _film(req, _viewer(req, token: token), kind, file);
+      case ['movie' || 'series', _, final token, final key, final part]:
+        final viewer = _viewer(req, token: token);
+        _allow(req, const {'GET'});
+        return hub.servePart(req, key, part, query: 'token=${viewer.token}');
+      case ['viewing']:
+        return _viewing(req, _viewer(req));
       case ['sync']:
         return _sync(req, _viewer(req));
+      // Dalla TV e dall'app: ognuno solo per ciò che vede.
+      case ['v1', 'recordings' || 'rules', ...]:
+        final viewer = _viewer(req);
+        if (!viewer.control) throw _denied;
+        return _recordingApi(req, path.sublist(1), viewer);
+      case ['v1', 'search']:
+        _allow(req, const {'GET'});
+        return _json(req.response, await _search(req, _viewer(req)));
+      case ['v1', 'channels', final id, 'guide']:
+        _allow(req, const {'GET'});
+        return _json(req.response, await _guide(req, id, _viewer(req)));
       case ['v1', ...final rest]:
         _needAdmin(req);
         return _api(req, rest);
@@ -348,14 +416,41 @@ final class PalinsestraServer {
   );
 
   /// Chi guarda: un utente, o "tutti" con il token comune dei player.
-  _Viewer _viewer(HttpRequest req) {
-    final token = _headerToken(req) ?? req.uri.queryParameters['token'];
-    if (tokens.levelOf(token) != AccessLevel.none) {
+  ///
+  /// Registrare si può solo con il token nell'intestazione: quello che sta
+  /// negli indirizzi serve a guardare e basta.
+  _Viewer _viewer(HttpRequest req, {String? token}) {
+    final header = _headerToken(req);
+    final given = header ?? token ?? req.uri.queryParameters['token'];
+    final level = tokens.levelOf(given);
+    if (level != AccessLevel.none &&
+        !(level == AccessLevel.control && header == null)) {
       // Negli indirizzi riscritti mai il token di amministrazione.
-      return _Viewer(tokens.player, null);
+      return _Viewer(
+        tokens.player,
+        null,
+        control: header != null && level.index >= AccessLevel.control.index,
+      );
     }
-    final user = token == null ? null : users.byToken(token);
-    return user == null ? throw _denied : _Viewer(user.token, user);
+    if (given != null) {
+      if (users.byToken(given) case final u?) return _Viewer(u.token, u);
+      if (header != null) {
+        for (final u in users.all) {
+          if (sameToken(header, tokens.controlOf(u.token))) {
+            return _Viewer(u.token, u, control: u.canRecord);
+          }
+        }
+      }
+    }
+    throw _denied;
+  }
+
+  /// Token per registrare di chi guarda con [token] (`null` se non può).
+  String? _controlFor(String? token) {
+    if (token == null) return null;
+    if (sameToken(token, tokens.player)) return tokens.control;
+    final user = users.byToken(token);
+    return user != null && user.canRecord ? tokens.controlOf(user.token) : null;
   }
 
   static String? _headerToken(HttpRequest req) {
@@ -563,6 +658,196 @@ final class PalinsestraServer {
     }
   }
 
+  // --------------------------------------------------- replay, film e serie
+
+  /// Rivede un programma dall'archivio della sorgente: `start` ed `end` in
+  /// secondi Unix, come li scrive la playlist.
+  Future<void> _replay(HttpRequest req, _Viewer viewer, String id) async {
+    _allow(req, const {'GET', 'HEAD'});
+    final channel = _library[id];
+    if (channel == null || !viewer.sees(channel)) throw _notFound;
+    final found = channel.replay ?? (throw _notFound);
+    final (variant, info) = found;
+    final a = int.tryParse(req.uri.queryParameters['start'] ?? '');
+    final b = int.tryParse(req.uri.queryParameters['end'] ?? '');
+    if (a == null || b == null || a < 0 || b <= a || b - a > 86400) {
+      throw const ApiError(400, 'invalid', 'start, end: orari non validi');
+    }
+    DateTime time(int s) =>
+        DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true);
+    final now = DateTime.now();
+    if (!canReplay(info, time(a), now: now)) {
+      throw const ApiError(
+        404,
+        'archive',
+        'Non è più (o non ancora) in archivio',
+      );
+    }
+    final url = catchupUrl(
+      variant.entry,
+      info,
+      start: time(a),
+      end: time(b),
+      now: now,
+    );
+    if (url == null) throw _notFound;
+    if (req.method == 'HEAD') return req.response.close();
+    await hub.serve(
+      req,
+      fileChannel(
+        '$id-$a-$b',
+        name: channel.node.name,
+        url: url,
+        source: variant.source,
+        seconds: b - a,
+        headers: variant.streamHeaders,
+        from: variant,
+      ),
+      query: 'token=${viewer.token}',
+    );
+  }
+
+  static MediaKind _kind(String? name) => switch (name) {
+    'movie' => MediaKind.movie,
+    'series' => MediaKind.series,
+    _ => throw _notFound,
+  };
+
+  /// Catalogo per la TV: `films/<movie|series>` (una pagina di titoli),
+  /// `…/categories`, `…/<id>` (scheda).
+  Future<void> _films(
+    HttpRequest req,
+    _Viewer viewer,
+    List<String> path,
+  ) async {
+    final q = req.uri.queryParameters;
+    final Object? data;
+    switch (path) {
+      case [final kind]:
+        data = await films.page(
+          viewer.user,
+          _kind(kind),
+          category: q['category'],
+          text: q['q'] ?? '',
+          sort:
+              MediaSort.values.asNameMap()[q['sort'] ?? ''] ?? MediaSort.server,
+          offset: (int.tryParse(q['offset'] ?? '') ?? 0).clamp(0, 1 << 31),
+          limit: (int.tryParse(q['limit'] ?? '') ?? 60).clamp(1, 200),
+        );
+      case [final kind, 'categories']:
+        data = await films.categories(viewer.user, _kind(kind));
+      case [final kind, final id]:
+        data = await films.details(
+          viewer.user,
+          _kind(kind),
+          int.tryParse(id) ?? (throw _notFound),
+        );
+      default:
+        throw _notFound;
+    }
+    return _json(req.response, data ?? (throw _notFound));
+  }
+
+  /// Film ed episodi, con gli stessi indirizzi di un server Xtream Codes.
+  Future<void> _film(
+    HttpRequest req,
+    _Viewer viewer,
+    String kind,
+    String file,
+  ) async {
+    _allow(req, const {'GET', 'HEAD'});
+    final m = RegExp(r'^(\d{1,15})\.([A-Za-z0-9]{1,8})$').firstMatch(file);
+    final channel = m == null
+        ? null
+        : await films.channel(
+            viewer.user,
+            _kind(kind),
+            int.parse(m[1]!),
+            m[2]!,
+          );
+    if (channel == null) throw _notFound;
+    if (req.method == 'HEAD') return req.response.close();
+    await hub.serve(req, channel, query: 'token=${viewer.token}');
+  }
+
+  /// `player_api.php`: film e serie per l'app e per i player che conoscono
+  /// Xtream Codes (utente qualsiasi, password = token dei player). I canali
+  /// restano nella playlist M3U.
+  Future<void> _xtream(HttpRequest req) async {
+    _allow(req, const {'GET', 'POST'});
+    final q = req.uri.queryParameters;
+    final viewer = _viewer(req, token: q['password']);
+    final res = req.response;
+    int id(String key) => int.tryParse(q[key] ?? '') ?? (throw _notFound);
+    switch (q['action']) {
+      case null || '':
+        final base = Uri.parse(_base(req));
+        return _json(res, {
+          'user_info': {
+            'username': q['username'] ?? '',
+            'auth': 1,
+            'status': 'Active',
+            'exp_date': null,
+          },
+          'server_info': {
+            'url': base.host,
+            'port': '${base.port}',
+            'server_protocol': base.scheme,
+          },
+        });
+      case 'get_vod_info':
+        return _json(
+          res,
+          await films.xtreamDetails(
+                viewer.user,
+                MediaKind.movie,
+                id('vod_id'),
+              ) ??
+              (throw _notFound),
+        );
+      case 'get_series_info':
+        return _json(
+          res,
+          await films.xtreamDetails(
+                viewer.user,
+                MediaKind.series,
+                id('series_id'),
+              ) ??
+              (throw _notFound),
+        );
+      case ('get_vod_categories' ||
+              'get_vod_streams' ||
+              'get_series_categories' ||
+              'get_series') &&
+          final action:
+        res.headers
+          ..contentType = ContentType.json
+          ..set(HttpHeaders.cacheControlHeader, 'no-store');
+        var first = true;
+        await res.addStream(
+          films.xtreamList(viewer.user, action).map((v) {
+            final text = '${first ? '[' : ','}${jsonEncode(v)}';
+            first = false;
+            return utf8.encode(text);
+          }),
+        );
+        res.write(first ? '[]' : ']');
+        return res.close();
+      default:
+        return _json(res, const <Object?>[]);
+    }
+  }
+
+  /// Film cominciati, visti e "La mia lista", in comune tra i dispositivi.
+  Future<void> _viewing(HttpRequest req, _Viewer viewer) async {
+    _allow(req, const {'GET', 'POST'});
+    final owner = viewer.user?.id;
+    if (req.method == 'POST') {
+      viewing.add(owner, await _body(req, max: 4 * 1024 * 1024));
+    }
+    return _json(req.response, viewing.read(owner));
+  }
+
   // -------------------------------------------------------------------- API
 
   Future<void> _api(HttpRequest req, List<String> path) async {
@@ -572,25 +857,27 @@ final class PalinsestraServer {
         return _json(res, await _status(req));
       case ('GET', ['channels']):
         return _json(res, await _channels());
-      case ('GET', ['channels', final id, 'guide']):
-        return _json(res, await _guide(req, id));
       case ('GET', ['sources']):
         return _json(res, await _sources());
       case ('POST', ['sources']):
         final id = await _addSource(await _body(req));
+        _checkFilms();
         res.statusCode = HttpStatus.created;
         return _json(res, await _source(id));
       case ('PATCH', ['sources', final id]):
         await _editSource(id, await _body(req));
+        _checkFilms();
         return _json(res, await _source(id));
       case ('DELETE', ['sources', final id]):
         await _source(id);
         _apply(await backend.removeSource(id));
+        _checkFilms();
         return _json(res, {'removed': id});
       case ('POST', ['refresh']):
         final id = req.uri.queryParameters['source'];
         if (id != null) await _source(id);
         _apply(await backend.refreshNow(sourceId: id));
+        _checkFilms(force: id);
         return _json(res, await _sources());
       case ('GET', ['guides']):
         return _json(res, await _guides());
@@ -601,51 +888,28 @@ final class PalinsestraServer {
       case ('DELETE', ['guides', final name]):
         if (!await backend.removeGuide(name)) throw _notFound;
         return _json(res, await _guides());
-      case ('GET', ['recordings']):
-        return _json(res, _recordings(req));
-      case ('POST', ['recordings']):
-        await _addRecording(await _body(req));
-        res.statusCode = HttpStatus.created;
-        return _json(res, _recordings(req));
-      case ('POST', ['recordings', final id, 'stop']):
-        await recorder.stop(recorder[id] ?? (throw _notFound));
-        return _json(res, _recordings(req));
-      case ('POST', ['recordings', final id, 'pause' || 'resume']):
-        recorder.setPaused(
-          recorder[id] ?? (throw _notFound),
-          path.last == 'pause',
-        );
-        return _json(res, _recordings(req));
-      case ('DELETE', ['recordings', final id]):
-        await recorder.remove(recorder[id] ?? (throw _notFound));
-        return _json(res, _recordings(req));
-      case ('GET', ['rules']):
-        return _json(res, _rules());
-      case ('POST', ['rules']):
-        await auto.save(_rule(await _body(req)));
-        res.statusCode = HttpStatus.created;
-        return _json(res, _rules());
-      case ('POST', ['rules', 'preview']):
-        return _json(res, _found(await auto.preview(_rule(await _body(req)))));
-      case ('PUT', ['rules', final id]):
-        if (!auto.rules.any((r) => r.id == id)) throw _notFound;
-        await auto.save(_rule(await _body(req), id: id));
-        return _json(res, _rules());
-      case ('DELETE', ['rules', final id]):
-        if (!await auto.remove(id)) throw _notFound;
-        return _json(res, _rules());
-      case ('GET', ['search']):
-        return _json(res, await _search(req));
       case ('GET', ['settings']):
         return _json(res, settings.toJson());
       case ('PATCH', ['settings']):
         _changeSettings(await _body(req));
         return _json(res, settings.toJson());
       case ('GET', ['groups']):
-        return _json(res, _groups());
+        return _json(res, [..._groups(), ...await films.groups()]);
       case ('POST', ['tv']):
         _pairTv(await _body(req));
         return _json(res, {'paired': true});
+      // Un dispositivo che guarda con questo token potrà anche registrare.
+      case ('POST', ['control']):
+        final token = _text(await _body(req), 'token');
+        final control = _controlFor(token);
+        if (control == null) {
+          throw const ApiError(
+            403,
+            'control',
+            'Chi usa questo indirizzo non può registrare',
+          );
+        }
+        return _json(res, {'control': control});
       case ('GET', ['users']):
         return _json(res, _users(req));
       case ('POST', ['users']):
@@ -665,6 +929,7 @@ final class PalinsestraServer {
         if (users[id] == null) throw _notFound;
         users.remove(id);
         shared.forget(id);
+        viewing.forget(id);
         return _json(res, _users(req));
       case ('GET', ['backups']):
         return _json(res, _backups());
@@ -674,6 +939,71 @@ final class PalinsestraServer {
         return _json(res, _backups());
     }
     throw _notFound;
+  }
+
+  /// Registrazioni e regole, per chi amministra e per i dispositivi che
+  /// possono registrare: [viewer] tocca solo quelle dei canali che vede.
+  Future<void> _recordingApi(
+    HttpRequest req,
+    List<String> path,
+    _Viewer viewer,
+  ) async {
+    final res = req.response;
+    Recording recording(String id) {
+      final r = recorder[id];
+      if (r == null || !_seesRecording(viewer, r)) throw _notFound;
+      return r;
+    }
+
+    RecordRule rule(String id) =>
+        auto.rules
+            .where((r) => r.id == id && _seesRule(viewer, r))
+            .firstOrNull ??
+        (throw _notFound);
+
+    switch ((req.method, path)) {
+      case ('GET', ['recordings']):
+        return _json(res, _recordings(req, viewer));
+      case ('POST', ['recordings']):
+        await _addRecording(await _body(req), viewer);
+        res.statusCode = HttpStatus.created;
+        return _json(res, _recordings(req, viewer));
+      case ('POST', ['recordings', final id, 'stop']):
+        await recorder.stop(recording(id));
+        return _json(res, _recordings(req, viewer));
+      case ('POST', ['recordings', final id, 'pause' || 'resume']):
+        recorder.setPaused(recording(id), path.last == 'pause');
+        return _json(res, _recordings(req, viewer));
+      case ('DELETE', ['recordings', final id]):
+        await recorder.remove(recording(id));
+        return _json(res, _recordings(req, viewer));
+      case ('GET', ['rules']):
+        return _json(res, _rules(viewer));
+      case ('POST', ['rules']):
+        await auto.save(_rule(await _body(req), viewer));
+        res.statusCode = HttpStatus.created;
+        return _json(res, _rules(viewer));
+      case ('POST', ['rules', 'preview']):
+        return _json(
+          res,
+          _found(await auto.preview(_rule(await _body(req), viewer))),
+        );
+      case ('PUT', ['rules', final id]):
+        rule(id);
+        await auto.save(_rule(await _body(req), viewer, id: id));
+        return _json(res, _rules(viewer));
+      case ('DELETE', ['rules', final id]):
+        await auto.remove(rule(id).id);
+        return _json(res, _rules(viewer));
+    }
+    throw _notFound;
+  }
+
+  /// Una regola su tutti i canali è affare di chi li vede tutti.
+  bool _seesRule(_Viewer viewer, RecordRule r) {
+    if (viewer.user == null) return true;
+    final c = _index?[r.channelId ?? ''];
+    return c != null && viewer.sees(c);
   }
 
   Future<Map<String, Object?>> _status(HttpRequest req) async {
@@ -704,29 +1034,30 @@ final class PalinsestraServer {
     };
   }
 
-  List<Object?> _recordings(HttpRequest req) => [
+  List<Object?> _recordings(HttpRequest req, _Viewer viewer) => [
     for (final r in recorder.all)
-      {
-        ...r.toJson(),
-        'bytes': recorder.sizeOf(r),
-        'paused': r.paused,
-        if (r.health.bytes > 0) ...{
-          'quality': r.health.quality.name,
-          'rate': r.health.rate(DateTime.now()),
-          'averageRate': r.health.averageRate,
-          'holeCount': r.health.holeCount,
-          'lostSeconds': r.health.lost.inSeconds,
-          'streamErrors': r.health.errors,
+      if (_seesRecording(viewer, r))
+        {
+          ...r.toJson(),
+          'bytes': recorder.sizeOf(r),
+          'paused': r.paused,
+          if (r.health.bytes > 0) ...{
+            'quality': r.health.quality.name,
+            'rate': r.health.rate(DateTime.now()),
+            'averageRate': r.health.averageRate,
+            'holeCount': r.health.holeCount,
+            'lostSeconds': r.health.lost.inSeconds,
+            'streamErrors': r.health.errors,
+          },
+          'url': r.state == RecordingState.done
+              ? '${_base(req)}/recordings/${r.id}?token=${viewer.token}'
+              : null,
         },
-        'url': r.state == RecordingState.done
-            ? '${_base(req)}/recordings/${r.id}?token=${tokens.player}'
-            : null,
-      },
   ];
 
-  Future<void> _addRecording(Map<String, Object?> body) async {
+  Future<void> _addRecording(Map<String, Object?> body, _Viewer viewer) async {
     final channel = _library[_text(body, 'channel') ?? ''];
-    if (channel == null) {
+    if (channel == null || !viewer.sees(channel)) {
       throw const ApiError(400, 'invalid', 'channel: canale sconosciuto');
     }
     DateTime? time(String key) {
@@ -764,20 +1095,26 @@ final class PalinsestraServer {
     );
   }
 
-  List<Object?> _rules() => [
+  List<Object?> _rules(_Viewer viewer) => [
     for (final r in auto.rules)
-      {
-        ...r.toJson(),
-        'planned': recorder.all
-            .where((x) => x.rule == r.id && x.state == RecordingState.scheduled)
-            .length,
-      },
+      if (_seesRule(viewer, r))
+        {
+          ...r.toJson(),
+          'planned': recorder.all
+              .where(
+                (x) => x.rule == r.id && x.state == RecordingState.scheduled,
+              )
+              .length,
+        },
   ];
 
-  RecordRule _rule(Map<String, Object?> body, {String? id}) {
+  RecordRule _rule(Map<String, Object?> body, _Viewer viewer, {String? id}) {
     final channelId = _text(body, 'channelId');
     final channel = channelId == null ? null : _library[channelId];
-    if (channelId != null && channel == null) {
+    if (channelId == null && viewer.user != null) {
+      throw const ApiError(400, 'invalid', 'channelId: scegli un canale');
+    }
+    if (channelId != null && (channel == null || !viewer.sees(channel))) {
       throw const ApiError(400, 'invalid', 'channelId: canale sconosciuto');
     }
     try {
@@ -802,7 +1139,7 @@ final class PalinsestraServer {
   ];
 
   /// Ricerca nella guida, per i prossimi 14 giorni.
-  Future<List<Object?>> _search(HttpRequest req) async {
+  Future<List<Object?>> _search(HttpRequest req, _Viewer viewer) async {
     final text = (req.uri.queryParameters['q'] ?? '').trim();
     if (text.length < 2) {
       throw const ApiError(400, 'invalid', 'q: scrivi almeno due lettere');
@@ -811,7 +1148,7 @@ final class PalinsestraServer {
     return _found(
       await findProgrammes(
         backend,
-        _library,
+        viewer.filter(_library),
         ProgrammeQuery(text, everywhere: true),
         from: now,
         to: now.add(const Duration(days: 14)),
@@ -889,12 +1226,19 @@ final class PalinsestraServer {
         'group': c.group,
         'logo': c.node.primary.entry.tvgLogo,
         'kind': tvKind(c, hub.resolver),
+        if (c.replay case (_, final info))
+          'replayDays': info.days ?? CatchupInfo.defaultDays,
       });
     }
     return {
       'channels': channels,
       'numbered': all.any((c) => numbers.of(c.node) != null),
       'skipped': skipped,
+      // Che cosa può fare questo dispositivo, oltre a guardare.
+      'features': {
+        'recordings': viewer.user?.recordings ?? true,
+        'films': films.any && (viewer.user?.films ?? true),
+      },
     };
   }
 
@@ -924,7 +1268,7 @@ final class PalinsestraServer {
     final token = id == null
         ? tokens.player
         : (users[id] ?? (throw _notFound)).token;
-    if (!pairing.approve(code, token)) {
+    if (!pairing.approve(code, token, control: _controlFor(token))) {
       throw const ApiError(
         404,
         'code',
@@ -933,8 +1277,14 @@ final class PalinsestraServer {
     }
   }
 
-  Future<List<Object?>> _guide(HttpRequest req, String id) async {
-    final key = _guideKey(_library[id] ?? (throw _notFound));
+  Future<List<Object?>> _guide(
+    HttpRequest req,
+    String id,
+    _Viewer viewer,
+  ) async {
+    final channel = _library[id];
+    if (channel == null || !viewer.sees(channel)) throw _notFound;
+    final key = _guideKey(channel);
     if (key == null) return const [];
     DateTime time(String name, DateTime fallback) {
       final raw = req.uri.queryParameters[name];
@@ -1181,6 +1531,8 @@ final class PalinsestraServer {
         name: _userName(body, except: id),
         hiddenGroups: hidden?.cast<String>().toSet(),
         recordings: _typed<bool>(body, 'recordings'),
+        films: _typed<bool>(body, 'films'),
+        record: _typed<bool>(body, 'record'),
       ),
     );
   }
@@ -1194,6 +1546,8 @@ final class PalinsestraServer {
           'name': u.name,
           'hiddenGroups': u.hiddenGroups.toList(),
           'recordings': u.recordings,
+          'films': u.films,
+          'record': u.record,
           'playlistUrl': '$base/playlist.m3u?token=${u.token}',
           'guideUrl': '$base/epg.xml.gz?token=${u.token}',
         },
@@ -1259,10 +1613,13 @@ final class PalinsestraServer {
 /// Chi sta guardando: il token da scrivere nei suoi indirizzi e, se non è
 /// quello comune, l'utente.
 final class _Viewer {
-  const _Viewer(this.token, this.user);
+  const _Viewer(this.token, this.user, {this.control = false});
 
   final String token;
   final ServerUser? user;
+
+  /// Può registrare.
+  final bool control;
 
   bool sees(ServedChannel c) => user?.sees(c) ?? true;
 

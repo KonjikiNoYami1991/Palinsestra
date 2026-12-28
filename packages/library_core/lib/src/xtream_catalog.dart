@@ -26,6 +26,7 @@ final class MediaTitle {
     this.rating,
     this.year,
     this.format = '',
+    this.added = 0,
   });
 
   final String sourceId;
@@ -44,6 +45,9 @@ final class MediaTitle {
 
   /// Estensione del file di un film (`mkv`, `mp4`…).
   final String format;
+
+  /// Quando è stato aggiunto (secondi Unix, 0 = non detto).
+  final int added;
 }
 
 /// La scheda di un titolo. I campi che il server non dà restano `null`.
@@ -122,6 +126,7 @@ final class CatalogQuery {
     this.categoryId,
     this.text = '',
     this.hiddenCategories = const {},
+    this.onlyCategories,
     this.sort = MediaSort.server,
   });
 
@@ -136,6 +141,9 @@ final class CatalogQuery {
 
   /// Categorie da non mostrare (controllo parentale).
   final Set<String> hiddenCategories;
+
+  /// Se c'è, solo queste: un titolo senza categoria conosciuta resta fuori.
+  final Set<String>? onlyCategories;
   final MediaSort sort;
 }
 
@@ -306,6 +314,11 @@ final class XtreamCatalog {
       sql.write(' AND t.category NOT IN ($marks)');
       args.addAll(q.hiddenCategories);
     }
+    if (q.onlyCategories case final only?) {
+      final marks = List.filled(only.length, '?').join(', ');
+      sql.write(' AND t.category IN ($marks)');
+      args.addAll(only);
+    }
     for (final word in _names.fold(q.text).split(RegExp(r'\s+'))) {
       if (word.isEmpty) continue;
       // `instr` e non LIKE: `%` e `_` scritti dall'utente sono lettere.
@@ -326,19 +339,42 @@ final class XtreamCatalog {
 
   List<MediaTitle> titles(CatalogQuery q, {int offset = 0, int limit = 60}) {
     final (where, args) = _where(q);
+    return _read(q.sourceId, q.kind, where, args, q.sort, offset, limit);
+  }
+
+  /// Un titolo solo (`null` se non c'è più).
+  MediaTitle? title(String sourceId, MediaKind kind, int id) => _read(
+    sourceId,
+    kind,
+    't.source = ? AND t.kind = ? AND t.id = ?',
+    [sourceId, kind.index, id],
+    MediaSort.server,
+    0,
+    1,
+  ).firstOrNull;
+
+  List<MediaTitle> _read(
+    String sourceId,
+    MediaKind kind,
+    String where,
+    List<Object?> args,
+    MediaSort sort,
+    int offset,
+    int limit,
+  ) {
     return [
       for (final r in _db.select(
         '''SELECT t.id, t.name, t.category, c.name AS category_name, t.poster,
-                  t.rating, t.year, t.format
+                  t.rating, t.year, t.format, t.added
            FROM title t LEFT JOIN category c
              ON c.source = t.source AND c.kind = t.kind AND c.id = t.category
-           WHERE $where ORDER BY ${q.sort._sql}
+           WHERE $where ORDER BY ${sort._sql}
            LIMIT ? OFFSET ?''',
         [...args, limit, offset],
       ))
         MediaTitle(
-          sourceId: q.sourceId,
-          kind: q.kind,
+          sourceId: sourceId,
+          kind: kind,
           id: r['id'] as int,
           name: r['name'] as String,
           categoryId: r['category'] as String,
@@ -347,6 +383,7 @@ final class XtreamCatalog {
           rating: r['rating'] as double?,
           year: r['year'] as int?,
           format: r['format'] as String,
+          added: r['added'] as int,
         ),
     ];
   }

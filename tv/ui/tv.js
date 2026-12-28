@@ -25,7 +25,8 @@ let token = host ? null : store.get(TOKEN);
 let channels = [], groups = [], shown = [], numbered = false;
 let group = 0, selected = 0, column = 'channels';
 let playing = null;      // canale scelto, anche se deve ancora partire
-let view = 'pair';       // pair, browse, watch
+let view = 'pair';       // pair, browse, watch, panel (extra.js)
+let extra = null;        // le funzioni in più di un server: tv/ui/extra.js
 const programmes = new Map();
 
 function element(tag, className, text) {
@@ -81,7 +82,9 @@ async function pair() {
         const answer = await fetch('tv/pair/' + request.key);
         if (answer.status === 404) break; // scaduto: se ne chiede un altro
         if (!answer.ok) throw new Error('http ' + answer.status);
-        token = (await answer.json()).token;
+        const got = await answer.json();
+        token = got.token;
+        if (token && extra) extra.paired(got.control);
         if (token) break;
       }
     } catch (e) {
@@ -104,6 +107,7 @@ async function start() {
     if (host) { await host.start(); token = host.token; }
     const data = await get('channels');
     numbered = data.numbered;
+    if (extra) extra.ready(data.features);
     setChannels(data.channels);
     if (view === 'pair') show('browse');
     // Solo dall'app: le liste che non si sono caricate.
@@ -134,9 +138,11 @@ function setChannels(all) {
     byName.get(c.groupName).push(c);
   }
   groups = [...byName].map(([name, list]) => ({ name, list }));
-  if (host) groups.push({ name: SETTINGS, list: [], settings: true });
+  if (host) groups.push({ name: SETTINGS, list: [], open: () => { stop(); host.settings(); } });
+  if (extra) groups = extra.groups(all).concat(groups);
   if (playing) playing = all.find((c) => c.id === playing.id) || playing;
-  openGroup(Math.max(0, groups.findIndex((g) => g.name === oldGroup)), oldId);
+  const same = groups.findIndex((g) => g.name === oldGroup);
+  openGroup(same < 0 ? groups.findIndex((g) => g.name === ALL) : same, oldId);
 }
 
 function openGroup(index, id) {
@@ -179,7 +185,7 @@ function render() {
     const g = groups[i];
     const e = element('div', 'row');
     e.dataset.key = g.name;
-    e.append(element('span', 'name', g.name), element('span', 'count', g.settings ? '' : g.list.length));
+    e.append(element('span', 'name', g.name), element('span', 'count', g.open ? '' : g.list.length));
     return e;
   });
   const [from, to] = drawList($('channels'), shown.length, selected, (i, old) => {
@@ -209,7 +215,7 @@ function render() {
   });
   $('hints').textContent = column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale · Indietro ' + (playing ? 'torna al video' : 'esce');
+    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale' + (extra && extra.active() ? ' · → guida, registra, preferiti' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -257,6 +263,7 @@ function close() {
   if (engine) { try { engine.destroy(); } catch (e) { /* già chiuso */ } engine = null; }
   const video = $('stage').querySelector('video');
   if (video) {
+    if (playing && playing.item) extra.progress(playing, video, true);
     // Senza questo alcune TV tengono aperta la connessione.
     video.pause();
     video.removeAttribute('src');
@@ -300,7 +307,7 @@ function play(channel) {
   detour = null;
   tried = new Set();
   failures = 0;
-  store.set(LAST, channel.id);
+  if (!channel.item) store.set(LAST, channel.id);
   say('');
   const i = shown.indexOf(channel);
   if (i >= 0) selected = i;
@@ -325,7 +332,7 @@ function ways(channel, where) {
   const HLS = 'application/vnd.apple.mpegurl', TS = 'video/mp2t';
   const both = (type) => (where.url === where.relay ? [native(type, where.url)] : [native(type, where.url), native(type, where.relay)]);
   const library = (video, alive) => withMpegts(video, where.relay, alive);
-  if (channel.kind === 'file') return both('');
+  if (channel.kind === 'file') return channel.item ? both('').concat(both(TS)) : both('');
   if (channel.kind === 'hls') return both(HLS);
   if (channel.kind === 'ts') return [native(TS, where.url), library];
   return [native('', where.url), native(HLS, where.url), library];
@@ -333,6 +340,12 @@ function ways(channel, where) {
 
 /// Dove si trova il video. Nell'app lo dice il servizio interno.
 async function locate(channel, alive) {
+  if (channel.item) {
+    const found = channel.where(Math.floor(channel.at));
+    channel.skip = found.skip || 0;
+    if (!channel.kind) await sniff(channel, alive, found.url);
+    return { url: found.url, relay: found.url };
+  }
   if (host) {
     const found = await get('source?id=' + encodeURIComponent(channel.id));
     channel.kind = found.kind;
@@ -346,17 +359,18 @@ async function locate(channel, alive) {
 /// Formato di un canale che l'indirizzo non dice: lo dice il server aprendolo.
 /// La richiesta di prova resta aperta finché il video non parte: così il
 /// server riusa lo stesso collegamento, e chi ne permette uno solo non rifiuta.
-async function sniff(channel, alive) {
+async function sniff(channel, alive, url) {
   const probe = new AbortController();
   probes.push(probe);
-  const r = await fetch('stream/' + encodeURIComponent(channel.id), { headers: { Authorization: 'Bearer ' + token }, signal: probe.signal });
+  const r = await fetch(url || 'stream/' + encodeURIComponent(channel.id), { headers: { Authorization: 'Bearer ' + token }, signal: probe.signal });
   if (!alive()) return;
   if (!r.ok) throw new Error('http ' + r.status);
   const type = (r.headers.get('content-type') || '').toLowerCase();
   if (type.indexOf('mpegurl') >= 0) channel.kind = 'hls';
+  else if (channel.item) channel.kind = type.indexOf('mp2t') >= 0 ? 'ts' : 'file';
   else if (r.headers.get('content-length')) channel.kind = 'file';
   else channel.kind = type.indexOf('mp2t') >= 0 ? 'ts' : 'other';
-  if (channel.kind === 'file') endProbes();
+  if (channel.kind === 'file' || channel.item) endProbes();
 }
 
 let probes = [];
@@ -377,7 +391,7 @@ async function withMpegts(video, url, alive) {
   await mpegtsReady;
   if (!alive()) return;
   if (!window.mpegts || !mpegts.isSupported()) throw new Error('mse');
-  engine = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: new URL(url, location.href).href }, { enableWorker: false, lazyLoad: false, autoCleanupSourceBuffer: true });
+  engine = mpegts.createPlayer({ type: 'mpegts', isLive: !(playing && playing.item), url: new URL(url, location.href).href }, { enableWorker: false, lazyLoad: false, autoCleanupSourceBuffer: true });
   engine.on(mpegts.Events.ERROR, () => video.dispatchEvent(new Event('error')));
   engine.attachMediaElement(video);
   engine.load();
@@ -408,7 +422,7 @@ function open(channel, index) {
   video.addEventListener('error', failed);
   video.addEventListener('ended', () => {
     if (!alive()) return;
-    if (stream.kind === 'file') { stop(); show('browse'); } else failed();
+    if (channel.item) { extra.finished(channel); stop(); extra.closed(channel); } else if (stream.kind === 'file') { stop(); show('browse'); } else failed();
   });
   video.addEventListener('playing', () => {
     if (!alive()) return;
@@ -417,6 +431,11 @@ function open(channel, index) {
     clearTimeout(startTimer);
     say('');
   });
+  if (channel.item) {
+    // Si riprende da dove si era, anche dopo una caduta.
+    video.addEventListener('loadedmetadata', () => { if (alive() && !channel.skip && channel.at > 10 && isFinite(video.duration) && channel.at < video.duration) video.currentTime = channel.at - 3; });
+    video.addEventListener('timeupdate', () => { if (alive() && started && !video.seeking) extra.progress(channel, video); });
+  }
   $('stage').append(video);
   startTimer = setTimeout(failed, 20000);
   watch(video, failed, alive, () => started);
@@ -454,6 +473,7 @@ function togglePause(want) {
 }
 
 function zap(step) {
+  if (playing && playing.item) { showBar(); return; }
   if (!shown.length) return;
   const i = shown.findIndex((c) => playing && c.id === playing.id);
   play(shown[((i < 0 ? selected : i + step) + shown.length) % shown.length]);
@@ -463,13 +483,24 @@ let barTimer;
 function showBar() {
   $('bar').hidden = false;
   drawBar();
-  if (playing) askProgrammes([playing]);
+  if (playing && !playing.item) askProgrammes([playing]);
   clearTimeout(barTimer);
   barTimer = setTimeout(() => { $('bar').hidden = true; }, 5000);
 }
 
 function drawBar() {
   if ($('bar').hidden || !playing) return;
+  if (playing.item) {
+    const video = $('stage').querySelector('video');
+    const at = video ? extra.position(playing, video) : playing.at, total = video ? extra.length(playing, video) : playing.total;
+    $('bar-number').textContent = '';
+    $('bar-name').textContent = playing.name;
+    $('bar-now').textContent = extra.clock(at) + (total ? ' di ' + extra.clock(total) : '') + (playing.about ? '  ·  ' + playing.about : '');
+    $('bar-progress').parentNode.hidden = !total;
+    $('bar-progress').style.width = (total ? Math.min(100, at / total * 100) : 0) + '%';
+    $('bar-next').textContent = '← → indietro o avanti di 30 secondi · CH+ CH− di 10 minuti · Indietro torna all\'elenco';
+    return;
+  }
   const p = programmes.get(playing.id) || {};
   $('bar-number').textContent = numberOf(playing);
   const all = playing.variants, at = versionOf(playing);
@@ -486,6 +517,8 @@ function show(name) {
   view = name;
   $('pair').hidden = name !== 'pair';
   $('browse').hidden = name !== 'browse';
+  $('panel').hidden = name !== 'panel';
+  if (name === 'panel') $('bar').hidden = true;
   if (name === 'browse') { $('bar').hidden = true; render(); }
 }
 
@@ -536,6 +569,7 @@ function exit() {
 const keys = {
   13: 'ok', 37: 'left', 38: 'up', 39: 'right', 40: 'down', 33: 'pageUp', 34: 'pageDown', 427: 'pageUp', 428: 'pageDown',
   461: 'back', 27: 'back', 8: 'back', 415: 'play', 19: 'pause', 179: 'toggle', 10252: 'toggle', 32: 'toggle', 413: 'stop', 178: 'stop', 457: 'info', 73: 'info',
+  403: 'red', 404: 'green', 405: 'yellow', 406: 'blue',
 };
 const names = { ChannelUp: 'pageUp', ChannelDown: 'pageDown', PageUp: 'pageUp', PageDown: 'pageDown', GoBack: 'back', BrowserBack: 'back' };
 
@@ -551,9 +585,13 @@ function browseKey(key) {
     case 'pageUp': move(-8); break;
     case 'pageDown': move(8); break;
     case 'left': column = 'groups'; render(); break;
-    case 'right': column = 'channels'; render(); break;
+    case 'right':
+      if (groups[group].open) groups[group].open();
+      else if (column === 'channels' && extra && extra.active() && shown[selected]) extra.channel(shown[selected]);
+      else { column = 'channels'; render(); }
+      break;
     case 'ok':
-      if (groups[group].settings) { stop(); host.settings(); }
+      if (groups[group].open) groups[group].open();
       else if (column === 'groups') { column = 'channels'; render(); }
       else if (shown[selected]) {
         if (playing && playing.id === shown[selected].id) { show('watch'); showBar(); } else play(shown[selected]);
@@ -561,13 +599,19 @@ function browseKey(key) {
       break;
     case 'back': if (playing) show('watch'); else exit(); break;
     case 'stop': stop(); render(); break;
-    default: return false;
+    default: return !!extra && extra.key(key);
   }
   return true;
 }
 
 function watchKey(key) {
   const video = $('stage').querySelector('video');
+  if (playing && playing.item) {
+    const step = { left: -30, right: 30, pageUp: 600, pageDown: -600 }[key];
+    if (step) { if (video) extra.seek(playing, video, step); showBar(); return true; }
+    if (key === 'back' || key === 'stop') { const item = playing; stop(); say(''); extra.closed(item); return true; }
+    if (key === 'ok' && failures <= 3) { togglePause(); showBar(); return true; }
+  }
   if ((key === 'left' || key === 'right') && playing && playing.kind === 'file' && video) {
     video.currentTime = Math.max(0, video.currentTime + (key === 'left' ? -30 : 30));
     showBar();
@@ -588,7 +632,7 @@ function watchKey(key) {
     case 'pause': togglePause(true); break;
     case 'toggle': togglePause(); break;
     case 'back': case 'stop': stop(); say(''); column = 'channels'; show('browse'); break;
-    default: return false;
+    default: return !!extra && extra.key(key);
   }
   return true;
 }
@@ -605,7 +649,9 @@ document.addEventListener('keydown', (e) => {
   const d = code >= 48 && code <= 57 ? code - 48 : code >= 96 && code <= 105 ? code - 96 : -1;
   const key = names[e.key] || keys[code];
   let used = false;
-  if (view === 'pair') { if (key === 'back') { exit(); used = true; } }
+  if (extra && extra.modal()) used = extra.choiceKey(key);
+  else if (view === 'panel') used = extra.panelKey(key, e);
+  else if (view === 'pair') { if (key === 'back') { exit(); used = true; } }
   else if (d >= 0) { if (channels.length) digit(d); used = true; }
   else if (digits && key === 'ok') { goToNumber(); used = true; }
   else if (digits && key === 'back') { clearDigits(); used = true; }
@@ -619,7 +665,7 @@ for (const id of ['groups', 'channels']) {
     const row = e.target.closest('.row');
     if (!row) return;
     const i = Number(row.dataset.index);
-    if (id === 'groups') { column = 'channels'; openGroup(i, playing && playing.id); if (groups[i].settings) browseKey('ok'); }
+    if (id === 'groups') { column = 'channels'; openGroup(i, playing && playing.id); if (groups[i].open) browseKey('ok'); }
     else { column = id; selected = i; browseKey('ok'); }
   });
   $(id).addEventListener('wheel', (e) => { column = id; move(e.deltaY > 0 ? 3 : -3); }, { passive: true });
