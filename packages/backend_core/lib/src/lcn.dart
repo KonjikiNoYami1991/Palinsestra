@@ -6,7 +6,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data' show BytesBuilder;
 
-import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
 import 'lcn_data.dart';
@@ -124,7 +123,9 @@ class LcnTable {
 /// Stesse regole dell'app per le TV LG (`tv/webos/service/lcn.js`). La copia
 /// inclusa vale sempre; se il repository risponde si usano i dati più recenti.
 class Lcn {
-  Lcn({String? url}) : _url = Uri.parse(url ?? _latest);
+  Lcn({String? url, this.log}) : _url = Uri.parse(url ?? _latest);
+
+  final void Function(String message)? log;
 
   // Finché il repository è privato non risponde: vale la copia inclusa.
   static const _latest =
@@ -192,7 +193,7 @@ class Lcn {
         }
       }
     } on Exception catch (e) {
-      debugPrint('Numeri LCN non aggiornati: ${e.runtimeType}');
+      log?.call('Numeri LCN non aggiornati: ${e.runtimeType}');
     } finally {
       client.close(force: true);
     }

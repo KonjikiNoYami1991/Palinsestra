@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:backend_core/backend_core.dart' show DeviceService;
 import 'package:library_core/library_core.dart';
 
 export 'package:library_core/library_core.dart' show SecretStore;
@@ -127,7 +128,10 @@ final class KeychainVault implements CredentialVault {
       var n = 0;
       for (final key in (await store.readAll()).keys) {
         final id = idOf(key);
-        if (id != null && !keep.contains(id)) {
+        // Le chiavi dei dispositivi collegati non sono di una playlist.
+        if (id != null &&
+            !id.startsWith(DeviceService.keyPrefix) &&
+            !keep.contains(id)) {
           await store.delete(key);
           _cache.remove(id);
           n++;

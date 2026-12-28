@@ -121,26 +121,90 @@ class SyncMemory {
   };
 
   /// Prende nota che ora [here] e [there] sono uguali.
-  void settle(
+  ///
+  /// Mentre si portava a termine [plan], fatto su [hereSeen] e [thereSeen],
+  /// qualcun altro può aver cambiato altro: di quello si ricorda com'era prima,
+  /// così il prossimo confronto se ne accorge. Vero se è successo.
+  bool settle(
     List<ListRecord> here,
     List<ListRecord> there,
-    String Function(String) seal,
-  ) {
-    final h = {for (final r in here) r['id']: r};
-    final t = {for (final r in there) r['id']: r};
-    ListRecord base(ListRecord old, ListRecord now) => {
-      for (final f in listFields)
-        f: ?(now[f] == null ? old[f] : _value(f, now[f], seal)),
+    String Function(String) seal, {
+    SyncPlan? plan,
+    List<ListRecord> hereSeen = const [],
+    List<ListRecord> thereSeen = const [],
+  }) {
+    var missed = false;
+    Map<Object?, ListRecord> byId(List<ListRecord> all) => {
+      for (final r in all) r['id']: r,
     };
+    final h = byId(here), t = byId(there);
+    final hSeen = byId(hereSeen), tSeen = byId(thereSeen);
+    ListRecord base(
+      ListRecord old,
+      ListRecord now,
+      ListRecord? seen,
+      ListRecord? put,
+    ) {
+      Object? of(String f) {
+        final v = _value(f, now[f], seal);
+        if (v == null) return old[f];
+        final before = _value(f, seen?[f], seal);
+        if (before == null ||
+            _same(v, before) ||
+            (put?.containsKey(f) ?? false)) {
+          return v;
+        }
+        missed = true;
+        return before;
+      }
+
+      return {for (final f in listFields) f: ?of(f)};
+    }
+
     for (final p in pairs) {
       if ((h[p.here], t[p.there]) case (final a?, final b?)) {
         p
-          ..hereBase = base(p.hereBase, a)
-          ..thereBase = base(p.thereBase, b);
+          ..hereBase = base(
+            p.hereBase,
+            a,
+            hSeen[p.here],
+            plan?.putHere[p.here],
+          )
+          ..thereBase = base(
+            p.thereBase,
+            b,
+            tSeen[p.there],
+            plan?.putThere[p.there],
+          );
       }
     }
-    hereOrder = _order(here, {for (final p in pairs) p.here});
-    thereOrder = _order(there, {for (final p in pairs) p.there});
+    List<String> order(
+      List<ListRecord> now,
+      List<ListRecord> seen,
+      Set<String> ids,
+      List<String>? put,
+    ) {
+      final all = _order(now, ids);
+      final before = _order(seen, ids);
+      final same = [...all.where(before.contains)];
+      if (put != null || _same(same, before)) return all;
+      missed = true;
+      return before;
+    }
+
+    hereOrder = order(
+      here,
+      hereSeen,
+      {for (final p in pairs) p.here},
+      plan?.orderHere,
+    );
+    thereOrder = order(
+      there,
+      thereSeen,
+      {for (final p in pairs) p.there},
+      plan?.orderThere,
+    );
+    return missed;
   }
 }
 

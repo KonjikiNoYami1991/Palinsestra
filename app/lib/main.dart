@@ -147,9 +147,8 @@ Future<void> main(List<String> args) async {
     reminders: reminders,
     file: File('${root}sync.json'),
   );
-  // Dove scrivere è scomodo (TV, telefoni) le playlist si gestiscono anche da
-  // un altro dispositivo.
-  // Sul computer serve solo a tenere uguali le playlist: non apre porte.
+  // Le playlist si gestiscono anche da un altro dispositivo, o dal server. La
+  // porta si apre solo se si chiede un codice o se c'è chi è collegato.
   final remote = await RemoteLists.load(
     File('${root}remote.json'),
     library: library,
@@ -228,7 +227,7 @@ Future<void> main(List<String> args) async {
       recorder: recorder,
       media: media,
       sync: sync,
-      remote: Platform.isAndroid ? remote : null,
+      remote: remote,
       devices: devices,
       windows: windows,
       toOpen: toOpen,

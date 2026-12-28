@@ -130,6 +130,9 @@ final class SourceCredentials {
 /// Basic, i parametri segreti della query (`username`, `password`, `token`…)
 /// diventano segnaposto `{{nome}}`. Da usare quando l'utente incolla un
 /// indirizzo, prima di salvare la sorgente.
+///
+/// I segnaposto già presenti restano come sono e non contano come credenziali:
+/// salvarli cancellerebbe quelle vere.
 ({String template, SourceCredentials? credentials}) extractCredentials(
   String url,
 ) {
@@ -157,6 +160,7 @@ final class SourceCredentials {
           final key = Uri.decodeQueryComponent(rawKey).toLowerCase();
           if (!secretQueryKeys.contains(key)) return p;
           final value = Uri.decodeQueryComponent(p.substring(eq + 1));
+          if (SourceCredentials.placeholder.hasMatch(value)) return p;
           final name = switch (key) {
             'user' || 'username' || 'usr' || 'login' => 'username',
             'pass' || 'password' || 'pwd' => 'password',
@@ -175,6 +179,9 @@ final class SourceCredentials {
           return '$rawKey={{$name}}';
         })
         .join('&');
+  }
+  if (user == null && pass == null && token == null && values.isEmpty) {
+    return (template: url, credentials: null);
   }
   // Uri.replace codificherebbe le graffe: si ricompone a mano.
   final base = out

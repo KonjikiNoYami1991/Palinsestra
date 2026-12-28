@@ -188,6 +188,64 @@ class FakeResolver implements PluginResolver {
       ResolvedStream(url: url, headers: {'User-Agent': 'da-sidecar'});
 }
 
+/// Un dispositivo con Palinsestra: le richieste della sincronia e basta.
+class FakeDevice {
+  static final token = 'c' * 64;
+
+  final lists = <Map<String, Object?>>[];
+  HttpServer? _http;
+  bool app = false, left = false;
+
+  int get port => _http!.port;
+  String get address => '127.0.0.1:$port';
+
+  Future<void> start([int port = 0]) async =>
+      _http = (await HttpServer.bind('127.0.0.1', port))..listen(_handle);
+
+  Future<void> stop() async => _http?.close(force: true);
+
+  Future<void> _handle(HttpRequest req) async {
+    final body = await utf8.decodeStream(req);
+    final data = body.isEmpty
+        ? const <String, Object?>{}
+        : jsonDecode(body) as Map<String, Object?>;
+    final res = req.response..headers.contentType = ContentType.json;
+    Object answer = const <String, Object?>{};
+    final path = req.uri.path;
+    if (path != '/login' &&
+        req.headers.value('authorization') != 'Bearer $token') {
+      res.statusCode = 401;
+      answer = {'message': 'no'};
+    } else {
+      switch (path) {
+        case '/login':
+          if (data['code'] == '123456') {
+            app = data['app'] == true;
+            answer = {'token': token};
+          } else {
+            res.statusCode = 400;
+            answer = {'message': 'Codice sbagliato'};
+          }
+        case '/api/state':
+          answer = {'device': 'TV LG'};
+        case '/api/pull':
+          final stamp = jsonEncode(lists);
+          answer = data['known'] == stamp
+              ? {'same': true}
+              : {'stamp': stamp, 'lists': lists};
+        case '/api/put':
+          final given = data['list']! as Map<String, Object?>;
+          final old = lists.where((l) => l['id'] == given['id']).firstOrNull;
+          old == null ? lists.add({...given}) : old.addAll(given);
+        case '/api/leave':
+          left = true;
+      }
+    }
+    res.write(jsonEncode(answer));
+    await res.close();
+  }
+}
+
 /// A parte: la closure va nell'isolate degli archivi.
 ServicesFactory servicesIn(String dir) => (vault) {
   final data = DataDir.resolve(root: dir, environment: const {})..ensure();
@@ -283,6 +341,7 @@ $b/page
       ),
       vpnKeys: FileSecretStore(File('${tmp.path}/vpn-keys.json')),
       vpnHelper: helper.path,
+      syncEvery: const Duration(milliseconds: 200),
       log: (_) {},
       free: (_) async => free,
     );
@@ -376,13 +435,170 @@ $b/page
       .split(Platform.isWindows ? ';' : ':')
       .any((d) => File('$d/$node').existsSync());
   test('il JavaScript delle pagine è valido', () async {
-    for (final path in ['/admin.js', '/tv/tv.js', '/tv/extra.js']) {
+    for (final path in [
+      '/admin.js',
+      '/tv/tv.js',
+      '/tv/extra.js',
+      '/lists/remote.js',
+    ]) {
       final js = File('${tmp.path}/pagina.js')
         ..writeAsStringSync(await text(await send('GET', path)));
       final r = Process.runSync('node', ['--check', js.path]);
       expect(r.exitCode, 0, reason: '$path: ${r.stderr}');
     }
   }, skip: hasNode ? false : 'serve Node.js');
+
+  test('gruppi e ordine del server: pagina e playlist', () async {
+    await addList();
+    expect(
+      await text(await send('GET', '/lists/')),
+      File('../tv/remote/index.html').readAsStringSync(),
+      reason: 'da rigenerare con tools/embed_tv.dart',
+    );
+    final denied = await send('GET', '/lists/api/state', token: admin);
+    await denied.drain<void>();
+    expect(denied.statusCode, 401);
+    final token = (await api('POST', 'lists') as Map)['token'] as String;
+    Future<Map<String, Object?>> ask(String path, [Object? body]) async {
+      final r = await send(
+        body == null ? 'GET' : 'POST',
+        '/lists/api/$path',
+        token: token,
+        body: body,
+      );
+      final t = await text(r);
+      expect(r.statusCode, 200, reason: t);
+      return jsonDecode(t) as Map<String, Object?>;
+    }
+
+    expect((await ask('state'))['device'], 'Palinsestra Server');
+    Future<List<String>> groups() async => [
+      for (final m in RegExp('group-title="([^"]*)"').allMatches(
+        await text(
+          await send('GET', '/playlist.m3u?token=${server.tokens.player}'),
+        ),
+      ))
+        m[1]!,
+    ];
+    final stream = await streamOf('Tre');
+    expect((await groups()).first, 'Italia | News');
+    await ask('place', {'id': 'p', 'key': 'film', 'to': 0});
+    await ask('show', {'id': 'p', 'key': 'italia', 'shown': false});
+    expect((await groups()).toSet(), {'Film', 'Altro'});
+    expect((await groups()).first, 'Film');
+    expect(await streamOf('Tre'), stream, reason: 'identificativo cambiato');
+    expect(
+      jsonDecode(File('${tmp.path}/lists.json').readAsStringSync()),
+      containsPair('groupOrder', {
+        '': ['film'],
+      }),
+    );
+    await ask('leave', {});
+    final gone = await send('GET', '/lists/api/state', token: token);
+    await gone.drain<void>();
+    expect(gone.statusCode, 401);
+  });
+
+  test('un dispositivo associato resta uguale, anche dopo essere stato '
+      'spento', () async {
+    await addList();
+    // Le stesse richieste della TV LG vera.
+    final tv = FakeDevice();
+    await tv.start();
+    addTearDown(tv.stop);
+    tv.lists.add({
+      'id': 'tv1',
+      'name': 'Sua',
+      'enabled': true,
+      'link': {'type': 'm3u', 'url': '${up.base}/list.m3u?password=segreta'},
+      'sort': 'list',
+      'hidden': <String>[],
+      'groups': <String>[],
+      'channels': <String, Object?>{},
+    });
+    Future<Map<String, Object?>> state() async =>
+        await api('GET', 'devices') as Map<String, Object?>;
+    Future<Map<String, Object?>> device() async =>
+        ((await state())['devices']! as List).single as Map<String, Object?>;
+    Future<void> soon(FutureOr<bool> Function() ok) async {
+      for (var i = 0; i < 100; i++) {
+        if (await ok()) return;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      fail('non è successo: ${await state()}');
+    }
+
+    await api(
+      'POST',
+      'devices',
+      status: 502,
+      body: {'address': tv.address, 'code': '000000'},
+    );
+    await api(
+      'POST',
+      'devices',
+      status: 201,
+      body: {'address': tv.address, 'code': '123 456', 'sync': true},
+    );
+    expect(tv.app, isTrue);
+    await soon(() => tv.lists.length == 2);
+    await soon(() async => (await api('GET', 'sources') as List).length == 2);
+    await soon(() async => (await device())['busy'] == false);
+    // Chiavi e password solo dove devono stare.
+    for (final name in ['devices.json', 'devices-sync.json']) {
+      final saved = File('${tmp.path}/$name').readAsStringSync();
+      expect(saved, isNot(contains(FakeDevice.token)));
+      expect(saved, isNot(contains('segreta')));
+    }
+
+    // Spenta: la modifica aspetta, poi arriva.
+    final port = tv.port;
+    await tv.stop();
+    await api('PATCH', 'sources/p', body: {'name': 'Rinominata'});
+    await soon(() async => (await device())['away'] == true);
+    await tv.start(port);
+    await api('POST', 'devices/sync');
+    Map<String, Object?> there(String id) =>
+        tv.lists.firstWhere((l) => l['id'] == id);
+    final copy = tv.lists.firstWhere((l) => l['id'] != 'tv1')['id']! as String;
+    await soon(() => there(copy)['name'] == 'Rinominata');
+
+    // Dalla TV al server, gruppi compresi.
+    Future<Object?> hidden() async => (await server.lists.records.read())
+        .firstWhere((r) => r['id'] == 'p')['hidden'];
+    there(copy)
+      ..['hidden'] = ['Film']
+      ..['groups'] = ['Altro'];
+    await soon(() async => '${await hidden()}' == '[Film]');
+
+    // «Li decide il dispositivo»: le sue scelte non passano più.
+    final id = (await device())['id'];
+    await api('PATCH', 'devices/$id', body: {'listsOnly': true});
+    there(copy)
+      ..['hidden'] = <String>[]
+      ..['name'] = 'Dalla TV';
+    await soon(() => server.lists.sources.any((s) => s.name == 'Dalla TV'));
+    expect(await hidden(), ['Film']);
+
+    // Tolta dalla TV: si chiede, e non si toglie da sola.
+    tv.lists.removeWhere((l) => l['id'] == copy);
+    await soon(() async => ((await device())['missing']! as List).isNotEmpty);
+    expect(server.lists.sources, hasLength(2));
+    await api(
+      'POST',
+      'devices/$id/missing',
+      body: {'list': 'p', 'choice': 'removeToo'},
+    );
+    await soon(() => server.lists.sources.length == 1);
+
+    await api('DELETE', 'devices/$id');
+    expect(tv.left, isTrue);
+    expect((await state())['devices'], isEmpty);
+    expect(
+      File('${tmp.path}/device-keys.json').readAsStringSync(),
+      isNot(contains(FakeDevice.token)),
+    );
+  });
 
   test('TV: codice, canali visibili, numeri e guida', () async {
     await addList();

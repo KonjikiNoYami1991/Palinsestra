@@ -7,7 +7,15 @@ library;
 
 export 'src/backend.dart';
 export 'src/country_rescue.dart';
+export 'src/device_service.dart';
 export 'src/epg_coverage.dart';
+export 'src/lcn.dart';
+export 'src/list_library.dart';
+export 'src/list_manager.dart';
+export 'src/list_records.dart';
+export 'src/list_sync.dart';
 export 'src/programme_query.dart';
+export 'src/remote_page.dart';
+export 'src/remote_view.dart';
 export 'src/services.dart';
 export 'src/vpn.dart';

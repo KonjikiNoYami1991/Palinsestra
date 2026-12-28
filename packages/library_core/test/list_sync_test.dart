@@ -118,6 +118,35 @@ void main() {
       });
     });
 
+    test('una modifica di un altro gestore durante il confronto resta da '
+        'fare', () {
+      final here = [
+        list('h1', a, {'name': 'Qui'}),
+        list('h2', b),
+      ];
+      final there = [t1, list('t2', b)];
+      final p = plan(here, there);
+      // Mentre si scriveva il nome, un'altra app ha cambiato l'ordine.
+      final after = [
+        {...t1, 'name': 'Qui', 'sort': 'lcn:it'},
+        list('t2', b),
+      ];
+      bool settle(List<ListRecord> now, List<ListRecord> seen, SyncPlan? p) =>
+          memory.settle(
+            here,
+            now,
+            seal,
+            plan: p,
+            hereSeen: here,
+            thereSeen: seen,
+          );
+      expect(settle(after, there, p), isTrue);
+      expect(plan(here, after).putHere, {
+        'h1': {'sort': 'lcn:it'},
+      });
+      expect(settle(after, after, null), isFalse);
+    });
+
     test('una playlist tolta si chiede, non si toglie', () {
       final p = plan([list('h2', b)], [t1, list('t2', b)]);
       expect(p.isEmpty, isTrue);

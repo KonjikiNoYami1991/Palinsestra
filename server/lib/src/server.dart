@@ -14,7 +14,9 @@ import 'access.dart';
 import 'admin_page.dart';
 import 'backup.dart';
 import 'config.dart';
+import 'devices.dart';
 import 'films.dart';
+import 'lists.dart';
 import 'mpegts_js.dart';
 import 'settings.dart';
 import 'shared_state.dart';
@@ -48,6 +50,8 @@ final class PalinsestraServer {
     this._http,
     this._log,
     this._free,
+    this._deviceKeys,
+    this._syncEvery,
   );
 
   /// Avvia il server. Risponde subito; le playlist si caricano intanto.
@@ -58,6 +62,8 @@ final class PalinsestraServer {
     StreamHub? hub,
     SecretStore? vpnKeys,
     String? vpnHelper,
+    SecretStore? deviceKeys,
+    Duration syncEvery = const Duration(seconds: 15),
     Future<int?> Function(String directory) free = freeSpace,
     void Function(String message) log = print,
   }) async {
@@ -94,6 +100,8 @@ final class PalinsestraServer {
       await HttpServer.bind(config.host, config.port),
       log,
       free,
+      deviceKeys ?? FileSecretStore(File('$root/${DeviceKeys.fileName}')),
+      syncEvery,
     );
     server._updates = backend.libraryUpdates.listen(server._apply);
     server._http.listen(
@@ -101,6 +109,7 @@ final class PalinsestraServer {
       onError: (Object e) => log('Errore di rete: $e'),
     );
     server.ready = server._load();
+    unawaited(server.ready.then((_) => server.devices.start()));
     server.backup.start();
     server.films.start();
     unawaited(server.ready.then((_) => server._checkFilms()));
@@ -165,10 +174,28 @@ final class PalinsestraServer {
     File('${config.dataDir.root}/film-sources.json'),
     _log,
   );
+  late final ServerLists lists = ServerLists(
+    backend,
+    File('${config.dataDir.root}/lists.json'),
+    _log,
+    apply: _apply,
+    changed: _reindex,
+    sourcesChanged: _checkFilms,
+  );
+  late final ServerDevices devices = ServerDevices(
+    lists,
+    root: config.dataDir.root,
+    keys: _deviceKeys,
+    log: _log,
+    every: _syncEvery,
+  );
+  final _listsPage = ListsPageTokens();
   final pairing = TvPairing();
   final HttpServer _http;
   final void Function(String message) _log;
   final Future<int?> Function(String directory) _free;
+  final SecretStore _deviceKeys;
+  final Duration _syncEvery;
   final _started = DateTime.now();
   late final StreamSubscription<LibraryUpdate> _updates;
 
@@ -197,10 +224,21 @@ final class PalinsestraServer {
   void _apply(LibraryUpdate u) {
     if (_latest case final old? when u.seq <= old.seq) return;
     _latest = u;
-    if (u.library case final library?) {
-      _index = ChannelIndex.of(library);
+    lists.take(u);
+    _reindex(fresh: u.library != null);
+  }
+
+  /// La libreria, l'ordine dei gruppi o i numeri sono cambiati.
+  void _reindex({bool fresh = true}) {
+    if (lists.library case final library? when fresh) {
+      _index = ChannelIndex.of(
+        library,
+        groupOrder: lists.groupOrder,
+        numbers: ChannelNumbers(lists.numbers),
+      );
       _tree = library.root;
     }
+    devices.sync.libraryChanged();
   }
 
   /// Sorgenti cambiate: film e serie seguono, senza far aspettare nessuno.
@@ -212,6 +250,7 @@ final class PalinsestraServer {
 
   Future<void> close() async {
     backup.stop();
+    await devices.close();
     films.close();
     await auto.close();
     await recorder.close();
@@ -233,6 +272,10 @@ final class PalinsestraServer {
       await _route(req);
     } on ApiError catch (e) {
       await _error(res, e.status, e.code, e.message);
+    } on RemoteRefused catch (e) {
+      await _error(res, 400, 'refused', e.message);
+    } on DeviceException catch (e) {
+      await _error(res, HttpStatus.badGateway, 'device', e.message);
     } on StreamUnavailable catch (e) {
       await _error(res, HttpStatus.badGateway, 'stream', e.message);
     } on XtreamException catch (e) {
@@ -300,6 +343,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/css', adminCss);
       case ['admin.js']:
         return _asset(req, 'text/javascript', adminJs);
+      case ['lists', ...final rest]:
+        return _lists(req, rest);
       case ['tv']:
         if (req.uri.path.endsWith('/')) {
           // Gli indirizzi della pagina sono relativi a "/tv".
@@ -415,6 +460,49 @@ final class PalinsestraServer {
       case ['v1', ...final rest]:
         _needAdmin(req);
         return _api(req, rest);
+    }
+    throw _notFound;
+  }
+
+  /// La pagina `tv/remote/` sulle playlist del server: gruppi, ordine, LCN.
+  Future<void> _lists(HttpRequest req, List<String> path) async {
+    switch (path) {
+      case []:
+        if (!req.uri.path.endsWith('/')) {
+          // Gli indirizzi della pagina sono relativi a "/lists/".
+          return req.response.redirect(Uri(path: 'lists/'));
+        }
+        return _asset(req, 'text/html', remoteHtml);
+      case ['remote.css']:
+        return _asset(req, 'text/css', remoteCss);
+      case ['remote.js']:
+        return _asset(req, 'text/javascript', remoteJs);
+      case ['login']:
+        throw const ApiError(
+          400,
+          'login',
+          'Qui non serve un codice: torna alla pagina del server e apri di '
+              'nuovo «Gruppi e ordine»',
+        );
+      case ['api', final name]:
+        final token = _headerToken(req);
+        if (!_listsPage.accepts(token)) throw _denied;
+        final manager = lists.manager;
+        if (name == 'state') {
+          _allow(req, const {'GET'});
+          return _json(req.response, manager.state());
+        }
+        _allow(req, const {'POST'});
+        final data = await _body(req, max: 4000000);
+        if (name == 'leave') {
+          _listsPage.revoke(token);
+          return _json(req.response, const <String, Object?>{});
+        }
+        if (manager.read('/api/$name', data) case final found?) {
+          return _json(req.response, await found);
+        }
+        final action = manager.action('/api/$name') ?? (throw _notFound);
+        return _json(req.response, await manager.run(action, data));
     }
     throw _notFound;
   }
@@ -1144,6 +1232,10 @@ final class PalinsestraServer {
       case ('POST', ['vpn', final id, 'test']):
         _vpnProfile(id);
         return _json(res, {'problem': await vpn.test(id)});
+      case ('POST', ['lists']):
+        return _json(res, {'token': _listsPage.issue()});
+      case (_, ['devices', ...final rest]):
+        return _devices(req, rest);
       case ('GET', ['groups']):
         return _json(res, [..._groups(), ...await films.groups()]);
       case ('POST', ['tv']):
@@ -1190,6 +1282,76 @@ final class PalinsestraServer {
         return _json(res, _backups());
     }
     throw _notFound;
+  }
+
+  /// Dispositivi associati al server e sincronia delle loro playlist. I
+  /// confronti vanno avanti da soli: la pagina ne segue lo stato.
+  Future<void> _devices(HttpRequest req, List<String> path) async {
+    final service = devices.service, sync = devices.sync;
+    ManagedDevice device(String id) => devices[id] ?? (throw _notFound);
+    void later(Future<void> work) => unawaited(
+      work.onError<Object>((e, _) => _log('Dispositivi: ${e.runtimeType}')),
+    );
+    switch ((req.method, path)) {
+      case ('GET', []):
+        break;
+      case ('POST', ['search']):
+        await devices.search([
+          req.requestedUri.host,
+          if (config.publicUrl case final url?) Uri.parse(url).host,
+        ], req.connectionInfo?.remoteAddress);
+      case ('POST', ['sync']):
+        later(sync.syncNow());
+      case ('POST', []):
+        final body = await _body(req);
+        final address = service.parse(_text(body, 'address') ?? '');
+        if (address == null) {
+          throw const ApiError(
+            400,
+            'invalid',
+            'Indirizzo non valido: scrivilo come 192.168.1.50',
+          );
+        }
+        final on = _typed<bool>(body, 'sync') ?? false;
+        final listsOnly = _typed<bool>(body, 'listsOnly') ?? false;
+        final d = await service.pair(address, _text(body, 'code') ?? '');
+        if (on) later(sync.setOn(d, true, listsOnly: listsOnly));
+        req.response.statusCode = HttpStatus.created;
+      case ('PATCH', [final id]):
+        final body = await _body(req);
+        final d = device(id);
+        final on = _typed<bool>(body, 'sync');
+        final listsOnly = _typed<bool>(body, 'listsOnly');
+        if (_text(body, 'name', max: 40) case final name?) {
+          await service.rename(d, name);
+        }
+        if (on != null) {
+          later(sync.setOn(d, on, listsOnly: listsOnly ?? false));
+        } else if (listsOnly != null) {
+          later(sync.setListsOnly(d, listsOnly));
+        }
+      case ('POST', [final id, 'missing']):
+        final body = await _body(req);
+        final d = device(id);
+        final missing = sync
+            .missingOf(d)
+            .where((m) => m.pair.here == body['list'])
+            .firstOrNull;
+        final choice = MissingChoice.values.asNameMap()[body['choice']];
+        if (missing == null || choice == null) throw _notFound;
+        final work = sync.answer(d, missing, choice);
+        later(work);
+        // Di solito basta un attimo; con una TV lenta la pagina non aspetta.
+        await Future.any([
+          work.onError<Object>((_, _) {}),
+          Future<void>.delayed(const Duration(seconds: 5)),
+        ]);
+      case ('DELETE', [final id]):
+        await service.forget(device(id));
+      default:
+        throw _notFound;
+    }
+    return _json(req.response, devices.toJson());
   }
 
   /// Registrazioni e regole, per chi amministra e per i dispositivi che
@@ -1447,7 +1609,7 @@ final class PalinsestraServer {
           'name': c.node.name,
           'group': c.group,
           'logo': c.node.primary.entry.tvgLogo,
-          'number': c.node.primary.entry.tvgChno,
+          'number': index.numbers.of(c.node) ?? c.node.primary.entry.tvgChno,
           'guideId': c.node.primary.epgId,
           'variants': c.node.variants.length,
           'relayed': c.relayable(hub.resolver).isNotEmpty,
@@ -1461,7 +1623,7 @@ final class PalinsestraServer {
   /// [ChannelNumbers]: con `numbered` falso vale la posizione nell'elenco.
   Map<String, Object?> _tvChannels(_Viewer viewer) {
     final all = _library.channels;
-    const numbers = ChannelNumbers();
+    final numbers = _library.numbers;
     final channels = <Object?>[];
     final seen = <ChannelKey>{};
     var skipped = 0;

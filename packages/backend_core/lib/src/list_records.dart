@@ -3,7 +3,7 @@
 
 import 'package:library_core/library_core.dart';
 
-import 'library_controller.dart';
+import 'list_library.dart';
 import 'remote_view.dart';
 
 /// Le playlist di quest'app come [ListRecord], da confrontare con quelle di un
@@ -11,7 +11,7 @@ import 'remote_view.dart';
 class ListRecords {
   ListRecords(this.library, this.view, this.save);
 
-  final LibraryController library;
+  final ListLibrary library;
   final RemoteView view;
 
   /// Scrive su disco ciò che [view] ricorda.

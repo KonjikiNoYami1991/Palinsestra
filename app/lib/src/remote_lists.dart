@@ -7,29 +7,12 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data' show BytesBuilder;
 
-import 'package:backend_core/backend_core.dart' show isRemoteUrl;
+import 'package:backend_core/backend_core.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
-import 'lcn.dart';
 import 'library_controller.dart';
-import 'list_records.dart';
-import 'remote_page.dart';
-import 'remote_view.dart';
-
-/// Un indirizzo IPv4 privato, cioè di una rete di casa (o di questo stesso
-/// dispositivo).
-bool isHomeAddress(InternetAddress address) {
-  final p = address.rawAddress;
-  return p.length == 4 &&
-      (p[0] == 10 ||
-          p[0] == 127 ||
-          (p[0] == 172 && p[1] >= 16 && p[1] < 32) ||
-          (p[0] == 192 && p[1] == 168) ||
-          (p[0] == 169 && p[1] == 254) ||
-          (p[0] == 100 && p[1] >= 64 && p[1] < 128));
-}
 
 /// Un telefono o un computer che può gestire le playlist da fuori. Della sua
 /// chiave si tiene solo l'impronta.
@@ -116,6 +99,23 @@ class RemoteLists extends ChangeNotifier {
   /// Le playlist come le vedono i dispositivi che si tengono uguali.
   late final records = ListRecords(library, _view, _save);
 
+  late final _lists = ListManager(
+    library,
+    _view,
+    device: deviceName,
+    save: _save,
+    log: debugPrint,
+  );
+
+  /// Come questo dispositivo si presenta agli altri.
+  static String get deviceName => switch (Platform.operatingSystem) {
+    'macos' => 'Mac',
+    'windows' => 'PC Windows',
+    'linux' => 'PC Linux',
+    'ios' => 'iPhone o iPad',
+    _ => 'Android',
+  };
+
   @visibleForTesting
   RemoteView get view => _view;
 
@@ -123,12 +123,6 @@ class RemoteLists extends ChangeNotifier {
   List<RemoteDevice> _devices = const [];
   String? _code;
   int _wrong = 0;
-  bool _busy = false;
-
-  /// Modifiche recenti: `op` → esito.
-  final _done = <String, Future<void>>{};
-  ChannelLibrary? _followed;
-  bool _following = false;
   HttpServer? _server;
   List<String> _urls = const [];
   String? _problem;
@@ -185,23 +179,8 @@ class RemoteLists extends ChangeNotifier {
     }
   }
 
-  /// Quando la libreria cambia, i canali nuovi delle playlist in ordine LCN
-  /// prendono il loro numero.
   void _follow() {
-    final now = library.library;
-    if (_disposed || _following || _busy || _view.lists.isEmpty) return;
-    if (identical(now, _followed)) return;
-    _following = true;
-    // Dopo: chi avvisa sta ancora notificando gli altri.
-    Timer.run(() async {
-      try {
-        await _view.follow();
-      } on Object catch (e) {
-        debugPrint('Numeri LCN non aggiornati: ${e.runtimeType}');
-      }
-      _followed = library.library;
-      _following = false;
-    });
+    if (!_disposed) _lists.follow();
   }
 
   /// Apre o chiude la porta secondo il bisogno. Una richiesta alla volta.
@@ -301,7 +280,7 @@ class RemoteLists extends ChangeNotifier {
         // con l'inizio delle impronte chi è già collegato ci riconosce.
         answer = {
           'app': 'palinsestra',
-          'device': 'Android',
+          'device': deviceName,
           'pairing': _code != null,
           'keys': [for (final d in _devices) d.hash.substring(0, 16)],
         };
@@ -417,7 +396,7 @@ class RemoteLists extends ChangeNotifier {
     final all = [
       ..._devices,
       RemoteDevice(
-        name: switch (_text(data, 'name', 40)) {
+        name: switch (_name(data['name'])) {
           '' => _nameOf(req.headers.value(HttpHeaders.userAgentHeader) ?? ''),
           final name => name,
         },
@@ -427,6 +406,11 @@ class RemoteLists extends ChangeNotifier {
     ];
     await _setDevices(all.sublist(max(0, all.length - _maxDevices)));
     return {'token': token};
+  }
+
+  static String _name(Object? v) {
+    final name = v is String ? v.trim() : '';
+    return name.length > 40 ? name.substring(0, 40) : name;
   }
 
   static String _nameOf(String agent) {
@@ -448,14 +432,10 @@ class RemoteLists extends ChangeNotifier {
     String path,
     RemoteDevice device,
   ) async {
-    if (req.method == 'GET' && path == '/api/state') return _state();
+    if (req.method == 'GET' && path == '/api/state') return _lists.state();
     if (req.method != 'POST') return null;
     if (path == '/api/groups' || path == '/api/channels') {
-      final data = await _body(req);
-      final id = _find(data).id;
-      return path == '/api/groups'
-          ? _view.groups(id, data)
-          : _view.channels(id, data);
+      return _lists.read(path, await _body(req));
     }
     // Con la sincronia passano anche indirizzi e password: mai a un browser.
     if (const {'/api/pull', '/api/put', '/api/order'}.contains(path) &&
@@ -470,21 +450,13 @@ class RemoteLists extends ChangeNotifier {
       final stamp = '${sha1.convert(utf8.encode(jsonEncode(lists)))}';
       return known == stamp ? {'same': true} : {'stamp': stamp, 'lists': lists};
     }
-    final Future<void> Function(Map<String, Object?>)? action = switch (path) {
-      '/api/add' => _add,
-      '/api/edit' => _edit,
-      '/api/move' => _move,
-      '/api/remove' => _remove,
-      '/api/refresh' => _refresh,
-      '/api/show' => (data) => _view.show(_find(data).id, data),
-      '/api/place' => _place,
-      '/api/sort' => _sort,
+    final leave = path == '/api/leave';
+    final action = switch (path) {
       '/api/put' => _put,
       '/api/order' => _order,
-      '/api/leave' => null,
-      _ => _unknown,
+      _ => _lists.action(path),
     };
-    if (action == _unknown) return null;
+    if (action == null && !leave) return null;
     final data = await _body(req, 4000000);
     if (action == null) {
       // Prima la risposta: senza più dispositivi la porta si chiude.
@@ -499,172 +471,10 @@ class RemoteLists extends ChangeNotifier {
       );
       return const <String, Object?>{};
     }
-    // Se la rete si inceppa la pagina rimanda la stessa richiesta, con lo
-    // stesso `op`: non va eseguita due volte.
-    final op = data['op'];
-    var work = _done[op];
-    if (work == null) {
-      if (_busy) {
-        throw const RemoteRefused('Sto ancora facendo la modifica di prima');
-      }
-      _busy = true;
-      work = action(data).whenComplete(() => _busy = false);
-      if (op is String) _done[op] = work;
-      if (_done.length > 20) _done.remove(_done.keys.first);
-    }
-    await work;
-    return _state();
+    return _lists.run(action, data);
   }
-
-  static Future<void> _unknown(Map<String, Object?> _) async {}
 
   // ------------------------------------------------------------- playlist
-
-  static bool _isXtream(PlaylistSource s) =>
-      s.kind == SourceKind.url && XtreamLogin.isSource(s.location);
-
-  /// Ciò che si vede da fuori: mai indirizzi completi, utenti o password.
-  Map<String, Object?> _state() => {
-    'device': 'Android',
-    'guide': false,
-    'loading': library.loading,
-    'orders': _view.lcn.options(),
-    'lists': [
-      for (final s in library.sources)
-        {
-          'id': s.id,
-          'name': s.name,
-          'type': switch (s.kind) {
-            SourceKind.url => _isXtream(s) ? 'xtream' : 'm3u',
-            _ => 'other',
-          },
-          'where': switch (s.kind) {
-            SourceKind.url => Uri.tryParse(s.location)?.host ?? '',
-            SourceKind.file => 'File sul dispositivo',
-            SourceKind.derived => 'Playlist derivata',
-          },
-          'enabled': s.enabled,
-          'count': library.statusOf(s.id)?.entries,
-          'error': library.errors[s.id],
-          'sort': _view.sortOf(s.id),
-        },
-    ],
-  };
-
-  static String _text(Map<String, Object?> data, String key, [int max = 2000]) {
-    final v = data[key];
-    if (v is! String) return '';
-    final text = v.trim();
-    return text.length > max ? text.substring(0, max) : text;
-  }
-
-  static String _link(Map<String, Object?> data) {
-    final url = _text(data, 'url');
-    if (!isRemoteUrl(directDownloadUrl(url))) {
-      throw const RemoteRefused(
-        'Il link deve cominciare con http://, https://, ftp:// o ftps://',
-      );
-    }
-    return url;
-  }
-
-  static XtreamLogin _xtreamLogin(
-    String server,
-    String username,
-    String password,
-  ) {
-    final parsed = XtreamLogin.parse(server);
-    if (parsed == null) {
-      throw const RemoteRefused('Indirizzo del server non valido');
-    }
-    if (username.isEmpty || password.isEmpty) {
-      throw const RemoteRefused('Servono utente e password');
-    }
-    return XtreamLogin(parsed.base, username, password);
-  }
-
-  PlaylistSource _find(Map<String, Object?> data) =>
-      library.sources.where((s) => s.id == data['id']).firstOrNull ??
-      (throw const RemoteRefused('Questa playlist non c\'è più'));
-
-  Future<void> _add(Map<String, Object?> data) async {
-    final name = _text(data, 'name', 60);
-    if (data['type'] == 'xtream') {
-      await library.addXtream(
-        name: name,
-        login: _xtreamLogin(
-          _text(data, 'server'),
-          _text(data, 'username', 200),
-          _text(data, 'password', 200),
-        ),
-      );
-    } else {
-      await library.addSource(name: name, location: _link(data));
-    }
-  }
-
-  Future<void> _edit(Map<String, Object?> data) async {
-    final old = _find(data);
-    final name = _text(data, 'name', 60);
-    final enabled = data['enabled'];
-    String? location;
-    if (_isXtream(old)) {
-      final server = _text(data, 'server');
-      final username = _text(data, 'username', 200);
-      final password = _text(data, 'password', 200);
-      // Un server nuovo non deve ricevere la password di quello vecchio.
-      if (server.isNotEmpty && (username.isEmpty || password.isEmpty)) {
-        throw const RemoteRefused(
-          'Se cambi il server scrivi anche utente e password',
-        );
-      }
-      if (server.isNotEmpty || username.isNotEmpty || password.isNotEmpty) {
-        final saved = await library.backend.credentials.read(old.id);
-        final login = _xtreamLogin(
-          server.isEmpty ? old.location : server,
-          username.isEmpty ? saved?.username ?? '' : username,
-          password.isEmpty ? saved?.password ?? '' : password,
-        );
-        await login.check();
-        location = login.apiUrl;
-      }
-    } else if (old.kind == SourceKind.url && _text(data, 'url').isNotEmpty) {
-      location = _link(data);
-      // Le credenziali del link vecchio non vanno a quello nuovo.
-      await library.backend.credentials.delete(old.id);
-    }
-    await library.editSource(
-      old.copyWith(
-        name: name.isEmpty ? null : name,
-        location: location,
-        enabled: enabled is bool ? enabled : null,
-      ),
-    );
-    // Con le sole credenziali cambiate l'indirizzo salvato resta lo stesso, e
-    // da sé non si ricaricherebbe.
-    if (location != null && _find(data).location == old.location) {
-      await library.refreshNow(sourceId: old.id);
-    }
-  }
-
-  Future<void> _move(Map<String, Object?> data) =>
-      library.placeSource(_find(data).id, switch (data['to']) {
-        final int n => n,
-        _ => 0,
-      });
-
-  Future<void> _place(Map<String, Object?> data) async {
-    await _view.place(_find(data).id, data);
-    await _save();
-  }
-
-  Future<void> _sort(Map<String, Object?> data) async {
-    await _view.sort(_find(data).id, _text(data, 'sort', 40));
-    await _save();
-  }
-
-  Future<void> _remove(Map<String, Object?> data) =>
-      library.removeSource(_find(data).id);
 
   Future<void> _put(Map<String, Object?> data) async {
     final list = data['list'];
@@ -683,15 +493,6 @@ class RemoteLists extends ChangeNotifier {
       _ => const <String>[],
     },
   ]);
-
-  Future<void> _refresh(Map<String, Object?> _) async {
-    // Può durare molto: la pagina segue l'avanzamento da sola.
-    unawaited(
-      library.refreshNow().catchError((Object e) {
-        debugPrint('Aggiornamento non riuscito: ${e.runtimeType}');
-      }),
-    );
-  }
 
   @override
   void dispose() {

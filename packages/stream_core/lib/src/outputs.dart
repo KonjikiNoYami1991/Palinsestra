@@ -66,12 +66,20 @@ final class ServedChannel {
 /// Canali di una libreria, nell'ordine dell'albero, con identificativi
 /// stabili tra un aggiornamento e l'altro.
 final class ChannelIndex {
-  ChannelIndex._(this.channels) : _byId = {for (final c in channels) c.id: c};
+  ChannelIndex._(this.channels, this.numbers)
+    : _byId = {for (final c in channels) c.id: c};
 
-  factory ChannelIndex.of(ChannelLibrary library) {
-    final out = <ServedChannel>[];
+  /// [groupOrder]: gruppo padre (`pathKey`) → chiavi dei figli da portare in
+  /// testa. Non cambia gli identificativi.
+  factory ChannelIndex.of(
+    ChannelLibrary library, {
+    Map<String, List<String>> groupOrder = const {},
+    ChannelNumbers numbers = const ChannelNumbers(),
+  }) {
+    final own = <GroupNode, List<ServedChannel>>{};
     final seen = <ChannelKey, int>{};
     void visit(GroupNode g) {
+      final out = own[g] = [];
       for (final node in g.channels) {
         // Lo stesso canale può stare in più gruppi: un numero li distingue.
         final n = seen.update(node.key, (n) => n + 1, ifAbsent: () => 0);
@@ -83,16 +91,31 @@ final class ChannelIndex {
     }
 
     visit(library.root);
-    return ChannelIndex._(out);
+    Iterable<ServedChannel> inOrder(GroupNode g) sync* {
+      yield* own[g]!;
+      final first = groupOrder[g.pathKey] ?? const [];
+      final left = {for (final c in g.groups) c.key: c};
+      for (final c in [for (final k in first) ?left.remove(k)]) {
+        yield* inOrder(c);
+      }
+      for (final c in g.groups) {
+        if (left.containsKey(c.key)) yield* inOrder(c);
+      }
+    }
+
+    return ChannelIndex._(inOrder(library.root).toList(), numbers);
   }
 
   /// Solo i canali che [test] accetta, con gli stessi identificativi.
   ChannelIndex where(bool Function(ServedChannel c) test) =>
-      ChannelIndex._(channels.where(test).toList());
+      ChannelIndex._(channels.where(test).toList(), numbers);
 
-  static final empty = ChannelIndex._(const []);
+  static final empty = ChannelIndex._(const [], const ChannelNumbers());
 
   final List<ServedChannel> channels;
+
+  /// Numeri dei canali, con quelli dati dall'utente.
+  final ChannelNumbers numbers;
   final Map<String, ServedChannel> _byId;
 
   /// Il canale, o una sua variante ([ServedChannel.versions]).
@@ -130,7 +153,10 @@ String buildPlaylist(
     attribute('tvg-id', v.epgId);
     attribute('tvg-name', e.tvgName);
     attribute('tvg-logo', e.tvgLogo);
-    attribute('tvg-chno', e.tvgChno);
+    attribute(
+      'tvg-chno',
+      index.numbers.own[c.node.key.value]?.toString() ?? e.tvgChno,
+    );
     attribute('tvg-shift', e.attribute('tvg-shift'));
     attribute('radio', e.attribute('radio'));
     attribute('group-title', c.group.join(' | '));

@@ -62,8 +62,9 @@ class _RemoteSectionState extends State<RemoteSection> {
         children: [
           const Text(
             'Aggiungi, modifica e togli le playlist dal browser di un '
-            'telefono o di un computer collegato alla stessa rete. Funziona '
-            'mentre Palinsestra è aperta.',
+            'telefono o di un computer collegato alla stessa rete, oppure da '
+            'un\'altra Palinsestra o dal server, che la trovano da soli. '
+            'Funziona mentre Palinsestra è aperta.',
           ),
           if (_remote.problem case final problem?)
             Semantics(
@@ -74,7 +75,10 @@ class _RemoteSectionState extends State<RemoteSection> {
               ),
             )
           else if (code != null) ...[
-            const Text('Sull\'altro dispositivo apri nel browser:'),
+            const Text(
+              'Sull\'altro dispositivo scegli questo nella pagina dei '
+              'dispositivi di Palinsestra, oppure apri nel browser:',
+            ),
             SelectableText(address, style: big),
             const Text('e scrivi questo codice. Serve solo la prima volta:'),
             Semantics(

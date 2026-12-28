@@ -6,7 +6,7 @@ import 'dart:math';
 import 'package:library_core/library_core.dart';
 
 import 'lcn.dart';
-import 'library_controller.dart';
+import 'list_library.dart';
 
 /// Errore da mostrare a chi sta gestendo le playlist: mai con indirizzi.
 class RemoteRefused implements Exception {
@@ -61,7 +61,7 @@ List<T> shortest<T>(List<T> keys, List<T> all) {
 class RemoteView {
   RemoteView(this.library, this.lcn);
 
-  final LibraryController library;
+  final ListLibrary library;
   final Lcn lcn;
 
   /// Playlist in ordine LCN: identificativo → ordine e gruppi (`pathKey`)

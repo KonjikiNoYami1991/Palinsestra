@@ -77,10 +77,31 @@ const adminHtml = '''
       <button>Collega la TV</button>
     </form>
   </section>
+  <section aria-labelledby="h-devices">
+    <h2 id="h-devices">Dispositivi con le stesse playlist</h2>
+    <p>TV LG, Android TV, telefoni e computer dove Palinsestra ha le sue playlist: il server le tiene uguali alle proprie, nei due sensi, con gruppi e ordine dei canali. Se un dispositivo è spento, le modifiche gli arrivano quando riapre Palinsestra. Non serve a chi guarda già dal server: vedrebbe tutto doppio.</p>
+    <ul id="devices"></ul>
+    <button type="button" id="device-sync" class="plain" hidden>Confronta adesso</button>
+    <h3>Associa un dispositivo</h3>
+    <p>Lì apri Palinsestra e fatti mostrare il codice: sulla TV LG «Gestisci dal telefono o dal computer», altrove Impostazioni › Altri dispositivi › Collega un dispositivo.</p>
+    <ul id="found"></ul>
+    <button type="button" id="device-search">Cerca in rete</button>
+    <form id="add-device">
+      <label for="device-address">Indirizzo (lo riempie la ricerca, o scrivilo a mano: è quello mostrato col codice)</label>
+      <input id="device-address" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.168.1.50">
+      <label for="device-code">Codice di sei cifre</label>
+      <input id="device-code" required inputmode="numeric" maxlength="9" autocomplete="off">
+      <label class="check"><input type="checkbox" id="device-keep" checked> Tieni uguali le playlist</label>
+      <label class="check"><input type="checkbox" id="device-own"> Ma gruppi nascosti, ordine e playlist spente li decide il dispositivo</label>
+      <p>La prima volta le playlist si uniscono, senza doppioni e senza cancellare nulla; dove le scelte sono diverse valgono quelle del server. Al dispositivo arrivano anche indirizzi e password, senza cifratura: fallo solo nella rete di casa. Chi lo usa vede tutto, anche i gruppi che hai nascosto a un utente: per lui usa «Collega una TV».</p>
+      <button>Associa</button>
+    </form>
+  </section>
   <section aria-labelledby="h-sources">
     <h2 id="h-sources">Playlist</h2>
     <ul id="sources"></ul>
     <button type="button" id="refresh">Aggiorna tutte</button>
+    <button type="button" id="open-lists" class="plain">Gruppi e ordine dei canali</button>
     <form id="add-source">
       <h3>Aggiungi una playlist</h3>
       <label for="source-name">Nome</label>
@@ -528,20 +549,59 @@ function showVpn(v) {
   $('vpn-auto').checked = v.auto;
 }
 
+let deviceTimer = null;
+
+function deviceState(d) {
+  if (!d.sync) return ['Collegato, ma ognuno ha le sue playlist'];
+  if (d.busy) return ['Confronto le playlist…'];
+  if (d.away) return ['Spento, o con Palinsestra chiusa: le modifiche gli arriveranno quando torna' + (d.last ? '. Uguali l\'ultima volta: ' + when(d.last) : '')];
+  if (d.error) return [d.error, true];
+  return [(d.last ? 'Uguali: ' + when(d.last) : 'In attesa') + (d.listsOnly ? ' · gruppi e ordine li decide lui' : '')];
+}
+
+function showDevices(s) {
+  clearTimeout(deviceTimer);
+  const patch = (d, body) => api('PATCH', 'devices/' + d.id, body).then(() => 'Fatto.');
+  const answer = (d, m, choice) => api('POST', 'devices/' + d.id + '/missing', { list: m.list, choice }).then(() => 'Fatto.');
+  list('devices', s.devices.flatMap((d) => [{
+    title: d.name,
+    lines: [[d.address], deviceState(d)],
+    actions: [
+      [d.sync ? 'Non tenere uguali' : 'Tieni uguali', () => d.sync || confirm('Le playlist del server e di «' + d.name + '» si uniranno, e gli arriveranno anche indirizzi e password. Continuo?') ? patch(d, { sync: !d.sync }) : 'Non è cambiato nulla.'],
+      ...(d.sync ? [[d.listsOnly ? 'Uguali anche gruppi e ordine' : 'Gruppi e ordine li decide lui', () => patch(d, { listsOnly: !d.listsOnly })]] : []),
+      ['Rinomina', async () => { const name = prompt('Nome del dispositivo', d.name); return name && name.trim() ? patch(d, { name }) : 'Non è cambiato nulla.'; }],
+      ['Scollega', async () => { if (!confirm('Scollegare «' + d.name + '»? Le sue playlist restano come sono.')) return 'Non è cambiato nulla.'; await api('DELETE', 'devices/' + d.id); return 'Scollegato.'; }],
+    ],
+  }, ...d.missing.map((m) => ({
+    title: m.goneHere ? '«' + m.name + '» non è più sul server. Che faccio con ' + d.name + '?' : '«' + m.name + '» non è più su ' + d.name + '. Che faccio sul server?',
+    actions: [
+      [m.goneHere ? 'Togli anche lì' : 'Togli anche dal server', () => answer(d, m, 'removeToo')],
+      ['Rimettila', () => answer(d, m, 'restore')],
+      ['Lascia così', () => answer(d, m, 'leave')],
+    ],
+  }))]), 'Nessun dispositivo associato.');
+  $('device-sync').hidden = !s.devices.some((d) => d.sync);
+  $('device-search').disabled = s.searching;
+  $('device-search').textContent = s.searching ? 'Cerco in rete…' : 'Cerca in rete';
+  $('found').hidden = !s.found.length;
+  list('found', s.found.map((f) => ({
+    title: f.name,
+    lines: [[new URL(f.address).host + (f.pairing ? ' · sta mostrando un codice' : ' · fatti mostrare il codice')]],
+    actions: [['Scegli', () => { $('device-address').value = new URL(f.address).host; setTimeout(() => $('device-code').focus(), 100); return 'Scrivi il codice che vedi su ' + f.name + '.'; }]],
+  })), '');
+  if (s.searching || s.devices.some((d) => d.busy)) deviceTimer = setTimeout(loadDevices, 2000);
+  return s;
+}
+
+const loadDevices = () => api('GET', 'devices').then(showDevices).catch(() => {});
+
 async function loadVpnTargets() {
   if (!channels.length) await loadChannels();
   vpnTargets = [...(await api('GET', 'vpn/targets')).map((t) => ({ label: t.label, body: { target: t.target } })), ...channels.map((c) => ({ label: c.label, body: { channel: c.id } }))];
   $('vpn-targets').replaceChildren(...vpnTargets.map((t) => { const o = document.createElement('option'); o.value = t.label; return o; }));
 }
 
-async function load() {
-  const [status, sources, guides, backups, recordings, users, settings, rules, vpn] = await Promise.all(['status', 'sources', 'guides', 'backups', 'recordings', 'users', 'settings', 'rules', 'vpn'].map((p) => api('GET', p)));
-  showStatus(status);
-  showRecordings(recordings);
-  showUsers(users);
-  showRules(rules);
-  showVpn(vpn);
-  showSettings(settings);
+function showSources(sources) {
   list('sources', sources.map((s) => ({
     title: s.name,
     lines: [
@@ -555,6 +615,18 @@ async function load() {
       ['Elimina', () => remove('la playlist «' + s.name + '»', 'sources/' + encodeURIComponent(s.id))],
     ],
   })), 'Nessuna playlist: aggiungi la prima qui sotto.');
+}
+
+async function load() {
+  const [status, sources, guides, backups, recordings, users, settings, rules, vpn, devices] = await Promise.all(['status', 'sources', 'guides', 'backups', 'recordings', 'users', 'settings', 'rules', 'vpn', 'devices'].map((p) => api('GET', p)));
+  showStatus(status);
+  showRecordings(recordings);
+  showUsers(users);
+  showRules(rules);
+  showVpn(vpn);
+  showDevices(devices);
+  showSettings(settings);
+  showSources(sources);
   list('guides', guides.map((g) => ({
     title: g.fromPlaylist ? 'Dichiarata da una playlist' : g.name,
     lines: [[g.location], ['Importata: ' + when(g.importedAt)], ...(g.error ? [['Errore: ' + g.error, true]] : [])],
@@ -576,7 +648,7 @@ async function enter() {
     $('panel').hidden = $('logout').hidden = false;
     say('');
     clearInterval(timer);
-    timer = setInterval(() => { if (!document.hidden) { api('GET', 'status').then(showStatus).catch(() => {}); api('GET', 'recordings').then(showRecordings).catch(() => {}); api('GET', 'vpn').then(showVpn).catch(() => {}); } }, 5000);
+    timer = setInterval(() => { if (!document.hidden) { api('GET', 'status').then(showStatus).catch(() => {}); api('GET', 'recordings').then(showRecordings).catch(() => {}); api('GET', 'sources').then(showSources).catch(() => {}); loadDevices(); api('GET', 'vpn').then(showVpn).catch(() => {}); } }, 5000);
     loadChannels().catch(() => {});
   } catch (e) { say(e.message, true); }
 }
@@ -635,6 +707,33 @@ $('pair-tv').onsubmit = (e) => {
     return 'TV collegata: tra pochi secondi mostra i canali.';
   });
 };
+$('device-search').onclick = async () => {
+  try {
+    let s = showDevices(await api('POST', 'devices/search'));
+    while (s && s.searching) {
+      await new Promise((done) => setTimeout(done, 1500));
+      s = await loadDevices();
+    }
+    say($('found').hidden ? 'Nessun dispositivo nuovo. Palinsestra dev\'essere aperta lì, col codice sullo schermo: se non si trova, scrivi il suo indirizzo.' : 'Scegli il dispositivo.');
+  } catch (e) { say(e.message, true); }
+};
+$('device-sync').onclick = (e) => run(e.target, () => api('POST', 'devices/sync').then(() => 'Confronto avviato.'));
+$('device-keep').onchange = (e) => { $('device-own').disabled = !e.target.checked; };
+$('add-device').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    const keep = $('device-keep').checked;
+    await api('POST', 'devices', { address: $('device-address').value, code: $('device-code').value, sync: keep, listsOnly: keep && $('device-own').checked });
+    e.target.reset();
+    return keep ? 'Dispositivo associato: ora unisco le playlist.' : 'Dispositivo associato.';
+  });
+};
+$('open-lists').onclick = (e) => run(e.target, async () => {
+  // La pagina ha un permesso suo: il token di amministrazione resta qui.
+  localStorage.setItem('palinsestra-remote', (await api('POST', 'lists')).token);
+  location.href = 'lists/';
+  return 'Apro…';
+});
 $('add-user').onsubmit = (e) => {
   e.preventDefault();
   run(e.submitter, async () => {

@@ -4,7 +4,7 @@
 // Il server è un eseguibile solo, senza file accanto: l'interfaccia per le TV
 // (tv/ui/) e mpegts.js (third_party/mpegts/) ci entrano come costanti. Da
 // lanciare dopo ogni modifica, dalla radice del repository. Allo stesso modo la
-// pagina per gestire le playlist da fuori (tv/remote/) entra nell'app Android.
+// pagina per gestire le playlist da fuori (tv/remote/) entra nell'app e nel server.
 //   dart tools/embed_tv.dart
 import 'dart:convert';
 import 'dart:io';
@@ -50,7 +50,7 @@ library;
     if (text.contains("'''")) throw StateError("$file contiene '''");
     remote.write("\nconst $name = r'''\n$text''';\n");
   }
-  File('app/lib/src/remote_page.dart').writeAsStringSync('$remote');
+  File('packages/backend_core/lib/src/remote_page.dart').writeAsStringSync('$remote');
 
   final lcn = StringBuffer('''
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -75,7 +75,7 @@ const lcnData = {
     lcn.write("  '$code': r'''$text''',\n");
   }
   lcn.write('};\n');
-  File('app/lib/src/lcn_data.dart').writeAsStringSync('$lcn');
+  File('packages/backend_core/lib/src/lcn_data.dart').writeAsStringSync('$lcn');
 
   final js = File('third_party/mpegts/mpegts.js').readAsBytesSync();
   final text = base64.encode(GZipCodec(level: 9).encode(js));

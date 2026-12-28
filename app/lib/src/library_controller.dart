@@ -20,7 +20,7 @@ import 'keychain_vault.dart';
 ///
 /// Archivi e pianificatori girano nell'isolate del [Backend]: qui si tiene
 /// una copia dell'ultimo stato ricevuto, così i getter restano sincroni.
-class LibraryController extends ChangeNotifier {
+class LibraryController extends ChangeNotifier implements ListLibrary {
   LibraryController(this.backend, {DateTime Function()? clock, this._probe})
     : _now = clock ?? DateTime.now {
     _sub = backend.libraryUpdates.listen(_apply);
@@ -31,6 +31,7 @@ class LibraryController extends ChangeNotifier {
     if (backend.latest case final u?) _apply(u);
   }
 
+  @override
   final Backend backend;
   final DateTime Function() _now;
 
@@ -74,12 +75,17 @@ class LibraryController extends ChangeNotifier {
   bool _loading = false;
   bool _disposed = false;
 
+  @override
   ChannelLibrary? get library => _library;
+  @override
   List<PlaylistSource> get sources => _sources;
+  @override
   SourceStatus? statusOf(String sourceId) => _statuses[sourceId];
 
   /// Errori dell'ultimo aggiornamento, per sorgente (già senza credenziali).
+  @override
   Map<String, String> get errors => _errors;
+  @override
   bool get loading => _loading;
   bool get isEmpty => sources.isEmpty;
 
@@ -234,9 +240,11 @@ class LibraryController extends ChangeNotifier {
   /// vuoto = primo livello) le chiavi dei figli nell'ordine scelto. I gruppi
   /// nuovi vanno in fondo, nell'ordine della playlist. Salvato nelle
   /// preferenze (`settings.json`), non nell'archivio.
+  @override
   Map<String, List<String>> get groupOrder => Map.unmodifiable(_groupOrder);
   Map<String, List<String>> _groupOrder = const {};
 
+  @override
   void setGroupOrder(Map<String, List<String>> order) {
     _groupOrder = {
       for (final e in order.entries)
@@ -365,15 +373,18 @@ class LibraryController extends ChangeNotifier {
   /// Numeri dati dall'utente ai canali (chiave del canale → numero). Vincono
   /// su quelli della playlist, che non viene mai toccata. Salvati nelle
   /// preferenze (`settings.json`), come l'ordine dei gruppi.
+  @override
   Map<String, int> get numbers => Map.unmodifiable(_numbers);
   Map<String, int> _numbers = const {};
 
+  @override
   void setNumbers(Map<String, int> numbers) {
     _numbers = Map.of(numbers);
     notifyListeners();
   }
 
   /// Numero di un canale: quello dato dall'utente, altrimenti il `tvg-chno`.
+  @override
   num? numberOf(ChannelNode c) => ChannelNumbers(_numbers).of(c);
 
   /// Dà [n] a [c] (`null` = torna al numero della playlist). Un numero sta su
@@ -422,6 +433,7 @@ class LibraryController extends ChangeNotifier {
   ///
   /// Con [choose] la playlist resta "in attesa" (non entra nulla) finché
   /// l'utente non sceglie gruppi e canali con [applyImportChoice].
+  @override
   Future<String> addSource({
     required String name,
     required String location,
@@ -558,15 +570,18 @@ class LibraryController extends ChangeNotifier {
   // ------------------------------------- importazione parziale e doppioni
 
   /// Anteprima di una playlist già caricata (`null` se non disponibile).
+  @override
   Future<ImportPreview?> importPreview(String sourceId) =>
       backend.importPreview(sourceId);
 
   /// Scelta d'importazione attuale di una playlist.
+  @override
   Future<SourceFilter> sourceFilter(String sourceId) =>
       backend.sourceFilter(sourceId);
 
   /// Salva cosa importare di una playlist (si riapplica a ogni
   /// aggiornamento).
+  @override
   Future<void> applyImportChoice(String sourceId, SourceFilter filter) async =>
       _apply(await backend.setSourceFilter(sourceId, filter));
 
@@ -871,6 +886,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// Porta una sorgente al posto [j] dell'elenco (-1 = in fondo).
+  @override
   Future<void> placeSource(String id, int j) async {
     final ids = [for (final s in sources) s.id];
     final i = ids.indexOf(id);
@@ -884,6 +900,7 @@ class LibraryController extends ChangeNotifier {
 
   /// Salva le modifiche a una sorgente (nome, link, User-Agent, intervallo,
   /// abilitazione). Le credenziali nel link vanno nel portachiavi.
+  @override
   Future<void> editSource(PlaylistSource source) async {
     var s = source;
     if (s.kind == SourceKind.url) {
@@ -1048,6 +1065,7 @@ class LibraryController extends ChangeNotifier {
 
   /// Ordine dei canali di più gruppi (`GroupNode.pathKey` → chiavi, vuoto =
   /// quello della playlist): per chi lo cambia da fuori della vista.
+  @override
   Future<void> setChannelOrders(Map<String, List<ChannelKey>> orders) async {
     if (orders.isNotEmpty) _apply(await backend.setCustomOrders(orders));
   }
@@ -1062,6 +1080,7 @@ class LibraryController extends ChangeNotifier {
   /// Elimina una playlist. Dalle sue figlie escono le voci indicate in
   /// [removeFromChildren] (figlia → indici); le altre restano come copie
   /// autonome.
+  @override
   Future<void> removeSource(
     String id, {
     Map<String, Set<int>> removeFromChildren = const {},
@@ -1106,6 +1125,7 @@ class LibraryController extends ChangeNotifier {
     await refreshNow(sourceId: sourceId);
   }
 
+  @override
   Future<void> refreshNow({String? sourceId}) async {
     _setLoading(true);
     try {

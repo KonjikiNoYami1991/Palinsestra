@@ -47,7 +47,7 @@ void main() {
       ),
     );
     final device = await manager.pair(address, code);
-    expect(device.name, 'Android');
+    expect(device.name, RemoteLists.deviceName);
     expect(tv.devices.single.name, startsWith('Palinsestra ('));
     // La chiave sta nel portachiavi, non nel file.
     final token = (await vault.read('device:${device.id}'))!.token!;

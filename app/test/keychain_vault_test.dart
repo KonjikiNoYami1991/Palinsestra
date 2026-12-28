@@ -89,7 +89,9 @@ void main() {
     final v = KeychainVault(store);
     await v.write('s1', creds);
     await v.write('s2', creds);
+    await v.write('device:abc', creds);
     expect(await v.prune({'s1'}), 1);
+    expect(await v.read('device:abc'), isNotNull);
     expect(await v.read('s2'), isNull);
     expect(await v.read('s1'), isNotNull);
     expect(store.data, contains('altra.app.chiave'));

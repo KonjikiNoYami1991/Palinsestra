@@ -2458,7 +2458,7 @@ class _EmptyState extends StatelessWidget {
               key: const Key('empty-remote'),
               onPressed: open,
               icon: const Icon(Icons.phonelink_outlined),
-              label: const Text('Usa il telefono o il computer'),
+              label: const Text('Usa un altro dispositivo'),
             ),
           ],
           if (vpn case final v?) ...[
