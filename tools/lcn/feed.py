@@ -21,6 +21,8 @@ import re
 import subprocess
 import sys
 import unicodedata
+import urllib.error
+import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -43,9 +45,16 @@ def fetch(url, cache=None):
         with open(os.path.join(cache, name), 'rb') as f:
             return f.read()
     # Un nome generico: niente che dica chi sta scaricando.
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (lcn-feed)'})
-    with urllib.request.urlopen(req, timeout=60) as res:
-        data = res.read(20_000_000)
+    # Qualche sito rifiuta il primo e accetta il secondo, o il contrario.
+    for agent in ('Mozilla/5.0 (lcn-feed)', 'curl/8.5.0'):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': agent, 'Accept': '*/*'})
+            with urllib.request.urlopen(req, timeout=90) as res:
+                data = res.read(20_000_000)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 403 or agent.startswith('curl'):
+                raise
     if cache:
         os.makedirs(cache, exist_ok=True)
         with open(os.path.join(cache, name), 'wb') as f:
@@ -243,6 +252,73 @@ def build_at(get):
     }
 
 
+# ------------------------------------------------------------ Italia
+IT_PAGE = ('https://www.mimit.gov.it/it/comunicazioni/televisione/fornitori-di-servizi-di-media-audiovisivi-fsma/'
+           'banda-700-fsma-nazionali')
+
+
+def build_it(get):
+    """Nazionali dall'elenco del ministero, che cambia nome a ogni aggiornamento; le aree restano quelle lette a mano."""
+    page = get(IT_PAGE).decode('utf-8', 'replace')
+    found = re.search(r'href="([^"]*/LCN_[^"/]*\d{6,8}[^"/]*\.pdf)"', page)
+    if not found:
+        raise Refused('nella pagina del ministero non c\'è più l\'elenco nazionale')
+    url = urllib.parse.urljoin(IT_PAGE, found.group(1))
+    national = {}
+    for line in pdf_text(get(url)).splitlines():
+        row = re.match(r'^(.+?)\s{3,}(.+?)\s{3,}(\d{1,3})\s*$', line.rstrip())
+        # Le edizioni regionali di Rai 3 da 801 in su sono quelle delle altre regioni: la propria sta sul 3.
+        if row and not row.group(2).strip().startswith('Rai 3 TGR'):
+            add(national, int(row.group(3)), re.sub(r'\s*\(già.*$', '', row.group(2).strip()))
+    old = read('it') or {}
+    return {
+        'country': 'IT', 'name': 'Italia', 'platform': old.get('platform', 'Digitale terrestre'),
+        'prefixes': old.get('prefixes', ['it', 'ita', 'italia', 'italy']), 'ids': ['sm', 'va'],
+        'sources': [url] + [u for u in old.get('sources', []) if 'LCN_AT' in u],
+        'channels': lowest(national), 'regions': old.get('regions', {}), 'least': 60,
+    }
+
+
+# ------------------------------------------------------------ Stati Uniti
+US_URL = 'https://transition.fcc.gov/fcc-bin/tvq?list=4&status=LIC'
+US_STATES = {
+    'AL': 'Alabama', 'AK': 'Alaska', 'AZ': 'Arizona', 'AR': 'Arkansas', 'CA': 'California', 'CO': 'Colorado',
+    'CT': 'Connecticut', 'DE': 'Delaware', 'DC': 'District of Columbia', 'FL': 'Florida', 'GA': 'Georgia', 'HI': 'Hawaii',
+    'ID': 'Idaho', 'IL': 'Illinois', 'IN': 'Indiana', 'IA': 'Iowa', 'KS': 'Kansas', 'KY': 'Kentucky', 'LA': 'Louisiana',
+    'ME': 'Maine', 'MD': 'Maryland', 'MA': 'Massachusetts', 'MI': 'Michigan', 'MN': 'Minnesota', 'MS': 'Mississippi',
+    'MO': 'Missouri', 'MT': 'Montana', 'NE': 'Nebraska', 'NV': 'Nevada', 'NH': 'New Hampshire', 'NJ': 'New Jersey',
+    'NM': 'New Mexico', 'NY': 'New York', 'NC': 'North Carolina', 'ND': 'North Dakota', 'OH': 'Ohio', 'OK': 'Oklahoma',
+    'OR': 'Oregon', 'PA': 'Pennsylvania', 'RI': 'Rhode Island', 'SC': 'South Carolina', 'SD': 'South Dakota',
+    'TN': 'Tennessee', 'TX': 'Texas', 'UT': 'Utah', 'VT': 'Vermont', 'VA': 'Virginia', 'WA': 'Washington',
+    'WV': 'West Virginia', 'WI': 'Wisconsin', 'WY': 'Wyoming', 'PR': 'Puerto Rico', 'VI': 'Isole Vergini americane',
+    'GU': 'Guam', 'AS': 'Samoa americane', 'MP': 'Marianne Settentrionali',
+}
+
+
+def build_us(get):
+    """FCC: il canale virtuale di ogni stazione con licenza (piena potenza e classe A), stato per stato."""
+    regions = {}
+    for line in get(US_URL).decode('utf-8', 'replace').splitlines():
+        row = [x.strip() for x in line.split('|')]
+        if len(row) < 20 or row[3] not in ('DTV', 'DCA') or row[12] != 'US' or row[11] not in US_STATES:
+            continue
+        if not row[-4].isdigit() or not re.match(r'^[KW][A-Z]{2,3}(-[A-Z]{2})?$', row[1]):
+            continue
+        region = regions.setdefault(row[11].lower(), {'name': US_STATES[row[11]], 'only': True, 'channels': {}})
+        add(region['channels'], int(row[-4]), row[1])
+        # Nelle playlist il nominativo compare spesso senza il suffisso (WABC per WABC-TV).
+        add(region['channels'], int(row[-4]), row[1].split('-')[0])
+    if len(regions) < 50:
+        raise Refused('trovati solo %d stati' % len(regions))
+    return {
+        'country': 'US', 'name': 'Stati Uniti',
+        'platform': 'Canali virtuali delle stazioni (numero principale, senza .1), stato per stato: non esiste una '
+                    'numerazione nazionale, e i nomi sono i nominativi delle stazioni (WABC-TV)',
+        'prefixes': ['us', 'usa', 'united states'], 'sources': [US_URL],
+        'channels': {}, 'regions': dict(sorted(regions.items(), key=lambda r: r[1]['name'])), 'least': 0,
+    }
+
+
 # ------------------------------------------------------------ Nuova Zelanda
 NZ_URL = 'https://freeviewnz.tv/channels/'
 
@@ -301,7 +377,7 @@ def build_au(get):
     }
 
 
-BUILDERS = {'fr': build_fr, 'gb': build_gb, 'at': build_at, 'nz': build_nz, 'au': build_au}
+BUILDERS = {'it': build_it, 'us': build_us, 'fr': build_fr, 'gb': build_gb, 'at': build_at, 'nz': build_nz, 'au': build_au}
 
 
 # ---------------------------------------------------------------- scrittura
@@ -411,8 +487,8 @@ def main():
                 if not args.check:
                     with open(os.path.join(FEED, code + '.json'), 'w', encoding='utf-8') as f:
                         f.write(dump(ordered) + '\n')
-        else:
-            # Letta a mano: si può solo dire se la fonte è cambiata da allora.
+        # Letta a mano: si può solo dire se la fonte è cambiata da allora.
+        if True:
             for source in meta['sources']:
                 if 'sha256' not in source:
                     continue
