@@ -20,6 +20,11 @@ Cerca quello che vedi. Prima di tutto, due domande che risolvono molti casi:
 Il repository è privato: il tuo account deve avere il permesso, e il computer deve aver fatto l'accesso.
 Vedi [Scaricare Palinsestra](README.md#️-scaricare-palinsestra).
 
+### Windows: «Get-Command non atteso»
+
+Il vecchio comando d'installazione valeva solo in PowerShell e nel Prompt dei comandi dava questo errore. Quello
+[attuale](installare-app.md#con-un-comando) va bene in tutti e due: copialo di nuovo dalla guida.
+
 ### Windows: «l'esecuzione di script è disabilitata»
 
 Usa il comando completo, che vale solo per quella volta:

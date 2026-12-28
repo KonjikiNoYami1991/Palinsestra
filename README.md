@@ -54,10 +54,10 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
 <details>
 <summary><b>🪟 App su Windows 10/11</b></summary>
 
-In **PowerShell** (non serve aprirlo come amministratore):
+In **PowerShell** oppure nel **Prompt dei comandi**: va bene in tutti e due, e non serve aprirli come amministratore.
 
 ```powershell
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; $env:Path += ";$env:ProgramFiles\Git\cmd" }; if (-not (Test-Path "$HOME\Palinsestra")) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$HOME\Palinsestra" }; powershell -ExecutionPolicy Bypass -File "$HOME\Palinsestra\install\app.ps1" -Update
+powershell -NoProfile -ExecutionPolicy Bypass -Command "cd ~; if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User'), 'Process') }; if (-not (Test-Path Palinsestra)) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git Palinsestra }; powershell -NoProfile -ExecutionPolicy Bypass -File Palinsestra\install\app.ps1 -Update"
 ```
 
 </details>

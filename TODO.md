@@ -5,6 +5,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 
 ## Prove che può fare solo l'utente (dicembre 2026)
 - [x] Windows vero: `install/app.ps1` compila e installa, l'app parte e funziona
+- [ ] Windows: comando unico incollato nel Prompt dei comandi e in PowerShell (corretto il 28/12, mai provato su Windows vero)
 - [ ] Windows: `-Update`, aggiornamento dall'app, registrazioni
 - [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
 - [x] Mac vero (macOS 27.3): `install/app.sh` compila, l'app parte, canali veri di una lista gratuita e flusso diretto 4K
