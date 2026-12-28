@@ -16,6 +16,15 @@ puoi usare il browser di un altro dispositivo collegato alla **stessa rete di ca
 
 La pagina risponde solo mentre Palinsestra è aperta. Le modifiche si vedono subito, anche mentre guardi un canale.
 
+## Dall'app, senza browser
+
+Se sul computer o sul telefono hai Palinsestra, apri **TV e altri dispositivi…** (dal menù, o **Impostazioni › Altri
+dispositivi**). L'app cerca da sola le TV e gli Android con Palinsestra aperto: scegline uno e scrivi il codice che mostra. Da lì
+gestisci liste, gruppi e ordine come nella pagina, anche di più TV. Se il router cambia indirizzo alla TV, l'app la ritrova.
+
+Non compare? Le TV con una versione precedente alla 0.4.0 non rispondono alla ricerca, e così quelle su un'altra rete. Puoi
+anche scrivere l'indirizzo a mano. Su Mac, alla prima ricerca, consenti l'accesso alla rete locale.
+
 ## Che cosa si può fare
 
 - **Aggiungere** una lista M3U o Xtream Codes. Se incolli un link Xtream (`…/get.php?username=…`) i campi si riempiono da

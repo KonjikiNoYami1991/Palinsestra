@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_tools.dart';
 import '../device_sync.dart';
 import '../folders.dart';
+import '../device_manager.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
 import '../parental.dart';
@@ -17,6 +18,7 @@ import '../audio_output.dart';
 import '../settings.dart';
 import '../sleep_timer.dart';
 import '../tracks.dart';
+import 'devices_page.dart';
 import 'key_bindings_section.dart';
 import 'network_fields.dart';
 import 'parental_dialog.dart';
@@ -118,6 +120,7 @@ class SettingsScope {
     this.tools,
     this.sync,
     this.remote,
+    this.devices,
   });
 
   final AppSettings settings;
@@ -128,6 +131,7 @@ class SettingsScope {
   final AppTools? tools;
   final DeviceSync? sync;
   final RemoteLists? remote;
+  final DeviceManager? devices;
 
   Listenable get changes =>
       Listenable.merge([settings, ?parental, ?reminders, ?sync]);
@@ -555,6 +559,30 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         heading: true,
         shared: true,
         build: (context) => ParentalSection(parental: p, library: l),
+      ),
+    if (scope.devices case final d?)
+      SettingEntry(
+        SettingsSection.devices,
+        'Gestisci le TV e gli altri dispositivi',
+        keywords: 'tv lg webos android playlist liste cerca rete manager',
+        heading: true,
+        shared: true,
+        build: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            const Text(
+              'Trova da sola le TV con Palinsestra nella rete di casa e ne '
+              'gestisce playlist, gruppi, ordine e numeri dei canali.',
+            ),
+            FilledButton.icon(
+              key: const Key('open-devices'),
+              onPressed: () => openDevicesPage(context, d),
+              icon: const Icon(Icons.connected_tv),
+              label: const Text('TV e altri dispositivi…'),
+            ),
+          ],
+        ),
       ),
     if (scope.remote case final r?)
       SettingEntry(
