@@ -31,6 +31,8 @@ class GuideReader {
     this.decoder = new StringDecoder('utf8');
     this.buffer = '';
     this.found = new Map();
+    // Le trame solo finché ci stanno: la memoria di una TV è poca.
+    this.room = 8000000;
   }
 
   write(chunk) {
@@ -59,7 +61,13 @@ class GuideReader {
     if (!(at < this.to) || stop <= this.from || at < this.from - 24 * HOUR) return;
     const m = /<title[^>]*>([\s\S]*?)<\/title>/.exec(text.slice(close, end));
     if (!this.found.has(id)) this.found.set(id, []);
-    this.found.get(id).push({ start: at, stop, title: m ? unescape(m[1]) : 'Senza titolo' });
+    const p = { start: at, stop, title: m ? unescape(m[1]) : 'Senza titolo' };
+    const d = this.room > 0 && /<desc[^>]*>([\s\S]*?)<\/desc>/.exec(text.slice(close, end));
+    if (d) {
+      p.description = unescape(d[1]).slice(0, 300);
+      this.room -= p.description.length;
+    }
+    this.found.get(id).push(p);
   }
 
   end() {
@@ -80,4 +88,11 @@ function nowNext(list, shift, now) {
   return list[i].start <= t ? { now: out(list[i]), next: out(list[i + 1]) } : { now: null, next: out(list[i]) };
 }
 
-module.exports = { GuideReader, nowNext, time };
+/** I programmi tra `from` e `to`, per la griglia; `shift` come in `nowNext`. */
+function between(list, shift, from, to) {
+  const move = (shift || 0) * HOUR;
+  return (list || []).filter((p) => p.stop + move > from && p.start + move < to)
+    .map((p) => ({ title: p.title, start: new Date(p.start + move).toISOString(), stop: new Date(p.stop + move).toISOString(), description: p.description }));
+}
+
+module.exports = { GuideReader, between, nowNext, time };

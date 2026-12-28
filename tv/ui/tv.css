@@ -57,6 +57,35 @@ h1 { font-size: 3rem; }
 #panel-hints { grid-row: 4; grid-column: 1 / 3; font-size: 1.5rem; }
 .empty { padding: 2rem 0; color: var(--soft); }
 #panel .active .row.selected, #ask .row.selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
+#guide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 2.7rem 4.8rem; background: var(--panel); display: grid; grid-template: auto 1fr 10rem auto / 100%; gap: 1.2rem; }
+#guide header { display: flex; align-items: center; gap: 2.5rem; }
+#guide h1 { flex: 1; min-width: 0; font-size: 2.25rem; color: var(--accent); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#guide-buttons { display: flex; gap: .8rem; }
+#guide-buttons button { padding: .5rem 1.4rem; font: inherit; font-size: 1.5rem; color: inherit; background: var(--row); border: .25rem solid transparent; border-radius: .8rem; cursor: pointer; }
+#guide-buttons .selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
+#guide-day { color: var(--soft); }
+#guide-grid { position: relative; min-height: 0; display: flex; flex-direction: column; }
+#guide-hours { position: relative; height: 2.6rem; margin-left: 26rem; color: var(--soft); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+#guide-hours span { position: absolute; }
+#guide-rows { flex: 1; min-height: 0; }
+.line { height: calc(100% / 7); padding-bottom: .5rem; display: flex; }
+.line .head { width: 26rem; flex: none; padding-right: 1rem; display: flex; align-items: center; gap: 1rem; font-size: 1.6rem; }
+.line .head .number { width: 4rem; flex: none; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
+.line .head img { width: 5rem; height: 3.4rem; flex: none; object-fit: contain; }
+.line .head .name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.line.current .head .name { color: var(--accent); font-weight: 700; }
+.cells { position: relative; flex: 1; min-width: 0; }
+.cell { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; }
+.cell { padding: 0 1rem; overflow: hidden; white-space: nowrap; background: var(--row); border: .2rem solid #0f1613; border-radius: .8rem; cursor: pointer; font-size: 1.6rem; }
+.cell.none { background: rgba(29, 41, 37, .4); }
+.cell.over { color: var(--soft); }
+.cell.live { background: #2b433b; }
+.cell.selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
+#guide-now { position: absolute; top: 2.6rem; bottom: .5rem; left: calc(26rem + (100% - 26rem) * var(--at, 0)); width: .2rem; background: #fff; pointer-events: none; }
+#guide-about { overflow: hidden; }
+#guide-about h2, #guide-facts { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#guide-facts, #guide-hints { color: var(--soft); font-size: 1.5rem; }
+#guide-text { font-size: 1.5rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #ask { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 62rem; max-height: 92vh; overflow: hidden; padding: 2.5rem; border-radius: 1.2rem; background: var(--bg); border: .15rem solid var(--soft); box-shadow: 0 0 0 100vw rgba(0, 0, 0, .55); }
 #ask-text { margin: 1rem 0 0; color: var(--soft); white-space: pre-line; max-height: 24rem; overflow: hidden; }
 #ask-list { margin-top: 1.5rem; outline: none; }

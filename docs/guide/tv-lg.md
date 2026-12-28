@@ -61,7 +61,8 @@ Con il server si può provare anche senza installare l'app: nel browser della TV
 
 | | App da sola | Con il server |
 |---|---|---|
-| Liste M3U e Xtream Codes, guida, numeri | ✅ | ✅ |
+| Liste M3U e Xtream Codes, numeri | ✅ | ✅ |
+| Guida TV a griglia | da 4 ore fa a 36 ore avanti | da 7 giorni fa a 14 avanti, se la guida li ha |
 | Flussi che chiedono intestazioni proprie | ✅ | ✅ |
 | Se una copia del canale cade, passa a un'altra | no | ✅ |
 | Un solo collegamento per più schermi | no | ✅ |
@@ -76,9 +77,11 @@ La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno da
 | ↑ ↓ | canale dopo / prima | scorre |
 | CH+ CH− (se la TV li passa) | canale dopo / prima | pagina su / giù |
 | numeri | vai al canale | vai al canale |
+| 0 da solo | torna al canale di prima | torna al canale di prima |
 | OK | apre l'elenco | guarda |
 | ← | apre l'elenco (nei film: 30 secondi indietro) | gruppi |
-| → | un'altra versione del canale, se c'è, o che cosa c'è in onda (nei film: 30 secondi avanti) | canali |
+| → | un'altra versione del canale, se c'è, o che cosa c'è in onda (nei film: 30 secondi avanti) | canali; su un canale: la guida |
+| verde | guida TV | guida TV |
 | Indietro | ferma e torna all'elenco | torna al video, oppure esce |
 
 **CH+ e CH−**: LG [dichiara](https://forum.webostv.developer.lge.com/t/cannot-press-channel-up-down-to-trigger-an-event/18008)
@@ -88,6 +91,21 @@ la rotella del telecomando.
 I numeri sono quelli del digitale terrestre se li hai scelti, altrimenti quelli della playlist (`tvg-chno`) o, se non ne ha
 nessuno, la posizione nell'elenco. Se più canali hanno lo stesso numero vince quello del gruppo in cui sei. Quelli scelti a mano
 nell'app sul computer non arrivano alla TV.
+
+### Guida TV
+
+Si apre dalla voce **▦ Guida TV** in cima ai gruppi, quindi anche se il tuo telecomando non ha i tasti colorati, oppure col
+tasto **verde** (allora mostra il gruppo in cui sei).
+
+| Tasto | Che cosa fa |
+|---|---|
+| ← → | programma prima / dopo |
+| ↑ ↓ | un altro canale, alla stessa ora |
+| ↑ dal primo canale | va ai pulsanti *Adesso*, *Stasera*, *− 1 giorno*, *+ 1 giorno* |
+| ⏪ ⏩ | tre ore indietro / avanti |
+| numeri | la selezione va su quel canale |
+| OK | guarda, se è in onda; altrimenti i dettagli. Col server: registra, promemoria, replay |
+| Indietro | chiude |
 
 ### Canali doppi
 
