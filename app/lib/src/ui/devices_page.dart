@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../device_manager.dart';
+import '../list_sync.dart';
 import 'device_lists_page.dart';
 
 /// TV e altri dispositivi con Palinsestra: si trovano, si collegano e se ne
@@ -82,7 +83,7 @@ class _DevicesPageState extends State<DevicesPage> {
           children: [
             if (_manager.devices.isNotEmpty)
               Text('Collegati', style: text.titleMedium),
-            for (final d in _manager.devices)
+            for (final d in _manager.devices) ...[
               ListTile(
                 key: ValueKey(d.id),
                 leading: const Icon(Icons.tv),
@@ -107,6 +108,9 @@ class _DevicesPageState extends State<DevicesPage> {
                   ],
                 ),
               ),
+              if (_manager.sync case final sync?)
+                _SyncTile(sync: sync, device: d),
+            ],
             const SizedBox(height: 16),
             Text('Trovati in rete', style: text.titleMedium),
             for (final f in found)
@@ -179,6 +183,118 @@ class _DevicesPageState extends State<DevicesPage> {
     );
     if (name != null) await _manager.rename(device, name);
   }
+}
+
+/// Interruttore della sincronia con un dispositivo, a che punto è e le
+/// domande sulle playlist tolte da una parte sola.
+class _SyncTile extends StatelessWidget {
+  const _SyncTile({required this.sync, required this.device});
+
+  final ListSync sync;
+  final ManagedDevice device;
+
+  Future<void> _toggle(BuildContext context, bool on) async {
+    if (on) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Tenere uguali le playlist con ${device.name}?'),
+          content: const SizedBox(
+            width: 420,
+            child: Text(
+              'Le playlist di qui e di là si uniscono, senza doppioni; poi ogni '
+              'modifica a playlist, gruppi e ordine arriva anche dall\'altra '
+              'parte. Se una playlist c\'è già da tutt\'e due le parti con '
+              'scelte diverse, valgono quelle di qui.\n\n'
+              'Se ne togli una, ti chiedo prima di toglierla anche dall\'altra '
+              'parte.\n\n'
+              'Passano anche indirizzi e password, senza cifratura: fallo solo '
+              'nella rete di casa.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Annulla'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Tieni uguali'),
+            ),
+          ],
+        ),
+      );
+      if (yes != true) return;
+    }
+    await sync.setOn(device, on);
+  }
+
+  String get _status {
+    if (!sync.isOn(device)) return 'Spenta';
+    if (sync.isBusy(device)) return 'Confronto le playlist…';
+    if (sync.errorOf(device) case final error?) return error;
+    final at = sync.lastOf(device);
+    return at == null
+        ? 'In attesa'
+        : 'Uguali alle ${TimeOfDay.fromDateTime(at).hour}:'
+              '${'${at.minute}'.padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: sync,
+    builder: (context, _) => Padding(
+      padding: const EdgeInsetsDirectional.only(start: 40),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(
+            key: Key('sync-${device.id}'),
+            title: const Text('Tieni uguali le playlist'),
+            subtitle: Text(_status),
+            value: sync.isOn(device),
+            onChanged: (on) => _toggle(context, on),
+          ),
+          for (final m in sync.missingOf(device))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
+                children: [
+                  Text(
+                    m.goneHere
+                        ? '«${m.name}» non è più qui. Che faccio con '
+                              '${device.name}?'
+                        : '«${m.name}» non è più su ${device.name}. Che faccio '
+                              'qui?',
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (choice, label) in [
+                        (MissingChoice.removeToo, 'Togli anche lì'),
+                        (MissingChoice.restore, 'Rimettila'),
+                        (MissingChoice.leave, 'Lascia così'),
+                      ])
+                        OutlinedButton(
+                          onPressed: () => sync.answer(device, m, choice),
+                          child: Text(
+                            choice == MissingChoice.removeToo && !m.goneHere
+                                ? 'Togli anche qui'
+                                : label,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _NameDialog extends StatefulWidget {

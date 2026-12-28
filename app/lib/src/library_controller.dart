@@ -426,12 +426,13 @@ class LibraryController extends ChangeNotifier {
     required String location,
     bool choose = false,
     Duration refreshInterval = const Duration(hours: 12),
+    String? id,
   }) async {
     // Link di condivisione (Drive, Dropbox, OneDrive): scaricamento diretto.
     final text = directDownloadUrl(location.trim());
     final isUrl = isRemoteUrl(text);
     var saved = text;
-    final id = 's${DateTime.now().microsecondsSinceEpoch}';
+    id ??= 's${DateTime.now().microsecondsSinceEpoch}';
     if (isUrl) {
       final extracted = extractCredentials(text);
       saved = extracted.template;

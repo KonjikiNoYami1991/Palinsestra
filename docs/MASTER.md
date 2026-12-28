@@ -83,6 +83,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   servizio con Node 12, 16 e 20; la 0.3.0 si avvia su una TV vera, la 0.4.0 è da provare. Vedi `docs/guide/tv-lg.md`.
 - ⚠️ Manager nell'app: `device_manager.dart` (ricerca sulla /24 con `GET /hello`, token nel portachiavi), `ui/devices_page.dart`,
   `ui/device_lists_page.dart`. Mai provato con una TV vera.
+- ⚠️ Sincronia delle playlist: confronto a tre in `library_core/lib/src/list_sync.dart` (puro, riusabile dal server), giro e
+  domande in `app/lib/src/list_sync.dart`, playlist dell'app in `list_records.dart`, lato TV `service/sync.js`. La guida chi
+  comincia: l'app chiede `/api/pull` e scrive con `/api/put`, solo se collegata come app (`app: true` a `/login`).
 - ⚠️ Gestione da un altro dispositivo: pagina `tv/remote/` servita sulla porta 8755 dalla TV LG (`service/remote.js`,
   `view.js`, `lcn.js`) e dall'app Android (`remote_lists.dart`, `remote_view.dart`, `lcn.dart`). Stesso protocollo, da
   tenere uguale: prossimi passi l'app che gestisce le TV e il server. Numeri LCN in `data/lcn/`, un file per paese.

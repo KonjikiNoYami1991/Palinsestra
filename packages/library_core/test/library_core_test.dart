@@ -265,12 +265,26 @@ void main() {
       expect({for (final c in lib.allChannels) c.key}.length, 4);
     });
 
+    test('bloccati per Paese: nome pulito e per ultimi', () {
+      final lib = build([
+        pl('a', [('Rai 1 Ⓖ', 'G', 'rai1.it'), ('Rai 1', 'G', 'rai1.it')]),
+      ]);
+      final c = lib.allChannels.single;
+      expect((c.name, c.geoBlocked), ('Rai 1', false));
+      expect(c.variants.last.label, 'Rai 1 · bloccato per Paese');
+    });
+
     // Gli stessi casi li controlla l'app per TV LG.
     test('nomi uguali e diversi (names.json)', () {
       const norm = NameNormalizer();
       final cases = jsonDecode(
         File('test/names.json').readAsStringSync(),
       ) as Map<String, Object?>;
+      for (final m in (cases.remove('marks')! as List).cast<List<Object?>>()) {
+        final [name, clean, geo] = m;
+        expect(NameMarks.clean(name! as String), clean);
+        expect(NameMarks.geoBlocked(name as String), geo, reason: name);
+      }
       for (final MapEntry(:key, :value) in cases.entries) {
         for (final pair in (value! as List).cast<List<Object?>>()) {
           final [a, b] = pair.cast<String>();

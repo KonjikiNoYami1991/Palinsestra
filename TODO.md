@@ -732,9 +732,13 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
       intestazioni proprie, lista mandata dal telefono con un codice. Con 100.000 canali finti: circa 220 MB di memoria sul PC
 - [x] Gestione da un altro dispositivo (richiesta utente), anche su Android: pagina `tv/remote/` con codice e porta 8755, liste,
       gruppi, ordine, LCN. Provata in Chromium con 60.000 canali su entrambi; mai su una TV o un telefono veri
-- [~] **Manager** (richiesta utente): l'app per computer e telefono trova da sola le TV in rete e ne gestisce le liste
-      (`device_manager.dart`, «TV e altri dispositivi…»; mai provato con una TV vera). Manca la sincronia nei due sensi:
-      attivabile per ogni TV, prima volta = unione, cancellazioni sempre chieste
+- [x] **Manager** (richiesta utente): l'app per computer e telefono trova da sola le TV in rete e ne gestisce le liste
+      (`device_manager.dart`, «TV e altri dispositivi…»; mai provato con una TV vera)
+- [x] **Sincronia** (richiesta utente) tra app e TV, nei due sensi: liste, gruppi, ordine, LCN; attivabile per ogni TV, al
+      primo collegamento si uniscono le liste, le cancellazioni si chiedono. Regole in `library_core/list_sync.dart`, `/api/pull`,
+      `/api/put`, `/api/order`. Provata tra due app e col servizio webOS vero (Free-TV); mai con una TV vera. Mancano i preferiti
+- [x] Segni nei nomi, come Ⓖ (richiesta utente): `library_core/marks.dart` e `service/marks.js`; via dal nome e dai confronti,
+      etichetta «bloccato per Paese», prima le varianti libere
 - [x] Canali doppi una volta sola, con le varianti, anche sulla TV LG e nella pagina di gestione (richiesta utente): stessi
       criteri nell'app (`normalize.dart`, `builder.dart`) e sulla TV (`service/variants.js`), casi comuni in
       `library_core/test/names.json`. Corretto anche nell'app: i nomi non latini diventavano un canale solo, e così i canali

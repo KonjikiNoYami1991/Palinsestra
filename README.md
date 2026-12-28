@@ -208,7 +208,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 | Linux | Funziona con flussi di prova |
 | macOS | Funziona con canali veri (provata su macOS 27.3) |
 | Windows | Funziona (provata su un PC vero) |
-| TV LG (webOS 22 e successivi) | In prova, da sola o col server; [gestione da telefono o computer, anche dall'app](docs/guide/gestire-da-un-altro-dispositivo.md): [guida](docs/guide/tv-lg.md) |
+| TV LG (webOS 22 e successivi) | In prova, da sola o col server; [gestione da telefono o computer, anche dall'app e con le playlist sempre uguali](docs/guide/gestire-da-un-altro-dispositivo.md): [guida](docs/guide/tv-lg.md) |
 | Android · Android TV · Google TV | Progetto scritto (gesti e picture-in-picture compresi), mai compilato; senza VPN e senza cambio automatico 50/60 Hz |
 | Fire TV Stick (Fire OS) | Come Android (stessa app) |
 | Fire TV con Vega OS | Da valutare (non esegue app Android) |

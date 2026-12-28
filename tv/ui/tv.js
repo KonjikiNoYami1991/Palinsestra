@@ -207,7 +207,7 @@ function render() {
     const p = programmes.get(c.id);
     const now = p && p.now;
     e.querySelector('.number').textContent = numberOf(c);
-    e.querySelector('.now').textContent = [now && now.title, c.variants && c.variants.length + ' versioni'].filter(Boolean).join(' · ');
+    e.querySelector('.now').textContent = [now && now.title, c.geo && 'bloccato per Paese', c.variants && c.variants.length + ' versioni'].filter(Boolean).join(' · ');
     e.querySelector('.progress').style.visibility = now ? '' : 'hidden';
     e.querySelector('.progress span').style.width = percent(now);
     e.classList.toggle('playing', !!playing && playing.id === c.id);
@@ -504,7 +504,7 @@ function drawBar() {
   const p = programmes.get(playing.id) || {};
   $('bar-number').textContent = numberOf(playing);
   const all = playing.variants, at = versionOf(playing);
-  $('bar-name').textContent = all ? all[at].name + '  (' + (at + 1) + ' di ' + all.length + ', → cambia)' : playing.name;
+  $('bar-name').textContent = all ? all[at].name + (all[at].geo ? ' · bloccato per Paese' : '') + '  (' + (at + 1) + ' di ' + all.length + ', → cambia)' : playing.name;
   $('bar-now').textContent = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + '  ' + p.now.title : playing.groupName;
   $('bar-progress').parentNode.hidden = !p.now;
   $('bar-progress').style.width = percent(p.now);

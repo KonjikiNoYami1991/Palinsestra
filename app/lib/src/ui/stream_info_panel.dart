@@ -59,7 +59,7 @@ class _StreamInfoPanelState extends State<StreamInfoPanel> {
     return [
       ('Playlist', v.source.name),
       if (all.length > 1)
-        ('Variante', '${all.indexOf(v) + 1} di ${all.length}: ${v.title}'),
+        ('Variante', '${all.indexOf(v) + 1} di ${all.length}: ${v.label}'),
       if (scheme.isNotEmpty) ('Protocollo', scheme.toUpperCase()),
     ];
   }

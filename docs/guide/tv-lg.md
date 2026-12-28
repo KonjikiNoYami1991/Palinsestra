@@ -7,7 +7,7 @@ L'app per la TV **funziona da sola** con le tue liste (link M3U o Xtream Codes).
 [server Palinsestra](installare-server.md) può usare quello. Pensata per webOS 22 e successivi.
 
 > [!WARNING]
-> In prova: la 0.4.0 è stata provata su una TV vera; la 0.4.1 finora solo in un browser.
+> In prova: la 0.4.0 è stata provata su una TV vera; la 0.5.0 finora solo in un browser.
 
 ## 1. Installa l'app
 
@@ -25,7 +25,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.4.1_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.5.0_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi installati con npm.
@@ -94,6 +94,9 @@ nell'app sul computer non arrivano alla TV.
 Rai 1, Rai 1 HD e la copia di riserva sono **un canale solo**, con scritto «3 versioni»: mentre guardi, **→** passa alla
 prossima, e la TV ricorda la tua scelta. Se una non parte, passa da sola a un'altra quando la lista dice che è di certo lo stesso
 canale. Edizioni regionali e canali «+1» restano separati.
+
+I segni che alcune liste mettono nei nomi, come Ⓖ o `[Geo-blocked]`, non si vedono: il canale ha scritto «bloccato per Paese», e
+tra le sue versioni si parte da una libera.
 
 ## Che cosa non si vede
 

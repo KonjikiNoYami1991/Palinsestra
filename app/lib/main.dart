@@ -35,6 +35,7 @@ import 'src/multiview.dart';
 import 'src/parental.dart';
 import 'src/pip.dart';
 import 'src/playback.dart';
+import 'src/list_sync.dart';
 import 'src/remote_lists.dart';
 import 'src/reminders.dart';
 import 'src/settings.dart';
@@ -148,15 +149,21 @@ Future<void> main(List<String> args) async {
   );
   // Dove scrivere è scomodo (TV, telefoni) le playlist si gestiscono anche da
   // un altro dispositivo.
-  final remote = Platform.isAndroid
-      ? await RemoteLists.load(File('${root}remote.json'), library: library)
-      : null;
+  // Sul computer serve solo a tenere uguali le playlist: non apre porte.
+  final remote = await RemoteLists.load(
+    File('${root}remote.json'),
+    library: library,
+  );
   final devices = await DeviceManager.load(
     File('${root}devices.json'),
     vault: backend.credentials,
     isMe: (address) =>
-        remote?.urls.contains('http://${address.host}:${address.port}') ??
-        false,
+        remote.urls.contains('http://${address.host}:${address.port}'),
+  );
+  devices.sync = await ListSync.load(
+    File('${root}lists_sync.json'),
+    manager: devices,
+    records: remote.records,
   );
   final media = await MediaLibrary.load(
     File('${root}viewing.json'),
@@ -220,7 +227,7 @@ Future<void> main(List<String> args) async {
       recorder: recorder,
       media: media,
       sync: sync,
-      remote: remote,
+      remote: Platform.isAndroid ? remote : null,
       devices: devices,
       windows: windows,
       toOpen: toOpen,
@@ -289,7 +296,8 @@ Future<void> main(List<String> args) async {
       await media.flush();
       media.dispose();
       sync.dispose();
-      remote?.dispose();
+      devices.sync?.dispose();
+      remote.dispose();
       devices.dispose();
       await windows?.close();
       pip.dispose();

@@ -1711,7 +1711,7 @@ class _HomePageState extends State<HomePage> {
           if (live != null && !live.isFlat)
             for (final (i, v) in live.variants.indexed)
               MenuCommand(
-                '${i + 1}. ${v.title} (${v.source.name})',
+                '${i + 1}. ${v.label} (${v.source.name})',
                 () => player.play(live, variant: v),
                 checked: identical(player.variant, v),
               ),
@@ -2998,7 +2998,7 @@ class _ChannelListState extends State<_ChannelList> with TouchRows {
         size: 20,
       ),
       title: Text(
-        '${n + 1}. ${v.title}',
+        '${n + 1}. ${v.label}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -3077,6 +3077,14 @@ class _ChannelTile extends StatelessWidget {
               const Padding(
                 padding: EdgeInsets.only(right: 4),
                 child: Icon(Icons.lock, size: 16, semanticLabel: 'Bloccato'),
+              ),
+            if (channel.geoBlocked)
+              const Padding(
+                padding: EdgeInsets.only(right: 4),
+                child: Tooltip(
+                  message: 'Bloccato per Paese, dice la playlist',
+                  child: Icon(Icons.public_off, size: 16),
+                ),
               ),
             if (library.numberOf(channel) case final n?)
               Padding(
@@ -3174,7 +3182,7 @@ Future<void> _showChannelMenu(
           PopupMenuItem(
             value: () => onWatch(v),
             child: Text(
-              'Guarda la variante ${i + 1}: ${v.title} (${v.source.name})',
+              'Guarda la variante ${i + 1}: ${v.label} (${v.source.name})',
             ),
           ),
       if (recorder case final r? when r.canRecord(channel))
@@ -3282,7 +3290,7 @@ Future<void> _showChannelInfo(
           for (final (i, v) in channel.variants.indexed)
             channel.isFlat
                 ? v.source.name
-                : '${i + 1}. ${v.title} (${v.source.name})',
+                : '${i + 1}. ${v.label} (${v.source.name})',
         ].join('\n'),
       ),
     ];

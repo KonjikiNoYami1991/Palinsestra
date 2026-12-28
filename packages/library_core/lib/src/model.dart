@@ -4,6 +4,7 @@
 import 'package:m3u_core/m3u_core.dart';
 
 import 'drm.dart';
+import 'marks.dart';
 import 'normalize.dart';
 import 'source.dart';
 
@@ -161,6 +162,15 @@ class ChannelVariant {
 
   String get title => entry.title;
 
+  /// Nome da mostrare: [title] senza i segni della lista (`Rai 1 Ⓖ`).
+  late final String name = NameMarks.clean(title);
+
+  /// La lista dice che si vede solo da certi Paesi.
+  late final bool geoBlocked = NameMarks.geoBlocked(title);
+
+  /// [name], con ciò che conviene sapere scegliendo tra le varianti.
+  String get label => geoBlocked ? '$name · bloccato per Paese' : name;
+
   /// Protezione dichiarata nella playlist (`null` = canale in chiaro).
   DrmInfo? get drm => drmOf(entry);
 
@@ -186,12 +196,16 @@ class ChannelNode {
 
   final ChannelKey key;
 
-  /// Varianti nell'ordine della playlist; la preferita, se scelta, è prima.
+  /// Varianti nell'ordine della playlist, con quelle bloccate per Paese in
+  /// fondo; la preferita, se scelta, è prima.
   final List<ChannelVariant> variants;
 
   /// Variante da riprodurre per prima.
   ChannelVariant get primary => variants.first;
-  String get name => primary.title;
+  String get name => primary.name;
+
+  /// Nessuna variante libera: quella da riprodurre è bloccata per Paese.
+  bool get geoBlocked => primary.geoBlocked;
 
   /// Un nodo con una sola variante si mostra piatto, senza sotto-livelli.
   bool get isFlat => variants.length == 1;

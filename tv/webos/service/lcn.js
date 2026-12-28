@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readAll } = require('./http');
+const { bare } = require('./marks');
 
 // Finché il repository è privato non risponde: vale la copia inclusa.
 const LATEST = 'https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/data/lcn/';
@@ -20,8 +21,8 @@ const tokens = (s) => s.match(/[\p{L}\p{M}\p{N}]+|\+\d*/gu) || [];
 
 /** Chiave del nome di un canale: `RAI1 ᴴᴰ` e `Rai 1` danno `rai 1`. */
 function nameKey(name) {
-  let s = Array.from(String(name).toLowerCase()).map((c) => SMALL[c] || c).join('')
-    // Simboli come Ⓖ: NFKD ne farebbe una lettera.
+  let s = Array.from(bare(String(name)).toLowerCase()).map((c) => SMALL[c] || c).join('')
+    // Altri simboli: NFKD ne farebbe lettere.
     .replace(/\p{So}/gu, ' ').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
   s = s.replace(/h\.26/g, 'h26').replace(/[([{]([^)\]}]*)[)\]}]/g, (all, inner) => {
     const t = tokens(inner);
@@ -33,7 +34,7 @@ function nameKey(name) {
   return t.map((x) => x.replace(/([\p{L}\p{M}])(?=\d)|(\d)(?=\p{L})/gu, '$1$2 ')).join(' ');
 }
 
-const FILLERS = new Set(['tv', 'it', 'ita', 'italy', 'live', 'streaming']);
+const FILLERS = new Set(['tv', 'it', 'ita', 'italy', 'live', 'streaming', 'bis', 'riserva']);
 
 /** Nome all'osso, per due voci con lo stesso `tvg-id`: come NameNormalizer.identityKey. */
 function identityKey(name) {
