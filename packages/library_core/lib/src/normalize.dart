@@ -39,8 +39,21 @@ class NameNormalizer {
   };
 
   static final _brackets = RegExp(r'[(\[{]([^)\]}]*)[)\]}]');
-  static final _tokens = RegExp(r'[a-z0-9]+|\+\d*');
-  static final _letterDigit = RegExp(r'(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])');
+  // Lettere e cifre di ogni alfabeto: con le sole latine «НТВ» e «Матч ТВ»
+  // resterebbero senza nome, e sembrerebbero lo stesso canale.
+  static final _tokens = RegExp(r'[\p{L}\p{M}\p{N}]+|\+\d*', unicode: true);
+  static final _letterDigit = RegExp(
+    r'(?<=[\p{L}\p{M}])(?=\d)|(?<=\d)(?=\p{L})',
+    unicode: true,
+  );
+  static final _countryPrefix = RegExp(r'^\s*[a-z]{2,3}\s*[:|]\s*(?=\S)');
+
+  /// Parole che, tra due voci con lo stesso `tvg-id`, non fanno differenza.
+  static const _fillers = {'tv', 'it', 'ita', 'italy', 'live', 'streaming'};
+
+  static final _one = RegExp(r'(uno|one)$');
+  static final _two = RegExp(r'(due|two)$');
+  static final _three = RegExp(r'(tre|three)$');
 
   /// Chiave di raggruppamento del nome di un canale.
   String channelKey(String name) {
@@ -57,8 +70,28 @@ class NameNormalizer {
     while (tokens.length > 1 && qualityTokens.contains(tokens.last)) {
       tokens.removeLast();
     }
+    // Solo simboli: il nome com'è, o si confonderebbe con altri.
+    if (tokens.isEmpty) return s.trim();
     // `Rai1` = `Rai 1`: separa lettere e cifre attaccate.
     return tokens.expand((t) => t.split(_letterDigit)).join(' ');
+  }
+
+  /// Nome ridotto all'osso, per capire se due voci con lo **stesso**
+  /// `tvg-id` sono lo stesso canale: `IT: Rai Uno TV` = `Rai 1`. Molte liste
+  /// ripetono un id su canali diversi (`Sports 1` e `Sports 2`, edizioni
+  /// regionali, `+1`): lì la chiave è diversa e non vanno uniti.
+  String identityKey(String name) {
+    final short = _fold(name).replaceFirst(_countryPrefix, '');
+    final tokens = channelKey(short).split(' ');
+    final kept = [
+      for (final t in tokens)
+        if (!_fillers.contains(t) && !qualityTokens.contains(t)) t,
+    ];
+    return (kept.isEmpty ? tokens : kept)
+        .join()
+        .replaceFirst(_one, '1')
+        .replaceFirst(_two, '2')
+        .replaceFirst(_three, '3');
   }
 
   /// Parole del nome, in minuscolo e senza decorazioni (`RAI 1 ᴴᴰ` →
@@ -79,6 +112,8 @@ class NameNormalizer {
     final lower = s.toLowerCase();
     final out = StringBuffer();
     for (final rune in lower.runes) {
+      // Accenti scritti come segni a parte.
+      if (rune >= 0x300 && rune <= 0x36f) continue;
       final ch = String.fromCharCode(rune);
       out.write(_charMap[ch] ?? ch);
     }

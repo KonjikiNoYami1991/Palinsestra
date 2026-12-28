@@ -70,7 +70,10 @@ function channelsOf(group, view, table) {
   const base = baseOrder(group.entries, table), first = view && view.channels && view.channels['$' + group.name];
   if (!first) return base;
   const byId = new Map(base.map((e) => [e.id, e]));
-  return ordered(base.map((e) => e.id), first).map((id) => byId.get(id));
+  // Chi era stato ordinato prima può essere ora la variante di un altro.
+  const head = new Map();
+  for (const e of base) if (e.variants) for (const v of e.variants) head.set(v.id, e.id);
+  return ordered(base.map((e) => e.id), [...new Set(first.map((id) => head.get(id) || id))]).map((id) => byId.get(id));
 }
 
 /** Numero di un canale. In ordine LCN un numero della lista non copre un LCN. */

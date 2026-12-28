@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../key_bindings.dart';
 import '../settings.dart';
+import 'tv_scope.dart';
 
 /// Tasti di ogni azione, dentro le Impostazioni: si tolgono, se ne aggiungono
 /// (premendo il tasto del telecomando o della tastiera) e si torna ai
@@ -36,7 +37,7 @@ class _KeyBindingsSectionState extends State<KeyBindingsSection> {
   void _wait(AppAction a) {
     setState(() {
       _waiting = a;
-      _note = 'Premi il tasto per «${a.label}» (Esc annulla)';
+      _note = 'Premi il tasto per «${a.label}» (Esc o Indietro annulla)';
     });
     _capture.requestFocus();
   }
@@ -44,9 +45,9 @@ class _KeyBindingsSectionState extends State<KeyBindingsSection> {
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
     final a = _waiting;
     if (a == null || e is! KeyDownEvent) return KeyEventResult.ignored;
-    final k = e.logicalKey;
+    final k = remoteKey(e);
     setState(() {
-      if (k == LogicalKeyboardKey.escape) {
+      if (k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.goBack) {
         _note = null;
       } else if (isReservedKey(k)) {
         _note = '${keyName(k)} è riservato (numeri, Invio, Esc, frecce)';
@@ -118,6 +119,10 @@ class _KeyBindingsSectionState extends State<KeyBindingsSection> {
                         label: Text(keyName(k)),
                         deleteButtonTooltipMessage:
                             'Togli ${keyName(k)} da «${a.label}»',
+                        // La crocetta non si raggiunge col telecomando.
+                        onPressed: TvScope.of(context)
+                            ? () => s.unbindKey(a, k)
+                            : null,
                         onDeleted: () => s.unbindKey(a, k),
                       ),
                     IconButton(

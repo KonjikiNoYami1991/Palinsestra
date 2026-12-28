@@ -1,0 +1,691 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+
+import 'package:epg_core/epg_core.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../library_controller.dart';
+import '../playback.dart';
+import 'channel_numbers.dart';
+import 'guide_page.dart' show formatSpan;
+import 'home_page.dart' show ChannelLogo;
+import 'tv_scope.dart';
+
+/// Elenco sopra il video, per il telecomando: gruppi a sinistra, canali in
+/// mezzo, a destra che cosa fa il canale evidenziato.
+///
+/// Disegna solo le righe che si vedono, e l'evidenziazione è un numero e non
+/// il focus: scorre svelto anche con decine di migliaia di canali.
+class TvBrowser extends StatefulWidget {
+  const TvBrowser({
+    super.key,
+    required this.library,
+    required this.playback,
+    required this.locked,
+    required this.onWatch,
+    required this.onChannelMenu,
+    required this.onGroupMenu,
+    required this.onMenu,
+    required this.onSearch,
+    required this.onClose,
+  });
+
+  final LibraryController library;
+  final PlaybackController playback;
+
+  /// Il canale chiede il PIN: niente programma in chiaro.
+  final bool Function(ChannelNode) locked;
+  final ValueChanged<ChannelNode> onWatch;
+
+  /// Opzioni, da mostrare vicino al punto dato.
+  final void Function(ChannelNode channel, Offset at) onChannelMenu;
+  final void Function(GroupNode group, Offset at) onGroupMenu;
+
+  /// Menù rapido: c'è anche come voce, per i telecomandi senza ☰.
+  final VoidCallback onMenu;
+  final VoidCallback onSearch;
+
+  /// Torna al video (`null` = non c'è niente in visione).
+  final VoidCallback? onClose;
+
+  @override
+  State<TvBrowser> createState() => TvBrowserState();
+}
+
+enum _Kind { menu, search, clear, all, favorites, group }
+
+class _Entry {
+  const _Entry(
+    this.kind,
+    this.label, {
+    this.icon,
+    this.count,
+    this.depth = 0,
+    this.group,
+    this.list,
+  });
+
+  final _Kind kind;
+  final String label;
+  final IconData? icon;
+  final int? count;
+  final int depth;
+  final GroupNode? group;
+  final int? list;
+
+  /// Mostra dei canali (le altre voci sono comandi).
+  bool get opens =>
+      kind == _Kind.all || kind == _Kind.favorites || kind == _Kind.group;
+}
+
+class TvBrowserState extends State<TvBrowser> {
+  static const _rowHeight = 54.0;
+
+  LibraryController get lib => widget.library;
+
+  late List<_Entry> _groups;
+  late List<ChannelNode> _channels;
+  bool _onGroups = false;
+  int _group = 0;
+  int _channel = 0;
+
+  /// Il gruppo evidenziato si apre un attimo dopo, non a ogni passo.
+  Timer? _open;
+
+  /// Gruppo aperto all'arrivo: ci si torna se non si sceglie niente.
+  late final List<String> _oldPath = lib.groupPath;
+  late final int? _oldList = lib.favoriteListId;
+  bool _chosen = false;
+
+  /// Si è già premuto qualcosa.
+  bool _moved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _oldPath;
+    _oldList;
+    _read();
+    _channel = _playingIndex();
+    if (_channels.isEmpty) _onGroups = true;
+    lib.addListener(_changed);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) focus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _open?.cancel();
+    lib.removeListener(_changed);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  int _playingIndex() {
+    final key = widget.playback.channel?.key ?? widget.playback.previous?.key;
+    final i = _channels.indexWhere((c) => c.key == key);
+    return i < 0 ? 0 : i;
+  }
+
+  void _read() {
+    _channels = lib.visibleChannels;
+    Iterable<_Entry> tree(GroupNode g, int depth) sync* {
+      yield _Entry(
+        _Kind.group,
+        g.name,
+        depth: depth,
+        count: g.allChannels.length,
+        group: g,
+      );
+      for (final s in lib.subgroups(g)) {
+        yield* tree(s, depth + 1);
+      }
+    }
+
+    _groups = [
+      const _Entry(_Kind.menu, 'Menù', icon: Icons.menu),
+      _Entry(
+        _Kind.search,
+        lib.query.isEmpty ? 'Cerca un canale' : 'Cerca: ${lib.query}',
+        icon: Icons.search,
+      ),
+      if (lib.query.isNotEmpty)
+        const _Entry(_Kind.clear, 'Togli la ricerca', icon: Icons.close),
+      const _Entry(_Kind.all, 'Tutti i canali', icon: Icons.apps),
+      for (final l in lib.favoriteLists)
+        _Entry(
+          _Kind.favorites,
+          l.name,
+          icon: Icons.star,
+          count: lib.favoritesOf(l.id).length,
+          list: l.id,
+        ),
+      for (final g in lib.topGroups) ...tree(g, 0),
+    ];
+    final open = _groups.indexWhere(
+      (e) => switch (e.kind) {
+        _Kind.all => lib.favoriteListId == null && lib.groupPath.isEmpty,
+        _Kind.favorites => e.list == lib.favoriteListId,
+        _Kind.group =>
+          lib.favoriteListId == null &&
+              e.group!.path.join('\n') == lib.groupPath.join('\n'),
+        _ => false,
+      },
+    );
+    // Su un comando (Menù, Cerca) si resta dove si è.
+    if (_group >= _groups.length || !_onGroups || _groups[_group].opens) {
+      _group = open < 0 ? 0 : open;
+    }
+  }
+
+  void _changed() {
+    if (!mounted) return;
+    final key = _channels.elementAtOrNull(_channel)?.key;
+    final wasEmpty = _channels.isEmpty;
+    setState(() {
+      _read();
+      // Le liste sono arrivate adesso: si parte dai canali.
+      if (wasEmpty && _channels.isNotEmpty && !_moved) _onGroups = false;
+      final i = _channels.indexWhere((c) => c.key == key);
+      _channel = i < 0 ? _playingIndex() : i;
+    });
+  }
+
+  void _openGroup() {
+    _open?.cancel();
+    final e = _groups[_group];
+    switch (e.kind) {
+      case _Kind.all:
+        lib.selectGroup(const []);
+      case _Kind.favorites:
+        lib.selectFavorites(e.list!);
+      case _Kind.group:
+        lib.selectGroup(e.group!.path);
+      default:
+    }
+  }
+
+  void _move(int delta) => setState(() {
+    if (!_onGroups) {
+      if (_channels.isEmpty) return;
+      // Un passo alla volta si fa il giro; a pagine ci si ferma in fondo.
+      _channel = delta.abs() == 1
+          ? (_channel + delta) % _channels.length
+          : (_channel + delta).clamp(0, _channels.length - 1);
+      return;
+    }
+    _group = (_group + delta).clamp(0, _groups.length - 1);
+    _open?.cancel();
+    if (_groups[_group].opens) {
+      _open = Timer(const Duration(milliseconds: 250), _openGroup);
+    }
+  });
+
+  bool _onKey(LogicalKeyboardKey k) {
+    _moved = true;
+    switch (k) {
+      case LogicalKeyboardKey.arrowUp:
+        _move(-1);
+      case LogicalKeyboardKey.arrowDown:
+        _move(1);
+      case LogicalKeyboardKey.channelUp || LogicalKeyboardKey.pageUp:
+        _move(-_page);
+      case LogicalKeyboardKey.channelDown || LogicalKeyboardKey.pageDown:
+        _move(_page);
+      case LogicalKeyboardKey.arrowLeft:
+        setState(() => _onGroups = true);
+      case LogicalKeyboardKey.arrowRight:
+        if (_onGroups) {
+          _enterChannels();
+        } else {
+          _options();
+        }
+      case LogicalKeyboardKey.mediaPlay || LogicalKeyboardKey.mediaPlayPause:
+        if (_onGroups || _channels.isEmpty) return false;
+        _ok();
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  void _enterChannels() {
+    if (!_groups[_group].opens) return;
+    if (_open?.isActive ?? false) _openGroup();
+    if (_channels.isNotEmpty) setState(() => _onGroups = false);
+  }
+
+  void _ok() {
+    if (!_onGroups) {
+      if (_channels.elementAtOrNull(_channel) case final c?) {
+        _chosen = true;
+        widget.onWatch(c);
+      }
+      return;
+    }
+    switch (_groups[_group].kind) {
+      case _Kind.menu:
+        widget.onMenu();
+      case _Kind.search:
+        widget.onSearch();
+      case _Kind.clear:
+        lib.search('');
+      default:
+        _openGroup();
+        _enterChannels();
+    }
+  }
+
+  /// OK tenuto premuto, ☰ o → : che cosa si può fare con la voce.
+  void _options() {
+    final box = context.findRenderObject()! as RenderBox;
+    final at = box.localToGlobal(
+      Offset(_onGroups ? 200 : 480, box.size.height / 3),
+    );
+    if (!_onGroups) {
+      if (_channels.elementAtOrNull(_channel) case final c?) {
+        widget.onChannelMenu(c, at);
+      }
+    } else if (_groups[_group].group case final g?) {
+      widget.onGroupMenu(g, at);
+    } else {
+      widget.onMenu();
+    }
+  }
+
+  /// Indietro: vero se c'era qualcosa da chiudere.
+  bool back() {
+    final close = widget.onClose;
+    if (close == null) return false;
+    _open?.cancel();
+    // Solo uno sguardo: i canali accanto restano quelli di prima.
+    if (!_chosen) {
+      switch (_oldList) {
+        case final id?:
+          lib.selectFavorites(id);
+        case null:
+          lib.selectGroup(_oldPath);
+      }
+    }
+    close();
+    return true;
+  }
+
+  /// Dopo una ricerca: subito sui risultati.
+  void showChannels() {
+    if (_channels.isNotEmpty) setState(() => _onGroups = false);
+  }
+
+  final _focus = FocusNode(debugLabel: 'Elenco dei canali');
+  void focus() => _focus.requestFocus();
+
+  int _page = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final channel = _channels.elementAtOrNull(_channel);
+    // Su uno schermo stretto c'è posto solo per l'elenco.
+    final size = MediaQuery.sizeOf(context).width;
+    final wide = size >= 800;
+    return RemoteTarget(
+      key: const Key('tv-browser'),
+      focusNode: _focus,
+      autofocus: true,
+      onKey: _onKey,
+      onTap: _ok,
+      onLongPress: _options,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ColoredBox(
+              // Quasi pieno: si legge sopra qualsiasi video.
+              color: scheme.surface.withValues(alpha: 0.95),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  TvScope.margin.left,
+                  TvScope.margin.top,
+                  12,
+                  TvScope.margin.bottom,
+                ),
+                child: SizedBox(
+                  width: wide ? 580 : size - TvScope.margin.left - 12,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: wide ? 200 : size * 0.32,
+                        child: _rows(
+                          count: _groups.length,
+                          selected: _group,
+                          active: _onGroups,
+                          onWheel: (d) {
+                            _onGroups = true;
+                            _move(d);
+                          },
+                          onTap: (i) {
+                            setState(() {
+                              _onGroups = true;
+                              _group = i;
+                            });
+                            _ok();
+                          },
+                          row: (i, color) => _groupRow(t, _groups[i], color),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _channels.isEmpty
+                            ? Center(
+                                child: Text(
+                                  lib.loading
+                                      ? 'Caricamento…'
+                                      : lib.query.isEmpty
+                                      ? 'Nessun canale qui'
+                                      : 'Nessun canale trovato',
+                                ),
+                              )
+                            : _rows(
+                                count: _channels.length,
+                                selected: _channel,
+                                active: !_onGroups,
+                                onWheel: (d) {
+                                  _onGroups = false;
+                                  _move(d);
+                                },
+                                onTap: (i) {
+                                  setState(() {
+                                    _onGroups = false;
+                                    _channel = i;
+                                  });
+                                  _ok();
+                                },
+                                row: (i, color) =>
+                                    _channelRow(t, _channels[i], color),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (wide)
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    TvScope.margin.top,
+                    TvScope.margin.right,
+                    TvScope.margin.bottom,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      const _Plate(child: TvClock()),
+                      const Spacer(),
+                      if (channel != null && !widget.locked(channel))
+                        _Plate(child: _details(t, channel)),
+                      const SizedBox(height: 8),
+                      _Plate(
+                        child: Text(
+                          _onGroups
+                              ? 'OK o →  canali'
+                                    '${widget.onClose == null ? '' : '  ·  Indietro  video'}'
+                              : 'OK  guarda  ·  tieni premuto OK  opzioni  ·  '
+                                    '←  gruppi',
+                          style: t.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _rows({
+    required int count,
+    required int selected,
+    required bool active,
+    required ValueChanged<int> onWheel,
+    required ValueChanged<int> onTap,
+    required Widget Function(int i, Color color) row,
+  }) => Listener(
+    onPointerSignal: (e) {
+      if (e is PointerScrollEvent) onWheel(e.scrollDelta.dy > 0 ? 3 : -3);
+    },
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final rows = (box.maxHeight / _rowHeight).floor().clamp(1, 100);
+        _page = rows - 1 < 1 ? 1 : rows - 1;
+        final first = firstRow(selected: selected, count: count, rows: rows);
+        final scheme = Theme.of(context).colorScheme;
+        return Column(
+          children: [
+            for (var i = first; i < count && i < first + rows; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Semantics(
+                  selected: i == selected,
+                  button: true,
+                  child: Material(
+                    key: i == selected && active
+                        ? const Key('tv-selected')
+                        : null,
+                    color: i != selected
+                        ? Colors.transparent
+                        : active
+                        ? scheme.primary
+                        : scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(8),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      canRequestFocus: false,
+                      onTap: () => onTap(i),
+                      child: SizedBox(
+                        height: _rowHeight - 4,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: row(
+                            i,
+                            i != selected
+                                ? scheme.onSurface
+                                : active
+                                ? scheme.onPrimary
+                                : scheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget _groupRow(TextTheme t, _Entry e, Color color) => Row(
+    children: [
+      if (e.icon case final icon?) ...[
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 8),
+      ] else
+        SizedBox(width: e.depth * 12),
+      Expanded(
+        child: Text(
+          e.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: t.bodyLarge?.copyWith(color: color),
+        ),
+      ),
+      if (e.count case final n?)
+        Text('$n', style: t.bodySmall?.copyWith(color: color)),
+    ],
+  );
+
+  Widget _channelRow(TextTheme t, ChannelNode c, Color color) {
+    final locked = widget.locked(c);
+    final now = locked ? null : lib.nowNext(c.primary)?.now;
+    final number = lib.numberOf(c);
+    return Row(
+      children: [
+        SizedBox(
+          width: 38,
+          child: number == null
+              ? null
+              : Text(
+                  formatChannelNumber(number),
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  style: t.bodySmall?.copyWith(color: color),
+                ),
+        ),
+        const SizedBox(width: 8),
+        ChannelLogo(url: c.primary.entry.attribute('tvg-logo'), name: c.name),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                c.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.bodyLarge?.copyWith(color: color, height: 1.2),
+              ),
+              if (now != null)
+                Text(
+                  now.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodySmall?.copyWith(color: color, height: 1.2),
+                ),
+            ],
+          ),
+        ),
+        if (locked)
+          Icon(Icons.lock, size: 18, color: color, semanticLabel: 'Bloccato'),
+        if (lib.isFavorite(c.key))
+          Icon(
+            Icons.star,
+            size: 18,
+            color: color,
+            semanticLabel: 'Tra i preferiti',
+          ),
+        if (widget.playback.channel?.key == c.key)
+          Icon(
+            Icons.play_arrow,
+            size: 20,
+            color: color,
+            semanticLabel: 'In visione',
+          ),
+      ],
+    );
+  }
+
+  Widget _details(TextTheme t, ChannelNode c) {
+    final epg = lib.nowNext(c.primary);
+    final now = epg?.now, next = epg?.next;
+    return Column(
+      key: const Key('tv-details'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(c.name, style: t.titleMedium, maxLines: 1),
+        if (now == null)
+          Text('Nessuna guida', style: t.bodySmall)
+        else ...[
+          const SizedBox(height: 4),
+          Text(
+            '${formatSpan(now.start, now.stop)}  ${now.title}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: t.bodyMedium,
+          ),
+          const SizedBox(height: 6),
+          TvProgress(now),
+          if (now.descriptions.firstOrNull?.value case final d?
+              when d.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                d,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: t.bodySmall,
+              ),
+            ),
+        ],
+        if (next != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Dopo: ${formatSpan(next.start, next.stop)}  ${next.title}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.bodySmall,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Quanto è passato del programma in onda.
+class TvProgress extends StatelessWidget {
+  const TvProgress(this.programme, {super.key, this.now = DateTime.now});
+
+  final EpgProgramme programme;
+  final DateTime Function() now;
+
+  @override
+  Widget build(BuildContext context) {
+    final stop = programme.stop;
+    if (stop == null) return const SizedBox.shrink();
+    final total = stop.difference(programme.start).inSeconds;
+    if (total <= 0) return const SizedBox.shrink();
+    return LinearProgressIndicator(
+      value: (now().difference(programme.start).inSeconds / total)
+          .clamp(0, 1)
+          .toDouble(),
+      minHeight: 4,
+      borderRadius: BorderRadius.circular(2),
+      semanticsLabel: 'Avanzamento del programma',
+    );
+  }
+}
+
+/// Fondo per il testo sopra il video.
+class _Plate extends StatelessWidget {
+  const _Plate({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: child,
+    ),
+  );
+}

@@ -11,6 +11,7 @@ const { M3uReader } = require('./m3u');
 const xtream = require('./xtream');
 const { GuideReader, nowNext } = require('./guide');
 const { Lcn, isLcn, nameKey } = require('./lcn');
+const { sets, merged, certain } = require('./variants');
 const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numberOf } = require('./view');
 const { Remote, cleanDevices, reply, body, sameText } = require('./remote');
 
@@ -194,7 +195,7 @@ class LocalServer {
       // e il ricordo dell'ultimo canale.
       e.id = crypto.createHash('sha1').update(key + '\n' + n).digest('hex').slice(0, 16);
     }
-    this.data.set(list.id, { key: linkOf(list), at: Date.now(), entries: data.entries, guides: data.guides, skipped: data.skipped, error: null });
+    this.data.set(list.id, { key: linkOf(list), at: Date.now(), entries: merged(data.entries), guides: data.guides, skipped: data.skipped, error: null });
   }
 
   /** Rifà l'elenco dei canali da ciò che è già in memoria. */
@@ -204,7 +205,8 @@ class LocalServer {
     if (active.some((l) => { const d = this.data.get(l.id); return !d || d.key !== linkOf(l); })) return;
     const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).at), this.lcn.version]);
     if (this.answer && shown === this.shown) return;
-    const byId = new Map(), channels = [], errors = [];
+    const byId = new Map(), errors = [];
+    let found = [];
     let skipped = 0;
     for (const list of active) {
       const data = this.data.get(list.id);
@@ -214,11 +216,26 @@ class LocalServer {
       for (const g of groupsOf(data.entries, list.view)) {
         if (!g.shown) continue;
         for (const e of channelsOf(g, list.view, table)) {
-          byId.set(e.id, e);
-          channels.push(Object.assign({ id: e.id, name: e.name, group: e.group ? [e.group] : [], logo: e.logo, kind: e.kind }, numberOf(e, table)));
+          found.push({ group: e.group, tvgId: e.tvgId, plain: e.plain, same: e.same, entry: e, number: numberOf(e, table) });
         }
       }
     }
+    // Più liste: lo stesso canale nei gruppi con lo stesso nome è uno solo.
+    found = active.length > 1 ? sets(found) : found.map((f) => [f]);
+    const known = new Set();
+    const channels = found.map((all) => {
+      const e = all[0].entry, versions = [].concat(...all.map((f) => f.entry.variants || [f.entry])), who = certain(e);
+      byId.set(e.id, e);
+      const c = Object.assign({ id: e.id, name: e.name, group: e.group ? [e.group] : [], logo: e.logo, kind: e.kind }, (all.find((f) => f.number.lcn) || all[0]).number);
+      if (versions.length > 1) {
+        // Se una cade si passa da soli a un'altra solo se è di certo lo stesso
+        // canale; le altre si scelgono.
+        c.variants = versions.map((v) => { byId.set(v.id, v); return { id: v.id, name: v.name, kind: v.kind, safe: v === e || (!!who && certain(v) === who) }; });
+      }
+      // Già visto in un altro gruppo: in «Tutti i canali» non si ripete.
+      if (who) { if (known.has(who)) c.again = true; else known.add(who); }
+      return c;
+    });
     this.byId = byId;
     this.shown = shown;
     this.answer = JSON.stringify({ channels, numbered: channels.some((c) => c.number !== null), skipped, errors });
@@ -347,7 +364,7 @@ class LocalServer {
     const group = this.group(entries, view, data);
     const table = this.lcn.table(view.sort), all = channelsOf(group, view, table);
     const found = matching(all, data.q, (e) => e.name);
-    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: e.name, number: numberOf(e, table).number })) };
+    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: e.name, number: numberOf(e, table).number, variants: e.variants ? e.variants.length : undefined })) };
   }
 
   group(entries, view, data) {

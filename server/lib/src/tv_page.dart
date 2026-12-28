@@ -266,7 +266,7 @@ function setChannels(all) {
   channels = all;
   // Coi numeri del digitale terrestre «Tutti i canali» comincia da quelli.
   const lcn = all.filter((c) => c.lcn).sort((a, b) => a.number - b.number);
-  const byName = new Map([[ALL, lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all]]);
+  const byName = new Map([[ALL, (lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all).filter((c) => !c.again)]]);
   for (const c of all) {
     c.groupName = c.group.join(' › ') || 'Senza gruppo';
     if (!byName.has(c.groupName)) byName.set(c.groupName, []);
@@ -342,7 +342,7 @@ function render() {
     const p = programmes.get(c.id);
     const now = p && p.now;
     e.querySelector('.number').textContent = numberOf(c);
-    e.querySelector('.now').textContent = now ? now.title : '';
+    e.querySelector('.now').textContent = [now && now.title, c.variants && c.variants.length + ' versioni'].filter(Boolean).join(' · ');
     e.querySelector('.progress').style.visibility = now ? '' : 'hidden';
     e.querySelector('.progress span').style.width = percent(now);
     e.classList.toggle('playing', !!playing && playing.id === c.id);
@@ -386,6 +386,7 @@ function askProgrammes(list) {
 
 // ------------------------------------------------------------------ visione
 
+let tried = new Set();   // varianti cadute da quando si guarda questo canale
 let attempt = 0;         // cambia a ogni apertura: le risposte vecchie si ignorano
 let engine = null, zapTimer, startTimer, againTimer, failures = 0, paused = false;
 
@@ -415,11 +416,31 @@ function stop() {
   $('bar').hidden = true;
 }
 
+/// Lo stesso canale può avere più varianti (SD, HD, riserva, altre liste): si
+/// apre quella scelta l'ultima volta, o la prima.
+const VARIANTS = 'palinsestra-variants';
+let detour = null;       // variante presa da soli perché l'altra non andava
+function chosen() { try { return JSON.parse(store.get(VARIANTS)) || {}; } catch (e) { return {}; } }
+function versionOf(channel) {
+  const all = channel.variants;
+  if (!all) return 0;
+  return Math.max(0, all.findIndex((v) => v.id === (detour || chosen()[channel.id])));
+}
+
+function nextVersion(channel) {
+  const all = channel.variants, next = all[(versionOf(channel) + 1) % all.length].id;
+  const kept = Object.entries(chosen()).filter(([id]) => id !== channel.id).slice(-199);
+  store.set(VARIANTS, JSON.stringify(Object.fromEntries(kept.concat([[channel.id, next]]))));
+  play(channel);
+}
+
 /// Passa a un canale. Il video parte un attimo dopo: chi scorre veloce non
 /// apre una connessione per ogni canale saltato.
 function play(channel) {
   stop();
   playing = channel;
+  detour = null;
+  tried = new Set();
   failures = 0;
   if (!channel.item) store.set(LAST, channel.id);
   say('');
@@ -518,21 +539,25 @@ function open(channel, index) {
   const video = element('video');
   video.autoplay = true;
   let started = false, list = [null];
+  const stream = channel.variants ? channel.variants[versionOf(channel)] : channel;
   const failed = () => {
     if (!alive()) return;
     close();
     if (!started && index + 1 < list.length) { open(channel, index + 1); return; }
     // Caduto mentre andava, o mai partito: qualche altro tentativo, sempre
     // più distanziato, poi si lascia scegliere a chi guarda.
+    tried.add(stream.id);
+    const spare = !started && (channel.variants || []).find((v) => v.safe && stream.safe && !tried.has(v.id));
+    if (spare) { detour = spare.id; open(channel); showBar(); return; }
     failures = started ? 1 : failures + 1;
-    if (failures > 3) { say('«' + channel.name + '» non parte. OK per riprovare, ↑ ↓ per cambiare canale.', true, true); return; }
+    if (failures > 3) { say('«' + channel.name + '» non parte. OK per riprovare, ' + (channel.variants ? '→ per un\'altra versione, ' : '') + '↑ ↓ per cambiare canale.', true, true); return; }
     say('Nessun segnale da «' + channel.name + '». Riprovo…', true, true);
     againTimer = setTimeout(() => open(channel, started ? index : 0), 2000 * failures);
   };
   video.addEventListener('error', failed);
   video.addEventListener('ended', () => {
     if (!alive()) return;
-    if (channel.item) { extra.finished(channel); stop(); extra.closed(channel); } else if (channel.kind === 'file') { stop(); show('browse'); } else failed();
+    if (channel.item) { extra.finished(channel); stop(); extra.closed(channel); } else if (stream.kind === 'file') { stop(); show('browse'); } else failed();
   });
   video.addEventListener('playing', () => {
     if (!alive()) return;
@@ -549,10 +574,10 @@ function open(channel, index) {
   $('stage').append(video);
   startTimer = setTimeout(failed, 20000);
   watch(video, failed, alive, () => started);
-  locate(channel, alive)
+  locate(stream, alive)
     .then((where) => {
       if (!alive()) return null;
-      list = ways(channel, where);
+      list = ways(stream, where);
       return list[Math.min(index, list.length - 1)](video, alive);
     })
     .then(() => { if (alive()) return video.play(); })
@@ -613,7 +638,8 @@ function drawBar() {
   }
   const p = programmes.get(playing.id) || {};
   $('bar-number').textContent = numberOf(playing);
-  $('bar-name').textContent = playing.name;
+  const all = playing.variants, at = versionOf(playing);
+  $('bar-name').textContent = all ? all[at].name + '  (' + (at + 1) + ' di ' + all.length + ', → cambia)' : playing.name;
   $('bar-now').textContent = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + '  ' + p.now.title : playing.groupName;
   $('bar-progress').parentNode.hidden = !p.now;
   $('bar-progress').style.width = percent(p.now);
@@ -735,7 +761,8 @@ function watchKey(key) {
       else openList();
       break;
     case 'left': openList(); break;
-    case 'right': case 'info': showBar(); break;
+    case 'right': if (playing && playing.variants) nextVersion(playing); else showBar(); break;
+    case 'info': showBar(); break;
     case 'play': togglePause(false); break;
     case 'pause': togglePause(true); break;
     case 'toggle': togglePause(); break;

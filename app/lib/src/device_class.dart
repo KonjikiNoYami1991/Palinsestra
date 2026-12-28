@@ -17,3 +17,8 @@ String hardwareDecoder({bool legacy = legacyAndroid}) =>
 /// Memoria predefinita per la pausa della diretta, in MB: i box vecchi ne
 /// hanno in tutto 1 o 2 GB.
 const int defaultTimeshiftMb = legacyAndroid ? 128 : 512;
+
+/// Vero su TV, box e chiavette (Android TV, Google TV, Fire TV): lo dice il
+/// sistema all'avvio. Decide solo il valore «Automatica» dell'interfaccia per
+/// la TV: i box che si spacciano per tablet si sistemano dalle Impostazioni.
+bool isTvDevice = false;

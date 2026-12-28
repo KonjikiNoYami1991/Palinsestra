@@ -1,0 +1,12 @@
+{
+  "same": [
+    ["Rai 1", "RAI1 ᴴᴰ"], ["Rai 1", "Rai 1 Ⓖ"], ["Rai 1", "Rai 1 (1080p) backup"], ["Россия 1", "Россия 1 HD"],
+    ["L'Équipe", "L'Equipe Ⓨ"], ["TV Puls (1080p)", "TV Puls HD"], ["日本テレビ", "日本テレビ Ⓖ"]
+  ],
+  "sameWithId": [["Rai 1", "Rai Uno"], ["Rai 1", "IT: Rai 1 HD"], ["Cielo", "Cielo TV"], ["TGCOM24", "TG Com 24"], ["BBC One", "BBC 1 HD"]],
+  "different": [
+    ["Canale 5", "Canale 5 +1"], ["Rai 3", "Rai 3 TGR Lazio"], ["Rai 3 TGR Lazio", "Rai 3 TGR Puglia"], ["Canal", "Canal+"],
+    ["Abu Dhabi Sports 1", "Abu Dhabi Sports 2"], ["Chilevisión", "Chilevisión Deportes"], ["НТВ", "СТС"],
+    ["Москва 24", "Самара 24"], ["日本テレビ", "テレビ朝日"], ["BBC One London", "BBC One Wales"]
+  ]
+}

@@ -3,14 +3,17 @@
 'use strict';
 // Senza librerie di prova: gira anche col Node 12 delle TV del 2022.
 const assert = require('assert');
+const fs = require('fs');
 const http = require('http');
+const path = require('path');
 const zlib = require('zlib');
 const { M3uReader } = require('../service/m3u');
 const { GuideReader, nowNext, time } = require('../service/guide');
 const xtream = require('../service/xtream');
 const { LocalServer, bestGuides, cleanList } = require('../service/server');
-const { Lcn } = require('../service/lcn');
-const { groupsOf, placed, shortest } = require('../service/view');
+const { Lcn, nameKey, identityKey } = require('../service/lcn');
+const { merged } = require('../service/variants');
+const { channelsOf, groupsOf, placed, shortest } = require('../service/view');
 
 const tests = [];
 const test = (name, body) => tests.push([name, body]);
@@ -177,6 +180,24 @@ test('LCN: si scaricano solo i paesi più recenti, e i dati sbagliati si ignoran
     assert.strictEqual(lcn.table('lcn:xx').of('Prova'), 7);
     assert.strictEqual(lcn.table('lcn:fr').of('TF1'), 1);
   } finally { up.close(); }
+});
+
+test('nomi uguali e diversi: gli stessi casi di library_core', () => {
+  const cases = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../packages/library_core/test/names.json'), 'utf8'));
+  for (const kind of Object.keys(cases)) for (const [a, b] of cases[kind]) {
+    assert.strictEqual(nameKey(a) === nameKey(b), kind === 'same', a + ' / ' + b);
+    assert.strictEqual(identityKey(a) === identityKey(b), kind !== 'different', a + ' / ' + b);
+  }
+});
+
+test('canali doppi: una volta sola, con le varianti', () => {
+  const make = (list) => merged(list.map(([name, tvgId, group], i) => ({ id: String(i), name, tvgId: tvgId || '', group: group || 'G' })));
+  const names = (list) => make(list).map((e) => (e.variants || [e]).map((v) => v.name).join('+'));
+  assert.deepStrictEqual(names([['Rai 1', 'Rai1.it'], ['Rai 2'], ['Rai 1 HD'], ['Rai Uno', 'rai1.it'], ['Rai 1', '', 'Altro']]), ['Rai 1+Rai 1 HD+Rai Uno', 'Rai 2', 'Rai 1']);
+  assert.deepStrictEqual(names([['Rai 3', 'a'], ['Rai 3', 'b'], ['Canale 5', 'c'], ['Canale 5 +1', 'c']]), ['Rai 3', 'Rai 3', 'Canale 5', 'Canale 5 +1']);
+  // Un ordine salvato su quella che ora è una variante vale per il canale.
+  const all = make([['Uno'], ['Due'], ['Due HD']]);
+  assert.deepStrictEqual(channelsOf({ name: 'G', entries: all }, { channels: { $G: ['2'] } }, null).map((e) => e.name), ['Due', 'Uno']);
 });
 
 test('ordine: si salva solo ciò che serve e le voci nuove vanno in fondo', () => {

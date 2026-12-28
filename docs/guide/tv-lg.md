@@ -7,7 +7,7 @@ L'app per la TV **funziona da sola** con le tue liste (link M3U o Xtream Codes).
 [server Palinsestra](installare-server.md) può usare quello. Pensata per webOS 22 e successivi.
 
 > [!WARNING]
-> In prova: la 0.3.0 è stata installata e avviata su una TV vera; la 0.4.0 finora solo in un browser.
+> In prova: la 0.4.0 è stata provata su una TV vera; la 0.4.1 finora solo in un browser.
 
 ## 1. Installa l'app
 
@@ -25,7 +25,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.4.0_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.4.1_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi installati con npm.
@@ -78,7 +78,7 @@ La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno da
 | numeri | vai al canale | vai al canale |
 | OK | apre l'elenco | guarda |
 | ← | apre l'elenco (nei film: 30 secondi indietro) | gruppi |
-| → | che cosa c'è in onda (nei film: 30 secondi avanti) | canali |
+| → | un'altra versione del canale, se c'è, o che cosa c'è in onda (nei film: 30 secondi avanti) | canali |
 | Indietro | ferma e torna all'elenco | torna al video, oppure esce |
 
 **CH+ e CH−**: LG [dichiara](https://forum.webostv.developer.lge.com/t/cannot-press-channel-up-down-to-trigger-an-event/18008)
@@ -88,6 +88,12 @@ la rotella del telecomando.
 I numeri sono quelli del digitale terrestre se li hai scelti, altrimenti quelli della playlist (`tvg-chno`) o, se non ne ha
 nessuno, la posizione nell'elenco. Se più canali hanno lo stesso numero vince quello del gruppo in cui sei. Quelli scelti a mano
 nell'app sul computer non arrivano alla TV.
+
+### Canali doppi
+
+Rai 1, Rai 1 HD e la copia di riserva sono **un canale solo**, con scritto «3 versioni»: mentre guardi, **→** passa alla
+prossima, e la TV ricorda la tua scelta. Se una non parte, passa da sola a un'altra quando la lista dice che è di certo lo stesso
+canale. Edizioni regionali e canali «+1» restano separati.
 
 ## Che cosa non si vede
 

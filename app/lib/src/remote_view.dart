@@ -240,12 +240,17 @@ class RemoteView {
     final g = _group(await _preview(id), path);
     final all = [
       for (final c in _node(id, path)?.channels ?? const <ChannelNode>[])
-        (key: c.key.value, name: c.name, number: library.numberOf(c)),
+        (
+          key: c.key.value,
+          name: c.name,
+          number: library.numberOf(c),
+          variants: c.variants.length,
+        ),
     ];
     // Un gruppo nascosto non è in libreria: si vedono almeno i nomi.
     if (all.isEmpty) {
       for (final (n, i) in g.items.indexed) {
-        all.add((key: '$_sep$n', name: i.title, number: null));
+        all.add((key: '$_sep$n', name: i.title, number: null, variants: 1));
       }
     }
     final found = _matching(all, data, (c) => c.name);
@@ -255,7 +260,12 @@ class RemoteView {
       'of': all.length,
       'items': [
         for (final c in _slice(found, data))
-          {'key': c.key, 'name': c.name, 'number': c.number},
+          {
+            'key': c.key,
+            'name': c.name,
+            'number': c.number,
+            if (c.variants > 1) 'variants': c.variants,
+          },
       ],
     };
   }
