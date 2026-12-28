@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart';
 
 import 'audio_output.dart';
+import 'device_class.dart';
 import 'key_bindings.dart';
 import 'library_controller.dart';
 import 'local_recorder.dart';
@@ -72,7 +73,7 @@ class AppSettings extends ChangeNotifier {
     this._minFreeGb = 5,
     this._marginBefore = 2,
     this._marginAfter = 10,
-    this._timeshiftMb = 512,
+    this._timeshiftMb = defaultTimeshiftMb,
     List<String?> multiviewChannels = const [],
     this._stillWatchingHours = 0,
     List<String> recentSearches = const [],
@@ -165,7 +166,7 @@ class AppSettings extends ChangeNotifier {
       marginAfter: _within(data['marginAfter'], 0, 180, 10),
       timeshiftMb: switch (data['timeshiftMb']) {
         final int v when timeshiftChoices.contains(v) => v,
-        _ => 512,
+        _ => defaultTimeshiftMb,
       },
       multiviewLayout: switch (data['multiviewLayout']) {
         final String v => v,

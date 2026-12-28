@@ -84,7 +84,9 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Aggiornatore del server: dalla pagina web non può (gira senza privilegi); possibile un timer notturno, che però deve
       evitare le registrazioni in corso
 - [x] Versioni aggiornate (richiesta utente): `tools/versions.py` controlla e aggiorna Flutter, Dart e Go con gli sha256
-- [ ] Android: script per compilare l'APK, dopo una prima compilazione riuscita
+- [~] Android: `tools/android.sh` compila i due APK, `standard` (Android 10+) e `legacy` (8.0+). Mai eseguito fino in
+      fondo: serve un ambiente che raggiunga `dl.google.com`
+- [ ] Android `legacy`: provare su un dispositivo vero se `hwdec=mediacodec` (senza copia) va, e se 128 MB di pausa bastano
 - [ ] Provare: `install/app.sh` su Fedora e Arch, costruzione completa
       dell'immagine Docker, LXC vero, ARM
 - [x] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV

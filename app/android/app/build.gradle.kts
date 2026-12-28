@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+// Due APK dallo stesso codice, da installare uno per dispositivo (stesso
+// identificativo: passando dall'uno all'altro liste e preferenze restano).
+// Il confine è Android 10: da lì Flutter usa il suo motore grafico nuovo e la
+// WebView di sistema (canali protetti) riceve ancora aggiornamenti.
+val standardMinSdk = 29 // Android 10
+val legacyMinSdk = 26 // Android 8.0
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -21,7 +28,7 @@ android {
         applicationId = "org.palinsestra.palinsestra"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = legacyMinSdk
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -29,6 +36,21 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // Il nome arriva a Dart come `appFlavor` (vedi lib/src/device_class.dart).
+    flavorDimensions += "android"
+    productFlavors {
+        create("standard") {
+            dimension = "android"
+            isDefault = true
+            minSdk = standardMinSdk
+        }
+        create("legacy") {
+            dimension = "android"
+            minSdk = legacyMinSdk
+            versionNameSuffix = "-android8"
+        }
     }
 
     buildTypes {

@@ -11,12 +11,13 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:storage_core/storage_core.dart';
 
 import 'audio_output.dart';
+import 'device_class.dart';
 import 'playback.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
 
 /// [PlaybackEngine] su libmpv (media_kit), con decodifica hardware
-/// automatica "sicura" (`hwdec=auto-safe`).
+/// automatica (vedi [hardwareDecoder]).
 final class MediaKitEngine implements PlaybackEngine {
   MediaKitEngine()
     : player = Player(
@@ -32,7 +33,7 @@ final class MediaKitEngine implements PlaybackEngine {
       ) {
     controller = VideoController(
       player,
-      configuration: const VideoControllerConfiguration(hwdec: 'auto-safe'),
+      configuration: VideoControllerConfiguration(hwdec: hardwareDecoder()),
     );
     // Quando un canale non si apre mpv ci riproverebbe con yt-dlp, se è nel
     // computer: un altro programma, che non sa nulla della VPN.
@@ -226,7 +227,7 @@ final class MediaKitEngine implements PlaybackEngine {
     final native = player.platform;
     if (native is NativePlayer) {
       // Vale dal prossimo flusso aperto (mpv può anche cambiarlo al volo).
-      await native.setProperty('hwdec', enabled ? 'auto-safe' : 'no');
+      await native.setProperty('hwdec', enabled ? hardwareDecoder() : 'no');
     }
   }
 

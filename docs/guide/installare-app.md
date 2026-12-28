@@ -250,20 +250,26 @@ Sposta il file accanto al programma dell'app: nella cartella `Release` su Window
 > iPad** nemmeno dopo: Apple vuole che l'app sia firmata da Xcode col tuo Apple ID, e con un account gratuito
 > [la firma scade](https://developer.apple.com/forums/thread/761325) e l'app va reinstallata.
 
-**Android, Android TV e Fire TV** (la stessa app per tutti):
+**Android, Android TV e Fire TV.** Ci sono due versioni dell'app, con le stesse funzioni:
+
+| Dispositivo | File |
+|---|---|
+| Android 10 o più recente | `palinsestra-standard.apk` |
+| Android 8 e 9, Fire TV con Fire OS 7 | `palinsestra-legacy.apk`: usa meno memoria e un modo più leggero di mostrare il video |
+
+Android 7 e precedenti non sono supportati. Se il dispositivo si aggiorna ad Android 10, installa l'altra versione sopra
+la prima: liste e preferenze restano.
 
 1. installa Flutter 3.50.4 come per il tuo sistema, qui sopra, e [Android Studio](https://developer.android.com/studio),
    che porta con sé gli strumenti di Android; poi lancia `flutter doctor --android-licenses`;
 2. dalla cartella `Palinsestra`:
 
    ```sh
-   cd app
-   flutter pub get --enforce-lockfile
-   flutter build apk --release --split-per-abi
+   tools/android.sh
    ```
 
-3. copia sul dispositivo il file adatto da `app/build/app/outputs/flutter-apk/`: di solito quello `arm64-v8a`, su molte
-   Fire TV Stick quello `armeabi-v7a`. È firmato con una chiave di prova: va bene per te, non per un negozio di app.
+   Su Windows lancialo da Git Bash. Con `tools/android.sh legacy` crei solo la versione per i dispositivi vecchi;
+3. copia sul dispositivo il file adatto da `app/build/apk/`. È firmato con una chiave di prova: va bene per te, non per un negozio di app.
 
 **iPhone e iPad** (serve un Mac con Xcode): `tools/deps.sh install ios`, poi apri `app/ios/Runner.xcworkspace`, scegli il
 tuo Apple ID in **Signing & Capabilities** e avvia sul telefono collegato.
