@@ -4,6 +4,7 @@
 !LICENSE
 !packages
 !server
+!vpn
 !third_party/sqlite
 !third_party/mpegts
 **/.dart_tool

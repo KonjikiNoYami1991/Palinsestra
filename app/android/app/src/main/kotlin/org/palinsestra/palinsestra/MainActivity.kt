@@ -45,6 +45,8 @@ class MainActivity : FlutterActivity() {
                         mapOf(
                             "data" to filesDir.path,
                             "cache" to cacheDir.path,
+                            // Unico posto da cui Android lascia avviare programmi propri.
+                            "programs" to applicationInfo.nativeLibraryDir,
                             // Visibili col gestore dei file, senza permessi da chiedere.
                             "videos" to (getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir).path,
                             "pictures" to (getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: filesDir).path,

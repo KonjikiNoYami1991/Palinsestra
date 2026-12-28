@@ -88,6 +88,16 @@ if (targetPlatforms != null && "android-x64" !in targetPlatforms.split(',')) {
     android.packaging.jniLibs.excludes += "lib/x86_64/**"
 }
 
+// Il componente della VPN (vpn/, in Go) è un programma, non una libreria. Da
+// Android 10 si avviano solo programmi della cartella delle librerie native, e
+// solo se il sistema le estrae all'installazione: da qui nome `lib….so` e
+// `useLegacyPackaging`. Lo compila tools/android.sh; senza, manca solo la VPN.
+android.sourceSets.getByName("main").jniLibs.srcDir("../../build/vpn/jniLibs")
+android.packaging.jniLibs {
+    useLegacyPackaging = true
+    keepDebugSymbols += "**/libpalinsestra_vpn.so"
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

@@ -12,9 +12,18 @@ COPY server server
 WORKDIR /src/server
 RUN dart pub get --enforce-lockfile && dart build cli -o /out
 
+# Il componente della VPN.
+FROM golang:1.27 AS vpn
+WORKDIR /src
+COPY vpn/go.mod vpn/go.sum ./
+RUN go mod download
+COPY vpn ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o /palinsestra-vpn .
+
 FROM debian:stable-slim
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/bundle /opt/palinsestra
+COPY --from=vpn /palinsestra-vpn /opt/palinsestra/bin/
 COPY LICENSE /opt/palinsestra/
 COPY third_party/mpegts/LICENSE /opt/palinsestra/LICENSE.mpegts
 ENV PALINSESTRA_DATA_DIR=/data
