@@ -34,6 +34,7 @@ import 'src/multiview.dart';
 import 'src/parental.dart';
 import 'src/pip.dart';
 import 'src/playback.dart';
+import 'src/remote_lists.dart';
 import 'src/reminders.dart';
 import 'src/settings.dart';
 import 'src/single_instance.dart';
@@ -144,6 +145,11 @@ Future<void> main(List<String> args) async {
     reminders: reminders,
     file: File('${root}sync.json'),
   );
+  // Dove scrivere è scomodo (TV, telefoni) le playlist si gestiscono anche da
+  // un altro dispositivo.
+  final remote = Platform.isAndroid
+      ? await RemoteLists.load(File('${root}remote.json'), library: library)
+      : null;
   final media = await MediaLibrary.load(
     File('${root}viewing.json'),
     library: library,
@@ -206,6 +212,7 @@ Future<void> main(List<String> args) async {
       recorder: recorder,
       media: media,
       sync: sync,
+      remote: remote,
       windows: windows,
       toOpen: toOpen,
       // Su telefoni e TV le cartelle scelte non sono scrivibili come file.
@@ -273,6 +280,7 @@ Future<void> main(List<String> args) async {
       await media.flush();
       media.dispose();
       sync.dispose();
+      remote?.dispose();
       await windows?.close();
       pip.dispose();
       await engine.dispose();

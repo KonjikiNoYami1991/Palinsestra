@@ -50,6 +50,31 @@ library;
   }
   File('app/lib/src/remote_page.dart').writeAsStringSync('$remote');
 
+  final lcn = StringBuffer('''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Generato da tools/embed_tv.dart: si modificano i file in data/lcn/.
+
+/// Numeri dei canali del digitale terrestre, in JSON: paese → tabella.
+library;
+
+const lcnData = {
+''');
+  final index =
+      jsonDecode(File('data/lcn/index.json').readAsStringSync()) as Map;
+  for (final country in index['countries'] as List) {
+    final code = (country as Map)['code'] as String;
+    // Compatta: non si legge da qui.
+    final text = jsonEncode(
+      jsonDecode(File('data/lcn/$code.json').readAsStringSync()),
+    );
+    if (text.contains("'''")) throw StateError("$code contiene '''");
+    lcn.write("  '$code': r'''$text''',\n");
+  }
+  lcn.write('};\n');
+  File('app/lib/src/lcn_data.dart').writeAsStringSync('$lcn');
+
   final js = File('third_party/mpegts/mpegts.js').readAsBytesSync();
   final text = base64.encode(GZipCodec(level: 9).encode(js));
   final out = StringBuffer('''
@@ -62,7 +87,9 @@ const mpegtsJsGz =
 ''');
   for (var i = 0; i < text.length; i += 100) {
     final end = i + 100 < text.length ? i + 100 : text.length;
-    out.writeln("    '${text.substring(i, end)}'${end == text.length ? ';' : ''}");
+    out.writeln(
+      "    '${text.substring(i, end)}'${end == text.length ? ';' : ''}",
+    );
   }
   File('server/lib/src/mpegts_js.dart').writeAsStringSync('$out');
 }

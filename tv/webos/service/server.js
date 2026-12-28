@@ -66,6 +66,24 @@ function cleanList(raw) {
 
 const NO_GROUP = 'Senza gruppo';
 
+const MAX_GUIDES = 6;
+
+/**
+ * Certe liste indicano una guida per ogni paese del mondo: scaricarle tutte
+ * bloccherebbe la TV. Si tengono quelle dei paesi con più canali visibili,
+ * riconosciuti dalla fine dei `tvg-id` (`Rai1.it`) e dal nome del file.
+ */
+function bestGuides(urls, groups) {
+  if (urls.length <= MAX_GUIDES) return urls;
+  const seen = new Map();
+  for (const entries of groups) for (const e of entries) {
+    const end = /\.([a-z]{2})(@.*)?$/i.exec(e.tvgId || '');
+    if (end) seen.set(end[1].toLowerCase(), (seen.get(end[1].toLowerCase()) || 0) + 1);
+  }
+  const score = (url) => Math.max(0, ...url.toLowerCase().split('/').slice(3).join('/').split(/[^a-z]+/).map((word) => seen.get(word) || 0));
+  return urls.map((u, i) => [score(u), i, u]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, MAX_GUIDES).map((x) => x[2]);
+}
+
 /** Ciò da cui dipendono i canali di una lista. */
 const linkOf = (l) => JSON.stringify([l.type, l.url, l.server, l.username, l.password]);
 
@@ -212,7 +230,8 @@ class LocalServer {
       const data = !list.off && this.data.get(list.id);
       if (!data) continue;
       from.push([list.id, data.at]);
-      for (const g of (list.guide ? [list.guide] : data.guides)) if (!urls.includes(g)) urls.push(g);
+      const named = list.guide ? [list.guide] : bestGuides(data.guides, groupsOf(data.entries, list.view).filter((g) => g.shown).map((g) => g.entries));
+      for (const g of named) if (!urls.includes(g)) urls.push(g);
       // Anche dei gruppi nascosti: mostrarli non deve far riscaricare tutto.
       for (const e of data.entries) if (e.tvgId) wanted.add(e.tvgId.toLowerCase());
     }
@@ -566,4 +585,4 @@ async function probe(entry) {
   return first[0] === 0x47 || type.includes('mp2t') ? 'ts' : 'other';
 }
 
-module.exports = { LocalServer, loadList, cleanList };
+module.exports = { LocalServer, bestGuides, loadList, cleanList };

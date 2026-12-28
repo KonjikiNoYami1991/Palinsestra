@@ -1,0 +1,582 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Generato da tools/embed_tv.dart: si modificano i file in tv/remote/.
+
+/// Pagina per gestire le playlist da un altro dispositivo.
+library;
+
+const remoteHtml = r'''
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playlist di Palinsestra</title>
+<link rel="stylesheet" href="remote.css">
+</head>
+<body>
+<header>
+  <a id="back" href="#" hidden aria-label="Indietro">‹</a>
+  <h1 id="title" tabindex="-1">Palinsestra</h1>
+</header>
+
+<form id="login" hidden>
+  <p>Scrivi il codice mostrato sullo schermo di Palinsestra. Questo dispositivo resterà collegato.</p>
+  <label for="code">Codice di sei cifre</label>
+  <input id="code" inputmode="numeric" maxlength="7" autocomplete="off" required>
+  <button class="main">Collega</button>
+</form>
+
+<main id="view" hidden>
+  <p id="info" class="info"></p>
+  <div id="list-buttons" class="row">
+    <button id="change">Modifica</button>
+    <button id="remove">Togli</button>
+  </div>
+  <div id="sort-field">
+    <label for="sort">Ordine e numeri dei canali</label>
+    <select id="sort"></select>
+  </div>
+  <h2 id="subtitle"></h2>
+  <div id="search-field">
+    <label for="search" class="hidden">Cerca</label>
+    <input id="search" type="search" autocomplete="off" placeholder="Cerca…">
+  </div>
+  <div id="bulk" class="row">
+    <button id="all">Mostra tutti</button>
+    <button id="none">Nascondi tutti</button>
+    <button id="reset">Ordine originale</button>
+  </div>
+  <p id="hint" class="info"></p>
+  <ul id="rows"></ul>
+  <button id="more" hidden>Mostra altri</button>
+  <div id="home-buttons" class="row">
+    <a id="add" class="button main" href="#new">Aggiungi playlist</a>
+    <button id="refresh">Aggiorna tutte</button>
+  </div>
+  <button id="leave" class="quiet">Scollega questo dispositivo</button>
+</main>
+
+<form id="edit" novalidate hidden>
+  <div id="type-field">
+    <label for="type">Tipo di lista</label>
+    <select id="type"><option value="m3u">Link M3U</option><option value="xtream">Xtream Codes (server, utente, password)</option></select>
+  </div>
+  <p id="keep" class="info">Indirizzi e password salvati non si possono rileggere: lascia vuoto ciò che non cambia.</p>
+  <div id="m3u">
+    <label for="url">Link della playlist</label>
+    <input id="url" type="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://…">
+  </div>
+  <div id="xtream">
+    <label for="server">Server</label>
+    <input id="server" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="tv.esempio.it:8080">
+    <label for="username">Utente</label>
+    <input id="username" autocapitalize="none" autocomplete="off" spellcheck="false">
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="new-password">
+  </div>
+  <label for="name">Nome <span id="name-note">(facoltativo)</span></label>
+  <input id="name" maxlength="60" autocomplete="off">
+  <div id="guide-field">
+    <label for="guide">Link della guida XMLTV (facoltativo: di solito lo dice la lista)</label>
+    <input id="guide" type="url" autocapitalize="none" autocomplete="off" spellcheck="false">
+  </div>
+  <button id="save" class="main">Salva</button>
+</form>
+
+<p id="message" role="status" aria-live="polite"></p>
+<script src="remote.js"></script>
+</body>
+</html>
+''';
+
+const remoteCss = r'''
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { max-width: 40rem; margin: auto; padding: 1rem 1rem 5rem; background: #0f1613; color: #f2f6f4; font: 1.1rem/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+header { display: flex; align-items: center; gap: .5rem; }
+h1 { font-size: 1.5rem; color: #7fdcc0; margin: .5rem 0; outline: none; }
+h2 { font-size: 1.2rem; margin: 1.5rem 0 .5rem; }
+#back { width: 3rem; height: 3rem; line-height: 2.6rem; text-align: center; font-size: 2rem; color: inherit; text-decoration: none; border-radius: .6rem; background: #1d2925; flex: none; }
+label { display: block; margin: 1rem 0 .3rem; }
+.hidden { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+input, select, button, .button { min-height: 3rem; padding: .6rem .9rem; border-radius: .6rem; border: 1px solid #8fa39a; background: #1d2925; color: inherit; font: inherit; }
+input:not([type=checkbox]), select { width: 100%; }
+button, .button { cursor: pointer; text-decoration: none; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.main { background: #7fdcc0; color: #06261d; font-weight: 700; }
+form .main { width: 100%; margin-top: 1.5rem; }
+.quiet { margin-top: 2rem; border-color: transparent; background: none; text-decoration: underline; padding-left: 0; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; margin: .8rem 0; }
+.info, small { color: #b9c8c1; font-size: 1rem; }
+.bad, small.bad { color: #ffb8ad; }
+ul { list-style: none; margin: .5rem 0; padding: 0; }
+li { display: flex; flex-wrap: wrap; align-items: center; background: #17211d; border-radius: .7rem; margin-bottom: .5rem; }
+li.moving { background: #2b3d37; box-shadow: 0 0 0 2px #7fdcc0; }
+li.off .name { color: #b9c8c1; }
+.handle { flex: none; width: 3rem; min-height: 3.5rem; padding: 0; border: 0; background: none; font-size: 1.4rem; color: #b9c8c1; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.name { flex: 1; min-width: 0; min-height: 3.5rem; padding: .5rem .2rem; border: 0; background: none; text-align: left; color: inherit; text-decoration: none; display: flex; flex-direction: column; justify-content: center; }
+a.name::after { content: none; }
+.number { flex: none; min-width: 2.5rem; text-align: right; padding-right: .6rem; color: #7fdcc0; }
+.switch { flex: none; appearance: none; -webkit-appearance: none; width: 3.4rem; height: 2rem; min-height: 0; margin: .75rem; padding: 0; border-radius: 1rem; border: 2px solid #8fa39a; background: #0f1613; position: relative; cursor: pointer; }
+.switch::after { content: ''; position: absolute; top: .2rem; left: .2rem; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: #8fa39a; }
+.switch:checked { background: #7fdcc0; border-color: #7fdcc0; }
+.switch:checked::after { left: auto; right: .2rem; background: #06261d; }
+.moves { width: 100%; display: flex; flex-wrap: wrap; gap: .4rem; padding: 0 .6rem .6rem; }
+.moves button { flex: 1; padding: .4rem; }
+#message { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: .9rem 1rem; text-align: center; background: #22312c; }
+#message:empty { display: none; }
+.undo { margin-left: .75rem; }
+''';
+
+const remoteJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Gestione delle playlist da un altro dispositivo della rete di casa. La
+// stessa pagina è servita dall'app per webOS (tv/webos/service/remote.js) e
+// dall'app Android (app/lib/src/remote_lists.dart): stesse richieste, stesse
+// risposte. Gli indirizzi completi e le password non arrivano mai fin qui.
+//
+// Tre livelli con le stesse righe (maniglia, nome, interruttore): playlist,
+// gruppi, canali. Dove si è lo dice l'indirizzo, così «indietro» funziona:
+// #  ·  #list=ID  ·  #list=ID&in=SOTTOGRUPPI_DI  ·  #list=ID&group=CHIAVE  ·
+// #new  ·  #edit=ID
+'use strict';
+const KEY = 'palinsestra-remote';
+const $ = (id) => document.getElementById(id);
+const store = {
+  get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } },
+  set(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* vale finché la pagina è aperta */ } },
+};
+const thousands = (n) => n.toLocaleString('it-IT');
+
+let token = store.get(), state = null;
+let place = {};          // { list, in, group, form }
+let rows = [], total = 0; // righe a schermo e quante ce ne sono in tutto
+let visit = 0;           // cambia a ogni pagina: le risposte in ritardo si buttano
+let pending = 0, queue = Promise.resolve(), timer = null, sayTimer = null;
+
+function say(text, bad, ms) {
+  clearTimeout(sayTimer);
+  $('message').textContent = text || '';
+  $('message').className = bad ? 'bad' : '';
+  if (text && !bad) sayTimer = setTimeout(() => say(''), ms || 4000);
+}
+
+/**
+ * Una richiesta. A volte la rete di una TV accetta il collegamento e poi tace:
+ * dopo qualche secondo si riprova con uno nuovo. Le modifiche portano un `op`,
+ * così chi le riceve due volte le esegue una volta sola.
+ */
+async function ask(path, data) {
+  const body = data ? JSON.stringify(Object.assign({ op: Date.now().toString(36) + Math.random().toString(36).slice(2) }, data)) : undefined;
+  const tries = path === 'login' ? 1 : data ? 30 : 3;
+  let r, answer;
+  for (let i = 1; !answer; i++) {
+    const stop = new AbortController(), late = setTimeout(() => stop.abort(), path === 'login' ? 15000 : 4000);
+    try {
+      r = await fetch(path, { method: data ? 'POST' : 'GET', headers: token ? { Authorization: 'Bearer ' + token } : {}, body, signal: stop.signal });
+      answer = await r.json();
+    } catch (e) {
+      // Nessuno in ascolto: riprovare a lungo non serve.
+      if (i >= tries || (!stop.signal.aborted && i >= 3)) throw new Error('Palinsestra non risponde. È aperta e in primo piano?');
+      if (!stop.signal.aborted) await new Promise((done) => setTimeout(done, 700));
+    } finally { clearTimeout(late); }
+  }
+  if (r.status === 401 && token) { token = null; store.set(null); showLogin(); }
+  if (!r.ok) throw new Error(answer.message);
+  return answer;
+}
+
+/** Manda le modifiche una alla volta, nell'ordine in cui si fanno. */
+function change(path, data, done) {
+  pending++;
+  const mine = queue.then(async () => {
+    try { state = await ask('api/' + path, data); say(done || ''); return true; } catch (e) { say(e.message, true); return false; } finally { pending--; }
+  });
+  queue = mine;
+  return mine;
+}
+
+// ------------------------------------------------------------------- dove si è
+
+const listNow = () => state && state.lists.find((l) => l.id === place.list);
+const link = (parts) => '#' + Object.keys(parts).map((k) => k + '=' + encodeURIComponent(parts[k])).join('&');
+
+function showLogin() {
+  visit++;
+  clearTimeout(timer);
+  $('view').hidden = $('edit').hidden = $('back').hidden = true;
+  $('login').hidden = false;
+  $('title').textContent = 'Palinsestra';
+  $('code').focus();
+}
+
+async function go() {
+  if (!token) { showLogin(); return; }
+  const mine = ++visit;
+  const p = new URLSearchParams(location.hash.slice(1));
+  place = { list: p.get('list') || p.get('edit'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit') };
+  $('search').value = '';
+  try {
+    if (!state) state = await ask('api/state');
+  } catch (e) {
+    if (mine !== visit) return;
+    say(e.message, true);
+    if (token) setTimeout(() => { if (mine === visit) go(); }, 4000);
+    return;
+  }
+  if (mine !== visit) return;
+  if (place.list && !listNow()) { location.replace('#'); return; }
+  $('login').hidden = true;
+  $('edit').hidden = !place.form;
+  $('view').hidden = place.form;
+  $('back').hidden = !(place.form || place.list);
+  $('back').href = place.form && place.list ? link({ list: place.list }) : place.group !== null || place.in ? link({ list: place.list }) : '#';
+  rows = [];
+  $('rows').replaceChildren();
+  scrollTo(0, 0);
+  if (place.form) openForm(); else { frame(); await load(); }
+  watch();
+}
+
+/** Ordini possibili: quello della lista, o i numeri del digitale terrestre di un paese o di una regione. */
+function orders(now) {
+  const select = $('sort'), option = (sort, name) => new Option(name, sort);
+  const all = JSON.stringify(state.orders);
+  if (select.dataset.all !== all) {
+    select.dataset.all = all;
+    select.replaceChildren(option('list', 'Come nella lista'), ...state.orders.map((country) => {
+      const group = document.createElement('optgroup');
+      group.label = 'Numeri della TV (LCN): ' + country.name;
+      group.append(...country.items.map((o) => option(o.sort, o.name)));
+      return group;
+    }));
+  }
+  select.value = now;
+}
+
+/** Tutto ciò che sta attorno alle righe. */
+function frame() {
+  const list = listNow(), inside = !!list && !place.in && place.group === null;
+  $('title').textContent = list ? list.name : 'Playlist su ' + state.device;
+  document.title = $('title').textContent + ' · Palinsestra';
+  $('list-buttons').hidden = !inside;
+  $('sort-field').hidden = !inside || !list.enabled;
+  if (inside) orders(list.sort);
+  $('info').textContent = inside ? [list.where, about(list)].filter(Boolean).join(' · ') : '';
+  $('home-buttons').hidden = $('leave').hidden = !!list;
+  $('refresh').hidden = !state.lists.length;
+  $('refresh').disabled = state.loading;
+  $('refresh').textContent = state.loading ? 'Aggiornamento in corso…' : 'Aggiorna tutte';
+  $('subtitle').hidden = !list;
+  $('subtitle').textContent = place.group !== null ? '' : 'Gruppi';
+  $('all').hidden = $('none').hidden = !list || place.group !== null;
+}
+
+function about(l) {
+  if (!l.enabled) return 'Spenta';
+  if (l.error) return l.error;
+  if (l.count === null) return state.loading ? 'Si sta caricando…' : 'Non ancora caricata';
+  return l.count === 1 ? '1 canale' : thousands(l.count) + ' canali';
+}
+
+/** Legge le righe del posto in cui si è; `more` aggiunge le successive. */
+async function load(more) {
+  const mine = visit, list = listNow(), q = $('search').value.trim();
+  let shown = null;
+  if (!list) {
+    rows = state.lists.map((l) => ({ key: l.id, name: l.name, note: about(l), bad: l.enabled && !!l.error, shown: l.enabled, href: link({ list: l.id }) }));
+    total = rows.length;
+  } else if (!list.enabled) {
+    rows = [];
+    total = 0;
+  } else {
+    if (!rows.length) $('hint').textContent = 'Un attimo…';
+    // Dopo una modifica si rilegge ciò che era a schermo, non solo la prima parte.
+    const want = more ? rows.length + 1 : Math.max(1, rows.length);
+    let next = more ? rows.slice() : [], answer;
+    do {
+      const data = { id: list.id, q, from: next.length };
+      if (place.in) data.in = place.in;
+      if (place.group !== null) data.group = place.group;
+      try { answer = await ask('api/' + (place.group !== null ? 'channels' : 'groups'), data); } catch (e) { if (mine === visit) { $('hint').textContent = ''; say(e.message, true); } return; }
+      if (mine !== visit || q !== $('search').value.trim()) return;
+      next = next.concat(answer.items.map((i) => (place.group !== null
+        ? { key: i.key, name: i.name, number: i.number }
+        : { key: i.key, name: i.name, note: i.count === 1 ? '1 canale' : thousands(i.count) + ' canali', shown: i.shown, href: i.shown ? link(i.sub ? { list: list.id, in: i.key } : { list: list.id, group: i.key }) : null })));
+    } while (answer.items.length && next.length < want && next.length < answer.total);
+    rows = next;
+    total = answer.total;
+    shown = answer;
+    if (answer.name) $('title').textContent = answer.name;
+  }
+  $('search-field').hidden = !list || !list.enabled || (!q && (!shown || shown.of < 12));
+  $('bulk').hidden = !shown || (!q && shown.of < 2);
+  $('reset').hidden = !!q;
+  $('all').textContent = q ? 'Mostra i trovati' : 'Mostra tutti';
+  $('none').textContent = q ? 'Nascondi i trovati' : 'Nascondi tutti';
+  $('hint').textContent = !list
+    ? (rows.length ? '' : 'Nessuna playlist. Palinsestra non contiene canali: aggiungi una tua lista legale.')
+    : !list.enabled ? 'Accendi la playlist dall\'elenco per scegliere gruppi e canali.'
+      : !total ? (q ? 'Nessun risultato.' : 'Qui non c\'è niente.')
+        : q ? thousands(total) + (total === 1 ? ' trovato.' : ' trovati.')
+          : place.group !== null ? 'Trascina ⠿ per cambiare l\'ordine, o toccalo per altre scelte.'
+            : thousands(shown.shown) + ' visibili su ' + thousands(shown.of) + '. Trascina ⠿ per cambiare l\'ordine, o toccalo per altre scelte. Tocca un gruppo per i suoi canali.';
+  $('more').hidden = rows.length >= total;
+  draw();
+}
+
+// ----------------------------------------------------------------------- righe
+
+let drawn = '';
+function draw() {
+  const now = JSON.stringify([rows, visit, $('search').value]);
+  if (now === drawn && $('rows').children.length === rows.length) return;
+  drawn = now;
+  const active = document.activeElement, at = active && active.closest && active.closest('li');
+  const focus = at ? [at.dataset.key, active.className] : null;
+  $('rows').replaceChildren(...rows.map(row));
+  if (focus) {
+    const same = [...$('rows').children].find((li) => li.dataset.key === focus[0]);
+    const target = same && [...same.querySelectorAll('button, a, input')].find((x) => x.className === focus[1]);
+    if (target) target.focus();
+  }
+}
+
+function element(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function row(r) {
+  const li = element('li', r.shown === false ? 'off' : '');
+  li.dataset.key = r.key;
+  const handle = element('button', 'handle', '⠿');
+  handle.setAttribute('aria-label', 'Sposta ' + r.name);
+  drag(li, handle, r);
+  const name = element(r.href ? 'a' : 'div', 'name', r.name);
+  if (r.href) name.href = r.href;
+  if (r.note) name.append(element('small', r.bad ? 'bad' : '', r.note));
+  li.append(handle);
+  if (r.number !== undefined && r.number !== null) li.append(element('span', 'number', String(r.number)));
+  li.append(name);
+  if (r.shown !== undefined) {
+    const box = element('input', 'switch');
+    box.type = 'checkbox';
+    box.setAttribute('role', 'switch');
+    box.checked = r.shown;
+    box.setAttribute('aria-label', (place.list ? 'Mostra ' : 'Playlist accesa: ') + r.name);
+    box.onchange = async () => {
+      r.shown = box.checked;
+      await (place.list ? change('show', where({ key: r.key, shown: box.checked })) : change('edit', { id: r.key, enabled: box.checked }));
+      settle();
+    };
+    li.append(box);
+  }
+  return li;
+}
+
+const where = (data) => Object.assign({ id: place.list }, place.in ? { in: place.in } : {}, place.group !== null ? { group: place.group } : {}, data);
+
+/** Rilegge quando non ci sono altre modifiche in coda. */
+function settle() {
+  if (!pending) { frame(); load(); }
+}
+
+async function moveTo(r, to) {
+  // Subito a schermo, poi la conferma.
+  const from = rows.indexOf(r);
+  if (from < 0) return;
+  if (!$('search').value.trim() && to >= 0) { rows.splice(from, 1); rows.splice(to, 0, r); draw(); }
+  const send = (n) => (place.list ? ['place', where({ key: r.key, to: n })] : ['move', { id: r.key, to: n }]);
+  // Il posto di prima si conosce solo guardando l'elenco intero.
+  const back = $('search').value.trim() ? null : send(from);
+  if (await change(...send(to)) && back) offerUndo('Spostato «' + r.name + '».', back);
+  settle();
+}
+
+/** Propone per qualche secondo di annullare ciò che si è appena fatto. */
+function offerUndo(text, back) {
+  say(text + ' ', false, 8000);
+  const button = element('button', 'undo', 'Annulla');
+  $('message').append(button);
+  button.onclick = async () => { say(''); await change(...back); settle(); };
+}
+
+function drag(li, handle, r) {
+  let start = null, moved = false, scroll = 0;
+  const step = () => { if (start === null) return; if (scroll) scrollBy(0, scroll); requestAnimationFrame(step); };
+  handle.onpointerdown = (e) => {
+    if (e.button || $('search').value.trim()) return;
+    start = e.clientY;
+    moved = false;
+    handle.setPointerCapture(e.pointerId);
+    requestAnimationFrame(step);
+  };
+  handle.onpointermove = (e) => {
+    if (start === null || (!moved && Math.abs(e.clientY - start) < 6)) return;
+    moved = true;
+    li.classList.add('moving');
+    scroll = e.clientY < 90 ? -9 : e.clientY > innerHeight - 90 ? 9 : 0;
+    const over = [...$('rows').children].find((x) => { const b = x.getBoundingClientRect(); return x !== li && e.clientY > b.top && e.clientY < b.bottom; });
+    if (!over) return;
+    const b = over.getBoundingClientRect(), after = e.clientY > b.top + b.height / 2;
+    $('rows').insertBefore(li, after ? over.nextSibling : over);
+    // Spostando la riga nel documento il puntatore si può perdere.
+    if (!handle.hasPointerCapture(e.pointerId)) try { handle.setPointerCapture(e.pointerId); } catch (error) { /* già alzato */ }
+  };
+  const end = () => {
+    if (start === null) return;
+    start = null;
+    scroll = 0;
+    li.classList.remove('moving');
+    const to = [...$('rows').children].indexOf(li);
+    if (moved && to !== rows.indexOf(r)) moveTo(r, to);
+  };
+  handle.onpointerup = end;
+  handle.onpointercancel = end;
+  handle.onclick = () => {
+    if (moved) { moved = false; return; }
+    const open = li.querySelector('.moves');
+    for (const m of document.querySelectorAll('.moves')) m.remove();
+    if (open) return;
+    const i = rows.indexOf(r), bar = element('div', 'moves');
+    const choice = (text, to) => { const b = element('button', '', text); b.onclick = () => moveTo(r, to); bar.append(b); };
+    choice('In cima', 0);
+    if (!$('search').value.trim()) {
+      if (i > 0) choice('Su', i - 1);
+      if (i < rows.length - 1) choice('Giù', i + 1);
+    }
+    choice('In fondo', -1);
+    li.append(bar);
+  };
+}
+
+// --------------------------------------------------------------------- comandi
+
+let searching = null;
+$('search').oninput = () => { clearTimeout(searching); searching = setTimeout(() => { rows = []; load(); }, 250); };
+$('more').onclick = () => load(true);
+const showAll = async (shown) => { const q = $('search').value.trim(); await change('show', where({ q, shown })); settle(); };
+$('all').onclick = () => showAll(true);
+$('none').onclick = () => showAll(false);
+$('reset').onclick = async () => { await change('place', where({ reset: true }), 'Ordine originale.'); settle(); };
+$('sort').onchange = async () => { await change('sort', { id: place.list, sort: $('sort').value }, 'Ordine cambiato.'); settle(); };
+$('refresh').onclick = async () => { await change('refresh', {}); settle(); watch(); };
+$('change').onclick = () => { location.hash = link({ edit: place.list }); };
+$('remove').onclick = async () => {
+  const b = $('remove');
+  // Due pressioni: un tocco per sbaglio non deve cancellare una lista.
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tocca ancora per togliere'; return; }
+  b.onblur();
+  if (await change('remove', { id: place.list }, 'Playlist tolta.')) location.replace('#');
+};
+$('remove').onblur = () => { delete $('remove').dataset.sure; $('remove').textContent = 'Togli'; };
+$('leave').onclick = async () => {
+  try { await ask('api/leave', {}); } catch (e) { say(e.message, true); return; }
+  token = state = null;
+  store.set(null);
+  showLogin();
+  say('Dispositivo scollegato.');
+};
+
+const typeNow = () => (place.list ? listNow().type : $('type').value);
+function fields() {
+  const type = typeNow();
+  $('type-field').hidden = !!place.list;
+  $('keep').hidden = !place.list || type === 'other';
+  $('name-note').hidden = !!place.list;
+  $('m3u').hidden = type !== 'm3u';
+  $('xtream').hidden = type !== 'xtream';
+  $('guide-field').hidden = !state.guide || type === 'other';
+}
+function openForm() {
+  $('edit').reset();
+  $('title').textContent = place.list ? 'Modifica «' + listNow().name + '»' : 'Aggiungi una playlist';
+  if (place.list) $('name').value = listNow().name;
+  fields();
+  say('');
+}
+$('type').onchange = fields;
+/** Un link `get.php` è un Xtream Codes: così si hanno anche guida, film e serie. */
+$('url').oninput = () => {
+  if (place.list) return;
+  let link;
+  try { link = new URL($('url').value.trim()); } catch (e) { return; }
+  const user = link.searchParams.get('username'), pass = link.searchParams.get('password');
+  if (!/\/(get|player_api)\.php$/.test(link.pathname) || !user || !pass) return;
+  $('server').value = link.origin;
+  $('username').value = user;
+  $('password').value = pass;
+  $('url').value = '';
+  $('type').value = 'xtream';
+  fields();
+  say('È un link Xtream Codes: ho riempito io i campi.');
+};
+$('edit').onsubmit = async (e) => {
+  e.preventDefault();
+  const type = typeNow(), data = place.list ? { id: place.list } : { type };
+  const names = ['name'].concat(type === 'm3u' ? ['url'] : type === 'xtream' ? ['server', 'username', 'password'] : [], state.guide && type !== 'other' ? ['guide'] : []);
+  for (const f of names) if ($(f).value.trim()) data[f] = $(f).value.trim();
+  if (data.url && !/^[a-z]+:\/\//i.test(data.url)) data.url = 'http://' + data.url;
+  const known = state.lists.map((l) => l.id);
+  $('save').disabled = true;
+  say('Controllo la lista…');
+  clearTimeout(sayTimer);
+  const ok = await change(place.list ? 'edit' : 'add', data, place.list ? 'Salvato.' : '');
+  $('save').disabled = false;
+  if (!ok) return;
+  $('edit').reset();
+  // Appena aggiunta si va ai suoi gruppi: di solito è la cosa da fare dopo.
+  const added = state.lists.find((l) => !known.includes(l.id)), fresh = place.list || (added || {}).id;
+  if (added) say('Aggiunta: ' + about(added) + '. Qui sotto scegli i gruppi da vedere.');
+  location.replace(fresh ? link({ list: fresh }) : '#');
+};
+
+$('login').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const answer = await ask('login', { code: $('code').value.replace(/\D/g, '') });
+    token = answer.token;
+    state = null;
+    store.set(token);
+    $('code').value = '';
+    say('');
+    go();
+  } catch (error) { say(error.message, true); }
+};
+
+/** Segue ciò che cambia da altre parti (TV, altri telefoni, aggiornamenti). */
+function watch() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const mine = visit;
+    if (token && !document.hidden && !pending && !place.form && !document.querySelector('.moving, .moves')) {
+      try {
+        const fresh = await ask('api/state');
+        if (mine === visit && !pending) {
+          const changed = JSON.stringify(fresh) !== JSON.stringify(state);
+          state = fresh;
+          if ($('message').className === 'bad' && $('message').textContent.startsWith('Palinsestra non risponde')) say('');
+          if (place.list && !listNow()) { location.replace('#'); return; }
+          if (changed) { frame(); await load(); }
+        }
+      } catch (e) { if (mine === visit) say(e.message, true); }
+    }
+    if (token && mine === visit) watch();
+  }, state && state.loading ? 1500 : 5000);
+}
+
+window.addEventListener('hashchange', go);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && state) watch(); });
+go();
+''';

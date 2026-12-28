@@ -11,6 +11,7 @@ const $ = (id) => document.getElementById(id);
 const pages = ['choose', 'lists', 'phone', 'add', 'server'];
 let page = null, connecting = 0;
 
+const NOT_SAVED = 'La TV non ha salvato la modifica: spegnila e riaccendila, poi riprova.';
 const say = (text) => { $('message').textContent = text || ''; };
 
 /** "192.168.1.10" diventa "http://192.168.1.10:8750"; `null` se non va. */
@@ -65,7 +66,7 @@ function drawLists() {
     button.setAttribute('aria-label', 'Togli ' + l.name);
     button.onclick = () => {
       // Due pressioni: un tasto sfiorato non deve cancellare una lista.
-      if (button.dataset.sure) { host.save(host.lists().filter((x, n) => n !== i)); show('lists', 'Lista tolta.'); } else { button.dataset.sure = '1'; button.textContent = 'Premi ancora per togliere'; }
+      if (button.dataset.sure) { const ok = host.save(host.lists().filter((x, n) => n !== i)); show('lists', ok ? 'Lista tolta.' : NOT_SAVED); } else { button.dataset.sure = '1'; button.textContent = 'Premi ancora per togliere'; }
     };
     button.onblur = () => { delete button.dataset.sure; button.textContent = 'Togli'; };
     row.append(name, button);
@@ -127,7 +128,7 @@ $('add').onsubmit = async (e) => {
   try {
     const answer = await host.ask('POST', 'check', list);
     if (mine !== connecting) return;
-    host.save(host.lists().concat([answer.list]));
+    if (!host.save(host.lists().concat([answer.list]))) { say(NOT_SAVED); return; }
     $('add').reset();
     show('lists', 'Aggiunta: ' + answer.count + ' canali.');
   } catch (error) { if (mine === connecting) say(error.status ? error.message : 'Il servizio interno dell\'app non parte.'); }
@@ -179,9 +180,11 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-if (host.devices().length) host.follow();
-const mode = localStorage.getItem(MODE), saved = localStorage.getItem(SERVER);
-if (location.hash === '#lists') { history.replaceState(null, '', 'index.html'); show('lists'); }
-else if (mode === 'local' && host.lists().length) location.replace('tv.html');
-else if (saved && mode !== 'local') connect(saved, 2500);
-else show('choose');
+host.ready.then(() => {
+  if (host.devices().length) host.follow();
+  const mode = localStorage.getItem(MODE), saved = localStorage.getItem(SERVER);
+  if (location.hash === '#lists') { history.replaceState(null, '', 'index.html'); show('lists'); }
+  else if (mode === 'local' && host.lists().length) location.replace('tv.html');
+  else if (saved && mode !== 'local') connect(saved, 2500);
+  else show('choose');
+});
