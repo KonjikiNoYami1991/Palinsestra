@@ -14,7 +14,23 @@ final class AppTools {
     required this.checkWorldLive,
     this.vpn,
     this.updater,
-  });
+  }) : computer = true;
+
+  /// Su telefoni e TV c'è solo la VPN: niente cartelle, uscita e
+  /// aggiornamenti.
+  const AppTools.mobile({required this.vpn})
+    : computer = false,
+      backup = _none,
+      restore = _none,
+      quit = _nothing,
+      checkWorldLive = _nothing,
+      updater = null;
+
+  static Future<Never> _none(String _) => throw UnsupportedError('mobile');
+  static Future<Null> _nothing() async {}
+
+  /// Falso con [AppTools.mobile].
+  final bool computer;
 
   /// Salva un backup dentro la cartella indicata; restituisce dov'è.
   final Future<String> Function(String folder) backup;

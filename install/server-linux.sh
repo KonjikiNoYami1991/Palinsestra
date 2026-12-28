@@ -12,6 +12,7 @@
 set -euo pipefail
 
 DART_VERSION=3.14.5
+GO_VERSION=1.27.5 # usata da go.sh
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST=/opt/palinsestra
 DATA=/var/lib/palinsestra
@@ -116,7 +117,7 @@ command -v apt-get >/dev/null 2>&1 || die "Questo script è per Debian e Ubuntu.
 say "Che cosa sto per fare" "What is about to happen"
 if [ "$UI_LANG" = it ]; then cat <<EOF
   • installare con apt gli strumenti per compilare (curl, unzip, clang, lld, llvm)
-  • scaricare Dart $DART_VERSION in $TOOLS
+  • scaricare Dart $DART_VERSION e Go $GO_VERSION in $TOOLS
   • mettere il programma in $DEST
   • creare l'utente di sistema «palinsestra», senza password né accesso
   • creare il servizio $UNIT, che parte da solo all'accensione
@@ -124,7 +125,7 @@ if [ "$UI_LANG" = it ]; then cat <<EOF
 EOF
 else cat <<EOF
   • install the build tools with apt (curl, unzip, clang, lld, llvm)
-  • download Dart $DART_VERSION to $TOOLS
+  • download Dart $DART_VERSION and Go $GO_VERSION to $TOOLS
   • put the program in $DEST
   • create the «palinsestra» system user, with no password or login
   • create the $UNIT service, which starts by itself at boot
@@ -154,6 +155,7 @@ case "$(uname -m)" in
   aarch64) arch=arm64 hash=7558b59d3e4c1155a18227a57cbeef7d03169037cb56c08a7e09dca0b80bf8f5 ;;
   *) die "Processore non supportato: $(uname -m)" "Unsupported processor: $(uname -m)" ;;
 esac
+PLATFORM=linux ARCH="$(uname -m)" # per go.sh
 SDK="$TOOLS/dart-$DART_VERSION"
 if [ -x "$SDK/bin/dart" ]; then
   info "✓ C'è già" "✓ Already there"
@@ -177,6 +179,11 @@ for old in "$TOOLS"/dart-[0-9]*; do
   case "$old" in *'*' | "$SDK") ;; *) run rm -rf "$old" ;; esac
 done
 
+sha256() { sha256sum "$1" | cut -d' ' -f1; } # per go.sh
+# Go, e `build_vpn` per compilare il componente della VPN.
+# shellcheck source=install/go.sh
+. "$ROOT/install/go.sh"
+
 say "3/4 · Compilo il server" "3/4 · Building the server"
 out="$TOOLS/uscita"
 run rm -rf "$out"
@@ -186,6 +193,7 @@ cd "$ROOT/server"
 run "$SDK/bin/dart" --disable-analytics
 run "$SDK/bin/dart" pub get --enforce-lockfile
 run "$SDK/bin/dart" build cli -o "$out"
+build_vpn "$out/bundle/bin/palinsestra-vpn"
 
 say "4/4 · Installo e avvio" "4/4 · Installing and starting"
 if ! id palinsestra >/dev/null 2>&1; then

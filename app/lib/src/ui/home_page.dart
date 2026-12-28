@@ -1242,12 +1242,18 @@ class _HomePageState extends State<HomePage> {
         line,
         MenuCommand(
           'Backup, ripristino e WorldLiveTV…',
-          tools == null ? null : () => _openSettings(SettingsSection.backup),
+          tools == null || !tools.computer
+              ? null
+              : () => _openSettings(SettingsSection.backup),
         ),
         if (!systemMenuBar) ...[
           line,
           preferences,
-          withKey('Esci', LogicalKeyboardKey.keyQ, on: tools != null),
+          withKey(
+            'Esci',
+            LogicalKeyboardKey.keyQ,
+            on: tools?.computer ?? false,
+          ),
         ],
       ]),
       if (systemMenuBar) macEditMenu,

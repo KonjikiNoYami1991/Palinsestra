@@ -573,7 +573,7 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         shared: true,
         build: (context) => _SyncSetting(x),
       ),
-    if (scope.tools case final x?)
+    if (scope.tools case final x? when x.computer)
       SettingEntry(
         SettingsSection.backup,
         'Backup, ripristino e canali WorldLiveTV',
@@ -589,7 +589,7 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         shared: true,
         build: (context) => SelectableText('Preferenze salvate in ${f.path}'),
       ),
-    if (scope.tools case final x?)
+    if (scope.tools case final x? when x.computer)
       SettingEntry(
         SettingsSection.updates,
         'Aggiornamenti',

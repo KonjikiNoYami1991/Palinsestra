@@ -9,13 +9,22 @@ import 'package:storage_core/storage_core.dart';
 /// Cartelle dell'app su telefoni e TV, dove le decide il sistema. Sui
 /// computer si usano quelle solite ([DataDir.resolve]).
 final class AppFolders {
-  const AppFolders({required this.data, this.videos, this.pictures});
+  const AppFolders({
+    required this.data,
+    this.videos,
+    this.pictures,
+    this.vpnHelper,
+  });
 
   final DataDir data;
 
   /// Per le registrazioni e le istantanee (`null` = le cartelle dell'utente).
   final String? videos;
   final String? pictures;
+
+  /// Programma della VPN dentro l'APK (`null` = non c'è, o si cerca accanto
+  /// all'app). Si chiama come una libreria perché Android estrae solo quelle.
+  final String? vpnHelper;
 
   static bool get mobile => Platform.isAndroid || Platform.isIOS;
 
@@ -27,6 +36,11 @@ final class AppFolders {
       data: DataDir.resolve(root: found!['data'], cache: found['cache']),
       videos: found['videos'],
       pictures: found['pictures'],
+      vpnHelper: switch (found['programs']) {
+        final dir? when File('$dir/libpalinsestra_vpn.so').existsSync() =>
+          '$dir/libpalinsestra_vpn.so',
+        _ => null,
+      },
     );
   }
 }
