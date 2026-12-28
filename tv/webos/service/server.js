@@ -857,10 +857,10 @@ async function probe(entry, via) {
  * Xtream Codes (`/live/utente/password/1.ts`). Come `coverLink` di library_core. */
 function coverLink(url) {
   return url
-    .replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, '$1•••@')
-    .replace(/([?&;](?:user|username|usr|login|pass|password|pwd|token|auth|key|apikey|api_key|access_token|secret|sig|signature)=)[^&;#]*/gi, '$1•••')
-    .replace(/^([a-z]+:\/\/[^/]+(?:\/[^/?#]+)*?\/(?:live|movie|series|timeshift)\/)[^/?#]+\/[^/?#]+(?=\/)/i, '$1•••/•••')
-    .replace(/^([a-z]+:\/\/[^/]+\/)[^/?#]+\/[^/?#]+(?=\/\d+(?:\.[a-z0-9]+)?(?:[?#]|$))/i, '$1•••/•••');
+    .replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, '$1***@')
+    .replace(/([?&;](?:user|username|usr|login|pass|password|pwd|token|auth|key|apikey|api_key|access_token|secret|sig|signature)=)[^&;#]*/gi, '$1***')
+    .replace(/^([a-z]+:\/\/[^/]+(?:\/[^/?#]+)*?\/(?:live|movie|series|timeshift)\/)[^/?#]+\/[^/?#]+(?=\/)/i, '$1***/***')
+    .replace(/^([a-z]+:\/\/[^/]+\/)[^/?#]+\/[^/?#]+(?=\/\d+(?:\.[a-z0-9]+)?(?:[?#]|$))/i, '$1***/***');
 }
 
 module.exports = { coverLink, LocalServer, bestGuides, loadList, cleanList };

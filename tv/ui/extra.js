@@ -308,6 +308,7 @@ function chooseVpn(c, done, of) {
 function showLink(c, done) {
   attempted(async () => {
     const { versions, provider } = await read('tv/link?channel=' + encodeURIComponent(c.id));
+    if (!versions.length) { say('Il server non può inoltrare questo canale: il link lo vede solo chi ha il permesso.', true); return; }
     let i = Math.max(0, versions.findIndex((v) => c.variants && v.id === c.variants[versionOf(c)].id)), all = false;
     const draw = (selected) => {
       const v = versions[i], secret = [[v.url, v.hidden], [v.final, v.finalHidden]].some(([a, b]) => a && b && a !== b), open = all || !secret;

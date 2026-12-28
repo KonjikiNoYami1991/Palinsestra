@@ -34,10 +34,12 @@ import '../sleep_timer.dart';
 import '../tracks.dart';
 import 'about.dart';
 import 'app_menu.dart';
+import 'channel_link_dialog.dart';
 import 'duplicates_page.dart';
 import 'guides_dialog.dart';
 import 'on_top_help.dart';
 import 'rule_dialog.dart';
+import 'stream_info_panel.dart';
 import 'title_bar.dart';
 import 'touch_scope.dart';
 import 'guide_page.dart';
@@ -710,6 +712,28 @@ class _HomePageState extends State<HomePage> {
 
   /// Indietro col telecomando: chiude ciò che sta sopra, una cosa alla volta.
   /// Dal video si esce premendolo due volte.
+  bool get _statsOpen => player.showStats.value && player.channel != null;
+
+  /// Link del canale in visione. Con il controllo parentale chiede il PIN, come
+  /// le playlist: da lì un canale bloccato si aprirebbe altrove.
+  void _showLink() {
+    final channel = player.channel;
+    if (channel == null) return;
+    unawaited(
+      _guarded(
+        context,
+        parental,
+        _playlistsLocked,
+        () => showChannelLink(
+          context,
+          channel,
+          variant: player.variant,
+          resolved: player.resolvedUrl,
+        ),
+      ),
+    );
+  }
+
   Future<void> _tvBack() async {
     if (_typed.isNotEmpty) {
       _numberTimer?.cancel();
@@ -720,6 +744,10 @@ class _HomePageState extends State<HomePage> {
     if (_controls.hasFocus) {
       player.toggleInfo();
       _videoFocus.requestFocus();
+      return;
+    }
+    if (_statsOpen) {
+      player.showStats.value = false;
       return;
     }
     final now = DateTime.now();
@@ -805,6 +833,8 @@ class _HomePageState extends State<HomePage> {
           ?commands[AppAction.recordings],
           ?commands[AppAction.movies],
           ?commands[AppAction.tracks],
+          ?commands[AppAction.stats],
+          if (channel != null) MenuCommand('Mostra link', _showLink),
           MenuGroup('Riquadri (PiP)', [
             ?commands[AppAction.pip],
             ?commands[AppAction.pipSwap],
@@ -1125,12 +1155,22 @@ class _HomePageState extends State<HomePage> {
             a,
           ),
     },
-    child: PopScope(
-      // Indietro (telecomando, Android) esce prima dallo schermo intero.
-      canPop: !_fullscreen && !_mini && !_tv,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _leaveVideoOnly();
-      },
+    child: ValueListenableBuilder(
+      valueListenable: player.showStats,
+      builder: (context, _, page) => PopScope(
+        // Indietro (telecomando, Android) esce prima dallo schermo intero.
+        canPop: !_fullscreen && !_mini && !_tv && !_statsOpen,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          // Sul telefono Indietro chiude prima le info tecniche.
+          if (_statsOpen && !_tv) {
+            player.showStats.value = false;
+          } else {
+            _leaveVideoOnly();
+          }
+        },
+        child: page!,
+      ),
       child: Focus(
         focusNode: _page,
         autofocus: true,
@@ -1191,6 +1231,13 @@ class _HomePageState extends State<HomePage> {
                   // Col mouse c'è la tastiera, e la barra resta corta.
                   extra: TouchScope.of(context) ? _touchButtons() : const [],
                   leading: tv ? _tvButtons() : const [],
+                  vpn: widget.tools?.vpn,
+                  onLink: _showLink,
+                  statsBelow:
+                      !_fullscreen &&
+                      !_mini &&
+                      !tv &&
+                      MediaQuery.sizeOf(context).width < 700,
                 );
                 if (tv) {
                   pane = RemoteTarget(
@@ -1433,6 +1480,13 @@ class _HomePageState extends State<HomePage> {
     for (final (key, icon, label, action) in [
       ('osd-guide', Icons.grid_on, 'Guida TV', _openGuide),
       ('osd-channels', Icons.list, 'Canali', () => _showBrowser(true)),
+      (
+        'osd-stats',
+        Icons.analytics_outlined,
+        'Info tecniche',
+        () => player.showStats.value = !player.showStats.value,
+      ),
+      ('osd-link', Icons.link, 'Link', _showLink),
       ('osd-menu', Icons.more_horiz, 'Altro', _openQuickMenu),
     ])
       Padding(
@@ -1795,6 +1849,10 @@ class _HomePageState extends State<HomePage> {
           'Informazioni sul canale in visione',
           live == null ? null : () => _showChannelInfo(context, live, lib),
         ),
+        MenuCommand(
+          'Link del canale in visione…',
+          player.channel == null ? null : _showLink,
+        ),
       ]),
       MenuGroup('&Riproduzione', [
         act(
@@ -2115,7 +2173,31 @@ class _HomePageState extends State<HomePage> {
         children: [
           AspectRatio(aspectRatio: 16 / 9, child: pane),
           const Divider(height: 1),
-          Expanded(child: channels),
+          Expanded(
+            // Sul video, qui piccolo, le info tecniche non si leggerebbero.
+            child: ValueListenableBuilder(
+              valueListenable: player.showStats,
+              builder: (context, _, list) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  ExcludeFocus(
+                    excluding: _statsOpen,
+                    child: Offstage(offstage: _statsOpen, child: list),
+                  ),
+                  if (_statsOpen)
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: StreamInfoPanel(
+                        playback: player,
+                        vpn: widget.tools?.vpn,
+                        onLink: _showLink,
+                      ),
+                    ),
+                ],
+              ),
+              child: channels,
+            ),
+          ),
         ],
       );
     }
@@ -3283,6 +3365,16 @@ Future<void> _showChannelMenu(
       PopupMenuItem(
         value: () => _showChannelInfo(context, channel, library),
         child: const Text('Informazioni sul canale'),
+      ),
+      PopupMenuItem(
+        key: const Key('menu-link'),
+        value: () => _guarded(
+          context,
+          parental,
+          _playlistsLocked,
+          () => showChannelLink(context, channel),
+        ),
+        child: const Text('Mostra link…'),
       ),
     ],
   );

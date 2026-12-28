@@ -625,9 +625,9 @@ test('link da mostrare: utente, password e token coperti', () => {
   const { coverLink } = require('../service/server');
   for (const [url, shown] of [
     ['http://h.it/rai1.m3u8', 'http://h.it/rai1.m3u8'],
-    ['http://h.it:8080/live/ugo/segreto/12.ts', 'http://h.it:8080/live/•••/•••/12.ts'],
-    ['http://h.it/ugo/segreto/12', 'http://h.it/•••/•••/12'],
-    ['https://ugo:segreto@h.it/a?Token=abc&q=1', 'https://•••@h.it/a?Token=•••&q=1'],
+    ['http://h.it:8080/live/ugo/segreto/12.ts', 'http://h.it:8080/live/***/***/12.ts'],
+    ['http://h.it/ugo/segreto/12', 'http://h.it/***/***/12'],
+    ['https://ugo:segreto@h.it/a?Token=abc&q=1', 'https://***@h.it/a?Token=***&q=1'],
   ]) assert.strictEqual(coverLink(url), shown);
 });
 
