@@ -26,6 +26,16 @@ final class ServedChannel {
       if (v.drm == null && _canOpen(v.entry.streamUrl, resolver)) v,
   ];
 
+  /// Prima variante http(s) che dichiara il replay, con le sue informazioni
+  /// (`null` = il canale non si può rivedere).
+  (ChannelVariant, CatchupInfo)? get replay {
+    for (final v in relayable(null)) {
+      final info = catchupOf(v.entry, header: v.playlistDefaults);
+      if (info != null) return (v, info);
+    }
+    return null;
+  }
+
   static bool _canOpen(String url, PluginResolver? resolver) =>
       isHttp(url) || (resolver?.handles(url) ?? false);
 
@@ -99,6 +109,14 @@ String buildPlaylist(
     attribute('tvg-shift', e.attribute('tvg-shift'));
     attribute('radio', e.attribute('radio'));
     attribute('group-title', c.group.join(' | '));
+    if (c.replay case (_, final info)) {
+      attribute('catchup', 'default');
+      attribute('catchup-days', '${info.days ?? CatchupInfo.defaultDays}');
+      attribute(
+        'catchup-source',
+        '$base/replay/${c.id}?token=$token&start={utc}&end={utcend}',
+      );
+    }
     sb.write(',${_line(c.node.name)}\n');
     if (c.relayable(resolver).isNotEmpty) {
       sb.write('$base/stream/${c.id}?token=$token\n');

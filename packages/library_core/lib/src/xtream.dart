@@ -79,6 +79,31 @@ final class XtreamLogin {
         : login;
   }
 
+  /// Film e serie di un server Palinsestra, che li dà con la stessa API:
+  /// [playlistUrl] è l'indirizzo della sua playlist, con il token. `null` per
+  /// tutti gli altri indirizzi.
+  static XtreamLogin? fromServer(String playlistUrl) {
+    final u = Uri.tryParse(playlistUrl.trim());
+    if (u == null ||
+        !(u.isScheme('http') || u.isScheme('https')) ||
+        !u.path.endsWith('/playlist.m3u')) {
+      return null;
+    }
+    final token = u.queryParameters['token'] ?? '';
+    return token.isEmpty
+        ? null
+        : XtreamLogin(
+            Uri(
+              scheme: u.scheme,
+              host: u.host,
+              port: u.hasPort ? u.port : null,
+              path: u.path.replaceFirst(RegExp(r'[^/]+$'), ''),
+            ),
+            'palinsestra',
+            token,
+          );
+  }
+
   /// `true` se [url] (completo di credenziali) è un accesso Xtream da
   /// leggere con l'API.
   static bool isApi(Uri url) =>

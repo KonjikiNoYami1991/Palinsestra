@@ -148,9 +148,10 @@ final class XtreamMedia {
 
   Future<XtreamLogin> _login(PlaylistSource source) async {
     final c = await _vault.read(source.id) ?? const SourceCredentials();
-    final login = c.missingFor(source.location).isEmpty
-        ? XtreamLogin.fromLink(c.expand(source.location))
-        : null;
+    final link = c.missingFor(source.location).isEmpty
+        ? c.expand(source.location)
+        : '';
+    final login = XtreamLogin.fromLink(link) ?? XtreamLogin.fromServer(link);
     if (login == null) {
       throw const XtreamException(
         'Mancano le credenziali: aggiungile dal gestore delle playlist',
