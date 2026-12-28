@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import java.util.Properties
+
 // Due APK dallo stesso codice, da installare uno per dispositivo (stesso
 // identificativo: passando dall'uno all'altro liste e preferenze restano).
 // Il confine è Android 10: da lì Flutter usa il suo motore grafico nuovo e la
 // WebView di sistema (canali protetti) riceve ancora aggiornamenti.
 val standardMinSdk = 29 // Android 10
 val legacyMinSdk = 26 // Android 8.0
+
+// Chiave di firma stabile, sempre fuori dal repository: PALINSESTRA_ANDROID_KEY è il
+// percorso di un key.properties (storeFile relativo a quel file, storePassword,
+// keyAlias, keyPassword). Se manca si usa la chiave di prova di questo computer.
+val signingFile = System.getenv("PALINSESTRA_ANDROID_KEY")?.takeIf { it.isNotEmpty() }?.let { File(it) }
+val signingProperties =
+    signingFile?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
 
 plugins {
     id("com.android.application")
@@ -53,13 +62,30 @@ android {
         }
     }
 
-    buildTypes {
-        release {
-            // Per uso personale basta la chiave di prova del computer che compila.
-            // Attenzione: un aggiornamento va compilato con la stessa chiave.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        if (signingFile != null && signingProperties != null) {
+            create("stable") {
+                storeFile = signingFile.absoluteFile.resolveSibling(signingProperties.getProperty("storeFile"))
+                storePassword = signingProperties.getProperty("storePassword")
+                keyAlias = signingProperties.getProperty("keyAlias")
+                keyPassword = signingProperties.getProperty("keyPassword")
+            }
         }
     }
+
+    buildTypes {
+        release {
+            // Attenzione: un aggiornamento va firmato con la stessa chiave di prima.
+            signingConfig = signingConfigs.findByName("stable") ?: signingConfigs.getByName("debug")
+        }
+    }
+}
+
+// media_kit porta con sé anche le librerie x86_64: se non si compila per quel
+// processore resterebbero da sole e l'app lì non partirebbe (oltre a pesare).
+val targetPlatforms = providers.gradleProperty("target-platform").orNull
+if (targetPlatforms != null && "android-x64" !in targetPlatforms.split(',')) {
+    android.packaging.jniLibs.excludes += "lib/x86_64/**"
 }
 
 kotlin {

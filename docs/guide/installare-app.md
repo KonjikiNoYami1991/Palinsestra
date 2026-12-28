@@ -243,9 +243,10 @@ Sposta il file accanto al programma dell'app: nella cartella `Release` su Window
 ## 📱 Android, Android TV e iPhone (sperimentale)
 
 > [!WARNING]
-> I progetti sono pronti, ma **nessuno li ha ancora compilati**: aspettati qualche intoppo.
+> La versione **Android** si compila, ma nessuno l'ha ancora provata su un dispositivo vero; quella per **iPhone** non è
+> mai stata compilata. Aspettati qualche intoppo.
 >
-> **Perché non c'è un comando?** Per **Android** si potrà fare, dopo una prima compilazione riuscita: dal computer si crea il
+> **Perché non c'è un comando?** Per **Android** si potrà fare, dopo le prime prove: dal computer si crea il
 > file e lo si copia sul dispositivo. Un comando da lanciare sul telefono no: lì l'app non si può compilare. Per **iPhone e
 > iPad** nemmeno dopo: Apple vuole che l'app sia firmata da Xcode col tuo Apple ID, e con un account gratuito
 > [la firma scade](https://developer.apple.com/forums/thread/761325) e l'app va reinstallata.
@@ -269,7 +270,9 @@ la prima: liste e preferenze restano.
    ```
 
    Su Windows lancialo da Git Bash. Con `tools/android.sh legacy` crei solo la versione per i dispositivi vecchi;
-3. copia sul dispositivo il file adatto da `app/build/apk/`. È firmato con una chiave di prova: va bene per te, non per un negozio di app.
+3. copia sul dispositivo il file adatto da `app/build/apk/`. È firmato con la chiave di prova del tuo computer: gli
+   aggiornamenti vanno creati sullo stesso computer, altrimenti Android chiede di disinstallare prima l'app. Se hai una
+   chiave tua, indica il suo `key.properties` con `PALINSESTRA_ANDROID_KEY=/percorso/key.properties tools/android.sh`.
 
 **iPhone e iPad** (serve un Mac con Xcode): `tools/deps.sh install ios`, poi apri `app/ios/Runner.xcworkspace`, scegli il
 tuo Apple ID in **Signing & Capabilities** e avvia sul telefono collegato.

@@ -8,7 +8,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Windows: `-Update`, aggiornamento dall'app, registrazioni
 - [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
 - [x] Mac vero (macOS 27.3): `install/app.sh` compila, l'app parte, canali veri di una lista gratuita e flusso diretto 4K
-- [ ] Mac: `--update`, aggiornamento dall'app, registrazioni, VPN, canali DRM · Android/Android TV, iPhone: mai compilati
+- [ ] Mac: `--update`, aggiornamento dall'app, registrazioni, VPN, canali DRM · Android/Android TV: compilati, mai avviati · iPhone: mai compilato
 - [ ] Un canale protetto vero (Widevine o PlayReady) su Windows
 - [ ] VPN: un file `.ovpn` vero, su Windows (importa, **Prova**, un gruppo dalla VPN, un canale fuori, lo scollegamento da sola)
 - [ ] Windows: riquadri, "sempre in primo piano", uscita audio automatica con casse 5.1/7.1, Dolby e DTS a un sintoamplificatore
@@ -69,7 +69,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       Windows/macOS/iOS/Android) con sha256 in `deps.tsv` e `tools/deps.sh` (verify/fetch/install): niente download da GitHub
 - [~] Android: collegare `tools/deps.sh install android` a Gradle quando nasce `app/android/`; pubblicare come
       app bundle o `--split-per-abi` (libmpv per 4 architetture, ~23 MB compressi)
-      Fatto il collegamento (`app/android/settings.gradle.kts`); mai compilato: in cloud la rete blocca dl.google.com
+      Fatto il collegamento (`app/android/settings.gradle.kts`) e provato compilando i due APK
 - [ ] macOS/iOS: provare su un Mac vero `tools/deps.sh install macos|ios` + build senza rete
 
 ## Guide e installazione (richiesta utente: "belle guide da mettere su github" e script facoltativi)
@@ -84,8 +84,8 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [ ] Aggiornatore del server: dalla pagina web non può (gira senza privilegi); possibile un timer notturno, che però deve
       evitare le registrazioni in corso
 - [x] Versioni aggiornate (richiesta utente): `tools/versions.py` controlla e aggiorna Flutter, Dart e Go con gli sha256
-- [~] Android: `tools/android.sh` compila i due APK, `standard` (Android 10+) e `legacy` (8.0+). Mai eseguito fino in
-      fondo: serve un ambiente che raggiunga `dl.google.com`
+- [~] Android: `tools/android.sh` compila i due APK, `standard` (Android 10+) e `legacy` (8.0+). Compilati e firmati
+      il 28/12/2026 in cloud (serve un ambiente che raggiunga `dl.google.com`); mai avviati su un dispositivo
 - [ ] Android `legacy`: provare su un dispositivo vero se `hwdec=mediacodec` (senza copia) va, e se 128 MB di pausa bastano
 - [ ] Provare: `install/app.sh` su Fedora e Arch, costruzione completa
       dell'immagine Docker, LXC vero, ARM
@@ -652,7 +652,7 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [x] Windows: WebView2 nell'app, con ripiego sul browser · Linux e macOS: browser predefinito · Android: WebView
 - [ ] Provare con un servizio vero: Widevine e PlayReady (qui provato solo ClearKey con un flusso fatto in casa)
 - [ ] Windows vero: riquadro WebView2 (posizione, clic che arrivano all'app, menù) e se contiene Widevine
-- [ ] Android: compilare e provare `DrmView.kt`; se la WebView limita troppo la qualità, valutare Media3
+- [ ] Android: provare `DrmView.kt` (compila); se la WebView limita troppo la qualità, valutare Media3
 - [ ] FairPlay (iPhone, iPad, Safari): serve il certificato del servizio, che le playlist non portano
 
 ## Loghi
@@ -698,7 +698,7 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
       Manca il salto a una data a scelta
 - [ ] Guida: provarla a mano con una guida vera e molti canali (fluidità dello scorrimento)
 - [~] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
-      Progetti scritti (`app/android`, `app/ios`), mai compilati
+      `app/android` compilato (mai avviato su un dispositivo); `app/ios` scritto, mai compilato
 
 ## Desktop: Windows, macOS, Linux
 - [ ] **Windows** 10/11 x64 (poi ARM64): installer (MSIX o Inno Setup) + versione portable; decodifica D3D11VA/NVDEC
