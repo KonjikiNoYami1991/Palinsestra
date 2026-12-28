@@ -231,6 +231,33 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         onChanged: (on) => s.wheelZaps = on,
       ),
     ),
+    SettingEntry(
+      SettingsSection.controls,
+      'Interfaccia per la TV',
+      keywords: 'telecomando divano box firestick fire tv android tv frecce',
+      heading: true,
+      build: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SegmentedButton<TvUi>(
+            key: const Key('settings-tv-ui'),
+            segments: [
+              for (final m in TvUi.values)
+                ButtonSegment(value: m, label: Text(m.label)),
+            ],
+            selected: {s.tvUi},
+            onSelectionChanged: (v) => s.tvUi = v.single,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Video a tutto schermo e tutto con frecce, OK e Indietro. '
+            'Automatica: si attiva da sola su TV, box e chiavette. Scegli '
+            'Sempre se il tuo box non viene riconosciuto, o per un computer '
+            'collegato alla TV.',
+          ),
+        ],
+      ),
+    ),
     if (!AppFolders.mobile)
       SettingEntry(
         SettingsSection.controls,

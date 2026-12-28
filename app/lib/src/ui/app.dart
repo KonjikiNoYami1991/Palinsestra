@@ -20,6 +20,7 @@ import 'focus_ring.dart';
 import 'home_page.dart';
 import 'theme.dart';
 import 'touch_scope.dart';
+import 'tv_scope.dart';
 
 /// Radice dell'app: tema (scuro come predefinito) e pagina principale.
 class PalinsestraApp extends StatelessWidget {
@@ -100,7 +101,10 @@ class PalinsestraApp extends StatelessWidget {
     darkTheme: palinsestraTheme(Brightness.dark),
     builder: (context, child) => TouchScope(
       mode: settings.touchUi,
-      child: FocusRing(child: child!),
+      child: TvScope(
+        mode: settings.tvUi,
+        child: FocusRing(child: child!),
+      ),
     ),
     home: HomePage(
       library: library,

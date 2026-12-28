@@ -61,7 +61,7 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 
 - **Non c'è ancora un programma pronto da scaricare.** L'app e il server si compilano sul tuo computer: ci pensa
   uno [script](#-gli-script-dinstallazione), oppure segui i passi a mano.
-- **Android, Android TV, Fire TV e iPhone**: il progetto dell'app c'è, ma non è mai stato compilato né provato
+- **Android, Android TV, Fire TV e iPhone**: il progetto dell'app c'è, compila per Android ma non è mai stato provato
   ([come tentare](installare-app.md#-android-android-tv-e-iphone-sperimentale)). Con il server puoi intanto usare Kodi, VLC
   e altri lettori.
 - Che cosa è stato provato davvero:
@@ -76,7 +76,8 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | Riquadri, fermo del canale, uscita audio mono/stereo/5.1/7.1 | ✅ usati su Linux con flussi di prova; ⚠️ da provare su Windows e Mac, con fornitori veri e con un sintoamplificatore |
 | VPN dell'app (OpenVPN e WireGuard) | ✅ usata su Linux con server di prova; ⚠️ mai con un servizio VPN vero, né su Windows o Mac |
 | Gesti col dito, preferiti in comune, proxy | ⚠️ solo test automatici |
-| App su Android, Android TV, Fire TV e iPhone | ⚠️ mai compilata |
+| App su Android, Android TV, Fire TV | ⚠️ compilata, mai provata |
+| App su iPhone | ⚠️ mai compilata |
 | Server, avviato direttamente o in Docker | ✅ provato su PC a 64 bit |
 | Costruzione completa dell'immagine Docker | ⚠️ da provare |
 | Server in un container LXC di Proxmox | ⚠️ da provare; provato in un container Ubuntu con systemd |

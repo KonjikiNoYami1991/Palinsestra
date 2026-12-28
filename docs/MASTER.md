@@ -66,6 +66,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ Menù e barra del titolo (`ui/app_menu.dart`, `ui/title_bar.dart`): voci descritte una volta, mostrate nella barra di
   macOS o in cima alla finestra. **Ogni funzione nuova va aggiunta anche lì** (`_menus` in `home_page.dart`). La barra del
   titolo resta quella del sistema, colorata. Nativo provato solo su Linux.
+- ⚠️ Interfaccia per la TV (`ui/tv_scope.dart`, `tv_browser.dart`, `tv_guide.dart`, `tv_menu.dart`): attiva da sola su TV e box
+  (`isTvDevice`), o da Impostazioni. Nei widget nuovi: ciò che non è un pulsante usa `RemoteTarget`; `onLongPress` di un
+  `InkWell` o `ListTile` vale già per OK tenuto premuto e ☰. Provata solo con tasti simulati, mai su una TV
 - ✅ Modalità touch per i desktop (`ui/touch_scope.dart`): Automatica segue l'ultimo input. Nei widget nuovi, ciò che dipende
   dal mouse o dalla tastiera chiede `TouchScope.of(context)`; le misure arrivano già dal tema. Solo tocchi simulati.
 - ✅ `packages/backend_core`: archivi e pianificatori in un isolate, senza Flutter, usati da app e server.

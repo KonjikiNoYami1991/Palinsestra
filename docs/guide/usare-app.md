@@ -435,7 +435,37 @@ Dai menù, con **Ctrl** (su Mac **⌘**):
 | **Ctrl+R** | aggiorna le playlist | **Ctrl+,** | impostazioni |
 | **Ctrl+Q** | esci | **F10** | apri i menù (Windows e Linux) |
 
-Con un telecomando: 🔴 preferiti · 🟢 guida · 🟡 canale di prima · 🔵 aiuto.
+Con un telecomando: 🔴 preferiti · 🟢 guida · 🟡 canale di prima · 🔵 aiuto. Sulla TV c'è di più: vedi qui sotto.
+
+## 📺 Dal divano, col telecomando
+
+Su Android TV, Google TV, Fire TV e box l'app passa da sola all'**interfaccia per la TV**: video a tutto schermo e tutto
+con **frecce, OK e Indietro**. Se il tuo box non viene riconosciuto, o usi un computer collegato alla TV, scegli
+**Impostazioni › Comandi › Interfaccia per la TV › Sempre**.
+
+| Tasto | Mentre guardi | Nell'elenco | Nella guida |
+|---|---|---|---|
+| **↑ ↓** | canale dopo / prima | scorre | canale sopra / sotto, alla stessa ora |
+| **OK** | apre l'elenco (in pausa: riprende) | guarda | guarda, o apre la scheda se non è in onda |
+| **OK tenuto premuto** o **☰** | menù rapido | opzioni del canale o del gruppo | scheda, giorni, gruppi, ricerca |
+| **←** | apre l'elenco | passa ai gruppi | programma prima |
+| **→** | entra nei comandi: pausa, audio, registra… | opzioni del canale | programma dopo |
+| **Indietro** | due volte per uscire | torna al video | chiude |
+| **CH+ CH−** | canale dopo / prima | pagina su / giù | pagina su / giù |
+| **⏪ ⏩** | 10 secondi indietro / avanti | | 3 ore indietro / avanti |
+| **0…9** | va al canale; lo **0** da solo torna a quello di prima | va al canale | va al canale |
+
+- **Pochi tasti, come sulla Fire TV?** Bastano frecce, OK e Indietro. Dal **menù rapido** si arriva a tutto: guida,
+  registrazioni, film, audio e, in **Tutte le funzioni**, il resto. Se manca ☰, tieni premuto **OK**, oppure usa la voce
+  **Menù** in cima ai gruppi.
+- **Zapping veloce**: tenendo premuto ↑ o ↓ scorrono i nomi e si apre solo l'ultimo canale.
+- **Film ed episodi**: ← → saltano 30 secondi, OK mette in pausa, ↑ ↓ mostrano i comandi.
+- **Tasto che non fa niente, o fa altro?** In **Impostazioni › Tastiera e telecomando** premi **+** accanto all'azione e
+  poi il tasto. Funziona anche con molti tasti che Android non sa chiamare per nome: compaiono come «Tasto 300». Non si
+  possono cambiare Home, microfono e i tasti delle app (Netflix, Prime…): quelli il sistema
+  [non li passa alle app](https://developer.amazon.com/docs/fire-tv/remote-input).
+- **Volume**: resta quello della TV o della soundbar.
+- **Telecomando che fa da mouse**: si può anche cliccare, e la rotella scorre.
 
 ## 📁 Dove stanno i miei dati
 

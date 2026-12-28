@@ -33,6 +33,17 @@ enum TouchUi {
   final String label;
 }
 
+/// Interfaccia da divano: video a tutto schermo e tutto col telecomando.
+enum TvUi {
+  auto('Automatica'),
+  always('Sempre'),
+  never('Mai');
+
+  const TvUi(this.label);
+
+  final String label;
+}
+
 /// Una persona che usa questa copia dell'app.
 typedef AppUser = ({String id, String name});
 
@@ -62,6 +73,7 @@ class AppSettings extends ChangeNotifier {
     this._showChannels = true,
     this._touchGestures = true,
     this._touchUi = TouchUi.auto,
+    this._tvUi = TvUi.auto,
     this._bufferSeconds = 1,
     this._proxy,
     this._networkTimeout = 30,
@@ -139,6 +151,7 @@ class AppSettings extends ChangeNotifier {
       showChannels: data['showChannels'] != false,
       touchGestures: data['touchGestures'] != false,
       touchUi: pick(TouchUi.values, 'touchUi', TouchUi.auto),
+      tvUi: pick(TvUi.values, 'tvUi', TvUi.auto),
       bufferSeconds: switch (data['bufferSeconds']) {
         final int v when bufferChoices.contains(v) => v,
         _ => 1,
@@ -362,6 +375,7 @@ class AppSettings extends ChangeNotifier {
     _showChannels = p._showChannels;
     _touchGestures = p._touchGestures;
     _touchUi = p._touchUi;
+    _tvUi = p._tvUi;
     _multiviewLayout = p._multiviewLayout;
     _multiviewChannels
       ..clear()
@@ -404,6 +418,7 @@ class AppSettings extends ChangeNotifier {
   bool _showChannels;
   bool _touchGestures;
   TouchUi _touchUi;
+  TvUi _tvUi;
   int _bufferSeconds;
   String? _proxy;
   int _networkTimeout;
@@ -584,6 +599,10 @@ class AppSettings extends ChangeNotifier {
   /// Comandi grandi, adatti alle dita (computer con lo schermo tattile).
   TouchUi get touchUi => _touchUi;
   set touchUi(TouchUi v) => _set(() => _touchUi = v, _touchUi != v);
+
+  /// Interfaccia per la TV (telecomando).
+  TvUi get tvUi => _tvUi;
+  set tvUi(TvUi v) => _set(() => _tvUi = v, _tvUi != v);
 
   /// Durate proposte per la barra informazioni (0 = sempre visibile).
   static const infoBarChoices = [3, 5, 10, 0];
@@ -780,6 +799,7 @@ class AppSettings extends ChangeNotifier {
     'showChannels': _showChannels,
     'touchGestures': _touchGestures,
     'touchUi': _touchUi.name,
+    'tvUi': _tvUi.name,
     'bufferSeconds': _bufferSeconds,
     'proxy': ?_proxy,
     'networkTimeout': _networkTimeout,
@@ -851,6 +871,7 @@ class AppSettings extends ChangeNotifier {
       'infoBarAnywhere',
       'touchGestures',
       'touchUi',
+      'tvUi',
       'wheelZaps',
       'keyBindings',
     };
