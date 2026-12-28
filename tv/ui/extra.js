@@ -676,8 +676,8 @@ extra = {
   /// Pulsanti e etichette per la barra sul video.
   actions: (c) => (!features ? extra.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : [] : [
     ...(features.recordings ? [['● Registra', () => recordNow(c)]] : []),
-    [isFavorite(c) ? '★ Togli dai preferiti' : '☆ Preferito', () => toggleFavorite(c).then(showBar)],
-    ['Programmi del canale', () => openGuide(c)],
+    [isFavorite(c) ? '★ Preferito' : '☆ Preferito', () => toggleFavorite(c).then(showBar)],
+    ['Programmi', () => openGuide(c)],
     ...(features.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : []),
   ]),
   tags: (c) => [

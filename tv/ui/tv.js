@@ -28,6 +28,8 @@ let playing = null;      // canale scelto, anche se deve ancora partire
 let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.js)
 let extra = null;        // le funzioni in più di un server: tv/ui/extra.js
 let guide = null;        // la guida a griglia: tv/ui/guide.js
+let info = null;         // informazioni tecniche: tv/ui/info.js
+let source = null;       // da dove arriva il video aperto: { url, relay, kind, via }
 let previous = null;     // canale guardato prima di questo (tasto 0)
 const programmes = new Map();
 
@@ -46,6 +48,7 @@ const ICONS = {
   '⇄': ['M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4'],
   '●': ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', true],
   '▶': ['M6 4l14 8-14 8z', true],
+  'ⓘ': ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v6M12 7v.5'],
   '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
   '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
   '✓': ['M4 12.5l5.5 5.5L20 6.5'],
@@ -349,6 +352,7 @@ let engine = null, zapTimer, startTimer, againTimer, failures = 0, paused = fals
 
 function close() {
   attempt++;
+  source = null;
   endProbes();
   clearTimeout(startTimer);
   clearTimeout(againTimer);
@@ -538,6 +542,7 @@ function open(channel, index) {
   locate(stream, alive)
     .then((where) => {
       if (!alive()) return null;
+      source = Object.assign({ kind: stream.kind, via: stream.via }, where);
       list = ways(stream, where);
       return list[Math.min(index, list.length - 1)](video, alive);
     })
@@ -593,14 +598,16 @@ function hideBar() {
 /// Ciò che si può fare col canale: la freccia → porta qui, così non serve
 /// sapere a memoria i tasti (né averli).
 function actions() {
-  const c = playing;
-  if (!c || c.item) return [];
+  const c = playing, technical = ['ⓘ Info tecniche', () => { info.toggle(); showBar(); }];
+  if (!c) return [];
+  if (c.item) return [technical];
   const all = c.variants;
   return [
     ['▦ Guida TV', () => guide.open()],
     ['☰ Canali', openList],
     ...(all ? [['Versione ' + (versionOf(c) + 1) + ' di ' + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
     ...(extra ? extra.actions(c) : []),
+    technical,
   ];
 }
 
@@ -644,7 +651,7 @@ function drawBar() {
     if (total) left = 'mancano ' + extra.clock(Math.max(0, total - at));
     next = '';
     done = total ? Math.min(100, at / total * 100) + '%' : null;
-    hints = '← → 30 secondi · CH+ CH− 10 minuti · OK pausa · Indietro all\'elenco';
+    hints = '← → 30 secondi · CH+ CH− 10 minuti · OK pausa · ↑ info tecniche · Indietro all\'elenco';
   } else {
     const p = programmes.get(c.id) || {}, all = c.variants;
     if (all && all[versionOf(c)].name !== c.name) tags.push([all[versionOf(c)].name, '']);
@@ -689,6 +696,7 @@ function show(name) {
   if (name === 'panel' || name === 'guide') hideBar();
   if (name === 'guide') guide.draw();
   if (name === 'browse') { hideBar(); render(); }
+  if (info) info.draw();
 }
 
 let digits = '', digitsTimer;
@@ -779,7 +787,12 @@ function browseKey(key) {
 
 function watchKey(key) {
   const video = $('stage').querySelector('video');
+  if (action >= 0 && !$('bar').hidden && barKey(key)) return true;
+  // Indietro chiude prima le informazioni tecniche, e il video resta.
+  if (key === 'back' && info.isOpen()) { info.toggle(false); return true; }
+  if (key === 'info' && !$('bar').hidden) { info.toggle(); return true; }
   if (playing && playing.item) {
+    if (key === 'up') { showBar(); action = 0; showBar(); return true; }
     const step = { left: -30, right: 30, rewind: -30, forward: 30, pageUp: 600, pageDown: -600 }[key];
     if (step) { if (video) extra.seek(playing, video, step); showBar(); return true; }
     if (key === 'back' || key === 'stop') { const item = playing; stop(); say(''); extra.closed(item); return true; }
@@ -790,7 +803,6 @@ function watchKey(key) {
     showBar();
     return true;
   }
-  if (action >= 0 && !$('bar').hidden && barKey(key)) return true;
   switch (key) {
     case 'up': case 'pageUp': zap(1); break;
     case 'down': case 'pageDown': zap(-1); break;

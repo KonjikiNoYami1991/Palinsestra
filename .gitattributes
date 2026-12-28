@@ -6,3 +6,4 @@
 *.png  binary
 # Dipendenze incluse: identiche ai file originali, escluse dalle statistiche del linguaggio
 third_party/** -text linguist-vendored
+*.ts.gz binary
