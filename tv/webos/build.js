@@ -34,8 +34,12 @@ const helper = path.join(service, 'palinsestra-vpn');
 const go = process.platform === 'win32' ? { status: 1 } : spawnSync('go', ['build', '-trimpath', '-ldflags', '-s -w', '-o', helper, '.'], {
   cwd: path.join(root, 'vpn'), stdio: 'inherit', env: Object.assign({}, process.env, { GOOS: 'linux', GOARCH: 'arm', GOARM: '7', CGO_ENABLED: '0' }),
 });
-if (go.status === 0) fs.chmodSync(helper, 0o755);
-else console.log('ATTENZIONE: senza il componente della VPN (serve Go, su Linux o macOS). Tutto il resto c\'è.');
+if (go.status === 0) {
+  fs.chmodSync(helper, 0o755);
+  // Le licenze di ciò che contiene: le stesse elencate nell'app.
+  const licenses = path.join(root, 'app', 'assets', 'licenses');
+  for (const f of ['wireguard-go.LICENSE', 'Apache-2.0', 'sing.LICENSE', 'go-krypto.LICENSE', 'go-lzo.LICENSE', 'go-camellia.LICENSE', 'lz4-go.LICENSE', 'go.LICENSE']) copy(path.join(licenses, f + '.txt'), path.join(service, 'licenses', f + '.txt'));
+} else console.log('ATTENZIONE: senza il componente della VPN (serve Go, su Linux o macOS). Tutto il resto c\'è.');
 
 const r = spawnSync('ares-package', ['--no-minify', app, service, '-o', out], { stdio: 'inherit', shell: process.platform === 'win32' });
 if (r.error) console.log('App pronta in ' + out + '. Per creare l\'ipk servono gli strumenti di LG: npm install -g @webos-tools/cli');

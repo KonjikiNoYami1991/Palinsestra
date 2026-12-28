@@ -596,7 +596,7 @@ function vpnRow(p) {
     await vpnChange({ do: 'test', vpn: p.id }, 'La VPN «' + p.name + '» funziona.');
     b.disabled = false;
   }));
-  if (p.login) row.append(button('Cambia password', 'login ' + p.id, () => {
+  if (p.login) row.append(button('Password', 'login ' + p.id, () => {
     const form = element('form'), user = element('input'), password = element('input');
     const field = (name, input) => { const l = element('label', '', name); l.append(input); return l; };
     password.type = 'password';
