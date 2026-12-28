@@ -75,13 +75,34 @@ function write(e, text) {
 const initials = (name) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 /// Logo di un canale: nell'app lo scarica il servizio interno.
 const pictureOf = (c) => (!c.logo ? '' : host ? host.logo(c.logo) : c.logo);
+/// Vero se [image] sullo sfondo scuro si perde: fondo trasparente e buona
+/// parte del disegno quasi nera. Le basta una copia piccola.
+const sample = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+sample.canvas.width = sample.canvas.height = 32;
+function isDark(image) {
+  try {
+    sample.clearRect(0, 0, 32, 32);
+    sample.drawImage(image, 0, 0, 32, 32);
+    const { data } = sample.getImageData(0, 0, 32, 32);
+    let clear = 0, dark = 0, light = 0, white = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3];
+      if (a < 40) clear++;
+      else if (a > 127) { const y = data[i] * .3 + data[i + 1] * .59 + data[i + 2] * .11; if (y < 75) dark++; else light++; if (y > 200) white++; }
+    }
+    // Le scritte bianche sul chiaro sparirebbero loro.
+    return clear > 60 && dark > (dark + light) * .3 && white < dark * .5;
+  } catch (e) { return false; } // immagine di un altro sito: non si può leggere
+}
+
 /// Le iniziali, e il logo al loro posto quando arriva.
 function logoOf(c) {
   const e = element('span', 'logo', initials(c.name)), src = pictureOf(c);
   if (src) {
     const image = new Image();
     image.alt = '';
-    image.onload = () => e.replaceChildren(image);
+    if (host) image.crossOrigin = 'anonymous';
+    image.onload = () => { e.classList.toggle('light', isDark(image)); e.replaceChildren(image); };
     image.src = src;
   }
   return e;
@@ -160,6 +181,7 @@ async function start() {
     numbered = data.numbered;
     if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
     setChannels(data.channels);
+    awaitGuide();
     if (view === 'pair') show('browse');
     // Solo dall'app: le liste che non si sono caricate.
     const problem = (data.errors || []).join(' ');
@@ -302,6 +324,19 @@ function askProgrammes(list) {
       drawBar();
     } catch (e) { /* senza guida si guarda lo stesso */ }
   }, 250);
+}
+
+/// Appena aperte le liste la guida può essere ancora in arrivo: finché lo è
+/// si richiede ciò che manca a schermo.
+let waitTimer;
+async function awaitGuide() {
+  clearTimeout(waitTimer);
+  let loading;
+  try { loading = (await get('guide-state')).loading; } catch (e) { return; }
+  for (const [id, p] of programmes) if (!p.now && !p.next) programmes.delete(id);
+  if (view === 'browse') render();
+  else if (playing && !playing.item) askProgrammes([playing]);
+  if (loading) waitTimer = setTimeout(awaitGuide, 3000);
 }
 
 // ------------------------------------------------------------------ visione
@@ -594,6 +629,7 @@ function drawBar() {
   if (image.dataset.src !== logo) {
     image.dataset.src = logo;
     image.hidden = true;
+    $('bar-logo').classList.remove('light');
     if (logo) image.src = logo; else image.removeAttribute('src');
   }
   $('bar-letters').hidden = !image.hidden;
@@ -637,8 +673,9 @@ function drawBar() {
   }));
   write($('bar-hints'), hints);
 }
-$('bar-image').onload = () => { $('bar-image').hidden = false; $('bar-letters').hidden = true; };
-$('bar-image').onerror = () => { $('bar-image').hidden = true; $('bar-letters').hidden = false; };
+if (host) $('bar-image').crossOrigin = 'anonymous';
+$('bar-image').onload = () => { $('bar-logo').classList.toggle('light', isDark($('bar-image'))); $('bar-image').hidden = false; $('bar-letters').hidden = true; };
+$('bar-image').onerror = () => { $('bar-logo').classList.remove('light'); $('bar-image').hidden = true; $('bar-letters').hidden = false; };
 $('bar-buttons').addEventListener('click', (e) => { const i = e.target.dataset.action; if (i !== undefined) { action = Number(i); barKey('ok'); } });
 
 // -------------------------------------------------------------- telecomando

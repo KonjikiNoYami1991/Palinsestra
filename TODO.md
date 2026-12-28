@@ -744,9 +744,10 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
       etichetta «bloccato per Paese», prima le varianti libere
 - [x] Guida TV a griglia (`tv/ui/guide.js`), anche senza tasti colorati; 0 = canale di prima. Mai provata sulla TV vera
 - [~] Loghi sulla TV LG (28/12: imgur rifiuta il browser della TV, 429): li scarica il servizio interno (`service/logos.js`), con
-      copia su disco e iniziali di riserva. Da provare sulla TV. Con il server la pagina li chiede ancora ai siti: manca lì
+      copia su disco e iniziali di riserva: visti sulla TV vera. Fondo chiaro sotto a quelli scuri (0.6.2, da provare lì). Con il server la pagina li chiede ancora ai siti: manca lì
 - [x] Simboli dell'interfaccia disegnati (`ICONS` in `tv/ui/tv.js`): i caratteri della TV non li hanno tutti (☰)
-- [~] Pagina di gestione in una richiesta sola: sul Wi-Fi della TV ogni tanto un collegamento resta muto, causa non accertata
+- [~] Pagina di gestione in una richiesta sola: sul Wi-Fi della TV ogni tanto un collegamento resta muto, anche
+      quelli che non sono di Palinsestra
 - [x] Canali doppi una volta sola, con le varianti, anche sulla TV LG e nella pagina di gestione (richiesta utente): stessi
       criteri nell'app (`normalize.dart`, `builder.dart`) e sulla TV (`service/variants.js`), casi comuni in
       `library_core/test/names.json`. Corretto anche nell'app: i nomi non latini diventavano un canale solo, e così i canali
