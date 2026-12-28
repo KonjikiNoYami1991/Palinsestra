@@ -288,7 +288,7 @@ async function start() {
     if (host) { await host.start(); token = host.token; }
     const data = await get('channels');
     numbered = data.numbered;
-    if (extra) extra.ready(data.features);
+    if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
     setChannels(data.channels);
     if (view === 'pair') show('browse');
     // Solo dall'app: le liste che non si sono caricate.
@@ -404,7 +404,7 @@ function render() {
   });
   $('hints').textContent = column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
+    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -907,6 +907,7 @@ let features = null;
 
 /// Richiesta al server. Con [control] vale il permesso di registrare.
 async function ask(method, path, body, control) {
+  if (host) return { status: 200, data: await host.ask(method, path, body) };
   const r = await fetch(path, {
     method,
     headers: { Authorization: 'Bearer ' + (control ? store.get(CONTROL) : token) },
@@ -1154,6 +1155,33 @@ function checkReminders() {
   }
 }
 
+// --------------------------------------------------------------------- VPN
+
+const VPN_LEVELS = { channel: 'Solo questo canale', group: 'Tutto il gruppo', playlist: 'Tutta la playlist' };
+
+/// Da dove passa un canale, il suo gruppo o la sua playlist ([of]).
+function chooseVpn(c, done, of) {
+  of = of || 'channel';
+  const path = 'tv/vpn?channel=' + encodeURIComponent(c.id) + '&of=' + of;
+  attempted(async () => {
+    const v = await read(path), names = new Map(v.profiles.map((p) => [p.id, p.name]));
+    if (!v.profiles.length) { say('Nessuna VPN. Si aggiunge ' + (host ? 'dal telefono: Impostazioni, «Gestisci dal telefono o dal computer».' : 'dalla pagina del server.'), true); return; }
+    if (!v.editable) { say('La VPN la sceglie chi amministra il server.', true); return; }
+    const nameOf = (id) => names.get(id) || 'rete normale';
+    const pick = (body) => () => attempted(async () => {
+      await ask('PUT', path, body);
+      if (done) done();
+      // Chi guarda riparte dalla strada nuova.
+      if (playing && !playing.item) { failures = 0; open(playing); }
+    });
+    const options = [[(of === 'playlist' ? 'Come tutto il resto' : 'Come ' + (of === 'group' ? 'la playlist' : 'il gruppo')) + ' (' + nameOf(v.inherited) + ')', pick({ inherit: true })], ['Rete normale', pick({ vpn: null })]]
+      .concat(v.profiles.map((p) => ['VPN ' + p.name, pick({ vpn: p.id })]));
+    const now = !v.own ? 0 : v.vpn === null ? 1 : 2 + v.profiles.findIndex((p) => p.id === v.vpn);
+    for (const level of v.levels) if (level !== of) options.push([VPN_LEVELS[level] + '…', () => chooseVpn(c, done, level)]);
+    choose('Passa da…', (v.label || c.name) + ' · ' + VPN_LEVELS[of].toLowerCase() + (v.enabled ? '' : '\nLe VPN adesso sono spente: la scelta vale quando si riaccendono.'), options, now);
+  });
+}
+
 // ----------------------------------------------- guida di un canale, replay
 
 const canReplay = (c, p) => c.replayDays && Date.parse(p.start) < Date.now() && Date.parse(p.start) > Date.now() - c.replayDays * 86400000;
@@ -1167,7 +1195,7 @@ const recordingOf = (c, p) => recordings.find((r) => r.channelId === c.id && (r.
 
 function openGuide(c) {
   let list = [];
-  const top = 2;
+  const top = features.vpn ? 3 : 2;
   const p = {
     title: c.name,
     note: c.groupName,
@@ -1176,6 +1204,7 @@ function openGuide(c) {
     row(i) {
       if (i === 0) return { key: 'preferito', name: isFavorite(c) ? '★ Togli dai preferiti' : '☆ Aggiungi ai preferiti' };
       if (i === 1) return { key: 'registra', name: '● Registra adesso…' };
+      if (i < top) return { key: 'vpn', name: '⇄ Passa da…', right: 'VPN' };
       const x = list[i - top];
       const right = recordingOf(c, x) ? '● Si registra' : shared.state.reminders[reminderKey(c, x)] ? 'Promemoria' : isLive(x) ? 'In onda' : canReplay(c, x) ? 'Da rivedere' : '';
       return { key: x.start, name: x.title || '(senza titolo)', text: moment(x.start) + '–' + hour(x.stop), right, progress: isLive(x) ? parseFloat(percent(x)) / 100 : 0 };
@@ -1187,6 +1216,7 @@ function openGuide(c) {
     open(i) {
       if (i === 0) toggleFavorite(c).then(() => redraw(p));
       else if (i === 1) recordNow(c, () => redraw(p));
+      else if (i < top) chooseVpn(c, () => redraw(p));
       else openProgramme(c, list[i - top], () => redraw(p));
     },
     about: 'Carico la guida…',
@@ -1521,7 +1551,9 @@ extra = {
   ready(found) { features = found || null; if (features) loadShared().catch(() => {}); },
   paired(control) { store.set(CONTROL, control || null); },
   active: () => !!features,
-  channel: openGuide,
+  /// Nell'app che fa da sé, di tutto questo c'è solo la scelta della VPN.
+  vpn: false,
+  channel: (c) => (features ? openGuide(c) : chooseVpn(c)),
   key(name) {
     if (!features) return false;
     const c = view === 'watch' ? playing : view === 'browse' ? shown[selected] : view === 'guide' ? guide.channel() : null;

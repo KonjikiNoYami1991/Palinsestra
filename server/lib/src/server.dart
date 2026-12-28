@@ -762,14 +762,25 @@ final class PalinsestraServer {
   static String _targetOf(ServedChannel c) => c.node.primary.route.first;
 
   /// Da dove passa un canale, per chi guarda da un'app o da una TV collegata:
-  /// si legge e si sceglie. Vale per tutti, quindi chi è un utente con i suoi
-  /// limiti può solo leggere.
+  /// si legge e si sceglie. Con `of=group` o `of=playlist` vale per il suo
+  /// gruppo o la sua playlist. È una scelta per tutti, quindi chi è un utente
+  /// con i suoi limiti può solo leggere.
   Future<void> _channelVpn(HttpRequest req, _Viewer viewer) async {
     _allow(req, const {'GET', 'PUT'});
     final id = req.uri.queryParameters['channel'] ?? '';
     final channel = _library[id];
     if (channel == null || !viewer.sees(channel)) throw _notFound;
-    final target = _targetOf(channel);
+    final route = channel.node.primary.route;
+    final levels = {
+      'channel': (0, channel.node.name),
+      if (route.length > 2)
+        'group': (1, channel.node.primary.entry.group ?? ''),
+      if (route.length > 1)
+        'playlist': (route.length - 1, channel.node.primary.source.name),
+    };
+    final (index, label) =
+        levels[req.uri.queryParameters['of'] ?? 'channel'] ?? (throw _notFound);
+    final target = route[index];
     if (req.method == 'PUT') {
       if (viewer.user != null) {
         throw const ApiError(
@@ -783,22 +794,20 @@ final class PalinsestraServer {
         await vpn.clearRule(target);
       } else {
         await vpn.setRule(
-          VpnRule(
-            target: target,
-            label: channel.node.name,
-            vpn: _vpnChoice(body, 'vpn'),
-          ),
+          VpnRule(target: target, label: label, vpn: _vpnChoice(body, 'vpn')),
         );
       }
     }
-    final route = channel.node.primary.route;
+    final chosen = route.sublist(index);
     return _json(req.response, {
       'enabled': vpn.enabled,
       'editable': viewer.user == null,
-      // Scelta del canale; se non c'è vale quella del gruppo o della playlist.
+      'levels': [...levels.keys],
+      'label': label,
+      // Una scelta fatta proprio qui; se non c'è vale quella più larga.
       'own': vpn.rule(target) != null,
-      'vpn': vpn.profileOf(route)?.id,
-      'inherited': vpn.profileOf(route.skip(1).toList())?.id,
+      'vpn': vpn.profileOf(chosen)?.id,
+      'inherited': vpn.profileOf(chosen.sublist(1))?.id,
       'profiles': [
         for (final p in vpn.profiles)
           {'id': p.id, 'name': p.name, 'state': vpn.stateOf(p.id).name},
@@ -1492,6 +1501,7 @@ final class PalinsestraServer {
       'features': {
         'recordings': viewer.user?.recordings ?? true,
         'films': films.any && (viewer.user?.films ?? true),
+        'vpn': viewer.user == null && vpn.profiles.isNotEmpty,
       },
     };
   }

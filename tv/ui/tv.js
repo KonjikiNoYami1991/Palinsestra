@@ -109,7 +109,7 @@ async function start() {
     if (host) { await host.start(); token = host.token; }
     const data = await get('channels');
     numbered = data.numbered;
-    if (extra) extra.ready(data.features);
+    if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
     setChannels(data.channels);
     if (view === 'pair') show('browse');
     // Solo dall'app: le liste che non si sono caricate.
@@ -225,7 +225,7 @@ function render() {
   });
   $('hints').textContent = column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
+    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
