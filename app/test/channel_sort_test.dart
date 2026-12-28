@@ -121,6 +121,7 @@ void main() {
       lib2.resetGroupOrder(lib2.library!.root);
       expect([for (final g in lib2.topGroups) g.name], ['Italia', 'Musica']);
       expect(again.groupOrder, isEmpty);
+      await again.flush();
     },
   );
 }

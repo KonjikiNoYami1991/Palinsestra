@@ -167,7 +167,7 @@ Scegli una versione e:
 > Le modifiche fatte di fila (entro dieci minuti) stanno in una versione sola. Per i passi singoli c'è **Ctrl+Z**.
 
 **Quanto si tiene.** Tutte le versioni degli ultimi due giorni (fino a 100), poi una al giorno per un mese, una alla settimana
-per un anno e una al mese dopo. Lo spazio massimo è 200 MB per tutte: lo vedi e lo cambi in fondo alla pagina della cronologia.
+per un anno e una al mese dopo. Lo spazio massimo è 200 MB per tutte: lo vedi e lo cambi con l'icona in alto nella cronologia.
 In pratica ne occupa pochi, perché si salva solo ciò che cambia.
 
 **Che cosa resta fuori.** Preferiti, VPN e impostazioni dell'app: per quelle c'è il

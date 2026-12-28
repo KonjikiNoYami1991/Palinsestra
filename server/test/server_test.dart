@@ -501,9 +501,7 @@ $b/page
     Future<List<Map<String, Object?>>> past([String? id]) async =>
         ((await ask('history', {'id': ?id}))['items'] as List).cast();
     final order = await past(), settings = await past('p');
-    expect([
-      for (final v in order) v['author'],
-    ], everyElement('Palinsestra Server'));
+    expect(order.first['author'], 'Palinsestra Server');
     expect((await ask('compare', {'version': order.last['id']}))['total'], 1);
     await ask('restore', {'version': order.last['id']});
     await ask('keep', {

@@ -10,11 +10,10 @@ import '../device_manager.dart';
 typedef _Json = Map<String, Object?>;
 
 /// Una richiesta al dispositivo, come `history` o `restore`.
-typedef HistoryCall =
-    Future<Map<String, Object?>> Function(
-      String path,
-      Map<String, Object?> data,
-    );
+typedef HistoryCall = Future<Map<String, Object?>> Function(
+  String path,
+  Map<String, Object?> data,
+);
 
 /// Cronologia di una playlist ([list]) di un dispositivo collegato o, senza,
 /// del suo ordine: versioni, confronto, nomi e ripristino. Tutto in righe, così
