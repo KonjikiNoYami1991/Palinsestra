@@ -12,6 +12,7 @@ import 'package:storage_core/storage_core.dart' show NetworkOptions;
 
 import 'health_run.dart';
 import 'guide_data.dart';
+import 'server_recorder.dart';
 import 'keychain_vault.dart';
 
 /// Stato della libreria per l'interfaccia: sorgenti, albero dei canali,
@@ -466,12 +467,17 @@ class LibraryController extends ChangeNotifier {
     required String token,
   }) async {
     final link = await ServerLink.connect(address, token);
-    return addSource(
+    final id = await addSource(
       name: name.trim().isEmpty ? 'Palinsestra Server' : name,
       location: link.playlistUrl,
       // È in casa e costa poco: le modifiche fatte sul server arrivano presto.
       refreshInterval: const Duration(hours: 1),
     );
+    if (link.control case final control?) {
+      final base = XtreamLogin.fromServer(link.playlistUrl)!.base;
+      await ServerRecorder(backend).remember(id, base, control);
+    }
+    return id;
   }
 
   /// Aggiunge un accesso Xtream Codes: canali in diretta e guida arrivano

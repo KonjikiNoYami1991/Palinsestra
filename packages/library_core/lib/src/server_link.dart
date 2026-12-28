@@ -128,6 +128,13 @@ final class ServerLink {
     );
   }
 
+  /// Come [controlFor], per un server già collegato.
+  static Future<String?> askControl(Uri base, String admin, String player) =>
+      _talk(
+        const Duration(seconds: 10),
+        (c) => controlFor(c, base, admin: admin, player: player),
+      );
+
   /// Con il token di amministrazione chiede quello per registrare di chi
   /// guarda con [player], così sul dispositivo resta solo il secondo.
   static Future<String?> controlFor(
@@ -238,6 +245,10 @@ final class ServerRecording {
     this.before = Duration.zero,
     this.after = Duration.zero,
     this.error,
+    this.channel = '',
+    this.bytes = 0,
+    this.paused = false,
+    this.url,
   });
 
   final String id;
@@ -257,6 +268,15 @@ final class ServerRecording {
   /// Ultimo problema segnalato dal server.
   final String? error;
 
+  /// Nome del canale.
+  final String channel;
+  final int bytes;
+  final bool paused;
+
+  /// Da guardare, se è finita (contiene il token dei player).
+  final String? url;
+
+  bool get done => state == 'done';
   bool get scheduled => state == 'scheduled';
   bool get recording => state == 'recording';
 
@@ -281,14 +301,41 @@ final class ServerRecording {
         before: Duration(seconds: j['before'] as int? ?? 0),
         after: Duration(seconds: j['after'] as int? ?? 0),
         error: j['error'] as String?,
+        channel: j['channel'] as String? ?? '',
+        bytes: j['bytes'] as int? ?? 0,
+        paused: j['paused'] == true,
+        url: j['url'] as String?,
       );
     }
     return null;
   }
 }
 
-/// Registrazioni di un Palinsestra Server. Serve il token di
-/// **amministrazione**: quello dei player permette solo di guardare.
+/// Una regola di registrazione automatica del server.
+final class ServerRule {
+  const ServerRule._(this._json);
+
+  /// Così com'è arrivata: si rimanda intera.
+  final Map<String, Object?> _json;
+
+  String get id => _json['id']! as String;
+  String get text => _json['text'] as String? ?? '';
+  String? get channel => _json['channel'] as String?;
+  bool get enabled => _json['enabled'] != false;
+
+  /// Registrazioni già in programma.
+  int get planned => _json['planned'] as int? ?? 0;
+
+  static List<ServerRule> _all(Object? data) => [
+    if (data is List)
+      for (final j in data)
+        if (j is Map<String, Object?> && j['id'] is String) ServerRule._(j),
+  ];
+}
+
+/// Registrazioni di un Palinsestra Server. Serve il token per registrare
+/// ([ServerLink.askControl]) o quello di amministrazione: quello dei player
+/// permette solo di guardare.
 final class ServerAdmin {
   const ServerAdmin(
     this.base,
@@ -359,45 +406,76 @@ final class ServerAdmin {
     return all;
   }
 
+  /// Elimina una registrazione, file compreso.
+  Future<List<ServerRecording>> delete(String id) =>
+      _call('DELETE', 'recordings/$id');
+
+  Future<List<ServerRecording>> pause(String id, bool on) =>
+      _call('POST', 'recordings/$id/${on ? 'pause' : 'resume'}');
+
+  Future<List<ServerRule>> rules() async =>
+      ServerRule._all(await _ask('GET', 'rules'));
+
+  /// Registra ogni nuova puntata di [title] sul canale.
+  Future<List<ServerRule>> always(String title, String channelId) async =>
+      ServerRule._all(
+        await _ask('POST', 'rules', {
+          'text': title,
+          'match': 'exact',
+          'channelId': channelId,
+        }),
+      );
+
+  Future<List<ServerRule>> enableRule(ServerRule rule, bool on) async =>
+      ServerRule._all(
+        await _ask('PUT', 'rules/${rule.id}', {...rule._json, 'enabled': on}),
+      );
+
+  Future<List<ServerRule>> deleteRule(String id) async =>
+      ServerRule._all(await _ask('DELETE', 'rules/$id'));
+
   Future<List<ServerRecording>> _call(
     String method,
     String path, [
     Object? body,
-  ]) => _talk(timeout, (client) async {
-    if (token.isEmpty || token.contains(RegExp(r'[^\x21-\x7e]'))) {
-      throw const ServerLinkException(
-        'Token mancante o non valido',
-        unauthorized: true,
-      );
-    }
-    await _checkServer(client, base);
-    final (code, data) = await _send(
-      client,
-      base.resolve('v1/$path'),
-      token: token,
-      method: method,
-      body: body,
-    );
-    if (code == HttpStatus.unauthorized) {
-      throw const ServerLinkException(
-        'Il server non accetta il token: per registrare serve quello di '
-        'amministrazione',
-        unauthorized: true,
-      );
-    }
-    if (code >= 200 && code < 300 && data is List) {
-      return [for (final j in data) ?ServerRecording._of(j)];
-    }
-    final message = data is Map ? data['message'] : null;
-    if (message is! String) {
-      throw const ServerLinkException('Risposta del server non valida');
-    }
-    throw ServerLinkException(
-      message.startsWith('channel:')
-          ? 'Il server non ha più questo canale: aggiorna la playlist'
-          : message,
-    );
-  });
+  ]) async => [
+    for (final j in await _ask(method, path, body)) ?ServerRecording._of(j),
+  ];
+
+  Future<List<Object?>> _ask(String method, String path, [Object? body]) =>
+      _talk(timeout, (client) async {
+        if (token.isEmpty || token.contains(RegExp(r'[^\x21-\x7e]'))) {
+          throw const ServerLinkException(
+            'Token mancante o non valido',
+            unauthorized: true,
+          );
+        }
+        await _checkServer(client, base);
+        final (code, data) = await _send(
+          client,
+          base.resolve('v1/$path'),
+          token: token,
+          method: method,
+          body: body,
+        );
+        if (code == HttpStatus.unauthorized) {
+          throw const ServerLinkException(
+            'Il server non accetta il token: per registrare serve quello di '
+            'amministrazione',
+            unauthorized: true,
+          );
+        }
+        if (code >= 200 && code < 300 && data is List) return data;
+        final message = data is Map ? data['message'] : null;
+        if (message is! String) {
+          throw const ServerLinkException('Risposta del server non valida');
+        }
+        throw ServerLinkException(
+          message.startsWith('channel:')
+              ? 'Il server non ha più questo canale: aggiorna la playlist'
+              : message,
+        );
+      });
 }
 
 /// Stato condiviso tra i dispositivi di chi usa lo stesso token dei player.
@@ -461,4 +539,49 @@ final class ServerSync {
       _ => const ServerLinkException('Risposta del server non valida'),
     };
   }
+}
+
+/// Film cominciati, visti e "La mia lista", in comune tra i dispositivi che
+/// guardano dallo stesso server. Le voci sono quelle di `server/`,
+/// `viewing.dart`: vince la più recente.
+final class ServerViewing {
+  const ServerViewing(
+    this.base,
+    this.token, {
+    this.timeout = const Duration(seconds: 10),
+  });
+
+  /// Indirizzo del server, con la barra finale.
+  final Uri base;
+
+  /// Token dei player: ognuno ha i suoi.
+  final String token;
+  final Duration timeout;
+
+  /// Manda le modifiche (se ce ne sono) e riceve tutto.
+  Future<
+    ({List<Map<String, Object?>> entries, List<Map<String, Object?>> list})
+  >
+  exchange({
+    List<Map<String, Object?>> entries = const [],
+    List<Map<String, Object?>> list = const [],
+  }) => _talk(timeout, (client) async {
+    await _checkServer(client, base);
+    final send = entries.isNotEmpty || list.isNotEmpty;
+    final (code, data) = await _send(
+      client,
+      base.resolve('viewing'),
+      token: token,
+      method: send ? 'POST' : 'GET',
+      body: send ? {'entries': entries, 'list': list} : null,
+    );
+    if (code != HttpStatus.ok || data is! Map) {
+      throw const ServerLinkException('Il server non tiene i film visti');
+    }
+    List<Map<String, Object?>> read(String key) => switch (data[key]) {
+      final List<Object?> l => l.whereType<Map<String, Object?>>().toList(),
+      _ => const [],
+    };
+    return (entries: read('entries'), list: read('list'));
+  });
 }

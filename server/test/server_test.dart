@@ -425,6 +425,25 @@ $b/page
     ]);
     expect(all['numbered'], isFalse);
     expect(all['skipped'], 1);
+    // "Uno" e "Uno HD" sono lo stesso canale: una volta sola, a scelta.
+    final uno = (all['channels']! as List).first as Map;
+    final versions = (uno['variants'] as List).cast<Map<String, Object?>>();
+    expect(
+      [for (final v in versions) (v['name'], v['safe'])],
+      [('Uno', true), ('Uno HD', true)],
+    );
+    expect(versions.first['id'], uno['id']);
+    final hd = versions.last['id'];
+    Future<int> open(Object? id, String token) async {
+      final r = await send('HEAD', '/stream/$id?token=$token');
+      await r.drain<void>();
+      return r.statusCode;
+    }
+
+    expect(await open(hd, server.tokens.player), 200);
+    expect(await open('${uno['id']}~niente', server.tokens.player), 404);
+    // Anche la variante di un canale nascosto resta nascosta.
+    expect(await open(hd, token), 404);
     // Anna non vede "Italia".
     final hers = await tv('channels', token: token);
     expect(numbers(hers).first, ('Due', null, 'hls'));

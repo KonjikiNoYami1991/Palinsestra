@@ -163,6 +163,7 @@ Future<void> main(List<String> args) async {
     library: library,
     playback: playback,
     settings: settings,
+    shared: () => sync.enabled,
   );
   // Se la rete locale non lo permette si guarda lo stesso, senza registrare.
   LocalRecorder? recorder;
