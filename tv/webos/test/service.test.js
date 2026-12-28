@@ -631,6 +631,31 @@ test('link da mostrare: utente, password e token coperti', () => {
   ]) assert.strictEqual(coverLink(url), shown);
 });
 
+test('link di un canale: quello della lista, e quello a cui porta', async () => {
+  const up = http.createServer((q, r) => {
+    if (q.url === '/') r.end('#EXTM3U\n#EXTINF:-1 group-title="A",Rai 1\nhttp://' + q.headers.host + '/live/ugo/segreta/1.m3u8\n');
+    else if (q.url.startsWith('/live/')) { r.statusCode = 302; r.setHeader('Location', '/cdn/x.m3u8?token=abc'); r.end(); }
+    else { r.setHeader('Content-Type', 'application/vnd.apple.mpegurl'); r.end('#EXTM3U\n#EXTINF:2,\nseg.ts\n'); }
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const s = new LocalServer();
+  s.lcn = new Lcn('http://127.0.0.1:1/');
+  s.changed = async () => { s.rev++; };
+  const { port, token } = await s.listen(), site = 'http://127.0.0.1:' + up.address().port;
+  const get = async (p) => (await ask('http://127.0.0.1:' + port + '/' + p, { headers: { Authorization: 'Bearer ' + token } })).json;
+  try {
+    await s.add({ type: 'm3u', url: site + '/' });
+    const id = JSON.parse(s.answer).channels[0].id, link = async () => (await get('tv/link?channel=' + id)).versions[0];
+    const before = await link();
+    assert.strictEqual(before.url, site + '/live/ugo/segreta/1.m3u8');
+    assert.strictEqual(before.hidden, site + '/live/***/***/1.m3u8');
+    assert.strictEqual(before.final, undefined);
+    const after = (await get('tv/link?channel=' + id + '&follow=' + id)).versions[0];
+    assert.strictEqual(after.final, site + '/cdn/x.m3u8?token=abc');
+    assert.strictEqual(after.finalHidden, site + '/cdn/x.m3u8?token=***');
+  } finally { s.close(); up.close(); }
+});
+
 test('codice QR: struttura e capienza', () => {
   const { make } = require('../../ui/qr');
   // Provato con un lettore indipendente (zxing-cpp) dalla versione 1 alla 40.

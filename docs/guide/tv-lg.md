@@ -193,7 +193,7 @@ tra le sue versioni si parte da una libera.
   Il lettore della TV non dice tutto: ciò che non si sa è «non disponibile», mai stimato.
 - **Link**: mentre guardi, **→** e poi **Link**; dall'elenco, **→** sul canale e **Mostra link**, senza avviarlo. Utente,
   password e token sono coperti: **Mostra tutto** li scopre e disegna un **codice QR** da inquadrare col telefono. Il
-  codice lo fa la TV, il link non va a nessun servizio.
+  codice lo fa la TV, il link non va a nessun servizio. **Dove porta?** segue i rinvii del sito fino all'indirizzo finale.
 - Se la TV usa un server, si vede il link del server. Quello del fornitore si vede solo con un utente che ne ha il permesso.
 
 ## Che cosa non si vede

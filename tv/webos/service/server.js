@@ -711,15 +711,22 @@ class LocalServer {
       }
       case 'GET /tv/link': {
         // Le liste sono di chi usa la TV: si vedono i link del fornitore.
-        // `final` è l'indirizzo dopo i rinvii, noto solo se il canale è già partito.
+        // `final` è l'indirizzo dopo i rinvii: noto se il canale è passato da
+        // qui, o chiedendolo con `follow` (apre il collegamento e lo chiude).
         const head = u.searchParams.get('channel'), one = this.byId.get(head);
         if (!one) throw new UserError('Canale non trovato');
+        const asked = this.byId.get(u.searchParams.get('follow'));
+        if (asked) {
+          const up = await open(asked.url, { headers: asked.headers || {}, via: await this.vpn.via(this.wayOf(asked)) });
+          asked.finalUrl = up.finalUrl;
+          up.destroy();
+        }
         const all = [...this.heads].filter(([, of]) => of === head).map(([v]) => this.byId.get(v)).filter(Boolean);
         reply(res, 200, {
           provider: true,
           versions: (all.length ? all : [one]).map((e) => {
             const final = e.finalUrl && e.finalUrl !== new URL(e.url).href ? e.finalUrl : undefined;
-            return { id: e.id, name: clean(e.name), url: e.url, hidden: coverLink(e.url), final, finalHidden: final && coverLink(final) };
+            return { id: e.id, name: clean(e.name), followed: !!e.finalUrl, url: e.url, hidden: coverLink(e.url), final, finalHidden: final && coverLink(final) };
           }),
         });
         return;
