@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # App desktop (Flutter): controllo (formato + analisi + test) e build per Linux, Windows e macOS.
-# Parte quando cambiano l'app, i pacchetti che usa, tools/, third_party/ o questo workflow.
 # Le dipendenze native (SQLite, mimalloc, libmpv) vengono da third_party/: la build non le scarica.
 name: app
 
+# Solo avvio a mano: repo privato, minuti di GitHub Actions finiti, e ogni push mandava una mail di errore.
+# Quando il repo sarà pubblico, per riaccendere i controlli automatici togli il «# » alle righe qui sotto.
 on:
-  push:
-    branches: [main]
-    paths: [app/**, packages/**, tools/**, third_party/**, .github/workflows/app.yml]
-  pull_request:
-    branches: [main]
-    paths: [app/**, packages/**, tools/**, third_party/**, .github/workflows/app.yml]
+  # push:
+  #   branches: [main]
+  #   paths: [app/**, packages/**, tools/**, third_party/**, .github/workflows/app.yml]
+  # pull_request:
+  #   branches: [main]
+  #   paths: [app/**, packages/**, tools/**, third_party/**, .github/workflows/app.yml]
   workflow_dispatch:
 
 permissions:

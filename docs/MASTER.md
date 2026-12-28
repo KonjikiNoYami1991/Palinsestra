@@ -28,7 +28,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ `packages/storage_core`: cartella dei dati da variabili d'ambiente (bind mount Docker), journal SQLite
   sicuro su NFS/SMB, backup a caldo `VACUUM INTO`, 9 test. Vedi `docs/DATI_E_BACKUP.md`.
 - ✅ `tools/bootstrap.sh`, `tools/check.sh` e `tools/deps.sh` (dipendenze native incluse in `third_party/`, ~82 MB).
-- ✅ CI GitHub Actions (`.github/workflows/check.yml`): `check.sh` sui pacchetti modificati a ogni push/PR su `main`.
+- ✅ CI GitHub Actions (`.github/workflows/check.yml`): `check.sh` sui pacchetti modificati; dal 28/12 solo avvio a mano (minuti finiti, troppe mail): come riaccenderla è scritto nei workflow.
 - ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci), `docs/ANALISI_PLAYER.md` con l'analisi
   di TiviMate, Televizo e Hypnotix.
 - ✅ `app/`: scheletro Flutter 3.50 desktop (gruppi · canali · video libmpv, barra info EPG, failover sicuro,
