@@ -726,6 +726,8 @@ class LocalServer {
       if (!e || !e.logo) { reply(res, 404, { message: 'Non trovato' }); return; }
       const { type, bytes } = await this.logos.get(e.logo, () => this.vpn.via(this.wayOf(e)), () => !gone);
       res.setHeader('Content-Type', type);
+      // La pagina ne misura i colori (vedi isDark in tv/ui/tv.js).
+      res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Cache-Control', 'private, max-age=86400');
       // Un SVG può contenere script: aperto da solo non deve poterli eseguire.
       res.setHeader('Content-Security-Policy', 'default-src \'none\'; style-src \'unsafe-inline\'; sandbox');
