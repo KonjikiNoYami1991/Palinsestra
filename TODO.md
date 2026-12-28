@@ -446,7 +446,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi; pulsante e tasto I)
 - [x] Info tecniche anche su TV LG, Android TV e telefoni: profilo, HDR, lingua, fotogrammi persi, tipo di flusso, VPN
 - [x] «Mostra link» del canale ovunque, credenziali coperte finché non si chiede, codice QR locale sulle TV
-      (da provare su dispositivi veri; nella finestra staccata non c'è)
+      (da provare su dispositivi veri)
 - [~] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando.
       Fatti ultimo canale (Backspace, giallo) e numeri; manca il precaricamento
 - [x] Scorciatoie da tastiera e telecomando configurabili
