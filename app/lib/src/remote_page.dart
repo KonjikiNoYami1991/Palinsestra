@@ -39,6 +39,10 @@ const remoteHtml = r'''
     <label for="sort">Ordine e numeri dei canali</label>
     <select id="sort"></select>
   </div>
+  <div id="route-field">
+    <label for="route">Passa da</label>
+    <select id="route"></select>
+  </div>
   <h2 id="subtitle"></h2>
   <div id="search-field">
     <label for="search" class="hidden">Cerca</label>
@@ -55,6 +59,7 @@ const remoteHtml = r'''
   <div id="home-buttons" class="row">
     <a id="add" class="button main" href="#new">Aggiungi playlist</a>
     <button id="refresh">Aggiorna tutte</button>
+    <a id="vpn-link" class="button" href="#vpn">VPN</a>
   </div>
   <button id="leave" class="quiet">Scollega questo dispositivo</button>
 </main>
@@ -85,6 +90,39 @@ const remoteHtml = r'''
   </div>
   <button id="save" class="main">Salva</button>
 </form>
+
+<section id="vpn" hidden>
+  <div id="vpn-general">
+    <label class="check"><input id="vpn-on" type="checkbox" class="switch" role="switch"> VPN accese</label>
+    <label for="vpn-everything">Tutto ciò che non ha una scelta sua passa da</label>
+    <select id="vpn-everything"></select>
+    <p class="info">Per una sola playlist, gruppo o canale: aprilo dall'elenco delle playlist, o tocca ⠿ accanto al nome.</p>
+    <label class="check"><input id="vpn-auto" type="checkbox" class="switch" role="switch"> Se un canale è bloccato per Paese, cerca da sola la VPN giusta</label>
+    <ul id="vpn-list"></ul>
+    <div id="vpn-chosen">
+      <h2>Scelte fatte</h2>
+      <ul id="vpn-rules"></ul>
+    </div>
+  </div>
+  <h2>Aggiungi una VPN</h2>
+  <form id="vpn-add">
+    <p class="info">Serve il file .ovpn (OpenVPN) o .conf (WireGuard) che dà il tuo servizio VPN. Vale solo per Palinsestra, non per il resto del dispositivo.</p>
+    <label for="vpn-file">File</label>
+    <input id="vpn-file" type="file">
+    <details>
+      <summary>Oppure incolla il testo</summary>
+      <label for="vpn-text" class="hidden">Testo del file</label>
+      <textarea id="vpn-text" rows="6" autocapitalize="none" autocomplete="off" spellcheck="false"></textarea>
+    </details>
+    <label for="vpn-name">Nome</label>
+    <input id="vpn-name" maxlength="60" autocomplete="off" placeholder="Svizzera">
+    <label for="vpn-user">Utente (solo se il servizio lo chiede)</label>
+    <input id="vpn-user" autocapitalize="none" autocomplete="off" spellcheck="false">
+    <label for="vpn-password">Password</label>
+    <input id="vpn-password" type="password" autocomplete="new-password">
+    <button id="vpn-save" class="main">Aggiungi</button>
+  </form>
+</section>
 
 <p id="message" role="status" aria-live="polite"></p>
 <script src="remote.js"></script>
@@ -132,6 +170,16 @@ a.name::after { content: none; }
 #message { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: .9rem 1rem; text-align: center; background: #22312c; }
 #message:empty { display: none; }
 .undo { margin-left: .75rem; }
+textarea { width: 100%; padding: .6rem .9rem; border-radius: .6rem; border: 1px solid #8fa39a; background: #1d2925; color: inherit; font: .9rem/1.3 ui-monospace, monospace; }
+summary { padding: .8rem 0; cursor: pointer; }
+.check { display: flex; align-items: center; gap: .3rem; }
+.check .switch { margin-left: 0; }
+.moves label { width: 100%; margin: .4rem 0 0; }
+.vpn { padding: .6rem .9rem; }
+.vpn > div { width: 100%; }
+.vpn small { display: block; }
+.vpn .row { margin: .5rem 0 0; }
+.vpn .row button { flex: 1; }
 ''';
 
 const remoteJs = r'''
@@ -146,7 +194,7 @@ const remoteJs = r'''
 // Tre livelli con le stesse righe (maniglia, nome, interruttore): playlist,
 // gruppi, canali. Dove si è lo dice l'indirizzo, così «indietro» funziona:
 // #  ·  #list=ID  ·  #list=ID&in=SOTTOGRUPPI_DI  ·  #list=ID&group=CHIAVE  ·
-// #new  ·  #edit=ID
+// #new  ·  #edit=ID  ·  #vpn
 'use strict';
 const KEY = 'palinsestra-remote';
 const $ = (id) => document.getElementById(id);
@@ -212,7 +260,7 @@ const link = (parts) => '#' + Object.keys(parts).map((k) => k + '=' + encodeURIC
 function showLogin() {
   visit++;
   clearTimeout(timer);
-  $('view').hidden = $('edit').hidden = $('back').hidden = true;
+  $('view').hidden = $('edit').hidden = $('vpn').hidden = $('back').hidden = true;
   $('login').hidden = false;
   $('title').textContent = 'Palinsestra';
   $('code').focus();
@@ -222,7 +270,7 @@ async function go() {
   if (!token) { showLogin(); return; }
   const mine = ++visit;
   const p = new URLSearchParams(location.hash.slice(1));
-  place = { list: p.get('list') || p.get('edit'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit') };
+  place = { list: p.get('list') || p.get('edit'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn') };
   $('search').value = '';
   try {
     if (!state) state = await ask('api/state');
@@ -233,16 +281,17 @@ async function go() {
     return;
   }
   if (mine !== visit) return;
-  if (place.list && !listNow()) { location.replace('#'); return; }
+  if ((place.list && !listNow()) || (place.vpn && !state.vpn)) { location.replace('#'); return; }
   $('login').hidden = true;
   $('edit').hidden = !place.form;
-  $('view').hidden = place.form;
-  $('back').hidden = !(place.form || place.list);
+  $('view').hidden = place.form || place.vpn;
+  $('vpn').hidden = !place.vpn;
+  $('back').hidden = !(place.form || place.list || place.vpn);
   $('back').href = place.form && place.list ? link({ list: place.list }) : place.group !== null || place.in ? link({ list: place.list }) : '#';
   rows = [];
   $('rows').replaceChildren();
   scrollTo(0, 0);
-  if (place.form) openForm(); else { frame(); await load(); }
+  if (place.vpn) { $('title').textContent = 'VPN su ' + state.device; $('vpn-add').reset(); drawVpn(); } else if (place.form) openForm(); else { frame(); await load(); }
   watch();
 }
 
@@ -270,6 +319,9 @@ function frame() {
   $('list-buttons').hidden = !inside;
   $('sort-field').hidden = !inside || !list.enabled;
   if (inside) orders(list.sort);
+  $('vpn-link').hidden = !state.vpn;
+  $('route-field').hidden = !inside || !list.enabled || !hasVpn();
+  if (inside && hasVpn()) routes($('route'), 'Come tutto il resto (' + vpnName(state.vpn.everything) + ')', list.vpn);
   $('info').textContent = inside ? [list.where, about(list)].filter(Boolean).join(' · ') : '';
   $('home-buttons').hidden = $('leave').hidden = !!list;
   $('refresh').hidden = !state.lists.length;
@@ -292,7 +344,7 @@ async function load(more) {
   const mine = visit, list = listNow(), q = $('search').value.trim();
   let shown = null;
   if (!list) {
-    rows = state.lists.map((l) => ({ key: l.id, name: l.name, note: about(l), bad: l.enabled && !!l.error, shown: l.enabled, href: link({ list: l.id }) }));
+    rows = state.lists.map((l) => ({ key: l.id, name: l.name, note: about(l), vpn: l.vpn, bad: l.enabled && !!l.error, shown: l.enabled, href: link({ list: l.id }) }));
     total = rows.length;
   } else if (!list.enabled) {
     rows = [];
@@ -309,8 +361,8 @@ async function load(more) {
       try { answer = await ask('api/' + (place.group !== null ? 'channels' : 'groups'), data); } catch (e) { if (mine === visit) { $('hint').textContent = ''; say(e.message, true); } return; }
       if (mine !== visit || q !== $('search').value.trim()) return;
       next = next.concat(answer.items.map((i) => (place.group !== null
-        ? { key: i.key, name: i.name, number: i.number }
-        : { key: i.key, name: i.name, note: i.count === 1 ? '1 canale' : thousands(i.count) + ' canali', shown: i.shown, href: i.shown ? link(i.sub ? { list: list.id, in: i.key } : { list: list.id, group: i.key }) : null })));
+        ? { key: i.key, name: i.name, number: i.number, variants: i.variants, vpn: i.vpn }
+        : { key: i.key, name: i.name, note: i.count === 1 ? '1 canale' : thousands(i.count) + ' canali', vpn: i.vpn, shown: i.shown, href: i.shown ? link(i.sub ? { list: list.id, in: i.key } : { list: list.id, group: i.key }) : null })));
     } while (answer.items.length && next.length < want && next.length < answer.total);
     rows = next;
     total = answer.total;
@@ -337,7 +389,7 @@ async function load(more) {
 
 let drawn = '';
 function draw() {
-  const now = JSON.stringify([rows, visit, $('search').value]);
+  const now = JSON.stringify([rows, visit, $('search').value, state.vpn && state.vpn.profiles.map((p) => p.name)]);
   if (now === drawn && $('rows').children.length === rows.length) return;
   drawn = now;
   const active = document.activeElement, at = active && active.closest && active.closest('li');
@@ -369,6 +421,7 @@ function row(r) {
   li.append(handle);
   if (r.number !== undefined && r.number !== null) li.append(element('span', 'number', String(r.number)));
   if (r.variants > 1) name.append(element('small', '', r.variants + ' versioni'));
+  if (r.vpn !== undefined && hasVpn()) name.append(element('small', '', '⇄ ' + (r.vpn ? 'VPN ' : '') + vpnName(r.vpn)));
   li.append(name);
   if (r.shown !== undefined) {
     const box = element('input', 'switch');
@@ -458,9 +511,128 @@ function drag(li, handle, r) {
       if (i < rows.length - 1) choice('Giù', i + 1);
     }
     choice('In fondo', -1);
+    if (hasVpn()) {
+      const label = element('label', '', 'Passa da'), select = document.createElement('select');
+      select.className = 'route';
+      routes(select, place.group !== null ? 'Come il gruppo' : place.list ? 'Come la playlist' : 'Come tutto il resto (' + vpnName(state.vpn.everything) + ')', r.vpn);
+      select.onchange = async () => { await setRoute(r, select.value); settle(); };
+      label.append(select);
+      bar.append(label);
+    }
     li.append(bar);
   };
 }
+
+// ------------------------------------------------------------------------- VPN
+
+const hasVpn = () => !!state.vpn && state.vpn.profiles.length > 0;
+const vpnName = (id) => { const p = id && state.vpn.profiles.find((x) => x.id === id); return p ? p.name : 'rete normale'; };
+
+/** Riempie una scelta «Passa da»; `inherit` è la voce di chi non ha scelto. */
+function routes(select, inherit, now) {
+  select.replaceChildren(...(inherit ? [new Option(inherit, '-')] : []), new Option('Rete normale', ''), ...state.vpn.profiles.map((p) => new Option('VPN ' + p.name, p.id)));
+  select.value = now === undefined ? '-' : now || '';
+}
+
+function setRoute(r, value) {
+  const of = place.group !== null ? 'channel' : place.list ? 'group' : 'playlist';
+  const data = Object.assign(of === 'playlist' ? { id: r.key } : where({ key: r.key }), { do: 'rule', of }, value === '-' ? { inherit: true } : { vpn: value || null });
+  return change('vpn', data, 'Fatto. «' + r.name + '»: ' + (value === '-' ? 'nessuna scelta sua.' : vpnName(value) + '.'));
+}
+
+const vpnState = (p) => ({ off: state.vpn.on ? 'Non ci passa ancora nulla' : 'Spenta', idle: 'Pronta: si collega da sola quando serve', connecting: 'Si collega…', up: 'Collegata' })[p.state] || p.problem || 'Non risponde';
+
+function drawVpn() {
+  const v = state.vpn;
+  $('vpn-general').hidden = !v.profiles.length;
+  $('vpn-on').checked = v.on;
+  $('vpn-auto').checked = v.auto;
+  routes($('vpn-everything'), null, v.everything);
+  // Chi sta scrivendo o scegliendo non va interrotto.
+  if ($('vpn-list').contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return;
+  const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.is : null;
+  $('vpn-list').replaceChildren(...v.profiles.map(vpnRow));
+  $('vpn-chosen').hidden = !v.rules.length;
+  $('vpn-rules').replaceChildren(...v.rules.map((r) => {
+    const li = element('li', 'vpn'), text = element('div', '', r.label), row = element('div', 'row');
+    text.append(element('small', '', (r.vpn ? 'VPN ' : '') + vpnName(r.vpn) + (r.auto ? ', trovata da sola' : '')));
+    row.append(button('Togli la scelta', 'drop ' + r.target, () => { vpnChange({ do: 'drop', target: r.target }, 'Scelta tolta.'); }));
+    li.append(text, row);
+    return li;
+  }));
+  if (focus) { const same = [...$('vpn').querySelectorAll('button')].find((b) => b.dataset.is === focus); if (same) same.focus(); }
+}
+
+function button(text, is, act) {
+  const b = element('button', '', text);
+  b.type = 'button';
+  b.dataset.is = is;
+  b.onclick = () => act(b);
+  return b;
+}
+
+const vpnChange = async (data, done) => { const ok = await change('vpn', data, done); if (place.vpn && !pending) drawVpn(); return ok; };
+
+function vpnRow(p) {
+  const li = element('li', 'vpn'), text = element('div', '', p.name), row = element('div', 'row');
+  const bad = p.state === 'down' || p.state === 'failed';
+  text.append(element('small', bad ? 'bad' : '', p.kind + ' · ' + vpnState(p)));
+  const block = element('label', 'check'), box = element('input', 'switch');
+  box.type = 'checkbox';
+  box.setAttribute('role', 'switch');
+  box.checked = p.block;
+  box.onchange = () => { box.blur(); vpnChange({ do: 'set', vpn: p.id, block: box.checked }); };
+  block.append(box, 'Se cade, ferma i canali invece di usare la rete normale');
+  const label = element('label', '', 'Paese (sigla, per esempio CH)'), country = element('input');
+  country.value = p.country.toUpperCase();
+  country.maxLength = 2;
+  country.onchange = () => { const value = country.value; country.blur(); vpnChange({ do: 'set', vpn: p.id, country: value }, 'Salvato.'); };
+  label.append(country);
+  row.append(button('Prova', 'test ' + p.id, async (b) => {
+    b.disabled = true;
+    say('Mi collego a «' + p.name + '»…');
+    clearTimeout(sayTimer);
+    await vpnChange({ do: 'test', vpn: p.id }, 'La VPN «' + p.name + '» funziona.');
+    b.disabled = false;
+  }));
+  if (p.login) row.append(button('Cambia password', 'login ' + p.id, () => {
+    const form = element('form'), user = element('input'), password = element('input');
+    const field = (name, input) => { const l = element('label', '', name); l.append(input); return l; };
+    password.type = 'password';
+    password.autocomplete = 'new-password';
+    user.autocapitalize = 'none';
+    form.append(field('Utente', user), field('Password', password), element('button', 'main', 'Salva'));
+    form.onsubmit = async (e) => { e.preventDefault(); const data = { do: 'login', vpn: p.id, username: user.value, password: password.value }; form.remove(); vpnChange(data, 'Salvato.'); };
+    row.after(form);
+    user.focus();
+  }));
+  row.append(button('Togli', 'remove ' + p.id, (b) => {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tocca ancora per togliere'; return; }
+    vpnChange({ do: 'remove', vpn: p.id }, 'VPN tolta.');
+  }));
+  li.append(text, block, label, row);
+  return li;
+}
+
+$('route').onchange = async () => { const list = listNow(), value = $('route').value; await change('vpn', Object.assign({ do: 'rule', of: 'playlist', id: list.id }, value === '-' ? { inherit: true } : { vpn: value || null }), 'Fatto.'); settle(); };
+$('vpn-on').onchange = () => vpnChange({ do: 'general', on: $('vpn-on').checked });
+$('vpn-auto').onchange = () => vpnChange({ do: 'general', auto: $('vpn-auto').checked });
+$('vpn-everything').onchange = () => vpnChange({ do: 'general', everything: $('vpn-everything').value || null }, 'Fatto.');
+$('vpn-file').onchange = () => { const f = $('vpn-file').files[0]; if (f && !$('vpn-name').value) $('vpn-name').value = f.name.replace(/\.(ovpn|conf)$/i, '').slice(0, 60); };
+$('vpn-add').onsubmit = async (e) => {
+  e.preventDefault();
+  const file = $('vpn-file').files[0];
+  if (file && file.size > 100000) { say('Non è un file di configurazione VPN.', true); return; }
+  const read = (f) => new Promise((done, failed) => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = failed; r.readAsText(f); });
+  const config = file ? await read(file).catch(() => '') : $('vpn-text').value;
+  if (!config.trim()) { say('Scegli il file della VPN, o incolla il suo testo.', true); return; }
+  $('vpn-save').disabled = true;
+  say('Controllo la configurazione…');
+  clearTimeout(sayTimer);
+  const ok = await vpnChange({ do: 'add', name: $('vpn-name').value.trim(), config, username: $('vpn-user').value.trim(), password: $('vpn-password').value }, 'VPN aggiunta: adesso scegli che cosa ci passa.');
+  $('vpn-save').disabled = false;
+  if (ok) { $('vpn-add').reset(); scrollTo(0, 0); }
+};
 
 // --------------------------------------------------------------------- comandi
 
@@ -570,12 +742,12 @@ function watch() {
           state = fresh;
           if ($('message').className === 'bad' && $('message').textContent.startsWith('Palinsestra non risponde')) say('');
           if (place.list && !listNow()) { location.replace('#'); return; }
-          if (changed) { frame(); await load(); }
+          if (changed && place.vpn) { if (state.vpn) drawVpn(); else location.replace('#'); } else if (changed) { frame(); await load(); }
         }
       } catch (e) { if (mine === visit) say(e.message, true); }
     }
     if (token && mine === visit) watch();
-  }, state && state.loading ? 1500 : 5000);
+  }, state && (state.loading || place.vpn) ? 1500 : 5000);
 }
 
 window.addEventListener('hashchange', go);

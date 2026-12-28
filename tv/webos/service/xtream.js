@@ -35,8 +35,8 @@ function php(l, file) {
   return l.base + file + '.php?username=' + encodeURIComponent(l.username) + '&password=' + encodeURIComponent(l.password);
 }
 
-async function json(url) {
-  const body = await readAll(url, { max: 150 * 1024 * 1024 });
+async function json(url, via) {
+  const body = await readAll(url, { via, max: 150 * 1024 * 1024 });
   try { return JSON.parse(body.toString('utf8')); } catch (e) { return null; }
 }
 
@@ -46,8 +46,8 @@ function rows(data) {
   throw new UserError('Il server Xtream Codes ha mandato un elenco non valido');
 }
 
-async function load(l) {
-  const account = await json(php(l, 'player_api'));
+async function load(l, via) {
+  const account = await json(php(l, 'player_api'), via);
   const user = account && account.user_info;
   if (!user || typeof user !== 'object') throw new UserError('A questo indirizzo non risponde un server Xtream Codes');
   if (int(user.auth) === 0) throw new UserError('Il server non riconosce utente o password');
@@ -58,8 +58,8 @@ async function load(l) {
   // La TV apre volentieri HLS: si usa quando il server lo offre.
   const format = Array.isArray(formats) && formats.includes('m3u8') ? 'm3u8' : 'ts';
   const groups = {};
-  for (const c of rows(await json(php(l, 'player_api') + '&action=get_live_categories'))) groups[String(c.category_id)] = text(c.category_name);
-  const streams = rows(await json(php(l, 'player_api') + '&action=get_live_streams'));
+  for (const c of rows(await json(php(l, 'player_api') + '&action=get_live_categories', via))) groups[String(c.category_id)] = text(c.category_name);
+  const streams = rows(await json(php(l, 'player_api') + '&action=get_live_streams', via));
   const prefix = l.base + 'live/' + encodeURIComponent(l.username) + '/' + encodeURIComponent(l.password) + '/';
   const entries = [];
   for (const s of streams.slice(0, MAX_CHANNELS)) {

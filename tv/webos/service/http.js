@@ -3,6 +3,8 @@
 'use strict';
 const http = require('http');
 const https = require('https');
+const net = require('net');
+const tls = require('tls');
 const zlib = require('zlib');
 
 const USER_AGENT = 'Palinsestra';
@@ -14,20 +16,57 @@ function has(headers, name) {
   return Object.keys(headers).some((k) => k.toLowerCase() === name);
 }
 
+/** Indirizzi di casa: non passano dalla VPN, se non sono di una sua rete. */
+function isLocal(host) {
+  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
+  if (h.includes(':')) return h === '::1' || /^f[cd]|^fe[89ab]/.test(h);
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(h)) return !h.includes('.') || h.endsWith('.local') || h.endsWith('.lan');
+  const p = h.split('.').map(Number);
+  return p[0] === 10 || p[0] === 127 || (p[0] === 172 && p[1] >= 16 && p[1] < 32) || (p[0] === 192 && p[1] === 168) || (p[0] === 169 && p[1] === 254);
+}
+
+const number = (ip) => ip.split('.').reduce((n, x) => n * 256 + Number(x), 0);
+function within(host, net) {
+  const [base, bits] = String(net).split('/'), size = Math.pow(2, 32 - Number(bits));
+  return /^[\d.]+$/.test(host) && /^[\d.]+$/.test(base) && Math.floor(number(host) / size) === Math.floor(number(base) / size);
+}
+
+/** Collegamento a un sito https dal proxy della VPN `via` (vedi vpn.js). */
+function connect(target, via, timeout) {
+  return new Promise((done, failed) => {
+    const req = http.request({ method: 'CONNECT', path: target.hostname + ':' + (target.port || 443), host: '127.0.0.1', port: via.port, agent: false });
+    const timer = setTimeout(() => req.destroy(new Error('timeout')), timeout);
+    req.on('connect', (res, socket) => { clearTimeout(timer); if (res.statusCode === 200) done(socket); else { socket.destroy(); failed(new Error('proxy')); } });
+    req.on('error', (e) => { clearTimeout(timer); failed(e); });
+    req.end();
+  });
+}
+
+/** Avvia la richiesta: diretta, dal proxy `via` o dentro `socket`. */
+function start(target, headers, via, socket) {
+  if (socket) {
+    const name = target.hostname.replace(/^\[|\]$/g, '');
+    return https.get(target, { headers, agent: false, createConnection: () => tls.connect({ socket, servername: net.isIP(name) ? '' : name, host: name }) });
+  }
+  if (!via) return (target.protocol === 'https:' ? https : http).get(target, { headers });
+  return http.get({ path: target.origin + target.pathname + target.search, headers: Object.assign({ Host: target.host }, target.username ? { Authorization: 'Basic ' + Buffer.from(decodeURIComponent(target.username) + ':' + decodeURIComponent(target.password)).toString('base64') } : {}, headers), host: '127.0.0.1', port: via.port, agent: false });
+}
+
 /** GET che segue i rinvii. Dà la risposta aperta, con `finalUrl`. */
 function open(url, options, hops) {
-  const { headers = {}, timeout = 15000 } = options || {};
+  const { headers = {}, timeout = 15000, via = null } = options || {};
   const left = hops === undefined ? 5 : hops;
-  return new Promise((done, failed) => {
+  return new Promise(async (done, failed) => {
     let target;
     try { target = new URL(url); } catch (e) { failed(new UserError('Indirizzo non valido')); return; }
     if (target.protocol !== 'http:' && target.protocol !== 'https:') { failed(new UserError('Si aprono solo indirizzi http e https')); return; }
     const sent = Object.assign({}, headers);
     if (!has(sent, 'user-agent')) sent['User-Agent'] = USER_AGENT;
     let req;
-    try {
-      req = (target.protocol === 'https:' ? https : http).get(target, { headers: sent });
-    } catch (e) { failed(new UserError('Intestazioni della lista non valide')); return; }
+    const tunnel = via && (!isLocal(target.hostname) || via.private.some((n) => within(target.hostname, n))) ? via : null;
+    let socket = null;
+    if (tunnel && target.protocol === 'https:') try { socket = await connect(target, tunnel, timeout); } catch (e) { failed(new UserError('La VPN non raggiunge il sito')); return; }
+    try { req = start(target, sent, tunnel, socket); } catch (e) { if (socket) socket.destroy(); failed(new UserError('Intestazioni della lista non valide')); return; }
     const timer = setTimeout(() => { req.destroy(); failed(new UserError('Il sito non risponde in tempo')); }, timeout);
     req.on('error', (e) => { clearTimeout(timer); failed(new UserError(/CERT|SSL|TLS/i.test(e.code || '') ? 'Certificato HTTPS del sito non valido' : 'Sito non raggiungibile')); });
     req.on('response', (res) => {
@@ -41,12 +80,14 @@ function open(url, options, hops) {
         // Le credenziali date per un sito non vanno a un altro.
         const keep = {};
         for (const k of Object.keys(headers)) if (next.host === target.host || !/^(authorization|cookie)$/i.test(k)) keep[k] = headers[k];
-        open(next.href, { headers: keep, timeout }, left - 1).then(done, failed);
+        open(next.href, { headers: keep, timeout, via }, left - 1).then(done, failed);
         return;
       }
       if (res.statusCode < 200 || res.statusCode >= 300) {
         res.destroy();
-        failed(new UserError(res.statusCode === 401 || res.statusCode === 403 ? 'Il sito rifiuta l\'accesso (HTTP ' + res.statusCode + ')' : 'Il sito risponde con un errore (HTTP ' + res.statusCode + ')'));
+        const error = new UserError(tunnel && res.statusCode >= 502 && !res.headers.server ? 'La VPN o il sito non rispondono' : res.statusCode === 401 || res.statusCode === 403 ? 'Il sito rifiuta l\'accesso (HTTP ' + res.statusCode + ')' : 'Il sito risponde con un errore (HTTP ' + res.statusCode + ')');
+        error.status = res.statusCode;
+        failed(error);
         return;
       }
       res.finalUrl = target.href;

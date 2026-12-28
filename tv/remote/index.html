@@ -30,6 +30,10 @@
     <label for="sort">Ordine e numeri dei canali</label>
     <select id="sort"></select>
   </div>
+  <div id="route-field">
+    <label for="route">Passa da</label>
+    <select id="route"></select>
+  </div>
   <h2 id="subtitle"></h2>
   <div id="search-field">
     <label for="search" class="hidden">Cerca</label>
@@ -46,6 +50,7 @@
   <div id="home-buttons" class="row">
     <a id="add" class="button main" href="#new">Aggiungi playlist</a>
     <button id="refresh">Aggiorna tutte</button>
+    <a id="vpn-link" class="button" href="#vpn">VPN</a>
   </div>
   <button id="leave" class="quiet">Scollega questo dispositivo</button>
 </main>
@@ -76,6 +81,39 @@
   </div>
   <button id="save" class="main">Salva</button>
 </form>
+
+<section id="vpn" hidden>
+  <div id="vpn-general">
+    <label class="check"><input id="vpn-on" type="checkbox" class="switch" role="switch"> VPN accese</label>
+    <label for="vpn-everything">Tutto ciò che non ha una scelta sua passa da</label>
+    <select id="vpn-everything"></select>
+    <p class="info">Per una sola playlist, gruppo o canale: aprilo dall'elenco delle playlist, o tocca ⠿ accanto al nome.</p>
+    <label class="check"><input id="vpn-auto" type="checkbox" class="switch" role="switch"> Se un canale è bloccato per Paese, cerca da sola la VPN giusta</label>
+    <ul id="vpn-list"></ul>
+    <div id="vpn-chosen">
+      <h2>Scelte fatte</h2>
+      <ul id="vpn-rules"></ul>
+    </div>
+  </div>
+  <h2>Aggiungi una VPN</h2>
+  <form id="vpn-add">
+    <p class="info">Serve il file .ovpn (OpenVPN) o .conf (WireGuard) che dà il tuo servizio VPN. Vale solo per Palinsestra, non per il resto del dispositivo.</p>
+    <label for="vpn-file">File</label>
+    <input id="vpn-file" type="file">
+    <details>
+      <summary>Oppure incolla il testo</summary>
+      <label for="vpn-text" class="hidden">Testo del file</label>
+      <textarea id="vpn-text" rows="6" autocapitalize="none" autocomplete="off" spellcheck="false"></textarea>
+    </details>
+    <label for="vpn-name">Nome</label>
+    <input id="vpn-name" maxlength="60" autocomplete="off" placeholder="Svizzera">
+    <label for="vpn-user">Utente (solo se il servizio lo chiede)</label>
+    <input id="vpn-user" autocapitalize="none" autocomplete="off" spellcheck="false">
+    <label for="vpn-password">Password</label>
+    <input id="vpn-password" type="password" autocomplete="new-password">
+    <button id="vpn-save" class="main">Aggiungi</button>
+  </form>
+</section>
 
 <p id="message" role="status" aria-live="polite"></p>
 <script src="remote.js"></script>

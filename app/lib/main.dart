@@ -149,7 +149,11 @@ Future<void> main(List<String> args) async {
   // Dove scrivere è scomodo (TV, telefoni) le playlist si gestiscono anche da
   // un altro dispositivo.
   final remote = Platform.isAndroid
-      ? await RemoteLists.load(File('${root}remote.json'), library: library)
+      ? await RemoteLists.load(
+          File('${root}remote.json'),
+          library: library,
+          vpn: vpn,
+        )
       : null;
   final devices = await DeviceManager.load(
     File('${root}devices.json'),

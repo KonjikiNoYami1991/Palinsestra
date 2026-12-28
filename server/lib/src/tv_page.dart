@@ -442,6 +442,8 @@ function askProgrammes(list) {
 
 let tried = new Set();   // varianti cadute da quando si guarda questo canale
 let attempt = 0;         // cambia a ogni apertura: le risposte vecchie si ignorano
+/// Che cosa ha scoperto il servizio di un canale che non parte.
+let note = '';
 let engine = null, zapTimer, startTimer, againTimer, failures = 0, paused = false;
 
 function close() {
@@ -497,6 +499,7 @@ function play(channel) {
   detour = null;
   tried = new Set();
   failures = 0;
+  note = '';
   if (!channel.item) store.set(LAST, channel.id);
   say('');
   const i = shown.indexOf(channel);
@@ -537,7 +540,9 @@ async function locate(channel, alive) {
     return { url: found.url, relay: found.url };
   }
   if (host) {
-    const found = await get('source?id=' + encodeURIComponent(channel.id));
+    const found = await get('source?id=' + encodeURIComponent(channel.id) + (failures ? '&failed=1' : ''));
+    if (found.note) note = found.note;
+    channel.via = found.vpn;
     channel.kind = found.kind;
     return { url: found.url, relay: at(found.relay) };
   }
@@ -605,7 +610,7 @@ function open(channel, index) {
     const spare = !started && (channel.variants || []).find((v) => v.safe && stream.safe && !tried.has(v.id));
     if (spare) { detour = spare.id; open(channel); showBar(); return; }
     failures = started ? 1 : failures + 1;
-    if (failures > 3) { say('«' + channel.name + '» non parte. OK per riprovare, ' + (channel.variants ? '→ per un\'altra versione, ' : '') + '↑ ↓ per cambiare canale.', true, true); return; }
+    if (failures > 3) { say('«' + channel.name + '» non parte. ' + (note ? note + ' ' : '') + 'OK per riprovare, ' + (channel.variants ? '→ per un\'altra versione, ' : '') + '↑ ↓ per cambiare canale.', true, true); return; }
     say('Nessun segnale da «' + channel.name + '». Riprovo…', true, true);
     againTimer = setTimeout(() => open(channel, started ? index : 0), 2000 * failures);
   };
@@ -886,7 +891,14 @@ tick();
 setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 30000);
 
 // Liste cambiate dal telefono: si prendono i canali nuovi, senza fermare il video.
-if (host) host.onchange = (change) => { if (change.lists) start(); };
+if (host) host.onchange = async (change) => {
+  if (change.lists || change.vpn) await start();
+  if (!change.vpn || !playing || view !== 'watch') return;
+  // Chi guarda riparte solo se la sua strada è cambiata.
+  const channel = playing, stream = channel.variants ? channel.variants[versionOf(channel)] : channel;
+  const found = await get('source?id=' + encodeURIComponent(stream.id)).catch(() => null);
+  if (found && playing === channel && found.vpn !== stream.via) { failures = 0; open(channel); }
+};
 if (host || token) start(); else pair();
 ''';
 
@@ -1165,14 +1177,14 @@ function chooseVpn(c, done, of) {
   const path = 'tv/vpn?channel=' + encodeURIComponent(c.id) + '&of=' + of;
   attempted(async () => {
     const v = await read(path), names = new Map(v.profiles.map((p) => [p.id, p.name]));
-    if (!v.profiles.length) { say('Nessuna VPN. Si aggiunge ' + (host ? 'dal telefono: Impostazioni, «Gestisci dal telefono o dal computer».' : 'dalla pagina del server.'), true); return; }
+    if (!v.profiles.length) { say('Nessuna VPN. Si aggiunge ' + (host ? 'dal telefono, con «Gestisci dal telefono o dal computer».' : 'dalla pagina del server.'), true); return; }
     if (!v.editable) { say('La VPN la sceglie chi amministra il server.', true); return; }
     const nameOf = (id) => names.get(id) || 'rete normale';
     const pick = (body) => () => attempted(async () => {
       await ask('PUT', path, body);
       if (done) done();
       // Chi guarda riparte dalla strada nuova.
-      if (playing && !playing.item) { failures = 0; open(playing); }
+      if (!host && playing && !playing.item) { failures = 0; open(playing); }
     });
     const options = [[(of === 'playlist' ? 'Come tutto il resto' : 'Come ' + (of === 'group' ? 'la playlist' : 'il gruppo')) + ' (' + nameOf(v.inherited) + ')', pick({ inherit: true })], ['Rete normale', pick({ vpn: null })]]
       .concat(v.profiles.map((p) => ['VPN ' + p.name, pick({ vpn: p.id })]));
@@ -1553,10 +1565,11 @@ extra = {
   active: () => !!features,
   /// Nell'app che fa da sé, di tutto questo c'è solo la scelta della VPN.
   vpn: false,
-  channel: (c) => (features ? openGuide(c) : chooseVpn(c)),
+  channel: openGuide,
   key(name) {
-    if (!features) return false;
     const c = view === 'watch' ? playing : view === 'browse' ? shown[selected] : view === 'guide' ? guide.channel() : null;
+    if (!features && extra.vpn && name === 'yellow' && c) { chooseVpn(c); return true; }
+    if (!features) return false;
     if (name === 'blue') { openSearch(); return true; }
     if (!c || c.item) return false;
     if (name === 'red') recordNow(c); else if (name === 'yellow') toggleFavorite(c).then(render); else return false;

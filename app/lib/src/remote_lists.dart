@@ -16,6 +16,8 @@ import 'lcn.dart';
 import 'library_controller.dart';
 import 'remote_page.dart';
 import 'remote_view.dart';
+import 'remote_vpn.dart';
+import 'vpn.dart';
 
 /// Un indirizzo IPv4 privato, cioè di una rete di casa (o di questo stesso
 /// dispositivo).
@@ -60,15 +62,21 @@ class RemoteLists extends ChangeNotifier {
     this.file,
     this.port = defaultPort,
     Lcn? lcn,
+    VpnController? vpn,
   }) : _view = RemoteView(library, lcn ?? Lcn()) {
+    if (vpn != null && vpn.available) {
+      _vpn = RemoteVpn(vpn, library, _view);
+      _view.ruleOf = _vpn!.ruleOf;
+    }
     library.addListener(_follow);
   }
 
   static Future<RemoteLists> load(
     File file, {
     required LibraryController library,
+    VpnController? vpn,
   }) async {
-    final remote = RemoteLists(library: library, file: file);
+    final remote = RemoteLists(library: library, file: file, vpn: vpn);
     try {
       if (jsonDecode(await file.readAsString()) case {
         'devices': final List<Object?> all,
@@ -99,6 +107,7 @@ class RemoteLists extends ChangeNotifier {
   final int port;
 
   final RemoteView _view;
+  RemoteVpn? _vpn;
 
   @visibleForTesting
   RemoteView get view => _view;
@@ -446,6 +455,7 @@ class RemoteLists extends ChangeNotifier {
       '/api/show' => (data) => _view.show(_find(data).id, data),
       '/api/place' => _place,
       '/api/sort' => _sort,
+      '/api/vpn' => _vpn?.change ?? _unknown,
       '/api/leave' => null,
       _ => _unknown,
     };
@@ -494,6 +504,7 @@ class RemoteLists extends ChangeNotifier {
     'guide': false,
     'loading': library.loading,
     'orders': _view.lcn.options(),
+    'vpn': _vpn?.about(),
     'lists': [
       for (final s in library.sources)
         {
@@ -512,6 +523,7 @@ class RemoteLists extends ChangeNotifier {
           'count': library.statusOf(s.id)?.entries,
           'error': library.errors[s.id],
           'sort': _view.sortOf(s.id),
+          ...?_vpn?.ruleOf(RouteTarget.source(s.id)),
         },
     ],
   };

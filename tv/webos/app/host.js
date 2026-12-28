@@ -4,7 +4,7 @@
 // Ponte tra le pagine dell'app e il servizio interno (tv/webos/service).
 'use strict';
 (() => {
-  const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices';
+  const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices', VPN = 'palinsestra-vpn';
   let bridge = null, address = null, launching = null;
   // Ultima modifica ricevuta dal servizio (vedi `rev` in service/server.js).
   let rev = 0, following = false, pairing = false;
@@ -25,7 +25,7 @@
     } catch (e) { done(null); }
   });
   function backup() {
-    const at = Date.now(), copy = { at, [LISTS]: localStorage.getItem(LISTS), [DEVICES]: localStorage.getItem(DEVICES) };
+    const at = Date.now(), copy = { at, [LISTS]: localStorage.getItem(LISTS), [DEVICES]: localStorage.getItem(DEVICES), [VPN]: localStorage.getItem(VPN) };
     localStorage.setItem(AT, String(at));
     return database.then((db) => new Promise((done) => {
       if (!db) { done(); return; }
@@ -41,7 +41,7 @@
     get.onsuccess = () => {
       const copy = get.result;
       if (copy && copy.at > Number(localStorage.getItem(AT) || 0)) {
-        for (const key of [LISTS, DEVICES]) if (copy[key]) localStorage.setItem(key, copy[key]);
+        for (const key of [LISTS, DEVICES, VPN]) if (copy[key]) localStorage.setItem(key, copy[key]);
         localStorage.setItem(AT, String(copy.at));
       } else if (!copy && localStorage.getItem(LISTS)) backup();
       done();
@@ -56,8 +56,10 @@
     return all;
   }
 
-  const push = (load) => call('POST', 'lists', { rev, lists: lists(), devices: loadDevices(), load });
+  const push = (load) => call('POST', 'lists', { rev, lists: lists(), devices: loadDevices(), vpn: loadVpn(), load });
   const loadDevices = () => load(DEVICES);
+  const loadVpn = () => { try { return JSON.parse(localStorage.getItem(VPN)); } catch (e) { return null; } };
+  const hasVpn = () => ((loadVpn() || {}).profiles || []).length > 0;
 
   /** Tiene aperta la richiesta: finché c'è, webOS non chiude il servizio. */
   function launch() {
@@ -105,26 +107,28 @@
 
   /**
    * Segue le modifiche fatte da telefoni e computer: le salva qui e, con la
-   * richiesta dopo, lo conferma al servizio. Solo se c'è qualcuno collegato.
+   * richiesta dopo, lo conferma al servizio. Solo se c'è
+   * qualcuno collegato, o una VPN: la può scegliere anche il telecomando.
    */
   async function follow() {
     if (following) return;
     following = true;
     // Anche tolto l'ultimo dispositivo c'è da confermarlo al servizio.
     let unconfirmed = false;
-    while (pairing || unconfirmed || loadDevices().length) {
+    while (pairing || unconfirmed || loadDevices().length || hasVpn()) {
       try {
         // Con l'app nascosta webOS può chiudere il servizio: non va riaperto.
         if (document.hidden) { await new Promise((done) => setTimeout(done, 1000)); continue; }
         const r = await ask('GET', 'remote?rev=' + rev);
         unconfirmed = r.rev !== rev;
         if (!unconfirmed) continue;
-        const before = JSON.stringify(lists());
+        const before = JSON.stringify(lists()), vpn = localStorage.getItem(VPN);
         keep(LISTS, r.lists);
         keep(DEVICES, r.devices);
+        keep(VPN, r.vpn);
         await backup();
         rev = r.rev;
-        if (api.onchange) api.onchange({ lists: JSON.stringify(r.lists) !== before, devices: r.devices });
+        if (api.onchange) api.onchange({ lists: JSON.stringify(r.lists) !== before, devices: r.devices, vpn: JSON.stringify(r.vpn) !== vpn });
       } catch (e) { await new Promise((done) => setTimeout(done, 3000)); }
     }
     following = false;
@@ -147,7 +151,7 @@
     urls: async () => (await ask('GET', 'remote?rev=-1')).urls,
     /** Falso se la TV non ha spazio o non permette di salvare. */
     save: (all) => { try { keep(LISTS, all); } catch (e) { return false; } if (address) push(false).catch(() => {}); return true; },
-    unpairAll: () => { keep(DEVICES, []); return ask('POST', 'lists', { rev, lists: lists(), devices: [] }); },
+    unpairAll: () => { keep(DEVICES, []); return ask('POST', 'lists', { rev, lists: lists(), devices: [], vpn: loadVpn() }); },
     settings: () => { location.href = 'index.html#lists'; },
     onchange: null,
   };

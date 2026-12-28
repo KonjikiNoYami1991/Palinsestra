@@ -54,7 +54,7 @@ function cleanDevices(raw) {
 class Remote {
   /**
    * `library` risponde a `state()`, `groups(data)` e `channels(data)`, ed
-   * esegue `add`, `edit`, `move`, `remove`, `refresh`, `show`, `place`, `sort`. `changed()` è chiamata, e attesa, quando
+   * esegue `add`, `edit`, `move`, `remove`, `refresh`, `show`, `place`, `sort`, `changeVpn`. `changed()` è chiamata, e attesa, quando
    * cambiano i dispositivi.
    */
   constructor(library, changed) {
@@ -182,7 +182,7 @@ class Remote {
     const action = req.url.startsWith('/api/') ? req.url.slice(5) : '';
     if (req.method === 'GET' && action === 'state') { reply(res, 200, this.library.state()); return; }
     const look = action === 'groups' || action === 'channels';
-    if (req.method !== 'POST' || !(look || ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'leave'].includes(action))) { reply(res, 404, { message: 'Non trovato' }); return; }
+    if (req.method !== 'POST' || !(look || ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'leave'].includes(action))) { reply(res, 404, { message: 'Non trovato' }); return; }
     const data = await body(req);
     if (look) { reply(res, 200, await this.library[action](data)); return; }
     if (action === 'leave') {
@@ -198,7 +198,7 @@ class Remote {
     if (!work) {
       if (this.busy) throw new UserError('Sto ancora facendo la modifica di prima');
       this.busy = true;
-      work = this.library[action](data);
+      work = this.library[action === 'vpn' ? 'changeVpn' : action](data);
       const free = () => { this.busy = false; };
       work.then(free, free);
       if (data.op) this.done.set(String(data.op), work);
@@ -217,11 +217,11 @@ function reply(res, status, data) {
 }
 
 /** Corpo JSON di una richiesta: sempre un oggetto. */
-function body(req) {
+function body(req, max) {
   return new Promise((done, failed) => {
     const parts = [];
     let size = 0;
-    req.on('data', (c) => { size += c.length; if (size > 200000) { req.destroy(); failed(new UserError('Troppi dati')); } else parts.push(c); });
+    req.on('data', (c) => { size += c.length; if (size > (max || 200000)) { req.destroy(); failed(new UserError('Troppi dati')); } else parts.push(c); });
     req.on('end', () => {
       let data = null;
       try { data = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch (e) { /* sotto */ }
