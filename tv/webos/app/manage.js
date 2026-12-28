@@ -214,7 +214,7 @@
         { key: 'aggiungi', name: 'Aggiungi una playlist', text: state.lists.length ? '' : 'Palinsestra non contiene canali: serve una tua lista legale', open: addPage },
         ...(state.lists.length ? [{ key: 'aggiorna', name: state.loading ? 'Aggiornamento in corso…' : 'Aggiorna tutte', off: state.loading, open: () => { if (!state.loading) change('refresh', {}); } }] : []),
         ...(state.vpn ? [{ key: 'vpn', name: '⇄ VPN', right: hasVpn() ? (state.vpn.on ? 'Accese' : 'Spente') : '', open: vpnPage }] : []),
-        { key: 'dispositivi', name: 'Telefoni, computer e app collegati', right: String(state.devices.length || ''), open: devicesPage },
+        { key: 'dispositivi', name: 'Gestisci dal telefono o dal computer', right: state.devices.length ? count(state.devices.length, 'collegato', 'collegati') : '', open: () => (state.devices.length ? devicesPage() : pair()) },
         { key: 'server', name: 'Usa un server Palinsestra', open: () => { stop(); host.settings(); } },
       ])),
       empty: 'Un momento…',
@@ -291,7 +291,7 @@
       // Appena aggiunta si va ai suoi gruppi: di solito è la cosa da fare dopo.
       const added = state.lists.find((l) => !known.includes(l.id));
       backTo(home);
-      if (added) { listPage(added.id); itemsPage(added.id); say('Aggiunta: ' + about(added) + '. Scegli i gruppi da vedere.'); }
+      if (added) { home.selected = state.lists.indexOf(added); listPage(added.id); itemsPage(added.id); say('Aggiunta: ' + about(added) + '. Scegli i gruppi da vedere.'); }
       return true;
     };
     const more = [

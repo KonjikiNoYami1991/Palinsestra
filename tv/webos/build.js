@@ -17,7 +17,7 @@ const app = path.join(out, 'app'), service = path.join(out, 'service');
 fs.rmSync(out, { recursive: true, force: true });
 const copy = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); };
 for (const [from, to] of [[path.join(here, 'app'), app], [path.join(here, 'service'), service]]) for (const f of fs.readdirSync(from)) copy(path.join(from, f), path.join(to, f));
-for (const f of ['tv.css', 'tv.js', 'extra.js', 'guide.js']) copy(path.join(root, 'tv', 'ui', f), path.join(app, 'tv', f));
+for (const f of ['tv.css', 'tv.js', 'extra.js', 'guide.js', 'probe.js', 'info.js']) copy(path.join(root, 'tv', 'ui', f), path.join(app, 'tv', f));
 for (const f of ['index.html', 'remote.css', 'remote.js']) copy(path.join(root, 'tv', 'remote', f), path.join(service, 'page', f));
 for (const f of fs.readdirSync(path.join(root, 'data', 'lcn'))) if (f.endsWith('.json')) copy(path.join(root, 'data', 'lcn', f), path.join(service, 'page', 'lcn', f));
 copy(path.join(root, 'third_party', 'mpegts', 'mpegts.js'), path.join(app, 'tv', 'mpegts.js'));

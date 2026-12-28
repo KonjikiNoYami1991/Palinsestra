@@ -9,7 +9,7 @@ per **computer** puoi usare il browser di un altro dispositivo collegato alla **
 ## Collegarsi
 
 1. Su Palinsestra apri la gestione:
-   - **TV LG**: ultimo gruppo dell'elenco, **Liste e impostazioni**, poi **Gestisci dal telefono o dal computer**;
+   - **TV LG**: in cima ai gruppi, **Gestisci**, poi **Gestisci dal telefono o dal computer**;
    - **Android e computer**: **Impostazioni › Altri dispositivi**, poi **Collega un dispositivo**.
 2. Sul telefono o sul computer apri nel browser l'indirizzo mostrato, per esempio `http://192.168.1.50:8755`.
 3. Scrivi il codice di sei cifre. **Serve solo la prima volta**: poi basta riaprire la pagina (mettila tra i preferiti).

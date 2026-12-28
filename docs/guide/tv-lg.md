@@ -59,7 +59,7 @@ Senza telefono né computer fai le stesse cose dalla voce **Gestisci**, in cima 
 | Spostare un gruppo o un canale | **→** sul gruppo, o **OK** sul canale, poi *Sposta*: ↑ ↓ e **OK**. Per annullare, di nuovo **→** |
 | Numeri del digitale terrestre, per Paese e regione | lista → **Ordine e numeri dei canali** |
 | VPN | **VPN**; per una lista, un gruppo o un canale c'è **Passa da** |
-| Dispositivi collegati | **Telefoni, computer e app collegati** |
+| Collegare e scollegare altri dispositivi | **Gestisci dal telefono o dal computer** |
 | Passare a un server | **Usa un server Palinsestra** |
 
 Due cose dal telecomando non si possono fare: leggere un file da una **chiavetta USB**, perché

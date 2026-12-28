@@ -39,6 +39,12 @@ const tvHtml = r'''
   </div>
   <div id="bar-foot"><div id="bar-buttons"></div><p id="bar-hints"></p></div>
 </section>
+<section id="info" aria-label="Info tecniche" hidden>
+  <h2>Info tecniche</h2>
+  <p id="info-name"></p>
+  <dl id="info-rows"></dl>
+  <p class="hint">Indietro chiude</p>
+</section>
 <section id="panel" hidden>
   <header><h1 id="panel-title"></h1><p id="panel-note"></p></header>
   <form id="panel-find"><input id="panel-input" aria-label="Che cosa cerchi?" placeholder="Canali, programmi, film e serie" autocomplete="off" maxlength="100"></form>
@@ -76,6 +82,8 @@ const tvHtml = r'''
 <script src="tv/tv.js"></script>
 <script src="tv/extra.js"></script>
 <script src="tv/guide.js"></script>
+<script src="tv/probe.js"></script>
+<script src="tv/info.js"></script>
 </body>
 </html>
 ''';
@@ -148,10 +156,17 @@ span.logo img { width: 100%; height: 100%; object-fit: contain; }
 #bar-left, #bar-next { color: var(--soft); white-space: nowrap; }
 #bar .progress { margin: .9rem 0; }
 #bar-foot { grid-column: 1 / 3; display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
-#bar-buttons { flex: none; display: flex; gap: 1rem; }
-#bar-buttons button { padding: .8rem 1.8rem; font: inherit; font-size: 1.6rem; color: inherit; background: rgba(255, 255, 255, .1); border: .25rem solid transparent; border-radius: 4rem; cursor: pointer; white-space: nowrap; }
+#bar-buttons { flex: none; display: flex; gap: .7rem; }
+#bar-buttons button { padding: .8rem 1.3rem; font: inherit; font-size: 1.6rem; color: inherit; background: rgba(255, 255, 255, .1); border: .25rem solid transparent; border-radius: 4rem; cursor: pointer; white-space: nowrap; }
 #bar-buttons .selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
 #bar-hints { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--soft); font-size: 1.5rem; white-space: nowrap; }
+#info { position: absolute; top: 2.7rem; left: 4.8rem; width: 48rem; padding: 1.6rem 2rem; border-radius: 1.2rem; background: rgba(8, 13, 11, .88); font-size: 1.5rem; cursor: pointer; }
+#info h2 { font-size: 1.9rem; color: var(--accent); }
+#info-name { margin-bottom: .8rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#info dl { display: grid; grid-template-columns: 15rem 1fr; gap: .25rem 1rem; }
+#info dt, #info .none, #info .hint { color: var(--soft); }
+#info dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+#info .hint { margin-top: .8rem; }
 #panel { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 2.7rem 4.8rem; background: var(--bg); display: grid; grid-template: auto auto 1fr auto / 34rem 1fr; gap: 1.5rem 2.5rem; }
 #panel header { grid-column: 1 / 3; display: flex; justify-content: space-between; align-items: baseline; gap: 2rem; }
 #panel h1 { font-size: 2.25rem; color: var(--accent); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -250,6 +265,8 @@ let playing = null;      // canale scelto, anche se deve ancora partire
 let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.js)
 let extra = null;        // le funzioni in più di un server: tv/ui/extra.js
 let guide = null;        // la guida a griglia: tv/ui/guide.js
+let info = null;         // informazioni tecniche: tv/ui/info.js
+let source = null;       // da dove arriva il video aperto: { url, relay, kind, via }
 let previous = null;     // canale guardato prima di questo (tasto 0)
 const programmes = new Map();
 
@@ -268,6 +285,7 @@ const ICONS = {
   '⇄': ['M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4'],
   '●': ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', true],
   '▶': ['M6 4l14 8-14 8z', true],
+  'ⓘ': ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v6M12 7v.5'],
   '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
   '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
   '⚙': ['M3 7h9M20 7h1M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM3 17h1M12 17h9M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6z'],
@@ -576,6 +594,7 @@ let engine = null, zapTimer, startTimer, againTimer, failures = 0, paused = fals
 
 function close() {
   attempt++;
+  source = null;
   endProbes();
   clearTimeout(startTimer);
   clearTimeout(againTimer);
@@ -768,6 +787,7 @@ function open(channel, index) {
   locate(stream, alive)
     .then((where) => {
       if (!alive()) return null;
+      source = Object.assign({ kind: stream.kind, via: stream.via }, where);
       list = ways(stream, where);
       return list[Math.min(index, list.length - 1)](video, alive);
     })
@@ -823,14 +843,16 @@ function hideBar() {
 /// Ciò che si può fare col canale: la freccia → porta qui, così non serve
 /// sapere a memoria i tasti (né averli).
 function actions() {
-  const c = playing;
-  if (!c || c.item) return [];
+  const c = playing, technical = ['ⓘ Info tecniche', () => { info.toggle(); showBar(); }];
+  if (!c) return [];
+  if (c.item) return [technical];
   const all = c.variants;
   return [
     ['▦ Guida TV', () => guide.open()],
     ['☰ Canali', openList],
     ...(all ? [['Versione ' + (versionOf(c) + 1) + ' di ' + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
     ...(extra ? extra.actions(c) : []),
+    technical,
   ];
 }
 
@@ -874,7 +896,7 @@ function drawBar() {
     if (total) left = 'mancano ' + extra.clock(Math.max(0, total - at));
     next = '';
     done = total ? Math.min(100, at / total * 100) + '%' : null;
-    hints = '← → 30 secondi · CH+ CH− 10 minuti · OK pausa · Indietro all\'elenco';
+    hints = '← → 30 secondi · CH+ CH− 10 minuti · OK pausa · ↑ info tecniche · Indietro all\'elenco';
   } else {
     const p = programmes.get(c.id) || {}, all = c.variants;
     if (all && all[versionOf(c)].name !== c.name) tags.push([all[versionOf(c)].name, '']);
@@ -919,6 +941,7 @@ function show(name) {
   if (name === 'panel' || name === 'guide') hideBar();
   if (name === 'guide') guide.draw();
   if (name === 'browse') { hideBar(); render(); }
+  if (info) info.draw();
 }
 
 let digits = '', digitsTimer;
@@ -1009,7 +1032,12 @@ function browseKey(key) {
 
 function watchKey(key) {
   const video = $('stage').querySelector('video');
+  if (action >= 0 && !$('bar').hidden && barKey(key)) return true;
+  // Indietro chiude prima le informazioni tecniche, e il video resta.
+  if (key === 'back' && info.isOpen()) { info.toggle(false); return true; }
+  if (key === 'info' && !$('bar').hidden) { info.toggle(); return true; }
   if (playing && playing.item) {
+    if (key === 'up') { showBar(); action = 0; showBar(); return true; }
     const step = { left: -30, right: 30, rewind: -30, forward: 30, pageUp: 600, pageDown: -600 }[key];
     if (step) { if (video) extra.seek(playing, video, step); showBar(); return true; }
     if (key === 'back' || key === 'stop') { const item = playing; stop(); say(''); extra.closed(item); return true; }
@@ -1020,7 +1048,6 @@ function watchKey(key) {
     showBar();
     return true;
   }
-  if (action >= 0 && !$('bar').hidden && barKey(key)) return true;
   switch (key) {
     case 'up': case 'pageUp': zap(1); break;
     case 'down': case 'pageDown': zap(-1); break;
@@ -1795,8 +1822,8 @@ extra = {
   /// Pulsanti e etichette per la barra sul video.
   actions: (c) => (!features ? extra.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : [] : [
     ...(features.recordings ? [['● Registra', () => recordNow(c)]] : []),
-    [isFavorite(c) ? '★ Togli dai preferiti' : '☆ Preferito', () => toggleFavorite(c).then(showBar)],
-    ['Programmi del canale', () => openGuide(c)],
+    [isFavorite(c) ? '★ Preferito' : '☆ Preferito', () => toggleFavorite(c).then(showBar)],
+    ['Programmi', () => openGuide(c)],
     ...(features.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : []),
   ]),
   tags: (c) => [
@@ -2091,5 +2118,473 @@ const tvGuideJs = r'''
     if (cell) openCell();
   });
   $('guide-rows').addEventListener('wheel', (e) => { row += e.deltaY > 0 ? 3 : -3; draw(); }, { passive: true });
+}
+''';
+
+const tvProbeJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Legge dal flusso ciò che il lettore di una TV non dice: codec, profilo, HDR,
+// canali e lingua dell'audio, bitrate. Solo lettura di byte, niente rete: chi
+// chiama porta il primo pezzo di un segmento o la playlist HLS.
+'use strict';
+const probe = (() => {
+  const H264 = { 66: 'Baseline', 77: 'Main', 88: 'Extended', 100: 'High', 110: 'High 10', 122: 'High 4:2:2', 244: 'High 4:4:4' };
+  const HEVC = { 1: 'Main', 2: 'Main 10', 3: 'Main Still Picture', 4: 'Range Extensions' };
+  const AAC = { 1: 'Main', 2: 'LC', 5: 'HE', 29: 'HE v2', 42: 'xHE' };
+  const curve = (n) => (n === 16 ? 'HDR10 (PQ)' : n === 18 ? 'HLG' : n === 1 || n === 6 || n === 13 || n === 14 || n === 15 ? 'no (SDR)' : undefined);
+
+  /// Lettore di bit; toglie i byte messi per non imitare un inizio (00 00 03).
+  function bits(data, from, to) {
+    const b = [];
+    for (let i = from; i < to; i++) if (!(data[i] === 3 && i >= from + 2 && !data[i - 1] && !data[i - 2])) b.push(data[i]);
+    let at = 0;
+    const u = (n) => { let v = 0; for (; n > 0; n--, at++) { if (at >= b.length * 8) throw new Error('fine'); v = v * 2 + ((b[at >> 3] >> (7 - (at & 7))) & 1); } return v; };
+    const ue = () => { let z = 0; while (!u(1)) if (++z > 32) throw new Error('ue'); return Math.pow(2, z) - 1 + u(z); };
+    const se = () => { const v = ue(); return v % 2 ? (v + 1) / 2 : -v / 2; };
+    return { u, ue, se, skip: (n) => { at += n; } };
+  }
+
+  /// Parte comune alle VUI di H.264 e HEVC, fino ai colori.
+  function colours(r, out) {
+    if (r.u(1) && r.u(8) === 255) r.skip(32);  // proporzioni
+    if (r.u(1)) r.skip(1);                     // overscan
+    if (r.u(1)) {
+      r.skip(4);
+      if (r.u(1)) { r.skip(8); out.hdr = curve(r.u(8)); r.skip(8); }
+    }
+    if (r.u(1)) { r.ue(); r.ue(); }            // posizione del colore
+  }
+
+  function h264(data, from, to) {
+    const r = bits(data, from + 1, to), out = { video: 'H.264' };
+    const profile = r.u(8);
+    const narrow = r.u(8) & 0x40;
+    out.profile = (profile === 66 && narrow ? 'Constrained ' : '') + (H264[profile] || 'profilo ' + profile) + ', livello ' + (r.u(8) / 10).toFixed(1);
+    try {
+      r.ue();
+      let chroma = 1;
+      if ([100, 110, 122, 244, 44, 83, 86, 118, 128].includes(profile)) {
+        chroma = r.ue();
+        if (chroma === 3) r.skip(1);
+        r.ue(); r.ue(); r.skip(1);
+        if (r.u(1)) for (let i = 0; i < (chroma === 3 ? 12 : 8); i++) if (r.u(1)) {
+          for (let j = 0, last = 8, next = 8; j < (i < 6 ? 16 : 64); j++) { if (next) next = (last + r.se() + 256) % 256; if (next) last = next; }
+        }
+      }
+      r.ue();
+      const order = r.ue();
+      if (order === 0) r.ue();
+      else if (order === 1) { r.skip(1); r.se(); r.se(); for (let n = r.ue(); n > 0; n--) r.se(); }
+      r.ue(); r.skip(1);
+      const w = (r.ue() + 1) * 16, map = r.ue() + 1, whole = r.u(1);
+      if (!whole) r.skip(1);
+      r.skip(1);
+      let x = 0, y = 0;
+      if (r.u(1)) { x = r.ue() + r.ue(); y = r.ue() + r.ue(); }
+      out.width = w - x * (chroma === 1 || chroma === 2 ? 2 : 1);
+      out.height = map * 16 * (2 - whole) - y * (chroma === 1 ? 2 : 1) * (2 - whole);
+      out.interlaced = !whole;
+      if (r.u(1)) {
+        colours(r, out);
+        if (r.u(1)) { const unit = r.u(32), scale = r.u(32); if (unit) out.fps = scale / unit / 2; }
+      }
+    } catch (e) { /* resta ciò che si è letto */ }
+    return out;
+  }
+
+  function hevc(data, from, to) {
+    const r = bits(data, from + 2, to), out = { video: 'HEVC' };
+    try {
+      r.skip(4);
+      const layers = r.u(3);
+      r.skip(1);
+      r.skip(3);
+      const profile = r.u(5);
+      r.skip(32 + 48);
+      out.profile = (HEVC[profile] || 'profilo ' + profile) + ', livello ' + (r.u(8) / 30).toFixed(1);
+      const has = [];
+      for (let i = 0; i < layers; i++) has.push([r.u(1), r.u(1)]);
+      if (layers) r.skip(2 * (8 - layers));
+      for (const [p, l] of has) r.skip((p ? 88 : 0) + (l ? 8 : 0));
+      r.ue();
+      const chroma = r.ue();
+      if (chroma === 3) r.skip(1);
+      let w = r.ue(), h = r.ue();
+      if (r.u(1)) { const k = chroma === 1 || chroma === 2 ? 2 : 1, v = chroma === 1 ? 2 : 1; w -= k * (r.ue() + r.ue()); h -= v * (r.ue() + r.ue()); }
+      out.width = w;
+      out.height = h;
+      r.ue(); r.ue();
+      const poc = r.ue() + 4;
+      for (let i = r.u(1) ? 0 : layers; i <= layers; i++) { r.ue(); r.ue(); r.ue(); }
+      for (let i = 0; i < 6; i++) r.ue();
+      if (r.u(1) && r.u(1)) for (let s = 0; s < 4; s++) for (let m = 0; m < 6; m += s === 3 ? 3 : 1) {
+        if (!r.u(1)) { r.ue(); continue; }
+        if (s > 1) r.se();
+        for (let i = 0; i < Math.min(64, 1 << (4 + (s << 1))); i++) r.se();
+      }
+      r.skip(2);
+      if (r.u(1)) { r.skip(8); r.ue(); r.ue(); r.skip(1); }
+      const sets = r.ue(), sizes = [];
+      for (let i = 0; i < sets; i++) {
+        if (i && r.u(1)) {
+          r.skip(1); r.ue();
+          let n = 0;
+          for (let j = 0; j <= sizes[i - 1]; j++) if (r.u(1) || r.u(1)) n++;
+          sizes.push(n);
+        } else {
+          const n = r.ue() + r.ue();
+          if (n > 32) throw new Error('rps');
+          for (let j = 0; j < n; j++) { r.ue(); r.skip(1); }
+          sizes.push(n);
+        }
+      }
+      if (r.u(1)) for (let n = r.ue(); n > 0; n--) r.skip(poc + 1);
+      r.skip(2);
+      if (r.u(1)) {
+        colours(r, out);
+        r.skip(3);
+        if (r.u(1)) { r.ue(); r.ue(); r.ue(); r.ue(); }
+        if (r.u(1)) { const unit = r.u(32), scale = r.u(32); if (unit) out.fps = scale / unit; }
+      }
+    } catch (e) { /* resta ciò che si è letto */ }
+    return out;
+  }
+
+  /// Cerca la descrizione del video (SPS) tra i byte di [d].
+  function picture(d, type) {
+    for (let i = 0; i + 8 < d.length; i++) {
+      if (d[i] || d[i + 1] || d[i + 2] !== 1) continue;
+      const n = i + 3;
+      if (type === 2) {
+        if (d[n] !== 0xb3) continue;
+        const rate = [0, 24000 / 1001, 24, 25, 30000 / 1001, 30, 50, 60000 / 1001, 60][d[n + 4] & 15];
+        return { video: 'MPEG-2', width: (d[n + 1] << 4) | (d[n + 2] >> 4), height: ((d[n + 2] & 15) << 8) | d[n + 3], fps: rate || undefined, hdr: 'no (SDR)' };
+      }
+      if (type === 0x1b ? (d[n] & 31) !== 7 : ((d[n] >> 1) & 63) !== 33) continue;
+      let end = n + 4;
+      while (end + 2 < d.length && !(d[end] === 0 && d[end + 1] === 0 && d[end + 2] <= 1)) end++;
+      return type === 0x1b ? h264(d, n, end + 2 < d.length ? end : d.length) : hevc(d, n, end + 2 < d.length ? end : d.length);
+    }
+    return null;
+  }
+
+  function sound(d, type) {
+    for (let i = 0; i + 8 < d.length; i++) {
+      if (type === 0x0f && d[i] === 0xff && (d[i + 1] & 0xf6) === 0xf0) {
+        const n = ((d[i + 2] & 1) << 2) | (d[i + 3] >> 6);
+        return { audio: 'AAC ' + (AAC[(d[i + 2] >> 6) + 1] || ''), channels: n === 7 ? 8 : n || undefined };
+      }
+      if ((type === 3 || type === 4) && d[i] === 0xff && (d[i + 1] & 0xe0) === 0xe0) {
+        const layer = 4 - ((d[i + 1] >> 1) & 3);
+        return { audio: 'MPEG layer ' + layer, channels: d[i + 3] >> 6 === 3 ? 1 : 2 };
+      }
+      if ((type === 0x81 || type === 0x87) && d[i] === 0x0b && d[i + 1] === 0x77) {
+        const many = [2, 1, 2, 3, 3, 4, 4, 5];
+        if (d[i + 5] >> 3 > 10) return { audio: 'Dolby Digital Plus', channels: many[(d[i + 4] >> 1) & 7] + (d[i + 4] & 1) };
+        const mode = d[i + 6] >> 5, r = bits(d, i + 6, i + 8);
+        r.skip(3);
+        if ((mode & 1) && mode !== 1) r.skip(2);
+        if (mode & 4) r.skip(2);
+        if (mode === 2) r.skip(2);
+        return { audio: 'Dolby Digital', channels: many[mode] + r.u(1) };
+      }
+    }
+    return null;
+  }
+
+  const SOUNDS = { 3: 'MPEG audio', 4: 'MPEG audio', 0x0f: 'AAC', 0x11: 'AAC', 0x81: 'Dolby Digital', 0x87: 'Dolby Digital Plus' };
+  const PICTURES = { 1: 'MPEG-1', 2: 'MPEG-2', 0x1b: 'H.264', 0x24: 'HEVC' };
+
+  function ts(d) {
+    let start = 0;
+    while (start < 188 * 3 && !(d[start] === 0x47 && d[start + 188] === 0x47 && d[start + 376] === 0x47)) start++;
+    if (d[start] !== 0x47 || d[start + 188] !== 0x47) return null;
+    let pmt = -1, map = null, first = null, last = null;
+    const parts = {}, sizes = {};
+    for (let p = start; p + 188 <= d.length; p += 188) {
+      if (d[p] !== 0x47) break;
+      const pid = ((d[p + 1] & 31) << 8) | d[p + 2], begins = d[p + 1] & 64, extra = (d[p + 3] >> 4) & 3;
+      let at = p + 4;
+      if (extra & 2) {
+        if (d[at] > 6 && d[at + 1] & 16) {
+          const clock = (d[at + 2] * 33554432 + (d[at + 3] << 17) + (d[at + 4] << 9) + (d[at + 5] << 1) + (d[at + 6] >> 7)) / 90000;
+          if (!first) first = { pid, clock, at: p };
+          else if (first.pid === pid && clock > first.clock) last = { clock, at: p };
+        }
+        at += d[at] + 1;
+      }
+      if (!(extra & 1) || at >= p + 188) continue;
+      if (pid === 0 && pmt < 0 && begins) {
+        at += d[at] + 1;
+        const end = at + 3 + (((d[at + 1] & 15) << 8) | d[at + 2]) - 4;
+        for (let i = at + 8; i + 3 < Math.min(end, p + 188); i += 4) if ((d[i] << 8) | d[i + 1]) { pmt = ((d[i + 2] & 31) << 8) | d[i + 3]; break; }
+      } else if (pid === pmt && !map && begins) {
+        at += d[at] + 1;
+        const end = Math.min(p + 188, at + 3 + (((d[at + 1] & 15) << 8) | d[at + 2]) - 4);
+        map = { sounds: [] };
+        for (let i = at + 12 + (((d[at + 10] & 15) << 8) | d[at + 11]); i + 4 < end;) {
+          let type = d[i], lang;
+          const one = ((d[i + 1] & 31) << 8) | d[i + 2], stop = i + 5 + (((d[i + 3] & 15) << 8) | d[i + 4]);
+          for (let k = i + 5; k + 1 < stop; k += d[k + 1] + 2) {
+            if (d[k] === 0x0a) lang = String.fromCharCode(d[k + 2], d[k + 3], d[k + 4]);
+            if (type === 6 && d[k] === 0x6a) type = 0x81;
+            if (type === 6 && d[k] === 0x7a) type = 0x87;
+          }
+          if (PICTURES[type] && !map.video) map.video = { pid: one, type };
+          else if (SOUNDS[type]) map.sounds.push({ pid: one, type, lang });
+          i = stop;
+        }
+      } else if (map) {
+        const video = map.video && map.video.pid === pid, audio = map.sounds[0] && map.sounds[0].pid === pid;
+        if (!video && !audio) continue;
+        if (begins) at += 9 + d[at + 8];
+        if ((sizes[pid] || 0) < (video ? 300000 : 6000) && (sizes[pid] || begins)) { (parts[pid] = parts[pid] || []).push(d.subarray(at, p + 188)); sizes[pid] = (sizes[pid] || 0) + p + 188 - at; }
+      }
+    }
+    if (!map) return null;
+    const joined = (pid) => { const out = new Uint8Array(sizes[pid] || 0); let n = 0; for (const x of parts[pid] || []) { out.set(x, n); n += x.length; } return out; };
+    const out = { container: 'MPEG-TS' };
+    if (map.video) Object.assign(out, { video: PICTURES[map.video.type] }, picture(joined(map.video.pid), map.video.type));
+    if (map.sounds[0]) {
+      const s = map.sounds[0];
+      Object.assign(out, { audio: SOUNDS[s.type] }, sound(joined(s.pid), s.type));
+      out.languages = map.sounds.map((x) => x.lang).filter(Boolean);
+    }
+    // Byte passati tra due orologi del flusso: il bitrate vero, tutto compreso.
+    if (last && last.clock - first.clock > 0.2 && last.clock - first.clock < 60) out.bitrate = (last.at - first.at) * 8 / (last.clock - first.clock);
+    return out;
+  }
+
+  /// Inizio di un segmento MP4: bastano le descrizioni dei codec.
+  function mp4(d) {
+    const find = (name, from) => { for (let i = from || 4; i + 4 < d.length; i++) if (d[i] === name.charCodeAt(0) && d[i + 1] === name.charCodeAt(1) && d[i + 2] === name.charCodeAt(2) && d[i + 3] === name.charCodeAt(3)) return i; return -1; };
+    if (find('ftyp') !== 4 && find('styp') !== 4 && find('moov') < 0) return null;
+    const out = { container: 'MP4' };
+    const avc = find('avcC'), hvc = find('hvcC');
+    if (avc > 0) { const n = (d[avc + 10] << 8) | d[avc + 11]; Object.assign(out, h264(d, avc + 12, Math.min(d.length, avc + 12 + n))); }
+    else if (hvc > 0) {
+      let at = hvc + 27;
+      for (let sets = d[hvc + 26]; sets > 0 && at + 5 < d.length; sets--) {
+        const type = d[at] & 63, n = (d[at + 3] << 8) | d[at + 4];
+        if (type === 33) Object.assign(out, hevc(d, at + 5, Math.min(d.length, at + 5 + n)));
+        at += 3;
+        for (let k = (d[at - 2] << 8) | d[at - 1]; k > 0 && at + 1 < d.length; k--) at += 2 + ((d[at] << 8) | d[at + 1]);
+      }
+    }
+    for (const [box, name] of [['mp4a', 'AAC'], ['ac-3', 'Dolby Digital'], ['ec-3', 'Dolby Digital Plus']]) {
+      const i = find(box);
+      // Per i Dolby il numero scritto qui non vale: lo dice solo il flusso.
+      if (i > 0) { out.audio = name; if (box === 'mp4a') out.channels = (d[i + 20] << 8) | d[i + 21] || undefined; break; }
+    }
+    return out;
+  }
+
+  /// Codec come li scrivono le playlist: `avc1.640028,mp4a.40.2`.
+  function named(codecs) {
+    const out = {};
+    for (const c of codecs.split(',').map((x) => x.trim())) {
+      const p = c.split('.');
+      if (/^avc[13]$/.test(p[0])) { out.video = 'H.264'; if (/^[0-9a-f]{6}$/i.test(p[1] || '')) out.profile = (H264[parseInt(p[1].slice(0, 2), 16)] || 'altro') + ', livello ' + (parseInt(p[1].slice(4), 16) / 10).toFixed(1); }
+      else if (/^(hvc1|hev1|dvh1|dvhe)$/.test(p[0])) {
+        out.video = 'HEVC';
+        if (p[0][0] === 'd') out.hdr = 'Dolby Vision';
+        else { const l = p.find((x) => /^[LH]\d+$/.test(x)); if (HEVC[p[1]]) out.profile = HEVC[p[1]] + (l ? ', livello ' + (l.slice(1) / 30).toFixed(1) : ''); }
+      } else if (p[0] === 'av01') out.video = 'AV1';
+      else if (p[0] === 'mp4a') out.audio = p[1] === '40' && AAC[p[2]] ? 'AAC ' + AAC[p[2]] : 'AAC';
+      else if (p[0] === 'ac-3') out.audio = 'Dolby Digital';
+      else if (p[0] === 'ec-3') out.audio = 'Dolby Digital Plus';
+    }
+    return out;
+  }
+
+  const attributes = (line) => { const out = {}; for (const m of line.matchAll(/([A-Z0-9-]+)=(?:"([^"]*)"|([^,]*))/g)) out[m[1]] = m[2] === undefined ? m[3] : m[2]; return out; };
+
+  /// Una playlist HLS: le qualità (`variants`) oppure i segmenti.
+  function playlist(text) {
+    const variants = [], sounds = [], segments = [];
+    let next = null, length = 0, map = null;
+    for (const line of text.split(/\r?\n/).map((l) => l.trim())) {
+      if (line.startsWith('#EXT-X-STREAM-INF:')) next = attributes(line.slice(18));
+      else if (line.startsWith('#EXT-X-MEDIA:')) { const a = attributes(line.slice(13)); if (a.TYPE === 'AUDIO') sounds.push(a); }
+      else if (line.startsWith('#EXT-X-MAP:')) map = attributes(line.slice(11)).URI;
+      else if (line.startsWith('#EXTINF:')) length = parseFloat(line.slice(8));
+      else if (line && line[0] !== '#') {
+        if (next) {
+          const size = /^(\d+)x(\d+)$/.exec(next.RESOLUTION || ''), group = sounds.filter((s) => s['GROUP-ID'] === next.AUDIO);
+          const main = group.find((s) => s.DEFAULT === 'YES') || group[0] || {};
+          const range = { PQ: 'HDR10 (PQ)', HLG: 'HLG', SDR: 'no (SDR)' }[next['VIDEO-RANGE']];
+          variants.push(Object.assign(named(next.CODECS || ''), {
+            uri: line, declared: Number(next['AVERAGE-BANDWIDTH'] || next.BANDWIDTH) || undefined, width: size ? Number(size[1]) : undefined, height: size ? Number(size[2]) : undefined,
+            fps: parseFloat(next['FRAME-RATE']) || undefined, channels: parseInt(main.CHANNELS, 10) || undefined, languages: main.LANGUAGE ? [main.LANGUAGE] : undefined,
+          }, range ? { hdr: range } : {}));
+          next = null;
+        } else segments.push({ uri: line, length });
+      }
+    }
+    return { variants, segments, map, encrypted: /#EXT-X-KEY:(?!METHOD=NONE)/.test(text) };
+  }
+
+  return { bytes: (d) => ts(d) || mp4(d), playlist, named };
+})();
+if (typeof module !== 'undefined') module.exports = probe;
+''';
+
+const tvInfoJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Informazioni tecniche del flusso, con le voci dell'app. Il lettore di una TV
+// dice poco: il resto si legge una volta sola dalla playlist HLS e dall'inizio
+// di un segmento (probe.js), e ciò che non si sa si scrive «non disponibile».
+// Mai indirizzi: possono contenere password.
+'use strict';
+{
+  const NA = 'non disponibile', ENOUGH = 700000;
+  let open = false, timer = null, seen = -1, facts = {}, vpn = null, before = null;
+
+  const video = () => $('stage').querySelector('video');
+  const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + ' canali');
+  const rate = (bps) => (bps >= 1e6 ? (bps / 1e6).toFixed(1).replace('.', ',') + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
+  const language = (code) => { try { return new Intl.DisplayNames(['it'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
+
+  /// I primi byte di [url]; poi si chiude, senza scaricare il resto.
+  async function start(url, enough) {
+    const stopper = new AbortController(), limit = setTimeout(() => stopper.abort(), 10000);
+    try {
+      const r = await fetch(url, { signal: stopper.signal });
+      if (!r.ok || !r.body) return null;
+      const reader = r.body.getReader(), parts = [];
+      let size = 0;
+      while (size < enough) {
+        const { done, value } = await reader.read().catch((e) => { if (size) return { done: true }; throw e; });
+        if (done) break;
+        parts.push(value);
+        size += value.length;
+      }
+      const all = new Uint8Array(size);
+      let n = 0;
+      for (const p of parts) { all.set(p, n); n += p.length; }
+      return all;
+    } finally { clearTimeout(limit); stopper.abort(); }
+  }
+
+  async function playlist(url) {
+    const data = await start(url, 4000000);
+    return data ? probe.playlist(new TextDecoder().decode(data)) : null;
+  }
+
+  /// Ciò che dice il flusso. Una seconda richiesta si fa solo se non occupa un
+  /// altro collegamento del fornitore: un segmento HLS, o ciò che il server
+  /// sta già ricevendo.
+  async function read(where, kind, item, keep) {
+    const base = new URL(where.relay, location.href).href;
+    if (kind === 'hls') {
+      let url = base, list = await playlist(url);
+      if (list && list.variants.length) {
+        const v = video(), h = v && v.videoHeight, same = list.variants.filter((x) => x.height === h);
+        // Quale qualità ha scelto la TV si capisce solo dall'immagine.
+        const one = list.variants.length === 1 ? list.variants[0] : same.length === 1 ? same[0] : null;
+        if (!one) { keep({ choices: list.variants.length }); return; }
+        const { uri, ...known } = one;
+        keep(Object.assign({ choices: list.variants.length }, known));
+        url = new URL(uri, url).href;
+        list = await playlist(url);
+      }
+      if (!list || !list.segments.length || list.encrypted) return;
+      if (list.map) keep(probe.bytes(await start(new URL(list.map, url).href, 100000) || new Uint8Array(0)) || {});
+      else keep(probe.bytes(await start(new URL(list.segments[list.segments.length - 1].uri, url).href, ENOUGH) || new Uint8Array(0)) || {});
+    } else if (!host && !item && kind !== 'file') keep(probe.bytes(await start(base, ENOUGH) || new Uint8Array(0)) || {});
+  }
+
+  function look() {
+    const v = video();
+    if (!playing || !source || seen === attempt || !v || !v.videoWidth) return;
+    const mine = seen = attempt, c = playing;
+    facts = {};
+    vpn = null;
+    before = null;
+    const keep = (more) => { if (mine !== attempt) return; for (const k of Object.keys(more)) if (more[k] !== undefined && more[k] !== '') facts[k] = more[k]; draw(); };
+    read(source, source.kind, c.item, keep).catch(() => {});
+    if (!c.item) {
+      get('vpn?channel=' + encodeURIComponent(c.id)).then((x) => {
+        const id = !x.enabled ? null : host ? source.via : x.own ? x.vpn : x.inherited, p = x.profiles.find((y) => y.id === id);
+        if (mine === attempt) { vpn = id ? p ? 'sì, «' + p.name + '»' : 'sì' : 'no, rete normale'; draw(); }
+      }).catch(() => {});
+    }
+  }
+
+  /// Fotogrammi mostrati e persi, se la TV li conta davvero.
+  function frames(v) {
+    const q = v && v.getVideoPlaybackQuality && v.getVideoPlaybackQuality();
+    if (!q || !q.totalVideoFrames) return {};
+    const now = { at: performance.now(), n: q.totalVideoFrames }, last = before;
+    if (!last || now.at - last.at > 1500) before = now;
+    const fps = last && now.at - last.at > 1500 && !v.paused ? (now.n - last.n) * 1000 / (now.at - last.at) : null;
+    return { fps, dropped: q.droppedVideoFrames, total: q.totalVideoFrames };
+  }
+
+  function rows() {
+    const v = video(), c = playing, f = Object.assign({}, facts), counted = frames(v);
+    if (engine && engine.mediaInfo) {
+      const m = engine.mediaInfo, s = engine.statisticsInfo || {}, more = probe.named([m.videoCodec, m.audioCodec].filter(Boolean).join());
+      Object.assign(f, Object.fromEntries(Object.entries(more).filter(([k]) => !f[k])));
+      f.fps = f.fps || m.fps;
+      f.channels = f.channels || m.audioChannelCount;
+      f.speed = s.speed ? s.speed * 8000 : undefined;
+    }
+    const w = v && v.videoWidth, h = v && v.videoHeight;
+    let ahead = null;
+    if (v) for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime;
+    const track = v && v.audioTracks && [...v.audioTracks].find((t) => t.enabled && t.language && t.language !== 'und');
+    const languages = track ? [track.language] : f.languages || [];
+    const kinds = { hls: 'HLS', ts: 'MPEG-TS continuo', file: 'file' };
+    const all = c.variants;
+    return [
+      ['Risoluzione', w ? w + '×' + h + (quality(v) ? ' (' + quality(v) + ')' : '') + (f.interlaced ? ', interlacciato' : '') : NA],
+      ['Fotogrammi', f.fps ? f.fps.toFixed(2).replace('.', ',') + ' fps' : counted.fps ? 'circa ' + Math.round(counted.fps) + ' fps' : NA],
+      ['Video', f.video || NA],
+      ['Profilo', f.profile || NA],
+      ['HDR', f.hdr || (f.video ? 'non dichiarato' : NA)],
+      ['Audio', f.audio ? f.audio + (f.channels ? ', ' + speakers(f.channels) : '') : f.channels ? speakers(f.channels) : NA],
+      ['Lingua audio', languages.length ? [...new Set(languages)].map(language).join(', ') : NA],
+      ['Bitrate', f.bitrate ? rate(f.bitrate) : f.speed ? rate(f.speed) : f.declared ? rate(f.declared) + ' (dichiarato)' : NA],
+      ['Buffer', ahead === null ? NA : ahead.toFixed(1).replace('.', ',') + ' s'],
+      ['Fotogrammi persi', counted.total ? counted.dropped + ' su ' + counted.total : NA],
+      ['Flusso', (kinds[source && source.kind] || NA) + (f.container === 'MP4' ? ', segmenti MP4' : '') + (f.choices > 1 ? ', ' + f.choices + ' qualità' : '')],
+      ['Decodifica', engine ? 'lettore web della TV' : 'lettore della TV (non dice se hardware)'],
+      ['VPN', vpn || NA],
+      ...(all ? [['Versione', (versionOf(c) + 1) + ' di ' + all.length + ': ' + all[versionOf(c)].name]] : []),
+    ];
+  }
+
+  function draw() {
+    $('info').hidden = !open || view !== 'watch' || !playing;
+    if ($('info').hidden) return;
+    look();
+    $('info-name').textContent = playing.name;
+    const list = rows(), box = $('info-rows');
+    while (box.children.length > list.length * 2) box.lastChild.remove();
+    while (box.children.length < list.length * 2) box.append(element('dt'), element('dd'));
+    // Si tocca solo ciò che cambia: sulle TV lente ogni ridisegno conta.
+    list.forEach(([name, value], i) => {
+      const [a, b] = [box.children[i * 2], box.children[i * 2 + 1]];
+      if (a.textContent !== name) a.textContent = name;
+      if (b.textContent !== value) { b.textContent = value; b.className = value === NA ? 'none' : ''; }
+    });
+  }
+
+  info = {
+    toggle(want) {
+      open = want === undefined ? !open : want;
+      clearInterval(timer);
+      if (open) timer = setInterval(draw, 2000);
+      draw();
+    },
+    isOpen: () => open,
+    draw,
+  };
+  $('info').addEventListener('click', () => info.toggle(false));
 }
 ''';
