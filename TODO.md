@@ -64,7 +64,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       declinazione completa anche in inglese, nota DRM)
 - [x] Repo, README (italiano e inglese), licenza GPL-3.0-or-later
 - [x] `tools/bootstrap.sh` (Dart SDK + dipendenze) e `tools/check.sh` (format + analyze + test a output minimo)
-- [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` su push/PR, solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire
+- [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` (dal 28/12 solo avvio a mano: repo privato, minuti finiti), solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire
 - [x] Aggiungere Flutter SDK a `bootstrap.sh` quando nasce `app/` (`tools/bootstrap.sh --flutter`)
 - [x] Dipendenze native incluse in `third_party/` (SQLite 3.55.0 compilato dal sorgente, mimalloc, libmpv per
       Windows/macOS/iOS/Android) con sha256 in `deps.tsv` e `tools/deps.sh` (verify/fetch/install): niente download da GitHub
@@ -446,7 +446,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi; pulsante e tasto I)
 - [x] Info tecniche anche su TV LG, Android TV e telefoni: profilo, HDR, lingua, fotogrammi persi, tipo di flusso, VPN
 - [x] «Mostra link» del canale ovunque, credenziali coperte finché non si chiede, codice QR locale sulle TV
-      (da provare su dispositivi veri; nella finestra staccata non c'è)
+      (da provare su dispositivi veri)
 - [~] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando.
       Fatti ultimo canale (Backspace, giallo) e numeri; manca il precaricamento
 - [x] Scorciatoie da tastiera e telecomando configurabili

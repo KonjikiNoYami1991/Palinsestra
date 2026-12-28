@@ -2,13 +2,15 @@
 # Controllo del sidecar WorldLiveTV (Python): formato, analisi e test senza rete.
 name: sidecar
 
+# Solo avvio a mano: repo privato, minuti di GitHub Actions finiti, e ogni push mandava una mail di errore.
+# Quando il repo sarà pubblico, per riaccendere i controlli automatici togli il «# » alle righe qui sotto.
 on:
-  push:
-    branches: [main]
-    paths: ['sidecar/**', 'tools/check.sh', '.github/workflows/sidecar.yml']
-  pull_request:
-    branches: [main]
-    paths: ['sidecar/**', 'tools/check.sh', '.github/workflows/sidecar.yml']
+  # push:
+  #   branches: [main]
+  #   paths: ['sidecar/**', 'tools/check.sh', '.github/workflows/sidecar.yml']
+  # pull_request:
+  #   branches: [main]
+  #   paths: ['sidecar/**', 'tools/check.sh', '.github/workflows/sidecar.yml']
   workflow_dispatch:
 
 permissions:
