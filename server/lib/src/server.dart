@@ -335,6 +335,15 @@ final class PalinsestraServer {
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
         return _json(req.response, await _tvNow(req, viewer));
+      case ['tv', 'guide-state']:
+        _viewer(req);
+        _allow(req, const {'GET'});
+        final guides = await backend.guides();
+        return _json(req.response, {
+          'sources': guides.length,
+          'loading':
+              guides.isNotEmpty && guides.every((g) => g.importedAt == null),
+        });
       case ['tv', 'guide']:
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
