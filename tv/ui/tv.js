@@ -107,7 +107,7 @@ async function start() {
     if (host) { await host.start(); token = host.token; }
     const data = await get('channels');
     numbered = data.numbered;
-    if (extra) extra.ready(data.features);
+    if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
     setChannels(data.channels);
     if (view === 'pair') show('browse');
     // Solo dall'app: le liste che non si sono caricate.
@@ -215,7 +215,7 @@ function render() {
   });
   $('hints').textContent = column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale' + (extra && extra.active() ? ' · → guida, registra, preferiti' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
+    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale' + (extra && extra.active() ? ' · → guida, registra, preferiti' : extra && extra.vpn ? ' · → VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -587,7 +587,7 @@ function browseKey(key) {
     case 'left': column = 'groups'; render(); break;
     case 'right':
       if (groups[group].open) groups[group].open();
-      else if (column === 'channels' && extra && extra.active() && shown[selected]) extra.channel(shown[selected]);
+      else if (column === 'channels' && extra && (extra.active() || extra.vpn) && shown[selected]) extra.channel(shown[selected]);
       else { column = 'channels'; render(); }
       break;
     case 'ok':
