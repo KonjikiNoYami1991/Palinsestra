@@ -124,7 +124,8 @@ libmpv non gestisce i DRM, quindi c'è un secondo motore, usato solo per i canal
 scheda di rete, driver o amministratore. Ogni configurazione in uso ha il suo processo, che offre un proxy HTTP su una porta
 casuale di 127.0.0.1.
 
-- **Avvio:** `VpnController` (`app/lib/src/vpn.dart`) gli passa configurazione, nome utente e password su stdin, mai negli
+- **Dove:** `VpnService` (`backend_core`, senza Flutter) è la stessa nell'app (`VpnController`, `app/lib/src/vpn.dart`) e nel server.
+- **Avvio:** gli passa configurazione, nome utente e password su stdin, mai negli
   argomenti o in un file, e ne legge lo stato in JSON da stdout. Chiuso stdin, il processo esce: non sopravvive all'app.
 - **A richiesta** (`vpn/link.go`): il processo aspetta fermo; la prima richiesta al proxy collega il tunnel, 3 minuti senza
   collegamenti lo chiudono. Chi chiede aspetta fino a 12 s; poi, senza blocco, il proxy apre dalla rete normale, col blocco
@@ -133,8 +134,8 @@ casuale di 127.0.0.1.
   esegue un lavoro per conto di `ChannelVariant.route` (canale, gruppi, playlist) con una zona di Dart: client HTTP, FTP e
   sidecar guardano da lì quale regola vale, e vince la prima. Chi apre qualcosa per un canale o una playlist **deve** usarla.
 - **Cambi:** i collegamenti diretti che ora toccano a una VPN si chiudono; il player riapre solo se è cambiata la sua strada.
-- **Blocco per Paese** (`app/lib/src/country_rescue.dart`): quando `PlaybackController` ha finito le varianti, `StreamProbe` guarda
-  la risposta (451 o testo esplicito = dichiarato, 403 = possibile, altro = no), `countriesOf` ricava il Paese del canale e
+- **Blocco per Paese** (`packages/backend_core/lib/src/country_rescue.dart`): quando `PlaybackController` ha finito le varianti, `StreamProbe` guarda
+  la risposta (451 o testo esplicito = dichiarato, 403 = possibile, altro = no, salvo i canali segnati Ⓖ nella playlist), `countriesOf` ricava il Paese del canale e
   `VpnController.through` ripete la prova dalle VPN di quel Paese (al massimo 3, regola riservata `v:<id>`). Se va, salva una
   regola del canale con `auto`; qualunque scelta dell'utente sulla sua strada vince o la cancella.
 - **Processo fermo:** `proxy` nullo. Senza blocco vale la rete normale, col blocco `VpnDownException`.
@@ -146,6 +147,17 @@ casuale di 127.0.0.1.
 - **Rete di casa:** diretta, salvo `AllowedIPs` o `route` che nominano reti private. Fuori dalle reti della VPN il proxy
   risponde 403.
 - **OpenVPN** (`vpn/ovpn.go`): solo `tun`, certificati dentro il file; script, file esterni, `tap` e 2FA rifiutati o ignorati.
+- **Android:** da Android 10 si eseguono solo i programmi della cartella delle librerie: il componente è dentro l'APK come
+  `libpalinsestra_vpn.so` (`tools/android.sh`), estratto all'installazione (`useLegacyPackaging`). Con cgo, perché i nomi si
+  cercano come fa Android. Niente `VpnService`: servirebbe solo a deviare tutto il dispositivo.
+- **Server:** `VpnService` con le chiavi in `vpn-keys.json` (600). Le regole valgono per tutti; `/tv/vpn` le fa scegliere a TV e
+  app collegate, `ServerVpn` (`library_core`) è il lato app.
+- **TV LG** (`tv/webos/service/vpn.js`): stesse regole riscritte in JavaScript, con lo stesso componente (ARM a 32 bit, statico).
+  LG vieta i moduli Node in C/C++ ma avviare un programma proprio funziona (provato su webOS con Node 20); il permesso di
+  esecuzione deve essere già nell'ipk, quindi si compila da Linux o macOS. Il lettore della TV non ha un proxy: i canali da
+  VPN passano da `/relay`. Stato e chiavi li salva la pagina, come le liste.
+- **Dal telefono:** azione `vpn` del protocollo di gestione, uguale su TV LG (`changeVpn`) e Android (`remote_vpn.dart`). Chiavi e
+  password entrano soltanto: `/api/state` non le contiene mai, e la sincronia delle playlist non porta le VPN.
 - **Prove:** `tools/check.sh vpn` usa i finti server WireGuard e OpenVPN di `vpn/fake`.
 
 ## Aggiornamenti dell'app
@@ -158,6 +170,6 @@ di `gh`: il controllo non apre mai finestre che le chiedono.
 
 ## Limiti noti
 
-- VPN: solo desktop; niente UDP, RTP, RTSP o RTMP da Internet; il modulo DRM può collegarsi per conto suo.
+- VPN: non su iPhone e iPad; niente UDP, RTP, RTSP o RTMP da Internet; il modulo DRM può collegarsi per conto suo.
 
 - Canali protetti: niente SmoothStreaming (Shaka Player non lo legge), niente FairPlay su iPhone e iPad.

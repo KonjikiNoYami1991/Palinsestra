@@ -153,6 +153,8 @@ cd server
 dart pub get
 dart build cli -o /tmp/palinsestra-build
 mv /tmp/palinsestra-build/bundle /opt/palinsestra
+# Facoltativo, per le VPN: serve Go (https://go.dev/dl/), la versione scritta in vpn/go.mod o più nuova.
+(cd ../vpn && CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o /opt/palinsestra/bin/palinsestra-vpn .)
 useradd --system --home /var/lib/palinsestra palinsestra
 install -m 644 palinsestra.service /etc/systemd/system/
 systemctl daemon-reload

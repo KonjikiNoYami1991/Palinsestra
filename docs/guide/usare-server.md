@@ -169,6 +169,26 @@ Prima di cambiare la **cartella delle registrazioni** il server deve poterci scr
 [senza Docker](installare-server.md#cambiare-porta-o-cartella-delle-registrazioni) va autorizzata. Quelle già fatte restano
 dove sono e continuano a comparire.
 
+## 🛡️ VPN del server
+
+I canali arrivano a tutti dal server, quindi è lui che può farli passare da una VPN. Funziona come
+[nell'app](usare-app.md#️-vpn): OpenVPN o WireGuard, solo per ciò che scegli, e si collega e scollega da sola. Docker e lo script
+d'installazione preparano tutto; non servono permessi speciali per il contenitore.
+
+1. Nella pagina del server, alla voce **VPN**, scegli il file `.ovpn` o `.conf` e, se servono, scrivi utente e password.
+2. Premi **Prova**.
+3. In **Canale, gruppo o playlist** scegli che cosa ci passa, oppure usa la VPN per tutto.
+
+**Dalle TV e dalle app collegate** si sceglie senza tornare qui: sulla TV → su un canale, poi **Passa da…**; nell'app clic destro
+(o pressione lunga) sul canale, poi **VPN del server per questo canale…**. Vale per tutti quelli che guardano, quindi un
+**utente** con i suoi indirizzi non la può cambiare.
+
+Se un canale è bloccato per Paese, quando qualcuno lo apre il server prova da solo la VPN di quel Paese
+e se lo ricorda. Le registrazioni seguono le stesse scelte.
+
+Le configurazioni stanno in un file leggibile solo dal server (`vpn-keys.json`), fuori dai backup: dopo un ripristino vanno
+importate di nuovo.
+
 ## 💾 Backup
 
 Il server copia da solo il suo archivio ogni 24 ore e tiene le ultime 7 copie. **Fai un backup adesso** ne crea una al

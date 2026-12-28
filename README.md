@@ -159,7 +159,7 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 - **Nomi dei file** con data, canale e programma, sempre validi anche su Windows
 
 ### 🔐 VPN e canali protetti
-- **VPN integrata, OpenVPN e WireGuard** (Windows, macOS, Linux): importi il file del tuo servizio e scegli quali playlist,
+- **VPN integrata, OpenVPN e WireGuard** (Windows, macOS, Linux, Android, TV LG e server): importi il file del tuo servizio e scegli quali playlist,
   gruppi o canali ci passano. Si collega e si scollega da sola, senza permessi di amministratore; il blocco se la VPN cade
   è facoltativo. Se un canale è bloccato per Paese prova da sola la VPN di quel Paese e se lo ricorda ([guida](docs/guide/usare-app.md))
 - **Canali DRM** (Widevine, PlayReady, ClearKey) con i moduli ufficiali del sistema e la licenza del tuo servizio: dentro
@@ -210,7 +210,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 | macOS | Funziona con canali veri (provata su macOS 27.3) |
 | Windows | Funziona (provata su un PC vero) |
 | TV LG (webOS 22 e successivi) | In prova, da sola o col server; [gestione da telefono o computer, anche dall'app e con le playlist sempre uguali](docs/guide/gestire-da-un-altro-dispositivo.md): [guida](docs/guide/tv-lg.md) |
-| Android · Android TV · Google TV | Progetto scritto (gesti e picture-in-picture compresi), mai compilato; senza VPN e senza cambio automatico 50/60 Hz |
+| Android · Android TV · Google TV | Progetto scritto (gesti e picture-in-picture compresi), compilato, mai avviato; senza cambio automatico 50/60 Hz |
 | Fire TV Stick (Fire OS) | Come Android (stessa app) |
 | Fire TV con Vega OS | Da valutare (non esegue app Android) |
 | iPhone · iPad | Progetto scritto, mai compilato; senza registrazioni, VPN e canali DRM; distribuzione da valutare |

@@ -60,6 +60,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ VPN dell'app, OpenVPN e WireGuard (`vpn/`, Go, spazio utente), a richiesta e solo per playlist, gruppi o canali scelti:
   provata su Linux a schermo con un server OpenVPN 2.6. Se un canale è bloccato per Paese trova da sola la VPN giusta
   (provato con un blocco simulato). Mai provati: un servizio VPN vero, Windows e macOS veri. Vedi `docs/ARCHITECTURE.md`, «VPN dell'app».
+- ✅ VPN anche su Android (mai avviata su un dispositivo), nel server (provata con un tunnel vero) e sulla TV LG (0.6.0: il
+  componente gira sulla TV vera, l'app con la VPN è da provare lì). File dal telefono; scelta anche da TV e app collegate al server.
 - ✅ Listoni: scelta in blocco dei gruppi da importare (`import_selection.dart`), varianti apribili nell'elenco, colonne
   nascondibili (B, C), numeri dei canali dati dall'utente (`channelNumbers` in `settings.json`, per utente, chiave del
   canale → numero; vincono sul `tvg-chno`, la playlist non cambia).
@@ -159,7 +161,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
 2. Correggere ciò che emerge dalle prove dell'utente su Windows e con canali veri ("Prove che può fare solo l'utente" in
    `TODO.md`). Niente release: repository privato, l'app si compila sul PC con `install/app.ps1`.
-3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, profili, VPN su Android.
+3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, profili.
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |

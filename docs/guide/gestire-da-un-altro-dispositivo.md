@@ -44,6 +44,8 @@ doppioni; poi ogni modifica a playlist, gruppi, ordine e numeri arriva dall'altr
   «italia», **Mostra i trovati**.
 - **Cambiare l'ordine** di liste, gruppi e canali: trascina **⠿**, oppure toccalo per *In cima*, *Su*, *Giù*, *In fondo*. Hai
   sbagliato? **Annulla**.
+- **Usare una VPN**: con il pulsante **VPN** aggiungi il file `.ovpn` o `.conf` del tuo servizio, poi scegli che cosa ci passa: una
+  lista intera (**Passa da**), oppure un gruppo o un canale (tocca **⠿**). Vedi [VPN](usare-app.md#️-vpn).
 
 Le scelte restano anche quando la lista si aggiorna. La lista originale non viene mai toccata.
 
@@ -70,6 +72,7 @@ numerazione nazionale ufficiale. Fonti e date: [`data/lcn/`](../../data/lcn/READ
 - Risponde solo a dispositivi della rete di casa, e solo con il codice. Dopo cinque errori il codice non vale più.
 - Password e indirizzi completi salvati **non si possono rileggere** dalla pagina, solo sostituire. Li riceve solo
   un'app Palinsestra collegata col codice, perché le servono per tenere uguali le playlist.
+- File, chiavi e password delle VPN si possono solo aggiungere, mai rileggere, e non entrano nella sincronia delle playlist.
 - Il collegamento **non è cifrato**: usalo in una rete di cui ti fidi, non in quella di un albergo.
 - Per togliere l'accesso a tutti: **Scollega tutti**, sulla TV o nelle Impostazioni. Dal telefono: **Scollega questo dispositivo**.
 

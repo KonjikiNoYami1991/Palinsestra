@@ -76,6 +76,7 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | Finestre staccate e apertura dei file `.m3u` | ✅ usate su Linux |
 | Riquadri, fermo del canale, uscita audio mono/stereo/5.1/7.1 | ✅ usati su Linux con flussi di prova; ⚠️ da provare su Windows e Mac, con fornitori veri e con un sintoamplificatore |
 | VPN dell'app (OpenVPN e WireGuard) | ✅ usata su Linux con server di prova; ⚠️ mai con un servizio VPN vero, né su Windows o Mac |
+| VPN su Android, TV LG e server | ✅ server e servizio della TV con tunnel di prova veri; ⚠️ mai su un dispositivo Android, né da vedere sulla TV |
 | Gesti col dito, preferiti in comune, proxy | ⚠️ solo test automatici |
 | App su Android, Android TV, Fire TV | ⚠️ compilata, mai avviata |
 | App su iPhone | ⚠️ mai compilata |

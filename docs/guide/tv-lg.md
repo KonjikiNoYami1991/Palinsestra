@@ -25,9 +25,12 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.5.1_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.6.0_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
+Per avere anche la [VPN](#️-vpn-sulla-tv) serve **Go** (`go.dev/dl`) e va creato da Linux o macOS: Windows non conserva il permesso
+di avviare il componente, e l'ipk viene senza.
+
 Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi installati con npm.
 
 > [!IMPORTANT]
@@ -68,6 +71,7 @@ Con il server si può provare anche senza installare l'app: nel browser della TV
 | Un solo collegamento per più schermi | no | ✅ |
 | Canali WorldLiveTV (`plugin://`) | no | ✅ |
 | Preferiti e promemoria, uguali a quelli dell'app | no | ✅ |
+| VPN per i canali che scegli | ✅ | ✅ (quella del server) |
 | Registrare, regole per le serie, rivedere le registrazioni | no | ✅ |
 | Rivedere i programmi già andati in onda, se la lista lo permette | no | ✅ |
 | Film e serie Xtream Codes, con ripresa | no | ✅ |
@@ -76,7 +80,28 @@ Con il server si può provare anche senza installare l'app: nel browser della TV
 Registrazioni, film e serie dipendono da che cosa permetti all'**utente** scelto, nella pagina del server. Una TV collegata
 prima di questa versione guarda tutto ma non registra: ricollegala una volta con un codice nuovo.
 
-La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno dal server o dal computer.
+Le registrazioni si fanno dal server o dal computer.
+
+## 🛡️ VPN sulla TV
+
+La TV non ha una VPN sua, ma l'app sì: ci passa **solo quello che scegli** (un canale, un gruppo, una lista, o tutto), e il
+resto della TV non se ne accorge. Ti serve il file `.ovpn` o `.conf` del tuo servizio: vedi
+[come procurartelo](usare-app.md#aggiungere-una-vpn).
+
+1. Collega il telefono o il computer alla TV (vedi [sopra](#2-aggiungi-una-lista)).
+2. Nella pagina che si apre premi **VPN**, scegli il file e, se il servizio li chiede, scrivi utente e password.
+3. Premi **Prova**: la TV si collega davvero e ti dice se funziona.
+4. Scegli che cosa ci passa: **Passa da** nella pagina di una lista, oppure ⠿ accanto a un gruppo o a un canale. Sulla TV
+   basta il tasto **giallo** su un canale.
+
+Se un canale è bloccato per Paese, o è segnato così nella lista (Ⓖ), e non si apre, la TV prova da sola la VPN di quel Paese
+e se lo ricorda.
+
+- **Preferisci WireGuard** per i canali in 4K: sul processore di una LG del 2024 arriva a circa 280 Mbit/s, OpenVPN (AES) a
+  circa 50. Sono misure della sola cifratura: con il tuo servizio possono essere di meno.
+- **File, chiavi e password** restano nella memoria dell'app sulla TV, senza cifratura, come quelle delle liste. Chi gestisce
+  la TV dal telefono non può rileggerli.
+- **Con il server** la VPN è quella del server: vedi [Usare il server](usare-server.md#️-vpn-del-server).
 
 ## 🎮 Telecomando
 
@@ -90,13 +115,14 @@ La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno da
 | ← | apre l'elenco (nei film: 30 secondi indietro) | gruppi |
 | → | barra coi comandi: guida TV, canali, versione, e col server registra e preferiti (nei film: 30 secondi avanti) | canali; su un canale: la guida |
 | verde | guida TV | guida TV |
+| giallo, senza server e con almeno una VPN | da dove passa il canale | da dove passa il canale |
 | Indietro | ferma e torna all'elenco | torna al video, oppure esce |
 
 Con il server ci sono anche questi:
 
 | Tasto | Fa |
 |---|---|
-| → su un canale dell'elenco | la guida di quel canale: da ogni programma registri, metti un promemoria o rivedi |
+| → su un canale dell'elenco | la guida di quel canale: da ogni programma registri, metti un promemoria o rivedi; qui c'è anche **Passa da…**, per la VPN |
 | rosso | registra, o ferma la registrazione |
 | giallo | aggiunge o toglie dai preferiti |
 | blu | cerca |

@@ -35,7 +35,7 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
 - `tv/`: TV LG, solo HTML/JS. `ui/` è l'interfaccia, anche del server; `remote/` la pagina per gestire le playlist da fuori,
   anche dell'app Android (dopo ogni modifica, anche in `data/lcn/`, `dart tools/embed_tv.dart`);
   `webos/` l'app con il suo servizio Node (sintassi da Node 12). Verifica con `tools/check.sh tv server`.
-- `vpn/`: Go, componente della VPN (OpenVPN, WireGuard) dell'app (processo separato, proxy locale); verifica con
+- `vpn/`: Go, componente della VPN (OpenVPN, WireGuard) di app, server e TV LG (processo separato, proxy locale); verifica con
   `tools/check.sh vpn`.
 - `sidecar/wltv_resolver/`: Python, risolve `plugin://plugin.video.wltvhelper/...` (le playlist
   WorldLiveTV non hanno URL diretti). Processo separato.

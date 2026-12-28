@@ -10,6 +10,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [x] Mac vero (macOS 27.3): `install/app.sh` compila, l'app parte, canali veri di una lista gratuita e flusso diretto 4K
 - [ ] Mac: `--update`, aggiornamento dall'app, registrazioni, VPN, canali DRM · Android/Android TV: compilati, mai avviati · iPhone: mai compilato
 - [ ] Un canale protetto vero (Widevine o PlayReady) su Windows
+- [ ] VPN su Android o Fire TV, sulla TV LG (0.6.0) e nel server: file dal telefono, **Prova**, un gruppo dalla VPN
 - [ ] VPN: un file `.ovpn` vero, su Windows (importa, **Prova**, un gruppo dalla VPN, un canale fuori, lo scollegamento da sola)
 - [ ] Windows: riquadri, "sempre in primo piano", uscita audio automatica con casse 5.1/7.1, Dolby e DTS a un sintoamplificatore
 - [ ] Mac: riquadri e "sempre in primo piano" · Riquadri con un fornitore vero che limita i collegamenti
@@ -387,9 +388,11 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       `app/lib/src/vpn.dart`; vedi `docs/ARCHITECTURE.md`)
 - [x] Scelta per playlist, gruppo e canale, con esclusioni (`NetworkRoutes`, `RouteTarget`); blocco se cade facoltativo
 - [ ] Importazione da codice QR; loghi dalla VPN del loro canale; codici usa e getta (2FA) di OpenVPN
-- [ ] Android/Android TV con `VpnService`; iOS/tvOS con Network Extension (estensione a pagamento di Apple)
+- [x] Android, Android TV e Fire TV, TV LG e server (richiesta utente del 28/12), senza `VpnService`: stesso componente, scelta da
+      telecomando, telefono e app collegate. Mai provati su Android né con un servizio VPN vero
+- [ ] iOS/tvOS con Network Extension (estensione a pagamento di Apple)
 - [x] Blocco per Paese (richiesta utente del 25/12, supera il vecchio "mai per i blocchi geografici"): prova da sola la VPN del
-      Paese del canale e se la ricorda (`app/lib/src/country_rescue.dart`). Mai per aggirare DRM, abbonamenti o licenze
+      Paese del canale e se la ricorda (`packages/backend_core/lib/src/country_rescue.dart`). Mai per aggirare DRM, abbonamenti o licenze
 - [ ] Lo stesso per registrazioni e finestre staccate (oggi usano ciò che il player principale ha trovato)
 
 ## Menù Impostazioni

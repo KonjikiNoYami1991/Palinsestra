@@ -277,7 +277,8 @@ la prima: liste e preferenze restano.
 **iPhone e iPad** (serve un Mac con Xcode): `tools/deps.sh install ios`, poi apri `app/ios/Runner.xcworkspace`, scegli il
 tuo Apple ID in **Signing & Capabilities** e avvia sul telefono collegato.
 
-Sui telefoni non c'è la VPN dell'app: usa quella del sistema. Si registra **solo con l'app aperta e in primo piano**, e su iPhone non si registra affatto. I canali
+La [VPN dell'app](usare-app.md#️-vpn) c'è su Android (telefoni, TV, box, Fire TV) se quando compili hai **Go** installato; su iPhone
+non c'è: usa quella del sistema. Si registra **solo con l'app aperta e in primo piano**, e su iPhone non si registra affatto. I canali
 WorldLiveTV passano solo dal [server](worldlivetv.md#con-il-server).
 
 ---

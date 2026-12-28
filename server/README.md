@@ -67,6 +67,7 @@ apt install -y git curl unzip clang lld llvm
 tools/bootstrap.sh
 cd server && dart pub get && dart build cli -o /tmp/out
 rm -rf /opt/palinsestra && mv /tmp/out/bundle /opt/palinsestra
+(cd ../vpn && CGO_ENABLED=0 go build -trimpath -o /opt/palinsestra/bin/palinsestra-vpn .)   # con Go, per le VPN
 useradd --system --home /var/lib/palinsestra palinsestra
 install -m 644 palinsestra.service /etc/systemd/system/
 systemctl enable --now palinsestra
@@ -101,6 +102,8 @@ Cartella delle registrazioni, spazio libero e backup si possono cambiare anche d
 - Si accettano solo indirizzi privati (LAN, VPN tipo Tailscale). **Attenzione:** con Docker o un reverse
   proxy il server può vedere l'indirizzo di questi al posto di quello vero, e il filtro non basta: non
   aprire la porta sul router.
+- Configurazioni, chiavi e password delle VPN stanno in `vpn-keys.json` (permessi 600), accanto a `PALINSESTRA_SECRETS_FILE` o,
+  senza, nei dati. L'API non le restituisce mai e il backup non le copia.
 - Il server parla HTTP: per usarlo da fuori, VPN (WireGuard, Tailscale) o un reverse proxy con HTTPS.
 
 ## API
@@ -130,6 +133,10 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `POST users/<id>/token` | cambia i suoi indirizzi |
 | `POST tv` | collega la TV che mostra `code`, e volendo solo con i canali di `user` |
 | `GET groups` | gruppi che si possono nascondere |
+| `GET vpn` · `POST vpn` | VPN, scelte e stato · aggiungi (`config`, e volendo `name`, `username`, `password`) |
+| `PATCH vpn` | `enabled`, `auto` (blocchi per Paese), `everything` (VPN di tutto il resto, `null` = nessuna) |
+| `GET vpn/targets` · `PUT vpn/rules` · `DELETE vpn/rules` | che cosa si può scegliere · scelta (`target` o `channel`, `vpn`; `null` = rete normale) · toglila |
+| `PATCH vpn/<id>` · `DELETE vpn/<id>` · `POST vpn/<id>/test` | modifica (`block`, `country`, `username`, `password`) · elimina · si collega davvero |
 | `GET backups` · `POST backups` | copie presenti · fanne una adesso |
 
 Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.m3u`, `/epg.xml`,
@@ -138,6 +145,8 @@ Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.
 
 Per la TV: `GET /tv` (pagina), `POST /tv/pair` e `GET /tv/pair/<chiave>` (senza token: codice e ritiro del token), `GET
 /tv/channels`, `GET /tv/now?ids=`, `GET /tv/guide?ids=&from=&to=`, `GET /tv/recordings` e `GET /tv/films/…` (token dei player).
+`GET /tv/vpn?channel=&of=` dice da dove passa un canale, il suo gruppo o la sua playlist (`of`: `channel`, `group`, `playlist`);
+`PUT` lo cambia (`{"vpn": id o null}` o `{"inherit": true}`), ma non con il token di un utente.
 
 `GET /sync` e `PUT /sync` (stesso token dei lettori) tengono preferiti e promemoria in comune tra le app: `{rev, state}`,
 `409` se nel frattempo è cambiato qualcosa, al massimo 1 MB. Stanno in `<dati>/sync/`, un file per utente.
