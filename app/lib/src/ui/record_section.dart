@@ -75,10 +75,10 @@ class _RecordSectionState extends State<RecordSection> {
 
   Future<void> _record() async {
     if (!await widget.allowed() || !mounted) return;
-    final admin = _admin ??= await showDialog<ServerAdmin>(
-      context: context,
-      builder: (_) =>
-          _AdminTokenDialog(recorder: widget.recorder, target: widget.target),
+    final admin = _admin ??= await askServerAccess(
+      context,
+      widget.recorder,
+      widget.target,
     );
     if (admin == null || !mounted) return;
     await _run(() async {
@@ -94,6 +94,23 @@ class _RecordSectionState extends State<RecordSection> {
         ),
       );
       if (_current == null) _message = 'Registrazione aggiunta sul server';
+    });
+  }
+
+  Future<void> _always() async {
+    if (!await widget.allowed() || !mounted) return;
+    final admin = _admin ??= await askServerAccess(
+      context,
+      widget.recorder,
+      widget.target,
+    );
+    if (admin == null || !mounted) return;
+    await _run(() async {
+      await admin.always(widget.programme.title, widget.target.channelId);
+      _show(await admin.recordings());
+      _message =
+          'Il server registrerà ogni nuova puntata: la regola è nella '
+          'pagina Registrazioni';
     });
   }
 
@@ -155,6 +172,13 @@ class _RecordSectionState extends State<RecordSection> {
                   : 'Annulla la registrazione',
             ),
           ),
+          if (widget.programme.title.trim().isNotEmpty)
+            OutlinedButton.icon(
+              key: const Key('guide-record-server-always'),
+              onPressed: _busy ? null : _always,
+              icon: const Icon(Icons.repeat),
+              label: const Text('Registra sempre'),
+            ),
           if (status != null)
             Semantics(
               liveRegion: true,
@@ -170,6 +194,16 @@ class _RecordSectionState extends State<RecordSection> {
     );
   }
 }
+
+/// Chiede il token di amministrazione per poter registrare sul server.
+Future<ServerAdmin?> askServerAccess(
+  BuildContext context,
+  ServerRecorder recorder,
+  ServerChannel target,
+) => showDialog<ServerAdmin>(
+  context: context,
+  builder: (_) => _AdminTokenDialog(recorder: recorder, target: target),
+);
 
 /// Chiede il token di amministrazione e lo prova; restituisce l'accesso.
 class _AdminTokenDialog extends StatefulWidget {
@@ -254,7 +288,8 @@ class _AdminTokenDialogState extends State<_AdminTokenDialog> {
                 ),
               ),
             Text(
-              'Si chiede una volta sola e resta nel portachiavi del sistema. '
+              'Si chiede una volta sola: qui resta solo il permesso di '
+              'registrare, nel portachiavi del sistema. '
               'Chi usa questa app potrà registrare sul server.',
               style: theme.textTheme.bodySmall,
             ),

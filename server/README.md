@@ -4,8 +4,8 @@
 Componente **facoltativo** per l'homelab: tiene playlist e guida in un posto solo e le dà a tutti i
 dispositivi di casa, anche a Kodi, VLC e altri player. L'app funziona anche senza; per collegarla:
 **Aggiungi playlist › Server Palinsestra**, con indirizzo e token. Nell'app resta solo il token
-dei player, nel portachiavi (e nella copia locale della playlist). Per registrare dalla guida dell'app serve quello di
-amministrazione: lo chiede la prima volta e lo tiene nel portachiavi.
+dei player, nel portachiavi (e nella copia locale della playlist). Per registrare ci vuole un permesso
+in più: il server lo dà in cambio del token di amministrazione, che l'app usa una volta e non conserva.
 
 ## Cosa fa
 - **Una playlist e una guida per tutti**: un canale per voce (le varianti le gestisce il server), indirizzi
@@ -31,6 +31,10 @@ amministrazione: lo chiede la prima volta e lo tiene nel portachiavi.
   vedere le registrazioni. Niente password: gli indirizzi li dà chi amministra, e si possono cambiare o togliere
   uno alla volta. L'indirizzo comune resta e mostra tutto. Non è ancora un controllo parentale: chi conosce
   l'indirizzo comune vede tutto. Uno stream già aperto finisce quando si chiude il player.
+- **Film e serie**: i cataloghi delle liste Xtream Codes del server arrivano a TV e app, che ritrovano anche il punto in cui
+  si era rimasti e «La mia lista». Funzionano anche nei lettori Xtream Codes: indirizzo del server, un nome utente
+  qualsiasi e il token dei player come password. Lì ci sono solo film e serie: i canali restano nella playlist.
+- **Replay**: i canali che lo dichiarano si rivedono passando dal server (`catchup="default"` nella playlist).
 - **TV LG** (o il browser di una TV): la pagina `/tv` mostra canali e guida e si usa col telecomando. Si collega con un
   codice di sei cifre, valido 10 minuti. Vedi [la guida](../docs/guide/tv-lg.md).
 - **Pagina web** per playlist, guide, registrazioni, stream in corso e backup. **Backup** automatico con rotazione.
@@ -89,7 +93,9 @@ Cartella delle registrazioni, spazio libero e backup si possono cambiare anche d
 | `PALINSESTRA_DATA_DIR`, `_DB_DIR`, `_CACHE_DIR`, `_DB_JOURNAL` | | vedi `docs/DATI_E_BACKUP.md` |
 
 ## Sicurezza
-- Un token per ogni utente, che permette solo di guardare i suoi gruppi. Più due comuni: quello di **amministrazione** (solo nell'intestazione `Authorization: Bearer`) e quello dei
+- Un token per ogni utente, che permette solo di guardare i suoi gruppi, e uno per **registrare**, ricavato da quello: viaggia
+  solo nell'intestazione e vale per registrazioni e regole dei canali che l'utente vede. Cambia insieme agli indirizzi
+  dell'utente. Più due comuni: quello di **amministrazione** (solo nell'intestazione `Authorization: Bearer`) e quello dei
   **player**, ricavato dal primo, che finisce negli indirizzi e permette solo di guardare. Cambiando il
   primo cambiano entrambi.
 - Si accettano solo indirizzi privati (LAN, VPN tipo Tailscale). **Attenzione:** con Docker o un reverse
@@ -98,7 +104,8 @@ Cartella delle registrazioni, spazio libero e backup si possono cambiare anche d
 - Il server parla HTTP: per usarlo da fuori, VPN (WireGuard, Tailscale) o un reverse proxy con HTTPS.
 
 ## API
-Tutte sotto `/v1`, con il token di amministrazione. Errori: `{"error": codice, "message": testo}`.
+Tutte sotto `/v1`, con il token di amministrazione. Registrazioni e regole accettano anche quello per registrare; ricerca e
+guida di un canale anche quello dei player. Errori: `{"error": codice, "message": testo}`.
 
 | Richiesta | |
 |---|---|
@@ -118,20 +125,25 @@ Tutte sotto `/v1`, con il token di amministrazione. Errori: `{"error": codice, "
 | `GET search?q=` | trasmissioni dei prossimi 14 giorni |
 | `GET settings` · `PATCH settings` | impostazioni generali (`recordingsDir`, `minFreeGb`, `marginBefore`, `marginAfter`, `backupHours`, `backupKeep`; `null` = valore di partenza) |
 | `GET users` · `POST users` | elenco con gli indirizzi · aggiungi (`name`) |
-| `PATCH users/<id>` · `DELETE users/<id>` | modifica (`name`, `hiddenGroups`, `recordings`) · elimina |
+| `PATCH users/<id>` · `DELETE users/<id>` | modifica (`name`, `hiddenGroups`, `recordings`, `films`, `record`) · elimina |
+| `POST control` | permesso di registrare (`control`) per chi guarda con `token` |
 | `POST users/<id>/token` | cambia i suoi indirizzi |
 | `POST tv` | collega la TV che mostra `code`, e volendo solo con i canali di `user` |
 | `GET groups` | gruppi che si possono nascondere |
 | `GET backups` · `POST backups` | copie presenti · fanne una adesso |
 
 Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.m3u`, `/epg.xml`,
-`/epg.xml.gz`, `/stream/<id>`, `/recordings/<id>`.
+`/epg.xml.gz`, `/stream/<id>` (o `<id>~<variante>`), `/recordings/<id>`, `/replay/<id>?start=&end=` (secondi Unix),
+`/player_api.php` e `/movie|series/<nome>/<token>/<id>.<formato>` (film e serie, come un server Xtream Codes).
 
 Per la TV: `GET /tv` (pagina), `POST /tv/pair` e `GET /tv/pair/<chiave>` (senza token: codice e ritiro del token), `GET
-/tv/channels` e `GET /tv/now?ids=`, `GET /tv/guide?ids=&from=&to=` (token dei player).
+/tv/channels`, `GET /tv/now?ids=`, `GET /tv/guide?ids=&from=&to=`, `GET /tv/recordings` e `GET /tv/films/…` (token dei player).
 
 `GET /sync` e `PUT /sync` (stesso token dei lettori) tengono preferiti e promemoria in comune tra le app: `{rev, state}`,
 `409` se nel frattempo è cambiato qualcosa, al massimo 1 MB. Stanno in `<dati>/sync/`, un file per utente.
+
+`GET /viewing` e `POST /viewing` fanno lo stesso con film visti e «La mia lista»: `{entries, list}`; per ogni voce vale la più
+recente (`at`), e `removed` la toglie ovunque.
 
 ## Ripristino di un backup
 A server fermo: copia il file `library-….db` scelto al posto di `<dati>/db/library.db`, togli gli eventuali
@@ -141,8 +153,9 @@ file di `PALINSESTRA_SECRETS_FILE`.
 ## Limiti attuali
 - DASH: rinvio all'indirizzo originale (che quindi il player vede), e solo se non servono intestazioni proprie.
 - udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. I canali protetti da DRM non passano dal server.
-- Il replay (catch-up) non passa ancora dal server.
+- Film e serie arrivano solo dalle liste Xtream Codes. Il controllo sui gruppi nascosti vale per l'elenco delle serie, non per chi
+  conosce già l'indirizzo di un episodio.
 - Registrazioni: non si registrano stream cifrati, DASH o HLS con l'audio separato dal video.
-- Mancano: sincronizzazione dei preferiti e delle preferenze dell'app (vedi `TODO.md`).
+- Manca la sincronizzazione delle preferenze dell'app (vedi `TODO.md`).
 
 Verifica: `tools/check.sh server`.

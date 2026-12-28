@@ -31,6 +31,9 @@ class _Server {
       } else if (r.headers.value('authorization') != 'Bearer $_token') {
         r.response.statusCode = 401;
         out = {'error': 'unauthorized', 'message': 'no'};
+      } else if (path == '/v1/control') {
+        r.response.statusCode = 404; // Server di una versione precedente.
+        out = {'error': 'not_found', 'message': 'no'};
       } else {
         if (r.method == 'POST') {
           final body = jsonDecode(await utf8.decodeStream(r)) as Map;

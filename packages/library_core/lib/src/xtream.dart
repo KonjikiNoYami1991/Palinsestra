@@ -79,6 +79,11 @@ final class XtreamLogin {
         : login;
   }
 
+  /// La sorgente salvata con [location] può essere la playlist di un server
+  /// Palinsestra?
+  static bool maybeServer(String location) =>
+      fromServer(location.replaceAll(RegExp('[{}]'), '')) != null;
+
   /// Film e serie di un server Palinsestra, che li dà con la stessa API:
   /// [playlistUrl] è l'indirizzo della sua playlist, con il token. `null` per
   /// tutti gli altri indirizzi.

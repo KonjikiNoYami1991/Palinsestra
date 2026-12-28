@@ -179,7 +179,8 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 - **Una playlist e una guida per tutta la casa**, anche per Kodi, VLC e altri lettori, con una sola connessione per canale
 - **Registrazioni** anche a computer spento, failover tra le varianti, backup automatici
 - **Pagina web** per playlist, guide, registrazioni, impostazioni generali e utenti, ognuno con i suoi gruppi
-- **L'app si collega** con indirizzo e token, registra sul server dalla sua guida e può condividere preferiti e promemoria
+- **Chi si collega ha tutto**, TV LG compresa: registrazioni e regole, replay, film e serie, preferiti, promemoria e punto di
+  ripresa in comune
 
 Dettagli tecnici in [`server/README.md`](server/README.md).
 
@@ -224,7 +225,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 - **Player**: teletext e sottotitoli DVB su canali veri, limiti di qualità per rete Wi-Fi o mobile
 - **Registrazioni**: canali HLS con l'audio separato dal video
 - **Canali**: LCN di altri paesi e nell'app per computer, playlist da SFTP
-- **Server**: DASH e replay, controllo parentale, ordini e impostazioni in comune tra i dispositivi
+- **Server**: DASH, controllo parentale, ordini e impostazioni in comune tra i dispositivi
 - **Altro**: pacchetti d'installazione, guide in inglese, profili per bambini
 
 L'elenco completo è in [`TODO.md`](TODO.md), le fasi nella [roadmap](docs/ROADMAP.md).

@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:stream_core/stream_core.dart';
 
 import '../local_recorder.dart';
-import '../server_recorder.dart' show programmeEnd;
+import '../server_recorder.dart';
 import 'guide_page.dart' show formatTime;
 import 'rule_dialog.dart';
 
@@ -33,7 +33,27 @@ Future<void> toggleRecording(
     say('Registrazione fermata: "${running.title}"');
     return;
   }
-  if (!recorder.canRecord(channel)) {
+  // Un canale del server lo registra il server, che non si spegne mai; qui
+  // solo se non c'è il permesso o non risponde.
+  final target = ServerRecorder.channelOf(channel);
+  ServerAdmin? server;
+  if (target != null) {
+    try {
+      server = await ServerRecorder(recorder.library.backend).accessTo(target);
+      final running = (await server?.recordings())
+          ?.where((r) => r.recording && r.channelId == target.channelId)
+          .firstOrNull;
+      if (running != null) {
+        await server!.cancel(running.id);
+        say('Registrazione fermata sul server: "${running.title}"');
+        return;
+      }
+    } on ServerLinkException {
+      server = null;
+    }
+    if (!context.mounted) return;
+  }
+  if (server == null && !recorder.canRecord(channel)) {
     say('"${channel.name}" non si può registrare');
     return;
   }
@@ -45,6 +65,19 @@ Future<void> toggleRecording(
     builder: (_) => _UntilDialog(channel: channel, now: now),
   );
   if (stop == null) return;
+  if (server != null) {
+    try {
+      await server.record(
+        channelId: target!.channelId,
+        stop: stop,
+        title: now != null && now.stop == stop ? now.title : null,
+      );
+      say('Il server registra "${channel.name}" fino alle ${formatTime(stop)}');
+    } on ServerLinkException catch (e) {
+      say(e.message);
+    }
+    return;
+  }
   try {
     if (await recorder.spaceProblem() case final problem?) {
       say(problem);
