@@ -114,6 +114,7 @@ class LocalServer {
     this.wanted = null;      // liste del caricamento in corso
     this.shown = null;       // ciò di cui `answer` è l'elenco
     this.guides = null;      // guide già lette, e per quali canali
+    this.guideSources = 0;   // guide indicate dalle liste
     this.lcn = new Lcn();
     // Cresce a ogni modifica fatta da fuori: la pagina della TV, che ha la
     // memoria, la segue con `GET /remote` e così conferma di aver salvato.
@@ -252,6 +253,7 @@ class LocalServer {
       // Anche dei gruppi nascosti: mostrarli non deve far riscaricare tutto.
       for (const e of data.entries) if (e.tvgId) wanted.add(e.tvgId.toLowerCase());
     }
+    this.guideSources = urls.length;
     const guides = JSON.stringify([urls, from]);
     if (!wanted.size || guides === this.guides) return;
     const all = new Map();
@@ -512,6 +514,9 @@ class LocalServer {
         reply(res, 200, out);
         return;
       }
+      case 'GET /tv/guide-state':
+        reply(res, 200, { sources: this.guideSources, loading: !!this.loading });
+        return;
       case 'GET /tv/guide': {
         const out = {}, from = Date.parse(u.searchParams.get('from')), to = Date.parse(u.searchParams.get('to'));
         for (const one of (u.searchParams.get('ids') || '').split(',').slice(0, 50)) {

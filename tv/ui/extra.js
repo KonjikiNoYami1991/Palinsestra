@@ -637,6 +637,17 @@ extra = {
     if (name === 'red') recordNow(c); else if (name === 'yellow') toggleFavorite(c).then(render); else return false;
     return true;
   },
+  /// Pulsanti e etichette per la barra sul video.
+  actions: (c) => [
+    ...(features.recordings ? [['● Registra', () => recordNow(c)]] : []),
+    [isFavorite(c) ? '★ Togli dai preferiti' : '☆ Preferito', () => toggleFavorite(c).then(showBar)],
+    ['Programmi del canale', () => openGuide(c)],
+  ],
+  tags: (c) => [
+    ...(recordings.some((r) => r.channelId === c.id && r.state === 'recording') ? [['● REC', 'live']] : []),
+    ...(isFavorite(c) ? [['★', '']] : []),
+    ...(c.replayDays ? [['Replay', '']] : []),
+  ],
   modal: () => !!choice,
   choiceKey,
   panelKey,

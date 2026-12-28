@@ -225,7 +225,7 @@ function render() {
   });
   $('hints').textContent = column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
+    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -288,7 +288,7 @@ function stop() {
   close();
   playing = null;
   paused = false;
-  $('bar').hidden = true;
+  hideBar();
 }
 
 /// Lo stesso canale può avere più varianti (SD, HD, riserva, altre liste): si
@@ -490,37 +490,105 @@ function zap(step) {
   play(shown[((i < 0 ? selected : i + step) + shown.length) % shown.length]);
 }
 
-let barTimer;
+let barTimer, action = -1;   // action: pulsante scelto nella barra, -1 = nessuno
 function showBar() {
+  if ($('bar').hidden) action = -1;
   $('bar').hidden = false;
   drawBar();
   if (playing && !playing.item) askProgrammes([playing]);
   clearTimeout(barTimer);
-  barTimer = setTimeout(() => { $('bar').hidden = true; }, 5000);
+  barTimer = setTimeout(hideBar, action < 0 ? 5000 : 10000);
+}
+function hideBar() {
+  clearTimeout(barTimer);
+  action = -1;
+  $('bar').hidden = true;
+}
+
+/// Ciò che si può fare col canale: la freccia → porta qui, così non serve
+/// sapere a memoria i tasti (né averli).
+function actions() {
+  const c = playing;
+  if (!c || c.item) return [];
+  const all = c.variants, server = extra && extra.active();
+  return [
+    ['▦ Guida TV', () => guide.open()],
+    ['☰ Canali', openList],
+    ...(all ? [['Versione ' + (versionOf(c) + 1) + ' di ' + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
+    ...(server ? extra.actions(c) : []),
+  ];
+}
+
+function barKey(key) {
+  const all = actions();
+  if (key === 'left') action--;
+  else if (key === 'right') action = Math.min(all.length - 1, action + 1);
+  else if (key === 'back') { hideBar(); return true; }
+  else if (key === 'ok') { all[Math.min(action, all.length - 1)][1](); return true; }
+  else return false;
+  showBar();
+  return true;
+}
+
+/// Qualità vera dell'immagine, non quella promessa dal nome.
+function quality(video) {
+  const w = video ? video.videoWidth : 0, h = video ? video.videoHeight : 0;
+  if (!w) return '';
+  return w >= 3200 || h >= 2000 ? '4K' : w >= 1800 || h >= 1000 ? 'Full HD' : w >= 1200 || h >= 700 ? 'HD' : 'SD';
 }
 
 function drawBar() {
   if ($('bar').hidden || !playing) return;
-  if (playing.item) {
-    const video = $('stage').querySelector('video');
-    const at = video ? extra.position(playing, video) : playing.at, total = video ? extra.length(playing, video) : playing.total;
-    $('bar-number').textContent = '';
-    $('bar-name').textContent = playing.name;
-    $('bar-now').textContent = extra.clock(at) + (total ? ' di ' + extra.clock(total) : '') + (playing.about ? '  ·  ' + playing.about : '');
-    $('bar-progress').parentNode.hidden = !total;
-    $('bar-progress').style.width = (total ? Math.min(100, at / total * 100) : 0) + '%';
-    $('bar-next').textContent = '← → indietro o avanti di 30 secondi · CH+ CH− di 10 minuti · Indietro torna all\'elenco';
-    return;
+  const c = playing, video = $('stage').querySelector('video'), tags = [];
+  const image = $('bar-image'), logo = c.logo || '';
+  if (image.dataset.src !== logo) {
+    image.dataset.src = logo;
+    image.hidden = true;
+    if (logo) image.src = logo; else image.removeAttribute('src');
   }
-  const p = programmes.get(playing.id) || {};
-  $('bar-number').textContent = numberOf(playing);
-  const all = playing.variants, at = versionOf(playing);
-  $('bar-name').textContent = all ? all[at].name + '  (' + (at + 1) + ' di ' + all.length + ', → cambia)' : playing.name;
-  $('bar-now').textContent = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + '  ' + p.now.title : playing.groupName;
-  $('bar-progress').parentNode.hidden = !p.now;
-  $('bar-progress').style.width = percent(p.now);
-  $('bar-next').textContent = p.next ? 'Dopo, alle ' + hour(p.next.start) + ': ' + p.next.title : '';
+  $('bar-letters').hidden = !image.hidden;
+  $('bar-letters').textContent = c.item ? '▶' : c.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  $('bar-clock').textContent = hour(Date.now());
+  const picture = quality(video);
+  if (picture) tags.push([picture, picture === 'SD' ? '' : 'good']);
+  let now, left = '', next, done, hints;
+  if (c.item) {
+    const at = video ? extra.position(c, video) : c.at, total = video ? extra.length(c, video) : c.total;
+    now = extra.clock(at) + (total ? ' di ' + extra.clock(total) : '') + (c.about ? '  ·  ' + c.about : '');
+    if (total) left = 'mancano ' + extra.clock(Math.max(0, total - at));
+    next = '';
+    done = total ? Math.min(100, at / total * 100) + '%' : null;
+    hints = '← → 30 secondi · CH+ CH− 10 minuti · OK pausa · Indietro all\'elenco';
+  } else {
+    const p = programmes.get(c.id) || {}, all = c.variants;
+    if (all && all[versionOf(c)].name !== c.name) tags.push([all[versionOf(c)].name, '']);
+    if (extra && extra.active()) tags.push(...extra.tags(c));
+    now = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + '  ' + p.now.title : c.groupName;
+    if (p.now) left = 'ancora ' + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + ' min';
+    next = p.next ? 'Dopo, alle ' + hour(p.next.start) + ': ' + p.next.title : '';
+    done = p.now ? percent(p.now) : null;
+    hints = action < 0 ? '→ guida e comandi · ↑ ↓ canale · OK elenco' : 'OK conferma';
+  }
+  $('bar-number').textContent = c.item ? '' : numberOf(c);
+  $('bar-name').textContent = c.name;
+  $('bar-tags').replaceChildren(...tags.map(([text, kind]) => element('span', kind, text)));
+  $('bar-now').textContent = now;
+  $('bar-left').textContent = left;
+  $('bar-next').textContent = next;
+  $('bar-progress').parentNode.hidden = done === null;
+  $('bar-progress').style.width = done || 0;
+  $('bar-buttons').replaceChildren(...actions().map(([name], i) => {
+    const e = element('button', i === action ? 'selected' : '', name);
+    e.type = 'button';
+    e.tabIndex = -1;
+    e.dataset.action = i;
+    return e;
+  }));
+  $('bar-hints').textContent = hints;
 }
+$('bar-image').onload = () => { $('bar-image').hidden = false; $('bar-letters').hidden = true; };
+$('bar-image').onerror = () => { $('bar-image').hidden = true; $('bar-letters').hidden = false; };
+$('bar-buttons').addEventListener('click', (e) => { const i = e.target.dataset.action; if (i !== undefined) { action = Number(i); barKey('ok'); } });
 
 // -------------------------------------------------------------- telecomando
 
@@ -530,9 +598,9 @@ function show(name) {
   $('browse').hidden = name !== 'browse';
   $('panel').hidden = name !== 'panel';
   $('guide').hidden = name !== 'guide';
-  if (name === 'panel' || name === 'guide') $('bar').hidden = true;
+  if (name === 'panel' || name === 'guide') hideBar();
   if (name === 'guide') guide.draw();
-  if (name === 'browse') { $('bar').hidden = true; render(); }
+  if (name === 'browse') { hideBar(); render(); }
 }
 
 let digits = '', digitsTimer;
@@ -634,6 +702,7 @@ function watchKey(key) {
     showBar();
     return true;
   }
+  if (action >= 0 && !$('bar').hidden && barKey(key)) return true;
   switch (key) {
     case 'up': case 'pageUp': zap(1); break;
     case 'down': case 'pageDown': zap(-1); break;
@@ -643,7 +712,7 @@ function watchKey(key) {
       else openList();
       break;
     case 'left': openList(); break;
-    case 'right': if (playing && playing.variants) nextVersion(playing); else showBar(); break;
+    case 'right': showBar(); action = 0; showBar(); break;
     case 'info': showBar(); break;
     case 'green': case 'guide': guide.open(); break;
     case 'play': togglePause(false); break;

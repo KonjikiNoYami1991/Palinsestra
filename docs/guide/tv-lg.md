@@ -80,7 +80,7 @@ La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno da
 | 0 da solo | torna al canale di prima | torna al canale di prima |
 | OK | apre l'elenco | guarda |
 | ← | apre l'elenco (nei film: 30 secondi indietro) | gruppi |
-| → | un'altra versione del canale, se c'è, o che cosa c'è in onda (nei film: 30 secondi avanti) | canali; su un canale: la guida |
+| → | barra coi comandi: guida TV, canali, versione, e col server registra e preferiti (nei film: 30 secondi avanti) | canali; su un canale: la guida |
 | verde | guida TV | guida TV |
 | Indietro | ferma e torna all'elenco | torna al video, oppure esce |
 
@@ -94,8 +94,10 @@ nell'app sul computer non arrivano alla TV.
 
 ### Guida TV
 
-Si apre dalla voce **▦ Guida TV** in cima ai gruppi, quindi anche se il tuo telecomando non ha i tasti colorati, oppure col
-tasto **verde** (allora mostra il gruppo in cui sei).
+Si apre dalla voce **▦ Guida TV** in cima ai gruppi, o con **→** e **OK** mentre guardi un canale: i tasti colorati non
+servono. C'è anche il
+tasto **verde**, che mostra il gruppo in cui sei. Se la lista non ha una guida la TV lo dice: il link XMLTV si aggiunge
+dalla pagina di gestione, modificando la lista.
 
 | Tasto | Che cosa fa |
 |---|---|
@@ -109,8 +111,8 @@ tasto **verde** (allora mostra il gruppo in cui sei).
 
 ### Canali doppi
 
-Rai 1, Rai 1 HD e la copia di riserva sono **un canale solo**, con scritto «3 versioni»: mentre guardi, **→** passa alla
-prossima, e la TV ricorda la tua scelta. Se una non parte, passa da sola a un'altra quando la lista dice che è di certo lo stesso
+Rai 1, Rai 1 HD e la copia di riserva sono **un canale solo**, con scritto «3 versioni»: mentre guardi, premi **→** e
+scegli **Versione**: la TV ricorda la tua scelta. Se una non parte, passa da sola a un'altra quando la lista dice che è di certo lo stesso
 canale. Edizioni regionali e canali «+1» restano separati.
 
 ## Che cosa non si vede
