@@ -255,6 +255,7 @@ function row(r) {
   if (r.number !== undefined && r.number !== null) li.append(element('span', 'number', String(r.number)));
   if (r.geo) name.append(element('small', '', 'Bloccato per Paese'));
   if (r.variants > 1) name.append(element('small', '', r.variants + ' versioni'));
+  if (r.nolcn) name.append(element('small', '', 'Senza numero LCN'));
   if (r.vpn !== undefined && hasVpn()) name.append(element('small', '', '⇄ ' + (r.vpn ? 'VPN ' : '') + vpnName(r.vpn)));
   li.append(name);
   if (r.shown !== undefined) {

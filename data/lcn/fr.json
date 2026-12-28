@@ -1,0 +1,202 @@
+{
+  "country": "FR",
+  "name": "Francia",
+  "platform": "TNT, digitale terrestre: metropoli con le emittenti locali, e territori d'oltremare",
+  "updated": "2026-12-28",
+  "prefixes": ["fr", "fra", "france"],
+  "ids": ["gp", "mq", "gf", "re", "yt", "pm", "bl", "mf", "pf", "nc", "wf"],
+  "sources": ["https://www.csa.fr/Informer/PAF-le-paysage-audiovisuel-francais/Les-chaines-de-la-TNT/Les-chaines-locales-ou-regionales-de-la-TNT-en-metropole"],
+  "channels": {
+    "1": ["TF1"],
+    "2": ["France 2"],
+    "3": ["France 3", "France 3 *"],
+    "4": ["France 4"],
+    "5": ["France 5"],
+    "6": ["M6"],
+    "7": ["Arte"],
+    "8": ["LCP", "Public Sénat", "LCP Public Sénat", "LCP AN", "La Chaîne parlementaire", "LCP - Assemblée nationale Public Sénat"],
+    "9": ["W9"],
+    "10": ["TMC"],
+    "11": ["TFX"],
+    "12": ["Gulli"],
+    "13": ["BFM TV", "BFMTV"],
+    "14": ["CNews"],
+    "15": ["LCI"],
+    "16": ["Franceinfo", "France Info"],
+    "17": ["CStar"],
+    "18": ["T18"],
+    "19": ["NOVO19"],
+    "20": ["TF1 Séries Films"],
+    "21": ["L'Équipe", "L'Équipe TV", "La chaîne L'Équipe", "L'Equipe"],
+    "22": ["6ter"],
+    "23": ["RMC Story"],
+    "24": ["RMC Découverte"],
+    "25": ["RMC Life"],
+    "26": ["Paris Première"],
+    "30": ["BFM Alsace", "BFM Paris", "BFM Marseille", "Vià Télé Paese", "BFM Lyon Métropole", "TVPI", "BFM Var", "Vià Angers", "Wéo Nord-Pas-de-Calais"],
+    "31": ["8 Mont Blanc", "BFM Côte d'Azur", "BFM DICI", "BFM Grand Lille", "Tébéo", "Télé Bocal", "Télénantes", "TL7, Télévision Loire 7", "Vià Occitanie Montpellier", "Vià Occitanie Toulouse", "Vià Vosges"],
+    "32": ["20 Minutes TV Île-de-France", "BFM Grand Littoral", "Canal 32"],
+    "33": ["BFM Normandie", "LDVTV", "Moselle TV", "TébéSud", "Télévision locale du Choletais", "TV7 Bordeaux", "Vià Occitanie Pays Catalan", "Vià Occitanie Pays Gardois", "ViàLMtv Sarthe"],
+    "34": ["TV Vendée", "Le Figaro TV Île-de-France", "ViàMATELE"],
+    "35": ["TVR", "Wéo Picardie"],
+    "36": ["Bip TV"],
+    "37": ["TV Tours Val-de-Loire"],
+    "38": ["TéléGrenoble"]
+  },
+  "regions": {
+    "guyane": {
+      "name": "Guyane",
+      "only": true,
+      "channels": {
+        "1": ["Guyane La Première"],
+        "3": ["France 2"],
+        "4": ["France 3", "France 3 *"],
+        "5": ["France 4"],
+        "6": ["France 5"],
+        "8": ["Arte"],
+        "9": ["Franceinfo", "France Info"],
+        "10": ["KTV"]
+      }
+    },
+    "guadeloupe": {
+      "name": "Guadeloupe",
+      "only": true,
+      "channels": {
+        "1": ["Guadeloupe La Première"],
+        "3": ["Canal 10"],
+        "4": ["France 2"],
+        "5": ["France 3", "France 3 *"],
+        "6": ["France 4"],
+        "7": ["France 5"],
+        "9": ["Arte"],
+        "10": ["Franceinfo", "France Info"]
+      }
+    },
+    "martinique": {
+      "name": "Martinique",
+      "only": true,
+      "channels": {
+        "1": ["Martinique La Première"],
+        "2": ["ViàATV Martinique"],
+        "3": ["KMT", "Kanal Martinique Télévision"],
+        "4": ["France 2"],
+        "5": ["France 3", "France 3 *"],
+        "6": ["France 4"],
+        "7": ["France 5"],
+        "9": ["Arte"],
+        "10": ["Franceinfo", "France Info"],
+        "11": ["Zitata TV"]
+      }
+    },
+    "la-reunion": {
+      "name": "La Réunion",
+      "only": true,
+      "channels": {
+        "1": ["Réunion La Première"],
+        "2": ["Antenne Réunion"],
+        "4": ["France 2"],
+        "5": ["France 3", "France 3 *"],
+        "6": ["France 4"],
+        "7": ["France 5"],
+        "9": ["Arte"],
+        "10": ["Franceinfo", "France Info"]
+      }
+    },
+    "mayotte": {
+      "name": "Mayotte",
+      "only": true,
+      "channels": {
+        "1": ["Mayotte La Première"],
+        "2": ["France 2"],
+        "3": ["France 3", "France 3 *"],
+        "4": ["France 4"],
+        "5": ["France 5"],
+        "7": ["Arte"],
+        "8": ["Franceinfo", "France Info"],
+        "9": ["Kwezi Télévision"]
+      }
+    },
+    "saint-pierre-et-miquelon": {
+      "name": "Saint-Pierre-et-Miquelon",
+      "only": true,
+      "channels": {
+        "1": ["Saint-Pierre-et-Miquelon La Première"],
+        "2": ["France 2"],
+        "3": ["France 3", "France 3 *"],
+        "4": ["France 4"],
+        "5": ["France 5"],
+        "7": ["Arte"],
+        "8": ["Franceinfo", "France Info"]
+      }
+    },
+    "saint-barthelemy": {
+      "name": "Saint-Barthélémy",
+      "only": true,
+      "channels": {
+        "1": ["Guadeloupe La Première"],
+        "3": ["France 2"],
+        "4": ["France 3", "France 3 *"],
+        "5": ["France 4"],
+        "6": ["France 5"],
+        "8": ["Arte"],
+        "9": ["Franceinfo", "France Info"]
+      }
+    },
+    "saint-martin": {
+      "name": "Saint-Martin",
+      "only": true,
+      "channels": {
+        "1": ["Guadeloupe La Première"],
+        "3": ["France 2"],
+        "4": ["France 3", "France 3 *"],
+        "5": ["France 4"],
+        "6": ["France 5"],
+        "8": ["Arte"],
+        "9": ["Franceinfo", "France Info"],
+        "10": ["IO TV"]
+      }
+    },
+    "polynesie-francaise": {
+      "name": "Polynésie Française",
+      "only": true,
+      "channels": {
+        "1": ["Polynésie La Première"],
+        "2": ["TNTV", "Taïhiti Nuit Télévision"],
+        "3": ["France 2"],
+        "4": ["France 3", "France 3 *"],
+        "5": ["France 4"],
+        "6": ["France 5"],
+        "8": ["Arte"],
+        "9": ["Franceinfo", "France Info"]
+      }
+    },
+    "nouvelle-caledonie": {
+      "name": "Nouvelle-Calédonie",
+      "only": true,
+      "channels": {
+        "1": ["Nouvelle Calédonie La Première"],
+        "2": ["France 2"],
+        "3": ["France 3", "France 3 *"],
+        "4": ["France 4"],
+        "5": ["France 5"],
+        "7": ["Arte"],
+        "8": ["Franceinfo", "France Info"],
+        "9": ["NC9"],
+        "10": ["Calédonia"]
+      }
+    },
+    "wallis-et-futuna": {
+      "name": "Wallis-et-Futuna",
+      "only": true,
+      "channels": {
+        "1": ["Wallis-et-Futuna La Première"],
+        "2": ["France 2"],
+        "3": ["France 3", "France 3 *"],
+        "4": ["France 4"],
+        "5": ["France 5"],
+        "7": ["Arte"],
+        "8": ["Franceinfo", "France Info"]
+      }
+    }
+  }
+}

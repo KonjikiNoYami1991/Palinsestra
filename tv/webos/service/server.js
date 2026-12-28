@@ -476,7 +476,7 @@ class LocalServer {
     const group = this.group(entries, view, data);
     const table = this.lcn.table(view.sort), number = numbering(view, table), hidden = hides(view), all = channelsOf(group, view, table);
     const found = matching(all, data.q, (e) => e.name);
-    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, shown: !hidden(e), number: number(e).number, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
+    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, shown: !hidden(e), number: number(e).number, nolcn: (table && !number(e).lcn) || undefined, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
   }
 
   group(entries, view, data) {

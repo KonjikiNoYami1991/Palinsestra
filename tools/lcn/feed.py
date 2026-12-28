@@ -140,6 +140,7 @@ def build_fr(get):
         'country': 'FR', 'name': 'Francia',
         'platform': 'TNT, digitale terrestre: metropoli con le emittenti locali, e territori d\'oltremare',
         'prefixes': ['fr', 'fra', 'france'], 'sources': [FR_URL],
+        'ids': ['gp', 'mq', 'gf', 're', 'yt', 'pm', 'bl', 'mf', 'pf', 'nc', 'wf'],
         'channels': national, 'regions': regions, 'least': 20,
     }
 
@@ -183,7 +184,7 @@ def build_gb(get):
             regions[code] = {'name': name, 'channels': diff}
     return {
         'country': 'GB', 'name': 'Regno Unito', 'platform': 'Freeview, digitale terrestre (Inghilterra)',
-        'prefixes': ['uk', 'gb', 'en', 'united kingdom'], 'sources': [GB_URL, GB_LOCAL],
+        'prefixes': ['uk', 'gb', 'en', 'united kingdom'], 'sources': [GB_URL, GB_LOCAL], 'ids': ['uk', 'im', 'je', 'gg'],
         'channels': national, 'regions': regions, 'least': 60,
     }
 
@@ -236,6 +237,8 @@ def build_at(get):
     return {
         'country': 'AT', 'name': 'Austria', 'platform': 'simpliTV, digitale terrestre (DVB-T2)',
         'prefixes': ['at', 'aut', 'austria', 'osterreich'], 'sources': AT_URLS,
+        # simpliTV porta anche canali tedeschi e svizzeri, coi loro numeri.
+        'ids': ['de', 'ch'],
         'channels': national, 'regions': regions, 'least': 15,
     }
 
@@ -344,7 +347,7 @@ def main():
             new['updated'] = old['updated'] if old else today
             if old != new:
                 new['updated'] = today
-            ordered = {k: new[k] for k in ['country', 'name', 'platform', 'updated', 'prefixes', 'sources', 'regional', 'channels', 'regions'] if k in new}
+            ordered = {k: new[k] for k in ['country', 'name', 'platform', 'updated', 'prefixes', 'ids', 'sources', 'regional', 'channels', 'regions'] if k in new}
             if old != ordered:
                 notes.append('%s: aggiornato' % code)
                 if not args.check:

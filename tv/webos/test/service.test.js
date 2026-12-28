@@ -176,6 +176,9 @@ test('LCN: nomi, prefissi e tvg-id', () => {
   // Oltremare: una numerazione tutta sua, senza quella della metropoli.
   for (const [sort, name, n] of [['lcn:fr/martinique', 'Martinique La Première', 1], ['lcn:fr/martinique', 'France 2', 4], ['lcn:fr/martinique', 'TF1', null], ['lcn:fr', 'BFM Lyon Métropole', 30],
     ['lcn:at/steiermark', 'ORF 2 Steiermark', 2], ['lcn:at', 'ORF2 HD', 2]]) assert.strictEqual(of(name, '', sort), n, sort + ' ' + name);
+  // Chi ha solo un nome simile resta senza numero: un altro paese, o una versione (magari solo web) del canale.
+  for (const [sort, name, id, n] of [['lcn:it', 'Boing', 'Boing.es', null], ['lcn:it', 'Boing', 'Boing.it', 40], ['lcn:it', 'Sportitalia Plus', 'Sportitalia.it', null], ['lcn:it', 'Sportitalia', 'Sportitalia.it', 60],
+    ['lcn:it', 'Rai 1 +1', 'Rai1.it', null], ['lcn:gb', 'BBC One', 'BBCOne.uk', 1], ['lcn:at', 'ZDF', 'ZDF.de', 22], ['lcn:fr', 'ARTE', 'ARTE.de', null]]) assert.strictEqual(of(name, id, sort), n, sort + ' ' + name + ' ' + id);
   // Dove le regioni non esistono si dice, e così i paesi senza numeri.
   const ireland = lcn.options().find((c) => c.name === 'Irlanda');
   assert.strictEqual(ireland.items.length, 1);

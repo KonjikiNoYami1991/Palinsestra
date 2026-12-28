@@ -22,6 +22,7 @@ class LcnCountry {
     this._channels,
     this._regions,
     this.regional,
+    this._ids,
   );
 
   /// [FormatException] se i dati non sono come devono.
@@ -36,22 +37,33 @@ class LcnCountry {
             }
         when prefixes.isNotEmpty &&
             prefixes.every((p) => p is String && _prefix.hasMatch(p)) =>
-      LcnCountry._(name, updated, prefixes.cast(), _read(channels), {
-        for (final MapEntry(:key, :value) in regions.entries)
-          key: switch (value) {
-            {
-              'name': final String name,
-              'channels': final Map<String, Object?> channels,
-            }
-                when _key.hasMatch(key) =>
-              (
-                name: name,
-                only: value['only'] == true,
-                channels: _read(channels),
-              ),
-            _ => throw const FormatException('regione non valida'),
-          },
-      }, all['regional'] is String ? all['regional']! as String : null),
+      LcnCountry._(
+        name,
+        updated,
+        prefixes.cast(),
+        _read(channels),
+        {
+          for (final MapEntry(:key, :value) in regions.entries)
+            key: switch (value) {
+              {
+                'name': final String name,
+                'channels': final Map<String, Object?> channels,
+              }
+                  when _key.hasMatch(key) =>
+                (
+                  name: name,
+                  only: value['only'] == true,
+                  channels: _read(channels),
+                ),
+              _ => throw const FormatException('regione non valida'),
+            },
+        },
+        all['regional'] is String ? all['regional']! as String : null,
+        [
+          if (all['ids'] case final List<Object?> ids)
+            ...ids.whereType<String>(),
+        ],
+      ),
     _ => throw const FormatException('tabella non valida'),
   };
 
@@ -79,12 +91,16 @@ class LcnCountry {
 
   /// Perché non ci sono numeri regionali, quando non ce ne sono.
   final String? regional;
+
+  /// Paesi dei `tvg-id` che qui hanno un numero, oltre a questo.
+  final List<String> _ids;
 }
 
 /// Numeri di un paese, con quelli di una regione se indicata.
 class LcnTable {
-  LcnTable._(LcnCountry country, String? region)
-    : _prefix = RegExp('^(${country._prefixes.join('|')}) ') {
+  LcnTable._(String code, LcnCountry country, String? region)
+    : _prefix = RegExp('^(${country._prefixes.join('|')}) '),
+      _ids = {code, ...country._ids} {
     // I numeri locali vincono su quelli nazionali.
     final r = country._regions[region];
     if (r != null) _add(r.channels);
@@ -93,9 +109,10 @@ class LcnTable {
   }
 
   static const _normalizer = NameNormalizer();
-  static final _idEnd = RegExp(r'\.[a-z]{2}(@.*)?$', caseSensitive: false);
+  static final _idEnd = RegExp(r'\.([a-z]{2})(@.*)?$', caseSensitive: false);
 
   final RegExp _prefix;
+  final Set<String> _ids;
   final _names = <String, int>{};
   final _starts = <(String, int)>[];
 
@@ -113,13 +130,22 @@ class LcnTable {
   }
 
   /// Numero di un canale, dal nome e poi dal `tvg-id`; `null` se non c'è.
+  ///
+  /// Un canale che la playlist dice di un altro paese (`Boing.es`) non prende
+  /// il numero dell'omonimo di qui. E il `tvg-id` non basta a chi ha un nome
+  /// più lungo: «Sportitalia Plus» con `Sportitalia.it` è un altro canale,
+  /// magari solo sul web, e resta senza numero.
   int? of(String name, [String? tvgId]) {
     final plain = _normalizer.channelKey(name);
+    final id = tvgId ?? '';
+    final country = _idEnd.firstMatch(id)?[1]?.toLowerCase();
+    if (country != null && !_ids.contains(country)) return null;
+    final fromId = _normalizer.channelKey(id.replaceFirst(_idEnd, ''));
     for (final key in [
       plain,
       // `IT: Rai 1`: il paese davanti non fa parte del nome.
       plain.replaceFirst(_prefix, ''),
-      _normalizer.channelKey((tvgId ?? '').replaceFirst(_idEnd, '')),
+      if (!plain.startsWith('$fromId ')) fromId,
     ]) {
       if (_names[key] case final n?) return n;
       for (final (start, n) in _starts) {
@@ -164,7 +190,7 @@ class Lcn {
     final m = _sort.firstMatch(sort ?? '');
     if (m == null) return null;
     return _tables[sort!] ??= switch (_countries[m[1]]) {
-      final country? => LcnTable._(country, m[2]),
+      final country? => LcnTable._(m[1]!, country, m[2]),
       null => null,
     };
   }

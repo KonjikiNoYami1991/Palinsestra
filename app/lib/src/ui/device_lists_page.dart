@@ -612,6 +612,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     final marks = [
       if (channel['geo'] == true) 'Bloccato per Paese',
       if (channel['variants'] case final int n) '$n versioni',
+      if (channel['nolcn'] == true) 'Senza numero LCN',
     ];
     return marks.isEmpty ? null : marks.join(' · ');
   }

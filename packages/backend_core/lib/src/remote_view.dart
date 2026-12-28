@@ -309,12 +309,19 @@ class RemoteView {
   ) async {
     final path = _pathOf(_text(data['group']));
     final g = _group(await _preview(id), path);
+    final table = lcn.table(lists[id]?.sort);
     final all = [
       for (final c in _node(id, path)?.channels ?? const <ChannelNode>[])
         (
           key: c.key.value,
           name: c.name,
           number: library.numberOf(c),
+          // In ordine LCN, chi non ha un numero del digitale terrestre né uno
+          // scelto a mano: solo sul web, solo sul satellite o non riconosciuto.
+          nolcn:
+              table != null &&
+              _numberOf(c, table) == null &&
+              !library.numbers.containsKey(c.key.value),
           variants: c.variants.length,
           geo: c.geoBlocked,
           shown: true,
@@ -332,6 +339,7 @@ class RemoteView {
           key: '$_sep$n',
           name: NameMarks.clean(i.title),
           number: null,
+          nolcn: false,
           variants: 1,
           geo: NameMarks.geoBlocked(i.title),
           shown: whole,
@@ -351,6 +359,7 @@ class RemoteView {
             'number': c.number,
             if (c.variants > 1) 'variants': c.variants,
             if (c.geo) 'geo': true,
+            if (c.nolcn) 'nolcn': true,
             'shown': c.shown,
             ...?ruleOf?.call('c:${c.key}'),
           },

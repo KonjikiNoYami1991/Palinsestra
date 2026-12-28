@@ -46,7 +46,8 @@ function identityKey(name) {
 
 class LcnTable {
   /** Numeri di un paese; con `region`, quelli locali vincono sui nazionali. */
-  constructor(country, region) {
+  constructor(country, region, code) {
+    this.ids = new Set([code].concat(Array.isArray(country.ids) ? country.ids : []));
     this.names = new Map();
     this.starts = [];
     this.numbers = new Set();
@@ -70,9 +71,14 @@ class LcnTable {
 
   /** Numero di un canale, dal nome e poi dal `tvg-id`; `null` se non c'è. */
   of(name, tvgId) {
-    const plain = nameKey(name);
+    const plain = nameKey(name), id = String(tvgId || ''), country = /\.([a-z]{2})(@.*)?$/i.exec(id);
+    // Un canale che la playlist dice di un altro paese (`Boing.es`) non prende il numero dell'omonimo di qui.
+    if (country && !this.ids.has(country[1].toLowerCase())) return null;
+    // E il `tvg-id` non basta a chi ha un nome più lungo: «Sportitalia Plus» con `Sportitalia.it` è un altro
+    // canale, magari solo sul web, e resta senza numero.
+    const fromId = nameKey(id.replace(/\.[a-z]{2}(@.*)?$/i, ''));
     // `IT: Rai 1` e `IT | Rai 1`: il paese davanti non fa parte del nome.
-    for (const key of [plain, plain.replace(this.prefix, ''), nameKey(String(tvgId || '').replace(/\.[a-z]{2}(@.*)?$/i, ''))]) {
+    for (const key of [plain, plain.replace(this.prefix, '')].concat(plain.startsWith(fromId + ' ') ? [] : fromId)) {
       if (this.names.has(key)) return this.names.get(key);
       const start = key && this.starts.find(([s]) => (s.endsWith(' ') ? key.startsWith(s) : key === s));
       if (start) return start[1];
@@ -122,7 +128,7 @@ class Lcn {
     if (!isLcn(sort)) return null;
     if (!this.tables.has(sort)) {
       const [code, region] = sort.slice(4).split('/'), country = this.countries.get(code);
-      this.tables.set(sort, country ? new LcnTable(country, region && country.regions[region]) : null);
+      this.tables.set(sort, country ? new LcnTable(country, region && country.regions[region], code) : null);
     }
     return this.tables.get(sort);
   }

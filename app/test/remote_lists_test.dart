@@ -366,6 +366,20 @@ void main() {
     expect(lcn.table('lcn:fr')!.of('BFM Lyon Métropole'), 30);
     expect(lcn.table('lcn:at/steiermark')!.of('ORF 2 Steiermark'), 2);
     expect(lcn.table('lcn:at')!.of('ORF2 HD'), 2);
+    // Chi ha solo un nome simile resta senza numero: un altro paese, o una
+    // versione (magari solo web) del canale.
+    for (final (sort, name, id, n) in [
+      ('lcn:it', 'Boing', 'Boing.es', null),
+      ('lcn:it', 'Boing', 'Boing.it', 40),
+      ('lcn:it', 'Sportitalia Plus', 'Sportitalia.it', null),
+      ('lcn:it', 'Sportitalia', 'Sportitalia.it', 60),
+      ('lcn:it', 'Rai 1 +1', 'Rai1.it', null),
+      ('lcn:gb', 'BBC One', 'BBCOne.uk', 1),
+      ('lcn:at', 'ZDF', 'ZDF.de', 22),
+      ('lcn:fr', 'ARTE', 'ARTE.de', null),
+    ]) {
+      expect(lcn.table(sort)!.of(name, id), n, reason: '$sort $name $id');
+    }
     // Dove le regioni non esistono si dice, e così i paesi senza numeri.
     final ireland = lcn.options().firstWhere((c) => c['name'] == 'Irlanda');
     expect(ireland['items'], hasLength(1));

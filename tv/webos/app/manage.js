@@ -549,7 +549,7 @@
         if (!x) return null;
         const held = !!moving && x === moving.item;
         return channels
-          ? { key: x.key, name: (x.number === null || x.number === undefined ? '' : x.number + '  ') + x.name, text: join(x.geo && 'bloccato per Paese', x.variants > 1 && x.variants + ' versioni', wayOf(x)), right: held ? '⇅' : x.shown === false ? 'Nascosto' : '', off: x.shown === false, moving: held }
+          ? { key: x.key, name: (x.number === null || x.number === undefined ? '' : x.number + '  ') + x.name, text: join(x.geo && 'bloccato per Paese', x.variants > 1 && x.variants + ' versioni', x.nolcn && 'senza numero LCN', wayOf(x)), right: held ? '⇅' : x.shown === false ? 'Nascosto' : '', off: x.shown === false, moving: held }
           : { key: 'g' + x.key, name: x.name, text: join(channelsOf(x.count), wayOf(x)), right: held ? '⇅' : x.shown ? '✓ Visibile' : 'Nascosto', off: !x.shown, moving: held };
       },
       open(i) {
