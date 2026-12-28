@@ -214,6 +214,7 @@
         { key: 'aggiungi', name: 'Aggiungi una playlist', text: state.lists.length ? '' : 'Palinsestra non contiene canali: serve una tua lista legale', open: addPage },
         ...(state.lists.length ? [{ key: 'aggiorna', name: state.loading ? 'Aggiornamento in corso…' : 'Aggiorna tutte', off: state.loading, open: () => { if (!state.loading) change('refresh', {}); } }] : []),
         ...(state.vpn ? [{ key: 'vpn', name: '⇄ VPN', right: hasVpn() ? (state.vpn.on ? 'Accese' : 'Spente') : '', open: vpnPage }] : []),
+        ...(state.history && state.lists.length > 1 ? [{ key: 'cronologia', name: 'Cronologia dell\'ordine delle playlist', open: () => pastPage() }] : []),
         { key: 'dispositivi', name: 'Gestisci dal telefono o dal computer', right: state.devices.length ? count(state.devices.length, 'collegato', 'collegati') : '', open: () => (state.devices.length ? devicesPage() : pair()) },
         { key: 'server', name: 'Usa un server Palinsestra', open: () => { stop(); host.settings(); } },
       ])),
@@ -251,6 +252,7 @@
             ...(at > 0 ? [{ name: 'Sposta su', open: () => shift(l, at, at - 1) }] : []),
             ...(at < state.lists.length - 1 ? [{ name: 'Sposta giù', open: () => shift(l, at, at + 1) }] : []),
           ] : []),
+          ...(state.history ? [{ name: 'Cronologia', text: 'Che cosa è cambiato, e tornare a com\'era', open: () => pastPage(id) }] : []),
           { name: 'Togli', open: () => sure('Togliere «' + l.name + '»?', 'Sparisce da questa TV, con le scelte fatte su gruppi e canali.', 'Togli', () => change('remove', { id }, 'Playlist tolta.')) },
         ];
       },
@@ -585,6 +587,60 @@
         },
       ],
     });
+  }
+
+  // ----------------------------------------------------------- cronologia
+
+  function when(at) {
+    const d = new Date(at), today = new Date(), time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    const days = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
+    if (days < 2) return (days === 1 ? 'Ieri, ' : 'Oggi, ') + time;
+    return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' }) + ', ' + time;
+  }
+
+  /** Versioni della playlist `id` o, senza, dell'ordine di tutte. */
+  function pastPage(id) {
+    const of = (data) => Object.assign(id ? { id } : {}, data);
+    let items = null;
+    async function load() {
+      try { items = (await host.manage('history', of())).items; } catch (e) { say(reason(e), true); items = items || []; }
+      p.empty = 'Ancora nessuna modifica: da qui in poi si tiene ogni versione.';
+      redraw(p);
+    }
+    const p = page({
+      get title() { return id ? 'Cronologia di «' + (listOf(id) || {}).name + '»' : 'Cronologia dell\'ordine'; },
+      note: 'Ripristinare non cancella niente',
+      empty: 'Un momento…',
+      rows: () => (items || []).map((v) => ({
+        key: String(v.id), name: v.name || v.title, right: v.current ? 'Attuale' : v.name ? '★' : '',
+        text: join(when(v.at), v.author || (v.auto && 'automatica'), v.name && v.title, v.labels.slice(1).join(', ')),
+        open: () => options(v),
+      })),
+      hints: () => 'OK confronta, ripristina, dai un nome · Indietro torna',
+      update() { if (id && !listOf(id)) closePanel(); else load(); },
+    });
+
+    function options(v) {
+      const title = (v.name || v.title) + ' · ' + when(v.at);
+      choose(title, v.current ? 'È la versione di adesso.' : '', [
+        ...(v.current ? [] : [['Che cosa è cambiato da allora', () => diff(v)], ['Ripristina', () => ask(v)]]),
+        [v.name ? 'Cambia nome' : 'Dai un nome', () => type({ name: 'Nome della versione', value: v.name || '', max: 60, help: 'Una versione con un nome non si cancella mai da sola. Vuoto = toglie il nome.' }, (name) => change('keep', of({ version: v.id, name }), 'Salvato.'))],
+        ['Chiudi', null],
+      ], 0);
+    }
+
+    const ask = (v) => sure('Ripristinare questa versione?', when(v.at) + '\nSi aggiunge una versione: potrai tornare a quella di adesso.', 'Ripristina', () => change('restore', of({ version: v.id }), 'Ripristinata.', 'Un momento…').then((ok) => { if (ok) backTo(p); }));
+
+    async function diff(v) {
+      let answer;
+      try { answer = await host.manage('compare', of({ version: v.id })); } catch (e) { say(reason(e), true); return; }
+      const signs = { added: '＋ ', removed: '－ ', changed: '✎ ', moved: '⇅ ' };
+      page({
+        title: 'Che cosa è cambiato', note: 'Dalla versione di ' + when(v.at).toLowerCase() + ' a quella di adesso', empty: 'È uguale a quella di adesso.',
+        rows: () => (answer.total ? [{ key: '+', name: 'Ripristina la versione di allora', open: () => ask(v) }] : []).concat(answer.items.map((c, i) => ({ key: 'c' + i, name: signs[c.kind] + c.title, text: c.detail || '' }))),
+      });
+    }
+    load();
   }
 
   // ----------------------------------------------------------- dispositivi

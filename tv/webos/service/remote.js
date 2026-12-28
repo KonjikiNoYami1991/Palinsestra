@@ -15,7 +15,9 @@ const { UserError } = require('./http');
 
 // Letture e modifiche delle playlist, le stesse per chi gestisce da fuori e per
 // la voce «Gestisci» della TV (`/manage/…` in server.js).
-const LOOKS = ['groups', 'channels'], CHANGES = ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn'];
+const LOOKS = ['groups', 'channels', 'history', 'compare'], CHANGES = ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'restore', 'keep'];
+// Operazioni che in server.js hanno un altro nome.
+const METHODS = { vpn: 'changeVpn', keep: 'keepVersion' };
 const PORT = 8755, MAX_DEVICES = 20, MAX_WRONG = 5;
 
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -76,7 +78,7 @@ function cleanDevices(raw) {
 class Remote {
   /**
    * `library` risponde a `state()`, `groups(data)` e `channels(data)`, ed
-   * esegue `add`, `edit`, `move`, `remove`, `refresh`, `show`, `place`, `sort`, `changeVpn`. `changed()` è chiamata, e attesa, quando
+   * esegue `add`, `edit`, `move`, `remove`, `refresh`, `show`, `place`, `sort`, `restore` e quelle di `METHODS`. `changed()` è chiamata, e attesa, quando
    * cambiano i dispositivi.
    */
   constructor(library, changed) {
@@ -220,19 +222,20 @@ class Remote {
       reply(res, 200, {});
       return;
     }
-    await this.run(action === 'vpn' ? 'changeVpn' : action, data);
+    await this.run(action, data, device.name);
     reply(res, 200, this.library.state());
   }
 
-  /** Fa una modifica, una alla volta: da fuori o dal telecomando. */
-  async run(action, data) {
+  /** Fa una modifica, una alla volta: da fuori (`by` è il dispositivo) o dal telecomando. */
+  async run(action, data, by) {
     // Se la rete della TV si inceppa la pagina rimanda la stessa richiesta,
     // con lo stesso `op`: non va eseguita due volte.
     let work = data.op && this.done.get(String(data.op));
     if (!work) {
       if (this.busy) throw new UserError('Sto ancora facendo la modifica di prima');
       this.busy = true;
-      work = this.library[action](data);
+      this.library.author = by || 'TV LG';
+      work = this.library[METHODS[action] || action](data);
       const free = () => { this.busy = false; };
       work.then(free, free);
       if (data.op) this.done.set(String(data.op), work);

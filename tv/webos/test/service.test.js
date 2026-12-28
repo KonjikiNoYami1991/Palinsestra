@@ -11,6 +11,7 @@ const { M3uReader } = require('../service/m3u');
 const { GuideReader, nowNext, time } = require('../service/guide');
 const xtream = require('../service/xtream');
 const { LocalServer, bestGuides, cleanList } = require('../service/server');
+const { History } = require('../service/history');
 const { Lcn, nameKey, identityKey } = require('../service/lcn');
 const { channelId, records, patched } = require('../service/sync');
 const { clean, geoBlocked } = require('../service/marks');
@@ -604,6 +605,89 @@ test('gestione dal telecomando: le operazioni della pagina, senza dispositivi co
     assert.deepStrictEqual((await manage('remove', { id: list.id })).json.lists, []);
     assert.deepStrictEqual(saved.lists, []);
   } finally { following = false; s.close(); up.close(); await follow; }
+});
+
+test('cronologia: chi ha cambiato, confronto, nomi e ripristino', async () => {
+  const up = http.createServer((req, res) => res.end('#EXTM3U\n' + ['A', 'B', 'C'].map((g) => '#EXTINF:-1 group-title="' + g + '",' + g + '1\nhttp://x/' + g + '.ts\n').join('')));
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const site = 'http://127.0.0.1:' + up.address().port, s = new LocalServer();
+  let clock = Date.now() - 3600000;
+  s.past.now = () => clock;
+  const { port, token } = await s.listen();
+  const tv = (method, p, data) => ask('http://127.0.0.1:' + port + '/' + p, { method, headers: { Authorization: 'Bearer ' + token }, body: data && JSON.stringify(data) });
+  // Una lista che c'era già prima della cronologia.
+  const saved = { rev: 0, lists: [cleanList({ type: 'm3u', url: site + '/segreto', name: 'Mia' })], history: undefined };
+  const id = saved.lists[0].id;
+  let following = true;
+  const follow = (async () => { while (following) { const r = (await tv('GET', 'remote?rev=' + saved.rev)).json; if (following) Object.assign(saved, { rev: r.rev, lists: r.lists, history: r.history }); } })().catch(() => {});
+  const manage = async (action, data) => { const r = await tv('POST', 'manage/' + action, data); assert.strictEqual(r.status, 200, r.json.message); return r.json; };
+  const past = async (of) => (await manage('history', of ? { id: of } : {})).items;
+  try {
+    await tv('POST', 'lists', { rev: 0, lists: saved.lists, devices: [], load: true });
+    assert.deepStrictEqual(await past(id), []);
+    await manage('show', { id, key: 'B', shown: false });
+    clock += 1000;
+    await manage('place', { id, key: 'C', to: 0 });
+    const two = await past(id);
+    assert.deepStrictEqual(two.map((v) => [v.title, v.edits, v.author, v.auto, v.current]), [['Ordine dei gruppi', 2, 'TV LG', false, true], ['Com\'era prima', 1, null, true, false]]);
+    assert.deepStrictEqual(two[0].labels, ['Ordine dei gruppi', 'Nascosto «B»']);
+
+    // Un altro dispositivo comincia una versione sua.
+    await s.remote.run('edit', { id, name: 'Nuova' }, 'iPhone');
+    assert.deepStrictEqual((await past(id)).map((v) => v.author), ['iPhone', 'TV LG', null]);
+    const { total, items } = await manage('compare', { id, version: two[1].id });
+    assert.deepStrictEqual([total, items], [3, [{ kind: 'changed', title: 'Nome', detail: '«Mia» → «Nuova»' }, { kind: 'added', title: 'B', detail: 'gruppo nascosto' }, { kind: 'changed', title: 'Ordine dei gruppi', detail: null }]]);
+    // Un link nuovo non si legge da nessuna parte, e si può tornare al vecchio.
+    clock += 700000;
+    await manage('edit', { id, url: site + '/altro' });
+    const seen = JSON.stringify([await past(id), await manage('compare', { id, version: two[1].id })]);
+    assert.ok(seen.includes('Link') && !seen.includes('segreto') && !seen.includes('altro'));
+    await manage('keep', { id, version: two[1].id, name: 'Quella buona' });
+    await manage('restore', { id, version: two[1].id });
+    assert.deepStrictEqual([saved.lists[0].name, saved.lists[0].url, saved.lists[0].view], ['Mia', site + '/segreto', undefined]);
+    const all = await past(id);
+    assert.ok(all[0].title.startsWith('Ripristinata la versione del ') && all.length === 5 && all[4].name === 'Quella buona');
+    assert.strictEqual((await tv('POST', 'manage/restore', { id, version: 99 })).status, 502);
+
+    // Salvata dalla pagina e ripresa da un servizio nuovo.
+    const again = new LocalServer();
+    again.past.set(saved.history);
+    assert.deepStrictEqual(again.past.list(id), s.past.list(id));
+
+    // L'ordine delle playlist; tolta una lista, sparisce la sua cronologia.
+    const other = (await manage('add', { type: 'm3u', url: site + '/due', name: 'Due' })).lists[1].id;
+    await manage('move', { id: other, to: 0 });
+    const order = await past();
+    assert.deepStrictEqual(order.map((v) => v.title), ['Ordine delle playlist', 'Com\'era prima']);
+    await manage('restore', { version: order[1].id });
+    assert.deepStrictEqual(saved.lists.map((l) => l.id), [id, other]);
+    await manage('remove', { id });
+    assert.ok(!saved.history.some((v) => v.of === id));
+  } finally { following = false; s.close(); up.close(); await follow; }
+});
+
+test('cronologia: le vecchie si diradano, quelle con un nome restano', () => {
+  let clock = Date.parse('2026-01-01');
+  const h = new History(() => clock), list = (n) => ({ id: 'a', name: 'n' + n, url: 'x' });
+  h.saved([], [list(0)], 'io');
+  h.name('a', 1, 'Prima di tutto');
+  for (let i = 1; i <= 400; i++) { clock += 3 * 3600000; h.saved([list(i - 1)], [list(i)], 'io'); }
+  const left = h.of('a');
+  assert.ok(left.length > 20 && left.length < 70, String(left.length));
+  assert.deepStrictEqual([left[0].name, h.content('a', left[left.length - 1].id).data.name], ['Prima di tutto', 'n400']);
+  // Una modifica annullata subito non lascia tracce.
+  const n = h.items.length;
+  clock += 86400000;
+  h.saved([list(400)], [list(1)], 'io');
+  clock += 1000;
+  h.saved([list(1)], [list(400)], 'io');
+  assert.ok(h.items.length <= n);
+  // Liste con molto da ricordare: c'è un limite allo spazio.
+  const big = (k) => ({ id: 'a', name: 'g', url: 'x', view: { hidden: Array.from({ length: 4000 }, (x, j) => require('crypto').createHash('sha1').update(k + '/' + j).digest('hex')) } });
+  let before = list(400);
+  for (let k = 0; k < 6; k++) { clock += 3600000; const after = big(k); h.saved([before], [after], 'io'); before = after; }
+  assert.ok(h.items.reduce((sum, v) => sum + v.data.length, 0) <= 600000);
+  assert.strictEqual(h.of('a')[0].name, 'Prima di tutto');
 });
 
 test('info tecniche: codec, HDR, audio e bitrate letti dal flusso', () => {

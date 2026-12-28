@@ -5,6 +5,9 @@
 'use strict';
 (() => {
   const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices', VPN = 'palinsestra-vpn';
+  // Cronologia delle versioni (service/history.js): solo in IndexedDB, perché
+  // in localStorage occuperebbe il posto delle liste.
+  let past = [];
   let bridge = null, address = null, launching = null;
   // Ultima modifica ricevuta dal servizio (vedi `rev` in service/server.js).
   let rev = 0, following = false, pairing = false, managing = 0;
@@ -31,12 +34,14 @@
       if (!db) { done(); return; }
       const t = db.transaction('copy', 'readwrite');
       t.objectStore('copy').put(copy, 'last');
+      t.objectStore('copy').put(past, 'history');
       t.oncomplete = t.onerror = t.onabort = () => done();
     })).catch(() => {});
   }
   const ready = database.then((db) => new Promise((done) => {
     if (!db) { done(); return; }
-    const get = db.transaction('copy').objectStore('copy').get('last');
+    const copies = db.transaction('copy').objectStore('copy'), old = copies.get('history'), get = copies.get('last');
+    old.onsuccess = () => { if (Array.isArray(old.result)) past = old.result; };
     get.onerror = () => done();
     get.onsuccess = () => {
       const copy = get.result;
@@ -56,7 +61,7 @@
     return all;
   }
 
-  const push = (load) => call('POST', 'lists', { rev, lists: lists(), devices: loadDevices(), vpn: loadVpn(), load });
+  const push = (load) => call('POST', 'lists', { rev, lists: lists(), devices: loadDevices(), vpn: loadVpn(), history: past, load });
   const loadDevices = () => load(DEVICES);
   const loadVpn = () => { try { return JSON.parse(localStorage.getItem(VPN)); } catch (e) { return null; } };
   const hasVpn = () => ((loadVpn() || {}).profiles || []).length > 0;
@@ -123,6 +128,7 @@
         unconfirmed = r.rev !== rev;
         if (!unconfirmed) continue;
         const before = JSON.stringify(lists()), vpn = localStorage.getItem(VPN);
+        past = r.history || past;
         keep(LISTS, r.lists);
         keep(DEVICES, r.devices);
         keep(VPN, r.vpn);

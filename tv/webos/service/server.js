@@ -16,6 +16,7 @@ const { geoBlocked, clean } = require('./marks');
 const { sets, freeFirst, merged, certain } = require('./variants');
 const { records, patched, channelId } = require('./sync');
 const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numberOf } = require('./view');
+const { History, ORDER, look } = require('./history');
 const { Vpn, cleanVpn } = require('./vpn');
 const { code, countriesOf, countryName } = require('./country');
 const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require('./remote');
@@ -132,6 +133,8 @@ class LocalServer {
     this.byId = new Map();
     this.heads = new Map();  // id di una versione → canale sotto cui sta
     this.vpn = new Vpn();
+    this.past = new History();
+    this.author = 'TV LG';   // chi sta facendo la modifica
     this.logos = new Logos();
     this.sought = new Map(); // canale → ultima ricerca di una VPN
     this.answer = null;
@@ -295,6 +298,7 @@ class LocalServer {
     return {
       device: 'TV LG',
       guide: true,
+      history: true,
       loading: !!this.loading,
       orders: this.lcn.options(),
       vpn: this.vpn.available ? this.vpn.about() : null,
@@ -453,15 +457,50 @@ class LocalServer {
     await this.replace(data, cleanList(Object.assign({}, list, { view: Object.assign({}, list.view, change) })));
   }
 
-  async save(lists) {
-    const before = this.lists;
+  /** `label`: come si chiama in cronologia, se non basta che cosa cambia. */
+  async save(lists, label) {
+    const before = this.lists, past = this.past.items;
     this.lists = lists;
+    // Un guasto della cronologia non deve impedire la modifica.
+    try { this.past.saved(before, lists, this.author, label); } catch (e) { this.past.items = past; }
     try { await this.changed(); } catch (e) {
       // Nessuno l'ha salvata: si torna a prima, così TV e telefono concordano.
-      if (this.lists === lists) { this.lists = before; this.rev++; this.wake(); }
+      if (this.lists === lists) { this.lists = before; this.past.items = past; this.rev++; this.wake(); }
       throw e;
     }
     this.refresh();
+  }
+
+  // ----------------------------------------------- cronologia (history.js)
+
+  /** Di che cosa si chiede: una lista o, senza `id`, l'ordine di tutte. */
+  pastOf(data) { return typeof data.id === 'string' ? this.lists[this.find(data)].id : ORDER; }
+
+  async history(data) { return this.past.list(this.pastOf(data)); }
+
+  async compare(data) {
+    const of = this.pastOf(data);
+    return this.past.compare(of, data.version, of === ORDER ? this.lists.map((l) => [l.id, l.name]) : look(this.lists[this.find(data)]));
+  }
+
+  /** Rimette una versione, come una modifica qualunque: anche questa si annulla e si sincronizza. */
+  async restore(data) {
+    const of = this.pastOf(data), then = this.past.content(of, data.version);
+    if (of === ORDER) {
+      const ids = then.data.map((x) => x[0]), at = (l) => { const i = ids.indexOf(l.id); return i < 0 ? ids.length : i; };
+      await this.save(this.lists.map((l, i) => [at(l), i, l]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]), then.label);
+      return;
+    }
+    const all = this.lists.slice();
+    all[this.find(data)] = Object.assign(cleanList(Object.assign({}, then.data, { id: of })), { changed: Date.now() });
+    await this.save(all, then.label);
+  }
+
+  /** Dà un nome a una versione, che così resta; vuoto lo toglie. */
+  async keepVersion(data) {
+    const past = this.past.items;
+    this.past.name(this.pastOf(data), data.version, data.name);
+    try { await this.changed(); } catch (e) { this.past.items = past; throw e; }
   }
 
   // ------------------------------------------------------------------ VPN
@@ -603,7 +642,7 @@ class LocalServer {
   }
 
   remoteState() {
-    return { rev: this.rev, lists: this.lists, devices: this.remote.devices, vpn: this.vpn.data, urls: this.remote.urls(), code: this.remote.code };
+    return { rev: this.rev, lists: this.lists, history: this.past.items, devices: this.remote.devices, vpn: this.vpn.data, urls: this.remote.urls(), code: this.remote.code };
   }
 
   // ------------------------------------------------------------- richieste
@@ -639,6 +678,7 @@ class LocalServer {
           this.lists = data.lists.map(cleanList);
           this.remote.devices = cleanDevices(data.devices);
           this.vpn.set(cleanVpn(data.vpn));
+          this.past.set(data.history);
           this.remote.update().catch(() => {});
         }
         if (data.load) this.refresh();
@@ -749,7 +789,7 @@ class LocalServer {
       if (action === 'unpair') await this.remote.setDevices(this.remote.devices.filter((d) => data.id && !d.hash.startsWith(data.id)));
       else if (CHANGES.includes(action)) {
         if (action === 'vpn' && data.do === 'add' && data.url) data.config = await this.vpnFile(String(data.url));
-        await this.remote.run(action === 'vpn' ? 'changeVpn' : action, data);
+        await this.remote.run(action, data);
       } else { reply(res, 404, { message: 'Non trovato' }); return; }
     } else if (action !== 'state') { reply(res, 404, { message: 'Non trovato' }); return; }
     reply(res, 200, Object.assign(this.state(), { devices: this.remote.devices.map((d) => ({ id: d.hash.slice(0, 16), name: d.name, app: !!d.app })) }));
