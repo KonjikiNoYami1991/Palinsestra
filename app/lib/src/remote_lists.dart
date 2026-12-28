@@ -469,6 +469,7 @@ class RemoteLists extends ChangeNotifier {
     if (const {
       '/api/groups',
       '/api/channels',
+      '/api/settings',
       '/api/history',
       '/api/compare',
     }.contains(path)) {
@@ -510,6 +511,32 @@ class RemoteLists extends ChangeNotifier {
       return const <String, Object?>{};
     }
     return Backend.as(device.name, () => _lists.run(action, data));
+  }
+
+  /// Le stesse richieste della pagina, da questo dispositivo: così si gestisce
+  /// tutto anche col solo telecomando.
+  Future<Map<String, Object?>> call(
+    String path, [
+    Map<String, Object?>? data,
+  ]) async {
+    try {
+      if (data == null) return _lists.state();
+      if (_lists.read('/api/$path', data) case final answer?) {
+        return (await answer)! as Map<String, Object?>;
+      }
+      final action = path == 'vpn' ? _vpn?.change : _lists.action('/api/$path');
+      if (action == null) throw const DeviceException('Qui non si può fare');
+      return await _lists.run(action, data);
+    } on DeviceException {
+      rethrow;
+    } on RemoteRefused catch (e) {
+      throw DeviceException(e.message);
+    } on XtreamException catch (e) {
+      throw DeviceException(e.message);
+    } on Object catch (e) {
+      debugPrint('Gestione da qui: ${e.runtimeType}');
+      throw const DeviceException('Operazione non riuscita');
+    }
   }
 
   // ------------------------------------------------------------- playlist

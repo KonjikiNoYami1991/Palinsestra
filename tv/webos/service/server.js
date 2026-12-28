@@ -6,7 +6,7 @@
 'use strict';
 const crypto = require('crypto');
 const http = require('http');
-const { open, read, readAll, UserError } = require('./http');
+const { open, read, readAll, has, UserError } = require('./http');
 const { M3uReader } = require('./m3u');
 const xtream = require('./xtream');
 const { GuideReader, between, nowNext } = require('./guide');
@@ -15,21 +15,23 @@ const { Lcn, isLcn, nameKey } = require('./lcn');
 const { geoBlocked, clean } = require('./marks');
 const { sets, freeFirst, merged, certain } = require('./variants');
 const { records, patched, channelId } = require('./sync');
-const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numberOf } = require('./view');
+const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numbering, hides, idsOf } = require('./view');
+const { cleanRules, applyRules } = require('./rules');
 const { History, ORDER, look } = require('./history');
 const { Vpn, cleanVpn } = require('./vpn');
 const { code, countriesOf, countryName } = require('./country');
 const { coverLink } = require('./links');
 const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require('./remote');
 
-const REFRESH = 12 * 3600000, RETRY = 60000;
+// Ogni quanti minuti si rilegge una lista, se non si è scelto.
+const EVERY = 720, RETRY = 60000, CHECK = 600000;
 const SAVE_TIMEOUT = 8000, POLL = 25000, PAGE = 200;
 // Dopo quanto si riprova a cercare una VPN per lo stesso canale, e quante.
 const AGAIN = 600000, MOST = 3;
 
-async function loadLink(url, via) {
+async function loadLink(url, way) {
   const reader = new M3uReader();
-  await read(url, { via }, (c) => reader.write(c));
+  await read(url, way, (c) => reader.write(c));
   const list = reader.end();
   if (!list.valid) throw new UserError('Questo link non è una playlist M3U');
   return list;
@@ -37,18 +39,19 @@ async function loadLink(url, via) {
 
 /** Canali di una lista: `{ type: 'm3u', url }` o `{ type: 'xtream', server, username, password }`. */
 async function loadList(list, via) {
+  const way = { via, headers: list.agent ? { 'User-Agent': list.agent } : {} };
   if (list.type === 'xtream') {
     const l = xtream.login(list.server, list.username, list.password);
     if (!l) throw new UserError('Indirizzo del server non valido');
     if (!l.username || !l.password) throw new UserError('Servono utente e password');
-    return xtream.load(l, via);
+    return xtream.load(l, way);
   }
   const l = xtream.fromLink(list.url || '');
   if (l) {
     // Alcuni fornitori hanno solo il link: se l'API non va, si usa quello.
-    try { return await xtream.load(l, via); } catch (e) { return loadLink(list.url, via); }
+    try { return await xtream.load(l, way); } catch (e) { return loadLink(list.url, way); }
   }
-  return loadLink((list.url || '').trim(), via);
+  return loadLink((list.url || '').trim(), way);
 }
 
 /** Tiene solo i campi noti, così da fuori non entra altro. */
@@ -67,11 +70,22 @@ function cleanList(raw) {
     if (!/^https?:\/\//i.test(out.guide)) throw new UserError('Il link della guida deve cominciare con http:// o https://');
   }
   if (raw && raw.off) out.off = true;
+  // Minuti tra un aggiornamento e l'altro (0 = solo a mano).
+  if (raw && Number.isInteger(raw.every) && raw.every >= 0 && raw.every <= 129600 && raw.every !== EVERY) out.every = raw.every;
+  if (s('agent', 300)) out.agent = s('agent', 300).replace(/[^\x20-\x7e]+/g, ' ');
+  const rules = cleanRules(raw && raw.rules);
+  if (rules.length) out.rules = rules;
   // Ultima modifica: servirà a confrontare la lista con quella di un'altra app.
   if (raw && Number.isSafeInteger(raw.changed) && raw.changed > 0) out.changed = raw.changed;
   const view = cleanView(raw && raw.view);
   if (view) out.view = view;
   return out;
+}
+
+/** I canali di una lista dopo le regole, con i doppioni riuniti. */
+function ruled(raw, rules) {
+  for (const e of raw) delete e.variants;
+  return merged(applyRules(raw, rules));
 }
 
 const NO_GROUP = 'Senza gruppo';
@@ -95,7 +109,25 @@ function bestGuides(urls, groups) {
 }
 
 /** Ciò da cui dipendono i canali di una lista. */
-const linkOf = (l) => JSON.stringify([l.type, l.url, l.server, l.username, l.password]);
+const linkOf = (l) => JSON.stringify([l.type, l.url, l.server, l.username, l.password].concat(l.agent || []));
+
+/**
+ * Lo stesso link con utente, password o token nuovi, scritti dov'erano: nei
+ * parametri, o davanti al nome del sito.
+ */
+function withLogin(link, given) {
+  const u = new URL(link), names = { username: /^(username|user|usr|login)$/i, password: /^(password|pass|pwd)$/i, token: /^(token|auth|key|apikey|api_key|access_token)$/i };
+  for (const k of Object.keys(names)) {
+    if (!given[k]) continue;
+    const param = [...u.searchParams.keys()].find((x) => names[k].test(x));
+    if (param) u.searchParams.set(param, given[k]);
+    else if (k === 'token') throw new UserError('In questo link non c\'è un token: scrivi il link nuovo per intero');
+    else u[k] = encodeURIComponent(given[k]);
+  }
+  if (u.password && !u.username) throw new UserError('Scrivi anche il nome utente');
+  return u.href;
+}
+
 
 /** Voci il cui nome contiene ogni parola di `q`. */
 function matching(all, q, nameOf) {
@@ -122,7 +154,7 @@ class LocalServer {
     this.data = new Map();   // id della lista → { key, at, entries, guides, skipped, error }
     this.wanted = null;      // liste del caricamento in corso
     this.shown = null;       // ciò di cui `answer` è l'elenco
-    this.guides = null;      // guide già lette, e per quali canali
+    this.guidesRead = null;      // guide già lette, e per quali canali
     this.guideSources = 0;   // guide indicate dalle liste
     this.lcn = new Lcn();
     // Cresce a ogni modifica fatta da fuori: la pagina della TV, che ha la
@@ -155,6 +187,9 @@ class LocalServer {
         // collegamenti per porta, e quelli lenti fermerebbero i canali.
         this.logoHttp = http.createServer((req, res) => this.logo(req, res));
         this.logoHttp.on('error', failed);
+        // Le liste si rileggono anche se nessuno tocca niente per giorni.
+        this.clock = setInterval(() => { if (this.lists.some((l) => !l.off && this.isOld(l))) this.refresh(); }, CHECK);
+        this.clock.unref();
         this.logoHttp.listen(0, '127.0.0.1', () => this.http.listen(0, '127.0.0.1', () => done({ port: this.http.address().port, logos: this.logoHttp.address().port, token: this.token })));
       });
     }
@@ -163,6 +198,7 @@ class LocalServer {
 
   close() {
     this.generation++;
+    clearInterval(this.clock);
     this.remote.close();
     this.vpn.close();
     if (this.http) this.http.close();
@@ -172,13 +208,15 @@ class LocalServer {
 
   // ---------------------------------------------------------------- liste
 
-  /** Carica le liste nuove, cambiate o vecchie; delle altre rifà l'elenco. */
-  async refresh(force) {
+  isOld(l) {
+    const d = this.data.get(l.id), every = l.every === undefined ? EVERY : l.every;
+    return !d || d.key !== linkOf(l) || (d.error ? Date.now() - d.at >= RETRY : every > 0 && Date.now() - d.at >= every * 60000);
+  }
+
+  /** Carica le liste nuove, cambiate o vecchie (con `data` tutte, o la sola `data.id`); delle altre rifà l'elenco. */
+  async refresh(data) {
     const active = this.lists.filter((l) => !l.off);
-    const old = (l) => {
-      const d = this.data.get(l.id);
-      return force || !d || d.key !== linkOf(l) || Date.now() - d.at >= (d.error ? RETRY : REFRESH);
-    };
+    const old = (l) => (data && (!data.id || data.id === l.id)) || this.isOld(l);
     const wanted = JSON.stringify(active.map((l) => [l.id, linkOf(l), l.guide]));
     if (this.loading && this.wanted === wanted) { this.compose(); return; }
     const missing = active.filter(old);
@@ -218,8 +256,11 @@ class LocalServer {
       e.list = list.id;
       e.id = channelId(list.id, e.group, e.name, n);
       if (n) e.copy = n;
+      e.own = e.group;
+      // Chi vuole un nome suo per la lista lo vuole anche per i canali.
+      if (list.agent && !has(e.headers || {}, 'user-agent')) e.headers = Object.assign({ 'User-Agent': list.agent }, e.headers);
     }
-    this.data.set(list.id, { key: linkOf(list), at: Date.now(), entries: merged(data.entries), guides: data.guides, skipped: data.skipped, error: null });
+    this.data.set(list.id, { key: linkOf(list), at: Date.now(), raw: data.entries, entries: ruled(data.entries, list.rules), rules: JSON.stringify(list.rules), guides: data.guides, skipped: data.skipped, error: null });
   }
 
   /** Rifà l'elenco dei canali da ciò che è già in memoria. */
@@ -227,6 +268,10 @@ class LocalServer {
     const active = this.lists.filter((l) => !l.off);
     for (const id of [...this.data.keys()]) if (!active.some((l) => l.id === id)) this.data.delete(id);
     if (active.some((l) => { const d = this.data.get(l.id); return !d || d.key !== linkOf(l); })) return;
+    for (const l of active) {
+      const d = this.data.get(l.id), rules = JSON.stringify(l.rules);
+      if (d.raw && d.rules !== rules) { d.entries = ruled(d.raw, l.rules); d.rules = rules; }
+    }
     const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).at), this.lcn.version, this.vpn.data.profiles.length]);
     if (this.answer && shown === this.shown) return;
     const byId = new Map(), heads = new Map(), errors = [];
@@ -236,11 +281,11 @@ class LocalServer {
       const data = this.data.get(list.id);
       if (data.error) errors.push('«' + list.name + '»: ' + data.error + '.');
       skipped += data.skipped;
-      const table = this.lcn.table(sortOf(list));
+      const table = this.lcn.table(sortOf(list)), number = numbering(list.view, table), hidden = hides(list.view);
       for (const g of groupsOf(data.entries, list.view)) {
         if (!g.shown) continue;
         for (const e of channelsOf(g, list.view, table)) {
-          found.push({ group: e.group, tvgId: e.tvgId, plain: e.plain, same: e.same, entry: e, number: numberOf(e, table) });
+          if (!hidden(e)) found.push({ group: e.group, tvgId: e.tvgId, plain: e.plain, same: e.same, entry: e, number: number(e) });
         }
       }
     }
@@ -279,7 +324,7 @@ class LocalServer {
     }
     this.guideSources = urls.length;
     const guides = JSON.stringify([urls, from]);
-    if (!wanted.size || guides === this.guides) return;
+    if (!wanted.size || guides === this.guidesRead) return;
     const all = new Map();
     for (const url of urls) {
       const reader = new GuideReader(wanted, Date.now());
@@ -289,7 +334,7 @@ class LocalServer {
       for (const [id, list] of reader.end()) if (!all.has(id)) all.set(id, list);
       this.programmes = new Map(all);
     }
-    this.guides = guides;
+    this.guidesRead = guides;
   }
 
   // ---------------------------------------------------- modifiche da fuori
@@ -299,6 +344,7 @@ class LocalServer {
     return {
       device: 'TV LG',
       guide: true,
+      settings: true,
       history: true,
       loading: !!this.loading,
       orders: this.lcn.options(),
@@ -334,6 +380,20 @@ class LocalServer {
     const next = Object.assign({}, old);
     for (const k of ['name', 'guide'].concat(old.type === 'xtream' ? ['server', 'username', 'password'] : ['url'])) if (given(k)) next[k] = data[k];
     if (typeof data.enabled === 'boolean') next.off = !data.enabled;
+    const login = {};
+    for (const k of ['username', 'password', 'token']) if (old.type !== 'xtream' && given(k)) login[k] = data[k].trim();
+    if (Object.keys(login).length) next.url = withLogin(next.url, login);
+    if (Number.isInteger(data.every)) next.every = data.every;
+    if (typeof data.agent === 'string') next.agent = data.agent;
+    if (typeof data.fresh === 'boolean') {
+      next.view = Object.assign({}, old.view);
+      if (data.fresh) {
+        // Quelli arrivati nel frattempo restano com'erano: nascosti.
+        const read = next.view.known && this.data.get(old.id);
+        if (read) next.view.hidden = groupsOf(read.entries, old.view).filter((g) => !g.shown).map((g) => g.name);
+        delete next.view.known;
+      } else if (!next.view.known) next.view.known = groupsOf((await this.read(data)).entries, null).map((g) => g.name);
+    }
     const list = cleanList(next), read = linkOf(list) !== linkOf(old) ? await this.check(list) : null;
     // Durante il controllo l'elenco può essere cambiato sulla TV.
     this.find(data);
@@ -413,9 +473,9 @@ class LocalServer {
   async channels(data) {
     const { entries, view } = await this.read(data);
     const group = this.group(entries, view, data);
-    const table = this.lcn.table(view.sort), all = channelsOf(group, view, table);
+    const table = this.lcn.table(view.sort), number = numbering(view, table), hidden = hides(view), all = channelsOf(group, view, table);
     const found = matching(all, data.q, (e) => e.name);
-    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, number: numberOf(e, table).number, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
+    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, shown: !hidden(e), number: number(e).number, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
   }
 
   group(entries, view, data) {
@@ -424,12 +484,61 @@ class LocalServer {
     return group;
   }
 
-  /** Mostra o nasconde il gruppo `key`, o tutti quelli trovati con `q`. */
+  /** Mostra o nasconde il gruppo `key`, tutti quelli trovati con `q`, o un canale di `group`. */
   async show(data) {
     const { entries, view } = await this.read(data);
+    if (typeof data.group === 'string') {
+      const ids = idsOf(this.channel(entries, view, data)), off = (view.off || []).filter((id) => !ids.includes(id));
+      await this.look(data, { off: data.shown ? off : off.concat(ids) });
+      return;
+    }
+    const known = view.known && new Set(view.known);
     const all = groupsOf(entries, view), hidden = new Set(view.hidden);
-    for (const g of typeof data.key === 'string' ? all.filter((x) => x.name === data.key) : matching(all, data.q, (x) => x.name || NO_GROUP)) if (data.shown) hidden.delete(g.name); else hidden.add(g.name);
-    await this.look(data, { hidden: [...hidden] });
+    for (const g of typeof data.key === 'string' ? all.filter((x) => x.name === data.key) : matching(all, data.q, (x) => x.name || NO_GROUP)) {
+      for (const name of [g.name, ...g.own]) {
+        if (known) known.add(name);
+        if (data.shown) hidden.delete(name); else hidden.add(name);
+      }
+    }
+    await this.look(data, Object.assign({ hidden: [...hidden] }, known ? { known: [...known] } : {}));
+  }
+
+  channel(entries, view, data) {
+    const e = this.group(entries, view, data).entries.find((x) => x.id === data.key);
+    if (!e) throw new UserError('Questo canale non c\'è più');
+    return e;
+  }
+
+  /** Dà un numero a un canale, o (`number: null`) gli rende quello della lista. */
+  async number(data) {
+    const { entries, view } = await this.read(data), ids = idsOf(this.channel(entries, view, data)), n = data.number, numbers = {};
+    if (n !== null && !(Number.isInteger(n) && n > 0 && n < 100000)) throw new UserError('Il numero va da 1 a 99999');
+    for (const id of Object.keys(view.numbers || {})) if (!ids.includes(id) && view.numbers[id] !== n) numbers[id] = view.numbers[id];
+    if (n) numbers[ids[0]] = n;
+    await this.look(data, { numbers });
+  }
+
+  /** Le altre impostazioni di una lista: mai indirizzi completi o password. */
+  settings(data) {
+    const l = this.lists[this.find(data)], d = this.data.get(l.id), at = d && !d.error ? d.at : null;
+    const host = (url) => { try { return new URL(url).host; } catch (e) { return url; } };
+    return Promise.resolve({
+      every: l.every === undefined ? EVERY : l.every, agent: l.agent || '', login: l.type !== 'xtream', updated: at, checked: at, fresh: !(l.view && l.view.known), rules: l.rules || [],
+      guides: l.guide ? [{ name: host(l.guide), mine: true }] : !d || !d.guides.length ? [] : [{ name: d.guides.length === 1 ? 'Dalla lista: ' + host(d.guides[0]) : 'La lista ne indica ' + d.guides.length + (d.guides.length > MAX_GUIDES ? ': uso le ' + MAX_GUIDES + ' dei Paesi che si vedono di più' : ''), mine: false }],
+    });
+  }
+
+  /** Le regole della lista, tutte insieme. */
+  async rules(data) {
+    const list = this.lists[this.find(data)];
+    await this.replace(data, cleanList(Object.assign({}, list, { rules: cleanRules(data.rules, true) })));
+  }
+
+  /** La guida scelta al posto di quelle indicate dalla lista, o di nuovo quelle. */
+  async guides(data) {
+    const list = Object.assign({}, this.lists[this.find(data)]);
+    if (data.remove) delete list.guide; else list.guide = String(data.url || '').trim() || '-';
+    await this.replace(data, cleanList(list));
   }
 
   /** Porta un gruppo, o un canale di `group`, al posto `to` (-1 = in fondo). */

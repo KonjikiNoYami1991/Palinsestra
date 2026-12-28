@@ -31,7 +31,7 @@ function look(list) {
 }
 
 const LINK = ['type', 'url', 'server', 'username', 'password'];
-const NAMES = { guide: 'Guida TV' };
+const NAMES = { guide: 'Guida TV', every: 'Aggiornamento automatico', agent: 'User-Agent', rules: 'Regole', off: 'Canali nascosti', numbers: 'Numeri dei canali', known: 'Gruppi nuovi' };
 
 /** Che cosa cambia da `a` a `b`: `[{ kind, title, detail }]`. Mai indirizzi. */
 function changes(a, b) {

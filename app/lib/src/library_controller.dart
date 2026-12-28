@@ -513,6 +513,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
 
   /// Guide configurate, in ordine di priorità: quelle delle playlist e quelle
   /// aggiunte a mano.
+  @override
   Future<List<EpgSource>> guides() async => [
     for (final g in await backend.guides())
       if (g.feed != null) g,
@@ -520,6 +521,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
 
   /// Aggiunge una guida XMLTV (link o file, anche `.gz`). Restituisce il
   /// motivo se non si può (`null` = aggiunta, il download è partito).
+  @override
   Future<String?> addGuide({
     required String name,
     required String location,
@@ -562,6 +564,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   }
 
   /// Elimina una guida aggiunta a mano, con i suoi programmi.
+  @override
   Future<void> removeGuide(String name) async {
     await backend.removeGuide(name);
     _guideChanged();
@@ -809,6 +812,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   Future<List<SourceRule>> sourceRules(String sourceId) =>
       backend.sourceRules(sourceId);
 
+  @override
   Future<void> setSourceRules(String sourceId, List<SourceRule> rules) async =>
       _apply(await backend.setSourceRules(sourceId, rules));
 

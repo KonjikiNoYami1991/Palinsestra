@@ -61,6 +61,7 @@ import 'multiview_page.dart';
 import 'record_now.dart';
 import 'recordings_page.dart';
 import 'remote_section.dart';
+import 'device_lists_page.dart';
 import 'devices_page.dart';
 import 'screenshot.dart';
 import 'sources_dialog.dart';
@@ -841,6 +842,7 @@ class _HomePageState extends State<HomePage> {
             ?commands[AppAction.pipSwap],
             ?commands[AppAction.pipClose],
           ]),
+          MenuCommand('Gestisci playlist e canali', _openManage),
           MenuCommand('Impostazioni', _openSettings),
           MenuGroup('Tutte le funzioni', [
             for (final g in usableEntries(all, without: _desktopOnly)) g,
@@ -889,6 +891,7 @@ class _HomePageState extends State<HomePage> {
         vpn: widget.tools?.vpn,
       ),
       onMenu: _openQuickMenu,
+      onManage: _openManage,
       onSearch: _searchTv,
       onClose: player.channel == null ? null : () => _showBrowser(false),
     ),
@@ -1376,6 +1379,37 @@ class _HomePageState extends State<HomePage> {
       parental,
       _playlistsLocked,
       () => showRemoteDialog(context, r),
+    ),
+    _ => null,
+  };
+
+  /// Tutto ciò che si gestisce da un altro dispositivo, col telecomando.
+  VoidCallback? get _openManage => switch (widget.remote) {
+    final r? => () => _guarded(
+      context,
+      parental,
+      _playlistsLocked,
+      () => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => DeviceListsPage(
+            call: r.call,
+            entries: [
+              if (widget.tools?.vpn != null)
+                (icon: Icons.shield_outlined, label: 'VPN', open: _openVpn),
+              (
+                icon: Icons.phonelink,
+                label: 'Gestisci dal telefono o dal computer',
+                open: () => unawaited(showRemoteDialog(context, r)),
+              ),
+              (
+                icon: Icons.playlist_play,
+                label: 'File, guide e altre opzioni delle playlist',
+                open: () => unawaited(showPlaylistManager(context, lib)),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
     _ => null,
   };

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:epg_core/epg_core.dart' show EpgSource;
 import 'package:library_core/library_core.dart';
 
 import 'backend.dart';
@@ -42,4 +43,12 @@ abstract interface class ListLibrary {
   Future<void> removeSource(String id);
   Future<void> placeSource(String id, int j);
   Future<void> refreshNow({String? sourceId});
+  Future<void> setSourceRules(String sourceId, List<SourceRule> rules);
+
+  /// Guide XMLTV, quelle delle playlist comprese.
+  Future<List<EpgSource>> guides();
+
+  /// Il motivo se non si può (`null` = aggiunta).
+  Future<String?> addGuide({required String name, required String location});
+  Future<void> removeGuide(String name);
 }

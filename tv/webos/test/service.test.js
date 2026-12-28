@@ -607,6 +607,88 @@ test('gestione dal telecomando: le operazioni della pagina, senza dispositivi co
   } finally { following = false; s.close(); up.close(); await follow; }
 });
 
+test('impostazioni di una lista: aggiornamento, User-Agent, accesso, regole, numeri e canali nascosti', async () => {
+  const asked = [];
+  let text = '#EXTM3U url-tvg="http://guida.example/tutto.xml"\n';
+  for (const [g, n] of [['ITA | SPORT', 'Sport Uno'], ['ITA | SPORT', 'Sport Due'], ['Italia', 'Rai 1'], ['Italia', 'La7'], ['Shop', 'Vendo Tutto']]) text += '#EXTINF:-1 group-title="' + g + '",' + n + '\nhttp://s/' + encodeURIComponent(n) + '.ts\n';
+  const up = http.createServer((req, res) => { asked.push([req.url, req.headers['user-agent']]); res.end(text); });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const s = new LocalServer(), { port, token } = await s.listen(), h = { Authorization: 'Bearer ' + token };
+  s.changed = async () => {};
+  const url = 'http://127.0.0.1:' + up.address().port + '/lista?username=io&password=vecchia';
+  const list = cleanList({ type: 'm3u', url, name: 'Mia' });
+  const post = async (action, data) => { const r = await ask('http://127.0.0.1:' + port + '/manage/' + action, { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ id: list.id }, data)) }); return r.status === 200 ? r.json : r.json.message; };
+  const tv = () => JSON.parse(s.answer).channels.map((c) => [c.group[0] || '', c.name, c.number]);
+  try {
+    s.lists = [list];
+    s.refresh();
+    await s.loading;
+    let now = await post('settings', {});
+    assert.deepStrictEqual([now.every, now.agent, now.login, now.fresh, now.rules, now.guides], [720, '', true, true, [], [{ name: 'Dalla lista: guida.example', mine: false }]]);
+    // Nome dell'app e accesso nuovi: si rilegge, e al posto giusto del link.
+    await post('edit', { agent: 'Mio/1', password: 'nuova&', every: 60 });
+    await s.loading;
+    assert.deepStrictEqual(asked[asked.length - 1].slice(0, 2), ['/lista?username=io&password=nuova%26', 'Mio/1']);
+    assert.match(await post('edit', { token: 'x' }), /non c'è un token/);
+    assert.strictEqual([...s.byId.values()][0].headers['User-Agent'], 'Mio/1');
+    now = await post('settings', {});
+    assert.deepStrictEqual([now.every, now.agent], [60, 'Mio/1']);
+    assert.ok(!JSON.stringify([now, s.state()]).includes('nuova'));
+    // Scade solo secondo l'intervallo scelto; a mano mai.
+    s.data.get(list.id).at -= 61 * 60000;
+    assert.ok(s.isOld(s.lists[0]));
+    await post('edit', { every: 0 });
+    await s.loading;
+    s.data.get(list.id).at = 1;
+    assert.ok(!s.isOld(s.lists[0]));
+    // Regole, senza riscaricare; quelle sbagliate si rifiutano.
+    const before = asked.length;
+    assert.match(await post('rules', { rules: [{ action: 'hideGroup', mode: 'regex', pattern: '(' }] }), /non è valido/);
+    await post('rules', { rules: [{ action: 'renameGroup', pattern: 'ita |', target: 'Sport' }, { action: 'hideChannel', mode: 'regex', pattern: '^vendo' }, { action: 'moveChannel', mode: 'equals', pattern: 'la7', target: 'Sport' }] });
+    assert.deepStrictEqual(tv().map((c) => c[0] + '/' + c[1]), ['Sport/Sport Uno', 'Sport/Sport Due', 'Sport/La7', 'Italia/Rai 1']);
+    // Un gruppo nascosto lo resta anche col nome nuovo.
+    await post('show', { key: 'Sport', shown: false });
+    await post('rules', { rules: [{ action: 'renameGroup', pattern: 'ita |', target: 'Altro' }] });
+    assert.deepStrictEqual(tv().map((c) => c[0] + '/' + c[1]), ['Italia/Rai 1', 'Italia/La7', 'Shop/Vendo Tutto']);
+    await post('show', { key: 'Altro', shown: true });
+    await post('rules', { rules: [] });
+    assert.strictEqual(tv().length, 5);
+    assert.strictEqual(asked.length, before);
+    // Un numero sta su un canale solo; `null` rende quello della lista.
+    const sport = (await post('channels', { group: 'ITA | SPORT' })).items.map((c) => c.key), italia = (await post('channels', { group: 'Italia' })).items.map((c) => c.key);
+    await post('number', { group: 'ITA | SPORT', key: sport[0], number: 7 });
+    await post('number', { group: 'Italia', key: italia[1], number: 7 });
+    assert.deepStrictEqual(tv().map((c) => c[2]), [null, null, null, 7, null]);
+    assert.match(await post('number', { group: 'Italia', key: italia[1], number: 0 }), /da 1 a/);
+    await post('sort', { sort: 'lcn:it' });
+    await post('number', { group: 'Italia', key: italia[1], number: 1 });
+    assert.deepStrictEqual(tv().filter((c) => c[0] === 'Italia').map((c) => c[1] + c[2]).sort(), ['La71', 'Rai 1null']);
+    await post('number', { group: 'Italia', key: italia[1], number: null });
+    assert.ok(tv().some((c) => c[1] === 'La7' && c[2] === 7));
+    // Un solo canale nascosto, che si può rimostrare.
+    await post('show', { group: 'Italia', key: italia[0], shown: false });
+    assert.ok(!tv().some((c) => c[1] === 'Rai 1'));
+    assert.deepStrictEqual((await post('channels', { group: 'Italia' })).items.map((c) => c.shown).sort(), [false, true]);
+    await post('show', { group: 'Italia', key: italia[0], shown: true });
+    assert.ok(tv().some((c) => c[1] === 'Rai 1'));
+    // I gruppi che arriveranno: prima nascosti, poi no.
+    await post('edit', { fresh: false });
+    text += '#EXTINF:-1 group-title="Nuovo",Novità\nhttp://s/n.ts\n';
+    await post('refresh', {});
+    await s.loading;
+    assert.ok(!tv().some((c) => c[0] === 'Nuovo'));
+    await post('show', { key: 'Nuovo', shown: true });
+    assert.ok(tv().some((c) => c[0] === 'Nuovo'));
+    // Guida scelta al posto di quella della lista, e ritorno.
+    await post('guides', { url: 'https://altra.example/g.xml' });
+    assert.deepStrictEqual((await post('settings', {})).guides, [{ name: 'altra.example', mine: true }]);
+    await post('guides', { remove: 'altra.example' });
+    assert.strictEqual((await post('settings', {})).guides[0].mine, false);
+    // Ciò che è salvato si rilegge uguale.
+    assert.deepStrictEqual(cleanList(JSON.parse(JSON.stringify(s.lists[0]))), s.lists[0]);
+  } finally { s.close(); up.close(); }
+});
+
 test('cronologia: chi ha cambiato, confronto, nomi e ripristino', async () => {
   const up = http.createServer((req, res) => res.end('#EXTM3U\n' + ['A', 'B', 'C'].map((g) => '#EXTINF:-1 group-title="' + g + '",' + g + '1\nhttp://x/' + g + '.ts\n').join('')));
   await new Promise((done) => up.listen(0, '127.0.0.1', done));

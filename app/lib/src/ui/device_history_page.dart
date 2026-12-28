@@ -203,6 +203,7 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
         ),
         actions: [
           TextButton(
+            autofocus: true,
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Chiudi'),
           ),
@@ -225,11 +226,18 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
       _ => (Icons.edit_outlined, 'Cambiato'),
     };
     final detail = c['detail'];
-    return ListTile(
-      dense: true,
-      leading: Icon(icon, semanticLabel: what),
-      title: Text('${c['title']}'),
-      subtitle: detail is String && detail.isNotEmpty ? Text(detail) : null,
+    // Con le frecce del telecomando un elenco scorre solo se le righe prendono
+    // il focus.
+    return Focus(
+      child: Builder(
+        builder: (context) => ListTile(
+          dense: true,
+          selected: Focus.of(context).hasFocus,
+          leading: Icon(icon, semanticLabel: what),
+          title: Text('${c['title']}'),
+          subtitle: detail is String && detail.isNotEmpty ? Text(detail) : null,
+        ),
+      ),
     );
   }
 
@@ -248,6 +256,7 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
             child: const Text('Annulla'),
           ),
           FilledButton(
+            autofocus: true,
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Ripristina'),
           ),

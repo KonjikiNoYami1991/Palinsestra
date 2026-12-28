@@ -15,7 +15,7 @@ const { UserError } = require('./http');
 
 // Letture e modifiche delle playlist, le stesse per chi gestisce da fuori e per
 // la voce «Gestisci» della TV (`/manage/…` in server.js).
-const LOOKS = ['groups', 'channels', 'history', 'compare'], CHANGES = ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'restore', 'keep'];
+const LOOKS = ['groups', 'channels', 'settings', 'history', 'compare'], CHANGES = ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'number', 'rules', 'guides', 'restore', 'keep'];
 // Operazioni che in server.js hanno un altro nome.
 const METHODS = { vpn: 'changeVpn', keep: 'keepVersion' };
 const PORT = 8755, MAX_DEVICES = 20, MAX_WRONG = 5;
@@ -77,8 +77,9 @@ function cleanDevices(raw) {
 
 class Remote {
   /**
-   * `library` risponde a `state()`, `groups(data)` e `channels(data)`, ed
-   * esegue `add`, `edit`, `move`, `remove`, `refresh`, `show`, `place`, `sort`, `restore` e quelle di `METHODS`. `changed()` è chiamata, e attesa, quando
+   * `library` risponde a `state()`, `groups(data)`, `channels(data)` e `settings(data)`, ed
+   * esegue `add`, `edit`, `move`, `remove`, `refresh`, `show`, `place`, `sort`, `number`, `rules`,
+   * `guides`, `restore` e quelle di `METHODS`. `changed()` è chiamata, e attesa, quando
    * cambiano i dispositivi.
    */
   constructor(library, changed) {

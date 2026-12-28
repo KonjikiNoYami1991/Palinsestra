@@ -160,6 +160,118 @@ void main() {
     expect((await ask('login', {'code': again})).$2, contains('Troppi'));
   });
 
+  test(
+    'impostazioni di una playlist, regole, guide, numeri e canali',
+    () async {
+      final t = await testBackend();
+      final lib = LibraryController(t.backend);
+      final remote = RemoteLists(library: lib, port: 0);
+      addTearDown(() async {
+        remote.dispose();
+        lib.dispose();
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      final file = File('${t.dir.path}/lista.m3u')
+        ..writeAsStringSync(
+          '#EXTM3U\n'
+          '#EXTINF:-1 group-title="ITA SPORT",Sport Uno\nhttp://s/1\n'
+          '#EXTINF:-1 group-title="ITA SPORT",Sport Due\nhttp://s/2\n'
+          '#EXTINF:-1 group-title="Italia",Rai 1\nhttp://s/3\n',
+        );
+      await lib.addSource(name: 'Mia', location: file.path);
+      final id = lib.sources.single.id;
+      Future<Map<String, Object?>> call(
+        String path,
+        Map<String, Object?> data,
+      ) => remote.call(path, {'id': id, ...data});
+      Future<List<Map<String, Object?>>> items(
+        String path, [
+        Map<String, Object?> data = const {},
+      ]) async => ((await call(path, data))['items']! as List).cast();
+      List<String> tv() => [
+        for (final g in lib.topGroups)
+          for (final c in g.channels) '${g.name}/${c.name} ${lib.numberOf(c)}',
+      ];
+      final refused = throwsA(isA<DeviceException>());
+
+      expect((await remote.call('state'))['settings'], isTrue);
+      await call('edit', {'every': 360, 'fresh': false});
+      expect(
+        await call('settings', {}),
+        allOf(
+          containsPair('every', 360),
+          containsPair('fresh', false),
+          containsPair('login', false),
+        ),
+      );
+      await call('edit', {'every': 0});
+      expect(lib.sources.single.refreshInterval, isNull);
+      expect(lib.sources.single.name, 'Mia');
+
+      // Rinominato da una regola, il gruppo si ordina e si apre lo stesso.
+      await expectLater(
+        call('rules', {
+          'rules': [
+            {'action': 'hideGroup', 'mode': 'regex', 'pattern': '('},
+          ],
+        }),
+        refused,
+      );
+      await call('rules', {
+        'rules': [
+          {'action': 'renameGroup', 'pattern': 'sport', 'target': 'Sport'},
+        ],
+      });
+      var groups = await items('groups');
+      expect(groups.first['name'], 'Sport (ITA SPORT nella lista)');
+      final sport = groups.first['key']!;
+      await call('place', {'key': sport, 'to': 1});
+      expect([for (final g in lib.topGroups) g.name], ['Italia', 'Sport']);
+      expect((await items('groups')).last['key'], sport);
+
+      var channels = await items('channels', {'group': sport});
+      final uno = channels.first['key'], due = channels.last['key'];
+      await call('number', {'group': sport, 'key': uno, 'number': 7});
+      await call('number', {'group': sport, 'key': due, 'number': 7});
+      expect(tv(), [
+        'Italia/Rai 1 null',
+        'Sport/Sport Uno null',
+        'Sport/Sport Due 7',
+      ]);
+      await expectLater(
+        call('number', {'group': sport, 'key': due, 'number': 0}),
+        refused,
+      );
+      await call('number', {'group': sport, 'key': due, 'number': null});
+      expect(tv().last, 'Sport/Sport Due null');
+
+      // Un canale solo si nasconde, resta in fondo e si può rimostrare.
+      await call('show', {'group': sport, 'key': uno, 'shown': false});
+      expect(tv().where((c) => c.contains('Uno')), isEmpty);
+      channels = await items('channels', {'group': sport});
+      expect([for (final c in channels) c['shown']], [true, false]);
+      await call('show', {
+        'group': sport,
+        'key': channels.last['key'],
+        'shown': true,
+      });
+      expect(tv().where((c) => c.contains('Uno')), hasLength(1));
+
+      await call('guides', {
+        'url': 'http://127.0.0.1:9/g.xml',
+        'name': 'Prova',
+      });
+      Future<List<Object?>> guides() async =>
+          (await call('settings', {}))['guides']! as List;
+      expect((await guides()).single, containsPair('name', 'Prova'));
+      await call('guides', {'remove': 'Prova'});
+      expect(await guides(), isEmpty);
+      groups = await items('groups');
+      expect(groups, hasLength(2));
+    },
+  );
+
   test('cronologia: chi ha cambiato, confronto e ripristino', () async {
     final t = await testBackend();
     final lib = LibraryController(t.backend);

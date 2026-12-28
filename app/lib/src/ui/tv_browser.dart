@@ -31,6 +31,7 @@ class TvBrowser extends StatefulWidget {
     required this.onChannelMenu,
     required this.onGroupMenu,
     required this.onMenu,
+    this.onManage,
     required this.onSearch,
     required this.onClose,
   });
@@ -48,6 +49,9 @@ class TvBrowser extends StatefulWidget {
 
   /// Menù rapido: c'è anche come voce, per i telecomandi senza ☰.
   final VoidCallback onMenu;
+
+  /// Playlist, gruppi, numeri e VPN (`null` dove non si può).
+  final VoidCallback? onManage;
   final VoidCallback onSearch;
 
   /// Torna al video (`null` = non c'è niente in visione).
@@ -57,7 +61,7 @@ class TvBrowser extends StatefulWidget {
   State<TvBrowser> createState() => TvBrowserState();
 }
 
-enum _Kind { menu, search, clear, all, favorites, group }
+enum _Kind { menu, manage, search, clear, all, favorites, group }
 
 class _Entry {
   const _Entry(
@@ -150,6 +154,8 @@ class TvBrowserState extends State<TvBrowser> {
 
     _groups = [
       const _Entry(_Kind.menu, 'Menù', icon: Icons.menu),
+      if (widget.onManage != null)
+        const _Entry(_Kind.manage, 'Gestisci', icon: Icons.tune),
       _Entry(
         _Kind.search,
         lib.query.isEmpty ? 'Cerca un canale' : 'Cerca: ${lib.query}',
@@ -272,6 +278,8 @@ class TvBrowserState extends State<TvBrowser> {
     switch (_groups[_group].kind) {
       case _Kind.menu:
         widget.onMenu();
+      case _Kind.manage:
+        widget.onManage!();
       case _Kind.search:
         widget.onSearch();
       case _Kind.clear:

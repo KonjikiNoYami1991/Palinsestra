@@ -55,7 +55,10 @@ class _DevicesPageState extends State<DevicesPage> {
   void _open(ManagedDevice device) => unawaited(
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => DeviceListsPage(manager: _manager, device: device),
+        builder: (_) => DeviceListsPage(
+          name: device.name,
+          call: (path, [data]) => _manager.call(device, 'api/$path', data),
+        ),
       ),
     ),
   );
