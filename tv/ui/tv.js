@@ -263,6 +263,8 @@ function askProgrammes(list) {
 
 let tried = new Set();   // varianti cadute da quando si guarda questo canale
 let attempt = 0;         // cambia a ogni apertura: le risposte vecchie si ignorano
+/// Che cosa ha scoperto il servizio di un canale che non parte.
+let note = '';
 let engine = null, zapTimer, startTimer, againTimer, failures = 0, paused = false;
 
 function close() {
@@ -318,6 +320,7 @@ function play(channel) {
   detour = null;
   tried = new Set();
   failures = 0;
+  note = '';
   if (!channel.item) store.set(LAST, channel.id);
   say('');
   const i = shown.indexOf(channel);
@@ -358,7 +361,9 @@ async function locate(channel, alive) {
     return { url: found.url, relay: found.url };
   }
   if (host) {
-    const found = await get('source?id=' + encodeURIComponent(channel.id));
+    const found = await get('source?id=' + encodeURIComponent(channel.id) + (failures ? '&failed=1' : ''));
+    if (found.note) note = found.note;
+    channel.via = found.vpn;
     channel.kind = found.kind;
     return { url: found.url, relay: at(found.relay) };
   }
@@ -426,7 +431,7 @@ function open(channel, index) {
     const spare = !started && (channel.variants || []).find((v) => v.safe && stream.safe && !tried.has(v.id));
     if (spare) { detour = spare.id; open(channel); showBar(); return; }
     failures = started ? 1 : failures + 1;
-    if (failures > 3) { say('«' + channel.name + '» non parte. OK per riprovare, ' + (channel.variants ? '→ e «Versione» per un\'altra, ' : '') + '↑ ↓ per cambiare canale.', true, true); return; }
+    if (failures > 3) { say('«' + channel.name + '» non parte. ' + (note ? note + ' ' : '') + 'OK per riprovare, ' + (channel.variants ? '→ e «Versione» per un\'altra, ' : '') + '↑ ↓ per cambiare canale.', true, true); return; }
     say('Nessun segnale da «' + channel.name + '». Riprovo…', true, true);
     againTimer = setTimeout(() => open(channel, started ? index : 0), 2000 * failures);
   };
@@ -777,5 +782,12 @@ tick();
 setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 30000);
 
 // Liste cambiate dal telefono: si prendono i canali nuovi, senza fermare il video.
-if (host) host.onchange = (change) => { if (change.lists) start(); };
+if (host) host.onchange = async (change) => {
+  if (change.lists || change.vpn) await start();
+  if (!change.vpn || !playing || view !== 'watch') return;
+  // Chi guarda riparte solo se la sua strada è cambiata.
+  const channel = playing, stream = channel.variants ? channel.variants[versionOf(channel)] : channel;
+  const found = await get('source?id=' + encodeURIComponent(stream.id)).catch(() => null);
+  if (found && playing === channel && found.vpn !== stream.via) { failures = 0; open(channel); }
+};
 if (host || token) start(); else pair();

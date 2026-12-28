@@ -271,7 +271,9 @@ si collega da sola quando apri qualcosa che ci passa e si scollega **dopo tre mi
 niente. Gli altri programmi del computer restano sulla rete normale e non serve il permesso di amministratore.
 
 Palinsestra non fornisce una VPN: ci vuole la tua. Va bene qualunque servizio (o router, o server tuo) che dia un file
-**`.ovpn`** (OpenVPN) o **`.conf`** (WireGuard). Per ora c'è su Windows, macOS e Linux.
+**`.ovpn`** (OpenVPN) o **`.conf`** (WireGuard). C'è su Windows, macOS, Linux e Android
+(telefoni, Android TV, box e Fire TV), sulle [TV LG](tv-lg.md#️-vpn-sulla-tv) e nel [server](usare-server.md#️-vpn-del-server). Su iPhone
+e iPad no.
 
 ### Aggiungere una VPN
 
@@ -281,6 +283,10 @@ Palinsestra non fornisce una VPN: ci vuole la tua. Va bene qualunque servizio (o
 3. Se la VPN chiede **nome utente e password**, scrivi quelli per la configurazione manuale. Spesso **non sono l'email e la
    password del sito**: nella stessa pagina cerca le «credenziali di servizio».
 4. Premi **Prova**: si collega davvero e ti dice se funziona.
+
+> **Su Android TV e Fire TV** scegliere un file col telecomando di solito non si può. Collega il telefono o il computer con
+> [Altri dispositivi](gestire-da-un-altro-dispositivo.md), apri la pagina nel browser e premi **VPN**: da lì aggiungi il file e
+> scegli che cosa ci passa.
 
 Puoi aggiungerne quante ne vuoi, per esempio una per Paese, e usarle insieme per canali diversi.
 
@@ -312,6 +318,8 @@ hai importato. Se da lì si vede, il canale riparte, un avviso te lo dice e **la
   o manca, sceglilo.
 - **Il Paese del canale** si ricava dalla playlist (`tvg-country`, `tvg-id`, gruppo, nome). Se non c'è alcun indizio l'app te lo
   dice: scegli tu la VPN con il clic destro.
+- **Canali segnati nella playlist** come bloccati per Paese (Ⓖ, `[Geo-blocked]`): se non si aprono, la VPN si prova anche quando
+  la sorgente non dice perché. Se si aprono dalla rete normale, restano lì.
 - **Per spegnerlo:** **Trova da sola la VPN giusta**, nella finestra della VPN.
 
 **Non sempre si può riconoscere.** Alcune emittenti lo dicono chiaramente; altre rifiutano e basta, come con un link scaduto: in
@@ -336,7 +344,8 @@ Senza blocco, finché la VPN non funziona il sito del canale vede il tuo indiriz
 - **I canali `udp://`, `rtp://`, `rtsp://` e `rtmp://` da Internet** non possono passarci: vanno dalla rete normale, oppure non
   si aprono se hai acceso il blocco. L'app lo dice.
 - **I loghi** seguono la scelta «tutto il resto», non quella del loro canale.
-- **Quello che fa [Palinsestra Server](usare-server.md)**, registrazioni comprese, usa la rete del server.
+- **I canali che arrivano da un [Palinsestra Server](usare-server.md)** passano dalle VPN del server, registrazioni comprese. Si
+  scelgono anche dall'app: clic destro sul canale › **VPN del server per questo canale…**.
 - **Canali protetti**: video e licenze seguono la VPN del canale. Il modulo DRM di Windows o del browser può però collegarsi
   per conto suo, per attivarsi o aggiornarsi.
 - **Chiavi e password** stanno nel portachiavi del sistema: mai nei backup, mai nel registro. Su un altro computer reimporta il

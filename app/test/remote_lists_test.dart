@@ -109,6 +109,9 @@ void main() {
     expect([for (final l in lists) (l as Map)['type']], ['m3u', 'xtream']);
     expect([for (final l in lists) (l as Map)['count']], [1, 1]);
     final [mia, x] = [for (final s in lib.sources) s.id];
+    // Senza il componente la VPN non si propone.
+    expect(jsonDecode(r.$2), containsPair('vpn', null));
+    expect((await ask('api/vpn', {'do': 'add'})).$1, 404);
     expect((await ask('api/add', {'type': 'm3u', 'url': 'boh'})).$1, 400);
 
     // Il link nuovo non riceve le credenziali di quello vecchio.

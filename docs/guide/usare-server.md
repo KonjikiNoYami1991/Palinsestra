@@ -45,6 +45,41 @@ In **Indirizzi per i player** trovi i due link da dare ai lettori:
 > [!WARNING]
 > Anche questi link sono riservati: chi li ha può guardare i tuoi canali.
 
+### Gruppi, ordine e numeri
+
+**Gruppi e ordine dei canali** apre la stessa pagina che gestisce le TV: nascondi i gruppi che non guardi, trascina per
+cambiare l'ordine, metti i [numeri del televisore](gestire-da-un-altro-dispositivo.md#numeri-della-tv-lcn). Vale per tutti quelli
+che usano il server.
+
+## 🔄 Tenere uguali le TV e gli altri dispositivi
+
+Hai Palinsestra con le **sue** playlist su una TV LG, un box Android, un telefono o un altro computer? Il server può tenerle uguali
+alle proprie. È sempre acceso, quindi la modifica arriva anche a chi in quel momento è spento, appena riapre Palinsestra.
+
+![I dispositivi associati](immagini/server-dispositivi.png)
+
+1. Sul dispositivo fatti mostrare il codice: sulla TV LG **Gestisci dal telefono o dal computer**, altrove **Impostazioni ›
+   Altri dispositivi › Collega un dispositivo**.
+2. Sulla pagina del server, in **Dispositivi con le stesse playlist**, premi **Cerca in rete** e poi **Scegli**.
+3. Scrivi il codice e premi **Associa**.
+
+La prima volta le playlist si uniscono, senza doppioni e senza cancellare nulla. Poi ogni modifica viaggia nei due sensi. Se la
+stessa cosa cambia da tutt'e due le parti, vale quella del server.
+
+- **Gruppi e ordine li decide lui**: a quel dispositivo arrivano le liste, ma gruppi nascosti, ordine e liste spente restano i suoi.
+- **Non tenere uguali**: resta associato, ma non riceve e non manda più nulla.
+- Una playlist tolta da una parte non sparisce dall'altra: la pagina ti chiede che cosa fare.
+- Restano fuori i file, le playlist derivate e i preferiti.
+
+> [!NOTE]
+> Non serve ai dispositivi che guardano già [dal server](#️-collegare-lapp): vedrebbero ogni canale due volte.
+
+> [!WARNING]
+> Al dispositivo arrivano anche indirizzi e password delle playlist, senza cifratura: fallo solo nella rete di casa. Chi lo usa vede
+> tutto, anche i gruppi che hai nascosto a [un utente](#-utenti).
+
+Non lo trova? Apri la pagina con l'indirizzo IP del server, non con un nome, oppure scrivi a mano quello mostrato col codice.
+
 ## 🖥️ Collegare l'app
 
 1. Nell'app: **Aggiungi playlist › Server Palinsestra**.
@@ -168,6 +203,26 @@ Prima di cambiare la **cartella delle registrazioni** il server deve poterci scr
 [con Docker](installare-server.md#registrare-e-fare-i-backup-su-unaltra-cartella) va collegata al container,
 [senza Docker](installare-server.md#cambiare-porta-o-cartella-delle-registrazioni) va autorizzata. Quelle già fatte restano
 dove sono e continuano a comparire.
+
+## 🛡️ VPN del server
+
+I canali arrivano a tutti dal server, quindi è lui che può farli passare da una VPN. Funziona come
+[nell'app](usare-app.md#️-vpn): OpenVPN o WireGuard, solo per ciò che scegli, e si collega e scollega da sola. Docker e lo script
+d'installazione preparano tutto; non servono permessi speciali per il contenitore.
+
+1. Nella pagina del server, alla voce **VPN**, scegli il file `.ovpn` o `.conf` e, se servono, scrivi utente e password.
+2. Premi **Prova**.
+3. In **Canale, gruppo o playlist** scegli che cosa ci passa, oppure usa la VPN per tutto.
+
+**Dalle TV e dalle app collegate** si sceglie senza tornare qui: sulla TV → su un canale, poi **Passa da…**; nell'app clic destro
+(o pressione lunga) sul canale, poi **VPN del server per questo canale…**. Vale per tutti quelli che guardano, quindi un
+**utente** con i suoi indirizzi non la può cambiare.
+
+Se un canale è bloccato per Paese, quando qualcuno lo apre il server prova da solo la VPN di quel Paese
+e se lo ricorda. Le registrazioni seguono le stesse scelte.
+
+Le configurazioni stanno in un file leggibile solo dal server (`vpn-keys.json`), fuori dai backup: dopo un ripristino vanno
+importate di nuovo.
 
 ## 💾 Backup
 

@@ -11,6 +11,15 @@ const good = '#EXTM3U\n#EXTINF:-1,Uno\nhttp://x/1\n';
 
 void main() {
   group('extractCredentials', () {
+    test('un modello già salvato non diventa una password', () {
+      final saved = extractCredentials(
+        'http://h/get.php?username=io&password=pw',
+      );
+      final again = extractCredentials(saved.template);
+      expect(again.template, saved.template);
+      expect(again.credentials, isNull);
+    });
+
     test('query Xtream diventa segnaposto', () {
       final r = extractCredentials(
         'http://h:8080/get.php?username=io&password=p%40ss&type=m3u_plus',

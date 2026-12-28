@@ -3,14 +3,14 @@
 
 [← Tutte le guide](README.md)
 
-Scrivere indirizzi col telecomando è una pena. Con l'app per le **TV LG** e con quella per **Android** (telefoni, tablet, TV)
-puoi usare il browser di un altro dispositivo collegato alla **stessa rete di casa**. Non serve installare niente.
+Scrivere indirizzi col telecomando è una pena. Con l'app per le **TV LG**, per **Android** (telefoni, tablet, TV) e
+per **computer** puoi usare il browser di un altro dispositivo collegato alla **stessa rete di casa**. Non serve installare niente.
 
 ## Collegarsi
 
 1. Su Palinsestra apri la gestione:
    - **TV LG**: ultimo gruppo dell'elenco, **Liste e impostazioni**, poi **Gestisci dal telefono o dal computer**;
-   - **Android**: **Impostazioni › Altri dispositivi**, poi **Collega un dispositivo**.
+   - **Android e computer**: **Impostazioni › Altri dispositivi**, poi **Collega un dispositivo**.
 2. Sul telefono o sul computer apri nel browser l'indirizzo mostrato, per esempio `http://192.168.1.50:8755`.
 3. Scrivi il codice di sei cifre. **Serve solo la prima volta**: poi basta riaprire la pagina (mettila tra i preferiti).
 
@@ -35,6 +35,12 @@ doppioni; poi ogni modifica a playlist, gruppi, ordine e numeri arriva dall'altr
 - Una playlist tolta non sparisce da sola dall'altra parte: l'app chiede **Togli anche lì**, **Rimettila** o **Lascia così**.
 - Restano fuori i file, le playlist derivate, i server Palinsestra e i preferiti.
 
+### Dal server, sempre acceso
+
+Hai [Palinsestra Server](usare-server.md)? Associa lì i dispositivi: le modifiche arrivano anche a una TV che era spenta, senza
+tenere aperta l'app. Vedi [Tenere uguali le TV](usare-server.md#-tenere-uguali-le-tv-e-gli-altri-dispositivi). Si possono usare
+insieme app e server sullo stesso dispositivo.
+
 ## Che cosa si può fare
 
 - **Aggiungere** una lista M3U o Xtream Codes. Se incolli un link Xtream (`…/get.php?username=…`) i campi si riempiono da
@@ -44,6 +50,8 @@ doppioni; poi ogni modifica a playlist, gruppi, ordine e numeri arriva dall'altr
   «italia», **Mostra i trovati**.
 - **Cambiare l'ordine** di liste, gruppi e canali: trascina **⠿**, oppure toccalo per *In cima*, *Su*, *Giù*, *In fondo*. Hai
   sbagliato? **Annulla**.
+- **Usare una VPN**: con il pulsante **VPN** aggiungi il file `.ovpn` o `.conf` del tuo servizio, poi scegli che cosa ci passa: una
+  lista intera (**Passa da**), oppure un gruppo o un canale (tocca **⠿**). Vedi [VPN](usare-app.md#️-vpn).
 
 Le scelte restano anche quando la lista si aggiorna. La lista originale non viene mai toccata.
 
@@ -70,6 +78,7 @@ numerazione nazionale ufficiale. Fonti e date: [`data/lcn/`](../../data/lcn/READ
 - Risponde solo a dispositivi della rete di casa, e solo con il codice. Dopo cinque errori il codice non vale più.
 - Password e indirizzi completi salvati **non si possono rileggere** dalla pagina, solo sostituire. Li riceve solo
   un'app Palinsestra collegata col codice, perché le servono per tenere uguali le playlist.
+- File, chiavi e password delle VPN si possono solo aggiungere, mai rileggere, e non entrano nella sincronia delle playlist.
 - Il collegamento **non è cifrato**: usalo in una rete di cui ti fidi, non in quella di un albergo.
 - Per togliere l'accesso a tutti: **Scollega tutti**, sulla TV o nelle Impostazioni. Dal telefono: **Scollega questo dispositivo**.
 

@@ -86,7 +86,7 @@ class M3uReader {
       const head = i < 0 ? l : l.slice(0, i);
       const a = attributes(head);
       this.info = {
-        name: i < 0 ? '' : l.slice(i + 1).trim(), tvgId: a['tvg-id'] || '', tvgName: a['tvg-name'] || '', logo: a['tvg-logo'] || '',
+        name: i < 0 ? '' : l.slice(i + 1).trim(), tvgId: a['tvg-id'] || '', tvgName: a['tvg-name'] || '', logo: a['tvg-logo'] || '', country: a['tvg-country'],
         chno: a['tvg-chno'] || '', shift: Number(a['tvg-shift']) || 0, group: a['group-title'], duration: parseFloat(l.slice(8)) || -1,
       };
     } else if (upper.startsWith('#EXTGRP:')) this.group = l.slice(8).trim();
@@ -120,6 +120,7 @@ class M3uReader {
         logo: /^https?:\/\//i.test(i.logo) ? i.logo : null, number: Number.isFinite(chno) ? chno : null,
         tvgId: i.tvgId, shift: i.shift, url, headers: this.headers, kind: kindOf(url, i.duration),
       });
+      if (i.country) this.entries[this.entries.length - 1].country = i.country;
     }
     this.clear();
   }

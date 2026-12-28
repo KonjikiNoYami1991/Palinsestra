@@ -17,6 +17,7 @@ class ListManager {
     this.view, {
     required this.device,
     required this.save,
+    this.vpn,
     this.log,
   });
 
@@ -28,6 +29,9 @@ class ListManager {
 
   /// Scrive su disco ciò che [view] ricorda.
   final Future<void> Function() save;
+
+  /// Le VPN da gestire dalla stessa pagina; `null` se qui non si può.
+  final Map<String, Object?>? Function()? vpn;
   final void Function(String message)? log;
 
   bool _busy = false;
@@ -110,6 +114,7 @@ class ListManager {
     'guide': false,
     'loading': library.loading,
     'orders': view.lcn.options(),
+    'vpn': vpn?.call(),
     'lists': [
       for (final s in library.sources)
         {
@@ -128,6 +133,7 @@ class ListManager {
           'count': library.statusOf(s.id)?.entries,
           'error': library.errors[s.id],
           'sort': view.sortOf(s.id),
+          ...?view.ruleOf?.call(RouteTarget.source(s.id)),
         },
     ],
   };

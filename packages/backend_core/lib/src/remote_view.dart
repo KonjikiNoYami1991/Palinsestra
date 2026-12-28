@@ -64,6 +64,9 @@ class RemoteView {
   final ListLibrary library;
   final Lcn lcn;
 
+  /// Scelta della VPN da mostrare accanto a un bersaglio (`{}` se non c'è).
+  Map<String, Object?> Function(String? target)? ruleOf;
+
   /// Playlist in ordine LCN: identificativo → ordine e gruppi (`pathKey`)
   /// riordinati poi a mano.
   final lists = <String, ({String sort, Set<String> manual})>{};
@@ -230,9 +233,25 @@ class RemoteView {
             'count': r.count,
             'shown': r.shown,
             if (r.sub) 'sub': true,
+            ...?ruleOf?.call(groupTarget(id, r.key)?.$1),
           },
       ],
     };
+  }
+
+  /// Bersaglio e nome di un gruppo per la VPN; `null` se è nascosto.
+  (String, String)? groupTarget(String id, String key) {
+    final node = _node(id, _pathOf(key));
+    final target = node == null ? null : RouteTarget.group(node);
+    return target == null ? null : (target, node!.name);
+  }
+
+  (String, String)? channelTarget(String id, String group, String key) {
+    final c = _node(
+      id,
+      _pathOf(group),
+    )?.channels.where((c) => c.key.value == key).firstOrNull;
+    return c == null ? null : (RouteTarget.channel(c.key), c.name);
   }
 
   Future<Map<String, Object?>> channels(
@@ -276,6 +295,7 @@ class RemoteView {
             'number': c.number,
             if (c.variants > 1) 'variants': c.variants,
             if (c.geo) 'geo': true,
+            ...?ruleOf?.call('c:${c.key}'),
           },
       ],
     };

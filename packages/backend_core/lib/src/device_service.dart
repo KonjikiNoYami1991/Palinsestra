@@ -150,6 +150,7 @@ class DeviceService {
   List<ManagedDevice> _devices = const [];
   List<FoundDevice> _found = const [];
   Future<void>? _searching;
+  bool _closed = false;
 
   List<ManagedDevice> get devices => _devices;
 
@@ -192,7 +193,7 @@ class DeviceService {
       final silent = <Uri>[];
       final queue = left.iterator;
       Future<void> worker() async {
-        while (queue.moveNext()) {
+        while (!_closed && queue.moveNext()) {
           final address = queue.current;
           final f = await _hello(
             address,
@@ -331,8 +332,12 @@ class DeviceService {
       final id = _hash(token).substring(0, 16);
       await vault.write(_key(id), SourceCredentials(token: token));
       // Ormai è collegato: se non dice come si chiama non importa.
-      final state = await _ask(address, 'api/state', null, token)
-          .onError<DeviceException>((_, _) => const {});
+      final state = await _ask(
+        address,
+        'api/state',
+        null,
+        token,
+      ).onError<DeviceException>((_, _) => const {});
       final device = ManagedDevice(
         id: id,
         name: switch (state['device']) {
@@ -483,5 +488,9 @@ class DeviceService {
     unreachable: true,
   );
 
-  void close() => _client.close(force: true);
+  /// Ferma anche una ricerca in corso.
+  void close() {
+    _closed = true;
+    _client.close(force: true);
+  }
 }

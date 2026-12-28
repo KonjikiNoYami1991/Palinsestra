@@ -403,6 +403,132 @@ test('gestione dal telefono', async () => {
   } finally { following = false; s.close(); up.close(); await follow; }
 });
 
+// Un componente della VPN finto, ma con un proxy vero: aggiunge un'intestazione
+// da cui il sito capisce che si passa da lì.
+const FAKE_VPN = `#!${process.execPath}
+const http = require('http');
+const say = (m) => console.log(JSON.stringify(m));
+require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
+  const m = JSON.parse(l);
+  if (m.check) {
+    if (!m.config.includes('BUONA')) { say({ event: 'error', message: 'manca PrivateKey' }); return; }
+    say({ event: 'checked', kind: 'openvpn', login: m.config.includes('CHIUSA') && !m.username, endpoint: 'ch1.example:1194', full: true });
+  } else if (m.config) {
+    if (m.config.includes('ROTTA')) { say({ event: 'error', message: 'rotta' }); return; }
+    const p = http.createServer((req, res) => {
+      const u = new URL(req.url);
+      http.get({ host: '127.0.0.1', port: PORT_HERE, path: u.pathname, headers: Object.assign({}, req.headers, { 'x-vpn': 'si' }) }, (up) => { res.writeHead(up.statusCode, up.headers); up.pipe(res); });
+    });
+    p.listen(0, '127.0.0.1', () => say({ event: 'ready', port: p.address().port, private: ['127.0.0.0/8'] }));
+  } else if (m.connect) say({ event: 'status', state: 'up' });
+}).on('close', () => process.exit());
+`;
+
+test('VPN: scelte, blocco, file dal telefono e canali bloccati per Paese', async () => {
+  const seen = [];
+  const up = http.createServer((req, res) => {
+    const vpn = req.headers['x-vpn'] === 'si';
+    seen.push(req.url + (vpn ? ' vpn' : ''));
+    if (req.url === '/lista.m3u') res.end('#EXTM3U\n#EXTINF:-1 group-title="G",Uno\nhttp://' + req.headers.host + '/uno.m3u8\n#EXTINF:-1 group-title="G" tvg-id="rsi.ch",RSI\nhttp://' + req.headers.host + '/chiuso\n#EXTINF:-1 group-title="Svizzera",Muto Ⓖ\nhttp://' + req.headers.host + '/muto\n');
+    else if (req.url === '/uno.m3u8') res.end('#EXTM3U\n#EXTINF:4,\npezzo.ts\n');
+    else if (req.url === '/muto' && !vpn) { res.statusCode = 404; res.end(); } else if (req.url === '/chiuso' && !vpn) { res.statusCode = 451; res.end(); } else { res.setHeader('Content-Type', 'video/mp2t'); res.write(Buffer.alloc(188, 0x47)); res.end(); }
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'vpn'));
+  const helper = path.join(dir, 'vpn.js');
+  fs.writeFileSync(helper, FAKE_VPN.replace('PORT_HERE', up.address().port), { mode: 0o755 });
+  const s = new LocalServer();
+  s.vpn.helper = helper;
+  const { port, token } = await s.listen();
+  const tv = async (method, p, data) => { const r = await ask('http://127.0.0.1:' + port + '/' + p, { method, headers: { Authorization: 'Bearer ' + token }, body: data && JSON.stringify(data) }); return r.json || r; };
+  let saved = { rev: 0 }, following = true;
+  const follow = (async () => { while (following) saved = await tv('GET', 'remote?rev=' + saved.rev); })().catch(() => {});
+  const id = '0123456789abcdef';
+  try {
+    await tv('POST', 'lists', { rev: 0, load: true, lists: [{ id, url: 'http://127.0.0.1:' + up.address().port + '/lista.m3u' }] });
+    while (!s.answer) await wait(20);
+    assert.strictEqual((await tv('GET', 'tv/channels')).vpn, false);
+    const [uno, rsi, muto] = (await tv('GET', 'tv/channels')).channels;
+    const refused = (data, part) => assert.rejects(s.changeVpn(data), (e) => e.message.includes(part));
+    await refused({ do: 'add', config: 'boh' }, 'PrivateKey');
+    await refused({ do: 'add', config: 'BUONA CHIUSA' }, 'nome utente');
+    await s.changeVpn({ do: 'add', name: 'Casa', config: 'BUONA CHIUSA', username: 'io', password: 'segreta' });
+    const vpn = s.vpn.data.profiles[0].id, about = JSON.stringify(s.state());
+    assert.ok(about.includes('Casa') && !/CHIUSA|segreta|example/.test(about));
+    assert.strictEqual(saved.vpn.profiles[0].password, 'segreta'); // la tiene la TV
+    assert.strictEqual(s.vpn.data.profiles[0].country, 'ch');
+    assert.strictEqual((await tv('GET', 'tv/channels')).vpn, true);
+    await s.changeVpn({ do: 'test', vpn });
+
+    // Senza scelte: rete normale, e il lettore va dritto alla sorgente.
+    const base = 'tv/source?id=' + uno.id;
+    let at = await tv('GET', base);
+    assert.deepStrictEqual([at.kind, at.vpn, at.url.endsWith('/uno.m3u8')], ['hls', null, true]);
+    // Per il gruppo: passa tutto dal servizio, anche i pezzi del video.
+    await s.changeVpn({ do: 'rule', of: 'group', id, key: 'G', vpn });
+    assert.strictEqual((await s.groups({ id })).items[0].vpn, vpn);
+    at = await tv('GET', base);
+    assert.strictEqual(at.vpn, vpn);
+    const list = await ask(at.url);
+    assert.ok(/relay\?/.test(list.text));
+    await ask('http://127.0.0.1:' + port + '/' + list.text.split('\n').find((l) => l.startsWith('relay')));
+    assert.deepStrictEqual(seen.slice(-2), ['/uno.m3u8 vpn', '/pezzo.ts vpn']);
+    // Il canale vince sul gruppo, anche per dire «rete normale».
+    let choice = await tv('PUT', 'tv/vpn?channel=' + uno.id, { vpn: null });
+    assert.deepStrictEqual([choice.own, choice.vpn, choice.inherited, choice.levels], [true, null, vpn, ['channel', 'group', 'playlist']]);
+    assert.strictEqual((await tv('GET', base)).vpn, null);
+    choice = await tv('PUT', 'tv/vpn?channel=' + uno.id, { inherit: true });
+    assert.deepStrictEqual([choice.own, choice.vpn], [false, vpn]);
+    await tv('PUT', 'tv/vpn?of=group&channel=' + uno.id, { inherit: true });
+    assert.deepStrictEqual(s.vpn.data.rules, []);
+
+    // Bloccato per Paese: prova la VPN di lì, la ricorda e lo dice.
+    at = await tv('GET', 'tv/source?id=' + rsi.id);
+    assert.deepStrictEqual([at.kind, at.vpn], ['ts', vpn]);
+    assert.ok(at.note.includes('Casa'));
+    assert.ok(s.vpn.data.rules[0].auto);
+    // Uno segnato nella lista si prova anche se risponde altro.
+    assert.strictEqual((await tv('GET', 'tv/source?id=' + muto.id)).vpn, vpn);
+    await s.changeVpn({ do: 'drop', target: 'c:' + muto.id });
+    // Una scelta a mano per tutto il gruppo annulla quella trovata da sola.
+    await s.changeVpn({ do: 'rule', of: 'group', id, key: 'G', vpn: null });
+    assert.strictEqual(s.vpn.data.rules.length, 1);
+
+    // VPN che non parte: rete normale, oppure niente se deve bloccare.
+    await s.changeVpn({ do: 'add', name: 'Rotta', config: 'BUONA ROTTA' });
+    const broken = s.vpn.data.profiles[1].id;
+    await s.changeVpn({ do: 'rule', of: 'channel', id, group: 'G', key: uno.id, vpn: broken });
+    assert.strictEqual((await tv('GET', base)).vpn, null);
+    await s.changeVpn({ do: 'set', vpn: broken, block: true });
+    assert.ok((await tv('GET', base)).message.includes('Rotta'));
+    await refused({ do: 'test', vpn: broken }, 'rotta');
+    // Tolta la VPN spariscono le sue scelte.
+    await s.changeVpn({ do: 'remove', vpn: broken });
+    assert.strictEqual(s.vpn.data.rules.length, 1);
+  } finally { following = false; s.close(); up.close(); await follow; fs.unlinkSync(helper); fs.rmdirSync(dir); }
+});
+
+test('VPN: anche https passa dal suo proxy, e ciò che è salvato male si ignora', async () => {
+  const asked = [];
+  const proxy = http.createServer();
+  proxy.on('connect', (req, socket) => { asked.push(req.url); socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); });
+  await new Promise((done) => proxy.listen(0, '127.0.0.1', done));
+  const { open } = require('../service/http');
+  await assert.rejects(open('https://tv.example/x', { via: { port: proxy.address().port, private: [] } }), /La VPN non raggiunge/);
+  assert.deepStrictEqual(asked, ['tv.example:443']);
+  // Aperta la strada, la conversazione cifrata ci passa dentro.
+  proxy.removeAllListeners('connect');
+  const first = new Promise((done) => proxy.on('connect', (req, socket) => { socket.write('HTTP/1.1 200 OK\r\n\r\n'); socket.once('data', (d) => { done(d[0]); socket.destroy(); }); }));
+  await assert.rejects(open('https://tv.example/x', { via: { port: proxy.address().port, private: [] } }));
+  assert.strictEqual(await Promise.race([first, wait(3000)]), 0x16);
+  // La rete di casa resta fuori dalla VPN.
+  await assert.rejects(open('https://127.0.0.1:1/x', { via: { port: proxy.address().port, private: [] } }), /Sito non raggiungibile/);
+  assert.strictEqual(asked.length, 1);
+  proxy.close();
+  const { cleanVpn } = require('../service/vpn');
+  assert.deepStrictEqual(cleanVpn({ profiles: [{ id: 'x' }, null], rules: [{ target: 's:a', vpn: 'x' }, { target: 's:b', vpn: null }], everything: 'x' }), { on: true, auto: true, everything: null, profiles: [], rules: [{ target: 's:b', label: '', vpn: null }] });
+});
+
 (async () => {
   for (const [name, body] of tests) {
     try { await body(); } catch (e) { console.log('✗ ' + name + '\n' + e.stack); process.exit(1); }

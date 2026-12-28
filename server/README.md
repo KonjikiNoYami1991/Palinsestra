@@ -37,6 +37,12 @@ in più: il server lo dà in cambio del token di amministrazione, che l'app usa 
 - **Replay**: i canali che lo dichiarano si rivedono passando dal server (`catchup="default"` nella playlist).
 - **TV LG** (o il browser di una TV): la pagina `/tv` mostra canali e guida e si usa col telecomando. Si collega con un
   codice di sei cifre, valido 10 minuti. Vedi [la guida](../docs/guide/tv-lg.md).
+- **Dispositivi associati**: TV LG, Android, telefoni e computer dove Palinsestra ha playlist proprie ricevono dal server liste,
+  gruppi, ordine e numeri, nei due sensi. Si trovano da soli in rete e si associano col codice che mostrano. Se uno è
+  spento, le modifiche gli arrivano quando riapre Palinsestra (il server prova al massimo ogni minuto). Ogni
+  dispositivo si può escludere, o tenersi i suoi gruppi e il suo ordine. Le cancellazioni si chiedono sempre.
+- **Gruppi, ordine e numeri (LCN)** delle playlist del server, dalla pagina «Gruppi e ordine dei canali»: valgono anche nella
+  playlist unificata, nella TV e nell'app.
 - **Pagina web** per playlist, guide, registrazioni, stream in corso e backup. **Backup** automatico con rotazione.
 
 Nessuna ricodifica: i byte passano come arrivano.
@@ -67,6 +73,7 @@ apt install -y git curl unzip clang lld llvm
 tools/bootstrap.sh
 cd server && dart pub get && dart build cli -o /tmp/out
 rm -rf /opt/palinsestra && mv /tmp/out/bundle /opt/palinsestra
+(cd ../vpn && CGO_ENABLED=0 go build -trimpath -o /opt/palinsestra/bin/palinsestra-vpn .)   # con Go, per le VPN
 useradd --system --home /var/lib/palinsestra palinsestra
 install -m 644 palinsestra.service /etc/systemd/system/
 systemctl enable --now palinsestra
@@ -101,6 +108,11 @@ Cartella delle registrazioni, spazio libero e backup si possono cambiare anche d
 - Si accettano solo indirizzi privati (LAN, VPN tipo Tailscale). **Attenzione:** con Docker o un reverse
   proxy il server può vedere l'indirizzo di questi al posto di quello vero, e il filtro non basta: non
   aprire la porta sul router.
+- Configurazioni, chiavi e password delle VPN stanno in `vpn-keys.json` (permessi 600), accanto a `PALINSESTRA_SECRETS_FILE` o,
+  senza, nei dati. L'API non le restituisce mai e il backup non le copia.
+- Le chiavi dei dispositivi associati stanno in `device-keys.json` (permessi 600), fuori dal backup: dopo un ripristino su un
+  altro disco i dispositivi si associano di nuovo. A loro arrivano anche indirizzi e password delle playlist, **senza cifratura**:
+  solo nella rete di casa. I gruppi nascosti a un utente non valgono per un dispositivo associato.
 - Il server parla HTTP: per usarlo da fuori, VPN (WireGuard, Tailscale) o un reverse proxy con HTTPS.
 
 ## API
@@ -130,6 +142,15 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `POST users/<id>/token` | cambia i suoi indirizzi |
 | `POST tv` | collega la TV che mostra `code`, e volendo solo con i canali di `user` |
 | `GET groups` | gruppi che si possono nascondere |
+| `GET vpn` · `POST vpn` | VPN, scelte e stato · aggiungi (`config`, e volendo `name`, `username`, `password`) |
+| `PATCH vpn` | `enabled`, `auto` (blocchi per Paese), `everything` (VPN di tutto il resto, `null` = nessuna) |
+| `GET vpn/targets` · `PUT vpn/rules` · `DELETE vpn/rules` | che cosa si può scegliere · scelta (`target` o `channel`, `vpn`; `null` = rete normale) · toglila |
+| `PATCH vpn/<id>` · `DELETE vpn/<id>` · `POST vpn/<id>/test` | modifica (`block`, `country`, `username`, `password`) · elimina · si collega davvero |
+| `POST lists` | indirizzo temporaneo (12 ore) della pagina `/lists/`, con gruppi, ordine e numeri |
+| `GET devices` · `POST devices` | associati, trovati e stato · associa (`address`, `code`, e volendo `sync`, `listsOnly`) |
+| `POST devices/search` · `POST devices/sync` | cerca in rete · confronta subito |
+| `PATCH devices/<id>` · `DELETE devices/<id>` | modifica (`name`, `sync`, `listsOnly`) · scollega (le sue playlist restano) |
+| `POST devices/<id>/missing` | che fare di una playlist tolta da una parte (`list`, `choice`: `removeToo`, `restore`, `leave`) |
 | `GET backups` · `POST backups` | copie presenti · fanne una adesso |
 
 Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.m3u`, `/epg.xml`,
@@ -138,12 +159,21 @@ Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.
 
 Per la TV: `GET /tv` (pagina), `POST /tv/pair` e `GET /tv/pair/<chiave>` (senza token: codice e ritiro del token), `GET
 /tv/channels`, `GET /tv/now?ids=`, `GET /tv/guide?ids=&from=&to=`, `GET /tv/recordings` e `GET /tv/films/…` (token dei player).
+`GET /tv/vpn?channel=&of=` dice da dove passa un canale, il suo gruppo o la sua playlist (`of`: `channel`, `group`, `playlist`);
+`PUT` lo cambia (`{"vpn": id o null}` o `{"inherit": true}`), ma non con il token di un utente.
 
 `GET /sync` e `PUT /sync` (stesso token dei lettori) tengono preferiti e promemoria in comune tra le app: `{rev, state}`,
 `409` se nel frattempo è cambiato qualcosa, al massimo 1 MB. Stanno in `<dati>/sync/`, un file per utente.
 
 `GET /viewing` e `POST /viewing` fanno lo stesso con film visti e «La mia lista»: `{entries, list}`; per ogni voce vale la più
 recente (`at`), e `removed` la toglie ovunque.
+
+## Dispositivi associati: la ricerca in rete
+Il server prova la porta 8755 di ogni indirizzo della rete di casa (reti /24). In un container con la rete normale di Docker le
+sue schede mostrano solo la rete interna: quella di casa la ricava dall'indirizzo con cui apri la pagina, da
+`PALINSESTRA_PUBLIC_URL` o dal tuo dispositivo. Quindi apri la pagina con l'IP del server (`http://192.168.1.10:8750`), non con
+un nome. Se la TV non compare, scrivi il suo indirizzo a mano. Il protocollo è lo stesso dell'app (`tv/remote/`, `/api/pull`,
+`/api/put`, `/api/order`). File: `lists.json` (gruppi, ordine, numeri), `devices.json`, `devices-sync.json`.
 
 ## Ripristino di un backup
 A server fermo: copia il file `library-….db` scelto al posto di `<dati>/db/library.db`, togli gli eventuali

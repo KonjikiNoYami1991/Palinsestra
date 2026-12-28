@@ -159,7 +159,7 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 - **Nomi dei file** con data, canale e programma, sempre validi anche su Windows
 
 ### 🔐 VPN e canali protetti
-- **VPN integrata, OpenVPN e WireGuard** (Windows, macOS, Linux): importi il file del tuo servizio e scegli quali playlist,
+- **VPN integrata, OpenVPN e WireGuard** (Windows, macOS, Linux, Android, TV LG e server): importi il file del tuo servizio e scegli quali playlist,
   gruppi o canali ci passano. Si collega e si scollega da sola, senza permessi di amministratore; il blocco se la VPN cade
   è facoltativo. Se un canale è bloccato per Paese prova da sola la VPN di quel Paese e se lo ricorda ([guida](docs/guide/usare-app.md))
 - **Canali DRM** (Widevine, PlayReady, ClearKey) con i moduli ufficiali del sistema e la licenza del tuo servizio: dentro
@@ -178,7 +178,8 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 ### 🖥️ Palinsestra Server (facoltativo)
 - **Una playlist e una guida per tutta la casa**, anche per Kodi, VLC e altri lettori, con una sola connessione per canale
 - **Registrazioni** anche a computer spento, failover tra le varianti, backup automatici
-- **Pagina web** per playlist, guide, registrazioni, impostazioni generali e utenti, ognuno con i suoi gruppi
+- **Pagina web** per playlist, gruppi e ordine dei canali, guide, registrazioni, impostazioni generali e utenti, ognuno con i suoi gruppi
+- **TV e altri dispositivi sempre uguali**: li trova in rete e gli porta playlist, gruppi, ordine e numeri, anche se erano spenti
 - **Chi si collega ha tutto**, TV LG compresa: registrazioni e regole, replay, film e serie, preferiti, promemoria e punto di
   ripresa in comune
 
@@ -210,7 +211,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 | macOS | Funziona con canali veri (provata su macOS 27.3) |
 | Windows | Funziona (provata su un PC vero) |
 | TV LG (webOS 22 e successivi) | In prova, da sola o col server; [gestione da telefono o computer, anche dall'app e con le playlist sempre uguali](docs/guide/gestire-da-un-altro-dispositivo.md): [guida](docs/guide/tv-lg.md) |
-| Android · Android TV · Google TV | Progetto scritto (gesti e picture-in-picture compresi), mai compilato; senza VPN e senza cambio automatico 50/60 Hz |
+| Android · Android TV · Google TV | Progetto scritto (gesti e picture-in-picture compresi), compilato, mai avviato; senza cambio automatico 50/60 Hz |
 | Fire TV Stick (Fire OS) | Come Android (stessa app) |
 | Fire TV con Vega OS | Da valutare (non esegue app Android) |
 | iPhone · iPad | Progetto scritto, mai compilato; senza registrazioni, VPN e canali DRM; distribuzione da valutare |
@@ -225,7 +226,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 - **Player**: teletext e sottotitoli DVB su canali veri, limiti di qualità per rete Wi-Fi o mobile
 - **Registrazioni**: canali HLS con l'audio separato dal video
 - **Canali**: LCN di altri paesi e nell'app per computer, playlist da SFTP
-- **Server**: DASH, controllo parentale, ordini e impostazioni in comune tra i dispositivi
+- **Server**: DASH, controllo parentale, impostazioni in comune tra i dispositivi
 - **Altro**: pacchetti d'installazione, guide in inglese, profili per bambini
 
 L'elenco completo è in [`TODO.md`](TODO.md), le fasi nella [roadmap](docs/ROADMAP.md).
@@ -241,7 +242,7 @@ L'elenco completo è in [`TODO.md`](TODO.md), le fasi nella [roadmap](docs/ROADM
 | `packages/storage_core/` | Cartella dei dati, archivi SQLite, backup, nomi di file sicuri |
 | `packages/backend_core/` | Archivi e aggiornamenti in sottofondo, condivisi tra app e server |
 | `packages/stream_core/` | Inoltro degli stream, registrazioni e regole, condivisi tra app e server |
-| `tv/remote/` | Pagina per gestire le playlist di TV e Android da un altro dispositivo |
+| `tv/remote/` | Pagina per gestire le playlist di TV, Android, computer e server da un altro dispositivo |
 | `data/lcn/` | Numeri dei canali del digitale terrestre, per paese e regione |
 | `tv/webos/` | App per le TV LG, da sola o col server |
 | `server/` | [Server facoltativo](server/README.md) per homelab |

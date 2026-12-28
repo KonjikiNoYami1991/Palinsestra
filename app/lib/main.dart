@@ -152,6 +152,7 @@ Future<void> main(List<String> args) async {
   final remote = await RemoteLists.load(
     File('${root}remote.json'),
     library: library,
+    vpn: vpn,
   );
   final devices = await DeviceManager.load(
     File('${root}devices.json'),

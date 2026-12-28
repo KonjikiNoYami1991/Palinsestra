@@ -94,9 +94,13 @@ class CountryRescue {
 
   Future<String?> _search(ChannelNode channel, ChannelVariant v) async {
     final here = await NetworkOptions.via(v.route, () => _look(v));
-    if (here.countryBlock == CountryBlock.no) return null;
-    final sure = here.countryBlock == CountryBlock.declared;
-    final what = sure
+    // Un canale già segnato così nella playlist può anche tacere, invece di
+    // rifiutare; se invece risponde, la VPN non serve.
+    final marked = v.geoBlocked && !here.status.isAlive;
+    if (here.countryBlock == CountryBlock.no && !marked) return null;
+    final what = marked
+        ? 'La playlist lo segna come bloccato per Paese'
+        : here.countryBlock == CountryBlock.declared
         ? 'La sorgente dice che da questo Paese non si vede'
         : 'La sorgente rifiuta il collegamento (codice ${here.httpCode}): può '
               'essere un blocco per Paese o un link scaduto';

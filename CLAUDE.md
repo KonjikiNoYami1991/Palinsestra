@@ -26,6 +26,7 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
 - `packages/epg_core/`: XMLTV in streaming (xml/xml.gz) + SQLite.
 - `packages/library_core/`: libreria canali (sorgenti, albero, varianti, ordine, failover sicuro) + archivio SQLite.
 - `packages/backend_core/`: servizi e archivi in un isolate (`Backend`), senza Flutter: condiviso tra app e server.
+  Anche gestione delle playlist da fuori, ricerca dei dispositivi e sincronia.
 - `packages/storage_core/`: cartella dati (variabili `PALINSESTRA_*_DIR`), apertura SQLite, backup. Gli archivi
   si aprono **sempre** con `openDatabase`, mai con `sqlite3.open` diretto.
 - `packages/stream_core/`: inoltro degli stream, registratore e regole, condivisi tra app e server.
@@ -35,7 +36,7 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
 - `tv/`: TV LG, solo HTML/JS. `ui/` è l'interfaccia, anche del server; `remote/` la pagina per gestire le playlist da fuori,
   anche dell'app Android (dopo ogni modifica, anche in `data/lcn/`, `dart tools/embed_tv.dart`);
   `webos/` l'app con il suo servizio Node (sintassi da Node 12). Verifica con `tools/check.sh tv server`.
-- `vpn/`: Go, componente della VPN (OpenVPN, WireGuard) dell'app (processo separato, proxy locale); verifica con
+- `vpn/`: Go, componente della VPN (OpenVPN, WireGuard) di app, server e TV LG (processo separato, proxy locale); verifica con
   `tools/check.sh vpn`.
 - `sidecar/wltv_resolver/`: Python, risolve `plugin://plugin.video.wltvhelper/...` (le playlist
   WorldLiveTV non hanno URL diretti). Processo separato.

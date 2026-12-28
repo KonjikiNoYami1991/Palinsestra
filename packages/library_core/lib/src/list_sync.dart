@@ -164,12 +164,7 @@ class SyncMemory {
     for (final p in pairs) {
       if ((h[p.here], t[p.there]) case (final a?, final b?)) {
         p
-          ..hereBase = base(
-            p.hereBase,
-            a,
-            hSeen[p.here],
-            plan?.putHere[p.here],
-          )
+          ..hereBase = base(p.hereBase, a, hSeen[p.here], plan?.putHere[p.here])
           ..thereBase = base(
             p.thereBase,
             b,
@@ -192,18 +187,12 @@ class SyncMemory {
       return before;
     }
 
-    hereOrder = order(
-      here,
-      hereSeen,
-      {for (final p in pairs) p.here},
-      plan?.orderHere,
-    );
-    thereOrder = order(
-      there,
-      thereSeen,
-      {for (final p in pairs) p.there},
-      plan?.orderThere,
-    );
+    hereOrder = order(here, hereSeen, {
+      for (final p in pairs) p.here,
+    }, plan?.orderHere);
+    thereOrder = order(there, thereSeen, {
+      for (final p in pairs) p.there,
+    }, plan?.orderThere);
     return missed;
   }
 }

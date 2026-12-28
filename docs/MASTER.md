@@ -60,6 +60,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ VPN dell'app, OpenVPN e WireGuard (`vpn/`, Go, spazio utente), a richiesta e solo per playlist, gruppi o canali scelti:
   provata su Linux a schermo con un server OpenVPN 2.6. Se un canale è bloccato per Paese trova da sola la VPN giusta
   (provato con un blocco simulato). Mai provati: un servizio VPN vero, Windows e macOS veri. Vedi `docs/ARCHITECTURE.md`, «VPN dell'app».
+- ✅ VPN anche su Android (mai avviata su un dispositivo), nel server (provata con un tunnel vero) e sulla TV LG (0.6.0: il
+  componente gira sulla TV vera, l'app con la VPN è da provare lì). File dal telefono; scelta anche da TV e app collegate al server.
 - ✅ Listoni: scelta in blocco dei gruppi da importare (`import_selection.dart`), varianti apribili nell'elenco, colonne
   nascondibili (B, C), numeri dei canali dati dall'utente (`channelNumbers` in `settings.json`, per utente, chiave del
   canale → numero; vincono sul `tvg-chno`, la playlist non cambia).
@@ -83,14 +85,16 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ⚠️ TV LG (webOS): `tv/webos/`, app che fa da sé (M3U, Xtream Codes, guida) con un servizio Node
   interno, oppure apre la pagina `/tv` del server; l'interfaccia è la stessa, `tv/ui/`. Provata in Chrome con flussi finti e il
   servizio con Node 12, 16 e 20; la 0.3.0 si avvia su una TV vera, la 0.4.0 è da provare. Vedi `docs/guide/tv-lg.md`.
-- ⚠️ Manager nell'app: `device_manager.dart` (ricerca sulla /24 con `GET /hello`, token nel portachiavi), `ui/devices_page.dart`,
+- ⚠️ Manager in `backend_core` (`device_service.dart`, `list_sync.dart`, `list_manager.dart`, dietro l'interfaccia `ListLibrary`), usato
+  da app e server (`server/lib/src/devices.dart`, `lists.dart`). Più gestori sullo stesso dispositivo: si rilegge prima di creare.
+  Nell'app: `device_manager.dart` (ricerca sulla /24 con `GET /hello`, token nel portachiavi), `ui/devices_page.dart`,
   `ui/device_lists_page.dart`. Mai provato con una TV vera.
-- ⚠️ Sincronia delle playlist: confronto a tre in `library_core/lib/src/list_sync.dart` (puro, riusabile dal server), giro e
-  domande in `app/lib/src/list_sync.dart`, playlist dell'app in `list_records.dart`, lato TV `service/sync.js`. La guida chi
+- ⚠️ Sincronia delle playlist: confronto a tre in `library_core/lib/src/list_sync.dart` (puro), giro e
+  domande in `backend_core/lib/src/list_sync.dart`, playlist in `list_records.dart`, lato TV `service/sync.js`. La guida chi
   comincia: l'app chiede `/api/pull` e scrive con `/api/put`, solo se collegata come app (`app: true` a `/login`).
 - ⚠️ Gestione da un altro dispositivo: pagina `tv/remote/` servita sulla porta 8755 dalla TV LG (`service/remote.js`,
-  `view.js`, `lcn.js`) e dall'app Android (`remote_lists.dart`, `remote_view.dart`, `lcn.dart`). Stesso protocollo, da
-  tenere uguale: prossimi passi l'app che gestisce le TV e il server. Numeri LCN in `data/lcn/`, un file per paese.
+  `view.js`, `lcn.js`) e dall'app, anche su computer (`remote_lists.dart`; `remote_view.dart` e `lcn.dart` in
+  `backend_core`), e dal server su `/lists/`. Stesso protocollo, da tenere uguale. Numeri LCN in `data/lcn/`, un file per paese.
 
 ## 3. Decisioni prese (non rimetterle in discussione senza motivo)
 | Tema | Decisione | Perché |
@@ -159,7 +163,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
 2. Correggere ciò che emerge dalle prove dell'utente su Windows e con canali veri ("Prove che può fare solo l'utente" in
    `TODO.md`). Niente release: repository privato, l'app si compila sul PC con `install/app.ps1`.
-3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, profili, VPN su Android.
+3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, profili.
 
 ## 8. Mappa dei documenti
 | File | A cosa serve |

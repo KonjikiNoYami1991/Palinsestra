@@ -15,33 +15,37 @@ const { geoBlocked, clean } = require('./marks');
 const { sets, freeFirst, merged, certain } = require('./variants');
 const { records, patched, channelId } = require('./sync');
 const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numberOf } = require('./view');
+const { Vpn, cleanVpn } = require('./vpn');
+const { code, countriesOf, countryName } = require('./country');
 const { Remote, cleanDevices, reply, body, sameText } = require('./remote');
 
 const REFRESH = 12 * 3600000, RETRY = 60000;
 const SAVE_TIMEOUT = 8000, POLL = 25000, PAGE = 200;
+// Dopo quanto si riprova a cercare una VPN per lo stesso canale, e quante.
+const AGAIN = 600000, MOST = 3;
 
-async function loadLink(url) {
+async function loadLink(url, via) {
   const reader = new M3uReader();
-  await read(url, {}, (c) => reader.write(c));
+  await read(url, { via }, (c) => reader.write(c));
   const list = reader.end();
   if (!list.valid) throw new UserError('Questo link non è una playlist M3U');
   return list;
 }
 
 /** Canali di una lista: `{ type: 'm3u', url }` o `{ type: 'xtream', server, username, password }`. */
-async function loadList(list) {
+async function loadList(list, via) {
   if (list.type === 'xtream') {
     const l = xtream.login(list.server, list.username, list.password);
     if (!l) throw new UserError('Indirizzo del server non valido');
     if (!l.username || !l.password) throw new UserError('Servono utente e password');
-    return xtream.load(l);
+    return xtream.load(l, via);
   }
   const l = xtream.fromLink(list.url || '');
   if (l) {
     // Alcuni fornitori hanno solo il link: se l'API non va, si usa quello.
-    try { return await xtream.load(l); } catch (e) { return loadLink(list.url); }
+    try { return await xtream.load(l, via); } catch (e) { return loadLink(list.url, via); }
   }
-  return loadLink((list.url || '').trim());
+  return loadLink((list.url || '').trim(), via);
 }
 
 /** Tiene solo i campi noti, così da fuori non entra altro. */
@@ -125,6 +129,9 @@ class LocalServer {
     this.waiting = new Set();
     this.remote = new Remote(this, () => this.changed());
     this.byId = new Map();
+    this.heads = new Map();  // id di una versione → canale sotto cui sta
+    this.vpn = new Vpn();
+    this.sought = new Map(); // canale → ultima ricerca di una VPN
     this.answer = null;
     this.programmes = new Map();
     this.loading = null;
@@ -147,6 +154,7 @@ class LocalServer {
   close() {
     this.generation++;
     this.remote.close();
+    this.vpn.close();
     if (this.http) this.http.close();
     this.wake();
   }
@@ -177,7 +185,7 @@ class LocalServer {
     for (const list of lists) {
       if (mine !== this.generation) return;
       const key = linkOf(list), before = this.data.get(list.id);
-      try { this.keep(list, await loadList(list)); } catch (e) {
+      try { this.keep(list, await loadList(list, await this.vpn.via(['s:' + list.id]))); } catch (e) {
         // Se un aggiornamento fallisce, meglio i canali di prima.
         const last = before && before.key === key ? before : { key, entries: [], guides: [], skipped: 0 };
         this.data.set(list.id, Object.assign({}, last, { at: Date.now(), error: e instanceof UserError ? e.message : 'Lista non leggibile' }));
@@ -196,6 +204,7 @@ class LocalServer {
       seen.set(key, n + 1);
       // Stabile tra un aggiornamento e l'altro: ci si basano l'ordine scelto
       // e il ricordo dell'ultimo canale.
+      e.list = list.id;
       e.id = channelId(list.id, e.group, e.name, n);
       if (n) e.copy = n;
     }
@@ -207,9 +216,9 @@ class LocalServer {
     const active = this.lists.filter((l) => !l.off);
     for (const id of [...this.data.keys()]) if (!active.some((l) => l.id === id)) this.data.delete(id);
     if (active.some((l) => { const d = this.data.get(l.id); return !d || d.key !== linkOf(l); })) return;
-    const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).at), this.lcn.version]);
+    const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).at), this.lcn.version, this.vpn.data.profiles.length]);
     if (this.answer && shown === this.shown) return;
-    const byId = new Map(), errors = [];
+    const byId = new Map(), heads = new Map(), errors = [];
     let found = [];
     let skipped = 0;
     for (const list of active) {
@@ -234,25 +243,26 @@ class LocalServer {
       if (versions.length > 1) {
         // Se una cade si passa da soli a un'altra solo se è di certo lo stesso
         // canale; le altre si scelgono.
-        c.variants = versions.map((v) => { byId.set(v.id, v); return { id: v.id, name: clean(v.name), kind: v.kind, geo: geoBlocked(v.name) || undefined, safe: v === e || (!!who && certain(v) === who) }; });
+        c.variants = versions.map((v) => { byId.set(v.id, v); heads.set(v.id, e.id); return { id: v.id, name: clean(v.name), kind: v.kind, geo: geoBlocked(v.name) || undefined, safe: v === e || (!!who && certain(v) === who) }; });
       }
       // Già visto in un altro gruppo: in «Tutti i canali» non si ripete.
       if (who) { if (known.has(who)) c.again = true; else known.add(who); }
       return c;
     });
     this.byId = byId;
+    this.heads = heads;
     this.shown = shown;
-    this.answer = JSON.stringify({ channels, numbered: channels.some((c) => c.number !== null), skipped, errors });
+    this.answer = JSON.stringify({ channels, numbered: channels.some((c) => c.number !== null), skipped, errors, vpn: this.vpn.data.profiles.length > 0 });
   }
 
   async loadGuides(mine) {
-    const urls = [], wanted = new Set(), from = [];
+    const lists = new Map(), urls = [], wanted = new Set(), from = [];
     for (const list of this.lists) {
       const data = !list.off && this.data.get(list.id);
       if (!data) continue;
       from.push([list.id, data.at]);
       const named = list.guide ? [list.guide] : bestGuides(data.guides, groupsOf(data.entries, list.view).filter((g) => g.shown).map((g) => g.entries));
-      for (const g of named) if (!urls.includes(g)) urls.push(g);
+      for (const g of named) if (!urls.includes(g)) { urls.push(g); lists.set(g, list.id); }
       // Anche dei gruppi nascosti: mostrarli non deve far riscaricare tutto.
       for (const e of data.entries) if (e.tvgId) wanted.add(e.tvgId.toLowerCase());
     }
@@ -262,7 +272,7 @@ class LocalServer {
     const all = new Map();
     for (const url of urls) {
       const reader = new GuideReader(wanted, Date.now());
-      try { await read(url, {}, (c) => { if (mine !== this.generation) throw new Error('superata'); reader.write(c); }); } catch (e) { /* tiene ciò che ha letto */ }
+      try { await read(url, { via: await this.vpn.via(['s:' + lists.get(url)]) }, (c) => { if (mine !== this.generation) throw new Error('superata'); reader.write(c); }); } catch (e) { /* tiene ciò che ha letto */ }
       if (mine !== this.generation) return;
       // La prima guida che ha un canale vince, come nell'app.
       for (const [id, list] of reader.end()) if (!all.has(id)) all.set(id, list);
@@ -280,11 +290,12 @@ class LocalServer {
       guide: true,
       loading: !!this.loading,
       orders: this.lcn.options(),
+      vpn: this.vpn.available ? this.vpn.about() : null,
       lists: this.lists.map((l) => {
         const d = this.data.get(l.id);
         return {
           id: l.id, name: l.name, type: l.type, where: hostOf(l), enabled: !l.off,
-          count: d && (d.entries.length || !d.error) ? d.entries.length : null, error: d ? d.error : null, sort: sortOf(l),
+          count: d && (d.entries.length || !d.error) ? d.entries.length : null, error: d ? d.error : null, sort: sortOf(l), ...this.ruleOf('s:' + l.id),
         };
       }),
     };
@@ -361,7 +372,7 @@ class LocalServer {
   }
 
   async check(list) {
-    const data = await loadList(list);
+    const data = await loadList(list, await this.vpn.via(['s:' + list.id]));
     if (!data.entries.length) throw new UserError('Nella lista non c\'è nessun canale che la TV possa aprire');
     return data;
   }
@@ -384,7 +395,7 @@ class LocalServer {
     const { entries, view } = await this.read(data);
     const all = groupsOf(entries, view);
     const found = matching(all, data.q, (g) => g.name || NO_GROUP);
-    return { total: found.length, of: all.length, shown: all.filter((g) => g.shown).length, items: slice(found, data.from).map((g) => ({ key: g.name, name: g.name || NO_GROUP, count: g.entries.length, shown: g.shown })) };
+    return { total: found.length, of: all.length, shown: all.filter((g) => g.shown).length, items: slice(found, data.from).map((g) => ({ key: g.name, name: g.name || NO_GROUP, count: g.entries.length, shown: g.shown, ...this.ruleOf('g:' + data.id + '/' + g.name) })) };
   }
 
   async channels(data) {
@@ -392,7 +403,7 @@ class LocalServer {
     const group = this.group(entries, view, data);
     const table = this.lcn.table(view.sort), all = channelsOf(group, view, table);
     const found = matching(all, data.q, (e) => e.name);
-    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, number: numberOf(e, table).number, variants: e.variants ? e.variants.length : undefined })) };
+    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, number: numberOf(e, table).number, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
   }
 
   group(entries, view, data) {
@@ -446,6 +457,122 @@ class LocalServer {
     this.refresh();
   }
 
+  // ------------------------------------------------------------------ VPN
+
+  /** Scelta fatta per un bersaglio (`{}` = segue ciò che lo contiene). */
+  ruleOf(target) {
+    const r = this.vpn.rule(target);
+    return r ? { vpn: r.vpn } : {};
+  }
+
+  /** Bersagli di un canale: la versione, il canale, il gruppo, la lista. */
+  wayOf(e) {
+    const head = this.byId.get(this.heads.get(e.id)) || e;
+    return ['c:' + head.id].concat(e === head ? [] : 'c:' + e.id, 'g:' + e.list + '/' + e.group, 's:' + e.list);
+  }
+
+  async saveVpn(data) {
+    const before = this.vpn.data;
+    this.vpn.set(data);
+    try { await this.changed(); } catch (e) {
+      if (this.vpn.data === data) { this.vpn.set(before); this.rev++; this.wake(); }
+      throw e;
+    }
+    this.compose();
+  }
+
+  /** Modifiche da fuori: `do` dice quale. */
+  async changeVpn(data) {
+    const v = this.vpn, id = data.vpn, words = (k) => (typeof data[k] === 'string' ? data[k].slice(0, 200) : '');
+    switch (data.do) {
+      case 'add': await this.saveVpn(await v.added(data)); return;
+      case 'remove': await this.saveVpn(v.removed(id)); return;
+      case 'login': await this.saveVpn(v.edited(id, { username: words('username').trim(), password: words('password') })); return;
+      case 'set': {
+        const change = {};
+        if (typeof data.block === 'boolean') change.block = data.block;
+        if (typeof data.country === 'string') change.country = code(data.country);
+        await this.saveVpn(v.edited(id, change));
+        return;
+      }
+      case 'general': {
+        const next = {};
+        for (const k of ['on', 'auto']) if (typeof data[k] === 'boolean') next[k] = data[k];
+        if ('everything' in data) next.everything = data.everything;
+        await this.saveVpn(cleanVpn(Object.assign({}, v.data, next)));
+        return;
+      }
+      case 'test': await v.through(id, () => {}); return;
+      case 'drop': await this.saveVpn(v.ruled(String(data.target), '', undefined)); return;
+      case 'rule': {
+        const list = this.lists[this.find(data)];
+        let target = 's:' + list.id, label = list.name;
+        if (data.of === 'group') { target = 'g:' + list.id + '/' + data.key; label = data.key || NO_GROUP; } else if (data.of === 'channel') {
+          const { entries, view } = await this.read(data), e = this.group(entries, view, data).entries.find((x) => x.id === data.key);
+          if (!e) throw new UserError('Questo canale non c\'è più');
+          target = 'c:' + e.id;
+          label = clean(e.name);
+        }
+        await this.saveVpn(v.ruled(target, label, data.inherit ? undefined : data.vpn || null));
+        return;
+      }
+      default: throw new UserError('Dati non validi');
+    }
+  }
+
+  /** Come `/tv/vpn` del server: la scelta per un canale, dal telecomando. */
+  async channelVpn(e, of, change) {
+    const route = this.wayOf(e), list = this.lists.find((l) => l.id === e.list);
+    const levels = { channel: [0, clean(e.name)], group: [route.length - 2, e.group || NO_GROUP], playlist: [route.length - 1, list ? list.name : ''] };
+    if (!Object.prototype.hasOwnProperty.call(levels, of)) throw new UserError('Dati non validi');
+    const [at, label] = levels[of], v = this.vpn, target = route[at];
+    if (change) await this.saveVpn(v.ruled(target, label, change.inherit ? undefined : change.vpn || null));
+    const idOf = (r) => { const p = v.chosen(r); return p ? p.id : null; };
+    return {
+      enabled: v.data.on, editable: true, levels: Object.keys(levels), label, own: !!v.rule(target), vpn: idOf(route.slice(at)), inherited: idOf(route.slice(at + 1)),
+      profiles: v.data.profiles.map((p) => ({ id: p.id, name: p.name, state: v.stateOf(p.id).state })),
+    };
+  }
+
+  /**
+   * Un canale non parte: se sembra bloccato per Paese prova le VPN di quel
+   * Paese, e ricorda quella che va. Stesse regole di CountryRescue in
+   * backend_core. Dà che cosa dire a chi guarda, o `null`.
+   */
+  async rescue(e) {
+    const v = this.vpn, route = this.wayOf(e);
+    if (!v.data.on || !v.data.auto || !v.data.profiles.length || v.decided(route)) return null;
+    const vpns = v.data.profiles.map((p) => p.id + p.country).join(), before = this.sought.get(route[0]);
+    if (before && before.vpns === vpns && Date.now() - before.at < AGAIN) return before.text;
+    const kept = { vpns, at: Date.now(), text: null };
+    this.sought.set(route[0], kept);
+    kept.text = await this.seek(e, route).catch(() => null);
+    return kept.text;
+  }
+
+  async seek(e, route) {
+    const v = this.vpn, look = async (via) => probe(e, via);
+    let status = 0;
+    try { await look(null); return null; } catch (error) { status = error.status || 0; }
+    // Chi è già segnato così nella lista può anche tacere, invece di rifiutare.
+    const marked = geoBlocked(e.name);
+    if (status !== 451 && status !== 403 && !marked) return null;
+    const what = marked ? 'La lista lo segna come bloccato per Paese' : status === 451 ? 'La sorgente dice che da questo Paese non si vede' : 'La sorgente rifiuta il collegamento: può essere un blocco per Paese o un link scaduto';
+    const countries = countriesOf(e), right = v.data.profiles.filter((p) => countries.includes(p.country)).slice(0, MOST);
+    if (!countries.length) return what + '.';
+    if (!right.length) return what + '. Il canale sembra di: ' + countries.map(countryName).join(', ') + '. Non hai una VPN di lì.';
+    let trouble = null;
+    for (const p of right) {
+      try {
+        const works = await v.through(p.id, (via) => look(via).then(() => true, () => false));
+        if (!works || v.decided(route)) continue;
+        await this.saveVpn(v.ruled(route[0], clean((this.byId.get(route[0].slice(2)) || e).name), p.id, route));
+        return 'Era bloccato per Paese: adesso passa dalla VPN «' + p.name + '», e me lo ricordo.';
+      } catch (error) { trouble = error.message; }
+    }
+    return what + (trouble ? '. La VPN non si è collegata: ' + trouble : '. Non va nemmeno dalla VPN del Paese del canale.');
+  }
+
   wake() {
     for (const w of [...this.waiting]) w();
   }
@@ -469,7 +596,7 @@ class LocalServer {
   }
 
   remoteState() {
-    return { rev: this.rev, lists: this.lists, devices: this.remote.devices, urls: this.remote.urls(), code: this.remote.code };
+    return { rev: this.rev, lists: this.lists, devices: this.remote.devices, vpn: this.vpn.data, urls: this.remote.urls(), code: this.remote.code };
   }
 
   // ------------------------------------------------------------- richieste
@@ -479,7 +606,7 @@ class LocalServer {
     // Ciò che protegge è il token, non l'origine.
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type, range');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
     if (req.method === 'OPTIONS') { res.statusCode = 204; res.end(); return; }
     try {
       const u = new URL(req.url, 'http://tv');
@@ -499,10 +626,11 @@ class LocalServer {
       case 'POST /lists': {
         // Una pagina rimasta indietro non cancella ciò che è arrivato da
         // fuori: lo riceverà da `GET /remote`.
-        const data = await body(req);
+        const data = await body(req, 8000000);
         if (data.rev === this.rev) {
           this.lists = data.lists.map(cleanList);
           this.remote.devices = cleanDevices(data.devices);
+          this.vpn.set(cleanVpn(data.vpn));
           this.remote.update().catch(() => {});
         }
         if (data.load) this.refresh();
@@ -556,12 +684,25 @@ class LocalServer {
         // Appena riavviato, le liste arrivano tra poco.
         for (let i = 0; i < 150 && !this.answer && this.loading; i++) await new Promise((done) => setTimeout(done, 100));
         const e = entry();
-        if (!e.kind) e.kind = await probe(e);
+        // La pagina dice quante volte non è partito: può essere bloccato qui.
+        let note = u.searchParams.get('failed') ? await this.rescue(e) : null;
+        if (!e.kind) {
+          const look = async () => { e.kind = await probe(e, await this.vpn.via(this.wayOf(e))); };
+          try { await look(); } catch (error) {
+            const before = this.vpn.data;
+            note = note || await this.rescue(e);
+            if (this.vpn.data === before) throw note ? new UserError(note) : error;
+            await look();
+          }
+        }
+        const via = await this.vpn.via(this.wayOf(e));
         const relay = 'relay?id=' + id + '&token=' + this.token;
         // Il lettore della TV non sa mandare intestazioni proprie: allora passa da qui.
-        reply(res, 200, { kind: e.kind, url: e.headers ? 'http://127.0.0.1:' + this.http.address().port + '/' + relay : e.url, relay });
+        reply(res, 200, { note, vpn: via ? via.id : null, kind: e.kind, url: e.headers || (this.vpn.data.on && this.vpn.chosen(this.wayOf(e))) ? 'http://127.0.0.1:' + this.http.address().port + '/' + relay : e.url, relay });
         return;
       }
+      case 'GET /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel')); return;
+      case 'PUT /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel', await body(req))); return;
       case 'GET /relay': await this.relay(req, res, entry(), id, u.searchParams.get('u')); return;
       default: reply(res, 404, { message: 'Non trovato' });
     }
@@ -571,7 +712,7 @@ class LocalServer {
   async relay(req, res, entry, id, part) {
     const headers = Object.assign({}, entry.headers);
     if (req.headers.range && (part || entry.kind === 'file')) headers.Range = req.headers.range;
-    const up = await open(part || entry.url, { headers });
+    const up = await open(part || entry.url, { headers, via: await this.vpn.via(this.wayOf(entry)) });
     res.on('close', () => up.destroy());
     const type = up.headers['content-type'] || (entry.kind === 'ts' ? 'video/mp2t' : 'application/octet-stream');
     const first = await firstChunk(up);
@@ -631,8 +772,8 @@ function firstChunk(up) {
 }
 
 /** Formato di un canale che l'indirizzo non dice: si guarda come comincia. */
-async function probe(entry) {
-  const up = await open(entry.url, { headers: entry.headers || {} });
+async function probe(entry, via) {
+  const up = await open(entry.url, { headers: entry.headers || {}, via });
   const type = (up.headers['content-type'] || '').toLowerCase();
   const first = await firstChunk(up);
   up.destroy();

@@ -13,6 +13,8 @@ import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
 import 'library_controller.dart';
+import 'remote_vpn.dart';
+import 'vpn.dart';
 
 /// Un telefono o un computer che può gestire le playlist da fuori. Della sua
 /// chiave si tiene solo l'impronta.
@@ -56,15 +58,21 @@ class RemoteLists extends ChangeNotifier {
     this.file,
     this.port = defaultPort,
     Lcn? lcn,
+    VpnController? vpn,
   }) : _view = RemoteView(library, lcn ?? Lcn()) {
+    if (vpn != null && vpn.available) {
+      _vpn = RemoteVpn(vpn, library, _view);
+      _view.ruleOf = _vpn!.ruleOf;
+    }
     library.addListener(_follow);
   }
 
   static Future<RemoteLists> load(
     File file, {
     required LibraryController library,
+    VpnController? vpn,
   }) async {
-    final remote = RemoteLists(library: library, file: file);
+    final remote = RemoteLists(library: library, file: file, vpn: vpn);
     try {
       if (jsonDecode(await file.readAsString()) case {
         'devices': final List<Object?> all,
@@ -95,6 +103,7 @@ class RemoteLists extends ChangeNotifier {
   final int port;
 
   final RemoteView _view;
+  RemoteVpn? _vpn;
 
   /// Le playlist come le vedono i dispositivi che si tengono uguali.
   late final records = ListRecords(library, _view, _save);
@@ -104,6 +113,7 @@ class RemoteLists extends ChangeNotifier {
     _view,
     device: deviceName,
     save: _save,
+    vpn: () => _vpn?.about(),
     log: debugPrint,
   );
 
@@ -452,6 +462,7 @@ class RemoteLists extends ChangeNotifier {
     }
     final leave = path == '/api/leave';
     final action = switch (path) {
+      '/api/vpn' => _vpn?.change,
       '/api/put' => _put,
       '/api/order' => _order,
       _ => _lists.action(path),

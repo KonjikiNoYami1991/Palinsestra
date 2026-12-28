@@ -170,5 +170,14 @@ void main() {
     await until(find.text('1  Rai 1'));
     expect(find.text('7  La7'), findsOneWidget);
     await calm();
+
+    // Dove la rete non risponde la ricerca dura di più della prova.
+    manager.close();
+    for (var i = 0; i < 100 && manager.searching; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   });
 }

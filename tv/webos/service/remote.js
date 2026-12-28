@@ -54,7 +54,7 @@ function cleanDevices(raw) {
 class Remote {
   /**
    * `library` risponde a `state()`, `groups(data)` e `channels(data)`, ed
-   * esegue `add`, `edit`, `move`, `remove`, `refresh`, `show`, `place`, `sort`. `changed()` è chiamata, e attesa, quando
+   * esegue `add`, `edit`, `move`, `remove`, `refresh`, `show`, `place`, `sort`, `changeVpn`. `changed()` è chiamata, e attesa, quando
    * cambiano i dispositivi.
    */
   constructor(library, changed) {
@@ -182,7 +182,7 @@ class Remote {
     const action = req.url.startsWith('/api/') ? req.url.slice(5) : '';
     if (req.method === 'GET' && action === 'state') { reply(res, 200, this.library.state()); return; }
     const look = action === 'groups' || action === 'channels' || action === 'pull';
-    if (req.method !== 'POST' || !(look || ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'leave', 'put', 'order'].includes(action))) { reply(res, 404, { message: 'Non trovato' }); return; }
+    if (req.method !== 'POST' || !(look || ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'leave', 'put', 'order'].includes(action))) { reply(res, 404, { message: 'Non trovato' }); return; }
     const data = await body(req, 4000000);
     // Con la sincronia passano anche indirizzi e password: mai a un browser.
     if (action === 'pull' || action === 'put' || action === 'order') {
@@ -202,7 +202,7 @@ class Remote {
     if (!work) {
       if (this.busy) throw new UserError('Sto ancora facendo la modifica di prima');
       this.busy = true;
-      work = this.library[action](data);
+      work = this.library[action === 'vpn' ? 'changeVpn' : action](data);
       const free = () => { this.busy = false; };
       work.then(free, free);
       if (data.op) this.done.set(String(data.op), work);

@@ -177,7 +177,8 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 ### 🖥️ Palinsestra Server (optional)
 - **One playlist and one guide for the whole home**, also for Kodi, VLC and other players, with a single connection per channel
 - **Recordings** even with the computer off, failover between variants, automatic backups
-- **Web page** for playlists, guides, recordings, general settings and users, each with their own groups
+- **Web page** for playlists, channel groups and order, guides, recordings, general settings and users, each with their own groups
+- **TVs and other devices kept in sync**: it finds them on the network and brings them playlists, groups, order and numbers, even if they were off
 - **Whatever connects gets everything**, LG TVs included: recordings and rules, catch-up, films and series, shared favourites,
   reminders and resume points
 
@@ -226,7 +227,7 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 - **Player**: teletext and DVB subtitles on real channels, quality limits per Wi-Fi or mobile network
 - **Recordings**: HLS channels with audio separate from video
 - **Channels**: LCN for more countries and in the desktop app, playlists from SFTP
-- **Server**: DASH, parental control, orders and settings shared across devices
+- **Server**: DASH, parental control, settings shared across devices
 - **Other**: installation packages, guides in English, profiles for children
 
 The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADMAP.md) (both in Italian).
@@ -242,7 +243,7 @@ The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADM
 | `packages/storage_core/` | Data folder, SQLite databases, backups, safe file names |
 | `packages/backend_core/` | Storage and background updates shared by app and server |
 | `packages/stream_core/` | Stream relay, recordings and rules shared by app and server |
-| `tv/remote/` | Page to manage the playlists of TVs and Android from another device |
+| `tv/remote/` | Page to manage the playlists of TVs, Android, computers and the server from another device |
 | `data/lcn/` | Digital terrestrial channel numbers, by country and region |
 | `tv/webos/` | App for LG TVs, standalone or with the server |
 | `server/` | [Optional homelab server](server/README.md) |

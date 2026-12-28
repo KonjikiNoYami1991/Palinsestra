@@ -198,8 +198,8 @@ class _VpnSectionState extends State<VpnSection> {
       if (mounted) {
         setState(
           () => _message =
-              'Questo dispositivo non fa scegliere i file: usa "Incolla il '
-              'testo…"',
+              'Questo dispositivo non fa scegliere i file: aprilo dal telefono '
+              'o dal computer, con Impostazioni › Altri dispositivi',
         );
       }
       return;

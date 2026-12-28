@@ -350,23 +350,24 @@ cat >/dev/null
       httpCode: 403,
       countryBlock: CountryBlock.maybe,
     );
-    ChannelNode channel(String id) => const LibraryBuilder()
-        .build([
-          LoadedPlaylist(
-            const PlaylistSource(
-              id: 'a',
-              name: 'A',
-              kind: SourceKind.url,
-              location: '',
-            ),
-            M3uDocument.parseString(
-              '#EXTM3U\n#EXTINF:-1 tvg-id="$id" group-title="G",RSI\n'
-              'http://s/x\n',
-            ),
-          ),
-        ])
-        .allChannels
-        .single;
+    ChannelNode channel(String id, [String name = 'RSI']) =>
+        const LibraryBuilder()
+            .build([
+              LoadedPlaylist(
+                const PlaylistSource(
+                  id: 'a',
+                  name: 'A',
+                  kind: SourceKind.url,
+                  location: '',
+                ),
+                M3uDocument.parseString(
+                  '#EXTM3U\n#EXTINF:-1 tvg-id="$id" group-title="G",$name\n'
+                  'http://s/x\n',
+                ),
+              ),
+            ])
+            .allChannels
+            .single;
     late int asked;
     setUp(() => asked = 0);
 
@@ -428,6 +429,8 @@ cat >/dev/null
         probe: (_, _) async => const ProbeResult(HealthStatus.notFound),
       );
       expect(await off(channel('rai.it')), isNull);
+      // Se però la playlist lo segna come bloccato, si prova lo stesso.
+      expect(await off(channel('rai.uno.it', 'Rai Ⓖ')), contains('nemmeno'));
       expect(vpn.rules, isEmpty);
     });
 
