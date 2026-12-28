@@ -450,7 +450,7 @@ async function load(more) {
       try { answer = await ask('api/' + (place.group !== null ? 'channels' : 'groups'), data); } catch (e) { if (mine === visit) { $('hint').textContent = ''; say(e.message, true); } return; }
       if (mine !== visit || q !== $('search').value.trim()) return;
       next = next.concat(answer.items.map((i) => (place.group !== null
-        ? { key: i.key, name: i.name, number: i.number, variants: i.variants, geo: i.geo, vpn: i.vpn, shown: i.shown }
+        ? { key: i.key, name: i.name, number: i.number, variants: i.variants, geo: i.geo, nolcn: i.nolcn, vpn: i.vpn, shown: i.shown }
         : { key: i.key, name: i.name, note: i.count === 1 ? '1 canale' : thousands(i.count) + ' canali', vpn: i.vpn, shown: i.shown, href: i.shown ? link(i.sub ? { list: list.id, in: i.key } : { list: list.id, group: i.key }) : null })));
     } while (answer.items.length && next.length < want && next.length < answer.total);
     rows = next;
