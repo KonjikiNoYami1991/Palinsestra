@@ -30,6 +30,7 @@ void main() {
       gamma: 'hlg',
       pixelFormat: 'yuv420p10',
       container: 'hls',
+      audioLanguage: 'und',
       dropped: 0,
     );
     expect(s.hardware, isFalse);
@@ -40,6 +41,7 @@ void main() {
         ('Profilo', '10 bit'),
         ('HDR', 'sì, HLG'),
         ('Audio', 'aac'),
+        ('Lingua audio', StreamStats.missing),
         ('Bitrate audio', '128 kbit/s'),
         ('Fotogrammi persi', '0'),
         ('Flusso', 'HLS'),

@@ -18,6 +18,7 @@ const { records, patched, channelId } = require('./sync');
 const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numberOf } = require('./view');
 const { Vpn, cleanVpn } = require('./vpn');
 const { code, countriesOf, countryName } = require('./country');
+const { coverLink } = require('./links');
 const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require('./remote');
 
 const REFRESH = 12 * 3600000, RETRY = 60000;
@@ -860,14 +861,4 @@ async function probe(entry, via) {
   return first[0] === 0x47 || type.includes('mp2t') ? 'ts' : 'other';
 }
 
-/** Link da mostrare: utente, password e token coperti, anche nel percorso di
- * Xtream Codes (`/live/utente/password/1.ts`). Come `coverLink` di library_core. */
-function coverLink(url) {
-  return url
-    .replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, '$1***@')
-    .replace(/([?&;](?:user|username|usr|login|pass|password|pwd|token|auth|key|apikey|api_key|access_token|secret|sig|signature)=)[^&;#]*/gi, '$1***')
-    .replace(/^([a-z]+:\/\/[^/]+(?:\/[^/?#]+)*?\/(?:live|movie|series|timeshift)\/)[^/?#]+\/[^/?#]+(?=\/)/i, '$1***/***')
-    .replace(/^([a-z]+:\/\/[^/]+\/)[^/?#]+\/[^/?#]+(?=\/\d+(?:\.[a-z0-9]+)?(?:[?#]|$))/i, '$1***/***');
-}
-
-module.exports = { coverLink, LocalServer, bestGuides, loadList, cleanList };
+module.exports = { LocalServer, bestGuides, loadList, cleanList };

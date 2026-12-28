@@ -128,7 +128,7 @@ class StreamStats {
         final parts => parts.join(', '),
       },
     ),
-    ('Lingua audio', audioLanguage ?? missing),
+    ('Lingua audio', _language),
     if (passthrough)
       ('Uscita audio', 'compressa, al sintoamplificatore')
     else if (audioOutput case final out?)
@@ -155,6 +155,12 @@ class StreamStats {
     else
       ('Decodifica', hardware ? 'hardware ($hwdec)' : 'software'),
   ];
+
+  /// `und` e simili vogliono dire che il flusso non la dice.
+  String get _language => switch (audioLanguage?.toLowerCase()) {
+    null || '' || 'und' || 'root' || 'mis' || 'mul' || 'zxx' => missing,
+    final l => l,
+  };
 
   static String _rate(double? bps) =>
       bps == null || bps <= 0 ? missing : formatBitrate(bps);

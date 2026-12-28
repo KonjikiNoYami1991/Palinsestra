@@ -45,35 +45,89 @@ final _userInfo = RegExp(
   r'^([a-z][a-z0-9+.\-]*://)[^/?#|]+@',
   caseSensitive: false,
 );
-final _parameter = RegExp(r'([?&|])([^=&|?#]+)=([^&|#]*)');
+
+/// Indirizzo, percorso e tutto ciò che segue (`?`, `#` e le intestazioni `|`).
+final _parts = RegExp(
+  r'^([a-z][a-z0-9+.\-]*://[^/?#|]*)([^?#|]*)',
+  caseSensitive: false,
+);
+final _parameter = RegExp(r'([?&|;#])([^=&|?#;]+)(?:=([^&|#]*))?');
 final _secretName = RegExp(
-  'token|pass|auth|secret|cookie|signature|api_?key',
+  'token|pass|auth|secret|cookie|sign|api_?key|key-pair|hdn|hmac|hash|md5'
+  '|policy|credential|session|ticket|^(?:sid|st|[kpstu])\$',
   caseSensitive: false,
 );
+
+/// `live` compare anche nei percorsi dei CDN (`/hls/live/2032780/rai1/…`): lì
+/// vale solo se in fondo c'è il numero di un canale.
 final _xtreamPath = RegExp(
-  r'^([a-z]+://[^/?#|]+(?:/[^/?#|]+)*?/(?:live|movie|series|timeshift))/[^/?#|]+/[^/?#|]+/',
+  r'^((?:/[^/]+)*?/(?:movie|series|timeshift)|/live)/[^/]+/[^/]+(?=/)'
+  r'|^((?:/[^/]+)*?/live)/[^/]+/[^/]+(?=/\d+(?:\.\w+)?$)',
   caseSensitive: false,
 );
-final _xtreamShort = RegExp(
-  r'^([a-z]+://[^/?#|]+)/[^/?#|]+/[^/?#|]+/(\d+(?:\.\w+)?(?:[?#|]|$))',
+final _xtreamShort = RegExp(r'^/[^/]+/[^/]+(?=/\d+(?:\.\w+)?$)');
+
+final _signed = RegExp(
+  r'^eyJ|hmac|hdn|(?:^|[~;])(?:exp|\w*token)(?:=|%3d)',
   caseSensitive: false,
 );
+final _codeOnly = RegExp(r'^[\w+=%.~/\-]+$');
+final _run = RegExp(r'[A-Za-z0-9]{16,}');
+final _uuid = RegExp(
+  r'^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$',
+  caseSensitive: false,
+);
+final _digit = RegExp('[0-9]'),
+    _lower = RegExp('[a-z]'),
+    _upper = RegExp('[A-Z]');
+
+/// Vero se [v] ha l'aria di un codice d'accesso, qualunque sia il suo nome:
+/// una firma, o una sequenza lunga di lettere e cifre mescolate.
+bool _looksSecret(String v) =>
+    _signed.hasMatch(v) ||
+    _uuid.hasMatch(v) ||
+    _codeOnly.hasMatch(v) &&
+        (_run
+                .allMatches(v)
+                .any(
+                  (m) =>
+                      m[0]!.contains(_digit) &&
+                      m[0]!.contains(RegExp('[A-Za-z]')),
+                ) ||
+            v.length >= 24 &&
+                v.contains(_digit) &&
+                v.contains(_lower) &&
+                v.contains(_upper));
 
 /// Il link di un canale da far vedere a chi guarda, con utente, password e
 /// token coperti finché non chiede di vederli.
 ///
 /// Rispetto a [redactUrl] copre anche il percorso degli Xtream Codes
-/// (`/live/utente/password/1.ts`, `/utente/password/1`) e le intestazioni
-/// dopo `|`, e funziona pure con gli indirizzi scritti male. Meglio coprire
-/// qualcosa di troppo: il link intero resta a un clic.
-String coverLink(String url) => url
-    .trim()
-    .replaceFirstMapped(_userInfo, (m) => '${m[1]}***@')
-    .replaceAllMapped(_parameter, (m) {
-      final name = m[2]!.toLowerCase();
-      return secretQueryKeys.contains(name) || _secretName.hasMatch(name)
-          ? '${m[1]}${m[2]}=***'
-          : m[0]!;
-    })
-    .replaceFirstMapped(_xtreamPath, (m) => '${m[1]}/***/***/')
-    .replaceFirstMapped(_xtreamShort, (m) => '${m[1]}/***/***/${m[2]}');
+/// (`/live/utente/password/1.ts`, `/utente/password/1`), i link firmati dei
+/// CDN (nei parametri e nel percorso) e le intestazioni dopo `|`, e funziona
+/// pure con gli indirizzi scritti male. Meglio coprire qualcosa di troppo: il
+/// link intero resta a un clic. La TV LG ha la stessa funzione in
+/// `tv/webos/service/links.js`: gli esempi di `test/cover_links.json` valgono
+/// per tutte e due.
+String coverLink(String url) {
+  final text = url.trim().replaceFirstMapped(_userInfo, (m) => '${m[1]}***@');
+  final parts = _parts.firstMatch(text);
+  final path = (parts?[2] ?? '')
+      .replaceFirstMapped(_xtreamPath, (m) => '${m[1] ?? m[2]}/***/***')
+      .replaceFirst(_xtreamShort, '/***/***')
+      .split('/')
+      .map((s) => _looksSecret(s) ? '***' : s)
+      .join('/');
+  final rest = text.substring(parts?.end ?? 0);
+  return (parts?[1] ?? '') +
+      path +
+      rest.replaceAllMapped(_parameter, (m) {
+        final name = m[2]!, value = m[3];
+        if (value == null) return _looksSecret(name) ? '${m[1]}***' : m[0]!;
+        return secretQueryKeys.contains(name.toLowerCase()) ||
+                _secretName.hasMatch(name) ||
+                _looksSecret(value)
+            ? '${m[1]}$name=***'
+            : m[0]!;
+      });
+}
