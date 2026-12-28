@@ -569,6 +569,41 @@ test('loghi: dal servizio, una volta sola, con una pausa se il sito rifiuta', as
   } finally { s.close(); up.close(); fs.rmSync ? fs.rmSync(dir, { recursive: true }) : fs.rmdirSync(dir, { recursive: true }); }
 });
 
+test('info tecniche: codec, HDR, audio e bitrate letti dal flusso', () => {
+  const probe = require('../../ui/probe');
+  const [one] = probe.playlist('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",LANGUAGE="it",DEFAULT=YES,CHANNELS="6"\n'
+    + '#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080,FRAME-RATE=50.000,CODECS="avc1.640028,mp4a.40.2",AUDIO="a",VIDEO-RANGE=SDR\nx/1.m3u8').variants;
+  assert.deepStrictEqual([one.uri, one.video, one.profile, one.audio, one.channels, one.height, one.fps, one.hdr, one.languages], ['x/1.m3u8', 'H.264', 'High, livello 4.0', 'AAC LC', 6, 1080, 50, 'no (SDR)', ['it']]);
+  const media = probe.playlist('#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="k"\n#EXTINF:6,\na.ts\n#EXTINF:6,\nb.ts');
+  assert.deepStrictEqual([media.encrypted, media.segments.length], [true, 2]);
+  assert.strictEqual(probe.bytes(new Uint8Array(1000)), null);
+  // Primi pacchetti di due flussi fatti con ffmpeg: H.264 e HEVC 4K HLG.
+  const packets = (name) => probe.bytes(new Uint8Array(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, name)))));
+  const hd = packets('h264.ts.gz'), uhd = packets('hevc-hlg.ts.gz');
+  assert.deepStrictEqual([hd.video, hd.width, hd.height, hd.fps, hd.audio, hd.channels, hd.languages], ['H.264', 1920, 1080, 25, 'AAC LC', 2, ['ita']]);
+  assert.deepStrictEqual([uhd.video, uhd.profile, uhd.width, uhd.height, uhd.fps, uhd.hdr, uhd.audio, uhd.channels], ['HEVC', 'Main 10, livello 5.1', 3840, 2160, 50, 'HLG', 'Dolby Digital', 6]);
+});
+
+test('link da mostrare: utente, password e token coperti', () => {
+  const { coverLink } = require('../service/server');
+  for (const [url, shown] of [
+    ['http://h.it/rai1.m3u8', 'http://h.it/rai1.m3u8'],
+    ['http://h.it:8080/live/ugo/segreto/12.ts', 'http://h.it:8080/live/•••/•••/12.ts'],
+    ['http://h.it/ugo/segreto/12', 'http://h.it/•••/•••/12'],
+    ['https://ugo:segreto@h.it/a?Token=abc&q=1', 'https://•••@h.it/a?Token=•••&q=1'],
+  ]) assert.strictEqual(coverLink(url), shown);
+});
+
+test('codice QR: struttura e capienza', () => {
+  const { make } = require('../../ui/qr');
+  // Provato con un lettore indipendente (zxing-cpp) dalla versione 1 alla 40.
+  const m = make('http://h.it/rai1.m3u8');
+  assert.strictEqual(m.length, 25);
+  assert.strictEqual(m.slice(0, 7).map((r) => r.slice(0, 7).map(Number).join('')).join(), '1111111,1000001,1011101,1011101,1011101,1000001,1111111');
+  assert.strictEqual(make('x'.repeat(2953)).length, 177);
+  assert.strictEqual(make('x'.repeat(2954)), null);
+});
+
 (async () => {
   for (const [name, body] of tests) {
     try { await body(); } catch (e) { console.log('✗ ' + name + '\n' + e.stack); process.exit(1); }

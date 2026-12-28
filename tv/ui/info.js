@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Informazioni tecniche del flusso, con le voci dell'app. Il lettore di una TV
+// dice poco: il resto si legge una volta sola dalla playlist HLS e dall'inizio
+// di un segmento (probe.js), e ciò che non si sa si scrive «non disponibile».
+// Mai indirizzi: possono contenere password.
+'use strict';
+{
+  const NA = 'non disponibile', ENOUGH = 700000;
+  let open = false, timer = null, seen = -1, facts = {}, vpn = null, before = null;
+
+  const video = () => $('stage').querySelector('video');
+  const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + ' canali');
+  const rate = (bps) => (bps >= 1e6 ? (bps / 1e6).toFixed(1).replace('.', ',') + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
+  const language = (code) => { try { return new Intl.DisplayNames(['it'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
+
+  /// I primi byte di [url]; poi si chiude, senza scaricare il resto.
+  async function start(url, enough) {
+    const stopper = new AbortController(), limit = setTimeout(() => stopper.abort(), 10000);
+    try {
+      const r = await fetch(url, { signal: stopper.signal });
+      if (!r.ok || !r.body) return null;
+      const reader = r.body.getReader(), parts = [];
+      let size = 0;
+      while (size < enough) {
+        const { done, value } = await reader.read().catch((e) => { if (size) return { done: true }; throw e; });
+        if (done) break;
+        parts.push(value);
+        size += value.length;
+      }
+      const all = new Uint8Array(size);
+      let n = 0;
+      for (const p of parts) { all.set(p, n); n += p.length; }
+      return all;
+    } finally { clearTimeout(limit); stopper.abort(); }
+  }
+
+  async function playlist(url) {
+    const data = await start(url, 4000000);
+    return data ? probe.playlist(new TextDecoder().decode(data)) : null;
+  }
+
+  /// Ciò che dice il flusso. Una seconda richiesta si fa solo se non occupa un
+  /// altro collegamento del fornitore: un segmento HLS, o ciò che il server
+  /// sta già ricevendo.
+  async function read(where, kind, item, keep) {
+    const base = new URL(where.relay, location.href).href;
+    if (kind === 'hls') {
+      let url = base, list = await playlist(url);
+      if (list && list.variants.length) {
+        const v = video(), h = v && v.videoHeight, same = list.variants.filter((x) => x.height === h);
+        // Quale qualità ha scelto la TV si capisce solo dall'immagine.
+        const one = list.variants.length === 1 ? list.variants[0] : same.length === 1 ? same[0] : null;
+        if (!one) { keep({ choices: list.variants.length }); return; }
+        const { uri, ...known } = one;
+        keep(Object.assign({ choices: list.variants.length }, known));
+        url = new URL(uri, url).href;
+        list = await playlist(url);
+      }
+      if (!list || !list.segments.length || list.encrypted) return;
+      if (list.map) keep(probe.bytes(await start(new URL(list.map, url).href, 100000) || new Uint8Array(0)) || {});
+      else keep(probe.bytes(await start(new URL(list.segments[list.segments.length - 1].uri, url).href, ENOUGH) || new Uint8Array(0)) || {});
+    } else if (!host && !item && kind !== 'file') keep(probe.bytes(await start(base, ENOUGH) || new Uint8Array(0)) || {});
+  }
+
+  function look() {
+    const v = video();
+    if (!playing || !source || seen === attempt || !v || !v.videoWidth) return;
+    const mine = seen = attempt, c = playing;
+    facts = {};
+    vpn = null;
+    before = null;
+    const keep = (more) => { if (mine !== attempt) return; for (const k of Object.keys(more)) if (more[k] !== undefined && more[k] !== '') facts[k] = more[k]; draw(); };
+    read(source, source.kind, c.item, keep).catch(() => {});
+    if (!c.item) {
+      get('vpn?channel=' + encodeURIComponent(c.id)).then((x) => {
+        const id = !x.enabled ? null : host ? source.via : x.own ? x.vpn : x.inherited, p = x.profiles.find((y) => y.id === id);
+        if (mine === attempt) { vpn = id ? p ? 'sì, «' + p.name + '»' : 'sì' : 'no, rete normale'; draw(); }
+      }).catch(() => {});
+    }
+  }
+
+  /// Fotogrammi mostrati e persi, se la TV li conta davvero.
+  function frames(v) {
+    const q = v && v.getVideoPlaybackQuality && v.getVideoPlaybackQuality();
+    if (!q || !q.totalVideoFrames) return {};
+    const now = { at: performance.now(), n: q.totalVideoFrames }, last = before;
+    if (!last || now.at - last.at > 1500) before = now;
+    const fps = last && now.at - last.at > 1500 && !v.paused ? (now.n - last.n) * 1000 / (now.at - last.at) : null;
+    return { fps, dropped: q.droppedVideoFrames, total: q.totalVideoFrames };
+  }
+
+  function rows() {
+    const v = video(), c = playing, f = Object.assign({}, facts), counted = frames(v);
+    if (engine && engine.mediaInfo) {
+      const m = engine.mediaInfo, s = engine.statisticsInfo || {}, more = probe.named([m.videoCodec, m.audioCodec].filter(Boolean).join());
+      Object.assign(f, Object.fromEntries(Object.entries(more).filter(([k]) => !f[k])));
+      f.fps = f.fps || m.fps;
+      f.channels = f.channels || m.audioChannelCount;
+      f.speed = s.speed ? s.speed * 8000 : undefined;
+    }
+    const w = v && v.videoWidth, h = v && v.videoHeight;
+    let ahead = null;
+    if (v) for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime;
+    const track = v && v.audioTracks && [...v.audioTracks].find((t) => t.enabled && t.language && t.language !== 'und');
+    const languages = track ? [track.language] : f.languages || [];
+    const kinds = { hls: 'HLS', ts: 'MPEG-TS continuo', file: 'file' };
+    const all = c.variants;
+    return [
+      ['Risoluzione', w ? w + '×' + h + (quality(v) ? ' (' + quality(v) + ')' : '') + (f.interlaced ? ', interlacciato' : '') : NA],
+      ['Fotogrammi', f.fps ? f.fps.toFixed(2).replace('.', ',') + ' fps' : counted.fps ? 'circa ' + Math.round(counted.fps) + ' fps' : NA],
+      ['Video', f.video || NA],
+      ['Profilo', f.profile || NA],
+      ['HDR', f.hdr || (f.video ? 'non dichiarato' : NA)],
+      ['Audio', f.audio ? f.audio + (f.channels ? ', ' + speakers(f.channels) : '') : f.channels ? speakers(f.channels) : NA],
+      ['Lingua audio', languages.length ? [...new Set(languages)].map(language).join(', ') : NA],
+      ['Bitrate', f.bitrate ? rate(f.bitrate) : f.speed ? rate(f.speed) : f.declared ? rate(f.declared) + ' (dichiarato)' : NA],
+      ['Buffer', ahead === null ? NA : ahead.toFixed(1).replace('.', ',') + ' s'],
+      ['Fotogrammi persi', counted.total ? counted.dropped + ' su ' + counted.total : NA],
+      ['Flusso', (kinds[source && source.kind] || NA) + (f.container === 'MP4' ? ', segmenti MP4' : '') + (f.choices > 1 ? ', ' + f.choices + ' qualità' : '')],
+      ['Decodifica', engine ? 'lettore web della TV' : 'lettore della TV (non dice se hardware)'],
+      ['VPN', vpn || NA],
+      ...(all ? [['Versione', (versionOf(c) + 1) + ' di ' + all.length + ': ' + all[versionOf(c)].name]] : []),
+    ];
+  }
+
+  function draw() {
+    $('info').hidden = !open || view !== 'watch' || !playing;
+    if ($('info').hidden) return;
+    look();
+    $('info-name').textContent = playing.name;
+    const list = rows(), box = $('info-rows');
+    while (box.children.length > list.length * 2) box.lastChild.remove();
+    while (box.children.length < list.length * 2) box.append(element('dt'), element('dd'));
+    // Si tocca solo ciò che cambia: sulle TV lente ogni ridisegno conta.
+    list.forEach(([name, value], i) => {
+      const [a, b] = [box.children[i * 2], box.children[i * 2 + 1]];
+      if (a.textContent !== name) a.textContent = name;
+      if (b.textContent !== value) { b.textContent = value; b.className = value === NA ? 'none' : ''; }
+    });
+  }
+
+  info = {
+    toggle(want) {
+      open = want === undefined ? !open : want;
+      clearInterval(timer);
+      if (open) timer = setInterval(draw, 2000);
+      draw();
+    },
+    isOpen: () => open,
+    draw,
+  };
+  $('info').addEventListener('click', () => info.toggle(false));
+}

@@ -357,6 +357,12 @@ final class PalinsestraServer {
         return _asset(req, 'text/javascript', tvJs);
       case ['tv', 'extra.js']:
         return _asset(req, 'text/javascript', tvExtraJs);
+      case ['tv', 'probe.js']:
+        return _asset(req, 'text/javascript', tvProbeJs);
+      case ['tv', 'qr.js']:
+        return _asset(req, 'text/javascript', tvQrJs);
+      case ['tv', 'info.js']:
+        return _asset(req, 'text/javascript', tvInfoJs);
       case ['tv', 'guide.js']:
         return _asset(req, 'text/javascript', tvGuideJs);
       case ['tv', 'mpegts.js']:

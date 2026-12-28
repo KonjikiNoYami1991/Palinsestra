@@ -708,6 +708,21 @@ class LocalServer {
         reply(res, 200, { note, vpn: via ? via.id : null, kind: e.kind, url: e.headers || (this.vpn.data.on && this.vpn.chosen(this.wayOf(e))) ? 'http://127.0.0.1:' + this.http.address().port + '/' + relay : e.url, relay });
         return;
       }
+      case 'GET /tv/link': {
+        // Le liste sono di chi usa la TV: si vedono i link del fornitore.
+        // `final` è l'indirizzo dopo i rinvii, noto solo se il canale è già partito.
+        const head = u.searchParams.get('channel'), one = this.byId.get(head);
+        if (!one) throw new UserError('Canale non trovato');
+        const all = [...this.heads].filter(([, of]) => of === head).map(([v]) => this.byId.get(v)).filter(Boolean);
+        reply(res, 200, {
+          provider: true,
+          versions: (all.length ? all : [one]).map((e) => {
+            const final = e.finalUrl && e.finalUrl !== new URL(e.url).href ? e.finalUrl : undefined;
+            return { id: e.id, name: clean(e.name), url: e.url, hidden: coverLink(e.url), final, finalHidden: final && coverLink(final) };
+          }),
+        });
+        return;
+      }
       case 'GET /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel')); return;
       case 'PUT /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel', await body(req))); return;
       case 'GET /relay': await this.relay(req, res, entry(), id, u.searchParams.get('u')); return;
@@ -741,6 +756,7 @@ class LocalServer {
     const headers = Object.assign({}, entry.headers);
     if (req.headers.range && (part || entry.kind === 'file')) headers.Range = req.headers.range;
     const up = await open(part || entry.url, { headers, via: await this.vpn.via(this.wayOf(entry)) });
+    if (!part) entry.finalUrl = up.finalUrl;
     res.on('close', () => up.destroy());
     const type = up.headers['content-type'] || (entry.kind === 'ts' ? 'video/mp2t' : 'application/octet-stream');
     const first = await firstChunk(up);
@@ -802,6 +818,7 @@ function firstChunk(up) {
 /** Formato di un canale che l'indirizzo non dice: si guarda come comincia. */
 async function probe(entry, via) {
   const up = await open(entry.url, { headers: entry.headers || {}, via });
+  entry.finalUrl = up.finalUrl;
   const type = (up.headers['content-type'] || '').toLowerCase();
   const first = await firstChunk(up);
   up.destroy();
@@ -811,4 +828,14 @@ async function probe(entry, via) {
   return first[0] === 0x47 || type.includes('mp2t') ? 'ts' : 'other';
 }
 
-module.exports = { LocalServer, bestGuides, loadList, cleanList };
+/** Link da mostrare: utente, password e token coperti, anche nel percorso di
+ * Xtream Codes (`/live/utente/password/1.ts`). Come `coverLink` di library_core. */
+function coverLink(url) {
+  return url
+    .replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, '$1•••@')
+    .replace(/([?&;](?:user|username|usr|login|pass|password|pwd|token|auth|key|apikey|api_key|access_token|secret|sig|signature)=)[^&;#]*/gi, '$1•••')
+    .replace(/^([a-z]+:\/\/[^/]+(?:\/[^/?#]+)*?\/(?:live|movie|series|timeshift)\/)[^/?#]+\/[^/?#]+(?=\/)/i, '$1•••/•••')
+    .replace(/^([a-z]+:\/\/[^/]+\/)[^/?#]+\/[^/?#]+(?=\/\d+(?:\.[a-z0-9]+)?(?:[?#]|$))/i, '$1•••/•••');
+}
+
+module.exports = { coverLink, LocalServer, bestGuides, loadList, cleanList };
