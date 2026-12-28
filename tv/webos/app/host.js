@@ -78,7 +78,7 @@
         try { answer = JSON.parse(text); } catch (e) { /* sotto */ }
         clearTimeout(timer);
         if (!answer.returnValue || !answer.port) { failed(new Error(answer.errorText || 'service')); return; }
-        address = { base: 'http://127.0.0.1:' + answer.port + '/', token: answer.token };
+        address = { base: 'http://127.0.0.1:' + answer.port + '/', logos: 'http://127.0.0.1:' + answer.logos + '/', token: answer.token };
         rev = 0;
         done();
       };
@@ -137,6 +137,8 @@
   const api = window.palinsestraHost = {
     get base() { return address ? address.base : ''; },
     get token() { return address ? address.token : null; },
+    /** Indirizzo di un logo: li scarica il servizio (service/logos.js). */
+    logo: (path) => (address ? address.logos + path + '&token=' + address.token : ''),
     /** Pronta la memoria: prima le liste potrebbero non essere le ultime. */
     ready,
     start: () => ready.then(() => { follow(); return trying(() => push(true)); }),

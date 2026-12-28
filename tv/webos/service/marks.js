@@ -3,12 +3,12 @@
 
 // Segni che alcune liste aggiungono al nome di un canale, come Ⓖ o
 // [Geo-blocked] per quelli bloccati per Paese. Stesse regole di NameMarks in
-// library_core: una G normale non si tocca mai.
+// library_core (il segno può essere attaccato alla parola prima): una G normale non si tocca mai.
 'use strict';
 const CIRCLED = '[\\u24b6-\\u24e9\\u{1f110}-\\u{1f12b}\\u{1f130}-\\u{1f149}\\u{1f150}-\\u{1f169}\\u{1f170}-\\u{1f189}]';
-const symbols = () => new RegExp('(^|\\s)' + CIRCLED + '+(?=\\s|$)', 'gu');
+const symbols = () => new RegExp(CIRCLED + '+(?=\\s|$)', 'gu');
 const SYMBOL = new RegExp(symbols().source, 'u'), ALL = symbols();
-const GEO_SYMBOL = new RegExp('(^|\\s)' + CIRCLED + '*[\\u24bc\\u24d6\\u{1f116}\\u{1f136}\\u{1f156}\\u{1f176}]' + CIRCLED + '*(?=\\s|$)', 'u');
+const GEO_SYMBOL = new RegExp(CIRCLED + '*[\\u24bc\\u24d6\\u{1f116}\\u{1f136}\\u{1f156}\\u{1f176}]' + CIRCLED + '*(?=\\s|$)', 'u');
 const GEO_WORDS = /[[(]\s*geo[\s-]*(blocked|block|restricted|locked|bloccato)?\s*[\])]|(?<=\s)geo[\s-]?(blocked|restricted|bloccato)\s*$/i;
 
 const geoBlocked = (name) => GEO_SYMBOL.test(name) || GEO_WORDS.test(name);

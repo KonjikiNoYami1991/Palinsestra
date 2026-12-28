@@ -75,9 +75,11 @@ void main() {
     home = Uri.parse('${remote.urls.first}/');
     final code = remote.code!;
     expect(code, matches(r'^\d{6}$'));
-    for (final p in ['', 'remote.css', 'remote.js']) {
-      expect((await ask(p)).$1, 200);
-    }
+    // Tutto in una risposta sola.
+    final page = await ask('');
+    expect(page.$1, 200);
+    expect(page.$2, isNot(contains('<script src')));
+    expect(page.$2, isNot(contains('<link')));
     expect((await ask('api/state')).$1, 401);
     expect((await ask('api/remove', {'id': 'x'})).$1, 401);
     final wrong = code == '000000' ? '111111' : '000000';

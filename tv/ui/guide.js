@@ -130,11 +130,7 @@
       let head = logos.get(c.id);
       if (!head) {
         head = element('div', 'head');
-        const logo = element('img');
-        logo.alt = '';
-        logo.onerror = () => { logo.style.visibility = 'hidden'; };
-        if (c.logo) logo.src = c.logo; else logo.style.visibility = 'hidden';
-        head.append(element('span', 'number'), logo, element('span', 'name', c.name));
+        head.append(element('span', 'number'), logoOf(c), element('span', 'name', c.name));
       }
       head.querySelector('.number').textContent = numberOf(c);
       const line = element('div', 'cells'), list = listOf(c).filter((p) => p.to > start && p.from < start + SPAN);
@@ -162,9 +158,9 @@
     $('guide-name').textContent = p ? p.title || '(senza titolo)' : c ? 'Nessuna informazione' : 'Nessun canale in questo gruppo';
     $('guide-facts').textContent = c ? c.name + ' · ' + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
     $('guide-text').textContent = (p && p.description) || '';
-    $('guide-hints').textContent = button >= 0
+    write($('guide-hints'), button >= 0
       ? '← → scegli · OK conferma · ↓ torna ai canali · Indietro chiude'
-      : '← → programma · OK ' + (canDo() ? 'che cosa farne' : 'guarda o dettagli') + ' · CH+ CH− pagina · numeri vai al canale · ↑ in cima per cambiare giorno · Indietro chiude';
+      : '← → programma · OK ' + (canDo() ? 'che cosa farne' : 'guarda o dettagli') + ' · CH+ CH− pagina · numeri vai al canale · ↑ in cima per cambiare giorno · Indietro chiude');
     load();
   }
 

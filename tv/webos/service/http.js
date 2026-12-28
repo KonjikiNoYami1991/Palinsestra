@@ -88,6 +88,7 @@ function open(url, options, hops) {
         res.destroy();
         const error = new UserError(tunnel && res.statusCode >= 502 && !res.headers.server ? 'La VPN o il sito non rispondono' : res.statusCode === 401 || res.statusCode === 403 ? 'Il sito rifiuta l\'accesso (HTTP ' + res.statusCode + ')' : 'Il sito risponde con un errore (HTTP ' + res.statusCode + ')');
         error.status = res.statusCode;
+        error.retryAfter = Number(res.headers['retry-after']) || 0;
         failed(error);
         return;
       }

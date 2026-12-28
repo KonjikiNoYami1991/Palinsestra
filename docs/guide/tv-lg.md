@@ -25,7 +25,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.6.0_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.6.1_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 Per avere anche la [VPN](#️-vpn-sulla-tv) serve **Go** (`go.dev/dl`) e va creato da Linux o macOS: Windows non conserva il permesso
@@ -158,6 +158,8 @@ dalla pagina di gestione, modificando la lista.
 Rai 1, Rai 1 HD e la copia di riserva sono **un canale solo**, con scritto «3 versioni»: mentre guardi, premi **→** e
 scegli **Versione**: la TV ricorda la tua scelta. Se una non parte, passa da sola a un'altra quando la lista dice che è di certo lo stesso
 canale. Edizioni regionali e canali «+1» restano separati.
+
+I loghi arrivano dai siti indicati nella lista e restano sulla TV per un mese. Se un sito non li dà, si vedono le iniziali del canale.
 
 I segni che alcune liste mettono nei nomi, come Ⓖ o `[Geo-blocked]`, non si vedono: il canale ha scritto «bloccato per Paese», e
 tra le sue versioni si parte da una libera.
