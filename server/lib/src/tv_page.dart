@@ -74,12 +74,14 @@ const tvHtml = r'''
 </section>
 <section id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-text" hidden>
   <h2 id="ask-title"></h2>
+  <canvas id="ask-code" role="img" aria-label="Codice QR del link" hidden></canvas>
   <p id="ask-text"></p>
   <div id="ask-list" class="active" role="listbox" aria-labelledby="ask-title" tabindex="0"></div>
 </section>
 <p id="digits" aria-live="assertive" hidden></p>
 <p id="message" role="status" aria-live="polite" hidden></p>
 <script src="tv/tv.js"></script>
+<script src="tv/qr.js"></script>
 <script src="tv/extra.js"></script>
 <script src="tv/guide.js"></script>
 <script src="tv/probe.js"></script>
@@ -216,7 +218,10 @@ span.logo img { width: 100%; height: 100%; object-fit: contain; }
 #guide-text { font-size: 1.5rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #ask { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 62rem; max-height: 92vh; overflow: hidden; padding: 2.5rem; border-radius: 1.2rem; background: var(--bg); border: .15rem solid var(--soft); box-shadow: 0 0 0 100vw rgba(0, 0, 0, .55); }
 #ask-text { margin: 1rem 0 0; color: var(--soft); white-space: pre-line; max-height: 24rem; overflow: hidden; }
-#ask-list { margin-top: 1.5rem; outline: none; }
+#ask.link { width: 84rem; }
+#ask.link #ask-text { max-height: 60rem; color: inherit; overflow-wrap: anywhere; user-select: text; }
+#ask-code { float: right; width: 26rem; height: 26rem; margin: 1rem 0 1rem 2rem; border-radius: .8rem; image-rendering: pixelated; }
+#ask-list { clear: both; margin-top: 1.5rem; outline: none; }
 #ask .row { height: 4.8rem; background: var(--row); overflow: hidden; white-space: nowrap; }
 #digits { position: absolute; top: 2.7rem; right: 4.8rem; padding: 1rem 2.5rem; border-radius: 1.2rem; background: var(--panel); font-size: 5rem; font-weight: 700; color: var(--accent); }
 #message { position: absolute; top: 2.7rem; left: 50%; transform: translateX(-50%); max-width: 100rem; padding: 1.2rem 2.5rem; border-radius: 1.2rem; background: var(--panel); border: .15rem solid var(--soft); }
@@ -275,6 +280,7 @@ const ICONS = {
   '●': ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', true],
   '▶': ['M6 4l14 8-14 8z', true],
   'ⓘ': ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v6M12 7v.5'],
+  '∞': ['M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5'],
   '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
   '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
   '✓': ['M4 12.5l5.5 5.5L20 6.5'],
@@ -521,7 +527,7 @@ function render() {
   });
   write($('hints'), column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce'));
+    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti, link · verde guida TV' : 'guida TV, link') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce'));
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -887,7 +893,7 @@ function drawBar() {
     if (p.now) left = 'ancora ' + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + ' min';
     next = p.next ? 'Dopo, alle ' + hour(p.next.start) + ': ' + p.next.title : '';
     done = p.now ? percent(p.now) : null;
-    hints = action < 0 ? '→ guida e comandi · ↑ ↓ canale · OK elenco' : 'OK conferma';
+    hints = action < 0 ? '→ guida e comandi · ↑ ↓ canale · OK elenco' : actions().length > 8 ? '' : 'OK conferma';
   }
   $('bar-number').textContent = c.item ? '' : numberOf(c);
   $('bar-name').textContent = c.name;
@@ -992,8 +998,7 @@ function browseKey(key) {
     case 'left': column = 'groups'; render(); break;
     case 'right':
       if (groups[group].open) groups[group].open();
-      else if (column === 'channels' && extra && extra.active() && shown[selected]) extra.channel(shown[selected]);
-      else if (column === 'channels' && shown[selected]) guide.open();
+      else if (column === 'channels' && shown[selected]) extra.channel(shown[selected]);
       else { column = 'channels'; render(); }
       break;
     case 'green': case 'guide': guide.open(); break;
@@ -1161,11 +1166,15 @@ const gb = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' GB' : M
 
 // Una domanda con poche risposte, sopra a tutto (anche al video).
 let choice = null;
-function choose(title, text, options, selected) {
+/// [link]: il testo è un indirizzo, scritto intero; [code]: da mostrare anche
+/// come codice QR.
+function choose(title, text, options, selected, { link = false, code = '' } = {}) {
   choice = { options, selected: selected || 0 };
   $('ask-title').textContent = title;
   $('ask-text').textContent = text || '';
   $('ask-text').hidden = !text;
+  $('ask').classList.toggle('link', link);
+  $('ask-code').hidden = !code || !qr.draw($('ask-code'), code);
   $('ask').hidden = false;
   drawChoice();
 }
@@ -1405,6 +1414,41 @@ function chooseVpn(c, done, of) {
   });
 }
 
+/// Link di un canale, anche senza avviarlo: si parte dalla versione che si
+/// guarda. Password e token restano coperti finché non si chiede; il codice QR
+/// contiene il link intero, quindi compare solo allora.
+function showLink(c, done) {
+  attempted(async () => {
+    const { versions, provider } = await read('tv/link?channel=' + encodeURIComponent(c.id));
+    let i = Math.max(0, versions.findIndex((v) => c.variants && v.id === c.variants[versionOf(c)].id)), all = false;
+    const draw = (selected) => {
+      const v = versions[i], secret = [[v.url, v.hidden], [v.final, v.finalHidden]].some(([a, b]) => a && b && a !== b), open = all || !secret;
+      const text = (versions.length > 1 ? 'Versione ' + (i + 1) + ' di ' + versions.length + ': ' + v.name + '\n\n' : '')
+        + (open ? v.url : v.hidden)
+        + (v.final ? '\n\nPorta a:\n' + (open ? v.final : v.finalHidden || v.final) : '')
+        + (provider ? '' : '\n\nÈ il link del server: quello del fornitore lo vede chi lo amministra.')
+        + (open ? secret ? '\n\nContiene la password o il token: non mostrarlo a chi non conosci.' : '' : '\n\nUtente, password e token sono coperti.');
+      const options = [];
+      if (secret) options.push([all ? 'Copri di nuovo' : 'Mostra tutto, con il codice QR', () => { all = !all; draw(); }]);
+      if (versions.length > 1) options.push(['Versione dopo', () => { i = (i + 1) % versions.length; draw(secret ? 1 : 0); }]);
+      // Sulla TV non c'è dove incollare.
+      if (!host && navigator.clipboard) options.push(['Copia il link intero', () => attempted(async () => { await navigator.clipboard.writeText(v.url); say('Link copiato.', true); })]);
+      options.push(['Chiudi', done]);
+      choose('Link di ' + c.name, text, options, Math.min(selected || 0, options.length - 1), { link: true, code: open ? v.url : '' });
+    };
+    draw();
+  });
+}
+
+/// Ciò che si può fare con un canale dell'elenco quando non c'è un server.
+function channelMenu(c) {
+  choose(c.name, c.groupName, [
+    ['▦ Guida TV', () => guide.open()],
+    ...(extra.vpn ? [['⇄ Passa da…', () => chooseVpn(c)]] : []),
+    ['∞ Mostra link', () => showLink(c)],
+  ]);
+}
+
 // ----------------------------------------------- guida di un canale, replay
 
 const canReplay = (c, p) => c.replayDays && Date.parse(p.start) < Date.now() && Date.parse(p.start) > Date.now() - c.replayDays * 86400000;
@@ -1418,7 +1462,7 @@ const recordingOf = (c, p) => recordings.find((r) => r.channelId === c.id && (r.
 
 function openGuide(c) {
   let list = [];
-  const top = features.vpn ? 3 : 2;
+  const top = features.vpn ? 4 : 3;
   const p = {
     title: c.name,
     note: c.groupName,
@@ -1427,6 +1471,7 @@ function openGuide(c) {
     row(i) {
       if (i === 0) return { key: 'preferito', name: isFavorite(c) ? '★ Togli dai preferiti' : '☆ Aggiungi ai preferiti' };
       if (i === 1) return { key: 'registra', name: '● Registra adesso…' };
+      if (i === 2) return { key: 'link', name: '∞ Mostra link' };
       if (i < top) return { key: 'vpn', name: '⇄ Passa da…', right: 'VPN' };
       const x = list[i - top];
       const right = recordingOf(c, x) ? '● Si registra' : shared.state.reminders[reminderKey(c, x)] ? 'Promemoria' : isLive(x) ? 'In onda' : canReplay(c, x) ? 'Da rivedere' : '';
@@ -1439,6 +1484,7 @@ function openGuide(c) {
     open(i) {
       if (i === 0) toggleFavorite(c).then(() => redraw(p));
       else if (i === 1) recordNow(c, () => redraw(p));
+      else if (i === 2) showLink(c);
       else if (i < top) chooseVpn(c, () => redraw(p));
       else openProgramme(c, list[i - top], () => redraw(p));
     },
@@ -1756,6 +1802,8 @@ function openSearch() {
 
 // ---------------------------------------------------------------- agganci
 
+const link = (c) => ['∞ Link', () => showLink(c, showBar)];
+
 extra = {
   /// Voci in cima ai gruppi.
   groups(all) {
@@ -1776,7 +1824,7 @@ extra = {
   active: () => !!features,
   /// Nell'app che fa da sé, di tutto questo c'è solo la scelta della VPN.
   vpn: false,
-  channel: openGuide,
+  channel: (c) => (features ? openGuide(c) : channelMenu(c)),
   key(name) {
     const c = view === 'watch' ? playing : view === 'browse' ? shown[selected] : view === 'guide' ? guide.channel() : null;
     if (!features) {
@@ -1790,11 +1838,12 @@ extra = {
     return true;
   },
   /// Pulsanti e etichette per la barra sul video.
-  actions: (c) => (!features ? extra.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : [] : [
+  actions: (c) => (!features ? extra.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)], link(c)] : [link(c)] : [
     ...(features.recordings ? [['● Registra', () => recordNow(c)]] : []),
     [isFavorite(c) ? '★ Preferito' : '☆ Preferito', () => toggleFavorite(c).then(showBar)],
     ['Programmi', () => openGuide(c)],
     ...(features.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : []),
+    link(c),
   ]),
   tags: (c) => [
     ...(recordings.some((r) => r.channelId === c.id && r.state === 'recording') ? [['● REC', 'live']] : []),
@@ -2399,6 +2448,151 @@ const probe = (() => {
   return { bytes: (d) => ts(d) || mp4(d), playlist, named };
 })();
 if (typeof module !== 'undefined') module.exports = probe;
+''';
+
+const tvQrJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Codice QR fatto qui, senza chiedere niente a nessuno: ISO/IEC 18004, solo
+// byte e correzione L (lo schermo è pulito, e i link sono lunghi).
+'use strict';
+const qr = (() => {
+  // Per versione (1-40): byte di correzione per blocco e numero di blocchi.
+  const CHECK = [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30];
+  const BLOCKS = [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25];
+
+  function times(a, b) { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >> 7) * 0x11d); z ^= ((b >> i) & 1) * a; } return z; }
+
+  function corners(version) {
+    if (version === 1) return [];
+    const n = Math.floor(version / 7) + 2, size = version * 4 + 17, step = version === 32 ? 26 : Math.ceil((size - 13) / (n * 2 - 2)) * 2, out = [6];
+    for (let p = size - 7; out.length < n; p -= step) out.splice(1, 0, p);
+    return out;
+  }
+
+  /// Byte in tutto, correzione compresa.
+  function room(v) {
+    let bits = (16 * v + 128) * v + 64;
+    if (v >= 2) { const n = Math.floor(v / 7) + 2; bits -= (25 * n - 10) * n - 55; if (v >= 7) bits -= 36; }
+    return bits >> 3;
+  }
+
+  function codewords(data, version) {
+    const blocks = BLOCKS[version - 1], check = CHECK[version - 1], total = room(version), full = total - blocks * check;
+    const bits = [], push = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
+    push(4, 4);
+    push(data.length, version < 10 ? 8 : 16);
+    for (const b of data) push(b, 8);
+    push(0, Math.min(4, full * 8 - bits.length));
+    push(0, (8 - bits.length % 8) % 8);
+    for (let pad = 0xec; bits.length < full * 8; pad ^= 0xec ^ 0x11) push(pad, 8);
+    const bytes = [];
+    for (let i = 0; i < bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+    let divisor = new Array(check).fill(0), root = 1;
+    divisor[check - 1] = 1;
+    for (let i = 0; i < check; i++) { divisor = divisor.map((d, j) => times(d, root) ^ (divisor[j + 1] || 0)); root = times(root, 2); }
+    const small = blocks - total % blocks, length = Math.floor(total / blocks) - check, parts = [];
+    for (let i = 0, k = 0; i < blocks; i++) {
+      const part = bytes.slice(k, k + length + (i < small ? 0 : 1));
+      k += part.length;
+      let rest = new Array(check).fill(0);
+      for (const b of part) { const f = b ^ rest[0]; rest = rest.slice(1).concat(0).map((r, j) => r ^ times(divisor[j], f)); }
+      parts.push([part, rest]);
+    }
+    const out = [];
+    for (let i = 0; i <= length; i++) for (const [part] of parts) if (i < part.length) out.push(part[i]);
+    for (let i = 0; i < check; i++) for (const [, rest] of parts) out.push(rest[i]);
+    return out;
+  }
+
+  const MASKS = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x) => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2, (x, y) => (x * y) % 2 + (x * y) % 3, (x, y) => ((x * y) % 2 + (x * y) % 3) % 2, (x, y) => ((x + y) % 2 + (x * y) % 3) % 2];
+
+  function penalty(m) {
+    const n = m.length;
+    let out = 0, dark = 0;
+    for (const at of [(i, j) => m[i][j], (i, j) => m[j][i]]) for (let i = 0; i < n; i++) {
+      let line = '';
+      for (let j = 0; j < n; j++) line += at(i, j) ? '1' : '0';
+      for (const run of line.match(/0{5,}|1{5,}/g) || []) out += run.length - 2;
+      for (let j = 0; j + 11 <= n; j++) { const s = line.substr(j, 11); if (s === '10111010000' || s === '00001011101') out += 40; }
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if (m[i][j]) dark++;
+      if (i && j && m[i][j] === m[i - 1][j] && m[i][j] === m[i][j - 1] && m[i][j] === m[i - 1][j - 1]) out += 3;
+    }
+    return out + Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n)) * 10;
+  }
+
+  /// Quadrati neri (`true`) riga per riga, o `null` se [text] non ci sta.
+  function make(text) {
+    const data = new TextEncoder().encode(text);
+    let version = 1;
+    while (version <= 40 && (room(version) - BLOCKS[version - 1] * CHECK[version - 1]) * 8 < 4 + (version < 10 ? 8 : 16) + data.length * 8) version++;
+    if (version > 40) return null;
+    const n = version * 4 + 17, m = [], fixed = [];
+    for (let i = 0; i < n; i++) { m.push(new Array(n).fill(false)); fixed.push(new Array(n).fill(false)); }
+    const set = (x, y, on) => { if (x >= 0 && y >= 0 && x < n && y < n) { m[y][x] = !!on; fixed[y][x] = true; } };
+    for (let i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const d = Math.max(Math.abs(x), Math.abs(y)); set(cx + x, cy + y, d !== 2 && d !== 4); }
+    const c = corners(version), last = c.length - 1;
+    c.forEach((x, i) => c.forEach((y, j) => {
+      if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) return;
+      for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) set(x + a, y + b, Math.max(Math.abs(a), Math.abs(b)) !== 1);
+    }));
+    const format = (mask) => {
+      const value = 8 | mask;   // 01 = correzione L
+      let rest = value;
+      for (let i = 0; i < 10; i++) rest = (rest << 1) ^ ((rest >> 9) * 0x537);
+      const bits = ((value << 10) | rest) ^ 0x5412, bit = (i) => (bits >> i) & 1;
+      for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+      set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+      for (let i = 0; i < 8; i++) set(n - 1 - i, 8, bit(i));
+      for (let i = 8; i < 15; i++) set(8, n - 15 + i, bit(i));
+      set(8, n - 8, true);
+    };
+    format(0);
+    if (version >= 7) {
+      let rest = version;
+      for (let i = 0; i < 12; i++) rest = (rest << 1) ^ ((rest >> 11) * 0x1f25);
+      const bits = (version << 12) | rest;
+      for (let i = 0; i < 18; i++) { const a = n - 11 + i % 3, b = Math.floor(i / 3); set(a, b, (bits >> i) & 1); set(b, a, (bits >> i) & 1); }
+    }
+    const words = codewords(data, version);
+    let k = 0;
+    for (let right = n - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let v = 0; v < n; v++) for (let j = 0; j < 2; j++) {
+        const x = right - j, y = (right + 1) & 2 ? v : n - 1 - v, up = !((right + 1) & 2);
+        const row = up ? n - 1 - v : y;
+        if (!fixed[row][x] && k < words.length * 8) { m[row][x] = !!((words[k >> 3] >> (7 - (k & 7))) & 1); k++; }
+      }
+    }
+    const flip = (mask) => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!fixed[y][x] && MASKS[mask](x, y) === 0) m[y][x] = !m[y][x]; };
+    let best = 0, least = Infinity;
+    for (let i = 0; i < 8; i++) { flip(i); format(i); const p = penalty(m); if (p < least) { least = p; best = i; } flip(i); }
+    flip(best);
+    format(best);
+    return m;
+  }
+
+  /// Disegna [text] in [canvas]; falso se non ci sta.
+  function draw(canvas, text) {
+    const m = make(text);
+    if (!m) return false;
+    const n = m.length + 8, scale = Math.max(2, Math.floor(480 / n)), g = canvas.getContext('2d');
+    canvas.width = canvas.height = n * scale;
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = '#000';
+    m.forEach((row, y) => row.forEach((on, x) => { if (on) g.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale); }));
+    return true;
+  }
+
+  return { make, draw };
+})();
+if (typeof module !== 'undefined') module.exports = qr;
 ''';
 
 const tvInfoJs = r'''

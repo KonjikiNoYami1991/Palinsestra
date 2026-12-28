@@ -45,11 +45,15 @@ const gb = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' GB' : M
 
 // Una domanda con poche risposte, sopra a tutto (anche al video).
 let choice = null;
-function choose(title, text, options, selected) {
+/// [link]: il testo è un indirizzo, scritto intero; [code]: da mostrare anche
+/// come codice QR.
+function choose(title, text, options, selected, { link = false, code = '' } = {}) {
   choice = { options, selected: selected || 0 };
   $('ask-title').textContent = title;
   $('ask-text').textContent = text || '';
   $('ask-text').hidden = !text;
+  $('ask').classList.toggle('link', link);
+  $('ask-code').hidden = !code || !qr.draw($('ask-code'), code);
   $('ask').hidden = false;
   drawChoice();
 }
@@ -289,6 +293,41 @@ function chooseVpn(c, done, of) {
   });
 }
 
+/// Link di un canale, anche senza avviarlo: si parte dalla versione che si
+/// guarda. Password e token restano coperti finché non si chiede; il codice QR
+/// contiene il link intero, quindi compare solo allora.
+function showLink(c, done) {
+  attempted(async () => {
+    const { versions, provider } = await read('tv/link?channel=' + encodeURIComponent(c.id));
+    let i = Math.max(0, versions.findIndex((v) => c.variants && v.id === c.variants[versionOf(c)].id)), all = false;
+    const draw = (selected) => {
+      const v = versions[i], secret = [[v.url, v.hidden], [v.final, v.finalHidden]].some(([a, b]) => a && b && a !== b), open = all || !secret;
+      const text = (versions.length > 1 ? 'Versione ' + (i + 1) + ' di ' + versions.length + ': ' + v.name + '\n\n' : '')
+        + (open ? v.url : v.hidden)
+        + (v.final ? '\n\nPorta a:\n' + (open ? v.final : v.finalHidden || v.final) : '')
+        + (provider ? '' : '\n\nÈ il link del server: quello del fornitore lo vede chi lo amministra.')
+        + (open ? secret ? '\n\nContiene la password o il token: non mostrarlo a chi non conosci.' : '' : '\n\nUtente, password e token sono coperti.');
+      const options = [];
+      if (secret) options.push([all ? 'Copri di nuovo' : 'Mostra tutto, con il codice QR', () => { all = !all; draw(); }]);
+      if (versions.length > 1) options.push(['Versione dopo', () => { i = (i + 1) % versions.length; draw(secret ? 1 : 0); }]);
+      // Sulla TV non c'è dove incollare.
+      if (!host && navigator.clipboard) options.push(['Copia il link intero', () => attempted(async () => { await navigator.clipboard.writeText(v.url); say('Link copiato.', true); })]);
+      options.push(['Chiudi', done]);
+      choose('Link di ' + c.name, text, options, Math.min(selected || 0, options.length - 1), { link: true, code: open ? v.url : '' });
+    };
+    draw();
+  });
+}
+
+/// Ciò che si può fare con un canale dell'elenco quando non c'è un server.
+function channelMenu(c) {
+  choose(c.name, c.groupName, [
+    ['▦ Guida TV', () => guide.open()],
+    ...(extra.vpn ? [['⇄ Passa da…', () => chooseVpn(c)]] : []),
+    ['∞ Mostra link', () => showLink(c)],
+  ]);
+}
+
 // ----------------------------------------------- guida di un canale, replay
 
 const canReplay = (c, p) => c.replayDays && Date.parse(p.start) < Date.now() && Date.parse(p.start) > Date.now() - c.replayDays * 86400000;
@@ -302,7 +341,7 @@ const recordingOf = (c, p) => recordings.find((r) => r.channelId === c.id && (r.
 
 function openGuide(c) {
   let list = [];
-  const top = features.vpn ? 3 : 2;
+  const top = features.vpn ? 4 : 3;
   const p = {
     title: c.name,
     note: c.groupName,
@@ -311,6 +350,7 @@ function openGuide(c) {
     row(i) {
       if (i === 0) return { key: 'preferito', name: isFavorite(c) ? '★ Togli dai preferiti' : '☆ Aggiungi ai preferiti' };
       if (i === 1) return { key: 'registra', name: '● Registra adesso…' };
+      if (i === 2) return { key: 'link', name: '∞ Mostra link' };
       if (i < top) return { key: 'vpn', name: '⇄ Passa da…', right: 'VPN' };
       const x = list[i - top];
       const right = recordingOf(c, x) ? '● Si registra' : shared.state.reminders[reminderKey(c, x)] ? 'Promemoria' : isLive(x) ? 'In onda' : canReplay(c, x) ? 'Da rivedere' : '';
@@ -323,6 +363,7 @@ function openGuide(c) {
     open(i) {
       if (i === 0) toggleFavorite(c).then(() => redraw(p));
       else if (i === 1) recordNow(c, () => redraw(p));
+      else if (i === 2) showLink(c);
       else if (i < top) chooseVpn(c, () => redraw(p));
       else openProgramme(c, list[i - top], () => redraw(p));
     },
@@ -640,6 +681,8 @@ function openSearch() {
 
 // ---------------------------------------------------------------- agganci
 
+const link = (c) => ['∞ Link', () => showLink(c, showBar)];
+
 extra = {
   /// Voci in cima ai gruppi.
   groups(all) {
@@ -660,7 +703,7 @@ extra = {
   active: () => !!features,
   /// Nell'app che fa da sé, di tutto questo c'è solo la scelta della VPN.
   vpn: false,
-  channel: openGuide,
+  channel: (c) => (features ? openGuide(c) : channelMenu(c)),
   key(name) {
     const c = view === 'watch' ? playing : view === 'browse' ? shown[selected] : view === 'guide' ? guide.channel() : null;
     if (!features) {
@@ -674,11 +717,12 @@ extra = {
     return true;
   },
   /// Pulsanti e etichette per la barra sul video.
-  actions: (c) => (!features ? extra.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : [] : [
+  actions: (c) => (!features ? extra.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)], link(c)] : [link(c)] : [
     ...(features.recordings ? [['● Registra', () => recordNow(c)]] : []),
     [isFavorite(c) ? '★ Preferito' : '☆ Preferito', () => toggleFavorite(c).then(showBar)],
     ['Programmi', () => openGuide(c)],
     ...(features.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : []),
+    link(c),
   ]),
   tags: (c) => [
     ...(recordings.some((r) => r.channelId === c.id && r.state === 'recording') ? [['● REC', 'live']] : []),

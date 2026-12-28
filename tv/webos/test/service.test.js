@@ -584,6 +584,26 @@ test('info tecniche: codec, HDR, audio e bitrate letti dal flusso', () => {
   assert.deepStrictEqual([uhd.video, uhd.profile, uhd.width, uhd.height, uhd.fps, uhd.hdr, uhd.audio, uhd.channels], ['HEVC', 'Main 10, livello 5.1', 3840, 2160, 50, 'HLG', 'Dolby Digital', 6]);
 });
 
+test('link da mostrare: utente, password e token coperti', () => {
+  const { coverLink } = require('../service/server');
+  for (const [url, shown] of [
+    ['http://h.it/rai1.m3u8', 'http://h.it/rai1.m3u8'],
+    ['http://h.it:8080/live/ugo/segreto/12.ts', 'http://h.it:8080/live/•••/•••/12.ts'],
+    ['http://h.it/ugo/segreto/12', 'http://h.it/•••/•••/12'],
+    ['https://ugo:segreto@h.it/a?Token=abc&q=1', 'https://•••@h.it/a?Token=•••&q=1'],
+  ]) assert.strictEqual(coverLink(url), shown);
+});
+
+test('codice QR: struttura e capienza', () => {
+  const { make } = require('../../ui/qr');
+  // Provato con un lettore indipendente (zxing-cpp) dalla versione 1 alla 40.
+  const m = make('http://h.it/rai1.m3u8');
+  assert.strictEqual(m.length, 25);
+  assert.strictEqual(m.slice(0, 7).map((r) => r.slice(0, 7).map(Number).join('')).join(), '1111111,1000001,1011101,1011101,1011101,1000001,1111111');
+  assert.strictEqual(make('x'.repeat(2953)).length, 177);
+  assert.strictEqual(make('x'.repeat(2954)), null);
+});
+
 (async () => {
   for (const [name, body] of tests) {
     try { await body(); } catch (e) { console.log('✗ ' + name + '\n' + e.stack); process.exit(1); }

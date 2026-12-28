@@ -441,6 +441,7 @@ $b/page
       '/tv/extra.js',
       '/tv/guide.js',
       '/tv/probe.js',
+      '/tv/qr.js',
       '/tv/info.js',
       '/lists/remote.js',
     ]) {
