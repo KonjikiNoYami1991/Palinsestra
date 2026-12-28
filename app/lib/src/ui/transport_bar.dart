@@ -23,6 +23,7 @@ class TransportBar extends StatefulWidget {
     super.key,
     required this.playback,
     required this.visible,
+    this.leading = const [],
     this.trailing = const [],
   });
 
@@ -30,6 +31,9 @@ class TransportBar extends StatefulWidget {
 
   /// Barra nascosta: non si chiede la posizione al motore.
   final bool visible;
+
+  /// Pulsanti in più, all'inizio.
+  final List<Widget> leading;
 
   /// Pulsanti in più, in fondo.
   final List<Widget> trailing;
@@ -162,7 +166,7 @@ class _TransportBarState extends State<TransportBar> {
     ];
     final controls = Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
-      children: [...buttons, ...end],
+      children: [...widget.leading, ...buttons, ...end],
     );
     if (!canSeek) return controls;
     final min = t.start.inMilliseconds / 1000;
