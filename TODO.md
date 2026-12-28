@@ -214,6 +214,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       mai nei messaggi d'errore. Valgono anche per le guide EPG
       Fatti link Drive/Dropbox/OneDrive/Nextcloud, WebDAV (`webdav://`, `webdavs://` = http/https), FTP e FTPS
       (`storage_core/ftp.dart`), anche per le guide; SMB/NFS come cartella montata. Manca SFTP
+- [x] **Liste JSON e XML** (richiesta utente, 28/12): XSPF, JSPF, W3U, `streams.json` di iptv-org, JSON di Palinsestra ed elenchi
+      generici diventano M3U al caricamento (`library_core/foreign_list.dart`, sulla TV LG `service/foreign.js`, stessi casi in
+      `library_core/test/foreign_lists.json`). Le liste collegate di W3U non si seguono. Provato dal vero solo con `streams.json`; mai con XSPF o W3U veri
 - [x] **Tipo di lista scelto all'aggiunta** (richiesta utente): link M3U, Xtream Codes, file, FTP/WebDAV, server Palinsestra,
       ognuno con i suoi campi; link `get.php` riconosciuto e proposto come Xtream Codes
 - [x] **Xtream Codes** (`library_core/xtream.dart`): salvato come link a `player_api.php` con i segnaposto; il caricatore

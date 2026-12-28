@@ -179,6 +179,20 @@ void main() {
       },
     );
 
+    test('una lista JSON diventa M3U, anche dalla copia', () async {
+      body = '[{"name":"Uno","url":"http://x/1"}]';
+      var l = await loader.load(urlSource());
+      expect(titles(l), ['Uno']);
+      l = await loader.load(urlSource()); // 304: si legge la copia
+      expect(l.origin, LoadOrigin.notModified);
+      expect(titles(l), ['Uno']);
+      body = '{"error":"scaduto"}';
+      l = await loader.load(urlSource(), force: true);
+      expect(l.origin, LoadOrigin.cache);
+      expect(l.error, contains('JSON'));
+      expect(titles(l), ['Uno']);
+    });
+
     test('senza cache l\'errore arriva al chiamante', () async {
       status = 404;
       await expectLater(

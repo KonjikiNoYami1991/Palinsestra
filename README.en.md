@@ -130,7 +130,7 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
   it only shows near the edges of the video and closes when you want
 
 ### 🗂️ Channels and playlists
-- **Playlists from files and links**, **Xtream Codes** logins (live channels, guide, catch-up, movies and series), including FTP, WebDAV and Google Drive, Dropbox, OneDrive and Nextcloud links; credentials in the
+- **Playlists from files and links**, in M3U, JSON (JSPF, W3U) or XML (XSPF), **Xtream Codes** logins (live channels, guide, catch-up, movies and series), including FTP, WebDAV and Google Drive, Dropbox, OneDrive and Nextcloud links; credentials in the
   system keychain and originals **never modified**
 - **Channel tree**: variants of the same channel in a single entry, in playlist order; alphabetical, numeric or custom order
   only if you choose it

@@ -74,7 +74,7 @@ const remoteHtml = r'''
 <form id="edit" novalidate hidden>
   <div id="type-field">
     <label for="type">Tipo di lista</label>
-    <select id="type"><option value="m3u">Link M3U</option><option value="xtream">Xtream Codes (server, utente, password)</option></select>
+    <select id="type"><option value="m3u">Link (M3U, JSON o XML)</option><option value="xtream">Xtream Codes (server, utente, password)</option></select>
   </div>
   <p id="keep" class="info">Indirizzi e password salvati non si possono rileggere: lascia vuoto ciò che non cambia.</p>
   <div id="m3u">

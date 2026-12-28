@@ -3,7 +3,7 @@
 
 [← Tutte le guide](README.md)
 
-L'app per la TV **funziona da sola** con le tue liste (link M3U o Xtream Codes). Se hai il
+L'app per la TV **funziona da sola** con le tue liste (link M3U, JSON o XML, oppure Xtream Codes). Se hai il
 [server Palinsestra](installare-server.md) può usare quello. Pensata per webOS 22 e successivi.
 
 > [!WARNING]

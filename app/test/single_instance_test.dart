@@ -20,6 +20,11 @@ void main() {
     expect(SingleInstance.playlistIn(['--x', list.path]), list.path);
     expect(SingleInstance.playlistIn(['${list.uri}']), list.path);
     expect(SingleInstance.playlistIn(['/manca.m3u', 'foto.png']), isNull);
+    final xspf = File(
+      '${Directory.systemTemp.createTempSync('xspf').path}/a.XSPF',
+    )..writeAsStringSync('');
+    addTearDown(() => xspf.parent.deleteSync(recursive: true));
+    expect(SingleInstance.playlistIn([xspf.path]), xspf.absolute.path);
 
     final first = (await SingleInstance.claim(dir.path))!;
     final opened = <String?>[];

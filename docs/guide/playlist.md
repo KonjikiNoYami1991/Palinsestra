@@ -44,6 +44,23 @@ scegliere il file dalla condivisione. Utente e password hanno i loro campi e fin
 Puoi anche aprire un file `.m3u` dal gestore dei file scegliendo Palinsestra: se è già aperta, la proposta di aggiungerlo
 compare lì.
 
+### Liste JSON e XML
+
+Si aggiungono come le M3U, da link o da file: Palinsestra riconosce il formato dal contenuto, su ogni dispositivo.
+
+| Formato | Che cos'è |
+|---|---|
+| **XSPF** (`.xspf`) | lo [standard XML di Xiph](https://www.xspf.org/spec). Si leggono anche cartelle e opzioni di VLC |
+| **JSPF** (`.jspf`) | [lo stesso formato in JSON](https://xspf.org/jspf) |
+| **W3U** (`.w3u`) | il JSON di Wiseplay, con i gruppi. Non ha una documentazione ufficiale: è letto come si trova in giro |
+| **iptv-org** | [`streams.json`](https://github.com/iptv-org/api) |
+| **JSON di Palinsestra** | quello che ottieni con [Esporta](#esportare) |
+| altri elenchi | JSON o XML con un nome e un indirizzo per canale, nei campi più comuni. Senza uno standard, qualcuno può non funzionare |
+
+- In una W3U le voci che sono **pagine web** o **link ad altre liste** si saltano: aggiungi le altre liste a parte.
+- Un file XMLTV è una **guida**, non una lista di canali: l'app te lo dice e va aggiunto tra le guide.
+- Sulla TV LG una lista JSON o XML può pesare al massimo 30 MB.
+
 ### Accesso Xtream Codes
 
 Se il fornitore ti ha dato **indirizzo del server, nome utente e password**, premi **+** e scegli **Xtream Codes**. Se ti ha
@@ -54,7 +71,7 @@ dato un link lungo con `get.php`, incollalo nel campo del server: gli altri due 
 - Arrivano i **canali in diretta** con i loro gruppi, la **guida TV** e il **replay** dove il server lo offre. I
   **film** e le **serie** del server non finiscono tra i canali: hanno la loro pagina,
   [Film e serie](usare-app.md#-film-e-serie) (tasto **N**).
-- Per film e serie serve il tipo **Xtream Codes**: con lo stesso link aggiunto come **Link M3U** la pagina resta vuota.
+- Per film e serie serve il tipo **Xtream Codes**: con lo stesso link aggiunto come **Link** la pagina resta vuota.
 - La password sta nel portachiavi, ma con Xtream Codes fa parte dell'indirizzo di ogni canale: compare quindi anche nella
   copia della lista che l'app tiene sul disco. Quando [esporti](#esportare) viene tolta.
 - Se il server comincia con `http://`, utente e password viaggiano in chiaro. Se il fornitore ha un indirizzo `https://`,

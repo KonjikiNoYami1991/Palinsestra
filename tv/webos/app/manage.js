@@ -275,7 +275,7 @@
     page({
       title: 'Aggiungi una playlist',
       rows: () => [
-        { name: 'Link M3U', text: 'Un indirizzo solo', open: () => addForm(home, 'm3u') },
+        { name: 'Link', text: 'Un indirizzo solo: M3U, JSON (W3U, JSPF) o XML (XSPF)', open: () => addForm(home, 'm3u') },
         { name: 'Xtream Codes', text: 'Server, utente e password', open: () => addForm(home, 'xtream') },
         { name: 'Dal telefono o dal computer', text: 'Per incollare un indirizzo lungo invece di scriverlo', open: pair },
       ],
@@ -302,7 +302,7 @@
       { key: 'guide', name: 'Guida TV', about: 'Facoltativo: di solito la dice la lista' },
     ];
     const p = form({
-      title: xtream ? 'Aggiungi Xtream Codes' : 'Aggiungi un link M3U', note: 'Ciò che scrivi resta, se esci', label: 'Aggiungi', kind, send,
+      title: xtream ? 'Aggiungi Xtream Codes' : 'Aggiungi un link', note: 'Ciò che scrivi resta, se esci', label: 'Aggiungi', kind, send,
       fields: (xtream
         ? [{ key: 'server', name: 'Server', needed: true, help: 'Per esempio tv.esempio.it:8080' }, { key: 'username', name: 'Utente', needed: true }, { key: 'password', name: 'Password', needed: true, secret: true }]
         : [{

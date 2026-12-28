@@ -7,7 +7,7 @@
 const crypto = require('crypto');
 const http = require('http');
 const { open, read, readAll, has, UserError } = require('./http');
-const { M3uReader } = require('./m3u');
+const { ListReader } = require('./foreign');
 const xtream = require('./xtream');
 const { GuideReader, between, nowNext } = require('./guide');
 const { Logos } = require('./logos');
@@ -30,10 +30,10 @@ const SAVE_TIMEOUT = 8000, POLL = 25000, PAGE = 200;
 const AGAIN = 600000, MOST = 3;
 
 async function loadLink(url, way) {
-  const reader = new M3uReader();
+  const reader = new ListReader(url);
   await read(url, way, (c) => reader.write(c));
   const list = reader.end();
-  if (!list.valid) throw new UserError('Questo link non è una playlist M3U');
+  if (!list.valid) throw new UserError('Questo link non è una lista di canali');
   return list;
 }
 

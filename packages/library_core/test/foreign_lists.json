@@ -1,0 +1,53 @@
+[
+  {
+    "name": "JSPF, con indirizzo relativo e millisecondi",
+    "base": "http://x.it/liste/tv.jspf",
+    "text": "{\"playlist\":{\"title\":\"Prova\",\"track\":[{\"location\":[\"http://x.it/1.m3u8\",\"http://x.it/2.m3u8\"],\"title\":\"Uno\",\"album\":\"Notizie\",\"image\":\"http://x.it/1.png\"},{\"location\":[\"film/due.mp4\"],\"title\":\"Due\",\"duration\":61500}]}}",
+    "m3u": "#EXTM3U\n#EXTINF:-1 tvg-logo=\"http://x.it/1.png\" group-title=\"Notizie\",Uno\nhttp://x.it/1.m3u8\n#EXTINF:61,Due\nhttp://x.it/liste/film/due.mp4\n"
+  },
+  {
+    "name": "W3U: gruppi annidati, intestazioni, pagine web e liste collegate saltate, virgole di troppo",
+    "text": "{\"name\":\"Lista\",\"author\":\"Io\",\"url\":\"http://x.it/lista\",\"groups\":[{\"name\":\"Italia\",\"image\":\"http://x.it/i.png\",\"stations\":[{\"name\":\"Uno, davvero\",\"image\":\"http://x.it/1.png\",\"url\":\"http://x.it/1.m3u8\",\"userAgent\":\"Prova/1.0\",\"referer\":\"http://x.it/\",},{\"name\":\"Pagina\",\"url\":\"http://x.it/p\",\"embed\":\"true\"},{\"name\":\"Ospite\",\"url\":\"http://x.it/o\",\"isHost\":true}],\"groups\":[{\"name\":\"Regioni\",\"stations\":[{\"name\":\"Due\",\"url\":\"http://x.it/2.ts\"}]}]},{\"name\":\"Altra lista\",\"url\":\"http://y.it/altra.w3u\"},]}",
+    "m3u": "#EXTM3U\n#EXTINF:-1 tvg-logo=\"http://x.it/1.png\" group-title=\"Italia\",Uno, davvero\n#EXTVLCOPT:http-user-agent=Prova/1.0\n#EXTVLCOPT:http-referrer=http://x.it/\nhttp://x.it/1.m3u8\n#EXTINF:-1 group-title=\"Italia › Regioni\",Due\nhttp://x.it/2.ts\n"
+  },
+  {
+    "name": "iptv-org, streams.json",
+    "text": "[{\"channel\":\"Uno.it\",\"feed\":\"HD\",\"title\":\"Uno\",\"url\":\"http://x.it/1.m3u8\",\"referrer\":null,\"user_agent\":\"Prova/1.0\",\"quality\":\"720p\",\"labels\":[\"Geo-blocked\"]},{\"channel\":null,\"feed\":null,\"title\":\"Due\",\"url\":\"http://x.it/2.m3u8\",\"quality\":null,\"labels\":[]}]",
+    "m3u": "#EXTM3U\n#EXTINF:-1 tvg-id=\"Uno.it@HD\",Uno (720p) [Geo-blocked]\n#EXTVLCOPT:http-user-agent=Prova/1.0\nhttp://x.it/1.m3u8\n#EXTINF:-1,Due\nhttp://x.it/2.m3u8\n"
+  },
+  {
+    "name": "Esportazione di Palinsestra",
+    "text": "{\"format\":\"palinsestra-playlist\",\"version\":1,\"header\":{\"url-tvg\":\"http://x.it/g.xml\"},\"channels\":[{\"name\":\"Uno\",\"group\":\"Italia\",\"url\":\"http://x.it/1.mpd\",\"duration\":\"-1\",\"attributes\":{\"tvg-id\":\"uno.it\",\"catchup\":\"shift\",\"group-title\":\"Italia\"},\"headers\":{\"User-Agent\":\"P\",\"X-Prova\":\"a b\"},\"kodiProps\":{\"inputstream.adaptive.license_type\":\"clearkey\"},\"vlcOptions\":{\"http-user-agent\":\"P\"}}]}",
+    "m3u": "#EXTM3U url-tvg=\"http://x.it/g.xml\"\n#EXTINF:-1 group-title=\"Italia\" tvg-id=\"uno.it\" catchup=\"shift\",Uno\n#KODIPROP:inputstream.adaptive.license_type=clearkey\n#EXTVLCOPT:http-user-agent=P\nhttp://x.it/1.mpd|X-Prova=a%20b\n"
+  },
+  {
+    "name": "Un valore non può aggiungere righe",
+    "text": "[{\"name\":\"Uno\\n#EXTINF:-1,Finto\\nhttp://y.it/\",\"url\":\"http://x.it/1\\n#KODIPROP:a=b\",\"logo\":\"a\\\" tvg-id=\\\"b\",\"number\":7},{\"name\":\"Senza indirizzo\",\"url\":\"N/A\"}]",
+    "m3u": "#EXTM3U\n#EXTINF:-1 tvg-chno=\"7\" tvg-logo=\"a' tvg-id='b\",Uno #EXTINF:-1,Finto http://y.it/\nhttp://x.it/1%20#KODIPROP:a=b\n"
+  },
+  {
+    "name": "XSPF con cartelle e opzioni di VLC",
+    "base": "http://x.it/liste/tv.xspf",
+    "text": "\ufeff<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- prova --><playlist xmlns=\"http://xspf.org/ns/0/\" xmlns:vlc=\"http://www.videolan.org/vlc/playlist/ns/0/\" version=\"1\"><title>Lista</title><trackList><track><location>http://x.it/1.m3u8?a=1&amp;b=2</location><title><![CDATA[Uno & mezzo]]></title><image>http://x.it/1.png</image><extension application=\"http://www.videolan.org/vlc/playlist/0\"><vlc:id>0</vlc:id><vlc:option>http-user-agent=Prova/1.0</vlc:option></extension></track><track><location>due.ts</location><title>Citt&#xE0;</title><album>Regioni</album></track><track><title>Senza indirizzo</title></track></trackList><extension application=\"http://www.videolan.org/vlc/playlist/0\"><vlc:node title=\"Italia\"><vlc:item tid=\"0\"/></vlc:node></extension></playlist>",
+    "m3u": "#EXTM3U\n#EXTINF:-1 tvg-logo=\"http://x.it/1.png\" group-title=\"Italia\",Uno & mezzo\n#EXTVLCOPT:http-user-agent=Prova/1.0\nhttp://x.it/1.m3u8?a=1&b=2\n#EXTINF:-1 group-title=\"Regioni\",Città\nhttp://x.it/liste/due.ts\n"
+  },
+  {
+    "name": "XML con elenco di canali e categorie",
+    "text": "<items><playlist_name>Lista</playlist_name><category><category_id>1</category_id><category_title>Notizie</category_title></category><channel><title>Uno</title><logo_30x30><![CDATA[http://x.it/1.png]]></logo_30x30><stream_url><![CDATA[http://x.it/1.ts]]></stream_url><category_id>1</category_id></channel><group name=\"Sport\"><channel name=\"Due\" url=\"http://x.it/2.ts\" number=\"5\"/></group></items>",
+    "m3u": "#EXTM3U\n#EXTINF:-1 tvg-logo=\"http://x.it/1.png\" group-title=\"Notizie\",Uno\nhttp://x.it/1.ts\n#EXTINF:-1 tvg-chno=\"5\" group-title=\"Sport\",Due\nhttp://x.it/2.ts\n"
+  },
+  {
+    "name": "Entità esterne ignorate",
+    "text": "<?xml version=\"1.0\"?><!DOCTYPE playlist [<!ENTITY e SYSTEM \"file:///etc/passwd\"><!ENTITY f \"gonfio\">]><playlist><trackList><track><location>http://x.it/1</location><title>Uno &e;&f;</title></track></trackList></playlist>",
+    "m3u": "#EXTM3U\n#EXTINF:-1,Uno &e;&f;\nhttp://x.it/1\n"
+  },
+  { "name": "Una playlist M3U resta com'è", "text": "#EXTM3U\n#EXTINF:-1,Uno\nhttp://x.it/1\n", "m3u": null },
+  { "name": "JSON troncato", "text": "{\"channels\":[{\"name\":\"Uno\",\"url\":\"http://x.it/1\"}", "error": "il file JSON è rovinato o incompleto" },
+  { "name": "XML troncato", "text": "<playlist><trackList><track><location>http://x.it/1</location></track>", "error": "il file XML è rovinato o incompleto" },
+  { "name": "XML con i tag scambiati", "text": "<a><b></a></b>", "error": "il file XML è rovinato o incompleto" },
+  { "name": "Guida XMLTV", "text": "<?xml version=\"1.0\"?><!DOCTYPE tv SYSTEM \"xmltv.dtd\"><tv><channel id=\"a\"><display-name>A</display-name><url>http://x.it</url></channel></tv>", "error": "è una guida TV (XMLTV), non una lista di canali: aggiungila come guida" },
+  { "name": "Pagina HTML", "text": "<!DOCTYPE html><html><body><p>No</body></html>", "error": "ricevuta una pagina HTML" },
+  { "name": "RSS", "text": "<rss><channel><item><title>A</title><link>http://x.it</link></item></channel></rss>", "error": "è un notiziario (RSS), non una lista di canali" },
+  { "name": "Solo liste collegate", "text": "{\"groups\":[{\"name\":\"A\",\"url\":\"http://y.it/a.w3u\"}]}", "error": "contiene solo pagine web o link ad altre liste" },
+  { "name": "JSON di un errore", "text": "{\"error\":\"token scaduto\"}", "error": "nessun canale riconosciuto nel file JSON" }
+]

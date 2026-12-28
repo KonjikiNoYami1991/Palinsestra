@@ -155,8 +155,8 @@ class _AddServerDialogState extends State<_AddServerDialog> {
 enum _SourceType {
   link(
     Icons.link,
-    'Link M3U',
-    'Un indirizzo web, anche condiviso da Google Drive, Dropbox, OneDrive o '
+    'Link',
+    'Una lista M3U, JSON (W3U, JSPF) o XML (XSPF): il formato si riconosce da solo. Un indirizzo web, anche condiviso da Google Drive, Dropbox, OneDrive o '
         'Nextcloud. Vale anche per le liste WorldLiveTV',
   ),
   xtream(
@@ -167,7 +167,7 @@ enum _SourceType {
   file(
     Icons.insert_drive_file_outlined,
     'File sul dispositivo',
-    'Un file .m3u o .m3u8',
+    'Una lista M3U, JSON (.w3u, .jspf) o XML (.xspf)',
   ),
   network(
     Icons.folder_shared_outlined,
@@ -459,7 +459,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
                 ? BrowseButton(
                     key: const Key('add-source-browse'),
                     label: 'Playlist',
-                    extensions: const ['m3u', 'm3u8'],
+                    extensions: ForeignList.extensions,
                     onPicked: (path) => _location.text = path,
                   )
                 : null,

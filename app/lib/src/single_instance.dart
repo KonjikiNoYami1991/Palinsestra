@@ -8,6 +8,7 @@ import 'dart:math';
 
 import 'package:backend_core/backend_core.dart' show isRemoteUrl;
 import 'package:flutter/foundation.dart';
+import 'package:library_core/library_core.dart' show ForeignList;
 
 /// Una sola Palinsestra per cartella dei dati: due insieme farebbero due
 /// volte le registrazioni e gli aggiornamenti.
@@ -33,7 +34,7 @@ final class SingleInstance {
   static String? playlistIn(List<String> args) {
     for (final a in args) {
       if (isRemoteUrl(a)) return a;
-      if (RegExp(r'\.m3u8?$', caseSensitive: false).hasMatch(a)) {
+      if (ForeignList.extensions.contains(a.split('.').last.toLowerCase())) {
         final f = a.startsWith('file://')
             ? File.fromUri(Uri.parse(a))
             : File(a);

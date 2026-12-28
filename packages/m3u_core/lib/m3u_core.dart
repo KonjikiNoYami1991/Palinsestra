@@ -4,7 +4,7 @@
 /// Parser e serializer M3U tollerante e senza perdite.
 library;
 
-export 'src/codec.dart' show M3uEncoding;
+export 'src/codec.dart' show DecodedText, M3uEncoding, decodeBytes;
 export 'src/document.dart';
 export 'src/entry.dart';
 export 'src/export.dart';

@@ -132,7 +132,7 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
   solo ai bordi del video e si chiude quando vuoi
 
 ### 🗂️ Canali e playlist
-- **Playlist da file e link**, accessi **Xtream Codes** (canali in diretta, guida, replay, film e serie), anche FTP, WebDAV e link di Google Drive, Dropbox, OneDrive e Nextcloud; credenziali nel portachiavi e
+- **Playlist da file e link**, in M3U, JSON (JSPF, W3U) o XML (XSPF), accessi **Xtream Codes** (canali in diretta, guida, replay, film e serie), anche FTP, WebDAV e link di Google Drive, Dropbox, OneDrive e Nextcloud; credenziali nel portachiavi e
   originali **mai modificati**
 - **Albero dei canali**: le varianti dello stesso canale in una voce sola, nell'ordine della playlist; ordine alfabetico, per
   numero o personalizzato solo se lo scegli tu

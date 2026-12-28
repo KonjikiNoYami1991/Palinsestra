@@ -11,6 +11,7 @@ import 'package:storage_core/storage_core.dart';
 
 import 'adaptive.dart';
 import 'credentials.dart';
+import 'foreign_list.dart';
 import 'model.dart';
 import 'redact.dart';
 import 'source.dart';
@@ -341,8 +342,7 @@ final class PlaylistLoader {
       throw PlaylistHttpException(status, safe);
     }
 
-    final data = await _read(body);
-    final doc = _validate(data);
+    final (:doc, :data) = _validate(await _read(body), url);
     // Stessi byte di prima (server senza ETag/Last-Modified, o "Aggiorna
     // ora"): non è un cambiamento, né per la data né per l'adattivo.
     final same =
@@ -485,8 +485,10 @@ final class PlaylistLoader {
     if (stat.size > maxBytes) {
       throw InvalidPlaylistException('più grande di $maxBytes byte');
     }
-    final data = await file.readAsBytes();
-    final doc = _validate(data);
+    final (:doc, :data) = _validate(
+      await file.readAsBytes(),
+      file.absolute.uri,
+    );
     final prev = store.sourceStatus(source.id);
     final modified = stat.modified.toUtc();
     final changed =
@@ -514,23 +516,24 @@ final class PlaylistLoader {
   // ---------------------------------------------------------------- comuni
 
   /// Una playlist è valida se ha almeno una voce: una risposta vuota o una
-  /// pagina HTML non deve mai prendere il posto della copia buona.
-  M3uDocument _validate(List<int> data) {
+  /// pagina HTML non deve mai prendere il posto della copia buona. Le liste
+  /// JSON e XML diventano M3U ([ForeignList]); [data] sono i byte da tenere.
+  ({M3uDocument doc, List<int> data}) _validate(List<int> data, Uri base) {
     if (data.isEmpty) throw const InvalidPlaylistException('contenuto vuoto');
     // Il parser M3U è tollerante: prenderebbe le righe di una pagina HTML
     // per indirizzi. Una playlist non inizia mai con `<`.
-    final head = latin1
-        .decode(data.take(512).toList(), allowInvalid: true)
-        .replaceFirst('\u00ef\u00bb\u00bf', '') // BOM UTF-8 letto come latin1
-        .trimLeft();
-    if (head.startsWith('<')) {
-      throw const InvalidPlaylistException('ricevuta una pagina HTML');
+    final String? converted;
+    try {
+      converted = ForeignList.toM3u(data, base: base);
+    } on FormatException catch (e) {
+      throw InvalidPlaylistException(e.message);
     }
-    final doc = M3uDocument.parse(data);
+    final bytes = converted == null ? data : utf8.encode(converted);
+    final doc = M3uDocument.parse(bytes);
     if (doc.entries.isEmpty) {
       throw const InvalidPlaylistException('nessun canale');
     }
-    return doc;
+    return (doc: doc, data: bytes);
   }
 
   SourceLoad _fallback(

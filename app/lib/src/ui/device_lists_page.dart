@@ -1277,7 +1277,7 @@ class _ListDialogState extends State<_ListDialog> {
           if (_new)
             SegmentedButton<String>(
               segments: const [
-                ButtonSegment(value: 'm3u', label: Text('Link M3U')),
+                ButtonSegment(value: 'm3u', label: Text('Link')),
                 ButtonSegment(value: 'xtream', label: Text('Xtream Codes')),
               ],
               selected: {_type},

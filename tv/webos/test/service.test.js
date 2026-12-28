@@ -8,6 +8,7 @@ const http = require('http');
 const path = require('path');
 const zlib = require('zlib');
 const { M3uReader } = require('../service/m3u');
+const { ListReader, toM3u } = require('../service/foreign');
 const { GuideReader, nowNext, time } = require('../service/guide');
 const xtream = require('../service/xtream');
 const { LocalServer, bestGuides, cleanList } = require('../service/server');
@@ -209,6 +210,25 @@ test('nomi uguali e diversi: gli stessi casi di library_core', () => {
     assert.strictEqual(nameKey(a) === nameKey(b), kind === 'same', a + ' / ' + b);
     assert.strictEqual(identityKey(a) === identityKey(b), kind !== 'different', a + ' / ' + b);
   }
+});
+
+test('liste JSON e XML: gli stessi casi di library_core', () => {
+  const cases = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../packages/library_core/test/foreign_lists.json'), 'utf8'));
+  for (const c of cases) {
+    const read = () => toM3u(c.text, c.base || 'http://x.it/');
+    if (c.error) assert.throws(read, (e) => e.message === c.error, c.name);
+    else assert.strictEqual(read(), c.m3u, c.name);
+  }
+  const deep = (a, b) => () => toM3u(a.repeat(5000) + b.repeat(5000));
+  assert.throws(deep('[', ']'), /livelli/);
+  assert.throws(deep('<a>', '</a>'), /livelli/);
+  // A pezzi, anche con l'inizio diviso.
+  const reader = new ListReader('http://x.it/');
+  for (const b of Buffer.from('\ufeff\n[{"name":"Città","url":"http://x.it/1.m3u8"}]')) reader.write(Buffer.from([b]));
+  assert.deepStrictEqual(reader.end().entries.map((e) => [e.name, e.url, e.kind]), [['Città', 'http://x.it/1.m3u8', 'hls']]);
+  const plain = new ListReader();
+  plain.write(Buffer.from('#EXTM3U\n#EXTINF:-1,Uno\nhttp://x.it/1\n'));
+  assert.strictEqual(plain.end().entries.length, 1);
 });
 
 test('canali doppi: una volta sola, con le varianti', () => {

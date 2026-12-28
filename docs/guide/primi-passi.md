@@ -16,9 +16,9 @@ Scegli il tipo di lista e l'app ti chiede solo quello che serve:
 
 | Hai… | Scegli | Che cosa scrivere |
 |---|---|---|
-| un indirizzo web, anche condiviso da Google Drive, Dropbox, OneDrive o Nextcloud | **Link M3U** | il link così com'è |
+| un indirizzo web, anche condiviso da Google Drive, Dropbox, OneDrive o Nextcloud | **Link** | il link così com'è. Va bene una lista M3U, JSON o XML ([quali](playlist.md#liste-json-e-xml)) |
 | server, nome utente e password | **Xtream Codes** | i tre dati, nei loro campi ([dettagli](playlist.md#accesso-xtream-codes)) |
-| un file `.m3u` o `.m3u8` | **File sul dispositivo** | premi l'icona della cartella e sceglilo |
+| un file `.m3u`, `.m3u8`, `.w3u`, `.jspf`, `.json`, `.xspf` o `.xml` | **File sul dispositivo** | premi l'icona della cartella e sceglilo |
 | un file su un NAS o un server | **FTP o WebDAV** | indirizzo del file, più utente e password se servono |
 | un [server Palinsestra](usare-server.md#️-collegare-lapp) | **Server Palinsestra** | indirizzo e token |
 
