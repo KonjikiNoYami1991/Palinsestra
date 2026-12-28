@@ -608,9 +608,9 @@
       const { urls, code } = await host.pair();
       say('');
       pairing = host.devices().length;
-      choose('Codice: ' + code.slice(0, 3) + ' ' + code.slice(3), 'Collega l\'altro dispositivo alla stessa rete della TV, apri nel browser\n' + urls.join('  o  ') + '\ne scrivi il codice. Serve solo la prima volta.\nDall\'app Palinsestra: «TV e altri dispositivi».', [['Chiudi', null]], 0, () => {
-        pairing = null;
-        host.stopPairing().catch(() => {});
+      choose('Codice: ' + code.slice(0, 3) + ' ' + code.slice(3), 'Collega l\'altro dispositivo alla stessa rete della TV, inquadra il codice QR o apri nel browser\n' + urls.join('  o  ') + '\ne scrivi il codice. Serve solo la prima volta.\nDall\'app Palinsestra: «TV e altri dispositivi».', [['Chiudi', null]], 0, {
+        code: urls[0],
+        closed: () => { pairing = null; host.stopPairing().catch(() => {}); },
       });
     } catch (e) { say(reason(e), true); }
   }

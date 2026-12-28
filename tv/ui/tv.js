@@ -49,6 +49,7 @@ const ICONS = {
   '●': ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', true],
   '▶': ['M6 4l14 8-14 8z', true],
   'ⓘ': ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v6M12 7v.5'],
+  '∞': ['M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5'],
   '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
   '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
   '⚙': ['M3 7h9M20 7h1M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM3 17h1M12 17h9M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6z'],
@@ -300,7 +301,7 @@ function render() {
   });
   write($('hints'), column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce'));
+    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti, link · verde guida TV' : 'guida TV, link') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce'));
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -669,7 +670,7 @@ function drawBar() {
     if (p.now) left = 'ancora ' + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + ' min';
     next = p.next ? 'Dopo, alle ' + hour(p.next.start) + ': ' + p.next.title : '';
     done = p.now ? percent(p.now) : null;
-    hints = action < 0 ? '→ guida e comandi · ↑ ↓ canale · OK elenco' : 'OK conferma';
+    hints = action < 0 ? '→ guida e comandi · ↑ ↓ canale · OK elenco' : actions().length > 8 ? '' : 'OK conferma';
   }
   $('bar-number').textContent = c.item ? '' : numberOf(c);
   $('bar-name').textContent = c.name;
@@ -774,8 +775,7 @@ function browseKey(key) {
     case 'left': column = 'groups'; render(); break;
     case 'right':
       if (groups[group].open) groups[group].open();
-      else if (column === 'channels' && extra && extra.active() && shown[selected]) extra.channel(shown[selected]);
-      else if (column === 'channels' && shown[selected]) guide.open();
+      else if (column === 'channels' && shown[selected]) extra.channel(shown[selected]);
       else { column = 'channels'; render(); }
       break;
     case 'green': case 'guide': guide.open(); break;
