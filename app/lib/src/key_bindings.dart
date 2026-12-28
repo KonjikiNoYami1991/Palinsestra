@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:io' show Platform;
+
 import 'package:flutter/services.dart';
 
 /// Azioni della schermata principale con tasti personalizzabili (tastiera,
@@ -37,6 +39,7 @@ enum AppAction {
   detach('Apri il canale in una finestra a parte (e ritorno)'),
   groupsColumn('Mostra o nascondi la colonna dei gruppi'),
   channelsColumn('Mostra o nascondi la colonna dei canali'),
+  quickMenu('Menù rapido'),
   help('Elenco delle scorciatoie');
 
   const AppAction(this.label);
@@ -59,6 +62,7 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
     LogicalKeyboardKey.backspace,
     LogicalKeyboardKey.colorF2Yellow,
     LogicalKeyboardKey.lastNumberRedial,
+    LogicalKeyboardKey.mediaLast,
   ],
   AppAction.playPause: [
     LogicalKeyboardKey.keyK,
@@ -66,14 +70,19 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
     LogicalKeyboardKey.mediaPause,
     LogicalKeyboardKey.mediaPlay,
   ],
-  AppAction.rewind: [LogicalKeyboardKey.keyJ, LogicalKeyboardKey.mediaRewind],
+  AppAction.rewind: [
+    LogicalKeyboardKey.keyJ,
+    LogicalKeyboardKey.mediaRewind,
+    LogicalKeyboardKey.mediaSkipBackward,
+  ],
   AppAction.forward: [
     LogicalKeyboardKey.keyL,
     LogicalKeyboardKey.mediaFastForward,
+    LogicalKeyboardKey.mediaSkipForward,
   ],
   AppAction.live: [LogicalKeyboardKey.keyD],
   AppAction.record: [LogicalKeyboardKey.keyE, LogicalKeyboardKey.mediaRecord],
-  AppAction.recordings: [LogicalKeyboardKey.keyH],
+  AppAction.recordings: [LogicalKeyboardKey.keyH, LogicalKeyboardKey.dvr],
   AppAction.movies: [LogicalKeyboardKey.keyN],
   AppAction.stop: [LogicalKeyboardKey.period, LogicalKeyboardKey.mediaStop],
   AppAction.guide: [
@@ -81,7 +90,10 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
     LogicalKeyboardKey.guide,
     LogicalKeyboardKey.colorF1Green,
   ],
-  AppAction.favorite: [LogicalKeyboardKey.colorF0Red],
+  AppAction.favorite: [
+    LogicalKeyboardKey.colorF0Red,
+    LogicalKeyboardKey.browserFavorites,
+  ],
   AppAction.fullscreen: [
     LogicalKeyboardKey.keyF,
     LogicalKeyboardKey.f11,
@@ -92,19 +104,23 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
     LogicalKeyboardKey.keyT,
     LogicalKeyboardKey.closedCaptionToggle,
     LogicalKeyboardKey.subtitle,
+    LogicalKeyboardKey.mediaAudioTrack,
   ],
   AppAction.aspect: [LogicalKeyboardKey.keyR],
-  AppAction.mute: [LogicalKeyboardKey.keyM, LogicalKeyboardKey.audioVolumeMute],
+  AppAction.mute: [
+    LogicalKeyboardKey.keyM,
+    if (!_systemVolume) LogicalKeyboardKey.audioVolumeMute,
+  ],
   AppAction.volumeUp: [
     LogicalKeyboardKey.equal,
     LogicalKeyboardKey.add,
     LogicalKeyboardKey.numpadAdd,
-    LogicalKeyboardKey.audioVolumeUp,
+    if (!_systemVolume) LogicalKeyboardKey.audioVolumeUp,
   ],
   AppAction.volumeDown: [
     LogicalKeyboardKey.minus,
     LogicalKeyboardKey.numpadSubtract,
-    LogicalKeyboardKey.audioVolumeDown,
+    if (!_systemVolume) LogicalKeyboardKey.audioVolumeDown,
   ],
   AppAction.info: [LogicalKeyboardKey.keyO, LogicalKeyboardKey.info],
   AppAction.screenshot: [LogicalKeyboardKey.keyS],
@@ -116,9 +132,48 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
   AppAction.alwaysOnTop: [LogicalKeyboardKey.keyA],
   AppAction.detach: [LogicalKeyboardKey.keyW],
   AppAction.groupsColumn: [LogicalKeyboardKey.keyB],
-  AppAction.channelsColumn: [LogicalKeyboardKey.keyC],
+  AppAction.channelsColumn: [LogicalKeyboardKey.keyC, LogicalKeyboardKey.tv],
+  AppAction.quickMenu: [
+    LogicalKeyboardKey.contextMenu,
+    LogicalKeyboardKey.mediaTopMenu,
+    LogicalKeyboardKey.gameButtonStart,
+  ],
   AppAction.help: [LogicalKeyboardKey.colorF3Blue],
 };
+
+/// Su Android i tasti del volume restano al sistema: così valgono anche per la
+/// TV, la soundbar e le cuffie, e non solo per l'app.
+final bool _systemVolume = Platform.isAndroid;
+
+/// Tasti che aprono le opzioni della voce evidenziata.
+final Set<LogicalKeyboardKey> optionKeys = {
+  LogicalKeyboardKey.contextMenu,
+  LogicalKeyboardKey.tvContentsMenu,
+};
+
+/// OK del telecomando, Invio, tasto A dei gamepad.
+final Set<LogicalKeyboardKey> okKeys = {
+  LogicalKeyboardKey.select,
+  LogicalKeyboardKey.enter,
+  LogicalKeyboardKey.numpadEnter,
+  LogicalKeyboardKey.gameButtonA,
+};
+
+/// Dove finiscono i tasti che Android non sa chiamare per nome.
+const int _namelessPlane = 0x2F00000000;
+
+/// Il tasto premuto, distinguibile dagli altri anche quando il telecomando
+/// manda solo un codice sconosciuto (`KEYCODE_UNKNOWN`): allora vale il numero
+/// del tasto fisico.
+LogicalKeyboardKey remoteKey(KeyEvent e) => isNamelessKey(e.logicalKey)
+    ? LogicalKeyboardKey(
+        _namelessPlane | (e.physicalKey.usbHidUsage & 0xFFFFFFFF),
+      )
+    : e.logicalKey;
+
+/// Android ha mandato il tasto senza dire quale sia.
+bool isNamelessKey(LogicalKeyboardKey k) =>
+    k.keyId == LogicalKeyboardKey.androidPlane;
 
 /// Tasti che non si possono assegnare: cifre (numero del canale), Invio,
 /// Esc, Tab e frecce (navigazione), tasti modificatori.
@@ -134,6 +189,9 @@ bool isReservedKey(LogicalKeyboardKey key) {
     LogicalKeyboardKey.arrowRight,
     LogicalKeyboardKey.select,
     LogicalKeyboardKey.space,
+    LogicalKeyboardKey.goBack,
+    LogicalKeyboardKey.gameButtonA,
+    LogicalKeyboardKey.gameButtonB,
   };
   if (fixed.contains(key)) return true;
   if (LogicalKeyboardKey.collapseSynonyms({key}).any(
@@ -159,7 +217,11 @@ bool isTypingKey(LogicalKeyboardKey key) =>
 /// Nome del tasto da mostrare (in italiano per quelli dei telecomandi).
 String keyName(LogicalKeyboardKey key) =>
     _names[key] ??
-    (key.keyLabel.isEmpty ? (key.debugName ?? '?') : key.keyLabel);
+    (key.keyId & ~0xFFFFFFFF == _namelessPlane
+        ? 'Tasto ${key.keyId & 0xFFFFFFFF}'
+        : key.keyLabel.isEmpty
+        ? (key.debugName ?? '?')
+        : key.keyLabel);
 
 final _names = {
   LogicalKeyboardKey.pageDown: 'PagGiù',
@@ -182,6 +244,19 @@ final _names = {
   LogicalKeyboardKey.colorF3Blue: 'Blu',
   LogicalKeyboardKey.guide: 'Guida',
   LogicalKeyboardKey.info: 'Info',
+  LogicalKeyboardKey.contextMenu: '☰ Menù',
+  LogicalKeyboardKey.tvContentsMenu: 'Menù dei contenuti',
+  LogicalKeyboardKey.mediaTopMenu: 'Menù principale',
+  LogicalKeyboardKey.gameButtonStart: 'Start',
+  LogicalKeyboardKey.mediaLast: 'Canale di prima',
+  LogicalKeyboardKey.mediaSkipForward: 'Salta avanti',
+  LogicalKeyboardKey.mediaSkipBackward: 'Salta indietro',
+  LogicalKeyboardKey.mediaAudioTrack: 'Audio',
+  LogicalKeyboardKey.browserFavorites: 'Preferiti',
+  LogicalKeyboardKey.dvr: 'Registrazioni',
+  LogicalKeyboardKey.tv: 'TV',
+  LogicalKeyboardKey.goBack: 'Indietro',
+  LogicalKeyboardKey.select: 'OK',
   LogicalKeyboardKey.lastNumberRedial: 'Richiama',
   LogicalKeyboardKey.zoomToggle: 'Zoom',
   LogicalKeyboardKey.closedCaptionToggle: 'Sottotitoli',

@@ -63,6 +63,9 @@ import 'screenshot.dart';
 import 'sources_dialog.dart';
 import 'tracks_dialog.dart';
 import 'update_section.dart';
+import 'tv_browser.dart';
+import 'tv_menu.dart';
+import 'tv_scope.dart';
 import 'user_menu.dart';
 import 'vpn_section.dart';
 
@@ -194,8 +197,20 @@ class _HomePageState extends State<HomePage> {
     if (now != _keySignature && mounted) setState(() => _keySignature = now);
   }
 
-  bool _onAnyKey(KeyEvent _) {
+  bool _onAnyKey(KeyEvent e) {
     player.idleCheck.activity();
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    // Un tasto senza nome, scelto dall'utente per un'azione.
+    if (e is KeyDownEvent && isNamelessKey(e.logicalKey)) {
+      if (widget.settings.actionOf(remoteKey(e)) case final a?) {
+        _handler(a)();
+        return true;
+      }
+    }
+    // Il telecomando non deve mai restare muto.
+    if (_tv && !lib.isEmpty && (!_page.hasFocus || _page.hasPrimaryFocus)) {
+      _focusTv();
+    }
     return false; // il tasto prosegue verso le scorciatoie
   }
 
@@ -258,7 +273,11 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _numberTimer?.cancel();
+    _zapTimer?.cancel();
     _searchFocus.dispose();
+    _page.dispose();
+    _videoFocus.dispose();
+    _controls.dispose();
     HardwareKeyboard.instance.removeHandler(_onAnyKey);
     widget.settings.removeListener(_onSettings);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
@@ -465,6 +484,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _digit(int d) {
+    // Come sui televisori: lo 0 da solo torna al canale di prima.
+    if (_tv && d == 0 && _typed.isEmpty) {
+      _lastChannel();
+      return;
+    }
     _numberTimer?.cancel();
     setState(() {
       _numberMessage = null;
@@ -480,7 +504,11 @@ class _HomePageState extends State<HomePage> {
     final channel = n == null ? null : lib.channelByNumber(n);
     if (channel != null) {
       player.play(channel);
-      setState(() => _typed = '');
+      setState(() {
+        _typed = '';
+        _tvPanel = false;
+      });
+      if (_tv) _focusTv();
       return;
     }
     // Il numero resta visibile un attimo con il motivo, poi sparisce.
@@ -528,8 +556,11 @@ class _HomePageState extends State<HomePage> {
   void _toggleMini() => _setMini(!_mini);
 
   /// Esc e Indietro: prima dallo schermo intero, poi dal mini lettore.
-  void _leaveVideoOnly() =>
-      _fullscreen ? _setFullscreen(false) : _setMini(false);
+  void _leaveVideoOnly() => _tv
+      ? unawaited(_tvBack())
+      : _fullscreen
+      ? _setFullscreen(false)
+      : _setMini(false);
 
   void _setFullscreen(bool on) {
     if (on == _fullscreen) return;
@@ -550,6 +581,10 @@ class _HomePageState extends State<HomePage> {
     }
     final list = lib.visibleChannels;
     if (list.isEmpty) return;
+    if (_tv) {
+      _zapTv(delta, list);
+      return;
+    }
     final current = player.channel;
     final i = current == null
         ? -1
@@ -557,6 +592,275 @@ class _HomePageState extends State<HomePage> {
     final next = list[(i + delta) % list.length];
     player.play(next);
   }
+
+  // ------------------------------------------------- interfaccia per la TV
+
+  bool get _tv => TvScope.of(context);
+
+  /// L'elenco è aperto sopra il video. Senza un canale lo è sempre.
+  bool _tvPanel = false;
+  final _browser = GlobalKey<TvBrowserState>();
+  final _page = FocusNode(debugLabel: 'Pagina principale');
+  final _videoFocus = FocusNode(debugLabel: 'Video', skipTraversal: true);
+  final _controls = FocusNode(
+    debugLabel: 'Comandi del lettore',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  bool get _browsing => _tvPanel || player.channel == null;
+
+  /// Il focus dove serve: all'elenco pensa lui quando compare.
+  void _focusTv() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_browser.currentState case final b? when _browsing) {
+          b.focus();
+        } else {
+          _videoFocus.requestFocus();
+        }
+      })
+      // Senza un fotogramma nuovo non arriverebbe mai.
+      ..ensureVisualUpdate();
+  }
+
+  void _showBrowser(bool on) {
+    setState(() => _tvPanel = on);
+    _focusTv();
+  }
+
+  /// Entra nella barra dei comandi.
+  void _enterControls() {
+    if (player.channel == null) return;
+    player.showInfo();
+    // I comandi ci sono anche a barra nascosta: si può entrare subito.
+    _controls.traversalDescendants.firstOrNull?.requestFocus();
+  }
+
+  bool _onVideoKey(LogicalKeyboardKey k) {
+    final media = MediaLibrary.isMedia(player.channel);
+    switch (k) {
+      case LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.arrowDown
+          when media:
+        _enterControls();
+      case LogicalKeyboardKey.arrowUp:
+        _zap(1);
+      case LogicalKeyboardKey.arrowDown:
+        _zap(-1);
+      case LogicalKeyboardKey.arrowLeft:
+        media ? _seek(-30) : _showBrowser(true);
+      case LogicalKeyboardKey.arrowRight:
+        media ? _seek(30) : _enterControls();
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  void _onVideoOk() {
+    if (_typed.isNotEmpty) {
+      _goToNumber();
+    } else if (player.paused || MediaLibrary.isMedia(player.channel)) {
+      _playPause();
+    } else if (_zapTo != null) {
+      _zapNow();
+    } else {
+      _showBrowser(true);
+    }
+  }
+
+  /// Canale scelto scorrendo in fretta, non ancora aperto.
+  ChannelNode? _zapTo;
+  Timer? _zapTimer;
+  final _sinceZap = Stopwatch();
+
+  /// Il primo passo cambia subito; tenendo premuto si scorrono i nomi, e si
+  /// apre solo l'ultimo: niente raffiche di collegamenti al fornitore.
+  void _zapTv(int delta, List<ChannelNode> list) {
+    final from = _zapTo ?? player.channel;
+    final i = from == null ? -1 : list.indexWhere((c) => c.key == from.key);
+    final next = list[(i + delta) % list.length];
+    final fast =
+        _zapTo != null ||
+        _sinceZap.isRunning &&
+            _sinceZap.elapsed < const Duration(milliseconds: 600);
+    _sinceZap
+      ..reset()
+      ..start();
+    if (!fast) {
+      player.play(next);
+      return;
+    }
+    setState(() => _zapTo = next);
+    _zapTimer?.cancel();
+    _zapTimer = Timer(const Duration(milliseconds: 500), _zapNow);
+  }
+
+  void _zapNow() {
+    _zapTimer?.cancel();
+    final to = _zapTo;
+    if (to == null || !mounted) return;
+    setState(() => _zapTo = null);
+    if (to.key != player.channel?.key) player.play(to);
+  }
+
+  DateTime? _wantedOut;
+
+  /// Indietro col telecomando: chiude ciò che sta sopra, una cosa alla volta.
+  /// Dal video si esce premendolo due volte.
+  Future<void> _tvBack() async {
+    if (_typed.isNotEmpty) {
+      _numberTimer?.cancel();
+      setState(() => _typed = '');
+      return;
+    }
+    if (_browsing && (_browser.currentState?.back() ?? false)) return;
+    if (_controls.hasFocus) {
+      player.toggleInfo();
+      _videoFocus.requestFocus();
+      return;
+    }
+    final now = DateTime.now();
+    if (_wantedOut == null ||
+        now.difference(_wantedOut!) > const Duration(seconds: 3)) {
+      _wantedOut = now;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            duration: Duration(seconds: 3),
+            content: Text('Premi ancora Indietro per uscire'),
+          ),
+        );
+      return;
+    }
+    await _leaveApp();
+  }
+
+  Future<void> _leaveApp() async {
+    if (!Platform.isAndroid && widget.tools != null) {
+      _quit(); // chiede già da sé se si sta registrando
+      return;
+    }
+    if ((recorder?.active ?? false) && !await _confirmExit()) return;
+    await SystemNavigator.pop();
+  }
+
+  Future<void> _searchTv() async {
+    final text = await askName(
+      context,
+      title: 'Cerca un canale',
+      initial: lib.query,
+      label: 'Nome, gruppo o numero',
+    );
+    if (text == null || !mounted) return;
+    lib
+      ..selectGroup(const [])
+      ..search(text);
+    widget.settings.addRecentSearch(text);
+    _showBrowser(true);
+    _browser.currentState?.showChannels();
+  }
+
+  /// Azioni della finestra, senza senso su una TV.
+  static const _desktopOnly = {
+    AppAction.fullscreen,
+    AppAction.miniPlayer,
+    AppAction.alwaysOnTop,
+    AppAction.detach,
+    AppAction.groupsColumn,
+    AppAction.channelsColumn,
+    AppAction.quickMenu,
+    AppAction.help,
+  };
+
+  /// Prima ciò che serve guardando la TV, poi tutto il resto.
+  void _openQuickMenu() => unawaited(
+    showTvMenu(
+      context,
+      title: player.channel?.name ?? 'Palinsestra',
+      entries: () {
+        final all = _menus();
+        final commands = {
+          for (final g in all)
+            for (final c in g.commands) ?c.action: c,
+        };
+        final channel = player.channel;
+        final live = channel != null && !MediaLibrary.isMedia(channel);
+        return [
+          ?commands[AppAction.guide],
+          MenuCommand('Elenco dei canali', () => _showBrowser(true)),
+          MenuCommand('Cerca un canale…', _searchTv),
+          if (player.previous case final p?)
+            MenuCommand('Torna a ${p.name}', _lastChannel),
+          if (live)
+            MenuCommand(
+              'Tra i preferiti',
+              _toggleCurrentFavorite,
+              checked: lib.isFavorite(channel.key),
+            ),
+          ?commands[AppAction.record],
+          ?commands[AppAction.recordings],
+          ?commands[AppAction.movies],
+          ?commands[AppAction.tracks],
+          MenuGroup('Riquadri (PiP)', [
+            ?commands[AppAction.pip],
+            ?commands[AppAction.pipSwap],
+            ?commands[AppAction.pipClose],
+          ]),
+          MenuCommand('Impostazioni', _openSettings),
+          MenuGroup('Tutte le funzioni', [
+            for (final g in usableEntries(all, without: _desktopOnly)) g,
+            MenuCommand(
+              'Tasti del telecomando',
+              () => _openSettings(SettingsSection.keys),
+            ),
+          ]),
+          MenuCommand('Esci da Palinsestra', _leaveApp),
+        ];
+      },
+    ),
+  );
+
+  Widget _tvBrowser() => Positioned.fill(
+    child: TvBrowser(
+      key: _browser,
+      library: lib,
+      playback: player,
+      locked: (c) =>
+          lib.library != null && parental.requiresPin(c, lib.library!),
+      onWatch: (c) {
+        if (c.key != player.channel?.key) player.play(c);
+        _showBrowser(false);
+      },
+      onChannelMenu: (c, at) => _showChannelMenu(
+        context,
+        at,
+        channel: c,
+        library: lib,
+        parental: parental,
+        recorder: recorder,
+        vpn: widget.tools?.vpn,
+        onWatch: ([v]) {
+          player.play(c, variant: v);
+          _showBrowser(false);
+        },
+        onPip: widget.pip == null ? null : () => _addPip(c),
+      ),
+      onGroupMenu: (g, at) => _showGroupMenu(
+        context,
+        at,
+        group: g,
+        library: lib,
+        parental: parental,
+        vpn: widget.tools?.vpn,
+      ),
+      onMenu: _openQuickMenu,
+      onSearch: _searchTv,
+      onClose: player.channel == null ? null : () => _showBrowser(false),
+    ),
+  );
 
   /// "Guarda" su un promemoria: il canale, se c'è ancora nella libreria.
   void _watchReminder(Reminder r) {
@@ -753,10 +1057,14 @@ class _HomePageState extends State<HomePage> {
     AppAction.record => _toggleRecord,
     AppAction.recordings => _openRecordings,
     AppAction.movies => () => _openMedia?.call(),
-    AppAction.stop => () => player.stop(),
+    AppAction.stop => () {
+      player.stop();
+      if (_tv) _focusTv();
+    },
     AppAction.guide => _openGuide,
     AppAction.favorite => _toggleCurrentFavorite,
     AppAction.fullscreen => _toggleFullscreen,
+    AppAction.quickMenu => _openQuickMenu,
     AppAction.miniPlayer => _toggleMini,
     AppAction.stats => () => player.showStats.value = !player.showStats.value,
     AppAction.tracks => _openTracks,
@@ -772,6 +1080,8 @@ class _HomePageState extends State<HomePage> {
     AppAction.screenshot => () => takeScreenshot(context, player),
     AppAction.multiview => _openMultiview,
     AppAction.detach => _detach,
+    AppAction.groupsColumn ||
+    AppAction.channelsColumn when _tv => () => _showBrowser(!_tvPanel),
     AppAction.groupsColumn => _toggleGroups,
     AppAction.channelsColumn => _toggleChannels,
     AppAction.help => () => showShortcutsHelp(context, widget.settings),
@@ -816,18 +1126,19 @@ class _HomePageState extends State<HomePage> {
     },
     child: PopScope(
       // Indietro (telecomando, Android) esce prima dallo schermo intero.
-      canPop: !_fullscreen && !_mini,
+      canPop: !_fullscreen && !_mini && !_tv,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _leaveVideoOnly();
       },
       child: Focus(
+        focusNode: _page,
         autofocus: true,
         child: _chrome(
           Scaffold(
             key: _scaffold,
             // Finestra stretta (telefono, mezzo schermo): i gruppi stanno in
             // un cassetto che si apre dal pulsante della lista canali.
-            drawer: _wide(context) || _fullscreen || _mini
+            drawer: _wide(context) || _fullscreen || _mini || _tv
                 ? null
                 : Drawer(
                     child: SafeArea(
@@ -847,7 +1158,10 @@ class _HomePageState extends State<HomePage> {
             body: ListenableBuilder(
               listenable: Listenable.merge([lib, player, widget.settings]),
               builder: (context, _) {
-                final pane = PlayerPane(
+                final tv = _tv;
+                Widget pane = PlayerPane(
+                  controls: _controls,
+                  onControlsHidden: tv ? _videoFocus.requestFocus : null,
                   guide: _guide,
                   settings: widget.settings,
                   pip: widget.pip,
@@ -856,7 +1170,7 @@ class _HomePageState extends State<HomePage> {
                   onToggleOnTop: AppFolders.mobile ? null : _toggleOnTop,
                   playback: player,
                   video: widget.video,
-                  fullscreen: _fullscreen,
+                  fullscreen: _fullscreen || tv,
                   onToggleFullscreen: _toggleFullscreen,
                   mini: _mini,
                   // Su iPhone e iPad serve il lettore di sistema: non c'è.
@@ -876,6 +1190,17 @@ class _HomePageState extends State<HomePage> {
                   // Col mouse c'è la tastiera, e la barra resta corta.
                   extra: TouchScope.of(context) ? _touchButtons() : const [],
                 );
+                if (tv) {
+                  pane = RemoteTarget(
+                    key: const Key('tv-video'),
+                    focusNode: _videoFocus,
+                    onKey: _onVideoKey,
+                    onTap: _onVideoOk,
+                    onLongPress: _openQuickMenu,
+                    // Con l'elenco aperto i comandi sotto non contano.
+                    child: ExcludeFocus(excluding: _browsing, child: pane),
+                  );
+                }
                 final Widget body;
                 final aside = _settingsOpen
                     ? settingsPanelWidth(
@@ -883,7 +1208,7 @@ class _HomePageState extends State<HomePage> {
                         player,
                       )
                     : null;
-                if (_fullscreen || _mini) {
+                if ((_fullscreen || _mini || tv) && !(tv && lib.isEmpty)) {
                   // Sempre dentro un Padding: il video non si ricrea.
                   body = Padding(
                     padding: EdgeInsets.only(left: aside ?? 0),
@@ -923,6 +1248,16 @@ class _HomePageState extends State<HomePage> {
                         onRecord: _recordReminder,
                       ),
                     ),
+                    if (tv && _browsing) _tvBrowser(),
+                    if (_zapTo case final c?)
+                      Positioned(
+                        top: TvScope.margin.top,
+                        right: TvScope.margin.right,
+                        child: _NumberEntry(
+                          typed: _guide.number(c) ?? '',
+                          message: c.name,
+                        ),
+                      ),
                     if (_typed.isNotEmpty)
                       Positioned(
                         top: 16,
@@ -1056,6 +1391,10 @@ class _HomePageState extends State<HomePage> {
   /// Il cursore nella ricerca, qualunque cosa ci sia a schermo.
   void _focusSearch() {
     if (lib.isEmpty) return;
+    if (_tv) {
+      unawaited(_searchTv());
+      return;
+    }
     _leaveVideoOnly();
     widget.settings.showChannels = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1498,6 +1837,7 @@ class _HomePageState extends State<HomePage> {
           checked: settings.showChannels,
         ),
         line,
+        act(AppAction.quickMenu, 'Menù rapido'),
         act(AppAction.info, 'Barra del canale', on: watching),
         act(
           AppAction.stats,
@@ -1588,6 +1928,14 @@ class _HomePageState extends State<HomePage> {
           on: hasPlaylists && widget.multiview != null,
         ),
         line,
+        MenuGroup('Interfaccia per la TV', [
+          for (final m in TvUi.values)
+            MenuCommand(
+              m.label,
+              () => settings.tvUi = m,
+              checked: settings.tvUi == m,
+            ),
+        ]),
         MenuGroup('Modalità touch', [
           for (final m in TouchUi.values)
             MenuCommand(
@@ -2046,6 +2394,7 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
+            autofocus: TvScope.of(context),
             onPressed: () => showAddSourceDialog(context, library),
             icon: const Icon(Icons.add),
             label: const Text('Aggiungi playlist'),
@@ -2103,6 +2452,16 @@ class _GroupPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    void menu(BuildContext context, GroupNode g, Offset at) => unawaited(
+      _showGroupMenu(
+        context,
+        at,
+        group: g,
+        library: library,
+        parental: parental,
+        vpn: vpn,
+      ),
+    );
     final selected = library.favoriteListId != null
         ? null
         : library.groupPath.join(GroupNode.pathKeySeparator);
@@ -2115,7 +2474,7 @@ class _GroupPanel extends StatelessWidget {
           onPointerDown: (e) {
             if (e.kind == PointerDeviceKind.mouse &&
                 e.buttons & kSecondaryMouseButton != 0) {
-              _groupMenu(context, g, e.position);
+              menu(context, g, e.position);
             }
           },
           child: ListTile(
@@ -2131,11 +2490,7 @@ class _GroupPanel extends StatelessWidget {
             },
             onLongPress: () {
               final box = context.findRenderObject()! as RenderBox;
-              _groupMenu(
-                context,
-                g,
-                box.localToGlobal(box.size.center(Offset.zero)),
-              );
+              menu(context, g, box.localToGlobal(box.size.center(Offset.zero)));
             },
           ),
         ),
@@ -2215,50 +2570,56 @@ class _GroupPanel extends StatelessWidget {
   }
 }
 
-extension on _GroupPanel {
-  Future<void> _groupMenu(BuildContext context, GroupNode g, Offset at) async {
-    final parent = library.library?.group(g.path.sublist(0, g.path.length - 1));
-    if (parent == null) return;
-    final siblings = library.subgroups(parent);
-    final i = siblings.indexWhere((x) => x.key == g.key);
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final action = await showMenu<VoidCallback>(
-      context: context,
-      position: RelativeRect.fromRect(
-        at & const Size(1, 1),
-        Offset.zero & overlay.size,
+/// Menù di un gruppo: ordine e VPN.
+Future<void> _showGroupMenu(
+  BuildContext context,
+  Offset at, {
+  required GroupNode group,
+  required LibraryController library,
+  required ParentalControl parental,
+  required VpnController? vpn,
+}) async {
+  final g = group;
+  final parent = library.library?.group(g.path.sublist(0, g.path.length - 1));
+  if (parent == null) return;
+  final siblings = library.subgroups(parent);
+  final i = siblings.indexWhere((x) => x.key == g.key);
+  final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+  final action = await showMenu<VoidCallback>(
+    context: context,
+    position: RelativeRect.fromRect(
+      at & const Size(1, 1),
+      Offset.zero & overlay.size,
+    ),
+    items: [
+      PopupMenuItem(
+        key: const Key('group-up'),
+        enabled: i > 0,
+        value: () => library.moveGroup(g, -1),
+        child: const Text('Sposta su'),
       ),
-      items: [
-        PopupMenuItem(
-          key: const Key('group-up'),
-          enabled: i > 0,
-          value: () => library.moveGroup(g, -1),
-          child: const Text('Sposta su'),
-        ),
-        PopupMenuItem(
-          key: const Key('group-down'),
-          enabled: i >= 0 && i < siblings.length - 1,
-          value: () => library.moveGroup(g, 1),
-          child: const Text('Sposta giù'),
-        ),
-        PopupMenuItem(
-          key: const Key('group-reset'),
-          enabled: library.hasGroupOrder(parent),
-          value: () => library.resetGroupOrder(parent),
-          child: const Text('Ordine della playlist'),
-        ),
-        ?_vpnMenuItem(
-          context,
-          vpn,
-          parental,
-          label: g.name,
-          route: RouteTarget.routeOf(g),
-        ),
-      ],
-    );
-    action?.call();
-  }
+      PopupMenuItem(
+        key: const Key('group-down'),
+        enabled: i >= 0 && i < siblings.length - 1,
+        value: () => library.moveGroup(g, 1),
+        child: const Text('Sposta giù'),
+      ),
+      PopupMenuItem(
+        key: const Key('group-reset'),
+        enabled: library.hasGroupOrder(parent),
+        value: () => library.resetGroupOrder(parent),
+        child: const Text('Ordine della playlist'),
+      ),
+      ?_vpnMenuItem(
+        context,
+        vpn,
+        parental,
+        label: g.name,
+        route: RouteTarget.routeOf(g),
+      ),
+    ],
+  );
+  action?.call();
 }
 
 class _ChannelPanel extends StatelessWidget {
@@ -2765,73 +3126,95 @@ class _ChannelTile extends StatelessWidget {
     );
   }
 
-  Future<void> _menu(BuildContext context, Offset at) async {
-    final favorite = library.listsContaining(channel.key).isNotEmpty;
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final action = await showMenu<VoidCallback>(
-      context: context,
-      position: RelativeRect.fromRect(
-        at & const Size(1, 1),
-        Offset.zero & overlay.size,
-      ),
-      items: [
-        PopupMenuItem(value: onTap, child: const Text('Guarda')),
-        if (onPip case final open?)
+  void _menu(BuildContext context, Offset at) => unawaited(
+    _showChannelMenu(
+      context,
+      at,
+      channel: channel,
+      library: library,
+      parental: parental,
+      recorder: recorder,
+      vpn: vpn,
+      onWatch: ([v]) => v == null ? onTap() : onPlayVariant(v),
+      onPip: onPip,
+    ),
+  );
+}
+
+/// Menù di un canale: guardare, registrare, preferiti, numero, VPN.
+Future<void> _showChannelMenu(
+  BuildContext context,
+  Offset at, {
+  required ChannelNode channel,
+  required LibraryController library,
+  required ParentalControl parental,
+  required LocalRecorder? recorder,
+  required VpnController? vpn,
+  required void Function([ChannelVariant? variant]) onWatch,
+  required VoidCallback? onPip,
+}) async {
+  final favorite = library.listsContaining(channel.key).isNotEmpty;
+  final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+  final action = await showMenu<VoidCallback>(
+    context: context,
+    position: RelativeRect.fromRect(
+      at & const Size(1, 1),
+      Offset.zero & overlay.size,
+    ),
+    items: [
+      PopupMenuItem(value: onWatch, child: const Text('Guarda')),
+      if (onPip case final open?)
+        PopupMenuItem(
+          key: const Key('channel-pip'),
+          value: open,
+          child: const Text('Guarda in un riquadro (PiP)'),
+        ),
+      if (!channel.isFlat)
+        for (final (i, v) in channel.variants.indexed)
           PopupMenuItem(
-            key: const Key('channel-pip'),
-            value: open,
-            child: const Text('Guarda in un riquadro (PiP)'),
-          ),
-        if (!channel.isFlat)
-          for (final (i, v) in channel.variants.indexed)
-            PopupMenuItem(
-              value: () => onPlayVariant(v),
-              child: Text(
-                'Guarda la variante ${i + 1}: ${v.title} (${v.source.name})',
-              ),
-            ),
-        if (recorder case final r? when r.canRecord(channel))
-          PopupMenuItem(
-            value: () {
-              if (context.mounted) toggleRecording(context, r, channel);
-            },
+            value: () => onWatch(v),
             child: Text(
-              r.recordingOf(channel) == null
-                  ? 'Registra…'
-                  : 'Ferma la registrazione',
+              'Guarda la variante ${i + 1}: ${v.title} (${v.source.name})',
             ),
           ),
-        const PopupMenuDivider(),
+      if (recorder case final r? when r.canRecord(channel))
         PopupMenuItem(
-          value: () => library.toggleFavorite(channel),
+          value: () {
+            if (context.mounted) toggleRecording(context, r, channel);
+          },
           child: Text(
-            favorite ? 'Togli dai preferiti' : 'Aggiungi ai preferiti',
+            r.recordingOf(channel) == null
+                ? 'Registra…'
+                : 'Ferma la registrazione',
           ),
         ),
-        PopupMenuItem(
-          key: const Key('menu-number'),
-          value: () => showNumberDialog(context, library, channel),
-          child: Text(switch (library.numberOf(channel)) {
-            final n? => 'Cambia numero (${formatChannelNumber(n)})…',
-            _ => 'Assegna un numero…',
-          }),
-        ),
-        ?_vpnMenuItem(
-          context,
-          vpn,
-          parental,
-          label: channel.name,
-          route: channel.primary.route,
-        ),
-        PopupMenuItem(
-          value: () => _showChannelInfo(context, channel, library),
-          child: const Text('Informazioni sul canale'),
-        ),
-      ],
-    );
-    action?.call();
-  }
+      const PopupMenuDivider(),
+      PopupMenuItem(
+        value: () => library.toggleFavorite(channel),
+        child: Text(favorite ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'),
+      ),
+      PopupMenuItem(
+        key: const Key('menu-number'),
+        value: () => showNumberDialog(context, library, channel),
+        child: Text(switch (library.numberOf(channel)) {
+          final n? => 'Cambia numero (${formatChannelNumber(n)})…',
+          _ => 'Assegna un numero…',
+        }),
+      ),
+      ?_vpnMenuItem(
+        context,
+        vpn,
+        parental,
+        label: channel.name,
+        route: channel.primary.route,
+      ),
+      PopupMenuItem(
+        value: () => _showChannelInfo(context, channel, library),
+        child: const Text('Informazioni sul canale'),
+      ),
+    ],
+  );
+  action?.call();
 }
 
 const _vpnLocked = 'La VPN è protetta dal PIN.';

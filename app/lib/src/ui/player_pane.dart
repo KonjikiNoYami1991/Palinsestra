@@ -30,6 +30,7 @@ import 'touch_gestures.dart';
 import 'touch_scope.dart';
 import 'tracks_dialog.dart';
 import 'transport_bar.dart';
+import 'tv_scope.dart';
 
 /// Che cosa sa la guida del canale in visione: nella finestra principale
 /// viene dalla libreria, in quelle staccate dalla finestra principale.
@@ -68,7 +69,15 @@ class PlayerPane extends StatefulWidget {
     this.onTop = false,
     this.onToggleOnTop,
     this.extra = const [],
+    this.controls,
+    this.onControlsHidden,
   });
+
+  /// Contiene il focus dei comandi: serve al telecomando per entrarci.
+  final FocusNode? controls;
+
+  /// La barra è sparita col focus ancora dentro (solo con l'interfaccia TV).
+  final VoidCallback? onControlsHidden;
 
   final PlayerGuide guide;
 
@@ -154,11 +163,14 @@ class _PlayerPaneState extends State<PlayerPane> {
   static const _topZone = 0.12;
 
   final _bar = GlobalKey();
-  final _controls = FocusNode(
-    debugLabel: 'Comandi del lettore',
-    canRequestFocus: false,
-    skipTraversal: true,
-  );
+  FocusNode? _ownControls;
+  FocusNode get _controls =>
+      widget.controls ??
+      (_ownControls ??= FocusNode(
+        debugLabel: 'Comandi del lettore',
+        canRequestFocus: false,
+        skipTraversal: true,
+      ));
   FocusNode? _lastFocus;
   double _barHeight = 0;
 
@@ -198,7 +210,7 @@ class _PlayerPaneState extends State<PlayerPane> {
     _player.infoToggles.removeListener(_toggleOverlay);
     _player.idleCheck.removeListener(_onIdle);
     FocusManager.instance.removeListener(_onFocus);
-    _controls.dispose();
+    _ownControls?.dispose();
     super.dispose();
   }
 
@@ -278,8 +290,14 @@ class _PlayerPaneState extends State<PlayerPane> {
   void _hideIn(Duration after) {
     _hide?.cancel();
     _hide = Timer(after, () {
-      if (mounted) setState(() => _shown = false);
+      if (!mounted) return;
+      setState(() => _shown = false);
+      _leaveControls();
     });
+  }
+
+  void _leaveControls() {
+    if (!_overlayVisible && _controls.hasFocus) widget.onControlsHidden?.call();
   }
 
   /// Via subito, senza aspettare.
@@ -291,6 +309,7 @@ class _PlayerPaneState extends State<PlayerPane> {
       _dismissed = true;
       _armed = false;
     });
+    _leaveControls();
   }
 
   void _toggleOverlay() => _overlayVisible ? _dismiss() : _poke();
@@ -514,11 +533,13 @@ class _PlayerPaneState extends State<PlayerPane> {
                           ),
                         ),
                       ),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: _overlay(_corner(context, p)),
-                    ),
+                    // Sulla TV la finestra non c'è: niente pulsanti.
+                    if (!TvScope.of(context))
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: _overlay(_corner(context, p)),
+                      ),
                     if (_locked)
                       Positioned(
                         top: 4,
@@ -820,13 +841,17 @@ class _InfoBar extends StatelessWidget {
             ],
           ),
         ),
-        _button('osd-close', 'Nascondi la barra (O)', Icons.close, onClose),
+        // Col telecomando basta Indietro.
+        if (!TvScope.of(context))
+          _button('osd-close', 'Nascondi la barra (O)', Icons.close, onClose),
       ],
     );
     return Theme(
       data: theme,
       child: Padding(
-        padding: EdgeInsets.all(compact ? 6 : 14),
+        padding: TvScope.of(context)
+            ? TvScope.margin
+            : EdgeInsets.all(compact ? 6 : 14),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(

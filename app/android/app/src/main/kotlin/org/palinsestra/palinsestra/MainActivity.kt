@@ -4,6 +4,7 @@
 package org.palinsestra.palinsestra
 
 import android.app.PictureInPictureParams
+import android.app.UiModeManager
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
@@ -39,6 +40,7 @@ class MainActivity : FlutterActivity() {
                         window.attributes = window.attributes.apply { screenBrightness = value }
                         result.success(true)
                     }
+                    "isTv" -> result.success(isTv())
                     "folders" -> result.success(
                         mapOf(
                             "data" to filesDir.path,
@@ -52,6 +54,15 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    /** Televisore, box o chiavetta. I box con un Android da tablet di solito non dichiarano il tocco. */
+    private fun isTv(): Boolean {
+        val mode = (getSystemService(UI_MODE_SERVICE) as UiModeManager).currentModeType
+        return mode == Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+            packageManager.hasSystemFeature("amazon.hardware.fire_tv") ||
+            !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
     }
 
     /** Finestrella del sistema (picture-in-picture), dove c'è. */

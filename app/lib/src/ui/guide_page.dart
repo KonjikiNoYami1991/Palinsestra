@@ -22,6 +22,8 @@ import 'home_page.dart' show ChannelLogo;
 import 'record_now.dart';
 import 'record_section.dart';
 import 'touch_scope.dart';
+import 'tv_guide.dart';
+import 'tv_scope.dart';
 
 /// Apre la guida a griglia sui canali della vista attuale (gruppo, lista
 /// di preferiti o ricerca).
@@ -97,7 +99,8 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
   late final ScrollController _vertical;
 
   @override
-  double get mouseRow => GuidePage.rowHeight;
+  double get mouseRow =>
+      _phone ? GuidePage.touchRowHeight : GuidePage.rowHeight;
   @override
   double get touchRow => GuidePage.touchRowHeight;
   @override
@@ -258,8 +261,70 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     });
   }
 
+  /// Telefono: colonna dei canali stretta e pulsanti raccolti in un menù.
+  bool get _phone => MediaQuery.sizeOf(context).width < 600;
+
+  double get _channelWidth => _phone ? 104 : GuidePage.channelWidth;
+
+  void _openGuides() => showGuidesDialog(context, lib);
+
+  List<Widget> _phoneActions() => [
+    TextButton(onPressed: _goNow, child: const Text('Adesso')),
+    IconButton(
+      key: const Key('open-guide-search'),
+      tooltip: 'Cerca una trasmissione',
+      onPressed: _search,
+      icon: const Icon(Icons.search),
+    ),
+    PopupMenuButton<VoidCallback>(
+      key: const Key('guide-more'),
+      tooltip: 'Altro',
+      onSelected: (run) => run(),
+      itemBuilder: (_) => [
+        PopupMenuItem(value: _tonight, child: const Text('La sera, alle 21')),
+        PopupMenuItem(
+          value: () => _scrollTime(const Duration(days: 1)),
+          child: const Text('Giorno dopo'),
+        ),
+        PopupMenuItem(
+          value: () => _scrollTime(const Duration(days: -1)),
+          child: const Text('Giorno prima'),
+        ),
+        PopupMenuItem(
+          value: _openGuides,
+          child: const Text('Guide TV: aggiungi o togli'),
+        ),
+      ],
+    ),
+  ];
+
+  /// Le 21 del giorno che si sta guardando.
+  void _tonight() {
+    final day = _timeAt(_offset).toLocal();
+    setState(
+      () =>
+          _offset = _x(DateTime(day.year, day.month, day.day, 21))
+              .clamp(0, _maxOffset),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => CallbackShortcuts(
+  Widget build(BuildContext context) => TvScope.of(context)
+      ? TvGuide(
+          library: lib,
+          playback: widget.playback,
+          title: _title,
+          programmes: _programmesOf,
+          onWatch: _watch,
+          onProgramme: _openProgramme,
+          onSearch: _search,
+          onGuides: _openGuides,
+          video: widget.video,
+          clock: widget.clock,
+        )
+      : _page(context);
+
+  Widget _page(BuildContext context) => CallbackShortcuts(
     bindings: {
       const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
           _arrow(TraversalDirection.left, const Duration(minutes: -30)),
@@ -279,40 +344,42 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
       child: Scaffold(
         appBar: AppBar(
           title: Text('Guida · $_title', overflow: TextOverflow.ellipsis),
-          actions: [
-            IconButton(
-              tooltip: 'Indietro di 2 ore',
-              onPressed: () => _scrollTime(const Duration(hours: -2)),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            TextButton(onPressed: _goNow, child: const Text('Adesso')),
-            IconButton(
-              tooltip: 'Avanti di 2 ore',
-              onPressed: () => _scrollTime(const Duration(hours: 2)),
-              icon: const Icon(Icons.chevron_right),
-            ),
-            IconButton(
-              tooltip: 'Giorno dopo',
-              onPressed: () => _scrollTime(const Duration(days: 1)),
-              icon: const Icon(Icons.keyboard_double_arrow_right),
-            ),
-            IconButton(
-              key: const Key('open-guide-search'),
-              tooltip: 'Cerca una trasmissione (Ctrl+F)',
-              onPressed: _search,
-              icon: const Icon(Icons.search),
-            ),
-            IconButton(
-              tooltip: 'Guide TV: aggiungi o togli',
-              onPressed: () => showGuidesDialog(context, lib),
-              icon: const Icon(Icons.playlist_add),
-            ),
-            const SizedBox(width: 8),
-          ],
+          actions: _phone
+              ? _phoneActions()
+              : [
+                  IconButton(
+                    tooltip: 'Indietro di 2 ore',
+                    onPressed: () => _scrollTime(const Duration(hours: -2)),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  TextButton(onPressed: _goNow, child: const Text('Adesso')),
+                  IconButton(
+                    tooltip: 'Avanti di 2 ore',
+                    onPressed: () => _scrollTime(const Duration(hours: 2)),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                  IconButton(
+                    tooltip: 'Giorno dopo',
+                    onPressed: () => _scrollTime(const Duration(days: 1)),
+                    icon: const Icon(Icons.keyboard_double_arrow_right),
+                  ),
+                  IconButton(
+                    key: const Key('open-guide-search'),
+                    tooltip: 'Cerca una trasmissione (Ctrl+F)',
+                    onPressed: _search,
+                    icon: const Icon(Icons.search),
+                  ),
+                  IconButton(
+                    tooltip: 'Guide TV: aggiungi o togli',
+                    onPressed: _openGuides,
+                    icon: const Icon(Icons.playlist_add),
+                  ),
+                  const SizedBox(width: 8),
+                ],
         ),
         body: LayoutBuilder(
           builder: (context, box) {
-            _gridWidth = math.max(0, box.maxWidth - GuidePage.channelWidth);
+            _gridWidth = math.max(0, box.maxWidth - _channelWidth);
             _offset = _offset.clamp(0, _maxOffset);
             return Stack(
               children: [
@@ -350,9 +417,9 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
           child: Row(
             children: [
               SizedBox(
-                width: GuidePage.channelWidth,
+                width: _channelWidth,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
                     formatDay(from),
                     style: Theme.of(context).textTheme.labelLarge,
@@ -396,6 +463,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
                         x: (t) => _x(t) - _offset,
                         nowX: nowX,
                         width: _gridWidth,
+                        channelWidth: _channelWidth,
                         onChannel: () => _watch(channels[i]),
                         onProgramme: (p) => _openProgramme(channels[i], p),
                       ),
@@ -564,6 +632,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
                 label: Text(live ? 'Dall\'inizio' : 'Rivedi'),
               ),
             FilledButton.icon(
+              autofocus: TvScope.of(context),
               onPressed: () => Navigator.pop(context, _GuideChoice.live),
               icon: const Icon(Icons.play_arrow),
               label: Text(live ? 'Guarda ora' : 'Guarda il canale'),
@@ -601,6 +670,7 @@ class _GuideRow extends StatelessWidget {
     required this.x,
     required this.nowX,
     required this.width,
+    required this.channelWidth,
     required this.onChannel,
     required this.onProgramme,
   });
@@ -612,6 +682,7 @@ class _GuideRow extends StatelessWidget {
   final double Function(DateTime) x;
   final double nowX;
   final double width;
+  final double channelWidth;
   final VoidCallback onChannel;
   final void Function(EpgProgramme) onProgramme;
 
@@ -619,6 +690,7 @@ class _GuideRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final list = programmes;
+    final narrow = channelWidth < GuidePage.channelWidth;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
@@ -626,27 +698,44 @@ class _GuideRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: GuidePage.channelWidth,
+            width: channelWidth,
             child: Material(
               color: playing ? scheme.secondaryContainer : Colors.transparent,
               child: InkWell(
                 onTap: onChannel,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Row(
+                  // Sul telefono il nome va sotto il logo: di fianco si
+                  // spezzerebbe.
+                  child: Flex(
+                    direction: narrow ? Axis.vertical : Axis.horizontal,
+                    mainAxisAlignment: narrow
+                        ? MainAxisAlignment.center
+                        : MainAxisAlignment.start,
                     children: [
                       ChannelLogo(
                         url: channel.primary.entry.attribute('tvg-logo'),
                         name: channel.name,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          channel.name,
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 2,
+                      if (narrow)
+                        Flexible(
+                          child: Text(
+                            channel.name,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        )
+                      else ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            channel.name,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 2,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -900,7 +989,8 @@ class _PictureInGuideState extends State<_PictureInGuide> {
         borderRadius: BorderRadius.circular(8),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          width: 320,
+          // Sul telefono coprirebbe mezza guida.
+          width: MediaQuery.sizeOf(context).width < 600 ? 180 : 320,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

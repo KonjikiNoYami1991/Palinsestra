@@ -334,7 +334,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       (menù a caselle se le liste sono più di una); canali spariti tenuti e mostrati di nuovo se ricompaiono
 - [x] Accesso rapido da tastiera: `Ctrl+D` canale in visione nei/fuori dai preferiti (lista aperta o la prima,
       creata se manca), `Ctrl+1`…`Ctrl+9` apre la lista N, `Ctrl+0` tutti i canali
-- [ ] Accesso rapido da telecomando (Android TV) e tasti configurabili
+- [x] Accesso rapido da telecomando (Android TV) e tasti configurabili (menù rapido, menù del canale)
 
 ## Ricerca canali
 - [x] Ricerca istantanea mentre scrivi, tollerante a maiuscole, accenti, spazi e refusi (`ChannelSearch` in
@@ -461,7 +461,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Override manuale della decodifica nelle impostazioni (hardware automatica / solo software)
 
 ## Telecomando e scorciatoie
-- [ ] Navigazione completa con frecce/OK/Indietro (Android TV, telecomandi IR/MCE, HDMI-CEC tramite la TV)
+- [x] Navigazione completa con frecce/OK/Indietro (`tv_scope.dart`): da provare su Fire TV e box veri
+- [x] Pressione lunga di OK e ☰ = opzioni; tasti senza nome (`KEYCODE_UNKNOWN`) assegnabili (`remoteKey`)
+- [x] Su Android i tasti del volume restano al sistema
 - [~] Tasti multimediali, numeri canale, CH+/CH−, Info, Guida, Rosso/Verde/Giallo/Blu, gamepad. Fatti: numeri,
       CH+/CH−, ⏭/⏮, ⏯ (ferma o riprende), ⏹, Guida, Info, rosso preferiti, verde guida, giallo ultimo canale, blu
       scorciatoie, zoom = schermo intero. Manca il gamepad
@@ -586,7 +588,7 @@ Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
 - [~] Trascinamento: playlist nella finestra, canali nei preferiti e nell'ordine personalizzato
       Al posto del trascinamento: `.m3u` aperto con l'app o come argomento (`single_instance.dart`)
 - [ ] Telecomandi PC: MCE/IR (es. Flirc), air mouse, tastierine con tasti multimediali, numeri canale
-- [ ] Ogni azione raggiungibile con mouse, tastiera **o** telecomando, senza vicoli ciechi
+- [x] Ogni azione raggiungibile con mouse, tastiera **o** telecomando, senza vicoli ciechi
 
 ## Computer con lo schermo touch
 - [x] Modalità touch Automatica / Sempre / Mai (`touch_scope.dart`): comandi da 56 dp, righe più alte, tastierino per numeri
@@ -692,6 +694,7 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [~] Guida: video in un riquadro mentre si sfoglia (vedi "Guida con anteprima"), salto a data/ora,
       promemoria e registrazione dal programma, navigazione completa da tastiera/telecomando tra le celle
       Manca il salto a una data a scelta
+- [x] Guida sul telefono: colonna dei canali stretta, pulsanti in un menù; sulla TV una griglia apposta (`tv_guide.dart`)
 - [ ] Guida: provarla a mano con una guida vera e molti canali (fluidità dello scorrimento)
 - [~] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
       `app/android` compilato (mai avviato su un dispositivo); `app/ios` scritto, mai compilato
@@ -747,7 +750,8 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [x] Requisiti del launcher TV: categoria `LEANBACK_LAUNCHER`, banner 320×180, `leanback` e `touchscreen`
       dichiarati come non obbligatori (stessa APK per telefoni, tablet e TV)
       Nel manifest; da provare su una TV
-- [ ] Interfaccia "10-foot": focus sempre visibile, nessun elemento raggiungibile solo col tocco, testi grandi
+- [~] Interfaccia "10-foot": elenco sopra il video, menù rapido e guida a griglia per la TV (`tv_*.dart`), stessa grandezza
+      su ogni box. Manca la prova su un dispositivo; Impostazioni, gestore ed editor usano le pagine del desktop
 - [ ] **Cambio automatico della frequenza dello schermo** (50/60 Hz) in base al flusso: in Italia le TV sono a 50 fps,
       senza adattamento le immagini scattano
 - [ ] Passthrough audio (AC3/E-AC3/DTS) verso soundbar/AV-receiver e gestione HDR
@@ -770,7 +774,7 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 
 ## Fire TV Stick e box TV
 - [ ] **Fire OS (Android)**: Fire TV Stick 4K Plus / 4K Max e precedenti. Stessa build Android TV, con:
-      navigazione solo D-pad (telecomando Fire TV: niente numeri, pochi tasti → menù rapido con tasto ☰),
+      navigazione solo D-pad (fatta: menù rapido con ☰ o OK tenuto premuto),
       niente servizi Google (no Play Services/Firebase), poca RAM (1–2 GB) e storage ridotto
 - [ ] Prestazioni su hardware modesto: liste virtualizzate, EPG su SQLite, decodifica MediaCodec, cache contenuta
 - [ ] Distribuzione: APK diretto (installazione da sorgenti sconosciute) e valutare Amazon Appstore (verificare compatibilità con GPL)
