@@ -30,13 +30,14 @@ const tvHtml = r'''
   <footer id="hints"></footer>
 </section>
 <section id="bar" hidden>
-  <p id="bar-number"></p>
-  <div>
-    <h2 id="bar-name"></h2>
-    <p id="bar-now"></p>
+  <div id="bar-logo"><img id="bar-image" alt="" hidden><span id="bar-letters"></span></div>
+  <div id="bar-main">
+    <div class="line-top"><span id="bar-number"></span><h2 id="bar-name"></h2><span id="bar-tags"></span><span id="bar-clock"></span></div>
+    <div class="line-now"><p id="bar-now"></p><p id="bar-left"></p></div>
     <div class="progress"><span id="bar-progress"></span></div>
     <p id="bar-next"></p>
   </div>
+  <div id="bar-foot"><div id="bar-buttons"></div><p id="bar-hints"></p></div>
 </section>
 <section id="panel" hidden>
   <header><h1 id="panel-title"></h1><p id="panel-note"></p></header>
@@ -57,6 +58,7 @@ const tvHtml = r'''
     <div id="guide-rows"></div>
     <div id="guide-now"></div>
   </div>
+  <p id="guide-none" role="status" hidden></p>
   <div id="guide-about" aria-live="polite">
     <h2 id="guide-name"></h2>
     <p id="guide-facts"></p>
@@ -115,12 +117,32 @@ h1 { font-size: 3rem; }
 .progress span { display: block; height: 100%; width: 0; background: var(--accent); }
 .active .row.selected .progress { background: rgba(6, 38, 29, .3); }
 .active .row.selected .progress span { background: var(--on-accent); }
-#bar { position: absolute; left: 4.8rem; right: 4.8rem; bottom: 2.7rem; padding: 2rem 2.5rem; border-radius: 1.2rem; background: var(--panel); display: flex; gap: 2.5rem; align-items: center; }
-#bar > div { flex: 1; min-width: 0; }
-#bar p, #bar h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#bar .progress { margin: .8rem 0; }
-#bar-number { font-size: 4.5rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
-#bar-next { color: var(--soft); }
+/* Barra sul video: entra ed esce con opacità e spostamento, i soli effetti che
+   non pesano sul processore della TV. */
+#bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 9rem 4.8rem 2.7rem; display: grid; grid-template-columns: auto 1fr; gap: 1.6rem 2.8rem; align-items: center; background: linear-gradient(to top, rgba(8, 13, 11, .97) 55%, rgba(8, 13, 11, .8) 78%, transparent); transition: opacity .22s ease-out, transform .22s ease-out; }
+#bar[hidden] { display: grid !important; opacity: 0; transform: translateY(2.5rem); visibility: hidden; pointer-events: none; transition: opacity .3s ease-in, transform .3s ease-in, visibility 0s .3s; }
+@media (prefers-reduced-motion: reduce) { #bar, #bar[hidden] { transition: none; } }
+#bar-logo { width: 15rem; height: 11rem; padding: 1.2rem; border-radius: 1.4rem; background: rgba(255, 255, 255, .1); display: flex; align-items: center; justify-content: center; }
+#bar-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+#bar-letters { font-size: 4rem; font-weight: 700; color: var(--accent); }
+#bar-main { min-width: 0; }
+#bar .line-top, #bar .line-now { display: flex; align-items: baseline; gap: 1.6rem; }
+#bar-number { font-size: 3rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+#bar-name { font-size: 3rem; line-height: 1.2; }
+#bar-name, #bar-now, #bar-next { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#bar-tags { flex: 1; min-width: max-content; display: flex; gap: .8rem; align-self: center; }
+#bar-tags span { padding: .1rem 1rem; border-radius: .6rem; background: rgba(255, 255, 255, .14); font-size: 1.4rem; font-weight: 600; white-space: nowrap; }
+#bar-tags .good { background: var(--accent); color: var(--on-accent); }
+#bar-tags .live { background: #b3261e; color: #fff; }
+#bar-clock { font-size: 2.2rem; font-variant-numeric: tabular-nums; }
+#bar-now { flex: 1; font-size: 2rem; }
+#bar-left, #bar-next { color: var(--soft); white-space: nowrap; }
+#bar .progress { margin: .9rem 0; }
+#bar-foot { grid-column: 1 / 3; display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
+#bar-buttons { flex: none; display: flex; gap: 1rem; }
+#bar-buttons button { padding: .8rem 1.8rem; font: inherit; font-size: 1.6rem; color: inherit; background: rgba(255, 255, 255, .1); border: .25rem solid transparent; border-radius: 4rem; cursor: pointer; white-space: nowrap; }
+#bar-buttons .selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
+#bar-hints { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--soft); font-size: 1.5rem; white-space: nowrap; }
 #panel { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 2.7rem 4.8rem; background: var(--bg); display: grid; grid-template: auto auto 1fr auto / 34rem 1fr; gap: 1.5rem 2.5rem; }
 #panel header { grid-column: 1 / 3; display: flex; justify-content: space-between; align-items: baseline; gap: 2rem; }
 #panel h1 { font-size: 2.25rem; color: var(--accent); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -163,6 +185,7 @@ h1 { font-size: 3rem; }
 .cell.live { background: #2b433b; }
 .cell.selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
 #guide-now { position: absolute; top: 2.6rem; bottom: .5rem; left: calc(26rem + (100% - 26rem) * var(--at, 0)); width: .2rem; background: #fff; pointer-events: none; }
+#guide-none { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: 84rem; padding: 2.5rem; border-radius: 1.2rem; background: var(--bg); border: .15rem solid var(--soft); white-space: pre-line; }
 #guide-about { overflow: hidden; }
 #guide-about h2, #guide-facts { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #guide-facts, #guide-hints { color: var(--soft); font-size: 1.5rem; }
@@ -404,7 +427,7 @@ function render() {
   });
   $('hints').textContent = column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
+    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -467,7 +490,7 @@ function stop() {
   close();
   playing = null;
   paused = false;
-  $('bar').hidden = true;
+  hideBar();
 }
 
 /// Lo stesso canale può avere più varianti (SD, HD, riserva, altre liste): si
@@ -669,37 +692,105 @@ function zap(step) {
   play(shown[((i < 0 ? selected : i + step) + shown.length) % shown.length]);
 }
 
-let barTimer;
+let barTimer, action = -1;   // action: pulsante scelto nella barra, -1 = nessuno
 function showBar() {
+  if ($('bar').hidden) action = -1;
   $('bar').hidden = false;
   drawBar();
   if (playing && !playing.item) askProgrammes([playing]);
   clearTimeout(barTimer);
-  barTimer = setTimeout(() => { $('bar').hidden = true; }, 5000);
+  barTimer = setTimeout(hideBar, action < 0 ? 5000 : 10000);
+}
+function hideBar() {
+  clearTimeout(barTimer);
+  action = -1;
+  $('bar').hidden = true;
+}
+
+/// Ciò che si può fare col canale: la freccia → porta qui, così non serve
+/// sapere a memoria i tasti (né averli).
+function actions() {
+  const c = playing;
+  if (!c || c.item) return [];
+  const all = c.variants;
+  return [
+    ['▦ Guida TV', () => guide.open()],
+    ['☰ Canali', openList],
+    ...(all ? [['Versione ' + (versionOf(c) + 1) + ' di ' + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
+    ...(extra ? extra.actions(c) : []),
+  ];
+}
+
+function barKey(key) {
+  const all = actions();
+  if (key === 'left') action--;
+  else if (key === 'right') action = Math.min(all.length - 1, action + 1);
+  else if (key === 'back') { hideBar(); return true; }
+  else if (key === 'ok') { all[Math.min(action, all.length - 1)][1](); return true; }
+  else return false;
+  showBar();
+  return true;
+}
+
+/// Qualità vera dell'immagine, non quella promessa dal nome.
+function quality(video) {
+  const w = video ? video.videoWidth : 0, h = video ? video.videoHeight : 0;
+  if (!w) return '';
+  return w >= 3200 || h >= 2000 ? '4K' : w >= 1800 || h >= 1000 ? 'Full HD' : w >= 1200 || h >= 700 ? 'HD' : 'SD';
 }
 
 function drawBar() {
   if ($('bar').hidden || !playing) return;
-  if (playing.item) {
-    const video = $('stage').querySelector('video');
-    const at = video ? extra.position(playing, video) : playing.at, total = video ? extra.length(playing, video) : playing.total;
-    $('bar-number').textContent = '';
-    $('bar-name').textContent = playing.name;
-    $('bar-now').textContent = extra.clock(at) + (total ? ' di ' + extra.clock(total) : '') + (playing.about ? '  ·  ' + playing.about : '');
-    $('bar-progress').parentNode.hidden = !total;
-    $('bar-progress').style.width = (total ? Math.min(100, at / total * 100) : 0) + '%';
-    $('bar-next').textContent = '← → indietro o avanti di 30 secondi · CH+ CH− di 10 minuti · Indietro torna all\'elenco';
-    return;
+  const c = playing, video = $('stage').querySelector('video'), tags = [];
+  const image = $('bar-image'), logo = c.logo || '';
+  if (image.dataset.src !== logo) {
+    image.dataset.src = logo;
+    image.hidden = true;
+    if (logo) image.src = logo; else image.removeAttribute('src');
   }
-  const p = programmes.get(playing.id) || {};
-  $('bar-number').textContent = numberOf(playing);
-  const all = playing.variants, at = versionOf(playing);
-  $('bar-name').textContent = all ? all[at].name + '  (' + (at + 1) + ' di ' + all.length + ', → cambia)' : playing.name;
-  $('bar-now').textContent = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + '  ' + p.now.title : playing.groupName;
-  $('bar-progress').parentNode.hidden = !p.now;
-  $('bar-progress').style.width = percent(p.now);
-  $('bar-next').textContent = p.next ? 'Dopo, alle ' + hour(p.next.start) + ': ' + p.next.title : '';
+  $('bar-letters').hidden = !image.hidden;
+  $('bar-letters').textContent = c.item ? '▶' : c.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  $('bar-clock').textContent = hour(Date.now());
+  const picture = quality(video);
+  if (picture) tags.push([picture, picture === 'SD' ? '' : 'good']);
+  let now, left = '', next, done, hints;
+  if (c.item) {
+    const at = video ? extra.position(c, video) : c.at, total = video ? extra.length(c, video) : c.total;
+    now = extra.clock(at) + (total ? ' di ' + extra.clock(total) : '') + (c.about ? '  ·  ' + c.about : '');
+    if (total) left = 'mancano ' + extra.clock(Math.max(0, total - at));
+    next = '';
+    done = total ? Math.min(100, at / total * 100) + '%' : null;
+    hints = '← → 30 secondi · CH+ CH− 10 minuti · OK pausa · Indietro all\'elenco';
+  } else {
+    const p = programmes.get(c.id) || {}, all = c.variants;
+    if (all && all[versionOf(c)].name !== c.name) tags.push([all[versionOf(c)].name, '']);
+    if (extra && extra.active()) tags.push(...extra.tags(c));
+    now = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + '  ' + p.now.title : c.groupName;
+    if (p.now) left = 'ancora ' + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + ' min';
+    next = p.next ? 'Dopo, alle ' + hour(p.next.start) + ': ' + p.next.title : '';
+    done = p.now ? percent(p.now) : null;
+    hints = action < 0 ? '→ guida e comandi · ↑ ↓ canale · OK elenco' : 'OK conferma';
+  }
+  $('bar-number').textContent = c.item ? '' : numberOf(c);
+  $('bar-name').textContent = c.name;
+  $('bar-tags').replaceChildren(...tags.map(([text, kind]) => element('span', kind, text)));
+  $('bar-now').textContent = now;
+  $('bar-left').textContent = left;
+  $('bar-next').textContent = next;
+  $('bar-progress').parentNode.hidden = done === null;
+  $('bar-progress').style.width = done || 0;
+  $('bar-buttons').replaceChildren(...actions().map(([name], i) => {
+    const e = element('button', i === action ? 'selected' : '', name);
+    e.type = 'button';
+    e.tabIndex = -1;
+    e.dataset.action = i;
+    return e;
+  }));
+  $('bar-hints').textContent = hints;
 }
+$('bar-image').onload = () => { $('bar-image').hidden = false; $('bar-letters').hidden = true; };
+$('bar-image').onerror = () => { $('bar-image').hidden = true; $('bar-letters').hidden = false; };
+$('bar-buttons').addEventListener('click', (e) => { const i = e.target.dataset.action; if (i !== undefined) { action = Number(i); barKey('ok'); } });
 
 // -------------------------------------------------------------- telecomando
 
@@ -709,9 +800,9 @@ function show(name) {
   $('browse').hidden = name !== 'browse';
   $('panel').hidden = name !== 'panel';
   $('guide').hidden = name !== 'guide';
-  if (name === 'panel' || name === 'guide') $('bar').hidden = true;
+  if (name === 'panel' || name === 'guide') hideBar();
   if (name === 'guide') guide.draw();
-  if (name === 'browse') { $('bar').hidden = true; render(); }
+  if (name === 'browse') { hideBar(); render(); }
 }
 
 let digits = '', digitsTimer;
@@ -813,6 +904,7 @@ function watchKey(key) {
     showBar();
     return true;
   }
+  if (action >= 0 && !$('bar').hidden && barKey(key)) return true;
   switch (key) {
     case 'up': case 'pageUp': zap(1); break;
     case 'down': case 'pageDown': zap(-1); break;
@@ -822,7 +914,7 @@ function watchKey(key) {
       else openList();
       break;
     case 'left': openList(); break;
-    case 'right': if (playing && playing.variants) nextVersion(playing); else showBar(); break;
+    case 'right': showBar(); action = 0; showBar(); break;
     case 'info': showBar(); break;
     case 'green': case 'guide': guide.open(); break;
     case 'play': togglePause(false); break;
@@ -1555,13 +1647,29 @@ extra = {
   vpn: false,
   channel: (c) => (features ? openGuide(c) : chooseVpn(c)),
   key(name) {
-    if (!features) return false;
     const c = view === 'watch' ? playing : view === 'browse' ? shown[selected] : view === 'guide' ? guide.channel() : null;
+    if (!features) {
+      if (name !== 'yellow' || !extra.vpn || !c) return false;
+      chooseVpn(c);
+      return true;
+    }
     if (name === 'blue') { openSearch(); return true; }
     if (!c || c.item) return false;
     if (name === 'red') recordNow(c); else if (name === 'yellow') toggleFavorite(c).then(render); else return false;
     return true;
   },
+  /// Pulsanti e etichette per la barra sul video.
+  actions: (c) => (!features ? extra.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : [] : [
+    ...(features.recordings ? [['● Registra', () => recordNow(c)]] : []),
+    [isFavorite(c) ? '★ Togli dai preferiti' : '☆ Preferito', () => toggleFavorite(c).then(showBar)],
+    ['Programmi del canale', () => openGuide(c)],
+    ...(features.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : []),
+  ]),
+  tags: (c) => [
+    ...(recordings.some((r) => r.channelId === c.id && r.state === 'recording') ? [['● REC', 'live']] : []),
+    ...(isFavorite(c) ? [['★', '']] : []),
+    ...(c.replayDays ? [['Replay', '']] : []),
+  ],
   modal: () => !!choice,
   choiceKey,
   panelKey,
@@ -1613,6 +1721,7 @@ const tvGuideJs = r'''
   let row = 0, cursor = 0, start = 0, button = -1, from = 'browse', timer;
   // Pezzi di sei ore: chiave «canale@pezzo» → { at, list }.
   let blocks = new Map();
+  let origin = null;   // { sources, loading }: da dove viene la guida
   const keyOf = (c, b) => c.id + '@' + b;
 
   const canDo = () => !!extra && extra.active();
@@ -1660,6 +1769,36 @@ const tvGuideJs = r'''
         }
       }
     }, 200);
+  }
+
+  /// Una griglia vuota dice perché, e che cosa fare.
+  function drawNone() {
+    const top = topRow(), near = shown.slice(top, top + ROWS);
+    const empty = near.length > 0 && !!origin && near.every((c) => blocks.has(keyOf(c, Math.floor(start / BLOCK))) && !listOf(c).length);
+    $('guide-none').hidden = !empty;
+    if (!empty) return;
+    const where = host
+      ? 'Da «Liste e impostazioni» (in fondo ai gruppi) apri dal telefono la pagina per gestire le liste, modifica la lista e scrivi il «Link della guida XMLTV».'
+      : 'Nella pagina di amministrazione del server, in «Guide EPG», aggiungi un indirizzo XMLTV.';
+    $('guide-none').textContent = origin.loading
+      ? 'Sto caricando la guida TV…\nLa prima volta può volerci qualche minuto.'
+      : !origin.sources
+        ? 'Queste liste non hanno una guida TV.\n' + where
+        : 'La guida non ha programmi per questi canali a quest\'ora.\nProva un\'altra ora o altri canali. Se manca sempre, puoi indicare un\'altra guida. ' + where;
+  }
+
+  /// Finché la guida si sta caricando si torna a guardare.
+  let asking;
+  async function askOrigin() {
+    clearTimeout(asking);
+    try {
+      const was = origin && origin.loading;
+      origin = await get('guide-state');
+      if (was && !origin.loading) blocks = new Map();
+    } catch (e) { origin = origin || { sources: 1, loading: false }; }
+    if (view !== 'guide') return;
+    draw();
+    if (origin.loading) asking = setTimeout(askOrigin, 5000);
   }
 
   const topRow = () => Math.max(0, Math.min(row - Math.floor(ROWS / 2), shown.length - ROWS));
@@ -1719,6 +1858,7 @@ const tvGuideJs = r'''
       e.append(head, line);
       return e;
     }));
+    drawNone();
     $('guide-now').hidden = now < start || now > start + SPAN;
     $('guide-now').style.setProperty('--at', (now - start) / SPAN);
     const c = shown[row], p = programmeAt(c, cursor);
@@ -1795,6 +1935,7 @@ const tvGuideJs = r'''
       cursor = Date.now();
       start = half(cursor);
       show('guide');
+      askOrigin();
     },
     close() {
       if (from === 'watch' && playing) { show('watch'); return; }

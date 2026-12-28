@@ -21,13 +21,14 @@
   <footer id="hints"></footer>
 </section>
 <section id="bar" hidden>
-  <p id="bar-number"></p>
-  <div>
-    <h2 id="bar-name"></h2>
-    <p id="bar-now"></p>
+  <div id="bar-logo"><img id="bar-image" alt="" hidden><span id="bar-letters"></span></div>
+  <div id="bar-main">
+    <div class="line-top"><span id="bar-number"></span><h2 id="bar-name"></h2><span id="bar-tags"></span><span id="bar-clock"></span></div>
+    <div class="line-now"><p id="bar-now"></p><p id="bar-left"></p></div>
     <div class="progress"><span id="bar-progress"></span></div>
     <p id="bar-next"></p>
   </div>
+  <div id="bar-foot"><div id="bar-buttons"></div><p id="bar-hints"></p></div>
 </section>
 <section id="panel" hidden>
   <header><h1 id="panel-title"></h1><p id="panel-note"></p></header>
@@ -48,6 +49,7 @@
     <div id="guide-rows"></div>
     <div id="guide-now"></div>
   </div>
+  <p id="guide-none" role="status" hidden></p>
   <div id="guide-about" aria-live="polite">
     <h2 id="guide-name"></h2>
     <p id="guide-facts"></p>

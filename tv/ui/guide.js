@@ -18,6 +18,7 @@
   let row = 0, cursor = 0, start = 0, button = -1, from = 'browse', timer;
   // Pezzi di sei ore: chiave «canale@pezzo» → { at, list }.
   let blocks = new Map();
+  let origin = null;   // { sources, loading }: da dove viene la guida
   const keyOf = (c, b) => c.id + '@' + b;
 
   const canDo = () => !!extra && extra.active();
@@ -65,6 +66,36 @@
         }
       }
     }, 200);
+  }
+
+  /// Una griglia vuota dice perché, e che cosa fare.
+  function drawNone() {
+    const top = topRow(), near = shown.slice(top, top + ROWS);
+    const empty = near.length > 0 && !!origin && near.every((c) => blocks.has(keyOf(c, Math.floor(start / BLOCK))) && !listOf(c).length);
+    $('guide-none').hidden = !empty;
+    if (!empty) return;
+    const where = host
+      ? 'Da «Liste e impostazioni» (in fondo ai gruppi) apri dal telefono la pagina per gestire le liste, modifica la lista e scrivi il «Link della guida XMLTV».'
+      : 'Nella pagina di amministrazione del server, in «Guide EPG», aggiungi un indirizzo XMLTV.';
+    $('guide-none').textContent = origin.loading
+      ? 'Sto caricando la guida TV…\nLa prima volta può volerci qualche minuto.'
+      : !origin.sources
+        ? 'Queste liste non hanno una guida TV.\n' + where
+        : 'La guida non ha programmi per questi canali a quest\'ora.\nProva un\'altra ora o altri canali. Se manca sempre, puoi indicare un\'altra guida. ' + where;
+  }
+
+  /// Finché la guida si sta caricando si torna a guardare.
+  let asking;
+  async function askOrigin() {
+    clearTimeout(asking);
+    try {
+      const was = origin && origin.loading;
+      origin = await get('guide-state');
+      if (was && !origin.loading) blocks = new Map();
+    } catch (e) { origin = origin || { sources: 1, loading: false }; }
+    if (view !== 'guide') return;
+    draw();
+    if (origin.loading) asking = setTimeout(askOrigin, 5000);
   }
 
   const topRow = () => Math.max(0, Math.min(row - Math.floor(ROWS / 2), shown.length - ROWS));
@@ -124,6 +155,7 @@
       e.append(head, line);
       return e;
     }));
+    drawNone();
     $('guide-now').hidden = now < start || now > start + SPAN;
     $('guide-now').style.setProperty('--at', (now - start) / SPAN);
     const c = shown[row], p = programmeAt(c, cursor);
@@ -200,6 +232,7 @@
       cursor = Date.now();
       start = half(cursor);
       show('guide');
+      askOrigin();
     },
     close() {
       if (from === 'watch' && playing) { show('watch'); return; }
