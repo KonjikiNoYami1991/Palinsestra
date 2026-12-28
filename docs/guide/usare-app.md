@@ -455,6 +455,23 @@ Dai menù, con **Ctrl** (su Mac **⌘**):
 
 Con un telecomando: 🔴 preferiti · 🟢 guida · 🟡 canale di prima · 🔵 aiuto. Sulla TV c'è di più: vedi qui sotto.
 
+## Info tecniche e link del canale
+
+**Info tecniche** (tasto **I**, o il pulsante nella barra) dice risoluzione, fotogrammi, codec, HDR, audio e lingua, bitrate,
+buffer, fotogrammi persi, tipo di flusso, decodifica e VPN. Resta aperto mentre guardi. Sulla TV è tra i primi pulsanti
+della barra (**→** sul video) e si chiude con **Indietro**; sul telefono in verticale sta sotto il video.
+Ciò che il lettore non sa dire è «non disponibile».
+
+**Mostra link** è nel menù del canale (tasto destro, o tieni premuto), nel menù **Canali** e, mentre guardi, nella barra
+della TV o nelle info tecniche. Non serve avviare il canale.
+
+- Utente, password e token sono coperti finché non premi **Mostra tutto**. **Copia** prende il link intero e avvisa se li contiene.
+- **Dove porta?** segue i rinvii del sito e mostra l'indirizzo finale. Apre per un attimo un collegamento: se il fornitore
+  ne permette uno solo, può interrompere ciò che stai guardando.
+- Sulla TV c'è il **codice QR**, fatto dall'app senza servizi esterni.
+- Dei canali protetti si vede solo l'indirizzo, mai chiavi o licenze.
+- Con il controllo parentale attivo serve il PIN.
+
 ## 📺 Dal divano, col telecomando
 
 Su Android TV, Google TV, Fire TV e box l'app passa da sola all'**interfaccia per la TV**: video a tutto schermo e tutto

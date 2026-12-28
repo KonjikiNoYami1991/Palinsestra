@@ -18,6 +18,7 @@ import '../playback.dart';
 import '../settings.dart';
 import '../sleep_timer.dart';
 import '../stream_stats.dart';
+import '../vpn.dart';
 import '../window.dart';
 import 'drm_surface.dart';
 import 'home_page.dart' show ChannelLogo;
@@ -72,7 +73,19 @@ class PlayerPane extends StatefulWidget {
     this.controls,
     this.onControlsHidden,
     this.leading = const [],
+    this.vpn,
+    this.onLink,
+    this.statsBelow = false,
   });
+
+  /// Le info tecniche stanno sotto il video, a cura di chi lo contiene.
+  final bool statsBelow;
+
+  /// Per dire nelle info tecniche da che VPN passa il canale.
+  final VpnController? vpn;
+
+  /// Mostra il link del canale in visione.
+  final VoidCallback? onLink;
 
   /// Contiene il focus dei comandi: serve al telecomando per entrarci.
   final FocusNode? controls;
@@ -420,7 +433,14 @@ class _PlayerPaneState extends State<PlayerPane> {
             tiles,
             pip!.settings.pipSize,
           );
-    final stats = p.showStats.value && p.channel != null;
+    final stats = p.showStats.value && p.channel != null && !widget.statsBelow;
+    final tv = TvScope.of(context);
+    // Dal divano, o col telefono di traverso, le righe non starebbero in altezza.
+    final columns =
+        (tv || size.height < 520) &&
+            size.width >= StreamInfoPanel.width * 2 + 24
+        ? 2
+        : 1;
     _measureBar();
     return MouseRegion(
       // Mouse fermo sul video: sparisce anche il puntatore.
@@ -469,7 +489,9 @@ class _PlayerPaneState extends State<PlayerPane> {
                           bar: _bar,
                           top: 60,
                           left:
-                              (stats ? StreamInfoPanel.width + 24 : 0) +
+                              (stats
+                                  ? StreamInfoPanel.width * columns + 24
+                                  : 0) +
                               (tiles > 0 && corner.left
                                   ? tile.width + pipGap * 2
                                   : 0),
@@ -497,13 +519,22 @@ class _PlayerPaneState extends State<PlayerPane> {
               if (stats)
                 Positioned(
                   key: const ValueKey('stats'),
-                  top: 12,
+                  top: tv ? TvScope.margin.top : 12,
                   bottom: 12,
-                  left: tiles > 0 && corner.left ? tile.width + pipGap * 2 : 12,
+                  left: tiles > 0 && corner.left
+                      ? tile.width + pipGap * 2
+                      : tv
+                      ? TvScope.margin.left
+                      : 12,
                   child: Align(
                     alignment: Alignment.topLeft,
                     widthFactor: 1,
-                    child: StreamInfoPanel(playback: p),
+                    child: StreamInfoPanel(
+                      playback: p,
+                      vpn: widget.vpn,
+                      onLink: widget.onLink,
+                      columns: columns,
+                    ),
                   ),
                 ),
               if (_volumeShown && p.channel != null)
@@ -1012,6 +1043,8 @@ class _InfoBar extends StatelessWidget {
       ),
   ];
 
+  void _toggleStats() => playback.showStats.value = !playback.showStats.value;
+
   List<Widget> _tools(
     BuildContext context,
     ChannelNode channel,
@@ -1044,14 +1077,25 @@ class _InfoBar extends StatelessWidget {
       Icons.subtitles_outlined,
       () => showTracksDialog(context, playback, settings: settings),
     ),
-    _button(
-      'player-stats',
-      playback.showStats.value
-          ? 'Chiudi le info tecniche (I)'
-          : 'Info tecniche (I)',
-      Icons.analytics_outlined,
-      () => playback.showStats.value = !playback.showStats.value,
-    ),
+    // Sulla TV è già tra i pulsanti scritti; col dito serve l'etichetta, dove
+    // non spinge fuori gli altri pulsanti.
+    if (TouchScope.of(context) && !TvScope.of(context) && !compact)
+      TextButton.icon(
+        key: const Key('player-stats'),
+        style: TextButton.styleFrom(foregroundColor: Colors.white),
+        onPressed: _toggleStats,
+        icon: const Icon(Icons.analytics_outlined),
+        label: const Text('Info tecniche'),
+      )
+    else if (!TvScope.of(context))
+      _button(
+        'player-stats',
+        playback.showStats.value
+            ? 'Chiudi le info tecniche (I)'
+            : 'Info tecniche (I)',
+        Icons.analytics_outlined,
+        _toggleStats,
+      ),
     _SleepButton(timer: playback.sleepTimer, programmeEnd: programmeEnd),
     ...extra,
     // Sulla TV il volume è quello del telecomando.

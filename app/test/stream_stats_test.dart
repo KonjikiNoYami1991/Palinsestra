@@ -13,22 +13,39 @@ import 'package:palinsestra/src/ui/app.dart';
 import 'helpers.dart';
 
 void main() {
-  test('descrizione: solo i dati presenti, decodifica sempre', () {
-    expect(const StreamStats().describe(), [('Decodifica', 'software')]);
+  test('descrizione: righe sempre presenti, ciò che manca lo si dice', () {
+    final empty = Map.fromEntries(
+      const StreamStats().describe().map((r) => MapEntry(r.$1, r.$2)),
+    );
+    expect(empty.remove('Decodifica'), 'software');
+    expect(empty.values.toSet(), {StreamStats.missing});
+    expect(empty.keys, contains('Fotogrammi persi'));
+
     const s = StreamStats(
       width: 1280,
       height: 720,
       audioCodec: 'aac',
       audioBitrate: 128000,
       hwdec: 'no',
+      gamma: 'hlg',
+      pixelFormat: 'yuv420p10',
+      container: 'hls',
+      dropped: 0,
     );
     expect(s.hardware, isFalse);
-    expect(s.describe(), [
-      ('Risoluzione', '1280×720 (HD)'),
-      ('Audio', 'aac'),
-      ('Bitrate audio', '128 kbit/s'),
-      ('Decodifica', 'software'),
-    ]);
+    expect(
+      s.describe(),
+      containsAll([
+        ('Risoluzione', '1280×720 (HD)'),
+        ('Profilo', '10 bit'),
+        ('HDR', 'sì, HLG'),
+        ('Audio', 'aac'),
+        ('Bitrate audio', '128 kbit/s'),
+        ('Fotogrammi persi', '0'),
+        ('Flusso', 'HLS'),
+        ('Decodifica', 'software'),
+      ]),
+    );
     expect(formatBitrate(4.25e6), '4.3 Mbit/s');
   });
 
@@ -83,8 +100,19 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('hardware (vaapi)'), findsOneWidget);
-    playback.showStats.value = false;
+
+    // Sul telefono stanno sotto il video, e Indietro le chiude.
+    tester.view.physicalSize = const Size(390, 800);
     await tester.pump();
+    await tester.pump();
+    expect(
+      tester.getTopLeft(find.byKey(const Key('stream-info'))).dy,
+      greaterThan(390 * 9 / 16),
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byKey(const Key('stream-info')), findsNothing);
+    expect(playback.channel, isNotNull);
   });
 
   testWidgets(

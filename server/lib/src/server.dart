@@ -399,6 +399,8 @@ final class PalinsestraServer {
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
         return _json(req.response, await _tvGuide(req, viewer));
+      case ['tv', 'link']:
+        return _channelLink(req, _viewer(req));
       case ['tv', 'vpn']:
         return _channelVpn(req, _viewer(req));
       case ['health']:
@@ -868,6 +870,41 @@ final class PalinsestraServer {
   /// si legge e si sceglie. Con `of=group` o `of=playlist` vale per il suo
   /// gruppo o la sua playlist. È una scelta per tutti, quindi chi è un utente
   /// con i suoi limiti può solo leggere.
+  Future<void> _channelLink(HttpRequest req, _Viewer viewer) async {
+    _allow(req, const {'GET'});
+    final id = req.uri.queryParameters['channel'] ?? '';
+    // Con l'id di una variante si risponde comunque per il canale.
+    final channel = _library[id.split('~').first];
+    if (channel == null || !viewer.sees(channel)) throw _notFound;
+    // Il link del fornitore può contenere le credenziali dell'abbonamento:
+    // solo a chi amministra, o a chi ne ha avuto il permesso.
+    final provider =
+        tokens.levelOf(_headerToken(req)) == AccessLevel.admin ||
+        (viewer.user?.providerLinks ?? false);
+    final base = _base(req);
+    final versions = <Object?>[];
+    for (final v in channel.versions) {
+      final chosen = v.chosen!;
+      final vid = identical(chosen, channel.node.primary) ? channel.id : v.id;
+      final server = v.relayable(hub.resolver).firstOrNull == chosen
+          ? '$base/stream/$vid?token=${viewer.token}'
+          : null;
+      // Dei canali protetti si dà solo l'indirizzo, mai chiavi o licenze.
+      final url = provider ? chosen.entry.streamUrl : server;
+      if (url == null) continue;
+      versions.add({
+        'id': vid,
+        'name': chosen.title,
+        'url': url,
+        'hidden': coverLink(url),
+        'server': ?server,
+        if (server != null) 'serverHidden': coverLink(server),
+        'source': chosen.source.name,
+      });
+    }
+    return _json(req.response, {'versions': versions, 'provider': provider});
+  }
+
   Future<void> _channelVpn(HttpRequest req, _Viewer viewer) async {
     _allow(req, const {'GET', 'PUT'});
     final id = req.uri.queryParameters['channel'] ?? '';
@@ -1999,6 +2036,7 @@ final class PalinsestraServer {
         recordings: _typed<bool>(body, 'recordings'),
         films: _typed<bool>(body, 'films'),
         record: _typed<bool>(body, 'record'),
+        providerLinks: _typed<bool>(body, 'providerLinks'),
       ),
     );
   }
@@ -2014,6 +2052,7 @@ final class PalinsestraServer {
           'recordings': u.recordings,
           'films': u.films,
           'record': u.record,
+          'providerLinks': u.providerLinks,
           'playlistUrl': '$base/playlist.m3u?token=${u.token}',
           'guideUrl': '$base/epg.xml.gz?token=${u.token}',
         },

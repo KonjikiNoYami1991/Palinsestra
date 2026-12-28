@@ -308,17 +308,22 @@ function chooseVpn(c, done, of) {
 function showLink(c, done) {
   attempted(async () => {
     const { versions, provider } = await read('tv/link?channel=' + encodeURIComponent(c.id));
+    if (!versions.length) { say('Il server non può inoltrare questo canale: il link lo vede solo chi ha il permesso.', true); return; }
     let i = Math.max(0, versions.findIndex((v) => c.variants && v.id === c.variants[versionOf(c)].id)), all = false;
     const draw = (selected) => {
       const v = versions[i], secret = [[v.url, v.hidden], [v.final, v.finalHidden]].some(([a, b]) => a && b && a !== b), open = all || !secret;
       const text = (versions.length > 1 ? 'Versione ' + (i + 1) + ' di ' + versions.length + ': ' + v.name + '\n\n' : '')
         + (open ? v.url : v.hidden)
-        + (v.final ? '\n\nPorta a:\n' + (open ? v.final : v.finalHidden || v.final) : '')
+        + (v.final ? '\n\nPorta a:\n' + (open ? v.final : v.finalHidden || v.final) : v.followed ? '\n\nNon rimanda ad altri indirizzi.' : '')
         + (provider ? '' : '\n\nÈ il link del server: quello del fornitore lo vede chi lo amministra.')
         + (open ? secret ? '\n\nContiene la password o il token: non mostrarlo a chi non conosci.' : '' : '\n\nUtente, password e token sono coperti.');
       const options = [];
       if (secret) options.push([all ? 'Copri di nuovo' : 'Mostra tutto, con il codice QR', () => { all = !all; draw(); }]);
       if (versions.length > 1) options.push(['Versione dopo', () => { i = (i + 1) % versions.length; draw(secret ? 1 : 0); }]);
+      if (v.followed === false) options.push(['Dove porta?', () => attempted(async () => {
+        Object.assign(v, (await read('tv/link?channel=' + encodeURIComponent(c.id) + '&follow=' + encodeURIComponent(v.id))).versions[i]);
+        draw();
+      })]);
       // Sulla TV non c'è dove incollare.
       if (!host && navigator.clipboard) options.push(['Copia il link intero', () => attempted(async () => { await navigator.clipboard.writeText(v.url); say('Link copiato.', true); })]);
       options.push(['Chiudi', done]);

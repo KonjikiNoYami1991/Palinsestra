@@ -64,7 +64,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       declinazione completa anche in inglese, nota DRM)
 - [x] Repo, README (italiano e inglese), licenza GPL-3.0-or-later
 - [x] `tools/bootstrap.sh` (Dart SDK + dipendenze) e `tools/check.sh` (format + analyze + test a output minimo)
-- [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` su push/PR, solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire
+- [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` (dal 28/12 solo avvio a mano: repo privato, minuti finiti), solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire
 - [x] Aggiungere Flutter SDK a `bootstrap.sh` quando nasce `app/` (`tools/bootstrap.sh --flutter`)
 - [x] Dipendenze native incluse in `third_party/` (SQLite 3.55.0 compilato dal sorgente, mimalloc, libmpv per
       Windows/macOS/iOS/Android) con sha256 in `deps.tsv` e `tools/deps.sh` (verify/fetch/install): niente download da GitHub
@@ -444,6 +444,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       piccola sopra le altre, Esc per tornare; canale `palinsestra/window` scritto nei runner desktop (niente
       plugin in più). Da provare a mano su Windows e macOS; su Android serve il PiP di sistema (con `app/android/`)
 - [x] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi; pulsante e tasto I)
+- [x] Info tecniche anche su TV LG, Android TV e telefoni: profilo, HDR, lingua, fotogrammi persi, tipo di flusso, VPN
+- [x] «Mostra link» del canale ovunque, credenziali coperte finché non si chiede, codice QR locale sulle TV
+      (da provare su dispositivi veri)
 - [~] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando.
       Fatti ultimo canale (Backspace, giallo) e numeri; manca il precaricamento
 - [x] Scorciatoie da tastiera e telecomando configurabili
@@ -827,6 +830,8 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [x] Playlist M3U "pulita" e XMLTV unificata generate dal server (anche per Kodi, VLC e altri player)
 - [x] **Proxy/relay degli stream**: una sola connessione verso la sorgente condivisa tra più client
       (MPEG-TS e HLS), failover sicuro lato server, senza ricodifica
+- [x] Link di ogni canale nella pagina di amministrazione (richiesta utente): del server e originale, credenziali coperte,
+      copia; `GET /tv/link` per TV e app, link originale solo con il permesso dell'utente (`providerLinks`)
 - [x] Replay (catch-up) tramite il server; film e serie Xtream con la stessa API (`/player_api.php`)
 - [ ] Proxy: DASH, udp/rtp/rtsp, limite di connessioni per sorgente
 - [x] App: «Collega un server Palinsestra» (indirizzo e token); nell'app resta solo il token dei player

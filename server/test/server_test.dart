@@ -1630,6 +1630,81 @@ $b/page
     expect((await send('GET', '/playlist.m3u?token=$token')).statusCode, 401);
   });
 
+  test('link dei canali: quello originale solo a chi può', () async {
+    await addList();
+    final id = Uri.parse(await streamOf('Uno')).pathSegments.last;
+    Future<Map<String, Object?>> link(String token, [String? of]) async {
+      final r = await send('GET', '/tv/link?channel=${of ?? id}', token: token);
+      expect(r.statusCode, 200);
+      return jsonDecode(await text(r)) as Map<String, Object?>;
+    }
+
+    List<Object?> urls(Map<String, Object?> j) => [
+      for (final v in j['versions']! as List) (v as Map)['url'],
+    ];
+    final admin = await link(server.tokens.admin);
+    expect(admin['provider'], isTrue);
+    expect(urls(admin), ['${up.base}/live/a', '${up.base}/live/b']);
+    final first = (admin['versions']! as List).first as Map;
+    expect(first['id'], id);
+    expect(first['server'], contains('/stream/$id?token='));
+    expect(first['server'], isNot(contains(server.tokens.admin)));
+    expect(first['serverHidden'], endsWith('token=***'));
+
+    // Con il token dei player, anche nell'indirizzo, mai quello originale.
+    for (final j in [
+      await link(server.tokens.player),
+      await link(server.tokens.control),
+    ]) {
+      expect(j['provider'], isFalse);
+      expect(jsonEncode(j), isNot(contains(up.base)));
+      expect(urls(j), hasLength(2));
+    }
+    // Il server non inoltra udp: a chi non può non resta niente.
+    final quattro = server.users.add('Prova');
+    final all = await api('GET', 'channels') as List;
+    final udp =
+        all.cast<Map<String, Object?>>().firstWhere(
+              (c) => c['name'] == 'Quattro',
+            )['id']!
+            as String;
+    expect(urls(await link(quattro.token, udp)), isEmpty);
+    expect(urls(await link(server.tokens.admin, udp)), hasLength(1));
+
+    // Permesso per un utente: spento, acceso, spento.
+    final u = quattro.id;
+    expect((await link(quattro.token))['provider'], isFalse);
+    await api('PATCH', 'users/$u', body: {'providerLinks': true});
+    expect(urls(await link(quattro.token)).first, '${up.base}/live/a');
+    expect(
+      ServerUsers.load(
+        File('${tmp.path}/users.json'),
+        (_) {},
+      )[u]!.providerLinks,
+      isTrue,
+    );
+    // Un gruppo nascosto lo resta anche qui.
+    await api(
+      'PATCH',
+      'users/$u',
+      body: {
+        'hiddenGroups': ['Italia'],
+      },
+    );
+    final r = await send('GET', '/tv/link?channel=$id', token: quattro.token);
+    await r.drain<void>();
+    expect(r.statusCode, 404);
+    await api(
+      'PATCH',
+      'users/$u',
+      body: {'hiddenGroups': <String>[], 'providerLinks': false},
+    );
+    expect((await link(quattro.token))['provider'], isFalse);
+    final none = await send('GET', '/tv/link?channel=$id');
+    await none.drain<void>();
+    expect(none.statusCode, 401);
+  });
+
   test('file solo dalla cartella delle playlist', () async {
     File('${tmp.path}/fuori.m3u').writeAsStringSync('#EXTM3U\n');
     File('${tmp.path}/playlists/casa.m3u')

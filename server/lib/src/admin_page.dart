@@ -51,6 +51,7 @@ const adminHtml = '''
       <label class="check"><input type="checkbox" id="user-recordings"> Vede le registrazioni</label>
       <label class="check"><input type="checkbox" id="user-films"> Vede film e serie</label>
       <label class="check"><input type="checkbox" id="user-record"> Può registrare, dalle TV e dalle app collegate con il suo indirizzo</label>
+      <label class="check"><input type="checkbox" id="user-providerLinks"> Vede il link originale dei canali, con le credenziali del tuo abbonamento se ci sono</label>
       <fieldset>
         <legend>Gruppi da nascondere (con i loro sottogruppi)</legend>
         <div id="user-groups"></div>
@@ -110,6 +111,17 @@ const adminHtml = '''
       <input id="source-location" required autocomplete="off">
       <button>Aggiungi playlist</button>
     </form>
+  </section>
+  <section aria-labelledby="h-channels">
+    <h2 id="h-channels">Canali e link</h2>
+    <p>Il link del server va bene per ogni lettore di casa. Quello originale è del fornitore: può contenere utente e password, e all'inizio sono coperti.</p>
+    <form id="find-channel" role="search">
+      <label for="channel-text">Cerca un canale o un gruppo</label>
+      <div class="row"><input id="channel-text" type="search" autocomplete="off"><button>Cerca</button></div>
+    </form>
+    <p id="channel-count" role="status"></p>
+    <ul id="channels"></ul>
+    <button type="button" id="channel-more" class="plain" hidden>Mostra altri</button>
   </section>
   <section aria-labelledby="h-vpn">
     <h2 id="h-vpn">VPN</h2>
@@ -264,6 +276,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 40%, transparent); }
 li div { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; } li small { display: block; color: var(--soft); font-size: .9rem; }
 [hidden] { display: none !important; }
+.links { flex: 1 1 100%; padding: .25rem 0 .5rem; } .links p { margin: .75rem 0 .25rem; } .links code { display: block; padding: .5rem .75rem; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; overflow-wrap: anywhere; user-select: all; }
+.links button { margin: .5rem .5rem 0 0; }
 @media (max-width: 32rem) { .row { flex-direction: column; } }
 ''';
 
@@ -392,9 +406,102 @@ function showRecordings(all) {
 
 // Nomi uguali distinti dal gruppo.
 async function loadChannels() {
-  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, label: c.name + ' — ' + c.group.join(' › ') }));
+  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, group: c.group.join(' › '), variants: c.variants, label: c.name + ' — ' + c.group.join(' › ') }));
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
 }
+
+// Al massimo 50 righe per volta: una playlist può avere decine di migliaia di canali.
+let shownChannels = 0;
+function showChannels(more) {
+  const words = $('channel-text').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = channels.filter((c) => words.every((w) => c.label.toLowerCase().includes(w)));
+  if (!more) { shownChannels = 0; $('channels').replaceChildren(); }
+  const rows = found.slice(shownChannels, shownChannels + 50).map(channelRow);
+  $('channels').append(...rows);
+  shownChannels += rows.length;
+  $('channel-count').textContent = found.length ? shownChannels + ' di ' + found.length + (found.length === 1 ? ' canale' : ' canali') : 'Nessun canale trovato.';
+  $('channel-more').hidden = shownChannels >= found.length;
+  if (more && rows.length) rows[0].querySelector('button').focus();
+}
+
+function plainButton(text, label, action) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = text;
+  b.setAttribute('aria-label', label);
+  b.onclick = action;
+  return b;
+}
+
+function channelRow(c) {
+  const li = document.createElement('li'), box = document.createElement('div'), group = document.createElement('small');
+  group.textContent = c.group + (c.variants > 1 ? ' · ' + c.variants + ' versioni' : '');
+  box.append(c.name, group);
+  const links = document.createElement('div');
+  links.className = 'links';
+  links.hidden = true;
+  const b = plainButton('Link', 'Link di ' + c.name, async () => {
+    if (links.hidden) {
+      b.disabled = true;
+      // Fuori da v1: lo stesso indirizzo che usano le TV e le app.
+      try { drawLinks(links, c, (await api('GET', '../tv/link?channel=' + encodeURIComponent(c.id))).versions, false); }
+      catch (e) { say(e.message, true); return; }
+      finally { b.disabled = false; }
+    }
+    links.hidden = !links.hidden;
+    b.setAttribute('aria-expanded', String(!links.hidden));
+    if (!links.hidden) b.focus();
+  });
+  b.setAttribute('aria-expanded', 'false');
+  li.append(box, b, links);
+  return li;
+}
+
+function drawLinks(box, c, versions, open) {
+  const parts = [];
+  for (const v of versions) {
+    const of = versions.length > 1 ? ' · ' + v.name + ' (' + v.source + ')' : '';
+    for (const [what, full, hidden] of [['Link del server', v.server, v.serverHidden], ['Link originale', v.url, v.hidden]]) {
+      const p = document.createElement('p');
+      p.textContent = what + of;
+      parts.push(p);
+      if (!full) { p.textContent += ': non c\'è, il server non può inoltrare questo canale.'; continue; }
+      const code = document.createElement('code');
+      code.textContent = open ? full : hidden;
+      parts.push(code, plainButton('Copia', 'Copia ' + what.toLowerCase() + ' di ' + c.name + of, () => copyText(full, full === hidden ? 'Copiato.' : 'Copiato per intero: contiene credenziali, dallo solo a chi ti fidi.')));
+    }
+  }
+  if (versions.some((v) => v.url !== v.hidden || v.server !== v.serverHidden)) {
+    const b = plainButton(open ? 'Copri' : 'Mostra tutto', (open ? 'Copri le credenziali di ' : 'Mostra tutto il link di ') + c.name, () => {
+      drawLinks(box, c, versions, !open);
+      box.lastElementChild.focus();
+    });
+    parts.push(b);
+  }
+  box.replaceChildren(...parts);
+}
+
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); return say(done); } catch { /* In http gli appunti moderni non ci sono. */ }
+  const back = document.activeElement, field = document.createElement('textarea');
+  field.value = text;
+  document.body.append(field);
+  field.select();
+  const ok = document.execCommand('copy');
+  field.remove();
+  back.focus();
+  say(ok ? done : 'Copia non riuscita: seleziona il link e premi Ctrl+C.', !ok);
+}
+
+$('find-channel').onsubmit = async (e) => {
+  e.preventDefault();
+  const b = e.submitter;
+  if (b) b.disabled = true;
+  try { await loadChannels(); showChannels(false); say(''); }
+  catch (x) { say(x.message, true); }
+  finally { if (b) b.disabled = false; }
+};
+$('channel-more').onclick = () => showChannels(true);
 
 const dayNames = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
 $('rule-days').replaceChildren(...dayNames.map((d, i) => {
@@ -458,7 +565,7 @@ function showUsers(all) {
   $('tv-url').textContent = location.origin + '/tv';
   list('users', all.map((u) => ({
     title: u.name,
-    lines: [[(u.hiddenGroups.length ? (u.hiddenGroups.length === 1 ? '1 gruppo nascosto' : u.hiddenGroups.length + ' gruppi nascosti') : 'Vede tutti i canali') + (u.recordings ? '' : ' · senza registrazioni') + (u.films ? '' : ' · senza film e serie') + (u.record ? '' : ' · non può registrare')]],
+    lines: [[(u.hiddenGroups.length ? (u.hiddenGroups.length === 1 ? '1 gruppo nascosto' : u.hiddenGroups.length + ' gruppi nascosti') : 'Vede tutti i canali') + (u.recordings ? '' : ' · senza registrazioni') + (u.films ? '' : ' · senza film e serie') + (u.record ? '' : ' · non può registrare') + (u.providerLinks ? ' · vede i link originali' : '')]],
     actions: [
       ['Indirizzi e preferenze', () => editUser(u)],
       ['Elimina', async () => {
@@ -476,7 +583,7 @@ async function editUser(u) {
   $('h-edit-user').textContent = 'Preferenze di ' + u.name;
   showUserLinks(u);
   $('user-rename').value = u.name;
-  for (const k of ['recordings', 'films', 'record']) $('user-' + k).checked = u[k];
+  for (const k of ['recordings', 'films', 'record', 'providerLinks']) $('user-' + k).checked = u[k];
   // Anche i gruppi nascosti che ora non ci sono: non si perdono salvando.
   $('user-groups').replaceChildren(...[...new Set([...groups, ...u.hiddenGroups])].map((g) => {
     const label = document.createElement('label');
@@ -750,6 +857,7 @@ $('edit-user').onsubmit = (e) => {
       recordings: $('user-recordings').checked,
       films: $('user-films').checked,
       record: $('user-record').checked,
+      providerLinks: $('user-providerLinks').checked,
       hiddenGroups: [...$('user-groups').querySelectorAll('input:checked')].map((b) => b.value),
     });
     closeUser();

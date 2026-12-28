@@ -360,6 +360,47 @@ void main() {
     expect(calls, contains('SystemNavigator.pop'));
   });
 
+  testWidgets('info tecniche e link dalla barra; Indietro chiude', (
+    tester,
+  ) async {
+    await start(tester);
+    await press(tester, _ok);
+    engine.ready();
+    await settle(tester);
+    Future<void> choose(String key) async {
+      await press(tester, _right);
+      Focus.of(
+        tester.element(
+          find.descendant(
+            of: find.byKey(Key(key)),
+            matching: find.byType(Text),
+          ),
+        ),
+      ).requestFocus();
+      await tester.pump();
+      await press(tester, _ok);
+    }
+
+    await choose('osd-stats');
+    expect(find.byKey(const Key('stream-info')), findsOneWidget);
+    expect(find.text('Fotogrammi persi'), findsOneWidget);
+    expect(find.text('non disponibile'), findsWidgets);
+    expect(find.byKey(const Key('stream-info-copy')), findsNothing);
+    await back(tester); // la barra
+    expect(find.byKey(const Key('stream-info')), findsOneWidget);
+    await back(tester); // le info
+    expect(find.byKey(const Key('stream-info')), findsNothing);
+    expect(find.text('Premi ancora Indietro per uscire'), findsNothing);
+
+    await choose('osd-link');
+    expect(find.text(playback.variant!.entry.streamUrl), findsOneWidget);
+    expect(find.bySemanticsLabel('Codice QR del link'), findsOneWidget);
+    expect(find.text('Copia'), findsNothing);
+    await back(tester);
+    expect(find.text('Chiudi'), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('tenendo premuto si apre solo l\'ultimo canale', (tester) async {
     await start(tester);
     await press(tester, _ok);

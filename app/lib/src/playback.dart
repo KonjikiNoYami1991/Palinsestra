@@ -263,6 +263,11 @@ class PlaybackController extends ChangeNotifier {
   /// Riquadro delle statistiche del flusso acceso o spento (tasto `I`).
   final showStats = ValueNotifier<bool>(false);
 
+  /// Indirizzo vero di un canale `plugin://` già risolto (`null` = nessuno).
+  /// Può contenere segreti: si mostra solo in `channel_link_dialog.dart`.
+  String? get resolvedUrl => _resolvedUrl;
+  String? _resolvedUrl;
+
   /// Per quanto resta visibile la barra informazioni dopo un cambio di
   /// canale o un movimento del mouse (`null` = sempre visibile).
   Duration? infoBarTimeout = const Duration(seconds: 5);
@@ -638,6 +643,7 @@ class PlaybackController extends ChangeNotifier {
       await engine.open(local);
       return;
     }
+    _resolvedUrl = null;
     var url = v.entry.streamUrl;
     var headers = headersOf(v);
     var drm = v.drm;
@@ -666,6 +672,7 @@ class PlaybackController extends ChangeNotifier {
       if (seq != _openSeq) return;
       drm = stream.drm ?? drm;
       url = stream.url;
+      _resolvedUrl = url;
       // Gli header del broadcaster sono i più specifici e vincono.
       for (final MapEntry(:key, :value) in stream.headers.entries) {
         headers.removeWhere((k, _) => k.toLowerCase() == key.toLowerCase());

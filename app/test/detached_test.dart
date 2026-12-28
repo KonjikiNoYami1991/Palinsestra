@@ -11,6 +11,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/detached.dart';
 import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/parental.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/detached_page.dart';
@@ -51,6 +52,7 @@ void main() {
     final ChannelNode uno = lib.library!.allChannels.first;
     ChannelNode? back;
     late DetachedLink link;
+    final parental = ParentalControl();
     final engine = FakeEngine();
     await tester.runAsync(() async {
       final address = Completer<String>();
@@ -58,6 +60,7 @@ void main() {
         library: lib,
         settings: AppSettings(themeMode: ThemeMode.light, bufferSeconds: 15),
         resolver: _Resolver(),
+        parental: parental,
         start: (env) async => address.complete(env.values.single),
       )..onReturn = (c) => back = c;
       addTearDown(windows.close);
@@ -120,6 +123,31 @@ void main() {
     expect(playback.channel?.name, 'Uno HD');
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    // Il link c'è anche qui; col controllo parentale attivo, no.
+    Future<void> askLink() async {
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const Key('detached-link')));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await askLink();
+    expect(find.text('http://x/uno-hd'), findsOneWidget);
+    await tester.tap(find.text('Chiudi'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.runAsync(() => parental.setPin('1234'));
+    parental.lockNow();
+    await askLink();
+    expect(find.text('http://x/uno-hd'), findsNothing);
+    expect(find.textContaining('con il PIN'), findsOneWidget);
+    // L'avviso copre la barra: si aspetta che se ne vada, e si richiama.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
+    playback.showInfo();
+    await tester.pump(const Duration(seconds: 1));
 
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const Key('detached-back')));

@@ -119,6 +119,8 @@ class DetachedWindows extends ChangeNotifier {
               'id': id,
               ...await NetworkOptions.via(targets, () => _resolve(url)),
             });
+          case {'locked': final int id}:
+            _send(socket, {'id': id, 'locked': parental?.active ?? false});
           case {'now': final int id, 'channel': final String key}:
             _send(socket, {'id': id, ..._guideOn(key)});
           case {'back': final String key}:
@@ -407,6 +409,11 @@ class DetachedLink implements PluginResolver {
     final now = unpack(m['now']), next = unpack(m['next']);
     return now == null && next == null ? null : (now: now, next: next);
   }
+
+  /// Il controllo parentale adesso blocca (anche se la finestra principale non
+  /// risponde): qui non c'è dove scrivere il PIN.
+  Future<bool> locked() async =>
+      (await _ask((id) => {'locked': id}))['locked'] != false;
 
   /// Il canale torna nella finestra principale.
   Future<void> giveBack(ChannelNode channel) async {

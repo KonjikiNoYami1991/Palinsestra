@@ -25,7 +25,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.6.2_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.7.0_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 Per avere anche la [VPN](#️-vpn-sulla-tv) serve **Go** (`go.dev/dl`) e va creato da Linux o macOS: Windows non conserva il permesso
@@ -135,7 +135,7 @@ e se lo ricorda.
 | 0 da solo | torna al canale di prima | torna al canale di prima |
 | OK | apre l'elenco | guarda |
 | ← | apre l'elenco (nei film: 30 secondi indietro) | gruppi |
-| → | barra coi comandi: guida TV, canali, versione, e col server registra e preferiti (nei film: 30 secondi avanti) | canali; su un canale: la guida |
+| → | barra coi comandi: guida TV, canali, versione, e col server registra e preferiti (nei film: 30 secondi avanti) | canali; su un canale: guida, VPN e link |
 | verde | guida TV | guida TV |
 | giallo, senza server e con almeno una VPN | da dove passa il canale | da dove passa il canale |
 | Indietro | ferma e torna all'elenco | torna al video, oppure esce |
@@ -185,6 +185,16 @@ I loghi arrivano dai siti indicati nella lista e restano sulla TV per un mese. S
 
 I segni che alcune liste mettono nei nomi, come Ⓖ o `[Geo-blocked]`, non si vedono: il canale ha scritto «bloccato per Paese», e
 tra le sue versioni si parte da una libera.
+
+## Info tecniche e link del canale
+
+- **Info tecniche**: mentre guardi, **→** e poi **ⓘ Info tecniche** (nei film **↑**). Risoluzione, fotogrammi, codec e
+  profilo, HDR, audio e lingua, bitrate, buffer, tipo di flusso e VPN restano sullo schermo finché non premi **Indietro**.
+  Il lettore della TV non dice tutto: ciò che non si sa è «non disponibile», mai stimato.
+- **Link**: mentre guardi, **→** e poi **Link**; dall'elenco, **→** sul canale e **Mostra link**, senza avviarlo. Utente,
+  password e token sono coperti: **Mostra tutto** li scopre e disegna un **codice QR** da inquadrare col telefono. Il
+  codice lo fa la TV, il link non va a nessun servizio. **Dove porta?** segue i rinvii del sito fino all'indirizzo finale.
+- Se la TV usa un server, si vede il link del server. Quello del fornitore si vede solo con un utente che ne ha il permesso.
 
 ## Che cosa non si vede
 

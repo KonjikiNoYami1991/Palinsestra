@@ -137,7 +137,7 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `GET search?q=` | trasmissioni dei prossimi 14 giorni |
 | `GET settings` · `PATCH settings` | impostazioni generali (`recordingsDir`, `minFreeGb`, `marginBefore`, `marginAfter`, `backupHours`, `backupKeep`; `null` = valore di partenza) |
 | `GET users` · `POST users` | elenco con gli indirizzi · aggiungi (`name`) |
-| `PATCH users/<id>` · `DELETE users/<id>` | modifica (`name`, `hiddenGroups`, `recordings`, `films`, `record`) · elimina |
+| `PATCH users/<id>` · `DELETE users/<id>` | modifica (`name`, `hiddenGroups`, `recordings`, `films`, `record`, `providerLinks`) · elimina |
 | `POST control` | permesso di registrare (`control`) per chi guarda con `token` |
 | `POST users/<id>/token` | cambia i suoi indirizzi |
 | `POST tv` | collega la TV che mostra `code`, e volendo solo con i canali di `user` |
@@ -159,6 +159,10 @@ Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.
 
 Per la TV: `GET /tv` (pagina), `POST /tv/pair` e `GET /tv/pair/<chiave>` (senza token: codice e ritiro del token), `GET
 /tv/channels`, `GET /tv/now?ids=`, `GET /tv/guide?ids=&from=&to=`, `GET /tv/recordings` e `GET /tv/films/…` (token dei player).
+
+`GET /tv/link?channel=<id>` dà il link di ogni versione del canale: `{versions: [{id, name, url, hidden, server, serverHidden, source}], provider}`.
+`url` è quello originale (`provider: true`) solo con il token di amministrazione o per un utente con `providerLinks`; per tutti gli altri
+è quello del server. `hidden` è lo stesso link con le credenziali coperte.
 `GET /tv/vpn?channel=&of=` dice da dove passa un canale, il suo gruppo o la sua playlist (`of`: `channel`, `group`, `playlist`);
 `PUT` lo cambia (`{"vpn": id o null}` o `{"inherit": true}`), ma non con il token di un utente.
 

@@ -18,6 +18,7 @@ final class ServerUser {
     this.recordings = true,
     this.films = true,
     this.record = true,
+    this.providerLinks = false,
   });
 
   final String id;
@@ -39,6 +40,10 @@ final class ServerUser {
   /// I dispositivi collegati per lui possono registrare i suoi canali.
   final bool record;
 
+  /// Vede il link originale dei canali, che può contenere le credenziali di
+  /// un abbonamento. Spento finché chi amministra non lo permette.
+  final bool providerLinks;
+
   /// Chi non vede le registrazioni non ne fa.
   bool get canRecord => record && recordings;
 
@@ -58,6 +63,7 @@ final class ServerUser {
     bool? recordings,
     bool? films,
     bool? record,
+    bool? providerLinks,
   }) => ServerUser(
     id: id,
     name: name ?? this.name,
@@ -66,6 +72,7 @@ final class ServerUser {
     recordings: recordings ?? this.recordings,
     films: films ?? this.films,
     record: record ?? this.record,
+    providerLinks: providerLinks ?? this.providerLinks,
   );
 }
 
@@ -98,6 +105,7 @@ final class ServerUsers {
             // amministra.
             films: u['films'] as bool? ?? hidden.isEmpty,
             record: u['record'] as bool? ?? hidden.isEmpty,
+            providerLinks: u['providerLinks'] == true,
           );
         }
       }
@@ -148,6 +156,7 @@ final class ServerUsers {
           'recordings': u.recordings,
           'films': u.films,
           'record': u.record,
+          'providerLinks': u.providerLinks,
         },
     ], private: true);
     _all

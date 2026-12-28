@@ -15,6 +15,7 @@ import '../playback.dart';
 import '../settings.dart';
 import '../window.dart';
 import 'app_menu.dart';
+import 'channel_link_dialog.dart';
 import 'focus_ring.dart';
 import 'home_page.dart' show UnlessTyping;
 import 'on_top_help.dart';
@@ -341,6 +342,7 @@ class _DetachedPageState extends State<DetachedPage> {
           on: watching,
           checked: player.showStats.value,
         ),
+        MenuCommand('Mostra link…', watching ? _showLink : null),
         act(AppAction.aspect, 'Adattamento successivo', on: watching),
         act(AppAction.screenshot, 'Salva il fotogramma', on: watching),
         line,
@@ -349,6 +351,31 @@ class _DetachedPageState extends State<DetachedPage> {
       ]),
       macWindowMenu,
     ];
+  }
+
+  /// Link del canale in visione, con le stesse regole della finestra principale.
+  Future<void> _showLink() async {
+    final channel = player.channel;
+    if (channel == null) return;
+    final locked = await widget.link.locked();
+    if (!mounted) return;
+    if (locked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Il controllo parentale è attivo: il link si vede dalla finestra '
+            'principale, con il PIN.',
+          ),
+        ),
+      );
+      return;
+    }
+    await showChannelLink(
+      context,
+      channel,
+      variant: player.variant,
+      resolved: player.resolvedUrl,
+    );
   }
 
   /// Gli stessi comandi della finestra principale.
@@ -378,7 +405,9 @@ class _DetachedPageState extends State<DetachedPage> {
       wheelZaps: settings.wheelZaps,
       onTop: _onTop,
       onToggleOnTop: _toggleOnTop,
+      onLink: _showLink,
       extra: [
+        button('detached-link', 'Mostra link', Icons.link, _showLink),
         button(
           'detached-previous',
           'Canale precedente (PagSu)',

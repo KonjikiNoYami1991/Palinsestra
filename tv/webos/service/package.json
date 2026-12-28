@@ -1,6 +1,6 @@
 {
   "name": "org.palinsestra.tv.service",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "description": "Palinsestra: liste e flussi, senza server",
   "license": "GPL-3.0-or-later",
   "main": "service.js",

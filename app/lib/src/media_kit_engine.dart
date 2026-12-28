@@ -566,7 +566,24 @@ final class MediaKitEngine implements PlaybackEngine {
     return StreamStats(
       width: s.videoParams.w ?? s.width,
       height: s.videoParams.h ?? s.height,
-      fps: double.tryParse(await _prop('estimated-vf-fps') ?? ''),
+      fps: double.tryParse(
+        await _prop('estimated-vf-fps') ?? await _prop('container-fps') ?? '',
+      ),
+      // Solo nelle libmpv recenti; altrove resta sconosciuto.
+      videoProfile: await _prop('current-tracks/video/codec-profile'),
+      gamma: await _prop('video-params/gamma'),
+      pixelFormat:
+          await _prop('video-params/hw-pixelformat') ??
+          await _prop('video-params/pixelformat'),
+      audioLanguage: await _prop('current-tracks/audio/lang'),
+      dropped: switch ((
+        int.tryParse(await _prop('frame-drop-count') ?? ''),
+        int.tryParse(await _prop('decoder-frame-drop-count') ?? ''),
+      )) {
+        (null, null) => null,
+        (final a, final b) => (a ?? 0) + (b ?? 0),
+      },
+      container: await _prop('file-format'),
       videoCodec: await _prop('video-codec'),
       audioCodec: await _prop('audio-codec-name'),
       audioChannels: s.audioParams.channelCount,
