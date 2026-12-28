@@ -24,6 +24,7 @@ ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti 
 | scoprire tutto quello che fa il lettore | [Usare l'app](usare-app.md) |
 | sistemare playlist disordinate, unirle, modificarle | [Playlist ed editor](playlist.md) |
 | avere gli stessi canali su TV, telefono e Kodi | [Installare il server](installare-server.md), poi [Usare il server](usare-server.md) |
+| mettere Palinsestra su TV e telefoni, senza chiavette | [Installare su TV e telefoni](installare-su-tv.md) |
 | guardare i canali su una TV LG | [TV LG (webOS)](tv-lg.md) |
 | gestire le liste di TV e Android dal telefono o dal computer | [Gestire da un altro dispositivo](gestire-da-un-altro-dispositivo.md) |
 | vedere i canali WorldLiveTV | [Canali WorldLiveTV](worldlivetv.md) |

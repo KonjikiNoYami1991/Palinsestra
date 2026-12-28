@@ -36,6 +36,8 @@ type request struct {
 	Password string `json:"password"`
 	Block    bool   `json:"block"`
 	Check    bool   `json:"check"`
+	// Non una VPN: l'installatore per le TV (install.go).
+	Install bool `json:"install"`
 }
 
 type command struct {
@@ -73,6 +75,9 @@ func run(in io.Reader, out io.Writer) int {
 	var req request
 	if err != nil && len(line) == 0 || json.Unmarshal(line, &req) != nil {
 		return fail("richiesta non valida")
+	}
+	if req.Install {
+		return runInstaller(reader, encoder)
 	}
 	p, err := makePlan(req.Config, req.Username, req.Password)
 	if err != nil {

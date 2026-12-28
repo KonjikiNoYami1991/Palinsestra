@@ -63,6 +63,7 @@ import 'recordings_page.dart';
 import 'remote_section.dart';
 import 'device_lists_page.dart';
 import 'devices_page.dart';
+import 'install_page.dart';
 import 'screenshot.dart';
 import 'sources_dialog.dart';
 import 'tracks_dialog.dart';
@@ -1691,6 +1692,11 @@ class _HomePageState extends State<HomePage> {
           MenuCommand('Gestisci da un altro dispositivo…', open),
         if (_openDevices case final open?)
           MenuCommand('TV e altri dispositivi…', open),
+        if (widget.devices?.installer case final installer?)
+          MenuCommand(
+            'Installa su una TV o un telefono…',
+            () => openInstallPage(context, installer),
+          ),
         withKey(
           'Aggiorna le playlist',
           LogicalKeyboardKey.keyR,

@@ -147,6 +147,9 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `GET vpn/targets` · `PUT vpn/rules` · `DELETE vpn/rules` | che cosa si può scegliere · scelta (`target` o `channel`, `vpn`; `null` = rete normale) · toglila |
 | `PATCH vpn/<id>` · `DELETE vpn/<id>` · `POST vpn/<id>/test` | modifica (`block`, `country`, `username`, `password`) · elimina · si collega davvero |
 | `POST lists` | indirizzo temporaneo (12 ore) della pagina `/lists/`, con gruppi, ordine e numeri |
+| `GET installer` | file, TV trovate e stato dell'installazione |
+| `POST installer/files` | aggiunge un `.apk` o `.ipk` di Palinsestra (il corpo è il file) |
+| `POST installer/search` · `installer/pair` · `installer/install` | cerca (`address` facoltativo) · abbina (`kind`, `address`, `port`, `code`) · installa (`kind`, `address`, `code`, `off`) |
 | `GET devices` · `POST devices` | associati, trovati e stato · associa (`address`, `code`, e volendo `sync`, `listsOnly`) |
 | `POST devices/search` · `POST devices/sync` | cerca in rete · confronta subito |
 | `PATCH devices/<id>` · `DELETE devices/<id>` | modifica (`name`, `sync`, `listsOnly`) · scollega (le sue playlist restano) |

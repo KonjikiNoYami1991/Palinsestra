@@ -251,6 +251,8 @@ Sposta il file accanto al programma dell'app: nella cartella `Release` su Window
 > iPad** nemmeno dopo: Apple vuole che l'app sia firmata da Xcode col tuo Apple ID, e con un account gratuito
 > [la firma scade](https://developer.apple.com/forums/thread/761325) e l'app va reinstallata.
 
+**Hai già i file `.apk`?** [Installali dalla rete di casa](installare-su-tv.md), senza chiavette. Qui sotto c'è come crearli.
+
 **Android, Android TV e Fire TV.** Ci sono due versioni dell'app, con le stesse funzioni:
 
 | Dispositivo | File |
@@ -270,7 +272,7 @@ la prima: liste e preferenze restano.
    ```
 
    Su Windows lancialo da Git Bash. Con `tools/android.sh legacy` crei solo la versione per i dispositivi vecchi;
-3. copia sul dispositivo il file adatto da `app/build/apk/`. È firmato con la chiave di prova del tuo computer: gli
+3. [installa sul dispositivo](installare-su-tv.md) i file di `app/build/apk/`. È firmato con la chiave di prova del tuo computer: gli
    aggiornamenti vanno creati sullo stesso computer, altrimenti Android chiede di disinstallare prima l'app. Se hai una
    chiave tua, indica il suo `key.properties` con `PALINSESTRA_ANDROID_KEY=/percorso/key.properties tools/android.sh`.
 

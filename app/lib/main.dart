@@ -40,6 +40,7 @@ import 'src/reminders.dart';
 import 'src/settings.dart';
 import 'src/single_instance.dart';
 import 'src/tracks.dart';
+import 'src/tv_install.dart';
 import 'src/ui/app.dart';
 import 'src/ui/detached_page.dart';
 import 'src/ui/drm_surface.dart';
@@ -167,6 +168,12 @@ Future<void> main(List<String> args) async {
     isMe: (address) =>
         remote.urls.contains('http://${address.host}:${address.port}'),
   );
+  final installer = InstallController(
+    folder: Directory('${root}installers'),
+    helper: folders.vpnHelper,
+    ownPackage: folders.package,
+  );
+  if (installer.available) devices.installer = installer;
   devices.sync = await ListSync.load(
     File('${root}lists_sync.json'),
     manager: devices,

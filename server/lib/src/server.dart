@@ -52,6 +52,7 @@ final class PalinsestraServer {
     this._free,
     this._deviceKeys,
     this._syncEvery,
+    this._vpnHelper,
   );
 
   /// Avvia il server. Risponde subito; le playlist si caricano intanto.
@@ -102,6 +103,7 @@ final class PalinsestraServer {
       free,
       deviceKeys ?? FileSecretStore(File('$root/${DeviceKeys.fileName}')),
       syncEvery,
+      vpnHelper,
     );
     server._updates = backend.libraryUpdates.listen(server._apply);
     server._http.listen(
@@ -189,6 +191,14 @@ final class PalinsestraServer {
     log: _log,
     every: _syncEvery,
   );
+
+  /// Mette Palinsestra sulle TV e la dà da scaricare ai telefoni.
+  late final TvInstaller installer = TvInstaller(
+    folder: Directory('${config.dataDir.root}/installers'),
+    helper: _vpnHelper,
+    log: _log,
+  );
+  Timer? _installerIdle;
   final _listsPage = ListsPageTokens();
   final pairing = TvPairing();
   final HttpServer _http;
@@ -196,6 +206,7 @@ final class PalinsestraServer {
   final Future<int?> Function(String directory) _free;
   final SecretStore _deviceKeys;
   final Duration _syncEvery;
+  final String? _vpnHelper;
   final _started = DateTime.now();
   late final StreamSubscription<LibraryUpdate> _updates;
 
@@ -251,6 +262,8 @@ final class PalinsestraServer {
   Future<void> close() async {
     backup.stop();
     await devices.close();
+    _installerIdle?.cancel();
+    await installer.close();
     films.close();
     await auto.close();
     await recorder.close();
@@ -339,6 +352,16 @@ final class PalinsestraServer {
     switch (path) {
       case []:
         return _asset(req, 'text/html', adminHtml);
+      // La scaricano telefoni e TV, che non hanno chiavi d'accesso.
+      case ['installa', ...final rest]:
+        if (rest.isEmpty && !req.uri.path.endsWith('/')) {
+          return req.response.redirect(Uri(path: 'installa/'));
+        }
+        await _useInstaller();
+        if (!await DownloadPage.serve(req, rest, installer.packages)) {
+          throw _notFound;
+        }
+        return;
       case ['admin.css']:
         return _asset(req, 'text/css', adminCss);
       case ['admin.js']:
@@ -1279,6 +1302,8 @@ final class PalinsestraServer {
         return _json(res, {'token': _listsPage.issue()});
       case (_, ['devices', ...final rest]):
         return _devices(req, rest);
+      case (_, ['installer', ...final rest]):
+        return _installer(req, rest);
       case ('GET', ['groups']):
         return _json(res, [..._groups(), ...await films.groups()]);
       case ('POST', ['tv']):
@@ -1395,6 +1420,142 @@ final class PalinsestraServer {
         throw _notFound;
     }
     return _json(req.response, devices.toJson());
+  }
+
+  /// Il componente resta aperto, con la chiave data alle TV, solo finché
+  /// qualcuno lo usa.
+  Future<void> _useInstaller() async {
+    void idle() {
+      _installerIdle?.cancel();
+      _installerIdle = Timer(const Duration(minutes: 15), () {
+        if (installer.stage.busy) return idle();
+        unawaited(installer.close());
+      });
+    }
+
+    idle();
+    await installer.open();
+  }
+
+  /// «Installa su una TV»: la pagina segue lo stato finché [TvInstaller]
+  /// lavora.
+  Future<void> _installer(HttpRequest req, List<String> path) async {
+    void later(Future<void> work) => unawaited(
+      work.onError<Object>((e, _) => _log('Installatore: ${e.runtimeType}')),
+    );
+    InstallTarget target(Map<String, Object?> body) {
+      final address = InternetAddress.tryParse(_text(body, 'address') ?? '');
+      final kind = _text(body, 'kind');
+      if (address == null ||
+          !isHomeAddress(address) ||
+          (kind != 'android' && kind != 'lg')) {
+        throw const ApiError(
+          400,
+          'invalid',
+          'Serve l\'indirizzo della TV nella rete di casa',
+        );
+      }
+      return installer.targets
+              .where((t) => t.address == address.address && t.kind == kind)
+              .firstOrNull ??
+          InstallTarget(kind: kind!, address: address.address);
+    }
+
+    final busy = installer.stage.busy;
+    if (!installer.available && req.method != 'GET') {
+      throw const ApiError(
+        409,
+        'missing',
+        'A questo server manca il componente per installare: aggiornalo',
+      );
+    }
+    switch ((req.method, path)) {
+      case ('GET', []):
+        // Dopo un riavvio i file ci sono, ma vanno riletti.
+        if (installer.available &&
+            installer.packages.isEmpty &&
+            installer.folder.existsSync() &&
+            installer.folder.listSync().isNotEmpty) {
+          await _useInstaller();
+        }
+      case ('POST', ['search']):
+        await _useInstaller();
+        final host = InternetAddress.tryParse(
+          _text(await _body(req), 'address') ?? '',
+        );
+        later(
+          installer.search(
+            host: host?.address,
+            near: await ServerDevices.neighbours([
+              req.requestedUri.host,
+              if (config.publicUrl case final url?) Uri.parse(url).host,
+            ], req.connectionInfo?.remoteAddress),
+          ),
+        );
+      case ('POST', ['files']):
+        await _useInstaller();
+        await _takePackage(req);
+      case ('POST', ['pair']) when !busy:
+        final body = await _body(req);
+        final t = target(body);
+        await _useInstaller();
+        later(
+          installer.pair(
+            t.address,
+            _typed<int>(body, 'port') ?? t.pairPort,
+            _text(body, 'code') ?? '',
+          ),
+        );
+      case ('POST', ['install']) when !busy:
+        final body = await _body(req);
+        final t = target(body);
+        await _useInstaller();
+        later(
+          installer.install(
+            t,
+            code: _text(body, 'code') ?? '',
+            off: _typed<bool>(body, 'off') ?? true,
+          ),
+        );
+      case ('POST', ['pair' || 'install']):
+        throw const ApiError(
+          409,
+          'busy',
+          'C\'è già un\'installazione in corso: aspetta che finisca',
+        );
+      default:
+        throw _notFound;
+    }
+    return _json(req.response, installer.toJson());
+  }
+
+  static const _maxPackage = 300 * 1000 * 1000;
+
+  /// Riceve un .apk o .ipk e ne tiene una copia, se è di Palinsestra.
+  Future<void> _takePackage(HttpRequest req) async {
+    final dir = await installer.folder.create(recursive: true);
+    final file = File('${dir.path}/arrivo-${newToken().substring(0, 8)}');
+    try {
+      final out = file.openWrite();
+      var size = 0;
+      try {
+        await out.addStream(
+          req.map((chunk) {
+            if ((size += chunk.length) > _maxPackage) {
+              throw const ApiError(413, 'too_large', 'File troppo grande');
+            }
+            return chunk;
+          }),
+        );
+      } finally {
+        await out.close();
+      }
+      if (await installer.add(file) case final problem?) {
+        throw ApiError(400, 'invalid', problem);
+      }
+    } finally {
+      if (file.existsSync()) file.deleteSync();
+    }
   }
 
   /// Registrazioni e regole, per chi amministra e per i dispositivi che

@@ -19,6 +19,7 @@ import '../settings.dart';
 import '../sleep_timer.dart';
 import '../tracks.dart';
 import 'devices_page.dart';
+import 'install_page.dart';
 import 'key_bindings_section.dart';
 import 'network_fields.dart';
 import 'parental_dialog.dart';
@@ -607,6 +608,31 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
               onPressed: () => openDevicesPage(context, d),
               icon: const Icon(Icons.connected_tv),
               label: const Text('TV e altri dispositivi…'),
+            ),
+          ],
+        ),
+      ),
+    if (scope.devices?.installer case final installer?)
+      SettingEntry(
+        SettingsSection.devices,
+        'Installa Palinsestra su una TV o un telefono',
+        keywords:
+            'installare apk ipk fire tv android lg webos box chiavetta qr',
+        heading: true,
+        shared: true,
+        build: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            const Text(
+              'Attraverso la rete di casa, senza chiavette: ti dice che cosa '
+              'accendere sulla TV e al resto pensa da sola.',
+            ),
+            FilledButton.icon(
+              key: const Key('settings-install'),
+              onPressed: () => openInstallPage(context, installer),
+              icon: const Icon(Icons.install_desktop),
+              label: const Text('Installa su una TV…'),
             ),
           ],
         ),

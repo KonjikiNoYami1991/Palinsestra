@@ -103,6 +103,14 @@ final class ServerDevices {
   /// ([hosts], e [client], il suo indirizzo).
   Future<void> search(Iterable<String> hosts, InternetAddress? client) async {
     if (service.searching) return;
+    unawaited(service.search(near: await neighbours(hosts, client)));
+  }
+
+  /// Indirizzi che dicono qual è la rete di casa.
+  static Future<List<InternetAddress>> neighbours(
+    Iterable<String> hosts,
+    InternetAddress? client,
+  ) async {
     final near = <InternetAddress>[];
     for (final host in hosts.toSet()) {
       if (InternetAddress.tryParse(host) case final address?) {
@@ -121,7 +129,7 @@ final class ServerDevices {
       }
     }
     if (client != null) near.add(client);
-    unawaited(service.search(near: near));
+    return near;
   }
 
   Map<String, Object?> toJson() => {

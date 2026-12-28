@@ -13,6 +13,9 @@ L'app per la TV **funziona da sola** con le tue liste (link M3U o Xtream Codes).
 
 LG permette di installare app proprie con la **modalità sviluppatore**, gratuita.
 
+**Hai già il file `.ipk`?** Usa [Installa su una TV](installare-su-tv.md#-tv-lg): niente comandi. Qui sotto c'è la strada a mano,
+che crea anche il file.
+
 **Sulla TV**
 1. Crea un account su [webostv.developer.lge.com](https://webostv.developer.lge.com/).
 2. Dal negozio della TV installa **Developer Mode**, aprila ed entra con quell'account.

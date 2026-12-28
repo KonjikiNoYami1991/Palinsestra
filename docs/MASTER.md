@@ -62,6 +62,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   (provato con un blocco simulato). Mai provati: un servizio VPN vero, Windows e macOS veri. Vedi `docs/ARCHITECTURE.md`, «VPN dell'app».
 - ✅ VPN anche su Android (mai avviata su un dispositivo), nel server (provata con un tunnel vero) e sulla TV LG (0.6.0: il
   componente gira sulla TV vera, l'app con la VPN è da provare lì). File dal telefono; scelta anche da TV e app collegate al server.
+- ⚠️ «Installa su una TV» (app e server): Android TV, Fire TV, LG e QR per i telefoni, senza chiavette. Protocollo Android provato con
+  l'`adb` vero verso una TV finta, LG solo simulata. **Mai provato su una TV vera.** Vedi `docs/ARCHITECTURE.md`; negozi in `docs/DISTRIBUZIONE.md`.
 - ✅ Listoni: scelta in blocco dei gruppi da importare (`import_selection.dart`), varianti apribili nell'elenco, colonne
   nascondibili (B, C), numeri dei canali dati dall'utente (`channelNumbers` in `settings.json`, per utente, chiave del
   canale → numero; vincono sul `tvg-chno`, la playlist non cambia).

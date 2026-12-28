@@ -264,6 +264,22 @@ Future<List<EpgFeed>> _feeds(Backend b) => b.run((s) => s.epg.feeds());
 /// porta quella scritta nella configurazione.
 const _vpnHelper = r'''#!/bin/sh
 read -r line
+case "$line" in *'"install":true'*)
+  while read -r line; do
+    case "$line" in
+      *'"do":"inspect"'*)
+        for f in $(echo "$line" | grep -o '/[^"]*'); do
+          grep -q '^ok-android' "$f" && echo '{"event":"package","file":"'$f'","kind":"android","version":"0.1.0","code":4,"minSdk":26}'
+        done
+        echo '{"event":"inspected"}';;
+      *'"do":"scan"'*)
+        echo '{"event":"found","kind":"android","address":"192.168.1.50","port":5555}'
+        echo '{"event":"scanned"}';;
+      *'"do":"install"'*) echo '{"event":"done","name":"Finta","version":"0.1.0","off":true}';;
+    esac
+  done
+  exit 0;;
+esac
 port=$(echo "$line" | sed 's/.*PORTA\([0-9]*\).*/\1/')
 case "$line" in
   *PASSWORD*'"username"'*'"check":true'*|*BUONA*'"check":true'*) echo '{"event":"checked","kind":"openvpn","login":false,"endpoint":"ch.example:1194","full":true,"private":[]}'; exit 0 ;;
@@ -516,6 +532,64 @@ $b/page
     final gone = await send('GET', '/lists/api/state', token: token);
     await gone.drain<void>();
     expect(gone.statusCode, 401);
+  });
+
+  test('installa su una TV e fa scaricare l\'app ai telefoni', () async {
+    Future<(int, String)> upload(String content) async {
+      final req = await client.openUrl(
+        'POST',
+        Uri.parse('http://127.0.0.1:${server.port}/v1/installer/files'),
+      );
+      req.headers.set('authorization', 'Bearer $admin');
+      req.write(content);
+      final r = await req.close();
+      return (r.statusCode, await text(r));
+    }
+
+    Future<Map<String, Object?>> settled() async {
+      for (var i = 0; i < 100; i++) {
+        final s = await api('GET', 'installer') as Map<String, Object?>;
+        if (s['busy'] == false && s['searching'] == false) return s;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      fail('non finisce');
+    }
+
+    expect((await send('GET', '/v1/installer')).statusCode, 401);
+    expect((await upload('una foto')).$1, 400);
+    expect((await upload('ok-android')).$1, 200);
+    expect(
+      [
+        for (final f in Directory('${tmp.path}/installers').listSync())
+          f.uri.pathSegments.last,
+      ],
+      ['palinsestra-legacy.apk'],
+    );
+
+    await api('POST', 'installer/search', body: {});
+    expect((await settled())['targets'], hasLength(1));
+    await api(
+      'POST',
+      'installer/install',
+      status: 400,
+      body: {'kind': 'android', 'address': '8.8.8.8'},
+    );
+    await api(
+      'POST',
+      'installer/install',
+      body: {'kind': 'android', 'address': '192.168.1.50'},
+    );
+    expect((await settled())['stage'], 'done');
+
+    final page = await send(
+      'GET',
+      '/installa',
+      headers: {'user-agent': 'Mozilla/5.0 (Linux; Android 9; AFTKA)'},
+    );
+    expect(await text(page), contains('href="palinsestra-legacy.apk"'));
+    final file = await send('GET', '/installa/palinsestra-legacy.apk');
+    expect(await text(file), 'ok-android');
+    expect((await send('GET', '/installa/altro')).statusCode, 404);
   });
 
   test('un dispositivo associato resta uguale, anche dopo essere stato '

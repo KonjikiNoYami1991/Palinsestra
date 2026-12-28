@@ -98,6 +98,37 @@ const adminHtml = '''
       <button>Associa</button>
     </form>
   </section>
+  <section aria-labelledby="h-install">
+    <h2 id="h-install">Installa Palinsestra su TV e telefoni</h2>
+    <p id="install-missing" class="bad" hidden>A questo server manca il componente per installare: aggiornalo.</p>
+    <p>Senza chiavette. Prima dai al server i file d'installazione: <code>palinsestra-standard.apk</code> (Android 10 e successivi), <code>palinsestra-legacy.apk</code> (Android 8 e 9, Fire OS 7) e il file <code>.ipk</code> per le TV LG. Sceglie lui quello giusto.</p>
+    <ul id="install-files"></ul>
+    <label for="install-file">Aggiungi o sostituisci un file</label>
+    <input type="file" id="install-file" accept=".apk,.ipk">
+    <h3>Telefoni, tablet e app Downloader</h3>
+    <p>Apri dal dispositivo, nella rete di casa: <a id="install-url" href="installa/"></a></p>
+    <h3>TV</h3>
+    <label for="install-kind">Che TV è</label>
+    <select id="install-kind"><option value="androidTv">Android TV, Google TV o box</option><option value="fireTv">Fire TV</option><option value="lg">TV LG</option></select>
+    <ol id="install-steps"></ol>
+    <button type="button" id="install-search">Cerca le TV pronte</button>
+    <ul id="install-targets"></ul>
+    <form id="install-form">
+      <label for="install-address">Indirizzo della TV (lo riempie la ricerca)</label>
+      <input id="install-address" required autocomplete="off" inputmode="decimal" placeholder="192.168.1.50">
+      <div id="install-code-field">
+        <label for="install-code" id="install-code-label"></label>
+        <input id="install-code" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </div>
+      <div id="install-port-field">
+        <label for="install-port">Porta accanto al codice (vuota: la trovo io)</label>
+        <input id="install-port" inputmode="numeric" autocomplete="off">
+      </div>
+      <label class="check" id="install-off-field"><input type="checkbox" id="install-off" checked> Alla fine spegni il debug sulla TV</label>
+      <button id="install-go">Installa</button>
+    </form>
+    <p id="install-state" role="status"></p>
+  </section>
   <section aria-labelledby="h-sources">
     <h2 id="h-sources">Playlist</h2>
     <ul id="sources"></ul>
@@ -700,6 +731,67 @@ function showDevices(s) {
   return s;
 }
 
+const installSteps = {
+  androidTv: ['Impostazioni › Sistema › Informazioni: premi OK sette volte su «Build sistema operativo».', 'Torna indietro, entra in «Opzioni sviluppatore» e accendi «Debug wireless» (se non c\'è, «Debug USB» o «Debug di rete»).', 'Con «Debug wireless» entraci, scegli «Associa dispositivo con codice di accoppiamento» e lascia il codice sullo schermo.'],
+  fireTv: ['Impostazioni › La mia Fire TV › Informazioni: premi OK sette volte sulla prima voce.', 'Torna indietro, entra in «Opzioni sviluppatore» e accendi «Debug ADB». Se non c\'è, è una Fire TV nuova con Vega OS: lì le app Android non vanno.'],
+  lg: ['Crea un account gratuito su webostv.developer.lge.com.', 'Dal negozio della TV installa «Developer Mode», entra con l\'account e accendi «Dev Mode Status»: la TV si riavvia.', 'Riapri «Developer Mode», accendi «Key Server» e lascia l\'app aperta: il codice è la «Passphrase».'],
+};
+const installStages = {
+  pairing: 'Abbino la TV…', connect: 'Mi collego alla TV…', authorize: 'Guarda la TV: chiede se consentire il debug. Scegli «Consenti» (o «OK»).',
+  install: 'La TV la sta installando: può volerci qualche minuto…', off: 'Spengo il debug…',
+};
+let installer = null, installTimer = null;
+const installKind = () => $('install-kind').value === 'lg' ? 'lg' : 'android';
+const installTarget = () => installer && installer.targets.find((t) => t.kind === installKind() && t.address === $('install-address').value.trim());
+
+function installFields() {
+  const lg = installKind() === 'lg', t = installTarget();
+  $('install-steps').replaceChildren(...installSteps[$('install-kind').value].map((s) => { const li = document.createElement('li'); li.textContent = s; return li; }));
+  $('install-code-field').hidden = !lg && (!t || !t.wireless || t.paired);
+  $('install-code-label').textContent = lg ? '«Passphrase» sulla TV (maiuscole comprese)' : 'Codice di sei cifre sulla TV';
+  $('install-port-field').hidden = lg || !t || !t.wireless || t.paired || !!t.pair;
+  $('install-off-field').hidden = lg;
+}
+
+function installDone(r) {
+  const start = (r.updated ? 'Aggiornata' : 'Installata') + (r.name ? ' su ' + r.name : '') + ': versione ' + r.version + (r.opened ? ', già aperta. ' : '. ');
+  if (r.kind === 'lg') return start + 'Adesso spegni «Key Server», ma lascia acceso «Dev Mode Status». Prima che passino 1000 ore premi «EXTEND» in «Developer Mode»: se scade, la TV toglie l\'app.';
+  return start + (r.off ? 'Il debug sulla TV è spento.' : 'Il debug è ancora acceso: spegnilo sulla TV, in «Opzioni sviluppatore».');
+}
+
+function showInstaller(s) {
+  clearTimeout(installTimer);
+  installer = s;
+  $('install-missing').hidden = s.available;
+  $('install-url').textContent = new URL('installa/', location.href).href;
+  list('install-files', s.packages.map((p) => ({ title: p.label, lines: [[p.name + ' · versione ' + p.version]] })), 'Ancora nessun file.');
+  const found = s.targets.filter((t) => t.kind === installKind());
+  $('install-targets').hidden = !found.length;
+  list('install-targets', found.map((t) => ({
+    title: t.name || 'TV trovata', lines: [[t.address + (t.kind === 'lg' && !t.keys ? ' · «Key Server» è spento' : '')]],
+    actions: [['Scegli', () => { $('install-address').value = t.address; installFields(); return 'TV scelta.'; }]],
+  })), '');
+  $('install-search').disabled = s.searching || s.busy;
+  $('install-search').textContent = s.searching ? 'Cerco…' : 'Cerca le TV pronte';
+  $('install-go').disabled = s.busy || !s.available;
+  $('install-state').className = s.stage === 'failed' ? 'bad' : '';
+  $('install-state').textContent = s.stage === 'failed' ? s.problem : s.stage === 'done' ? installDone(s.result) : s.stage === 'send' ? 'Copio Palinsestra sulla TV: ' + s.percent + '%' : installStages[s.stage] || '';
+  installFields();
+  if (s.busy || s.searching) installTimer = setTimeout(loadInstaller, 1000);
+  return s;
+}
+
+const loadInstaller = () => api('GET', 'installer').then(showInstaller).catch(() => {});
+const installIdle = async () => {
+  let s = await api('GET', 'installer');
+  while (s.busy || s.searching) {
+    showInstaller(s);
+    await new Promise((done) => setTimeout(done, 1000));
+    s = await api('GET', 'installer');
+  }
+  return showInstaller(s);
+};
+
 const loadDevices = () => api('GET', 'devices').then(showDevices).catch(() => {});
 
 async function loadVpnTargets() {
@@ -725,13 +817,14 @@ function showSources(sources) {
 }
 
 async function load() {
-  const [status, sources, guides, backups, recordings, users, settings, rules, vpn, devices] = await Promise.all(['status', 'sources', 'guides', 'backups', 'recordings', 'users', 'settings', 'rules', 'vpn', 'devices'].map((p) => api('GET', p)));
+  const [status, sources, guides, backups, recordings, users, settings, rules, vpn, devices, installing] = await Promise.all(['status', 'sources', 'guides', 'backups', 'recordings', 'users', 'settings', 'rules', 'vpn', 'devices', 'installer'].map((p) => api('GET', p)));
   showStatus(status);
   showRecordings(recordings);
   showUsers(users);
   showRules(rules);
   showVpn(vpn);
   showDevices(devices);
+  showInstaller(installing);
   showSettings(settings);
   showSources(sources);
   list('guides', guides.map((g) => ({
@@ -823,6 +916,56 @@ $('device-search').onclick = async () => {
     }
     say($('found').hidden ? 'Nessun dispositivo nuovo. Palinsestra dev\'essere aperta lì, col codice sullo schermo: se non si trova, scrivi il suo indirizzo.' : 'Scegli il dispositivo.');
   } catch (e) { say(e.message, true); }
+};
+$('install-kind').onchange = () => { if (installer) showInstaller(installer); };
+$('install-address').oninput = installFields;
+$('install-file').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.disabled = true;
+  say('Carico ' + file.name + '…');
+  try {
+    const res = await fetch('v1/installer/files', { method: 'POST', headers: { Authorization: 'Bearer ' + (sessionStorage.getItem(KEY) || '') }, body: file });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || 'Errore ' + res.status);
+    showInstaller(data);
+    say('File pronto.');
+  } catch (err) { say(err.message, true); }
+  e.target.disabled = false;
+  e.target.value = '';
+};
+$('install-search').onclick = async () => {
+  try {
+    await api('POST', 'installer/search', {});
+    await installIdle();
+    const found = installer.targets.filter((t) => t.kind === installKind());
+    if (found.length === 1) { $('install-address').value = found[0].address; installFields(); }
+    say(found.length ? 'Trovata.' : 'Nessuna TV pronta: controlla i passi qui sopra, o scrivi il suo indirizzo.');
+  } catch (e) { say(e.message, true); }
+};
+$('install-form').onsubmit = async (e) => {
+  e.preventDefault();
+  $('install-go').disabled = true;
+  const body = { kind: installKind(), address: $('install-address').value.trim(), code: $('install-code').value.trim() || null, off: $('install-off').checked };
+  try {
+    let t = installTarget();
+    if (body.kind === 'android' && (!t || !t.port || (t.wireless && !t.paired && !t.pair && !$('install-port').value))) {
+      await api('POST', 'installer/search', { address: body.address });
+      await installIdle();
+      t = installTarget();
+    }
+    if (t && t.wireless && !t.paired) {
+      if (!body.code) throw new Error('Scrivi il codice di sei cifre che vedi sulla TV.');
+      const port = Number($('install-port').value) || t.pair;
+      if (!port) throw new Error('Scrivi anche la porta: sulla TV sono le cifre dopo i due punti, accanto al codice.');
+      await api('POST', 'installer/pair', { ...body, off: undefined, port });
+      if ((await installIdle()).stage === 'failed') return;
+    }
+    await api('POST', 'installer/install', body);
+    const s = await installIdle();
+    if (s.stage === 'done') $('install-code').value = '';
+  } catch (err) { say(err.message, true); }
+  finally { if (installer) $('install-go').disabled = installer.busy; }
 };
 $('device-sync').onclick = (e) => run(e.target, () => api('POST', 'devices/sync').then(() => 'Confronto avviato.'));
 $('device-keep').onchange = (e) => { $('device-own').disabled = !e.target.checked; };

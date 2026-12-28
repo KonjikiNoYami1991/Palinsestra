@@ -16,6 +16,13 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Mac: riquadri e "sempre in primo piano" · Riquadri con un fornitore vero che limita i collegamenti
 - [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
 
+## Installare senza chiavette (richiesta utente: "un sistema semplice per installare palinsestra senza usare chiavette")
+- [x] «Installa su una TV» nell'app e nel server: Android TV, Fire TV, TV LG; codice QR per telefoni e Downloader
+- [ ] Prova su dispositivi veri: Google TV con codice, Fire TV Stick 4K Max, TV LG, QR da un telefono; spegnimento del debug su Fire OS
+- [ ] APK nuovi, perché un telefono possa passare la propria copia alla TV
+- [ ] Negozi (LG, Amazon, Google) e download pubblico: scelte dell'utente, analisi in `docs/DISTRIBUZIONE.md`
+- [ ] Forse: avviso di versione nuova nell'app Android, preso dal server di casa
+
 ## Cronologia delle versioni (richiesta utente: "alla googledrive, su tutta la suite, specialmente l'editor")
 - [x] Archivio v12, editor, impostazioni delle playlist, ordine; app, server, pagina di gestione, TV LG (dettagli in
       ARCHITECTURE). Le vecchie versioni salvate si importano da sole

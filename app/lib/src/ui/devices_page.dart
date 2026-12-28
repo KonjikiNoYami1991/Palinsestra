@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../device_manager.dart';
 import '../list_sync.dart';
 import 'device_lists_page.dart';
+import 'install_page.dart';
 
 /// TV e altri dispositivi con Palinsestra: si trovano, si collegano e se ne
 /// gestiscono le playlist da qui.
@@ -155,6 +156,20 @@ class _DevicesPageState extends State<DevicesPage> {
                 label: const Text('Cerca di nuovo'),
               ),
             ),
+            if (_manager.installer case final installer?) ...[
+              const SizedBox(height: 24),
+              Text('Non c\'è ancora Palinsestra?', style: text.titleMedium),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.tonalIcon(
+                  key: const Key('open-install'),
+                  onPressed: () => openInstallPage(context, installer),
+                  icon: const Icon(Icons.install_desktop),
+                  label: const Text('Installa su una TV o un telefono…'),
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             Text('Non lo trova?', style: text.titleMedium),
             const SizedBox(height: 8),

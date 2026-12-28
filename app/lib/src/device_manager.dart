@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
 import 'list_sync.dart';
+import 'tv_install.dart';
 
 export 'package:backend_core/backend_core.dart'
     show DeviceException, FoundDevice, ManagedDevice;
@@ -16,6 +17,10 @@ export 'package:backend_core/backend_core.dart'
 class DeviceManager extends DeviceService with ChangeNotifier {
   DeviceManager({required super.vault, super.file, super.port, super.isMe})
     : super(log: debugPrint);
+
+  /// Per mettere Palinsestra su una TV che non ce l'ha (`null` = questa copia
+  /// non ha il componente che serve).
+  InstallController? installer;
 
   static Future<DeviceManager> load(
     File file, {

@@ -223,6 +223,9 @@ final nativeComponents = <NativeComponent>[
   NativeComponent('certificate-transparency-go', 'Apache-2.0', _vpn, [
     'Apache-2.0',
   ]),
+  NativeComponent('edwards25519 per Go', 'BSD-3-Clause', _vpn, [
+    'edwards25519.LICENSE',
+  ]),
   NativeComponent('Go', 'BSD-3-Clause', _vpn, ['go.LICENSE']),
 ];
 

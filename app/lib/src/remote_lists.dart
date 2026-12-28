@@ -220,7 +220,7 @@ class RemoteLists extends ChangeNotifier {
         await _server?.close(force: true);
         _server = null;
       }
-      _urls = wanted ? await _addresses(_server!.port) : const [];
+      _urls = wanted ? await homeUrls(_server!.port) : const [];
       if (wanted && _urls.isEmpty) {
         _problem = 'Questo dispositivo non è collegato alla rete di casa';
       }
@@ -243,24 +243,13 @@ class RemoteLists extends ChangeNotifier {
     return HttpServer.bind(InternetAddress.anyIPv4, 0);
   }
 
-  static Future<List<InternetAddress>> _own() async => [
-    for (final card in await NetworkInterface.list(
-      type: InternetAddressType.IPv4,
-    ))
-      ...card.addresses,
-  ];
-
-  static Future<List<String>> _addresses(int port) async => [
-    for (final a in await _own()) 'http://${a.address}:$port',
-  ];
-
   /// Solo reti private, o la stessa di questo dispositivo: la pagina non deve
   /// mai rispondere a Internet.
   static Future<bool> _atHome(InternetAddress address) async {
     if (isHomeAddress(address)) return true;
     final p = address.rawAddress;
     if (p.length != 4) return false;
-    return (await _own()).any((a) {
+    return (await _ownAddresses()).any((a) {
       final mine = a.rawAddress;
       return mine[0] == p[0] && mine[1] == p[1] && mine[2] == p[2];
     });
@@ -567,4 +556,24 @@ class RemoteLists extends ChangeNotifier {
     unawaited(_server?.close(force: true));
     super.dispose();
   }
+}
+
+Future<List<InternetAddress>> _ownAddresses() async => [
+  for (final card in await NetworkInterface.list(
+    type: InternetAddressType.IPv4,
+  ))
+    ...card.addresses,
+];
+
+/// Indirizzi di questo dispositivo da aprire da un altro della stessa rete, il
+/// più probabile per primo: le `172.16`-`172.31` di solito sono di Docker.
+Future<List<String>> homeUrls(int port) async {
+  bool inner(InternetAddress a) =>
+      a.rawAddress[0] == 172 && a.rawAddress[1] >= 16 && a.rawAddress[1] < 32;
+  final own = await _ownAddresses();
+  return [
+    for (final last in [false, true])
+      for (final a in own)
+        if (inner(a) == last) 'http://${a.address}:$port',
+  ];
 }

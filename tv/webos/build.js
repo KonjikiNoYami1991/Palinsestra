@@ -31,7 +31,7 @@ fs.writeFileSync(path.join(app, 'tv.html'), page.replace(script, '<script src="h
 
 // Il componente della VPN: un programma nostro, statico, che il servizio avvia.
 const helper = path.join(service, 'palinsestra-vpn');
-const go = process.platform === 'win32' ? { status: 1 } : spawnSync('go', ['build', '-trimpath', '-ldflags', '-s -w', '-o', helper, '.'], {
+const go = process.platform === 'win32' ? { status: 1 } : spawnSync('go', ['build', '-tags', 'noinstaller', '-trimpath', '-ldflags', '-s -w', '-o', helper, '.'], {
   cwd: path.join(root, 'vpn'), stdio: 'inherit', env: Object.assign({}, process.env, { GOOS: 'linux', GOARCH: 'arm', GOARM: '7', CGO_ENABLED: '0' }),
 });
 if (go.status === 0) {

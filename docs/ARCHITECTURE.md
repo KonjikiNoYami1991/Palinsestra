@@ -180,6 +180,23 @@ casuale di 127.0.0.1.
   password entrano soltanto: `/api/state` non le contiene mai, e la sincronia delle playlist non porta le VPN.
 - **Prove:** `tools/check.sh vpn` usa i finti server WireGuard e OpenVPN di `vpn/fake`.
 
+## Installare su una TV
+Lo stesso `palinsestra-vpn` con `{"install": true}` come prima riga diventa l'installatore (`vpn/install*.go`): così non c'è un
+altro programma da distribuire. L'ipk della TV LG lo esclude (`-tags noinstaller`).
+
+- **Android** (`install_adb.go`, `install_pair.go`): protocollo ADB riscritto quanto basta, senza il programma `adb`. Porta 5555 con
+  conferma sulla TV, o debug wireless (TLS 1.3, codice, SPAKE2 su Ed25519 come BoringSSL). La chiave nasce con il processo e muore con
+  lui: l'autorizzazione rimasta sulla TV non apre più niente. Alla fine `adb_enabled` a 0 e si controlla che la porta sia chiusa.
+- **LG** (`install_lg.go`): chiave da `:9991`, SSH su `:9922` come `prisoner`, poi gli stessi comandi di `ares-install`.
+- **Ricerca** (`install_scan.go`): porte note su ogni indirizzo della rete; il debug wireless usa porte casuali, chieste con mDNS
+  anche a ogni indirizzo (telefoni e container spesso non ricevono il multicast).
+- **Limiti voluti:** solo indirizzi di casa e solo i pacchetti di Palinsestra, letti dal manifesto del file.
+- **Sopra:** `TvInstaller` (`backend_core`) è lo stesso per l'app (`InstallPage`) e il server (`/v1/installer`). I file stanno in
+  `installers/` nella cartella dei dati; su Android c'è anche l'APK dell'app stessa. `DownloadPage` è la pagina del codice QR
+  (porta 8756 nell'app, `/installa` nel server).
+- **Prove:** `PALINSESTRA_TEST_ADB=/percorso/adb go test -run RealADB .` fa parlare la TV finta con il programma vero di Google.
+- Negozi e download pubblico: [DISTRIBUZIONE.md](DISTRIBUZIONE.md).
+
 ## Aggiornamenti dell'app
 Niente pacchetti pronti: il repository è privato e senza release. Gli script d'installazione scrivono `install.json` (clone,
 commit, data) dentro l'app; `app/lib/src/updater.dart` fa `git fetch` in quel clone e guarda se tra quel commit e il ramo

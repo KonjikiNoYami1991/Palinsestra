@@ -47,6 +47,8 @@ class MainActivity : FlutterActivity() {
                             "cache" to cacheDir.path,
                             // Unico posto da cui Android lascia avviare programmi propri.
                             "programs" to applicationInfo.nativeLibraryDir,
+                            // L'APK installato: si può passare a un'altra TV o telefono.
+                            "package" to applicationInfo.sourceDir,
                             // Visibili col gestore dei file, senza permessi da chiedere.
                             "videos" to (getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir).path,
                             "pictures" to (getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: filesDir).path,

@@ -47,7 +47,7 @@ for name in "${pkgs[@]}"; do
       if [ "${CI:-}" = "true" ]; then echo "✗ vpn: formato"; gofmt -l .; fail=1; continue; fi
       gofmt -w .; echo "• vpn: formattazione corretta automaticamente"
     fi
-    if ! out="$(go vet ./... 2>&1)"; then echo "✗ vpn: vet"; echo "$out" | head -20; fail=1; continue; fi
+    if ! out="$(go vet ./... 2>&1 && go vet -tags noinstaller . 2>&1)"; then echo "✗ vpn: vet"; echo "$out" | head -20; fail=1; continue; fi
     if ! out="$(go test ./... 2>&1)"; then echo "✗ vpn: test"; echo "$out" | head -60; fail=1; continue; fi
     echo "✓ vpn: $(echo "$out" | grep '^ok' | head -1)"
     continue
