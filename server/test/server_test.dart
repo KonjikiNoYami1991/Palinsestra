@@ -594,9 +594,7 @@ $b/page
         );
         expect(await ask('GET'), containsPair('inherited', id));
         // Come la vede un'app collegata.
-        final app = ServerVpn.ofStream(
-          'http://127.0.0.1:${server.port}$rsi',
-        )!;
+        final app = ServerVpn.ofStream('http://127.0.0.1:${server.port}$rsi')!;
         final seen = await app.read();
         expect((seen.own, seen.nameOf(seen.inherited)), (false, 'Svizzera'));
         expect((await app.choose('channel', null)).vpn, isNull);

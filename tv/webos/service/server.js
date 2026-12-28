@@ -9,7 +9,7 @@ const http = require('http');
 const { open, read, UserError } = require('./http');
 const { M3uReader } = require('./m3u');
 const xtream = require('./xtream');
-const { GuideReader, nowNext } = require('./guide');
+const { GuideReader, between, nowNext } = require('./guide');
 const { Lcn, isLcn, nameKey } = require('./lcn');
 const { sets, merged, certain } = require('./variants');
 const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numberOf } = require('./view');
@@ -508,6 +508,15 @@ class LocalServer {
         for (const one of (u.searchParams.get('ids') || '').split(',').slice(0, 50)) {
           const e = this.byId.get(one);
           if (e) out[one] = nowNext(this.programmes.get(e.tvgId.toLowerCase()), e.shift, now);
+        }
+        reply(res, 200, out);
+        return;
+      }
+      case 'GET /tv/guide': {
+        const out = {}, from = Date.parse(u.searchParams.get('from')), to = Date.parse(u.searchParams.get('to'));
+        for (const one of (u.searchParams.get('ids') || '').split(',').slice(0, 50)) {
+          const e = this.byId.get(one);
+          if (e) out[one] = between(this.programmes.get(e.tvgId.toLowerCase()), e.shift, from, to);
         }
         reply(res, 200, out);
         return;

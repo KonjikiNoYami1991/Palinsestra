@@ -13,7 +13,7 @@ const host = window.palinsestraHost || null;
 const at = (path) => (host ? host.base : '') + path;
 const $ = (id) => document.getElementById(id);
 const TOKEN = 'palinsestra-tv-token', LAST = 'palinsestra-tv-last';
-const ALL = 'Tutti i canali', SETTINGS = 'Liste e impostazioni';
+const ALL = 'Tutti i canali', GUIDE = '▦ Guida TV', SETTINGS = 'Liste e impostazioni';
 
 // Memoria della TV: se è spenta si va avanti senza.
 const store = {
@@ -25,8 +25,10 @@ let token = host ? null : store.get(TOKEN);
 let channels = [], groups = [], shown = [], numbered = false;
 let group = 0, selected = 0, column = 'channels';
 let playing = null;      // canale scelto, anche se deve ancora partire
-let view = 'pair';       // pair, browse, watch, panel (extra.js)
+let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.js)
 let extra = null;        // le funzioni in più di un server: tv/ui/extra.js
+let guide = null;        // la guida a griglia: tv/ui/guide.js
+let previous = null;     // canale guardato prima di questo (tasto 0)
 const programmes = new Map();
 
 function element(tag, className, text) {
@@ -140,9 +142,17 @@ function setChannels(all) {
   groups = [...byName].map(([name, list]) => ({ name, list }));
   if (host) groups.push({ name: SETTINGS, list: [], open: () => { stop(); host.settings(); } });
   if (extra) groups = extra.groups(all).concat(groups);
+  if (guide && all.length) groups.unshift({ name: GUIDE, list: [], open: openGuideOfAll });
   if (playing) playing = all.find((c) => c.id === playing.id) || playing;
   const same = groups.findIndex((g) => g.name === oldGroup);
   openGroup(same < 0 ? groups.findIndex((g) => g.name === ALL) : same, oldId);
+}
+
+/// Dalla voce in cima ai gruppi: la guida di tutti i canali.
+function openGuideOfAll() {
+  openGroup(groups.findIndex((g) => g.name === ALL), playing ? playing.id : store.get(LAST));
+  column = 'channels';
+  guide.open();
 }
 
 function openGroup(index, id) {
@@ -215,7 +225,7 @@ function render() {
   });
   $('hints').textContent = column === 'groups'
     ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale' + (extra && extra.active() ? ' · → guida, registra, preferiti' : extra && extra.vpn ? ' · → VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
+    : 'OK guarda · ← gruppi · CH+ CH− pagina · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti · verde guida TV' : 'guida TV') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce');
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -302,6 +312,7 @@ function nextVersion(channel) {
 /// Passa a un canale. Il video parte un attimo dopo: chi scorre veloce non
 /// apre una connessione per ogni canale saltato.
 function play(channel) {
+  if (playing && !playing.item && playing.id !== channel.id) previous = playing;
   stop();
   playing = channel;
   detour = null;
@@ -518,7 +529,9 @@ function show(name) {
   $('pair').hidden = name !== 'pair';
   $('browse').hidden = name !== 'browse';
   $('panel').hidden = name !== 'panel';
-  if (name === 'panel') $('bar').hidden = true;
+  $('guide').hidden = name !== 'guide';
+  if (name === 'panel' || name === 'guide') $('bar').hidden = true;
+  if (name === 'guide') guide.draw();
   if (name === 'browse') { $('bar').hidden = true; render(); }
 }
 
@@ -547,8 +560,10 @@ function numberOf(c) {
 
 /// Prima nel gruppo aperto, poi in tutta la lista.
 function goToNumber() {
-  const number = Number(digits);
+  const number = Number(digits), back = digits === '0';
   clearDigits();
+  // Lo zero da solo torna al canale di prima.
+  if (back && previous && view !== 'guide') { play(channels.find((c) => c.id === previous.id) || previous); return; }
   // Con più canali sullo stesso numero vince quello vero (LCN), poi quello
   // del gruppo in cui si è: in «Tutti i canali», il gruppo del canale scelto.
   const here = shown[selected] && shown[selected].groupName, same = shown.filter((x) => x.number === number);
@@ -557,7 +572,7 @@ function goToNumber() {
     c = channels.find((x) => x.number === number && x.lcn) || channels.find((x) => x.number === number);
     if (c) openGroup(0, c.id);
   }
-  if (c) play(c); else say('Nessun canale ' + number + '.');
+  if (c && view === 'guide') guide.select(c); else if (c) play(c); else say('Nessun canale ' + number + '.');
 }
 
 function exit() {
@@ -569,7 +584,7 @@ function exit() {
 const keys = {
   13: 'ok', 37: 'left', 38: 'up', 39: 'right', 40: 'down', 33: 'pageUp', 34: 'pageDown', 427: 'pageUp', 428: 'pageDown',
   461: 'back', 27: 'back', 8: 'back', 415: 'play', 19: 'pause', 179: 'toggle', 10252: 'toggle', 32: 'toggle', 413: 'stop', 178: 'stop', 457: 'info', 73: 'info',
-  403: 'red', 404: 'green', 405: 'yellow', 406: 'blue',
+  412: 'rewind', 417: 'forward', 458: 'guide', 403: 'red', 404: 'green', 405: 'yellow', 406: 'blue',
 };
 const names = { ChannelUp: 'pageUp', ChannelDown: 'pageDown', PageUp: 'pageUp', PageDown: 'pageDown', GoBack: 'back', BrowserBack: 'back' };
 
@@ -587,9 +602,11 @@ function browseKey(key) {
     case 'left': column = 'groups'; render(); break;
     case 'right':
       if (groups[group].open) groups[group].open();
-      else if (column === 'channels' && extra && (extra.active() || extra.vpn) && shown[selected]) extra.channel(shown[selected]);
+      else if (column === 'channels' && extra && extra.active() && shown[selected]) extra.channel(shown[selected]);
+      else if (column === 'channels' && shown[selected]) guide.open();
       else { column = 'channels'; render(); }
       break;
+    case 'green': case 'guide': guide.open(); break;
     case 'ok':
       if (groups[group].open) groups[group].open();
       else if (column === 'groups') { column = 'channels'; render(); }
@@ -607,7 +624,7 @@ function browseKey(key) {
 function watchKey(key) {
   const video = $('stage').querySelector('video');
   if (playing && playing.item) {
-    const step = { left: -30, right: 30, pageUp: 600, pageDown: -600 }[key];
+    const step = { left: -30, right: 30, rewind: -30, forward: 30, pageUp: 600, pageDown: -600 }[key];
     if (step) { if (video) extra.seek(playing, video, step); showBar(); return true; }
     if (key === 'back' || key === 'stop') { const item = playing; stop(); say(''); extra.closed(item); return true; }
     if (key === 'ok' && failures <= 3) { togglePause(); showBar(); return true; }
@@ -628,6 +645,7 @@ function watchKey(key) {
     case 'left': openList(); break;
     case 'right': if (playing && playing.variants) nextVersion(playing); else showBar(); break;
     case 'info': showBar(); break;
+    case 'green': case 'guide': guide.open(); break;
     case 'play': togglePause(false); break;
     case 'pause': togglePause(true); break;
     case 'toggle': togglePause(); break;
@@ -655,7 +673,7 @@ document.addEventListener('keydown', (e) => {
   else if (d >= 0) { if (channels.length) digit(d); used = true; }
   else if (digits && key === 'ok') { goToNumber(); used = true; }
   else if (digits && key === 'back') { clearDigits(); used = true; }
-  else if (key) used = view === 'browse' ? browseKey(key) : watchKey(key);
+  else if (key) used = view === 'guide' ? guide.key(key) : view === 'browse' ? browseKey(key) : watchKey(key);
   if (used) e.preventDefault();
 });
 
@@ -682,11 +700,11 @@ document.addEventListener('visibilitychange', () => {
     if (host) host.start().then(again, again); else again();
   }
 });
-window.addEventListener('resize', render);
+window.addEventListener('resize', () => { render(); if (guide) guide.draw(); });
 
 const tick = () => { $('clock').textContent = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
 tick();
-setInterval(() => { tick(); render(); drawBar(); }, 30000);
+setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 30000);
 
 // Liste cambiate dal telefono: si prendono i canali nuovi, senza fermare il video.
 if (host) host.onchange = (change) => { if (change.lists) start(); };

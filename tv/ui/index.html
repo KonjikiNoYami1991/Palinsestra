@@ -41,6 +41,20 @@
   <div id="panel-list" role="listbox" tabindex="0"></div>
   <footer id="panel-hints"></footer>
 </section>
+<section id="guide" hidden>
+  <header><h1 id="guide-title"></h1><div id="guide-buttons"></div><p id="guide-day"></p></header>
+  <div id="guide-grid">
+    <div id="guide-hours"></div>
+    <div id="guide-rows"></div>
+    <div id="guide-now"></div>
+  </div>
+  <div id="guide-about" aria-live="polite">
+    <h2 id="guide-name"></h2>
+    <p id="guide-facts"></p>
+    <p id="guide-text"></p>
+  </div>
+  <footer id="guide-hints"></footer>
+</section>
 <section id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-text" hidden>
   <h2 id="ask-title"></h2>
   <p id="ask-text"></p>
@@ -50,5 +64,6 @@
 <p id="message" role="status" aria-live="polite" hidden></p>
 <script src="tv/tv.js"></script>
 <script src="tv/extra.js"></script>
+<script src="tv/guide.js"></script>
 </body>
 </html>

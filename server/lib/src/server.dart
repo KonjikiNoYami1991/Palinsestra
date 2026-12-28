@@ -312,6 +312,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/javascript', tvJs);
       case ['tv', 'extra.js']:
         return _asset(req, 'text/javascript', tvExtraJs);
+      case ['tv', 'guide.js']:
+        return _asset(req, 'text/javascript', tvGuideJs);
       case ['tv', 'mpegts.js']:
         return _mpegts(req);
       case ['tv', 'pair']:
@@ -333,6 +335,10 @@ final class PalinsestraServer {
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
         return _json(req.response, await _tvNow(req, viewer));
+      case ['tv', 'guide']:
+        final viewer = _viewer(req);
+        _allow(req, const {'GET'});
+        return _json(req.response, await _tvGuide(req, viewer));
       case ['tv', 'vpn']:
         return _channelVpn(req, _viewer(req));
       case ['health']:
@@ -1497,6 +1503,38 @@ final class PalinsestraServer {
     };
   }
 
+  /// Programmi tra `from` e `to` (al massimo un giorno) di più canali (`ids`):
+  /// la guida a griglia ne chiede una schermata per volta.
+  Future<Map<String, Object?>> _tvGuide(HttpRequest req, _Viewer viewer) async {
+    final index = _library;
+    final ids = (req.uri.queryParameters['ids'] ?? '').split(',').take(50);
+    final keys = {
+      for (final id in ids)
+        if (index[id] case final c? when viewer.sees(c)) id: ?_guideKey(c),
+    };
+    final from = _queryTime(req, 'from', DateTime.now());
+    final wanted = _queryTime(req, 'to', from.add(const Duration(hours: 6)));
+    final last = from.add(const Duration(days: 1));
+    final found = await backend.programmes(
+      keys.values.toSet().toList(),
+      from,
+      wanted.isBefore(last) ? wanted : last,
+    );
+    return {
+      for (final MapEntry(key: id, value: key) in keys.entries)
+        id: [
+          for (final p in found[key] ?? const <EpgProgramme>[]) _programme(p),
+        ],
+    };
+  }
+
+  static DateTime _queryTime(HttpRequest req, String name, DateTime fallback) {
+    final raw = req.uri.queryParameters[name];
+    if (raw == null) return fallback;
+    return DateTime.tryParse(raw) ??
+        (throw ApiError(400, 'invalid', '$name: data non valida'));
+  }
+
   /// Chi amministra scrive il codice mostrato dalla TV; con `user` la TV vede
   /// solo ciò che vede quell'utente.
   void _pairTv(Map<String, Object?> body) {
@@ -1523,15 +1561,8 @@ final class PalinsestraServer {
     if (channel == null || !viewer.sees(channel)) throw _notFound;
     final key = _guideKey(channel);
     if (key == null) return const [];
-    DateTime time(String name, DateTime fallback) {
-      final raw = req.uri.queryParameters[name];
-      if (raw == null) return fallback;
-      return DateTime.tryParse(raw) ??
-          (throw ApiError(400, 'invalid', '$name: data non valida'));
-    }
-
-    final from = time('from', DateTime.now());
-    final to = time('to', from.add(const Duration(days: 1)));
+    final from = _queryTime(req, 'from', DateTime.now());
+    final to = _queryTime(req, 'to', from.add(const Duration(days: 1)));
     final found = await backend.programmes([key], from, to);
     return [
       for (final p in found[key] ?? const <EpgProgramme>[]) _programme(p),

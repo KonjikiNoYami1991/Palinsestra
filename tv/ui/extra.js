@@ -106,7 +106,7 @@ function showPanel() {
 function closePanel() {
   panels.pop();
   if (panels.length) showPanel();
-  else show(panelFrom === 'watch' && playing ? 'watch' : 'browse');
+  else show(panelFrom === 'guide' || (panelFrom === 'watch' && playing) ? panelFrom : 'browse');
 }
 
 function drawPanel() {
@@ -375,7 +375,7 @@ function playItem(item) {
   item.item = true;
   item.at = item.at || 0;
   item.groupName = item.about;
-  item.back = view === 'panel' ? 'panel' : 'browse';
+  item.back = view === 'panel' || view === 'guide' ? view : 'browse';
   play(item);
 }
 
@@ -663,10 +663,10 @@ extra = {
   channel: (c) => (features ? openGuide(c) : chooseVpn(c)),
   key(name) {
     if (!features) return false;
-    const c = view === 'watch' ? playing : view === 'browse' ? shown[selected] : null;
+    const c = view === 'watch' ? playing : view === 'browse' ? shown[selected] : view === 'guide' ? guide.channel() : null;
     if (name === 'blue') { openSearch(); return true; }
     if (!c || c.item) return false;
-    if (name === 'red') recordNow(c); else if (name === 'green') openGuide(c); else if (name === 'yellow') toggleFavorite(c).then(render); else return false;
+    if (name === 'red') recordNow(c); else if (name === 'yellow') toggleFavorite(c).then(render); else return false;
     return true;
   },
   modal: () => !!choice,
@@ -674,7 +674,7 @@ extra = {
   panelKey,
   redraw: drawPanel,
   /// Fine di un film o di una replica: si torna da dove si era partiti.
-  closed(item) { if (item.back === 'panel' && panels.length) showPanel(); else show('browse'); },
+  closed(item) { if (item.back === 'panel' && panels.length) showPanel(); else show(item.back === 'guide' ? 'guide' : 'browse'); },
   progress,
   finished(item) { if (item.entry && !item.entry.watched) finished(item, 0); },
   seek: seekItem,
