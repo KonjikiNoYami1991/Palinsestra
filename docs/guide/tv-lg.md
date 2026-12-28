@@ -66,6 +66,14 @@ Con il server si può provare anche senza installare l'app: nel browser della TV
 | Se una copia del canale cade, passa a un'altra | no | ✅ |
 | Un solo collegamento per più schermi | no | ✅ |
 | Canali WorldLiveTV (`plugin://`) | no | ✅ |
+| Preferiti e promemoria, uguali a quelli dell'app | no | ✅ |
+| Registrare, regole per le serie, rivedere le registrazioni | no | ✅ |
+| Rivedere i programmi già andati in onda, se la lista lo permette | no | ✅ |
+| Film e serie Xtream Codes, con ripresa | no | ✅ |
+| Cercare nella guida | no | ✅ |
+
+Registrazioni, film e serie dipendono da che cosa permetti all'**utente** scelto, nella pagina del server. Una TV collegata
+prima di questa versione guarda tutto ma non registra: ricollegala una volta con un codice nuovo.
 
 La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno dal server o dal computer.
 
@@ -80,6 +88,16 @@ La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno da
 | ← | apre l'elenco (nei film: 30 secondi indietro) | gruppi |
 | → | un'altra versione del canale, se c'è, o che cosa c'è in onda (nei film: 30 secondi avanti) | canali |
 | Indietro | ferma e torna all'elenco | torna al video, oppure esce |
+
+Con il server ci sono anche i **tasti colorati**:
+
+| Tasto | Fa |
+|---|---|
+| → su un canale dell'elenco, o verde | la guida di quel canale: da ogni programma registri, metti un promemoria o rivedi |
+| rosso | registra, o ferma la registrazione |
+| giallo | aggiunge o toglie dai preferiti |
+| blu | cerca |
+| CH+ CH− nei film | 10 minuti avanti / indietro |
 
 **CH+ e CH−**: LG [dichiara](https://forum.webostv.developer.lge.com/t/cannot-press-channel-up-down-to-trigger-an-event/18008)
 che la TV non li passa alle app. Palinsestra li ascolta comunque, ma conta sulle frecce. Funzionano anche il puntatore e
@@ -98,6 +116,6 @@ canale. Edizioni regionali e canali «+1» restano separati.
 ## Che cosa non si vede
 
 - Canali protetti da DRM, DASH, `udp`, `rtp` e `rtsp`: non compaiono.
-- Film e serie Xtream Codes, registrazioni, preferiti, replay: non ancora.
+- Film e serie, registrazioni, preferiti e replay **senza server**: non ancora.
 - Un canale resta nero o muto? La TV non conosce quel formato (per esempio l'audio DTS). Non c'è ricodifica.
 - Liste enormi: l'app da sola si ferma a 100.000 canali per lista.

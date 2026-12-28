@@ -76,8 +76,10 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   tramite sidecar, pagina di amministrazione, registrazioni essenziali, backup, Docker/LXC). L'app si collega con indirizzo e token.
   Impostazioni generali (`settings.json`, vincono sulle variabili d'ambiente) e utenti senza password, ognuno con
   il suo token (`users.json`). Nell'app gli utenti stanno in `settings.json`: diversi dai «profili», che sono
-  insiemi di playlist. L'app registra dalla sua guida con
-  il token di amministrazione, chiesto alla prima registrazione e tenuto nel portachiavi. Preferiti e promemoria in comune tramite il server (`device_sync.dart`). Vedi `server/README.md`.
+  insiemi di playlist. Chi si collega ha tutte le funzioni del server (richiesta
+  utente): registra con un token apposta (`control`, ricavato da quello dei player; quello di amministrazione non resta sui
+  dispositivi), film e serie con la stessa API di Xtream Codes (`films.dart`), replay, visti in comune (`viewing.dart`), preferiti e
+  promemoria (`device_sync.dart`). Vedi `server/README.md`.
 - ⚠️ TV LG (webOS): `tv/webos/`, app che fa da sé (M3U, Xtream Codes, guida) con un servizio Node
   interno, oppure apre la pagina `/tv` del server; l'interfaccia è la stessa, `tv/ui/`. Provata in Chrome con flussi finti e il
   servizio con Node 12, 16 e 20; la 0.3.0 si avvia su una TV vera, la 0.4.0 è da provare. Vedi `docs/guide/tv-lg.md`.

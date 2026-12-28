@@ -52,11 +52,13 @@ In **Indirizzi per i player** trovi i due link da dare ai lettori:
 
 ![Il collegamento dell'app al server](immagini/collega-server.png)
 
-Va bene il token di amministrazione, che l'app usa una volta e **non conserva**: te lo richiede solo se vuoi
-[registrare dalla guida](#dalla-guida-dellapp). Puoi anche incollare l'indirizzo completo
+Va bene il token di amministrazione, che l'app usa una volta e **non conserva**: le resta solo il permesso di guardare e di
+[registrare](#dalla-guida-dellapp). Puoi anche incollare l'indirizzo completo
 della playlist, per esempio quello di [un utente](#-utenti). I canali si aggiornano ogni ora.
 
-Per avere gli stessi preferiti e promemoria su tutti i dispositivi: [come si accende](usare-app.md#preferiti-e-promemoria-su-più-dispositivi).
+Da quel momento l'app ha tutto ciò che offre il server: canali e guida, [replay](usare-app.md#️-guida-tv-e-promemoria),
+[film e serie](usare-app.md#-film-e-serie) delle sue liste Xtream Codes, registrazioni e regole. Preferiti, promemoria e film visti sono
+[gli stessi su tutti i dispositivi](usare-app.md#preferiti-e-promemoria-su-più-dispositivi).
 
 ## 📺 Kodi
 
@@ -87,7 +89,8 @@ Facoltativi. In **Utenti › Aggiungi un utente** scrivi un nome e ottieni **ind
 dispositivi. Per ognuno scegli:
 
 - i **gruppi da nascondere**;
-- se **vede le registrazioni**.
+- se **vede le registrazioni**, se può **registrare** e se vede **film e serie**. Gli utenti a cui avevi già nascosto dei gruppi
+  partono senza film e senza registrare: decidi tu se accenderli.
 
 **Cambia i suoi indirizzi** rende inutili quelli vecchi: comodo se un link è finito nelle mani sbagliate o hai perso un
 telefono.
@@ -113,8 +116,11 @@ lasciano fuori dal file un tratto che non ti interessa.
 ### Dalla guida dell'app
 
 Nell'app collegata al server premi **G**, scegli una trasmissione e premi **Registra**. Se è già in onda, parte da quel
-momento. La prima volta serve il **token di amministrazione**, lo stesso di questa pagina: resta nel portachiavi del
-computer, e chi usa quell'app potrà registrare.
+momento. Se hai collegato l'app con un link già pronto, la prima volta serve il **token di amministrazione**: non viene
+conservato, resta solo il permesso di registrare, nel portachiavi. **Registra sempre** crea la regola per tutte le puntate.
+
+In **Registrazioni** (tasto **H**) c'è la parte del server: guardi quelle finite, metti in pausa o fermi quelle in corso, elimini, e
+accendi o spegni le regole. Il pulsante **Registra** mentre guardi un canale del server fa registrare lui.
 
 Dalla stessa scheda puoi annullarla, o fermarla tenendo la parte già registrata.
 

@@ -178,7 +178,8 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 - **One playlist and one guide for the whole home**, also for Kodi, VLC and other players, with a single connection per channel
 - **Recordings** even with the computer off, failover between variants, automatic backups
 - **Web page** for playlists, guides, recordings, general settings and users, each with their own groups
-- **The app connects** with address and token, records on the server from its own guide and can share favourites and reminders
+- **Whatever connects gets everything**, LG TVs included: recordings and rules, catch-up, films and series, shared favourites,
+  reminders and resume points
 
 Technical details in [`server/README.md`](server/README.md) (in Italian).
 
@@ -225,7 +226,7 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 - **Player**: teletext and DVB subtitles on real channels, quality limits per Wi-Fi or mobile network
 - **Recordings**: HLS channels with audio separate from video
 - **Channels**: LCN for more countries and in the desktop app, playlists from SFTP
-- **Server**: DASH and replay, parental control, orders and settings shared across devices
+- **Server**: DASH, parental control, orders and settings shared across devices
 - **Other**: installation packages, guides in English, profiles for children
 
 The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADMAP.md) (both in Italian).

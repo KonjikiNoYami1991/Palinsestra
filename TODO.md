@@ -207,7 +207,7 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Vale anche per il server Palinsestra, aggiungendo il link `player_api.php`. Provato solo con un server finto
 - [x] **Film e serie Xtream** (richiesta utente): catalogo con categorie, locandine, ricerca e ordinamento, schede,
       stagioni ed episodi, ripresa, visti, "La mia lista", tasto N. Provato con un server finto e 100 mila titoli
-- [ ] Xtream Codes: campi dedicati nella pagina del server; film e serie anche dal server Palinsestra; un titolo in più
+- [ ] Xtream Codes: campi dedicati nella pagina del server; un titolo in più
       categorie compare solo nella prima; episodio successivo in automatico (a scelta)
 - [x] Link di condivisione **Google Drive, Dropbox, OneDrive** convertiti da soli nel link di scaricamento diretto
       all'aggiunta o alla modifica di una playlist (`directDownloadUrl` in library_core)
@@ -740,10 +740,11 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
       `library_core/test/names.json`. Corretto anche nell'app: i nomi non latini diventavano un canale solo, e così i canali
       diversi con lo stesso `tvg-id`. Provato con la playlist Free-TV (2168 voci)
 - [ ] **Server come gestore** (richiesta utente): stessi dispositivi associati, modifiche consegnate quando una TV si riaccende
-- [ ] **Tutte le funzioni** per chi si appoggia al server, webOS e Android TV comprese (richiesta utente): registrazioni,
-      preferiti, film e serie, replay, VPN fatta dal server
+- [x] **Tutte le funzioni** per chi si appoggia al server, webOS e Android TV comprese (richiesta utente): registrazioni e
+      regole, preferiti, promemoria, film e serie con ripresa, replay, versioni dei canali (`films.dart`, `viewing.dart`,
+      `tv/ui/extra.js`, `server_recordings.dart`). Provate nel browser e nei test, mai su una TV né con un Xtream vero
 - [ ] Prova su una TV vera (65UT80006LA, nata con webOS 24): MPEG-TS col lettore della TV, numeri, CH+/CH−, avvio da `file://`
-- [ ] Preferiti (`/sync`), registrazioni, replay, film e serie, scelta di audio e sottotitoli
+- [ ] Senza server: preferiti, replay, film e serie. Scelta di audio e sottotitoli; pausa delle registrazioni e regole a mano dalla TV
 - [ ] DRM: la TV ha Widevine e PlayReady, ma il server non inoltra i canali protetti
 
 ## Android TV e Google TV
@@ -808,7 +809,8 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [x] Playlist M3U "pulita" e XMLTV unificata generate dal server (anche per Kodi, VLC e altri player)
 - [x] **Proxy/relay degli stream**: una sola connessione verso la sorgente condivisa tra più client
       (MPEG-TS e HLS), failover sicuro lato server, senza ricodifica
-- [ ] Proxy: DASH, replay (catch-up), udp/rtp/rtsp, limite di connessioni per sorgente
+- [x] Replay (catch-up) tramite il server; film e serie Xtream con la stessa API (`/player_api.php`)
+- [ ] Proxy: DASH, udp/rtp/rtsp, limite di connessioni per sorgente
 - [x] App: «Collega un server Palinsestra» (indirizzo e token); nell'app resta solo il token dei player
 - [x] Le guide dichiarate dalle playlist (`url-tvg`) si riaggiornano da sole ogni 3-12 ore (prima una volta sola)
 - [ ] Transcodifica opzionale con accelerazione hardware (es. VA-API sulla iGPU del mini PC) per client lenti
@@ -819,11 +821,11 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [~] Registrazioni eseguite dal server direttamente sul NAS, anche con tutti i client spenti. Fatto: subito o a
       orario, ripresa dopo cadute e riavvii, controllo dello spazio prima e durante, pagina web e API. Anche dalla guida dell'app, con margini prima e
       dopo. Con regole per le serie. Mancano: HLS con audio separato, salute del flusso registrato
-- [ ] Il pannello registrazioni dei client (salute del flusso, ▶ ⏸ ⏹) si collega al server
+- [~] Il pannello registrazioni dei client (▶ ⏸ ⏹, regole) si collega al server (fatto); manca la salute del flusso
 - [~] Libreria delle registrazioni riproducibile da ogni dispositivo (fatto: gruppo «Registrazioni»), con ripresa dal punto di interruzione
 
 **Sincronizzazione tra dispositivi**
-- [ ] Preferiti, ordini personalizzati, promemoria, cronologia, impostazioni e posizione di visione condivisi
+- [~] Condivisi: preferiti, promemoria, film visti e punto di ripresa (fatto). Mancano ordini, cronologia e impostazioni
 - [~] Utenti con indirizzi propri, gruppi nascosti e registrazioni sì/no (fatto, `server/lib/src/users.dart`);
       mancano controllo parentale applicato dal server e preferenze dell'app sincronizzate
 - [ ] Funzionamento offline del client con riallineamento quando il server torna disponibile
