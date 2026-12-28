@@ -7,7 +7,7 @@ L'app per la TV **funziona da sola** con le tue liste (link M3U o Xtream Codes).
 [server Palinsestra](installare-server.md) può usare quello. Pensata per webOS 22 e successivi.
 
 > [!WARNING]
-> In prova: la 0.4.0 è stata provata su una TV vera; la 0.4.1 finora solo in un browser.
+> In prova: la 0.4.0 è stata provata su una TV vera; la 0.5.0, con la guida a griglia, finora solo in un browser.
 
 ## 1. Installa l'app
 
@@ -25,7 +25,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.4.1_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.5.0_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi installati con npm.
@@ -61,7 +61,8 @@ Con il server si può provare anche senza installare l'app: nel browser della TV
 
 | | App da sola | Con il server |
 |---|---|---|
-| Liste M3U e Xtream Codes, guida, numeri | ✅ | ✅ |
+| Liste M3U e Xtream Codes, numeri | ✅ | ✅ |
+| Guida TV a griglia | da 4 ore fa a 36 ore avanti | da 7 giorni fa a 14 avanti, se la guida li ha |
 | Flussi che chiedono intestazioni proprie | ✅ | ✅ |
 | Se una copia del canale cade, passa a un'altra | no | ✅ |
 | Un solo collegamento per più schermi | no | ✅ |
@@ -84,16 +85,18 @@ La VPN è nell'app per computer: sulla TV non c'è. Le registrazioni si fanno da
 | ↑ ↓ | canale dopo / prima | scorre |
 | CH+ CH− (se la TV li passa) | canale dopo / prima | pagina su / giù |
 | numeri | vai al canale | vai al canale |
+| 0 da solo | torna al canale di prima | torna al canale di prima |
 | OK | apre l'elenco | guarda |
 | ← | apre l'elenco (nei film: 30 secondi indietro) | gruppi |
-| → | un'altra versione del canale, se c'è, o che cosa c'è in onda (nei film: 30 secondi avanti) | canali |
+| → | un'altra versione del canale, se c'è, o che cosa c'è in onda (nei film: 30 secondi avanti) | canali; su un canale: la guida |
+| verde | guida TV | guida TV |
 | Indietro | ferma e torna all'elenco | torna al video, oppure esce |
 
-Con il server ci sono anche i **tasti colorati**:
+Con il server ci sono anche questi:
 
 | Tasto | Fa |
 |---|---|
-| → su un canale dell'elenco, o verde | la guida di quel canale: da ogni programma registri, metti un promemoria o rivedi |
+| → su un canale dell'elenco | la guida di quel canale: da ogni programma registri, metti un promemoria o rivedi |
 | rosso | registra, o ferma la registrazione |
 | giallo | aggiunge o toglie dai preferiti |
 | blu | cerca |
@@ -106,6 +109,21 @@ la rotella del telecomando.
 I numeri sono quelli del digitale terrestre se li hai scelti, altrimenti quelli della playlist (`tvg-chno`) o, se non ne ha
 nessuno, la posizione nell'elenco. Se più canali hanno lo stesso numero vince quello del gruppo in cui sei. Quelli scelti a mano
 nell'app sul computer non arrivano alla TV.
+
+### Guida TV
+
+Si apre dalla voce **▦ Guida TV** in cima ai gruppi, quindi anche se il tuo telecomando non ha i tasti colorati, oppure col
+tasto **verde** (allora mostra il gruppo in cui sei).
+
+| Tasto | Che cosa fa |
+|---|---|
+| ← → | programma prima / dopo |
+| ↑ ↓ | un altro canale, alla stessa ora |
+| ↑ dal primo canale | va ai pulsanti *Adesso*, *Stasera*, *− 1 giorno*, *+ 1 giorno* |
+| ⏪ ⏩ | tre ore indietro / avanti |
+| numeri | la selezione va su quel canale |
+| OK | guarda, se è in onda; altrimenti i dettagli. Col server: registra, promemoria, replay |
+| Indietro | chiude |
 
 ### Canali doppi
 

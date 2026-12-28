@@ -735,6 +735,7 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [~] **Manager** (richiesta utente): l'app per computer e telefono trova da sola le TV in rete e ne gestisce le liste
       (`device_manager.dart`, «TV e altri dispositivi…»; mai provato con una TV vera). Manca la sincronia nei due sensi:
       attivabile per ogni TV, prima volta = unione, cancellazioni sempre chieste
+- [x] Guida TV a griglia (`tv/ui/guide.js`), anche senza tasti colorati; 0 = canale di prima. Mai provata sulla TV vera
 - [x] Canali doppi una volta sola, con le varianti, anche sulla TV LG e nella pagina di gestione (richiesta utente): stessi
       criteri nell'app (`normalize.dart`, `builder.dart`) e sulla TV (`service/variants.js`), casi comuni in
       `library_core/test/names.json`. Corretto anche nell'app: i nomi non latini diventavano un canale solo, e così i canali
