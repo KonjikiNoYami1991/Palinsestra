@@ -37,12 +37,15 @@ final class TvPairing {
     return (code: code, key: request.key);
   }
 
-  /// Dà [token] alla TV che mostra [code]. Falso se il codice non c'è.
-  bool approve(String code, String token) {
+  /// Dà [token] alla TV che mostra [code], e [control] se può registrare.
+  /// Falso se il codice non c'è.
+  bool approve(String code, String token, {String? control}) {
     _prune();
     for (final r in _pending) {
       if (r.code == code && r.token == null) {
-        r.token = token;
+        r
+          ..token = token
+          ..control = control;
         return true;
       }
     }
@@ -50,12 +53,12 @@ final class TvPairing {
   }
 
   /// `null` se la richiesta non esiste più; altrimenti il token, quando c'è.
-  ({String? token})? collect(String key) {
+  ({String? token, String? control})? collect(String key) {
     _prune();
     for (final r in _pending) {
       if (sameToken(r.key, key)) {
         if (r.token != null) _pending.remove(r);
-        return (token: r.token);
+        return (token: r.token, control: r.control);
       }
     }
     return null;
@@ -74,6 +77,7 @@ final class _Request {
   final String key;
   final DateTime expires;
   String? token;
+  String? control;
 }
 
 /// Formato probabile di un canale, dal suo indirizzo: la TV vuole saperlo

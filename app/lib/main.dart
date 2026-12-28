@@ -30,6 +30,7 @@ import 'src/local_recorder.dart';
 import 'src/media_library.dart';
 import 'src/logo_cache.dart';
 import 'src/media_kit_engine.dart';
+import 'src/device_manager.dart';
 import 'src/multiview.dart';
 import 'src/parental.dart';
 import 'src/pip.dart';
@@ -150,6 +151,13 @@ Future<void> main(List<String> args) async {
   final remote = Platform.isAndroid
       ? await RemoteLists.load(File('${root}remote.json'), library: library)
       : null;
+  final devices = await DeviceManager.load(
+    File('${root}devices.json'),
+    vault: backend.credentials,
+    isMe: (address) =>
+        remote?.urls.contains('http://${address.host}:${address.port}') ??
+        false,
+  );
   final media = await MediaLibrary.load(
     File('${root}viewing.json'),
     library: library,
@@ -213,6 +221,7 @@ Future<void> main(List<String> args) async {
       media: media,
       sync: sync,
       remote: remote,
+      devices: devices,
       windows: windows,
       toOpen: toOpen,
       // Su telefoni e TV le cartelle scelte non sono scrivibili come file.
@@ -281,6 +290,7 @@ Future<void> main(List<String> args) async {
       media.dispose();
       sync.dispose();
       remote?.dispose();
+      devices.dispose();
       await windows?.close();
       pip.dispose();
       await engine.dispose();

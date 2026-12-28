@@ -49,6 +49,8 @@ const adminHtml = '''
       <label for="user-rename">Nome</label>
       <input id="user-rename" required maxlength="60" autocomplete="off">
       <label class="check"><input type="checkbox" id="user-recordings"> Vede le registrazioni</label>
+      <label class="check"><input type="checkbox" id="user-films"> Vede film e serie</label>
+      <label class="check"><input type="checkbox" id="user-record"> Può registrare, dalle TV e dalle app collegate con il suo indirizzo</label>
       <fieldset>
         <legend>Gruppi da nascondere (con i loro sottogruppi)</legend>
         <div id="user-groups"></div>
@@ -66,7 +68,7 @@ const adminHtml = '''
   </section>
   <section aria-labelledby="h-tv">
     <h2 id="h-tv">Collega una TV</h2>
-    <p>Sulla TV apri l'app Palinsestra, oppure <code id="tv-url"></code> nel browser: mostra un codice di sei cifre da scrivere qui.</p>
+    <p>Sulla TV apri l'app Palinsestra, oppure <code id="tv-url"></code> nel browser: mostra un codice di sei cifre da scrivere qui. La TV potrà anche registrare (per un utente, se glielo permetti). Una TV collegata prima di questa versione va ricollegata.</p>
     <form id="pair-tv">
       <label for="tv-code">Codice mostrato dalla TV</label>
       <input id="tv-code" required inputmode="numeric" maxlength="9" autocomplete="off">
@@ -403,7 +405,7 @@ function showUsers(all) {
   $('tv-url').textContent = location.origin + '/tv';
   list('users', all.map((u) => ({
     title: u.name,
-    lines: [[(u.hiddenGroups.length ? (u.hiddenGroups.length === 1 ? '1 gruppo nascosto' : u.hiddenGroups.length + ' gruppi nascosti') : 'Vede tutti i canali') + (u.recordings ? '' : ' · senza registrazioni')]],
+    lines: [[(u.hiddenGroups.length ? (u.hiddenGroups.length === 1 ? '1 gruppo nascosto' : u.hiddenGroups.length + ' gruppi nascosti') : 'Vede tutti i canali') + (u.recordings ? '' : ' · senza registrazioni') + (u.films ? '' : ' · senza film e serie') + (u.record ? '' : ' · non può registrare')]],
     actions: [
       ['Indirizzi e preferenze', () => editUser(u)],
       ['Elimina', async () => {
@@ -421,7 +423,7 @@ async function editUser(u) {
   $('h-edit-user').textContent = 'Preferenze di ' + u.name;
   showUserLinks(u);
   $('user-rename').value = u.name;
-  $('user-recordings').checked = u.recordings;
+  for (const k of ['recordings', 'films', 'record']) $('user-' + k).checked = u[k];
   // Anche i gruppi nascosti che ora non ci sono: non si perdono salvando.
   $('user-groups').replaceChildren(...[...new Set([...groups, ...u.hiddenGroups])].map((g) => {
     const label = document.createElement('label');
@@ -574,6 +576,8 @@ $('edit-user').onsubmit = (e) => {
     await api('PATCH', 'users/' + editing, {
       name: $('user-rename').value,
       recordings: $('user-recordings').checked,
+      films: $('user-films').checked,
+      record: $('user-record').checked,
       hiddenGroups: [...$('user-groups').querySelectorAll('input:checked')].map((b) => b.value),
     });
     closeUser();

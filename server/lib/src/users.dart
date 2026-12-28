@@ -16,6 +16,8 @@ final class ServerUser {
     required this.token,
     this.hiddenGroups = const {},
     this.recordings = true,
+    this.films = true,
+    this.record = true,
   });
 
   final String id;
@@ -31,6 +33,15 @@ final class ServerUser {
   /// Vede le registrazioni finite.
   final bool recordings;
 
+  /// Vede film e serie.
+  final bool films;
+
+  /// I dispositivi collegati per lui possono registrare i suoi canali.
+  final bool record;
+
+  /// Chi non vede le registrazioni non ne fa.
+  bool get canRecord => record && recordings;
+
   static String groupName(Iterable<String> path) => path.join(' | ');
 
   bool sees(ServedChannel c) =>
@@ -45,12 +56,16 @@ final class ServerUser {
     String? token,
     Set<String>? hiddenGroups,
     bool? recordings,
+    bool? films,
+    bool? record,
   }) => ServerUser(
     id: id,
     name: name ?? this.name,
     token: token ?? this.token,
     hiddenGroups: hiddenGroups ?? this.hiddenGroups,
     recordings: recordings ?? this.recordings,
+    films: films ?? this.films,
+    record: record ?? this.record,
   );
 }
 
@@ -78,6 +93,11 @@ final class ServerUsers {
             token: token,
             hiddenGroups: hidden.whereType<String>().toSet(),
             recordings: recordings,
+            // Salvato da una versione che non li aveva: a chi nasconde dei
+            // gruppi non si apre niente di nuovo senza che lo decida chi
+            // amministra.
+            films: u['films'] as bool? ?? hidden.isEmpty,
+            record: u['record'] as bool? ?? hidden.isEmpty,
           );
         }
       }
@@ -126,6 +146,8 @@ final class ServerUsers {
           'token': u.token,
           'hiddenGroups': u.hiddenGroups.toList(),
           'recordings': u.recordings,
+          'films': u.films,
+          'record': u.record,
         },
     ], private: true);
     _all

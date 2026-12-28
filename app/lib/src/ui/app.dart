@@ -9,6 +9,7 @@ import '../device_sync.dart';
 import '../library_controller.dart';
 import '../local_recorder.dart';
 import '../media_library.dart';
+import '../device_manager.dart';
 import '../multiview.dart';
 import '../parental.dart';
 import '../pip.dart';
@@ -38,6 +39,7 @@ class PalinsestraApp extends StatelessWidget {
     this.tools,
     this.sync,
     this.remote,
+    this.devices,
     this.windows,
     this.toOpen,
     AppSettings? settings,
@@ -75,6 +77,9 @@ class PalinsestraApp extends StatelessWidget {
 
   /// Playlist gestite da un altro dispositivo (senza: niente voci).
   final RemoteLists? remote;
+
+  /// TV e altri dispositivi gestiti da qui (senza: niente voci).
+  final DeviceManager? devices;
 
   /// Finestre staccate (senza: niente pulsante).
   final DetachedWindows? windows;
@@ -123,6 +128,7 @@ class PalinsestraApp extends StatelessWidget {
       tools: tools,
       sync: sync,
       remote: remote,
+      devices: devices,
       windows: windows,
       toOpen: toOpen,
       settings: settings,

@@ -30,13 +30,17 @@ final class ServerLinkException implements Exception {
 /// Va bene sia il token di amministrazione sia quello dei player: nel primo
 /// caso si chiede al server quello dei player e si tiene **solo** quello.
 final class ServerLink {
-  const ServerLink._(this.playlistUrl);
+  const ServerLink._(this.playlistUrl, this.control);
 
   /// Porta predefinita del server.
   static const defaultPort = 8750;
 
   /// Playlist unificata, con il token dei player.
   final String playlistUrl;
+
+  /// Token per registrare (`null` se si è dato solo quello dei player, o se
+  /// il server è di una versione che non lo conosce).
+  final String? control;
 
   /// Indirizzo base da ciò che scrive l'utente: `192.168.1.5`, `nas:9000`,
   /// `https://tv.example/iptv`, o l'indirizzo della playlist copiato dalla
@@ -89,6 +93,7 @@ final class ServerLink {
   ) async {
     await _checkServer(client, base);
     var player = token;
+    String? control;
     final (code, status) = await _send(
       client,
       base.resolve('v1/status'),
@@ -97,6 +102,7 @@ final class ServerLink {
     if (code == HttpStatus.ok && status is Map) {
       final url = Uri.tryParse('${status['playlistUrl']}');
       player = url?.queryParameters['token'] ?? '';
+      control = await controlFor(client, base, admin: token, player: player);
     } else {
       final (playlistCode, _) = await _send(
         client,
@@ -118,7 +124,30 @@ final class ServerLink {
           .resolve('playlist.m3u')
           .replace(queryParameters: {'token': player})
           .toString(),
+      control,
     );
+  }
+
+  /// Con il token di amministrazione chiede quello per registrare di chi
+  /// guarda con [player], così sul dispositivo resta solo il secondo.
+  static Future<String?> controlFor(
+    HttpClient client,
+    Uri base, {
+    required String admin,
+    required String player,
+  }) async {
+    final (code, data) = await _send(
+      client,
+      base.resolve('v1/control'),
+      token: admin,
+      method: 'POST',
+      body: {'token': player},
+    );
+    if (code == HttpStatus.forbidden && data is Map) {
+      throw ServerLinkException('${data['message']}');
+    }
+    final control = data is Map ? data['control'] : null;
+    return code == HttpStatus.ok && control is String ? control : null;
   }
 }
 

@@ -403,6 +403,8 @@ Video, rete, registrazioni, VPN e uscita audio riguardano tutto il programma; as
 Su Android, **Impostazioni › Altri dispositivi** apre una pagina da usare col browser del telefono o del computer: liste, gruppi,
 ordine e numeri del digitale terrestre. [Come si fa](gestire-da-un-altro-dispositivo.md).
 
+Al contrario, da **TV e altri dispositivi…** quest'app trova le TV con Palinsestra in casa e ne gestisce le liste.
+
 ### Preferiti e promemoria su più dispositivi
 
 Se più dispositivi usano lo stesso [server](usare-server.md#️-collegare-lapp), accendi su ognuno **Impostazioni ›
