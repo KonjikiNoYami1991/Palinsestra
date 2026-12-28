@@ -1,0 +1,517 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+
+import 'package:library_core/library_core.dart' show SourceRule;
+import 'package:material_ui/material_ui.dart';
+
+import '../device_manager.dart' show DeviceException;
+import 'device_lists_page.dart' show ListsCall;
+import 'playlist_manager.dart' show formatEvery, formatWhen;
+import 'source_history.dart' show RuleDialog, describeRule, ruleIcon;
+
+typedef _Json = Map<String, Object?>;
+
+/// Ogni quanto si può rileggere una playlist, in minuti (0 = solo a mano).
+const _intervals = [0, 60, 360, 720, 1440, 10080];
+
+String _every(int minutes) => minutes == 0
+    ? 'Solo a mano'
+    : 'Ogni ${formatEvery(Duration(minutes: minutes))}';
+
+/// Le altre impostazioni di una playlist, di questo dispositivo o di un altro:
+/// aggiornamento, gruppi nuovi, guide, User-Agent, accesso e regole.
+///
+/// Solo righe da scegliere: vanno bene il dito, il mouse e le frecce.
+class ListSettingsPage extends StatefulWidget {
+  const ListSettingsPage({
+    super.key,
+    required this.call,
+    required this.list,
+    required this.name,
+    this.groups,
+  });
+
+  final ListsCall call;
+  final String list;
+  final String name;
+
+  /// Nomi dei gruppi, per l'anteprima delle regole.
+  final Future<List<String>> Function()? groups;
+
+  @override
+  State<ListSettingsPage> createState() => _ListSettingsPageState();
+}
+
+class _ListSettingsPageState extends State<ListSettingsPage> {
+  _Json? _data;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      _data = await widget.call('settings', {'id': widget.list});
+      _error = null;
+    } on DeviceException catch (e) {
+      _error = e.message;
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Una modifica alla volta, poi si rilegge.
+  Future<bool> _send(String path, _Json data, [String done = 'Salvato']) async {
+    if (_busy) return false;
+    setState(() => _busy = true);
+    var ok = false;
+    String said;
+    try {
+      await widget.call(path, {'id': widget.list, ...data});
+      ok = true;
+      said = done;
+    } on DeviceException catch (e) {
+      said = e.message;
+    }
+    if (ok) await _load();
+    if (!mounted) return ok;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(said)));
+    return ok;
+  }
+
+  List<_Json> _all(String key) => switch (_data?[key]) {
+    final List<Object?> all => all.whereType<_Json>().toList(),
+    _ => const [],
+  };
+
+  Future<void> _chooseEvery(int now) async {
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Aggiornamento automatico'),
+        scrollable: true,
+        content: RadioGroup<int>(
+          groupValue: now,
+          onChanged: (v) => Navigator.pop(context, v),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final m in {..._intervals, now}.toList()..sort())
+                RadioListTile(
+                  value: m,
+                  autofocus: m == now,
+                  title: Text(_every(m)),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annulla'),
+          ),
+        ],
+      ),
+    );
+    if (picked != null && picked != now) await _send('edit', {'every': picked});
+  }
+
+  Future<void> _editText(
+    String key,
+    String title, {
+    String initial = '',
+    String? help,
+    bool secret = false,
+    bool empty = false,
+  }) async {
+    final text = await askText(
+      context,
+      title: title,
+      initial: initial,
+      help: help,
+      secret: secret,
+    );
+    if (text == null || text == initial || text.isEmpty && !empty) return;
+    await _send('edit', {key: text});
+  }
+
+  Future<void> _addGuide() async {
+    final url = await askText(
+      context,
+      title: 'Link della guida XMLTV',
+      help: '«https://» si può omettere.',
+    );
+    if (url == null || url.isEmpty) return;
+    await _send('guides', {
+      'url': url.contains('://') ? url : 'https://$url',
+    }, 'Guida aggiunta');
+  }
+
+  Future<void> _removeGuide(String name) async {
+    final sure = await _confirm(context, 'Togliere la guida «$name»?');
+    if (sure) await _send('guides', {'remove': name}, 'Guida tolta');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = _data;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Impostazioni di «${widget.name}»'),
+        bottom: _busy || data == null && _error == null
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator(),
+              )
+            : null,
+      ),
+      body: ListView(
+        // I messaggi in basso non coprono l'ultima riga.
+        padding: const EdgeInsets.only(bottom: 88),
+        children: [
+          if (_error case final error?)
+            ListTile(
+              autofocus: true,
+              leading: const Icon(Icons.error_outline),
+              title: Text(error),
+              subtitle: const Text('Riprova'),
+              onTap: _load,
+            ),
+          if (data != null) ..._tiles(data),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _tiles(_Json data) {
+    final every = data['every'] as int? ?? 0;
+    final agent = data['agent'] as String?;
+    final guides = _all('guides');
+    final rules = _all('rules').map(SourceRule.fromJson).nonNulls.toList();
+    final on = rules.where((r) => r.enabled).length;
+    DateTime? when(Object? ms) =>
+        ms is int ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
+    return [
+      ListTile(
+        autofocus: true,
+        leading: const Icon(Icons.schedule),
+        title: const Text('Aggiornamento automatico'),
+        subtitle: Text(
+          [
+            _every(every),
+            if (when(data['checked'] ?? data['updated']) case final at?)
+              'ultimo controllo ${formatWhen(at)}',
+          ].join(' · '),
+        ),
+        onTap: () => _chooseEvery(every),
+      ),
+      if (data['adaptive'] case final bool adaptive)
+        SwitchListTile(
+          secondary: const Icon(Icons.auto_mode),
+          title: const Text('Intervallo adattivo'),
+          subtitle: const Text(
+            'Controlla meno spesso una lista che non cambia mai',
+          ),
+          value: adaptive,
+          onChanged: (v) => _send('edit', {'adaptive': v}),
+        ),
+      SwitchListTile(
+        secondary: const Icon(Icons.fiber_new_outlined),
+        title: const Text('Mostra da soli i gruppi nuovi'),
+        subtitle: const Text('Quelli che la lista aggiungerà più avanti'),
+        value: data['fresh'] == true,
+        onChanged: (v) => _send('edit', {'fresh': v}),
+      ),
+      for (final g in guides)
+        ListTile(
+          leading: const Icon(Icons.event_note_outlined),
+          title: Text('Guida TV: ${g['name']}'),
+          subtitle: switch ((g['error'], when(g['updated']))) {
+            (final String error, _) => Text(
+              error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            (_, final at?) => Text('Aggiornata ${formatWhen(at)}'),
+            _ => null,
+          },
+          trailing: g['mine'] == true ? const Text('Togli') : null,
+          onTap: g['mine'] == true ? () => _removeGuide('${g['name']}') : null,
+        ),
+      ListTile(
+        leading: const Icon(Icons.add),
+        title: const Text('Aggiungi una guida TV'),
+        subtitle: const Text('Il link di una guida XMLTV'),
+        onTap: _addGuide,
+      ),
+      if (agent != null)
+        ListTile(
+          leading: const Icon(Icons.badge_outlined),
+          title: const Text('User-Agent'),
+          subtitle: Text(agent.isEmpty ? 'Quello di Palinsestra' : agent),
+          onTap: () => _editText(
+            'agent',
+            'User-Agent',
+            initial: agent,
+            empty: true,
+            help:
+                'Solo se il fornitore ne chiede uno. Vuoto = quello di '
+                'Palinsestra.',
+          ),
+        ),
+      if (data['login'] == true)
+        for (final (key, label) in const [
+          ('username', 'Utente'),
+          ('password', 'Password'),
+          ('token', 'Token'),
+        ])
+          ListTile(
+            leading: const Icon(Icons.key_outlined),
+            title: Text('Accesso: $label'),
+            subtitle: const Text('Resta com\'era, se non lo cambi'),
+            onTap: () => _editText(key, label, secret: key != 'username'),
+          ),
+      ListTile(
+        leading: const Icon(Icons.rule),
+        title: const Text('Regole'),
+        subtitle: Text(
+          rules.isEmpty
+              ? 'Nascondono, rinominano e spostano da sole a ogni aggiornamento'
+              : '$on accese su ${rules.length}',
+        ),
+        onTap: () async {
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => _RulesPage(
+                rules: rules,
+                groups: widget.groups,
+                save: (all) => _send('rules', {
+                  'rules': [for (final r in all) r.toJson()],
+                }),
+              ),
+            ),
+          );
+        },
+      ),
+    ];
+  }
+}
+
+/// Le regole, dalla prima all'ultima: ogni modifica si salva subito.
+class _RulesPage extends StatefulWidget {
+  const _RulesPage({required this.rules, required this.save, this.groups});
+
+  final List<SourceRule> rules;
+  final Future<bool> Function(List<SourceRule>) save;
+  final Future<List<String>> Function()? groups;
+
+  @override
+  State<_RulesPage> createState() => _RulesPageState();
+}
+
+class _RulesPageState extends State<_RulesPage> {
+  late List<SourceRule> _rules = widget.rules;
+
+  Future<void> _save(List<SourceRule> rules) async {
+    if (await widget.save(rules) && mounted) setState(() => _rules = rules);
+  }
+
+  Future<void> _edit([int? i]) async {
+    final rule = await showDialog<SourceRule>(
+      context: context,
+      builder: (_) => RuleDialog(
+        groups: widget.groups?.call(),
+        initial: i == null ? null : _rules[i],
+      ),
+    );
+    if (rule == null) return;
+    final all = [..._rules];
+    if (i == null) {
+      all.add(rule);
+    } else {
+      all[i] = rule;
+    }
+    await _save(all);
+  }
+
+  Future<void> _options(int i) async {
+    final r = _rules[i];
+    final picked = await showDialog<VoidCallback>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(describeRule(r)),
+        children: [
+          for (final (n, (label, run)) in <(String, VoidCallback)>[
+            ('Modifica…', () => _edit(i)),
+            (
+              r.enabled ? 'Spegni' : 'Accendi',
+              () => _save([
+                for (final x in _rules)
+                  identical(x, r)
+                      ? SourceRule(
+                          action: r.action,
+                          pattern: r.pattern,
+                          mode: r.mode,
+                          target: r.target,
+                          enabled: !r.enabled,
+                        )
+                      : x,
+              ]),
+            ),
+            if (i > 0) ('Sposta su', () => _move(i, i - 1)),
+            if (i < _rules.length - 1) ('Sposta giù', () => _move(i, i + 1)),
+            ('Togli', () => _save([..._rules]..removeAt(i))),
+          ].indexed)
+            ListTile(
+              autofocus: n == 0,
+              title: Text(label),
+              onTap: () => Navigator.pop(context, run),
+            ),
+        ],
+      ),
+    );
+    picked?.call();
+  }
+
+  void _move(int from, int to) {
+    final all = [..._rules];
+    all.insert(to, all.removeAt(from));
+    unawaited(_save(all));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Regole')),
+    body: ListView(
+      padding: const EdgeInsets.only(bottom: 88),
+      children: [
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text(
+            'Si applicano dalla prima all\'ultima a ogni aggiornamento. La '
+            'lista originale non cambia.',
+          ),
+        ),
+        for (final (i, r) in _rules.indexed)
+          ListTile(
+            autofocus: i == 0,
+            leading: Icon(ruleIcon(r.action)),
+            title: Text(
+              describeRule(r),
+              style: r.enabled
+                  ? null
+                  : TextStyle(color: Theme.of(context).disabledColor),
+            ),
+            trailing: r.enabled ? null : const Text('Spenta'),
+            onTap: () => _options(i),
+          ),
+        ListTile(
+          autofocus: _rules.isEmpty,
+          leading: const Icon(Icons.add),
+          title: const Text('Aggiungi una regola'),
+          onTap: _edit,
+        ),
+      ],
+    ),
+  );
+}
+
+Future<bool> _confirm(BuildContext context, String title) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annulla'),
+          ),
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Togli'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+/// Chiede un testo, anche vuoto; `null` se si annulla.
+Future<String?> askText(
+  BuildContext context, {
+  required String title,
+  String initial = '',
+  String? help,
+  bool secret = false,
+  TextInputType? keyboard,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _TextDialog(
+    title: title,
+    initial: initial,
+    help: help,
+    secret: secret,
+    keyboard: keyboard,
+  ),
+);
+
+class _TextDialog extends StatefulWidget {
+  const _TextDialog({
+    required this.title,
+    required this.initial,
+    required this.secret,
+    this.help,
+    this.keyboard,
+  });
+
+  final String title;
+  final String initial;
+  final String? help;
+  final bool secret;
+  final TextInputType? keyboard;
+
+  @override
+  State<_TextDialog> createState() => _TextDialogState();
+}
+
+class _TextDialogState extends State<_TextDialog> {
+  late final _text = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _done() => Navigator.pop(context, _text.text.trim());
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    scrollable: true,
+    content: TextField(
+      key: const Key('ask-text'),
+      controller: _text,
+      autofocus: true,
+      autocorrect: false,
+      obscureText: widget.secret,
+      keyboardType: widget.keyboard,
+      decoration: InputDecoration(helperText: widget.help, helperMaxLines: 3),
+      onSubmitted: (_) => _done(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Annulla'),
+      ),
+      FilledButton(onPressed: _done, child: const Text('OK')),
+    ],
+  );
+}

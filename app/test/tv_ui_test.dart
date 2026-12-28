@@ -309,6 +309,22 @@ void main() {
     await press(tester, _ok);
     expect(find.text('Mostra'), findsOneWidget);
     await back(tester);
+
+    // Le altre impostazioni della playlist, dal menù della sua riga.
+    await back(tester);
+    await until(() => focused('Prova'));
+    await press(tester, _right);
+    for (var i = 0; i < 12 && !focused('Altre impostazioni…'); i++) {
+      await press(tester, _down);
+    }
+    await press(tester, _ok);
+    await until(() => focused('Aggiornamento automatico'));
+    for (var i = 0; i < 12 && !focused('Regole'); i++) {
+      await press(tester, _down);
+    }
+    await press(tester, _ok);
+    await until(() => focused('Aggiungi una regola'));
+    await back(tester);
   });
 
   testWidgets('comandi del lettore con →, e Indietro due volte per uscire', (

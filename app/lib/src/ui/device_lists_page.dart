@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../device_manager.dart' show DeviceException;
 import 'app_menu.dart';
+import 'list_settings_page.dart';
 import 'tv_menu.dart';
 import 'tv_scope.dart';
 
@@ -35,6 +36,7 @@ class DeviceListsPage extends StatefulWidget {
     required this.call,
     this.name,
     this.entries = const [],
+    this.groups,
     this.list,
     this.parent,
     this.group,
@@ -46,6 +48,9 @@ class DeviceListsPage extends StatefulWidget {
   /// Nome del dispositivo (`null`: è questo).
   final String? name;
   final List<ManageEntry> entries;
+
+  /// Nomi di tutti i gruppi di una playlist, se si possono chiedere.
+  final Future<List<String>> Function(String list)? groups;
 
   /// Playlist aperta (`null`: il loro elenco).
   final String? list;
@@ -191,7 +196,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 key: '${i['key']}',
                 name: '${i['name']}',
                 note: _atChannels ? _marks(i) : _channels(i['count']),
-                on: _atChannels ? null : i['shown'] == true,
+                on: i['shown'] as bool?,
                 number: i['number'] as num?,
                 sub: i['sub'] == true,
                 ruled: i.containsKey('vpn'),
@@ -274,6 +279,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 name: r.name,
                 note: r.note,
                 on: on,
+                number: r.number,
                 sub: r.sub,
                 ruled: r.ruled,
                 vpn: r.vpn,
@@ -281,6 +287,54 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
             : r,
     ];
   });
+
+  /// Questo dispositivo ha anche le altre impostazioni (i più vecchi no).
+  bool get _full => _state?['settings'] == true;
+
+  void _settings(_Json list) {
+    final id = '${list['id']}';
+    unawaited(
+      Navigator.of(context)
+          .push<void>(
+            MaterialPageRoute(
+              builder: (_) => ListSettingsPage(
+                call: widget.call,
+                list: id,
+                name: '${list['name']}',
+                groups: switch (widget.groups) {
+                  final ask? => () => ask(id),
+                  _ => null,
+                },
+              ),
+            ),
+          )
+          .then((_) => mounted ? _load() : null),
+    );
+  }
+
+  void _refresh(_Json list) => unawaited(
+    _change('refresh', {'id': list['id']}, done: 'Aggiorno «${list['name']}»…'),
+  );
+
+  /// Numero del canale; vuoto torna a quello della lista o dell'LCN.
+  Future<void> _number(_Row row) async {
+    final text = await askText(
+      context,
+      title: 'Numero di «${row.name}»',
+      initial: row.number == null ? '' : '${row.number}',
+      help: 'Da 1 a 99999. Vuoto = il numero di prima.',
+      keyboard: TextInputType.number,
+    );
+    if (text == null || !mounted) return;
+    final n = int.tryParse(text);
+    if (n == null && text.isNotEmpty) {
+      _say('Il numero va da 1 a 99999');
+      return;
+    }
+    unawaited(
+      _change('number', _where({'key': row.key, 'number': n}), done: 'Salvato'),
+    );
+  }
 
   void _move(_Row row, int to) {
     final from = _rows.indexOf(row);
@@ -428,7 +482,14 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
             MenuCommand('Porta in fondo', () => _move(row, -1)),
           if (_vpns.isNotEmpty && row.on != false)
             MenuCommand('Passa da…', () => _chooseWay(row)),
+          if (_atChannels && _full && row.on != false)
+            MenuCommand('Numero…', () => _number(row)),
           if (list != null) ...[
+            if (_full) ...[
+              if (row.on == true)
+                MenuCommand('Aggiorna adesso', () => _refresh(list)),
+              MenuCommand('Altre impostazioni…', () => _settings(list)),
+            ],
             MenuCommand('Modifica…', () => _edit(list)),
             MenuCommand('Togli…', () => _remove(list)),
           ],
@@ -573,6 +634,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
             builder: (_) => DeviceListsPage(
               call: widget.call,
               name: widget.name,
+              groups: widget.groups,
               list: widget.list ?? row.key,
               parent: !_atLists && row.sub ? row.key : null,
               group: !_atLists && !row.sub ? row.key : null,
@@ -657,6 +719,20 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                   : () => _change('refresh', {}),
             ),
           if (_atList && list != null) ...[
+            if (_full) ...[
+              IconButton(
+                tooltip: 'Aggiorna adesso',
+                icon: const Icon(Icons.refresh),
+                onPressed: _state?['loading'] == true
+                    ? null
+                    : () => _refresh(list),
+              ),
+              IconButton(
+                tooltip: 'Altre impostazioni',
+                icon: const Icon(Icons.tune),
+                onPressed: () => _settings(list),
+              ),
+            ],
             IconButton(
               tooltip: 'Modifica',
               icon: const Icon(Icons.edit_outlined),
@@ -778,7 +854,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 _moving != null
                     ? '↑ ↓ sposta · OK lascia qui · Indietro annulla'
                     : _atChannels
-                    ? 'OK sposta e altre scelte · Indietro torna'
+                    ? 'OK sposta, nascondi, numero e altre scelte · Indietro torna'
                     : 'OK apre · → sposta e altre scelte · Indietro torna',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -893,8 +969,8 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
             ),
           MenuAnchor(
             builder: (context, menu, _) => IconButton(
-              tooltip: 'Sposta ${row.name}',
-              icon: const Icon(Icons.swap_vert),
+              tooltip: 'Sposta e altre scelte: ${row.name}',
+              icon: const Icon(Icons.more_vert),
               onPressed: () => menu.isOpen ? menu.close() : menu.open(),
             ),
             menuChildren: [
@@ -913,6 +989,11 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 MenuItemButton(
                   onPressed: () => _chooseWay(row),
                   child: const Text('Passa da…'),
+                ),
+              if (_atChannels && _full && row.on != false)
+                MenuItemButton(
+                  onPressed: () => _number(row),
+                  child: const Text('Numero…'),
                 ),
             ],
           ),

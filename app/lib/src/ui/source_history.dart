@@ -75,8 +75,7 @@ class _RulesEditorState extends State<RulesEditor> {
     final result = await showDialog<SourceRule>(
       context: context,
       builder: (_) => RuleDialog(
-        library: widget.library,
-        sourceId: widget.sourceId,
+        groups: widget.library.sourceGroups(widget.sourceId),
         initial: index == null ? null : rules[index],
       ),
     );
@@ -308,15 +307,10 @@ class _RulesEditorState extends State<RulesEditor> {
 /// Finestra per creare o modificare una regola, con anteprima dei gruppi
 /// della playlist che corrispondono.
 class RuleDialog extends StatefulWidget {
-  const RuleDialog({
-    super.key,
-    required this.library,
-    required this.sourceId,
-    this.initial,
-  });
+  const RuleDialog({super.key, this.groups, this.initial});
 
-  final LibraryController library;
-  final String sourceId;
+  /// Gruppi della playlist (`null`: niente anteprima).
+  final Future<List<String>>? groups;
   final SourceRule? initial;
 
   @override
@@ -328,9 +322,6 @@ class _RuleDialogState extends State<RuleDialog> {
   late MatchMode _mode = widget.initial?.mode ?? MatchMode.contains;
   late final _pattern = TextEditingController(text: widget.initial?.pattern);
   late final _target = TextEditingController(text: widget.initial?.target);
-  late final Future<List<String>> _groups = widget.library.sourceGroups(
-    widget.sourceId,
-  );
 
   @override
   void dispose() {
@@ -360,6 +351,7 @@ class _RuleDialogState extends State<RuleDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               DropdownButtonFormField<RuleAction>(
+                isExpanded: true,
                 initialValue: _action,
                 decoration: const InputDecoration(labelText: 'Cosa fare'),
                 items: const [
@@ -384,6 +376,7 @@ class _RuleDialogState extends State<RuleDialog> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<MatchMode>(
+                isExpanded: true,
                 initialValue: _mode,
                 decoration: InputDecoration(
                   labelText: _action.onGroup
@@ -425,10 +418,10 @@ class _RuleDialogState extends State<RuleDialog> {
                   ),
                 ),
               ],
-              if (_action.onGroup) ...[
+              if (_action.onGroup && widget.groups != null) ...[
                 const SizedBox(height: 12),
                 FutureBuilder(
-                  future: _groups,
+                  future: widget.groups,
                   builder: (context, snap) {
                     final groups = snap.data ?? const <String>[];
                     final hits = [

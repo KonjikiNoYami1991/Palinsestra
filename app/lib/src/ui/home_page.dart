@@ -1393,6 +1393,7 @@ class _HomePageState extends State<HomePage> {
         MaterialPageRoute(
           builder: (context) => DeviceListsPage(
             call: r.call,
+            groups: lib.sourceGroups,
             entries: [
               if (widget.tools?.vpn != null)
                 (icon: Icons.shield_outlined, label: 'VPN', open: _openVpn),
@@ -1678,6 +1679,8 @@ class _HomePageState extends State<HomePage> {
         ),
         line,
         MenuCommand('Gestore playlist…', _openPlaylists),
+        if (_openManage case final open?)
+          MenuCommand('Impostazioni e numeri LCN delle playlist…', open),
         if (_openRemote case final open?)
           MenuCommand('Gestisci da un altro dispositivo…', open),
         if (_openDevices case final open?)
