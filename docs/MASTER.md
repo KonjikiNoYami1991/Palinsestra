@@ -78,6 +78,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ⚠️ TV LG (webOS): `tv/webos/`, app che fa da sé (M3U, Xtream Codes, guida) con un servizio Node
   interno, oppure apre la pagina `/tv` del server; l'interfaccia è la stessa, `tv/ui/`. Provata in Chrome con flussi finti e il
   servizio con Node 12, 16 e 20; la 0.3.0 si avvia su una TV vera, la 0.4.0 è da provare. Vedi `docs/guide/tv-lg.md`.
+- ⚠️ Manager nell'app: `device_manager.dart` (ricerca sulla /24 con `GET /hello`, token nel portachiavi), `ui/devices_page.dart`,
+  `ui/device_lists_page.dart`. Mai provato con una TV vera.
 - ⚠️ Gestione da un altro dispositivo: pagina `tv/remote/` servita sulla porta 8755 dalla TV LG (`service/remote.js`,
   `view.js`, `lcn.js`) e dall'app Android (`remote_lists.dart`, `remote_view.dart`, `lcn.dart`). Stesso protocollo, da
   tenere uguale: prossimi passi l'app che gestisce le TV e il server. Numeri LCN in `data/lcn/`, un file per paese.

@@ -110,12 +110,15 @@
   async function follow() {
     if (following) return;
     following = true;
-    while (pairing || loadDevices().length) {
+    // Anche tolto l'ultimo dispositivo c'è da confermarlo al servizio.
+    let unconfirmed = false;
+    while (pairing || unconfirmed || loadDevices().length) {
       try {
         // Con l'app nascosta webOS può chiudere il servizio: non va riaperto.
         if (document.hidden) { await new Promise((done) => setTimeout(done, 1000)); continue; }
         const r = await ask('GET', 'remote?rev=' + rev);
-        if (r.rev === rev) continue;
+        unconfirmed = r.rev !== rev;
+        if (!unconfirmed) continue;
         const before = JSON.stringify(lists());
         keep(LISTS, r.lists);
         keep(DEVICES, r.devices);

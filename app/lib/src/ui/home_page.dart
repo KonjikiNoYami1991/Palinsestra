@@ -20,6 +20,7 @@ import '../library_controller.dart';
 import '../logo_cache.dart';
 import '../local_recorder.dart';
 import '../media_library.dart';
+import '../device_manager.dart';
 import '../multiview.dart';
 import '../parental.dart';
 import '../pip.dart';
@@ -57,6 +58,7 @@ import 'multiview_page.dart';
 import 'record_now.dart';
 import 'recordings_page.dart';
 import 'remote_section.dart';
+import 'devices_page.dart';
 import 'screenshot.dart';
 import 'sources_dialog.dart';
 import 'tracks_dialog.dart';
@@ -91,6 +93,7 @@ class HomePage extends StatefulWidget {
     this.tools,
     this.sync,
     this.remote,
+    this.devices,
     this.windows,
     this.toOpen,
     required this.settings,
@@ -109,6 +112,7 @@ class HomePage extends StatefulWidget {
   final AppTools? tools;
   final DeviceSync? sync;
   final RemoteLists? remote;
+  final DeviceManager? devices;
   final DetachedWindows? windows;
   final ValueNotifier<String?>? toOpen;
   final AppSettings settings;
@@ -991,6 +995,17 @@ class _HomePageState extends State<HomePage> {
     _ => null,
   };
 
+  /// TV e altri dispositivi con Palinsestra, da gestire da qui.
+  VoidCallback? get _openDevices => switch (widget.devices) {
+    final d? => () => _guarded(
+      context,
+      parental,
+      _playlistsLocked,
+      () => openDevicesPage(context, d),
+    ),
+    _ => null,
+  };
+
   Future<void> _openPlaylists() => _guarded(
     context,
     parental,
@@ -1021,6 +1036,7 @@ class _HomePageState extends State<HomePage> {
             tools: widget.tools,
             sync: widget.sync,
             remote: widget.remote,
+            devices: widget.devices,
           ),
           playback: player,
           section: section,
@@ -1203,6 +1219,8 @@ class _HomePageState extends State<HomePage> {
         MenuCommand('Gestore playlist…', _openPlaylists),
         if (_openRemote case final open?)
           MenuCommand('Gestisci da un altro dispositivo…', open),
+        if (_openDevices case final open?)
+          MenuCommand('TV e altri dispositivi…', open),
         withKey(
           'Aggiorna le playlist',
           LogicalKeyboardKey.keyR,
