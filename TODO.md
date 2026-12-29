@@ -106,6 +106,8 @@ esperienza d'uso, mai la loro implementazione.
 - [x] App: guide EPG a parte, da link o file (`app/lib/src/ui/guides_dialog.dart`)
 - [x] Percorso completo e guide col solo telecomando (richiesta utente): `percorso.md`, `collegare-tutto.md`, `android-tv.md`,
       `fire-tv.md`, TV LG tasto per tasto. Menù di Fire TV e Android TV presi dalla documentazione, mai visti su un dispositivo
+- [x] App: collegamento al server con un codice di sei cifre (`ServerPairing`), come la TV LG, per non scrivere il token col
+      telecomando. Test automatici; mai provato su una TV
 - [ ] Download pronto di APK e ipk: senza, chi ha solo una TV deve compilare su un computer (scelta dell'utente)
 - [ ] Guide in inglese
 

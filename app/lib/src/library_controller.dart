@@ -479,7 +479,18 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     required String address,
     required String token,
   }) async {
-    final link = await ServerLink.connect(address, token);
+    return addServerLink(
+      name: name,
+      link: await ServerLink.connect(address, token),
+    );
+  }
+
+  /// Come [addServer], per un collegamento già fatto (anche con il codice,
+  /// [ServerPairing]).
+  Future<String> addServerLink({
+    required String name,
+    required ServerLink link,
+  }) async {
     final id = await addSource(
       name: name.trim().isEmpty ? 'Palinsestra Server' : name,
       location: link.playlistUrl,

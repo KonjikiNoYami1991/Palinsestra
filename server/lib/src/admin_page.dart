@@ -69,7 +69,7 @@ const adminHtml = '''
   </section>
   <section aria-labelledby="h-tv">
     <h2 id="h-tv">Collega una TV</h2>
-    <p>Sulla TV apri l'app Palinsestra, oppure <code id="tv-url"></code> nel browser: mostra un codice di sei cifre da scrivere qui. La TV potrà anche registrare (per un utente, se glielo permetti). Una TV collegata prima di questa versione va ricollegata.</p>
+    <p>Sulla TV LG apri l'app Palinsestra, oppure <code id="tv-url"></code> nel browser; su Android TV, Fire TV e nelle altre app scegli «Aggiungi playlist», «Server Palinsestra» e poi «Collega con un codice». Compare un codice di sei cifre da scrivere qui. La TV potrà anche registrare (per un utente, se glielo permetti). Una TV collegata prima di questa versione va ricollegata.</p>
     <form id="pair-tv">
       <label for="tv-code">Codice mostrato dalla TV</label>
       <input id="tv-code" required inputmode="numeric" maxlength="9" autocomplete="off">

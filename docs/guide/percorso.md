@@ -87,7 +87,7 @@ flowchart TD
 |---|---|---|
 | 1 | Installi il server su un NAS, un mini PC o un container: un comando | [Installare il server](installare-server.md) |
 | 2 | Apri la sua pagina dal browser, entri col token e aggiungi **lì** playlist e guide | [Usare il server](usare-server.md#-playlist-e-guide) |
-| 3 | Sul computer: **Aggiungi playlist › Server Palinsestra** | [Collegare l'app](usare-server.md#️-collegare-lapp) |
+| 3 | Sul computer: **Aggiungi playlist › Server Palinsestra**, con il token o con un codice | [Collegare l'app](usare-server.md#️-collegare-lapp) |
 | 4 | Metti Palinsestra sulle TV: lo fa il server stesso, dalla sua pagina. Poi le colleghi con un codice | [Legare tutto insieme](collegare-tutto.md#-collegare-ogni-dispositivo) |
 | 5 | Ai telefoni mandi l'app con un codice QR; a Kodi e agli altri lettori dai il link del server | [Legare tutto insieme](collegare-tutto.md#-collegare-ogni-dispositivo) |
 | 6 | Scegli dove registrare, chi vede che cosa, da dove passano i canali, e controlla i backup | [Usare il server](usare-server.md#️-registrare) |

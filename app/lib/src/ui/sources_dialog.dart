@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:backend_core/backend_core.dart' show isRemoteUrl;
@@ -22,7 +23,8 @@ Future<void> showAddSourceDialog(
   builder: (_) => _AddSourceDialog(library: library, location: location),
 );
 
-/// Finestra per collegare un server Palinsestra (indirizzo e token).
+/// Finestra per collegare un server Palinsestra: indirizzo e token, oppure
+/// indirizzo e un codice da scrivere nella pagina del server.
 Future<void> showAddServerDialog(
   BuildContext context,
   LibraryController library,
@@ -47,12 +49,79 @@ class _AddServerDialogState extends State<_AddServerDialog> {
   bool _busy = false;
   String? _error;
 
+  /// Codice mostrato, in attesa che qualcuno lo scriva sul server.
+  ServerPairing? _pairing;
+  Timer? _poll;
+
   @override
   void dispose() {
+    _poll?.cancel();
     _name.dispose();
     _address.dispose();
     _token.dispose();
     super.dispose();
+  }
+
+  /// Chiede un codice al server e aspetta che venga scritto lì.
+  Future<void> _pair() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    ServerPairing? pairing;
+    String? error;
+    try {
+      pairing = await ServerPairing.begin(_address.text);
+    } on ServerLinkException catch (e) {
+      error = e.message;
+    } on Object {
+      error = 'Collegamento non riuscito';
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+      _pairing = pairing;
+    });
+    if (pairing != null) {
+      _poll = Timer.periodic(const Duration(seconds: 2), (_) => _collect());
+    }
+  }
+
+  bool _collecting = false;
+
+  Future<void> _collect() async {
+    final pairing = _pairing;
+    if (pairing == null || _collecting) return;
+    _collecting = true;
+    String? error;
+    var done = false;
+    try {
+      final link = await pairing.collect();
+      if (link == null) return;
+      _poll?.cancel();
+      await widget.library.addServerLink(name: _name.text, link: link);
+      done = true;
+    } on ServerLinkException catch (e) {
+      // Un intoppo di rete passa da solo: si smette solo se il codice è scaduto.
+      if (e.message.contains('scaduto')) error = e.message;
+    } on Object {
+      error = 'Collegamento non riuscito';
+    } finally {
+      _collecting = false;
+    }
+    if (!mounted) return;
+    if (done) return Navigator.of(context).pop();
+    if (error != null) _stopPairing(error);
+  }
+
+  void _stopPairing([String? error]) {
+    _poll?.cancel();
+    setState(() {
+      _pairing = null;
+      _error = error;
+    });
   }
 
   Future<void> _connect() async {
@@ -84,6 +153,49 @@ class _AddServerDialogState extends State<_AddServerDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (_pairing case final pairing?) {
+      final code = pairing.code;
+      return AlertDialog(
+        title: const Text('Scrivi questo codice sul server'),
+        scrollable: true,
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 12,
+            children: [
+              Semantics(
+                label: 'Codice ${code.split('').join(' ')}',
+                excludeSemantics: true,
+                child: Text(
+                  '${code.substring(0, 3)} ${code.substring(3)}',
+                  key: const Key('server-pair-code'),
+                  style: theme.textTheme.displayMedium,
+                ),
+              ),
+              Text(
+                'Dal telefono o dal computer apri la pagina del server, '
+                '${pairing.base.toString().replaceFirst(RegExp(r'/$'), '')}, '
+                'e scrivilo in «Collega una TV». Qui non devi fare altro: '
+                'appena lo scrivi, i canali arrivano da soli.',
+                textAlign: TextAlign.center,
+              ),
+              Text(
+                'Il codice vale dieci minuti.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: _stopPairing,
+            child: const Text('Annulla'),
+          ),
+        ],
+      );
+    }
     return AlertDialog(
       title: const Text('Collega un server Palinsestra'),
       scrollable: true,
@@ -110,7 +222,10 @@ class _AddServerDialogState extends State<_AddServerDialog> {
               obscureText: true,
               autocorrect: false,
               enableSuggestions: false,
-              decoration: const InputDecoration(labelText: 'Token'),
+              decoration: const InputDecoration(
+                labelText: 'Token',
+                helperText: 'Non serve se colleghi con un codice',
+              ),
               onSubmitted: (_) => _connect(),
             ),
             TextField(
@@ -129,6 +244,9 @@ class _AddServerDialogState extends State<_AddServerDialog> {
                 ),
               ),
             Text(
+              'Senza token: scrivi solo l\'indirizzo e scegli «Collega con un '
+              'codice». Compare un codice di sei cifre da scrivere nella '
+              'pagina del server, comodo se hai solo il telecomando.\n\n'
               'Canali e guida arrivano dal server. Se usi il token di '
               'amministrazione, qui resta solo quello per guardare: l\'altro '
               'ti verrà chiesto quando registri dalla guida.',
@@ -141,6 +259,11 @@ class _AddServerDialogState extends State<_AddServerDialog> {
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Annulla'),
+        ),
+        OutlinedButton(
+          key: const Key('server-pair'),
+          onPressed: _busy ? null : _pair,
+          child: const Text('Collega con un codice'),
         ),
         FilledButton(
           onPressed: _busy ? null : _connect,
@@ -177,7 +300,7 @@ enum _SourceType {
   server(
     Icons.dns_outlined,
     'Server Palinsestra',
-    'Indirizzo e token del tuo server',
+    'Indirizzo del tuo server, poi un codice di sei cifre oppure il token',
   );
 
   const _SourceType(this.icon, this.title, this.hint);

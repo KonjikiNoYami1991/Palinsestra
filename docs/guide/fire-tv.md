@@ -132,13 +132,21 @@ l'app **Fire TV** di Amazon sul telefono: fa da telecomando e
 
 ## 🗄️ Se hai il server Palinsestra
 
-Hai due modi di usarlo dalla Fire TV: [qui il confronto](collegare-tutto.md#-due-modi-di-avere-i-canali). In breve:
+Non devi scrivere il token: la TV mostra un codice e lo scrivi tu sulla pagina del server, come sulla TV LG.
 
-- **Guardare dal server** (consigliato): **Aggiungi playlist › Server Palinsestra**, poi indirizzo e token. Il token è
-  lungo: scrivilo con la tastiera dell'app **Fire TV** sul telefono, una volta sola.
-- **Solo i canali, senza scrivere niente sulla TV**: dalla pagina `:8755` del passo precedente aggiungi come **Link** quello
-  che il server mostra in **Indirizzi per i player › Copia playlist**. Avrai canali e guida, ma non registrazioni e preferiti
-  in comune.
+1. Sulla TV scegli **Aggiungi playlist**, poi **Server Palinsestra**.
+2. Scrivi l'**indirizzo del server**: bastano i numeri, per esempio `192.168.1.10`. Lascia vuoto il token.
+3. Vai su **Collega con un codice** e premi **OK**. Compare un **codice di sei cifre**, che vale dieci minuti.
+4. Dal telefono o dal computer apri la pagina del server, vai in **Collega una TV**, scrivi il codice e, se vuoi, scegli
+   per quale utente.
+5. Sulla TV la finestra si chiude da sola e arrivano canali e guida.
+
+Da quel momento la TV guarda dal server, con preferiti in comune e registrazioni. Ti serve un server aggiornato a fine
+dicembre 2026 o dopo. Non mescolare questa strada con le liste tenute uguali:
+[perché](collegare-tutto.md#-due-modi-di-avere-i-canali).
+
+> [!NOTE]
+> Il collegamento con il codice è provato con test automatici, non ancora su una TV vera.
 
 ## 🎮 I tasti che bastano
 

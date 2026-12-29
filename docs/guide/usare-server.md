@@ -94,6 +94,10 @@ Non lo trova? Apri la pagina con l'indirizzo IP del server, non con un nome, opp
 1. Nell'app: **Aggiungi playlist › Server Palinsestra**.
 2. Scrivi l'indirizzo (per esempio `192.168.1.10`; se la porta è 8750 puoi ometterla) e il token.
 
+**Senza token, con un codice.** Comodo su Android TV, Fire TV e telefoni: scrivi solo l'indirizzo e scegli **Collega con un
+codice**. L'app mostra sei cifre, che scrivi in questa pagina del server, in **Collega una TV**, scegliendo se vuoi un utente.
+L'app riceve il permesso di guardare e di registrare, mai il token di amministrazione.
+
 ![Il collegamento dell'app al server](immagini/collega-server.png)
 
 Va bene il token di amministrazione, che l'app usa una volta e **non conserva**: le resta solo il permesso di guardare e di

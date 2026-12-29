@@ -56,7 +56,8 @@ già, come spiega [Usare il server](usare-server.md#-playlist-e-guide).
 
 ### 🖥️ Computer
 
-**Aggiungi playlist › Server Palinsestra**, poi indirizzo e token: [i passi](usare-server.md#️-collegare-lapp).
+**Aggiungi playlist › Server Palinsestra**, poi l'indirizzo e il token, oppure l'indirizzo e **Collega con un codice**:
+[i passi](usare-server.md#️-collegare-lapp).
 
 ### 📺 TV LG
 
@@ -73,20 +74,18 @@ Dettagli e differenze: [TV LG](tv-lg.md#3-oppure-usa-il-server).
 
 ### 🤖 Android TV, Google TV e Fire TV
 
-Qui l'app è la stessa del computer, quindi serve il token. Due possibilità:
+Come sulla TV LG, con un codice al posto del token:
 
-- **Completa:** sulla TV **Aggiungi playlist › Server Palinsestra**, poi indirizzo e token. Per scriverlo usa la
-  [tastiera del telefono](#️-scrivere-il-meno-possibile-sulla-tv): è l'unica volta.
-- **Senza scrivere sulla TV:** apri dal telefono la pagina `:8755` della TV e aggiungi come **Link** l'indirizzo che il
-  server mostra in **Indirizzi per i player › Copia playlist**. Hai canali e guida passando dal server, ma non
-  registrazioni e preferiti in comune.
+1. Sulla TV: **Aggiungi playlist › Server Palinsestra**.
+2. Scrivi l'indirizzo del server (bastano i numeri) e scegli **Collega con un codice**.
+3. Scrivi il codice di sei cifre nella pagina del server, in **Collega una TV**.
 
 I passi tasto per tasto: [Android TV](android-tv.md#️-se-hai-il-server-palinsestra) · [Fire TV](fire-tv.md#️-se-hai-il-server-palinsestra).
 
 ### 📱 Telefoni e tablet Android
 
-Come sul computer: **Aggiungi playlist › Server Palinsestra**. Il token lo incolli, se te lo mandi da solo con un
-messaggio che poi cancelli.
+Come sulle TV: **Aggiungi playlist › Server Palinsestra**, l'indirizzo e poi **Collega con un codice**. Niente token da
+mandarsi in giro.
 
 ### 🎞️ Kodi, VLC e altri lettori
 
@@ -110,8 +109,8 @@ Sono tanti, e si confondono. Nessuno è il PIN della TV o la password del Wi-Fi.
 
 | Lo vedi… | Com'è fatto | Lo scrivi… | A che serve | Quanto dura |
 |---|---|---|---|---|
-| alla fine dell'installazione del server | lungo, lettere e numeri: il **token** | nella pagina del server e nelle app | comandare il server | finché non lo cambi: custodiscilo |
-| sulla TV LG, scegliendo **Da un server** | sei cifre | nella pagina del server, **Collega una TV** | far guardare la TV dal server | si usa una volta |
+| alla fine dell'installazione del server | lungo, lettere e numeri: il **token** | nella pagina del server; nelle app solo se vuoi | comandare il server | finché non lo cambi: custodiscilo |
+| sulla TV LG scegliendo **Da un server**, nelle app con **Collega con un codice** | sei cifre | nella pagina del server, **Collega una TV** | far guardare quel dispositivo dal server | dieci minuti, e si usa una volta |
 | su TV e app, in **Gestisci dal telefono…** o **Collega un dispositivo** | sei cifre | nel browser del telefono, o nell'app o nel server che gestiscono quel dispositivo | gestirne le liste da fuori | una volta per dispositivo |
 | su Android TV, in **Debug wireless** | sei cifre, con una **porta** accanto | nell'aiutante, in **Installa su una TV** | installare Palinsestra | cambia a ogni apertura del riquadro |
 | sulla TV LG, nell'app **Developer Mode** | sei caratteri: la **Passphrase** | nell'aiutante, in **Installa su una TV** | installare Palinsestra | finché **Key Server** è acceso |

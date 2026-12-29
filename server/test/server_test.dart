@@ -1345,6 +1345,36 @@ $b/page
     await fails('127.0.0.1:${up.http.port}', admin, 'server Palinsestra');
   });
 
+  test('collegamento dall\'app con il codice, senza token', () async {
+    await addList();
+    final address = '127.0.0.1:${server.port}';
+    final anna = server.users.add('Anna');
+    final pairing = await ServerPairing.begin(address);
+    expect(pairing.code, matches(r'^\d{6}$'));
+    expect(await pairing.collect(), isNull);
+    await api('POST', 'tv', body: {'code': pairing.code, 'user': anna.id});
+    final link = (await pairing.collect())!;
+    expect(
+      link.playlistUrl,
+      'http://$address/playlist.m3u?token=${anna.token}',
+    );
+    // Ritirato una volta, il codice non vale più.
+    await expectLater(
+      pairing.collect(),
+      throwsA(
+        isA<ServerLinkException>().having(
+          (e) => e.message,
+          'message',
+          contains('scaduto'),
+        ),
+      ),
+    );
+    await expectLater(
+      ServerPairing.begin('127.0.0.1:${up.http.port}'),
+      throwsA(isA<ServerLinkException>()),
+    );
+  });
+
   test('registrazioni comandate dall\'app', () async {
     await addList();
     final path = await streamOf('Uno');

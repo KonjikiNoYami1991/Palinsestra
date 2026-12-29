@@ -158,6 +158,77 @@ final class ServerLink {
   }
 }
 
+/// Collegamento con un codice, per chi ha solo un telecomando: il dispositivo
+/// mostra [code], chi amministra lo scrive nella pagina del server («Collega
+/// una TV») e il dispositivo ritira il suo token con [collect]. È lo stesso
+/// abbinamento della TV LG: nessun token da scrivere.
+final class ServerPairing {
+  const ServerPairing._(this.base, this.code, this._key);
+
+  /// Indirizzo del server, con la barra finale.
+  final Uri base;
+
+  /// Sei cifre, da mostrare. Vale dieci minuti e una volta sola.
+  final String code;
+  final String _key;
+
+  /// Chiede un codice al server scritto in [address].
+  static Future<ServerPairing> begin(
+    String address, {
+    Duration timeout = const Duration(seconds: 10),
+  }) {
+    final parsed = ServerLink.parseAddress(address);
+    if (parsed == null) {
+      throw const ServerLinkException('Indirizzo del server non valido');
+    }
+    return _talk(timeout, (client) async {
+      await _checkServer(client, parsed.base);
+      final (status, data) = await _send(
+        client,
+        parsed.base.resolve('tv/pair'),
+        method: 'POST',
+      );
+      if (status == HttpStatus.ok &&
+          data is Map &&
+          data['code'] is String &&
+          data['key'] is String) {
+        return ServerPairing._(
+          parsed.base,
+          data['code'] as String,
+          data['key'] as String,
+        );
+      }
+      throw const ServerLinkException(
+        'Il server è di una versione che non collega con il codice: '
+        'aggiornalo, oppure usa il token',
+      );
+    });
+  }
+
+  /// `null` finché nessuno ha scritto il codice. Lancia
+  /// [ServerLinkException] se il codice è scaduto.
+  Future<ServerLink?> collect({
+    Duration timeout = const Duration(seconds: 10),
+  }) => _talk(timeout, (client) async {
+    final (status, data) = await _send(client, base.resolve('tv/pair/$_key'));
+    if (status == HttpStatus.notFound) {
+      throw const ServerLinkException('Il codice è scaduto: chiedine un altro');
+    }
+    if (status != HttpStatus.ok || data is! Map) {
+      throw const ServerLinkException('Risposta del server non valida');
+    }
+    final token = data['token'], control = data['control'];
+    if (token is! String || token.isEmpty) return null;
+    return ServerLink._(
+      base
+          .resolve('playlist.m3u')
+          .replace(queryParameters: {'token': token})
+          .toString(),
+      control is String ? control : null,
+    );
+  });
+}
+
 /// Una conversazione con un server: tempo massimo ed errori di rete tradotti
 /// in [ServerLinkException].
 Future<T> _talk<T>(
