@@ -110,6 +110,8 @@ esperienza d'uso, mai la loro implementazione.
       telecomando. Test automatici; mai provato su una TV
 - [x] Guide rilette per chi parte da zero (richiesta utente: «non dare niente per scontato»): `parole.md` con parole e «come si
       fa», «ha funzionato se» nei passi, WorldLiveTV da programma appena installato a primo canale
+- [x] WorldLiveTV senza link: liste e gruppi si spuntano in «Aggiungi playlist › WorldLiveTV» e nella pagina del server
+      (elenco e indirizzo li dà il componente). Mai provato con il servizio vero
 - [ ] WorldLiveTV: su Mac Python e `requests` vanno ancora messi a mano; sul server senza Docker manca `--worldlivetv`
 - [ ] Download pronto di APK e ipk: senza, chi ha solo una TV deve compilare su un computer (scelta dell'utente)
 - [ ] Guide in inglese

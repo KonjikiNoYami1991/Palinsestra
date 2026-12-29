@@ -77,19 +77,29 @@ Se hai spostato il programma, copia accanto anche la cartella `sidecar/wltv_reso
 
 </details>
 
-## 3. Aggiungi la lista
+## 3. Scegli le liste
 
-La lista **non è dentro Palinsestra**: la pubblicano gli autori di WorldLiveTV, attraverso i loro canali ufficiali
-([sito](https://worldlivetv.github.io/), dove trovi anche il loro gruppo). Queste guide non ne riportano il link: non è
-nostro e può cambiare.
+**Non devi cercare nessun link.** Le liste non sono dentro Palinsestra: l'elenco lo chiede, in quel momento, il
+componente di WorldLiveTV al servizio dei suoi autori, come fa dentro Kodi alla voce «Personalizza Liste».
 
-1. Procurati il **link della lista** e copialo. È un indirizzo che comincia con `http`: non serve aprirlo.
-2. In Palinsestra premi **Aggiungi playlist**, poi **Link**.
-3. Incolla il link e premi **Aggiungi**.
-4. Se la lista è grande, l'app ti chiede quali **gruppi** vuoi: scegli quelli che ti interessano. Meno gruppi, elenco più
-   leggero; potrai cambiarli dopo.
+> [!IMPORTANT]
+> Il servizio di WorldLiveTV risponde **solo dall'Italia** (lo scrivono gli autori sul loro
+> [sito](https://worldlivetv.github.io/)). Dall'estero l'elenco non arriva.
 
-✅ **Ha funzionato se** a sinistra compaiono i gruppi e al centro i canali.
+1. In Palinsestra premi **Aggiungi playlist**.
+2. Scegli **WorldLiveTV**, la prima voce. Non la vedi? Su quel dispositivo il componente non c'è: guarda la
+   [tabella qui sopra](#1-dove-funziona).
+3. Aspetta l'elenco. **La prima volta può volerci un minuto**: Palinsestra sta scaricando il componente dai suoi autori.
+4. **Spunta le liste** che vuoi. Dove c'è una freccia puoi aprire la lista e spuntare solo alcuni **gruppi** di canali:
+   meno gruppi, elenco più leggero.
+5. Premi **Aggiungi**.
+
+✅ **Ha funzionato se** tra le playlist compare **WorldLiveTV**, con i gruppi a sinistra e i canali al centro.
+
+Vuoi cambiare le scelte? Togli la playlist WorldLiveTV e rifai questi passi.
+
+Leggi «Il servizio di WorldLiveTV non risponde»? Controlla la connessione, che tu sia in Italia e senza VPN verso
+l'estero, poi premi **Riprova**.
 
 ## 4. Apri il primo canale
 
@@ -104,9 +114,11 @@ Fai clic su un canale.
 lo scarica. Se un aggiornamento non riesce, resta in uso quello di prima.
 
 > [!NOTE]
-> **Che cosa è stato provato.** Tutto il percorso è stato provato con un componente e canali finti, fatti apposta. I
-> **canali veri** non ancora: dall'ambiente in cui Palinsestra viene sviluppata i siti delle emittenti non sono
-> raggiungibili. Se li provi, [raccontaci com'è andata](problemi.md#chiedere-aiuto).
+> **Che cosa è stato provato.** La scelta delle liste e l'apertura dei canali sono state provate con un componente e
+> canali finti, fatti apposta; con il componente vero (versione 1.2.14) è stato provato che compone l'indirizzo della
+> lista. **L'elenco vero e i canali veri non ancora**: dall'ambiente in cui Palinsestra viene sviluppata il servizio di
+> WorldLiveTV e i siti delle emittenti non sono raggiungibili. Se li provi,
+> [raccontaci com'è andata](problemi.md#chiedere-aiuto).
 
 ## Con il server
 
@@ -121,7 +133,8 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
    ```
 
    Vale anche se il server è già installato: lo aggiorna e aggiunge il componente. Gli aggiornamenti successivi lo tengono.
-2. **Aggiungi la lista nella pagina del server**, in **Playlist**: [come](usare-server.md#-playlist-e-guide).
+2. **Scegli le liste nella pagina del server.** Aprila ([come](usare-server.md)), vai in **Playlist** e premi
+   **Scegli le liste di WorldLiveTV**: spunta liste e gruppi, poi **Aggiungi le liste scelte**. Nessun link da cercare.
 3. **Collega i dispositivi al server**: [come, per ognuno](collegare-tutto.md#-collegare-ogni-dispositivo).
 
 ✅ **Ha funzionato se** dalla TV apri uno di quei canali e parte.
