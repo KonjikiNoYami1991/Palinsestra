@@ -37,11 +37,17 @@ quasi sempre lo sistema l'installazione di Palinsestra.
 | Computer **Windows**, installato con il comando | ✅ | niente: l'installazione ha già preparato Python |
 | Computer **Linux**, installato con il comando | ✅ | niente |
 | **Mac**, installato con il comando | ✅ | niente: l'installazione prepara Python dentro l'app. Se non ci riesce: [qui sotto](#sul-mac) |
-| **TV LG**, **Android TV**, **Fire TV**, telefoni | solo passando dal **server** | [Con il server](#con-il-server) |
+| **Android TV**, **Fire TV**, telefoni e tablet **Android** | ✅ dalla versione 0.1.0 (6) dell'app | niente: Python è dentro l'app. **In prova**, vedi sotto |
+| **TV LG** | solo passando dal **server** | [Con il server](#con-il-server) |
 | **Kodi**, **VLC** e altri lettori | solo passando dal **server** | come sopra |
 
-Su TV e telefoni Python non c'è e non si può aggiungere: lì questi canali compaiono nell'elenco ma non si aprono, a meno
-che a rispondere non sia il server.
+**Su Android** l'app porta con sé il suo Python (per questo pesa circa 19 MB in più): **Aggiungi playlist › WorldLiveTV**
+funziona come sul computer, anche con il solo telecomando. Il componente di WorldLiveTV non è nell'app: si scarica dai suoi
+autori la prima volta, quindi serve Internet. Questa parte è stata compilata ma **mai avviata su un dispositivo vero**: se
+la provi, [raccontaci com'è andata](problemi.md#chiedere-aiuto).
+
+**Sulla TV LG** Python non c'è: lì questi canali compaiono nell'elenco ma non si aprono, a meno che a rispondere non sia
+il server.
 
 ## 2. Controlla che sia tutto pronto
 

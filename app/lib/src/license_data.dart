@@ -40,6 +40,7 @@ const _all = 'Windows, macOS, iOS, Android';
 const _noAndroid = 'Windows, macOS, iOS';
 const _noWin = 'macOS, iOS, Android';
 const _win = 'Windows';
+const _winAndroid = 'Windows, Android';
 const _winMac = 'Windows, macOS';
 const _desktop = 'Windows, macOS, Linux';
 const _vpn = '$_desktop, Android';
@@ -112,12 +113,12 @@ final nativeComponents = <NativeComponent>[
   ]),
   NativeComponent('Brotli', 'MIT', _win, ['brotli.LICENSE']),
   NativeComponent('libarchive', 'BSD-2-Clause', _win, ['libarchive.COPYING']),
-  NativeComponent('XZ Utils (liblzma)', '0BSD', _win, [
+  NativeComponent('XZ Utils (liblzma)', '0BSD', _winAndroid, [
     'xz.COPYING',
     'xz.COPYING.0BSD',
   ]),
   NativeComponent('Expat', 'MIT', _win, ['expat.COPYING']),
-  NativeComponent('bzip2', 'bzip2-1.0.6', _win, ['bzip2.COPYING']),
+  NativeComponent('bzip2', 'bzip2-1.0.6', _winAndroid, ['bzip2.COPYING']),
   NativeComponent('Nettle', 'LGPL-3.0-or-later', _win, [
     'nettle.README',
     'LGPL-3.0',
@@ -173,7 +174,22 @@ final nativeComponents = <NativeComponent>[
     'LGPL-2.1',
     'openal-soft.pffft',
   ]),
-  NativeComponent('OpenSSL', 'Apache-2.0', _win, ['Apache-2.0']),
+  NativeComponent('OpenSSL', 'Apache-2.0', _winAndroid, ['Apache-2.0']),
+  // Python dentro l'app Android, per il componente WorldLiveTV (l'addon non è
+  // incluso: si scarica dai suoi autori). Con lui anche OpenSSL, bzip2 e xz.
+  NativeComponent('Chaquopy', 'MIT', 'Android', ['chaquopy.LICENSE']),
+  NativeComponent('Python 3.11', 'PSF-2.0', 'Android', ['python.LICENSE']),
+  NativeComponent('libffi', 'MIT', 'Android', ['libffi.LICENSE']),
+  NativeComponent('Requests', 'Apache-2.0', 'Android', [
+    'Apache-2.0',
+    'requests.NOTICE',
+  ]),
+  NativeComponent('urllib3', 'MIT', 'Android', ['urllib3.LICENSE']),
+  NativeComponent('idna', 'BSD-3-Clause', 'Android', ['idna.LICENSE']),
+  NativeComponent('charset-normalizer', 'MIT', 'Android', [
+    'charset-normalizer.LICENSE',
+  ]),
+  NativeComponent('certifi', 'MPL-2.0', 'Android', ['certifi.LICENSE']),
   NativeComponent('Haivision SRT', 'MPL-2.0', _win, ['srt.LICENSE']),
   NativeComponent('Opus', 'BSD-3-Clause', _win, ['opus.COPYING']),
   NativeComponent('libaom', 'BSD-2-Clause', _win, [

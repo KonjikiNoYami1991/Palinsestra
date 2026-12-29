@@ -34,7 +34,12 @@ chaquopy {
     defaultConfig {
         version = "3.11"
         pip {
-            install("requests")
+            // Versioni fissate: ricompilando non cambiano da sole.
+            install("requests==2.34.2")
+            install("urllib3==2.8.1")
+            install("idna==3.22")
+            install("charset_normalizer==3.5.3")
+            install("certifi==2026.11.20")
         }
         // L'addon cerca l'imitazione di Kodi come file veri; requests, i certificati.
         extractPackages("wltv_resolver", "certifi")
