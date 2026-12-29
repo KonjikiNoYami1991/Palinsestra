@@ -7,6 +7,9 @@ Endpoint (tutti GET salvo `/v1/update`):
                             questa richiesta; vuoto = nessun proxy)
 - `/v1/play?url=<link>`     redirect 302 verso lo stream (per player esterni e per il server);
                             409 se lo stream richiede header o DRM: in quel caso serve `/v1/resolve`
+- `/v1/lists`               liste e gruppi che WorldLiveTV offre oggi (li chiede l'addon)
+- `/v1/lists/url?pick=<lista>:<gruppo>,<gruppo>`  indirizzo della lista composta; `pick` si
+                            ripete per ogni lista, senza gruppi vale tutta la lista
 - `POST /v1/update`         scarica subito l'ultima versione dell'addon
 Il token va nell'header `Authorization: Bearer <token>` oppure nel parametro `token`
 (per i player esterni, che non sanno impostare header).
@@ -131,6 +134,23 @@ def make_server(
             query = parse_qs(parts.query, keep_blank_values=True)
             if parts.path == "/health":
                 return self._health()
+            if parts.path in ("/v1/lists", "/v1/lists/url"):
+                if not self._authorized(query):
+                    return self._send(401, {"error": "unauthorized", "message": "token mancante"})
+                try:
+                    if parts.path == "/v1/lists":
+                        return self._send(200, {"lists": resolver.lists()})
+                    picks: dict[str, list[str]] = {}
+                    for pick in query.get("pick", []):
+                        name, _, groups = pick.partition(":")
+                        if name:
+                            picks[name] = [g for g in groups.split(",") if g]
+                    return self._send(200, {"url": resolver.list_url(picks)})
+                except ResolveError as exc:
+                    return self._send(exc.http_status, exc.to_json())
+                except Exception:
+                    log.exception("errore inatteso")
+                    return self._send(500, {"error": "internal", "message": "errore interno"})
             if parts.path not in ("/v1/resolve", "/v1/play"):
                 return self._send(404, {"error": "not_found", "message": "endpoint sconosciuto"})
             if not self._authorized(query):

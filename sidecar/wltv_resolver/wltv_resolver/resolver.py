@@ -140,8 +140,23 @@ class Resolver:
                     self._cache[key] = _CacheEntry(stream, time.monotonic() + self.cache_ttl)
             return stream
 
+    def lists(self) -> list[dict]:
+        """Liste e gruppi offerti oggi da WorldLiveTV (li chiede l'addon al suo servizio)."""
+        raw, _ = self._run_worker(plugin_url.Route("lists", "none"), None)
+        return list((raw or {}).get("lists") or [])
+
+    def list_url(self, picks: dict[str, list[str]]) -> str:
+        """Indirizzo della lista con le liste e i gruppi scelti (lo compone l'addon)."""
+        if not picks:
+            raise ResolveError("invalid_url", "nessuna lista scelta")
+        raw, _ = self._run_worker(plugin_url.Route("listurl", "none"), None, picks)
+        url = (raw or {}).get("url") or ""
+        if not url.startswith(("https://", "http://")):
+            raise ResolveError("broadcaster_error", "l'addon non ha dato un indirizzo valido")
+        return url
+
     def _run_worker(
-        self, route: plugin_url.Route, proxy: str | None
+        self, route: plugin_url.Route, proxy: str | None, picks: dict | None = None
     ) -> tuple[dict | None, list[str]]:
         installed = self.store.current()
         if installed is None:
@@ -149,12 +164,12 @@ class Resolver:
         if not self._slots.acquire(timeout=self.timeout):
             raise ResolveError("busy", "troppe risoluzioni in corso")
         try:
-            return self._spawn(installed.path, route, proxy)
+            return self._spawn(installed.path, route, proxy, picks)
         finally:
             self._slots.release()
 
     def _spawn(
-        self, addon_path: str, route: plugin_url.Route, proxy: str | None
+        self, addon_path: str, route: plugin_url.Route, proxy: str | None, picks: dict | None = None
     ) -> tuple[dict | None, list[str]]:
         self.profile.mkdir(parents=True, exist_ok=True)
         env = dict(os.environ)
@@ -178,6 +193,7 @@ class Resolver:
                 "channel": route.channel,
                 "args": list(route.args),
                 "headers": route.headers,
+                "picks": picks or {},
             }
         )
         cmd = [sys.executable, "-I", str(WORKER), addon_path, str(SHIM_DIR)]

@@ -37,6 +37,47 @@ class BroadcasterResult(object):
         return ""
 """
 
+# Come l'addon vero: l'indirizzo del servizio e il modo di comporre la lista stanno qui.
+UTILS_PY = """
+API_DOMAIN = "https://liste.example/tv"
+TAG_ADDON_KODILIST = "kodi"
+
+def apiRequester(par=""):
+    assert par == "/all/groups.json", par
+    return [
+        {"Name": "tv", "DisplayName": "Canali TV", "Enabled": True, "Tags": ["kodi"],
+         "Groups": [{"Id": "g1", "Name": "naz", "Description": "Nazionali"},
+                    {"Id": "g2", "Name": "reg"}]},
+        {"Name": "radio", "Enabled": True, "Tags": ["kodi"], "Groups": []},
+        {"Name": "spenta", "Enabled": False, "Tags": ["kodi"]},
+        {"Name": "altro", "Enabled": True, "Tags": ["web"]},
+    ]
+
+def computeListUrl(selected):
+    if len(selected.Lists) == 1 and selected.TypeOfList.name == "Official":
+        return f"{API_DOMAIN}/{selected.Lists[0].Id}/list.m3u8?"
+    picks = "&".join(f"{l.Id}={','.join(l.Groups)}" for l in selected.Lists)
+    return f"{API_DOMAIN}/all/groups/merge.m3u8?{picks}"
+"""
+
+CUSTOMLIST_PY = """
+from enum import Enum
+
+class ListType(Enum):
+    Official = 1
+    Personal = 2
+
+class CustomList:
+    def __init__(self, Id, Name, TypeOfList, Lists=None):
+        self.Id, self.Name, self.TypeOfList, self.Lists = Id, Name, TypeOfList, Lists or []
+"""
+
+M3ULIST_PY = """
+class M3UList:
+    def __init__(self, Id="", Name="", Groups=None):
+        self.Id, self.Name, self.Groups = Id, Name, Groups or []
+"""
+
 BROADCASTERS = {
     # Usa le API di Kodi come fa l'addon vero: impostazioni, finestre, percorsi.
     "fake": """
@@ -139,6 +180,10 @@ def make_addon_zip(
         z.writestr(f"{top}lib/__init__.py", "")
         z.writestr(f"{top}lib/const.py", 'USER_AGENT = "UA-Finto"\n')
         z.writestr(f"{top}lib/broadcaster_result.py", RESULT_PY)
+        z.writestr(f"{top}lib/utils.py", UTILS_PY)
+        z.writestr(f"{top}lib/customlist.py", CUSTOMLIST_PY)
+        z.writestr(f"{top}lib/m3u/__init__.py", "")
+        z.writestr(f"{top}lib/m3u/m3ulist.py", M3ULIST_PY)
         z.writestr(f"{top}broadcaster/__init__.py", "")
         z.writestr(f"{top}marker.txt", "addon")
         for name, code in BROADCASTERS.items():

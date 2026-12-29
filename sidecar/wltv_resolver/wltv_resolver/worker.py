@@ -105,8 +105,59 @@ def _tvchannels(channel, args, headers):
     return {"Url": url, "UseInputStreamAdaptive": False}
 
 
+def _lists():
+    """Liste e gruppi che WorldLiveTV offre oggi: gli stessi di «Personalizza Liste» dell'addon.
+
+    L'indirizzo del servizio e il filtro stanno nell'addon, non in Palinsestra.
+    """
+    from lib import utils
+
+    out = []
+    for item in utils.apiRequester("/all/groups.json"):
+        if not isinstance(item, dict) or not item.get("Enabled"):
+            continue
+        if utils.TAG_ADDON_KODILIST not in (item.get("Tags") or []):
+            continue
+        name = str(item.get("Name") or "")
+        if not name:
+            continue
+        groups = []
+        for group in item.get("Groups") or []:
+            if isinstance(group, dict) and group.get("Id"):
+                label = group.get("Description") or group.get("Name") or group["Id"]
+                groups.append({"id": str(group["Id"]), "name": str(label)})
+        out.append({"id": name, "name": str(item.get("DisplayName") or name), "groups": groups})
+    return {"lists": out}
+
+
+def _list_url(picks):
+    """Indirizzo della lista composta: lo calcola l'addon, come per la sua lista personale.
+
+    `picks`: `{id della lista: [id dei gruppi]}`; nessun gruppo o `*` = tutta la lista.
+    """
+    from lib import utils
+    from lib.customlist import CustomList, ListType
+    from lib.m3u.m3ulist import M3UList
+
+    chosen = []
+    for list_id, groups in picks.items():
+        groups = [str(g) for g in groups or []]
+        if not groups or "*" in groups:
+            groups = ["*"]
+        chosen.append(M3UList(Id=str(list_id), Name=str(list_id), Groups=groups))
+    if not chosen:
+        raise LookupError("nessuna lista scelta")
+    whole = len(chosen) == 1 and chosen[0].Groups == ["*"]
+    kind = ListType.Official if whole else ListType.Personal
+    return {"url": utils.computeListUrl(CustomList("palinsestra", "Palinsestra", kind, chosen))}
+
+
 def run(request):
     kind = request["kind"]
+    if kind == "lists":
+        return _lists()
+    if kind == "listurl":
+        return _list_url(request.get("picks") or {})
     broadcaster = request["broadcaster"]
     channel = request.get("channel", "")
     args = request.get("args", [])

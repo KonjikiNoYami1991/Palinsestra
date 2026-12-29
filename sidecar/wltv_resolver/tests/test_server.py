@@ -77,6 +77,25 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((status, body["error"]), (409, "needs_resolve"))
         self.assertEqual(self.call("/altro")[0], 404)
 
+        # Liste di WorldLiveTV: elenco e indirizzo li dà l'addon, non Palinsestra.
+        self.assertEqual(self.call("/v1/lists", auth=False)[0], 401)
+        status, body, _ = self.call("/v1/lists")
+        self.assertEqual(status, 200)
+        self.assertEqual([x["id"] for x in body["lists"]], ["tv", "radio"])
+        self.assertEqual(body["lists"][0]["name"], "Canali TV")
+        self.assertEqual(
+            body["lists"][0]["groups"],
+            [{"id": "g1", "name": "Nazionali"}, {"id": "g2", "name": "reg"}],
+        )
+        self.assertEqual(
+            self.call("/v1/lists/url?pick=tv")[1]["url"], "https://liste.example/tv/tv/list.m3u8?"
+        )
+        self.assertEqual(
+            self.call("/v1/lists/url?pick=tv:g1,g2&pick=radio")[1]["url"],
+            "https://liste.example/tv/all/groups/merge.m3u8?tv=g1,g2&radio=*",
+        )
+        self.assertEqual(self.call("/v1/lists/url")[0], 400)
+
 
 if __name__ == "__main__":
     unittest.main()
