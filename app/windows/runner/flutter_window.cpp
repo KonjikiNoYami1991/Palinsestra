@@ -107,11 +107,12 @@ void FlutterWindow::CreateDrmChannel() {
           return;
         }
         const auto* args = std::get_if<flutter::EncodableList>(call.arguments());
-        if (method != "show" || args == nullptr || args->size() != 5) {
+        if (method != "show" || args == nullptr || args->size() != 6) {
           result->NotImplemented();
           return;
         }
         const auto* url = std::get_if<std::string>(&(*args)[0]);
+        const auto* interactive = std::get_if<bool>(&(*args)[5]);
         LONG frame[4]{};
         for (size_t i = 0; i < 4; ++i) {
           const auto* value = std::get_if<int32_t>(&(*args)[i + 1]);
@@ -134,7 +135,8 @@ void FlutterWindow::CreateDrmChannel() {
         // L'indirizzo e' solo ASCII (127.0.0.1 e un codice).
         drm_view_->Show(std::wstring(url->begin(), url->end()),
                         RECT{frame[0], frame[1], frame[0] + frame[2],
-                             frame[1] + frame[3]});
+                             frame[1] + frame[3]},
+                        interactive != nullptr && *interactive);
         result->Success();
       });
 }

@@ -98,8 +98,10 @@ bool DrmView::Available() {
   return found;
 }
 
-void DrmView::Show(const std::wstring& url, const RECT& frame) {
+void DrmView::Show(const std::wstring& url, const RECT& frame,
+                   bool interactive) {
   if (!CreateHost()) return Fail();
+  EnableWindow(host_, interactive ? TRUE : FALSE);
   url_ = url;
   SetWindowPos(host_, HWND_TOP, frame.left, frame.top,
                frame.right - frame.left, frame.bottom - frame.top,

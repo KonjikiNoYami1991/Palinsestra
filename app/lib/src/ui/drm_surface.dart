@@ -6,9 +6,11 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart'
     show Factory, ValueListenable, listEquals;
-import 'package:flutter/gestures.dart' show OneSequenceGestureRecognizer;
+import 'package:flutter/gestures.dart'
+    show EagerGestureRecognizer, OneSequenceGestureRecognizer;
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart';
+import 'package:library_core/library_core.dart' show OfficialVideo;
 import 'package:material_ui/material_ui.dart';
 
 import '../drm_engine.dart';
@@ -24,6 +26,11 @@ class DrmSurface extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: engine.place,
     builder: (context, place, _) => switch (place) {
+      _ when engine.official != null => _Official(
+        engine: engine,
+        video: engine.official!,
+        place: place,
+      ),
       DrmPlace.embedded when Platform.isAndroid => _AndroidView(
         address: '${engine.address}',
       ),
@@ -34,10 +41,111 @@ class DrmSurface extends StatelessWidget {
   );
 }
 
-class _InBrowser extends StatelessWidget {
-  const _InBrowser({required this.engine});
+/// Il lettore ufficiale di YouTube o Twitch: intero, usabile e mai coperto,
+/// come chiedono i due servizi.
+class _Official extends StatefulWidget {
+  const _Official({
+    required this.engine,
+    required this.video,
+    required this.place,
+  });
 
   final DrmEngine engine;
+  final OfficialVideo video;
+  final DrmPlace? place;
+
+  @override
+  State<_Official> createState() => _OfficialState();
+}
+
+class _OfficialState extends State<_Official> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Solo dentro l'app: nel browser è una scheda come le altre.
+    void visible(bool on) {
+      if (widget.place == DrmPlace.embedded) widget.engine.setVisible(on);
+    }
+
+    _lifecycle = AppLifecycleListener(
+      onHide: () => visible(false),
+      onShow: () => visible(true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final engine = widget.engine, name = widget.video.service.label;
+    switch (widget.place) {
+      case DrmPlace.embedded:
+        return LayoutBuilder(
+          builder: (context, box) {
+            final (w, h) = widget.video.service.smallest;
+            if (box.maxWidth < w || box.maxHeight < h) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) engine.noRoom();
+              });
+              return _InBrowser(
+                engine: engine,
+                text:
+                    'Il lettore di $name vuole più spazio: ingrandisci, gira '
+                    'il telefono o aprilo su $name',
+                button: 'Apri su $name',
+                open: engine.openPage,
+              );
+            }
+            final address = '${engine.address}';
+            return Platform.isAndroid
+                ? _AndroidView(
+                    key: ValueKey(address),
+                    address: address,
+                    interactive: true,
+                  )
+                : _WindowsView(address: address, interactive: true);
+          },
+        );
+      case DrmPlace.browser:
+        return _InBrowser(
+          engine: engine,
+          text: 'Si guarda nel browser, col lettore ufficiale di $name',
+        );
+      case DrmPlace.outside:
+        return _InBrowser(
+          engine: engine,
+          text: 'Si guarda su $name, che si è aperto fuori da Palinsestra',
+          button: 'Riapri $name',
+          open: engine.openPage,
+        );
+      default:
+        return const SizedBox.expand();
+    }
+  }
+}
+
+class _InBrowser extends StatelessWidget {
+  const _InBrowser({
+    required this.engine,
+    this.text =
+        'Canale protetto: si guarda nel browser, che ha il modulo DRM '
+        'ufficiale',
+    this.button = 'Riapri la pagina',
+    this.open,
+  });
+
+  final DrmEngine engine;
+  final String text;
+  final String button;
+
+  /// Che cosa apre il pulsante (senza: di nuovo la pagina nel browser).
+  final Future<void> Function()? open;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -55,8 +163,7 @@ class _InBrowser extends StatelessWidget {
               child: Text(
                 waiting
                     ? 'Il browser aspetta un tuo clic su "Avvia il video"'
-                    : 'Canale protetto: si guarda nel browser, che ha il '
-                          'modulo DRM ufficiale',
+                    : text,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white),
               ),
@@ -69,7 +176,7 @@ class _InBrowser extends StatelessWidget {
             onPressed: () async {
               final messenger = ScaffoldMessenger.maybeOf(context);
               try {
-                await engine.showBrowser();
+                await (open ?? engine.showBrowser)();
               } on Object {
                 messenger?.showSnackBar(
                   const SnackBar(
@@ -78,7 +185,7 @@ class _InBrowser extends StatelessWidget {
                 );
               }
             },
-            child: const Text('Riapri la pagina'),
+            child: Text(button),
           ),
         ],
       ),
@@ -86,21 +193,35 @@ class _InBrowser extends StatelessWidget {
   );
 }
 
-/// WebView di sistema. I tocchi restano ai comandi dell'app.
+/// WebView di sistema. I tocchi restano ai comandi dell'app, se non è
+/// [interactive] (lettori ufficiali: comandi e pubblicità sono loro).
 class _AndroidView extends StatelessWidget {
-  const _AndroidView({required this.address});
+  const _AndroidView({
+    super.key,
+    required this.address,
+    this.interactive = false,
+  });
 
   final String address;
+  final bool interactive;
   static const _type = 'palinsestra/drm';
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
+    ignoring: !interactive,
     child: PlatformViewLink(
       viewType: _type,
       surfaceFactory: (context, controller) => AndroidViewSurface(
         controller: controller as AndroidViewController,
-        gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
-        hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+        gestureRecognizers: {
+          if (interactive)
+            const Factory<OneSequenceGestureRecognizer>(
+              EagerGestureRecognizer.new,
+            ),
+        },
+        hitTestBehavior: interactive
+            ? PlatformViewHitTestBehavior.opaque
+            : PlatformViewHitTestBehavior.transparent,
       ),
       // Composizione ibrida: il video protetto non si può copiare in una
       // texture, deve restare una vista vera.
@@ -109,7 +230,7 @@ class _AndroidView extends StatelessWidget {
               id: params.id,
               viewType: _type,
               layoutDirection: TextDirection.ltr,
-              creationParams: address,
+              creationParams: {'address': address, 'interactive': interactive},
               creationParamsCodec: const StandardMessageCodec(),
             )
             ..addOnPlatformViewCreatedListener(params.onPlatformViewCreated)
@@ -122,9 +243,12 @@ class _AndroidView extends StatelessWidget {
 /// il posto, e il runner la sposta dove serve. Con un menù o un dialogo
 /// aperto si nasconde, altrimenti lo coprirebbe.
 class _WindowsView extends StatefulWidget {
-  const _WindowsView({required this.address});
+  const _WindowsView({required this.address, this.interactive = false});
 
   final String address;
+
+  /// Mouse e tasti vanno al video, non all'app.
+  final bool interactive;
 
   @override
   State<_WindowsView> createState() => _WindowsViewState();
@@ -184,6 +308,7 @@ class _WindowsViewState extends State<_WindowsView> {
       widget.address,
       for (final v in [rect.left, rect.top, rect.width, rect.height])
         (v * ratio).round(),
+      widget.interactive,
     ];
     if (identical(_owner, this) && listEquals(now, _sent)) return;
     _owner = this;

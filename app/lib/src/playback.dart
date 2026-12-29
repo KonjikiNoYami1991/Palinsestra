@@ -95,6 +95,17 @@ abstract interface class ProtectedPlayback {
   ValueListenable<bool> get videoOnTop;
 }
 
+/// Motore che sa mostrare i canali di YouTube e Twitch col loro lettore
+/// ufficiale. Il flusso resta loro: niente registrazione, riquadri, VPN
+/// dell'app o elaborazione dell'audio. Gli errori arrivano da
+/// [ProtectedPlayback.failures].
+abstract interface class OfficialPlayback {
+  Future<void> openOfficial(OfficialVideo video, {String title});
+
+  /// La pagina o l'app del servizio, fuori da Palinsestra.
+  Future<void> openOfficialPage();
+}
+
 /// Errori del motore dovuti alla VPN, che si trattano a parte.
 abstract final class EngineNotice {
   /// La VPN è accesa ma non c'è ancora: il canale aspetta.
@@ -388,6 +399,7 @@ class PlaybackController extends ChangeNotifier {
     _failoverAt = null;
     _message = null;
     _replay = title;
+    _official = null;
     _state = PlaybackState.opening;
     _openSeq++;
     _paused = false;
@@ -421,6 +433,22 @@ class PlaybackController extends ChangeNotifier {
   /// Controllo prima di guardare un canale (es. PIN del controllo
   /// parentale): `false` = non si guarda e resta quello di prima.
   Future<bool> Function(ChannelNode channel)? gate;
+
+  /// Chiede se va bene usare il lettore di YouTube o Twitch, con le sue
+  /// condizioni (la prima volta). Senza, quei canali non si aprono: succede
+  /// nei riquadri e nelle finestre staccate.
+  Future<bool> Function(OfficialVideo video)? askOfficial;
+
+  /// Canale di YouTube o Twitch in visione: comanda il lettore ufficiale.
+  OfficialVideo? get official => _official;
+  OfficialVideo? _official;
+
+  /// Apre fuori da qui il canale di [official].
+  Future<void> openOfficialPage() async {
+    if (engine case final OfficialPlayback p when _official != null) {
+      await p.openOfficialPage();
+    }
+  }
 
   /// Guarda [channel], dalla variante preferita (o da [variant]).
   Future<void> play(ChannelNode channel, {ChannelVariant? variant}) async {
@@ -504,6 +532,7 @@ class PlaybackController extends ChangeNotifier {
     if (seq != _openSeq) return;
     _channel = null;
     _variant = null;
+    _official = null;
     _replay = null;
     _state = PlaybackState.idle;
     _message = null;
@@ -600,6 +629,7 @@ class PlaybackController extends ChangeNotifier {
     _variant = channel.primary;
     _tried.clear();
     _replay = null;
+    _official = null;
     unawaited(engine.stop());
     _fail(message);
   }
@@ -649,6 +679,7 @@ class PlaybackController extends ChangeNotifier {
     final seq = ++_openSeq;
     // Aprire un flusso toglie sempre la pausa.
     _paused = false;
+    _official = null;
     // Dopo un problema si va diretti alla sorgente.
     final local = _tried.length == 1 && _channel != null
         ? relay?.call(_channel!)
@@ -663,6 +694,9 @@ class PlaybackController extends ChangeNotifier {
     var url = v.entry.streamUrl;
     var headers = headersOf(v);
     var drm = v.drm;
+    if (OfficialVideo.of(url) case final video?) {
+      return _openOfficial(video, seq);
+    }
     if (url.toLowerCase().startsWith('plugin://')) {
       // Le playlist WorldLiveTV/Kodi non hanno indirizzi diretti.
       final resolver = pluginResolver;
@@ -688,6 +722,10 @@ class PlaybackController extends ChangeNotifier {
       if (seq != _openSeq) return;
       drm = stream.drm ?? drm;
       url = stream.url;
+      if (OfficialVideo.of(url) case final video?) {
+        _resolvedUrl = '${video.page}';
+        return _openOfficial(video, seq);
+      }
       _resolvedUrl = url;
       // Gli header del broadcaster sono i più specifici e vincono.
       for (final MapEntry(:key, :value) in stream.headers.entries) {
@@ -703,6 +741,41 @@ class PlaybackController extends ChangeNotifier {
     } else {
       await _openClear(url, headers);
     }
+  }
+
+  Future<void> _openOfficial(OfficialVideo video, int seq) async {
+    final player = engine, ask = askOfficial, name = video.service.label;
+    final tunnel = NetworkOptions.tunnel;
+    final reason = player is! OfficialPlayback || ask == null
+        ? 'I canali di $name si vedono solo nel lettore principale'
+        : tunnel != null && tunnel.block
+        // Il blocco promette che niente esce senza VPN.
+        ? 'Il lettore di $name non passa dalla VPN, e per questo canale hai '
+              'scelto di non uscire senza'
+        : null;
+    if (reason != null) {
+      _onError(reason, reason: reason, retry: false);
+      return;
+    }
+    if (!await ask!(video)) {
+      if (seq != _openSeq) return;
+      await engine.stop();
+      if (seq == _openSeq) {
+        _fail('Questo canale si guarda solo col lettore di $name');
+      }
+      return;
+    }
+    if (seq != _openSeq) return;
+    _official = video;
+    _state = PlaybackState.opening;
+    if (tunnel != null) {
+      _message = 'Il lettore di $name non passa dalla VPN: usa la rete normale';
+    }
+    notifyListeners();
+    await (player as OfficialPlayback).openOfficial(
+      video,
+      title: _channel?.name ?? '',
+    );
   }
 
   /// libmpv non gestisce i DRM: serve l'altro motore, se c'è. La protezione
@@ -792,7 +865,8 @@ class PlaybackController extends ChangeNotifier {
         '${reason ?? 'Canale non disponibile'}. Nuovo tentativo tra '
         '${_seconds(wait)} (resto su questo canale)',
       );
-      if (!waiting) unawaited(_askRescue(channel));
+      // YouTube e Twitch non passano dalla VPN: cercarne una non serve.
+      if (!waiting && _official == null) unawaited(_askRescue(channel));
       return;
     }
     _failoverAt = DateTime.now();

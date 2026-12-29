@@ -14,8 +14,8 @@ struct ICoreWebView2Environment;
 
 // Video dei canali protetti: la pagina locale del lettore dentro WebView2, il
 // componente di sistema di Microsoft Edge, che porta con se' il modulo DRM
-// ufficiale. E' una finestra figlia di quella di Flutter, senza input: mouse e
-// tasti restano all'app.
+// ufficiale. E' una finestra figlia di quella di Flutter, di solito senza
+// input: mouse e tasti restano all'app.
 class DrmView {
  public:
   // |on_failed|: WebView2 non e' partito, serve un'altra strada.
@@ -29,7 +29,9 @@ class DrmView {
   static bool Available();
 
   // Mostra |url| nel riquadro, in pixel della finestra di Flutter.
-  void Show(const std::wstring& url, const RECT& frame);
+  // |interactive|: mouse e tasti vanno alla pagina (lettori ufficiali di
+  // YouTube e Twitch), altrimenti restano all'app.
+  void Show(const std::wstring& url, const RECT& frame, bool interactive);
   void Hide();
 
  private:

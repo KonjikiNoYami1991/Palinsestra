@@ -82,7 +82,14 @@ class PipSession extends ChangeNotifier {
       ? 'Film e serie si vedono solo nel riquadro grande'
       : c.primary.drm != null
       ? 'I canali protetti si vedono solo nel riquadro grande'
-      : null;
+      : _official(OfficialVideo.of(c.primary.entry.streamUrl));
+
+  static String? _official(OfficialVideo? v) => v == null
+      ? null
+      : 'I canali di ${v.service.label} si vedono solo nel riquadro grande';
+
+  /// Anche i canali di WorldLiveTV, che si scoprono di YouTube solo aprendoli.
+  String? _unfitMain(ChannelNode c) => unfit(c) ?? _official(main.official);
 
   static const _full =
       'Ci sono già quattro riquadri: chiudine uno per aprirne un altro';
@@ -105,7 +112,7 @@ class PipSession extends ChangeNotifier {
   Future<String?> shrink() async {
     final c = main.channel;
     if (c == null) return 'Scegli prima un canale';
-    if (unfit(c) case final why?) return why;
+    if (_unfitMain(c) case final why?) return why;
     if (main.replayTitle != null) {
       return 'Un programma in replay si vede solo nel riquadro grande';
     }
@@ -124,7 +131,7 @@ class PipSession extends ChangeNotifier {
     final old = main.channel;
     final why = old == null
         ? null
-        : unfit(old) ??
+        : _unfitMain(old) ??
               (main.replayTitle == null
                   ? null
                   : 'Un programma in replay si vede solo nel riquadro grande');

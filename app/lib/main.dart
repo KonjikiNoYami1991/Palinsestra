@@ -25,6 +25,7 @@ import 'src/android_wltv.dart';
 import 'src/app_tools.dart';
 import 'src/backup.dart';
 import 'src/detached.dart';
+import 'src/device_class.dart';
 import 'src/device_sync.dart';
 import 'src/drm_engine.dart';
 import 'src/engine_slot.dart';
@@ -120,6 +121,8 @@ Future<void> main(List<String> args) async {
   // Preferenze dell'interfaccia nella cartella dei dati (stessa del backend).
   final root = '$dataRoot${Platform.pathSeparator}';
   final settings = await AppSettings.load(File('${root}settings.json'));
+  drm.preferOutside = () =>
+      settings.tvUi == TvUi.always || settings.tvUi == TvUi.auto && isTvDevice;
   library.worldLiveFile = File('${root}worldlive.json');
   // Prima del primo download, e a ogni cambio.
   var network = (settings.proxy, settings.networkTimeout, settings.userAgent);

@@ -69,6 +69,7 @@ class AppSettings extends ChangeNotifier {
     this._deinterlace = false,
     this._infoBarSeconds = defaultInfoBarSeconds,
     this._wheelZaps = false,
+    this._officialPlayers = const {},
     this._showGroups = true,
     this._showChannels = true,
     this._touchGestures = true,
@@ -150,6 +151,9 @@ class AppSettings extends ChangeNotifier {
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
       wheelZaps: data['wheelZaps'] == true,
+      officialPlayers: {
+        for (final s in data['officialPlayers'] as List? ?? const []) '$s',
+      },
       showGroups: data['showGroups'] != false,
       showChannels: data['showChannels'] != false,
       touchGestures: data['touchGestures'] != false,
@@ -379,6 +383,7 @@ class AppSettings extends ChangeNotifier {
     _subtitleLanguage = p._subtitleLanguage;
     _infoBarSeconds = p._infoBarSeconds;
     _wheelZaps = p._wheelZaps;
+    _officialPlayers = p._officialPlayers;
     _showGroups = p._showGroups;
     _showChannels = p._showChannels;
     _touchGestures = p._touchGestures;
@@ -424,6 +429,7 @@ class AppSettings extends ChangeNotifier {
   int _infoBarSeconds;
   int _reminderLeadMinutes;
   bool _wheelZaps;
+  Set<String> _officialPlayers;
   bool _showGroups;
   bool _showChannels;
   bool _touchGestures;
@@ -594,6 +600,15 @@ class AppSettings extends ChangeNotifier {
   /// Qualità minima nei flussi a più varianti (risparmio di dati).
   bool get lowQuality => _lowQuality;
   set lowQuality(bool v) => _set(() => _lowQuality = v, _lowQuality != v);
+
+  /// L'utente sa che i canali di [service] si guardano col lettore ufficiale,
+  /// con le sue condizioni: si chiede una volta sola.
+  bool acceptsOfficial(OfficialService service) =>
+      _officialPlayers.contains(service.name);
+  void acceptOfficial(OfficialService service) => _set(
+    () => _officialPlayers = {..._officialPlayers, service.name},
+    !acceptsOfficial(service),
+  );
 
   /// Rotella del mouse sul video: cambia canale invece del volume.
   bool get wheelZaps => _wheelZaps;
@@ -819,6 +834,7 @@ class AppSettings extends ChangeNotifier {
     'infoBarSeconds': _infoBarSeconds,
     'reminderLeadMinutes': _reminderLeadMinutes,
     'wheelZaps': _wheelZaps,
+    if (_officialPlayers.isNotEmpty) 'officialPlayers': [..._officialPlayers],
     'showGroups': _showGroups,
     'showChannels': _showChannels,
     'touchGestures': _touchGestures,

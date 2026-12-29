@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:math' show max;
 
 import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter/services.dart';
@@ -52,6 +53,7 @@ import 'pip_view.dart';
 import 'channel_numbers.dart';
 import 'player_pane.dart';
 import 'playlist_manager.dart';
+import 'official_pane.dart';
 import 'parental_dialog.dart';
 import 'profile_menu.dart';
 import 'server_vpn_dialog.dart';
@@ -154,6 +156,7 @@ class _HomePageState extends State<HomePage> {
     _applyParental();
     parental.addListener(_applyParental);
     player.gate = _allowed;
+    player.askOfficial = _askOfficial;
     _unbind = widget.settings.bind(lib, player);
     _awake = KeepAwake(widget.window, player);
     widget.window.onMiniPlayer((on) {
@@ -307,6 +310,7 @@ class _HomePageState extends State<HomePage> {
     widget.tools?.vpn?.found.removeListener(_onVpnFound);
     widget.toOpen?.removeListener(_openPlaylist);
     if (player.gate == _allowed) player.gate = null;
+    if (player.askOfficial == _askOfficial) player.askOfficial = null;
     super.dispose();
   }
 
@@ -374,6 +378,14 @@ class _HomePageState extends State<HomePage> {
     if (await widget.window.setAlwaysOnTop(on) || !on || !mounted) return;
     setState(() => _onTop = false);
     showOnTopHelp(context);
+  }
+
+  Future<bool> _askOfficial(OfficialVideo video) async {
+    if (widget.settings.acceptsOfficial(video.service)) return true;
+    if (!mounted) return false;
+    final ok = await confirmOfficial(context, video.service);
+    if (ok) widget.settings.acceptOfficial(video.service);
+    return ok;
   }
 
   Future<bool> _allowed(ChannelNode channel) async {
@@ -485,6 +497,14 @@ class _HomePageState extends State<HomePage> {
   };
 
   void _toggleRecord() {
+    if (player.official case final v?) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('I canali di ${v.service.label} non si registrano'),
+        ),
+      );
+      return;
+    }
     if ((recorder, player.channel) case (final r?, final c?)) {
       toggleRecording(context, r, c);
     }
@@ -674,6 +694,8 @@ class _HomePageState extends State<HomePage> {
   void _onVideoOk() {
     if (_typed.isNotEmpty) {
       _goToNumber();
+    } else if (player.official != null) {
+      unawaited(openOfficialPage(context, player));
     } else if (player.paused || MediaLibrary.isMedia(player.channel)) {
       _playPause();
     } else if (_zapTo != null) {
@@ -981,7 +1003,10 @@ class _HomePageState extends State<HomePage> {
   /// solo collegamento.
   Future<void> _detach() async {
     final channel = player.channel, windows = widget.windows;
-    if (channel == null || windows == null || MediaLibrary.isMedia(channel)) {
+    if (channel == null ||
+        windows == null ||
+        player.official != null ||
+        MediaLibrary.isMedia(channel)) {
       return;
     }
     await player.stop();
@@ -2222,6 +2247,8 @@ class _HomePageState extends State<HomePage> {
   /// Solo dove l'elenco non è già a schermo.
   bool _edgeEnabled(double? aside) {
     if (_tv || _mini || aside != null || lib.isEmpty) return false;
+    // Niente sopra ai lettori ufficiali, nemmeno l'elenco dal bordo.
+    if (player.official != null) return false;
     if (_fullscreen) return true;
     final s = widget.settings;
     return MediaQuery.sizeOf(context).width >= 700 &&
@@ -2415,7 +2442,16 @@ class _HomePageState extends State<HomePage> {
     if (phone) {
       return Column(
         children: [
-          AspectRatio(aspectRatio: 16 / 9, child: pane),
+          // Sempre la stessa forma: il video non si ricrea.
+          SizedBox(
+            height: switch (player.official) {
+              final v? =>
+                officialStripHeight +
+                    max(v.service.smallest.$2, width * 9 / 16),
+              _ => width * 9 / 16,
+            },
+            child: pane,
+          ),
           const Divider(height: 1),
           Expanded(
             // Sul video, qui piccolo, le info tecniche non si leggerebbero.

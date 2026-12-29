@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:library_core/library_core.dart' show OfficialVideo;
 import 'package:stream_core/stream_core.dart' show DrmSession;
 
 import 'drm_engine.dart';
@@ -14,8 +15,9 @@ import 'stream_stats.dart';
 import 'tracks.dart';
 
 /// I due motori insieme: [clear] (libmpv) per i canali in chiaro, [protected]
-/// solo per quelli che dichiarano un DRM. Ne suona sempre uno solo.
-final class HybridEngine implements PlaybackEngine, ProtectedPlayback {
+/// solo per quelli che dichiarano un DRM o che stanno su YouTube o Twitch. Ne suona sempre uno solo.
+final class HybridEngine
+    implements PlaybackEngine, ProtectedPlayback, OfficialPlayback {
   HybridEngine(this.clear, this.protected);
 
   final PlaybackEngine clear;
@@ -46,6 +48,19 @@ final class HybridEngine implements PlaybackEngine, ProtectedPlayback {
     }
     await protected.openProtected(session);
   }
+
+  @override
+  Future<void> openOfficial(OfficialVideo video, {String title = ''}) async {
+    if (!_useProtected) {
+      _useProtected = true;
+      await clear.stop();
+      if (!_useProtected) return; // intanto si è aperto altro
+    }
+    await protected.openOfficial(video, title: title);
+  }
+
+  @override
+  Future<void> openOfficialPage() => protected.openPage();
 
   @override
   Stream<DrmFailure> get failures => protected.failures;

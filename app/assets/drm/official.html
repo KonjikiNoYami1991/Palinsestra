@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Palinsestra contributors -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Palinsestra</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden;
+    font: 16px/1.5 system-ui, sans-serif; }
+  #stage, #stage iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+  #note { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; }
+  #note[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="note" role="status">In attesa di Palinsestra…</div>
+<div id="stage"></div>
+<script src="official.js"></script>
+</body>
+</html>

@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:async';
+import 'dart:math';
+
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../pip.dart';
+import '../pip_layout.dart';
+import '../playback.dart';
+import 'pip_view.dart';
+import 'player_pane.dart' show VolumeButton;
+import 'tv_scope.dart';
+
+/// Altezza della striscia coi comandi, sopra al video.
+const officialStripHeight = 56.0;
+
+/// Canali di YouTube e Twitch: il loro lettore ufficiale e, **sopra e non
+/// davanti**, i pochi comandi che hanno senso. I due servizi non permettono di
+/// coprirlo; ciò che non si può fare (registrare, riquadri, audio) non c'è.
+class OfficialPane extends StatelessWidget {
+  const OfficialPane({
+    super.key,
+    required this.playback,
+    required this.video,
+    required this.fullscreen,
+    required this.onToggleFullscreen,
+    this.controls,
+    this.pip,
+    this.onLink,
+  });
+
+  final PlaybackController playback;
+  final WidgetBuilder video;
+  final bool fullscreen;
+  final VoidCallback onToggleFullscreen;
+
+  /// Contiene il focus dei comandi (telecomando).
+  final FocusNode? controls;
+  final PipSession? pip;
+  final VoidCallback? onLink;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: playback,
+    builder: (context, _) => LayoutBuilder(
+      builder: (context, box) {
+        final service = playback.official?.service;
+        if (service == null) return const SizedBox.expand();
+        final wide = box.maxWidth >= 560, tv = TvScope.of(context);
+        final tiles = pip?.tiles.length ?? 0;
+        final tile = tiles == 0
+            ? Size.zero
+            : pipTileSize(
+                box.maxWidth,
+                max(0, box.maxHeight - officialStripHeight),
+                tiles,
+                pip!.settings.pipSize,
+              );
+        return ColoredBox(
+          color: Colors.black,
+          child: Column(
+            children: [
+              Padding(
+                padding: tv
+                    ? EdgeInsets.fromLTRB(
+                        TvScope.margin.left,
+                        TvScope.margin.top,
+                        TvScope.margin.right,
+                        0,
+                      )
+                    : EdgeInsets.zero,
+                child: SizedBox(
+                  height: officialStripHeight,
+                  child: Focus(
+                    focusNode: controls,
+                    skipTraversal: true,
+                    child: _strip(context, service, wide: wide, tv: tv),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: video(context)),
+                    // Accanto, non sopra.
+                    if (tiles > 0)
+                      Padding(
+                        padding: const EdgeInsets.all(pipGap),
+                        child: Center(
+                          child: PipView(
+                            session: pip!,
+                            tile: tile,
+                            area: box.biggest,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+
+  Widget _strip(
+    BuildContext context,
+    OfficialService service, {
+    required bool wide,
+    required bool tv,
+  }) {
+    Widget button(String key, String label, IconData icon, VoidCallback run) =>
+        IconButton(
+          key: Key(key),
+          tooltip: label,
+          color: Colors.white,
+          onPressed: run,
+          icon: Icon(icon),
+        );
+    final text =
+        playback.message ??
+        'Lettore ufficiale di ${service.label}'
+            '${wide ? ': niente registrazione, riquadri e audio elaborato' : ''}';
+    void open() => unawaited(openOfficialPage(context, playback));
+    return Row(
+      children: [
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                playback.channel?.name ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Semantics(
+                liveRegion: true,
+                child: Tooltip(
+                  message: text,
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!tv)
+          button(
+            'official-pause',
+            playback.paused ? 'Riprendi (Spazio)' : 'Pausa (Spazio)',
+            playback.paused ? Icons.play_arrow : Icons.pause,
+            () => unawaited(playback.setPaused(!playback.paused)),
+          ),
+        if (!tv) VolumeButton(playback: playback, slider: wide),
+        if (wide)
+          TextButton.icon(
+            key: const Key('official-open'),
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            onPressed: open,
+            icon: const Icon(Icons.open_in_new),
+            label: Text('Apri su ${service.label}'),
+          )
+        else
+          button(
+            'official-open',
+            'Apri su ${service.label}',
+            Icons.open_in_new,
+            open,
+          ),
+        if (onLink case final link? when wide)
+          button('official-link', 'Mostra link', Icons.link, link),
+        if (!tv)
+          button(
+            'official-stop',
+            'Ferma',
+            Icons.stop,
+            () => unawaited(playback.stop()),
+          ),
+        if (!tv)
+          button(
+            'player-fullscreen',
+            fullscreen
+                ? 'Esci dallo schermo intero (Esc)'
+                : 'Schermo intero (F)',
+            fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+            onToggleFullscreen,
+          ),
+      ],
+    );
+  }
+}
+
+/// Apre fuori da Palinsestra il canale in visione, e dice se non riesce.
+Future<void> openOfficialPage(
+  BuildContext context,
+  PlaybackController playback,
+) async {
+  final name = playback.official?.service.label;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    await playback.openOfficialPage();
+  } on Object {
+    messenger?.showSnackBar(
+      SnackBar(content: Text('Non riesco ad aprire $name')),
+    );
+  }
+}
+
+/// La prima volta: di chi è il lettore e che cosa comporta.
+Future<bool> confirmOfficial(
+  BuildContext context,
+  OfficialService service,
+) async {
+  final name = service.label;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Questo canale è su $name'),
+      scrollable: true,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Si guarda col lettore ufficiale di $name, con la sua '
+              'pubblicità. Aprendolo $name riceve il tuo indirizzo di rete e '
+              'può usare i suoi cookie, come sul suo sito, e valgono le sue '
+              'condizioni.',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Non si può registrare né mettere in un riquadro, e non passa '
+              'dalla VPN di Palinsestra.',
+            ),
+            const SizedBox(height: 12),
+            SelectableText(
+              'Condizioni: ${service.terms}\nPrivacy: ${service.privacy}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Annulla'),
+        ),
+        FilledButton(
+          key: const Key('official-accept'),
+          autofocus: true,
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Va bene, apri'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}

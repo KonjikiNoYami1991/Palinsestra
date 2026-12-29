@@ -7,6 +7,7 @@ import android.app.PictureInPictureParams
 import android.app.UiModeManager
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
@@ -28,6 +29,14 @@ class MainActivity : FlutterActivity() {
         flutterEngine.platformViewsController.registry
             .registerViewFactory("palinsestra/drm", DrmViewFactory())
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        // Pagina o app ufficiale di YouTube e Twitch.
+        MethodChannel(messenger, "palinsestra/drm").setMethodCallHandler { call, result ->
+            if (call.method == "open") {
+                result.success(openOutside(this, Uri.parse(call.arguments as String)))
+            } else {
+                result.notImplemented()
+            }
+        }
         // Componente WorldLiveTV: parte nel Python incorporato, fuori dal thread dell'interfaccia.
         MethodChannel(messenger, "palinsestra/wltv").setMethodCallHandler { call, result ->
             if (call.method != "start") {

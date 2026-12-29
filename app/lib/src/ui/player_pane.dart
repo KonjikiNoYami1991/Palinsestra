@@ -26,6 +26,7 @@ import '../window.dart';
 import 'context_menu.dart';
 import 'drm_surface.dart';
 import 'home_page.dart' show ChannelLogo;
+import 'official_pane.dart';
 import 'pip_view.dart';
 import 'record_now.dart';
 import 'screenshot.dart';
@@ -437,6 +438,17 @@ class _PlayerPaneState extends State<PlayerPane> {
 
   Widget _pane(BuildContext context, Size size) {
     final p = _player;
+    if (p.channel != null && p.official != null) {
+      return OfficialPane(
+        playback: p,
+        video: widget.video,
+        pip: widget.pip,
+        controls: _controls,
+        fullscreen: widget.fullscreen,
+        onToggleFullscreen: widget.onToggleFullscreen,
+        onLink: widget.onLink,
+      );
+    }
     final visible = _overlayVisible;
     final compact = size.height < 360 || size.width < 560;
     final window = MediaQuery.sizeOf(context);
