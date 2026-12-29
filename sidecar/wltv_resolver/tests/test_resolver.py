@@ -66,6 +66,29 @@ class ResolverTest(unittest.TestCase):
         self.assertCode("crash", lambda: r.resolve(P + "hard/x"))
         self.assertCode("timeout", lambda: r.resolve(P + "slow/x"))
 
+    def test_in_process(self):
+        """Come su Android: niente processo a parte, e ogni richiesta parte pulita."""
+        import os
+        import sys
+
+        r = self.resolver(in_process=True, cache_ttl=0)
+        before = (dict(os.environ), list(sys.path), list(sys.argv), os.getcwd())
+        s = r.resolve(P + "fake/Rai 1|X-Link=1")
+        self.assertEqual(s.url, "https://cdn.example/Rai_1/0/index.m3u8")
+        self.assertEqual(r.resolve(P + "count/x").url, "https://cdn.example/1.m3u8")
+        self.assertEqual(r.resolve(P + "count/x").url, "https://cdn.example/2.m3u8")
+        self.assertCode("broadcaster_error", lambda: r.resolve(P + "boom/x"))
+        self.assertCode("not_found", lambda: r.resolve(P + "empty/x"))
+        self.assertEqual([x["id"] for x in r.lists()], ["tv", "radio"])
+        self.assertTrue(r.list_url({"tv": []}).endswith("/tv/list.m3u8?"))
+        # Proxy solo per quella richiesta, poi l'ambiente torna com'era.
+        s = r.resolve(P + "proxy/x", "10.0.0.1:8080")
+        self.assertIn("http://10.0.0.1:8080", s.url)
+        self.assertEqual(before, (dict(os.environ), list(sys.path), list(sys.argv), os.getcwd()))
+        self.assertFalse([m for m in sys.modules if m in ("_kodi", "xbmc", "lib", "broadcaster")])
+        slow = self.resolver(in_process=True, timeout=0.5)
+        self.assertCode("timeout", lambda: slow.resolve(P + "slow/x"))
+
     def test_deny_list(self):
         r = self.resolver(deny={"fake"})
         self.assertCode("not_allowed", lambda: r.resolve(P + "fake/x"))

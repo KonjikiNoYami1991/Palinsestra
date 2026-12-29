@@ -67,8 +67,13 @@ class Resolver:
         cache_ttl: float | None = None,
         max_workers: int = 4,
         deny: set[str] | None = None,
+        in_process: bool | None = None,
     ):
         env = os.environ
+        # Su Android non c'è un Python da avviare a parte: l'addon gira qui dentro.
+        self.in_process = (
+            env.get("PALINSESTRA_WLTV_INPROCESS") == "1" if in_process is None else in_process
+        )
         self.store = store
         self.profile = Path(profile)
         self.timeout = timeout or float(env.get("PALINSESTRA_WLTV_TIMEOUT", "25"))
@@ -186,16 +191,17 @@ class Resolver:
             if proxy:
                 env["HTTP_PROXY"] = env["HTTPS_PROXY"] = f"http://{proxy}"
                 env["http_proxy"] = env["https_proxy"] = f"http://{proxy}"
-        request = json.dumps(
-            {
-                "kind": route.kind,
-                "broadcaster": route.broadcaster,
-                "channel": route.channel,
-                "args": list(route.args),
-                "headers": route.headers,
-                "picks": picks or {},
-            }
-        )
+        payload = {
+            "kind": route.kind,
+            "broadcaster": route.broadcaster,
+            "channel": route.channel,
+            "args": list(route.args),
+            "headers": route.headers,
+            "picks": picks or {},
+        }
+        if self.in_process:
+            return self._reply(self._inside(addon_path, payload, env))
+        request = json.dumps(payload)
         cmd = [sys.executable, "-I", str(WORKER), addon_path, str(SHIM_DIR)]
         try:
             proc = subprocess.run(
@@ -219,6 +225,30 @@ class Resolver:
             raise ResolveError(
                 "crash", f"il worker è terminato senza risposta (codice {proc.returncode})", tail
             ) from None
+        return self._reply(reply)
+
+    def _inside(self, addon_path: str, payload: dict, env: dict) -> dict:
+        """Esegue l'addon in questo processo, in un thread, e aspetta al più `timeout`.
+
+        Un thread non si può fermare: se un sito non risponde resta in attesa da solo, e
+        fino ad allora le altre richieste aspettano il loro turno.
+        """
+        from . import worker
+
+        box: list[dict] = []
+        thread = threading.Thread(
+            target=lambda: box.append(worker.run_inside(addon_path, SHIM_DIR, payload, env)),
+            name="wltv-inside",
+            daemon=True,
+        )
+        thread.start()
+        thread.join(self.timeout)
+        if not box:
+            raise ResolveError("timeout", f"nessuna risposta entro {self.timeout:g} s")
+        return box[0]
+
+    @staticmethod
+    def _reply(reply: dict) -> tuple[dict | None, list[str]]:
         messages = [str(m) for m in reply.get("messages", []) if m]
         if not reply.get("ok"):
             text = f"{reply.get('error', 'Errore')}: {reply.get('message', '')}".strip(": ")

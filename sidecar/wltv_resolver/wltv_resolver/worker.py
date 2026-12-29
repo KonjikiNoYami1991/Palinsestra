@@ -8,6 +8,7 @@ dell'addon finisce su stderr, così non rovina la risposta. Un errore o un blocc
 del broadcaster resta confinato qui: il processo principale lo uccide allo scadere.
 
 Questo file non importa nulla del pacchetto `wltv_resolver`: gira con `-I`.
+Su Android non c'è un Python da avviare: lì si usa `run_inside`, nello stesso processo.
 """
 
 import importlib
@@ -15,6 +16,7 @@ import importlib.util
 import json
 import os
 import sys
+import threading
 import traceback
 
 # Campi di `BroadcasterResult` che servono a Palinsestra.
@@ -172,6 +174,53 @@ def run(request):
     else:
         res = module.play(channel)
     return _serialize(res) or _resolved_from_player()
+
+
+_INSIDE = threading.Lock()
+
+
+def run_inside(addon_dir, shim_dir, request, env):
+    """Come `main`, ma dentro il processo che chiama: per Android, dove un secondo Python
+    da avviare non c'è. Una richiesta alla volta; alla fine i moduli dell'addon e
+    dell'imitazione di Kodi vengono dimenticati, così ogni richiesta parte pulita come
+    in un processo nuovo e un addon aggiornato viene ricaricato.
+    """
+    addon_dir, shim_dir = str(addon_dir), str(shim_dir)
+    with _INSIDE:
+        saved = (dict(os.environ), list(sys.argv), os.getcwd())
+        os.environ.clear()
+        os.environ.update(env)
+        os.environ["PALINSESTRA_WLTV_ADDON"] = addon_dir
+        sys.path[:0] = [shim_dir, addon_dir]
+        sys.argv = ["plugin://plugin.video.wltvhelper/", "0", ""]
+        messages = []
+        try:
+            os.chdir(addon_dir)
+            import _kodi
+
+            messages = _kodi.messages
+            return {"ok": True, "result": run(request), "messages": list(messages)}
+        except Exception as exc:  # l'errore del broadcaster va restituito, non propagato
+            traceback.print_exc(file=sys.stderr)
+            return {
+                "ok": False,
+                "error": type(exc).__name__,
+                "message": str(exc)[:500],
+                "messages": list(messages),
+            }
+        finally:
+            for path in (shim_dir, addon_dir):
+                if path in sys.path:
+                    sys.path.remove(path)
+            roots = (shim_dir + os.sep, addon_dir + os.sep)
+            for name, module in list(sys.modules.items()):
+                if str(getattr(module, "__file__", None) or "").startswith(roots):
+                    del sys.modules[name]
+            importlib.invalidate_caches()
+            os.environ.clear()
+            os.environ.update(saved[0])
+            sys.argv = saved[1]
+            os.chdir(saved[2])
 
 
 def main(argv):
