@@ -37,6 +37,16 @@ gruppi** o con **B**.
 
 Con un **clic destro** su un canale trovi il suo menù: preferiti, varianti, registrazione, informazioni.
 
+**Liste lunghe?** La freccetta accanto a una playlist (o a un gruppo che ne contiene altri) la chiude: quella dopo sale subito
+sotto. Il pulsante accanto a «Playlist e gruppi» chiude o riapre tutto. L'app se lo ricorda, e i canali non cambiano.
+Sulla TV: tieni premuto **OK** sul gruppo, poi **Chiudi** o **Apri**.
+
+### Il tasto destro
+
+Funziona quasi ovunque, con ciò che si può fare in quel punto: sul **video**, su canali, varianti, gruppi e liste di
+preferiti, nella **guida TV**, in **film e serie**, sulle **registrazioni**, nel **gestore playlist**, nell'**editor**, sui
+**riquadri** e nel **multiview**.
+
 ### Dare un numero ai canali
 
 Dal menù del canale scegli **Assegna un numero…**: da quel momento digitandolo ci vai, qualunque lista tu stia guardando.
@@ -57,9 +67,16 @@ non c'è, togli ricerca e filtri e rimetti «Ordine della playlist».
 
 ## ▶️ Durante la visione
 
-Porta il mouse **in basso o in alto** sul video, oppure fai un clic: compaiono i comandi. In mezzo all'immagine il mouse non
-li fa apparire. Spariscono da soli; per chiuderli subito c'è la **✕**, o il tasto **O**. Se li preferivi a ogni
+Porta il mouse **vicino al bordo in basso o in alto** del video, oppure fai un clic: compaiono i comandi. Nel resto
+dell'immagine il mouse non li fa apparire. Spariscono da soli; per chiuderli subito c'è la **✕**, o il tasto **O**. Se li preferivi a ogni
 movimento: **Impostazioni › Comandi › Barra a ogni movimento del mouse**.
+
+Nella barra leggi canale, gruppo, playlist, variante, qualità vera del flusso e programma. Con **− Canale +** passi al canale
+prima o dopo; se il canale ha più varianti, **− Variante +** fa lo stesso con quelle, e un clic sul nome le elenca tutte.
+
+**L'elenco dal bordo.** A schermo intero, o con le colonne nascoste, porta il mouse al **bordo sinistro**: compaiono gruppi e
+canali sopra il video. Torna verso destra e spariscono. Mentre scrivi nella ricerca restano: li chiude un clic sul video. A
+schermo intero vanno anche **B** e **C**.
 
 | Vuoi… | Fai |
 |---|---|
@@ -118,7 +135,7 @@ grandi. Appena muovi il mouse torna com'era. Se la vuoi fissa, o mai, scegli **A
 **Vista › Modalità touch** o in **Impostazioni › Comandi**.
 
 - **Pressione lunga** al posto del clic destro, su canali, gruppi e riquadri.
-- Nella barra del canale ci sono anche **canale precedente**, **canale successivo** e il **tastierino** per il numero.
+- Nella barra del canale c'è anche il **tastierino** per il numero.
 - Per i numeri dei canali e il PIN compare un tastierino. Per scrivere il resto serve la tastiera a schermo del sistema: se
   non si apre da sola, richiamala tu (su Windows dall'icona accanto all'orologio).
 - A schermo intero il **lucchetto** blocca i tocchi.
@@ -450,6 +467,7 @@ Premi **?** nell'app per l'elenco completo. Si cambiano in **Impostazioni › Ta
 | **Y** | riduci in un riquadro | **X** | scambia con il riquadro |
 | **Z** | chiudi l'ultimo riquadro | **A** | sempre in primo piano |
 | **N** | film e serie | **B** / **C** | colonna dei gruppi / dei canali |
+| **Q** | variante successiva | tasto destro | che cosa puoi fare lì |
 
 Dai menù, con **Ctrl** (su Mac **⌘**):
 

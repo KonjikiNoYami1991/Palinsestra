@@ -589,6 +589,7 @@ class _PlayerPaneState extends State<PlayerPane> {
                                 visible: visible,
                                 compact: compact || size.width - cover < 560,
                                 roomy: size.height >= 560,
+                                beside: size.width - cover >= 820,
                                 vpn: widget.vpn,
                                 onZap: widget.onZap,
                                 onClose: _dismiss,
@@ -801,6 +802,7 @@ class _InfoBar extends StatelessWidget {
     required this.visible,
     required this.compact,
     required this.roomy,
+    required this.beside,
     required this.vpn,
     required this.onZap,
     required this.onClose,
@@ -822,6 +824,9 @@ class _InfoBar extends StatelessWidget {
 
   /// C'è posto anche per la trama del programma.
   final bool roomy;
+
+  /// − e + stanno accanto al nome, non sotto: la barra resta più bassa.
+  final bool beside;
   final VpnController? vpn;
   final ValueChanged<int>? onZap;
   final VoidCallback onClose;
@@ -916,6 +921,7 @@ class _InfoBar extends StatelessWidget {
             ],
           ),
         ),
+        if (!tv && beside) _steppers(context, channel),
         // Col telecomando basta Indietro.
         if (tv)
           const TvClock()
@@ -941,7 +947,7 @@ class _InfoBar extends StatelessWidget {
             ..._notices(context, channel),
             // Col telecomando si cambia canale con le frecce, e la variante sta
             // tra i pulsanti in basso.
-            if (!tv) _steppers(context, channel),
+            if (!tv && !beside) _steppers(context, channel),
             if (epg?.now case final now?)
               _Programme(now, current: true, plot: roomy && !compact && !tv),
             if (epg?.next case final next? when !compact)

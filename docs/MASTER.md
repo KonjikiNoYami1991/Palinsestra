@@ -69,6 +69,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ Listoni: scelta in blocco dei gruppi da importare (`import_selection.dart`), varianti apribili nell'elenco, colonne
   nascondibili (B, C), numeri dei canali dati dall'utente (`channelNumbers` in `settings.json`, per utente, chiave del
   canale → numero; vincono sul `tvg-chno`, la playlist non cambia).
+- ✅ Tasto destro: `ContextArea` (`ui/context_menu.dart`) attorno a ogni riga o zona nuova, riusando le azioni che ci sono.
 - ✅ Menù e barra del titolo (`ui/app_menu.dart`, `ui/title_bar.dart`): voci descritte una volta, mostrate nella barra di
   macOS o in cima alla finestra. **Ogni funzione nuova va aggiunta anche lì** (`_menus` in `home_page.dart`). La barra del
   titolo resta quella del sistema, colorata. Nativo provato solo su Linux.
