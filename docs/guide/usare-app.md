@@ -302,13 +302,19 @@ Puoi aggiungerne quante ne vuoi, per esempio una per Paese, e usarle insieme per
 Vince sempre la scelta **più precisa**: prima il canale, poi il gruppo, poi la playlist, poi il resto. Vale anche per
 registrazioni, multiview e finestre staccate. Se scegli una playlist intera ci passano anche il suo download e la sua guida.
 
-> **Esempio.** Hai una VPN svizzera e vuoi usarla solo per il gruppo «Svizzera». Clic destro sul gruppo › **Passa da** › la
-> VPN. Apri un canale svizzero e si collega; passi a un canale italiano e quello va dalla rete normale; dopo tre minuti la VPN
+> **Esempio.** Vuoi che solo il gruppo «Lavoro» passi dalla VPN dell'ufficio. Clic destro sul gruppo › **Passa da** › la
+> VPN. Apri un canale di quel gruppo e si collega; passi a un altro gruppo e quello va dalla rete normale; dopo tre minuti la VPN
 > si scollega.
 
-### Quando un canale è bloccato per Paese
+### Trovare da sola la VPN giusta
 
-Se un canale non si apre e sembra riservato a un altro Paese, Palinsestra prova da sola la VPN **di quel Paese**, tra quelle che
+> [!IMPORTANT]
+> Usala solo per i canali che hai il **diritto** di vedere anche da dove sei, per esempio con il tuo abbonamento mentre sei in
+> viaggio. Molti canali limitano la visione a un Paese per i diritti di ciò che trasmettono: aggirare quel limite può violare la
+> legge o le condizioni del servizio, e ne rispondi tu.
+
+È **spenta di partenza**. Si accende con **Trova da sola la VPN giusta**, nella finestra della VPN. Da accesa, se un canale non si
+apre e sembra riservato a un altro Paese, Palinsestra prova da sola la VPN **di quel Paese**, tra quelle che
 hai importato. Se da lì si vede, il canale riparte, un avviso te lo dice e **la scelta resta solo per quel canale**.
 
 - **Non ti va?** Premi **Annulla** nell'avviso: quel canale resterà sulla rete normale. Più tardi puoi cambiare idea con clic
@@ -321,7 +327,6 @@ hai importato. Se da lì si vede, il canale riparte, un avviso te lo dice e **la
   dice: scegli tu la VPN con il clic destro.
 - **Canali segnati nella playlist** come bloccati per Paese (Ⓖ, `[Geo-blocked]`): se non si aprono, la VPN si prova anche quando
   la sorgente non dice perché. Se si aprono dalla rete normale, restano lì.
-- **Per spegnerlo:** **Trova da sola la VPN giusta**, nella finestra della VPN.
 
 **Non sempre si può riconoscere.** Alcune emittenti lo dicono chiaramente; altre rifiutano e basta, come con un link scaduto: in
 quel caso conta la prova dalla VPN. Se invece mandano un filmato «non disponibile», o non rispondono affatto, l'app non può

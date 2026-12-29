@@ -64,7 +64,7 @@ class CountryRescue {
       return before.text;
     }
     if (!_running.add(channel.key)) {
-      return 'Sembra bloccato per Paese: provo da una VPN…';
+      return 'Sembra non disponibile da qui: provo da una VPN…';
     }
     final vpns = _vpns;
     try {

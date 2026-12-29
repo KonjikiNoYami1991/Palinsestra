@@ -376,7 +376,36 @@ class _VpnSectionState extends State<VpnSection> {
     ],
   );
 
-  /// Serve a sapere da quale VPN provare un canale bloccato per Paese.
+  /// Accenderla è una scelta consapevole: prima si dice quando si può usare.
+  Future<void> _setAuto(BuildContext context, bool on) async {
+    if (on) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Trova da sola la VPN giusta'),
+          content: const Text(
+            'Usala solo per i canali che hai il diritto di vedere anche da qui, '
+            'per esempio con il tuo abbonamento mentre sei in viaggio.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Annulla'),
+            ),
+            FilledButton(
+              key: const Key('vpn-auto-ok'),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Accendi'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    vpn.setAuto(on);
+  }
+
+  /// Serve a sapere da quale VPN provare un canale non disponibile da qui.
   Widget _country(BuildContext context, VpnProfile p) =>
       PopupMenuButton<String>(
         key: Key('vpn-country-${p.name}'),
@@ -566,11 +595,11 @@ class _VpnSectionState extends State<VpnSection> {
               contentPadding: EdgeInsets.zero,
               title: const Text('Trova da sola la VPN giusta'),
               subtitle: const Text(
-                'Se un canale è bloccato per Paese prova la VPN di quel Paese, '
-                'e se funziona se lo ricorda',
+                'Se un canale non è disponibile da qui, prova la VPN del suo '
+                'Paese e, se funziona, se lo ricorda',
               ),
               value: vpn.auto,
-              onChanged: vpn.enabled ? vpn.setAuto : null,
+              onChanged: vpn.enabled ? (on) => _setAuto(context, on) : null,
             ),
           if (vpn.problem case final problem?)
             Padding(

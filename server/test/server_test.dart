@@ -948,6 +948,8 @@ $b/page
         'http://rsi.invalid/bloccato.mp4\n',
       );
       final id = idIn(await add('Svizzera', 'BUONA'));
+      expect(server.vpn.auto, isFalse, reason: 'spenta di partenza');
+      server.vpn.setAuto(true);
       expect(await text(await send('GET', await streamOf('RSI'))), 'SVIZ');
       final rules =
           (await api('GET', 'vpn') as Map<String, Object?>)['rules'] as List;

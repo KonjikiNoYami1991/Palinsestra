@@ -173,21 +173,22 @@ Nella finestra della VPN premi **Prova** e leggi che cosa dice. Nell'ordine:
 
 ### «Può essere un blocco per Paese»
 
+Compare solo se hai acceso **Trova da sola la VPN giusta**, da usare per i canali che hai il diritto di vedere anche da dove sei.
 La sorgente ha rifiutato il collegamento. Il resto del messaggio dice che cosa manca:
 
-- **«Non hai una VPN di lì»**: importa il file di un server di quel Paese. Se ce l'hai già, controlla **Paese** nella finestra VPN.
+- **«Non hai una VPN di lì»**: tra quelle importate non ce n'è una di quel Paese. Se c'è, controlla **Paese** nella finestra VPN.
 - **«Non so di che Paese è il canale»**: clic destro sul canale › **Passa da** › la VPN giusta.
-- **«Non si apre nemmeno da…»**: può essere un link scaduto, un abbonamento, o un'emittente che rifiuta le VPN. Prova un altro
-  server dello stesso Paese.
+- **«Non si apre nemmeno da…»**: può essere un link scaduto, un abbonamento, o un'emittente che non
+  permette le VPN: in quel caso il canale da qui non si può vedere.
 
 Dopo una prova andata male l'app aspetta dieci minuti prima di rifarla, o riprova subito se cambi le VPN.
-[Come funziona](usare-app.md#quando-un-canale-è-bloccato-per-paese).
+[Come funziona](usare-app.md#trovare-da-sola-la-vpn-giusta).
 
 ### Con la VPN un canale non si apre
 
 - **«Non può passare dalla VPN»**: è un tipo di flusso che la VPN dell'app non porta, e hai acceso il blocco. Clic destro ›
   **Passa da** › **Sempre dalla rete normale**, se ti va bene.
-- **Altri canali funzionano**: molte emittenti rifiutano gli indirizzi delle VPN. Prova un altro server del tuo servizio.
+- **Altri canali funzionano**: molte emittenti non permettono le VPN. Togli la VPN da quel canale.
 
 ### Con la VPN va a scatti
 

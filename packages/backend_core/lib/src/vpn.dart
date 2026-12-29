@@ -195,7 +195,7 @@ class VpnService {
   final _rules = <String, VpnRule>{};
   String? _everything;
   bool _enabled = true;
-  bool _auto = true;
+  bool _auto = false;
   String? _problem;
 
   /// Segreti di questa sessione: il portachiavi può non esserci.
@@ -216,7 +216,8 @@ class VpnService {
   /// scelte restano per la prossima volta.
   bool get enabled => _enabled;
 
-  /// Se un canale è bloccato per Paese, cerca da sola la VPN giusta.
+  /// Se un canale non è disponibile dal Paese in cui si è, prova le VPN
+  /// importate. Spenta di partenza: la accende chi ha diritto al canale.
   bool get auto => _auto;
 
   /// Una regola trovata da sola, da dire all'utente.
@@ -303,7 +304,7 @@ class VpnService {
       // `selected`: la prima versione, con una VPN sola per tutto.
       _everything = (data['everything'] ?? data['selected']) as String?;
       _enabled = data['enabled'] != false;
-      _auto = data['auto'] != false;
+      _auto = data['auto'] == true;
     } on Object {
       _profiles.clear();
       _rules.clear();

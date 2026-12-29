@@ -116,7 +116,7 @@ Richiesta dell'utente (28 dicembre 2026): «alla googledrive, su tutta la suite,
   automatici; se cade il grande subito dopo l'apertura di un riquadro della stessa sorgente, cede il riquadro.
 - **Uscita audio:** `audio_output.dart` (matrici `pan`), scelta in `MediaKitEngine._fitAudio`. La riduzione la fa mpv; in
   automatico il riempimento serve solo con WASAPI, perché su Linux lo fanno PulseAudio e PipeWire. Su Windows e macOS la
-  libmpv inclusa è quella completa (`third_party/README.md`); telefoni e TV hanno quella ridotta, senza `pan`, `dynaudnorm`
+  libmpv usata è quella completa (`third_party/README.md`); telefoni e TV hanno quella ridotta, senza `pan`, `dynaudnorm`
   e passaggio diretto: lì i comandi non si mostrano (`fullAudio`).
 - **Copia unica:** `single_instance.dart`; la seconda copia passa la playlist alla prima e si chiude.
 - **Sincronizzazione:** `SyncState.merge(base, locale, remoto)` in library_core, `/sync` sul server, `DeviceSync` nell'app.
@@ -154,7 +154,7 @@ casuale di 127.0.0.1.
   esegue un lavoro per conto di `ChannelVariant.route` (canale, gruppi, playlist) con una zona di Dart: client HTTP, FTP e
   sidecar guardano da lì quale regola vale, e vince la prima. Chi apre qualcosa per un canale o una playlist **deve** usarla.
 - **Cambi:** i collegamenti diretti che ora toccano a una VPN si chiudono; il player riapre solo se è cambiata la sua strada.
-- **Blocco per Paese** (`packages/backend_core/lib/src/country_rescue.dart`): quando `PlaybackController` ha finito le varianti, `StreamProbe` guarda
+- **Blocco per Paese** (`packages/backend_core/lib/src/country_rescue.dart`; solo se `auto` è acceso, di partenza è spento): quando `PlaybackController` ha finito le varianti, `StreamProbe` guarda
   la risposta (451 o testo esplicito = dichiarato, 403 = possibile, altro = no, salvo i canali segnati Ⓖ nella playlist), `countriesOf` ricava il Paese del canale e
   `VpnController.through` ripete la prova dalle VPN di quel Paese (al massimo 3, regola riservata `v:<id>`). Se va, salva una
   regola del canale con `auto`; qualunque scelta dell'utente sulla sua strada vince o la cancella.

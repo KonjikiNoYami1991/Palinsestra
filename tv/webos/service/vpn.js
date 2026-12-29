@@ -36,7 +36,7 @@ function cleanVpn(raw) {
     if (Array.isArray(x.auto)) rule.auto = x.auto.filter((t) => typeof t === 'string');
     return rule;
   });
-  return { on: r.on !== false, auto: r.auto !== false, everything: known(r.everything) ? r.everything : null, profiles, rules };
+  return { on: r.on !== false, auto: r.auto === true, everything: known(r.everything) ? r.everything : null, profiles, rules };
 }
 
 /** Righe JSON di un programma. */

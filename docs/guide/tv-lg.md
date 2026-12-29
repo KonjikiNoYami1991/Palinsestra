@@ -126,8 +126,8 @@ link. Altrimenti:
 4. Scegli che cosa ci passa: **Passa da** nella pagina di una lista, oppure ⠿ accanto a un gruppo o a un canale. Sulla TV
    basta il tasto **giallo** su un canale.
 
-Se un canale è bloccato per Paese, o è segnato così nella lista (Ⓖ), e non si apre, la TV prova da sola la VPN di quel Paese
-e se lo ricorda.
+**Cerca da sola la VPN giusta** è spenta di partenza. Accendila solo per i canali che hai il diritto di vedere anche da dove
+sei, per esempio con il tuo abbonamento in viaggio: se uno non si apre, la TV prova la VPN del suo Paese e se lo ricorda.
 
 - **Preferisci WireGuard** per i canali in 4K: sul processore di una LG del 2024 arriva a circa 280 Mbit/s, OpenVPN (AES) a
   circa 50. Sono misure della sola cifratura: con il tuo servizio possono essere di meno.
@@ -187,7 +187,7 @@ da **Gestisci**, aprendo la lista, alla voce **Guida TV**.
 
 ### Canali doppi
 
-Rai 1, Rai 1 HD e la copia di riserva sono **un canale solo**, con scritto «3 versioni»: mentre guardi, premi **→** e
+Piazza Uno, Piazza Uno HD e la copia di riserva sono **un canale solo**, con scritto «3 versioni»: mentre guardi, premi **→** e
 scegli **Versione**: la TV ricorda la tua scelta. Se una non parte, passa da sola a un'altra quando la lista dice che è di certo lo stesso
 canale. Edizioni regionali e canali «+1» restano separati.
 

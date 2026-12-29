@@ -170,21 +170,21 @@ test('LCN: nomi, prefissi e tvg-id', () => {
   assert.strictEqual(of('Primo canale', 'Rai1.it@HD'), 1);
   // La regione vince sui numeri nazionali, che restano.
   for (const [sort, name, n] of [['lcn:it/lombardia', 'Telelombardia HD', 10], ['lcn:it/lombardia', 'Rai 1', 1], ['lcn:it/lazio', 'Teleuniverso', 12], ['lcn:it/boh', 'Rai 1', 1],
-    ['lcn:gb', 'UK: BBC One HD', 1], ['lcn:gb', 'BBC Four', 9], ['lcn:gb/scotland', 'BBC Four', 24], ['lcn:gb/wales', 'Channel 4', 7], ['lcn:gb', 'ITV2 +1', 29], ['lcn:fr', 'FR | L\'Équipe', 21], ['lcn:ie', 'RTE One', 1]]) assert.strictEqual(of(name, '', sort), n, sort + ' ' + name);
+    ['lcn:fr', 'FR | L\'Équipe', 21]]) assert.strictEqual(of(name, '', sort), n, sort + ' ' + name);
   assert.strictEqual(lcn.table('list'), null);
   assert.strictEqual(lcn.table('lcn:zz'), null);
   assert.strictEqual(lcn.options()[0].items.length, 20);
   // Oltremare: una numerazione tutta sua, senza quella della metropoli.
-  for (const [sort, name, n] of [['lcn:fr/martinique', 'Martinique La Première', 1], ['lcn:fr/martinique', 'France 2', 4], ['lcn:fr/martinique', 'TF1', null], ['lcn:fr', 'BFM Lyon Métropole', 30],
-    ['lcn:at/steiermark', 'ORF 2 Steiermark', 2], ['lcn:at', 'ORF2 HD', 2]]) assert.strictEqual(of(name, '', sort), n, sort + ' ' + name);
+  for (const [sort, name, n] of [['lcn:fr/martinique', 'Martinique La Première', 1], ['lcn:fr/martinique', 'France 2', 4], ['lcn:fr/martinique', 'TF1', null], ['lcn:fr', 'BFM Lyon Métropole', 30]]) assert.strictEqual(of(name, '', sort), n, sort + ' ' + name);
   // Chi ha solo un nome simile resta senza numero: un altro paese, o una versione (magari solo web) del canale.
   for (const [sort, name, id, n] of [['lcn:it', 'Boing', 'Boing.es', null], ['lcn:it', 'Boing', 'Boing.it', 40], ['lcn:it', 'Sportitalia Plus', 'Sportitalia.it', null], ['lcn:it', 'Sportitalia', 'Sportitalia.it', 60],
-    ['lcn:it', 'Rai 1 +1', 'Rai1.it', null], ['lcn:gb', 'BBC One', 'BBCOne.uk', 1], ['lcn:at', 'ZDF', 'ZDF.de', 22], ['lcn:fr', 'ARTE', 'ARTE.de', null]]) assert.strictEqual(of(name, id, sort), n, sort + ' ' + name + ' ' + id);
+    ['lcn:it', 'Rai 1 +1', 'Rai1.it', null], ['lcn:fr', 'ARTE', 'ARTE.de', null]]) assert.strictEqual(of(name, id, sort), n, sort + ' ' + name + ' ' + id);
   // Dove le regioni non esistono si dice, e così i paesi senza numeri.
-  const ireland = lcn.options().find((c) => c.name === 'Irlanda');
-  assert.strictEqual(ireland.items.length, 1);
-  assert.ok(ireland.note.includes('una sola numerazione'));
-  assert.ok(lcn.none().some((c) => c.name === 'Svizzera'));
+  const hongKong = lcn.options().find((c) => c.name === 'Hong Kong');
+  assert.strictEqual(hongKong.items.length, 1);
+  assert.ok(hongKong.note.includes('una sola numerazione'));
+  for (const name of ['Svizzera', 'Regno Unito']) assert.ok(lcn.none().some((c) => c.name === name), name);
+  assert.strictEqual(lcn.table('lcn:gb'), null);
 });
 
 test('LCN: si scaricano solo i paesi più recenti, e i dati sbagliati si ignorano', async () => {
@@ -518,7 +518,11 @@ test('VPN: scelte, blocco, file dal telefono e canali bloccati per Paese', async
     await tv('PUT', 'tv/vpn?of=group&channel=' + uno.id, { inherit: true });
     assert.deepStrictEqual(s.vpn.data.rules, []);
 
-    // Bloccato per Paese: prova la VPN di lì, la ricorda e lo dice.
+    // Non disponibile da qui: spenta di partenza, non prova nulla da sola.
+    assert.ok(!(await tv('GET', 'tv/source?id=' + rsi.id)).vpn);
+    assert.deepStrictEqual(s.vpn.data.rules, []);
+    await s.changeVpn({ do: 'general', auto: true });
+    // Accesa: prova la VPN di lì, la ricorda e lo dice.
     at = await tv('GET', 'tv/source?id=' + rsi.id);
     assert.deepStrictEqual([at.kind, at.vpn], ['ts', vpn]);
     assert.ok(at.note.includes('Casa'));
@@ -562,7 +566,7 @@ test('VPN: anche https passa dal suo proxy, e ciò che è salvato male si ignora
   assert.strictEqual(asked.length, 1);
   proxy.close();
   const { cleanVpn } = require('../service/vpn');
-  assert.deepStrictEqual(cleanVpn({ profiles: [{ id: 'x' }, null], rules: [{ target: 's:a', vpn: 'x' }, { target: 's:b', vpn: null }], everything: 'x' }), { on: true, auto: true, everything: null, profiles: [], rules: [{ target: 's:b', label: '', vpn: null }] });
+  assert.deepStrictEqual(cleanVpn({ profiles: [{ id: 'x' }, null], rules: [{ target: 's:a', vpn: 'x' }, { target: 's:b', vpn: null }], everything: 'x' }), { on: true, auto: false, everything: null, profiles: [], rules: [{ target: 's:b', label: '', vpn: null }] });
 });
 
 test('loghi: dal servizio, una volta sola, con una pausa se il sito rifiuta', async () => {

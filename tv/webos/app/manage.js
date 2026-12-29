@@ -602,7 +602,7 @@
           ...(any ? [
             { name: 'VPN accese', right: yes(v.on), open: () => vpn({ do: 'general', on: !v.on }) },
             { name: 'Tutto il resto passa da', text: 'Ciò che non ha una scelta sua', right: vpnName(v.everything), open: () => chooseWay('Tutto ciò che non ha una scelta sua', null, v.everything, (way) => vpn({ do: 'general', everything: way.vpn }, 'Fatto.')) },
-            { name: 'Cerca da sola la VPN giusta', text: 'Se un canale è bloccato per Paese', right: yes(v.auto), open: () => vpn({ do: 'general', auto: !v.auto }) },
+            { name: 'Cerca da sola la VPN giusta', text: 'Se un canale non è disponibile da qui', right: yes(v.auto), open: () => (v.auto ? vpn({ do: 'general', auto: false }) : sure('Trova da sola la VPN giusta', 'Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.', 'Accendi', () => vpn({ do: 'general', auto: true }))) },
           ] : []),
           ...v.profiles.map((p) => ({ key: p.id, name: p.name, text: join(p.kind, vpnState(p)), right: p.country.toUpperCase(), open: () => oneVpn(p.id) })),
           { name: 'Aggiungi una VPN', text: any ? '' : 'Serve il file .ovpn o .conf del tuo servizio VPN', open: addVpn },

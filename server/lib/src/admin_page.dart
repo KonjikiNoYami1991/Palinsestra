@@ -172,7 +172,8 @@ const adminHtml = '''
       <button>Salva la scelta</button>
     </form>
     <label class="check"><input type="checkbox" id="vpn-enabled"> VPN accese</label>
-    <label class="check"><input type="checkbox" id="vpn-auto"> Se un canale è bloccato per Paese, trova da sola la VPN giusta</label>
+    <label class="check"><input type="checkbox" id="vpn-auto" aria-describedby="vpn-auto-note"> Se un canale non è disponibile da qui, trova da sola la VPN giusta</label>
+    <p id="vpn-auto-note">Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.</p>
     <form id="add-vpn">
       <h3>Aggiungi una VPN</h3>
       <label for="vpn-file">File .ovpn o .conf</label>

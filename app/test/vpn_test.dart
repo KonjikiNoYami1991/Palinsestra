@@ -374,12 +374,21 @@ cat >/dev/null
     /// Dalla rete normale rifiuta sempre; dalla VPN risponde [there].
     CountryRescue rescue(VpnController vpn, [ProbeResult there = ok]) =>
         CountryRescue(
-          vpn,
+          vpn..setAuto(true),
           probe: (url, headers) async {
             asked++;
             return NetworkOptions.tunnel == null ? denied : there;
           },
         );
+
+    test('spenta di partenza', () async {
+      final vpn = await load();
+      await vpn.add('Svizzera', 'BUONA');
+      expect(vpn.auto, isFalse);
+      final r = CountryRescue(vpn, probe: (_, _) async => denied);
+      expect(await r(channel('rsi.ch')), isNull);
+      expect(vpn.rules, isEmpty);
+    });
 
     test('trova la VPN del Paese, se lo ricorda e il canale riparte', () async {
       final vpn = await load();

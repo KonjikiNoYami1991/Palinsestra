@@ -142,7 +142,8 @@
     <label for="vpn-everything">Tutto ciò che non ha una scelta sua passa da</label>
     <select id="vpn-everything"></select>
     <p class="info">Per una sola playlist, gruppo o canale: aprilo dall'elenco delle playlist, o tocca ⠿ accanto al nome.</p>
-    <label class="check"><input id="vpn-auto" type="checkbox" class="switch" role="switch"> Se un canale è bloccato per Paese, cerca da sola la VPN giusta</label>
+    <label class="check"><input id="vpn-auto" type="checkbox" class="switch" role="switch" aria-describedby="vpn-auto-note"> Se un canale non è disponibile da qui, cerca da sola la VPN giusta</label>
+    <p class="info" id="vpn-auto-note">Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.</p>
     <ul id="vpn-list"></ul>
     <div id="vpn-chosen">
       <h2>Scelte fatte</h2>
@@ -160,7 +161,7 @@
       <textarea id="vpn-text" rows="6" autocapitalize="none" autocomplete="off" spellcheck="false"></textarea>
     </details>
     <label for="vpn-name">Nome</label>
-    <input id="vpn-name" maxlength="60" autocomplete="off" placeholder="Svizzera">
+    <input id="vpn-name" maxlength="60" autocomplete="off" placeholder="Casa">
     <label for="vpn-user">Utente (solo se il servizio lo chiede)</label>
     <input id="vpn-user" autocapitalize="none" autocomplete="off" spellcheck="false">
     <label for="vpn-password">Password</label>
