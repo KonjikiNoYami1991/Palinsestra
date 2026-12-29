@@ -18,7 +18,10 @@ import 'outputs.dart';
 /// Nessuna variante del canale è partita. Il messaggio non contiene mai
 /// indirizzi (possono avere credenziali).
 final class StreamUnavailable implements Exception {
-  const StreamUnavailable(this.message);
+  const StreamUnavailable(this.message, {this.official});
+
+  /// Il canale c'è, ma si guarda solo col lettore ufficiale del servizio.
+  final OfficialVideo? official;
 
   final String message;
 
@@ -327,7 +330,8 @@ final class StreamHub {
         return await _openVariant(v, range: range);
       } on StreamUnavailable catch (e) {
         _cool(v);
-        last = e;
+        // «Si guarda su YouTube» dice più di «non risponde».
+        if (e.official != null || last?.official == null) last = e;
       }
     }
     throw last ??
@@ -346,6 +350,12 @@ final class StreamHub {
         final r = await resolver!.resolve(url);
         if (r.drm != null) {
           throw const StreamUnavailable('Canale protetto da DRM');
+        }
+        if (OfficialVideo.of(r.url) case final o?) {
+          throw StreamUnavailable(
+            'Questo canale si guarda solo col lettore di ${o.service.label}',
+            official: o,
+          );
         }
         url = r.url;
         headers = {...headers, ...r.headers};

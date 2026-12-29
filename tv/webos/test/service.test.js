@@ -61,6 +61,26 @@ test('M3U: spezzata in qualunque punto dà lo stesso risultato', () => {
   }
 });
 
+test('YouTube e Twitch: riconosciuti, mai aperti come flussi', () => {
+  const { officialOf } = require('../service/official');
+  const uc = 'UCabcdefghijklmnopqrstuv';
+  for (const [url, page, video] of [
+    ['https://youtu.be/M7lc1UVf-VE?si=x', 'https://www.youtube.com/watch?v=M7lc1UVf-VE', 'M7lc1UVf-VE'],
+    ['plugin://plugin.video.youtube/play/?video_id=M7lc1UVf-VE', 'https://www.youtube.com/watch?v=M7lc1UVf-VE', 'M7lc1UVf-VE'],
+    ['https://www.youtube.com/embed/live_stream?channel=' + uc, 'https://www.youtube.com/channel/' + uc + '/live', undefined],
+    ['https://www.youtube.com/@Qualcuno/live', 'https://www.youtube.com/@Qualcuno/live', undefined],
+    ['https://www.twitch.tv/BobRoss', 'https://www.twitch.tv/bobross', undefined],
+    ['https://player.twitch.tv/?video=v123', 'https://www.twitch.tv/videos/123', undefined],
+    ['plugin://plugin.video.twitch/?mode=play&channel_name=bobross', 'https://www.twitch.tv/bobross', undefined],
+  ]) { const o = officialOf(url); assert.deepStrictEqual([o && o.url, o && o.video], [page, video], url); }
+  for (const url of ['https://www.youtube.com/api/manifest/hls/x.m3u8', 'https://www.youtube.com.esempio.it/watch?v=M7lc1UVf-VE', 'https://www.twitch.tv/directory', 'plugin://plugin.video.wltvhelper/?play/yt/x', 'http://s/1.ts', 'udp://@1']) assert.strictEqual(officialOf(url), null, url);
+  const r = new M3uReader();
+  r.write(Buffer.from('#EXTM3U\n#EXTINF:-1,Tubo\nplugin://plugin.video.youtube/play/?video_id=M7lc1UVf-VE\n#EXTINF:-1,Altro\nplugin://plugin.video.altro/x\n'));
+  const found = r.end();
+  assert.strictEqual(found.skipped, 1);
+  assert.strictEqual(found.entries[0].official.service, 'YouTube');
+});
+
 test('guida: fusi, entità, pezzi e fine mancante', () => {
   assert.strictEqual(time('20261225203000 +0100'), Date.UTC(2026, 11, 25, 19, 30));
   assert.strictEqual(time('202612252030'), Date.UTC(2026, 11, 25, 20, 30));

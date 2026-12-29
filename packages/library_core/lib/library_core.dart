@@ -28,6 +28,7 @@ export 'src/marks.dart';
 export 'src/model.dart';
 export 'src/loader.dart';
 export 'src/normalize.dart';
+export 'src/official.dart';
 export 'src/numbers.dart';
 export 'src/profiles.dart';
 export 'src/raw.dart';

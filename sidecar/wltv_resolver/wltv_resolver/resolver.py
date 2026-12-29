@@ -24,6 +24,8 @@ _PACKAGE_DIR = Path(__file__).resolve().parent
 WORKER = _PACKAGE_DIR / "worker.py"
 SHIM_DIR = _PACKAGE_DIR / "kodi_shim"
 MAX_REDIRECTS = 3
+# Canali di YouTube e Twitch: chi chiede il link li apre col loro lettore ufficiale.
+_OFFICIAL = re.compile(r"plugin://plugin\.video\.(youtube|twitch)/", re.IGNORECASE)
 
 
 class ResolveError(Exception):
@@ -141,8 +143,8 @@ class Resolver:
                     stream = normalize(raw, route.headers)
                 except EmptyResult as exc:
                     raise ResolveError("not_found", str(exc), messages) from exc
-                if stream.url.lower().startswith("plugin://"):
-                    # Es. YouTube: in Kodi lo aprirebbe un altro addon, qui nessuno.
+                if stream.url.lower().startswith("plugin://") and not _OFFICIAL.match(stream.url):
+                    # In Kodi lo aprirebbe un altro addon, qui nessuno.
                     addon = stream.url[9:].split("/", 1)[0]
                     raise ResolveError(
                         "other_addon",

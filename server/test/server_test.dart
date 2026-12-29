@@ -178,7 +178,7 @@ class Upstream {
 
 class FakeResolver implements PluginResolver, WltvCatalog {
   FakeResolver(this.url);
-  final String url;
+  String url;
 
   /// Dove porta la lista composta (nei test, un file servito dal finto fornitore).
   String listBase = '';
@@ -1648,6 +1648,38 @@ $b/page
     await it.cancel();
     expect((await send('GET', await streamOf('Sei'))).statusCode, 502);
   });
+
+  test(
+    'YouTube e Twitch: la TV li apre da sé, il server non li tocca',
+    () async {
+      up.playlist =
+          '#EXTM3U\n#EXTINF:-1,Tubo\nhttps://youtu.be/M7lc1UVf-VE\n'
+          '#EXTINF:-1,Cinque\nplugin://plugin.video.wltvhelper/?play/x/y\n'
+          '#EXTINF:-1,Rete\nudp://@239.0.0.1:1\n';
+      await addList();
+      final token = server.tokens.player;
+      final r = await send('GET', '/tv/channels', token: token);
+      final all = jsonDecode(await text(r)) as Map<String, Object?>;
+      final list = (all['channels']! as List).cast<Map<String, Object?>>();
+      expect([for (final c in list) c['name']], ['Tubo', 'Cinque']);
+      expect(all['skipped'], 1);
+      const tube = {
+        'service': 'YouTube',
+        'url': 'https://www.youtube.com/watch?v=M7lc1UVf-VE',
+        'video': 'M7lc1UVf-VE',
+      };
+      expect(list.first['official'], tube);
+      expect(list.last, isNot(contains('official')));
+      // Alle app resta il link di partenza, che sanno aprire.
+      final m3u = await text(await send('GET', '/playlist.m3u?token=$token'));
+      expect(m3u, contains('\nhttps://youtu.be/M7lc1UVf-VE\n'));
+      // Di WorldLiveTV lo si scopre solo aprendolo.
+      resolver.url = 'plugin://plugin.video.youtube/play/?video_id=M7lc1UVf-VE';
+      final opened = await send('GET', await streamOf('Cinque'));
+      expect(opened.statusCode, 502);
+      expect((jsonDecode(await text(opened)) as Map)['official'], tube);
+    },
+  );
 
   test('sorgenti: credenziali a parte, modifica ed eliminazione', () async {
     final added = await api(

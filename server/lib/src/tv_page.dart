@@ -599,6 +599,7 @@ let note = '';
 let engine = null, zapTimer, startTimer, againTimer, failures = 0, paused = false;
 
 function close() {
+  official = null;
   attempt++;
   source = null;
   endProbes();
@@ -715,7 +716,13 @@ async function sniff(channel, alive, url) {
   probes.push(probe);
   const r = await fetch(url || 'stream/' + encodeURIComponent(channel.id), { headers: { Authorization: 'Bearer ' + token }, signal: probe.signal });
   if (!alive()) return;
-  if (!r.ok) throw new Error('http ' + r.status);
+  if (!r.ok) {
+    // WorldLiveTV: solo aprendolo il server scopre che sta su YouTube o Twitch.
+    const answer = await r.json().catch(() => ({}));
+    const e = new Error('http ' + r.status);
+    e.official = answer.official;
+    throw e;
+  }
   const type = (r.headers.get('content-type') || '').toLowerCase();
   if (type.indexOf('mpegurl') >= 0) channel.kind = 'hls';
   else if (channel.item) channel.kind = type.indexOf('mp2t') >= 0 ? 'ts' : 'file';
@@ -756,6 +763,7 @@ function open(channel, index) {
   video.autoplay = true;
   let started = false, list = [null];
   const stream = channel.variants ? channel.variants[versionOf(channel)] : channel;
+  if (stream.official) { offer(channel, stream.official); return; }
   const failed = () => {
     if (!alive()) return;
     close();
@@ -800,9 +808,36 @@ function open(channel, index) {
     .then(() => { if (alive()) return video.play(); })
     .catch((e) => {
       if (!alive() || (e && e.name === 'AbortError')) return;
+      if (e && e.official) { close(); offer(channel, e.official); return; }
       if (e && e.name === 'NotAllowedError') { clearTimeout(startTimer); say('Premi OK per far partire il video.', false, true); paused = true; return; }
       failed();
     });
+}
+
+/// Canale che sta su YouTube o Twitch: si guarda solo col loro lettore, quindi
+/// nell'app ufficiale o nel browser. Si apre con OK, non da solo: chi scorre i
+/// canali non deve ritrovarsi fuori da Palinsestra.
+let official = null;
+function offer(channel, o) {
+  official = o;
+  say('«' + channel.name + '» si guarda su ' + o.service + '. Premi OK per aprirlo: per tornare qui, riapri Palinsestra. (La VPN di Palinsestra lì non vale.)', false, true);
+}
+function openOfficial() {
+  const o = official;
+  if (!window.PalmServiceBridge) { window.open(o.url, '_blank', 'noopener'); return; }
+  const launch = (id, params, otherwise) => {
+    const bridge = new PalmServiceBridge();
+    bridge.onservicecallback = (text) => {
+      let done = false;
+      try { done = JSON.parse(text).returnValue; } catch (e) { /* non aperta */ }
+      if (!done) otherwise();
+    };
+    bridge.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id, params }));
+  };
+  const browser = () => launch('com.webos.app.browser', { target: o.url }, () => say('Non riesco ad aprire ' + o.service + ' su questa TV.', true, true));
+  // L'app di YouTube c'è su quasi tutte le TV; senza, o per il resto, il browser.
+  if (o.video) launch('youtube.leanback.v4', { contentTarget: 'https://www.youtube.com/tv?v=' + o.video }, browser);
+  else browser();
 }
 
 /// Un video può fermarsi senza dare errore: se per 15 secondi non va avanti,
@@ -1057,7 +1092,8 @@ function watchKey(key) {
     case 'up': case 'pageUp': zap(1); break;
     case 'down': case 'pageDown': zap(-1); break;
     case 'ok':
-      if (paused) togglePause(false);
+      if (official) openOfficial();
+      else if (paused) togglePause(false);
       else if (failures > 3) { failures = 0; say(''); open(playing); }
       else openList();
       break;

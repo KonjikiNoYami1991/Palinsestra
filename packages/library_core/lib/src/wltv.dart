@@ -140,8 +140,8 @@ class WltvException implements Exception {
     return switch (code) {
       'invalid_url' => 'Link WorldLiveTV non riconosciuto',
       'other_addon' =>
-        'Questo canale in Kodi si apre con un altro componente (per esempio '
-            'YouTube): Palinsestra non può aprirlo',
+        'Questo canale in Kodi si apre con un altro componente: Palinsestra '
+            'non può aprirlo',
       'not_allowed' => 'Broadcaster escluso nelle impostazioni del resolver',
       'not_found' =>
         'Il canale WorldLiveTV non è disponibile in questo momento',

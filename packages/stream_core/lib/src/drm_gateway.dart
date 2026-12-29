@@ -52,6 +52,8 @@ final class DrmGateway {
     '': ('player.html', 'text/html; charset=utf-8'),
     'player.js': ('player.js', 'text/javascript; charset=utf-8'),
     'shaka-player.js': ('shaka-player.js', 'text/javascript; charset=utf-8'),
+    'official': ('official.html', 'text/html; charset=utf-8'),
+    'official.js': ('official.js', 'text/javascript; charset=utf-8'),
   };
 
   final HttpServer _http;
@@ -66,6 +68,10 @@ final class DrmGateway {
   Map<String, Object?>? _open;
   DrmSession? _session;
 
+  /// Serve la pagina dei lettori ufficiali (YouTube, Twitch), non quella dei
+  /// canali protetti.
+  bool _official = false;
+
   /// Per conto di chi si è aperto: decide da quale VPN si passa.
   List<String> _route = const [];
   var _id = 0;
@@ -74,14 +80,46 @@ final class DrmGateway {
 
   Uri get address => Uri.parse('http://127.0.0.1:${_http.port}/$_token/');
 
+  /// La pagina col lettore ufficiale di YouTube o Twitch.
+  Uri get officialAddress => address.resolve('official');
+
   /// La pagina è aperta e risponde.
   bool get connected => _page != null;
 
   /// Messaggi della pagina sul canale attuale (quelli vecchi si scartano).
   Stream<Map<String, Object?>> get events => _events.stream;
 
+  /// Dalla prossima apertura serve l'altra pagina: quella di prima si chiude.
+  void _switch({required bool official}) {
+    if (_official == official) return;
+    _official = official;
+    final old = _page;
+    _page = null;
+    unawaited(old?.close(4000, 'altra pagina'));
+  }
+
+  /// Fa partire [video] nel lettore ufficiale del suo servizio. Da qui non
+  /// passa niente del video: la pagina lo prende dal servizio, e basta.
+  void openOfficial(
+    OfficialVideo video, {
+    String title = '',
+    Map<String, Object?> options = const {},
+  }) {
+    _switch(official: true);
+    _session = null;
+    _open = {
+      'cmd': 'open',
+      'id': ++_id,
+      'title': title,
+      ...video.toJson(),
+      ...options,
+    };
+    _send(_open!);
+  }
+
   /// Fa partire [session] nella pagina, adesso o appena si collega.
   void open(DrmSession session, {Map<String, Object?> options = const {}}) {
+    _switch(official: false);
     _session = session;
     _route = NetworkOptions.targets;
     _cookies.clear();
@@ -143,22 +181,32 @@ final class DrmGateway {
         ..set('Referrer-Policy', 'no-referrer')
         ..set('X-Content-Type-Options', 'nosniff');
       final name = path.last;
-      if (name == 'ws') {
+      if (name == 'ws' || name == 'official-ws') {
         if (req.headers.value('origin') != address.origin) {
           res.statusCode = HttpStatus.forbidden;
           return;
         }
-        return await _connect(await WebSocketTransformer.upgrade(req));
+        return await _connect(
+          await WebSocketTransformer.upgrade(req),
+          official: name == 'official-ws',
+        );
       }
       if (_files[name] case (final file, final type)) {
         res.headers
           ..set(HttpHeaders.contentTypeHeader, type)
           ..set(
             'Content-Security-Policy',
-            "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; "
-                "connect-src 'self' ws://127.0.0.1:${_http.port} data:; "
-                "media-src 'self' blob:; worker-src 'self' blob:",
+            name == 'official'
+                ? _officialPolicy
+                : "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; "
+                      "connect-src 'self' ws://127.0.0.1:${_http.port} data:; "
+                      "media-src 'self' blob:; worker-src 'self' blob:",
           );
+        // YouTube vuole sapere chi ospita il suo lettore: solo l'origine, mai
+        // il codice segreto.
+        if (name == 'official') {
+          res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        }
         res.add(await _assets(file));
         return;
       }
@@ -185,7 +233,8 @@ final class DrmGateway {
         // Già a metà.
       }
     } finally {
-      if (req.uri.pathSegments.lastOrNull != 'ws' || _page == null) {
+      if (!(req.uri.pathSegments.lastOrNull ?? '').endsWith('ws') ||
+          _page == null) {
         try {
           await res.close();
         } on Object {
@@ -195,7 +244,19 @@ final class DrmGateway {
     }
   }
 
-  Future<void> _connect(WebSocket socket) async {
+  /// Solo i due lettori ufficiali e i loro script.
+  String get _officialPolicy {
+    const players = 'https://www.youtube.com https://player.twitch.tv';
+    return "default-src 'none'; script-src 'self' $players; "
+        "style-src 'unsafe-inline'; frame-src $players; "
+        "connect-src 'self' ws://127.0.0.1:${_http.port}";
+  }
+
+  Future<void> _connect(WebSocket socket, {required bool official}) async {
+    if (official != _official) {
+      // Una scheda rimasta da prima: ora serve l'altra pagina.
+      return socket.close(4000, 'altra pagina').then((_) {});
+    }
     // Una pagina sola: l'ultima aperta.
     unawaited(_page?.close(4000, 'altra pagina'));
     _page = socket..pingInterval = const Duration(seconds: 10);

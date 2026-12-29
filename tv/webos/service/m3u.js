@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
+const { officialOf } = require('./official');
 const { StringDecoder } = require('string_decoder');
 
 // Una TV ha poca memoria: oltre si ignora, e si dice.
@@ -112,7 +113,8 @@ class M3uReader {
       }
     }
     const i = this.info || { name: '', tvgId: '', tvgName: '', logo: '', chno: '', shift: 0, duration: -1 };
-    if (this.drm || !/^https?:\/\//i.test(url) || /\.mpd$/i.test(url.split(/[?#]/)[0]) || this.entries.length >= MAX_CHANNELS) this.skipped++;
+    const official = officialOf(url);
+    if (this.drm || (!official && !/^https?:\/\//i.test(url)) || /\.mpd$/i.test(url.split(/[?#]/)[0]) || this.entries.length >= MAX_CHANNELS) this.skipped++;
     else {
       const chno = i.chno ? Number(i.chno.replace(',', '.')) : NaN;
       this.entries.push({
@@ -120,6 +122,7 @@ class M3uReader {
         logo: /^https?:\/\//i.test(i.logo) ? i.logo : null, number: Number.isFinite(chno) ? chno : null,
         tvgId: i.tvgId, shift: i.shift, url, headers: this.headers, kind: kindOf(url, i.duration),
       });
+      if (official) Object.assign(this.entries[this.entries.length - 1], { official, kind: null });
       if (i.country) this.entries[this.entries.length - 1].country = i.country;
     }
     this.clear();

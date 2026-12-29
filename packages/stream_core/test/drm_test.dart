@@ -154,6 +154,81 @@ void main() {
       await source.close(force: true);
     });
 
+    test(
+      'lettore ufficiale: solo YouTube e Twitch, e niente segreti',
+      () async {
+        final http = HttpClient();
+        addTearDown(() => http.close(force: true));
+        Future<HttpClientResponse> get(Uri u) async =>
+            (await http.getUrl(u)).close();
+        final page = await get(gateway.officialAddress);
+        expect(await utf8.decodeStream(page), 'official.html');
+        expect(
+          page.headers.value('referrer-policy'),
+          'strict-origin-when-cross-origin',
+        );
+        final policy = page.headers.value('content-security-policy')!;
+        expect(
+          policy,
+          contains(
+            'frame-src https://www.youtube.com https://player.twitch.tv;',
+          ),
+        );
+        // L'altra pagina resta chiusa a tutto.
+        final drm = await get(gateway.address);
+        await drm.drain<void>();
+        expect(drm.headers.value('referrer-policy'), 'no-referrer');
+        expect(
+          drm.headers.value('content-security-policy'),
+          isNot(contains('youtube')),
+        );
+
+        Future<List<Object?>> connect(String path) async {
+          final got = <Object?>[];
+          final ws = await WebSocket.connect(
+            '${gateway.address.resolve(path)}'.replaceFirst('http', 'ws'),
+            headers: {'Origin': gateway.address.origin},
+          );
+          ws.listen(
+            (m) => got.add(jsonDecode('$m')),
+            onDone: () => got.add('fine'),
+          );
+          return got;
+        }
+
+        Future<void> settle() =>
+            Future<void>.delayed(const Duration(milliseconds: 100));
+        gateway.openOfficial(
+          OfficialVideo.of('https://www.twitch.tv/bobross')!,
+          title: 'Bob',
+          options: const {'volume': 50},
+        );
+        final wrong = await connect('ws'), right = await connect('official-ws');
+        await settle();
+        expect(wrong, ['fine']);
+        expect(gateway.connected, isTrue);
+        expect(right.single, {
+          'cmd': 'open',
+          'id': 1,
+          'title': 'Bob',
+          'service': 'twitch',
+          'kind': 'live',
+          'video': 'bobross',
+          'volume': 50,
+        });
+        // Un canale protetto vuole l'altra pagina.
+        gateway.open(
+          DrmSession(
+            url: 'https://a/x.mpd',
+            drm: _info(const DrmConfig(DrmSystem.widevine)),
+          ),
+        );
+        await settle();
+        expect(right.last, 'fine');
+        expect(gateway.connected, isFalse);
+      },
+    );
+
     String at(String path) => 'http://127.0.0.1:${source.port}$path';
 
     void open([DrmConfig? config]) => gateway.open(

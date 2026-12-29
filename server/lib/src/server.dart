@@ -290,7 +290,13 @@ final class PalinsestraServer {
     } on DeviceException catch (e) {
       await _error(res, HttpStatus.badGateway, 'device', e.message);
     } on StreamUnavailable catch (e) {
-      await _error(res, HttpStatus.badGateway, 'stream', e.message);
+      await _error(
+        res,
+        HttpStatus.badGateway,
+        'stream',
+        e.message,
+        official: e.official,
+      );
     } on XtreamException catch (e) {
       await _error(res, HttpStatus.badGateway, 'catalogue', e.message);
     } on VaultReadOnlyException catch (e) {
@@ -306,8 +312,9 @@ final class PalinsestraServer {
     HttpResponse res,
     int status,
     String code,
-    String message,
-  ) async {
+    String message, {
+    OfficialVideo? official,
+  }) async {
     try {
       res.statusCode = status;
       if (status == HttpStatus.unauthorized) {
@@ -316,7 +323,11 @@ final class PalinsestraServer {
       if (status == HttpStatus.serviceUnavailable) {
         res.headers.set(HttpHeaders.retryAfterHeader, '10');
       }
-      await _json(res, {'error': code, 'message': message});
+      await _json(res, {
+        'error': code,
+        'message': message,
+        'official': ?official?.toLink(),
+      });
     } on Object {
       // Risposta già iniziata: si può solo chiudere.
       await res.close().then<void>((_) {}, onError: (_) {});
@@ -768,7 +779,8 @@ final class PalinsestraServer {
     final query = 'token=${viewer.token}';
     try {
       await hub.serve(req, channel, query: query);
-    } on StreamUnavailable {
+    } on StreamUnavailable catch (e) {
+      if (e.official != null) rethrow;
       // Forse è bloccato per Paese: come nell'app, si provano le sue VPN.
       final route = channel.node.primary.route;
       if (vpn.profiles.isEmpty || vpn.decided(route)) rethrow;
@@ -1853,7 +1865,8 @@ final class PalinsestraServer {
     var skipped = 0;
     for (final c in all) {
       if (!viewer.sees(c)) continue;
-      if (c.relayable(hub.resolver).isEmpty) {
+      final official = c.official;
+      if (c.relayable(hub.resolver).isEmpty && official == null) {
         skipped++;
         continue;
       }
@@ -1871,6 +1884,8 @@ final class PalinsestraServer {
         'group': c.group,
         'logo': c.node.primary.entry.tvgLogo,
         'kind': tvKind(c, hub.resolver),
+        // Non passa dal server: la TV apre l'app o la pagina ufficiale.
+        if (c.relayable(hub.resolver).isEmpty) 'official': ?official?.toLink(),
         // Già mostrato in un altro gruppo.
         if (!seen.add(c.node.key)) 'again': true,
         // La prima è il canale stesso: il server la cambia da solo se cade.

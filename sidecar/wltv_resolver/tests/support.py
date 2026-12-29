@@ -160,7 +160,11 @@ def play(channel):
 """,
     "other": """
 def play(channel):
-    return "plugin://plugin.video.youtube/play/?video_id=abc"
+    return "plugin://plugin.video.altro/play/?id=abc"
+""",
+    "tube": """
+def play(channel):
+    return "plugin://plugin.video.youtube/play/?video_id=M7lc1UVf-VE"
 """,
     "yt": """
 from lib.broadcaster_result import BroadcasterResult

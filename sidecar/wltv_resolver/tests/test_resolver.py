@@ -91,7 +91,11 @@ class ResolverTest(unittest.TestCase):
 
     def test_other_addon(self):
         exc = self.assertCode("other_addon", lambda: self.resolver().resolve(P + "other/x"))
-        self.assertIn("plugin.video.youtube", exc.message)
+        self.assertIn("plugin.video.altro", exc.message)
+
+    def test_official_player(self):
+        stream = self.resolver().resolve(P + "tube/x")
+        self.assertEqual(stream.url, "plugin://plugin.video.youtube/play/?video_id=M7lc1UVf-VE")
 
     def test_deny_list(self):
         r = self.resolver(deny={"fake"})

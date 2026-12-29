@@ -295,11 +295,11 @@ class LocalServer {
     const channels = found.map((all) => {
       const versions = freeFirst([].concat(...all.map((f) => f.entry.variants || [f.entry])), (v) => v.name), e = versions[0], who = certain(e);
       byId.set(e.id, e);
-      const c = Object.assign({ id: e.id, name: clean(e.name), group: e.group ? [e.group] : [], logo: e.logo ? 'logo?id=' + e.id : null, kind: e.kind, geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
+      const c = Object.assign({ id: e.id, name: clean(e.name), group: e.group ? [e.group] : [], logo: e.logo ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
       if (versions.length > 1) {
         // Se una cade si passa da soli a un'altra solo se è di certo lo stesso
         // canale; le altre si scelgono.
-        c.variants = versions.map((v) => { byId.set(v.id, v); heads.set(v.id, e.id); return { id: v.id, name: clean(v.name), kind: v.kind, geo: geoBlocked(v.name) || undefined, safe: v === e || (!!who && certain(v) === who) }; });
+        c.variants = versions.map((v) => { byId.set(v.id, v); heads.set(v.id, e.id); return { id: v.id, name: clean(v.name), kind: v.kind, official: v.official, geo: geoBlocked(v.name) || undefined, safe: v === e || (!!who && certain(v) === who) }; });
       }
       // Già visto in un altro gruppo: in «Tutti i canali» non si ripete.
       if (who) { if (known.has(who)) c.again = true; else known.add(who); }
@@ -843,6 +843,7 @@ class LocalServer {
         // Appena riavviato, le liste arrivano tra poco.
         for (let i = 0; i < 150 && !this.answer && this.loading; i++) await new Promise((done) => setTimeout(done, 100));
         const e = entry();
+        if (e.official) { reply(res, 200, { official: e.official }); return; }
         // La pagina dice quante volte non è partito: può essere bloccato qui.
         let note = u.searchParams.get('failed') ? await this.rescue(e) : null;
         if (!e.kind) {

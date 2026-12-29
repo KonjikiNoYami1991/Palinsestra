@@ -44,6 +44,10 @@ final class ServedChannel {
 
   ChannelVariant get _first => chosen ?? node.primary;
 
+  /// Su YouTube o Twitch: non si inoltra e non si registra, chi guarda lo
+  /// apre col lettore ufficiale.
+  OfficialVideo? get official => OfficialVideo.of(_first.entry.streamUrl);
+
   /// Prima variante http(s) che dichiara il replay, con le sue informazioni
   /// (`null` = il canale non si può rivedere).
   (ChannelVariant, CatchupInfo)? get replay {
@@ -55,7 +59,8 @@ final class ServedChannel {
   }
 
   static bool _canOpen(String url, PluginResolver? resolver) =>
-      isHttp(url) || (resolver?.handles(url) ?? false);
+      OfficialVideo.of(url) == null &&
+      (isHttp(url) || (resolver?.handles(url) ?? false));
 
   static bool isHttp(String url) {
     final u = url.trim().toLowerCase();
