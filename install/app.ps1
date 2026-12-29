@@ -194,7 +194,23 @@ if ($Update) {
     }
     # Git racconta su stderr che cosa fa: non sono errori per lo script.
     $ErrorActionPreference = 'Continue'
-    if (Test-Path (Join-Path $Source '.git')) { Invoke-Tool 'git' @('-C', $Source, 'pull', '--ff-only') }
+    if (Test-Path (Join-Path $Source '.git')) {
+        if (-not $DryRun) {
+            & git -C $Source fetch --quiet
+            & git -C $Source merge-base --is-ancestor HEAD '@{upstream}'
+            $behind = $LASTEXITCODE
+            & git -C $Source merge-base --is-ancestor '@{upstream}' HEAD
+            if ($behind -eq 1 -and $LASTEXITCODE -eq 1) {
+                # La cronologia pubblicata è stata riscritta (29/12/2026): ci si riallinea, tenendo da parte
+                # il punto di prima. `--keep` si ferma se ci sono file modificati in conflitto.
+                Write-Info 'La cronologia del progetto è cambiata: mi riallineo (il punto di prima resta nel ramo prima-*)' `
+                    'The project history has changed: realigning (the previous point stays in the prima-* branch)'
+                Invoke-Tool 'git' @('-C', $Source, 'branch', "prima-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
+                Invoke-Tool 'git' @('-C', $Source, 'reset', '--quiet', '--keep', '@{upstream}')
+            }
+        }
+        Invoke-Tool 'git' @('-C', $Source, 'pull', '--ff-only')
+    }
     else {
         Write-Info "Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:`n    $Source" `
             "This folder comes from a ZIP, which cannot be updated. Putting an updatable copy in:`n    $Source"

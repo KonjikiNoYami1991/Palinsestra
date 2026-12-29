@@ -126,6 +126,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 ## 4. Regole fisse
 - **Repository inattaccabile** (richiesta utente del 29/12): niente dati, binari, loghi, liste o testi di altri senza un permesso
   scritto o una licenza che lo consenta; nomi di canali veri solo come indicazione, mai inviti ad aggirare blocchi o protezioni.
+- **Cronologia riscritta il 29/12/2026** (scelta utente): tolti binari di altri, vecchi numeri LCN e analisi dei player. I commit di
+  prima non valgono più: una copia vecchia non si unisce mai a `main`, si riallinea (`git fetch` e `git reset --keep origin/main`).
 - **Mai** il nome o cognome reale dell'utente in codice, commit, file o metadati.
 - Autore dei commit: `Claude <noreply@anthropic.com>`; messaggi in italiano; trailer di co-autore.
 - Ogni file sorgente: `SPDX-License-Identifier: GPL-3.0-or-later`.
