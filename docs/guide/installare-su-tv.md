@@ -23,7 +23,7 @@ file, installa e apre l'app. Niente chiavette e niente comandi da scrivere.
 
 ## 📦 Prima: il file
 
-Per ora i file non si scaricano da Internet, perché il progetto è privato: te li dà chi li prepara, oppure
+Per ora i file non si scaricano da Internet, perché non ci sono ancora versioni pubblicate: te li dà chi li prepara, oppure
 [li crei tu](installare-app.md#-android-android-tv-e-iphone-sperimentale).
 
 | File | Per |

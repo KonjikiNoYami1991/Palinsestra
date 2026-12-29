@@ -11,7 +11,7 @@ servono pazienza e spazio: gli strumenti occupano alcuni GB (di più su Windows 
 lunga. Dopo puoi [recuperare lo spazio](#recuperare-spazio).
 
 Per ogni sistema c'è **un solo comando** che scarica, installa e in seguito **aggiorna**. Crea la cartella `Palinsestra` nella
-tua cartella Inizio. Il progetto è privato: la prima volta si apre il browser per entrare in GitHub. Se hai già una copia
+tua cartella Inizio. Su Linux e macOS la prima volta il comando chiede di entrare in GitHub. Se hai già una copia
 [scaricata in altro modo](README.md#️-scaricare-palinsestra), puoi lanciare lo script direttamente da lì.
 
 ---

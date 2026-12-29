@@ -198,8 +198,6 @@ if ($Update) {
     else {
         Write-Info "Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:`n    $Source" `
             "This folder comes from a ZIP, which cannot be updated. Putting an updatable copy in:`n    $Source"
-        Write-Info 'Il repository è privato: la prima volta si apre il browser per entrare in GitHub.' `
-            'The repository is private: the first time, the browser opens so you can sign in to GitHub.'
         Invoke-Tool 'git' @('clone', 'https://github.com/KonjikiNoYami1991/Palinsestra.git', $Source)
         Write-Info "La cartella dello ZIP resta dov'è. D'ora in poi usa $Source" `
             "The ZIP folder stays where it is. From now on use $Source"

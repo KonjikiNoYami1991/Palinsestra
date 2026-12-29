@@ -17,8 +17,7 @@ Cerca quello che vedi. Prima di tutto, due domande che risolvono molti casi:
 
 ### GitHub dice «repository not found»
 
-Il repository è privato: il tuo account deve avere il permesso, e il computer deve aver fatto l'accesso.
-Vedi [Scaricare Palinsestra](README.md#️-scaricare-palinsestra).
+Il repository è pubblico: controlla che l'indirizzo sia scritto giusto e che la rete non blocchi GitHub. Vedi [Scaricare Palinsestra](README.md#️-scaricare-palinsestra).
 
 ### Windows: «Get-Command non atteso»
 

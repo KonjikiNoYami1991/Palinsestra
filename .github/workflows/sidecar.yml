@@ -2,8 +2,8 @@
 # Controllo del sidecar WorldLiveTV (Python): formato, analisi e test senza rete.
 name: sidecar
 
-# Solo avvio a mano: repo privato, minuti di GitHub Actions finiti, e ogni push mandava una mail di errore.
-# Quando il repo sarà pubblico, per riaccendere i controlli automatici togli il «# » alle righe qui sotto.
+# Solo avvio a mano, per non mandare una mail a ogni push fallito. Il repository è pubblico: i runner standard sono
+# gratuiti. Per riaccendere i controlli automatici togli il «# » alle righe qui sotto.
 on:
   # push:
   #   branches: [main]

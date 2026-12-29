@@ -211,8 +211,8 @@ if [ "$UPDATE" = 1 ]; then
     info "Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:" \
       "This folder comes from a ZIP, which cannot be updated. Putting an updatable copy in:"
     info "  $src"
-    info "Il repository è privato: la prima volta si apre il browser per entrare in GitHub." \
-      "The repository is private: the first time, the browser opens so you can sign in to GitHub."
+    info "La prima volta si apre il browser per entrare in GitHub." \
+      "The first time, the browser opens so you can sign in to GitHub."
     if ! command -v gh >/dev/null 2>&1; then
       [ "$PLATFORM" = macos ] ||
         die "Serve il programma ufficiale di GitHub (gh): installalo dai pacchetti del tuo sistema, poi rilancia." \

@@ -5,7 +5,7 @@
 # Usato dagli altri script con `--update`: non si lancia da solo.
 # Chi lo carica ha già caricato comune.sh. Compatibile con la bash 3.2 di macOS.
 
-# pull_source CARTELLA: scarica la versione nuova del repository privato.
+# pull_source CARTELLA: scarica la versione nuova del repository.
 # L'accesso è quello del programma di GitHub (gh), se c'è, altrimenti quello
 # già impostato in git: nessun token finisce nei comandi o nei file.
 pull_source() {

@@ -102,7 +102,7 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 
 </details>
 
-Il progetto è privato: **la prima volta si apre il browser per entrare in GitHub**, con un account che può vederlo.
+Il progetto è pubblico, ma per ora su Linux e macOS il comando chiede lo stesso di entrare in GitHub la prima volta.
 Gli script parlano **italiano o inglese**, secondo la lingua del sistema; per sceglierla: `--lang it` (`-Lang it` su Windows).
 L'accesso lo conserva il programma di GitHub (su Windows, Git); nei comandi non ci sono password né token.
 

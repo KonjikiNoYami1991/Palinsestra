@@ -103,7 +103,7 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 </details>
 
 The scripts speak **English or Italian**, following your system language; to choose it: `--lang en` (`-Lang en` on Windows).
-The project is private: **the first time, the browser opens to sign in to GitHub**, with an account that can see it. The
+The project is public, but for now on Linux and macOS the command still asks you to sign in to GitHub the first time. The
 sign-in is kept by GitHub's own program (on Windows, by Git); the commands contain no passwords or tokens.
 
 Prefer to look first, or do it by hand? The guides explain every step: [app](docs/guide/installare-app.md),

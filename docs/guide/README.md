@@ -92,23 +92,12 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 ## ⬇️ Scaricare Palinsestra
 
 **Di solito non serve:** ci pensa il comando unico di [app](installare-app.md) e [server](installare-server.md). Qui ci sono i
-modi per farlo a parte. Il repository per ora è **privato**: devi avere un account GitHub con il permesso di vederlo.
+modi per farlo a parte. Il repository è **pubblico**: non serve un account GitHub.
 
-**Con Git.** Su Windows e macOS il primo download può
-aprire il browser per farti accedere a GitHub:
+**Con Git:**
 
 ```sh
 git clone https://github.com/KonjikiNoYami1991/Palinsestra.git
-cd Palinsestra
-```
-
-Su un server senza browser è più comodo il programma ufficiale di GitHub (`gh`), che ti dà un codice da
-scrivere sul telefono o su un altro computer:
-
-```sh
-sudo apt install git gh        # Debian e Ubuntu; se sei già root togli «sudo»
-gh auth login
-gh repo clone KonjikiNoYami1991/Palinsestra
 cd Palinsestra
 ```
 

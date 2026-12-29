@@ -10,7 +10,7 @@ guida EPG XMLTV, editor di playlist senza perdite, lista canali ad albero, regis
 per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 
 ## 2. Stato attuale (23/12/2026)
-- ✅ Repository `KonjikiNoYami1991/Palinsestra` (privato), branch `main`, README italiano + inglese.
+- ✅ Repository `KonjikiNoYami1991/Palinsestra` (**pubblico** dal 29/12/2026: mai segreti, dati di casa o nomi veri, nemmeno nei test e nelle PR), branch `main`, README italiano + inglese.
 - ✅ Licenza **GPL-3.0-or-later**, copyright "Palinsestra contributors".
 - ✅ `packages/m3u_core`: parser M3U senza perdite, 23 test (incluso fuzz su 3000 documenti), tutti verdi.
 - ✅ `packages/epg_core`: lettore XMLTV in streaming (`.xml`/`.xml.gz`) + archivio SQLite con priorità
@@ -28,7 +28,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ `packages/storage_core`: cartella dei dati da variabili d'ambiente (bind mount Docker), journal SQLite
   sicuro su NFS/SMB, backup a caldo `VACUUM INTO`, 9 test. Vedi `docs/DATI_E_BACKUP.md`.
 - ✅ `tools/bootstrap.sh`, `tools/check.sh` e `tools/deps.sh` (dipendenze native incluse in `third_party/`, ~82 MB).
-- ✅ CI GitHub Actions (`.github/workflows/check.yml`): `check.sh` sui pacchetti modificati; dal 28/12 solo avvio a mano (minuti finiti, troppe mail): come riaccenderla è scritto nei workflow.
+- ✅ CI GitHub Actions (`.github/workflows/check.yml`): `check.sh` sui pacchetti modificati; dal 28/12 solo avvio a mano (troppe mail; i minuti sono gratuiti da quando il repository è pubblico): come riaccenderla è scritto nei workflow.
 - ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci), `docs/ANALISI_PLAYER.md` con l'analisi
   di TiviMate, Televizo e Hypnotix.
 - ✅ `app/`: scheletro Flutter 3.50 desktop (gruppi · canali · video libmpv, barra info EPG, failover sicuro,
@@ -168,7 +168,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
    "Aggiornamenti" no. Prove a mano su Windows/macOS/Linux (e TV col telecomando) di gestore, importazione, doppioni, guida,
    schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
 2. Correggere ciò che emerge dalle prove dell'utente su Windows e con canali veri ("Prove che può fare solo l'utente" in
-   `TODO.md`). Niente release: repository privato, l'app si compila sul PC con `install/app.ps1`.
+   `TODO.md`). Niente release (scelta dell'utente): l'app si compila sul PC con `install/app.ps1`.
 3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, profili.
 
 ## 8. Mappa dei documenti

@@ -78,7 +78,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
       declinazione completa anche in inglese, nota DRM)
 - [x] Repo, README (italiano e inglese), licenza GPL-3.0-or-later
 - [x] `tools/bootstrap.sh` (Dart SDK + dipendenze) e `tools/check.sh` (format + analyze + test a output minimo)
-- [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` (dal 28/12 solo avvio a mano: repo privato, minuti finiti), solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire
+- [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` (dal 28/12 solo avvio a mano, per non riempire di mail), solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire
 - [x] Aggiungere Flutter SDK a `bootstrap.sh` quando nasce `app/` (`tools/bootstrap.sh --flutter`)
 - [x] Dipendenze native incluse in `third_party/` (SQLite 3.55.0 compilato dal sorgente, mimalloc, libmpv per
       Windows/macOS/iOS/Android) con sha256 in `deps.tsv` e `tools/deps.sh` (verify/fetch/install): niente download da GitHub

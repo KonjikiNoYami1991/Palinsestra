@@ -3,8 +3,8 @@
 
 Un file per paese, elencati in `index.json` con data, origine (`auto` o `manual`) e impronta SHA-256. Le app usano la copia
 inclusa e, quando possono, scaricano da `main` i paesi con una data più recente, controllando l'impronta: i numeri si
-aggiornano senza una versione nuova. Finché il repository è privato vale la copia inclusa; quando sarà pubblico lo
-scaricamento parte da solo, senza cambiare codice. Mai un token nelle app.
+aggiornano senza una versione nuova. Il repository è pubblico, quindi lo
+scaricamento funziona senza accesso; senza rete vale la copia inclusa. Mai un token nelle app.
 
 ## Aggiornare
 

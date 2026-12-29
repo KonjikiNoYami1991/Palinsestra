@@ -165,7 +165,7 @@ class Lcn {
 
   final void Function(String message)? log;
 
-  // Finché il repository è privato non risponde: vale la copia inclusa.
+  // Repository pubblico: risponde senza accesso. Senza rete vale la copia inclusa.
   static const _latest =
       'https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/'
       'data/lcn/';
