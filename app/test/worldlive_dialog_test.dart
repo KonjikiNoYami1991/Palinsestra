@@ -56,7 +56,8 @@ void main() {
     }))!;
     final t = (await tester.runAsync(testBackend))!;
     final catalog = _FakeCatalog('http://127.0.0.1:${http.port}');
-    final library = LibraryController(t.backend);
+    final library = LibraryController(t.backend)
+      ..worldLiveFile = File('${t.dir.path}/worldlive.json');
     Future<void> settle([int times = 6]) async {
       for (var i = 0; i < times; i++) {
         await tester.runAsync(
@@ -111,6 +112,39 @@ void main() {
     expect(find.byKey(const Key('worldlive-add')), findsNothing);
     expect(library.sources.single.name, 'WorldLiveTV');
     expect(library.sources.single.location, endsWith('/lista.m3u'));
+    expect(tester.takeException(), isNull);
+
+    // Le scelte restano e si riaprono per cambiarle: stessa playlist.
+    final id = library.sources.single.id;
+    expect(library.worldLivePicks(id), {
+      'tv': {'g2'},
+      'radio': <String>{},
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showWorldLiveDialog(context, library, id),
+            child: const Text('cambia'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('cambia'));
+    await settle();
+    expect(find.text('1 gruppi su 2'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('worldlive-list-radio')));
+    await tester.tap(find.byKey(const Key('worldlive-list-radio')));
+    await tester.pump();
+    await tester.tap(find.text('Salva'));
+    await settle(10);
+    expect(catalog.asked, {
+      'tv': {'g2'},
+    });
+    expect(library.sources.single.id, id);
+    expect(library.worldLivePicks(id), {
+      'tv': {'g2'},
+    });
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());

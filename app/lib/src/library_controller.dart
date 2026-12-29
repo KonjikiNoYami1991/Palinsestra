@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show File;
 
 import 'package:backend_core/backend_core.dart';
@@ -38,6 +39,63 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// Liste di WorldLiveTV da scegliere in «Aggiungi playlist»; `null` dove il
   /// suo componente non c'è (telefoni e TV: lì si passa dal server).
   WltvCatalog? worldLive;
+
+  /// Dove restano le scelte fatte per ogni playlist WorldLiveTV (liste e
+  /// gruppi), per poterle riaprire e cambiare. Non contiene indirizzi.
+  File? worldLiveFile;
+
+  Map<String, Map<String, Set<String>>> _worldLivePicks() {
+    try {
+      final data = jsonDecode(worldLiveFile!.readAsStringSync()) as Map;
+      return {
+        for (final MapEntry(:key, :value) in data.entries)
+          '$key': {
+            for (final e in (value as Map).entries)
+              '${e.key}': {for (final g in e.value as List) '$g'},
+          },
+      };
+    } on Object {
+      return {}; // nessun file, o illeggibile: si riparte da capo
+    }
+  }
+
+  /// Liste e gruppi scelti per la playlist [sourceId]; `null` se non è una
+  /// playlist composta qui con WorldLiveTV.
+  Map<String, Set<String>>? worldLivePicks(String sourceId) =>
+      worldLive == null || worldLiveFile == null
+      ? null
+      : _worldLivePicks()[sourceId];
+
+  /// Compone la playlist WorldLiveTV con [picks] (`{lista: {gruppi}}`): la
+  /// aggiunge, oppure cambia quella di [sourceId]. L'indirizzo lo dà il
+  /// componente; il feed resta di WorldLiveTV e la playlist si aggiorna da sé.
+  Future<String> saveWorldLive(
+    Map<String, Set<String>> picks, {
+    String? sourceId,
+  }) async {
+    final url = await worldLive!.listUrl(picks);
+    final String id;
+    if (_sources.where((s) => s.id == sourceId).firstOrNull case final old?) {
+      id = old.id;
+      await editSource(old.copyWith(location: url));
+      await refreshNow(sourceId: id);
+    } else {
+      id = await addSource(name: 'WorldLiveTV', location: url);
+    }
+    if (worldLiveFile case final file?) {
+      final all = _worldLivePicks()
+        ..removeWhere((k, _) => !_sources.any((s) => s.id == k))
+        ..[id] = picks;
+      file.writeAsStringSync(
+        jsonEncode({
+          for (final e in all.entries)
+            e.key: {for (final p in e.value.entries) p.key: p.value.toList()},
+        }),
+      );
+    }
+    notifyListeners();
+    return id;
+  }
 
   /// Controllo di uno stream sostituibile nei test (altrimenti [StreamProbe]).
   final Future<ProbeResult> Function(ChannelVariant v)? _probe;

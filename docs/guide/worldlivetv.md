@@ -36,7 +36,7 @@ quasi sempre lo sistema l'installazione di Palinsestra.
 |---|---|---|
 | Computer **Windows**, installato con il comando | ✅ | niente: l'installazione ha già preparato Python |
 | Computer **Linux**, installato con il comando | ✅ | niente |
-| **Mac** | ✅ | due comandi, [qui sotto](#sul-mac) |
+| **Mac**, installato con il comando | ✅ | niente: l'installazione prepara Python dentro l'app. Se non ci riesce: [qui sotto](#sul-mac) |
 | **TV LG**, **Android TV**, **Fire TV**, telefoni | solo passando dal **server** | [Con il server](#con-il-server) |
 | **Kodi**, **VLC** e altri lettori | solo passando dal **server** | come sopra |
 
@@ -53,8 +53,11 @@ Sul computer, apri Palinsestra e vai in **Impostazioni › Backup e controlli**.
 
 ### Sul Mac
 
-Serve Python 3.10 o più recente con il modulo `requests`. Apri il [Terminale](parole.md#aprire-il-terminale) e incolla
-una riga alla volta, premendo **Invio** dopo ognuna:
+Il comando d'installazione prepara da solo un Python con il modulo `requests`, **dentro l'app**: non tocca il resto del
+Mac. Hai installato prima del 29 dicembre 2026? Rilancia il comando d'installazione, o aggiorna dall'app: lo aggiunge.
+
+Solo se il controllo dice ancora che manca qualcosa: serve Python 3.10 o più recente con `requests`. Apri il
+[Terminale](parole.md#aprire-il-terminale) e incolla una riga alla volta, premendo **Invio** dopo ognuna:
 
 ```sh
 brew install python
@@ -96,7 +99,12 @@ componente di WorldLiveTV al servizio dei suoi autori, come fa dentro Kodi alla 
 
 ✅ **Ha funzionato se** tra le playlist compare **WorldLiveTV**, con i gruppi a sinistra e i canali al centro.
 
-Vuoi cambiare le scelte? Togli la playlist WorldLiveTV e rifai questi passi.
+**Si aggiorna da sola.** La playlist non è una copia ferma: Palinsestra la richiede a WorldLiveTV ogni 12 ore, quindi i
+canali aggiunti, tolti o spostati dai suoi autori arrivano senza fare nulla.
+
+**Cambiare le scelte dopo.** Apri il **Gestore playlist**, fai clic con il tasto destro sulla playlist **WorldLiveTV**
+(su uno schermo touch: tieni premuto) e scegli **Liste e gruppi di WorldLiveTV…**. Ritrovi le spunte di prima: cambiale
+e premi **Salva**. Sul server, per ora, si toglie la playlist e la si aggiunge di nuovo con le scelte nuove.
 
 Leggi «Il servizio di WorldLiveTV non risponde»? Controlla la connessione, che tu sia in Italia e senza VPN verso
 l'estero, poi premi **Riprova**.

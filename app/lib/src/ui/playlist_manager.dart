@@ -236,6 +236,11 @@ class _SourceList extends StatelessWidget {
                     ? null
                     : () => library.moveSource(s.id, 1),
               ),
+              if (library.worldLivePicks(s.id) != null)
+                contextItem(
+                  'Liste e gruppi di WorldLiveTV…',
+                  () => showWorldLiveDialog(context, library, s.id),
+                ),
               const PopupMenuDivider(),
               contextItem(
                 'Elimina…',

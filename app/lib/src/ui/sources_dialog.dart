@@ -23,6 +23,20 @@ Future<void> showAddSourceDialog(
   builder: (_) => _AddSourceDialog(library: library, location: location),
 );
 
+/// Riapre la scelta di liste e gruppi di una playlist WorldLiveTV.
+Future<void> showWorldLiveDialog(
+  BuildContext context,
+  LibraryController library,
+  String sourceId,
+) => showDialog<void>(
+  context: context,
+  builder: (_) => _WorldLiveDialog(
+    library: library,
+    catalog: library.worldLive!,
+    sourceId: sourceId,
+  ),
+);
+
 /// Finestra per collegare un server Palinsestra: indirizzo e token, oppure
 /// indirizzo e un codice da scrivere nella pagina del server.
 Future<void> showAddServerDialog(
@@ -278,10 +292,17 @@ class _AddServerDialogState extends State<_AddServerDialog> {
 /// Liste di WorldLiveTV: si spuntano liste e gruppi, il link lo compone il
 /// suo componente. Qui non c'è nessun indirizzo di liste.
 class _WorldLiveDialog extends StatefulWidget {
-  const _WorldLiveDialog({required this.library, required this.catalog});
+  const _WorldLiveDialog({
+    required this.library,
+    required this.catalog,
+    this.sourceId,
+  });
 
   final LibraryController library;
   final WltvCatalog catalog;
+
+  /// Playlist già aggiunta di cui cambiare le scelte; `null` = una nuova.
+  final String? sourceId;
 
   @override
   State<_WorldLiveDialog> createState() => _WorldLiveDialogState();
@@ -298,6 +319,11 @@ class _WorldLiveDialogState extends State<_WorldLiveDialog> {
   @override
   void initState() {
     super.initState();
+    if (widget.sourceId case final id?) {
+      for (final e in (widget.library.worldLivePicks(id) ?? const {}).entries) {
+        _picks[e.key] = {...e.value};
+      }
+    }
     _load();
   }
 
@@ -355,8 +381,7 @@ class _WorldLiveDialogState extends State<_WorldLiveDialog> {
     });
     final navigator = Navigator.of(context);
     try {
-      final url = await widget.catalog.listUrl(_picks);
-      await widget.library.addSource(name: 'WorldLiveTV', location: url);
+      await widget.library.saveWorldLive(_picks, sourceId: widget.sourceId);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
@@ -468,7 +493,13 @@ class _WorldLiveDialogState extends State<_WorldLiveDialog> {
         FilledButton(
           key: const Key('worldlive-add'),
           onPressed: _busy || _picks.isEmpty ? null : _add,
-          child: Text(_busy ? 'Un attimo…' : 'Aggiungi'),
+          child: Text(
+            _busy
+                ? 'Un attimo…'
+                : widget.sourceId == null
+                ? 'Aggiungi'
+                : 'Salva',
+          ),
         ),
       ],
     );

@@ -116,7 +116,9 @@ esperienza d'uso, mai la loro implementazione.
       fa», «ha funzionato se» nei passi, WorldLiveTV da programma appena installato a primo canale
 - [x] WorldLiveTV senza link: liste e gruppi si spuntano in «Aggiungi playlist › WorldLiveTV» e nella pagina del server
       (elenco e indirizzo li dà il componente). Mai provato con il servizio vero
-- [ ] WorldLiveTV: su Mac Python e `requests` vanno ancora messi a mano; sul server senza Docker manca `--worldlivetv`
+- [x] WorldLiveTV: playlist dal feed che si riapre e si cambia («Liste e gruppi di WorldLiveTV…»); su Mac Python lo prepara
+      `install/app.sh` dentro l'app (mai provato su un Mac)
+- [ ] WorldLiveTV su TV e telefoni senza server: da decidere (ponte dal PC, Python nell'APK); sul server la scelta non si riapre
 - [ ] Download pronto di APK e ipk: senza, chi ha solo una TV deve compilare su un computer (scelta dell'utente)
 - [ ] Guide in inglese
 

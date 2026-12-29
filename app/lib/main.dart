@@ -108,6 +108,7 @@ Future<void> main(List<String> args) async {
   // Preferenze dell'interfaccia nella cartella dei dati (stessa del backend).
   final root = '$dataRoot${Platform.pathSeparator}';
   final settings = await AppSettings.load(File('${root}settings.json'));
+  library.worldLiveFile = File('${root}worldlive.json');
   // Prima del primo download, e a ogni cambio.
   var network = (settings.proxy, settings.networkTimeout, settings.userAgent);
   await backend.setNetwork(settings.network);
