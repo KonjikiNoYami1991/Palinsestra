@@ -71,13 +71,6 @@ uguale dappertutto (computer, telefono, Android TV, TV LG, pagina web, server), 
 |---|---|---|---|
 | Italia | sì | 19 aree, con le emittenti locali | elenchi del ministero (MIMIT), nazionali e regionali |
 | Francia | sì, con le emittenti locali della metropoli | 11 territori d'oltremare, ognuno con la sua numerazione | Arcom |
-| Regno Unito | sì (Inghilterra) | Scozia, Galles, Irlanda del Nord, Isole del Canale | Freeview |
-| Austria | sì | 4 zone, per l'edizione regionale di ORF 2 | simpliTV |
-| Irlanda | sì | non esistono: i numeri sono gli stessi in tutto il paese | RTÉ, che gestisce Saorview |
-| Australia | pochi canali: quasi tutti i numeri cambiano | 49 zone | Freeview Australia |
-| Nuova Zelanda | sì | non esistono | Freeview New Zealand |
-| Ungheria | sì | non esistono | mindigTV (Antenna Hungária) |
-| Svezia | solo i canali di SVT | non esistono | Teracom |
 | Hong Kong | sì | non esistono | OFCA, dati aperti |
 | Stati Uniti | non esiste | 54 stati e territori: i canali virtuali delle stazioni, coi loro nominativi (WABC-TV). Per stato e non per città: i dati pubblici dicono il comune della licenza, non la zona servita | FCC, dati pubblici |
 
@@ -88,7 +81,9 @@ numerazione da usare, ognuno col suo motivo:
   Polonia, Romania, Lettonia, Sudafrica; Spagna e Germania (nessun elenco trovato);
 - **numeri diversi da città a città, senza un elenco ufficiale unico**: Canada, Brasile, Giappone;
 - **esiste ma l'elenco ufficiale non si è trovato o non si riesce a leggere**: Portogallo, Finlandia, Russia, Ucraina,
-  Repubblica Ceca, Messico, Argentina, Malesia.
+  Repubblica Ceca, Messico, Argentina, Malesia;
+- **esiste, ma chi lo pubblica non permette di ripubblicarlo senza consenso**: Regno Unito, Irlanda, Australia, Nuova
+  Zelanda, Ungheria; per Austria e Svezia non è scritto se si può. Qui puoi dare tu i numeri ai canali.
 
 Gli altri paesi non sono ancora stati cercati.
 

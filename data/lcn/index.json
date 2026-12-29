@@ -1,0 +1,192 @@
+{
+  "format": 2,
+  "updated": "2026-12-28",
+  "countries": [
+    {
+      "code": "it",
+      "name": "Italia",
+      "updated": "2026-12-28",
+      "source": "auto",
+      "sha256": "2ef6db64bcb80b54a59e4235a349a15747e947245cfe250af338b6c5c0833bff"
+    },
+    {
+      "code": "fr",
+      "name": "Francia",
+      "updated": "2026-12-28",
+      "source": "auto",
+      "sha256": "287583c51a0c330c998943cb25a66d702d3a537739c5f60a04b20fd91b1c6feb"
+    },
+    {
+      "code": "us",
+      "name": "Stati Uniti",
+      "updated": "2026-12-28",
+      "source": "auto",
+      "sha256": "5f65d5217fb5c3adcf618191b94f66a137055de82d7eff1d9ee0356188119eee"
+    },
+    {
+      "code": "hk",
+      "name": "Hong Kong",
+      "updated": "2026-12-28",
+      "source": "auto",
+      "sha256": "77393a226c8550f4a2a25541a758a28dab60a14fda97d7e4c09fbe0b9670a23b"
+    }
+  ],
+  "unnumbered": [
+    {
+      "code": "gb",
+      "name": "Regno Unito",
+      "note": "I numeri esistono, ma Freeview non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://www.freeview.co.uk/site-terms-use"
+    },
+    {
+      "code": "ie",
+      "name": "Irlanda",
+      "note": "I numeri esistono, ma RTÉ non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://saorview.ie/en/legal/terms-conditions/"
+    },
+    {
+      "code": "at",
+      "name": "Austria",
+      "note": "I numeri esistono, ma il gestore non dice se si possono ripubblicare: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://www.simplitv.at/"
+    },
+    {
+      "code": "au",
+      "name": "Australia",
+      "note": "I numeri esistono, ma Freeview Australia non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://www.freeview.com.au/terms-of-use/"
+    },
+    {
+      "code": "nz",
+      "name": "Nuova Zelanda",
+      "note": "I numeri esistono, ma Freeview New Zealand non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://freeviewnz.tv/terms/"
+    },
+    {
+      "code": "hu",
+      "name": "Ungheria",
+      "note": "I numeri esistono, ma mindigTV non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://mindigtv.hu/impresszum.html"
+    },
+    {
+      "code": "se",
+      "name": "Svezia",
+      "note": "I numeri esistono, ma il gestore non dice se si possono ripubblicare: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://teracom.se/"
+    },
+    {
+      "code": "ch",
+      "name": "Svizzera",
+      "note": "Il digitale terrestre è stato spento nel 2019: non esiste una numerazione.",
+      "source": "https://dvb.org/?p=13544"
+    },
+    {
+      "code": "es",
+      "name": "Spagna",
+      "note": "Non risulta una numerazione ufficiale, né nazionale né delle comunità autonome: ogni televisore ordina a modo suo.",
+      "source": null
+    },
+    {
+      "code": "de",
+      "name": "Germania",
+      "note": "Non ho trovato una numerazione ufficiale del digitale terrestre, né nazionale né dei Länder.",
+      "source": null
+    },
+    {
+      "code": "mx",
+      "name": "Messico",
+      "note": "L'IFT assegna canali virtuali nazionali alle reti (per esempio 2.1), ma non ho trovato l'elenco ufficiale in una forma che si possa leggere e controllare (cercato due volte).",
+      "source": "https://www.ift.org.mx/sites/default/files/comunicacion-y-medios/comunicados-ift//comunicadoift98.pdf"
+    },
+    {
+      "code": "ca",
+      "name": "Canada",
+      "note": "Canali virtuali stazione per stazione, come negli Stati Uniti; la banca dati pubblica dell'ISED elenca le stazioni ma non il canale virtuale.",
+      "source": "https://www.ised-isde.canada.ca/site/spectrum-management-system/sites/default/files/attachments/2022/Broadcast_Database_Extract_Manual.pdf"
+    },
+    {
+      "code": "jp",
+      "name": "Giappone",
+      "note": "I numeri del telecomando cambiano da prefettura a prefettura; gli elenchi del ministero (Soumu) riportano i canali fisici dei ripetitori, non quei numeri.",
+      "source": "https://www.soumu.go.jp/main_sosiki/joho_tsusin/dtv/datashu/datashu_05.html"
+    },
+    {
+      "code": "br",
+      "name": "Brasile",
+      "note": "Canali virtuali stazione per stazione; in due tentativi il sito dell'Anatel ha rifiutato le richieste del programma (errore 429): nessun elenco ufficiale verificato.",
+      "source": "https://www.gov.br/anatel/pt-br/regulado/planos-basicos-de-distribuicao-de-canais"
+    },
+    {
+      "code": "gr",
+      "name": "Grecia",
+      "note": "Il gestore Digea elenca i canali per zona ma senza numeri: non c'è una numerazione ufficiale.",
+      "source": "https://www.digea.gr/en/tv-stations"
+    },
+    {
+      "code": "my",
+      "name": "Malesia",
+      "note": "Il sito di MYTV mostra i numeri solo accanto ai programmi del giorno: nessun elenco ufficiale completo trovato (cercato due volte).",
+      "source": "https://mytvbroadcasting.my/"
+    },
+    {
+      "code": "ar",
+      "name": "Argentina",
+      "note": "Canali virtuali col punto (22.1) della Televisión Digital Abierta: elenco ufficiale non trovato con una ricerca (cercato due volte).",
+      "source": null
+    },
+    {
+      "code": "pl",
+      "name": "Polonia",
+      "note": "Il gestore Emitel elenca i canali per multiplex, senza numeri: non risulta una numerazione ufficiale pubblicata.",
+      "source": "https://emitel.pl/strefa-widza/"
+    },
+    {
+      "code": "ro",
+      "name": "Romania",
+      "note": "Il gestore Radiocom elenca i canali del multiplex pubblico senza numeri.",
+      "source": "https://www.radiocom.ro/despre-noi/dvb-t2-televiziune-digitala/"
+    },
+    {
+      "code": "fi",
+      "name": "Finlandia",
+      "note": "La numerazione esiste (il gestore Digita l'ha cambiata il 19/11/2024), ma in due tentativi non ho trovato l'elenco ufficiale completo.",
+      "source": "https://www.digita.fi/kanavanumerointimuutos/"
+    },
+    {
+      "code": "pt",
+      "name": "Portogallo",
+      "note": "In due tentativi, anche con un browser, nessun elenco ufficiale dei numeri: il sito della TDT non lo pubblica e quello dell'ANACOM rifiuta le richieste del programma.",
+      "source": "https://tdt.telecom.pt/"
+    },
+    {
+      "code": "ru",
+      "name": "Russia",
+      "note": "I primi venti canali hanno un numero fissato per legge, ma il sito del gestore RTRS rifiuta il collegamento da qui: non verificato.",
+      "source": "https://rtrs.ru/tv/digital/"
+    },
+    {
+      "code": "ua",
+      "name": "Ucraina",
+      "note": "Elenco ufficiale dei numeri non trovato con una ricerca.",
+      "source": null
+    },
+    {
+      "code": "cz",
+      "name": "Repubblica Ceca",
+      "note": "Elenco ufficiale dei numeri non trovato con una ricerca: ogni gestore di multiplex ordina i suoi canali.",
+      "source": null
+    },
+    {
+      "code": "lv",
+      "name": "Lettonia",
+      "note": "Il gestore LVRTC non pubblica numeri dei canali in chiaro.",
+      "source": "https://www.lvrtc.lv/en/services/tv-broadcasting/free-broadcasting/"
+    },
+    {
+      "code": "za",
+      "name": "Sudafrica",
+      "note": "Il gestore Sentech descrive il digitale terrestre senza un elenco di numeri.",
+      "source": "https://www.sentech.co.za/tv-dtt-digital-terrestrial-television/"
+    }
+  ]
+}

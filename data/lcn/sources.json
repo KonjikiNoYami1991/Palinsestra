@@ -1,0 +1,381 @@
+{
+  "note": "Generato e aggiornato da tools/lcn/feed.py. «auto»: letta e convertita dal programma. «manual»: letta a mano; con «sha256» il programma avvisa quando il documento cambia. «republish»: «facts» = si riportano solo numeri e nomi, e la fonte permette il riuso. Un paese la cui fonte lo vieta, o non dice nulla, non entra: va in «unnumbered».",
+  "countries": {
+    "it": {
+      "sources": [
+        {
+          "url": "https://www.mimit.gov.it/it/comunicazioni/televisione/fornitori-di-servizi-di-media-audiovisivi-fsma/banda-700-fsma-nazionali",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "auto",
+          "official": true,
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT01.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "d00c8d687bc3eb33a5dadea3790fdc04dd402e614728e136bb548a402b247af3",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT02.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "27a06ccb6daa9ee402db2bee53a9ac000947483108b3cb708495478eb4d8ad7a",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT03.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "f52d9711ca87b3a5b1c6c9bb36b1ebd0d04a5e8bc3e44a7a190567e65fe4045a",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT05.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "708ec1973499e9bf8da19bb0ea28082ce3a5116e19762ef63a8f158e7806bbd1",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT06.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "aefbab360cebd175fa6a08806e1aebcf9f516a7a09eaeaf87b052d0fa7175441",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT07.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "b41a3dc1b05a76ccb9a75730f01d83089c45907512cd99bdc2d7df4f837518cf",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT08.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "f97eda20b113f2e6d0ed01ee9e7025150b36a6ee32bb1e7335a841f16924ecf8",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT09.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "af108768962e462613936cb700f10fc758c040bfb006f8bbe926c23b1e78eccd",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT10.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "ef961f2b15ac9fa1ef33bd474ed5455288acc25c8bc7b733f9ffdb04729e151f",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT11.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "d3d18a28432a90e09f6587ab4fc0613495615777f03325bf23d8a48c40560345",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT12.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "25f99c194cc2a80d98d999940721d7ec11c64a46cf24f9e51ba14c6b4cf25d3a",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT13.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "84656a8dee1a5b79d6548b2f8dad032144a577ad14f57eb15f8109d09965ebf0",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT14.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "4f0a35e27d57baeaaccd5ef5528c148c7301a3a246e47fa3dcd8ab28ce411b9b",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT15.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "c35d36f6648a825b055a29d5469c9e5c9ef8effaed14e4e29e4647b5d57d2e2e",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT16.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "45e1812c0f37a69988d9b5c3e2b61f37408b477c8a6bccaa2bbe78c5d3580750",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT17.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "920e30e4fd8901cd43619831d1d6ea87ba5e7d05c38efcc426306e9c9458fc64",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        },
+        {
+          "url": "https://www.mimit.gov.it/images/stories/documenti/allegati/lcn/LCN_AT18.pdf",
+          "publisher": "Ministero delle Imprese e del Made in Italy",
+          "kind": "manual",
+          "official": true,
+          "sha256": "e04fd5107b19e40f2d38f552834ebc2b893d45f6398542e9ab0df58ac3607b7e",
+          "checked": "2026-12-28",
+          "terms": "Licenza CC BY 3.0 IT, citando la fonte e l'indirizzo (https://www.mimit.gov.it/it/note). Si riportano solo marchio e numero.",
+          "republish": "facts"
+        }
+      ]
+    },
+    "fr": {
+      "sources": [
+        {
+          "url": "https://www.csa.fr/Informer/PAF-le-paysage-audiovisuel-francais/Les-chaines-de-la-TNT/Les-chaines-locales-ou-regionales-de-la-TNT-en-metropole",
+          "publisher": "Arcom, Autorité de régulation de la communication audiovisuelle et numérique",
+          "kind": "auto",
+          "official": true,
+          "terms": "Fonte: Arcom, © Arcom - Droits réservés. Informazioni pubbliche, riutilizzabili citando fonte e data (art. L321-1 e L322-1 del Code des relations entre le public et l'administration; https://www.arcom.fr/mentions-legales). Non si riproduce la pagina: solo numeri e nomi, con la data del file.",
+          "republish": "facts"
+        }
+      ]
+    },
+    "us": {
+      "sources": [
+        {
+          "url": "https://transition.fcc.gov/fcc-bin/tvq?list=4&status=LIC",
+          "publisher": "Federal Communications Commission",
+          "kind": "auto",
+          "official": true,
+          "terms": "Dati pubblici di un'agenzia federale degli Stati Uniti: di pubblico dominio.",
+          "republish": "facts"
+        }
+      ]
+    },
+    "hk": {
+      "sources": [
+        {
+          "url": "https://www.ofca.gov.hk/filemanager/ofca/common/datagovhk/dtt_tv_frequency_en.csv",
+          "publisher": "Office of the Communications Authority (data.gov.hk)",
+          "kind": "auto",
+          "official": true,
+          "terms": "Dati aperti di DATA.GOV.HK, del governo di Hong Kong (OFCA), che ne resta titolare: riuso libero, anche commerciale, citando la fonte (https://data.gov.hk/en/terms-and-conditions).",
+          "republish": "facts"
+        }
+      ]
+    }
+  },
+  "unnumbered": [
+    {
+      "code": "gb",
+      "name": "Regno Unito",
+      "note": "I numeri esistono, ma Freeview non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://www.freeview.co.uk/site-terms-use"
+    },
+    {
+      "code": "ie",
+      "name": "Irlanda",
+      "note": "I numeri esistono, ma RTÉ non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://saorview.ie/en/legal/terms-conditions/"
+    },
+    {
+      "code": "at",
+      "name": "Austria",
+      "note": "I numeri esistono, ma il gestore non dice se si possono ripubblicare: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://www.simplitv.at/"
+    },
+    {
+      "code": "au",
+      "name": "Australia",
+      "note": "I numeri esistono, ma Freeview Australia non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://www.freeview.com.au/terms-of-use/"
+    },
+    {
+      "code": "nz",
+      "name": "Nuova Zelanda",
+      "note": "I numeri esistono, ma Freeview New Zealand non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://freeviewnz.tv/terms/"
+    },
+    {
+      "code": "hu",
+      "name": "Ungheria",
+      "note": "I numeri esistono, ma mindigTV non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://mindigtv.hu/impresszum.html"
+    },
+    {
+      "code": "se",
+      "name": "Svezia",
+      "note": "I numeri esistono, ma il gestore non dice se si possono ripubblicare: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "source": "https://teracom.se/"
+    },
+    {
+      "code": "ch",
+      "name": "Svizzera",
+      "note": "Il digitale terrestre è stato spento nel 2019: non esiste una numerazione.",
+      "source": "https://dvb.org/?p=13544"
+    },
+    {
+      "code": "es",
+      "name": "Spagna",
+      "note": "Non risulta una numerazione ufficiale, né nazionale né delle comunità autonome: ogni televisore ordina a modo suo.",
+      "source": null
+    },
+    {
+      "code": "de",
+      "name": "Germania",
+      "note": "Non ho trovato una numerazione ufficiale del digitale terrestre, né nazionale né dei Länder.",
+      "source": null
+    },
+    {
+      "code": "mx",
+      "name": "Messico",
+      "note": "L'IFT assegna canali virtuali nazionali alle reti (per esempio 2.1), ma non ho trovato l'elenco ufficiale in una forma che si possa leggere e controllare (cercato due volte).",
+      "source": "https://www.ift.org.mx/sites/default/files/comunicacion-y-medios/comunicados-ift//comunicadoift98.pdf"
+    },
+    {
+      "code": "ca",
+      "name": "Canada",
+      "note": "Canali virtuali stazione per stazione, come negli Stati Uniti; la banca dati pubblica dell'ISED elenca le stazioni ma non il canale virtuale.",
+      "source": "https://www.ised-isde.canada.ca/site/spectrum-management-system/sites/default/files/attachments/2022/Broadcast_Database_Extract_Manual.pdf"
+    },
+    {
+      "code": "jp",
+      "name": "Giappone",
+      "note": "I numeri del telecomando cambiano da prefettura a prefettura; gli elenchi del ministero (Soumu) riportano i canali fisici dei ripetitori, non quei numeri.",
+      "source": "https://www.soumu.go.jp/main_sosiki/joho_tsusin/dtv/datashu/datashu_05.html"
+    },
+    {
+      "code": "br",
+      "name": "Brasile",
+      "note": "Canali virtuali stazione per stazione; in due tentativi il sito dell'Anatel ha rifiutato le richieste del programma (errore 429): nessun elenco ufficiale verificato.",
+      "source": "https://www.gov.br/anatel/pt-br/regulado/planos-basicos-de-distribuicao-de-canais"
+    },
+    {
+      "code": "gr",
+      "name": "Grecia",
+      "note": "Il gestore Digea elenca i canali per zona ma senza numeri: non c'è una numerazione ufficiale.",
+      "source": "https://www.digea.gr/en/tv-stations"
+    },
+    {
+      "code": "my",
+      "name": "Malesia",
+      "note": "Il sito di MYTV mostra i numeri solo accanto ai programmi del giorno: nessun elenco ufficiale completo trovato (cercato due volte).",
+      "source": "https://mytvbroadcasting.my/"
+    },
+    {
+      "code": "ar",
+      "name": "Argentina",
+      "note": "Canali virtuali col punto (22.1) della Televisión Digital Abierta: elenco ufficiale non trovato con una ricerca (cercato due volte).",
+      "source": null
+    },
+    {
+      "code": "pl",
+      "name": "Polonia",
+      "note": "Il gestore Emitel elenca i canali per multiplex, senza numeri: non risulta una numerazione ufficiale pubblicata.",
+      "source": "https://emitel.pl/strefa-widza/"
+    },
+    {
+      "code": "ro",
+      "name": "Romania",
+      "note": "Il gestore Radiocom elenca i canali del multiplex pubblico senza numeri.",
+      "source": "https://www.radiocom.ro/despre-noi/dvb-t2-televiziune-digitala/"
+    },
+    {
+      "code": "fi",
+      "name": "Finlandia",
+      "note": "La numerazione esiste (il gestore Digita l'ha cambiata il 19/11/2024), ma in due tentativi non ho trovato l'elenco ufficiale completo.",
+      "source": "https://www.digita.fi/kanavanumerointimuutos/"
+    },
+    {
+      "code": "pt",
+      "name": "Portogallo",
+      "note": "In due tentativi, anche con un browser, nessun elenco ufficiale dei numeri: il sito della TDT non lo pubblica e quello dell'ANACOM rifiuta le richieste del programma.",
+      "source": "https://tdt.telecom.pt/"
+    },
+    {
+      "code": "ru",
+      "name": "Russia",
+      "note": "I primi venti canali hanno un numero fissato per legge, ma il sito del gestore RTRS rifiuta il collegamento da qui: non verificato.",
+      "source": "https://rtrs.ru/tv/digital/"
+    },
+    {
+      "code": "ua",
+      "name": "Ucraina",
+      "note": "Elenco ufficiale dei numeri non trovato con una ricerca.",
+      "source": null
+    },
+    {
+      "code": "cz",
+      "name": "Repubblica Ceca",
+      "note": "Elenco ufficiale dei numeri non trovato con una ricerca: ogni gestore di multiplex ordina i suoi canali.",
+      "source": null
+    },
+    {
+      "code": "lv",
+      "name": "Lettonia",
+      "note": "Il gestore LVRTC non pubblica numeri dei canali in chiaro.",
+      "source": "https://www.lvrtc.lv/en/services/tv-broadcasting/free-broadcasting/"
+    },
+    {
+      "code": "za",
+      "name": "Sudafrica",
+      "note": "Il gestore Sentech descrive il digitale terrestre senza un elenco di numeri.",
+      "source": "https://www.sentech.co.za/tv-dtt-digital-terrestrial-television/"
+    }
+  ]
+}

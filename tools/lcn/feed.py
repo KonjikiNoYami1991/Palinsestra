@@ -154,104 +154,6 @@ def build_fr(get):
     }
 
 
-# ------------------------------------------------------------ Regno Unito
-
-GB_URL = 'https://www.freeview.co.uk/corporate/platform-management/channel-listings'
-GB_LOCAL = 'https://www.freeview.co.uk/local-tv-services'
-GB_NATIONS = {'W': ('wales', 'Galles'), 'S': ('scotland', 'Scozia'), 'NI': ('northern-ireland', 'Irlanda del Nord'),
-              'CI': ('channel-islands', 'Isole del Canale')}
-# Sopra ci sono radio, servizi via internet e canali per adulti.
-GB_LAST = 299
-
-
-def build_gb(get):
-    rows = next((t for t in tables(get(GB_URL).decode('utf-8', 'replace')) if t and t[0][:2] == ['LCN', 'Service']), None)
-    if not rows:
-        raise Refused('la pagina di Freeview non ha più la tabella dei canali')
-    head = rows[0]
-    lists = {col: {} for col in ['E', *GB_NATIONS]}
-    for row in rows[1:]:
-        row = row + [''] * (len(head) - len(row))
-        if not row[0].isdigit() or int(row[0]) > GB_LAST:
-            continue
-        name = re.sub(r'\s*\([^)]*\)', '', row[1])
-        for col in lists:
-            if row[head.index(col)].strip():
-                add(lists[col], int(row[0]), name)
-    lists = {col: lowest(table) for col, table in lists.items()}
-    national = lists['E']
-    # Le emittenti locali, che Freeview elenca a parte: stanno sul 7 o sull'8.
-    local = html.unescape(re.sub(r'<[^>]+>', '\n', get(GB_LOCAL).decode('utf-8', 'replace')))
-    for number, text in re.findall(r'Local TV services on LCN (\d)\s*\n(.*?)(?=Local TV services on LCN|\Z)', local, re.S):
-        for name in re.findall(r'([^\n]+?)\s*[-\u2013] serving ', text):
-            add(national, int(number), name)
-    regions = {}
-    for col, (code, name) in GB_NATIONS.items():
-        # Di una nazione si scrive solo ciò che cambia rispetto all'Inghilterra.
-        diff = {n: names for n, names in lists[col].items() if [key(x) for x in names] != [key(x) for x in national.get(n, [])]}
-        if diff:
-            regions[code] = {'name': name, 'channels': diff}
-    return {
-        'country': 'GB', 'name': 'Regno Unito', 'platform': 'Freeview, digitale terrestre (Inghilterra)',
-        'prefixes': ['uk', 'gb', 'en', 'united kingdom'], 'sources': [GB_URL, GB_LOCAL], 'ids': ['uk', 'im', 'je', 'gg'],
-        'channels': national, 'regions': regions, 'least': 60,
-    }
-
-
-# ---------------------------------------------------------------- Austria
-
-AT_URLS = ['https://www.simplitv.at/media/documents/simpli-Senderliste_Antenne_Plus.pdf',
-           'https://www.simplitv.at/media/documents/simpliTV-Senderliste_simpli-free-Antenne.pdf']
-AT_LANDS = {'W': 'Wien', 'NÖ': 'Niederösterreich', 'B': 'Burgenland', 'OÖ': 'Oberösterreich', 'S': 'Salzburg',
-            'ST': 'Steiermark', 'K': 'Kärnten', 'T': 'Tirol', 'V': 'Vorarlberg'}
-AT_NOT_TV = ('Hitradio Ö3', '4Mediathek')
-AT_AREAS = {
-    'In Wien, Niederösterreich und dem Nordburgenland': ('wien-niederoesterreich', 'Vienna, Bassa Austria e Burgenland nord'),
-    'In Oberösterreich und Salzburg': ('oberoesterreich-salzburg', 'Alta Austria e Salisburgo'),
-    'In der Steiermark und dem Südburgenland': ('steiermark', 'Stiria e Burgenland sud'),
-    'In Tirol, Kärnten und Vorarlberg': ('tirol-kaernten-vorarlberg', 'Tirolo, Carinzia e Vorarlberg'),
-}
-
-
-def build_at(get):
-    national, regions = {}, {}
-    for url in AT_URLS:
-        text = pdf_text(get(url))
-        for number, name, kind in re.findall(r'(?m)^ *(\d{1,3}) {2,}(\S.*?) {2,}(simpliFREE|HD-Aktivierung|Antenne Plus)', text):
-            # «ORF 2 HD 2», «ONE HD⁴»: l'ultima cifra è una nota a piè di pagina.
-            name = re.sub(r'[\u00b9\u00b2\u00b3\u2070-\u2079]+$', '', name.strip())
-            name = re.sub(r'^(ORF 2(?: HD| W)?) ?\d$', r'\1', name)
-            # Le radio e i servizi via internet non sono canali; ORF 2 sul 9 e sul 49 è quello delle zone.
-            if name in AT_NOT_TV or (key(name) == 'orf 2' and int(number) in (9, 49)):
-                continue
-            if int(number) not in national:
-                add(national, int(number), name)
-        area = None
-        for line in text.split('\n'):
-            line = line.strip()
-            if line.endswith(':') and line[:-1] in AT_AREAS:
-                area = regions.setdefault(AT_AREAS[line[:-1]][0], {'name': AT_AREAS[line[:-1]][1], 'channels': {}})
-            elif area is not None:
-                m = re.match(r'\W*ORF-(\S+) HD auf Senderplatz (\d+)', line)
-                if m and m[1] in AT_LANDS:
-                    for name in ('ORF 2 ' + AT_LANDS[m[1]], 'ORF 2 ' + m[1], 'ORF ' + m[1]):
-                        add(area['channels'], int(m[2]), name)
-                elif line.startswith('In ') and line.endswith(':'):
-                    raise Refused('simpliTV ha cambiato le zone di ORF 2: «%s»' % line)
-                elif line and not m:
-                    area = None
-    national = lowest(national)
-    if len(regions) != len(AT_AREAS):
-        raise Refused('nel PDF di simpliTV non trovo più le zone di ORF 2')
-    return {
-        'country': 'AT', 'name': 'Austria', 'platform': 'simpliTV, digitale terrestre (DVB-T2)',
-        'prefixes': ['at', 'aut', 'austria', 'osterreich'], 'sources': AT_URLS,
-        # simpliTV porta anche canali tedeschi e svizzeri, coi loro numeri.
-        'ids': ['de', 'ch'],
-        'channels': national, 'regions': regions, 'least': 15,
-    }
-
-
 # ------------------------------------------------------------ Italia
 IT_PAGE = ('https://www.mimit.gov.it/it/comunicazioni/televisione/fornitori-di-servizi-di-media-audiovisivi-fsma/'
            'banda-700-fsma-nazionali')
@@ -339,87 +241,7 @@ def build_hk(get):
     }
 
 
-# ------------------------------------------------------------ Ungheria
-HU_URL = 'https://mindigtv.hu/csatornakiosztas.html'
-
-
-def build_hu(get):
-    """mindigTV: la tabella dei canali in chiaro, televisione e radio, con la loro posizione."""
-    national = {}
-    # La pagina non chiude le celle: si leggono una dopo l'altra, posizione e poi nome.
-    cells = [html.unescape(re.sub(r'<[^>]+>', '', c.split('>', 1)[-1])).strip()
-             for c in re.split(r'(?i)<td\b', get(HU_URL).decode('utf-8', 'replace'))[1:]]
-    for number, name in zip(cells, cells[1:]):
-        if number.isdigit() and name and not name.isdigit():
-            for part in name.split('/'):
-                add(national, int(number), part)
-    return {
-        'country': 'HU', 'name': 'Ungheria', 'platform': 'mindigTV, digitale terrestre: canali in chiaro',
-        'prefixes': ['hu', 'hun', 'hungary', 'magyar'], 'sources': [HU_URL],
-        'regional': 'mindigTV ha una sola numerazione per tutta l\'Ungheria.',
-        'channels': national, 'regions': {}, 'least': 8,
-    }
-
-
-# ------------------------------------------------------------ Nuova Zelanda
-NZ_URL = 'https://freeviewnz.tv/channels/'
-
-
-def build_nz(get):
-    """Freeview: l'elenco dice chi si riceve con l'antenna, la pagina di ogni canale il suo numero."""
-    page = get(NZ_URL).decode('utf-8', 'replace')
-    national = {}
-    for platforms, path in re.findall(r'data-platforms="([^"]*)"[^>]*>\s*<a href="(/channels/[a-z0-9-]+/)"', page):
-        if 'platform-aerial' not in platforms:
-            continue
-        title = re.search(r'<title>\s*(.+?) - Freeview channel (\d+)', get('https://freeviewnz.tv' + path).decode('utf-8', 'replace'))
-        if title:
-            add(national, int(title.group(2)), html.unescape(title.group(1)).strip())
-    return {
-        'country': 'NZ', 'name': 'Nuova Zelanda', 'platform': 'Freeview, digitale terrestre (antenna UHF)',
-        'prefixes': ['nz', 'nzl', 'new zealand'], 'sources': [NZ_URL],
-        'regional': 'Freeview usa gli stessi numeri in tutto il paese: alcuni canali locali si ricevono solo nella loro zona.',
-        'channels': national, 'regions': {}, 'least': 15,
-    }
-
-
-# ------------------------------------------------------------ Australia
-AU_URL = 'https://www.freeview.com.au/'
-AU_API = 'https://fvau-api-prod.switch.tv/content/v1/channels/region/%s?limit=100&offset=0'
-AU_STATES = {'act': 'ACT', 'nsw': 'New South Wales', 'nt': 'Northern Territory', 'qld': 'Queensland',
-             'sa': 'South Australia', 'tas': 'Tasmania', 'vic': 'Victoria', 'wa': 'Western Australia'}
-
-
-def build_au(get):
-    """Freeview: i numeri cambiano da una zona all'altra; nazionali solo quelli uguali dappertutto."""
-    codes = sorted(set(re.findall(r'region_[a-z]+_[a-z_]+', get(AU_URL).decode('utf-8', 'replace'))))
-    areas = {}
-    for code in codes:
-        table = {}
-        for channel in json.loads(get(AU_API % code))['data']:
-            if isinstance(channel.get('lcn'), int) and channel.get('channel_name'):
-                add(table, channel['lcn'], channel['channel_name'].strip())
-        if table:
-            areas[code] = lowest(table)
-    national = {}
-    for number, names in next(iter(areas.values())).items():
-        if all(table.get(number) == names for table in areas.values()):
-            national[number] = names
-    regions = {}
-    for code, table in areas.items():
-        state, _, place = code[len('region_'):].partition('_')
-        regions[code[len('region_'):].replace('_', '-')] = {
-            'name': '%s: %s' % (AU_STATES.get(state, state.upper()), ' '.join(w.upper() if w in AU_STATES else w.capitalize() for w in place.split('_'))),
-            'channels': {n: names for n, names in table.items() if n not in national},
-        }
-    return {
-        'country': 'AU', 'name': 'Australia', 'platform': 'Freeview, digitale terrestre: i numeri cambiano da una zona all\'altra',
-        'prefixes': ['au', 'aus', 'australia'], 'sources': [AU_URL],
-        'channels': national, 'regions': regions, 'least': 5,
-    }
-
-
-BUILDERS = {'it': build_it, 'us': build_us, 'fr': build_fr, 'gb': build_gb, 'at': build_at, 'nz': build_nz, 'au': build_au, 'hk': build_hk, 'hu': build_hu}
+BUILDERS = {'it': build_it, 'us': build_us, 'fr': build_fr, 'hk': build_hk}
 
 
 # ---------------------------------------------------------------- scrittura
@@ -485,7 +307,7 @@ def main():
     parser.add_argument('--accept', action='store_true', help='le fonti lette a mano sono state riviste: ricorda come sono adesso')
     parser.add_argument('--force', action='store_true', help='scrive anche se sono spariti molti numeri')
     parser.add_argument('--cache', help='cartella con le fonti già scaricate (per riprovare senza rete)')
-    parser.add_argument('countries', nargs='*', help='solo questi paesi (per esempio: fr gb)')
+    parser.add_argument('countries', nargs='*', help='solo questi paesi (per esempio: it fr)')
     args = parser.parse_args()
     today = datetime.date.today().isoformat()
     notes, refused = [], []

@@ -11,7 +11,7 @@ scaricamento funziona senza accesso; senza rete vale la copia inclusa. Mai un to
 ```sh
 python3 tools/lcn/feed.py            # scarica le fonti, controlla, riscrive i file cambiati e l'indice
 python3 tools/lcn/feed.py --check    # dice solo che cosa cambierebbe
-python3 tools/lcn/feed.py fr gb      # solo alcuni paesi
+python3 tools/lcn/feed.py fr us      # solo alcuni paesi
 dart tools/embed_tv.dart             # poi: la copia inclusa nelle app
 ```
 
@@ -26,26 +26,29 @@ conferma con `--accept`. Su GitHub c'è il controllo `lcn`, solo ad avvio manual
 |---|---|---|---|
 | `it.json` | nazionali e 19 aree regionali | [MIMIT](https://www.mimit.gov.it/it/comunicazioni/televisione/fornitori-di-servizi-di-media-audiovisivi-fsma/banda-700-fsma-nazionali): elenco nazionale e, per le aree, i PDF `LCN_AT…` | nazionali automatica, aree a mano |
 | `fr.json` | TNT: nazionali, locali della metropoli, 11 territori d'oltremare | [Arcom](https://www.csa.fr/Informer/PAF-le-paysage-audiovisuel-francais/Les-chaines-de-la-TNT/) | automatica |
-| `gb.json` | Freeview: Inghilterra, più Scozia, Galles, Irlanda del Nord, Isole del Canale, TV locali | [Freeview](https://www.freeview.co.uk/corporate/platform-management/channel-listings) | automatica |
-| `at.json` | simpliTV: nazionali e 4 zone di ORF 2 | [simpliTV](https://www.simplitv.at/) | automatica |
-| `ie.json` | Saorview, una sola numerazione | RTÉ, «DTT Channel Line-Up Policy» v15 (sito protetto da un controllo anti-robot) | a mano |
-| `au.json` | Freeview: 49 zone, nazionali solo i numeri uguali dappertutto | [Freeview Australia](https://www.freeview.com.au/) | automatica |
-| `nz.json` | Freeview, antenna UHF | [Freeview New Zealand](https://freeviewnz.tv/channels/) | automatica |
-| `hu.json` | mindigTV, canali in chiaro | [mindigTV](https://mindigtv.hu/csatornakiosztas.html) | automatica |
-| `se.json` | solo i canali di SVT, numeri dal 12/1/2027 | [Teracom](https://teracom.se/om-teracom/aktuellt-fran-teracom/aktuellt-fran-teracom/2026-12-09-forandringar-i-kanalplatser-for-svt-fran-12-januari-2027) | a mano |
 | `hk.json` | digitale terrestre | [OFCA, dati aperti](https://data.gov.hk/en-data/dataset/hk-ofca-ofca-ofca-dataset-20) | automatica |
 | `us.json` | canali virtuali delle stazioni con licenza, stato per stato; nessun numero nazionale | [FCC](https://transition.fcc.gov/fcc-bin/tvq?list=4&status=LIC) | automatica |
 
-Cercati e senza numerazione da usare (in `index.json`, `unnumbered`, con motivo e fonte): Svizzera, Spagna, Germania, Grecia,
-Polonia, Romania, Lettonia, Sudafrica, Canada, Brasile, Giappone, Portogallo, Finlandia, Russia, Ucraina, Repubblica Ceca,
-Messico, Argentina, Malesia. Le note distinguono «non esiste» da «non trovato».
+Senza numeri (in `index.json`, `unnumbered`, con motivo e fonte):
 
-**Condizioni delle fonti** (`sources.json`, campo `republish`): qui si riportano solo numeri e nomi, non i documenti. Però
-i siti di Arcom, Freeview (Regno Unito), Freeview New Zealand e Freeview Australia chiedono un consenso per ripubblicare
-i loro contenuti: sono segnati `ask`, come mindigTV e Teracom, di cui le condizioni non sono state lette. MIMIT, RTÉ, FCC e OFCA (dati
-aperti) sono segnati `facts`. Scelta del
-29/12/2026, a repository pubblico: restano tutti, con la fonte citata qui sopra. Se un gestore chiede di togliere i suoi
-numeri, si tolgono.
+- **la fonte non permette di ripubblicarli senza consenso**: Regno Unito, Irlanda, Australia, Nuova Zelanda, Ungheria;
+- **la fonte non dice se si può**: Austria, Svezia;
+- **non esistono o non si sono trovati** (le note distinguono i due casi): Svizzera, Spagna, Germania, Grecia, Polonia,
+  Romania, Lettonia, Sudafrica, Canada, Brasile, Giappone, Portogallo, Finlandia, Russia, Ucraina, Repubblica Ceca, Messico,
+  Argentina, Malesia.
+
+**Condizioni delle fonti** (`sources.json`). Qui entrano solo numeri e nomi presi da fonti pubbliche che ne permettono il
+riuso, citate sempre con la data; mai i documenti, i loghi o le pagine:
+
+| Paese | Condizioni |
+|---|---|
+| Italia | dati del MIMIT, [CC BY 3.0 IT](https://www.mimit.gov.it/it/note): si cita la fonte |
+| Francia | informazioni pubbliche dell'Arcom, riusabili citando fonte e data ([art. L321-1](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000033219044) e [L322-1](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000032255220) CRPA) |
+| Hong Kong | [condizioni di data.gov.hk](https://data.gov.hk/en/terms-and-conditions): riuso libero, si cita la fonte |
+| Stati Uniti | dati della FCC, opera del governo federale: pubblico dominio |
+
+Una fonte nuova si aggiunge solo dopo averne letto le condizioni. Se vietano di ripubblicare, o non dicono nulla, i numeri
+restano fuori. Per chiedere una rimozione: [`docs/NOTE_LEGALI.md`](../../docs/NOTE_LEGALI.md).
 
 ## Formato
 
@@ -56,7 +59,7 @@ numeri, si tolgono.
   tutta sua (oltremare francese). Dove lo stesso numero cambia da provincia a provincia ci sono tutti i canali.
 - `regional`: perché non ci sono regioni, dove non ci sono.
 - `prefixes`: sigle del paese da ignorare davanti al nome (`IT: Rai 1`).
-- `ids`: altri paesi dei `tvg-id` che qui hanno un numero (`.de` in Austria). Un canale che la playlist dice di un altro
+- `ids`: altri paesi dei `tvg-id` che qui hanno un numero. Un canale che la playlist dice di un altro
   paese non prende il numero dell'omonimo.
 - `updated`: data del file; la mette il programma.
 

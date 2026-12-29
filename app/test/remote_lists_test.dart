@@ -352,7 +352,6 @@ void main() {
       ('lcn:it', 'Telelombardia', null),
       ('lcn:it/lombardia', 'Telelombardia HD', 10),
       ('lcn:it/boh', 'Rai 1', 1),
-      ('lcn:gb/scotland', 'BBC Four', 24),
       ('lcn:fr', "FR | L'Équipe", 21),
     ]) {
       expect(lcn.table(sort)!.of(name), n, reason: '$sort $name');
@@ -364,8 +363,6 @@ void main() {
     expect(martinique.of('France 2'), 4);
     expect(martinique.of('TF1'), isNull);
     expect(lcn.table('lcn:fr')!.of('BFM Lyon Métropole'), 30);
-    expect(lcn.table('lcn:at/steiermark')!.of('ORF 2 Steiermark'), 2);
-    expect(lcn.table('lcn:at')!.of('ORF2 HD'), 2);
     // Chi ha solo un nome simile resta senza numero: un altro paese, o una
     // versione (magari solo web) del canale.
     for (final (sort, name, id, n) in [
@@ -374,17 +371,19 @@ void main() {
       ('lcn:it', 'Sportitalia Plus', 'Sportitalia.it', null),
       ('lcn:it', 'Sportitalia', 'Sportitalia.it', 60),
       ('lcn:it', 'Rai 1 +1', 'Rai1.it', null),
-      ('lcn:gb', 'BBC One', 'BBCOne.uk', 1),
-      ('lcn:at', 'ZDF', 'ZDF.de', 22),
       ('lcn:fr', 'ARTE', 'ARTE.de', null),
     ]) {
       expect(lcn.table(sort)!.of(name, id), n, reason: '$sort $name $id');
     }
     // Dove le regioni non esistono si dice, e così i paesi senza numeri.
-    final ireland = lcn.options().firstWhere((c) => c['name'] == 'Irlanda');
-    expect(ireland['items'], hasLength(1));
-    expect(ireland['note'], contains('una sola numerazione'));
-    expect(lcn.unnumbered.map((c) => c['name']), contains('Svizzera'));
+    final hongKong = lcn.options().firstWhere((c) => c['name'] == 'Hong Kong');
+    expect(hongKong['items'], hasLength(1));
+    expect(hongKong['note'], contains('una sola numerazione'));
+    expect(
+      lcn.unnumbered.map((c) => c['name']),
+      containsAll(['Svizzera', 'Regno Unito']),
+    );
+    expect(lcn.table('lcn:gb'), isNull);
     expect(lcn.table('list'), isNull);
     expect(lcn.table('lcn:zz'), isNull);
   });
