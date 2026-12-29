@@ -8,6 +8,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../media_library.dart';
+import 'context_menu.dart';
 import 'media_page.dart' show Poster, formatRating, watchMedia;
 import 'transport_bar.dart' show formatClock;
 
@@ -238,45 +239,58 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
     final progress = seen?.progress ?? 0;
     final watched = seen?.watched ?? false;
     // Molti server ripetono serie e numero nel titolo: resta com'è.
-    return ListTile(
-      key: Key('episode-${e.id}'),
-      leading: SizedBox(
-        width: 32,
-        child: Text(
-          '${e.number}',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleMedium,
+    return ContextArea(
+      longPress: true,
+      items: () => [
+        contextItem(
+          'Guarda',
+          () => _watch(() => _media.playEpisode(_title, d, e)),
         ),
-      ),
-      title: Text(e.title),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (e.duration case final x?) Text(formatLength(x)),
-          if (e.plot case final p?)
-            Text(p, maxLines: 3, overflow: TextOverflow.ellipsis),
-          if (progress > 0 && !watched)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: LinearProgressIndicator(
-                value: progress,
-                semanticsLabel: 'Visto',
+        contextItem(
+          watched ? 'Segna da vedere' : 'Segna già visto',
+          () => _media.setWatched(_media.episodeEntry(_title, e), !watched),
+        ),
+      ],
+      child: ListTile(
+        key: Key('episode-${e.id}'),
+        leading: SizedBox(
+          width: 32,
+          child: Text(
+            '${e.number}',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        title: Text(e.title),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (e.duration case final x?) Text(formatLength(x)),
+            if (e.plot case final p?)
+              Text(p, maxLines: 3, overflow: TextOverflow.ellipsis),
+            if (progress > 0 && !watched)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  semanticsLabel: 'Visto',
+                ),
               ),
-            ),
-        ],
-      ),
-      trailing: IconButton(
-        tooltip: watched
-            ? 'Segna da vedere l\'episodio ${e.number}'
-            : 'Segna già visto l\'episodio ${e.number}',
-        onPressed: () =>
-            _media.setWatched(_media.episodeEntry(_title, e), !watched),
-        icon: Icon(
-          watched ? Icons.check_circle : Icons.check_circle_outline,
-          color: watched ? Theme.of(context).colorScheme.primary : null,
+          ],
         ),
+        trailing: IconButton(
+          tooltip: watched
+              ? 'Segna da vedere l\'episodio ${e.number}'
+              : 'Segna già visto l\'episodio ${e.number}',
+          onPressed: () =>
+              _media.setWatched(_media.episodeEntry(_title, e), !watched),
+          icon: Icon(
+            watched ? Icons.check_circle : Icons.check_circle_outline,
+            color: watched ? Theme.of(context).colorScheme.primary : null,
+          ),
+        ),
+        onTap: () => _watch(() => _media.playEpisode(_title, d, e)),
       ),
-      onTap: () => _watch(() => _media.playEpisode(_title, d, e)),
     );
   }
 

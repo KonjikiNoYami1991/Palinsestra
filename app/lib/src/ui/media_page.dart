@@ -11,6 +11,7 @@ import 'package:storage_core/storage_core.dart' show NetworkOptions;
 import '../logo_cache.dart';
 import '../media_library.dart';
 import '../parental.dart';
+import 'context_menu.dart';
 import 'media_details_page.dart';
 
 /// Film e serie degli accessi Xtream Codes.
@@ -565,6 +566,27 @@ class _MediaPageState extends State<MediaPage> {
                       onTap: () =>
                           watchMedia(context, () => _media.resume(again[i])),
                       onLongPress: () => _open(again[i].mediaTitle),
+                      menu: () => [
+                        contextItem(
+                          'Continua a guardare',
+                          () => watchMedia(
+                            context,
+                            () => _media.resume(again[i]),
+                          ),
+                        ),
+                        contextItem(
+                          'Apri la scheda',
+                          () => _open(again[i].mediaTitle),
+                        ),
+                        contextItem(
+                          'Segna già visto',
+                          () => _media.setWatched(again[i], true),
+                        ),
+                        contextItem(
+                          'Togli da qui',
+                          () => _media.forget(again[i]),
+                        ),
+                      ],
                       onRemove: () => _media.forget(again[i]),
                     ),
                   ),
@@ -639,6 +661,25 @@ class _MediaPageState extends State<MediaPage> {
                       poster: t.poster,
                       progress: t.kind == MediaKind.movie ? seen?.progress : 0,
                       onTap: () => _open(t),
+                      menu: () => [
+                        contextItem('Apri la scheda', () => _open(t)),
+                        contextItem(
+                          _media.inMyList(t)
+                              ? 'Togli dalla mia lista'
+                              : 'Nella mia lista',
+                          () => _media.toggleMyList(t),
+                        ),
+                        if (t.kind == MediaKind.movie)
+                          contextItem(
+                            (seen?.watched ?? false)
+                                ? 'Segna da vedere'
+                                : 'Segna già visto',
+                            () => _media.setWatched(
+                              _media.movieEntry(t),
+                              !(seen?.watched ?? false),
+                            ),
+                          ),
+                      ],
                     );
                   },
                 );
@@ -674,7 +715,10 @@ class _Tile extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     this.onRemove,
+    required this.menu,
   });
+
+  final ContextItems Function() menu;
 
   final String name;
   final String? detail;
@@ -688,91 +732,100 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final done = progress ?? 0;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: MergeSemantics(
-            child: Semantics(
-              button: true,
-              value: done >= 1
-                  ? 'già visto'
-                  : done > 0
-                  ? 'visto al ${(done * 100).round()}%'
-                  : null,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: onTap,
-                onLongPress: onLongPress,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AspectRatio(
-                      aspectRatio: 2 / 3,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Poster(url: poster, name: name),
-                            if (done > 0 && done < 1)
-                              Align(
-                                alignment: Alignment.bottomCenter,
-                                child: ExcludeSemantics(
-                                  child: LinearProgressIndicator(
-                                    value: done,
-                                    minHeight: 5,
+    return ContextArea(
+      items: menu,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: MergeSemantics(
+              child: Semantics(
+                button: true,
+                value: done >= 1
+                    ? 'già visto'
+                    : done > 0
+                    ? 'visto al ${(done * 100).round()}%'
+                    : null,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: onTap,
+                  onLongPress: onLongPress,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 2 / 3,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Poster(url: poster, name: name),
+                              if (done > 0 && done < 1)
+                                Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: ExcludeSemantics(
+                                    child: LinearProgressIndicator(
+                                      value: done,
+                                      minHeight: 5,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            if (done >= 1)
-                              const Align(
-                                alignment: Alignment.topLeft,
-                                child: Padding(
-                                  padding: EdgeInsets.all(6),
-                                  child: CircleAvatar(
-                                    radius: 12,
-                                    child: Icon(Icons.check, size: 16),
+                              if (done >= 1)
+                                const Align(
+                                  alignment: Alignment.topLeft,
+                                  child: Padding(
+                                    padding: EdgeInsets.all(6),
+                                    child: CircleAvatar(
+                                      radius: 12,
+                                      child: Icon(Icons.check, size: 16),
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      name,
-                      maxLines: detail == null || detail!.isEmpty ? 3 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.bodyMedium?.copyWith(fontSize: 13, height: 1.3),
-                    ),
-                    if (detail case final d? when d.isNotEmpty)
+                      const SizedBox(height: 4),
                       Text(
-                        d,
-                        maxLines: 1,
+                        name,
+                        maxLines: detail == null || detail!.isEmpty ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
-                        style: t.bodySmall?.copyWith(fontSize: 12, height: 1.3),
+                        style: t.bodyMedium?.copyWith(
+                          fontSize: 13,
+                          height: 1.3,
+                        ),
                       ),
-                  ],
+                      if (detail case final d? when d.isNotEmpty)
+                        Text(
+                          d,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.bodySmall?.copyWith(
+                            fontSize: 12,
+                            height: 1.3,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        if (onRemove case final remove?)
-          Positioned(
-            top: 0,
-            right: 0,
-            child: IconButton(
-              tooltip: 'Togli $name da qui',
-              color: Colors.white,
-              style: IconButton.styleFrom(backgroundColor: Colors.black54),
-              iconSize: 18,
-              onPressed: remove,
-              icon: const Icon(Icons.close),
+          if (onRemove case final remove?)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: IconButton(
+                tooltip: 'Togli $name da qui',
+                color: Colors.white,
+                style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                iconSize: 18,
+                onPressed: remove,
+                icon: const Icon(Icons.close),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

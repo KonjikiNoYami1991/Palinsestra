@@ -7,6 +7,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import 'context_menu.dart';
 import 'editor_tools.dart';
 import 'family_view.dart';
 import 'version_history_page.dart';
@@ -416,68 +417,93 @@ class _EditorViewState extends State<EditorView> {
       if (r.missing) 'Sparito dalla madre',
       for (final p in _issues[i] ?? const <EditorIssue>[]) p.toString(),
     ];
-    return ListTile(
-      key: Key('editor-row-$i'),
-      leading: Checkbox(
-        key: Key('editor-select-$i'),
-        value: _selected.contains(i),
-        semanticLabel: 'Scegli $t',
-        onChanged: (v) => _select(i, v ?? false, visible),
-      ),
-      title: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text.rich(
-        TextSpan(
-          children: [
-            if (warnings.isNotEmpty)
-              TextSpan(
-                text: '${warnings.join(' · ')}\n',
-                style: TextStyle(
-                  color: theme.colorScheme.error,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            TextSpan(text: details),
-          ],
+    void run(String action) => switch (action) {
+      'edit' => _open(context, r),
+      'dup' => _edit('Duplica «$t»', _duplicate(i)),
+      'del' => _edit('Elimina «$t»', _remove({i})),
+      _ => null,
+    };
+    const actions = [
+      ('edit', 'Modifica'),
+      ('dup', 'Duplica'),
+      ('del', 'Elimina'),
+    ];
+    return ContextArea(
+      longPress: true,
+      items: () => [
+        for (final (action, label) in actions)
+          contextItem(label, () => run(action)),
+        const PopupMenuDivider(),
+        contextItem(
+          'Sposta su',
+          i == 0 ? null : () => _edit('Sposta «$t»', _move(i, i - 1)),
         ),
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-      ),
-      onTap: () => _open(context, r),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            key: Key('editor-up-$i'),
-            tooltip: 'Sposta su $t',
-            icon: const Icon(Icons.arrow_upward),
-            onPressed: i == 0
-                ? null
-                : () => _edit('Sposta «$t»', _move(i, i - 1)),
-          ),
-          IconButton(
-            key: Key('editor-down-$i'),
-            tooltip: 'Sposta giù $t',
-            icon: const Icon(Icons.arrow_downward),
-            onPressed: i >= total - 1
-                ? null
-                : () => _edit('Sposta «$t»', _move(i, i + 1)),
-          ),
-          PopupMenuButton<String>(
-            key: Key('editor-menu-$i'),
-            tooltip: 'Altre azioni per $t',
-            onSelected: (a) => switch (a) {
-              'edit' => _open(context, r),
-              'dup' => _edit('Duplica «$t»', _duplicate(i)),
-              'del' => _edit('Elimina «$t»', _remove({i})),
-              _ => null,
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Modifica')),
-              PopupMenuItem(value: 'dup', child: Text('Duplica')),
-              PopupMenuItem(value: 'del', child: Text('Elimina')),
+        contextItem(
+          'Sposta giù',
+          i >= total - 1 ? null : () => _edit('Sposta «$t»', _move(i, i + 1)),
+        ),
+        contextItem(
+          _selected.contains(i) ? 'Togli dalla scelta' : 'Scegli',
+          () => _select(i, !_selected.contains(i), visible),
+        ),
+      ],
+      child: ListTile(
+        key: Key('editor-row-$i'),
+        leading: Checkbox(
+          key: Key('editor-select-$i'),
+          value: _selected.contains(i),
+          semanticLabel: 'Scegli $t',
+          onChanged: (v) => _select(i, v ?? false, visible),
+        ),
+        title: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text.rich(
+          TextSpan(
+            children: [
+              if (warnings.isNotEmpty)
+                TextSpan(
+                  text: '${warnings.join(' · ')}\n',
+                  style: TextStyle(
+                    color: theme.colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              TextSpan(text: details),
             ],
           ),
-        ],
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+        onTap: () => _open(context, r),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              key: Key('editor-up-$i'),
+              tooltip: 'Sposta su $t',
+              icon: const Icon(Icons.arrow_upward),
+              onPressed: i == 0
+                  ? null
+                  : () => _edit('Sposta «$t»', _move(i, i - 1)),
+            ),
+            IconButton(
+              key: Key('editor-down-$i'),
+              tooltip: 'Sposta giù $t',
+              icon: const Icon(Icons.arrow_downward),
+              onPressed: i >= total - 1
+                  ? null
+                  : () => _edit('Sposta «$t»', _move(i, i + 1)),
+            ),
+            PopupMenuButton<String>(
+              key: Key('editor-menu-$i'),
+              tooltip: 'Altre azioni per $t',
+              onSelected: run,
+              itemBuilder: (_) => [
+                for (final (action, label) in actions)
+                  PopupMenuItem(value: action, child: Text(label)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

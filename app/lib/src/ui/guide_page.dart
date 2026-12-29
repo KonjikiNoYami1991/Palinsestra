@@ -16,6 +16,7 @@ import '../local_recorder.dart';
 import '../playback.dart';
 import '../reminders.dart';
 import '../server_recorder.dart';
+import 'context_menu.dart';
 import 'guide_search_page.dart';
 import 'guides_dialog.dart';
 import 'home_page.dart' show ChannelLogo;
@@ -466,6 +467,8 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
                         channelWidth: _channelWidth,
                         onChannel: () => _watch(channels[i]),
                         onProgramme: (p) => _openProgramme(channels[i], p),
+                        channelMenu: () => _channelMenu(channels[i]),
+                        programmeMenu: (p) => _programmeMenu(channels[i], p),
                       ),
                     ),
                   ),
@@ -485,6 +488,70 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
   /// Programmi del canale nei prossimi 7 giorni (per le serie).
   List<EpgProgramme>? _upcomingOf(ChannelNode c, DateTime now) =>
       _programmesOf(c, now, now.add(const Duration(days: 7)));
+
+  ContextItems _channelMenu(ChannelNode c) => [
+    contextItem('Guarda ${c.name}', () => _watch(c)),
+    contextItem(
+      lib.listsContaining(c.key).isEmpty
+          ? 'Aggiungi ai preferiti'
+          : 'Togli dai preferiti',
+      () => unawaited(lib.toggleFavorite(c)),
+    ),
+  ];
+
+  /// Le scelte della scheda, senza aprirla.
+  ContextItems _programmeMenu(ChannelNode channel, EpgProgramme p) {
+    final now = widget.clock();
+    final stop = p.stop;
+    final live = !p.start.isAfter(now) && (stop == null || stop.isAfter(now));
+    final archive = PlaybackController.replayVariant(channel);
+    final reminders = widget.reminders;
+    return [
+      contextItem(
+        live ? 'Guarda ora' : 'Guarda il canale',
+        () => _watch(channel),
+      ),
+      if (stop != null &&
+          archive != null &&
+          canReplay(archive.$2, p.start, now: now))
+        contextItem(live ? 'Guarda dall\'inizio' : 'Rivedi', () async {
+          final on = await widget.playback.playReplay(
+            channel,
+            title: p.title,
+            start: p.start,
+            end: stop,
+            now: now,
+          );
+          if (on && mounted) await Navigator.of(context).maybePop();
+        }),
+      if (reminders != null && p.start.isAfter(now))
+        contextItem(
+          reminders.has(channel.key.value, p.start)
+              ? 'Togli promemoria'
+              : 'Promemoria',
+          () {
+            final reminder = Reminder(
+              channelKey: channel.key.value,
+              channelName: channel.name,
+              title: p.title,
+              start: p.start,
+              stop: p.stop,
+            );
+            reminders.has(channel.key.value, p.start)
+                ? reminders.remove(reminder)
+                : reminders.add(reminder);
+          },
+        ),
+      contextItem(
+        programmeEnd(p).isAfter(now) &&
+                (ServerRecorder.channelOf(channel) != null ||
+                    (widget.recorder?.canRecord(channel) ?? false))
+            ? 'Dettagli e registrazione…'
+            : 'Dettagli…',
+        () => unawaited(_openProgramme(channel, p)),
+      ),
+    ];
+  }
 
   /// Scheda di un programma; `true` se si è scelto di guardare.
   Future<bool> _showProgramme(ChannelNode channel, EpgProgramme p) async {
@@ -673,7 +740,13 @@ class _GuideRow extends StatelessWidget {
     required this.channelWidth,
     required this.onChannel,
     required this.onProgramme,
+    required this.channelMenu,
+    required this.programmeMenu,
   });
+
+  /// Voci del tasto destro (e della pressione lunga).
+  final ContextItems Function() channelMenu;
+  final ContextItems Function(EpgProgramme) programmeMenu;
 
   final ChannelNode channel;
   final List<EpgProgramme>? programmes;
@@ -699,44 +772,48 @@ class _GuideRow extends StatelessWidget {
         children: [
           SizedBox(
             width: channelWidth,
-            child: Material(
-              color: playing ? scheme.secondaryContainer : Colors.transparent,
-              child: InkWell(
-                onTap: onChannel,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  // Sul telefono il nome va sotto il logo: di fianco si
-                  // spezzerebbe.
-                  child: Flex(
-                    direction: narrow ? Axis.vertical : Axis.horizontal,
-                    mainAxisAlignment: narrow
-                        ? MainAxisAlignment.center
-                        : MainAxisAlignment.start,
-                    children: [
-                      ChannelLogo(
-                        url: channel.primary.entry.attribute('tvg-logo'),
-                        name: channel.name,
-                      ),
-                      if (narrow)
-                        Flexible(
-                          child: Text(
-                            channel.name,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        )
-                      else ...[
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            channel.name,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 2,
-                          ),
+            child: ContextArea(
+              longPress: true,
+              items: channelMenu,
+              child: Material(
+                color: playing ? scheme.secondaryContainer : Colors.transparent,
+                child: InkWell(
+                  onTap: onChannel,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    // Sul telefono il nome va sotto il logo: di fianco si
+                    // spezzerebbe.
+                    child: Flex(
+                      direction: narrow ? Axis.vertical : Axis.horizontal,
+                      mainAxisAlignment: narrow
+                          ? MainAxisAlignment.center
+                          : MainAxisAlignment.start,
+                      children: [
+                        ChannelLogo(
+                          url: channel.primary.entry.attribute('tvg-logo'),
+                          name: channel.name,
                         ),
+                        if (narrow)
+                          Flexible(
+                            child: Text(
+                              channel.name,
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          )
+                        else ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              channel.name,
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 2,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -806,46 +883,54 @@ class _GuideRow extends StatelessWidget {
               : past
               ? 'Già trasmesso'
               : null,
-          child: Material(
-            color: live
-                ? scheme.primaryContainer
-                : past
-                ? scheme.surfaceContainerLow
-                : scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(6),
-            child: InkWell(
+          child: ContextArea(
+            longPress: true,
+            items: () => programmeMenu(p),
+            child: Material(
+              color: live
+                  ? scheme.primaryContainer
+                  : past
+                  ? scheme.surfaceContainerLow
+                  : scheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(6),
-              onTap: () => onProgramme(p),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: w < 28
-                    ? const SizedBox.shrink()
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            p.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: t.bodyMedium?.copyWith(
-                              fontWeight: live ? FontWeight.w600 : null,
-                              color: past ? scheme.outline : null,
-                            ),
-                          ),
-                          // Con il testo ingrandito resta solo il titolo: l'ora
-                          // è nel righello e nella scheda.
-                          if (w > 70 &&
-                              MediaQuery.textScalerOf(context).scale(36) <= 42)
+              child: InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: () => onProgramme(p),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: w < 28
+                      ? const SizedBox.shrink()
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
                             Text(
-                              formatSpan(p.start, p.stop),
+                              p.title,
                               maxLines: 1,
-                              style: t.bodySmall?.copyWith(
-                                color: scheme.outline,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.bodyMedium?.copyWith(
+                                fontWeight: live ? FontWeight.w600 : null,
+                                color: past ? scheme.outline : null,
                               ),
                             ),
-                        ],
-                      ),
+                            // Con il testo ingrandito resta solo il titolo: l'ora
+                            // è nel righello e nella scheda.
+                            if (w > 70 &&
+                                MediaQuery.textScalerOf(context).scale(36) <=
+                                    42)
+                              Text(
+                                formatSpan(p.start, p.stop),
+                                maxLines: 1,
+                                style: t.bodySmall?.copyWith(
+                                  color: scheme.outline,
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
               ),
             ),
           ),

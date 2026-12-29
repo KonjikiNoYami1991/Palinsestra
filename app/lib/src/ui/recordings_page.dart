@@ -11,6 +11,7 @@ import 'package:stream_core/stream_core.dart';
 import '../folders.dart';
 import '../local_recorder.dart';
 import '../playback.dart';
+import 'context_menu.dart';
 import 'guide_page.dart' show formatDay, formatSpan, formatTime;
 import 'recording_health_view.dart';
 import 'rule_dialog.dart';
@@ -152,90 +153,109 @@ class _RecordingsPageState extends State<RecordingsPage> {
     final size = _recorder.sizeOf(r);
     final exists = file != null && file.existsSync();
     final running = r.state == RecordingState.recording;
-    return ListTile(
-      key: Key('recording-${r.id}'),
-      leading: switch (r.state) {
-        RecordingState.scheduled => const Icon(
-          Icons.schedule,
-          semanticLabel: 'In programma',
-        ),
-        RecordingState.recording => Icon(
-          Icons.fiber_manual_record,
-          color: scheme.error,
-          semanticLabel: 'In corso',
-        ),
-        RecordingState.done => const Icon(
-          Icons.video_file_outlined,
-          semanticLabel: 'Registrata',
-        ),
-        RecordingState.failed => Icon(
-          Icons.error_outline,
-          color: scheme.error,
-          semanticLabel: 'Non riuscita',
-        ),
-      },
-      title: Text(r.title.isEmpty ? '(senza titolo)' : r.title),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: [
-                    '${r.channel} · ${formatDay(r.start)}, '
-                        '${formatSpan(r.start, r.stop)}',
-                    if (running) 'fino alle ${formatTime(r.to)}',
-                    if (size > 0) formatSize(size),
-                    if (r.rule != null) 'da una regola',
-                    if (r.state == RecordingState.done && !exists)
-                      'il file non c\'è più',
-                  ].join(' · '),
-                ),
-                if (r.error case final e?)
-                  TextSpan(
-                    text: '\n$e',
-                    style: TextStyle(color: scheme.error),
-                  ),
-              ],
-            ),
+    return ContextArea(
+      longPress: true,
+      items: () => [
+        if (exists && size > 0) contextItem('Guarda', () => _watch(r)),
+        if (running) ...[
+          contextItem(
+            r.paused ? 'Riprendi' : 'Pausa',
+            () => _recorder.setPaused(r, !r.paused),
           ),
-          if (r.health.bytes > 0)
-            RecordingHealthView(recording: r, free: running ? _spare : null),
+          contextItem('Ferma', () => _recorder.stop(r)),
         ],
-      ),
-      isThreeLine: r.health.bytes > 0,
-      onTap: exists && size > 0 ? () => _watch(r) : null,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (exists && size > 0)
-            IconButton(
-              tooltip: 'Guarda ${r.title}',
-              onPressed: () => _watch(r),
-              icon: const Icon(Icons.play_arrow),
+        contextItem('Apri la cartella', _openFolder),
+        if (!running)
+          contextItem(
+            r.state == RecordingState.scheduled ? 'Annulla' : 'Elimina…',
+            () => _remove(r),
+          ),
+      ],
+      child: ListTile(
+        key: Key('recording-${r.id}'),
+        leading: switch (r.state) {
+          RecordingState.scheduled => const Icon(
+            Icons.schedule,
+            semanticLabel: 'In programma',
+          ),
+          RecordingState.recording => Icon(
+            Icons.fiber_manual_record,
+            color: scheme.error,
+            semanticLabel: 'In corso',
+          ),
+          RecordingState.done => const Icon(
+            Icons.video_file_outlined,
+            semanticLabel: 'Registrata',
+          ),
+          RecordingState.failed => Icon(
+            Icons.error_outline,
+            color: scheme.error,
+            semanticLabel: 'Non riuscita',
+          ),
+        },
+        title: Text(r.title.isEmpty ? '(senza titolo)' : r.title),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: [
+                      '${r.channel} · ${formatDay(r.start)}, '
+                          '${formatSpan(r.start, r.stop)}',
+                      if (running) 'fino alle ${formatTime(r.to)}',
+                      if (size > 0) formatSize(size),
+                      if (r.rule != null) 'da una regola',
+                      if (r.state == RecordingState.done && !exists)
+                        'il file non c\'è più',
+                    ].join(' · '),
+                  ),
+                  if (r.error case final e?)
+                    TextSpan(
+                      text: '\n$e',
+                      style: TextStyle(color: scheme.error),
+                    ),
+                ],
+              ),
             ),
-          if (running)
-            IconButton(
-              tooltip: r.paused ? 'Riprendi ${r.title}' : 'Pausa ${r.title}',
-              onPressed: () => _recorder.setPaused(r, !r.paused),
-              icon: Icon(r.paused ? Icons.play_circle_outline : Icons.pause),
-            ),
-          if (running)
-            IconButton(
-              tooltip: 'Ferma ${r.title}',
-              onPressed: () => _recorder.stop(r),
-              icon: const Icon(Icons.stop),
-            )
-          else
-            IconButton(
-              tooltip: r.state == RecordingState.scheduled
-                  ? 'Annulla ${r.title}'
-                  : 'Elimina ${r.title}',
-              onPressed: () => _remove(r),
-              icon: const Icon(Icons.delete_outline),
-            ),
-        ],
+            if (r.health.bytes > 0)
+              RecordingHealthView(recording: r, free: running ? _spare : null),
+          ],
+        ),
+        isThreeLine: r.health.bytes > 0,
+        onTap: exists && size > 0 ? () => _watch(r) : null,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (exists && size > 0)
+              IconButton(
+                tooltip: 'Guarda ${r.title}',
+                onPressed: () => _watch(r),
+                icon: const Icon(Icons.play_arrow),
+              ),
+            if (running)
+              IconButton(
+                tooltip: r.paused ? 'Riprendi ${r.title}' : 'Pausa ${r.title}',
+                onPressed: () => _recorder.setPaused(r, !r.paused),
+                icon: Icon(r.paused ? Icons.play_circle_outline : Icons.pause),
+              ),
+            if (running)
+              IconButton(
+                tooltip: 'Ferma ${r.title}',
+                onPressed: () => _recorder.stop(r),
+                icon: const Icon(Icons.stop),
+              )
+            else
+              IconButton(
+                tooltip: r.state == RecordingState.scheduled
+                    ? 'Annulla ${r.title}'
+                    : 'Elimina ${r.title}',
+                onPressed: () => _remove(r),
+                icon: const Icon(Icons.delete_outline),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -246,39 +266,57 @@ class _RecordingsPageState extends State<RecordingsPage> {
         ? none
         : '${(m ~/ 60).toString().padLeft(2, '0')}:'
               '${(m % 60).toString().padLeft(2, '0')}';
-    return ListTile(
-      key: Key('rule-${rule.id}'),
-      leading: const Icon(Icons.repeat),
-      title: Text(rule.text),
-      subtitle: Text(
-        [
-          rule.channel ?? 'Tutti i canali',
-          if (rule.days.isNotEmpty)
-            [for (final d in rule.days.toList()..sort()) days[d - 1]].join(' '),
-          if (rule.fromMinute != null || rule.toMinute != null)
-            'tra ${hm(rule.fromMinute, '00:00')} e ${hm(rule.toMinute, '24:00')}',
-          if (rule.keep > 0)
-            rule.keep == 1 ? "tiene l'ultima" : 'tiene le ultime ${rule.keep}',
-          if (!rule.enabled) 'spenta',
-        ].join(' · '),
-      ),
-      onTap: () => showRuleDialog(context, _recorder, rule: rule),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            label: 'Regola ${rule.text}',
-            child: Switch(
-              value: rule.enabled,
-              onChanged: (on) => _recorder.saveRule(rule.copyWith(enabled: on)),
+    return ContextArea(
+      longPress: true,
+      items: () => [
+        contextItem(
+          'Modifica…',
+          () => showRuleDialog(context, _recorder, rule: rule),
+        ),
+        contextItem(
+          rule.enabled ? 'Spegni' : 'Accendi',
+          () => _recorder.saveRule(rule.copyWith(enabled: !rule.enabled)),
+        ),
+        contextItem('Elimina', () => _recorder.removeRule(rule.id)),
+      ],
+      child: ListTile(
+        key: Key('rule-${rule.id}'),
+        leading: const Icon(Icons.repeat),
+        title: Text(rule.text),
+        subtitle: Text(
+          [
+            rule.channel ?? 'Tutti i canali',
+            if (rule.days.isNotEmpty)
+              [for (final d in rule.days.toList()..sort()) days[d - 1]]
+                  .join(' '),
+            if (rule.fromMinute != null || rule.toMinute != null)
+              'tra ${hm(rule.fromMinute, '00:00')} e ${hm(rule.toMinute, '24:00')}',
+            if (rule.keep > 0)
+              rule.keep == 1
+                  ? "tiene l'ultima"
+                  : 'tiene le ultime ${rule.keep}',
+            if (!rule.enabled) 'spenta',
+          ].join(' · '),
+        ),
+        onTap: () => showRuleDialog(context, _recorder, rule: rule),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              label: 'Regola ${rule.text}',
+              child: Switch(
+                value: rule.enabled,
+                onChanged: (on) =>
+                    _recorder.saveRule(rule.copyWith(enabled: on)),
+              ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Elimina la regola ${rule.text}',
-            onPressed: () => _recorder.removeRule(rule.id),
-            icon: const Icon(Icons.delete_outline),
-          ),
-        ],
+            IconButton(
+              tooltip: 'Elimina la regola ${rule.text}',
+              onPressed: () => _recorder.removeRule(rule.id),
+              icon: const Icon(Icons.delete_outline),
+            ),
+          ],
+        ),
       ),
     );
   }

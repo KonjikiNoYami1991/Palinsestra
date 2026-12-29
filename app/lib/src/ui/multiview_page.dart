@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,7 @@ import '../library_controller.dart';
 import '../multiview.dart';
 import '../playback.dart';
 import '../settings.dart';
+import 'context_menu.dart';
 
 /// Apre il multiview. Il canale in visione va nel primo riquadro; all'uscita
 /// si torna al canale del riquadro con l'audio.
@@ -259,86 +262,102 @@ class _Tile extends StatelessWidget {
       selected: selected,
       label: label,
       onTap: () => session.select(index),
-      child: GestureDetector(
-        onTap: () => session.select(index),
-        onDoubleTap: () {
-          session.select(index);
-          session.toggleMaximized();
-        },
-        child: Container(
-          margin: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: Colors.black,
-            // Scelto: bordo spesso, non solo un colore diverso.
-            border: Border.all(
-              color: selected ? scheme.primary : Colors.white24,
-              width: selected ? 3 : 1,
-            ),
+      child: ContextArea(
+        items: () => [
+          contextItem(
+            channel == null ? 'Scegli un canale…' : 'Cambia canale…',
+            onPick,
           ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (channel != null)
-                ExcludeSemantics(
-                  child: session.support.video(context, p.engine),
-                )
-              else
-                Center(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: onPick,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Scegli un canale'),
-                  ),
-                ),
-              if (p.state == PlaybackState.opening)
-                const Center(child: CircularProgressIndicator()),
-              if (channel != null)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: ExcludeSemantics(
-                    child: Container(
-                      color: Colors.black54,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+          if (channel != null) ...[
+            contextItem('Ascolta questo', () => session.select(index)),
+            contextItem('Ingrandisci o rimpicciolisci', () {
+              session.select(index);
+              session.toggleMaximized();
+            }),
+            contextItem('Svuota il riquadro', () => unawaited(p.stop())),
+          ],
+        ],
+        child: GestureDetector(
+          onTap: () => session.select(index),
+          onDoubleTap: () {
+            session.select(index);
+            session.toggleMaximized();
+          },
+          child: Container(
+            margin: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: Colors.black,
+              // Scelto: bordo spesso, non solo un colore diverso.
+              border: Border.all(
+                color: selected ? scheme.primary : Colors.white24,
+                width: selected ? 3 : 1,
+              ),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (channel != null)
+                  ExcludeSemantics(
+                    child: session.support.video(context, p.engine),
+                  )
+                else
+                  Center(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
                       ),
-                      child: Row(
-                        children: [
-                          Text(
-                            '${index + 1}',
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              p.message ?? channel.name,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: p.state == PlaybackState.failed
-                                    ? Colors.redAccent
-                                    : Colors.white,
+                      onPressed: onPick,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Scegli un canale'),
+                    ),
+                  ),
+                if (p.state == PlaybackState.opening)
+                  const Center(child: CircularProgressIndicator()),
+                if (channel != null)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: ExcludeSemantics(
+                      child: Container(
+                        color: Colors.black54,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              '${index + 1}',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ),
-                          Icon(
-                            audio ? Icons.volume_up : Icons.volume_off,
-                            size: 18,
-                            color: audio ? Colors.white : Colors.white54,
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                p.message ?? channel.name,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: p.state == PlaybackState.failed
+                                      ? Colors.redAccent
+                                      : Colors.white,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              audio ? Icons.volume_up : Icons.volume_off,
+                              size: 18,
+                              color: audio ? Colors.white : Colors.white54,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -172,10 +172,10 @@ void main() {
     await settle(tester);
     expect(window.fullscreen, [true]);
 
-    await tester.tap(find.byKey(const Key('touch-next')));
+    await tester.tap(find.byKey(const Key('osd-channel-plus')));
     await settle(tester);
     expect(playback.channel!.key, channels[1].key);
-    await tester.tap(find.byKey(const Key('touch-previous')));
+    await tester.tap(find.byKey(const Key('osd-channel-minus')));
     await settle(tester);
     expect(playback.channel!.key, channels.first.key);
 

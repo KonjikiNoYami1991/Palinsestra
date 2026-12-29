@@ -3,14 +3,13 @@
 
 import 'dart:async';
 
-import 'package:flutter/gestures.dart'
-    show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/rendering.dart' show RenderStack;
 import 'package:material_ui/material_ui.dart';
 
 import '../pip.dart';
 import '../pip_layout.dart';
 import '../playback.dart';
+import 'context_menu.dart';
 import 'touch_scope.dart';
 
 /// Messaggio breve in fondo alla finestra (`null` = niente).
@@ -109,42 +108,32 @@ class _TileState extends State<_Tile> {
     if (messenger.mounted) showPipMessage(messenger, text);
   }
 
-  Future<void> _menu(Offset at) async {
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
+  Future<void> _menu(Offset at) {
     final settings = widget.session.settings;
-    final action = await showMenu<VoidCallback>(
-      context: context,
-      position: RelativeRect.fromRect(
-        at & const Size(1, 1),
-        Offset.zero & overlay.size,
+    return showContextMenu(context, at, [
+      PopupMenuItem(
+        value: _swap,
+        child: const Text('Scambia con il canale grande'),
       ),
-      items: [
-        PopupMenuItem(
-          value: _swap,
-          child: const Text('Scambia con il canale grande'),
+      PopupMenuItem(
+        value: () => widget.session.close(widget.tile),
+        child: const Text('Chiudi il riquadro'),
+      ),
+      const PopupMenuDivider(),
+      for (final c in PipCorner.values)
+        CheckedPopupMenuItem(
+          checked: settings.pipCorner == c,
+          value: () => settings.pipCorner = c,
+          child: Text(c.label),
         ),
-        PopupMenuItem(
-          value: () => widget.session.close(widget.tile),
-          child: const Text('Chiudi il riquadro'),
+      const PopupMenuDivider(),
+      for (final s in PipSize.values)
+        CheckedPopupMenuItem(
+          checked: settings.pipSize == s,
+          value: () => settings.pipSize = s,
+          child: Text(s.label),
         ),
-        const PopupMenuDivider(),
-        for (final c in PipCorner.values)
-          CheckedPopupMenuItem(
-            checked: settings.pipCorner == c,
-            value: () => settings.pipCorner = c,
-            child: Text(c.label),
-          ),
-        const PopupMenuDivider(),
-        for (final s in PipSize.values)
-          CheckedPopupMenuItem(
-            checked: settings.pipSize == s,
-            value: () => settings.pipSize = s,
-            child: Text(s.label),
-          ),
-      ],
-    );
-    action?.call();
+    ]);
   }
 
   @override
@@ -161,13 +150,9 @@ class _TileState extends State<_Tile> {
       canRequestFocus: false,
       skipTraversal: true,
       onFocusChange: (on) => setState(() => _focus = on),
-      child: Listener(
-        onPointerDown: (e) {
-          if (e.kind == PointerDeviceKind.mouse &&
-              e.buttons & kSecondaryMouseButton != 0) {
-            unawaited(_menu(e.position));
-          }
-        },
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        onSecondaryTapUp: (d) => unawaited(_menu(d.globalPosition)),
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           onEnter: (_) => setState(() => _hover = true),

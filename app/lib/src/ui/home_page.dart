@@ -4,8 +4,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
-import 'package:flutter/gestures.dart'
-    show GestureBinding, PointerDeviceKind, kSecondaryMouseButton;
+import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,7 +34,9 @@ import '../tracks.dart';
 import 'about.dart';
 import 'app_menu.dart';
 import 'channel_link_dialog.dart';
+import 'context_menu.dart';
 import 'duplicates_page.dart';
+import 'edge_panel.dart';
 import 'guides_dialog.dart';
 import 'on_top_help.dart';
 import 'rule_dialog.dart';
@@ -577,6 +578,12 @@ class _HomePageState extends State<HomePage> {
 
   void _toggleFullscreen() => _setFullscreen(!_fullscreen);
 
+  void _stepVariant(int delta) {
+    if (player.variantIndex == null) return;
+    unawaited(player.stepVariant(delta));
+    player.showInfo();
+  }
+
   void _zap(int delta) {
     // Da un film non si finisce per sbaglio su un canale; in una serie si
     // passa all'episodio accanto.
@@ -1082,6 +1089,8 @@ class _HomePageState extends State<HomePage> {
   VoidCallback _handler(AppAction a) => switch (a) {
     AppAction.channelUp => () => _zap(1),
     AppAction.channelDown => () => _zap(-1),
+    AppAction.variantNext => () => _stepVariant(1),
+    AppAction.variantPrevious => () => _stepVariant(-1),
     AppAction.lastChannel => _lastChannel,
     AppAction.playPause => _playPause,
     AppAction.rewind => () => _seek(-10),
@@ -1196,6 +1205,7 @@ class _HomePageState extends State<HomePage> {
                             vpn: widget.tools?.vpn,
                             parental: parental,
                             onPicked: () => Navigator.of(context).maybePop(),
+                            onPlaylists: _openPlaylists,
                           ),
                         ),
                       ),
@@ -1205,6 +1215,12 @@ class _HomePageState extends State<HomePage> {
               listenable: Listenable.merge([lib, player, widget.settings]),
               builder: (context, _) {
                 final tv = _tv;
+                final aside = _settingsOpen
+                    ? settingsPanelWidth(
+                        MediaQuery.sizeOf(context).width,
+                        player,
+                      )
+                    : null;
                 Widget pane = PlayerPane(
                   controls: _controls,
                   onControlsHidden: tv ? _videoFocus.requestFocus : null,
@@ -1238,6 +1254,10 @@ class _HomePageState extends State<HomePage> {
                   leading: tv ? _tvButtons() : const [],
                   vpn: widget.tools?.vpn,
                   onLink: _showLink,
+                  menu: tv ? null : _videoMenu,
+                  coverLeft: _edgeOpen && _edgeEnabled(aside)
+                      ? _edgeWidth(context) - _paneLeft
+                      : 0,
                   statsBelow:
                       !_fullscreen &&
                       !_mini &&
@@ -1256,12 +1276,6 @@ class _HomePageState extends State<HomePage> {
                   );
                 }
                 final Widget body;
-                final aside = _settingsOpen
-                    ? settingsPanelWidth(
-                        MediaQuery.sizeOf(context).width,
-                        player,
-                      )
-                    : null;
                 if ((_fullscreen || _mini || tv) && !(tv && lib.isEmpty)) {
                   // Sempre dentro un Padding: il video non si ricrea.
                   body = Padding(
@@ -1290,7 +1304,16 @@ class _HomePageState extends State<HomePage> {
                 // digita un numero.
                 return Stack(
                   children: [
-                    Positioned.fill(child: body),
+                    Positioned.fill(
+                      child: EdgePanel(
+                        key: _edge,
+                        enabled: _edgeEnabled(aside),
+                        width: _edgeWidth(context),
+                        onOpen: (on) => setState(() => _edgeOpen = on),
+                        panel: _edgeContent,
+                        child: body,
+                      ),
+                    ),
                     Positioned(
                       left: 16,
                       // Sopra i messaggi in fondo, che altrimenti lo coprono.
@@ -1571,14 +1594,8 @@ class _HomePageState extends State<HomePage> {
     );
     // Per gli episodi ci sono già i loro pulsanti.
     if (MediaLibrary.isMedia(player.channel)) return const [];
+    // Canale prima e dopo sono già nella barra, con − e +.
     return [
-      button(
-        'touch-previous',
-        'Canale precedente',
-        Icons.skip_previous,
-        () => _zap(-1),
-      ),
-      button('touch-next', 'Canale successivo', Icons.skip_next, () => _zap(1)),
       button(
         'touch-number',
         'Vai al numero del canale',
@@ -1761,6 +1778,16 @@ class _HomePageState extends State<HomePage> {
         line,
         act(AppAction.channelUp, 'Canale successivo', on: hasPlaylists),
         act(AppAction.channelDown, 'Canale precedente', on: hasPlaylists),
+        act(
+          AppAction.variantNext,
+          'Variante successiva',
+          on: player.variantIndex != null,
+        ),
+        act(
+          AppAction.variantPrevious,
+          'Variante precedente',
+          on: player.variantIndex != null,
+        ),
         act(
           AppAction.lastChannel,
           'Ultimo canale guardato',
@@ -2184,8 +2211,133 @@ class _HomePageState extends State<HomePage> {
   static bool _wide(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= 1000;
 
-  /// Nella finestra stretta la colonna non ci sta: si apre il cassetto.
+  // ------------------------------------------------- elenco dal bordo
+
+  final _edge = GlobalKey<EdgePanelState>();
+  bool _edgeOpen = false;
+
+  /// Sotto questa larghezza ci stanno solo i canali.
+  static const _edgeBoth = 760.0;
+
+  /// Solo dove l'elenco non è già a schermo.
+  bool _edgeEnabled(double? aside) {
+    if (_tv || _mini || aside != null || lib.isEmpty) return false;
+    if (_fullscreen) return true;
+    final s = widget.settings;
+    return MediaQuery.sizeOf(context).width >= 700 &&
+        !s.showChannels &&
+        !(_wide(context) && s.showGroups);
+  }
+
+  static double _edgeWidth(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    return width >= _edgeBoth ? 571 : (width - 60).clamp(200, 340);
+  }
+
+  /// Dove comincia il video: a schermo intero al bordo, altrimenti dopo la
+  /// striscia delle colonne nascoste.
+  double get _paneLeft => _fullscreen ? 0 : 49;
+
+  /// Gruppi e canali sopra il video.
+  Widget _edgeContent(BuildContext context) {
+    final channels = _channelPanel(open: null, hide: null);
+    if (MediaQuery.sizeOf(context).width < _edgeBoth) return channels;
+    final settings = widget.settings;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 230,
+          child: _GroupPanel(
+            library: lib,
+            vpn: widget.tools?.vpn,
+            parental: parental,
+            onPlaylists: _openPlaylists,
+            // A schermo intero non c'è dove fermarlo.
+            onPin: _fullscreen
+                ? null
+                : () {
+                    settings
+                      ..showGroups = true
+                      ..showChannels = true;
+                  },
+          ),
+        ),
+        const VerticalDivider(width: 1),
+        Expanded(child: channels),
+      ],
+    );
+  }
+
+  /// Tasto destro sul video: ciò che si può fare adesso con quello che si
+  /// guarda. Le voci sono quelle dei menù in cima alla finestra.
+  ContextItems _videoMenu(Offset at) {
+    final all = _menus();
+    final commands = {
+      for (final g in all)
+        for (final c in g.commands) ?c.action: c,
+    };
+    MenuGroup? group(String label) {
+      for (final g in all) {
+        for (final e in g.entries) {
+          if (e is MenuGroup && e.label == label) return e;
+        }
+      }
+      return null;
+    }
+
+    const line = MenuLine();
+    final channel = player.channel;
+    if (channel == null) {
+      return contextEntries(context, at, [
+        ?commands[AppAction.playPause],
+        ?commands[AppAction.guide],
+        ?commands[AppAction.movies],
+        ?commands[AppAction.recordings],
+        line,
+        MenuCommand('Aggiungi playlist…', _addPlaylist),
+        MenuCommand('Gestore playlist…', _openPlaylists),
+        MenuCommand('Impostazioni…', _openSettings),
+      ]);
+    }
+    return contextEntries(context, at, [
+      ?commands[AppAction.playPause],
+      ?commands[AppAction.stop],
+      ?commands[AppAction.live],
+      line,
+      if (!MediaLibrary.isMedia(channel)) ...[
+        ?commands[AppAction.channelUp],
+        ?commands[AppAction.channelDown],
+        ?commands[AppAction.lastChannel],
+        ?group('Varianti del canale in visione'),
+        line,
+        ?commands[AppAction.favorite],
+        ?commands[AppAction.record],
+      ],
+      ?commands[AppAction.guide],
+      line,
+      ?commands[AppAction.tracks],
+      ?commands[AppAction.mute],
+      ?group('Immagine'),
+      ?group('Timer di spegnimento'),
+      ?commands[AppAction.screenshot],
+      line,
+      ?commands[AppAction.fullscreen],
+      ?commands[AppAction.miniPlayer],
+      ?commands[AppAction.pip],
+      ?commands[AppAction.detach],
+      ?commands[AppAction.alwaysOnTop],
+      line,
+      ?commands[AppAction.stats],
+      MenuCommand('Mostra link…', _showLink),
+      MenuCommand('Impostazioni…', _openSettings),
+    ]);
+  }
+
+  /// Nella finestra stretta la colonna non ci sta: si apre il cassetto. A
+  /// schermo intero, e nel posto delle colonne, l'elenco viene dal bordo.
   void _toggleGroups() {
+    if (_fullscreen) return _edge.currentState?.toggle();
     final scaffold = _scaffold.currentState;
     if (_wide(context) || scaffold == null || !scaffold.hasDrawer) {
       widget.settings.showGroups = !widget.settings.showGroups;
@@ -2196,8 +2348,55 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _toggleChannels() =>
-      widget.settings.showChannels = !widget.settings.showChannels;
+  void _toggleChannels() => _fullscreen
+      ? _edge.currentState?.toggle()
+      : widget.settings.showChannels = !widget.settings.showChannels;
+
+  Widget _channelPanel({
+    required VoidCallback? open,
+    required VoidCallback? hide,
+  }) => _ChannelPanel(
+    library: lib,
+    playback: player,
+    settings: widget.settings,
+    parental: parental,
+    reminders: widget.reminders,
+    recorder: widget.recorder,
+    tools: widget.tools,
+    onRecordings: widget.recorder == null ? null : _openRecordings,
+    onMedia: _openMedia,
+    onGuide: _openGuide,
+    onMultiview: widget.multiview == null ? null : _openMultiview,
+    onPip: widget.pip == null ? null : _addPip,
+    searchFocus: _searchFocus,
+    onSettings: _openSettings,
+    onVpn: _openVpn,
+    onPlaylists: _openPlaylists,
+    onOpenGroups: open,
+    onHide: hide,
+    menu: _listMenu,
+  );
+
+  /// Tasto destro nell'elenco, fuori dai canali.
+  ContextItems _listMenu(Offset at) {
+    MenuGroup? group(String label) {
+      for (final g in _menus()) {
+        for (final e in g.entries) {
+          if (e is MenuGroup && e.label == label) return e;
+        }
+      }
+      return null;
+    }
+
+    return contextEntries(context, at, [
+      ?group('Ordina'),
+      ?group('Filtra'),
+      const MenuLine(),
+      MenuCommand('Aggiorna le playlist', lib.loading ? null : lib.refreshNow),
+      MenuCommand('Aggiungi playlist…', _addPlaylist),
+      MenuCommand('Gestore playlist…', _openPlaylists),
+    ]);
+  }
 
   /// [aside]: spazio occupato dalle impostazioni al posto delle colonne.
   Widget _mainLayout(Widget pane, double? aside) {
@@ -2208,25 +2407,9 @@ class _HomePageState extends State<HomePage> {
     final phone = width < 700, wide = _wide(context);
     final settings = widget.settings;
     final groups = wide && settings.showGroups;
-    final channels = _ChannelPanel(
-      library: lib,
-      playback: player,
-      settings: settings,
-      parental: parental,
-      reminders: widget.reminders,
-      recorder: widget.recorder,
-      tools: widget.tools,
-      onRecordings: widget.recorder == null ? null : _openRecordings,
-      onMedia: _openMedia,
-      onGuide: _openGuide,
-      onMultiview: widget.multiview == null ? null : _openMultiview,
-      onPip: widget.pip == null ? null : _addPip,
-      searchFocus: _searchFocus,
-      onSettings: _openSettings,
-      onVpn: _openVpn,
-      onPlaylists: _openPlaylists,
-      onOpenGroups: groups ? null : _toggleGroups,
-      onHide: phone ? null : _toggleChannels,
+    final channels = _channelPanel(
+      open: groups ? null : _toggleGroups,
+      hide: phone ? null : _toggleChannels,
     );
     if (phone) {
       return Column(
@@ -2273,6 +2456,7 @@ class _HomePageState extends State<HomePage> {
               vpn: widget.tools?.vpn,
               parental: parental,
               onHide: _toggleGroups,
+              onPlaylists: _openPlaylists,
               // Scelto un gruppo, si vogliono vedere i suoi canali.
               onPicked: () => settings.showChannels = true,
             ),
@@ -2529,7 +2713,7 @@ class UnlessTyping extends ShortcutActivator {
 
   final ShortcutActivator inner;
 
-  static bool get _typing {
+  static bool get typing {
     final c = FocusManager.instance.primaryFocus?.context;
     return c != null &&
         (c.widget is EditableText ||
@@ -2541,7 +2725,7 @@ class UnlessTyping extends ShortcutActivator {
 
   @override
   bool accepts(KeyEvent event, HardwareKeyboard state) =>
-      !_typing && inner.accepts(event, state);
+      !typing && inner.accepts(event, state);
 
   @override
   String debugDescribeKeys() => inner.debugDescribeKeys();
@@ -2632,7 +2816,13 @@ class _GroupPanel extends StatelessWidget {
     this.vpn,
     this.onPicked,
     this.onHide,
+    this.onPin,
+    this.onPlaylists,
   });
+
+  /// Ferma il pannello comparso dal bordo.
+  final VoidCallback? onPin;
+  final VoidCallback? onPlaylists;
 
   final VpnController? vpn;
   final ParentalControl parental;
@@ -2655,29 +2845,47 @@ class _GroupPanel extends StatelessWidget {
         library: library,
         parental: parental,
         vpn: vpn,
+        onPlaylists: onPlaylists,
       ),
     );
-    final selected = library.favoriteListId != null
-        ? null
-        : library.groupPath.join(GroupNode.pathKeySeparator);
     Widget tile(GroupNode g, int depth) {
-      final key = g.path.join(GroupNode.pathKeySeparator);
+      final subs = library.subgroups(g);
+      final closed = library.isClosed(g);
       // Clic destro o pressione lunga: sposta su/giù o torna all'ordine
       // della playlist (anche da telecomando, senza trascinare).
       final item = Builder(
-        builder: (context) => Listener(
-          onPointerDown: (e) {
-            if (e.kind == PointerDeviceKind.mouse &&
-                e.buttons & kSecondaryMouseButton != 0) {
-              menu(context, g, e.position);
-            }
-          },
+        builder: (context) => GestureDetector(
+          excludeFromSemantics: true,
+          onSecondaryTapUp: (d) => menu(context, g, d.globalPosition),
           child: ListTile(
             key: ValueKey('group-${g.pathKey}'),
             dense: true,
-            contentPadding: EdgeInsets.only(left: 16.0 + depth * 14, right: 8),
-            selected: key == selected,
-            title: Text(g.name, overflow: TextOverflow.ellipsis),
+            contentPadding: EdgeInsets.only(
+              left: subs.isEmpty ? 16.0 + depth * 14 : 4.0 + depth * 14,
+              right: 8,
+            ),
+            horizontalTitleGap: 0,
+            minLeadingWidth: 0,
+            selected: library.isShownAsSelected(g),
+            // Playlist o gruppo con altri gruppi dentro: si chiude.
+            leading: subs.isEmpty
+                ? null
+                : IconButton(
+                    key: ValueKey('fold-${g.pathKey}'),
+                    tooltip: closed ? 'Apri ${g.name}' : 'Chiudi ${g.name}',
+                    onPressed: () => library.toggleGroup(g),
+                    icon: Icon(
+                      closed ? Icons.chevron_right : Icons.expand_more,
+                      size: 20,
+                    ),
+                  ),
+            title: Text(
+              g.name,
+              overflow: TextOverflow.ellipsis,
+              style: g.unit == null
+                  ? null
+                  : const TextStyle(fontWeight: FontWeight.w600),
+            ),
             trailing: Text('${g.allChannels.length}'),
             onTap: () {
               library.selectGroup(g.path);
@@ -2690,8 +2898,7 @@ class _GroupPanel extends StatelessWidget {
           ),
         ),
       );
-      final subs = library.subgroups(g);
-      if (subs.isEmpty) return item;
+      if (subs.isEmpty || closed) return item;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [item, for (final s in subs) tile(s, depth + 1)],
@@ -2699,6 +2906,8 @@ class _GroupPanel extends StatelessWidget {
     }
 
     final favoriteSelected = library.favoriteListId;
+    final foldable = library.foldableGroups.toList();
+    final allClosed = foldable.every(library.isClosed);
     return ListView(
       children: [
         ListTile(
@@ -2706,8 +2915,14 @@ class _GroupPanel extends StatelessWidget {
           contentPadding: const EdgeInsets.only(left: 16, right: 4),
           horizontalTitleGap: 12,
           title: const Text('Tutti i canali'),
-          trailing: switch (onHide) {
-            final hide? => IconButton(
+          trailing: switch ((onPin, onHide)) {
+            (final pin?, _) => IconButton(
+              key: const Key('pin-lists'),
+              tooltip: 'Tieni sempre visibili gruppi e canali',
+              onPressed: pin,
+              icon: const Icon(Icons.push_pin_outlined),
+            ),
+            (_, final hide?) => IconButton(
               key: const Key('hide-groups'),
               tooltip: 'Nascondi i gruppi (B)',
               onPressed: hide,
@@ -2740,25 +2955,56 @@ class _GroupPanel extends StatelessWidget {
           ),
         ),
         for (final l in library.favoriteLists)
-          ListTile(
-            key: ValueKey('fav-${l.id}'),
-            dense: true,
-            leading: const Icon(Icons.star, size: 20),
-            title: Text(l.name, overflow: TextOverflow.ellipsis),
-            selected: favoriteSelected == l.id,
-            onTap: () {
-              library.selectFavorites(l.id);
-              onPicked?.call();
-            },
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('${library.favoritesOf(l.id).length}'),
-                _FavoriteListMenu(library: library, list: l),
-              ],
+          ContextArea(
+            longPress: true,
+            items: () => [
+              for (final (action, label) in _FavoriteListMenu.actions)
+                contextItem(
+                  label,
+                  () => unawaited(
+                    _FavoriteListMenu.run(context, library, l, action),
+                  ),
+                ),
+            ],
+            child: ListTile(
+              key: ValueKey('fav-${l.id}'),
+              dense: true,
+              leading: const Icon(Icons.star, size: 20),
+              title: Text(l.name, overflow: TextOverflow.ellipsis),
+              selected: favoriteSelected == l.id,
+              onTap: () {
+                library.selectFavorites(l.id);
+                onPicked?.call();
+              },
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${library.favoritesOf(l.id).length}'),
+                  _FavoriteListMenu(library: library, list: l),
+                ],
+              ),
             ),
           ),
         const Divider(height: 1),
+        if (foldable.isNotEmpty)
+          ListTile(
+            dense: true,
+            title: Text(
+              library.topGroups.any((g) => g.unit != null)
+                  ? 'Playlist e gruppi'
+                  : 'Gruppi',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            trailing: IconButton(
+              key: const Key('fold-all'),
+              tooltip: allClosed ? 'Apri tutto' : 'Chiudi tutto',
+              onPressed: () => library.setAllClosed(!allClosed),
+              icon: Icon(
+                allClosed ? Icons.unfold_more : Icons.unfold_less,
+                size: 20,
+              ),
+            ),
+          ),
         for (final g in library.topGroups) tile(g, 0),
       ],
     );
@@ -2773,8 +3019,10 @@ Future<void> _showGroupMenu(
   required LibraryController library,
   required ParentalControl parental,
   required VpnController? vpn,
+  VoidCallback? onPlaylists,
 }) async {
   final g = group;
+  final folds = library.subgroups(g).isNotEmpty;
   final parent = library.library?.group(g.path.sublist(0, g.path.length - 1));
   if (parent == null) return;
   final siblings = library.subgroups(parent);
@@ -2787,6 +3035,22 @@ Future<void> _showGroupMenu(
       Offset.zero & overlay.size,
     ),
     items: [
+      if (folds) ...[
+        PopupMenuItem(
+          key: const Key('group-fold'),
+          value: () => library.toggleGroup(g),
+          child: Text(library.isClosed(g) ? 'Apri' : 'Chiudi'),
+        ),
+        PopupMenuItem(
+          value: () => library.setAllClosed(true),
+          child: const Text('Chiudi tutto'),
+        ),
+        PopupMenuItem(
+          value: () => library.setAllClosed(false),
+          child: const Text('Apri tutto'),
+        ),
+        const PopupMenuDivider(),
+      ],
       PopupMenuItem(
         key: const Key('group-up'),
         enabled: i > 0,
@@ -2812,6 +3076,19 @@ Future<void> _showGroupMenu(
         label: g.name,
         route: RouteTarget.routeOf(g),
       ),
+      if (g.unit != null) ...[
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          enabled: !library.loading,
+          value: library.refreshNow,
+          child: const Text('Aggiorna le playlist'),
+        ),
+        if (onPlaylists != null)
+          PopupMenuItem(
+            value: onPlaylists,
+            child: const Text('Gestore playlist…'),
+          ),
+      ],
     ],
   );
   action?.call();
@@ -2837,7 +3114,11 @@ class _ChannelPanel extends StatelessWidget {
     this.onHide,
     this.onMultiview,
     this.onPip,
+    required this.menu,
   });
+
+  /// Tasto destro fuori dai canali.
+  final ContextItems Function(Offset at) menu;
 
   /// Apre un canale in un riquadro (se l'app lo offre).
   final ValueChanged<ChannelNode>? onPip;
@@ -2878,7 +3159,7 @@ class _ChannelPanel extends StatelessWidget {
     final channels = library.visibleChannels;
     final current = playback.channel?.key;
     final problem = library.credentialProblem;
-    return Column(
+    final column = Column(
       children: [
         if (tools?.updater case final updater?) UpdateNotice(updater: updater),
         if (tools?.vpn case final vpn?) _VpnNotice(vpn: vpn),
@@ -3099,6 +3380,12 @@ class _ChannelPanel extends StatelessWidget {
               : _ChannelList(
                   channels: channels,
                   playback: playback,
+                  onLink: (c, v) => _guarded(
+                    context,
+                    parental,
+                    _playlistsLocked,
+                    () => showChannelLink(context, c, variant: v),
+                  ),
                   tile: (channel, open, onVariants) => _ChannelTile(
                     channel: channel,
                     library: library,
@@ -3117,6 +3404,7 @@ class _ChannelPanel extends StatelessWidget {
         ),
       ],
     );
+    return ContextArea(itemsAt: menu, child: column);
   }
 }
 
@@ -3127,11 +3415,15 @@ class _ChannelList extends StatefulWidget {
     required this.channels,
     required this.playback,
     required this.tile,
+    required this.onLink,
   });
 
   final List<ChannelNode> channels;
   final PlaybackController playback;
   final Widget Function(ChannelNode c, bool open, VoidCallback onVariants) tile;
+
+  /// Mostra il link di una variante.
+  final void Function(ChannelNode c, ChannelVariant v) onLink;
 
   @override
   State<_ChannelList> createState() => _ChannelListState();
@@ -3183,7 +3475,7 @@ class _ChannelListState extends State<_ChannelList> with TouchRows {
   Widget _variantTile(BuildContext context, ChannelNode c, int n) {
     final v = c.variants[n], p = widget.playback;
     final watching = p.channel?.key == c.key && p.variant?.key == v.key;
-    return ListTile(
+    final tile = ListTile(
       key: ValueKey('variant-${c.key.value}-$n'),
       dense: true,
       contentPadding: const EdgeInsets.only(left: 40, right: 16),
@@ -3203,6 +3495,14 @@ class _ChannelListState extends State<_ChannelList> with TouchRows {
         overflow: TextOverflow.ellipsis,
       ),
       onTap: () => p.play(c, variant: v),
+    );
+    return ContextArea(
+      longPress: true,
+      items: () => [
+        contextItem('Guarda questa variante', () => p.play(c, variant: v)),
+        contextItem('Mostra link…', () => widget.onLink(c, v)),
+      ],
+      child: tile,
     );
   }
 }
@@ -3249,15 +3549,11 @@ class _ChannelTile extends StatelessWidget {
     final now = library.nowNext(channel.primary)?.now;
     final logo = channel.primary.entry.attribute('tvg-logo');
     // Clic destro o pressione lunga: menù del canale.
-    // Listener e non GestureDetector: niente nodo di accessibilità in più
-    // senza nome; la pressione lunga passa dal ListTile (e dai lettori).
-    return Listener(
-      onPointerDown: (e) {
-        if (e.kind == PointerDeviceKind.mouse &&
-            e.buttons & kSecondaryMouseButton != 0) {
-          _menu(context, e.position);
-        }
-      },
+    // Niente nodo di accessibilità in più senza nome; la pressione lunga passa
+    // dal ListTile (e dai lettori).
+    return GestureDetector(
+      excludeFromSemantics: true,
+      onSecondaryTapUp: (d) => _menu(context, d.globalPosition),
       child: ListTile(
         onLongPress: () {
           final box = context.findRenderObject()! as RenderBox;
@@ -3601,43 +3897,52 @@ class _FavoriteListMenu extends StatelessWidget {
   Widget build(BuildContext context) => PopupMenuButton<String>(
     tooltip: 'Opzioni della lista',
     icon: const Icon(Icons.more_vert, size: 18),
-    onSelected: (action) async {
-      switch (action) {
-        case 'rename':
-          final name = await askName(
-            context,
-            title: 'Rinomina lista',
-            initial: list.name,
-          );
-          if (name != null) await library.renameFavoriteList(list.id, name);
-        case 'delete':
-          final ok = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: Text('Eliminare "${list.name}"?'),
-              content: const Text(
-                'Si elimina solo la lista: i canali restano nelle playlist.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Annulla'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Elimina'),
-                ),
-              ],
-            ),
-          );
-          if (ok ?? false) await library.deleteFavoriteList(list.id);
-      }
-    },
-    itemBuilder: (_) => const [
-      PopupMenuItem(value: 'rename', child: Text('Rinomina')),
-      PopupMenuItem(value: 'delete', child: Text('Elimina')),
+    onSelected: (action) => run(context, library, list, action),
+    itemBuilder: (_) => [
+      for (final (action, label) in actions)
+        PopupMenuItem(value: action, child: Text(label)),
     ],
   );
+
+  static const actions = [('rename', 'Rinomina'), ('delete', 'Elimina')];
+
+  static Future<void> run(
+    BuildContext context,
+    LibraryController library,
+    FavoriteList list,
+    String action,
+  ) async {
+    switch (action) {
+      case 'rename':
+        final name = await askName(
+          context,
+          title: 'Rinomina lista',
+          initial: list.name,
+        );
+        if (name != null) await library.renameFavoriteList(list.id, name);
+      case 'delete':
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text('Eliminare "${list.name}"?'),
+            content: const Text(
+              'Si elimina solo la lista: i canali restano nelle playlist.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Annulla'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Elimina'),
+              ),
+            ],
+          ),
+        );
+        if (ok ?? false) await library.deleteFavoriteList(list.id);
+    }
+  }
 }
 
 /// Campo di ricerca con le ricerche recenti (quelle da cui si è poi

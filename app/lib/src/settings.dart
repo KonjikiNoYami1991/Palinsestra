@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,6 +90,7 @@ class AppSettings extends ChangeNotifier {
     this._stillWatchingHours = 0,
     List<String> recentSearches = const [],
     Map<String, List<String>> groupOrder = const {},
+    Set<String> closedGroups = const {},
     Map<String, int> channelNumbers = const {},
     Map<AppAction, List<LogicalKeyboardKey>> keyBindings = const {},
     this._volumeNormalization = false,
@@ -105,6 +106,7 @@ class AppSettings extends ChangeNotifier {
        _groupOrder = {
          for (final e in groupOrder.entries) e.key: List.of(e.value),
        },
+       _closedGroups = {...closedGroups},
        _channelNumbers = Map.of(channelNumbers),
        _keys = {
          for (final MapEntry(:key, :value) in keyBindings.entries)
@@ -211,6 +213,10 @@ class AppSettings extends ChangeNotifier {
           for (final MapEntry(:key, :value) in m.entries)
             if (value is List<Object?>) key: value.whereType<String>().toList(),
         },
+        _ => const {},
+      },
+      closedGroups: switch (data['closedGroups']) {
+        final List<Object?> l => l.whereType<String>().toSet(),
         _ => const {},
       },
       channelNumbers: switch (data['channelNumbers']) {
@@ -385,6 +391,7 @@ class AppSettings extends ChangeNotifier {
       ..clear()
       ..addAll(p._recentSearches);
     _groupOrder = p._groupOrder;
+    _closedGroups = p._closedGroups;
     _channelNumbers = p._channelNumbers;
     _keys
       ..clear()
@@ -445,6 +452,12 @@ class AppSettings extends ChangeNotifier {
       true,
     );
   }
+
+  /// Playlist e gruppi chiusi (vedi `LibraryController.closedGroups`).
+  Set<String> _closedGroups;
+  Set<String> get closedGroups => Set.unmodifiable(_closedGroups);
+  set closedGroups(Set<String> v) =>
+      _set(() => _closedGroups = {...v}, !setEquals(v, _closedGroups));
 
   /// Numeri dati ai canali (vedi `LibraryController.numbers`).
   Map<String, int> _channelNumbers;
@@ -816,6 +829,7 @@ class AppSettings extends ChangeNotifier {
     'stillWatchingHours': _stillWatchingHours,
     if (_recentSearches.isNotEmpty) 'recentSearches': _recentSearches,
     if (_groupOrder.isNotEmpty) 'groupOrder': _groupOrder,
+    if (_closedGroups.isNotEmpty) 'closedGroups': _closedGroups.toList(),
     if (_channelNumbers.isNotEmpty) 'channelNumbers': _channelNumbers,
     if (_keys.isNotEmpty)
       'keyBindings': {
@@ -921,6 +935,7 @@ class AppSettings extends ChangeNotifier {
   VoidCallback bind(LibraryController library, PlaybackController playback) {
     library.setChannelSort(_channelSort);
     if (_groupOrder.isNotEmpty) library.setGroupOrder(_groupOrder);
+    if (_closedGroups.isNotEmpty) library.setClosedGroups(_closedGroups);
     if (_channelNumbers.isNotEmpty) library.setNumbers(_channelNumbers);
     playback.sleepTimer.action = _sleepAction;
     var hwdec = _hardwareDecoding;
@@ -992,6 +1007,7 @@ class AppSettings extends ChangeNotifier {
       if (applying) return;
       channelSort = library.channelSort;
       groupOrder = library.groupOrder;
+      closedGroups = library.closedGroups;
       channelNumbers = library.numbers;
       resume();
     }
@@ -1008,6 +1024,7 @@ class AppSettings extends ChangeNotifier {
       if (!_sameOrder(library.groupOrder, _groupOrder)) {
         library.setGroupOrder(_groupOrder);
       }
+      library.setClosedGroups(_closedGroups);
       if (!mapEquals(library.numbers, _channelNumbers)) {
         library.setNumbers(_channelNumbers);
       }

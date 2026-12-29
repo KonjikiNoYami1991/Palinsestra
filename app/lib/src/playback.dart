@@ -440,6 +440,22 @@ class PlaybackController extends ChangeNotifier {
     await _open(variant ?? channel.primary);
   }
 
+  /// Posizione della variante in visione tra quelle del canale (`null` = non
+  /// c'è scelta).
+  int? get variantIndex {
+    final c = _channel, v = _variant;
+    if (c == null || v == null || c.isFlat) return null;
+    final i = c.variants.indexWhere((x) => x.key == v.key);
+    return i < 0 ? null : i;
+  }
+
+  /// Variante successiva (+1) o precedente (−1) dello stesso canale, in tondo.
+  Future<void> stepVariant(int delta) async {
+    final i = variantIndex, c = _channel;
+    if (i == null || c == null) return;
+    await play(c, variant: c.variants[(i + delta) % c.variants.length]);
+  }
+
   /// Un film che finisce si ferma lì. Una diretta non finisce: se la sorgente
   /// chiude si riapre subito, o come per un errore se era appena partita.
   void _onEnded() {

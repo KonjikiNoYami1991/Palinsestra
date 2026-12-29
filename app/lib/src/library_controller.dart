@@ -257,6 +257,54 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     notifyListeners();
   }
 
+  /// Playlist e gruppi chiusi nell'elenco (`pathKey`): i loro sottogruppi non
+  /// si vedono. Salvati nelle preferenze, come l'ordine.
+  Set<String> get closedGroups => Set.unmodifiable(_closedGroups);
+  Set<String> _closedGroups = const {};
+
+  void setClosedGroups(Set<String> keys) {
+    if (setEquals(keys, _closedGroups)) return;
+    _closedGroups = {...keys};
+    notifyListeners();
+  }
+
+  /// Chiuso: ha dei sottogruppi, e non si vedono.
+  bool isClosed(GroupNode g) => _closedGroups.contains(g.pathKey);
+
+  void toggleGroup(GroupNode g) => setClosedGroups(
+    isClosed(g)
+        ? ({..._closedGroups}..remove(g.pathKey))
+        : {..._closedGroups, g.pathKey},
+  );
+
+  /// Gruppi visibili che si possono chiudere, a ogni livello.
+  Iterable<GroupNode> get foldableGroups sync* {
+    Iterable<GroupNode> inside(GroupNode? g) sync* {
+      for (final s in subgroups(g)) {
+        if (subgroups(s).isNotEmpty) yield s;
+        yield* inside(s);
+      }
+    }
+
+    yield* inside(_library?.root);
+  }
+
+  /// Chiude o apre tutte le playlist e tutti i gruppi.
+  void setAllClosed(bool closed) => setClosedGroups({
+    if (closed)
+      for (final g in foldableGroups) g.pathKey,
+  });
+
+  /// Il gruppo da evidenziare è [g]: quello scelto, o quello chiuso che lo
+  /// contiene.
+  bool isShownAsSelected(GroupNode g) {
+    if (_favoriteList != null || _groupPath.length < g.path.length) {
+      return false;
+    }
+    return listEquals(_groupPath.sublist(0, g.path.length), g.path) &&
+        (_groupPath.length == g.path.length || isClosed(g));
+  }
+
   /// `true` se i figli di [parent] hanno un ordine scelto a mano.
   bool hasGroupOrder(GroupNode? parent) =>
       _groupOrder.containsKey(parent?.pathKey ?? '');

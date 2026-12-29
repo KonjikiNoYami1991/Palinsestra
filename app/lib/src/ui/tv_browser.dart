@@ -144,10 +144,19 @@ class TvBrowserState extends State<TvBrowser> {
         _Kind.group,
         g.name,
         depth: depth,
+        // Chiuso o aperto: si cambia dalle opzioni (OK tenuto premuto).
+        icon: lib.subgroups(g).isEmpty
+            ? null
+            : lib.isClosed(g)
+            ? Icons.chevron_right
+            : Icons.expand_more,
         count: g.allChannels.length,
         group: g,
       );
-      for (final s in lib.subgroups(g)) {
+      final subs = lib.subgroups(g);
+      final closed = lib.isClosed(g);
+      if (closed) return;
+      for (final s in subs) {
         yield* tree(s, depth + 1);
       }
     }
@@ -178,9 +187,7 @@ class TvBrowserState extends State<TvBrowser> {
       (e) => switch (e.kind) {
         _Kind.all => lib.favoriteListId == null && lib.groupPath.isEmpty,
         _Kind.favorites => e.list == lib.favoriteListId,
-        _Kind.group =>
-          lib.favoriteListId == null &&
-              e.group!.path.join('\n') == lib.groupPath.join('\n'),
+        _Kind.group => lib.isShownAsSelected(e.group!),
         _ => false,
       },
     );
@@ -528,11 +535,11 @@ class TvBrowserState extends State<TvBrowser> {
 
   Widget _groupRow(TextTheme t, _Entry e, Color color) => Row(
     children: [
+      SizedBox(width: e.depth * 12),
       if (e.icon case final icon?) ...[
         Icon(icon, size: 20, color: color),
         const SizedBox(width: 8),
-      ] else
-        SizedBox(width: e.depth * 12),
+      ],
       Expanded(
         child: Text(
           e.label,

@@ -5,6 +5,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
+import 'context_menu.dart';
 import 'credentials_dialog.dart';
 import 'duplicates_page.dart';
 import 'epg_coverage_view.dart';
@@ -211,58 +212,91 @@ class _SourceList extends StatelessWidget {
         ];
         return Padding(
           padding: EdgeInsetsDirectional.only(start: 24.0 * row.depth),
-          child: ListTile(
-            key: ValueKey('source-row-$r'),
-            autofocus: r == 0,
-            selected: s.id == selected,
-            leading: Icon(
-              error != null
-                  ? Icons.error_outline
-                  : derived
-                  ? Icons.account_tree_outlined
-                  : s.enabled
-                  ? Icons.check_circle_outline
-                  : Icons.pause_circle_outline,
-              color: error != null ? theme.colorScheme.error : null,
-              semanticLabel: error != null
-                  ? 'in errore'
-                  : derived
-                  ? 'playlist derivata'
-                  : s.enabled
-                  ? 'attiva'
-                  : 'disattivata',
-            ),
-            title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              parts.isEmpty ? 'priorità ${i + 1}' : parts.join(' · '),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () => onOpen(s),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Più priorità',
-                  icon: const Icon(Icons.arrow_upward),
-                  onPressed: i == 0 ? null : () => library.moveSource(s.id, -1),
-                ),
-                IconButton(
-                  tooltip: 'Meno priorità',
-                  icon: const Icon(Icons.arrow_downward),
-                  onPressed: i == sources.length - 1
-                      ? null
-                      : () => library.moveSource(s.id, 1),
-                ),
-                Tooltip(
-                  message: 'Playlist attiva',
-                  child: Switch(
-                    value: s.enabled,
-                    onChanged: (v) =>
-                        library.editSource(s.copyWith(enabled: v)),
+          child: ContextArea(
+            longPress: true,
+            items: () => [
+              contextItem('Apri', () => onOpen(s)),
+              contextItem(
+                'Aggiorna',
+                library.loading
+                    ? null
+                    : () => library.refreshNow(sourceId: s.id),
+              ),
+              contextItem(
+                s.enabled ? 'Disattiva' : 'Attiva',
+                () => library.editSource(s.copyWith(enabled: !s.enabled)),
+              ),
+              contextItem(
+                'Più priorità',
+                i == 0 ? null : () => library.moveSource(s.id, -1),
+              ),
+              contextItem(
+                'Meno priorità',
+                i == sources.length - 1
+                    ? null
+                    : () => library.moveSource(s.id, 1),
+              ),
+              const PopupMenuDivider(),
+              contextItem(
+                'Elimina…',
+                () => confirmRemoveSource(context, library, s),
+              ),
+            ],
+            child: ListTile(
+              key: ValueKey('source-row-$r'),
+              autofocus: r == 0,
+              selected: s.id == selected,
+              leading: Icon(
+                error != null
+                    ? Icons.error_outline
+                    : derived
+                    ? Icons.account_tree_outlined
+                    : s.enabled
+                    ? Icons.check_circle_outline
+                    : Icons.pause_circle_outline,
+                color: error != null ? theme.colorScheme.error : null,
+                semanticLabel: error != null
+                    ? 'in errore'
+                    : derived
+                    ? 'playlist derivata'
+                    : s.enabled
+                    ? 'attiva'
+                    : 'disattivata',
+              ),
+              title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                parts.isEmpty ? 'priorità ${i + 1}' : parts.join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: () => onOpen(s),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Più priorità',
+                    icon: const Icon(Icons.arrow_upward),
+                    onPressed: i == 0
+                        ? null
+                        : () => library.moveSource(s.id, -1),
                   ),
-                ),
-              ],
+                  IconButton(
+                    tooltip: 'Meno priorità',
+                    icon: const Icon(Icons.arrow_downward),
+                    onPressed: i == sources.length - 1
+                        ? null
+                        : () => library.moveSource(s.id, 1),
+                  ),
+                  Tooltip(
+                    message: 'Playlist attiva',
+                    child: Switch(
+                      value: s.enabled,
+                      onChanged: (v) =>
+                          library.editSource(s.copyWith(enabled: v)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );

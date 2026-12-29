@@ -174,6 +174,42 @@ class StreamStats {
     _ => '$n canali',
   };
 
+  /// Nome comune di un codec (`h264` → `H.264`).
+  static String codec(String c) => switch (c.toLowerCase().split(' ').first) {
+    'h264' || 'avc' || 'avc1' => 'H.264',
+    'hevc' || 'h265' || 'hvc1' => 'HEVC',
+    'mpeg2video' => 'MPEG-2',
+    'av1' => 'AV1',
+    'vp9' => 'VP9',
+    'aac' || 'aac_latm' => 'AAC',
+    'ac3' => 'Dolby Digital',
+    'eac3' => 'Dolby Digital+',
+    'mp2' || 'mp2float' => 'MP2',
+    'mp3' || 'mp3float' => 'MP3',
+    'opus' => 'Opus',
+    final other => other.toUpperCase(),
+  };
+
+  /// Le cose che si vogliono sapere a colpo d'occhio, per la barra del canale.
+  /// Ciò che non si sa non c'è: tutto il resto è nelle info tecniche.
+  List<String> get summary => [
+    if (height case final h?)
+      [if (width case final w?) '$w×$h', ?qualityLabel].join(' '),
+    if (fps case final f? when f > 0)
+      '${f.toStringAsFixed((f - f.round()).abs() < 0.02 ? 0 : 2).replaceAll('.', ',')} fps',
+    [
+      if (videoCodec case final c? when c.isNotEmpty) codec(c),
+      ?_depth,
+    ].join(' '),
+    if (gamma == 'pq') 'HDR10' else if (gamma == 'hlg') 'HDR HLG',
+    [
+      if (audioCodec case final c? when c.isNotEmpty) codec(c),
+      if (audioChannels case final n?) speakers(n),
+      if (_language case final l when l != missing) l.toUpperCase(),
+    ].join(' '),
+    if (videoBitrate case final b? when b > 0) formatBitrate(b),
+  ].where((x) => x.isNotEmpty).toList();
+
   /// Etichetta breve della risoluzione (`null` = non si sa).
   String? get qualityLabel => height == null
       ? null

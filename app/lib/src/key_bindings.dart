@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 enum AppAction {
   channelUp('Canale successivo'),
   channelDown('Canale precedente'),
+  variantNext('Variante successiva del canale'),
+  variantPrevious('Variante precedente del canale'),
   lastChannel('Ultimo canale guardato (e ritorno)'),
   playPause("Pausa e ripresa, o riprendi l'ultimo canale"),
   rewind('Indietro di 10 secondi'),
@@ -58,6 +60,9 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
     LogicalKeyboardKey.channelDown,
     LogicalKeyboardKey.mediaTrackPrevious,
   ],
+  AppAction.variantNext: [LogicalKeyboardKey.keyQ],
+  // Le varianti girano in tondo: per tornare indietro basta il primo tasto.
+  AppAction.variantPrevious: [],
   AppAction.lastChannel: [
     LogicalKeyboardKey.backspace,
     LogicalKeyboardKey.colorF2Yellow,

@@ -15,6 +15,7 @@ import '../playback.dart';
 import '../settings.dart';
 import '../window.dart';
 import 'app_menu.dart';
+import 'context_menu.dart';
 import 'channel_link_dialog.dart';
 import 'focus_ring.dart';
 import 'home_page.dart' show UnlessTyping;
@@ -201,6 +202,8 @@ class _DetachedPageState extends State<DetachedPage> {
   VoidCallback? _handler(AppAction a) => switch (a) {
     AppAction.channelUp => () => _zap(1),
     AppAction.channelDown => () => _zap(-1),
+    AppAction.variantNext => () => unawaited(player.stepVariant(1)),
+    AppAction.variantPrevious => () => unawaited(player.stepVariant(-1)),
     AppAction.lastChannel => () {
       if (player.previous case final p?) player.play(p);
     },
@@ -309,6 +312,11 @@ class _DetachedPageState extends State<DetachedPage> {
         act(AppAction.channelUp, 'Canale successivo'),
         act(AppAction.channelDown, 'Canale precedente'),
         act(
+          AppAction.variantNext,
+          'Variante successiva',
+          on: player.variantIndex != null,
+        ),
+        act(
           AppAction.lastChannel,
           'Ultimo canale guardato',
           on: player.previous != null,
@@ -406,20 +414,15 @@ class _DetachedPageState extends State<DetachedPage> {
       onTop: _onTop,
       onToggleOnTop: _toggleOnTop,
       onLink: _showLink,
+      menu: (at) => contextEntries(context, at, [
+        for (final g in _menus())
+          if (const {'Canali', 'Riproduzione', 'Vista'}.contains(g.label)) ...[
+            const MenuLine(),
+            if (g.label == 'Canali') ...g.entries else g,
+          ],
+      ]),
       extra: [
         button('detached-link', 'Mostra link', Icons.link, _showLink),
-        button(
-          'detached-previous',
-          'Canale precedente (PagSu)',
-          Icons.skip_previous,
-          () => _zap(-1),
-        ),
-        button(
-          'detached-next',
-          'Canale successivo (PagGiù)',
-          Icons.skip_next,
-          () => _zap(1),
-        ),
         button(
           'detached-list',
           _list ? 'Chiudi la lista dei canali' : 'Lista dei canali',
@@ -466,10 +469,25 @@ class _DetachedPageState extends State<DetachedPage> {
                 ? const Center(child: Text('Nessun canale'))
                 : ListView.builder(
                     itemCount: all.length,
-                    itemBuilder: (context, i) => ListTile(
-                      title: Text(all[i].name, overflow: TextOverflow.ellipsis),
-                      selected: all[i].key == player.channel?.key,
-                      onTap: () => player.play(all[i]),
+                    itemBuilder: (context, i) => ContextArea(
+                      longPress: true,
+                      items: () => [
+                        contextItem('Guarda', () => player.play(all[i])),
+                        if (!all[i].isFlat)
+                          for (final (n, v) in all[i].variants.indexed)
+                            contextItem(
+                              'Guarda la variante ${n + 1}: ${v.label}',
+                              () => player.play(all[i], variant: v),
+                            ),
+                      ],
+                      child: ListTile(
+                        title: Text(
+                          all[i].name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        selected: all[i].key == player.channel?.key,
+                        onTap: () => player.play(all[i]),
+                      ),
                     ),
                   ),
           ),

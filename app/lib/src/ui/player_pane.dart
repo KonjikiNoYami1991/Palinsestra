@@ -5,9 +5,11 @@ import 'dart:async';
 import 'dart:math' show min;
 
 import 'package:epg_core/epg_core.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, PointerHoverEvent, PointerScrollEvent;
-import 'package:library_core/library_core.dart' show ChannelNode;
+import 'package:library_core/library_core.dart'
+    show ChannelNode, ChannelVariant;
 import 'package:material_ui/material_ui.dart';
 
 import '../local_recorder.dart';
@@ -20,6 +22,7 @@ import '../sleep_timer.dart';
 import '../stream_stats.dart';
 import '../vpn.dart';
 import '../window.dart';
+import 'context_menu.dart';
 import 'drm_surface.dart';
 import 'home_page.dart' show ChannelLogo;
 import 'pip_view.dart';
@@ -76,7 +79,15 @@ class PlayerPane extends StatefulWidget {
     this.vpn,
     this.onLink,
     this.statsBelow = false,
+    this.coverLeft = 0,
+    this.menu,
   });
+
+  /// Spazio coperto a sinistra (elenco dal bordo): la barra gli sta accanto.
+  final double coverLeft;
+
+  /// Voci del tasto destro sul video, per un menù aperto nel punto dato.
+  final ContextItems Function(Offset at)? menu;
 
   /// Le info tecniche stanno sotto il video, a cura di chi lo contiene.
   final bool statsBelow;
@@ -175,9 +186,13 @@ class _PlayerPaneState extends State<PlayerPane> {
   /// Movimento minimo: un colpetto al tavolo non conta.
   static const _slop = 6.0;
 
-  /// Parte bassa e alta del video in cui il mouse chiama la barra.
-  static const _bottomZone = 0.25;
-  static const _topZone = 0.12;
+  /// Fascia in fondo e in cima al video in cui il mouse chiama la barra: una
+  /// striscia vicino al bordo, non attaccata, che non cresce con lo schermo.
+  static double _bottomZone(double height) => (height * 0.1).clamp(36, 80);
+  static double _topZone(double height) => (height * 0.06).clamp(28, 52);
+
+  /// Altezza dei pulsanti in alto: a barra visibile lì sopra ci si può stare.
+  static const _cornerHeight = 60.0;
 
   final _bar = GlobalKey();
   FocusNode? _ownControls;
@@ -349,10 +364,10 @@ class _PlayerPaneState extends State<PlayerPane> {
     final height = context.size?.height ?? 1;
     final y = e.localPosition.dy;
     final near =
-        y > height * (1 - _bottomZone) ||
-        y < height * _topZone ||
+        y > height - _bottomZone(height) ||
+        y < _topZone(height) ||
         // Già a schermo: finché ci si sta sopra non sparisce.
-        _overlayVisible && y > height - _barHeight;
+        _overlayVisible && (y > height - _barHeight || y < _cornerHeight);
     if (near || (widget.settings?.infoBarAnywhere ?? false)) {
       if (_armed) _show(byMouse: true);
       if (!near) _armed = true;
@@ -442,7 +457,9 @@ class _PlayerPaneState extends State<PlayerPane> {
         ? 2
         : 1;
     _measureBar();
-    return MouseRegion(
+    // Accanto all'elenco la barra ci sta solo se resta abbastanza posto.
+    final cover = size.width - widget.coverLeft >= 360 ? widget.coverLeft : 0.0;
+    final pane = MouseRegion(
       // Mouse fermo sul video: sparisce anche il puntatore.
       cursor: visible || _pointer || p.channel == null
           ? MouseCursor.defer
@@ -489,6 +506,7 @@ class _PlayerPaneState extends State<PlayerPane> {
                           bar: _bar,
                           top: 60,
                           left:
+                              widget.coverLeft +
                               (stats
                                   ? StreamInfoPanel.width * columns + 24
                                   : 0) +
@@ -546,16 +564,18 @@ class _PlayerPaneState extends State<PlayerPane> {
                   children: [
                     if (p.channel != null)
                       Positioned(
-                        left: 0,
+                        left: cover,
                         right: 0,
                         bottom: 0,
-                        child: MouseRegion(
-                          onEnter: (_) {
-                            if (!_dismissed) setState(() => _hovering = true);
-                          },
-                          onExit: (_) => setState(() => _hovering = false),
-                          child: _overlay(
-                            ConstrainedBox(
+                        // Il mouse conta solo a barra visibile: nascosta,
+                        // passarci sopra non deve farla comparire.
+                        child: _overlay(
+                          MouseRegion(
+                            onEnter: (_) {
+                              if (!_dismissed) setState(() => _hovering = true);
+                            },
+                            onExit: (_) => setState(() => _hovering = false),
+                            child: ConstrainedBox(
                               key: _bar,
                               constraints: BoxConstraints(
                                 maxHeight: size.height,
@@ -567,7 +587,10 @@ class _PlayerPaneState extends State<PlayerPane> {
                                 media: widget.media,
                                 settings: widget.settings,
                                 visible: visible,
-                                compact: compact,
+                                compact: compact || size.width - cover < 560,
+                                roomy: size.height >= 560,
+                                vpn: widget.vpn,
+                                onZap: widget.onZap,
                                 onClose: _dismiss,
                                 pip: pip,
                                 onPip: widget.onPip,
@@ -610,6 +633,10 @@ class _PlayerPaneState extends State<PlayerPane> {
         ),
       ),
     );
+    final menu = widget.menu;
+    return menu == null || _locked
+        ? pane
+        : ContextArea(itemsAt: menu, child: pane);
   }
 
   /// Pulsanti della finestra, in alto a destra.
@@ -773,6 +800,9 @@ class _InfoBar extends StatelessWidget {
     required this.settings,
     required this.visible,
     required this.compact,
+    required this.roomy,
+    required this.vpn,
+    required this.onZap,
     required this.onClose,
     required this.pip,
     required this.onPip,
@@ -789,6 +819,11 @@ class _InfoBar extends StatelessWidget {
 
   /// Poco spazio: solo l'essenziale.
   final bool compact;
+
+  /// C'è posto anche per la trama del programma.
+  final bool roomy;
+  final VpnController? vpn;
+  final ValueChanged<int>? onZap;
   final VoidCallback onClose;
   final PipSession? pip;
   final VoidCallback? onPip;
@@ -875,18 +910,9 @@ class _InfoBar extends StatelessWidget {
                   ),
                 ],
               ),
+              if (!compact) ..._about(channel, variant, failoverAt),
               if (!compact || epg?.now == null)
-                _Badges(
-                  playback: playback,
-                  visible: visible,
-                  variant: channel.isFlat
-                      ? null
-                      : '${variant.source.name} · '
-                            '${channel.variants.indexOf(variant) + 1}/'
-                            '${channel.variants.length}'
-                            // Scritto, non solo colorato: è un ripiego.
-                            '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
-                ),
+                _Badges(playback: playback, visible: visible, all: !compact),
             ],
           ),
         ),
@@ -913,7 +939,11 @@ class _InfoBar extends StatelessWidget {
           children: [
             title,
             ..._notices(context, channel),
-            if (epg?.now case final now?) _Programme(now, current: true),
+            // Col telecomando si cambia canale con le frecce, e la variante sta
+            // tra i pulsanti in basso.
+            if (!tv) _steppers(context, channel),
+            if (epg?.now case final now?)
+              _Programme(now, current: true, plot: roomy && !compact && !tv),
             if (epg?.next case final next? when !compact)
               _Programme(next, current: false),
             if (message != null)
@@ -999,6 +1029,115 @@ class _InfoBar extends StatelessWidget {
     );
   }
 
+  /// Da dove viene ciò che si guarda: gruppo e playlist, poi la variante.
+  List<Widget> _about(
+    ChannelNode channel,
+    ChannelVariant variant,
+    DateTime? failoverAt,
+  ) {
+    final i = playback.variantIndex;
+    // Di un film o di una registrazione la provenienza non dice niente.
+    final plain =
+        !MediaLibrary.isMedia(channel) &&
+        variant.source.id != LocalRecorder.recordingSource;
+    final group = variant.entry.group;
+    final where = [
+      if (plain) ...[
+        if (group != null && group.isNotEmpty) group,
+        if (variant.source.name.isNotEmpty) variant.source.name,
+      ],
+      if (variant.geoBlocked && i == null) 'bloccato per Paese',
+      if (variant.drm != null) 'protetto (DRM)',
+      if (vpn?.profileOf(variant.route) case final p?) 'VPN «${p.name}»',
+    ].join(' · ');
+    Widget line(String key, String text, Color color) => Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(
+        text,
+        key: Key(key),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: color, fontSize: 13),
+      ),
+    );
+    return [
+      if (i != null)
+        line(
+          'osd-variant',
+          'Variante ${i + 1} di ${channel.variants.length}: ${variant.label}'
+              // Scritto, non solo colorato: è un ripiego.
+              '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
+          Colors.white,
+        ),
+      if (where.isNotEmpty) line('osd-where', where, Colors.white70),
+    ];
+  }
+
+  /// − e + per il canale e, se ce n'è più d'una, per la variante.
+  Widget _steppers(BuildContext context, ChannelNode channel) {
+    final zap = MediaLibrary.isMedia(channel) ? null : onZap;
+    final variants = _variantStepper();
+    if (zap == null && variants == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          if (zap != null)
+            _Stepper(
+              name: 'channel',
+              before: 'Canale precedente (PagSu)',
+              after: 'Canale successivo (PagGiù)',
+              onStep: zap,
+              child: const Text('Canale'),
+            ),
+          ?variants,
+        ],
+      ),
+    );
+  }
+
+  Widget? _variantStepper() {
+    final channel = playback.channel;
+    final i = playback.variantIndex;
+    if (channel == null || i == null) return null;
+    return _Stepper(
+      name: 'variant',
+      before: 'Variante precedente',
+      after: 'Variante successiva (Q)',
+      onStep: (d) => unawaited(playback.stepVariant(d)),
+      child: PopupMenuButton<ChannelVariant>(
+        key: const Key('osd-variants'),
+        tooltip: 'Scegli la variante',
+        onSelected: (v) => unawaited(playback.play(channel, variant: v)),
+        itemBuilder: (_) => [
+          for (final (n, v) in channel.variants.indexed)
+            CheckedPopupMenuItem(
+              value: v,
+              checked: n == i,
+              child: Text('${n + 1}. ${v.label} (${v.source.name})'),
+            ),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  'Variante ${i + 1}/${channel.variants.length}',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Icon(Icons.arrow_drop_down, color: Colors.white),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Avvisi che chiedono qualcosa a chi guarda.
   List<Widget> _notices(BuildContext context, ChannelNode channel) => [
     _SleepStatus(timer: playback.sleepTimer),
@@ -1050,6 +1189,7 @@ class _InfoBar extends StatelessWidget {
     ChannelNode channel,
     DateTime? programmeEnd,
   ) => [
+    if (TvScope.of(context)) ?_variantStepper(),
     if (MediaLibrary.isMedia(channel))
       _EpisodeButtons(media: media)
     else if (recorder case final r? when r.canRecord(channel))
@@ -1104,17 +1244,19 @@ class _InfoBar extends StatelessWidget {
   ];
 }
 
-/// Etichette: variante, qualità misurata e canali audio.
+/// Etichette di ciò che arriva davvero: risoluzione, fotogrammi, codec, audio.
 class _Badges extends StatefulWidget {
   const _Badges({
     required this.playback,
     required this.visible,
-    required this.variant,
+    required this.all,
   });
 
   final PlaybackController playback;
   final bool visible;
-  final String? variant;
+
+  /// Tutte, o solo la risoluzione.
+  final bool all;
 
   @override
   State<_Badges> createState() => _BadgesState();
@@ -1152,13 +1294,13 @@ class _BadgesState extends State<_Badges> {
     try {
       final s = await widget.playback.engine.stats();
       if (!mounted) return;
-      if (s.qualityLabel != _stats?.qualityLabel ||
-          s.audioChannels != _stats?.audioChannels) {
-        setState(() => _stats = s);
-      }
-      // Appena partito non si sa ancora tutto.
-      if (s.height == null && !(_again?.isActive ?? false)) {
-        _again = Timer(const Duration(seconds: 1), () => unawaited(_read()));
+      if (!listEquals(s.summary, _stats?.summary)) setState(() => _stats = s);
+      // Appena partito non si sa ancora tutto, e il bitrate cambia.
+      if (!(_again?.isActive ?? false)) {
+        _again = Timer(
+          Duration(seconds: s.height == null ? 1 : 3),
+          () => unawaited(_read()),
+        );
       }
     } on Object {
       // Motore chiuso: niente etichette.
@@ -1167,11 +1309,8 @@ class _BadgesState extends State<_Badges> {
 
   @override
   Widget build(BuildContext context) {
-    final audio = _stats?.audioChannels;
     final labels = [
-      ?widget.variant,
-      ?_stats?.qualityLabel,
-      if (audio != null && audio != 2) StreamStats.speakers(audio),
+      if (widget.all) ...?_stats?.summary else ?_stats?.qualityLabel,
     ];
     if (labels.isEmpty) return const SizedBox(height: 4);
     return Padding(
@@ -1192,6 +1331,49 @@ class _BadgesState extends State<_Badges> {
                 style: const TextStyle(color: Colors.white, fontSize: 12),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// `−  nome  +`: per passare a quello prima o a quello dopo.
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    required this.name,
+    required this.before,
+    required this.after,
+    required this.onStep,
+    required this.child,
+  });
+
+  final String name;
+  final String before;
+  final String after;
+  final ValueChanged<int> onStep;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(String key, String tooltip, IconData icon, int delta) =>
+        IconButton(
+          key: Key('osd-$name-$key'),
+          tooltip: tooltip,
+          color: Colors.white,
+          onPressed: () => onStep(delta),
+          icon: Icon(icon),
+        );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white10,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          button('minus', before, Icons.remove, -1),
+          Flexible(child: child),
+          button('plus', after, Icons.add, 1),
         ],
       ),
     );
@@ -1259,7 +1441,10 @@ class _RecordButton extends StatelessWidget {
 }
 
 class _Programme extends StatelessWidget {
-  const _Programme(this.p, {required this.current});
+  const _Programme(this.p, {required this.current, this.plot = false});
+
+  /// Anche di che cosa parla.
+  final bool plot;
 
   final EpgProgramme p;
   final bool current;
@@ -1279,10 +1464,19 @@ class _Programme extends StatelessWidget {
       final total = stop.difference(p.start).inSeconds;
       final done = DateTime.now().toUtc().difference(p.start).inSeconds;
       if (total > 0) progress = (done / total).clamp(0, 1).toDouble();
-      if (TvScope.of(context) && done < total) {
+      // Col testo molto ingrandito toglierebbe posto al titolo.
+      if (done < total &&
+          (TvScope.of(context) ||
+              MediaQuery.textScalerOf(context).scale(10) <= 13)) {
         left = ((total - done) / 60).ceil();
       }
     }
+    final about = !plot
+        ? ''
+        : [
+            ?p.subTitles.firstOrNull?.value.trim(),
+            ?p.descriptions.firstOrNull?.value.trim(),
+          ].where((x) => x.isNotEmpty).join(' · ');
     final time = stop == null ? _hm(p.start) : '${_hm(p.start)}–${_hm(stop)}';
     return Padding(
       padding: EdgeInsets.only(top: current ? 10 : 6, right: 8),
@@ -1312,6 +1506,17 @@ class _Programme extends StatelessWidget {
               ),
             ],
           ),
+          if (about.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                about,
+                key: const Key('osd-plot'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+            ),
           if (progress != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
