@@ -36,7 +36,7 @@ una data. [Chi installa con il debug è esentato](https://developer.android.com/
 su una TV» continuerà a funzionare. Il download con QR invece potrà chiedere la procedura per utenti esperti, con un giorno
 d'attesa. Rimedi: account completo (25 $) o a distribuzione limitata (gratis, al massimo 50 dispositivi secondo le domande frequenti).
 
-## Quando il repository sarà pubblico
+## Ora che il repository è pubblico
 1. Pubblicare APK e ipk a un indirizzo fisso, con impronta sha256 e numero di versione in un file a parte.
 2. `TvInstaller` li scarica da solo in `installers/`, al posto di **Scegli il file…**; la pagina `/installa` resta uguale.
 3. L'app Android può avvisare di una versione nuova e aprirne il download: si installa a mano una volta sola.

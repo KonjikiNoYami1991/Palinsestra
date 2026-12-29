@@ -154,7 +154,7 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 ### 🔐 VPN and protected channels
 - **Built-in VPN, OpenVPN and WireGuard** (Windows, macOS, Linux): import your service's file and choose which playlists, groups
   or channels use it. It connects and disconnects by itself, with no administrator rights; blocking when the VPN drops is
-  optional. If a channel is blocked by country, it tries your VPN for that country and remembers it ([guide](docs/guide/usare-app.md))
+  optional. If you want, it finds the right VPN by itself for channels you are entitled to watch while abroad too: off by default ([guide](docs/guide/usare-app.md))
 - **DRM channels** (Widevine, PlayReady, ClearKey) with the system's official modules and your service's licence: inside the app
   on Windows and Android, in the browser on Linux and Mac. No protection is bypassed and these channels cannot be recorded
 
@@ -220,7 +220,7 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 - **Phones and TVs**: building and trying Android, Android TV and iOS, a couch-friendly interface, automatic 50/60 Hz
 - **Player**: teletext and DVB subtitles on real channels, quality limits per Wi-Fi or mobile network
 - **Recordings**: HLS channels with audio separate from video
-- **Channels**: LCN for more countries (today Italy, France, UK, Austria, Ireland, Hungary, Sweden, United States, Hong Kong, Australia, New Zealand), playlists from SFTP
+- **Channels**: LCN for more countries (today Italy, France, United States, Hong Kong; only from sources that allow reuse), playlists from SFTP
 - **Server**: DASH, parental control, settings shared across devices
 - **Other**: installation packages, guides in English, profiles for children
 
@@ -243,10 +243,10 @@ The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADM
 | `server/` | [Optional homelab server](server/README.md) |
 | `sidecar/wltv_resolver/` | [Resolver](sidecar/wltv_resolver/README.md) for WorldLiveTV `plugin://` links (Python) |
 | `vpn/` | VPN component, OpenVPN and WireGuard (Go) |
-| `third_party/` | [Bundled native dependencies](third_party/README.md): SQLite, mimalloc, libmpv |
+| `third_party/` | [Native dependencies](third_party/README.md): SQLite and mimalloc bundled, libmpv downloaded at build time |
 | `install/` | Optional install scripts for app and server |
 | `tools/` | Development tools: setup, checks, dependencies |
-| `docs/` | In Italian: [guides](docs/guide/README.md), [architecture](docs/ARCHITECTURE.md), [data and backups](docs/DATI_E_BACKUP.md), [roadmap](docs/ROADMAP.md), [analysis of other players](docs/ANALISI_PLAYER.md) |
+| `docs/` | In Italian: [guides](docs/guide/README.md), [architecture](docs/ARCHITECTURE.md), [data and backups](docs/DATI_E_BACKUP.md), [roadmap](docs/ROADMAP.md), [legal notes](docs/NOTE_LEGALI.md) (also in English) |
 
 ## 🛠️ Development
 
@@ -269,11 +269,15 @@ official components meant for it, never by removing or bypassing the protection.
 - **Users are responsible.** Users answer, under the laws of their country, for the sources they add
   and for what they play, record or share. The authors and contributors do not check the sources chosen
   by users and **disclaim any liability for improper or unlawful use** of the program.
-- **No affiliation.** Palinsestra is not affiliated with IPTV providers, broadcasters, Kodi, WorldLiveTV
-  or any other program or service mentioned: their names only indicate compatibility and belong to
+- **The VPN is yours.** Palinsestra provides no VPN: it uses the one you import. It is not meant to give access to content
+  you are not entitled to watch: use it only where the law and the service's terms allow it.
+- **No affiliation.** Palinsestra is not affiliated with IPTV providers, broadcasters, Kodi, WorldLiveTV, Xtream Codes, LG
+  or any other program or service mentioned: their names only indicate compatibility and the trademarks belong to
   their respective owners.
 - **No warranty.** The program is provided "as is", without warranty of any kind and without liability
   for damages arising from its use, to the extent permitted by law (see sections 15 and 16 of the GPL-3.0).
+
+Details, data sources and **how to request a removal**: [legal notes](docs/NOTE_LEGALI.md#english).
 
 This section is informational and is not legal advice.
 

@@ -155,7 +155,7 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 ### 🔐 VPN e canali protetti
 - **VPN integrata, OpenVPN e WireGuard** (Windows, macOS, Linux, Android, TV LG e server): importi il file del tuo servizio e scegli quali playlist,
   gruppi o canali ci passano. Si collega e si scollega da sola, senza permessi di amministratore; il blocco se la VPN cade
-  è facoltativo. Se un canale è bloccato per Paese prova da sola la VPN di quel Paese e se lo ricorda ([guida](docs/guide/usare-app.md))
+  è facoltativo. Se vuoi, cerca da sola la VPN giusta per i canali che hai il diritto di vedere anche quando sei all'estero: è spenta di partenza ([guida](docs/guide/usare-app.md))
 - **Canali DRM** (Widevine, PlayReady, ClearKey) con i moduli ufficiali del sistema e la licenza del tuo servizio: dentro
   l'app su Windows e Android, nel browser su Linux e Mac. Nessuna protezione viene aggirata e questi canali non si registrano
 
@@ -219,7 +219,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 - **Telefoni e TV**: compilare e provare Android, Android TV e iOS, interfaccia da divano, 50/60 Hz automatico
 - **Player**: teletext e sottotitoli DVB su canali veri, limiti di qualità per rete Wi-Fi o mobile
 - **Registrazioni**: canali HLS con l'audio separato dal video
-- **Canali**: LCN di altri paesi (oggi Italia, Francia, Regno Unito, Austria, Irlanda, Ungheria, Svezia, Stati Uniti, Hong Kong, Australia, Nuova Zelanda), playlist da SFTP
+- **Canali**: LCN di altri paesi (oggi Italia, Francia, Stati Uniti, Hong Kong; solo da fonti che permettono il riuso), playlist da SFTP
 - **Server**: DASH, controllo parentale, impostazioni in comune tra i dispositivi
 - **Altro**: pacchetti d'installazione, guide in inglese, profili per bambini
 
@@ -242,10 +242,10 @@ L'elenco completo è in [`TODO.md`](TODO.md), le fasi nella [roadmap](docs/ROADM
 | `server/` | [Server facoltativo](server/README.md) per homelab |
 | `sidecar/wltv_resolver/` | [Risolutore](sidecar/wltv_resolver/README.md) dei link `plugin://` di WorldLiveTV (Python) |
 | `vpn/` | Componente della VPN, OpenVPN e WireGuard (Go) |
-| `third_party/` | [Dipendenze native incluse](third_party/README.md): SQLite, mimalloc, libmpv |
+| `third_party/` | [Dipendenze native](third_party/README.md): SQLite e mimalloc incluse, libmpv scaricata durante la compilazione |
 | `install/` | Script d'installazione facoltativi per app e server |
 | `tools/` | Strumenti di sviluppo: preparazione, controlli, dipendenze |
-| `docs/` | [Guide](docs/guide/README.md), [architettura](docs/ARCHITECTURE.md), [dati e backup](docs/DATI_E_BACKUP.md), [roadmap](docs/ROADMAP.md), [analisi di altri player](docs/ANALISI_PLAYER.md), [master per nuove sessioni](docs/MASTER.md) |
+| `docs/` | [Guide](docs/guide/README.md), [architettura](docs/ARCHITECTURE.md), [dati e backup](docs/DATI_E_BACKUP.md), [roadmap](docs/ROADMAP.md), [note legali](docs/NOTE_LEGALI.md), [master per nuove sessioni](docs/MASTER.md) |
 
 ## 🛠️ Sviluppo
 
@@ -269,12 +269,16 @@ fornita dal servizio e con i componenti ufficiali previsti, mai rimuovendo o elu
   Paese, delle sorgenti che aggiunge e di ciò che riproduce, registra o condivide. Gli autori e i
   contributori di Palinsestra non controllano né verificano le sorgenti scelte dagli utenti e
   **declinano ogni responsabilità per usi impropri o illeciti** del programma.
+- **La VPN è tua.** Palinsestra non fornisce VPN: usa quella che importi tu. Non serve ad avere accesso a contenuti che
+  non hai il diritto di vedere: usala solo dove la legge e le condizioni del servizio lo permettono.
 - **Nessuna affiliazione.** Palinsestra non è collegato a fornitori IPTV, emittenti, Kodi,
-  WorldLiveTV o ad altri programmi o servizi citati: i loro nomi servono solo a indicare la
-  compatibilità e appartengono ai rispettivi titolari.
+  WorldLiveTV, Xtream Codes, LG o ad altri programmi o servizi citati: i loro nomi servono solo a indicare la
+  compatibilità e i marchi appartengono ai rispettivi titolari.
 - **Nessuna garanzia.** Il programma è fornito "così com'è", senza garanzie di alcun tipo e senza
   responsabilità per danni derivanti dal suo uso, nei limiti consentiti dalla legge (vedi le
   sezioni 15 e 16 della licenza GPL-3.0).
+
+Dettagli, fonti dei dati e **come chiedere una rimozione**: [note legali](docs/NOTE_LEGALI.md).
 
 Questa sezione è un avviso informativo e non costituisce consulenza legale.
 

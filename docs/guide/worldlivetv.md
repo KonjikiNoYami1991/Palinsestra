@@ -3,6 +3,11 @@
 
 # 🧩 Canali WorldLiveTV
 
+> [!NOTE]
+> WorldLiveTV è un progetto **indipendente**: Palinsestra non ne fa parte e non include né le sue liste né il suo componente,
+> che si scarica dai suoi autori solo se usi queste playlist. Quali canali puoi guardare dipende dalle emittenti: rispetta le
+> loro condizioni, anche sul Paese da cui guardi.
+
 Le playlist [WorldLiveTV](https://worldlivetv.github.io/) sono nate per Kodi. Molti canali non hanno un vero indirizzo, ma
 un collegamento come questo:
 

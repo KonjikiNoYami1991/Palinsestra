@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Richiesta di rimozione / Removal request
+description: Un contenuto di questo repository usa un tuo diritto senza permesso / Something here uses your rights without permission
+title: "Rimozione / Removal: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        La richiesta è **pubblica**: niente dati personali o documenti riservati. Palinsestra non ospita canali, playlist o flussi.
+        This request is **public**: no personal data or confidential documents. Palinsestra hosts no channels, playlists or streams.
+  - type: textarea
+    id: content
+    attributes:
+      label: File o pagina / File or page
+      description: Il link al contenuto in questo repository / Link to the content in this repository
+    validations:
+      required: true
+  - type: textarea
+    id: right
+    attributes:
+      label: Quale diritto / Which right
+      description: Marchio, diritto d'autore, banca dati, altro, e a che titolo lo chiedi / Trademark, copyright, database right, other, and your role
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: Che cosa chiedi / What you are asking for
+    validations:
+      required: true

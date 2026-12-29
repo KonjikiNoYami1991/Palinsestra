@@ -63,13 +63,10 @@ Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
       per non cambiare il comportamento verso Kodi)
 
 ## Ispirazione (solo ispirazione!)
-Palinsestra è un programma **originale**. Da Televizo, TiviMate e Hypnotix si studiano solo le **idee** di
-esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
-- [~] Analisi comparativa (bozza da fonti pubbliche in `docs/ANALISI_PLAYER.md`, da verificare provando le app): punti di forza e difetti di ciascuno (guida EPG, zapping, gestione playlist,
-      registrazioni, impostazioni, navigazione col telecomando)
+Palinsestra è un programma **originale**. Dagli altri lettori si studiano solo le **idee** di
+esperienza d'uso, mai la loro implementazione.
 - [ ] Per ogni idea adottata: soluzione **nostra** e, dove possibile, migliore
-- [ ] Vietato copiare: codice, icone, grafica, loghi, nomi, testi, combinazioni di colori, layout identici.
-      (Hypnotix è GPL ma non lo usiamo comunque: il codice è nostro; TiviMate e Televizo sono proprietari)
+- [ ] Vietato copiare: codice, icone, grafica, loghi, nomi, testi, combinazioni di colori, layout identici
 - [ ] Identità visiva propria: logo, palette, tipografia e animazioni di Palinsestra
 
 ## Infrastruttura
@@ -80,8 +77,8 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] `tools/bootstrap.sh` (Dart SDK + dipendenze) e `tools/check.sh` (format + analyze + test a output minimo)
 - [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` (dal 28/12 solo avvio a mano, per non riempire di mail), solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire
 - [x] Aggiungere Flutter SDK a `bootstrap.sh` quando nasce `app/` (`tools/bootstrap.sh --flutter`)
-- [x] Dipendenze native incluse in `third_party/` (SQLite 3.55.0 compilato dal sorgente, mimalloc, libmpv per
-      Windows/macOS/iOS/Android) con sha256 in `deps.tsv` e `tools/deps.sh` (verify/fetch/install): niente download da GitHub
+- [x] Dipendenze native in `third_party/` (SQLite 3.55.0 compilato dal sorgente, mimalloc) con sha256 in `deps.tsv` e
+      `tools/deps.sh` (verify/fetch/install). Dal 29/12 i binari di altri (libmpv, ANGLE) si scaricano dai siti di origine
 - [~] Android: collegare `tools/deps.sh install android` a Gradle quando nasce `app/android/`; pubblicare come
       app bundle o `--split-per-abi` (libmpv per 4 architetture, ~23 MB compressi)
       Fatto il collegamento (`app/android/settings.gradle.kts`) e provato compilando i due APK
@@ -334,9 +331,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       gruppi nuovi in fondo), salvato in `settings.json`. Mancano i canali nei gruppi con sottogruppi
 - [x] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
 - [~] **Ordinamento LCN** per paese e regione (richiesta utente), solo se scelto. Fatto: tabelle in `data/lcn/` (Italia con
-      19 aree, Francia con oltremare, Regno Unito, Austria, Irlanda, Australia con 49 zone, Nuova Zelanda), rigenerate dalle
+      19 aree, Francia con oltremare, Stati Uniti, Hong Kong; tolti il 29/12 i paesi la cui fonte non permette il riuso), rigenerate dalle
       fonti ufficiali con `tools/lcn/feed.py`; scelta in due passi (Paese, poi nazionale o regione) uguale in app, server, TV
-      LG e pagina; canali senza numero in fondo con l'etichetta «Senza numero LCN», mai col numero di un omonimo; scaricate da `main` quando il repository sarà pubblico; scelta per lista dalla
+      LG e pagina; canali senza numero in fondo con l'etichetta «Senza numero LCN», mai col numero di un omonimo; scaricate da `main`; scelta per lista dalla
       pagina di gestione, su TV LG e Android. Mancano: la stessa scelta nell'interfaccia dell'app, altri paesi (solo con fonti
       verificabili: in Spagna non risulta una numerazione ufficiale), altre piattaforme (satellite, cavo), abbinamento a mano
 - [ ] **Priorità per le liste miste** (richiesta utente): con canali di paesi o sorgenti diversi nella stessa
@@ -409,8 +406,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Android, Android TV e Fire TV, TV LG e server (richiesta utente del 28/12), senza `VpnService`: stesso componente, scelta da
       telecomando, telefono e app collegate. Mai provati su Android né con un servizio VPN vero
 - [ ] iOS/tvOS con Network Extension (estensione a pagamento di Apple)
-- [x] Blocco per Paese (richiesta utente del 25/12, supera il vecchio "mai per i blocchi geografici"): prova da sola la VPN del
-      Paese del canale e se la ricorda (`packages/backend_core/lib/src/country_rescue.dart`). Mai per aggirare DRM, abbonamenti o licenze
+- [x] Blocco per Paese (richiesta utente del 25/12, supera il vecchio "mai per i blocchi geografici"): cerca da sola la VPN del
+      Paese del canale e se la ricorda, spenta di partenza e con un avviso dal 29/12 (`packages/backend_core/lib/src/country_rescue.dart`). Mai per aggirare DRM, abbonamenti o licenze
 - [ ] Lo stesso per registrazioni e finestre staccate (oggi usano ciò che il player principale ha trovato)
 
 ## Menù Impostazioni

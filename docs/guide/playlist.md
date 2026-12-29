@@ -53,7 +53,7 @@ Si aggiungono come le M3U, da link o da file: Palinsestra riconosce il formato d
 | **XSPF** (`.xspf`) | lo [standard XML di Xiph](https://www.xspf.org/spec). Si leggono anche cartelle e opzioni di VLC |
 | **JSPF** (`.jspf`) | [lo stesso formato in JSON](https://xspf.org/jspf) |
 | **W3U** (`.w3u`) | il JSON di Wiseplay, con i gruppi. Non ha una documentazione ufficiale: è letto come si trova in giro |
-| **iptv-org** | [`streams.json`](https://github.com/iptv-org/api) |
+| elenchi con `channel` e `url` | un JSON con una voce per flusso |
 | **JSON di Palinsestra** | quello che ottieni con [Esporta](#esportare) |
 | altri elenchi | JSON o XML con un nome e un indirizzo per canale, nei campi più comuni. Senza uno standard, qualcuno può non funzionare |
 
@@ -62,6 +62,9 @@ Si aggiungono come le M3U, da link o da file: Palinsestra riconosce il formato d
 - Sulla TV LG una lista JSON o XML può pesare al massimo 30 MB.
 
 ### Accesso Xtream Codes
+
+È il nome comune di un tipo di accesso usato da molti fornitori: Palinsestra lo sa leggere, ma non è collegata a chi l'ha creato né
+ai fornitori. Usalo solo con un servizio autorizzato a trasmettere quei canali.
 
 Se il fornitore ti ha dato **indirizzo del server, nome utente e password**, premi **+** e scegli **Xtream Codes**. Se ti ha
 dato un link lungo con `get.php`, incollalo nel campo del server: gli altri due si riempiono da soli.

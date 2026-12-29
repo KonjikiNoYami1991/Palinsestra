@@ -192,9 +192,12 @@ Le registrazioni finite si scaricano dalla pagina del server e compaiono in ogni
 così:
 
 ```text
-2026.12.22-20.30.05.123-Rai 1-Telegiornale.ts
-└──data──┘ └───ora────┘ └─tv┘ └programma─┘
+2026.12.22-20.30.05.123-Piazza Uno-Telegiornale.ts
+└──data──┘ └───ora────┘ └canale──┘ └programma─┘
 ```
+
+Registra solo quello che la legge e il tuo contratto ti permettono, per uso personale: le registrazioni non vanno pubblicate né
+condivise fuori casa.
 
 **Lo spazio è sotto controllo.** Se resta meno di 5 GB liberi (si può cambiare) il server non comincia, e se sta
 registrando si ferma **tenendo il file**. Una registrazione programmata aspetta che si liberi spazio.
@@ -229,8 +232,8 @@ d'installazione preparano tutto; non servono permessi speciali per il contenitor
 (o pressione lunga) sul canale, poi **VPN del server per questo canale…**. Vale per tutti quelli che guardano, quindi un
 **utente** con i suoi indirizzi non la può cambiare.
 
-Se un canale è bloccato per Paese, quando qualcuno lo apre il server prova da solo la VPN di quel Paese
-e se lo ricorda. Le registrazioni seguono le stesse scelte.
+**Trova da sola la VPN giusta** è spenta di partenza. Accendila solo per i canali che hai il diritto di vedere anche da dove
+sei: se uno non si apre, il server prova la VPN del suo Paese e se lo ricorda. Le registrazioni seguono le stesse scelte.
 
 Le configurazioni stanno in un file leggibile solo dal server (`vpn-keys.json`), fuori dai backup: dopo un ripristino vanno
 importate di nuovo.

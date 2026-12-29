@@ -27,10 +27,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   si ricostruiscono dalle playlist a ogni avvio.
 - ✅ `packages/storage_core`: cartella dei dati da variabili d'ambiente (bind mount Docker), journal SQLite
   sicuro su NFS/SMB, backup a caldo `VACUUM INTO`, 9 test. Vedi `docs/DATI_E_BACKUP.md`.
-- ✅ `tools/bootstrap.sh`, `tools/check.sh` e `tools/deps.sh` (dipendenze native incluse in `third_party/`, ~82 MB).
+- ✅ `tools/bootstrap.sh`, `tools/check.sh` e `tools/deps.sh` (dipendenze native in `third_party/`; dal 29/12 libmpv e ANGLE non sono nel repository, si scaricano).
 - ✅ CI GitHub Actions (`.github/workflows/check.yml`): `check.sh` sui pacchetti modificati; dal 28/12 solo avvio a mano (troppe mail; i minuti sono gratuiti da quando il repository è pubblico): come riaccenderla è scritto nei workflow.
-- ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci), `docs/ANALISI_PLAYER.md` con l'analisi
-  di TiviMate, Televizo e Hypnotix.
+- ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci).
 - ✅ `app/`: scheletro Flutter 3.50 desktop (gruppi · canali · video libmpv, barra info EPG, failover sicuro,
   playlist e guide `url-tvg` collegate ai pianificatori, credenziali nel portachiavi del sistema,
   archivi e pianificatori in un isolate separato, preferiti e ordine dei canali, schermo intero nativo, riquadri (PiP) fino a 1+4 canali, uscita audio regolabile, guida EPG a griglia, importazione parziale e pulizia doppioni, gestore delle playlist con sorgenti separate, regole automatiche, cronologia, copertura EPG, salute degli stream, aggiornamento adattivo, statistiche, profili di sorgenti e playlist figlie ad albero), 37 test. CI `app.yml`: il 29/12/2026 test e build per Linux, Windows e macOS tutti verdi.
@@ -60,7 +59,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ Canali DRM: provati con un flusso cifrato ClearKey, app su Linux + Chrome. Mai provati: Widevine e PlayReady veri,
   WebView2 su Windows, WebView su Android. Vedi `docs/ARCHITECTURE.md`, «Canali protetti (DRM)».
 - ✅ VPN dell'app, OpenVPN e WireGuard (`vpn/`, Go, spazio utente), a richiesta e solo per playlist, gruppi o canali scelti:
-  provata su Linux a schermo con un server OpenVPN 2.6. Se un canale è bloccato per Paese trova da sola la VPN giusta
+  provata su Linux a schermo con un server OpenVPN 2.6. Ricerca automatica della VPN per i canali non disponibili
+  da qui, **spenta di partenza** con avviso (scelta utente del 29/12)
   (provato con un blocco simulato). Mai provati: un servizio VPN vero, Windows e macOS veri. Vedi `docs/ARCHITECTURE.md`, «VPN dell'app».
 - ✅ VPN anche su Android (mai avviata su un dispositivo), nel server (provata con un tunnel vero) e sulla TV LG (0.6.0: il
   componente gira sulla TV vera, l'app con la VPN è da provare lì). File dal telefono; scelta anche da TV e app collegate al server.
@@ -121,9 +121,11 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 | DRM | Secondo motore (Shaka Player) con i soli moduli **ufficiali** del sistema o del browser; **mai aggirare** le protezioni, mai registrare | Legalità; niente licenza Google da chiedere, perché il modulo non lo distribuiamo noi |
 | VPN | OpenVPN e WireGuard **in spazio utente** dietro un proxy locale, solo per ciò che si sceglie; si collega a richiesta; il blocco se cade è facoltativo e spento di partenza (richiesta utente) | Niente amministratore né driver; la configurazione è dell'utente, non forniamo servizi VPN |
 | Dati | Tutto sotto `PALINSESTRA_DATA_DIR` (bind mount), DB su disco locale, WAL solo dove sicuro | Backup = copiare la cartella del progetto |
-| Ispirazione | TiviMate, Televizo, Hypnotix, OpenATV: **solo idee** | Il programma deve essere originale |
+| Ispirazione | Altri lettori e OpenATV: **solo idee** | Il programma deve essere originale |
 
 ## 4. Regole fisse
+- **Repository inattaccabile** (richiesta utente del 29/12): niente dati, binari, loghi, liste o testi di altri senza un permesso
+  scritto o una licenza che lo consenta; nomi di canali veri solo come indicazione, mai inviti ad aggirare blocchi o protezioni.
 - **Mai** il nome o cognome reale dell'utente in codice, commit, file o metadati.
 - Autore dei commit: `Claude <noreply@anthropic.com>`; messaggi in italiano; trailer di co-autore.
 - Ogni file sorgente: `SPDX-License-Identifier: GPL-3.0-or-later`.
@@ -151,7 +153,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   Se Dart manca: `tools/bootstrap.sh`.
 - Verifica: **solo** `tools/check.sh [pacchetto]` (formato + analisi + test, una riga se tutto ok).
   In locale corregge da solo la formattazione; con `CI=true` (GitHub Actions) invece fallisce.
-- Dipendenze native **incluse** in `third_party/` (vedi il suo README): SQLite 3.55.0 compilato dal sorgente
+- Dipendenze native in `third_party/` (vedi il suo README), sorgenti inclusi e binari di altri **solo scaricati**: SQLite 3.55.0 compilato dal sorgente
   dal build hook di `sqlite3` (`source: source` nei `pubspec.yaml`; serve un compilatore C), mimalloc e libmpv
   per Windows/macOS/iOS/Android con sha256 in `deps.tsv`. `tools/deps.sh verify|fetch|install <piattaforma>`.
 - **Versioni non obsolete** (richiesta utente): `tools/versions.py` dice se Flutter, Dart e Go degli script sono gli ultimi
@@ -182,7 +184,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 | `docs/ARCHITECTURE.md` | Schema dei componenti e principi tecnici |
 | `docs/ROADMAP.md` | Fasi del progetto |
 | `docs/DATI_E_BACKUP.md` | Cartelle dei dati, Docker/bind mount, SQLite su NAS, backup |
-| `docs/ANALISI_PLAYER.md` | Analisi dei player esistenti (solo ispirazione) |
+| `docs/NOTE_LEGALI.md` | Che cosa il progetto non fornisce, marchi, fonti dei dati, richieste di rimozione |
 
 ## 9. Prompt per iniziare una nuova sessione
 Da copiare come primo messaggio (oppure basta scrivere `/avvio`):
