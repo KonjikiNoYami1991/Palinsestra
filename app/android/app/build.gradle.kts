@@ -72,7 +72,9 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         // Gli stessi processori degli APK (tools/android.sh): Chaquopy vuole saperli qui.
+        // Flutter ci mette anche x86_64: il suo Python sarebbero 2 MB inutili.
         ndk {
+            abiFilters.clear()
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
