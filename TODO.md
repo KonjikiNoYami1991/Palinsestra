@@ -466,6 +466,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Barra del canale con variante, provenienza e qualità, − e + per canale e variante (tasto Q), soglie vicine ai bordi;
       elenco dal bordo sinistro (`ui/edge_panel.dart`); playlist e gruppi richiudibili (`closedGroups`, per utente);
       tasto destro ovunque (`ui/context_menu.dart`). Da provare su Windows e Mac veri
+- [x] Barra di una riga in miniatura e finestre ridotte; durata della barra in secondi (1-60), anche col mouse lontano;
+      barra ed elenco dal bordo un po' trasparenti (contrasto ≥ 4,5:1 anche sul bianco)
 - [x] Barra dei comandi meno sensibile (solo ai bordi del video), chiudibile con ✕ o O; info tecniche in un pannello a parte (I)
 - [x] Fermare davvero un canale (tasto `.` o ⏹), senza toccare le registrazioni; pulsante "Riprendi"
 - [x] Uscita audio: automatica, come l'originale, mono, stereo, 5.1, 7.1 e passaggio diretto di Dolby/DTS (`audio_output.dart`)

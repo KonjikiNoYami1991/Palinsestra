@@ -12,6 +12,7 @@ import 'package:library_core/library_core.dart'
     show ChannelNode, ChannelVariant;
 import 'package:material_ui/material_ui.dart';
 
+import '../folders.dart';
 import '../local_recorder.dart';
 import '../media_library.dart';
 import '../pip.dart';
@@ -346,6 +347,11 @@ class _PlayerPaneState extends State<PlayerPane> {
 
   void _toggleOverlay() => _overlayVisible ? _dismiss() : _poke();
 
+  /// Quanto resta la barra chiamata dal mouse, quando il mouse se ne va.
+  Duration get _afterMouse => widget.settings?.infoBarStays ?? false
+      ? _player.infoBarTimeout!
+      : const Duration(milliseconds: 600);
+
   /// Il mouse si muove sul video. Come nei lettori da scrivania, la barra non
   /// compare a ogni movimento: solo vicino ai bordi, dove stanno i comandi.
   void _onHover(PointerHoverEvent e) {
@@ -376,7 +382,7 @@ class _PlayerPaneState extends State<PlayerPane> {
       // L'aveva chiamata il mouse, e se n'è andato.
       if (_shown && _byMouse && _player.infoBarTimeout != null) {
         _byMouse = false;
-        _hideIn(const Duration(milliseconds: 600));
+        _hideIn(_afterMouse);
       }
     }
   }
@@ -433,6 +439,15 @@ class _PlayerPaneState extends State<PlayerPane> {
     final p = _player;
     final visible = _overlayVisible;
     final compact = size.height < 360 || size.width < 560;
+    final window = MediaQuery.sizeOf(context);
+    // Miniatura o finestra ridotta: solo l'essenziale. Sul telefono il video è
+    // piccolo di suo, ma i comandi servono tutti.
+    final tiny =
+        !TvScope.of(context) &&
+        (widget.mini ||
+            !AppFolders.mobile &&
+                compact &&
+                (window.width < 700 || window.height < 420));
     final pip = widget.pip;
     final tiles = pip?.tiles.length ?? 0;
     final corner = pip?.settings.pipCorner ?? PipCorner.topRight;
@@ -468,7 +483,7 @@ class _PlayerPaneState extends State<PlayerPane> {
       onExit: (_) {
         _armed = true;
         if (_shown && _byMouse && p.infoBarTimeout != null) {
-          _hideIn(const Duration(milliseconds: 600));
+          _hideIn(_afterMouse);
         }
       },
       child: Listener(
@@ -588,6 +603,7 @@ class _PlayerPaneState extends State<PlayerPane> {
                                 settings: widget.settings,
                                 visible: visible,
                                 compact: compact || size.width - cover < 560,
+                                tiny: tiny,
                                 roomy: size.height >= 560,
                                 beside: size.width - cover >= 820,
                                 vpn: widget.vpn,
@@ -607,7 +623,7 @@ class _PlayerPaneState extends State<PlayerPane> {
                       Positioned(
                         top: 6,
                         right: 6,
-                        child: _overlay(_corner(context, p)),
+                        child: _overlay(_corner(context, p, tiny)),
                       ),
                     if (_locked)
                       Positioned(
@@ -641,7 +657,7 @@ class _PlayerPaneState extends State<PlayerPane> {
   }
 
   /// Pulsanti della finestra, in alto a destra.
-  Widget _corner(BuildContext context, PlaybackController p) {
+  Widget _corner(BuildContext context, PlaybackController p, bool tiny) {
     // Fondo scuro: il pulsante resta leggibile su qualsiasi video.
     Widget button(
       String key,
@@ -656,7 +672,7 @@ class _PlayerPaneState extends State<PlayerPane> {
         tooltip: tooltip,
         color: selected ? Colors.black : Colors.white,
         style: IconButton.styleFrom(
-          backgroundColor: selected ? Colors.white : const Color(0xD9101418),
+          backgroundColor: selected ? Colors.white : _veil,
         ),
         onPressed: onPressed,
         icon: Icon(icon),
@@ -665,7 +681,7 @@ class _PlayerPaneState extends State<PlayerPane> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (p.channel != null)
+        if (p.channel != null && !tiny)
           button(
             'player-screenshot',
             'Salva il fotogramma (S)',
@@ -679,7 +695,7 @@ class _PlayerPaneState extends State<PlayerPane> {
             setState(() => _locked = true);
             _poke();
           }),
-        if (widget.onToggleOnTop case final toggle? when !widget.mini)
+        if (widget.onToggleOnTop case final toggle? when !widget.mini && !tiny)
           button(
             'player-on-top',
             widget.onTop
@@ -690,14 +706,18 @@ class _PlayerPaneState extends State<PlayerPane> {
             selected: widget.onTop,
           ),
         if (widget.onDetach case final detach?
-            when p.channel != null && !widget.mini && !widget.fullscreen)
+            when p.channel != null &&
+                !tiny &&
+                !widget.mini &&
+                !widget.fullscreen)
           button(
             'player-detach',
             'Apri in una finestra a parte (W)',
             Icons.open_in_new,
             detach,
           ),
-        if (widget.onToggleMini case final toggle? when !widget.fullscreen)
+        if (widget.onToggleMini case final toggle?
+            when !widget.fullscreen && (!tiny || widget.mini))
           button(
             'player-mini',
             widget.mini
@@ -706,14 +726,15 @@ class _PlayerPaneState extends State<PlayerPane> {
             widget.mini ? Icons.open_in_full : Icons.branding_watermark,
             toggle,
           ),
-        button(
-          'player-fullscreen',
-          widget.fullscreen
-              ? 'Esci dallo schermo intero (Esc)'
-              : 'Schermo intero (F)',
-          widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
-          widget.onToggleFullscreen,
-        ),
+        if (!widget.mini)
+          button(
+            'player-fullscreen',
+            widget.fullscreen
+                ? 'Esci dallo schermo intero (Esc)'
+                : 'Schermo intero (F)',
+            widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+            widget.onToggleFullscreen,
+          ),
       ],
     );
   }
@@ -735,7 +756,7 @@ class _Stopped extends StatelessWidget {
           (pip?.tiles.isNotEmpty ?? false)
               ? 'Scegli il canale grande'
               : 'Scegli un canale',
-          style: const TextStyle(color: Colors.white70),
+          style: const TextStyle(color: _soft),
         ),
         if (playback.previous case final p?
             when !(pip?.tiles.any((t) => t.channel == p) ?? false)) ...[
@@ -769,7 +790,7 @@ class _VolumeHint extends StatelessWidget {
       key: const Key('volume-hint'),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xD9101418),
+        color: _veil,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Row(
@@ -791,6 +812,19 @@ class _VolumeHint extends StatelessWidget {
   );
 }
 
+/// Fondo dei comandi sul video: lascia vedere l'immagine. Anche sopra il bianco
+/// i testi bianchi e [_soft] restano oltre 4,5:1 (WCAG AA): non schiarirlo.
+const _veil = Color(0xA8101418);
+
+/// Testi meno importanti.
+const _soft = Color(0xDEFFFFFF);
+
+/// Avvisi: un ambra chiaro, che si legge anche su [_veil] sopra il bianco.
+const _amber = Color(0xFFFFE57F);
+
+/// Un bordo scuro attorno ai testi, per le immagini chiare e mosse.
+const _halo = [Shadow(blurRadius: 3)];
+
 /// La barra del canale.
 class _InfoBar extends StatelessWidget {
   const _InfoBar({
@@ -801,6 +835,7 @@ class _InfoBar extends StatelessWidget {
     required this.settings,
     required this.visible,
     required this.compact,
+    required this.tiny,
     required this.roomy,
     required this.beside,
     required this.vpn,
@@ -821,6 +856,9 @@ class _InfoBar extends StatelessWidget {
 
   /// Poco spazio: solo l'essenziale.
   final bool compact;
+
+  /// Finestra ridotta: una riga sola.
+  final bool tiny;
 
   /// C'è posto anche per la trama del programma.
   final bool roomy;
@@ -855,6 +893,7 @@ class _InfoBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final channel = playback.channel!;
+    if (tiny) return _small(context, channel);
     final variant = playback.variant ?? channel.primary;
     final epg = guide.nowNext(channel);
     final theme = TouchScope.of(context) ? _touchTheme : _theme;
@@ -897,7 +936,7 @@ class _InfoBar extends StatelessWidget {
                       child: Text(
                         n,
                         style: name?.copyWith(
-                          color: _theme.colorScheme.primary,
+                          color: Colors.white,
                           fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -938,7 +977,7 @@ class _InfoBar extends StatelessWidget {
           ? const EdgeInsets.fromLTRB(12, 4, 4, 4)
           : const EdgeInsets.fromLTRB(16, 14, 8, 8),
       child: DefaultTextStyle.merge(
-        style: const TextStyle(color: Colors.white),
+        style: const TextStyle(color: Colors.white, shadows: _halo),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -962,7 +1001,7 @@ class _InfoBar extends StatelessWidget {
                     style: TextStyle(
                       color: playback.state == PlaybackState.failed
                           ? const Color(0xFFFF8A80)
-                          : Colors.amberAccent,
+                          : _amber,
                     ),
                   ),
                 ),
@@ -1019,9 +1058,7 @@ class _InfoBar extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
             child: Material(
-              // Quasi pieno: sotto il testo il contrasto basta su qualsiasi
-              // video.
-              color: const Color(0xEB101418),
+              color: _veil,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(compact ? 14 : 20),
                 side: const BorderSide(color: Colors.white12),
@@ -1029,6 +1066,121 @@ class _InfoBar extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: content,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Miniatura: pausa, canale prima e dopo, nome, muto. Il resto è nel menù
+  /// del tasto destro e sulla tastiera.
+  Widget _small(BuildContext context, ChannelNode channel) {
+    final episodes = MediaLibrary.isMedia(channel);
+    final zap = episodes ? null : onZap;
+    final failed = playback.state == PlaybackState.failed;
+    final asking = playback.idleCheck.asking;
+    final timer = playback.sleepTimer;
+    return Theme(
+      data: TouchScope.of(context) ? _touchTheme : _theme,
+      child: Material(
+        key: const Key('osd-small'),
+        color: _veil,
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 13,
+            shadows: _halo,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Ciò che chiede una risposta si vede anche qui.
+              if (asking)
+                TextButton(
+                  key: const Key('still-watching'),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  onPressed: playback.idleCheck.activity,
+                  child: const Text('Stai ancora guardando? Sì, continua'),
+                ),
+              ListenableBuilder(
+                listenable: timer,
+                builder: (_, _) =>
+                    timer.active &&
+                        timer.remaining <= const Duration(minutes: 1)
+                    ? _SleepStatus(timer: timer)
+                    : const SizedBox.shrink(),
+              ),
+              LayoutBuilder(
+                builder: (context, box) => Row(
+                  children: [
+                    if (failed)
+                      _button(
+                        'player-retry',
+                        'Riprova ora',
+                        Icons.refresh,
+                        playback.retryNow,
+                      )
+                    else
+                      _button(
+                        'player-pause',
+                        playback.paused ? 'Riprendi (K)' : 'Pausa (K)',
+                        playback.paused ? Icons.play_arrow : Icons.pause,
+                        playback.state == PlaybackState.playing
+                            ? () => playback.setPaused(!playback.paused)
+                            : null,
+                      ),
+                    if (media case final m?
+                        when episodes && m.neighbour(-1) != null)
+                      _button(
+                        'player-episode-before',
+                        'Episodio precedente',
+                        Icons.skip_previous,
+                        () => m.playNeighbour(-1),
+                      ),
+                    if (zap != null && box.maxWidth >= 280)
+                      _button(
+                        'osd-channel-minus',
+                        'Canale precedente (PagSu)',
+                        Icons.remove,
+                        () => zap(-1),
+                      ),
+                    Expanded(
+                      child: Text(
+                        [
+                          ?guide.number(channel),
+                          channel.name,
+                          if (failed) ?playback.message,
+                        ].join(' · '),
+                        maxLines: failed ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    if (media case final m?
+                        when episodes && m.neighbour(1) != null)
+                      _button(
+                        'player-episode-after',
+                        'Prossimo episodio',
+                        Icons.skip_next,
+                        () => m.playNeighbour(1),
+                      ),
+                    if (zap != null && box.maxWidth >= 280)
+                      _button(
+                        'osd-channel-plus',
+                        'Canale successivo (PagGiù)',
+                        Icons.add,
+                        () => zap(1),
+                      ),
+                    _button(
+                      'player-mute',
+                      playback.muted ? 'Riattiva l\'audio (M)' : 'Muto (M)',
+                      playback.muted ? Icons.volume_off : Icons.volume_up,
+                      playback.toggleMute,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1075,7 +1227,7 @@ class _InfoBar extends StatelessWidget {
               '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
           Colors.white,
         ),
-      if (where.isNotEmpty) line('osd-where', where, Colors.white70),
+      if (where.isNotEmpty) line('osd-where', where, _soft),
     ];
   }
 
@@ -1152,10 +1304,10 @@ class _InfoBar extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 8,
         children: [
-          const Icon(Icons.replay, size: 16, color: Colors.white70),
+          const Icon(Icons.replay, size: 16, color: _soft),
           Text(
             'Replay: ${title.isEmpty ? '(senza titolo)' : title}',
-            style: const TextStyle(color: Colors.white70),
+            style: const TextStyle(color: _soft),
           ),
           TextButton(
             key: const Key('replay-live'),
@@ -1171,11 +1323,11 @@ class _InfoBar extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
           children: [
-            const Icon(Icons.visibility, size: 16, color: Colors.amberAccent),
+            const Icon(Icons.visibility, size: 16, color: _amber),
             const Text(
               'Stai ancora guardando? Senza risposta la riproduzione '
               'si ferma tra un minuto.',
-              style: TextStyle(color: Colors.amberAccent),
+              style: TextStyle(color: _amber),
             ),
             TextButton(
               key: const Key('still-watching'),
@@ -1498,7 +1650,7 @@ class _Programme extends StatelessWidget {
                   style: TextStyle(
                     fontSize: current ? 16 : 14,
                     fontWeight: current ? FontWeight.w600 : FontWeight.normal,
-                    color: current ? Colors.white : Colors.white70,
+                    color: current ? Colors.white : _soft,
                   ),
                 ),
               ),
@@ -1506,7 +1658,7 @@ class _Programme extends StatelessWidget {
               Text(
                 left == null ? time : '$time · ancora $left min',
                 style: const TextStyle(
-                  color: Colors.white70,
+                  color: _soft,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
@@ -1520,7 +1672,7 @@ class _Programme extends StatelessWidget {
                 key: const Key('osd-plot'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
+                style: const TextStyle(color: _soft, fontSize: 13),
               ),
             ),
           if (progress != null)
@@ -1646,13 +1798,11 @@ class _SleepStatus extends StatelessWidget {
             Icon(
               Icons.bedtime,
               size: 16,
-              color: timer.warning ? Colors.amberAccent : Colors.white70,
+              color: timer.warning ? _amber : _soft,
             ),
             Text(
               text,
-              style: TextStyle(
-                color: timer.warning ? Colors.amberAccent : Colors.white,
-              ),
+              style: TextStyle(color: timer.warning ? _amber : Colors.white),
             ),
             if (timer.warning) ...[
               TextButton(

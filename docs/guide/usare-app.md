@@ -74,6 +74,14 @@ movimento: **Impostazioni › Comandi › Barra a ogni movimento del mouse**.
 Nella barra leggi canale, gruppo, playlist, variante, qualità vera del flusso e programma. Con **− Canale +** passi al canale
 prima o dopo; se il canale ha più varianti, **− Variante +** fa lo stesso con quelle, e un clic sul nome le elenca tutte.
 
+**Quanto resta.** In **Impostazioni › Comandi › Durata della barra del canale (OSD)** scegli i secondi, da 1 a 60, oppure
+«Sempre visibile». Se la vuoi per tutto quel tempo anche quando allontani il mouse dal bordo, accendi l'opzione subito sotto.
+
+Barra ed elenco dal bordo sono un po' trasparenti: sotto continui a vedere l'immagine.
+
+**Finestre piccole.** Nel mini lettore e nelle finestre ridotte la barra è una riga sola: pausa, canale prima e dopo, nome e
+muto. Tutto il resto è nel **tasto destro** e sulla tastiera.
+
 **L'elenco dal bordo.** A schermo intero, o con le colonne nascoste, porta il mouse al **bordo sinistro**: compaiono gruppi e
 canali sopra il video. Torna verso destra e spariscono. Mentre scrivi nella ricerca restano: li chiude un clic sul video. A
 schermo intero vanno anche **B** e **C**.

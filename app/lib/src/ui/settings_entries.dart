@@ -192,23 +192,24 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     // Comandi
     SettingEntry(
       SettingsSection.controls,
-      'Barra informazioni',
-      keywords: 'osd comandi sparisce secondi',
-      build: (context) => DropdownMenu<int>(
-        key: const Key('settings-infobar'),
-        label: const Text('Barra informazioni'),
-        width: 240,
-        initialSelection: s.infoBarSeconds,
-        onSelected: (v) {
-          if (v != null) s.infoBarSeconds = v;
-        },
-        dropdownMenuEntries: [
-          for (final s in AppSettings.infoBarChoices)
-            DropdownMenuEntry(
-              value: s,
-              label: s == 0 ? 'Sempre visibile' : 'Sparisce dopo $s s',
-            ),
-        ],
+      'Durata della barra del canale (OSD)',
+      keywords: 'osd barra informazioni comandi sparisce secondi permanenza',
+      build: (context) => _InfoBarTime(s),
+    ),
+    SettingEntry(
+      SettingsSection.controls,
+      'Barra anche dopo che il mouse si allontana',
+      keywords: 'osd comandi informazioni secondi permanenza sparisce',
+      build: (context) => SwitchListTile(
+        key: const Key('settings-infobar-stays'),
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Barra anche dopo che il mouse si allontana'),
+        subtitle: const Text(
+          'Acceso: resta per tutti i secondi scelti. Spento: sparisce appena '
+          'il mouse lascia il bordo',
+        ),
+        value: s.infoBarStays,
+        onChanged: s.infoBarSeconds == 0 ? null : (on) => s.infoBarStays = on,
       ),
     ),
     SettingEntry(
@@ -937,4 +938,70 @@ class _RecordingSettings extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Quanti secondi resta la barra del canale. Pulsanti e non un cursore: vanno
+/// bene anche col telecomando.
+class _InfoBarTime extends StatelessWidget {
+  const _InfoBarTime(this.settings);
+
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: settings,
+    builder: (context, _) {
+      final now = settings.infoBarSeconds;
+      final always = now == 0;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Durata della barra del canale (OSD)'),
+          Row(
+            children: [
+              IconButton(
+                key: const Key('settings-infobar-minus'),
+                tooltip: 'Un secondo in meno',
+                onPressed: now <= 1
+                    ? null
+                    : () => settings.infoBarSeconds = now - 1,
+                icon: const Icon(Icons.remove),
+              ),
+              Flexible(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    always
+                        ? 'Sempre visibile'
+                        : now == 1
+                        ? '1 secondo'
+                        : '$now secondi',
+                    key: const Key('settings-infobar'),
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const Key('settings-infobar-plus'),
+                tooltip: 'Un secondo in più',
+                onPressed: always || now >= AppSettings.maxInfoBarSeconds
+                    ? null
+                    : () => settings.infoBarSeconds = now + 1,
+                icon: const Icon(Icons.add),
+              ),
+            ],
+          ),
+          SwitchListTile(
+            key: const Key('settings-infobar-always'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Sempre visibile'),
+            value: always,
+            onChanged: (on) => settings.infoBarSeconds = on
+                ? 0
+                : AppSettings.defaultInfoBarSeconds,
+          ),
+        ],
+      );
+    },
+  );
 }

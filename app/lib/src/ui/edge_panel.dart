@@ -175,6 +175,9 @@ class EdgePanelState extends State<EdgePanel>
                         child: Material(
                           key: const Key('edge-panel'),
                           elevation: 12,
+                          // Si intravede il video; i testi restano leggibili.
+                          color: Theme.of(context).colorScheme.surface
+                              .withValues(alpha: 0.82),
                           child: widget.panel(context),
                         ),
                       ),

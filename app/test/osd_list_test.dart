@@ -331,6 +331,76 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('miniatura e finestra ridotta: barra di una riga', (
+    tester,
+  ) async {
+    await start(tester);
+    await watch(tester);
+    final small = find.byKey(const Key('osd-small'));
+    expect(small, findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    tester.view.physicalSize = const Size(480, 270);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(small, findsOneWidget);
+    expect(tester.getSize(small).height, lessThanOrEqualTo(56));
+    for (final k in ['player-tracks', 'osd-variants', 'player-screenshot']) {
+      expect(find.byKey(Key(k)), findsNothing);
+    }
+    expect(find.byKey(const Key('player-mini')), findsOneWidget);
+    final before = playback.channel!.key;
+    await tester.tap(find.byKey(const Key('osd-channel-plus')));
+    await tester.pump();
+    expect(playback.channel!.key, isNot(before));
+    engine.fail();
+    await tester.pump();
+    expect(find.byKey(const Key('player-retry')), findsOneWidget);
+    tester.view.physicalSize = const Size(200, 120);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    // Finestra di nuovo grande: torna la barra intera.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    tester.view.physicalSize = const Size(1400, 900);
+    await tester.pump();
+    await tester.pump();
+    expect(small, findsNothing);
+    expect(find.byKey(const Key('player-tracks')), findsOneWidget);
+    await playback.stop();
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('la barra resta per i secondi scelti', (tester) async {
+    await start(tester);
+    settings.infoBarSeconds = 12;
+    expect(
+      AppSettings.fromJson(settings.toJson()).infoBarSeconds,
+      12,
+      reason: 'qualunque numero, non solo quelli di prima',
+    );
+    await watch(tester);
+    await tester.pump(const Duration(seconds: 11));
+    expect(opacity(tester), 1);
+    await tester.pump(const Duration(seconds: 2));
+    expect(opacity(tester), 0);
+
+    // Anche col mouse che se ne va, se lo si vuole.
+    settings.infoBarStays = true;
+    final m = await mouse(tester);
+    await m.moveTo(const Offset(900, 500));
+    await tester.pump();
+    await m.moveTo(const Offset(900, 850));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(opacity(tester), 1);
+    await m.moveTo(const Offset(900, 300));
+    await tester.pump(const Duration(seconds: 5));
+    expect(opacity(tester), 1);
+    await tester.pump(const Duration(seconds: 8));
+    expect(opacity(tester), 0);
+    await playback.stop();
+    await tester.pump(const Duration(seconds: 13));
+  });
+
   test('barra: le etichette dicono solo ciò che si sa', () {
     expect(const StreamStats().summary, isEmpty);
     expect(

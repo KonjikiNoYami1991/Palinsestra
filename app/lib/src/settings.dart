@@ -67,7 +67,7 @@ class AppSettings extends ChangeNotifier {
     this._hardwareDecoding = true,
     this._audioLanguage,
     this._deinterlace = false,
-    this._infoBarSeconds = 5,
+    this._infoBarSeconds = defaultInfoBarSeconds,
     this._wheelZaps = false,
     this._showGroups = true,
     this._showChannels = true,
@@ -97,6 +97,7 @@ class AppSettings extends ChangeNotifier {
     this._audioOutput = AudioOutput.auto,
     this._audioPassthrough = false,
     this._infoBarAnywhere = false,
+    this._infoBarStays = false,
     this._pipCorner = PipCorner.topRight,
     this._pipSize = PipSize.medium,
     this._subtitleLanguage,
@@ -242,13 +243,14 @@ class AppSettings extends ChangeNotifier {
         _ => 2,
       },
       infoBarSeconds: switch (data['infoBarSeconds']) {
-        final int v when infoBarChoices.contains(v) => v,
+        final int v when v >= 0 && v <= maxInfoBarSeconds => v,
         _ => 5,
       },
       volumeNormalization: data['volumeNormalization'] == true,
       audioOutput: pick(AudioOutput.values, 'audioOutput', AudioOutput.auto),
       audioPassthrough: data['audioPassthrough'] == true,
       infoBarAnywhere: data['infoBarAnywhere'] == true,
+      infoBarStays: data['infoBarStays'] == true,
       pipCorner: pick(PipCorner.values, 'pipCorner', PipCorner.topRight),
       pipSize: pick(PipSize.values, 'pipSize', PipSize.medium),
       subtitleLanguage: _language(data['subtitleLanguage']),
@@ -398,6 +400,7 @@ class AppSettings extends ChangeNotifier {
       ..addAll(p._keys);
     _volumeNormalization = p._volumeNormalization;
     _infoBarAnywhere = p._infoBarAnywhere;
+    _infoBarStays = p._infoBarStays;
     _pipCorner = p._pipCorner;
     _pipSize = p._pipSize;
     p.dispose();
@@ -478,6 +481,7 @@ class AppSettings extends ChangeNotifier {
   AudioOutput _audioOutput;
   bool _audioPassthrough;
   bool _infoBarAnywhere;
+  bool _infoBarStays;
   PipCorner _pipCorner;
   PipSize _pipSize;
   String? _subtitleLanguage;
@@ -617,8 +621,9 @@ class AppSettings extends ChangeNotifier {
   TvUi get tvUi => _tvUi;
   set tvUi(TvUi v) => _set(() => _tvUi = v, _tvUi != v);
 
-  /// Durate proposte per la barra informazioni (0 = sempre visibile).
-  static const infoBarChoices = [3, 5, 10, 0];
+  /// Permanenza della barra del canale: quella di partenza e la più lunga.
+  static const defaultInfoBarSeconds = 5;
+  static const maxInfoBarSeconds = 60;
 
   /// Anticipo dell'avviso dei promemoria, in minuti.
   static const reminderLeadChoices = [1, 2, 5, 10, 15];
@@ -627,6 +632,7 @@ class AppSettings extends ChangeNotifier {
       _set(() => _reminderLeadMinutes = v, _reminderLeadMinutes != v);
 
   /// Secondi di visibilità della barra informazioni senza movimenti.
+  /// 0 = sempre visibile.
   int get infoBarSeconds => _infoBarSeconds;
   set infoBarSeconds(int v) =>
       _set(() => _infoBarSeconds = v, _infoBarSeconds != v);
@@ -635,6 +641,11 @@ class AppSettings extends ChangeNotifier {
   bool get infoBarAnywhere => _infoBarAnywhere;
   set infoBarAnywhere(bool v) =>
       _set(() => _infoBarAnywhere = v, _infoBarAnywhere != v);
+
+  /// Allontanato il mouse, resta per tutti i secondi scelti invece di sparire
+  /// quasi subito.
+  bool get infoBarStays => _infoBarStays;
+  set infoBarStays(bool v) => _set(() => _infoBarStays = v, _infoBarStays != v);
 
   /// Angolo e misura dei riquadri con gli altri canali.
   PipCorner get pipCorner => _pipCorner;
@@ -840,6 +851,7 @@ class AppSettings extends ChangeNotifier {
     'audioOutput': _audioOutput.name,
     'audioPassthrough': _audioPassthrough,
     'infoBarAnywhere': _infoBarAnywhere,
+    'infoBarStays': _infoBarStays,
     'pipCorner': _pipCorner.name,
     'pipSize': _pipSize.name,
     'subtitleLanguage': ?_subtitleLanguage,
@@ -883,6 +895,7 @@ class AppSettings extends ChangeNotifier {
       'audioPassthrough',
       'infoBarSeconds',
       'infoBarAnywhere',
+      'infoBarStays',
       'touchGestures',
       'touchUi',
       'tvUi',
