@@ -1247,6 +1247,8 @@ final class PalinsestraServer {
                 ],
               },
           ],
+          // Le scelte già fatte, per riaprirle: {id della playlist: {lista: [gruppi]}}.
+          'chosen': await _worldLiveChosen(),
         });
       case ('POST', ['worldlive']):
         final id = await _addWorldLive(await _body(req));
@@ -2054,7 +2056,33 @@ final class PalinsestraServer {
     } on WltvException catch (e) {
       throw ApiError(502, 'worldlive', e.message);
     }
-    return _addSource({'name': 'WorldLiveTV', 'location': url});
+    final all = await _worldLiveChosen();
+    var id = _text(body, 'id', max: 64);
+    if (id != null) {
+      if (!all.containsKey(id)) throw _notFound;
+      await _editSource(id, {'location': url});
+      unawaited(backend.refreshNow(sourceId: id).then(_apply, onError: (_) {}));
+    } else {
+      id = await _addSource({'name': 'WorldLiveTV', 'location': url});
+    }
+    all[id] = {for (final e in picks.entries) e.key: e.value.toList()};
+    _worldLiveFile.writeAsStringSync(jsonEncode(all));
+    return id;
+  }
+
+  /// Scelte di liste e gruppi delle playlist WorldLiveTV (nessun indirizzo).
+  File get _worldLiveFile => File('${config.dataDir.root}/worldlive.json');
+
+  Future<Map<String, Object?>> _worldLiveChosen() async {
+    Map<String, Object?> saved;
+    try {
+      saved =
+          jsonDecode(_worldLiveFile.readAsStringSync()) as Map<String, Object?>;
+    } on Object {
+      return {}; // nessun file, o illeggibile
+    }
+    final ids = {for (final e in await _readSources(backend)) e.$1.id};
+    return saved..removeWhere((id, _) => !ids.contains(id));
   }
 
   Future<String> _addSource(Map<String, Object?> body) async {

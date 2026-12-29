@@ -118,7 +118,7 @@ esperienza d'uso, mai la loro implementazione.
       (elenco e indirizzo li dà il componente). Mai provato con il servizio vero
 - [x] WorldLiveTV: playlist dal feed che si riapre e si cambia («Liste e gruppi di WorldLiveTV…»); su Mac Python lo prepara
       `install/app.sh` dentro l'app (mai provato su un Mac)
-- [ ] WorldLiveTV su TV e telefoni senza server: da decidere (ponte dal PC, Python nell'APK); sul server la scelta non si riapre
+- [ ] WorldLiveTV su TV e telefoni senza server: da decidere (ponte dal PC, Python nell'APK)
 - [ ] Download pronto di APK e ipk: senza, chi ha solo una TV deve compilare su un computer (scelta dell'utente)
 - [ ] Guide in inglese
 

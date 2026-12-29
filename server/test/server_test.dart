@@ -1394,6 +1394,39 @@ $b/page
     });
     final all = await api('GET', 'channels') as List;
     expect(all, isNotEmpty);
+
+    // Le scelte si riaprono e si cambiano sulla stessa playlist.
+    final id = added['id'] as String;
+    expect(((await api('GET', 'worldlive')) as Map)['chosen'], {
+      id: {
+        'tv': ['g1'],
+        'radio': <String>[],
+      },
+    });
+    final again = await api(
+      'POST',
+      'worldlive',
+      status: 201,
+      body: {
+        'id': id,
+        'picks': {'tv': []},
+      },
+    ) as Map;
+    expect(again['id'], id);
+    expect(resolver.asked, {'tv': <String>{}});
+    expect((await api('GET', 'sources') as List).length, 1);
+    expect(((await api('GET', 'worldlive')) as Map)['chosen'], {
+      id: {'tv': <String>[]},
+    });
+    await api(
+      'POST',
+      'worldlive',
+      status: 404,
+      body: {
+        'id': 'altra',
+        'picks': {'tv': []},
+      },
+    );
   });
 
   test('collegamento dall\'app con il codice, senza token', () async {

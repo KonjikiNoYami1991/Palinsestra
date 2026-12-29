@@ -104,7 +104,8 @@ canali aggiunti, tolti o spostati dai suoi autori arrivano senza fare nulla.
 
 **Cambiare le scelte dopo.** Apri il **Gestore playlist**, fai clic con il tasto destro sulla playlist **WorldLiveTV**
 (su uno schermo touch: tieni premuto) e scegli **Liste e gruppi di WorldLiveTV…**. Ritrovi le spunte di prima: cambiale
-e premi **Salva**. Sul server, per ora, si toglie la playlist e la si aggiunge di nuovo con le scelte nuove.
+e premi **Salva**. Sul server: nella sua pagina, in **Playlist**, premi **Scegli o cambia le liste di WorldLiveTV**,
+cambia le spunte e premi **Salva le scelte**. TV e telefoni collegati al server vedono il cambio da soli.
 
 Leggi «Il servizio di WorldLiveTV non risponde»? Controlla la connessione, che tu sia in Italia e senza VPN verso
 l'estero, poi premi **Riprova**.
@@ -145,7 +146,7 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
 
    Vale anche se il server è già installato: lo aggiorna e aggiunge il componente. Gli aggiornamenti successivi lo tengono.
 2. **Scegli le liste nella pagina del server.** Aprila ([come](usare-server.md)), vai in **Playlist** e premi
-   **Scegli le liste di WorldLiveTV**: spunta liste e gruppi, poi **Aggiungi le liste scelte**. Nessun link da cercare.
+   **Scegli o cambia le liste di WorldLiveTV**: spunta liste e gruppi, poi **Aggiungi le liste scelte**. Nessun link da cercare.
 3. **Collega i dispositivi al server**: [come, per ognuno](collegare-tutto.md#-collegare-ogni-dispositivo).
 
 ✅ **Ha funzionato se** dalla TV apri uno di quei canali e parte.

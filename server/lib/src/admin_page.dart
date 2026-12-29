@@ -144,7 +144,7 @@ const adminHtml = '''
     </form>
     <h3>Oppure: le liste di WorldLiveTV</h3>
     <p>Canali gratuiti, scelti per liste e gruppi: nessun link da cercare. WorldLiveTV è un progetto separato da Palinsestra e funziona dall'Italia. Serve il suo componente sul server.</p>
-    <button type="button" id="wl-open" class="plain">Scegli le liste di WorldLiveTV</button>
+    <button type="button" id="wl-open" class="plain">Scegli o cambia le liste di WorldLiveTV</button>
     <form id="wl-form" hidden>
       <div id="wl-lists"></div>
       <button>Aggiungi le liste scelte</button>
@@ -1075,7 +1075,11 @@ $('wl-open').onclick = async (e) => {
   e.target.disabled = true;
   say('Chiedo l\'elenco a WorldLiveTV…');
   try {
-    const { lists } = await api('GET', 'worldlive');
+    const { lists, chosen } = await api('GET', 'worldlive');
+    // Una playlist WorldLiveTV c'è già: si riaprono le sue scelte e si salva su quella.
+    const [editing, had] = Object.entries(chosen)[0] || [null, {}];
+    $('wl-form').dataset.id = editing || '';
+    $('wl-form').querySelector('button').textContent = editing ? 'Salva le scelte' : 'Aggiungi le liste scelte';
     const box = $('wl-lists');
     box.textContent = '';
     for (const l of lists) {
@@ -1083,6 +1087,7 @@ $('wl-open').onclick = async (e) => {
       const all = document.createElement('label');
       const main = Object.assign(document.createElement('input'), { type: 'checkbox' });
       main.dataset.list = l.id;
+      main.checked = l.id in had;
       all.append(main, ' ' + l.name);
       set.append(all);
       for (const g of l.groups.length > 1 ? l.groups : []) {
@@ -1090,6 +1095,7 @@ $('wl-open').onclick = async (e) => {
         const one = Object.assign(document.createElement('input'), { type: 'checkbox' });
         one.dataset.group = g.id;
         one.dataset.of = l.id;
+        one.checked = (had[l.id] || []).includes(g.id);
         one.onchange = () => { if (one.checked) main.checked = true; };
         row.style.marginLeft = '1.5em';
         row.append(one, ' ' + g.name);
@@ -1112,9 +1118,10 @@ $('wl-form').onsubmit = (e) => {
         .filter((g) => g.dataset.of === main.dataset.list && g.checked).map((g) => g.dataset.group);
     }
     if (!Object.keys(picks).length) throw new Error('Spunta almeno una lista.');
-    const r = await api('POST', 'worldlive', { picks });
+    const id = $('wl-form').dataset.id;
+    const r = await api('POST', 'worldlive', id ? { picks, id } : { picks });
     $('wl-form').hidden = true;
-    return r.error ? 'Aggiunta, ma non si carica: ' + r.error : 'Liste di WorldLiveTV aggiunte.';
+    return r.error ? 'Salvata, ma non si carica: ' + r.error : id ? 'Scelte di WorldLiveTV salvate.' : 'Liste di WorldLiveTV aggiunte.';
   });
 };
 for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => {
