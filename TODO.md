@@ -702,7 +702,9 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 
 ## YouTube e Twitch
 Come funziona: `docs/ARCHITECTURE.md`, «YouTube e Twitch». Vincolo: solo lettori ufficiali, mai coperti, mai il flusso.
-- [x] Link riconosciuti nell'app, nel server e sulla TV LG; pagina locale provata con i due servizi veri (Chromium, 29/12)
+- [x] Link riconosciuti nell'app, nel server e sulla TV LG; provato a schermo su Linux (app
+      vera, Chromium, i due servizi veri, 29/12)
+- [x] La parte Android compila (APK standard, 29/12; mai avviato su un dispositivo)
 - [ ] Provare dal vero: Windows (WebView2), Android, Android TV e Fire TV (apertura dell'app), TV LG (app di YouTube e browser)
 - [ ] Mac: lettore dentro l'app con WKWebView, invece del browser
 - [ ] iPhone e iPad: aprire l'app o la pagina ufficiale
