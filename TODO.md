@@ -118,7 +118,9 @@ esperienza d'uso, mai la loro implementazione.
       (elenco e indirizzo li dà il componente). Mai provato con il servizio vero
 - [x] WorldLiveTV: playlist dal feed che si riapre e si cambia («Liste e gruppi di WorldLiveTV…»); su Mac Python lo prepara
       `install/app.sh` dentro l'app (mai provato su un Mac)
-- [ ] WorldLiveTV su TV e telefoni senza server: da decidere (ponte dal PC, Python nell'APK)
+- [ ] WorldLiveTV dentro l'app Android (scelta dell'utente): Python incorporato con Chaquopy, componente nello stesso processo.
+      Codice scritto, **mai compilato né avviato**; versione dell'app 0.1.0+6
+- [ ] WorldLiveTV dentro l'app della TV LG (richiesta dell'utente): da verificare se un Python può stare nell'ipk
 - [ ] Download pronto di APK e ipk: senza, chi ha solo una TV deve compilare su un computer (scelta dell'utente)
 - [ ] Guide in inglese
 

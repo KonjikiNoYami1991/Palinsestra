@@ -12,12 +12,15 @@ import android.os.Environment
 import android.provider.Settings
 import android.util.Rational
 import android.view.WindowManager
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /** Stesso canale dei runner desktop: schermo acceso, mini lettore, luminosità e cartelle. */
 class MainActivity : FlutterActivity() {
+    private val pythonLock = Any()
     private var channel: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -25,6 +28,28 @@ class MainActivity : FlutterActivity() {
         flutterEngine.platformViewsController.registry
             .registerViewFactory("palinsestra/drm", DrmViewFactory())
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        // Componente WorldLiveTV: parte nel Python incorporato, fuori dal thread dell'interfaccia.
+        MethodChannel(messenger, "palinsestra/wltv").setMethodCallHandler { call, result ->
+            if (call.method != "start") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val data = call.argument<String>("data") ?: filesDir.path
+            val cache = call.argument<String>("cache") ?: cacheDir.path
+            val token = call.argument<String>("token") ?: ""
+            Thread {
+                try {
+                    val port = synchronized(pythonLock) {
+                        if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
+                        Python.getInstance().getModule("wltv_resolver.android")
+                            .callAttr("start", data, cache, token).toInt()
+                    }
+                    runOnUiThread { result.success(port) }
+                } catch (e: Throwable) {
+                    runOnUiThread { result.error("wltv", e.message, null) }
+                }
+            }.start()
+        }
         channel = MethodChannel(messenger, "palinsestra/window").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {

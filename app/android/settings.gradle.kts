@@ -24,6 +24,8 @@ plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "9.3.1" apply false
     id("org.jetbrains.kotlin.android") version "2.4.20" apply false
+    // Python dentro l'app, per il componente WorldLiveTV (licenza MIT).
+    id("com.chaquo.python") version "17.2.0" apply false
 }
 
 // Se libmpv è già stata scaricata in third_party/ (tools/deps.sh), si mette dove

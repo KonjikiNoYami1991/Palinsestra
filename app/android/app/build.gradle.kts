@@ -21,6 +21,32 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    id("com.chaquo.python")
+}
+
+// Python dentro l'app (Chaquopy): fa girare il componente di WorldLiveTV, che su
+// Android non può essere un programma a parte. La 3.11 è l'ultima che Chaquopy offre
+// anche a 32 bit (Fire TV, TV vecchie). L'addon NON è nell'APK: si scarica dai suoi
+// autori al primo uso. Il codice del componente (sidecar/wltv_resolver) lo copia
+// tools/android.sh in build/wltv/python; senza, manca solo WorldLiveTV.
+// Per compilare serve Python 3.11 sul computer.
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        pip {
+            install("requests")
+        }
+        // L'addon cerca l'imitazione di Kodi come file veri; requests, i certificati.
+        extractPackages("wltv_resolver", "certifi")
+        pyc {
+            src = false
+        }
+    }
+    sourceSets {
+        getByName("main") {
+            srcDir("../../build/wltv/python")
+        }
+    }
 }
 
 android {
@@ -45,6 +71,10 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Gli stessi processori degli APK (tools/android.sh): Chaquopy vuole saperli qui.
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     // Il nome arriva a Dart come `appFlavor` (vedi lib/src/device_class.dart).

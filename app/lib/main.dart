@@ -12,9 +12,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:library_core/library_core.dart'
-    show ChannelNode, CredentialVault, WltvSidecar, WltvSidecarConfig;
+    show
+        ChannelNode,
+        CredentialVault,
+        PluginResolver,
+        WltvCatalog,
+        WltvSidecar,
+        WltvSidecarConfig;
 import 'package:storage_core/storage_core.dart' show DataDir;
 
+import 'src/android_wltv.dart';
 import 'src/app_tools.dart';
 import 'src/backup.dart';
 import 'src/detached.dart';
@@ -101,8 +108,13 @@ Future<void> main(List<String> args) async {
   final wltvConfig = WltvSidecarConfig.discover(
     environment: {'PALINSESTRA_DATA_DIR': dataRoot},
   );
-  final wltv = wltvConfig == null ? null : WltvSidecar(wltvConfig);
-  library.worldLive = wltv;
+  final sidecar = wltvConfig == null ? null : WltvSidecar(wltvConfig);
+  // Su Android il componente gira dentro l'app, nel Python incorporato.
+  final PluginResolver? wltv = Platform.isAndroid
+      ? AndroidWltv(dataDir: dataRoot, cacheDir: data.cache)
+      : sidecar;
+  final worldLive = wltv as WltvCatalog?;
+  library.worldLive = worldLive;
   final playback = PlaybackController(engine, pluginResolver: wltv);
   playback.aspect.addListener(() => drm.setAspect(playback.aspect.value));
   // Preferenze dell'interfaccia nella cartella dei dati (stessa del backend).
@@ -266,9 +278,9 @@ Future<void> main(List<String> args) async {
               },
               restore: (folder) async => AppBackup.stage(folder, data),
               quit: quit,
-              checkWorldLive: () async => wltv == null
+              checkWorldLive: () async => worldLive == null
                   ? 'Il componente WorldLiveTV non è nella cartella dell\'app'
-                  : await wltv.check(),
+                  : await worldLive.check(),
               vpn: vpn,
               updater: updater,
             ),
@@ -319,7 +331,7 @@ Future<void> main(List<String> args) async {
       await windows?.close();
       pip.dispose();
       await engine.dispose();
-      await wltv?.dispose();
+      await sidecar?.dispose();
       await vpn?.close();
       library.dispose();
       await backend.close();

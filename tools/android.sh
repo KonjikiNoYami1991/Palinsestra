@@ -50,8 +50,20 @@ build_vpn() {
   done
   echo "✓ componente della VPN (arm 32 e 64 bit)"
 }
+# Componente WorldLiveTV: il suo codice Python va dove lo cerca Chaquopy (vedi
+# app/android/app/build.gradle.kts). L'addon non c'è: si scarica al primo uso.
+copy_wltv() {
+  rm -rf build/wltv
+  mkdir -p build/wltv/python
+  cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" build/wltv/python/
+  find build/wltv -name __pycache__ -prune -exec rm -rf {} +
+  command -v python3.11 >/dev/null 2>&1 ||
+    { echo "✗ Python 3.11 mancante: serve a compilare la parte Python dell'app (apt install python3.11)" >&2; exit 1; }
+  echo "✓ componente WorldLiveTV"
+}
 [ -n "${ANDROID_HOME:-}" ] || { echo "✗ ANDROID_HOME non impostata" >&2; exit 1; }
 build_vpn
+copy_wltv
 for flavor in "$@"; do
   flutter build apk --release --flavor "$flavor" --target-platform android-arm,android-arm64
   cp "build/app/outputs/flutter-apk/app-$flavor-release.apk" "build/apk/palinsestra-$flavor.apk"
