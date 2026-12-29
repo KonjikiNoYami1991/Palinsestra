@@ -64,7 +64,7 @@ verify() {
 
 fetch() {
   local tmp plat file hash url dest inside
-  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
+  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"; trap - RETURN' RETURN
   while IFS=$'\t' read -r plat file hash url; do
     dest="$TP/$file"
     [ -f "$dest" ] && [ "$(sha256 "$dest")" = "$hash" ] && continue
