@@ -275,7 +275,213 @@ class _AddServerDialogState extends State<_AddServerDialog> {
 }
 
 /// Tipi di lista accettati, con ciò che serve per aggiungerla.
+/// Liste di WorldLiveTV: si spuntano liste e gruppi, il link lo compone il
+/// suo componente. Qui non c'è nessun indirizzo di liste.
+class _WorldLiveDialog extends StatefulWidget {
+  const _WorldLiveDialog({required this.library, required this.catalog});
+
+  final LibraryController library;
+  final WltvCatalog catalog;
+
+  @override
+  State<_WorldLiveDialog> createState() => _WorldLiveDialogState();
+}
+
+class _WorldLiveDialogState extends State<_WorldLiveDialog> {
+  List<WltvList>? _lists;
+  String? _error;
+  bool _busy = false;
+
+  /// Lista scelta e suoi gruppi; nessun gruppo = tutta la lista.
+  final _picks = <String, Set<String>>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _lists = null;
+      _error = null;
+    });
+    String? error;
+    List<WltvList>? lists;
+    try {
+      error = await widget.catalog.check();
+      if (error == null) {
+        lists = await widget.catalog.lists();
+        if (lists.isEmpty) {
+          error = 'WorldLiveTV non offre liste in questo momento';
+        }
+      }
+    } on WltvException catch (e) {
+      error = e.code == 'broadcaster_error' || e.code == 'timeout'
+          ? 'Il servizio di WorldLiveTV non risponde. Funziona solo '
+                'dall\'Italia: controlla la connessione e riprova'
+          : e.message;
+    }
+    if (!mounted) return;
+    setState(() {
+      _lists = lists;
+      _error = error;
+    });
+  }
+
+  void _toggleList(WltvList list, bool on) => setState(() {
+    on ? _picks[list.id] = {} : _picks.remove(list.id);
+  });
+
+  void _toggleGroup(WltvList list, String group, bool on) => setState(() {
+    final all = {for (final g in list.groups) g.id};
+    final now = switch (_picks[list.id]) {
+      null => <String>{},
+      final s when s.isEmpty => {...all},
+      final s => {...s},
+    };
+    on ? now.add(group) : now.remove(group);
+    if (now.isEmpty) {
+      _picks.remove(list.id);
+    } else {
+      _picks[list.id] = now.length == all.length ? {} : now;
+    }
+  });
+
+  Future<void> _add() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final navigator = Navigator.of(context);
+    try {
+      final url = await widget.catalog.listUrl(_picks);
+      await widget.library.addSource(name: 'WorldLiveTV', location: url);
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e is WltvException ? e.message : 'Aggiunta non riuscita';
+      });
+      return;
+    }
+    if (mounted) navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lists = _lists;
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('WorldLiveTV'),
+      scrollable: true,
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            const Text(
+              'Spunta le liste che vuoi; con la freccia scegli solo alcuni '
+              'gruppi di canali. Liste e canali sono di WorldLiveTV, un '
+              'progetto separato da Palinsestra, e funzionano dall\'Italia.',
+            ),
+            if (lists == null && _error == null)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Row(
+                  spacing: 16,
+                  children: [
+                    CircularProgressIndicator(),
+                    Expanded(
+                      child: Text(
+                        'Chiedo l\'elenco a WorldLiveTV… la prima volta può '
+                        'volerci un minuto',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (_error case final error?)
+              Text(
+                error,
+                key: const Key('worldlive-error'),
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            for (final list in lists ?? const <WltvList>[])
+              if (list.groups.length < 2)
+                CheckboxListTile(
+                  key: Key('worldlive-list-${list.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(list.name),
+                  value: _picks.containsKey(list.id),
+                  onChanged: (v) => _toggleList(list, v ?? false),
+                )
+              else
+                ExpansionTile(
+                  key: Key('worldlive-groups-${list.id}'),
+                  tilePadding: EdgeInsets.zero,
+                  leading: Checkbox(
+                    key: Key('worldlive-list-${list.id}'),
+                    tristate: true,
+                    value: switch (_picks[list.id]) {
+                      null => false,
+                      final s when s.isEmpty => true,
+                      _ => null,
+                    },
+                    onChanged: (v) =>
+                        _toggleList(list, !_picks.containsKey(list.id)),
+                  ),
+                  title: Text(list.name),
+                  subtitle: Text(switch (_picks[list.id]) {
+                    null => '${list.groups.length} gruppi',
+                    final s when s.isEmpty => 'Tutti i gruppi',
+                    final s => '${s.length} gruppi su ${list.groups.length}',
+                  }),
+                  children: [
+                    for (final g in list.groups)
+                      CheckboxListTile(
+                        key: Key('worldlive-group-${list.id}-${g.id}'),
+                        dense: true,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(g.name),
+                        value: switch (_picks[list.id]) {
+                          null => false,
+                          final s => s.isEmpty || s.contains(g.id),
+                        },
+                        onChanged: (v) => _toggleGroup(list, g.id, v ?? false),
+                      ),
+                  ],
+                ),
+          ],
+        ),
+      ),
+      actions: [
+        if (lists == null && _error != null)
+          TextButton(onPressed: _load, child: const Text('Riprova')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Annulla'),
+        ),
+        FilledButton(
+          key: const Key('worldlive-add'),
+          onPressed: _busy || _picks.isEmpty ? null : _add,
+          child: Text(_busy ? 'Un attimo…' : 'Aggiungi'),
+        ),
+      ],
+    );
+  }
+}
+
 enum _SourceType {
+  worldLive(
+    Icons.live_tv_outlined,
+    'WorldLiveTV',
+    'Canali gratuiti italiani e non solo: scegli le liste e i gruppi, senza '
+        'link da cercare. Progetto separato da Palinsestra, funziona dall\'Italia',
+  ),
   link(
     Icons.link,
     'Link',
@@ -374,6 +580,17 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   }
 
   void _pick(_SourceType? type) {
+    if (type == _SourceType.worldLive) {
+      final navigator = Navigator.of(context)..pop();
+      showDialog<void>(
+        context: navigator.context,
+        builder: (_) => _WorldLiveDialog(
+          library: widget.library,
+          catalog: widget.library.worldLive!,
+        ),
+      );
+      return;
+    }
     if (type == _SourceType.server) {
       final navigator = Navigator.of(context)..pop();
       showAddServerDialog(navigator.context, widget.library);
@@ -456,7 +673,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
             'File non trovato: serve il percorso completo, senza virgolette',
           );
         }
-      case _SourceType.server:
+      case _SourceType.server || _SourceType.worldLive:
         throw StateError('Ha la sua finestra');
     }
     return lib.addSource(name: _name.text, location: location, choose: _choose);
@@ -532,16 +749,17 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
       const Text('Che tipo di lista hai?'),
       const SizedBox(height: 8),
       for (final t in _SourceType.values)
-        ListTile(
-          key: Key('source-type-${t.name}'),
-          autofocus: t == _SourceType.values.first,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          leading: Icon(t.icon),
-          title: Text(t.title),
-          subtitle: Text(t.hint),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _pick(t),
-        ),
+        if (t != _SourceType.worldLive || widget.library.worldLive != null)
+          ListTile(
+            key: Key('source-type-${t.name}'),
+            autofocus: t == _SourceType.values.first,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            leading: Icon(t.icon),
+            title: Text(t.title),
+            subtitle: Text(t.hint),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _pick(t),
+          ),
     ],
   );
 

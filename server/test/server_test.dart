@@ -176,9 +176,27 @@ class Upstream {
   }
 }
 
-class FakeResolver implements PluginResolver {
+class FakeResolver implements PluginResolver, WltvCatalog {
   FakeResolver(this.url);
   final String url;
+
+  /// Dove porta la lista composta (nei test, un file servito dal finto fornitore).
+  String listBase = '';
+  Map<String, Set<String>>? asked;
+
+  @override
+  Future<String?> check() async => null;
+
+  @override
+  Future<List<WltvList>> lists() async => const [
+    WltvList('tv', 'Canali di prova', [(id: 'g1', name: 'Piazza')]),
+  ];
+
+  @override
+  Future<String> listUrl(Map<String, Set<String>> picks) async {
+    asked = picks;
+    return '$listBase/list.m3u';
+  }
 
   @override
   bool handles(String url) => isWltvUrl(url);
@@ -300,6 +318,7 @@ void main() {
   late PalinsestraServer server;
   late HttpClient client;
   late int? free;
+  late FakeResolver resolver;
 
   setUp(() async {
     free = 100 * 1000 * 1000 * 1000;
@@ -349,7 +368,7 @@ $b/page
       ),
       tokens: AccessTokens(admin),
       hub: StreamHub(
-        resolver: FakeResolver('$b/live/p'),
+        resolver: resolver = FakeResolver('$b/live/p')..listBase = b,
         stallTimeout: const Duration(milliseconds: 600),
         retry: const RetryBackoff(base: Duration(milliseconds: 50)),
         giveUpAfter: const Duration(seconds: 2),
@@ -1343,6 +1362,38 @@ $b/page
     );
     await fails(address, 'token-sbagliato', 'token');
     await fails('127.0.0.1:${up.http.port}', admin, 'server Palinsestra');
+  });
+
+  test('WorldLiveTV: liste scelte senza scrivere un link', () async {
+    final found = await api('GET', 'worldlive') as Map;
+    expect(found['lists'], [
+      {
+        'id': 'tv',
+        'name': 'Canali di prova',
+        'groups': [
+          {'id': 'g1', 'name': 'Piazza'},
+        ],
+      },
+    ]);
+    await api('POST', 'worldlive', status: 400, body: {'picks': {}});
+    final added = await api(
+      'POST',
+      'worldlive',
+      status: 201,
+      body: {
+        'picks': {
+          'tv': ['g1'],
+          'radio': [],
+        },
+      },
+    ) as Map;
+    expect(added['name'], 'WorldLiveTV');
+    expect(resolver.asked, {
+      'tv': {'g1'},
+      'radio': <String>{},
+    });
+    final all = await api('GET', 'channels') as List;
+    expect(all, isNotEmpty);
   });
 
   test('collegamento dall\'app con il codice, senza token', () async {

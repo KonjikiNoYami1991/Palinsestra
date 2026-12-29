@@ -29,6 +29,37 @@ abstract interface class PluginResolver {
   Future<ResolvedStream> resolve(String url);
 }
 
+/// Chi sa dire quali liste offre WorldLiveTV e comporne una (il sidecar, o
+/// un finto nei test). Elenco e indirizzi li dà il componente di WorldLiveTV:
+/// in Palinsestra non c'è né una lista né il suo indirizzo.
+abstract interface class WltvCatalog {
+  /// `null` = pronto, altrimenti che cosa manca (testo per l'utente).
+  Future<String?> check();
+
+  /// Le liste disponibili oggi, con i loro gruppi di canali.
+  Future<List<WltvList>> lists();
+
+  /// Indirizzo della lista con le scelte fatte: `{id lista: {id gruppi}}`;
+  /// nessun gruppo = tutta la lista.
+  Future<String> listUrl(Map<String, Set<String>> picks);
+}
+
+/// Una lista offerta da WorldLiveTV.
+class WltvList {
+  const WltvList(this.id, this.name, this.groups);
+
+  factory WltvList.fromJson(Map<String, Object?> json) =>
+      WltvList('${json['id'] ?? ''}', '${json['name'] ?? json['id'] ?? ''}', [
+        for (final g in json['groups'] as List? ?? const [])
+          if (g is Map && g['id'] != null)
+            (id: '${g['id']}', name: '${g['name'] ?? g['id']}'),
+      ]);
+
+  final String id;
+  final String name;
+  final List<({String id, String name})> groups;
+}
+
 /// Stream restituito dal sidecar.
 class ResolvedStream {
   const ResolvedStream({
@@ -132,7 +163,7 @@ bool isWltvUrl(String url) =>
     url.trim().toLowerCase().startsWith('plugin://plugin.video.wltvhelper');
 
 /// Client dell'API HTTP del sidecar.
-class WltvClient implements PluginResolver {
+class WltvClient implements PluginResolver, WltvCatalog {
   WltvClient(
     this.base,
     this.token, {
@@ -172,6 +203,40 @@ class WltvClient implements PluginResolver {
       throw const WltvException('unavailable', 'Token del resolver non valido');
     }
     throw WltvException.fromJson(body);
+  }
+
+  @override
+  Future<String?> check() => problem();
+
+  /// Liste e gruppi che WorldLiveTV offre oggi.
+  @override
+  Future<List<WltvList>> lists() async {
+    final (status, body) = await _get(base.replace(path: '/v1/lists'));
+    if (status != 200) throw WltvException.fromJson(body);
+    return [
+      for (final item in body['lists'] as List? ?? const [])
+        if (item is Map<String, Object?>) WltvList.fromJson(item),
+    ];
+  }
+
+  /// Indirizzo della lista composta con [picks] (vedi [WltvCatalog.listUrl]).
+  @override
+  Future<String> listUrl(Map<String, Set<String>> picks) async {
+    final uri = base.replace(
+      path: '/v1/lists/url',
+      queryParameters: {
+        'pick': [
+          for (final MapEntry(:key, :value) in picks.entries)
+            value.isEmpty ? key : '$key:${value.join(',')}',
+        ],
+      },
+    );
+    final (status, body) = await _get(uri);
+    final url = body['url'];
+    if (status != 200 || url is! String || url.isEmpty) {
+      throw WltvException.fromJson(body);
+    }
+    return url;
   }
 
   /// Stato del sidecar: `null` se è tutto a posto, altrimenti che cosa manca.
@@ -336,7 +401,7 @@ typedef SidecarSpawn = Future<Process> Function(
 );
 
 /// Avvia e controlla il sidecar; risolve i link passando da [WltvClient].
-class WltvSidecar implements PluginResolver {
+class WltvSidecar implements PluginResolver, WltvCatalog {
   WltvSidecar(this.config, {SidecarSpawn? spawn})
     : _spawn = spawn ?? _defaultSpawn(config);
 
@@ -369,8 +434,16 @@ class WltvSidecar implements PluginResolver {
     }
   }
 
+  @override
+  Future<List<WltvList>> lists() async => (await _ensureStarted()).lists();
+
+  @override
+  Future<String> listUrl(Map<String, Set<String>> picks) async =>
+      (await _ensureStarted()).listUrl(picks);
+
   /// Avvia il sidecar e dice che cosa manca (`null` = pronto). Al primo avvio
   /// aspetta un po' che l'addon si scarichi.
+  @override
   Future<String?> check({
     Duration wait = const Duration(seconds: 20),
     Duration every = const Duration(seconds: 1),

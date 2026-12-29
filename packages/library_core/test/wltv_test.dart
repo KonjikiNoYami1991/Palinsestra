@@ -22,6 +22,32 @@ Future<HttpServer> _fakeSidecar(String token) async {
     } else if (auth != 'Bearer $token') {
       resp.statusCode = 401;
       resp.write(jsonEncode({'error': 'unauthorized'}));
+    } else if (req.uri.path == '/v1/lists') {
+      resp.write(
+        jsonEncode({
+          'lists': [
+            {
+              'id': 'tv',
+              'name': 'Canali TV',
+              'groups': [
+                {'id': 'g1', 'name': 'Nazionali'},
+                {'id': 'g2'},
+              ],
+            },
+            {'id': 'radio'},
+          ],
+        }),
+      );
+    } else if (req.uri.path == '/v1/lists/url') {
+      final picks = req.uri.queryParametersAll['pick'] ?? const [];
+      if (picks.isEmpty) {
+        resp.statusCode = 400;
+        resp.write(jsonEncode({'error': 'invalid_url'}));
+      } else {
+        resp.write(
+          jsonEncode({'url': 'https://liste.example/${picks.join('+')}'}),
+        );
+      }
     } else {
       final url = req.uri.queryParameters['url'] ?? '';
       if (url.contains('drm')) {
@@ -82,6 +108,26 @@ void main() {
       expect(s.headers, {'User-Agent': 'UA', 'Referer': 'https://rai'});
       expect((s.manifest, s.drm, s.title), ('hls', null, 'Rai 1'));
       expect(await client.ping(), isTrue);
+    });
+
+    test('liste di WorldLiveTV e indirizzo della lista composta', () async {
+      final lists = await client.lists();
+      expect(
+        [for (final l in lists) (l.id, l.name)],
+        [('tv', 'Canali TV'), ('radio', 'radio')],
+      );
+      expect(lists.first.groups, [
+        (id: 'g1', name: 'Nazionali'),
+        (id: 'g2', name: 'g2'),
+      ]);
+      expect(
+        await client.listUrl({
+          'tv': {'g1', 'g2'},
+          'radio': {},
+        }),
+        'https://liste.example/tv:g1,g2+radio',
+      );
+      await expectLater(client.listUrl({}), throwsA(isA<WltvException>()));
     });
 
     test('DRM segnalato, con i dati per la licenza', () async {

@@ -102,6 +102,7 @@ Future<void> main(List<String> args) async {
     environment: {'PALINSESTRA_DATA_DIR': dataRoot},
   );
   final wltv = wltvConfig == null ? null : WltvSidecar(wltvConfig);
+  library.worldLive = wltv;
   final playback = PlaybackController(engine, pluginResolver: wltv);
   playback.aspect.addListener(() => drm.setAspect(playback.aspect.value));
   // Preferenze dell'interfaccia nella cartella dei dati (stessa del backend).

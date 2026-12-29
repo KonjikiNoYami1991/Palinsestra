@@ -35,6 +35,10 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   final Backend backend;
   final DateTime Function() _now;
 
+  /// Liste di WorldLiveTV da scegliere in «Aggiungi playlist»; `null` dove il
+  /// suo componente non c'è (telefoni e TV: lì si passa dal server).
+  WltvCatalog? worldLive;
+
   /// Controllo di uno stream sostituibile nei test (altrimenti [StreamProbe]).
   final Future<ProbeResult> Function(ChannelVariant v)? _probe;
 

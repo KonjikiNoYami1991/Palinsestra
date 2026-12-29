@@ -1235,6 +1235,24 @@ final class PalinsestraServer {
         _checkFilms();
         res.statusCode = HttpStatus.created;
         return _json(res, await _source(id));
+      case ('GET', ['worldlive']):
+        return _json(res, {
+          'lists': [
+            for (final l in await _worldLive().lists())
+              {
+                'id': l.id,
+                'name': l.name,
+                'groups': [
+                  for (final g in l.groups) {'id': g.id, 'name': g.name},
+                ],
+              },
+          ],
+        });
+      case ('POST', ['worldlive']):
+        final id = await _addWorldLive(await _body(req));
+        _checkFilms();
+        res.statusCode = HttpStatus.created;
+        return _json(res, await _source(id));
       case ('PATCH', ['sources', final id]):
         await _editSource(id, await _body(req));
         _checkFilms();
@@ -2003,6 +2021,41 @@ final class PalinsestraServer {
   Future<Map<String, Object?>> _source(String id) async =>
       (await _sources()).where((s) => s['id'] == id).firstOrNull ??
       (throw _notFound);
+
+  /// Il componente di WorldLiveTV, se il server ne ha uno: è lui a dare
+  /// l'elenco delle liste e a comporne l'indirizzo.
+  WltvCatalog _worldLive() => switch (hub.resolver) {
+    final WltvCatalog catalog => catalog,
+    _ => throw const ApiError(
+      409,
+      'no_worldlive',
+      'Su questo server il componente WorldLiveTV non è attivo',
+    ),
+  };
+
+  /// Aggiunge la lista di WorldLiveTV con le liste e i gruppi scelti:
+  /// `picks` = `{id lista: [id gruppi]}`, nessun gruppo = tutta la lista.
+  Future<String> _addWorldLive(Map<String, Object?> body) async {
+    final picks = <String, Set<String>>{};
+    if (body['picks'] case final Map<String, Object?> raw) {
+      for (final MapEntry(:key, :value) in raw.entries) {
+        picks[key] = {
+          if (value is List)
+            for (final g in value) '$g',
+        };
+      }
+    }
+    if (picks.isEmpty) {
+      throw const ApiError(400, 'invalid', 'picks: scegli almeno una lista');
+    }
+    final String url;
+    try {
+      url = await _worldLive().listUrl(picks);
+    } on WltvException catch (e) {
+      throw ApiError(502, 'worldlive', e.message);
+    }
+    return _addSource({'name': 'WorldLiveTV', 'location': url});
+  }
 
   Future<String> _addSource(Map<String, Object?> body) async {
     final location = _text(body, 'location', max: 4096);

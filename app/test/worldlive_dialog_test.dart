@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:library_core/library_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/ui/sources_dialog.dart';
+
+import 'helpers.dart';
+
+/// Componente finto: due liste inventate, e il link lo compone lui.
+class _FakeCatalog implements WltvCatalog {
+  _FakeCatalog(this.base);
+
+  final String base;
+  Map<String, Set<String>>? asked;
+
+  @override
+  Future<String?> check() async => null;
+
+  @override
+  Future<List<WltvList>> lists() async => const [
+    WltvList('tv', 'Canali di prova', [
+      (id: 'g1', name: 'Piazza'),
+      (id: 'g2', name: 'Cortile'),
+    ]),
+    WltvList('radio', 'Radio di prova', []),
+  ];
+
+  @override
+  Future<String> listUrl(Map<String, Set<String>> picks) async {
+    asked = {
+      for (final e in picks.entries) e.key: {...e.value},
+    };
+    return '$base/lista.m3u';
+  }
+}
+
+void main() {
+  testWidgets('WorldLiveTV: liste e gruppi spuntati, nessun link da scrivere', (
+    tester,
+  ) async {
+    HttpOverrides.global = null;
+    final http = (await tester.runAsync(() async {
+      final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      s.listen((req) async {
+        req.response.write(
+          '#EXTM3U\n#EXTINF:-1,Piazza Uno\nhttp://example.invalid/1\n',
+        );
+        await req.response.close();
+      });
+      return s;
+    }))!;
+    final t = (await tester.runAsync(testBackend))!;
+    final catalog = _FakeCatalog('http://127.0.0.1:${http.port}');
+    final library = LibraryController(t.backend);
+    Future<void> settle([int times = 6]) async {
+      for (var i = 0; i < times; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showAddSourceDialog(context, library),
+            child: const Text('apri'),
+          ),
+        ),
+      ),
+    );
+    // Senza il componente la voce non c'è.
+    await tester.tap(find.text('apri'));
+    await tester.pump();
+    expect(find.byKey(const Key('source-type-worldLive')), findsNothing);
+    await tester.tap(find.text('Annulla'));
+    await settle(2);
+
+    library.worldLive = catalog;
+    await tester.tap(find.text('apri'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('source-type-worldLive')));
+    await settle();
+    expect(find.text('Canali di prova'), findsOneWidget);
+    FilledButton add() => tester.widget(find.byKey(const Key('worldlive-add')));
+    expect(add().onPressed, isNull);
+
+    // Un gruppo solo della prima lista, tutta la seconda.
+    await tester.tap(find.text('Canali di prova'));
+    await settle(2);
+    await tester.tap(find.byKey(const Key('worldlive-group-tv-g2')));
+    await tester.pump();
+    expect(find.text('1 gruppi su 2'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('worldlive-list-radio')));
+    await tester.tap(find.byKey(const Key('worldlive-list-radio')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('worldlive-add')));
+    await settle(10);
+
+    expect(catalog.asked, {
+      'tv': {'g2'},
+      'radio': <String>{},
+    });
+    expect(find.byKey(const Key('worldlive-add')), findsNothing);
+    expect(library.sources.single.name, 'WorldLiveTV');
+    expect(library.sources.single.location, endsWith('/lista.m3u'));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      await http.close(force: true);
+      library.dispose();
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+  });
+}
