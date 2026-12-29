@@ -138,6 +138,25 @@ libmpv non gestisce i DRM, quindi c'è un secondo motore, usato solo per i canal
 - Vincoli voluti: niente registrazioni né inoltro (`ServedChannel.relayable`), niente istantanee, e niente chiavi in
   chiaro se il manifest dichiara solo un DRM commerciale (`publishedKeysNotAllowed`).
 
+## YouTube e Twitch
+
+I due servizi permettono di mostrare i loro video altrove **solo** col loro lettore, senza niente davanti e senza toccare la
+pubblicità. Quindi non si estrae mai il flusso e si riusa la strada dei canali protetti.
+
+- `library_core/official.dart` (`OfficialVideo.of`) riconosce i link dei due siti e quelli `plugin://` dei loro addon di Kodi;
+  `tv/webos/service/official.js` è lo stesso per la TV LG. Le due versioni vanno tenute uguali.
+- `DrmGateway.openOfficial` serve una seconda pagina (`app/assets/drm/official.*`) con una sua politica di sicurezza: carica
+  soltanto `www.youtube.com` e `player.twitch.tv`. L'app comanda pausa e volume con le API pubbliche dei due lettori.
+- YouTube vuole un `Referer` e il nome dell'app (`widget_referrer`); Twitch vuole il dominio che ospita il lettore (`parent`):
+  `127.0.0.1` è accettato, su qualunque porta.
+- `DrmEngine.openOfficial` sceglie dove: dentro l'app (Windows, Android), nel browser (Linux, macOS), fuori (`DrmPlace.outside`:
+  interfaccia TV, link che il lettore non sa aprire). Sotto la misura minima chiesta dal servizio il lettore non si mostra.
+- `OfficialPane` prende il posto di tutto il riquadro del video: comandi in una striscia sopra, mai davanti.
+- Il primo uso chiede conferma (`PlaybackController.askOfficial`), con i link a condizioni e privacy. Riquadri, multiview e
+  finestre staccate non chiedono, quindi non li aprono.
+- La VPN non vale nella pagina: con il blocco acceso il canale non si apre, e la ricerca automatica per Paese non ci prova.
+- Il server non li inoltra: nella playlist resta il link di partenza, alla TV dà `official`, che si apre col telecomando.
+
 ## VPN dell'app
 
 `vpn/` (Go) produce `palinsestra-vpn`, con wireguard-go, sing-openvpn e la pila di rete gVisor **in spazio utente**: niente
@@ -209,4 +228,5 @@ di `gh`: il controllo non apre mai finestre che le chiedono.
 
 - VPN: non su iPhone e iPad; niente UDP, RTP, RTSP o RTMP da Internet; il modulo DRM può collegarsi per conto suo.
 
+- YouTube e Twitch: niente registrazione, riquadri, tracce, VPN; non su iPhone e iPad.
 - Canali protetti: niente SmoothStreaming (Shaka Player non lo legge), niente FairPlay su iPhone e iPad.

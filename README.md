@@ -171,6 +171,8 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
   è facoltativo. Se vuoi, cerca da sola la VPN giusta per i canali che hai il diritto di vedere anche quando sei all'estero: è spenta di partenza ([guida](docs/guide/usare-app.md))
 - **Canali DRM** (Widevine, PlayReady, ClearKey) con i moduli ufficiali del sistema e la licenza del tuo servizio: dentro
   l'app su Windows e Android, nel browser su Linux e Mac. Nessuna protezione viene aggirata e questi canali non si registrano
+- **Canali su YouTube e Twitch** solo col loro lettore ufficiale, pubblicità compresa, o nella loro app sulle TV. Il flusso non
+  viene mai estratto ([guida](docs/guide/usare-app.md))
 
 ### 🛋️ Comodità
 - **Utenti** con le proprie preferenze, tema chiaro, scuro o di sistema, **backup e ripristino**

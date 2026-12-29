@@ -257,6 +257,31 @@ la dà il tuo servizio, e a decifrare è solo il modulo ufficiale del sistema.
 - **Non si registrano**, non si fotografano e non entrano nel multiview né nel server.
 - La qualità massima la decide il servizio: su molti computer si ferma sotto il Full HD.
 
+## ▶️ Canali su YouTube e Twitch
+
+Se un canale porta a YouTube o a Twitch, Palinsestra lo apre col **lettore ufficiale** di quel servizio, con la sua
+pubblicità e i suoi comandi. Vale per i link messi in una playlist e per i canali di [WorldLiveTV](worldlivetv.md).
+
+| Sistema | Dove si vede |
+|---|---|
+| Windows | dentro l'app; senza il componente WebView2, nel browser |
+| Linux, Mac | nel browser predefinito; pausa e volume si comandano anche dall'app |
+| Android, telefoni e tablet | dentro l'app |
+| Android TV, Fire TV, TV LG | nell'app di YouTube, se c'è, altrimenti nel browser della TV |
+| iPhone, iPad | non ancora: copia l'indirizzo da **Mostra link** |
+
+- La **prima volta** l'app ti dice di chi è il lettore e dove leggere le sue condizioni. Premi **Va bene, apri**.
+- **Apri su YouTube** (o **Apri su Twitch**) porta alla pagina o all'app ufficiale.
+- **Non si può** registrare, fotografare, mettere in un riquadro o nel multiview, scegliere le tracce audio.
+- **Non passa dalla VPN di Palinsestra.** Se per quel canale hai acceso il blocco, non si apre e te lo dice.
+- «Chi trasmette non lo lascia vedere fuori da YouTube» è una scelta di chi pubblica il video: si guarda solo lì.
+- I link con il nome (`youtube.com/@nome`) si aprono sempre fuori. Dentro servono il link del video o quello del canale
+  che comincia con `youtube.com/channel/UC…`.
+
+Perché così? YouTube e Twitch permettono di mostrare i loro video fuori dai loro siti solo col loro lettore, senza niente
+davanti e senza togliere la pubblicità ([regole di YouTube](https://developers.google.com/youtube/terms/required-minimum-functionality),
+[regole di Twitch](https://dev.twitch.tv/docs/embed/)). Palinsestra non è collegata ai due servizi.
+
 ## 📌 Riquadri: altri canali in un angolo
 
 ![Un canale grande e due piccoli nell'angolo](immagini/riquadri.webp)
@@ -275,7 +300,7 @@ Si sente solo il canale grande. I piccoli usano meno memoria e, quando il canale
 
 **Se il fornitore rifiuta** un canale in più, si ferma solo quel riquadro e dice perché; gli altri continuano. Molti
 abbonamenti permettono pochi collegamenti insieme, spesso uno. Con **Prova lo stesso** ritenti tu.
-Canali protetti, film e replay stanno solo nel grande.
+Canali protetti, di YouTube e Twitch, film e replay stanno solo nel grande.
 
 ## 🔲 Multiview: fino a quattro canali insieme
 
@@ -379,6 +404,7 @@ Senza blocco, finché la VPN non funziona il sito del canale vede il tuo indiriz
   scelgono anche dall'app: clic destro sul canale › **VPN del server per questo canale…**.
 - **Canali protetti**: video e licenze seguono la VPN del canale. Il modulo DRM di Windows o del browser può però collegarsi
   per conto suo, per attivarsi o aggiornarsi.
+- **Canali di YouTube e Twitch**: il loro lettore non ci passa. Col blocco acceso su quel canale, non si apre.
 - **Chiavi e password** stanno nel portachiavi del sistema: mai nei backup, mai nel registro. Su un altro computer reimporta il
   file. Quello rimasto nei Download contiene le chiavi: cancellalo.
 - **Non si leggono** i file `.ovpn` che rimandano ad altri file (servono i certificati dentro), quelli in modalità `tap` e

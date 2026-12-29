@@ -282,6 +282,8 @@ tra le sue versioni si parte da una libera.
 ## Che cosa non si vede
 
 - Canali protetti da DRM, DASH, `udp`, `rtp` e `rtsp`: non compaiono.
+- I canali di **YouTube** e **Twitch** compaiono, ma si guardano fuori da Palinsestra: premi **OK** e si apre l'app di YouTube
+  o il browser della TV. Lì la VPN di Palinsestra non vale. Mai provato su una TV vera.
 - Film e serie, registrazioni, preferiti e replay **senza server**: non ancora.
 - Un canale resta nero o muto? La TV non conosce quel formato (per esempio l'audio DTS). Non c'è ricodifica.
 - Liste enormi: l'app da sola si ferma a 100.000 canali per lista.

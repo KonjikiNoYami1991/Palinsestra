@@ -124,6 +124,7 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 | Priorità piattaforme | Desktop → Android/Android TV/Fire OS → iOS | Apple TV **rimandata**; Vega OS da valutare |
 | TV LG | App web con servizio Node interno, non Flutter; il server è facoltativo (richiesta utente) | Il Flutter di LG parte da webOS 26. Una pagina della TV non può leggere altri siti (CORS) né scegliere le intestazioni: il servizio sì |
 | DRM | Secondo motore (Shaka Player) con i soli moduli **ufficiali** del sistema o del browser; **mai aggirare** le protezioni, mai registrare | Legalità; niente licenza Google da chiedere, perché il modulo non lo distribuiamo noi |
+| YouTube e Twitch | Solo il lettore ufficiale incorporato, con niente davanti, o l'app e la pagina ufficiali; **mai** estrarre il flusso (yt-dlp, streamlink) né passare dalla VPN dell'app | Lo chiedono le regole dei due servizi: il repository non deve dare motivi di lamentela a nessuno |
 | VPN | OpenVPN e WireGuard **in spazio utente** dietro un proxy locale, solo per ciò che si sceglie; si collega a richiesta; il blocco se cade è facoltativo e spento di partenza (richiesta utente) | Niente amministratore né driver; la configurazione è dell'utente, non forniamo servizi VPN |
 | Dati | Tutto sotto `PALINSESTRA_DATA_DIR` (bind mount), DB su disco locale, WAL solo dove sicuro | Backup = copiare la cartella del progetto |
 | Ispirazione | Altri lettori e OpenATV: **solo idee** | Il programma deve essere originale |

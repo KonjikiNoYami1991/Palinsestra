@@ -121,8 +121,8 @@ esperienza d'uso, mai la loro implementazione.
 - [ ] WorldLiveTV dentro l'app Android (scelta dell'utente): Python incorporato con Chaquopy, componente nello stesso processo.
       Compilato (APK da circa 45 a 64 MB), licenze e versioni fissate; **mai avviato su un dispositivo**; app 0.1.0+6
 - [x] WorldLiveTV provato con il servizio vero da una rete di casa (29/12): 11 liste uguali a Kodi 21, 13 canali su 17 rispondono
-- [ ] WorldLiveTV: i canali che passano da altri addon (YouTube, Twitch) non si aprono (ora con un messaggio chiaro);
-      `manifest` vuoto per alcuni HLS dietro un rimando
+- [x] Canali su YouTube e Twitch, da WorldLiveTV e da qualsiasi playlist: lettore ufficiale (vedi «YouTube e Twitch»)
+- [ ] WorldLiveTV: `manifest` vuoto per alcuni HLS dietro un rimando
 - [ ] WorldLiveTV dentro l'app della TV LG (richiesta dell'utente): da verificare se un Python può stare nell'ipk
 - [ ] Download pronto di APK e ipk: senza, chi ha solo una TV deve compilare su un computer (scelta dell'utente)
 - [ ] Guide in inglese
@@ -699,6 +699,14 @@ ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [ ] Windows vero: riquadro WebView2 (posizione, clic che arrivano all'app, menù) e se contiene Widevine
 - [ ] Android: provare `DrmView.kt` (compila); se la WebView limita troppo la qualità, valutare Media3
 - [ ] FairPlay (iPhone, iPad, Safari): serve il certificato del servizio, che le playlist non portano
+
+## YouTube e Twitch
+Come funziona: `docs/ARCHITECTURE.md`, «YouTube e Twitch». Vincolo: solo lettori ufficiali, mai coperti, mai il flusso.
+- [x] Link riconosciuti nell'app, nel server e sulla TV LG; pagina locale provata con i due servizi veri (Chromium, 29/12)
+- [ ] Provare dal vero: Windows (WebView2), Android, Android TV e Fire TV (apertura dell'app), TV LG (app di YouTube e browser)
+- [ ] Mac: lettore dentro l'app con WKWebView, invece del browser
+- [ ] iPhone e iPad: aprire l'app o la pagina ufficiale
+- [ ] App collegata a un server: un canale WorldLiveTV del server che porta a YouTube non si apre (la TV LG sì)
 
 ## Loghi
 - [ ] Priorità: `tvg-logo` → `<icon>` EPG → repository loghi
