@@ -6,6 +6,10 @@
 Questa pagina è la **mappa**: ti dice che cosa ti serve e in che ordine farlo. I passi veri stanno nelle guide collegate,
 una per ogni pezzo. Se ti perdi, torna qui.
 
+**Non serve sapere niente prima.** Se incontri una parola che non conosci (playlist, server, indirizzo IP, porta, token,
+APK, terminale…) è spiegata in [Le parole, spiegate](parole.md), che dice anche **come si fanno** le cose che le guide
+chiedono: aprire il terminale, incollare un comando, trovare un indirizzo.
+
 > [!NOTE]
 > Palinsestra è un lettore: **non contiene canali**. La playlist la porti tu, e devi avere il diritto di usarla
 > ([note legali](../NOTE_LEGALI.md)). Negli esempi di queste guide canali e indirizzi sono inventati.
@@ -33,6 +37,9 @@ Non devi scegliere per sempre: si parte dal percorso A o B e il server si aggiun
 | iPhone e iPad | solo da un Mac con Xcode | – | [come tentare](installare-app.md#-android-android-tv-e-iphone-sperimentale) |
 | Kodi, VLC e altri lettori | non serve installare Palinsestra: leggono il link del server | – | [Usare il server](usare-server.md#-kodi) |
 
+**Tutti questi dispositivi devono essere nella stessa [rete di casa](parole.md#-rete-di-casa)**: collegati allo stesso
+router, non al Wi-Fi degli ospiti.
+
 **L'aiutante** è un dispositivo con tastiera che fa il lavoro pesante al posto della TV: un computer con Palinsestra, un
 telefono Android con Palinsestra, oppure il server. Serve per installare e, se vuoi, per scrivere le liste senza usare la
 tastiera a schermo.
@@ -47,7 +54,8 @@ tastiera a schermo.
 ### Percorso A: solo il computer
 
 1. [Installa l'app](installare-app.md) con il comando per il tuo sistema.
-2. [Primi passi](primi-passi.md): aggiungi la playlist, scegli i gruppi, guarda.
+2. [Primi passi](primi-passi.md): aggiungi la playlist, scegli i gruppi, guarda. **Non hai una lista tua?** Parti da
+   quelle di [WorldLiveTV](worldlivetv.md).
 3. Quando vuoi di più: [Usare l'app](usare-app.md) e [Playlist ed editor](playlist.md).
 
 Da qui in poi l'app [si aggiorna da sola](installare-app.md#-aggiornare).
@@ -85,8 +93,8 @@ flowchart TD
 
 | Passo | Che cosa fai | Guida |
 |---|---|---|
-| 1 | Installi il server su un NAS, un mini PC o un container: un comando | [Installare il server](installare-server.md) |
-| 2 | Apri la sua pagina dal browser, entri col token e aggiungi **lì** playlist e guide | [Usare il server](usare-server.md#-playlist-e-guide) |
+| 1 | Installi il [server](parole.md#-i-pezzi-di-palinsestra) su un computer che resta sempre acceso (un NAS, un mini PC…): un comando. Alla fine ti scrive il suo **indirizzo** e il **token**: annotali | [Installare il server](installare-server.md) |
+| 2 | Da un altro computer apri il browser e scrivi quell'indirizzo, per esempio `http://192.168.1.10:8750`. Entri col token e aggiungi **lì** playlist e guide | [Usare il server](usare-server.md#-playlist-e-guide) |
 | 3 | Sul computer: **Aggiungi playlist › Server Palinsestra**, con il token o con un codice | [Collegare l'app](usare-server.md#️-collegare-lapp) |
 | 4 | Metti Palinsestra sulle TV: lo fa il server stesso, dalla sua pagina. Poi le colleghi con un codice | [Legare tutto insieme](collegare-tutto.md#-collegare-ogni-dispositivo) |
 | 5 | Ai telefoni mandi l'app con un codice QR; a Kodi e agli altri lettori dai il link del server | [Legare tutto insieme](collegare-tutto.md#-collegare-ogni-dispositivo) |

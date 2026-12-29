@@ -4,7 +4,12 @@
 # 🚀 Primi passi
 
 Dalla finestra vuota al primo canale. Serve solo una lista di canali che hai il diritto di usare, per esempio quella
-fornita con il tuo abbonamento: un **link**, un **file** `.m3u` / `.m3u8` o un accesso **Xtream Codes**.
+fornita con il tuo abbonamento: un **link**, un **file** `.m3u` / `.m3u8` o un accesso **Xtream Codes**
+([che cosa sono](parole.md#-canali-e-liste)).
+
+> [!TIP]
+> **Non hai una lista tua?** Palinsestra non contiene canali, ma puoi cominciare dalle liste del progetto indipendente
+> WorldLiveTV: [come attivarle, passo per passo](worldlivetv.md).
 
 ## 1. Aggiungi la playlist
 
@@ -51,6 +56,9 @@ cambiare idea quando vuoi, e il file originale non viene mai modificato.
 ![La finestra principale](immagini/principale.webp)
 
 Tre colonne: **gruppi**, **canali**, **video**. Un clic su un canale e parte.
+
+✅ **Ha funzionato se** vedi il video e senti l'audio. Se resta nero o compare «Canale non disponibile», prova un altro
+canale: se gli altri vanno, il problema è di quel canale ([altri casi](problemi.md#video-e-audio)).
 
 - ⭐ La stella mette il canale nei **preferiti**.
 - Un **numero con la freccia** accanto al canale (per esempio `2 ⌄`) indica quante varianti esistono, come SD e HD:

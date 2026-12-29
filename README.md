@@ -17,7 +17,7 @@ registrazioni e un server facoltativo per l'homelab.
 
 ### 📖 [Guide passo passo](docs/guide/README.md)
 
-**[Il percorso completo](docs/guide/percorso.md)** · [Installare l'app](docs/guide/installare-app.md) · [Primi passi](docs/guide/primi-passi.md) ·
+**[Il percorso completo](docs/guide/percorso.md)** · [Le parole, spiegate](docs/guide/parole.md) · [Installare l'app](docs/guide/installare-app.md) · [Primi passi](docs/guide/primi-passi.md) ·
 [Usare l'app](docs/guide/usare-app.md) · [Playlist ed editor](docs/guide/playlist.md)<br>
 [Installare il server](docs/guide/installare-server.md) · [Usare il server](docs/guide/usare-server.md) ·
 [TV LG](docs/guide/tv-lg.md) · [Android TV](docs/guide/android-tv.md) · [Fire TV](docs/guide/fire-tv.md) ·

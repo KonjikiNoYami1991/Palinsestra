@@ -6,6 +6,10 @@
 Scegli il tuo sistema: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-linux) ·
 [Android e iPhone](#-android-android-tv-e-iphone-sperimentale)
 
+> [!TIP]
+> **Mai aperto un terminale?** Nessun problema: [Le parole, spiegate](parole.md) dice che cos'è, come si apre e come si
+> incolla un comando. Non devi capire i comandi né riscriverli: si copiano e si incollano interi.
+
 Non c'è ancora un programma già pronto: l'app si **compila sul tuo computer**. Non serve saper programmare, ma
 servono pazienza e spazio: gli strumenti occupano alcuni GB (di più su Windows e macOS) e la prima volta è la più
 lunga. Dopo puoi [recuperare lo spazio](#recuperare-spazio).
@@ -20,13 +24,16 @@ tua cartella Inizio. Non serve un account GitHub. Se hai già una copia
 
 Windows 10 o 11 a 64 bit.
 
-> [!WARNING]
-> Su un PC vero lo script ha installato i programmi e scaricato gli strumenti, ma l'app non è ancora stata compilata né
-> avviata. Se qualcosa si ferma, il messaggio d'errore è prezioso: conservalo.
+> [!NOTE]
+> Su un PC vero lo script ha compilato e installato l'app, che parte e funziona. Mancano ancora le prove di registrazioni,
+> VPN e canali protetti. Se qualcosa si ferma, il messaggio d'errore è prezioso: conservalo.
 
 ### Con un comando
 
-1. Apri **PowerShell** oppure il **Prompt dei comandi** (va bene in tutti e due, e non serve come amministratore) e incolla:
+1. Apri **PowerShell**: premi il tasto **Windows**, scrivi `powershell` e premi **Invio**. Va bene anche il **Prompt dei
+   comandi**, e non serve aprirli come amministratore. Poi copia il comando qui sotto con l'icona dei **due quadratini**
+   che compare in alto a destra del riquadro, fai clic nella finestra appena aperta, incolla con **Ctrl + V** e premi
+   **Invio**:
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -Command "cd ~; if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User'), 'Process') }; if (-not (Test-Path Palinsestra)) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git Palinsestra }; powershell -NoProfile -ExecutionPolicy Bypass -File Palinsestra\install\app.ps1 -Update"
@@ -43,7 +50,12 @@ Windows 10 o 11 a 64 bit.
    - **Flutter** e **Go** (per la [VPN dell'app](usare-app.md#️-vpn)), in una cartella a parte, usati solo per compilare;
    - **Python**, se manca, per i [canali WorldLiveTV](worldlivetv.md).
 
-3. Alla fine trovi **Palinsestra** nel menu Start.
+3. **Quanto dura:** la prima volta anche più di mezz'ora, secondo la connessione e il computer. Mentre lavora scorre del
+   testo: è normale. Non chiudere la finestra.
+4. ✅ **Ha funzionato se** l'ultima riga comincia con **✓** e trovi **Palinsestra** nel menu Start. Se invece comincia con
+   **✗**, dice che cosa è andato storto: cercalo in [Problemi e soluzioni](problemi.md#installazione).
+
+Poi vai a [Primi passi](primi-passi.md).
 
 `-ExecutionPolicy Bypass` vale solo per questo comando: non cambia le regole di sicurezza del computer.
 
@@ -87,7 +99,8 @@ macOS 12 o successivo, processore Apple o Intel.
 
 1. Installa **Xcode** dall'App Store: è gratuito ma molto grande, ed è l'unica cosa che lo script non può fare da solo.
    Aprilo una volta e accetta la licenza.
-2. Apri il **Terminale** e incolla:
+2. Apri il **Terminale** (premi **⌘ + barra spaziatrice**, scrivi `terminale`, premi **Invio**), copia il comando qui sotto
+   con l'icona dei due quadratini, incollalo con **⌘ + V** e premi **Invio**:
 
    ```sh
    export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
@@ -102,8 +115,11 @@ macOS 12 o successivo, processore Apple o Intel.
    CocoaPods, Flutter. Non chiede conferme, e accetta a nome tuo la licenza di Xcode. Quando serve ti chiede la password
    del Mac: mentre la scrivi non si vede nulla, è normale.
 
-4. Trovi **Palinsestra** nella cartella Applicazioni **della tua cartella Inizio** (`~/Applications`), non in
-   quella generale: così non serve la password.
+4. ✅ **Ha funzionato se** l'ultima riga comincia con **✓**. Trovi **Palinsestra** nella cartella Applicazioni **della tua
+   cartella Inizio** (`~/Applications`), non in quella generale: così non serve la password. Nel Finder: menù **Vai ›
+   Inizio**, poi **Applicazioni**. La prima volta può volerci più di mezz'ora.
+
+Poi vai a [Primi passi](primi-passi.md).
 
 <details>
 <summary><b>A mano, senza script</b></summary>
@@ -145,7 +161,7 @@ Il desktop lo scegli tu: vedi [Desktop provati](#desktop-provati).
 
 ### Con un comando
 
-Su Debian e Ubuntu, col tuo utente:
+Apri il terminale (**Ctrl + Alt + T**), incolla con **Ctrl + Maiusc + V** e premi **Invio**. Su Debian e Ubuntu, col tuo utente:
 
 ```sh
 { command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
@@ -163,8 +179,11 @@ Su altri sistemi cambia solo la prima riga:
 
 Se hai già la cartella, da lì basta `install/app.sh`, **senza** `sudo`.
 
-Se mancano dei pacchetti, lo script ti mostra il comando esatto e li installa con `sudo`, che può chiederti la password. Alla
-fine trovi **Palinsestra** nel menù delle applicazioni.
+Se mancano dei pacchetti, lo script ti mostra il comando esatto e li installa con `sudo`, che può chiederti la password:
+mentre la scrivi non si vede nulla, è normale.
+
+✅ **Ha funzionato se** l'ultima riga comincia con **✓** e trovi **Palinsestra** nel menù delle applicazioni. Poi vai a
+[Primi passi](primi-passi.md).
 
 Per conservare le password delle playlist serve un portachiavi attivo: GNOME e KDE lo hanno già (GNOME Keyring,
 KWallet). Con i desktop più leggeri può mancare: installa GNOME Keyring, oppure attiva in KeePassXC l'integrazione con il

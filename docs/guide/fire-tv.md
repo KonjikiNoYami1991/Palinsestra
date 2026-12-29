@@ -37,6 +37,9 @@ browser della chiavetta, se ne ha uno: è la stessa interfaccia della TV LG. Non
 
 ## 🧰 Che cosa ti serve
 
+Parole nuove? **Aiutante**, **APK**, **indirizzo**, **rete ospiti** e i tasti del telecomando sono spiegati in
+[Le parole, spiegate](parole.md).
+
 - La Fire TV accesa e collegata al **Wi-Fi di casa** (non alla rete ospiti).
 - Un **aiutante** nella stessa rete, uno qualsiasi di questi:
   - un computer con [Palinsestra](installare-app.md);
@@ -114,13 +117,15 @@ chiunque sia nella tua rete potrebbe provare a entrare nella TV.
 
 ## 📄 Il primo avvio: la lista senza scriverla
 
-Alla prima apertura Palinsestra mostra **Nessuna playlist** e due pulsanti.
+Alla prima apertura Palinsestra mostra **Nessuna playlist** e due pulsanti. Qui serve un telefono collegato **allo stesso
+Wi-Fi della TV**: sul telefono controlla che il Wi-Fi sia acceso e che il nome della rete sia quello di casa.
 
 1. Con **↓** vai su **Usa un altro dispositivo** e premi **OK**.
 2. Sulla TV compaiono un **indirizzo**, per esempio `http://192.168.1.60:8755`, e un **codice di sei cifre**.
 3. Sul telefono, collegato allo stesso Wi-Fi, apri il browser e scrivi quell'indirizzo.
 4. Scrivi il codice. Serve solo la prima volta: salva la pagina tra i preferiti del telefono.
-5. Scegli **Link (M3U, JSON o XML)** oppure **Xtream Codes**, incolla i dati della tua lista e conferma.
+5. Scegli **Link (M3U, JSON o XML)** oppure **Xtream Codes**, incolla i dati della tua lista e conferma. Il link conviene
+   averlo già sul telefono, per esempio in un messaggio mandato a te stesso, così lo copi e lo incolli.
 6. Sulla TV i canali compaiono da soli. Premi **Indietro** per chiudere il riquadro e **OK** su un canale per guardarlo.
 
 Dalla stessa pagina nascondi i gruppi che non ti servono, cambi l'ordine e metti i numeri dei canali:

@@ -19,6 +19,9 @@ LG permette di installare app proprie con la **modalità sviluppatore**, gratuit
 
 ### Che cosa ti serve
 
+Parole nuove? **Aiutante**, **ipk**, **indirizzo IP** e i tasti del telecomando sono spiegati in
+[Le parole, spiegate](parole.md).
+
 - La TV collegata alla **rete di casa**.
 - Un **account LG da sviluppatore**, gratuito. Crealo **dal telefono o dal computer**, non dalla TV, su
   [webostv.developer.lge.com](https://webostv.developer.lge.com/): servono un indirizzo email e una password. Usa una
@@ -48,6 +51,8 @@ LG permette di installare app proprie con la **modalità sviluppatore**, gratuit
 3. La TV **compare da sola** nell'elenco. Sceglila. Se dice che **Key Server** è spento, torna al passo 6.
 4. Scrivi la **Passphrase** così com'è: maiuscole e minuscole contano.
 5. Premi **Installa Palinsestra** e aspetta. Alla fine l'app si apre sulla TV.
+
+✅ **Ha funzionato se** sulla TV compare Palinsestra, che ti chiede da dove prendere i canali.
 
 ### Di nuovo sulla TV
 
@@ -105,7 +110,10 @@ strada senza scadenze sarebbe il negozio di LG, dove Palinsestra oggi non c'è.
 
 1. Scegli **Dalle mie liste**, poi **Aggiungi una playlist** → **Dal telefono o dal computer**.
 2. Sul telefono, collegato alla stessa rete, apri l'indirizzo mostrato dalla TV (per esempio `http://192.168.1.50:8755`).
-3. Scrivi il codice di sei cifre (solo la prima volta) e aggiungi la lista.
+3. Scrivi il codice di sei cifre (solo la prima volta) e aggiungi la lista: incolla il link, che conviene avere già sul
+   telefono.
+
+✅ **Ha funzionato se** sulla TV compaiono i gruppi e i canali, senza toccare il telecomando.
 
 Dalla stessa pagina scegli i gruppi, cambi l'ordine e metti i **numeri del digitale terrestre**, anche per regione:
 [tutte le possibilità](gestire-da-un-altro-dispositivo.md). Resta raggiungibile finché l'app è aperta.

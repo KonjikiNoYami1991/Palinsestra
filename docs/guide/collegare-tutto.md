@@ -3,6 +3,9 @@
 
 [← Tutte le guide](README.md) · [Il percorso completo](percorso.md)
 
+Parole nuove? [Indirizzo IP, porta, token, rete di casa](parole.md) sono spiegati a parte, insieme a
+[come trovare l'indirizzo di un dispositivo](parole.md#trovare-lindirizzo-ip-di-un-dispositivo).
+
 Hai più pezzi di Palinsestra, o stai per averli: un computer, una o più TV, qualche telefono, magari il server. Qui c'è
 **come farli lavorare insieme** scrivendo il meno possibile sulle TV, e a che cosa serve ognuno dei codici che incontri.
 
@@ -51,8 +54,12 @@ server è spento, per esempio una TV nella casa al mare.
 
 ## 🔌 Collegare ogni dispositivo
 
-Per tutti vale la stessa preparazione: nella pagina del server (`http://indirizzo-del-server:8750`) le playlist ci sono
-già, come spiega [Usare il server](usare-server.md#-playlist-e-guide).
+Per tutti vale la stessa preparazione: nella pagina del server le playlist ci sono già, come spiega
+[Usare il server](usare-server.md#-playlist-e-guide).
+
+**«Indirizzo del server»** vuol dire i quattro numeri che il server ha scritto alla fine dell'installazione, per esempio
+`192.168.1.10`. La sua pagina si apre scrivendo nel browser `http://192.168.1.10:8750`, con i tuoi numeri al posto di questi.
+Li hai persi? [Come ritrovarli](parole.md#trovare-lindirizzo-ip-di-un-dispositivo).
 
 ### 🖥️ Computer
 
@@ -70,6 +77,8 @@ Non si scrive nessun token: la TV mostra un codice e lo scrivi tu sulla pagina d
 4. Dal computer o dal telefono apri la pagina del server, vai in **Collega una TV**, scrivi il codice e, se vuoi, scegli
    per quale utente.
 
+✅ **Ha funzionato se** sulla TV il codice sparisce e compaiono i gruppi e i canali.
+
 Dettagli e differenze: [TV LG](tv-lg.md#3-oppure-usa-il-server).
 
 ### 🤖 Android TV, Google TV e Fire TV
@@ -79,6 +88,8 @@ Come sulla TV LG, con un codice al posto del token:
 1. Sulla TV: **Aggiungi playlist › Server Palinsestra**.
 2. Scrivi l'indirizzo del server (bastano i numeri) e scegli **Collega con un codice**.
 3. Scrivi il codice di sei cifre nella pagina del server, in **Collega una TV**.
+
+✅ **Ha funzionato se** sulla TV la finestra col codice si chiude da sola e arrivano i canali.
 
 I passi tasto per tasto: [Android TV](android-tv.md#️-se-hai-il-server-palinsestra) · [Fire TV](fire-tv.md#️-se-hai-il-server-palinsestra).
 

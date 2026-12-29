@@ -3,7 +3,14 @@
 
 # 📡 Usare il server
 
-Il server si governa da una pagina web: `http://INDIRIZZO-DEL-SERVER:8750`
+Il server non ha uno schermo suo: si governa da una **pagina web**, che apri dal browser di un altro computer o del
+telefono, collegato alla stessa rete di casa. Nella barra in alto del browser scrivi:
+
+`http://INDIRIZZO-DEL-SERVER:8750`
+
+Al posto di `INDIRIZZO-DEL-SERVER` vanno i quattro numeri che lo script ha scritto alla fine dell'installazione, per
+esempio `http://192.168.1.10:8750`. Non li hai più? [Come ritrovarli](parole.md#trovare-lindirizzo-ip-di-un-dispositivo).
+Le parole che non conosci sono in [Le parole, spiegate](parole.md).
 
 [Entrare](#-entrare) · [Playlist e guide](#-playlist-e-guide) · [Collegare l'app](#️-collegare-lapp) ·
 [Kodi](#-kodi) · [Altri lettori](#-vlc-e-altri-lettori) · [Utenti](#-utenti) · [Registrare](#️-registrare) ·
@@ -15,7 +22,12 @@ Il server si governa da una pagina web: `http://INDIRIZZO-DEL-SERVER:8750`
 
 ![La pagina d'accesso del server](immagini/server-accesso.png)
 
-Serve il **token di amministrazione**, scritto alla fine dell'installazione. Per rileggerlo, sul server:
+Serve il **token di amministrazione**: una riga lunga di lettere e numeri, scritta alla fine dell'installazione.
+Copiala e incollala nella casella, senza spazi prima o dopo.
+
+✅ **Ha funzionato se** compare la pagina con le sezioni **Playlist**, **Guide EPG**, **Utenti**…
+
+Per rileggere il token, nel terminale del server:
 
 | Installazione | Comando |
 |---|---|
@@ -29,8 +41,11 @@ dentro gli indirizzi che copi.
 
 ![Le playlist sul server](immagini/server-playlist.png)
 
-1. In **Playlist** incolla il link e aggiungilo.
+1. In **Playlist** incolla il [link della tua lista](parole.md#-canali-e-liste) e aggiungilo.
 2. Se la playlist non ha una guida, aggiungine una in **Guide EPG** (formato XMLTV, anche `.gz`).
+
+✅ **Ha funzionato se** la playlist compare nell'elenco con i suoi canali. La prima lettura di una lista grande può
+richiedere qualche minuto.
 
 Per usare un **file**, copialo prima nella cartella `playlists` dentro quella dei dati (`server/data/playlists`, oppure
 `/var/lib/palinsestra/playlists`): per sicurezza il server legge solo da lì.

@@ -3,73 +3,131 @@
 
 # 🧩 Canali WorldLiveTV
 
-> [!NOTE]
-> WorldLiveTV è un progetto **indipendente**: Palinsestra non ne fa parte e non include né le sue liste né il suo componente,
-> che si scarica dai suoi autori solo se usi queste playlist. Quali canali puoi guardare dipende dalle emittenti: rispetta le
-> loro condizioni, anche sul Paese da cui guardi.
+Hai appena installato Palinsestra e non hai una lista tua? Le liste di **WorldLiveTV** sono il modo più semplice per
+vedere subito qualcosa. Questa pagina parte dal programma appena installato e arriva al primo canale aperto.
 
-Le playlist [WorldLiveTV](https://worldlivetv.github.io/) sono nate per Kodi. Molti canali non hanno un vero indirizzo, ma
-un collegamento come questo:
+> [!NOTE]
+> WorldLiveTV è un progetto **indipendente**: Palinsestra non ne fa parte, non è approvata dai suoi autori e non include né
+> le sue liste né il suo componente. Li attivi tu, e il componente si scarica dai suoi autori solo quando usi quelle liste.
+> Quali canali puoi guardare lo decidono le emittenti: rispetta le loro condizioni, anche sul Paese da cui guardi
+> ([note legali](../NOTE_LEGALI.md)).
+
+## Che cos'è, in due righe
+
+[WorldLiveTV](https://worldlivetv.github.io/) è un componente gratuito per il programma **Kodi**: raccoglie canali TV e
+radio, italiani e non, con la guida TV. Sul suo sito gli autori scrivono che funziona «sul territorio italiano, secondo
+le regole delle emittenti», che è distribuito con licenza GPL-3.0 o successiva e che non rispondono dell'uso che se ne fa.
+
+Le sue liste hanno una particolarità. Molti canali non hanno un indirizzo vero, ma un rimando fatto così:
 
 ```text
-plugin://plugin.video.wltvhelper/?play/rai/Rai 1
+plugin://plugin.video.wltvhelper/?play/emittente/Nome del canale
 ```
 
-I normali lettori non sanno che farsene. Palinsestra sì, con un piccolo aiutante chiamato **resolver**, che chiede al
-componente ufficiale di WorldLiveTV l'indirizzo del momento.
+Vuol dire: «chiedi al componente di WorldLiveTV dov'è questo canale adesso». Un lettore normale non sa farlo.
+Palinsestra sì: scarica quel componente dai suoi autori e gli fa la domanda al posto di Kodi. **Kodi non ti serve.**
 
-```mermaid
-sequenceDiagram
-    participant Tu
-    participant P as Palinsestra
-    participant R as Resolver
-    participant S as Sito del canale
-    Tu->>P: scelgo un canale
-    P->>R: dov'è adesso?
-    R->>S: chiede l'indirizzo
-    S-->>R: eccolo
-    R-->>P: indirizzo del momento
-    P-->>Tu: ▶️ si guarda
+Il componente è scritto nel linguaggio **Python**, quindi sul dispositivo deve esserci Python. È l'unico pezzo in più, e
+quasi sempre lo sistema l'installazione di Palinsestra.
+
+## 1. Dove funziona
+
+| Dove guardi | Funziona? | Che cosa devi fare |
+|---|---|---|
+| Computer **Windows**, installato con il comando | ✅ | niente: l'installazione ha già preparato Python |
+| Computer **Linux**, installato con il comando | ✅ | niente |
+| **Mac** | ✅ | due comandi, [qui sotto](#sul-mac) |
+| **TV LG**, **Android TV**, **Fire TV**, telefoni | solo passando dal **server** | [Con il server](#con-il-server) |
+| **Kodi**, **VLC** e altri lettori | solo passando dal **server** | come sopra |
+
+Su TV e telefoni Python non c'è e non si può aggiungere: lì questi canali compaiono nell'elenco ma non si aprono, a meno
+che a rispondere non sia il server.
+
+## 2. Controlla che sia tutto pronto
+
+Sul computer, apri Palinsestra e vai in **Impostazioni › Backup e controlli**. Sotto **Canali WorldLiveTV** premi
+**Controlla se funzionano**.
+
+- ✅ Se leggi **Tutto pronto per i canali WorldLiveTV**, passa al punto 3.
+- Altrimenti l'app scrive che cosa manca: la soluzione è nella tabella [in fondo](#se-un-canale-non-parte).
+
+### Sul Mac
+
+Serve Python 3.10 o più recente con il modulo `requests`. Apri il [Terminale](parole.md#aprire-il-terminale) e incolla
+una riga alla volta, premendo **Invio** dopo ognuna:
+
+```sh
+brew install python
+python3 -m pip install --break-system-packages requests
 ```
 
-> [!NOTE]
-> Questa parte è stata provata con canali finti: i **canali WorldLiveTV veri** non ancora.
-> Se le tue playlist non hanno collegamenti `plugin://`, questa pagina non ti serve.
+Se la prima risponde «command not found», manca [Homebrew](https://brew.sh/it/): lo installa il comando di Palinsestra
+per il Mac, oppure la riga in cima a quella pagina. Poi chiudi e riapri Palinsestra e rifai il controllo.
 
-## Con la sola app
-
-Il resolver parte da solo al primo canale che ne ha bisogno. Serve **Python 3.10 o successivo**, con il modulo `requests`.
+<details>
+<summary><b>Se hai installato a mano, senza il comando</b></summary>
 
 | Sistema | Che cosa fare |
 |---|---|
-| **Linux**, con lo script | niente: è già tutto installato |
-| **Linux**, a mano | `sudo apt install python3 python3-requests` |
-| **Windows**, con lo script | rispondi sì quando propone Python: pensa lui a `requests` |
-| **Windows**, a mano | installa [Python](https://www.python.org/downloads/), poi in un terminale nuovo: `py -3 -m pip install requests` |
-| **macOS** | con [Homebrew](https://brew.sh/it/): `brew install python`, poi `python3 -m pip install --break-system-packages requests` |
-| **Android e iPhone** | usa il server, qui sotto |
+| **Linux** | `sudo apt install python3 python3-requests` |
+| **Windows** | installa [Python](https://www.python.org/downloads/), poi in un terminale nuovo: `py -3 -m pip install requests` |
 
-Se hai compilato l'app a mano e poi l'hai spostata, copia accanto al programma anche la cartella `sidecar/wltv_resolver`
-di Palinsestra, mantenendo gli stessi nomi (`sidecar`, e dentro `wltv_resolver`).
+Se hai spostato il programma, copia accanto anche la cartella `sidecar/wltv_resolver` di Palinsestra, con gli stessi nomi
+(`sidecar`, e dentro `wltv_resolver`).
 
-Per sapere se è tutto a posto: **Impostazioni › Backup e controlli › Controlla se funzionano**. Ti dice anche che cosa
-manca.
+</details>
 
-Poi aggiungi la playlist come tutte le altre. Il primo canale può metterci un po': il resolver sta scaricando il componente
-ufficiale. In seguito si aggiorna da solo.
+## 3. Aggiungi la lista
+
+La lista **non è dentro Palinsestra**: la pubblicano gli autori di WorldLiveTV, attraverso i loro canali ufficiali
+([sito](https://worldlivetv.github.io/), dove trovi anche il loro gruppo). Queste guide non ne riportano il link: non è
+nostro e può cambiare.
+
+1. Procurati il **link della lista** e copialo. È un indirizzo che comincia con `http`: non serve aprirlo.
+2. In Palinsestra premi **Aggiungi playlist**, poi **Link**.
+3. Incolla il link e premi **Aggiungi**.
+4. Se la lista è grande, l'app ti chiede quali **gruppi** vuoi: scegli quelli che ti interessano. Meno gruppi, elenco più
+   leggero; potrai cambiarli dopo.
+
+✅ **Ha funzionato se** a sinistra compaiono i gruppi e al centro i canali.
+
+## 4. Apri il primo canale
+
+Fai clic su un canale.
+
+- **La prima volta ci vuole un po'**, anche un minuto: Palinsestra sta scaricando il componente dai suoi autori. Se leggi
+  che lo sta ancora scaricando, aspetta e riprova. Succede una volta sola.
+- ✅ **Ha funzionato se** parte il video. Da lì in poi i canali si aprono in pochi secondi.
+- Un canale non parte e gli altri sì? Di solito dipende dal sito dell'emittente: vedi [in fondo](#se-un-canale-non-parte).
+
+**Come si aggiorna.** Non devi fare niente: il componente controlla da solo se gli autori ne hanno pubblicato uno nuovo e
+lo scarica. Se un aggiornamento non riesce, resta in uso quello di prima.
+
+> [!NOTE]
+> **Che cosa è stato provato.** Tutto il percorso è stato provato con un componente e canali finti, fatti apposta. I
+> **canali veri** non ancora: dall'ambiente in cui Palinsestra viene sviluppata i siti delle emittenti non sono
+> raggiungibili. Se li provi, [raccontaci com'è andata](problemi.md#chiedere-aiuto).
 
 ## Con il server
 
-I canali funzionano su **tutti** i dispositivi, anche dove Kodi e Python non ci sono.
+Con il [server Palinsestra](installare-server.md) i canali WorldLiveTV funzionano su **tutti** i dispositivi: TV LG,
+Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva un canale normale.
 
-**Con Docker**, anche se il server è già installato:
+1. **Attiva il componente sul server.** Se il server è installato con Docker, nel suo
+   [terminale](parole.md#aprire-il-terminale), dalla cartella `Palinsestra`:
 
-```sh
-install/server-docker.sh --worldlivetv
-```
+   ```sh
+   install/server-docker.sh --worldlivetv
+   ```
+
+   Vale anche se il server è già installato: lo aggiorna e aggiunge il componente. Gli aggiornamenti successivi lo tengono.
+2. **Aggiungi la lista nella pagina del server**, in **Playlist**: [come](usare-server.md#-playlist-e-guide).
+3. **Collega i dispositivi al server**: [come, per ognuno](collegare-tutto.md#-collegare-ogni-dispositivo).
+
+✅ **Ha funzionato se** dalla TV apri uno di quei canali e parte.
 
 <details>
-<summary><b>A mano, senza script</b></summary>
+<summary><b>Docker, a mano, senza script</b></summary>
 
 1. Genera un token a caso: `openssl rand -hex 32`
 2. In `server/.env` togli il `#` davanti alle ultime due righe e completa la seconda:
@@ -88,9 +146,9 @@ install/server-docker.sh --worldlivetv
 
 </details>
 
-**Senza Docker** il resolver va avviato a parte e indicato al server con `PALINSESTRA_WLTV_URL` e
+**Senza Docker** il componente va avviato a parte e indicato al server con `PALINSESTRA_WLTV_URL` e
 `PALINSESTRA_WLTV_TOKEN`. Non c'è ancora uno script: i dettagli sono nel
-[riferimento del resolver](../../sidecar/wltv_resolver/README.md). Se parti da zero, Docker è molto più semplice.
+[riferimento tecnico](../../sidecar/wltv_resolver/README.md). Se parti da zero, Docker è molto più semplice.
 
 ## Che cosa non può fare
 
@@ -99,15 +157,16 @@ install/server-docker.sh --worldlivetv
 - Alcuni canali si vedono solo dal loro Paese.
 - Se un sito cambia, il canale può fermarsi finché WorldLiveTV non aggiorna il suo componente. L'aggiornamento arriva da
   solo.
+- Su TV e telefoni, senza il server, questi canali non si aprono.
 
 ## Se un canale non parte
 
 | Messaggio | Che cosa fare |
 |---|---|
-| Al resolver WorldLiveTV manca il modulo Python "requests" | installalo con il comando della tabella qui sopra |
-| Python 3 non trovato | installa Python, poi riapri l'app |
-| Sidecar WorldLiveTV non trovato o incompleto | manca la cartella `sidecar`: vedi [Con la sola app](#con-la-sola-app) |
-| Il resolver WorldLiveTV sta ancora scaricando l'addon | aspetta un minuto e riprova |
+| Al resolver WorldLiveTV manca il modulo Python "requests" | sul Mac: il secondo comando di [Sul Mac](#sul-mac). Altrove: rilancia il comando d'installazione di Palinsestra |
+| Python 3 non trovato | sul Mac: [Sul Mac](#sul-mac). Altrove: rilancia il comando d'installazione di Palinsestra, poi riapri l'app |
+| Sidecar WorldLiveTV non trovato o incompleto | il programma è stato spostato senza la sua cartella `sidecar`: rilancia il comando d'installazione |
+| Il resolver WorldLiveTV sta ancora scaricando l'addon | aspetta un minuto e riprova: succede solo la prima volta |
 | Il sito del canale non ha risposto in tempo | riprova più tardi |
 | Il canale WorldLiveTV non è disponibile in questo momento | prova un'altra variante, o più tardi |
 | Il resolver WorldLiveTV non è riuscito ad aprire il canale | il sito è forse cambiato: riprova tra qualche giorno |

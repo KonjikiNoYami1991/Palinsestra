@@ -21,6 +21,8 @@ ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti 
 | Voglio… | Leggi |
 |---|---|
 | **capire che cosa mi serve e in che ordine** | **[Il percorso completo](percorso.md)** |
+| capire una parola, o come si apre un terminale | [Le parole, spiegate](parole.md) |
+| vedere subito qualcosa, senza una lista mia | [Canali WorldLiveTV](worldlivetv.md) |
 | guardare la TV sul mio computer | [Installare l'app](installare-app.md), poi [Primi passi](primi-passi.md) |
 | scoprire tutto quello che fa il lettore | [Usare l'app](usare-app.md) |
 | sistemare playlist disordinate, unirle, modificarle | [Playlist ed editor](playlist.md) |
@@ -31,7 +33,6 @@ ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti 
 | metterla su un telefono, o un riassunto delle strade | [Installare su TV e telefoni](installare-su-tv.md) |
 | far lavorare insieme server, TV, telefoni e computer | [Legare tutto insieme](collegare-tutto.md) |
 | gestire le liste di TV e Android dal telefono o dal computer | [Gestire da un altro dispositivo](gestire-da-un-altro-dispositivo.md) |
-| vedere i canali WorldLiveTV | [Canali WorldLiveTV](worldlivetv.md) |
 | capire perché qualcosa non va | [Problemi e soluzioni](problemi.md) |
 
 **Se hai un dubbio, parti dal [percorso completo](percorso.md)**, oppure dalla sola app sul computer. Il server è facoltativo e si può aggiungere in seguito.

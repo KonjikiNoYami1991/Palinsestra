@@ -108,6 +108,9 @@ esperienza d'uso, mai la loro implementazione.
       `fire-tv.md`, TV LG tasto per tasto. Menù di Fire TV e Android TV presi dalla documentazione, mai visti su un dispositivo
 - [x] App: collegamento al server con un codice di sei cifre (`ServerPairing`), come la TV LG, per non scrivere il token col
       telecomando. Test automatici; mai provato su una TV
+- [x] Guide rilette per chi parte da zero (richiesta utente: «non dare niente per scontato»): `parole.md` con parole e «come si
+      fa», «ha funzionato se» nei passi, WorldLiveTV da programma appena installato a primo canale
+- [ ] WorldLiveTV: su Mac Python e `requests` vanno ancora messi a mano; sul server senza Docker manca `--worldlivetv`
 - [ ] Download pronto di APK e ipk: senza, chi ha solo una TV deve compilare su un computer (scelta dell'utente)
 - [ ] Guide in inglese
 

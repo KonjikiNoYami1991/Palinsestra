@@ -3,7 +3,7 @@
 
 # 🩹 Problemi e soluzioni
 
-Cerca quello che vedi. Prima di tutto, due domande che risolvono molti casi:
+Cerca quello che vedi. Una parola non ti è chiara? [Le parole, spiegate](parole.md). Prima di tutto, due domande che risolvono molti casi:
 
 1. **Capita con tutti i canali o con uno solo?** Se è uno, quasi sempre è il canale.
 2. **Lo stesso link funziona in VLC?** Se no, il problema è la playlist, l'abbonamento o la connessione.
