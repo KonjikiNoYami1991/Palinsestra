@@ -155,6 +155,39 @@ fi
   "Run this script from a full copy of the repository."
 check_dest
 
+# ------------------------------------------- Python per WorldLiveTV (solo Mac)
+# wltv_python CARTELLA: prepara in CARTELLA un Python con `requests` solo per Palinsestra, dentro l'app:
+# non tocca il Python del sistema. Se qualcosa non riesce l'installazione prosegue: restano fuori
+# solo i canali WorldLiveTV, e l'app dice che cosa manca.
+wltv_python() {
+  local dest="$1" py=""
+  say "Preparo Python per i canali WorldLiveTV" "Setting up Python for WorldLiveTV channels"
+  if [ "$DRY" = 1 ]; then
+    info "(prova: non creo nulla)" "(dry run: nothing is created)"
+    return 0
+  fi
+  use_brew || true
+  for c in "$(command -v python3 || true)" /opt/homebrew/bin/python3 /usr/local/bin/python3; do
+    if [ -n "$c" ] && [ -x "$c" ] &&
+      "$c" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+      py="$c"
+      break
+    fi
+  done
+  if [ -z "$py" ] && need_brew "Python" && run brew install python; then
+    py="$(brew --prefix)/bin/python3"
+  fi
+  if [ -n "$py" ] && run "$py" -m venv "$dest" &&
+    run "$dest/bin/python3" -m pip install --quiet --disable-pip-version-check requests; then
+    info "✓ Python pronto: i canali WorldLiveTV funzionano senza altri passi." \
+      "✓ Python is ready: WorldLiveTV channels work with no further steps."
+  else
+    rm -rf "$dest"
+    info "! Python per WorldLiveTV non si è preparato: il resto dell'app funziona. Vedi la guida, «Sul Mac»." \
+      "! Python for WorldLiveTV could not be set up: the rest of the app works. See the guide, \"Sul Mac\"."
+  fi
+}
+
 # ------------------------------------------------------- Homebrew (solo Mac)
 # Un Homebrew già installato può non essere nel PATH del terminale.
 use_brew() {
@@ -442,9 +475,7 @@ else
   res="$new/Contents/Resources/sidecar"
   run mkdir -p "$res/wltv_resolver"
   run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$res/wltv_resolver/"
-  python3 -c 'import requests' 2>/dev/null ||
-    info "! Per i canali WorldLiveTV servono Python 3.10 o superiore e il modulo requests: vedi la guida." \
-      "! WorldLiveTV channels need Python 3.10 or later and the requests module: see the guide."
+  wltv_python "$res/python"
   helper="$new/Contents/MacOS/palinsestra-vpn"
   build_vpn "$helper"
   write_origin "$new/Contents/Resources/install.json"
