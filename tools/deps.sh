@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Dipendenze native incluse in third_party/ (elenco e hash in third_party/deps.tsv).
+# Dipendenze native in third_party/ (elenco e hash in third_party/deps.tsv). I sorgenti sono nel repository;
+# libmpv e ANGLE, già compilate da altri, si scaricano dai siti di origine e git le ignora.
 #
-#   tools/deps.sh [verify]            controlla che i file ci siano e che lo sha256 torni
+#   tools/deps.sh [verify]            controlla che i file ci siano (quelli da scaricare solo se già qui) e lo sha256
 #   tools/deps.sh fetch [piattaforma] riscarica dagli URL originali i file mancanti o alterati
 #   tools/deps.sh install <macos|ios|android>
-#                                     mette gli archivi dove media_kit li cerca, così la build non
-#                                     scarica nulla (Linux e Windows: lo fanno da soli i CMakeLists)
+#                                     scarica gli archivi che mancano e li mette dove media_kit li cerca
+#                                     (Linux e Windows: lo fanno da soli i CMakeLists)
 #
 # Piattaforme: all (comuni), linux, windows, macos, ios, android. Compatibile con la bash 3.2 di macOS.
 set -euo pipefail
@@ -51,7 +52,9 @@ verify() {
   local bad=0 n=0 plat file hash url
   while IFS=$'\t' read -r plat file hash url; do
     n=$((n + 1))
-    if [ ! -f "$TP/$file" ]; then info "✗ manca third_party/$file" "✗ third_party/$file is missing" >&2; bad=1
+    if [ ! -f "$TP/$file" ]; then
+      case "$file" in media_kit/*|libmpv/*) n=$((n - 1)); continue ;; esac
+      info "✗ manca third_party/$file" "✗ third_party/$file is missing" >&2; bad=1
     elif [ "$(sha256 "$TP/$file")" != "$hash" ]; then info "✗ sha256 errato: third_party/$file" "✗ wrong sha256: third_party/$file" >&2; bad=1; fi
   done < <(entries "${1:-}")
   check_lock || bad=1
@@ -108,7 +111,7 @@ package_root() {
 
 install_deps() {
   local plat="$1" root plat_file cache stamp hash
-  verify "$plat" >/dev/null
+  fetch "$plat" >&2
   case "$plat" in
     macos|ios)
       # Il podspec esegue `make`, che salta il download se l'archivio è già nella sua cache.

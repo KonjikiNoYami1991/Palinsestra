@@ -32,3 +32,7 @@ cache/
 /vpn/palinsestra-vpn
 /vpn/palinsestra-vpn.exe
 tv/webos/build/
+
+# Già compilate da altri: si scaricano dai siti di origine (tools/deps.sh, CMakeLists di Windows)
+/third_party/media_kit/
+/third_party/libmpv/

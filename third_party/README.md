@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-# Dipendenze native incluse
+# Dipendenze native
 
-Qui ci sono i file che le build scaricherebbero da Internet (quasi sempre da GitHub). Avendoli nel
-repository, test e build funzionano anche senza rete e restano riproducibili se un URL sparisce.
+I **sorgenti** (SQLite, mimalloc) e due componenti con licenza permissiva (WebView2, mpegts.js) sono nel repository. I programmi
+**già compilati da altri** (`media_kit/`, `libmpv/`) no: la compilazione li scarica dai siti di origine, controlla lo sha256 e li
+tiene qui, dove git li ignora. Così non ridistribuiamo binari di altri. Serve la rete solo la prima volta.
 L'elenco con hash e URL originali è [`deps.tsv`](deps.tsv); lo script è [`tools/deps.sh`](../tools/deps.sh).
 
 | Cartella | Cosa | Versione | Licenza | Usato da |
@@ -33,16 +34,16 @@ la riproduzione). Al loro posto:
 ## Come vengono usati
 - **SQLite**: il build hook di `package:sqlite3` compila `sqlite/sqlite3.c` con le stesse opzioni dei suoi
   binari ufficiali (serve un compilatore C, già richiesto dalle build Flutter). Niente download.
-- **Linux, Windows**: `app/linux/CMakeLists.txt` e `app/windows/CMakeLists.txt` copiano gli archivi nella
-  cartella di build; media_kit controlla l'MD5 e non scarica nulla.
-- **macOS, iOS**: dopo `flutter pub get`, `tools/deps.sh install macos` (o `ios`) mette l'archivio nella
+- **Linux, Windows**: `app/linux/CMakeLists.txt` e `app/windows/CMakeLists.txt` mettono gli archivi nella
+  cartella di build (su Windows li scarica se mancano); media_kit controlla l'MD5 e non scarica altro.
+- **macOS, iOS**: dopo `flutter pub get`, `tools/deps.sh install macos` (o `ios`) scarica l'archivio, se manca, e lo mette nella
   cache del Makefile di media_kit (dentro la cartella del pacchetto nella pub cache).
-- **Android**: `tools/deps.sh install android` copia i `.jar` in `app/build/media_kit_libs_android_video/`
+- **Android**: `tools/deps.sh install android` scarica, se mancano, e copia i `.jar` in `app/build/media_kit_libs_android_video/`
   (da ripetere dopo `flutter clean`). Da collegare a Gradle quando nascerà `app/android/`.
 
 ## Comandi
 ```bash
-tools/deps.sh verify            # sha256 di tutti i file + versioni in app/pubspec.lock
+tools/deps.sh verify            # sha256 dei file presenti + versioni in app/pubspec.lock
 tools/deps.sh fetch             # riscarica dagli URL originali i file mancanti o alterati
 tools/deps.sh install macos     # oppure ios, android
 ```
@@ -55,7 +56,7 @@ tools/deps.sh install macos     # oppure ios, android
   dispositivo. Le librerie ffmpeg/libmpv restano comunque la parte più pesante dell'app.
 
 ## Licenze dei binari libmpv (verificate il 17/12/2026)
-Verifica fatta sui **binari inclusi**, non solo sulla documentazione: FFmpeg e mpv incorporano licenza,
+Verifica fatta sui **binari usati**, non solo sulla documentazione: FFmpeg e mpv incorporano licenza,
 opzioni di configure e funzioni attive (`strings` sulle librerie).
 
 | Piattaforma | mpv | FFmpeg | Funzione `gpl` di mpv |
@@ -85,7 +86,7 @@ FTL sono compatibili con la GPLv3; la FTL non lo sarebbe con la sola GPLv2).
 `d3dcompiler_47.dll` (ANGLE) è un binario **proprietario Microsoft**: **escluso dal pacchetto Windows**
 (`app/windows/CMakeLists.txt` lo toglie da `PLUGIN_BUNDLED_LIBRARIES`; la CI controlla che manchi). ANGLE lo
 carica dal sistema, dove c'è da Windows 8.1 (Flutter richiede comunque Windows 10+). Resta solo dentro
-`ANGLE.7z`, che media_kit vuole intero.
+`ANGLE.7z`, che media_kit vuole intero e che si scarica dal suo autore: non è nel repository.
 
 Windows, libarchive: lo script di build passa `--with-lzo2` (liblzo2 è GPL-2.0), ma liblzo2 **non è nel
 binario**: nella dll mancano tutte le stringhe del filtro lzop (l'unico che lo usa) e la firma `liblzo2/`;
@@ -109,7 +110,7 @@ macOS/iOS: tag `v0.6.0`; Android: tag `v1.1.7`); librerie lasciate sostituibili 
 
 ## Aggiornare
 1. Aggiornare il pacchetto (`sqlite3` o `media_kit_libs_*`) e leggere nel suo sorgente i nuovi URL e hash.
-2. Sostituire i file qui, aggiornare `deps.tsv` (sha256) e le versioni attese in `tools/deps.sh`.
+2. Sostituire i sorgenti qui (i binari no: solo l'URL), aggiornare `deps.tsv` (sha256) e le versioni attese in `tools/deps.sh`.
 3. `tools/deps.sh verify`. L'archivio di mimalloc è quello generato da GitHub (`archive/refs/tags`); se
    quell'URL non è raggiungibile si ricrea identico con
    `git archive --format=tar.gz --prefix=mimalloc-2.1.2/ v2.1.2` (con `tar.tar.gz.command="gzip -cn"`).

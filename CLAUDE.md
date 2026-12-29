@@ -8,7 +8,7 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
   Copyright: `Palinsestra contributors`. Autore dei commit: `Claude <noreply@anthropic.com>`.
 - Ogni file sorgente inizia con `SPDX-License-Identifier: GPL-3.0-or-later` (licenza del progetto).
 - Commenti e documentazione in italiano; identificatori in inglese.
-- Programma originale: da Televizo/TiviMate/Hypnotix solo idee di UX, mai codice, grafica, nomi o layout copiati.
+- Programma originale: da altri lettori solo idee di UX, mai codice, grafica, nomi o layout copiati.
 
 ## Risparmio crediti (importante)
 - Setup: `tools/bootstrap.sh` (idempotente, non riscarica nulla se già presente).
@@ -40,7 +40,7 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
   `tools/check.sh vpn`.
 - `sidecar/wltv_resolver/`: Python, risolve `plugin://plugin.video.wltvhelper/...` (le playlist
   WorldLiveTV non hanno URL diretti). Processo separato.
-- `third_party/`: dipendenze native incluse (SQLite, mimalloc, libmpv); controllo con `tools/deps.sh`.
+- `third_party/`: dipendenze native: SQLite e mimalloc incluse, libmpv e ANGLE scaricate dai siti di origine (mai nel repository); `tools/deps.sh`.
 - Dettagli: `docs/ARCHITECTURE.md`.
 
 ## Git

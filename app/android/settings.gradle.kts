@@ -26,8 +26,8 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.4.20" apply false
 }
 
-// libmpv è inclusa nel repository (third_party/): si mette dove la cerca
-// media_kit, così la build non la scarica.
+// Se libmpv è già stata scaricata in third_party/ (tools/deps.sh), si mette dove
+// la cerca media_kit; altrimenti la scarica lui.
 val libmpv = file("../../third_party/media_kit/android/v1.1.7")
 val libmpvCache = file("../build/media_kit_libs_android_video/v1.1.7")
 libmpv.listFiles()?.filter { it.extension == "jar" }?.forEach { jar ->

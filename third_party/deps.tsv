@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Dipendenze native incluse nel repository (letto da tools/deps.sh).
+# Dipendenze native (letto da tools/deps.sh e da app/windows/CMakeLists.txt). media_kit/ e libmpv/ non sono
+# nel repository: si scaricano dall'URL originale quando servono.
 # Colonne separate da TAB: piattaforma, file (relativo a third_party/), sha256, URL originale.
 # Versioni e hash sono quelli che media_kit e package:sqlite3 si aspettano: se si aggiornano quei
 # pacchetti, aggiornare anche questi file (vedi third_party/README.md).

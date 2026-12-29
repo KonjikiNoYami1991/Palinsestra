@@ -54,11 +54,43 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 add_subdirectory("runner")
 
 
-# Dipendenze native incluse nel repository (third_party/, vedi tools/deps.sh): media_kit salta
-# il download di libmpv e ANGLE se trova già gli archivi, con l'MD5 giusto, nella cartella di build.
+# libmpv e ANGLE sono programmi di altri: non stanno nel repository, si scaricano una volta sola dai siti di
+# origine in third_party/ (stesso elenco e stessi sha256 di tools/deps.sh). media_kit salta il suo download se
+# trova già gli archivi, con l'MD5 giusto, nella cartella di build.
+set(THIRD_PARTY "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party")
+file(STRINGS "${THIRD_PARTY}/deps.tsv" PREBUILT_ROWS REGEX "^windows\t(media_kit|libmpv)/")
+foreach(ROW IN LISTS PREBUILT_ROWS)
+  string(REPLACE "\t" ";" ROW "${ROW}")
+  list(GET ROW 1 PREBUILT_FILE)
+  list(GET ROW 2 PREBUILT_SHA256)
+  list(GET ROW 3 PREBUILT_URL)
+  if(EXISTS "${THIRD_PARTY}/${PREBUILT_FILE}")
+    file(SHA256 "${THIRD_PARTY}/${PREBUILT_FILE}" PREBUILT_FOUND)
+    if(PREBUILT_FOUND STREQUAL PREBUILT_SHA256)
+      continue()
+    endif()
+  endif()
+  message(STATUS "Scarico ${PREBUILT_FILE}")
+  # In un file a parte: un download interrotto non deve sembrare buono.
+  set(PREBUILT_PART "${CMAKE_BINARY_DIR}/prebuilt.part")
+  foreach(TRY RANGE 1 3)
+    file(DOWNLOAD "${PREBUILT_URL}" "${PREBUILT_PART}" STATUS PREBUILT_STATUS INACTIVITY_TIMEOUT 60)
+    file(SHA256 "${PREBUILT_PART}" PREBUILT_FOUND)
+    if(PREBUILT_FOUND STREQUAL PREBUILT_SHA256)
+      break()
+    endif()
+  endforeach()
+  if(NOT PREBUILT_FOUND STREQUAL PREBUILT_SHA256)
+    message(FATAL_ERROR "Download non riuscito, o file diverso da quello atteso: ${PREBUILT_URL} (${PREBUILT_STATUS})")
+  endif()
+  get_filename_component(PREBUILT_DIR "${THIRD_PARTY}/${PREBUILT_FILE}" DIRECTORY)
+  file(MAKE_DIRECTORY "${PREBUILT_DIR}")
+  file(COPY_FILE "${PREBUILT_PART}" "${THIRD_PARTY}/${PREBUILT_FILE}")
+  file(REMOVE "${PREBUILT_PART}")
+endforeach()
 file(COPY
-  "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/media_kit/windows/mpv-dev-x86_64-20230924-git-652a1dd.7z"
-  "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/media_kit/windows/ANGLE.7z"
+  "${THIRD_PARTY}/media_kit/windows/mpv-dev-x86_64-20230924-git-652a1dd.7z"
+  "${THIRD_PARTY}/media_kit/windows/ANGLE.7z"
   DESTINATION "${CMAKE_BINARY_DIR}")
 
 # Generated plugin build rules, which manage building the plugins and adding
@@ -75,7 +107,7 @@ set(FULL_LIBMPV "mpv-dev-x86_64-20240114-git-bd35dc8")
 set(FULL_LIBMPV_DIR "${CMAKE_BINARY_DIR}/${FULL_LIBMPV}")
 if(NOT EXISTS "${FULL_LIBMPV_DIR}/ok")
   file(ARCHIVE_EXTRACT
-    INPUT "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/libmpv/windows/${FULL_LIBMPV}.7z"
+    INPUT "${THIRD_PARTY}/libmpv/windows/${FULL_LIBMPV}.7z"
     DESTINATION "${FULL_LIBMPV_DIR}"
     PATTERNS "libmpv-2.dll")
   if(NOT EXISTS "${FULL_LIBMPV_DIR}/libmpv-2.dll")
@@ -114,7 +146,7 @@ install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
 # Caricatore di WebView2 (lettore dei canali protetti, vedi runner/drm_view.cpp).
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/webview2/WebView2Loader.dll"
+install(FILES "${THIRD_PARTY}/webview2/WebView2Loader.dll"
   DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
 
 if(PLUGIN_BUNDLED_LIBRARIES)
