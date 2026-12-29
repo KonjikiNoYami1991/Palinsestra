@@ -17,9 +17,11 @@ recordings and an optional homelab server.
 
 ### 📖 [Step-by-step guides](docs/guide/README.md) (in Italian)
 
-[Install the app](docs/guide/installare-app.md) · [First steps](docs/guide/primi-passi.md) ·
+**[The whole path](docs/guide/percorso.md)** · [Install the app](docs/guide/installare-app.md) · [First steps](docs/guide/primi-passi.md) ·
 [Use the app](docs/guide/usare-app.md) · [Playlists and editor](docs/guide/playlist.md)<br>
 [Install the server](docs/guide/installare-server.md) · [Use the server](docs/guide/usare-server.md) ·
+[LG TV](docs/guide/tv-lg.md) · [Android TV](docs/guide/android-tv.md) · [Fire TV](docs/guide/fire-tv.md) ·
+[Tying it all together](docs/guide/collegare-tutto.md)<br>
 [WorldLiveTV](docs/guide/worldlivetv.md) · [Troubleshooting](docs/guide/problemi.md)
 
 [![Palinsestra main window](docs/guide/immagini/principale.webp)](docs/guide/README.md)

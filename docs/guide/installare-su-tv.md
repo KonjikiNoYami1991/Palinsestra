@@ -10,6 +10,9 @@ file, installa e apre l'app. Niente chiavette e niente comandi da scrivere.
 > Novità di fine dicembre 2026: provata a fondo con TV simulate e con il programma ufficiale di Google per Android, ma
 > **non ancora con una TV vera**.
 
+Questa pagina è il **riassunto**. I passi tasto per tasto, con quello che compare sullo schermo, sono nelle guide di ogni
+TV: [TV LG](tv-lg.md) · [Android TV e Google TV](android-tv.md) · [Fire TV](fire-tv.md).
+
 ## 🧭 Quale strada fa per me?
 
 | Dispositivo | Strada | Computer | Quanto dura |
@@ -23,8 +26,15 @@ file, installa e apre l'app. Niente chiavette e niente comandi da scrivere.
 
 ## 📦 Prima: il file
 
-Per ora i file non si scaricano da Internet, perché non ci sono ancora versioni pubblicate: te li dà chi li prepara, oppure
-[li crei tu](installare-app.md#-android-android-tv-e-iphone-sperimentale).
+**Oggi non c'è un download pronto**: non ci sono ancora versioni pubblicate. I file si creano una volta su un computer,
+oppure te li passa chi li ha creati.
+
+| File | Come si crea | Che cosa serve sul computer |
+|---|---|---|
+| i due `.apk` | `tools/android.sh`, dalla cartella di Palinsestra: [i passi](installare-app.md#-android-android-tv-e-iphone-sperimentale) | Flutter e Android Studio |
+| l'`.ipk` | `node tv/webos/build.js`: [i passi](tv-lg.md#1-installa-lapp), alla voce *A mano* | Node.js |
+
+Gli aggiornamenti vanno creati **sullo stesso computer**: Android accetta sopra un'app solo file firmati con la stessa chiave.
 
 | File | Per |
 |---|---|

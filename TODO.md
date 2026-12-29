@@ -104,6 +104,9 @@ esperienza d'uso, mai la loro implementazione.
 - [x] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV
       Risolto togliendo la sandbox (l'app si distribuisce fuori dall'App Store); resta la prova su un Mac vero
 - [x] App: guide EPG a parte, da link o file (`app/lib/src/ui/guides_dialog.dart`)
+- [x] Percorso completo e guide col solo telecomando (richiesta utente): `percorso.md`, `collegare-tutto.md`, `android-tv.md`,
+      `fire-tv.md`, TV LG tasto per tasto. Menù di Fire TV e Android TV presi dalla documentazione, mai visti su un dispositivo
+- [ ] Download pronto di APK e ipk: senza, chi ha solo una TV deve compilare su un computer (scelta dell'utente)
 - [ ] Guide in inglese
 
 ## m3u_core (parser M3U)

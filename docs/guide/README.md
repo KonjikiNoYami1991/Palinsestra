@@ -20,17 +20,21 @@ ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti 
 
 | Voglio… | Leggi |
 |---|---|
+| **capire che cosa mi serve e in che ordine** | **[Il percorso completo](percorso.md)** |
 | guardare la TV sul mio computer | [Installare l'app](installare-app.md), poi [Primi passi](primi-passi.md) |
 | scoprire tutto quello che fa il lettore | [Usare l'app](usare-app.md) |
 | sistemare playlist disordinate, unirle, modificarle | [Playlist ed editor](playlist.md) |
 | avere gli stessi canali su TV, telefono e Kodi | [Installare il server](installare-server.md), poi [Usare il server](usare-server.md) |
-| mettere Palinsestra su TV e telefoni, senza chiavette | [Installare su TV e telefoni](installare-su-tv.md) |
-| guardare i canali su una TV LG | [TV LG (webOS)](tv-lg.md) |
+| mettere Palinsestra su una TV LG, col solo telecomando | [TV LG (webOS)](tv-lg.md) |
+| metterla su Android TV, Google TV o un box | [Android TV e Google TV](android-tv.md) |
+| metterla su una Fire TV | [Fire TV](fire-tv.md) |
+| metterla su un telefono, o un riassunto delle strade | [Installare su TV e telefoni](installare-su-tv.md) |
+| far lavorare insieme server, TV, telefoni e computer | [Legare tutto insieme](collegare-tutto.md) |
 | gestire le liste di TV e Android dal telefono o dal computer | [Gestire da un altro dispositivo](gestire-da-un-altro-dispositivo.md) |
 | vedere i canali WorldLiveTV | [Canali WorldLiveTV](worldlivetv.md) |
 | capire perché qualcosa non va | [Problemi e soluzioni](problemi.md) |
 
-**Se hai un dubbio, parti dalla sola app.** Il server è facoltativo e si può aggiungere in seguito.
+**Se hai un dubbio, parti dal [percorso completo](percorso.md)**, oppure dalla sola app sul computer. Il server è facoltativo e si può aggiungere in seguito.
 
 ## 🧩 I tre pezzi, in breve
 
@@ -38,7 +42,7 @@ ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti 
 flowchart LR
     P["📄 Le tue playlist<br>e guide TV"]
     subgraph casa["🏠 Casa tua"]
-        A["🖥️ App<br>Windows, macOS, Linux"]
+        A["🖥️ App<br>computer, TV, telefoni"]
         S["🗄️ Server<br>facoltativo, sempre acceso"]
         K["📺 Kodi, VLC<br>e altri lettori"]
         W["🧩 WorldLiveTV<br>facoltativo"]
@@ -53,7 +57,7 @@ flowchart LR
 
 | Pezzo | A che serve | Ti serve se… |
 |---|---|---|
-| **App** | guardare e registrare i canali, con guida, preferiti, multiview ed editor | vuoi guardare la TV dal computer |
+| **App** | guardare e registrare i canali, con guida, preferiti, multiview ed editor | vuoi guardare dal computer, da una TV o da un telefono |
 | **Server** | raccogliere playlist e guida in un posto solo e darle a tutti i dispositivi; registrare anche a computer spento | hai più schermi, usi Kodi, o vuoi registrare sempre |
 | **WorldLiveTV** | aprire i canali con indirizzo `plugin://plugin.video.wltvhelper/…` | usi le playlist WorldLiveTV |
 
@@ -81,7 +85,8 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | Gesti col dito, preferiti in comune, proxy | ⚠️ solo test automatici |
 | App su Android, Android TV, Fire TV | ⚠️ compilata, mai avviata |
 | App su iPhone | ⚠️ mai compilata |
-| App su TV LG | ⚠️ installata e avviata su una TV vera, prove in corso |
+| App su TV LG | ✅ installata e usata su una TV vera fino alla versione 0.7.0; ⚠️ le successive in prova |
+| **Installa su una TV** (TV, Fire TV, telefoni) | ⚠️ provata con TV simulate, mai con una vera |
 | Gestione delle playlist da un altro dispositivo, numeri LCN | ✅ usata in un browser con 60.000 canali di prova; ⚠️ da provare su TV e telefoni veri |
 | Server, avviato direttamente o in Docker | ✅ provato su PC a 64 bit |
 | Costruzione completa dell'immagine Docker | ⚠️ da provare |

@@ -7,22 +7,60 @@ L'app per la TV **funziona da sola** con le tue liste (link M3U, JSON o XML, opp
 [server Palinsestra](installare-server.md) può usare quello. Pensata per webOS 22 e successivi.
 
 > [!WARNING]
-> In prova: la 0.4.0 è stata provata su una TV vera; la 0.5.1, con la guida a griglia, finora solo in un browser.
+> In prova. Su una TV vera l'app è stata installata e usata fino alla versione 0.7.0; le successive finora solo in un
+> browser. **Installa su una TV** verso una LG è stata provata solo con una TV simulata.
+
+[Il percorso completo](percorso.md) dice a che punto sei; qui ci sono i passi, **tasto per tasto**.
 
 ## 1. Installa l'app
 
-LG permette di installare app proprie con la **modalità sviluppatore**, gratuita.
+LG permette di installare app proprie con la **modalità sviluppatore**, gratuita. Non è una soluzione per sempre: dura
+1000 ore e [va rinnovata](#-ogni-mese-rinnova-la-modalità-sviluppatore).
 
-**Hai già il file `.ipk`?** Usa [Installa su una TV](installare-su-tv.md#-tv-lg): niente comandi. Qui sotto c'è la strada a mano,
-che crea anche il file.
+### Che cosa ti serve
 
-**Sulla TV**
-1. Crea un account su [webostv.developer.lge.com](https://webostv.developer.lge.com/).
-2. Dal negozio della TV installa **Developer Mode**, aprila ed entra con quell'account.
-3. Attiva **Dev Mode Status**: la TV si riavvia. Riapri l'app e attiva **Key Server**. Annota l'indirizzo IP e la
-   *passphrase* di sei caratteri.
+- La TV collegata alla **rete di casa**.
+- Un **account LG da sviluppatore**, gratuito. Crealo **dal telefono o dal computer**, non dalla TV, su
+  [webostv.developer.lge.com](https://webostv.developer.lge.com/): servono un indirizzo email e una password. Usa una
+  password che non ti dispiace battere col telecomando.
+- Un **aiutante** nella stessa rete: un computer con [Palinsestra](installare-app.md), un telefono Android con
+  Palinsestra, oppure il [server](installare-server.md).
+- Il **file `.ipk`**: [come procurartelo](installare-su-tv.md#-prima-il-file).
 
-**Sul computer** (serve [Node.js](https://nodejs.org/)), nella cartella di Palinsestra:
+### Sulla TV, col telecomando
+
+1. Premi **Home** (la casetta) e apri **Apps**, il negozio di LG.
+2. Vai sulla **lente**, scrivi `Developer Mode` e installa l'app con quel nome, di LG
+   ([pagina ufficiale](https://webostv.developer.lge.com/develop/getting-started/developer-mode-app)).
+3. Aprila. Chiede **email e password** dell'account: è l'unica cosa lunga da scrivere sulla TV. Con il puntatore del
+   telecomando Magic si fa prima che con le frecce.
+4. Vai su **Dev Mode Status** e premi **OK**: la TV avvisa che si riavvia. Lasciala fare.
+5. Quando è di nuovo accesa riapri **Developer Mode**. Ora **Dev Mode Status** è **ON** e in alto leggi **Remain Session**,
+   il tempo che resta.
+6. Accendi **Key Server**. Sullo schermo ci sono l'**indirizzo IP** della TV e la **Passphrase**, sei caratteri.
+   **Lascia l'app aperta.**
+
+### Sull'aiutante
+
+1. Apri **TV e altri dispositivi… → Installa su una TV o un telefono…** e scegli **TV LG**. Con il server: apri la sua
+   pagina, sezione **Installa Palinsestra su TV e telefoni**.
+2. La prima volta premi **Scegli il file…** e indica l'`.ipk`. Resta in memoria per le volte dopo.
+3. La TV **compare da sola** nell'elenco. Sceglila. Se dice che **Key Server** è spento, torna al passo 6.
+4. Scrivi la **Passphrase** così com'è: maiuscole e minuscole contano.
+5. Premi **Installa Palinsestra** e aspetta. Alla fine l'app si apre sulla TV.
+
+### Di nuovo sulla TV
+
+7. Torna in **Developer Mode** e **spegni Key Server**.
+8. **Lascia acceso Dev Mode Status.** Se lo spegni, la TV toglie Palinsestra.
+
+Palinsestra ora sta tra le app della TV, in fondo alla fila della schermata Home.
+
+<details>
+<summary><b>A mano, dal computer, creando anche il file</b></summary>
+
+Serve [Node.js](https://nodejs.org/). Fai sulla TV i passi da 1 a 6, poi nella cartella di Palinsestra:
+
 ```sh
 npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
@@ -31,14 +69,37 @@ node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
 ares-install --device tv tv/webos/build/org.palinsestra.tv_0.8.2_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
-Per avere anche la [VPN](#️-vpn-sulla-tv) serve **Go** (`go.dev/dl`) e va creato da Linux o macOS: Windows non conserva il permesso
-di avviare il componente, e l'ipk viene senza.
 
-Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi installati con npm.
+Il numero nel nome del file è quello della versione che hai creato. Per avere anche la [VPN](#️-vpn-sulla-tv) serve
+**Go** (`go.dev/dl`) e va creato da Linux o macOS: Windows non conserva il permesso di avviare il componente, e l'ipk viene
+senza. Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi installati con npm.
+
+</details>
+
+### ⏰ Ogni mese: rinnova la modalità sviluppatore
 
 > [!IMPORTANT]
-> La modalità sviluppatore **scade dopo 1000 ore** (circa 41 giorni) e la TV toglie l'app. Ogni tanto apri **Developer
-> Mode** e premi **EXTEND**: riparte da capo. Va fatto prima della scadenza.
+> La modalità sviluppatore dura **1000 ore**, circa 41 giorni. Se scade, al primo riavvio
+> [la TV toglie le app installate così](https://webostv.developer.lge.com/develop/getting-started/developer-mode-app), e
+> a quel punto non si può più rinnovare: si ricomincia dal passo 3.
+
+1. Con la TV collegata alla rete apri **Developer Mode**.
+2. Vai su **EXTEND** e premi **OK**: **Remain Session** riparte da capo.
+
+Metti un **promemoria sul telefono ogni 30 giorni**. Altre due cose la spengono: dieci riavvii senza rete, e
+[lo stesso account usato su un'altra TV](https://www.webosbrew.org/devmode/). Per due TV servono due account. L'unica
+strada senza scadenze sarebbe il negozio di LG, dove Palinsestra oggi non c'è.
+
+### Se l'installazione va storta
+
+| Che cosa vedi | Che cosa fare |
+|---|---|
+| Nel negozio non trovo **Developer Mode** | cerca il nome intero, in inglese; il negozio vuole che la TV abbia accettato le condizioni d'uso di LG |
+| Non accetta email e password | sono quelle dell'account da **sviluppatore**: prova a entrare dal computer sul sito di LG |
+| L'aiutante non trova la TV | stessa rete per tutti e due; poi **Non la trova? Scrivi l'indirizzo**: è quello mostrato da Developer Mode |
+| Dice che **Key Server** è spento | accendilo e lascia aperta l'app Developer Mode |
+| La Passphrase non va | maiuscole e minuscole contano; si scambiano facilmente `0` e `O`, `1`, `l` e `I` |
+| Palinsestra è sparita dalla TV | la modalità sviluppatore è scaduta o è stata spenta: rifai i passi dal 3. Le liste vanno rimesse, a meno che non usi il server |
 
 ## 2. Aggiungi una lista
 
@@ -81,12 +142,16 @@ Le liste, password comprese, restano nella memoria dell'app sulla TV, senza cifr
 chiaro nella rete di casa: usa una rete di cui ti fidi.
 
 Il confronto voce per voce tra TV, telefono e computer è in
-[Gestire le playlist](gestire-da-un-altro-dispositivo.md#-che-cosa-c-su-ogni-dispositivo).
+[Gestire le playlist](gestire-da-un-altro-dispositivo.md#-che-cosa-cè-su-ogni-dispositivo).
 
 ## 3. Oppure usa il server
 
-Scegli **Da un server Palinsestra** e scrivi il suo indirizzo (basta `192.168.1.10`). La TV mostra un codice di sei cifre
-da scrivere nella pagina del server, in **Collega una TV**. In *Chi la usa* puoi scegliere un utente: la TV vedrà solo i
+1. Scegli **Da un server Palinsestra**. Se la TV usa già le sue liste: **Gestisci** → **Usa un server Palinsestra**.
+2. Scrivi l'indirizzo del server: bastano i numeri, per esempio `192.168.1.10`.
+3. La TV mostra un **codice di sei cifre**.
+4. Dal telefono o dal computer apri la pagina del server, vai in **Collega una TV** e scrivi il codice.
+
+ In *Chi la usa* puoi scegliere un utente: la TV vedrà solo i
 suoi gruppi. Per cambiare indirizzo premi **OK** mentre si collega.
 
 Con il server si può provare anche senza installare l'app: nel browser della TV apri `http://192.168.1.10:8750/tv`.
