@@ -129,11 +129,11 @@ Fai clic su un canale.
 lo scarica. Se un aggiornamento non riesce, resta in uso quello di prima.
 
 > [!NOTE]
-> **Che cosa è stato provato.** La scelta delle liste e l'apertura dei canali sono state provate con un componente e
-> canali finti, fatti apposta; con il componente vero (versione 1.2.14) è stato provato che compone l'indirizzo della
-> lista. **L'elenco vero e i canali veri non ancora**: dall'ambiente in cui Palinsestra viene sviluppata il servizio di
-> WorldLiveTV e i siti delle emittenti non sono raggiungibili. Se li provi,
-> [raccontaci com'è andata](problemi.md#chiedere-aiuto).
+> **Che cosa è stato provato** (29 dicembre 2026, da una rete di casa in Italia, con il componente 1.2.14). Palinsestra ha
+> ricevuto l'elenco vero: 11 liste, con gli stessi gruppi che mostra Kodi 21. Di 17 canali provati, 13 hanno dato un
+> indirizzo che risponde; 2 erano spenti alla fonte, 2 usano altri componenti di Kodi (YouTube, Twitch) e in Palinsestra
+> non si aprono. È stata controllata la risposta, non la riproduzione a schermo. Su Android e sul Mac questa parte non è
+> ancora stata avviata su un dispositivo vero: se la provi, [raccontaci com'è andata](problemi.md#chiedere-aiuto).
 
 ## Con il server
 
@@ -201,6 +201,7 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
 | Il canale WorldLiveTV non è disponibile in questo momento | prova un'altra variante, o più tardi |
 | Il resolver WorldLiveTV non è riuscito ad aprire il canale | il sito è forse cambiato: riprova tra qualche giorno |
 | Link WorldLiveTV non riconosciuto | aggiorna la playlist |
+| Questo canale in Kodi si apre con un altro componente | è un canale che passa da YouTube o Twitch: Palinsestra non può aprirlo |
 
 ---
 

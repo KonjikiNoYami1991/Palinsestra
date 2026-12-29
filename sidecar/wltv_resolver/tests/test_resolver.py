@@ -89,6 +89,10 @@ class ResolverTest(unittest.TestCase):
         slow = self.resolver(in_process=True, timeout=0.5)
         self.assertCode("timeout", lambda: slow.resolve(P + "slow/x"))
 
+    def test_other_addon(self):
+        exc = self.assertCode("other_addon", lambda: self.resolver().resolve(P + "other/x"))
+        self.assertIn("plugin.video.youtube", exc.message)
+
     def test_deny_list(self):
         r = self.resolver(deny={"fake"})
         self.assertCode("not_allowed", lambda: r.resolve(P + "fake/x"))

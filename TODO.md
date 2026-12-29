@@ -120,6 +120,9 @@ esperienza d'uso, mai la loro implementazione.
       `install/app.sh` dentro l'app (mai provato su un Mac)
 - [ ] WorldLiveTV dentro l'app Android (scelta dell'utente): Python incorporato con Chaquopy, componente nello stesso processo.
       Compilato (APK da circa 45 a 64 MB), licenze e versioni fissate; **mai avviato su un dispositivo**; app 0.1.0+6
+- [x] WorldLiveTV provato con il servizio vero da una rete di casa (29/12): 11 liste uguali a Kodi 21, 13 canali su 17 rispondono
+- [ ] WorldLiveTV: i canali che passano da altri addon (YouTube, Twitch) non si aprono (ora con un messaggio chiaro);
+      `manifest` vuoto per alcuni HLS dietro un rimando
 - [ ] WorldLiveTV dentro l'app della TV LG (richiesta dell'utente): da verificare se un Python può stare nell'ipk
 - [ ] Download pronto di APK e ipk: senza, chi ha solo una TV deve compilare su un computer (scelta dell'utente)
 - [ ] Guide in inglese

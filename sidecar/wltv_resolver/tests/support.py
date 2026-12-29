@@ -158,6 +158,10 @@ import xbmcgui, xbmcplugin
 def play(channel):
     xbmcplugin.setResolvedUrl(0, True, xbmcgui.ListItem(path="https://cdn.example/p.ts"))
 """,
+    "other": """
+def play(channel):
+    return "plugin://plugin.video.youtube/play/?video_id=abc"
+""",
     "yt": """
 from lib.broadcaster_result import BroadcasterResult
 def play(chtype, chId, chName):

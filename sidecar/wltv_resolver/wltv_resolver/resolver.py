@@ -35,6 +35,7 @@ class ResolveError(Exception):
         "not_found": 404,
         "timeout": 504,
         "broadcaster_error": 502,
+        "other_addon": 422,
         "crash": 502,
         "not_installed": 503,
         "busy": 503,
@@ -140,6 +141,13 @@ class Resolver:
                     stream = normalize(raw, route.headers)
                 except EmptyResult as exc:
                     raise ResolveError("not_found", str(exc), messages) from exc
+                if stream.url.lower().startswith("plugin://"):
+                    # Es. YouTube: in Kodi lo aprirebbe un altro addon, qui nessuno.
+                    addon = stream.url[9:].split("/", 1)[0]
+                    raise ResolveError(
+                        "other_addon",
+                        f"il canale si apre solo con un altro addon di Kodi ({addon})",
+                    )
             if self.cache_ttl > 0:
                 with self._cache_lock:
                     self._cache[key] = _CacheEntry(stream, time.monotonic() + self.cache_ttl)
