@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Canali WorldLiveTV per Palinsestra Server senza Docker. Lo mette in funzione
+# `install/server-linux.sh --worldlivetv`; risponde solo a questa macchina.
+[Unit]
+Description=Palinsestra, canali WorldLiveTV
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=palinsestra-wltv
+WorkingDirectory=/opt/palinsestra-wltv
+Environment=PALINSESTRA_DATA_DIR=/var/lib/palinsestra-wltv
+Environment=HOME=/var/lib/palinsestra-wltv
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/palinsestra/worldlivetv.env
+ExecStart=/usr/bin/python3 -m wltv_resolver serve --host 127.0.0.1 --port 8765
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+InaccessiblePaths=-/var/lib/palinsestra
+
+[Install]
+WantedBy=multi-user.target

@@ -28,6 +28,8 @@ sorgente irraggiungibile non ha più la sua "ultima copia valida" finché non ri
 Il file pronto è [`server/docker-compose.yml`](../server/docker-compose.yml): i dati stanno in `./data`, le
 credenziali in `./secrets`. Istruzioni in [`server/README.md`](../server/README.md).
 
+Guida passo per passo, con Proxmox e senza: [`guide/backup.md`](guide/backup.md).
+
 Con `./data:/data` tutto finisce accanto al file compose: per il backup basta quella cartella. Se il container gira con un utente non root,
 la cartella dell'host deve appartenere a quell'utente (`chown`); in caso contrario
 `DataDir.ensure()` dà un errore che lo spiega.

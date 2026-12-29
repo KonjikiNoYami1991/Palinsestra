@@ -10,14 +10,27 @@ Serve un computer **sempre acceso**: un NAS, un mini PC, una macchina virtuale.
 
 ## Quale strada scelgo?
 
+> [!TIP]
+> **Se hai dubbi:** hai Proxmox? Usa [il comando per Proxmox](proxmox.md). Hai un NAS o un computer con Docker? [Strada A](#-strada-a-docker).
+> Hai un computer o una macchina virtuale con Debian o Ubuntu? [Strada B](#-strada-b-senza-docker).
+
 ```mermaid
 flowchart TD
-    Q1{"Sul computer c'è,<br>o può esserci, Docker?"}
+    Q0{"Hai Proxmox?"}
+    Q0 -->|Sì| P["🧱 Un comando crea<br>il container e fa tutto"]
+    Q0 -->|"No, o non so"| Q1{"Sul computer c'è,<br>o può esserci, Docker?"}
     Q1 -->|Sì| D["🐳 Strada A<br>Docker"]
-    Q1 -->|No| Q2{"È Debian o Ubuntu?<br>Anche un container LXC"}
+    Q1 -->|No| Q2{"È Debian o Ubuntu?"}
     Q2 -->|Sì| L["🐧 Strada B<br>senza Docker"]
-    Q2 -->|No| V["Crea un container o una VM<br>Debian, poi strada B"]
+    Q2 -->|No| V["Crea una macchina virtuale:<br>guida da zero"]
 ```
+
+| Strada | Per chi | Guida |
+|---|---|---|
+| 🧱 **Proxmox, con un comando** | hai Proxmox VE | [Il server su Proxmox](proxmox.md) |
+| 🐳 **Docker** | hai un NAS o un computer con Docker, un programma che fa girare altri programmi in scatole separate | [Strada A](#-strada-a-docker) |
+| 🐧 **Senza Docker** | hai già un sistema Debian o Ubuntu | [Strada B](#-strada-b-senza-docker) |
+| 🧰 **Da zero** | vuoi creare tu il container o la macchina virtuale | [Container o VM fatti da te](server-da-zero.md) |
 
 > [!CAUTION]
 > **Non aprire mai la porta 8750 sul router.** Il server è pensato per la rete di casa. Il suo filtro sugli indirizzi
@@ -37,8 +50,7 @@ applicazioni del produttore, e i comandi si danno collegandosi in **SSH**. Se il
 `sudo` davanti ai comandi.
 
 > [!NOTE]
-> La costruzione completa dell'immagine e i NAS con processore ARM non sono ancora stati provati. Il server dentro Docker,
-> invece, sì.
+> Provato su un PC a 64 bit, costruzione dell'immagine compresa. I NAS con processore ARM non ancora.
 
 ### Con un comando
 
@@ -80,6 +92,12 @@ Apri `http://INDIRIZZO-DEL-SERVER:8750`.
 
 </details>
 
+### Dove stanno i dati
+
+In cartelle normali dentro `~/Palinsestra/server` (`data` e `secrets`), **mai in volumi nascosti di Docker**: per salvare tutto basta copiare quella cartella a
+server fermo. [Come si fa, e come si ripristina](backup.md#-con-docker). Se prima usavi un volume, lo script ne copia il contenuto lì e lascia
+il volume com'era.
+
 ### Registrare e fare i backup su un'altra cartella
 
 Di norma tutto finisce in `server/data`. Se le registrazioni devono stare su un disco più grande, crea il file
@@ -102,18 +120,8 @@ Sostituisci la parte **prima** dei due punti. Le cartelle devono già esistere e
 
 Per Debian o Ubuntu, su un computer vero, in una macchina virtuale o in un container LXC.
 
-<details>
-<summary><b>Su Proxmox: creare il container LXC</b></summary>
-
-1. Scarica il modello **Debian 13**: nello spazio di archiviazione, **CT Templates › Templates**.
-2. **Create CT**, lasciando spuntati **Unprivileged container** e **Nesting**. Bastano 2 core, 2 GB di memoria e 8 GB di
-   disco, più lo spazio per le registrazioni.
-3. Dagli un indirizzo fisso, qui o dal router: servirà sempre.
-4. Avvialo, apri **Console** ed entra come `root`.
-
-Le misure sono una nostra stima, e un vero container LXC non è ancora stato provato.
-
-</details>
+**Su Proxmox** c'è [un comando che crea il container e fa tutto](proxmox.md). Se container o macchina virtuale vuoi crearli tu, segui passo passo
+[Container o VM fatti da te](server-da-zero.md).
 
 ### Con un comando
 
@@ -157,19 +165,37 @@ cat /var/lib/palinsestra/server-token
 
 ### Cambiare porta o cartella delle registrazioni
 
-Usa `systemctl edit palinsestra` e scrivi solo quello che cambia. Il file originale resta intatto, anche dopo gli
-aggiornamenti:
+Dalla cartella `Palinsestra`, con i tuoi valori:
+
+```sh
+sudo install/server-linux.sh --port 8751
+sudo install/server-linux.sh --recordings /mnt/registrazioni
+```
+
+Lo script controlla di poter scrivere nella cartella prima di cambiare qualcosa, e la scelta resta anche dopo gli aggiornamenti. Per collegare un NAS o un
+altro disco: [Mount point](mount-point.md).
+
+<details>
+<summary><b>A mano, senza script</b></summary>
+
+Usa `systemctl edit palinsestra` e scrivi solo quello che cambia. Vince sulle scelte fatte con lo script:
 
 ```ini
 [Service]
 Environment=PALINSESTRA_PORT=8751
+Environment=PALINSESTRA_RECORDINGS_DIR=/mnt/registrazioni
 # Per registrare fuori da /var/lib/palinsestra serve il permesso di scrivere lì:
 ReadWritePaths=/mnt/registrazioni
 ```
 
 Poi `systemctl restart palinsestra`. La cartella deve essere scrivibile dall'utente `palinsestra`
-(`chown palinsestra /mnt/registrazioni`) e si sceglie dalla
-[pagina del server](usare-server.md#️-impostazioni-generali).
+(`chown palinsestra: /mnt/registrazioni`).
+
+</details>
+
+### Canali WorldLiveTV
+
+`sudo install/server-linux.sh --worldlivetv` aggiunge il componente per i [canali WorldLiveTV](worldlivetv.md). Gli aggiornamenti lo tengono.
 
 > [!WARNING]
 > Sul NAS metti registrazioni e backup, **non** la cartella principale dei dati: il suo archivio può rovinarsi su un disco
@@ -183,6 +209,7 @@ Incolla di nuovo lo stesso comando dell'installazione. Oppure, dalla cartella `P
 
 | Strada | Comando |
 |---|---|
+| Proxmox | [lo stesso comando](proxmox.md#4-aggiornare) che lo ha creato |
 | A, Docker | `install/server-docker.sh --update` |
 | B, senza Docker | `sudo install/server-linux.sh --update` |
 
@@ -196,9 +223,10 @@ strada B non serve: i dati stanno altrove.
 
 | | Comando | I dati restano in |
 |---|---|---|
+| **Proxmox** | [lo stesso comando con `--uninstall`](proxmox.md#6-eliminare-il-container) | un file in `/root` di Proxmox |
 | **Docker** | `docker compose --profile wltv down`, da `server` | `server/data` e `server/secrets` |
 | **Senza Docker** | `install/server-linux.sh --uninstall` | `/var/lib/palinsestra` |
 
 ---
 
-**Avanti:** [Usare il server →](usare-server.md)
+**Avanti:** [Usare il server →](usare-server.md) · [Backup e ripristino →](backup.md)

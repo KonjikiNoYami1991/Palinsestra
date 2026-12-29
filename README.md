@@ -89,6 +89,17 @@ Docker dev'essere già installato.
 </details>
 
 <details>
+<summary><b>🧱 Server su Proxmox VE (crea da solo il container LXC)</b></summary>
+
+Nella **Shell** dell'host Proxmox, come root. [Guida](docs/guide/proxmox.md)
+
+```sh
+bash <(curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh) --lang it
+```
+
+</details>
+
+<details>
 <summary><b>🗄️ Server senza Docker (Debian o Ubuntu, anche LXC)</b></summary>
 
 ```sh
@@ -193,7 +204,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 | App su Linux | Compilata, installata e usata con flussi di prova | Canali veri; Fedora, Arch e openSUSE; COSMIC e Hyprland |
 | App su Windows | Su un PC vero: compilata e installata con lo script, avviata e funzionante | Aggiornamento, registrazioni, VPN, canali DRM |
 | App su macOS | Su macOS 27.3: compilata con lo script, avviata, canali veri di una lista gratuita e un flusso diretto in 4K | Aggiornamento, registrazioni, VPN, canali DRM |
-| Server | Test automatici; installazione su Ubuntu 24.04 | Costruzione completa dell'immagine Docker, LXC, ARM |
+| Server | Test automatici; installazione su Ubuntu 24.04 e Debian 13; immagine Docker completa; container LXC su un Proxmox VE 9.3 di prova | Un Proxmox di casa, un NAS vero, ARM |
 | VPN | Su Linux con server di prova | Un servizio VPN vero, Windows e macOS |
 | Canali DRM | ClearKey su Linux con Chrome | Widevine e PlayReady con una licenza vera, Windows |
 | WorldLiveTV | Test automatici | Canali veri |

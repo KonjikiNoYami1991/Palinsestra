@@ -59,6 +59,14 @@ scontato. Sotto trovi anche [come si fanno](#-come-si-fa) le cose che le guide c
 | **Compilare** | Trasformare il codice scritto dai programmatori nel programma che si apre. Lo fa lo script: tu aspetti. La prima volta ci vuole parecchio |
 | **Git**, **GitHub** | Git è il programma che scarica Palinsestra e la tiene aggiornata; GitHub è il sito dove sta. Non serve un account |
 | **Amministratore**, **`sudo`** | Il permesso di cambiare il sistema. Quando un comando lo chiede, compare la richiesta della password del computer: mentre la scrivi è normale non vedere nulla |
+| **Proxmox** | Un sistema che trasforma un computer in tanti computer separati, comandati da una pagina web. Se non sai se ce l'hai, non ce l'hai |
+| **Container**, **LXC**, **CT** | Un piccolo sistema Linux separato dagli altri, dentro un computer più grande. Leggero: si accende in pochi secondi |
+| **Macchina virtuale**, **VM** | Un computer finto completo dentro un computer vero, col suo sistema operativo. Più pesante di un container, più isolato |
+| **Docker** | Un programma che fa girare altri programmi in scatole separate, già pronte. Molti NAS lo offrono |
+| **Mount point** | Una cartella che, aperta, porta da un'altra parte: un secondo disco, un NAS. [Come si fa](mount-point.md) |
+| **NFS**, **SMB** | Due modi con cui un NAS presta le sue cartelle agli altri computer. SMB è quello di Windows |
+| **SSH** | Usare dal proprio computer il terminale di un altro. [Come si fa](server-da-zero.md#comandi-comodi-ssh) |
+| **Backup** | Una copia, su un altro disco, da cui ripartire se qualcosa si rompe. [Come si fa](backup.md) |
 | **Opzioni sviluppatore**, **debug** | Un menù nascosto di TV e telefoni che permette, tra l'altro, di installare app dalla rete di casa. Si accende per installare e si rispegne subito dopo |
 | **Modalità sviluppatore** (LG) | L'equivalente sulle TV LG: si attiva con un'app gratuita di LG e un account, e va rinnovata ogni mese |
 
@@ -82,7 +90,7 @@ scontato. Sotto trovi anche [come si fanno](#-come-si-fa) le cose che le guide c
 | **Windows** | Premi il tasto **Windows** (quello col logo, in basso a sinistra sulla tastiera), scrivi `powershell` e premi **Invio**. Si apre una finestra blu o nera con del testo |
 | **macOS** | Premi **⌘ + barra spaziatrice**, scrivi `terminale` e premi **Invio** |
 | **Linux** | Premi **Ctrl + Alt + T**, oppure cerca «Terminale» tra le applicazioni |
-| **Server, NAS** | Ci si collega da un altro computer: vedi [Installare il server](installare-server.md) |
+| **Server, NAS** | Ci si collega da un altro computer: in Proxmox con [Shell](proxmox.md#1-lancia-il-comando), altrimenti con [SSH](server-da-zero.md#comandi-comodi-ssh) |
 
 ### Copiare e incollare un comando
 

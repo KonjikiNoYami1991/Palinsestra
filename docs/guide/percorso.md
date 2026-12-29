@@ -98,7 +98,8 @@ flowchart TD
 | 3 | Sul computer: **Aggiungi playlist › Server Palinsestra**, con il token o con un codice | [Collegare l'app](usare-server.md#️-collegare-lapp) |
 | 4 | Metti Palinsestra sulle TV: lo fa il server stesso, dalla sua pagina. Poi le colleghi con un codice | [Legare tutto insieme](collegare-tutto.md#-collegare-ogni-dispositivo) |
 | 5 | Ai telefoni mandi l'app con un codice QR; a Kodi e agli altri lettori dai il link del server | [Legare tutto insieme](collegare-tutto.md#-collegare-ogni-dispositivo) |
-| 6 | Scegli dove registrare, chi vede che cosa, da dove passano i canali, e controlla i backup | [Usare il server](usare-server.md#️-registrare) |
+| 6 | Scegli dove registrare, chi vede che cosa e da dove passano i canali | [Usare il server](usare-server.md#️-registrare), e per un NAS i [mount point](mount-point.md) |
+| 7 | Accendi il **backup**, prima che serva | [Backup e ripristino](backup.md) |
 
 **Il passo che fa la differenza è il 2:** le liste si scrivono una volta sola, nella pagina del server, con la tastiera
 del computer. Alle TV non si detta più nessun link.
@@ -120,7 +121,8 @@ Queste guide descrivono anche parti ancora giovani. Per non farti perdere tempo:
 | | Stato |
 |---|---|
 | App su Windows, macOS e Linux | ✅ installata e usata su computer veri |
-| Server, da solo o in Docker | ✅ provato su PC a 64 bit; ⚠️ NAS con processore ARM e container LXC veri mai provati |
+| Server, da solo o in Docker | ✅ provato su PC a 64 bit; ⚠️ NAS con processore ARM mai provati |
+| Server su Proxmox, con il comando | ✅ provato su un Proxmox VE 9.3 virtuale; ⚠️ mai ancora su un Proxmox di casa |
 | TV LG | ✅ installata e usata su una TV vera (fino alla versione 0.7.0) |
 | Android TV, Google TV, box, Fire TV | ⚠️ l'app si compila, ma **non è mai stata avviata su un dispositivo vero** |
 | **Installa su una TV** | ⚠️ provata con TV simulate e con il programma ufficiale di Google, **mai con una TV vera** |

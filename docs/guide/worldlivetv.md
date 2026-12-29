@@ -132,6 +132,9 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
    install/server-docker.sh --worldlivetv
    ```
 
+   Se è installato **senza Docker**: `sudo install/server-linux.sh --worldlivetv`. Se è nel **container di Proxmox**, dalla
+   Shell di Proxmox, col numero del tuo container: `pct exec 100 -- /root/Palinsestra/install/server-linux.sh --worldlivetv`
+
    Vale anche se il server è già installato: lo aggiorna e aggiunge il componente. Gli aggiornamenti successivi lo tengono.
 2. **Scegli le liste nella pagina del server.** Aprila ([come](usare-server.md)), vai in **Playlist** e premi
    **Scegli le liste di WorldLiveTV**: spunta liste e gruppi, poi **Aggiungi le liste scelte**. Nessun link da cercare.
@@ -159,9 +162,8 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
 
 </details>
 
-**Senza Docker** il componente va avviato a parte e indicato al server con `PALINSESTRA_WLTV_URL` e
-`PALINSESTRA_WLTV_TOKEN`. Non c'è ancora uno script: i dettagli sono nel
-[riferimento tecnico](../../sidecar/wltv_resolver/README.md). Se parti da zero, Docker è molto più semplice.
+**A mano, senza Docker e senza script**: il componente si avvia a parte e si indica al server con `PALINSESTRA_WLTV_URL` e
+`PALINSESTRA_WLTV_TOKEN`. I dettagli sono nel [riferimento tecnico](../../sidecar/wltv_resolver/README.md).
 
 ## Che cosa non può fare
 

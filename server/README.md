@@ -65,7 +65,12 @@ I canali WorldLiveTV richiedono le due righe in fondo a `.env` e
 
 Per aggiornare: `git pull` e di nuovo `docker compose up -d --build`.
 
+Nessun volume di Docker: i dati stanno in `data/` e `secrets/`, accanto al file compose. L'immagine non dichiara `VOLUME`, quindi con
+`docker run` va collegata una cartella (`-v /percorso/data:/data`), altrimenti i dati spariscono con il contenitore. Se trova i dati di un
+contenitore precedente in un volume, `install/server-docker.sh` li copia in `data/`, li confronta e lascia il volume dov'è.
+
 ## LXC su Proxmox (senza Docker)
+`install/proxmox-lxc.sh`, dalla shell dell'host, crea il container e installa tutto: [guida](../docs/guide/proxmox.md).
 In un container Debian 13 non privilegiato, da root, nella cartella del repository: `install/server-linux.sh`
 (facoltativo, `--dry-run` mostra i comandi senza eseguirli). A mano:
 ```sh
@@ -79,6 +84,10 @@ install -m 644 palinsestra.service /etc/systemd/system/
 systemctl enable --now palinsestra
 cat /var/lib/palinsestra/server-token
 ```
+Con lo script, `--port`, `--recordings` e `--worldlivetv` scrivono le scelte in `/etc/systemd/system/palinsestra.service.d/10-*.conf`
+(`systemctl edit` vince su di loro). L'utente `palinsestra` ha uid e gid 8750, se liberi. Il componente WorldLiveTV è un servizio a parte
+(`palinsestra-wltv.service`) con un utente provvisorio che non vede i dati del server.
+
 I dati vanno su un disco locale del container, non su NFS/SMB (vedi `docs/DATI_E_BACKUP.md`).
 
 ## Variabili d'ambiente

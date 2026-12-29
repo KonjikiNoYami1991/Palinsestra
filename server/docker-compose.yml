@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copia questo file e `.env.example` (come `.env`) e avvia con:
 #   docker compose up -d --build
-# I dati restano in ./data, accanto a questo file: è la cartella da salvare.
+# Nessun volume di Docker: tutto sta in cartelle normali accanto a questo file, quindi per un backup
+# basta copiare questa cartella a server fermo (docs/guide/backup.md).
+# «:Z» serve solo dove c'è SELinux (Fedora, RHEL e simili); altrove Docker lo ignora.
 services:
   palinsestra:
     build:
@@ -19,8 +21,8 @@ services:
       PALINSESTRA_WLTV_URL: ${PALINSESTRA_WLTV_URL:-}
       PALINSESTRA_WLTV_TOKEN: ${PALINSESTRA_WLTV_TOKEN:-}
     volumes:
-      - ./data:/data
-      - ./secrets:/secrets            # credenziali: fuori dai backup normali
+      - ./data:/data:Z                # playlist, impostazioni, registrazioni, token
+      - ./secrets:/secrets:Z          # utenti e password delle playlist
       # - /mnt/nas/backup:/data/backups
       # - /mnt/nas/registrazioni:/data/recordings
     read_only: true
@@ -37,7 +39,7 @@ services:
     environment:
       PALINSESTRA_WLTV_TOKEN: ${PALINSESTRA_WLTV_TOKEN:-}
     volumes:
-      - ./data-wltv:/data
+      - ./data-wltv:/data:Z
     tmpfs: [/tmp]
     read_only: true
     cap_drop: [ALL]

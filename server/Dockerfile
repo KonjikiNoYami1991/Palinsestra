@@ -30,7 +30,8 @@ ENV PALINSESTRA_DATA_DIR=/data
 # Utente non root; con compose si cambia con `user: PUID:PGID`.
 RUN mkdir /data && chown 1000:1000 /data
 USER 1000:1000
-VOLUME /data
+# Niente VOLUME: senza una cartella collegata Docker creerebbe un volume nascosto, che nei backup si
+# dimentica. I dati vanno in una cartella dell'host: vedi docker-compose.yml.
 EXPOSE 8750
 HEALTHCHECK --interval=30s --timeout=8s --start-period=20s \
   CMD ["/opt/palinsestra/bin/palinsestra_server", "healthcheck"]

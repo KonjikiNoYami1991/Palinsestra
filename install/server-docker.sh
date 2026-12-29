@@ -7,7 +7,7 @@
 #
 # Opzioni: install/server-docker.sh --help
 #
-# I dati stanno in server/data: lo script non li tocca mai. Nel file server/.env
+# I dati stanno in cartelle normali dentro server/, mai in volumi di Docker: lo script non li tocca mai. Nel file server/.env
 # aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con --port.
 set -euo pipefail
 
@@ -28,7 +28,10 @@ Guida passo per passo, anche senza script: docs/guide/installare-server.md
   install/server-docker.sh --dry-run       mostra che cosa farebbe, senza fare nulla
   install/server-docker.sh --lang en       messaggi in inglese (it = italiano); senza, segue il sistema
 
-I dati stanno in server/data: lo script non li tocca mai. Nel file server/.env
+I dati stanno in cartelle normali dentro server/ (data, secrets, data-wltv), mai in
+volumi di Docker: per un backup basta copiare quella cartella a server fermo. Se prima
+usavi un volume, lo script ne copia il contenuto lì e lascia il volume al suo posto.
+Lo script non cancella e non sostituisce mai i dati che ci sono. Nel file server/.env
 aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con --port.
 EOF
   else cat <<'EOF'
@@ -42,7 +45,10 @@ Step-by-step guide, also without the script (in Italian): docs/guide/installare-
   install/server-docker.sh --dry-run       shows what it would do, without doing anything
   install/server-docker.sh --lang it       messages in Italian (en = English); by default it follows the system
 
-The data is in server/data: this script never touches it. In server/.env it only
+The data is in normal folders inside server/ (data, secrets, data-wltv), never in Docker
+volumes: for a backup, just copy that folder while the server is stopped. If you used a
+volume before, the script copies its content there and leaves the volume where it is.
+The script never deletes or replaces existing data. In server/.env it only
 adds what is missing; a value changes only if you ask for it with --port.
 EOF
   fi
@@ -161,12 +167,66 @@ for d in data secrets data-wltv; do
 done
 [ "$DRY" = 1 ] || chmod 700 secrets 2>/dev/null || true
 
+# ------------------------------------------------------- volumi di prima
+# Il file compose del progetto non ha mai usato volumi, ma chi ha avviato l'immagine a mano o ne ha
+# cambiato la configurazione può avere i dati in un volume di Docker. Se ne copia il contenuto nelle
+# cartelle, a contenitore fermo; il volume resta dov'è, come copia di sicurezza.
+is_empty() { [ ! -d "$1" ] || [ -z "$(ls -A "$1" 2>/dev/null)" ]; }
+# in_volume VOLUME CARTELLA COMANDO: lo esegue da root con il volume in /da (sola lettura) e la cartella in /a.
+in_volume() {
+  docker run --rm --user 0:0 --network none --entrypoint sh -v "$1:/da:ro" -v "$DIR/$2:/a:Z" palinsestra-server -c "$3"
+}
+import_volumes() {
+  local id image volume target folder was
+  for id in $(docker ps -aq); do
+    image="$(docker inspect -f '{{.Config.Image}}' "$id")"
+    case "$image" in palinsestra-server | palinsestra-server:* | palinsestra-wltv | palinsestra-wltv:*) ;; *) continue ;; esac
+    while IFS=' ' read -r volume target; do
+      case "$image $target" in
+        palinsestra-server*' /data') folder=data ;;
+        palinsestra-server*' /secrets') folder=secrets ;;
+        palinsestra-wltv*' /data') folder=data-wltv ;;
+        *) continue ;;
+      esac
+      say "Trovati dati in un volume di Docker ($volume)" "Found data in a Docker volume ($volume)"
+      if ! is_empty "$folder"; then
+        info "! $DIR/$folder contiene già qualcosa: uso quella e non tocco il volume." \
+          "! $DIR/$folder already contains something: using that and leaving the volume alone."
+        continue
+      fi
+      info "Li copio in $DIR/$folder" "Copying them to $DIR/$folder"
+      [ "$DRY" = 0 ] || continue
+      # A contenitore fermo la copia è coerente, archivio SQLite compreso.
+      was="$(docker inspect -f '{{.State.Running}}' "$id")"
+      docker stop "$id" >/dev/null
+      # Prima in una cartella provvisoria: se si interrompe a metà, la prossima volta si ricomincia.
+      if ! mkdir -p "$folder.copia" || ! in_volume "$volume" "$folder.copia" "set -e
+          find /a -mindepth 1 -delete; cp -a /da/. /a/
+          sums() { cd \"\$1\"; find . -type f -exec sha256sum {} + | sort -k 2; }
+          [ \"\$(sums /da)\" = \"\$(sums /a)\" ]; chown -R $RUN_UID:$RUN_GID /a" ||
+        { [ -d "$folder" ] && ! rmdir "$folder"; } || ! mv "$folder.copia" "$folder"; then
+        [ "$was" = false ] || docker start "$id" >/dev/null || true
+        die "La copia non è riuscita o non è uguale all'originale: non ho cambiato nulla, i dati sono ancora nel volume $volume." \
+          "The copy failed or differs from the original: nothing was changed, the data is still in volume $volume."
+      fi
+      info "✓ Copiati e ricontrollati uno per uno" "✓ Copied and checked one by one"
+      moved="$moved $volume" old="$old $id"
+      # Il contenitore di prima non deve ripartire e occupare la porta.
+      docker update --restart no "$id" >/dev/null 2>&1 || true
+    done <<LIST
+$(docker inspect -f '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{.Destination}}{{println}}{{end}}{{end}}' "$id")
+LIST
+  done
+}
+moved="" old=""
+
 # ---------------------------------------------------------------------- avvio
 say "2/3 · Costruisco e avvio (la prima volta possono volerci diversi minuti)" \
   "2/3 · Building and starting (the first time this can take several minutes)"
 if [ "$WLTV" = 1 ]; then set -- --profile wltv; else set --; fi
 # --pull: anche le immagini di base (Dart, Debian) sono quelle aggiornate.
 run docker compose "$@" build --pull
+import_volumes
 run docker compose "$@" up -d
 [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
   "This was only a dry run: nothing was changed."; exit 0; }
@@ -196,4 +256,13 @@ info "Il token è una password: non condividerlo, e non aprire la porta $PORT su
   "The token is a password: do not share it, and do not open port $PORT on your router."
 if [ "$first" = 0 ]; then info "Impostazioni e dati di prima sono rimasti al loro posto." \
   "Your previous settings and data are still in place."; fi
+if docker compose config 2>/dev/null | grep -q '^ *type: volume'; then
+  info "! In docker-compose.override.yml c'è ancora un volume di Docker: sostituiscilo con una cartella, altrimenti il server continua a usare quello." \
+    "! docker-compose.override.yml still has a Docker volume: replace it with a folder, otherwise the server keeps using it."
+elif [ -n "$moved" ]; then
+  info "I dati di prima sono anche nel vecchio volume, che non serve più. Controlla che ci sia tutto; poi, per toglierlo:" \
+    "The previous data is also in the old volume, which is no longer needed. Check that everything is there; then, to remove it:"
+  for id in $old; do if docker inspect "$id" >/dev/null 2>&1; then info "  docker rm $id"; fi; done
+  info "  docker volume rm$moved"
+fi
 info "Adesso: docs/guide/usare-server.md" "Next: docs/guide/usare-server.md (in Italian)"

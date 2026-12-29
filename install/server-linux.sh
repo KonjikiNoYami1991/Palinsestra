@@ -10,6 +10,7 @@
 #
 # I dati stanno in /var/lib/palinsestra: lo script non li cancella mai.
 set -euo pipefail
+umask 022 # cartelle e file del sistema: mai scrivibili da altri
 
 DART_VERSION=3.14.5
 GO_VERSION=1.27.5 # usata da go.sh
@@ -17,6 +18,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST=/opt/palinsestra
 DATA=/var/lib/palinsestra
 UNIT=/etc/systemd/system/palinsestra.service
+DROPIN="$UNIT.d" # scelte fatte con le opzioni; quelle di `systemctl edit` hanno la precedenza
+SERVER_UID=8750  # numero dell'utente, se è libero: così i permessi su NAS e container sono prevedibili
+WLTV_DEST=/opt/palinsestra-wltv
+WLTV_UNIT=/etc/systemd/system/palinsestra-wltv.service
+WLTV_ENV=/etc/palinsestra/worldlivetv.env
 TOOLS=/opt/palinsestra-build
 
 # shellcheck source=install/comune.sh
@@ -31,10 +37,15 @@ Guida passo per passo, anche senza script: docs/guide/installare-server.md
   install/server-linux.sh                 installa, senza chiedere conferme
   install/server-linux.sh --update        scarica la versione nuova e la installa
   install/server-linux.sh --dry-run       mostra che cosa farebbe, senza fare nulla
+  install/server-linux.sh --worldlivetv   aggiunge i canali WorldLiveTV
+  install/server-linux.sh --port 9000     usa un'altra porta (predefinita: 8750)
+  install/server-linux.sh --recordings /mnt/registrazioni
+                                          registra in un'altra cartella, per esempio di un NAS
   install/server-linux.sh --uninstall     toglie il server; i dati restano (con --yes non chiede conferma)
   install/server-linux.sh --lang en       messaggi in inglese (it = italiano); senza, segue il sistema
 
-I dati stanno in /var/lib/palinsestra: lo script non li cancella mai.
+I dati stanno in /var/lib/palinsestra: lo script non li cancella mai. Le scelte
+fatte con le opzioni restano anche dopo gli aggiornamenti.
 EOF
   else cat <<'EOF'
 Installs Palinsestra Server without Docker on Debian or Ubuntu with systemd:
@@ -44,27 +55,50 @@ Step-by-step guide, also without the script (in Italian): docs/guide/installare-
   install/server-linux.sh               installs, without asking for confirmation
   install/server-linux.sh --update      downloads the new version and installs it
   install/server-linux.sh --dry-run     shows what it would do, without doing anything
+  install/server-linux.sh --worldlivetv adds the WorldLiveTV channels
+  install/server-linux.sh --port 9000   uses another port (default: 8750)
+  install/server-linux.sh --recordings /mnt/recordings
+                                        records into another folder, for example on a NAS
   install/server-linux.sh --uninstall   removes the server; the data stays (--yes skips the confirmation)
   install/server-linux.sh --lang it     messages in Italian (en = English); by default it follows the system
 
-The data is in /var/lib/palinsestra: this script never deletes it.
+The data is in /var/lib/palinsestra: this script never deletes it. What you choose
+with the options stays after updates too.
 EOF
   fi
 }
 
-REMOVE=0 UPDATE=0
+REMOVE=0 UPDATE=0 WLTV=0 PORT="" RECORDINGS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --update | --aggiorna) UPDATE=1 ;;
     --dry-run | --prova) DRY=1 ;;
     --yes | -y | --si) YES=1 ;;
     --uninstall | --disinstalla) REMOVE=1 ;;
+    --worldlivetv) WLTV=1 ;;
+    --port) PORT="${2:-manca}"; shift || true ;;
+    --recordings) RECORDINGS="${2:-manca}"; shift || true ;;
     --lang | --lingua) shift ;; # già letta da comune.sh
     -h | --help | --aiuto) usage; exit 0 ;;
     *) unknown_option "$1" ;;
   esac
-  shift
+  shift || true
 done
+if [ -n "$PORT" ]; then
+  # Sotto 1024 servirebbero permessi che il server non ha.
+  case "$PORT" in *[!0-9]* | ??????*) PORT=0 ;; esac
+  { [ "$PORT" -ge 1024 ] && [ "$PORT" -le 65535 ]; } || die "--port: serve un numero tra 1024 e 65535" \
+    "--port: a number between 1024 and 65535 is needed"
+fi
+if [ -n "$RECORDINGS" ]; then
+  case "$RECORDINGS" in
+    *[!A-Za-z0-9._/-]*) die "--recordings: nel percorso usa solo lettere senza accento, numeri, punti e trattini" \
+      "--recordings: only plain letters, digits, dots, hyphens and underscores in the path" ;;
+    /*/*) ;;
+    *) die "--recordings: serve il percorso completo di una cartella dedicata, per esempio /mnt/registrazioni" \
+      "--recordings: the full path of a dedicated folder is needed, for example /mnt/recordings" ;;
+  esac
+fi
 
 [ "$DRY" = 1 ] || [ "$(id -u)" = 0 ] || die "Servono i permessi di amministratore: sudo $0" \
   "Administrator rights are needed: sudo $0"
@@ -80,6 +114,7 @@ fi
 if [ "$REMOVE" = 1 ]; then
   say "Fermo e tolgo il server" "Stopping and removing the server"
   printf '  %s\n' "$DEST" "$UNIT" "$TOOLS"
+  [ ! -f "$WLTV_UNIT" ] || printf '  %s\n' "$WLTV_DEST" "$WLTV_UNIT"
   info "I dati in $DATA e l'utente palinsestra restano." "The data in $DATA and the palinsestra user stay."
   if ! ask "Procedo?" "Continue?"; then
     info "Non ho cambiato nulla." "Nothing was changed."
@@ -88,8 +123,15 @@ if [ "$REMOVE" = 1 ]; then
   if [ -f "$UNIT" ]; then
     run systemctl disable --now palinsestra
     run rm -f "$UNIT"
-    run systemctl daemon-reload
   fi
+  if [ -f "$WLTV_UNIT" ]; then
+    run systemctl disable --now palinsestra-wltv
+    run rm -rf "$WLTV_UNIT" "$WLTV_DEST" "$WLTV_ENV"
+  fi
+  run rm -f "$DROPIN/10-porta.conf" "$DROPIN/10-registrazioni.conf" "$DROPIN/10-worldlivetv.conf"
+  # Solo se vuote: chi ha usato `systemctl edit` ritrova le sue scelte.
+  [ "$DRY" = 1 ] || rmdir "$DROPIN" "$(dirname "$WLTV_ENV")" 2>/dev/null || true
+  run systemctl daemon-reload
   run rm -rf "$DEST" "$TOOLS"
   say "✓ Fatto. I tuoi dati sono ancora in $DATA" "✓ Done. Your data is still in $DATA"
   exit 0
@@ -107,12 +149,17 @@ if [ "$UPDATE" = 1 ]; then
     "Update failed: the reason is shown above."
   # Riparte lo script appena scaricato, con le stesse opzioni.
   set --
+  [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
+  [ -z "$PORT" ] || set -- "$@" --port "$PORT"
+  [ -z "$RECORDINGS" ] || set -- "$@" --recordings "$RECORDINGS"
   [ "$DRY" = 0 ] || set -- "$@" --dry-run
   exec bash "$ROOT/install/server-linux.sh" "$@"
 fi
 
 command -v apt-get >/dev/null 2>&1 || die "Questo script è per Debian e Ubuntu. Su altri sistemi usa Docker." \
   "This script is for Debian and Ubuntu. On other systems use Docker."
+
+[ ! -f "$DROPIN/10-worldlivetv.conf" ] || WLTV=1 # scelto in passato: un aggiornamento non lo spegne
 
 say "Che cosa sto per fare" "What is about to happen"
 if [ "$UI_LANG" = it ]; then cat <<EOF
@@ -133,21 +180,65 @@ else cat <<EOF
 EOF
 fi
 
-# La porta può essere cambiata con `systemctl edit palinsestra`.
+# write_file PERCORSO PERMESSI: ci scrive ciò che arriva in ingresso.
+write_file() {
+  local text; text="$(cat)"
+  info "Scrivo $1" "Writing $1"
+  [ "$DRY" = 0 ] || return 0
+  mkdir -p "$(dirname "$1")"
+  (umask 077; printf '%s\n' "$text" >"$1.nuovo")
+  chmod "$2" "$1.nuovo"
+  mv "$1.nuovo" "$1"
+}
+
+# La porta può essere cambiata con --port o con `systemctl edit palinsestra`.
 read_port() {
   port="$(systemctl show palinsestra -p Environment 2>/dev/null | grep -o 'PALINSESTRA_PORT=[0-9]*' | cut -d= -f2 || true)"
   port="${port:-8750}"
 }
 read_port
-if ! systemctl is-active --quiet palinsestra && (: <"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
-  die "La porta $port è già usata da un altro programma: chiudilo, oppure vedi docs/guide/problemi.md" \
-    "Port $port is already used by another program: close it, or see docs/guide/problemi.md (in Italian)"
+[ -z "$PORT" ] || [ "$PORT" = "$port" ] || { port="$PORT"; new_port=1; }
+if { [ -n "${new_port:-}" ] || ! systemctl is-active --quiet palinsestra; } && (: <"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+  die "La porta $port è già usata da un altro programma: chiudilo, oppure scegline un'altra con --port" \
+    "Port $port is already used by another program: close it, or choose another one with --port"
 fi
 
 say "1/4 · Pacchetti" "1/4 · Packages"
 run apt-get update -q
 run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
   ca-certificates curl unzip clang lld llvm libc6-dev
+[ "$WLTV" = 0 ] || run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+  python3 python3-requests
+
+if ! id palinsestra >/dev/null 2>&1; then
+  set -- --system --home-dir "$DATA" --shell /usr/sbin/nologin
+  if ! getent passwd "$SERVER_UID" >/dev/null && ! getent group "$SERVER_UID" >/dev/null && ! getent group palinsestra >/dev/null; then
+    run groupadd --gid "$SERVER_UID" palinsestra
+    # Il numero è fuori dall'intervallo di sistema apposta: l'avviso di useradd non serve.
+    set -- "$@" --uid "$SERVER_UID" --gid palinsestra --key SYS_UID_MAX=60000
+  fi
+  run useradd "$@" palinsestra
+fi
+
+if [ -n "$RECORDINGS" ]; then
+  # Prima di compilare: se lì non si può scrivere, meglio saperlo subito.
+  say "Cartella delle registrazioni: $RECORDINGS" "Recordings folder: $RECORDINGS"
+  if [ ! -d "$RECORDINGS" ]; then
+    run mkdir -p "$RECORDINGS"
+    run chown palinsestra: "$RECORDINGS"
+  fi
+  can_write() {
+    local file="$RECORDINGS/.prova-palinsestra-$$"
+    runuser -u palinsestra -- touch "$file" 2>/dev/null && rm -f "$file"
+  }
+  if [ "$DRY" = 0 ]; then
+    # Una cartella vuota si può assegnare al server; una già usata resta di chi è.
+    if ! can_write && [ -z "$(find "$RECORDINGS" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)" ]; then chown palinsestra: "$RECORDINGS" 2>/dev/null || true; fi
+    can_write || die "Il server non può scrivere in $RECORDINGS (è l'utente palinsestra, numero $(id -u palinsestra)). Come rimediare, su un disco o su un NAS: docs/guide/mount-point.md, «I permessi»" \
+      "The server cannot write to $RECORDINGS (it is user palinsestra, number $(id -u palinsestra)). How to fix it, on a disk or on a NAS: docs/guide/mount-point.md, «I permessi» (in Italian)"
+    info "✓ Il server ci può scrivere" "✓ The server can write there"
+  fi
+fi
 
 say "2/4 · Dart $DART_VERSION"
 case "$(uname -m)" in
@@ -196,15 +287,54 @@ run "$SDK/bin/dart" build cli -o "$out"
 build_vpn "$out/bundle/bin/palinsestra-vpn"
 
 say "4/4 · Installo e avvio" "4/4 · Installing and starting"
-if ! id palinsestra >/dev/null 2>&1; then
-  run useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin palinsestra
-fi
 if [ -f "$UNIT" ]; then run systemctl stop palinsestra; fi
 run rm -rf "$DEST"
 run mv "$out/bundle" "$DEST"
 run cp "$ROOT/LICENSE" "$DEST/"
 run install -m 644 "$ROOT/server/palinsestra.service" "$UNIT"
+if [ -n "$PORT" ]; then
+  write_file "$DROPIN/10-porta.conf" 644 <<EOF
+# Scritto da install/server-linux.sh --port
+[Service]
+Environment=PALINSESTRA_PORT=$PORT
+EOF
+fi
+if [ -n "$RECORDINGS" ]; then
+  # Se la cartella è di un NAS in /etc/fstab, si aspetta che sia collegato, senza pretenderlo.
+  write_file "$DROPIN/10-registrazioni.conf" 644 <<EOF
+# Scritto da install/server-linux.sh --recordings
+[Unit]
+WantsMountsFor=$RECORDINGS
+[Service]
+Environment=PALINSESTRA_RECORDINGS_DIR=$RECORDINGS
+ReadWritePaths=-$RECORDINGS
+EOF
+fi
+if [ "$WLTV" = 1 ]; then
+  # Il componente esegue codice scaricato dal progetto WorldLiveTV: sta in un servizio suo, con un
+  # utente provvisorio che non vede i dati del server.
+  if [ -f "$WLTV_UNIT" ]; then run systemctl stop palinsestra-wltv; fi
+  run rm -rf "$WLTV_DEST"
+  run mkdir -p "$WLTV_DEST"
+  run cp -r "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$WLTV_DEST/"
+  if [ ! -s "$WLTV_ENV" ]; then
+    token="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+    write_file "$WLTV_ENV" 600 <<EOF
+PALINSESTRA_WLTV_URL=http://127.0.0.1:8765
+PALINSESTRA_WLTV_TOKEN=$token
+EOF
+  fi
+  run install -m 644 "$ROOT/server/palinsestra-wltv.service" "$WLTV_UNIT"
+  write_file "$DROPIN/10-worldlivetv.conf" 644 <<EOF
+# Scritto da install/server-linux.sh --worldlivetv
+[Unit]
+Wants=palinsestra-wltv.service
+[Service]
+EnvironmentFile=$WLTV_ENV
+EOF
+fi
 run systemctl daemon-reload
+[ "$WLTV" = 0 ] || run systemctl enable --now palinsestra-wltv
 run systemctl enable --now palinsestra
 [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
   "This was only a dry run: nothing was changed."; exit 0; }
@@ -227,6 +357,9 @@ info "Apri dal browser:  http://${ip:-indirizzo-di-questa-macchina}:$port" \
   "Open in your browser:  http://${ip:-address-of-this-machine}:$port"
 if [ -r "$DATA/server-token" ]; then info "Token per entrare: $(cat "$DATA/server-token")" \
   "Sign-in token: $(cat "$DATA/server-token")"; fi
+[ "$WLTV" = 0 ] || systemctl is-active --quiet palinsestra-wltv ||
+  info "! Il componente WorldLiveTV non è partito: journalctl -u palinsestra-wltv dice perché. Il resto funziona." \
+    "! The WorldLiveTV component did not start: journalctl -u palinsestra-wltv tells why. The rest works."
 info "Il token è una password: non condividerlo, e non aprire la porta $port sul router." \
   "The token is a password: do not share it, and do not open port $port on your router."
 info "Adesso: docs/guide/usare-server.md" "Next: docs/guide/usare-server.md (in Italian)"

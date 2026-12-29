@@ -8,6 +8,6 @@ COPY wltv_resolver wltv_resolver
 ENV PALINSESTRA_DATA_DIR=/data PYTHONUNBUFFERED=1
 RUN mkdir /data && chown 1000:1000 /data
 USER 1000:1000
-VOLUME /data
+# Niente VOLUME, come in server/Dockerfile: i dati in una cartella dell'host.
 EXPOSE 8765
 ENTRYPOINT ["python", "-m", "wltv_resolver", "serve", "--host", "0.0.0.0", "--port", "8765"]

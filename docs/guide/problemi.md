@@ -226,8 +226,7 @@ Sono nella cartella **Immagini**.
 
 ### La porta è già usata
 
-Scegline un'altra: `install/server-docker.sh --port 8751`, oppure senza Docker
-[così](installare-server.md#cambiare-porta-o-cartella-delle-registrazioni).
+Scegline un'altra: `install/server-docker.sh --port 8751`, oppure senza Docker `sudo install/server-linux.sh --port 8751`.
 
 ### Con Docker continua a riavviarsi, o parla di permessi
 

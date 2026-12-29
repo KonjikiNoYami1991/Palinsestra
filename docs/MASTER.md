@@ -87,6 +87,10 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   utente): registra con un token apposta (`control`, ricavato da quello dei player; quello di amministrazione non resta sui
   dispositivi), film e serie con la stessa API di Xtream Codes (`films.dart`), replay, visti in comune (`viewing.dart`), preferiti e
   promemoria (`device_sync.dart`). Vedi `server/README.md`.
+- ✅ `install/proxmox-lxc.sh`: crea su Proxmox VE un LXC non privilegiato e ci lancia `server-linux.sh`; lo stesso comando aggiorna,
+  `--uninstall` salva i dati e lo elimina. Tocca solo container con il suo segno nelle note. L'utente del server è sempre il numero
+  8750 (108750 visto dall'host), così i permessi su NAS e cartelle si possono scrivere nelle guide. Mai volumi di Docker (richiesta
+  utente): i dati stanno in `server/data` e `server/secrets`.
 - ⚠️ TV LG (webOS): `tv/webos/`, app che fa da sé (M3U, Xtream Codes, guida) con un servizio Node
   interno, oppure apre la pagina `/tv` del server; l'interfaccia è la stessa, `tv/ui/`. Provata in Chrome con flussi finti e il
   servizio con Node 12, 16 e 20; la 0.3.0 si avvia su una TV vera, la 0.4.0 è da provare. Vedi `docs/guide/tv-lg.md`.
@@ -180,8 +184,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 | File | A cosa serve |
 |---|---|
 | `CLAUDE.md` | Regole brevi caricate automaticamente a ogni turno |
-| `docs/guide/` | Guide per chi usa app e server (da aggiornare insieme alle funzioni), con schermate. Si parte da `percorso.md`; una guida per TV (`tv-lg.md`, `android-tv.md`, `fire-tv.md`) e `collegare-tutto.md` |
-| `install/` | Script d'installazione facoltativi: app (Linux, macOS, Windows), server (Docker, systemd). Messaggi in italiano e inglese (richiesta utente): `info "italiano" "inglese"`, vedi `comune.sh` |
+| `docs/guide/` | (Proxmox, container e VM: `proxmox.md`, `server-da-zero.md`, `mount-point.md`, `backup.md`) Guide per chi usa app e server (da aggiornare insieme alle funzioni), con schermate. Si parte da `percorso.md`; una guida per TV (`tv-lg.md`, `android-tv.md`, `fire-tv.md`) e `collegare-tutto.md` |
+| `install/` | Script d'installazione facoltativi: app (Linux, macOS, Windows), server (Docker, systemd, container LXC su Proxmox). Messaggi in italiano e inglese (richiesta utente): `info "italiano" "inglese"`, vedi `comune.sh` |
 | `docs/MASTER.md` | Questo documento: contesto e decisioni |
 | `TODO.md` | Elenco operativo completo, per area |
 | `docs/ARCHITECTURE.md` | Schema dei componenti e principi tecnici |

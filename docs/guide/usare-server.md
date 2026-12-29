@@ -262,8 +262,9 @@ importate di nuovo.
 Il server copia da solo il suo archivio ogni 24 ore e tiene le ultime 7 copie. **Fai un backup adesso** ne crea una al
 volo. Le copie stanno in `backups`, dentro la cartella dei dati: tienine qualcuna anche su un altro disco.
 
-Nel backup **non** ci sono registrazioni, utenti, impostazioni, token e credenziali delle playlist. Per salvare proprio
-tutto, ferma il server e copia la cartella dei dati e quella `secrets`, e custodiscile bene.
+> [!IMPORTANT]
+> Queste copie **non bastano** se si rompe il disco: stanno lì accanto, e non contengono registrazioni, utenti, impostazioni, token e
+> credenziali delle playlist. Per salvare proprio tutto: **[Backup e ripristino](backup.md)**, con Proxmox, con Docker e senza.
 
 <details>
 <summary><b>Ripristinare un backup</b></summary>

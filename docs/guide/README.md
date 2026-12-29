@@ -27,6 +27,10 @@ ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti 
 | scoprire tutto quello che fa il lettore | [Usare l'app](usare-app.md) |
 | sistemare playlist disordinate, unirle, modificarle | [Playlist ed editor](playlist.md) |
 | avere gli stessi canali su TV, telefono e Kodi | [Installare il server](installare-server.md), poi [Usare il server](usare-server.md) |
+| mettere il server su Proxmox con un comando | [Il server su Proxmox](proxmox.md) |
+| creare io il container o la macchina virtuale per il server | [Container o VM fatti da te](server-da-zero.md) |
+| registrare su un NAS o su un disco in più | [Mount point](mount-point.md) |
+| non perdere niente se si rompe un disco | [Backup e ripristino](backup.md) |
 | mettere Palinsestra su una TV LG, col solo telecomando | [TV LG (webOS)](tv-lg.md) |
 | metterla su Android TV, Google TV o un box | [Android TV e Google TV](android-tv.md) |
 | metterla su una Fire TV | [Fire TV](fire-tv.md) |
@@ -90,8 +94,8 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | **Installa su una TV** (TV, Fire TV, telefoni) | ⚠️ provata con TV simulate, mai con una vera |
 | Gestione delle playlist da un altro dispositivo, numeri LCN | ✅ usata in un browser con 60.000 canali di prova; ⚠️ da provare su TV e telefoni veri |
 | Server, avviato direttamente o in Docker | ✅ provato su PC a 64 bit |
-| Costruzione completa dell'immagine Docker | ⚠️ da provare |
-| Server in un container LXC di Proxmox | ⚠️ da provare; provato in un container Ubuntu con systemd |
+| Costruzione completa dell'immagine Docker | ✅ provata su PC a 64 bit |
+| Server in un container LXC di Proxmox | ✅ provato su un Proxmox VE 9.3 virtuale: creazione, aggiornamento, NAS, backup, ripristino, rimozione; ⚠️ da provare su un Proxmox di casa |
 | Server su NAS o schede ARM | ⚠️ da provare |
 | Canali WorldLiveTV reali | ⚠️ da provare |
 
@@ -124,6 +128,7 @@ Sono **facoltativi**: ogni guida spiega anche i passi a mano. Si lanciano dalla 
 | [`install/app.ps1`](../../install/app.ps1) | app su Windows | `… -File install\app.ps1 -DryRun` |
 | [`install/server-docker.sh`](../../install/server-docker.sh) | server con Docker | `install/server-docker.sh --dry-run` |
 | [`install/server-linux.sh`](../../install/server-linux.sh) | server senza Docker (LXC, macchina virtuale) | `install/server-linux.sh --dry-run` |
+| [`install/proxmox-lxc.sh`](../../install/proxmox-lxc.sh) | container LXC su Proxmox, col server già dentro | [lo stesso comando](proxmox.md) con `--dry-run` |
 
 Parlano **italiano o inglese**: seguono la lingua del sistema, e in ogni altra lingua usano l'inglese. Per sceglierla aggiungi
 `--lang it` o `--lang en` (`-Lang it` su Windows). I parametri hanno nomi inglesi, uguali per tutti:
@@ -134,7 +139,9 @@ Parlano **italiano o inglese**: seguono la lingua del sistema, e in ogni altra l
 | `--dry-run` | `-DryRun` | mostra che cosa farebbe, senza fare nulla |
 | `--uninstall` | `-Uninstall` | disinstalla; i tuoi dati restano (non c'è per il server con Docker) |
 | `--yes` | `-Yes` | con la disinstallazione, non chiede conferma |
-| `--port 9000` | | cambia la porta (solo server con Docker) |
+| `--port 9000` | | cambia la porta (solo server) |
+| `--recordings /cartella` | | dove registrare (server senza Docker e Proxmox) |
+| `--worldlivetv` | | aggiunge i canali WorldLiveTV (solo server) |
 | `--lang it` | `-Lang it` | sceglie la lingua dei messaggi |
 | `--help` | | elenca i parametri |
 

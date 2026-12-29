@@ -15,6 +15,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] VPN: un file `.ovpn` vero, su Windows (importa, **Prova**, un gruppo dalla VPN, un canale fuori, lo scollegamento da sola)
 - [ ] Windows: riquadri, "sempre in primo piano", uscita audio automatica con casse 5.1/7.1, Dolby e DTS a un sintoamplificatore
 - [ ] Mac: riquadri e "sempre in primo piano" · Riquadri con un fornitore vero che limita i collegamenti
+- [ ] Proxmox di casa: il comando di `docs/guide/proxmox.md`, registrazioni su un NAS, un backup e un ripristino
 - [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
 
 ## Installare senza chiavette (richiesta utente: "un sistema semplice per installare palinsestra senza usare chiavette")
@@ -99,8 +100,11 @@ esperienza d'uso, mai la loro implementazione.
 - [~] Android: `tools/android.sh` compila i due APK, `standard` (Android 10+) e `legacy` (8.0+). Compilati e firmati
       il 28/12/2026 in cloud (serve un ambiente che raggiunga `dl.google.com`); mai avviati su un dispositivo
 - [ ] Android `legacy`: provare su un dispositivo vero se `hwdec=mediacodec` (senza copia) va, e se 128 MB di pausa bastano
-- [ ] Provare: `install/app.sh` su Fedora e Arch, costruzione completa
-      dell'immagine Docker, LXC vero, ARM
+- [ ] Provare: `install/app.sh` su Fedora e Arch; server su ARM
+- [x] Creatore di container LXC per Proxmox VE e guide per chi parte da zero, mount point e backup (richiesta utente):
+      `install/proxmox-lxc.sh`, `docs/guide/proxmox.md`, `server-da-zero.md`, `mount-point.md`, `backup.md`
+- [x] Docker senza volumi: solo cartelle normali; `server-docker.sh` copia i dati di un vecchio volume (richiesta utente)
+- [x] `server-linux.sh`: `--port`, `--recordings`, `--worldlivetv`
 - [x] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV
       Risolto togliendo la sandbox (l'app si distribuisce fuori dall'App Store); resta la prova su un Mac vero
 - [x] App: guide EPG a parte, da link o file (`app/lib/src/ui/guides_dialog.dart`)
@@ -841,8 +845,7 @@ Componente **facoltativo** e senza interfaccia grafica: le app funzionano anche 
 condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con Docker.
 
 **Installazione e gestione**
-- [~] Immagine Docker + guida per container LXC su Proxmox (`server/README.md`). Da provare: compilazione
-      completa dell'immagine con rete libera, ARM64, LXC reale; pacchetto per NAS
+- [~] Immagine Docker e container LXC su Proxmox (script e guide): fatti. Mancano ARM64 e un pacchetto per NAS
 - [x] Percorsi dei dati configurabili (`PALINSESTRA_DATA_DIR`/`_DB_DIR`/`_CACHE_DIR`) per volumi e bind mount,
       journal SQLite sicuro su NFS/SMB e backup a caldo (`storage_core`, vedi `docs/DATI_E_BACKUP.md`)
 - [x] Immagine: `PALINSESTRA_DATA_DIR=/data`, utente non root con PUID/PGID, esempio `docker-compose.yml` con bind mount
