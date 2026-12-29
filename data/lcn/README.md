@@ -43,7 +43,9 @@ Messico, Argentina, Malesia. Le note distinguono «non esiste» da «non trovato
 **Condizioni delle fonti** (`sources.json`, campo `republish`): qui si riportano solo numeri e nomi, non i documenti. Però
 i siti di Arcom, Freeview (Regno Unito), Freeview New Zealand e Freeview Australia chiedono un consenso per ripubblicare
 i loro contenuti: sono segnati `ask`, come mindigTV e Teracom, di cui le condizioni non sono state lette. MIMIT, RTÉ, FCC e OFCA (dati
-aperti) sono segnati `facts`. Da decidere prima che il repository sia pubblico.
+aperti) sono segnati `facts`. Scelta del
+29/12/2026, a repository pubblico: restano tutti, con la fonte citata qui sopra. Se un gestore chiede di togliere i suoi
+numeri, si tolgono.
 
 ## Formato
 
