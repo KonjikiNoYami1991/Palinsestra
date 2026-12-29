@@ -6,25 +6,18 @@
 # Chi lo carica ha già caricato comune.sh. Compatibile con la bash 3.2 di macOS.
 
 # pull_source CARTELLA: scarica la versione nuova del repository.
-# L'accesso è quello del programma di GitHub (gh), se c'è, altrimenti quello
-# già impostato in git: nessun token finisce nei comandi o nei file.
 pull_source() {
   local dir="$1" owner home as=""
   # shellcheck disable=SC2012
   # `stat` ha opzioni diverse su Linux e macOS.
   owner="$(ls -ld "$dir/.git" | awk '{print $3}')"
   if [ "$(id -u)" = 0 ] && [ "$owner" != root ]; then
-    # Con sudo: git e l'accesso a GitHub sono quelli del proprietario della cartella.
+    # Con sudo: git usa l'utente e le impostazioni del proprietario della cartella.
     as="$owner"
     home="$(eval "printf '%s' ~$owner")"
   fi
-  set -- git -C "$dir"
-  if as_owner "$as" "${home:-}" gh auth status --hostname github.com >/dev/null 2>&1; then
-    set -- "$@" -c credential.https://github.com.helper= \
-      -c 'credential.https://github.com.helper=!gh auth git-credential'
-  fi
   info "\$ git -C $dir pull --ff-only"
-  [ "$DRY" = 1 ] || as_owner "$as" "${home:-}" "$@" pull --ff-only
+  [ "$DRY" = 1 ] || as_owner "$as" "${home:-}" git -C "$dir" pull --ff-only
 }
 
 # as_owner UTENTE HOME COMANDO...: con UTENTE vuoto lo esegue così com'è.

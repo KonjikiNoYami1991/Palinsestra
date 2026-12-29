@@ -211,22 +211,16 @@ if [ "$UPDATE" = 1 ]; then
     info "Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:" \
       "This folder comes from a ZIP, which cannot be updated. Putting an updatable copy in:"
     info "  $src"
-    info "La prima volta si apre il browser per entrare in GitHub." \
-      "The first time, the browser opens so you can sign in to GitHub."
-    if ! command -v gh >/dev/null 2>&1; then
+    if ! command -v git >/dev/null 2>&1; then
       [ "$PLATFORM" = macos ] ||
-        die "Serve il programma ufficiale di GitHub (gh): installalo dai pacchetti del tuo sistema, poi rilancia." \
-          "GitHub's official program (gh) is needed: install it from your system's packages, then run this again."
-      need_brew "$(txt "entrare in GitHub" "signing in to GitHub")"
-      command -v gh >/dev/null 2>&1 || run brew install gh
+        die "Serve Git: installalo dai pacchetti del tuo sistema, poi rilancia." \
+          "Git is needed: install it from your system's packages, then run this again."
+      need_brew "Git"
+      command -v git >/dev/null 2>&1 || run brew install git
     fi
-    if [ "$DRY" = 1 ] || ! gh auth status --hostname github.com >/dev/null 2>&1; then
-      run gh auth login --hostname github.com --git-protocol https --web
-    fi
-    run gh auth setup-git --hostname github.com
-    run gh repo clone KonjikiNoYami1991/Palinsestra "$src" ||
-      die "Non riesco a scaricare Palinsestra: controlla che il tuo account GitHub possa vedere il repository." \
-        "Could not download Palinsestra: check that your GitHub account can see the repository."
+    run git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$src" ||
+      die "Non riesco a scaricare Palinsestra: controlla la connessione a Internet." \
+        "Could not download Palinsestra: check your internet connection."
     info "La cartella dello ZIP resta dov'è. D'ora in poi usa $src" \
       "The ZIP folder stays where it is. From now on use $src"
   fi

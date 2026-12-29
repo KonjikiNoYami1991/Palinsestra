@@ -91,7 +91,7 @@ esperienza d'uso (cosa funziona e cosa no), mai la loro implementazione.
 - [x] Guide per chi usa app, server e WorldLiveTV, con schermate vere e canali inventati (`docs/guide/`)
 - [x] Script facoltativi (`install/`): app su Linux provata da zero, con aggiornamento e rimozione (Ubuntu 24.04);
       server con systemd idem; server con Docker provato con l'immagine già pronta
-- [x] Un comando solo per scaricare, installare e aggiornare (README e guide), con accesso a GitHub da browser
+- [x] Un comando solo per scaricare, installare e aggiornare (README e guide), senza account GitHub (repository pubblico)
 - [x] Niente conferme negli script, tranne per disinstallare (richiesta utente)
 - [x] Script bilingui, italiano e inglese (richiesta utente): lingua del sistema, `--lang` per forzarla, parametri in inglese
 - [x] Aggiornatore nell'app (richiesta utente): controllo automatico, un clic, compilazione locale, sostituzione alla

@@ -43,9 +43,7 @@ First install **Xcode** from the App Store and open it once. Then, in Terminal:
 ```sh
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
 { command -v brew >/dev/null || { sudo -v && NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; }; } &&
-{ command -v gh >/dev/null || brew install gh; } &&
-{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
-{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+{ [ -d ~/Palinsestra ] || git clone https://github.com/KonjikiNoYami1991/Palinsestra.git ~/Palinsestra; } &&
 ~/Palinsestra/install/app.sh --update
 ```
 
@@ -66,9 +64,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "cd ~; if (-not (Get-Comm
 <summary><b>🐧 App on Linux</b></summary>
 
 ```sh
-{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
-{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
-{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+{ command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
+{ [ -d ~/Palinsestra ] || git clone https://github.com/KonjikiNoYami1991/Palinsestra.git ~/Palinsestra; } &&
 ~/Palinsestra/install/app.sh --update
 ```
 
@@ -82,9 +79,8 @@ For Debian and Ubuntu; on Fedora, Arch and openSUSE the first line changes: see 
 Docker must already be installed.
 
 ```sh
-{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
-{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
-{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+{ command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
+{ [ -d ~/Palinsestra ] || git clone https://github.com/KonjikiNoYami1991/Palinsestra.git ~/Palinsestra; } &&
 ~/Palinsestra/install/server-docker.sh --update
 ```
 
@@ -94,17 +90,15 @@ Docker must already be installed.
 <summary><b>🗄️ Server without Docker (Debian or Ubuntu, LXC too)</b></summary>
 
 ```sh
-{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
-{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
-{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+{ command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
+{ [ -d ~/Palinsestra ] || git clone https://github.com/KonjikiNoYami1991/Palinsestra.git ~/Palinsestra; } &&
 $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 ```
 
 </details>
 
 The scripts speak **English or Italian**, following your system language; to choose it: `--lang en` (`-Lang en` on Windows).
-The project is public, but for now on Linux and macOS the command still asks you to sign in to GitHub the first time. The
-sign-in is kept by GitHub's own program (on Windows, by Git); the commands contain no passwords or tokens.
+You do not need a GitHub account.
 
 Prefer to look first, or do it by hand? The guides explain every step: [app](docs/guide/installare-app.md),
 [server](docs/guide/installare-server.md). Android and iPhone have no command yet. Then move on to the

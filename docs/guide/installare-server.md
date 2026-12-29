@@ -28,11 +28,6 @@ Per ogni strada c'è **un solo comando**, da incollare nel terminale **del compu
 `~/Palinsestra`, la installa e in seguito la aggiorna. In alternativa puoi [scaricarla in altro modo](README.md#️-scaricare-palinsestra)
 e lanciare gli script dalla sua cartella.
 
-> [!NOTE]
-> L'accesso a GitHub resta salvato su quel computer, a volte in un file leggibile dal tuo utente, e vale per tutti i tuoi
-> repository. Se il server lo usano anche altri, dopo l'installazione esegui `gh auth logout`: il prossimo aggiornamento te lo
-> richiederà.
-
 ---
 
 ## 🐳 Strada A: Docker
@@ -50,15 +45,13 @@ applicazioni del produttore, e i comandi si danno collegandosi in **SSH**. Se il
 Su Debian e Ubuntu:
 
 ```sh
-{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
-{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
-{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+{ command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
+{ [ -d ~/Palinsestra ] || git clone https://github.com/KonjikiNoYami1991/Palinsestra.git ~/Palinsestra; } &&
 ~/Palinsestra/install/server-docker.sh --update
 ```
 
-La prima volta `gh`, il programma ufficiale di GitHub, ti dà un codice da scrivere nel browser, anche sul telefono o su un altro
-computer. **Lo stesso comando aggiorna il server.** Se hai già la cartella, da lì basta `install/server-docker.sh`.
-Sui NAS `gh` di solito non c'è: scarica la cartella in altro modo.
+**Lo stesso comando aggiorna il server.** Se hai già la cartella, da lì basta `install/server-docker.sh`.
+Sui NAS senza Git: [scarica la cartella in altro modo](README.md#️-scaricare-palinsestra).
 
 Con i canali [WorldLiveTV](worldlivetv.md): `install/server-docker.sh --worldlivetv`
 Con un'altra porta, se la 8750 è occupata: `install/server-docker.sh --port 8751`
@@ -125,14 +118,12 @@ Le misure sono una nostra stima, e un vero container LXC non è ancora stato pro
 ### Con un comando
 
 ```sh
-{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
-{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
-{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+{ command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
+{ [ -d ~/Palinsestra ] || git clone https://github.com/KonjikiNoYami1991/Palinsestra.git ~/Palinsestra; } &&
 $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 ```
 
-La prima volta `gh`, il programma ufficiale di GitHub, ti dà un codice da scrivere nel browser, anche sul telefono o su un altro
-computer. **Lo stesso comando aggiorna il server.** Se hai già la cartella, da lì basta `sudo install/server-linux.sh`.
+**Lo stesso comando aggiorna il server.** Se hai già la cartella, da lì basta `sudo install/server-linux.sh`.
 
 Se i messaggi escono in inglese (sui server la lingua di sistema spesso non è impostata), aggiungi `--lang it`.
 

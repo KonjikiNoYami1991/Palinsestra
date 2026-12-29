@@ -11,7 +11,7 @@ servono pazienza e spazio: gli strumenti occupano alcuni GB (di più su Windows 
 lunga. Dopo puoi [recuperare lo spazio](#recuperare-spazio).
 
 Per ogni sistema c'è **un solo comando** che scarica, installa e in seguito **aggiorna**. Crea la cartella `Palinsestra` nella
-tua cartella Inizio. Su Linux e macOS la prima volta il comando chiede di entrare in GitHub. Se hai già una copia
+tua cartella Inizio. Non serve un account GitHub. Se hai già una copia
 [scaricata in altro modo](README.md#️-scaricare-palinsestra), puoi lanciare lo script direttamente da lì.
 
 ---
@@ -92,9 +92,7 @@ macOS 12 o successivo, processore Apple o Intel.
    ```sh
    export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
    { command -v brew >/dev/null || { sudo -v && NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; }; } &&
-   { command -v gh >/dev/null || brew install gh; } &&
-   { gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
-   { [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+   { [ -d ~/Palinsestra ] || git clone https://github.com/KonjikiNoYami1991/Palinsestra.git ~/Palinsestra; } &&
    ~/Palinsestra/install/app.sh --update
    ```
 
@@ -150,9 +148,8 @@ Il desktop lo scegli tu: vedi [Desktop provati](#desktop-provati).
 Su Debian e Ubuntu, col tuo utente:
 
 ```sh
-{ command -v gh >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git gh; }; } &&
-{ gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; } &&
-{ [ -d ~/Palinsestra ] || gh repo clone KonjikiNoYami1991/Palinsestra ~/Palinsestra; } &&
+{ command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
+{ [ -d ~/Palinsestra ] || git clone https://github.com/KonjikiNoYami1991/Palinsestra.git ~/Palinsestra; } &&
 ~/Palinsestra/install/app.sh --update
 ```
 
@@ -160,9 +157,9 @@ Su altri sistemi cambia solo la prima riga:
 
 | Sistema | Prima riga |
 |---|---|
-| Fedora | `{ command -v gh >/dev/null \|\| sudo dnf install -y git gh; } &&` |
-| Arch | `{ command -v gh >/dev/null \|\| sudo pacman -S --needed --noconfirm git github-cli; } &&` |
-| openSUSE | `{ command -v gh >/dev/null \|\| sudo zypper --non-interactive install git gh; } &&` |
+| Fedora | `{ command -v git >/dev/null \|\| sudo dnf install -y git; } &&` |
+| Arch | `{ command -v git >/dev/null \|\| sudo pacman -S --needed --noconfirm git; } &&` |
+| openSUSE | `{ command -v git >/dev/null \|\| sudo zypper --non-interactive install git; } &&` |
 
 Se hai già la cartella, da lì basta `install/app.sh`, **senza** `sudo`.
 
@@ -312,7 +309,7 @@ Gli strumenti già scaricati si riusano; playlist, preferiti e impostazioni rest
 comandi di compilazione.
 
 **Se avevi scaricato lo ZIP**, la prima volta lo stesso comando crea una copia che si può aggiornare, `Palinsestra` nella tua
-cartella Inizio, e apre il browser per farti entrare in GitHub. Da lì in poi usa quella: la cartella dello ZIP si può cancellare.
+cartella Inizio. Da lì in poi usa quella: la cartella dello ZIP si può cancellare.
 
 ## 🗑️ Disinstallare
 
