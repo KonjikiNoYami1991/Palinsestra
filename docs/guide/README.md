@@ -121,6 +121,7 @@ script dell'app ti crea una copia che si aggiorna da sola; per il server dovrai 
 ## 🧰 Gli script d'installazione
 
 Sono **facoltativi**: ogni guida spiega anche i passi a mano. Si lanciano dalla cartella `Palinsestra`.
+Per il server, la [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/) scrive il comando giusto con le tue scelte.
 
 | Script | Per | Prima prova a vuoto |
 |---|---|---|

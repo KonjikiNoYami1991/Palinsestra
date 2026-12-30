@@ -45,6 +45,10 @@ e lanciare gli script dalla sua cartella.
 
 ## 🐳 Strada A: Docker
 
+> [!TIP]
+> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=docker): scegli le opzioni e lei scrive il comando o il `docker-compose.yml` completo, da copiare e incollare.
+> Se un valore è sbagliato te lo dice prima.
+
 Servono Docker e Docker Compose v2 (`docker compose version` deve rispondere). Su un NAS si installano di solito dal centro
 applicazioni del produttore, e i comandi si danno collegandosi in **SSH**. Se il tuo utente non può usare Docker, metti
 `sudo` davanti ai comandi.
@@ -122,6 +126,10 @@ Sostituisci la parte **prima** dei due punti. Le cartelle devono già esistere e
 ---
 
 ## 🐧 Strada B: senza Docker
+
+> [!TIP]
+> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=linux): scegli le opzioni e lei scrive il comando, da copiare e incollare.
+> Se un valore è sbagliato te lo dice prima.
 
 Per Debian o Ubuntu, su un computer vero, in una macchina virtuale o in un container LXC.
 

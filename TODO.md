@@ -17,7 +17,7 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] Mac: riquadri e "sempre in primo piano" · Riquadri con un fornitore vero che limita i collegamenti
 - [x] Proxmox di casa: container creato con il comando automatico
 - [ ] Proxmox di casa: `--wizard`, aggiornamento, registrazioni su un NAS, un backup e un ripristino
-- [ ] Attivare GitHub Pages (Settings › Pages › Source: GitHub Actions), poi avviare il workflow `site` e collegare la pagina da README e guide
+- [x] GitHub Pages attivo: https://konjikinoyami1991.github.io/Palinsestra/ (dopo ogni modifica a `site/` si avvia a mano il workflow `site`)
 - [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
 
 ## Installare senza chiavette (richiesta utente: "un sistema semplice per installare palinsestra senza usare chiavette")

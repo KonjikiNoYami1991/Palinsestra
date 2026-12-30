@@ -110,6 +110,8 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 
 </details>
 
+🪄 Per il server c'è una [**pagina che scrive il comando**](https://konjikinoyami1991.github.io/Palinsestra/) (o il `docker-compose.yml`) con le tue scelte: Proxmox, Linux o Docker.
+
 I comandi del server vanno avanti da soli. Per un'installazione **guidata**, con una domanda alla volta, aggiungi ` --wizard` in fondo.
 
 Non serve un account GitHub.

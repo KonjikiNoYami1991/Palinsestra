@@ -122,6 +122,10 @@ Proxmox** scrivi `pct enter 100`, col numero del container, e sei dentro.
 
 ## 3. Installa il server
 
+> [!TIP]
+> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=linux): scegli le opzioni e lei scrive il comando, da copiare e incollare.
+> Se un valore è sbagliato te lo dice prima.
+
 Copia tutto il riquadro, incollalo e premi Invio:
 
 ```sh

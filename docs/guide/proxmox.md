@@ -34,6 +34,10 @@ Nella guidata ci si sposta con le frecce, con **Tab** si passa ai pulsanti in ba
 
 ## 1. Lancia il comando
 
+> [!TIP]
+> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=proxmox): scegli le opzioni e lei scrive il comando, da copiare e incollare.
+> Se un valore è sbagliato te lo dice prima.
+
 1. Dal computer apri la pagina di Proxmox nel browser: di solito è `https://INDIRIZZO-DI-PROXMOX:8006`.
 2. Entra come utente **root**.
 3. A sinistra fai clic sul **nome del nodo**: è la voce col simbolo di un computer, sotto **Datacenter**.
@@ -106,7 +110,7 @@ pct exec 100 -- sh -c 'apt-get update && apt-get -y upgrade'
 
 ## 5. Tutte le opzioni
 
-Si aggiungono in fondo al comando, una dopo l'altra.
+Si aggiungono in fondo al comando, una dopo l'altra. La [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=proxmox) lo fa al posto tuo.
 
 | Opzione | Che cosa cambia | Se non la metti |
 |---|---|---|
