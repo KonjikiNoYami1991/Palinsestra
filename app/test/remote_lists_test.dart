@@ -108,6 +108,21 @@ void main() {
     expect(r.$1, 200, reason: r.$2);
     expect(r.$2, isNot(matches('utente|parola|segreto')));
     final lists = (jsonDecode(r.$2) as Map)['lists'] as List;
+    // A un browser il file esportato arriva sempre senza credenziali; da
+    // questo dispositivo anche completo, se lo si chiede.
+    final xtream = (lists.last as Map)['id'];
+    final sent = await ask('api/export', {'id': xtream, 'credentials': true});
+    expect(sent.$1, 200, reason: sent.$2);
+    expect(sent.$2, isNot(matches('utente|parola')));
+    final exported = jsonDecode(sent.$2) as Map;
+    expect(exported['full'], isFalse);
+    expect(exported['secrets'], 1);
+    expect(exported['text'], contains('/live/xxx/xxx/1.'));
+    final whole = await remote.call('export', {
+      'id': xtream,
+      'credentials': true,
+    });
+    expect(whole['text'], contains('/live/utente/parola/1.'));
     expect([for (final l in lists) (l as Map)['type']], ['m3u', 'xtream']);
     expect([for (final l in lists) (l as Map)['count']], [1, 1]);
     final [mia, x] = [for (final s in lib.sources) s.id];

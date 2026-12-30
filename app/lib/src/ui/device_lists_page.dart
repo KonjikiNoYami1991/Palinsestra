@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../device_manager.dart' show DeviceException;
 import 'app_menu.dart';
 import 'device_history_page.dart';
+import 'export_dialog.dart';
 import 'list_settings_page.dart';
 import 'tv_menu.dart';
 import 'tv_scope.dart';
@@ -302,6 +303,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 call: widget.call,
                 list: id,
                 name: '${list['name']}',
+                export: _state?['export'] == true && list['enabled'] == true,
                 groups: switch (widget.groups) {
                   final ask? => () => ask(id),
                   _ => null,
@@ -491,6 +493,16 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 MenuCommand('Aggiorna adesso', () => _refresh(list)),
               MenuCommand('Altre impostazioni…', () => _settings(list)),
             ],
+            if (_state?['export'] == true && row.on == true)
+              MenuCommand(
+                'Esporta su file…',
+                () => showListExport(
+                  context,
+                  widget.call,
+                  '${list['id']}',
+                  '${list['name']}',
+                ),
+              ),
             MenuCommand('Modifica…', () => _edit(list)),
             if (_state?['history'] == true)
               MenuCommand('Cronologia…', () => _history(list)),

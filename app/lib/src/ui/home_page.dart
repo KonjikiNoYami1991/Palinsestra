@@ -38,6 +38,7 @@ import 'channel_link_dialog.dart';
 import 'context_menu.dart';
 import 'duplicates_page.dart';
 import 'edge_panel.dart';
+import 'export_dialog.dart';
 import 'guides_dialog.dart';
 import 'on_top_help.dart';
 import 'rule_dialog.dart';
@@ -1231,6 +1232,7 @@ class _HomePageState extends State<HomePage> {
                             parental: parental,
                             onPicked: () => Navigator.of(context).maybePop(),
                             onPlaylists: _openPlaylists,
+                            onExport: _export,
                           ),
                         ),
                       ),
@@ -1488,6 +1490,16 @@ class _HomePageState extends State<HomePage> {
     () => showPlaylistManager(context, lib, onManage: _openManage),
   );
 
+  /// Esporta su file [source] o, senza, quella che si sceglie.
+  Future<void> _export([PlaylistSource? source]) => _guarded(
+    context,
+    parental,
+    _playlistsLocked,
+    () => source == null
+        ? exportSomePlaylist(context, lib)
+        : showExportDialog(context, lib, source),
+  );
+
   /// Le impostazioni sono aperte: il video si fa da parte.
   bool _settingsOpen = false;
 
@@ -1726,6 +1738,7 @@ class _HomePageState extends State<HomePage> {
             () => showAddServerDialog(context, lib),
           ),
         ),
+        MenuCommand('Esporta una playlist…', hasPlaylists ? _export : null),
         line,
         MenuCommand('Gestore playlist…', _openPlaylists),
         if (_openManage case final open?)
@@ -2280,6 +2293,7 @@ class _HomePageState extends State<HomePage> {
             vpn: widget.tools?.vpn,
             parental: parental,
             onPlaylists: _openPlaylists,
+            onExport: _export,
             // A schermo intero non c'è dove fermarlo.
             onPin: _fullscreen
                 ? null
@@ -2494,6 +2508,7 @@ class _HomePageState extends State<HomePage> {
               parental: parental,
               onHide: _toggleGroups,
               onPlaylists: _openPlaylists,
+              onExport: _export,
               // Scelto un gruppo, si vogliono vedere i suoi canali.
               onPicked: () => settings.showChannels = true,
             ),
@@ -2855,11 +2870,13 @@ class _GroupPanel extends StatelessWidget {
     this.onHide,
     this.onPin,
     this.onPlaylists,
+    this.onExport,
   });
 
   /// Ferma il pannello comparso dal bordo.
   final VoidCallback? onPin;
   final VoidCallback? onPlaylists;
+  final void Function(PlaylistSource source)? onExport;
 
   final VpnController? vpn;
   final ParentalControl parental;
@@ -2883,6 +2900,7 @@ class _GroupPanel extends StatelessWidget {
         parental: parental,
         vpn: vpn,
         onPlaylists: onPlaylists,
+        onExport: onExport,
       ),
     );
     Widget tile(GroupNode g, int depth) {
@@ -3057,6 +3075,7 @@ Future<void> _showGroupMenu(
   required ParentalControl parental,
   required VpnController? vpn,
   VoidCallback? onPlaylists,
+  void Function(PlaylistSource source)? onExport,
 }) async {
   final g = group;
   final folds = library.subgroups(g).isNotEmpty;
@@ -3115,6 +3134,13 @@ Future<void> _showGroupMenu(
       ),
       if (g.unit != null) ...[
         const PopupMenuDivider(),
+        if (library.sources.where((s) => s.id == g.unit).firstOrNull
+            case final s? when onExport != null)
+          PopupMenuItem(
+            key: const Key('group-export'),
+            value: () => onExport(s),
+            child: const Text('Esporta su file…'),
+          ),
         PopupMenuItem(
           enabled: !library.loading,
           value: library.refreshNow,

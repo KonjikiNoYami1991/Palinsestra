@@ -20,7 +20,7 @@ const { cleanRules, applyRules } = require('./rules');
 const { History, ORDER, look } = require('./history');
 const { Vpn, cleanVpn } = require('./vpn');
 const { code, countriesOf, countryName } = require('./country');
-const { coverLink } = require('./links');
+const { coverLink, stripCredentials } = require('./links');
 const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require('./remote');
 
 // Ogni quanti minuti si rilegge una lista, se non si è scelto.
@@ -346,6 +346,7 @@ class LocalServer {
       guide: true,
       settings: true,
       history: true,
+      export: true,
       loading: !!this.loading,
       orders: this.lcn.options(),
       unnumbered: this.lcn.none(),
@@ -477,6 +478,40 @@ class LocalServer {
     const table = this.lcn.table(view.sort), number = numbering(view, table), hidden = hides(view), all = channelsOf(group, view, table);
     const found = matching(all, data.q, (e) => e.name);
     return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, shown: !hidden(e), number: number(e).number, nolcn: (table && !number(e).lcn) || undefined, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
+  }
+
+  /**
+   * La lista come si vede qui, per farne un file: solo ciò che è visibile, nell'ordine
+   * scelto. Senza `credentials` gli indirizzi perdono utenti e password, e `secrets`
+   * dice quanti canali ne avevano. Come `_export` di list_manager.dart, ma i canali che
+   * la TV non sa aprire e gli attributi che non conosce non ci sono: non li ha tenuti.
+   */
+  async export(data) {
+    const { list, entries, view } = await this.read(data), table = this.lcn.table(view.sort), number = numbering(view, table), hidden = hides(view);
+    const line = (v) => String(v).replace(/[\r\n]+/g, ' ').trim(), out = [];
+    let count = 0, secrets = 0;
+    for (const g of groupsOf(entries, view)) {
+      if (!g.shown) continue;
+      for (const c of channelsOf(g, view, table)) {
+        if (hidden(c)) continue;
+        for (const e of c.variants || [c]) {
+          const headers = e.headers || {}, extra = Object.keys(headers).filter((k) => !/^(user-agent|referer)$/i.test(k));
+          const all = { 'tvg-id': e.tvgId, 'tvg-logo': e.logo && stripCredentials(e.logo, false), 'tvg-chno': number(c).number, 'tvg-shift': e.shift, 'tvg-country': e.country, 'group-title': g.name };
+          const url = e.url + (extra.length ? '|' + extra.map((k) => encodeURIComponent(k) + '=' + encodeURIComponent(headers[k])).join('&') : ''), clean = stripCredentials(url);
+          count++;
+          if (clean !== url || (e.logo && all['tvg-logo'] !== e.logo)) secrets++;
+          if (data.credentials) all['tvg-logo'] = e.logo;
+          out.push('#EXTINF:-1' + Object.keys(all).filter((k) => all[k]).map((k) => ' ' + k + '="' + line(all[k]).replace(/"/g, '\'') + '"').join('') + ',' + line(e.name));
+          for (const k of Object.keys(headers)) if (!extra.includes(k)) out.push('#EXTVLCOPT:http-' + (/^referer$/i.test(k) ? 'referrer' : 'user-agent') + '=' + line(headers[k]));
+          out.push(data.credentials ? url : clean);
+        }
+      }
+    }
+    if (!count) throw new UserError('Non c\'è nessun canale visibile da esportare');
+    const guides = (this.data.get(list.id) || {}).guides || [], open = guides.map((g) => stripCredentials(g));
+    if (!secrets && open.some((g, i) => g !== guides[i])) secrets = 1;
+    const tvg = (data.credentials ? guides : open).join(',');
+    return { name: list.name, count, secrets, full: data.full !== false, text: '#EXTM3U' + (tvg ? ' url-tvg="' + tvg + '"' : '') + '\n' + out.join('\n') + '\n' };
   }
 
   group(entries, view, data) {

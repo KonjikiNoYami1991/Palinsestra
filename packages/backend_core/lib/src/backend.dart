@@ -709,34 +709,6 @@ final class Backend {
             : exportText(doc, withCredentials: withCredentials);
       });
 
-  /// Scrive l'esportazione in [path] o, senza, nella cartella
-  /// "esportazioni" dei dati; restituisce il percorso scritto.
-  Future<String?> exportDerivedFile(
-    String id, {
-    bool withCredentials = false,
-    String? path,
-  }) => _call((w) {
-    final lib = w.services.library;
-    final doc = w.documentOf(id);
-    if (doc == null) return null;
-    var target = path;
-    if (target == null) {
-      final root = w.services.dataDir?.root;
-      if (root == null) throw StateError('Nessuna cartella dei dati');
-      final name = lib.sources().firstWhere((s) => s.id == id).name;
-      target = createFreeFile(
-        '$root${Platform.pathSeparator}esportazioni',
-        safeFileName(name, fallback: 'playlist'),
-        'm3u',
-      ).path;
-    }
-    File(target).writeAsStringSync(
-      exportText(doc, withCredentials: withCredentials),
-      flush: true,
-    );
-    return target;
-  });
-
   /// Annulla ([redo] falso) o ripete l'ultima modifica di una figlia.
   Future<LibraryUpdate> undoEdit(String id, {bool redo = false}) =>
       _update((w) {

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
@@ -483,25 +481,30 @@ void main() {
 
     // Esporta: senza credenziali di base, con solo a richiesta.
     await tool('tool-export');
+    await animate();
     expect(find.text('Includi le credenziali'), findsOneWidget);
+    expect(find.textContaining('metto "xxx"'), findsOneWidget);
     final out = await tester.runAsync(() async {
-      final dir = Directory.systemTemp.createTempSync('exp');
-      final path = await lib.exportDerivedFile(id, path: '${dir.path}/m.m3u');
-      final text = File(path!).readAsStringSync();
-      final full = await lib.exportDerived(id, withCredentials: true);
-      dir.deleteSync(recursive: true);
-      return (text, full!);
+      final clean = await lib.exportList(id, seen: false);
+      final full = await lib.exportList(id, credentials: true);
+      expect(clean!.secrets, greaterThan(0));
+      return (clean.text, full!.text);
     });
     expect(out!.$1, isNot(contains('password=pw')));
     expect(out.$1, contains('password=xxx'));
     expect(out.$2, contains('password=pw'));
     // Formato: menù con spiegazione che segue la scelta.
-    expect(find.text('Lo stesso testo della playlist.'), findsOneWidget);
+    expect(find.textContaining('Con tutto ciò che'), findsOneWidget);
     await tester.tap(find.byKey(const Key('export-format')));
     await animate();
     await tester.tap(find.text('JSON').last);
     await animate();
     expect(find.text('Per script e altri programmi.'), findsOneWidget);
+    // Con le credenziali l'avviso cambia.
+    await tester.ensureVisible(find.byKey(const Key('export-credentials')));
+    await tester.tap(find.byKey(const Key('export-credentials')));
+    await animate();
+    expect(find.textContaining('tieni il file'), findsOneWidget);
     await tester.tap(find.text('Chiudi'));
     await animate();
 
@@ -549,6 +552,7 @@ void main() {
     await tester.tap(find.text('Editor'));
     await animate();
     await tester.tap(find.byKey(const Key('editor-export-original')));
+    await animate();
     await animate();
     expect(find.text('Includi le credenziali'), findsOneWidget);
     final orig = await tester.runAsync(() => lib.exportDerived(a.id));

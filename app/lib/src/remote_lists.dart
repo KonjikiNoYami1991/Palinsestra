@@ -464,6 +464,16 @@ class RemoteLists extends ChangeNotifier {
     }.contains(path)) {
       return _lists.read(path, await _body(req));
     }
+    if (path == '/api/export') {
+      // Con le password solo alle app collegate: mai a un browser, che qui
+      // parla senza cifratura.
+      final data = await _body(req);
+      return _lists.read(path, {
+        ...data,
+        'credentials': device.app && data['credentials'] == true,
+        'full': device.app,
+      });
+    }
     // Con la sincronia passano anche indirizzi e password: mai a un browser.
     if (const {'/api/pull', '/api/put', '/api/order'}.contains(path) &&
         !device.app) {

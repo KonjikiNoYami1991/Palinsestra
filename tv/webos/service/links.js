@@ -33,4 +33,22 @@ function coverLink(url) {
   });
 }
 
-module.exports = { coverLink };
+// Come `stripCredentials` di packages/library_core/lib/src/raw.dart (esempi in
+// test/strip_links.json), per le liste esportate. Tocca solo ciò che è di
+// sicuro un accesso: un link pubblico coperto per errore non funzionerebbe più.
+const SECRET = /token|pass|auth|secret|cookie|sign|api_?key|credential|policy|hdn|^(?:user|usr|username|login|pwd|key|sig)$/i;
+const ACCOUNT = /^((?:\/[^/]+)*?\/(?:movie|series|timeshift))\/[^/]+\/[^/]+(?=\/)|^((?:\/[^/]+)*?\/live)\/[^/]+\/[^/]+(?=\/\d+(?:\.\w+)?(?:\/|$))/i;
+
+/** `url` senza utenti, password e token; col percorso com'è se `path` è falso (i loghi). */
+function stripCredentials(url, path = true) {
+  let out = /^(?:udp|rtp):\/\/@/.test(url) ? url : url.replace(/(:\/\/)[^/?#|]+@/, '$1');
+  if (path) {
+    out = out.replace(/^([^?#|]*?:\/\/[^/?#|]*)([^?#|]*)/, (all, host, way) => {
+      const fixed = way.replace(ACCOUNT, (x, a, b) => (a || b) + '/xxx/xxx');
+      return host + (fixed === way ? way.replace(SHORT, '/xxx/xxx') : fixed);
+    });
+  }
+  return out.replace(/([?&|#;])([^=&?|#;]+)=([^&|#]*)/g, (all, start, name) => (SECRET.test(name) ? start + name + '=xxx' : all));
+}
+
+module.exports = { coverLink, stripCredentials };

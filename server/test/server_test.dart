@@ -532,6 +532,16 @@ $b/page
         '': ['film'],
       }),
     );
+    // Il file esportato è la playlist come si vede, con i suoi indirizzi.
+    final file = await ask('export', {'id': 'p'});
+    expect(file['full'], isTrue);
+    expect(file['text'], startsWith('#EXTM3U'));
+    expect(file['text'], isNot(contains('/stream/')));
+    expect(
+      RegExp('group-title="([^"]*)"').firstMatch(file['text']! as String)![1],
+      'Film',
+    );
+    expect(file['text'], isNot(contains('Italia')));
     // Dalla cronologia si torna a com'era, e la playlist servita la segue.
     Future<List<Map<String, Object?>>> past([String? id]) async =>
         ((await ask('history', {'id': ?id}))['items'] as List).cast();

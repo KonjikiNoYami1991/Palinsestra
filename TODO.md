@@ -206,9 +206,9 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       vedi "Cronologia delle versioni"); **esporta**
       (senza credenziali di base: utente:password@, parametri tipo `username`/`password`/`token`, percorsi
       Xtream e header `|Cookie=` diventano `xxx`; "Includi le credenziali" solo a richiesta, con avviso;
-      "Copia il testo" o file: "Salva come…" con `file_selector` su desktop, altrove nella cartella
-      `esportazioni` dei dati). La barra dell'Editor ora scorre via con la lista (più spazio sul telefono).
-      Restano: prova a mano su telefono e TV; "Salva come" su Android/iOS (condivisione)
+      "Copia il testo" o file: "Salva con nome…" con `file_selector` su desktop, la finestra del sistema su Android,
+      la cartella `esportazioni` dei dati su iOS). La barra dell'Editor ora scorre via con la lista (più spazio sul telefono).
+      Restano: prova a mano su telefono e TV; "Salva con nome" su iOS
 - [x] **Rifiniture dell'Editor:** il parser M3U lega un `#KODIPROP`/`#EXTVLCOPT` scritto prima di `#EXTINF` al
       canale che segue (prima restava una riga sciolta; round-trip invariato); correzioni rapide nel filtro
       "Problemi": "Togli i doppioni" (resta il primo) e "Proprietà dopo #EXTINF" (sposta le righe, testo
@@ -416,7 +416,11 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
 - [x] Gestione 401/403 con richiesta di nuove credenziali: nel gestore, pulsante "Credenziali…" per i link
       (in evidenza con 401/403 o segnaposto mancanti), nome utente, password e token solo nel portachiavi (la
       password non torna mai all'interfaccia: si sostituisce), poi la playlist si riscarica
-- [ ] Credenziali per i link dei singoli canali (es. percorsi Xtream nei flussi) quando si esporta una playlist
+- [x] Credenziali per i link dei singoli canali (es. percorsi Xtream nei flussi) quando si esporta una playlist: tolte di
+      base, si dice quanti canali ne hanno e si sceglie; i link pubblici dei CDN (`/live/ch-c5/…`) non si toccano più
+- [x] **Esportare una playlist come si vede** (ordine, gruppi, numeri, nascosti) da menù, gestore, tasto destro,
+      impostazioni e pagina web (`/api/export`; `documentAsSeen`). Su Android si sceglie dove salvare. Da provare su un
+      telefono vero; su iOS resta nella cartella `esportazioni` dei dati
 
 ## VPN integrata (richiesta utente, su tutte le piattaforme della release)
 - [x] **OpenVPN e WireGuard su desktop**: importazione da file o testo, più configurazioni insieme, collegamento a richiesta e

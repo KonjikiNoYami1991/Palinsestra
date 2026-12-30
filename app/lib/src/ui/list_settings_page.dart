@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../device_manager.dart' show DeviceException;
 import 'device_lists_page.dart' show ListsCall;
+import 'export_dialog.dart';
 import 'playlist_manager.dart' show formatEvery, formatWhen;
 import 'source_history.dart' show RuleDialog, describeRule, ruleIcon;
 
@@ -31,6 +32,7 @@ class ListSettingsPage extends StatefulWidget {
     required this.list,
     required this.name,
     this.groups,
+    this.export = false,
   });
 
   final ListsCall call;
@@ -39,6 +41,9 @@ class ListSettingsPage extends StatefulWidget {
 
   /// Nomi dei gruppi, per l'anteprima delle regole.
   final Future<List<String>> Function()? groups;
+
+  /// Si può esportare su file (i dispositivi più vecchi non sanno farlo).
+  final bool export;
 
   @override
   State<ListSettingsPage> createState() => _ListSettingsPageState();
@@ -300,6 +305,16 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
           );
         },
       ),
+      if (widget.export)
+        ListTile(
+          leading: const Icon(Icons.file_download_outlined),
+          title: const Text('Esporta su file'),
+          subtitle: const Text(
+            'Con le tue modifiche: ordine, gruppi, numeri e canali visibili',
+          ),
+          onTap: () =>
+              showListExport(context, widget.call, widget.list, widget.name),
+        ),
     ];
   }
 }

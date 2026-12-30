@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart';
 
@@ -57,4 +58,60 @@ Future<String?> pickFile(String label, List<String> extensions) async {
   );
   await target.writeAsBytes(await file.readAsBytes());
   return target.path;
+}
+
+/// Su questo dispositivo non c'è un'app che faccia scegliere dove salvare
+/// (succede sulle TV).
+class NoPlaceToSave implements Exception {
+  const NoPlaceToSave();
+}
+
+/// Salva [text] in un file che si sceglie con la finestra del sistema, di
+/// partenza `<name>.<extension>`. Restituisce dove, o `null` se si annulla.
+Future<String?> saveTextFile(String name, String extension, String text) async {
+  final base = safeFileName(name, fallback: 'playlist');
+  if (Platform.isAndroid) {
+    // Il testo passa da un file provvisorio: una lista può essere enorme.
+    final dir = await Directory.systemTemp.createTemp('esporta');
+    try {
+      final file = File('${dir.path}/file');
+      await file.writeAsString(text, flush: true);
+      return await const MethodChannel('palinsestra/window')
+          .invokeMethod<String>('saveFile', {
+            'path': file.path,
+            'name': '$base.$extension',
+          });
+    } on PlatformException catch (e) {
+      if (e.code == 'noapp') throw const NoPlaceToSave();
+      rethrow;
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  }
+  if (Platform.isIOS) {
+    final folders = await AppFolders.find();
+    final file = createFreeFile(
+      '${folders.data.root}/esportazioni',
+      base,
+      extension,
+    );
+    await file.writeAsString(text, flush: true);
+    return file.path;
+  }
+  final to = await getSaveLocation(
+    suggestedName: '$base.$extension',
+    acceptedTypeGroups: [
+      XTypeGroup(
+        label: extension.toUpperCase(),
+        extensions: [extension, if (extension == 'm3u') 'm3u8'],
+      ),
+    ],
+  );
+  if (to == null) return null;
+  // Windows non aggiunge l'estensione a un nome scritto senza.
+  final path = to.path.split(RegExp(r'[/\\]')).last.contains('.')
+      ? to.path
+      : '${to.path}.$extension';
+  await File(path).writeAsString(text, flush: true);
+  return path;
 }

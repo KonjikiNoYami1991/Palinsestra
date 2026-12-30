@@ -37,12 +37,12 @@ function say(text, bad, ms) {
  * dopo qualche secondo si riprova con uno nuovo. Le modifiche portano un `op`,
  * così chi le riceve due volte le esegue una volta sola.
  */
-async function ask(path, data) {
+async function ask(path, data, wait) {
   const body = data ? JSON.stringify(Object.assign({ op: Date.now().toString(36) + Math.random().toString(36).slice(2) }, data)) : undefined;
   const tries = path === 'login' ? 1 : data ? 30 : 3;
   let r, answer;
   for (let i = 1; !answer; i++) {
-    const stop = new AbortController(), late = setTimeout(() => stop.abort(), path === 'login' ? 15000 : 4000);
+    const stop = new AbortController(), late = setTimeout(() => stop.abort(), path === 'login' ? 15000 : wait || 4000);
     try {
       r = await fetch(path, { method: data ? 'POST' : 'GET', headers: token ? { Authorization: 'Bearer ' + token } : {}, body, signal: stop.signal });
       answer = await r.json();
@@ -87,6 +87,7 @@ async function go() {
   const p = new URLSearchParams(location.hash.slice(1));
   place = { list: p.get('list') || p.get('edit') || p.get('settings') || p.get('past'), settings: p.has('settings'), past: p.has('past'), of: p.get('of'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn') };
   $('search').value = '';
+  $('export-choice').hidden = true;
   try {
     if (!state) state = await ask('api/state');
   } catch (e) {
@@ -147,6 +148,8 @@ function frame() {
   $('list-buttons').hidden = !inside;
   $('refresh-one').hidden = $('settings-link').hidden = !state.settings;
   if (inside) { $('settings-link').href = link({ settings: list.id }); $('refresh-one').disabled = state.loading || !list.enabled; }
+  $('export').hidden = !inside || !state.export || !list.enabled;
+  if (!inside || !list.enabled) $('export-choice').hidden = true;
   $('sort-field').hidden = !inside || !list.enabled;
   if (inside) orders(list.sort);
   $('vpn-link').hidden = !state.vpn;
@@ -610,6 +613,53 @@ $('leave').onclick = async () => {
   store.set(null);
   showLogin();
   say('Dispositivo scollegato.');
+};
+
+// ----------------------------------------------------------- esporta su un file
+
+/** Nome valido anche su Windows, qualunque sia questo dispositivo: come `safeFileName` di storage_core. */
+function fileName(name) {
+  const s = name.replace(/[\x00-\x1f\x7f]/g, '').replace(/[<>:"/\\|?*]/g, '-').replace(/^[ .]+|[ .]+$/g, '').slice(0, 60).replace(/[ .]+$/, '');
+  return (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s) ? '_' : '') + (s || 'playlist') + '.m3u';
+}
+
+function download(list) {
+  const url = URL.createObjectURL(new Blob([list.text], { type: 'audio/x-mpegurl' })), a = element('a');
+  a.href = url;
+  a.download = fileName(list.name);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  say(list.count === 1 ? 'File pronto: 1 voce.' : 'File pronto: ' + thousands(list.count) + ' voci.');
+}
+
+let ready = null; // la lista senza accesso, mentre si sceglie
+const exported = (credentials) => ask('api/export', { id: place.list, credentials }, 60000);
+$('export').onclick = async () => {
+  const mine = visit;
+  $('export').disabled = true;
+  say('Preparo il file…');
+  clearTimeout(sayTimer);
+  try {
+    const list = await exported(false);
+    if (mine !== visit) return;
+    // Senza l'accesso quei canali non si aprono: prima si dice, poi si sceglie.
+    if (!list.secrets) { download(list); return; }
+    ready = list;
+    $('export-note').textContent = (list.secrets === 1 ? 'In un indirizzo' : 'In ' + thousands(list.secrets) + ' indirizzi') + ' sembra esserci un accesso (utente, password o token). Senza, al suo posto c\'è «xxx»: il file si può dare ad altri, ma quei canali non si aprono finché non lo si rimette.'
+      + (list.full ? ' Completo funziona subito, ma chi lo riceve può usare il tuo abbonamento.' : ' Il file completo non passa da questa pagina, che non è cifrata: esportalo da un\'app Palinsestra collegata.');
+    $('export-full').hidden = !list.full;
+    $('export-choice').hidden = false;
+    say('');
+    $('export-clean').focus();
+  } catch (e) { if (mine === visit) say(e.message, true); } finally { $('export').disabled = false; }
+};
+$('export-cancel').onclick = () => { ready = null; $('export-choice').hidden = true; $('export').focus(); };
+$('export-clean').onclick = () => { if (ready) download(ready); $('export-cancel').onclick(); };
+$('export-full').onclick = async () => {
+  $('export-cancel').onclick();
+  try { download(await exported(true)); } catch (e) { say(e.message, true); }
 };
 
 // ----------------------------------------------- altre impostazioni di una lista

@@ -1,20 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-import 'dart:io';
-
-import 'package:file_selector/file_selector.dart';
-import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
-import 'package:m3u_core/m3u_core.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:storage_core/storage_core.dart';
 
 import '../library_controller.dart';
+import 'export_dialog.dart';
 import 'version_history_page.dart';
 
 /// Strumenti dell'editor delle figlie: vista grezza, abbinamento alla guida,
-/// cronologia delle versioni ed esportazione.
+/// cronologia delle versioni.
 
 // Costruite fuori dai widget: vanno nel processo in background.
 void Function(DerivedState) _applyRaw(String text) =>
@@ -67,7 +62,8 @@ class EditorToolsMenu extends StatelessWidget {
       MenuItemButton(
         key: const Key('tool-export'),
         leadingIcon: const Icon(Icons.file_download_outlined),
-        onPressed: () => showExportDialog(context, library, source),
+        onPressed: () =>
+            showExportDialog(context, library, source, seen: false),
         child: const Text('Esporta…'),
       ),
     ],
@@ -335,190 +331,4 @@ class _GuideMatchDialogState extends State<_GuideMatchDialog> {
       ],
     );
   }
-}
-
-// ----------------------------------------------------------- esportazione
-
-/// Esporta una playlist (figlia o originale) in M3U, M3U per Kodi, JSON o CSV.
-Future<void> showExportDialog(
-  BuildContext context,
-  LibraryController library,
-  PlaylistSource source,
-) => showDialog<void>(
-  context: context,
-  builder: (_) => _ExportDialog(library, source),
-);
-
-class _ExportDialog extends StatefulWidget {
-  const _ExportDialog(this.library, this.source);
-
-  final LibraryController library;
-  final PlaylistSource source;
-
-  @override
-  State<_ExportDialog> createState() => _ExportDialogState();
-}
-
-class _ExportDialogState extends State<_ExportDialog> {
-  var _credentials = false;
-  var _format = M3uExportFormat.original;
-
-  static bool get _desktop =>
-      Platform.isLinux || Platform.isMacOS || Platform.isWindows;
-
-  /// Etichetta e spiegazione di ogni formato, per il menù.
-  static const _formats = {
-    M3uExportFormat.original: (
-      'M3U così com\'è',
-      'Lo stesso testo della playlist.',
-    ),
-    M3uExportFormat.standard: (
-      'M3U per i lettori più comuni',
-      'Gruppo sempre in group-title, User-Agent e Referer come #EXTVLCOPT.',
-    ),
-    M3uExportFormat.kodi: (
-      'M3U per Kodi (IPTV Simple)',
-      'Gli header vanno in fondo all\'indirizzo dopo "|".',
-    ),
-    M3uExportFormat.json: ('JSON', 'Per script e altri programmi.'),
-    M3uExportFormat.csv: (
-      'CSV',
-      'Per i fogli di calcolo: nome, gruppo, tvg-*, durata, indirizzo.',
-    ),
-  };
-
-  /// Testo nel formato scelto (le credenziali sono già tolte, se richiesto).
-  Future<String?> _text() async {
-    final text = await widget.library.exportDerived(
-      widget.source.id,
-      withCredentials: _credentials,
-    );
-    if (text == null || _format == M3uExportFormat.original) return text;
-    return exportDocument(M3uDocument.parseString(text), _format);
-  }
-
-  Future<void> _copy() async {
-    final text = await _text();
-    if (text == null) return;
-    await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) _say(context, 'Testo copiato negli appunti');
-  }
-
-  Future<void> _save() async {
-    final ext = _format.extension;
-    String? path;
-    if (_desktop) {
-      final loc = await getSaveLocation(
-        suggestedName:
-            '${safeFileName(widget.source.name, fallback: 'playlist')}.$ext',
-        acceptedTypeGroups: [
-          switch (_format) {
-            M3uExportFormat.json => const XTypeGroup(
-              label: 'JSON',
-              extensions: ['json'],
-            ),
-            M3uExportFormat.csv => const XTypeGroup(
-              label: 'CSV',
-              extensions: ['csv'],
-            ),
-            _ => const XTypeGroup(
-              label: 'Playlist M3U',
-              extensions: ['m3u', 'm3u8'],
-            ),
-          },
-        ],
-      );
-      if (loc == null) return;
-      path = loc.path;
-    }
-    try {
-      var out = await widget.library.exportDerivedFile(
-        widget.source.id,
-        withCredentials: _credentials,
-        path: path,
-      );
-      if (out != null && _format != M3uExportFormat.original) {
-        // Il file M3U appena scritto diventa il formato scelto.
-        final text = await _text();
-        if (text == null) return;
-        var target = out;
-        if (path == null) {
-          final file = File(out);
-          target = createFreeFile(
-            file.parent.path,
-            safeFileName(widget.source.name, fallback: 'playlist'),
-            ext,
-          ).path;
-          file.deleteSync();
-        }
-        File(target).writeAsStringSync(text, flush: true);
-        out = target;
-      }
-      if (mounted && out != null) _say(context, 'Salvata in $out');
-    } catch (e) {
-      if (mounted) _say(context, 'Esportazione non riuscita: $e');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text('Esporta ${widget.source.name}'),
-    scrollable: true,
-    content: SizedBox(
-      width: 460,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Di base utenti, password e token negli indirizzi diventano '
-            '"xxx". La playlist non cambia: si esporta una copia.',
-          ),
-          const SizedBox(height: 16),
-          DropdownMenu<M3uExportFormat>(
-            key: const Key('export-format'),
-            label: const Text('Formato'),
-            expandedInsets: EdgeInsets.zero,
-            initialSelection: _format,
-            onSelected: (f) => setState(() => _format = f ?? _format),
-            dropdownMenuEntries: [
-              for (final MapEntry(:key, :value) in _formats.entries)
-                DropdownMenuEntry(value: key, label: value.$1),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(_formats[_format]!.$2),
-          ),
-          SwitchListTile(
-            key: const Key('export-credentials'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Includi le credenziali'),
-            subtitle: const Text(
-              'Solo per un file che resta tuo: chi lo riceve può usare il '
-              'tuo abbonamento.',
-            ),
-            value: _credentials,
-            onChanged: (v) => setState(() => _credentials = v),
-          ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Chiudi'),
-      ),
-      TextButton(
-        key: const Key('export-copy'),
-        onPressed: _copy,
-        child: const Text('Copia il testo'),
-      ),
-      FilledButton(
-        key: const Key('export-save'),
-        onPressed: _save,
-        child: Text(_desktop ? 'Salva come…' : 'Salva il file'),
-      ),
-    ],
-  );
 }

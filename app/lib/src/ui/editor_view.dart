@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import 'context_menu.dart';
 import 'editor_tools.dart';
+import 'export_dialog.dart';
 import 'family_view.dart';
 import 'version_history_page.dart';
 
@@ -785,7 +786,8 @@ class _EditorViewState extends State<EditorView> {
           const SizedBox(height: 12),
           OutlinedButton.icon(
             key: const Key('editor-export-original'),
-            onPressed: () => showExportDialog(context, _lib, widget.source),
+            onPressed: () =>
+                showExportDialog(context, _lib, widget.source, seen: false),
             icon: const Icon(Icons.file_download_outlined),
             label: const Text('Esporta una copia'),
           ),

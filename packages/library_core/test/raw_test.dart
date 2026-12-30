@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:test/test.dart';
@@ -55,19 +58,12 @@ void main() {
   });
 
   test('esportazione senza credenziali', () {
-    expect(
-      stripCredentials('http://h:8080/live/io/segreta/123.ts'),
-      'http://h:8080/live/xxx/xxx/123.ts',
-    );
-    expect(
-      stripCredentials('http://h:8080/io/segreta/123'),
-      'http://h:8080/xxx/xxx/123',
-    );
-    expect(
-      stripCredentials('https://io:pw@h/x.m3u8?Token=abc&q=1|Cookie=k'),
-      'https://h/x.m3u8?Token=xxx&q=1|Cookie=xxx',
-    );
-    expect(stripCredentials('http://h/a/b.m3u8'), 'http://h/a/b.m3u8');
+    final examples = jsonDecode(
+      File('test/strip_links.json').readAsStringSync(),
+    ) as List<Object?>;
+    for (final e in examples.cast<List<Object?>>()) {
+      expect(stripCredentials(e[0]! as String), e[1], reason: '${e[0]}');
+    }
     final doc = M3uDocument.parseString(
       '#EXTM3U url-tvg="http://h/xmltv.php?username=io&password=pw"\n'
       '#EXTINF:-1,Uno\nhttp://h/live/io/pw/1.ts\n',
@@ -77,6 +73,81 @@ void main() {
     expect(out, contains('username=xxx&password=xxx'));
     expect(exportText(doc, withCredentials: true), doc.toText());
     expect(doc.entries.single.url, 'http://h/live/io/pw/1.ts');
+  });
+
+  test('senza credenziali: anche opzioni e replay, non i loghi', () {
+    final doc = M3uDocument.parseString(
+      '#EXTM3U\n'
+      '#EXTINF:-1 tvg-logo="http://h/loghi/rai/1.png" '
+      'catchup-source="http://h/timeshift/io/pw/60/{utc}/1.ts",Uno\n'
+      '#EXTVLCOPT:http-cookies=sid=pw\n'
+      'http://h/uno.m3u8\n'
+      '#EXTINF:-1,Due\nhttp://h/due.m3u8\n',
+    );
+    final out = withoutCredentials(doc);
+    expect(out.secrets, 1);
+    expect(out.document.toText(), isNot(contains('pw')));
+    expect(out.document.toText(), contains('http://h/loghi/rai/1.png'));
+  });
+
+  test('la playlist come si vede: ordine, gruppi, numeri, nascosti', () {
+    PlaylistSource src(String id) => PlaylistSource(
+      id: id,
+      name: id,
+      kind: SourceKind.url,
+      location: 'http://$id/',
+    );
+    LoadedPlaylist list(String id, String text) =>
+        LoadedPlaylist(src(id), M3uDocument.parseString(text));
+    final playlists = [
+      list(
+        'a',
+        '#EXTM3U url-tvg="http://g/x.xml"\r\n'
+            '#EXTINF:-1 strano="1" group-title="ITA | News",Rai 1\r\n'
+            '#KODIPROP:p=v\r\nhttp://a/1\r\n'
+            '#EXTINF:-1 group-title="Shop",Vendo\r\nhttp://a/2\r\n'
+            '#EXTINF:-1 group-title="Sport",Gol\r\nhttp://a/3\r\n'
+            '#EXTINF:-1 group-title="Sport",Rete\r\nhttp://a/4',
+      ),
+      list('b', '#EXTM3U\n#EXTINF:-1 group-title="Sport",Altro\nhttp://b/1\n'),
+    ];
+    for (final all in [playlists, playlists.take(1).toList()]) {
+      const sport = SourceRule(
+        action: RuleAction.renameGroup,
+        pattern: 'Sport',
+        target: 'Calcio',
+      );
+      const shop = SourceRule(action: RuleAction.hideGroup, pattern: 'Shop');
+      final library = LibraryBuilder(
+        const LibraryRules(
+          sourceRules: {
+            'a': [sport, shop],
+          },
+        ),
+      ).build(all);
+      final top = library.root.groups.firstWhere(
+        (g) => g.unit == 'a',
+        orElse: () => library.root,
+      );
+      final calcio = top.groups.firstWhere((g) => g.name == 'Calcio');
+      final rete = calcio.channels.firstWhere((c) => c.name == 'Rete');
+      final text = documentAsSeen(
+        library,
+        'a',
+        groupOrder: {
+          top.pathKey: [calcio.key],
+        },
+        numbers: {rete.key.value: 7},
+      ).toText();
+      expect(
+        text,
+        '#EXTM3U url-tvg="http://g/x.xml"\n'
+        '#EXTINF:-1 group-title="Calcio",Gol\nhttp://a/3\n'
+        '#EXTINF:-1 group-title="Calcio" tvg-chno="7",Rete\nhttp://a/4\n'
+        '#EXTINF:-1 strano="1" group-title="ITA | News",Rai 1\n'
+        '#KODIPROP:p=v\nhttp://a/1\n',
+      );
+    }
   });
 
   test('abbinamento alla guida: sicuro, approssimato, mai numeri diversi', () {

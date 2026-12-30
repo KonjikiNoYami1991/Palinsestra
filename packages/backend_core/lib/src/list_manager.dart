@@ -94,6 +94,7 @@ class ListManager {
         '/api/channels' => view.channels(_find(data).id, data),
         '/api/settings' => _settings(_find(data)),
         '/api/history' => view.history?.list(data),
+        '/api/export' => _export(_find(data), data),
         '/api/compare' => view.history?.compared(data),
         _ => null,
       };
@@ -132,6 +133,7 @@ class ListManager {
     'orders': view.lcn.options(),
     'unnumbered': view.lcn.unnumbered,
     'history': view.history != null,
+    'export': true,
     'vpn': vpn?.call(),
     'lists': [
       for (final s in library.sources)
@@ -223,6 +225,40 @@ class ListManager {
               ..._guideState(g),
             },
       ],
+    };
+  }
+
+  /// La playlist come si vede qui, per farne un file. Senza `credentials` gli
+  /// indirizzi perdono utenti e password, e `secrets` dice quanti canali ne
+  /// avevano: chi scarica deve sapere che quel file può non funzionare. `full`
+  /// dice alla pagina se può chiedere anche il file completo.
+  Future<Map<String, Object?>> _export(
+    PlaylistSource s,
+    Map<String, Object?> data,
+  ) async {
+    final all = library.library;
+    if (!s.enabled || all == null) {
+      throw const RemoteRefused(
+        'Accendi la playlist e aspetta che sia caricata, poi riprova',
+      );
+    }
+    final doc = documentAsSeen(
+      all,
+      s.id,
+      groupOrder: library.groupOrder,
+      numbers: library.numbers,
+    );
+    final count = doc.entries.length;
+    if (count == 0) {
+      throw const RemoteRefused('Non c\'è nessun canale visibile da esportare');
+    }
+    final clean = withoutCredentials(doc);
+    return {
+      'name': s.name,
+      'count': count,
+      'secrets': clean.secrets,
+      'full': data['full'] != false,
+      'text': (data['credentials'] == true ? doc : clean.document).toText(),
     };
   }
 

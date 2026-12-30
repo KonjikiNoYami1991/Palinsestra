@@ -127,6 +127,7 @@ Senza telefono né computer si fa tutto dal posto in cui guardi la TV:
 | User-Agent | ✅ | ✅ | ✅ | ✅ | ✅ |
 | VPN per playlist, gruppo o canale | ✅ | ✅ ⁵ | ✅ | ✅ | ✅ |
 | Cronologia e ripristino | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Esportare su file](playlist.md#esportare) | ✅ | ✅ | ✅ ⁸ | ❌ ⁸ | ✅ |
 | Accendere la sincronia | ✅ | ✅ | ✅ | ❌ ⁶ | ❌ ⁶ |
 | Playlist derivate, confronto, pulizia dei doppioni, editor | ✅ | ✅ | ✅ ¹ | ❌ ⁷ | ❌ ⁷ |
 
@@ -139,6 +140,8 @@ Senza telefono né computer si fa tutto dal posto in cui guardi la TV:
 5. Su iPhone e iPad la VPN non c'è.
 6. La sincronia la guida l'app o il server: si accende da lì, per ogni dispositivo.
 7. Sono strumenti per preparare le liste, e li ha solo l'app. I doppioni la TV LG li unisce già da sola.
+8. Le app per le TV LG non possono scrivere file, e molte TV Android non hanno con che cosa scegliere dove salvare: apri la
+   pagina da un telefono o da un computer, e il file si scarica lì.
 
 **Proxy** e tempo massimo di attesa non sono di una playlist ma di tutta l'app (**Impostazioni**); sulla TV LG non ci sono, si usa
 la VPN. Numero massimo di collegamenti e icona di una playlist non esistono da nessuna parte. Se la TV usa **Palinsestra Server**,

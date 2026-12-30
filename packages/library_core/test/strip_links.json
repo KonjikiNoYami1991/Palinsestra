@@ -1,0 +1,16 @@
+[
+  ["http://h:8080/live/io/segreta/123.ts", "http://h:8080/live/xxx/xxx/123.ts"],
+  ["http://h/live/io/pw/12/index.m3u8", "http://h/live/xxx/xxx/12/index.m3u8"],
+  ["http://h/tv/live/io/pw/12.m3u8?a=1", "http://h/tv/live/xxx/xxx/12.m3u8?a=1"],
+  ["http://h/timeshift/io/pw/{duration}/{Y}-{m}-{d}:{H}-{M}/12.ts", "http://h/timeshift/xxx/xxx/{duration}/{Y}-{m}-{d}:{H}-{M}/12.ts"],
+  ["http://h/movie/io/pw/9.mkv", "http://h/movie/xxx/xxx/9.mkv"],
+  ["http://h:8080/io/segreta/123", "http://h:8080/xxx/xxx/123"],
+  ["https://io:pw@h/x.m3u8?Token=abc&q=1|Cookie=k", "https://h/x.m3u8?Token=xxx&q=1|Cookie=xxx"],
+  ["http://h/a.m3u8|User-Agent=X&Authorization=Basic a", "http://h/a.m3u8|User-Agent=X&Authorization=xxx"],
+  ["http://h/xmltv.php?username=io&password=pw", "http://h/xmltv.php?username=xxx&password=xxx"],
+  ["http://h/a/b.m3u8", "http://h/a/b.m3u8"],
+  ["udp://@239.0.0.1:1234", "udp://@239.0.0.1:1234"],
+  ["https://live02.example/live/ch-c5/c5-clr.isml/index.m3u8", "https://live02.example/live/ch-c5/c5-clr.isml/index.m3u8"],
+  ["https://cdn.example/hls/live/2032780/rai1/rai1/playlist.m3u8", "https://cdn.example/hls/live/2032780/rai1/rai1/playlist.m3u8"],
+  ["https://h/live/ott/onnitv/playlist.m3u8?organizationId=8&suiteItemId=9", "https://h/live/ott/onnitv/playlist.m3u8?organizationId=8&suiteItemId=9"]
+]

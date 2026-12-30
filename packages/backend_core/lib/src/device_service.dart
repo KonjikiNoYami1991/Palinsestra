@@ -452,8 +452,14 @@ class DeviceService {
     Map<String, Object?>? data, [
     String? token,
   ]) async {
-    // Aggiungere una lista vuol dire scaricarla: può volerci molto.
-    final slow = path == 'api/add' || path == 'api/edit' || path == 'api/put';
+    // Aggiungere una lista vuol dire scaricarla, ed esportarla riceverla
+    // tutta: può volerci molto.
+    final slow = const {
+      'api/add',
+      'api/edit',
+      'api/put',
+      'api/export',
+    }.contains(path);
     try {
       return await (() async {
         final req = await _client.openUrl(

@@ -9,6 +9,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
+import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 import 'package:storage_core/storage_core.dart' show NetworkOptions;
 
 import 'health_run.dart';
@@ -21,6 +22,9 @@ import 'keychain_vault.dart';
 ///
 /// Archivi e pianificatori girano nell'isolate del [Backend]: qui si tiene
 /// una copia dell'ultimo stato ricevuto, così i getter restano sincroni.
+/// Una playlist pronta per diventare un file.
+typedef ExportedList = ({String text, int count, int secrets});
+
 class LibraryController extends ChangeNotifier implements ListLibrary {
   LibraryController(this.backend, {DateTime Function()? clock, this._probe})
     : _now = clock ?? DateTime.now {
@@ -802,15 +806,32 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
       backend.tvgSuggestions(id);
   Future<String?> exportDerived(String id, {bool withCredentials = false}) =>
       backend.exportDerived(id, withCredentials: withCredentials);
-  Future<String?> exportDerivedFile(
+
+  /// La playlist [id] da mettere in un file: come si vede qui ([seen]) o come
+  /// l'ha data il fornitore. `null` se non è caricata; `secrets` è il numero
+  /// di canali con un accesso nell'indirizzo, tolto senza [credentials].
+  Future<ExportedList?> exportList(
     String id, {
-    bool withCredentials = false,
-    String? path,
-  }) => backend.exportDerivedFile(
-    id,
-    withCredentials: withCredentials,
-    path: path,
-  );
+    bool seen = true,
+    bool credentials = false,
+  }) async {
+    final M3uDocument doc;
+    if (seen) {
+      final all = library;
+      if (all == null) return null;
+      doc = documentAsSeen(all, id, groupOrder: groupOrder, numbers: numbers);
+    } else {
+      final text = await exportDerived(id, withCredentials: true);
+      if (text == null) return null;
+      doc = M3uDocument.parseString(text);
+    }
+    final clean = withoutCredentials(doc);
+    return (
+      text: (credentials ? doc : clean.document).toText(),
+      count: doc.entries.length,
+      secrets: clean.secrets,
+    );
+  }
 
   /// Cronologia delle versioni. Per seguire da sola i cambi d'ordine la
   /// sostituisce `RemoteLists`, che sa anche delle playlist in ordine LCN.

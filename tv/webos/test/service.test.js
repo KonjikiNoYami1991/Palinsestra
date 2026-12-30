@@ -739,6 +739,31 @@ test('impostazioni di una lista: aggiornamento, User-Agent, accesso, regole, num
     assert.deepStrictEqual((await post('settings', {})).guides, [{ name: 'altra.example', mine: true }]);
     await post('guides', { remove: 'altra.example' });
     assert.strictEqual((await post('settings', {})).guides[0].mine, false);
+    // Il file esportato: ciò che si vede, nell'ordine scelto, coi numeri dati.
+    await post('rules', { rules: [{ action: 'renameGroup', pattern: 'ita |', target: 'Gare' }] });
+    await post('show', { key: 'Shop', shown: false });
+    await post('place', { key: 'Italia', to: 0 });
+    const file = await post('export', {});
+    assert.deepStrictEqual([file.name, file.secrets, file.full], ['Mia', 0, true]);
+    const seen = tv(), out = file.text.split('\n');
+    assert.strictEqual(file.count, seen.length);
+    assert.strictEqual(out[0], '#EXTM3U url-tvg="http://guida.example/tutto.xml"');
+    assert.deepStrictEqual(out.filter((l) => l.startsWith('#EXTINF')).map((l) => l.slice(l.lastIndexOf(',') + 1)), seen.map((c) => c[1]));
+    assert.ok(file.text.includes('tvg-chno="7" group-title="Italia",La7\n#EXTVLCOPT:http-user-agent=Mio/1\nhttp://s/La7.ts\n'));
+    assert.ok(!file.text.includes('Vendo') && file.text.includes('group-title="Gare",Sport Uno'));
+    // Riletto, dà gli stessi canali.
+    const again = new M3uReader();
+    again.write(Buffer.from(file.text));
+    assert.deepStrictEqual(again.end().entries.map((e) => [e.group, e.name, e.number]), seen);
+    // L'accesso negli indirizzi si toglie, se non lo si chiede.
+    text = '#EXTM3U\n#EXTINF:-1,Uno\nhttp://s/live/io/pw/1.ts\n';
+    await post('refresh', {});
+    await s.loading;
+    assert.match(await post('export', {}), /nessun canale visibile/);
+    await post('show', { key: '', shown: true });
+    const clean = await post('export', {}), full = await post('export', { credentials: true });
+    assert.deepStrictEqual([clean.secrets, clean.text.includes('/live/xxx/xxx/1.ts'), clean.text.includes('pw')], [1, true, false]);
+    assert.ok(full.text.includes('/live/io/pw/1.ts'));
     // Ciò che è salvato si rilegge uguale.
     assert.deepStrictEqual(cleanList(JSON.parse(JSON.stringify(s.lists[0]))), s.lists[0]);
   } finally { s.close(); up.close(); }
@@ -843,9 +868,10 @@ test('info tecniche: codec, HDR, audio e bitrate letti dal flusso', () => {
 });
 
 test('link da mostrare: utente, password e token coperti', () => {
-  const { coverLink } = require('../service/links');
+  const { coverLink, stripCredentials } = require('../service/links');
   // Gli stessi esempi dell'app e del server.
   for (const [url, shown] of require('../../../packages/library_core/test/cover_links.json')) assert.strictEqual(coverLink(url), shown);
+  for (const [url, clean] of require('../../../packages/library_core/test/strip_links.json')) assert.strictEqual(stripCredentials(url), clean);
 });
 
 test('link di un canale: quello della lista, e quello a cui porta', async () => {

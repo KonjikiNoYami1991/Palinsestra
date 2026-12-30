@@ -15,7 +15,7 @@ const { UserError } = require('./http');
 
 // Letture e modifiche delle playlist, le stesse per chi gestisce da fuori e per
 // la voce «Gestisci» della TV (`/manage/…` in server.js).
-const LOOKS = ['groups', 'channels', 'settings', 'history', 'compare'], CHANGES = ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'number', 'rules', 'guides', 'restore', 'keep'];
+const LOOKS = ['groups', 'channels', 'settings', 'history', 'compare', 'export'], CHANGES = ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'number', 'rules', 'guides', 'restore', 'keep'];
 // Operazioni che in server.js hanno un altro nome.
 const METHODS = { vpn: 'changeVpn', keep: 'keepVersion' };
 const PORT = 8755, MAX_DEVICES = 20, MAX_WRONG = 5;
@@ -77,7 +77,7 @@ function cleanDevices(raw) {
 
 class Remote {
   /**
-   * `library` risponde a `state()`, `groups(data)`, `channels(data)` e `settings(data)`, ed
+   * `library` risponde a `state()`, `groups(data)`, `channels(data)`, `settings(data)` ed `export(data)`, ed
    * esegue `add`, `edit`, `move`, `remove`, `refresh`, `show`, `place`, `sort`, `number`, `rules`,
    * `guides`, `restore` e quelle di `METHODS`. `changed()` è chiamata, e attesa, quando
    * cambiano i dispositivi.
@@ -215,6 +215,8 @@ class Remote {
     if (action === 'pull' || action === 'put' || action === 'order') {
       if (!device.app) throw new UserError('Solo un\'app Palinsestra collegata può sincronizzare');
     }
+    // Una lista esportata con le password dentro: come sopra.
+    if (action === 'export') Object.assign(data, { credentials: data.credentials === true && !!device.app, full: !!device.app });
     if (look) { reply(res, 200, await this.library[action](data)); return; }
     if (action === 'leave') {
       this.leaving++;

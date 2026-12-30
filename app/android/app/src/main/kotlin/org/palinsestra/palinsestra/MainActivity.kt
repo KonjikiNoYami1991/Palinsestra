@@ -3,26 +3,35 @@
 
 package org.palinsestra.palinsestra
 
+import android.app.Activity
 import android.app.PictureInPictureParams
 import android.app.UiModeManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Rational
 import android.view.WindowManager
+import android.webkit.MimeTypeMap
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 /** Stesso canale dei runner desktop: schermo acceso, mini lettore, luminosità e cartelle. */
 class MainActivity : FlutterActivity() {
     private val pythonLock = Any()
     private var channel: MethodChannel? = null
+
+    /** File da copiare dove si sceglierà, e a chi dirlo. */
+    private var saving: Pair<File, MethodChannel.Result>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -75,6 +84,11 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "isTv" -> result.success(isTv())
+                    "saveFile" -> saveFile(
+                        File(call.argument<String>("path")!!),
+                        call.argument<String>("name")!!,
+                        result,
+                    )
                     "folders" -> result.success(
                         mapOf(
                             "data" to filesDir.path,
@@ -92,6 +106,58 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    /** Fa scegliere una cartella o un'app (Drive…) e ci copia [file]; il nome scelto, o `null`. */
+    private fun saveFile(file: File, name: String, result: MethodChannel.Result) {
+        if (saving != null) {
+            result.error("busy", "C'è già un file da salvare", null)
+            return
+        }
+        // Un tipo che non va d'accordo con l'estensione ne farebbe aggiungere un'altra.
+        val type = MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(name.substringAfterLast('.').lowercase())
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(type ?: "application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, name)
+        saving = file to result
+        try {
+            startActivityForResult(intent, SAVE_REQUEST)
+        } catch (e: ActivityNotFoundException) {
+            saving = null
+            result.error("noapp", e.message, null)
+        }
+    }
+
+    @Deprecated("Quella nuova vuole un'altra classe base di Flutter")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != SAVE_REQUEST) {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val (file, result) = saving ?: return
+        saving = null
+        val to = data?.data
+        if (resultCode != Activity.RESULT_OK || to == null) {
+            result.success(null)
+            return
+        }
+        Thread {
+            try {
+                // "wt": se il file c'era già ed era più lungo, non ne resta la coda.
+                contentResolver.openOutputStream(to, "wt")!!.use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                }
+                val name = contentResolver
+                    .query(to, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                runOnUiThread { result.success(name ?: file.name) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("write", e.message, null) }
+            }
+        }.start()
     }
 
     /** Televisore, box o chiavetta. I box con un Android da tablet di solito non dichiarano il tocco. */
@@ -125,5 +191,9 @@ class MainActivity : FlutterActivity() {
         val own = window.attributes.screenBrightness
         if (own >= 0) return own.toDouble()
         return Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0
+    }
+
+    private companion object {
+        const val SAVE_REQUEST = 8755
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/ui/device_lists_page.dart';
@@ -29,6 +30,15 @@ class _Device {
   };
 
   Future<_Json> call(String path, [_Json? data]) async {
+    if (path == 'export') {
+      final full = data!['credentials'] == true;
+      return {
+        'name': 'Casa',
+        'count': 1,
+        'secrets': 1,
+        'text': '#EXTM3U\n#EXTINF:-1,Uno\nhttp://h/${full ? 'pw' : 'xxx'}/1\n',
+      };
+    }
     if (path == 'settings') return settings;
     if (path == 'groups') {
       return {
@@ -53,7 +63,7 @@ class _Device {
     if (path == 'rules') settings = {...settings, 'rules': data!['rules']};
     return {
       'loading': false,
-      if (full) 'settings': true,
+      if (full) ...{'settings': true, 'export': true},
       'lists': [
         {
           'id': 'a',
@@ -96,6 +106,38 @@ void main() {
     await tester.tap(find.text('Casa'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('esporta su file una playlist di un altro dispositivo', (
+    tester,
+  ) async {
+    await open(tester, _Device());
+    await tester.tap(find.byTooltip('Altre impostazioni'));
+    await tester.pumpAndSettle();
+    await reachRow(tester, find.text('Esporta su file'));
+    await tester.pumpAndSettle();
+    expect(find.text('Esporta «Casa»'), findsOneWidget);
+    expect(find.textContaining('metto "xxx"'), findsOneWidget);
+    // Le proprie modifiche ci sono sempre: qui non si sceglie.
+    expect(find.byKey(const Key('export-seen')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('export-credentials')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('export-credentials')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('tieni il file'), findsOneWidget);
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await tester.tap(find.byKey(const Key('export-copy')));
+    await tester.pumpAndSettle();
+    expect(copied, contains('http://h/pw/1'));
+  });
 
   testWidgets('impostazioni di una playlist di un altro dispositivo', (
     tester,

@@ -10,6 +10,7 @@ import 'credentials_dialog.dart';
 import 'duplicates_page.dart';
 import 'epg_coverage_view.dart';
 import 'editor_view.dart';
+import 'export_dialog.dart';
 import 'family_view.dart';
 import 'health_view.dart';
 import 'import_dialog.dart';
@@ -241,6 +242,10 @@ class _SourceList extends StatelessWidget {
                   'Liste e gruppi di WorldLiveTV…',
                   () => showWorldLiveDialog(context, library, s.id),
                 ),
+              contextItem(
+                'Esporta su file…',
+                () => showExportDialog(context, library, s),
+              ),
               const PopupMenuDivider(),
               contextItem(
                 'Elimina…',
@@ -498,6 +503,12 @@ class _OverviewState extends State<_Overview> {
                       icon: const Icon(Icons.key),
                       label: const Text('Credenziali…'),
                     ),
+            OutlinedButton.icon(
+              key: const Key('overview-export'),
+              onPressed: () => showExportDialog(context, _lib, _s),
+              icon: const Icon(Icons.file_download_outlined),
+              label: const Text('Esporta su file…'),
+            ),
             OutlinedButton.icon(
               onPressed: _others.isEmpty ? null : _compare,
               icon: const Icon(Icons.compare_arrows),

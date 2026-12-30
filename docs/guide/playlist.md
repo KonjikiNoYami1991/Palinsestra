@@ -200,12 +200,27 @@ fornitore non sono versioni: la scheda **Cronologia** elenca che cosa hanno camb
 
 ## Esportare
 
-In **Editor › Strumenti › Esporta…** scegli il formato: M3U così com'è, M3U per i lettori comuni, M3U per Kodi, JSON o CSV
-per i fogli di calcolo.
+Una playlist diventa un file da tenere come copia o da aprire con un altro programma. Dove si trova:
+
+- **computer:** menù **File › Esporta una playlist…**, oppure tasto destro sulla playlist;
+- **telefono:** **Gestore playlist**, apri la playlist e premi **Esporta su file…**. Scegli tu la cartella, o un'app come
+  Drive;
+- **server, TV e altri dispositivi:** dalla [pagina nel browser](gestire-da-un-altro-dispositivo.md) apri la playlist e premi
+  **Esporta su file**: il file si scarica sul telefono o sul computer che stai usando. Dall'app, apri il dispositivo
+  collegato, la playlist e **Altre impostazioni**.
+
+Il file contiene la playlist **come la vedi**: solo i canali visibili, nel tuo ordine, con i tuoi gruppi e i tuoi numeri. Nell'app
+puoi spegnere **Come la vedo in Palinsestra** e avere tutta la playlist com'è scritta, e scegliere il formato: M3U, M3U per i
+lettori comuni, M3U per Kodi, JSON o CSV per i fogli di calcolo.
 
 > [!WARNING]
-> Di norma utenti, password e token vengono **tolti** dal file, che quindi può non funzionare così com'è. Attiva
-> **Includi le credenziali** solo per un file che resta tuo: chi lo riceve potrebbe usare il tuo abbonamento.
+> Se negli indirizzi c'è il tuo accesso (di solito con Xtream Codes), Palinsestra te lo dice e scegli tu. **Senza accesso** al suo
+> posto c'è `xxx`: il file si può dare ad altri, ma quei canali non si aprono finché non lo si rimette. **Con l'accesso**
+> funziona subito, ma chi lo riceve può usare il tuo abbonamento.
+
+- La pagina di una TV o di un telefono dà solo il file senza accesso, perché non è cifrata. Quello completo si esporta da
+  un'app Palinsestra collegata. La pagina del server li dà tutti e due.
+- Da una TV LG mancano i canali che la TV non sa aprire (per esempio quelli protetti).
 
 ---
 
