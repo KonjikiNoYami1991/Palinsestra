@@ -119,6 +119,12 @@ Wi-Fi della TV**: sul telefono controlla che il Wi-Fi sia acceso e che il nome d
 Dalla stessa pagina nascondi i gruppi che non ti servono, cambi l'ordine e metti i numeri dei canali:
 [tutte le possibilità](gestire-da-un-altro-dispositivo.md). Risponde solo mentre Palinsestra è aperta sulla TV.
 
+**Non hai una lista tua?** Scegli **Aggiungi playlist**, poi **WorldLiveTV**: è la prima voce. Dopo un'attesa (la prima
+volta anche un minuto, serve Internet) compare un elenco di liste: con **↑ ↓** ti sposti, con **OK** metti o togli la
+spunta, poi vai su **Aggiungi** e premi **OK**. Non c'è niente da scrivere. Funziona dall'Italia; i dettagli e come
+cambiare le scelte dopo sono in [Canali WorldLiveTV](worldlivetv.md). Come tutto il resto su questa pagina, non è ancora
+stato provato su un dispositivo vero.
+
 **Preferisci scrivere sulla TV?** Scegli **Aggiungi playlist**. Per non impazzire con la tastiera a schermo usa l'app
 **Google TV** sul telefono, che [fa da telecomando](https://support.google.com/androidtv/answer/6122465): tocca **Connetti
 TV**, scegli la TV e scrivi il codice che mostra. Quando sulla TV c'è una casella da riempire dovrebbe comparire la

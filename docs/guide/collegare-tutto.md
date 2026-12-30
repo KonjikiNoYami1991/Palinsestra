@@ -93,6 +93,9 @@ Come sulla TV LG, con un codice al posto del token:
 
 I passi tasto per tasto: [Android TV](android-tv.md#️-se-hai-il-server-palinsestra) · [Fire TV](fire-tv.md#️-se-hai-il-server-palinsestra).
 
+**Senza server** una TV o un telefono Android può comunque avere i canali di [WorldLiveTV](worldlivetv.md): **Aggiungi
+playlist › WorldLiveTV**, direttamente dal dispositivo.
+
 ### 📱 Telefoni e tablet Android
 
 Come sulle TV: **Aggiungi playlist › Server Palinsestra**, l'indirizzo e poi **Collega con un codice**. Niente token da

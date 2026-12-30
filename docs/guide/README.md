@@ -27,6 +27,7 @@ ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti 
 | scoprire tutto quello che fa il lettore | [Usare l'app](usare-app.md) |
 | sistemare playlist disordinate, unirle, modificarle | [Playlist ed editor](playlist.md) |
 | avere gli stessi canali su TV, telefono e Kodi | [Installare il server](installare-server.md), poi [Usare il server](usare-server.md) |
+| farmi scrivere il comando del server, scegliendo da una pagina | [La pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/) |
 | mettere il server su Proxmox con un comando | [Il server su Proxmox](proxmox.md) |
 | creare io il container o la macchina virtuale per il server | [Container o VM fatti da te](server-da-zero.md) |
 | registrare su un NAS o su un disco in più | [Mount point](mount-point.md) |
@@ -64,7 +65,7 @@ flowchart LR
 |---|---|---|
 | **App** | guardare e registrare i canali, con guida, preferiti, multiview ed editor | vuoi guardare dal computer, da una TV o da un telefono |
 | **Server** | raccogliere playlist e guida in un posto solo e darle a tutti i dispositivi; registrare anche a computer spento | hai più schermi, usi Kodi, o vuoi registrare sempre |
-| **WorldLiveTV** | aprire i canali con indirizzo `plugin://plugin.video.wltvhelper/…` | usi le playlist WorldLiveTV |
+| **WorldLiveTV** | comporre una playlist di canali gratuiti scegliendo liste e gruppi, e aprirli. È un progetto separato: Palinsestra ne scarica il componente dai suoi autori | non hai una lista tua, o vuoi quei canali accanto ai tuoi |
 
 ## 🚧 A che punto è
 
@@ -72,7 +73,7 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 
 - **Non c'è ancora un programma pronto da scaricare.** L'app e il server si compilano sul tuo computer: ci pensa
   uno [script](#-gli-script-dinstallazione), oppure segui i passi a mano.
-- **Android, Android TV, Fire TV e iPhone**: per Android gli APK si compilano ma non sono ancora stati provati, per iPhone nemmeno quello
+- **Android, Android TV, Fire TV e iPhone**: per Android gli APK si compilano ma non sono ancora stati avviati su un dispositivo vero, per iPhone nemmeno quello
   ([come tentare](installare-app.md#-android-android-tv-e-iphone-sperimentale)). Con il server puoi intanto usare Kodi, VLC
   e altri lettori.
 - Che cosa è stato provato davvero:
@@ -88,7 +89,7 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | VPN dell'app (OpenVPN e WireGuard) | ✅ usata su Linux con server di prova; ⚠️ mai con un servizio VPN vero, né su Windows o Mac |
 | VPN su Android, TV LG e server | ✅ server e servizio della TV con tunnel di prova veri; ⚠️ mai su un dispositivo Android, né da vedere sulla TV |
 | Gesti col dito, preferiti in comune, proxy | ⚠️ solo test automatici |
-| App su Android, Android TV, Fire TV | ⚠️ compilata, mai avviata |
+| App su Android, Android TV, Fire TV | ⚠️ compilata, mai avviata; vale anche per WorldLiveTV dentro l'app (versione 0.1.0 numero 6) |
 | App su iPhone | ⚠️ mai compilata |
 | App su TV LG | ✅ installata e usata su una TV vera fino alla versione 0.7.0; ⚠️ le successive in prova |
 | **Installa su una TV** (TV, Fire TV, telefoni) | ⚠️ provata con TV simulate, mai con una vera |
@@ -97,7 +98,9 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | Costruzione completa dell'immagine Docker | ✅ provata su PC a 64 bit |
 | Server in un container LXC di Proxmox | ✅ provato su un Proxmox VE 9.3 virtuale: creazione, aggiornamento, NAS, backup, ripristino, rimozione; creazione riuscita anche su un Proxmox di casa |
 | Server su NAS o schede ARM | ⚠️ da provare |
-| Canali WorldLiveTV reali | ⚠️ da provare |
+| Canali WorldLiveTV | ✅ da una rete di casa in Italia, il 29/12/2026: elenco vero (11 liste, uguali a quelle di Kodi 21) e 13 canali su 17 che rispondono; ⚠️ controllata la risposta, non il video a schermo; mai su Mac, Android e server di casa |
+| Canali su YouTube e Twitch | ✅ provati su Linux; ⚠️ da provare su Windows, Mac, Android e TV LG |
+| Pagina dei comandi e installazione guidata del server | ✅ pagina online; guidata provata su un Proxmox virtuale |
 
 ## ⬇️ Scaricare Palinsestra
 

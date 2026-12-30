@@ -43,6 +43,8 @@ dentro gli indirizzi che copi.
 
 1. In **Playlist** incolla il [link della tua lista](parole.md#-canali-e-liste) e aggiungilo.
 2. Se la playlist non ha una guida, aggiungine una in **Guide EPG** (formato XMLTV, anche `.gz`).
+3. **Non hai una lista, o vuoi anche i canali di WorldLiveTV?** Sotto c'è **Scegli o cambia le liste di WorldLiveTV**:
+   spunti liste e gruppi, senza link. Serve il suo componente sul server: [come attivarlo](worldlivetv.md#con-il-server).
 
 ✅ **Ha funzionato se** la playlist compare nell'elenco con i suoi canali. La prima lettura di una lista grande può
 richiedere qualche minuto.

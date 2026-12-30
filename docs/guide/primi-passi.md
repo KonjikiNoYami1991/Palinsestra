@@ -9,7 +9,8 @@ fornita con il tuo abbonamento: un **link**, un **file** `.m3u` / `.m3u8` o un a
 
 > [!TIP]
 > **Non hai una lista tua?** Palinsestra non contiene canali, ma puoi cominciare dalle liste del progetto indipendente
-> WorldLiveTV: [come attivarle, passo per passo](worldlivetv.md).
+> WorldLiveTV: in **Aggiungi playlist** scegli **WorldLiveTV** e spunta liste e gruppi, senza link da cercare.
+> [Passo per passo](worldlivetv.md).
 
 ## 1. Aggiungi la playlist
 
@@ -25,7 +26,8 @@ Scegli il tipo di lista e l'app ti chiede solo quello che serve:
 | server, nome utente e password | **Xtream Codes** | i tre dati, nei loro campi ([dettagli](playlist.md#accesso-xtream-codes)) |
 | un file `.m3u`, `.m3u8`, `.w3u`, `.jspf`, `.json`, `.xspf` o `.xml` | **File sul dispositivo** | premi l'icona della cartella e sceglilo |
 | un file su un NAS o un server | **FTP o WebDAV** | indirizzo del file, più utente e password se servono |
-| un [server Palinsestra](usare-server.md#️-collegare-lapp) | **Server Palinsestra** | indirizzo e token |
+| un [server Palinsestra](usare-server.md#️-collegare-lapp) | **Server Palinsestra** | l'indirizzo, poi un codice di sei cifre oppure il token |
+| nessuna lista | **WorldLiveTV** | niente: spunti liste e gruppi ([come](worldlivetv.md)). La voce c'è su computer e Android |
 
 - **Nome**: facoltativo, per riconoscerla ("Casa", "Sport"…).
 - **Scegli gruppi e canali prima di importare**: lascialo spuntato se la lista è lunga e te ne interessa una parte.

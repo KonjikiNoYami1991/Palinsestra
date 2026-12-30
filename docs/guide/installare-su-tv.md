@@ -31,7 +31,7 @@ oppure te li passa chi li ha creati.
 
 | File | Come si crea | Che cosa serve sul computer |
 |---|---|---|
-| i due `.apk` | `tools/android.sh`, dalla cartella di Palinsestra: [i passi](installare-app.md#-android-android-tv-e-iphone-sperimentale) | Flutter e Android Studio |
+| i due `.apk` (circa 64 MB l'uno) | `tools/android.sh`, dalla cartella di Palinsestra: [i passi](installare-app.md#-android-android-tv-e-iphone-sperimentale) | Flutter, Android Studio e Python 3.11 |
 | l'`.ipk` | `node tv/webos/build.js`: [i passi](tv-lg.md#1-installa-lapp), alla voce *A mano* | Node.js |
 
 Gli aggiornamenti vanno creati **sullo stesso computer**: Android accetta sopra un'app solo file firmati con la stessa chiave.

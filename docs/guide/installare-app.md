@@ -280,7 +280,8 @@ Android 7 e precedenti non sono supportati. Se il dispositivo si aggiorna ad And
 la prima: liste e preferenze restano.
 
 1. installa Flutter 3.50.4 come per il tuo sistema, qui sopra, e [Android Studio](https://developer.android.com/studio),
-   che porta con sé gli strumenti di Android; poi lancia `flutter doctor --android-licenses`;
+   che porta con sé gli strumenti di Android; poi lancia `flutter doctor --android-licenses`. Serve anche **Python 3.11**
+   (proprio la 3.11: prepara la parte dell'app che apre i canali WorldLiveTV), e durante la compilazione Internet;
 2. dalla cartella `Palinsestra`:
 
    ```sh
@@ -297,7 +298,8 @@ tuo Apple ID in **Signing & Capabilities** e avvia sul telefono collegato.
 
 La [VPN dell'app](usare-app.md#️-vpn) c'è su Android (telefoni, TV, box, Fire TV) se quando compili hai **Go** installato; su iPhone
 non c'è: usa quella del sistema. Si registra **solo con l'app aperta e in primo piano**, e su iPhone non si registra affatto. I canali
-WorldLiveTV passano solo dal [server](worldlivetv.md#con-il-server).
+[WorldLiveTV](worldlivetv.md) su Android funzionano dentro l'app, senza server: porta con sé il suo Python, e per questo ogni
+`.apk` pesa circa 64 MB. Su iPhone passano solo dal [server](worldlivetv.md#con-il-server).
 
 ---
 

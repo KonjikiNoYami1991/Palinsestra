@@ -75,7 +75,9 @@ flowchart LR
    - [🤖 Android TV, Google TV e box](android-tv.md)
    - [🔥 Fire TV](fire-tv.md)
 3. **Aggiungi la lista senza scriverla sulla TV**: la TV mostra un indirizzo e un codice di sei cifre, tu apri
-   quell'indirizzo dal telefono e incolli lì il link. È spiegato in ognuna delle tre guide.
+   quell'indirizzo dal telefono e incolli lì il link. È spiegato in ognuna delle tre guide. **Non hai una lista tua?** Su
+   Android TV e Fire TV c'è **Aggiungi playlist › WorldLiveTV**: scegli liste e gruppi col telecomando, senza scrivere
+   nulla ([come](worldlivetv.md)). Sulla TV LG quei canali arrivano solo dal server.
 4. **Impara cinque tasti**: frecce, OK, Indietro. Bastano per tutto.
 
 ### Percorso C: tutta la casa, con il server
@@ -93,8 +95,8 @@ flowchart TD
 
 | Passo | Che cosa fai | Guida |
 |---|---|---|
-| 1 | Installi il [server](parole.md#-i-pezzi-di-palinsestra) su un computer che resta sempre acceso (un NAS, un mini PC…): un comando. Alla fine ti scrive il suo **indirizzo** e il **token**: annotali | [Installare il server](installare-server.md) |
-| 2 | Da un altro computer apri il browser e scrivi quell'indirizzo, per esempio `http://192.168.1.10:8750`. Entri col token e aggiungi **lì** playlist e guide | [Usare il server](usare-server.md#-playlist-e-guide) |
+| 1 | Installi il [server](parole.md#-i-pezzi-di-palinsestra) su un computer che resta sempre acceso (un NAS, un mini PC…): un comando, che la [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/) ti scrive con le tue scelte. Alla fine ti scrive il suo **indirizzo** e il **token**: annotali | [Installare il server](installare-server.md) |
+| 2 | Da un altro computer apri il browser e scrivi quell'indirizzo, per esempio `http://192.168.1.10:8750`. Entri col token e aggiungi **lì** playlist e guide (anche le liste di [WorldLiveTV](worldlivetv.md#con-il-server), da spuntare) | [Usare il server](usare-server.md#-playlist-e-guide) |
 | 3 | Sul computer: **Aggiungi playlist › Server Palinsestra**, con il token o con un codice | [Collegare l'app](usare-server.md#️-collegare-lapp) |
 | 4 | Metti Palinsestra sulle TV: lo fa il server stesso, dalla sua pagina. Poi le colleghi con un codice | [Legare tutto insieme](collegare-tutto.md#-collegare-ogni-dispositivo) |
 | 5 | Ai telefoni mandi l'app con un codice QR; a Kodi e agli altri lettori dai il link del server | [Legare tutto insieme](collegare-tutto.md#-collegare-ogni-dispositivo) |
@@ -125,6 +127,7 @@ Queste guide descrivono anche parti ancora giovani. Per non farti perdere tempo:
 | Server su Proxmox, con il comando | ✅ creato su un Proxmox di casa; tutto il resto provato su un Proxmox VE 9.3 virtuale |
 | TV LG | ✅ installata e usata su una TV vera (fino alla versione 0.7.0) |
 | Android TV, Google TV, box, Fire TV | ⚠️ l'app si compila, ma **non è mai stata avviata su un dispositivo vero** |
+| Canali [WorldLiveTV](worldlivetv.md) | ✅ elenco vero e canali che rispondono, da una rete di casa in Italia; ⚠️ dentro l'app Android mai avviati |
 | **Installa su una TV** | ⚠️ provata con TV simulate e con il programma ufficiale di Google, **mai con una TV vera** |
 | Telefoni Android | ⚠️ come sopra |
 
