@@ -3,9 +3,9 @@
 
 Per installarla e usarla: [guide](../docs/guide/README.md). Qui ci sono le note per chi sviluppa.
 
-App per Linux, Windows e macOS: lista canali a gruppi, player libmpv
-(media_kit) con failover sicuro tra le varianti dello stesso canale e barra informazioni
-con la guida EPG.
+App per Linux, Windows e macOS, più i progetti `android/` (compilato, mai avviato su un dispositivo) e `ios/` (mai
+compilato): lista canali a gruppi, player libmpv (media_kit) con failover sicuro tra le varianti dello stesso canale,
+guida EPG, registrazioni, editor, VPN. L'elenco di ciò che fa è nel [README](../README.md) del progetto.
 
 ## Struttura
 
@@ -17,6 +17,8 @@ con la guida EPG.
 - `lib/src/playback.dart`: `PlaybackController` (cosa si guarda, failover) sopra l'interfaccia
   `PlaybackEngine`; `media_kit_engine.dart` è il motore vero (`hwdec=auto-safe`).
 - `lib/src/ui/`: pagina principale (gruppi · canali · video), finestre delle playlist.
+- `lib/src/android_wltv.dart`: WorldLiveTV su Android. Il sidecar Python gira dentro l'app con Chaquopy (Python 3.11);
+  sul computer è un processo a parte. In tutti e due i casi l'interfaccia vede un `WltvCatalog`.
 
 Scorciatoie: `F` o doppio clic sul video = solo video, `Esc` = esci, `PagSu`/`PagGiù` = canale
 precedente/successivo.
@@ -42,5 +44,5 @@ Per distribuire una build, aggiungere gli avvisi di licenza accanto all'eseguibi
 
 - Credenziali nel portachiavi del sistema (`KeychainVault`); senza portachiavi (Linux senza Secret
   Service) restano solo in memoria con un avviso. Su macOS non ancora provato su un Mac vero.
-- Niente schermo intero del sistema (solo "solo video" nella finestra), niente guida a griglia,
-  tracce audio/sottotitoli, preferiti nell'interfaccia: vedi `TODO.md`.
+- Android: per compilare servono Python 3.11 e `tools/android.sh`; mai avviato su un dispositivo vero.
+- Che cosa manca e che cosa non è stato provato: `TODO.md` e la tabella nel [README](../README.md#-che-cosa-è-stato-provato).

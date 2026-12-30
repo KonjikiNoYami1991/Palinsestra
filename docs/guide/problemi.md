@@ -89,6 +89,15 @@ Controlla nell'ordine: **Filtri** attivi, playlist **spenta**, scheda **Contenut
   lettori e la multiview.
 - **Tutti, su un computer senza casse né cuffie**: l'app ha bisogno di un'uscita audio.
 
+### Un canale di WorldLiveTV non parte, o manca la voce «WorldLiveTV»
+
+- **In «Aggiungi playlist» non c'è «WorldLiveTV»**: c'è su computer e su Android. Sulla TV LG e su iPhone quei canali
+  arrivano solo dal [server](worldlivetv.md#con-il-server).
+- **L'elenco delle liste non compare**: serve Internet, e funziona solo dall'Italia. Sul computer guarda che cosa dice
+  **Impostazioni › Backup e controlli › Canali WorldLiveTV › Controlla se funzionano**.
+- **Un canale solo non parte**: può essere spento alla fonte o visibile solo da certi Paesi. Tutti i messaggi, uno per
+  uno, sono nella tabella [Se un canale non parte](worldlivetv.md#se-un-canale-non-parte).
+
 ### Un canale protetto non si apre
 
 Il motivo è scritto sotto al nome del canale:

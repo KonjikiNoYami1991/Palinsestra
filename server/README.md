@@ -14,7 +14,8 @@ in più: il server lo dà in cambio del token di amministrazione, che l'app usa 
   Per HLS ogni segmento si scarica una volta sola.
 - **Failover sicuro**: se una variante cade si passa a un'altra dello **stesso** canale, senza chiudere il
   player. Mai a un canale solo simile.
-- **WorldLiveTV**: i link `plugin://` funzionano su ogni dispositivo, tramite il sidecar.
+- **WorldLiveTV**: i link `plugin://` funzionano su ogni dispositivo, tramite il sidecar. Dalla pagina web si scelgono liste
+  e gruppi («Scegli o cambia le liste di WorldLiveTV»), senza scrivere link; le scelte stanno in `worldlive.json` nella cartella dei dati.
 - **Registrazioni** (prima versione): subito o programmate, con lo stesso collegamento di chi guarda. Se il
   flusso cade si riprende nello stesso file, anche dopo un riavvio del server. Quelle finite compaiono in ogni
   player nel gruppo «Registrazioni».
@@ -51,6 +52,9 @@ Guide passo passo per chi lo usa: [installare il server](../docs/guide/installar
 [usare il server](../docs/guide/usare-server.md). Qui c'è il riferimento tecnico.
 
 ## Docker (NAS, VM)
+La [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/) scrive il comando, o il `docker-compose.yml`, con le scelte fatte; con `--wizard` gli
+script fanno una domanda alla volta.
+
 Script facoltativo: `install/server-docker.sh`. A mano:
 ```sh
 cd server
@@ -136,6 +140,7 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `GET sources` · `POST sources` | elenco · aggiungi (`location`, e volendo `name`, `id`, `refreshHours`, `userAgent`) |
 | `PATCH sources/<id>` · `DELETE sources/<id>` | modifica (anche `enabled`, `priority`) · elimina |
 | `POST refresh[?source=<id>]` | aggiorna subito |
+| `GET worldlive` · `POST worldlive` | liste e gruppi che WorldLiveTV offre e quelli scelti · aggiunge la playlist composta (`picks`: `[{list, groups}]`; con `id` cambia le scelte di una playlist già aggiunta). Serve il sidecar |
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
 | `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`) |
 | `POST recordings/<id>/pause` · `POST recordings/<id>/resume` | sospende (il tratto non finisce nel file) · riprende |

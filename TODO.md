@@ -942,8 +942,10 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [~] Distribuzione: sidecar copiato nei pacchetti desktop, Python incluso per Windows/macOS
       (embeddable), sidecar nell'immagine del server
       Fatto negli script d'installazione (Python con `requests` su Windows); non nell'immagine del server
-- [ ] Android/TV: tramite il server (vedi sopra) o soluzione dedicata, da decidere
-- [ ] Prova reale con rete libera sui broadcaster principali (qui la rete verso i siti è bloccata)
+- [x] Android: dentro l'app (Chaquopy, Python 3.11), compilato; [ ] mai avviato su un dispositivo vero
+- [ ] TV LG: dentro l'app solo se un Python relocabile gira sulla TV (prova da fare); intanto dal server
+- [x] Prova reale del 29/12/2026 da una rete di casa in Italia: elenco vero e 13 canali su 17 che rispondono; [ ] video a schermo
+- [x] 30/12: guide e tutti i README riallineati (WorldLiveTV su Android e dal server, pagina dei comandi, stato delle prove)
 
 ## Limiti noti
 - libmpv non gestisce i DRM: i canali protetti usano l'altro motore, vedi "Contenuti DRM".

@@ -65,6 +65,19 @@ all'uscita. Se cade, la richiesta successiva lo riavvia. Cerca:
 - il sidecar: `PALINSESTRA_WLTV_SIDECAR_DIR`, altrimenti una cartella `sidecar/wltv_resolver`
   accanto all'eseguibile o in una cartella superiore (va bene per le build di sviluppo).
 
+Su macOS `install/app.sh` prepara un Python con `requests` dentro l'app (`Contents/Resources/sidecar/python`).
+
+### Dentro l'app Android
+Su Android non c'è un Python di sistema: l'app porta il suo (Chaquopy, Python 3.11) e avvia il sidecar con
+`wltv_resolver.android.start(data_dir, cache_dir, token)`, che risponde sulla porta restituita. Lì un processo figlio
+non si può avviare, quindi l'addon gira **nello stesso processo** (`Resolver(in_process=True)`, o
+`PALINSESTRA_WLTV_INPROCESS=1`): una richiesta alla volta, con il timeout solito, e ambiente ripristinato dopo ogni
+chiamata. Compilato, mai avviato su un dispositivo vero.
+
+### Errori
+Oltre a quelli di rete, `other_addon` (422): il canale in Kodi si apre con un altro componente (per esempio quelli di
+YouTube o di Twitch) e il sidecar non lo risolve. L'app apre YouTube e Twitch col loro lettore ufficiale.
+
 ## Legalità e DRM
 Palinsestra serve solo per sorgenti legali: chi usa il sidecar resta responsabile delle
 liste che carica. Con `PALINSESTRA_WLTV_DENY` si escludono i broadcaster che non si vogliono
@@ -72,4 +85,4 @@ usare. I dati DRM dichiarati dal broadcaster vengono **solo riportati** nel camp
 il sidecar non aggira nessuna protezione, e libmpv non riproduce Widevine.
 
 ## Verifica
-`tools/check.sh sidecar` (ruff + 28 test senza rete, con un addon finto scritto nei test).
+`tools/check.sh sidecar` (ruff + test senza rete, con un addon finto scritto nei test).

@@ -31,6 +31,12 @@ playlist e failover sicuro. Lo usano sia l'app sia il server.
   `LibraryRules.customOrders`. I canali nuovi vanno subito dopo il loro
   predecessore nella playlist; quelli spariti tornano al loro posto se ricompaiono.
 
+## WorldLiveTV (`wltv.dart`)
+
+`WltvCatalog` è ciò che serve a chi fa scegliere le liste: `check()` dice se il componente è pronto, `lists()` dà liste e
+gruppi offerti oggi (`WltvList`), `listUrl(picks)` l'indirizzo della playlist composta. Lo realizzano `WltvClient` (parla
+col sidecar via HTTP), `WltvSidecar` (lo avvia sul computer) e, nell'app, la versione per Android.
+
 ## Archivio (`LibraryStore`, SQLite)
 
 Salva sorgenti (con ordine dell'elenco), separatori dei gruppi, variante

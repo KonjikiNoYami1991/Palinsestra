@@ -30,7 +30,7 @@ registrazioni e un server facoltativo per l'homelab.
 
 > ⚠️ **Stato (dicembre 2026):** in sviluppo. L'app per computer è completa per le prime prove: su Linux è stata compilata e
 > usata con flussi di prova, su macOS **parte e mostra canali veri**, su Windows **si installa e funziona**.
-> Android e iOS hanno il progetto, mai compilato. Il dettaglio è in [Che cosa è stato provato](#-che-cosa-è-stato-provato).
+> L'app Android si compila ma non è mai stata avviata su un dispositivo; quella per iPhone non è mai stata compilata. Il dettaglio è in [Che cosa è stato provato](#-che-cosa-è-stato-provato).
 
 ## 🚀 Per iniziare
 
@@ -199,8 +199,13 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 Dettagli tecnici in [`server/README.md`](server/README.md).
 
 ### 🧩 WorldLiveTV
-I link `plugin://` di WorldLiveTV sono risolti da un [componente separato](sidecar/wltv_resolver/README.md), senza Kodi. Serve
-Python; vedi la [guida](docs/guide/worldlivetv.md).
+Non hai una lista tua? In **Aggiungi playlist › WorldLiveTV** spunti liste e gruppi del progetto indipendente WorldLiveTV, senza
+link da cercare: la playlist si compone da sola e si aggiorna ogni 12 ore, come in Kodi. Vale su Windows, Linux, macOS, dentro
+l'app Android e dalla pagina del server; TV LG e iPhone li ricevono dal server. Funziona dall'Italia.
+
+Palinsestra non contiene né il componente di WorldLiveTV né le sue liste: li scarica dai suoi autori quando lo attivi tu. Un
+[componente separato](sidecar/wltv_resolver/README.md) lo fa lavorare senza Kodi; serve Python, che gli script d'installazione
+sistemano da soli (l'app Android ha il suo). [Guida passo per passo](docs/guide/worldlivetv.md).
 
 ## 🧪 Che cosa è stato provato
 
@@ -213,7 +218,8 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 | Server | Test automatici; installazione su Ubuntu 24.04 e Debian 13; immagine Docker completa; container LXC su un Proxmox VE 9.3 di prova e su uno di casa | Un NAS vero, ARM |
 | VPN | Su Linux con server di prova | Un servizio VPN vero, Windows e macOS |
 | Canali DRM | ClearKey su Linux con Chrome | Widevine e PlayReady con una licenza vera, Windows |
-| WorldLiveTV | Test automatici | Canali veri |
+| WorldLiveTV | Test automatici; da una rete di casa in Italia (29/12/2026) elenco vero delle liste, uguale a quello di Kodi 21, e 13 canali su 17 che rispondono | Il video a schermo; Mac, Android, un server di casa |
+| YouTube e Twitch | Su Linux | Windows, macOS, Android, TV LG |
 | Gesti, proxy, preferiti in comune | Test automatici | Uso reale |
 
 ## 💻 Piattaforme
@@ -224,7 +230,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 | macOS | Funziona con canali veri (provata su macOS 27.3) |
 | Windows | Funziona (provata su un PC vero) |
 | TV LG (webOS 22 e successivi) | In prova, da sola o col server; [gestione da telefono o computer, anche dall'app e con le playlist sempre uguali](docs/guide/gestire-da-un-altro-dispositivo.md): [guida](docs/guide/tv-lg.md) |
-| Android · Android TV · Google TV | Progetto scritto (gesti e picture-in-picture compresi), compilato, mai avviato; senza cambio automatico 50/60 Hz |
+| Android · Android TV · Google TV | Progetto scritto (gesti, picture-in-picture, telecomando, VPN e WorldLiveTV compresi), compilato, mai avviato; senza cambio automatico 50/60 Hz |
 | Fire TV Stick (Fire OS) | Come Android (stessa app) |
 | Fire TV con Vega OS | Da valutare (non esegue app Android) |
 | iPhone · iPad | Progetto scritto, mai compilato; senza registrazioni, VPN e canali DRM; distribuzione da valutare |
@@ -235,7 +241,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 ## 🔭 Che cosa manca
 
 - **Prove sul campo**: registrazioni, VPN e canali DRM su Windows e macOS, prima di tutto
-- **Telefoni e TV**: compilare e provare Android, Android TV e iOS, interfaccia da divano, 50/60 Hz automatico
+- **Telefoni e TV**: provare Android, Android TV e Fire TV su dispositivi veri, compilare iOS, 50/60 Hz automatico, WorldLiveTV dentro l'app della TV LG
 - **Player**: teletext e sottotitoli DVB su canali veri, limiti di qualità per rete Wi-Fi o mobile
 - **Registrazioni**: canali HLS con l'audio separato dal video
 - **Canali**: LCN di altri paesi (oggi Italia, Francia, Stati Uniti, Hong Kong; solo da fonti che permettono il riuso), playlist da SFTP

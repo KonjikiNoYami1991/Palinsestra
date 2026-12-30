@@ -30,7 +30,7 @@ recordings and an optional homelab server.
 
 > ⚠️ **Status (December 2026):** in development. The desktop app is complete enough for first trials: on Linux it has been
 > built and used with test streams, on macOS it **starts and plays real channels**, on Windows it **installs and works**.
-> Android and iOS have a project that was never built. Details in [What has been tried](#-what-has-been-tried).
+> The Android app builds but has never been started on a device; the iPhone one has never been built. Details in [What has been tried](#-what-has-been-tried).
 
 ## 🚀 Getting started
 
@@ -169,11 +169,13 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 - **File names** with date, channel and programme, always valid on Windows too
 
 ### 🔐 VPN and protected channels
-- **Built-in VPN, OpenVPN and WireGuard** (Windows, macOS, Linux): import your service's file and choose which playlists, groups
+- **Built-in VPN, OpenVPN and WireGuard** (Windows, macOS, Linux, Android, LG TV and server): import your service's file and choose which playlists, groups
   or channels use it. It connects and disconnects by itself, with no administrator rights; blocking when the VPN drops is
   optional. If you want, it finds the right VPN by itself for channels you are entitled to watch while abroad too: off by default ([guide](docs/guide/usare-app.md))
 - **DRM channels** (Widevine, PlayReady, ClearKey) with the system's official modules and your service's licence: inside the app
   on Windows and Android, in the browser on Linux and Mac. No protection is bypassed and these channels cannot be recorded
+- **YouTube and Twitch channels** only with their official player, ads included, or in their app on TVs. The stream is never
+  extracted ([guide](docs/guide/usare-app.md))
 
 ### 🛋️ Convenience
 - **Users** with their own preferences, light, dark or system theme, **backup and restore**
@@ -196,8 +198,13 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 Technical details in [`server/README.md`](server/README.md) (in Italian).
 
 ### 🧩 WorldLiveTV
-WorldLiveTV `plugin://` links are resolved by a [separate component](sidecar/wltv_resolver/README.md), without Kodi. It needs
-Python; see the [guide](docs/guide/worldlivetv.md).
+No playlist of your own? In **Add playlist › WorldLiveTV** you tick lists and groups of the independent WorldLiveTV project,
+with no link to look for: the playlist builds itself and refreshes every 12 hours, as in Kodi. Available on Windows, Linux,
+macOS, inside the Android app and from the server page; LG TVs and iPhones get it through the server. It works from Italy.
+
+Palinsestra contains neither the WorldLiveTV component nor its lists: it downloads them from their authors when you turn it
+on. A [separate component](sidecar/wltv_resolver/README.md) runs it without Kodi; it needs Python, which the install scripts
+set up on their own (the Android app carries its own). [Step-by-step guide, in Italian](docs/guide/worldlivetv.md).
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*
 
@@ -212,7 +219,8 @@ Python; see the [guide](docs/guide/worldlivetv.md).
 | Server | Automated tests; installation on Ubuntu 24.04 and Debian 13; full Docker image; LXC container on a test Proxmox VE 9.3 and on a home one | A real NAS, ARM |
 | VPN | On Linux with test servers | A real VPN service, Windows and macOS |
 | DRM channels | ClearKey on Linux with Chrome | Widevine and PlayReady with a real licence, Windows |
-| WorldLiveTV | Automated tests | Real channels |
+| WorldLiveTV | Automated tests; from a home network in Italy (29 Dec 2026) the real list catalogue, same as Kodi 21, and 13 channels out of 17 answering | Video on screen; Mac, Android, a home server |
+| YouTube and Twitch | On Linux | Windows, macOS, Android, LG TV |
 | Gestures, proxy, shared favourites | Automated tests | Real use |
 
 ## 💻 Platforms
@@ -223,7 +231,7 @@ Python; see the [guide](docs/guide/worldlivetv.md).
 | macOS | Works with real channels (tried on macOS 27.3) |
 | Windows | Works (tried on a real PC) |
 | LG TVs (webOS 22 and later) | In testing, standalone or with the server; [managed from a phone or computer, also from the app, with playlists kept in sync](docs/guide/gestire-da-un-altro-dispositivo.md): [guide, in Italian](docs/guide/tv-lg.md) |
-| Android · Android TV · Google TV | Project written (gestures and picture-in-picture included), never built; no VPN and no automatic 50/60 Hz switching |
+| Android · Android TV · Google TV | Project written (gestures, picture-in-picture, remote control, VPN and WorldLiveTV included), built, never started; no automatic 50/60 Hz switching |
 | Fire TV Stick (Fire OS) | Same as Android (same app) |
 | Fire TV on Vega OS | Under evaluation (cannot run Android apps) |
 | iPhone · iPad | Project written, never built; no recordings, VPN or DRM channels; distribution to be evaluated |
@@ -234,7 +242,7 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 ## 🔭 What is missing
 
 - **Real-world trials**: recordings, VPN and DRM channels on Windows and macOS, first of all
-- **Phones and TVs**: building and trying Android, Android TV and iOS, a couch-friendly interface, automatic 50/60 Hz
+- **Phones and TVs**: trying Android, Android TV and Fire TV on real devices, building iOS, automatic 50/60 Hz, WorldLiveTV inside the LG TV app
 - **Player**: teletext and DVB subtitles on real channels, quality limits per Wi-Fi or mobile network
 - **Recordings**: HLS channels with audio separate from video
 - **Channels**: LCN for more countries (today Italy, France, United States, Hong Kong; only from sources that allow reuse), playlists from SFTP

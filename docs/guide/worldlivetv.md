@@ -41,7 +41,7 @@ quasi sempre lo sistema l'installazione di Palinsestra.
 | **TV LG** | solo passando dal **server** | [Con il server](#con-il-server) |
 | **Kodi**, **VLC** e altri lettori | solo passando dal **server** | come sopra |
 
-**Su Android** l'app porta con sé il suo Python (per questo pesa circa 19 MB in più): **Aggiungi playlist › WorldLiveTV**
+**Su Android** l'app porta con sé il suo Python (per questo pesa circa 19 MB in più, circa 64 in tutto): **Aggiungi playlist › WorldLiveTV**
 funziona come sul computer, anche con il solo telecomando. Il componente di WorldLiveTV non è nell'app: si scarica dai suoi
 autori la prima volta, quindi serve Internet. Questa parte è stata compilata ma **mai avviata su un dispositivo vero**: se
 la provi, [raccontaci com'è andata](problemi.md#chiedere-aiuto).
@@ -188,7 +188,7 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
 - Alcuni canali si vedono solo dal loro Paese.
 - Se un sito cambia, il canale può fermarsi finché WorldLiveTV non aggiorna il suo componente. L'aggiornamento arriva da
   solo.
-- Su TV e telefoni, senza il server, questi canali non si aprono.
+- Sulla TV LG, su iPhone e in Kodi o VLC, senza il server, questi canali non si aprono. Su Android sì: sono dentro l'app.
 
 ## Se un canale non parte
 
