@@ -18,6 +18,11 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [x] Proxmox di casa: container creato con il comando automatico
 - [ ] Proxmox di casa: `--wizard`, aggiornamento, registrazioni su un NAS, un backup e un ripristino
 - [x] GitHub Pages attivo: https://konjikinoyami1991.github.io/Palinsestra/ (dopo ogni modifica a `site/` si avvia a mano il workflow `site`)
+- [x] Pagina: «TV e telefoni» (Fire TV, Android TV, TV LG, telefoni, browser di altre TV) e `site/tv/` da aprire con Downloader (richiesta
+      utente). Chiede a GitHub se i file della release ci sono: finché mancano lo dice, poi i link compaiono da soli
+- [ ] Dopo la release: provare la pagina «TV e telefoni» su una Fire TV e un'Android TV vere, poi citarla nelle guide delle TV
+- [ ] `/installa` del server e dell'app: con Chrome recente ogni telefono dichiara «Android 10; K», quindi ad Android 8 e 9 propone il
+      file sbagliato (resta «Scegli tu la versione»)
 - [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
 
 ## Installare senza chiavette (richiesta utente: "un sistema semplice per installare palinsestra senza usare chiavette")

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Palinsestra contributors -->
+<!--
+  La pagina che si apre sulla TV (dall'app Downloader) o sul telefono: tasti grandi, si usa con le
+  frecce, e propone il file adatto. Sintassi semplice: i browser delle TV sono vecchi.
+  Prova: node tools/test_site.js
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Scarica Palinsestra</title>
+<style>
+:root { color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; min-height: 100vh; background: #1c5a4c; color: #fff; font: 1.25rem/1.5 system-ui, Roboto, sans-serif; padding: 5vh 5vw }
+main { max-width: 46rem; margin: auto }
+h1 { font-size: 2.2rem; line-height: 1.1; margin: 0 0 1rem }
+p { margin: 0 0 1rem }
+.file { display: block; margin: 0 0 1rem; padding: 1rem 1.4rem; border-radius: .8rem; border: 3px solid transparent; background: #ffd166; color: #13201c; text-decoration: none; font-weight: 700 }
+.file span { display: block; font-weight: 400; font-size: 1rem }
+.file.other { background: #12453a; color: #fff }
+a { color: #fff }
+:focus { outline: 4px solid #fff; outline-offset: 4px }
+ol { padding-left: 1.4rem; margin: 1.4rem 0 }
+li { margin-bottom: .4rem }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Scarica Palinsestra</h1>
+  <div id="out"><p>Un momento…</p></div>
+  <noscript><p>I file sono qui: <a href="https://github.com/KonjikiNoYami1991/Palinsestra/releases">github.com/KonjikiNoYami1991/Palinsestra/releases</a></p></noscript>
+</main>
+<script>
+(function () {
+  'use strict';
+  var REPO = 'KonjikiNoYami1991/Palinsestra', RELEASES = 'https://github.com/' + REPO + '/releases';
+  var it = /^it\b/i.test(navigator.language || ''), out = document.getElementById('out');
+  function L(a, b) { return it ? a : b; }
+  document.documentElement.lang = it ? 'it' : 'en';
+  document.title = L('Scarica Palinsestra', 'Download Palinsestra');
+  document.getElementById('title').textContent = document.title;
+
+  // La versione di Android, o 0 se non si sa. "Android 10; K" è la risposta uguale per tutti dei
+  // browser recenti, non la versione vera: allora si chiede in un altro modo.
+  function version(then) {
+    var ua = navigator.userAgent, m = /Android (\d+)/.exec(ua), more = navigator.userAgentData;
+    if (m && !/Android 10; K\b/.test(ua)) return then(+m[1]);
+    if (!more || !more.getHighEntropyValues || (more.platform !== 'Android' && !m)) return then(0);
+    more.getHighEntropyValues(['platformVersion']).then(function (v) { then(parseInt(v.platformVersion, 10) || 0); }, function () { then(0); });
+  }
+  function button(name, main, title, text) {
+    return '<a class="file' + (main ? '' : ' other') + '" href="' + RELEASES + '/latest/download/' + name + '">' + title + '<span>' + text + '</span></a>';
+  }
+  function show(names) {
+    version(function (v) {
+      if (v && v < 8) { out.innerHTML = '<p>' + L('Questo dispositivo ha Android ' + v + ': è troppo vecchio, serve almeno Android 8.', 'This device has Android ' + v + ': it is too old, at least Android 8 is needed.') + '</p>'; return; }
+      var get = L('Scarica Palinsestra', 'Download Palinsestra');
+      var a = ['palinsestra-standard.apk', L('Android 10 o più recente, Fire OS 8 e 14', 'Android 10 or later, Fire OS 8 and 14')];
+      var b = ['palinsestra-legacy.apk', L('Android 8 e 9, Fire OS 7', 'Android 8 and 9, Fire OS 7')];
+      if (names.indexOf(a[0]) < 0 || names.indexOf(b[0]) < 0) { out.innerHTML = '<p>' + L('I file da installare non sono ancora pubblicati. Riprova più avanti.', 'The files to install are not published yet. Try again later.') + '</p>'; return; }
+      var first = v && v < 10 ? b : a, second = first === a ? b : a;
+      out.innerHTML = (v ? '<p>' + L('Questo dispositivo ha Android ' + v + ': il file giusto è il primo.', 'This device has Android ' + v + ': the first file is the right one.') + '</p>'
+        : '<p>' + L('Scegli secondo la versione del dispositivo. Su una Fire TV sta in La mia Fire TV › Informazioni.', 'Choose by the version of the device. On a Fire TV it is in My Fire TV › About.') + '</p>')
+        + button(first[0], true, get, first[1]) + button(second[0], !v, v ? L('L\'altra versione', 'The other version') : get, second[1])
+        + '<ol><li>' + L('Scarica, poi scegli Installa.', 'Download, then choose Install.') + '</li><li>' + L('Se dice che non può installare da qui, apri Impostazioni, permettilo e torna indietro.', 'If it says it cannot install from here, open Settings, allow it and go back.') + '</li><li>'
+        + L('Alla fine togli quel permesso.', 'At the end take that permission away.') + '</li></ol>';
+      out.querySelector('a').focus();
+    });
+  }
+  function failed() { out.innerHTML = '<p>' + L('Non riesco a chiedere a GitHub se i file ci sono. Riprova tra poco, o guarda qui:', 'I cannot ask GitHub whether the files are there. Try again soon, or look here:') + ' <a href="' + RELEASES + '">' + RELEASES.replace('https://', '') + '</a></p>'; }
+  var r = new XMLHttpRequest();
+  r.open('GET', 'https://api.github.com/repos/' + REPO + '/releases/latest');
+  r.onload = function () {
+    if (r.status === 404) return show([]);
+    if (r.status !== 200) return failed();
+    show((JSON.parse(r.responseText).assets || []).map(function (x) { return x.name; }));
+  };
+  r.onerror = failed;
+  r.send();
+})();
+</script>
+</body>
+</html>

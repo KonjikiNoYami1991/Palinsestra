@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 //
-// Prova la pagina site/index.html: compila i campi in un browser e passa ogni comando allo script
+// Prova le pagine di site/. Quella principale: compila i campi in un browser e passa ogni comando allo script
 // vero, con --dry-run e un Proxmox finto. Pagina e script devono accettare e rifiutare le stesse
-// cose. Uso: node tools/test_site.js (servono Playwright, bash e ssh-keygen).
+// cose. Uso: node tools/test_site.js [server|tv] (senza nulla, tutto; servono Playwright, bash e ssh-keygen).
 'use strict';
 const { chromium } = require('playwright');
 const { spawnSync, execFileSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
 
+const half = process.argv[2];
 const root = path.resolve(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
 const fake = {
@@ -78,6 +79,7 @@ const wrong = [
   const text = () => page.textContent('#output');
   const blocked = () => page.isDisabled('#copy');
 
+  if (half !== 'tv') {
   for (const [target, values, want] of good) {
     await open(target, values);
     const cmd = await text(), r = run(target, cmd), name = `${target} ${JSON.stringify(values)}`;
@@ -114,8 +116,63 @@ const wrong = [
     await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
     check(`${target} ${how} ${lang} largo ${width}`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
+  }
+  if (half !== 'server') {
+  // TV e telefoni: GitHub finto, prima senza file pubblicati e poi con.
+  const inside = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+  const qr = inside('tv/ui/qr.js');
+  check('codice QR uguale a tv/ui/qr.js', inside('site/index.html').includes(qr.slice(qr.indexOf('const qr'), qr.indexOf('if (typeof module')).trimEnd()));
+  let names = null;
+  const files = ['palinsestra-standard.apk', 'palinsestra-legacy.apk', 'palinsestra-tv-lg.ipk'];
+  const github = (r) => names === 'giù' ? r.abort() : r.fulfill({ status: names ? 200 : 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(names ? { assets: names.map((name) => ({ name })) } : {}) });
+  await page.route('https://api.github.com/**', github);
+  const devices = { fire: ['', 'fire8', 'fire7', 'fire6', 'vega'], android: ['', 'android10', 'android8', 'android7'], lg: ['', 'webos22', 'webos6'], phone: ['', 'android10', 'android7'], other: [''] };
+  const wide = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  for (names of [null, files, 'giù']) for (const device in devices) for (const version of devices[device]) for (const via of ['web', 'server', 'app', 'browser']) {
+    const lang = via === 'app' ? 'en' : 'it', name = `tv ${device} ${version} ${via} ${names === files}`;
+    await page.setViewportSize({ width: version ? 340 : 1280, height: 800 });
+    await open('tv', { device, version, via, address: '192.168.7.9' }, { lang });
+    if (device !== 'other') await page.waitForTimeout(30);
+    const html = await page.innerHTML('#tv-result'), links = html.match(/releases\/latest\/download\/[\w.-]+/g) || [];
+    check(name + ' larghezza', await wide());
+    check(name + ' vuoto', (await page.innerText('#tv-result')).length > 80 && !/undefined|null|NaN/.test(html), html);
+    if (names !== files) check(name + ' senza file niente link', !links.length && !html.includes('github.io/Palinsestra/tv'), links);
+    const no = ['fire6', 'vega', 'android7', 'webos6'].includes(version);
+    if (no) check(name + ' non installabile', !links.length && !/Downloader/.test(html));
+    if (names === files && !no && via === 'server') {
+      const want = ['fire7', 'android8'].includes(version) ? [files[1]] : version === 'fire8' || version === 'android10' ? [files[0]] : device === 'lg' ? [files[2]] : device === 'other' ? [] : files.slice(0, 2);
+      check(name + ' file giusti', links.map((l) => l.split('/').pop()).join() === want.join(), links);
+    }
+  }
+  names = files;
+  for (const [typed, want] of [['192.168.1.10', 'http://192.168.1.10:8750'], ['http://nas.lan:9000/x', 'http://nas.lan:9000'], ['https://tv.casa.example', 'https://tv.casa.example'], ['192.168.1.300', null], ['a b', null], ['"><img src=x>', null], ['1.2.3.4:99999', null], ['javascript:alert(1)', null]]) {
+    await open('tv', { device: 'fire', via: 'server' });
+    await page.fill('#tv-address', typed);
+    const href = await page.locator('#tv-result a.main').count() ? await page.getAttribute('#tv-result a.main', 'href') : null;
+    check(`indirizzo «${typed}»`, href === (want && want + '/#h-install'), href);
+    check(`indirizzo «${typed}» segnalato`, !!(await page.textContent('#tv-address-e')) === !want);
+  }
+  // I pulsanti cambiano davvero le scelte, e tornando al server il comando c'è ancora.
+  await open('tv');
+  await page.click('#tv-device-lg'); await page.click('#tv-version-webos22'); await page.click('#tv-via-app');
+  check('scelte coi pulsanti', /Passphrase/.test(await page.innerText('#tv-result')) && await page.getAttribute('#tv-via-app', 'aria-pressed') === 'true');
+  await page.click('label:has(#t-linux)');
+  check('dalle TV al comando', /server-linux/.test(await text()) && await page.isHidden('#tv'));
+  // La paginetta da aprire sulla TV.
+  const agents = { 'Android 9; AFTMM': 'legacy', 'Android 11; AFTKA': 'standard', 'Android 14; AFTX': 'standard', 'Android 7.1.2; AFTN': 'vecchio', 'Android 10; K': 'scegli', 'X11; Linux x86_64': 'scegli' };
+  for (names of [null, files, 'giù']) for (const [ua, want] of Object.entries(agents)) {
+    const ctx = await browser.newContext({ userAgent: `Mozilla/5.0 (Linux; ${ua}) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36`, viewport: { width: 960, height: 540 }, locale: 'it-IT' }), tv = await ctx.newPage();
+    await tv.addInitScript(() => { Object.defineProperty(navigator, 'userAgentData', { value: undefined }); });
+    await tv.route('https://api.github.com/**', github);
+    await tv.goto(`file://${root}/site/tv/index.html`); await tv.waitForTimeout(80);
+    const main = await tv.locator('a.file:not(.other)').evaluateAll((l) => l.map((a) => a.href.split('/').pop())), all = await tv.locator('a.file').count(), body = await tv.innerText('body');
+    if (names !== files) check(`pagina TV ${ua} ${names}`, !all, body);
+    else check(`pagina TV ${ua}`, want === 'vecchio' ? !all && /troppo vecchio/.test(body) : want === 'scegli' ? all === 2 : main.join() === `palinsestra-${want}.apk` && await tv.evaluate(() => document.activeElement.classList.contains('file')), body + main);
+    await ctx.close();
+  }
+  }
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
-  console.log(failed ? `✗ pagina: ${failed} di ${count} controlli non riusciti` : `✓ pagina: ${count} controlli`);
+  console.log(failed ? `✗ pagina: ${failed} di ${count} controlli non riusciti` : `✓ pagina${half ? ' ' + half : ''}: ${count} controlli`);
   process.exit(failed ? 1 : 0);
 })();
