@@ -422,7 +422,7 @@ if ($DryRun -or (Test-Path $Go)) {
         $ErrorActionPreference = 'Continue'
         $GoEnv = @{
             GOROOT = $GoDir; GOTOOLCHAIN = 'local'; GOWORK = 'off'; CGO_ENABLED = '0'; GOOS = 'windows'; GOARCH = 'amd64'
-            GOFLAGS = '-mod=readonly -modcacherw'; GOMODCACHE = (Join-Path $Tools 'go-moduli'); GOCACHE = (Join-Path $Tools 'go-cache')
+            GOFLAGS = '-mod=readonly -modcacherw'; GOMODCACHE = (Join-Path $Tools 'go-modules'); GOCACHE = (Join-Path $Tools 'go-cache')
         }
         $Before = @{}
         foreach ($Name in $GoEnv.Keys) {
@@ -460,7 +460,7 @@ Invoke-Step (Select-Text "Metto tutto in $Dest" "Moving everything to $Dest") {
     }
     # La versione di prima si butta solo quando la nuova è al suo posto. Windows può tenere
     # occupati i file ancora per qualche secondo dopo la chiusura.
-    $OldApp = "$Dest.vecchia"
+    $OldApp = "$Dest.old"
     if (Test-Path $OldApp) { Remove-Item -Recurse -Force $OldApp }
     for ($Try = 1; ; $Try++) {
         try {
@@ -477,7 +477,8 @@ Invoke-Step (Select-Text "Metto tutto in $Dest" "Moving everything to $Dest") {
         }
     }
     if ($State) { $script:Swapped = $true }
-    Remove-Item -Recurse -Force $OldApp -ErrorAction SilentlyContinue
+    # .vecchia e go-moduli sono i nomi usati fino al 30/12/2026.
+    Remove-Item -Recurse -Force $OldApp, "$Dest.vecchia", (Join-Path $Tools 'go-moduli') -ErrorAction SilentlyContinue
 }
 # L'addon WorldLiveTV vuole Python con il modulo requests: in un ambiente a
 # parte, dentro la cartella dell'app. Se manca, tutto il resto funziona.

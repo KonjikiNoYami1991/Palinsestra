@@ -214,7 +214,7 @@ void main() {
     );
     expect(XtreamLogin.isSource(source.location), isTrue);
     expect(XtreamLogin.isSource('$base/lista.m3u'), isFalse);
-    final media = XtreamMedia(vault, path: '${tmp.path}/c/catalogo.db');
+    final media = XtreamMedia(vault, path: '${tmp.path}/c/catalog.db');
     addTearDown(media.close);
     await media.refresh(source);
     expect(seen, hasLength(4));

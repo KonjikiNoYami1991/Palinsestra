@@ -40,6 +40,8 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
   `tools/check.sh vpn`.
 - `sidecar/wltv_resolver/`: Python, risolve `plugin://plugin.video.wltvhelper/...` (le playlist
   WorldLiveTV non hanno URL diretti). Processo separato.
+- `site/index.html`: la pagina che compone i comandi del server (GitHub Pages, pubblicata solo a mano). Ogni opzione corrisponde a un
+  parametro degli script in `install/`, con le stesse regole: cambiandone uno si cambia l'altra. Verifica: `node tools/test_site.js`.
 - `third_party/`: dipendenze native: SQLite e mimalloc incluse, libmpv e ANGLE scaricate dai siti di origine (mai nel repository); `tools/deps.sh`.
 - Dettagli: `docs/ARCHITECTURE.md`.
 

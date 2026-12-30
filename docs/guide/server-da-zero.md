@@ -130,14 +130,15 @@ Copia tutto il riquadro, incollalo e premi Invio:
 $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update --lang it
 ```
 
-Ci mette qualche minuto e non fa domande. ✅ **Ha funzionato se** finisce con **✓ Palinsestra Server è acceso**, l'indirizzo e il **token**. Il token è la password del
+Ci mette qualche minuto e non fa domande: se preferisci scegliere un passo alla volta, aggiungi ` --wizard` in fondo all'ultima riga. ✅ **Ha funzionato se** finisce con **✓ Palinsestra Server è acceso**, l'indirizzo e il **token**. Il token è la password del
 server: copialo e custodiscilo.
 
 Da adesso il server si accende da solo insieme al sistema. Si possono aggiungere, in fondo all'ultima riga:
 
 | Opzione | Che cosa fa |
 |---|---|
-| `--recordings /mnt/registrazioni` | registra in un'altra cartella: [prima va collegata](mount-point.md) |
+| `--recordings /mnt/recordings` | registra in un'altra cartella: [prima va collegata](mount-point.md) |
+| `--wizard` | installazione guidata: una domanda alla volta |
 | `--port 8751` | usa un'altra porta |
 | `--worldlivetv` | aggiunge i [canali WorldLiveTV](worldlivetv.md) |
 

@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Palinsestra contributors -->
+<!--
+  Compone il comando (o il file compose) per installare Palinsestra Server. Un file solo, senza
+  dipendenze: nulla esce dal browser. Le opzioni sono in FIELDS, più sotto: ognuna corrisponde a un
+  parametro di install/proxmox-lxc.sh, server-linux.sh o server-docker.sh, con le stesse regole.
+  Prova: node tools/test_site.js
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Installa Palinsestra Server</title>
+<meta name="description" content="Scegli dove installare Palinsestra Server (Proxmox, Linux o Docker) e copia il comando già pronto.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%231c5a4c'/%3E%3Cpath d='M4 4h8M4 8h5M4 12h7' stroke='%23ffd166' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0e1613); --ink: light-dark(#13201c, #eef4f1); --soft: light-dark(#50625c, #a9bbb4);
+  --panel: light-dark(#f1f5f3, #17221e); --line: light-dark(#c9d4cf, #34453f); --field: light-dark(#ffffff, #0b120f);
+  --brand: #1c5a4c; --accent: light-dark(#1c5a4c, #7fdcc0); --on-accent: light-dark(#ffffff, #06261d);
+  --sun: #ffd166; --bad: light-dark(#a92314, #ffb4a8); --bad-bg: light-dark(#fdeae7, #3a1a15); }
+:root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+html { scroll-padding: 16px }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip }
+.wrap { max-width: 1240px; margin: auto; padding-inline: max(16px, 3vw) }
+a { color: var(--accent) }
+h1, h2, h3, p { margin: 0 }
+h2 { font-size: 1.375rem; line-height: 1.2 }
+h3 { font-size: 1.0625rem }
+button, input, select { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; box-shadow: 0 0 0 2px #13201c }
+
+header { background: var(--brand); color: #fff }
+header .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; padding-block: 26px 74px; align-items: start }
+header h1 { font-size: clamp(2rem, 4.6vw, 3.1rem); line-height: 1.05; letter-spacing: -.02em; font-weight: 750 }
+header p { font-size: 1.0625rem; max-width: 60ch; margin-top: 10px; color: #dcebe5 }
+header nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: end }
+header nav a, header nav button { color: #fff; background: none; border: 1px solid #ffffff66; border-radius: 99px; padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none }
+header nav :hover { background: #ffffff1f }
+
+/* Dove installare: tre strade, appoggiate sul bordo della fascia. */
+#targets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: -50px; padding: 0; border: 0 }
+#targets legend, .out-of-sight { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+#targets label { background: var(--bg); border: 2px solid var(--line); border-radius: 14px; padding: 16px 18px; cursor: pointer; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 14px; align-content: start }
+#targets label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+#targets label:has(:focus-visible) { outline: 3px solid var(--sun); outline-offset: 2px }
+#targets input { position: absolute; opacity: 0 }
+#targets svg { width: 40px; height: 40px; grid-row: span 2; color: var(--accent) }
+#targets b { font-size: 1.125rem }
+#targets span { color: var(--soft); font-size: .9375rem }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 500px); gap: 28px 36px; padding-block: 28px 64px; align-items: start }
+#ask { display: grid; gap: 32px }
+#ask > section { display: grid; gap: 14px }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px }
+.choices button { text-align: start; background: var(--panel); border: 2px solid transparent; border-radius: 12px; padding: 12px 16px; min-height: 44px }
+.choices button[aria-pressed=true] { border-color: var(--accent); background: var(--bg) }
+.choices b, .choices span { display: block }
+.choices span { color: var(--soft); font-size: .9375rem }
+.pills { display: flex; flex-wrap: wrap; gap: 6px }
+.pills button { background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 0 18px; min-height: 44px }
+.pills button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent) }
+
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 20px 24px }
+.field { display: grid; gap: 6px; align-content: start }
+.field.wide { grid-column: 1 / -1 }
+.field label, .field .label { font-weight: 650 }
+.field input:not([type=range], [type=checkbox]), .field select { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--field) }
+.field input::placeholder { color: var(--soft); opacity: .85 }
+.field small, .note { color: var(--soft); font-size: .875rem; line-height: 1.45 }
+.field.bad input, .field.bad select { border-color: var(--bad); border-width: 2px }
+.field .error { color: var(--bad); font-size: .9375rem; font-weight: 600 }
+.field .error:empty { display: none }
+.slide { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 16px; align-items: center }
+.slide input[type=range] { width: 100%; accent-color: var(--accent); height: 44px; margin: 0 }
+.slide input[type=text] { text-align: end; font-variant-numeric: tabular-nums }
+.unit { position: relative } .unit input { padding-inline-end: 44px !important; text-align: end; font-variant-numeric: tabular-nums }
+.unit span { position: absolute; inset-inline-end: 12px; top: 0; line-height: 46px; color: var(--soft) }
+.check { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 12px; align-items: start; cursor: pointer; min-height: 44px }
+.check input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--accent) }
+.check b { font-weight: 650 } .check small { display: block; font-weight: 400 }
+details { border-top: 1px solid var(--line) }
+#ask details:last-of-type { border-bottom: 1px solid var(--line) }
+summary { cursor: pointer; padding: 14px 0; font-weight: 650; min-height: 44px }
+summary span { color: var(--soft); font-weight: 400; font-size: .9375rem }
+details .fields { padding-block: 6px 24px }
+.box { background: var(--panel); border-radius: 12px; padding: 16px 18px; display: grid; gap: 8px }
+
+/* Il risultato resta in vista mentre si sceglie. */
+#result { position: sticky; top: 16px; display: grid; gap: 18px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 16px; background: var(--panel); padding: 20px }
+#result pre { margin: 0; background: #0b1a15; color: #e6f3ed; border-radius: 10px; padding: 16px; font: .875rem/1.6 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 46vh; overflow-y: auto; tab-size: 2 }
+#result pre.yaml { white-space: pre; overflow-x: auto }
+#result pre i { font-style: normal; color: var(--sun) }
+.actions { display: flex; flex-wrap: wrap; gap: 8px }
+.main { flex: 1 1 180px; background: var(--sun); color: #13201c; border: 0; border-radius: 10px; min-height: 50px; font-weight: 700; padding: 0 20px }
+.main:disabled { background: var(--line); color: var(--soft); cursor: not-allowed }
+.plain { background: none; border: 1px solid var(--line); border-radius: 10px; min-height: 44px; padding: 0 14px }
+.plain:hover { border-color: var(--accent) }
+#problems { background: var(--bad-bg); border-radius: 10px; padding: 12px 16px }
+#problems ul { margin: 4px 0 0; padding-inline-start: 18px }
+#problems button { background: none; border: 0; padding: 4px 0; text-decoration: underline; text-align: start; color: var(--bad) }
+#warnings { display: grid; gap: 6px; font-size: .9375rem }
+#warnings p { border-radius: 10px; padding: 10px 14px; background: light-dark(#fff1cc, #3a2f12) }
+ol { margin: 0; padding-inline-start: 22px; display: grid; gap: 8px }
+ol code, .box code, small code, p code { background: light-dark(#e2eae6, #24332d); border-radius: 5px; padding: 1px 5px; font: .9em ui-monospace, Consolas, Menlo, monospace; overflow-wrap: anywhere }
+ol pre code { all: unset }
+dialog { border: 0; border-radius: 16px; padding: 24px; width: min(560px, calc(100vw - 32px)); background: var(--bg); color: var(--ink) }
+dialog::backdrop { background: #000a }
+dialog form { display: grid; gap: 14px }
+dialog textarea { width: 100%; min-height: 120px; font: .9375rem/1.5 ui-monospace, Consolas, monospace; color: inherit; background: var(--field); border: 1px solid var(--line); border-radius: 9px; padding: 12px }
+#jump { display: none; position: sticky; bottom: 12px; margin: 0 auto -50px; width: fit-content; z-index: 5; padding: 0 26px; box-shadow: 0 4px 18px #0006 }
+#toast { position: fixed; inset: auto 16px 16px; margin: auto; width: fit-content; max-width: calc(100vw - 32px); background: #13201c; color: #fff; border: 1px solid #ffffff44; border-radius: 10px; padding: 12px 18px; z-index: 9 }
+footer { background: var(--brand); color: #dcebe5; font-size: .9375rem }
+footer .wrap { padding-block: 26px; display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center }
+footer a { color: #fff } footer p { flex: 1 1 320px }
+
+@media (max-width: 940px) {
+  main { grid-template-columns: minmax(0, 1fr) }
+  #result { position: static; max-height: none }
+  #jump:not([hidden]) { display: block }
+}
+@media (max-width: 640px) {
+  header .wrap { grid-template-columns: minmax(0, 1fr); padding-top: 14px }
+  header nav { justify-content: start; grid-row: 1; margin-bottom: 10px }
+  #targets { grid-template-columns: minmax(0, 1fr) }
+  #targets label { padding: 12px 14px }
+}
+@media (prefers-reduced-motion: no-preference) { #targets label, .choices button, .pills button { transition: border-color .15s, background .15s } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div><h1 data-t="title"></h1><p data-t="intro"></p></div>
+  <nav><button type="button" id="lang"></button><a href="https://github.com/KonjikiNoYami1991/Palinsestra">GitHub</a></nav>
+</div></header>
+
+<div class="wrap">
+  <fieldset id="targets"><legend data-t="where"></legend></fieldset>
+  <main>
+    <div id="ask">
+      <section aria-labelledby="h-action"><h2 id="h-action" data-t="action"></h2><div class="pills" id="actions"></div></section>
+      <section id="modes-box" aria-labelledby="h-mode"><h2 id="h-mode" data-t="mode"></h2><div class="choices" id="modes"></div></section>
+      <section id="options" aria-labelledby="h-options"><h2 id="h-options" data-t="options"></h2><div class="fields" id="basic"></div><div id="more"></div></section>
+      <section id="guided" class="box"></section>
+      <section class="box" id="about"></section>
+    </div>
+    <div id="result" aria-live="off">
+      <h2 id="result-title"></h2>
+      <pre id="output" tabindex="0"></pre>
+      <div id="problems" role="alert" hidden></div>
+      <div class="actions">
+        <button type="button" class="main" id="copy"></button>
+        <button type="button" class="plain" id="download"></button>
+      </div>
+      <div id="warnings"></div>
+      <div id="steps"></div>
+      <div class="actions">
+        <button type="button" class="plain" id="link" data-t="link"></button>
+        <button type="button" class="plain" id="import" data-t="import"></button>
+        <button type="button" class="plain" id="reset" data-t="reset"></button>
+      </div>
+    </div>
+  </main>
+  <button type="button" class="main" id="jump"></button>
+</div>
+
+<footer><div class="wrap"><p data-t="private"></p><a data-t="guides" href="https://github.com/KonjikiNoYami1991/Palinsestra/blob/main/docs/guide/README.md"></a><a data-t="source" href="https://github.com/KonjikiNoYami1991/Palinsestra/tree/main/install"></a></div></footer>
+
+<dialog id="paste" aria-labelledby="paste-title"><form method="dialog">
+  <h2 id="paste-title" data-t="pasteTitle"></h2><p data-t="pasteText"></p>
+  <textarea id="paste-text" aria-labelledby="paste-title" spellcheck="false" autocapitalize="off"></textarea>
+  <p class="error" id="paste-error" role="alert"></p>
+  <div class="actions"><button class="main" id="paste-ok" value="ok" data-t="load"></button><button class="plain" value="no" data-t="cancel"></button></div>
+</form></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+{
+const REPO = 'https://github.com/KonjikiNoYami1991/Palinsestra';
+const RAW = 'https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh';
+const GUIDE = REPO + '/blob/main/docs/guide/';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+
+/* ------------------------------------------------------------------ testi: [italiano, inglese] */
+let lang = 0;
+const L = (pair) => Array.isArray(pair) ? pair[lang] : pair;
+const TEXT = {
+  title: ['Installa Palinsestra Server', 'Install Palinsestra Server'],
+  intro: ['Scegli dove metterlo e che cosa ti serve. Il comando si scrive da solo mentre scegli: copialo, incollalo, fatto.',
+    'Choose where it goes and what you need. The command writes itself as you choose: copy it, paste it, done.'],
+  where: ['Dove vuoi installarlo?', 'Where do you want to install it?'],
+  action: ['Che cosa vuoi fare?', 'What do you want to do?'],
+  mode: ['Come vuoi andare avanti?', 'How do you want to proceed?'],
+  options: ['Le tue scelte', 'Your choices'],
+  link: ['Copia il link a queste scelte', 'Copy a link to these choices'],
+  import: ['Carica un comando', 'Load a command'],
+  reset: ['Ricomincia', 'Start again'],
+  private: ['Questa pagina non invia nulla: le tue scelte restano in questo browser.', 'This page sends nothing: your choices stay in this browser.'],
+  guides: ['Tutte le guide', 'All the guides (in Italian)'],
+  source: ['Leggi gli script prima di lanciarli', 'Read the scripts before running them'],
+  pasteTitle: ['Carica un comando', 'Load a command'],
+  pasteText: ['Incolla un comando di Palinsestra che hai già usato, o un link a queste scelte: ritrovi tutto nei campi, pronto da cambiare.',
+    'Paste a Palinsestra command you already used, or a link to these choices: everything goes back into the fields, ready to change.'],
+  load: ['Carica', 'Load'], cancel: ['Annulla', 'Cancel'],
+};
+
+/* -------------------------------------------------------------------- regole, come negli script */
+const int = (min, max) => (v) => /^\d{1,9}$/.test(v) && +v >= min && +v <= max ? null
+  : [`Serve un numero tra ${min} e ${max}`, `A number between ${min} and ${max} is needed`];
+const ip4 = (v) => /^(\d{1,3}\.){3}\d{1,3}$/.test(v) && v.split('.').every((n) => +n < 256);
+const like = (re, it, en) => (v) => re.test(v) ? null : [it, en];
+const zone = (v) => { try { new Intl.DateTimeFormat('en', { timeZone: v }); if (/^[A-Za-z][A-Za-z0-9_+\/-]*$/.test(v)) return null; } catch { /* non esiste */ }
+  return ['Non esiste: per l\'Italia è Europe/Rome', 'It does not exist: write it like Europe/Rome']; };
+const folder = (v) => !/^\//.test(v) ? ['Serve il percorso completo, che comincia con /', 'The full path is needed, starting with /']
+  : /[^A-Za-z0-9._\/-]/.test(v) ? ['Solo lettere senza accento, numeri, punti e trattini: niente spazi', 'Only plain letters, digits, dots and hyphens: no spaces']
+  : /(^|\/)\.\.?(\/|$)/.test(v) || /\/\//.test(v) ? ['Scrivi il percorso per intero, senza . e ..', 'Write the whole path, without . and ..']
+  : !/^\/[^\/]+\/[^\/]+/.test(v) ? ['Serve una cartella dedicata, per esempio /mnt/recordings', 'A dedicated folder is needed, for example /mnt/recordings'] : null;
+const hostFolder = (v) => folder(v)
+  || (/^\/(etc|usr|boot|proc|sys|dev|run|tmp|bin|sbin|lib[^\/]*)\//.test(v) ? ['È una cartella di sistema: scegline un\'altra', 'That is a system folder: choose another one'] : null)
+  || (/^\/mnt\/pve\/[^\/]+\/?$/.test(v) ? [`Usa una cartella dentro il NAS, per esempio ${v.replace(/\/$/, '')}/palinsestra`, `Use a folder inside the NAS, for example ${v.replace(/\/$/, '')}/palinsestra`] : null);
+const sshKey = (v) => {
+  if (/PRIVATE KEY/.test(v)) return ['Questa è la chiave PRIVATA: non darla a nessuno. Serve quella che finisce in .pub', 'This is the PRIVATE key: never give it to anyone. The one ending in .pub is needed'];
+  if (/^\/[A-Za-z0-9._\/-]+$/.test(v)) return null;
+  const m = /^(ssh-[a-z0-9-]+|ecdsa-[a-z0-9-]+|sk-[a-z0-9@.-]+) ([A-Za-z0-9+\/]{40,}={0,3})( [^'\n]*)?$/.exec(v);
+  let ok = false;
+  // Dentro la chiave c'è scritto di nuovo il suo tipo, dopo quattro byte di lunghezza.
+  try { ok = !!m && atob(m[2]).slice(4, 4 + m[1].length) === m[1]; } catch { /* non è base64 */ }
+  return ok ? null : ['Non è una chiave pubblica completa: comincia con ssh- e sta tutta su una riga', 'This is not a complete public key: it starts with ssh- and is all on one line'];
+};
+
+/* ------------------------------------------------------------------------------------- opzioni
+   k: nome; o: parametro dello script; d: valore di partenza (non finisce nel comando);
+   t: slide, text, select, check; show: quando compare; no: parametro che vale quando è spento. */
+const zoneHere = (() => { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; return zone(z) || z === 'UTC' ? 'Europe/Rome' : z; } catch { return 'Europe/Rome'; } })();
+const PORT_HINT = ['L\'ultima parte dell\'indirizzo da aprire nel browser. Cambiala solo se la 8750 è già occupata.', 'The last part of the address to open in the browser. Change it only if 8750 is already taken.'];
+const WLTV = { k: 'worldlivetv', o: '--worldlivetv', t: 'check', l: ['Canali WorldLiveTV', 'WorldLiveTV channels'],
+  h: ['Il componente che apre le playlist WorldLiveTV. Se non sai che cosa sono, lascia spento: si aggiunge anche dopo.', 'The component that opens WorldLiveTV playlists. If you do not know them leave it off: it can be added later.'] };
+const FIELDS = {
+  proxmox: [
+    { k: 'cores', o: '--cores', t: 'slide', d: '2', stops: [1, 2, 3, 4, 6, 8, 12, 16], unit: '', check: int(1, 512), l: ['Processori', 'Processors'],
+      h: ['2 bastano per la casa. Con 4 l\'installazione finisce prima.', '2 are enough for a home. With 4 the installation is faster.'] },
+    { k: 'memory', o: '--memory', t: 'slide', d: '2048', stops: [1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384], unit: 'MB', check: int(1024, 4194304), l: ['Memoria', 'Memory'],
+      h: ['2048 MB sono 2 GB: vanno bene quasi sempre. 4096 per liste con decine di migliaia di canali.', '2048 MB are 2 GB: almost always fine. 4096 for lists with tens of thousands of channels.'] },
+    { k: 'disk', o: '--disk', t: 'slide', d: (s) => s.recordings ? '12' : '32', stops: [8, 12, 16, 24, 32, 48, 64, 96, 128, 256, 512, 1024], unit: 'GB', check: int(8, 65536), l: ['Disco', 'Disk'],
+      h: ['Se registri qui dentro, conta circa 3-5 GB per ogni ora in alta definizione. Dopo si può solo ingrandire.', 'If you record in here, allow about 3-5 GB per hour in high definition. Later it can only grow.'] },
+    { k: 'recordings', o: '--recordings', t: 'text', wide: 1, p: ['vuoto = nel disco del container', 'empty = on the container disk'], check: hostFolder, l: ['Cartella delle registrazioni', 'Recordings folder'],
+      h: ['Per un NAS aggiungilo prima in Datacenter › Storage. Se lì si chiama <code>nas</code>, scrivi <code>/mnt/pve/nas/palinsestra</code>. Il backup di Proxmox non comprende questa cartella.',
+        'For a NAS, first add it in Datacenter › Storage. If it is called <code>nas</code> there, write <code>/mnt/pve/nas/palinsestra</code>. The Proxmox backup does not include this folder.'] },
+    { k: 'ipmode', t: 'select', d: 'dhcp', l: ['Indirizzo in rete', 'Network address'], list: [['dhcp', ['Lo dà il router (consigliato)', 'From the router (recommended)']], ['static', ['Lo scelgo io', 'I choose it']]],
+      h: ['Con il router, poi conviene riservargli l\'indirizzo: alla fine lo script dice quale.', 'With the router, it is best to reserve the address later: at the end the script says which one.'] },
+    { k: 'ip', o: '--ip', t: 'text', must: 1, show: (s) => s.ipmode === 'static', p: '192.168.1.10/24', l: ['Indirizzo fisso', 'Fixed address'],
+      check: (v) => { const m = /^(.+)\/(\d{1,2})$/.exec(v); return m && ip4(m[1]) && +m[2] >= 1 && +m[2] <= 32 ? null : ['Serve l\'indirizzo seguito da /24, per esempio 192.168.1.10/24', 'The address followed by /24 is needed, for example 192.168.1.10/24']; },
+      h: ['Un indirizzo libero della tua rete, seguito da <code>/24</code>.', 'A free address of your network, followed by <code>/24</code>.'] },
+    { k: 'gateway', o: '--gateway', t: 'text', must: 1, show: (s) => s.ipmode === 'static', p: '192.168.1.1', check: (v) => ip4(v) ? null : ['Serve un indirizzo, per esempio 192.168.1.1', 'An address is needed, for example 192.168.1.1'],
+      l: ['Indirizzo del router', 'Router address'], h: ['Di solito finisce con .1 o .254.', 'It usually ends with .1 or .254.'] },
+    { ...WLTV, wide: 1 },
+    { k: 'new', o: '--new', t: 'check', wide: 1, l: ['Ho già un Palinsestra su questo Proxmox e ne voglio un altro', 'I already have a Palinsestra on this Proxmox and want another one'],
+      h: ['Se è spento e ce n\'è già uno, lo script aggiorna quello e lascia stare le scelte qui sopra.', 'If this is off and there is one already, the script updates it and ignores the choices above.'] },
+
+    { g: 'container', k: 'hostname', o: '--hostname', t: 'text', d: 'palinsestra', check: like(/^(?!-)[A-Za-z0-9-]{1,63}(?<!-)$/, 'Solo lettere, numeri e trattini', 'Only letters, digits and hyphens'), l: ['Nome', 'Name'], h: ['Come lo vedrai nell\'elenco di Proxmox.', 'How it appears in the Proxmox list.'] },
+    { g: 'container', k: 'id', o: '--id', t: 'text', num: 1, p: ['il primo libero', 'the first free one'], check: int(100, 999999999), l: ['Numero del container', 'Container number'], h: ['Da 100 in su, non ancora usato.', 'From 100 up, not in use yet.'] },
+    { g: 'container', k: 'storage', o: '--storage', t: 'text', p: ['il più adatto', 'the most suitable'], check: like(/^[A-Za-z][A-Za-z0-9._-]*$/, 'Scrivi il nome come appare in Proxmox', 'Write the name as shown in Proxmox'), l: ['Storage del disco', 'Disk storage'],
+      h: ['Il nome che leggi a sinistra in Proxmox, per esempio <code>local-lvm</code>. Meglio non su un NAS.', 'The name on the left in Proxmox, for example <code>local-lvm</code>. Better not on a NAS.'] },
+    { g: 'container', k: 'template', o: '--template-storage', t: 'text', p: ['il primo adatto', 'the first suitable'], check: like(/^[A-Za-z][A-Za-z0-9._-]*$/, 'Scrivi il nome come appare in Proxmox', 'Write the name as shown in Proxmox'), l: ['Storage del modello di Debian', 'Debian template storage'], h: ['Dove tenere il file da cui nasce il container, di solito <code>local</code>.', 'Where to keep the file the container is made from, usually <code>local</code>.'] },
+    { g: 'container', k: 'swap', o: '--swap', t: 'text', num: 1, d: '512', unit: 'MB', check: int(0, 1048576), l: ['Memoria di scorta (swap)', 'Spare memory (swap)'], h: ['Sul disco. 0 = nessuna.', 'On the disk. 0 = none.'] },
+    { g: 'container', k: 'timezone', o: '--timezone', t: 'text', zones: 1, p: ['automatico', 'automatic'], check: zone, l: ['Fuso orario', 'Time zone'], h: ['Conta per l\'ora delle registrazioni. Per l\'Italia è <code>Europe/Rome</code>.', 'It matters for recording times. For example <code>Europe/London</code>.'] },
+    { g: 'container', k: 'tags', o: '--tags', t: 'text', p: 'tv,media', check: like(/^[A-Za-z0-9_][A-Za-z0-9_.+-]*(,[A-Za-z0-9_][A-Za-z0-9_.+-]*)*$/, 'Parole separate da virgole, senza spazi', 'Words separated by commas, no spaces'), l: ['Altre etichette', 'More tags'], h: ['Oltre a «palinsestra», separate da virgole.', 'Besides «palinsestra», separated by commas.'] },
+    { g: 'container', k: 'port', o: '--port', t: 'text', num: 1, d: '8750', check: int(1024, 65535), l: ['Porta del server', 'Server port'], h: PORT_HINT },
+    { g: 'container', k: 'onboot', no: '--no-onboot', t: 'check', d: true, l: ['Si accende insieme a Proxmox', 'Starts with Proxmox'], h: ['Così le registrazioni riprendono anche dopo un blackout.', 'So recordings resume even after a power cut.'] },
+    { g: 'container', k: 'protection', o: '--protection', t: 'check', l: ['Protetto dalle cancellazioni', 'Protected from deletion'], h: ['Proxmox rifiuta di eliminarlo per sbaglio.', 'Proxmox refuses to delete it by mistake.'] },
+
+    { g: 'network', k: 'bridge', o: '--bridge', t: 'text', p: ['il primo, di solito vmbr0', 'the first, usually vmbr0'], check: like(/^[A-Za-z][A-Za-z0-9_.-]{0,14}$/, 'Un nome come vmbr0', 'A name such as vmbr0'), l: 'Bridge', h: ['La presa di rete virtuale. Va bene anche il nome di una VNet SDN.', 'The virtual network socket. The name of an SDN VNet works too.'] },
+    { g: 'network', k: 'vlan', o: '--vlan', t: 'text', num: 1, p: ['nessuna', 'none'], check: int(1, 4094), l: 'VLAN', h: ['Il numero della rete separata, se le usi.', 'The number of the separate network, if you use them.'] },
+    { g: 'network', k: 'dns', o: '--dns', t: 'text', p: ['automatici', 'automatic'], check: like(/^[0-9A-Fa-f.:]*[.:][0-9A-Fa-f.:]*(,[0-9A-Fa-f.:]*[.:][0-9A-Fa-f.:]*)*$/, 'Indirizzi separati da virgole, per esempio 1.1.1.1,9.9.9.9', 'Addresses separated by commas, for example 1.1.1.1,9.9.9.9'), l: 'DNS', h: ['Chi traduce i nomi dei siti in indirizzi.', 'What turns site names into addresses.'] },
+    { g: 'network', k: 'search', o: '--search-domain', t: 'text', p: ['automatico', 'automatic'], check: like(/^[A-Za-z0-9][A-Za-z0-9.-]*(,[A-Za-z0-9][A-Za-z0-9.-]*)*$/, 'Un dominio come casa.lan', 'A domain such as home.lan'), l: ['Dominio di ricerca', 'Search domain'], h: ['Serve solo a chi ha nomi di rete propri.', 'Only for those with their own network names.'] },
+    { g: 'network', k: 'ipv6mode', t: 'select', d: '', l: 'IPv6', list: [['', ['Spento', 'Off']], ['auto', ['Automatico (SLAAC)', 'Automatic (SLAAC)']], ['dhcp', 'DHCPv6'], ['static', ['Indirizzo fisso', 'Fixed address']]], h: ['In casa di solito non serve.', 'Usually not needed at home.'] },
+    { g: 'network', k: 'ipv6', o: '--ipv6', t: 'text', must: 1, show: (s) => s.ipv6mode === 'static', p: 'fd00::10/64', check: like(/^[0-9A-Fa-f:]*:[0-9A-Fa-f:]*\/\d{1,3}$/, 'Per esempio fd00::10/64', 'For example fd00::10/64'), l: ['Indirizzo IPv6', 'IPv6 address'] },
+    { g: 'network', k: 'gateway6', o: '--gateway6', t: 'text', show: (s) => s.ipv6mode === 'static', p: 'fd00::1', check: like(/^[0-9A-Fa-f:]*:[0-9A-Fa-f:]*$/, 'Per esempio fd00::1', 'For example fd00::1'), l: ['Router IPv6', 'IPv6 router'] },
+    { g: 'network', k: 'mtu', o: '--mtu', t: 'text', num: 1, p: ['quella del bridge', 'the one of the bridge'], check: int(1280, 65535), l: 'MTU', h: ['La dimensione dei pacchetti, di solito 1500.', 'The packet size, usually 1500.'] },
+    { g: 'network', k: 'mac', o: '--mac', t: 'text', p: ['a caso', 'random'], check: like(/^[0-9a-f][02468ace](:[0-9a-f]{2}){5}$/i, 'Sei coppie come BC:24:11:0A:0B:0C, con la seconda cifra pari', 'Six pairs such as BC:24:11:0A:0B:0C, with an even second digit'), l: ['Indirizzo MAC', 'MAC address'], h: ['Utile se il router ha già un indirizzo riservato.', 'Useful if the router already has an address reserved.'] },
+
+    { g: 'access', k: 'password', o: '--ask-password', t: 'check', wide: 1, l: ['Imposta una password di root', 'Set a root password'],
+      h: ['Te la chiede lo script, nella Shell: scritta qui resterebbe nella cronologia dei comandi. Serve solo per la Console di Proxmox; senza, si entra con <code>pct enter</code>.', 'The script asks for it, in the Shell: written here it would stay in the command history. Only needed for the Proxmox Console; without it, use <code>pct enter</code>.'] },
+    { g: 'access', k: 'sshkey', o: '--ssh-key', t: 'text', wide: 1, quote: 1, p: 'ssh-ed25519 AAAA…', check: sshKey, l: ['Chiave SSH pubblica di root', 'SSH public key for root'],
+      h: ['Per entrare in SSH. Va bene anche un file di Proxmox che la contiene, come <code>/root/.ssh/authorized_keys</code>.', 'To log in with SSH. A file of Proxmox containing it works too, such as <code>/root/.ssh/authorized_keys</code>.'] },
+
+    { g: 'test', k: 'dryrun', o: '--dry-run', t: 'check', l: ['Fammi solo vedere', 'Just show me'], h: ['Scrive che cosa farebbe, senza creare nulla.', 'Writes what it would do, without creating anything.'] },
+    { g: 'test', k: 'keep', o: '--keep', t: 'check', l: ['Se va male, non cancellare', 'If it fails, do not delete'], h: ['Lascia il container a metà, per poterci guardare dentro.', 'Leaves the unfinished container, so you can look inside.'] },
+  ],
+  linux: [
+    { k: 'recordings', o: '--recordings', t: 'text', wide: 1, p: ['vuoto = insieme ai dati del server', 'empty = with the server data'], check: folder, l: ['Cartella delle registrazioni', 'Recordings folder'],
+      h: [`Per un NAS o un altro disco, prima va collegato a questo sistema: <a href="${GUIDE}mount-point.md">come si fa</a>. Poi scrivi qui la cartella, per esempio <code>/mnt/recordings</code>.`, `For a NAS or another disk, connect it to this system first: <a href="${GUIDE}mount-point.md">how to</a> (in Italian). Then write the folder here, for example <code>/mnt/recordings</code>.`] },
+    { k: 'port', o: '--port', t: 'text', num: 1, d: '8750', check: int(1024, 65535), l: ['Porta del server', 'Server port'], h: PORT_HINT },
+    WLTV,
+    { k: 'dryrun', o: '--dry-run', t: 'check', l: ['Fammi solo vedere', 'Just show me'], h: ['Scrive che cosa farebbe, senza installare nulla.', 'Writes what it would do, without installing anything.'] },
+  ],
+  docker: [
+    { k: 'base', only: 'compose', t: 'text', wide: 1, must: 1, d: '/srv/palinsestra', check: folder, l: ['Cartella dei dati', 'Data folder'],
+      h: ['Playlist, impostazioni, password e token, in cartelle normali e mai in volumi nascosti: per il backup basta copiarla. Su un NAS Synology, per esempio, <code>/volume1/docker/palinsestra</code>.', 'Playlists, settings, passwords and token, in normal folders and never in hidden volumes: for a backup, just copy it. On a Synology NAS, for example, <code>/volume1/docker/palinsestra</code>.'] },
+    { k: 'recordings', o: '--recordings', t: 'text', wide: 1, p: ['vuoto = insieme ai dati', 'empty = with the data'], check: folder, l: ['Cartella delle registrazioni', 'Recordings folder'], h: ['Un disco più grande, se ce l\'hai. Deve poterci scrivere l\'utente del server.', 'A bigger disk, if you have one. The server user must be able to write there.'] },
+    { k: 'backups', only: 'compose', t: 'text', wide: 1, p: ['vuoto = insieme ai dati', 'empty = with the data'], check: folder, l: ['Cartella delle copie di sicurezza', 'Backup folder'], h: ['Il server copia da solo i suoi archivi. Meglio su un altro disco o su un NAS.', 'The server copies its databases by itself. Better on another disk or on a NAS.'] },
+    { k: 'port', o: '--port', t: 'text', num: 1, d: '8750', check: int(1, 65535), l: ['Porta', 'Port'], h: PORT_HINT },
+    { k: 'timezone', o: '--timezone', t: 'text', zones: 1, d: () => mode() === 'compose' ? zoneHere : '', p: 'Europe/Rome', check: zone, l: ['Fuso orario', 'Time zone'], h: ['Conta per l\'ora delle registrazioni.', 'It matters for recording times.'] },
+    { ...WLTV, wide: 1 },
+    { g: 'user', only: 'compose', k: 'uid', t: 'text', num: 1, must: 1, d: '1000', check: int(1, 2147483647), l: ['Numero utente (UID)', 'User number (UID)'], h: ['Chi possiede le cartelle. Lo dice il comando <code>id</code>.', 'Who owns the folders. The <code>id</code> command tells you.'] },
+    { g: 'user', only: 'compose', k: 'gid', t: 'text', num: 1, must: 1, d: '1000', check: int(1, 2147483647), l: ['Numero gruppo (GID)', 'Group number (GID)'], h: ['Anche questo lo dice <code>id</code>.', 'Also shown by <code>id</code>.'] },
+    { g: 'server', only: 'compose', k: 'minfree', t: 'text', num: 1, d: '5', unit: 'GB', check: int(0, 100000), l: ['Spazio da lasciare libero', 'Space to keep free'], h: ['Sotto questa soglia il server smette di registrare.', 'Below this the server stops recording.'] },
+    { g: 'server', only: 'compose', k: 'backuphours', t: 'text', num: 1, d: '24', unit: ['ore', 'h'], check: int(0, 8760), l: ['Una copia di sicurezza ogni', 'One backup every'], h: ['0 = mai.', '0 = never.'] },
+    { g: 'server', only: 'compose', k: 'backupkeep', t: 'text', num: 1, d: '7', check: int(1, 365), l: ['Copie da tenere', 'Backups to keep'] },
+    { g: 'server', only: 'compose', k: 'publicurl', t: 'text', p: 'https://tv.casa.example', check: like(/^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._~\/-]*)?$/, 'Un indirizzo che comincia con http:// o https://', 'An address starting with http:// or https://'), l: ['Indirizzo pubblico', 'Public address'], h: ['Solo dietro un reverse proxy. Non aprire mai la porta sul router.', 'Only behind a reverse proxy. Never open the port on the router.'] },
+    { g: 'server', only: 'compose', k: 'restart', t: 'select', d: 'unless-stopped', l: ['Riavvio', 'Restart'], list: [['unless-stopped', ['Sempre, tranne se lo fermo io', 'Always, unless I stop it']], ['always', ['Sempre', 'Always']], ['no', ['Mai da solo', 'Never by itself']]] },
+    { k: 'dryrun', only: 'command', o: '--dry-run', t: 'check', wide: 1, l: ['Fammi solo vedere', 'Just show me'], h: ['Scrive che cosa farebbe, senza avviare nulla.', 'Writes what it would do, without starting anything.'] },
+  ],
+};
+const GROUPS = {
+  container: ['Container', ['nome, numero, storage, fuso orario, porta', 'name, number, storage, time zone, port']],
+  network: [['Rete', 'Network'], ['bridge, VLAN, DNS, IPv6, MTU, MAC', 'bridge, VLAN, DNS, IPv6, MTU, MAC']],
+  access: [['Accesso', 'Access'], ['password, chiave SSH', 'password, SSH key']],
+  test: [['Prove', 'Tests'], ['vedere senza fare, tenere il container se va male', 'look without doing, keep the container if it fails']],
+  user: [['Utente', 'User'], ['a chi appartengono i file', 'who owns the files']],
+  server: ['Server', ['spazio libero, copie di sicurezza, reverse proxy, riavvio', 'free space, backups, reverse proxy, restart']],
+};
+const TARGETS = {
+  proxmox: ['Proxmox', ['Crea da solo un container con il server già acceso.', 'Creates a container by itself, with the server already running.'],
+    '<rect x="5" y="6" width="30" height="8" rx="2"/><rect x="5" y="17" width="30" height="8" rx="2"/><rect x="5" y="28" width="30" height="8" rx="2" fill="currentColor"/><path d="M10 10h.1M10 21h.1M29 10h1M29 21h1"/>'],
+  linux: [['Linux già pronto', 'Existing Linux'], ['Debian o Ubuntu: un PC, una macchina virtuale o un container fatti da te.', 'Debian or Ubuntu: a PC, virtual machine or container of your own.'],
+    '<rect x="4" y="7" width="32" height="22" rx="3"/><path d="M10 14l5 4-5 4M18 23h8M14 35h12"/>'],
+  docker: ['Docker', ['Un NAS o un computer dove Docker c\'è già.', 'A NAS or a computer that already has Docker.'],
+    '<path d="M20 4l15 8v16l-15 8-15-8V12z"/><path d="M5 12l15 8 15-8M20 20v16"/><path d="M20 20l15-8v16l-15 8z" fill="currentColor"/>'],
+};
+const ACTIONS = { install: ['Installare', 'Install'], update: ['Aggiornare', 'Update'], uninstall: ['Eliminare', 'Remove'] };
+const MODES = {
+  auto: [['Automatica', 'Automatic'], ['Scegli qui sotto. Il comando poi non fa domande.', 'Choose below. The command then asks no questions.']],
+  command: [['Automatica', 'Automatic'], ['Scegli qui sotto. Il comando scarica, configura e avvia.', 'Choose below. The command downloads, configures and starts.']],
+  compose: ['docker-compose.yml', ['Un file completo, per Portainer, Dockge, i NAS o la riga di comando.', 'A complete file, for Portainer, Dockge, NAS apps or the command line.']],
+  wizard: [['Guidata', 'Guided'], ['Lo script ti fa le domande, una alla volta, dove lo lanci.', 'The script asks you, one question at a time, where you run it.']],
+};
+const modesOf = (t) => t === 'docker' ? ['command', 'compose', 'wizard'] : ['auto', 'wizard'];
+
+/* --------------------------------------------------------------------------------------- stato */
+const KEY = 'palinsestra-installa';
+const fresh = () => ({ target: 'proxmox', action: 'install', modes: {}, values: { proxmox: {}, linux: {}, docker: {} }, ids: '' });
+let S = fresh();
+const mode = () => modesOf(S.target).includes(S.modes[S.target]) ? S.modes[S.target] : modesOf(S.target)[0];
+const start = (f, s) => typeof f.d === 'function' ? f.d(s) : f.d ?? (f.t === 'check' ? false : '');
+// Il valore in uso, anche se è quello di partenza.
+function state() {
+  const mine = S.values[S.target], out = {};
+  for (const f of FIELDS[S.target]) out[f.k] = mine[f.k] ?? '';
+  for (const f of FIELDS[S.target]) if (mine[f.k] === undefined) out[f.k] = start(f, out);
+  return out;
+}
+const visible = (f, s) => (!f.only || f.only === mode()) && (!f.show || f.show(s));
+const configuring = () => S.action === 'install' && mode() !== 'wizard';
+function problems(s) {
+  if (S.action !== 'install') {
+    const e = S.ids && int(100, 999999999)(S.ids);
+    return S.target === 'proxmox' && e ? [{ f: { k: 'ids', l: ['Numero del container', 'Container number'] }, e }] : [];
+  }
+  if (!configuring()) return [];
+  const list = [];
+  for (const f of FIELDS[S.target]) {
+    if (!visible(f, s) || f.t === 'check' || f.t === 'select') continue;
+    const v = s[f.k];
+    const e = v === '' ? (f.must || (f.d && f.t !== 'slide' && start(f, s) !== '') || f.t === 'slide' ? ['Qui serve un valore', 'A value is needed here'] : null) : f.check?.(v);
+    if (e) list.push({ f, e });
+  }
+  if (S.target === 'proxmox' && s.ipmode === 'static' && !list.some((p) => p.f.k === 'ip' || p.f.k === 'gateway') && s.ip.split('/')[0] === s.gateway)
+    list.push({ f: FIELDS.proxmox.find((f) => f.k === 'ip'), e: ['È l\'indirizzo del router: scegline un altro, libero', 'That is the router address: choose another, free one'] });
+  return list;
+}
+const num = (ip) => ip.split('.').reduce((n, p) => n * 256 + +p, 0);
+function warnings(s) {
+  const w = [];
+  if (!configuring()) return w;
+  const bad = problems(s).length;
+  if (S.target === 'proxmox' && !bad) {
+    if (s.ipmode === 'static') {
+      const [a, m] = s.ip.split('/'), size = 2 ** (32 - m);
+      if (Math.floor(num(a) / size) !== Math.floor(num(s.gateway) / size)) w.push(['Indirizzo e router non sembrano della stessa rete: ricontrolla i numeri.', 'Address and router do not seem to be on the same network: check the numbers.']);
+      if (+m === 32) w.push(['Con /32 il container di solito non raggiunge il router: in casa si usa /24.', 'With /32 the container usually cannot reach the router: at home /24 is used.']);
+    }
+    if (!s.recordings && +s.disk < 16) w.push(['Con meno di 16 GB e le registrazioni qui dentro lo spazio finisce subito.', 'With less than 16 GB and recordings in here, space runs out quickly.']);
+  }
+  if (S.target === 'docker' && +s.port < 1024 && !bad) w.push(['Le porte sotto 1024 spesso sono già usate dal NAS stesso.', 'Ports below 1024 are often already used by the NAS itself.']);
+  if (s.recordings && !bad) w.push(['Le registrazioni in quella cartella non entrano nel backup del server: salvale a parte.', 'Recordings in that folder are not part of the server backup: save them separately.']);
+  return w;
+}
+
+/* ------------------------------------------------------------------------------------- risultato */
+const quote = (v) => /^[A-Za-z0-9_@%+=:,.\/-]+$/.test(v) ? v : `'${v}'`;
+function options(s) {
+  const o = [];
+  for (const f of FIELDS[S.target]) {
+    if (!visible(f, s) || (!f.o && !f.no)) continue;
+    const v = s[f.k];
+    if (f.t === 'check') { if (v && f.o) o.push(f.o); if (!v && f.no) o.push(f.no); }
+    else if (v !== '' && v !== start(f, s)) o.push(`${f.o} ${f.quote ? quote(v) : v}`);
+  }
+  if (['auto', 'dhcp'].includes(s.ipv6mode)) o.push('--ipv6 ' + s.ipv6mode);
+  return o;
+}
+const FETCH = `{ command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
+{ [ -d ~/Palinsestra ] || git clone ${REPO}.git ~/Palinsestra; } &&
+`;
+function command(s) {
+  const lang = '--lang ' + L(['it', 'en']);
+  const id = S.ids ? ['--id ' + S.ids] : [];
+  if (S.target === 'proxmox') {
+    const o = S.action === 'install' ? (mode() === 'wizard' ? ['--wizard'] : options(s)) : S.action === 'update' ? ['--update', ...id] : ['--uninstall', ...id];
+    return [`bash <(curl -fsSL ${RAW}) ${lang}`, ...o].join(' ');
+  }
+  const script = S.target === 'linux' ? '$(command -v sudo) ~/Palinsestra/install/server-linux.sh' : '~/Palinsestra/install/server-docker.sh';
+  if (S.action === 'uninstall') return S.target === 'linux' ? `${script} --uninstall ${lang}` : '(cd ~/Palinsestra/server && docker compose --profile wltv down)';
+  const o = S.action === 'install' ? (mode() === 'wizard' ? ['--wizard'] : options(s)) : [];
+  return FETCH + [script, '--update', lang, ...o].join(' ');
+}
+let secret = '';
+function compose(s) {
+  if (!secret) secret = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const base = s.base.replace(/\/+$/, ''), c = (it, en) => '  # ' + L([it, en]);
+  const env = [`TZ: ${s.timezone}`, 'PALINSESTRA_SECRETS_FILE: /secrets/credentials.json'];
+  if (s.minfree !== '5') env.push(`PALINSESTRA_RECORDINGS_MIN_FREE_GB: "${s.minfree}"`);
+  if (s.backuphours !== '24') env.push(`PALINSESTRA_BACKUP_HOURS: "${s.backuphours}"`);
+  if (s.backupkeep !== '7') env.push(`PALINSESTRA_BACKUP_KEEP: "${s.backupkeep}"`);
+  if (s.publicurl) env.push(`PALINSESTRA_PUBLIC_URL: ${s.publicurl}`);
+  if (s.worldlivetv) env.push('PALINSESTRA_WLTV_URL: http://wltv:8765', `PALINSESTRA_WLTV_TOKEN: ${secret}`);
+  const vol = [`${base}/data:/data:Z${c('playlist, impostazioni, token', 'playlists, settings, token')}`, `${base}/secrets:/secrets:Z${c('password delle playlist', 'playlist passwords')}`];
+  if (s.recordings) vol.push(`${s.recordings.replace(/\/+$/, '')}:/data/recordings`);
+  if (s.backups) vol.push(`${s.backups.replace(/\/+$/, '')}:/data/backups`);
+  const hard = `    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: ${s.restart === 'no' ? '"no"' : s.restart}
+`;
+  return `# Palinsestra Server: ${REPO}
+name: palinsestra
+services:
+  palinsestra:
+    build:
+      context: ${REPO}.git#main
+      dockerfile: server/Dockerfile
+    image: palinsestra-server
+    user: "${s.uid}:${s.gid}"
+    ports:
+      - "${s.port}:8750"
+    environment:
+${env.map((e) => '      ' + e).join('\n')}
+    volumes:
+${vol.map((v) => '      - ' + v).join('\n')}
+${hard}${s.worldlivetv ? `
+  wltv:
+    build: ${REPO}.git#main:sidecar/wltv_resolver
+    image: palinsestra-wltv
+    init: true
+    user: "${s.uid}:${s.gid}"
+    environment:
+      PALINSESTRA_WLTV_TOKEN: ${secret}
+    volumes:
+      - ${base}/data-wltv:/data:Z
+    tmpfs: [/tmp]
+${hard}` : ''}`;
+}
+const isYaml = () => S.target === 'docker' && S.action === 'install' && mode() === 'compose';
+
+/* ------------------------------------------------------------------- che cosa fare col risultato */
+const code = (s) => `<code>${esc(s)}</code>`;
+const guide = (page, it, en) => `<a href="${GUIDE}${page}">${L([it, en])}</a>`;
+function steps(s) {
+  const port = configuring() ? s.port || '8750' : '8750', out = [];
+  if (isYaml()) {
+    const base = s.base.replace(/\/+$/, ''), own = [`${base}/data`, `${base}/secrets`, ...(s.worldlivetv ? [`${base}/data-wltv`] : [])].join(' ');
+    out.push(L(['Crea le cartelle, dal terminale del NAS o del computer con Docker:', 'Create the folders, from the terminal of the NAS or computer with Docker:'])
+      + `<pre id="folders"><code>${esc(`sudo mkdir -p ${own}\nsudo chown ${s.uid}:${s.gid} ${own}\nsudo chmod 700 ${base}/secrets`)}</code></pre>`);
+    out.push(L([`Salva il file come ${code('docker-compose.yml')} in ${code(base)}, poi da quella cartella: ${code('sudo docker compose up -d --build')}. In Portainer: Stacks › Add stack › Web editor, e incolla.`,
+      `Save the file as ${code('docker-compose.yml')} in ${code(base)}, then from that folder: ${code('sudo docker compose up -d --build')}. In Portainer: Stacks › Add stack › Web editor, and paste.`]));
+    out.push(L([`La prima volta costruisce il server e ci vuole qualche minuto. Leggi il token con ${code(`sudo cat ${base}/data/server-token`)} e apri ${code(`http://INDIRIZZO:${port}`)}`,
+      `The first time it builds the server, which takes a few minutes. Read the token with ${code(`sudo cat ${base}/data/server-token`)} and open ${code(`http://ADDRESS:${port}`)}`]));
+    if (s.recordings || s.backups) out.push(L([`Le altre cartelle devono già esistere, ed essere scrivibili dall'utente ${code(s.uid)}.`, `The other folders must already exist and be writable by user ${code(s.uid)}.`]));
+    return out;
+  }
+  if (S.target === 'proxmox') out.push(L(['Nella pagina di Proxmox fai clic sul nome del nodo, sotto Datacenter, poi su <b>Shell</b>.', 'In the Proxmox page click the node name, under Datacenter, then <b>Shell</b>.']));
+  else out.push(L(['Apri il terminale del computer che farà da server, o collegati in SSH.', 'Open the terminal of the computer that will be the server, or connect with SSH.']));
+  out.push(L(['Incolla (clic destro, oppure Ctrl + Maiusc + V) e premi Invio.', 'Paste (right click, or Ctrl + Shift + V) and press Enter.']));
+  if (S.action === 'uninstall') {
+    out.push(L(S.target === 'proxmox' ? [`Chiede conferma: scrivi ${code('s')} e premi Invio. Prima salva i tuoi dati in un file dentro ${code('/root')}.`, `It asks for confirmation: type ${code('y')} and press Enter. First it saves your data in a file inside ${code('/root')}.`]
+      : S.target === 'linux' ? [`Chiede conferma: scrivi ${code('s')} e premi Invio. I dati restano in ${code('/var/lib/palinsestra')}.`, `It asks for confirmation: type ${code('y')} and press Enter. The data stays in ${code('/var/lib/palinsestra')}.`]
+      : [`I dati restano in ${code('~/Palinsestra/server')}: se non ti servono più, elimina la cartella ${code('~/Palinsestra')}.`, `The data stays in ${code('~/Palinsestra/server')}: if you no longer need it, delete the ${code('~/Palinsestra')} folder.`]));
+    return out;
+  }
+  if (S.action === 'install' && mode() === 'wizard') out.push(L(['Rispondi alle domande: frecce per spostarti, Tab per i pulsanti, Invio per confermare. Ogni risposta è già compilata.', 'Answer the questions: arrows to move, Tab for the buttons, Enter to confirm. Every answer is already filled in.']));
+  if (configuring() && s.password) out.push(L(['Quando la chiede, scrivi due volte la password: mentre scrivi non si vede nulla.', 'When asked, type the password twice: nothing shows while you type.']));
+  out.push(L(['Aspetta qualche minuto: scorre molto testo, è normale. Ha funzionato se in fondo leggi <b>✓</b>, l\'indirizzo da aprire e il <b>token</b>, la password del server.', 'Wait a few minutes: a lot of text scrolls by, that is normal. It worked if at the bottom you read <b>✓</b>, the address to open and the <b>token</b>, the password of the server.']));
+  return out;
+}
+
+/* --------------------------------------------------------------------------------------- disegno */
+function fieldHtml(f, s) {
+  const v = s[f.k], id = 'f-' + f.k, hint = f.h ? `<small id="${id}-h">${L(f.h)}</small>` : '';
+  const wide = f.wide ? ' wide' : '', about = `aria-describedby="${id}-h ${id}-e"`;
+  if (f.t === 'check') return `<div class="field${wide}"><label class="check"><input type="checkbox" id="${id}" data-k="${f.k}" ${v ? 'checked' : ''}><span><b>${L(f.l)}</b>${hint}</span></label></div>`;
+  let control;
+  if (f.t === 'select') control = `<select id="${id}" data-k="${f.k}">${f.list.map(([x, l]) => `<option value="${x}" ${x === v ? 'selected' : ''}>${L(l)}</option>`).join('')}</select>`;
+  else {
+    const numeric = f.num || f.t === 'slide';
+    control = `<input id="${id}" data-k="${f.k}" type="text" ${numeric ? 'inputmode="numeric"' : ''} ${f.zones ? 'list="zones"' : ''} value="${esc(v)}" placeholder="${esc(L(f.p) ?? '')}" autocomplete="off" autocapitalize="off" spellcheck="false" ${about}>`;
+    if (f.unit) control = `<div class="unit">${control}<span>${L(f.unit)}</span></div>`;
+    if (f.t === 'slide') control = `<div class="slide"><input type="range" data-slide="${f.k}" min="0" max="${f.stops.length - 1}" step="1" value="${near(f, v)}" aria-label="${esc(L(f.l))}">${control}</div>`;
+  }
+  return `<div class="field${wide}${f.t === 'slide' ? ' wide' : ''}"><label for="${id}">${L(f.l)}</label>${control}<div class="error" id="${id}-e"></div>${hint}</div>`;
+}
+const near = (f, v) => f.stops.reduce((b, x, i) => Math.abs(x - v) < Math.abs(f.stops[b] - v) ? i : b, 0);
+
+// Ridisegna i campi: solo quando cambia che cosa si vede, così non si perde il cursore.
+let shape = '';
+function drawForm(s) {
+  const now = JSON.stringify([S.target, S.action, mode(), lang, FIELDS[S.target].filter((f) => visible(f, s)).map((f) => f.k)]);
+  if (now === shape) return;
+  const keep = document.activeElement?.id, open = new Set([...document.querySelectorAll('#more details[open]')].map((d) => d.dataset.g));
+  shape = now;
+  document.documentElement.lang = L(['it', 'en']);
+  document.title = L(TEXT.title);
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = L(TEXT[e.dataset.t]);
+  $('lang').textContent = L(['English', 'Italiano']);
+  $('targets').innerHTML = `<legend>${L(TEXT.where)}</legend>` + Object.entries(TARGETS).map(([k, [name, text, art]]) =>
+    `<label><input type="radio" name="target" id="t-${k}" value="${k}" ${k === S.target ? 'checked' : ''}><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${art}</svg><b>${L(name)}</b><span>${L(text)}</span></label>`).join('');
+  $('actions').innerHTML = Object.entries(ACTIONS).map(([k, l]) => `<button type="button" id="a-${k}" data-action="${k}" aria-pressed="${k === S.action}">${L(l)}</button>`).join('');
+  $('modes-box').hidden = S.action !== 'install';
+  $('modes').innerHTML = modesOf(S.target).map((k) => `<button type="button" id="m-${k}" data-mode="${k}" aria-pressed="${k === mode()}"><b>${L(MODES[k][0])}</b><span>${L(MODES[k][1])}</span></button>`).join('');
+  $('options').hidden = !configuring();
+  if (configuring()) {
+    const shown = FIELDS[S.target].filter((f) => visible(f, s));
+    $('basic').innerHTML = shown.filter((f) => !f.g).map((f) => fieldHtml(f, s)).join('');
+    $('more').innerHTML = [...new Set(shown.map((f) => f.g).filter(Boolean))].map((g) =>
+      `<details data-g="${g}" ${open.has(g) ? 'open' : ''}><summary>${L(GROUPS[g][0])} <span>${L(GROUPS[g][1])}</span></summary><div class="fields">${shown.filter((f) => f.g === g).map((f) => fieldHtml(f, s)).join('')}</div></details>`).join('');
+  } else { $('basic').innerHTML = ''; $('more').innerHTML = ''; }
+  $('guided').hidden = configuring();
+  $('guided').innerHTML = S.action === 'install'
+    ? `<h3>${L(['Qui non c\'è altro da scegliere', 'Nothing else to choose here'])}</h3><p>${L(['Lo script propone una risposta a ogni domanda, controlla ciò che scrivi e alla fine mostra il riepilogo: finché non confermi non cambia nulla.', 'The script suggests an answer to every question, checks what you type and shows a summary at the end: nothing changes until you confirm.'])}</p>`
+    : (S.action === 'update' ? `<p>${L(['Playlist, impostazioni e registrazioni restano come sono.', 'Playlists, settings and recordings stay as they are.'])}${S.target === 'docker' ? ' ' + L([`Se avevi usato il file compose: dalla sua cartella, ${code('sudo docker compose build --pull && sudo docker compose up -d')}`, `If you used the compose file: from its folder, ${code('sudo docker compose build --pull && sudo docker compose up -d')}`]) : ''}</p>`
+      : `<p>${L(['Toglie il server. I tuoi dati vengono tenuti: qui accanto c\'è scritto dove.', 'Removes the server. Your data is kept: the steps say where.'])}</p>`)
+      + (S.target === 'proxmox' ? `<div class="field"><label for="f-ids">${L(['Numero del container', 'Container number'])}</label><input id="f-ids" type="text" inputmode="numeric" value="${esc(S.ids)}" placeholder="${L(['vuoto = lo trova da solo', 'empty = found automatically'])}" autocomplete="off"><div class="error" id="f-ids-e"></div><small>${L(['Serve solo se hai più di un Palinsestra su questo Proxmox.', 'Only needed if you have more than one Palinsestra on this Proxmox.'])}</small></div>` : '');
+  $('about').innerHTML = `<h3>${L(['Da sapere', 'Good to know'])}</h3>` + `<p>${{
+    proxmox: L([`Lo script tocca solo i container che ha creato lui. Il container è sempre senza privilegi: al server non servono scheda grafica, FUSE o TUN, quindi qui non li trovi. ${guide('proxmox.md', 'Guida passo passo', '')}`,
+      `The script only touches containers it created. The container is always unprivileged: the server needs no graphics card, FUSE or TUN, so you will not find them here. ${guide('proxmox.md', '', 'Step-by-step guide (in Italian)')}`]),
+    linux: L([`Per Debian e Ubuntu con systemd. Se il container o la macchina virtuale devi ancora crearli, segui ${guide('server-da-zero.md', 'Container o VM fatti da te', '')}.`,
+      `For Debian and Ubuntu with systemd. If you still have to create the container or virtual machine, follow ${guide('server-da-zero.md', '', 'this guide (in Italian)')}.`]),
+    docker: L([`Docker dev'essere già installato, con Compose 2. ${guide('installare-server.md', 'Guida passo passo', '')} · ${guide('backup.md', 'Backup e ripristino', '')}`,
+      `Docker must already be installed, with Compose 2. ${guide('installare-server.md', '', 'Step-by-step guide (in Italian)')} · ${guide('backup.md', '', 'Backup and restore')}`]),
+  }[S.target]}</p>`;
+  if (keep && document.activeElement?.id !== keep) $(keep)?.focus();
+}
+function draw() {
+  const s = state(), bad = problems(s);
+  drawForm(s);
+  // I valori di partenza possono cambiare con le altre scelte (il disco, per esempio).
+  for (const e of document.querySelectorAll('[data-k]')) {
+    if (e === document.activeElement) continue;
+    if (e.type === 'checkbox') e.checked = s[e.dataset.k]; else e.value = s[e.dataset.k];
+  }
+  for (const e of document.querySelectorAll('[data-slide]')) e.value = near(FIELDS[S.target].find((f) => f.k === e.dataset.slide), s[e.dataset.slide]);
+  for (const e of document.querySelectorAll('.field .error')) {
+    const p = bad.find((b) => 'f-' + b.f.k + '-e' === e.id);
+    e.textContent = p ? L(p.e) : '';
+    e.parentElement.classList.toggle('bad', !!p);
+    $(e.id.slice(0, -2))?.setAttribute('aria-invalid', !!p);
+  }
+  const yaml = isYaml(), text = yaml ? compose(s) : command(s);
+  $('result-title').textContent = yaml ? L(['Il tuo docker-compose.yml', 'Your docker-compose.yml']) : L(['Il tuo comando', 'Your command']);
+  $('output').className = yaml ? 'yaml' : '';
+  $('output').innerHTML = yaml ? esc(text) : esc(text).replace(/ (--[a-z0-9-]+)/g, ' <i>$1</i>');
+  $('problems').hidden = !bad.length;
+  $('problems').innerHTML = bad.length ? `<b>${L(['Da sistemare prima di copiare', 'To fix before copying'])}</b><ul>${bad.map((p) => `<li><button type="button" data-go="f-${p.f.k}">${L(p.f.l)}: ${esc(L(p.e))}</button></li>`).join('')}</ul>` : '';
+  $('jump').textContent = yaml ? L(['Vai al file', 'Go to the file']) : L(['Vai al comando', 'Go to the command']);
+  $('copy').disabled = $('download').disabled = !!bad.length;
+  $('copy').textContent = yaml ? L(['Copia il file', 'Copy the file']) : L(['Copia il comando', 'Copy the command']);
+  $('download').textContent = yaml ? L(['Scarica il file', 'Download the file']) : L(['Scarica come script', 'Download as a script']);
+  $('warnings').innerHTML = warnings(s).map((w) => `<p>${L(w)}</p>`).join('');
+  $('steps').innerHTML = bad.length ? '' : `<ol>${steps(s).map((x) => `<li>${x}</li>`).join('')}</ol>`;
+  try { localStorage.setItem(KEY, JSON.stringify({ ...S, lang })); } catch { /* senza memoria funziona lo stesso */ }
+}
+
+/* ------------------------------------------------------------------------- caricare e condividere */
+function toHash() {
+  const p = new URLSearchParams({ where: S.target, do: S.action, how: mode(), lang: L(['it', 'en']) });
+  if (S.ids) p.set('ids', S.ids);
+  const s = state();
+  for (const f of FIELDS[S.target]) if (s[f.k] !== start(f, s)) p.set(f.k, s[f.k]);
+  return '#' + p;
+}
+const known = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+function fromHash(hash) {
+  const p = new URLSearchParams(hash.replace(/^#/, '')), t = p.get('where');
+  if (!t || !known(TARGETS, t)) return false;
+  if (p.get('lang')) lang = p.get('lang') === 'en' ? 1 : 0;
+  S.target = t;
+  S.action = known(ACTIONS, p.get('do')) ? p.get('do') : 'install';
+  S.modes[t] = p.get('how');
+  S.ids = p.get('ids') || '';
+  S.values[t] = {};
+  for (const f of FIELDS[t]) if (p.has(f.k)) put(t, f, p.get(f.k));
+  return true;
+}
+function put(t, f, v) {
+  if (f.t === 'check') S.values[t][f.k] = v === true || v === 'true';
+  else if (f.t !== 'select' || f.list.some(([x]) => x === v)) S.values[t][f.k] = String(v).slice(0, 2000);
+}
+// Legge un comando già scritto. Restituisce il problema, o null.
+function fromCommand(text) {
+  const at = text.indexOf('#where=');
+  if (at >= 0) return fromHash(text.slice(at).trim()) ? null : ['Il link non è completo.', 'The link is not complete.'];
+  const name = /(proxmox-lxc|server-linux|server-docker)\.sh/.exec(text);
+  if (!name) return ['Non trovo un comando di Palinsestra in quello che hai incollato.', 'There is no Palinsestra command in what you pasted.'];
+  const t = { 'proxmox-lxc': 'proxmox', 'server-linux': 'linux', 'server-docker': 'docker' }[name[1]];
+  const words = (text.slice(name.index + name[0].length).replace(/^\)/, '').match(/'[^']*'|"[^"]*"|[^\s\\]+/g) || []).map((w) => w.replace(/^(['"])(.*)\1$/, '$2'));
+  const values = {}, unknown = [];
+  let action = 'install', how = modesOf(t)[0], ids = '';
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i], f = FIELDS[t].find((x) => x.o === w || x.no === w);
+    if (w === '--lang') { lang = words[++i] === 'en' ? 1 : 0; }
+    else if (w === '--wizard') how = 'wizard';
+    else if (w === '--uninstall') action = 'uninstall';
+    else if (w === '--update') { if (t === 'proxmox') action = 'update'; }
+    else if (w === '--yes' || w === '-y') continue;
+    else if (!f) unknown.push(w);
+    else if (f.t === 'check') values[f.k] = f.o === w;
+    else values[f.k] = words[++i] ?? '';
+  }
+  if (unknown.length) return [`Non conosco: ${unknown.join(' ')}`, `Unknown: ${unknown.join(' ')}`];
+  if (action !== 'install') { ids = values.id || ''; delete values.id; }
+  if (values.ip === 'dhcp') delete values.ip;
+  if (values.ip) values.ipmode = 'static';
+  if (['auto', 'dhcp'].includes(values.ipv6)) { values.ipv6mode = values.ipv6; delete values.ipv6; } else if (values.ipv6) values.ipv6mode = 'static';
+  Object.assign(S, { target: t, action, ids });
+  S.modes[t] = how;
+  S.values[t] = values;
+  return null;
+}
+
+let hide;
+function toast(pair) {
+  $('toast').textContent = L(pair); $('toast').hidden = false;
+  clearTimeout(hide); hide = setTimeout(() => { $('toast').hidden = true; }, 4000);
+}
+async function copyText(text, done, from) {
+  try { await navigator.clipboard.writeText(text); toast(done); }
+  catch {
+    if (from) { const r = document.createRange(); r.selectNodeContents(from); const g = getSelection(); g.removeAllRanges(); g.addRange(r); }
+    toast(from ? ['Il browser non lascia copiare da qui: il testo è selezionato, premi Ctrl + C.', 'The browser does not allow copying from here: the text is selected, press Ctrl + C.']
+      : ['Il browser non lascia copiare da qui: usa l\'indirizzo nella barra.', 'The browser does not allow copying from here: use the address in the bar.']);
+  }
+}
+
+/* ----------------------------------------------------------------------------------------- gesti */
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.name === 'target') S.target = t.value;
+  else if (t.id === 'f-ids') S.ids = t.value.trim();
+  else if (t.dataset.slide) { const f = FIELDS[S.target].find((x) => x.k === t.dataset.slide); S.values[S.target][f.k] = String(f.stops[t.value]); }
+  else if (t.dataset.k) S.values[S.target][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value.trim();
+  else return;
+  draw();
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.action) { S.action = b.dataset.action; draw(); }
+  else if (b.dataset.mode) { S.modes[S.target] = b.dataset.mode; draw(); }
+  else if (b.dataset.go) { const f = $(b.dataset.go), d = f?.closest('details'); if (d) d.open = true; f?.focus(); f?.scrollIntoView({ block: 'center' }); }
+});
+$('lang').onclick = () => { lang = 1 - lang; draw(); };
+$('copy').onclick = () => copyText(isYaml() ? compose(state()) : command(state()), isYaml() ? ['File copiato.', 'File copied.'] : ['Comando copiato: ora incollalo nel terminale.', 'Command copied: now paste it in the terminal.'], $('output'));
+$('download').onclick = () => {
+  const yaml = isYaml(), a = document.createElement('a');
+  const text = yaml ? compose(state()) : `#!/usr/bin/env bash\n# Palinsestra Server: ${REPO}\n${command(state())}\n`;
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = yaml ? 'docker-compose.yml' : `palinsestra-${S.target}.sh`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+$('link').onclick = () => {
+  const url = location.href.split('#')[0] + toHash();
+  try { history.replaceState(null, '', toHash()); } catch { /* in un riquadro può essere vietato */ }
+  copyText(url, ['Link copiato.', 'Link copied.']);
+};
+$('reset').onclick = () => { const l = lang; S = fresh(); lang = l; shape = ''; try { history.replaceState(null, '', location.pathname); } catch { /* idem */ } draw(); };
+$('import').onclick = () => { $('paste-text').value = ''; $('paste-error').textContent = ''; $('paste').showModal(); };
+$('paste-ok').onclick = (e) => {
+  const problem = fromCommand($('paste-text').value);
+  if (problem) { e.preventDefault(); $('paste-error').textContent = L(problem); return; }
+  shape = ''; draw(); toast(['Caricato.', 'Loaded.']);
+};
+$('jump').onclick = () => $('result').scrollIntoView();
+// Su schermi stretti il risultato sta in fondo: un pulsante ci porta, finché non si vede.
+new IntersectionObserver(([x]) => { $('jump').hidden = x.isIntersecting; }).observe($('result'));
+addEventListener('hashchange', () => { if (fromHash(location.hash)) { shape = ''; draw(); } });
+
+const zones = document.createElement('datalist');
+zones.id = 'zones';
+zones.append(...(Intl.supportedValuesOf?.('timeZone') || ['Europe/Rome']).map((z) => new Option(z)));
+document.body.append(zones);
+
+lang = /^it\b/i.test(navigator.language || '') ? 0 : 1;
+if (!fromHash(location.hash)) {
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY));
+    if (old && known(TARGETS, old.target) && known(ACTIONS, old.action)) {
+      const s = fresh();
+      lang = old.lang ? 1 : 0;
+      S = s;
+      Object.assign(s, { target: old.target, action: old.action, ids: String(old.ids || '') });
+      for (const t in FIELDS) { s.modes[t] = old.modes?.[t]; for (const f of FIELDS[t]) if (old.values?.[t]?.[f.k] !== undefined) put(t, f, old.values[t][f.k]); }
+    }
+  } catch { /* nulla di salvato, o non leggibile */ }
+}
+draw();
+// Per tools/test_site.js.
+window.palinsestraSite = { FIELDS, load: (text) => { const e = fromCommand(text); shape = ''; draw(); return e; }, get state() { return S; } };
+}
+</script>
+</body>
+</html>

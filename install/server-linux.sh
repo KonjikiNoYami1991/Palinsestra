@@ -35,11 +35,12 @@ container LXC di Proxmox, macchina virtuale, mini PC. Da lanciare come root.
 Guida passo per passo, anche senza script: docs/guide/installare-server.md
 
   install/server-linux.sh                 installa, senza chiedere conferme
+  install/server-linux.sh --wizard        installazione guidata: fa scegliere un passo alla volta
   install/server-linux.sh --update        scarica la versione nuova e la installa
   install/server-linux.sh --dry-run       mostra che cosa farebbe, senza fare nulla
   install/server-linux.sh --worldlivetv   aggiunge i canali WorldLiveTV
   install/server-linux.sh --port 9000     usa un'altra porta (predefinita: 8750)
-  install/server-linux.sh --recordings /mnt/registrazioni
+  install/server-linux.sh --recordings /mnt/recordings
                                           registra in un'altra cartella, per esempio di un NAS
   install/server-linux.sh --uninstall     toglie il server; i dati restano (con --yes non chiede conferma)
   install/server-linux.sh --lang en       messaggi in inglese (it = italiano); senza, segue il sistema
@@ -53,6 +54,7 @@ Proxmox LXC container, virtual machine, mini PC. Run it as root.
 Step-by-step guide, also without the script (in Italian): docs/guide/installare-server.md
 
   install/server-linux.sh               installs, without asking for confirmation
+  install/server-linux.sh --wizard      guided installation: choose one step at a time
   install/server-linux.sh --update      downloads the new version and installs it
   install/server-linux.sh --dry-run     shows what it would do, without doing anything
   install/server-linux.sh --worldlivetv adds the WorldLiveTV channels
@@ -68,37 +70,44 @@ EOF
   fi
 }
 
-REMOVE=0 UPDATE=0 WLTV=0 PORT="" RECORDINGS=""
+REMOVE=0 UPDATE=0 WLTV=0 PORT="" RECORDINGS="" WIZARD=0
+# set_option OPZIONE VALORE: controlla il valore e lo tiene. Vale per le opzioni nel comando e
+# per le risposte della procedura guidata.
+set_option() {
+  local v="$2"
+  case "$1" in
+    --port)
+      # Sotto 1024 servirebbero permessi che il server non ha.
+      case "$v" in "" | *[!0-9]* | ??????*) v=0 ;; esac
+      { [ "$v" -ge 1024 ] && [ "$v" -le 65535 ]; } || die "--port: serve un numero tra 1024 e 65535" \
+        "--port: a number between 1024 and 65535 is needed"
+      PORT="$v" ;;
+    --recordings)
+      case "$v" in
+        *[!A-Za-z0-9._/-]*) die "--recordings: nel percorso usa solo lettere senza accento, numeri, punti e trattini" \
+          "--recordings: only plain letters, digits, dots, hyphens and underscores in the path" ;;
+        /*/*) ;;
+        *) die "--recordings: serve il percorso completo di una cartella dedicata, per esempio /mnt/recordings" \
+          "--recordings: the full path of a dedicated folder is needed, for example /mnt/recordings" ;;
+      esac
+      RECORDINGS="$v" ;;
+  esac
+}
 while [ $# -gt 0 ]; do
   case "$1" in
+    --wizard) WIZARD=1 ;;
     --update | --aggiorna) UPDATE=1 ;;
     --dry-run | --prova) DRY=1 ;;
     --yes | -y | --si) YES=1 ;;
     --uninstall | --disinstalla) REMOVE=1 ;;
     --worldlivetv) WLTV=1 ;;
-    --port) PORT="${2:-manca}"; shift || true ;;
-    --recordings) RECORDINGS="${2:-manca}"; shift || true ;;
+    --port | --recordings) set_option "$1" "${2:-}"; shift || true ;;
     --lang | --lingua) shift ;; # già letta da comune.sh
     -h | --help | --aiuto) usage; exit 0 ;;
     *) unknown_option "$1" ;;
   esac
   shift || true
 done
-if [ -n "$PORT" ]; then
-  # Sotto 1024 servirebbero permessi che il server non ha.
-  case "$PORT" in *[!0-9]* | ??????*) PORT=0 ;; esac
-  { [ "$PORT" -ge 1024 ] && [ "$PORT" -le 65535 ]; } || die "--port: serve un numero tra 1024 e 65535" \
-    "--port: a number between 1024 and 65535 is needed"
-fi
-if [ -n "$RECORDINGS" ]; then
-  case "$RECORDINGS" in
-    *[!A-Za-z0-9._/-]*) die "--recordings: nel percorso usa solo lettere senza accento, numeri, punti e trattini" \
-      "--recordings: only plain letters, digits, dots, hyphens and underscores in the path" ;;
-    /*/*) ;;
-    *) die "--recordings: serve il percorso completo di una cartella dedicata, per esempio /mnt/registrazioni" \
-      "--recordings: the full path of a dedicated folder is needed, for example /mnt/recordings" ;;
-  esac
-fi
 
 [ "$DRY" = 1 ] || [ "$(id -u)" = 0 ] || die "Servono i permessi di amministratore: sudo $0" \
   "Administrator rights are needed: sudo $0"
@@ -109,6 +118,66 @@ if [ -e "$DEST" ] && [ ! -f "$DEST/bin/palinsestra_server" ]; then
   die "$DEST esiste ma non sembra Palinsestra Server: non la tocco." \
     "$DEST exists but does not look like Palinsestra Server: leaving it alone."
 fi
+
+# --------------------------------------------------------- procedura guidata
+# Per ogni passo: label_X (nome), value_X (che cosa vale adesso), step_X (la domanda; 1 = indietro).
+label_port() { txt "Porta del server" "Server port"; }
+value_port() { printf '%s' "$PORT"; }
+step_port() {
+  ask_option "$(label_port)" "$(txt "L'ultima parte dell'indirizzo da aprire nel browser. Va cambiata solo se la 8750 è già usata da un altro programma." \
+    "The last part of the address to open in the browser. Change it only if 8750 is already used by another program.")" "$PORT" --port
+}
+label_recordings() { txt "Registrazioni" "Recordings"; }
+value_recordings() { if [ -n "$RECORDINGS" ]; then printf '%s' "$RECORDINGS"; else printf '%s/recordings' "$DATA"; fi; }
+step_recordings() {
+  local now=inside
+  [ -z "$RECORDINGS" ] || now=other
+  while :; do
+    set -- inside "$(txt "Insieme ai dati del server (la più semplice)" "With the server data (the simplest)")"
+    # Una cartella già scelta si può cambiare, non togliere: la scelta sta nella configurazione del servizio.
+    [ -z "$had_recordings" ] || set --
+    ui_menu "$(txt "Dove salvare le registrazioni" "Where to save the recordings")" \
+      "$(txt "Per usare un NAS o un altro disco, prima va collegato a questo sistema: docs/guide/mount-point.md" \
+        "To use a NAS or another disk, connect it to this system first: docs/guide/mount-point.md (in Italian)")" "$now" \
+      "$@" other "$(txt "In un'altra cartella…" "In another folder…")" || return 1
+    now="$VALUE"
+    if [ "$now" = inside ]; then RECORDINGS=""; return 0; fi
+    if ask_option "$(txt "Cartella delle registrazioni" "Recordings folder")" \
+      "$(txt "Il percorso completo, per esempio /mnt/recordings. Se non c'è la creo." "The full path, for example /mnt/recordings. It is created if missing.")" \
+      "${RECORDINGS:-/mnt/recordings}" --recordings; then return 0; fi
+  done
+}
+label_worldlive() { printf 'WorldLiveTV'; }
+value_worldlive() { if [ "$WLTV" = 1 ]; then txt Sì Yes; else printf No; fi; }
+step_worldlive() {
+  [ ! -f "$DROPIN/10-worldlivetv.conf" ] || { WLTV=1; return 0; } # scelto in passato: resta
+  ui_yes "$(txt "Canali WorldLiveTV" "WorldLiveTV channels")" \
+    "$(txt "Aggiunge il componente che apre le playlist WorldLiveTV. Se non sai che cosa sono, rispondi No: si aggiunge anche dopo." \
+      "Adds the component that opens the WorldLiveTV playlists. If you do not know them answer No: it can be added later.")" "$WLTV" || return 1
+  WLTV="$VALUE"
+}
+wizard() {
+  # shellcheck source=install/wizard.sh
+  . "$ROOT/install/wizard.sh"
+  wizard_start
+  # Si parte da ciò che c'è già.
+  local env; env="$(systemctl show palinsestra -p Environment --value 2>/dev/null | tr ' ' '\n' || true)"
+  [ -n "$PORT" ] || PORT="$(printf '%s\n' "$env" | sed -n 's/^PALINSESTRA_PORT=//p' | tail -1)"
+  PORT="${PORT:-8750}"
+  had_recordings="$(printf '%s\n' "$env" | sed -n 's/^PALINSESTRA_RECORDINGS_DIR=//p' | tail -1)"
+  RECORDINGS="${RECORDINGS:-$had_recordings}"
+  [ ! -f "$DROPIN/10-worldlivetv.conf" ] || WLTV=1
+  if [ -f "$UNIT" ]; then
+    ui_menu "Palinsestra Server" "$(txt "Il server qui c'è già. Che cosa vuoi fare?" "The server is already here. What do you want to do?")" install \
+      install "$(txt "Aggiornarlo, o cambiare le impostazioni" "Update it, or change its settings")" \
+      remove "$(txt "Toglierlo (i dati restano)" "Remove it (the data stays)")" quit "$(txt Esci Quit)" || wizard_quit
+    case "$VALUE" in quit) wizard_quit ;; remove) REMOVE=1; return 0 ;; esac
+  fi
+  # shellcheck disable=SC2034 # la usa wizard.sh
+  WIZARD_MORE=()
+  wizard_run recordings port worldlive
+}
+if [ "$WIZARD" = 1 ] && [ "$UPDATE" = 0 ]; then wizard; fi
 
 # --------------------------------------------------------- disinstallazione
 if [ "$REMOVE" = 1 ]; then
@@ -128,7 +197,7 @@ if [ "$REMOVE" = 1 ]; then
     run systemctl disable --now palinsestra-wltv
     run rm -rf "$WLTV_UNIT" "$WLTV_DEST" "$WLTV_ENV"
   fi
-  run rm -f "$DROPIN/10-porta.conf" "$DROPIN/10-registrazioni.conf" "$DROPIN/10-worldlivetv.conf"
+  run rm -f "$DROPIN/10-port.conf" "$DROPIN/10-recordings.conf" "$DROPIN/10-worldlivetv.conf" "$DROPIN/10-porta.conf" "$DROPIN/10-registrazioni.conf"
   # Solo se vuote: chi ha usato `systemctl edit` ritrova le sue scelte.
   [ "$DRY" = 1 ] || rmdir "$DROPIN" "$(dirname "$WLTV_ENV")" 2>/dev/null || true
   run systemctl daemon-reload
@@ -152,6 +221,7 @@ if [ "$UPDATE" = 1 ]; then
   [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
   [ -z "$PORT" ] || set -- "$@" --port "$PORT"
   [ -z "$RECORDINGS" ] || set -- "$@" --recordings "$RECORDINGS"
+  [ "$WIZARD" = 0 ] || set -- "$@" --wizard
   [ "$DRY" = 0 ] || set -- "$@" --dry-run
   exec bash "$ROOT/install/server-linux.sh" "$@"
 fi
@@ -186,9 +256,9 @@ write_file() {
   info "Scrivo $1" "Writing $1"
   [ "$DRY" = 0 ] || return 0
   mkdir -p "$(dirname "$1")"
-  (umask 077; printf '%s\n' "$text" >"$1.nuovo")
-  chmod "$2" "$1.nuovo"
-  mv "$1.nuovo" "$1"
+  (umask 077; printf '%s\n' "$text" >"$1.new")
+  chmod "$2" "$1.new"
+  mv "$1.new" "$1"
 }
 
 # La porta può essere cambiata con --port o con `systemctl edit palinsestra`.
@@ -228,7 +298,7 @@ if [ -n "$RECORDINGS" ]; then
     run chown palinsestra: "$RECORDINGS"
   fi
   can_write() {
-    local file="$RECORDINGS/.prova-palinsestra-$$"
+    local file="$RECORDINGS/.palinsestra-test-$$"
     runuser -u palinsestra -- touch "$file" 2>/dev/null && rm -f "$file"
   }
   if [ "$DRY" = 0 ]; then
@@ -251,7 +321,7 @@ SDK="$TOOLS/dart-$DART_VERSION"
 if [ -x "$SDK/bin/dart" ]; then
   info "✓ C'è già" "✓ Already there"
 else
-  tmp="$TOOLS/scaricamento"
+  tmp="$TOOLS/download"
   run rm -rf "$tmp"
   run mkdir -p "$tmp"
   run curl -fL --retry 3 --progress-bar -o "$tmp/dart.zip" \
@@ -276,7 +346,7 @@ sha256() { sha256sum "$1" | cut -d' ' -f1; } # per go.sh
 . "$ROOT/install/go.sh"
 
 say "3/4 · Compilo il server" "3/4 · Building the server"
-out="$TOOLS/uscita"
+out="$TOOLS/output"
 run rm -rf "$out"
 # Cache dei pacchetti dentro la cartella degli strumenti, non nella home di root.
 export PUB_CACHE="$TOOLS/pub-cache"
@@ -292,17 +362,21 @@ run rm -rf "$DEST"
 run mv "$out/bundle" "$DEST"
 run cp "$ROOT/LICENSE" "$DEST/"
 run install -m 644 "$ROOT/server/palinsestra.service" "$UNIT"
+# I nomi italiani usati fino al 30/12/2026: le scelte che contengono restano valide.
+rename_dropin() { if [ -f "$DROPIN/$1" ]; then run mv "$DROPIN/$1" "$DROPIN/$2"; fi; }
+rename_dropin 10-porta.conf 10-port.conf
+rename_dropin 10-registrazioni.conf 10-recordings.conf
 if [ -n "$PORT" ]; then
-  write_file "$DROPIN/10-porta.conf" 644 <<EOF
-# Scritto da install/server-linux.sh --port
+  write_file "$DROPIN/10-port.conf" 644 <<EOF
+# Written by install/server-linux.sh --port
 [Service]
 Environment=PALINSESTRA_PORT=$PORT
 EOF
 fi
 if [ -n "$RECORDINGS" ]; then
   # Se la cartella è di un NAS in /etc/fstab, si aspetta che sia collegato, senza pretenderlo.
-  write_file "$DROPIN/10-registrazioni.conf" 644 <<EOF
-# Scritto da install/server-linux.sh --recordings
+  write_file "$DROPIN/10-recordings.conf" 644 <<EOF
+# Written by install/server-linux.sh --recordings
 [Unit]
 WantsMountsFor=$RECORDINGS
 [Service]
@@ -326,7 +400,7 @@ EOF
   fi
   run install -m 644 "$ROOT/server/palinsestra-wltv.service" "$WLTV_UNIT"
   write_file "$DROPIN/10-worldlivetv.conf" 644 <<EOF
-# Scritto da install/server-linux.sh --worldlivetv
+# Written by install/server-linux.sh --worldlivetv
 [Unit]
 Wants=palinsestra-wltv.service
 [Service]

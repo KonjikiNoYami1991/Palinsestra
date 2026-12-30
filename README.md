@@ -110,6 +110,8 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 
 </details>
 
+I comandi del server vanno avanti da soli. Per un'installazione **guidata**, con una domanda alla volta, aggiungi ` --wizard` in fondo.
+
 Non serve un account GitHub.
 Gli script parlano **italiano o inglese**, secondo la lingua del sistema; per sceglierla: `--lang it` (`-Lang it` su Windows).
 
@@ -206,7 +208,7 @@ Python; vedi la [guida](docs/guide/worldlivetv.md).
 | App su Linux | Compilata, installata e usata con flussi di prova | Canali veri; Fedora, Arch e openSUSE; COSMIC e Hyprland |
 | App su Windows | Su un PC vero: compilata e installata con lo script, avviata e funzionante | Aggiornamento, registrazioni, VPN, canali DRM |
 | App su macOS | Su macOS 27.3: compilata con lo script, avviata, canali veri di una lista gratuita e un flusso diretto in 4K | Aggiornamento, registrazioni, VPN, canali DRM |
-| Server | Test automatici; installazione su Ubuntu 24.04 e Debian 13; immagine Docker completa; container LXC su un Proxmox VE 9.3 di prova | Un Proxmox di casa, un NAS vero, ARM |
+| Server | Test automatici; installazione su Ubuntu 24.04 e Debian 13; immagine Docker completa; container LXC su un Proxmox VE 9.3 di prova e su uno di casa | Un NAS vero, ARM |
 | VPN | Su Linux con server di prova | Un servizio VPN vero, Windows e macOS |
 | Canali DRM | ClearKey su Linux con Chrome | Widevine e PlayReady con una licenza vera, Windows |
 | WorldLiveTV | Test automatici | Canali veri |

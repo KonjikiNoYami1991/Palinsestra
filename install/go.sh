@@ -14,8 +14,13 @@ case "$PLATFORM-$ARCH" in
   *) goarch=darwin-amd64 gohash=a81f9857a8c0b7894dea9881dadd966e6e30289f90d607138d4e6fe35d92eb8b ;;
 esac
 GO_DIR="$TOOLS/go-$GO_VERSION"
+# Fino al 30/12/2026 queste cartelle di lavoro avevano nomi italiani.
+if [ -d "$TOOLS/go-moduli" ] && [ ! -e "$TOOLS/go-modules" ]; then run mv "$TOOLS/go-moduli" "$TOOLS/go-modules"; fi
+for old in "$TOOLS/scaricamento" "$TOOLS/scaricamento-go" "$TOOLS/uscita"; do
+  if [ -d "$old" ]; then run chmod -R u+w "$old"; run rm -rf "$old"; fi
+done
 get_go() {
-  local tmp="$TOOLS/scaricamento-go" name="v0.0.1-go$GO_VERSION.$goarch"
+  local tmp="$TOOLS/download-go" name="v0.0.1-go$GO_VERSION.$goarch"
   run rm -rf "$tmp" && run mkdir -p "$tmp" &&
     run curl -fL --retry 3 --progress-bar -o "$tmp/go.zip" \
       "https://proxy.golang.org/golang.org/toolchain/@v/$name.zip" || return 1
@@ -48,7 +53,7 @@ build_vpn() {
   info "Componente della VPN: $1" "VPN component: $1"
   [ "$DRY" = 0 ] || return 0
   (cd "$ROOT/vpn" && env GOROOT="$GO_DIR" GOTOOLCHAIN=local GOWORK=off CGO_ENABLED=0 \
-    GOFLAGS="-mod=readonly -modcacherw" GOMODCACHE="$TOOLS/go-moduli" GOCACHE="$TOOLS/go-cache" \
+    GOFLAGS="-mod=readonly -modcacherw" GOMODCACHE="$TOOLS/go-modules" GOCACHE="$TOOLS/go-cache" \
     "$GO_DIR/bin/go" build -trimpath -ldflags '-s -w' -o "$1" .) ||
     info "! Non riuscito: la VPN integrata non ci sarà, tutto il resto sì." \
       "! Failed: the built-in VPN will be missing, everything else will work."

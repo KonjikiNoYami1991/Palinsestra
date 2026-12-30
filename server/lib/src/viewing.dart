@@ -3,6 +3,8 @@
 
 import 'dart:io';
 
+import 'package:storage_core/storage_core.dart';
+
 import 'json_file.dart';
 
 /// Film ed episodi cominciati o visti e "La mia lista", in comune tra i
@@ -46,8 +48,10 @@ final class ViewingStates {
   static bool _isBool(Object? v) => v is bool;
   static bool _isText(Object? v) => v is String && v.length <= 2000;
 
-  File _file(String? owner) =>
-      File('${_dir.path}/visti-${owner ?? 'tutti'}.json');
+  File _file(String? owner) => renamedFile(
+    '${_dir.path}/watched-${owner ?? 'all'}.json',
+    '${_dir.path}/visti-${owner ?? 'tutti'}.json',
+  );
 
   Map<String, Map<String, Map<String, Object?>>> _of(String? owner) =>
       _all.putIfAbsent(owner, () {

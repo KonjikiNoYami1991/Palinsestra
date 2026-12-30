@@ -186,7 +186,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 |---|---|
 | `CLAUDE.md` | Regole brevi caricate automaticamente a ogni turno |
 | `docs/guide/` | (Proxmox, container e VM: `proxmox.md`, `server-da-zero.md`, `mount-point.md`, `backup.md`) Guide per chi usa app e server (da aggiornare insieme alle funzioni), con schermate. Si parte da `percorso.md`; una guida per TV (`tv-lg.md`, `android-tv.md`, `fire-tv.md`) e `collegare-tutto.md` |
-| `install/` | Script d'installazione facoltativi: app (Linux, macOS, Windows), server (Docker, systemd, container LXC su Proxmox). Messaggi in italiano e inglese (richiesta utente): `info "italiano" "inglese"`, vedi `comune.sh` |
+| `install/` | Script d'installazione facoltativi: app (Linux, macOS, Windows), server (Docker, systemd, container LXC su Proxmox). Messaggi in italiano e inglese (richiesta utente): `info "italiano" "inglese"`, vedi `comune.sh`. Cartelle e file creati: sempre nomi inglesi (richiesta utente). Script del server: automatici di partenza, guidati con `--wizard` (`wizard.sh`, e `proxmox-wizard.sh` per Proxmox) |
+| `site/` | Pagina che compone il comando o il `docker-compose.yml` del server; `tools/test_site.js` la confronta con gli script |
 | `docs/MASTER.md` | Questo documento: contesto e decisioni |
 | `TODO.md` | Elenco operativo completo, per area |
 | `docs/ARCHITECTURE.md` | Schema dei componenti e principi tecnici |

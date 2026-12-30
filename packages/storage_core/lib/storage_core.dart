@@ -11,3 +11,4 @@ export 'src/file_name.dart';
 export 'src/ftp.dart';
 export 'src/mounts.dart';
 export 'src/network.dart';
+export 'src/renamed.dart';

@@ -2,7 +2,7 @@
 # Canali WorldLiveTV per Palinsestra Server senza Docker. Lo mette in funzione
 # `install/server-linux.sh --worldlivetv`; risponde solo a questa macchina.
 [Unit]
-Description=Palinsestra, canali WorldLiveTV
+Description=Palinsestra, WorldLiveTV channels
 After=network-online.target
 Wants=network-online.target
 

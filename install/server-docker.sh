@@ -8,7 +8,7 @@
 # Opzioni: install/server-docker.sh --help
 #
 # I dati stanno in cartelle normali dentro server/, mai in volumi di Docker: lo script non li tocca mai. Nel file server/.env
-# aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con --port.
+# aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con un'opzione.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,9 +22,13 @@ Prepara e avvia Palinsestra Server con Docker (NAS, VM, mini PC).
 Guida passo per passo, anche senza script: docs/guide/installare-server.md
 
   install/server-docker.sh                 installa
+  install/server-docker.sh --wizard        installazione guidata: fa scegliere un passo alla volta
   install/server-docker.sh --update        scarica la versione nuova e la avvia
   install/server-docker.sh --worldlivetv   aggiunge i canali WorldLiveTV
   install/server-docker.sh --port 9000     usa un'altra porta (predefinita: 8750)
+  install/server-docker.sh --recordings /mnt/recordings
+                                           registra in un'altra cartella, per esempio di un NAS
+  install/server-docker.sh --timezone Europe/Rome   fuso orario
   install/server-docker.sh --dry-run       mostra che cosa farebbe, senza fare nulla
   install/server-docker.sh --lang en       messaggi in inglese (it = italiano); senza, segue il sistema
 
@@ -32,16 +36,20 @@ I dati stanno in cartelle normali dentro server/ (data, secrets, data-wltv), mai
 volumi di Docker: per un backup basta copiare quella cartella a server fermo. Se prima
 usavi un volume, lo script ne copia il contenuto lì e lascia il volume al suo posto.
 Lo script non cancella e non sostituisce mai i dati che ci sono. Nel file server/.env
-aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con --port.
+aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con un'opzione.
 EOF
   else cat <<'EOF'
 Prepares and starts Palinsestra Server with Docker (NAS, VM, mini PC).
 Step-by-step guide, also without the script (in Italian): docs/guide/installare-server.md
 
   install/server-docker.sh                 installs
+  install/server-docker.sh --wizard        guided installation: choose one step at a time
   install/server-docker.sh --update        downloads the new version and starts it
   install/server-docker.sh --worldlivetv   adds the WorldLiveTV channels
   install/server-docker.sh --port 9000     uses another port (default: 8750)
+  install/server-docker.sh --recordings /mnt/recordings
+                                           records into another folder, for example on a NAS
+  install/server-docker.sh --timezone Europe/Rome   time zone
   install/server-docker.sh --dry-run       shows what it would do, without doing anything
   install/server-docker.sh --lang it       messages in Italian (en = English); by default it follows the system
 
@@ -49,17 +57,50 @@ The data is in normal folders inside server/ (data, secrets, data-wltv), never i
 volumes: for a backup, just copy that folder while the server is stopped. If you used a
 volume before, the script copies its content there and leaves the volume where it is.
 The script never deletes or replaces existing data. In server/.env it only
-adds what is missing; a value changes only if you ask for it with --port.
+adds what is missing; a value changes only if you ask for it with an option.
 EOF
   fi
 }
 
-WLTV=0 UPDATE=0 PORT=""
+WLTV=0 UPDATE=0 PORT="" RECORDINGS="" ZONE="" WIZARD=0
+OVERRIDE=docker-compose.override.yml
+OVERRIDE_MARK="# Written by install/server-docker.sh --recordings"
+# set_option OPZIONE VALORE: controlla il valore e lo tiene. Vale per le opzioni nel comando e
+# per le risposte della procedura guidata.
+set_option() {
+  local v="$2"
+  case "$1" in
+    --port)
+      case "$v" in "" | *[!0-9]* | ??????*) v=0 ;; esac
+      { [ "$v" -ge 1 ] && [ "$v" -le 65535 ]; } || die "--port: serve un numero tra 1 e 65535" \
+        "--port: a number between 1 and 65535 is needed"
+      PORT="$v" ;;
+    --recordings)
+      v="${v%/}"
+      case "$v" in
+        *[!A-Za-z0-9._/-]*) die "--recordings: nel percorso usa solo lettere senza accento, numeri, punti e trattini" \
+          "--recordings: only plain letters, digits, dots, hyphens and underscores in the path" ;;
+        /*/*) ;;
+        *) die "--recordings: serve il percorso completo di una cartella dedicata, per esempio /mnt/recordings" \
+          "--recordings: the full path of a dedicated folder is needed, for example /mnt/recordings" ;;
+      esac
+      RECORDINGS="$v" ;;
+    --timezone)
+      case "$v" in
+        "" | *[!A-Za-z0-9_+/-]* | /*) die "--timezone: scrivi un fuso come Europe/Rome" "--timezone: write a zone such as Europe/Rome" ;;
+      esac
+      [ ! -d /usr/share/zoneinfo ] || [ -f "/usr/share/zoneinfo/$v" ] ||
+        die "--timezone: $v non esiste; per l'Italia è Europe/Rome" "--timezone: $v does not exist; write it like Europe/Rome"
+      ZONE="$v" ;;
+  esac
+}
 while [ $# -gt 0 ]; do
   case "$1" in
+    --wizard) WIZARD=1 ;;
     --worldlivetv) WLTV=1 ;;
     --update | --aggiorna) UPDATE=1 ;;
-    --port | --porta) PORT="${2:-manca}"; shift || true ;;
+    --port | --porta) set_option --port "${2:-}"; shift || true ;;
+    --recordings | --timezone) set_option "$1" "${2:-}"; shift || true ;;
     --dry-run | --prova) DRY=1 ;;
     --lang | --lingua) shift ;; # già letta da comune.sh
     -h | --help | --aiuto) usage; exit 0 ;;
@@ -67,13 +108,6 @@ while [ $# -gt 0 ]; do
   esac
   shift || true
 done
-
-if [ -n "$PORT" ]; then
-  case "$PORT" in *[!0-9]*) die "--port: serve un numero tra 1 e 65535" \
-    "--port: a number between 1 and 65535 is needed" ;; esac
-  { [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || die "--port: serve un numero tra 1 e 65535" \
-    "--port: a number between 1 and 65535 is needed"
-fi
 
 # ------------------------------------------------------------------ controlli
 command -v docker >/dev/null 2>&1 ||
@@ -100,6 +134,9 @@ if [ "$UPDATE" = 1 ]; then
   set --
   [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
   [ -z "$PORT" ] || set -- "$@" --port "$PORT"
+  [ -z "$RECORDINGS" ] || set -- "$@" --recordings "$RECORDINGS"
+  [ -z "$ZONE" ] || set -- "$@" --timezone "$ZONE"
+  [ "$WIZARD" = 0 ] || set -- "$@" --wizard
   [ "$DRY" = 0 ] || set -- "$@" --dry-run
   exec bash "$ROOT/install/server-docker.sh" "$@"
 fi
@@ -130,6 +167,68 @@ put() {
   info ".env: $1"
 }
 
+# ---------------------------------------------------------- procedura guidata
+# Per ogni passo: label_X (nome), value_X (che cosa vale adesso), step_X (la domanda; 1 = indietro).
+label_port() { txt "Porta del server" "Server port"; }
+value_port() { printf '%s' "$PORT"; }
+step_port() {
+  ask_option "$(label_port)" "$(txt "L'ultima parte dell'indirizzo da aprire nel browser. Va cambiata solo se la 8750 è già usata da un altro programma." \
+    "The last part of the address to open in the browser. Change it only if 8750 is already used by another program.")" "$PORT" --port
+}
+label_recordings() { txt "Registrazioni" "Recordings"; }
+value_recordings() { printf '%s' "${RECORDINGS:-$DIR/data/recordings}"; }
+step_recordings() {
+  local now=inside
+  [ -z "$RECORDINGS" ] || now=other
+  if [ -f "$OVERRIDE" ] && ! grep -qF "$OVERRIDE_MARK" "$OVERRIDE"; then return 0; fi # l'ha scritto chi usa il server
+  while :; do
+    ui_menu "$(txt "Dove salvare le registrazioni" "Where to save the recordings")" \
+      "$(txt "Con le registrazioni in un'altra cartella, il backup di server/ resta piccolo ma non le comprende." \
+        "With the recordings in another folder, the backup of server/ stays small but does not include them.")" "$now" \
+      inside "$(txt "Insieme ai dati del server (la più semplice)" "With the server data (the simplest)")" \
+      other "$(txt "In un'altra cartella…" "In another folder…")" || return 1
+    now="$VALUE"
+    if [ "$now" = inside ]; then RECORDINGS="" FORGET_RECORDINGS=1; return 0; fi
+    if ask_option "$(txt "Cartella delle registrazioni" "Recordings folder")" \
+      "$(txt "Il percorso completo, per esempio /mnt/recordings. Se non c'è la creo." "The full path, for example /mnt/recordings. It is created if missing.")" \
+      "${RECORDINGS:-/mnt/recordings}" --recordings; then FORGET_RECORDINGS=0; return 0; fi
+  done
+}
+label_zone() { txt "Fuso orario" "Time zone"; }
+value_zone() { printf '%s' "$ZONE"; }
+step_zone() {
+  ask_option "$(label_zone)" "$(txt "Conta per l'ora delle registrazioni. Per esempio Europe/Rome." "It matters for recording times. For example Europe/Rome.")" "$ZONE" --timezone
+}
+label_worldlive() { printf 'WorldLiveTV'; }
+value_worldlive() { if [ "$WLTV" = 1 ]; then txt Sì Yes; else printf No; fi; }
+step_worldlive() {
+  [ -z "$(value PALINSESTRA_WLTV_URL)" ] || { WLTV=1; return 0; } # scelto in passato: resta
+  ui_yes "$(txt "Canali WorldLiveTV" "WorldLiveTV channels")" \
+    "$(txt "Aggiunge il componente che apre le playlist WorldLiveTV. Se non sai che cosa sono, rispondi No: si aggiunge anche dopo." \
+      "Adds the component that opens the WorldLiveTV playlists. If you do not know them answer No: it can be added later.")" "$WLTV" || return 1
+  WLTV="$VALUE"
+}
+# La cartella scelta in passato con --recordings.
+old_recordings() {
+  if [ -f "$OVERRIDE" ] && grep -qF "$OVERRIDE_MARK" "$OVERRIDE"; then sed -n 's|^ *- \(/.*\):/data/recordings.*|\1|p' "$OVERRIDE"; fi
+}
+FORGET_RECORDINGS=0
+if [ "$WIZARD" = 1 ]; then
+  # shellcheck source=install/wizard.sh
+  . "$ROOT/install/wizard.sh"
+  wizard_start
+  [ -n "$PORT" ] || PORT="$(value PALINSESTRA_PORT)"
+  PORT="${PORT:-8750}"
+  [ -n "$ZONE" ] || ZONE="$(value TZ)"
+  [ -n "$ZONE" ] || ZONE="$(cat /etc/timezone 2>/dev/null || readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')"
+  case "$ZONE" in "" | Etc/UTC | UTC) ZONE=Europe/Rome ;; esac
+  RECORDINGS="${RECORDINGS:-$(old_recordings)}"
+  [ -z "$(value PALINSESTRA_WLTV_URL)" ] || WLTV=1
+  # shellcheck disable=SC2034 # la usa wizard.sh
+  WIZARD_MORE=()
+  wizard_run recordings port zone worldlive
+fi
+
 say "1/3 · Configurazione in $DIR" "1/3 · Configuration in $DIR"
 if [ -f .env ]; then
   info ".env c'è già: lo tengo" ".env is already there: keeping it"
@@ -146,6 +245,7 @@ else
   put PGID "$OWNER_GID"
 fi
 if [ -n "$PORT" ]; then put PALINSESTRA_PORT "$PORT"; fi
+if [ -n "$ZONE" ]; then put TZ "$ZONE"; fi
 PORT="${PORT:-$(value PALINSESTRA_PORT)}"
 PORT="${PORT:-8750}"
 
@@ -166,6 +266,46 @@ for d in data secrets data-wltv; do
   if [ "$(id -u)" = 0 ]; then run chown "$RUN_UID:$RUN_GID" "$d"; fi
 done
 [ "$DRY" = 1 ] || chmod 700 secrets 2>/dev/null || true
+
+# Registrazioni in un'altra cartella: Docker legge da solo questo secondo file. Quello scritto a mano non si tocca.
+if [ "$FORGET_RECORDINGS" = 1 ] && [ -n "$(old_recordings)" ]; then
+  info "Le registrazioni nuove tornano in $DIR/data/recordings; quelle di prima restano in $(old_recordings)" \
+    "New recordings go back to $DIR/data/recordings; the previous ones stay in $(old_recordings)"
+  run rm -f "$OVERRIDE"
+fi
+if [ -n "$RECORDINGS" ] && [ "$RECORDINGS" != "$(old_recordings)" ]; then
+  if [ -f "$OVERRIDE" ] && ! grep -qF "$OVERRIDE_MARK" "$OVERRIDE"; then
+    die "$DIR/$OVERRIDE l'hai scritto tu e non lo tocco. Aggiungi tu la riga, sotto volumes:  - $RECORDINGS:/data/recordings" \
+      "You wrote $DIR/$OVERRIDE yourself, so it is left alone. Add this line under volumes:  - $RECORDINGS:/data/recordings"
+  fi
+  if [ ! -d "$RECORDINGS" ]; then
+    run mkdir -p "$RECORDINGS" || die "Non riesco a creare $RECORDINGS: creala tu, oppure rilancia con sudo." \
+      "Cannot create $RECORDINGS: create it yourself, or run this again with sudo."
+    if [ "$(id -u)" = 0 ]; then run chown "$RUN_UID:$RUN_GID" "$RECORDINGS"; fi
+  fi
+  if [ "$DRY" = 0 ]; then
+    can_write() {
+      local file="$RECORDINGS/.palinsestra-test-$$"
+      if [ "$(id -u)" = 0 ]; then setpriv --reuid "$RUN_UID" --regid "$RUN_GID" --clear-groups touch "$file" 2>/dev/null && rm -f "$file"
+      elif [ "$(id -u)" = "$RUN_UID" ]; then touch "$file" 2>/dev/null && rm -f "$file"; fi
+    }
+    can_write || die "Il server non potrebbe scrivere in $RECORDINGS: è l'utente numero $RUN_UID. Come rimediare: docs/guide/mount-point.md, «I permessi»" \
+      "The server could not write to $RECORDINGS: it is user number $RUN_UID. How to fix it: docs/guide/mount-point.md, «I permessi» (in Italian)"
+    if [ -d data/recordings ] && [ -n "$(ls -A data/recordings 2>/dev/null)" ]; then
+      info "! Le registrazioni di prima restano in $DIR/data/recordings. Per ritrovarle nella pagina, spostale in $RECORDINGS" \
+        "! The previous recordings stay in $DIR/data/recordings. To see them in the page, move them to $RECORDINGS"
+    fi
+    cat >"$OVERRIDE" <<EOF
+$OVERRIDE_MARK
+services:
+  palinsestra:
+    volumes:
+      - $RECORDINGS:/data/recordings
+EOF
+    if [ "$(id -u)" = 0 ]; then chown "$OWNER_UID:$OWNER_GID" "$OVERRIDE"; fi
+  fi
+  info "Registrazioni in $RECORDINGS" "Recordings in $RECORDINGS"
+fi
 
 # ------------------------------------------------------- volumi di prima
 # Il file compose del progetto non ha mai usato volumi, ma chi ha avviato l'immagine a mano o ne ha
@@ -199,12 +339,14 @@ import_volumes() {
       # A contenitore fermo la copia è coerente, archivio SQLite compreso.
       was="$(docker inspect -f '{{.State.Running}}' "$id")"
       docker stop "$id" >/dev/null
+      # .copia è il nome usato fino al 30/12/2026.
+      if [ -d "$folder.copia" ] && [ ! -e "$folder.copy" ]; then mv "$folder.copia" "$folder.copy"; fi
       # Prima in una cartella provvisoria: se si interrompe a metà, la prossima volta si ricomincia.
-      if ! mkdir -p "$folder.copia" || ! in_volume "$volume" "$folder.copia" "set -e
+      if ! mkdir -p "$folder.copy" || ! in_volume "$volume" "$folder.copy" "set -e
           find /a -mindepth 1 -delete; cp -a /da/. /a/
           sums() { cd \"\$1\"; find . -type f -exec sha256sum {} + | sort -k 2; }
           [ \"\$(sums /da)\" = \"\$(sums /a)\" ]; chown -R $RUN_UID:$RUN_GID /a" ||
-        { [ -d "$folder" ] && ! rmdir "$folder"; } || ! mv "$folder.copia" "$folder"; then
+        { [ -d "$folder" ] && ! rmdir "$folder"; } || ! mv "$folder.copy" "$folder"; then
         [ "$was" = false ] || docker start "$id" >/dev/null || true
         die "La copia non è riuscita o non è uguale all'originale: non ho cambiato nulla, i dati sono ancora nel volume $volume." \
           "The copy failed or differs from the original: nothing was changed, the data is still in volume $volume."

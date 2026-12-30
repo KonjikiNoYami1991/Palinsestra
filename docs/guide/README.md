@@ -95,7 +95,7 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | Gestione delle playlist da un altro dispositivo, numeri LCN | ✅ usata in un browser con 60.000 canali di prova; ⚠️ da provare su TV e telefoni veri |
 | Server, avviato direttamente o in Docker | ✅ provato su PC a 64 bit |
 | Costruzione completa dell'immagine Docker | ✅ provata su PC a 64 bit |
-| Server in un container LXC di Proxmox | ✅ provato su un Proxmox VE 9.3 virtuale: creazione, aggiornamento, NAS, backup, ripristino, rimozione; ⚠️ da provare su un Proxmox di casa |
+| Server in un container LXC di Proxmox | ✅ provato su un Proxmox VE 9.3 virtuale: creazione, aggiornamento, NAS, backup, ripristino, rimozione; creazione riuscita anche su un Proxmox di casa |
 | Server su NAS o schede ARM | ⚠️ da provare |
 | Canali WorldLiveTV reali | ⚠️ da provare |
 
@@ -140,7 +140,8 @@ Parlano **italiano o inglese**: seguono la lingua del sistema, e in ogni altra l
 | `--uninstall` | `-Uninstall` | disinstalla; i tuoi dati restano (non c'è per il server con Docker) |
 | `--yes` | `-Yes` | con la disinstallazione, non chiede conferma |
 | `--port 9000` | | cambia la porta (solo server) |
-| `--recordings /cartella` | | dove registrare (server senza Docker e Proxmox) |
+| `--wizard` | | installazione guidata, una domanda alla volta (solo server) |
+| `--recordings /cartella` | | dove registrare (solo server) |
 | `--worldlivetv` | | aggiunge i canali WorldLiveTV (solo server) |
 | `--lang it` | `-Lang it` | sceglie la lingua dei messaggi |
 | `--help` | | elenca i parametri |

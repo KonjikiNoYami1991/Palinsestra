@@ -122,7 +122,7 @@ Queste guide descrivono anche parti ancora giovani. Per non farti perdere tempo:
 |---|---|
 | App su Windows, macOS e Linux | ✅ installata e usata su computer veri |
 | Server, da solo o in Docker | ✅ provato su PC a 64 bit; ⚠️ NAS con processore ARM mai provati |
-| Server su Proxmox, con il comando | ✅ provato su un Proxmox VE 9.3 virtuale; ⚠️ mai ancora su un Proxmox di casa |
+| Server su Proxmox, con il comando | ✅ creato su un Proxmox di casa; tutto il resto provato su un Proxmox VE 9.3 virtuale |
 | TV LG | ✅ installata e usata su una TV vera (fino alla versione 0.7.0) |
 | Android TV, Google TV, box, Fire TV | ⚠️ l'app si compila, ma **non è mai stata avviata su un dispositivo vero** |
 | **Installa su una TV** | ⚠️ provata con TV simulate e con il programma ufficiale di Google, **mai con una TV vera** |

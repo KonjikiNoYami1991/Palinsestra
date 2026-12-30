@@ -15,7 +15,9 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [ ] VPN: un file `.ovpn` vero, su Windows (importa, **Prova**, un gruppo dalla VPN, un canale fuori, lo scollegamento da sola)
 - [ ] Windows: riquadri, "sempre in primo piano", uscita audio automatica con casse 5.1/7.1, Dolby e DTS a un sintoamplificatore
 - [ ] Mac: riquadri e "sempre in primo piano" · Riquadri con un fornitore vero che limita i collegamenti
-- [ ] Proxmox di casa: il comando di `docs/guide/proxmox.md`, registrazioni su un NAS, un backup e un ripristino
+- [x] Proxmox di casa: container creato con il comando automatico
+- [ ] Proxmox di casa: `--wizard`, aggiornamento, registrazioni su un NAS, un backup e un ripristino
+- [ ] Attivare GitHub Pages (Settings › Pages › Source: GitHub Actions), poi avviare il workflow `site` e collegare la pagina da README e guide
 - [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
 
 ## Installare senza chiavette (richiesta utente: "un sistema semplice per installare palinsestra senza usare chiavette")
@@ -105,6 +107,8 @@ esperienza d'uso, mai la loro implementazione.
       `install/proxmox-lxc.sh`, `docs/guide/proxmox.md`, `server-da-zero.md`, `mount-point.md`, `backup.md`
 - [x] Docker senza volumi: solo cartelle normali; `server-docker.sh` copia i dati di un vecchio volume (richiesta utente)
 - [x] `server-linux.sh`: `--port`, `--recordings`, `--worldlivetv`
+- [x] Pagina che compone comandi e `docker-compose.yml` (`site/`), installazione guidata `--wizard` per Proxmox, Linux e Docker,
+      cartelle e file con nomi inglesi, vecchi nomi migrati (richieste utente)
 - [x] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV
       Risolto togliendo la sandbox (l'app si distribuisce fuori dall'App Store); resta la prova su un Mac vero
 - [x] App: guide EPG a parte, da link o file (`app/lib/src/ui/guides_dialog.dart`)

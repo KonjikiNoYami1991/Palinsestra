@@ -24,7 +24,7 @@ services:
       - ./data:/data:Z                # playlist, impostazioni, registrazioni, token
       - ./secrets:/secrets:Z          # utenti e password delle playlist
       # - /mnt/nas/backup:/data/backups
-      # - /mnt/nas/registrazioni:/data/recordings
+      # - /mnt/nas/recordings:/data/recordings
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

@@ -67,6 +67,7 @@ Sui NAS senza Git: [scarica la cartella in altro modo](README.md#️-scaricare-p
 
 Con i canali [WorldLiveTV](worldlivetv.md): `install/server-docker.sh --worldlivetv`
 Con un'altra porta, se la 8750 è occupata: `install/server-docker.sh --port 8751`
+Con una domanda alla volta: `install/server-docker.sh --wizard`
 
 Alla fine lo script scrive l'**indirizzo** da aprire e il **token** per entrare. Passa a
 [Usare il server](usare-server.md).
@@ -100,14 +101,18 @@ il volume com'era.
 
 ### Registrare e fare i backup su un'altra cartella
 
-Di norma tutto finisce in `server/data`. Se le registrazioni devono stare su un disco più grande, crea il file
+Di norma tutto finisce in `server/data`. Se le registrazioni devono stare su un disco più grande:
+`install/server-docker.sh --recordings /mnt/recordings`. Lo script controlla di poterci scrivere e ricorda la scelta. Le registrazioni
+già fatte restano in `server/data/recordings`: spostale tu nella cartella nuova.
+
+Se vuoi spostare anche i backup, oppure fare a mano, crea il file
 `server/docker-compose.override.yml`, che Docker legge da solo e che gli aggiornamenti non toccano:
 
 ```yaml
 services:
   palinsestra:
     volumes:
-      - /percorso/del/disco/registrazioni:/data/recordings
+      - /percorso/del/disco/recordings:/data/recordings
       - /percorso/del/disco/backup:/data/backups
 ```
 
@@ -135,7 +140,7 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 
 Se i messaggi escono in inglese (sui server la lingua di sistema spesso non è impostata), aggiungi `--lang it`.
 
-Lo script elenca che cosa installa e va avanti da solo, senza conferme. Alla fine il server parte da solo a ogni accensione, e trovi
+Lo script elenca che cosa installa e va avanti da solo, senza conferme (con ` --wizard` in fondo fa invece una domanda alla volta). Alla fine il server parte da solo a ogni accensione, e trovi
 scritti **indirizzo** e **token**. Passa a [Usare il server](usare-server.md).
 
 <details>
@@ -169,7 +174,7 @@ Dalla cartella `Palinsestra`, con i tuoi valori:
 
 ```sh
 sudo install/server-linux.sh --port 8751
-sudo install/server-linux.sh --recordings /mnt/registrazioni
+sudo install/server-linux.sh --recordings /mnt/recordings
 ```
 
 Lo script controlla di poter scrivere nella cartella prima di cambiare qualcosa, e la scelta resta anche dopo gli aggiornamenti. Per collegare un NAS o un
@@ -183,13 +188,13 @@ Usa `systemctl edit palinsestra` e scrivi solo quello che cambia. Vince sulle sc
 ```ini
 [Service]
 Environment=PALINSESTRA_PORT=8751
-Environment=PALINSESTRA_RECORDINGS_DIR=/mnt/registrazioni
+Environment=PALINSESTRA_RECORDINGS_DIR=/mnt/recordings
 # Per registrare fuori da /var/lib/palinsestra serve il permesso di scrivere lì:
-ReadWritePaths=/mnt/registrazioni
+ReadWritePaths=/mnt/recordings
 ```
 
 Poi `systemctl restart palinsestra`. La cartella deve essere scrivibile dall'utente `palinsestra`
-(`chown palinsestra: /mnt/registrazioni`).
+(`chown palinsestra: /mnt/recordings`).
 
 </details>
 

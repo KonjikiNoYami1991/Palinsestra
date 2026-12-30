@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'json_file.dart';
 
@@ -16,7 +17,9 @@ final class SharedStates {
   final void Function(String message) _log;
   final _all = <String?, ({int rev, SyncState state})>{};
 
-  File _file(String? owner) => File('${_dir.path}/${owner ?? 'tutti'}.json');
+  File _file(String? owner) => owner != null
+      ? File('${_dir.path}/$owner.json')
+      : renamedFile('${_dir.path}/all.json', '${_dir.path}/tutti.json');
 
   ({int rev, SyncState state}) _of(String? owner) => _all.putIfAbsent(
     owner,

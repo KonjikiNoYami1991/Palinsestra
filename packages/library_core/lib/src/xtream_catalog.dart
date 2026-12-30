@@ -183,14 +183,22 @@ final class XtreamCatalog {
     }
   }
 
-  factory XtreamCatalog.open(String path) =>
-      XtreamCatalog._(openDatabase(path));
+  factory XtreamCatalog.open(String path) => XtreamCatalog._(
+    openDatabase(
+      path.endsWith(fileName)
+          ? renamedFile(
+              path,
+              '${path.substring(0, path.length - fileName.length)}catalogo.db',
+            ).path
+          : path,
+    ),
+  );
 
   /// Solo in memoria (test).
   factory XtreamCatalog.inMemory() => XtreamCatalog._(sqlite3.openInMemory());
 
   static const _version = 1;
-  static const fileName = 'catalogo.db';
+  static const fileName = 'catalog.db';
   static const _names = NameNormalizer();
 
   final Database _db;

@@ -72,7 +72,7 @@ Le cartelle di Proxmox o del NAS non sono nella copia, ma il collegamento sì: s
 
 ### Rimettere i dati in un container nuovo
 
-Quando elimini il container con `--uninstall`, lo script salva i dati in un file come `/root/palinsestra-dati-100-20261229-153000.tar.gz`. Per rimetterli,
+Quando elimini il container con `--uninstall`, lo script salva i dati in un file come `/root/palinsestra-data-100-20261229-153000.tar.gz`. Per rimetterli,
 [crea il container nuovo](proxmox.md), poi nella Shell di Proxmox (al posto di `101` il numero nuovo, al posto di `FILE` il nome del file):
 
 ```sh

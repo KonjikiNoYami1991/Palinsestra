@@ -23,6 +23,15 @@ Due parole che incontrerai spesso:
   Proxmox: è leggero e si accende in pochi secondi. È quello che crea il comando;
 - una **macchina virtuale** (**VM**) è un computer finto completo, con il suo sistema operativo: più pesante, più isolato.
 
+## Automatica o guidata?
+
+| | Come funziona | Come si lancia |
+|---|---|---|
+| **Automatica** | va avanti da sola, senza domande, con i valori consigliati o con le [opzioni](#5-tutte-le-opzioni) che aggiungi | il comando qui sotto, così com'è |
+| **Guidata** | fa una domanda alla volta, dentro la Shell, con la risposta consigliata già scritta; alla fine mostra il riepilogo, e finché non confermi non cambia nulla | lo stesso comando, con ` --wizard` in fondo |
+
+Nella guidata ci si sposta con le frecce, con **Tab** si passa ai pulsanti in basso e con **Invio** si conferma. **Indietro** torna alla domanda prima.
+
 ## 1. Lancia il comando
 
 1. Dal computer apri la pagina di Proxmox nel browser: di solito è `https://INDIRIZZO-DI-PROXMOX:8006`.
@@ -36,7 +45,7 @@ Due parole che incontrerai spesso:
 bash <(curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh) --lang it
 ```
 
-Non fa domande. Prima scrive che cosa sta per fare, poi va avanti da solo per qualche minuto, mentre scorre molto testo:
+Non fa domande (se le vuoi, aggiungi `--wizard`). Prima scrive che cosa sta per fare, poi va avanti da solo per qualche minuto, mentre scorre molto testo:
 è normale. Non chiudere la pagina finché non ha finito.
 
 ✅ **Ha funzionato se** le ultime righe cominciano con **✓ Il container … è pronto** e, poco sopra, trovi l'**indirizzo** e il
@@ -101,22 +110,35 @@ Si aggiungono in fondo al comando, una dopo l'altra.
 
 | Opzione | Che cosa cambia | Se non la metti |
 |---|---|---|
+| `--wizard` | installazione guidata: una domanda alla volta | va avanti da solo |
 | `--id 120` | numero del container | il primo libero |
 | `--hostname tv` | nome | `palinsestra` |
 | `--cores 4` · `--memory 4096` | processori · memoria in MB | 2 · 2048 |
 | `--disk 64` | disco, in GB | 32, oppure 12 con `--recordings` |
+| `--swap 1024` | memoria di scorta sul disco, in MB | 512 |
 | `--storage NOME` | su quale storage metterlo | `local-lvm` o `local-zfs`, altrimenti quello con più spazio |
+| `--template-storage NOME` | dove tenere il modello di Debian scaricato | `local` |
 | `--recordings /percorso` | cartella di Proxmox o di un NAS per le registrazioni | il disco del container |
 | `--port 8751` | porta del server | 8750 |
 | `--worldlivetv` | aggiunge i [canali WorldLiveTV](worldlivetv.md) | non ci sono |
 | `--ip 192.168.1.10/24 --gateway 192.168.1.1` | indirizzo fisso deciso da te; `gateway` è l'indirizzo del router | lo dà il router |
-| `--dns 192.168.1.1` | chi traduce i nomi dei siti in indirizzi | come Proxmox |
+| `--ipv6 auto` | IPv6: `auto`, `dhcp` o un indirizzo come `fd00::10/64` (con `--gateway6`, se serve) | spento |
+| `--dns 192.168.1.1` | chi traduce i nomi dei siti in indirizzi; più d'uno con le virgole | automatico |
+| `--search-domain casa.lan` | dominio di ricerca | automatico |
 | `--bridge vmbr1` | la «presa di rete» virtuale a cui collegarlo | la prima, di solito `vmbr0` |
 | `--vlan 20` | rete separata, se le usi | nessuna |
+| `--mtu 1400` · `--mac BC:24:11:0A:0B:0C` | dimensione dei pacchetti · indirizzo della scheda di rete | quella del bridge · a caso |
+| `--timezone Europe/Rome` | fuso orario, conta per l'ora delle registrazioni | quello di Proxmox |
+| `--tags tv,media` | altre etichette, oltre a `palinsestra` | nessun'altra |
+| `--ask-password` | chiede una password per `root`, per entrare dalla **Console** | nessuna: si entra con `pct enter` |
+| `--ssh-key 'ssh-ed25519 AAAA…'` | la tua chiave SSH pubblica, o il file di Proxmox che la contiene | nessuna |
+| `--protection` | Proxmox rifiuta di eliminare il container per sbaglio | si può eliminare |
 | `--no-onboot` | non si accende da solo con Proxmox | si accende da solo |
 | `--new` | crea un secondo container | aggiorna quello che c'è |
 | `--keep` | se l'installazione fallisce non toglie il container, per poterci guardare dentro | lo toglie |
 | `--dry-run` | fa solo vedere | |
+
+La password non si scrive mai nel comando: resterebbe nella cronologia di Proxmox. Per questo `--ask-password` la chiede mentre lo script lavora.
 
 Memoria, processori e disco si cambiano anche dopo, dalla pagina di Proxmox: clic sul container, poi **Resources**. Il disco si può
 solo ingrandire (**Volume Action › Resize**).
@@ -161,12 +183,14 @@ Serve Proxmox VE 8 o successivo; consigliato il 9. La versione 8 non riceve più
 
 ## Che cosa è stato provato
 
-Prove del 29 dicembre 2026, su un **Proxmox VE 9.3 vero ma dentro una macchina virtuale**, non su un mini PC di casa.
+Prove del 29 e 30 dicembre 2026, su un **Proxmox VE 9.3 vero ma dentro una macchina virtuale**, non su un mini PC di casa.
 
 ✅ **Provato:** creazione dall'inizio alla fine, aggiornamento con lo stesso comando, cartella delle registrazioni sull'host, su un NAS di prova via NFS e via SMB,
 interruzione a metà (resta tutto come prima), backup e ripristino di Proxmox, rimozione con il salvataggio dei dati.
 
-⚠️ **Mai provato:** Proxmox su un computer di casa, NAS veri (i menù cambiano secondo la marca), Proxmox VE 8, processori ARM, canali
+✅ **Riuscito anche su un Proxmox di casa:** la creazione automatica, con i valori di partenza.
+
+⚠️ **Mai provato:** NAS veri (i menù cambiano secondo la marca), Proxmox VE 8, processori ARM, canali
 WorldLiveTV veri. Se qualcosa non torna, [raccontaci com'è andata](problemi.md#chiedere-aiuto).
 
 ---

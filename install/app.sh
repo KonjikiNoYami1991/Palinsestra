@@ -139,7 +139,7 @@ if [ "$REMOVE" = 1 ]; then
     data="$HOME/Library/Application Support/Palinsestra"
   fi
   [ -d "$TOOLS/flutter-$FLUTTER_VERSION" ] && run rm -rf "$TOOLS/flutter-$FLUTTER_VERSION"
-  for d in "go-$GO_VERSION" go-moduli go-cache; do
+  for d in "go-$GO_VERSION" go-modules go-moduli go-cache; do
     [ -d "$TOOLS/$d" ] && run rm -rf "${TOOLS:?}/$d"
   done
   [ -d "$TOOLS" ] && { rmdir "$TOOLS" 2>/dev/null || true; }
@@ -398,7 +398,7 @@ else
     info "Lo scarico in $TOOLS: circa 1,5 GB, usati solo per compilare." \
       "Downloading it to $TOOLS: about 1.5 GB, only used for building."
     # In una cartella provvisoria: un download interrotto non lascia un Flutter a metà.
-    tmp="$TOOLS/scaricamento"
+    tmp="$TOOLS/download"
     run rm -rf "$tmp"
     run mkdir -p "$tmp"
     if [ -n "$url" ]; then
@@ -491,7 +491,7 @@ if [ -n "$STATE" ]; then
   trap reopen EXIT
 fi
 # La versione di prima si butta solo quando la nuova è al suo posto.
-old_app="$DEST.vecchia"
+old_app="$DEST.old"
 run rm -rf "$old_app"
 [ ! -e "$DEST" ] || run mv "$DEST" "$old_app"
 if ! run mv "$new" "$DEST"; then
@@ -499,7 +499,8 @@ if ! run mv "$new" "$DEST"; then
   die "Non riesco a mettere al suo posto la versione nuova: resta quella di prima." \
     "Could not put the new version in place: the previous one stays."
 fi
-run rm -rf "$old_app"
+# .vecchia è il nome usato fino al 30/12/2026.
+run rm -rf "$old_app" "$DEST.vecchia"
 
 if [ "$PLATFORM" = linux ]; then
   run mkdir -p "$(dirname "$LINK")" "$(dirname "$MENU")"

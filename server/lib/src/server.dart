@@ -1566,7 +1566,7 @@ final class PalinsestraServer {
   /// Riceve un .apk o .ipk e ne tiene una copia, se è di Palinsestra.
   Future<void> _takePackage(HttpRequest req) async {
     final dir = await installer.folder.create(recursive: true);
-    final file = File('${dir.path}/arrivo-${newToken().substring(0, 8)}');
+    final file = File('${dir.path}/incoming-${newToken().substring(0, 8)}');
     try {
       final out = file.openWrite();
       var size = 0;

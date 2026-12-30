@@ -7,7 +7,7 @@ Un container o una macchina virtuale vedono solo il proprio disco. Un **mount po
 cartella che, aperta da dentro, porta **da un'altra parte**: un secondo disco, una cartella di Proxmox, un NAS. Per Palinsestra
 serve quasi sempre a una cosa: mettere le **registrazioni** dove c'è spazio.
 
-Per esempio: dentro il container apri `/mnt/registrazioni`, ma i file finiscono sul NAS.
+Per esempio: dentro il container apri `/mnt/recordings`, ma i file finiscono sul NAS.
 
 > [!IMPORTANT]
 > **Che cosa ci va e che cosa no.** Registrazioni e copie di backup: sì, ovunque. La cartella principale del server
@@ -58,7 +58,7 @@ per sbaglio sul disco di Proxmox.
 **4. Collegala al container.** Questo passo si può fare solo da qui, non dalla pagina di Proxmox:
 
 ```sh
-pct set 100 -mp0 /mnt/pve/nas/palinsestra,mp=/mnt/registrazioni
+pct set 100 -mp0 /mnt/pve/nas/palinsestra,mp=/mnt/recordings
 pct reboot 100
 ```
 
@@ -70,7 +70,7 @@ hai già usato, scrivi `mp1`.
 **5. Di' al server di usarla:**
 
 ```sh
-pct exec 100 -- /root/Palinsestra/install/server-linux.sh --lang it --recordings /mnt/registrazioni
+pct exec 100 -- /root/Palinsestra/install/server-linux.sh --lang it --recordings /mnt/recordings
 ```
 
 Rifà l'installazione per qualche minuto, senza perdere nulla. ✅ **Ha funzionato se** leggi **✓ Il server ci può scrivere** e
@@ -81,12 +81,12 @@ alla fine **✓ Palinsestra Server è acceso**.
 Proxmox crea un secondo disco virtuale e lo mostra come cartella. Ai permessi pensa lo script.
 
 1. Nella pagina di Proxmox: clic sul container, **Resources › Add › Mount Point**.
-2. **Storage**: dove crearlo. **Disk size**: quanti GB. **Path**: `/mnt/registrazioni`.
+2. **Storage**: dove crearlo. **Disk size**: quanti GB. **Path**: `/mnt/recordings`.
 3. **Backup**: spuntalo **solo** se vuoi che le registrazioni entrino nei backup. Li rende enormi e lenti; senza spunta, quel
    disco **non** viene salvato.
 4. Premi **Create**, poi nella Shell di Proxmox dai il comando del passo 5 qui sopra.
 
-Lo stesso, da Shell: `pct set 100 -mp0 local-lvm:200,mp=/mnt/registrazioni,backup=0` crea un disco di 200 GB.
+Lo stesso, da Shell: `pct set 100 -mp0 local-lvm:200,mp=/mnt/recordings,backup=0` crea un disco di 200 GB.
 
 ---
 
@@ -99,7 +99,7 @@ entra col tuo utente.
 
 ```sh
 sudo apt update && sudo apt install -y nfs-common cifs-utils
-sudo mkdir -p /mnt/registrazioni
+sudo mkdir -p /mnt/recordings
 ```
 
 **2. Aggiungi il collegamento all'elenco dei dischi**, il file `/etc/fstab`. Aprilo con `sudo nano /etc/fstab` e aggiungi in
@@ -107,9 +107,9 @@ fondo **una sola** di queste righe, con i dati del tuo NAS:
 
 ```text
 # NFS: indirizzo del NAS, due punti, percorso della cartella
-192.168.1.20:/volume1/palinsestra  /mnt/registrazioni  nfs   nofail,_netdev  0  0
+192.168.1.20:/volume1/palinsestra  /mnt/recordings  nfs   nofail,_netdev  0  0
 # SMB (condivisione Windows)
-//192.168.1.20/palinsestra         /mnt/registrazioni  cifs  nofail,_netdev,credentials=/etc/nas-accesso,uid=8750,gid=8750  0  0
+//192.168.1.20/palinsestra         /mnt/recordings  cifs  nofail,_netdev,credentials=/etc/nas-credentials,uid=8750,gid=8750  0  0
 ```
 
 Salva con **Ctrl + O** e **Invio**, esci con **Ctrl + X**. `nofail` è importante: senza, a NAS spento la VM non si accende.
@@ -117,21 +117,21 @@ Salva con **Ctrl + O** e **Invio**, esci con **Ctrl + X**. `nofail` è important
 Solo per SMB, scrivi utente e password del NAS in un file che legge solo l'amministratore (sono tre comandi):
 
 ```sh
-printf 'username=IL-TUO-UTENTE\npassword=LA-TUA-PASSWORD\n' | sudo tee /etc/nas-accesso >/dev/null
-sudo chmod 600 /etc/nas-accesso
+printf 'username=IL-TUO-UTENTE\npassword=LA-TUA-PASSWORD\n' | sudo tee /etc/nas-credentials >/dev/null
+sudo chmod 600 /etc/nas-credentials
 history -c
 ```
 
 **3. Collega e controlla:**
 
 ```sh
-sudo systemctl daemon-reload && sudo mount /mnt/registrazioni && df -h /mnt/registrazioni
+sudo systemctl daemon-reload && sudo mount /mnt/recordings && df -h /mnt/recordings
 ```
 
 ✅ **Ha funzionato se** l'ultima riga mostra l'indirizzo del NAS e lo spazio libero del NAS. Se mostra il disco della VM, il
 collegamento non c'è: rileggi la riga di `/etc/fstab`.
 
-**4. Di' al server di usarla:** `sudo ~/Palinsestra/install/server-linux.sh --lang it --recordings /mnt/registrazioni`. Se si lamenta dei
+**4. Di' al server di usarla:** `sudo ~/Palinsestra/install/server-linux.sh --lang it --recordings /mnt/recordings`. Se si lamenta dei
 permessi: [qui sotto](#-i-permessi).
 
 ## 🖥️ VM: un disco in più
@@ -143,12 +143,12 @@ permessi: [qui sotto](#-i-permessi).
 
    ```sh
    sudo mkfs.ext4 -L registrazioni /dev/sdb
-   sudo mkdir -p /mnt/registrazioni
-   echo 'LABEL=registrazioni /mnt/registrazioni ext4 nofail 0 2' | sudo tee -a /etc/fstab
-   sudo systemctl daemon-reload && sudo mount /mnt/registrazioni && df -h /mnt/registrazioni
+   sudo mkdir -p /mnt/recordings
+   echo 'LABEL=recordings /mnt/recordings ext4 nofail 0 2' | sudo tee -a /etc/fstab
+   sudo systemctl daemon-reload && sudo mount /mnt/recordings && df -h /mnt/recordings
    ```
 
-4. `sudo ~/Palinsestra/install/server-linux.sh --lang it --recordings /mnt/registrazioni`
+4. `sudo ~/Palinsestra/install/server-linux.sh --lang it --recordings /mnt/recordings`
 
 > [!CAUTION]
 > `mkfs.ext4` **cancella** il disco che gli indichi. Prima di premere Invio controlla due volte il nome con `lsblk`.
@@ -163,19 +163,19 @@ permessi: [qui sotto](#-i-permessi).
 > ([limiti ufficiali](https://pve.proxmox.com/pve-docs/pve-admin-guide.html#qm_virtiofs)).
 
 1. Nella Shell di Proxmox: `apt install -y virtiofsd`, poi crea la cartella e assegnala al server:
-   `mkdir -p /srv/registrazioni && chown 8750:8750 /srv/registrazioni`
-2. **Datacenter › Directory Mappings › Add**: in **Name** scrivi `registrazioni`, in **Path** `/srv/registrazioni`, e scegli il nodo.
+   `mkdir -p /srv/recordings && chown 8750:8750 /srv/recordings`
+2. **Datacenter › Directory Mappings › Add**: in **Name** scrivi `recordings`, in **Path** `/srv/recordings`, e scegli il nodo.
 3. Clic sulla VM, **Hardware › Add › Virtiofs**, scegli `registrazioni`. Poi **spegni e riaccendi** la VM: un riavvio da dentro non
    basta.
 4. Dentro la VM:
 
    ```sh
-   sudo mkdir -p /mnt/registrazioni
-   echo 'registrazioni /mnt/registrazioni virtiofs nofail 0 0' | sudo tee -a /etc/fstab
-   sudo systemctl daemon-reload && sudo mount /mnt/registrazioni && df -h /mnt/registrazioni
+   sudo mkdir -p /mnt/recordings
+   echo 'recordings /mnt/recordings virtiofs nofail 0 0' | sudo tee -a /etc/fstab
+   sudo systemctl daemon-reload && sudo mount /mnt/recordings && df -h /mnt/recordings
    ```
 
-5. `sudo ~/Palinsestra/install/server-linux.sh --lang it --recordings /mnt/registrazioni`
+5. `sudo ~/Palinsestra/install/server-linux.sh --lang it --recordings /mnt/recordings`
 
 ---
 
@@ -210,7 +210,7 @@ Con Proxmox VE 9.1 o successivo si può dire al container di «tradurre» i nume
 all'utente 1000:
 
 ```sh
-pct set 100 -mp0 "/percorso/della/cartella,mp=/mnt/registrazioni,idmap=u:8750:1000:1;g:8750:1000:1"
+pct set 100 -mp0 "/percorso/della/cartella,mp=/mnt/recordings,idmap=u:8750:1000:1;g:8750:1000:1"
 pct reboot 100
 ```
 
