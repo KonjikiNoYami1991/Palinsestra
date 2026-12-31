@@ -103,7 +103,12 @@ esperienza d'uso, mai la loro implementazione.
       chiusura. Provato davvero su Linux
 - [ ] Aggiornatore del server: dalla pagina web non può (gira senza privilegi); possibile un timer notturno, che però deve
       evitare le registrazioni in corso
-- [x] Versioni aggiornate (richiesta utente): `tools/versions.py` controlla e aggiorna Flutter, Dart e Go con gli sha256
+- [x] Versioni aggiornate (richiesta utente): `tools/versions.py` controlla e aggiorna Flutter, Dart e Go con gli sha256.
+      31/12: pacchetti pub, moduli Go e azioni dei workflow. Fermi apposta: `test_api` e `material_color_utilities`
+      (li fissa Flutter), `cross_file` (file_selector), gVisor (wireguard-go), Gradle, AGP e Kotlin (i massimi che questa
+      Flutter dichiara di supportare), mimalloc e libmpv (media_kit; quella di Windows è scelta da noi)
+- [x] Installazione senza messaggi spaventosi (richiesta utente): a schermo i passi, il resto in `install.log`; in caso
+      di errore le righe utili. Funzioni `work`/`fail` in `install/comune.sh`, `Invoke-Quiet`/`Stop-Failed` in `app.ps1`
 - [~] Android: `tools/android.sh` compila i due APK, `standard` (Android 10+) e `legacy` (8.0+). Compilati e firmati
       il 28/12/2026 in cloud (serve un ambiente che raggiunga `dl.google.com`); mai avviati su un dispositivo
 - [ ] Android `legacy`: provare su un dispositivo vero se `hwdec=mediacodec` (senza copia) va, e se 128 MB di pausa bastano
