@@ -1,6 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
+// Every text in English and Italian: the page follows the browser's language.
+window.T = (en, it) => (/^it\b/i.test(navigator.language || '') ? it : en);
+// The fixed texts of the page, which is written in Italian.
+if (T(true, false)) {
+  const texts = {
+    'In attesa di Palinsestra…': 'Waiting for Palinsestra…', 'Avvia il video': 'Start the video',
+  };
+  const inEnglish = (t) => { const k = t.replace(/\s+/g, ' ').trim(); return texts[k] ? t.replace(/\S[^]*\S|\S/, () => texts[k]) : t; };
+  document.documentElement.lang = 'en';
+  const walk = (n) => {
+    if (n.nodeType === 3) { const t = inEnglish(n.data); if (t !== n.data) n.data = t; return; }
+    if (n.nodeName === 'SCRIPT' || n.nodeName === 'STYLE') return;
+    if (n.getAttribute) for (const a of ['aria-label', 'placeholder', 'title', 'alt']) if (n.hasAttribute(a)) n.setAttribute(a, inEnglish(n.getAttribute(a)));
+    for (const c of [...n.childNodes]) walk(c);
+  };
+  walk(document.documentElement);
+}
 
 // Player for protected channels. Decryption belongs entirely to the browser's official DRM module
 // (EME); the app sends commands over a local WebSocket and acts as a go-between towards the source
@@ -102,7 +119,7 @@ function report(error) {
   const status = e.category === shaka.util.Error.Category.NETWORK || e.code === 6007
     ? httpStatus(e) : null;
   send('error', { code: e.code || 0, status });
-  say(standalone ? 'Il canale non si apre: il motivo è scritto nell\'app.' : '');
+  say(standalone ? T('The channel does not open: the reason is written in the app.', 'Il canale non si apre: il motivo è scritto nell\'app.') : '');
 }
 
 function httpStatus(e) {
@@ -122,7 +139,7 @@ async function unload() {
 
 async function load(open) {
   document.title = open.title ? `${open.title} · Palinsestra` : 'Palinsestra';
-  say('Apro il canale…');
+  say(T('Opening the channel…', 'Apro il canale…'));
   video.controls = standalone;
   setVolume(open.volume);
   setAspect(open.aspect);
@@ -157,7 +174,7 @@ async function play() {
   } catch (e) {
     if (e.name !== 'NotAllowedError') return;
     // The browser wants a click before it plays audio.
-    say('Il browser aspetta un tuo clic per far partire il video.', true);
+    say(T('The browser is waiting for a click from you to start the video.', 'Il browser aspetta un tuo clic per far partire il video.'), true);
     send('blocked');
   }
 }
@@ -223,7 +240,7 @@ const commands = {
   stop() {
     current = null;
     turn = turn.then(unload);
-    say(standalone ? 'Riproduzione fermata dall\'app. Puoi chiudere questa pagina.' : '');
+    say(standalone ? T('Playback stopped by the app. You can close this page.', 'Riproduzione fermata dall\'app. Puoi chiudere questa pagina.') : '');
   },
   pause: ({ value }) => (value ? video.pause() : play()),
   volume: ({ value }) => setVolume(value),
@@ -253,7 +270,7 @@ function connect() {
     // App closed, or channel opened in another page: this one stops.
     current = null;
     turn = turn.then(unload);
-    say('Palinsestra non è più collegata. Puoi chiudere questa pagina.');
+    say(T('Palinsestra is no longer connected. You can close this page.', 'Palinsestra non è più collegata. Puoi chiudere questa pagina.'));
     // Where the browser allows it the page closes itself, so they do not pile up.
     window.close();
   };
@@ -296,4 +313,4 @@ setInterval(() => {
 
 shaka.polyfill.installAll();
 if (shaka.Player.isBrowserSupported()) connect();
-else say('Questo browser è troppo vecchio per i canali protetti. Usa Chrome, Edge o Firefox aggiornati.');
+else say(T('This browser is too old for the protected channels. Use an up-to-date Chrome, Edge or Firefox.', 'Questo browser è troppo vecchio per i canali protetti. Usa Chrome, Edge o Firefox aggiornati.'));

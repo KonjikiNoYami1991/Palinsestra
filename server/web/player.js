@@ -5,6 +5,37 @@
 // read it (or the picture, or the sound, is missing) does it ask the server to prepare it, and the
 // server re-encodes only the track that needs it.
 'use strict';
+// Every text in English and Italian: the page follows the browser's language.
+window.T = (en, it) => (/^it\b/i.test(navigator.language || '') ? it : en);
+// The fixed texts of the page, which is written in Italian.
+if (T(true, false)) {
+  const texts = {
+    'Cerca canali, programmi, film e serie': 'Search channels, programmes, films and series',
+    'Cerca canali, programmi, film…': 'Search channels, programmes, films…', 'Esci': 'Exit', 'Sezioni': 'Sections',
+    'I canali, la guida e i film di casa, in questo browser.': 'The channels, the guide and the films of your home, in this browser.',
+    'Entra con un codice': 'Sign in with a code',
+    'Chi amministra lo scrive in Amministrazione › Collega una TV. Questa pagina si apre da sola.': 'Whoever manages the server types it in Administration › Link a TV. This page opens by itself.',
+    'Oppure con un token': 'Or with a token', 'Quello di amministrazione, o il tuo': 'The administration one, or your own',
+    'Resta collegato all\'amministrazione su questo browser': 'Stay signed in to the administration on this browser',
+    'Entra': 'Sign in', 'Quello di amministrazione è nel file': 'The administration one is in the file',
+    'della cartella dei dati.': 'of the data folder.',
+    'Vai all\'amministrazione del server': 'Go to the administration of the server', 'Canali': 'Channels', 'Gruppi': 'Groups',
+    'Gruppo': 'Group', 'Filtra i canali di questo gruppo': 'Filter the channels of this group',
+    'Filtra questo gruppo': 'Filter this group', 'Torna al video': 'Back to the video', 'Chiudi il video': 'Close the video',
+    'Posizione': 'Position', 'Lingua dell\'audio': 'Audio language', 'Versione del canale': 'Version of the channel',
+    'Informazioni tecniche': 'Technical information', 'Guida TV': 'TV guide', 'Giorno': 'Day',
+    'Griglia dei programmi': 'Grid of the programmes', 'Chiudi': 'Close',
+  };
+  const inEnglish = (t) => { const k = t.replace(/\s+/g, ' ').trim(); return texts[k] ? t.replace(/\S[^]*\S|\S/, () => texts[k]) : t; };
+  document.documentElement.lang = 'en';
+  const walk = (n) => {
+    if (n.nodeType === 3) { const t = inEnglish(n.data); if (t !== n.data) n.data = t; return; }
+    if (n.nodeName === 'SCRIPT' || n.nodeName === 'STYLE') return;
+    if (n.getAttribute) for (const a of ['aria-label', 'placeholder', 'title', 'alt']) if (n.hasAttribute(a)) n.setAttribute(a, inEnglish(n.getAttribute(a)));
+    for (const c of [...n.childNodes]) walk(c);
+  };
+  walk(document.documentElement);
+}
 const $ = (id) => document.getElementById(id);
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -68,7 +99,7 @@ const player = (() => {
     const s = document.createElement('script');
     s.src = name;
     s.onload = done;
-    s.onerror = () => { delete scripts[name]; failed(new Error('Il server non risponde.')); };
+    s.onerror = () => { delete scripts[name]; failed(new Error(T('The server does not answer.', 'Il server non risponde.'))); };
     document.head.append(s);
   });
 
@@ -92,12 +123,12 @@ const player = (() => {
     video.volume = volume / 100;
     video.muted = muted;
     $('video-box').replaceChildren(video);
-    on.notice(null, mode === 'convert' ? 'Preparo il video per il browser…' : 'Un momento…');
+    on.notice(null, mode === 'convert' ? T('Preparing the video for the browser…', 'Preparo il video per il browser…') : T('One moment…', 'Un momento…'));
     const failed = (why) => { if (alive()) trouble(why); };
     video.onerror = () => failed(video && video.error && video.error.message);
     video.onended = () => {
       if (!alive()) return;
-      if (item.live) failed('Il flusso si è interrotto.');
+      if (item.live) failed(T('The stream was interrupted.', 'Il flusso si è interrotto.'));
       else on.ended();
     };
     video.onplaying = () => {
@@ -112,14 +143,14 @@ const player = (() => {
       on.change();
     };
     for (const e of ['pause', 'play', 'volumechange', 'loadedmetadata', 'resize']) video.addEventListener(e, () => { if (alive()) on.change(); });
-    video.onwaiting = () => { if (alive() && state.started && !video.paused) on.notice(null, 'Un momento…'); };
+    video.onwaiting = () => { if (alive() && state.started && !video.paused) on.notice(null, T('One moment…', 'Un momento…')); };
     video.ontimeupdate = () => { if (alive()) { on.progress(); if (!video.paused && !video.seeking) on.notice(null, ''); } };
     watch(alive, failed);
     (mode === 'convert' ? converted(at, alive) : direct(at, alive))
       .then(() => (alive() ? video.play() : null))
       .catch((e) => {
         if (!alive() || e.name === 'AbortError') return;
-        if (e.name === 'NotAllowedError') { on.notice('Il browser aspetta un tuo clic.', '', [['Guarda', () => { on.notice(null, ''); video.play(); }]]); return; }
+        if (e.name === 'NotAllowedError') { on.notice(T('The browser is waiting for a click from you.', 'Il browser aspetta un tuo clic.'), '', [[T('Watch', 'Guarda'), () => { on.notice(null, ''); video.play(); }]]); return; }
         if (e.official) { close(); on.official(e.official); return; }
         if (e.final) give(e.message); else failed(e.message);
       });
@@ -133,7 +164,7 @@ const player = (() => {
     if (!alive()) return null;
     if (!r.ok) {
       const data = await r.json().catch(() => ({}));
-      throw Object.assign(new Error((data.message || 'Il canale non risponde.') + (/codice (403|451)/.test(data.message) ? ': spesso succede quando un canale si vede solo dal suo Paese.' : '')), { official: data.official, final: true });
+      throw Object.assign(new Error((data.message || T('The channel does not answer.', 'Il canale non risponde.')) + (/codice (403|451)/.test(data.message) ? T(': it often happens when a channel can be watched only from its own country.', ': spesso succede quando un canale si vede solo dal suo Paese.') : '')), { official: data.official, final: true });
     }
     const type = (r.headers.get('content-type') || '').toLowerCase();
     if (type.includes('mpegurl')) return 'hls';
@@ -161,7 +192,7 @@ const player = (() => {
     if (!alive()) return;
     if (!Hls.isSupported()) {
       // Old iPhones and iPads read it by themselves.
-      if (!video.canPlayType('application/vnd.apple.mpegurl')) throw Object.assign(new Error('Questo browser è troppo vecchio per guardare i canali.'), { final: true });
+      if (!video.canPlayType('application/vnd.apple.mpegurl')) throw Object.assign(new Error(T('This browser is too old to watch the channels.', 'Questo browser è troppo vecchio per guardare i canali.')), { final: true });
       video.src = url;
       return;
     }
@@ -198,7 +229,7 @@ const player = (() => {
       body: JSON.stringify({ ...item.request(at), caps: plain ? [] : caps, ...(item.track === undefined ? {} : { audio: item.track }) }),
     });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(d.message || 'Il server non risponde.'), { official: d.official, code: d.error, final: d.error !== 'failed' && d.error !== 'slow' });
+    if (!r.ok) throw Object.assign(new Error(d.message || T('The server does not answer.', 'Il server non risponde.')), { official: d.official, code: d.error, final: d.error !== 'failed' && d.error !== 'slow' });
     return d;
   }
 
@@ -213,7 +244,7 @@ const player = (() => {
     // A catch-up already begins from the right point: the duration is not the piece's.
     Object.assign(state, { offset: at, duration: item.shift ? item.total : d.duration, tracks: d.tracks, track: d.audio, heavy: !d.copyVideo, sound: d.audioCodec, video: d.video, copyAudio: d.copyAudio });
     if (!d.copyVideo || !d.copyAudio) note(keyOf(item), 'convert');
-    on.notice(null, 'Un momento…');
+    on.notice(null, T('One moment…', 'Un momento…'));
     await hls(d.url, alive, at);
     // For `hls` a catch-up has already moved the beginning: the same point applies here.
     state.offset = at;
@@ -246,8 +277,8 @@ const player = (() => {
     close();
     if (mode === 'direct' && !(started && item.live && item.tries === 0 && !/decod|codec|append|media/i.test(why || ''))) { state.mode = 'convert'; start('convert', at); return; }
     if (mode === 'convert' && !started && !item.plain && caps.length) { item.plain = true; start('convert', at); return; }
-    if (++item.tries > 3) { give(why && /[a-z] /i.test(why) && !/[{}_]/.test(why) ? why : 'Il flusso si interrompe di continuo.'); return; }
-    on.notice(null, ran ? 'Il segnale si è interrotto. Riprovo…' : 'Riprovo…');
+    if (++item.tries > 3) { give(why && /[a-z] /i.test(why) && !/[{}_]/.test(why) ? why : T('The stream keeps breaking off.', 'Il flusso si interrompe di continuo.')); return; }
+    on.notice(null, ran ? T('The signal was interrupted. Trying again…', 'Il segnale si è interrotto. Riprovo…') : T('Trying again…', 'Riprovo…'));
     later(1500 * item.tries, () => start(mode, at));
   }
 
@@ -255,7 +286,7 @@ const player = (() => {
     const at = item.live ? 0 : position() || item.at || 0;
     close();
     note(keyOf(item), null);
-    on.notice(message, '', [['Riprova', () => { item.tries = 0; item.plain = false; start('direct', at); }], ...(on.other ? on.other(item) : [])]);
+    on.notice(message, '', [[T('Try again', 'Riprova'), () => { item.tries = 0; item.plain = false; start('direct', at); }], ...(on.other ? on.other(item) : [])]);
     on.change();
   }
 
@@ -267,7 +298,7 @@ const player = (() => {
       if (video.paused && state.started) still = 0;
       else if (video.currentTime !== last) { still = 0; last = video.currentTime; } else still++;
       // A conversion may take longer to start.
-      if (still >= (state.started ? 6 : state.mode === 'convert' ? 16 : 7)) { failed('Il canale non manda più niente.'); return; }
+      if (still >= (state.started ? 6 : state.mode === 'convert' ? 16 : 7)) { failed(T('The channel no longer sends anything.', 'Il canale non manda più niente.')); return; }
       later(3000, look);
     };
     later(3000, look);
@@ -301,7 +332,7 @@ const player = (() => {
     mute() { muted = !muted; if (video) video.muted = muted; on.change(); },
     /// The audio languages: { list: [{ id, name }], now }.
     audio() {
-      const name = (code, i) => { try { return code ? new Intl.DisplayNames('it', { type: 'language' }).of(code) : 'Audio ' + (i + 1); } catch { return code; } };
+      const name = (code, i) => { try { return code ? new Intl.DisplayNames(T('en', 'it'), { type: 'language' }).of(code) : 'Audio ' + (i + 1); } catch { return code; } };
       if (state.mode === 'convert' && state.tracks) return { list: state.tracks.map((t, i) => ({ id: t.index, name: name(t.language, i) })), now: state.track };
       if (engine && engine.audioTracks) return { list: engine.audioTracks.map((t, i) => ({ id: i, name: t.name || name(t.lang, i) })), now: engine.audioTrack };
       return { list: [], now: 0 };

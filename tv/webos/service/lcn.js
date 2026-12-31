@@ -4,6 +4,7 @@
 // Digital terrestrial channel numbers (data/lcn/). Same rules as app/lib/src/lcn.dart and, for the
 // names, as NameNormalizer in library_core.
 'use strict';
+const { T } = require('./lang');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -90,17 +91,17 @@ class LcnTable {
 }
 
 function checkChannels(channels) {
-  if (!channels || typeof channels !== 'object') throw new Error('tabella non valida');
-  for (const k of Object.keys(channels)) if (!/^[1-9]\d{0,2}$/.test(k) || !Array.isArray(channels[k]) || channels[k].some((n) => typeof n !== 'string')) throw new Error('tabella non valida');
+  if (!channels || typeof channels !== 'object') throw new Error(T('invalid table', 'tabella non valida'));
+  for (const k of Object.keys(channels)) if (!/^[1-9]\d{0,2}$/.test(k) || !Array.isArray(channels[k]) || channels[k].some((n) => typeof n !== 'string')) throw new Error(T('invalid table', 'tabella non valida'));
 }
 
 /** Checks a file of data/lcn/ and returns it. */
 function checkCountry(data) {
-  if (!data || typeof data.updated !== 'string' || typeof data.name !== 'string' || !data.regions || typeof data.regions !== 'object') throw new Error('tabella non valida');
-  if (!Array.isArray(data.prefixes) || !data.prefixes.length || data.prefixes.some((p) => !/^[a-z ]+$/.test(p))) throw new Error('tabella non valida');
+  if (!data || typeof data.updated !== 'string' || typeof data.name !== 'string' || !data.regions || typeof data.regions !== 'object') throw new Error(T('invalid table', 'tabella non valida'));
+  if (!Array.isArray(data.prefixes) || !data.prefixes.length || data.prefixes.some((p) => !/^[a-z ]+$/.test(p))) throw new Error(T('invalid table', 'tabella non valida'));
   checkChannels(data.channels);
   for (const key of Object.keys(data.regions)) {
-    if (!/^[a-z0-9-]+$/.test(key) || typeof data.regions[key].name !== 'string') throw new Error('tabella non valida');
+    if (!/^[a-z0-9-]+$/.test(key) || typeof data.regions[key].name !== 'string') throw new Error(T('invalid table', 'tabella non valida'));
     checkChannels(data.regions[key].channels);
   }
   return data;
@@ -143,7 +144,7 @@ class Lcn {
   options() {
     return [...this.countries].map(([code, c]) => Object.assign({
       name: c.name,
-      items: [{ sort: 'lcn:' + code, name: c.name + ' (nazionale)' }].concat(Object.keys(c.regions).map((r) => ({ sort: 'lcn:' + code + '/' + r, name: c.regions[r].name }))),
+      items: [{ sort: 'lcn:' + code, name: c.name + T(' (national)', ' (nazionale)') }].concat(Object.keys(c.regions).map((r) => ({ sort: 'lcn:' + code + '/' + r, name: c.regions[r].name }))),
     }, typeof c.regional === 'string' && !Object.keys(c.regions).length ? { note: c.regional } : {}));
   }
 
@@ -159,7 +160,7 @@ class Lcn {
         if (mine && mine.updated >= c.updated) continue;
         const bytes = await raw(c.code);
         // The index's hash, if there is one, must match.
-        if (typeof c.sha256 === 'string' && crypto.createHash('sha256').update(bytes).digest('hex') !== c.sha256) throw new Error('impronta diversa');
+        if (typeof c.sha256 === 'string' && crypto.createHash('sha256').update(bytes).digest('hex') !== c.sha256) throw new Error(T('checksum differs', 'impronta diversa'));
         this.countries.set(c.code, checkCountry(JSON.parse(bytes.toString('utf8'))));
         this.tables.clear();
         this.version++;

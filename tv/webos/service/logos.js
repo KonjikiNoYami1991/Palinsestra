@@ -6,6 +6,7 @@
 // (they stay on disk) and with a pause when the site says they are too many. If a logo does not
 // arrive, the TV shows the channel's initials.
 'use strict';
+const { T } = require('./lang');
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
@@ -70,7 +71,7 @@ class Logos {
     this.work.set(file, job);
     this.queue.push(job);
     // Whoever scrolls the list quickly leaves the oldest behind.
-    if (this.queue.length > WAITING) this.end(this.queue.shift(), new UserError('Troppi loghi insieme'));
+    if (this.queue.length > WAITING) this.end(this.queue.shift(), new UserError(T('Too many logos together', 'Troppi loghi insieme')));
     this.next();
     return job.result;
   }
@@ -143,15 +144,15 @@ class Logos {
   }
 
   async fetch(job) {
-    if (!job.wanted.some((w) => w())) throw new UserError('Logo non più richiesto');
+    if (!job.wanted.some((w) => w())) throw new UserError(T('Logo no longer requested', 'Logo non più richiesto'));
     let host;
-    try { host = new URL(job.url).host; } catch (e) { throw new UserError('Indirizzo non valido'); }
+    try { host = new URL(job.url).host; } catch (e) { throw new UserError(T('Invalid address', 'Indirizzo non valido')); }
     const now = Date.now();
-    if (now < (this.paused.get(host) || 0) || now < (this.failed.get(job.file) || 0)) throw new UserError('Il sito dei loghi non risponde');
+    if (now < (this.paused.get(host) || 0) || now < (this.failed.get(job.file) || 0)) throw new UserError(T('The logo site does not answer', 'Il sito dei loghi non risponde'));
     try {
       const bytes = await readAll(job.url, { via: await job.via(), timeout: 10000, max: MAX_LOGO });
       const type = typeOf(bytes);
-      if (!type) throw new UserError('Non è un\'immagine');
+      if (!type) throw new UserError(T('Not an image', 'Non è un\'immagine'));
       this.failed.delete(job.file);
       this.keep(job.file, bytes);
       return { type, bytes };

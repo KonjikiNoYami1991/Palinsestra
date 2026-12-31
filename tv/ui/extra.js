@@ -7,7 +7,7 @@
 // and these entries do not appear.
 'use strict';
 const CONTROL = 'palinsestra-tv-control';
-const ME = 'Questa TV non può registrare. Chi amministra il server deve collegarla di nuovo, con il codice, da «Collega una TV».';
+const ME = T('This TV cannot record. Whoever manages the server must link it again, with the code, from “Link a TV”.', 'Questa TV non può registrare. Chi amministra il server deve collegarla di nuovo, con il codice, da «Collega una TV».');
 
 /// What the server allows (`null` = version that does not say).
 let features = null;
@@ -23,23 +23,23 @@ async function ask(method, path, body, control) {
   const data = await r.json().catch(() => null);
   if (r.ok || (r.status === 409 && data && data.state)) return { status: r.status, data };
   if (control && r.status === 401) { store.set(CONTROL, null); throw new Error(ME); }
-  throw new Error((data && data.message) || 'Il server risponde con un errore (' + r.status + ').');
+  throw new Error((data && data.message) || T('The server answers with an error (', 'Il server risponde con un errore (') + r.status + ').');
 }
 const read = async (path, control) => (await ask('GET', path, undefined, control)).data;
 
 /// Does [action] and, if it fails, says why.
 async function attempted(action) {
-  try { return await action(); } catch (e) { say(e instanceof TypeError ? 'Il server non risponde.' : e.message, true); return undefined; }
+  try { return await action(); } catch (e) { say(e instanceof TypeError ? T('The server does not answer.', 'Il server non risponde.') : e.message, true); return undefined; }
 }
 
-const day = (t) => new Date(t).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
-const moment = (t) => (new Date(t).toDateString() === new Date().toDateString() ? 'oggi' : day(t)) + ' ' + hour(t);
+const day = (t) => new Date(t).toLocaleDateString(T('en-GB', 'it-IT'), { weekday: 'short', day: 'numeric', month: 'short' });
+const moment = (t) => (new Date(t).toDateString() === new Date().toDateString() ? T('today', 'oggi') : day(t)) + ' ' + hour(t);
 const clock = (s) => {
   s = Math.max(0, Math.floor(s));
   const two = (n) => String(n).padStart(2, '0'), h = Math.floor(s / 3600);
   return (h ? h + ':' + two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + two(s % 60);
 };
-const gb = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.round(n / 1e6) + ' MB');
+const gb = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', T('.', ',')) + ' GB' : Math.round(n / 1e6) + ' MB');
 
 // ----------------------------------------------------------------- windows
 
@@ -107,7 +107,7 @@ function showPanel() {
   $('panel-list').replaceChildren();
   $('panel-find').hidden = !p.find;
   $('panel-input').value = p.text || '';
-  $('panel-input').placeholder = p.placeholder || 'Canali, programmi, film e serie';
+  $('panel-input').placeholder = p.placeholder || T('Channels, programmes, films and series', 'Canali, programmi, film e serie');
   show('panel');
   drawPanel();
   if (p.find && !p.filter && !p.count()) $('panel-input').focus();
@@ -158,7 +158,7 @@ function drawPanel() {
     e.querySelector('.progress span').style.width = Math.min(100, (r.progress || 0) * 100) + '%';
     return e;
   });
-  if (!count) $('panel-list').append(element('p', 'empty', p.empty || 'Un momento…'));
+  if (!count) $('panel-list').append(element('p', 'empty', p.empty || T('One moment…', 'Un momento…')));
   const s = (p.side && count && p.side(p.selected)) || null;
   $('panel').classList.toggle('wide', !p.side);
   $('panel-side').hidden = !p.side;
@@ -170,7 +170,7 @@ function drawPanel() {
   $('panel-about').textContent = (s && s.title) || '';
   write($('panel-facts'), (s && s.facts) || '');
   $('panel-text').textContent = (s && s.text) || '';
-  write($('panel-hints'), typing ? 'Scrivi e premi OK · ↓ risultati · Indietro torna' : p.hints ? p.hints() : 'OK apre · CH+ CH− pagina' + (p.find ? ' · ↑ in cima per scrivere' : '') + ' · Indietro torna');
+  write($('panel-hints'), typing ? T('Type and press OK · ↓ results · Back returns', 'Scrivi e premi OK · ↓ risultati · Indietro torna') : p.hints ? p.hints() : T('OK opens · CH+ CH− page', 'OK apre · CH+ CH− pagina') + (p.find ? T(' · ↑ at the top to type', ' · ↑ in cima per scrivere') : '') + T(' · Back returns', ' · Indietro torna'));
   if (!typing) $('panel-list').focus();
 }
 $('panel-image').onerror = () => { $('panel-image').hidden = true; };
@@ -201,7 +201,7 @@ function panelKey(key, event) {
 }
 function find() {
   const p = panel(), text = $('panel-input').value.trim();
-  if (text.length < 2 && !p.filter) { say('Scrivi almeno due lettere.'); return; }
+  if (text.length < 2 && !p.filter) { say(T('Type at least two letters.', 'Scrivi almeno due lettere.')); return; }
   p.text = text;
   $('panel-list').focus();
   attempted(() => p.find(text));
@@ -230,7 +230,7 @@ async function changeShared(change) {
     now = r.data;
     if (r.status !== 409) { shared = now; if (channels.length) setChannels(channels); return; }
   }
-  throw new Error('Il server è occupato: riprova.');
+  throw new Error(T('The server is busy: try again.', 'Il server è occupato: riprova.'));
 }
 
 const isFavorite = (c) => Object.values(shared.state.favorites).some((l) => l.includes(c.id));
@@ -240,11 +240,11 @@ function toggleFavorite(c) {
   return attempted(async () => {
     await changeShared((s) => {
       if (on) {
-        const name = Object.keys(s.favorites)[0] || 'Preferiti';
+        const name = Object.keys(s.favorites)[0] || T('Favourites', 'Preferiti');
         s.favorites[name] = (s.favorites[name] || []).filter((x) => x !== c.id).concat(c.id);
       } else for (const name of Object.keys(s.favorites)) s.favorites[name] = s.favorites[name].filter((x) => x !== c.id);
     });
-    say(on ? '«' + c.name + '» è tra i preferiti.' : '«' + c.name + '» non è più tra i preferiti.');
+    say(on ? T('“', '«') + c.name + T('” is among the favourites.', '» è tra i preferiti.') : T('“', '«') + c.name + T('” is no longer among the favourites.', '» non è più tra i preferiti.'));
   });
 }
 
@@ -256,7 +256,7 @@ function toggleReminder(c, p) {
       if (on) s.reminders[key] = { channel: c.id, channelName: c.name, title: p.title, start: new Date(p.start).toISOString(), stop: new Date(p.stop).toISOString() };
       else delete s.reminders[key];
     });
-    say(on ? 'Te lo ricordo due minuti prima, se la TV è su Palinsestra.' : 'Promemoria tolto.');
+    say(on ? T('You will be reminded two minutes before, if the TV is on Palinsestra.', 'Te lo ricordo due minuti prima, se la TV è su Palinsestra.') : T('Reminder removed.', 'Promemoria tolto.'));
   });
 }
 
@@ -269,14 +269,14 @@ function checkReminders() {
     reminded.add(key);
     const c = channels.find((x) => x.id === r.channel);
     if (!c || (playing && playing.id === c.id)) continue;
-    choose(r.title, (now < start ? 'Comincia alle ' : 'È cominciato alle ') + hour(r.start) + ' su ' + c.name + '.', [['Guarda', () => play(c)], ['Ignora', null]], 1);
+    choose(r.title, (now < start ? T('It starts at ', 'Comincia alle ') : T('It started at ', 'È cominciato alle ')) + hour(r.start) + T(' on ', ' su ') + c.name + '.', [[T('Watch', 'Guarda'), () => play(c)], [T('Ignore', 'Ignora'), null]], 1);
     return;
   }
 }
 
 // --------------------------------------------------------------------- VPN
 
-const VPN_LEVELS = { channel: 'Solo questo canale', group: 'Tutto il gruppo', playlist: 'Tutta la playlist' };
+const VPN_LEVELS = { channel: T('Only this channel', 'Solo questo canale'), group: T('The whole group', 'Tutto il gruppo'), playlist: T('The whole playlist', 'Tutta la playlist') };
 
 /// Which way a channel, its group or its playlist goes ([of]).
 function chooseVpn(c, done, of) {
@@ -284,20 +284,20 @@ function chooseVpn(c, done, of) {
   const path = 'tv/vpn?channel=' + encodeURIComponent(c.id) + '&of=' + of;
   attempted(async () => {
     const v = await read(path), names = new Map(v.profiles.map((p) => [p.id, p.name]));
-    if (!v.profiles.length) { say('Nessuna VPN. Si aggiunge ' + (host ? 'da «Gestisci», alla voce VPN.' : 'dalla pagina del server.'), true); return; }
-    if (!v.editable) { say('La VPN la sceglie chi amministra il server.', true); return; }
-    const nameOf = (id) => names.get(id) || 'rete normale';
+    if (!v.profiles.length) { say(T('No VPN. It is added ', 'Nessuna VPN. Si aggiunge ') + (host ? T('from “Manage”, under VPN.', 'da «Gestisci», alla voce VPN.') : T('from the server\'s page.', 'dalla pagina del server.')), true); return; }
+    if (!v.editable) { say(T('Whoever manages the server chooses the VPN.', 'La VPN la sceglie chi amministra il server.'), true); return; }
+    const nameOf = (id) => names.get(id) || T('normal network', 'rete normale');
     const pick = (body) => () => attempted(async () => {
       await ask('PUT', path, body);
       if (done) done();
       // Whoever is watching restarts from the new route.
       if (!host && playing && !playing.item) { failures = 0; open(playing); }
     });
-    const options = [[(of === 'playlist' ? 'Come tutto il resto' : 'Come ' + (of === 'group' ? 'la playlist' : 'il gruppo')) + ' (' + nameOf(v.inherited) + ')', pick({ inherit: true })], ['Rete normale', pick({ vpn: null })]]
+    const options = [[(of === 'playlist' ? T('Like everything else', 'Come tutto il resto') : T('Like ', 'Come ') + (of === 'group' ? T('the playlist', 'la playlist') : T('the group', 'il gruppo'))) + ' (' + nameOf(v.inherited) + ')', pick({ inherit: true })], [T('Normal network', 'Rete normale'), pick({ vpn: null })]]
       .concat(v.profiles.map((p) => ['VPN ' + p.name, pick({ vpn: p.id })]));
     const now = !v.own ? 0 : v.vpn === null ? 1 : 2 + v.profiles.findIndex((p) => p.id === v.vpn);
     for (const level of v.levels) if (level !== of) options.push([VPN_LEVELS[level] + '…', () => chooseVpn(c, done, level)]);
-    choose('Passa da…', (v.label || c.name) + ' · ' + VPN_LEVELS[of].toLowerCase() + (v.enabled ? '' : '\nLe VPN adesso sono spente: la scelta vale quando si riaccendono.'), options, now);
+    choose(T('Goes through…', 'Passa da…'), (v.label || c.name) + ' · ' + VPN_LEVELS[of].toLowerCase() + (v.enabled ? '' : T('\nThe VPNs are off now: the choice applies when they are turned on again.', '\nLe VPN adesso sono spente: la scelta vale quando si riaccendono.')), options, now);
   });
 }
 
@@ -307,26 +307,26 @@ function chooseVpn(c, done, of) {
 function showLink(c, done) {
   attempted(async () => {
     const { versions, provider } = await read('tv/link?channel=' + encodeURIComponent(c.id));
-    if (!versions.length) { say('Il server non può inoltrare questo canale: il link lo vede solo chi ha il permesso.', true); return; }
+    if (!versions.length) { say(T('The server cannot relay this channel: only those allowed see the link.', 'Il server non può inoltrare questo canale: il link lo vede solo chi ha il permesso.'), true); return; }
     let i = Math.max(0, versions.findIndex((v) => c.variants && v.id === c.variants[versionOf(c)].id)), all = false;
     const draw = (selected) => {
       const v = versions[i], secret = [[v.url, v.hidden], [v.final, v.finalHidden]].some(([a, b]) => a && b && a !== b), open = all || !secret;
-      const text = (versions.length > 1 ? 'Versione ' + (i + 1) + ' di ' + versions.length + ': ' + v.name + '\n\n' : '')
+      const text = (versions.length > 1 ? T('Version ', 'Versione ') + (i + 1) + T(' of ', ' di ') + versions.length + ': ' + v.name + '\n\n' : '')
         + (open ? v.url : v.hidden)
-        + (v.final ? '\n\nPorta a:\n' + (open ? v.final : v.finalHidden || v.final) : v.followed ? '\n\nNon rimanda ad altri indirizzi.' : '')
-        + (provider ? '' : '\n\nÈ il link del server: quello del fornitore lo vede chi lo amministra.')
-        + (open ? secret ? '\n\nContiene la password o il token: non mostrarlo a chi non conosci.' : '' : '\n\nI dati d\'accesso riconosciuti sono coperti.');
+        + (v.final ? T('\n\nLeads to:\n', '\n\nPorta a:\n') + (open ? v.final : v.finalHidden || v.final) : v.followed ? T('\n\nIt does not redirect to other addresses.', '\n\nNon rimanda ad altri indirizzi.') : '')
+        + (provider ? '' : T('\n\nIt is the server\'s link: whoever manages the server sees the provider\'s one.', '\n\nÈ il link del server: quello del fornitore lo vede chi lo amministra.'))
+        + (open ? secret ? T('\n\nIt contains the password or the token: do not show it to people you do not know.', '\n\nContiene la password o il token: non mostrarlo a chi non conosci.') : '' : T('\n\nThe login details recognised are covered.', '\n\nI dati d\'accesso riconosciuti sono coperti.'));
       const options = [];
-      if (secret) options.push([all ? 'Copri di nuovo' : 'Mostra tutto, con il codice QR', () => { all = !all; draw(); }]);
-      if (versions.length > 1) options.push(['Versione dopo', () => { i = (i + 1) % versions.length; draw(secret ? 1 : 0); }]);
-      if (v.followed === false) options.push(['Dove porta?', () => attempted(async () => {
+      if (secret) options.push([all ? T('Cover again', 'Copri di nuovo') : T('Show all, with the QR code', 'Mostra tutto, con il codice QR'), () => { all = !all; draw(); }]);
+      if (versions.length > 1) options.push([T('Next version', 'Versione dopo'), () => { i = (i + 1) % versions.length; draw(secret ? 1 : 0); }]);
+      if (v.followed === false) options.push([T('Where does it lead?', 'Dove porta?'), () => attempted(async () => {
         Object.assign(v, (await read('tv/link?channel=' + encodeURIComponent(c.id) + '&follow=' + encodeURIComponent(v.id))).versions[i]);
         draw();
       })]);
       // On the TV there is nowhere to paste.
-      if (!host && navigator.clipboard) options.push(['Copia il link intero', () => attempted(async () => { await navigator.clipboard.writeText(v.url); say('Link copiato.', true); })]);
-      options.push(['Chiudi', done]);
-      choose('Link di ' + c.name, text, options, Math.min(selected || 0, options.length - 1), { link: true, code: open ? v.url : '' });
+      if (!host && navigator.clipboard) options.push([T('Copy the whole link', 'Copia il link intero'), () => attempted(async () => { await navigator.clipboard.writeText(v.url); say(T('Link copied.', 'Link copiato.'), true); })]);
+      options.push([T('Close', 'Chiudi'), done]);
+      choose(T('Link of ', 'Link di ') + c.name, text, options, Math.min(selected || 0, options.length - 1), { link: true, code: open ? v.url : '' });
     };
     draw();
   });
@@ -335,9 +335,9 @@ function showLink(c, done) {
 /// What can be done with a channel of the list when there is no server.
 function channelMenu(c) {
   choose(c.name, c.groupName, [
-    ['▦ Guida TV', () => guide.open()],
-    ...(extra.vpn ? [['⇄ Passa da…', () => chooseVpn(c)]] : []),
-    ['∞ Mostra link', () => showLink(c)],
+    [T('▦ TV guide', '▦ Guida TV'), () => guide.open()],
+    ...(extra.vpn ? [[T('⇄ Goes through…', '⇄ Passa da…'), () => chooseVpn(c)]] : []),
+    [T('∞ Show link', '∞ Mostra link'), () => showLink(c)],
   ]);
 }
 
@@ -361,13 +361,13 @@ function openGuide(c) {
     empty: '',
     count: () => top + list.length,
     row(i) {
-      if (i === 0) return { key: 'preferito', name: isFavorite(c) ? '★ Togli dai preferiti' : '☆ Aggiungi ai preferiti' };
-      if (i === 1) return { key: 'registra', name: '● Registra adesso…' };
-      if (i === 2) return { key: 'link', name: '∞ Mostra link' };
-      if (i < top) return { key: 'vpn', name: '⇄ Passa da…', right: 'VPN' };
+      if (i === 0) return { key: 'preferito', name: isFavorite(c) ? T('★ Remove from the favourites', '★ Togli dai preferiti') : T('☆ Add to the favourites', '☆ Aggiungi ai preferiti') };
+      if (i === 1) return { key: 'registra', name: T('● Record now…', '● Registra adesso…') };
+      if (i === 2) return { key: 'link', name: T('∞ Show link', '∞ Mostra link') };
+      if (i < top) return { key: 'vpn', name: T('⇄ Goes through…', '⇄ Passa da…'), right: 'VPN' };
       const x = list[i - top];
-      const right = recordingOf(c, x) ? '● Si registra' : shared.state.reminders[reminderKey(c, x)] ? 'Promemoria' : isLive(x) ? 'In onda' : canReplay(c, x) ? 'Da rivedere' : '';
-      return { key: x.start, name: x.title || '(senza titolo)', text: moment(x.start) + '–' + hour(x.stop), right, progress: isLive(x) ? parseFloat(percent(x)) / 100 : 0 };
+      const right = recordingOf(c, x) ? T('● To be recorded', '● Si registra') : shared.state.reminders[reminderKey(c, x)] ? T('Reminder', 'Promemoria') : isLive(x) ? T('On air', 'In onda') : canReplay(c, x) ? T('Watch again', 'Da rivedere') : '';
+      return { key: x.start, name: x.title || T('(untitled)', '(senza titolo)'), text: moment(x.start) + '–' + hour(x.stop), right, progress: isLive(x) ? parseFloat(percent(x)) / 100 : 0 };
     },
     side(i) {
       const x = list[i - top];
@@ -380,41 +380,41 @@ function openGuide(c) {
       else if (i < top) chooseVpn(c, () => redraw(p));
       else openProgramme(c, list[i - top], () => redraw(p));
     },
-    about: 'Carico la guida…',
+    about: T('Loading the guide…', 'Carico la guida…'),
   };
   openPanel(p);
   attempted(async () => {
     const from = new Date(Date.now() - (c.replayDays || 0) * 86400000 - 3600000), to = new Date(Date.now() + 3 * 86400000);
     const [found] = await Promise.all([read('v1/channels/' + c.id + '/guide?from=' + from.toISOString() + '&to=' + to.toISOString()), loadRecordings().catch(() => {})]);
     list = found.filter((x) => x.stop && (Date.parse(x.stop) > Date.now() || canReplay(c, x)));
-    p.about = list.length ? '' : 'Nessuna guida per questo canale.';
+    p.about = list.length ? '' : T('No guide for this channel.', 'Nessuna guida per questo canale.');
     const now = list.findIndex((x) => Date.parse(x.stop) > Date.now());
     if (p.selected === 0 && list.length) p.selected = top + Math.max(0, now);
     redraw(p);
-  }).then(() => { if (p.about === 'Carico la guida…') { p.about = ''; redraw(p); } });
+  }).then(() => { if (p.about === T('Loading the guide…', 'Carico la guida…')) { p.about = ''; redraw(p); } });
 }
 
 /// Page of a programme: everything that can be done. [done] redraws whoever opened it.
 function openProgramme(c, p, done) {
   const after = (work) => () => Promise.resolve(work()).then(() => { if (done) done(); });
   const live = isLive(p), over = Date.parse(p.stop) <= Date.now(), r = recordingOf(c, p), options = [];
-  if (live) options.push(['Guarda', () => play(c)]);
-  if (canReplay(c, p)) options.push([live ? 'Guarda dall\'inizio' : 'Rivedi', () => playReplay(c, p)]);
+  if (live) options.push([T('Watch', 'Guarda'), () => play(c)]);
+  if (canReplay(c, p)) options.push([live ? T('Watch from the start', 'Guarda dall\'inizio') : T('Watch again', 'Rivedi'), () => playReplay(c, p)]);
   if (!over) {
-    if (r) options.push([r.state === 'recording' ? 'Ferma la registrazione' : 'Annulla la registrazione', after(() => endRecording(r))]);
-    else options.push(['Registra', after(() => record({ channel: c.id, title: p.title, start: live ? undefined : p.start, stop: p.stop }))]);
-    options.push(['Registra tutte le puntate', after(() => recordAlways(c, p.title))]);
+    if (r) options.push([r.state === 'recording' ? T('Stop the recording', 'Ferma la registrazione') : T('Cancel the recording', 'Annulla la registrazione'), after(() => endRecording(r))]);
+    else options.push([T('Record', 'Registra'), after(() => record({ channel: c.id, title: p.title, start: live ? undefined : p.start, stop: p.stop }))]);
+    options.push([T('Record all episodes', 'Registra tutte le puntate'), after(() => recordAlways(c, p.title))]);
   }
-  if (!over && !live) options.push([shared.state.reminders[reminderKey(c, p)] ? 'Togli il promemoria' : 'Ricordamelo', after(() => toggleReminder(c, p))]);
-  options.push(['Chiudi', null]);
+  if (!over && !live) options.push([shared.state.reminders[reminderKey(c, p)] ? T('Remove the reminder', 'Togli il promemoria') : T('Remind me', 'Ricordamelo'), after(() => toggleReminder(c, p))]);
+  options.push([T('Close', 'Chiudi'), null]);
   const about = p.description || '';
-  choose(p.title || '(senza titolo)', c.name + ' · ' + moment(p.start) + '–' + hour(p.stop) + (about ? '\n' + (about.length > 400 ? about.slice(0, 400) + '…' : about) : ''), options);
+  choose(p.title || T('(untitled)', '(senza titolo)'), c.name + ' · ' + moment(p.start) + '–' + hour(p.stop) + (about ? '\n' + (about.length > 400 ? about.slice(0, 400) + '…' : about) : ''), options);
 }
 
 function playReplay(c, p) {
   const start = Math.floor(Date.parse(p.start) / 1000), end = Math.floor(Date.parse(p.stop) / 1000);
   playItem({
-    id: 'replay-' + c.id + '-' + start, name: p.title || c.name, about: 'Replay · ' + c.name + ' · ' + moment(p.start), total: end - start,
+    id: 'replay-' + c.id + '-' + start, name: p.title || c.name, about: T('Catch-up · ', 'Replay · ') + c.name + ' · ' + moment(p.start), total: end - start,
     // Not all archives allow seeking: then it is reopened further on.
     where: (skip) => ({ url: 'replay/' + c.id + '?token=' + encodeURIComponent(token) + '&start=' + (start + skip) + '&end=' + end, skip }),
   });
@@ -474,7 +474,7 @@ function remember(items, part) {
   return ask('POST', 'viewing', body).then((r) => takeSeen(r.data)).catch(() => {});
 }
 
-const kinds = { movie: { name: 'Film', one: 'film' }, series: { name: 'Serie TV', one: 'serie' } };
+const kinds = { movie: { name: T('Films', 'Film'), one: T('film', 'film') }, series: { name: T('TV series', 'Serie TV'), one: T('series', 'serie') } };
 
 function openCatalogue(kind) {
   let categories = null;
@@ -485,11 +485,11 @@ function openCatalogue(kind) {
   };
   const saved = () => [...seen.list.values()].filter((x) => x.kind === kind).sort((a, b) => (a.at < b.at ? 1 : -1));
   const rows = () => [
-    ...(started().length ? [['Continua a guardare', started().length, () => openTitles(kind, 'Continua a guardare', {}, started().map(titleOfEntry))]] : []),
-    ...(saved().length ? [['La mia lista', saved().length, () => openTitles(kind, 'La mia lista', {}, saved().map((x) => ({ ...x, name: x.title })))]] : []),
-    ['Cerca…', '', openSearch],
-    ['Aggiunti di recente', '', () => openTitles(kind, 'Aggiunti di recente', { sort: 'added' })],
-    ['Tutti', '', () => openTitles(kind, 'Tutti', {})],
+    ...(started().length ? [[T('Continue watching', 'Continua a guardare'), started().length, () => openTitles(kind, T('Continue watching', 'Continua a guardare'), {}, started().map(titleOfEntry))]] : []),
+    ...(saved().length ? [[T('My list', 'La mia lista'), saved().length, () => openTitles(kind, T('My list', 'La mia lista'), {}, saved().map((x) => ({ ...x, name: x.title })))]] : []),
+    [T('Search…', 'Cerca…'), '', openSearch],
+    [T('Recently added', 'Aggiunti di recente'), '', () => openTitles(kind, T('Recently added', 'Aggiunti di recente'), { sort: 'added' })],
+    [T('All', 'Tutti'), '', () => openTitles(kind, T('All', 'Tutti'), {})],
     ...(categories || []).map((c) => [c.name, c.count, () => openTitles(kind, c.name, { category: c.id })]),
   ];
   const p = {
@@ -517,8 +517,8 @@ function openTitles(kind, title, query, ready) {
       const d = await read('tv/films/' + kind + '?' + q);
       total = d.total;
       pages.set(n, d.titles);
-      p.note = total === 1 ? '1 titolo' : total.toLocaleString('it-IT') + ' titoli';
-      p.empty = 'Nessun titolo.';
+      p.note = total === 1 ? T('1 title', '1 titolo') : total.toLocaleString(T('en-GB', 'it-IT')) + T(' titles', ' titoli');
+      p.empty = T('No titles.', 'Nessun titolo.');
       redraw(p);
     }).then(() => { if (!pages.get(n).length) pages.delete(n); });
   }
@@ -536,7 +536,7 @@ function openTitles(kind, title, query, ready) {
   openPanel(p);
   load(0);
 }
-const factsOf = (t) => [t.year, t.genre || t.category, t.duration ? Math.round(t.duration / 60) + ' min' : '', t.rating ? 'voto ' + String(t.rating).replace('.', ',') : ''].filter(Boolean).join(' · ');
+const factsOf = (t) => [t.year, t.genre || t.category, t.duration ? Math.round(t.duration / 60) + ' min' : '', t.rating ? T('rating ', 'voto ') + String(t.rating).replace('.', T('.', ',')) : ''].filter(Boolean).join(' · ');
 
 function openTitle(kind, t) {
   let d = null;
@@ -561,14 +561,14 @@ function openTitle(kind, t) {
   function rows() {
     if (!d) return [];
     const inList = seen.list.has(kind + '/' + t.id);
-    const list = { name: inList ? '★ Togli dalla mia lista' : '☆ Aggiungi alla mia lista', act: () => { remember([{ kind, id: t.id, title: t.name, format: d.format, year: d.year || undefined, rating: d.rating || undefined, removed: inList, ...base() }], 'list'); redraw(p); } };
+    const list = { name: inList ? T('★ Remove from my list', '★ Togli dalla mia lista') : T('☆ Add to my list', '☆ Aggiungi alla mia lista'), act: () => { remember([{ kind, id: t.id, title: t.name, format: d.format, year: d.year || undefined, rating: d.rating || undefined, removed: inList, ...base() }], 'list'); redraw(p); } };
     const old = seen.entries.get('movie/' + t.id);
-    const resume = (s) => (s && !s.watched && s.position > 10 ? '▶ Riprendi da ' + clock(s.position) : '▶ Guarda');
+    const resume = (s) => (s && !s.watched && s.position > 10 ? T('▶ Resume from ', '▶ Riprendi da ') + clock(s.position) : T('▶ Watch', '▶ Guarda'));
     if (kind === 'movie') {
       return [
         { name: resume(old), act: () => start(null) },
-        ...(old && !old.watched && old.position > 10 ? [{ name: 'Dall\'inizio', act: () => start(null, true) }] : []),
-        { name: old && old.watched ? '✓ Segna da vedere' : 'Segna come visto', act: () => { remember([{ ...entryOf(null), position: 0, watched: !(old && old.watched) }]); redraw(p); } },
+        ...(old && !old.watched && old.position > 10 ? [{ name: T('From the start', 'Dall\'inizio'), act: () => start(null, true) }] : []),
+        { name: old && old.watched ? T('✓ Mark as not watched', '✓ Segna da vedere') : T('Mark as watched', 'Segna come visto'), act: () => { remember([{ ...entryOf(null), position: 0, watched: !(old && old.watched) }]); redraw(p); } },
         list,
       ];
     }
@@ -589,7 +589,7 @@ function openTitle(kind, t) {
     open(i) { rows()[i].act(); },
   };
   openPanel(p);
-  attempted(async () => { [d] = await Promise.all([read('tv/films/' + kind + '/' + t.id), loadSeen()]); redraw(p); }).then(() => { if (!d) { p.empty = 'Scheda non disponibile.'; redraw(p); } });
+  attempted(async () => { [d] = await Promise.all([read('tv/films/' + kind + '/' + t.id), loadSeen()]); redraw(p); }).then(() => { if (!d) { p.empty = T('Details not available.', 'Scheda non disponibile.'); redraw(p); } });
 }
 
 // -------------------------------------------------------------- recordings
@@ -599,63 +599,63 @@ async function recorder(method, path, body) {
   if (!store.get(CONTROL)) throw new Error(ME);
   return (await ask(method, 'v1/' + path, body, true)).data;
 }
-const record = (body) => attempted(async () => { recordings = await recorder('POST', 'recordings', body); say('Il server registra «' + (body.title || 'il canale') + '».'); });
+const record = (body) => attempted(async () => { recordings = await recorder('POST', 'recordings', body); say(T('The server records “', 'Il server registra «') + (body.title || T('the channel', 'il canale')) + T('”.', '».')); });
 const recordAlways = (c, title) => attempted(async () => {
   await recorder('POST', 'rules', { text: title, match: 'exact', channelId: c.id });
   await loadRecordings();
-  say('Il server registrerà ogni nuova puntata di «' + title + '» su ' + c.name + '.');
+  say(T('The server will record every new episode of “', 'Il server registrerà ogni nuova puntata di «') + title + T('” on ', '» su ') + c.name + '.');
 });
 const endRecording = (r) => attempted(async () => {
   recordings = r.state === 'recording' ? await recorder('POST', 'recordings/' + r.id + '/stop') : await recorder('DELETE', 'recordings/' + r.id);
-  say(r.state === 'recording' ? 'Fermata: la parte registrata resta.' : 'Registrazione annullata.');
+  say(r.state === 'recording' ? T('Stopped: the recorded part stays.', 'Fermata: la parte registrata resta.') : T('Recording cancelled.', 'Registrazione annullata.'));
 });
 
 function recordNow(c, done) {
   const now = (programmes.get(c.id) || {}).now, minutes = (n) => new Date(Date.now() + n * 60000).toISOString();
   const go = (stop, title) => () => record({ channel: c.id, title, stop }).then(() => { if (done) done(); });
   const mine = recordings.find((r) => r.channelId === c.id && r.state === 'recording');
-  choose('Registra ' + c.name, c.drm === 'yes' ? 'È protetto da DRM: non si può registrare.' : c.drm ? 'Potrebbe essere protetto da DRM: in quel caso non si registra.' : '', [
-    ...(mine ? [['Ferma «' + mine.title + '»', () => endRecording(mine).then(() => { if (done) done(); })]] : []),
-    ...(now && Date.parse(now.stop) > Date.now() ? [['Fino alla fine di «' + now.title + '» (' + hour(now.stop) + ')', go(now.stop, now.title)]] : []),
-    ['30 minuti', go(minutes(30))], ['Un\'ora', go(minutes(60))], ['2 ore', go(minutes(120))], ['3 ore', go(minutes(180))], ['Annulla', null],
+  choose(T('Record ', 'Registra ') + c.name, c.drm === 'yes' ? T('It is protected by DRM: it cannot be recorded.', 'È protetto da DRM: non si può registrare.') : c.drm ? T('It might be protected by DRM: in that case it is not recorded.', 'Potrebbe essere protetto da DRM: in quel caso non si registra.') : '', [
+    ...(mine ? [[T('Stop “', 'Ferma «') + mine.title + T('”', '»'), () => endRecording(mine).then(() => { if (done) done(); })]] : []),
+    ...(now && Date.parse(now.stop) > Date.now() ? [[T('Until the end of “', 'Fino alla fine di «') + now.title + T('” (', '» (') + hour(now.stop) + ')', go(now.stop, now.title)]] : []),
+    [T('30 minutes', '30 minuti'), go(minutes(30))], [T('One hour', 'Un\'ora'), go(minutes(60))], [T('2 hours', '2 ore'), go(minutes(120))], [T('3 hours', '3 ore'), go(minutes(180))], [T('Cancel', 'Annulla'), null],
   ]);
 }
 
 function openRecordings() {
   let rules = [];
-  const states = { recording: '● In corso', scheduled: 'In programma', done: '', failed: 'Non riuscita' };
+  const states = { recording: T('● In progress', '● In corso'), scheduled: T('Scheduled', 'In programma'), done: '', failed: T('Failed', 'Non riuscita') };
   const order = ['recording', 'scheduled', 'done', 'failed'];
   const sorted = () => [...recordings].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.state === 'scheduled' ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
   const p = {
-    title: 'Registrazioni', empty: 'Un momento…', count: () => recordings.length + rules.length,
+    title: T('Recordings', 'Registrazioni'), empty: T('One moment…', 'Un momento…'), count: () => recordings.length + rules.length,
     row(i) {
       const r = sorted()[i];
-      if (r) return { key: r.id, name: r.title, text: r.channel + ' · ' + moment(r.start) + '–' + hour(r.stop) + (r.bytes ? ' · ' + gb(r.bytes) : '') + (r.error ? ' · ' + r.error : ''), right: r.paused ? 'In pausa' : states[r.state] };
+      if (r) return { key: r.id, name: r.title, text: r.channel + ' · ' + moment(r.start) + '–' + hour(r.stop) + (r.bytes ? ' · ' + gb(r.bytes) : '') + (r.error ? ' · ' + r.error : ''), right: r.paused ? T('Paused', 'In pausa') : states[r.state] };
       const x = rules[i - recordings.length];
-      return { key: x.id, name: 'Sempre: ' + (x.label || x.text), text: (x.channel || 'Tutti i canali') + ' · in programma ' + x.planned, right: x.enabled ? 'Regola' : 'Regola spenta' };
+      return { key: x.id, name: T('Always: ', 'Sempre: ') + (x.label || x.text), text: (x.channel || T('All channels', 'Tutti i canali')) + T(' · scheduled ', ' · in programma ') + x.planned, right: x.enabled ? T('Rule', 'Regola') : T('Rule off', 'Regola spenta') };
     },
     open(i) {
       const r = sorted()[i], again = (work) => () => attempted(work).then(() => { redraw(p); });
       if (!r) {
         const x = rules[i - recordings.length];
-        choose('Regola «' + x.text + '»', 'Registra ogni nuova puntata su ' + (x.channel || 'tutti i canali') + '.', [
-          [x.enabled ? 'Spegni' : 'Accendi', again(async () => { rules = await recorder('PUT', 'rules/' + x.id, { ...x, enabled: !x.enabled }); await loadRecordings(); })],
-          ['Elimina la regola', again(async () => { rules = await recorder('DELETE', 'rules/' + x.id); await loadRecordings(); })], ['Chiudi', null]]);
+        choose(T('Rule “', 'Regola «') + x.text + T('”', '»'), T('Record every new episode on ', 'Registra ogni nuova puntata su ') + (x.channel || T('all channels', 'tutti i canali')) + '.', [
+          [x.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), again(async () => { rules = await recorder('PUT', 'rules/' + x.id, { ...x, enabled: !x.enabled }); await loadRecordings(); })],
+          [T('Delete the rule', 'Elimina la regola'), again(async () => { rules = await recorder('DELETE', 'rules/' + x.id); await loadRecordings(); })], [T('Close', 'Chiudi'), null]]);
         return;
       }
-      const remove = () => choose('Eliminare «' + r.title + '»?', 'Si elimina anche il file, per sempre.', [['Annulla', null], ['Elimina', again(async () => { recordings = await recorder('DELETE', 'recordings/' + r.id); say('Eliminata.'); })]]);
+      const remove = () => choose(T('Delete “', 'Eliminare «') + r.title + T('”?', '»?'), T('The file is deleted too, forever.', 'Si elimina anche il file, per sempre.'), [[T('Cancel', 'Annulla'), null], [T('Delete', 'Elimina'), again(async () => { recordings = await recorder('DELETE', 'recordings/' + r.id); say('Eliminata.'); })]]);
       choose(r.title, r.channel + ' · ' + moment(r.start) + (r.error ? '\n' + r.error : ''), [
-        ...(r.state === 'done' ? [['Guarda', () => playItem({ id: 'rec-' + r.id, name: r.title, about: 'Registrata · ' + r.channel + ' · ' + moment(r.start), kind: /\.mp4$/.test(r.file || '') ? 'file' : 'ts', total: Math.round((Date.parse(r.stop) - Date.parse(r.start)) / 1000), where: () => ({ url: 'recordings/' + r.id + '?token=' + encodeURIComponent(token) }) })]] : []),
-        ...(r.state === 'recording' ? [[r.paused ? 'Riprendi' : 'Pausa (questo tratto non resta)', again(async () => { recordings = await recorder('POST', 'recordings/' + r.id + (r.paused ? '/resume' : '/pause')); })]] : []),
-        r.state === 'done' || r.state === 'failed' ? ['Elimina', remove] : [r.state === 'recording' ? 'Ferma' : 'Annulla la registrazione', () => endRecording(r).then(() => redraw(p))],
-        ['Chiudi', null]]);
+        ...(r.state === 'done' ? [[T('Watch', 'Guarda'), () => playItem({ id: 'rec-' + r.id, name: r.title, about: T('Recorded · ', 'Registrata · ') + r.channel + ' · ' + moment(r.start), kind: /\.mp4$/.test(r.file || '') ? 'file' : 'ts', total: Math.round((Date.parse(r.stop) - Date.parse(r.start)) / 1000), where: () => ({ url: 'recordings/' + r.id + '?token=' + encodeURIComponent(token) }) })]] : []),
+        ...(r.state === 'recording' ? [[r.paused ? T('Resume', 'Riprendi') : T('Pause (this part does not stay)', 'Pausa (questo tratto non resta)'), again(async () => { recordings = await recorder('POST', 'recordings/' + r.id + (r.paused ? '/resume' : '/pause')); })]] : []),
+        r.state === 'done' || r.state === 'failed' ? [T('Delete', 'Elimina'), remove] : [r.state === 'recording' ? T('Stop', 'Ferma') : T('Cancel the recording', 'Annulla la registrazione'), () => endRecording(r).then(() => redraw(p))],
+        [T('Close', 'Chiudi'), null]]);
     },
   };
   openPanel(p);
   attempted(async () => {
     await loadRecordings();
     if (store.get(CONTROL)) rules = await recorder('GET', 'rules');
-  }).then(() => { p.empty = 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'; redraw(p); });
+  }).then(() => { p.empty = T('Nothing yet. You record from the guide of a channel: right arrow on the channel.', 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'); redraw(p); });
 }
 
 // ------------------------------------------------------------------ search
@@ -663,11 +663,11 @@ function openRecordings() {
 function openSearch() {
   let rows = [];
   const p = {
-    title: 'Cerca', empty: '', count: () => rows.length,
+    title: T('Search', 'Cerca'), empty: '', count: () => rows.length,
     row: (i) => rows[i], open: (i) => rows[i].act(),
     async find(text) {
       rows = [];
-      p.empty = 'Cerco…';
+      p.empty = T('Searching…', 'Cerco…');
       drawPanel();
       const words = text.toLowerCase().split(/\s+/), q = encodeURIComponent(text), films = features && features.films;
       const none = () => ({ titles: [] });
@@ -677,13 +677,13 @@ function openSearch() {
         films ? read('tv/films/series?limit=30&q=' + q).catch(none) : none(),
         loadRecordings().catch(() => {}),
       ]);
-      const title = (kind) => (t) => ({ key: kind + t.id, name: t.name, text: t.category, right: kind === 'movie' ? 'Film' : 'Serie', act: () => openTitle(kind, t) });
+      const title = (kind) => (t) => ({ key: kind + t.id, name: t.name, text: t.category, right: kind === 'movie' ? T('Film', 'Film') : T('Series', 'Serie'), act: () => openTitle(kind, t) });
       rows = [
-        ...channels.filter((c) => words.every((w) => c.name.toLowerCase().includes(w))).slice(0, 20).map((c) => ({ key: c.id, name: c.name, text: c.groupName, right: 'Canale', act: () => play(c) })),
+        ...channels.filter((c) => words.every((w) => c.name.toLowerCase().includes(w))).slice(0, 20).map((c) => ({ key: c.id, name: c.name, text: c.groupName, right: T('Channel', 'Canale'), act: () => play(c) })),
         ...movies.titles.map(title('movie')), ...series.titles.map(title('series')),
-        ...shows.map((x) => ({ key: x.channelId + x.start, name: x.title, text: x.channel + ' · ' + moment(x.start) + '–' + hour(x.stop), right: 'In TV', act: () => { const c = channels.find((y) => y.id === x.channelId); if (c) openProgramme(c, x, () => redraw(p)); } })),
+        ...shows.map((x) => ({ key: x.channelId + x.start, name: x.title, text: x.channel + ' · ' + moment(x.start) + '–' + hour(x.stop), right: T('On TV', 'In TV'), act: () => { const c = channels.find((y) => y.id === x.channelId); if (c) openProgramme(c, x, () => redraw(p)); } })),
       ];
-      p.empty = 'Nessun risultato per «' + text + '».';
+      p.empty = T('No results for “', 'Nessun risultato per «') + text + T('”.', '».');
       p.selected = 0;
       redraw(p);
     },
@@ -703,9 +703,9 @@ extra = {
     const lists = Object.entries(shared.state.favorites).map(([name, ids]) => ({ name: '★ ' + name, list: ids.map((id) => byId.get(id)).filter(Boolean) })).filter((g) => g.list.length);
     const page = (name, open) => ({ name, list: [], open });
     return [
-      page('Cerca…', openSearch),
-      ...(features.films ? [page('► Film', () => openCatalogue('movie')), page('► Serie TV', () => openCatalogue('series'))] : []),
-      ...(features.recordings ? [page('● Registrazioni', openRecordings)] : []),
+      page(T('Search…', 'Cerca…'), openSearch),
+      ...(features.films ? [page(T('► Films', '► Film'), () => openCatalogue('movie')), page(T('► TV series', '► Serie TV'), () => openCatalogue('series'))] : []),
+      ...(features.recordings ? [page(T('● Recordings', '● Registrazioni'), openRecordings)] : []),
       ...lists,
     ];
   },
@@ -730,16 +730,16 @@ extra = {
   },
   /// Buttons and labels for the bar over the video.
   actions: (c) => (!features ? extra.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)], link(c)] : [link(c)] : [
-    ...(features.recordings ? [['● Registra', () => recordNow(c)]] : []),
-    [isFavorite(c) ? '★ Preferito' : '☆ Preferito', () => toggleFavorite(c).then(showBar)],
-    ['Programmi', () => openGuide(c)],
+    ...(features.recordings ? [[T('● Record', '● Registra'), () => recordNow(c)]] : []),
+    [isFavorite(c) ? T('★ Favourite', '★ Preferito') : T('☆ Favourite', '☆ Preferito'), () => toggleFavorite(c).then(showBar)],
+    [T('Programmes', 'Programmi'), () => openGuide(c)],
     ...(features.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)]] : []),
     link(c),
   ]),
   tags: (c) => [
     ...(recordings.some((r) => r.channelId === c.id && r.state === 'recording') ? [['● REC', 'live']] : []),
     ...(isFavorite(c) ? [['★', '']] : []),
-    ...(c.replayDays ? [['Replay', '']] : []),
+    ...(c.replayDays ? [[T('Catch-up', 'Replay'), '']] : []),
   ],
   modal: () => !!choice,
   choiceKey,

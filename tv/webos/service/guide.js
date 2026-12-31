@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
+const { T } = require('./lang');
 const { StringDecoder } = require('string_decoder');
 
 const HOUR = 3600000;
@@ -61,7 +62,7 @@ class GuideReader {
     if (!(at < this.to) || stop <= this.from || at < this.from - 24 * HOUR) return;
     const m = /<title[^>]*>([\s\S]*?)<\/title>/.exec(text.slice(close, end));
     if (!this.found.has(id)) this.found.set(id, []);
-    const p = { start: at, stop, title: m ? unescape(m[1]) : 'Senza titolo' };
+    const p = { start: at, stop, title: m ? unescape(m[1]) : T('Untitled', 'Senza titolo') };
     const d = this.room > 0 && /<desc[^>]*>([\s\S]*?)<\/desc>/.exec(text.slice(close, end));
     if (d) {
       p.description = unescape(d[1]).slice(0, 300);

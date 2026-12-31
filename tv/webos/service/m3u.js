@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
+const { T } = require('./lang');
 const { officialOf } = require('./official');
 const { StringDecoder } = require('string_decoder');
 
@@ -118,7 +119,7 @@ class M3uReader {
     else {
       const chno = i.chno ? Number(i.chno.replace(',', '.')) : NaN;
       this.entries.push({
-        name: i.name || i.tvgName || decode(url.split(/[?#]/)[0].split('/').pop()) || 'Senza nome', group: i.group || this.group || '',
+        name: i.name || i.tvgName || decode(url.split(/[?#]/)[0].split('/').pop()) || T('No name', 'Senza nome'), group: i.group || this.group || '',
         logo: /^https?:\/\//i.test(i.logo) ? i.logo : null, number: Number.isFinite(chno) ? chno : null,
         tvgId: i.tvgId, shift: i.shift, url, headers: this.headers, kind: kindOf(url, i.duration),
       });

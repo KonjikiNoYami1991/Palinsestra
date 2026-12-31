@@ -6,6 +6,7 @@
 // app/lib/src/remote_lists.dart. The port is open only while the TV is showing the code or if at
 // least one device is already linked.
 'use strict';
+const { T, inLanguageOf } = require('./lang');
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
@@ -65,7 +66,7 @@ function own() {
 }
 
 function deviceName(agent) {
-  for (const [part, name] of [['iPhone', 'iPhone'], ['iPad', 'iPad'], ['Android', 'Android'], ['Windows', 'PC Windows'], ['Macintosh', 'Mac'], ['Linux', 'PC Linux']]) if (String(agent).includes(part)) return name;
+  for (const [part, name] of [['iPhone', 'iPhone'], ['iPad', 'iPad'], ['Android', 'Android'], ['Windows', T('Windows PC', 'PC Windows')], ['Macintosh', 'Mac'], ['Linux', T('Linux PC', 'PC Linux')]]) if (String(agent).includes(part)) return name;
   return 'Browser';
 }
 
@@ -138,7 +139,7 @@ class Remote {
     this.code = String(crypto.randomBytes(6).readUIntBE(0, 6) % 1000000).padStart(6, '0');
     this.wrong = 0;
     await this.update();
-    if (!this.urls().length) { this.stopPairing(); throw new UserError('La TV non è collegata alla rete di casa'); }
+    if (!this.urls().length) { this.stopPairing(); throw new UserError(T('The TV is not connected to the home network', 'La TV non è collegata alla rete di casa')); }
   }
 
   stopPairing() {
@@ -152,7 +153,9 @@ class Remote {
     return own().map((a) => 'http://' + a + ':' + address.port);
   }
 
-  async handle(req, res) {
+  handle(req, res) { return inLanguageOf(req, () => this.serve(req, res)); }
+
+  async serve(req, res) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     if (!atHome(req.socket.remoteAddress)) { req.destroy(); return; }
@@ -167,14 +170,14 @@ class Remote {
       }
       // To be found by the app on the network: it only says what is here, and with the beginning of
       // the fingerprints whoever is already linked recognises us.
-      if (req.method === 'GET' && req.url === '/hello') { reply(res, 200, { app: 'palinsestra', device: 'TV LG', pairing: !!this.code, keys: this.devices.map((d) => d.hash.slice(0, 16)) }); return; }
+      if (req.method === 'GET' && req.url === '/hello') { reply(res, 200, { app: 'palinsestra', device: T('LG TV', 'TV LG'), pairing: !!this.code, keys: this.devices.map((d) => d.hash.slice(0, 16)) }); return; }
       if (req.method === 'POST' && req.url === '/login') { await this.login(req, res); return; }
       const device = this.deviceOf(req);
-      if (!device) { reply(res, 401, { message: 'Dispositivo non collegato: serve il codice mostrato dalla TV' }); return; }
+      if (!device) { reply(res, 401, { message: T('Device not linked: the code shown by the TV is needed', 'Dispositivo non collegato: serve il codice mostrato dalla TV') }); return; }
       await this.route(req, res, device);
     } catch (e) {
       if (res.headersSent) res.destroy();
-      else reply(res, e instanceof UserError ? 400 : 500, { message: e instanceof UserError ? e.message : 'Errore interno' });
+      else reply(res, e instanceof UserError ? 400 : 500, { message: e instanceof UserError ? e.message : T('Internal error', 'Errore interno') });
     }
   }
 
@@ -185,10 +188,10 @@ class Remote {
 
   async login(req, res) {
     const { code, name, app } = await body(req);
-    if (!this.code) throw new UserError('La TV non sta mostrando nessun codice: apri «Gestisci dal telefono o dal computer»');
+    if (!this.code) throw new UserError(T('The TV is not showing any code: open “Manage from your phone or computer”', 'La TV non sta mostrando nessun codice: apri «Gestisci dal telefono o dal computer»'));
     // Six digits are only enough if one cannot keep trying forever.
-    if (this.wrong >= MAX_WRONG) throw new UserError('Troppi codici sbagliati: sulla TV esci da quella schermata e rientra');
-    if (!sameText(code, this.code)) { this.wrong++; throw new UserError('Codice sbagliato: è quello mostrato dalla TV'); }
+    if (this.wrong >= MAX_WRONG) throw new UserError(T('Too many wrong codes: on the TV leave that screen and enter it again', 'Troppi codici sbagliati: sulla TV esci da quella schermata e rientra'));
+    if (!sameText(code, this.code)) { this.wrong++; throw new UserError(T('Wrong code: it is the one shown by the TV', 'Codice sbagliato: è quello mostrato dalla TV')); }
     this.code = null; // valid only once
     const token = crypto.randomBytes(32).toString('hex');
     await this.setDevices(this.devices.concat({ hash: hash(token), name: (typeof name === 'string' && name.trim().slice(0, 40)) || deviceName(req.headers['user-agent']), app: app === true || undefined }).slice(-MAX_DEVICES));
@@ -209,11 +212,11 @@ class Remote {
     const action = req.url.startsWith('/api/') ? req.url.slice(5) : '';
     if (req.method === 'GET' && action === 'state') { reply(res, 200, this.library.state()); return; }
     const look = LOOKS.includes(action) || action === 'pull';
-    if (req.method !== 'POST' || !(look || CHANGES.includes(action) || ['leave', 'put', 'order'].includes(action))) { reply(res, 404, { message: 'Non trovato' }); return; }
+    if (req.method !== 'POST' || !(look || CHANGES.includes(action) || ['leave', 'put', 'order'].includes(action))) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
     const data = await body(req, 4000000);
     // Sync also carries addresses and passwords: never to a browser.
     if (action === 'pull' || action === 'put' || action === 'order') {
-      if (!device.app) throw new UserError('Solo un\'app Palinsestra collegata può sincronizzare');
+      if (!device.app) throw new UserError(T('Only a linked Palinsestra app can synchronise', 'Solo un\'app Palinsestra collegata può sincronizzare'));
     }
     // A list exported with the passwords inside: as above.
     if (action === 'export') Object.assign(data, { credentials: data.credentials === true && !!device.app, full: !!device.app });
@@ -236,9 +239,9 @@ class Remote {
     // not be carried out twice.
     let work = data.op && this.done.get(String(data.op));
     if (!work) {
-      if (this.busy) throw new UserError('Sto ancora facendo la modifica di prima');
+      if (this.busy) throw new UserError(T('Still making the previous change', 'Sto ancora facendo la modifica di prima'));
       this.busy = true;
-      this.library.author = by || 'TV LG';
+      this.library.author = by || T('LG TV', 'TV LG');
       work = this.library[METHODS[action] || action](data);
       const free = () => { this.busy = false; };
       work.then(free, free);
@@ -261,11 +264,11 @@ function body(req, max) {
   return new Promise((done, failed) => {
     const parts = [];
     let size = 0;
-    req.on('data', (c) => { size += c.length; if (size > (max || 200000)) { req.destroy(); failed(new UserError('Troppi dati')); } else parts.push(c); });
+    req.on('data', (c) => { size += c.length; if (size > (max || 200000)) { req.destroy(); failed(new UserError(T('Too much data', 'Troppi dati'))); } else parts.push(c); });
     req.on('end', () => {
       let data = null;
       try { data = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch (e) { /* below */ }
-      if (data && typeof data === 'object') done(data); else failed(new UserError('Dati non validi'));
+      if (data && typeof data === 'object') done(data); else failed(new UserError(T('Invalid data', 'Dati non validi')));
     });
     req.on('error', failed);
   });

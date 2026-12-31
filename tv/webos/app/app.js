@@ -57,12 +57,12 @@ function mine() {
 }
 
 async function connect(server, pause) {
-  show(null, 'Collegamento a ' + server + (pause ? '… Premi OK per cambiare.' : '…'));
+  show(null, T('Connecting to ', 'Collegamento a ') + server + (pause ? T('… Press OK to change.', '… Premi OK per cambiare.') : '…'));
   const mine = connecting;
   try {
     await Promise.all([check(server), new Promise((done) => setTimeout(done, pause))]);
   } catch (e) {
-    if (mine === connecting) show('server', 'Nessun server Palinsestra risponde a ' + server + '. È acceso? La TV è nella stessa rete?');
+    if (mine === connecting) show('server', T('No Palinsestra server answers at ', 'Nessun server Palinsestra risponde a ') + server + T('. Is it on? Is the TV on the same network?', '. È acceso? La TV è nella stessa rete?'));
     return;
   }
   if (mine !== connecting) return;
@@ -74,7 +74,7 @@ async function connect(server, pause) {
 $('server').onsubmit = (e) => {
   e.preventDefault();
   const server = normalize($('address').value);
-  if (server) connect(server, 0); else say('Scrivi un indirizzo, per esempio 192.168.1.10');
+  if (server) connect(server, 0); else say(T('Type an address, for example 192.168.1.10', 'Scrivi un indirizzo, per esempio 192.168.1.10'));
 };
 $('mine').onclick = mine;
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => show(b.dataset.go);

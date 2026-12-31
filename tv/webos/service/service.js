@@ -7,6 +7,7 @@
 //
 // Here and in the other files no syntax newer than Node 12 (webOS 22).
 'use strict';
+const { T } = require('./lang');
 const Service = require('webos-service');
 const { LocalServer } = require('./server');
 
@@ -19,7 +20,7 @@ service.register('start', (message) => {
   if (!server) server = new LocalServer();
   server.listen().then(
     ({ port, logos, token }) => message.respond({ returnValue: true, subscribed: !!message.isSubscription, port, logos, token }),
-    () => message.respond({ returnValue: false, errorText: 'Il servizio interno non parte' }),
+    () => message.respond({ returnValue: false, errorText: T('The internal service does not start', 'Il servizio interno non parte') }),
   );
 }, (message) => {
   clients.delete(message.uniqueToken);

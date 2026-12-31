@@ -3,6 +3,7 @@
 
 // Same rules as packages/library_core/lib/src/xtream.dart, only for live channels.
 'use strict';
+const { T } = require('./lang');
 const { readAll, UserError } = require('./http');
 const { MAX_CHANNELS } = require('./m3u');
 
@@ -43,18 +44,18 @@ async function json(url, { via, headers }) {
 function rows(data) {
   if (Array.isArray(data)) return data.filter((x) => x && typeof x === 'object');
   if (data && typeof data === 'object' && !data.user_info) return Object.keys(data).map((k) => data[k]).filter((x) => x && typeof x === 'object');
-  throw new UserError('Il server Xtream Codes ha mandato un elenco non valido');
+  throw new UserError(T('The Xtream Codes server sent an invalid list', 'Il server Xtream Codes ha mandato un elenco non valido'));
 }
 
 /** `way`: `{ via, headers }`, the VPN and the headers to use. */
 async function load(l, way) {
   const account = await json(php(l, 'player_api'), way);
   const user = account && account.user_info;
-  if (!user || typeof user !== 'object') throw new UserError('A questo indirizzo non risponde un server Xtream Codes');
-  if (int(user.auth) === 0) throw new UserError('Il server non riconosce utente o password');
+  if (!user || typeof user !== 'object') throw new UserError(T('No Xtream Codes server answers at this address', 'A questo indirizzo non risponde un server Xtream Codes'));
+  if (int(user.auth) === 0) throw new UserError(T('The server does not recognise user or password', 'Il server non riconosce utente o password'));
   const status = text(user.status).toLowerCase();
-  if (status === 'expired') throw new UserError('L\'abbonamento è scaduto');
-  if (status === 'banned' || status === 'disabled') throw new UserError('Il server ha disattivato questo accesso');
+  if (status === 'expired') throw new UserError(T('The subscription has expired', 'L\'abbonamento è scaduto'));
+  if (status === 'banned' || status === 'disabled') throw new UserError(T('The server has disabled this login', 'Il server ha disattivato questo accesso'));
   const formats = user.allowed_output_formats;
   // The TV opens HLS willingly: it is used when the server offers it.
   const format = Array.isArray(formats) && formats.includes('m3u8') ? 'm3u8' : 'ts';
@@ -68,7 +69,7 @@ async function load(l, way) {
     if (id === null) continue;
     const logo = text(s.stream_icon), n = int(s.num);
     entries.push({
-      name: text(s.name) || 'Canale ' + id, group: groups[String(s.category_id)] || '', logo: /^https?:\/\//i.test(logo) ? logo : null,
+      name: text(s.name) || T('Channel ', 'Canale ') + id, group: groups[String(s.category_id)] || '', logo: /^https?:\/\//i.test(logo) ? logo : null,
       number: n > 0 ? n : null, tvgId: text(s.epg_channel_id), shift: 0, url: prefix + id + '.' + format, headers: null, kind: format === 'ts' ? 'ts' : 'hls',
     });
   }

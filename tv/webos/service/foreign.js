@@ -5,6 +5,7 @@
 // turned into M3U. The same rules as packages/library_core/lib/src/foreign_list.dart, with the same
 // test cases.
 'use strict';
+const { T } = require('./lang');
 const { UserError } = require('./http');
 const { M3uReader } = require('./m3u');
 
@@ -24,8 +25,8 @@ const REFERER = ['referer', 'referrer'];
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'' };
 const TOKEN = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE[^>[]*(?:\[[\s\S]*?\]\s*)?>|<\/([^\s>]+)\s*>|<([^\s/>!?]+)((?:\s+[^\s=>/]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/gy;
 
-const PAGE = 'ricevuta una pagina HTML', DEEP = 'troppi livelli uno dentro l\'altro';
-const BROKEN_XML = 'il file XML è rovinato o incompleto';
+const PAGE = () => T('an HTML page was received', 'ricevuta una pagina HTML'), DEEP = () => T('too many levels one inside another', 'troppi livelli uno dentro l\'altro');
+const BROKEN_XML = () => T('the XML file is damaged or incomplete', 'il file XML è rovinato o incompleto');
 const refuse = (why) => { throw new UserError(why); };
 
 /** A single line, without control characters: a value does not add lines. */
@@ -91,14 +92,14 @@ function readJson(source, out) {
   let root;
   try { root = JSON.parse(source); } catch (e) {
     // Lists written by hand often have one comma too many.
-    try { root = JSON.parse(source.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[\]}])/g, (m) => (m === ',' ? '' : m))); } catch (e2) { refuse('il file JSON è rovinato o incompleto'); }
+    try { root = JSON.parse(source.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[\]}])/g, (m) => (m === ',' ? '' : m))); } catch (e2) { refuse(T('the JSON file is damaged or incomplete', 'il file JSON è rovinato o incompleto')); }
   }
   if (isBox(root) && root.format === 'palinsestra-playlist') out.header = texts(root.header);
   walk(root, null, false, 0, out);
 }
 
 function walk(node, group, isGroup, depth, out) {
-  if (depth > MAX_DEPTH) refuse(DEEP);
+  if (depth > MAX_DEPTH) refuse(DEEP());
   if (Array.isArray(node)) { for (const e of node) walk(e, group, isGroup, depth + 1, out); return; }
   if (!isBox(node)) return;
   const item = Object.create(null);
@@ -175,21 +176,21 @@ function readXml(source, out) {
   TOKEN.lastIndex = 0;
   while (TOKEN.lastIndex < source.length) {
     const m = TOKEN.exec(source);
-    if (!m) refuse(BROKEN_XML);
+    if (!m) refuse(BROKEN_XML());
     const top = stack[stack.length - 1];
     if (m[1] !== undefined) { if (top) top.text += m[1]; } else if (m[6] !== undefined) { if (top) top.text += unescape(m[6]); } else if (m[2]) {
-      if (!top || top.tag !== m[2]) refuse(BROKEN_XML);
+      if (!top || top.tag !== m[2]) refuse(BROKEN_XML());
       close();
     } else if (m[3]) {
       const name = local(m[3]);
       if (!top) {
-        if (ended) refuse(BROKEN_XML);
-        if (name === 'html') refuse(PAGE);
-        if (name === 'tv') refuse('è una guida TV (XMLTV), non una lista di canali: aggiungila come guida');
-        if (['rss', 'feed', 'opml'].includes(name)) refuse('è un notiziario (RSS), non una lista di canali');
+        if (ended) refuse(BROKEN_XML());
+        if (name === 'html') refuse(PAGE());
+        if (name === 'tv') refuse(T('this is a TV guide (XMLTV), not a list of channels: add it as a guide', 'è una guida TV (XMLTV), non una lista di canali: aggiungila come guida'));
+        if (['rss', 'feed', 'opml'].includes(name)) refuse(T('this is a news feed (RSS), not a list of channels', 'è un notiziario (RSS), non una lista di canali'));
         xspf = name === 'playlist';
       }
-      if (stack.length >= MAX_DEPTH) refuse(DEEP);
+      if (stack.length >= MAX_DEPTH) refuse(DEEP());
       const values = Object.create(null);
       for (const a of m[4].match(/[^\s=]+\s*=\s*(?:"[^"]*"|'[^']*')/g) || []) {
         const eq = a.indexOf('='), v = clean(unescape(a.slice(eq + 1).trim().slice(1, -1)));
@@ -199,7 +200,7 @@ function readXml(source, out) {
       if (m[5]) close();
     }
   }
-  if (!ended || stack.length) refuse(BROKEN_XML);
+  if (!ended || stack.length) refuse(BROKEN_XML());
 
   for (const { name, values: v, options } of found) {
     const track = xspf && name === 'track', vlc = {};
@@ -217,10 +218,10 @@ function toM3u(source, base) {
   source = source.replace(/^\ufeff/, '');
   const head = source.slice(0, 512), json = /^\s*[[{]/.test(head);
   if (!json && !/^\s*</.test(head)) return null;
-  if (!json && /<(!doctype\s+)?html[\s>]/i.test(head)) refuse(PAGE);
+  if (!json && /<(!doctype\s+)?html[\s>]/i.test(head)) refuse(PAGE());
   const out = new Writer(base);
   if (json) readJson(source, out); else readXml(source, out);
-  if (!out.count) refuse(out.skipped ? 'contiene solo pagine web o link ad altre liste' : 'nessun canale riconosciuto nel file ' + (json ? 'JSON' : 'XML'));
+  if (!out.count) refuse(out.skipped ? T('it contains only web pages or links to other lists', 'contiene solo pagine web o link ad altre liste') : T('no channel recognised in the file ', 'nessun canale riconosciuto nel file ') + (json ? 'JSON' : 'XML'));
   return out.toString();
 }
 
@@ -240,7 +241,7 @@ class ListReader {
     }
     if (!this.parts) { this.m3u.write(chunk); return; }
     this.size += chunk.length;
-    if (this.size > MAX_BYTES) refuse('Lista JSON o XML troppo grande per la TV');
+    if (this.size > MAX_BYTES) refuse(T('JSON or XML list too large for the TV', 'Lista JSON o XML troppo grande per la TV'));
     this.parts.push(chunk);
   }
 

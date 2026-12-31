@@ -6,7 +6,7 @@
 // always written as text, never HTML.
 'use strict';
 const VIEWER = 'palinsestra-web', LAST = 'palinsestra-web-last', VERSIONS = 'palinsestra-web-versions', ADMIN = 'palinsestra-token';
-const ALL = 'Tutti i canali', FAVORITES = 'Preferiti';
+const ALL = T('All channels', 'Tutti i canali'), FAVORITES = T('Favourites', 'Preferiti');
 
 let me = null;             // { token, control, name, admin }
 let features = {};
@@ -48,10 +48,10 @@ function make(tag, props, ...inside) {
   return e;
 }
 const button = (text, onclick, style, props) => make('button', { type: 'button', class: style || 'plain', onclick, ...props }, ...[].concat(text));
-const hour = (t) => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-const day = (t) => { const d = new Date(t), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return days === 0 ? 'oggi' : days === 1 ? 'domani' : days === -1 ? 'ieri' : d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }); };
+const hour = (t) => new Date(t).toLocaleTimeString(T('en-GB', 'it-IT'), { hour: '2-digit', minute: '2-digit' });
+const day = (t) => { const d = new Date(t), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return days === 0 ? T('today', 'oggi') : days === 1 ? T('tomorrow', 'domani') : days === -1 ? T('yesterday', 'ieri') : d.toLocaleDateString(T('en-GB', 'it-IT'), { weekday: 'short', day: 'numeric', month: 'short' }); };
 const clock = (s) => { s = Math.max(0, Math.floor(s)); const two = (n) => String(n).padStart(2, '0'), h = Math.floor(s / 3600); return (h ? h + ':' + two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + two(s % 60); };
-const size = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.round(n / 1e6) + ' MB');
+const size = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', T('.', ',')) + ' GB' : Math.round(n / 1e6) + ' MB');
 const plain = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 let toastTimer;
@@ -65,10 +65,10 @@ function say(text, act) {
 /// Request to the server. With [control] the recording permission applies.
 async function api(method, path, body, control) {
   const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + (control && me.control ? me.control : me.token) }, body: body === undefined ? undefined : JSON.stringify(body) })
-    .catch(() => { throw new Error('Il server non risponde.'); });
+    .catch(() => { throw new Error(T('The server does not answer.', 'Il server non risponde.')); });
   const data = await r.json().catch(() => null);
-  if (r.status === 401 && !control) { leave(); throw new Error('Il tuo accesso non vale più: entra di nuovo.'); }
-  if (!r.ok && !(r.status === 409 && data && data.state)) throw new Error((data && data.message) || 'Il server risponde con un errore (' + r.status + ').');
+  if (r.status === 401 && !control) { leave(); throw new Error(T('Your login is no longer valid: sign in again.', 'Il tuo accesso non vale più: entra di nuovo.')); }
+  if (!r.ok && !(r.status === 409 && data && data.state)) throw new Error((data && data.message) || T('The server answers with an error (', 'Il server risponde con un errore (') + r.status + ').');
   // Another device got there first: `data` is the current state.
   if (r.status === 409) data.conflict = true;
   return data;
@@ -131,16 +131,16 @@ async function showCode() {
         const got = await a.json();
         if (got.token) { await enter(got.control || got.token); return; }
       }
-    } catch { $('code').textContent = 'Il server non risponde'; await wait(5000); }
+    } catch { $('code').textContent = T('The server does not answer', 'Il server non risponde'); await wait(5000); }
   }
 }
 
 /// Logs in with any token: the administration one is not used for watching, it is kept aside for
 /// the other page.
 async function enter(token, remember) {
-  const r = await fetch('web/me', { headers: { Authorization: 'Bearer ' + token } }).catch(() => { throw new Error('Il server non risponde.'); });
-  if (r.status === 401) throw new Error('Il token non è valido: controlla di averlo copiato per intero.');
-  if (!r.ok) throw new Error('Il server risponde con un errore (' + r.status + ').');
+  const r = await fetch('web/me', { headers: { Authorization: 'Bearer ' + token } }).catch(() => { throw new Error(T('The server does not answer.', 'Il server non risponde.')); });
+  if (r.status === 401) throw new Error(T('The token is not valid: check that you copied all of it.', 'Il token non è valido: controlla di averlo copiato per intero.'));
+  if (!r.ok) throw new Error(T('The server answers with an error (', 'Il server risponde con un errore (') + r.status + ').');
   me = await r.json();
   if (me.admin) {
     try { sessionStorage.setItem(ADMIN, token); } catch { /* never mind */ }
@@ -172,13 +172,13 @@ $('leave').onclick = leave;
 // -------------------------------------------------------------------- routes
 
 const SECTIONS = [
-  ['canali', 'tv', 'Canali'], ['guida', 'guide', 'Guida TV'], ['film', 'film', 'Film', () => features.films], ['serie', 'series', 'Serie', () => features.films],
-  ['registrazioni', 'rec', 'Registrazioni', () => features.recordings],
+  ['canali', 'tv', T('Channels', 'Canali')], ['guida', 'guide', T('TV guide', 'Guida TV')], ['film', 'film', T('Films', 'Film'), () => features.films], ['serie', 'series', T('Series', 'Serie'), () => features.films],
+  ['registrazioni', 'rec', T('Recordings', 'Registrazioni'), () => features.recordings],
 ];
 function drawNav() {
   const here = location.hash.slice(2).split('/')[0] || 'canali';
   $('nav').replaceChildren(...SECTIONS.filter(([, , , when]) => !when || when()).map(([path, symbol, name]) => make('a', { href: '#/' + path, 'aria-current': path === here && 'page' }, icon(symbol), make('span', null, name))),
-    ...(me.admin || !me.name ? [make('a', { href: 'admin', class: 'admin' }, icon('gear'), make('span', null, 'Amministrazione'))] : []));
+    ...(me.admin || !me.name ? [make('a', { href: 'admin', class: 'admin' }, icon('gear'), make('span', null, T('Administration', 'Amministrazione')))] : []));
 }
 let shownPath = '';
 function route() {
@@ -193,13 +193,13 @@ function route() {
   else if (view === 'guide') library.guide();
   else if (view === 'page' && location.hash !== shownPath) library.page(path, decodeURIComponent(rest || ''));
   shownPath = view === 'page' ? location.hash : '';
-  document.title = (path === 'cerca' ? 'Cerca' : (SECTIONS.find((s) => s[0] === path) || SECTIONS[0])[2]) + ' · Palinsestra';
+  document.title = (path === 'cerca' ? T('Search', 'Cerca') : (SECTIONS.find((s) => s[0] === path) || SECTIONS[0])[2]) + ' · Palinsestra';
 }
 addEventListener('hashchange', route);
 $('search').onsubmit = (e) => {
   e.preventDefault();
   const text = $('search-text').value.trim();
-  if (text.length < 2) { say('Scrivi almeno due lettere.'); return; }
+  if (text.length < 2) { say(T('Type at least two letters.', 'Scrivi almeno due lettere.')); return; }
   location.hash = '#/cerca/' + encodeURIComponent(text);
 };
 
@@ -224,14 +224,14 @@ async function loadChannels(first) {
     numbered = data.numbered;
     features = { ...data.features, record: !!me.control };
     byId = new Map(channels.map((c) => [c.id, c]));
-    for (const c of channels) { c.groupName = c.group.join(' › ') || 'Senza gruppo'; c.find = plain(c.name); }
+    for (const c of channels) { c.groupName = c.group.join(' › ') || T('No group', 'Senza gruppo'); c.find = plain(c.name); }
     makeGroups();
     route();
     if (first) resume();
     loadTimer = setTimeout(loadChannels, channels.length ? 600000 : 8000);
   } catch (e) {
     if (!me) return;
-    if (first) { drawRows('Aspetto il server…'); drawNav(); }
+    if (first) { drawRows(T('Waiting for the server…', 'Aspetto il server…')); drawNav(); }
     loadTimer = setTimeout(() => loadChannels(first), 4000);
   }
 }
@@ -249,7 +249,7 @@ function makeGroups() {
   groups = [
     { key: ALL, name: ALL, list: one ? whole(lists[0]) : lcn.filter((c) => !c.again) },
     ...(mine.size ? [{ key: FAVORITES, name: FAVORITES, list: channels.filter((c) => mine.has(c.id)) }] : []),
-    ...(one ? [] : lists.map((p) => ({ key: 'all:' + p.id, name: 'Tutti · ' + p.name, list: whole(p) }))),
+    ...(one ? [] : lists.map((p) => ({ key: 'all:' + p.id, name: T('All · ', 'Tutti · ') + p.name, list: whole(p) }))),
     ...[...byName].map(([name, list]) => ({ key: 'g:' + name, name, list })),
   ];
   const known = (key) => groups.some((g) => g.key === key);
@@ -273,7 +273,7 @@ function pickGroup(key) {
   drawRows();
 }
 function drawGroups() {
-  $('groups').replaceChildren(...groups.map((g, i) => make('div', { class: 'group', role: 'option', id: 'g' + i, 'aria-selected': String(g.key === group), onclick: () => pickGroup(g.key) }, make('span', null, g.name), make('span', null, g.list.length.toLocaleString('it-IT')))));
+  $('groups').replaceChildren(...groups.map((g, i) => make('div', { class: 'group', role: 'option', id: 'g' + i, 'aria-selected': String(g.key === group), onclick: () => pickGroup(g.key) }, make('span', null, g.name), make('span', null, g.list.length.toLocaleString(T('en-GB', 'it-IT'))))));
   const i = groups.findIndex((g) => g.key === group);
   $('groups').setAttribute('aria-activedescendant', 'g' + i);
   if ($('groups').children[i]) $('groups').children[i].scrollIntoView({ block: 'nearest' });
@@ -290,15 +290,15 @@ $('groups').onkeydown = (e) => {
 $('filter').oninput = () => { filter(); $('channels').scrollTop = 0; drawRows(); };
 
 const WHY = {
-  drm: 'Protetto da DRM: si guarda solo con l\'app di Palinsestra o quella del canale.',
-  dash: 'In formato DASH, che il server non passa ancora al browser: guardalo con l\'app.',
-  protocol: 'È un flusso di rete (udp, rtp, rtsp o rtmp) che un browser non apre: guardalo con l\'app.',
-  plugin: 'Un canale di WorldLiveTV: al server manca il suo componente. Chi gestisce il server trova come aggiungerlo in Amministrazione, «Canali gratuiti di WorldLiveTV».',
+  drm: T('Protected by DRM: it plays only in the Palinsestra app or the channel\'s own.', 'Protetto da DRM: si guarda solo con l\'app di Palinsestra o quella del canale.'),
+  dash: T('In DASH format, which the server does not yet pass to the browser: watch it with the app.', 'In formato DASH, che il server non passa ancora al browser: guardalo con l\'app.'),
+  protocol: T('It is a network stream (udp, rtp, rtsp or rtmp) that a browser cannot open: watch it with the app.', 'È un flusso di rete (udp, rtp, rtsp o rtmp) che un browser non apre: guardalo con l\'app.'),
+  plugin: T('A WorldLiveTV channel: the server lacks its component. Whoever manages the server finds how to add it in Administration, “Free WorldLiveTV channels”.', 'Un canale di WorldLiveTV: al server manca il suo componente. Chi gestisce il server trova come aggiungerlo in Amministrazione, «Canali gratuiti di WorldLiveTV».'),
 };
-const SHORT = { drm: 'Protetto (DRM): non nel browser', dash: 'DASH: non nel browser', protocol: 'Non nel browser', plugin: 'Manca il componente WorldLiveTV' };
+const SHORT = { drm: T('Protected (DRM): not in the browser', 'Protetto (DRM): non nel browser'), dash: T('DASH: not in the browser', 'DASH: non nel browser'), protocol: T('Not in the browser', 'Non nel browser'), plugin: T('The WorldLiveTV component is missing', 'Manca il componente WorldLiveTV') };
 
 // Protected by DRM: full if it is certain, only outlined if it is found out on opening.
-const DRM = { yes: ['DRM', 'Protetto (DRM): si guarda solo dove c\'è il modulo ufficiale, non si registra'], maybe: ['DRM?', 'Forse protetto (DRM): si scopre la prima volta che si apre'] };
+const DRM = { yes: ['DRM', T('Protected (DRM): it plays only where the official module is present, it is not recorded', 'Protetto (DRM): si guarda solo dove c\'è il modulo ufficiale, non si registra')], maybe: ['DRM?', T('Perhaps protected (DRM): it is found out the first time you open it', 'Forse protetto (DRM): si scopre la prima volta che si apre')] };
 const drmMark = (c) => (DRM[c.drm] ? make('span', { class: 'drm ' + c.drm, role: 'img', 'aria-label': DRM[c.drm][1], title: DRM[c.drm][1] }, DRM[c.drm][0]) : '');
 
 const percent = (p) => { const a = Date.parse(p.start), b = Date.parse(p.stop); return Math.max(0, Math.min(100, (Date.now() - a) / (b - a) * 100)); };
@@ -326,19 +326,19 @@ function drawRows(empty) {
     e.classList.toggle('playing', !!player.item && player.item.id === c.id);
     e.classList.toggle('off', !!c.blocked);
     e.querySelector('.number').textContent = numbered ? c.number ?? '' : i + 1;
-    e.querySelector('.now').textContent = c.blocked ? SHORT[c.blocked] : c.official ? 'Si apre su ' + c.official.service : p ? p.title : '';
+    e.querySelector('.now').textContent = c.blocked ? SHORT[c.blocked] : c.official ? T('Opens on ', 'Si apre su ') + c.official.service : p ? p.title : '';
     e.querySelector('.progress').hidden = !p;
     if (p) e.querySelector('.progress span').style.width = percent(p) + '%';
     const star = e.querySelector('.star'), is = mine.has(c.id);
     star.classList.toggle('on', is);
-    star.setAttribute('aria-label', (is ? 'Togli dai preferiti ' : 'Aggiungi ai preferiti ') + c.name);
+    star.setAttribute('aria-label', (is ? T('Remove from the favourites: ', 'Togli dai preferiti ') : T('Add to the favourites: ', 'Aggiungi ai preferiti ')) + c.name);
     rows.push(e);
     seen.push(c);
   }
   const keep = new Set(rows);
   for (const e of box.querySelectorAll('.row, .empty')) if (!keep.has(e)) e.remove();
   for (const e of rows) if (!e.isConnected) box.append(e);
-  if (!shown.length) box.append(make('div', { class: 'empty' }, empty || ($('filter').value ? 'Nessun canale con questo nome in «' + (groups.find((g) => g.key === group) || {}).name + '».' : me.admin ? 'Ancora nessun canale: aggiungi una playlist in Amministrazione.' : 'Ancora nessun canale.')));
+  if (!shown.length) box.append(make('div', { class: 'empty' }, empty || ($('filter').value ? T('No channel with this name in “', 'Nessun canale con questo nome in «') + (groups.find((g) => g.key === group) || {}).name + T('”.', '».') : me.admin ? T('No channels yet: add a playlist in Administration.', 'Ancora nessun canale: aggiungi una playlist in Amministrazione.') : T('No channels yet.', 'Ancora nessun canale.'))));
   box.setAttribute('aria-activedescendant', cursor >= 0 ? 'c' + cursor : '');
   askNow(seen);
 }
@@ -388,17 +388,17 @@ async function changeShared(change) {
     state = await api('PUT', 'sync', { rev: state.rev, state: state.state });
     if (!state.conflict) { shared = state; makeGroups(); return; }
   }
-  throw new Error('Il server è occupato: riprova.');
+  throw new Error(T('The server is busy: try again.', 'Il server è occupato: riprova.'));
 }
 function toggleFavorite(c) {
   const on = !favorites().has(c.id);
   return attempt(async () => {
     await changeShared((s) => {
-      const first = Object.keys(s.favorites)[0] || 'Preferiti';
+      const first = Object.keys(s.favorites)[0] || T('Favourites', 'Preferiti');
       if (on) { if (!(s.favorites[first] || []).includes(c.id)) s.favorites[first] = (s.favorites[first] || []).concat(c.id); }
       else for (const k of Object.keys(s.favorites)) if (s.favorites[k].includes(c.id)) s.favorites[k] = s.favorites[k].filter((x) => x !== c.id);
     });
-    say('«' + c.name + (on ? '» è tra i preferiti.' : '» non è più tra i preferiti.'));
+    say(T('“', '«') + c.name + (on ? T('” is among the favourites.', '» è tra i preferiti.') : T('” is no longer among the favourites.', '» non è più tra i preferiti.')));
     if (document.body.dataset.view === 'live') { drawGroups(); drawRows(); }
     drawAbout();
   });
@@ -411,7 +411,7 @@ setInterval(() => {
     const start = Date.parse(r.start), t = Date.now(), c = byId.get(r.channel);
     if (reminded.has(key) || !c || t < start - 120000 || t > start + 600000) continue;
     reminded.add(key);
-    if (!player.item || player.item.id !== c.id) say(r.title + (t < start ? ' comincia alle ' : ' è cominciato alle ') + hour(r.start) + ' su ' + c.name + '.', ['Guarda', () => { location.hash = '#/canali'; play(c); }]);
+    if (!player.item || player.item.id !== c.id) say(r.title + (t < start ? T(' starts at ', ' comincia alle ') : T(' started at ', ' è cominciato alle ')) + hour(r.start) + T(' on ', ' su ') + c.name + '.', [T('Watch', 'Guarda'), () => { location.hash = '#/canali'; play(c); }]);
   }
 }, 15000);
 
@@ -482,10 +482,10 @@ function notice(text, busy, actions) {
   $('spin').hidden = !busy;
   $('spin').firstElementChild.textContent = busy || '';
 }
-const linkActions = (c) => [['Copia il link per un altro lettore', () => showLink(c)]];
+const linkActions = (c) => [[T('Copy the link for another player', 'Copia il link per un altro lettore'), () => showLink(c)]];
 /// YouTube and Twitch: only with their official player.
 function offer(o, c) {
-  notice('«' + ((c || (player.item && player.item.channel) || {}).name || 'Questo canale') + '» si guarda su ' + o.service + '.', '', [['Apri ' + o.service, () => window.open(o.url, '_blank', 'noopener')]]);
+  notice(T('“', '«') + ((c || (player.item && player.item.channel) || {}).name || T('This channel', 'Questo canale')) + T('” plays on ', '» si guarda su ') + o.service + '.', '', [[T('Open ', 'Apri ') + o.service, () => window.open(o.url, '_blank', 'noopener')]]);
 }
 
 player.listen({
@@ -497,7 +497,7 @@ player.listen({
   other: (item) => {
     const c = item.channel, all = c && c.variants;
     if (!all) return [];
-    return [['Prova un\'altra versione', () => setVersion(c, all[(all.findIndex((v) => v.id === item.stream) + 1) % all.length].id)]];
+    return [[T('Try another version', 'Prova un\'altra versione'), () => setVersion(c, all[(all.findIndex((v) => v.id === item.stream) + 1) % all.length].id)]];
   },
 });
 function setVersion(c, id) {
@@ -519,13 +519,13 @@ function drawAbout() {
   $('about-bar').hidden = !p.now;
   if (p.now) $('about-bar').firstElementChild.style.width = percent(p.now) + '%';
   $('about-text').textContent = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + (p.now.description ? ' · ' + p.now.description : '') : (item && item.text) || '';
-  $('about-next').textContent = p.next ? 'A seguire, ' + hour(p.next.start) + ': ' + p.next.title : '';
+  $('about-next').textContent = p.next ? T('Next, ', 'A seguire, ') + hour(p.next.start) + ': ' + p.next.title : '';
   const mine = c && favorites().has(c.id);
   $('about-actions').replaceChildren(...(c ? [
-    button([icon('star', mine), mine ? 'Nei preferiti' : 'Preferito'], () => toggleFavorite(c), 'plain', { 'aria-pressed': String(!!mine) }),
-    ...(features.record && !c.blocked && !c.official ? [button([icon('rec'), 'Registra'], () => library.recordCard(c, p.now))] : []),
-    ...(p.now && c.replayDays ? [button([icon('back'), 'Dall\'inizio'], () => library.replay(c, p.now))] : []),
-    button([icon('guide'), 'Programmi'], () => library.channelCard(c)),
+    button([icon('star', mine), mine ? T('In the favourites', 'Nei preferiti') : T('Favourite', 'Preferito')], () => toggleFavorite(c), 'plain', { 'aria-pressed': String(!!mine) }),
+    ...(features.record && !c.blocked && !c.official ? [button([icon('rec'), T('Record', 'Registra')], () => library.recordCard(c, p.now))] : []),
+    ...(p.now && c.replayDays ? [button([icon('back'), T('From the start', 'Dall\'inizio')], () => library.replay(c, p.now))] : []),
+    button([icon('guide'), T('Programmes', 'Programmi')], () => library.channelCard(c)),
     button([icon('link'), 'Link'], () => showLink(c)),
   ] : []));
 }
@@ -535,10 +535,10 @@ function drawFacts() {
   if (!item || !$('facts').open) return;
   const q = video && video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
   const rows = [
-    ['Come arriva', state.mode === 'convert' ? (state.heavy ? 'video convertito dal server in H.264' : state.copyAudio === false ? 'video originale, audio convertito in AAC' : 'originale, in un formato per il browser') : 'originale, senza conversioni'],
-    ['Immagine', video && video.videoWidth ? video.videoWidth + ' × ' + video.videoHeight : 'nessuna'],
-    ['Formato video', state.video || 'non disponibile'], ['Formato audio', state.sound || 'non disponibile'],
-    ['Fotogrammi persi', q ? q.droppedVideoFrames + ' su ' + q.totalVideoFrames : 'non disponibile'],
+    [T('How it arrives', 'Come arriva'), state.mode === 'convert' ? (state.heavy ? T('video converted by the server to H.264', 'video convertito dal server in H.264') : state.copyAudio === false ? T('original video, audio converted to AAC', 'video originale, audio convertito in AAC') : T('original, in a format for the browser', 'originale, in un formato per il browser')) : T('original, without conversions', 'originale, senza conversioni')],
+    [T('Picture', 'Immagine'), video && video.videoWidth ? video.videoWidth + ' × ' + video.videoHeight : T('none', 'nessuna')],
+    [T('Video format', 'Formato video'), state.video || T('not available', 'non disponibile')], [T('Audio format', 'Formato audio'), state.sound || T('not available', 'non disponibile')],
+    [T('Dropped frames', 'Fotogrammi persi'), q ? q.droppedVideoFrames + T(' of ', ' su ') + q.totalVideoFrames : T('not available', 'non disponibile')],
   ];
   $('facts').querySelector('dl').replaceChildren(...rows.flatMap(([k, v]) => [make('dt', null, k), make('dd', null, v)]));
 }
@@ -549,29 +549,29 @@ setInterval(drawFacts, 2000);
 function showLink(c) {
   attempt(async () => {
     const { versions, provider } = await read('tv/link?channel=' + encodeURIComponent(c.id));
-    if (!versions.length) throw new Error('Il server non può inoltrare questo canale: il link lo vede solo chi ha il permesso.');
+    if (!versions.length) throw new Error(T('The server cannot relay this channel: only those allowed see the link.', 'Il server non può inoltrare questo canale: il link lo vede solo chi ha il permesso.'));
     let open = false;
-    const draw = () => openCard('Link di ' + c.name, make('p', { class: 'note' }, provider ? 'Il link del fornitore può contenere le credenziali dell\'abbonamento.' : 'È il link del server: va bene per VLC, Kodi e ogni lettore di casa. Contiene il tuo token, dallo solo a chi ti fidi.'),
-      versions.flatMap((v) => [versions.length > 1 && make('h3', null, v.name), make('div', { class: 'link' }, open ? v.url : v.hidden), make('div', { class: 'actions' }, button('Copia', () => copy(v.url)), v.url !== v.hidden && button(open ? 'Copri' : 'Mostra tutto', () => { open = !open; draw(); }))]));
+    const draw = () => openCard(T('Link of ', 'Link di ') + c.name, make('p', { class: 'note' }, provider ? T('The provider\'s link may contain the login of the subscription.', 'Il link del fornitore può contenere le credenziali dell\'abbonamento.') : T('It is the server\'s link: fine for VLC, Kodi and any player at home. It contains your token, give it only to people you trust.', 'È il link del server: va bene per VLC, Kodi e ogni lettore di casa. Contiene il tuo token, dallo solo a chi ti fidi.')),
+      versions.flatMap((v) => [versions.length > 1 && make('h3', null, v.name), make('div', { class: 'link' }, open ? v.url : v.hidden), make('div', { class: 'actions' }, button(T('Copy', 'Copia'), () => copy(v.url)), v.url !== v.hidden && button(open ? T('Cover', 'Copri') : T('Show all', 'Mostra tutto'), () => { open = !open; draw(); }))]));
     draw();
   });
 }
 async function copy(text) {
-  try { await navigator.clipboard.writeText(text); say('Copiato.'); return; } catch { /* not available over http */ }
+  try { await navigator.clipboard.writeText(text); say(T('Copied.', 'Copiato.')); return; } catch { /* not available over http */ }
   const f = make('textarea', { value: text });
   ($('card').open ? $('card') : document.body).append(f);
   f.select();
   const ok = document.execCommand('copy');
   f.remove();
-  say(ok ? 'Copiato.' : 'Copia non riuscita: seleziona il link e premi Ctrl+C.');
+  say(ok ? T('Copied.', 'Copiato.') : T('Could not copy: select the link and press Ctrl+C.', 'Copia non riuscita: seleziona il link e premi Ctrl+C.'));
 }
 
 // ------------------------------------------------------------------ controls
 
 const labels = {
-  'c-play': () => (player.video && !player.video.paused ? ['pause', 'Pausa'] : ['play', 'Riprendi']), 'c-back': () => ['back', 'Indietro di 10 secondi'], 'c-forward': () => ['forward', 'Avanti di 30 secondi'],
-  'c-prev': () => ['up', 'Canale precedente'], 'c-next': () => ['down', 'Canale successivo'], 'c-mute': () => (player.muted || !player.volume ? ['mute', 'Riattiva l\'audio'] : ['loud', 'Togli l\'audio']),
-  'c-pip': () => ['pip', 'Riquadro sopra alle altre finestre'], 'c-full': () => ['full', document.fullscreenElement ? 'Esci dallo schermo intero' : 'Schermo intero'], 'c-stop': () => ['close', 'Chiudi il video'],
+  'c-play': () => (player.video && !player.video.paused ? ['pause', T('Pause', 'Pausa')] : ['play', T('Resume', 'Riprendi')]), 'c-back': () => ['back', T('Back 10 seconds', 'Indietro di 10 secondi')], 'c-forward': () => ['forward', T('Forward 30 seconds', 'Avanti di 30 secondi')],
+  'c-prev': () => ['up', T('Previous channel', 'Canale precedente')], 'c-next': () => ['down', T('Next channel', 'Canale successivo')], 'c-mute': () => (player.muted || !player.volume ? ['mute', T('Unmute', 'Riattiva l\'audio')] : ['loud', T('Mute', 'Togli l\'audio')]),
+  'c-pip': () => ['pip', T('Tile above the other windows', 'Riquadro sopra alle altre finestre')], 'c-full': () => ['full', document.fullscreenElement ? T('Leave full screen', 'Esci dallo schermo intero') : T('Full screen', 'Schermo intero')], 'c-stop': () => ['close', T('Close the video', 'Chiudi il video')],
 };
 function drawControls() {
   const { item, state } = player;
@@ -589,7 +589,7 @@ function drawControls() {
   $('c-play').disabled = !item;
   $('c-pip').hidden = !document.pictureInPictureEnabled;
   $('volume').value = player.muted ? 0 : player.volume;
-  $('mode').textContent = !item || !state.started ? '' : state.mode !== 'convert' ? (item.live ? 'In diretta' : '') : state.heavy ? 'Video convertito dal server' : state.copyAudio === false ? 'Audio convertito dal server' : item.live ? 'In diretta' : '';
+  $('mode').textContent = !item || !state.started ? '' : state.mode !== 'convert' ? (item.live ? T('Live', 'In diretta') : '') : state.heavy ? T('Video converted by the server', 'Video convertito dal server') : state.copyAudio === false ? T('Audio converted by the server', 'Audio convertito dal server') : item.live ? T('Live', 'In diretta') : '';
   const sounds = player.audio(), c = item && item.channel;
   $('audio-track').hidden = sounds.list.length < 2;
   if (sounds.list.length > 1) $('audio-track').replaceChildren(...sounds.list.map((t) => new Option(t.name, t.id, false, t.id === sounds.now)));
@@ -606,7 +606,7 @@ function drawTime() {
   $('total').textContent = total ? clock(total) : '';
   $('seek').disabled = !total;
   $('seek').value = total ? at / total * 1000 : 0;
-  $('seek').setAttribute('aria-valuetext', clock(at) + (total ? ' di ' + clock(total) : ''));
+  $('seek').setAttribute('aria-valuetext', clock(at) + (total ? T(' of ', ' di ') + clock(total) : ''));
 }
 $('seek').oninput = () => { seeking = true; $('time').textContent = clock($('seek').value / 1000 * player.length()); };
 $('seek').onchange = () => { seeking = false; player.seek($('seek').value / 1000 * player.length()); };
@@ -621,7 +621,7 @@ function full() {
 document.addEventListener('fullscreenchange', drawControls);
 const acts = {
   'c-play': player.toggle, 'c-back': () => player.seek(player.position() - 10), 'c-forward': () => player.seek(player.position() + 30), 'c-prev': () => zap(-1), 'c-next': () => zap(1), 'c-mute': player.mute,
-  'c-pip': () => { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (player.video) player.video.requestPictureInPicture().catch(() => say('Il riquadro non è disponibile adesso.')); }, 'c-full': full, 'c-stop': stop,
+  'c-pip': () => { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (player.video) player.video.requestPictureInPicture().catch(() => say(T('The tile is not available right now.', 'Il riquadro non è disponibile adesso.'))); }, 'c-full': full, 'c-stop': stop,
 };
 for (const [id, act] of Object.entries(acts)) $(id).onclick = act;
 $('mini-open').onclick = () => { location.hash = player.item && !player.item.channel ? '#/guarda' : '#/canali'; };
@@ -656,7 +656,7 @@ function resume() {
   blocked = c;
   drawAbout();
   drawControls();
-  notice('L\'ultima volta guardavi ' + c.name + '.', '', [['Riprendi', () => play(c)]]);
+  notice(T('Last time you were watching ', 'L\'ultima volta guardavi ') + c.name + '.', '', [[T('Resume', 'Riprendi'), () => play(c)]]);
   askNow([c]);
 }
 

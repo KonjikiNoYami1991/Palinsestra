@@ -6,13 +6,34 @@
 // outside (logos aside) and texts written only with `textContent`. Cautious JavaScript: a TV's
 // engine stays that of its webOS (Chromium 108 for webOS 24, 87 for webOS 22).
 'use strict';
+// Every text in English and Italian: the page follows the browser's language.
+window.T = (en, it) => (/^it\b/i.test(navigator.language || '') ? it : en);
+// The fixed texts of the page, which is written in Italian.
+if (T(true, false)) {
+  const texts = {
+    'Collega questa TV': 'Link this TV', 'Su un computer o un telefono apri': 'On a computer or a phone open',
+    ', entra col token di amministrazione e scrivi questo codice in «Collega una TV».': ', sign in with the administration token and type this code in “Link a TV”.',
+    'Gruppi': 'Groups', 'Canali': 'Channels', 'Info tecniche': 'Technical info', 'Indietro chiude': 'Back closes',
+    'Che cosa cerchi?': 'What are you looking for?', 'Canali, programmi, film e serie': 'Channels, programmes, films and series',
+    'Codice QR del link': 'QR code of the link',
+  };
+  const inEnglish = (t) => { const k = t.replace(/\s+/g, ' ').trim(); return texts[k] ? t.replace(/\S[^]*\S|\S/, () => texts[k]) : t; };
+  document.documentElement.lang = 'en';
+  const walk = (n) => {
+    if (n.nodeType === 3) { const t = inEnglish(n.data); if (t !== n.data) n.data = t; return; }
+    if (n.nodeName === 'SCRIPT' || n.nodeName === 'STYLE') return;
+    if (n.getAttribute) for (const a of ['aria-label', 'placeholder', 'title', 'alt']) if (n.hasAttribute(a)) n.setAttribute(a, inEnglish(n.getAttribute(a)));
+    for (const c of [...n.childNodes]) walk(c);
+  };
+  walk(document.documentElement);
+}
 // Present only in the standalone app (tv/webos/app/host.js): it gives the address of the internal
 // service in place of the server's.
 const host = window.palinsestraHost || null;
 const at = (path) => (host ? host.base : '') + path;
 const $ = (id) => document.getElementById(id);
 const TOKEN = 'palinsestra-tv-token', LAST = 'palinsestra-tv-last';
-const ALL = 'Tutti i canali', GUIDE = '▦ Guida TV', MANAGE = '⚙ Gestisci';
+const ALL = T('All channels', 'Tutti i canali'), GUIDE = T('▦ TV guide', '▦ Guida TV'), MANAGE = T('⚙ Manage', '⚙ Gestisci');
 
 // The TV's storage: if it is off we go on without it.
 const store = {
@@ -169,7 +190,7 @@ async function pair() {
       }
     } catch (e) {
       $('pair-code').textContent = '';
-      say('Il server non risponde. Riprovo…', true, true);
+      say(T('The server does not answer. Trying again…', 'Il server non risponde. Riprovo…'), true, true);
       await wait(5000);
     }
   }
@@ -195,8 +216,8 @@ async function start() {
     const problem = (data.errors || []).join(' ');
     // In "Manage" the rows of the lists already say so.
     if (view === 'panel') { /* nothing */ } else if (problem) say(problem, true, !channels.length);
-    else if (!channels.length && host) say('Nessun canale da mostrare: apri «Gestisci» per aggiungere una lista o scegliere i gruppi.', false, true);
-    else if (!channels.length) say(data.skipped ? 'I canali di queste playlist non si possono vedere sulla TV.' : 'Nessun canale: aggiungi una playlist dalla pagina del server.', false, true);
+    else if (!channels.length && host) say(T('No channels to show: open “Manage” to add a list or choose the groups.', 'Nessun canale da mostrare: apri «Gestisci» per aggiungere una lista o scegliere i gruppi.'), false, true);
+    else if (!channels.length) say(data.skipped ? T('The channels of these playlists cannot be watched on the TV.', 'I canali di queste playlist non si possono vedere sulla TV.') : T('No channels: add a playlist from the server\'s page.', 'Nessun canale: aggiungi una playlist dalla pagina del server.'), false, true);
     else say('');
     retryTimer = setTimeout(start, channels.length ? 600000 : 10000);
   } catch (e) {
@@ -204,7 +225,7 @@ async function start() {
     // 503: the server is starting. Whoever is watching must not be disturbed. "Manage" is needed
     // even if the lists do not arrive.
     if (host && !groups.length) setChannels([]);
-    if (!channels.length) { if (host && view === 'pair') show('browse'); if (view !== 'panel') say(host ? 'Carico le liste…' : 'Aspetto il server…', false, true); }
+    if (!channels.length) { if (host && view === 'pair') show('browse'); if (view !== 'panel') say(host ? T('Loading the lists…', 'Carico le liste…') : T('Waiting for the server…', 'Aspetto il server…'), false, true); }
     retryTimer = setTimeout(start, host ? 1000 : 5000);
   }
 }
@@ -221,14 +242,14 @@ function setChannels(all, playlists) {
   const lcn = all.filter((c) => c.lcn).sort((a, b) => a.number - b.number);
   const byName = new Map();
   for (const c of all) {
-    c.groupName = c.group.join(' › ') || 'Senza gruppo';
+    c.groupName = c.group.join(' › ') || T('No group', 'Senza gruppo');
     if (!byName.has(c.groupName)) byName.set(c.groupName, []);
     byName.get(c.groupName).push(c);
   }
   // The playlist's groups have a key of their own: one may be called "All".
   groups = [...byName].map(([name, list]) => ({ key: 'g:' + name, name, list }));
   const lists = (playlists || []).filter((p) => p.channels.length), one = lists.length === 1 ? lists[0] : null;
-  if (!one) groups.unshift(...lists.map((p) => ({ key: 'all:' + p.id, name: 'Tutti · ' + p.name, list: listOfAll(p, all), order: p.order })));
+  if (!one) groups.unshift(...lists.map((p) => ({ key: 'all:' + p.id, name: T('All · ', 'Tutti · ') + p.name, list: listOfAll(p, all), order: p.order })));
   // With a single playlist "All channels" is already its "All".
   groups.unshift({ key: ALL, name: ALL, list: one ? listOfAll(one, all) : (lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all).filter((c) => !c.again), order: one ? one.order : null });
   if (extra) groups = extra.groups(all).concat(groups);
@@ -310,16 +331,16 @@ function render() {
     const p = programmes.get(c.id);
     const now = p && p.now;
     e.querySelector('.number').textContent = numberOf(c);
-    e.querySelector('.now').textContent = [now && now.title, c.geo && 'bloccato per Paese', c.variants && c.variants.length + ' versioni'].filter(Boolean).join(' · ');
+    e.querySelector('.now').textContent = [now && now.title, c.geo && T('blocked by country', 'bloccato per Paese'), c.variants && c.variants.length + T(' versions', ' versioni')].filter(Boolean).join(' · ');
     e.querySelector('.progress').style.visibility = now ? '' : 'hidden';
     e.querySelector('.progress span').style.width = percent(now);
     e.classList.toggle('playing', !!playing && playing.id === c.id);
     return e;
   });
   write($('hints'), column === 'groups'
-    ? (groups[group].order && groups[group].order !== 'lcn' ? 'Ordine della TV (LCN): ' + (host ? '«Gestisci», la playlist, poi il Paese' : 'scegli il Paese dalla pagina del server') + ' · ' : '')
-      + '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
-    : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti, link · verde guida TV' : 'guida TV, link') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce'));
+    ? (groups[group].order && groups[group].order !== 'lcn' ? T('TV order (LCN): ', 'Ordine della TV (LCN): ') + (host ? T('“Manage”, the playlist, then the country', '«Gestisci», la playlist, poi il Paese') : T('choose the country from the server\'s page', 'scegli il Paese dalla pagina del server')) + ' · ' : '')
+      + T('↑ ↓ group · OK or → channels · Back ', '↑ ↓ gruppo · OK o → canali · Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce'))
+    : T('OK watch · ← groups · digits go to the channel · → ', 'OK guarda · ← gruppi · numeri vai al canale · → ') + (extra && extra.active() ? T('what is on, record, favourites, link · green TV guide', 'che cosa c\'è, registra, preferiti, link · verde guida TV') : T('TV guide, link', 'guida TV, link')) + (extra && extra.vpn ? T(' · yellow VPN', ' · giallo VPN') : '') + T(' · Back ', ' · Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce')));
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -330,7 +351,7 @@ function percent(p) {
   return Math.max(0, Math.min(100, (Date.now() - from) / (to - from) * 100)) + '%';
 }
 
-const hour = (iso) => new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+const hour = (iso) => new Date(iso).toLocaleTimeString(T('en-GB', 'it-IT'), { hour: '2-digit', minute: '2-digit' });
 
 let askTimer;
 function askProgrammes(list) {
@@ -550,8 +571,8 @@ function open(channel, index) {
     const spare = !started && (channel.variants || []).find((v) => v.safe && stream.safe && !tried.has(v.id));
     if (spare) { detour = spare.id; open(channel); showBar(); return; }
     failures = started ? 1 : failures + 1;
-    if (failures > 3) { say('«' + channel.name + '» non parte. ' + (note ? note + ' ' : '') + 'OK per riprovare, ' + (channel.variants ? '→ e «Versione» per un\'altra, ' : '') + '↑ ↓ per cambiare canale.', true, true); return; }
-    say('Nessun segnale da «' + channel.name + '». Riprovo…', true, true);
+    if (failures > 3) { say(T('“', '«') + channel.name + T('” does not start. ', '» non parte. ') + (note ? note + ' ' : '') + T('OK to try again, ', 'OK per riprovare, ') + (channel.variants ? T('→ and “Version” for another one, ', '→ e «Versione» per un\'altra, ') : '') + T('↑ ↓ to change channel.', '↑ ↓ per cambiare canale.'), true, true); return; }
+    say(T('No signal from “', 'Nessun segnale da «') + channel.name + T('”. Trying again…', '». Riprovo…'), true, true);
     againTimer = setTimeout(() => open(channel, started ? index : 0), 2000 * failures);
   };
   video.addEventListener('error', failed);
@@ -585,7 +606,7 @@ function open(channel, index) {
     .catch((e) => {
       if (!alive() || (e && e.name === 'AbortError')) return;
       if (e && e.official) { close(); offer(channel, e.official); return; }
-      if (e && e.name === 'NotAllowedError') { clearTimeout(startTimer); say('Premi OK per far partire il video.', false, true); paused = true; return; }
+      if (e && e.name === 'NotAllowedError') { clearTimeout(startTimer); say(T('Press OK to start the video.', 'Premi OK per far partire il video.'), false, true); paused = true; return; }
       failed();
     });
 }
@@ -596,7 +617,7 @@ function open(channel, index) {
 let official = null;
 function offer(channel, o) {
   official = o;
-  say('«' + channel.name + '» si guarda su ' + o.service + '. Premi OK per aprirlo: per tornare qui, riapri Palinsestra. (La VPN di Palinsestra lì non vale.)', false, true);
+  say(T('“', '«') + channel.name + T('” plays on ', '» si guarda su ') + o.service + T('. Press OK to open it: to come back here, reopen Palinsestra. (Palinsestra\'s VPN does not apply there.)', '. Premi OK per aprirlo: per tornare qui, riapri Palinsestra. (La VPN di Palinsestra lì non vale.)'), false, true);
 }
 function openOfficial() {
   const o = official;
@@ -610,7 +631,7 @@ function openOfficial() {
     };
     bridge.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id, params }));
   };
-  const browser = () => launch('com.webos.app.browser', { target: o.url }, () => say('Non riesco ad aprire ' + o.service + ' su questa TV.', true, true));
+  const browser = () => launch('com.webos.app.browser', { target: o.url }, () => say(T('Cannot open ', 'Non riesco ad aprire ') + o.service + T(' on this TV.', ' su questa TV.'), true, true));
   // The YouTube app is on almost every TV; without it, or for the rest, the browser.
   if (o.video) launch('youtube.leanback.v4', { contentTarget: 'https://www.youtube.com/tv?v=' + o.video }, browser);
   else browser();
@@ -631,7 +652,7 @@ function togglePause(want) {
   const video = $('stage').querySelector('video');
   if (!video) return;
   paused = want === undefined ? !paused : want;
-  if (paused) { video.pause(); say('In pausa', false, true); }
+  if (paused) { video.pause(); say(T('Paused', 'In pausa'), false, true); }
   else { say(''); video.play().catch(() => {}); }
 }
 
@@ -660,14 +681,14 @@ function hideBar() {
 /// What can be done with the channel: the → arrow leads here, so there is no need to know the keys
 /// by heart (or to have them).
 function actions() {
-  const c = playing, technical = ['ⓘ Info tecniche', () => { info.toggle(); showBar(); }];
+  const c = playing, technical = [T('ⓘ Technical info', 'ⓘ Info tecniche'), () => { info.toggle(); showBar(); }];
   if (!c) return [];
   if (c.item) return [technical];
   const all = c.variants;
   return [
-    ['▦ Guida TV', () => guide.open()],
-    ['☰ Canali', openList],
-    ...(all ? [['Versione ' + (versionOf(c) + 1) + ' di ' + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
+    [T('▦ TV guide', '▦ Guida TV'), () => guide.open()],
+    [T('☰ Channels', '☰ Canali'), openList],
+    ...(all ? [[T('Version ', 'Versione ') + (versionOf(c) + 1) + T(' of ', ' di ') + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
     ...(extra ? extra.actions(c) : []),
     technical,
   ];
@@ -709,23 +730,23 @@ function drawBar() {
   let now, left = '', next, done, hints;
   if (c.item) {
     const at = video ? extra.position(c, video) : c.at, total = video ? extra.length(c, video) : c.total;
-    now = extra.clock(at) + (total ? ' di ' + extra.clock(total) : '') + (c.about ? '  ·  ' + c.about : '');
-    if (total) left = 'mancano ' + extra.clock(Math.max(0, total - at));
+    now = extra.clock(at) + (total ? T(' of ', ' di ') + extra.clock(total) : '') + (c.about ? '  ·  ' + c.about : '');
+    if (total) left = T('left: ', 'mancano ') + extra.clock(Math.max(0, total - at));
     next = '';
     done = total ? Math.min(100, at / total * 100) + '%' : null;
-    hints = '← → 30 secondi · CH+ CH− 10 minuti · OK pausa · ↑ info tecniche · Indietro all\'elenco';
+    hints = T('← → 30 seconds · CH+ CH− 10 minutes · OK pause · ↑ technical info · Back to the list', '← → 30 secondi · CH+ CH− 10 minuti · OK pausa · ↑ info tecniche · Indietro all\'elenco');
   } else {
     const p = programmes.get(c.id) || {}, all = c.variants;
     if (all && all[versionOf(c)].name !== c.name) tags.push([all[versionOf(c)].name, '']);
-    if ((all ? all[versionOf(c)] : c).geo) tags.push(['Bloccato per Paese', '']);
+    if ((all ? all[versionOf(c)] : c).geo) tags.push([T('Blocked by country', 'Bloccato per Paese'), '']);
     const drm = all ? all[versionOf(c)].drm : c.drm;
-    if (drm) tags.push([drm === 'yes' ? 'DRM: protetto' : 'DRM? Forse protetto', '']);
+    if (drm) tags.push([drm === 'yes' ? T('DRM: protected', 'DRM: protetto') : T('DRM? Perhaps protected', 'DRM? Forse protetto'), '']);
     if (extra && extra.active()) tags.push(...extra.tags(c));
     now = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + '  ' + p.now.title : c.groupName;
-    if (p.now) left = 'ancora ' + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + ' min';
-    next = p.next ? 'Dopo, alle ' + hour(p.next.start) + ': ' + p.next.title : '';
+    if (p.now) left = T('still ', 'ancora ') + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + ' min';
+    next = p.next ? T('Next, at ', 'Dopo, alle ') + hour(p.next.start) + ': ' + p.next.title : '';
     done = p.now ? percent(p.now) : null;
-    hints = action < 0 ? '→ guida e comandi · ↑ ↓ canale · OK elenco' : actions().length > 8 ? '' : 'OK conferma';
+    hints = action < 0 ? T('→ guide and controls · ↑ ↓ channel · OK list', '→ guida e comandi · ↑ ↓ canale · OK elenco') : actions().length > 8 ? '' : T('OK confirm', 'OK conferma');
   }
   $('bar-number').textContent = c.item ? '' : numberOf(c);
   $('bar-name').textContent = c.name;
@@ -800,7 +821,7 @@ function goToNumber() {
     c = channels.find((x) => x.number === number && x.lcn) || channels.find((x) => x.number === number);
     if (c) openGroup(groups.findIndex((g) => g.key === ALL), c.id);
   }
-  if (c && view === 'guide') guide.select(c); else if (c) play(c); else say('Nessun canale ' + number + '.');
+  if (c && view === 'guide') guide.select(c); else if (c) play(c); else say(T('No channel ', 'Nessun canale ') + number + '.');
 }
 
 function exit() {
@@ -935,7 +956,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('resize', () => { render(); if (guide) guide.draw(); });
 
-const tick = () => { $('clock').textContent = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
+const tick = () => { $('clock').textContent = new Date().toLocaleTimeString(T('en-GB', 'it-IT'), { hour: '2-digit', minute: '2-digit' }); };
 tick();
 setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 30000);
 

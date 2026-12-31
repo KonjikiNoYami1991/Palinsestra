@@ -6,15 +6,15 @@
 // what is not known is written as "not available". Never addresses: they can contain passwords.
 'use strict';
 {
-  const NA = 'non disponibile', ENOUGH = 700000;
+  const NA = T('not available', 'non disponibile'), ENOUGH = 700000;
   let open = false, timer = null, seen = -1, facts = {}, vpn = null, before = null;
 
   const video = () => $('stage').querySelector('video');
-  const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + ' canali');
-  const rate = (bps) => (bps >= 1e6 ? (bps / 1e6).toFixed(1).replace('.', ',') + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
+  const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + T(' channels', ' canali'));
+  const rate = (bps) => (bps >= 1e6 ? (bps / 1e6).toFixed(1).replace('.', T('.', ',')) + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
   // "und", "root" and the like mean that the stream does not say it.
   const known = (code) => /^[a-z]{2,3}(-|$)/i.test(code || '') && !/^(und|mis|mul|zxx|q[a-t][a-z])(-|$)/i.test(code);
-  const language = (code) => { try { return new Intl.DisplayNames(['it'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
+  const language = (code) => { try { return new Intl.DisplayNames([T('en', 'it')], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
 
   /// The first bytes of [url]; then it closes, without downloading the rest.
   async function start(url, enough) {
@@ -76,7 +76,7 @@
     if (!c.item) {
       get('vpn?channel=' + encodeURIComponent(c.id)).then((x) => {
         const id = !x.enabled ? null : host ? source.via : x.own ? x.vpn : x.inherited, p = x.profiles.find((y) => y.id === id);
-        if (mine === attempt) { vpn = id ? p ? 'sì, «' + p.name + '»' : 'sì' : 'no, rete normale'; draw(); }
+        if (mine === attempt) { vpn = id ? p ? T('yes, “', 'sì, «') + p.name + T('”', '»') : T('yes', 'sì') : T('no, normal network', 'no, rete normale'); draw(); }
       }).catch(() => {});
     }
   }
@@ -105,23 +105,23 @@
     if (v) for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime;
     const track = v && v.audioTracks && [...v.audioTracks].find((t) => t.enabled && known(t.language));
     const languages = track ? [track.language] : (f.languages || []).filter(known);
-    const kinds = { hls: 'HLS', ts: 'MPEG-TS continuo', file: 'file' };
+    const kinds = { hls: 'HLS', ts: T('continuous MPEG-TS', 'MPEG-TS continuo'), file: 'file' };
     const all = c.variants;
     return [
-      ['Risoluzione', w ? w + '×' + h + (quality(v) ? ' (' + quality(v) + ')' : '') + (f.interlaced ? ', interlacciato' : '') : NA],
-      ['Fotogrammi', f.fps ? f.fps.toFixed(2).replace('.', ',') + ' fps' : counted.fps ? 'circa ' + Math.round(counted.fps) + ' fps' : NA],
+      [T('Resolution', 'Risoluzione'), w ? w + '×' + h + (quality(v) ? ' (' + quality(v) + ')' : '') + (f.interlaced ? T(', interlaced', ', interlacciato') : '') : NA],
+      [T('Frame rate', 'Fotogrammi'), f.fps ? f.fps.toFixed(2).replace('.', T('.', ',')) + ' fps' : counted.fps ? T('about ', 'circa ') + Math.round(counted.fps) + ' fps' : NA],
       ['Video', f.video || NA],
-      ['Profilo', f.profile || NA],
-      ['HDR', f.hdr || (f.video ? 'non dichiarato' : NA)],
+      [T('Profile', 'Profilo'), f.profile || NA],
+      ['HDR', f.hdr || (f.video ? T('not declared', 'non dichiarato') : NA)],
       ['Audio', f.audio ? f.audio + (f.channels ? ', ' + speakers(f.channels) : '') : f.channels ? speakers(f.channels) : NA],
-      ['Lingua audio', languages.length ? [...new Set(languages)].map(language).join(', ') : NA],
-      ['Bitrate', f.bitrate ? rate(f.bitrate) : f.speed ? rate(f.speed) : f.declared ? rate(f.declared) + ' (dichiarato)' : NA],
-      ['Buffer', ahead === null ? NA : ahead.toFixed(1).replace('.', ',') + ' s'],
-      ['Fotogrammi persi', counted.total ? counted.dropped + ' su ' + counted.total : NA],
-      ['Flusso', (kinds[source && source.kind] || NA) + (f.container === 'MP4' ? ', segmenti MP4' : '') + (f.choices > 1 ? ', ' + f.choices + ' qualità' : '')],
-      ['Decodifica', engine ? 'lettore web della TV' : 'lettore della TV (non dice se hardware)'],
+      [T('Audio language', 'Lingua audio'), languages.length ? [...new Set(languages)].map(language).join(', ') : NA],
+      ['Bitrate', f.bitrate ? rate(f.bitrate) : f.speed ? rate(f.speed) : f.declared ? rate(f.declared) + T(' (declared)', ' (dichiarato)') : NA],
+      ['Buffer', ahead === null ? NA : ahead.toFixed(1).replace('.', T('.', ',')) + ' s'],
+      [T('Dropped frames', 'Fotogrammi persi'), counted.total ? counted.dropped + T(' of ', ' su ') + counted.total : NA],
+      [T('Stream', 'Flusso'), (kinds[source && source.kind] || NA) + (f.container === 'MP4' ? T(', MP4 segments', ', segmenti MP4') : '') + (f.choices > 1 ? ', ' + f.choices + T(' qualities', ' qualità') : '')],
+      [T('Decoding', 'Decodifica'), engine ? T('web player of the TV', 'lettore web della TV') : T('player of the TV (it does not say if hardware)', 'lettore della TV (non dice se hardware)')],
       ['VPN', vpn || NA],
-      ...(all ? [['Versione', (versionOf(c) + 1) + ' di ' + all.length + ': ' + all[versionOf(c)].name]] : []),
+      ...(all ? [[T('Version', 'Versione'), (versionOf(c) + 1) + T(' of ', ' di ') + all.length + ': ' + all[versionOf(c)].name]] : []),
     ];
   }
 

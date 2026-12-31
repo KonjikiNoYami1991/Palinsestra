@@ -3,6 +3,28 @@
 
 // Bridge between the app's pages and the internal service (tv/webos/service).
 'use strict';
+// Every text in English and Italian: the page follows the browser's language.
+window.T = (en, it) => (/^it\b/i.test(navigator.language || '') ? it : en);
+// The fixed texts of the page, which is written in Italian.
+if (T(true, false)) {
+  const texts = {
+    'Da dove prendo i canali?': 'Where do the channels come from?',
+    'Dalle mie liste (link M3U, JSON o XML, o Xtream Codes)': 'From my lists (M3U, JSON or XML link, or Xtream Codes)',
+    'Da un server Palinsestra che ho in casa': 'From a Palinsestra server I have at home',
+    'Server Palinsestra': 'Palinsestra server', 'Indirizzo': 'Address',
+    'È quello che apri sul computer per la pagina del server. La porta 8750 si può omettere.': 'It is the one you open on the computer for the server\'s page. Port 8750 can be left out.',
+    'Collega': 'Link', 'Indietro': 'Back',
+  };
+  const inEnglish = (t) => { const k = t.replace(/\s+/g, ' ').trim(); return texts[k] ? t.replace(/\S[^]*\S|\S/, () => texts[k]) : t; };
+  document.documentElement.lang = 'en';
+  const walk = (n) => {
+    if (n.nodeType === 3) { const t = inEnglish(n.data); if (t !== n.data) n.data = t; return; }
+    if (n.nodeName === 'SCRIPT' || n.nodeName === 'STYLE') return;
+    if (n.getAttribute) for (const a of ['aria-label', 'placeholder', 'title', 'alt']) if (n.hasAttribute(a)) n.setAttribute(a, inEnglish(n.getAttribute(a)));
+    for (const c of [...n.childNodes]) walk(c);
+  };
+  walk(document.documentElement);
+}
 (() => {
   const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices', VPN = 'palinsestra-vpn';
   // Version history (service/history.js): only in IndexedDB, because in localStorage it would take

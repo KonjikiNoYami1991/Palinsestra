@@ -4,6 +4,7 @@
 // Does on the TV the small part of the Palinsestra server needed for watching:
 // loads lists and guides and answers the same requests from tv/ui/tv.js.
 'use strict';
+const { T, inLanguageOf } = require('./lang');
 const crypto = require('crypto');
 const http = require('http');
 const { open, read, readAll, has, UserError } = require('./http');
@@ -33,7 +34,7 @@ async function loadLink(url, way) {
   const reader = new ListReader(url);
   await read(url, way, (c) => reader.write(c));
   const list = reader.end();
-  if (!list.valid) throw new UserError('Questo link non è una lista di canali');
+  if (!list.valid) throw new UserError(T('This link is not a list of channels', 'Questo link non è una lista di canali'));
   return list;
 }
 
@@ -42,8 +43,8 @@ async function loadList(list, via) {
   const way = { via, headers: list.agent ? { 'User-Agent': list.agent } : {} };
   if (list.type === 'xtream') {
     const l = xtream.login(list.server, list.username, list.password);
-    if (!l) throw new UserError('Indirizzo del server non valido');
-    if (!l.username || !l.password) throw new UserError('Servono utente e password');
+    if (!l) throw new UserError(T('Invalid server address', 'Indirizzo del server non valido'));
+    if (!l.username || !l.password) throw new UserError(T('User and password are needed', 'Servono utente e password'));
     return xtream.load(l, way);
   }
   const l = xtream.fromLink(list.url || '');
@@ -63,11 +64,11 @@ function cleanList(raw) {
   if (type === 'xtream') Object.assign(out, { server: s('server'), username: s('username', 200), password: s('password', 200) });
   else {
     out.url = s('url');
-    if (!/^https?:\/\//i.test(out.url)) throw new UserError('Il link deve cominciare con http:// o https://');
+    if (!/^https?:\/\//i.test(out.url)) throw new UserError(T('The link must start with http:// or https://', 'Il link deve cominciare con http:// o https://'));
   }
   if (s('guide')) {
     out.guide = s('guide');
-    if (!/^https?:\/\//i.test(out.guide)) throw new UserError('Il link della guida deve cominciare con http:// o https://');
+    if (!/^https?:\/\//i.test(out.guide)) throw new UserError(T('The guide link must start with http:// or https://', 'Il link della guida deve cominciare con http:// o https://'));
   }
   if (raw && raw.off) out.off = true;
   // Minutes between one update and the next (0 = by hand only).
@@ -88,7 +89,7 @@ function ruled(raw, rules) {
   return merged(applyRules(raw, rules));
 }
 
-const NO_GROUP = 'Senza gruppo';
+const noGroup = () => T('No group', 'Senza gruppo');
 
 const MAX_GUIDES = 6;
 
@@ -121,10 +122,10 @@ function withLogin(link, given) {
     if (!given[k]) continue;
     const param = [...u.searchParams.keys()].find((x) => names[k].test(x));
     if (param) u.searchParams.set(param, given[k]);
-    else if (k === 'token') throw new UserError('In questo link non c\'è un token: scrivi il link nuovo per intero');
+    else if (k === 'token') throw new UserError(T('There is no token in this link: type the whole new link', 'In questo link non c\'è un token: scrivi il link nuovo per intero'));
     else u[k] = encodeURIComponent(given[k]);
   }
-  if (u.password && !u.username) throw new UserError('Scrivi anche il nome utente');
+  if (u.password && !u.username) throw new UserError(T('Type the user name too', 'Scrivi anche il nome utente'));
   return u.href;
 }
 
@@ -167,7 +168,7 @@ class LocalServer {
     this.heads = new Map();  // id of a version → channel it sits under
     this.vpn = new Vpn();
     this.past = new History();
-    this.author = 'TV LG';   // who is making the edit
+    this.author = T('LG TV', 'TV LG');   // who is making the edit
     this.logos = new Logos();
     this.sought = new Map(); // channel → last search for a VPN
     this.answer = null;
@@ -238,7 +239,7 @@ class LocalServer {
       try { this.keep(list, await loadList(list, await this.vpn.via(['s:' + list.id]))); } catch (e) {
         // If an update fails, better the previous channels.
         const last = before && before.key === key ? before : { key, entries: [], guides: [], skipped: 0 };
-        this.data.set(list.id, Object.assign({}, last, { at: Date.now(), error: e instanceof UserError ? e.message : 'Lista non leggibile' }));
+        this.data.set(list.id, Object.assign({}, last, { at: Date.now(), error: e instanceof UserError ? e.message : T('Unreadable list', 'Lista non leggibile') }));
       }
     }
     if (mine !== this.generation) return;
@@ -280,7 +281,7 @@ class LocalServer {
     let skipped = 0;
     for (const list of active) {
       const data = this.data.get(list.id);
-      if (data.error) errors.push('«' + list.name + '»: ' + data.error + '.');
+      if (data.error) errors.push(T('“', '«') + list.name + T('”: ', '»: ') + data.error + '.');
       skipped += data.skipped;
       const table = this.lcn.table(sortOf(list)), number = numbering(list.view, table), hidden = hides(list.view);
       for (const g of groupsOf(data.entries, list.view)) {
@@ -373,7 +374,7 @@ class LocalServer {
   /** What the phone sees: never full addresses, users or passwords. */
   state() {
     return {
-      device: 'TV LG',
+      device: T('LG TV', 'TV LG'),
       guide: true,
       settings: true,
       history: true,
@@ -394,7 +395,7 @@ class LocalServer {
 
   find(data) {
     const i = this.lists.findIndex((l) => l.id === data.id);
-    if (i < 0) throw new UserError('Questa lista non c\'è più');
+    if (i < 0) throw new UserError(T('This list is no longer there', 'Questa lista non c\'è più'));
     return i;
   }
 
@@ -409,7 +410,7 @@ class LocalServer {
     const old = this.lists[this.find(data)];
     const given = (k) => typeof data[k] === 'string' && data[k].trim() !== '';
     // A new server must not receive the old one's password.
-    if (old.type === 'xtream' && given('server') && !(given('username') && given('password'))) throw new UserError('Se cambi il server scrivi anche utente e password');
+    if (old.type === 'xtream' && given('server') && !(given('username') && given('password'))) throw new UserError(T('If you change the server type user and password too', 'Se cambi il server scrivi anche utente e password'));
     const next = Object.assign({}, old);
     for (const k of ['name', 'guide'].concat(old.type === 'xtream' ? ['server', 'username', 'password'] : ['url'])) if (given(k)) next[k] = data[k];
     if (typeof data.enabled === 'boolean') next.off = !data.enabled;
@@ -478,7 +479,7 @@ class LocalServer {
 
   async check(list) {
     const data = await loadList(list, await this.vpn.via(['s:' + list.id]));
-    if (!data.entries.length) throw new UserError('Nella lista non c\'è nessun canale che la TV possa aprire');
+    if (!data.entries.length) throw new UserError(T('The list has no channel the TV can open', 'Nella lista non c\'è nessun canale che la TV possa aprire'));
     return data;
   }
 
@@ -488,19 +489,19 @@ class LocalServer {
   /** The list of `data` and its channels already read. */
   async read(data) {
     const list = this.lists[this.find(data)];
-    if (list.off) throw new UserError('Accendi la playlist per vederne i gruppi');
+    if (list.off) throw new UserError(T('Turn the playlist on to see its groups', 'Accendi la playlist per vederne i gruppi'));
     if (!this.data.has(list.id)) this.refresh();
     for (let i = 0; i < 300 && !this.data.has(list.id) && this.loading; i++) await new Promise((done) => setTimeout(done, 100));
     const read = this.data.get(list.id);
-    if (!read) throw new UserError('La lista si sta ancora caricando: riprova tra poco');
+    if (!read) throw new UserError(T('The list is still loading: try again shortly', 'La lista si sta ancora caricando: riprova tra poco'));
     return { list, entries: read.entries, view: list.view || {} };
   }
 
   async groups(data) {
     const { entries, view } = await this.read(data);
     const all = groupsOf(entries, view);
-    const found = matching(all, data.q, (g) => g.name || NO_GROUP);
-    return { total: found.length, of: all.length, shown: all.filter((g) => g.shown).length, items: slice(found, data.from).map((g) => ({ key: g.name, name: g.name || NO_GROUP, count: g.entries.length, shown: g.shown, ...this.ruleOf('g:' + data.id + '/' + g.name) })) };
+    const found = matching(all, data.q, (g) => g.name || noGroup());
+    return { total: found.length, of: all.length, shown: all.filter((g) => g.shown).length, items: slice(found, data.from).map((g) => ({ key: g.name, name: g.name || noGroup(), count: g.entries.length, shown: g.shown, ...this.ruleOf('g:' + data.id + '/' + g.name) })) };
   }
 
   async channels(data) {
@@ -508,7 +509,7 @@ class LocalServer {
     const group = this.group(entries, view, data);
     const table = this.lcn.table(view.sort), number = numbering(view, table), hidden = hides(view), all = channelsOf(group, view, table);
     const found = matching(all, data.q, (e) => e.name);
-    return { name: group.name || NO_GROUP, total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, shown: !hidden(e), number: number(e).number, nolcn: (table && !number(e).lcn) || undefined, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
+    return { name: group.name || noGroup(), total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, shown: !hidden(e), number: number(e).number, nolcn: (table && !number(e).lcn) || undefined, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
   }
 
   /**
@@ -538,7 +539,7 @@ class LocalServer {
         }
       }
     }
-    if (!count) throw new UserError('Non c\'è nessun canale visibile da esportare');
+    if (!count) throw new UserError(T('There is no visible channel to export', 'Non c\'è nessun canale visibile da esportare'));
     const guides = (this.data.get(list.id) || {}).guides || [], open = guides.map((g) => stripCredentials(g));
     if (!secrets && open.some((g, i) => g !== guides[i])) secrets = 1;
     const tvg = (data.credentials ? guides : open).join(',');
@@ -547,7 +548,7 @@ class LocalServer {
 
   group(entries, view, data) {
     const group = groupsOf(entries, view).find((g) => g.name === data.group);
-    if (!group) throw new UserError('Questo gruppo non c\'è più');
+    if (!group) throw new UserError(T('This group is no longer there', 'Questo gruppo non c\'è più'));
     return group;
   }
 
@@ -561,7 +562,7 @@ class LocalServer {
     }
     const known = view.known && new Set(view.known);
     const all = groupsOf(entries, view), hidden = new Set(view.hidden);
-    for (const g of typeof data.key === 'string' ? all.filter((x) => x.name === data.key) : matching(all, data.q, (x) => x.name || NO_GROUP)) {
+    for (const g of typeof data.key === 'string' ? all.filter((x) => x.name === data.key) : matching(all, data.q, (x) => x.name || noGroup())) {
       for (const name of [g.name, ...g.own]) {
         if (known) known.add(name);
         if (data.shown) hidden.delete(name); else hidden.add(name);
@@ -572,14 +573,14 @@ class LocalServer {
 
   channel(entries, view, data) {
     const e = this.group(entries, view, data).entries.find((x) => x.id === data.key);
-    if (!e) throw new UserError('Questo canale non c\'è più');
+    if (!e) throw new UserError(T('This channel is no longer there', 'Questo canale non c\'è più'));
     return e;
   }
 
   /** Gives a channel a number, or (`number: null`) gives it back the list's. */
   async number(data) {
     const { entries, view } = await this.read(data), ids = idsOf(this.channel(entries, view, data)), n = data.number, numbers = {};
-    if (n !== null && !(Number.isInteger(n) && n > 0 && n < 100000)) throw new UserError('Il numero va da 1 a 99999');
+    if (n !== null && !(Number.isInteger(n) && n > 0 && n < 100000)) throw new UserError(T('The number goes from 1 to 99999', 'Il numero va da 1 a 99999'));
     for (const id of Object.keys(view.numbers || {})) if (!ids.includes(id) && view.numbers[id] !== n) numbers[id] = view.numbers[id];
     if (n) numbers[ids[0]] = n;
     await this.look(data, { numbers });
@@ -591,7 +592,7 @@ class LocalServer {
     const host = (url) => { try { return new URL(url).host; } catch (e) { return url; } };
     return Promise.resolve({
       every: l.every === undefined ? EVERY : l.every, agent: l.agent || '', login: l.type !== 'xtream', updated: at, checked: at, fresh: !(l.view && l.view.known), rules: l.rules || [],
-      guides: l.guide ? [{ name: host(l.guide), mine: true }] : !d || !d.guides.length ? [] : [{ name: d.guides.length === 1 ? 'Dalla lista: ' + host(d.guides[0]) : 'La lista ne indica ' + d.guides.length + (d.guides.length > MAX_GUIDES ? ': uso le ' + MAX_GUIDES + ' dei Paesi che si vedono di più' : ''), mine: false }],
+      guides: l.guide ? [{ name: host(l.guide), mine: true }] : !d || !d.guides.length ? [] : [{ name: d.guides.length === 1 ? T('From the list: ', 'Dalla lista: ') + host(d.guides[0]) : T('The list gives ', 'La lista ne indica ') + d.guides.length + (d.guides.length > MAX_GUIDES ? T(': using the ', ': uso le ') + MAX_GUIDES + T(' of the countries most in view', ' dei Paesi che si vedono di più') : ''), mine: false }],
     });
   }
 
@@ -731,24 +732,24 @@ class LocalServer {
       case 'rule': {
         const list = this.lists[this.find(data)];
         let target = 's:' + list.id, label = list.name;
-        if (data.of === 'group') { target = 'g:' + list.id + '/' + data.key; label = data.key || NO_GROUP; } else if (data.of === 'channel') {
+        if (data.of === 'group') { target = 'g:' + list.id + '/' + data.key; label = data.key || noGroup(); } else if (data.of === 'channel') {
           const { entries, view } = await this.read(data), e = this.group(entries, view, data).entries.find((x) => x.id === data.key);
-          if (!e) throw new UserError('Questo canale non c\'è più');
+          if (!e) throw new UserError(T('This channel is no longer there', 'Questo canale non c\'è più'));
           target = 'c:' + e.id;
           label = clean(e.name);
         }
         await this.saveVpn(v.ruled(target, label, data.inherit ? undefined : data.vpn || null));
         return;
       }
-      default: throw new UserError('Dati non validi');
+      default: throw new UserError(T('Invalid data', 'Dati non validi'));
     }
   }
 
   /** Like the server's `/tv/vpn`: the choice for a channel, from the remote control. */
   async channelVpn(e, of, change) {
     const route = this.wayOf(e), list = this.lists.find((l) => l.id === e.list);
-    const levels = { channel: [0, clean(e.name)], group: [route.length - 2, e.group || NO_GROUP], playlist: [route.length - 1, list ? list.name : ''] };
-    if (!Object.prototype.hasOwnProperty.call(levels, of)) throw new UserError('Dati non validi');
+    const levels = { channel: [0, clean(e.name)], group: [route.length - 2, e.group || noGroup()], playlist: [route.length - 1, list ? list.name : ''] };
+    if (!Object.prototype.hasOwnProperty.call(levels, of)) throw new UserError(T('Invalid data', 'Dati non validi'));
     const [at, label] = levels[of], v = this.vpn, target = route[at];
     if (change) await this.saveVpn(v.ruled(target, label, change.inherit ? undefined : change.vpn || null));
     const idOf = (r) => { const p = v.chosen(r); return p ? p.id : null; };
@@ -781,20 +782,20 @@ class LocalServer {
     // One already marked like this in the list may also stay silent, instead of refusing.
     const marked = geoBlocked(e.name);
     if (status !== 451 && status !== 403 && !marked) return null;
-    const what = marked ? 'La lista lo segna come bloccato per Paese' : status === 451 ? 'La sorgente dice che da questo Paese non si vede' : 'La sorgente rifiuta il collegamento: può essere un blocco per Paese o un link scaduto';
+    const what = marked ? T('The list marks it as blocked by country', 'La lista lo segna come bloccato per Paese') : status === 451 ? T('The source says it cannot be watched from this country', 'La sorgente dice che da questo Paese non si vede') : T('The source refuses the connection: it may be a block by country or an expired link', 'La sorgente rifiuta il collegamento: può essere un blocco per Paese o un link scaduto');
     const countries = countriesOf(e), right = v.data.profiles.filter((p) => countries.includes(p.country)).slice(0, MOST);
     if (!countries.length) return what + '.';
-    if (!right.length) return what + '. Il canale sembra di: ' + countries.map(countryName).join(', ') + '. Non hai una VPN di lì.';
+    if (!right.length) return what + T('. The channel seems to be from: ', '. Il canale sembra di: ') + countries.map(countryName).join(', ') + T('. You have no VPN there.', '. Non hai una VPN di lì.');
     let trouble = null;
     for (const p of right) {
       try {
         const works = await v.through(p.id, (via) => look(via).then(() => true, () => false));
         if (!works || v.decided(route)) continue;
         await this.saveVpn(v.ruled(route[0], clean((this.byId.get(route[0].slice(2)) || e).name), p.id, route));
-        return 'Era bloccato per Paese: adesso passa dalla VPN «' + p.name + '», e me lo ricordo.';
+        return T('It was blocked by country: now it goes through the VPN “', 'Era bloccato per Paese: adesso passa dalla VPN «') + p.name + T('”, and this will be remembered.', '», e me lo ricordo.');
       } catch (error) { trouble = error.message; }
     }
-    return what + (trouble ? '. La VPN non si è collegata: ' + trouble : '. Non va nemmeno dalla VPN del Paese del canale.');
+    return what + (trouble ? T('. The VPN did not connect: ', '. La VPN non si è collegata: ') + trouble : T('. It does not work from the VPN of the channel\'s country either.', '. Non va nemmeno dalla VPN del Paese del canale.'));
   }
 
   wake() {
@@ -816,7 +817,7 @@ class LocalServer {
   async changed() {
     const mine = ++this.rev;
     this.wake();
-    if (!await this.until(() => this.savedRev >= mine, SAVE_TIMEOUT)) throw new UserError('La TV non ha salvato la modifica: porta Palinsestra in primo piano e riprova');
+    if (!await this.until(() => this.savedRev >= mine, SAVE_TIMEOUT)) throw new UserError(T('The TV did not save the change: bring Palinsestra to the foreground and try again', 'La TV non ha salvato la modifica: porta Palinsestra in primo piano e riprova'));
   }
 
   remoteState() {
@@ -825,7 +826,9 @@ class LocalServer {
 
   // -------------------------------------------------------------- requests
 
-  async handle(req, res) {
+  handle(req, res) { return inLanguageOf(req, () => this.serve(req, res)); }
+
+  async serve(req, res) {
     // The app's page is a file on the TV: to it this is another site. What protects is the token,
     // not the origin.
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -835,17 +838,17 @@ class LocalServer {
     try {
       const u = new URL(req.url, 'http://tv');
       const given = (req.headers.authorization || '').replace(/^bearer /i, '') || u.searchParams.get('token') || '';
-      if (!sameText(given, this.token)) { reply(res, 401, { message: 'Token non valido' }); return; }
+      if (!sameText(given, this.token)) { reply(res, 401, { message: T('Invalid token', 'Token non valido') }); return; }
       await this.route(req, res, u);
     } catch (e) {
       if (res.headersSent) res.destroy();
-      else reply(res, e instanceof UserError ? 502 : 500, { message: e instanceof UserError ? e.message : 'Errore interno' });
+      else reply(res, e instanceof UserError ? 502 : 500, { message: e instanceof UserError ? e.message : T('Internal error', 'Errore interno') });
     }
   }
 
   async route(req, res, u) {
     const id = u.searchParams.get('id');
-    const entry = () => { const e = this.byId.get(id); if (!e) throw new UserError('Canale non trovato'); return e; };
+    const entry = () => { const e = this.byId.get(id); if (!e) throw new UserError(T('Channel not found', 'Canale non trovato')); return e; };
     if (u.pathname.startsWith('/manage/')) { await this.manage(req, res, u.pathname.slice(8)); return; }
     switch (req.method + ' ' + u.pathname) {
       case 'POST /lists': {
@@ -881,7 +884,7 @@ class LocalServer {
         return;
       }
       case 'GET /tv/channels':
-        if (!this.answer) { reply(res, 503, { message: 'Le liste si stanno caricando' }); return; }
+        if (!this.answer) { reply(res, 503, { message: T('The lists are loading', 'Le liste si stanno caricando') }); return; }
         res.setHeader('Content-Type', 'application/json');
         res.end(this.answer);
         return;
@@ -933,7 +936,7 @@ class LocalServer {
         // address after the redirects: known if the channel went through here, or by asking for it
         // with `follow` (it opens the connection and closes it).
         const head = u.searchParams.get('channel'), one = this.byId.get(head);
-        if (!one) throw new UserError('Canale non trovato');
+        if (!one) throw new UserError(T('Channel not found', 'Canale non trovato'));
         const asked = this.byId.get(u.searchParams.get('follow'));
         if (asked) {
           const up = await open(asked.url, { headers: asked.headers || {}, via: await this.vpn.via(this.wayOf(asked)) });
@@ -953,7 +956,7 @@ class LocalServer {
       case 'GET /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel')); return;
       case 'PUT /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel', await body(req))); return;
       case 'GET /relay': await this.relay(req, res, entry(), id, u.searchParams.get('u')); return;
-      default: reply(res, 404, { message: 'Non trovato' });
+      default: reply(res, 404, { message: T('Not found', 'Non trovato') });
     }
   }
 
@@ -969,15 +972,15 @@ class LocalServer {
       else if (CHANGES.includes(action)) {
         if (action === 'vpn' && data.do === 'add' && data.url) data.config = await this.vpnFile(String(data.url));
         await this.remote.run(action, data);
-      } else { reply(res, 404, { message: 'Non trovato' }); return; }
-    } else if (action !== 'state') { reply(res, 404, { message: 'Non trovato' }); return; }
+      } else { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
+    } else if (action !== 'state') { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
     reply(res, 200, Object.assign(this.state(), { devices: this.remote.devices.map((d) => ({ id: d.hash.slice(0, 16), name: d.name, app: !!d.app })) }));
   }
 
   /** A VPN's file from a web address: TV apps do not read USB sticks. */
   async vpnFile(url) {
     const text = (await readAll(url, { via: await this.vpn.via([]), max: 200000 })).toString('utf8');
-    if (/^\s*</.test(text)) throw new UserError('A questo indirizzo c\'è una pagina, non il file della VPN');
+    if (/^\s*</.test(text)) throw new UserError(T('At this address there is a page, not the VPN file', 'A questo indirizzo c\'è una pagina, non il file della VPN'));
     return text;
   }
 
@@ -987,9 +990,9 @@ class LocalServer {
     let gone = false;
     res.on('close', () => { gone = true; });
     try {
-      if (!sameText(u.searchParams.get('token') || '', this.token)) { reply(res, 401, { message: 'Token non valido' }); return; }
+      if (!sameText(u.searchParams.get('token') || '', this.token)) { reply(res, 401, { message: T('Invalid token', 'Token non valido') }); return; }
       const e = u.pathname === '/logo' && this.byId.get(u.searchParams.get('id'));
-      if (!e || !e.logo) { reply(res, 404, { message: 'Non trovato' }); return; }
+      if (!e || !e.logo) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
       const { type, bytes } = await this.logos.get(e.logo, () => this.vpn.via(this.wayOf(e)), () => !gone);
       res.setHeader('Content-Type', type);
       // The page measures its colours (see isDark in tv/ui/tv.js).
@@ -999,7 +1002,7 @@ class LocalServer {
       res.setHeader('Content-Security-Policy', 'default-src \'none\'; style-src \'unsafe-inline\'; sandbox');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.end(bytes);
-    } catch (e) { if (!gone) reply(res, 502, { message: 'Logo non disponibile' }); }
+    } catch (e) { if (!gone) reply(res, 502, { message: T('Logo not available', 'Logo non disponibile') }); }
   }
 
   /** Relays a stream with its headers; HLS playlists are rewritten. */
@@ -1015,10 +1018,10 @@ class LocalServer {
       const parts = [];
       let size = 0;
       await new Promise((done, failed) => {
-        up.on('data', (c) => { size += c.length; if (size > 8 * 1024 * 1024) { up.destroy(); failed(new UserError('Playlist troppo grande')); } else parts.push(c); });
+        up.on('data', (c) => { size += c.length; if (size > 8 * 1024 * 1024) { up.destroy(); failed(new UserError(T('Playlist too large', 'Playlist troppo grande'))); } else parts.push(c); });
         up.on('end', done);
         up.on('error', failed);
-        up.on('aborted', () => failed(new UserError('Flusso interrotto')));
+        up.on('aborted', () => failed(new UserError(T('Stream interrupted', 'Flusso interrotto'))));
         up.resume();
       });
       const link = (uri) => {
@@ -1049,7 +1052,7 @@ class LocalServer {
 function firstChunk(up) {
   return new Promise((done, failed) => {
     const stop = (text) => { clearTimeout(timer); up.destroy(); failed(new UserError(text)); };
-    const timer = setTimeout(() => stop('Il canale non manda niente'), 15000);
+    const timer = setTimeout(() => stop(T('The channel sends nothing', 'Il canale non manda niente')), 15000);
     const look = () => {
       const c = up.read();
       if (!c) return;
@@ -1059,10 +1062,10 @@ function firstChunk(up) {
       up.unshift(c);
       done(c);
     };
-    const end = () => stop('Il canale non manda niente');
+    const end = () => stop(T('The channel sends nothing', 'Il canale non manda niente'));
     up.on('readable', look);
     up.once('end', end);
-    up.once('error', () => stop('Canale non raggiungibile'));
+    up.once('error', () => stop(T('Channel unreachable', 'Canale non raggiungibile')));
   });
 }
 
@@ -1074,7 +1077,7 @@ async function probe(entry, via) {
   const first = await firstChunk(up);
   up.destroy();
   if (type.includes('mpegurl') || first.toString('latin1', 0, 12).includes('#EXTM3U')) return 'hls';
-  if (type.includes('html') || type.includes('dash+xml')) throw new UserError('Il sito non manda un canale che la TV possa aprire');
+  if (type.includes('html') || type.includes('dash+xml')) throw new UserError(T('The site does not send a channel the TV can open', 'Il sito non manda un canale che la TV possa aprire'));
   if (up.headers['content-length']) return 'file';
   return first[0] === 0x47 || type.includes('mp2t') ? 'ts' : 'other';
 }

@@ -9,6 +9,7 @@
 // A route is the list of a channel's targets, from the most specific: `c:` channel, `g:` group,
 // `s:` list. The first choice found wins, then "everything else".
 'use strict';
+const { T } = require('./lang');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -128,15 +129,15 @@ class Vpn {
       r.timer = setTimeout(() => { if (mine()) { this.runners.delete(p.id); if (this.wanted(p)) this.start(p, r.failures + 1); } }, 1000 * Math.min(30, 1 << Math.min(5, r.failures)));
       this.changed();
     };
-    child.on('error', () => { if (mine()) fail('Il componente della VPN non parte'); });
-    child.on('exit', () => gone('Il componente della VPN si è chiuso: lo riavvio'));
+    child.on('error', () => { if (mine()) fail(T('The VPN component does not start', 'Il componente della VPN non parte')); });
+    child.on('exit', () => gone(T('The VPN component closed: restarting it', 'Il componente della VPN si è chiuso: lo riavvio')));
     events(child, (m) => {
       if (!mine()) return;
       if (m.event === 'ready') { Object.assign(r, { proxy: m.port, private: m.private || [], state: 'idle', problem: null }); r.ready(); this.changed(); } else if (m.event === 'status') {
         const state = ['idle', 'up', 'down', 'failed'].includes(m.state) ? m.state : m.direct || m.problem ? 'down' : 'connecting';
         if (state === 'up') r.failures = 0;
         if (state !== r.state || (m.problem || null) !== r.problem) { r.state = state; r.problem = m.problem || null; this.changed(); }
-      } else if (m.event === 'error') fail('VPN non partita: ' + m.message);
+      } else if (m.event === 'error') fail(T('VPN not started: ', 'VPN non partita: ') + m.message);
     });
   }
 
@@ -155,12 +156,12 @@ class Vpn {
     return new Promise((done, failed) => {
       const child = this.spawn(p, { check: true });
       const end = (work) => { clearTimeout(timer); child.kill(); work(); };
-      const timer = setTimeout(() => end(() => failed(new UserError('Il componente della VPN non risponde'))), 10000);
-      child.on('error', () => end(() => failed(new UserError('Il componente della VPN non parte'))));
-      child.on('close', () => end(() => failed(new UserError('Il componente della VPN non risponde'))));
+      const timer = setTimeout(() => end(() => failed(new UserError(T('The VPN component does not answer', 'Il componente della VPN non risponde')))), 10000);
+      child.on('error', () => end(() => failed(new UserError(T('The VPN component does not start', 'Il componente della VPN non parte')))));
+      child.on('close', () => end(() => failed(new UserError(T('The VPN component does not answer', 'Il componente della VPN non risponde')))));
       events(child, (m) => {
         if (m.event === 'checked') end(() => done(m));
-        else if (m.event === 'error') end(() => failed(new UserError('Configurazione non valida: ' + m.message)));
+        else if (m.event === 'error') end(() => failed(new UserError(T('Invalid configuration: ', 'Configurazione non valida: ') + m.message)));
       });
     });
   }
@@ -181,14 +182,14 @@ class Vpn {
     if (r) { let timer; await Promise.race([r.waiting, new Promise((done) => { timer = setTimeout(done, READY); })]); clearTimeout(timer); }
     const now = this.runners.get(p.id);
     if (now && now.proxy) return { id: p.id, port: now.proxy, private: now.private };
-    if (p.block) throw new UserError('La VPN «' + p.name + '» non è pronta, e questo canale deve passare da lì');
+    if (p.block) throw new UserError(T('The VPN “', 'La VPN «') + p.name + T('” is not ready, and this channel must go through it', '» non è pronta, e questo canale deve passare da lì'));
     return null;
   }
 
   /** Connects the VPN and runs `body(via)`, whatever the choices are. */
   async through(id, body) {
     const p = this.profile(id);
-    if (!p) throw new UserError('Questa VPN non c\'è più');
+    if (!p) throw new UserError(T('This VPN is no longer there', 'Questa VPN non c\'è più'));
     this.testing.set(id, (this.testing.get(id) || 0) + 1);
     try {
       this.sync();
@@ -196,7 +197,7 @@ class Vpn {
       await Promise.race([r.waiting, new Promise((done) => setTimeout(done, READY).unref())]);
       if (r.proxy) r.child.stdin.write('{"connect":true}\n');
       for (const limit = Date.now() + CONNECT; r.state !== 'up';) {
-        if (this.runners.get(id) !== r || r.state === 'failed' || Date.now() > limit) throw new UserError(r.problem || 'Il server della VPN non risponde');
+        if (this.runners.get(id) !== r || r.state === 'failed' || Date.now() > limit) throw new UserError(r.problem || T('The VPN server does not answer', 'Il server della VPN non risponde'));
         await new Promise((done) => setTimeout(done, 100));
       }
       return await body({ id, port: r.proxy, private: r.private });
@@ -212,18 +213,18 @@ class Vpn {
 
   async added(data) {
     const config = text(data.config, MAX_CONFIG + 1);
-    if (!config.trim()) throw new UserError('Scegli il file della VPN, o incolla il suo testo');
-    if (config.length > MAX_CONFIG) throw new UserError('Non è un file di configurazione VPN');
-    if (this.data.profiles.length >= MAX_VPNS) throw new UserError('Ci sono già troppe VPN: togline una');
+    if (!config.trim()) throw new UserError(T('Choose the VPN file, or paste its text', 'Scegli il file della VPN, o incolla il suo testo'));
+    if (config.length > MAX_CONFIG) throw new UserError(T('Not a VPN configuration file', 'Non è un file di configurazione VPN'));
+    if (this.data.profiles.length >= MAX_VPNS) throw new UserError(T('There are already too many VPNs: remove one', 'Ci sono già troppe VPN: togline una'));
     const p = { id: crypto.randomBytes(8).toString('hex'), name: text(data.name, 60).trim() || 'VPN', config, username: text(data.username, 200).trim(), password: text(data.password, 200), block: false };
     const about = await this.check(p);
-    if (about.login) throw new UserError('Questa VPN vuole nome utente e password');
+    if (about.login) throw new UserError(T('This VPN wants a user name and password', 'Questa VPN vuole nome utente e password'));
     Object.assign(p, { kind: about.kind, endpoint: about.endpoint, full: about.full, country: countryOfVpn(p.name, about.endpoint) });
     return cleanVpn(Object.assign({}, this.data, { profiles: this.data.profiles.concat(p) }));
   }
 
   edited(id, change) {
-    if (!this.profile(id)) throw new UserError('Questa VPN non c\'è più');
+    if (!this.profile(id)) throw new UserError(T('This VPN is no longer there', 'Questa VPN non c\'è più'));
     return cleanVpn(Object.assign({}, this.data, { profiles: this.data.profiles.map((p) => (p.id === id ? Object.assign({}, p, change) : p)) }));
   }
 
@@ -233,7 +234,7 @@ class Vpn {
 
   /** `vpn` undefined = goes back to following what contains the target. */
   ruled(target, label, vpn, auto) {
-    if (vpn && !this.profile(vpn)) throw new UserError('Questa VPN non c\'è più');
+    if (vpn && !this.profile(vpn)) throw new UserError(T('This VPN is no longer there', 'Questa VPN non c\'è più'));
     // A choice made by hand cancels those found automatically inside it.
     const rules = this.data.rules.filter((r) => r.target !== target && (auto || !r.auto || !r.auto.includes(target)));
     if (vpn !== undefined) rules.push(Object.assign({ target, label, vpn }, auto ? { auto } : {}));

@@ -9,6 +9,7 @@
 // person, compressed. Links and passwords included: it lives where the lists live, in the app's
 // storage on the TV, and never leaves it. Whoever manages from outside is only told what changed.
 'use strict';
+const { T } = require('./lang');
 const zlib = require('zlib');
 const { UserError } = require('./http');
 
@@ -19,7 +20,7 @@ const ORDER = ''; // in place of a list's identifier: the order of them all
 const pack = (v) => zlib.deflateRawSync(JSON.stringify(v)).toString('base64');
 const unpack = (s) => JSON.parse(zlib.inflateRawSync(Buffer.from(s, 'base64'), { maxOutputLength: 20000000 }).toString('utf8'));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const groupName = (g) => g || 'Senza gruppo';
+const groupName = (g) => g || T('No group', 'Senza gruppo');
 
 /** What is remembered of a list, with the fields always in the same order. */
 function look(list) {
@@ -29,7 +30,7 @@ function look(list) {
 }
 
 const LINK = ['type', 'url', 'server', 'username', 'password'];
-const NAMES = { guide: 'Guida TV', every: 'Aggiornamento automatico', agent: 'User-Agent', rules: 'Regole', off: 'Canali nascosti', numbers: 'Numeri dei canali', known: 'Gruppi nuovi' };
+const names = () => ({ guide: T('TV guide', 'Guida TV'), every: T('Automatic update', 'Aggiornamento automatico'), agent: 'User-Agent', rules: T('Rules', 'Regole'), off: T('Hidden channels', 'Canali nascosti'), numbers: T('Channel numbers', 'Numeri dei canali'), known: T('New groups', 'Gruppi nuovi') });
 
 /** What changes from `a` to `b`: `[{ kind, title, detail }]`. Never addresses. */
 function changes(a, b) {
@@ -39,32 +40,32 @@ function changes(a, b) {
     for (const x of b) if (!was.includes(x[0])) add('added', x[1], 'playlist');
     for (const x of a) if (!now.includes(x[0])) add('removed', x[1], 'playlist');
     const common = was.filter((id) => now.includes(id)), after = now.filter((id) => was.includes(id));
-    for (const x of b) if (after.indexOf(x[0]) !== common.indexOf(x[0]) && was.includes(x[0])) add('moved', x[1], 'posto ' + (was.indexOf(x[0]) + 1) + ' → ' + (now.indexOf(x[0]) + 1));
+    for (const x of b) if (after.indexOf(x[0]) !== common.indexOf(x[0]) && was.includes(x[0])) add('moved', x[1], T('place ', 'posto ') + (was.indexOf(x[0]) + 1) + ' → ' + (now.indexOf(x[0]) + 1));
     return out;
   }
-  if (a.name !== b.name) add('changed', 'Nome', '«' + a.name + '» → «' + b.name + '»');
+  if (a.name !== b.name) add('changed', T('Name', 'Nome'), T('“', '«') + a.name + T('” → “', '» → «') + b.name + T('”', '»'));
   if (LINK.some((k) => a[k] !== b[k])) add('changed', 'Link');
-  if (!a.off !== !b.off) add('changed', b.off ? 'Spenta' : 'Accesa');
-  for (const k of Object.keys(Object.assign({}, a, b))) if (!LINK.includes(k) && !['name', 'off', 'view'].includes(k) && !same(a[k], b[k])) add('changed', NAMES[k] || 'Altre impostazioni');
+  if (!a.off !== !b.off) add('changed', b.off ? T('Off', 'Spenta') : T('On', 'Accesa'));
+  for (const k of Object.keys(Object.assign({}, a, b))) if (!LINK.includes(k) && !['name', 'off', 'view'].includes(k) && !same(a[k], b[k])) add('changed', names()[k] || T('Other settings', 'Altre impostazioni'));
   const v = a.view || {}, w = b.view || {}, hidden = v.hidden || [], hiding = w.hidden || [];
-  for (const g of hiding) if (!hidden.includes(g)) add('added', groupName(g), 'gruppo nascosto');
-  for (const g of hidden) if (!hiding.includes(g)) add('removed', groupName(g), 'gruppo nascosto');
-  if (!same(v.groups || [], w.groups || [])) add('changed', 'Ordine dei gruppi');
-  if (v.sort !== w.sort) add('changed', 'Ordine e numeri LCN');
+  for (const g of hiding) if (!hidden.includes(g)) add('added', groupName(g), T('group hidden', 'gruppo nascosto'));
+  for (const g of hidden) if (!hiding.includes(g)) add('removed', groupName(g), T('group hidden', 'gruppo nascosto'));
+  if (!same(v.groups || [], w.groups || [])) add('changed', T('Order of the groups', 'Ordine dei gruppi'));
+  if (v.sort !== w.sort) add('changed', T('LCN order and numbers', 'Ordine e numeri LCN'));
   const x = v.channels || {}, y = w.channels || {};
-  for (const slot of Object.keys(Object.assign({}, x, y))) if (!same(x[slot] || [], y[slot] || [])) add('changed', 'Ordine dei canali', groupName(slot.slice(1)));
-  for (const k of Object.keys(Object.assign({}, v, w))) if (!['hidden', 'groups', 'sort', 'channels'].includes(k) && !same(v[k], w[k])) add('changed', NAMES[k] || 'Altre impostazioni');
+  for (const slot of Object.keys(Object.assign({}, x, y))) if (!same(x[slot] || [], y[slot] || [])) add('changed', T('Channel order', 'Ordine dei canali'), groupName(slot.slice(1)));
+  for (const k of Object.keys(Object.assign({}, v, w))) if (!['hidden', 'groups', 'sort', 'channels'].includes(k) && !same(v[k], w[k])) add('changed', names()[k] || T('Other settings', 'Altre impostazioni'));
   return out;
 }
 
 /** What the step from `a` to `b` is called, in short. */
 function labelOf(a, b) {
   const all = changes(a, b);
-  if (Array.isArray(a)) return 'Ordine delle playlist';
+  if (Array.isArray(a)) return T('Order of the playlists', 'Ordine delle playlist');
   const first = all.find((c) => c.kind === 'changed') || all[0];
-  if (!first) return 'Modifica';
-  if (first.detail !== 'gruppo nascosto') return first.title;
-  return all.length > 1 ? 'Gruppi visibili' : (first.kind === 'added' ? 'Nascosto «' : 'Mostrato «') + first.title + '»';
+  if (!first) return T('Edit', 'Modifica');
+  if (first.detail !== T('group hidden', 'gruppo nascosto')) return first.title;
+  return all.length > 1 ? T('Visible groups', 'Gruppi visibili') : (first.kind === 'added' ? T('Hidden “', 'Nascosto «') : T('Shown “', 'Mostrato «')) + first.title + T('”', '»');
 }
 
 const two = (n) => String(n).padStart(2, '0');
@@ -92,7 +93,7 @@ class History {
   saved(before, after, author, label) {
     for (const list of after) {
       const old = before.find((l) => l.id === list.id);
-      if (!old) this.record(list.id, null, look(list), author, 'Aggiunta');
+      if (!old) this.record(list.id, null, look(list), author, T('Added', 'Aggiunta'));
       else if (!same(look(old), look(list))) this.record(list.id, look(old), look(list), author, label);
     }
     const ids = (from, other) => from.map((l) => l.id).filter((id) => other.some((l) => l.id === id));
@@ -107,8 +108,8 @@ class History {
     const now = this.now();
     let last = this.last(of);
     // The first time, or if it changed without going through here, how it was is kept.
-    if (before && (!last || (of !== ORDER && !same(unpack(last.data), before)))) last = this.push({ of, from: now, at: now, labels: [last ? labelOf(unpack(last.data), before) : 'Com\'era prima'], author: '', auto: true, alone: true, data: pack(before) });
-    const text = label || (before ? labelOf(before, after) : 'Modifica'), alone = !!label || !before;
+    if (before && (!last || (of !== ORDER && !same(unpack(last.data), before)))) last = this.push({ of, from: now, at: now, labels: [last ? labelOf(unpack(last.data), before) : T('As it was before', 'Com\'era prima')], author: '', auto: true, alone: true, data: pack(before) });
+    const text = label || (before ? labelOf(before, after) : T('Edit', 'Modifica')), alone = !!label || !before;
     if (last && !last.alone && !alone && !last.name && last.author === author && now >= last.at && now - last.at < PAUSE && now - last.from < LONGEST) {
       const first = this.of(of).slice(-2)[0];
       // Back by itself to how it was: nothing happened.
@@ -148,13 +149,13 @@ class History {
 
   find(of, id) {
     const found = this.items.find((v) => v.of === of && v.id === id);
-    if (!found) throw new UserError('Questa versione non c\'è più');
+    if (!found) throw new UserError(T('This version is no longer there', 'Questa versione non c\'è più'));
     return found;
   }
 
   list(of) {
     const all = this.of(of).reverse();
-    return { items: all.map((v, i) => ({ id: v.id, at: v.at, title: v.labels[0] || 'Modifica', labels: v.labels, edits: v.edits, author: v.author || null, name: v.name || null, auto: v.auto, current: i === 0, count: null })), content: false, order: of !== ORDER };
+    return { items: all.map((v, i) => ({ id: v.id, at: v.at, title: v.labels[0] || T('Edit', 'Modifica'), labels: v.labels, edits: v.edits, author: v.author || null, name: v.name || null, auto: v.auto, current: i === 0, count: null })), content: false, order: of !== ORDER };
   }
 
   compare(of, id, now) {
@@ -165,13 +166,13 @@ class History {
   /** The content of a version, and what its restore is called. */
   content(of, id) {
     const v = this.find(of, id);
-    return { data: unpack(v.data), label: 'Ripristinata la versione del ' + day(v.at) };
+    return { data: unpack(v.data), label: T('Restored the version of ', 'Ripristinata la versione del ') + day(v.at) };
   }
 
   name(of, id, name) {
     const v = this.find(of, id), text = String(name || '').trim().slice(0, 60);
     const size = this.items.reduce((n, x) => n + (x.name || x === v ? x.data.length : 0), 0);
-    if (text && size > MAX_SIZE / 2) throw new UserError('Troppe versioni con un nome: togli il nome a qualcuna');
+    if (text && size > MAX_SIZE / 2) throw new UserError(T('Too many versions with a name: remove the name from some', 'Troppe versioni con un nome: togli il nome a qualcuna'));
     this.items = this.items.map((x) => (x === v ? Object.assign({}, x, { name: text }) : x));
     this.thin();
   }

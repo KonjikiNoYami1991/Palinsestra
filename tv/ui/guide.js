@@ -10,10 +10,10 @@
   const MINUTE = 60000, HOUR = 60 * MINUTE, SPAN = 150 * MINUTE, ROWS = 7, BLOCK = 6 * HOUR;
   const half = (t) => Math.floor(t / (30 * MINUTE)) * 30 * MINUTE;
   const buttons = [
-    ['Adesso', () => Date.now()],
-    ['Stasera', () => { const d = new Date(); d.setHours(21, 0, 0, 0); return Math.max(d.getTime(), Date.now()); }],
-    ['− 1 giorno', () => cursor - 24 * HOUR],
-    ['+ 1 giorno', () => cursor + 24 * HOUR],
+    [T('Now', 'Adesso'), () => Date.now()],
+    [T('This evening', 'Stasera'), () => { const d = new Date(); d.setHours(21, 0, 0, 0); return Math.max(d.getTime(), Date.now()); }],
+    [T('− 1 day', '− 1 giorno'), () => cursor - 24 * HOUR],
+    [T('+ 1 day', '+ 1 giorno'), () => cursor + 24 * HOUR],
   ];
   let row = 0, cursor = 0, start = 0, button = -1, from = 'browse', timer;
   // Six-hour pieces: key "channel@piece" → { at, list }.
@@ -75,13 +75,13 @@
     $('guide-none').hidden = !empty;
     if (!empty) return;
     const where = host
-      ? 'Da «Gestisci» (in cima ai gruppi) apri la lista e scrivi il link in «Guida TV».'
-      : 'Nella pagina di amministrazione del server, in «Guide EPG», aggiungi un indirizzo XMLTV.';
+      ? T('From “Manage” (at the top of the groups) open the list and type the link in “TV guide”.', 'Da «Gestisci» (in cima ai gruppi) apri la lista e scrivi il link in «Guida TV».')
+      : T('In the server\'s administration page, under “EPG guides”, add an XMLTV address.', 'Nella pagina di amministrazione del server, in «Guide EPG», aggiungi un indirizzo XMLTV.');
     $('guide-none').textContent = origin.loading
-      ? 'Sto caricando la guida TV…\nLa prima volta può volerci qualche minuto.'
+      ? T('Loading the TV guide…\nThe first time it may take a few minutes.', 'Sto caricando la guida TV…\nLa prima volta può volerci qualche minuto.')
       : !origin.sources
-        ? 'Queste liste non hanno una guida TV.\n' + where
-        : 'La guida non ha programmi per questi canali a quest\'ora.\nProva un\'altra ora o altri canali. Se manca sempre, puoi indicare un\'altra guida. ' + where;
+        ? T('These lists have no TV guide.\n', 'Queste liste non hanno una guida TV.\n') + where
+        : T('The guide has no programmes for these channels at this time.\nTry another time or other channels. If it is always missing, you can set another guide. ', 'La guida non ha programmi per questi canali a quest\'ora.\nProva un\'altra ora o altri canali. Se manca sempre, puoi indicare un\'altra guida. ') + where;
   }
 
   /// As long as the guide is loading we come back to look.
@@ -107,8 +107,8 @@
       e.style.left = (Math.max(a, start) - start) / SPAN * 100 + '%';
       e.style.width = (Math.min(b, start + SPAN) - Math.max(a, start)) / SPAN * 100 + '%';
     };
-    $('guide-title').textContent = 'Guida TV · ' + groups[group].name;
-    $('guide-day').textContent = new Date(cursor).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('guide-title').textContent = T('TV guide · ', 'Guida TV · ') + groups[group].name;
+    $('guide-day').textContent = new Date(cursor).toLocaleDateString(T('en-GB', 'it-IT'), { weekday: 'long', day: 'numeric', month: 'long' });
     $('guide-buttons').replaceChildren(...buttons.map(([name], i) => {
       const e = element('button', i === button ? 'selected' : '', name);
       e.type = 'button';
@@ -136,7 +136,7 @@
       const line = element('div', 'cells'), list = listOf(c).filter((p) => p.to > start && p.from < start + SPAN);
       const chosen = r === row && button < 0;
       const cell = (p, a, b) => {
-        const x = element('div', 'cell' + (p ? '' : ' none') + (p && p.to <= now ? ' over' : '') + (p && p.from <= now && p.to > now ? ' live' : '') + (chosen && a <= cursor && b > cursor ? ' selected' : ''), p ? p.title || '(senza titolo)' : '');
+        const x = element('div', 'cell' + (p ? '' : ' none') + (p && p.to <= now ? ' over' : '') + (p && p.from <= now && p.to > now ? ' live' : '') + (chosen && a <= cursor && b > cursor ? ' selected' : ''), p ? p.title || T('(untitled)', '(senza titolo)') : '');
         place(x, a, b);
         x.dataset.at = Math.max(a, start);
         line.append(x);
@@ -155,12 +155,12 @@
     $('guide-now').hidden = now < start || now > start + SPAN;
     $('guide-now').style.setProperty('--at', (now - start) / SPAN);
     const c = shown[row], p = programmeAt(c, cursor);
-    $('guide-name').textContent = p ? p.title || '(senza titolo)' : c ? 'Nessuna informazione' : 'Nessun canale in questo gruppo';
-    $('guide-facts').textContent = c ? c.name + ' · ' + (c.drm === 'yes' ? 'protetto (DRM), non si registra · ' : c.drm ? 'forse protetto (DRM) · ' : '') + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
+    $('guide-name').textContent = p ? p.title || T('(untitled)', '(senza titolo)') : c ? T('No information', 'Nessuna informazione') : T('No channels in this group', 'Nessun canale in questo gruppo');
+    $('guide-facts').textContent = c ? c.name + ' · ' + (c.drm === 'yes' ? T('protected (DRM), not recorded · ', 'protetto (DRM), non si registra · ') : c.drm ? T('perhaps protected (DRM) · ', 'forse protetto (DRM) · ') : '') + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
     $('guide-text').textContent = (p && p.description) || '';
     write($('guide-hints'), button >= 0
-      ? '← → scegli · OK conferma · ↓ torna ai canali · Indietro chiude'
-      : '← → programma · OK ' + (canDo() ? 'che cosa farne' : 'guarda o dettagli') + ' · CH+ CH− pagina · numeri vai al canale · ↑ in cima per cambiare giorno · Indietro chiude');
+      ? T('← → choose · OK confirm · ↓ back to the channels · Back closes', '← → scegli · OK conferma · ↓ torna ai canali · Indietro chiude')
+      : T('← → programme · OK ', '← → programma · OK ') + (canDo() ? T('what to do with it', 'che cosa farne') : T('watch or details', 'guarda o dettagli')) + T(' · CH+ CH− page · digits go to the channel · ↑ at the top to change day · Back closes', ' · CH+ CH− pagina · numeri vai al canale · ↑ in cima per cambiare giorno · Indietro chiude'));
     load();
   }
 
@@ -187,7 +187,7 @@
     if (!p) { watch(); return; }
     if (canDo()) { openProgramme(c, Object.assign({}, p, { stop: new Date(p.to).toISOString() }), draw); return; }
     if (p.from <= Date.now() && p.to > Date.now()) { watch(); return; }
-    choose(p.title || '(senza titolo)', c.name + ' · ' + moment(p.start) + '–' + hour(p.to) + (p.description ? '\n' + p.description : ''), [['Guarda il canale adesso', watch], ['Chiudi', null]]);
+    choose(p.title || T('(untitled)', '(senza titolo)'), c.name + ' · ' + moment(p.start) + '–' + hour(p.to) + (p.description ? '\n' + p.description : ''), [[T('Watch the channel now', 'Guarda il canale adesso'), watch], [T('Close', 'Chiudi'), null]]);
   }
 
   function guideKey(key) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
+const { T } = require('./lang');
 const http = require('http');
 const https = require('https');
 const net = require('net');
@@ -60,25 +61,25 @@ function open(url, options, hops) {
   const left = hops === undefined ? 5 : hops;
   return new Promise(async (done, failed) => {
     let target;
-    try { target = new URL(url); } catch (e) { failed(new UserError('Indirizzo non valido')); return; }
-    if (target.protocol !== 'http:' && target.protocol !== 'https:') { failed(new UserError('Si aprono solo indirizzi http e https')); return; }
+    try { target = new URL(url); } catch (e) { failed(new UserError(T('Invalid address', 'Indirizzo non valido'))); return; }
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') { failed(new UserError(T('Only http and https addresses can be opened', 'Si aprono solo indirizzi http e https'))); return; }
     const sent = Object.assign({}, headers);
     if (!has(sent, 'user-agent')) sent['User-Agent'] = USER_AGENT;
     let req;
     const tunnel = via && (!isLocal(target.hostname) || via.private.some((n) => within(target.hostname, n))) ? via : null;
     let socket = null;
-    if (tunnel && target.protocol === 'https:') try { socket = await connect(target, tunnel, timeout); } catch (e) { failed(new UserError('La VPN non raggiunge il sito')); return; }
-    try { req = start(target, sent, tunnel, socket); } catch (e) { if (socket) socket.destroy(); failed(new UserError('Intestazioni della lista non valide')); return; }
-    const timer = setTimeout(() => { req.destroy(); failed(new UserError('Il sito non risponde in tempo')); }, timeout);
-    req.on('error', (e) => { clearTimeout(timer); failed(new UserError(/CERT|SSL|TLS/i.test(e.code || '') ? 'Certificato HTTPS del sito non valido' : 'Sito non raggiungibile')); });
+    if (tunnel && target.protocol === 'https:') try { socket = await connect(target, tunnel, timeout); } catch (e) { failed(new UserError(T('The VPN does not reach the site', 'La VPN non raggiunge il sito'))); return; }
+    try { req = start(target, sent, tunnel, socket); } catch (e) { if (socket) socket.destroy(); failed(new UserError(T('Invalid headers in the list', 'Intestazioni della lista non valide'))); return; }
+    const timer = setTimeout(() => { req.destroy(); failed(new UserError(T('The site does not answer in time', 'Il sito non risponde in tempo'))); }, timeout);
+    req.on('error', (e) => { clearTimeout(timer); failed(new UserError(/CERT|SSL|TLS/i.test(e.code || '') ? T('Invalid HTTPS certificate of the site', 'Certificato HTTPS del sito non valido') : T('Site unreachable', 'Sito non raggiungibile'))); });
     req.on('response', (res) => {
       clearTimeout(timer);
       const to = res.headers.location;
       if (res.statusCode >= 300 && res.statusCode < 400 && to) {
         res.resume();
-        if (!left) { failed(new UserError('Il sito rinvia troppe volte')); return; }
+        if (!left) { failed(new UserError(T('The site redirects too many times', 'Il sito rinvia troppe volte'))); return; }
         let next;
-        try { next = new URL(to, target); } catch (e) { failed(new UserError('Il sito rinvia a un indirizzo non valido')); return; }
+        try { next = new URL(to, target); } catch (e) { failed(new UserError(T('The site redirects to an invalid address', 'Il sito rinvia a un indirizzo non valido'))); return; }
         // Credentials given for one site do not go to another.
         const keep = {};
         for (const k of Object.keys(headers)) if (next.host === target.host || !/^(authorization|cookie)$/i.test(k)) keep[k] = headers[k];
@@ -87,7 +88,7 @@ function open(url, options, hops) {
       }
       if (res.statusCode < 200 || res.statusCode >= 300) {
         res.destroy();
-        const error = new UserError(tunnel && res.statusCode >= 502 && !res.headers.server ? 'La VPN o il sito non rispondono' : res.statusCode === 401 || res.statusCode === 403 ? 'Il sito rifiuta l\'accesso (HTTP ' + res.statusCode + ')' : 'Il sito risponde con un errore (HTTP ' + res.statusCode + ')');
+        const error = new UserError(tunnel && res.statusCode >= 502 && !res.headers.server ? T('The VPN or the site do not answer', 'La VPN o il sito non rispondono') : res.statusCode === 401 || res.statusCode === 403 ? T('The site refuses access (HTTP ', 'Il sito rifiuta l\'accesso (HTTP ') + res.statusCode + ')' : T('The site answers with an error (HTTP ', 'Il sito risponde con un errore (HTTP ') + res.statusCode + ')');
         error.status = res.statusCode;
         error.retryAfter = Number(res.headers['retry-after']) || 0;
         failed(error);
@@ -105,11 +106,11 @@ async function read(url, options, each) {
   const res = await open(url, Object.assign({ timeout: 30000 }, options));
   await new Promise((done, failed) => {
     let out = null, size = 0, idle;
-    const stop = (e) => { clearTimeout(idle); res.destroy(); failed(e instanceof UserError ? e : new UserError('Scaricamento interrotto')); };
-    const alive = () => { clearTimeout(idle); idle = setTimeout(() => stop(new UserError('Scaricamento fermo da troppo tempo')), 30000); };
+    const stop = (e) => { clearTimeout(idle); res.destroy(); failed(e instanceof UserError ? e : new UserError(T('Download interrupted', 'Scaricamento interrotto'))); };
+    const alive = () => { clearTimeout(idle); idle = setTimeout(() => stop(new UserError(T('Download stalled for too long', 'Scaricamento fermo da troppo tempo'))), 30000); };
     const take = (chunk) => {
       size += chunk.length;
-      if (size > max) { stop(new UserError('File troppo grande per la TV')); return; }
+      if (size > max) { stop(new UserError(T('File too large for the TV', 'File troppo grande per la TV'))); return; }
       try { each(chunk); } catch (e) { stop(e); }
     };
     const finish = () => { clearTimeout(idle); done(); };

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
+// The texts are checked in Italian, except where a test asks for the other language.
+process.env.PALINSESTRA_LANG = 'it';
+global.T = (en, it) => it;
 // Without test libraries: it also runs with the Node 12 of 2022 TVs.
 const assert = require('assert');
 const fs = require('fs');

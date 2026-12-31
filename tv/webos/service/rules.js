@@ -4,6 +4,7 @@
 // Automatic rules of a list: they are reapplied at every update, on top of the original list. Same
 // behaviour as source_rules.dart in library_core.
 'use strict';
+const { T } = require('./lang');
 const { UserError } = require('./http');
 
 const ACTIONS = ['hideGroup', 'hideChannel', 'renameGroup', 'moveChannel'], MODES = ['contains', 'equals', 'regex'];
@@ -24,7 +25,7 @@ function cleanRules(raw, strict) {
   for (const r of (Array.isArray(raw) ? raw : []).slice(0, 200)) {
     const rule = r && typeof r === 'object' && ACTIONS.includes(r.action) && typeof r.pattern === 'string'
       ? { action: r.action, pattern: r.pattern.slice(0, 500), mode: MODES.includes(r.mode) ? r.mode : 'contains' } : null;
-    if (!rule || !tester(rule)) { if (strict) throw new UserError('Il testo della regola non è valido'); continue; }
+    if (!rule || !tester(rule)) { if (strict) throw new UserError(T('The text of the rule is not valid', 'Il testo della regola non è valido')); continue; }
     if (typeof r.target === 'string' && r.target.trim()) rule.target = r.target.trim().slice(0, 200);
     if (r.enabled === false) rule.enabled = false;
     out.push(rule);

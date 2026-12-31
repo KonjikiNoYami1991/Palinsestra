@@ -1,6 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
+// Every text in English and Italian: the page follows the browser's language.
+window.T = (en, it) => (/^it\b/i.test(navigator.language || '') ? it : en);
+// The fixed texts of the page, which is written in Italian.
+if (T(true, false)) {
+  const texts = {
+    'In attesa di Palinsestra…': 'Waiting for Palinsestra…',
+  };
+  const inEnglish = (t) => { const k = t.replace(/\s+/g, ' ').trim(); return texts[k] ? t.replace(/\S[^]*\S|\S/, () => texts[k]) : t; };
+  document.documentElement.lang = 'en';
+  const walk = (n) => {
+    if (n.nodeType === 3) { const t = inEnglish(n.data); if (t !== n.data) n.data = t; return; }
+    if (n.nodeName === 'SCRIPT' || n.nodeName === 'STYLE') return;
+    if (n.getAttribute) for (const a of ['aria-label', 'placeholder', 'title', 'alt']) if (n.hasAttribute(a)) n.setAttribute(a, inEnglish(n.getAttribute(a)));
+    for (const c of [...n.childNodes]) walk(c);
+  };
+  walk(document.documentElement);
+}
 
 // YouTube and Twitch channels: this only holds the service's official player, whole, with its ads
 // and its controls, and nothing on top. The app controls pause and volume through the two players'
@@ -123,13 +140,13 @@ const commands = {
     current = open;
     clear();
     document.title = open.title ? `${open.title} · Palinsestra` : 'Palinsestra';
-    say('Apro il lettore ufficiale…');
+    say(T('Opening the official player…', 'Apro il lettore ufficiale…'));
     const alive = () => current === open;
     (open.service === 'youtube' ? youtube : twitch)(open, alive).then(
       () => { if (alive()) say(''); },
       () => {
         if (!alive()) return;
-        say('Il servizio non risponde.');
+        say(T('The service does not answer.', 'Il servizio non risponde.'));
         send('failed', { why: 'network' });
       },
     );
@@ -137,7 +154,7 @@ const commands = {
   stop() {
     current = null;
     clear();
-    say(standalone ? 'Riproduzione fermata dall\'app. Puoi chiudere questa pagina.' : '');
+    say(standalone ? T('Playback stopped by the app. You can close this page.', 'Riproduzione fermata dall\'app. Puoi chiudere questa pagina.') : '');
   },
   // Before the player is ready it is remembered, and applied as soon as it is.
   pause: ({ value }) => { if (player) player.pause(value); else if (current) current.paused = value; },
@@ -154,7 +171,7 @@ function connect() {
   socket.onclose = () => {
     current = null;
     clear();
-    say('Palinsestra non è più collegata. Puoi chiudere questa pagina.');
+    say(T('Palinsestra is no longer connected. You can close this page.', 'Palinsestra non è più collegata. Puoi chiudere questa pagina.'));
     window.close();
   };
 }

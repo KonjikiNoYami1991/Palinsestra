@@ -18,7 +18,7 @@ const library = (() => {
   function replay(c, p) {
     const start = Math.floor(Date.parse(p.start) / 1000), end = Math.floor(Date.parse(p.stop) / 1000);
     playItem({
-      id: 'replay-' + c.id + '-' + start, stream: 'replay-' + c.id, name: p.title || c.name, about: 'Da rivedere · ' + c.name + ' · ' + span(p), text: p.description, total: end - start,
+      id: 'replay-' + c.id + '-' + start, stream: 'replay-' + c.id, name: p.title || c.name, about: T('Watch again · ', 'Da rivedere · ') + c.name + ' · ' + span(p), text: p.description, total: end - start,
       // To seek, the archive is reopened further on: it works with every provider.
       shift: true,
       url: (at) => 'replay/' + c.id + '?token=' + encodeURIComponent(me.token) + '&start=' + (start + Math.floor(at)) + '&end=' + end,
@@ -34,7 +34,7 @@ const library = (() => {
   const record = (body, done) => attempt(async () => {
     await api('POST', 'v1/recordings', body, true);
     await loadRecordings();
-    say(body.start && Date.parse(body.start) > Date.now() ? 'Registrazione in programma.' : 'Sto registrando.');
+    say(body.start && Date.parse(body.start) > Date.now() ? T('Recording scheduled.', 'Registrazione in programma.') : T('Recording now.', 'Sto registrando.'));
     if (done) done();
   });
 
@@ -42,46 +42,46 @@ const library = (() => {
   function recordCard(c, p) {
     const minutes = make('input', { type: 'number', id: 'rec-minutes', min: '1', max: '1440', value: '60' });
     const go = (stop, title) => record({ channel: c.id, title, stop: new Date(stop).toISOString() }, closeCard);
-    openCard('Registra ' + c.name,
-      p && make('p', null, 'In onda: ' + p.title + ', fino alle ' + hour(p.stop) + '.'),
-      p && make('div', { class: 'actions' }, button('Fino alla fine del programma', () => go(p.stop, p.title), 'main'), button('Tutte le puntate', () => always(c, p.title))),
-      make('label', { for: 'rec-minutes' }, 'Oppure per quanti minuti'), minutes,
-      make('div', { class: 'actions' }, button('Registra adesso', () => { if (minutes.reportValidity()) go(Date.now() + minutes.value * MINUTE); }, p ? 'plain' : 'main')));
+    openCard(T('Record ', 'Registra ') + c.name,
+      p && make('p', null, T('On air: ', 'In onda: ') + p.title + T(', until ', ', fino alle ') + hour(p.stop) + '.'),
+      p && make('div', { class: 'actions' }, button(T('Until the end of the programme', 'Fino alla fine del programma'), () => go(p.stop, p.title), 'main'), button(T('All episodes', 'Tutte le puntate'), () => always(c, p.title))),
+      make('label', { for: 'rec-minutes' }, T('Or for how many minutes', 'Oppure per quanti minuti')), minutes,
+      make('div', { class: 'actions' }, button(T('Record now', 'Registra adesso'), () => { if (minutes.reportValidity()) go(Date.now() + minutes.value * MINUTE); }, p ? 'plain' : 'main')));
   }
   const always = (c, title) => attempt(async () => {
     await api('POST', 'v1/rules', { text: title, match: 'exact', channelId: c.id }, true);
     await loadRecordings();
     closeCard();
-    say('Registro tutte le nuove puntate di «' + title + '» su ' + c.name + '.');
+    say(T('Recording all the new episodes of “', 'Registro tutte le nuove puntate di «') + title + T('” on ', '» su ') + c.name + '.');
   });
 
   function programmeCard(c, p) {
     const live = isLive(p), over = Date.parse(p.stop) <= Date.now(), r = recordingOf(c, p), key = reminderKey(c, p), reminder = (shared.state.reminders || {})[key];
     const again = () => programmeCard(c, p);
-    openCard(p.title || '(senza titolo)', make('p', { class: 'note' }, c.name + ' · ' + span(p)), make('p', null, p.description || ''), make('div', { class: 'actions' },
-      live && button([icon('play'), 'Guarda'], () => { closeCard(); location.hash = '#/canali'; play(c); }, 'main'),
-      canReplay(c, p) && button([icon('back'), live ? 'Dall\'inizio' : 'Rivedi'], () => replay(c, p), live ? 'plain' : 'main'),
-      !over && features.record && (r ? button([icon('stop'), r.state === 'recording' ? 'Ferma la registrazione' : 'Annulla la registrazione'], () => endRecording(r, again))
-        : button([icon('rec'), 'Registra'], () => record({ channel: c.id, title: p.title, start: live ? undefined : p.start, stop: p.stop }, again))),
-      !over && features.record && button('Tutte le puntate', () => always(c, p.title)),
-      !over && !live && button(reminder ? 'Togli il promemoria' : 'Ricordamelo', () => attempt(async () => {
+    openCard(p.title || T('(untitled)', '(senza titolo)'), make('p', { class: 'note' }, c.name + ' · ' + span(p)), make('p', null, p.description || ''), make('div', { class: 'actions' },
+      live && button([icon('play'), T('Watch', 'Guarda')], () => { closeCard(); location.hash = '#/canali'; play(c); }, 'main'),
+      canReplay(c, p) && button([icon('back'), live ? T('From the start', 'Dall\'inizio') : T('Watch again', 'Rivedi')], () => replay(c, p), live ? 'plain' : 'main'),
+      !over && features.record && (r ? button([icon('stop'), r.state === 'recording' ? T('Stop the recording', 'Ferma la registrazione') : T('Cancel the recording', 'Annulla la registrazione')], () => endRecording(r, again))
+        : button([icon('rec'), T('Record', 'Registra')], () => record({ channel: c.id, title: p.title, start: live ? undefined : p.start, stop: p.stop }, again))),
+      !over && features.record && button(T('All episodes', 'Tutte le puntate'), () => always(c, p.title)),
+      !over && !live && button(reminder ? T('Remove the reminder', 'Togli il promemoria') : T('Remind me', 'Ricordamelo'), () => attempt(async () => {
         await changeShared((s) => { if (reminder) delete s.reminders[key]; else s.reminders[key] = { channel: c.id, channelName: c.name, title: p.title, start: new Date(p.start).toISOString(), stop: new Date(p.stop).toISOString() }; });
-        say(reminder ? 'Promemoria tolto.' : 'Te lo ricordo due minuti prima, se Palinsestra è aperta.');
+        say(reminder ? T('Reminder removed.', 'Promemoria tolto.') : T('You will be reminded two minutes before, if Palinsestra is open.', 'Te lo ricordo due minuti prima, se Palinsestra è aperta.'));
         again();
       })),
-      over && !canReplay(c, p) && make('p', { class: 'note' }, 'È già finito, e questo canale non ha un archivio per rivederlo.')));
+      over && !canReplay(c, p) && make('p', { class: 'note' }, T('It is already over, and this channel has no archive to watch it again.', 'È già finito, e questo canale non ha un archivio per rivederlo.'))));
   }
 
   /// A channel's programmes, from yesterday to three days ahead.
   function channelCard(c) {
-    const box = make('div', { class: 'items' }, make('p', { class: 'note' }, 'Carico la guida…'));
-    openCard('Programmi di ' + c.name, box);
+    const box = make('div', { class: 'items' }, make('p', { class: 'note' }, T('Loading the guide…', 'Carico la guida…')));
+    openCard(T('Programmes of ', 'Programmi di ') + c.name, box);
     attempt(async () => {
       const from = new Date(Date.now() - (c.replayDays || 0) * DAY - HOUR), to = new Date(Date.now() + 3 * DAY);
       const [list] = await Promise.all([read('v1/channels/' + c.id + '/guide?from=' + from.toISOString() + '&to=' + to.toISOString()), loadRecordings().catch(() => {})]);
       const all = list.filter((p) => p.stop && (Date.parse(p.stop) > Date.now() || canReplay(c, p)));
-      box.replaceChildren(...(all.length ? all.map((p) => make('button', { type: 'button', class: 'episode', onclick: () => programmeCard(c, p) }, make('span', null, make('small', null, span(p) + ' '), make('b', null, p.title)), make('small', null, isLive(p) ? 'In onda' : recordingOf(c, p) ? 'Si registra' : Date.parse(p.stop) < Date.now() ? 'Da rivedere' : '')))
-        : [make('p', { class: 'note' }, 'Nessuna guida per questo canale.')]));
+      box.replaceChildren(...(all.length ? all.map((p) => make('button', { type: 'button', class: 'episode', onclick: () => programmeCard(c, p) }, make('span', null, make('small', null, span(p) + ' '), make('b', null, p.title)), make('small', null, isLive(p) ? T('On air', 'In onda') : recordingOf(c, p) ? T('To be recorded', 'Si registra') : Date.parse(p.stop) < Date.now() ? T('Watch again', 'Da rivedere') : '')))
+        : [make('p', { class: 'note' }, T('No guide for this channel.', 'Nessuna guida per questo canale.'))]));
       const live = [...box.children][all.findIndex(isLive)];
       if (live) live.scrollIntoView({ block: 'center' });
     });
@@ -101,7 +101,7 @@ const library = (() => {
     gridList = (groups.find((g) => g.key === gridGroup) || { list: [] }).list.filter((c) => !c.blocked);
     const today = midnight(Date.now()), dayAt = (n) => { const d = new Date(today); d.setDate(d.getDate() + n); return d.getTime(); };
     const pill = (name, on, act) => make('button', { type: 'button', 'aria-pressed': String(on), onclick: act }, name);
-    $('guide-days').replaceChildren(pill('Adesso', false, () => { gridDay = today; guide(); toTime(Date.now()); }), pill('Stasera', false, () => { gridDay = today; guide(); toTime(new Date().setHours(21, 0, 0, 0)); }),
+    $('guide-days').replaceChildren(pill(T('Now', 'Adesso'), false, () => { gridDay = today; guide(); toTime(Date.now()); }), pill(T('This evening', 'Stasera'), false, () => { gridDay = today; guide(); toTime(new Date().setHours(21, 0, 0, 0)); }),
       ...[-1, 0, 1, 2, 3, 4, 5, 6].map((n) => pill(day(dayAt(n)), gridDay === dayAt(n), () => { gridDay = dayAt(n); guide(); })));
     $('grid-in').style.width = side() + 1440 * scale() + 'px';
     $('grid-in').style.height = TOP + gridList.length * LINE + 'px';
@@ -109,7 +109,7 @@ const library = (() => {
     for (const e of $('grid-in').querySelectorAll('.grid-row, #grid-now, .empty')) e.remove();
     if (gridDay === today) { const e = make('div', { id: 'grid-now' }); e.style.left = side() + (Date.now() - gridDay) / MINUTE * scale() + 'px'; $('grid-in').append(e); if (!$('grid').dataset.moved) toTime(Date.now()); }
     $('grid').dataset.moved = '1';
-    if (!gridList.length) $('grid-in').append(make('p', { class: 'empty' }, 'Nessun canale in questo gruppo.'));
+    if (!gridList.length) $('grid-in').append(make('p', { class: 'empty' }, T('No channels in this group.', 'Nessun canale in questo gruppo.')));
     loadRecordings().catch(() => {});
     drawGrid();
   }
@@ -132,7 +132,7 @@ const library = (() => {
       for (const p of list || []) {
         const a = Math.max(Date.parse(p.start), gridDay), b = Math.min(Date.parse(p.stop), gridDay + DAY);
         if (!(b > a)) continue;
-        const x = make('button', { type: 'button', title: p.title, class: isLive(p) ? 'on' : Date.parse(p.stop) < Date.now() ? 'past' : null, onclick: () => programmeCard(c, p) }, make('b', null, p.title), make('small', null, hour(p.start) + (canReplay(c, p) && !isLive(p) ? ' · da rivedere' : '')));
+        const x = make('button', { type: 'button', title: p.title, class: isLive(p) ? 'on' : Date.parse(p.stop) < Date.now() ? 'past' : null, onclick: () => programmeCard(c, p) }, make('b', null, p.title), make('small', null, hour(p.start) + (canReplay(c, p) && !isLive(p) ? T(' · watch again', ' · da rivedere') : '')));
         x.style.left = side() + (a - gridDay) / MINUTE * scale() + 1 + 'px';
         x.style.width = (b - a) / MINUTE * scale() - 2 + 'px';
         e.append(x);
@@ -166,14 +166,14 @@ const library = (() => {
     if (r.state === 'recording') await api('POST', 'v1/recordings/' + r.id + '/stop', undefined, true);
     else await api('DELETE', 'v1/recordings/' + r.id, undefined, true);
     await loadRecordings();
-    say(r.state === 'recording' ? 'Registrazione fermata: la trovi tra quelle fatte.' : 'Registrazione annullata.');
+    say(r.state === 'recording' ? T('Recording stopped: you find it among the finished ones.', 'Registrazione fermata: la trovi tra quelle fatte.') : T('Recording cancelled.', 'Registrazione annullata.'));
     if (done) done();
   });
   function removeRecording(r, done) {
-    openCard('Eliminare «' + r.title + '»?', make('p', null, 'Il file sparisce dal server, per tutti.'), make('div', { class: 'actions' }, button('Elimina', () => attempt(async () => { await api('DELETE', 'v1/recordings/' + r.id, undefined, true); closeCard(); done(); }), 'main'), button('Annulla', closeCard)));
+    openCard(T('Delete “', 'Eliminare «') + r.title + T('”?', '»?'), make('p', null, T('The file disappears from the server, for everyone.', 'Il file sparisce dal server, per tutti.')), make('div', { class: 'actions' }, button(T('Delete', 'Elimina'), () => attempt(async () => { await api('DELETE', 'v1/recordings/' + r.id, undefined, true); closeCard(); done(); }), 'main'), button(T('Cancel', 'Annulla'), closeCard)));
   }
   const playRecording = (r) => playItem({
-    id: 'recording-' + r.id, name: r.title, about: 'Registrazione · ' + r.channel + ' · ' + span(r), kind: 'file', format: r.mp4 || /\.mp4$/.test(r.file || '') ? 'mp4' : 'ts',
+    id: 'recording-' + r.id, name: r.title, about: T('Recording · ', 'Registrazione · ') + r.channel + ' · ' + span(r), kind: 'file', format: r.mp4 || /\.mp4$/.test(r.file || '') ? 'mp4' : 'ts',
     url: () => 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), request: () => ({ kind: 'recording', id: r.id }),
   });
 
@@ -185,16 +185,16 @@ const library = (() => {
     await Promise.all([loadRecordings(), features.record ? read('v1/rules', true).then((r) => { rules = r; }) : null]);
     if (location.hash !== '#/registrazioni') return;
     const by = (state) => recordings.filter((r) => r.state === state), newest = (a, b) => (a.start < b.start ? 1 : -1);
-    const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel, span(r), r.bytes ? size(r.bytes) : '', r.paused ? 'in pausa' : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
+    const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel, span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
     const lists = [
-      ['In corso', by('recording').map((r) => row(r, features.record && button('Ferma', () => endRecording(r, again))))],
-      ['In programma', by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button('Annulla', () => endRecording(r, again))))],
-      ['Fatte', [...by('done'), ...by('failed')].sort(newest).map((r) => row(r, r.url && button([icon('play'), 'Guarda'], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, 'Scarica'), features.record && button('Elimina', () => removeRecording(r, again))))],
-      ['Automatiche', rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.label || r.text), make('small', null, (r.channel || 'Tutti i canali') + ' · ' + (r.enabled ? r.planned + ' in programma' : 'spenta'))), make('div', { class: 'actions' },
-        button(r.enabled ? 'Spegni' : 'Accendi', () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button('Elimina', () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
+      [T('In progress', 'In corso'), by('recording').map((r) => row(r, features.record && button(T('Stop', 'Ferma'), () => endRecording(r, again))))],
+      [T('Scheduled', 'In programma'), by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button(T('Cancel', 'Annulla'), () => endRecording(r, again))))],
+      [T('Finished', 'Fatte'), [...by('done'), ...by('failed')].sort(newest).map((r) => row(r, r.url && button([icon('play'), T('Watch', 'Guarda')], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, T('Download', 'Scarica')), features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
+      [T('Automatic', 'Automatiche'), rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.label || r.text), make('small', null, (r.channel || T('All channels', 'Tutti i canali')) + ' · ' + (r.enabled ? r.planned + T(' scheduled', ' in programma') : T('off', 'spenta')))), make('div', { class: 'actions' },
+        button(r.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button(T('Delete', 'Elimina'), () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
     ].filter(([, rows]) => rows.length);
-    $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, 'Registrazioni'), lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
-      !lists.length && make('p', { class: 'note' }, features.record ? 'Ancora niente. Per registrare apri un programma dalla guida, o premi «Registra» sotto a un canale.' : 'Ancora niente da vedere.')));
+    $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, T('Recordings', 'Registrazioni')), lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
+      !lists.length && make('p', { class: 'note' }, features.record ? T('Nothing yet. To record open a programme from the guide, or press “Record” below a channel.', 'Ancora niente. Per registrare apri un programma dalla guida, o premi «Registra» sotto a un canale.') : T('Nothing to watch yet.', 'Ancora niente da vedere.'))));
     pageTimer = setTimeout(() => { if (!document.hidden && !$('card').open && !$('page').contains(document.activeElement)) again(); else pageTimer = setTimeout(again, 10000); }, 10000);
   }
 
@@ -227,10 +227,10 @@ const library = (() => {
   function ended() {
     const { item } = player;
     if (item && item.entry) done(item, player.length());
-    notice('Finito.', '', [...(item && item.after ? [['Puntata successiva', item.after]] : []), ['Rivedi', () => player.open({ ...item, at: 0 })], ['Chiudi', stop]]);
+    notice(T('Finished.', 'Finito.'), '', [...(item && item.after ? [[T('Next episode', 'Puntata successiva'), item.after]] : []), [T('Watch again', 'Rivedi'), () => player.open({ ...item, at: 0 })], [T('Close', 'Chiudi'), stop]]);
   }
 
-  const facts = (t) => [t.year, t.genre || t.category, t.duration ? Math.round(t.duration / 60) + ' min' : '', t.rating ? 'voto ' + String(t.rating).replace('.', ',') : ''].filter(Boolean).join(' · ');
+  const facts = (t) => [t.year, t.genre || t.category, t.duration ? Math.round(t.duration / 60) + ' min' : '', t.rating ? T('rating ', 'voto ') + String(t.rating).replace('.', T('.', ',')) : ''].filter(Boolean).join(' · ');
   function cover(t) {
     const e = make('span', { class: 'cover' }, t.name);
     if (t.poster) { const i = new Image(); i.alt = ''; i.loading = 'lazy'; i.onerror = () => i.remove(); i.src = t.poster; e.append(i); }
@@ -238,7 +238,7 @@ const library = (() => {
   }
   function poster(kind, t) {
     const s = kind === 'movie' && seen.entries.get('movie/' + t.id);
-    return make('button', { type: 'button', class: 'poster', onclick: () => titleCard(kind, t) }, cover(t), s && !s.watched && s.duration ? make('span', { class: 'progress' }, Object.assign(make('span'), { style: 'width:' + s.position / s.duration * 100 + '%' })) : null, make('b', null, t.name), make('small', null, t.note || [s && s.watched && 'visto', t.year, t.rating && 'voto ' + String(t.rating).replace('.', ',')].filter(Boolean).join(' · ')));
+    return make('button', { type: 'button', class: 'poster', onclick: () => titleCard(kind, t) }, cover(t), s && !s.watched && s.duration ? make('span', { class: 'progress' }, Object.assign(make('span'), { style: 'width:' + s.position / s.duration * 100 + '%' })) : null, make('b', null, t.name), make('small', null, t.note || [s && s.watched && T('watched', 'visto'), t.year, t.rating && T('rating ', 'voto ') + String(t.rating).replace('.', T('.', ','))].filter(Boolean).join(' · ')));
   }
   const ofEntry = (x) => (x.seriesId === undefined ? { ...x, name: x.title } : { kind: 'series', id: x.seriesId, name: x.seriesName, poster: x.poster, category: x.category, note: 'S' + x.season + ' E' + x.number });
 
@@ -249,10 +249,10 @@ const library = (() => {
     const once = new Set(), newest = (a, b) => (a.at < b.at ? 1 : -1);
     const started = [...seen.entries.values()].filter((x) => x.kind === kind && !x.watched).sort(newest).filter((x) => kind === 'movie' || (!once.has(x.seriesId) && once.add(x.seriesId))).map(ofEntry);
     const saved = [...seen.list.values()].filter((x) => x.kind === kind).sort(newest).map((x) => ({ ...x, name: x.title }));
-    const category = make('select', { 'aria-label': 'Categoria' }, new Option('Tutte le categorie', ''), ...categories.map((c) => new Option(c.name + ' (' + c.count + ')', c.id)));
-    const sort = make('select', { 'aria-label': 'Ordine' }, new Option('Aggiunti di recente', 'added'), new Option('Ordine del fornitore', 'server'), new Option('Dalla A alla Z', 'name'));
-    const text = make('input', { type: 'search', placeholder: 'Cerca un titolo', 'aria-label': 'Cerca un titolo' });
-    const grid = make('div', { class: 'posters' }), count = make('p', { class: 'note', role: 'status' }), more = button('Mostra altri', () => load(false));
+    const category = make('select', { 'aria-label': T('Category', 'Categoria') }, new Option(T('All categories', 'Tutte le categorie'), ''), ...categories.map((c) => new Option(c.name + ' (' + c.count + ')', c.id)));
+    const sort = make('select', { 'aria-label': T('Order', 'Ordine') }, new Option(T('Recently added', 'Aggiunti di recente'), 'added'), new Option(T('Provider\'s order', 'Ordine del fornitore'), 'server'), new Option(T('From A to Z', 'Dalla A alla Z'), 'name'));
+    const text = make('input', { type: 'search', placeholder: T('Search a title', 'Cerca un titolo'), 'aria-label': T('Search a title', 'Cerca un titolo') });
+    const grid = make('div', { class: 'posters' }), count = make('p', { class: 'note', role: 'status' }), more = button(T('Show more', 'Mostra altri'), () => load(false));
     let offset = 0, turn = 0;
     const load = (fresh) => attempt(async () => {
       const mine = fresh ? ++turn : turn;
@@ -264,22 +264,22 @@ const library = (() => {
       if (fresh) grid.replaceChildren();
       grid.append(...d.titles.map((t) => poster(kind, t)));
       offset += d.titles.length;
-      count.textContent = d.total ? (d.total === 1 ? 'Un titolo' : d.total.toLocaleString('it-IT') + ' titoli') : 'Nessun titolo.';
+      count.textContent = d.total ? (d.total === 1 ? T('One title', 'Un titolo') : d.total.toLocaleString(T('en-GB', 'it-IT')) + T(' titles', ' titoli')) : T('No titles.', 'Nessun titolo.');
       more.hidden = offset >= d.total;
     });
     category.onchange = sort.onchange = () => load(true);
     let typing;
     text.oninput = () => { clearTimeout(typing); typing = setTimeout(() => load(true), 300); };
     $('page').replaceChildren(make('div', { class: 'stack' },
-      make('div', { class: 'head' }, make('h1', null, kind === 'movie' ? 'Film' : 'Serie'), make('label', null, text), make('label', null, category), make('label', null, sort)),
-      !!started.length && section('Continua a guardare', make('div', { class: 'shelf' }, started.map((t) => poster(kind, t)))),
-      !!saved.length && section('La mia lista', make('div', { class: 'shelf' }, saved.map((t) => poster(kind, t)))),
-      section(kind === 'movie' ? 'Tutti i film' : 'Tutte le serie', count, grid, make('div', { class: 'actions' }, more))));
+      make('div', { class: 'head' }, make('h1', null, kind === 'movie' ? T('Films', 'Film') : T('Series', 'Serie')), make('label', null, text), make('label', null, category), make('label', null, sort)),
+      !!started.length && section(T('Continue watching', 'Continua a guardare'), make('div', { class: 'shelf' }, started.map((t) => poster(kind, t)))),
+      !!saved.length && section(T('My list', 'La mia lista'), make('div', { class: 'shelf' }, saved.map((t) => poster(kind, t)))),
+      section(kind === 'movie' ? T('All films', 'Tutti i film') : T('All series', 'Tutte le serie'), count, grid, make('div', { class: 'actions' }, more))));
     load(true);
   }
 
   function titleCard(kind, t) {
-    openCard(t.name, make('p', { class: 'note' }, 'Un momento…'));
+    openCard(t.name, make('p', { class: 'note' }, T('One moment…', 'Un momento…')));
     attempt(async () => {
       const [d] = await Promise.all([read('tv/films/' + kind + '/' + t.id), loadSeen()]);
       const episodes = (d.seasons || []).flatMap((s) => s.episodes), base = { poster: d.poster || t.poster || undefined, category: t.category || undefined };
@@ -297,11 +297,11 @@ const library = (() => {
         const s = kind === 'movie' ? seen.entries.get('movie/' + t.id) : null, going = s && !s.watched && s.position > 10;
         const mine = [...seen.entries.values()].filter((x) => x.seriesId === t.id && x.kind === 'series').sort((a, b) => (a.at < b.at ? 1 : -1))[0], last = (mine && !mine.watched && episodes.find((e) => e.id === mine.id)) || episodes.find((e) => !(seen.entries.get('series/' + e.id) || {}).watched) || episodes[0];
         openCard(t.name, make('div', { class: 'film' }, cover({ ...t, poster: base.poster }), make('div', null, make('p', { class: 'note' }, facts({ ...t, ...d })), make('p', null, d.plot || d.description || ''), make('div', { class: 'actions' },
-          kind === 'movie' ? [button([icon('play'), going ? 'Riprendi da ' + clock(s.position) : 'Guarda'], () => start(null), 'main'), going && button('Dall\'inizio', () => start(null, true))]
+          kind === 'movie' ? [button([icon('play'), going ? T('Resume from ', 'Riprendi da ') + clock(s.position) : T('Watch', 'Guarda')], () => start(null), 'main'), going && button(T('From the start', 'Dall\'inizio'), () => start(null, true))]
             : last && button([icon('play'), 'S' + last.season + ' E' + last.number], () => start(last), 'main'),
-          button([icon('star', own()), own() ? 'Nella mia lista' : 'La mia lista'], () => { remember([own() ? { kind, id: t.id, title: t.name, removed: true } : { kind, id: t.id, title: t.name, year: t.year || undefined, rating: t.rating || undefined, ...base }], 'list'); draw(); }, 'plain', { 'aria-pressed': String(own()) }),
-          s && button(s.watched ? 'Segna da vedere' : 'Segna come visto', () => { remember([{ ...s, position: 0, watched: !s.watched }]); draw(); })))),
-        (d.seasons || []).map((x) => make('details', { open: !last || x.episodes.includes(last) }, make('summary', null, 'Stagione ' + (x.number ?? x.season ?? (x.episodes[0] || {}).season)), x.episodes.map((e) => { const w = seen.entries.get('series/' + e.id); return make('button', { type: 'button', class: 'episode', onclick: () => start(e) }, make('span', null, e.number + '. ' + e.title), make('small', null, w && w.watched ? 'visto' : w && w.position ? 'a ' + clock(w.position) : e.duration ? Math.round(e.duration / 60) + ' min' : '')); }))));
+          button([icon('star', own()), own() ? T('In my list', 'Nella mia lista') : T('My list', 'La mia lista')], () => { remember([own() ? { kind, id: t.id, title: t.name, removed: true } : { kind, id: t.id, title: t.name, year: t.year || undefined, rating: t.rating || undefined, ...base }], 'list'); draw(); }, 'plain', { 'aria-pressed': String(own()) }),
+          s && button(s.watched ? T('Mark as not watched', 'Segna da vedere') : T('Mark as watched', 'Segna come visto'), () => { remember([{ ...s, position: 0, watched: !s.watched }]); draw(); })))),
+        (d.seasons || []).map((x) => make('details', { open: !last || x.episodes.includes(last) }, make('summary', null, T('Season ', 'Stagione ') + (x.number ?? x.season ?? (x.episodes[0] || {}).season)), x.episodes.map((e) => { const w = seen.entries.get('series/' + e.id); return make('button', { type: 'button', class: 'episode', onclick: () => start(e) }, make('span', null, e.number + '. ' + e.title), make('small', null, w && w.watched ? T('watched', 'visto') : w && w.position ? 'a ' + clock(w.position) : e.duration ? Math.round(e.duration / 60) + ' min' : '')); }))));
       };
       draw();
     });
@@ -311,28 +311,28 @@ const library = (() => {
 
   async function searchPage(text, here) {
     const words = plain(text).split(/\s+/).filter(Boolean), found = channels.filter((c) => !c.again && words.every((w) => c.find.includes(w)));
-    const head = make('h1', null, 'Risultati per «' + text + '»'), wait = make('p', { class: 'note', role: 'status' }, 'Cerco anche nella guida' + (features.films ? ', tra i film e le serie' : '') + '…'), box = make('div', { class: 'stack' }, head);
-    if (found.length) box.append(section('Canali', make('div', { class: 'items' }, found.slice(0, 30).map((c) => make('div', { class: 'item' }, make('div', { class: 'title', style: 'display:flex;gap:12px;align-items:center' }, logo(c), make('div', null, make('b', null, c.name), make('small', null, c.groupName))), make('div', { class: 'actions' }, button([icon('play'), 'Guarda'], () => { location.hash = '#/canali'; play(c); }, 'main'), button('Programmi', () => channelCard(c)))))), found.length > 30 && make('p', { class: 'note' }, 'E altri ' + (found.length - 30) + ': aggiungi una parola.')));
+    const head = make('h1', null, T('Results for “', 'Risultati per «') + text + T('”', '»')), wait = make('p', { class: 'note', role: 'status' }, T('Searching the guide too', 'Cerco anche nella guida') + (features.films ? T(', among films and series', ', tra i film e le serie') : '') + '…'), box = make('div', { class: 'stack' }, head);
+    if (found.length) box.append(section(T('Channels', 'Canali'), make('div', { class: 'items' }, found.slice(0, 30).map((c) => make('div', { class: 'item' }, make('div', { class: 'title', style: 'display:flex;gap:12px;align-items:center' }, logo(c), make('div', null, make('b', null, c.name), make('small', null, c.groupName))), make('div', { class: 'actions' }, button([icon('play'), T('Watch', 'Guarda')], () => { location.hash = '#/canali'; play(c); }, 'main'), button(T('Programmes', 'Programmi'), () => channelCard(c)))))), found.length > 30 && make('p', { class: 'note' }, T('And more: ', 'E altri ') + (found.length - 30) + T(': add a word.', ': aggiungi una parola.'))));
     box.append(wait);
     $('page').replaceChildren(box);
     const q = encodeURIComponent(text), none = () => ({ titles: [] });
     const [programmes, movies, series] = await Promise.all([read('v1/search?q=' + q).catch(() => []), features.films ? read('tv/films/movie?limit=20&q=' + q).catch(none) : none(), features.films ? read('tv/films/series?limit=20&q=' + q).catch(none) : none()]);
     if (location.hash !== here) return;
-    for (const [kind, name, d] of [['movie', 'Film', movies], ['series', 'Serie', series]]) if (d.titles.length) wait.before(section(name, make('div', { class: 'shelf' }, d.titles.map((t) => poster(kind, t)))));
-    if (programmes.length) wait.before(section('Nella guida', make('div', { class: 'items' }, programmes.slice(0, 60).map((p) => ({ p, c: byId.get(p.channelId) })).filter((x) => x.c).map(({ p, c }) => make('button', { type: 'button', class: 'episode', onclick: () => programmeCard(c, p) }, make('b', null, p.title), make('small', null, p.channel + ' · ' + span(p)))))));
-    if (box.children.length > 2) wait.remove(); else wait.textContent = 'Niente con queste parole: prova a scriverne di meno.';
+    for (const [kind, name, d] of [['movie', T('Films', 'Film'), movies], ['series', T('Series', 'Serie'), series]]) if (d.titles.length) wait.before(section(name, make('div', { class: 'shelf' }, d.titles.map((t) => poster(kind, t)))));
+    if (programmes.length) wait.before(section(T('In the guide', 'Nella guida'), make('div', { class: 'items' }, programmes.slice(0, 60).map((p) => ({ p, c: byId.get(p.channelId) })).filter((x) => x.c).map(({ p, c }) => make('button', { type: 'button', class: 'episode', onclick: () => programmeCard(c, p) }, make('b', null, p.title), make('small', null, p.channel + ' · ' + span(p)))))));
+    if (box.children.length > 2) wait.remove(); else wait.textContent = T('Nothing with these words: try fewer of them.', 'Niente con queste parole: prova a scriverne di meno.');
   }
 
   function page(path, rest) {
     clearTimeout(pageTimer);
     const here = location.hash;
     $('page').scrollTop = 0;
-    $('page').replaceChildren(make('p', { class: 'note' }, 'Un momento…'));
+    $('page').replaceChildren(make('p', { class: 'note' }, T('One moment…', 'Un momento…')));
     attempt(async () => {
       try {
         if (path === 'registrazioni') await recordingsPage();
         else if (path === 'cerca') { $('search-text').value = rest; await searchPage(rest, here); } else await catalogue(path === 'film' ? 'movie' : 'series', here);
-      } catch (e) { $('page').replaceChildren(make('p', { class: 'bad' }, e.message), button('Riprova', () => page(path, rest))); }
+      } catch (e) { $('page').replaceChildren(make('p', { class: 'bad' }, e.message), button(T('Try again', 'Riprova'), () => page(path, rest))); }
     });
   }
 

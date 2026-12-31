@@ -37,7 +37,7 @@ const probe = (() => {
     const r = bits(data, from + 1, to), out = { video: 'H.264' };
     const profile = r.u(8);
     const narrow = r.u(8) & 0x40;
-    out.profile = (profile === 66 && narrow ? 'Constrained ' : '') + (H264[profile] || 'profilo ' + profile) + ', livello ' + (r.u(8) / 10).toFixed(1);
+    out.profile = (profile === 66 && narrow ? 'Constrained ' : '') + (H264[profile] || T('profile ', 'profilo ') + profile) + T(', level ', ', livello ') + (r.u(8) / 10).toFixed(1);
     try {
       r.ue();
       let chroma = 1;
@@ -79,7 +79,7 @@ const probe = (() => {
       r.skip(3);
       const profile = r.u(5);
       r.skip(32 + 48);
-      out.profile = (HEVC[profile] || 'profilo ' + profile) + ', livello ' + (r.u(8) / 30).toFixed(1);
+      out.profile = (HEVC[profile] || T('profile ', 'profilo ') + profile) + T(', level ', ', livello ') + (r.u(8) / 30).toFixed(1);
       const has = [];
       for (let i = 0; i < layers; i++) has.push([r.u(1), r.u(1)]);
       if (layers) r.skip(2 * (8 - layers));
@@ -262,11 +262,11 @@ const probe = (() => {
     const out = {};
     for (const c of codecs.split(',').map((x) => x.trim())) {
       const p = c.split('.');
-      if (/^avc[13]$/.test(p[0])) { out.video = 'H.264'; if (/^[0-9a-f]{6}$/i.test(p[1] || '')) out.profile = (H264[parseInt(p[1].slice(0, 2), 16)] || 'altro') + ', livello ' + (parseInt(p[1].slice(4), 16) / 10).toFixed(1); }
+      if (/^avc[13]$/.test(p[0])) { out.video = 'H.264'; if (/^[0-9a-f]{6}$/i.test(p[1] || '')) out.profile = (H264[parseInt(p[1].slice(0, 2), 16)] || T('other', 'altro')) + T(', level ', ', livello ') + (parseInt(p[1].slice(4), 16) / 10).toFixed(1); }
       else if (/^(hvc1|hev1|dvh1|dvhe)$/.test(p[0])) {
         out.video = 'HEVC';
         if (p[0][0] === 'd') out.hdr = 'Dolby Vision';
-        else { const l = p.find((x) => /^[LH]\d+$/.test(x)); if (HEVC[p[1]]) out.profile = HEVC[p[1]] + (l ? ', livello ' + (l.slice(1) / 30).toFixed(1) : ''); }
+        else { const l = p.find((x) => /^[LH]\d+$/.test(x)); if (HEVC[p[1]]) out.profile = HEVC[p[1]] + (l ? T(', level ', ', livello ') + (l.slice(1) / 30).toFixed(1) : ''); }
       } else if (p[0] === 'av01') out.video = 'AV1';
       else if (p[0] === 'mp4a') out.audio = p[1] === '40' && AAC[p[2]] ? 'AAC ' + AAC[p[2]] : 'AAC';
       else if (p[0] === 'ac-3') out.audio = 'Dolby Digital';
