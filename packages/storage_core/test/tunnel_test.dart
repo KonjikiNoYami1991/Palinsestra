@@ -13,7 +13,7 @@ void main() {
 
   test('che cosa passa dal tunnel', () {
     const all = NetworkTunnel(proxy: '127.0.0.1:1');
-    // I nomi di casa li controlla il proxy; un numero può essere un indirizzo.
+    // Home names are checked by the proxy; a number may be an address.
     for (final host in ['canali.example', '8.8.8.8', 'nas', '134744072']) {
       expect(all.covers(host), isTrue, reason: host);
     }
@@ -110,7 +110,7 @@ void main() {
     );
     expect(all.of(['c:altro', 's:altra']), uk);
     expect(all.of(['c:rai', 's:lista']), isNull);
-    // La VPN della regola non c'è più.
+    // The rule's VPN no longer exists.
     expect(all.of(['c:rsi']), isNull);
   });
 
@@ -189,7 +189,7 @@ void main() {
         final text = utf8.decode(bytes);
         if (!asked.isCompleted) {
           asked.complete(text.split('\r\n').first);
-          // La prima riga del server arriva attaccata alla risposta.
+          // The server's first line arrives attached to the response.
           s.write('HTTP/1.1 200 OK\r\n\r\n220 ciao\r\n');
         } else {
           s.write('eco $text');

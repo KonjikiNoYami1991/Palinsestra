@@ -3,12 +3,13 @@
 
 import 'dart:io';
 
-/// Il file [path]; se c'è ancora solo col nome di prima, [oldPath], lo
-/// rinomina. Serve per i file che fino al 30/12/2026 avevano nomi italiani.
+/// File [path]; if it only exists under its previous name, [oldPath], it
+/// renames it. It is needed for the files that had Italian names until
+/// 30/12/2026.
 ///
-/// Segue anche i file di lavoro di SQLite (`-wal`, `-shm`), spostati per primi:
-/// un'interruzione a metà si riprende alla volta dopo. Se il nome non si può
-/// cambiare vale il file di prima: i dati contano più del nome.
+/// It also follows SQLite's working files (`-wal`, `-shm`), moved first:
+/// an interruption halfway is picked up the next time. If the name cannot be
+/// changed the previous file is used: the data matter more than the name.
 File renamedFile(String path, String oldPath) {
   final file = File(path), old = File(oldPath);
   try {

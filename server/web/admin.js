@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Pagina di amministrazione, senza dipendenze né richieste verso l'esterno. I
-// dati arrivano dall'API e si scrivono sempre come testo, mai come HTML.
+// Administration page, without dependencies or requests to the outside. The data come from the API
+// and are always written as text, never as HTML.
 'use strict';
 const $ = (id) => document.getElementById(id);
 const KEY = 'palinsestra-token';
-// Fino alla chiusura del browser, o per sempre se chi amministra lo chiede.
+// Until the browser is closed, or for ever if the administrator asks for it.
 const memory = (kind) => { try { return window[kind].getItem(KEY); } catch { return null; } };
 let admin = memory('sessionStorage') || memory('localStorage') || '';
 function keep(token, always) {
@@ -14,7 +14,7 @@ function keep(token, always) {
   try {
     for (const s of [sessionStorage, localStorage]) s.removeItem(KEY);
     if (token) (always ? localStorage : sessionStorage).setItem(KEY, token);
-  } catch { /* senza memoria si rientra ogni volta */ }
+  } catch { /* without storage you log in again every time */ }
 }
 let timer = null;
 
@@ -40,7 +40,7 @@ const size = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : (n / 1e6).toFixed(1
 
 function list(id, items, empty) {
   const ul = $(id);
-  // Il focus resta sul pulsante appena usato anche se l'elenco si ridisegna.
+  // The focus stays on the button just used even if the list is redrawn.
   const focused = ul.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
   ul.replaceChildren(...(items.length ? items : [{ title: empty }]).map((item) => {
     const li = document.createElement('li');
@@ -74,7 +74,7 @@ async function run(button, action) {
   finally { button.disabled = false; }
 }
 
-// Stima a 8 Mbit/s, tipica di un canale HD.
+// Estimate at 8 Mbit/s, typical of an HD channel.
 function showSpace(s) {
   const spare = s.free - s.minFree;
   const hours = Math.floor(spare / 3.6e9);
@@ -95,7 +95,7 @@ function facts(all) {
   }));
 }
 
-/// Ciò che chiede attenzione, in cima alla panoramica.
+/// What calls for attention, at the top of the overview.
 const alerts = { server: [], sources: [], guides: [] };
 function showAlerts() {
   const all = [...alerts.server, ...alerts.sources, ...alerts.guides];
@@ -230,13 +230,13 @@ function showRecordings(all) {
   })), 'Nessuna registrazione.');
 }
 
-// Nomi uguali distinti dal gruppo.
+// Equal names told apart by the group.
 async function loadChannels() {
   channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, group: c.group.join(' › '), variants: c.variants, label: c.name + ' — ' + c.group.join(' › ') }));
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
 }
 
-// Al massimo 50 righe per volta: una playlist può avere decine di migliaia di canali.
+// At most 50 rows at a time: a playlist can have tens of thousands of channels.
 let shownChannels = 0;
 function showChannels(more) {
   const words = $('channel-text').value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -269,7 +269,7 @@ function channelRow(c) {
   const b = plainButton('Link', 'Link di ' + c.name, async () => {
     if (links.hidden) {
       b.disabled = true;
-      // Fuori da v1: lo stesso indirizzo che usano le TV e le app.
+      // Outside v1: the same address used by TVs and apps.
       try { drawLinks(links, c, (await api('GET', '../tv/link?channel=' + encodeURIComponent(c.id))).versions, false); }
       catch (e) { say(e.message, true); return; }
       finally { b.disabled = false; }
@@ -308,7 +308,7 @@ function drawLinks(box, c, versions, open) {
 }
 
 async function copyText(text, done) {
-  try { await navigator.clipboard.writeText(text); return say(done); } catch { /* In http gli appunti moderni non ci sono. */ }
+  try { await navigator.clipboard.writeText(text); return say(done); } catch { /* Over http the modern clipboard is not available. */ }
   const back = document.activeElement, field = document.createElement('textarea');
   field.value = text;
   document.body.append(field);
@@ -411,7 +411,7 @@ async function editUser(u) {
   showUserLinks(u);
   $('user-rename').value = u.name;
   for (const k of ['recordings', 'films', 'record', 'providerLinks']) $('user-' + k).checked = u[k];
-  // Anche i gruppi nascosti che ora non ci sono: non si perdono salvando.
+  // The hidden groups that do not exist now too: they are not lost when saving.
   $('user-groups').replaceChildren(...[...new Set([...groups, ...u.hiddenGroups])].map((g) => {
     const label = document.createElement('label');
     const box = document.createElement('input');
@@ -444,7 +444,7 @@ function showSettings(s) {
   const m = margins(s.marginBefore, s.marginAfter);
   $('rec-margins').textContent = m ? 'All\'orario che scegli si aggiungono i margini: ' + m + '. Si cambiano in Impostazioni generali.' : '';
   for (const k of settingKeys) {
-    // Mai sopra a quello che si sta scrivendo.
+    // Never on top of what is being typed.
     if (!$('settings').contains(document.activeElement)) $('set-' + k).value = s[k];
     $('set-' + k).placeholder = s.defaults[k];
   }
@@ -781,7 +781,7 @@ $('add-device').onsubmit = (e) => {
   });
 };
 $('open-lists').onclick = (e) => run(e.target, async () => {
-  // La pagina ha un permesso suo: il token di amministrazione resta qui.
+  // The page has its own permission: the administration token stays here.
   localStorage.setItem('palinsestra-remote', (await api('POST', 'lists')).token);
   location.href = 'lists/';
   return 'Apro…';
@@ -864,13 +864,13 @@ for (const [form, path, label] of [['source', 'sources', 'Playlist aggiunta.'], 
     });
   };
 }
-// WorldLiveTV: elenco e indirizzo li dà il suo componente, qui si spunta soltanto.
+// WorldLiveTV: its component gives the list and the address, here you only tick.
 $('wl-open').onclick = async (e) => {
   e.target.disabled = true;
   say('Chiedo l\'elenco a WorldLiveTV…');
   try {
     const { lists, chosen } = await api('GET', 'worldlive');
-    // Una playlist WorldLiveTV c'è già: si riaprono le sue scelte e si salva su quella.
+    // A WorldLiveTV playlist is already there: its choices are reopened and saved on it.
     const [editing, had] = Object.entries(chosen)[0] || [null, {}];
     $('wl-form').dataset.id = editing || '';
     $('wl-form').querySelector('button').textContent = editing ? 'Salva le scelte' : 'Aggiungi le liste scelte';
@@ -925,10 +925,10 @@ for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () =
   catch { say(document.execCommand('copy') ? 'Copiato.' : 'Premi Ctrl+C per copiare.'); }
 };
 
-// ------------------------------------------------------------------ sezioni
+// ----------------------------------------------------------------- sections
 
-// Una sezione alla volta, scelta dal menù; il nome sta nell'indirizzo, così
-// «indietro» e i segnalibri funzionano.
+// One section at a time, chosen from the menu; the name is in the address, so "back" and bookmarks
+// work.
 const pages = [...document.querySelectorAll('#sections > section')];
 const titleOf = (s) => s.querySelector('h2').textContent;
 function showSection() {
@@ -950,7 +950,7 @@ $('menu').replaceChildren(...pages.flatMap((s) => {
 addEventListener('hashchange', showSection);
 showSection();
 
-// La ricerca guarda titoli, campi e pulsanti di tutte le sezioni.
+// The search looks at titles, fields and buttons of all the sections.
 const flat = (t) => t.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 const entries = pages.flatMap((s) => [...s.querySelectorAll('h2, h3, label, summary, legend, button[id], form > button, p')].map((e) => ({ s, e, text: e.textContent.trim() }))).filter((x) => x.text);
 $('find').oninput = () => {

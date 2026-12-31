@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Sidecar WorldLiveTV di Palinsestra.
+"""Palinsestra's WorldLiveTV sidecar.
 
-Risolve i link `plugin://plugin.video.wltvhelper/...` delle playlist WorldLiveTV
-in URL riproducibili, eseguendo i "broadcaster" dell'addon ufficiale (scaricato
-dal repository upstream) dentro un processo isolato con un'imitazione minima di Kodi.
+Resolves the `plugin://plugin.video.wltvhelper/...` links of the WorldLiveTV playlists into
+playable URLs, running the "broadcasters" of the official add-on (downloaded from the upstream
+repository) inside an isolated process with a minimal imitation of Kodi.
 """
 
 __version__ = "0.1.0"

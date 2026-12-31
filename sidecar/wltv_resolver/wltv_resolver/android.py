@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Avvio dentro l'app Android (Python incorporato con Chaquopy).
+"""Start inside the Android app (Python embedded with Chaquopy).
 
-L'app chiama `start` una volta: l'API HTTP parte su 127.0.0.1, in un thread, e l'addon
-viene eseguito in questo stesso processo (su Android non c'è un Python da avviare a
-parte). L'addon non è nell'APK: si scarica dai suoi autori al primo uso, come sul PC.
+The app calls `start` once: the HTTP API starts on 127.0.0.1, in a thread, and the add-on is run
+in this same process (on Android there is no Python to start separately). The add-on is not in
+the APK: it is downloaded from its authors at first use, as on the PC.
 """
 
 from __future__ import annotations
@@ -21,12 +21,12 @@ _port = 0
 
 
 def start(data_dir: str, cache_dir: str, token: str, update_hours: float = 6.0) -> int:
-    """Avvia l'API (se non è già partita) e restituisce la porta su cui ascolta."""
+    """Starts the API (if it has not started already) and returns the port it listens on."""
     global _port
     with _lock:
         if _port:
             return _port
-        # Alcune librerie cercano una cartella personale: su Android non c'è.
+        # Some libraries look for a personal folder: on Android there is none.
         os.environ.setdefault("HOME", data_dir)
         store = AddonStore(Path(cache_dir) / "wltv")
         resolver = Resolver(store, Path(data_dir) / "wltv" / "profile", in_process=True)

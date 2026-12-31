@@ -6,10 +6,10 @@ import 'dart:io';
 
 import 'access.dart';
 
-/// Contenuto JSON di [file], o `null` se manca.
+/// JSON content of [file], or `null` if it is missing.
 ///
-/// Un file rovinato non deve impedire l'avvio: si mette da parte come
-/// `….rotto` e si riparte da capo, dicendolo con [log].
+/// A damaged file must not prevent the start: it is set aside as `….rotto` and
+/// everything starts afresh, saying so with [log].
 Object? readJsonFile(File file, void Function(String message) log) {
   if (!file.existsSync()) return null;
   try {
@@ -21,8 +21,9 @@ Object? readJsonFile(File file, void Function(String message) log) {
   }
 }
 
-/// Scrittura sicura: file temporaneo e poi rinomina, così un'interruzione non
-/// lascia mai un file a metà. Con [private] lo legge solo chi avvia il server.
+/// Safe write: temporary file and then rename, so an interruption never leaves
+/// a half-written file. With [private] only whoever starts the server can read
+/// it.
 void writeJsonFile(File file, Object? data, {bool private = false}) {
   file.parent.createSync(recursive: true);
   final tmp = File('${file.path}.tmp')..writeAsStringSync('');

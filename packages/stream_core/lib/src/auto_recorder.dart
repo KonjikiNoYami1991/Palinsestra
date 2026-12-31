@@ -11,7 +11,7 @@ import 'package:epg_core/epg_core.dart';
 import 'outputs.dart';
 import 'recorder.dart';
 
-/// Regola di registrazione automatica: che cosa cercare nella guida.
+/// Automatic recording rule: what to look for in the guide.
 final class RecordRule {
   const RecordRule({
     required this.id,
@@ -27,7 +27,7 @@ final class RecordRule {
     this.enabled = true,
   });
 
-  /// Legge una regola; lancia [FormatException] con un messaggio da mostrare.
+  /// Reads a rule; throws [FormatException] with a message to show.
   factory RecordRule.fromJson(Map<String, Object?> j, {String? id}) {
     T? of<T>(String key) {
       final v = j[key];
@@ -80,22 +80,22 @@ final class RecordRule {
   final String text;
   final TitleMatch match;
 
-  /// Anche in sottotitolo e trama.
+  /// In the subtitle and plot too.
   final bool everywhere;
 
-  /// Solo questo canale (`null` = tutti); [channel] è il nome da mostrare.
+  /// Only this channel (`null` = all); [channel] is the name to show.
   final String? channelId;
   final String? channel;
 
-  /// Giorni d'inizio, da 1 (lunedì) a 7; vuoto = tutti.
+  /// Starting days, from 1 (Monday) to 7; empty = all.
   final Set<int> days;
 
-  /// Fascia oraria d'inizio, in minuti dalla mezzanotte locale. Se la fine
-  /// viene prima dell'inizio, la fascia passa la mezzanotte.
+  /// Starting time slot, in minutes from local midnight. If the end comes
+  /// before the start, the slot crosses midnight.
   final int? fromMinute;
   final int? toMinute;
 
-  /// Registrazioni finite da tenere: le più vecchie si eliminano (0 = tutte).
+  /// Finished recordings to keep: the oldest are deleted (0 = all).
   final int keep;
   final bool enabled;
 
@@ -139,7 +139,7 @@ final class RecordRule {
   };
 }
 
-/// Trasmissione trovata da una regola o da una ricerca, con il suo canale.
+/// Programme found by a rule or a search, with its channel.
 typedef FoundProgramme = ({
   ServedChannel channel,
   EpgProgramme programme,
@@ -147,8 +147,8 @@ typedef FoundProgramme = ({
   DateTime stop,
 });
 
-/// Cerca nella guida e abbina ogni trasmissione al primo canale della
-/// libreria che la dà. Gli orari tengono conto del `tvg-shift`.
+/// Searches the guide and matches each programme to the first channel of the
+/// library that airs it. Times take `tvg-shift` into account.
 Future<List<FoundProgramme>> findProgrammes(
   Backend backend,
   ChannelIndex index,
@@ -162,7 +162,7 @@ Future<List<FoundProgramme>> findProgrammes(
     if (channelId != null && c.id != channelId) continue;
     if (c.node.primary.epgId case final id?) byGuide.putIfAbsent(id, () => c);
   }
-  // Un giorno in più da ogni lato: tvg-shift sposta gli orari.
+  // One more day on each side: tvg-shift moves the times.
   const slack = Duration(days: 1);
   final found = await backend.searchProgrammes(
     query,
@@ -184,11 +184,11 @@ Future<List<FoundProgramme>> findProgrammes(
   return out;
 }
 
-/// Applica le regole alla guida e programma le registrazioni.
+/// Applies the rules to the guide and schedules the recordings.
 ///
-/// Un episodio si registra una volta sola, anche se torna in replica o se la
-/// registrazione viene poi annullata o eliminata. Se la guida lo sposta prima
-/// dell'inizio, si sposta anche la registrazione.
+/// An episode is recorded only once, even if it is repeated or if the recording
+/// is later cancelled or deleted. If the guide moves it before the start, the
+/// recording moves too.
 final class AutoRecorder {
   AutoRecorder({
     required this.backend,
@@ -204,19 +204,19 @@ final class AutoRecorder {
   final Backend backend;
   final Recorder recorder;
 
-  /// Canali attuali (`null` = libreria non ancora pronta).
+  /// Current channels (`null` = library not ready yet).
   final ChannelIndex? Function() index;
   final File file;
   final void Function(String message) log;
 
-  /// Quanto avanti programmare.
+  /// How far ahead to schedule.
   final Duration horizon;
   final Duration every;
   final DateTime Function() _now;
 
   final _rules = <RecordRule>[];
 
-  /// Episodi già presi: regola e chiave dell'episodio → registrazione e ora.
+  /// Episodes already taken: rule and episode key → recording and time.
   final _seen = <String, ({String recording, DateTime at})>{};
   Timer? _timer;
   StreamSubscription<EpgRefreshEvent>? _guide;
@@ -242,17 +242,17 @@ final class AutoRecorder {
     await _running;
   }
 
-  /// Aggiunge o sostituisce una regola.
+  /// Adds or replaces a rule.
   Future<void> save(RecordRule rule) async {
     final i = _rules.indexWhere((r) => r.id == rule.id);
     i < 0 ? _rules.add(rule) : _rules[i] = rule;
-    // Le registrazioni ancora da fare seguono la regola nuova.
+    // Recordings still to be made follow the new rule.
     await _dropScheduled(rule.id);
     _store();
     await run();
   }
 
-  /// Toglie la regola e ciò che doveva ancora registrare; i file restano.
+  /// Removes the rule and what it still had to record; the files stay.
   Future<bool> remove(String id) async {
     final had = _rules.any((r) => r.id == id);
     _rules.removeWhere((r) => r.id == id);
@@ -270,7 +270,7 @@ final class AutoRecorder {
     }
   }
 
-  /// Che cosa registrerebbe [rule], repliche escluse.
+  /// What [rule] would record, repeats excluded.
   Future<List<FoundProgramme>> preview(RecordRule rule) async {
     final channels = index();
     if (channels == null) return const [];
@@ -293,7 +293,8 @@ final class AutoRecorder {
     ];
   }
 
-  /// Un giro su tutte le regole; chi arriva durante un giro ne chiede un altro.
+  /// One round over all the rules; whoever arrives during a round asks for
+  /// another.
   Future<void> run() async {
     if (_running != null) {
       _again = true;
@@ -358,7 +359,7 @@ final class AutoRecorder {
     if (changed || _seen.length != before) _store();
   }
 
-  /// Già in elenco, a mano o per un'altra regola.
+  /// Already in the list, by hand or through another rule.
   bool _alreadyPlanned(FoundProgramme f) => recorder.all.any(
     (r) =>
         r.channelId == f.channel.id &&
@@ -367,7 +368,7 @@ final class AutoRecorder {
 
   Future<void> _trim(RecordRule rule) async {
     if (rule.keep == 0) return;
-    // Dalla più recente.
+    // Most recent first.
     final done = recorder.all.where(
       (r) => r.rule == rule.id && r.state == RecordingState.done,
     );
@@ -377,14 +378,15 @@ final class AutoRecorder {
     }
   }
 
-  /// Titolo e, se c'è, sottotitolo: distingue gli episodi nei nomi dei file.
+  /// Title and, if there is one, subtitle: tells the episodes apart in file
+  /// names.
   static String titleOf(EpgProgramme p) {
     final sub = p.subTitles.firstOrNull?.value.trim() ?? '';
     return sub.isEmpty ? p.title : '${p.title} - $sub';
   }
 
-  /// Riconosce lo stesso episodio in replica. Senza numero, sottotitolo né
-  /// trama ogni messa in onda conta come nuova.
+  /// Recognises the same episode when repeated. Without number, subtitle or
+  /// plot every airing counts as new.
   static String episodeKey(FoundProgramme f) {
     final p = f.programme;
     final what = [
@@ -412,7 +414,7 @@ final class AutoRecorder {
         );
       }
     } on Object {
-      // Rovinato: si mette da parte, senza impedire l'avvio.
+      // Damaged: it is set aside, without preventing the start.
       file.renameSync('${file.path}.rotto');
       log('Regole di registrazione illeggibili, messe da parte');
     }

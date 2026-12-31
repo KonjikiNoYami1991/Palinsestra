@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Normalizza il risultato grezzo di un broadcaster nel formato che Palinsestra usa."""
+"""Normalises a broadcaster's raw result into the format Palinsestra uses."""
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from urllib.parse import parse_qsl, quote
 
-# Video "non trovato" che l'addon mostra al posto di un canale non disponibile.
+# "Not found" videos the add-on shows in place of an unavailable channel.
 NOT_FOUND_URLS = ("worldlivetv.github.io/not_found.mp4", "worldlivetv.github.io/unauthorized.mp4")
 
-# Filmato di cortesia che la Rai manda a chi non è in Italia.
+# Courtesy clip Rai sends to those who are not in Italy.
 WRONG_COUNTRY_URLS = ("/video_no_available.mp4",)
 
 _DRM_SYSTEMS = {
@@ -21,18 +21,18 @@ _DRM_SYSTEMS = {
 
 
 class EmptyResult(Exception):
-    """Il broadcaster non ha trovato uno stream per il canale."""
+    """The broadcaster did not find a stream for the channel."""
 
 
 class WrongCountry(Exception):
-    """L'emittente trasmette, ma non verso il Paese da cui si chiede."""
+    """The broadcaster is on air, but not towards the country the request comes from."""
 
 
 @dataclass
 class Drm:
-    # widevine, playready, clearkey, fairplay o il nome originale se sconosciuto.
+    # widevine, playready, clearkey, fairplay or the original name if unknown.
     system: str
-    # Stringa "license key" in stile InputStream Adaptive, così come arriva dall'addon.
+    # "License key" string in InputStream Adaptive style, just as it comes from the add-on.
     license_key: str
 
 
@@ -40,18 +40,18 @@ class Drm:
 class ResolvedStream:
     url: str
     headers: dict[str, str] = field(default_factory=dict)
-    # hls, dash oppure None (file o stream progressivo).
+    # hls, dash or None (file or progressive stream).
     manifest: str | None = None
     verify_tls: bool = True
     drm: Drm | None = None
     title: str = ""
     subtitles: list[str] = field(default_factory=list)
-    # Altri URL proposti dal broadcaster (es. più qualità); `url` è il primo.
+    # Other URLs offered by the broadcaster (e.g. several qualities); `url` is the first.
     alternatives: list[str] = field(default_factory=list)
 
     @property
     def kodi_url(self) -> str:
-        """Forma `url|Header=valore&...` capita da Kodi, VLC (in parte) e dalle playlist M3U."""
+        """`url|Header=value&...` form understood by Kodi, VLC (in part) and M3U playlists."""
         if not self.headers:
             return self.url
         joined = "&".join(f"{k}={quote(v, safe='')}" for k, v in self.headers.items())
@@ -64,7 +64,7 @@ class ResolvedStream:
 
 
 def split_kodi_url(url: str) -> tuple[str, dict[str, str]]:
-    """`url|User-Agent=x&Referer=y` → (`url`, header)."""
+    """`url|User-Agent=x&Referer=y` → (`url`, headers)."""
     base, sep, tail = url.partition("|")
     if not sep:
         return url, {}
@@ -94,7 +94,7 @@ def _headers(value) -> dict[str, str]:
 
 
 def normalize(raw: dict | None, extra_headers: str = "") -> ResolvedStream:
-    """Da `BroadcasterResult` (serializzato dal worker) a `ResolvedStream`."""
+    """From `BroadcasterResult` (serialised by the worker) to `ResolvedStream`."""
     if not raw:
         raise EmptyResult("nessun risultato dal broadcaster")
 

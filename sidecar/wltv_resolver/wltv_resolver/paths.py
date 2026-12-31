@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Cartelle del sidecar, coerenti con `storage_core` (variabili `PALINSESTRA_*_DIR`).
+"""The sidecar's folders, consistent with `storage_core` (`PALINSESTRA_*_DIR` variables).
 
-Il codice dell'addon è ricreabile (si riscarica), quindi sta nella cache:
-`<cache>/wltv/`. Le impostazioni dell'addon stanno invece fra i dati: `<dati>/wltv/`.
+The add-on's code can be re-created (it is downloaded again), so it lives in the cache:
+`<cache>/wltv/`. The add-on's settings live among the data instead: `<data>/wltv/`.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 def data_dir(env: dict[str, str] | None = None, platform: str | None = None) -> Path:
-    """Radice dei dati, come `DataDirs.platformDefault` di `storage_core`."""
+    """Root of the data, like `DataDirs.platformDefault` in `storage_core`."""
     env = dict(os.environ) if env is None else env
     explicit = env.get("PALINSESTRA_DATA_DIR")
     if explicit:
@@ -36,10 +36,10 @@ def cache_dir(env: dict[str, str] | None = None, platform: str | None = None) ->
 
 
 def addon_store_dir(env: dict[str, str] | None = None) -> Path:
-    """Dove vengono installate le copie dell'addon (`<cache>/wltv`)."""
+    """Where the copies of the add-on are installed (`<cache>/wltv`)."""
     return cache_dir(env) / "wltv"
 
 
 def profile_dir(env: dict[str, str] | None = None) -> Path:
-    """Profilo dell'addon (impostazioni, file temporanei): `<dati>/wltv/profile`."""
+    """Profile of the add-on (settings, temporary files): `<data>/wltv/profile`."""
     return data_dir(env) / "wltv" / "profile"

@@ -9,18 +9,17 @@ import 'model.dart';
 import 'normalize.dart';
 import 'rules.dart';
 
-/// Vista grezza ed esportazione delle figlie.
+/// Raw view and export of the children.
 
 extension DerivedRaw on DerivedState {
-  /// Testo della figlia, così come verrebbe salvato.
+  /// Text of the child, just as it would be saved.
   String get rawText => document.toText();
 
-  /// Sostituisce il documento con [text] scritto a mano. Le voci rimaste
-  /// identiche, o con lo stesso stream (una sola volta), tengono la loro
-  /// madre: le tue modifiche diventano modifiche della figlia e continuano a
-  /// seguire la madre negli altri campi. Le altre voci diventano autonome.
-  /// Restituisce quante voci venute dalle madri non si ritrovano più
-  /// (tolte, o con lo stream cambiato).
+  /// Replaces the document with [text] written by hand. Entries left identical,
+  /// or with the same stream (only once), keep their parent: your edits become
+  /// edits of the child and keep following the parent in the other fields. The
+  /// other entries become independent. Returns how many entries that came from
+  /// the parents can no longer be found (removed, or with a changed stream).
   int applyRawText(String text) {
     final doc = M3uDocument.parseString(text);
     final old = document.entries;
@@ -41,7 +40,7 @@ extension DerivedRaw on DerivedState {
 
     final entries = doc.entries;
     final next = List<EntryOrigin?>.filled(entries.length, null);
-    // Prima le voci identiche, poi quelle con lo stesso stream.
+    // First the identical entries, then those with the same stream.
     for (final (j, e) in entries.indexed) {
       if (take(byText[entryText(e)]) case final i?) next[j] = origins[i];
     }
@@ -49,7 +48,7 @@ extension DerivedRaw on DerivedState {
       if (next[j] != null) continue;
       final k = streamUrlKey(e.url);
       final list = k == null ? null : byUrl[k];
-      // Solo se lo stream non è ambiguo: mai attaccare la voce sbagliata.
+      // Only if the stream is not ambiguous: never attach the wrong entry.
       if (list != null && list.length == 1) {
         if (take(list) case final i?) next[j] = origins[i];
       }
@@ -67,16 +66,16 @@ extension DerivedRaw on DerivedState {
   }
 }
 
-/// Nomi di parametri e intestazioni che portano un accesso.
+/// Names of parameters and headers that carry a login.
 final _secretParam = RegExp(
   r'token|pass|auth|secret|cookie|sign|api_?key|credential|policy|hdn'
   r'|^(?:user|usr|username|login|pwd|key|sig)$',
   caseSensitive: false,
 );
 
-/// I percorsi degli Xtream Codes. `live` c'è anche in quelli dei CDN
-/// (`/live/ch-c5/c5-clr.isml/index.m3u8`): vale solo se poi viene il numero
-/// di un canale, o le liste libere perderebbero canali che funzionano.
+/// The paths of Xtream Codes. `live` is also in those of CDNs
+/// (`/live/ch-c5/c5-clr.isml/index.m3u8`): it only counts if a channel number
+/// follows, or the free lists would lose channels that work.
 final _xtreamLong = RegExp(
   r'^((?:/[^/]+)*?/(?:movie|series|timeshift))/[^/]+/[^/]+(?=/)'
   r'|^((?:/[^/]+)*?/live)/[^/]+/[^/]+(?=/\d+(?:\.\w+)?(?:/|$))',
@@ -87,15 +86,15 @@ final _queryParam = RegExp(r'([?&|#;])([^=&?|#;]+)=([^&|#]*)');
 final _userInfo = RegExp(r'(://)[^/?#|]+@');
 final _address = RegExp(r'^([^?#|]*?://[^/?#|]*)([^?#|]*)');
 
-/// Toglie le credenziali da un indirizzo: utente e password prima di `@`,
-/// parametri come `username=`/`password=`/`token=`, i percorsi in stile
-/// Xtream (`/live/utente/password/…`) e gli header `|Authorization=`.
-/// Al loro posto resta `xxx`, così si vede dove vanno rimesse.
+/// Removes the credentials from an address: user and password before `@`,
+/// parameters such as `username=`/`password=`/`token=`, Xtream-style paths
+/// (`/live/user/password/…`) and `|Authorization=` headers. `xxx` is left in
+/// their place, so you can see where to put them back.
 ///
-/// Con [path] falso il percorso non si tocca (i loghi, spesso
-/// `/loghi/rai/12.png`). La TV LG ha la stessa funzione in
-/// `tv/webos/service/links.js`: gli esempi di `test/strip_links.json` valgono
-/// per tutte e due.
+/// With [path] false the path is not touched (logos, often
+/// `/logos/rai/12.png`). The LG TV has the same function in
+/// `tv/webos/service/links.js`: the examples in `test/strip_links.json` apply
+/// to both.
 String stripCredentials(String url, {bool path = true}) {
   var out = url;
   if (!out.startsWith('udp://@') && !out.startsWith('rtp://@')) {
@@ -122,8 +121,8 @@ final _secretOption = RegExp(
   caseSensitive: false,
 );
 
-/// Copia di [doc] senza credenziali, e quanti canali ne avevano una nel loro
-/// indirizzo o nelle loro opzioni (0 = il file è uguale all'originale).
+/// Copy of [doc] without credentials, and how many channels had one in their
+/// address or options (0 = the file is the same as the original).
 ({M3uDocument document, int secrets}) withoutCredentials(M3uDocument doc) {
   final copy = M3uDocument.parse(doc.toBytes());
   var secrets = 0;
@@ -156,19 +155,18 @@ final _secretOption = RegExp(
   return (document: copy, secrets: secrets);
 }
 
-/// Testo da esportare: senza credenziali, salvo [withCredentials]. Il file
-/// originale resta com'è (si lavora su una copia).
+/// Text to export: without credentials, unless [withCredentials]. The original
+/// file stays as it is (it works on a copy).
 String exportText(M3uDocument doc, {bool withCredentials = false}) =>
     withCredentials ? doc.toText() : withoutCredentials(doc).document.toText();
 
-/// La playlist [sourceId] come si vede in Palinsestra: solo i canali
-/// visibili, nell'ordine scelto, con i gruppi dati dalle regole, i numeri
-/// ([numbers], chiave del canale → numero) e gli abbinamenti alla guida. Le
-/// varianti restano tutte, una dopo l'altra. Di ogni voce cambia solo ciò che
-/// l'utente ha cambiato.
+/// Playlist [sourceId] as seen in Palinsestra: only the visible channels, in
+/// the chosen order, with the groups given by the rules, the numbers
+/// ([numbers], channel key → number) and the guide matches. All the variants
+/// stay, one after another. In each entry only what the user changed changes.
 ///
-/// [groupOrder]: gruppo padre (`pathKey`) → chiavi dei figli da portare in
-/// testa.
+/// [groupOrder]: parent group (`pathKey`) → keys of the children to bring to
+/// the front.
 M3uDocument documentAsSeen(
   ChannelLibrary library,
   String sourceId, {
@@ -205,7 +203,7 @@ M3uDocument documentAsSeen(
         ?left.remove(k),
       ...left.values,
     ]) {
-      // La cartella di una playlist tenuta separata non è un gruppo suo.
+      // The folder of a playlist kept separate is not one of its own groups.
       visit(
         c,
         c.unit == null ? [...names, c.name] : names,

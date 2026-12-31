@@ -578,7 +578,7 @@ function versionRow(v) {
   return li;
 }
 
-// --------------------------------------------------------------------- comandi
+// -------------------------------------------------------------------- controls
 
 let searching = null;
 $('search').oninput = () => { clearTimeout(searching); searching = setTimeout(() => { rows = []; load(); }, 250); };

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Misura lettura, accesso ai campi e riscrittura di una playlist sintetica
-// molto grande. Uso: `dart run benchmark/parse_benchmark.dart [canali]`
-// (predefinito 200 000). Non fa parte dei test: serve a confrontare le
-// modifiche al parser.
+// Measures reading, field access and rewriting of a very large synthetic
+// playlist. Usage: `dart run benchmark/parse_benchmark.dart [channels]`
+// (default 200 000). It is not part of the tests: it serves to compare changes
+// to the parser.
 
 import 'dart:convert';
 

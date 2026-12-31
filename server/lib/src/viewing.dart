@@ -7,11 +7,11 @@ import 'package:storage_core/storage_core.dart';
 
 import 'json_file.dart';
 
-/// Film ed episodi cominciati o visti e "La mia lista", in comune tra i
-/// dispositivi di chi guarda: si comincia in salotto e si finisce in camera.
+/// Films and episodes begun or watched and "My list", shared among a viewer's
+/// devices: begin in the living room and finish in the bedroom.
 ///
-/// Ogni voce ha la sua ora (`at`) e vince la più recente; una voce tolta
-/// resta come `removed`, altrimenti un altro dispositivo la rimetterebbe.
+/// Each entry has its own time (`at`) and the most recent wins; a removed entry
+/// stays as `removed`, otherwise another device would put it back.
 final class ViewingStates {
   ViewingStates(this._dir, this._log);
 
@@ -22,7 +22,7 @@ final class ViewingStates {
   static const maxItems = 3000;
   static const _parts = ['entries', 'list'];
 
-  /// Solo ciò che serve, nel tipo giusto: il resto si scarta.
+  /// Only what is needed, in the right type: the rest is discarded.
   static const _fields = <String, bool Function(Object?)>{
     'kind': _isKind,
     'id': _isInt,
@@ -96,7 +96,7 @@ final class ViewingStates {
   ) {
     if (data is! Map<String, Object?>) return false;
     var changed = false;
-    // Un orologio avanti non deve vincere per sempre.
+    // A clock running ahead must not win for ever.
     final limit = DateTime.now().toUtc();
     for (final p in _parts) {
       final items = data[p];

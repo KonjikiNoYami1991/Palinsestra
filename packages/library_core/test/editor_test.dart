@@ -49,8 +49,8 @@ void main() {
     expect(titles(s), ['Mio', 'Uno HD', 'Tre']);
     expect([for (final o in s.origins) o?.parentId], [null, 'a', 'a']);
 
-    // Le modifiche restano dopo la sincronizzazione; le voci tolte non
-    // tornano.
+    // The edits stay after the synchronisation; removed entries do not come
+    // back.
     syncDerived(s, {'a': M3uDocument.parseString(a1)});
     expect(titles(s), ['Mio', 'Uno HD', 'Tre']);
     expect(M3uDocument.parse(s.document.toBytes()).entries, hasLength(3));
@@ -86,7 +86,7 @@ void main() {
     expect(h.redoCount, 51);
     s = h.redo(s)!;
     expect(titles(s).last, 'N0');
-    // Una modifica nuova cancella i "ripeti".
+    // A new edit clears the "redo" steps.
     h.record(s, 'Sposta');
     s.moveEntryTo(0, 2);
     expect(h.redoCount, 0);

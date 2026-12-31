@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Parametri della query che di solito contengono segreti (Xtream Codes e
-/// simili usano `username`/`password` nell'URL).
+/// Query parameters that usually contain secrets (Xtream Codes and the like use
+/// `username`/`password` in the URL).
 const secretQueryKeys = <String>{
   'user', 'username', 'usr', 'login', 'pass', 'password', 'pwd', //
   'token', 'auth', 'key', 'apikey', 'api_key', 'access_token', 'secret',
   'sig', 'signature',
 };
 
-/// Vero se [url] contiene credenziali: `utente:password@host` o parametri
-/// della query con nomi da segreto.
+/// True if [url] contains credentials: `user:password@host` or query parameters
+/// with secret-sounding names.
 bool urlHasCredentials(String url) {
   final u = Uri.tryParse(url);
   if (u == null) return false;
@@ -20,10 +20,10 @@ bool urlHasCredentials(String url) {
       );
 }
 
-/// Versione di [url] sicura per log, messaggi d'errore e interfaccia:
-/// credenziali nell'host e valori dei parametri segreti sostituiti da `***`.
-/// Il percorso resta intatto (Xtream mette le credenziali anche nel percorso
-/// `/live/utente/password/…`: per quello serve il contesto della sorgente).
+/// Version of [url] that is safe for logs, error messages and interface:
+/// credentials in the host and values of the secret parameters replaced by
+/// `***`. The path stays intact (Xtream also puts credentials in the path
+/// `/live/user/password/…`: that takes the source's context).
 String redactUrl(String url) {
   final u = Uri.tryParse(url);
   if (u == null || !u.hasScheme) return url;
@@ -46,7 +46,7 @@ final _userInfo = RegExp(
   caseSensitive: false,
 );
 
-/// Indirizzo, percorso e tutto ciò che segue (`?`, `#` e le intestazioni `|`).
+/// Address, path and everything after (`?`, `#` and the `|` headers).
 final _parts = RegExp(
   r'^([a-z][a-z0-9+.\-]*://[^/?#|]*)([^?#|]*)',
   caseSensitive: false,
@@ -58,8 +58,8 @@ final _secretName = RegExp(
   caseSensitive: false,
 );
 
-/// `live` compare anche nei percorsi dei CDN (`/hls/live/2032780/rai1/…`): lì
-/// vale solo se in fondo c'è il numero di un canale.
+/// `live` also appears in CDN paths (`/hls/live/2032780/rai1/…`): there it only
+/// counts if there is a channel number at the end.
 final _xtreamPath = RegExp(
   r'^((?:/[^/]+)*?/(?:movie|series|timeshift)|/live)/[^/]+/[^/]+(?=/)'
   r'|^((?:/[^/]+)*?/live)/[^/]+/[^/]+(?=/\d+(?:\.\w+)?$)',
@@ -81,8 +81,8 @@ final _digit = RegExp('[0-9]'),
     _lower = RegExp('[a-z]'),
     _upper = RegExp('[A-Z]');
 
-/// Vero se [v] ha l'aria di un codice d'accesso, qualunque sia il suo nome:
-/// una firma, o una sequenza lunga di lettere e cifre mescolate.
+/// True if [v] looks like an access code, whatever its name:
+/// a signature, or a long sequence of mixed letters and digits.
 bool _looksSecret(String v) =>
     _signed.hasMatch(v) ||
     _uuid.hasMatch(v) ||
@@ -99,16 +99,16 @@ bool _looksSecret(String v) =>
                 v.contains(_lower) &&
                 v.contains(_upper));
 
-/// Il link di un canale da far vedere a chi guarda, con utente, password e
-/// token coperti finché non chiede di vederli.
+/// A channel's link to show to the viewer, with user, password and token
+/// covered until they ask to see them.
 ///
-/// Rispetto a [redactUrl] copre anche il percorso degli Xtream Codes
-/// (`/live/utente/password/1.ts`, `/utente/password/1`), i link firmati dei
-/// CDN (nei parametri e nel percorso) e le intestazioni dopo `|`, e funziona
-/// pure con gli indirizzi scritti male. Meglio coprire qualcosa di troppo: il
-/// link intero resta a un clic. La TV LG ha la stessa funzione in
-/// `tv/webos/service/links.js`: gli esempi di `test/cover_links.json` valgono
-/// per tutte e due.
+/// Compared with [redactUrl] it also covers the Xtream Codes path
+/// (`/live/user/password/1.ts`, `/user/password/1`), the signed links of CDNs
+/// (in the parameters and in the path) and the headers after `|`, and it also
+/// works with badly written addresses. Better to cover a bit too much: the full
+/// link is one click away. The LG TV has the same function in
+/// `tv/webos/service/links.js`: the examples in `test/cover_links.json` apply
+/// to both.
 String coverLink(String url) {
   final text = url.trim().replaceFirstMapped(_userInfo, (m) => '${m[1]}***@');
   final parts = _parts.firstMatch(text);

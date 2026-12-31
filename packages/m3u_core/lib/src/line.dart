@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Una riga del file, con il suo terminatore originale.
+/// A line of the file, with its original terminator.
 ///
-/// [text] non contiene mai `\r` o `\n`; [eol] è `\n`, `\r\n`, `\r` oppure
-/// stringa vuota (ultima riga senza a capo).
+/// [text] never contains `\r` or `\n`; [eol] is `\n`, `\r\n`, `\r` or the empty
+/// string (last line without a line break).
 class M3uLine {
   M3uLine(this.text, [this.eol = '\n']);
 
   String text;
   String eol;
 
-  /// Tipo di riga, ricavato dal testo.
+  /// Kind of line, derived from the text.
   M3uLineKind get kind {
     final t = text.trimLeft();
     if (t.isEmpty) return M3uLineKind.blank;
@@ -23,8 +23,8 @@ class M3uLine {
     return M3uLineKind.uri;
   }
 
-  /// Nome della direttiva in maiuscolo (es. `EXTINF`, `KODIPROP`), oppure
-  /// `null` se la riga non inizia con `#`.
+  /// Name of the directive in upper case (e.g. `EXTINF`, `KODIPROP`), or `null`
+  /// if the line does not begin with `#`.
   String? get directiveName {
     final t = text.trimLeft();
     if (!t.startsWith('#')) return null;
@@ -37,7 +37,7 @@ class M3uLine {
     return t.substring(1, end).toUpperCase();
   }
 
-  /// Testo dopo il primo `:` della direttiva (es. il valore di `#EXTGRP:`).
+  /// Text after the directive's first `:` (e.g. the value of `#EXTGRP:`).
   String? get directiveValue {
     if (directiveName == null) return null;
     final idx = text.indexOf(':');

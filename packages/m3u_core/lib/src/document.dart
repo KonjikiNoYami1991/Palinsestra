@@ -6,7 +6,7 @@ import 'codec.dart';
 import 'entry.dart';
 import 'line.dart';
 
-/// Direttive che descrivono la playlist intera e non un singolo canale.
+/// Directives that describe the whole playlist and not a single channel.
 const _globalDirectives = <String>{
   'EXTM3U',
   'PLAYLIST',
@@ -19,16 +19,15 @@ const _globalDirectives = <String>{
   'EXT-X-ENDLIST',
 };
 
-/// Una playlist M3U/M3U8.
+/// An M3U/M3U8 playlist.
 ///
-/// Garanzia principale: `M3uDocument.parse(bytes).toBytes()` restituisce
-/// esattamente `bytes`, qualunque cosa contengano. Le modifiche toccano solo
-/// le righe interessate.
+/// Main guarantee: `M3uDocument.parse(bytes).toBytes()` returns exactly
+/// `bytes`, whatever they contain. Edits only touch the lines concerned.
 class M3uDocument {
   M3uDocument._(this.nodes,
       {required this.hasBom, required this.encoding, required this.eol});
 
-  /// Documento vuoto con intestazione `#EXTM3U`.
+  /// Empty document with an `#EXTM3U` header.
   factory M3uDocument.empty({String eol = '\n'}) => M3uDocument._(
         [M3uRawNode(M3uLine('#EXTM3U', eol))],
         hasBom: false,
@@ -36,14 +35,14 @@ class M3uDocument {
         eol: eol,
       );
 
-  /// Analizza i byte grezzi di un file.
+  /// Parses the raw bytes of a file.
   factory M3uDocument.parse(List<int> bytes) {
     final decoded = decodeBytes(bytes);
     return _build(decoded.text,
         hasBom: decoded.hasBom, encoding: decoded.encoding);
   }
 
-  /// Analizza testo già decodificato (salvato poi in UTF-8 senza BOM).
+  /// Parses already decoded text (then saved in UTF-8 without BOM).
   factory M3uDocument.parseString(String text) {
     var t = text;
     var bom = false;
@@ -76,8 +75,8 @@ class M3uDocument {
           pending.clear();
           pendingHasExtinf = false;
         case M3uLineKind.comment when line.directiveName == 'KODIPROP':
-          // Molte liste per Kodi scrivono le proprietà prima di #EXTINF:
-          // appartengono comunque al canale che segue.
+          // Many lists for Kodi write the properties before #EXTINF:
+          // they still belong to the channel that follows.
           pending.add(line);
         case M3uLineKind.blank:
         case M3uLineKind.comment:
@@ -92,7 +91,7 @@ class M3uDocument {
             flushAsRaw();
             nodes.add(M3uRawNode(line));
           } else if (name == 'EXTINF') {
-            // Un secondo #EXTINF senza URL: il precedente era orfano.
+            // A second #EXTINF without a URL: the previous one was an orphan.
             if (pendingHasExtinf) flushAsRaw();
             pending.add(line);
             pendingHasExtinf = true;
@@ -105,24 +104,24 @@ class M3uDocument {
     return M3uDocument._(nodes, hasBom: hasBom, encoding: encoding, eol: eol);
   }
 
-  /// Tutti i nodi nell'ordine del file.
+  /// All the nodes in file order.
   final List<M3uNode> nodes;
 
-  /// `true` se il file iniziava con il BOM UTF-8.
+  /// `true` if the file began with the UTF-8 BOM.
   bool hasBom;
 
-  /// Codifica rilevata; viene mantenuta al salvataggio.
+  /// Detected encoding; it is kept when saving.
   M3uEncoding encoding;
 
-  /// Terminatore di riga prevalente, usato per le righe nuove.
+  /// Prevailing line terminator, used for new lines.
   String eol;
 
   // ---------------------------------------------------------------- reading
 
-  /// Solo i canali.
+  /// Channels only.
   List<M3uEntry> get entries => nodes.whereType<M3uEntry>().toList();
 
-  /// Prima riga `#EXTM3U`, se presente.
+  /// First `#EXTM3U` line, if present.
   M3uRawNode? get header {
     for (final n in nodes) {
       if (n is M3uRawNode && n.isHeader) return n;
@@ -138,7 +137,7 @@ class M3uDocument {
     return parseDirectiveBody(t, idx, readDuration: false, hasTitle: false);
   }
 
-  /// Attributi dell'intestazione (es. `x-tvg-url`, `catchup`).
+  /// Attributes of the header (e.g. `x-tvg-url`, `catchup`).
   Map<String, String> get headerAttributes {
     final p = _parseHeader();
     if (p == null) return const {};
@@ -148,7 +147,7 @@ class M3uDocument {
     };
   }
 
-  /// URL delle guide EPG dichiarati in `url-tvg` / `x-tvg-url`.
+  /// URLs of the EPG guides declared in `url-tvg` / `x-tvg-url`.
   List<String> get epgUrls {
     final attrs = headerAttributes;
     final out = <String>[];
@@ -162,7 +161,7 @@ class M3uDocument {
     return out;
   }
 
-  /// Righe di direttiva rimaste senza URL (utile per il validatore).
+  /// Directive lines left without a URL (useful for the validator).
   List<M3uLine> get orphanLines => [
         for (final n in nodes)
           if (n is M3uRawNode &&
@@ -171,7 +170,7 @@ class M3uDocument {
             n.line,
       ];
 
-  // -------------------------------------------------------------- modifica
+  // --------------------------------------------------------------- editing
 
   void setHeaderAttribute(String key, String value) {
     var h = header;
@@ -189,11 +188,11 @@ class M3uDocument {
     h.line.text = removeAttributeIn(h.line.text, p, key);
   }
 
-  /// Aggiunge un canale in fondo (o in posizione [index] tra i canali).
+  /// Adds a channel at the end (or at position [index] among the channels).
   void addEntry(M3uEntry entry, {int? index}) {
     entry.newLineEol = eol;
-    // Un canale spostato dal fondo del file potrebbe non avere l'a capo
-    // finale: senza, si fonderebbe con la riga successiva.
+    // A channel moved from the end of the file may lack the final line break:
+    // without it, it would merge with the next line.
     for (final l in entry.lines) {
       if (l.eol.isEmpty) l.eol = eol;
     }
@@ -212,7 +211,7 @@ class M3uDocument {
 
   bool removeEntry(M3uEntry entry) => nodes.remove(entry);
 
-  /// Sposta un canale nella posizione [newIndex] tra i canali.
+  /// Moves a channel to position [newIndex] among the channels.
   void moveEntry(M3uEntry entry, int newIndex) {
     if (!nodes.remove(entry)) {
       throw ArgumentError('Il canale non appartiene a questo documento');
@@ -231,7 +230,7 @@ class M3uDocument {
 
   // -------------------------------------------------------------- writing
 
-  /// Testo completo, senza BOM.
+  /// Full text, without BOM.
   String toText() {
     final sb = StringBuffer();
     for (final n in nodes) {
@@ -244,8 +243,9 @@ class M3uDocument {
     return sb.toString();
   }
 
-  /// Byte del file. Se il documento è Latin-1 ma ora contiene caratteri non
-  /// rappresentabili, passa a UTF-8 (solo in quel caso i byte cambiano).
+  /// Bytes of the file. If the document is Latin-1 but now contains characters
+  /// that cannot be represented, it switches to UTF-8 (only in that case do the
+  /// bytes change).
   List<int> toBytes() {
     final text = toText();
     if (encoding == M3uEncoding.latin1 && !isLatin1Encodable(text)) {

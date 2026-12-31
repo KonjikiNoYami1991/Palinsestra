@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Imitazione minima del modulo `xbmcvfs` di Kodi (vedi `_kodi.py`)."""
+"""Minimal imitation of Kodi's `xbmcvfs` module (see `_kodi.py`)."""
 
 import os
 import shutil

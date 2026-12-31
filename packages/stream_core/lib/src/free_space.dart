@@ -7,13 +7,13 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-/// Byte liberi per l'utente nel disco che contiene [directory]; `null` se
-/// non si riesce a saperlo. Usa `df` (Linux, macOS, Android, immagine Docker)
-/// o la funzione di sistema di Windows.
+/// Bytes free for the user on the disk that contains [directory]; `null` if
+/// there is no way to know. It uses `df` (Linux, macOS, Android, Docker image)
+/// or the Windows system function.
 Future<int?> freeSpace(String directory) async {
   try {
     if (Platform.isWindows) return _windowsFreeSpace(directory);
-    // Un NAS spento può bloccare df: meglio non aspettarlo per sempre.
+    // A NAS that is off can block df: better not to wait for it forever.
     final r = await Process.run(
       'df',
       ['-Pk', directory],
@@ -21,7 +21,7 @@ Future<int?> freeSpace(String directory) async {
     ).timeout(const Duration(seconds: 5));
     if (r.exitCode != 0) return null;
     final row = const LineSplitter().convert('${r.stdout}'.trim()).last;
-    // …  usati  liberi  percentuale%  punto di montaggio
+    // …  used  free  percentage%  mount point
     final m = RegExp(r'\s(\d+)\s+\d+%\s').firstMatch(row);
     return m == null ? null : int.parse(m[1]!) * 1024;
   } on Object {
@@ -29,8 +29,8 @@ Future<int?> freeSpace(String directory) async {
   }
 }
 
-/// `GetDiskFreeSpaceExW`: vale anche per le cartelle di rete e tiene conto
-/// delle quote dell'utente.
+/// `GetDiskFreeSpaceExW`: it also works for network folders and takes the
+/// user's quotas into account.
 int? _windowsFreeSpace(String directory) {
   final query = DynamicLibrary.open('kernel32.dll')
       .lookupFunction<

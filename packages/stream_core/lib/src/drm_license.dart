@@ -7,8 +7,8 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:library_core/library_core.dart';
 
-/// Richiesta di licenza preparata dal modulo DRM ufficiale: per l'app è un
-/// blocco chiuso, da consegnare al server delle licenze.
+/// Licence request prepared by the official DRM module: for the app it is a
+/// closed block, to be delivered to the licence server.
 final class LicenseChallenge {
   const LicenseChallenge(
     this.bytes, {
@@ -20,16 +20,16 @@ final class LicenseChallenge {
   final List<int> bytes;
   final String sessionId;
 
-  /// In esadecimale, se il manifest lo dichiara.
+  /// In hexadecimal, if the manifest declares it.
   final String keyId;
   final List<int> initData;
 }
 
-/// Indirizzo della richiesta, con i segnaposto riempiti.
+/// Address of the request, with the placeholders filled in.
 String licenseUrl(String template, LicenseChallenge c) =>
     utf8.decode(_fill(utf8.encode(template), c), allowMalformed: true);
 
-/// Corpo della richiesta secondo le istruzioni della sorgente.
+/// Body of the request according to the source's instructions.
 List<int> licenseBody(DrmConfig config, LicenseChallenge c) {
   var out = switch (config.body) {
     final t? => _fill(utf8.encode(t), c),
@@ -45,8 +45,8 @@ List<int> licenseBody(DrmConfig config, LicenseChallenge c) {
   return out;
 }
 
-/// La licenza dentro la risposta del server. [FormatException] se non è dove
-/// la sorgente dice.
+/// The licence inside the server's response. [FormatException] if it is not
+/// where the source says.
 List<int> licenseFrom(DrmConfig config, List<int> response) {
   var out = response;
   for (final step in config.unwrap) {
@@ -64,7 +64,7 @@ List<int> licenseFrom(DrmConfig config, List<int> response) {
 
 final _slot = RegExp(r'\{(CHA|SID|KID|PSSH)-(RAW|B64U|B64|DEC|MD5|UUID|HEX)\}');
 
-/// Lavora sui byte: la richiesta può stare nel corpo così com'è.
+/// Works on the bytes: the request can sit in the body as it is.
 List<int> _fill(List<int> template, LicenseChallenge c) {
   final text = latin1.decode(template);
   final out = BytesBuilder();
@@ -130,7 +130,7 @@ List<int> _afterHeaders(List<int> data) {
   return at < 0 ? data : data.sublist(at + 4);
 }
 
-/// Base64 se lo sembra, altrimenti com'è.
+/// Base64 if it looks like it, otherwise as it is.
 List<int> _auto(List<int> data) {
   if (data.any((b) => b > 127)) return data;
   try {
@@ -140,7 +140,8 @@ List<int> _auto(List<int> data) {
   }
 }
 
-/// Percorso `a/b` dalla radice; se non c'è, il primo campo con quel nome.
+/// Path `a/b` from the root; if it is not there, the first field with that
+/// name.
 String _inJson(Object? json, DrmConfig config) {
   final path = config.unwrapPath ?? 'license';
   Object? at = json;

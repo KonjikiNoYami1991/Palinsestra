@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Stream e registrazioni condivisi tra app e server: inoltro con failover
-/// sicuro, playlist e guida in uscita, registratore su file.
+/// Streams and recordings shared by app and server: relay with safe failover,
+/// outgoing playlist and guide, recorder to file.
 library;
 
 export 'src/auto_recorder.dart';

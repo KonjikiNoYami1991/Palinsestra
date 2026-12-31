@@ -3,13 +3,13 @@
 
 import 'dart:math';
 
-/// Tratto che manca in una registrazione.
+/// Stretch missing in a recording.
 typedef RecordingHole = ({DateTime at, Duration length});
 
 enum RecordingQuality { good, fair, poor }
 
-/// Com'è venuta (o sta venendo) una registrazione: byte, velocità, tratti
-/// persi ed errori nel flusso.
+/// How a recording came out (or is coming out): bytes, speed, stretches lost
+/// and errors in the stream.
 final class RecordingHealth {
   RecordingHealth();
 
@@ -39,21 +39,21 @@ final class RecordingHealth {
     return h;
   }
 
-  /// Sotto questa attesa non è un buco: i flussi arrivano a ondate.
+  /// Below this wait it is not a gap: streams arrive in waves.
   static const minHole = Duration(seconds: 3);
   static const _maxHoles = 200;
   static const _window = Duration(seconds: 15);
 
   int bytes = 0;
 
-  /// Tempo effettivamente registrato, per la velocità media.
+  /// Time actually recorded, for the average speed.
   Duration recorded = Duration.zero;
 
-  /// Errori di continuità del flusso (pacchetti persi per strada).
+  /// Continuity errors of the stream (packets lost along the way).
   int errors = 0;
   final holes = <RecordingHole>[];
 
-  /// Oltre un certo numero i buchi si contano e basta.
+  /// Beyond a certain number gaps are only counted.
   int _more = 0;
   Duration _lostMore = Duration.zero;
 
@@ -63,9 +63,9 @@ final class RecordingHealth {
   int get holeCount => holes.length + _more;
   Duration get lost => holes.fold(_lostMore, (sum, h) => sum + h.length);
 
-  /// Sono arrivati [count] byte all'istante [now]. [broken]: dopo
-  /// un'interruzione. [steady]: un flusso continuo, dove anche un silenzio
-  /// lungo vuol dire che la sorgente era caduta.
+  /// [count] bytes arrived at instant [now]. [broken]: after an interruption.
+  /// [steady]: a continuous stream, where a long silence also means the source
+  /// had dropped.
   void received(
     int count,
     DateTime now, {
@@ -88,7 +88,7 @@ final class RecordingHealth {
       ..removeWhere((x) => now.difference(x.at) > _window);
   }
 
-  /// Manca un tratto lungo [length] da [at].
+  /// A stretch [length] long is missing from [at].
   void hole(DateTime at, Duration length) {
     if (holes.length < _maxHoles) {
       holes.add((at: at, length: length));
@@ -98,13 +98,13 @@ final class RecordingHealth {
     }
   }
 
-  /// La pausa voluta dall'utente non è un buco.
+  /// The pause wanted by the user is not a gap.
   void pause() {
     _last = null;
     _recent.clear();
   }
 
-  /// Bit al secondo degli ultimi istanti (`null` = non si sa ancora).
+  /// Bits per second of the last instants (`null` = not known yet).
   int? rate(DateTime now) {
     final recent = _recent.where((x) => now.difference(x.at) <= _window);
     if (recent.length < 2) return null;
@@ -113,7 +113,7 @@ final class RecordingHealth {
     return recent.skip(1).fold(0, (s, x) => s + x.bytes) * 8000 ~/ span;
   }
 
-  /// Bit al secondo in media.
+  /// Average bits per second.
   int? get averageRate =>
       recorded.inSeconds < 5 ? null : bytes * 8000 ~/ recorded.inMilliseconds;
 
@@ -122,7 +122,7 @@ final class RecordingHealth {
     final share = total == Duration.zero
         ? 0.0
         : lost.inMilliseconds / max(1, total.inMilliseconds);
-    // Qualche pacchetto perso all'ora non si nota.
+    // A few packets lost per hour are not noticeable.
     final perMinute = errors / max(1, recorded.inSeconds / 60);
     if (share > 0.02 || perMinute > 20) return RecordingQuality.poor;
     if (holeCount > 0 || perMinute > 1) return RecordingQuality.fair;
@@ -141,20 +141,20 @@ final class RecordingHealth {
   };
 }
 
-/// Conta i salti nella numerazione dei pacchetti MPEG-TS, senza mai toccare i
-/// dati.
+/// Counts the jumps in the numbering of the MPEG-TS packets, without ever
+/// touching the data.
 final class TsContinuity {
   static const _packet = 188;
   final _counters = <int, int>{};
   final _carry = <int>[];
 
-  /// Salti trovati in [chunk].
+  /// Jumps found in [chunk].
   int scan(List<int> chunk) {
     final data = _carry.isEmpty ? chunk : [..._carry, ...chunk];
     _carry.clear();
     var jumps = 0, i = 0;
     while (true) {
-      // Riallineamento: il byte di sincronia ogni 188.
+      // Realignment: the sync byte every 188.
       while (i < data.length &&
           (data[i] != 0x47 ||
               (i + _packet < data.length && data[i + _packet] != 0x47))) {
@@ -167,7 +167,7 @@ final class TsContinuity {
           control & 2 != 0 && data[i + 4] > 0 && data[i + 5] & 0x80 != 0;
       if (pid != 0x1fff && control & 1 != 0) {
         final before = _counters[pid];
-        // Lo stesso numero due volte è un doppione ammesso.
+        // The same number twice is an allowed duplicate.
         if (before != null &&
             !announced &&
             counter != before &&
@@ -182,7 +182,7 @@ final class TsContinuity {
     return jumps;
   }
 
-  /// Il flusso è ripartito: la numerazione può ricominciare da capo.
+  /// The stream has restarted: the numbering may begin from scratch.
   void reset() {
     _counters.clear();
     _carry.clear();

@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Base comune dell'imitazione di Kodi usata dal worker.
+"""Common base of the Kodi imitation used by the worker.
 
-Il codice dell'addon importa i moduli di Kodi (`xbmc`, `xbmcaddon`, ...). Qui ne
-offriamo una versione minima, scritta da zero: le funzioni che servono a risolvere
-un canale si comportano in modo sensato, tutto il resto è un `Stub` innocuo, così
-una funzione nuova dell'API di Kodi non fa fallire l'importazione.
-Il contesto (cartelle, impostazioni) arriva dalle variabili `PALINSESTRA_WLTV_*`.
+The add-on's code imports Kodi's modules (`xbmc`, `xbmcaddon`, ...). Here we offer a minimal
+version of them, written from scratch: the functions needed to resolve a channel behave
+sensibly, everything else is a harmless `Stub`, so a new function in Kodi's API does not make
+the import fail.
+The context (folders, settings) comes from the `PALINSESTRA_WLTV_*` variables.
 """
 
 from __future__ import annotations
@@ -16,12 +16,13 @@ import sys
 import xml.etree.ElementTree as ET
 
 ADDON_ID = "plugin.video.wltvhelper"
-# Versione di Kodi dichiarata all'addon (Omega).
+# Kodi version declared to the add-on (Omega).
 KODI_MAJOR = 21
 
 
 class Stub:
-    """Oggetto neutro: si può chiamare, leggere, iterare; vale falso, zero, stringa vuota."""
+    """Neutral object: it can be called, read, iterated; it counts as false, zero, empty
+    string."""
 
     def __init__(self, *args, **kwargs):
         pass
@@ -60,10 +61,10 @@ class Stub:
 
 
 def module_getattr(module_name: str):
-    """`__getattr__` di modulo: nomi sconosciuti diventano `Stub`."""
+    """Module `__getattr__`: unknown names become `Stub`."""
 
     def __getattr__(name):
-        # `KodiStub` è il segnale che l'addon usa per la propria modalità di test.
+        # `KodiStub` is the signal the add-on uses for its own test mode.
         if name.startswith("__") or name == "KodiStub":
             raise AttributeError(f"module {module_name!r} has no attribute {name!r}")
         return Stub()
@@ -96,17 +97,17 @@ def debug_enabled() -> bool:
 
 
 def log(message: str) -> None:
-    """I messaggi vanno su stderr: stdout è riservato al risultato del worker."""
+    """Messages go to stderr: stdout is reserved for the worker's result."""
     if debug_enabled():
         print(f"[wltv] {message}", file=sys.stderr, flush=True)
 
 
-# Avvisi che l'addon mostrerebbe all'utente (MessageBox, notifiche): il worker li restituisce.
+# Notices the add-on would show the user (MessageBox, notifications): the worker returns them.
 messages: list[str] = []
 
 
 class Settings:
-    """Impostazioni dell'addon: predefiniti da `resources/settings.xml` + modifiche salvate."""
+    """Settings of the add-on: defaults from `resources/settings.xml` + saved changes."""
 
     def __init__(self):
         self._values: dict[str, str] = {}
@@ -128,7 +129,7 @@ class Settings:
             sid = node.get("id")
             if not sid:
                 continue
-            # Formato nuovo (`<default>`) o vecchio (attributo `default`).
+            # New format (`<default>`) or old one (`default` attribute).
             child = node.find("default")
             value = child.text if child is not None else node.get("default")
             self._values[sid] = value or ""
@@ -165,7 +166,7 @@ def addon_version() -> str:
 
 
 def translate_path(path: str) -> str:
-    """`special://...` → cartelle reali del sidecar."""
+    """`special://...` → real folders of the sidecar."""
     if not isinstance(path, str) or not path.startswith("special://"):
         return path
     rest = path[len("special://") :]

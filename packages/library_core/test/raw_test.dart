@@ -37,8 +37,8 @@ void main() {
     );
     expect(s.origins.first, isNull);
     expect(s.origins[2]?.parentId, 'a');
-    // La madre cambia il gruppo di Rai 2: arriva, il nome resta il tuo.
-    // Sport Uno, tolto a mano, non torna.
+    // The parent changes the group of Rai 2: it arrives, the name stays yours.
+    // Sport Uno, removed by hand, does not come back.
     syncDerived(s, {
       'a': M3uDocument.parseString(
         a1.replaceFirst('"News",Rai 2', '"Generalisti",Rai 2'),
@@ -49,7 +49,7 @@ void main() {
       ['Mio', 'Rai 1 HD', 'Rai Due'],
     );
     expect(s.document.entries[2].group, 'Generalisti');
-    // Un indirizzo cambiato a mano: la voce diventa autonoma.
+    // An address changed by hand: the entry becomes independent.
     expect(
       s.applyRawText(s.rawText.replaceFirst('http://a/1', 'http://z/1')),
       1,

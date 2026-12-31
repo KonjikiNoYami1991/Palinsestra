@@ -66,7 +66,7 @@ void main() {
         1,
         250,
       ]);
-      // Kodi fino alla 21 dà solo il nome, ovunque sia.
+      // Kodi up to 21 gives only the name, wherever it is.
       expect(read(['json', 'base64'], 'lic', '{"a":[{"lic":["AAH6"]}]}'), [
         0,
         1,
@@ -174,7 +174,7 @@ void main() {
             'frame-src https://www.youtube.com https://player.twitch.tv;',
           ),
         );
-        // L'altra pagina resta chiusa a tutto.
+        // The other page stays closed to everything.
         final drm = await get(gateway.address);
         await drm.drain<void>();
         expect(drm.headers.value('referrer-policy'), 'no-referrer');
@@ -216,7 +216,7 @@ void main() {
           'video': 'bobross',
           'volume': 50,
         });
-        // Un canale protetto vuole l'altra pagina.
+        // A protected channel wants the other page.
         gateway.open(
           DrmSession(
             url: 'https://a/x.mpd',
@@ -357,7 +357,7 @@ void main() {
       expect(gateway.connected, isTrue);
       final next = gateway.events.first;
       ws
-        ..add(jsonEncode({'ev': 'playing', 'id': 0})) // canale di prima
+        ..add(jsonEncode({'ev': 'playing', 'id': 0})) // previous channel
         ..add(jsonEncode({'ev': 'playing', 'id': 1}));
       expect((await next)['id'], 1);
       await ws.close();

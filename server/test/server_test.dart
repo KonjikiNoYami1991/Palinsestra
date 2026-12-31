@@ -13,28 +13,28 @@ import 'package:palinsestra_server/palinsestra_server.dart';
 import 'package:storage_core/storage_core.dart';
 import 'package:test/test.dart';
 
-/// Sorgente finta: playlist, guida e stream di vario tipo.
+/// Fake source: playlist, guide and streams of various kinds.
 class Upstream {
   late final HttpServer http;
 
-  /// Connessioni aperte adesso e richieste ricevute, per percorso.
+  /// Connections open now and requests received, by path.
   final open = <String, int>{};
   final hits = <String, int>{};
   final agents = <String, String?>{};
 
-  /// Percorsi che ora rispondono 503.
+  /// Paths that now answer 503.
   final down = <String>{};
 
-  /// Flussi in corso da interrompere a comando.
+  /// Streams under way to be interrupted on command.
   final _live = <String, List<HttpResponse>>{};
   String playlist = '';
 
   String get base => 'http://127.0.0.1:${http.port}';
 
-  /// Replay chiesti.
+  /// Catch-ups requested.
   final replays = <String>[];
 
-  /// Un accesso Xtream Codes con due film e una serie.
+  /// An Xtream Codes login with two films and a series.
   static Object _xtream(Map<String, String> q) => switch (q['action']) {
     'get_vod_categories' => [
       {'category_id': '1', 'category_name': 'Azione'},
@@ -84,7 +84,7 @@ class Upstream {
     _ => <Object?>[],
   };
 
-  /// Altri programmi in guida.
+  /// Other programmes in the guide.
   String moreGuide = '';
 
   Future<void> start() async {
@@ -92,7 +92,7 @@ class Upstream {
     http.listen(_handle);
   }
 
-  /// Interrompe i flussi in corso su [path].
+  /// Interrupts the streams under way on [path].
   void cut(String path) => _live.remove(path);
 
   Future<void> _handle(HttpRequest req) async {
@@ -163,7 +163,7 @@ class Upstream {
             running = false;
           }),
         );
-        // Un pacchetto "TS" riconoscibile ogni 20 ms.
+        // A recognisable "TS" packet every 20 ms.
         while (running && (_live[path]?.contains(res) ?? false)) {
           res.add(List.filled(188, path.codeUnitAt(path.length - 1)));
           await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -180,7 +180,8 @@ class FakeResolver implements PluginResolver, WltvCatalog {
   FakeResolver(this.url);
   String url;
 
-  /// Dove porta la lista composta (nei test, un file servito dal finto fornitore).
+  /// Where the composed list leads (in the tests, a file served by the fake
+  /// provider).
   String listBase = '';
   Map<String, Set<String>>? asked;
 
@@ -206,7 +207,7 @@ class FakeResolver implements PluginResolver, WltvCatalog {
       ResolvedStream(url: url, headers: {'User-Agent': 'da-sidecar'});
 }
 
-/// Un dispositivo con Palinsestra: le richieste della sincronia e basta.
+/// A device with Palinsestra: the sync requests and nothing else.
 class FakeDevice {
   static final token = 'c' * 64;
 
@@ -264,7 +265,7 @@ class FakeDevice {
   }
 }
 
-/// A parte: la closure va nell'isolate degli archivi.
+/// On its own: the closure goes to the databases' isolate.
 ServicesFactory servicesIn(String dir) => (vault) {
   final data = DataDir.resolve(root: dir, environment: const {})..ensure();
   return AppServices.create(
@@ -278,8 +279,8 @@ ServicesFactory servicesIn(String dir) => (vault) {
 
 Future<List<EpgFeed>> _feeds(Backend b) => b.run((s) => s.epg.feeds());
 
-/// Componente finto della VPN: risponde come quello vero e dichiara come
-/// porta quella scritta nella configurazione.
+/// Fake VPN component: it answers like the real one and declares as its port
+/// the one written in the configuration.
 const _vpnHelper = r'''#!/bin/sh
 read -r line
 case "$line" in *'"install":true'*)
@@ -345,7 +346,7 @@ plugin://plugin.video.wltvhelper/?play/rai/Rai 1
 #EXTINF:-1 group-title="Altro",Sei
 $b/page
 ''';
-    // Prove brevi: niente margini, se non dove servono.
+    // Short tests: no margins, except where they are needed.
     File('${tmp.path}/settings.json')
         .writeAsStringSync('{"marginBefore": 0, "marginAfter": 0}');
     final helper = File('${tmp.path}/vpn-helper')
@@ -386,7 +387,7 @@ $b/page
 
   test('parte anche se i dischi collegati mancano', () async {
     final root = Directory('${tmp.path}/b')..createSync();
-    // Sotto un file non si può creare una cartella: come su un disco scollegato.
+    // A folder cannot be created under a file: as on a disconnected disk.
     final gone = File('${root.path}/gone')..createSync();
     final b = await PalinsestraServer.start(
       ServerConfig(
@@ -457,7 +458,7 @@ $b/page
     body: {'name': 'Prova', 'location': '${up.base}/list.m3u', 'id': 'p'},
   );
 
-  /// Percorso (con token) dello stream del canale [name].
+  /// Path (with token) of the stream of channel [name].
   Future<String> streamOf(String name) async {
     final all = await api('GET', 'channels') as List;
     final c = all.cast<Map<String, Object?>>().firstWhere(
@@ -492,7 +493,7 @@ $b/page
     expect(await code('/v1/niente', admin), 404);
   });
 
-  // Un errore di sintassi blocca l'intera pagina, e gli altri test non lo vedono.
+  // A syntax error blocks the whole page, and the other tests do not see it.
   final node = Platform.isWindows ? 'node.exe' : 'node';
   final hasNode = (Platform.environment['PATH'] ?? '')
       .split(Platform.isWindows ? ';' : ':')
@@ -563,7 +564,7 @@ $b/page
         '': ['film'],
       }),
     );
-    // Il file esportato è la playlist come si vede, con i suoi indirizzi.
+    // The exported file is the playlist as it is seen, with its addresses.
     final file = await ask('export', {'id': 'p'});
     expect(file['full'], isTrue);
     expect(file['text'], startsWith('#EXTM3U'));
@@ -573,7 +574,7 @@ $b/page
       'Film',
     );
     expect(file['text'], isNot(contains('Italia')));
-    // Dalla cronologia si torna a com'era, e la playlist servita la segue.
+    // The history takes it back to how it was, and the playlist served follows.
     Future<List<Map<String, Object?>>> past([String? id]) async =>
         ((await ask('history', {'id': ?id}))['items'] as List).cast();
     final order = await past(), settings = await past('p');
@@ -655,7 +656,7 @@ $b/page
   test('un dispositivo associato resta uguale, anche dopo essere stato '
       'spento', () async {
     await addList();
-    // Le stesse richieste della TV LG vera.
+    // The same requests as the real LG TV.
     final tv = FakeDevice();
     await tv.start();
     addTearDown(tv.stop);
@@ -697,14 +698,14 @@ $b/page
     await soon(() => tv.lists.length == 2);
     await soon(() async => (await api('GET', 'sources') as List).length == 2);
     await soon(() async => (await device())['busy'] == false);
-    // Chiavi e password solo dove devono stare.
+    // Keys and passwords only where they must be.
     for (final name in ['devices.json', 'devices-sync.json']) {
       final saved = File('${tmp.path}/$name').readAsStringSync();
       expect(saved, isNot(contains(FakeDevice.token)));
       expect(saved, isNot(contains('segreta')));
     }
 
-    // Spenta: la modifica aspetta, poi arriva.
+    // Off: the edit waits, then it arrives.
     final port = tv.port;
     await tv.stop();
     await api('PATCH', 'sources/p', body: {'name': 'Rinominata'});
@@ -716,7 +717,7 @@ $b/page
     final copy = tv.lists.firstWhere((l) => l['id'] != 'tv1')['id']! as String;
     await soon(() => there(copy)['name'] == 'Rinominata');
 
-    // Dalla TV al server, gruppi compresi.
+    // From the TV to the server, groups included.
     Future<Object?> hidden() async => (await server.lists.records.read())
         .firstWhere((r) => r['id'] == 'p')['hidden'];
     there(copy)
@@ -724,7 +725,7 @@ $b/page
       ..['groups'] = ['Altro'];
     await soon(() async => '${await hidden()}' == '[Film]');
 
-    // «Li decide il dispositivo»: le sue scelte non passano più.
+    // "The device decides them": its choices no longer get through.
     final id = (await device())['id'];
     await api('PATCH', 'devices/$id', body: {'listsOnly': true});
     there(copy)
@@ -733,7 +734,7 @@ $b/page
     await soon(() => server.lists.sources.any((s) => s.name == 'Dalla TV'));
     expect(await hidden(), ['Film']);
 
-    // Tolta dalla TV: si chiede, e non si toglie da sola.
+    // Removed from the TV: it asks, and is not removed by itself.
     tv.lists.removeWhere((l) => l['id'] == copy);
     await soon(() async => ((await device())['missing']! as List).isNotEmpty);
     expect(server.lists.sources, hasLength(2));
@@ -783,7 +784,8 @@ $b/page
       return jsonDecode(await text(r)) as Map<String, Object?>;
     }
 
-    // La TV chiede un codice, chi amministra lo scrive, la TV ritira il token.
+    // The TV asks for a code, the administrator types it, the TV collects the
+    // token.
     final r = await send('POST', '/tv/pair');
     final asked = jsonDecode(await text(r)) as Map<String, Object?>;
     expect(asked['code'], matches(r'^\d{6}$'));
@@ -807,7 +809,7 @@ $b/page
       for (final c in (d['channels']! as List).cast<Map<String, Object?>>())
         (c['name'], c['number'], c['kind']),
     ];
-    // "Quattro" (udp) non si può inoltrare: non compare, ma si conta.
+    // "Quattro" (udp) cannot be relayed: it does not appear, but it is counted.
     final all = await tv('channels', token: server.tokens.player);
     expect(numbers(all), [
       ('Uno', null, null),
@@ -818,7 +820,7 @@ $b/page
     ]);
     expect(all['numbered'], isFalse);
     expect(all['skipped'], 1);
-    // "Uno" e "Uno HD" sono lo stesso canale: una volta sola, a scelta.
+    // "Uno" and "Uno HD" are the same channel: only once, with a choice.
     final uno = (all['channels']! as List).first as Map;
     final versions = (uno['variants'] as List).cast<Map<String, Object?>>();
     expect(
@@ -835,9 +837,9 @@ $b/page
 
     expect(await open(hd, server.tokens.player), 200);
     expect(await open('${uno['id']}~niente', server.tokens.player), 404);
-    // Anche la variante di un canale nascosto resta nascosta.
+    // The variant of a hidden channel stays hidden too.
     expect(await open(hd, token), 404);
-    // Anna non vede "Italia".
+    // Anna does not see "Italia".
     final hers = await tv('channels', token: token);
     expect(numbers(hers).first, ('Due', null, 'hls'));
 
@@ -856,7 +858,7 @@ $b/page
     late HttpServer proxy;
     late List<String> passed;
 
-    /// Fa da tunnel: qui arriva ciò che passa dalla VPN.
+    /// It acts as the tunnel: what goes through the VPN arrives here.
     setUp(() async {
       passed = [];
       proxy = await HttpServer.bind('127.0.0.1', 0);
@@ -891,7 +893,7 @@ $b/page
     }
 
     test('solo il canale o il gruppo scelto; le chiavi a parte', () async {
-      // Nomi che fuori dal finto tunnel non esistono.
+      // Names that do not exist outside the fake tunnel.
       await list(
         '#EXTINF:-1 group-title="Svizzera",RSI\nhttp://rsi.invalid/f.mp4\n'
         '#EXTINF:-1 group-title="Svizzera",SRF\nhttp://srf.invalid/f.mp4\n'
@@ -932,7 +934,7 @@ $b/page
         body: {'target': group['target'], 'vpn': id},
       );
       expect(await text(await send('GET', srf)), 'SVIZ');
-      // Il canale vince sul suo gruppo.
+      // The channel wins over its group.
       await api('PUT', 'vpn/rules', body: {'channel': channel, 'vpn': null});
       expect((await send('GET', rsi)).statusCode, 502);
 
@@ -981,7 +983,7 @@ $b/page
           allOf(containsPair('label', 'G'), containsPair('own', true)),
         );
         expect(await ask('GET'), containsPair('inherited', id));
-        // Come la vede un'app collegata.
+        // As a linked app sees it.
         final app = ServerVpn.ofStream('http://127.0.0.1:${server.port}$rsi')!;
         final seen = await app.read();
         expect((seen.own, seen.nameOf(seen.inherited)), (false, 'Svizzera'));
@@ -998,7 +1000,7 @@ $b/page
     );
 
     test('bloccato per Paese: trova la VPN da solo e se lo ricorda', () async {
-      // Un proxy normale fa da "Internet da qui", che risponde 451.
+      // A normal proxy acts as "the Internet from here", which answers 451.
       NetworkOptions.current = NetworkOptions(
         proxy: '127.0.0.1:${up.http.port}',
       );
@@ -1046,7 +1048,7 @@ $b/page
     final all = ServerSync(base, server.tokens.player);
     SyncState fav(List<String> l) => SyncState(favorites: {'Preferiti': l});
     await all.update((_) => fav(['a']));
-    // Due dispositivi insieme: nessuno copre l'altro.
+    // Two devices together: neither overwrites the other.
     await Future.wait([
       for (final id in ['b', 'c', 'd'])
         all.update((r) => fav([...?r.favorites['Preferiti'], id])),
@@ -1106,13 +1108,13 @@ $b/page
       final all = tv['control']! as String, own = hers['control']! as String;
       expect(tv['token'], server.tokens.player);
       expect(all, isNot(own));
-      // Il token degli indirizzi serve solo a guardare; quello per registrare
-      // non vale negli indirizzi, e non amministra.
+      // The token in the addresses is only for watching; the recording one is
+      // not valid in addresses, and does not administer.
       expect(await record(server.tokens.player, uno), 401);
       expect(await record(null, uno, path: '/v1/recordings?token=$all'), 401);
       expect((await send('GET', '/v1/status', token: all)).statusCode, 401);
       expect(await record(all, uno), 201);
-      // Anna registra solo i canali che vede, e non vede le altre.
+      // Anna only records the channels she sees, and does not see the others.
       expect(await record(own, uno), 400);
       expect(await record(own, due), 201);
       Future<List<Object?>> list(String token, String path) async =>
@@ -1127,7 +1129,7 @@ $b/page
         token: own,
       );
       expect(denied.statusCode, 404);
-      // Regole: Anna solo su un canale suo.
+      // Rules: Anna only on a channel of hers.
       Future<int> rule(String token, String? channel) async {
         final r = await send(
           'POST',
@@ -1144,7 +1146,7 @@ $b/page
       expect(await rule(own, due), 201);
       expect(await rule(all, null), 201);
       expect(await list(own, 'rules'), hasLength(1));
-      // Guida e ricerca bastano a chi guarda, per i suoi canali.
+      // Guide and search are enough for whoever watches, for their channels.
       expect(await list(server.tokens.player, 'search?q=tizio'), isNotEmpty);
       expect(await list(anna.token, 'search?q=tizio'), isEmpty);
       final hidden = await send(
@@ -1153,7 +1155,7 @@ $b/page
         token: anna.token,
       );
       expect(hidden.statusCode, 404);
-      // Permesso tolto: subito.
+      // Permission removed: immediately.
       await api('PATCH', 'users/${anna.id}', body: {'record': false});
       expect(await record(own, due), 401);
       await api('POST', 'control', body: {'token': anna.token}, status: 403);
@@ -1173,7 +1175,7 @@ $b/page
     final m3u = await text(
       await send('GET', '/playlist.m3u?token=${server.tokens.player}'),
     );
-    // La sorgente vera non si vede, e l'app capisce questa forma.
+    // The real source is not visible, and the app understands this form.
     expect(m3u, isNot(contains('archivio')));
     final entry = M3uDocument.parseString(m3u).entries.single;
     final info = catchupOf(entry)!;
@@ -1251,7 +1253,7 @@ $b/page
       isTrue,
     );
 
-    // Lo stesso catalogo per chi parla Xtream Codes, app compresa.
+    // The same catalogue for whoever speaks Xtream Codes, the app included.
     final media = XtreamMedia(MemoryCredentialVault());
     addTearDown(media.close);
     final link = PlaylistSource(
@@ -1283,7 +1285,8 @@ $b/page
       '${episode['id']}.mp4',
     );
 
-    // Anna nasconde una categoria: non c'è, né in elenco né per numero.
+    // Anna hides a category: it is not there, neither in the list nor by
+    // number.
     expect(
       await api('GET', 'groups'),
       containsAll(['Film', 'Film | Adulti', 'Serie | Drammi']),
@@ -1311,7 +1314,7 @@ $b/page
       0,
     );
 
-    // Visti: vince il più recente, ognuno i suoi.
+    // Watched: the most recent wins, each with their own.
     Future<Map<String, Object?>> seen(String at, int position) async {
       final r = await send(
         'POST',
@@ -1351,7 +1354,7 @@ $b/page
       await send('GET', '/playlist.m3u', token: server.tokens.player),
     );
     expect(m3u, startsWith('#EXTM3U url-tvg="http://127.0.0.1:'));
-    // Le due varianti sono un canale solo; gli indirizzi passano da qui.
+    // The two variants are a single channel; the addresses go through here.
     expect('#EXTINF'.allMatches(m3u), hasLength(6));
     expect(m3u, isNot(contains(up.base)));
     expect(m3u, contains('group-title="Italia | News",Uno\n'));
@@ -1389,7 +1392,7 @@ $b/page
       final link = await ServerLink.connect(address, token);
       expect(link.playlistUrl, expected);
     }
-    // Indirizzo della playlist copiato dalla pagina del server.
+    // Playlist address copied from the server page.
     expect((await ServerLink.connect(expected, '')).playlistUrl, expected);
     Future<void> fails(String to, String token, String part) => expectLater(
       ServerLink.connect(to, token),
@@ -1436,7 +1439,7 @@ $b/page
     final all = await api('GET', 'channels') as List;
     expect(all, isNotEmpty);
 
-    // Le scelte si riaprono e si cambiano sulla stessa playlist.
+    // The choices are reopened and changed on the same playlist.
     final id = added['id'] as String;
     expect(((await api('GET', 'worldlive')) as Map)['chosen'], {
       id: {
@@ -1483,7 +1486,7 @@ $b/page
       link.playlistUrl,
       'http://$address/playlist.m3u?token=${anna.token}',
     );
-    // Ritirato una volta, il codice non vale più.
+    // Once collected, the code is no longer valid.
     await expectLater(
       pairing.collect(),
       throwsA(
@@ -1521,7 +1524,7 @@ $b/page
     expect(planned.start.isAtSameMomentAs(start), isTrue);
     expect(await app.cancel(planned.id), isEmpty);
 
-    // Cominciata: "annulla" la ferma ma il file resta.
+    // Begun: "cancel" stops it but the file stays.
     await app.record(
       channelId: target.channelId,
       stop: DateTime.now().add(const Duration(hours: 1)),
@@ -1548,7 +1551,7 @@ $b/page
           ),
         );
     await fails(app, 'aggiorna la playlist');
-    // Con il token per guardare non si registra.
+    // With the watching token there is no recording.
     await fails(
       ServerAdmin(target.base, server.tokens.player),
       'amministrazione',
@@ -1760,10 +1763,10 @@ $b/page
       };
       expect(list.first['official'], tube);
       expect(list.last, isNot(contains('official')));
-      // Alle app resta il link di partenza, che sanno aprire.
+      // Apps keep the original link, which they know how to open.
       final m3u = await text(await send('GET', '/playlist.m3u?token=$token'));
       expect(m3u, contains('\nhttps://youtu.be/M7lc1UVf-VE\n'));
-      // Di WorldLiveTV lo si scopre solo aprendolo.
+      // For WorldLiveTV you only find out by opening it.
       resolver.url = 'plugin://plugin.video.youtube/play/?video_id=M7lc1UVf-VE';
       final opened = await send('GET', await streamOf('Cinque'));
       expect(opened.statusCode, 502);
@@ -1838,7 +1841,7 @@ $b/page
       );
     }
     expect((await api('GET', 'settings') as Map)['backupKeep'], 3);
-    // Restano dopo un riavvio; null torna al valore di partenza.
+    // They stay after a restart; null goes back to the starting value.
     ServerSettings load() => ServerSettings.load(
       server.config,
       File('${tmp.path}/settings.json'),
@@ -1908,7 +1911,7 @@ $b/page
     await api('POST', 'users', status: 400, body: {'name': ' '});
     var token = Uri.parse(user['playlistUrl'] as String)
         .queryParameters['token']!;
-    // Solo per guardare.
+    // For watching only.
     expect((await send('GET', '/v1/status', token: token)).statusCode, 401);
 
     final due = Uri.parse(await streamOf('Due')).pathSegments.last;
@@ -1930,18 +1933,18 @@ $b/page
     expect(m3u, isNot(contains(',Uno\n')));
     expect(m3u, isNot(contains(server.tokens.player)));
     expect((await send('GET', '/stream/$uno?token=$token')).statusCode, 404);
-    // Gli altri vedono ancora tutto.
+    // The others still see everything.
     expect(
       await text(
         await send('GET', '/playlist.m3u', token: server.tokens.player),
       ),
       contains(',Uno\n'),
     );
-    // L'app si collega anche con l'indirizzo di un utente.
+    // The app can also link with a user's address.
     final link = await ServerLink.connect('127.0.0.1:${server.port}', token);
     expect(link.playlistUrl, endsWith('token=$token'));
 
-    // Riletti dal file, che nessun altro può leggere.
+    // Read again from the file, which nobody else can read.
     final file = File('${tmp.path}/users.json');
     expect(file.statSync().mode & 0x3f, 0);
     expect(ServerUsers.load(file, (_) {}).byToken(token)?.name, 'Salotto');
@@ -1986,14 +1989,15 @@ $b/page
 
     expect((await ask('/web/me', null)).$1, 401);
     expect((await ask('/web/me', admin)).$2['admin'], isTrue);
-    // Chi amministra guarda col token dei lettori: quello suo non gira.
+    // The administrator watches with the players' token: their own does not
+    // circulate.
     final mine = (await ask('/web/me', admin)).$2;
     expect(jsonEncode(mine), isNot(contains(admin)));
     final guest = server.users.add('Ospite');
     final me = (await ask('/web/me', guest.token)).$2;
     expect((me['name'], me['admin']), ('Ospite', false));
 
-    // I canali fuori dalla portata del browser si vedono, col motivo.
+    // Channels beyond the browser's reach are visible, with the reason.
     Future<Map<String, Map<String, Object?>>> channels(String query) async {
       final (_, data) = await ask('/tv/channels$query', guest.token);
       return {
@@ -2008,7 +2012,7 @@ $b/page
     expect(all['Quattro']!['blocked'], 'protocol');
     expect(all['Uno']!['blocked'], isNull);
 
-    // Si converte solo ciò che si può vedere, e solo da qui.
+    // Only what can be seen is converted, and only from here.
     final play = {'kind': 'channel', 'id': all['Uno']!['id']};
     expect((await ask('/web/play', null, play)).$1, 401);
     await api(
@@ -2049,7 +2053,7 @@ $b/page
     expect(first['server'], isNot(contains(server.tokens.admin)));
     expect(first['serverHidden'], endsWith('token=***'));
 
-    // Con il token dei player, anche nell'indirizzo, mai quello originale.
+    // With the players' token, in the address too, never the original one.
     for (final j in [
       await link(server.tokens.player),
       await link(server.tokens.control),
@@ -2058,7 +2062,8 @@ $b/page
       expect(jsonEncode(j), isNot(contains(up.base)));
       expect(urls(j), hasLength(2));
     }
-    // Il server non inoltra udp: a chi non può non resta niente.
+    // The server does not relay udp: those who are not allowed are left with
+    // nothing.
     final quattro = server.users.add('Prova');
     final all = await api('GET', 'channels') as List;
     final udp =
@@ -2069,7 +2074,7 @@ $b/page
     expect(urls(await link(quattro.token, udp)), isEmpty);
     expect(urls(await link(server.tokens.admin, udp)), hasLength(1));
 
-    // Permesso per un utente: spento, acceso, spento.
+    // Permission for a user: off, on, off.
     final u = quattro.id;
     expect((await link(quattro.token))['provider'], isFalse);
     await api('PATCH', 'users/$u', body: {'providerLinks': true});
@@ -2081,7 +2086,7 @@ $b/page
       )[u]!.providerLinks,
       isTrue,
     );
-    // Un gruppo nascosto lo resta anche qui.
+    // A hidden group stays hidden here too.
     await api(
       'PATCH',
       'users/$u',
@@ -2165,7 +2170,7 @@ $b/page
       );
       await until(() => server.recorder.all.single.file != null);
       expect(up.hits['/live/a'], 1);
-      // Cade la sorgente: si continua sull'altra variante, nello stesso file.
+      // The source drops: it continues on the other variant, in the same file.
       up.down.add('/live/a');
       up.cut('/live/a');
       await until(
@@ -2225,7 +2230,7 @@ $b/page
     expect(b.before, greaterThan(Duration.zero));
     expect(b.from.isBefore(change), isTrue);
     await until(() => a.file != null && b.file != null);
-    // Dopo il cambio registrano ancora tutte e due.
+    // After the change they both still record.
     await until(() => DateTime.now().isAfter(change));
     expect(a.state, RecordingState.recording);
     expect(b.state, RecordingState.recording);
@@ -2238,7 +2243,7 @@ $b/page
       expect(recorder.sizeOf(r), greaterThan(0));
       expect(r.error, isNull);
     }
-    // Il riavvio non perde i margini.
+    // The restart does not lose the margins.
     final again = Recording.fromJson(
       jsonDecode(jsonEncode(b.toJson())) as Map<String, Object?>,
     );
@@ -2303,17 +2308,17 @@ $b/page
       final id = (rules.single as Map)['id'];
       expect((rules.single as Map)['planned'], 2);
 
-      // Annullata a mano: non torna.
+      // Cancelled by hand: it does not come back.
       final all = server.recorder.all;
       expect(all.map((r) => r.rule).toSet(), {id});
       await api('DELETE', 'recordings/${all.last.id}');
       await server.auto.run();
       expect(server.recorder.all, hasLength(1));
 
-      // La guida sposta la puntata: si sposta anche la registrazione.
+      // The guide moves the episode: the recording moves too.
       final before = server.recorder.all.single.start;
       up.moreGuide = show(27, 'Seconda', minutes: 20);
-      // Il giro delle guide è orario: qui lo si anticipa.
+      // The guides' round is hourly: here it is brought forward.
       await api('DELETE', 'sources/p');
       await addList();
       await until(
@@ -2322,12 +2327,13 @@ $b/page
             server.recorder.all.single.start.difference(before).inMinutes >= 19,
       );
 
-      // Spenta: niente più in programma; riaccesa: di nuovo.
+      // Off: nothing scheduled any more; on again: scheduled again.
       await api('PUT', 'rules/$id', body: {...rule, 'enabled': false});
       expect(server.recorder.all, isEmpty);
       await api('PUT', 'rules/$id', body: rule);
       expect(server.recorder.all, hasLength(1));
-      // Riletta dal file; tolta la regola, spariscono anche le programmate.
+      // Read again from the file; with the rule removed, the scheduled ones go
+      // too.
       expect(
         File('${tmp.path}/record-rules.json').readAsStringSync(),
         contains('"startsWith"'),
@@ -2354,7 +2360,7 @@ $b/page
     }
     expect(server.recorder.all, isEmpty);
 
-    // Programmata: aspetta che si liberi spazio, poi parte.
+    // Scheduled: it waits for space to be freed, then starts.
     free = 1000;
     await record(start: 1);
     final r = server.recorder.all.single;
@@ -2365,7 +2371,7 @@ $b/page
     await until(() => server.recorder.sizeOf(r) > 0);
     expect(r.error, isNull);
 
-    // Il disco si riempie: stop pulito, il file resta e si rivede.
+    // The disk fills up: clean stop, the file stays and can be watched.
     free = 1000;
     await until(() => r.state == RecordingState.done);
     expect(r.error, Recorder.stoppedForSpace);

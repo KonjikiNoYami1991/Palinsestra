@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:storage_core/storage_core.dart';
 import 'package:test/test.dart';
 
-/// Server FTP minimo: un file solo, comandi annotati.
+/// Minimal FTP server: a single file, commands noted down.
 class _Server {
   _Server(this.control);
   final ServerSocket control;
@@ -56,7 +56,7 @@ class _Server {
             case 'EPSV':
               say(old ? '500 mai sentito' : '229 ok (|||${await listen()}|)');
             case 'PASV':
-              // Indirizzo interno, da ignorare.
+              // Internal address, to be ignored.
               final p = await listen();
               say('227 ok (10,9,8,7,${p ~/ 256},${p % 256})');
             case 'RETR' when arg != 'liste/casa mia.m3u':
@@ -117,7 +117,7 @@ void main() {
       says('non trovato'),
     );
     await expectLater(ftpGet(server.url('/liste/')), says('nome del file'));
-    // Un a capo nel nome sarebbe un secondo comando.
+    // A line break in the name would be a second command.
     await expectLater(
       ftpGet(server.url('/a%0D%0ADELE%20b'), headers: login),
       says('non ammessi'),

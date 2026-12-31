@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copia questo file e `.env.example` (come `.env`) e avvia con:
+# Copy this file and `.env.example` (as `.env`) and start with:
 #   docker compose up -d --build
-# Nessun volume di Docker: tutto sta in cartelle normali accanto a questo file, quindi per un backup
-# basta copiare questa cartella a server fermo (docs/guide/backup.md).
-# «:Z» serve solo dove c'è SELinux (Fedora, RHEL e simili); altrove Docker lo ignora.
+# No Docker volume: everything lives in normal folders next to this file, so for a backup it is
+# enough to copy this folder with the server stopped (docs/guide/backup.md).
+# ":Z" is only needed where there is SELinux (Fedora, RHEL and the like); elsewhere Docker ignores
+# it.
 services:
   palinsestra:
     build:
@@ -20,12 +21,12 @@ services:
       TZ: ${TZ:-Europe/Rome}
       PALINSESTRA_SECRETS_FILE: /secrets/credentials.json
       PALINSESTRA_PUBLIC_URL: ${PALINSESTRA_PUBLIC_URL:-}
-      # Canali WorldLiveTV: attivi solo con `--profile wltv`.
+      # WorldLiveTV channels: on only with `--profile wltv`.
       PALINSESTRA_WLTV_URL: ${PALINSESTRA_WLTV_URL:-}
       PALINSESTRA_WLTV_TOKEN: ${PALINSESTRA_WLTV_TOKEN:-}
     volumes:
-      - ./data:/data:Z                # playlist, impostazioni, registrazioni, token
-      - ./secrets:/secrets:Z          # utenti e password delle playlist
+      - ./data:/data:Z                # playlists, settings, recordings, tokens
+      - ./secrets:/secrets:Z          # users and passwords of the playlists
       # - /mnt/nas/backup:/data/backups
       # - /mnt/nas/recordings:/data/recordings
     read_only: true

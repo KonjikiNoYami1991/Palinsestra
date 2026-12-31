@@ -16,7 +16,7 @@ void main() {
       directDownloadUrl('https://drive.google.com/open?id=XYZ'),
       'https://drive.google.com/uc?export=download&id=XYZ',
     );
-    // Cartelle e link strani: invariati.
+    // Folders and strange links: unchanged.
     const folder = 'https://drive.google.com/drive/folders/abc';
     expect(directDownloadUrl(folder), folder);
   });
@@ -26,7 +26,7 @@ void main() {
     expect(directDownloadUrl(share), '$share/download');
     expect(directDownloadUrl('$share/'), '$share/download');
     expect(directDownloadUrl('$share/download'), '$share/download');
-    // Un link corto qualunque non si tocca.
+    // Any other short link is not touched.
     expect(directDownloadUrl('https://x.example/s/abc'), endsWith('/s/abc'));
     expect(
       directDownloadUrl('webdavs://a:b@nas.example/dav/tv.m3u'),

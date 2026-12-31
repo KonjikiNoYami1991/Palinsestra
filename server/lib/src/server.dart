@@ -30,7 +30,7 @@ import 'viewing.dart';
 import 'vpn_keys.dart';
 import 'web_page.dart';
 
-/// Errore da mandare al client come JSON.
+/// Error to send to the client as JSON.
 final class ApiError implements Exception {
   const ApiError(this.status, this.code, this.message);
 
@@ -39,7 +39,7 @@ final class ApiError implements Exception {
   final String message;
 }
 
-/// Il server: API, playlist, guida, stream e pagina di amministrazione.
+/// The server: API, playlist, guide, streams and administration page.
 final class PalinsestraServer {
   PalinsestraServer._(
     this.config,
@@ -58,7 +58,8 @@ final class PalinsestraServer {
     this._vpnHelper,
   );
 
-  /// Avvia il server. Risponde subito; le playlist si caricano intanto.
+  /// Starts the server. It answers right away; the playlists load in the
+  /// meantime.
   static Future<PalinsestraServer> start(
     ServerConfig config, {
     required Backend backend,
@@ -74,7 +75,7 @@ final class PalinsestraServer {
     try {
       Directory(config.playlistDir).createSync(recursive: true);
     } on FileSystemException {
-      // Un disco scollegato o in sola lettura non deve impedire l'avvio.
+      // A disconnected or read-only disk must not prevent the start.
       log('La cartella delle playlist non è raggiungibile');
     }
     final root = config.dataDir.root;
@@ -102,7 +103,7 @@ final class PalinsestraServer {
         secrets: vpnKeys ?? FileSecretStore.beside(root),
         apply: backend.setRoutes,
         helper: vpnHelper,
-        // `no_proxy` inganna solo mpv, che qui non c'è.
+        // `no_proxy` only fools mpv, which is not here.
         environment: const {},
         log: log,
       ),
@@ -125,7 +126,7 @@ final class PalinsestraServer {
     server.films.start();
     unawaited(server.ready.then((_) => server._checkFilms()));
     server.recorder.start();
-    // Le regole aspettano la libreria: gli identificativi dei canali.
+    // The rules wait for the library: the channels' identifiers.
     server.auto.start();
     unawaited(server.ready.then((_) => server.auto.run()));
     return server;
@@ -139,8 +140,8 @@ final class PalinsestraServer {
   final ServerUsers users;
   final BackupJob backup;
 
-  /// Le VPN del server, le stesse dell'app: valgono per ciò che il server
-  /// scarica e inoltra, quindi per ogni dispositivo che ci si collega.
+  /// The server's VPNs, the same as the app's: they apply to what the server
+  /// downloads and relays, hence to every device that links to it.
   final VpnService vpn;
   late final CountryRescue _rescue = CountryRescue(vpn, resolver: hub.resolver);
   late final Recorder recorder = Recorder(
@@ -203,7 +204,7 @@ final class PalinsestraServer {
     log: _log,
   );
 
-  /// Mette Palinsestra sulle TV e la dà da scaricare ai telefoni.
+  /// Puts Palinsestra on TVs and offers it to phones for download.
   late final TvInstaller installer = TvInstaller(
     folder: Directory('${config.dataDir.root}/installers'),
     helper: _vpnHelper,
@@ -211,7 +212,7 @@ final class PalinsestraServer {
   );
   Timer? _installerIdle;
 
-  /// Prepara per i browser i flussi che da soli non leggono.
+  /// Prepares for browsers the streams they cannot read on their own.
   late final Converter converter = Converter(
     folder: Directory('${config.dataDir.cache}/web'),
     local: (path) => _self.resolve(
@@ -223,8 +224,8 @@ final class PalinsestraServer {
     log: _log,
   );
 
-  /// Chiave di ffmpeg, che legge dal server stesso: vive solo in memoria, così
-  /// nell'elenco dei processi non compare mai un token vero.
+  /// Key of ffmpeg, which reads from the server itself: it lives only in
+  /// memory, so a real token never appears in the process list.
   final _inside = newToken();
   final _listsPage = ListsPageTokens();
   final pairing = TvPairing();
@@ -237,18 +238,18 @@ final class PalinsestraServer {
   final _started = DateTime.now();
   late final StreamSubscription<LibraryUpdate> _updates;
 
-  /// Finito il primo caricamento delle playlist.
+  /// The first load of the playlists is finished.
   late final Future<void> ready;
 
-  /// `null` finché la libreria non è pronta: meglio dire "riprova" che dare
-  /// a un player una playlist vuota.
+  /// `null` until the library is ready: better to say "retry" than to give a
+  /// player an empty playlist.
   ChannelIndex? _index;
   LibraryUpdate? _latest;
   GroupNode? _tree;
 
   int get port => _http.port;
 
-  /// Il server visto da questa macchina.
+  /// The server as seen from this machine.
   Uri get _self => Uri(
     scheme: 'http',
     host: switch (_http.address.address) {
@@ -262,7 +263,7 @@ final class PalinsestraServer {
 
   Future<void> _load() async {
     try {
-      // Prima di qualunque download: ognuno deve sapere da dove passare.
+      // Before any download: everyone must know which way to go.
       await vpn.start();
       _apply(await backend.start());
       _log('Libreria pronta: ${_index?.channels.length ?? 0} canali');
@@ -278,7 +279,7 @@ final class PalinsestraServer {
     _reindex(fresh: u.library != null);
   }
 
-  /// La libreria, l'ordine dei gruppi o i numeri sono cambiati.
+  /// The library, the order of the groups or the numbers have changed.
   void _reindex({bool fresh = true}) {
     if (lists.library case final library? when fresh) {
       _index = ChannelIndex.of(
@@ -291,7 +292,7 @@ final class PalinsestraServer {
     devices.sync.libraryChanged();
   }
 
-  /// Sorgenti cambiate: film e serie seguono, senza far aspettare nessuno.
+  /// Sources changed: films and series follow, without making anyone wait.
   void _checkFilms({String? force}) => unawaited(
     films
         .check(force: force)
@@ -350,7 +351,7 @@ final class PalinsestraServer {
     } on VaultReadOnlyException catch (e) {
       await _error(res, HttpStatus.conflict, 'credentials', '$e');
     } on Object catch (e) {
-      // Solo il tipo: il testo potrebbe contenere indirizzi.
+      // Only the type: the text could contain addresses.
       _log('Errore interno su ${req.method}: ${e.runtimeType}');
       await _error(res, 500, 'internal', 'Errore interno del server');
     }
@@ -377,7 +378,7 @@ final class PalinsestraServer {
         'official': ?official?.toLink(),
       });
     } on Object {
-      // Risposta già iniziata: si può solo chiudere.
+      // Response already begun: all that can be done is close.
       await res.close().then<void>((_) {}, onError: (_) {});
     }
   }
@@ -423,7 +424,7 @@ final class PalinsestraServer {
           adminHtml,
           policy: '$_adminPolicy; img-src data:',
         );
-      // La scaricano telefoni e TV, che non hanno chiavi d'accesso.
+      // It is downloaded by phones and TVs, which have no access keys.
       case ['installa', ...final rest]:
         if (rest.isEmpty && !req.uri.path.endsWith('/')) {
           return req.response.redirect(Uri(path: 'installa/'));
@@ -441,7 +442,7 @@ final class PalinsestraServer {
         return _lists(req, rest);
       case ['tv']:
         if (req.uri.path.endsWith('/')) {
-          // Gli indirizzi della pagina sono relativi a "/tv".
+          // The page's addresses are relative to "/tv".
           return req.response.redirect(Uri(path: '../tv'));
         }
         return _asset(req, 'text/html', tvHtml, policy: _tvPolicy);
@@ -502,7 +503,7 @@ final class PalinsestraServer {
         return _channelVpn(req, _viewer(req));
       case ['health']:
         _allow(req, const {'GET', 'HEAD'});
-        // L'app per la TV controlla l'indirizzo da un'altra origine.
+        // The TV app checks the address from another origin.
         req.response.headers.set('Access-Control-Allow-Origin', '*');
         return _json(req.response, {'status': 'ok', 'ready': _index != null});
       case ['playlist.m3u' || 'playlist.m3u8']:
@@ -521,7 +522,7 @@ final class PalinsestraServer {
       case ['recordings', final id]:
         return _recordingFile(req, _viewer(req), id);
       case ['tv', 'recordings']:
-        // Chi può solo guardare vede solo quelle finite.
+        // Those who can only watch see only the finished ones.
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
         return _json(req.response, [
@@ -551,7 +552,7 @@ final class PalinsestraServer {
         return _viewing(req, _viewer(req));
       case ['sync']:
         return _sync(req, _viewer(req));
-      // Dalla TV e dall'app: ognuno solo per ciò che vede.
+      // From the TV and the app: each only for what they can see.
       case ['v1', 'recordings' || 'rules', ...]:
         final viewer = _viewer(req);
         if (!viewer.control) throw _denied;
@@ -569,12 +570,12 @@ final class PalinsestraServer {
     throw _notFound;
   }
 
-  /// La pagina `tv/remote/` sulle playlist del server: gruppi, ordine, LCN.
+  /// The `tv/remote/` page on the server's playlists: groups, order, LCN.
   Future<void> _lists(HttpRequest req, List<String> path) async {
     switch (path) {
       case []:
         if (!req.uri.path.endsWith('/')) {
-          // Gli indirizzi della pagina sono relativi a "/lists/".
+          // The page's addresses are relative to "/lists/".
           return req.response.redirect(Uri(path: 'lists/'));
         }
         return _asset(req, 'text/html', remoteHtml);
@@ -612,8 +613,8 @@ final class PalinsestraServer {
     throw _notFound;
   }
 
-  /// Preferiti e promemoria in comune tra i dispositivi di chi guarda: ognuno
-  /// i suoi, tutti insieme quelli del token comune.
+  /// Favourites and reminders shared among a viewer's devices: each user has
+  /// their own, those with the common token share theirs.
   Future<void> _sync(HttpRequest req, _Viewer viewer) async {
     _allow(req, const {'GET', 'PUT'});
     final owner = viewer.user?.id;
@@ -623,7 +624,7 @@ final class PalinsestraServer {
       final state = _typed<Map<String, Object?>>(body, 'state');
       if (state == null) throw const ApiError(400, 'invalid', 'state: manca');
       if (!shared.save(owner, rev, SyncState.fromJson(state))) {
-        // Un altro dispositivo è arrivato prima: riceve lo stato di adesso.
+        // Another device got there first: it receives the current state.
         req.response.statusCode = HttpStatus.conflict;
       }
     }
@@ -638,8 +639,8 @@ final class PalinsestraServer {
     throw const ApiError(405, 'method', 'Metodo non ammesso');
   }
 
-  /// Token dall'intestazione; nell'indirizzo solo per ciò che aprono i
-  /// player, così quello di amministrazione non finisce in cronologie e log.
+  /// Token from the header; in the address only for what players open, so the
+  /// administration one does not end up in histories and logs.
   void _needAdmin(HttpRequest req) {
     if (tokens.levelOf(_headerToken(req)) != AccessLevel.admin) throw _denied;
   }
@@ -650,17 +651,17 @@ final class PalinsestraServer {
     'Token mancante o non valido',
   );
 
-  /// Chi guarda: un utente, o "tutti" con il token comune dei player.
+  /// Who is watching: a user, or "everyone" with the players' common token.
   ///
-  /// Registrare si può solo con il token nell'intestazione: quello che sta
-  /// negli indirizzi serve a guardare e basta.
+  /// Recording is only possible with the token in the header: the one in the
+  /// addresses is for watching and nothing else.
   _Viewer _viewer(HttpRequest req, {String? token}) {
     final header = _headerToken(req);
     final given = header ?? token ?? req.uri.queryParameters['token'];
     final level = tokens.levelOf(given);
     if (level != AccessLevel.none &&
         !(level == AccessLevel.control && header == null)) {
-      // Negli indirizzi riscritti mai il token di amministrazione.
+      // Never the administration token in rewritten addresses.
       return _Viewer(
         tokens.player,
         null,
@@ -683,7 +684,7 @@ final class PalinsestraServer {
     throw _denied;
   }
 
-  /// Token per registrare di chi guarda con [token] (`null` se non può).
+  /// Recording token of whoever watches with [token] (`null` if they cannot).
   String? _controlFor(String? token) {
     if (token == null) return null;
     if (sameToken(token, tokens.player)) return tokens.control;
@@ -704,7 +705,7 @@ final class PalinsestraServer {
       "connect-src 'self'; form-action 'none'; base-uri 'none'; "
       "frame-ancestors 'none'";
 
-  /// Come sopra, più i loghi (ovunque siano) e i video.
+  /// As above, plus the logos (wherever they are) and the videos.
   static const _tvPolicy =
       "$_adminPolicy; img-src 'self' http: https: data:; "
       "media-src 'self' blob:";
@@ -741,7 +742,7 @@ final class PalinsestraServer {
     return req.response.close();
   }
 
-  // ----------------------------------------------------- uscite per i player
+  // ----------------------------------------------------- outputs for players
 
   ChannelIndex get _library =>
       _index ??
@@ -765,7 +766,7 @@ final class PalinsestraServer {
         resolver: hub.resolver,
       ),
     );
-    // Le registrazioni finite si vedono da ogni player, come un gruppo.
+    // Finished recordings can be seen from every player, as a group.
     for (final r in recorder.all) {
       if (r.state != RecordingState.done || !_seesRecording(viewer, r)) {
         continue;
@@ -787,8 +788,9 @@ final class PalinsestraServer {
     await req.response.close();
   }
 
-  /// Una registrazione si vede se si vede il suo canale. Se il canale non c'è
-  /// più, chi ha gruppi nascosti non la vede: potrebbe venire da uno di quelli.
+  /// A recording is visible if its channel is. If the channel no longer exists,
+  /// whoever has hidden groups does not see it: it could come from one of
+  /// those.
   bool _seesRecording(_Viewer viewer, Recording r) {
     final user = viewer.user;
     if (user == null) return true;
@@ -804,7 +806,7 @@ final class PalinsestraServer {
   }) async {
     _allow(req, const {'GET', 'HEAD'});
     final index = viewer.filter(_library);
-    // Una guida vuota sembrerebbe buona: i player la terrebbero per ore.
+    // An empty guide would look fine: players would keep it for hours.
     final guides = await backend.guides();
     if (guides.isNotEmpty && guides.every((g) => g.importedAt == null)) {
       throw const ApiError(
@@ -840,14 +842,14 @@ final class PalinsestraServer {
     _allow(req, const {'GET', 'HEAD'});
     final channel = _library[id];
     if (channel == null || !viewer.sees(channel)) throw _notFound;
-    // Alcuni player provano prima con HEAD: non si apre la sorgente.
+    // Some players try with HEAD first: the source is not opened.
     if (req.method == 'HEAD') return req.response.close();
     final query = 'token=${viewer.token}';
     try {
       await hub.serve(req, channel, query: query);
     } on StreamUnavailable catch (e) {
       if (e.official != null) rethrow;
-      // Forse è bloccato per Paese: come nell'app, si provano le sue VPN.
+      // Perhaps it is blocked by country: as in the app, its VPNs are tried.
       final route = channel.node.primary.route;
       if (vpn.profiles.isEmpty || vpn.decided(route)) rethrow;
       final why = await _rescue(channel.node);
@@ -877,7 +879,7 @@ final class PalinsestraServer {
     'rules': [for (final r in vpn.rules) r.toJson()],
   };
 
-  /// Gruppi e playlist che possono avere una VPN.
+  /// Groups and playlists that can have a VPN.
   List<Map<String, Object?>> _vpnTargets() {
     final out = <String, Map<String, Object?>>{};
     void visit(GroupNode g) {
@@ -891,7 +893,7 @@ final class PalinsestraServer {
     }
 
     if (_tree case final root?) visit(root);
-    // Con una playlist sola l'albero non la nomina.
+    // With a single playlist the tree does not name it.
     for (final c in _index?.channels ?? const <ServedChannel>[]) {
       final s = c.node.primary.source;
       out.putIfAbsent(
@@ -907,7 +909,7 @@ final class PalinsestraServer {
 
   VpnProfile _vpnProfile(String id) => vpn.profile(id) ?? (throw _notFound);
 
-  /// `null` = rete normale.
+  /// `null` = normal network.
   String? _vpnChoice(Map<String, Object?> body, String key) {
     final id = _text(body, key);
     if (id != null) _vpnProfile(id);
@@ -967,18 +969,18 @@ final class PalinsestraServer {
 
   static String _targetOf(ServedChannel c) => c.node.primary.route.first;
 
-  /// Da dove passa un canale, per chi guarda da un'app o da una TV collegata:
-  /// si legge e si sceglie. Con `of=group` o `of=playlist` vale per il suo
-  /// gruppo o la sua playlist. È una scelta per tutti, quindi chi è un utente
-  /// con i suoi limiti può solo leggere.
+  /// Which way a channel goes, for whoever watches from a linked app or TV:
+  /// it can be read and chosen. With `of=group` or `of=playlist` it applies to
+  /// its group or its playlist. It is a choice for everyone, so a user with
+  /// limits of their own can only read it.
   Future<void> _channelLink(HttpRequest req, _Viewer viewer) async {
     _allow(req, const {'GET'});
     final id = req.uri.queryParameters['channel'] ?? '';
-    // Con l'id di una variante si risponde comunque per il canale.
+    // With a variant's id the answer is still for the channel.
     final channel = _library[id.split('~').first];
     if (channel == null || !viewer.sees(channel)) throw _notFound;
-    // Il link del fornitore può contenere le credenziali dell'abbonamento:
-    // solo a chi amministra, o a chi ne ha avuto il permesso.
+    // The provider's link may contain the credentials of the subscription:
+    // only for the administrator, or for whoever has been allowed.
     final provider =
         tokens.levelOf(_headerToken(req)) == AccessLevel.admin ||
         (viewer.user?.providerLinks ?? false);
@@ -990,7 +992,8 @@ final class PalinsestraServer {
       final server = v.relayable(hub.resolver).firstOrNull == chosen
           ? '$base/stream/$vid?token=${viewer.token}'
           : null;
-      // Dei canali protetti si dà solo l'indirizzo, mai chiavi o licenze.
+      // For protected channels only the address is given, never keys or
+      // licences.
       final url = provider ? chosen.entry.streamUrl : server;
       if (url == null) continue;
       versions.add({
@@ -1045,7 +1048,7 @@ final class PalinsestraServer {
       'editable': viewer.user == null,
       'levels': [...levels.keys],
       'label': label,
-      // Una scelta fatta proprio qui; se non c'è vale quella più larga.
+      // A choice made right here; if there is none the wider one applies.
       'own': vpn.rule(target) != null,
       'vpn': vpn.profileOf(chosen)?.id,
       'inherited': vpn.profileOf(chosen.sublist(1))?.id,
@@ -1056,7 +1059,7 @@ final class PalinsestraServer {
     });
   }
 
-  /// File di una registrazione finita, con `Range` per saltare.
+  /// File of a finished recording, with `Range` for seeking.
   Future<void> _recordingFile(
     HttpRequest req,
     _Viewer viewer,
@@ -1103,13 +1106,13 @@ final class PalinsestraServer {
       if (req.method == 'GET') await res.addStream(file.openRead(start, end));
       await res.close();
     } on Object {
-      // Client andato via.
+      // Client gone.
     }
   }
 
-  // ------------------------------------------------------------ dal browser
+  // ------------------------------------------------------- from the browser
 
-  /// La pagina per guardare e ciò che le serve.
+  /// The page for watching and what it needs.
   Future<void> _web(HttpRequest req, List<String> path) async {
     switch (path) {
       case ['app.css']:
@@ -1152,8 +1155,8 @@ final class PalinsestraServer {
     throw _notFound;
   }
 
-  /// Prepara un canale, un replay, un film o una registrazione per un browser
-  /// che da solo non lo legge. Solo ciò che [viewer] può già vedere.
+  /// Prepares a channel, a catch-up, a film or a recording for a browser that
+  /// cannot read it on its own. Only what [viewer] can already see.
   Future<Map<String, Object?>> _prepare(
     Map<String, Object?> body,
     _Viewer viewer,
@@ -1200,10 +1203,10 @@ final class PalinsestraServer {
     );
   }
 
-  // --------------------------------------------------- replay, film e serie
+  // --------------------------------------------- catch-up, films and series
 
-  /// Rivede un programma dall'archivio della sorgente: `start` ed `end` in
-  /// secondi Unix, come li scrive la playlist.
+  /// Replays a programme from the source's archive: `start` and `end` in Unix
+  /// seconds, as the playlist writes them.
   Future<void> _replay(HttpRequest req, _Viewer viewer, String id) async {
     _allow(req, const {'GET', 'HEAD'});
     final channel = _library[id];
@@ -1255,8 +1258,8 @@ final class PalinsestraServer {
     _ => throw _notFound,
   };
 
-  /// Catalogo per la TV: `films/<movie|series>` (una pagina di titoli),
-  /// `…/categories`, `…/<id>` (scheda).
+  /// Catalogue for the TV: `films/<movie|series>` (a page of titles),
+  /// `…/categories`, `…/<id>` (title page).
   Future<void> _films(
     HttpRequest req,
     _Viewer viewer,
@@ -1290,7 +1293,7 @@ final class PalinsestraServer {
     return _json(req.response, data ?? (throw _notFound));
   }
 
-  /// Film ed episodi, con gli stessi indirizzi di un server Xtream Codes.
+  /// Films and episodes, with the same addresses as an Xtream Codes server.
   Future<void> _film(
     HttpRequest req,
     _Viewer viewer,
@@ -1312,9 +1315,9 @@ final class PalinsestraServer {
     await hub.serve(req, channel, query: 'token=${viewer.token}');
   }
 
-  /// `player_api.php`: film e serie per l'app e per i player che conoscono
-  /// Xtream Codes (utente qualsiasi, password = token dei player). I canali
-  /// restano nella playlist M3U.
+  /// `player_api.php`: films and series for the app and for players that know
+  /// Xtream Codes (any user, password = players' token). The channels stay in
+  /// the M3U playlist.
   Future<void> _xtream(HttpRequest req) async {
     _allow(req, const {'GET', 'POST'});
     final q = req.uri.queryParameters;
@@ -1380,7 +1383,7 @@ final class PalinsestraServer {
     }
   }
 
-  /// Film cominciati, visti e "La mia lista", in comune tra i dispositivi.
+  /// Films begun, watched and "My list", shared among the devices.
   Future<void> _viewing(HttpRequest req, _Viewer viewer) async {
     _allow(req, const {'GET', 'POST'});
     final owner = viewer.user?.id;
@@ -1418,7 +1421,7 @@ final class PalinsestraServer {
                 ],
               },
           ],
-          // Le scelte già fatte, per riaprirle: {id della playlist: {lista: [gruppi]}}.
+          // The choices already made, to reopen them: {playlist id: {list: [groups]}}.
           'chosen': await _worldLiveChosen(),
         });
       case ('POST', ['worldlive']):
@@ -1500,7 +1503,7 @@ final class PalinsestraServer {
       case ('POST', ['tv']):
         _pairTv(await _body(req));
         return _json(res, {'paired': true});
-      // Un dispositivo che guarda con questo token potrà anche registrare.
+      // A device that watches with this token will also be able to record.
       case ('POST', ['control']):
         final token = _text(await _body(req), 'token');
         final control = _controlFor(token);
@@ -1552,8 +1555,8 @@ final class PalinsestraServer {
     throw _notFound;
   }
 
-  /// Dispositivi associati al server e sincronia delle loro playlist. I
-  /// confronti vanno avanti da soli: la pagina ne segue lo stato.
+  /// Devices paired with the server and sync of their playlists. The
+  /// comparisons go on by themselves: the page follows their state.
   Future<void> _devices(HttpRequest req, List<String> path) async {
     final service = devices.service, sync = devices.sync;
     ManagedDevice device(String id) => devices[id] ?? (throw _notFound);
@@ -1609,7 +1612,7 @@ final class PalinsestraServer {
         if (missing == null || choice == null) throw _notFound;
         final work = sync.answer(d, missing, choice);
         later(work);
-        // Di solito basta un attimo; con una TV lenta la pagina non aspetta.
+        // A moment is usually enough; with a slow TV the page does not wait.
         await Future.any([
           work.onError<Object>((_, _) {}),
           Future<void>.delayed(const Duration(seconds: 5)),
@@ -1622,8 +1625,8 @@ final class PalinsestraServer {
     return _json(req.response, devices.toJson());
   }
 
-  /// Il componente resta aperto, con la chiave data alle TV, solo finché
-  /// qualcuno lo usa.
+  /// The component stays open, with the key given to the TVs, only as long as
+  /// someone is using it.
   Future<void> _useInstaller() async {
     void idle() {
       _installerIdle?.cancel();
@@ -1637,8 +1640,7 @@ final class PalinsestraServer {
     await installer.open();
   }
 
-  /// «Installa su una TV»: la pagina segue lo stato finché [TvInstaller]
-  /// lavora.
+  /// "Install on a TV": the page follows the state while [TvInstaller] works.
   Future<void> _installer(HttpRequest req, List<String> path) async {
     void later(Future<void> work) => unawaited(
       work.onError<Object>((e, _) => _log('Installatore: ${e.runtimeType}')),
@@ -1671,7 +1673,7 @@ final class PalinsestraServer {
     }
     switch ((req.method, path)) {
       case ('GET', []):
-        // Dopo un riavvio i file ci sono, ma vanno riletti.
+        // After a restart the files are there, but they must be read again.
         if (installer.available &&
             installer.packages.isEmpty &&
             installer.folder.existsSync() &&
@@ -1731,7 +1733,7 @@ final class PalinsestraServer {
 
   static const _maxPackage = 300 * 1000 * 1000;
 
-  /// Riceve un .apk o .ipk e ne tiene una copia, se è di Palinsestra.
+  /// Receives an .apk or .ipk and keeps a copy of it, if it is Palinsestra's.
   Future<void> _takePackage(HttpRequest req) async {
     final dir = await installer.folder.create(recursive: true);
     final file = File('${dir.path}/incoming-${newToken().substring(0, 8)}');
@@ -1758,8 +1760,8 @@ final class PalinsestraServer {
     }
   }
 
-  /// Registrazioni e regole, per chi amministra e per i dispositivi che
-  /// possono registrare: [viewer] tocca solo quelle dei canali che vede.
+  /// Recordings and rules, for the administrator and for the devices that can
+  /// record: [viewer] only touches those of the channels they can see.
   Future<void> _recordingApi(
     HttpRequest req,
     List<String> path,
@@ -1816,7 +1818,7 @@ final class PalinsestraServer {
     throw _notFound;
   }
 
-  /// Una regola su tutti i canali è affare di chi li vede tutti.
+  /// A rule on all channels is a matter for those who see them all.
   bool _seesRule(_Viewer viewer, RecordRule r) {
     if (viewer.user == null) return true;
     final c = _index?[r.channelId ?? ''];
@@ -1904,7 +1906,7 @@ final class PalinsestraServer {
     if (stop.difference(start) > Recorder.maxLength) {
       throw const ApiError(400, 'invalid', 'Al massimo 24 ore');
     }
-    // Per una registrazione futura lo spazio si ricontrolla quando comincia.
+    // For a future recording the space is checked again when it begins.
     if (!start.subtract(recorder.before).isAfter(now)) {
       if (await recorder.spaceProblem() case final problem?) {
         throw ApiError(HttpStatus.insufficientStorage, 'space', problem);
@@ -1962,7 +1964,7 @@ final class PalinsestraServer {
       },
   ];
 
-  /// Ricerca nella guida, per i prossimi 14 giorni.
+  /// Search in the guide, for the next 14 days.
   Future<List<Object?>> _search(HttpRequest req, _Viewer viewer) async {
     final text = (req.uri.queryParameters['q'] ?? '').trim();
     if (text.length < 2) {
@@ -1980,8 +1982,8 @@ final class PalinsestraServer {
     );
   }
 
-  /// Trasmissione che occupa la parte più lunga di una registrazione (così i
-  /// minuti in più prima e dopo non cambiano il nome).
+  /// Programme that takes up the longest part of a recording (this way the
+  /// extra minutes before and after do not change the name).
   Future<String?> _titleFor(String id, DateTime from, DateTime to) async {
     final c = _index?[id];
     final key = c == null ? null : _guideKey(c);
@@ -2030,17 +2032,17 @@ final class PalinsestraServer {
     ];
   }
 
-  /// Canali che la TV può vedere. I numeri seguono la regola di
-  /// [ChannelNumbers]: con `numbered` falso vale la posizione nell'elenco.
+  /// Channels the TV can see. The numbers follow the rule of [ChannelNumbers]:
+  /// with `numbered` false the position in the list applies.
   ///
-  /// Con [all] ci sono anche quelli che non si possono vedere, col perché:
-  /// chi guarda dal browser non deve chiedersi dove siano finiti.
+  /// With [all] there are also those that cannot be seen, with the reason:
+  /// whoever watches from the browser must not wonder where they went.
   Map<String, Object?> _tvChannels(_Viewer viewer, {bool all = false}) {
     final listed = _library.channels;
     final numbers = _library.numbers;
     final channels = <Object?>[];
     final seen = <ChannelKey>{};
-    // Per «Tutti» di ogni playlist: posizioni nell'elenco che si manda.
+    // For each playlist's "All": positions in the list being sent.
     final sent = <String, List<_Sent>>{};
     var skipped = 0;
     for (final c in listed) {
@@ -2079,11 +2081,13 @@ final class PalinsestraServer {
         'logo': c.node.primary.entry.tvgLogo,
         'kind': tvKind(c, hub.resolver),
         if (all) 'blocked': ?_blocked(c),
-        // Non passa dal server: la TV apre l'app o la pagina ufficiale.
+        // It does not go through the server: the TV opens the official app or
+        // page.
         if (c.relayable(hub.resolver).isEmpty) 'official': ?official?.toLink(),
-        // Già mostrato in un altro gruppo.
+        // Already shown in another group.
         if (!seen.add(c.node.key)) 'again': true,
-        // La prima è il canale stesso: il server la cambia da solo se cade.
+        // The first is the channel itself: the server changes it by itself if
+        // it drops.
         if (versions.length > 1) 'variants': variants,
         if (c.replay case (_, final info))
           'replayDays': info.days ?? CatchupInfo.defaultDays,
@@ -2094,7 +2098,7 @@ final class PalinsestraServer {
       'playlists': [for (final list in sent.values) _everything(list)],
       'numbered': listed.any((c) => numbers.of(c.node) != null),
       'skipped': skipped,
-      // Che cosa può fare questo dispositivo, oltre a guardare.
+      // What this device can do, besides watching.
       'features': {
         'recordings': viewer.user?.recordings ?? true,
         'films': films.any && (viewer.user?.films ?? true),
@@ -2103,8 +2107,9 @@ final class PalinsestraServer {
     };
   }
 
-  /// «Tutti» di una playlist, con la regola di [allInOrder]: posizioni in
-  /// `channels`. Chi sta in più gruppi ha anche le versioni di tutti.
+  /// A playlist's "All", with the rule of [allInOrder]: positions in
+  /// `channels`. A channel in several groups also has the versions from all of
+  /// them.
   Map<String, Object?> _everything(List<_Sent> list) {
     final numbers = _library.numbers;
     final source = list.first.channel.node.primary.source;
@@ -2125,7 +2130,7 @@ final class PalinsestraServer {
           : AllOrder.list.name,
       'channels': [
         for (final parts in all)
-          // Una presenza che il server non sa aprire non è una versione.
+          // An occurrence the server cannot open is not a version.
           switch ([
             for (final p in parts)
               if (_opens(p.channel)) p,
@@ -2146,8 +2151,8 @@ final class PalinsestraServer {
     final free = <Object?>[], blocked = <Object?>[];
     for (final p in parts) {
       final node = p.channel.node;
-      // Senza lo stesso `tvg-id` il nome uguale non basta per passare da soli
-      // a un'altra versione.
+      // Without the same `tvg-id` an equal name is not enough to switch to
+      // another version automatically.
       final sure =
           identical(p, parts.first) || (id != null && node.primary.tvgId == id);
       (node.geoBlocked ? blocked : free).addAll([
@@ -2167,7 +2172,7 @@ final class PalinsestraServer {
     return [...free, ...blocked];
   }
 
-  /// Perché il server non può dare un canale a un browser (`null` = può).
+  /// Why the server cannot give a channel to a browser (`null` = it can).
   String? _blocked(ServedChannel c) {
     if (c.official != null) return null;
     final v = c.relayable(hub.resolver).firstOrNull;
@@ -2180,7 +2185,7 @@ final class PalinsestraServer {
     return url.startsWith('plugin:') ? 'plugin' : 'protocol';
   }
 
-  /// In onda e a seguire, solo per i canali sullo schermo (`ids`).
+  /// Now and next, only for the channels on screen (`ids`).
   Future<Map<String, Object?>> _tvNow(HttpRequest req, _Viewer viewer) async {
     final index = _library;
     final ids = (req.uri.queryParameters['ids'] ?? '').split(',').take(50);
@@ -2198,8 +2203,9 @@ final class PalinsestraServer {
     };
   }
 
-  /// Programmi tra `from` e `to` (al massimo un giorno) di più canali (`ids`):
-  /// la guida a griglia ne chiede una schermata per volta.
+  /// Programmes between `from` and `to` (one day at most) of several channels
+  /// (`ids`):
+  /// the grid guide asks for one screenful at a time.
   Future<Map<String, Object?>> _tvGuide(HttpRequest req, _Viewer viewer) async {
     final index = _library;
     final ids = (req.uri.queryParameters['ids'] ?? '').split(',').take(50);
@@ -2230,8 +2236,8 @@ final class PalinsestraServer {
         (throw ApiError(400, 'invalid', '$name: data non valida'));
   }
 
-  /// Chi amministra scrive il codice mostrato dalla TV; con `user` la TV vede
-  /// solo ciò che vede quell'utente.
+  /// The administrator types the code shown by the TV; with `user` the TV sees
+  /// only what that user sees.
   void _pairTv(Map<String, Object?> body) {
     final code = (_text(body, 'code') ?? '').replaceAll(RegExp(r'\s'), '');
     final id = _text(body, 'user');
@@ -2275,7 +2281,7 @@ final class PalinsestraServer {
 
   static String? _time(DateTime? t) => t?.toUtc().toIso8601String();
 
-  // --------------------------------------------------------------- sorgenti
+  // ---------------------------------------------------------------- sources
 
   Future<List<Map<String, Object?>>> _sources() async {
     final all = await _readSources(backend);
@@ -2303,8 +2309,8 @@ final class PalinsestraServer {
       (await _sources()).where((s) => s['id'] == id).firstOrNull ??
       (throw _notFound);
 
-  /// Il componente di WorldLiveTV, se il server ne ha uno: è lui a dare
-  /// l'elenco delle liste e a comporne l'indirizzo.
+  /// The WorldLiveTV component, if the server has one: it is the one that gives
+  /// the list of the lists and puts together their address.
   WltvCatalog _worldLive() => switch (hub.resolver) {
     final WltvCatalog catalog => catalog,
     _ => throw const ApiError(
@@ -2319,8 +2325,8 @@ final class PalinsestraServer {
     ),
   };
 
-  /// Aggiunge la lista di WorldLiveTV con le liste e i gruppi scelti:
-  /// `picks` = `{id lista: [id gruppi]}`, nessun gruppo = tutta la lista.
+  /// Adds the WorldLiveTV list with the chosen lists and groups:
+  /// `picks` = `{list id: [group ids]}`, no group = the whole list.
   Future<String> _addWorldLive(Map<String, Object?> body) async {
     final picks = <String, Set<String>>{};
     if (body['picks'] case final Map<String, Object?> raw) {
@@ -2354,7 +2360,7 @@ final class PalinsestraServer {
     return id;
   }
 
-  /// Scelte di liste e gruppi delle playlist WorldLiveTV (nessun indirizzo).
+  /// Choices of lists and groups of the WorldLiveTV playlists (no address).
   File get _worldLiveFile => File('${config.dataDir.root}/worldlive.json');
 
   Future<Map<String, Object?>> _worldLiveChosen() async {
@@ -2363,7 +2369,7 @@ final class PalinsestraServer {
       saved =
           jsonDecode(_worldLiveFile.readAsStringSync()) as Map<String, Object?>;
     } on Object {
-      return {}; // nessun file, o illeggibile
+      return {}; // no file, or unreadable
     }
     final ids = {for (final e in await _readSources(backend)) e.$1.id};
     return saved..removeWhere((id, _) => !ids.contains(id));
@@ -2381,7 +2387,7 @@ final class PalinsestraServer {
       throw const ApiError(400, 'invalid', 'id: solo lettere, cifre, - e _');
     }
     final all = await _readSources(backend);
-    // L'id dà il nome al file di cache: su Windows le maiuscole non contano.
+    // The id names the cache file: on Windows case does not count.
     if (all.any((e) => e.$1.id.toLowerCase() == id.toLowerCase())) {
       throw const ApiError(
         409,
@@ -2433,8 +2439,8 @@ final class PalinsestraServer {
     _apply(await backend.editSource(next));
   }
 
-  /// Controlla un indirizzo e ne toglie le credenziali (salvate a parte con
-  /// la chiave [credentialKey]).
+  /// Checks an address and removes its credentials (saved separately with key
+  /// [credentialKey]).
   Future<(SourceKind, String)> _location(
     String credentialKey,
     String raw,
@@ -2445,7 +2451,7 @@ final class PalinsestraServer {
     }
     final extracted = extractCredentials(text);
     if (extracted.credentials case final c?) {
-      // I segnaposto scritti a mano non sono credenziali da salvare.
+      // Placeholders typed by hand are not credentials to save.
       if (!SourceCredentials.placeholder.hasMatch(text)) {
         await backend.credentials.write(credentialKey, c);
         return (SourceKind.url, extracted.template);
@@ -2454,8 +2460,9 @@ final class PalinsestraServer {
     return (SourceKind.url, text);
   }
 
-  /// File ammessi solo dentro [ServerConfig.playlistDir], collegamenti
-  /// compresi: chi ha il token non deve poter leggere altro dal disco.
+  /// Files allowed only inside [ServerConfig.playlistDir], links included:
+  /// whoever has the token must not be able to read anything else from the
+  /// disk.
   String _playlistFile(String name) {
     const outside = ApiError(
       400,
@@ -2473,7 +2480,7 @@ final class PalinsestraServer {
     }
   }
 
-  // ------------------------------------------------------------------ guide
+  // ----------------------------------------------------------------- guides
 
   Future<List<Object?>> _guides() async => [
     for (final g in await backend.guides())
@@ -2513,7 +2520,7 @@ final class PalinsestraServer {
     );
   }
 
-  // ------------------------------------------------- impostazioni e utenti
+  // ---------------------------------------------------- settings and users
 
   /// Chiede l'aggiornamento, se è il momento: mai durante una registrazione,
   /// perché alla fine il server si riavvia.
@@ -2565,7 +2572,7 @@ final class PalinsestraServer {
       ..keep = settings.backupKeep;
   }
 
-  /// Gruppi dei canali nell'ordine dell'albero, contenitori compresi.
+  /// Channel groups in tree order, containers included.
   List<String> _groups() => {
     for (final c in _library.channels)
       for (var n = 1; n <= c.group.length; n++)
@@ -2615,7 +2622,7 @@ final class PalinsestraServer {
           'providerLinks': u.providerLinks,
           'playlistUrl': '$base/playlist.m3u?token=${u.token}',
           'guideUrl': '$base/epg.xml.gz?token=${u.token}',
-          // Dopo «#» l'indirizzo non arriva mai a un server né a un registro.
+          // After "#" the address never reaches a server or a log.
           'webUrl': '$base/#entra=${_controlFor(u.token) ?? u.token}',
         },
     ];
@@ -2630,7 +2637,7 @@ final class PalinsestraServer {
       },
   ];
 
-  // ------------------------------------------------------------------ corpo
+  // ------------------------------------------------------------------- body
 
   static Future<Map<String, Object?>> _body(
     HttpRequest req, {
@@ -2677,15 +2684,15 @@ final class PalinsestraServer {
   }
 }
 
-/// Chi sta guardando: il token da scrivere nei suoi indirizzi e, se non è
-/// quello comune, l'utente.
+/// Who is watching: the token to write in their addresses and, if it is not the
+/// common one, the user.
 final class _Viewer {
   const _Viewer(this.token, this.user, {this.control = false});
 
   final String token;
   final ServerUser? user;
 
-  /// Può registrare.
+  /// Can record.
   final bool control;
 
   bool sees(ServedChannel c) => user?.sees(c) ?? true;
@@ -2694,8 +2701,8 @@ final class _Viewer {
       user == null ? index : index.where(sees);
 }
 
-// Funzioni a sé: le closure mandate all'isolate degli archivi non devono
-// portarsi dietro il server (socket e timer non si possono trasferire).
+// Standalone functions: closures sent to the databases' isolate must not carry
+// the server along (sockets and timers cannot be transferred).
 
 Future<List<(PlaylistSource, SourceStatus?)>> _readSources(Backend b) => b.run(
   (s) => [
@@ -2703,7 +2710,7 @@ Future<List<(PlaylistSource, SourceStatus?)>> _readSources(Backend b) => b.run(
   ],
 );
 
-/// Un canale mandato alla TV: posizione nell'elenco e versioni.
+/// A channel sent to the TV: position in the list and versions.
 typedef _Sent = ({
   int at,
   ServedChannel channel,

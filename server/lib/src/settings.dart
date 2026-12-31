@@ -6,10 +6,10 @@ import 'dart:io';
 import 'config.dart';
 import 'json_file.dart';
 
-/// Impostazioni generali del server, regolabili dalla pagina web.
+/// General settings of the server, adjustable from the web page.
 ///
-/// Si salvano solo i valori scelti lì: gli altri vengono dalle variabili
-/// d'ambiente ([ServerConfig]), che restano il valore di partenza.
+/// Only the values chosen there are saved: the others come from the environment
+/// variables ([ServerConfig]), which remain the starting value.
 final class ServerSettings {
   ServerSettings._(this._config, this._file, this._saved);
 
@@ -21,7 +21,7 @@ final class ServerSettings {
     final saved = <String, Object>{};
     if (readJsonFile(file, log) case final Map<String, Object?> data) {
       for (final MapEntry(:key, :value) in data.entries) {
-        // Un valore non più valido vale come "non scelto".
+        // A value that is no longer valid counts as "not chosen".
         if (value != null && _problem(key, value) == null) saved[key] = value;
       }
     }
@@ -52,7 +52,7 @@ final class ServerSettings {
   static const defaultMarginBefore = 2;
   static const defaultMarginAfter = 10;
 
-  /// Quanti video si convertono insieme per i browser (zero = nessuno).
+  /// How many videos are converted together for browsers (zero = none).
   int get maxConversions =>
       _saved['maxConversions'] as int? ?? defaultMaxConversions;
   static const defaultMaxConversions = 2;
@@ -62,7 +62,7 @@ final class ServerSettings {
   int get updateHours => _saved['updateHours'] as int? ?? defaultUpdateHours;
   static const defaultUpdateHours = 6;
 
-  /// Zero = mai.
+  /// Zero = never.
   int get backupHours =>
       _saved['backupHours'] as int? ?? _config.backupEvery.inHours;
   int get backupKeep => _saved['backupKeep'] as int? ?? _config.backupKeep;
@@ -81,8 +81,8 @@ final class ServerSettings {
         : '$key: serve un numero intero tra $min e $max';
   }
 
-  /// Applica [changes] tutte insieme o nessuna; `null` torna al valore di
-  /// partenza. Lancia [FormatException] con un messaggio da mostrare.
+  /// Applies [changes] all together or none; `null` goes back to the starting
+  /// value. Throws [FormatException] with a message to show.
   void update(Map<String, Object?> changes) {
     final next = {..._saved};
     for (final MapEntry(:key, :value) in changes.entries) {

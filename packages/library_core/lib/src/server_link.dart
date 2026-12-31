@@ -9,42 +9,42 @@ import 'package:storage_core/storage_core.dart';
 
 import 'sync.dart';
 
-/// Collegamento a un server Palinsestra non riuscito, con un messaggio già
-/// adatto all'utente (mai token o indirizzi).
+/// Failed link to a Palinsestra server, with a message already suitable for the
+/// user (never tokens or addresses).
 final class ServerLinkException implements Exception {
   const ServerLinkException(this.message, {this.unauthorized = false});
 
   final String message;
 
-  /// Il token non va (più) bene: va chiesto di nuovo.
+  /// The token is not good (any more): it must be asked for again.
   final bool unauthorized;
 
   @override
   String toString() => message;
 }
 
-/// Collegamento a un Palinsestra Server (`server/`): controlla indirizzo e
-/// token e ricava l'indirizzo della playlist unificata, che l'app usa poi
-/// come una sorgente qualsiasi (guida compresa).
+/// Link to a Palinsestra Server (`server/`): checks address and token and
+/// derives the address of the unified playlist, which the app then uses like
+/// any other source (guide included).
 ///
-/// Va bene sia il token di amministrazione sia quello dei player: nel primo
-/// caso si chiede al server quello dei player e si tiene **solo** quello.
+/// Both the administration token and the players' one are fine: in the first
+/// case the server is asked for the players' one and **only** that is kept.
 final class ServerLink {
   const ServerLink._(this.playlistUrl, this.control);
 
-  /// Porta predefinita del server.
+  /// The server's default port.
   static const defaultPort = 8750;
 
-  /// Playlist unificata, con il token dei player.
+  /// Unified playlist, with the players' token.
   final String playlistUrl;
 
-  /// Token per registrare (`null` se si è dato solo quello dei player, o se
-  /// il server è di una versione che non lo conosce).
+  /// Token for recording (`null` if only the players' one was given, or if the
+  /// server is a version that does not know it).
   final String? control;
 
-  /// Indirizzo base da ciò che scrive l'utente: `192.168.1.5`, `nas:9000`,
-  /// `https://tv.example/iptv`, o l'indirizzo della playlist copiato dalla
-  /// pagina del server (allora c'è anche il token). `null` se non è valido.
+  /// Base address from what the user types: `192.168.1.5`, `nas:9000`,
+  /// `https://tv.example/iptv`, or the playlist address copied from the server
+  /// page (then the token is there too). `null` if it is not valid.
   static ({Uri base, String? token})? parseAddress(String text) {
     final raw = text.trim();
     if (raw.isEmpty) return null;
@@ -110,7 +110,7 @@ final class ServerLink {
         token: token,
         method: 'HEAD',
       );
-      // 503: token giusto, il server sta ancora caricando le playlist.
+      // 503: right token, the server is still loading the playlists.
       if (playlistCode != HttpStatus.ok &&
           playlistCode != HttpStatus.serviceUnavailable) {
         throw const ServerLinkException('Il server non riconosce il token');
@@ -128,15 +128,15 @@ final class ServerLink {
     );
   }
 
-  /// Come [controlFor], per un server già collegato.
+  /// Like [controlFor], for a server already linked.
   static Future<String?> askControl(Uri base, String admin, String player) =>
       _talk(
         const Duration(seconds: 10),
         (c) => controlFor(c, base, admin: admin, player: player),
       );
 
-  /// Con il token di amministrazione chiede quello per registrare di chi
-  /// guarda con [player], così sul dispositivo resta solo il secondo.
+  /// With the administration token it asks for the recording token of whoever
+  /// watches with [player], so only the second one stays on the device.
   static Future<String?> controlFor(
     HttpClient client,
     Uri base, {
@@ -158,21 +158,21 @@ final class ServerLink {
   }
 }
 
-/// Collegamento con un codice, per chi ha solo un telecomando: il dispositivo
-/// mostra [code], chi amministra lo scrive nella pagina del server («Collega
-/// una TV») e il dispositivo ritira il suo token con [collect]. È lo stesso
-/// abbinamento della TV LG: nessun token da scrivere.
+/// Linking with a code, for those who only have a remote control: the device
+/// shows [code], the administrator types it in the server page ("Link a TV")
+/// and the device collects its token with [collect]. It is the same pairing as
+/// the LG TV's: no token to type.
 final class ServerPairing {
   const ServerPairing._(this.base, this.code, this._key);
 
-  /// Indirizzo del server, con la barra finale.
+  /// The server's address, with the trailing slash.
   final Uri base;
 
-  /// Sei cifre, da mostrare. Vale dieci minuti e una volta sola.
+  /// Six digits, to be shown. Valid for ten minutes and only once.
   final String code;
   final String _key;
 
-  /// Chiede un codice al server scritto in [address].
+  /// Asks the server typed in [address] for a code.
   static Future<ServerPairing> begin(
     String address, {
     Duration timeout = const Duration(seconds: 10),
@@ -205,8 +205,8 @@ final class ServerPairing {
     });
   }
 
-  /// `null` finché nessuno ha scritto il codice. Lancia
-  /// [ServerLinkException] se il codice è scaduto.
+  /// `null` until someone types the code. Throws [ServerLinkException] if the
+  /// code has expired.
   Future<ServerLink?> collect({
     Duration timeout = const Duration(seconds: 10),
   }) => _talk(timeout, (client) async {
@@ -229,8 +229,8 @@ final class ServerPairing {
   });
 }
 
-/// Una conversazione con un server: tempo massimo ed errori di rete tradotti
-/// in [ServerLinkException].
+/// A conversation with a server: maximum time and network errors translated
+/// into [ServerLinkException].
 Future<T> _talk<T>(
   Duration timeout,
   Future<T> Function(HttpClient client) body,
@@ -256,7 +256,7 @@ const _unreachable = ServerLinkException(
   'Server non raggiungibile: controlla indirizzo e porta',
 );
 
-/// Prima di mandare un token si controlla con chi si sta parlando.
+/// Before sending a token, check who you are talking to.
 Future<void> _checkServer(HttpClient client, Uri base) async {
   final (code, health) = await _send(client, base.resolve('health'));
   if (code == HttpStatus.forbidden &&
@@ -273,7 +273,7 @@ Future<void> _checkServer(HttpClient client, Uri base) async {
   }
 }
 
-/// Codice e corpo JSON della risposta (`null` se non è JSON).
+/// Code and JSON body of the response (`null` if it is not JSON).
 Future<(int, Object?)> _send(
   HttpClient client,
   Uri uri, {
@@ -282,7 +282,7 @@ Future<(int, Object?)> _send(
   Object? body,
 }) async {
   final req = await client.openUrl(method, uri);
-  // Un rinvio porterebbe il token altrove.
+  // A redirect would take the token elsewhere.
   req.followRedirects = false;
   if (token != null) {
     req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
@@ -300,11 +300,11 @@ Future<(int, Object?)> _send(
   try {
     return (res.statusCode, jsonDecode(utf8.decode(bytes)));
   } on FormatException {
-    return (res.statusCode, null); // Non è JSON: basta il codice.
+    return (res.statusCode, null); // It is not JSON: the code is enough.
   }
 }
 
-/// Una registrazione del server, vista dall'app.
+/// A recording of the server, as seen by the app.
 final class ServerRecording {
   const ServerRecording({
     required this.id,
@@ -326,25 +326,25 @@ final class ServerRecording {
   final String channelId;
   final String title;
 
-  /// Orario della trasmissione: il server registra anche i margini
-  /// [before] e [after].
+  /// Time of the programme: the server also records the margins [before] and
+  /// [after].
   final DateTime start;
   final DateTime stop;
   final Duration before;
   final Duration after;
 
-  /// `scheduled`, `recording`, `done` o `failed`.
+  /// `scheduled`, `recording`, `done` or `failed`.
   final String state;
 
-  /// Ultimo problema segnalato dal server.
+  /// Last problem reported by the server.
   final String? error;
 
-  /// Nome del canale.
+  /// Name of the channel.
   final String channel;
   final int bytes;
   final bool paused;
 
-  /// Da guardare, se è finita (contiene il token dei player).
+  /// To watch, if it is finished (it contains the players' token).
   final String? url;
 
   bool get done => state == 'done';
@@ -382,11 +382,11 @@ final class ServerRecording {
   }
 }
 
-/// Una regola di registrazione automatica del server.
+/// An automatic recording rule of the server.
 final class ServerRule {
   const ServerRule._(this._json);
 
-  /// Così com'è arrivata: si rimanda intera.
+  /// Just as it arrived: it is sent back whole.
   final Map<String, Object?> _json;
 
   String get id => _json['id']! as String;
@@ -394,7 +394,7 @@ final class ServerRule {
   String? get channel => _json['channel'] as String?;
   bool get enabled => _json['enabled'] != false;
 
-  /// Registrazioni già in programma.
+  /// Recordings already scheduled.
   int get planned => _json['planned'] as int? ?? 0;
 
   static List<ServerRule> _all(Object? data) => [
@@ -404,9 +404,9 @@ final class ServerRule {
   ];
 }
 
-/// Registrazioni di un Palinsestra Server. Serve il token per registrare
-/// ([ServerLink.askControl]) o quello di amministrazione: quello dei player
-/// permette solo di guardare.
+/// Recordings of a Palinsestra Server. They need the recording token
+/// ([ServerLink.askControl]) or the administration one: the players' one only
+/// allows watching.
 final class ServerAdmin {
   const ServerAdmin(
     this.base,
@@ -414,15 +414,15 @@ final class ServerAdmin {
     this.timeout = const Duration(seconds: 10),
   });
 
-  /// Indirizzo del server, con la barra finale.
+  /// The server's address, with the trailing slash.
   final Uri base;
   final String token;
   final Duration timeout;
 
   static final _stream = RegExp(r'^(.*/)stream/([0-9a-f]{20})$');
 
-  /// Server e canale da un indirizzo di stream dato dal server
-  /// (`…/stream/<id>?token=…`); `null` per tutti gli altri indirizzi.
+  /// Server and channel from a stream address given by the server
+  /// (`…/stream/<id>?token=…`); `null` for all other addresses.
   static ({Uri base, String channelId})? parseStream(String url) {
     final u = Uri.tryParse(url.trim());
     if (u == null || !(u.isScheme('http') || u.isScheme('https'))) return null;
@@ -445,15 +445,15 @@ final class ServerAdmin {
 
   Future<List<ServerRecording>> recordings() => _call('GET', 'recordings');
 
-  /// Programma una registrazione; senza [start] comincia subito. Senza
-  /// [title] il server usa quello della sua guida.
+  /// Schedules a recording; without [start] it begins right away. Without
+  /// [title] the server uses the one from its guide.
   Future<List<ServerRecording>> record({
     required String channelId,
     required DateTime stop,
     DateTime? start,
     String? title,
   }) {
-    // Il server rifiuta caratteri di controllo e titoli oltre 200.
+    // The server refuses control characters and titles over 200.
     var name = (title ?? '').replaceAll(RegExp(r'[\x00-\x1f]+'), ' ').trim();
     if (name.length > 200) {
       name = String.fromCharCodes(name.runes.take(100)).trim();
@@ -466,8 +466,8 @@ final class ServerAdmin {
     });
   }
 
-  /// Toglie una registrazione in programma; se intanto è cominciata la ferma
-  /// **tenendo il file**. Quelle finite non si toccano.
+  /// Removes a scheduled recording; if it has begun in the meantime it stops it
+  /// **keeping the file**. Finished ones are not touched.
   Future<List<ServerRecording>> cancel(String id) async {
     final all = await recordings();
     final r = all.where((r) => r.id == id).firstOrNull;
@@ -477,7 +477,7 @@ final class ServerAdmin {
     return all;
   }
 
-  /// Elimina una registrazione, file compreso.
+  /// Deletes a recording, file included.
   Future<List<ServerRecording>> delete(String id) =>
       _call('DELETE', 'recordings/$id');
 
@@ -487,7 +487,7 @@ final class ServerAdmin {
   Future<List<ServerRule>> rules() async =>
       ServerRule._all(await _ask('GET', 'rules'));
 
-  /// Registra ogni nuova puntata di [title] sul canale.
+  /// Records every new episode of [title] on the channel.
   Future<List<ServerRule>> always(String title, String channelId) async =>
       ServerRule._all(
         await _ask('POST', 'rules', {
@@ -549,7 +549,7 @@ final class ServerAdmin {
       });
 }
 
-/// Stato condiviso tra i dispositivi di chi usa lo stesso token dei player.
+/// State shared among the devices of whoever uses the same players' token.
 final class ServerSync {
   const ServerSync(
     this.base,
@@ -557,15 +557,16 @@ final class ServerSync {
     this.timeout = const Duration(seconds: 10),
   });
 
-  /// Indirizzo del server, con la barra finale.
+  /// The server's address, with the trailing slash.
   final Uri base;
 
-  /// Token dei player (di tutti o di un utente): ognuno ha il suo stato.
+  /// Players' token (everyone's or a user's): each has its own state.
   final String token;
   final Duration timeout;
 
-  /// Legge lo stato, lo passa a [change] e salva il risultato. Se intanto un
-  /// altro dispositivo ha scritto, si ricomincia da ciò che c'è adesso.
+  /// Reads the state, passes it to [change] and saves the result. If another
+  /// device has written in the meantime, it starts again from what is there
+  /// now.
   Future<SyncState> update(SyncState Function(SyncState remote) change) =>
       _talk(timeout, (client) async {
         await _checkServer(client, base);
@@ -612,9 +613,9 @@ final class ServerSync {
   }
 }
 
-/// Film cominciati, visti e "La mia lista", in comune tra i dispositivi che
-/// guardano dallo stesso server. Le voci sono quelle di `server/`,
-/// `viewing.dart`: vince la più recente.
+/// Films begun, watched and "My list", shared among the devices that watch from
+/// the same server. The entries are those of `server/`, `viewing.dart`: the
+/// most recent wins.
 final class ServerViewing {
   const ServerViewing(
     this.base,
@@ -622,14 +623,14 @@ final class ServerViewing {
     this.timeout = const Duration(seconds: 10),
   });
 
-  /// Indirizzo del server, con la barra finale.
+  /// The server's address, with the trailing slash.
   final Uri base;
 
-  /// Token dei player: ognuno ha i suoi.
+  /// Players' token: each has their own.
   final String token;
   final Duration timeout;
 
-  /// Manda le modifiche (se ce ne sono) e riceve tutto.
+  /// Sends the edits (if any) and receives everything.
   Future<
     ({List<Map<String, Object?>> entries, List<Map<String, Object?>> list})
   >
@@ -657,7 +658,7 @@ final class ServerViewing {
   });
 }
 
-/// Da dove passa un canale del server, il suo gruppo o la sua playlist.
+/// Which way a channel of the server, its group or its playlist goes.
 final class ServerVpnChoice {
   const ServerVpnChoice({
     required this.level,
@@ -671,26 +672,26 @@ final class ServerVpnChoice {
     required this.profiles,
   });
 
-  /// `channel`, `group` o `playlist`, e quali di questi si possono scegliere.
+  /// `channel`, `group` or `playlist`, and which of these can be chosen.
   final String level;
   final List<String> levels;
   final String label;
 
-  /// Le VPN del server sono accese.
+  /// The server's VPNs are on.
   final bool enabled;
 
-  /// Chi guarda può cambiare la scelta, che vale per tutto il server.
+  /// The viewer can change the choice, which applies to the whole server.
   final bool editable;
 
-  /// C'è una scelta fatta proprio a questo livello.
+  /// There is a choice made at this very level.
   final bool own;
 
-  /// Id della VPN da cui passa adesso, e di quella che si userebbe senza la
-  /// scelta di questo livello (`null` = rete normale).
+  /// Id of the VPN it goes through now, and of the one that would be used
+  /// without this level's choice (`null` = normal network).
   final String? vpn;
   final String? inherited;
 
-  /// Id e nome di ogni VPN del server.
+  /// Id and name of each VPN of the server.
   final List<({String id, String name})> profiles;
 
   String nameOf(String? id) =>
@@ -720,8 +721,9 @@ final class ServerVpnChoice {
   };
 }
 
-/// Le VPN di un Palinsestra Server, scelte da un'app collegata: il flusso
-/// arriva già dal server, quindi è lui che deve passare dalla VPN.
+/// The VPNs of a Palinsestra Server, chosen from a linked app: the stream
+/// already comes from the server, so it is the server that must go through the
+/// VPN.
 final class ServerVpn {
   const ServerVpn(
     this.base,
@@ -730,7 +732,7 @@ final class ServerVpn {
     this.timeout = const Duration(seconds: 20),
   });
 
-  /// Da un indirizzo di stream dato dal server; `null` per tutti gli altri.
+  /// From a stream address given by the server; `null` for all others.
   static ServerVpn? ofStream(String url) {
     final s = ServerAdmin.parseStream(url);
     final token = Uri.tryParse(url.trim())?.queryParameters['token'];
@@ -746,11 +748,11 @@ final class ServerVpn {
 
   Future<ServerVpnChoice> read([String level = 'channel']) => _call(level);
 
-  /// Passa dalla VPN [id]; `null` = rete normale.
+  /// Goes through VPN [id]; `null` = normal network.
   Future<ServerVpnChoice> choose(String level, String? id) =>
       _call(level, {'vpn': id});
 
-  /// Torna a seguire il gruppo, la playlist o la scelta generale.
+  /// Goes back to following the group, the playlist or the general choice.
   Future<ServerVpnChoice> inherit(String level) =>
       _call(level, const {'inherit': true});
 

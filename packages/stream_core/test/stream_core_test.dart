@@ -87,13 +87,13 @@ void main() {
     expect(h.rate(now), 8000000);
     expect(h.averageRate, closeTo(8000000, 200000));
     expect(h.quality, RecordingQuality.good);
-    // Un'attesa breve o senza errori non è un buco.
+    // A short wait or one without errors is not a gap.
     h.received(1, now.add(const Duration(seconds: 2)), broken: true);
     expect(h.holeCount, 0);
     h.received(1, now.add(const Duration(seconds: 12)), broken: true);
     expect(h.lost, const Duration(seconds: 10));
     expect(h.quality, RecordingQuality.poor);
-    // Una pausa voluta non conta.
+    // A deliberate pause does not count.
     h.pause();
     h.received(1, now.add(const Duration(minutes: 9)), broken: true);
     expect(h.holeCount, 1);
@@ -113,10 +113,10 @@ void main() {
     ];
     final data = [
       for (var i = 0; i < 40; i++) ...packet(0x100, i % 16),
-      ...packet(0x100, 7), // doppione: 39 % 16
+      ...packet(0x100, 7), // duplicate: 39 % 16
       ...packet(0x1fff, 3),
-      ...packet(0x100, 11), // salto
-      ...packet(0x100, 2, announced: true), // salto annunciato
+      ...packet(0x100, 11), // jump
+      ...packet(0x100, 2, announced: true), // announced jump
       ...packet(0x100, 3),
     ];
     for (final size in [data.length, 100, 188, 1000]) {
@@ -148,7 +148,7 @@ void main() {
     RecordRule rule(Map<String, Object?> j) =>
         RecordRule.fromJson({'text': 'x', ...j});
     final night = rule({'fromMinute': 22 * 60, 'toMinute': 60});
-    // Lunedì.
+    // Monday.
     expect(night.acceptsStart(DateTime(2026, 12, 21, 23)), isTrue);
     expect(night.acceptsStart(DateTime(2026, 12, 21, 0, 30)), isTrue);
     expect(night.acceptsStart(DateTime(2026, 12, 21, 12)), isFalse);

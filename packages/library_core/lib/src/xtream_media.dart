@@ -14,19 +14,19 @@ import 'source.dart';
 import 'xtream.dart';
 import 'xtream_catalog.dart';
 
-/// Film e serie degli accessi Xtream Codes: scarica il catalogo, ne legge le
-/// schede e costruisce gli indirizzi da guardare.
+/// Films and series of Xtream Codes logins: downloads the catalogue, reads its
+/// pages and builds the addresses to watch.
 ///
-/// Ogni errore diventa una [XtreamException] senza indirizzi né credenziali.
+/// Every error becomes an [XtreamException] without addresses or credentials.
 final class XtreamMedia {
   XtreamMedia(this._vault, {this.path});
 
   final CredentialVault _vault;
 
-  /// Archivio del catalogo (`null` = in memoria).
+  /// Database of the catalogue (`null` = in memory).
   final String? path;
 
-  /// Aperto solo se serve: molti non hanno un accesso Xtream Codes.
+  /// Opened only if needed: many people have no Xtream Codes login.
   XtreamCatalog get catalog => _catalog ??= switch (path) {
     final p? => XtreamCatalog.open(p),
     _ => XtreamCatalog.inMemory(),
@@ -46,19 +46,18 @@ final class XtreamMedia {
 
   void forget(String sourceId) {
     _details.removeWhere((k, _) => k.startsWith('$sourceId/'));
-    // Senza catalogo aperto può esserci comunque un file da ripulire.
+    // Even without an open catalogue there may be a file to clean up.
     if (_catalog == null && !(path != null && File(path!).existsSync())) {
       return;
     }
     catalog.forget(sourceId);
   }
 
-  /// Scarica l'elenco dei film e delle serie. Se qualcosa va storto resta il
-  /// catalogo di prima.
+  /// Downloads the list of films and series. If something goes wrong the
+  /// previous catalogue stays.
   Future<void> refresh(PlaylistSource source) => _loading[source.id] ??=
       _guard(source, (login, client) async {
-        // Una richiesta alla volta: molti accessi permettono un solo
-        // collegamento.
+        // One request at a time: many logins allow a single connection.
         Future<TransferableTypedData> get(String action) async =>
             TransferableTypedData.fromList([
               await _get(client, source, login.action(action), _maxList),
@@ -71,15 +70,15 @@ final class XtreamMedia {
         ];
         final now = DateTime.now();
         if (path case final p?) {
-          // Decine di MB da leggere: in un isolate a parte, così intanto
-          // guida e canali rispondono.
+          // Tens of MB to read: in a separate isolate, so guide and channels
+          // keep responding.
           await _store(p, source.id, parts, now);
         } else {
           catalog.replace(source.id, _lists(parts), now);
         }
         _details.removeWhere((k, _) => k.startsWith('${source.id}/'));
       }).whenComplete(() {
-        // Con `=>` si aspetterebbe il futuro tolto, cioè sé stesso.
+        // With `=>` it would wait for the removed future, that is for itself.
         _loading.remove(source.id);
       });
 
@@ -107,7 +106,7 @@ final class XtreamMedia {
     ];
   }
 
-  /// La scheda di un film, o di una serie con stagioni ed episodi.
+  /// The page of a film, or of a series with seasons and episodes.
   Future<MediaDetails> details(
     PlaylistSource source,
     MediaKind kind,
@@ -132,8 +131,8 @@ final class XtreamMedia {
     return _details[key] = details;
   }
 
-  /// Indirizzo da guardare, completo di credenziali: non va mai mostrato né
-  /// salvato. [kind] `series` = un episodio.
+  /// Address to watch, complete with credentials: never to be shown or saved.
+  /// [kind] `series` = an episode.
   Future<String> streamUrl(
     PlaylistSource source,
     MediaKind kind,
@@ -195,7 +194,7 @@ final class XtreamMedia {
       HttpHeaders.userAgentHeader,
       source.userAgent ?? NetworkOptions.current.userAgent,
     );
-    // Preparare un catalogo grande può richiedere tempo al server.
+    // Preparing a large catalogue can take the server a while.
     final response = await request.close().timeout(const Duration(minutes: 2));
     if (response.statusCode != HttpStatus.ok) {
       throw XtreamException(
@@ -212,8 +211,8 @@ final class XtreamMedia {
     return out.takeBytes();
   }
 
-  /// Legge la risposta di `get_vod_info` o `get_series_info`. Chi non ha
-  /// informazioni manda un elenco vuoto al posto dell'oggetto.
+  /// Reads the response of `get_vod_info` or `get_series_info`. Whoever has no
+  /// information sends an empty list instead of the object.
   static MediaDetails parseDetails(List<int> body) {
     final data = xtreamJson(body);
     if (data is! Map) {
@@ -244,7 +243,7 @@ final class XtreamMedia {
       xtreamText(info['release_date']) ??
       xtreamText(info['air_date']);
 
-  /// `duration_secs`, oppure `duration` come `01:32:05`.
+  /// `duration_secs`, or `duration` as `01:32:05`.
   static Duration? _duration(Map<Object?, Object?> info) {
     final secs = xtreamInt(info['duration_secs']) ?? 0;
     if (secs > 0) return Duration(seconds: secs);
@@ -265,8 +264,8 @@ final class XtreamMedia {
         for (final s in list.whereType<Map<Object?, Object?>>())
           ?xtreamInt(s['season_number']): ?xtreamText(s['name']),
     };
-    // Di solito un oggetto {"1": […]}; alcuni server mandano un elenco di
-    // elenchi, o tutti gli episodi in fila.
+    // Usually an object {"1": […]}; some servers send a list of lists, or all
+    // the episodes in a row.
     final raw = data['episodes'];
     final all = <(int?, Map<Object?, Object?>)>[];
     void add(int? season, Object? list) {

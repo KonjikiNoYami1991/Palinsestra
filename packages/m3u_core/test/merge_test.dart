@@ -58,7 +58,7 @@ void main() {
         'https://u:Pw@s.example/rai2\n'
         '#EXTINF:-1,Rai 2 bis\n'
         'https://u:pw@s.example/rai2\n');
-    // Modificare l'unione non tocca le playlist di partenza.
+    // Editing the merge does not touch the starting playlists.
     doc.entries.first.title = 'Cambiato';
     expect(_a.entries.first.title, 'Rai 1');
   });

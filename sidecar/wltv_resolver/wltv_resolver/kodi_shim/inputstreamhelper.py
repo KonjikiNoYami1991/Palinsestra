@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Imitazione di `script.module.inputstreamhelper`: in Palinsestra non installa nulla."""
+"""Imitation of `script.module.inputstreamhelper`: in Palinsestra it installs nothing."""
 
 
 class Helper:

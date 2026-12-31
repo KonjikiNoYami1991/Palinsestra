@@ -8,13 +8,13 @@ import 'package:library_core/library_core.dart';
 
 import 'json_file.dart';
 
-/// Il "portachiavi" del server: un file che legge solo chi lo avvia, a parte
-/// dalle impostazioni e fuori dai backup. Contiene le configurazioni delle
-/// VPN, con le chiavi private e le password.
+/// The server's "keychain": a file only whoever starts it can read, separate
+/// from the settings and outside the backups. It contains the VPN
+/// configurations, with the private keys and passwords.
 final class FileSecretStore implements SecretStore {
   FileSecretStore(this.file);
 
-  /// Accanto al file delle credenziali, se ce n'è uno; se no nei dati.
+  /// Next to the credentials file, if there is one; otherwise in the data.
   factory FileSecretStore.beside(
     String dataRoot, [
     Map<String, String>? environment,
@@ -31,7 +31,7 @@ final class FileSecretStore implements SecretStore {
 
   final File file;
 
-  /// Un file rovinato lancia un errore, invece di essere sostituito.
+  /// A damaged file throws an error, instead of being replaced.
   @override
   Future<Map<String, String>> readAll() async => file.existsSync()
       ? (jsonDecode(file.readAsStringSync()) as Map).cast<String, String>()

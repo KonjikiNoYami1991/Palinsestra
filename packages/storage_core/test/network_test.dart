@@ -43,7 +43,7 @@ void main() {
     addTearDown(() => NetworkOptions.current = const NetworkOptions());
     final client = NetworkOptions.client();
     addTearDown(client.close);
-    // Cambiate dopo aver creato il client: valgono lo stesso.
+    // Changed after creating the client: they apply just the same.
     NetworkOptions.current = NetworkOptions(proxy: '127.0.0.1:${proxy.port}');
     final r = await (await client.getUrl(
       Uri.parse('http://canali.example/lista'),

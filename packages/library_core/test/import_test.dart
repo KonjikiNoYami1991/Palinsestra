@@ -5,7 +5,7 @@ import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:test/test.dart';
 
-/// Voce: `(titolo, gruppo, tvg-id, url)`.
+/// Entry: `(title, group, tvg-id, url)`.
 typedef U = (String, String?, String?, String);
 
 LoadedPlaylist src(String id, List<U> entries, {int priority = 0}) {
@@ -132,10 +132,10 @@ void main() {
     test('nuove, già presenti e simili', () {
       final p = ImportPreview.of(
         src('b', [
-          ('RAI 1 HD', 'TV', 'Rai1', 'http://b/1'), // stesso tvg-id
-          ('Film HD', 'Altro', null, 'HTTP://CDN/film'), // stesso indirizzo
-          ('Canale 5 FHD', 'TV', null, 'http://b/2'), // solo nome
-          ('TGR Lazio', 'TV', 'tgr.toscana', 'http://b/3'), // id diverso
+          ('RAI 1 HD', 'TV', 'Rai1', 'http://b/1'), // same tvg-id
+          ('Film HD', 'Altro', null, 'HTTP://CDN/film'), // same address
+          ('Canale 5 FHD', 'TV', null, 'http://b/2'), // name only
+          ('TGR Lazio', 'TV', 'tgr.toscana', 'http://b/3'), // different id
           ('Italia 1', 'TV', null, 'http://b/4'),
         ]),
         current,
@@ -170,7 +170,7 @@ void main() {
       final lib = LibraryBuilder().build([
         src('a', [
           ('Rai 1', 'Italia', 'rai1', 'http://a/1'),
-          ('Rai 1 HD', 'Italia', 'rai1', 'http://a/1hd'), // variante, no
+          ('Rai 1 HD', 'Italia', 'rai1', 'http://a/1hd'), // variant, no
           ('Film', 'Cinema', null, 'http://cdn/film'),
           ('Canale 5', 'Italia', null, 'http://a/5'),
           ('TGR', 'Regionali', 'tgr.lazio', 'http://a/7'),
@@ -179,7 +179,7 @@ void main() {
           ('Rai 1', 'TV', 'rai1', 'http://b/1'),
           ('Film HD', 'Film', null, 'http://cdn/film#x'),
           ('Canale 5 HD', 'TV', null, 'http://b/5'),
-          ('TGR', 'TV', 'tgr.toscana', 'http://b/7'), // canali diversi
+          ('TGR', 'TV', 'tgr.toscana', 'http://b/7'), // different channels
         ], priority: 1),
       ]);
       final sets = findDuplicates(lib);

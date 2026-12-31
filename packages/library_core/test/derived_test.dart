@@ -44,11 +44,11 @@ void main() {
       final r = syncDerived(s, {'a': doc(a2)});
       expect(r.updated, 1);
       expect(s.document.entries[0].url, 'http://a/uno');
-      // Gruppo cambiato da entrambi: resta il tuo, con conflitto.
+      // Group changed by both: yours stays, with a conflict.
       expect(s.document.entries[1].group, 'Mio');
       expect(s.origins[1]!.conflicts, {'group'});
       expect(r.conflicts, 1);
-      // Se la madre torna a coincidere col tuo valore, il conflitto sparisce.
+      // If the parent matches your value again, the conflict disappears.
       syncDerived(s, {'a': doc(a2.replaceAll('Notizie', 'Mio'))});
       expect(s.origins[1]!.conflicts, isEmpty);
     });
@@ -70,7 +70,7 @@ void main() {
           ParentLink('a', newChannels: policy),
           const ParentLink('b'),
         ]);
-        // La prima volta tutto entra se "includi"; altrimenti nulla.
+        // The first time everything enters if "include"; otherwise nothing.
         syncDerived(s, {'a': doc(a1), 'b': doc(b1)});
         s.pending.clear();
         if (policy != NewChannels.include) {
@@ -79,7 +79,7 @@ void main() {
         }
         final r = syncDerived(s, {'a': doc(add), 'b': doc(b1)});
         expect(r.added, 1);
-        // Subito dopo l'ultima voce della stessa madre.
+        // Right after the last entry of the same parent.
         expect(titles(s), ['Uno', 'Due', 'Quattro', 'Tre']);
       }
       final s = DerivedState.empty('c', [
@@ -87,7 +87,7 @@ void main() {
       ]);
       syncDerived(s, {'a': doc(a1)});
       expect(s.pending.map((p) => p.title), ['Uno', 'Due']);
-      // Già in attesa: non si ripetono.
+      // Already pending: they are not repeated.
       syncDerived(s, {'a': doc(add)});
       expect(s.pending.map((p) => p.title), ['Uno', 'Due', 'Quattro']);
       s
@@ -95,7 +95,7 @@ void main() {
         ..resolvePending(s.pending[0], approve: false);
       expect(titles(s), ['Quattro']);
       expect(s.pending.map((p) => p.title), ['Due']);
-      // Una voce scartata non torna.
+      // A discarded entry does not come back.
       syncDerived(s, {'a': doc(add)});
       expect(s.pending.map((p) => p.title), ['Due']);
     });
@@ -108,9 +108,9 @@ void main() {
       syncDerived(s, {'a': doc(a1), 'b': doc(b1)});
       expect(s.summary().pending.map((p) => p.group), ['News', 'News']);
       s.resolvePendingAt({0, 1}, approve: true);
-      // Le voci approvate vanno accanto a quelle della stessa madre.
+      // Approved entries go next to those of the same parent.
       expect(titles(s), ['Tre', 'Uno', 'Due']);
-      s.resolvePendingAt({0}, approve: true); // niente più in attesa
+      s.resolvePendingAt({0}, approve: true); // nothing pending any more
       expect(titles(s), hasLength(3));
 
       s.document.entries[1]
@@ -123,7 +123,7 @@ void main() {
       expect(c.fields, ['gruppo']);
       s.takeParentValues(1);
       expect(s.document.entries[1].group, 'Notizie');
-      expect(s.document.entries[1].tvgId, 'mio'); // il resto resta tuo
+      expect(s.document.entries[1].tvgId, 'mio'); // the rest stays yours
       expect(s.summary().conflicts, isEmpty);
     });
 
@@ -141,7 +141,7 @@ void main() {
       () {
         final s = DerivedState.empty('c', [const ParentLink('a')]);
         syncDerived(s, {'a': doc(a1)});
-        // "Uno" rinominato (stesso indirizzo), "Due" sparito.
+        // "Uno" renamed (same address), "Due" gone.
         const a2 =
             '#EXTM3U\n#EXTINF:-1 group-title="News",Uno HD\nhttp://a/1\n';
         final r = syncDerived(s, {'a': doc(a2)});
@@ -285,7 +285,7 @@ void main() {
       expect(titles(c), ['Uno', 'Tre']);
       expect(c.origins.first, isNull);
       expect(c.parentIds, {'b'});
-      // Nessuna scelta: tutto resta, come copia autonoma.
+      // No choice: everything stays, as an independent copy.
       expect(titles(store.derivedState('d')!), ['Uno', 'Due']);
       expect(store.derivedParents(), {
         'c': {'b'},
@@ -393,10 +393,10 @@ void main() {
         expect(e.playlists.single.document.entries.length, 3);
         expect(store.sourceStatus('c')!.entries, 3);
 
-        // Niente di nuovo: nessun cambiamento.
+        // Nothing new: no change.
         expect((await sched.refresh()).changed, isEmpty);
 
-        // La madre cambia: la figlia la segue.
+        // The parent changes: the child follows it.
         write('a', a1.replaceAll('http://a/2', 'http://a/due'));
         final e2 = await sched.refresh();
         expect(e2.changed, {'c'});

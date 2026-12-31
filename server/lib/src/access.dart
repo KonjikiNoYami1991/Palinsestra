@@ -7,24 +7,24 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
-/// Cosa può fare chi presenta un token.
+/// What whoever presents a token can do.
 enum AccessLevel {
   none,
 
-  /// Solo playlist, guida e stream (il token finisce negli indirizzi dati ai
-  /// player, quindi non deve permettere altro).
+  /// Only playlist, guide and streams (the token ends up in the addresses given
+  /// to players, so it must not allow anything else).
   player,
 
-  /// Come [player], e in più registrare. Mai negli indirizzi: lo ricevono
-  /// solo i dispositivi collegati da chi amministra.
+  /// Like [player], plus recording. Never in addresses: only the devices linked
+  /// by the administrator receive it.
   control,
 
-  /// Tutto.
+  /// Everything.
   admin,
 }
 
-/// Token del server. Quello per i player si ricava da quello di
-/// amministrazione: cambiando il secondo cambiano entrambi.
+/// The server's tokens. The players' one is derived from the administration
+/// one: changing the latter changes both.
 final class AccessTokens {
   AccessTokens(this.admin)
     : player = Hmac(
@@ -38,7 +38,7 @@ final class AccessTokens {
     }
   }
 
-  /// Token esplicito, oppure quello salvato in [file] (creato se manca).
+  /// Explicit token, or the one saved in [file] (created if missing).
   factory AccessTokens.load(String? explicit, File file) {
     if (explicit != null) return AccessTokens(explicit);
     if (file.existsSync()) {
@@ -58,8 +58,8 @@ final class AccessTokens {
   final String admin;
   final String player;
 
-  /// Token per registrare che accompagna [viewer], cioè [player] o quello di
-  /// un utente: cambiando quello cambia anche questo.
+  /// Recording token that goes with [viewer], that is [player] or a user's one:
+  /// changing that changes this too.
   String controlOf(String viewer) => Hmac(
     sha256,
     utf8.encode(admin),
@@ -76,7 +76,7 @@ final class AccessTokens {
   }
 }
 
-/// Token casuale da 256 bit, valido negli indirizzi.
+/// Random 256-bit token, valid in addresses.
 String newToken() {
   final random = Random.secure();
   return base64Url
@@ -84,7 +84,7 @@ String newToken() {
       .replaceAll('=', '');
 }
 
-/// Confronto a tempo costante (sulle impronte, lunghezza compresa).
+/// Constant-time comparison (on the fingerprints, length included).
 bool sameToken(String a, String b) {
   final x = sha256.convert(utf8.encode(a)).bytes;
   final y = sha256.convert(utf8.encode(b)).bytes;
@@ -95,7 +95,7 @@ bool sameToken(String a, String b) {
   return diff == 0;
 }
 
-/// Permessi `600` dove esistono (non su Windows).
+/// `600` permissions where they exist (not on Windows).
 void restrictToOwner(String path) {
   if (Platform.isWindows) return;
   final r = Process.runSync('chmod', ['600', path]);
@@ -104,13 +104,13 @@ void restrictToOwner(String path) {
   }
 }
 
-/// Vero se [address] è di questa macchina o di una rete privata: LAN, Docker,
-/// link-local e la rete condivisa `100.64.0.0/10` usata da Tailscale.
+/// True if [address] belongs to this machine or to a private network: LAN,
+/// Docker, link-local and the shared network `100.64.0.0/10` used by Tailscale.
 bool isLocalNetwork(InternetAddress address) {
   if (address.isLoopback || address.isLinkLocal) return true;
   var b = address.rawAddress;
   if (b.length == 16) {
-    // IPv4 dentro IPv6 (`::ffff:192.168.1.2`).
+    // IPv4 inside IPv6 (`::ffff:192.168.1.2`).
     final mapped =
         b.take(10).every((x) => x == 0) && b[10] == 0xff && b[11] == 0xff;
     if (!mapped) return (b[0] & 0xfe) == 0xfc;

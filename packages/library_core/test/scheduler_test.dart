@@ -97,7 +97,7 @@ void main() {
 
       final idle = await sched.refresh();
       expect(idle.changed, isEmpty);
-      expect(hits, 1); // intervallo non scaduto: nessuna richiesta
+      expect(hits, 1); // interval not expired: no request
 
       now = now.add(const Duration(hours: 1));
       body = two;
@@ -126,14 +126,14 @@ void main() {
 
       var e = await sched.refresh();
       expect(e.errors['u'], contains('503'));
-      expect(titles(e), ['Uno']); // ultima copia valida
+      expect(titles(e), ['Uno']); // last valid copy
       expect(e.changed, isEmpty);
       expect(sched.retryAt('u'), now.add(const Duration(minutes: 1)));
       expect(hits, 2);
 
       now = now.add(const Duration(seconds: 30));
       await sched.refresh();
-      expect(hits, 2); // in attesa
+      expect(hits, 2); // waiting
 
       now = now.add(const Duration(seconds: 30));
       await sched.refresh();
@@ -142,7 +142,7 @@ void main() {
 
       status = 200;
       body = two;
-      await sched.refreshNow(); // il manuale ignora l'attesa
+      await sched.refreshNow(); // the manual one ignores the wait
       expect(hits, 4);
       expect(sched.retryAt('u'), isNull);
       expect(titles(await sched.refresh()), ['Due']);
@@ -164,7 +164,7 @@ void main() {
     await sched.refresh();
     expect(hits, 2);
 
-    // Solo vista: niente download, ma la libreria cambia.
+    // View only: no download, but the library changes.
     store.saveSource(url(id: 'b', priority: -1).copyWith(name: 'Bi'));
     var e = await sched.refresh();
     expect(hits, 2);
@@ -176,14 +176,14 @@ void main() {
     expect(e.changed, {'a'});
     expect([for (final p in e.playlists) p.source.id], ['b']);
 
-    store.saveSource(url(id: 'a')); // riabilitata: si ricarica
+    store.saveSource(url(id: 'a')); // enabled again: it is reloaded
     store.removeSource('b');
     e = await sched.refresh();
     expect(e.changed, {'a', 'b'});
     expect([for (final p in e.playlists) p.source.id], ['a']);
     expect(hits, 3);
 
-    // Indirizzo cambiato: ricarica subito.
+    // Changed address: it reloads right away.
     store.saveSource(
       url(id: 'a')
           .copyWith(location: 'http://127.0.0.1:${server.port}/nuovo.m3u'),
@@ -219,7 +219,7 @@ void main() {
     addTearDown(slow.dispose);
     final results = await Future.wait([slow.refresh(), slow.refreshNow()]);
     expect(results.first.changed, {'u'});
-    expect(hits, 2); // in sequenza, nessuno perso
+    expect(hits, 2); // in sequence, none lost
 
     await sched.start();
     expect(sched.isRunning, isTrue);

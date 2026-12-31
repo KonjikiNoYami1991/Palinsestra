@@ -12,7 +12,7 @@ import 'loader.dart';
 import 'source.dart';
 import 'store.dart';
 
-/// Esito di un giro del [RefreshScheduler].
+/// Outcome of a round of the [RefreshScheduler].
 final class RefreshEvent {
   const RefreshEvent({
     required this.playlists,
@@ -20,17 +20,16 @@ final class RefreshEvent {
     required this.errors,
   });
 
-  /// Playlist correnti delle sorgenti abilitate, nell'ordine dell'elenco:
-  /// pronte per `LibraryBuilder.build`.
+  /// Current playlists of the enabled sources, in list order:
+  /// ready for `LibraryBuilder.build`.
   final List<LoadedPlaylist> playlists;
 
-  /// Sorgenti il cui contenuto o la cui configurazione sono cambiati (anche
-  /// aggiunte, rimosse o disabilitate): se non è vuoto, la libreria va
-  /// ricostruita.
+  /// Sources whose content or configuration changed (added, removed or disabled
+  /// ones too): if it is not empty, the library must be rebuilt.
   final Set<String> changed;
 
-  /// Errori di questo giro, già senza credenziali. Una sorgente in errore
-  /// ma con copia in cache compare qui **e** in [playlists].
+  /// Errors of this round, already without credentials. A source with an error
+  /// but with a cached copy appears here **and** in [playlists].
   final Map<String, String> errors;
 
   bool get libraryChanged => changed.isNotEmpty;
@@ -41,17 +40,17 @@ final class RefreshEvent {
       'errori: ${errors.keys})';
 }
 
-/// Tiene aggiornate le playlist della libreria.
+/// Keeps the library's playlists up to date.
 ///
-/// A ogni giro (ogni [tick], oppure con [refreshNow]) rilegge l'elenco delle
-/// sorgenti dall'archivio e ricarica solo quelle che servono:
-/// - mai caricate in questa sessione, o con indirizzo/tipo/User-Agent cambiati;
-/// - file cambiati su disco o URL con l'intervallo scaduto
+/// At every round (every [tick], or with [refreshNow]) it rereads the list of
+/// sources from the database and reloads only those that need it:
+/// - never loaded in this session, or with a changed address/type/User-Agent;
+/// - files changed on disk or URLs whose interval has expired
 ///   (`PlaylistLoader.hasChanged`).
 ///
-/// Una sorgente che fallisce viene ritentata con attesa crescente
-/// ([backoff]); nel frattempo resta in uso l'ultima copia valida. I giri non
-/// si sovrappongono. Gli eventi arrivano su [events].
+/// A source that fails is retried with a growing wait ([backoff]); in the
+/// meantime the last valid copy stays in use. Rounds do not overlap. Events
+/// arrive on [events].
 final class RefreshScheduler {
   RefreshScheduler({
     required this.store,
@@ -64,8 +63,8 @@ final class RefreshScheduler {
   final LibraryStore store;
   final PlaylistLoader loader;
 
-  /// Ogni quanto controllare (i file costano solo una lettura dei metadati;
-  /// gli URL si scaricano solo allo scadere del loro intervallo).
+  /// How often to check (files only cost a metadata read; URLs are downloaded
+  /// only when their interval expires).
   final Duration tick;
   final RetryBackoff backoff;
 
@@ -75,8 +74,8 @@ final class RefreshScheduler {
   final _failures = <String, int>{};
   final _retryAt = <String, DateTime>{};
 
-  /// Per ogni figlia: versione dello stato e documenti delle madri usati
-  /// all'ultima sincronizzazione (se non cambiano, non si rifà).
+  /// For each child: version of the state and documents of the parents used at
+  /// the last synchronisation (if they do not change, it is not redone).
   final _derivedSig = <String, (int, List<M3uDocument?>)>{};
   Set<String> _published = {};
   Timer? _timer;
@@ -85,7 +84,7 @@ final class RefreshScheduler {
   /// Events of every round (broadcast).
   Stream<RefreshEvent> get events => _events.stream;
 
-  /// Playlist correnti, nell'ordine dell'elenco delle sorgenti abilitate.
+  /// Current playlists, in the order of the list of enabled sources.
   List<LoadedPlaylist> get playlists => _snapshot(_enabledSources());
 
   /// When a source in error will be retried (`null` if not in error).
@@ -114,15 +113,14 @@ final class RefreshScheduler {
   /// Automatic round: only what is needed, respecting the waits after errors.
   Future<RefreshEvent> refresh() => _run(force: false, only: null);
 
-  /// "Aggiorna ora", di una sorgente ([sourceId]) o di tutte: ignora
-  /// intervalli e attese e scarica senza richiesta condizionale. Per una
-  /// playlist derivata vuol dire "Aggiorna dalle madri ora" (anche se è una
-  /// copia ferma).
+  /// "Update now", of one source ([sourceId]) or of all: ignores intervals and
+  /// waits and downloads without a conditional request. For a derived playlist
+  /// it means "Update from the parents now" (even if it is a frozen copy).
   Future<RefreshEvent> refreshNow({String? sourceId}) =>
       _run(force: true, only: sourceId);
 
-  /// Se un giro è in corso si aspetta quello e poi se ne fa un altro, così
-  /// una richiesta manuale non va mai persa.
+  /// If a round is under way it is waited for and then another one is done, so
+  /// a manual request is never lost.
   Future<RefreshEvent> _run({
     required bool force,
     required String? only,
@@ -145,8 +143,8 @@ final class RefreshScheduler {
   }) async {
     final sources = _enabledSources();
     final enabledIds = {for (final s in sources) s.id};
-    // Servono anche le madri (pure disattivate) delle figlie attive: così
-    // si può tenere attivo solo il "mischione".
+    // The parents (even when off) of the active children are needed too: this
+    // way only the mix can be kept on.
     final parentsOf = store.derivedParents();
     final neededIds = {...enabledIds};
     for (final id in enabledIds) {
@@ -161,7 +159,7 @@ final class RefreshScheduler {
     final changed = <String>{};
     final errors = <String, String>{};
 
-    // Rimosse o disabilitate: escono dalla libreria.
+    // Removed or disabled: they leave the library.
     for (final id in _current.keys.toList()) {
       if (!neededIds.contains(id)) {
         _current.remove(id);
@@ -173,8 +171,8 @@ final class RefreshScheduler {
     }
 
     final now = _now();
-    // "Aggiorna ora" di una figlia: anche le sue madri, se non sono ancora
-    // caricate o sono cambiate (senza forzarle).
+    // "Update now" of a child: its parents too, if they are not loaded yet or
+    // have changed (without forcing them).
     final onlyWith = only == null
         ? null
         : {only, ...ancestorsOf(only, parentsOf)};
@@ -183,14 +181,14 @@ final class RefreshScheduler {
       if (s.kind == SourceKind.derived) continue;
       final prev = _current[s.id];
       if (onlyWith != null && !onlyWith.contains(s.id)) {
-        // Nome o priorità cambiati: stessa playlist, vista diversa.
+        // Name or priority changed: same playlist, different view.
         if (prev != null && prev.source != s) {
           _current[s.id] = LoadedPlaylist(s, prev.document);
           changed.add(s.id);
         }
         continue;
       }
-      // Nuova o riconfigurata: subito, anche durante l'attesa dopo un errore.
+      // New or reconfigured: right away, even during the wait after an error.
       final forced = force && (only == null || s.id == only);
       final fresh = forced || prev == null || !prev.source.sameFetchAs(s);
       final waiting = _retryAt[s.id]?.isAfter(now) ?? false;
@@ -213,8 +211,8 @@ final class RefreshScheduler {
       final r = results[i];
       final prev = _current[s.id];
       if (r is SourceLoad) {
-        // Confronto sui byte: un "Aggiorna ora" che riscarica lo stesso
-        // contenuto non deve far ricostruire la libreria.
+        // Comparison on the bytes: an "Update now" that downloads the same
+        // content again must not cause the library to be rebuilt.
         if (prev == null ||
             !prev.source.sameFetchAs(s) ||
             !_sameBytes(prev, r.playlist)) {
@@ -239,8 +237,8 @@ final class RefreshScheduler {
 
     _syncDerived(needed, parentsOf, now, changed, pull: force ? only : '');
 
-    // Una madre caricata solo per le figlie non tocca la libreria; conta
-    // invece chi entra o esce dalla libreria.
+    // A parent loaded only for its children does not touch the library; what
+    // counts is who enters or leaves the library.
     final playlists = _snapshot(sources);
     final published = {for (final p in playlists) p.source.id};
     changed
@@ -257,9 +255,9 @@ final class RefreshScheduler {
     return event;
   }
 
-  /// Sincronizza le figlie con le madri, ogni madre prima delle sue figlie.
-  /// [pull]: figlia da aggiornare anche se ferma (`null` = tutte, `''` =
-  /// nessuna).
+  /// Synchronises the children with the parents, every parent before its
+  /// children. [pull]: child to update even if frozen (`null` = all, `''` =
+  /// none).
   void _syncDerived(
     List<PlaylistSource> needed,
     Map<String, Set<String>> parentsOf,

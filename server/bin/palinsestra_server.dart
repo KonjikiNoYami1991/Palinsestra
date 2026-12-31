@@ -8,7 +8,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:palinsestra_server/palinsestra_server.dart';
 
-/// Uso: `palinsestra_server [serve|healthcheck]` (predefinito: `serve`).
+/// Usage: `palinsestra_server [serve|healthcheck]` (default: `serve`).
 Future<void> main(List<String> args) async {
   try {
     switch (args) {
@@ -56,7 +56,7 @@ Future<void> _serve() async {
   if (config.token == null) {
     _log('Token di amministrazione in ${tokenFile.path}');
   }
-  // `docker stop` e systemd mandano SIGTERM.
+  // `docker stop` and systemd send SIGTERM.
   final stop = Completer<void>();
   void ask(ProcessSignal _) {
     if (!stop.isCompleted) stop.complete();
@@ -70,7 +70,7 @@ Future<void> _serve() async {
   exit(0);
 }
 
-/// Sidecar WorldLiveTV già avviato altrove (di solito un altro container).
+/// WorldLiveTV sidecar already started elsewhere (usually another container).
 PluginResolver? _resolver() {
   final url = Platform.environment['PALINSESTRA_WLTV_URL']?.trim() ?? '';
   if (url.isEmpty) return null;
@@ -82,7 +82,7 @@ PluginResolver? _resolver() {
   return WltvClient(uri, token);
 }
 
-/// Per `HEALTHCHECK` di Docker: l'immagine non contiene curl.
+/// For Docker's `HEALTHCHECK`: the image does not contain curl.
 Future<bool> _healthy() async {
   final config = ServerConfig.fromEnvironment();
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);

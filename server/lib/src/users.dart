@@ -8,7 +8,7 @@ import 'package:stream_core/stream_core.dart';
 import 'access.dart';
 import 'json_file.dart';
 
-/// Una persona di casa, con i suoi indirizzi e le sue preferenze.
+/// A person at home, with their own addresses and preferences.
 final class ServerUser {
   const ServerUser({
     required this.id,
@@ -24,27 +24,27 @@ final class ServerUser {
   final String id;
   final String name;
 
-  /// Token dei suoi indirizzi: permette solo di guardare, e si può cambiare
-  /// senza toccare gli altri.
+  /// Token of their addresses: it only allows watching, and can be changed
+  /// without touching the others.
   final String token;
 
-  /// Gruppi che non vuole vedere, sottogruppi compresi ([groupName]).
+  /// Groups they do not want to see, subgroups included ([groupName]).
   final Set<String> hiddenGroups;
 
-  /// Vede le registrazioni finite.
+  /// Sees the finished recordings.
   final bool recordings;
 
-  /// Vede film e serie.
+  /// Sees films and series.
   final bool films;
 
-  /// I dispositivi collegati per lui possono registrare i suoi canali.
+  /// The devices linked for them can record their channels.
   final bool record;
 
-  /// Vede il link originale dei canali, che può contenere le credenziali di
-  /// un abbonamento. Spento finché chi amministra non lo permette.
+  /// Sees the original link of the channels, which may contain the credentials
+  /// of a subscription. Off until the administrator allows it.
   final bool providerLinks;
 
-  /// Chi non vede le registrazioni non ne fa.
+  /// Whoever does not see recordings does not make any.
   bool get canRecord => record && recordings;
 
   static String groupName(Iterable<String> path) => path.join(' | ');
@@ -76,10 +76,10 @@ final class ServerUser {
   );
 }
 
-/// Gli utenti del server, in un file leggibile solo da chi lo avvia.
+/// The server's users, in a file readable only by whoever starts it.
 ///
-/// Niente password: chi amministra dà a ognuno il suo indirizzo. Il token
-/// comune dei player resta valido e vede tutto.
+/// No passwords: the administrator gives each person their address. The
+/// players' common token stays valid and sees everything.
 final class ServerUsers {
   ServerUsers._(this._file, this._all);
 
@@ -100,9 +100,8 @@ final class ServerUsers {
             token: token,
             hiddenGroups: hidden.whereType<String>().toSet(),
             recordings: recordings,
-            // Salvato da una versione che non li aveva: a chi nasconde dei
-            // gruppi non si apre niente di nuovo senza che lo decida chi
-            // amministra.
+            // Saved by a version that did not have them: for whoever hides
+            // groups nothing new opens up unless the administrator decides so.
             films: u['films'] as bool? ?? hidden.isEmpty,
             record: u['record'] as bool? ?? hidden.isEmpty,
             providerLinks: u['providerLinks'] == true,

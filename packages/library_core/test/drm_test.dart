@@ -71,7 +71,7 @@ void main() {
     expect(c.system, DrmSystem.playready);
     expect(c.licenseUrl, 'https://lic.example/p');
     expect(c.headers, {'X-A': '1'});
-    // PlayReady può avere l'indirizzo nel manifest.
+    // PlayReady may have the address in the manifest.
     expect(
       _one(['inputstream.adaptive.drm_legacy=com.microsoft.playready'])
           .licenseUrl,
@@ -109,7 +109,7 @@ void main() {
     expect(w.wrap, ['base64']);
     expect(w.unwrap, ['base64', 'json', 'base64']);
     expect(w.unwrapPath, 'a/b');
-    // Andata e ritorno verso le finestre staccate.
+    // Round trip to the detached windows.
     expect(DrmInfo.fromJson(jsonDecode(jsonEncode(d)))!.toJson(), d.toJson());
   });
 

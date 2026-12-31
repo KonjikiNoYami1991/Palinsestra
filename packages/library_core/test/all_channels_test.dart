@@ -5,7 +5,7 @@ import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:test/test.dart';
 
-/// Voci `(gruppo, nome, tvg-id, tvg-chno)`.
+/// Entries `(group, name, tvg-id, tvg-chno)`.
 ChannelLibrary _library(List<(String, String, String, int?)> items) =>
     const LibraryBuilder().build([
       LoadedPlaylist(
@@ -73,7 +73,7 @@ void main() {
       _all(lib).firstWhere((c) => c.first.name == 'Rai 1'),
     );
     expect([for (final v in rai.variants) v.title], ['Rai 1', 'Rai 1 HD']);
-    // Stesso tvg-id: se una cade si può passare all'altra.
+    // Same tvg-id: if one drops you can switch to the other.
     expect(rai.failoverCandidates(rai.primary).single.title, 'Rai 1 HD');
     final web = JoinedChannel(_all(lib).first);
     expect(web.variants, hasLength(2));

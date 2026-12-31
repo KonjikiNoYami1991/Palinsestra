@@ -8,7 +8,7 @@ import 'dart:math';
 
 import 'package:stream_core/stream_core.dart';
 
-/// Una traccia letta da ffprobe.
+/// A track read by ffprobe.
 typedef MediaTrack = ({
   int index,
   bool video,
@@ -18,15 +18,15 @@ typedef MediaTrack = ({
   bool deep,
 });
 
-/// Che cosa c'è in un flusso. [seconds] è `null` per una diretta.
+/// What is in a stream. [seconds] is `null` for a live stream.
 typedef MediaFacts = ({List<MediaTrack> tracks, double? seconds});
 
-/// Come si prepara un flusso per un browser.
+/// How a stream is prepared for a browser.
 final class ConversionPlan {
   const ConversionPlan(this.video, this.audio, this.copyVideo, this.copyAudio);
 
-  /// Sceglie le tracce e copia tutto ciò che il browser sa già leggere
-  /// ([caps]): ricodificare costa, soprattutto il video.
+  /// Chooses the tracks and copies everything the browser can already read
+  /// ([caps]): re-encoding is costly, above all the video.
   factory ConversionPlan.of(
     MediaFacts facts,
     Set<String> caps, {
@@ -56,8 +56,8 @@ final class ConversionPlan {
   final bool copyVideo;
   final bool copyAudio;
 
-  /// I formati nuovi in HLS vanno solo nei segmenti MP4; per il resto il
-  /// MPEG-TS sopporta meglio i cambi a metà di una diretta.
+  /// In HLS the new formats only go in MP4 segments; for the rest MPEG-TS copes
+  /// better with changes in the middle of a live stream.
   bool get _mp4 => copyVideo && video != null && video!.codec != 'h264';
 
   List<String> arguments({
@@ -91,7 +91,7 @@ final class ConversionPlan {
     if (video != null && !copyVideo) ...[
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', //
       '-maxrate', '8M', '-bufsize', '16M', '-pix_fmt', 'yuv420p',
-      // Il digitale è spesso interlacciato: un browser mostrerebbe le righe.
+      // Digital TV is often interlaced: a browser would show the lines.
       '-vf', "yadif=deint=interlaced,scale='min(1920,iw)':-2",
       '-force_key_frames', 'expr:gte(t,n_forced*2)',
     ],
@@ -123,13 +123,13 @@ final class ConversionPlan {
   ];
 }
 
-/// Prepara per i browser i flussi che da soli non leggono (MPEG-2, HEVC,
-/// Dolby, MKV…), con ffmpeg e solo a richiesta: gli altri lettori continuano a
-/// ricevere i byte come arrivano.
+/// Prepares for browsers the streams they cannot read on their own (MPEG-2,
+/// HEVC, Dolby, MKV…), with ffmpeg and only on request: other players keep
+/// receiving the bytes as they arrive.
 ///
-/// ffmpeg legge sempre dal server stesso ([local]): così valgono i
-/// collegamenti condivisi, il failover, le VPN e il rifiuto dei canali
-/// protetti da DRM, e lui non apre mai un indirizzo della rete.
+/// ffmpeg always reads from the server itself ([local]): this way shared
+/// connections, failover, VPNs and the refusal of DRM-protected channels apply,
+/// and it never opens a network address itself.
 final class Converter {
   Converter({
     required this._folder,
@@ -148,7 +148,7 @@ final class Converter {
   final String ffmpeg;
   final String ffprobe;
 
-  /// Senza richieste per questo tempo una conversione si chiude.
+  /// Without requests for this long a conversion is closed.
   final Duration idle;
 
   final _sessions = <String, _Session>{};
@@ -158,19 +158,19 @@ final class Converter {
   Future<bool>? _ready;
   var _picky = false;
 
-  /// Conversioni in corso che ricodificano anche il video.
+  /// Conversions under way that re-encode the video too.
   int get heavy => _sessions.values.where((s) => !s.plan.copyVideo).length;
   int get active => _sessions.length;
 
-  /// Vero se su questa macchina c'è ffmpeg.
+  /// True if ffmpeg is on this machine.
   Future<bool> get available => _ready ??= _look();
 
   Future<bool> _look() async {
     try {
-      // Ciò che è rimasto da un arresto brusco.
+      // What was left over from an abrupt stop.
       if (_folder.existsSync()) _folder.deleteSync(recursive: true);
     } on FileSystemException {
-      // Si riproverà a scrivere più avanti.
+      // Writing will be tried again later.
     }
     try {
       final r = await Process.run(ffmpeg, [
@@ -178,8 +178,8 @@ final class Converter {
         '-h',
         'demuxer=hls',
       ]);
-      // Le versioni recenti rifiutano i segmenti senza estensione, come i
-      // nostri; quelle di prima non conoscono l'opzione.
+      // Recent versions refuse segments without an extension, like ours;
+      // earlier ones do not know the option.
       _picky = '${r.stdout}'.contains('extension_picky');
       final p = await Process.run(ffprobe, ['-version']);
       return r.exitCode == 0 && p.exitCode == 0;
@@ -188,8 +188,8 @@ final class Converter {
     }
   }
 
-  /// Comincia (o condivide) la conversione di [path], un indirizzo del server
-  /// stesso. [seconds]: durata, se si sa già.
+  /// Begins (or shares) the conversion of [path], an address of the server
+  /// itself. [seconds]: duration, if already known.
   Future<Map<String, Object?>> open(
     String path, {
     required bool live,
@@ -259,7 +259,7 @@ final class Converter {
           at: at,
           inputOptions: options,
         );
-        // Se il processore è pieno passano prima le registrazioni e gli altri che guardano.
+        // If the processor is full, recordings and the other viewers come first.
         final gentle = !plan.copyVideo && !Platform.isWindows;
         final process = session.process = await Process.start(
           gentle ? 'nice' : ffmpeg,
@@ -267,7 +267,7 @@ final class Converter {
         );
         final own = session;
         unawaited(process.stdout.drain<void>());
-        // Il testo può contenere indirizzi: non finisce nel registro.
+        // The text may contain addresses: it does not end up in the log.
         unawaited(process.stderr.drain<void>());
         unawaited(process.exitCode.then((code) => own.exitCode = code));
       }
@@ -304,7 +304,7 @@ final class Converter {
     }
   }
 
-  /// Aspetta il primo pezzo.
+  /// Waits for the first piece.
   Future<void> _started(_Session s) async {
     final file = File('${s.folder.path}/index.m3u8');
     final until = DateTime.now().add(const Duration(seconds: 30));
@@ -327,9 +327,10 @@ final class Converter {
     s.touched = DateTime.now();
   }
 
-  /// Apre [path] e, se è una diretta, lo tiene aperto finché ffmpeg non è
-  /// partito: chi permette un collegamento solo non ne vede due di fila.
-  /// Un rifiuto (DRM, YouTube, canale spento) arriva da qui con le sue parole.
+  /// Opens [path] and, if it is a live stream, keeps it open until ffmpeg has
+  /// started: a provider that allows a single connection does not see two in a
+  /// row. A refusal (DRM, YouTube, channel off) arrives from here with its own
+  /// words.
   Future<({bool hls, void Function() close})> _hold(String path) async {
     final HttpClientResponse res;
     try {
@@ -357,15 +358,16 @@ final class Converter {
           official = data['official'];
         }
       } on FormatException {
-        // Resta il messaggio generico.
+        // The generic message stays.
       }
       throw ConversionException('stream', message, official: official);
     }
     final type = (res.headers.value('content-type') ?? '').toLowerCase();
-    // Ferma: si legge solo l'inizio, il resto aspetta.
+    // Paused: only the beginning is read, the rest waits.
     final paused = res.listen((_) {}, onError: (_) {})..pause();
     void close() => unawaited(paused.cancel().then((_) {}, onError: (_) {}));
-    // Un file si riapre da dove serve: tenerlo aperto sarebbe di troppo.
+    // A file is reopened from where it is needed: keeping it open would be too
+    // much.
     if (res.contentLength >= 0) close();
     return (hls: type.contains('mpegurl'), close: close);
   }
@@ -379,7 +381,7 @@ final class Converter {
     final now = DateTime.now();
     _facts.removeWhere((_, v) => now.difference(v.$2).inMinutes >= 10);
     if (_facts[path] case (final known, _)?) return known;
-    // Quasi sempre basta poco; se manca qualcosa si ascolta più a lungo.
+    // Almost always a little is enough; if something is missing, listen longer.
     var facts = await _ask(input, options, live ? 1200000 : 5000000, live);
     if (live && (facts == null || facts.tracks.length < 2)) {
       facts = await _ask(input, options, 6000000, live) ?? facts;
@@ -415,7 +417,7 @@ final class Converter {
     return readFacts(text, live: live);
   }
 
-  /// Legge la risposta di ffprobe; `null` se non dice nulla.
+  /// Reads ffprobe's response; `null` if it says nothing.
   static MediaFacts? readFacts(String text, {required bool live}) {
     final Object? data;
     try {
@@ -453,8 +455,8 @@ final class Converter {
 
   static final _names = RegExp(r'^(index\.m3u8|init\.mp4|s(\d+)\.(ts|m4s))$');
 
-  /// Il pezzo [name] della conversione [key]; `null` se non c'è. La chiave, a
-  /// caso e breve di vita, vale da permesso.
+  /// Piece [name] of conversion [key]; `null` if there is none. The key, random
+  /// and short-lived, serves as permission.
   Future<({List<int> bytes, String type})?> read(
     String key,
     String name,
@@ -473,7 +475,7 @@ final class Converter {
         );
       }
       var text = await file.readAsString();
-      // Un film si apre dall'inizio, non dall'ultimo pezzo pronto.
+      // A film opens from the beginning, not from the last piece ready.
       if (!s.live) {
         text = text.replaceFirst(
           '\n',
@@ -486,8 +488,8 @@ final class Converter {
     }
   }
 
-  /// Uno di chi guardava se n'è andato: con l'ultimo si chiude subito, perché
-  /// molti fornitori permettono un collegamento solo.
+  /// One of the viewers has left: with the last one it closes right away,
+  /// because many providers allow a single connection.
   void leave(String key) {
     final s = _sessions[key];
     if (s != null && --s.viewers <= 0) _end(s);
@@ -496,7 +498,7 @@ final class Converter {
   void _tend(Timer _) {
     final now = DateTime.now();
     for (final s in _sessions.values.toList()) {
-      // Finito ma ancora da guardare: resta finché qualcuno chiede.
+      // Finished but still to be watched: it stays as long as someone asks.
       if (now.difference(s.touched) > idle) {
         _end(s);
       } else if (!s.live) {
@@ -509,8 +511,8 @@ final class Converter {
     }
   }
 
-  /// Un film si prepara poco prima di chi guarda, e ciò che è già passato si
-  /// butta: niente gigabyte sul disco né processore al massimo.
+  /// A film is prepared shortly ahead of the viewer, and what has already gone
+  /// by is thrown away: no gigabytes on disk and no processor at full load.
   void _pace(_Session s) {
     var made = 0;
     try {
@@ -536,7 +538,7 @@ final class Converter {
 
   void _end(_Session s) {
     _sessions.remove(s.key);
-    // SIGKILL: chiude anche un processo in pausa.
+    // SIGKILL: it closes a paused process too.
     s.process?.kill(ProcessSignal.sigkill);
     unawaited(_clean(s));
   }
@@ -567,15 +569,15 @@ final class Converter {
   }
 }
 
-/// Un flusso non si può preparare per il browser. Il messaggio è per chi
-/// guarda e non contiene mai indirizzi.
+/// A stream cannot be prepared for the browser. The message is for the viewer
+/// and never contains addresses.
 final class ConversionException implements Exception {
   const ConversionException(this.code, this.message, {this.official});
 
   final String code;
   final String message;
 
-  /// Collegamento al lettore ufficiale, se il canale sta su YouTube o Twitch.
+  /// Link to the official player, if the channel is on YouTube or Twitch.
   final Object? official;
 
   @override
@@ -590,13 +592,14 @@ final class _Session {
   final ConversionPlan plan;
   final bool live;
 
-  /// Uguale per chi guarda la stessa diretta con lo stesso tipo di browser.
+  /// The same for everyone watching the same live stream with the same kind of
+  /// browser.
   final String? share;
   Process? process;
   int? exitCode;
   int viewers = 0;
 
-  /// Ultimo pezzo chiesto.
+  /// Last piece asked for.
   int asked = 0;
   bool paused = false;
   DateTime touched = DateTime.now();

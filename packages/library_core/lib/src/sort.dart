@@ -4,23 +4,23 @@
 import 'model.dart';
 import 'normalize.dart';
 
-/// Ordinamento della vista dei canali. Il predefinito resta sempre l'ordine
-/// della playlist: gli altri si usano solo se l'utente li sceglie, e non
-/// cambiano né la playlist né l'ordine personalizzato salvato.
+/// Sorting of the channel view. The default always remains the playlist order:
+/// the others are used only if the user chooses them, and change neither the
+/// playlist nor the saved custom order.
 enum ChannelSort {
-  /// Ordine della playlist (o personalizzato, se salvato).
+  /// Playlist order (or custom, if saved).
   playlist,
 
-  /// Alfabetico, senza maiuscole né accenti, con i numeri in ordine
-  /// naturale (`Rai 2` prima di `Rai 10`).
+  /// Alphabetical, ignoring case and accents, with numbers in natural order
+  /// (`Rai 2` before `Rai 10`).
   name,
 
-  /// Per numero di canale (`tvg-chno`); chi non ce l'ha va in fondo.
+  /// By channel number (`tvg-chno`); whoever has none goes to the end.
   number,
 }
 
-/// Ordina [channels] secondo [sort]. L'ordinamento è **stabile**: a parità
-/// di criterio resta l'ordine di partenza (quello della playlist).
+/// Sorts [channels] according to [sort]. The sort is **stable**: on a tie the
+/// starting order stays (that of the playlist).
 List<ChannelNode> sortChannels(
   Iterable<ChannelNode> channels,
   ChannelSort sort, {
@@ -48,9 +48,9 @@ List<ChannelNode> sortChannels(
   }
 }
 
-/// Numero di canale: il `tvg-chno` della prima variante che ne ha uno
-/// valido (anche decimale, es. `5.1`). `null` se nessuna ce l'ha. I numeri
-/// dati dall'utente stanno nell'app: chi li conosce passa il suo `numberOf`.
+/// Channel number: the `tvg-chno` of the first variant with a valid one
+/// (decimal too, e.g. `5.1`). `null` if none has it. The numbers given by the
+/// user live in the app: whoever knows them passes its own `numberOf`.
 num? channelNumber(ChannelNode c) {
   for (final v in c.variants) {
     final raw = v.entry.tvgChno?.trim();
@@ -75,7 +75,7 @@ List<ChannelNode> _stableSort(
 
 final _parts = RegExp(r'\d+|\D+');
 
-/// Nome diviso in pezzi di cifre (confrontati come numeri) e di testo.
+/// Name split into pieces of digits (compared as numbers) and of text.
 List<Object> _nameParts(String name) => [
   for (final m in _parts.allMatches(name))
     if (m[0]!.codeUnitAt(0) >= 0x30 && m[0]!.codeUnitAt(0) <= 0x39)
@@ -91,7 +91,7 @@ int _compareParts(List<Object> a, List<Object> b) {
     if (x is BigInt && y is BigInt) {
       c = x.compareTo(y);
     } else if (x is BigInt) {
-      c = -1; // le cifre prima delle lettere
+      c = -1; // digits before letters
     } else if (y is BigInt) {
       c = 1;
     } else {

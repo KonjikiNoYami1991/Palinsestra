@@ -5,15 +5,13 @@ import 'model.dart';
 import 'normalize.dart';
 import 'sort.dart';
 
-/// Ricerca dei canali mentre si scrive: senza maiuscole né accenti, con le
-/// parole in qualsiasi ordine, in nome, `tvg-name`, gruppo e numero, e
-/// tollerante ai refusi (una lettera sbagliata nelle parole da 4 lettere in
-/// su, due da 8 in su).
+/// Search of channels while typing: ignoring case and accents, with the words
+/// in any order, in name, `tvg-name`, group and number, and tolerant of typos
+/// (one wrong letter in words of 4 letters and up, two from 8 up).
 ///
-/// [score] dice quanto un canale corrisponde (più basso = meglio, `null` =
-/// non corrisponde): 0 nome identico o numero, 1 nome che inizia così,
-/// 2 tutte le parole nel nome, 3 parole sparse tra nome, `tvg-name` e
-/// gruppo, 4 con refusi.
+/// [score] says how well a channel matches (lower = better, `null` = no match):
+/// 0 identical name or number, 1 name that starts like this, 2 all the words in
+/// the name, 3 words scattered among name, `tvg-name` and group, 4 with typos.
 class ChannelSearch {
   ChannelSearch(
     String text, {
@@ -65,8 +63,8 @@ class ChannelSearch {
     return 4;
   }
 
-  /// Filtra e ordina per corrispondenza; a parità resta l'ordine di
-  /// partenza (quello della vista).
+  /// Filters and sorts by match; on a tie the starting order stays (that of the
+  /// view).
   List<ChannelNode> rank(Iterable<ChannelNode> channels) {
     final scored = <(int, int, ChannelNode)>[];
     var i = 0;
@@ -79,15 +77,15 @@ class ChannelSearch {
     return [for (final (_, _, c) in scored) c];
   }
 
-  /// Distanza di modifica ≤ [max] tra [t] e il pezzo iniziale di [w] lungo
-  /// circa quanto [t] (così "rai" trova anche "raiuno").
+  /// Edit distance ≤ [max] between [t] and the initial piece of [w] about as
+  /// long as [t] (so "rai" finds "raiuno" too).
   static bool _near(String t, String w, int max) {
     if (_distance(t, w, max) <= max) return true;
     return w.length > t.length &&
         _distance(t, w.substring(0, t.length), max) <= max;
   }
 
-  /// Levenshtein con uscita anticipata oltre [max].
+  /// Levenshtein with early exit beyond [max].
   static int _distance(String a, String b, int max) {
     if ((a.length - b.length).abs() > max) return max + 1;
     var prev = List<int>.generate(b.length + 1, (j) => j);

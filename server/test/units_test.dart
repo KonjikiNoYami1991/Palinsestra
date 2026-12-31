@@ -163,7 +163,7 @@ void main() {
       expect(copies(plan('hevc', 'aac')), (false, true));
       expect(copies(plan('hevc', 'eac3', {'hevc', 'eac3'})), (true, true));
       expect(copies(plan('h264', 'aac', {}, 'yuv420p10le')), (false, true));
-      // Il video copiato non passa mai dal codificatore.
+      // The copied video never goes through the encoder.
       final args = plan(
         'h264',
         'ac3',
@@ -220,7 +220,7 @@ void main() {
         maxVideo: () => 1,
         log: (_) {},
         ffprobe: script('ffprobe', "echo '$answer'"),
-        // L'ultimo argomento è l'indice da scrivere.
+        // The last argument is the index to write.
         ffmpeg: script(
           'ffmpeg',
           r'for a; do f=$a; done; case $f in */index.m3u8) '
@@ -362,7 +362,7 @@ void main() {
         v.write('a', secret),
         throwsA(isA<VaultReadOnlyException>()),
       );
-      await v.delete('a'); // non deve fallire
+      await v.delete('a'); // it must not fail
     });
   });
 }

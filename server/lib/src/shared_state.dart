@@ -8,8 +8,8 @@ import 'package:storage_core/storage_core.dart';
 
 import 'json_file.dart';
 
-/// Preferiti e promemoria condivisi tra i dispositivi, uno stato per utente
-/// (`null` = chi usa il token comune), ognuno nel suo file.
+/// Favourites and reminders shared among devices, one state per user (`null` =
+/// whoever uses the common token), each in its own file.
 final class SharedStates {
   SharedStates(this._dir, this._log);
 
@@ -36,7 +36,8 @@ final class SharedStates {
     return {'rev': s.rev, 'state': s.state.toJson()};
   }
 
-  /// `false` se [rev] non è più l'ultima: chi scrive deve prima rileggere.
+  /// `false` if [rev] is no longer the latest: whoever writes must read again
+  /// first.
   bool save(String? owner, int rev, SyncState state) {
     if (_of(owner).rev != rev) return false;
     final next = (rev: rev + 1, state: state);

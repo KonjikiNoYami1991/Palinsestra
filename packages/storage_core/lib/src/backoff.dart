@@ -3,7 +3,7 @@
 
 import 'dart:math';
 
-/// Attesa crescente tra i tentativi falliti: [base], 2×, 4×… fino a [max].
+/// Growing wait between failed attempts: [base], 2×, 4×… up to [max].
 final class RetryBackoff {
   const RetryBackoff({
     this.base = const Duration(minutes: 1),
@@ -13,7 +13,7 @@ final class RetryBackoff {
   final Duration base;
   final Duration max;
 
-  /// Attesa dopo [failures] fallimenti consecutivi (≥ 1).
+  /// Wait after [failures] consecutive failures (≥ 1).
   Duration after(int failures) {
     final factor = pow(2, min(failures - 1, 30)).toInt();
     final ms = base.inMilliseconds * factor;

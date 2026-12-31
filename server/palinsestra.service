@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Palinsestra Server senza Docker (LXC, VM, mini PC). Va in /etc/systemd/system/.
-# Per cambiare qualcosa non toccare questo file: `systemctl edit palinsestra`.
+# Palinsestra Server without Docker (LXC, VM, mini PC). It goes in /etc/systemd/system/. To change
+# something do not touch this file: `systemctl edit palinsestra`.
 [Unit]
 Description=Palinsestra Server
 After=network-online.target

@@ -9,8 +9,7 @@ import 'health.dart';
 import 'model.dart';
 import 'normalize.dart';
 
-/// Qualità dichiarata nel nome della voce (non misurata: per quella serve
-/// il lettore).
+/// Quality declared in the entry's name (not measured: that takes the player).
 enum StreamQuality {
   uhd('4K/UHD'),
   fhd('Full HD'),
@@ -21,8 +20,8 @@ enum StreamQuality {
   const StreamQuality(this.label);
   final String label;
 
-  /// Qualità indicata nel nome (`Rai 1 FHD`, `Film (2160p)`, `ᴴᴰ`…). Vince
-  /// il marcatore più alto: `HD 4K` è 4K.
+  /// Quality given in the name (`Rai 1 FHD`, `Film (2160p)`, `ᴴᴰ`…). The
+  /// highest marker wins: `HD 4K` is 4K.
   static StreamQuality of(
     String name, {
     NameNormalizer normalizer = const NameNormalizer(),
@@ -43,7 +42,7 @@ enum StreamQuality {
   };
 }
 
-/// Che cosa sembra la voce, dall'indirizzo e dagli attributi.
+/// What the entry looks like, from its address and attributes.
 enum StreamKind {
   live('Dirette'),
   movie('Film'),
@@ -66,14 +65,14 @@ enum StreamKind {
     if (type == 'series' || type == 'serie') return series;
     final uri = Uri.tryParse(e.streamUrl);
     final path = uri?.path.toLowerCase() ?? '';
-    // Percorsi tipici dei pannelli (`/movie/utente/password/1.mkv`).
+    // Typical paths of the panels (`/movie/user/password/1.mkv`).
     if (path.startsWith('/series/')) return series;
     if (path.startsWith('/movie/') || _videoFile.hasMatch(path)) return movie;
     return live;
   }
 }
 
-/// Protocollo dell'indirizzo.
+/// Protocol of the address.
 enum StreamProtocol {
   https('HTTPS'),
   http('HTTP'),
@@ -92,25 +91,25 @@ enum StreamProtocol {
   }
 }
 
-/// Voci di un gruppo della playlist originale.
+/// Entries of a group of the original playlist.
 final class GroupStat {
   const GroupStat(this.name, this.total, this.visible);
 
-  /// Nome del gruppo com'è nella playlist (`null` = senza gruppo).
+  /// Name of the group as it is in the playlist (`null` = no group).
   final String? name;
   final int total;
 
-  /// Quante sono in libreria (le altre sono escluse dalle tue scelte).
+  /// How many are in the library (the others are excluded by your choices).
   final int visible;
 
   @override
   String toString() => 'GroupStat($name, $visible/$total)';
 }
 
-/// Statistiche di una playlist: tutto si conta sull'originale, insieme a
-/// quante voci sono visibili dopo le tue scelte.
+/// Statistics of a playlist: everything is counted on the original, together
+/// with how many entries are visible after your choices.
 ///
-/// Non contiene indirizzi né credenziali: solo numeri e nomi di gruppo.
+/// It contains neither addresses nor credentials: only numbers and group names.
 final class PlaylistStats {
   const PlaylistStats({
     required this.total,
@@ -134,7 +133,7 @@ final class PlaylistStats {
   final int visible;
   int get hidden => total - visible;
 
-  /// Gruppi dal più grande; a parità, nell'ordine della playlist.
+  /// Groups from the largest; on a tie, in playlist order.
   final List<GroupStat> groups;
 
   final Map<StreamQuality, int> quality;
@@ -145,31 +144,31 @@ final class PlaylistStats {
   final int withLogo;
   final int withChannelNumber;
 
-  /// Con archivio (catch-up) dichiarato, nella voce o nell'intestazione.
+  /// With a declared archive (catch-up), in the entry or in the header.
   final int withCatchup;
 
-  /// Con User-Agent, Referer o altre intestazioni proprie.
+  /// With their own User-Agent, Referer or other headers.
   final int withHeaders;
 
-  /// Con licenza DRM dichiarata (`inputstream.adaptive.license_*`): servirà
-  /// un lettore che la gestisca in modo legittimo.
+  /// With a declared DRM licence (`inputstream.adaptive.license_*`): it will
+  /// take a player that handles it legitimately.
   final int withDrm;
 
-  /// Voci il cui indirizzo è già comparso prima nella stessa playlist.
+  /// Entries whose address already appeared earlier in the same playlist.
   final int repeatedUrls;
 
-  /// Server diversi (solo il numero: i nomi restano privati).
+  /// Different servers (only the number: the names stay private).
   final int servers;
 
-  /// Ultimi controlli di salute per stato (vuoto se mai fatti).
+  /// Last health checks by state (empty if never done).
   final Map<HealthStatus, int> health;
 
-  /// Frazione (0–1) di [n] sul totale.
+  /// Fraction (0–1) of [n] over the total.
   double share(int n) => total == 0 ? 0 : n / total;
 
-  /// Calcola le statistiche di [doc] della sorgente [sourceId].
-  /// [visible] sono le voci rimaste in libreria (`null` = tutte);
-  /// [health] gli ultimi esiti dei controlli.
+  /// Computes the statistics of [doc] of source [sourceId]. [visible] are the
+  /// entries left in the library (`null` = all); [health] the last check
+  /// results.
   static PlaylistStats of(
     String sourceId,
     M3uDocument doc, {
@@ -181,7 +180,7 @@ final class PlaylistStats {
       (k) => k.toLowerCase() == 'catchup',
     );
     final ordinals = <String, int>{};
-    final groups = <String?, List<int>>{}; // [totale, visibili]
+    final groups = <String?, List<int>>{}; // [total, visible]
     final quality = <StreamQuality, int>{};
     final kinds = <StreamKind, int>{};
     final protocols = <StreamProtocol, int>{};
@@ -230,7 +229,7 @@ final class PlaylistStats {
       }
       if (streamUrlKey(e.streamUrl) case final u?) {
         if (!urls.add(u)) repeated++;
-        // plugin:// è un componente di Kodi, non un server.
+        // plugin:// is a Kodi add-on, not a server.
         if (p == StreamProtocol.http || p == StreamProtocol.https) {
           final host = Uri.tryParse(u)?.host;
           if (host != null && host.isNotEmpty) hosts.add(host);
@@ -245,7 +244,7 @@ final class PlaylistStats {
       for (final MapEntry(:key, :value) in groups.entries)
         GroupStat(key, value[0], value[1]),
     ];
-    // List.sort non garantisce l'ordine a parità: indice esplicito.
+    // List.sort does not guarantee the order on ties: explicit index.
     final index = {for (var i = 0; i < groupList.length; i++) groupList[i]: i};
     groupList.sort((a, b) {
       final c = b.total.compareTo(a.total);

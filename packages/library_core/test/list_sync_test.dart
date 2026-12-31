@@ -43,7 +43,7 @@ void main() {
     expect(memory.pairs.single.there, 't1');
     expect([for (final r in plan.createThere) r['id']], ['h2']);
     expect([for (final r in plan.createHere) r['id']], ['t9']);
-    // Qui non si era scelto niente: vale la scelta dell'altro.
+    // Nothing had been chosen here: the other's choice applies.
     expect(plan.putHere, {
       'h1': {
         'hidden': ['Film'],
@@ -74,7 +74,7 @@ void main() {
     setUp(() {
       memory = SyncMemory();
       final here = [list('h1', a), list('h2', b)];
-      // La TV dice le stesse cose a modo suo.
+      // The TV says the same things in its own way.
       final there = [
         list('t1', a, {
           'groups': ['x'],
@@ -126,7 +126,7 @@ void main() {
       ];
       final there = [t1, list('t2', b)];
       final p = plan(here, there);
-      // Mentre si scriveva il nome, un'altra app ha cambiato l'ordine.
+      // While the name was being written, another app changed the order.
       final after = [
         {...t1, 'name': 'Qui', 'sort': 'lcn:it'},
         list('t2', b),
@@ -152,13 +152,13 @@ void main() {
       expect(p.isEmpty, isTrue);
       expect(p.missing.single.goneHere, isTrue);
       expect(p.missing.single.name, 't1');
-      // «Rimettila»: basta dimenticare la coppia.
+      // "Put it back": forgetting the pair is enough.
       memory.pairs.remove(p.missing.single.pair);
       expect(
         plan([list('h2', b)], [t1, list('t2', b)]).createHere.single['id'],
         't1',
       );
-      // «Lascia così».
+      // "Leave it like this".
       memory.apart.add('t1');
       expect(plan([list('h2', b)], [t1, list('t2', b)]).isEmpty, isTrue);
     });

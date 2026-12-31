@@ -10,8 +10,8 @@ import 'package:library_core/library_core.dart';
 
 import 'json_file.dart';
 
-/// Le playlist del server, con l'ordine dei gruppi e i numeri dei canali: come
-/// il `LibraryController` dell'app, ma senza interfaccia.
+/// The server's playlists, with the order of the groups and the channel
+/// numbers: like the app's `LibraryController`, but without an interface.
 final class ServerLists implements ListLibrary {
   ServerLists(
     this.backend,
@@ -45,13 +45,13 @@ final class ServerLists implements ListLibrary {
   final File _file;
   final void Function(String message) _log;
 
-  /// Porta un aggiornamento a tutto il server, che poi chiama [take].
+  /// Brings an update to the whole server, which then calls [take].
   final void Function(LibraryUpdate update) apply;
 
-  /// L'ordine o i numeri sono cambiati.
+  /// The order or the numbers have changed.
   final void Function() changed;
 
-  /// Una playlist è stata aggiunta, tolta o modificata.
+  /// A playlist was added, removed or edited.
   final void Function() sourcesChanged;
 
   late final view = RemoteView(this, Lcn(log: _log));
@@ -140,7 +140,7 @@ final class ServerLists implements ListLibrary {
     if (orders.isNotEmpty) apply(await backend.setCustomOrders(orders));
   }
 
-  /// Solo link: dai dispositivi non si aprono file del server.
+  /// Links only: files of the server are not opened from devices.
   Future<String> _location(String id, String raw) async {
     final text = directDownloadUrl(raw.trim());
     if (!isRemoteUrl(text)) {

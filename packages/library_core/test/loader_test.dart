@@ -17,7 +17,7 @@ void main() {
   late Directory tmp;
   late LibraryStore store;
   late PlaylistLoader loader;
-  // Comportamento del server, modificabile dai test.
+  // Behaviour of the server, changeable by the tests.
   var body = good;
   var status = 200;
   var etag = '"v1"';
@@ -90,7 +90,7 @@ void main() {
       final served = utf8.encode(body);
       final load = await loader.load(urlSource());
       expect(load.playlist.document.toBytes(), served);
-      // Filtri, voci nascoste e libreria non scrivono nell'originale.
+      // Filters, hidden entries and library do not write to the original.
       store.setSourceFilter(
         'u',
         SourceFilter(
@@ -157,7 +157,7 @@ void main() {
         expect(st.errorAt, now);
         expect(st.entries, 2);
 
-        status = 200; // torna a funzionare: l'errore sparisce
+        status = 200; // it works again: the error disappears
         await loader.load(urlSource(), force: true);
         expect(store.sourceStatus('u')!.error, isNull);
       },
@@ -183,7 +183,7 @@ void main() {
       body = '[{"name":"Uno","url":"http://x/1"}]';
       var l = await loader.load(urlSource());
       expect(titles(l), ['Uno']);
-      l = await loader.load(urlSource()); // 304: si legge la copia
+      l = await loader.load(urlSource()); // 304: the copy is read
       expect(l.origin, LoadOrigin.notModified);
       expect(titles(l), ['Uno']);
       body = '{"error":"scaduto"}';
@@ -263,7 +263,7 @@ void main() {
     test(
       'senza cambiamenti si allunga, con un cambiamento si accorcia',
       () async {
-        final s = urlSource(); // ogni 6 h: limiti 1 h 30 min – 24 h
+        final s = urlSource(); // every 6 h: limits 1 h 30 min – 24 h
         await loader.load(s);
         expect(learned(), isNull);
         expect(loader.currentInterval(s), h * 6);
@@ -298,7 +298,7 @@ void main() {
     );
 
     test('stessi byte riscaricati non contano come cambiamento', () async {
-      etag = ''; // server senza validatori
+      etag = ''; // server without validators
       final s = urlSource();
       await loader.load(s);
       final updated = store.sourceStatus('u')!.updatedAt;
@@ -306,7 +306,7 @@ void main() {
       await loader.load(s);
       expect(store.sourceStatus('u')!.updatedAt, updated);
       expect(learned(), h * 9);
-      await loader.load(s, force: true); // anche "Aggiorna ora"
+      await loader.load(s, force: true); // "Update now" too
       expect(store.sourceStatus('u')!.unchanged, 2);
       now = DateTime.utc(2026, 12, 17, 20);
     });
@@ -323,7 +323,7 @@ void main() {
       expect(loader.currentInterval(fixed), h * 6);
       store.saveSource(fixed);
       expect(store.sources().single.adaptive, isFalse);
-      // Un errore non fa dimenticare ciò che si è imparato.
+      // An error does not make it forget what it has learned.
       status = 500;
       await loader.load(s);
       expect(learned(), h * 20);
@@ -363,7 +363,7 @@ void main() {
       final path = '${tmp.path}/lista.m3u';
       File(path).writeAsStringSync(good);
       final s = PlaylistSource(
-        id: 'f/1', // id con caratteri non sicuri per un nome di file
+        id: 'f/1', // id with characters unsafe for a file name
         name: 'Locale',
         kind: SourceKind.file,
         location: path,
@@ -468,7 +468,7 @@ void main() {
     s.saveSourceStatus('a', st);
     expect(s.sourceStatus('a')!.checkedAt, DateTime.utc(2026));
 
-    // Eliminare la sorgente elimina anche il suo stato.
+    // Deleting the source deletes its state too.
     final mem = LibraryStore.inMemory()
       ..saveSource(s.sources().single)
       ..saveSourceStatus('a', st)

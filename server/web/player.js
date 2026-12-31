@@ -1,31 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Il lettore nella pagina. Prova sempre prima il flusso così com'è; solo se il
-// browser non lo legge (o manca l'immagine, o l'audio) chiede al server di
-// prepararlo, e lui ricodifica soltanto la traccia che serve.
+// The player in the page. It always tries the stream as it is first; only if the browser cannot
+// read it (or the picture, or the sound, is missing) does it ask the server to prepare it, and the
+// server re-encodes only the track that needs it.
 'use strict';
 const $ = (id) => document.getElementById(id);
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* pazienza */ } },
+  set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* never mind */ } },
 };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const player = (() => {
   const mse = window.MediaSource || window.ManagedMediaSource;
   const canPlay = (type) => (mse ? mse.isTypeSupported(type) : !!document.createElement('video').canPlayType(type));
-  /// Che cosa legge questo browser oltre a H.264 e AAC, che leggono tutti.
+  /// What this browser reads besides H.264 and AAC, which everyone reads.
   const caps = Object.entries({
     hevc: 'video/mp4; codecs="hvc1.1.6.L120.90"', av1: 'video/mp4; codecs="av01.0.08M.08"', vp9: 'video/mp4; codecs="vp09.00.40.08"',
     ac3: 'audio/mp4; codecs="ac-3"', eac3: 'audio/mp4; codecs="ec-3"', mp3: 'audio/mpeg',
   }).filter(([, type]) => canPlay(type)).map(([name]) => name);
 
-  // Flussi che sappiamo già dover convertire: la volta dopo si parte subito
-  // da lì. «direct» = manca una traccia, ma è fatto così (una radio).
+  // Streams we already know must be converted: next time it starts from there right away. "direct"
+  // = a track is missing, but it is made that way (a radio).
   const MEMORY = 'palinsestra-web-convert';
   let memory = {};
-  try { memory = JSON.parse(store.get(MEMORY)) || {}; } catch { /* si ricomincia */ }
+  try { memory = JSON.parse(store.get(MEMORY)) || {}; } catch { /* start afresh */ }
   const recall = (id) => memory[id];
   function note(id, value) {
     delete memory[id];
@@ -36,11 +36,11 @@ const player = (() => {
 
   const keyOf = (x) => x.stream || x.id;
 
-  let turn = 0;            // cambia a ogni apertura: le risposte vecchie si ignorano
+  let turn = 0;            // changes at every opening: old responses are ignored
   let video = null, engine = null, session = null, probe = null, timers = [];
-  let item = null;         // che cosa si guarda
-  let state = {};          // come: { mode, reason, offset, duration, tracks, … }
-  let on = {};             // chi ascolta: change, notice, ended, progress
+  let item = null;         // what is being watched
+  let state = {};          // how: { mode, reason, offset, duration, tracks, … }
+  let on = {};             // who is listening: change, notice, ended, progress
   let volume = Number(store.get('palinsestra-web-volume') ?? 100), muted = false;
 
   const later = (ms, work) => { const t = setTimeout(work, ms); timers.push(t); return t; };
@@ -51,7 +51,7 @@ const player = (() => {
     timers.forEach(clearTimeout);
     timers = [];
     if (probe) { probe.abort(); probe = null; }
-    if (engine) { try { engine.destroy(); } catch { /* già chiuso */ } engine = null; }
+    if (engine) { try { engine.destroy(); } catch { /* already closed */ } engine = null; }
     if (video) {
       video.pause();
       video.removeAttribute('src');
@@ -75,7 +75,7 @@ const player = (() => {
   const position = () => (video ? (state.offset || 0) + video.currentTime : 0);
   const length = () => state.duration || (video && isFinite(video.duration) && !item.live ? (state.offset || 0) + video.duration : 0) || (item && item.total) || 0;
 
-  /// Guarda [next]. { id, live, kind, url(da secondi), request, total, at }
+  /// Watch [next]. { id, live, kind, url(from seconds), request, total, at }
   function open(next) {
     item = next;
     item.tries = 0;
@@ -125,9 +125,8 @@ const player = (() => {
       });
   }
 
-  /// Formato di un canale che l'indirizzo non dice: lo dice il server
-  /// aprendolo. La richiesta resta aperta finché il video non parte, così il
-  /// server riusa lo stesso collegamento.
+  /// Format of a channel the address does not tell: the server says so by opening it. The request
+  /// stays open until the video starts, so the server reuses the same connection.
   async function sniff(url, alive) {
     probe = new AbortController();
     const r = await fetch(url, { signal: probe.signal });
@@ -149,7 +148,7 @@ const player = (() => {
     if (!alive()) return;
     if (kind === 'hls') return hls(url, alive, at);
     if (kind === 'ts' && item.live) return ts(url, alive);
-    // Un file: il browser legge MP4 e WebM; gli altri contenitori no.
+    // A file: the browser reads MP4 and WebM; not the other containers.
     if (kind === 'file' && item.format && !['mp4', 'm4v', 'mov', 'webm', 'mp3', 'm4a'].includes(item.format)) throw new Error('contenitore');
     if (kind === 'ts') throw new Error('contenitore');
     if (at > 0 && item.shift) state.offset = at;
@@ -161,7 +160,7 @@ const player = (() => {
     await script('web/hls.js');
     if (!alive()) return;
     if (!Hls.isSupported()) {
-      // iPhone e iPad vecchi lo leggono da sé.
+      // Old iPhones and iPads read it by themselves.
       if (!video.canPlayType('application/vnd.apple.mpegurl')) throw Object.assign(new Error('Questo browser è troppo vecchio per guardare i canali.'), { final: true });
       video.src = url;
       return;
@@ -175,7 +174,7 @@ const player = (() => {
     engine.on(Hls.Events.ERROR, (_, d) => {
       if (!alive() || !d.fatal) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR && state.started && !healed) { healed = true; mine.recoverMediaError(); return; }
-      // Fuori dal suo evento: lì dentro non si può chiudere.
+      // Outside its event: it cannot be closed in there.
       setTimeout(() => { if (alive()) trouble(d.details); });
     });
     engine.loadSource(url);
@@ -211,18 +210,18 @@ const player = (() => {
 
   async function take(d, at, alive) {
     session = d.key;
-    // Un replay comincia già dal punto giusto: la durata non è del pezzo.
+    // A catch-up already begins from the right point: the duration is not the piece's.
     Object.assign(state, { offset: at, duration: item.shift ? item.total : d.duration, tracks: d.tracks, track: d.audio, heavy: !d.copyVideo, sound: d.audioCodec, video: d.video, copyAudio: d.copyAudio });
     if (!d.copyVideo || !d.copyAudio) note(keyOf(item), 'convert');
     on.notice(null, 'Un momento…');
     await hls(d.url, alive, at);
-    // Per `hls` un replay ha già spostato l'inizio: qui vale lo stesso punto.
+    // For `hls` a catch-up has already moved the beginning: the same point applies here.
     state.offset = at;
     on.change();
   }
 
-  /// Va, ma forse manca l'immagine o l'audio: formati che il browser salta
-  /// senza dirlo. Decide il server, guardando che cosa c'è davvero.
+  /// It works, but perhaps the picture or the sound is missing: formats the browser skips without
+  /// saying so. The server decides, by looking at what is really there.
   async function missing(alive) {
     const noPicture = !video.videoWidth;
     const noSound = (state.known && !state.sound) || (video.webkitAudioDecodedByteCount === 0) || video.mozHasAudio === false;
@@ -230,17 +229,17 @@ const player = (() => {
     const at = item.live ? 0 : position();
     let d;
     try { d = await ask(at); } catch { return; }
-    // Non c'era nulla da convertire: è una radio, o un video muto.
+    // There was nothing to convert: it is a radio, or a silent video.
     if (!alive() || (d.copyVideo && d.copyAudio && (noPicture ? !d.video : d.audio === null))) { drop(d.key); if (alive()) note(keyOf(item), 'direct'); return; }
-    if (engine) { try { engine.destroy(); } catch { /* già chiuso */ } engine = null; }
+    if (engine) { try { engine.destroy(); } catch { /* already closed */ } engine = null; }
     state.mode = 'convert';
     state.started = false;
     state.known = false;
     await take(d, at, alive).then(() => { if (alive()) return video.play(); }).catch(() => { if (alive()) trouble(); });
   }
 
-  /// Qualcosa non va: prima si prova a convertire, poi a convertire tutto, poi
-  /// si riprova con calma. Alla fine lo si dice.
+  /// Something is wrong: first try converting, then converting everything, then retry calmly. In
+  /// the end say so.
   function trouble(why) {
     const at = item.live ? 0 : position() || item.at || 0, { mode, started } = state;
     const ran = started && recall(keyOf(item)) !== undefined;
@@ -260,14 +259,14 @@ const player = (() => {
     on.change();
   }
 
-  /// Un video può fermarsi senza dare errore.
+  /// A video can stop without giving an error.
   function watch(alive, failed) {
     let last = -1, still = 0;
     const look = () => {
       if (!alive()) return;
       if (video.paused && state.started) still = 0;
       else if (video.currentTime !== last) { still = 0; last = video.currentTime; } else still++;
-      // Una conversione può metterci di più a partire.
+      // A conversion may take longer to start.
       if (still >= (state.started ? 6 : state.mode === 'convert' ? 16 : 7)) { failed('Il canale non manda più niente.'); return; }
       later(3000, look);
     };
@@ -281,7 +280,7 @@ const player = (() => {
     let ready = state.mode === 'direct' && !item.shift;
     for (let i = 0; i < video.buffered.length; i++) if (inside >= video.buffered.start(i) && inside < video.buffered.end(i)) ready = true;
     if (ready) { video.currentTime = inside; return; }
-    // Più in là di quanto è pronto: si ricomincia da quel punto.
+    // Further than what is ready: start again from that point.
     start(state.mode, to);
   }
 
@@ -300,7 +299,7 @@ const player = (() => {
     toggle() { if (video) { if (video.paused) video.play().catch(() => {}); else video.pause(); } },
     setVolume(v) { volume = Math.max(0, Math.min(100, v)); muted = false; store.set('palinsestra-web-volume', volume); if (video) { video.volume = volume / 100; video.muted = false; } on.change(); },
     mute() { muted = !muted; if (video) video.muted = muted; on.change(); },
-    /// Le lingue dell'audio: { list: [{ id, name }], now }.
+    /// The audio languages: { list: [{ id, name }], now }.
     audio() {
       const name = (code, i) => { try { return code ? new Intl.DisplayNames('it', { type: 'language' }).of(code) : 'Audio ' + (i + 1); } catch { return code; } };
       if (state.mode === 'convert' && state.tracks) return { list: state.tracks.map((t, i) => ({ id: t.index, name: name(t.language, i) })), now: state.track };

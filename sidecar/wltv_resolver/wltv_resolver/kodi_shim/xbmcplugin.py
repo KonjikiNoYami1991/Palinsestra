@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Imitazione minima del modulo `xbmcplugin` di Kodi (vedi `_kodi.py`).
+"""Minimal imitation of Kodi's `xbmcplugin` module (see `_kodi.py`).
 
-`setResolvedUrl` e `addDirectoryItem` vengono registrati: il worker li usa se un
-broadcaster passa direttamente dal lettore invece di restituire il risultato.
+`setResolvedUrl` and `addDirectoryItem` are recorded: the worker uses them if a broadcaster goes
+straight to the player instead of returning the result.
 """
 
 from _kodi import module_getattr

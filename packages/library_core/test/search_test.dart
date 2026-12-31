@@ -34,7 +34,7 @@ List<String> _find(String q) => [
 void main() {
   test('nome, accenti e maiuscole, ordine per corrispondenza', () {
     expect(_find('citta'), ['Città Notizie', 'TG Città']);
-    // "TG Città" corrisponde anche lui (gruppo Notizie), ma dopo.
+    // "TG Città" matches too (group Notizie), but later.
     expect(_find('CITTÀ notizie'), ['Città Notizie', 'TG Città']);
     expect(_find('notizie città'), ['Città Notizie', 'TG Città']);
   });

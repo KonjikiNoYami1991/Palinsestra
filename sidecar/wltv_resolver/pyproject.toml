@@ -6,7 +6,7 @@ description = "Sidecar di Palinsestra: risolve i link plugin://plugin.video.wltv
 license = "GPL-3.0-or-later"
 authors = [{ name = "Palinsestra contributors" }]
 requires-python = ">=3.10"
-# `requests` serve al codice dei broadcaster dell'addon, non al sidecar.
+# `requests` is needed by the add-on's broadcaster code, not by the sidecar.
 dependencies = ["requests>=2.25"]
 
 [project.scripts]

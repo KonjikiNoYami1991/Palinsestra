@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Collegamento con il sidecar WorldLiveTV (`sidecar/wltv_resolver`):
-/// trasforma i link `plugin://plugin.video.wltvhelper/...` in stream
-/// riproducibili.
+/// Link with the WorldLiveTV sidecar (`sidecar/wltv_resolver`):
+/// turns the `plugin://plugin.video.wltvhelper/...` links into playable
+/// streams.
 ///
-/// - [WltvClient] parla con un sidecar già in ascolto (API HTTP con token).
-/// - [WltvSidecar] avvia il sidecar come processo figlio **solo quando
-///   serve**, legge la riga `ready`, lo riavvia se è caduto e lo chiude alla
-///   fine. Un crash del sidecar diventa un errore del canale, mai del player.
+/// - [WltvClient] talks to a sidecar already listening (HTTP API with token).
+/// - [WltvSidecar] starts the sidecar as a child process **only when it is
+///   needed**, reads the `ready` line, restarts it if it went down and closes
+///   it
+///   at the end. A crash of the sidecar becomes an error of the channel, never
+///   of
+///   the player.
 library;
 
 import 'dart:async';
@@ -20,31 +23,32 @@ import 'package:storage_core/storage_core.dart';
 
 import 'drm.dart';
 
-/// Chi sa risolvere un link `plugin://` (il sidecar, o un finto nei test).
+/// Whoever can resolve a `plugin://` link (the sidecar, or a fake in tests).
 abstract interface class PluginResolver {
-  /// `true` se [url] è un link che questo resolver conosce.
+  /// `true` if [url] is a link this resolver knows.
   bool handles(String url);
 
-  /// Stream riproducibile; solleva [WltvException] se non si può.
+  /// Playable stream; throws [WltvException] if it cannot.
   Future<ResolvedStream> resolve(String url);
 }
 
-/// Chi sa dire quali liste offre WorldLiveTV e comporne una (il sidecar, o
-/// un finto nei test). Elenco e indirizzi li dà il componente di WorldLiveTV:
-/// in Palinsestra non c'è né una lista né il suo indirizzo.
+/// Whoever can say which lists WorldLiveTV offers and put one together (the
+/// sidecar, or a fake in tests). The list and the addresses come from the
+/// WorldLiveTV add-on:
+/// in Palinsestra there is neither a list nor its address.
 abstract interface class WltvCatalog {
-  /// `null` = pronto, altrimenti che cosa manca (testo per l'utente).
+  /// `null` = ready, otherwise what is missing (text for the user).
   Future<String?> check();
 
-  /// Le liste disponibili oggi, con i loro gruppi di canali.
+  /// The lists available today, with their channel groups.
   Future<List<WltvList>> lists();
 
-  /// Indirizzo della lista con le scelte fatte: `{id lista: {id gruppi}}`;
-  /// nessun gruppo = tutta la lista.
+  /// Address of the list with the choices made: `{list id: {group ids}}`; no
+  /// group = the whole list.
   Future<String> listUrl(Map<String, Set<String>> picks);
 }
 
-/// Una lista offerta da WorldLiveTV.
+/// A list offered by WorldLiveTV.
 class WltvList {
   const WltvList(this.id, this.name, this.groups);
 
@@ -60,7 +64,7 @@ class WltvList {
   final List<({String id, String name})> groups;
 }
 
-/// Stream restituito dal sidecar.
+/// Stream returned by the sidecar.
 class ResolvedStream {
   const ResolvedStream({
     required this.url,
@@ -89,43 +93,43 @@ class ResolvedStream {
 
   final String url;
 
-  /// Header da mandare con lo stream (User-Agent, Referer, ...).
+  /// Headers to send with the stream (User-Agent, Referer, ...).
   final Map<String, String> headers;
 
-  /// `hls`, `dash` oppure `null` (file o stream progressivo).
+  /// `hls`, `dash` or `null` (file or progressive stream).
   final String? manifest;
 
-  /// Protezione dichiarata, con le istruzioni per la licenza: `null` se lo
-  /// stream è in chiaro. La gestisce il modulo DRM del sistema.
+  /// Declared protection, with the licence instructions: `null` if the stream
+  /// is clear. The system's DRM module handles it.
   final DrmInfo? drm;
   final String title;
 }
 
-/// Errore di risoluzione con un codice stabile (vedi il README del sidecar)
-/// e un messaggio già adatto all'utente.
+/// Resolution error with a stable code (see the sidecar's README) and a message
+/// already suitable for the user.
 class WltvException implements Exception {
   const WltvException(this.code, this.message);
 
-  /// Dalla risposta JSON di errore del sidecar.
+  /// From the sidecar's JSON error response.
   factory WltvException.fromJson(Map<String, Object?> json) {
     final code = json['error'] as String? ?? 'internal';
     final detail = json['message'] as String? ?? '';
     return WltvException(code, describe(code, detail));
   }
 
-  /// Codici del sidecar, più quelli del lato Dart: `unavailable` (sidecar
-  /// non avviabile o caduto).
+  /// Codes of the sidecar, plus those of the Dart side: `unavailable` (sidecar
+  /// cannot be started or went down).
   final String code;
   final String message;
 
-  /// `true` se riprovare più tardi può servire (rete, sito lento, sidecar
-  /// in avvio); `false` se l'errore è del link o di una scelta dell'utente.
+  /// `true` if retrying later may help (network, slow site, sidecar starting);
+  /// `false` if the error is about the link or a choice of the user.
   bool get transient => const {
     'timeout',
     'busy',
     'crash',
     'broadcaster_error',
-    // Una VPN del Paese giusto può farlo aprire.
+    // A VPN of the right country can make it open.
     'wrong_country',
     'not_installed',
     'update_failed',
@@ -137,9 +141,9 @@ class WltvException implements Exception {
       'Per i canali WorldLiveTV manca un pezzo di Python ("requests"): '
       'rilancia il comando d\'installazione di Palinsestra';
 
-  /// Testo per l'utente a partire dal codice (e dal dettaglio tecnico).
+  /// Text for the user starting from the code (and from the technical detail).
   static String describe(String code, String detail) {
-    // L'addon WorldLiveTV ha bisogno del modulo Python `requests`.
+    // The WorldLiveTV add-on needs the Python module `requests`.
     if (detail.contains("No module named 'requests'")) {
       return _noRequests;
     }
@@ -175,11 +179,11 @@ class WltvException implements Exception {
   String toString() => 'WltvException($code): $message';
 }
 
-/// Riconosce i link dell'addon WorldLiveTV.
+/// Recognises the links of the WorldLiveTV add-on.
 bool isWltvUrl(String url) =>
     url.trim().toLowerCase().startsWith('plugin://plugin.video.wltvhelper');
 
-/// Client dell'API HTTP del sidecar.
+/// Client of the sidecar's HTTP API.
 class WltvClient implements PluginResolver, WltvCatalog {
   WltvClient(
     this.base,
@@ -188,20 +192,20 @@ class WltvClient implements PluginResolver, WltvCatalog {
     this.timeout = const Duration(seconds: 40),
   }) : _client = client ?? HttpClient();
 
-  /// Indirizzo del sidecar, es. `http://127.0.0.1:41234`.
+  /// Address of the sidecar, e.g. `http://127.0.0.1:41234`.
   final Uri base;
   final String token;
 
-  /// Attesa massima di una risposta (il sidecar ha il suo timeout, più
-  /// corto: questo copre solo un sidecar bloccato).
+  /// Maximum wait for a response (the sidecar has its own, shorter timeout:
+  /// this only covers a stuck sidecar).
   final Duration timeout;
   final HttpClient _client;
 
   @override
   bool handles(String url) => isWltvUrl(url);
 
-  /// [proxy] vale solo per questa richiesta: `''` = nessuno, `null` = quello
-  /// con cui è partito il sidecar.
+  /// [proxy] applies only to this request: `''` = none, `null` = the one the
+  /// sidecar started with.
   @override
   Future<ResolvedStream> resolve(String url, {String? proxy}) async {
     final uri = base.replace(
@@ -231,7 +235,7 @@ class WltvClient implements PluginResolver, WltvCatalog {
   @override
   Future<String?> check() => problem();
 
-  /// Liste e gruppi che WorldLiveTV offre oggi.
+  /// Lists and groups WorldLiveTV offers today.
   @override
   Future<List<WltvList>> lists() async {
     final (status, body) = await _get(base.replace(path: '/v1/lists'));
@@ -242,7 +246,7 @@ class WltvClient implements PluginResolver, WltvCatalog {
     ];
   }
 
-  /// Indirizzo della lista composta con [picks] (vedi [WltvCatalog.listUrl]).
+  /// Address of the list composed with [picks] (see [WltvCatalog.listUrl]).
   @override
   Future<String> listUrl(Map<String, Set<String>> picks) async {
     final uri = base.replace(
@@ -262,7 +266,8 @@ class WltvClient implements PluginResolver, WltvCatalog {
     return url;
   }
 
-  /// Stato del sidecar: `null` se è tutto a posto, altrimenti che cosa manca.
+  /// State of the sidecar: `null` if everything is fine, otherwise what is
+  /// missing.
   Future<String?> problem() async {
     final (status, body) = await _get(base.replace(path: '/health'));
     if (status != 200) return 'Il componente WorldLiveTV non risponde';
@@ -282,7 +287,7 @@ class WltvClient implements PluginResolver, WltvCatalog {
     return null;
   }
 
-  /// `false` se al suo Python manca qualcosa che serve all'addon.
+  /// `false` if its Python lacks something the add-on needs.
   Future<bool> usable() async {
     try {
       final (_, body) = await _get(base.replace(path: '/health'));
@@ -292,7 +297,7 @@ class WltvClient implements PluginResolver, WltvCatalog {
     }
   }
 
-  /// `true` se il sidecar risponde.
+  /// `true` if the sidecar answers.
   Future<bool> ping() async {
     try {
       final (status, _) = await _get(base.replace(path: '/health'));
@@ -339,7 +344,7 @@ class WltvClient implements PluginResolver, WltvCatalog {
   void close() => _client.close(force: true);
 }
 
-/// Dove trovare Python e il sidecar.
+/// Where to find Python and the sidecar.
 class WltvSidecarConfig {
   const WltvSidecarConfig({
     required this.sidecarDir,
@@ -348,19 +353,20 @@ class WltvSidecarConfig {
     this.startTimeout = const Duration(seconds: 20),
   });
 
-  /// Cartella `sidecar/wltv_resolver` (contiene il pacchetto `wltv_resolver`).
+  /// `sidecar/wltv_resolver` folder (it contains the `wltv_resolver` package).
   final String sidecarDir;
 
-  /// Interprete da usare (`['python3']`, `['py', '-3']`, ...). Vuoto =
-  /// prova [defaultPythons].
+  /// Interpreter to use (`['python3']`, `['py', '-3']`, ...). Empty = try
+  /// [defaultPythons].
   final List<String> python;
 
-  /// Variabili aggiunte all'ambiente del sidecar (es. `PALINSESTRA_DATA_DIR`).
+  /// Variables added to the sidecar's environment (e.g.
+  /// `PALINSESTRA_DATA_DIR`).
   final Map<String, String> environment;
   final Duration startTimeout;
 
-  /// Ambiente Python preparato dagli script d'installazione accanto al
-  /// sidecar (`python/`), con quel che serve all'addon.
+  /// Python environment prepared by the install scripts next to the sidecar
+  /// (`python/`), with what the add-on needs.
   static List<String> _bundledPython(String dir) {
     final root = '${File(dir).parent.path}/python';
     for (final rel in const ['Scripts/python.exe', 'bin/python3']) {
@@ -370,7 +376,7 @@ class WltvSidecarConfig {
     return const [];
   }
 
-  /// Interpreti provati in ordine.
+  /// Interpreters tried in order.
   static List<List<String>> defaultPythons([String? os]) =>
       (os ?? Platform.operatingSystem) == 'windows'
       ? [
@@ -379,7 +385,7 @@ class WltvSidecarConfig {
           ['python3'],
         ]
       : [
-          // Un'app aperta dal Finder non vede il PATH di Homebrew.
+          // An app opened from the Finder does not see Homebrew's PATH.
           if ((os ?? Platform.operatingSystem) == 'macos') ...[
             ['/opt/homebrew/bin/python3'],
             ['/usr/local/bin/python3'],
@@ -388,10 +394,10 @@ class WltvSidecarConfig {
           ['python'],
         ];
 
-  /// Configurazione dalle variabili d'ambiente (`PALINSESTRA_WLTV_PYTHON`,
-  /// `PALINSESTRA_WLTV_SIDECAR_DIR`) o cercando la cartella del sidecar
-  /// accanto all'eseguibile e nelle cartelle superiori (sviluppo).
-  /// `null` se il sidecar non si trova.
+  /// Configuration from the environment variables (`PALINSESTRA_WLTV_PYTHON`,
+  /// `PALINSESTRA_WLTV_SIDECAR_DIR`) or by looking for the sidecar folder next
+  /// to the executable and in the folders above (development). `null` if the
+  /// sidecar is not found.
   static WltvSidecarConfig? discover({
     Map<String, String>? env,
     String? executable,
@@ -412,7 +418,7 @@ class WltvSidecarConfig {
         for (final rel in const [
           'sidecar/wltv_resolver',
           'wltv_resolver',
-          'Resources/sidecar/wltv_resolver', // dentro l'app su macOS
+          'Resources/sidecar/wltv_resolver', // inside the app on macOS
         ]) {
           final candidate = Directory('${current.path}/$rel');
           if (File('${candidate.path}/wltv_resolver/__main__.py')
@@ -434,13 +440,13 @@ class WltvSidecarConfig {
   }
 }
 
-/// Avvia un processo: comando e variabili d'ambiente aggiuntive.
+/// Starts a process: command and additional environment variables.
 typedef SidecarSpawn = Future<Process> Function(
   List<String> command,
   Map<String, String> env,
 );
 
-/// Avvia e controlla il sidecar; risolve i link passando da [WltvClient].
+/// Starts and supervises the sidecar; resolves links through [WltvClient].
 class WltvSidecar implements PluginResolver, WltvCatalog {
   WltvSidecar(this.config, {SidecarSpawn? spawn})
     : _spawn = spawn ?? _defaultSpawn(config);
@@ -453,7 +459,7 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
   Future<WltvClient>? _starting;
   String? _lastError;
 
-  /// Ultimo errore di avvio (per la diagnosi), senza dati sensibili.
+  /// Last start error (for diagnosis), without sensitive data.
   String? get lastError => _lastError;
 
   bool get running => _client != null;
@@ -468,7 +474,7 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
       return await client.resolve(url, proxy: _ownProxy());
     } on WltvException catch (e) {
       if (e.code != 'unavailable') rethrow;
-      // Il sidecar è caduto: un solo riavvio, poi si rinuncia.
+      // The sidecar went down: a single restart, then it gives up.
       await _reset();
       return (await _ensureStarted()).resolve(url, proxy: _ownProxy());
     }
@@ -481,8 +487,8 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
   Future<String> listUrl(Map<String, Set<String>> picks) async =>
       (await _ensureStarted()).listUrl(picks);
 
-  /// Avvia il sidecar e dice che cosa manca (`null` = pronto). Al primo avvio
-  /// aspetta un po' che l'addon si scarichi.
+  /// Starts the sidecar and says what is missing (`null` = ready). On the first
+  /// start it waits a little for the add-on to be downloaded.
   @override
   Future<String?> check({
     Duration wait = const Duration(seconds: 20),
@@ -501,14 +507,14 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
     }
   }
 
-  /// Il proxy del sidecar stesso, che scarica il componente WorldLiveTV:
-  /// quello di chi non ha una regola sua.
+  /// The proxy of the sidecar itself, which downloads the WorldLiveTV add-on:
+  /// that of whoever has no rule of their own.
   static String? _proxy() => switch (NetworkOptions.tunnelFor(const [])) {
     final t? => t.proxy,
     _ => NetworkOptions.current.proxy,
   };
 
-  /// Il proxy del canale chiesto adesso, se non è quello del sidecar.
+  /// The proxy of the channel asked for now, if it is not the sidecar's.
   String? _ownProxy() {
     final own = switch (NetworkOptions.tunnel) {
       final t? => t.proxy ?? (throw _vpnDown),
@@ -529,7 +535,7 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
     ]) {
       if (t != null && t.proxy == null) throw _vpnDown;
     }
-    // Il proxy lo legge solo all'avvio: se è cambiato si riparte.
+    // It reads the proxy only at start: if it changed, restart.
     if (_client != null && _startedWith != _proxy()) await _reset();
     if (_client case final c?) return c;
     return _starting ??= _start().whenComplete(() => _starting = null);
@@ -558,19 +564,20 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
             '127.0.0.1',
             '--port',
             '0',
-            // Il token passa dall'ambiente: niente token nella riga di comando.
+            // The token goes through the environment: no token on the command
+            // line.
           ],
           {'PALINSESTRA_WLTV_TOKEN': token},
         );
       } on ProcessException catch (e) {
         failure = e;
-        continue; // interprete non installato: si prova il successivo
+        continue; // interpreter not installed: try the next one
       }
       try {
         final client = await _waitReady(process, token);
         final usable = await client.usable();
         if (!usable && spare == null) {
-          // Parte, ma gli manca qualcosa: un altro Python può averlo.
+          // It starts, but lacks something: another Python may have it.
           spare = (process, client);
           continue;
         }
@@ -585,7 +592,7 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
         failure = e;
       }
     }
-    // Nessuno è completo: con il primo almeno si sa dire che cosa manca.
+    // None is complete: with the first one at least we can say what is missing.
     if (spare case (final p, final c)?) return _adopt(p, c);
     _lastError = switch (failure) {
       WltvException(:final message) => message,
@@ -633,12 +640,12 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
           );
         }
       } on FormatException {
-        // righe che non sono JSON: si ignorano
+        // lines that are not JSON: ignored
       }
     });
     unawaited(
       process.exitCode.then((code) async {
-        // Si aspetta stderr fino in fondo: contiene il motivo della chiusura.
+        // Wait for stderr to the very end: it contains the reason for closing.
         await stderrDone.timeout(const Duration(seconds: 2), onTimeout: () {});
         if (ready.isCompleted) return;
         final hint = errors.any((l) => l.contains('No module named'))
@@ -665,11 +672,11 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
     _process = null;
   }
 
-  /// Chiude il sidecar (all'uscita dall'app).
+  /// Closes the sidecar (when leaving the app).
   Future<void> dispose() => _reset();
 
-  /// Windows può scrivere messaggi in un'altra codifica: non devono fermare
-  /// la diagnosi.
+  /// Windows may write messages in another encoding: they must not stop the
+  /// diagnosis.
   static const _text = Utf8Decoder(allowMalformed: true);
 
   static String _token() {
@@ -688,7 +695,7 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
           'PYTHONPATH': config.sidecarDir,
           'PYTHONIOENCODING': 'utf-8',
           if (_proxy() case final p?)
-            // Minuscole e maiuscole: vincono sempre queste.
+            // Lower and upper case: these always win.
             for (final name in const ['http_proxy', 'https_proxy']) ...{
               name: 'http://$p',
               name.toUpperCase(): 'http://$p',

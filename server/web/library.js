@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Tutto ciò che non è la diretta: guida a griglia, schede dei programmi,
-// replay, registrazioni, film e serie, ricerca. Usa i mattoni di app.js.
+// Everything that is not live: grid guide, programme pages, catch-up, recordings, films and series,
+// search. It uses the building blocks of app.js.
 'use strict';
 const library = (() => {
   const MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
   const section = (title, ...inside) => make('section', null, make('h2', null, title), ...inside);
   const midnight = (t) => new Date(t).setHours(0, 0, 0, 0);
 
-  // ----------------------------------------------------- programmi e replay
+  // ------------------------------------------------ programmes and catch-up
 
   const isLive = (p) => Date.parse(p.start) <= Date.now() && Date.parse(p.stop) > Date.now();
   const canReplay = (c, p) => c.replayDays && Date.parse(p.start) < Date.now() && Date.parse(p.start) > Date.now() - c.replayDays * DAY;
@@ -19,7 +19,7 @@ const library = (() => {
     const start = Math.floor(Date.parse(p.start) / 1000), end = Math.floor(Date.parse(p.stop) / 1000);
     playItem({
       id: 'replay-' + c.id + '-' + start, stream: 'replay-' + c.id, name: p.title || c.name, about: 'Da rivedere · ' + c.name + ' · ' + span(p), text: p.description, total: end - start,
-      // Per saltare si riapre l'archivio più avanti: vale con ogni fornitore.
+      // To seek, the archive is reopened further on: it works with every provider.
       shift: true,
       url: (at) => 'replay/' + c.id + '?token=' + encodeURIComponent(me.token) + '&start=' + (start + Math.floor(at)) + '&end=' + end,
       request: (at) => ({ kind: 'replay', id: c.id, start: start + Math.floor(at), end }),
@@ -38,7 +38,7 @@ const library = (() => {
     if (done) done();
   });
 
-  /// Registra adesso, per quanto si vuole.
+  /// Records now, for as long as you like.
   function recordCard(c, p) {
     const minutes = make('input', { type: 'number', id: 'rec-minutes', min: '1', max: '1440', value: '60' });
     const go = (stop, title) => record({ channel: c.id, title, stop: new Date(stop).toISOString() }, closeCard);
@@ -72,7 +72,7 @@ const library = (() => {
       over && !canReplay(c, p) && make('p', { class: 'note' }, 'È già finito, e questo canale non ha un archivio per rivederlo.')));
   }
 
-  /// I programmi di un canale, da ieri a tre giorni.
+  /// A channel's programmes, from yesterday to three days ahead.
   function channelCard(c) {
     const box = make('div', { class: 'items' }, make('p', { class: 'note' }, 'Carico la guida…'));
     openCard('Programmi di ' + c.name, box);
@@ -87,11 +87,11 @@ const library = (() => {
     });
   }
 
-  // ------------------------------------------------------- guida a griglia
+  // ------------------------------------------------------------ grid guide
 
   const LINE = 66, TOP = 34;
   let gridDay = 0, gridGroup = null, gridList = [], blocks = new Map(), gridTimer;
-  const scale = () => (innerWidth < 760 ? 3 : 4.4);          // pixel al minuto
+  const scale = () => (innerWidth < 760 ? 3 : 4.4);          // pixels per minute
   const side = () => (innerWidth < 760 ? 104 : 190);
 
   function guide() {
@@ -157,10 +157,10 @@ const library = (() => {
   }
   let frame = 0;
   $('grid').onscroll = () => { frame ||= requestAnimationFrame(() => { frame = 0; drawGrid(); }); };
-  // La guida si aggiorna sul server: ogni tanto si rilegge.
+  // The guide is updated on the server: every now and then it is read again.
   setInterval(() => { blocks = new Map(); if (me && document.body.dataset.view === 'guide' && !document.hidden) guide(); }, 15 * MINUTE);
 
-  // --------------------------------------------------------- registrazioni
+  // ------------------------------------------------------------ recordings
 
   const endRecording = (r, done) => attempt(async () => {
     if (r.state === 'recording') await api('POST', 'v1/recordings/' + r.id + '/stop', undefined, true);
@@ -198,9 +198,9 @@ const library = (() => {
     pageTimer = setTimeout(() => { if (!document.hidden && !$('card').open && !$('page').contains(document.activeElement)) again(); else pageTimer = setTimeout(again, 10000); }, 10000);
   }
 
-  // --------------------------------------------------------- film e serie
+  // ----------------------------------------------------- films and series
 
-  // Film cominciati, visti e «La mia lista»: in comune tra i dispositivi.
+  // Films begun, watched and "My list": shared among the devices.
   const seen = { entries: new Map(), list: new Map() };
   const keyOf = (x) => x.kind + '/' + x.id;
   const takeSeen = (data) => { for (const part of ['entries', 'list']) seen[part] = new Map(data[part].filter((x) => !x.removed).map((x) => [keyOf(x), x])); };
@@ -211,7 +211,7 @@ const library = (() => {
     return api('POST', 'viewing', { [part]: all }).then(takeSeen).catch(() => {});
   }
   let savedAt = 0;
-  /// Ricorda dove si è arrivati.
+  /// Remembers where you got to.
   function save(force) {
     const { item } = player, at = player.position(), total = player.length();
     if (!item || !item.entry || !total || at < 10 || !player.state.started || (!force && Date.now() - savedAt < 15000)) return;

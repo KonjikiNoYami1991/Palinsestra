@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Canali che stanno su YouTube o Twitch.
+/// Channels that live on YouTube or Twitch.
 ///
-/// I due servizi li fanno vedere fuori dai loro siti **solo** col loro
-/// lettore, con la pubblicità e i comandi che vogliono loro. Qui si riconosce
-/// il link e basta: Palinsestra non estrae mai il flusso.
+/// The two services let them be seen outside their own sites **only** with
+/// their own player, with the ads and controls they want. Here the link is
+/// recognised and nothing more: Palinsestra never extracts the stream.
 library;
 
 enum OfficialService {
@@ -28,18 +28,18 @@ enum OfficialService {
   final String terms;
   final String privacy;
 
-  /// Larghezza e altezza minime che il servizio chiede per il suo lettore.
+  /// Minimum width and height the service asks for its player.
   final (int, int) smallest;
 }
 
 enum OfficialKind {
-  /// Un video, anche in diretta (YouTube) o registrato (Twitch).
+  /// A video, live (YouTube) or recorded (Twitch).
   video,
 
-  /// La diretta di un canale, qualunque sia il video di oggi.
+  /// A channel's live stream, whatever today's video is.
   live,
 
-  /// Si vede solo sul sito o nell'app del servizio.
+  /// It can only be seen on the service's site or app.
   page,
 }
 
@@ -49,23 +49,23 @@ final class OfficialVideo {
   final OfficialService service;
   final OfficialKind kind;
 
-  /// Identificativo per il lettore ufficiale (vuoto con [OfficialKind.page]).
+  /// Identifier for the official player (empty with [OfficialKind.page]).
   final String id;
 
-  /// Pagina ufficiale, da aprire nel browser o nell'app del servizio.
+  /// Official page, to be opened in the browser or in the service's app.
   final Uri page;
 
-  /// Il lettore ufficiale lo sa aprire dentro un'altra pagina.
+  /// The official player knows how to open it inside another page.
   bool get embeddable => kind != OfficialKind.page;
 
-  /// Per il lettore ufficiale nella pagina locale.
+  /// For the official player in the local page.
   Map<String, Object?> toJson() => {
     'service': service.name,
     'kind': kind.name,
     'video': id,
   };
 
-  /// Per chi apre l'app o la pagina ufficiale (interfaccia delle TV).
+  /// For whoever opens the official app or page (TV interfaces).
   Map<String, Object?> toLink() => {
     'service': service.label,
     'url': '$page',
@@ -73,8 +73,8 @@ final class OfficialVideo {
       'video': id,
   };
 
-  /// Riconosce [url]: indirizzi dei due siti e link `plugin://` dei loro
-  /// componenti di Kodi. `null` = non è di YouTube né di Twitch.
+  /// Recognises [url]: addresses of the two sites and `plugin://` links of
+  /// their Kodi add-ons. `null` = it is neither YouTube nor Twitch.
   static OfficialVideo? of(String url) {
     final uri = Uri.tryParse(url.trim());
     if (uri == null) return null;
@@ -156,8 +156,8 @@ final class OfficialVideo {
         return _video(second);
       case 'channel':
         return _youtubeLive(second);
-      // Il lettore ufficiale vuole l'identificativo del canale, che dal nome
-      // non si ricava: resta la pagina.
+      // The official player wants the channel's identifier, which cannot be
+      // derived from the name: the page remains.
       case 'c' || 'user' when second != null:
         return _youtubePage('/${path.first}/$second/live');
       case final name? when name.length > 1 && name.startsWith('@'):
@@ -183,7 +183,7 @@ final class OfficialVideo {
             (path.firstOrNull == 'channel' && path.length > 1 ? path[1] : null),
       );
 
-  /// Pagine di twitch.tv che non sono canali.
+  /// Pages of twitch.tv that are not channels.
   static const _notChannels = {
     'directory',
     'downloads',

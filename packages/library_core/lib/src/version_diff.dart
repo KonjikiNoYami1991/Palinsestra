@@ -5,7 +5,7 @@ import 'package:m3u_core/m3u_core.dart';
 
 import 'derived.dart';
 
-/// Che cosa cambia da una versione a un'altra.
+/// What changes from one version to another.
 enum VersionChangeKind { added, removed, changed, moved }
 
 final class VersionChange {
@@ -14,12 +14,12 @@ final class VersionChange {
   final VersionChangeKind kind;
   final String title;
 
-  /// Per esempio `gruppo: «Sport» → «Calcio»`. Mai indirizzi interi: possono
-  /// contenere utente e password.
+  /// For example `group: "Sport" → "Football"`. Never full addresses: they can
+  /// contain user and password.
   final String? detail;
 }
 
-/// Confronto tra due versioni.
+/// Comparison between two versions.
 final class VersionDiff {
   const VersionDiff({
     this.added = 0,
@@ -34,7 +34,7 @@ final class VersionDiff {
   final int changed;
   final int moved;
 
-  /// Al più [maxChanges] righe.
+  /// At most [maxChanges] rows.
   final List<VersionChange> changes;
 
   static const maxChanges = 500;
@@ -58,16 +58,17 @@ final class VersionDiff {
     );
   }
 
-  /// Da [before] ad [after]. Le voci si riconoscono dal nome e, se è cambiato,
-  /// dall'indirizzo.
+  /// From [before] to [after]. Entries are recognised by name and, if it
+  /// changed, by address.
   factory VersionDiff.documents(M3uDocument before, M3uDocument after) {
     final a = before.entries, b = after.entries;
     final ka = entryKeys(before), kb = entryKeys(after);
     final byKey = {for (final (i, k) in ka.indexed) k: i};
     final from = List<int?>.filled(b.length, null);
     final taken = <int>{};
-    // Prima le voci identiche, poi quelle con lo stesso nome, poi lo stesso
-    // indirizzo: così togliere un omonimo non fa sembrare cambiati gli altri.
+    // First the identical entries, then those with the same name, then the same
+    // address: this way removing a namesake does not make the others look
+    // changed.
     final same = <String, List<int>>{};
     for (var i = a.length - 1; i >= 0; i--) {
       (same[entryText(a[i])] ??= []).add(i);
@@ -141,7 +142,7 @@ final class VersionDiff {
       final x = entryField(a, f), y = entryField(b, f);
       if (x == y) continue;
       final label = fieldLabel(f);
-      // Solo valori che non possono contenere credenziali.
+      // Only values that cannot contain credentials.
       final plain =
           !'$x$y'.contains('://') &&
           const {'title', 'group', 'attr:tvg-id', 'attr:tvg-chno'}.contains(f);
@@ -152,10 +153,10 @@ final class VersionDiff {
 
   static String _say(String? v) => v == null || v.isEmpty ? 'niente' : '«$v»';
 
-  /// I numeri di [list] che sono rimasti nello stesso ordine tra loro (la
-  /// sequenza crescente più lunga): gli altri sono quelli spostati.
+  /// The numbers of [list] that stayed in the same order among themselves (the
+  /// longest increasing sequence): the others are the moved ones.
   static Set<int> _inOrder(List<int> list) {
-    final tails = <int>[]; // posizioni in list
+    final tails = <int>[]; // positions in list
     final before = List<int?>.filled(list.length, null);
     for (var i = 0; i < list.length; i++) {
       var lo = 0, hi = tails.length;
@@ -181,7 +182,7 @@ final class VersionDiff {
     return out;
   }
 
-  /// Da un elenco di [before] a uno di [after], per nome.
+  /// From a list of [before] to one of [after], by name.
   static Iterable<VersionChange> sets(
     Iterable<String> before,
     Iterable<String> after,

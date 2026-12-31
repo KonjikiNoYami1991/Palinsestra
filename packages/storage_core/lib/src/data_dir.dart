@@ -3,21 +3,22 @@
 
 import 'dart:io';
 
-/// Dove Palinsestra tiene i suoi dati.
+/// Where Palinsestra keeps its data.
 ///
-/// Pensata per container e homelab: ogni percorso si può spostare con una
-/// variabile d'ambiente, così gli archivi stanno su un volume Docker o su un
-/// bind mount (`-v /srv/palinsestra/db:/data/db`) invece che dentro il
-/// container. Precedenza, per ogni percorso:
-/// 1. valore esplicito passato dal programma (es. opzione da riga di comando);
-/// 2. variabile d'ambiente;
-/// 3. predefinito del sistema operativo.
+/// Designed for containers and homelabs: every path can be moved with an environment
+/// variable, so the databases live on a Docker volume or on a
+/// bind mount (`-v /srv/palinsestra/db:/data/db`) instead of inside the
+/// container. Precedence, for every path:
+/// 1. explicit value passed by the program (e.g. command-line option);
+/// 2. environment variable;
+/// 3. default of the operating system.
 ///
-/// | Variabile | Contenuto | Predefinito |
+/// | Variable | Content | Default |
 /// |---|---|---|
-/// | `PALINSESTRA_DATA_DIR` | radice dei dati | vedi [platformDefault] |
-/// | `PALINSESTRA_DB_DIR` | archivi SQLite | `<dati>/db` |
-/// | `PALINSESTRA_CACHE_DIR` | dati ricreabili (loghi, playlist scaricate) | `<dati>/cache` |
+/// | `PALINSESTRA_DATA_DIR` | root of the data | see [platformDefault] |
+/// | `PALINSESTRA_DB_DIR` | SQLite databases | `<data>/db` |
+/// | `PALINSESTRA_CACHE_DIR` | re-creatable data (logos, downloaded playlists) |
+/// `<data>/cache` |
 final class DataDir {
   const DataDir({
     required this.root,
@@ -29,17 +30,17 @@ final class DataDir {
   static const envDb = 'PALINSESTRA_DB_DIR';
   static const envCache = 'PALINSESTRA_CACHE_DIR';
 
-  /// Radice dei dati.
+  /// Root of the data.
   final String root;
 
-  /// Cartella degli archivi SQLite (meglio su un disco locale: vedi
+  /// Folder of the SQLite databases (better on a local disk: see
   /// `openDatabase`).
   final String databases;
 
-  /// Cartella dei dati ricreabili: si può perdere senza danni.
+  /// Folder of the re-creatable data: it can be lost without harm.
   final String cache;
 
-  /// Risolve i percorsi. [environment] e [os] sono sostituibili nei test.
+  /// Resolves the paths. [environment] and [os] can be replaced in tests.
   factory DataDir.resolve({
     String? root,
     String? databases,
@@ -63,8 +64,8 @@ final class DataDir {
     );
   }
 
-  /// Cartella predefinita per sistema operativo.
-  /// Nell'immagine Docker del server `PALINSESTRA_DATA_DIR=/data`.
+  /// Default folder per operating system. In the server's Docker image
+  /// `PALINSESTRA_DATA_DIR=/data`.
   static String platformDefault(Map<String, String> env, String os) {
     final home = env['HOME'] ?? env['USERPROFILE'] ?? '.';
     switch (os) {
@@ -76,8 +77,8 @@ final class DataDir {
       case 'macos':
         return _join(home, 'Library/Application Support/Palinsestra');
       case 'android' || 'ios':
-        // Sulle app mobili il percorso arriva dal framework (path_provider):
-        // va passato esplicitamente.
+        // On mobile apps the path comes from the framework (path_provider):
+        // it must be passed explicitly.
         throw UnsupportedError(
           'Su $os la cartella dei dati va passata esplicitamente',
         );
@@ -90,11 +91,11 @@ final class DataDir {
     }
   }
 
-  /// Percorso completo di un archivio (es. `databasePath('epg.db')`).
+  /// Full path of a database (e.g. `databasePath('epg.db')`).
   String databasePath(String fileName) => _join(databases, fileName);
 
-  /// Crea le cartelle e verifica di poterci scrivere, con un messaggio
-  /// chiaro nel caso tipico del bind mount di proprietà di un altro utente.
+  /// Creates the folders and checks that they are writable, with a clear
+  /// message in the typical case of a bind mount owned by another user.
   void ensure() {
     for (final dir in {root, databases, cache}) {
       try {

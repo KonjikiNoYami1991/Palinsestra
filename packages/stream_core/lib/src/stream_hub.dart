@@ -15,12 +15,13 @@ import 'package:storage_core/storage_core.dart';
 import 'hls.dart';
 import 'outputs.dart';
 
-/// Nessuna variante del canale è partita. Il messaggio non contiene mai
-/// indirizzi (possono avere credenziali).
+/// No variant of the channel started. The message never contains addresses
+/// (they may have credentials).
 final class StreamUnavailable implements Exception {
   const StreamUnavailable(this.message, {this.official});
 
-  /// Il canale c'è, ma si guarda solo col lettore ufficiale del servizio.
+  /// The channel is there, but it can only be watched with the service's
+  /// official player.
   final OfficialVideo? official;
 
   final String message;
@@ -29,7 +30,7 @@ final class StreamUnavailable implements Exception {
   String toString() => message;
 }
 
-/// Uno stream in corso, per lo stato del server.
+/// A stream under way, for the server's status.
 typedef ActiveStream = ({
   String channelId,
   String name,
@@ -40,18 +41,18 @@ typedef ActiveStream = ({
   DateTime since,
 });
 
-/// Inoltra gli stream ai client.
+/// Relays the streams to the clients.
 ///
-/// - **Flusso continuo (MPEG-TS):** una sola connessione verso la sorgente,
-///   distribuita a tutti i client dello stesso canale. Se cade si riprova
-///   sulla stessa variante e poi sulle altre dello **stesso canale**
-///   ([ServedChannel.relayable]), senza chiudere i client.
-/// - **HLS:** la playlist si riscrive perché tutto passi dal server; ogni
-///   segmento si scarica una volta sola e resta poco in memoria.
-/// - **File (film, serie):** inoltro uno a uno, con `Range` per saltare.
-/// - **DASH:** rinvio all'indirizzo originale, se non servono intestazioni.
+/// - **Continuous stream (MPEG-TS):** a single connection to the source,
+///   distributed to all the clients of the same channel. If it drops it retries
+///   the same variant and then the others of the **same channel**
+///   ([ServedChannel.relayable]), without closing the clients.
+/// - **HLS:** the playlist is rewritten so that everything goes through the
+///   server; each segment is downloaded only once and stays in memory briefly.
+/// - **Files (films, series):** one-to-one relay, with `Range` for seeking.
+/// - **DASH:** redirect to the original address, if no headers are needed.
 ///
-/// Mai nessuna ricodifica.
+/// Never any re-encoding.
 final class StreamHub {
   StreamHub({
     this.resolver,
@@ -70,43 +71,43 @@ final class StreamHub {
     this.maxCache = 96 * 1024 * 1024,
     this.playlistTtl = const Duration(seconds: 1),
   }) : _client = client ?? NetworkOptions.client(timeout: openTimeout) {
-    // I byte si inoltrano come arrivano.
+    // Bytes are relayed as they arrive.
     _client.autoUncompress = false;
   }
 
-  /// Per i link `plugin://` (sidecar WorldLiveTV), se configurato.
+  /// For `plugin://` links (WorldLiveTV sidecar), if configured.
   final PluginResolver? resolver;
 
   /// `null` = that of the network preferences.
   final String? userAgent;
 
-  /// Attesa massima della prima risposta di una sorgente.
+  /// Maximum wait for a source's first response.
   final Duration openTimeout;
 
-  /// Senza dati per questo tempo un flusso si considera caduto.
+  /// Without data for this long a stream is considered down.
   final Duration stallTimeout;
 
-  /// Dopo quanto tempo senza dati si chiudono i client.
+  /// How long without data before the clients are closed.
   final Duration giveUpAfter;
   final RetryBackoff retry;
 
-  /// Per quanto una variante caduta si prova per ultima.
+  /// How long a variant that went down is tried last.
   final Duration cooldown;
 
-  /// Una variante che ha retto per questo tempo merita un secondo tentativo
-  /// prima di passare alle altre.
+  /// A variant that held for this long deserves a second attempt before moving
+  /// on to the others.
   final Duration steadyAfter;
 
-  /// Byte in attesa oltre i quali un client troppo lento viene staccato.
+  /// Bytes waiting beyond which a client that is too slow is dropped.
   final int maxLag;
 
-  /// Memoria massima per i segmenti HLS.
+  /// Maximum memory for the HLS segments.
   final int maxCache;
 
-  /// Per quanto più client ricevono la stessa copia di una playlist HLS.
+  /// How long several clients receive the same copy of an HLS playlist.
   final Duration playlistTtl;
 
-  /// Segmento più grande che si tiene in memoria.
+  /// Largest segment kept in memory.
   static const _maxPart = 32 * 1024 * 1024;
   static const _partTtl = Duration(seconds: 60);
   static const _sessionIdle = Duration(seconds: 30);
@@ -121,7 +122,8 @@ final class StreamHub {
   var _cached = 0;
   bool _closed = false;
 
-  /// Segreto per i nomi dei segmenti: da un nome non si risale all'indirizzo.
+  /// Secret for the names of the segments: the address cannot be traced back
+  /// from a name.
   final _secret = [
     for (var i = 0, r = Random.secure(); i < 32; i++) r.nextInt(256),
   ];
@@ -153,17 +155,17 @@ final class StreamHub {
     ];
   }
 
-  /// Risponde a [req] con lo stream di [channel]. [query] si aggiunge agli
-  /// indirizzi riscritti (contiene il token). Lancia [StreamUnavailable] se
-  /// non parte nessuna variante.
+  /// Answers [req] with the stream of [channel]. [query] is added to the
+  /// rewritten addresses (it contains the token). Throws [StreamUnavailable] if
+  /// no variant starts.
   Future<void> serve(
     HttpRequest req,
     ServedChannel channel, {
     required String query,
   }) async {
     if (_closed) throw const StreamUnavailable('Server in chiusura');
-    // Un'apertura alla volta per canale: il secondo client trova il flusso
-    // già pronto invece di aprire un'altra connessione.
+    // One opening at a time per channel: the second client finds the stream
+    // already there instead of opening another connection.
     _Client? joined;
     _Upstream? up;
     await _locked(channel.id, () async {
@@ -211,7 +213,7 @@ final class StreamHub {
     }
   }
 
-  /// Parte HLS [name] (playlist interna, segmento o chiave) di [channelId].
+  /// HLS part [name] (inner playlist, segment or key) of [channelId].
   Future<void> servePart(
     HttpRequest req,
     String channelId,
@@ -257,7 +259,7 @@ final class StreamHub {
             DateTime.now().add(_partTtl),
           );
         } else {
-          own = up; // troppo grande o senza lunghezza: passa e basta
+          own = up; // too large or without a length: it just passes through
         }
         if (part != null) _store(name, part);
       } on StreamUnavailable {
@@ -294,7 +296,7 @@ final class StreamHub {
     _client.close(force: true);
   }
 
-  // -------------------------------------------------------------- aperture
+  // -------------------------------------------------------------- openings
 
   Future<void> _locked(String id, Future<void> Function() body) async {
     final before = _locks[id];
@@ -312,7 +314,7 @@ final class StreamHub {
   void _cool(ChannelVariant v) =>
       _cooling[v.key] = DateTime.now().add(cooldown);
 
-  /// Varianti da provare: quelle cadute da poco vanno in fondo.
+  /// Variants to try: those that dropped recently go to the end.
   List<ChannelVariant> _candidates(ServedChannel channel) {
     final now = DateTime.now();
     _cooling.removeWhere((_, until) => !until.isAfter(now));
@@ -330,7 +332,7 @@ final class StreamHub {
         return await _openVariant(v, range: range);
       } on StreamUnavailable catch (e) {
         _cool(v);
-        // «Si guarda su YouTube» dice più di «non risponde».
+        // "Watch it on YouTube" says more than "it does not answer".
         if (e.official != null || last?.official == null) last = e;
       }
     }
@@ -343,7 +345,7 @@ final class StreamHub {
         );
   }
 
-  /// Dalla VPN del canale, se ne ha una (anche per chiedere l'indirizzo).
+  /// Through the channel's VPN, if it has one (to ask for the address too).
   Future<_Upstream> _openVariant(ChannelVariant v, {String? range}) =>
       NetworkOptions.via(v.route, () => _openRouted(v, range: range));
 
@@ -433,8 +435,8 @@ final class StreamHub {
     }
   }
 
-  /// `Range` da inoltrare: sempre per i file, mai per una diretta (molti
-  /// player mandano `bytes=0-` a prescindere).
+  /// `Range` to relay: always for files, never for a live stream (many players
+  /// send `bytes=0-` regardless).
   static String? _rangeOf(HttpRequest req, ServedChannel channel) {
     final range = req.headers.value(HttpHeaders.rangeHeader);
     if (range == null) return null;
@@ -448,15 +450,15 @@ final class StreamHub {
     caseSensitive: false,
   );
 
-  /// Film, serie e simili: hanno una fine, quindi quando finiscono non si
-  /// riaprono e non si condividono.
+  /// Films, series and the like: they have an end, so when they finish they are
+  /// neither reopened nor shared.
   static bool isFile(ChannelVariant v) {
     final duration = double.tryParse(v.entry.duration ?? '') ?? -1;
     final path = Uri.tryParse(v.entry.streamUrl)?.path ?? '';
     return duration > 0 || _fileName.hasMatch(path);
   }
 
-  // --------------------------------------------------------------- risposte
+  // -------------------------------------------------------------- responses
 
   Future<void> _sendLive(HttpRequest req, _Client client) async {
     final res = req.response
@@ -471,7 +473,7 @@ final class StreamHub {
       await res.addStream(client.stream);
       await res.close();
     } on Object {
-      // Client andato via.
+      // Client gone.
     } finally {
       client.leave();
     }
@@ -520,8 +522,8 @@ final class StreamHub {
       );
       await res.close();
     } on Object {
-      // Client o sorgente andati via a metà: la risposta resta monca, e il
-      // client lo capisce dalla lunghezza.
+      // Client or source gone halfway: the response stays cut short, and the
+      // client can tell from the length.
     } finally {
       await up.cancel();
     }
@@ -532,7 +534,7 @@ final class StreamHub {
 
   // -------------------------------------------------------------------- HLS
 
-  /// Playlist principale già pronta, se un altro client l'ha appena chiesta.
+  /// Main playlist already there, if another client has just asked for it.
   Future<String?> _freshPlaylist(ServedChannel channel) async {
     final m = _sessions[channel.id]?.master;
     if (m == null || DateTime.now().difference(m.$3) >= playlistTtl) {
@@ -558,7 +560,7 @@ final class StreamHub {
     );
   }
 
-  /// Indirizzi relativi: funzionano anche dietro un proxy con un prefisso.
+  /// Relative addresses: they also work behind a proxy with a prefix.
   void _writePlaylist(
     HttpRequest req,
     _HlsSession session,
@@ -620,7 +622,8 @@ final class StreamHub {
 
 enum _Kind { live, file, playlist, dash, page }
 
-/// Risposta aperta di una sorgente, con l'inizio già letto per capire cos'è.
+/// Open response of a source, with the beginning already read to understand
+/// what it is.
 final class _Upstream {
   _Upstream(this._res, Uri asked, this.headers, this.variant)
     : uri = _res.redirects.fold(asked, (u, r) => u.resolveUri(r.location)),
@@ -634,7 +637,7 @@ final class _Upstream {
   final bool _zipped;
   late final StreamIterator<List<int>> _it;
 
-  /// Indirizzo finale, dopo i rinvii.
+  /// Final address, after the redirects.
   final Uri uri;
   final Map<String, String> headers;
   final ChannelVariant variant;
@@ -676,7 +679,7 @@ final class _Upstream {
     }
   }
 
-  /// Tutto il contenuto, inizio compreso.
+  /// The whole content, beginning included.
   Stream<List<int>> chunks() async* {
     if (_head.isNotEmpty) yield _head.takeBytes();
     while (await _it.moveNext()) {
@@ -717,12 +720,12 @@ final class _Upstream {
     try {
       await _it.cancel();
     } on Object {
-      // Già chiusa.
+      // Already closed.
     }
   }
 }
 
-/// Un flusso continuo condiviso.
+/// A shared continuous stream.
 final class _Relay {
   _Relay(this.hub, this.channel, this._up) : type = _liveType(_up.contentType);
 
@@ -751,8 +754,7 @@ final class _Relay {
     if (clients.remove(c) && clients.isEmpty) stop();
   }
 
-  /// Chiude subito la connessione verso la sorgente (alcune ne permettono
-  /// una sola).
+  /// Immediately closes the connection to the source (some allow only one).
   void stop() {
     if (_stopped) return;
     _stopped = true;
@@ -781,11 +783,11 @@ final class _Relay {
           }
         }
       } on Object {
-        // Interrotta o ferma: si riapre qui sotto.
+        // Interrupted or stuck: it is reopened below.
       }
       await _up.cancel();
       if (_stopped) break;
-      // Caduta dopo aver funzionato per un po': prima si riprova la stessa.
+      // Dropped after working for a while: first the same one is retried.
       if (lastData.difference(opened) >= hub.steadyAfter) {
         failures = 0;
       } else {
@@ -797,7 +799,7 @@ final class _Relay {
           break;
         }
         failures++;
-        // Mai a raffica: anche una sorgente che chiude subito aspetta.
+        // Never in bursts: even a source that closes right away waits.
         await Future.any([
           Future<void>.delayed(hub.retry.after(failures)),
           _stop.future,
@@ -810,18 +812,18 @@ final class _Relay {
             if (_stopped) await next.cancel();
             break;
           }
-          // Un altro formato non si può attaccare allo stesso flusso.
+          // Another format cannot be attached to the same stream.
           await next.cancel();
           hub._cool(next.variant);
         } on StreamUnavailable {
-          // Nessuna variante per ora.
+          // No variant for now.
         }
       }
     }
   }
 }
 
-/// Un client di un [_Relay], con la sua coda.
+/// A client of a [_Relay], with its queue.
 final class _Client {
   _Client(this.relay);
 
@@ -872,7 +874,7 @@ final class _Client {
   }
 }
 
-/// Dove porta un nome riscritto.
+/// Where a rewritten name leads.
 final class _Target {
   _Target(this.uri, this.headers, this.variant);
 
@@ -882,7 +884,7 @@ final class _Target {
   bool isPlaylist = false;
 }
 
-/// Contenuto tenuto in memoria per poco. [base] c'è solo per le playlist.
+/// Content kept in memory briefly. [base] is there only for playlists.
 final class _Part {
   const _Part(this.bytes, this.type, this.expires, {this.base});
 
@@ -902,10 +904,11 @@ final class _HlsSession {
   DateTime lastUsed;
   int bytes = 0;
 
-  /// Testo, indirizzo e ora dell'ultima playlist principale.
+  /// Text, address and time of the last main playlist.
   (String, Uri, DateTime)? master;
 
-  /// Nomi riscritti, dal meno usato: oltre [_maxTargets] si dimenticano.
+  /// Rewritten names, least used first: beyond [_maxTargets] they are
+  /// forgotten.
   final targets = <String, _Target>{};
   final _clients = <String, DateTime>{};
   static const _maxTargets = 20000;

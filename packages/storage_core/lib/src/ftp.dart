@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'network.dart';
 
-/// Errore di un server FTP, senza mai l'indirizzo né le credenziali.
+/// Error of an FTP server, never with the address or the credentials.
 final class FtpException implements IOException {
   const FtpException(this.message);
   final String message;
@@ -16,22 +16,22 @@ final class FtpException implements IOException {
   String toString() => 'FTP: $message';
 }
 
-/// Un file preso da un server FTP: `body == null` se è lo stesso di prima.
+/// A file taken from an FTP server: `body == null` if it is the same as before.
 typedef FtpFile = ({String? tag, Stream<List<int>>? body});
 
-/// Vero per gli indirizzi che legge [ftpGet].
+/// True for the addresses [ftpGet] reads.
 bool isFtp(Uri url) => url.isScheme('ftp') || url.isScheme('ftps');
 
-/// Scarica [url] (`ftp://`, o `ftps://` = FTP con `AUTH TLS`), un file solo,
-/// in modo passivo.
+/// Downloads [url] (`ftp://`, or `ftps://` = FTP with `AUTH TLS`), a single
+/// file, in passive mode.
 ///
-/// - Utente e password arrivano da un'intestazione HTTP `authorization`
-///   Basic in [headers], come per i link http: così le credenziali seguono
-///   una strada sola. Senza, si entra come `anonymous`.
-/// - Con [knownTag] uguale a data e dimensione del file sul server non si
-///   scarica nulla.
-/// - Il corpo va letto fino in fondo: solo allora si sa se il file è intero.
-///   Chi smette prima chiude il collegamento.
+/// - User and password come from a Basic `authorization` HTTP header in
+///   [headers], as for http links: this way credentials follow a single road.
+///   Without it, the login is `anonymous`.
+/// - With [knownTag] equal to the date and size of the file on the server
+///   nothing is downloaded.
+/// - The body must be read to the very end: only then is it known whether the
+///   file is whole. Whoever stops earlier closes the connection.
 Future<FtpFile> ftpGet(
   Uri url, {
   Map<String, String> headers = const {},
@@ -122,7 +122,7 @@ Future<FtpFile> ftpGet(
 
 typedef _Reply = ({int code, String text});
 
-/// Il collegamento dei comandi.
+/// The command connection.
 final class _Control {
   _Control(this._socket, this._host, this._timeout, this._context) {
     _listen();
@@ -139,7 +139,7 @@ final class _Control {
   String? _multi;
 
   void _listen() {
-    // Un errore in scrittura arriva comunque dalla lettura.
+    // A write error arrives from the read side anyway.
     _socket.done.ignore();
     _sub = _socket
         .cast<List<int>>()
@@ -158,7 +158,7 @@ final class _Control {
     final code = line.length < 3 ? null : int.tryParse(line.substring(0, 3));
     final text = line.length > 4 ? line.substring(4) : '';
     if (_multi case final open?) {
-      // Risposta su più righe: finisce con lo stesso codice e uno spazio.
+      // Multi-line response: it ends with the same code and a space.
       if (line.startsWith('$open ')) {
         _multi = null;
         _replies.add((code: int.parse(open), text: text));
@@ -200,8 +200,8 @@ final class _Control {
   Future<Socket> _wrap(Socket s) =>
       SecureSocket.secure(s, host: _host, context: _context).timeout(_timeout);
 
-  /// Passivo: `EPSV`, o `PASV` per i server vecchi. L'indirizzo che il server
-  /// dice di avere si ignora: dietro un router è spesso quello interno.
+  /// Passive: `EPSV`, or `PASV` for old servers. The address the server says it
+  /// has is ignored: behind a router it is often the internal one.
   Future<Socket> openData() async {
     final extended = await send('EPSV');
     int? port;
@@ -217,7 +217,7 @@ final class _Control {
     if (port == null || port < 1 || port > 65535) {
       throw const FtpException('risposta inattesa del server');
     }
-    // Dal tunnel l'indirizzo vero lo sa solo l'altro capo.
+    // Through the tunnel only the other end knows the real address.
     return NetworkOptions.tunnel?.covers(_host) ?? false
         ? NetworkOptions.connect(_host, port, timeout: _timeout)
         : Socket.connect(_socket.remoteAddress, port, timeout: _timeout);
@@ -232,7 +232,7 @@ final class _Control {
         got += chunk.length;
         yield chunk;
       }
-      // Il server conferma solo se ha mandato tutto.
+      // The server confirms only if it has sent everything.
       final end = await send(null);
       if (end.code != 226 && end.code != 250 || size != null && got < size) {
         throw const FtpException('file arrivato a metà');
@@ -249,7 +249,7 @@ final class _Control {
       _socket.add(utf8.encode('QUIT\r\n'));
       await _socket.flush();
     } on IOException {
-      // Già chiuso.
+      // Already closed.
     }
     destroy();
   }

@@ -68,7 +68,7 @@ class ServerTest(unittest.TestCase):
         self.assertIn("|", body["kodi_url"])
         self.assertEqual(self.call("/v1/resolve?url=" + quote("http://x"))[0], 400)
 
-        # /play: redirect solo se lo stream non chiede header o DRM.
+        # /play: redirect only if the stream needs neither headers nor DRM.
         status, _, headers = self.call(
             f"/v1/play?token={TOKEN}&url=" + quote(P + "player/x"), auth=False
         )
@@ -77,7 +77,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((status, body["error"]), (409, "needs_resolve"))
         self.assertEqual(self.call("/altro")[0], 404)
 
-        # Liste di WorldLiveTV: elenco e indirizzo li dà l'addon, non Palinsestra.
+        # WorldLiveTV lists: the add-on gives the list and the addresses, not Palinsestra.
         self.assertEqual(self.call("/v1/lists", auth=False)[0], 401)
         status, body, _ = self.call("/v1/lists")
         self.assertEqual(status, 200)

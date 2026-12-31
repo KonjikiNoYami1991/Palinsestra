@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Addon finto (scritto qui, non copiato dall'upstream) e repository locale per i test."""
+"""Fake add-on (written here, not copied from upstream) and local repository for the tests."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ class BroadcasterResult(object):
         return ""
 """
 
-# Come l'addon vero: l'indirizzo del servizio e il modo di comporre la lista stanno qui.
+# Like the real add-on: the service's address and the way to compose the list are here.
 UTILS_PY = """
 API_DOMAIN = "https://liste.example/tv"
 TAG_ADDON_KODILIST = "kodi"
@@ -79,7 +79,7 @@ class M3UList:
 """
 
 BROADCASTERS = {
-    # Usa le API di Kodi come fa l'addon vero: impostazioni, finestre, percorsi.
+    # It uses Kodi's APIs as the real add-on does: settings, dialogs, paths.
     "fake": """
 import xbmc, xbmcaddon, xbmcgui, xbmcvfs
 from lib.broadcaster_result import BroadcasterResult
@@ -214,7 +214,7 @@ def write_repo(
     bad_md5: bool = False,
     addon_zip: bytes | None = None,
 ) -> str:
-    """Crea un repository in stile Kodi su disco e ne restituisce l'URL `file://`."""
+    """Creates a Kodi-style repository on disk and returns its `file://` URL."""
     root.mkdir(parents=True, exist_ok=True)
     xml = (
         '<?xml version="1.0"?>\n<addons>\n'

@@ -3,20 +3,20 @@
 
 import 'marks.dart';
 
-/// Normalizzazione dei nomi di canali e gruppi.
+/// Normalisation of channel and group names.
 ///
-/// La chiave del nome serve **solo** al raggruppamento visivo delle varianti
-/// nell'albero (`Rai 1`, `Rai 1 HD`, `RAI 1 FHD` → un nodo). Non basta mai
-/// da sola per il failover: per quello servono `tvg-id` uguali o una
-/// conferma dell'utente (vedi `ChannelNode.failoverCandidates`).
+/// The name key is **only** for visually grouping the variants in the tree
+/// (`Rai 1`, `Rai 1 HD`, `RAI 1 FHD` → one node). On its own it is never enough
+/// for failover: that takes equal `tvg-id`s or a confirmation from the user
+/// (see `ChannelNode.failoverCandidates`).
 ///
-/// È volutamente prudente: toglie solo i marcatori di qualità **in coda** o
-/// tra parentesi, e lascia intatto tutto ciò che distingue canali diversi
-/// (`+1`, `TGR Lazio`, prefissi di paese come `IT:`, `Canal+`).
+/// It is deliberately cautious: it only removes quality markers **at the end**
+/// or in brackets, and leaves intact everything that tells different channels
+/// apart (`+1`, `TGR Lazio`, country prefixes such as `IT:`, `Canal+`).
 class NameNormalizer {
   const NameNormalizer({this.qualityTokens = defaultQualityTokens});
 
-  /// Marcatori di qualità o di "copia" che non cambiano il canale.
+  /// Quality or "copy" markers that do not change the channel.
   static const defaultQualityTokens = <String>{
     'sd', 'hd', 'fhd', 'uhd', 'qhd', 'hq', 'lq', //
     '2k', '4k', '8k', 'hdr', 'hevc', 'h264', 'h265', 'avc', 'av1',
@@ -28,11 +28,11 @@ class NameNormalizer {
   final Set<String> qualityTokens;
 
   static const _charMap = {
-    // Lettere in apice usate per decorare i nomi (ᴴᴰ, ᶠᴴᴰ, ᵁᴴᴰ…).
+    // Superscript letters used to decorate names (ᴴᴰ, ᶠᴴᴰ, ᵁᴴᴰ…).
     'ᴴ': 'h', 'ᴰ': 'd', 'ᶠ': 'f', 'ᵁ': 'u', 'ˢ': 's', 'ᴷ': 'k', 'ᴿ': 'r', //
     '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6',
     '⁷': '7', '⁸': '8', '⁹': '9',
-    // Accenti più comuni.
+    // Most common accents.
     'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a',
     'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
     'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
@@ -41,8 +41,8 @@ class NameNormalizer {
   };
 
   static final _brackets = RegExp(r'[(\[{]([^)\]}]*)[)\]}]');
-  // Lettere e cifre di ogni alfabeto: con le sole latine «НТВ» e «Матч ТВ»
-  // resterebbero senza nome, e sembrerebbero lo stesso canale.
+  // Letters and digits of every alphabet: with Latin ones only, «НТВ» and «Матч
+  // ТВ» would be left without a name, and would look like the same channel.
   static final _tokens = RegExp(r'[\p{L}\p{M}\p{N}]+|\+\d*', unicode: true);
   static final _letterDigit = RegExp(
     r'(?<=[\p{L}\p{M}])(?=\d)|(?<=\d)(?=\p{L})',
@@ -50,7 +50,7 @@ class NameNormalizer {
   );
   static final _countryPrefix = RegExp(r'^\s*[a-z]{2,3}\s*[:|]\s*(?=\S)');
 
-  /// Parole che, tra due voci con lo stesso `tvg-id`, non fanno differenza.
+  /// Words that make no difference between two entries with the same `tvg-id`.
   static const _fillers = {
     'tv',
     'it',
@@ -66,11 +66,11 @@ class NameNormalizer {
   static final _two = RegExp(r'(due|two)$');
   static final _three = RegExp(r'(tre|three)$');
 
-  /// Chiave di raggruppamento del nome di un canale.
+  /// Grouping key of a channel's name.
   String channelKey(String name) {
     var s = _fold(NameMarks.bare(name)).replaceAll(RegExp(r'h\.26'), 'h26');
-    // Parentesi composte solo da marcatori di qualità: via; le altre restano
-    // come parole normali (`Rai 3 (TGR Lazio)` = `Rai 3 TGR Lazio`).
+    // Brackets made only of quality markers: gone; the others stay as normal
+    // words (`Rai 3 (TGR Lazio)` = `Rai 3 TGR Lazio`).
     s = s.replaceAllMapped(_brackets, (m) {
       final inner = _tokens.allMatches(m[1]!).map((t) => t[0]!).toList();
       final onlyQuality =
@@ -81,16 +81,16 @@ class NameNormalizer {
     while (tokens.length > 1 && qualityTokens.contains(tokens.last)) {
       tokens.removeLast();
     }
-    // Solo simboli: il nome com'è, o si confonderebbe con altri.
+    // Symbols only: the name as it is, or it would be confused with others.
     if (tokens.isEmpty) return s.trim();
-    // `Rai1` = `Rai 1`: separa lettere e cifre attaccate.
+    // `Rai1` = `Rai 1`: separates letters and digits stuck together.
     return tokens.expand((t) => t.split(_letterDigit)).join(' ');
   }
 
-  /// Nome ridotto all'osso, per capire se due voci con lo **stesso**
-  /// `tvg-id` sono lo stesso canale: `IT: Rai Uno TV` = `Rai 1`. Molte liste
-  /// ripetono un id su canali diversi (`Sports 1` e `Sports 2`, edizioni
-  /// regionali, `+1`): lì la chiave è diversa e non vanno uniti.
+  /// Name stripped to the bone, to tell whether two entries with the **same**
+  /// `tvg-id` are the same channel: `IT: Rai Uno TV` = `Rai 1`. Many lists
+  /// repeat an id on different channels (`Sports 1` and `Sports 2`, regional
+  /// editions, `+1`): there the key is different and they must not be merged.
   String identityKey(String name) {
     final short = _fold(name).replaceFirst(_countryPrefix, '');
     final tokens = channelKey(short).split(' ');
@@ -105,25 +105,25 @@ class NameNormalizer {
         .replaceFirst(_three, '3');
   }
 
-  /// Parole del nome, in minuscolo e senza decorazioni (`RAI 1 ᴴᴰ` →
-  /// `rai`, `1`, `hd`): per riconoscere i marcatori di qualità.
+  /// Words of the name, in lower case and without decorations (`RAI 1 ᴴᴰ` →
+  /// `rai`, `1`, `hd`): to recognise quality markers.
   List<String> words(String name) => [
     for (final t in _tokens.allMatches(_fold(name))) t[0]!,
   ];
 
-  /// Chiave di un segmento di gruppo: minuscole e spazi compattati.
+  /// Key of a group segment: lower case and compacted spaces.
   String groupKey(String segment) =>
       _fold(segment).trim().replaceAll(RegExp(r'\s+'), ' ');
 
-  /// Testo in minuscolo con accenti e lettere decorative semplificati, per
-  /// confronti e ordinamenti (non cambia mai i nomi mostrati).
+  /// Lower-case text with accents and decorative letters simplified, for
+  /// comparisons and sorting (it never changes the names shown).
   String fold(String s) => _fold(s);
 
   String _fold(String s) {
     final lower = s.toLowerCase();
     final out = StringBuffer();
     for (final rune in lower.runes) {
-      // Accenti scritti come segni a parte.
+      // Accents written as separate signs.
       if (rune >= 0x300 && rune <= 0x36f) continue;
       final ch = String.fromCharCode(rune);
       out.write(_charMap[ch] ?? ch);
@@ -132,8 +132,8 @@ class NameNormalizer {
   }
 }
 
-/// Divide il nome di un gruppo in segmenti gerarchici
-/// (`Italia | Sport` → `[Italia, Sport]`). Segmenti vuoti scartati.
+/// Splits a group's name into hierarchical segments (`Italia | Sport` →
+/// `[Italia, Sport]`). Empty segments are discarded.
 List<String> splitGroupPath(String? raw, Iterable<String> separators) {
   if (raw == null) return const [];
   var parts = [raw];

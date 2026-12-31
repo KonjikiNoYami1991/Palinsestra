@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Imitazione minima di `script.module.routing`: i decoratori registrano e basta."""
+"""Minimal imitation of `script.module.routing`: the decorators register and that is all."""
 
 from urllib.parse import quote
 

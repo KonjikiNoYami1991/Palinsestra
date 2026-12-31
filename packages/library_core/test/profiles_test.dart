@@ -40,10 +40,10 @@ void main() {
 
     store.applyProfile(casa);
     expect(enabled(), {'a', 'b'});
-    // Una modifica a mano: nessun profilo corrisponde più.
+    // A manual change: no profile matches any more.
     store.saveSource(src('c'));
     expect(activeProfile(store.profiles(), enabled(), existing()), isNull);
-    // Annulla.
+    // Undo.
     store.setEnabledSources({'a', 'b'});
     expect(activeProfile(store.profiles(), enabled(), existing())?.id, casa);
   });

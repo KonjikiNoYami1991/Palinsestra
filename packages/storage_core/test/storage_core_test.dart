@@ -113,9 +113,9 @@ void main() {
       String? fs(String p) => filesystemTypeOf(p, mountsTable: mounts);
       expect(fs('/data/epg.db'), 'ext4');
       expect(fs('/data/db/epg.db'), 'nfs4');
-      expect(fs('/data/dbx/a.db'), 'ext4'); // non è dentro /data/db
+      expect(fs('/data/dbx/a.db'), 'ext4'); // it is not inside /data/db
       expect(fs('/data/db/locale/a.db'), 'xfs');
-      expect(fs('/mnt/smb share/a.db'), 'cifs'); // \040 = spazio
+      expect(fs('/mnt/smb share/a.db'), 'cifs'); // \040 = space
       expect(fs('/data/../host/a.db'), 'fuse.grpcfuse');
       expect(fs('/tmp/a.db'), 'overlay');
     });

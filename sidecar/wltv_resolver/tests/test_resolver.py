@@ -68,7 +68,7 @@ class ResolverTest(unittest.TestCase):
         self.assertCode("timeout", lambda: r.resolve(P + "slow/x"))
 
     def test_in_process(self):
-        """Come su Android: niente processo a parte, e ogni richiesta parte pulita."""
+        """As on Android: no separate process, and every request starts clean."""
         import os
         import sys
 
@@ -82,7 +82,7 @@ class ResolverTest(unittest.TestCase):
         self.assertCode("not_found", lambda: r.resolve(P + "empty/x"))
         self.assertEqual([x["id"] for x in r.lists()], ["tv", "radio"])
         self.assertTrue(r.list_url({"tv": []}).endswith("/tv/list.m3u8?"))
-        # Proxy solo per quella richiesta, poi l'ambiente torna com'era.
+        # Proxy only for that request, then the environment goes back to what it was.
         s = r.resolve(P + "proxy/x", "10.0.0.1:8080")
         self.assertIn("http://10.0.0.1:8080", s.url)
         self.assertEqual(before, (dict(os.environ), list(sys.path), list(sys.argv), os.getcwd()))

@@ -14,7 +14,7 @@ import 'recording_health.dart';
 
 enum RecordingState { scheduled, recording, done, failed }
 
-/// Una registrazione, in programma, in corso o finita.
+/// A recording: scheduled, under way or finished.
 final class Recording {
   Recording({
     required this.id,
@@ -57,44 +57,44 @@ final class Recording {
   final String channel;
   String title;
 
-  /// Titolo da prendere dalla guida (non scelto a mano): si ricontrolla
-  /// all'inizio, perché la guida può essere arrivata o cambiata.
+  /// Title to be taken from the guide (not chosen by hand): it is checked again
+  /// at the start, because the guide may have arrived or changed.
   final bool autoTitle;
 
-  /// Orario della trasmissione, margini esclusi.
+  /// Time of the programme, margins excluded.
   final DateTime start;
   DateTime stop;
 
-  /// Margini: si registra da [from] a [to].
+  /// Margins: it records from [from] to [to].
   final Duration before;
   Duration after;
   DateTime get from => start.subtract(before);
   DateTime get to => stop.add(after);
   RecordingState state;
 
-  /// Finisce adesso, senza coda.
+  /// It ends now, without a tail.
   void endNow() {
     stop = DateTime.now();
     after = Duration.zero;
   }
 
-  /// Nome del file nella cartella delle registrazioni (dal primo byte).
+  /// Name of the file in the recordings folder (from the first byte).
   String? file;
 
-  /// Cartella del file, se non è quella di partenza
+  /// Folder of the file, if it is not the initial one
   /// ([Recorder.defaultDirectory]).
   String? directory;
 
-  /// Ultimo problema (anche se poi la registrazione è andata avanti).
+  /// Last problem (even if the recording then went on).
   String? error;
 
-  /// Regola automatica che l'ha creata (`null` = scelta a mano).
+  /// Automatic rule that created it (`null` = chosen by hand).
   final String? rule;
 
   final RecordingHealth health;
 
-  /// In pausa per scelta di chi registra: il collegamento resta aperto ma non
-  /// si scrive niente.
+  /// Paused by choice of whoever is recording: the connection stays open but
+  /// nothing is written.
   bool paused = false;
 
   Map<String, Object?> toJson() => {
@@ -116,25 +116,25 @@ final class Recording {
   };
 }
 
-/// Problema che un nuovo tentativo non risolve.
+/// Problem a new attempt does not solve.
 final class _Fatal implements Exception {
   const _Fatal(this.message);
   final String message;
 }
 
-/// Problema passeggero: si riprova fino all'ora di fine.
+/// Passing problem: retry until the end time.
 final class _Retry implements Exception {
   const _Retry(this.message);
   final String message;
 }
 
-/// Registra i canali su file, senza ricodifica.
+/// Records channels to file, without re-encoding.
 ///
-/// Apre gli stream **dal server stesso**, come un player: così chi guarda e
-/// chi registra condividono la stessa connessione verso la sorgente, e il
-/// failover sicuro vale anche qui. Se il flusso cade si riprova fino all'ora
-/// di fine, continuando lo stesso file. L'elenco è in un file JSON: dopo un
-/// riavvio le registrazioni in corso riprendono.
+/// It opens the streams **from the server itself**, like a player: this way
+/// whoever watches and whoever records share the same connection to the source,
+/// and safe failover applies here too. If the stream drops it retries until the
+/// end time, continuing the same file. The list is in a JSON file: after a
+/// restart the recordings under way resume.
 final class Recorder {
   Recorder({
     required this.defaultDirectory,
@@ -156,44 +156,43 @@ final class Recorder {
 
   final String defaultDirectory;
 
-  /// Cartella delle prossime registrazioni: quelle già iniziate restano dove
-  /// sono.
+  /// Folder of the next recordings: those already begun stay where they are.
   String directory;
   final String indexFile;
 
-  /// Indirizzo locale dello stream di un canale, token compreso.
+  /// Local address of a channel's stream, token included.
   final Uri Function(String channelId) streamUrl;
   final void Function(String message) log;
 
-  /// Trasmissione in guida su un canale in un intervallo (`null` = non c'è).
+  /// Programme in the guide on a channel in an interval (`null` = there is
+  /// none).
   final Future<String?> Function(String channelId, DateTime from, DateTime to)?
   titleFor;
 
-  /// Titolo quando la guida non sa niente.
+  /// Title when the guide knows nothing.
   static const untitled = 'Registrazione';
   final Duration retryAfter;
   final Duration stall;
 
-  /// Spazio da lasciare sempre libero: sotto questa soglia non si comincia,
-  /// e chi sta registrando si ferma tenendo il file.
+  /// Space to always leave free: below this threshold recording does not begin,
+  /// and whoever is recording stops keeping the file.
   int minFree;
   static const defaultMinFree = 5 * 1000 * 1000 * 1000;
 
-  /// Margini delle prossime registrazioni: quelle già in elenco tengono i
-  /// loro. Due trasmissioni di fila sullo stesso canale si sovrappongono per
-  /// qualche minuto: sono due file completi, con un solo collegamento alla
-  /// sorgente.
+  /// Margins of the next recordings: those already in the list keep theirs. Two
+  /// programmes in a row on the same channel overlap for a few minutes: they
+  /// are two complete files, with a single connection to the source.
   Duration before;
   Duration after;
 
-  /// Ogni quanto controllare orari e spazio.
+  /// How often to check times and space.
   final Duration checkEvery;
   final Future<int?> Function(String directory) free;
 
-  /// Elenco o stato di una registrazione cambiato.
+  /// List or state of a recording changed.
   final void Function()? onChange;
 
-  /// Che cosa scrivere se all'ora giusta il programma era chiuso.
+  /// What to write if the program was closed at the right time.
   final String offMessage;
 
   static const lowSpace = 'Spazio su disco insufficiente';
@@ -202,8 +201,8 @@ final class Recorder {
   static const unknownSpace =
       'Spazio libero sconosciuto: per sicurezza non si registra';
 
-  /// Perché ora non si può registrare (`null` = si può). Se lo spazio non si
-  /// riesce a leggere si dice di no: meglio che riempire il disco.
+  /// Why recording is not possible now (`null` = it is). If the space cannot be
+  /// read the answer is no: better than filling the disk.
   Future<String?> spaceProblem([String? folder]) async {
     final f = await free(folder ?? directory);
     if (f == null) return unknownSpace;
@@ -218,7 +217,7 @@ final class Recorder {
 
   static const maxLength = Duration(hours: 24);
 
-  /// Dalla più recente.
+  /// Most recent first.
   List<Recording> get all =>
       _all.values.toList()..sort((a, b) => b.start.compareTo(a.start));
 
@@ -239,7 +238,8 @@ final class Recorder {
     try {
       Directory(directory).createSync(recursive: true);
     } on FileSystemException {
-      // Un disco USB scollegato o un NAS spento: si riprova a ogni registrazione.
+      // A disconnected USB disk or a NAS that is off: it is retried at every
+      // recording.
     }
     final index = File(indexFile);
     if (index.existsSync()) {
@@ -252,8 +252,8 @@ final class Recorder {
     _timer = Timer.periodic(checkEvery, (_) => _tick());
   }
 
-  /// Chiusura del server: le registrazioni in corso restano "in corso", così
-  /// al riavvio riprendono.
+  /// Closing of the server: the recordings under way stay "under way", so they
+  /// resume at restart.
   Future<void> close() async {
     _timer?.cancel();
     _closed = true;
@@ -269,11 +269,11 @@ final class Recorder {
       final t = (await titleFor?.call(id, from, to))?.trim();
       return t == null || t.isEmpty ? null : t;
     } on Object {
-      return null; // senza titolo, ma si registra lo stesso
+      return null; // without a title, but it records just the same
     }
   }
 
-  /// Senza [title] si usa quello della guida.
+  /// Without [title] the guide's is used.
   Future<Recording> add({
     required String channelId,
     required String channel,
@@ -285,7 +285,7 @@ final class Recorder {
     final name = title ?? await _titleOf(channelId, start, stop) ?? untitled;
     final now = DateTime.now();
     final id = '${now.microsecondsSinceEpoch}';
-    // Non si può cominciare nel passato.
+    // It cannot begin in the past.
     final early = start.isAfter(now) ? start.difference(now) : Duration.zero;
     final r = _all[id] = Recording(
       id: id,
@@ -304,7 +304,7 @@ final class Recorder {
     return r;
   }
 
-  /// Pausa e ripresa di una registrazione in corso, nello stesso file.
+  /// Pause and resume of a recording under way, in the same file.
   void setPaused(Recording r, bool on) {
     if (!_running.containsKey(r.id) || r.paused == on) return;
     r.paused = on;
@@ -312,7 +312,7 @@ final class Recorder {
     onChange?.call();
   }
 
-  /// Ferma una registrazione in corso, tenendo il file.
+  /// Stops a recording under way, keeping the file.
   Future<void> stop(Recording r) async {
     final job = _running[r.id];
     if (job == null) return;
@@ -321,7 +321,7 @@ final class Recorder {
     await job.finished;
   }
 
-  /// Annulla o elimina, file compreso.
+  /// Cancels or deletes, file included.
   Future<void> remove(Recording r) async {
     await stop(r);
     final f = fileOf(r);
@@ -340,7 +340,7 @@ final class Recorder {
     onChange?.call();
   }
 
-  /// Un controllo alla volta; chi arriva durante un giro ne chiede un altro.
+  /// One check at a time; whoever arrives during a round asks for another.
   Future<void> _tick() async {
     while (_checking != null) {
       await _checking;
@@ -355,7 +355,7 @@ final class Recorder {
 
   Future<void> _check() async {
     if (_closed) return;
-    // Problemi di spazio di ogni cartella che serve adesso.
+    // Space problems of every folder needed now.
     final folders = {
       for (final r in _all.values)
         if (_running.containsKey(r.id) ||
@@ -366,8 +366,8 @@ final class Recorder {
     if (folders.isEmpty) return;
     final problems = {for (final f in folders) f: await spaceProblem(f)};
     if (_closed) return;
-    // Una lettura mancata non ferma chi sta già registrando: un disco pieno
-    // davvero dà comunque errore in scrittura.
+    // A failed reading does not stop whoever is already recording: a truly full
+    // disk gives a write error anyway.
     for (final job in _running.values.toList()) {
       if (problems[_folderOf(job.r)] != lowSpace) continue;
       job.r.error = stoppedForSpace;
@@ -392,16 +392,16 @@ final class Recorder {
         continue;
       }
       if (!r.to.isAfter(now)) {
-        // Il programma era spento.
+        // The program was off.
         r.error ??= offMessage;
         _finish(r);
         continue;
       }
-      // Cartella cambiata in questo istante: se ne riparla al prossimo giro.
+      // Folder changed at this very instant: more about it at the next round.
       if (!problems.containsKey(_folderOf(r))) continue;
       final problem = problems[_folderOf(r)];
       if (problem != null) {
-        // Si riprova fino all'ora di fine: nel frattempo può liberarsi.
+        // It retries until the end time: space may be freed in the meantime.
         if (r.error != problem) {
           r.error = problem;
           log('Registrazione in attesa: $problem');
@@ -416,7 +416,7 @@ final class Recorder {
       unawaited(
         job.run().whenComplete(() {
           _running.remove(r.id);
-          // Mezzo secondo di margine: i timer arrotondano.
+          // Half a second of margin: timers round off.
           final now = DateTime.now().add(const Duration(milliseconds: 500));
           if (job.fatal || !r.to.isAfter(now)) _finish(r);
           job.done();
@@ -433,14 +433,14 @@ final class Recorder {
   }
 }
 
-/// Formato dei nomi dei file registrati, definito solo qui:
-/// `AAAA.mm.GG-HH.mm.SS.mmm-canale-trasmissione`, con l'ora locale d'inizio e
-/// i millesimi sempre a tre cifre.
+/// Format of the names of the recorded files, defined only here:
+/// `YYYY.mm.DD-HH.mm.SS.mmm-channel-programme`, with the local start time and
+/// milliseconds always with three digits.
 String recordingBaseName(DateTime start, String channel, String title) {
   String pad(int n, [int width = 2]) => n.toString().padLeft(width, '0');
   final t = start.toLocal();
-  // In tutto al massimo 143 byte: il limite delle cartelle cifrate di alcuni
-  // NAS (altrove è 255).
+  // At most 143 bytes in all: the limit of the encrypted folders of some NAS
+  // devices (elsewhere it is 255).
   return '${pad(t.year, 4)}.${pad(t.month)}.${pad(t.day)}'
       '-${pad(t.hour)}.${pad(t.minute)}.${pad(t.second)}'
       '.${pad(t.millisecond, 3)}'
@@ -448,7 +448,7 @@ String recordingBaseName(DateTime start, String channel, String title) {
       '-${safeFileName(title, maxBytes: 68, fallback: Recorder.untitled)}';
 }
 
-/// Una registrazione in corso.
+/// A recording under way.
 final class _Job {
   _Job(this.owner, this.r) {
     _timer = Timer(r.to.difference(DateTime.now()), end);
@@ -462,15 +462,15 @@ final class _Job {
   final _client = NetworkOptions.client();
   RandomAccessFile? _out;
 
-  /// Ultimo segmento HLS scritto, anche tra un tentativo e l'altro.
+  /// Last HLS segment written, between one attempt and the next too.
   int? _lastSegment;
   String? _map;
   bool fatal = false;
 
-  /// Solo per i flussi continui: ogni segmento HLS può numerare da capo.
+  /// Only for continuous streams: each HLS segment may number from scratch.
   final _continuity = TsContinuity();
 
-  /// Il prossimo dato arriva dopo un'interruzione.
+  /// The next data arrives after an interruption.
   bool _broken = false;
   bool _steady = false;
 
@@ -512,8 +512,8 @@ final class _Job {
   Future<void> _write(List<int> bytes, String extension) async {
     if (r.paused) return;
     if (_out == null) {
-      // Creato subito: due registrazioni che partono insieme non possono
-      // prendersi lo stesso nome.
+      // Created right away: two recordings that start together cannot take the
+      // same name.
       if (r.file == null) {
         final folder = owner.directory;
         r
@@ -546,7 +546,7 @@ final class _Job {
     try {
       message = (jsonDecode(body) as Map)['message'] as String? ?? message;
     } on Object {
-      // Non è un errore del server in JSON.
+      // It is not a JSON error from the server.
     }
     throw _Retry(message);
   }
@@ -581,13 +581,13 @@ final class _Job {
       final p = MediaPlaylist.parse(playlist);
       if (p.unsupported case final why?) throw _Fatal(why);
       final last = _lastSegment;
-      // Numerazione ripartita da capo (failover o riavvio della sorgente).
+      // Numbering restarted from scratch (failover or restart of the source).
       final restarted = last != null && p.first + p.segments.length <= last;
       final from = last == null || restarted
           ? (p.ended ? 0 : max(0, p.segments.length - 3))
           : max(0, last + 1 - p.first);
-      // La finestra della sorgente è andata oltre: quei segmenti non ci sono
-      // più. Dopo un'interruzione il buco lo misura già l'orologio.
+      // The source's window has moved on: those segments no longer exist. After
+      // an interruption the clock already measures the gap.
       if (last != null && !restarted && !_broken && p.first > last + 1) {
         _missing((p.first - last - 1) * p.target);
       }
@@ -643,8 +643,8 @@ final class _Job {
   }
 }
 
-/// Variante con più banda di una playlist HLS principale, tra quelle con
-/// l'audio dentro il video. `null` se non ce ne sono.
+/// Variant with the most bandwidth of a main HLS playlist, among those with the
+/// audio inside the video. `null` if there are none.
 String? bestVariant(String master) {
   final lines = const LineSplitter().convert(master);
   final separate = {
@@ -677,7 +677,7 @@ String? bestVariant(String master) {
   return best;
 }
 
-/// Ciò che serve di una playlist HLS di segmenti.
+/// What is needed of an HLS playlist of segments.
 final class MediaPlaylist {
   const MediaPlaylist(
     this.first,
@@ -726,14 +726,14 @@ final class MediaPlaylist {
 
   static const _ranges = 'Formato HLS a intervalli di byte non supportato';
 
-  /// Numero del primo segmento.
+  /// Number of the first segment.
   final int first;
 
-  /// Durata massima di un segmento, in secondi.
+  /// Maximum duration of a segment, in seconds.
   final int target;
   final List<({String uri, String? map})> segments;
   final bool ended;
 
-  /// Perché non si può registrare (`null` = si può).
+  /// Why it cannot be recorded (`null` = it can).
   final String? unsupported;
 }

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Imitazione minima del modulo `xbmc` di Kodi (vedi `_kodi.py`)."""
+"""Minimal imitation of Kodi's `xbmc` module (see `_kodi.py`)."""
 
 import json
 import time
@@ -26,7 +26,7 @@ def executebuiltin(*args, **kwargs):
 
 
 def executeJSONRPC(request):
-    """Risponde solo alla domanda sulla versione di Kodi; il resto è un risultato vuoto."""
+    """Only answers the question about the Kodi version; the rest is an empty result."""
     try:
         req = json.loads(request)
     except (TypeError, ValueError):

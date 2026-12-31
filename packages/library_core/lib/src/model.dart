@@ -205,17 +205,17 @@ class ChannelNode {
   ChannelVariant get primary => variants.first;
   String get name => primary.name;
 
-  /// Nessuna variante libera: quella da riprodurre è bloccata per Paese.
+  /// No free variant: the one to play is blocked by country.
   bool get geoBlocked => primary.geoBlocked;
 
-  /// Un nodo con una sola variante si mostra piatto, senza sotto-livelli.
+  /// A node with a single variant is shown flat, without sub-levels.
   bool get isFlat => variants.length == 1;
 
-  /// Varianti su cui è sicuro passare se [current] cade, in ordine.
+  /// Variants it is safe to switch to if [current] drops, in order.
   ///
-  /// Solo varianti dello **stesso canale** con certezza: mai canali solo
-  /// "simili" per nome, mai fuori da questo nodo. Lista vuota = nessun
-  /// failover possibile: si resta sul canale e si riprova (mai zapping).
+  /// Only variants that are certainly the **same channel**: never channels
+  /// merely "similar" by name, never outside this node. Empty list = no
+  /// failover possible: you stay on the channel and retry (never zapping).
   List<ChannelVariant> failoverCandidates(ChannelVariant current) => [
     for (final v in variants)
       if (!identical(v, current) &&
@@ -228,40 +228,40 @@ class ChannelNode {
   String toString() => 'ChannelNode($name, ${variants.length} varianti)';
 }
 
-/// Un gruppo dell'albero (la radice ha nome vuoto).
+/// A group in the tree (the root has an empty name).
 class GroupNode {
   GroupNode(this.name, this.key, this.path, this.pathKey, {this.unit});
 
-  /// Prefisso della chiave dei gruppi "playlist" (vedi [unit]).
+  /// Prefix of the key of "playlist" groups (see [unit]).
   static const unitKeyPrefix = '@';
 
-  /// Se questo gruppo è una playlist (o un insieme di playlist unite) messa
-  /// al primo livello perché le sorgenti restano separate: il suo id
-  /// (id della sorgente, oppure `m<n>` per un'unione). `null` altrimenti.
+  /// If this group is a playlist (or a set of merged playlists) placed at the
+  /// top level because the sources stay separate: its id (the source's id, or
+  /// `m<n>` for a union). `null` otherwise.
   final String? unit;
 
-  /// Separatore dei segmenti in [pathKey] (non compare nei nomi reali).
+  /// Separator of the segments in [pathKey] (it does not appear in real names).
   static const pathKeySeparator = '\u001f';
 
-  /// Nome mostrato: quello della prima apparizione.
+  /// Name shown: that of the first appearance.
   final String name;
 
-  /// Chiave normalizzata: gruppi con la stessa chiave vengono uniti.
+  /// Normalised key: groups with the same key are merged.
   final String key;
 
-  /// Percorso completo dei nomi, radice esclusa.
+  /// Full path of the names, root excluded.
   final List<String> path;
 
-  /// Chiave stabile del percorso (chiavi normalizzate dei segmenti unite da
-  /// [pathKeySeparator]; la radice ha chiave vuota). Usata per salvare
-  /// l'ordine personalizzato del gruppo.
+  /// Stable key of the path (normalised keys of the segments joined by
+  /// [pathKeySeparator]; the root has an empty key). Used to save the group's
+  /// custom order.
   final String pathKey;
   final List<GroupNode> groups = [];
   final List<ChannelNode> channels = [];
 
   bool get isRoot => path.isEmpty;
 
-  /// Tutti i canali di questo gruppo e dei sottogruppi, in ordine.
+  /// All the channels of this group and its subgroups, in order.
   Iterable<ChannelNode> get allChannels sync* {
     yield* channels;
     for (final g in groups) {
@@ -273,7 +273,7 @@ class GroupNode {
   String toString() => 'GroupNode(${path.join(' › ')})';
 }
 
-/// La libreria costruita: albero dei gruppi con i canali.
+/// The finished library: tree of groups with the channels.
 class ChannelLibrary {
   ChannelLibrary(this.root, [this.normalizer = const NameNormalizer()]);
 
@@ -282,12 +282,12 @@ class ChannelLibrary {
 
   Iterable<ChannelNode> get allChannels => root.allChannels;
 
-  /// Tutti i nodi con questa chiave (lo stesso canale può comparire in più
-  /// gruppi: ogni gruppo ha il suo nodo, con la stessa chiave).
+  /// All the nodes with this key (the same channel can appear in several
+  /// groups: each group has its own node, with the same key).
   List<ChannelNode> findAll(ChannelKey key) =>
       allChannels.where((c) => c.key == key).toList();
 
-  /// Il gruppo al percorso indicato (confronto senza maiuscole/spazi).
+  /// The group at the given path (compared ignoring case/spaces).
   GroupNode? group(List<String> path) {
     var g = root;
     for (final seg in path) {

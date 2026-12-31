@@ -5,48 +5,49 @@ import 'document.dart';
 import 'entry.dart';
 import 'line.dart';
 
-/// Come riconoscere due canali uguali durante l'unione.
+/// How to recognise two equal channels during the merge.
 enum M3uMergeDedup {
-  /// Nessuna deduplica: si tengono tutti i canali.
+  /// No deduplication: all the channels are kept.
   none,
 
-  /// Stesso indirizzo dello stream (header `|…` esclusi, host senza
-  /// maiuscole). È il criterio sicuro: lo stesso stream è lo stesso canale.
+  /// Same stream address (`|…` headers excluded, host ignoring case). It is the
+  /// safe criterion: the same stream is the same channel.
   url,
 
-  /// Stesso `tvg-id` (senza maiuscole). Attenzione: le varianti HD/SD dello
-  /// stesso canale spesso condividono il `tvg-id` e ne resterebbe una sola.
+  /// Same `tvg-id` (ignoring case). Careful: the HD/SD variants of the same
+  /// channel often share the `tvg-id` and only one would be left.
   tvgId,
 
-  /// Stesso indirizzo oppure stesso `tvg-id`.
+  /// Same address or same `tvg-id`.
   urlOrTvgId,
 }
 
-/// Esito di [mergeDocuments].
+/// Outcome of [mergeDocuments].
 class M3uMergeResult {
   M3uMergeResult(this.document, this.skipped);
 
-  /// Il documento unito (nuovo: le playlist di partenza non cambiano).
+  /// The merged document (new: the starting playlists do not change).
   final M3uDocument document;
 
-  /// Canali scartati come doppioni, con l'indice della playlist di origine.
+  /// Channels discarded as duplicates, with the index of the playlist they come
+  /// from.
   final List<({int source, M3uEntry entry})> skipped;
 }
 
-/// Unisce più playlist in una nuova, nell'ordine dato.
+/// Merges several playlists into a new one, in the given order.
 ///
-/// Ogni canale viene copiato riga per riga, quindi attributi e direttive
-/// sconosciuti restano intatti; vince sempre il primo canale incontrato. Gli
-/// indirizzi delle guide (`url-tvg`/`x-tvg-url`) vengono riuniti senza
-/// doppioni nell'intestazione; gli altri attributi dell'intestazione
-/// arrivano dalla prima playlist che li dichiara. Le righe fuori dai canali
-/// (commenti, righe vuote, direttive globali) non vengono copiate.
+/// Each channel is copied line by line, so unknown attributes and directives
+/// stay intact; the first channel met always wins. The guide addresses
+/// (`url-tvg`/`x-tvg-url`) are gathered without repetitions in the header; the
+/// header's other attributes come from the first playlist that declares them.
+/// Lines outside the channels (comments, empty lines, global directives) are
+/// not copied.
 M3uMergeResult mergeDocuments(
   List<M3uDocument> docs, {
   M3uMergeDedup dedup = M3uMergeDedup.url,
   String eol = '\n',
 }) {
-  final out = M3uDocument.empty(eol: eol); // contiene già #EXTM3U
+  final out = M3uDocument.empty(eol: eol); // already contains #EXTM3U
 
   final epg = <String>[];
   final seenEpg = <String>{};
@@ -89,8 +90,8 @@ M3uMergeResult mergeDocuments(
   return M3uMergeResult(out, skipped);
 }
 
-/// Chiave dell'indirizzo: schema e host senza maiuscole, il resto com'è
-/// (utente e password compresi).
+/// Key of the address: scheme and host ignoring case, the rest as it is (user
+/// and password included).
 String _urlKey(String url) {
   final u = url.trim();
   final start = u.indexOf('://');

@@ -3,9 +3,9 @@
 
 import 'dart:convert';
 
-/// Ciò che i dispositivi collegati a uno stesso server hanno in comune:
-/// preferiti e promemoria. I canali si indicano con l'identificativo che dà
-/// loro il server, mai con l'indirizzo.
+/// What the devices linked to the same server have in common:
+/// favourites and reminders. Channels are given by the identifier the server
+/// assigns them, never by address.
 final class SyncState {
   const SyncState({
     this.favorites = const {},
@@ -13,7 +13,7 @@ final class SyncState {
     this.series = const {},
   });
 
-  /// Dati arrivati da fuori: ciò che non torna si salta.
+  /// Data that came from outside: what does not add up is skipped.
   factory SyncState.fromJson(Object? data) {
     Map<String, Object?> of(String key) => switch (data) {
       final Map<String, Object?> m => switch (m[key]) {
@@ -37,10 +37,10 @@ final class SyncState {
     );
   }
 
-  /// Nome della lista → canali, nel loro ordine.
+  /// Name of the list → channels, in their order.
   final Map<String, List<String>> favorites;
 
-  /// Identità → dati, per i singoli promemoria e per quelli ricorrenti.
+  /// Identity → data, for single reminders and for recurring ones.
   final Map<String, Map<String, Object?>> reminders;
   final Map<String, Map<String, Object?>> series;
 
@@ -53,7 +53,7 @@ final class SyncState {
   bool sameAs(SyncState other) =>
       jsonEncode(_sorted(toJson())) == jsonEncode(_sorted(other.toJson()));
 
-  /// Le mappe non hanno un ordine che conti; gli elenchi sì.
+  /// Maps have no order that counts; lists do.
   static Object? _sorted(Object? v) => switch (v) {
     final Map<String, Object?> m => {
       for (final k in m.keys.toList()..sort()) k: _sorted(m[k]),
@@ -61,10 +61,10 @@ final class SyncState {
     _ => v,
   };
 
-  /// Unisce le modifiche fatte qui ([local]) e altrove ([remote]) partendo da
-  /// [base], l'ultimo stato in comune. Ciò che uno dei due ha aggiunto resta,
-  /// ciò che uno dei due ha tolto sparisce; una lista intera sparisce solo se
-  /// intanto dall'altra parte non è cambiata.
+  /// Merges the edits made here ([local]) and elsewhere ([remote]) starting
+  /// from [base], the last state in common. What either added stays, what
+  /// either removed goes; a whole list disappears only if it has not changed on
+  /// the other side in the meantime.
   static SyncState merge(SyncState base, SyncState local, SyncState remote) =>
       SyncState(
         favorites: {
@@ -95,7 +95,7 @@ final class SyncState {
     final b = {...?base}, l = local.toSet(), r = remote.toSet();
     bool stays(String id) =>
         b.contains(id) ? l.contains(id) && r.contains(id) : true;
-    // Vale l'ordine di chi l'ha cambiato; se l'hanno cambiato entrambi, qui.
+    // The order of whoever changed it applies; if both changed it, ours.
     final moved = !_same(
       local.where(b.contains).toList(),
       (base ?? const <String>[]).where(l.contains).toList(),

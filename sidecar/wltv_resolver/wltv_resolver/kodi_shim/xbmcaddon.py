@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Imitazione minima del modulo `xbmcaddon` di Kodi (vedi `_kodi.py`)."""
+"""Minimal imitation of Kodi's `xbmcaddon` module (see `_kodi.py`)."""
 
 import os
 
@@ -21,7 +21,7 @@ class Addon:
 
     def getAddonInfo(self, name):
         if self._id != ADDON_ID:
-            # Altri addon (es. inputstreamhelper): non installati.
+            # Other add-ons (e.g. inputstreamhelper): not installed.
             return {"id": self._id, "version": "0.0.0"}.get(name, "")
         return {
             "id": ADDON_ID,

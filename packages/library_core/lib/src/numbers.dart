@@ -4,25 +4,25 @@
 import 'model.dart';
 import 'sort.dart';
 
-/// Numeri dei canali, da digitare con tastiera o telecomando.
+/// Channel numbers, to be typed with a keyboard or remote control.
 ///
-/// Regola, uguale ovunque:
-/// 1. il numero dato dall'utente ([own], chiave del canale → numero);
-/// 2. il `tvg-chno` della playlist; se due canali hanno lo stesso, vince il
-///    primo nell'elenco in vista, poi il primo nella libreria;
-/// 3. la posizione nell'elenco in vista (da 1), ma solo se nella libreria
-///    nessun canale ha un `tvg-chno`: altrimenti chi non ha un numero ne
-///    resta senza.
+/// The rule, the same everywhere:
+/// 1. the number given by the user ([own], channel key → number);
+/// 2. the playlist's `tvg-chno`; if two channels have the same one, the first
+///    in the list on view wins, then the first in the library;
+/// 3. the position in the list on view (from 1), but only if no channel in
+///    the library has a `tvg-chno`: otherwise whoever has no number stays
+///    without one.
 class ChannelNumbers {
   const ChannelNumbers([this.own = const {}]);
 
   final Map<String, int> own;
 
-  /// Numero dell'utente o della playlist (`null` se non ne ha).
+  /// The user's or the playlist's number (`null` if it has none).
   num? of(ChannelNode c) => own[c.key.value] ?? channelNumber(c);
 
-  /// Il canale che risponde a [n]: [visible] è l'elenco in vista, [all] tutta
-  /// la libreria. `null` se non c'è.
+  /// The channel that answers to [n]: [visible] is the list on view, [all] the
+  /// whole library. `null` if there is none.
   ChannelNode? find(
     int n, {
     required List<ChannelNode> visible,

@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Riga di comando del sidecar.
+"""Command line of the sidecar.
 
     python -m wltv_resolver serve [--host 127.0.0.1] [--port 0]
     python -m wltv_resolver resolve 'plugin://plugin.video.wltvhelper/?play/rai/Rai 1'
     python -m wltv_resolver update [--force]
 
-`serve` scrive su stdout una riga JSON `{"event": "ready", "port": ..., ...}` appena
-è in ascolto: l'app la legge per sapere dove collegarsi. Se il token non arriva da
-`PALINSESTRA_WLTV_TOKEN`, ne genera uno e lo include nella riga.
+`serve` writes a JSON line `{"event": "ready", "port": ..., ...}` to stdout as soon as it is
+listening: the app reads it to know where to connect. If the token does not come from
+`PALINSESTRA_WLTV_TOKEN`, it generates one and includes it in the line.
 """
 
 from __future__ import annotations

@@ -4,8 +4,8 @@
 import 'attributes.dart';
 import 'line.dart';
 
-/// Attributi `#EXTINF` noti. Tutto il resto finisce in
-/// [M3uEntry.unknownAttributes], ma resta leggibile e modificabile.
+/// Known `#EXTINF` attributes. Everything else ends up in
+/// [M3uEntry.unknownAttributes], but stays readable and editable.
 const knownAttributeKeys = <String>{
   'tvg-id',
   'tvg-name',
@@ -33,14 +33,14 @@ const knownAttributeKeys = <String>{
   'http-user-agent',
 };
 
-/// Elemento di primo livello di un documento.
+/// Top-level element of a document.
 sealed class M3uNode {
-  /// Tutte le righe del nodo, nell'ordine originale.
+  /// All the lines of the node, in the original order.
   List<M3uLine> get lines;
 }
 
-/// Riga "sciolta" che non appartiene a nessun canale: intestazione,
-/// commenti, righe vuote, direttive globali o righe orfane.
+/// "Loose" line that belongs to no channel: header, comments, empty lines,
+/// global directives or orphan lines.
 class M3uRawNode extends M3uNode {
   M3uRawNode(this.line);
 
@@ -52,7 +52,7 @@ class M3uRawNode extends M3uNode {
   bool get isHeader => line.directiveName == 'EXTM3U';
 }
 
-/// Una direttiva dentro un canale (es. `#KODIPROP:inputstream=...`).
+/// A directive inside a channel (e.g. `#KODIPROP:inputstream=...`).
 class M3uDirective {
   const M3uDirective(this.name, this.value, this.line);
 
@@ -61,12 +61,12 @@ class M3uDirective {
   final M3uLine line;
 }
 
-/// Un canale: le righe di direttiva che lo precedono più la riga dell'URL.
+/// A channel: the directive lines before it plus the URL line.
 class M3uEntry extends M3uNode {
   M3uEntry(this._lines, {this.newLineEol = '\n'})
       : assert(_lines.isNotEmpty && _lines.last.kind == M3uLineKind.uri);
 
-  /// Crea un nuovo canale da zero.
+  /// Creates a new channel from scratch.
   factory M3uEntry.create({
     required String title,
     required String url,
@@ -83,7 +83,7 @@ class M3uEntry extends M3uNode {
 
   final List<M3uLine> _lines;
 
-  /// Terminatore usato per le righe aggiunte durante le modifiche.
+  /// Terminator used for the lines added while editing.
   String newLineEol;
 
   @override
@@ -120,11 +120,11 @@ class M3uEntry extends M3uNode {
     return line;
   }
 
-  /// Durata grezza (`-1` per i canali live).
+  /// Raw duration (`-1` for live channels).
   String? get duration => _parseExtinf()?.duration;
 
-  /// Cambia solo il token della durata (es. `-1` → `3600`); il resto della
-  /// riga resta identico. Con `null` la durata viene tolta.
+  /// Changes only the duration token (e.g. `-1` → `3600`); the rest of the line
+  /// stays identical. With `null` the duration is removed.
   set duration(String? value) {
     if (value != null &&
         (value.isEmpty ||
@@ -136,7 +136,7 @@ class M3uEntry extends M3uNode {
     final colon = l.text.indexOf(':');
     if (colon < 0) {
       if (value == null) return;
-      // `#EXTINF` senza due punti: si aggiungono, il resto è il titolo.
+      // `#EXTINF` without a colon: it is added, the rest is the title.
       const n = '#EXTINF'.length;
       l.text = '${l.text.substring(0, n)}:$value,${l.text.substring(n)}';
       return;
@@ -154,7 +154,8 @@ class M3uEntry extends M3uNode {
         l.text = l.text.replaceRange(start, end, value);
         return;
       }
-      // Toglie la durata e gli spazi che la separavano dagli attributi.
+      // Removes the duration and the spaces that separated it from the
+      // attributes.
       var after = end;
       while (after < l.text.length &&
           (l.text.codeUnitAt(after) == 0x20 ||
@@ -170,7 +171,7 @@ class M3uEntry extends M3uNode {
         start, start, next.isEmpty || next == ',' ? value : '$value ');
   }
 
-  /// Titolo visualizzato; se manca, si usa `tvg-name` o l'URL.
+  /// Displayed title; if missing, `tvg-name` or the URL is used.
   String get title {
     final l = extinfLine;
     final p = _parseExtinf();
@@ -190,7 +191,7 @@ class M3uEntry extends M3uNode {
         : l.text.replaceRange(sep + 1, l.text.length, value);
   }
 
-  /// Attributi in ordine, con le chiavi originali.
+  /// Attributes in order, with the original keys.
   Map<String, String> get attributes {
     final p = _parseExtinf();
     if (p == null) return const {};
@@ -200,13 +201,13 @@ class M3uEntry extends M3uNode {
     };
   }
 
-  /// Attributi non riconosciuti: novità dei provider, preservate intatte.
+  /// Unrecognised attributes: providers' novelties, preserved intact.
   Map<String, String> get unknownAttributes => {
         for (final e in attributes.entries)
           if (!knownAttributeKeys.contains(e.key.toLowerCase())) e.key: e.value,
       };
 
-  /// Valore di un attributo (chiave senza distinzione maiuscole/minuscole).
+  /// Value of an attribute (case-insensitive key).
   String? attribute(String key) => _parseExtinf()?.find(key)?.value;
 
   void setAttribute(String key, String value) {
@@ -226,7 +227,7 @@ class M3uEntry extends M3uNode {
   String? get tvgLogo => _nonEmpty(attribute('tvg-logo'));
   String? get tvgChno => _nonEmpty(attribute('tvg-chno'));
 
-  // ----------------------------------------------------------------- gruppo
+  // ------------------------------------------------------------------ group
 
   M3uLine? get _extgrpLine {
     for (final l in _lines) {
@@ -235,12 +236,12 @@ class M3uEntry extends M3uNode {
     return null;
   }
 
-  /// Gruppo: `group-title`, oppure `#EXTGRP` se l'attributo manca.
+  /// Group: `group-title`, or `#EXTGRP` if the attribute is missing.
   String? get group =>
       _nonEmpty(attribute('group-title')) ??
       _nonEmpty(_extgrpLine?.directiveValue?.trim());
 
-  /// Aggiorna il gruppo mantenendo coerenti `group-title` e `#EXTGRP`.
+  /// Updates the group keeping `group-title` and `#EXTGRP` consistent.
   set group(String? value) {
     final grp = _extgrpLine;
     if (value == null) {
@@ -256,22 +257,23 @@ class M3uEntry extends M3uNode {
 
   // -------------------------------------------------------------------- URL
 
-  /// Riga URL così com'è (header `|...` inclusi).
+  /// URL line as it is (`|...` headers included).
   String get url => urlLine.text.trim();
 
   set url(String value) => urlLine.text = value;
 
-  /// URL senza gli header in stile Kodi (`url|User-Agent=...`).
+  /// URL without the Kodi-style headers (`url|User-Agent=...`).
   String get streamUrl {
     final u = url;
     final pipe = u.indexOf('|');
     return pipe < 0 ? u : u.substring(0, pipe);
   }
 
-  /// `true` per i link `plugin://` di Kodi (es. WorldLiveTV).
+  /// `true` for Kodi's `plugin://` links (e.g. WorldLiveTV).
   bool get isPluginUrl => streamUrl.toLowerCase().startsWith('plugin://');
 
-  /// Header HTTP: da `#EXTVLCOPT` e dal suffisso `|` dell'URL (che vince).
+  /// HTTP headers: from `#EXTVLCOPT` and from the URL's `|` suffix (which
+  /// wins).
   Map<String, String> get httpHeaders {
     final headers = <String, String>{};
     final vlc = vlcOptions;
@@ -293,24 +295,24 @@ class M3uEntry extends M3uNode {
     return headers;
   }
 
-  // ------------------------------------------------------------- direttive
+  // ------------------------------------------------------------ directives
 
-  /// Tutte le direttive del canale, note e sconosciute.
+  /// All the channel's directives, known and unknown.
   List<M3uDirective> get directives => [
         for (final l in _lines)
           if (l.directiveName != null)
             M3uDirective(l.directiveName!, l.directiveValue, l),
       ];
 
-  /// Vero se qualche `#KODIPROP`/`#EXTVLCOPT` sta prima di `#EXTINF`
-  /// (valido per Kodi e per questo lettore, ma non per tutti).
+  /// True if any `#KODIPROP`/`#EXTVLCOPT` is before `#EXTINF` (valid for Kodi
+  /// and for this player, but not for all).
   bool get hasOptionsBeforeExtinf {
     final ext = _lines.indexWhere((l) => l.directiveName == 'EXTINF');
     return ext > 0 && _lines.take(ext).any(_isOption);
   }
 
-  /// Sposta subito dopo `#EXTINF` le proprietà scritte prima, nello stesso
-  /// ordine e senza cambiarne il testo. Restituisce vero se ha spostato.
+  /// Moves right after `#EXTINF` the properties written before it, in the same
+  /// order and without changing their text. Returns true if it moved any.
   bool moveOptionsAfterExtinf() {
     if (!hasOptionsBeforeExtinf) return false;
     final ext = extinfLine!;

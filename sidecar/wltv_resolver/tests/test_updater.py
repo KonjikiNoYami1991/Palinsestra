@@ -38,7 +38,7 @@ class UpdaterTest(unittest.TestCase):
         store.update()
         cur = store.current()
         self.assertEqual(cur.label, "1.1.0+0")
-        self.assertTrue(Path(first).is_dir())  # la precedente resta per un ritorno indietro
+        self.assertTrue(Path(first).is_dir())  # the previous one stays for a rollback
         write_repo(self.repo_dir, version="1.2.0", hotfix=None)
         store.update()
         self.assertFalse(Path(first).exists())
@@ -76,7 +76,7 @@ class UpdaterTest(unittest.TestCase):
         self.assertEqual(list((self.tmp / "store" / "runtime").iterdir()), [])
 
     def test_zip_without_top_folder(self):
-        # Alcuni zip hanno i file direttamente alla radice.
+        # Some zips have the files directly at the root.
         store = self.store(addon_zip=make_addon_zip("1.0.0", top=""))
         store.update()
         self.assertTrue((Path(store.current().path) / "broadcaster" / "fake.py").is_file())

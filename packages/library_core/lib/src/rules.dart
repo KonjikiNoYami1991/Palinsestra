@@ -6,7 +6,7 @@ import 'model.dart';
 import 'normalize.dart';
 import 'source_rules.dart';
 
-/// Regole dell'utente che correggono la costruzione automatica dell'albero.
+/// User rules that correct the automatic building of the tree.
 class LibraryRules {
   const LibraryRules({
     this.groupSeparators = const ['|', '/', '›'],
@@ -21,34 +21,34 @@ class LibraryRules {
     this.epgLinks = const {},
   });
 
-  /// Separatori che creano la gerarchia dei gruppi.
+  /// Separators that create the group hierarchy.
   final List<String> groupSeparators;
   final NameNormalizer normalizer;
 
-  /// Insiemi di varianti che l'utente ha confermato come **stesso canale**:
-  /// vengono unite nello stesso nodo e possono fare failover tra loro.
+  /// Sets of variants the user has confirmed as the **same channel**:
+  /// they are joined in the same node and can fail over to each other.
   final List<Set<VariantKey>> confirmedLinks;
 
-  /// "Separa" manuale: queste varianti restano sempre in un nodo a sé.
+  /// Manual "Separate": these variants always stay in a node of their own.
   final Set<VariantKey> splitVariants;
 
-  /// Varianti mai usate come destinazione del failover.
+  /// Variants never used as a failover destination.
   final Set<VariantKey> excludedFromFailover;
 
-  /// Variante preferita per canale: diventa la prima del nodo.
+  /// Preferred variant per channel: it becomes the first of the node.
   final Map<ChannelKey, VariantKey> preferredVariants;
 
-  /// Ordine personalizzato dei canali per gruppo (`GroupNode.pathKey`).
+  /// Custom order of the channels per group (`GroupNode.pathKey`).
   final Map<String, List<ChannelKey>> customOrders;
 
-  /// Importazione parziale per sorgente (id → filtro); assente = tutto.
+  /// Partial import per source (id → filter); absent = everything.
   final Map<String, SourceFilter> sourceFilters;
 
-  /// Regole automatiche per sorgente (nascondi, rinomina, sposta),
-  /// applicate dopo il filtro d'importazione, in ordine.
+  /// Automatic rules per source (hide, rename, move), applied after the import
+  /// filter, in order.
   final Map<String, List<SourceRule>> sourceRules;
 
-  /// Abbinamenti scelti dall'utente tra voci e canali della guida EPG
-  /// (solo guida, mai failover).
+  /// Matches chosen by the user between entries and EPG guide channels (guide
+  /// only, never failover).
   final Map<VariantKey, String> epgLinks;
 }

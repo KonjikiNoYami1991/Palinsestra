@@ -33,7 +33,7 @@ void main() {
     expect(s.changePrefix({0, 1, 2}, remove: 'it:', add: 'Italia | '), 3);
     expect(titles(s), ['Italia | Uno', 'Italia | Due', 'Italia | Tre']);
     expect(s.changePrefix({0}, add: 'ITALIA | '), 0);
-    // Le modifiche restano dopo una sincronizzazione con la madre.
+    // The edits stay after a synchronisation with the parent.
     syncDerived(s, {'a': M3uDocument.parseString(a1)});
     expect(titles(s).first, 'Italia | Uno');
   });
@@ -56,7 +56,7 @@ void main() {
       3,
     );
     expect(s.document.entries[2].url, 'https://b/3.m3u8');
-    // Un nome non può diventare vuoto; un attributo vuoto si toglie.
+    // A name cannot become empty; an empty attribute is removed.
     expect(s.findReplace({0}, field: 'title', find: 'uno', replace: ''), 0);
     expect(
       s.findReplace({0}, field: 'attr:tvg-id', find: 'uno', replace: ''),
@@ -113,9 +113,9 @@ void main() {
     expect(issues.map(k), contains('badUrl@2'));
     expect(issues.where((i) => i.index == 4), isEmpty);
     expect(issues.where((i) => i.index == 0), isEmpty);
-    // Le credenziali dopo "?" non compaiono mai nei messaggi.
+    // The credentials after "?" never appear in the messages.
     expect(issues.join(' '), isNot(contains('pass=')));
-    // Senza guida i tvg-id non si controllano.
+    // Without a guide the tvg-ids are not checked.
     expect(
       validateDocument(doc).where((i) => i.kind == IssueKind.noGuide),
       isEmpty,
@@ -136,7 +136,7 @@ void main() {
         '#EXTINF:-1,Copia\nhttp://a/1\n'
         '#EXTINF:-1,Due\nhttp://a/2\n';
     final s = child(text);
-    // La figlia riceve anche le proprietà scritte prima di #EXTINF.
+    // The child also receives the properties written before #EXTINF.
     expect(s.document.entries.first.kodiProps, {
       'inputstream': 'inputstream.adaptive',
     });
@@ -145,7 +145,7 @@ void main() {
     expect(s.document.entries.first.lines.first.directiveName, 'EXTINF');
     expect(s.removeDuplicates(), 1);
     expect(titles(s), ['Uno', 'Due']);
-    // Una sincronizzazione non rimette né l'ordine né il doppione.
+    // A synchronisation brings back neither the order nor the duplicate.
     syncDerived(s, {'a': M3uDocument.parseString(text)});
     expect(titles(s), ['Uno', 'Due']);
     expect(s.document.entries.first.lines.first.directiveName, 'EXTINF');

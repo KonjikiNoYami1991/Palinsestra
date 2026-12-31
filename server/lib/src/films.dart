@@ -12,25 +12,26 @@ import 'package:stream_core/stream_core.dart';
 import 'json_file.dart';
 import 'users.dart';
 
-/// Film e serie degli accessi Xtream Codes del server, riuniti in un catalogo
-/// solo.
+/// Films and series of the server's Xtream Codes logins, gathered in a single
+/// catalogue.
 ///
-/// Verso l'esterno ogni titolo ha un numero unico: quello della sua sorgente
-/// per [_slots], più il posto della sorgente. Il posto resta lo stesso tra un
-/// riavvio e l'altro, perché chi guarda ricorda i titoli con quel numero.
+/// To the outside every title has a unique number: that of its source times
+/// [_slots], plus the source's slot. The slot stays the same from one restart
+/// to the next, because viewers remember titles by that number.
 final class Films {
   Films(this._backend, this._file, this._log);
 
   final Backend _backend;
 
-  /// Sorgente → posto.
+  /// Source → slot.
   final File _file;
   final void Function(String message) _log;
 
   static const _slots = 1000;
   static const _pageSize = 5000;
 
-  /// Chi vuole nascondere una categoria la trova tra i gruppi con questi nomi.
+  /// Whoever wants to hide a category finds it among the groups with these
+  /// names.
   static const groupOf = {MediaKind.movie: 'Film', MediaKind.series: 'Serie'};
 
   late final Map<String, int> _slotOf = {
@@ -59,7 +60,7 @@ final class Films {
     _timer?.cancel();
   }
 
-  /// Rilegge le sorgenti e scarica i cataloghi mancanti o vecchi.
+  /// Rereads the sources and downloads missing or old catalogues.
   Future<void> check({String? force}) async {
     await _readSources();
     await _running;
@@ -111,7 +112,7 @@ final class Films {
     }
   }
 
-  // Le funzioni per l'altro isolate non devono portarsi dietro il server.
+  // The functions for the other isolate must not carry the server along.
   static FutureOr<List<PlaylistSource>> _enabled(AppServices s) => [
     for (final p in s.library.sources())
       if (p.enabled &&
@@ -166,16 +167,16 @@ final class Films {
     return null;
   }
 
-  /// Le categorie hanno quasi sempre un numero: allora resta un numero, che
-  /// molti player pretendono.
+  /// Categories almost always have a number: then it stays a number, which many
+  /// players insist on.
   String _outerCategory(String sourceId, String id) =>
       switch (int.tryParse(id)) {
         final n? when n >= 0 && '$n' == id => '${_outer(sourceId, n)}',
         _ => '${_slotOf[sourceId]}_$id',
       };
 
-  /// Nascosta con il suo nome tra i film, o perché [user] nasconde un gruppo
-  /// di canali che si chiama così.
+  /// Hidden by its own name among the films, or because [user] hides a channel
+  /// group with that name.
   static bool _hidden(ServerUser? user, MediaKind kind, String name) {
     final hidden = user?.hiddenGroups ?? const <String>{};
     return hidden.contains(groupOf[kind]) ||
@@ -193,7 +194,7 @@ final class Films {
           if (!_hidden(user, kind, c.name)) (source: s, category: c),
   ];
 
-  /// Tutte le categorie, per scegliere quali nascondere.
+  /// All the categories, to choose which ones to hide.
   Future<List<String>> groups() async => [
     for (final kind in MediaKind.values)
       if (await _visible(null, kind) case final all when all.isNotEmpty) ...{
@@ -219,8 +220,8 @@ final class Films {
     ];
   }
 
-  /// Un elenco per sorgente, uno dopo l'altro; i titoli senza una categoria
-  /// conosciuta li vede solo chi non nasconde nulla.
+  /// One list per source, one after another; titles without a known category
+  /// are only seen by those who hide nothing.
   Future<List<CatalogQuery>> _queries(
     ServerUser? user,
     MediaKind kind, {
@@ -278,7 +279,7 @@ final class Films {
     'format': t.format,
   };
 
-  /// Una pagina di titoli, e quanti sono in tutto.
+  /// A page of titles, and how many there are in all.
   Future<Map<String, Object?>> page(
     ServerUser? user,
     MediaKind kind, {
@@ -308,7 +309,7 @@ final class Films {
     return {'total': total, 'titles': titles};
   }
 
-  /// Il titolo [id], se [user] lo può vedere.
+  /// Title [id], if [user] can see it.
   Future<(PlaylistSource, MediaTitle)?> _find(
     ServerUser? user,
     MediaKind kind,
@@ -325,7 +326,7 @@ final class Films {
     return (at.$1, t);
   }
 
-  /// La scheda di un titolo; `null` se non c'è. Lancia [XtreamException].
+  /// The page of a title; `null` if there is none. Throws [XtreamException].
   Future<Map<String, Object?>?> details(
     ServerUser? user,
     MediaKind kind,
@@ -369,9 +370,9 @@ final class Films {
     };
   }
 
-  /// Da inoltrare come un canale: il film [id], o l'episodio [id]. Di un
-  /// episodio non si sa la serie: chi non vede le serie non lo apre, e il
-  /// numero lo dà solo la scheda di una serie visibile.
+  /// To be relayed like a channel: film [id], or episode [id]. The series of an
+  /// episode is not known: whoever cannot see series does not open it, and only
+  /// the page of a visible series gives the number.
   Future<ServedChannel?> channel(
     ServerUser? user,
     MediaKind kind,
@@ -402,11 +403,11 @@ final class Films {
     );
   }
 
-  // --------------------------------------- lo stesso catalogo, come Xtream
+  // ----------------------------------------- the same catalogue, as Xtream
 
-  /// Risposta di `player_api.php` per [action]: così film e serie arrivano
-  /// anche all'app e a ogni player che conosce Xtream Codes. A pezzi, perché
-  /// un catalogo può avere centomila titoli.
+  /// Response of `player_api.php` for [action]: this way films and series also
+  /// reach the app and every player that knows Xtream Codes. In pieces, because
+  /// a catalogue can have a hundred thousand titles.
   Stream<Object?> xtreamList(ServerUser? user, String action) async* {
     final series = action.contains('series');
     final kind = series ? MediaKind.series : MediaKind.movie;
@@ -503,9 +504,9 @@ final class Films {
   }
 }
 
-/// Una cosa che ha una fine (film, episodio, replay) in forma di canale, per
-/// [StreamHub]: si inoltra a chi l'ha chiesta, senza condividerla.
-/// [headers] sono quelle del canale da cui viene, se c'è.
+/// Something that has an end (film, episode, catch-up) in the form of a
+/// channel, for [StreamHub]: it is relayed to whoever asked for it, without
+/// sharing it. [headers] are those of the channel it comes from, if any.
 ServedChannel fileChannel(
   String id, {
   required String name,
@@ -532,7 +533,7 @@ ServedChannel fileChannel(
     nameKey: '',
     excludedFromFailover: true,
   );
-  // Stessa VPN del canale (o della playlist).
+  // Same VPN as the channel (or the playlist).
   if (from != null) {
     variant
       ..routeChannel = from.routeChannel

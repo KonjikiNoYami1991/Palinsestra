@@ -8,7 +8,7 @@ import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:test/test.dart';
 
-/// Voce M3U compatta: `(titolo, gruppo, tvg-id)`.
+/// Compact M3U entry: `(title, group, tvg-id)`.
 typedef E = (String, String?, String?);
 
 LoadedPlaylist pl(
@@ -114,7 +114,7 @@ void main() {
         ['Notizie', 'italia', 'Cinema'],
       );
       final sport = lib.group(['ITALIA', 'sport'])!;
-      expect(sport.name, 'sport'); // nome della prima apparizione (sorgente a)
+      expect(sport.name, 'sport'); // name of the first appearance (source a)
       expect(names(sport), ['A2', 'B1']);
       expect(names(lib.root), ['A3']);
       expect(
@@ -237,7 +237,7 @@ void main() {
       );
       expect(rai.isFlat, isFalse);
       expect(g.channels.last.isFlat, isTrue);
-      expect(rai.variants[1].source.id, 'a'); // origine tracciata
+      expect(rai.variants[1].source.id, 'a'); // origin traced
     });
 
     test('stesso tvg-id unisce anche nomi diversi', () {
@@ -274,7 +274,7 @@ void main() {
       expect(c.variants.last.label, 'Rai 1 · bloccato per Paese');
     });
 
-    // Gli stessi casi li controlla l'app per TV LG.
+    // The LG TV app checks the same cases.
     test('nomi uguali e diversi (names.json)', () {
       const norm = NameNormalizer();
       final cases = jsonDecode(
@@ -363,7 +363,7 @@ void main() {
         [for (final v in node.failoverCandidates(node.primary)) v.key],
         [const VariantKey('a', 'Rai 1 FHD'), const VariantKey('a', 'Rai 1', 1)],
       );
-      // La variante senza tvg-id non ha nessuno su cui ripiegare.
+      // The variant without a tvg-id has nobody to fall back on.
       expect(node.failoverCandidates(node.variants[1]), isEmpty);
     });
 
@@ -448,7 +448,7 @@ void main() {
           for (final v in c.variants) '${c.key} ${v.key}',
       ];
       expect(keys('http://x?token=1'), keys('http://y?token=2'));
-      expect(keys('http://x').toSet().length, 2); // titoli uguali: ordinale
+      expect(keys('http://x').toSet().length, 2); // equal titles: ordinal
     });
   });
 }

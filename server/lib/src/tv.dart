@@ -8,23 +8,23 @@ import 'package:stream_core/stream_core.dart';
 
 import 'access.dart';
 
-/// Collega una TV senza farle scrivere il token col telecomando: la TV mostra
-/// un codice di sei cifre, chi amministra lo scrive nella pagina del server.
+/// Links a TV without having to type the token with the remote control: the TV
+/// shows a six-digit code, the administrator types it in the server page.
 ///
-/// Tutto in memoria: un codice vale pochi minuti e una volta sola.
+/// All in memory: a code is valid for a few minutes and only once.
 final class TvPairing {
   TvPairing({this.lifetime = const Duration(minutes: 10)});
 
   final Duration lifetime;
 
-  /// Un estraneo nella rete non deve poter riempire la memoria.
+  /// A stranger on the network must not be able to fill the memory.
   static const maxPending = 20;
 
   final _random = Random.secure();
   final _pending = <_Request>[];
 
-  /// Nuova richiesta: [code] si mostra, [key] resta alla TV e serve a ritirare
-  /// il token.
+  /// New request: [code] is shown, [key] stays with the TV and is used to
+  /// collect the token.
   ({String code, String key}) begin() {
     _prune();
     if (_pending.length >= maxPending) _pending.removeAt(0);
@@ -37,8 +37,8 @@ final class TvPairing {
     return (code: code, key: request.key);
   }
 
-  /// Dà [token] alla TV che mostra [code], e [control] se può registrare.
-  /// Falso se il codice non c'è.
+  /// Gives [token] to the TV showing [code], and [control] if it can record.
+  /// False if the code does not exist.
   bool approve(String code, String token, {String? control}) {
     _prune();
     for (final r in _pending) {
@@ -52,7 +52,8 @@ final class TvPairing {
     return false;
   }
 
-  /// `null` se la richiesta non esiste più; altrimenti il token, quando c'è.
+  /// `null` if the request no longer exists; otherwise the token, when it is
+  /// there.
   ({String? token, String? control})? collect(String key) {
     _prune();
     for (final r in _pending) {
@@ -80,8 +81,8 @@ final class _Request {
   String? control;
 }
 
-/// Formato probabile di un canale, dal suo indirizzo: la TV vuole saperlo
-/// prima di aprirlo. `null` se non si capisce.
+/// Likely format of a channel, from its address: the TV wants to know it before
+/// opening it. `null` if it cannot be told.
 String? tvKind(ServedChannel channel, PluginResolver? resolver) {
   final variants = channel.relayable(resolver);
   if (variants.isEmpty) return null;

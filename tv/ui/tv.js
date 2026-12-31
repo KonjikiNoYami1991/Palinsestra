@@ -18,7 +18,7 @@ const ALL = 'Tutti i canali', GUIDE = '▦ Guida TV', MANAGE = '⚙ Gestisci';
 // Memoria della TV: se è spenta si va avanti senza.
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* pazienza */ } },
+  set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* never mind */ } },
 };
 
 let token = host ? null : store.get(TOKEN);
@@ -176,7 +176,7 @@ async function pair() {
   start();
 }
 
-// ------------------------------------------------------------------ canali
+// ---------------------------------------------------------------- channels
 
 let retryTimer;
 async function start() {
@@ -345,7 +345,7 @@ function askProgrammes(list) {
       }
       render();
       drawBar();
-    } catch (e) { /* senza guida si guarda lo stesso */ }
+    } catch (e) { /* without a guide you can watch just the same */ }
   }, 250);
 }
 
@@ -365,7 +365,7 @@ async function awaitGuide() {
 // ------------------------------------------------------------------ visione
 
 let tried = new Set();   // varianti cadute da quando si guarda questo canale
-let attempt = 0;         // cambia a ogni apertura: le risposte vecchie si ignorano
+let attempt = 0;         // changes at every opening: old responses are ignored
 /// Che cosa ha scoperto il servizio di un canale che non parte.
 let note = '';
 let engine = null, zapTimer, startTimer, againTimer, failures = 0, paused = false;
@@ -377,7 +377,7 @@ function close() {
   endProbes();
   clearTimeout(startTimer);
   clearTimeout(againTimer);
-  if (engine) { try { engine.destroy(); } catch (e) { /* già chiuso */ } engine = null; }
+  if (engine) { try { engine.destroy(); } catch (e) { /* already closed */ } engine = null; }
   const video = $('stage').querySelector('video');
   if (video) {
     if (playing && playing.item) extra.progress(playing, video, true);

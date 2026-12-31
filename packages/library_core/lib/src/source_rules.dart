@@ -3,32 +3,32 @@
 
 import 'package:m3u_core/m3u_core.dart';
 
-/// Cosa fa una regola automatica.
+/// What an automatic rule does.
 enum RuleAction {
-  /// Nasconde le voci il cui gruppo corrisponde.
+  /// Hides the entries whose group matches.
   hideGroup,
 
-  /// Nasconde le voci il cui nome corrisponde.
+  /// Hides the entries whose name matches.
   hideChannel,
 
-  /// Rinomina il gruppo (es. `ITA | SPORT` → `Sport`).
+  /// Renames the group (e.g. `ITA | SPORT` → `Sport`).
   renameGroup,
 
-  /// Sposta le voci il cui nome corrisponde nel gruppo indicato.
+  /// Moves the entries whose name matches to the given group.
   moveChannel;
 
-  /// La regola guarda il gruppo (altrimenti il nome del canale).
+  /// The rule looks at the group (otherwise at the channel's name).
   bool get onGroup => this == hideGroup || this == renameGroup;
 
-  /// La regola ha bisogno di una destinazione.
+  /// The rule needs a destination.
   bool get needsTarget => this == renameGroup || this == moveChannel;
 }
 
-/// Come il testo della regola si confronta (sempre senza maiuscole).
+/// How the rule's text is compared (always ignoring case).
 enum MatchMode { contains, equals, regex }
 
-/// Regola automatica di una sorgente: si riapplica a ogni aggiornamento,
-/// **sopra** la playlist originale (che non viene mai modificata).
+/// Automatic rule of a source: it is reapplied at every update,
+/// **on top of** the original playlist (which is never modified).
 class SourceRule {
   const SourceRule({
     required this.action,
@@ -42,12 +42,12 @@ class SourceRule {
   final String pattern;
   final MatchMode mode;
 
-  /// Nuovo nome del gruppo ([RuleAction.renameGroup]) o gruppo di
-  /// destinazione ([RuleAction.moveChannel]); vuoto = nessun gruppo.
+  /// New name of the group ([RuleAction.renameGroup]) or destination group
+  /// ([RuleAction.moveChannel]); empty = no group.
   final String target;
   final bool enabled;
 
-  /// Espressione non valida o testo vuoto: la regola non fa nulla.
+  /// Invalid expression or empty text: the rule does nothing.
   bool get isValid {
     if (pattern.trim().isEmpty) return false;
     if (mode != MatchMode.regex) return true;
@@ -92,7 +92,7 @@ class SourceRule {
     if (!enabled) 'enabled': false,
   };
 
-  /// `null` se il JSON non descrive una regola riconosciuta.
+  /// `null` if the JSON does not describe a known rule.
   static SourceRule? fromJson(Object? j) {
     if (j is! Map) return null;
     final action = RuleAction.values.asNameMap()[j['action']];
@@ -123,11 +123,11 @@ class SourceRule {
   String toString() => 'SourceRule(${action.name} "$pattern" → "$target")';
 }
 
-/// Risultato delle regole su una voce: nascosta, oppure il gruppo da usare.
+/// Result of the rules on an entry: hidden, or the group to use.
 typedef RuleOutcome = ({bool hidden, String? group});
 
-/// Applica [rules] in ordine alla voce [entry]: ogni regola vede il gruppo
-/// lasciato dalle precedenti.
+/// Applies [rules] in order to entry [entry]: each rule sees the group left by
+/// the previous ones.
 RuleOutcome applyRules(List<SourceRule> rules, M3uEntry entry) {
   var group = entry.group;
   for (final r in rules) {

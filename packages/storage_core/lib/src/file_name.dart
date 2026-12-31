@@ -4,22 +4,21 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// Nomi che Windows riserva ai dispositivi, vietati anche con un'estensione.
+/// Names Windows reserves for devices, forbidden even with an extension.
 final _reserved = RegExp(
   r'^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9¹²³])[ ]*(\.|$)',
   caseSensitive: false,
 );
 
-/// Vero se Windows non accetta [name] perché è il nome di un dispositivo.
+/// True if Windows does not accept [name] because it is a device name.
 bool isReservedFileName(String name) => _reserved.hasMatch(name);
 
-/// [text] trasformato in un nome di file (o in una sua parte) valido su ogni
-/// sistema, Windows e condivisioni di rete compresi, qualunque sia quello su
-/// cui gira il programma.
+/// [text] turned into a file name (or part of one) valid on every system,
+/// Windows and network shares included, whichever one the program runs on.
 ///
-/// Non fallisce mai: i caratteri vietati si sostituiscono o si tolgono, i nomi
-/// riservati prendono un `_` davanti, il resto si accorcia a [maxBytes] byte
-/// UTF-8 e se non rimane niente si usa [fallback].
+/// It never fails: forbidden characters are replaced or removed, reserved names
+/// get a `_` in front, the rest is shortened to [maxBytes] UTF-8 bytes and if
+/// nothing is left [fallback] is used.
 String safeFileName(
   String text, {
   String fallback = 'senza nome',
@@ -29,7 +28,7 @@ String safeFileName(
   final clean = trim(
     text
         .replaceAll(RegExp(r'[\s\x00-\x1f\x7f-\x9f]+'), ' ')
-        // Segni invisibili che cambiano la direzione o si nascondono.
+        // Invisible signs that change direction or hide.
         .replaceAll(RegExp('[\u200b-\u200f\u202a-\u202e\u2066-\u2069]'), '')
         .replaceAll(RegExp(r' ?[:/\\|] ?'), ' ')
         .replaceAll('"', "'")
@@ -49,11 +48,11 @@ String safeFileName(
   return short.isEmpty ? fallback : short;
 }
 
-/// Crea in [directory] un file vuoto `<base>.<extension>` che non esisteva
-/// ancora, con ` (2)`, ` (3)`… in fondo se serve. Due nomi che differiscono
-/// solo per le maiuscole contano come uguali, come su Windows e macOS.
+/// Creates in [directory] an empty file `<base>.<extension>` that did not exist
+/// yet, with ` (2)`, ` (3)`… at the end if needed. Two names that differ only
+/// in case count as equal, as on Windows and macOS.
 ///
-/// [base] dev'essere già passato da [safeFileName].
+/// [base] must have already gone through [safeFileName].
 File createFreeFile(String directory, String base, String extension) {
   final dir = Directory(directory)..createSync(recursive: true);
   final used = {
@@ -70,7 +69,7 @@ File createFreeFile(String directory, String base, String extension) {
     try {
       return file..createSync(exclusive: true);
     } on FileSystemException {
-      // Creato da altri in questo momento: si passa al prossimo numero.
+      // Created by others at this very moment: move on to the next number.
       if (!file.existsSync()) rethrow;
     }
   }

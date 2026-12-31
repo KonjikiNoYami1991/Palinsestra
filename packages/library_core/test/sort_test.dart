@@ -5,7 +5,7 @@ import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:test/test.dart';
 
-/// Canali da `(titolo, tvg-chno)`, uno per variante, nell'ordine dato.
+/// Channels from `(title, tvg-chno)`, one per variant, in the given order.
 List<ChannelNode> _channels(List<(String, String?)> items) {
   final b = StringBuffer('#EXTM3U\n');
   var n = 0;
@@ -51,7 +51,8 @@ void main() {
   test('alfabetico: naturale, senza maiuscole né accenti, stabile', () {
     expect(
       _names(sortChannels(channels, ChannelSort.name)),
-      // "rai 2" viene prima di "Rai 2" nella playlist: a parità resta così.
+      // "rai 2" comes before "Rai 2" in the playlist: on a tie it stays that
+      // way.
       ['20 Mediaset', 'Canale 5', 'Èlite', 'Elite', 'rai 2', 'Rai 2', 'Rai 10'],
     );
   });

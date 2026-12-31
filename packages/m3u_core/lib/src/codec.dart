@@ -6,19 +6,19 @@ import 'dart:typed_data';
 
 import 'line.dart';
 
-/// Codifica di testo rilevata in un file M3U.
+/// Text encoding detected in an M3U file.
 enum M3uEncoding {
-  /// UTF-8 valido (il caso normale).
+  /// Valid UTF-8 (the normal case).
   utf8,
 
-  /// Fallback per byte non UTF-8 validi: Latin-1 mappa ogni byte su un
-  /// carattere e viceversa, quindi il round-trip resta esatto.
+  /// Fallback for bytes that are not valid UTF-8: Latin-1 maps every byte to a
+  /// character and back, so the round trip stays exact.
   latin1,
 
-  /// UTF-16 little endian, riconosciuto solo dal BOM `FF FE`.
+  /// UTF-16 little endian, recognised only by the `FF FE` BOM.
   utf16le,
 
-  /// UTF-16 big endian, riconosciuto solo dal BOM `FE FF`.
+  /// UTF-16 big endian, recognised only by the `FE FF` BOM.
   utf16be,
 }
 
@@ -26,7 +26,7 @@ const _bom = [0xEF, 0xBB, 0xBF];
 const _bomLe = [0xFF, 0xFE];
 const _bomBe = [0xFE, 0xFF];
 
-/// Risultato della decodifica dei byte grezzi.
+/// Result of decoding the raw bytes.
 class DecodedText {
   const DecodedText(this.text, {required this.hasBom, required this.encoding});
 
@@ -35,13 +35,13 @@ class DecodedText {
   final M3uEncoding encoding;
 }
 
-/// Decodifica i byte senza perdere informazioni.
+/// Decodes the bytes without losing information.
 ///
-/// Con un BOM UTF-16 (`FF FE` o `FE FF`) e un numero pari di byte legge
-/// UTF-16: ogni coppia di byte diventa un'unità di codice della stringa, quindi
-/// anche i surrogati spaiati tornano identici. Altrimenti prova UTF-8 e verifica
-/// che la ricodifica dia gli stessi byte; se no ricade su Latin-1, che è sempre
-/// reversibile.
+/// With a UTF-16 BOM (`FF FE` or `FE FF`) and an even number of bytes it reads
+/// UTF-16: each pair of bytes becomes a code unit of the string, so even
+/// unpaired surrogates come back identical. Otherwise it tries UTF-8 and checks
+/// that re-encoding gives the same bytes; if not it falls back on Latin-1, which
+/// is always reversible.
 DecodedText decodeBytes(List<int> bytes) {
   final utf16 = _decodeUtf16(bytes);
   if (utf16 != null) return utf16;
@@ -57,7 +57,7 @@ DecodedText decodeBytes(List<int> bytes) {
       return DecodedText(text, hasBom: hasBom, encoding: M3uEncoding.utf8);
     }
   } on FormatException {
-    // Non è UTF-8 valido: si passa al fallback.
+    // It is not valid UTF-8: move on to the fallback.
   }
   return DecodedText(
     latin1.decode(body),
@@ -66,10 +66,10 @@ DecodedText decodeBytes(List<int> bytes) {
   );
 }
 
-/// Codifica il testo nella codifica indicata, con BOM se richiesto.
+/// Encodes the text in the given encoding, with BOM if requested.
 ///
-/// Per UTF-16 il BOM è quello della codifica (`FF FE` o `FE FF`).
-/// Lancia [ArgumentError] se il testo non è rappresentabile in Latin-1.
+/// For UTF-16 the BOM is that of the encoding (`FF FE` or `FE FF`). Throws
+/// [ArgumentError] if the text cannot be represented in Latin-1.
 List<int> encodeText(String text,
     {required bool hasBom, required M3uEncoding encoding}) {
   final (body, bom) = switch (encoding) {
@@ -115,7 +115,7 @@ List<int> _encodeUtf16(String text, {required bool littleEndian}) {
   return out;
 }
 
-/// `true` se il testo è codificabile in Latin-1.
+/// `true` if the text can be encoded in Latin-1.
 bool isLatin1Encodable(String text) {
   for (final unit in text.codeUnits) {
     if (unit > 0xFF) return false;
@@ -123,8 +123,8 @@ bool isLatin1Encodable(String text) {
   return true;
 }
 
-/// Divide il testo in righe conservando il terminatore di ciascuna
-/// (`\n`, `\r\n`, `\r` o nessuno per l'ultima riga).
+/// Splits the text into lines keeping each one's terminator (`\n`, `\r\n`, `\r`
+/// or none for the last line).
 List<M3uLine> splitLines(String text) {
   final lines = <M3uLine>[];
   var start = 0;

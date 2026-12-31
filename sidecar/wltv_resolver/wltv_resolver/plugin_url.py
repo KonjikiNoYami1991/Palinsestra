@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Lettura dei link `plugin://plugin.video.wltvhelper/...`.
+"""Reading of the `plugin://plugin.video.wltvhelper/...` links.
 
-Forme viste nelle playlist (il percorso può stare anche dopo `?`):
+Forms seen in playlists (the path can also come after `?`):
 - `plugin://plugin.video.wltvhelper/?play/rai/Rai 1`
-- `plugin://plugin.video.wltvhelper/play/<broadcaster>/<canale>`
-- `plugin://plugin.video.wltvhelper/play/yt/<tipo>/<id>[/<nome>]`
-- `plugin://plugin.video.wltvhelper/play/<broadcaster>/<canale>/<lista>/<gruppo>/<id>`
-- `plugin://plugin.video.wltvhelper/webcam/<broadcaster>/<paese>/<regione>/<città>/<parte>`
+- `plugin://plugin.video.wltvhelper/play/<broadcaster>/<channel>`
+- `plugin://plugin.video.wltvhelper/play/yt/<type>/<id>[/<name>]`
+- `plugin://plugin.video.wltvhelper/play/<broadcaster>/<channel>/<list>/<group>/<id>`
+- `plugin://plugin.video.wltvhelper/webcam/<broadcaster>/<country>/<region>/<city>/<part>`
 """
 
 from __future__ import annotations
@@ -22,27 +22,27 @@ _NAME = re.compile(r"^[A-Za-z0-9_]+$")
 
 
 class InvalidPluginUrl(ValueError):
-    """Il link non è un link WorldLiveTV riconosciuto."""
+    """The link is not a recognised WorldLiveTV link."""
 
 
 @dataclass(frozen=True)
 class Route:
-    """Richiesta di riproduzione già scomposta.
+    """Playback request already broken down.
 
-    `kind`: `play` (broadcaster + canale), `youtube` (args = tipo, id, nome)
-    oppure `tvchannels` (canale servito dall'API di WorldLiveTV; args = lista, gruppo, id).
+    `kind`: `play` (broadcaster + channel), `youtube` (args = type, id, name) or `tvchannels`
+    (channel served by the WorldLiveTV API; args = list, group, id).
     """
 
     kind: str
     broadcaster: str
     channel: str = ""
     args: tuple[str, ...] = ()
-    # Header in stile Kodi scritti dopo `|` (es. `User-Agent=...`), da applicare allo stream.
+    # Kodi-style headers written after `|` (e.g. `User-Agent=...`), to be applied to the stream.
     headers: str = ""
 
     @property
     def key(self) -> str:
-        """Chiave stabile per la cache."""
+        """Stable key for the cache."""
         return "\x1f".join((self.kind, self.broadcaster, self.channel, *self.args, self.headers))
 
 
@@ -51,14 +51,14 @@ def is_wltv_url(url: str) -> bool:
 
 
 def parse(url: str) -> Route:
-    """Scompone un link; solleva `InvalidPluginUrl` se non è riconosciuto."""
+    """Breaks down a link; raises `InvalidPluginUrl` if it is not recognised."""
     raw = url.strip()
     if not is_wltv_url(raw):
         raise InvalidPluginUrl("non è un link plugin://plugin.video.wltvhelper/")
     rest = raw[len(_PREFIX) :]
-    # Header in stile Kodi (`...|User-Agent=...`): si tengono da parte per lo stream.
+    # Kodi-style headers (`...|User-Agent=...`): they are kept aside for the stream.
     rest, _, headers = rest.partition("|")
-    # Il percorso può essere scritto dopo `?` (`/?play/rai/Rai 1`).
+    # The path may be written after `?` (`/?play/rai/Rai 1`).
     if rest.startswith("/?"):
         rest = "/" + rest[2:]
     elif rest.startswith("?"):
@@ -79,7 +79,7 @@ def parse(url: str) -> Route:
         return Route("youtube", "yt", args[3] if len(args) == 4 else "", tuple(args[1:3]), headers)
     if len(args) == 5:
         if broadcaster in ("none", ""):
-            # Canale dell'API di WorldLiveTV: lista, gruppo, id (con eventuale `|User-Agent`).
+            # Channel of the WorldLiveTV API: list, group, id (with an optional `|User-Agent`).
             return Route("tvchannels", "none", args[1], tuple(args[2:5]), headers)
         _check_name(broadcaster)
         return Route("play", broadcaster, args[1], headers=headers)
@@ -90,6 +90,6 @@ def parse(url: str) -> Route:
 
 
 def _check_name(name: str) -> None:
-    # Il nome diventa il modulo `broadcaster.<nome>`: niente punti, barre o altro.
+    # The name becomes the module `broadcaster.<name>`: no dots, slashes or anything else.
     if not _NAME.match(name):
         raise InvalidPluginUrl(f"nome di broadcaster non valido: {name!r}")

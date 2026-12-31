@@ -42,7 +42,7 @@ void main() {
     String json(String m3u) =>
         exportDocument(M3uDocument.parseString(m3u), M3uExportFormat.json);
     final out = json(text);
-    // L'ordine degli attributi può cambiare.
+    // The order of the attributes may change.
     expect(
       jsonDecode(json(ForeignList.toM3u(utf8.encode(out))!)),
       jsonDecode(out),

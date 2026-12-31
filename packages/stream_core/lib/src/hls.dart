@@ -5,7 +5,7 @@ import 'dart:convert';
 
 final _uriAttribute = RegExp(r'\bURI="([^"]*)"', caseSensitive: false);
 
-/// Vero se [head] è l'inizio di una playlist HLS (o M3U).
+/// True if [head] is the beginning of an HLS (or M3U) playlist.
 bool looksLikePlaylist(List<int> head) {
   final text = latin1.decode(head.take(64).toList());
   return text
@@ -15,12 +15,12 @@ bool looksLikePlaylist(List<int> head) {
       .startsWith('#EXTM3U');
 }
 
-/// Riscrive una playlist HLS facendo passare ogni indirizzo http(s) da
-/// [link]. Tutto il resto (tag sconosciuti compresi) resta identico.
+/// Rewrites an HLS playlist passing every http(s) address through [link].
+/// Everything else (unknown tags included) stays identical.
 ///
-/// Riguarda le righe con un indirizzo e gli attributi `URI="…"` di chiavi,
-/// tracce, mappe e parti. Indirizzi di altro tipo (`data:`, `skd:`) non si
-/// toccano.
+/// It concerns the lines with an address and the `URI="…"` attributes of keys,
+/// tracks, maps and parts. Addresses of other kinds (`data:`, `skd:`) are not
+/// touched.
 String rewriteHls(String text, Uri base, String Function(Uri target) link) {
   String? map(String raw) {
     final Uri target;

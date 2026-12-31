@@ -128,7 +128,7 @@ void main() {
         ..unlinkVariant(a)
         ..unlinkVariant(b)
         ..unlinkVariant(c);
-      expect(store.loadRules().confirmedLinks, isEmpty); // d resterebbe da sola
+      expect(store.loadRules().confirmedLinks, isEmpty); // d would be left alone
     });
 
     test('eliminare una sorgente toglie le sue regole', () {
@@ -161,7 +161,7 @@ void main() {
         ..addFavorite(sport, k1)
         ..addFavorite(sport, k2)
         ..addFavorite(sport, k3)
-        ..addFavorite(sport, k1) // già presente: nessun effetto
+        ..addFavorite(sport, k1) // already there: no effect
         ..addFavorite(news, k2);
       expect(store.favorites(sport), [k1, k2, k3]);
       store.setFavoriteOrder(sport, [k3, k1]);
@@ -178,7 +178,7 @@ void main() {
         ..removeFavorite(sport, k2)
         ..deleteFavoriteList(news);
       expect(store.favorites(sport), [k3, k1]);
-      expect(store.favorites(news), isEmpty); // eliminati a cascata
+      expect(store.favorites(news), isEmpty); // deleted in cascade
       expect(store.listsContaining(k2), isEmpty);
     });
 
@@ -186,7 +186,7 @@ void main() {
       final list = store.createFavoriteList('Tutti');
       var lib = LibraryBuilder().build([playlist(ch('Rai 1', id: 'Rai1.it'))]);
       store.addFavorite(list, lib.allChannels.single.key);
-      // Nuova versione: titolo, URL e posizione diversi, stesso tvg-id.
+      // New version: different title, URL and position, same tvg-id.
       lib = LibraryBuilder().build([
         playlist(ch('Canale 5') + ch('RAI 1 FHD', id: 'rai1.it')),
       ]);
@@ -208,12 +208,12 @@ void main() {
       lib = LibraryBuilder(store.loadRules()).build([v1]);
       expect(titles(lib), ['C', 'B', 'A']);
 
-      // Aggiornamento: N1 in testa, N2 dopo B, N3 subito dopo N2, C sparito.
+      // Update: N1 at the top, N2 after B, N3 right after N2, C gone.
       final v2 = playlist(ch('N1') + ch('A') + ch('B') + ch('N2') + ch('N3'));
       lib = LibraryBuilder(store.loadRules()).build([v2]);
       expect(titles(lib), ['N1', 'B', 'N2', 'N3', 'A']);
 
-      // C ricompare: torna al suo posto salvato.
+      // C reappears: back to its saved place.
       lib = LibraryBuilder(store.loadRules()).build([v1]);
       expect(titles(lib), ['C', 'B', 'A']);
     });
@@ -238,7 +238,7 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = '${dir.path}/lib.db';
     final s1 = LibraryStore.open(path)..saveSource(src);
-    // Lista inesistente: la chiave esterna rifiuta il preferito.
+    // Non-existent list: the foreign key refuses the favourite.
     expect(
       () => s1.addFavorite(999, ChannelKey.tvgId('x')),
       throwsA(isA<Exception>()),

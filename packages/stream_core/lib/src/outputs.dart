@@ -7,22 +7,22 @@ import 'package:crypto/crypto.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 
-/// Un canale della libreria con l'identificativo usato negli indirizzi.
+/// A channel of the library with the identifier used in the addresses.
 final class ServedChannel {
   const ServedChannel(this.id, this.node, this.group, {this.chosen});
 
   final String id;
   final ChannelNode node;
 
-  /// Percorso dei gruppi.
+  /// Path of the groups.
   final List<String> group;
 
-  /// Variante scelta da chi guarda (`null` = quella preferita).
+  /// Variant chosen by the viewer (`null` = the preferred one).
   final ChannelVariant? chosen;
 
-  /// Una per ogni variante, in ordine: servono a sceglierne un'altra, e hanno
-  /// un identificativo loro (`<canale>~<variante>`), stabile finché resta
-  /// l'indirizzo.
+  /// One for each variant, in order: they are used to choose another, and have
+  /// an identifier of their own (`<channel>~<variant>`), stable as long as the
+  /// address stays.
   List<ServedChannel> get versions => [
     for (final v in node.variants)
       ServedChannel('$id~${_short(v)}', node, group, chosen: v),
@@ -33,10 +33,10 @@ final class ServedChannel {
       .toString()
       .substring(0, 10);
 
-  /// Varianti che il server sa aprire, dalla preferita: http(s) e, con
-  /// [resolver], i link `plugin://`. Solo quelle del failover sicuro, cioè
-  /// dello **stesso** canale. Mai quelle protette da DRM: non si inoltrano e
-  /// non si registrano.
+  /// Variants the server can open, starting from the preferred one: http(s)
+  /// and, with [resolver], `plugin://` links. Only those of safe failover, that
+  /// is of the **same** channel. Never those protected by DRM: they are neither
+  /// relayed nor recorded.
   List<ChannelVariant> relayable(PluginResolver? resolver) => [
     for (final v in [_first, ...node.failoverCandidates(_first)])
       if (v.drm == null && _canOpen(v.entry.streamUrl, resolver)) v,
@@ -44,12 +44,12 @@ final class ServedChannel {
 
   ChannelVariant get _first => chosen ?? node.primary;
 
-  /// Su YouTube o Twitch: non si inoltra e non si registra, chi guarda lo
-  /// apre col lettore ufficiale.
+  /// On YouTube or Twitch: it is neither relayed nor recorded, the viewer opens
+  /// it with the official player.
   OfficialVideo? get official => OfficialVideo.of(_first.entry.streamUrl);
 
-  /// Prima variante http(s) che dichiara il replay, con le sue informazioni
-  /// (`null` = il canale non si può rivedere).
+  /// First http(s) variant that declares catch-up, with its information (`null`
+  /// = the channel cannot be replayed).
   (ChannelVariant, CatchupInfo)? get replay {
     for (final v in relayable(null)) {
       final info = catchupOf(v.entry, header: v.playlistDefaults);
@@ -68,14 +68,14 @@ final class ServedChannel {
   }
 }
 
-/// Canali di una libreria, nell'ordine dell'albero, con identificativi
-/// stabili tra un aggiornamento e l'altro.
+/// Channels of a library, in tree order, with identifiers that are stable from
+/// one update to the next.
 final class ChannelIndex {
   ChannelIndex._(this.channels, this.numbers)
     : _byId = {for (final c in channels) c.id: c};
 
-  /// [groupOrder]: gruppo padre (`pathKey`) → chiavi dei figli da portare in
-  /// testa. Non cambia gli identificativi.
+  /// [groupOrder]: parent group (`pathKey`) → keys of the children to bring to
+  /// the front. It does not change the identifiers.
   factory ChannelIndex.of(
     ChannelLibrary library, {
     Map<String, List<String>> groupOrder = const {},
@@ -86,7 +86,7 @@ final class ChannelIndex {
     void visit(GroupNode g) {
       final out = own[g] = [];
       for (final node in g.channels) {
-        // Lo stesso canale può stare in più gruppi: un numero li distingue.
+        // The same channel can be in several groups: a number tells them apart.
         final n = seen.update(node.key, (n) => n + 1, ifAbsent: () => 0);
         final raw = n == 0 ? node.key.value : '${node.key.value}\n$n';
         final id = sha256.convert(utf8.encode(raw)).toString().substring(0, 20);
@@ -111,7 +111,7 @@ final class ChannelIndex {
     return ChannelIndex._(inOrder(library.root).toList(), numbers);
   }
 
-  /// Solo i canali che [test] accetta, con gli stessi identificativi.
+  /// Only the channels [test] accepts, with the same identifiers.
   ChannelIndex where(bool Function(ServedChannel c) test) =>
       ChannelIndex._(channels.where(test).toList(), numbers);
 
@@ -119,11 +119,11 @@ final class ChannelIndex {
 
   final List<ServedChannel> channels;
 
-  /// Numeri dei canali, con quelli dati dall'utente.
+  /// Channel numbers, with those given by the user.
   final ChannelNumbers numbers;
   final Map<String, ServedChannel> _byId;
 
-  /// Il canale, o una sua variante ([ServedChannel.versions]).
+  /// The channel, or one of its variants ([ServedChannel.versions]).
   ServedChannel? operator [](String id) {
     final cut = id.indexOf('~');
     if (cut < 0) return _byId[id];
@@ -133,11 +133,11 @@ final class ChannelIndex {
   }
 }
 
-/// Playlist M3U unica con tutti i canali: un canale per voce (le varianti le
-/// gestisce il server) e indirizzi che passano dal server.
+/// Single M3U playlist with all the channels: one channel per entry (the server
+/// handles the variants) and addresses that go through the server.
 ///
-/// I canali che il server non può inoltrare (udp, rtsp, `plugin://` senza
-/// [resolver]) restano con il loro indirizzo originale.
+/// Channels the server cannot relay (udp, rtsp, `plugin://` without [resolver])
+/// stay with their original address.
 String buildPlaylist(
   ChannelIndex index, {
   required String base,
@@ -185,7 +185,7 @@ String buildPlaylist(
 
 String _line(String s) => s.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
 
-/// Canali della guida da mettere nell'XMLTV: id usato dalle playlist → nome.
+/// Guide channels to put in the XMLTV: id used by the playlists → name.
 Map<String, ServedChannel> guideChannelsOf(ChannelIndex index) {
   final out = <String, ServedChannel>{};
   for (final c in index.channels) {
@@ -196,8 +196,8 @@ Map<String, ServedChannel> guideChannelsOf(ChannelIndex index) {
   return out;
 }
 
-/// Guida XMLTV unica dei canali in libreria, a pezzi: anche con migliaia di
-/// canali non serve tenerla tutta in memoria.
+/// Single XMLTV guide of the channels in the library, in pieces: even with
+/// thousands of channels there is no need to hold it all in memory.
 Stream<String> buildXmltv(
   ChannelIndex index,
   Future<Map<String, List<EpgProgramme>>> Function(List<String> ids) load, {
@@ -262,7 +262,7 @@ void _programme(StringBuffer sb, String id, EpgProgramme p) {
   sb.write('</programme>\n');
 }
 
-/// Orario XMLTV in UTC (`20261222180000 +0000`).
+/// XMLTV time in UTC (`20261222180000 +0000`).
 String xmltvTime(DateTime t) {
   final s = t.toUtc().toIso8601String();
   return '${s.substring(0, 19).replaceAll(RegExp('[-:T]'), '')} +0000';
@@ -270,7 +270,7 @@ String xmltvTime(DateTime t) {
 
 final _notXml = RegExp('[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]');
 
-/// Testo per XML: caratteri speciali protetti, quelli vietati tolti.
+/// Text for XML: special characters protected, forbidden ones removed.
 String xmlEscape(String s) => s
     .replaceAll(_notXml, '')
     .replaceAll('&', '&amp;')

@@ -3,20 +3,20 @@
 
 import 'dart:io';
 
-/// Tipi di filesystem su cui il journal WAL di SQLite non è affidabile:
-/// filesystem di rete e condivisioni tra host e VM (WAL usa memoria
-/// condivisa, che richiede un solo kernel). Fonti:
-/// https://www.sqlite.org/wal.html e https://www.sqlite.org/useovernet.html
+/// Kinds of filesystem on which SQLite's WAL journal is not reliable:
+/// network filesystems and shares between host and VM (WAL uses shared memory,
+/// which requires a single kernel). Sources:
+/// https://www.sqlite.org/wal.html and https://www.sqlite.org/useovernet.html
 const unsafeForWalFilesystems = <String>{
   'nfs', 'nfs4', 'cifs', 'smb', 'smb2', 'smb3', 'smbfs', 'afs', 'ceph', //
   'glusterfs', 'lustre', 'gpfs', 'davfs', '9p', 'virtiofs', 'vboxsf',
   'prl_fs', 'vmhgfs', 'drvfs',
 };
 
-/// Vero se [fsType] è di rete o condiviso con un altro kernel.
-/// I filesystem FUSE sono considerati a rischio (sshfs, gcsfuse, grpcfuse di
-/// Docker Desktop…), salvo quelli che lavorano su dischi locali
-/// (`fuseblk`, cioè NTFS/exFAT locali, e `fuse.mergerfs`).
+/// True if [fsType] is a network filesystem or shared with another kernel.
+/// FUSE filesystems are considered at risk (sshfs, gcsfuse, Docker Desktop's
+/// grpcfuse…), except those that work on local disks (`fuseblk`, that is local
+/// NTFS/exFAT, and `fuse.mergerfs`).
 bool isUnsafeForWal(String fsType) {
   final t = fsType.toLowerCase();
   if (unsafeForWalFilesystems.contains(t)) return true;
@@ -24,8 +24,8 @@ bool isUnsafeForWal(String fsType) {
   return t == 'fuse' || t.startsWith('fuse.');
 }
 
-/// Tipo di filesystem che contiene [path], letto da `/proc/self/mounts`
-/// (solo Linux, cioè anche dentro Docker). `null` se non determinabile.
+/// Kind of filesystem that contains [path], read from `/proc/self/mounts`
+/// (Linux only, hence inside Docker too). `null` if it cannot be determined.
 String? filesystemTypeOf(String path, {String? mountsTable}) {
   String table;
   if (mountsTable != null) {
@@ -49,7 +49,7 @@ String? filesystemTypeOf(String path, {String? mountsTable}) {
         mountPoint == '/' ||
         target == mountPoint ||
         target.startsWith('$mountPoint/');
-    // A parità di punto di montaggio vale l'ultimo (montato sopra).
+    // For the same mount point the last one applies (mounted on top).
     if (inside && mountPoint.length >= bestLen) {
       bestLen = mountPoint.length;
       best = f[2];
@@ -61,7 +61,7 @@ String? filesystemTypeOf(String path, {String? mountsTable}) {
 String _absolute(String path) {
   var p = path;
   if (!p.startsWith('/')) p = '${Directory.current.path}/$p';
-  // Normalizza `.`/`..` e barre doppie senza toccare il disco.
+  // Normalises `.`/`..` and double slashes without touching the disk.
   final out = <String>[];
   for (final seg in p.split('/')) {
     if (seg.isEmpty || seg == '.') continue;
@@ -74,7 +74,7 @@ String _absolute(String path) {
   return '/${out.join('/')}';
 }
 
-/// `/proc/mounts` codifica spazi, tab, a capo e `\` in ottale (`\040`…).
+/// `/proc/mounts` encodes spaces, tabs, line breaks and `\` in octal (`\040`…).
 String _unescape(String s) => s.replaceAllMapped(
   RegExp(r'\\([0-7]{3})'),
   (m) => String.fromCharCode(int.parse(m[1]!, radix: 8)),

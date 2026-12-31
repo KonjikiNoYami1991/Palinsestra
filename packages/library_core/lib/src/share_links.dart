@@ -3,20 +3,20 @@
 
 import 'dart:convert';
 
-/// Link di condivisione dei servizi cloud più comuni convertiti nel link di
-/// scaricamento diretto, così una playlist o una guida condivisa da Google
-/// Drive, Dropbox o OneDrive si aggiunge incollando il link così com'è.
-/// Gli altri indirizzi restano identici.
+/// Sharing links of the most common cloud services converted into the direct download
+/// link, so a playlist or a guide shared from Google Drive, Dropbox or OneDrive is
+/// added by pasting the link as it is.
+/// Other addresses stay identical.
 ///
-/// - Google Drive: `…/file/d/<id>/view` e `…/open?id=<id>` diventano
-///   `https://drive.google.com/uc?export=download&id=<id>` (i file molto
-///   grandi possono chiedere una conferma che qui non c'è).
-/// - Dropbox: `dl=0` diventa `dl=1` (link vecchi `/s/` e nuovi `/scl/fi/`).
-/// - Nextcloud e ownCloud: a un link di condivisione (`…/s/<15 lettere>`)
-///   si aggiunge `/download`.
-/// - WebDAV: `webdav://` e `webdavs://` (o `dav`, `davs`) sono http e https.
-/// - OneDrive: il link (anche corto `1drv.ms`) passa dall'API di
-///   condivisione, `https://api.onedrive.com/v1.0/shares/u!<base64url>/root/content`.
+/// - Google Drive: `…/file/d/<id>/view` and `…/open?id=<id>` become
+///   `https://drive.google.com/uc?export=download&id=<id>` (very large files
+///   may ask for a confirmation that is not available here).
+/// - Dropbox: `dl=0` becomes `dl=1` (old `/s/` and new `/scl/fi/` links).
+/// - Nextcloud and ownCloud: `/download` is added to a sharing link
+///   (`…/s/<15 letters>`).
+/// - WebDAV: `webdav://` and `webdavs://` (or `dav`, `davs`) are http and https.
+/// - OneDrive: the link (the short `1drv.ms` one too) goes through the sharing
+///   API, `https://api.onedrive.com/v1.0/shares/u!<base64url>/root/content`.
 String directDownloadUrl(String url) {
   final text = url.trim();
   final uri = Uri.tryParse(text);
@@ -54,7 +54,7 @@ String directDownloadUrl(String url) {
   if (host == '1drv.ms' ||
       host == 'onedrive.live.com' ||
       host.endsWith('.onedrive.live.com')) {
-    // Già un link di scaricamento dell'API: non si tocca.
+    // Already a download link of the API: it is not touched.
     if (uri.path.contains('/download')) return url;
     final encoded = base64Url.encode(utf8.encode(text)).replaceAll('=', '');
     return 'https://api.onedrive.com/v1.0/shares/u!$encoded/root/content';

@@ -7,27 +7,27 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'mounts.dart';
 
-/// Modalità di journal richiesta.
+/// Requested journal mode.
 enum JournalPreference {
-  /// WAL su disco locale, `DELETE` su filesystem di rete o condivisi con una
-  /// VM (NFS, SMB/CIFS, 9p, virtiofs, FUSE…). Predefinita.
+  /// WAL on a local disk, `DELETE` on network filesystems or ones shared with a
+  /// VM (NFS, SMB/CIFS, 9p, virtiofs, FUSE…). Default.
   auto,
 
-  /// Sempre WAL (se SQLite lo rifiuta resta la modalità precedente).
+  /// Always WAL (if SQLite refuses it the previous mode stays).
   wal,
 
-  /// Journal classico: più lento, ma l'unico sensato su una condivisione di rete.
+  /// Classic journal: slower, but the only sensible one on a network share.
   delete,
 }
 
-/// Opzioni di apertura di un archivio SQLite.
+/// Options for opening a SQLite database.
 final class DatabaseOptions {
   const DatabaseOptions({
     this.journal = JournalPreference.auto,
     this.busyTimeout = const Duration(seconds: 5),
   });
 
-  /// Legge `PALINSESTRA_DB_JOURNAL` (`auto`, `wal`, `delete`).
+  /// Reads `PALINSESTRA_DB_JOURNAL` (`auto`, `wal`, `delete`).
   factory DatabaseOptions.fromEnvironment([Map<String, String>? environment]) {
     final raw = (environment ?? Platform.environment)[envJournal]
         ?.trim()
@@ -48,21 +48,21 @@ final class DatabaseOptions {
 
   final JournalPreference journal;
 
-  /// Attesa massima quando un altro processo tiene il blocco in scrittura.
+  /// Maximum wait when another process holds the write lock.
   final Duration busyTimeout;
 }
 
-/// Apre (o crea) un archivio SQLite su file in modo adatto a volumi e bind
-/// mount: crea la cartella, sceglie il journal secondo il filesystem e
-/// imposta l'attesa sui blocchi.
+/// Opens (or creates) a SQLite database on file in a way suitable for volumes
+/// and bind mounts: it creates the folder, chooses the journal according to the
+/// filesystem and sets the wait on locks.
 ///
-/// Su filesystem di rete SQLite resta utilizzabile solo con **un processo
-/// alla volta**: gli archivi andrebbero su un disco locale dell'host (volume
-/// Docker o bind mount di una cartella locale), lasciando al NAS registrazioni
-/// e backup. Fonti: https://www.sqlite.org/useovernet.html,
+/// On network filesystems SQLite remains usable only with **one process at a
+/// time**: databases should go on a local disk of the host (Docker volume or
+/// bind mount of a local folder), leaving recordings and backups to the NAS.
+/// Sources: https://www.sqlite.org/useovernet.html,
 /// https://www.sqlite.org/wal.html
 ///
-/// [mountsTable] sostituisce `/proc/self/mounts` nei test.
+/// [mountsTable] replaces `/proc/self/mounts` in tests.
 Database openDatabase(
   String path, {
   DatabaseOptions options = const DatabaseOptions(),
@@ -79,7 +79,7 @@ Database openDatabase(
   final db = sqlite3.open(path);
   try {
     db.execute('PRAGMA busy_timeout = ${options.busyTimeout.inMilliseconds}');
-    // Se WAL non è possibile SQLite restituisce la modalità rimasta.
+    // If WAL is not possible SQLite returns the mode that stayed.
     final mode = db
         .select('PRAGMA journal_mode = ${wantWal ? 'WAL' : 'DELETE'}')
         .first
@@ -94,21 +94,21 @@ Database openDatabase(
   return db;
 }
 
-/// Modalità di journal effettiva di un archivio aperto (`wal`, `delete`…).
+/// Actual journal mode of an open database (`wal`, `delete`…).
 String journalModeOf(Database db) =>
     db.select('PRAGMA journal_mode').first.columnAt(0).toString().toLowerCase();
 
 bool _onUnsafeFilesystem(String dir, String? mountsTable) {
-  // Cartella di rete di Windows (due barre rovesciate davanti al nome del NAS).
+  // Windows network folder (two backslashes before the NAS name).
   if (dir.startsWith(r'\\')) return true;
   final fs = filesystemTypeOf(dir, mountsTable: mountsTable);
   return fs != null && isUnsafeForWal(fs);
 }
 
-/// Backup "a caldo" coerente di un archivio aperto, in un solo file
-/// compatto (`VACUUM INTO`): non serve fermare il programma né copiare i
-/// file `-wal`/`-shm`. [destination] non deve esistere.
-/// Fonte: https://www.sqlite.org/lang_vacuum.html#vacuuminto
+/// Consistent "hot" backup of an open database, in a single compact file
+/// (`VACUUM INTO`): there is no need to stop the program or to copy the
+/// `-wal`/`-shm` files. [destination] must not exist.
+/// Source: https://www.sqlite.org/lang_vacuum.html#vacuuminto
 void backupDatabase(Database db, String destination) {
   final f = File(destination);
   if (f.existsSync()) {

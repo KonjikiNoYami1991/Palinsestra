@@ -5,8 +5,8 @@ import 'dart:io';
 
 import 'package:storage_core/storage_core.dart';
 
-/// Configurazione del server, tutta da variabili d'ambiente (comode con
-/// Docker e systemd). L'elenco completo è in `server/README.md`.
+/// Configuration of the server, all from environment variables (handy with
+/// Docker and systemd). The full list is in `server/README.md`.
 final class ServerConfig {
   const ServerConfig({
     required this.dataDir,
@@ -95,26 +95,26 @@ final class ServerConfig {
   final String host;
   final int port;
 
-  /// Token di amministrazione; `null` = generato e salvato nei dati.
+  /// Administration token; `null` = generated and saved in the data.
   final String? token;
 
-  /// Indirizzo da scrivere nelle playlist (utile dietro un reverse proxy);
-  /// `null` = quello usato dal client.
+  /// Address to write in the playlists (useful behind a reverse proxy); `null`
+  /// = the one used by the client.
   final String? publicUrl;
 
-  /// Accetta anche client fuori dalla rete locale.
+  /// Also accepts clients outside the local network.
   final bool allowRemote;
 
-  /// Unica cartella da cui si possono aggiungere playlist da file.
+  /// The only folder from which playlists can be added from file.
   final String playlistDir;
   final String backupDir;
   final String recordingsDir;
 
-  /// Ogni quanto fare il backup ([Duration.zero] = mai).
+  /// How often to back up ([Duration.zero] = never).
   final Duration backupEvery;
   final int backupKeep;
 
-  /// GB da lasciare sempre liberi nel disco delle registrazioni.
+  /// GB to always leave free on the recordings disk.
   final int minFreeGb;
 
   /// Dove gli script scrivono da quale versione viene il server.

@@ -75,9 +75,9 @@ void main() {
     });
 
     test('UTF-16: surrogati spaiati e byte dispari restano identici', () {
-      // Surrogato alto da solo (0xD800) in UTF-16 LE.
+      // Lone high surrogate (0xD800) in UTF-16 LE.
       expectRoundTrip([0xFF, 0xFE, 0x41, 0x00, 0x00, 0xD8, 0x0A, 0x00]);
-      // Numero dispari di byte: non è UTF-16, ricade su Latin-1.
+      // Odd number of bytes: it is not UTF-16, it falls back on Latin-1.
       final odd = [0xFF, 0xFE, 0x41, 0x00, 0x42];
       expect(M3uDocument.parse(odd).encoding, M3uEncoding.latin1);
       expectRoundTrip(odd);
@@ -177,7 +177,7 @@ void main() {
       });
       expect(e.title, 'A');
       expect(e.hasOptionsBeforeExtinf, isTrue);
-      // Il KODIPROP finale senza canale resta una riga sciolta.
+      // The final KODIPROP without a channel stays a loose line.
       expect(doc.nodes.last, isA<M3uRawNode>());
       expect(e.moveOptionsAfterExtinf(), isTrue);
       expect(e.moveOptionsAfterExtinf(), isFalse);
@@ -195,7 +195,7 @@ void main() {
       expect(e.kodiProps, {'inputstream': 'inputstream.adaptive'});
       expect(e.streamUrl, 'https://s.example/x.mpd');
       expect(e.httpHeaders, {
-        'User-Agent': 'Test', // il suffisso | vince su #EXTVLCOPT
+        'User-Agent': 'Test', // the | suffix wins over #EXTVLCOPT
         'Referer': 'https://site.example/',
       });
     });

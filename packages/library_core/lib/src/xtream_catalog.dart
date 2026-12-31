@@ -7,13 +7,13 @@ import 'package:storage_core/storage_core.dart';
 import 'normalize.dart';
 import 'xtream.dart';
 
-/// Film o serie di un accesso Xtream Codes.
+/// Films or series of an Xtream Codes login.
 enum MediaKind { movie, series }
 
-/// Una categoria del catalogo, con quanti titoli contiene.
+/// A category of the catalogue, with how many titles it contains.
 typedef MediaCategory = ({String id, String name, int count});
 
-/// Un film o una serie nell'elenco. Non contiene mai credenziali.
+/// A film or a series in the list. It never contains credentials.
 final class MediaTitle {
   const MediaTitle({
     required this.sourceId,
@@ -32,25 +32,25 @@ final class MediaTitle {
   final String sourceId;
   final MediaKind kind;
 
-  /// `stream_id` di un film, `series_id` di una serie.
+  /// `stream_id` of a film, `series_id` of a series.
   final int id;
   final String name;
   final String categoryId;
   final String category;
   final String? poster;
 
-  /// Voto da 0 a 10.
+  /// Rating from 0 to 10.
   final double? rating;
   final int? year;
 
-  /// Estensione del file di un film (`mkv`, `mp4`…).
+  /// Extension of a film's file (`mkv`, `mp4`…).
   final String format;
 
-  /// Quando è stato aggiunto (secondi Unix, 0 = non detto).
+  /// When it was added (Unix seconds, 0 = not stated).
   final int added;
 }
 
-/// La scheda di un titolo. I campi che il server non dà restano `null`.
+/// The page of a title. Fields the server does not give stay `null`.
 final class MediaDetails {
   const MediaDetails({
     this.plot,
@@ -105,7 +105,7 @@ final class MediaEpisode {
   final String format;
 }
 
-/// Ordine dei titoli.
+/// Order of the titles.
 enum MediaSort {
   server('Ordine del server', 't.pos'),
   added('Aggiunti di recente', 't.added DESC, t.pos'),
@@ -118,7 +118,7 @@ enum MediaSort {
   final String _sql;
 }
 
-/// Che cosa cercare nel catalogo di una sorgente.
+/// What to look for in a source's catalogue.
 final class CatalogQuery {
   const CatalogQuery({
     required this.sourceId,
@@ -133,32 +133,32 @@ final class CatalogQuery {
   final String sourceId;
   final MediaKind kind;
 
-  /// `null` = tutte.
+  /// `null` = all.
   final String? categoryId;
 
-  /// Parole da trovare nel titolo, in qualsiasi ordine.
+  /// Words to find in the title, in any order.
   final String text;
 
-  /// Categorie da non mostrare (controllo parentale).
+  /// Categories not to show (parental control).
   final Set<String> hiddenCategories;
 
-  /// Se c'è, solo queste: un titolo senza categoria conosciuta resta fuori.
+  /// If present, only these: a title without a known category stays out.
   final Set<String>? onlyCategories;
   final MediaSort sort;
 }
 
-/// Un elenco letto dal server, pronto da salvare.
+/// A list read from the server, ready to be saved.
 typedef MediaList = ({MediaKind kind, List<int> categories, List<int> titles});
 
-/// Catalogo dei film e delle serie su disco. Può contenere decine di
-/// migliaia di titoli: l'interfaccia ne legge una pagina alla volta.
+/// Catalogue of films and series on disk. It can contain tens of thousands of
+/// titles: the interface reads one page at a time.
 ///
-/// Sta tra i dati ricreabili: se si perde si riscarica.
+/// It lives among the re-creatable data: if it is lost it is downloaded again.
 final class XtreamCatalog {
   XtreamCatalog._(this._db) {
     final version = _db.select('PRAGMA user_version').first.columnAt(0) as int;
     if (version != _version) {
-      // Dati ricreabili: niente migrazioni, si riparte da vuoto.
+      // Re-creatable data: no migrations, start again from empty.
       _db.execute('''
         DROP TABLE IF EXISTS title;
         DROP TABLE IF EXISTS category;
@@ -194,7 +194,7 @@ final class XtreamCatalog {
     ),
   );
 
-  /// Solo in memoria (test).
+  /// In memory only (tests).
   factory XtreamCatalog.inMemory() => XtreamCatalog._(sqlite3.openInMemory());
 
   static const _version = 1;
@@ -205,7 +205,7 @@ final class XtreamCatalog {
 
   void close() => _db.close();
 
-  /// Ultimo aggiornamento riuscito (`null` = mai).
+  /// Last successful update (`null` = never).
   DateTime? loadedAt(String sourceId) {
     final r = _db.select('SELECT at FROM loaded WHERE source = ?', [sourceId]);
     return r.isEmpty
@@ -213,8 +213,8 @@ final class XtreamCatalog {
         : DateTime.fromMillisecondsSinceEpoch(r.first.columnAt(0) as int);
   }
 
-  /// Sostituisce il catalogo di una sorgente. Lancia [XtreamException], senza
-  /// toccare quello di prima, se una risposta non è un elenco.
+  /// Replaces a source's catalogue. Throws [XtreamException], without touching
+  /// the previous one, if a response is not a list.
   void replace(String sourceId, List<MediaList> lists, DateTime at) {
     final parsed = [
       for (final l in lists)
@@ -290,10 +290,10 @@ final class XtreamCatalog {
     }
   }
 
-  /// Toglie il catalogo di una sorgente eliminata.
+  /// Removes the catalogue of a deleted source.
   void forget(String sourceId) => _delete(sourceId);
 
-  /// Categorie nell'ordine del server, senza quelle vuote.
+  /// Categories in the server's order, without the empty ones.
   List<MediaCategory> categories(String sourceId, MediaKind kind) => [
     for (final r in _db.select(
       '''SELECT c.id, c.name, n.count FROM category c
@@ -329,7 +329,7 @@ final class XtreamCatalog {
     }
     for (final word in _names.fold(q.text).split(RegExp(r'\s+'))) {
       if (word.isEmpty) continue;
-      // `instr` e non LIKE: `%` e `_` scritti dall'utente sono lettere.
+      // `instr` and not LIKE: `%` and `_` typed by the user are letters.
       sql.write(' AND instr(t.sort_name, ?) > 0');
       args.add(word);
     }
@@ -350,7 +350,7 @@ final class XtreamCatalog {
     return _read(q.sourceId, q.kind, where, args, q.sort, offset, limit);
   }
 
-  /// Un titolo solo (`null` se non c'è più).
+  /// A single title (`null` if it no longer exists).
   MediaTitle? title(String sourceId, MediaKind kind, int id) => _read(
     sourceId,
     kind,

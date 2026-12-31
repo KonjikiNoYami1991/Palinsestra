@@ -29,7 +29,8 @@ ImportPreview preview(List<(String, String)> entries) => ImportPreview.of(
   const LibraryBuilder().build(const []),
 );
 
-/// Titoli inclusi: secondo la scelta e secondo il filtro che ne esce.
+/// Included titles: according to the selection and to the filter that comes out
+/// of it.
 Set<String> included(ImportSelection s) {
   final out = <String>{};
   final filter = s.filter();

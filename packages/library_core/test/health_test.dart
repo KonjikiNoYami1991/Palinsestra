@@ -23,7 +23,7 @@ void main() {
       final res = req.response;
       switch (req.uri.path) {
         case '/live.ts':
-          // Stream che non finisce mai: il controllo deve chiuderlo.
+          // Stream that never ends: the check must close it.
           openStreams++;
           res
             ..bufferOutput = false
@@ -85,7 +85,7 @@ void main() {
       final r = await probe.probe('$base/master.m3u8');
       expect((r.status, r.hls), (HealthStatus.ok, true));
       expect(await status('/empty.m3u8'), HealthStatus.emptyPlaylist);
-      // Etichette senza maiuscole: valgono lo stesso.
+      // Tags without capitals: they count just the same.
       expect(await status('/lower.m3u8'), HealthStatus.ok);
     });
 

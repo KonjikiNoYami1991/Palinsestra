@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Risoluzione dei link: cache, limiti di concorrenza, worker isolato con timeout."""
+"""Link resolution: cache, concurrency limits, isolated worker with timeout."""
 
 from __future__ import annotations
 
@@ -26,37 +26,37 @@ _PACKAGE_DIR = Path(__file__).resolve().parent
 WORKER = _PACKAGE_DIR / "worker.py"
 SHIM_DIR = _PACKAGE_DIR / "kodi_shim"
 MAX_REDIRECTS = 3
-# Intoppi che spesso passano da soli: un sito che ogni tanto risponde con una pagina invece
-# dei dati, un collegamento caduto. Si riprova una volta, se il primo errore è stato rapido.
+# Hitches that often pass by themselves: a site that now and then answers with a page instead of the
+# data, a dropped connection. It retries once, if the first error was quick.
 _HICCUP = re.compile(r"^(JSONDecodeError|ConnectionError|ChunkedEncodingError|SSLError)\b")
 _HICCUP_WITHIN = 8.0
-# Scadenza scritta nell'indirizzo, in secondi dal 1970 (Akamai: `exp=`; altri: `expires=`).
+# Expiry written in the address, in seconds since 1970 (Akamai: `exp=`; others: `expires=`).
 _EXPIRES = re.compile(r"\b(?:exp|expires?|e)=(\d{10})(?!\d)", re.IGNORECASE)
 _EXPIRES_MARGIN = 30.0
-# Canali di YouTube e Twitch: chi chiede il link li apre col loro lettore ufficiale.
+# YouTube and Twitch channels: whoever asks for the link opens them with their official player.
 _OFFICIAL = re.compile(r"plugin://plugin\.video\.(youtube|twitch)/", re.IGNORECASE)
 
 
 def _seconds_left(url: str) -> float:
-    """Per quanto l'indirizzo si può ancora riusare: molti siti ci scrivono la scadenza.
+    """How long the address can still be reused: many sites write the expiry in it.
 
-    Un indirizzo scaduto dà 403, e a ogni nuovo tentativo tornerebbe sempre lo stesso.
+    An expired address gives 403, and every new attempt would keep returning the same one.
     """
     ends = [int(t) for t in _EXPIRES.findall(unquote(url))]
     return min(ends) - time.time() - _EXPIRES_MARGIN if ends else float("inf")
 
 
 def _requests_home() -> str:
-    """Cartella da cui questo processo prende `requests` (vuota se non c'è).
+    """Folder this process takes `requests` from (empty if it is not there).
 
-    Il worker parte isolato (`-I`) e non vede i moduli installati solo per l'utente.
+    The worker starts isolated (`-I`) and does not see the modules installed only for the user.
     """
     spec = importlib.util.find_spec("requests")
     return str(Path(spec.origin).parent.parent) if spec and spec.origin else ""
 
 
 class ResolveError(Exception):
-    """Errore con un codice stabile, usato dall'API HTTP e dall'app."""
+    """Error with a stable code, used by the HTTP API and by the app."""
 
     STATUS = {
         "invalid_url": 400,
@@ -102,7 +102,7 @@ class Resolver:
         in_process: bool | None = None,
     ):
         env = os.environ
-        # Su Android non c'è un Python da avviare a parte: l'addon gira qui dentro.
+        # On Android there is no Python to start separately: the add-on runs in here.
         self.in_process = (
             env.get("PALINSESTRA_WLTV_INPROCESS") == "1" if in_process is None else in_process
         )
@@ -114,7 +114,7 @@ class Resolver:
             if cache_ttl is not None
             else float(env.get("PALINSESTRA_WLTV_CACHE_TTL", "60"))
         )
-        # Broadcaster esclusi dall'utente (es. fonti di cui non è sicuro dei diritti).
+        # Broadcasters excluded by the user (e.g. sources whose rights they are not sure about).
         if deny is None:
             deny = {n.strip().lower() for n in env.get("PALINSESTRA_WLTV_DENY", "").split(",")}
         self.deny = {d for d in deny if d}
@@ -128,8 +128,8 @@ class Resolver:
             self._cache.clear()
 
     def resolve(self, url: str, proxy: str | None = None) -> ResolvedStream:
-        """[proxy] `host:porta` solo per questa richiesta (la VPN del canale);
-        vuoto = nessuno; `None` = quello con cui è partito il sidecar."""
+        """[proxy] `host:port` only for this request (the channel's VPN); empty = none; `None` =
+        the one the sidecar started with."""
         if proxy and not _PROXY.fullmatch(proxy):
             raise ResolveError("invalid_url", "proxy non valido")
         try:
@@ -143,7 +143,7 @@ class Resolver:
     ) -> ResolvedStream:
         if route.broadcaster.lower() in self.deny:
             raise ResolveError("not_allowed", f"broadcaster '{route.broadcaster}' escluso")
-        # Visto da un altro Paese un canale può avere un altro indirizzo.
+        # Seen from another country a channel may have a different address.
         key = (route.key, proxy)
         now = time.monotonic()
         with self._cache_lock:
@@ -151,7 +151,7 @@ class Resolver:
             if entry and entry.expires > now:
                 return entry.stream
             lock = self._key_locks.setdefault(key, threading.Lock())
-        # Due richieste uguali in contemporanea (zapping rapido) eseguono un solo worker.
+        # Two equal requests at the same time (fast zapping) run a single worker.
         with lock:
             with self._cache_lock:
                 entry = self._cache.get(key)
@@ -181,7 +181,7 @@ class Resolver:
                 except WrongCountry as exc:
                     raise ResolveError("wrong_country", str(exc), messages) from exc
                 if stream.url.lower().startswith("plugin://") and not _OFFICIAL.match(stream.url):
-                    # In Kodi lo aprirebbe un altro addon, qui nessuno.
+                    # In Kodi another add-on would open it, here nobody does.
                     addon = stream.url[9:].split("/", 1)[0]
                     raise ResolveError(
                         "other_addon",
@@ -194,12 +194,13 @@ class Resolver:
             return stream
 
     def lists(self) -> list[dict]:
-        """Liste e gruppi offerti oggi da WorldLiveTV (li chiede l'addon al suo servizio)."""
+        """Lists and groups offered today by WorldLiveTV (the add-on asks its service for
+        them)."""
         raw, _ = self._run_worker(plugin_url.Route("lists", "none"), None)
         return list((raw or {}).get("lists") or [])
 
     def list_url(self, picks: dict[str, list[str]]) -> str:
-        """Indirizzo della lista con le liste e i gruppi scelti (lo compone l'addon)."""
+        """Address of the list with the chosen lists and groups (the add-on composes it)."""
         if not picks:
             raise ResolveError("invalid_url", "nessuna lista scelta")
         raw, _ = self._run_worker(plugin_url.Route("listurl", "none"), None, picks)
@@ -235,7 +236,7 @@ class Resolver:
         if proxy is not None:
             for name in [n for n in env if n.lower() in _PROXY_NAMES]:
                 del env[name]
-            # Senza `no_proxy` requests chiederebbe al sistema (Windows, macOS).
+            # Without `no_proxy` requests would ask the system (Windows, macOS).
             env["NO_PROXY"] = "localhost,127.0.0.1" if proxy else "*"
             if proxy:
                 env["HTTP_PROXY"] = env["HTTPS_PROXY"] = f"http://{proxy}"
@@ -277,10 +278,10 @@ class Resolver:
         return self._reply(reply)
 
     def _inside(self, addon_path: str, payload: dict, env: dict) -> dict:
-        """Esegue l'addon in questo processo, in un thread, e aspetta al più `timeout`.
+        """Runs the add-on in this process, in a thread, and waits at most `timeout`.
 
-        Un thread non si può fermare: se un sito non risponde resta in attesa da solo, e
-        fino ad allora le altre richieste aspettano il loro turno.
+        A thread cannot be stopped: if a site does not answer it stays waiting on its own, and
+        until then the other requests wait their turn.
         """
         from . import worker
 

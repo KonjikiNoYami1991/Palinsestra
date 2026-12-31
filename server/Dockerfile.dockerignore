@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Nell'immagine entra solo ciò che serve a compilare il server.
+# Only what is needed to compile the server goes into the image.
 *
 !LICENSE
 !packages
@@ -10,7 +10,7 @@
 **/.dart_tool
 **/build
 **/test
-# Mai nell'immagine: dati, registrazioni e credenziali di un'installazione già avviata.
+# Never in the image: data, recordings and credentials of an installation already running.
 server/data
 server/data-wltv
 server/secrets

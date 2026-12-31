@@ -11,7 +11,7 @@ import 'package:test/test.dart';
 
 const _link = 'plugin://plugin.video.wltvhelper/?play/rai/Rai 1';
 
-/// Sidecar finto: risponde come l'API HTTP vera.
+/// Fake sidecar: it answers like the real HTTP API.
 Future<HttpServer> _fakeSidecar(String token) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   server.listen((req) async {
@@ -293,7 +293,7 @@ void main() {
       }
 
       expect(await check([bare, full]), isNull);
-      // Nessuno completo: si dice che cosa manca, non «Python non trovato».
+      // None complete: it says what is missing, not "Python not found".
       expect(await check([bare]), contains('requests'));
     }, testOn: '!windows');
 
@@ -318,8 +318,8 @@ void main() {
     }, testOn: '!windows');
   });
 
-  // Prova completa con il sidecar Python vero e un addon finto (quello dei
-  // test Python): saltata se Python 3 o `requests` non ci sono.
+  // Full test with the real Python sidecar and a fake add-on (the one from the
+  // Python tests): skipped if Python 3 or `requests` are not there.
   group('sidecar vero', () {
     final sidecarDir = Directory('../../sidecar/wltv_resolver').absolute.path;
     final hasPython = () {
@@ -356,7 +356,7 @@ void main() {
 
       const link = 'plugin://plugin.video.wltvhelper/play/fake/Rai 1';
       Future<ResolvedStream> resolveWhenReady() async {
-        // Al primo avvio l'addon si scarica in sottofondo.
+        // On the first start the add-on is downloaded in the background.
         for (var i = 0; ; i++) {
           try {
             return await sidecar.resolve(link);
@@ -376,7 +376,7 @@ void main() {
         throwsA(isA<WltvException>().having((e) => e.transient, 't', isTrue)),
       );
 
-      // Ogni canale dalla sua VPN, senza riavviare il sidecar.
+      // Each channel through its own VPN, without restarting the sidecar.
       addTearDown(() => NetworkOptions.routes = const NetworkRoutes());
       NetworkOptions.routes = const NetworkRoutes(
         tunnels: {
@@ -397,7 +397,7 @@ void main() {
         throwsA(isA<WltvException>().having((e) => e.transient, 't', isTrue)),
       );
 
-      // Dopo la chiusura riparte da solo alla richiesta successiva.
+      // After closing it starts again by itself at the next request.
       await sidecar.dispose();
       expect(sidecar.running, isFalse);
       expect((await resolveWhenReady()).url, s.url);

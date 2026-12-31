@@ -20,7 +20,7 @@ import 'source.dart';
 import 'source_rules.dart';
 import 'version_diff.dart';
 
-/// Una lista di preferiti.
+/// A list of favourites.
 final class FavoriteList {
   const FavoriteList(this.id, this.name);
 
@@ -31,16 +31,16 @@ final class FavoriteList {
   String toString() => 'FavoriteList($id, $name)';
 }
 
-/// Archivio SQLite della libreria: sorgenti, regole dell'utente, preferiti
-/// e ordini personalizzati. Non contiene i canali: quelli si ricostruiscono
-/// a ogni avvio dalle playlist con `LibraryBuilder`.
+/// SQLite database of the library: sources, user rules, favourites and custom
+/// orders. It does not contain the channels: those are rebuilt at every start
+/// from the playlists with `LibraryBuilder`.
 ///
-/// Tutto è legato a chiavi stabili (`ChannelKey`, `VariantKey`), quindi
-/// preferiti e regole sopravvivono agli aggiornamenti delle playlist; se un
-/// canale sparisce le sue righe restano e tornano a valere quando ricompare.
+/// Everything is tied to stable keys (`ChannelKey`, `VariantKey`), so
+/// favourites and rules survive the updates of the playlists; if a channel
+/// disappears its rows stay and apply again when it reappears.
 ///
-/// Le credenziali **non** vanno qui (vedi TODO "Credenziali delle playlist"):
-/// `PlaylistSource.location` deve essere un percorso o un URL senza segreti.
+/// Credentials do **not** go here (see TODO "Playlist credentials"):
+/// `PlaylistSource.location` must be a path or a URL without secrets.
 final class LibraryStore {
   LibraryStore._(this._db) {
     _db.execute('PRAGMA foreign_keys = ON');
@@ -75,10 +75,10 @@ final class LibraryStore {
 
   final Database _db;
 
-  /// Cronologia delle versioni di playlist, scelte e ordini.
+  /// Version history of playlists, choices and orders.
   late final history = HistoryStore(_db, _now);
 
-  /// Falso mentre si aggiorna lo schema.
+  /// False while the schema is being upgraded.
   bool _tracking = false;
 
   void _migrate() {
@@ -160,7 +160,7 @@ final class LibraryStore {
         ''');
   }
 
-  /// v2: User-Agent per sorgente e stato dell'ultimo caricamento.
+  /// v2: User-Agent per source and state of the last load.
   void _migrateToV2() {
     _db.execute('''
         ALTER TABLE source ADD COLUMN user_agent TEXT;
@@ -180,7 +180,7 @@ final class LibraryStore {
         ''');
   }
 
-  /// v3: importazione parziale (filtri per sorgente) e doppioni "tenuti".
+  /// v3: partial import (filters per source) and "kept" duplicates.
   void _migrateToV3() {
     _db.execute('''
         CREATE TABLE source_filter(
@@ -203,7 +203,7 @@ final class LibraryStore {
         ''');
   }
 
-  /// v4: unione di sorgenti scelta dall'utente (di default sono separate).
+  /// v4: union of sources chosen by the user (by default they are separate).
   void _migrateToV4() {
     _db.execute('''
         CREATE TABLE source_merge(
@@ -213,7 +213,7 @@ final class LibraryStore {
         ''');
   }
 
-  /// v5: regole automatiche, cronologia degli aggiornamenti e delle scelte.
+  /// v5: automatic rules, history of updates and of choices.
   void _migrateToV5() {
     _db.execute('''
         CREATE TABLE source_rule(
@@ -251,7 +251,7 @@ final class LibraryStore {
         ''');
   }
 
-  /// v6: abbinamenti a mano tra voci e canali della guida EPG.
+  /// v6: matches made by hand between entries and EPG guide channels.
   void _migrateToV6() {
     _db.execute('''
         CREATE TABLE epg_link(
@@ -264,7 +264,7 @@ final class LibraryStore {
         ''');
   }
 
-  /// v7: ultimo controllo di salute di ogni voce (niente URL salvati).
+  /// v7: last health check of each entry (no URLs saved).
   void _migrateToV7() {
     _db.execute('''
         CREATE TABLE stream_health(
@@ -281,7 +281,7 @@ final class LibraryStore {
         ''');
   }
 
-  /// v8: aggiornamento adattivo (scelta per sorgente e intervallo imparato).
+  /// v8: adaptive update (choice per source and learned interval).
   void _migrateToV8() {
     _db.execute('''
         ALTER TABLE source ADD COLUMN adaptive INTEGER NOT NULL DEFAULT 1;
@@ -291,7 +291,7 @@ final class LibraryStore {
         ''');
   }
 
-  /// v9: profili di sorgenti.
+  /// v9: profiles of sources.
   void _migrateToV9() {
     _db.execute('''
         CREATE TABLE source_profile(
@@ -308,7 +308,7 @@ final class LibraryStore {
         ''');
   }
 
-  /// v11: versioni salvate delle figlie (si cancellano con la figlia).
+  /// v11: saved versions of the children (deleted with the child).
   void _migrateToV11() {
     _db.execute('''
         CREATE TABLE derived_version(
@@ -324,7 +324,8 @@ final class LibraryStore {
         ''');
   }
 
-  /// v12: una cronologia sola per tutto; le versioni già salvate ci entrano.
+  /// v12: a single history for everything; the versions already saved go into
+  /// it.
   void _migrateToV12() {
     _db.execute(HistoryStore.schema);
     DateTime time(Row r) => DateTime.fromMillisecondsSinceEpoch(r['at'] as int);
@@ -350,10 +351,10 @@ final class LibraryStore {
     _db.execute('DROP TABLE derived_version; DROP TABLE choice_history;');
   }
 
-  /// v10: playlist derivate. Le vecchie unioni ("Unisci con…", tabella
-  /// `source_merge`, poi eliminata) diventano figlie che seguono le loro
-  /// sorgenti; le sorgenti unite si disattivano
-  /// (restano caricate per la figlia) così l'elenco dei canali non cambia.
+  /// v10: derived playlists. The old unions ("Merge with…", table
+  /// `source_merge`, later dropped) become children that follow their sources;
+  /// the merged sources are switched off
+  /// (they stay loaded for the child) so the channel list does not change.
   void _migrateToV10() {
     _db.execute('''
         CREATE TABLE derived(
@@ -413,9 +414,9 @@ final class LibraryStore {
     _db.execute('DROP TABLE source_merge');
   }
 
-  // ---------------------------------------------------------------- sorgenti
+  // ----------------------------------------------------------------- sources
 
-  /// Aggiunge o aggiorna una sorgente; una nuova va in fondo all'elenco.
+  /// Adds or updates a source; a new one goes at the end of the list.
   void saveSource(PlaylistSource s, {String? label}) => _transaction(() {
     final old = _tracking ? _source(s.id) : null;
     _tracked(
@@ -423,7 +424,7 @@ final class LibraryStore {
       label ?? _describe(old, s),
       () => _writeSource(s),
       isNew: old == null,
-      // Il punto di partenza, a cui si vuole poter tornare.
+      // The starting point one wants to be able to go back to.
       alone: old == null,
     );
   });
@@ -478,8 +479,8 @@ final class LibraryStore {
     }
   }
 
-  /// Sorgenti nell'ordine dell'elenco (che a parità di priorità decide
-  /// l'ordine dei canali).
+  /// Sources in list order (which, for equal priority, decides the order of the
+  /// channels).
   List<PlaylistSource> sources() => [
     for (final r in _db.select('SELECT * FROM source ORDER BY position'))
       PlaylistSource(
@@ -497,7 +498,7 @@ final class LibraryStore {
       ),
   ];
 
-  /// Stato dell'ultimo caricamento di una sorgente (`null` se mai caricata).
+  /// State of a source's last load (`null` if never loaded).
   SourceStatus? sourceStatus(String id) {
     final r = _db.select('SELECT * FROM source_status WHERE source_id = ?', [
       id,
@@ -528,7 +529,7 @@ final class LibraryStore {
     );
   }
 
-  /// Salva lo stato dell'ultimo caricamento (lo sostituisce per intero).
+  /// Saves the state of the last load (replaces it entirely).
   void saveSourceStatus(String id, SourceStatus st) {
     int? t(DateTime? d) => d?.millisecondsSinceEpoch;
     _db.execute(
@@ -553,17 +554,17 @@ final class LibraryStore {
     );
   }
 
-  /// Nuovo ordine dell'elenco: gli id non citati restano in fondo.
+  /// New order of the list: ids not mentioned stay at the end.
   void setSourceOrder(List<String> ids) => _transaction(() {
     _setOrder('source', 'id', ids, keyFilter: null);
   });
 
-  /// Elimina una sorgente e le regole legate alle sue varianti. Preferiti e
-  /// ordini personalizzati restano: sono per canale, non per sorgente.
+  /// Deletes a source and the rules tied to its variants. Favourites and custom
+  /// orders stay: they are per channel, not per source.
   ///
-  /// Se la sorgente è madre di playlist derivate, in ogni figlia escono le
-  /// voci indicate in [removeFromChildren] (figlia → indici delle voci); le
-  /// altre venute da lei restano come copie autonome.
+  /// If the source is a parent of derived playlists, the entries given in
+  /// [removeFromChildren] (child → indexes of the entries) leave each child;
+  /// the others that came from it stay as independent copies.
   void removeSource(
     String id, {
     Map<String, Set<int>> removeFromChildren = const {},
@@ -604,8 +605,8 @@ final class LibraryStore {
 
   // ------------------------------------------------------ derived playlists
 
-  /// Crea una playlist derivata (vuota: la riempie la prima
-  /// sincronizzazione con le madri).
+  /// Creates a derived playlist (empty: the first synchronisation with the
+  /// parents fills it).
   void createDerived({
     required String id,
     required String name,
@@ -641,7 +642,7 @@ final class LibraryStore {
     });
   }
 
-  /// Madri di ogni playlist derivata (figlia → madri).
+  /// Parents of each derived playlist (child → parents).
   Map<String, Set<String>> derivedParents() {
     final out = <String, Set<String>>{
       for (final r in _db.select('SELECT source_id FROM derived'))
@@ -653,7 +654,7 @@ final class LibraryStore {
     return out;
   }
 
-  /// Figlie dirette di [id], nell'ordine dell'elenco.
+  /// Direct children of [id], in list order.
   List<String> childrenOf(String id) => [
     for (final r in _db.select(
       'SELECT child_id FROM derived_parent JOIN source ON source.id = child_id '
@@ -674,7 +675,7 @@ final class LibraryStore {
       ),
   ];
 
-  /// Stato di una playlist derivata (`null` se [id] non lo è).
+  /// State of a derived playlist (`null` if [id] is not one).
   DerivedState? derivedState(String id) {
     final r = _db.select('SELECT * FROM derived WHERE source_id = ?', [id]);
     if (r.isEmpty) return null;
@@ -689,10 +690,11 @@ final class LibraryStore {
     );
   }
 
-  /// Salva lo stato (anche madri e scelta "segue/ferma"); la versione cresce.
+  /// Saves the state (parents and the "follow/frozen" choice too); the version
+  /// grows.
   ///
-  /// La modifica va in cronologia come [label]; [auto] se non l'ha chiesta
-  /// l'utente, [alone] se merita una versione tutta sua.
+  /// The edit goes in the history as [label]; [auto] if the user did not ask
+  /// for it, [alone] if it deserves a version all of its own.
   void saveDerivedState(
     DerivedState st, {
     String label = 'Modifica',
@@ -758,14 +760,14 @@ final class LibraryStore {
         : [r.first['doc'] as List<int>, utf8.encode(r.first['meta'] as String)];
   }
 
-  /// Riepiloghi di tutte le playlist derivate.
+  /// Summaries of all the derived playlists.
   Map<String, DerivedSummary> derivedSummaries() => {
     for (final id in derivedParents().keys)
       if (derivedState(id) case final st?) id: st.summary(),
   };
 
-  /// Voci di ogni figlia venute da [parentId] (figlia → indice e titolo),
-  /// per chiedere cosa togliere quando si elimina la madre.
+  /// Entries of each child that came from [parentId] (child → index and title),
+  /// to ask what to remove when the parent is deleted.
   Map<String, List<({int index, String title})>> entriesFromParent(
     String parentId,
   ) => {
@@ -777,13 +779,13 @@ final class LibraryStore {
         ],
   };
 
-  /// Madri che si possono aggiungere a [childId] senza creare cicli.
+  /// Parents that can be added to [childId] without creating cycles.
   bool canAddParent(String childId, String parentId) =>
       !wouldCycle(childId, parentId, derivedParents());
 
-  // ----------------------------------------------------------------- profili
+  // ---------------------------------------------------------------- profiles
 
-  /// Profili di sorgenti, nell'ordine in cui sono stati creati.
+  /// Profiles of sources, in the order in which they were created.
   List<SourceProfile> profiles() {
     final members = <int, Set<String>>{};
     for (final r in _db.select('SELECT * FROM profile_source')) {
@@ -803,8 +805,8 @@ final class LibraryStore {
     ];
   }
 
-  /// Crea un profilo (senza [id]) o ne cambia nome e playlist; restituisce
-  /// l'id. Un profilo senza playlist non ha senso: errore.
+  /// Creates a profile (without [id]) or changes its name and playlists;
+  /// returns the id. A profile without playlists makes no sense: error.
   int saveProfile(String name, Set<String> sources, {int? id}) {
     final n = name.trim();
     if (n.isEmpty) throw ArgumentError.value(name, 'name', 'vuoto');
@@ -837,8 +839,8 @@ final class LibraryStore {
     _db.execute('DELETE FROM source_profile WHERE id = ?', [id]);
   });
 
-  /// Accende esattamente le playlist [ids] e spegne le altre; restituisce
-  /// quelle accese prima (per annullare).
+  /// Switches on exactly the playlists [ids] and switches off the others;
+  /// returns those that were on before (to undo).
   Set<String> setEnabledSources(Set<String> ids) => _transaction(() {
     final before = {
       for (final s in sources())
@@ -853,8 +855,9 @@ final class LibraryStore {
     return before;
   });
 
-  /// Applica il profilo [id] (vedi [setEnabledSources]); `null` se non
-  /// esiste o se nessuna delle sue playlist esiste più (non si spegne tutto).
+  /// Applies profile [id] (see [setEnabledSources]); `null` if it does not
+  /// exist or if none of its playlists exists any more (everything is not
+  /// switched off).
   Set<String>? applyProfile(int id) {
     final p = profiles().where((p) => p.id == id).firstOrNull;
     if (p == null) return null;
@@ -863,9 +866,9 @@ final class LibraryStore {
     return setEnabledSources(p.sources);
   }
 
-  // ------------------------------------------------------------------ regole
+  // ------------------------------------------------------------------- rules
 
-  /// Ricostruisce le [LibraryRules] salvate.
+  /// Rebuilds the saved [LibraryRules].
   LibraryRules loadRules({NameNormalizer normalizer = const NameNormalizer()}) {
     final links = <int, Set<VariantKey>>{};
     for (final r in _db.select('SELECT * FROM link_member ORDER BY link_id')) {
@@ -936,14 +939,14 @@ final class LibraryStore {
 
   static const _excludedGroup = 0, _knownGroup = 1;
 
-  // ---------------------------------------------- importazione parziale
+  // ----------------------------------------------------- partial import
 
-  /// Filtro d'importazione della sorgente [sourceId] (vuoto se mai scelto).
+  /// Import filter of source [sourceId] (empty if never chosen).
   SourceFilter sourceFilter(String sourceId) =>
       _loadFilters()[sourceId] ?? SourceFilter.none;
 
-  /// Sostituisce il filtro della sorgente [sourceId] (voci nascoste incluse).
-  /// Lo stato precedente va nella cronologia delle scelte con [label].
+  /// Replaces the filter of source [sourceId] (hidden entries included). The
+  /// previous state goes in the history of choices with [label].
   void setSourceFilter(
     String sourceId,
     SourceFilter filter, {
@@ -978,8 +981,8 @@ final class LibraryStore {
     }
   }
 
-  /// Nasconde (o rimostra) singole voci, di qualunque sorgente: è l'azione
-  /// "nascondi" della pulizia doppioni. Le voci restano nella playlist.
+  /// Hides (or shows again) single entries, of any source: it is the "hide"
+  /// action of the duplicate cleanup. The entries stay in the playlist.
   void setHidden(Iterable<VariantKey> variants, bool hidden) =>
       _transaction(() {
         for (final id in {for (final v in variants) v.sourceId}) {
@@ -997,13 +1000,13 @@ final class LibraryStore {
         }
       });
 
-  /// Doppioni che l'utente ha deciso di tenere (`DuplicateSet.id`).
+  /// Duplicates the user has decided to keep (`DuplicateSet.id`).
   Set<String> get dismissedDuplicates => {
     for (final r in _db.select('SELECT id FROM dismissed_duplicate'))
       r.columnAt(0) as String,
   };
 
-  /// "Tieni separati" (o annulla).
+  /// "Keep separate" (or undo).
   void setDuplicateDismissed(String id, bool dismissed) => _db.execute(
     dismissed
         ? 'INSERT OR IGNORE INTO dismissed_duplicate VALUES (?)'
@@ -1022,7 +1025,7 @@ final class LibraryStore {
     for (final j in jsonDecode(json) as List) ?SourceRule.fromJson(j),
   ];
 
-  /// Regole automatiche della sorgente [sourceId], in ordine.
+  /// Automatic rules of source [sourceId], in order.
   List<SourceRule> sourceRules(String sourceId) {
     final r = _db.select('SELECT json FROM source_rule WHERE source_id = ?', [
       sourceId,
@@ -1030,7 +1033,7 @@ final class LibraryStore {
     return r.isEmpty ? const [] : _decodeRules(r.first.columnAt(0) as String);
   }
 
-  /// Sostituisce le regole automatiche (lo stato precedente va in cronologia).
+  /// Replaces the automatic rules (the previous state goes in the history).
   void setSourceRules(
     String sourceId,
     List<SourceRule> rules, {
@@ -1048,10 +1051,9 @@ final class LibraryStore {
     ]);
   }
 
-  // ------------------------------------------------- abbinamenti alla guida
+  // ---------------------------------------------------------- guide matches
 
-  /// Abbinamenti a mano voce → canale della guida (di una sola sorgente
-  /// con [sourceId]).
+  /// Manual matches entry → guide channel (of a single source with [sourceId]).
   Map<VariantKey, String> epgLinks({String? sourceId}) => {
     for (final r in _db.select(
       sourceId == null
@@ -1062,8 +1064,8 @@ final class LibraryStore {
       _vk(r): r['epg_id'] as String,
   };
 
-  /// Abbina (id) o scollega (`null`) voci alla guida; lo stato precedente
-  /// di ogni sorgente toccata va nella cronologia delle scelte.
+  /// Matches (id) or unmatches (`null`) entries to the guide; the previous
+  /// state of each source touched goes in the history of choices.
   void setEpgLinks(
     Map<VariantKey, String?> links, {
     String label = 'Abbinamenti alla guida',
@@ -1099,8 +1101,8 @@ final class LibraryStore {
 
   // ------------------------------------------------------------ stream health
 
-  /// Salva gli esiti dei controlli; [HealthRecord.fails] conta i problemi
-  /// di fila (si azzera quando lo stream risponde).
+  /// Saves the check results; [HealthRecord.fails] counts consecutive problems
+  /// (it is reset when the stream answers).
   void saveHealth(
     Map<VariantKey, ProbeResult> results, {
     DateTime? at,
@@ -1132,7 +1134,7 @@ final class LibraryStore {
     }
   });
 
-  /// Ultimi esiti dei controlli della sorgente [sourceId].
+  /// Last check results of source [sourceId].
   Map<VariantKey, HealthRecord> health(String sourceId) => {
     for (final r in _db.select(
       'SELECT * FROM stream_health WHERE source_id = ?',
@@ -1153,17 +1155,17 @@ final class LibraryStore {
         ),
   };
 
-  // ------------------------------------------------ cronologia delle scelte
+  // ----------------------------------------------------- history of choices
 
-  /// Scelte attuali della sorgente [sourceId] (filtro e regole).
+  /// Current choices of source [sourceId] (filter and rules).
   SourceChoices choices(String sourceId) => SourceChoices(
     filter: sourceFilter(sourceId),
     rules: sourceRules(sourceId),
     epgLinks: epgLinks(sourceId: sourceId),
   );
 
-  /// Sostituisce tutte le scelte (ripristino o importazione); lo stato
-  /// precedente resta in cronologia, quindi anche questo si annulla.
+  /// Replaces all the choices (restore or import); the previous state stays in
+  /// the history, so this can be undone too.
   void setChoices(
     String sourceId,
     SourceChoices choices, {
@@ -1180,8 +1182,8 @@ final class LibraryStore {
     }),
   );
 
-  /// Rimette impostazioni e scelte della versione [versionId]; `false` se non
-  /// c'è più.
+  /// Puts back the settings and choices of version [versionId]; `false` if it
+  /// no longer exists.
   bool restorePlaylist(String id, int versionId) => _transaction(() {
     final old = playlistVersion(id, versionId);
     if (old == null) return false;
@@ -1198,8 +1200,8 @@ final class LibraryStore {
 
   // ----------------------------------------------------------- version history
 
-  /// Esegue [change] sulla playlist [id] e, se qualcosa è cambiato, lo segna
-  /// in cronologia come [label].
+  /// Runs [change] on playlist [id] and, if something changed, records it in
+  /// the history as [label].
   void _tracked(
     String id,
     String label,
@@ -1220,8 +1222,8 @@ final class LibraryStore {
     );
   }
 
-  /// Impostazioni e scelte di una playlist, come le tiene la cronologia. Nel
-  /// link ci sono i segnaposto, mai le credenziali.
+  /// Settings and choices of a playlist, as the history keeps them. The link
+  /// has the placeholders, never the credentials.
   String _look(String id) {
     final s = _source(id);
     return jsonEncode({
@@ -1239,8 +1241,8 @@ final class LibraryStore {
     });
   }
 
-  /// Ordine di playlist e canali, con [view]: ciò che chi mostra i canali
-  /// tiene per conto suo (ordine dei gruppi, numeri).
+  /// Order of playlists and channels, with [view]: what whoever shows the
+  /// channels keeps on its own (order of the groups, numbers).
   String _order(Map<String, Object?> view) => jsonEncode({
     'sources': [for (final s in sources()) s.id],
     'channels': {
@@ -1250,8 +1252,8 @@ final class LibraryStore {
     ...view,
   });
 
-  /// Segna l'ordine com'è adesso, se è cambiato dall'ultima volta. [user]
-  /// perché ogni utente può avere il suo.
+  /// Records the order as it is now, if it changed since last time. [user]
+  /// because each user can have their own.
   void recordOrder(
     String user,
     Map<String, Object?> view, {
@@ -1264,7 +1266,7 @@ final class LibraryStore {
         ? null
         : utf8.decode(history.content(scope, user, last.id)!.first);
     final after = _order(view);
-    // Una playlist aggiunta o tolta non è un ordine nuovo.
+    // A playlist added or removed is not a new order.
     if (label == null && before != null && _moved(before, after).isEmpty) {
       return;
     }
@@ -1303,15 +1305,17 @@ final class LibraryStore {
     return parts.isEmpty ? 'Ordine' : parts.join(', ');
   }
 
-  /// Se le voci in comune tra [before] e [after] sono in un altro ordine.
+  /// Whether the entries in common between [before] and [after] are in a
+  /// different order.
   static bool _reordered(Object? before, Object? after) {
     final a = before as List? ?? const [], b = after as List? ?? const [];
     return a.where(b.contains).join('\n') != b.where(a.contains).join('\n');
   }
 
-  /// Rimette l'ordine della versione [id] di [user] (playlist e canali) e
-  /// restituisce la parte che tiene chi mostra i canali; `null` se non c'è più.
-  /// Dopo averla rimessa a posto va chiamata [recordOrder].
+  /// Puts back the order of version [id] of [user] (playlists and channels) and
+  /// returns the part kept by whoever shows the channels; `null` if it no
+  /// longer exists. After putting that back in place, [recordOrder] must be
+  /// called.
   Map<String, Object?>? restoreOrder(String user, int id) => _transaction(() {
     final parts = history.content(HistoryScope.order, user, id);
     if (parts == null) return null;
@@ -1345,11 +1349,11 @@ final class LibraryStore {
         '${two(t.hour)}:${two(t.minute)}';
   }
 
-  /// Come si chiama in cronologia il ripristino della versione [id].
+  /// What the restore of version [id] is called in the history.
   String restoreLabel(int id) => _restored(history.timeOf(id));
 
-  /// Playlist modificabile com'era nella versione [versionId] (con le madri e
-  /// la scelta "segue/ferma" di adesso), o `null` se non c'è più.
+  /// Editable playlist as it was in version [versionId] (with the parents and
+  /// the "follow/frozen" choice of now), or `null` if it no longer exists.
   DerivedState? editorVersion(String id, int versionId) {
     final parts = history.content(HistoryScope.editor, id, versionId);
     final now = derivedState(id);
@@ -1365,9 +1369,8 @@ final class LibraryStore {
     );
   }
 
-  /// Impostazioni e scelte della playlist [id] nella versione [versionId],
-  /// oppure `null` se non c'è più. Le scelte salvate da edizioni precedenti non
-  /// hanno le impostazioni.
+  /// Settings and choices of playlist [id] in version [versionId], or `null` if
+  /// it no longer exists. Choices saved by earlier editions have no settings.
   ({PlaylistSource source, SourceChoices choices, bool keptLink})?
   playlistVersion(String id, int versionId) {
     final parts = history.content(HistoryScope.playlist, id, versionId);
@@ -1378,7 +1381,7 @@ final class LibraryStore {
     final s = old['settings'];
     if (s is! Map) return (source: now, choices: choices, keptLink: false);
     var location = s['location'] as String;
-    // Le credenziali di adesso non devono arrivare a un server diverso.
+    // Today's credentials must not reach a different server.
     final other =
         location != now.location &&
         now.kind == SourceKind.url &&
@@ -1404,8 +1407,8 @@ final class LibraryStore {
     );
   }
 
-  /// Differenze dalla versione [from] alla versione [to] (`null` = com'è
-  /// adesso) di [target].
+  /// Differences from version [from] to version [to] (`null` = as it is now) of
+  /// [target].
   VersionDiff? compareVersions(
     HistoryScope scope,
     String target,
@@ -1536,7 +1539,7 @@ final class LibraryStore {
     }
   }
 
-  /// Da una chiave come `name:rai 1@s1` a `rai 1`.
+  /// From a key such as `name:rai 1@s1` to `rai 1`.
   static String _channelName(String key) => key
       .replaceFirst(RegExp(r'^\w+:'), '')
       .replaceFirst(RegExp(r'@[^@]*$'), '');
@@ -1547,14 +1550,14 @@ final class LibraryStore {
     [sourceId, sourceId, keep],
   );
 
-  // ------------------------------------------- cronologia degli aggiornamenti
+  // ------------------------------------------------------- history of updates
 
-  /// Aggiornamenti tenuti per sorgente nella cronologia.
+  /// Updates kept per source in the history.
   static const changeHistoryLimit = 50;
 
-  /// Confronta [entries] con il riassunto dell'aggiornamento precedente,
-  /// registra le differenze e salva il nuovo riassunto. Restituisce `null`
-  /// alla prima importazione (niente con cui confrontare) o se nulla cambia.
+  /// Compares [entries] with the summary of the previous update, records the
+  /// differences and saves the new summary. Returns `null` at the first import
+  /// (nothing to compare with) or if nothing changes.
   PlaylistChanges? recordUpdate(
     String sourceId,
     List<EntrySummary> entries, {
@@ -1616,7 +1619,7 @@ final class LibraryStore {
     return result;
   }
 
-  /// Aggiornamenti con cambiamenti, dal più recente.
+  /// Updates with changes, most recent first.
   List<ChangeRecord> changeHistory(String sourceId, {int limit = 20}) => [
     for (final r in _db.select(
       'SELECT * FROM source_change WHERE source_id = ? '
@@ -1640,11 +1643,11 @@ final class LibraryStore {
       ),
   ];
 
-  /// Orologio (sostituibile nei test).
+  /// Clock (replaceable in tests).
   DateTime Function() clock = DateTime.now;
   DateTime _now() => clock();
 
-  /// Separatori dei gruppi gerarchici (predefiniti se mai impostati).
+  /// Separators of hierarchical groups (the defaults if never set).
   List<String> get groupSeparators {
     final r = _db.select(
       "SELECT value FROM setting WHERE key = 'group_separators'",
@@ -1659,7 +1662,7 @@ final class LibraryStore {
     [jsonEncode(value)],
   );
 
-  /// Imposta (o toglie, con `null`) la variante preferita di un canale.
+  /// Sets (or removes, with `null`) a channel's preferred variant.
   void setPreferredVariant(ChannelKey channel, VariantKey? variant) {
     if (variant == null) {
       _db.execute('DELETE FROM preferred_variant WHERE channel_key = ?', [
@@ -1673,15 +1676,15 @@ final class LibraryStore {
     }
   }
 
-  /// "Separa" manuale di una variante (o annullamento).
+  /// Manual "Separate" of a variant (or its undo).
   void setSplit(VariantKey v, bool split) => _flag('split_variant', v, split);
 
-  /// Esclude (o riammette) una variante come destinazione del failover.
+  /// Excludes (or readmits) a variant as a failover destination.
   void setExcludedFromFailover(VariantKey v, bool excluded) =>
       _flag('excluded_variant', v, excluded);
 
-  /// Conferma che [variants] sono lo stesso canale. Se qualcuna fa già parte
-  /// di una conferma precedente, i gruppi vengono fusi.
+  /// Confirms that [variants] are the same channel. If any is already part of
+  /// an earlier confirmation, the groups are merged.
   void confirmSameChannel(Set<VariantKey> variants) {
     if (variants.length < 2) return;
     _transaction(() {
@@ -1718,7 +1721,7 @@ final class LibraryStore {
     });
   }
 
-  /// Toglie una variante dalla sua conferma di "stesso canale".
+  /// Removes a variant from its "same channel" confirmation.
   void unlinkVariant(VariantKey v) => _transaction(() {
     _db.execute(
       'DELETE FROM link_member '
@@ -1730,7 +1733,7 @@ final class LibraryStore {
 
   // -------------------------------------------------------------- favourites
 
-  /// Crea una lista di preferiti in fondo all'elenco; restituisce l'id.
+  /// Creates a list of favourites at the end; returns the id.
   int createFavoriteList(String name) {
     _db.execute(
       'INSERT INTO favorite_list(name, position) '
@@ -1757,7 +1760,7 @@ final class LibraryStore {
     _setOrder('favorite_list', 'id', ids, keyFilter: null);
   });
 
-  /// Aggiunge un canale in fondo alla lista (nessun effetto se c'è già).
+  /// Adds a channel at the end of the list (no effect if it is already there).
   void addFavorite(int listId, ChannelKey channel) => _db.execute(
     'INSERT OR IGNORE INTO favorite VALUES (?, ?, '
     '(SELECT coalesce(max(position) + 1, 0) FROM favorite WHERE list_id = ?))',
@@ -1769,7 +1772,7 @@ final class LibraryStore {
     [listId, channel.value],
   );
 
-  /// Canali di una lista, nel suo ordine.
+  /// Channels of a list, in its order.
   List<ChannelKey> favorites(int listId) => [
     for (final r in _db.select(
       'SELECT channel_key FROM favorite WHERE list_id = ? ORDER BY position',
@@ -1778,7 +1781,7 @@ final class LibraryStore {
       ChannelKey(r.columnAt(0) as String),
   ];
 
-  /// Liste che contengono il canale (per l'icona "preferito").
+  /// Lists that contain the channel (for the "favourite" icon).
   List<int> listsContaining(ChannelKey channel) => [
     for (final r in _db.select(
       'SELECT f.list_id FROM favorite f JOIN favorite_list l '
@@ -1788,7 +1791,7 @@ final class LibraryStore {
       r.columnAt(0) as int,
   ];
 
-  /// Nuovo ordine della lista: i canali non citati restano in fondo.
+  /// New order of the list: channels not mentioned stay at the end.
   void setFavoriteOrder(int listId, List<ChannelKey> order) => _transaction(() {
     _setOrder(
       'favorite',
@@ -1798,7 +1801,7 @@ final class LibraryStore {
     );
   });
 
-  /// La lista diventa proprio [channels], in quest'ordine.
+  /// The list becomes exactly [channels], in this order.
   void setFavorites(int listId, List<ChannelKey> channels) => _transaction(() {
     _db.execute('DELETE FROM favorite WHERE list_id = ?', [listId]);
     for (final k in channels) {
@@ -1808,12 +1811,12 @@ final class LibraryStore {
 
   // ---------------------------------------------------------- custom order
 
-  /// Salva l'ordine personalizzato dei canali del gruppo [groupPathKey]
-  /// (`GroupNode.pathKey`). Lista vuota = torna all'ordine della playlist.
+  /// Saves the custom order of the channels of group [groupPathKey]
+  /// (`GroupNode.pathKey`). Empty list = back to the playlist order.
   void setCustomOrder(String groupPathKey, List<ChannelKey> order) =>
       setCustomOrders({groupPathKey: order});
 
-  /// Come [setCustomOrder], per più gruppi insieme.
+  /// Like [setCustomOrder], for several groups together.
   void setCustomOrders(Map<String, List<ChannelKey>> orders) => _transaction(
     () {
       for (final MapEntry(key: groupPathKey, value: order) in orders.entries) {
@@ -1834,9 +1837,9 @@ final class LibraryStore {
     },
   );
 
-  /// Chiude l'archivio.
-  /// Backup coerente "a caldo" della libreria in [destination] (un solo
-  /// file, senza `-wal`/`-shm`; non deve esistere).
+  /// Closes the database.
+  /// Consistent "hot" backup of the library in [destination] (a single file,
+  /// without `-wal`/`-shm`; it must not exist).
   void backup(String destination) => backupDatabase(_db, destination);
 
   void close() => _db.close();
@@ -1863,14 +1866,14 @@ final class LibraryStore {
     _vkArgs(v),
   );
 
-  /// Una conferma con un solo membro non serve più a nulla.
+  /// A confirmation with a single member is of no use any more.
   void _dropSingletonLinks() => _db.execute(
     'DELETE FROM link_member WHERE link_id IN '
     '(SELECT link_id FROM link_member GROUP BY link_id HAVING count(*) < 2)',
   );
 
-  /// Riscrive `position`: prima [keys] nell'ordine dato, poi gli altri nel
-  /// loro ordine attuale.
+  /// Rewrites `position`: first [keys] in the given order, then the others in
+  /// their current order.
   void _setOrder(
     String table,
     String keyColumn,
@@ -1902,7 +1905,7 @@ final class LibraryStore {
   }
 
   T _transaction<T>(T Function() body) {
-    // Già dentro una transazione: si fa parte di quella.
+    // Already inside a transaction: this becomes part of it.
     if (!_db.autocommit) return body();
     _db.execute('BEGIN IMMEDIATE');
     try {
@@ -1917,6 +1920,6 @@ final class LibraryStore {
 }
 
 extension on Uri {
-  /// Schema, host e porta, anche per indirizzi strani.
+  /// Scheme, host and port, for strange addresses too.
   String get place => '$scheme://$host:$port';
 }

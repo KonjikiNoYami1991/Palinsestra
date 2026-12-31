@@ -1,2 +1,2 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Moduli finti di Kodi: questa cartella va messa in testa a `sys.path` dal worker."""
+"""Fake Kodi modules: the worker must put this folder at the front of `sys.path`."""

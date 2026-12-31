@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Canali WorldLiveTV per Palinsestra Server senza Docker. Lo mette in funzione
-# `install/server-linux.sh --worldlivetv`; risponde solo a questa macchina.
+# WorldLiveTV channels for Palinsestra Server without Docker. `install/server-linux.sh
+# --worldlivetv` sets it up; it only answers this machine.
 [Unit]
 Description=Palinsestra, WorldLiveTV channels
 After=network-online.target

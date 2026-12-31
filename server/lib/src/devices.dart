@@ -11,9 +11,9 @@ import 'access.dart';
 import 'lists.dart';
 import 'vault.dart';
 
-/// Chiavi d'accesso ai dispositivi, in un file leggibile solo da chi avvia il
-/// server. Sta nei dati e non accanto alle credenziali, che possono essere in
-/// sola lettura.
+/// Access keys to the devices, in a file readable only by whoever starts the
+/// server. It lives in the data and not next to the credentials, which may be
+/// read-only.
 final class DeviceKeys implements CredentialVault {
   DeviceKeys(this._store);
 
@@ -36,7 +36,7 @@ final class DeviceKeys implements CredentialVault {
   Future<void> delete(String id) => _store.delete(id);
 }
 
-/// La stessa sincronia dell'app, per chi è sempre acceso.
+/// The app's own sync, for whoever is always on.
 final class _Sync extends ListSyncService {
   _Sync({
     required super.manager,
@@ -45,7 +45,7 @@ final class _Sync extends ListSyncService {
     super.every,
     super.log,
   }) : super(
-         // Le modifiche devono arrivare poco dopo che la TV si riaccende.
+         // The edits must arrive shortly after the TV is switched back on.
          maxWait: const Duration(minutes: 1),
          seekEvery: const Duration(minutes: 30),
        );
@@ -55,9 +55,9 @@ final class _Sync extends ListSyncService {
       error is VaultReadOnlyException ? '$error' : super.problemOf(error);
 }
 
-/// TV, telefoni e computer associati al server, che ne tiene uguali le
-/// playlist. Ricerca, codice e regole sono quelli dell'app
-/// ([DeviceService], [ListSyncService]).
+/// TVs, phones and computers paired with the server, which keeps their
+/// playlists equal. Search, code and rules are the app's ([DeviceService],
+/// [ListSyncService]).
 final class ServerDevices {
   ServerDevices(
     this.lists, {
@@ -98,15 +98,15 @@ final class ServerDevices {
   ManagedDevice? operator [](String id) =>
       service.devices.where((d) => d.id == id).firstOrNull;
 
-  /// Cerca nella rete di casa. In un container le schede mostrano solo la rete
-  /// interna: quella vera si ricava da come chi amministra ha aperto la pagina
-  /// ([hosts], e [client], il suo indirizzo).
+  /// Searches the home network. In a container the network cards only show the
+  /// internal network: the real one is worked out from how the administrator
+  /// opened the page ([hosts], and [client], their address).
   Future<void> search(Iterable<String> hosts, InternetAddress? client) async {
     if (service.searching) return;
     unawaited(service.search(near: await neighbours(hosts, client)));
   }
 
-  /// Indirizzi che dicono qual è la rete di casa.
+  /// Addresses that tell which one the home network is.
   static Future<List<InternetAddress>> neighbours(
     Iterable<String> hosts,
     InternetAddress? client,
@@ -125,7 +125,7 @@ final class ServerDevices {
           ).timeout(const Duration(seconds: 2)),
         );
       } on Exception {
-        // Un nome che qui non si risolve non aiuta.
+        // A name that does not resolve here is no help.
       }
     }
     if (client != null) near.add(client);
@@ -159,8 +159,8 @@ final class ServerDevices {
   };
 }
 
-/// Permessi della pagina «Gruppi e ordine» (`tv/remote/`): li dà quella di
-/// amministrazione, così il suo token non resta nel browser.
+/// Permissions of the "Groups and order" page (`tv/remote/`): the
+/// administration page grants them, so its token does not stay in the browser.
 final class ListsPageTokens {
   static const _life = Duration(hours: 12);
   final _all = <String, DateTime>{};

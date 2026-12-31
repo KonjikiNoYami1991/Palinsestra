@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// La pagina per guardare dal browser: accesso, canali, video. Guida, film,
-// registrazioni e ricerca stanno in library.js, il lettore in player.js.
-// I testi arrivano dalle playlist: si scrivono sempre come testo, mai HTML.
+// The page for watching from the browser: login, channels, video. Guide, films, recordings and
+// search are in library.js, the player in player.js. The texts come from the playlists: they are
+// always written as text, never HTML.
 'use strict';
 const VIEWER = 'palinsestra-web', LAST = 'palinsestra-web-last', VERSIONS = 'palinsestra-web-versions', ADMIN = 'palinsestra-token';
 const ALL = 'Tutti i canali', FAVORITES = 'Preferiti';
@@ -11,12 +11,12 @@ const ALL = 'Tutti i canali', FAVORITES = 'Preferiti';
 let me = null;             // { token, control, name, admin }
 let features = {};
 let channels = [], byId = new Map(), groups = [], playlists = [], numbered = false;
-let shown = [];            // canali dell'elenco, filtrati
+let shown = [];            // channels of the list, filtered
 let group = null, cursor = -1;
 let shared = { rev: 0, state: { favorites: {}, reminders: {}, series: {} } };
-const now = new Map();     // canale → { now, next, until }
+const now = new Map();     // channel → { now, next, until }
 
-// ------------------------------------------------------------------- mattoni
+// ----------------------------------------------------------- building blocks
 
 const ICONS = {
   tv: 'M3 6h18v12H3zM8 21h8', guide: 'M3 5h18v14H3zM3 10h18M9 10v9M15 10v9', film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4', series: 'M3 8h18v12H3zM8 3l4 5 4-5',
@@ -35,12 +35,12 @@ function icon(name, full) {
   e.append(p);
   return e;
 }
-/// Un elemento: make('p', { class: 'x', onclick }, 'testo', altro…).
+/// An element: make('p', { class: 'x', onclick }, 'text', others…).
 function make(tag, props, ...inside) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
     if (v === undefined || v === null || v === false) continue;
-    // `style` come attributo lo vieta la politica della pagina.
+    // The page's policy forbids `style` as an attribute.
     if (k === 'style') e.style.cssText = v;
     else if (k.startsWith('on') || k === 'value' || k === 'checked' || k === 'disabled') e[k] = v; else e.setAttribute(k, v === true ? '' : v);
   }
@@ -62,19 +62,19 @@ function say(text, act) {
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, act ? 30000 : 5000);
 }
 
-/// Richiesta al server. Con [control] vale il permesso di registrare.
+/// Request to the server. With [control] the recording permission applies.
 async function api(method, path, body, control) {
   const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + (control && me.control ? me.control : me.token) }, body: body === undefined ? undefined : JSON.stringify(body) })
     .catch(() => { throw new Error('Il server non risponde.'); });
   const data = await r.json().catch(() => null);
   if (r.status === 401 && !control) { leave(); throw new Error('Il tuo accesso non vale più: entra di nuovo.'); }
   if (!r.ok && !(r.status === 409 && data && data.state)) throw new Error((data && data.message) || 'Il server risponde con un errore (' + r.status + ').');
-  // Un altro dispositivo è arrivato prima: `data` è lo stato di adesso.
+  // Another device got there first: `data` is the current state.
   if (r.status === 409) data.conflict = true;
   return data;
 }
 const read = (path, control) => api('GET', path, undefined, control);
-/// Fa [work] e, se non riesce, dice perché.
+/// Does [work] and, if it fails, says why.
 async function attempt(work) { try { return await work(); } catch (e) { say(e.message); return undefined; } }
 
 function openCard(title, ...inside) {
@@ -86,7 +86,7 @@ const closeCard = () => { if ($('card').open) $('card').close(); };
 $('card').onclick = (e) => { if (e.target === $('card')) closeCard(); };
 $('card').querySelector('.close').append(icon('close'));
 
-// Un logo nero su fondo scuro sparirebbe: allora il fondo si schiarisce.
+// A black logo on a dark background would vanish: then the background is lightened.
 const sample = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 sample.canvas.width = sample.canvas.height = 24;
 function logo(c) {
@@ -104,14 +104,14 @@ function logo(c) {
         let clear = 0, dark = 0, seen = 0;
         for (let i = 0; i < data.length; i += 4) if (data[i + 3] < 40) clear++; else { seen++; if (data[i] + data[i + 1] + data[i + 2] < 220) dark++; }
         e.classList.toggle('light', clear > 40 && dark > seen * 0.3);
-      } catch { e.classList.add('light'); } // di un altro sito: non si può guardare dentro
+      } catch { e.classList.add('light'); } // from another site: we cannot look inside
     };
     image.src = c.logo;
   }
   return e;
 }
 
-// ------------------------------------------------------------------- accesso
+// --------------------------------------------------------------------- login
 
 let codeTurn = 0;
 async function showCode() {
@@ -135,15 +135,15 @@ async function showCode() {
   }
 }
 
-/// Entra con un token qualsiasi: quello di amministrazione non si usa per
-/// guardare, si tiene da parte per l'altra pagina.
+/// Logs in with any token: the administration one is not used for watching, it is kept aside for
+/// the other page.
 async function enter(token, remember) {
   const r = await fetch('web/me', { headers: { Authorization: 'Bearer ' + token } }).catch(() => { throw new Error('Il server non risponde.'); });
   if (r.status === 401) throw new Error('Il token non è valido: controlla di averlo copiato per intero.');
   if (!r.ok) throw new Error('Il server risponde con un errore (' + r.status + ').');
   me = await r.json();
   if (me.admin) {
-    try { sessionStorage.setItem(ADMIN, token); } catch { /* pazienza */ }
+    try { sessionStorage.setItem(ADMIN, token); } catch { /* never mind */ }
     if (remember) store.set(ADMIN, token);
   }
   store.set(VIEWER, JSON.stringify(me));
@@ -156,7 +156,7 @@ function leave() {
   me = null;
   store.set(VIEWER, null);
   store.set(ADMIN, null);
-  try { sessionStorage.removeItem(ADMIN); } catch { /* pazienza */ }
+  try { sessionStorage.removeItem(ADMIN); } catch { /* never mind */ }
   location.hash = '';
   location.reload();
 }
@@ -169,7 +169,7 @@ $('enter').onsubmit = (e) => {
 };
 $('leave').onclick = leave;
 
-// ------------------------------------------------------------------ percorsi
+// -------------------------------------------------------------------- routes
 
 const SECTIONS = [
   ['canali', 'tv', 'Canali'], ['guida', 'guide', 'Guida TV'], ['film', 'film', 'Film', () => features.films], ['serie', 'series', 'Serie', () => features.films],
@@ -203,7 +203,7 @@ $('search').onsubmit = (e) => {
   location.hash = '#/cerca/' + encodeURIComponent(text);
 };
 
-// -------------------------------------------------------------------- canali
+// ------------------------------------------------------------------ channels
 
 let loadTimer;
 async function begin() {
@@ -241,11 +241,11 @@ function makeGroups() {
   const lcn = channels.filter((c) => c.lcn || c.number).length ? [...channels].sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9)) : channels;
   const byName = new Map(), mine = favorites();
   for (const c of channels) { if (!byName.has(c.groupName)) byName.set(c.groupName, []); byName.get(c.groupName).push(c); }
-  // L'ordine di «Tutti» lo decide il server, uguale su TV e app: posizioni nell'elenco dei canali, con le
-  // versioni di quella playlist se il canale sta in più gruppi.
+  // The server decides the order of "All", the same on TV and app: positions in the channel list, with
+  // that playlist's versions if the channel is in several groups.
   const lists = playlists.filter((p) => p.channels.length), one = lists.length === 1;
   const whole = (p) => p.channels.map((x) => (typeof x === 'number' ? channels[x] : { ...channels[x.at], variants: x.variants }));
-  // Una chiave a parte: un gruppo della playlist può chiamarsi «Preferiti» o «Tutti i canali».
+  // A separate key: a group of the playlist may be called "Favourites" or "All channels".
   groups = [
     { key: ALL, name: ALL, list: one ? whole(lists[0]) : lcn.filter((c) => !c.again) },
     ...(mine.size ? [{ key: FAVORITES, name: FAVORITES, list: channels.filter((c) => mine.has(c.id)) }] : []),
@@ -299,7 +299,7 @@ const SHORT = { drm: 'Protetto (DRM): non nel browser', dash: 'DASH: non nel bro
 
 const percent = (p) => { const a = Date.parse(p.start), b = Date.parse(p.stop); return Math.max(0, Math.min(100, (Date.now() - a) / (b - a) * 100)); };
 
-// Solo le righe visibili: una lista può avere decine di migliaia di canali.
+// Only the visible rows: a list can have tens of thousands of channels.
 const ROW = 64;
 function drawRows(empty) {
   const box = $('channels'), first = Math.max(0, Math.floor(box.scrollTop / ROW) - 4), last = Math.min(shown.length, first + Math.ceil(box.clientHeight / ROW) + 8);
@@ -368,15 +368,15 @@ function askNow(list) {
       }
       if (document.body.dataset.view === 'live') drawRows();
       drawAbout();
-    } catch { /* senza guida si guarda lo stesso */ }
+    } catch { /* without a guide you can watch just the same */ }
   }, 200);
 }
 setInterval(() => { if (me && !document.hidden) { if (document.body.dataset.view === 'live') drawRows(); if (player.item && player.item.channel) askNow([player.item.channel]); drawAbout(); } }, 30000);
 
-// ------------------------------------------------- preferiti e promemoria
+// ----------------------------------------------- favourites and reminders
 
-/// Cambia lo stato in comune con le app; se intanto l'ha cambiato un altro
-/// dispositivo si riparte da ciò che c'è adesso.
+/// Changes the state shared with the apps; if another device has changed it in the meantime it
+/// starts again from what is there now.
 async function changeShared(change) {
   let state = await read('sync');
   for (let i = 0; i < 5; i++) {
@@ -416,7 +416,7 @@ setInterval(() => {
 const chosen = () => { try { return JSON.parse(store.get(VERSIONS)) || {}; } catch { return {}; } };
 const versionOf = (c) => (c.variants && (c.variants.find((v) => v.id === chosen()[c.id]) || c.variants[0])) || c;
 
-/// Guarda un canale.
+/// Watch a channel.
 function play(c, quiet) {
   if (!quiet) store.set(LAST, c.id);
   $('stage').hidden = false;
@@ -439,8 +439,8 @@ function play(c, quiet) {
   });
   opened();
 }
-let blocked = null;        // canale scelto che nel browser non va
-/// Guarda qualcosa che ha una fine: film, replica, registrazione.
+let blocked = null;        // chosen channel that does not work in the browser
+/// Watch something that has an end: film, catch-up, recording.
 function playItem(item) {
   closeCard();
   blocked = null;
@@ -479,7 +479,7 @@ function notice(text, busy, actions) {
   $('spin').firstElementChild.textContent = busy || '';
 }
 const linkActions = (c) => [['Copia il link per un altro lettore', () => showLink(c)]];
-/// YouTube e Twitch: solo col loro lettore ufficiale.
+/// YouTube and Twitch: only with their official player.
 function offer(o, c) {
   notice('«' + ((c || (player.item && player.item.channel) || {}).name || 'Questo canale') + '» si guarda su ' + o.service + '.', '', [['Apri ' + o.service, () => window.open(o.url, '_blank', 'noopener')]]);
 }
@@ -540,7 +540,7 @@ function drawFacts() {
 $('facts').ontoggle = drawFacts;
 setInterval(drawFacts, 2000);
 
-// Un canale: il link del server, e quello del fornitore solo a chi può.
+// A channel: the server's link, and the provider's only for those allowed.
 function showLink(c) {
   attempt(async () => {
     const { versions, provider } = await read('tv/link?channel=' + encodeURIComponent(c.id));
@@ -552,7 +552,7 @@ function showLink(c) {
   });
 }
 async function copy(text) {
-  try { await navigator.clipboard.writeText(text); say('Copiato.'); return; } catch { /* in http non c'è */ }
+  try { await navigator.clipboard.writeText(text); say('Copiato.'); return; } catch { /* not available over http */ }
   const f = make('textarea', { value: text });
   ($('card').open ? $('card') : document.body).append(f);
   f.select();
@@ -561,7 +561,7 @@ async function copy(text) {
   say(ok ? 'Copiato.' : 'Copia non riuscita: seleziona il link e premi Ctrl+C.');
 }
 
-// ------------------------------------------------------------------- comandi
+// ------------------------------------------------------------------ controls
 
 const labels = {
   'c-play': () => (player.video && !player.video.paused ? ['pause', 'Pausa'] : ['play', 'Riprendi']), 'c-back': () => ['back', 'Indietro di 10 secondi'], 'c-forward': () => ['forward', 'Avanti di 30 secondi'],
@@ -643,7 +643,7 @@ document.addEventListener('keydown', (e) => {
   if (act) { e.preventDefault(); awake(); act(); }
 });
 
-/// Riapre da dove si era rimasti, senza far partire niente da solo.
+/// Reopens where you left off, without starting anything by itself.
 function resume() {
   const c = byId.get(store.get(LAST));
   if (!c || player.item || c.blocked || c.official) return;
@@ -655,14 +655,14 @@ function resume() {
   askNow([c]);
 }
 
-// L'indirizzo personale porta il token dopo «#»: non arriva a nessun server, e
-// sparisce subito anche dalla barra e dalla cronologia.
+// The personal address carries the token after "#": it reaches no server, and disappears right away
+// from the address bar and the history too.
 (async () => {
   const given = /^#entra=([\w-]+)$/.exec(location.hash);
   if (given) {
     history.replaceState(null, '', location.pathname);
     try { await enter(given[1]); return; } catch (e) { say(e.message); }
   }
-  try { me = JSON.parse(store.get(VIEWER)); } catch { /* si entra di nuovo */ }
+  try { me = JSON.parse(store.get(VIEWER)); } catch { /* log in again */ }
   if (me && me.token) { me.admin = me.admin || !!store.get(ADMIN); begin(); } else { me = null; showCode(); }
 })();

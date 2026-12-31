@@ -143,7 +143,7 @@ void main() {
         doc.headerAttributes['url-tvg'],
         '$base/xmltv.php?username=io&password=segre%2Fta',
       );
-      // Il replay usa l'ora del server (qui un'ora avanti).
+      // Catch-up uses the server's time (here one hour ahead).
       final info = catchupOf(uno)!;
       expect(info.days, 3);
       expect(

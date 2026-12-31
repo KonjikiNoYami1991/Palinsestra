@@ -12,7 +12,7 @@ const ME = 'Questa TV non può registrare. Chi amministra il server deve collega
 /// Che cosa permette il server (`null` = versione che non lo dice).
 let features = null;
 
-/// Richiesta al server. Con [control] vale il permesso di registrare.
+/// Request to the server. With [control] the recording permission applies.
 async function ask(method, path, body, control) {
   if (host) return { status: 200, data: await host.ask(method, path, body) };
   const r = await fetch(path, {
@@ -210,7 +210,7 @@ function find() {
 /// Ridisegna solo se [p] è ancora la pagina aperta.
 const redraw = (p) => { if (panel() === p) drawPanel(); };
 
-// -------------------------------------------------- preferiti e promemoria
+// ------------------------------------------------ favourites and reminders
 
 // Gli stessi dell'app, tenuti in comune dal server (`/sync`).
 let shared = { rev: 0, state: { favorites: {}, reminders: {}, series: {} } };
@@ -464,7 +464,7 @@ function finished(item, total) {
   remember(changes);
 }
 
-// Film cominciati, visti e «La mia lista»: in comune tra i dispositivi.
+// Films begun, watched and "My list": shared among the devices.
 const seen = { entries: new Map(), list: new Map() };
 const keyOf = (x) => x.kind + '/' + x.id;
 function takeSeen(data) { for (const part of ['entries', 'list']) seen[part] = new Map(data[part].filter((x) => !x.removed).map((x) => [keyOf(x), x])); }
@@ -594,7 +594,7 @@ function openTitle(kind, t) {
   attempted(async () => { [d] = await Promise.all([read('tv/films/' + kind + '/' + t.id), loadSeen()]); redraw(p); }).then(() => { if (!d) { p.empty = 'Scheda non disponibile.'; redraw(p); } });
 }
 
-// ----------------------------------------------------------- registrazioni
+// -------------------------------------------------------------- recordings
 
 /// Registrare è permesso solo alle TV collegate da chi amministra.
 async function recorder(method, path, body) {

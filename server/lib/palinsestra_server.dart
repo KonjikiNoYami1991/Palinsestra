@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Server facoltativo di Palinsestra: libreria, guida e stream condivisi tra
-/// tutti i dispositivi di casa.
+/// Palinsestra's optional server: library, guide and streams shared among all
+/// the devices at home.
 library;
 
 export 'package:stream_core/stream_core.dart';

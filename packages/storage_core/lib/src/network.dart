@@ -4,9 +4,9 @@
 import 'dart:async';
 import 'dart:io';
 
-/// Preferenze di rete valide per tutto il processo: proxy, attese,
-/// User-Agent. Ogni isolate ha le sue: chi le cambia le manda anche a quello
-/// degli archivi.
+/// Network preferences for the whole process: proxy, waits, User-Agent. Each
+/// isolate has its own: whoever changes them also sends them to the databases'
+/// one.
 final class NetworkOptions {
   const NetworkOptions({
     this.proxy,
@@ -19,16 +19,17 @@ final class NetworkOptions {
 
   static NetworkOptions current = const NetworkOptions();
 
-  /// `host:porta` di un proxy HTTP; `null` = quello delle variabili
-  /// d'ambiente (`HTTP_PROXY`, `HTTPS_PROXY`), se ci sono.
+  /// `host:port` of an HTTP proxy; `null` = that of the environment variables
+  /// (`HTTP_PROXY`, `HTTPS_PROXY`), if any.
   final String? proxy;
 
-  /// Attesa massima per collegarsi.
+  /// Maximum wait for connecting.
   final Duration timeout;
   final String userAgent;
 
-  /// Proxy scritto a mano, ripulito: `http://` davanti e barra in fondo non
-  /// servono. [FormatException] se non è un proxy HTTP `host:porta`.
+  /// Proxy typed by hand, cleaned up: the leading `http://` and the trailing
+  /// slash are not needed. [FormatException] if it is not an HTTP proxy
+  /// `host:port`.
   static String? parseProxy(String text) {
     var t = text.trim();
     if (t.isEmpty) return null;
@@ -42,7 +43,7 @@ final class NetworkOptions {
     }
     if (uri.host.isEmpty ||
         uri.host.contains('%') ||
-        // `hasPort` tace sulla porta 80.
+        // `hasPort` keeps quiet about port 80.
         !RegExp(r':\d+/?$').hasMatch(t) ||
         uri.port < 1 ||
         uri.port > 65535 ||
@@ -54,7 +55,7 @@ final class NetworkOptions {
     return '$host:${uri.port}';
   }
 
-  /// Il computer stesso e la rete di casa non passano mai dal proxy.
+  /// The computer itself and the home network never go through the proxy.
   static bool isLocal(String host) {
     final ip = InternetAddress.tryParse(host);
     if (ip == null) {
@@ -70,9 +71,9 @@ final class NetworkOptions {
         : b[0] & 0xfe == 0xfc;
   }
 
-  /// VPN accese e che cosa ci passa. Anche queste vanno date a ogni isolate.
-  /// Quando cambiano, i collegamenti diretti che ora toccano a una VPN si
-  /// chiudono: ripartono da soli, ma dal tunnel.
+  /// VPNs that are on and what goes through them. These too must be given to
+  /// every isolate. When they change, the direct connections that now belong to
+  /// a VPN are closed: they start again by themselves, but through the tunnel.
   static NetworkRoutes get routes => _routes;
   static NetworkRoutes _routes = const NetworkRoutes();
   static set routes(NetworkRoutes value) {
@@ -89,36 +90,36 @@ final class NetworkOptions {
     sync: true,
   );
 
-  /// Accensione, spegnimento e riavvio delle VPN, e cambi delle regole.
+  /// VPNs switched on, off and restarted, and changes to the rules.
   static Stream<NetworkRoutes> get routesChanges => _routesChanges.stream;
 
   static final _zoneKey = Object();
 
-  /// Esegue [body], e tutto quello che ne nasce, per conto di [targets] (un
-  /// canale, i suoi gruppi, la sua playlist: dal più preciso al più largo).
-  /// Le richieste di rete seguono la prima regola che trovano.
+  /// Runs [body], and everything that comes from it, on behalf of [targets] (a
+  /// channel, its groups, its playlist: from the most specific to the widest).
+  /// Network requests follow the first rule they find.
   static R via<R>(List<String> targets, R Function() body) =>
       runZoned(body, zoneValues: {_zoneKey: targets});
 
-  /// Per conto di chi si sta lavorando adesso (vedi [via]).
+  /// On whose behalf work is being done now (see [via]).
   static List<String> get targets =>
       Zone.current[_zoneKey] as List<String>? ?? const [];
 
-  /// La VPN da cui passa adesso [targets]; `null` = rete normale, anche
-  /// perché la VPN è ferma e non è stato chiesto di bloccare.
+  /// The VPN [targets] go through now; `null` = normal network, also because
+  /// the VPN is down and blocking was not requested.
   static NetworkTunnel? tunnelFor(List<String> targets) {
     final t = _routes.of(targets);
     return t == null || (t.proxy == null && !t.block) ? null : t;
   }
 
-  /// Come [tunnelFor], per chi si sta lavorando adesso.
+  /// Like [tunnelFor], for whoever work is being done for now.
   static NetworkTunnel? get tunnel => tunnelFor(targets);
 
-  /// Collegamenti aperti fuori dai tunnel, tranne quelli in casa.
+  /// Connections open outside the tunnels, except those at home.
   static final _direct = <Socket, (String, List<String>)>{};
 
-  /// Proxy da usare per [url], o `null` per andare diretti. Se deve
-  /// passare per forza da una VPN che è ferma lancia [VpnDownException].
+  /// Proxy to use for [url], or `null` to go direct. If it must go through a
+  /// VPN that is down it throws [VpnDownException].
   String? proxyFor(Uri url) => switch (tunnel) {
     final t? =>
       t.covers(url.host) ? t.proxy ?? (throw const VpnDownException()) : null,
@@ -147,11 +148,10 @@ final class NetworkOptions {
     );
   }
 
-  /// Un collegamento diretto appena aperto: da chiudere se poi tocca a una
-  /// VPN.
+  /// A direct connection just opened: to be closed if a VPN then takes over.
   static Socket _watched(Socket s, String host) {
     if (isLocal(s.remoteAddress.address)) return s;
-    // Accesa mentre ci si collegava.
+    // Switched on while connecting.
     if (tunnel?.covers(host) ?? false) {
       s.destroy();
       throw const VpnDownException();
@@ -161,15 +161,15 @@ final class NetworkOptions {
     return s;
   }
 
-  /// Client HTTP che segue sempre le preferenze di adesso, anche se cambiano
-  /// dopo. Con [timeout] l'attesa è quella e basta.
+  /// HTTP client that always follows the current preferences, even if they
+  /// change later. With [timeout] the wait is that and nothing else.
   static HttpClient client({Duration? timeout}) => HttpClient()
     ..connectionTimeout = timeout ?? current.timeout
     ..connectionFactory = _connect
     ..findProxy = (url) => current._find(url);
 
-  /// Collegamento TCP grezzo che rispetta la VPN, per i protocolli che non
-  /// sono HTTP (FTP).
+  /// Raw TCP connection that respects the VPN, for protocols that are not HTTP
+  /// (FTP).
   static Future<Socket> connect(
     String host,
     int port, {
@@ -185,8 +185,9 @@ final class NetworkOptions {
     return _throughProxy(proxy, host, port, timeout);
   }
 
-  /// Un `Socket` già ascoltato non si può più cifrare: la risposta del proxy
-  /// la legge un ponte locale, e chi chiama riceve un collegamento intatto.
+  /// A `Socket` already listened to can no longer be encrypted: a local bridge
+  /// reads the proxy's response, and the caller receives an untouched
+  /// connection.
   static Future<Socket> _throughProxy(
     Uri proxy,
     String host,
@@ -221,7 +222,7 @@ final class NetworkOptions {
       );
       final inner = await accepted.timeout(timeout);
       if (inner.remotePort != near.port) {
-        // Un altro programma si è infilato nel ponte.
+        // Another program slipped into the bridge.
         inner.destroy();
         near.destroy();
         throw const SocketException('Collegamento locale disturbato');
@@ -256,7 +257,7 @@ final class NetworkOptions {
   }
 }
 
-/// Che cosa passa da quale VPN.
+/// What goes through which VPN.
 final class NetworkRoutes {
   const NetworkRoutes({
     this.tunnels = const {},
@@ -264,21 +265,21 @@ final class NetworkRoutes {
     this.everything,
   });
 
-  /// Una VPN sola, per tutto.
+  /// A single VPN, for everything.
   NetworkRoutes.all(NetworkTunnel tunnel)
     : this(tunnels: {'': tunnel}, everything: '');
 
-  /// VPN in uso, per id.
+  /// VPNs in use, by id.
   final Map<String, NetworkTunnel> tunnels;
 
-  /// Canale, gruppo o playlist → id della VPN; `null` = rete normale.
+  /// Channel, group or playlist → id of the VPN; `null` = normal network.
   final Map<String, String?> rules;
 
-  /// VPN di tutto ciò che non ha una regola sua (`null` = rete normale).
+  /// VPN of everything that has no rule of its own (`null` = normal network).
   final String? everything;
 
-  /// Vince la regola del primo bersaglio che ne ha una. Una VPN che non c'è
-  /// più equivale alla rete normale.
+  /// The rule of the first target that has one wins. A VPN that no longer
+  /// exists is the same as the normal network.
   NetworkTunnel? of(List<String> targets) {
     for (final t in targets) {
       if (rules.containsKey(t)) return tunnels[rules[t]];
@@ -294,7 +295,8 @@ final class NetworkRoutes {
     'everything': everything,
   };
 
-  /// Ricevute da un altro processo: se non si capiscono, resta tutto fermo.
+  /// Received from another process: if they cannot be understood, everything
+  /// stays still.
   static NetworkRoutes fromJson(Object? data) => switch (data) {
     {
       'tunnels': final Map<String, Object?> tunnels,
@@ -326,7 +328,7 @@ final class NetworkRoutes {
   int get hashCode => Object.hash(everything, tunnels.length, rules.length);
 }
 
-/// Una VPN: ciò che ci passa va al suo proxy locale, tranne quello di casa.
+/// A VPN: what goes through it is sent to its local proxy, except home traffic.
 final class NetworkTunnel {
   const NetworkTunnel({
     this.proxy,
@@ -334,19 +336,19 @@ final class NetworkTunnel {
     this.block = false,
   });
 
-  /// `127.0.0.1:porta`; `null` = ferma.
+  /// `127.0.0.1:port`; `null` = down.
   final String? proxy;
 
-  /// Reti private che stanno dall'altra parte (`192.168.1.0/24`), come la
-  /// rete di casa quando si è fuori.
+  /// Private networks on the other side (`192.168.1.0/24`), such as the home
+  /// network when you are out.
   final List<String> private;
 
-  /// Da ferma non lascia uscire nulla, invece di passare alla rete normale.
+  /// When down it lets nothing out, instead of switching to the normal network.
   final bool block;
 
-  /// [host] passa dal proxy del tunnel? Il computer stesso e gli indirizzi
-  /// di casa no. I nomi sì, anche quelli di casa (`nas`): il proxy li apre
-  /// direttamente, ma solo se portano davvero a un indirizzo di casa.
+  /// Does [host] go through the tunnel's proxy? The computer itself and home
+  /// addresses do not. Names do, home ones too (`nas`): the proxy opens them
+  /// directly, but only if they really lead to a home address.
   bool covers(String host) {
     final ip = InternetAddress.tryParse(host);
     if (ip == null) return host.toLowerCase() != 'localhost';
@@ -373,7 +375,7 @@ final class NetworkTunnel {
     'block': block,
   };
 
-  /// Ricevuto da un altro processo: se non si capisce, resta fermo.
+  /// Received from another process: if it cannot be understood, it stays down.
   static NetworkTunnel fromJson(Object? data) => switch (data) {
     {'proxy': final String? proxy, 'private': final List<Object?> private} =>
       NetworkTunnel(
@@ -395,7 +397,8 @@ final class NetworkTunnel {
   int get hashCode => Object.hash(proxy, block, private.join(' '));
 }
 
-/// La VPN è ferma e blocca ciò che ci deve passare: la richiesta non parte.
+/// The VPN is down and blocks what must go through it: the request does not
+/// leave.
 final class VpnDownException extends SocketException {
   const VpnDownException() : super('La VPN è ferma e blocca questa richiesta');
 }

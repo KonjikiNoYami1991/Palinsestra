@@ -8,7 +8,7 @@ import 'package:library_core/library_core.dart';
 
 import 'access.dart' show restrictToOwner;
 
-/// Il file delle credenziali manca o è in sola lettura.
+/// The credentials file is missing or read-only.
 final class VaultReadOnlyException implements Exception {
   const VaultReadOnlyException();
 
@@ -19,12 +19,12 @@ final class VaultReadOnlyException implements Exception {
       'aggiungi lì le credenziali a mano e usa i segnaposto nell\'indirizzo';
 }
 
-/// Credenziali del server: lo stesso file JSON di [SecretsFileVault], che si
-/// può anche scrivere se i permessi lo consentono.
+/// The server's credentials: the same JSON file as [SecretsFileVault], which
+/// can also be written if the permissions allow it.
 ///
-/// Con un file in sola lettura (secret di Docker) le credenziali delle guide
-/// dichiarate dalle playlist restano in memoria: si ricavano di nuovo a ogni
-/// avvio. Quelle delle playlist invece vanno salvate, e [write] fallisce.
+/// With a read-only file (Docker secret) the credentials of the guides declared
+/// by the playlists stay in memory: they are derived again at every start.
+/// Those of the playlists, instead, must be saved, and [write] fails.
 final class ServerVault implements CredentialVault {
   ServerVault(this.path);
 
@@ -37,7 +37,7 @@ final class ServerVault implements CredentialVault {
   final String? path;
   final _memory = MemoryCredentialVault();
 
-  /// Le modifiche si fanno una alla volta.
+  /// Edits are made one at a time.
   Future<void> _last = Future.value();
 
   @override
@@ -69,7 +69,7 @@ final class ServerVault implements CredentialVault {
     try {
       await _change((all) => all.remove(sourceId));
     } on VaultReadOnlyException {
-      // File gestito a mano: resta com'è.
+      // File managed by hand: it stays as it is.
     }
   }
 
@@ -114,8 +114,8 @@ final class ServerVault implements CredentialVault {
       await tmp.rename(p);
     } on FileSystemException {
       if (await tmp.exists()) await tmp.delete();
-      // Un singolo file montato in un container non si può sostituire, ma
-      // spesso si può riscrivere.
+      // A single file mounted in a container cannot be replaced, but it can
+      // often be rewritten.
       try {
         await file.writeAsString(text, flush: true);
       } on FileSystemException {

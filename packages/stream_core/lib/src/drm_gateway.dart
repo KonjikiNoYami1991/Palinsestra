@@ -11,7 +11,7 @@ import 'package:storage_core/storage_core.dart';
 
 import 'drm_license.dart';
 
-/// Un canale protetto da aprire nella pagina del lettore.
+/// A protected channel to open in the player page.
 final class DrmSession {
   const DrmSession({
     required this.url,
@@ -26,19 +26,20 @@ final class DrmSession {
   final String title;
 }
 
-/// Serve la pagina del lettore protetto e le fa da tramite, solo su questo
-/// computer (127.0.0.1, con un codice segreto nell'indirizzo).
+/// Serves the protected player's page and acts as its go-between, only on this
+/// computer (127.0.0.1, with a secret code in the address).
 ///
-/// La decifrazione la fa **solo** il modulo DRM ufficiale del browser che
-/// apre la pagina (EME). Da qui passano dati ancora cifrati e richieste di
-/// licenza già pronte: serve perché una pagina web non può mandare
-/// User-Agent e Referer chiesti dalla sorgente, né leggere da altri siti.
+/// Decryption is done **only** by the official DRM module of the browser that
+/// opens the page (EME). What passes through here is still encrypted data and
+/// ready-made licence requests: it is needed because a web page can neither
+/// send the User-Agent and Referer the source asks for, nor read from other
+/// sites.
 final class DrmGateway {
   DrmGateway._(this._http, this._assets, this._client) {
     _http.listen((r) => unawaited(_handle(r)));
   }
 
-  /// [assets] dà i file della pagina (`player.html`, `player.js`, …).
+  /// [assets] provides the page's files (`player.html`, `player.js`, …).
   static Future<DrmGateway> start(
     Future<List<int>> Function(String name) assets, {
     HttpClient? client,
@@ -68,11 +69,11 @@ final class DrmGateway {
   Map<String, Object?>? _open;
   DrmSession? _session;
 
-  /// Serve la pagina dei lettori ufficiali (YouTube, Twitch), non quella dei
-  /// canali protetti.
+  /// Serves the page of the official players (YouTube, Twitch), not that of
+  /// protected channels.
   bool _official = false;
 
-  /// Per conto di chi si è aperto: decide da quale VPN si passa.
+  /// On whose behalf it was opened: decides which VPN it goes through.
   List<String> _route = const [];
   var _id = 0;
   final _cookies = <String, Map<String, Cookie>>{};
@@ -80,16 +81,16 @@ final class DrmGateway {
 
   Uri get address => Uri.parse('http://127.0.0.1:${_http.port}/$_token/');
 
-  /// La pagina col lettore ufficiale di YouTube o Twitch.
+  /// The page with the official YouTube or Twitch player.
   Uri get officialAddress => address.resolve('official');
 
-  /// La pagina è aperta e risponde.
+  /// The page is open and answering.
   bool get connected => _page != null;
 
-  /// Messaggi della pagina sul canale attuale (quelli vecchi si scartano).
+  /// Messages of the page about the current channel (old ones are discarded).
   Stream<Map<String, Object?>> get events => _events.stream;
 
-  /// Dalla prossima apertura serve l'altra pagina: quella di prima si chiude.
+  /// From the next opening it serves the other page: the previous one closes.
   void _switch({required bool official}) {
     if (_official == official) return;
     _official = official;
@@ -98,8 +99,8 @@ final class DrmGateway {
     unawaited(old?.close(4000, 'altra pagina'));
   }
 
-  /// Fa partire [video] nel lettore ufficiale del suo servizio. Da qui non
-  /// passa niente del video: la pagina lo prende dal servizio, e basta.
+  /// Starts [video] in its service's official player. Nothing of the video
+  /// passes through here: the page takes it from the service, and that is all.
   void openOfficial(
     OfficialVideo video, {
     String title = '',
@@ -117,7 +118,7 @@ final class DrmGateway {
     _send(_open!);
   }
 
-  /// Fa partire [session] nella pagina, adesso o appena si collega.
+  /// Starts [session] in the page, now or as soon as it connects.
   void open(DrmSession session, {Map<String, Object?> options = const {}}) {
     _switch(official: false);
     _session = session;
@@ -148,7 +149,7 @@ final class DrmGateway {
     _send({'cmd': 'stop'});
   }
 
-  /// Comando per la pagina (`pause`, `volume`, `seek`, …).
+  /// Command for the page (`pause`, `volume`, `seek`, …).
   void command(String name, [Object? value]) =>
       _send({'cmd': name, 'value': value});
 
@@ -168,7 +169,7 @@ final class DrmGateway {
     final res = req.response;
     try {
       final path = req.uri.pathSegments;
-      // L'intestazione Host ferma i siti che si fingono "127.0.0.1".
+      // The Host header stops sites that pretend to be "127.0.0.1".
       if (req.headers.value(HttpHeaders.hostHeader) !=
               '127.0.0.1:${_http.port}' ||
           path.length != 2 ||
@@ -202,8 +203,8 @@ final class DrmGateway {
                       "connect-src 'self' ws://127.0.0.1:${_http.port} data:; "
                       "media-src 'self' blob:; worker-src 'self' blob:",
           );
-        // YouTube vuole sapere chi ospita il suo lettore: solo l'origine, mai
-        // il codice segreto.
+        // YouTube wants to know who hosts its player: only the origin, never
+        // the secret code.
         if (name == 'official') {
           res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
         }
@@ -225,12 +226,12 @@ final class DrmGateway {
         res.statusCode = HttpStatus.notFound;
       }
     } on Object {
-      // Sorgente irraggiungibile o pagina andata via. Se le intestazioni sono
-      // già partite si può solo chiudere.
+      // Source unreachable or page gone. If the headers have already left, all
+      // that can be done is close.
       try {
         res.statusCode = HttpStatus.badGateway;
       } on Object {
-        // Già a metà.
+        // Already halfway.
       }
     } finally {
       if (!(req.uri.pathSegments.lastOrNull ?? '').endsWith('ws') ||
@@ -238,13 +239,13 @@ final class DrmGateway {
         try {
           await res.close();
         } on Object {
-          // Pagina chiusa.
+          // Page closed.
         }
       }
     }
   }
 
-  /// Solo i due lettori ufficiali e i loro script.
+  /// Only the two official players and their scripts.
   String get _officialPolicy {
     const players = 'https://www.youtube.com https://player.twitch.tv';
     return "default-src 'none'; script-src 'self' $players; "
@@ -254,10 +255,10 @@ final class DrmGateway {
 
   Future<void> _connect(WebSocket socket, {required bool official}) async {
     if (official != _official) {
-      // Una scheda rimasta da prima: ora serve l'altra pagina.
+      // A tab left from before: now the other page is served.
       return socket.close(4000, 'altra pagina').then((_) {});
     }
-    // Una pagina sola: l'ultima aperta.
+    // A single page: the last one opened.
     unawaited(_page?.close(4000, 'altra pagina'));
     _page = socket..pingInterval = const Duration(seconds: 10);
     _events.add({'ev': 'connected'});
@@ -269,7 +270,7 @@ final class DrmGateway {
           final m = jsonDecode('$data');
           if (m is Map<String, Object?> && m['id'] == _id) _events.add(m);
         } on FormatException {
-          // Messaggio non nostro.
+          // Not one of our messages.
         }
       },
       onError: (_) {},
@@ -281,15 +282,15 @@ final class DrmGateway {
     );
   }
 
-  // --------------------------------------------------------------- sorgente
+  // ----------------------------------------------------------------- source
 
   static bool _isHttp(Uri? u) =>
       u != null &&
       (u.isScheme('http') || u.isScheme('https')) &&
       u.host.isNotEmpty;
 
-  /// Risposta e indirizzo da cui arriva davvero. I rinvii si seguono a mano:
-  /// `dart:io` per strada perde le intestazioni della sorgente.
+  /// Response and address it really comes from. Redirects are followed by hand:
+  /// `dart:io` loses the source's headers along the way.
   Future<(HttpClientResponse, Uri)> _fetch(
     String method,
     Uri uri,
@@ -335,7 +336,7 @@ final class DrmGateway {
           jar[c.name] = c;
         }
       } on Object {
-        // Cookie scritti male dal server: si fa senza.
+        // Cookies badly written by the server: do without.
       }
       final to = res.headers.value(HttpHeaders.locationHeader);
       if (!const {301, 302, 303, 307, 308}.contains(res.statusCode) ||
@@ -346,7 +347,7 @@ final class DrmGateway {
       final next = uri.resolve(to);
       if (!_isHttp(next)) break;
       if (next.origin != uri.origin) {
-        // Le credenziali scritte per un sito non vanno a un altro.
+        // Credentials written for one site do not go to another.
         headers = {
           for (final MapEntry(:key, :value) in headers.entries)
             if (!const {'authorization', 'cookie'}.contains(key.toLowerCase()))
@@ -362,7 +363,7 @@ final class DrmGateway {
     throw const HttpException('Troppi rinvii');
   }
 
-  /// I cookie valgono per il solo host che li ha dati.
+  /// Cookies are valid only for the host that gave them.
   static String _site(Uri u) => u.host.toLowerCase();
 
   static Map<String, String> _merge(List<Map<String, String>> all) {
@@ -376,7 +377,7 @@ final class DrmGateway {
     return out;
   }
 
-  /// Manifest e segmenti, così come arrivano (ancora cifrati).
+  /// Manifest and segments, just as they arrive (still encrypted).
   Future<void> _relay(HttpRequest req, DrmSession s, Uri? target) async {
     final res = req.response;
     if (!_isHttp(target)) {
@@ -423,7 +424,7 @@ final class DrmGateway {
     await res.addStream(up);
   }
 
-  /// Consegna la richiesta del modulo DRM al server delle licenze.
+  /// Delivers the DRM module's request to the licence server.
   Future<void> _license(HttpRequest req, DrmSession s, Uri? embedded) async {
     final system = DrmSystem.parse(req.uri.queryParameters['system'] ?? '');
     final config = s.drm.configs.where((c) => c.system == system).firstOrNull;
@@ -445,7 +446,7 @@ final class DrmGateway {
       req.response.statusCode = HttpStatus.badRequest;
       return;
     }
-    // Un server che vuole la richiesta nell'indirizzo la vuole in GET.
+    // A server that wants the request in the address wants it as GET.
     final get =
         config.useGet ||
         (template != null && template.contains('{CHA-') && config.body == null);
@@ -455,7 +456,7 @@ final class DrmGateway {
       _merge([
         s.headers,
         {HttpHeaders.contentTypeHeader: _licenseType(config.system)},
-        // PlayReady: SOAPAction e simili li scrive il modulo DRM.
+        // PlayReady: SOAPAction and the like are written by the DRM module.
         if (meta['headers'] case final Map<Object?, Object?> h)
           {for (final e in h.entries) '${e.key}': '${e.value}'},
         config.headers,
@@ -477,10 +478,10 @@ final class DrmGateway {
   };
 }
 
-/// Vero se la playlist porta chiavi in chiaro (o un server che le dà) per un
-/// canale che chi trasmette protegge **solo** con un DRM commerciale: non le
-/// ha pubblicate lui, quindi non si usano. ClearKey vero, dichiarato dal
-/// manifest, passa.
+/// True if the playlist carries keys in clear (or a server that gives them) for
+/// a channel the broadcaster protects **only** with a commercial DRM: the
+/// broadcaster did not publish them, so they are not used. Real ClearKey,
+/// declared by the manifest, passes.
 bool publishedKeysNotAllowed(DrmInfo drm, String manifest) {
   if (!drm.configs.any((c) => c.keys.isNotEmpty) &&
       !drm.configs.every((c) => c.system == DrmSystem.clearkey)) {

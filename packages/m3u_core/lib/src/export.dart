@@ -6,36 +6,36 @@ import 'dart:convert';
 import 'document.dart';
 import 'entry.dart';
 
-/// Formati in cui si può esportare una playlist.
+/// Formats a playlist can be exported in.
 ///
-/// Solo [original] è identico byte per byte al documento: gli altri sono
-/// conversioni pensate per altri programmi e lavorano sempre su una copia.
+/// Only [original] is byte-for-byte identical to the document: the others are
+/// conversions meant for other programs and always work on a copy.
 enum M3uExportFormat {
-  /// Il testo del documento così com'è.
+  /// The document's text as it is.
   original('m3u'),
 
-  /// M3U per la maggior parte dei lettori (VLC e simili): `group-title`
-  /// sempre presente, User-Agent e Referer come `#EXTVLCOPT`, indirizzo
-  /// senza il suffisso `|` se non servono altri header.
+  /// M3U for most players (VLC and the like): `group-title` always present,
+  /// User-Agent and Referer as `#EXTVLCOPT`, address without the `|` suffix if
+  /// no other headers are needed.
   standard('m3u'),
 
-  /// M3U per Kodi (IPTV Simple Client): tutti gli header nel suffisso `|`
-  /// dell'indirizzo, niente `#EXTVLCOPT:http-*` doppi, `#KODIPROP` intatti.
+  /// M3U for Kodi (IPTV Simple Client): all the headers in the address's `|`
+  /// suffix, no double `#EXTVLCOPT:http-*`, `#KODIPROP` intact.
   kodi('m3u'),
 
-  /// JSON leggibile da script e fogli di calcolo moderni.
+  /// JSON readable by scripts and modern spreadsheets.
   json('json'),
 
-  /// CSV (RFC 4180, separatore virgola) con le colonne principali.
+  /// CSV (RFC 4180, comma separator) with the main columns.
   csv('csv');
 
   const M3uExportFormat(this.extension);
 
-  /// Estensione consigliata per il file, senza punto.
+  /// Recommended file extension, without the dot.
   final String extension;
 }
 
-/// Converte [doc] nel formato richiesto. Il documento non viene modificato.
+/// Converts [doc] to the requested format. The document is not modified.
 String exportDocument(M3uDocument doc, M3uExportFormat format) =>
     switch (format) {
       M3uExportFormat.original => doc.toText(),
@@ -45,7 +45,7 @@ String exportDocument(M3uDocument doc, M3uExportFormat format) =>
       M3uExportFormat.csv => _csv(doc),
     };
 
-// Opzioni VLC che corrispondono a un header HTTP.
+// VLC options that correspond to an HTTP header.
 const _vlcHeaders = {
   'http-user-agent': 'User-Agent',
   'http-referrer': 'Referer',
@@ -79,8 +79,8 @@ String _m3u(M3uDocument source, {required bool kodi}) {
       }
       if (ua != null) e.setVlcOption('http-user-agent', ua);
       if (ref != null) e.setVlcOption('http-referrer', ref);
-      // Gli header senza equivalente VLC restano nel suffisso: meglio un
-      // indirizzo meno comune che un canale che smette di funzionare.
+      // Headers without a VLC equivalent stay in the suffix: better a less
+      // common address than a channel that stops working.
       e.url = _withHeaders(e.streamUrl, rest);
     }
   }
@@ -152,9 +152,9 @@ String _csv(M3uDocument doc) {
 
 final _number = RegExp(r'^-?\d+(\.\d+)?$');
 
-/// Cella CSV: tra virgolette se serve; i valori che un foglio di calcolo
-/// prenderebbe per formule (`=`, `+`, `-`, `@`…) ricevono un apostrofo
-/// davanti, tranne i numeri come `-1`.
+/// CSV cell: in quotes if needed; values a spreadsheet would take for formulas
+/// (`=`, `+`, `-`, `@`…) get an apostrophe in front, except numbers such as
+/// `-1`.
 String _csvCell(String value) {
   var v = value;
   if (v.isNotEmpty && '=+-@\t\r'.contains(v[0]) && !_number.hasMatch(v)) {

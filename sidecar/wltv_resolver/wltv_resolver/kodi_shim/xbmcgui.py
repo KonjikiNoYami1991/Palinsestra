@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Imitazione minima del modulo `xbmcgui` di Kodi (vedi `_kodi.py`).
+"""Minimal imitation of Kodi's `xbmcgui` module (see `_kodi.py`).
 
-Le finestre di dialogo non sono interattive: `select` sceglie la prima voce,
-le domande rispondono "no", gli avvisi vengono raccolti in `_kodi.messages`.
+Dialogs are not interactive: `select` chooses the first entry, questions answer "no", notices
+are collected in `_kodi.messages`.
 """
 
 from _kodi import Stub, messages, module_getattr

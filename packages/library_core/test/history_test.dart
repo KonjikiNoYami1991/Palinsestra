@@ -107,7 +107,7 @@ void main() {
       expect(store.derivedState('c')!.document.entries, hasLength(3));
       expect(store.derivedState('c')!.origins, hasLength(3));
       expect(titles(all()[1].id), ['Tre']);
-      // Subito dopo si ricomincia una versione, senza toccare il ripristino.
+      // Right after, a new version begins, without touching the restore.
       edit('Ancora', (s) => s.removeEntries({0}));
       expect(all(), hasLength(4));
       expect(titles(all()[1].id), ['Uno', 'Due', 'Tre']);
@@ -236,7 +236,7 @@ void main() {
       later(const Duration(hours: 1));
       final s = store.sources().single;
       store.saveSource(s.copyWith(name: 'B', enabled: false));
-      // Uguale a prima: niente versione.
+      // Same as before: no version.
       store.saveSource(store.sources().single);
       final v = versions(scope);
       expect(v.map((x) => x.title), [

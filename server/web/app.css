@@ -109,9 +109,9 @@ body[data-view=live] #live { display: grid }
 details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--soft) }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 } dt { color: var(--soft) } dd { margin: 0; overflow-wrap: anywhere }
 
-/* A tutta larghezza: film, repliche, registrazioni. */
+/* Full width: films, catch-up, recordings. */
 body[data-view=watch] #stage { grid-column: 1 / -1; width: min(1200px, 100%); margin-inline: auto }
-/* Mentre si gira altrove il video resta in un angolo. */
+/* While browsing elsewhere the video stays in a corner. */
 body:not([data-view=live], [data-view=watch]) #stage { position: fixed; z-index: 4; right: 16px; bottom: 16px; width: 320px; padding: 0; overflow: hidden; border-radius: 12px; box-shadow: 0 6px 28px #000a }
 body:not([data-view=live], [data-view=watch]) :is(#about, #controls) { display: none }
 body:not([data-view=live], [data-view=watch]) #mini-open { display: block; position: absolute; inset: 0; width: 100%; background: none; border: 0 }
@@ -130,7 +130,7 @@ body[data-view=page] #page { display: block; overflow-y: auto; padding-bottom: 4
 .grid-row > button { position: absolute; top: 3px; bottom: 3px; text-align: start; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; overflow: clip; line-height: 1.3 }
 .grid-row > button:hover { background: var(--hover) } .grid-row > button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) } .grid-row > button.past { opacity: .75 }
 .grid-row > button b, .grid-row > button small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-/* Di un programma già cominciato si legge comunque il titolo. */
+/* The title of a programme already begun can still be read. */
 .grid-row > button :is(b, small) { position: sticky; left: 198px; width: fit-content; max-width: 100% }
 .grid-row > button b { font-weight: 600; font-size: .9375rem }
 .grid-row > .channel { position: sticky; left: 0; z-index: 2; width: 190px; height: 65px; top: 0; border: 0; border-inline-end: 1px solid var(--line); border-radius: 0; background: var(--panel); display: flex; align-items: center; gap: 10px; font-size: .9375rem }

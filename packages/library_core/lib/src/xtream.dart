@@ -7,8 +7,8 @@ import 'dart:io';
 
 import 'package:storage_core/storage_core.dart';
 
-/// Accesso Xtream Codes non riuscito, con un messaggio già adatto all'utente
-/// (mai indirizzi, utente o password).
+/// Failed Xtream Codes login, with a message already suitable for the user
+/// (never addresses, user or password).
 final class XtreamException implements Exception {
   const XtreamException(this.message);
 
@@ -18,24 +18,24 @@ final class XtreamException implements Exception {
   String toString() => message;
 }
 
-/// Server, utente e password di un accesso Xtream Codes.
+/// Server, user and password of an Xtream Codes login.
 ///
-/// Si salva come una sorgente da link qualsiasi: [apiUrl] punta a
-/// `player_api.php`, le credenziali diventano segnaposto e vanno nel
-/// portachiavi. `PlaylistLoader` riconosce l'indirizzo ([isApi]), interroga
-/// l'API e ne ricava una playlist M3U ([playlist]) con la sua guida.
+/// It is saved like any link source: [apiUrl] points to `player_api.php`, the
+/// credentials become placeholders and go in the keychain. `PlaylistLoader`
+/// recognises the address ([isApi]), queries the API and derives an M3U
+/// playlist from it ([playlist]) with its guide.
 final class XtreamLogin {
   const XtreamLogin(this.base, this.username, this.password);
 
-  /// Indirizzo del server, con la barra finale.
+  /// The server's address, with the trailing slash.
   final Uri base;
   final String username;
   final String password;
 
-  /// Legge ciò che l'utente scrive come server: `tv.esempio.it:8080`,
-  /// `http://tv.esempio.it`, oppure un link completo (`get.php`,
-  /// `player_api.php`, `xmltv.php`), che porta con sé utente e password.
-  /// `null` se l'indirizzo non è valido.
+  /// Reads what the user types as the server: `tv.esempio.it:8080`,
+  /// `http://tv.esempio.it`, or a full link (`get.php`, `player_api.php`,
+  /// `xmltv.php`), which brings user and password with it. `null` if the
+  /// address is not valid.
   static XtreamLogin? parse(String text) {
     final raw = text.trim();
     if (raw.isEmpty) return null;
@@ -51,7 +51,7 @@ final class XtreamLogin {
     } on FormatException {
       return null;
     } on ArgumentError {
-      return null; // Codifica `%` sbagliata.
+      return null; // Wrong `%` encoding.
     }
     final path = u.path
         .replaceFirst(RegExp(r'/[^/]+\.php$', caseSensitive: false), '')
@@ -68,8 +68,8 @@ final class XtreamLogin {
     );
   }
 
-  /// Un link `get.php` o `player_api.php` con utente e password; `null` per
-  /// tutti gli altri.
+  /// A `get.php` or `player_api.php` link with user and password; `null` for
+  /// all others.
   static XtreamLogin? fromLink(String text) {
     final u = Uri.tryParse(text.trim());
     if (u == null || !_link.hasMatch(u.path)) return null;
@@ -79,14 +79,15 @@ final class XtreamLogin {
         : login;
   }
 
-  /// La sorgente salvata con [location] può essere la playlist di un server
-  /// Palinsestra?
+  /// Can the source saved with [location] be the playlist of a Palinsestra
+  /// server?
   static bool maybeServer(String location) =>
       fromServer(location.replaceAll(RegExp('[{}]'), '')) != null;
 
-  /// Film e serie di un server Palinsestra, che li dà con la stessa API:
-  /// [playlistUrl] è l'indirizzo della sua playlist, con il token. `null` per
-  /// tutti gli altri indirizzi.
+  /// Films and series of a Palinsestra server, which provides them with the
+  /// same API:
+  /// [playlistUrl] is the address of its playlist, with the token. `null` for
+  /// all other addresses.
   static XtreamLogin? fromServer(String playlistUrl) {
     final u = Uri.tryParse(playlistUrl.trim());
     if (u == null ||
@@ -109,15 +110,15 @@ final class XtreamLogin {
           );
   }
 
-  /// `true` se [url] (completo di credenziali) è un accesso Xtream da
-  /// leggere con l'API.
+  /// `true` if [url] (complete with credentials) is an Xtream login to be read
+  /// with the API.
   static bool isApi(Uri url) =>
       url.path.endsWith('/player_api.php') &&
       !url.queryParameters.containsKey('action') &&
       fromLink(url.toString()) != null;
 
-  /// L'accesso da cui viene l'indirizzo di un canale in diretta
-  /// (`…/live/utente/password/123.ts`); `null` per gli altri.
+  /// The login a live channel's address comes from
+  /// (`…/live/user/password/123.ts`); `null` for the others.
   static XtreamLogin? fromStream(String text) {
     final u = Uri.tryParse(text);
     if (u == null || !(u.isScheme('http') || u.isScheme('https'))) return null;
@@ -127,7 +128,7 @@ final class XtreamLogin {
     } on FormatException {
       return null;
     } on ArgumentError {
-      return null; // Codifica `%` sbagliata.
+      return null; // Wrong `%` encoding.
     }
     final i = path.length - 4;
     if (i < 0 || path[i] != 'live' || path[i + 1].isEmpty) return null;
@@ -136,7 +137,7 @@ final class XtreamLogin {
         scheme: u.scheme,
         host: u.host,
         port: u.hasPort ? u.port : null,
-        // Con `pathSegments` vuoti la barra finale andrebbe persa.
+        // With empty `pathSegments` the trailing slash would be lost.
         path: ['', ...path.take(i).map(Uri.encodeComponent), ''].join('/'),
       ),
       path[i + 1],
@@ -148,24 +149,24 @@ final class XtreamLogin {
 
   String get apiUrl => _php('player_api');
 
-  /// Guida TV (XMLTV) di tutti i canali.
+  /// TV guide (XMLTV) of all the channels.
   String get guideUrl => _php('xmltv');
 
-  /// Indirizzo di un'azione dell'API.
+  /// Address of an API action.
   Uri action(String name) => Uri.parse('$apiUrl&action=$name');
 
   String _php(String file) =>
       '$base$file.php?username=${Uri.encodeQueryComponent(username)}'
       '&password=${Uri.encodeQueryComponent(password)}';
 
-  /// La sorgente salvata con [location] (credenziali già tolte) è un accesso
-  /// Xtream Codes?
+  /// Is the source saved with [location] (credentials already removed) an
+  /// Xtream Codes login?
   static bool isSource(String location) =>
       Uri.tryParse(location.replaceAll(RegExp('[{}]'), ''))?.path
           .endsWith('/player_api.php') ??
       false;
 
-  /// Indirizzo di un film, con l'estensione dichiarata dal server.
+  /// Address of a film, with the extension declared by the server.
   String movieUrl(int id, String format) => _file('movie', id, format);
 
   String episodeUrl(int id, String format) => _file('series', id, format);
@@ -175,8 +176,8 @@ final class XtreamLogin {
       '${Uri.encodeComponent(password)}/$id.'
       '${RegExp(r'^[A-Za-z0-9]{1,8}$').hasMatch(format) ? format : 'mp4'}';
 
-  /// Controlla l'accesso prima di salvarlo. Lancia [XtreamException] se il
-  /// server non risponde o non lo accetta.
+  /// Checks the login before saving it. Throws [XtreamException] if the server
+  /// does not answer or does not accept it.
   Future<XtreamAccount> check({
     Duration timeout = const Duration(seconds: 15),
   }) async {
@@ -224,8 +225,8 @@ final class XtreamLogin {
     'Server non raggiungibile: controlla indirizzo e porta',
   );
 
-  /// Playlist M3U dei canali in diretta, nell'ordine del server, dalle
-  /// risposte di `get_live_categories` e `get_live_streams`.
+  /// M3U playlist of the live channels, in the server's order, from the
+  /// responses of `get_live_categories` and `get_live_streams`.
   String playlist(
     XtreamAccount account, {
     required List<int> categories,
@@ -271,7 +272,7 @@ final class XtreamLogin {
   }
 }
 
-/// Quello che serve della risposta di accesso.
+/// What is needed of the login response.
 final class XtreamAccount {
   const XtreamAccount({
     this.format = 'ts',
@@ -279,8 +280,8 @@ final class XtreamAccount {
     this.maxConnections,
   });
 
-  /// Legge la risposta di `player_api.php`. Lancia [XtreamException] se
-  /// l'accesso non è valido o non è più attivo.
+  /// Reads the response of `player_api.php`. Throws [XtreamException] if the
+  /// login is not valid or no longer active.
   factory XtreamAccount.parse(List<int> body) {
     final data = xtreamJson(body);
     final user = data is Map ? data['user_info'] : null;
@@ -308,19 +309,19 @@ final class XtreamAccount {
       offsetHours: server is Map ? _offset(server) : 0,
       maxConnections: switch (xtreamInt(user['max_connections'])) {
         final int n when n > 0 => n,
-        _ => null, // zero vuol dire senza limite, o non dichiarato
+        _ => null, // zero means no limit, or not declared
       },
     );
   }
 
-  /// Flussi permessi insieme (`null` = senza limite, o non lo dice).
+  /// Streams allowed at once (`null` = no limit, or it does not say).
   final int? maxConnections;
 
-  /// Estensione dei flussi: `ts`, o `m3u8` se il server dà solo quella.
+  /// Extension of the streams: `ts`, or `m3u8` if the server only gives that.
   final String format;
 
-  /// Ore tra l'orologio del server e UTC: gli indirizzi del replay vogliono
-  /// l'ora del server.
+  /// Hours between the server's clock and UTC: catch-up addresses want the
+  /// server's time.
   final double offsetHours;
 
   static double _offset(Map<Object?, Object?> server) {
@@ -337,8 +338,8 @@ final class XtreamAccount {
       local.minute,
       local.second,
     );
-    // Al quarto d'ora: i fusi non sono più fini, e il risultato non cambia
-    // da un aggiornamento all'altro.
+    // To the quarter of an hour: time zones are no finer, and the result does
+    // not change from one update to the next.
     final quarters = ((wall.millisecondsSinceEpoch ~/ 1000 - stamp) / 900)
         .round();
     return quarters.abs() > 14 * 4 ? 0 : quarters / 4;
@@ -353,26 +354,25 @@ Object? xtreamJson(List<int> body) {
   }
 }
 
-/// Testo su una riga, `null` se manca o è vuoto.
+/// Text on one line, `null` if missing or empty.
 String? xtreamText(Object? v) {
   final text = v is String || v is num ? _clean(v) : '';
   return text.isEmpty || text == 'null' ? null : text;
 }
 
-/// Indirizzo di un'immagine (solo http), anche dentro un elenco.
+/// Address of an image (http only), inside a list too.
 String? xtreamImage(Object? v) {
   final text = xtreamText(v is List ? v.firstOrNull : v);
   return text != null && text.startsWith(RegExp('https?://')) ? text : null;
 }
 
-/// Voto da 0 a 10; zero vuol dire "nessun voto".
+/// Rating from 0 to 10; zero means "no rating".
 double? xtreamRating(Object? v) {
   final n = double.tryParse('$v'.replaceFirst(',', '.'));
   return n == null || !(n > 0 && n <= 10) ? null : n;
 }
 
-/// Elenco di oggetti. Alcuni server lo mandano come oggetto con chiavi
-/// numeriche.
+/// List of objects. Some servers send it as an object with numeric keys.
 Iterable<Map<Object?, Object?>> xtreamList(List<int> body) {
   final data = xtreamJson(body);
   final items = switch (data) {
@@ -385,7 +385,7 @@ Iterable<Map<Object?, Object?>> xtreamList(List<int> body) {
   return items.whereType<Map<Object?, Object?>>();
 }
 
-/// I server mescolano numeri, testi e vero/falso.
+/// Servers mix numbers, texts and true/false.
 int? xtreamInt(Object? v) => switch (v) {
   int() => v,
   bool() => v ? 1 : 0,
@@ -394,6 +394,6 @@ int? xtreamInt(Object? v) => switch (v) {
   _ => null,
 };
 
-/// Testo su una riga sola: un a capo romperebbe la playlist.
+/// Text on a single line: a line break would break the playlist.
 String _clean(Object? v) =>
     v == null ? '' : '$v'.replaceAll(RegExp(r'[\x00-\x1f\x7f]+'), ' ').trim();

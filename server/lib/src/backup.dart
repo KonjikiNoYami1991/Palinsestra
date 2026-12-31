@@ -6,8 +6,8 @@ import 'dart:io';
 
 import 'package:backend_core/backend_core.dart';
 
-/// Backup a caldo di `library.db` (le scelte dell'utente) con rotazione.
-/// La guida non serve salvarla: si riscarica.
+/// Hot backup of `library.db` (the user's choices) with rotation. The guide
+/// need not be saved: it is downloaded again.
 final class BackupJob {
   BackupJob(
     this.backend, {
@@ -21,7 +21,7 @@ final class BackupJob {
   final Backend backend;
   final String directory;
 
-  /// Modificabili dalle impostazioni ([Duration.zero] = mai).
+  /// Changeable from the settings ([Duration.zero] = never).
   Duration every;
   int keep;
   final void Function(String message) log;
@@ -31,8 +31,8 @@ final class BackupJob {
 
   static final _name = RegExp(r'^library-\d{8}-\d{6}\.db$');
 
-  /// Controlla ogni ora se è il momento: così un riavvio al giorno non fa
-  /// saltare né ripetere i backup.
+  /// Checks every hour whether it is time: this way one restart a day neither
+  /// skips nor repeats backups.
   void start() {
     unawaited(_ifDue());
     _timer = Timer.periodic(const Duration(hours: 1), (_) => _ifDue());
@@ -55,7 +55,7 @@ final class BackupJob {
     }
   }
 
-  /// Copie presenti, dalla più vecchia. Solo i file creati da qui.
+  /// Copies present, oldest first. Only the files created from here.
   List<File> existing() {
     final dir = Directory(directory);
     if (!dir.existsSync()) return const [];
@@ -65,7 +65,7 @@ final class BackupJob {
     ]..sort((a, b) => a.path.compareTo(b.path));
   }
 
-  /// Fa subito una copia e toglie le più vecchie oltre [keep].
+  /// Makes a copy right away and removes the oldest beyond [keep].
   Future<File> run() {
     final next = _last.then((_) => _run());
     _last = next.then((_) {}, onError: (Object _) {});
@@ -86,8 +86,8 @@ final class BackupJob {
     return File(target);
   }
 
-  /// A parte, perché la closure mandata all'isolate non si porti dietro
-  /// questo oggetto (che contiene un timer).
+  /// On its own, so that the closure sent to the isolate does not carry this
+  /// object along (it contains a timer).
   Future<void> _copy(String target) => _backupTo(backend, target);
 }
 

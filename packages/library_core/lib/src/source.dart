@@ -3,14 +3,14 @@
 
 import 'package:m3u_core/m3u_core.dart';
 
-/// Tipo di sorgente di una playlist.
-/// Tipo di sorgente: file locale, link remoto, o playlist derivata (copia
-/// logica di altre playlist, vedi `derived.dart`: non si scarica, si
-/// ricava dalle madri).
+/// Kind of source of a playlist.
+/// Kind of source: local file, remote link, or derived playlist (logical copy
+/// of other playlists, see `derived.dart`: it is not downloaded, it is derived
+/// from the parents).
 enum SourceKind { file, url, derived }
 
-/// Una sorgente della libreria: un file locale o un link remoto.
-/// File e link si possono mescolare liberamente nella stessa libreria.
+/// A source of the library: a local file or a remote link. Files and links can
+/// be mixed freely in the same library.
 class PlaylistSource {
   const PlaylistSource({
     required this.id,
@@ -24,34 +24,33 @@ class PlaylistSource {
     this.adaptive = true,
   });
 
-  /// Identificativo stabile (non cambia se l'utente rinomina la sorgente).
+  /// Stable identifier (it does not change if the user renames the source).
   final String id;
   final String name;
   final SourceKind kind;
 
-  /// Percorso del file oppure URL.
+  /// Path of the file or URL.
   final String location;
   final bool enabled;
 
-  /// Priorità: il valore più **basso** viene prima (stessa convenzione di
-  /// `epg_core`). A parità vale l'ordine in cui le sorgenti sono elencate.
+  /// Priority: the **lowest** value comes first (same convention as
+  /// `epg_core`). On a tie the order in which the sources are listed applies.
   final int priority;
 
-  /// Intervallo di aggiornamento; `null` = solo manuale.
+  /// Update interval; `null` = manual only.
   final Duration? refreshInterval;
 
-  /// User-Agent da usare per questa sorgente (alcuni server lo richiedono);
-  /// `null` = quello predefinito del programma. Non è un segreto: le
-  /// credenziali vere vanno nel portachiavi, non qui.
+  /// User-Agent to use for this source (some servers require it); `null` = the
+  /// program's default. It is not a secret: real credentials go in the
+  /// keychain, not here.
   final String? userAgent;
 
-  /// Aggiornamento adattivo (solo per i link con un intervallo): impara
-  /// quanto spesso la playlist cambia davvero e regola l'intervallo
-  /// (vedi `AdaptiveRefresh`). Disattivato: sempre esattamente
-  /// [refreshInterval].
+  /// Adaptive update (only for links with an interval): learns how often the
+  /// playlist really changes and adjusts the interval (see `AdaptiveRefresh`).
+  /// Off: always exactly [refreshInterval].
   final bool adaptive;
 
-  /// Copia con alcuni campi cambiati.
+  /// Copy with some fields changed.
   PlaylistSource copyWith({
     String? name,
     SourceKind? kind,
@@ -73,8 +72,9 @@ class PlaylistSource {
     adaptive: adaptive ?? this.adaptive,
   );
 
-  /// Vero se cambia **cosa** si scarica (indirizzo, tipo, User-Agent):
-  /// serve ricaricare. Nome, priorità e abilitazione cambiano solo la vista.
+  /// True if **what** is downloaded changes (address, type, User-Agent):
+  /// a reload is needed. Name, priority and being on or off only change the
+  /// view.
   bool sameFetchAs(PlaylistSource o) =>
       o.id == id &&
       o.kind == kind &&
@@ -108,7 +108,7 @@ class PlaylistSource {
   String toString() => 'PlaylistSource($id, $name, priorità $priority)';
 }
 
-/// Una sorgente insieme al documento M3U già letto.
+/// A source together with the M3U document already read.
 class LoadedPlaylist {
   const LoadedPlaylist(this.source, this.document);
 
@@ -116,8 +116,8 @@ class LoadedPlaylist {
   final M3uDocument document;
 }
 
-/// Stato dell'ultimo caricamento di una sorgente (per il menù Playlist e per
-/// gli aggiornamenti condizionali).
+/// State of a source's last load (for the Playlist menu and for conditional
+/// updates).
 final class SourceStatus {
   const SourceStatus({
     this.fetchedUrl,
@@ -135,42 +135,42 @@ final class SourceStatus {
     this.serverFresh,
   });
 
-  /// URL da cui viene la copia in cache (i validatori valgono solo per lui).
+  /// URL the cached copy comes from (the validators only apply to it).
   final String? fetchedUrl;
 
-  /// Validatori HTTP della copia in cache.
+  /// HTTP validators of the cached copy.
   final String? etag;
   final String? lastModified;
 
-  /// Data di modifica e dimensione del file locale all'ultima lettura.
+  /// Modification date and size of the local file at the last read.
   final DateTime? fileModified;
   final int? fileSize;
 
-  /// Ultimo controllo riuscito (anche "non modificato").
+  /// Last successful check ("not modified" too).
   final DateTime? checkedAt;
 
-  /// Ultima volta che il contenuto è cambiato.
+  /// Last time the content changed.
   final DateTime? updatedAt;
 
-  /// Numero di canali (voci) dell'ultima copia valida.
+  /// Number of channels (entries) in the last valid copy.
   final int? entries;
 
-  /// Ultimo errore (senza credenziali) e quando; `null` se l'ultimo
-  /// tentativo è riuscito.
+  /// Last error (without credentials) and when; `null` if the last attempt
+  /// succeeded.
   final String? error;
   final DateTime? errorAt;
 
-  /// Intervallo imparato dall'aggiornamento adattivo (`null` = non ancora
-  /// imparato: vale quello scelto).
+  /// Interval learned by the adaptive update (`null` = not learned yet: the
+  /// chosen one applies).
   final Duration? nextInterval;
 
-  /// Controlli riusciti di fila senza cambiamenti (0 dopo un cambiamento).
+  /// Consecutive successful checks without changes (0 after a change).
   final int unchanged;
 
-  /// Per quanto il server ha dichiarato valida l'ultima risposta.
+  /// How long the server declared the last response valid for.
   final Duration? serverFresh;
 
-  /// Copia per un controllo fallito: tiene tutto e aggiunge l'errore.
+  /// Copy for a failed check: keeps everything and adds the error.
   SourceStatus withError(String message, DateTime at) => SourceStatus(
     fetchedUrl: fetchedUrl,
     etag: etag,
