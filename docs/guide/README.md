@@ -126,6 +126,10 @@ script dell'app ti crea una copia che si aggiorna da sola; per il server dovrai 
 Sono **facoltativi**: ogni guida spiega anche i passi a mano. Si lanciano dalla cartella `Palinsestra`.
 Per il server, la [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/) scrive il comando giusto con le tue scelte.
 
+**Vuoi tenere le tue scelte?** Nella pagina premi **Esporta le scelte**: salva un file, per esempio `palinsestra-proxmox.json`, con tutto ciò che hai scelto
+per quella destinazione, cartelle e dischi compresi. Per riprenderle, anche su un altro computer, premi **Importa** e scegli quel file. Contiene i tuoi
+percorsi e indirizzi di casa, ma nessuna password: resta sul tuo computer, la pagina non lo invia a nessuno.
+
 | Script | Per | Prima prova a vuoto |
 |---|---|---|
 | [`install/app.sh`](../../install/app.sh) | app su Linux e macOS | `install/app.sh --dry-run` |

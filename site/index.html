@@ -119,7 +119,8 @@ ol pre code { all: unset }
 dialog { border: 0; border-radius: 16px; padding: 24px; width: min(560px, calc(100vw - 32px)); background: var(--bg); color: var(--ink) }
 dialog::backdrop { background: #000a }
 dialog form { display: grid; gap: 14px }
-dialog textarea { width: 100%; min-height: 120px; font: .9375rem/1.5 ui-monospace, Consolas, monospace; color: inherit; background: var(--field); border: 1px solid var(--line); border-radius: 9px; padding: 12px }
+dialog label { font-weight: 650 } dialog .error { color: var(--bad); font-weight: 600 } dialog .error:empty { display: none } dialog input[type=file] { width: 100%; min-height: 44px }
+dialog textarea { width: 100%; min-height: 90px; font: .9375rem/1.5 ui-monospace, Consolas, monospace; color: inherit; background: var(--field); border: 1px solid var(--line); border-radius: 9px; padding: 12px }
 #jump { display: none; position: sticky; bottom: 12px; margin: 0 auto -50px; width: fit-content; z-index: 5; padding: 0 26px; box-shadow: 0 4px 18px #0006 }
 #toast { position: fixed; inset: auto 16px 16px; margin: auto; width: fit-content; max-width: calc(100vw - 32px); background: #13201c; color: #fff; border: 1px solid #ffffff44; border-radius: 10px; padding: 12px 18px; z-index: 9 }
 footer { background: var(--brand); color: #dcebe5; font-size: .9375rem }
@@ -176,13 +177,14 @@ footer a { color: #fff } footer p { flex: 1 1 320px }
         <button type="button" class="main" id="copy"></button>
         <button type="button" class="plain" id="download"></button>
       </div>
-      <div id="warnings"></div>
-      <div id="steps"></div>
       <div class="actions">
-        <button type="button" class="plain" id="link" data-t="link"></button>
+        <button type="button" class="plain" id="export" data-t="export"></button>
         <button type="button" class="plain" id="import" data-t="import"></button>
+        <button type="button" class="plain" id="link" data-t="link"></button>
         <button type="button" class="plain" id="reset" data-t="reset"></button>
       </div>
+      <div id="warnings"></div>
+      <div id="steps"></div>
     </div>
   </main>
   <main id="tv" hidden><div id="tv-ask"></div><div id="tv-result"></div></main>
@@ -192,8 +194,11 @@ footer a { color: #fff } footer p { flex: 1 1 320px }
 <footer><div class="wrap"><p data-t="private"></p><a data-t="guides" href="https://github.com/KonjikiNoYami1991/Palinsestra/blob/main/docs/guide/README.md"></a><a data-t="source" href="https://github.com/KonjikiNoYami1991/Palinsestra/tree/main/install"></a></div></footer>
 
 <dialog id="paste" aria-labelledby="paste-title"><form method="dialog">
-  <h2 id="paste-title" data-t="pasteTitle"></h2><p data-t="pasteText"></p>
-  <textarea id="paste-text" aria-labelledby="paste-title" spellcheck="false" autocapitalize="off"></textarea>
+  <h2 id="paste-title" data-t="pasteTitle"></h2>
+  <label for="paste-file" data-t="pasteFile"></label><input type="file" id="paste-file" accept=".json,.sh,.txt,application/json,text/plain">
+  <label for="paste-text" data-t="pasteText"></label>
+  <textarea id="paste-text" spellcheck="false" autocapitalize="off"></textarea>
+  <p class="note" data-t="pasteNote"></p>
   <p class="error" id="paste-error" role="alert"></p>
   <div class="actions"><button class="main" id="paste-ok" value="ok" data-t="load"></button><button class="plain" value="no" data-t="cancel"></button></div>
 </form></dialog>
@@ -219,15 +224,17 @@ const TEXT = {
   action: ['Che cosa vuoi fare?', 'What do you want to do?'],
   mode: ['Come vuoi andare avanti?', 'How do you want to proceed?'],
   options: ['Le tue scelte', 'Your choices'],
-  link: ['Copia il link a queste scelte', 'Copy a link to these choices'],
-  import: ['Carica un comando', 'Load a command'],
+  link: ['Copia il link', 'Copy the link'],
+  import: ['Importa', 'Import'],
+  export: ['Esporta le scelte', 'Export the choices'],
   reset: ['Ricomincia', 'Start again'],
   private: ['Le tue scelte restano in questo browser: la pagina non le invia a nessuno.', 'Your choices stay in this browser: the page sends them to nobody.'],
   guides: ['Tutte le guide', 'All the guides (in Italian)'],
   source: ['Leggi gli script prima di lanciarli', 'Read the scripts before running them'],
-  pasteTitle: ['Carica un comando', 'Load a command'],
-  pasteText: ['Incolla un comando di Palinsestra che hai già usato, o un link a queste scelte: ritrovi tutto nei campi, pronto da cambiare.',
-    'Paste a Palinsestra command you already used, or a link to these choices: everything goes back into the fields, ready to change.'],
+  pasteTitle: ['Importa le tue scelte', 'Import your choices'],
+  pasteFile: ['Il file salvato con «Esporta le scelte»', 'The file saved with “Export the choices”'],
+  pasteText: ['Oppure incolla un comando di Palinsestra che hai già usato, o un link a queste scelte', 'Or paste a Palinsestra command you already used, or a link to these choices'],
+  pasteNote: ['Prende il posto delle scelte che hai adesso per quella destinazione. Prima di copiare il comando puoi cambiare tutto.', 'It replaces the choices you have now for that destination. You can change everything before copying the command.'],
   load: ['Carica', 'Load'], cancel: ['Annulla', 'Cancel'],
 };
 
@@ -1082,6 +1089,51 @@ function fromCommand(text) {
   return null;
 }
 
+// Il file delle scelte. Il numero di versione cambia solo se cambia il significato di ciò che c'è
+// dentro: quelli vecchi vanno sempre letti. Segreti non ce ne sono: le password le chiede lo script.
+const FILE_KIND = 'palinsestra-choices', FILE_VERSION = 1;
+function toFile() {
+  const s = state(), options = {};
+  for (const f of FIELDS[S.target]) {
+    if (f.t === 'mounts') { if (s[f.k]) options[f.k] = rows(s[f.k]).map((m) => ({ from: m.from, to: m.to, readOnly: m.ro, use: m.use })); }
+    // Il fuso di partenza dipende dal browser: si scrive sempre.
+    else if (s[f.k] !== start(f, s) || (f.k === 'timezone' && s[f.k])) options[f.k] = s[f.k];
+  }
+  return JSON.stringify({ kind: FILE_KIND, version: FILE_VERSION, target: S.target, action: S.action, mode: mode(), container: S.ids, options }, null, 2) + '\n';
+}
+// Il file può averlo scritto chiunque: entrano solo campi conosciuti, del tipo giusto. I valori passano
+// poi dalle regole di ogni campo (problems), e finché uno non va il comando non si può copiare.
+function fromFile(text) {
+  let d;
+  try { d = JSON.parse(text); } catch { return ['Il file non è leggibile: forse è incompleto.', 'The file cannot be read: it may be incomplete.']; }
+  const plain = (o) => o && typeof o === 'object' && !Array.isArray(o);
+  if (!plain(d) || d.kind !== FILE_KIND || !Number.isInteger(d.version) || d.version < 1) return ['Non è un file di scelte salvato da questa pagina.', 'This is not a file of choices saved by this page.'];
+  if (d.version > FILE_VERSION) return ['Il file viene da una versione più nuova della pagina: ricaricala e riprova.', 'The file comes from a newer version of this page: reload it and try again.'];
+  if (d.target === 'tv' || !known(TARGETS, d.target) || !plain(d.options)) return ['Il file non dice una destinazione che conosco.', 'The file does not name a destination I know.'];
+  const values = {}, skipped = [];
+  for (const [k, v] of Object.entries(d.options)) {
+    const f = FIELDS[d.target].find((x) => x.k === k);
+    if (f?.t === 'mounts' && Array.isArray(v) && v.length <= 50 && v.every((m) => plain(m) && typeof m.from === 'string' && typeof m.to === 'string' && !/[|\r\n]/.test(m.from + m.to) && known(USES, m.use ?? '')))
+      values[k] = unrows(v.map((m) => ({ from: m.from, to: m.to, ro: m.readOnly === true, use: m.use ?? '' })));
+    else if (f && f.t !== 'mounts' && (f.t === 'check' ? typeof v === 'boolean' : typeof v === 'string' || Number.isFinite(v)) && (f.t !== 'select' || f.list.some(([x]) => x === v))) values[k] = v;
+    else skipped.push(k.slice(0, 40));
+  }
+  if (skipped.length) return [`Nel file ci sono scelte che non conosco o non valide: ${skipped.slice(0, 5).join(', ')}. Non ho cambiato nulla.`, `The file has choices that are unknown or not valid: ${skipped.slice(0, 5).join(', ')}. Nothing was changed.`];
+  S.target = d.target;
+  S.action = known(ACTIONS, d.action) ? d.action : 'install';
+  S.modes[d.target] = d.mode;
+  S.ids = /^\d{1,9}$/.test(d.container) ? d.container : '';
+  S.values[d.target] = {};
+  for (const f of FIELDS[d.target]) if (f.k in values) put(d.target, f, values[f.k]);
+  return null;
+}
+function load(text) {
+  if (text.length > 200000) return ['È troppo grande: non è un file di questa pagina.', 'It is too big: not a file of this page.'];
+  if (/^\s*\{\s*["}]/.test(text)) return fromFile(text);
+  if (/^services:/m.test(text)) return ['Questo è il docker-compose.yml già pronto: per riprendere le scelte serve il file di «Esporta le scelte».', 'This is the finished docker-compose.yml: to get the choices back you need the file from “Export the choices”.'];
+  return fromCommand(text);
+}
+
 let hide;
 function toast(pair) {
   $('toast').textContent = L(pair); $('toast').hidden = false;
@@ -1134,13 +1186,21 @@ document.addEventListener('click', (e) => {
 });
 $('lang').onclick = () => { lang = 1 - lang; draw(); };
 $('copy').onclick = () => copyText(isYaml() ? compose(state()) : command(state()), isYaml() ? ['File copiato.', 'File copied.'] : ['Comando copiato: ora incollalo nel terminale.', 'Command copied: now paste it in the terminal.'], $('output'));
-$('download').onclick = () => {
-  const yaml = isYaml(), a = document.createElement('a');
-  const text = yaml ? compose(state()) : `#!/usr/bin/env bash\n# Palinsestra Server: ${REPO}\n${command(state())}\n`;
+function saveFile(name, text) {
+  const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-  a.download = yaml ? 'docker-compose.yml' : `palinsestra-${S.target}.sh`;
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+$('download').onclick = () => {
+  const yaml = isYaml();
+  const text = yaml ? compose(state()) : `#!/usr/bin/env bash\n# Palinsestra Server: ${REPO}\n${command(state())}\n`;
+  saveFile(yaml ? 'docker-compose.yml' : `palinsestra-${S.target}.sh`, text);
+};
+$('export').onclick = () => {
+  saveFile(`palinsestra-${S.target}.json`, toFile());
+  toast(['Salvato. Contiene i tuoi percorsi e indirizzi, nessuna password.', 'Saved. It contains your paths and addresses, no passwords.']);
 };
 $('link').onclick = () => {
   const url = location.href.split('#')[0] + toHash();
@@ -1148,11 +1208,23 @@ $('link').onclick = () => {
   copyText(url, ['Link copiato.', 'Link copied.']);
 };
 $('reset').onclick = () => { const l = lang; S = fresh(); lang = l; shape = ''; try { history.replaceState(null, '', location.pathname); } catch { /* idem */ } draw(); };
-$('import').onclick = () => { $('paste-text').value = ''; $('paste-error').textContent = ''; $('paste').showModal(); };
-$('paste-ok').onclick = (e) => {
-  const problem = fromCommand($('paste-text').value);
-  if (problem) { e.preventDefault(); $('paste-error').textContent = L(problem); return; }
-  shape = ''; draw(); toast(['Caricato.', 'Loaded.']);
+$('import').onclick = () => { $('paste-text').value = $('paste-file').value = ''; $('paste-error').textContent = ''; $('paste').showModal(); };
+function loadHere(text) {
+  const problem = load(text);
+  $('paste-error').textContent = problem ? L(problem) : '';
+  if (problem) return false;
+  shape = ''; draw();
+  toast(problems(state()).length ? ['Caricato, ma qualcosa va sistemato: guarda le righe rosse.', 'Loaded, but something needs fixing: look at the red lines.'] : ['Caricato.', 'Loaded.']);
+  return true;
+}
+$('paste-ok').onclick = (e) => { if (!loadHere($('paste-text').value)) e.preventDefault(); };
+$('paste-file').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  let text = '{"';
+  try { text = file.size > 200000 ? ' '.repeat(200001) : await file.text(); } catch { /* resta illeggibile */ }
+  if (loadHere(text)) $('paste').close();
+  e.target.value = '';
 };
 $('tv').addEventListener('click', (e) => { if (e.target.id === 'tv-link') $('link').click(); });
 $('jump').onclick = () => $('result').scrollIntoView();
@@ -1181,7 +1253,7 @@ if (!fromHash(location.hash)) {
 }
 draw();
 // Per tools/test_site.js.
-window.palinsestraSite = { FIELDS, load: (text) => { const e = fromCommand(text); shape = ''; draw(); return e; }, get state() { return S; } };
+window.palinsestraSite = { FIELDS, load: (text) => { const e = load(text); shape = ''; draw(); return e; }, get state() { return S; } };
 }
 </script>
 </body>

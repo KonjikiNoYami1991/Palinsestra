@@ -79,6 +79,8 @@ const wrong = [
   ['docker', 'port', ['0', '70000']], ['docker', 'recordings', ['video', '/srv/$x/y']], ['docker', 'backups', ['x']], ['docker', 'playlists', ['/x']], ['docker', 'timezone', ['Roma']],
 ];
 
+const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '/mnt/nas/bk', playlists: '/mnt/nas/liste/', port: '9000', uid: '1026', gid: '100', minfree: '20', backuphours: '0', backupkeep: '3', publicurl: 'https://tv.casa.example', restart: 'no' };
+
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ locale: 'it-IT' });
@@ -137,8 +139,44 @@ const wrong = [
   check('ricaricato', await page.evaluate((c) => window.palinsestraSite.load(c), cmd) === null && (await text()) === cmd, await text());
   await page.click('label:has(#t-docker)');
   check('Docker non ha quella scelta', await page.locator('#a-folders').count() === 0 && /server-docker/.test(await text()));
+  // Esportare e importare: il file riporta alle stesse scelte, anche dopo aver ricominciato.
+  const saved = async () => { const [d] = await Promise.all([page.waitForEvent('download'), page.click('#export')]); return { name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), 'utf8') }; };
+  const imported = async (body, name = 'x.json') => {
+    await page.click('#import');
+    await page.setInputFiles('#paste-file', { name, mimeType: 'text/plain', buffer: Buffer.from(body) });
+    await page.waitForFunction(() => !document.querySelector('#paste').open || document.querySelector('#paste-error').textContent);
+    const e = await page.textContent('#paste-error');
+    await page.evaluate(() => document.querySelector('#paste').close());
+    return e;
+  };
+  const full = [...good.map(([t, v]) => [t, v, {}]), ['docker', composeValues, { how: 'compose' }], ['proxmox', { mounts: 'UUID=1234-ABCD|/mnt/usb||recordings', unmounts: '/mnt/a' }, { do: 'folders', ids: '125' }], ['linux', {}, { do: 'uninstall' }], ['proxmox', {}, { how: 'wizard' }]];
+  const noSecret = (x) => x.replace(/TOKEN: \w+/g, 'TOKEN'); // quello di WorldLiveTV nasce a ogni apertura della pagina
+  for (const [target, values, extra] of full) {
+    await open(target, values, extra);
+    const before = noSecret(await text()), file = await saved(), name = `esportato ${target} ${JSON.stringify(values)}`;
+    check(name, file.name === `palinsestra-${target}.json` && !/TOKEN|"tv"/.test(file.text), file.text);
+    await open(target === 'linux' ? 'docker' : 'linux');
+    const e = await imported(file.text);
+    check(name + ' e importato', !e && noSecret(await text()) === before, e + '\n' + before + '\n' + await text());
+  }
+  // File sbagliati: messaggio chiaro e scelte di prima intatte.
+  const file = (o) => JSON.stringify({ kind: 'palinsestra-choices', version: 1, target: 'proxmox', options: {}, ...o });
+  await open('proxmox', { hostname: 'mio' });
+  const mine = await text();
+  for (const bad of ['', '{', '{}', '[]', 'null', '{"kind":"altro","version":1}', file({ version: 2 }), file({ version: '1' }), file({ target: 'tv' }), file({ target: '__proto__' }), file({ options: [] }), file({ options: { cores: { a: 1 } } }), file({ options: { onboot: 'false' } }),
+    file({ options: { sconosciuta: 'x' } }), '{"kind":"palinsestra-choices","version":1,"target":"proxmox","options":{"__proto__":"x"}}', file({ options: { ipmode: 'x' } }), file({ options: { mounts: 'x' } }), file({ options: { mounts: [{ from: '/a', to: '/b', use: 'x' }] } }), 'services:\n  x: 1', 'x'.repeat(200001)])
+    check(`file rifiutato: ${bad.slice(0, 90)}`, !!(await imported(bad)) && (await text()) === mine, await text());
+  // Valori che proverebbero a infilare comandi: si caricano ma il comando non si copia, e nessun HTML diventa vero.
+  for (const v of ['x; id', '$(id)', 'x\nid', '`id`', "'; id '", '<img src=x onerror=alert(1)>']) for (const options of [{ hostname: v }, { storage: v }, { sshkey: v }, { mounts: [{ from: v, to: '/mnt/v' }] }, { mounts: [{ from: '/srv/' + v, to: '/mnt/' + v, use: '' }] }, { cores: v }]) {
+    const e = await imported(file({ options }));
+    check(`file con ${JSON.stringify(options)}`, (e || await blocked()) && (e || await page.isDisabled('#download')) && !(await page.locator('img').count()), await text());
+  }
+  for (const v of ['a\n  x: 1', '/srv/a b/c', '/srv/"x/y']) { await imported(file({ target: 'docker', mode: 'compose', options: { base: v } })); check(`compose con «${v}»`, await blocked(), await text()); }
+  check('numeri accettati', !(await imported(file({ options: { cores: 4 } }))) && /--cores 4$/.test(await text()), await text());
+  check('anche lo script scaricato', !(await imported(`#!/usr/bin/env bash\n${mine}\n`, 'x.sh')) && (await text()) === mine, await text());
+
   // Il file compose: valido per Docker, se c'è.
-  const composes = [{}, { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '/mnt/nas/bk', playlists: '/mnt/nas/liste/', port: '9000', uid: '1026', gid: '100', minfree: '20', backuphours: '0', backupkeep: '3', publicurl: 'https://tv.casa.example', restart: 'no' }];
+  const composes = [{}, composeValues];
   for (const values of composes) {
     await open('docker', values, { how: 'compose' });
     const yaml = await text(), file = path.join(tmp, 'docker-compose.yml');
