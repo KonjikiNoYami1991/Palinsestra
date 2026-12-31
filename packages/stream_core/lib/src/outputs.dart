@@ -50,7 +50,13 @@ final class ServedChannel {
   /// Why this channel cannot be recorded, in words for the user (`null` = it
   /// can). Known before trying: nothing is scheduled to fail at its hour.
   String? recordingProblem(PluginResolver? resolver) {
-    if (relayable(resolver).isNotEmpty) return null;
+    final open = relayable(resolver);
+    // A WorldLiveTV channel found protected the last time it was opened,
+    // with no other variant to fall back on: it would fail at its hour.
+    if (open.length == 1 && protection == Protection.protected) {
+      return notRecordedDrm;
+    }
+    if (open.isNotEmpty) return null;
     if (official != null) return notRecordedOfficial;
     final all = [_first, ...node.failoverCandidates(_first)];
     return all.every((v) => v.drm != null) ? notRecordedDrm : notRecordedLink;
