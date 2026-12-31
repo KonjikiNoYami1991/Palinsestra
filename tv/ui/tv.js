@@ -743,7 +743,7 @@ function drawBar() {
     if (drm) tags.push([drm === 'yes' ? T('DRM: protected', 'DRM: protetto') : T('DRM? Perhaps protected', 'DRM? Forse protetto'), '']);
     if (extra && extra.active()) tags.push(...extra.tags(c));
     now = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + '  ' + p.now.title : c.groupName;
-    if (p.now) left = T('still ', 'ancora ') + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + ' min';
+    if (p.now) left = T('', 'ancora ') + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + T(' min left', ' min');
     next = p.next ? T('Next, at ', 'Dopo, alle ') + hour(p.next.start) + ': ' + p.next.title : '';
     done = p.now ? percent(p.now) : null;
     hints = action < 0 ? T('→ guide and controls · ↑ ↓ channel · OK list', '→ guida e comandi · ↑ ↓ canale · OK elenco') : actions().length > 8 ? '' : T('OK confirm', 'OK conferma');

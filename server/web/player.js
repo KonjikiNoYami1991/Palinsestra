@@ -11,7 +11,7 @@ window.T = (en, it) => (/^it\b/i.test(navigator.language || '') ? it : en);
 if (T(true, false)) {
   const texts = {
     'Cerca canali, programmi, film e serie': 'Search channels, programmes, films and series',
-    'Cerca canali, programmi, film…': 'Search channels, programmes, films…', 'Esci': 'Exit', 'Sezioni': 'Sections',
+    'Cerca canali, programmi, film…': 'Search channels, programmes, films…', 'Esci': 'Sign out', 'Sezioni': 'Sections',
     'I canali, la guida e i film di casa, in questo browser.': 'The channels, the guide and the films of your home, in this browser.',
     'Entra con un codice': 'Sign in with a code',
     'Chi amministra lo scrive in Amministrazione › Collega una TV. Questa pagina si apre da sola.': 'Whoever manages the server types it in Administration › Link a TV. This page opens by itself.',

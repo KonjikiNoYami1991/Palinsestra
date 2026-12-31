@@ -998,7 +998,7 @@ window.T = (en, it) => (/^it\b/i.test(navigator.language || '') ? it : en);
 if (T(true, false)) {
   const texts = {
     'Cerca canali, programmi, film e serie': 'Search channels, programmes, films and series',
-    'Cerca canali, programmi, film…': 'Search channels, programmes, films…', 'Esci': 'Exit', 'Sezioni': 'Sections',
+    'Cerca canali, programmi, film…': 'Search channels, programmes, films…', 'Esci': 'Sign out', 'Sezioni': 'Sections',
     'I canali, la guida e i film di casa, in questo browser.': 'The channels, the guide and the films of your home, in this browser.',
     'Entra con un codice': 'Sign in with a code',
     'Chi amministra lo scrive in Amministrazione › Collega una TV. Questa pagina si apre da sola.': 'Whoever manages the server types it in Administration › Link a TV. This page opens by itself.',
@@ -2101,8 +2101,10 @@ window.T = (en, it) => (/^it\b/i.test(navigator.language || '') ? it : en);
 // The fixed texts of the page, which is written in Italian.
 if (T(true, false)) {
   const texts = {
+    // Headings of the menu (`data-group`).
+    'Playlist': 'Playlists', 'Contenuti': 'Contents', 'Sistema': 'System', 'Chi guarda': 'Who watches',
     'Amministrazione · Palinsestra': 'Administration · Palinsestra', 'Amministrazione': 'Administration',
-    'Guarda i canali': 'Watch the channels', 'Esci': 'Exit', 'Accesso': 'Sign in',
+    'Guarda i canali': 'Watch the channels', 'Esci': 'Sign out', 'Accesso': 'Sign in',
     'Token di amministrazione': 'Administration token', 'È nel file': 'It is in the file',
     'della cartella dei dati, oppure in': 'of the data folder, or in',
     'Resta collegato su questo browser': 'Stay signed in on this browser', 'Entra': 'Sign in', 'Sezioni': 'Sections',
@@ -2233,7 +2235,7 @@ if (T(true, false)) {
   const walk = (n) => {
     if (n.nodeType === 3) { const t = inEnglish(n.data); if (t !== n.data) n.data = t; return; }
     if (n.nodeName === 'SCRIPT' || n.nodeName === 'STYLE') return;
-    if (n.getAttribute) for (const a of ['aria-label', 'placeholder', 'title', 'alt']) if (n.hasAttribute(a)) n.setAttribute(a, inEnglish(n.getAttribute(a)));
+    if (n.getAttribute) for (const a of ['aria-label', 'placeholder', 'title', 'alt', 'data-group']) if (n.hasAttribute(a)) n.setAttribute(a, inEnglish(n.getAttribute(a)));
     for (const c of [...n.childNodes]) walk(c);
   };
   walk(document.documentElement);
