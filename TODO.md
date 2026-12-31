@@ -1,979 +1,979 @@
 # TODO
 
-Elenco operativo e dettagliato. La visione per fasi è in [`docs/ROADMAP.md`](docs/ROADMAP.md).
-Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
+Detailed working list. The vision by phases is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
 
-## Prove che può fare solo l'utente (dicembre 2026)
-- [x] Windows vero: `install/app.ps1` compila e installa, l'app parte e funziona
-- [ ] Windows: comando unico incollato nel Prompt dei comandi e in PowerShell (corretto il 28/12, mai provato su Windows vero)
-- [ ] Windows: `-Update`, aggiornamento dall'app, registrazioni
-- [ ] Aggiornatori in vista (31/12, richiesta utente): pulsante **Aggiornamenti** nella barra dell'app con versione, passi ed esito
-      (provato solo nei test); nel server **Amministrazione › Aggiornamenti** con **Aggiorna adesso** via `palinsestra-update.path`
-      (mai provato con systemd vero: serve un giro sul Proxmox di casa) e, con Docker, il comando da copiare (immagine mai costruita
-      con `PALINSESTRA_INSTALL`); TV LG e Android mostrano solo versione e come si aggiorna
-- [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
-- [x] Mac vero (macOS 27.3): `install/app.sh` compila, l'app parte, canali veri di una lista gratuita e flusso diretto 4K
-- [ ] Mac: `--update`, aggiornamento dall'app, registrazioni, VPN, canali DRM · Android/Android TV: compilati, mai avviati · iPhone: mai compilato
-- [ ] Un canale protetto vero (Widevine o PlayReady) su Windows
-- [ ] VPN su Android o Fire TV, sulla TV LG (0.6.0) e nel server: file dal telefono, **Prova**, un gruppo dalla VPN
-- [ ] VPN: un file `.ovpn` vero, su Windows (importa, **Prova**, un gruppo dalla VPN, un canale fuori, lo scollegamento da sola)
-- [ ] Windows: riquadri, "sempre in primo piano", uscita audio automatica con casse 5.1/7.1, Dolby e DTS a un sintoamplificatore
-- [ ] Mac: riquadri e "sempre in primo piano" · Riquadri con un fornitore vero che limita i collegamenti
-- [x] Proxmox di casa: container creato con il comando automatico
-- [ ] Proxmox di casa: `--wizard`, aggiornamento, registrazioni su un NAS, un backup e un ripristino
-- [x] GitHub Pages attivo: https://konjikinoyami1991.github.io/Palinsestra/ (dopo ogni modifica a `site/` si avvia a mano il workflow `site`)
-- [x] Pagina: «TV e telefoni» (Fire TV, Android TV, TV LG, telefoni, browser di altre TV) e `site/tv/` da aprire con Downloader (richiesta
-      utente). Chiede a GitHub se i file della release ci sono: finché mancano lo dice, poi i link compaiono da soli
-- [ ] Dopo la release: provare la pagina «TV e telefoni» su una Fire TV e un'Android TV vere, poi citarla nelle guide delle TV
-- [ ] `/installa` del server e dell'app: con Chrome recente ogni telefono dichiara «Android 10; K», quindi ad Android 8 e 9 propone il
-      file sbagliato (resta «Scegli tu la versione»)
-- [ ] Gesti, luminosità e finestrella su un telefono; finestre staccate su due schermi veri; proxy vero
+## Tests only the user can do (December 2026)
+- [x] Real Windows: `install/app.ps1` compiles and installs, the app starts and works
+- [ ] Windows: single command pasted into the Command Prompt and into PowerShell (fixed on 28/12, never tested on real Windows)
+- [ ] Windows: `-Update`, update from the app, recordings
+- [ ] Updaters in plain sight (31/12, user request): **Updates** button in the app's bar with version, steps and outcome
+      (tested only in the tests); on the server **Administration › Updates** with **Update now** through `palinsestra-update.path`
+      (never tested with a real systemd: it needs a run on the Proxmox at home) and, with Docker, the command to copy (image never built
+      with `PALINSESTRA_INSTALL`); LG TV and Android show only the version and how to update
+- [ ] Real channels: watching, pause, short and long recording, WorldLiveTV
+- [x] Real Mac (macOS 27.3): `install/app.sh` compiles, the app starts, real channels of a free list and a direct 4K stream
+- [ ] Mac: `--update`, update from the app, recordings, VPN, DRM channels · Android/Android TV: compiled, never started · iPhone: never compiled
+- [ ] A real protected channel (Widevine or PlayReady) on Windows
+- [ ] VPN on Android or Fire TV, on the LG TV (0.6.0) and in the server: file from the phone, **Test**, a group through the VPN
+- [ ] VPN: a real `.ovpn` file, on Windows (import, **Test**, a group through the VPN, a channel outside it, disconnection by itself)
+- [ ] Windows: tiles, "always on top", automatic audio output with 5.1/7.1 speakers, Dolby and DTS to an AV receiver
+- [ ] Mac: tiles and "always on top" · Tiles with a real provider that limits connections
+- [x] Proxmox at home: container created with the automatic command
+- [ ] Proxmox at home: `--wizard`, update, recordings on a NAS, a backup and a restore
+- [x] GitHub Pages active: https://konjikinoyami1991.github.io/Palinsestra/ (after every change to `site/` the `site` workflow is started by hand)
+- [x] Page: "TVs and phones" (Fire TV, Android TV, LG TV, phones, browsers of other TVs) and `site/tv/` to open with Downloader (user
+      request). It asks GitHub whether the release files are there: while they are missing it says so, then the links appear by themselves
+- [ ] After the release: test the "TVs and phones" page on a real Fire TV and Android TV, then mention it in the TV guides
+- [ ] `/installa` of the server and the app: with recent Chrome every phone declares "Android 10; K", so Android 8 and 9 are offered the
+      wrong file ("Choose the version yourself" remains)
+- [ ] Gestures, brightness and small window on a phone; detached windows on two real screens; real proxy
 
-## Installare senza chiavette (richiesta utente: "un sistema semplice per installare palinsestra senza usare chiavette")
-- [x] «Installa su una TV» nell'app e nel server: Android TV, Fire TV, TV LG; codice QR per telefoni e Downloader
-- [ ] Prova su dispositivi veri: Google TV con codice, Fire TV Stick 4K Max, TV LG, QR da un telefono; spegnimento del debug su Fire OS
-- [ ] APK nuovi, perché un telefono possa passare la propria copia alla TV
-- [ ] Negozi (LG, Amazon, Google) e download pubblico: scelte dell'utente, analisi in `docs/DISTRIBUZIONE.md`
-- [ ] Forse: avviso di versione nuova nell'app Android, preso dal server di casa
+## Installing without USB sticks (user request: "a simple system to install palinsestra without using USB sticks")
+- [x] "Install on a TV" in the app and the server: Android TV, Fire TV, LG TV; QR code for phones and Downloader
+- [ ] Test on real devices: Google TV with code, Fire TV Stick 4K Max, LG TV, QR from a phone; turning debugging off on Fire OS
+- [ ] New APKs, so that a phone can hand its own copy to the TV
+- [ ] Stores (LG, Amazon, Google) and public download: the user's choices, analysis in `docs/DISTRIBUTION.md`
+- [ ] Maybe: new-version notice in the Android app, taken from the home server
 
-## Cronologia delle versioni (richiesta utente: "alla googledrive, su tutta la suite, specialmente l'editor")
-- [x] Archivio v12, editor, impostazioni delle playlist, ordine; app, server, pagina di gestione, TV LG (dettagli in
-      ARCHITECTURE). Le vecchie versioni salvate si importano da sole
-- [ ] Prova dell'utente: app desktop, TV LG vera, telefono
-- [ ] Forse: cestino per le playlist tolte; nome dell'utente del server che ha fatto la modifica
+## Version history (user request: "Google Drive style, across the whole suite, especially the editor")
+- [x] Database v12, editor, playlist settings, order; app, server, management page, LG TV (details in
+      ARCHITECTURE). The old saved versions are imported by themselves
+- [ ] User's test: desktop app, real LG TV, phone
+- [ ] Maybe: bin for removed playlists; name of the server user who made the change
 
-## Interfaccia curata e accessibile (richiesta utente: "l'interfaccia dev'essere ottima e bella da vedere, deve seguire le regole per l'accessibilità")
-Vale per **ogni** schermata, nuova o già fatta (playlist derivate comprese).
-- [~] Aspetto: tema coerente (chiaro/scuro), spaziature e gerarchia tipografica curate, stati vuoti/caricamento/errore
-      chiari, animazioni sobrie. Fatto: tema unico in `app/lib/src/ui/theme.dart` (densità standard, focus marcato),
-      transizioni di pagina spente con "riduci movimento", scelta chiaro/scuro/sistema nelle Impostazioni. Manca:
-      rifinitura di spaziature e stati vuoti. Fatto anche il layout stretto: sotto i 1000 px i gruppi vanno in un
-      cassetto, sotto i 700 px (telefono) il video sta sopra e i canali sotto
-- [~] Accessibilità (riferimento WCAG 2.2 AA): contrasto almeno 4.5:1 per il testo (3:1 per testo grande e icone),
-      etichette `Semantics`/tooltip per ogni icona e pulsante, testo scalabile fino al 200% senza tagli,
-      bersagli tattili ≥ 48×48 dp, focus sempre visibile, navigazione completa da tastiera e telecomando,
-      informazioni mai affidate solo al colore. Fatto: anello di focus comune (`focus_ring.dart`), lettere G/F
-      inattive mentre si scrive, CH+/CH- e Indietro del telecomando, riordino con frecce (2.5.7), volume con
-      etichetta, controlli sul video con fondo scuro, stato dei programmi in guida anche a voce.
-      Frecce ←/→/↑/↓ tra le celle della guida (il tempo scorre da solo quando il programma accanto è fuori vista).
-      Manca: icone (3:1) non coperte dai test automatici
-- [x] Revisione delle schermate esistenti (lista canali, guida, gestore, player) e test automatici
-      (`app/test/accessibility_test.dart`: bersagli, etichette, contrasto in tema scuro e chiaro, testo al 200%,
-      tastiera/telecomando), scheda Editor compresa
+## Polished, accessible interface (user request: "the interface must be excellent and good-looking, it must follow the accessibility rules")
+Applies to **every** screen, new or already done (derived playlists included).
+- [~] Look: consistent theme (light/dark), careful spacing and typographic hierarchy, clear empty/loading/error
+      states, sober animations. Done: single theme in `app/lib/src/ui/theme.dart` (standard density, marked focus),
+      page transitions off with "reduce motion", light/dark/system choice in Settings. Missing:
+      refinement of spacing and empty states. Done too the narrow layout: below 1000 px the groups go into a
+      drawer, below 700 px (phone) the video is above and the channels below
+- [~] Accessibility (reference WCAG 2.2 AA): contrast of at least 4.5:1 for text (3:1 for large text and icons),
+      `Semantics` labels/tooltips for every icon and button, text scalable up to 200% without cuts,
+      touch targets ≥ 48×48 dp, focus always visible, full navigation with keyboard and remote control,
+      information never conveyed by colour alone. Done: common focus ring (`focus_ring.dart`), letters G/F
+      inactive while typing, CH+/CH- and Back of the remote control, reordering with arrows (2.5.7), volume with a
+      label, controls on the video with a dark background, state of the programmes in the guide by voice too.
+      Arrows ←/→/↑/↓ between the cells of the guide (time scrolls by itself when the next programme is out of view).
+      Missing: icons (3:1) not covered by the automatic tests
+- [x] Review of the existing screens (channel list, guide, manager, player) and automatic tests
+      (`app/test/accessibility_test.dart`: targets, labels, contrast in dark and light theme, text at 200%,
+      keyboard/remote control), Editor tab included
 
-## Maiuscole indifferenti (richiesta utente: "rendi tutto il più possibile case-insensitive")
-- [x] `tvg-id` ↔ guida EPG: programmi cercati in minuscolo (archivio EPG v4, migra i dati esistenti)
-- [x] Già senza maiuscole: `tvg-id` nella libreria (varianti, failover, doppioni, confronto), chiavi dei nomi
-      di canali e gruppi (`NameNormalizer`), regole automatiche, host nei confronti degli URL
-- [x] Controllati: ricerca canali e guida (anche accenti), filtri e anteprima d'importazione (chiavi dei
-      gruppi), preferiti (chiavi), abbinamento per nome nella copertura EPG, lettore XMLTV (`channel` in
-      minuscolo), ricerca della copertura. Estesi: `url-tvg`/`x-tvg-url` con qualsiasi maiuscola e guide
-      doppie riconosciute con schema/host senza maiuscole, etichette HLS nel controllo salute
-      (`#extinf`), gruppi-playlist per nome, ordine delle sorgenti EPG (`COLLATE NOCASE`).
-      Mai cambiare i byte dell'originale: solo i confronti diventano insensibili alle maiuscole
-- [ ] Da fare: sidecar WorldLiveTV (ancora vuoto); chiavi `#KODIPROP`/`#EXTVLCOPT` da valutare (lasciate com'è
-      per non cambiare il comportamento verso Kodi)
+## Case ignored (user request: "make everything as case-insensitive as possible")
+- [x] `tvg-id` ↔ EPG guide: programmes looked up in lower case (EPG database v4, migrates the existing data)
+- [x] Already case-insensitive: `tvg-id` in the library (variants, failover, duplicates, comparison), keys of the names
+      of channels and groups (`NameNormalizer`), automatic rules, host in URL comparisons
+- [x] Checked: channel and guide search (accents too), filters and import preview (group
+      keys), favourites (keys), matching by name in the EPG coverage, XMLTV reader (`channel` in
+      lower case), coverage search. Extended: `url-tvg`/`x-tvg-url` with any case and duplicate
+      guides recognised with scheme/host ignoring case, HLS tags in the health check
+      (`#extinf`), playlist groups by name, order of the EPG sources (`COLLATE NOCASE`).
+      Never change the bytes of the original: only the comparisons become case-insensitive
+- [ ] To do: WorldLiveTV sidecar (still empty); `#KODIPROP`/`#EXTVLCOPT` keys to be evaluated (left as they are
+      so as not to change the behaviour towards Kodi)
 
-## Ispirazione (solo ispirazione!)
-Palinsestra è un programma **originale**. Dagli altri lettori si studiano solo le **idee** di
-esperienza d'uso, mai la loro implementazione.
-- [ ] Per ogni idea adottata: soluzione **nostra** e, dove possibile, migliore
-- [ ] Vietato copiare: codice, icone, grafica, loghi, nomi, testi, combinazioni di colori, layout identici
-- [ ] Identità visiva propria: logo, palette, tipografia e animazioni di Palinsestra
+## Inspiration (inspiration only!)
+Palinsestra is an **original** program. From other players only the user-experience **ideas**
+are studied, never their implementation.
+- [ ] For every idea adopted: a solution **of our own** and, where possible, a better one
+- [ ] Forbidden to copy: code, icons, artwork, logos, names, texts, colour combinations, identical layouts
+- [ ] Visual identity of its own: logo, palette, typography and animations of Palinsestra
 
-## Infrastruttura
-- [x] **Regola fissa**: aggiornare il README man mano, sia `README.md` (ita) sia `README.en.md` (eng), a ogni
-      funzione completata (richiesta utente). Recupero fatto (stato, gestore Fasi 1–2, copertura EPG,
-      declinazione completa anche in inglese, nota DRM)
-- [x] Repo, README (italiano e inglese), licenza GPL-3.0-or-later
-- [x] `tools/bootstrap.sh` (Dart SDK + dipendenze) e `tools/check.sh` (format + analyze + test a output minimo)
-- [x] CI GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` (dal 28/12 solo avvio a mano, per non riempire di mail), solo pacchetti modificati (tutti se cambiano `tools/` o il workflow); con `CI=true` il formato errato fa fallire
-- [x] Aggiungere Flutter SDK a `bootstrap.sh` quando nasce `app/` (`tools/bootstrap.sh --flutter`)
-- [x] Dipendenze native in `third_party/` (SQLite 3.55.0 compilato dal sorgente, mimalloc) con sha256 in `deps.tsv` e
-      `tools/deps.sh` (verify/fetch/install). Dal 29/12 i binari di altri (libmpv, ANGLE) si scaricano dai siti di origine
-- [~] Android: collegare `tools/deps.sh install android` a Gradle quando nasce `app/android/`; pubblicare come
-      app bundle o `--split-per-abi` (libmpv per 4 architetture, ~23 MB compressi)
-      Fatto il collegamento (`app/android/settings.gradle.kts`) e provato compilando i due APK
-- [ ] macOS/iOS: provare su un Mac vero `tools/deps.sh install macos|ios` + build senza rete
+## Infrastructure
+- [x] **Fixed rule**: update the README as we go, both `README.md` (ita) and `README.en.md` (eng), at every
+      completed feature (user request). Catch-up done (state, manager Phases 1–2, EPG coverage,
+      full disclaimer in English too, DRM note)
+- [x] Repo, README (Italian and English), GPL-3.0-or-later licence
+- [x] `tools/bootstrap.sh` (Dart SDK + dependencies) and `tools/check.sh` (format + analyze + test with minimal output)
+- [x] CI on GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` (since 28/12 started by hand only, so as not to flood with emails), changed packages only (all if `tools/` or the workflow change); with `CI=true` a wrong format makes it fail
+- [x] Add the Flutter SDK to `bootstrap.sh` when `app/` is born (`tools/bootstrap.sh --flutter`)
+- [x] Native dependencies in `third_party/` (SQLite 3.55.0 compiled from source, mimalloc) with sha256 in `deps.tsv` and
+      `tools/deps.sh` (verify/fetch/install). Since 29/12 other people's binaries (libmpv, ANGLE) are downloaded from their original sites
+- [~] Android: connect `tools/deps.sh install android` to Gradle when `app/android/` is born; publish as
+      an app bundle or `--split-per-abi` (libmpv for 4 architectures, ~23 MB compressed)
+      The connection is done (`app/android/settings.gradle.kts`) and tested by compiling the two APKs
+- [ ] macOS/iOS: test on a real Mac `tools/deps.sh install macos|ios` + build without network
 
-## Guide e installazione (richiesta utente: "belle guide da mettere su github" e script facoltativi)
-- [x] Guide per chi usa app, server e WorldLiveTV, con schermate vere e canali inventati (`docs/guide/`)
-- [x] Script facoltativi (`install/`): app su Linux provata da zero, con aggiornamento e rimozione (Ubuntu 24.04);
-      server con systemd idem; server con Docker provato con l'immagine già pronta
-- [x] Un comando solo per scaricare, installare e aggiornare (README e guide), senza account GitHub (repository pubblico)
-- [x] Niente conferme negli script, tranne per disinstallare (richiesta utente)
-- [x] Script bilingui, italiano e inglese (richiesta utente): lingua del sistema, `--lang` per forzarla, parametri in inglese
-- [x] Aggiornatore nell'app (richiesta utente): controllo automatico, un clic, compilazione locale, sostituzione alla
-      chiusura. Provato davvero su Linux
-- [ ] Aggiornatore del server: dalla pagina web non può (gira senza privilegi); possibile un timer notturno, che però deve
-      evitare le registrazioni in corso
-- [x] Versioni aggiornate (richiesta utente): `tools/versions.py` controlla e aggiorna Flutter, Dart e Go con gli sha256.
-      31/12: pacchetti pub, moduli Go e azioni dei workflow. Fermi apposta: `test_api` e `material_color_utilities`
-      (li fissa Flutter), `cross_file` (file_selector), gVisor (wireguard-go), Gradle, AGP e Kotlin (i massimi che questa
-      Flutter dichiara di supportare), mimalloc e libmpv (media_kit; quella di Windows è scelta da noi)
-- [x] Installazione senza messaggi spaventosi (richiesta utente): a schermo i passi, il resto in `install.log`; in caso
-      di errore le righe utili. Funzioni `work`/`fail` in `install/comune.sh`, `Invoke-Quiet`/`Stop-Failed` in `app.ps1`
-- [~] Android: `tools/android.sh` compila i due APK, `standard` (Android 10+) e `legacy` (8.0+). Compilati e firmati
-      il 28/12/2026 in cloud (serve un ambiente che raggiunga `dl.google.com`); mai avviati su un dispositivo
-- [ ] Android `legacy`: provare su un dispositivo vero se `hwdec=mediacodec` (senza copia) va, e se 128 MB di pausa bastano
-- [ ] Provare: `install/app.sh` su Fedora e Arch; server su ARM
-- [x] Creatore di container LXC per Proxmox VE e guide per chi parte da zero, mount point e backup (richiesta utente):
+## Guides and installation (user request: "nice guides to put on github" and optional scripts)
+- [x] Guides for those who use app, server and WorldLiveTV, with real screenshots and invented channels (`docs/guide/`)
+- [x] Optional scripts (`install/`): app on Linux tested from scratch, with update and removal (Ubuntu 24.04);
+      server with systemd likewise; server with Docker tested with the image already built
+- [x] A single command to download, install and update (README and guides), without a GitHub account (public repository)
+- [x] No confirmations in the scripts, except to uninstall (user request)
+- [x] Bilingual scripts, Italian and English (user request): system language, `--lang` to force it, parameters in English
+- [x] Updater in the app (user request): automatic check, one click, local compilation, replacement on
+      closing. Really tested on Linux
+- [ ] Updater of the server: from the web page it cannot (it runs without privileges); a nightly timer is possible, but it must
+      avoid the recordings in progress
+- [x] Up-to-date versions (user request): `tools/versions.py` checks and updates Flutter, Dart and Go with the sha256s.
+      31/12: pub packages, Go modules and workflow actions. Held back on purpose: `test_api` and `material_color_utilities`
+      (pinned by Flutter), `cross_file` (file_selector), gVisor (wireguard-go), Gradle, AGP and Kotlin (the highest this
+      Flutter declares to support), mimalloc and libmpv (media_kit; the Windows one is chosen by us)
+- [x] Installation without scary messages (user request): the steps on screen, the rest in `install.log`; in case
+      of error the useful lines. Functions `work`/`fail` in `install/comune.sh`, `Invoke-Quiet`/`Stop-Failed` in `app.ps1`
+- [~] Android: `tools/android.sh` compiles the two APKs, `standard` (Android 10+) and `legacy` (8.0+). Compiled and signed
+      on 28/12/2026 in the cloud (it needs an environment that can reach `dl.google.com`); never started on a device
+- [ ] Android `legacy`: test on a real device whether `hwdec=mediacodec` (zero-copy) works, and whether 128 MB of pause are enough
+- [ ] Test: `install/app.sh` on Fedora and Arch; server on ARM
+- [x] LXC container creator for Proxmox VE and guides for those starting from scratch, mount points and backups (user request):
       `install/proxmox-lxc.sh`, `docs/guide/proxmox.md`, `server-da-zero.md`, `mount-point.md`, `backup.md`
-- [x] Docker senza volumi: solo cartelle normali; `server-docker.sh` copia i dati di un vecchio volume (richiesta utente)
+- [x] Docker without volumes: only normal folders; `server-docker.sh` copies the data of an old volume (user request)
 - [x] `server-linux.sh`: `--port`, `--recordings`, `--worldlivetv`
-- [x] Pagina che compone comandi e `docker-compose.yml` (`site/`), installazione guidata `--wizard` per Proxmox, Linux e Docker,
-      cartelle e file con nomi inglesi, vecchi nomi migrati (richieste utente)
-- [x] Cartelle e dischi fisici collegati all'LXC, con percorso a scelta dentro il container (richiesta utente): `--mount`, `--unmount` e
-      `--list-disks` in `proxmox-lxc.sh`, righe nella pagina; `--backups` e `--playlists` per Linux e Docker
-- [x] Pagina dei comandi: esportare e importare le scelte di ogni destinazione su file JSON con versione (richiesta utente)
-- [ ] Provare con un disco USB e un NAS veri: finora solo USB emulati in un Proxmox virtuale
-- [x] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV
-      Risolto togliendo la sandbox (l'app si distribuisce fuori dall'App Store); resta la prova su un Mac vero
-- [x] App: guide EPG a parte, da link o file (`app/lib/src/ui/guides_dialog.dart`)
-- [x] Percorso completo e guide col solo telecomando (richiesta utente): `percorso.md`, `collegare-tutto.md`, `android-tv.md`,
-      `fire-tv.md`, TV LG tasto per tasto. Menù di Fire TV e Android TV presi dalla documentazione, mai visti su un dispositivo
-- [x] App: collegamento al server con un codice di sei cifre (`ServerPairing`), come la TV LG, per non scrivere il token col
-      telecomando. Test automatici; mai provato su una TV
-- [x] Guide rilette per chi parte da zero (richiesta utente: «non dare niente per scontato»): `parole.md` con parole e «come si
-      fa», «ha funzionato se» nei passi, WorldLiveTV da programma appena installato a primo canale
-- [x] WorldLiveTV senza link: liste e gruppi si spuntano in «Aggiungi playlist › WorldLiveTV» e nella pagina del server
-      (elenco e indirizzo li dà il componente). Mai provato con il servizio vero
-- [x] WorldLiveTV: playlist dal feed che si riapre e si cambia («Liste e gruppi di WorldLiveTV…»); su Mac Python lo prepara
-      `install/app.sh` dentro l'app (mai provato su un Mac)
-- [ ] WorldLiveTV dentro l'app Android (scelta dell'utente): Python incorporato con Chaquopy, componente nello stesso processo.
-      Compilato (APK da circa 45 a 64 MB), licenze e versioni fissate; **mai avviato su un dispositivo**; app 0.1.0+6
-- [x] WorldLiveTV provato con il servizio vero da una rete di casa (29/12): 11 liste uguali a Kodi 21, 13 canali su 17 rispondono
-- [x] WorldLiveTV riprodotto davvero (31/12, da Linux, rete non italiana): Tv2000 nell'app, La7 con la licenza Widevine vera nella pagina di Chrome
-- [ ] Dal server dell'utente non parte nessun canale WorldLiveTV (dal Mac sì): forse manca il componente, in attesa dell'esito
-- [x] WorldLiveTV: l'indirizzo risolto non si riusa dopo la scadenza (Rai dava 403)
-- [x] Pluto non partiva con la libmpv inclusa per Windows (gennaio 2024): rilegge i sottotitoli vuoti senza arrivare al video.
-      Provata mpv-dev-x86_64-20261108-git-55d3feb45c: 13 canali su 13. Adottata il 31/12; manca la prova nell'app
-      con una scheda grafica vera (per tornare indietro: `third_party/README.md`)
-- [x] Dirette HLS riconosciute anche con le libmpv recenti, che le dichiarano come video con una durata (`LiveEdge`)
-- [x] Canali su YouTube e Twitch, da WorldLiveTV e da qualsiasi playlist: lettore ufficiale (vedi «YouTube e Twitch»)
-- [ ] WorldLiveTV: `manifest` vuoto per alcuni HLS dietro un rimando
-- [ ] WorldLiveTV dentro l'app della TV LG (richiesta dell'utente): da verificare se un Python può stare nell'ipk
-- [ ] Download pronto di APK e ipk: senza, chi ha solo una TV deve compilare su un computer (scelta dell'utente)
-- [ ] Guide in inglese
+- [x] Page that composes commands and `docker-compose.yml` (`site/`), guided installation `--wizard` for Proxmox, Linux and Docker,
+      folders and files with English names, old names migrated (user requests)
+- [x] Folders and physical disks attached to the LXC, with a path of choice inside the container (user request): `--mount`, `--unmount` and
+      `--list-disks` in `proxmox-lxc.sh`, rows in the page; `--backups` and `--playlists` for Linux and Docker
+- [x] Page of the commands: export and import the choices of every target to a versioned JSON file (user request)
+- [ ] Test with a real USB disk and NAS: so far only emulated USB disks in a virtual Proxmox
+- [x] macOS: with the sandbox of the release version check playlists from a path, snapshots and the WorldLiveTV sidecar
+      Solved by removing the sandbox (the app is distributed outside the App Store); the test on a real Mac remains
+- [x] App: separate EPG guides, from link or file (`app/lib/src/ui/guides_dialog.dart`)
+- [x] Full path and guides with the remote control alone (user request): `percorso.md`, `collegare-tutto.md`, `android-tv.md`,
+      `fire-tv.md`, LG TV key by key. Menus of Fire TV and Android TV taken from the documentation, never seen on a device
+- [x] App: linking to the server with a six-digit code (`ServerPairing`), like the LG TV, so as not to type the token with the
+      remote control. Automatic tests; never tested on a TV
+- [x] Guides reread for those starting from scratch (user request: "take nothing for granted"): `parole.md` with words and "how it is
+      done", "it worked if" in the steps, WorldLiveTV from a freshly installed program to the first channel
+- [x] WorldLiveTV without links: lists and groups are ticked in "Add playlist › WorldLiveTV" and in the server page
+      (list and address come from the component). Never tested with the real service
+- [x] WorldLiveTV: playlist from the feed that can be reopened and changed ("WorldLiveTV lists and groups…"); on the Mac Python is prepared by
+      `install/app.sh` inside the app (never tested on a Mac)
+- [ ] WorldLiveTV inside the Android app (user's choice): Python embedded with Chaquopy, component in the same process.
+      Compiled (APK from about 45 to 64 MB), licences and versions pinned; **never started on a device**; app 0.1.0+6
+- [x] WorldLiveTV tested with the real service from a home network (29/12): 11 lists equal to Kodi 21, 13 channels out of 17 answer
+- [x] WorldLiveTV really played (31/12, from Linux, non-Italian network): Tv2000 in the app, La7 with the real Widevine licence in Chrome's page
+- [ ] From the user's server no WorldLiveTV channel starts (from the Mac it does): maybe the component is missing, waiting for the outcome
+- [x] WorldLiveTV: the resolved address is not reused after its expiry (Rai gave 403)
+- [x] Pluto did not start with the libmpv included for Windows (January 2024): it rereads the empty subtitles without getting to the video.
+      Tested mpv-dev-x86_64-20261108-git-55d3feb45c: 13 channels out of 13. Adopted on 31/12; the test in the app
+      with a real graphics card is missing (to go back: `third_party/README.md`)
+- [x] HLS live streams recognised with recent libmpv versions too, which declare them as videos with a duration (`LiveEdge`)
+- [x] Channels on YouTube and Twitch, from WorldLiveTV and from any playlist: official player (see "YouTube and Twitch")
+- [ ] WorldLiveTV: empty `manifest` for some HLS behind a redirect
+- [ ] WorldLiveTV inside the LG TV app (user request): to be verified whether a Python can fit in the ipk
+- [ ] Ready download of APK and ipk: without it, whoever has only a TV must compile on a computer (user's choice)
+- [ ] Guides in English
 
-## m3u_core (parser M3U)
-- [x] Round-trip byte per byte (BOM, CRLF/LF/CR, Latin-1, nessun a capo finale) + fuzz test
-- [x] Attributi tolleranti (virgolette doppie/singole/assenti/non chiuse, attaccati, virgole)
-- [x] `#EXTGRP`, `#KODIPROP`, `#EXTVLCOPT`, header `url|Header=...`, `plugin://`
-- [x] Modifiche chirurgiche: attributi, titolo, gruppo, URL, KODIPROP/EXTVLCOPT, intestazione
-- [x] Aggiunta, rimozione, spostamento canali; righe orfane
-- [x] Decodifica UTF-16 (BOM `FF FE` / `FE FF`, numero pari di byte): leggibile e sempre identica byte per byte,
-      anche con surrogati spaiati; senza BOM o con byte dispari resta il fallback Latin-1
-- [x] Modifica della durata `#EXTINF` (`entry.duration = '3600'`/`null`: cambia solo quel token)
-- [x] Parsing in streaming/isolate per playlist molto grandi (>100k canali) + benchmark
-      (`packages/m3u_core/benchmark/parse_benchmark.dart`: 200 000 canali, 33 MB → lettura ~0,55 s, campi ~0,6 s,
-      riscrittura ~0,3 s in JIT nell'ambiente cloud; l'app legge già nell'isolate degli archivi, quindi lo
-      streaming non serve per ora. Da rifare se le playlist reali superano il milione di voci)
-- [x] Unione di playlist (merge) con deduplica per `tvg-id`/URL (`mergeDocuments`: per indirizzo di default,
-      `tvg-id` solo a scelta perché unisce le varianti HD/SD; guide EPG riunite; canali copiati riga per riga).
-      Nell'app l'unione resta quella delle playlist figlie; questa serve al server e agli strumenti
-- [x] Export: M3U standard, M3U per Kodi (IPTV Simple), JSON, CSV (`exportDocument`; scelta del formato nella
-      finestra "Esporta" dell'app, sempre senza credenziali di base; CSV con le formule neutralizzate)
-- [ ] Fixture reali anonimizzate in `test/fixtures/` (protette da `.gitattributes -text`)
+## m3u_core (M3U parser)
+- [x] Byte-for-byte round trip (BOM, CRLF/LF/CR, Latin-1, no final newline) + fuzz test
+- [x] Tolerant attributes (double/single/missing/unclosed quotes, stuck together, commas)
+- [x] `#EXTGRP`, `#KODIPROP`, `#EXTVLCOPT`, `url|Header=...` headers, `plugin://`
+- [x] Surgical edits: attributes, title, group, URL, KODIPROP/EXTVLCOPT, header
+- [x] Adding, removing, moving channels; orphan lines
+- [x] UTF-16 decoding (BOM `FF FE` / `FE FF`, even number of bytes): readable and always identical byte for byte,
+      with unpaired surrogates too; without a BOM or with odd bytes the Latin-1 fallback remains
+- [x] Editing the `#EXTINF` duration (`entry.duration = '3600'`/`null`: only that token changes)
+- [x] Parsing in streaming/isolate for very large playlists (>100k channels) + benchmark
+      (`packages/m3u_core/benchmark/parse_benchmark.dart`: 200,000 channels, 33 MB → read ~0.55 s, fields ~0.6 s,
+      rewrite ~0.3 s in JIT in the cloud environment; the app already reads in the databases' isolate, so
+      streaming is not needed for now. To be redone if real playlists exceed a million entries)
+- [x] Joining playlists (merge) with deduplication by `tvg-id`/URL (`mergeDocuments`: by address by default,
+      `tvg-id` only by choice because it joins the HD/SD variants; EPG guides gathered; channels copied line by line).
+      In the app the union remains that of the child playlists; this one serves the server and the tools
+- [x] Export: standard M3U, M3U for Kodi (IPTV Simple), JSON, CSV (`exportDocument`; choice of format in the app's
+      "Export" window, always without credentials by default; CSV with formulas neutralised)
+- [ ] Real anonymised fixtures in `test/fixtures/` (protected by `.gitattributes -text`)
 
-## epg_core (guida XMLTV)
-- [x] Lettore SAX in streaming per `.xml` e `.xml.gz` (decompressione al volo)
-- [x] Rilevamento gzip dai magic byte (non dall'estensione)
-- [x] Salvataggio in SQLite con indici (canale, ora inizio/fine); importazione atomica per sorgente
-- [x] Aggiornamento condizionale con ETag / If-Modified-Since (`EpgUpdater`; download in file temporaneo,
-      poi importazione atomica)
-- [x] Gestione `tvg-shift` e fusi orari (orari in UTC; `shift` applicato nelle query)
-- [x] Più sorgenti EPG con priorità: la migliore vince, le altre riempiono solo le fasce libere
-- [x] Pianificazione degli aggiornamenti (`EpgScheduler`: intervallo per sorgente, nuovo tentativo con
-      attesa crescente, "aggiorna ora", pulizia dei programmi vecchi; configurazione in `EpgStore.saveFeed`)
-- [x] Sorgenti da file locale: reimportazione quando il file cambia su disco (`EpgUpdater.importFile`)
-- [x] Nell'app: collegare `EpgScheduler.resolve` al portachiavi (`CredentialVault` di library_core) per
-      gli URL EPG con credenziali (es. `xmltv.php?username=…`), e l'`url-tvg` delle playlist alle sorgenti EPG
-- [x] Test con file da centinaia di MB (60 MB sempre, 250 MB con `-t pesante`): memoria limitata
-- [ ] Opzione per tenere un XMLTV troncato (oggi l'importazione si annulla e resta la versione precedente)
-- [x] Nell'app: `EpgStore` in un isolate separato (l'API di `sqlite3` è sincrona) (vedi "App (Flutter)")
-- [x] Ricerca nei programmi (FTS5) per la ricerca canali/programmi
-      Fatta senza FTS5 (`findProgrammes` in backend_core): app con Ctrl+F nella guida, server con `GET /v1/search`
+## epg_core (XMLTV guide)
+- [x] Streaming SAX reader for `.xml` and `.xml.gz` (decompression on the fly)
+- [x] Gzip detection from the magic bytes (not from the extension)
+- [x] Saving to SQLite with indexes (channel, start/end time); atomic import per source
+- [x] Conditional update with ETag / If-Modified-Since (`EpgUpdater`; download to a temporary file,
+      then atomic import)
+- [x] `tvg-shift` and time zones handled (times in UTC; `shift` applied in the queries)
+- [x] Several EPG sources with priorities: the best wins, the others only fill the free slots
+- [x] Scheduling of the updates (`EpgScheduler`: interval per source, new attempt with a
+      growing wait, "update now", cleanup of old programmes; configuration in `EpgStore.saveFeed`)
+- [x] Sources from a local file: reimport when the file changes on disk (`EpgUpdater.importFile`)
+- [x] In the app: connect `EpgScheduler.resolve` to the keychain (library_core's `CredentialVault`) for
+      EPG URLs with credentials (e.g. `xmltv.php?username=…`), and the playlists' `url-tvg` to the EPG sources
+- [x] Tests with files of hundreds of MB (60 MB always, 250 MB with `-t pesante`): limited memory
+- [ ] Option to keep a truncated XMLTV (today the import is cancelled and the previous version stays)
+- [x] In the app: `EpgStore` in a separate isolate (the `sqlite3` API is synchronous) (see "App (Flutter)")
+- [x] Search in the programmes (FTS5) for the channel/programme search
+      Done without FTS5 (`findProgrammes` in backend_core): app with Ctrl+F in the guide, server with `GET /v1/search`
 
-## Playlist derivate ed editor
-Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (copie logiche) ed editor".
-- [x] **Fase 1, famiglie:** tipo di sorgente "derivata" (documento M3U proprio + provenienza per voce),
-      madri multiple, niente cicli; creazione da una o più madri (tutto o gruppi/canali scelti);
-      sincronizzazione "segue le madri" (campo per campo, vincono le tue modifiche, conflitti segnalati) o
-      "copia ferma"; canali nuovi per collegamento (includi/ignora/da approvare); aggiornamenti a cascata in
-      ordine (madri prima delle figlie); gestore ad albero (figlie rientrate sotto ogni madre, "anche da: …",
-      scheda Famiglia); rimozione di una sorgente con figlie: per figlia, togli i canali o tienili come copia
-      autonoma; "Unisci con…" sostituita, unioni esistenti convertite in figlie (archivio v10).
-      Fatto: motore `derived.dart` (fusione a tre vie, voci ritrovate per titolo o indirizzo, sparite segnate,
-      madre non caricata mai = sparita), pianificatore (madri caricate anche se spente per le figlie accese,
-      "Aggiorna dalle madri ora"), guide EPG delle madri senza doppioni, scheda Famiglia, dialoghi
-- [x] Rimasugli della Fase 1: scelta dei canali alla creazione con "Scegli tu (da approvare)" e approvazione
-      per gruppo o tutti insieme; tolto il vecchio codice delle unioni (tabella `source_merge` eliminata in
-      v10, archivio, regole, costruttore); conflitto risolto col valore della madre ("Usa la madre", solo i
-      campi contesi); scheda Famiglia provata anche a larghezza di telefono (test)
-- [ ] Prove a mano della Fase 1 su telefono e TV col telecomando (nessun dispositivo qui)
-- [x] **Fase 2, editor:** scheda "Editor" delle figlie (le originali mostrano "Crea una figlia per
-      modificarla"): ricerca senza maiuscole (nome, gruppo, `tvg-id`, indirizzo), filtri tutti/conflitti/spariti/
-      aggiunti da te e per gruppo, dialogo di modifica (a tutto schermo sul telefono) con nome, indirizzo, gruppo,
-      `tvg-*` e gli altri attributi, valore della madre e "usa la madre" sui conflitti; aggiungi/duplica/elimina,
-      su/giù con i pulsanti; annulla/ripeti illimitati per la sessione con il nome dell'azione
-      (`library_core/editor.dart`, `EditHistory` nel processo in background). Resta: prova a mano su telefono e TV
-- [x] **Fase 3, in massa e validatore:** caselle di scelta e "Scegli i visibili"; il pulsante in massa agisce
-      sui scelti o, senza scelta, sui visibili: gruppo, prefisso del nome (togli/aggiungi, senza maiuscole),
-      trova e sostituisci (nome, gruppo, indirizzo, `tvg-*`; espressioni con `$1`; nome e indirizzo mai vuoti),
-      header HTTP come `#EXTVLCOPT` (User-Agent, Referer, togli), elimina con conferma; tutto annullabile, e le
-      modifiche che non cambiano nulla non entrano in "Annulla". Validatore (filtro "Problemi", scritto e non
-      solo colorato): doppioni (stesso stream), `tvg-id` che la guida non conosce (solo con una guida caricata),
-      indirizzi non validi, `#KODIPROP`/`#EXTVLCOPT` prima di `#EXTINF` (restano righe sciolte davanti al
-      canale), righe senza canale; i messaggi tagliano tutto dopo `?` (niente credenziali)
-      (`library_core/bulk.dart`). Resta: prova a mano su telefono e TV
-- [x] **Fase 4:** menu "Strumenti" dell'Editor (`library_core/raw.dart`, `epg_match.dart`, `editor_tools.dart`):
-      **vista grezza** (testo M3U modificabile a tutto schermo; le voci identiche o con lo stesso stream non
-      ambiguo continuano a seguire la madre, le altre diventano autonome; annullabile); **abbina alla guida**
-      (per nome, anche approssimato con coppie di lettere; mai nomi con numeri diversi; i sicuri già spuntati,
-      conferma in massa; scrive il `tvg-id` nella figlia); **versioni salvate** (sostituite dalla cronologia,
-      vedi "Cronologia delle versioni"); **esporta**
-      (senza credenziali di base: utente:password@, parametri tipo `username`/`password`/`token`, percorsi
-      Xtream e header `|Cookie=` diventano `xxx`; "Includi le credenziali" solo a richiesta, con avviso;
-      "Copia il testo" o file: "Salva con nome…" con `file_selector` su desktop, la finestra del sistema su Android,
-      la cartella `esportazioni` dei dati su iOS). La barra dell'Editor ora scorre via con la lista (più spazio sul telefono).
-      Restano: prova a mano su telefono e TV; "Salva con nome" su iOS
-- [x] **Rifiniture dell'Editor:** il parser M3U lega un `#KODIPROP`/`#EXTVLCOPT` scritto prima di `#EXTINF` al
-      canale che segue (prima restava una riga sciolta; round-trip invariato); correzioni rapide nel filtro
-      "Problemi": "Togli i doppioni" (resta il primo) e "Proprietà dopo #EXTINF" (sposta le righe, testo
-      identico), entrambe annullabili e mantenute agli aggiornamenti della madre; scorciatoie da tastiera
-      (Ctrl/Cmd+Z annulla, Ctrl+Y o Ctrl+Maiusc+Z ripete, Ctrl+F cerca, Canc elimina i scelti con conferma;
-      nei campi di testo comandano i campi), scritte nei suggerimenti; "Esporta una copia" anche per le
-      playlist originali; pulsante "Chiudi" nella finestra di esportazione
+## Derived playlists and editor
+Design decided with the user: see `docs/ARCHITECTURE.md`, "Derived playlists (logical copies) and editor".
+- [x] **Phase 1, families:** "derived" source type (own M3U document + origin per entry),
+      several parents, no cycles; creation from one or more parents (everything or chosen groups/channels);
+      synchronisation "follow the parents" (field by field, your edits win, conflicts reported) or
+      "frozen copy"; new channels per link (include/ignore/to be approved); cascading updates in
+      order (parents before children); tree manager (children indented under every parent, "also from: …",
+      Family tab); removing a source with children: per child, remove the channels or keep them as an independent
+      copy; "Join with…" replaced, existing unions converted into children (database v10).
+      Done: `derived.dart` engine (three-way merge, entries found again by title or address, gone ones marked,
+      a parent never loaded = gone), scheduler (parents loaded even if off for the children that are on,
+      "Update from the parents now"), EPG guides of the parents without duplicates, Family tab, dialogs
+- [x] Leftovers of Phase 1: choice of the channels on creation with "You choose (to be approved)" and approval
+      by group or all together; old union code removed (`source_merge` table dropped in
+      v10, database, rules, builder); conflict resolved with the parent's value ("Use the parent", only the
+      contested fields); Family tab tested at phone width too (tests)
+- [ ] Manual tests of Phase 1 on phone and TV with the remote control (no device here)
+- [x] **Phase 2, editor:** "Editor" tab of the children (originals show "Create a child to
+      edit it"): case-insensitive search (name, group, `tvg-id`, address), filters all/conflicts/gone/
+      added by you and by group, edit dialog (full screen on the phone) with name, address, group,
+      `tvg-*` and the other attributes, the parent's value and "use the parent" on conflicts; add/duplicate/delete,
+      up/down with the buttons; unlimited undo/redo for the session with the name of the action
+      (`library_core/editor.dart`, `EditHistory` in the background process). Remaining: manual test on phone and TV
+- [x] **Phase 3, bulk and validator:** choice boxes and "Choose the visible ones"; the bulk button acts
+      on the chosen ones or, without a choice, on the visible ones: group, name prefix (remove/add, ignoring case),
+      find and replace (name, group, address, `tvg-*`; expressions with `$1`; name and address never empty),
+      HTTP headers as `#EXTVLCOPT` (User-Agent, Referer, remove), delete with confirmation; everything can be undone, and
+      edits that change nothing do not enter "Undo". Validator ("Problems" filter, written and not
+      only coloured): duplicates (same stream), `tvg-id` the guide does not know (only with a guide loaded),
+      invalid addresses, `#KODIPROP`/`#EXTVLCOPT` before `#EXTINF` (they stay loose lines in front of the
+      channel), lines without a channel; the messages cut everything after `?` (no credentials)
+      (`library_core/bulk.dart`). Remaining: manual test on phone and TV
+- [x] **Phase 4:** "Tools" menu of the Editor (`library_core/raw.dart`, `epg_match.dart`, `editor_tools.dart`):
+      **raw view** (M3U text editable full screen; entries that are identical or have the same unambiguous
+      stream keep following the parent, the others become independent; can be undone); **match to the guide**
+      (by name, approximate too with pairs of letters; never names with different numbers; the certain ones already ticked,
+      bulk confirmation; writes the `tvg-id` into the child); **saved versions** (replaced by the history,
+      see "Version history"); **export**
+      (without credentials by default: user:password@, parameters like `username`/`password`/`token`, Xtream
+      paths and `|Cookie=` headers become `xxx`; "Include the credentials" only on request, with a warning;
+      "Copy the text" or a file: "Save as…" with `file_selector` on desktop, the system window on Android,
+      the `esportazioni` folder of the data on iOS). The Editor's bar now scrolls away with the list (more room on the phone).
+      Remaining: manual test on phone and TV; "Save as" on iOS
+- [x] **Finishing touches of the Editor:** the M3U parser ties a `#KODIPROP`/`#EXTVLCOPT` written before `#EXTINF` to the
+      channel that follows (before it stayed a loose line; round trip unchanged); quick fixes in the
+      "Problems" filter: "Remove the duplicates" (the first stays) and "Properties after #EXTINF" (moves the lines, text
+      identical), both can be undone and are kept on the parent's updates; keyboard shortcuts
+      (Ctrl/Cmd+Z undo, Ctrl+Y or Ctrl+Shift+Z redo, Ctrl+F search, Del deletes the chosen ones with confirmation;
+      in text fields the fields are in charge), written in the tooltips; "Export a copy" for the
+      original playlists too; "Close" button in the export window
 
-## Sorgenti playlist
-- [x] Ingresso da **file locali e/o link remoti**, mescolabili liberamente nella stessa libreria
-- [x] Ogni sorgente ha: tipo (file/URL), nome, abilitata sì/no, priorità, intervallo di aggiornamento
-- [x] File: rilettura quando cambiano su disco; URL: download con cache, ETag e fallback all'ultima copia valida
-      (`PlaylistLoader`: le pagine HTML e le risposte vuote non sostituiscono mai la copia buona)
-- [x] Pianificatore degli aggiornamenti (`RefreshScheduler`): controlli periodici, "aggiorna ora", nuovi tentativi
-      con attesa crescente, eventi solo quando la libreria cambia davvero
-- [~] **Sorgenti non comuni, su tutte le piattaforme della release** (richiesta utente): oltre a file e
-      HTTP(S), playlist da link di condivisione **Google Drive, Dropbox, OneDrive** (conversione automatica al
-      link di scaricamento diretto), **WebDAV** (anche Nextcloud/ownCloud), **FTP/FTPS, SFTP**, condivisioni
-      **SMB/NFS** e simili. Stesse garanzie di oggi: cache e ultima copia valida, aggiornamento condizionale
-      dove il protocollo lo permette (data/dimensione per FTP/SFTP/WebDAV), credenziali solo nel portachiavi,
-      mai nei messaggi d'errore. Valgono anche per le guide EPG
-      Fatti link Drive/Dropbox/OneDrive/Nextcloud, WebDAV (`webdav://`, `webdavs://` = http/https), FTP e FTPS
-      (`storage_core/ftp.dart`), anche per le guide; SMB/NFS come cartella montata. Manca SFTP
-- [x] **Liste JSON e XML** (richiesta utente, 28/12): XSPF, JSPF, W3U, `streams.json` di iptv-org, JSON di Palinsestra ed elenchi
-      generici diventano M3U al caricamento (`library_core/foreign_list.dart`, sulla TV LG `service/foreign.js`, stessi casi in
-      `library_core/test/foreign_lists.json`). Le liste collegate di W3U non si seguono. Provato dal vero solo con `streams.json`; mai con XSPF o W3U veri
-- [x] **Tipo di lista scelto all'aggiunta** (richiesta utente): link M3U, Xtream Codes, file, FTP/WebDAV, server Palinsestra,
-      ognuno con i suoi campi; link `get.php` riconosciuto e proposto come Xtream Codes
-- [x] **Xtream Codes** (`library_core/xtream.dart`): salvato come link a `player_api.php` con i segnaposto; il caricatore
-      legge categorie e canali in diretta e ne fa una playlist M3U con guida (`xmltv.php`) e replay (`xc`, ora del server).
-      Vale anche per il server Palinsestra, aggiungendo il link `player_api.php`. Provato solo con un server finto
-- [x] **Film e serie Xtream** (richiesta utente): catalogo con categorie, locandine, ricerca e ordinamento, schede,
-      stagioni ed episodi, ripresa, visti, "La mia lista", tasto N. Provato con un server finto e 100 mila titoli
-- [ ] Xtream Codes: campi dedicati nella pagina del server; un titolo in più
-      categorie compare solo nella prima; episodio successivo in automatico (a scelta)
-- [x] Link di condivisione **Google Drive, Dropbox, OneDrive** convertiti da soli nel link di scaricamento diretto
-      all'aggiunta o alla modifica di una playlist (`directDownloadUrl` in library_core)
-- [x] Vista unificata di tutte le sorgenti, con l'origine di ogni canale sempre tracciata
-      _Modello, archivio SQLite (`LibraryStore`) e lettura (`PlaylistLoader`) in `packages/library_core`;
-      manca l'interfaccia._
-- [x] **Importazione parziale**: alla prima importazione (casella "Scegli gruppi e canali", attiva di default)
-      e a richiesta dopo (icona nell'elenco playlist) si scelgono gruppi e canali, con albero e conteggi.
-      La scelta è una regola (`SourceFilter`, archivio v3), non una copia: si riapplica a ogni aggiornamento;
-      gruppi nuovi comparsi dopo: "Importa" o "Ignora" per sorgente. Finché non si sceglie non entra nulla
-- [x] **Doppioni in importazione**: l'anteprima segna ogni voce come nuova, già presente (stesso indirizzo
-      o `tvg-id`) o simile (stesso nome normalizzato, da verificare); "Salta i canali già presenti"
-- [x] **Doppioni già importati**: pagina "Pulizia doppioni" (stesso indirizzo; stesso `tvg-id` in più gruppi;
-      nome simile solo come proposta). Azioni: nascondi (con annulla), tieni separati, elenco "Nascosti"
-      con "Rimostra". Mai unire o nascondere in blocco i canali solo simili
-- [x] **Playlist separate di default** (richiesta utente): ogni sorgente resta con i suoi gruppi e canali
-      (cartella di primo livello col suo nome quando le playlist sono più d'una); l'unione è una scelta per
-      sorgente ("Unisci con…" / "Separa" nel gestore), visibile e reversibile. Archivio v4
-- [x] **Originali intatti** (richiesta utente): le playlist non vengono mai modificate; importazione parziale,
-      voci nascoste e unioni sono regole sopra gli originali (scritto in ARCHITECTURE). Test byte per byte per
-      file (`controllers_test`) e link (`loader_test`, cache compresa)
-- [ ] Pulizia doppioni: "tieni come variante" (unione confermata tra gruppi/sorgenti) dopo la separazione
-      per sorgente; ricerca nell'albero dell'anteprima per playlist molto grandi
-- [ ] **Gestore delle playlist** — Fase 1 **fatta** (pagina con elenco e schede, unione/separazione,
-      priorità con pulsanti, impostazioni, liste sorelle all'aggiunta e nel dettaglio con "Nuova versione",
-      confronto tra due playlist; due colonne su schermo largo, elenco → dettaglio su telefono). Da provare a
-      mano su TV col telecomando. Fase 2 **fatta**: schede "Regole" (nascondi gruppi/canali, rinomina gruppi,
-      sposta canali; contiene/è/espressione regolare; in ordine, con su/giù, interruttore e anteprima dei gruppi
-      che corrispondono; "Copia/Incolla regole" via appunti, JSON `palinsestra-regole`) e "Cronologia"
-      (aggiornamenti con nuovi/tolti/link cambiati/spostati, dal riassunto leggero delle voci con impronta
-      dell'URL, niente credenziali né copie della playlist; versioni delle scelte salvate prima di ogni modifica,
-      "Ripristina" annullabile). Archivio libreria v5. Resta la Fase 3 (richiesta utente: "furbo e ricco di funzioni da essere impressionante"):
-      pagina dedicata che riunisce ordine e priorità delle sorgenti, stato e aggiornamenti, scelta di gruppi
-      e canali, doppioni, unione per sorgente e voci nascoste. Prima di scrivere codice: proporre all'utente
-      un piano con l'elenco delle funzioni e farle scegliere. **Piano scelto, Fase 1**: playlist separate di default
-      con "Unisci con…" per sorgente, originali verificati, pagina con le schede (Panoramica, Contenuto, Doppioni,
-      Nascosti, Impostazioni), liste "sorelle", confronto tra due playlist. Fase 2: cosa è cambiato a ogni
-      aggiornamento, regole automatiche (nascondi/rinomina/sposta), annulla e cronologia delle scelte.
-      Fase 3 (a scelta): copertura EPG **fatta** (scheda "Guida": quota con guida, stati con guida/in scadenza/
-      finita/id sconosciuto/senza id, suggerimenti per nome, "abbina i suggerimenti sicuri", ricerca tra i canali
-      della guida; abbinamenti a mano solo per la guida, mai per il failover, in cronologia ed esportabili), salute degli stream **fatta** (scheda "Salute": solo a mano, uno alla volta di default
-      con pausa, controllo delicato che non scarica lo stream, stati ok/lento/negato/non trovato/errore server/
-      timeout/irraggiungibile/non è uno stream/playlist vuota/da risolvere; filtri, ricontrolla, nascondi i
-      canali con problemi da almeno 3 controlli con annulla; esiti salvati senza URL), aggiornamento adattivo **fatto** (per i link con intervallo, attivo di
-      default e disattivabile: impara se la playlist cambia davvero, intervallo da ¼ a 4× quello scelto, tra
-      30 min e 7 giorni; rispetta Cache-Control max-age/Expires; gli stessi byte riscaricati non contano come
-      novità; gli errori non fanno dimenticare; "Prossimo controllo" in Panoramica), statistiche **fatte** (scheda "Statistiche": voci totali/in
-      libreria/escluse, gruppi dal più grande con quante voci restano, qualità scritta nel nome SD/HD/Full HD/4K,
-      dirette/film/serie/radio, quote con tvg-id/logo/numero/catch-up, HTTPS/HTTP/plugin, server diversi
-      (solo il numero), indirizzi ripetuti, intestazioni proprie, DRM dichiarato, riassunto della salute),
-      profili di sorgenti **fatti** (insiemi di playlist attive, es. "Casa"/"Sport": menù nella barra principale e
-      nel gestore, applica con annulla, salva le attive, rinomina, aggiorna, elimina con annulla; il profilo
-      attivo si riconosce dalle playlist accese, mai salvato a parte; un profilo senza playlist rimaste non
-      spegne tutto). **Fase 3 completa.** Accendere o spegnere una playlist ora vale subito (prima al giro dopo).
-      **Il gestore deve esserci anche su mobile e TV** (richiesta utente): impaginazione a una colonna su
-      telefono (elenco → dettaglio), navigazione completa col telecomando su TV (focus visibile, niente
-      trascinamento obbligatorio: priorità anche con pulsanti su/giù, niente azioni solo al passaggio del mouse)
-- [~] Regole automatiche: anteprima anche per i canali (oggi solo per i gruppi), regole comuni a tutte le
-      playlist, esportazione su file oltre agli appunti
-      Fatto: "Salva su file…" e "Apri da file…" (JSON `palinsestra-regole`, su desktop) oltre agli appunti
-- [ ] Mostrare nell'elenco playlist le sorgenti "in attesa di scelta" (oggi si annulla e si toglie)
-- [ ] Unione per sorgente con criteri a scelta (solo `tvg-id`, solo indirizzo, anche gruppi con lo stesso nome):
-      oggi l'unione fa tutto insieme
-- [x] **README: declinazione di responsabilità** (richiesta utente): Palinsestra è solo un lettore, non fornisce
-      contenuti né playlist, va usato solo con sorgenti legali e chi lo usa risponde di ciò che riproduce.
-      Consigliare una revisione legale per un testo con valore legale
+## Playlist sources
+- [x] Input from **local files and/or remote links**, freely mixed in the same library
+- [x] Every source has: type (file/URL), name, enabled yes/no, priority, update interval
+- [x] Files: reread when they change on disk; URLs: download with cache, ETag and fallback to the last valid copy
+      (`PlaylistLoader`: HTML pages and empty responses never replace the good copy)
+- [x] Update scheduler (`RefreshScheduler`): periodic checks, "update now", new attempts
+      with a growing wait, events only when the library really changes
+- [~] **Uncommon sources, on all the platforms of the release** (user request): besides files and
+      HTTP(S), playlists from **Google Drive, Dropbox, OneDrive** share links (automatic conversion to the
+      direct download link), **WebDAV** (Nextcloud/ownCloud too), **FTP/FTPS, SFTP**, **SMB/NFS**
+      shares and the like. Same guarantees as today: cache and last valid copy, conditional update
+      where the protocol allows it (date/size for FTP/SFTP/WebDAV), credentials only in the keychain,
+      never in error messages. They apply to EPG guides too
+      Done Drive/Dropbox/OneDrive/Nextcloud links, WebDAV (`webdav://`, `webdavs://` = http/https), FTP and FTPS
+      (`storage_core/ftp.dart`), for guides too; SMB/NFS as a mounted folder. SFTP is missing
+- [x] **JSON and XML lists** (user request, 28/12): XSPF, JSPF, W3U, iptv-org's `streams.json`, Palinsestra's JSON and generic
+      lists become M3U on loading (`library_core/foreign_list.dart`, on the LG TV `service/foreign.js`, same cases in
+      `library_core/test/foreign_lists.json`). W3U linked lists are not followed. Tested for real only with `streams.json`; never with real XSPF or W3U
+- [x] **Kind of list chosen when adding** (user request): M3U link, Xtream Codes, file, FTP/WebDAV, Palinsestra server,
+      each with its own fields; `get.php` link recognised and offered as Xtream Codes
+- [x] **Xtream Codes** (`library_core/xtream.dart`): saved as a link to `player_api.php` with the placeholders; the loader
+      reads categories and live channels and makes an M3U playlist of them with guide (`xmltv.php`) and catch-up (`xc`, server time).
+      It works for the Palinsestra server too, by adding the `player_api.php` link. Tested only with a fake server
+- [x] **Xtream films and series** (user request): catalogue with categories, posters, search and sorting, detail pages,
+      seasons and episodes, resume, watched, "My list", N key. Tested with a fake server and 100 thousand titles
+- [ ] Xtream Codes: dedicated fields in the server page; a title in several
+      categories appears only in the first; next episode automatically (by choice)
+- [x] **Google Drive, Dropbox, OneDrive** share links converted by themselves into the direct download link
+      when adding or editing a playlist (`directDownloadUrl` in library_core)
+- [x] Unified view of all the sources, with the origin of every channel always tracked
+      _Model, SQLite database (`LibraryStore`) and reading (`PlaylistLoader`) in `packages/library_core`;
+      the interface is missing._
+- [x] **Partial import**: at the first import (box "Choose groups and channels", on by default)
+      and on request later (icon in the playlist list) groups and channels are chosen, with a tree and counts.
+      The choice is a rule (`SourceFilter`, database v3), not a copy: it is reapplied at every update;
+      new groups that appear later: "Import" or "Ignore" per source. Until a choice is made nothing gets in
+- [x] **Duplicates while importing**: the preview marks every entry as new, already present (same address
+      or `tvg-id`) or similar (same normalised name, to be checked); "Skip the channels already present"
+- [x] **Duplicates already imported**: "Duplicate cleanup" page (same address; same `tvg-id` in several groups;
+      similar name only as a suggestion). Actions: hide (with undo), keep separate, "Hidden" list
+      with "Show again". Never join or hide in bulk channels that are only similar
+- [x] **Playlists separate by default** (user request): every source keeps its own groups and channels
+      (top-level folder with its name when there is more than one playlist); the union is a choice per
+      source ("Join with…" / "Separate" in the manager), visible and reversible. Database v4
+- [x] **Originals intact** (user request): playlists are never modified; partial import,
+      hidden entries and unions are rules on top of the originals (written in ARCHITECTURE). Byte-for-byte tests for
+      files (`controllers_test`) and links (`loader_test`, cache included)
+- [ ] Duplicate cleanup: "keep as a variant" (confirmed union between groups/sources) after the separation
+      by source; search in the preview tree for very large playlists
+- [ ] **Playlist manager** — Phase 1 **done** (page with list and tabs, joining/separating,
+      priority with buttons, settings, sister lists when adding and in the detail with "New version",
+      comparison between two playlists; two columns on a wide screen, list → detail on the phone). To be tested
+      by hand on a TV with the remote control. Phase 2 **done**: tabs "Rules" (hide groups/channels, rename groups,
+      move channels; contains/is/regular expression; in order, with up/down, switch and preview of the matching
+      groups; "Copy/Paste rules" through the clipboard, JSON `palinsestra-regole`) and "History"
+      (updates with new/removed/changed links/moved, from the light summary of the entries with a fingerprint of
+      the URL, no credentials nor copies of the playlist; versions of the choices saved before every edit,
+      "Restore" that can be undone). Library database v5. Phase 3 remains (user request: "clever and so full of features as to be impressive"):
+      dedicated page that gathers order and priority of the sources, state and updates, choice of groups
+      and channels, duplicates, union per source and hidden entries. Before writing code: propose to the user
+      a plan with the list of the features and let them choose. **Chosen plan, Phase 1**: playlists separate by default
+      with "Join with…" per source, originals verified, page with the tabs (Overview, Contents, Duplicates,
+      Hidden, Settings), "sister" lists, comparison between two playlists. Phase 2: what changed at every
+      update, automatic rules (hide/rename/move), undo and history of the choices.
+      Phase 3 (by choice): EPG coverage **done** ("Guide" tab: share with a guide, states with guide/expiring/
+      over/unknown id/without id, suggestions by name, "match the safe suggestions", search among the channels
+      of the guide; manual matches only for the guide, never for failover, in the history and exportable), stream health **done** ("Health" tab: only by hand, one at a time by default
+      with a pause, gentle check that does not download the stream, states ok/slow/denied/not found/server error/
+      timeout/unreachable/not a stream/empty playlist/to be resolved; filters, recheck, hide the
+      channels with problems for at least 3 checks with undo; results saved without URLs), adaptive update **done** (for links with an interval, on by
+      default and can be turned off: it learns whether the playlist really changes, interval from ¼ to 4× the chosen one, between
+      30 min and 7 days; it respects Cache-Control max-age/Expires; the same bytes downloaded again do not count as
+      news; errors do not make it forget; "Next check" in Overview), statistics **done** ("Statistics" tab: entries in total/in the
+      library/excluded, groups from the largest with how many entries remain, quality written in the name SD/HD/Full HD/4K,
+      live/films/series/radio, shares with tvg-id/logo/number/catch-up, HTTPS/HTTP/plugin, different servers
+      (only the number), repeated addresses, own headers, declared DRM, health summary),
+      source profiles **done** (sets of active playlists, e.g. "Home"/"Sport": menu in the main bar and
+      in the manager, apply with undo, save the active ones, rename, update, delete with undo; the active
+      profile is recognised from the playlists that are on, never saved apart; a profile with no playlists left does not
+      switch everything off). **Phase 3 complete.** Switching a playlist on or off now applies right away (before, at the next round).
+      **The manager must be there on mobile and TV too** (user request): one-column layout on the
+      phone (list → detail), full navigation with the remote control on TV (visible focus, no
+      mandatory dragging: priority with up/down buttons too, no actions only on hover)
+- [~] Automatic rules: preview for channels too (today only for groups), rules shared by all the
+      playlists, export to file besides the clipboard
+      Done: "Save to file…" and "Open from file…" (JSON `palinsestra-regole`, on desktop) besides the clipboard
+- [ ] Show in the playlist list the sources "waiting for a choice" (today it is cancelled and removed)
+- [ ] Union per source with criteria of choice (only `tvg-id`, only address, groups with the same name too):
+      today the union does everything together
+- [x] **README: disclaimer** (user request): Palinsestra is only a player, it provides no
+      content nor playlists, it is to be used only with legal sources and whoever uses it answers for what they play.
+      Advise a legal review for a text with legal value
 
-## Lista canali "furba" (albero)
-- [x] Scelta rapida dei gruppi da importare (richiesta utente): ricerca, "Solo questi", inverti, ramo, intervallo con
-      Maiusc (`import_selection.dart`); intervallo con Maiusc anche nell'editor delle figlie
-- [x] Niente doppioni in fila: le varianti dello stesso canale (stesso `tvg-id`, o nome normalizzato
-      come `Rai 1` / `Rai 1 HD` / `RAI 1 FHD`) diventano **un solo nodo** con le varianti come figli
-- [x] Varianti visibili (richiesta utente): il numero accanto al canale le apre sotto, con nome e playlist; un clic e si
-      guarda quella
-- [x] Colonne dei gruppi e dei canali nascondibili (richiesta utente): « in cima alla colonna, tasti B e C
-- [x] Albero solo se necessario: un nodo con un solo figlio resta piatto
-- [x] Gruppi gerarchici da separatori nei nomi dei gruppi (`Italia | Sport`, `Italia/Sport`) → `Italia › Sport`
-- [x] Gruppi con lo stesso nome provenienti da sorgenti diverse vengono uniti
-- [x] Variante preferita per canale (qualità, sorgente, priorità) + failover alla successiva (vedi "Failover sicuro")
-- [x] Regole di raggruppamento modificabili e un "separa" manuale per i falsi positivi
+## "Smart" channel list (tree)
+- [x] Quick choice of the groups to import (user request): search, "Only these", invert, branch, range with
+      Shift (`import_selection.dart`); range with Shift in the children's editor too
+- [x] No duplicates in a row: the variants of the same channel (same `tvg-id`, or normalised name
+      like `Rai 1` / `Rai 1 HD` / `RAI 1 FHD`) become **a single node** with the variants as children
+- [x] Visible variants (user request): the number next to the channel opens them below, with name and playlist; one click and
+      that one is watched
+- [x] Groups and channels columns can be hidden (user request): « at the top of the column, keys B and C
+- [x] Tree only if necessary: a node with a single child stays flat
+- [x] Hierarchical groups from separators in the group names (`Italia | Sport`, `Italia/Sport`) → `Italia › Sport`
+- [x] Groups with the same name coming from different sources are joined
+- [x] Preferred variant per channel (quality, source, priority) + failover to the next (see "Safe failover")
+- [x] Editable grouping rules and a manual "separate" for false positives
 
-## Failover sicuro (mai su un canale diverso!)
-- [x] Il failover passa **solo** tra varianti dello **stesso canale**: stesso `tvg-id`, oppure raggruppamento
-      confermato dall'utente. Le somiglianze solo "fuzzy" del nome non bastano
-- [x] Mai confondere canali simili ma diversi: `+1`/timeshift, regionali (`Rai 3` vs `Rai 3 TGR …`),
-      versioni locali/estere, canali "HD" con palinsesto diverso
-- [x] Se tutte le varianti cadono: si resta sul canale con un messaggio chiaro e nuovi tentativi, **mai zapping automatico**
-      (attesa 5 s, 10 s, 20 s… fino a 2 min, dalla variante preferita; "Riprova ora"; azzerati quando torna a funzionare)
-- [x] Indicatore visibile della variante in uso e di quando è scattato il failover ("sorgente · 2/3 · ripiego alle 21:03")
-- [x] Possibilità di escludere una variante dal failover
+## Safe failover (never to a different channel!)
+- [x] Failover goes **only** between variants of the **same channel**: same `tvg-id`, or grouping
+      confirmed by the user. Merely "fuzzy" similarities of the name are not enough
+- [x] Never confuse similar but different channels: `+1`/timeshift, regional ones (`Rai 3` vs `Rai 3 TGR …`),
+      local/foreign versions, "HD" channels with a different schedule
+- [x] If all the variants go down: it stays on the channel with a clear message and new attempts, **never automatic zapping**
+      (wait 5 s, 10 s, 20 s… up to 2 min, from the preferred variant; "Try again now"; reset when it works again)
+- [x] Visible indicator of the variant in use and of when the failover happened ("source · 2/3 · fallback at 21:03")
+- [x] Possibility to exclude a variant from failover
 
-## Ordinamento (rispetta la playlist!)
-- [x] Default: **ordine originale della playlist**, sia per i gruppi sia per i canali (ordine di prima apparizione).
-      Mai riordinare in automatico, al contrario di molti player
-- [x] Gruppi uniti da sorgenti diverse: posizione = priorità della sorgente, poi prima apparizione
-- [x] Varianti di un canale: nell'ordine in cui compaiono, salvo una variante preferita scelta dall'utente
-- [x] Ordinamenti alternativi **solo su richiesta**: alfabetico (senza maiuscole né accenti, numeri naturali),
-      per numero canale (`tvg-chno`, chi non ce l'ha in fondo), personalizzato (`sortChannels`, menù "Ordina"
-      sopra la lista; vale anche per ricerca e preferiti; con un ordinamento attivo niente "Modifica ordine").
-      Ricordata tra un avvio e l'altro nelle preferenze
-- [x] Ordine personalizzato salvato e stabile anche dopo l'aggiornamento della playlist
-      (i canali nuovi si inseriscono vicino ai loro "vicini" originali, non in fondo a caso)
-- [x] Trascinamento nell'interfaccia per l'ordine dei canali: modalità "Modifica ordine" (solo su richiesta) nei
-      gruppi senza sottogruppi e nelle liste di preferiti, pulsante "Ordine della playlist" per tornare all'originale
-- [~] Ordine personalizzato dei **gruppi** (archivio e interfaccia) e dei canali in gruppi con sottogruppi.
-      Fatti i gruppi: clic destro o pressione lunga › "Sposta su/giù", "Ordine della playlist" (per livello; i
-      gruppi nuovi in fondo), salvato in `settings.json`. Mancano i canali nei gruppi con sottogruppi
-- [x] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
-- [x] **«Tutti» di ogni playlist in ordine LCN** (richiesta utente) su app, Android TV, TV LG e server: regola in `all_channels.dart` e
-      `everyChannel` (`view.js`). Senza Paese scelto valgono i numeri della playlist. Mai provato su dispositivi veri
-- [~] **Ordinamento LCN** per paese e regione (richiesta utente), solo se scelto. Fatto: tabelle in `data/lcn/` (Italia con
-      19 aree, Francia con oltremare, Stati Uniti, Hong Kong; tolti il 29/12 i paesi la cui fonte non permette il riuso), rigenerate dalle
-      fonti ufficiali con `tools/lcn/feed.py`; scelta in due passi (Paese, poi nazionale o regione) uguale in app, server, TV
-      LG e pagina; canali senza numero in fondo con l'etichetta «Senza numero LCN», mai col numero di un omonimo; scaricate da `main`; scelta per lista dalla
-      pagina di gestione, su TV LG e Android. Mancano: la stessa scelta nell'interfaccia dell'app, altri paesi (solo con fonti
-      verificabili: in Spagna non risulta una numerazione ufficiale), altre piattaforme (satellite, cavo), abbinamento a mano
-- [ ] **Priorità per le liste miste** (richiesta utente): con canali di paesi o sorgenti diversi nella stessa
-      lista, regole chiare e modificabili su chi vince: ordine dei paesi (es. prima Italia, poi Svizzera),
-      numeri in conflitto (stesso LCN in due paesi → secondo paese spostato in un blocco a parte, es. +1000 o
-      dopo l'ultimo numero), canali senza LCN in fondo nel loro ordine originale, priorità della sorgente come
-      spareggio. Tutto reversibile e mostrato in anteprima prima di applicarlo
+## Sorting (respects the playlist!)
+- [x] Default: **original order of the playlist**, both for groups and for channels (order of first appearance).
+      Never reorder automatically, unlike many players
+- [x] Groups joined from different sources: position = priority of the source, then first appearance
+- [x] Variants of a channel: in the order in which they appear, except for a preferred variant chosen by the user
+- [x] Alternative sortings **only on request**: alphabetical (ignoring case and accents, natural numbers),
+      by channel number (`tvg-chno`, those without it at the end), custom (`sortChannels`, "Sort" menu
+      above the list; it applies to search and favourites too; with a sorting active no "Edit order").
+      Remembered from one start to the next in the preferences
+- [x] Custom order saved and stable after the update of the playlist too
+      (new channels are inserted near their original "neighbours", not at the end at random)
+- [x] Dragging in the interface for the order of the channels: "Edit order" mode (only on request) in
+      groups without subgroups and in the favourites lists, "Playlist order" button to go back to the original
+- [~] Custom order of the **groups** (database and interface) and of the channels in groups with subgroups.
+      Groups done: right click or long press › "Move up/down", "Playlist order" (per level; new
+      groups at the end), saved in `settings.json`. Channels in groups with subgroups are missing
+- [x] Stable sorting: on equal criteria the playlist order is kept
+- [x] **"All" of every playlist in LCN order** (user request) on app, Android TV, LG TV and server: rule in `all_channels.dart` and
+      `everyChannel` (`view.js`). Without a chosen country the playlist numbers apply. Never tested on real devices
+- [~] **LCN sorting** by country and region (user request), only if chosen. Done: tables in `data/lcn/` (Italy with
+      19 areas, France with overseas, United States, Hong Kong; on 29/12 the countries whose source does not allow reuse were removed), regenerated from the
+      official sources with `tools/lcn/feed.py`; choice in two steps (country, then national or region) equal in app, server, LG
+      TV and page; channels without a number at the end with the label "Without an LCN number", never with the number of a namesake; downloaded from `main`; choice per list from the
+      management page, on LG TV and Android. Missing: the same choice in the app's interface, other countries (only with verifiable
+      sources: in Spain no official numbering is known), other platforms (satellite, cable), manual matching
+- [ ] **Priority for mixed lists** (user request): with channels of different countries or sources in the same
+      list, clear and editable rules on who wins: order of the countries (e.g. Italy first, then Switzerland),
+      conflicting numbers (same LCN in two countries → second country moved to a block of its own, e.g. +1000 or
+      after the last number), channels without an LCN at the end in their original order, source priority as a
+      tie-breaker. All reversible and shown in a preview before applying it
 
-## Preferiti
-- [x] Preferiti per canale (il nodo, non la singola variante): sopravvivono agli aggiornamenti delle playlist
-- [x] Più liste di preferiti (es. "Sport", "Notizie") con ordine personalizzato
-- [x] Riconoscimento stabile del canale tra aggiornamenti: `tvg-id`, poi nome normalizzato + sorgente
-- [x] Preferiti in una sezione dedicata in cima ai gruppi: crea, rinomina, elimina liste; stella su ogni canale
-      (menù a caselle se le liste sono più di una); canali spariti tenuti e mostrati di nuovo se ricompaiono
-- [x] Accesso rapido da tastiera: `Ctrl+D` canale in visione nei/fuori dai preferiti (lista aperta o la prima,
-      creata se manca), `Ctrl+1`…`Ctrl+9` apre la lista N, `Ctrl+0` tutti i canali
-- [x] Accesso rapido da telecomando (Android TV) e tasti configurabili (menù rapido, menù del canale)
+## Favourites
+- [x] Favourites per channel (the node, not the single variant): they survive the updates of the playlists
+- [x] Several favourites lists (e.g. "Sport", "News") with a custom order
+- [x] Stable recognition of the channel between updates: `tvg-id`, then normalised name + source
+- [x] Favourites in a dedicated section above the groups: create, rename, delete lists; star on every channel
+      (menu with boxes if there is more than one list); channels that disappeared are kept and shown again if they reappear
+- [x] Quick access from the keyboard: `Ctrl+D` channel being watched in/out of the favourites (open list or the first,
+      created if missing), `Ctrl+1`…`Ctrl+9` opens list N, `Ctrl+0` all channels
+- [x] Quick access from the remote control (Android TV) and configurable keys (quick menu, channel menu)
 
-## Ricerca canali
-- [x] Ricerca istantanea mentre scrivi, tollerante a maiuscole, accenti, spazi e refusi (`ChannelSearch` in
-      library_core: parole in qualsiasi ordine, una lettera sbagliata da 4 lettere, due da 8; i più somiglianti prima)
-- [x] Cerca in nome, `tvg-name`, gruppo, numero canale e (opzionale) programmi EPG in onda/futuri. Fatti nome,
-      `tvg-name`, gruppo e numero; mancano i programmi (serve FTS5 nell'archivio EPG)
-      I programmi si cercano dalla guida (Ctrl+F)
-- [x] Filtri: sorgente, preferiti, solo canali con la guida (il gruppo è quello aperto a sinistra)
-- [x] Filtro "solo funzionanti" (serve lo stato di salute dei canali, PR 2)
-      "Senza quelli guasti all'ultimo controllo"
-- [x] Risultati come nell'albero, senza doppioni (un canale con più varianti è una riga sola)
-- [x] Ricerche recenti (quelle da cui si è guardato un canale, al massimo 8), con pulsante per svuotarle
-- [x] Digitazione del numero canale da telecomando/tastiera (cifre e tastierino, Invio per non aspettare;
-      `tvg-chno` nella vista e poi in tutta la libreria, altrimenti la posizione nell'elenco)
-- [x] Numeri dati dall'utente (richiesta utente): menù del canale, o in blocco dal menù "Ordina" per l'elenco in vista;
-      vincono su quelli della playlist, che non cambia. Xtream Codes: arriva anche il numero del fornitore (`num`)
-- [ ] Controllo parentale: con molti gruppi si bloccano ancora uno alla volta
+## Channel search
+- [x] Instant search as you type, tolerant of case, accents, spaces and typos (`ChannelSearch` in
+      library_core: words in any order, one wrong letter from 4 letters, two from 8; the most similar first)
+- [x] Searches name, `tvg-name`, group, channel number and (optional) current/future EPG programmes. Done name,
+      `tvg-name`, group and number; programmes missing (needs FTS5 in the EPG database)
+      Programmes are searched from the guide (Ctrl+F)
+- [x] Filters: source, favourites, only channels with a guide (the group is the one open on the left)
+- [x] "Only working ones" filter (needs the health state of the channels, PR 2)
+      "Without those broken at the last check"
+- [x] Results as in the tree, without duplicates (a channel with several variants is a single row)
+- [x] Recent searches (those from which a channel was watched, 8 at most), with a button to clear them
+- [x] Typing the channel number from remote control/keyboard (digits and keypad, Enter not to wait;
+      `tvg-chno` in the view and then in the whole library, otherwise the position in the list)
+- [x] Numbers given by the user (user request): channel menu, or in bulk from the "Sort" menu for the list in view;
+      they win over those of the playlist, which does not change. Xtream Codes: the provider's number (`num`) arrives too
+- [ ] Parental control: with many groups they are still blocked one at a time
 
-## Menù Playlist
-- [ ] Elenco sorgenti con stato (ultimo aggiornamento, n. canali, errori), aggiungi/modifica/duplica/elimina
-- [ ] Aggiorna ora (singola o tutte), abilita/disabilita, riordina per priorità
-      (logica pronta: `RefreshScheduler.refreshNow`, `LibraryStore.saveSource`/`setSourceOrder`; manca l'interfaccia)
-- [ ] Anteprima prima dell'import (canali, gruppi, EPG dichiarati) e diagnostica errori di rete/formato
-- [ ] Apri nell'editor, esporta, associa EPG
+## Playlist menu
+- [ ] List of sources with state (last update, no. of channels, errors), add/edit/duplicate/delete
+- [ ] Update now (one or all), enable/disable, reorder by priority
+      (logic ready: `RefreshScheduler.refreshNow`, `LibraryStore.saveSource`/`setSourceOrder`; the interface is missing)
+- [ ] Preview before the import (channels, groups, declared EPGs) and diagnosis of network/format errors
+- [ ] Open in the editor, export, associate EPG
 
-## Credenziali delle playlist
-- [x] Credenziali per sorgente: utente/password (HTTP Basic o segnaposto nell'URL), token (Bearer),
-      header personalizzati, User-Agent (`SourceCredentials` in library_core, usate da `PlaylistLoader`)
-- [x] Salvate **solo** nel portachiavi del sistema (Keychain, Credential Manager, Secret Service, Keystore):
-      mai in chiaro su disco, nei log o nelle playlist esportate
-      (`KeychainVault` in `app/` con `flutter_secure_storage`; `location` salvata con segnaposto
-      `{{username}}`/`{{password}}`. Su Linux serve un Secret Service attivo (GNOME Keyring/KWallet):
-      se manca, avviso nell'interfaccia e credenziali solo in memoria, mai file in chiaro.
-      Da provare su un Mac vero: Keychain classico, senza entitlement `keychain-access-groups`)
-- [x] Server: `SecretsFileVault` in sola lettura (`PALINSESTRA_SECRETS_FILE`, es. secret Docker).
-      Nota: i secret di Compose senza Swarm sono file in chiaro sull'host (vedi `docs/DATI_E_BACKUP.md`)
-- [x] Credenziali nell'URL (`user:pass@host`, parametri query): rilevate e mascherate nell'interfaccia
-      (fatti `extractCredentials` per toglierle all'inserimento, `redactUrl` e mascheratura dei valori
-      segreti anche nei percorsi Xtream `/live/utente/password/` negli errori; nel gestore l'origine si mostra
-      sempre con `redactUrl`); nel dialogo di aggiunta avviso mentre si scrive (credenziali riconosciute, link di
-      condivisione) con l'indirizzo come verrà salvato
-- [x] Gestione 401/403 con richiesta di nuove credenziali: nel gestore, pulsante "Credenziali…" per i link
-      (in evidenza con 401/403 o segnaposto mancanti), nome utente, password e token solo nel portachiavi (la
-      password non torna mai all'interfaccia: si sostituisce), poi la playlist si riscarica
-- [x] Credenziali per i link dei singoli canali (es. percorsi Xtream nei flussi) quando si esporta una playlist: tolte di
-      base, si dice quanti canali ne hanno e si sceglie; i link pubblici dei CDN (`/live/ch-c5/…`) non si toccano più
-- [x] **Esportare una playlist come si vede** (ordine, gruppi, numeri, nascosti) da menù, gestore, tasto destro,
-      impostazioni e pagina web (`/api/export`; `documentAsSeen`). Su Android si sceglie dove salvare. Da provare su un
-      telefono vero; su iOS resta nella cartella `esportazioni` dei dati
+## Playlist credentials
+- [x] Credentials per source: user/password (HTTP Basic or placeholder in the URL), token (Bearer),
+      custom headers, User-Agent (`SourceCredentials` in library_core, used by `PlaylistLoader`)
+- [x] Saved **only** in the system keychain (Keychain, Credential Manager, Secret Service, Keystore):
+      never in clear on disk, in the logs or in exported playlists
+      (`KeychainVault` in `app/` with `flutter_secure_storage`; `location` saved with
+      `{{username}}`/`{{password}}` placeholders. On Linux an active Secret Service is needed (GNOME Keyring/KWallet):
+      if it is missing, a notice in the interface and credentials in memory only, never files in clear.
+      To be tested on a real Mac: classic Keychain, without the `keychain-access-groups` entitlement)
+- [x] Server: read-only `SecretsFileVault` (`PALINSESTRA_SECRETS_FILE`, e.g. Docker secret).
+      Note: Compose secrets without Swarm are files in clear on the host (see `docs/DATA_AND_BACKUP.md`)
+- [x] Credentials in the URL (`user:pass@host`, query parameters): detected and masked in the interface
+      (done `extractCredentials` to remove them on entry, `redactUrl` and masking of the secret
+      values in the Xtream paths `/live/user/password/` too in errors; in the manager the origin is always shown
+      with `redactUrl`); in the add dialog a notice while typing (credentials recognised, share
+      link) with the address as it will be saved
+- [x] 401/403 handled by asking for new credentials: in the manager, "Credentials…" button for links
+      (highlighted with 401/403 or missing placeholders), user name, password and token only in the keychain (the
+      password never goes back to the interface: it is replaced), then the playlist is downloaded again
+- [x] Credentials for the links of the single channels (e.g. Xtream paths in the streams) when exporting a playlist: removed by
+      default, it says how many channels have them and you choose; public CDN links (`/live/ch-c5/…`) are no longer touched
+- [x] **Export a playlist as it is seen** (order, groups, numbers, hidden ones) from menu, manager, right click,
+      settings and web page (`/api/export`; `documentAsSeen`). On Android you choose where to save. To be tested on a
+      real phone; on iOS it stays in the `esportazioni` folder of the data
 
-## VPN integrata (richiesta utente, su tutte le piattaforme della release)
-- [x] **OpenVPN e WireGuard su desktop**: importazione da file o testo, più configurazioni insieme, collegamento a richiesta e
-      scollegamento dopo 3 minuti, chiavi nel portachiavi. In spazio utente, senza amministratore (`vpn/`,
-      `app/lib/src/vpn.dart`; vedi `docs/ARCHITECTURE.md`)
-- [x] Scelta per playlist, gruppo e canale, con esclusioni (`NetworkRoutes`, `RouteTarget`); blocco se cade facoltativo
-- [ ] Importazione da codice QR; loghi dalla VPN del loro canale; codici usa e getta (2FA) di OpenVPN
-- [x] Android, Android TV e Fire TV, TV LG e server (richiesta utente del 28/12), senza `VpnService`: stesso componente, scelta da
-      telecomando, telefono e app collegate. Mai provati su Android né con un servizio VPN vero
-- [ ] iOS/tvOS con Network Extension (estensione a pagamento di Apple)
-- [x] Blocco per Paese (richiesta utente del 25/12, supera il vecchio "mai per i blocchi geografici"): cerca da sola la VPN del
-      Paese del canale e se la ricorda, spenta di partenza e con un avviso dal 29/12 (`packages/backend_core/lib/src/country_rescue.dart`). Mai per aggirare DRM, abbonamenti o licenze
-- [ ] Lo stesso per registrazioni e finestre staccate (oggi usano ciò che il player principale ha trovato)
+## Integrated VPN (user request, on all the platforms of the release)
+- [x] **OpenVPN and WireGuard on desktop**: import from file or text, several configurations together, connection on request and
+      disconnection after 3 minutes, keys in the keychain. In user space, without an administrator (`vpn/`,
+      `app/lib/src/vpn.dart`; see `docs/ARCHITECTURE.md`)
+- [x] Choice by playlist, group and channel, with exclusions (`NetworkRoutes`, `RouteTarget`); optional blocking if it drops
+- [ ] Import from a QR code; logos through their channel's VPN; one-time codes (2FA) of OpenVPN
+- [x] Android, Android TV and Fire TV, LG TV and server (user request of 28/12), without `VpnService`: same component, choice from
+      remote control, phone and linked apps. Never tested on Android nor with a real VPN service
+- [ ] iOS/tvOS with Network Extension (a paid Apple extension)
+- [x] Block by country (user request of 25/12, supersedes the old "never for geographic blocks"): it looks by itself for the VPN of the
+      channel's country and remembers it, off by default and with a notice since 29/12 (`packages/backend_core/lib/src/country_rescue.dart`). Never to get around DRM, subscriptions or licences
+- [ ] The same for recordings and detached windows (today they use what the main player found)
 
-## Menù Impostazioni
-- [~] Impostazioni generali e **per utente** (richiesta utente), nell'app e nel server. Fatto: app con utenti gestiti da
-      Impostazioni e cambio rapido nella barra (`app/lib/src/settings.dart`; generali = `generalKeys`), server con
-      impostazioni generali e utenti con indirizzi propri dalla pagina web. Mancano: preferiti, promemoria e parentale
-      per utente (ora comuni), scelta dell'utente all'avvio, stesse preferenze su più dispositivi tramite il server (preferiti e promemoria: fatto, `device_sync.dart`)
-- [~] Generali: lingua, tema chiaro/scuro, avvio sull'ultimo canale. Fatti: pagina "Impostazioni" (ingranaggio) a sezioni, con
-      ricerca, accanto al video se c'è posto (`settings_page.dart`; voci in `settings_entries.dart`),
-      tema scuro/chiaro/sistema, ordinamento della lista e azione del timer ricordati in `settings.json` nella
-      cartella dei dati (`app/lib/src/settings.dart`, scrittura sicura); "Riprendi l'ultimo canale guardato"
-      (solo la chiave del canale, mai l'indirizzo). Manca la lingua
-- [x] Player: decodifica hardware o solo software, lingue preferite di audio e sottotitoli
-- [x] Player: buffer (1/5/15/30 s) e qualità preferita (risparmio dati = variante più bassa nei flussi HLS)
-- [ ] EPG: sorgenti, frequenza di aggiornamento, giorni da conservare, fuso orario/offset
-- [x] Registrazioni: cartella, formato, margini, spazio minimo libero
-      Formato: quello del flusso (TS o MP4), senza scelta
-- [x] Rete: timeout, tentativi, proxy, User-Agent predefinito
-      `NetworkOptions` in storage_core: proxy HTTP senza nome utente, attesa, User-Agent (la rete di casa resta diretta)
-- [~] Cache: dimensione e pulizia (loghi, EPG, playlist)
-      Loghi: al massimo 100 MB, pulizia da sola all'avvio. Mancano la pulizia a mano e le altre cache
-- [x] Backup/ripristino di impostazioni, sorgenti, preferiti e ordini personalizzati (credenziali escluse)
-      `app/lib/src/backup.dart`, Impostazioni
+## Settings menu
+- [~] General and **per-user** settings (user request), in the app and in the server. Done: app with users managed from
+      Settings and quick change in the bar (`app/lib/src/settings.dart`; general = `generalKeys`), server with
+      general settings and users with their own addresses from the web page. Missing: favourites, reminders and parental control
+      per user (now shared), choice of the user at start, same preferences on several devices through the server (favourites and reminders: done, `device_sync.dart`)
+- [~] General: language, light/dark theme, start on the last channel. Done: "Settings" page (gear) in sections, with
+      search, next to the video if there is room (`settings_page.dart`; entries in `settings_entries.dart`),
+      dark/light/system theme, sorting of the list and action of the timer remembered in `settings.json` in the
+      data folder (`app/lib/src/settings.dart`, safe write); "Resume the last channel watched"
+      (only the channel key, never the address). The language is missing
+- [x] Player: hardware or software-only decoding, preferred audio and subtitle languages
+- [x] Player: buffer (1/5/15/30 s) and preferred quality (data saving = lowest variant in HLS streams)
+- [ ] EPG: sources, update frequency, days to keep, time zone/offset
+- [x] Recordings: folder, format, margins, minimum free space
+      Format: that of the stream (TS or MP4), no choice
+- [x] Network: timeout, attempts, proxy, default User-Agent
+      `NetworkOptions` in storage_core: HTTP proxy without user name, wait, User-Agent (the home network stays direct)
+- [~] Cache: size and cleanup (logos, EPG, playlists)
+      Logos: 100 MB at most, cleanup by itself at start. Manual cleanup and the other caches are missing
+- [x] Backup/restore of settings, sources, favourites and custom orders (credentials excluded)
+      `app/lib/src/backup.dart`, Settings
 
-## Player (robusto e completo, non scarno)
-- [x] Riconnessione automatica con backoff + failover alla variante successiva **dello stesso canale** (vedi "Failover sicuro");
-      header del canale (`#EXTVLCOPT`, suffisso `|`) passati al player, User-Agent della sorgente come base
-- [x] Buffer configurabile (Impostazioni › Riproduzione)
-- [x] Pausa e riavvolgimento del live (timeshift locale)
-      In memoria (128 MB–4 GB), tasti K/J/L/D: `transport_bar.dart`
-- [x] Tracce audio e sottotitoli scelte durante la visione (pulsante o tasto T, tasto Sottotitoli del telecomando)
-- [ ] Sottotitoli DVB/teletext da provare su flussi veri, sincronizzazione A/V e sottotitoli
-- [x] Rapporto d'aspetto e zoom/ritaglio: automatico, 16:9, 4:3, riempi, allarga (tasto R)
-- [x] Deinterlacciamento e volume livellato (impostazioni)
-- [x] Volume livellato, upmix e Dolby/DTS diretti su Windows e macOS: libmpv complete al posto di quelle ridotte di
-      media_kit (`third_party/README.md`). Quella di Windows provata con Wine, quella del Mac solo controllata: da
-      provare sui computer veri. Su telefoni e TV i comandi non si mostrano
-- [ ] media_kit e Swift Package Manager: il supporto è nel ramo main di media_kit ma non su pub.dev (issue 1473). Quando
-      esce, aggiornare `media_kit_libs_macos_video` e `media_kit_video`; la loro libmpv nuova è di nuovo quella ridotta,
-      quindi va sostituita con la versione `encodersgpl`. Fino ad allora non passare a una versione di Flutter che
-      rifiuta i plugin senza SPM
-- [x] Barra del canale con variante, provenienza e qualità, − e + per canale e variante (tasto Q), soglie vicine ai bordi;
-      elenco dal bordo sinistro (`ui/edge_panel.dart`); playlist e gruppi richiudibili (`closedGroups`, per utente);
-      tasto destro ovunque (`ui/context_menu.dart`). Da provare su Windows e Mac veri
-- [x] Barra di una riga in miniatura e finestre ridotte; durata della barra in secondi (1-60), anche col mouse lontano;
-      barra ed elenco dal bordo un po' trasparenti (contrasto ≥ 4,5:1 anche sul bianco)
-- [x] Barra dei comandi meno sensibile (solo ai bordi del video), chiudibile con ✕ o O; info tecniche in un pannello a parte (I)
-- [x] Fermare davvero un canale (tasto `.` o ⏹), senza toccare le registrazioni; pulsante "Riprendi"
-- [x] Uscita audio: automatica, come l'originale, mono, stereo, 5.1, 7.1 e passaggio diretto di Dolby/DTS (`audio_output.dart`)
-- [x] Riquadri (PiP): 1 canale grande + 4 piccoli, scambio senza riaprire i flussi, rifiuti del fornitore scritti nel
-      riquadro (`pip.dart`)
-- [x] Schermo intero vero (finestra del sistema + solo video): `F`, `F11`, doppio clic o pulsante sul video; `Esc` esce
-- [x] Picture-in-picture, sempre in primo piano: mini lettore (tasto P o pulsante sul video) con finestra 16:9
-      piccola sopra le altre, Esc per tornare; canale `palinsestra/window` scritto nei runner desktop (niente
-      plugin in più). Da provare a mano su Windows e macOS; su Android serve il PiP di sistema (con `app/android/`)
-- [x] Overlay info: EPG corrente/successivo, qualità, bitrate, codec, buffer (statistiche per diagnosi; pulsante e tasto I)
-- [x] Info tecniche anche su TV LG, Android TV e telefoni: profilo, HDR, lingua, fotogrammi persi, tipo di flusso, VPN
-- [x] «Mostra link» del canale ovunque, credenziali coperte finché non si chiede, codice QR locale sulle TV
-      (da provare su dispositivi veri)
-- [~] Zapping veloce (precaricamento canale successivo/precedente), ultimo canale, numeri da tastiera/telecomando.
-      Fatti ultimo canale (Backspace, giallo) e numeri; manca il precaricamento
-- [x] Scorciatoie da tastiera e telecomando configurabili
-- [x] Screenshot del video (tasto S o pulsante sul video): PNG nella cartella Immagini, percorso mostrato
-- [x] Catch-up/replay quando la sorgente lo supporta (`catchup`, `catchup-source`, `catchup-days`,
-      `catchup-correction`; modi default, append, shift, Flussonic, Xtream, vod): "Rivedi"/"Dall'inizio" nella guida,
-      "Torna alla diretta" sul video, niente failover in replay
-- [~] Catch-up: valori predefiniti dall'intestazione `#EXTM3U` (la funzione li accetta, ma l'app non ha ancora
-      l'intestazione: serve `backend.dart`, PR 2) e `{catchup-id}` dalla guida
-      Fatti i valori dell'intestazione; manca `{catchup-id}` dalla guida
-- [x] **Contenuti protetti da DRM, solo in modo legittimo**: vedi «Contenuti DRM»
+## Player (robust and complete, not bare)
+- [x] Automatic reconnection with backoff + failover to the next variant **of the same channel** (see "Safe failover");
+      headers of the channel (`#EXTVLCOPT`, `|` suffix) passed to the player, the source's User-Agent as a base
+- [x] Configurable buffer (Settings › Playback)
+- [x] Pausing and rewinding live TV (local timeshift)
+      In memory (128 MB–4 GB), keys K/J/L/D: `transport_bar.dart`
+- [x] Audio and subtitle tracks chosen while watching (button or T key, Subtitles key of the remote control)
+- [ ] DVB/teletext subtitles to be tested on real streams, A/V and subtitle synchronisation
+- [x] Aspect ratio and zoom/crop: automatic, 16:9, 4:3, fill, stretch (R key)
+- [x] Deinterlacing and levelled volume (settings)
+- [x] Levelled volume, upmix and direct Dolby/DTS on Windows and macOS: full libmpv instead of media_kit's
+      reduced one (`third_party/README.md`). The Windows one tested with Wine, the Mac one only checked: to be
+      tested on real computers. On phones and TVs the controls are not shown
+- [ ] media_kit and Swift Package Manager: the support is in media_kit's main branch but not on pub.dev (issue 1473). When
+      it comes out, update `media_kit_libs_macos_video` and `media_kit_video`; their new libmpv is the reduced one again,
+      so it must be replaced with the `encodersgpl` version. Until then do not move to a version of Flutter that
+      refuses plugins without SPM
+- [x] Channel bar with variant, origin and quality, − and + for channel and variant (Q key), thresholds near the edges;
+      list from the left edge (`ui/edge_panel.dart`); collapsible playlists and groups (`closedGroups`, per user);
+      right click everywhere (`ui/context_menu.dart`). To be tested on real Windows and Mac
+- [x] Single-row bar in miniature and in small windows; duration of the bar in seconds (1-60), with the mouse far away too;
+      bar and list from the edge slightly transparent (contrast ≥ 4.5:1 on white too)
+- [x] Less sensitive control bar (only at the edges of the video), closable with ✕ or O; technical info in a separate panel (I)
+- [x] Really stopping a channel (`.` key or ⏹), without touching the recordings; "Resume" button
+- [x] Audio output: automatic, as the original, mono, stereo, 5.1, 7.1 and Dolby/DTS passthrough (`audio_output.dart`)
+- [x] Tiles (PiP): 1 main channel + 4 small ones, swapping without reopening the streams, the provider's refusals written in the
+      tile (`pip.dart`)
+- [x] Real full screen (system window + video only): `F`, `F11`, double click or button on the video; `Esc` exits
+- [x] Picture-in-picture, always on top: mini player (P key or button on the video) with a small 16:9
+      window above the others, Esc to go back; `palinsestra/window` channel written in the desktop runners (no
+      extra plugin). To be tested by hand on Windows and macOS; on Android the system PiP is needed (with `app/android/`)
+- [x] Info overlay: current/next EPG, quality, bitrate, codec, buffer (statistics for diagnosis; button and I key)
+- [x] Technical info on LG TV, Android TV and phones too: profile, HDR, language, dropped frames, kind of stream, VPN
+- [x] "Show link" of the channel everywhere, credentials covered until asked for, local QR code on TVs
+      (to be tested on real devices)
+- [~] Fast zapping (preloading the next/previous channel), last channel, numbers from keyboard/remote control.
+      Done last channel (Backspace, yellow) and numbers; preloading is missing
+- [x] Configurable keyboard and remote-control shortcuts
+- [x] Screenshot of the video (S key or button on the video): PNG in the Pictures folder, path shown
+- [x] Catch-up when the source supports it (`catchup`, `catchup-source`, `catchup-days`,
+      `catchup-correction`; modes default, append, shift, Flussonic, Xtream, vod): "Watch again"/"From the start" in the guide,
+      "Back to live" on the video, no failover in catch-up
+- [~] Catch-up: default values from the `#EXTM3U` header (the function accepts them, but the app does not have the
+      header yet: it needs `backend.dart`, PR 2) and `{catchup-id}` from the guide
+      Header values done; `{catchup-id}` from the guide is missing
+- [x] **DRM-protected content, only in a legitimate way**: see "DRM content"
 
-## Accelerazione hardware automatica
-- [ ] Rilevamento automatico del decoder hardware disponibile (mpv `hwdec=auto-safe`):
+## Automatic hardware acceleration
+- [ ] Automatic detection of the available hardware decoder (mpv `hwdec=auto-safe`):
       NVDEC/D3D11VA (Windows), VideoToolbox (macOS/iOS), VA-API (Linux), MediaCodec (Android)
-- [ ] Fallback software immediato e silenzioso se il decoder hardware fallisce, per singolo codec
-- [x] Indicatore nel riquadro statistiche (hardware/software)
-- [x] Override manuale della decodifica nelle impostazioni (hardware automatica / solo software)
+- [ ] Immediate, silent software fallback if the hardware decoder fails, per single codec
+- [x] Indicator in the statistics tile (hardware/software)
+- [x] Manual override of the decoding in the settings (automatic hardware / software only)
 
-## Telecomando e scorciatoie
-- [x] Navigazione completa con frecce/OK/Indietro (`tv_scope.dart`): da provare su Fire TV e box veri
-- [x] Pressione lunga di OK e ☰ = opzioni; tasti senza nome (`KEYCODE_UNKNOWN`) assegnabili (`remoteKey`)
-- [x] Su Android i tasti del volume restano al sistema
-- [~] Tasti multimediali, numeri canale, CH+/CH−, Info, Guida, Rosso/Verde/Giallo/Blu, gamepad. Fatti: numeri,
-      CH+/CH−, ⏭/⏮, ⏯ (ferma o riprende), ⏹, Guida, Info, rosso preferiti, verde guida, giallo ultimo canale, blu
-      scorciatoie, zoom = schermo intero. Manca il gamepad
-- [x] Scorciatoie da tastiera per tutto (zapping, volume, audio, sottotitoli, qualità, registra, preferiti, cerca)
-- [x] Mappatura personalizzabile con rilevamento dei conflitti e ripristino predefiniti (Impostazioni ›
-      Scorciatoie: si preme il tasto da aggiungere; un tasto già usato passa alla nuova azione e lo si dice)
-- [x] Riepilogo scorciatoie richiamabile (tasto `?`)
-- [~] Menù con tutte le funzioni (`ui/app_menu.dart`, voci in `home_page.dart`; un test controlla che ogni azione della
-      tastiera ci sia) e barra del titolo del sistema con canale, programma e colori del tema (`ui/title_bar.dart`,
-      `setTitleBar` nei runner). Provati su Linux; sul Mac si compila e parte, il resto da provare; mai su Windows.
-      Sul Mac il pulsante verde ingrandisce e basta (richiesta utente): lo schermo intero è solo del video
+## Remote control and shortcuts
+- [x] Full navigation with arrows/OK/Back (`tv_scope.dart`): to be tested on Fire TV and real boxes
+- [x] Long press of OK and ☰ = options; unnamed keys (`KEYCODE_UNKNOWN`) can be assigned (`remoteKey`)
+- [x] On Android the volume keys stay with the system
+- [~] Media keys, channel numbers, CH+/CH−, Info, Guide, Red/Green/Yellow/Blue, gamepad. Done: numbers,
+      CH+/CH−, ⏭/⏮, ⏯ (stops or resumes), ⏹, Guide, Info, red favourites, green guide, yellow last channel, blue
+      shortcuts, zoom = full screen. The gamepad is missing
+- [x] Keyboard shortcuts for everything (zapping, volume, audio, subtitles, quality, record, favourites, search)
+- [x] Customisable mapping with conflict detection and restoring the defaults (Settings ›
+      Shortcuts: press the key to add; a key already in use moves to the new action and it says so)
+- [x] Summary of the shortcuts on demand (`?` key)
+- [~] Menus with all the functions (`ui/app_menu.dart`, entries in `home_page.dart`; a test checks that every keyboard
+      action is there) and system title bar with channel, programme and theme colours (`ui/title_bar.dart`,
+      `setTitleBar` in the runners). Tested on Linux; on the Mac it compiles and starts, the rest to be tested; never on Windows.
+      On the Mac the green button just enlarges (user request): full screen belongs to the video only
 
 ## Multiview
-- [x] Più canali contemporaneamente: layout 2 (affiancati), 3, 4 (griglia 2×2), 1 grande + piccoli (tasto V o
-      pulsante nella lista canali; il canale in visione va nel primo riquadro e all'uscita si riprende quello con l'audio)
-- [x] Audio su un solo riquadro alla volta (quello selezionato), cambio con clic/tasto (1…4)/tocco
-- [x] Ingrandire un riquadro (doppio clic o F) e tornare alla griglia (Esc); zapping indipendente per riquadro
-- [~] Limiti rispettati e segnalati: decoder hardware disponibili, banda, connessioni massime del provider
-      (qualità ridotta automatica nei riquadri piccoli). Fatto: avviso nel menù delle disposizioni ed errori
-      scritti nel riquadro; mancano il conteggio dei decoder e la qualità ridotta
-- [x] Failover sicuro valido anche per ogni riquadro (ogni riquadro ha il suo player con nuovi tentativi)
-- [x] Configurazione del multiview ricordata (disposizione e canali dei riquadri, in `settings.json`)
+- [x] Several channels at the same time: layouts 2 (side by side), 3, 4 (2×2 grid), 1 large + small ones (V key or
+      button in the channel list; the channel being watched goes into the first tile and on exit the one with the audio is resumed)
+- [x] Audio on a single tile at a time (the selected one), change with click/key (1…4)/touch
+- [x] Enlarging a tile (double click or F) and going back to the grid (Esc); independent zapping per tile
+- [~] Limits respected and reported: available hardware decoders, bandwidth, the provider's maximum connections
+      (quality reduced automatically in small tiles). Done: notice in the layouts menu and errors
+      written in the tile; counting the decoders and the reduced quality are missing
+- [x] Safe failover valid for every tile too (every tile has its own player with new attempts)
+- [x] Multiview configuration remembered (layout and channels of the tiles, in `settings.json`)
 
-## Promemoria dei programmi
-- [x] Promemoria dalla guida EPG su un programma (anche ricorrente per titolo): "Promemoria" e "Tutte le puntate"
-      nei dettagli della guida (stesso canale e titolo senza maiuscole, prossimi 7 giorni, puntate tolte a mano non
-      rimesse), elenco e serie nelle Impostazioni; `app/lib/src/reminders.dart`, `reminders.json`
-- [~] Notifica discreta prima dell'inizio (anticipo configurabile) con azioni: "Guarda", "Registra", "Ignora".
-      Fatto: avviso in basso 1/2/5/10/15 minuti prima (Impostazioni › Promemoria), letto dagli screen reader, con
-      "Guarda", "Registra" e "Ignora"; mancano le notifiche di sistema ad app chiusa
-- [x] Opzione di passaggio automatico al canale all'inizio del programma (solo se scelto dall'utente: Impostazioni ›
-      Promemoria; passa dal PIN del controllo parentale se il canale è bloccato)
-- [x] Elenco promemoria gestibile (Impostazioni, con "togli"); sovrapposizioni tra promemoria di canali diversi
-      segnalate con un avviso
-- [x] Conflitti con le registrazioni (quando esisteranno)
-      Avviso se alla stessa ora si registra un altro canale
-- [x] Promemoria aggiornati se l'EPG sposta l'orario del programma (stesso canale e titolo, entro 3 ore)
+## Programme reminders
+- [x] Reminder from the EPG guide on a programme (recurring by title too): "Reminder" and "All episodes"
+      in the details of the guide (same channel and title ignoring case, next 7 days, episodes removed by hand not
+      put back), list and series in Settings; `app/lib/src/reminders.dart`, `reminders.json`
+- [~] Discreet notification before the start (configurable advance) with actions: "Watch", "Record", "Ignore".
+      Done: notice at the bottom 1/2/5/10/15 minutes before (Settings › Reminders), read by screen readers, with
+      "Watch", "Record" and "Ignore"; system notifications with the app closed are missing
+- [x] Option of automatic switch to the channel at the start of the programme (only if chosen by the user: Settings ›
+      Reminders; it goes through the parental control PIN if the channel is blocked)
+- [x] Manageable list of reminders (Settings, with "remove"); overlaps between reminders of different channels
+      reported with a notice
+- [x] Conflicts with the recordings (when they exist)
+      Notice if another channel is being recorded at the same time
+- [x] Reminders updated if the EPG moves the time of the programme (same channel and title, within 3 hours)
 
-## Guida con anteprima e barra info (ispirazione: OpenATV/enigma2)
-- [x] **Guida con il canale in un riquadro** (picture-in-guide): il video continua in un angolo mentre
-      si sfoglia la guida (riducibile a un pulsante); nella lista canali il video è già accanto
-- [x] **Barra info al cambio canale**: fascia scura in basso con logo, numero e nome del canale, programma in
-      corso (titolo, orario, avanzamento) e successivo; qualità e tracce nel riquadro statistiche e nel menù tracce
-- [x] La barra sparisce da sola dopo pochi secondi (3/5/10 s o sempre visibile); tasto Info o tocco per richiamarla
-- [ ] Anteprima del canale selezionato nella lista prima di confermare lo zapping (opzionale)
+## Guide with preview and info bar (inspiration: OpenATV/enigma2)
+- [x] **Guide with the channel in a tile** (picture-in-guide): the video goes on in a corner while
+      browsing the guide (can be reduced to a button); in the channel list the video is already beside it
+- [x] **Info bar on channel change**: dark strip at the bottom with logo, number and name of the channel, current
+      programme (title, time, progress) and next one; quality and tracks in the statistics tile and in the tracks menu
+- [x] The bar disappears by itself after a few seconds (3/5/10 s or always visible); Info key or touch to call it back
+- [ ] Preview of the channel selected in the list before confirming the zapping (optional)
 
-## Registrazioni automatiche dalla guida (equivalente dell'AutoTimer di enigma2, richiesta utente)
-Solo l'idea viene da enigma2: nomi, codice, grafica e impaginazione sono nostri.
-- [~] Regole di registrazione automatica: cercano nella guida EPG per titolo (esatto, contiene, inizia con,
-      espressione regolare), parole nella descrizione, canali o gruppi, giorni della settimana e fasce orarie
-      Fatto (app e server, `stream_core`): titolo, trama, un canale, giorni, ora. Mancano espressioni regolari e gruppi
-- [x] Ogni aggiornamento della guida riapplica le regole e programma le registrazioni (anche sul server, 24/7)
-- [x] Niente doppioni: salta episodi già registrati o programmati (titolo + sottotitolo/episodio/descrizione,
-      a scelta), anche se trasmessi su un altro canale o in replica
-- [~] Margini prima/dopo, cartella e nome del file per regola, limite di registrazioni da tenere
-      Fatti margini generali e numero da conservare; mancano cartella e nome per regola
-- [~] Conflitti con le altre registrazioni (sintonizzatori/connessioni massime del provider): avviso e scelta
-      Fatto l'avviso; manca la scelta automatica in base alle connessioni del fornitore
-- [x] Anteprima "cosa registrerebbe questa regola" prima di salvarla; elenco delle registrazioni create da
-      ogni regola; ricerca di prova sulla guida attuale
-- [~] Insensibile alle maiuscole (vedi "Maiuscole indifferenti"); regole esportabili come le regole delle playlist
-      Manca l'esportazione
-- [~] Interfaccia anche su telefono e TV (telecomando), come il gestore delle playlist
-      Scritta per tastiera e tocco, mai provata su un dispositivo
+## Automatic recordings from the guide (equivalent of enigma2's AutoTimer, user request)
+Only the idea comes from enigma2: names, code, artwork and layout are ours.
+- [~] Automatic recording rules: they search the EPG guide by title (exact, contains, starts with,
+      regular expression), words in the description, channels or groups, days of the week and time slots
+      Done (app and server, `stream_core`): title, plot, one channel, days, time. Regular expressions and groups are missing
+- [x] Every update of the guide reapplies the rules and schedules the recordings (on the server too, 24/7)
+- [x] No duplicates: skips episodes already recorded or scheduled (title + subtitle/episode/description,
+      by choice), even if broadcast on another channel or repeated
+- [~] Margins before/after, folder and file name per rule, limit of recordings to keep
+      Done general margins and number to keep; folder and name per rule are missing
+- [~] Conflicts with the other recordings (tuners/the provider's maximum connections): notice and choice
+      The notice is done; the automatic choice based on the provider's connections is missing
+- [x] Preview "what this rule would record" before saving it; list of the recordings created by
+      every rule; trial search on the current guide
+- [~] Case-insensitive (see "Case ignored"); rules exportable like the playlist rules
+      Export is missing
+- [~] Interface on phone and TV too (remote control), like the playlist manager
+      Written for keyboard and touch, never tested on a device
 
-## Registrazioni: pannello dettagliato (desktop)
-- [~] Nella scheda Registrazioni, **elenco dettagliato delle registrazioni in corso**: canale, programma corrente
-      dall'EPG, inizio/fine previsti, durata registrata, dimensione del file, spazio residuo stimato
-      Fatti canale, orari, dimensione, spazio stimato; manca il programma corrente
-- [x] **Salute del flusso registrato fin lì**: bitrate attuale e medio, interruzioni e riconnessioni,
-      segmenti persi, errori di continuità, linea temporale con i "buchi" evidenziati, stato a colori (ok/attenzione/errore)
-      `recording_health.dart`; errori di continuità solo nei flussi TS diretti
-- [x] Tasti per ogni registrazione: **▶ guarda** (anche mentre registra), **⏸ pausa**, **⏹ stop**
-- [~] Le registrazioni continuano anche chiudendo il pannello o la finestra principale
-      Continuano chiudendo il pannello; chiudendo la finestra l'app chiede conferma e le ferma
+## Recordings: detailed panel (desktop)
+- [~] In the Recordings tab, **detailed list of the recordings in progress**: channel, current programme
+      from the EPG, expected start/end, recorded duration, file size, estimated space left
+      Done channel, times, size, estimated space; the current programme is missing
+- [x] **Health of the stream recorded so far**: current and average bitrate, interruptions and reconnections,
+      lost segments, continuity errors, timeline with the "gaps" highlighted, coloured state (ok/warning/error)
+      `recording_health.dart`; continuity errors only in direct TS streams
+- [x] Buttons for every recording: **▶ watch** (while recording too), **⏸ pause**, **⏹ stop**
+- [~] Recordings go on when closing the panel or the main window too
+      They go on when closing the panel; when closing the window the app asks for confirmation and stops them
 
-## Finestre staccabili (desktop, multi-schermo)
-- [x] **Staccare un canale in una finestra separata**, spostabile su un altro schermo
-      Tasto W o pulsante: `app/lib/src/detached.dart` (un secondo processo collegato al primo)
-- [x] Ogni finestra staccata ha i suoi **controlli dello stream** (volume, audio, sottotitoli, qualità, schermo intero,
-      stop, info tecniche, sempre in primo piano)
-      e un modo per fare **zapping** (lista canali compatta, CH+/CH−, ricerca rapida)
-- [~] Riaggancio alla finestra principale con un clic; posizione e schermo ricordati
-      Riaggancio fatto; mancano posizione e schermo ricordati
-- [ ] Limiti di risorse condivisi con il multiview (decoder, banda, connessioni)
+## Detachable windows (desktop, multi-screen)
+- [x] **Detaching a channel into a separate window**, movable to another screen
+      W key or button: `app/lib/src/detached.dart` (a second process connected to the first)
+- [x] Every detached window has its own **stream controls** (volume, audio, subtitles, quality, full screen,
+      stop, technical info, always on top)
+      and a way to **zap** (compact channel list, CH+/CH−, quick search)
+- [~] Reattaching to the main window with one click; position and screen remembered
+      Reattaching done; remembered position and screen are missing
+- [ ] Resource limits shared with multiview (decoders, bandwidth, connections)
 
-## Timer di spegnimento
-- [x] Durate rapide (15/30/60/90 min, personalizzata 1–720) e **"a fine programma"** usando l'EPG
-      (`app/lib/src/sleep_timer.dart`, menù con la luna nella barra del player)
-- [x] Avviso prima dello scadere con "Rimanda" / "Annulla" (nell'ultimo minuto, nella barra, letto dagli screen
-      reader); volume che si abbassa negli ultimi 30 s e torna com'era dopo
-- [~] Azione finale configurabile: ferma riproduzione o chiudi app (uscita ordinata) fatte; manca la sospensione
-      del PC/dispositivo (serve codice per ogni sistema)
-- [x] Opzionale "Stai ancora guardando?" dopo 2/3/4/6 ore senza tasti né mouse (senza risposta in 1 min si ferma)
-- [x] Non interrompe mai le registrazioni in corso
+## Sleep timer
+- [x] Quick durations (15/30/60/90 min, custom 1–720) and **"at the end of the programme"** using the EPG
+      (`app/lib/src/sleep_timer.dart`, menu with the moon in the player bar)
+- [x] Notice before it expires with "Postpone" / "Cancel" (in the last minute, in the bar, read by screen
+      readers); volume that goes down in the last 30 s and goes back to what it was afterwards
+- [~] Configurable final action: stop playback or close the app (orderly exit) done; suspending the
+      PC/device is missing (needs code for every system)
+- [x] Optional "Are you still watching?" after 2/3/4/6 hours without keys or mouse (without an answer within 1 min it stops)
+- [x] It never interrupts the recordings in progress
 
-## Controllo parentale
-- [x] PIN (salvato solo come hash, mai in chiaro) per sbloccare canali, gruppi o sorgenti bloccati. Fatto
-      (`app/lib/src/parental.dart`, `parental.json`): PIN di 4–8 cifre come PBKDF2-HMAC-SHA256 con sale (120 000 giri,
-      in un isolate), canali, gruppi (anche i sottogruppi) e playlist intere bloccati, finestra da Impostazioni ›
-      Controllo parentale
-- [ ] Blocco per classificazione EPG (`<rating>` XMLTV) quando disponibile, e per fascia oraria
-- [x] Nascondere automaticamente i gruppi per adulti (parole chiave configurabili), non solo bloccarli: parole fisse
-      a parola intera (adult, adulti, xxx, 18+, porn, erotic…) più quelle aggiunte nella finestra
-- [x] Sblocco temporaneo (30 min, 1 ora, 3 ore o fino alla chiusura), poi blocco automatico (il canale bloccato
-      in visione si ferma); "Blocca adesso"
-- [ ] Profili (es. "Bambini") con lista canali e impostazioni ridotte
-- [x] Impostazioni e modifiche alle playlist protette dal PIN; recupero del PIN previsto: con i blocchi attivi
-      Impostazioni e gestore delle playlist chiedono il PIN; recupero = cancellare `parental.json` (scritto nella finestra)
-- [~] Applicato ovunque: lista, guida, ricerca, multiview, registrazioni e promemoria. Fatto per lista, ricerca,
-      guida, preferiti, numeri, zapping e ripresa all'avvio (filtro in `LibraryController`, cancello in
-      `PlaybackController.gate`); multiview/registrazioni/promemoria quando esisteranno
+## Parental control
+- [x] PIN (saved only as a hash, never in clear) to unlock blocked channels, groups or sources. Done
+      (`app/lib/src/parental.dart`, `parental.json`): 4–8 digit PIN as PBKDF2-HMAC-SHA256 with salt (120,000 rounds,
+      in an isolate), channels, groups (subgroups too) and whole playlists blocked, window from Settings ›
+      Parental control
+- [ ] Block by EPG classification (XMLTV `<rating>`) when available, and by time slot
+- [x] Automatically hide the adult groups (configurable keywords), not just block them: fixed
+      whole words (adult, adulti, xxx, 18+, porn, erotic…) plus those added in the window
+- [x] Temporary unlock (30 min, 1 hour, 3 hours or until closing), then automatic block (the blocked channel
+      being watched stops); "Block now"
+- [ ] Profiles (e.g. "Children") with a reduced channel list and settings
+- [x] Settings and playlist edits protected by the PIN; PIN recovery provided for: with the blocks active
+      Settings and the playlist manager ask for the PIN; recovery = deleting `parental.json` (written in the window)
+- [~] Applied everywhere: list, guide, search, multiview, recordings and reminders. Done for list, search,
+      guide, favourites, numbers, zapping and resuming at start (filter in `LibraryController`, gate in
+      `PlaybackController.gate`); multiview/recordings/reminders when they exist
 
-## Controlli desktop: mouse, trackpad, telecomando PC
-- [x] Mouse: clic per selezionare, doppio clic schermo intero, rotella per volume, tasto centrale = muto
-- [x] Clic destro (o pressione lunga) sul canale = menù: guarda, guarda una variante, preferiti, informazioni
-- [x] Mouse: rotella per lo zapping in alternativa al volume (Impostazioni › Riproduzione)
-- [x] "Registra" nel menù del canale quando ci saranno le registrazioni
-- [x] Puntatore e overlay che si nascondono da soli quando il mouse è fermo; overlay che compaiono al passaggio
-- [ ] Trackpad: scorrimento a due dita nella guida EPG (orizzontale = tempo, verticale = canali),
-      pizzico per zoom/riempimento del video, gesti a due dita per lo zapping (configurabili)
-- [~] Trascinamento: playlist nella finestra, canali nei preferiti e nell'ordine personalizzato
-      Al posto del trascinamento: `.m3u` aperto con l'app o come argomento (`single_instance.dart`)
-- [ ] Telecomandi PC: MCE/IR (es. Flirc), air mouse, tastierine con tasti multimediali, numeri canale
-- [x] Ogni azione raggiungibile con mouse, tastiera **o** telecomando, senza vicoli ciechi
+## Desktop controls: mouse, trackpad, PC remote control
+- [x] Mouse: click to select, double click full screen, wheel for the volume, middle button = mute
+- [x] Right click (or long press) on the channel = menu: watch, watch a variant, favourites, information
+- [x] Mouse: wheel for zapping as an alternative to the volume (Settings › Playback)
+- [x] "Record" in the channel menu when there are recordings
+- [x] Pointer and overlays that hide by themselves when the mouse is still; overlays that appear on hover
+- [ ] Trackpad: two-finger scrolling in the EPG guide (horizontal = time, vertical = channels),
+      pinch to zoom/fill the video, two-finger gestures for zapping (configurable)
+- [~] Dragging: playlists into the window, channels into the favourites and in the custom order
+      Instead of dragging: `.m3u` opened with the app or as an argument (`single_instance.dart`)
+- [ ] PC remote controls: MCE/IR (e.g. Flirc), air mouse, small keyboards with media keys, channel numbers
+- [x] Every action reachable with mouse, keyboard **or** remote control, without dead ends
 
-## Computer con lo schermo touch
-- [x] Modalità touch Automatica / Sempre / Mai (`touch_scope.dart`): comandi da 56 dp, righe più alte, tastierino per numeri
-      e PIN (`number_pad.dart`), canale prima/dopo e numero nella barra, blocco dei tocchi anche su desktop
-- [ ] Prova su uno schermo touch vero (Windows e Linux), compresa la tastiera a schermo del sistema nei campi di testo
+## Computers with a touch screen
+- [x] Touch mode Automatic / Always / Never (`touch_scope.dart`): 56 dp controls, taller rows, keypad for numbers
+      and PIN (`number_pad.dart`), previous/next channel and number in the bar, touch lock on desktop too
+- [ ] Test on a real touch screen (Windows and Linux), including the system's on-screen keyboard in text fields
 
-## Controlli a gesti (mobile)
-- [x] Tocco: mostra/nasconde i controlli; doppio tocco a sinistra/destra = indietro/avanti nel timeshift
-- [x] Scorrimento verticale: metà sinistra = luminosità, metà destra = volume
-- [x] Scorrimento orizzontale = avanzamento nel timeshift; scorrimento a due dita in su/giù = zapping
-- [~] Pizzico = zoom/riempimento; pressione lunga = info del programma e menù rapido
-      `touch_gestures.dart`, mai provato su un dispositivo; manca il menù rapido
-- [ ] Scorrimento dal bordo = pannello canali / guida EPG senza fermare la visione
-- [~] Gesti personalizzabili o disattivabili, feedback aptico, blocco schermo contro tocchi accidentali
-      Si spengono, vibrazione breve, blocco dei tocchi a schermo intero; non personalizzabili
-- [~] Rotazione automatica/bloccata, PiP all'uscita dall'app, controlli nella schermata di blocco
-      PiP di Android col pulsante del mini lettore, mai provato; il resto manca
+## Gesture controls (mobile)
+- [x] Tap: shows/hides the controls; double tap on the left/right = back/forward in the timeshift
+- [x] Vertical swipe: left half = brightness, right half = volume
+- [x] Horizontal swipe = seeking in the timeshift; two-finger swipe up/down = zapping
+- [~] Pinch = zoom/fill; long press = programme info and quick menu
+      `touch_gestures.dart`, never tested on a device; the quick menu is missing
+- [ ] Swipe from the edge = channel panel / EPG guide without stopping the video
+- [~] Gestures that can be customised or turned off, haptic feedback, screen lock against accidental touches
+      They can be turned off, short vibration, touch lock in full screen; not customisable
+- [~] Automatic/locked rotation, PiP on leaving the app, controls on the lock screen
+      Android PiP with the mini player's button, never tested; the rest is missing
 
-## Flussi multiqualità (HLS/DASH)
-- [ ] Modalità: automatica (ABR), qualità massima, qualità fissa, limite di risoluzione o di bitrate
-- [ ] Preferenze per tipo di rete (Wi-Fi/Ethernet vs mobile) e per singolo canale
-- [x] Selettore qualità nel player, con le varianti reali del manifest (risoluzione, fps, bitrate, codec)
-      Nel menù delle tracce (T)
-- [ ] Preferenza codec (es. H.264 vs HEVC/AV1 secondo l'hardware) e lingua audio preferita
-- [ ] Stessa logica per le varianti di canale raggruppate nell'albero
+## Multi-quality streams (HLS/DASH)
+- [ ] Modes: automatic (ABR), maximum quality, fixed quality, resolution or bitrate limit
+- [ ] Preferences by type of network (Wi-Fi/Ethernet vs mobile) and by single channel
+- [x] Quality selector in the player, with the real variants of the manifest (resolution, fps, bitrate, codec)
+      In the tracks menu (T)
+- [ ] Codec preference (e.g. H.264 vs HEVC/AV1 depending on the hardware) and preferred audio language
+- [ ] Same logic for the channel variants grouped in the tree
 
-## Registrazioni (menù a parte, senza disturbare la visione)
-- [x] Menù "Registrazioni" separato: in corso, programmate, completate, errori
+## Recordings (separate menu, without disturbing the viewing)
+- [x] Separate "Recordings" menu: in progress, scheduled, completed, errors
       `app/lib/src/ui/recordings_page.dart` (H)
-- [x] Registrazione immediata del canale in visione o di qualsiasi altro, **anche di più canali insieme**
-      E, oppure "Registra…" nel menù del canale: `app/lib/src/local_recorder.dart`
-- [x] Motore separato dal player (copia del flusso senza ricodifica): la visione non rallenta
-- [x] Programmazione dalla guida EPG (fatto, sul server collegato: `app/lib/src/server_recorder.dart`); con margini
-      regolabili; mancano ricorrenze per titolo o fascia oraria
-      Anche sul computer e con regole per titolo e fascia oraria
-- [~] Controllo spazio libero, conflitti di banda/connessioni, ripresa dopo interruzioni dello stream
-      Mancano i conflitti tra collegamenti
-- [ ] Qualità da registrare (ABR o fissa), formato TS/MKV
-- [~] **Nomi file dall'EPG** se disponibile (titolo, episodio, canale, data/ora), altrimenti canale + data/ora;
-      modello personalizzabile (es. `{titolo} - {canale} - {data}`)
-      Schema fisso scelto dall'utente: `AAAA.mm.GG-HH.mm.SS.mmm-canale-trasmissione`
-- [x] Nomi **sempre validi per Windows** (anche su Linux/macOS, per NAS e condivisioni): niente `< > : " / \ | ? *`
-      e caratteri di controllo, niente punto/spazio finale, niente nomi riservati (`CON`, `PRN`, `AUX`, `NUL`,
-      `COM1`–`COM9`, `LPT1`–`LPT9`), limite di lunghezza del percorso, numerazione se il file esiste già
-- [ ] Notifiche discrete (inizio/fine/errore) senza interrompere la visione
-- [ ] Nota legale: registrare solo dove consentito (uso personale secondo la legge locale)
+- [x] Immediate recording of the channel being watched or of any other, **of several channels together too**
+      E, or "Record…" in the channel menu: `app/lib/src/local_recorder.dart`
+- [x] Engine separate from the player (copy of the stream without re-encoding): the viewing does not slow down
+- [x] Scheduling from the EPG guide (done, on the linked server: `app/lib/src/server_recorder.dart`); with adjustable
+      margins; recurrences by title or time slot are missing
+      On the computer too and with rules by title and time slot
+- [~] Free-space check, bandwidth/connection conflicts, resuming after interruptions of the stream
+      Conflicts between connections are missing
+- [ ] Quality to record (ABR or fixed), TS/MKV format
+- [~] **File names from the EPG** if available (title, episode, channel, date/time), otherwise channel + date/time;
+      customisable template (e.g. `{title} - {channel} - {date}`)
+      Fixed scheme chosen by the user: `YYYY.mm.DD-HH.mm.SS.mmm-channel-programme`
+- [x] Names **always valid for Windows** (on Linux/macOS too, for NAS and shares): no `< > : " / \ | ? *`
+      and control characters, no trailing dot/space, no reserved names (`CON`, `PRN`, `AUX`, `NUL`,
+      `COM1`–`COM9`, `LPT1`–`LPT9`), path length limit, numbering if the file already exists
+- [ ] Discreet notifications (start/end/error) without interrupting the viewing
+- [ ] Legal note: record only where allowed (personal use according to local law)
 
-## Interfaccia
-- [ ] **Tema scuro** come predefinito (più tema chiaro), colori d'accento personalizzabili
-- [ ] Moderna e bella, ma **leggera**: avvio rapido, scorrimento fluido anche con decine di migliaia di canali
-- [ ] **Non invasiva**: durante la visione nessun popup; overlay che spariscono da soli; notifiche discrete
-- [ ] Animazioni brevi e disattivabili; contrasti e dimensioni leggibili anche dal divano (modalità TV)
-- [ ] Layout adattivo: desktop, tablet, telefono, TV
+## Interface
+- [ ] **Dark theme** as the default (plus a light theme), customisable accent colours
+- [ ] Modern and beautiful, but **light**: fast start, smooth scrolling even with tens of thousands of channels
+- [ ] **Not invasive**: no popups while watching; overlays that disappear by themselves; discreet notifications
+- [ ] Short animations that can be turned off; contrast and sizes readable from the sofa too (TV mode)
+- [ ] Adaptive layout: desktop, tablet, phone, TV
 
-## Contenuti DRM
-Come funziona: `docs/ARCHITECTURE.md`, «Canali protetti (DRM)». Vincolo: solo riproduzione autorizzata con i moduli
-ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
-- [x] Dati DRM dalle playlist (`#KODIPROP`, tre forme) e da WorldLiveTV; motore scelto da solo canale per canale
-- [x] Windows: WebView2 nell'app, con ripiego sul browser · Linux e macOS: browser predefinito · Android: WebView
-- [ ] Provare con un servizio vero: Widevine e PlayReady (qui provato solo ClearKey con un flusso fatto in casa)
-- [ ] Windows vero: riquadro WebView2 (posizione, clic che arrivano all'app, menù) e se contiene Widevine
-- [ ] Android: provare `DrmView.kt` (compila); se la WebView limita troppo la qualità, valutare Media3
-- [ ] FairPlay (iPhone, iPad, Safari): serve il certificato del servizio, che le playlist non portano
+## DRM content
+How it works: `docs/ARCHITECTURE.md`, "Protected channels (DRM)". Constraint: only authorised playback with the official
+modules, **no circumvention of the protections**, no recordings.
+- [x] DRM data from playlists (`#KODIPROP`, three forms) and from WorldLiveTV; engine chosen by itself channel by channel
+- [x] Windows: WebView2 in the app, falling back to the browser · Linux and macOS: default browser · Android: WebView
+- [ ] Test with a real service: Widevine and PlayReady (here only ClearKey was tested, with a home-made stream)
+- [ ] Real Windows: WebView2 tile (position, clicks reaching the app, menus) and whether it contains Widevine
+- [ ] Android: test `DrmView.kt` (it compiles); if the WebView limits the quality too much, evaluate Media3
+- [ ] FairPlay (iPhone, iPad, Safari): it needs the service's certificate, which playlists do not carry
 
-## YouTube e Twitch
-Come funziona: `docs/ARCHITECTURE.md`, «YouTube e Twitch». Vincolo: solo lettori ufficiali, mai coperti, mai il flusso.
-- [x] Link riconosciuti nell'app, nel server e sulla TV LG; provato a schermo su Linux (app
-      vera, Chromium, i due servizi veri, 29/12)
-- [x] La parte Android compila (APK standard, 29/12; mai avviato su un dispositivo)
-- [ ] Provare dal vero: Windows (WebView2), Android, Android TV e Fire TV (apertura dell'app), TV LG (app di YouTube e browser)
-- [ ] Mac: lettore dentro l'app con WKWebView, invece del browser
-- [ ] iPhone e iPad: aprire l'app o la pagina ufficiale
-- [ ] App collegata a un server: un canale WorldLiveTV del server che porta a YouTube non si apre (la TV LG sì)
+## YouTube and Twitch
+How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only official players, never covered, never the stream.
+- [x] Links recognised in the app, in the server and on the LG TV; tested on screen on Linux (real
+      app, Chromium, the two real services, 29/12)
+- [x] The Android part compiles (standard APK, 29/12; never started on a device)
+- [ ] Test for real: Windows (WebView2), Android, Android TV and Fire TV (opening the app), LG TV (YouTube app and browser)
+- [ ] Mac: player inside the app with WKWebView, instead of the browser
+- [ ] iPhone and iPad: open the official app or page
+- [ ] App linked to a server: a WorldLiveTV channel of the server that leads to YouTube does not open (on the LG TV it does)
 
-## Loghi
-- [ ] Priorità: `tvg-logo` → `<icon>` EPG → repository loghi
-- [x] Cache su disco con scadenza
-      `logo_cache.dart`: 14 giorni, copia vecchia se il server non risponde
-- [~] Placeholder generato (iniziali + colore)
-      Iniziali fatte
+## Logos
+- [ ] Priority: `tvg-logo` → EPG `<icon>` → logo repository
+- [x] Disk cache with expiry
+      `logo_cache.dart`: 14 days, old copy if the server does not answer
+- [~] Generated placeholder (initials + colour)
+      Initials done
 
 ## App (Flutter)
-- [x] `flutter create` in `app/` (Flutter 3.50, Linux/Windows/macOS): scheletro con gruppi · canali · video,
-      barra info con EPG in onda/successivo, failover sicuro, aggiunta/rimozione playlist, scorciatoie base
-- [x] CI: `check.sh app` + build Linux/Windows/macOS (`.github/workflows/app.yml`; build Windows/macOS
-      mai provate in locale: controllare il primo giro)
-- [x] Player media_kit (libmpv): licenze dei binari inclusi verificate sui binari stessi: mpv `-Dgpl=false`,
-      FFmpeg LGPLv3+, niente GPL/nonfree, tutto compatibile con GPL-3.0 (dettagli in `third_party/README.md`)
-- [x] Avvisi di licenza nell'app: "Informazioni" (GPL, link al sorgente e ai sorgenti di libmpv) + pagina licenze
-      con 47 componenti nativi (`app/assets/licenses/`, `app/lib/src/license_data.dart`, controllati da un test)
-- [x] Pacchetti di release: `THIRD_PARTY_NOTICES.txt` accanto all'eseguibile (`app/tool/notices.dart`, lo esegue la CI
-      dopo la build; solo i componenti di quel sistema + licenze Dart/Flutter da `NOTICES.Z`)
-- [ ] Avvisi anche dentro i pacchetti Android/iOS e negli installer, quando ci saranno
-- [ ] Interfaccia in italiano anche per i testi di Flutter (es. "View licenses" nella finestra Informazioni)
-- [x] Windows: `d3dcompiler_47.dll` (proprietario Microsoft) escluso dal pacchetto, si usa quello di sistema;
-      controllo in CI
-- [ ] Windows: provare su un PC vero che il video parta senza `d3dcompiler_47.dll` nel pacchetto
-- [x] Portachiavi del sistema dietro `CredentialVault` (`KeychainVault`; pulizia delle voci di sorgenti rimosse)
-- [x] Archivi in un isolate separato (`packages/backend_core`, condiviso col server): archivi, caricamento playlist, pianificatori,
-      costruzione dell'albero e sincronizzazione delle guide `url-tvg` girano lì; l'interfaccia riceve copie
-      (`LibraryUpdate`) e chiede "in onda/successivo" in blocco, con cache fino alla fine del programma.
-      Il portachiavi resta nell'isolate principale (plugin di sistema) e l'isolate lo usa via messaggi
-- [ ] Isolate: misurare il costo della copia dell'albero con playlist molto grandi (>100k canali); se serve,
-      mandare solo le differenze o tenere l'albero nell'isolate e chiedere le pagine visibili
-- [ ] Decodifica hardware (NVDEC, VideoToolbox, VA-API) (impostato `hwdec=auto-safe`; da verificare sui tre sistemi)
-- [x] Preferiti e ordine dei canali nell'interfaccia (vedi "Preferiti" e "Ordinamento")
-- [ ] Playlist manager (vedi "Sorgenti playlist") (oggi: aggiungi, aggiorna, elimina, stato/errori)
-- [x] Guida EPG a griglia (`app/lib/src/ui/guide_page.dart`, tasto `G` o pulsante): canali della vista attuale
-      (gruppo, preferiti o ricerca), tempo in orizzontale (da 6 ore fa a 7 giorni avanti), linea di "adesso",
-      scorrimento con trascinamento, Maiusc+rotella, trackpad, frecce, "Adesso"/±2 ore/giorno dopo; clic su un
-      programma = dettagli e "Guarda", clic sul canale = sintonizza. Dati a blocchi di 6 ore dall'isolate
-      (`GuideData`), una richiesta per blocco con tutti i canali visibili
-- [~] Guida: video in un riquadro mentre si sfoglia (vedi "Guida con anteprima"), salto a data/ora,
-      promemoria e registrazione dal programma, navigazione completa da tastiera/telecomando tra le celle
-      Manca il salto a una data a scelta
-- [x] Guida sul telefono: colonna dei canali stretta, pulsanti in un menù; sulla TV una griglia apposta (`tv_guide.dart`)
-- [ ] Guida: provarla a mano con una guida vera e molti canali (fluidità dello scorrimento)
-- [~] Android / Android TV, poi iOS (nota: GPL e App Store sono in conflitto)
-      `app/android` compilato (mai avviato su un dispositivo); `app/ios` scritto, mai compilato
+- [x] `flutter create` in `app/` (Flutter 3.50, Linux/Windows/macOS): skeleton with groups · channels · video,
+      info bar with current/next EPG, safe failover, adding/removing playlists, basic shortcuts
+- [x] CI: `check.sh app` + Linux/Windows/macOS builds (`.github/workflows/app.yml`; Windows/macOS builds
+      never tested locally: check the first run)
+- [x] media_kit player (libmpv): licences of the included binaries verified on the binaries themselves: mpv `-Dgpl=false`,
+      FFmpeg LGPLv3+, no GPL/nonfree, all compatible with GPL-3.0 (details in `third_party/README.md`)
+- [x] Licence notices in the app: "About" (GPL, link to the source and to libmpv's sources) + licence page
+      with 47 native components (`app/assets/licenses/`, `app/lib/src/license_data.dart`, checked by a test)
+- [x] Release packages: `THIRD_PARTY_NOTICES.txt` next to the executable (`app/tool/notices.dart`, run by the CI
+      after the build; only the components of that system + Dart/Flutter licences from `NOTICES.Z`)
+- [ ] Notices inside the Android/iOS packages and in the installers too, when there are any
+- [ ] Interface in Italian for Flutter's texts too (e.g. "View licenses" in the About window)
+- [x] Windows: `d3dcompiler_47.dll` (Microsoft proprietary) excluded from the package, the system's one is used;
+      check in CI
+- [ ] Windows: test on a real PC that the video starts without `d3dcompiler_47.dll` in the package
+- [x] System keychain behind `CredentialVault` (`KeychainVault`; cleanup of the entries of removed sources)
+- [x] Databases in a separate isolate (`packages/backend_core`, shared with the server): databases, playlist loading, schedulers,
+      building the tree and synchronising the `url-tvg` guides run there; the interface receives copies
+      (`LibraryUpdate`) and asks for "now/next" in bulk, with a cache until the end of the programme.
+      The keychain stays in the main isolate (system plugin) and the isolate uses it through messages
+- [ ] Isolate: measure the cost of copying the tree with very large playlists (>100k channels); if needed,
+      send only the differences or keep the tree in the isolate and ask for the visible pages
+- [ ] Hardware decoding (NVDEC, VideoToolbox, VA-API) (`hwdec=auto-safe` set; to be verified on the three systems)
+- [x] Favourites and channel order in the interface (see "Favourites" and "Sorting")
+- [ ] Playlist manager (see "Playlist sources") (today: add, update, delete, state/errors)
+- [x] Grid EPG guide (`app/lib/src/ui/guide_page.dart`, `G` key or button): channels of the current view
+      (group, favourites or search), time horizontally (from 6 hours ago to 7 days ahead), "now" line,
+      scrolling by dragging, Shift+wheel, trackpad, arrows, "Now"/±2 hours/next day; click on a
+      programme = details and "Watch", click on the channel = tune in. Data in 6-hour blocks from the isolate
+      (`GuideData`), one request per block with all the visible channels
+- [~] Guide: video in a tile while browsing (see "Guide with preview"), jump to date/time,
+      reminder and recording from the programme, full keyboard/remote navigation between the cells
+      Jumping to a date of choice is missing
+- [x] Guide on the phone: narrow channel column, buttons in a menu; on the TV a dedicated grid (`tv_guide.dart`)
+- [ ] Guide: test it by hand with a real guide and many channels (smoothness of the scrolling)
+- [~] Android / Android TV, then iOS (note: GPL and the App Store are in conflict)
+      `app/android` compiled (never started on a device); `app/ios` written, never compiled
 
 ## Desktop: Windows, macOS, Linux
-- [ ] **Windows** 10/11 x64 (poi ARM64): installer (MSIX o Inno Setup) + versione portable; decodifica D3D11VA/NVDEC
-- [ ] **macOS** 13+ universale (Apple Silicon e Intel): `.dmg`; decodifica VideoToolbox;
-      firma e notarizzazione richiedono l'account sviluppatore Apple (senza: avviso Gatekeeper da superare a mano)
-- [ ] **Linux** x64 (poi ARM64): AppImage e Flatpak (poi `.deb`); X11 e Wayland; decodifica VA-API/NVDEC
-- [ ] Associazione file `.m3u`/`.m3u8`, trascinamento di playlist nella finestra, apertura da riga di comando
-- [x] Finestra: schermo intero nativo tramite `media_kit_video` (nessuna dipendenza in più; `app/lib/src/window.dart`)
-- [ ] Schermo intero: provarlo a mano su Windows, macOS e Linux; se l'utente esce dallo schermo intero dal sistema
-      l'app lo sa su macOS e Linux, non ancora su Windows
-- [ ] Schermo intero: nascondere il puntatore del mouse dopo qualche secondo di inattività
-- [~] Finestra: sempre in primo piano, mini-player, multi-monitor, posizione ricordata
-- [ ] Tasti multimediali della tastiera e integrazione con i controlli multimediali del sistema
+- [ ] **Windows** 10/11 x64 (then ARM64): installer (MSIX or Inno Setup) + portable version; D3D11VA/NVDEC decoding
+- [ ] **macOS** 13+ universal (Apple Silicon and Intel): `.dmg`; VideoToolbox decoding;
+      signing and notarisation require the Apple developer account (without it: Gatekeeper warning to be passed by hand)
+- [ ] **Linux** x64 (then ARM64): AppImage and Flatpak (then `.deb`); X11 and Wayland; VA-API/NVDEC decoding
+- [ ] `.m3u`/`.m3u8` file association, dragging playlists into the window, opening from the command line
+- [x] Window: native full screen through `media_kit_video` (no extra dependency; `app/lib/src/window.dart`)
+- [ ] Full screen: test it by hand on Windows, macOS and Linux; if the user leaves full screen through the system
+      the app knows it on macOS and Linux, not yet on Windows
+- [ ] Full screen: hide the mouse pointer after a few seconds of inactivity
+- [~] Window: always on top, mini player, multi-monitor, remembered position
+- [ ] Media keys of the keyboard and integration with the system's media controls
       (Windows SMTC, macOS Now Playing, Linux MPRIS)
-- [x] Inibizione dello standby e dello screensaver durante la visione (anche in multiview; non con il lettore
-      fermo o in errore): `KeepAwake` + canale `palinsestra/window` (GTK `gtk_application_inhibit`, Windows
-      `SetThreadExecutionState`, macOS `IOPMAssertion`). Da provare a mano sui tre sistemi
-- [x] Linux senza un servizio portachiavi: l'app parte e avvisa che le credenziali valgono solo per la sessione. La
-      chiusura veniva dal motore di Flutter, che rompeva le eccezioni C++ dei plugin (`runner/CMakeLists.txt`)
-- [x] Linux, desktop principali (richiesta utente): barra del titolo, primo piano, schermo acceso (`runner/keep_awake.cc`),
-      tema, icona, `.m3u`. Provati i gestori di finestre di GNOME, KDE (X11 e Wayland), Xfce, MATE, Cinnamon, Openbox, labwc,
-      Sway e i3, senza GPU e senza il desktop completo attorno
-- [ ] Linux: da provare COSMIC, Hyprland, Budgie e LXQt completi, KWallet e KeePassXC veri, installazione su Fedora, Arch, openSUSE
-- [x] Percorsi dati corretti per ogni OS (AppData, Application Support, XDG)
-- [ ] Build e test automatici per i tre sistemi nella CI
+- [x] Standby and screensaver inhibited while watching (in multiview too; not with the player
+      stopped or in error): `KeepAwake` + `palinsestra/window` channel (GTK `gtk_application_inhibit`, Windows
+      `SetThreadExecutionState`, macOS `IOPMAssertion`). To be tested by hand on the three systems
+- [x] Linux without a keychain service: the app starts and warns that the credentials last only for the session. The
+      crash came from the Flutter engine, which broke the C++ exceptions of the plugins (`runner/CMakeLists.txt`)
+- [x] Linux, main desktops (user request): title bar, always on top, screen on (`runner/keep_awake.cc`),
+      theme, icon, `.m3u`. Tested the window managers of GNOME, KDE (X11 and Wayland), Xfce, MATE, Cinnamon, Openbox, labwc,
+      Sway and i3, without a GPU and without the full desktop around
+- [ ] Linux: to be tested full COSMIC, Hyprland, Budgie and LXQt, real KWallet and KeePassXC, installation on Fedora, Arch, openSUSE
+- [x] Correct data paths for every OS (AppData, Application Support, XDG)
+- [ ] Automatic builds and tests for the three systems in the CI
 
-## TV LG (webOS)
-- [x] Prima versione: pagina `/tv` del server (`tv_page.dart`) e app `tv/webos/` che la apre; codice di collegamento,
-      gruppi, canali, in onda, numeri, zapping con le frecce, ripresa dopo un'interruzione. Provata in Chrome con HLS, MPEG-TS
-      e 20.000 canali finti; pacchetto `.ipk` creato con gli strumenti LG
-- [x] App che funziona senza server (richiesta utente): servizio interno `tv/webos/service/`, liste M3U e Xtream Codes, guida,
-      intestazioni proprie, lista mandata dal telefono con un codice. Con 100.000 canali finti: circa 220 MB di memoria sul PC
-- [x] Gestione da un altro dispositivo (richiesta utente), anche su Android: pagina `tv/remote/` con codice e porta 8755, liste,
-      gruppi, ordine, LCN. Provata in Chromium con 60.000 canali su entrambi; mai su una TV o un telefono veri
-- [x] **Manager** (richiesta utente): l'app per computer e telefono trova da sola le TV in rete e ne gestisce le liste
-      (`device_manager.dart`, «TV e altri dispositivi…»; mai provato con una TV vera)
-- [x] **Sincronia** (richiesta utente) tra app e TV, nei due sensi: liste, gruppi, ordine, LCN; attivabile per ogni TV, al
-      primo collegamento si uniscono le liste, le cancellazioni si chiedono. Regole in `library_core/list_sync.dart`, `/api/pull`,
-      `/api/put`, `/api/order`. Provata tra due app e col servizio webOS vero (Free-TV); mai con una TV vera. Mancano i preferiti
-- [x] Segni nei nomi, come Ⓖ (richiesta utente): `library_core/marks.dart` e `service/marks.js`; via dal nome e dai confronti,
-      etichetta «bloccato per Paese», prima le varianti libere
-- [x] Guida TV a griglia (`tv/ui/guide.js`), anche senza tasti colorati; 0 = canale di prima. Mai provata sulla TV vera
-- [~] «Gestisci» sulla TV LG col solo telecomando (richiesta utente): tutto ciò che fa `tv/remote/`, con le stesse operazioni
-      (`/manage/…` in `service/server.js`, pagine in `app/manage.js`). Fuori: file VPN da chiavetta (LG non la fa leggere alle
-      app) e accendere la sincronia, che sta nell'app collegata. Con il server la gestione resta sulla sua pagina. Da provare sulla TV
-- [~] Tutte le impostazioni delle playlist ovunque (richiesta utente): intervallo, User-Agent, accesso, gruppi nuovi, guide, regole,
-      numero e interruttore di ogni canale, su TV LG, Android TV, smartphone, computer e pagina (`settings`, `number`, `rules`,
-      `guides` nel protocollo). Provate in Chromium e coi test, mai su TV o telefoni veri. Questi campi non entrano nella sincronia
-- [~] Loghi sulla TV LG (28/12: imgur rifiuta il browser della TV, 429): li scarica il servizio interno (`service/logos.js`), con
-      copia su disco e iniziali di riserva: visti sulla TV vera. Fondo chiaro sotto a quelli scuri (0.6.2, da provare lì). Con il server la pagina li chiede ancora ai siti: manca lì
-- [x] Simboli dell'interfaccia disegnati (`ICONS` in `tv/ui/tv.js`): i caratteri della TV non li hanno tutti (☰)
-- [~] Pagina di gestione in una richiesta sola: sul Wi-Fi della TV ogni tanto un collegamento resta muto, anche
-      quelli che non sono di Palinsestra
-- [x] Canali doppi una volta sola, con le varianti, anche sulla TV LG e nella pagina di gestione (richiesta utente): stessi
-      criteri nell'app (`normalize.dart`, `builder.dart`) e sulla TV (`service/variants.js`), casi comuni in
-      `library_core/test/names.json`. Corretto anche nell'app: i nomi non latini diventavano un canale solo, e così i canali
-      diversi con lo stesso `tvg-id`. Provato con la playlist Free-TV (2168 voci)
-- [x] **Server come gestore** (richiesta utente): dispositivi associati, modifiche consegnate quando una TV si riaccende
-      (`server/lib/src/devices.dart`, `lists.dart`; parti comuni in `backend_core`). Provato in Docker (rete normale) col
-      servizio webOS vero; mai con una TV, un Android o un LXC veri. Mancano i preferiti
-- [x] **Tutte le funzioni** per chi si appoggia al server, webOS e Android TV comprese (richiesta utente): registrazioni e
-      regole, preferiti, promemoria, film e serie con ripresa, replay, versioni dei canali (`films.dart`, `viewing.dart`,
-      `tv/ui/extra.js`, `server_recordings.dart`). Provate nel browser e nei test, mai su una TV né con un Xtream vero
-- [ ] Prova su una TV vera (65UT80006LA, nata con webOS 24): MPEG-TS col lettore della TV, numeri, CH+/CH−, avvio da `file://`
-- [ ] Senza server: preferiti, replay, film e serie. Scelta di audio e sottotitoli; pausa delle registrazioni e regole a mano dalla TV
-- [ ] DRM: la TV ha Widevine e PlayReady, ma il server non inoltra i canali protetti
+## LG TV (webOS)
+- [x] First version: `/tv` page of the server (`tv_page.dart`) and `tv/webos/` app that opens it; linking code,
+      groups, channels, now on, numbers, zapping with the arrows, resuming after an interruption. Tested in Chrome with HLS, MPEG-TS
+      and 20,000 fake channels; `.ipk` package created with the LG tools
+- [x] App that works without a server (user request): internal service `tv/webos/service/`, M3U and Xtream Codes lists, guide,
+      own headers, list sent from the phone with a code. With 100,000 fake channels: about 220 MB of memory on the PC
+- [x] Management from another device (user request), on Android too: `tv/remote/` page with code and port 8755, lists,
+      groups, order, LCN. Tested in Chromium with 60,000 channels on both; never on a real TV or phone
+- [x] **Manager** (user request): the app for computer and phone finds the TVs on the network by itself and manages their lists
+      (`device_manager.dart`, "TVs and other devices…"; never tested with a real TV)
+- [x] **Synchronisation** (user request) between app and TV, both ways: lists, groups, order, LCN; can be enabled per TV, at the
+      first connection the lists are joined, deletions are asked about. Rules in `library_core/list_sync.dart`, `/api/pull`,
+      `/api/put`, `/api/order`. Tested between two apps and with the real webOS service (Free-TV); never with a real TV. Favourites are missing
+- [x] Marks in the names, like Ⓖ (user request): `library_core/marks.dart` and `service/marks.js`; removed from the name and from the comparisons,
+      label "blocked by country", free variants first
+- [x] Grid TV guide (`tv/ui/guide.js`), without coloured keys too; 0 = previous channel. Never tested on the real TV
+- [~] "Manage" on the LG TV with the remote control alone (user request): everything `tv/remote/` does, with the same operations
+      (`/manage/…` in `service/server.js`, pages in `app/manage.js`). Out: VPN files from a USB stick (LG does not let apps
+      read them) and turning synchronisation on, which is in the linked app. With the server, management stays on its page. To be tested on the TV
+- [~] All the playlist settings everywhere (user request): interval, User-Agent, login, new groups, guides, rules,
+      number and switch of every channel, on LG TV, Android TV, smartphone, computer and page (`settings`, `number`, `rules`,
+      `guides` in the protocol). Tested in Chromium and with the tests, never on real TVs or phones. These fields do not enter the synchronisation
+- [~] Logos on the LG TV (28/12: imgur refuses the TV's browser, 429): the internal service downloads them (`service/logos.js`), with a
+      copy on disk and initials as a fallback: seen on the real TV. Light background under the dark ones (0.6.2, to be tested there). With the server the page still asks the sites for them: missing there
+- [x] Interface symbols drawn (`ICONS` in `tv/ui/tv.js`): the TV's fonts do not have them all (☰)
+- [~] Management page in a single request: on the TV's Wi-Fi now and then a connection stays silent, even
+      those that are not Palinsestra's
+- [x] Double channels only once, with the variants, on the LG TV and in the management page too (user request): same
+      criteria in the app (`normalize.dart`, `builder.dart`) and on the TV (`service/variants.js`), shared cases in
+      `library_core/test/names.json`. Fixed in the app too: non-Latin names became a single channel, and so did different
+      channels with the same `tvg-id`. Tested with the Free-TV playlist (2168 entries)
+- [x] **Server as manager** (user request): linked devices, edits delivered when a TV is switched back on
+      (`server/lib/src/devices.dart`, `lists.dart`; shared parts in `backend_core`). Tested in Docker (normal network) with the
+      real webOS service; never with a real TV, Android or LXC. Favourites are missing
+- [x] **All the functions** for whoever relies on the server, webOS and Android TV included (user request): recordings and
+      rules, favourites, reminders, films and series with resume, catch-up, channel versions (`films.dart`, `viewing.dart`,
+      `tv/ui/extra.js`, `server_recordings.dart`). Tested in the browser and in the tests, never on a TV nor with a real Xtream
+- [ ] Test on a real TV (65UT80006LA, born with webOS 24): MPEG-TS with the TV's player, numbers, CH+/CH−, start from `file://`
+- [ ] Without a server: favourites, catch-up, films and series. Choice of audio and subtitles; pausing recordings and rules by hand from the TV
+- [ ] DRM: the TV has Widevine and PlayReady, but the server does not relay protected channels
 
-## Android TV e Google TV
-- [x] Requisiti del launcher TV: categoria `LEANBACK_LAUNCHER`, banner 320×180, `leanback` e `touchscreen`
-      dichiarati come non obbligatori (stessa APK per telefoni, tablet e TV)
-      Nel manifest; da provare su una TV
-- [~] Interfaccia "10-foot": elenco sopra il video, menù rapido e guida a griglia per la TV (`tv_*.dart`), stessa grandezza
-      su ogni box. Manca la prova su un dispositivo; Impostazioni, gestore ed editor usano le pagine del desktop
-- [ ] **Cambio automatico della frequenza dello schermo** (50/60 Hz) in base al flusso: in Italia le TV sono a 50 fps,
-      senza adattamento le immagini scattano
-- [ ] Passthrough audio (AC3/E-AC3/DTS) verso soundbar/AV-receiver e gestione HDR
-- [ ] Ricerca vocale e Assistente Google: intent di ricerca e deep link ai canali
-- [ ] Integrazione con il sistema (da valutare): canali nell'app TV di sistema tramite TV Input Framework (TIF),
-      "Guarda ancora" / Continua a guardare nella home di Google TV
-- [ ] Picture-in-picture nativo di Android TV
-- [ ] Requisiti per Google Play (se pubblicata): target SDK aggiornato, 64 bit, checklist qualità app TV
-- [ ] Test su emulatore Android TV e Google TV e su un dispositivo reale (es. Chromecast con Google TV)
+## Android TV and Google TV
+- [x] TV launcher requirements: `LEANBACK_LAUNCHER` category, 320×180 banner, `leanback` and `touchscreen`
+      declared as not required (same APK for phones, tablets and TVs)
+      In the manifest; to be tested on a TV
+- [~] "10-foot" interface: list above the video, quick menu and grid guide for the TV (`tv_*.dart`), same size
+      on every box. The test on a device is missing; Settings, manager and editor use the desktop pages
+- [ ] **Automatic change of the screen frequency** (50/60 Hz) according to the stream: in Italy TV is at 50 fps,
+      without adaptation the picture stutters
+- [ ] Audio passthrough (AC3/E-AC3/DTS) to soundbars/AV receivers and HDR handling
+- [ ] Voice search and Google Assistant: search intents and deep links to the channels
+- [ ] Integration with the system (to be evaluated): channels in the system's TV app through the TV Input Framework (TIF),
+      "Watch next" / Continue watching in the Google TV home
+- [ ] Android TV's native picture-in-picture
+- [ ] Requirements for Google Play (if published): up-to-date target SDK, 64 bit, TV app quality checklist
+- [ ] Tests on Android TV and Google TV emulators and on a real device (e.g. Chromecast with Google TV)
 
-## Apple TV (tvOS) – ⏸️ RIMANDATA (si rivaluta dopo l'MVP desktop + Android TV)
-- [ ] Flutter **non supporta ufficialmente tvOS**: valutare l'embedder comunitario `flutter-tvos` (fluttertv.dev),
-      verificandone maturità, versione di Flutter supportata e plugin disponibili
-- [ ] Player: libmpv su tvOS tramite MPVKit (build LGPL disponibile, tvOS 17+); verificare stabilità
-- [ ] Interfaccia per il telecomando Siri Remote (touch/clickpad, gesti, tasto Menu/Indietro), Top Shelf
-- [ ] Distribuzione: l'App Store (e TestFlight) è in conflitto con la GPL → installazione personale tramite Xcode
-      (account gratuito: profilo di 7 giorni; account sviluppatore a pagamento: 1 anno)
-- [ ] Alternativa se Flutter su tvOS è troppo fragile: app nativa SwiftUI minimale che riusa la logica condivisa
-- [ ] Decisione "fare / rimandare" dopo l'MVP Android TV
+## Apple TV (tvOS) – ⏸️ POSTPONED (to be reconsidered after the desktop MVP + Android TV)
+- [ ] Flutter **does not officially support tvOS**: evaluate the community embedder `flutter-tvos` (fluttertv.dev),
+      checking its maturity, the supported Flutter version and the available plugins
+- [ ] Player: libmpv on tvOS through MPVKit (LGPL build available, tvOS 17+); verify its stability
+- [ ] Interface for the Siri Remote (touch/clickpad, gestures, Menu/Back key), Top Shelf
+- [ ] Distribution: the App Store (and TestFlight) conflicts with the GPL → personal installation through Xcode
+      (free account: 7-day profile; paid developer account: 1 year)
+- [ ] Alternative if Flutter on tvOS is too fragile: minimal native SwiftUI app that reuses the shared logic
+- [ ] "Do / postpone" decision after the Android TV MVP
 
-## Fire TV Stick e box TV
-- [ ] **Fire OS (Android)**: Fire TV Stick 4K Plus / 4K Max e precedenti. Stessa build Android TV, con:
-      navigazione solo D-pad (fatta: menù rapido con ☰ o OK tenuto premuto),
-      niente servizi Google (no Play Services/Firebase), poca RAM (1–2 GB) e storage ridotto
-- [ ] Prestazioni su hardware modesto: liste virtualizzate, EPG su SQLite, decodifica MediaCodec, cache contenuta
-- [ ] Distribuzione: APK diretto (installazione da sorgenti sconosciute) e valutare Amazon Appstore (verificare compatibilità con GPL)
-- [ ] **Vega OS** (Linux, non Android): Fire TV Stick HD e 4K Select dal 2025–2026. Gli APK **non** funzionano,
-      il sideload è di fatto chiuso: serve un'app nativa Vega a parte (SDK da studiare). Valutare se e quando
-- [ ] Altri box (vedi anche "Android TV e Google TV"): Nvidia Shield, Chromecast con Google TV, Mi Box, TV con Google TV integrato
-- [ ] Test su emulatore Android TV e su almeno un dispositivo Fire OS reale
+## Fire TV Stick and TV boxes
+- [ ] **Fire OS (Android)**: Fire TV Stick 4K Plus / 4K Max and earlier. Same Android TV build, with:
+      D-pad only navigation (done: quick menu with ☰ or OK held down),
+      no Google services (no Play Services/Firebase), little RAM (1–2 GB) and reduced storage
+- [ ] Performance on modest hardware: virtualised lists, EPG on SQLite, MediaCodec decoding, contained cache
+- [ ] Distribution: direct APK (installation from unknown sources) and evaluate the Amazon Appstore (verify compatibility with the GPL)
+- [ ] **Vega OS** (Linux, not Android): Fire TV Stick HD and 4K Select from 2025–2026. APKs do **not** work,
+      sideloading is effectively closed: a separate native Vega app is needed (SDK to be studied). Evaluate if and when
+- [ ] Other boxes (see also "Android TV and Google TV"): Nvidia Shield, Chromecast with Google TV, Mi Box, TVs with built-in Google TV
+- [ ] Tests on an Android TV emulator and on at least one real Fire OS device
 
 ## 🖥️ Palinsestra Server (homelab) ✨
-Componente **facoltativo**, con le sue pagine web per guardare e per gestirlo: le app funzionano anche da sole, ma con il server
-condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con Docker.
+**Optional** component, with its own web pages to watch and to manage it: the apps work on their own too, but with the server
+they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with Docker.
 
-**Installazione e gestione**
-- [~] Immagine Docker e container LXC su Proxmox (script e guide): fatti. Mancano ARM64 e un pacchetto per NAS
-- [x] Percorsi dei dati configurabili (`PALINSESTRA_DATA_DIR`/`_DB_DIR`/`_CACHE_DIR`) per volumi e bind mount,
-      journal SQLite sicuro su NFS/SMB e backup a caldo (`storage_core`, vedi `docs/DATI_E_BACKUP.md`)
-- [x] Immagine: `PALINSESTRA_DATA_DIR=/data`, utente non root con PUID/PGID, esempio `docker-compose.yml` con bind mount
-- [x] Backup a caldo a richiesta (pagina e API) e pianificato, con rotazione delle copie
-- [x] Interfaccia web di amministrazione (responsive), a sezioni; [ ] manca l'editor
-- [ ] Aggiornamenti semplici, backup/ripristino della configurazione, log consultabili
-- [x] Linguaggio: Dart, per **riusare** i pacchetti (`backend_core`: stesso codice di client e server)
+**Installation and management**
+- [~] Docker image and LXC container on Proxmox (scripts and guides): done. ARM64 and a NAS package are missing
+- [x] Configurable data paths (`PALINSESTRA_DATA_DIR`/`_DB_DIR`/`_CACHE_DIR`) for volumes and bind mounts,
+      SQLite journal safe on NFS/SMB and hot backup (`storage_core`, see `docs/DATA_AND_BACKUP.md`)
+- [x] Image: `PALINSESTRA_DATA_DIR=/data`, non-root user with PUID/PGID, example `docker-compose.yml` with a bind mount
+- [x] Hot backup on request (page and API) and scheduled, with rotation of the copies
+- [x] Web administration interface (responsive), in sections; [ ] the editor is missing
+- [ ] Simple updates, backup/restore of the configuration, logs that can be consulted
+- [x] Language: Dart, to **reuse** the packages (`backend_core`: same code for client and server)
 
-**Libreria centralizzata**
-- [x] Sorgenti (file e link), credenziali (custodite **solo** sul server), EPG scaricata e indicizzata una volta sola
-- [~] Albero canali, varianti, ordini e abbinamenti EPG calcolati sul server (fatto); manca la cache dei loghi
-- [x] Sidecar WorldLiveTV sul server (container a parte): i link `plugin://` funzionano anche su TV e telefoni senza Python
+**Centralised library**
+- [x] Sources (files and links), credentials (kept **only** on the server), EPG downloaded and indexed only once
+- [~] Channel tree, variants, orders and EPG matches computed on the server (done); the logo cache is missing
+- [x] WorldLiveTV sidecar on the server (separate container): `plugin://` links work on TVs and phones without Python too
 
-**Uscite verso qualsiasi client**
-- [x] Playlist M3U "pulita" e XMLTV unificata generate dal server (anche per Kodi, VLC e altri player)
-- [x] **Proxy/relay degli stream**: una sola connessione verso la sorgente condivisa tra più client
-      (MPEG-TS e HLS), failover sicuro lato server, senza ricodifica
-- [x] Link di ogni canale nella pagina di amministrazione (richiesta utente): del server e originale, credenziali coperte,
-      copia; `GET /tv/link` per TV e app, link originale solo con il permesso dell'utente (`providerLinks`)
-- [x] Replay (catch-up) tramite il server; film e serie Xtream con la stessa API (`/player_api.php`)
-- [ ] Proxy: DASH, udp/rtp/rtsp, limite di connessioni per sorgente
-- [x] App: «Collega un server Palinsestra» (indirizzo e token); nell'app resta solo il token dei player
-- [x] Le guide dichiarate dalle playlist (`url-tvg`) si riaggiornano da sole ogni 3-12 ore (prima una volta sola)
-- [x] Il server fa anche da client (richiesta utente): `/` per guardare da ogni browser, `/admin` a sezioni con ricerca
-- [x] Conversione con ffmpeg per i browser, solo se serve (audio AAC, video H.264 dal processore, al massimo 2 video insieme)
-- [ ] Prova dell'utente: aggiornare l'LXC, guardare da PC, telefono e tablet (Safari e iPhone mai provati)
-- [ ] Conversione con accelerazione hardware (es. VA-API sulla iGPU del mini PC) e qualità ridotta per connessioni remote
-- [ ] Emulazione di sintonizzatore HDHomeRun per usare i canali in Plex/Jellyfin/Emby (da valutare)
+**Outputs to any client**
+- [x] "Clean" M3U playlist and unified XMLTV generated by the server (for Kodi, VLC and other players too)
+- [x] **Stream proxy/relay**: a single connection to the source shared by several clients
+      (MPEG-TS and HLS), safe failover on the server side, without re-encoding
+- [x] Links of every channel in the administration page (user request): the server's and the original, credentials covered,
+      copy; `GET /tv/link` for TVs and apps, original link only with the user's permission (`providerLinks`)
+- [x] Catch-up through the server; Xtream films and series with the same API (`/player_api.php`)
+- [ ] Proxy: DASH, udp/rtp/rtsp, connection limit per source
+- [x] App: "Link a Palinsestra server" (address and token); only the players' token stays in the app
+- [x] The guides declared by the playlists (`url-tvg`) update again by themselves every 3-12 hours (before, only once)
+- [x] The server also acts as a client (user request): `/` to watch from any browser, `/admin` in sections with search
+- [x] Conversion with ffmpeg for browsers, only if needed (AAC audio, H.264 video by the processor, 2 videos together at most)
+- [ ] User's test: update the LXC, watch from PC, phone and tablet (Safari and iPhone never tested)
+- [ ] Conversion with hardware acceleration (e.g. VA-API on the mini PC's iGPU) and reduced quality for remote connections
+- [ ] HDHomeRun tuner emulation to use the channels in Plex/Jellyfin/Emby (to be evaluated)
 
-**Registrazioni 24/7**
-- [~] Registrazioni eseguite dal server direttamente sul NAS, anche con tutti i client spenti. Fatto: subito o a
-      orario, ripresa dopo cadute e riavvii, controllo dello spazio prima e durante, pagina web e API. Anche dalla guida dell'app, con margini prima e
-      dopo. Con regole per le serie. Mancano: HLS con audio separato, salute del flusso registrato
-- [~] Il pannello registrazioni dei client (▶ ⏸ ⏹, regole) si collega al server (fatto); manca la salute del flusso
-- [~] Libreria delle registrazioni riproducibile da ogni dispositivo (fatto: gruppo «Registrazioni»), con ripresa dal punto di interruzione
+**24/7 recordings**
+- [~] Recordings made by the server directly on the NAS, with all the clients off too. Done: right away or at a set
+      time, resuming after drops and restarts, space check before and during, web page and API. From the app's guide too, with margins before and
+      after. With rules for series. Missing: HLS with separate audio, health of the recorded stream
+- [~] The clients' recordings panel (▶ ⏸ ⏹, rules) connects to the server (done); the health of the stream is missing
+- [~] Library of the recordings playable from every device (done: "Recordings" group), resuming from the point of interruption
 
-**Sincronizzazione tra dispositivi**
-- [~] Condivisi: preferiti, promemoria, film visti e punto di ripresa (fatto). Mancano ordini, cronologia e impostazioni
-- [~] Utenti con indirizzi propri, gruppi nascosti e registrazioni sì/no (fatto, `server/lib/src/users.dart`);
-      mancano controllo parentale applicato dal server e preferenze dell'app sincronizzate
-- [ ] Funzionamento offline del client con riallineamento quando il server torna disponibile
+**Synchronisation between devices**
+- [~] Shared: favourites, reminders, watched films and resume point (done). Orders, history and settings are missing
+- [~] Users with their own addresses, hidden groups and recordings yes/no (done, `server/lib/src/users.dart`);
+      parental control enforced by the server and synchronised app preferences are missing
+- [ ] Offline operation of the client, realigning when the server is available again
 
-**Rete e sicurezza**
-- [ ] Rilevamento automatico in LAN (mDNS/Zeroconf) e abbinamento con codice o QR
-- [~] Autenticazione con token (amministrazione e player) e accesso solo LAN di default (fatti); HTTPS diretto
-- [ ] Accesso da fuori casa consigliato tramite VPN (WireGuard/Tailscale), **non** esponendo il server su Internet
-- [ ] Limiti per client (banda, stream simultanei), registro degli accessi
+**Network and security**
+- [ ] Automatic discovery on the LAN (mDNS/Zeroconf) and pairing with a code or QR
+- [~] Token authentication (administration and players) and LAN-only access by default (done); direct HTTPS
+- [ ] Access from outside the home recommended through a VPN (WireGuard/Tailscale), **not** by exposing the server on the Internet
+- [ ] Limits per client (bandwidth, simultaneous streams), access log
 
-**Monitoraggio**
-- [ ] Cruscotto: stream attivi, client collegati, registrazioni, uso CPU/GPU/disco/banda, salute delle sorgenti
-- [ ] Notifiche (sorgente morta, disco quasi pieno, registrazione fallita)
-- [ ] Metriche esportabili (es. Prometheus) per chi ha già un sistema di monitoraggio
+**Monitoring**
+- [ ] Dashboard: active streams, connected clients, recordings, CPU/GPU/disk/bandwidth usage, health of the sources
+- [ ] Notifications (dead source, disk almost full, failed recording)
+- [ ] Exportable metrics (e.g. Prometheus) for those who already have a monitoring system
 
-**Ispirazione (solo idee)**: TVHeadend, Threadfin/xTeVe, Dispatcharr, Jellyfin Live TV.
+**Inspiration (ideas only)**: TVHeadend, Threadfin/xTeVe, Dispatcharr, Jellyfin Live TV.
 
-## Sidecar WorldLiveTV
-- [x] Studiare `plugin.video.wltvhelper` (GPL-3.0-or-later): ogni `broadcaster/<nome>.py` espone
-      `play(canale)` → `BroadcasterResult` (URL, header, DRM); link `?play/<broadcaster>/<canale>`
-- [x] Servizio Python locale (`sidecar/wltv_resolver`): `plugin://…` → URL reale (HTTP su 127.0.0.1 con token)
-- [x] Aggiornamento automatico dell'addon e dell'hotfix dal repo upstream (MD5, ultima copia valida)
-- [x] Gestione errori/timeout: worker in un processo figlio, codici di errore stabili, cache 10 minuti
-- [x] Client Dart in `library_core` (`wltv.dart`: `WltvClient`, `WltvSidecar`) e avvio del sidecar
-      dall'app solo al primo canale `plugin://`, con failover alle varianti se la risoluzione fallisce,
-      DRM segnalato senza nuovi tentativi, risposte arrivate dopo un cambio di canale scartate
-- [~] Impostazioni: percorso di Python e del sidecar dall'interfaccia (ora variabili
-      `PALINSESTRA_WLTV_PYTHON` / `PALINSESTRA_WLTV_SIDECAR_DIR` o ricerca accanto all'eseguibile)
-      Fatto il controllo dalle Impostazioni; il percorso si trova da solo o con le variabili
-- [~] Distribuzione: sidecar copiato nei pacchetti desktop, Python incluso per Windows/macOS
-      (embeddable), sidecar nell'immagine del server
-      Fatto negli script d'installazione (Python con `requests` su Windows); non nell'immagine del server
-- [x] Android: dentro l'app (Chaquopy, Python 3.11), compilato; [ ] mai avviato su un dispositivo vero
-- [ ] TV LG: dentro l'app solo se un Python relocabile gira sulla TV (prova da fare); intanto dal server
-- [x] Prova reale del 29/12/2026 da una rete di casa in Italia: elenco vero e 13 canali su 17 che rispondono; [ ] video a schermo
-- [x] 30/12: guide e tutti i README riallineati (WorldLiveTV su Android e dal server, pagina dei comandi, stato delle prove)
+## WorldLiveTV sidecar
+- [x] Study `plugin.video.wltvhelper` (GPL-3.0-or-later): every `broadcaster/<name>.py` exposes
+      `play(channel)` → `BroadcasterResult` (URL, headers, DRM); link `?play/<broadcaster>/<channel>`
+- [x] Local Python service (`sidecar/wltv_resolver`): `plugin://…` → real URL (HTTP on 127.0.0.1 with a token)
+- [x] Automatic update of the addon and of the hotfix from the upstream repo (MD5, last valid copy)
+- [x] Errors/timeouts handled: worker in a child process, stable error codes, 10-minute cache
+- [x] Dart client in `library_core` (`wltv.dart`: `WltvClient`, `WltvSidecar`) and start of the sidecar
+      by the app only at the first `plugin://` channel, with failover to the variants if the resolution fails,
+      DRM reported without new attempts, responses arrived after a channel change discarded
+- [~] Settings: path of Python and of the sidecar from the interface (now variables
+      `PALINSESTRA_WLTV_PYTHON` / `PALINSESTRA_WLTV_SIDECAR_DIR` or search next to the executable)
+      The check from Settings is done; the path is found by itself or with the variables
+- [~] Distribution: sidecar copied into the desktop packages, Python included for Windows/macOS
+      (embeddable), sidecar in the server image
+      Done in the install scripts (Python with `requests` on Windows); not in the server image
+- [x] Android: inside the app (Chaquopy, Python 3.11), compiled; [ ] never started on a real device
+- [ ] LG TV: inside the app only if a relocatable Python runs on the TV (test to be done); meanwhile from the server
+- [x] Real test of 29/12/2026 from a home network in Italy: real list and 13 channels out of 17 that answer; [ ] video on screen
+- [x] 30/12: guides and all the READMEs realigned (WorldLiveTV on Android and from the server, commands page, state of the tests)
 
-## Limiti noti
-- libmpv non gestisce i DRM: i canali protetti usano l'altro motore, vedi "Contenuti DRM".
+## Known limits
+- libmpv does not handle DRM: protected channels use the other engine, see "DRM content".
