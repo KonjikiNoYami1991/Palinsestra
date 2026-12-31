@@ -960,7 +960,7 @@ final class Backend {
     }
     final id = _nextCall++;
     // If the message is not transferable, send() fails here, at once.
-    _toWorker.send(_Call(id, fn, currentAuthor ?? author));
+    _toWorker.send(_Call(id, fn, currentAuthor ?? author, language));
     final done = Completer<Object?>();
     _calls[id] = done;
     return await done.future as T;
@@ -1070,9 +1070,9 @@ final class _BackendWorker {
     }
     port.handler = (Object? m) {
       switch (m) {
-        case _Call(:final id, :final fn, :final author):
+        case _Call(:final id, :final fn, :final author, :final language):
           worker.services.library.history.author = author;
-          unawaited(worker._run(id, fn));
+          withLanguage(language, () => unawaited(worker._run(id, fn)));
         case _Result(:final id, :final value):
           vault._complete(id, value);
         case _Failure(:final id, :final error, :final stack):
@@ -1349,8 +1349,11 @@ final class _Ready {
 }
 
 final class _Call {
-  const _Call(this.id, this.fn, this.author);
+  const _Call(this.id, this.fn, this.author, this.language);
   final String? author;
+
+  /// Of whoever asks: the texts of the answer are in it.
+  final String language;
   final int id;
   final FutureOr<Object?> Function(_BackendWorker w) fn;
 }

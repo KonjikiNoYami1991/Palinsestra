@@ -328,6 +328,7 @@ Future<(int, Object?)> _send(
   final req = await client.openUrl(method, uri);
   // A redirect would take the token elsewhere.
   req.followRedirects = false;
+  req.headers.set(HttpHeaders.acceptLanguageHeader, language);
   if (token != null) {
     req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
   }

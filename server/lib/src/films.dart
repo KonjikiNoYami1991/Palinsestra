@@ -32,11 +32,25 @@ final class Films {
   static const _pageSize = 5000;
 
   /// Whoever wants to hide a category finds it among the groups with these
-  /// names.
-  static Map<MediaKind, String> get groupOf => {
-    MediaKind.movie: tr('Films', 'Film'),
-    MediaKind.series: tr('Series', 'Serie'),
-  };
+  /// names. In the server's language, whoever asks.
+  static Map<MediaKind, String> get groupOf => withLanguage(
+    systemLanguage,
+    () => {
+      MediaKind.movie: tr('Films', 'Film'),
+      MediaKind.series: tr('Series', 'Serie'),
+    },
+  );
+
+  /// Hidden groups stay hidden even if the server changes language.
+  static bool _hides(Set<String> hidden, MediaKind kind, [String? name]) => [
+    for (final language in ['it', 'en'])
+      withLanguage(
+        language,
+        () => kind == MediaKind.movie
+            ? tr('Films', 'Film')
+            : tr('Series', 'Serie'),
+      ),
+  ].any((g) => hidden.contains(ServerUser.groupName([g, ?name])));
 
   late final Map<String, int> _slotOf = {
     if (readJsonFile(_file, _log) case final Map<String, Object?> m)
@@ -198,9 +212,9 @@ final class Films {
   /// group with that name.
   static bool _hidden(ServerUser? user, MediaKind kind, String name) {
     final hidden = user?.hiddenGroups ?? const <String>{};
-    return hidden.contains(groupOf[kind]) ||
+    return _hides(hidden, kind) ||
         hidden.contains(name) ||
-        hidden.contains(ServerUser.groupName([groupOf[kind]!, name]));
+        _hides(hidden, kind, name);
   }
 
   Future<List<({PlaylistSource source, MediaCategory category})>> _visible(
@@ -410,7 +424,7 @@ final class Films {
     } else {
       final at = _inner(id);
       if (at == null || (await _queries(user, kind)).isEmpty) return null;
-      if (user?.hiddenGroups.contains(groupOf[kind]) ?? false) return null;
+      if (user != null && _hides(user.hiddenGroups, kind)) return null;
       (source, inner) = at;
     }
     final url = await _backend.run(_url(source, kind, inner, format));

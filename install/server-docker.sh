@@ -258,6 +258,8 @@ else
 fi
 if [ -n "$PORT" ]; then put PALINSESTRA_PORT "$PORT"; fi
 if [ -n "$ZONE" ]; then put TZ "$ZONE"; fi
+# Language of the messages in the log and of the names the server gives; the pages follow the browser.
+if [ "$first" = 1 ]; then put PALINSESTRA_LANG "$UI_LANG"; fi
 PORT="${PORT:-$(value PALINSESTRA_PORT)}"
 PORT="${PORT:-8750}"
 

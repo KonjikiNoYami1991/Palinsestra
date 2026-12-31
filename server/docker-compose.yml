@@ -19,6 +19,8 @@ services:
       - "${PALINSESTRA_PORT:-8750}:8750"
     environment:
       TZ: ${TZ:-Europe/Rome}
+      # Language of the messages (it, en); empty: from the time zone. The pages follow the browser.
+      PALINSESTRA_LANG: ${PALINSESTRA_LANG:-}
       PALINSESTRA_SECRETS_FILE: /secrets/credentials.json
       PALINSESTRA_PUBLIC_URL: ${PALINSESTRA_PUBLIC_URL:-}
       # WorldLiveTV channels: on only with `--profile wltv`.

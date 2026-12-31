@@ -439,7 +439,7 @@ Description=Palinsestra Server: update asked from the administration page
 [Service]
 Type=oneshot
 Environment=HOME=/root
-Environment=PALINSESTRA_LANG=it
+Environment=PALINSESTRA_LANG=$UI_LANG
 Environment=PALINSESTRA_UPDATE_STATUS=$UPDATE_DIR
 ExecStartPre=/bin/rm -f $REQUEST
 ExecStart=/bin/bash $ROOT/install/server-linux.sh --update
@@ -461,6 +461,15 @@ EOF
 elif [ -f "$UPDATE_PATH" ]; then
   run systemctl disable --now palinsestra-update.path
   run rm -rf "$UPDATE_PATH" "$UPDATE_UNIT" "$UPDATE_DIR"
+fi
+# Language of the messages in the log and of the names the server gives; the pages follow the browser.
+# An installation without it keeps finding out by itself (time zone).
+if [ ! -f "$DROPIN/10-language.conf" ] && { [ "$UI_LANG" = it ] || [ ! -f "$UNIT" ]; }; then
+  write_file "$DROPIN/10-language.conf" 644 <<EOF
+# Written by install/server-linux.sh
+[Service]
+Environment=PALINSESTRA_LANG=$UI_LANG
+EOF
 fi
 run install -m 644 "$ROOT/server/palinsestra.service" "$UNIT"
 # The Italian names used until 30/12/2026: the choices they contain stay valid.

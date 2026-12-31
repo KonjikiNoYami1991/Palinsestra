@@ -288,7 +288,12 @@ class RemoteLists extends ChangeNotifier {
   static String _sum(String text) =>
       "'sha256-${base64.encode(sha256.convert(utf8.encode(text)).bytes)}'";
 
-  Future<void> _handle(HttpRequest req) async {
+  Future<void> _handle(HttpRequest req) => withLanguage(
+    acceptedLanguage(req.headers.value(HttpHeaders.acceptLanguageHeader)),
+    () => _answer(req),
+  );
+
+  Future<void> _answer(HttpRequest req) async {
     final res = req.response;
     try {
       if (!await _atHome(req.connectionInfo!.remoteAddress)) {

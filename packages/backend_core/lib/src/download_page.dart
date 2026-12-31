@@ -130,9 +130,9 @@ abstract final class DownloadPage {
           ].join();
     return '''
 <!DOCTYPE html>
-<html lang="it"><head><meta charset="utf-8">
+<html lang="$language"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Installa Palinsestra</title>
+<title>${tr('Install Palinsestra', 'Installa Palinsestra')}</title>
 <style>
 :root{color-scheme:dark}
 body{max-width:34rem;margin:auto;padding:1.5rem;background:#0f1613;color:#f2f6f4;font:1.15rem/1.5 system-ui,sans-serif}
@@ -140,7 +140,7 @@ h1{color:#7fdcc0;font-size:1.7rem}a{color:#7fdcc0}li{margin:.5rem 0}
 .main{display:block;padding:1rem;border-radius:.7rem;background:#7fdcc0;color:#06261d;font-weight:700;text-align:center;text-decoration:none}
 :focus-visible{outline:3px solid #fff;outline-offset:3px}
 summary{padding:.7rem 0}
-</style></head><body><h1>Installa Palinsestra</h1>$body</body></html>
+</style></head><body><h1>${tr('Install Palinsestra', 'Installa Palinsestra')}</h1>$body</body></html>
 ''';
   }
 
@@ -161,7 +161,12 @@ summary{padding:.7rem 0}
         final path = req.uri.pathSegments.where((s) => s.isNotEmpty).toList();
         if (from == null ||
             !isHomeAddress(from) ||
-            !await serve(req, path, packages())) {
+            !await withLanguage(
+              acceptedLanguage(
+                req.headers.value(HttpHeaders.acceptLanguageHeader),
+              ),
+              () => serve(req, path, packages()),
+            )) {
           req.response.statusCode = HttpStatus.notFound;
           await req.response.close();
         }

@@ -350,7 +350,7 @@ class _MediaPageState extends State<MediaPage> {
           segments: [
             ButtonSegment(
               value: MediaKind.movie,
-              label: Text(tr('Film', 'Film')),
+              label: Text(tr('Films', 'Film')),
             ),
             ButtonSegment(
               value: MediaKind.series,

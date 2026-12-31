@@ -482,6 +482,7 @@ class DeviceService {
           data == null ? 'GET' : 'POST',
           address.resolve(path),
         );
+        req.headers.set('accept-language', language);
         if (token != null) req.headers.set('authorization', 'Bearer $token');
         if (data != null) {
           req.headers.contentType = ContentType.json;

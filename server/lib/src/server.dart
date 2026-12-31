@@ -123,7 +123,10 @@ final class PalinsestraServer {
     );
     server._updates = backend.libraryUpdates.listen(server._apply);
     server._http.listen(
-      (r) => unawaited(server._handle(r)),
+      (r) => withLanguage(
+        acceptedLanguage(r.headers.value(HttpHeaders.acceptLanguageHeader)),
+        () => unawaited(server._handle(r)),
+      ),
       onError: (Object e) => log(tr('Network error: $e', 'Errore di rete: $e')),
     );
     server.ready = server._load();

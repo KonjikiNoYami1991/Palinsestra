@@ -345,7 +345,7 @@ class AppUpdater extends ChangeNotifier {
       folder.createSync(recursive: true);
       final environment = {
         'PATH': _path,
-        'PALINSESTRA_LANG': 'it',
+        'PALINSESTRA_LANG': language,
         'PALINSESTRA_UPDATE_DIR': folder.path,
         'PALINSESTRA_UPDATE_PID': '$pid',
         // Paths go through here, so spaces and accents cause no trouble.
