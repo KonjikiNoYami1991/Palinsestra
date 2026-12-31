@@ -31,6 +31,8 @@ final class Recording {
     this.directory,
     this.error,
     this.rule,
+    this.subfolder,
+    this.nameAs,
     RecordingHealth? health,
   }) : health = health ?? RecordingHealth();
 
@@ -49,6 +51,8 @@ final class Recording {
     directory: j['directory'] as String?,
     error: j['error'] as String?,
     rule: j['rule'] as String?,
+    subfolder: j['subfolder'] as String?,
+    nameAs: j['nameAs'] as String?,
     health: RecordingHealth.fromJson(j['health']),
   );
 
@@ -91,6 +95,13 @@ final class Recording {
   /// Regola automatica che l'ha creata (`null` = scelta a mano).
   final String? rule;
 
+  /// Folder inside the recordings folder, chosen by the rule (`null` = none).
+  final String? subfolder;
+
+  /// File name template of the rule (`null` = the standard name), see
+  /// [recordingBaseName].
+  final String? nameAs;
+
   final RecordingHealth health;
 
   /// In pausa per scelta di chi registra: il collegamento resta aperto ma non
@@ -112,6 +123,8 @@ final class Recording {
     'directory': ?directory,
     'error': error,
     'rule': ?rule,
+    'subfolder': ?subfolder,
+    'nameAs': ?nameAs,
     if (health.bytes > 0) 'health': health.toJson(),
   };
 }
@@ -281,7 +294,12 @@ final class Recorder {
     required DateTime stop,
     String? title,
     String? rule,
+    Duration? before,
+    Duration? after,
+    String? subfolder,
+    String? nameAs,
   }) async {
+    final lead = before ?? this.before;
     final name = title ?? await _titleOf(channelId, start, stop) ?? untitled;
     final now = DateTime.now();
     final id = '${now.microsecondsSinceEpoch}';
@@ -295,9 +313,11 @@ final class Recorder {
       autoTitle: title == null,
       start: start,
       stop: stop,
-      before: early < before ? early : before,
-      after: after,
+      before: early < lead ? early : lead,
+      after: after ?? this.after,
       rule: rule,
+      subfolder: subfolder,
+      nameAs: nameAs,
     );
     _save();
     unawaited(_tick());
@@ -433,19 +453,55 @@ final class Recorder {
   }
 }
 
-/// Formato dei nomi dei file registrati, definito solo qui:
-/// `AAAA.mm.GG-HH.mm.SS.mmm-canale-trasmissione`, con l'ora locale d'inizio e
-/// i millesimi sempre a tre cifre.
-String recordingBaseName(DateTime start, String channel, String title) {
+/// Name of the recorded files, defined only here:
+/// `AAAA.mm.GG-HH.mm.SS.mmm-canale-trasmissione`, with the local start time
+/// and always three digits of milliseconds.
+///
+/// A rule can ask for another shape with [template]: `{date}`, `{time}`,
+/// `{channel}` and `{title}` are replaced, anything else is kept. The result
+/// is always a name Windows accepts.
+String recordingBaseName(
+  DateTime start,
+  String channel,
+  String title, {
+  String? template,
+}) {
   String pad(int n, [int width = 2]) => n.toString().padLeft(width, '0');
   final t = start.toLocal();
-  // In tutto al massimo 143 byte: il limite delle cartelle cifrate di alcuni
-  // NAS (altrove è 255).
-  return '${pad(t.year, 4)}.${pad(t.month)}.${pad(t.day)}'
-      '-${pad(t.hour)}.${pad(t.minute)}.${pad(t.second)}'
-      '.${pad(t.millisecond, 3)}'
-      '-${safeFileName(channel, maxBytes: 40)}'
-      '-${safeFileName(title, maxBytes: 68, fallback: Recorder.untitled)}';
+  final date = '${pad(t.year, 4)}.${pad(t.month)}.${pad(t.day)}';
+  final time =
+      '${pad(t.hour)}.${pad(t.minute)}.${pad(t.second)}'
+      '.${pad(t.millisecond, 3)}';
+  final where = safeFileName(channel, maxBytes: 40);
+  final what = safeFileName(title, maxBytes: 68, fallback: Recorder.untitled);
+  // At most 143 bytes in all: the limit of the encrypted folders of some NAS
+  // (elsewhere it is 255).
+  if (template == null) return '$date-$time-$where-$what';
+  final name = template.replaceAllMapped(
+    RegExp(r'\{(date|time|channel|title)\}'),
+    (m) => switch (m[1]) {
+      'date' => date,
+      'time' => time,
+      'channel' => where,
+      _ => what,
+    },
+  );
+  return safeFileName(
+    name,
+    maxBytes: 143,
+    fallback: '$date-$time-$where-$what',
+  );
+}
+
+/// Folder of a rule, inside the recordings folder: every part becomes a name
+/// Windows accepts, and it can never climb out with `..`. `null` = none.
+String? recordingSubfolder(String? raw) {
+  final parts = [
+    for (final p in (raw ?? '').split(RegExp(r'[/\\]+')))
+      if (p.trim().isNotEmpty && p.trim() != '.' && p.trim() != '..')
+        safeFileName(p, maxBytes: 60, fallback: ''),
+  ].where((p) => p.isNotEmpty).take(4);
+  return parts.isEmpty ? null : parts.join(Platform.pathSeparator);
 }
 
 /// Una registrazione in corso.
@@ -515,11 +571,13 @@ final class _Job {
       // Creato subito: due registrazioni che partono insieme non possono
       // prendersi lo stesso nome.
       if (r.file == null) {
-        final folder = owner.directory;
+        final folder = r.subfolder == null
+            ? owner.directory
+            : '${owner.directory}${Platform.pathSeparator}${r.subfolder}';
         r
           ..file = createFreeFile(
             folder,
-            recordingBaseName(r.start, r.channel, r.title),
+            recordingBaseName(r.start, r.channel, r.title, template: r.nameAs),
             extension,
           ).uri.pathSegments.last
           ..directory = folder == owner.defaultDirectory ? null : folder;

@@ -828,23 +828,26 @@ final class Backend {
   }
 
   /// Searches the guide, nearest programme first. Times are the guide's,
-  /// without the channels' `tvg-shift`.
+  /// without the channels' `tvg-shift`. With [guideIds] only those
+  /// channels of the guide are read.
   Future<List<EpgProgramme>> searchProgrammes(
     ProgrammeQuery query,
     DateTime from,
     DateTime to, {
     int limit = 500,
+    Set<String>? guideIds,
   }) {
     if (query.isEmpty) return Future.value(const []);
     final lo = from.toUtc(), hi = to.toUtc();
     return _call(
       (w) => w.services.epg.search(
-        query.text,
+        query.hint,
         from: lo,
         to: hi,
         test: query.matches,
         everywhere: query.everywhere,
         limit: limit,
+        channels: guideIds,
       ),
     );
   }

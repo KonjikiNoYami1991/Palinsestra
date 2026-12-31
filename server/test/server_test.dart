@@ -2337,6 +2337,118 @@ $b/page
     },
   );
 
+  test('automatic rules: expressions, groups, folder, limit, connections, '
+      'export', () async {
+    String show(String channel, String title, int h, {String plot = ''}) {
+      String t(int m) =>
+          xmltvTime(DateTime.now().add(Duration(hours: h, minutes: m)));
+      return '<programme start="${t(0)}" stop="${t(30)}" channel="$channel">'
+          '<title>$title</title><desc>$plot</desc></programme>';
+    }
+
+    up.playlist =
+        '#EXTM3U url-tvg="${up.base}/epg.xml"\n'
+        '#EXTINF:-1 tvg-id="A.it" group-title="Italia",Alfa\n${up.base}/a.ts\n'
+        '#EXTINF:-1 tvg-id="B.it" group-title="Sport",Beta\n${up.base}/b.ts\n';
+    up.moreGuide =
+        show('A.it', 'Tg 1', 3) +
+        show('A.it', 'Tg 2', 5, plot: 'in replica') +
+        show('A.it', 'Tg 3', 7) +
+        show('A.it', 'Tgcom', 9) +
+        show('B.it', 'Tg 9', 11) +
+        show('B.it', 'Partita', 3);
+    await addList();
+    Future<List<String>> preview(Map<String, Object?> rule) async => [
+      for (final f in await api('POST', 'rules/preview', body: rule) as List)
+        (f as Map)['title'] as String,
+    ];
+    final tg = <String, Object?>{'text': r'^tg \d$', 'match': 'regex'};
+    for (var i = 0; i < 100 && (await preview(tg)).length < 4; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(await preview(tg), ['Tg 1', 'Tg 2', 'Tg 3', 'Tg 9']);
+    // Only a group, and no reruns by a filter.
+    final rule = {
+      ...tg,
+      'label': 'Telegiornali',
+      'groups': [
+        ['Italia'],
+      ],
+      'exclude': [
+        {'where': 'description', 'text': 'Replica'},
+      ],
+      'folder': 'Notizie/Tg: sera',
+      'fileName': '{title} {date}',
+      'after': 1,
+      'limit': 1,
+      'priority': 0,
+    };
+    expect(await preview(rule), ['Tg 1', 'Tg 3']);
+    // An expression that cannot be read is refused with its reason.
+    await api(
+      'POST',
+      'rules',
+      status: 400,
+      body: {'text': '(tg', 'match': 'regex'},
+    );
+    var rules = await api('POST', 'rules', status: 201, body: rule) as List;
+    final low = rules.single as Map;
+    // The limit stops at the first one.
+    expect(low['planned'], 1);
+    expect(low['made'], 1);
+    expect(low['channel'], 'Italia');
+    final planned = server.recorder.all.single;
+    expect(planned.title, 'Tg 1');
+    expect(planned.subfolder, isNot(contains(':')));
+    expect(planned.subfolder, startsWith('Notizie'));
+    expect(planned.nameAs, '{title} {date}');
+    expect(planned.after, const Duration(minutes: 1));
+
+    // One connection only: the rule with the higher priority takes the
+    // hour, and the other one moves to its next programme.
+    server.auto.connections = (_) async => (provider: 'p', max: 1);
+    final beta = server.recorder.all.single.channelId;
+    final other = (await api('GET', 'channels') as List)
+        .cast<Map<String, Object?>>()
+        .firstWhere((c) => c['id'] != beta)['id'];
+    rules =
+        await api(
+              'POST',
+              'rules',
+              status: 201,
+              body: {
+                'text': 'Partita',
+                'channelIds': [other],
+                'priority': 2,
+              },
+            )
+            as List;
+    expect(
+      {for (final r in server.recorder.all) r.title},
+      {'Partita', 'Tg 3'},
+    );
+    // With the same priority who came first stays.
+    await api('POST', 'rules', status: 201, body: {'text': 'Tg 1'});
+    expect(server.recorder.all, hasLength(2));
+    rules = await api('GET', 'rules') as List;
+    expect((rules.last as Map)['skipped'], 1);
+
+    // Exported and read again elsewhere: the same rules.
+    final file = await api('GET', 'rules/export') as Map<String, Object?>;
+    expect(file['rules'], hasLength(3));
+    for (final r in rules) {
+      await api('DELETE', 'rules/${(r as Map)['id']}');
+    }
+    expect(server.recorder.all, isEmpty);
+    await api('POST', 'rules/import', status: 400, body: {'rules': 'boh'});
+    final back = await api('POST', 'rules/import', body: file) as Map;
+    expect(back['imported'], 3);
+    expect(
+      [for (final r in back['rules'] as List) (r as Map)['text']],
+      [r'^tg \d$', 'Partita', 'Tg 1'],
+    );
+  });
+
   test('spazio su disco: si controlla prima e durante', () async {
     await addList();
     final id = Uri.parse(await streamOf('Uno')).pathSegments.last;
