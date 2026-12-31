@@ -7,6 +7,8 @@ Endpoints (all GET except `/v1/update`):
                             this request; empty = no proxy)
 - `/v1/play?url=<link>`     302 redirect to the stream (for external players and for the server);
                             409 if the stream needs headers or DRM: then use `/v1/resolve`
+- `/v1/unprotected`         broadcasters whose channels are certainly without DRM (it reads the
+                            add-on's code: no channel is opened)
 - `/v1/lists`               lists and groups WorldLiveTV offers today (the add-on asks for them)
 - `/v1/lists/url?pick=<list>:<group>,<group>`  address of the composed list; `pick` is
                             repeated for each list, without groups the whole list counts
@@ -142,12 +144,14 @@ def make_server(
             query = parse_qs(parts.query, keep_blank_values=True)
             if parts.path == "/health":
                 return self._health()
-            if parts.path in ("/v1/lists", "/v1/lists/url"):
+            if parts.path in ("/v1/lists", "/v1/lists/url", "/v1/unprotected"):
                 if not self._authorized(query):
                     return self._send(401, {"error": "unauthorized", "message": "token mancante"})
                 try:
                     if parts.path == "/v1/lists":
                         return self._send(200, {"lists": resolver.lists()})
+                    if parts.path == "/v1/unprotected":
+                        return self._send(200, {"broadcasters": resolver.unprotected()})
                     picks: dict[str, list[str]] = {}
                     for pick in query.get("pick", []):
                         name, _, groups = pick.partition(":")

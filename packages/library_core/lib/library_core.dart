@@ -32,6 +32,7 @@ export 'src/normalize.dart';
 export 'src/official.dart';
 export 'src/numbers.dart';
 export 'src/profiles.dart';
+export 'src/protection.dart';
 export 'src/raw.dart';
 export 'src/redact.dart';
 export 'src/rules.dart';

@@ -16,6 +16,7 @@ import 'package:library_core/library_core.dart'
         ChannelNode,
         CredentialVault,
         PluginResolver,
+        ProtectionMemory,
         WltvCatalog,
         WltvSidecar,
         WltvSidecarConfig;
@@ -108,6 +109,9 @@ Future<void> main(List<String> args) async {
     ),
   );
   final engine = HybridEngine(clear, drm);
+  ProtectionMemory.current = ProtectionMemory(
+    File('${data.root}${Platform.pathSeparator}protection.json'),
+  );
   final library = LibraryController(backend);
   final dataRoot = data.root;
   // WorldLiveTV sidecar: it only starts at the first plugin:// channel (needs

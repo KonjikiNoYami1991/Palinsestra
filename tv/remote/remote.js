@@ -196,7 +196,7 @@ async function load(more) {
       try { answer = await ask('api/' + (place.group !== null ? 'channels' : 'groups'), data); } catch (e) { if (mine === visit) { $('hint').textContent = ''; say(e.message, true); } return; }
       if (mine !== visit || q !== $('search').value.trim()) return;
       next = next.concat(answer.items.map((i) => (place.group !== null
-        ? { key: i.key, name: i.name, number: i.number, variants: i.variants, geo: i.geo, nolcn: i.nolcn, vpn: i.vpn, shown: i.shown }
+        ? { key: i.key, name: i.name, number: i.number, variants: i.variants, geo: i.geo, drm: i.drm, nolcn: i.nolcn, vpn: i.vpn, shown: i.shown }
         : { key: i.key, name: i.name, note: i.count === 1 ? '1 canale' : thousands(i.count) + ' canali', vpn: i.vpn, shown: i.shown, href: i.shown ? link(i.sub ? { list: list.id, in: i.key } : { list: list.id, group: i.key }) : null })));
     } while (answer.items.length && next.length < want && next.length < answer.total);
     rows = next;
@@ -256,6 +256,7 @@ function row(r) {
   li.append(handle);
   if (r.number !== undefined && r.number !== null) li.append(element('span', 'number', String(r.number)));
   if (r.geo) name.append(element('small', '', 'Bloccato per Paese'));
+  if (r.drm) name.append(element('small', '', r.drm === 'yes' ? 'DRM: protetto, non si registra' : 'DRM? Forse protetto'));
   if (r.variants > 1) name.append(element('small', '', r.variants + ' versioni'));
   if (r.nolcn) name.append(element('small', '', 'Senza numero LCN'));
   if (r.vpn !== undefined && hasVpn()) name.append(element('small', '', '⇄ ' + (r.vpn ? 'VPN ' : '') + vpnName(r.vpn)));

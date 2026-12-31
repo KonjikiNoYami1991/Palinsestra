@@ -138,6 +138,11 @@ libmpv non gestisce i DRM, quindi c'è un secondo motore, usato solo per i canal
   sotto dialoghi e menù. La finestra è disabilitata, così mouse e tasti arrivano all'app.
 - Vincoli voluti: niente registrazioni né inoltro (`ServedChannel.relayable`), niente istantanee, e niente chiavi in
   chiaro se il manifest dichiara solo un DRM commerciale (`publishedKeysNotAllowed`).
+- Mark next to the channel (`library_core/protection.dart`): `free`, `maybe` («DRM?»), `protected` («DRM»). For `plugin://` links the
+  playlist says nothing, so `ProtectionMemory` (`protection.json`, one for the app and one for the server) remembers the outcome of each
+  opening; the sidecar's `/v1/unprotected` reads the add-on's code and lists the broadcasters that never use a licence. Channels
+  are never resolved in bulk, and an unknown one is never shown as free. The mark only informs: `relayable` does not look at the memory,
+  so a channel that becomes free is opened, and corrected, by itself. APIs: `drm` = `yes`/`maybe`; playlist: `x-palinsestra-drm`.
 
 ## YouTube e Twitch
 

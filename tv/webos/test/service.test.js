@@ -105,6 +105,12 @@ test('YouTube e Twitch: riconosciuti, mai aperti come flussi', () => {
   assert.strictEqual(found.entries[0].official.service, 'YouTube');
 });
 
+test('segno DRM dalla playlist del server Palinsestra', () => {
+  const r = new M3uReader();
+  r.write(Buffer.from('#EXTM3U\n#EXTINF:-1 x-palinsestra-drm="yes",Uno\nhttp://s/1\n#EXTINF:-1 x-palinsestra-drm="maybe",Due\nhttp://s/2\n#EXTINF:-1,Tre\nhttp://s/3\n'));
+  assert.deepStrictEqual(r.end().entries.map((e) => e.drm), ['yes', 'maybe', undefined]);
+});
+
 test('guida: fusi, entità, pezzi e fine mancante', () => {
   assert.strictEqual(time('20261225203000 +0100'), Date.UTC(2026, 11, 25, 19, 30));
   assert.strictEqual(time('202612252030'), Date.UTC(2026, 11, 25, 20, 30));

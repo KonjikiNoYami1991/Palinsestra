@@ -255,6 +255,18 @@ la dà il tuo servizio, e a decifrare è solo il modulo ufficiale del sistema.
 | Android | dentro l'app |
 | iPhone, iPad | non si vede |
 
+**Come riconoscerli**: accanto al nome, nell'elenco e nella guida, c'è un segno. È lo stesso nell'app, nelle pagine del server e
+sulla TV.
+
+| Segno | Che cosa vuol dire |
+|---|---|
+| **DRM**, pieno | protetto: si guarda solo dove c'è il modulo ufficiale e non si registra |
+| **DRM?**, solo il contorno | forse protetto: succede con alcuni canali di WorldLiveTV, che lo dicono solo quando si aprono |
+| nessuno | nessuna protezione dichiarata |
+
+Dopo la prima apertura riuscita **DRM?** diventa **DRM** o sparisce, e Palinsestra se lo ricorda. App e server lo imparano ognuno per
+conto suo. Se un canale ha anche una versione libera, il segno non c'è: il server registra quella.
+
 - Volume, pausa, tracce audio e sottotitoli funzionano come sempre.
 - **Non si registrano**, non si fotografano e non entrano nel multiview né nel server.
 - La qualità massima la decide il servizio: su molti computer si ferma sotto il Full HD.

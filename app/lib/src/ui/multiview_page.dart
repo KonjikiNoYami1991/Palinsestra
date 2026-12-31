@@ -12,6 +12,7 @@ import '../multiview.dart';
 import '../playback.dart';
 import '../settings.dart';
 import 'context_menu.dart';
+import 'drm_badge.dart';
 
 /// Opens multiview. The channel being watched goes in the first tile; on exit
 /// it goes back to the channel of the tile with the audio.
@@ -410,7 +411,12 @@ class _ChannelPickerState extends State<_ChannelPicker> {
               child: ListView.builder(
                 itemCount: shown.length,
                 itemBuilder: (context, i) => ListTile(
-                  title: Text(shown[i].name),
+                  title: Row(
+                    children: [
+                      Flexible(child: Text(shown[i].name)),
+                      DrmBadge(shown[i].protection),
+                    ],
+                  ),
                   onTap: () => Navigator.pop(context, shown[i]),
                 ),
               ),

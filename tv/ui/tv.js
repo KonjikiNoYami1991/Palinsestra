@@ -39,6 +39,9 @@ function element(tag, className, text) {
   return e;
 }
 
+/// Protected by DRM: full if it is certain, only outlined if it is found out on opening.
+function drmMark(c) { return c.drm ? element('span', 'drm ' + c.drm, c.drm === 'yes' ? 'DRM' : 'DRM?') : ''; }
+
 /// Drawn symbols: some are missing from the TV's fonts, and an empty rectangle would come out
 /// instead. In a 24 square; `true` = filled.
 const ICONS = {
@@ -297,7 +300,9 @@ function render() {
       e = element('div', 'row');
       e.dataset.key = c.id;
       const text = element('div', 'text');
-      text.append(element('div', 'name', c.name), element('div', 'now'));
+      const name = element('div', 'name');
+      name.append(element('span', '', c.name), drmMark(c));
+      text.append(name, element('div', 'now'));
       const progress = element('div', 'progress');
       progress.append(element('span'));
       e.append(element('span', 'number'), logoOf(c), text, progress);
@@ -713,6 +718,8 @@ function drawBar() {
     const p = programmes.get(c.id) || {}, all = c.variants;
     if (all && all[versionOf(c)].name !== c.name) tags.push([all[versionOf(c)].name, '']);
     if ((all ? all[versionOf(c)] : c).geo) tags.push(['Bloccato per Paese', '']);
+    const drm = all ? all[versionOf(c)].drm : c.drm;
+    if (drm) tags.push([drm === 'yes' ? 'DRM: protetto' : 'DRM? Forse protetto', '']);
     if (extra && extra.active()) tags.push(...extra.tags(c));
     now = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + '  ' + p.now.title : c.groupName;
     if (p.now) left = 'ancora ' + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + ' min';

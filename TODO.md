@@ -730,6 +730,7 @@ Come funziona: `docs/ARCHITECTURE.md`, «Canali protetti (DRM)». Vincolo: solo 
 ufficiali, **nessun aggiramento delle protezioni**, niente registrazioni.
 - [x] Dati DRM dalle playlist (`#KODIPROP`, tre forme) e da WorldLiveTV; motore scelto da solo canale per canale
 - [x] Windows: WebView2 nell'app, con ripiego sul browser · Linux e macOS: browser predefinito · Android: WebView
+- [x] Segno «DRM» / «DRM?» accanto ai canali in app, server e TV (31/12), anche per WorldLiveTV senza aprirli tutti
 - [ ] Provare con un servizio vero: Widevine e PlayReady (qui provato solo ClearKey con un flusso fatto in casa)
 - [ ] Windows vero: riquadro WebView2 (posizione, clic che arrivano all'app, menù) e se contiene Widevine
 - [ ] Android: provare `DrmView.kt` (compila); se la WebView limita troppo la qualità, valutare Media3

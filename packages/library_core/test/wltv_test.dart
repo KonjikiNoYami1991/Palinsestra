@@ -22,6 +22,12 @@ Future<HttpServer> _fakeSidecar(String token) async {
     } else if (auth != 'Bearer $token') {
       resp.statusCode = 401;
       resp.write(jsonEncode({'error': 'unauthorized'}));
+    } else if (req.uri.path == '/v1/unprotected') {
+      resp.write(
+        jsonEncode({
+          'broadcasters': ['sky'],
+        }),
+      );
     } else if (req.uri.path == '/v1/lists') {
       resp.write(
         jsonEncode({
@@ -136,6 +142,14 @@ void main() {
     test('DRM segnalato, con i dati per la licenza', () async {
       final s = await client.resolve('${_link}drm');
       expect(s.drm?.label, 'Widevine');
+      // Remembered, together with the broadcasters without a licence.
+      final memory = ProtectionMemory.current;
+      expect(memory.of('${_link}drm'), Protection.protected);
+      if (!memory.knowsBroadcasters) await memory.changes.first;
+      expect(
+        memory.of('plugin://plugin.video.wltvhelper/play/sky/TV8'),
+        Protection.free,
+      );
     });
 
     test('errori tradotti per l\'utente', () async {

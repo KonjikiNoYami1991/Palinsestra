@@ -4,7 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:library_core/library_core.dart' show XtreamLogin;
+import 'package:library_core/library_core.dart' show Protection, XtreamLogin;
 import 'package:material_ui/material_ui.dart';
 
 import '../device_manager.dart' show DeviceException;
@@ -624,6 +624,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   static String? _marks(_Json channel) {
     final marks = [
       if (channel['geo'] == true) 'Bloccato per Paese',
+      ?Protection.fromCode(channel['drm'] as String?).mark,
       if (channel['variants'] case final int n) '$n versioni',
       if (channel['nolcn'] == true) 'Senza numero LCN',
     ];

@@ -112,6 +112,12 @@ def play(channel):
     res.LicenseKey = "https://license.example/wv||R{SSM}|"
     return res
 """,
+    "viadrm": """
+from broadcaster import drm
+
+def play(channel):
+    return drm.play(channel)
+""",
     "empty": """
 import xbmcgui
 def play(channel):

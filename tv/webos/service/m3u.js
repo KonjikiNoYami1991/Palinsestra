@@ -87,7 +87,7 @@ class M3uReader {
       const head = i < 0 ? l : l.slice(0, i);
       const a = attributes(head);
       this.info = {
-        name: i < 0 ? '' : l.slice(i + 1).trim(), tvgId: a['tvg-id'] || '', tvgName: a['tvg-name'] || '', logo: a['tvg-logo'] || '', country: a['tvg-country'],
+        name: i < 0 ? '' : l.slice(i + 1).trim(), tvgId: a['tvg-id'] || '', tvgName: a['tvg-name'] || '', drm: a['x-palinsestra-drm'], logo: a['tvg-logo'] || '', country: a['tvg-country'],
         chno: a['tvg-chno'] || '', shift: Number(a['tvg-shift']) || 0, group: a['group-title'], duration: parseFloat(l.slice(8)) || -1,
       };
     } else if (upper.startsWith('#EXTGRP:')) this.group = l.slice(8).trim();
@@ -123,6 +123,8 @@ class M3uReader {
         tvgId: i.tvgId, shift: i.shift, url, headers: this.headers, kind: kindOf(url, i.duration),
       });
       if (official) Object.assign(this.entries[this.entries.length - 1], { official, kind: null });
+      // From the Palinsestra server's playlist.
+      if (i.drm === 'yes' || i.drm === 'maybe') this.entries[this.entries.length - 1].drm = i.drm;
       if (i.country) this.entries[this.entries.length - 1].country = i.country;
     }
     this.clear();

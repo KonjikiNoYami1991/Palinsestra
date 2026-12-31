@@ -15,6 +15,7 @@ import '../library_controller.dart';
 import '../playback.dart';
 import 'app_menu.dart';
 import 'channel_numbers.dart';
+import 'drm_badge.dart';
 import 'guide_page.dart';
 import 'home_page.dart' show ChannelLogo;
 import 'tv_browser.dart' show TvProgress;
@@ -560,6 +561,7 @@ class _TvGuideState extends State<TvGuide> {
               ),
             ),
           ),
+          DrmBadge(c.protection),
           if (widget.playback.channel?.key == c.key)
             const Icon(Icons.play_arrow, size: 18, semanticLabel: 'In visione'),
         ],

@@ -36,6 +36,7 @@ import 'about.dart';
 import 'app_menu.dart';
 import 'channel_link_dialog.dart';
 import 'context_menu.dart';
+import 'drm_badge.dart';
 import 'duplicates_page.dart';
 import 'edge_panel.dart';
 import 'export_dialog.dart';
@@ -3619,7 +3620,11 @@ class _ChannelListState extends State<_ChannelList> with TouchRows {
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        [if (watching) 'In visione', v.source.name].join(' · '),
+        [
+          if (watching) 'In visione',
+          v.source.name,
+          ?v.protection.explanation,
+        ].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -3717,6 +3722,7 @@ class _ChannelTile extends StatelessWidget {
             Flexible(
               child: Text(channel.name, overflow: TextOverflow.ellipsis),
             ),
+            DrmBadge(channel.protection),
           ],
         ),
         subtitle: locked

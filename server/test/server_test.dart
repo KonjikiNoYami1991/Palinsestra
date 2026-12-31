@@ -2012,6 +2012,20 @@ $b/page
     expect(all['Quattro']!['blocked'], 'protocol');
     expect(all['Uno']!['blocked'], isNull);
 
+    // A WorldLiveTV channel is marked: doubtful until it is opened, then for
+    // what it turned out to be. It stays in the list anyway.
+    final plugin = all.values.where((c) => c['drm'] != null).toList();
+    expect(plugin.map((c) => c['drm']), everyElement('maybe'));
+    expect(plugin, isNotEmpty);
+    ProtectionMemory.current.learn(
+      'plugin://plugin.video.wltvhelper/?play/rai/Rai 1',
+      protected: true,
+    );
+    final name = plugin.first['name'];
+    expect((await channels('?all=1'))[name]!['drm'], 'yes');
+    expect((await channels(''))[name]!['drm'], 'yes');
+    expect(all['Uno']!['drm'], isNull);
+
     // Only what can be seen is converted, and only from here.
     final play = {'kind': 'channel', 'id': all['Uno']!['id']};
     expect((await ask('/web/play', null, play)).$1, 401);
@@ -2417,22 +2431,17 @@ $b/page
     final other = (await api('GET', 'channels') as List)
         .cast<Map<String, Object?>>()
         .firstWhere((c) => c['id'] != beta)['id'];
-    rules =
-        await api(
-              'POST',
-              'rules',
-              status: 201,
-              body: {
-                'text': 'Partita',
-                'channelIds': [other],
-                'priority': 2,
-              },
-            )
-            as List;
-    expect(
-      {for (final r in server.recorder.all) r.title},
-      {'Partita', 'Tg 3'},
-    );
+    rules = await api(
+      'POST',
+      'rules',
+      status: 201,
+      body: {
+        'text': 'Partita',
+        'channelIds': [other],
+        'priority': 2,
+      },
+    ) as List;
+    expect({for (final r in server.recorder.all) r.title}, {'Partita', 'Tg 3'});
     // With the same priority who came first stays.
     await api('POST', 'rules', status: 201, body: {'text': 'Tg 1'});
     expect(server.recorder.all, hasLength(2));

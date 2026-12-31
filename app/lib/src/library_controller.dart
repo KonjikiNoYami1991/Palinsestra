@@ -33,6 +33,9 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
       if (e.guideChanged) _guideChanged();
     });
     _keychain?.problem.addListener(notifyListeners);
+    _protection = ProtectionMemory.current.changes.listen((_) {
+      if (!_disposed) notifyListeners();
+    });
     if (backend.latest case final u?) _apply(u);
   }
 
@@ -108,6 +111,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   late final guide = GuideData(backend);
   late final StreamSubscription<LibraryUpdate> _sub;
   late final StreamSubscription<EpgRefreshEvent> _epgSub;
+  late final StreamSubscription<void> _protection;
 
   void _guideChanged() {
     if (_disposed) return;
@@ -1461,9 +1465,24 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
         _everything = false;
       }
       _everythings.clear();
+      _askProtection(lib);
     }
     notifyListeners();
   }
+
+  /// Once per start at most: it opens the WorldLiveTV component.
+  void _askProtection(ChannelLibrary lib) {
+    final component = worldLive;
+    if (component == null || _askedProtection) return;
+    _askedProtection = true;
+    unawaited(
+      ProtectionMemory.current
+          .prepare(lib, component)
+          .catchError((Object _) {}),
+    );
+  }
+
+  var _askedProtection = false;
 
   void _setFavorites(Favorites f) {
     if (_disposed) return;
@@ -1506,6 +1525,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     _healthRun?.stop();
     _sub.cancel();
     _epgSub.cancel();
+    _protection.cancel();
     guide.dispose();
     _keychain?.problem.removeListener(notifyListeners);
     super.dispose();

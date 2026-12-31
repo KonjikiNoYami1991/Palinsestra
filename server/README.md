@@ -184,7 +184,7 @@ Per la TV: `GET /tv` (pagina), `POST /tv/pair` e `GET /tv/pair/<chiave>` (senza 
 /tv/channels`, `GET /tv/now?ids=`, `GET /tv/guide?ids=&from=&to=`, `GET /tv/recordings` e `GET /tv/films/…` (token dei player).
 
 Per il browser: `GET /` e `GET /admin` (pagine), `GET /web/me` (chi sono e che cosa posso), `GET /tv/channels?all=1` (anche i canali che il
-browser non può aprire, col motivo in `blocked`: `drm`, `dash`, `protocol`, `plugin`). `POST /web/play` (`kind`: `channel`, `replay`, `movie`, `series`,
+browser non può aprire, col motivo in `blocked`: `drm`, `dash`, `protocol`, `plugin`). Nei canali `drm` vale `yes` (protetto) o `maybe` (si scopre aprendolo). `POST /web/play` (`kind`: `channel`, `replay`, `movie`, `series`,
 `recording`; `id`, e volendo `start`, `end`, `format`, `at`, `audio`, `caps`) prepara una conversione e risponde con `key` e `url` (HLS); la chiave è
 casuale e fa da permesso, `DELETE /web/play/<chiave>` la chiude, 40 secondi senza richieste pure.
 

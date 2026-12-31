@@ -6,7 +6,9 @@ import 'package:m3u_core/m3u_core.dart';
 import 'drm.dart';
 import 'marks.dart';
 import 'normalize.dart';
+import 'protection.dart';
 import 'source.dart';
+import 'wltv.dart';
 
 /// Stable identity of a variant between one update of the playlist and the
 /// next: source + title + ordinal among the entries with the same title in the
@@ -175,6 +177,14 @@ class ChannelVariant {
   /// Protection declared in the playlist (`null` = clear channel).
   DrmInfo? get drm => drmOf(entry);
 
+  /// What is known about its protection, also when the playlist does not
+  /// declare it: from past openings, or from the Palinsestra server.
+  Protection get protection => drm != null
+      ? Protection.protected
+      : isWltvUrl(entry.streamUrl)
+      ? ProtectionMemory.current.of(entry.streamUrl)
+      : Protection.fromCode(entry.attribute(Protection.attribute));
+
   /// Headers for the stream: the source's User-Agent as a base, then those of
   /// the channel in the playlist (`#EXTVLCOPT`, `|` suffix), which are more
   /// specific and win.
@@ -207,6 +217,16 @@ class ChannelNode {
 
   /// No free variant: the one to play is blocked by country.
   bool get geoBlocked => primary.geoBlocked;
+
+  /// See [protectionFrom], for the variant played first.
+  Protection get protection => protectionFrom(primary);
+
+  /// Protection of the channel starting from variant [v]: with a free version
+  /// of the **same** channel it is not protected.
+  Protection protectionFrom(ChannelVariant v) => [
+    v,
+    ...failoverCandidates(v),
+  ].map((v) => v.protection).reduce((a, b) => a.index <= b.index ? a : b);
 
   /// A node with a single variant is shown flat, without sub-levels.
   bool get isFlat => variants.length == 1;

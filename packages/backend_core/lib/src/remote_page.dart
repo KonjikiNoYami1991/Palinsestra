@@ -267,28 +267,27 @@ const remoteJs = r'''
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Gestione delle playlist da un altro dispositivo della rete di casa. La
-// stessa pagina è servita dall'app per webOS (tv/webos/service/remote.js) e
-// dall'app Android (app/lib/src/remote_lists.dart): stesse richieste, stesse
-// risposte. Gli indirizzi completi e le password non arrivano mai fin qui.
+// Managing the playlists from another device on the home network. The same page is served by the
+// webOS app (tv/webos/service/remote.js) and by the Android app (app/lib/src/remote_lists.dart):
+// same requests, same responses. Full addresses and passwords never get this far.
 //
-// Tre livelli con le stesse righe (maniglia, nome, interruttore): playlist,
-// gruppi, canali. Dove si è lo dice l'indirizzo, così «indietro» funziona:
-// #  ·  #list=ID  ·  #list=ID&in=SOTTOGRUPPI_DI  ·  #list=ID&group=CHIAVE  ·
-// #new  ·  #edit=ID  ·  #settings=ID  ·  #vpn  ·  #past[=ID[&of=content]]
+// Three levels with the same rows (handle, name, switch): playlists, groups, channels. The address
+// says where you are, so "back" works:
+// #  ·  #list=ID  ·  #list=ID&in=SUBGROUPS_OF  ·  #list=ID&group=KEY  · #new  ·  #edit=ID  ·
+// #settings=ID  ·  #vpn  ·  #past[=ID[&of=content]]
 'use strict';
 const KEY = 'palinsestra-remote';
 const $ = (id) => document.getElementById(id);
 const store = {
   get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } },
-  set(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* vale finché la pagina è aperta */ } },
+  set(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* valid as long as the page is open */ } },
 };
 const thousands = (n) => n.toLocaleString('it-IT');
 
 let token = store.get(), state = null;
 let place = {};          // { list, in, group, form }
-let rows = [], total = 0; // righe a schermo e quante ce ne sono in tutto
-let visit = 0;           // cambia a ogni pagina: le risposte in ritardo si buttano
+let rows = [], total = 0; // rows on screen and how many there are in all
+let visit = 0;           // changes at every page: late responses are thrown away
 let pending = 0, queue = Promise.resolve(), timer = null, sayTimer = null;
 
 function say(text, bad, ms) {
@@ -299,9 +298,9 @@ function say(text, bad, ms) {
 }
 
 /**
- * Una richiesta. A volte la rete di una TV accetta il collegamento e poi tace:
- * dopo qualche secondo si riprova con uno nuovo. Le modifiche portano un `op`,
- * così chi le riceve due volte le esegue una volta sola.
+ * A request. Sometimes a TV's network accepts the connection and then goes
+ * silent: after a few seconds it retries with a new one. Edits carry an `op`,
+ * so whoever receives them twice carries them out only once.
  */
 async function ask(path, data, wait) {
   const body = data ? JSON.stringify(Object.assign({ op: Date.now().toString(36) + Math.random().toString(36).slice(2) }, data)) : undefined;
@@ -313,7 +312,7 @@ async function ask(path, data, wait) {
       r = await fetch(path, { method: data ? 'POST' : 'GET', headers: token ? { Authorization: 'Bearer ' + token } : {}, body, signal: stop.signal });
       answer = await r.json();
     } catch (e) {
-      // Nessuno in ascolto: riprovare a lungo non serve.
+      // Nobody listening: retrying for long is pointless.
       if (i >= tries || (!stop.signal.aborted && i >= 3)) throw new Error('Palinsestra non risponde. È aperta e in primo piano?');
       if (!stop.signal.aborted) await new Promise((done) => setTimeout(done, 700));
     } finally { clearTimeout(late); }
@@ -323,7 +322,7 @@ async function ask(path, data, wait) {
   return answer;
 }
 
-/** Manda le modifiche una alla volta, nell'ordine in cui si fanno. */
+/** Sends the edits one at a time, in the order in which they are made. */
 function change(path, data, done) {
   pending++;
   const mine = queue.then(async () => {
@@ -333,7 +332,7 @@ function change(path, data, done) {
   return mine;
 }
 
-// ------------------------------------------------------------------- dove si è
+// --------------------------------------------------------------- where you are
 
 const listNow = () => state && state.lists.find((l) => l.id === place.list);
 const link = (parts) => '#' + Object.keys(parts).map((k) => k + '=' + encodeURIComponent(parts[k])).join('&');
@@ -379,12 +378,12 @@ async function go() {
   watch();
 }
 
-/** Paese senza numerazione che si sta guardando: si dice solo perché. */
+/** Country without numbering being looked at: only the reason is given. */
 let peeked = -1;
 
 /**
- * Ordini possibili: quello della lista, o i numeri del digitale terrestre. Prima
- * il paese, poi «Nazionale» o una regione; dove mancano si dice perché.
+ * Possible orders: the list's, or the digital terrestrial numbers. First the
+ * country, then "National" or a region; where they are missing it says why.
  */
 function orders(now) {
   const select = $('sort'), region = $('sort-region'), option = (value, name) => new Option(name, value);
@@ -406,7 +405,7 @@ function orders(now) {
   $('sort-note').hidden = !note;
 }
 
-/** Tutto ciò che sta attorno alle righe. */
+/** Everything around the rows. */
 function frame() {
   const list = listNow(), inside = !!list && !place.in && place.group === null;
   $('title').textContent = list ? list.name : 'Playlist su ' + state.device;
@@ -441,7 +440,7 @@ function about(l) {
   return l.count === 1 ? '1 canale' : thousands(l.count) + ' canali';
 }
 
-/** Legge le righe del posto in cui si è; `more` aggiunge le successive. */
+/** Reads the rows of the current place; `more` adds the next ones. */
 async function load(more) {
   const mine = visit, list = listNow(), q = $('search').value.trim();
   let shown = null;
@@ -453,7 +452,7 @@ async function load(more) {
     total = 0;
   } else {
     if (!rows.length) $('hint').textContent = 'Un attimo…';
-    // Dopo una modifica si rilegge ciò che era a schermo, non solo la prima parte.
+    // After an edit what was on screen is read again, not only the first part.
     const want = more ? rows.length + 1 : Math.max(1, rows.length);
     let next = more ? rows.slice() : [], answer;
     do {
@@ -463,7 +462,7 @@ async function load(more) {
       try { answer = await ask('api/' + (place.group !== null ? 'channels' : 'groups'), data); } catch (e) { if (mine === visit) { $('hint').textContent = ''; say(e.message, true); } return; }
       if (mine !== visit || q !== $('search').value.trim()) return;
       next = next.concat(answer.items.map((i) => (place.group !== null
-        ? { key: i.key, name: i.name, number: i.number, variants: i.variants, geo: i.geo, nolcn: i.nolcn, vpn: i.vpn, shown: i.shown }
+        ? { key: i.key, name: i.name, number: i.number, variants: i.variants, geo: i.geo, drm: i.drm, nolcn: i.nolcn, vpn: i.vpn, shown: i.shown }
         : { key: i.key, name: i.name, note: i.count === 1 ? '1 canale' : thousands(i.count) + ' canali', vpn: i.vpn, shown: i.shown, href: i.shown ? link(i.sub ? { list: list.id, in: i.key } : { list: list.id, group: i.key }) : null })));
     } while (answer.items.length && next.length < want && next.length < answer.total);
     rows = next;
@@ -487,7 +486,7 @@ async function load(more) {
   draw();
 }
 
-// ----------------------------------------------------------------------- righe
+// ------------------------------------------------------------------------ rows
 
 let drawn = '';
 function draw() {
@@ -523,6 +522,7 @@ function row(r) {
   li.append(handle);
   if (r.number !== undefined && r.number !== null) li.append(element('span', 'number', String(r.number)));
   if (r.geo) name.append(element('small', '', 'Bloccato per Paese'));
+  if (r.drm) name.append(element('small', '', r.drm === 'yes' ? 'DRM: protetto, non si registra' : 'DRM? Forse protetto'));
   if (r.variants > 1) name.append(element('small', '', r.variants + ' versioni'));
   if (r.nolcn) name.append(element('small', '', 'Senza numero LCN'));
   if (r.vpn !== undefined && hasVpn()) name.append(element('small', '', '⇄ ' + (r.vpn ? 'VPN ' : '') + vpnName(r.vpn)));
@@ -545,13 +545,13 @@ function row(r) {
 
 const where = (data) => Object.assign({ id: place.list }, place.in ? { in: place.in } : {}, place.group !== null ? { group: place.group } : {}, data);
 
-/** Rilegge quando non ci sono altre modifiche in coda. */
+/** Reads again when there are no other edits in the queue. */
 function settle() {
   if (!pending) { frame(); load(); }
 }
 
 async function moveTo(r, to) {
-  // Subito a schermo, poi la conferma.
+  // On screen right away, then the confirmation.
   const from = rows.indexOf(r);
   if (from < 0) return;
   if (!$('search').value.trim() && to >= 0) { rows.splice(from, 1); rows.splice(to, 0, r); draw(); }
@@ -562,7 +562,7 @@ async function moveTo(r, to) {
   settle();
 }
 
-/** Propone per qualche secondo di annullare ciò che si è appena fatto. */
+/** Offers for a few seconds to undo what has just been done. */
 function offerUndo(text, back) {
   say(text + ' ', false, 8000);
   const button = element('button', 'undo', 'Annulla');
@@ -589,8 +589,8 @@ function drag(li, handle, r) {
     if (!over) return;
     const b = over.getBoundingClientRect(), after = e.clientY > b.top + b.height / 2;
     $('rows').insertBefore(li, after ? over.nextSibling : over);
-    // Spostando la riga nel documento il puntatore si può perdere.
-    if (!handle.hasPointerCapture(e.pointerId)) try { handle.setPointerCapture(e.pointerId); } catch (error) { /* già alzato */ }
+    // Moving the row in the document may lose the pointer.
+    if (!handle.hasPointerCapture(e.pointerId)) try { handle.setPointerCapture(e.pointerId); } catch (error) { /* already lifted */ }
   };
   const end = () => {
     if (start === null) return;
@@ -642,7 +642,7 @@ function drag(li, handle, r) {
 const hasVpn = () => !!state.vpn && state.vpn.profiles.length > 0;
 const vpnName = (id) => { const p = id && state.vpn.profiles.find((x) => x.id === id); return p ? p.name : 'rete normale'; };
 
-/** Riempie una scelta «Passa da»; `inherit` è la voce di chi non ha scelto. */
+/** Fills a "Goes through" choice; `inherit` is the entry of whoever has not chosen. */
 function routes(select, inherit, now) {
   select.replaceChildren(...(inherit ? [new Option(inherit, '-')] : []), new Option('Rete normale', ''), ...state.vpn.profiles.map((p) => new Option('VPN ' + p.name, p.id)));
   select.value = now === undefined ? '-' : now || '';
@@ -662,7 +662,7 @@ function drawVpn() {
   $('vpn-on').checked = v.on;
   $('vpn-auto').checked = v.auto;
   routes($('vpn-everything'), null, v.everything);
-  // Chi sta scrivendo o scegliendo non va interrotto.
+  // Whoever is typing or choosing must not be interrupted.
   if ($('vpn-list').contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return;
   const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.is : null;
   $('vpn-list').replaceChildren(...v.profiles.map(vpnRow));
@@ -761,7 +761,8 @@ function when(at) {
   return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' }) + ', ' + time;
 }
 
-/** Le versioni di una playlist, dei canali cambiati nell'editor (`of=content`) o dell'ordine di tutto. */
+/** The versions of a playlist, of the channels changed in the editor (`of=content`) or of the order of
+everything. */
 async function openPast() {
   const mine = visit, list = listNow();
   $('title').textContent = list ? 'Cronologia di «' + list.name + '»' : 'Cronologia dell\'ordine';
@@ -844,7 +845,7 @@ function versionRow(v) {
   return li;
 }
 
-// --------------------------------------------------------------------- comandi
+// -------------------------------------------------------------------- controls
 
 let searching = null;
 $('search').oninput = () => { clearTimeout(searching); searching = setTimeout(() => { rows = []; load(); }, 250); };
@@ -857,7 +858,7 @@ const sortBy = async (sort) => { await change('sort', { id: place.list, sort }, 
 $('sort').onchange = () => {
   const v = $('sort').value, list = listNow();
   peeked = v[0] === 'n' ? Number(v.slice(1)) : -1;
-  // Un paese senza numerazione non cambia niente: si legge solo perché.
+  // A country without numbering changes nothing: you only read why.
   if (peeked >= 0) { if (list) orders(list.sort); return; }
   sortBy(v === 'list' ? v : state.orders[Number(v.slice(1))].items[0].sort);
 };
@@ -866,14 +867,14 @@ $('refresh').onclick = async () => { await change('refresh', {}); settle(); watc
 $('change').onclick = () => { location.hash = link({ edit: place.list }); };
 $('remove').onclick = async () => {
   const b = $('remove');
-  // Due pressioni: un tocco per sbaglio non deve cancellare una lista.
+  // Two presses: an accidental tap must not delete a list.
   if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tocca ancora per togliere'; return; }
   b.onblur();
   if (await change('remove', { id: place.list }, 'Playlist tolta.')) location.replace('#');
 };
 $('remove').onblur = () => { delete $('remove').dataset.sure; $('remove').textContent = 'Togli'; };
 $('leave').onclick = async () => {
-  // Senza più il token la TV l'ha già scollegato: si era persa la risposta.
+  // No longer with a token: the TV has already unlinked it, the response had been lost.
   try { await ask('api/leave', {}); } catch (e) { if (token) { say(e.message, true); return; } }
   token = state = null;
   store.set(null);
@@ -881,9 +882,9 @@ $('leave').onclick = async () => {
   say('Dispositivo scollegato.');
 };
 
-// ----------------------------------------------------------- esporta su un file
+// ------------------------------------------------------------- export to a file
 
-/** Nome valido anche su Windows, qualunque sia questo dispositivo: come `safeFileName` di storage_core. */
+/** Name valid on Windows too, whatever this device is: like `safeFileName` in storage_core. */
 function fileName(name) {
   const s = name.replace(/[\x00-\x1f\x7f]/g, '').replace(/[<>:"/\\|?*]/g, '-').replace(/^[ .]+|[ .]+$/g, '').slice(0, 60).replace(/[ .]+$/, '');
   return (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s) ? '_' : '') + (s || 'playlist') + '.m3u';
@@ -900,7 +901,7 @@ function download(list) {
   say(list.count === 1 ? 'File pronto: 1 voce.' : 'File pronto: ' + thousands(list.count) + ' voci.');
 }
 
-let ready = null; // la lista senza accesso, mentre si sceglie
+let ready = null; // the list without its login, while choosing
 const exported = (credentials) => ask('api/export', { id: place.list, credentials }, 60000);
 $('export').onclick = async () => {
   const mine = visit;
@@ -910,7 +911,7 @@ $('export').onclick = async () => {
   try {
     const list = await exported(false);
     if (mine !== visit) return;
-    // Senza l'accesso quei canali non si aprono: prima si dice, poi si sceglie.
+    // Without the login those channels do not open: first it says so, then you choose.
     if (!list.secrets) { download(list); return; }
     ready = list;
     $('export-note').textContent = (list.secrets === 1 ? 'In un indirizzo' : 'In ' + thousands(list.secrets) + ' indirizzi') + ' sembra esserci un accesso (utente, password o token). Senza, al suo posto c\'è «xxx»: il file si può dare ad altri, ma quei canali non si aprono finché non lo si rimette.'
@@ -928,7 +929,7 @@ $('export-full').onclick = async () => {
   try { download(await exported(true)); } catch (e) { say(e.message, true); }
 };
 
-// ----------------------------------------------- altre impostazioni di una lista
+// ------------------------------------------------------ other settings of a list
 
 const EVERY = [[0, 'Solo a mano'], [60, 'Ogni ora'], [360, 'Ogni 6 ore'], [720, 'Ogni 12 ore'], [1440, 'Ogni giorno'], [10080, 'Ogni settimana']];
 const ACTIONS = { hideGroup: 'Nascondi gruppi', hideChannel: 'Nascondi canali', renameGroup: 'Rinomina gruppi', moveChannel: 'Sposta canali in un gruppo' };
@@ -936,7 +937,7 @@ const MODES = { contains: 'contiene', equals: 'è', regex: 'corrisponde all\'esp
 const everyText = (m) => (EVERY.find((x) => x[0] === m) || [0, 'Ogni ' + (m % 60 ? m + ' minuti' : m / 60 + ' ore')])[1];
 const onGroup = (action) => action === 'hideGroup' || action === 'renameGroup';
 const ruleText = (r) => ACTIONS[r.action] + ': se il ' + (onGroup(r.action) ? 'gruppo' : 'nome') + ' ' + MODES[r.mode] + ' «' + r.pattern + '»' + (onGroup(r.action) && r.action !== 'renameGroup' || r.action === 'hideChannel' ? '' : ' → ' + (r.target || 'nessun gruppo'));
-let settings = null, editing = -1; // regola che si sta modificando
+let settings = null, editing = -1; // rule being edited
 
 async function openSettings() {
   $('title').textContent = 'Impostazioni di «' + listNow().name + '»';
@@ -982,7 +983,7 @@ function drawSettings() {
   }));
 }
 
-/** Una modifica, e poi si rilegge com'è. */
+/** An edit, and then it is read again as it is. */
 async function setting(action, data, done) {
   const ok = await change(action, Object.assign({ id: place.list }, data), done || 'Salvato.');
   if (place.settings && !pending) await readSettings();
@@ -1044,7 +1045,7 @@ function fields() {
   $('name-note').hidden = !!place.list;
   $('m3u').hidden = type !== 'm3u';
   $('xtream').hidden = type !== 'xtream';
-  // Dove c'è la pagina delle impostazioni, dopo le guide stanno lì.
+  // Where there is the settings page, after the guides it sits there.
   $('guide-field').hidden = !state.guide || type === 'other' || (!!place.list && state.settings);
 }
 function openForm() {
@@ -1055,7 +1056,7 @@ function openForm() {
   say('');
 }
 $('type').onchange = fields;
-/** Un link `get.php` è un Xtream Codes: così si hanno anche guida, film e serie. */
+/** A `get.php` link is an Xtream Codes: this way guide, films and series come along. */
 $('url').oninput = () => {
   if (place.list) return;
   let link;
@@ -1084,7 +1085,7 @@ $('edit').onsubmit = async (e) => {
   $('save').disabled = false;
   if (!ok) return;
   $('edit').reset();
-  // Appena aggiunta si va ai suoi gruppi: di solito è la cosa da fare dopo.
+  // As soon as it is added you go to its groups: it is usually the next thing to do.
   const added = state.lists.find((l) => !known.includes(l.id)), fresh = place.list || (added || {}).id;
   if (added) say('Aggiunta: ' + about(added) + '. Qui sotto scegli i gruppi da vedere.');
   location.replace(fresh ? link({ list: fresh }) : '#');
@@ -1103,7 +1104,7 @@ $('login').onsubmit = async (e) => {
   } catch (error) { say(error.message, true); }
 };
 
-/** Segue ciò che cambia da altre parti (TV, altri telefoni, aggiornamenti). */
+/** Follows what changes elsewhere (TV, other phones, updates). */
 function watch() {
   clearTimeout(timer);
   timer = setTimeout(async () => {

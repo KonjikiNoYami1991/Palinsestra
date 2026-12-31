@@ -185,7 +185,10 @@ body[data-view=live] #live { display: grid }
 .row.playing { background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent) }
 .row .number { text-align: end; color: var(--soft); font-variant-numeric: tabular-nums; font-size: .875rem }
 .row .name, .row .now { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.row .name { font-weight: 600 } .row .now { color: var(--soft); font-size: .875rem }
+.row .name { font-weight: 600; display: flex; align-items: center } .row .name > span:first-child { overflow: hidden; text-overflow: ellipsis }
+.drm { flex: none; display: inline-block; margin-inline-start: 6px; padding: 0 5px; border: 1px solid var(--soft); border-radius: 4px; color: var(--soft); font-size: .72rem; font-weight: 700; line-height: 1.35; vertical-align: middle }
+.drm.yes { background: var(--soft); color: var(--bg) }
+ .row .now { color: var(--soft); font-size: .875rem }
 .row .progress { margin-top: 4px; height: 3px }
 .row.off .name { font-weight: 400; color: var(--soft) }
 .row .star { background: none; border: 0; width: 40px; height: 44px; display: grid; place-items: center; color: var(--soft); opacity: 0 }
@@ -221,9 +224,9 @@ body[data-view=live] #live { display: grid }
 details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--soft) }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 } dt { color: var(--soft) } dd { margin: 0; overflow-wrap: anywhere }
 
-/* A tutta larghezza: film, repliche, registrazioni. */
+/* Full width: films, catch-up, recordings. */
 body[data-view=watch] #stage { grid-column: 1 / -1; width: min(1200px, 100%); margin-inline: auto }
-/* Mentre si gira altrove il video resta in un angolo. */
+/* While browsing elsewhere the video stays in a corner. */
 body:not([data-view=live], [data-view=watch]) #stage { position: fixed; z-index: 4; right: 16px; bottom: 16px; width: 320px; padding: 0; overflow: hidden; border-radius: 12px; box-shadow: 0 6px 28px #000a }
 body:not([data-view=live], [data-view=watch]) :is(#about, #controls) { display: none }
 body:not([data-view=live], [data-view=watch]) #mini-open { display: block; position: absolute; inset: 0; width: 100%; background: none; border: 0 }
@@ -242,7 +245,7 @@ body[data-view=page] #page { display: block; overflow-y: auto; padding-bottom: 4
 .grid-row > button { position: absolute; top: 3px; bottom: 3px; text-align: start; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; overflow: clip; line-height: 1.3 }
 .grid-row > button:hover { background: var(--hover) } .grid-row > button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) } .grid-row > button.past { opacity: .75 }
 .grid-row > button b, .grid-row > button small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-/* Di un programma già cominciato si legge comunque il titolo. */
+/* The title of a programme already begun can still be read. */
 .grid-row > button :is(b, small) { position: sticky; left: 198px; width: fit-content; max-width: 100% }
 .grid-row > button b { font-weight: 600; font-size: .9375rem }
 .grid-row > .channel { position: sticky; left: 0; z-index: 2; width: 190px; height: 65px; top: 0; border: 0; border-inline-end: 1px solid var(--line); border-radius: 0; background: var(--panel); display: flex; align-items: center; gap: 10px; font-size: .9375rem }
@@ -309,9 +312,9 @@ const webAppJs = r'''
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// La pagina per guardare dal browser: accesso, canali, video. Guida, film,
-// registrazioni e ricerca stanno in library.js, il lettore in player.js.
-// I testi arrivano dalle playlist: si scrivono sempre come testo, mai HTML.
+// The page for watching from the browser: login, channels, video. Guide, films, recordings and
+// search are in library.js, the player in player.js. The texts come from the playlists: they are
+// always written as text, never HTML.
 'use strict';
 const VIEWER = 'palinsestra-web', LAST = 'palinsestra-web-last', VERSIONS = 'palinsestra-web-versions', ADMIN = 'palinsestra-token';
 const ALL = 'Tutti i canali', FAVORITES = 'Preferiti';
@@ -319,12 +322,12 @@ const ALL = 'Tutti i canali', FAVORITES = 'Preferiti';
 let me = null;             // { token, control, name, admin }
 let features = {};
 let channels = [], byId = new Map(), groups = [], playlists = [], numbered = false;
-let shown = [];            // canali dell'elenco, filtrati
+let shown = [];            // channels of the list, filtered
 let group = null, cursor = -1;
 let shared = { rev: 0, state: { favorites: {}, reminders: {}, series: {} } };
-const now = new Map();     // canale → { now, next, until }
+const now = new Map();     // channel → { now, next, until }
 
-// ------------------------------------------------------------------- mattoni
+// ----------------------------------------------------------- building blocks
 
 const ICONS = {
   tv: 'M3 6h18v12H3zM8 21h8', guide: 'M3 5h18v14H3zM3 10h18M9 10v9M15 10v9', film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4', series: 'M3 8h18v12H3zM8 3l4 5 4-5',
@@ -343,12 +346,12 @@ function icon(name, full) {
   e.append(p);
   return e;
 }
-/// Un elemento: make('p', { class: 'x', onclick }, 'testo', altro…).
+/// An element: make('p', { class: 'x', onclick }, 'text', others…).
 function make(tag, props, ...inside) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
     if (v === undefined || v === null || v === false) continue;
-    // `style` come attributo lo vieta la politica della pagina.
+    // The page's policy forbids `style` as an attribute.
     if (k === 'style') e.style.cssText = v;
     else if (k.startsWith('on') || k === 'value' || k === 'checked' || k === 'disabled') e[k] = v; else e.setAttribute(k, v === true ? '' : v);
   }
@@ -370,19 +373,19 @@ function say(text, act) {
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, act ? 30000 : 5000);
 }
 
-/// Richiesta al server. Con [control] vale il permesso di registrare.
+/// Request to the server. With [control] the recording permission applies.
 async function api(method, path, body, control) {
   const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + (control && me.control ? me.control : me.token) }, body: body === undefined ? undefined : JSON.stringify(body) })
     .catch(() => { throw new Error('Il server non risponde.'); });
   const data = await r.json().catch(() => null);
   if (r.status === 401 && !control) { leave(); throw new Error('Il tuo accesso non vale più: entra di nuovo.'); }
   if (!r.ok && !(r.status === 409 && data && data.state)) throw new Error((data && data.message) || 'Il server risponde con un errore (' + r.status + ').');
-  // Un altro dispositivo è arrivato prima: `data` è lo stato di adesso.
+  // Another device got there first: `data` is the current state.
   if (r.status === 409) data.conflict = true;
   return data;
 }
 const read = (path, control) => api('GET', path, undefined, control);
-/// Fa [work] e, se non riesce, dice perché.
+/// Does [work] and, if it fails, says why.
 async function attempt(work) { try { return await work(); } catch (e) { say(e.message); return undefined; } }
 
 function openCard(title, ...inside) {
@@ -394,7 +397,7 @@ const closeCard = () => { if ($('card').open) $('card').close(); };
 $('card').onclick = (e) => { if (e.target === $('card')) closeCard(); };
 $('card').querySelector('.close').append(icon('close'));
 
-// Un logo nero su fondo scuro sparirebbe: allora il fondo si schiarisce.
+// A black logo on a dark background would vanish: then the background is lightened.
 const sample = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 sample.canvas.width = sample.canvas.height = 24;
 function logo(c) {
@@ -412,14 +415,14 @@ function logo(c) {
         let clear = 0, dark = 0, seen = 0;
         for (let i = 0; i < data.length; i += 4) if (data[i + 3] < 40) clear++; else { seen++; if (data[i] + data[i + 1] + data[i + 2] < 220) dark++; }
         e.classList.toggle('light', clear > 40 && dark > seen * 0.3);
-      } catch { e.classList.add('light'); } // di un altro sito: non si può guardare dentro
+      } catch { e.classList.add('light'); } // from another site: we cannot look inside
     };
     image.src = c.logo;
   }
   return e;
 }
 
-// ------------------------------------------------------------------- accesso
+// --------------------------------------------------------------------- login
 
 let codeTurn = 0;
 async function showCode() {
@@ -443,15 +446,15 @@ async function showCode() {
   }
 }
 
-/// Entra con un token qualsiasi: quello di amministrazione non si usa per
-/// guardare, si tiene da parte per l'altra pagina.
+/// Logs in with any token: the administration one is not used for watching, it is kept aside for
+/// the other page.
 async function enter(token, remember) {
   const r = await fetch('web/me', { headers: { Authorization: 'Bearer ' + token } }).catch(() => { throw new Error('Il server non risponde.'); });
   if (r.status === 401) throw new Error('Il token non è valido: controlla di averlo copiato per intero.');
   if (!r.ok) throw new Error('Il server risponde con un errore (' + r.status + ').');
   me = await r.json();
   if (me.admin) {
-    try { sessionStorage.setItem(ADMIN, token); } catch { /* pazienza */ }
+    try { sessionStorage.setItem(ADMIN, token); } catch { /* never mind */ }
     if (remember) store.set(ADMIN, token);
   }
   store.set(VIEWER, JSON.stringify(me));
@@ -464,7 +467,7 @@ function leave() {
   me = null;
   store.set(VIEWER, null);
   store.set(ADMIN, null);
-  try { sessionStorage.removeItem(ADMIN); } catch { /* pazienza */ }
+  try { sessionStorage.removeItem(ADMIN); } catch { /* never mind */ }
   location.hash = '';
   location.reload();
 }
@@ -477,7 +480,7 @@ $('enter').onsubmit = (e) => {
 };
 $('leave').onclick = leave;
 
-// ------------------------------------------------------------------ percorsi
+// -------------------------------------------------------------------- routes
 
 const SECTIONS = [
   ['canali', 'tv', 'Canali'], ['guida', 'guide', 'Guida TV'], ['film', 'film', 'Film', () => features.films], ['serie', 'series', 'Serie', () => features.films],
@@ -511,7 +514,7 @@ $('search').onsubmit = (e) => {
   location.hash = '#/cerca/' + encodeURIComponent(text);
 };
 
-// -------------------------------------------------------------------- canali
+// ------------------------------------------------------------------ channels
 
 let loadTimer;
 async function begin() {
@@ -549,11 +552,11 @@ function makeGroups() {
   const lcn = channels.filter((c) => c.lcn || c.number).length ? [...channels].sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9)) : channels;
   const byName = new Map(), mine = favorites();
   for (const c of channels) { if (!byName.has(c.groupName)) byName.set(c.groupName, []); byName.get(c.groupName).push(c); }
-  // L'ordine di «Tutti» lo decide il server, uguale su TV e app: posizioni nell'elenco dei canali, con le
-  // versioni di quella playlist se il canale sta in più gruppi.
+  // The server decides the order of "All", the same on TV and app: positions in the channel list, with
+  // that playlist's versions if the channel is in several groups.
   const lists = playlists.filter((p) => p.channels.length), one = lists.length === 1;
   const whole = (p) => p.channels.map((x) => (typeof x === 'number' ? channels[x] : { ...channels[x.at], variants: x.variants }));
-  // Una chiave a parte: un gruppo della playlist può chiamarsi «Preferiti» o «Tutti i canali».
+  // A separate key: a group of the playlist may be called "Favourites" or "All channels".
   groups = [
     { key: ALL, name: ALL, list: one ? whole(lists[0]) : lcn.filter((c) => !c.again) },
     ...(mine.size ? [{ key: FAVORITES, name: FAVORITES, list: channels.filter((c) => mine.has(c.id)) }] : []),
@@ -605,9 +608,13 @@ const WHY = {
 };
 const SHORT = { drm: 'Protetto (DRM): non nel browser', dash: 'DASH: non nel browser', protocol: 'Non nel browser', plugin: 'Manca il componente WorldLiveTV' };
 
+// Protected by DRM: full if it is certain, only outlined if it is found out on opening.
+const DRM = { yes: ['DRM', 'Protetto (DRM): si guarda solo dove c\'è il modulo ufficiale, non si registra'], maybe: ['DRM?', 'Forse protetto (DRM): si scopre la prima volta che si apre'] };
+const drmMark = (c) => (DRM[c.drm] ? make('span', { class: 'drm ' + c.drm, role: 'img', 'aria-label': DRM[c.drm][1], title: DRM[c.drm][1] }, DRM[c.drm][0]) : '');
+
 const percent = (p) => { const a = Date.parse(p.start), b = Date.parse(p.stop); return Math.max(0, Math.min(100, (Date.now() - a) / (b - a) * 100)); };
 
-// Solo le righe visibili: una lista può avere decine di migliaia di canali.
+// Only the visible rows: a list can have tens of thousands of channels.
 const ROW = 64;
 function drawRows(empty) {
   const box = $('channels'), first = Math.max(0, Math.floor(box.scrollTop / ROW) - 4), last = Math.min(shown.length, first + Math.ceil(box.clientHeight / ROW) + 8);
@@ -617,7 +624,7 @@ function drawRows(empty) {
     const c = shown[i];
     let e = old.get(c.id);
     if (!e || e.channel !== c) {
-      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, c.name), make('div', { class: 'now' }), make('div', { class: 'progress' }, make('span'))),
+      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, make('span', null, c.name), drmMark(c)), make('div', { class: 'now' }), make('div', { class: 'progress' }, make('span'))),
         make('button', { type: 'button', class: 'star', tabindex: '-1', onclick: (x) => { x.stopPropagation(); toggleFavorite(c); } }, icon('star', true)));
       e.channel = c;
       e.onclick = () => { cursor = shown.indexOf(c); play(c); };
@@ -676,15 +683,15 @@ function askNow(list) {
       }
       if (document.body.dataset.view === 'live') drawRows();
       drawAbout();
-    } catch { /* senza guida si guarda lo stesso */ }
+    } catch { /* without a guide you can watch just the same */ }
   }, 200);
 }
 setInterval(() => { if (me && !document.hidden) { if (document.body.dataset.view === 'live') drawRows(); if (player.item && player.item.channel) askNow([player.item.channel]); drawAbout(); } }, 30000);
 
-// ------------------------------------------------- preferiti e promemoria
+// ----------------------------------------------- favourites and reminders
 
-/// Cambia lo stato in comune con le app; se intanto l'ha cambiato un altro
-/// dispositivo si riparte da ciò che c'è adesso.
+/// Changes the state shared with the apps; if another device has changed it in the meantime it
+/// starts again from what is there now.
 async function changeShared(change) {
   let state = await read('sync');
   for (let i = 0; i < 5; i++) {
@@ -724,7 +731,7 @@ setInterval(() => {
 const chosen = () => { try { return JSON.parse(store.get(VERSIONS)) || {}; } catch { return {}; } };
 const versionOf = (c) => (c.variants && (c.variants.find((v) => v.id === chosen()[c.id]) || c.variants[0])) || c;
 
-/// Guarda un canale.
+/// Watch a channel.
 function play(c, quiet) {
   if (!quiet) store.set(LAST, c.id);
   $('stage').hidden = false;
@@ -747,8 +754,8 @@ function play(c, quiet) {
   });
   opened();
 }
-let blocked = null;        // canale scelto che nel browser non va
-/// Guarda qualcosa che ha una fine: film, replica, registrazione.
+let blocked = null;        // chosen channel that does not work in the browser
+/// Watch something that has an end: film, catch-up, recording.
 function playItem(item) {
   closeCard();
   blocked = null;
@@ -787,7 +794,7 @@ function notice(text, busy, actions) {
   $('spin').firstElementChild.textContent = busy || '';
 }
 const linkActions = (c) => [['Copia il link per un altro lettore', () => showLink(c)]];
-/// YouTube e Twitch: solo col loro lettore ufficiale.
+/// YouTube and Twitch: only with their official player.
 function offer(o, c) {
   notice('«' + ((c || (player.item && player.item.channel) || {}).name || 'Questo canale') + '» si guarda su ' + o.service + '.', '', [['Apri ' + o.service, () => window.open(o.url, '_blank', 'noopener')]]);
 }
@@ -818,6 +825,7 @@ function drawAbout() {
     $('about-logo').replaceChildren(...(c ? [logo(c)] : []));
   }
   $('about-name').textContent = c ? (numbered && c.number ? c.number + ' · ' : '') + c.name : item.name;
+  if (c) $('about-name').append(drmMark(c));
   $('about-now').textContent = c ? (p.now ? p.now.title : c.groupName) : item.about || '';
   $('about-bar').hidden = !p.now;
   if (p.now) $('about-bar').firstElementChild.style.width = percent(p.now) + '%';
@@ -848,7 +856,7 @@ function drawFacts() {
 $('facts').ontoggle = drawFacts;
 setInterval(drawFacts, 2000);
 
-// Un canale: il link del server, e quello del fornitore solo a chi può.
+// A channel: the server's link, and the provider's only for those allowed.
 function showLink(c) {
   attempt(async () => {
     const { versions, provider } = await read('tv/link?channel=' + encodeURIComponent(c.id));
@@ -860,7 +868,7 @@ function showLink(c) {
   });
 }
 async function copy(text) {
-  try { await navigator.clipboard.writeText(text); say('Copiato.'); return; } catch { /* in http non c'è */ }
+  try { await navigator.clipboard.writeText(text); say('Copiato.'); return; } catch { /* not available over http */ }
   const f = make('textarea', { value: text });
   ($('card').open ? $('card') : document.body).append(f);
   f.select();
@@ -869,7 +877,7 @@ async function copy(text) {
   say(ok ? 'Copiato.' : 'Copia non riuscita: seleziona il link e premi Ctrl+C.');
 }
 
-// ------------------------------------------------------------------- comandi
+// ------------------------------------------------------------------ controls
 
 const labels = {
   'c-play': () => (player.video && !player.video.paused ? ['pause', 'Pausa'] : ['play', 'Riprendi']), 'c-back': () => ['back', 'Indietro di 10 secondi'], 'c-forward': () => ['forward', 'Avanti di 30 secondi'],
@@ -951,7 +959,7 @@ document.addEventListener('keydown', (e) => {
   if (act) { e.preventDefault(); awake(); act(); }
 });
 
-/// Riapre da dove si era rimasti, senza far partire niente da solo.
+/// Reopens where you left off, without starting anything by itself.
 function resume() {
   const c = byId.get(store.get(LAST));
   if (!c || player.item || c.blocked || c.official) return;
@@ -963,15 +971,15 @@ function resume() {
   askNow([c]);
 }
 
-// L'indirizzo personale porta il token dopo «#»: non arriva a nessun server, e
-// sparisce subito anche dalla barra e dalla cronologia.
+// The personal address carries the token after "#": it reaches no server, and disappears right away
+// from the address bar and the history too.
 (async () => {
   const given = /^#entra=([\w-]+)$/.exec(location.hash);
   if (given) {
     history.replaceState(null, '', location.pathname);
     try { await enter(given[1]); return; } catch (e) { say(e.message); }
   }
-  try { me = JSON.parse(store.get(VIEWER)); } catch { /* si entra di nuovo */ }
+  try { me = JSON.parse(store.get(VIEWER)); } catch { /* log in again */ }
   if (me && me.token) { me.admin = me.admin || !!store.get(ADMIN); begin(); } else { me = null; showCode(); }
 })();
 ''';
@@ -980,31 +988,31 @@ const webPlayerJs = r'''
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Il lettore nella pagina. Prova sempre prima il flusso così com'è; solo se il
-// browser non lo legge (o manca l'immagine, o l'audio) chiede al server di
-// prepararlo, e lui ricodifica soltanto la traccia che serve.
+// The player in the page. It always tries the stream as it is first; only if the browser cannot
+// read it (or the picture, or the sound, is missing) does it ask the server to prepare it, and the
+// server re-encodes only the track that needs it.
 'use strict';
 const $ = (id) => document.getElementById(id);
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* pazienza */ } },
+  set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* never mind */ } },
 };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const player = (() => {
   const mse = window.MediaSource || window.ManagedMediaSource;
   const canPlay = (type) => (mse ? mse.isTypeSupported(type) : !!document.createElement('video').canPlayType(type));
-  /// Che cosa legge questo browser oltre a H.264 e AAC, che leggono tutti.
+  /// What this browser reads besides H.264 and AAC, which everyone reads.
   const caps = Object.entries({
     hevc: 'video/mp4; codecs="hvc1.1.6.L120.90"', av1: 'video/mp4; codecs="av01.0.08M.08"', vp9: 'video/mp4; codecs="vp09.00.40.08"',
     ac3: 'audio/mp4; codecs="ac-3"', eac3: 'audio/mp4; codecs="ec-3"', mp3: 'audio/mpeg',
   }).filter(([, type]) => canPlay(type)).map(([name]) => name);
 
-  // Flussi che sappiamo già dover convertire: la volta dopo si parte subito
-  // da lì. «direct» = manca una traccia, ma è fatto così (una radio).
+  // Streams we already know must be converted: next time it starts from there right away. "direct"
+  // = a track is missing, but it is made that way (a radio).
   const MEMORY = 'palinsestra-web-convert';
   let memory = {};
-  try { memory = JSON.parse(store.get(MEMORY)) || {}; } catch { /* si ricomincia */ }
+  try { memory = JSON.parse(store.get(MEMORY)) || {}; } catch { /* start afresh */ }
   const recall = (id) => memory[id];
   function note(id, value) {
     delete memory[id];
@@ -1015,11 +1023,11 @@ const player = (() => {
 
   const keyOf = (x) => x.stream || x.id;
 
-  let turn = 0;            // cambia a ogni apertura: le risposte vecchie si ignorano
+  let turn = 0;            // changes at every opening: old responses are ignored
   let video = null, engine = null, session = null, probe = null, timers = [];
-  let item = null;         // che cosa si guarda
-  let state = {};          // come: { mode, reason, offset, duration, tracks, … }
-  let on = {};             // chi ascolta: change, notice, ended, progress
+  let item = null;         // what is being watched
+  let state = {};          // how: { mode, reason, offset, duration, tracks, … }
+  let on = {};             // who is listening: change, notice, ended, progress
   let volume = Number(store.get('palinsestra-web-volume') ?? 100), muted = false;
 
   const later = (ms, work) => { const t = setTimeout(work, ms); timers.push(t); return t; };
@@ -1030,7 +1038,7 @@ const player = (() => {
     timers.forEach(clearTimeout);
     timers = [];
     if (probe) { probe.abort(); probe = null; }
-    if (engine) { try { engine.destroy(); } catch { /* già chiuso */ } engine = null; }
+    if (engine) { try { engine.destroy(); } catch { /* already closed */ } engine = null; }
     if (video) {
       video.pause();
       video.removeAttribute('src');
@@ -1054,7 +1062,7 @@ const player = (() => {
   const position = () => (video ? (state.offset || 0) + video.currentTime : 0);
   const length = () => state.duration || (video && isFinite(video.duration) && !item.live ? (state.offset || 0) + video.duration : 0) || (item && item.total) || 0;
 
-  /// Guarda [next]. { id, live, kind, url(da secondi), request, total, at }
+  /// Watch [next]. { id, live, kind, url(from seconds), request, total, at }
   function open(next) {
     item = next;
     item.tries = 0;
@@ -1104,9 +1112,8 @@ const player = (() => {
       });
   }
 
-  /// Formato di un canale che l'indirizzo non dice: lo dice il server
-  /// aprendolo. La richiesta resta aperta finché il video non parte, così il
-  /// server riusa lo stesso collegamento.
+  /// Format of a channel the address does not tell: the server says so by opening it. The request
+  /// stays open until the video starts, so the server reuses the same connection.
   async function sniff(url, alive) {
     probe = new AbortController();
     const r = await fetch(url, { signal: probe.signal });
@@ -1128,7 +1135,7 @@ const player = (() => {
     if (!alive()) return;
     if (kind === 'hls') return hls(url, alive, at);
     if (kind === 'ts' && item.live) return ts(url, alive);
-    // Un file: il browser legge MP4 e WebM; gli altri contenitori no.
+    // A file: the browser reads MP4 and WebM; not the other containers.
     if (kind === 'file' && item.format && !['mp4', 'm4v', 'mov', 'webm', 'mp3', 'm4a'].includes(item.format)) throw new Error('contenitore');
     if (kind === 'ts') throw new Error('contenitore');
     if (at > 0 && item.shift) state.offset = at;
@@ -1140,7 +1147,7 @@ const player = (() => {
     await script('web/hls.js');
     if (!alive()) return;
     if (!Hls.isSupported()) {
-      // iPhone e iPad vecchi lo leggono da sé.
+      // Old iPhones and iPads read it by themselves.
       if (!video.canPlayType('application/vnd.apple.mpegurl')) throw Object.assign(new Error('Questo browser è troppo vecchio per guardare i canali.'), { final: true });
       video.src = url;
       return;
@@ -1154,7 +1161,7 @@ const player = (() => {
     engine.on(Hls.Events.ERROR, (_, d) => {
       if (!alive() || !d.fatal) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR && state.started && !healed) { healed = true; mine.recoverMediaError(); return; }
-      // Fuori dal suo evento: lì dentro non si può chiudere.
+      // Outside its event: it cannot be closed in there.
       setTimeout(() => { if (alive()) trouble(d.details); });
     });
     engine.loadSource(url);
@@ -1190,18 +1197,18 @@ const player = (() => {
 
   async function take(d, at, alive) {
     session = d.key;
-    // Un replay comincia già dal punto giusto: la durata non è del pezzo.
+    // A catch-up already begins from the right point: the duration is not the piece's.
     Object.assign(state, { offset: at, duration: item.shift ? item.total : d.duration, tracks: d.tracks, track: d.audio, heavy: !d.copyVideo, sound: d.audioCodec, video: d.video, copyAudio: d.copyAudio });
     if (!d.copyVideo || !d.copyAudio) note(keyOf(item), 'convert');
     on.notice(null, 'Un momento…');
     await hls(d.url, alive, at);
-    // Per `hls` un replay ha già spostato l'inizio: qui vale lo stesso punto.
+    // For `hls` a catch-up has already moved the beginning: the same point applies here.
     state.offset = at;
     on.change();
   }
 
-  /// Va, ma forse manca l'immagine o l'audio: formati che il browser salta
-  /// senza dirlo. Decide il server, guardando che cosa c'è davvero.
+  /// It works, but perhaps the picture or the sound is missing: formats the browser skips without
+  /// saying so. The server decides, by looking at what is really there.
   async function missing(alive) {
     const noPicture = !video.videoWidth;
     const noSound = (state.known && !state.sound) || (video.webkitAudioDecodedByteCount === 0) || video.mozHasAudio === false;
@@ -1209,17 +1216,17 @@ const player = (() => {
     const at = item.live ? 0 : position();
     let d;
     try { d = await ask(at); } catch { return; }
-    // Non c'era nulla da convertire: è una radio, o un video muto.
+    // There was nothing to convert: it is a radio, or a silent video.
     if (!alive() || (d.copyVideo && d.copyAudio && (noPicture ? !d.video : d.audio === null))) { drop(d.key); if (alive()) note(keyOf(item), 'direct'); return; }
-    if (engine) { try { engine.destroy(); } catch { /* già chiuso */ } engine = null; }
+    if (engine) { try { engine.destroy(); } catch { /* already closed */ } engine = null; }
     state.mode = 'convert';
     state.started = false;
     state.known = false;
     await take(d, at, alive).then(() => { if (alive()) return video.play(); }).catch(() => { if (alive()) trouble(); });
   }
 
-  /// Qualcosa non va: prima si prova a convertire, poi a convertire tutto, poi
-  /// si riprova con calma. Alla fine lo si dice.
+  /// Something is wrong: first try converting, then converting everything, then retry calmly. In
+  /// the end say so.
   function trouble(why) {
     const at = item.live ? 0 : position() || item.at || 0, { mode, started } = state;
     const ran = started && recall(keyOf(item)) !== undefined;
@@ -1239,14 +1246,14 @@ const player = (() => {
     on.change();
   }
 
-  /// Un video può fermarsi senza dare errore.
+  /// A video can stop without giving an error.
   function watch(alive, failed) {
     let last = -1, still = 0;
     const look = () => {
       if (!alive()) return;
       if (video.paused && state.started) still = 0;
       else if (video.currentTime !== last) { still = 0; last = video.currentTime; } else still++;
-      // Una conversione può metterci di più a partire.
+      // A conversion may take longer to start.
       if (still >= (state.started ? 6 : state.mode === 'convert' ? 16 : 7)) { failed('Il canale non manda più niente.'); return; }
       later(3000, look);
     };
@@ -1260,7 +1267,7 @@ const player = (() => {
     let ready = state.mode === 'direct' && !item.shift;
     for (let i = 0; i < video.buffered.length; i++) if (inside >= video.buffered.start(i) && inside < video.buffered.end(i)) ready = true;
     if (ready) { video.currentTime = inside; return; }
-    // Più in là di quanto è pronto: si ricomincia da quel punto.
+    // Further than what is ready: start again from that point.
     start(state.mode, to);
   }
 
@@ -1279,7 +1286,7 @@ const player = (() => {
     toggle() { if (video) { if (video.paused) video.play().catch(() => {}); else video.pause(); } },
     setVolume(v) { volume = Math.max(0, Math.min(100, v)); muted = false; store.set('palinsestra-web-volume', volume); if (video) { video.volume = volume / 100; video.muted = false; } on.change(); },
     mute() { muted = !muted; if (video) video.muted = muted; on.change(); },
-    /// Le lingue dell'audio: { list: [{ id, name }], now }.
+    /// The audio languages: { list: [{ id, name }], now }.
     audio() {
       const name = (code, i) => { try { return code ? new Intl.DisplayNames('it', { type: 'language' }).of(code) : 'Audio ' + (i + 1); } catch { return code; } };
       if (state.mode === 'convert' && state.tracks) return { list: state.tracks.map((t, i) => ({ id: t.index, name: name(t.language, i) })), now: state.track };
@@ -1297,15 +1304,15 @@ const webLibraryJs = r'''
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Tutto ciò che non è la diretta: guida a griglia, schede dei programmi,
-// replay, registrazioni, film e serie, ricerca. Usa i mattoni di app.js.
+// Everything that is not live: grid guide, programme pages, catch-up, recordings, films and series,
+// search. It uses the building blocks of app.js.
 'use strict';
 const library = (() => {
   const MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
   const section = (title, ...inside) => make('section', null, make('h2', null, title), ...inside);
   const midnight = (t) => new Date(t).setHours(0, 0, 0, 0);
 
-  // ----------------------------------------------------- programmi e replay
+  // ------------------------------------------------ programmes and catch-up
 
   const isLive = (p) => Date.parse(p.start) <= Date.now() && Date.parse(p.stop) > Date.now();
   const canReplay = (c, p) => c.replayDays && Date.parse(p.start) < Date.now() && Date.parse(p.start) > Date.now() - c.replayDays * DAY;
@@ -1315,7 +1322,7 @@ const library = (() => {
     const start = Math.floor(Date.parse(p.start) / 1000), end = Math.floor(Date.parse(p.stop) / 1000);
     playItem({
       id: 'replay-' + c.id + '-' + start, stream: 'replay-' + c.id, name: p.title || c.name, about: 'Da rivedere · ' + c.name + ' · ' + span(p), text: p.description, total: end - start,
-      // Per saltare si riapre l'archivio più avanti: vale con ogni fornitore.
+      // To seek, the archive is reopened further on: it works with every provider.
       shift: true,
       url: (at) => 'replay/' + c.id + '?token=' + encodeURIComponent(me.token) + '&start=' + (start + Math.floor(at)) + '&end=' + end,
       request: (at) => ({ kind: 'replay', id: c.id, start: start + Math.floor(at), end }),
@@ -1334,7 +1341,7 @@ const library = (() => {
     if (done) done();
   });
 
-  /// Registra adesso, per quanto si vuole.
+  /// Records now, for as long as you like.
   function recordCard(c, p) {
     const minutes = make('input', { type: 'number', id: 'rec-minutes', min: '1', max: '1440', value: '60' });
     const go = (stop, title) => record({ channel: c.id, title, stop: new Date(stop).toISOString() }, closeCard);
@@ -1368,7 +1375,7 @@ const library = (() => {
       over && !canReplay(c, p) && make('p', { class: 'note' }, 'È già finito, e questo canale non ha un archivio per rivederlo.')));
   }
 
-  /// I programmi di un canale, da ieri a tre giorni.
+  /// A channel's programmes, from yesterday to three days ahead.
   function channelCard(c) {
     const box = make('div', { class: 'items' }, make('p', { class: 'note' }, 'Carico la guida…'));
     openCard('Programmi di ' + c.name, box);
@@ -1383,11 +1390,11 @@ const library = (() => {
     });
   }
 
-  // ------------------------------------------------------- guida a griglia
+  // ------------------------------------------------------------ grid guide
 
   const LINE = 66, TOP = 34;
   let gridDay = 0, gridGroup = null, gridList = [], blocks = new Map(), gridTimer;
-  const scale = () => (innerWidth < 760 ? 3 : 4.4);          // pixel al minuto
+  const scale = () => (innerWidth < 760 ? 3 : 4.4);          // pixels per minute
   const side = () => (innerWidth < 760 ? 104 : 190);
 
   function guide() {
@@ -1422,7 +1429,7 @@ const library = (() => {
       if (!list) missing.push(c);
       if (e && e.dataset.state === state) continue;
       if (e) e.remove();
-      e = make('div', { class: 'grid-row', 'data-id': c.id, 'data-state': state }, make('button', { type: 'button', class: 'channel', onclick: () => channelCard(c) }, logo(c), make('span', null, c.name)));
+      e = make('div', { class: 'grid-row', 'data-id': c.id, 'data-state': state }, make('button', { type: 'button', class: 'channel', onclick: () => channelCard(c) }, logo(c), make('span', null, c.name), drmMark(c)));
       e.style.top = TOP + i * LINE + 'px';
       e.style.width = side() + 1440 * scale() + 'px';
       for (const p of list || []) {
@@ -1453,10 +1460,10 @@ const library = (() => {
   }
   let frame = 0;
   $('grid').onscroll = () => { frame ||= requestAnimationFrame(() => { frame = 0; drawGrid(); }); };
-  // La guida si aggiorna sul server: ogni tanto si rilegge.
+  // The guide is updated on the server: every now and then it is read again.
   setInterval(() => { blocks = new Map(); if (me && document.body.dataset.view === 'guide' && !document.hidden) guide(); }, 15 * MINUTE);
 
-  // --------------------------------------------------------- registrazioni
+  // ------------------------------------------------------------ recordings
 
   const endRecording = (r, done) => attempt(async () => {
     if (r.state === 'recording') await api('POST', 'v1/recordings/' + r.id + '/stop', undefined, true);
@@ -1494,9 +1501,9 @@ const library = (() => {
     pageTimer = setTimeout(() => { if (!document.hidden && !$('card').open && !$('page').contains(document.activeElement)) again(); else pageTimer = setTimeout(again, 10000); }, 10000);
   }
 
-  // --------------------------------------------------------- film e serie
+  // ----------------------------------------------------- films and series
 
-  // Film cominciati, visti e «La mia lista»: in comune tra i dispositivi.
+  // Films begun, watched and "My list": shared among the devices.
   const seen = { entries: new Map(), list: new Map() };
   const keyOf = (x) => x.kind + '/' + x.id;
   const takeSeen = (data) => { for (const part of ['entries', 'list']) seen[part] = new Map(data[part].filter((x) => !x.removed).map((x) => [keyOf(x), x])); };
@@ -1507,7 +1514,7 @@ const library = (() => {
     return api('POST', 'viewing', { [part]: all }).then(takeSeen).catch(() => {});
   }
   let savedAt = 0;
-  /// Ricorda dove si è arrivati.
+  /// Remembers where you got to.
   function save(force) {
     const { item } = player, at = player.position(), total = player.length();
     if (!item || !item.entry || !total || at < 10 || !player.state.started || (!force && Date.now() - savedAt < 15000)) return;
@@ -2054,12 +2061,12 @@ const adminJs = r'''
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Pagina di amministrazione, senza dipendenze né richieste verso l'esterno. I
-// dati arrivano dall'API e si scrivono sempre come testo, mai come HTML.
+// Administration page, without dependencies or requests to the outside. The data come from the API
+// and are always written as text, never as HTML.
 'use strict';
 const $ = (id) => document.getElementById(id);
 const KEY = 'palinsestra-token';
-// Fino alla chiusura del browser, o per sempre se chi amministra lo chiede.
+// Until the browser is closed, or for ever if the administrator asks for it.
 const memory = (kind) => { try { return window[kind].getItem(KEY); } catch { return null; } };
 let admin = memory('sessionStorage') || memory('localStorage') || '';
 function keep(token, always) {
@@ -2067,7 +2074,7 @@ function keep(token, always) {
   try {
     for (const s of [sessionStorage, localStorage]) s.removeItem(KEY);
     if (token) (always ? localStorage : sessionStorage).setItem(KEY, token);
-  } catch { /* senza memoria si rientra ogni volta */ }
+  } catch { /* without storage you log in again every time */ }
 }
 let timer = null;
 
@@ -2093,7 +2100,7 @@ const size = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : (n / 1e6).toFixed(1
 
 function list(id, items, empty) {
   const ul = $(id);
-  // Il focus resta sul pulsante appena usato anche se l'elenco si ridisegna.
+  // The focus stays on the button just used even if the list is redrawn.
   const focused = ul.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
   ul.replaceChildren(...(items.length ? items : [{ title: empty }]).map((item) => {
     const li = document.createElement('li');
@@ -2127,7 +2134,7 @@ async function run(button, action) {
   finally { button.disabled = false; }
 }
 
-// Stima a 8 Mbit/s, tipica di un canale HD.
+// Estimate at 8 Mbit/s, typical of an HD channel.
 function showSpace(s) {
   const spare = s.free - s.minFree;
   const hours = Math.floor(spare / 3.6e9);
@@ -2148,7 +2155,7 @@ function facts(all) {
   }));
 }
 
-/// Ciò che chiede attenzione, in cima alla panoramica.
+/// What calls for attention, at the top of the overview.
 const alerts = { server: [], sources: [], guides: [] };
 function showAlerts() {
   const all = [...alerts.server, ...alerts.sources, ...alerts.guides];
@@ -2183,10 +2190,10 @@ function showStatus(s) {
   })), 'Nessuno sta guardando.');
 }
 
-// ------------------------------------------------------------ aggiornamenti
+// ------------------------------------------------------------------ updates
 
 const modifications = (n) => n === 1 ? 'Una modifica' : n + ' modifiche';
-// I passi dello script, nell'ordine in cui li racconta.
+// The script's steps, in the order in which it reports them.
 const updateSteps = { asked: [0, 'Avvio l\'aggiornamento…'], download: [1, 'scarico le novità'], packages: [2, 'preparo il sistema'], tools: [3, 'preparo gli strumenti'], build: [4, 'compilo il server: è la parte più lunga'], install: [5, 'installo e riavvio: la pagina torna da sola tra poco'] };
 let updating = false;
 
@@ -2195,7 +2202,7 @@ function showUpdate(u) {
   $('update-version').textContent = u.known
     ? 'Versione installata: del ' + when(u.date) + ' (' + u.commit + ')'
     : 'Questo server non sa che versione è: è stato installato a mano, oppure prima che gli script lo scrivessero. Aggiornalo una volta come spiegato qui sotto: da lì in poi lo trovi scritto qui.';
-  // Appena finito: la pagina stessa può essere cambiata.
+  // Just finished: the page itself may have changed.
   if (updating && job.step === 'done') { location.reload(); return; }
   updating = !!step;
   const done = job.step === 'done' ? ' L\'ultimo aggiornamento fatto da qui è riuscito, ' + when(job.at) + '.' : '';
@@ -2221,7 +2228,7 @@ function showUpdate(u) {
   }));
   $('update-run').hidden = !u.canRun || !!step || u.stage !== 'available';
   $('update-check').hidden = !u.known || !!step;
-  // A mano: dove il pulsante non c'è, o quando non ce l'ha fatta.
+  // By hand: where the button is not there, or when it did not make it.
   const manual = !step && (!u.canRun || job.step === 'failed' || job.step === 'ignored');
   $('update-manual').hidden = !manual;
   $('update-how').textContent = u.kind === 'docker'
@@ -2283,9 +2290,9 @@ function showRecordings(all) {
   })), 'Nessuna registrazione.');
 }
 
-// Nomi uguali distinti dal gruppo.
+// Equal names told apart by the group.
 async function loadChannels() {
-  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, label: c.name + ' — ' + c.group.join(' › ') }));
+  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, drm: c.drm, label: c.name + ' — ' + c.group.join(' › ') }));
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
   // Per le regole: anche i gruppi, con i loro sottogruppi.
   groupPlaces = new Map();
@@ -2293,7 +2300,7 @@ async function loadChannels() {
   $('rule-places').replaceChildren(...[...groupPlaces.keys(), ...channels.map((c) => c.label)].map((v) => { const o = document.createElement('option'); o.value = v; return o; }));
 }
 
-// Al massimo 50 righe per volta: una playlist può avere decine di migliaia di canali.
+// At most 50 rows at a time: a playlist can have tens of thousands of channels.
 let shownChannels = 0;
 function showChannels(more) {
   const words = $('channel-text').value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -2318,7 +2325,7 @@ function plainButton(text, label, action) {
 
 function channelRow(c) {
   const li = document.createElement('li'), box = document.createElement('div'), group = document.createElement('small');
-  group.textContent = c.group + (c.variants > 1 ? ' · ' + c.variants + ' versioni' : '');
+  group.textContent = c.group + (c.variants > 1 ? ' · ' + c.variants + ' versioni' : '') + (c.drm === 'yes' ? ' · DRM: protetto, il server non lo passa né lo registra' : c.drm ? ' · DRM? Forse protetto: si scopre aprendolo' : '');
   box.append(c.name, group);
   const links = document.createElement('div');
   links.className = 'links';
@@ -2326,7 +2333,7 @@ function channelRow(c) {
   const b = plainButton('Link', 'Link di ' + c.name, async () => {
     if (links.hidden) {
       b.disabled = true;
-      // Fuori da v1: lo stesso indirizzo che usano le TV e le app.
+      // Outside v1: the same address used by TVs and apps.
       try { drawLinks(links, c, (await api('GET', '../tv/link?channel=' + encodeURIComponent(c.id))).versions, false); }
       catch (e) { say(e.message, true); return; }
       finally { b.disabled = false; }
@@ -2365,7 +2372,7 @@ function drawLinks(box, c, versions, open) {
 }
 
 async function copyText(text, done) {
-  try { await navigator.clipboard.writeText(text); return say(done); } catch { /* In http gli appunti moderni non ci sono. */ }
+  try { await navigator.clipboard.writeText(text); return say(done); } catch { /* Over http the modern clipboard is not available. */ }
   const back = document.activeElement, field = document.createElement('textarea');
   field.value = text;
   document.body.append(field);
@@ -2581,7 +2588,7 @@ async function editUser(u) {
   showUserLinks(u);
   $('user-rename').value = u.name;
   for (const k of ['recordings', 'films', 'record', 'providerLinks']) $('user-' + k).checked = u[k];
-  // Anche i gruppi nascosti che ora non ci sono: non si perdono salvando.
+  // The hidden groups that do not exist now too: they are not lost when saving.
   $('user-groups').replaceChildren(...[...new Set([...groups, ...u.hiddenGroups])].map((g) => {
     const label = document.createElement('label');
     const box = document.createElement('input');
@@ -2614,7 +2621,7 @@ function showSettings(s) {
   const m = margins(s.marginBefore, s.marginAfter);
   $('rec-margins').textContent = m ? 'All\'orario che scegli si aggiungono i margini: ' + m + '. Si cambiano in Impostazioni generali.' : '';
   for (const k of settingKeys) {
-    // Mai sopra a quello che si sta scrivendo.
+    // Never on top of what is being typed.
     if (!$('settings').contains(document.activeElement)) $('set-' + k).value = s[k];
     $('set-' + k).placeholder = s.defaults[k];
   }
@@ -2974,7 +2981,7 @@ $('add-device').onsubmit = (e) => {
   });
 };
 $('open-lists').onclick = (e) => run(e.target, async () => {
-  // La pagina ha un permesso suo: il token di amministrazione resta qui.
+  // The page has its own permission: the administration token stays here.
   localStorage.setItem('palinsestra-remote', (await api('POST', 'lists')).token);
   location.href = 'lists/';
   return 'Apro…';
@@ -3057,13 +3064,13 @@ for (const [form, path, label] of [['source', 'sources', 'Playlist aggiunta.'], 
     });
   };
 }
-// WorldLiveTV: elenco e indirizzo li dà il suo componente, qui si spunta soltanto.
+// WorldLiveTV: its component gives the list and the address, here you only tick.
 $('wl-open').onclick = async (e) => {
   e.target.disabled = true;
   say('Chiedo l\'elenco a WorldLiveTV…');
   try {
     const { lists, chosen } = await api('GET', 'worldlive');
-    // Una playlist WorldLiveTV c'è già: si riaprono le sue scelte e si salva su quella.
+    // A WorldLiveTV playlist is already there: its choices are reopened and saved on it.
     const [editing, had] = Object.entries(chosen)[0] || [null, {}];
     $('wl-form').dataset.id = editing || '';
     $('wl-form').querySelector('button').textContent = editing ? 'Salva le scelte' : 'Aggiungi le liste scelte';
@@ -3118,10 +3125,10 @@ for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () =
   catch { say(document.execCommand('copy') ? 'Copiato.' : 'Premi Ctrl+C per copiare.'); }
 };
 
-// ------------------------------------------------------------------ sezioni
+// ----------------------------------------------------------------- sections
 
-// Una sezione alla volta, scelta dal menù; il nome sta nell'indirizzo, così
-// «indietro» e i segnalibri funzionano.
+// One section at a time, chosen from the menu; the name is in the address, so "back" and bookmarks
+// work.
 const pages = [...document.querySelectorAll('#sections > section')];
 const titleOf = (s) => s.querySelector('h2').textContent;
 function showSection() {
@@ -3143,7 +3150,7 @@ $('menu').replaceChildren(...pages.flatMap((s) => {
 addEventListener('hashchange', showSection);
 showSection();
 
-// La ricerca guarda titoli, campi e pulsanti di tutte le sezioni.
+// The search looks at titles, fields and buttons of all the sections.
 const flat = (t) => t.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 const entries = pages.flatMap((s) => [...s.querySelectorAll('h2, h3, label, summary, legend, button[id], form > button, p')].map((e) => ({ s, e, text: e.textContent.trim() }))).filter((x) => x.text);
 $('find').oninput = () => {

@@ -44,6 +44,9 @@ final class ServedChannel {
 
   ChannelVariant get _first => chosen ?? node.primary;
 
+  /// What is known about its DRM: see [ChannelNode.protectionFrom].
+  Protection get protection => node.protectionFrom(_first);
+
   /// On YouTube or Twitch: it is neither relayed nor recorded, the viewer opens
   /// it with the official player.
   OfficialVideo? get official => OfficialVideo.of(_first.entry.streamUrl);
@@ -165,6 +168,7 @@ String buildPlaylist(
     attribute('tvg-shift', e.attribute('tvg-shift'));
     attribute('radio', e.attribute('radio'));
     attribute('group-title', c.group.join(' | '));
+    attribute(Protection.attribute, c.protection.code);
     if (c.replay case (_, final info)) {
       attribute('catchup', 'default');
       attribute('catchup-days', '${info.days ?? CatchupInfo.defaultDays}');

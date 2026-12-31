@@ -84,6 +84,7 @@ final class PalinsestraServer {
       File('$root/settings.json'),
       log,
     );
+    ProtectionMemory.current = ProtectionMemory(File('$root/protection.json'));
     final server = PalinsestraServer._(
       config,
       tokens,
@@ -288,6 +289,13 @@ final class PalinsestraServer {
         numbers: ChannelNumbers(lists.numbers),
       );
       _tree = library.root;
+      if (hub.resolver case final WltvCatalog component) {
+        unawaited(
+          ProtectionMemory.current
+              .prepare(library, component)
+              .onError<WltvException>((_, _) {}),
+        );
+      }
     }
     devices.sync.libraryChanged();
   }
@@ -1814,10 +1822,7 @@ final class PalinsestraServer {
       case ('POST', ['rules', 'import']):
         try {
           final body = await _body(req, max: 1024 * 1024);
-          final n = await auto.import(
-            body,
-            check: (r) => _checked(r, viewer),
-          );
+          final n = await auto.import(body, check: (r) => _checked(r, viewer));
           return await _json(res, {'imported': n, 'rules': _rules(viewer)});
         } on FormatException catch (e) {
           throw ApiError(400, 'invalid', e.message);
@@ -2063,6 +2068,7 @@ final class PalinsestraServer {
           'number': index.numbers.of(c.node) ?? c.node.primary.entry.tvgChno,
           'guideId': c.node.primary.epgId,
           'variants': c.node.variants.length,
+          'drm': ?c.protection.code,
           'relayed': c.relayable(hub.resolver).isNotEmpty,
           'now': _programme(now[_guideKey(c)]?.now),
           'next': _programme(now[_guideKey(c)]?.next),
@@ -2103,6 +2109,7 @@ final class PalinsestraServer {
             'id': v.chosen == primary ? c.id : v.id,
             'name': v.chosen!.title,
             'kind': tvKind(v, hub.resolver),
+            'drm': ?v.chosen!.protection.code,
             'safe': v.chosen!.failoverClass == primary.failoverClass,
           },
       ];
@@ -2119,6 +2126,7 @@ final class PalinsestraServer {
         'logo': c.node.primary.entry.tvgLogo,
         'kind': tvKind(c, hub.resolver),
         if (all) 'blocked': ?_blocked(c),
+        'drm': ?c.protection.code,
         // It does not go through the server: the TV opens the official app or
         // page.
         if (c.relayable(hub.resolver).isEmpty) 'official': ?official?.toLink(),
@@ -2201,6 +2209,7 @@ final class PalinsestraServer {
             'id': p.channel.id,
             'name': node.primary.title,
             'kind': tvKind(p.channel, hub.resolver),
+            'drm': ?node.primary.protection.code,
             if (p.channel.relayable(hub.resolver).isEmpty)
               'official': ?p.channel.official?.toLink(),
             'safe': sure,

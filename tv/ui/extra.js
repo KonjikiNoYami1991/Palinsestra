@@ -614,7 +614,7 @@ function recordNow(c, done) {
   const now = (programmes.get(c.id) || {}).now, minutes = (n) => new Date(Date.now() + n * 60000).toISOString();
   const go = (stop, title) => () => record({ channel: c.id, title, stop }).then(() => { if (done) done(); });
   const mine = recordings.find((r) => r.channelId === c.id && r.state === 'recording');
-  choose('Registra ' + c.name, '', [
+  choose('Registra ' + c.name, c.drm === 'yes' ? 'È protetto da DRM: non si può registrare.' : c.drm ? 'Potrebbe essere protetto da DRM: in quel caso non si registra.' : '', [
     ...(mine ? [['Ferma «' + mine.title + '»', () => endRecording(mine).then(() => { if (done) done(); })]] : []),
     ...(now && Date.parse(now.stop) > Date.now() ? [['Fino alla fine di «' + now.title + '» (' + hour(now.stop) + ')', go(now.stop, now.title)]] : []),
     ['30 minuti', go(minutes(30))], ['Un\'ora', go(minutes(60))], ['2 ore', go(minutes(120))], ['3 ore', go(minutes(180))], ['Annulla', null],

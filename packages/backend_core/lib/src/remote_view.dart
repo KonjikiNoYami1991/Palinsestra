@@ -325,6 +325,7 @@ class RemoteView {
               !library.numbers.containsKey(c.key.value),
           variants: c.variants.length,
           geo: c.geoBlocked,
+          drm: c.protection.code,
           shown: true,
         ),
     ];
@@ -343,6 +344,7 @@ class RemoteView {
           nolcn: false,
           variants: 1,
           geo: NameMarks.geoBlocked(i.title),
+          drm: null,
           shown: whole,
         ));
       }
@@ -360,6 +362,7 @@ class RemoteView {
             'number': c.number,
             if (c.variants > 1) 'variants': c.variants,
             if (c.geo) 'geo': true,
+            'drm': ?c.drm,
             if (c.nolcn) 'nolcn': true,
             'shown': c.shown,
             ...?ruleOf?.call('c:${c.key}'),

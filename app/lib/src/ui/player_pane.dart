@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, PointerHoverEvent, PointerScrollEvent;
 import 'package:library_core/library_core.dart'
-    show ChannelNode, ChannelVariant;
+    show ChannelNode, ChannelVariant, Protection;
 import 'package:material_ui/material_ui.dart';
 
 import '../folders.dart';
@@ -1223,7 +1223,7 @@ class _InfoBar extends StatelessWidget {
         if (variant.source.name.isNotEmpty) variant.source.name,
       ],
       if (variant.geoBlocked && i == null) 'bloccato per Paese',
-      if (variant.drm != null) 'protetto (DRM)',
+      if (variant.protection == Protection.protected) 'protetto (DRM)',
       if (vpn?.profileOf(variant.route) case final p?) 'VPN «${p.name}»',
     ].join(' · ');
     Widget line(String key, String text, Color color) => Padding(

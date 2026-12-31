@@ -296,11 +296,11 @@ class LocalServer {
     const channels = found.map((all) => {
       const versions = freeFirst([].concat(...all.map((f) => f.entry.variants || [f.entry])), (v) => v.name), e = versions[0], who = certain(e);
       byId.set(e.id, e);
-      const c = Object.assign({ id: e.id, name: clean(e.name), group: e.group ? [e.group] : [], logo: e.logo ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
+      const c = Object.assign({ id: e.id, name: clean(e.name), group: e.group ? [e.group] : [], logo: e.logo ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, drm: e.drm, geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
       if (versions.length > 1) {
         // If one drops it switches to another by itself only if it is certainly the same channel;
         // the others are chosen by hand.
-        c.variants = versions.map((v) => { byId.set(v.id, v); heads.set(v.id, e.id); return { id: v.id, name: clean(v.name), kind: v.kind, official: v.official, geo: geoBlocked(v.name) || undefined, safe: v === e || (!!who && certain(v) === who) }; });
+        c.variants = versions.map((v) => { byId.set(v.id, v); heads.set(v.id, e.id); return { id: v.id, name: clean(v.name), kind: v.kind, official: v.official, drm: v.drm, geo: geoBlocked(v.name) || undefined, safe: v === e || (!!who && certain(v) === who) }; });
       }
       // Already seen in another group: in "All channels" it is not repeated.
       if (who) { if (known.has(who)) c.again = true; else known.add(who); }
@@ -334,7 +334,7 @@ class LocalServer {
         // automatically: it can only be chosen.
         const sure = !!certain(found[all[0]][0].entry);
         const versions = [].concat(...all.map((at, i) => {
-          const c = channels[at], own = c.variants || [{ id: c.id, name: c.name, kind: c.kind, official: c.official, geo: c.geo, safe: true }];
+          const c = channels[at], own = c.variants || [{ id: c.id, name: c.name, kind: c.kind, official: c.official, drm: c.drm, geo: c.geo, safe: true }];
           return i && !sure ? own.map((v) => Object.assign({}, v, { safe: false })) : own;
         }));
         return { at: all[0], variants: versions.filter((v) => !v.geo).concat(versions.filter((v) => v.geo)) };

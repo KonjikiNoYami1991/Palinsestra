@@ -17,6 +17,7 @@ import '../playback.dart';
 import '../reminders.dart';
 import '../server_recorder.dart';
 import 'context_menu.dart';
+import 'drm_badge.dart';
 import 'guide_search_page.dart';
 import 'guides_dialog.dart';
 import 'home_page.dart' show ChannelLogo;
@@ -803,7 +804,9 @@ class _GuideRow extends StatelessWidget {
                               maxLines: 1,
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
-                          )
+                          ),
+                        if (narrow)
+                          DrmBadge(channel.protection)
                         else ...[
                           const SizedBox(width: 8),
                           Expanded(
@@ -813,6 +816,7 @@ class _GuideRow extends StatelessWidget {
                               maxLines: 2,
                             ),
                           ),
+                          DrmBadge(channel.protection),
                         ],
                       ],
                     ),

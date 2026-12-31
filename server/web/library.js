@@ -126,7 +126,7 @@ const library = (() => {
       if (!list) missing.push(c);
       if (e && e.dataset.state === state) continue;
       if (e) e.remove();
-      e = make('div', { class: 'grid-row', 'data-id': c.id, 'data-state': state }, make('button', { type: 'button', class: 'channel', onclick: () => channelCard(c) }, logo(c), make('span', null, c.name)));
+      e = make('div', { class: 'grid-row', 'data-id': c.id, 'data-state': state }, make('button', { type: 'button', class: 'channel', onclick: () => channelCard(c) }, logo(c), make('span', null, c.name), drmMark(c)));
       e.style.top = TOP + i * LINE + 'px';
       e.style.width = side() + 1440 * scale() + 'px';
       for (const p of list || []) {

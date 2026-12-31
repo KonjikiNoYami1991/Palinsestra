@@ -33,6 +33,8 @@ _HICCUP_WITHIN = 8.0
 # Expiry written in the address, in seconds since 1970 (Akamai: `exp=`; others: `expires=`).
 _EXPIRES = re.compile(r"\b(?:exp|expires?|e)=(\d{10})(?!\d)", re.IGNORECASE)
 _EXPIRES_MARGIN = 30.0
+# Code that may ask for a licence, or that reading alone cannot settle.
+_LICENSED = re.compile(r"licen[sc]e|setattr|__dict__|importlib|__import__", re.IGNORECASE)
 # YouTube and Twitch channels: whoever asks for the link opens them with their official player.
 _OFFICIAL = re.compile(r"plugin://plugin\.video\.(youtube|twitch)/", re.IGNORECASE)
 
@@ -198,6 +200,30 @@ class Resolver:
         them)."""
         raw, _ = self._run_worker(plugin_url.Route("lists", "none"), None)
         return list((raw or {}).get("lists") or [])
+
+    def unprotected(self) -> list[str]:
+        """Broadcasters whose code never touches a licence: their channels are surely without DRM.
+
+        It only reads the add-on's files: no site is contacted. When in doubt a broadcaster is left
+        out, because its channels are only known once opened.
+        """
+        installed = self.store.current()
+        if installed is None:
+            raise ResolveError("not_installed", "addon WorldLiveTV non ancora scaricato")
+        sources = {
+            path.stem: path.read_text(encoding="utf-8", errors="replace")
+            for path in (Path(installed.path) / "broadcaster").glob("*.py")
+        }
+        doubtful = {name for name, text in sources.items() if _LICENSED.search(text)}
+        # Those that lean on a doubtful one are doubtful too.
+        while more := {
+            name
+            for name, text in sources.items()
+            if name not in doubtful
+            and any(re.search(rf"\bimport\b.*\b{other}\b", text) for other in doubtful)
+        }:
+            doubtful |= more
+        return sorted(name for name in sources.keys() - doubtful if not name.startswith("_"))
 
     def list_url(self, picks: dict[str, list[str]]) -> str:
         """Address of the list with the chosen lists and groups (the add-on composes it)."""

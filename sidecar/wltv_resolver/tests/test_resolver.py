@@ -49,6 +49,13 @@ class ResolverTest(unittest.TestCase):
         s = self.resolver().resolve(P + "drm/x")
         self.assertEqual((s.drm.system, s.manifest), ("widevine", "dash"))
 
+    def test_unprotected_broadcasters(self):
+        free = self.resolver().unprotected()
+        self.assertIn("fake", free)
+        self.assertNotIn("drm", free)
+        # It imports a broadcaster that uses a licence: only opening it tells.
+        self.assertNotIn("viadrm", free)
+
     def test_youtube_and_player_fallback(self):
         r = self.resolver()
         self.assertEqual(

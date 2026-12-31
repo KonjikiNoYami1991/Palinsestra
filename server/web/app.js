@@ -297,6 +297,10 @@ const WHY = {
 };
 const SHORT = { drm: 'Protetto (DRM): non nel browser', dash: 'DASH: non nel browser', protocol: 'Non nel browser', plugin: 'Manca il componente WorldLiveTV' };
 
+// Protected by DRM: full if it is certain, only outlined if it is found out on opening.
+const DRM = { yes: ['DRM', 'Protetto (DRM): si guarda solo dove c\'è il modulo ufficiale, non si registra'], maybe: ['DRM?', 'Forse protetto (DRM): si scopre la prima volta che si apre'] };
+const drmMark = (c) => (DRM[c.drm] ? make('span', { class: 'drm ' + c.drm, role: 'img', 'aria-label': DRM[c.drm][1], title: DRM[c.drm][1] }, DRM[c.drm][0]) : '');
+
 const percent = (p) => { const a = Date.parse(p.start), b = Date.parse(p.stop); return Math.max(0, Math.min(100, (Date.now() - a) / (b - a) * 100)); };
 
 // Only the visible rows: a list can have tens of thousands of channels.
@@ -309,7 +313,7 @@ function drawRows(empty) {
     const c = shown[i];
     let e = old.get(c.id);
     if (!e || e.channel !== c) {
-      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, c.name), make('div', { class: 'now' }), make('div', { class: 'progress' }, make('span'))),
+      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, make('span', null, c.name), drmMark(c)), make('div', { class: 'now' }), make('div', { class: 'progress' }, make('span'))),
         make('button', { type: 'button', class: 'star', tabindex: '-1', onclick: (x) => { x.stopPropagation(); toggleFavorite(c); } }, icon('star', true)));
       e.channel = c;
       e.onclick = () => { cursor = shown.indexOf(c); play(c); };
@@ -510,6 +514,7 @@ function drawAbout() {
     $('about-logo').replaceChildren(...(c ? [logo(c)] : []));
   }
   $('about-name').textContent = c ? (numbered && c.number ? c.number + ' · ' : '') + c.name : item.name;
+  if (c) $('about-name').append(drmMark(c));
   $('about-now').textContent = c ? (p.now ? p.now.title : c.groupName) : item.about || '';
   $('about-bar').hidden = !p.now;
   if (p.now) $('about-bar').firstElementChild.style.width = percent(p.now) + '%';

@@ -128,7 +128,10 @@ void main() {
         ..unlinkVariant(a)
         ..unlinkVariant(b)
         ..unlinkVariant(c);
-      expect(store.loadRules().confirmedLinks, isEmpty); // d would be left alone
+      expect(
+        store.loadRules().confirmedLinks,
+        isEmpty,
+      ); // d would be left alone
     });
 
     test('eliminare una sorgente toglie le sue regole', () {

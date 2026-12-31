@@ -232,7 +232,7 @@ function showRecordings(all) {
 
 // Equal names told apart by the group.
 async function loadChannels() {
-  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, label: c.name + ' — ' + c.group.join(' › ') }));
+  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, drm: c.drm, label: c.name + ' — ' + c.group.join(' › ') }));
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
   // Per le regole: anche i gruppi, con i loro sottogruppi.
   groupPlaces = new Map();
@@ -265,7 +265,7 @@ function plainButton(text, label, action) {
 
 function channelRow(c) {
   const li = document.createElement('li'), box = document.createElement('div'), group = document.createElement('small');
-  group.textContent = c.group + (c.variants > 1 ? ' · ' + c.variants + ' versioni' : '');
+  group.textContent = c.group + (c.variants > 1 ? ' · ' + c.variants + ' versioni' : '') + (c.drm === 'yes' ? ' · DRM: protetto, il server non lo passa né lo registra' : c.drm ? ' · DRM? Forse protetto: si scopre aprendolo' : '');
   box.append(c.name, group);
   const links = document.createElement('div');
   links.className = 'links';

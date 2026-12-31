@@ -22,6 +22,7 @@ import 'dart:math';
 import 'package:storage_core/storage_core.dart';
 
 import 'drm.dart';
+import 'protection.dart';
 
 /// Whoever can resolve a `plugin://` link (the sidecar, or a fake in tests).
 abstract interface class PluginResolver {
@@ -221,6 +222,8 @@ class WltvClient implements PluginResolver, WltvCatalog {
           'Il componente WorldLiveTV ha risposto male',
         );
       }
+      ProtectionMemory.current.learn(url, protected: stream.drm != null);
+      unawaited(_learnBroadcasters());
       return stream;
     }
     if (status == 401) {
@@ -234,6 +237,31 @@ class WltvClient implements PluginResolver, WltvCatalog {
 
   @override
   Future<String?> check() => problem();
+
+  /// The component updates by itself: every now and then it is asked again.
+  DateTime? _asked;
+
+  /// Asks the component which broadcasters never use a licence, without opening
+  /// any channel (see [ProtectionMemory]).
+  Future<void> _learnBroadcasters() async {
+    final now = DateTime.now();
+    if (_asked case final last?
+        when now.difference(last) < const Duration(hours: 12)) {
+      return;
+    }
+    _asked = now;
+    try {
+      final (status, body) = await _get(base.replace(path: '/v1/unprotected'));
+      if (status != 200) return;
+      if (body['broadcasters'] case final List<Object?> names) {
+        ProtectionMemory.current.learnBroadcasters({
+          for (final n in names) '$n',
+        });
+      }
+    } on WltvException {
+      // An older component, or gone in the meantime: they stay to be found out.
+    }
+  }
 
   /// Lists and groups WorldLiveTV offers today.
   @override
@@ -284,6 +312,7 @@ class WltvClient implements PluginResolver, WltvCatalog {
           ? 'Sto ancora scaricando il componente WorldLiveTV: riprova tra poco'
           : 'Il componente WorldLiveTV non si scarica ($why)';
     }
+    unawaited(_learnBroadcasters());
     return null;
   }
 

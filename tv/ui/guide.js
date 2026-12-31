@@ -130,7 +130,7 @@
       let head = logos.get(c.id);
       if (!head) {
         head = element('div', 'head');
-        head.append(element('span', 'number'), logoOf(c), element('span', 'name', c.name));
+        head.append(element('span', 'number'), logoOf(c), element('span', 'name', c.name), drmMark(c));
       }
       head.querySelector('.number').textContent = numberOf(c);
       const line = element('div', 'cells'), list = listOf(c).filter((p) => p.to > start && p.from < start + SPAN);
@@ -156,7 +156,7 @@
     $('guide-now').style.setProperty('--at', (now - start) / SPAN);
     const c = shown[row], p = programmeAt(c, cursor);
     $('guide-name').textContent = p ? p.title || '(senza titolo)' : c ? 'Nessuna informazione' : 'Nessun canale in questo gruppo';
-    $('guide-facts').textContent = c ? c.name + ' · ' + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
+    $('guide-facts').textContent = c ? c.name + ' · ' + (c.drm === 'yes' ? 'protetto (DRM), non si registra · ' : c.drm ? 'forse protetto (DRM) · ' : '') + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
     $('guide-text').textContent = (p && p.description) || '';
     write($('guide-hints'), button >= 0
       ? '← → scegli · OK conferma · ↓ torna ai canali · Indietro chiude'

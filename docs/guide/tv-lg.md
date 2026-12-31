@@ -281,7 +281,8 @@ tra le sue versioni si parte da una libera.
 
 ## Che cosa non si vede
 
-- Canali protetti da DRM, DASH, `udp`, `rtp` e `rtsp`: non compaiono.
+- Canali protetti da DRM, DASH, `udp`, `rtp` e `rtsp`: non compaiono. Con un server, i canali di WorldLiveTV che risultano protetti
+  restano nell'elenco col segno **DRM** (**DRM?** se non si sa ancora), ma dal server non si vedono.
 - I canali di **YouTube** e **Twitch** compaiono, ma si guardano fuori da Palinsestra: premi **OK** e si apre l'app di YouTube
   o il browser della TV. Lì la VPN di Palinsestra non vale. Mai provato su una TV vera.
 - Film e serie, registrazioni, preferiti e replay **senza server**: non ancora.

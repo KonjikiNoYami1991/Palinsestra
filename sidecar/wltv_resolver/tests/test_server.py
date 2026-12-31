@@ -77,6 +77,8 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((status, body["error"]), (409, "needs_resolve"))
         self.assertEqual(self.call("/altro")[0], 404)
 
+        self.assertEqual(self.call("/v1/unprotected", auth=False)[0], 401)
+        self.assertIn("fake", self.call("/v1/unprotected")[1]["broadcasters"])
         # WorldLiveTV lists: the add-on gives the list and the addresses, not Palinsestra.
         self.assertEqual(self.call("/v1/lists", auth=False)[0], 401)
         status, body, _ = self.call("/v1/lists")

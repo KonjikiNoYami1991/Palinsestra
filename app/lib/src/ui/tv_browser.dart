@@ -14,6 +14,7 @@ import '../playback.dart';
 import 'channel_numbers.dart';
 import 'guide_page.dart' show formatSpan;
 import 'home_page.dart' show ChannelLogo;
+import 'drm_badge.dart';
 import 'tv_scope.dart';
 
 /// List over the video, for the remote control: groups on the left, channels in
@@ -614,11 +615,18 @@ class TvBrowserState extends State<TvBrowser> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                c.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: t.bodyLarge?.copyWith(color: color, height: 1.2),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      c.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodyLarge?.copyWith(color: color, height: 1.2),
+                    ),
+                  ),
+                  DrmBadge(c.protection, color: color),
+                ],
               ),
               if (now != null)
                 Text(
@@ -666,6 +674,8 @@ class TvBrowserState extends State<TvBrowser> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(c.name, style: t.titleMedium, maxLines: 1),
+        if (c.protection.explanation case final why?)
+          Text(why, style: t.bodySmall, maxLines: 2),
         if (now == null)
           Text('Nessuna guida', style: t.bodySmall)
         else ...[

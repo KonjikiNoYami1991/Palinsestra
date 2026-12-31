@@ -23,6 +23,11 @@ h1 { font-size: 3rem; }
 .row .text { flex: 1; min-width: 0; }
 .row .now, .row .count { color: var(--soft); font-size: 1.5rem; }
 .row .name { flex: 1; min-width: 0; }
+.row .text .name { display: flex; align-items: center; }
+.row .text .name span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.drm { flex: none; margin-left: 1rem; padding: 0 .8rem; border: .2rem solid currentColor; border-radius: .5rem; font-size: 1.4rem; font-weight: 700; line-height: 1.5; }
+.drm.yes { background: var(--text); border-color: var(--text); color: #0f1613; }
+.line .head .drm { margin-left: 0; padding: 0 .5rem; font-size: 1.2rem; }
 .row .number { width: 5.5rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
 .row .logo { width: 6rem; height: 4rem; object-fit: contain; }
 /* The initials until the logo is there. */
