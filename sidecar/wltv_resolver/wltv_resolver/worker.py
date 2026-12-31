@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Processo figlio che esegue UN broadcaster dell'addon e termina.
+"""Child process that runs ONE broadcaster of the add-on and ends.
 
-Uso (lo avvia `resolver.py`, mai a mano):
-    python -I worker.py <cartella_addon> <cartella_shim>
-Richiesta JSON su stdin, risposta JSON (una riga) su stdout. Qualsiasi `print`
-dell'addon finisce su stderr, così non rovina la risposta. Un errore o un blocco
-del broadcaster resta confinato qui: il processo principale lo uccide allo scadere.
+Usage (`resolver.py` starts it, never by hand):
+    python -I worker.py <addon_folder> <shim_folder>
+JSON request on stdin, JSON response (one line) on stdout. Any `print` of the add-on ends up on
+stderr, so it does not spoil the response. An error or a hang of the broadcaster stays confined
+here: the main process kills it when the time is up.
 
-Questo file non importa nulla del pacchetto `wltv_resolver`: gira con `-I`.
-Su Android non c'è un Python da avviare: lì si usa `run_inside`, nello stesso processo.
+This file imports nothing from the `wltv_resolver` package: it runs with `-I`. On Android there
+is no Python to start: there `run_inside` is used, in the same process.
 """
 
 import importlib
@@ -19,7 +19,7 @@ import sys
 import threading
 import traceback
 
-# Campi di `BroadcasterResult` che servono a Palinsestra.
+# Fields of `BroadcasterResult` that Palinsestra needs.
 FIELDS = (
     "Url",
     "Title",
@@ -41,7 +41,7 @@ FIELDS = (
 
 
 def _plain(value):
-    """Converte in tipi JSON (gli oggetti dell'addon diventano dizionari)."""
+    """Converts to JSON types (the add-on's objects become dictionaries)."""
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
     if isinstance(value, dict):
@@ -66,7 +66,7 @@ def _serialize(res):
     items = getattr(res, "PlayableMediaItems", None)
     if items:
         out["PlayableMediaItems"] = _plain(items)
-    # `UserAgent = True` significa "usa quello predefinito dell'addon".
+    # `UserAgent = True` means "use the add-on's default one".
     if out.get("UserAgent") is True:
         try:
             from lib import const
@@ -78,7 +78,7 @@ def _serialize(res):
 
 
 def _resolved_from_player():
-    """Se il broadcaster ha chiamato direttamente `setResolvedUrl`, usa quel ListItem."""
+    """If the broadcaster called `setResolvedUrl` directly, uses that ListItem."""
     import xbmcplugin
 
     for ok, item in reversed(xbmcplugin.resolved):
@@ -89,7 +89,7 @@ def _resolved_from_player():
 
 
 def _tvchannels(channel, args, headers):
-    """Canale servito dall'API di WorldLiveTV: l'URL finale è il redirect della richiesta."""
+    """Channel served by the WorldLiveTV API: the final URL is the redirect of the request."""
     import requests
     from lib import utils
 
@@ -108,9 +108,9 @@ def _tvchannels(channel, args, headers):
 
 
 def _lists():
-    """Liste e gruppi che WorldLiveTV offre oggi: gli stessi di «Personalizza Liste» dell'addon.
+    """Lists and groups WorldLiveTV offers today: the same as the add-on's "Personalizza Liste".
 
-    L'indirizzo del servizio e il filtro stanno nell'addon, non in Palinsestra.
+    The service's address and the filter are in the add-on, not in Palinsestra.
     """
     from lib import utils
 
@@ -133,9 +133,9 @@ def _lists():
 
 
 def _list_url(picks):
-    """Indirizzo della lista composta: lo calcola l'addon, come per la sua lista personale.
+    """Address of the composed list: the add-on computes it, as for its personal list.
 
-    `picks`: `{id della lista: [id dei gruppi]}`; nessun gruppo o `*` = tutta la lista.
+    `picks`: `{list id: [group ids]}`; no group or `*` = the whole list.
     """
     from lib import utils
     from lib.customlist import CustomList, ListType
@@ -180,10 +180,10 @@ _INSIDE = threading.Lock()
 
 
 def run_inside(addon_dir, shim_dir, request, env):
-    """Come `main`, ma dentro il processo che chiama: per Android, dove un secondo Python
-    da avviare non c'è. Una richiesta alla volta; alla fine i moduli dell'addon e
-    dell'imitazione di Kodi vengono dimenticati, così ogni richiesta parte pulita come
-    in un processo nuovo e un addon aggiornato viene ricaricato.
+    """Like `main`, but inside the calling process: for Android, where there is no second Python
+    to start. One request at a time; at the end the modules of the add-on and of the Kodi
+    imitation are forgotten, so every request starts clean as in a new process and an updated
+    add-on is reloaded.
     """
     addon_dir, shim_dir = str(addon_dir), str(shim_dir)
     with _INSIDE:
@@ -200,7 +200,7 @@ def run_inside(addon_dir, shim_dir, request, env):
 
             messages = _kodi.messages
             return {"ok": True, "result": run(request), "messages": list(messages)}
-        except Exception as exc:  # l'errore del broadcaster va restituito, non propagato
+        except Exception as exc:  # the broadcaster's error must be returned, not propagated
             traceback.print_exc(file=sys.stderr)
             return {
                 "ok": False,
@@ -225,13 +225,13 @@ def run_inside(addon_dir, shim_dir, request, env):
 
 def main(argv):
     addon_dir, shim_dir = argv[1], argv[2]
-    # stdout reale riservato alla risposta; tutto il resto va su stderr.
+    # real stdout reserved for the response; everything else goes to stderr.
     out = os.fdopen(os.dup(1), "w", encoding="utf-8")
     os.dup2(2, 1)
     sys.stdout = sys.stderr
     os.environ["PALINSESTRA_WLTV_ADDON"] = addon_dir
     sys.path[:0] = [shim_dir, addon_dir]
-    # In fondo: serve solo se `requests` è installato per il solo utente.
+    # At the end: it is only needed if `requests` is installed for the user alone.
     if extra := os.environ.get("PALINSESTRA_WLTV_REQUESTS"):
         sys.path.append(extra)
     sys.argv = ["plugin://plugin.video.wltvhelper/", "0", ""]
@@ -242,7 +242,7 @@ def main(argv):
         request = json.loads(sys.stdin.read())
         result = run(request)
         reply = {"ok": True, "result": result, "messages": _kodi.messages}
-    except Exception as exc:  # l'errore del broadcaster va restituito, non propagato
+    except Exception as exc:  # the broadcaster's error must be returned, not propagated
         traceback.print_exc(file=sys.stderr)
         reply = {
             "ok": False,

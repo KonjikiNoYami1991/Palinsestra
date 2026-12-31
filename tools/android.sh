@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Palinsestra contributors
-# Compila i due APK Android in app/build/apk/:
-#   standard  Android 10 o più recente
-#   legacy    da Android 8.0 (anche Fire OS 7), per i dispositivi vecchi
-# Ognuno vale per i processori ARM a 32 e a 64 bit.
-# Uso: tools/android.sh [standard|legacy]   (default: tutti e due)
-# Servono Flutter e gli strumenti di Android (ANDROID_HOME, licenze accettate).
-# Firma: PALINSESTRA_ANDROID_KEY=/percorso/key.properties (vedi app/android/app/build.gradle.kts);
-# senza, vale la chiave di prova di questo computer.
+# Compiles the two Android APKs in app/build/apk/:
+#   standard  Android 10 or later
+#   legacy    from Android 8.0 (Fire OS 7 too), for old devices
+# Each works on both 32-bit and 64-bit ARM processors.
+# Usage: tools/android.sh [standard|legacy]   (default: both)
+# It needs Flutter and the Android tools (ANDROID_HOME, accepted licences).
+# Signature: PALINSESTRA_ANDROID_KEY=/path/key.properties (see app/android/app/build.gradle.kts);
+# without it, this computer's debug key is used.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -gt 0 ] || set -- standard legacy
@@ -28,14 +28,13 @@ cd "$ROOT/app"
 flutter pub get --enforce-lockfile >/dev/null
 mkdir -p build/apk
 
-# Componente della VPN. Con cgo, perché i nomi si cercano come fa Android (in Go
-# puro cercherebbe /etc/resolv.conf, che lì non c'è). Pagine da 16 KB: le
-# vogliono i dispositivi nuovi.
+# VPN component. With cgo, because names are looked up the way Android does it (in pure Go it would
+# look for /etc/resolv.conf, which is not there). 16 KB pages: new devices want them.
 build_vpn() {
   local ndk out
   rm -rf build/vpn
   command -v go >/dev/null 2>&1 || { echo "! Go mancante: APK senza VPN" >&2; return 0; }
-  # La stessa versione dell'app (`ndkVersion`), se c'è; se no la più recente.
+  # The same version as the app (`ndkVersion`), if it is there; otherwise the most recent.
   ndk="$(ls -d "$ANDROID_HOME"/ndk/28.* 2>/dev/null | sort -V | tail -1)"
   [ -n "$ndk" ] || ndk="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)"
   [ -n "$ndk" ] || { echo "! NDK mancante: APK senza VPN" >&2; return 0; }
@@ -50,8 +49,8 @@ build_vpn() {
   done
   echo "✓ componente della VPN (arm 32 e 64 bit)"
 }
-# Componente WorldLiveTV: il suo codice Python va dove lo cerca Chaquopy (vedi
-# app/android/app/build.gradle.kts). L'addon non c'è: si scarica al primo uso.
+# WorldLiveTV component: its Python code goes where Chaquopy looks for it (see
+# app/android/app/build.gradle.kts). The add-on is not there: it is downloaded at first use.
 copy_wltv() {
   rm -rf build/wltv
   mkdir -p build/wltv/python

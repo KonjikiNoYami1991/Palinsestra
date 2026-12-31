@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// «Gestisci»: tutto ciò che fa la pagina per telefono e computer (tv/remote/),
-// col solo telecomando. Le operazioni sono le stesse, chieste al servizio
-// interno (`/manage/…`); qui c'è solo come si mostrano. Usa le finestre a
-// elenco di tv/ui/extra.js.
+// "Manage": everything the page for phone and computer (tv/remote/) does, with the remote control
+// alone. The operations are the same, asked of the internal service (`/manage/…`); here there is
+// only how they are shown. It uses the list windows of tv/ui/extra.js.
 //
-// Frecce e OK bastano per tutto. Dove si sceglie che cosa vedere OK mostra o
-// nasconde e → apre le altre scelte; altrove OK apre.
+// Arrows and OK are enough for everything. Where you choose what to see OK shows or hides and →
+// opens the other choices; elsewhere OK opens.
 'use strict';
 (() => {
   const PAGE = 200, DRAFT = 'palinsestra-draft', NORMAL = 'Rete normale';
   let state = null, queue = Promise.resolve(), pending = 0, timer = null;
-  let undo = null;     // l'ultimo spostamento: { text, action, data }
-  let pairing = null;  // si vede il codice: quanti dispositivi c'erano prima
+  let undo = null;     // the last move: { text, action, data }
+  let pairing = null;  // the code is showing: how many devices there were before
   // Il numero di versione sta in appinfo.json, accanto alla pagina.
   let version = '';
   try {
@@ -43,7 +42,7 @@
 
   const reason = (e) => (e.status ? e.message : 'Il servizio interno dell\'app non parte: chiudi e riapri Palinsestra.');
 
-  /** Lo stato nuovo. Le righe possono cambiare: la scelta segue la sua. */
+  /** The new state. The rows may change: the selection follows its own. */
   function adopt(now) {
     const keyAt = (p) => (p.row(p.selected) || {}).key, all = panels.filter((p) => p.managed && !p.filter).map((p) => [p, keyAt(p)]);
     state = now;
@@ -53,7 +52,7 @@
     }
   }
 
-  /** Una modifica alla volta. Vero se è andata; altrimenti dice perché. */
+  /** One edit at a time. True if it worked; otherwise it says why. */
   function change(action, data, done, wait) {
     pending++;
     if (wait) say(wait, false, true);
@@ -64,10 +63,10 @@
     return mine.then((ok) => { if (!pending) refresh(); return ok; });
   }
 
-  /** Le pagine aperte si aggiornano con ciò che è cambiato. */
+  /** The open pages are updated with what changed. */
   function refresh() {
     const p = panel();
-    // Quelle sotto, quando ci si torna.
+    // Those below, when you come back to them.
     for (const x of panels) if (x !== p) x.stale = true;
     if (view !== 'panel' || !p || !p.managed) return;
     if (p.update) p.update();
@@ -87,11 +86,11 @@
     timer = setTimeout(look, state && !state.loading ? 4000 : 1500);
   }
 
-  // -------------------------------------------------------------- pagine
+  // --------------------------------------------------------------- pages
 
-  /** Una pagina con le righe di `rows()`: { key, name, text, right, off, open }. */
+  /** A page with the rows of `rows()`: { key, name, text, right, off, open }. */
   function page(p) {
-    // Titolo e nota possono essere calcolati: vanno copiati come sono.
+    // Title and note may be computed: they must be copied as they are.
     const found = Object.defineProperties({
       managed: true, empty: '',
       count: () => p.rows().length,
@@ -104,25 +103,26 @@
     return found;
   }
 
-  /** Torna a `p`, chiudendo le pagine aperte da lì. */
+  /** Goes back to `p`, closing the pages opened from there. */
   function backTo(p) { while (panels.includes(p) && panel() !== p) closePanel(); }
 
   function sure(title, text, yes, act) { choose(title, text, [['Annulla', null], [yes, act]], 0); }
 
   const yes = (on) => (on ? '✓ Sì' : 'No');
 
-  /** «Passa da». `now` indefinito = nessuna scelta sua; `inherit` la voce per quel caso. */
+  /** "Goes through". `now` undefined = no choice of its own; `inherit` the entry for that case.
+  */
   function chooseWay(name, inherit, now, send) {
     const options = (inherit ? [[inherit, () => send({ inherit: true })]] : []).concat([[NORMAL, () => send({ vpn: null })]], state.vpn.profiles.map((p) => ['VPN ' + p.name, () => send({ vpn: p.id })]));
     const at = now === undefined ? 0 : (inherit ? 1 : 0) + (now ? 1 + state.vpn.profiles.findIndex((p) => p.id === now) : 0);
     choose('Passa da…', name + (state.vpn.on ? '' : '\nLe VPN adesso sono spente: la scelta vale quando si riaccendono.'), options, Math.max(0, at));
   }
 
-  // ------------------------------------------------------------- scrivere
+  // --------------------------------------------------------------- typing
 
   /**
-   * Un campo alla volta, in alto: sotto c'è la tastiera della TV. OK conferma,
-   * Indietro lascia com'era.
+   * One field at a time, at the top: the TV's keyboard is below. OK confirms,
+   * Back leaves it as it was.
    */
   function type(field, done) {
     const box = element('section'), input = element('input'), row = element('div', 'type-buttons');
@@ -143,7 +143,7 @@
     button('Svuota', () => { input.value = ''; input.focus(); });
     button('Annulla', () => close(null));
     box.append(label, input, row, element('p', 'type-help', field.help || ''));
-    // I tasti restano qui: sotto c'è una pagina che li userebbe.
+    // The keys stay here: below there is a page that would use them.
     box.onkeydown = (e) => {
       e.stopPropagation();
       const key = names[e.key] || keys[e.keyCode], here = [...row.children].indexOf(document.activeElement);
@@ -165,8 +165,8 @@
   const forget = (kind) => { const all = drafts(); delete all[kind]; store.set(DRAFT, JSON.stringify(all)); };
 
   /**
-   * Campi da riempire e poi `send(valori)`, che dice se è andata. Ciò che si è
-   * scritto resta se qualcosa va storto o si esce, tranne le password.
+   * Fields to fill in and then `send(values)`, which says whether it worked. What
+   * was typed stays if something goes wrong or you leave, except the passwords.
    */
   function form({ title, note, fields, label, kind, send }) {
     const kept = drafts()[kind] || {}, values = {};
@@ -193,7 +193,7 @@
         open: () => type(Object.assign({}, f, { value: values[f.key] }), (text) => {
           values[f.key] = text;
           keep();
-          // Avanti da soli: al prossimo campo che serve, o al pulsante.
+          // Moves on by itself: to the next field needed, or to the button.
           p.selected = !text ? i : missing() >= 0 ? missing() : fields.length;
           drawPanel();
           if (f.typed) f.typed(text, values);
@@ -206,7 +206,7 @@
     return p;
   }
 
-  /** Prova `send(indirizzo)`: senza «https://» davanti, prima quello e poi «http://». */
+  /** Tries `send(address)`: without "https://" in front, first that and then "http://". */
   async function reach(address, send) {
     if (/^[a-z]+:\/\//i.test(address)) return send(address, true);
     return await send('https://' + address, false) || send('http://' + address, true);
@@ -238,7 +238,7 @@
 
   function listPage(id) {
     const edit = (data, done, wait) => change('edit', Object.assign({ id }, data), done, wait);
-    /** Cambia un campo; vuoto = resta com'è. */
+    /** Changes a field; empty = it stays as it is. */
     const ask = (field, key, wait) => type(field, (text) => { if (text && text !== field.value) edit({ [key]: text }, 'Salvato.', wait); });
     page({
       get title() { return (listOf(id) || {}).name || 'Playlist'; },
@@ -275,7 +275,7 @@
 
   const shift = (l, from, to) => change('move', { id: l.id, to }, '«' + l.name + '» è ' + (to < from ? 'più su.' : 'più giù.'));
 
-  /** Un tentativo che può fallire in silenzio, perché dopo ce n'è un altro. */
+  /** An attempt that may fail silently, because there is another one after it. */
   async function quietly(loud, send) {
     const ok = await send();
     if (!ok && !loud) say('Riprovo senza https…', false, true);
@@ -303,7 +303,7 @@
       const add = (data) => change('add', Object.assign({ type: kind }, rest, data), '', 'Controllo la lista…');
       const ok = xtream ? await add({ server: values.server }) : await reach(values.url, (url, end) => quietly(end, () => add({ url })));
       if (!ok) return false;
-      // Appena aggiunta si va ai suoi gruppi: di solito è la cosa da fare dopo.
+      // As soon as it is added you go to its groups: it is usually the next thing to do.
       const added = state.lists.find((l) => !known.includes(l.id));
       backTo(home);
       if (added) { home.selected = state.lists.indexOf(added); listPage(added.id); itemsPage(added.id); say('Aggiunta: ' + about(added) + '. Scegli i gruppi da vedere.'); }
@@ -319,11 +319,11 @@
         ? [{ key: 'server', name: 'Server', needed: true, help: 'Per esempio tv.esempio.it:8080' }, { key: 'username', name: 'Utente', needed: true }, { key: 'password', name: 'Password', needed: true, secret: true }]
         : [{
           key: 'url', name: 'Link della playlist', needed: true, help: '«https://» si può omettere: provo io.',
-          // Un link `get.php` è un Xtream Codes: così si hanno i suoi campi.
+          // A `get.php` link is an Xtream Codes: this way its fields come along.
           typed: (text) => { const login = loginOf(text); if (login) { forget('m3u'); closePanel(); addForm(home, 'xtream', login); say('È un link Xtream Codes: ho riempito io i campi.'); } },
         }]).concat(more),
     });
-    // Una password trovata nel link non resta tra le cose scritte.
+    // A password found in the link does not stay among the things typed.
     if (given) { const all = drafts(); delete all[kind].password; store.set(DRAFT, JSON.stringify(all)); }
     return p;
   }
@@ -352,7 +352,7 @@
     });
   }
 
-  // ------------------------------------------------- altre impostazioni
+  // ----------------------------------------------------- other settings
 
   const EVERY = [[0, 'Solo a mano'], [60, 'Ogni ora'], [360, 'Ogni 6 ore'], [720, 'Ogni 12 ore'], [1440, 'Ogni giorno'], [10080, 'Ogni settimana']];
   const ACTIONS = { hideGroup: 'Nascondi gruppi', hideChannel: 'Nascondi canali', renameGroup: 'Rinomina gruppi', moveChannel: 'Sposta canali in un gruppo' };
@@ -422,7 +422,7 @@
     return 'Come nella lista';
   }
 
-  /** Prima il paese, poi «Nazionale» o una regione; dove mancano si dice perché. */
+  /** First the country, then "National" or a region; where they are missing it says why. */
   function sortPage(id) {
     const back = panel(), now = () => (listOf(id) || {}).sort;
     const pick = async (sort) => { if (await change('sort', { id, sort }, 'Ordine cambiato.', 'Un momento…')) backTo(back); };
@@ -445,12 +445,12 @@
     drawPanel();
   }
 
-  // ------------------------------------------------------ gruppi e canali
+  // -------------------------------------------------- groups and channels
 
-  /** I gruppi di una playlist o, con `group`, i canali di quel gruppo. */
+  /** The groups of a playlist or, with `group`, the channels of that group. */
   function itemsPage(id, group) {
     const channels = group !== undefined, where = (data) => Object.assign({ id }, channels ? { group } : {}, data);
-    // Ciò che si è già letto; le liste enormi arrivano a pezzi.
+    // What has already been read; huge lists arrive in pieces.
     let items = [], info = null, asked = new Set(), visit = 0, q = '', moving = null;
 
     async function load(n, again) {
@@ -473,7 +473,7 @@
       if (answer.name) p.title = answer.name;
       p.find = q || answer.of >= 12 ? search : null;
       if (panel() === p) $('panel-find').hidden = !p.find;
-      // Si parte dalla prima voce, non dai comandi che la precedono.
+      // It begins from the first entry, not from the commands before it.
       if (first) p.selected = commands().length;
       redraw(p);
     }
@@ -493,7 +493,7 @@
       ];
     }
 
-    /** La voce al posto `i`, contando quella che si sta spostando. */
+    /** The entry at place `i`, counting the one being moved. */
     function at(i) {
       let n = i;
       if (moving) {
@@ -521,7 +521,7 @@
     }
 
     function toggle(item) {
-      visit++; // una lettura partita prima direbbe com'era
+      visit++; // a read started earlier would say how it was
       item.shown = !item.shown;
       if (!channels) info.shown += item.shown ? 1 : -1;
       drawPanel();
@@ -595,7 +595,7 @@
     load(0);
   }
 
-  /** Il canale dell'elenco della TV, anche se è la versione di un altro. */
+  /** The channel in the TV's list, even if it is another one's version. */
   const findChannel = (id) => channels.find((c) => c.id === id || (c.variants && c.variants.some((v) => v.id === id)));
 
   // ------------------------------------------------------------------ VPN
@@ -686,7 +686,7 @@
     return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' }) + ', ' + time;
   }
 
-  /** Versioni della playlist `id` o, senza, dell'ordine di tutte. */
+  /** Versions of playlist `id` or, without it, of the order of them all. */
   function pastPage(id) {
     const of = (data) => Object.assign(id ? { id } : {}, data);
     let items = null;
@@ -731,7 +731,7 @@
     load();
   }
 
-  // ----------------------------------------------------------- dispositivi
+  // --------------------------------------------------------------- devices
 
   function devicesPage() {
     page({
@@ -759,7 +759,7 @@
     } catch (e) { say(reason(e), true); }
   }
 
-  // --------------------------------------------------------------- agganci
+  // ----------------------------------------------------------------- hooks
 
   function open() {
     say('');
@@ -769,7 +769,7 @@
 
   window.palinsestraManage = {
     open,
-    /** Liste, dispositivi o VPN cambiati, da qui o da fuori. */
+    /** Lists, devices or VPNs changed, from here or from outside. */
     changed({ devices }) {
       if (pairing !== null && devices.length > pairing) { closeChoice(); say('Collegato: ora puoi gestire le liste anche da lì.'); }
       look();

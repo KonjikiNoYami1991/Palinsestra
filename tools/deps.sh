@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Dipendenze native in third_party/ (elenco e hash in third_party/deps.tsv). I sorgenti sono nel repository;
-# libmpv e ANGLE, già compilate da altri, si scaricano dai siti di origine e git le ignora.
+# Native dependencies in third_party/ (list and hashes in third_party/deps.tsv). The sources are in the repository;
+# libmpv and ANGLE, already compiled by others, are downloaded from their original sites and git ignores them.
 #
-#   tools/deps.sh [verify]            controlla che i file ci siano (quelli da scaricare solo se già qui) e lo sha256
-#   tools/deps.sh fetch [piattaforma] riscarica dagli URL originali i file mancanti o alterati
+#   tools/deps.sh [verify]            checks that the files are there (those to download only if already here) and
+#   the sha256
+#   tools/deps.sh fetch [platform]    downloads missing or altered files again from the original URLs
 #   tools/deps.sh install <macos|ios|android>
-#                                     scarica gli archivi che mancano e li mette dove media_kit li cerca
-#                                     (Linux e Windows: lo fanno da soli i CMakeLists)
+#                                     downloads the missing archives and puts them where media_kit looks for them
+#                                     (Linux and Windows: the CMakeLists do it by themselves)
 #
-# Piattaforme: all (comuni), linux, windows, macos, ios, android. Compatibile con la bash 3.2 di macOS.
+# Platforms: all (common), linux, windows, macos, ios, android. Compatible with macOS's bash 3.2.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TP="$ROOT/third_party"
@@ -17,7 +18,7 @@ MANIFEST="$TP/deps.tsv"
 # shellcheck source=install/comune.sh
 . "$ROOT/install/comune.sh"
 
-# Versioni dei pacchetti per cui valgono gli archivi inclusi (devono combaciare con app/pubspec.lock).
+# Versions of the packages the included archives apply to (they must match app/pubspec.lock).
 EXPECTED_LOCK="media_kit_libs_linux=1.2.1 media_kit_libs_windows_video=1.0.11
 media_kit_libs_macos_video=1.1.4 media_kit_libs_ios_video=1.1.4 media_kit_libs_android_video=1.3.8"
 
@@ -26,7 +27,7 @@ sha256() {
   else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
-# Righe del manifest (senza commenti), filtrate per piattaforma se indicata.
+# Lines of the manifest (without comments), filtered by platform if given.
 entries() {
   grep -v '^#' "$MANIFEST" | grep -v '^[[:space:]]*$' | while IFS=$'\t' read -r plat file hash url; do
     if [ -z "${1:-}" ] || [ "$1" = "$plat" ]; then printf '%s\t%s\t%s\t%s\n' "$plat" "$file" "$hash" "$url"; fi
@@ -71,14 +72,14 @@ fetch() {
     info "Scarico $file..." "Downloading $file..."
     mkdir -p "$(dirname "$dest")"
     case "$url" in
-      *.zip) # archivio ufficiale di SQLite: si estrae il singolo file
+      *.zip) # official SQLite archive: the single file is extracted
         [ -f "$tmp/${url##*/}" ] || curl -sSfL --retry 3 -o "$tmp/${url##*/}" "$url"
         unzip -p "$tmp/${url##*/}" "*/$(basename "$file")" > "$tmp/part" ;;
-      *.tgz) # pacchetto npm
+      *.tgz) # npm package
         [ -f "$tmp/${url##*/}" ] || curl -sSfL --retry 3 -o "$tmp/${url##*/}" "$url"
         case "$file" in */LICENSE) inside=package/LICENSE ;; *) inside="package/dist/$(basename "$file")" ;; esac
         tar -xzOf "$tmp/${url##*/}" "$inside" > "$tmp/part" ;;
-      *.nupkg) # pacchetto NuGet (uno zip): il file a 64 bit, le intestazioni o la licenza
+      *.nupkg) # NuGet package (a zip): the 64-bit file, the headers or the licence
         [ -f "$tmp/${url##*/}" ] || curl -sSfL --retry 3 -o "$tmp/${url##*/}" "$url"
         case "$file" in
           *.dll) inside="build/native/x64/$(basename "$file")" ;;
@@ -96,7 +97,7 @@ fetch() {
   verify "${1:-}"
 }
 
-# Cartella di un pacchetto Dart risolto per l'app (da app/.dart_tool/package_config.json).
+# Folder of a Dart package resolved for the app (from app/.dart_tool/package_config.json).
 package_root() {
   local cfg="$ROOT/app/.dart_tool/package_config.json" uri
   [ -f "$cfg" ] || { info "✗ manca $cfg: eseguire prima 'flutter pub get' in app/" "✗ $cfg is missing: run 'flutter pub get' in app/ first" >&2; return 1; }
@@ -114,8 +115,8 @@ install_deps() {
   fetch "$plat" >&2
   case "$plat" in
     macos|ios)
-      # Il podspec esegue `make`, che salta il download se l'archivio è già nella sua cache.
-      # Il nome dev'essere quello che il Makefile si aspetta, anche se la versione scelta è un'altra.
+      # The podspec runs `make`, which skips the download if the archive is already in its cache. The
+      # name must be the one the Makefile expects, even if the chosen version is another.
       root="$(package_root "media_kit_libs_${plat}_video")"
       plat_file="$(entries "$plat" | cut -f2 | head -1)"
       cache="$root/$plat/.cache/xcframeworks/libmpv-xcframeworks-v0.6.0-$plat-universal.tar.gz"
@@ -124,8 +125,8 @@ install_deps() {
         rm -rf "$root/$plat/Frameworks"
         cp "$TP/$plat_file" "$cache"
       fi
-      # `pod install` elenca le librerie una volta sola: se cambiano, va rifatto da capo. Si tolgono
-      # solo cartelle generate dalla build.
+      # `pod install` lists the libraries only once: if they change, it must be redone from scratch.
+      # Only folders generated by the build are removed.
       stamp="$ROOT/app/$plat/Flutter/ephemeral/libmpv.sha256"
       hash="$(sha256 "$TP/$plat_file")"
       if [ "$(cat "$stamp" 2>/dev/null)" != "$hash" ]; then
@@ -134,7 +135,7 @@ install_deps() {
         echo "$hash" > "$stamp"
       fi ;;
     android)
-      # Gradle li cerca in build/<plugin>/v1.1.7/ (cartella di build di Flutter: app/build).
+      # Gradle looks for them in build/<plugin>/v1.1.7/ (Flutter's build folder: app/build).
       mkdir -p "$ROOT/app/build/media_kit_libs_android_video/v1.1.7"
       cp "$TP"/media_kit/android/v1.1.7/*.jar "$ROOT/app/build/media_kit_libs_android_video/v1.1.7/" ;;
     linux|windows) info "Niente da fare: ci pensa app/$plat/CMakeLists.txt" "Nothing to do: app/$plat/CMakeLists.txt takes care of it" ;;

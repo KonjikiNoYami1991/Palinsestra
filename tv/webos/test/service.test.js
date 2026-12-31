@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
-// Senza librerie di prova: gira anche col Node 12 delle TV del 2022.
+// Without test libraries: it also runs with the Node 12 of 2022 TVs.
 const assert = require('assert');
 const fs = require('fs');
 const http = require('http');
@@ -30,7 +30,7 @@ function ask(url, options) {
     const req = http.request(url, { method: o.method || 'GET', headers: o.headers || {} }, (res) => {
       const parts = [];
       res.on('data', (c) => parts.push(c));
-      res.on('end', () => { const text = Buffer.concat(parts).toString(); let json; try { json = JSON.parse(text); } catch (e) { /* testo */ } done({ status: res.statusCode, headers: res.headers, text, json }); });
+      res.on('end', () => { const text = Buffer.concat(parts).toString(); let json; try { json = JSON.parse(text); } catch (e) { /* text */ } done({ status: res.statusCode, headers: res.headers, text, json }); });
     });
     req.on('error', failed);
     req.end(o.body);
@@ -80,7 +80,7 @@ test('«Tutti» di ogni lista: per numero, un canale una volta, senza numero in 
   const names = (p) => p.channels.map((x) => channels[typeof x === 'number' ? x : x.at].name);
   assert.deepStrictEqual(playlists.map((p) => [p.name, p.order, names(p)]), [
     ['A', 'lcn', ['Rai 1', 'Canale 5', 'Solo web']], ['B', 'number', ['Beta', 'Zeta', 'Alfa']]]);
-  // Le versioni di tutti i gruppi; da sole si scambiano solo con lo stesso tvg-id.
+  // The versions of all the groups; they are swapped automatically only with the same tvg-id.
   assert.deepStrictEqual(playlists[0].channels[0].variants.map((v) => [v.name, v.safe]), [['Rai 1', true], ['Rai 1 HD', true]]);
   assert.deepStrictEqual(playlists[0].channels[2].variants.map((v) => v.safe), [true, false]);
 });
@@ -143,7 +143,7 @@ test('dalla lista al flusso', async () => {
       case '/epg.gz': res.end(zlib.gzipSync('<tv><programme start="' + stamp(-1) + '" stop="' + stamp(1) + '" channel="uno.IT"><title>In onda</title></programme></tv>')); return;
       case '/hls/a.m3u8': res.setHeader('Content-Type', 'application/vnd.apple.mpegurl'); res.end('#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="k?x=1"\n#EXTINF:2,\nseg 1.ts\n'); return;
       case '/hls/seg%201.ts': res.end('SEGMENTO'); return;
-      case '/due': res.write(Buffer.alloc(376, 0x47)); return; // resta aperto, come una diretta
+      case '/due': res.write(Buffer.alloc(376, 0x47)); return; // it stays open, like a live stream
       case '/player_api.php':
         if (denied) { res.end('{"user_info":{"auth":0}}'); return; }
         switch (u.searchParams.get('action')) {
@@ -180,13 +180,13 @@ test('dalla lista al flusso', async () => {
     for (let i = 0; i < 100; i++) { now = (await get('tv/now?ids=' + uno + ',' + due)).json; if (now[uno].now) break; await wait(20); }
     assert.strictEqual(now[uno].now.title, 'In onda');
     assert.strictEqual(now[due].now, null);
-    assert.strictEqual((await get('tv/guide-state')).json.sources, 2); // la lista e Xtream
+    assert.strictEqual((await get('tv/guide-state')).json.sources, 2); // the list and Xtream
     const range = (a, b) => '&from=' + new Date(Date.now() + a * 3600000).toISOString() + '&to=' + new Date(Date.now() + b * 3600000).toISOString();
     const grid = (await get('tv/guide?ids=' + uno + ',' + due + range(0, 2))).json;
     assert.deepStrictEqual([grid[uno].map((p) => p.title), grid[due]], [['In onda'], []]);
     assert.deepStrictEqual((await get('tv/guide?ids=' + uno + range(2, 4))).json[uno], []);
 
-    // Con intestazioni proprie passa da qui, segmenti compresi.
+    // With headers of its own it goes through here, segments included.
     const a = (await get('tv/source?id=' + uno)).json;
     assert.ok(a.url.startsWith(base));
     const m3u8 = await ask(a.url);
@@ -196,7 +196,7 @@ test('dalla lista al flusso', async () => {
     assert.strictEqual((await ask(new URL(segment, a.url).href)).text, 'SEGMENTO');
     assert.strictEqual(agents['/hls/seg%201.ts'], 'Speciale');
     assert.strictEqual((await ask(a.url.replace(token, 'x'))).status, 401);
-    // Gli altri vanno diretti; il formato si scopre aprendo.
+    // The others go direct; the format is found out by opening.
     assert.deepStrictEqual((({ kind, url }) => ({ kind, url }))((await get('tv/source?id=' + due)).json), { kind: 'ts', url: site + '/due' });
     assert.strictEqual((await get('tv/source?id=' + xt)).json.url, site + '/live/u/p/42.ts');
     assert.strictEqual((await get('relay?id=' + spento)).status, 502);
@@ -212,7 +212,7 @@ test('LCN: nomi, prefissi e tvg-id', () => {
     ['Rai 1 +1', null], ['Rai 10', null], ['Canale 50', null], ['', null], ['Telelombardia', null]]) assert.strictEqual(of(name), n, name);
   assert.strictEqual(of('Primo canale', 'Rai1.it'), 1);
   assert.strictEqual(of('Primo canale', 'Rai1.it@HD'), 1);
-  // La regione vince sui numeri nazionali, che restano.
+  // The region wins over the national numbers, which stay.
   for (const [sort, name, n] of [['lcn:it/lombardia', 'Telelombardia HD', 10], ['lcn:it/lombardia', 'Rai 1', 1], ['lcn:it/lazio', 'Teleuniverso', 12], ['lcn:it/boh', 'Rai 1', 1],
     ['lcn:fr', 'FR | L\'Équipe', 21]]) assert.strictEqual(of(name, '', sort), n, sort + ' ' + name);
   assert.strictEqual(lcn.table('list'), null);
@@ -267,7 +267,7 @@ test('liste JSON e XML: gli stessi casi di library_core', () => {
   const deep = (a, b) => () => toM3u(a.repeat(5000) + b.repeat(5000));
   assert.throws(deep('[', ']'), /livelli/);
   assert.throws(deep('<a>', '</a>'), /livelli/);
-  // A pezzi, anche con l'inizio diviso.
+  // In pieces, with the beginning split too.
   const reader = new ListReader('http://x.it/');
   for (const b of Buffer.from('\ufeff\n[{"name":"Città","url":"http://x.it/1.m3u8"}]')) reader.write(Buffer.from([b]));
   assert.deepStrictEqual(reader.end().entries.map((e) => [e.name, e.url, e.kind]), [['Città', 'http://x.it/1.m3u8', 'hls']]);
@@ -281,7 +281,7 @@ test('canali doppi: una volta sola, con le varianti', () => {
   const names = (list) => make(list).map((e) => (e.variants || [e]).map((v) => v.name).join('+'));
   assert.deepStrictEqual(names([['Rai 1', 'Rai1.it'], ['Rai 2'], ['Rai 1 HD'], ['Rai Uno', 'rai1.it'], ['Rai 1', '', 'Altro']]), ['Rai 1+Rai 1 HD+Rai Uno', 'Rai 2', 'Rai 1']);
   assert.deepStrictEqual(names([['Rai 3', 'a'], ['Rai 3', 'b'], ['Canale 5', 'c'], ['Canale 5 +1', 'c']]), ['Rai 3', 'Rai 3', 'Canale 5', 'Canale 5 +1']);
-  // Un ordine salvato su quella che ora è una variante vale per il canale.
+  // An order saved on what is now a variant applies to the channel.
   const all = make([['Uno'], ['Due'], ['Due HD']]);
   assert.deepStrictEqual(channelsOf({ name: 'G', entries: all }, { channels: { $G: ['2'] } }, null).map((e) => e.name), ['Due', 'Uno']);
 });
@@ -348,7 +348,7 @@ test('gruppi e ordine dal telefono, mantenuti quando la lista cambia', async () 
     s.refresh(true);
     await s.loading;
     assert.deepStrictEqual(seen(), ['Gol', 'Telelocale', 'Rai 1', 'Canale 5 HD', 'Nuovo', 'Altro']);
-    // Ciò che si salva torna uguale dopo un riavvio.
+    // What is saved comes back the same after a restart.
     assert.deepStrictEqual(cleanList(JSON.parse(JSON.stringify(s.lists[0]))), s.lists[0]);
     await s.show({ id, q: '', shown: false });
     assert.deepStrictEqual(seen(), []);
@@ -375,17 +375,17 @@ test('gestione dal telefono', async () => {
   const s = new LocalServer();
   const { port, token } = await s.listen();
   const tv = (method, p, data) => ask('http://127.0.0.1:' + port + '/' + p, { method, headers: { Authorization: 'Bearer ' + token }, body: data && JSON.stringify(data) });
-  // La pagina della TV: salva ciò che arriva e lo conferma.
+  // The TV's page: it saves what arrives and confirms it.
   const saved = { rev: 0, lists: [], devices: [] };
   let following = true;
   const follow = (async () => { while (following) { const r = (await tv('GET', 'remote?rev=' + saved.rev)).json; if (following) Object.assign(saved, { rev: r.rev, lists: r.lists, devices: r.devices }); } })().catch(() => {});
   try {
     const pair = await tv('POST', 'pair');
-    if (pair.status !== 200) return; // macchina senza rete
+    if (pair.status !== 200) return; // machine without a network
     const { code, urls } = pair.json;
     assert.ok(/^\d{6}$/.test(code));
     const home = 'http://127.0.0.1:' + new URL(urls[0]).port + '/';
-    // Tutto in una risposta, e il browser esegue solo il codice della pagina.
+    // All in one response, and the browser runs only the page's code.
     const page = await ask(home);
     assert.ok(page.status === 200 && !/<script src|<link/.test(page.text));
     const code1 = page.text.match(/<script>([\s\S]*)<\/script>/)[1];
@@ -393,7 +393,7 @@ test('gestione dal telefono', async () => {
     let key = '';
     const phone = (p, data) => ask(home + p, { method: data ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + key, 'User-Agent': 'Mozilla (iPhone)' }, body: data && JSON.stringify(data) });
 
-    // Senza codice giusto non si vede e non si tocca niente.
+    // Without the right code nothing can be seen or touched.
     assert.strictEqual((await phone('api/state')).status, 401);
     assert.strictEqual((await phone('api/add', { type: 'm3u', url: site })).status, 401);
     assert.strictEqual((await phone('api/state?token=' + token)).status, 401);
@@ -416,7 +416,7 @@ test('gestione dal telefono', async () => {
     for (let i = 0; i < 100 && (await phone('api/state')).json.loading; i++) await wait(20);
     assert.deepStrictEqual((await phone('api/state')).json.lists.map((l) => l.count), [2, 1]);
 
-    // Nome e ordine cambiano senza richiedere le credenziali.
+    // Name and order change without asking for the credentials again.
     r = await phone('api/edit', { id: x, name: 'Nuova' });
     assert.strictEqual(saved.lists[1].password, 'parola');
     assert.strictEqual(r.json.lists[1].name, 'Nuova');
@@ -433,7 +433,7 @@ test('gestione dal telefono', async () => {
     await phone('api/remove', { id: x });
     assert.deepStrictEqual(saved.lists.map((l) => l.id), [mia]);
 
-    // Un browser non può sincronizzare: leggerebbe le password.
+    // A browser cannot sync: it would read the passwords.
     assert.strictEqual((await phone('api/pull', {})).status, 400);
     const door2 = (await tv('POST', 'pair')).json;
     const app = (await phone('login', { code: door2.code, name: 'App', app: true })).json.token;
@@ -453,10 +453,10 @@ test('gestione dal telefono', async () => {
     assert.deepStrictEqual((await sync('api/pull', {})).json.lists[0].hidden, ['Film']);
     await phone('api/remove', { id: 'abababababababab' });
 
-    // Una pagina della TV rimasta indietro non cancella le modifiche.
+    // A TV page left behind does not erase the edits.
     await tv('POST', 'lists', { rev: 0, lists: [], devices: [] });
     assert.strictEqual((await phone('api/state')).json.lists.length, 1);
-    // Tolti i dispositivi dalla TV, la porta si chiude.
+    // With the devices removed from the TV, the port closes.
     await tv('POST', 'lists', { rev: saved.rev, lists: saved.lists, devices: [] });
     const after = await phone('api/state').catch(() => ({ status: 401 }));
     assert.strictEqual(after.status, 401);
@@ -470,8 +470,8 @@ test('gestione dal telefono', async () => {
     await tv('DELETE', 'pair');
     await assert.rejects(attempt(again.code));
 
-    // L'unico dispositivo si scollega: riceve la conferma, poi la porta si
-    // chiude e il suo token non vale più nemmeno se la TV tarda a salvare.
+    // The only device unlinks itself: it receives the confirmation, then the port closes and its
+    // token is no longer valid even if the TV is late in saving.
     const last = (await tv('POST', 'pair')).json;
     const at = 'http://127.0.0.1:' + new URL(last.urls[0]).port;
     const pass = (await ask(at + '/login', { method: 'POST', body: JSON.stringify({ code: last.code }) })).json.token;
@@ -484,8 +484,8 @@ test('gestione dal telefono', async () => {
   } finally { following = false; s.close(); up.close(); await follow; }
 });
 
-// Un componente della VPN finto, ma con un proxy vero: aggiunge un'intestazione
-// da cui il sito capisce che si passa da lì.
+// A fake VPN component, but with a real proxy: it adds a header from which the site can tell that
+// the traffic goes through there.
 const FAKE_VPN = `#!${process.execPath}
 const http = require('http');
 const say = (m) => console.log(JSON.stringify(m));
@@ -536,16 +536,16 @@ test('VPN: scelte, blocco, file dal telefono e canali bloccati per Paese', async
     await s.changeVpn({ do: 'add', name: 'Casa', config: 'BUONA CHIUSA', username: 'io', password: 'segreta' });
     const vpn = s.vpn.data.profiles[0].id, about = JSON.stringify(s.state());
     assert.ok(about.includes('Casa') && !/CHIUSA|segreta|example/.test(about));
-    assert.strictEqual(saved.vpn.profiles[0].password, 'segreta'); // la tiene la TV
+    assert.strictEqual(saved.vpn.profiles[0].password, 'segreta'); // the TV keeps it
     assert.strictEqual(s.vpn.data.profiles[0].country, 'ch');
     assert.strictEqual((await tv('GET', 'tv/channels')).vpn, true);
     await s.changeVpn({ do: 'test', vpn });
 
-    // Senza scelte: rete normale, e il lettore va dritto alla sorgente.
+    // Without choices: normal network, and the player goes straight to the source.
     const base = 'tv/source?id=' + uno.id;
     let at = await tv('GET', base);
     assert.deepStrictEqual([at.kind, at.vpn, at.url.endsWith('/uno.m3u8')], ['hls', null, true]);
-    // Per il gruppo: passa tutto dal servizio, anche i pezzi del video.
+    // For the group: everything goes through the service, the pieces of the video too.
     await s.changeVpn({ do: 'rule', of: 'group', id, key: 'G', vpn });
     assert.strictEqual((await s.groups({ id })).items[0].vpn, vpn);
     at = await tv('GET', base);
@@ -554,7 +554,7 @@ test('VPN: scelte, blocco, file dal telefono e canali bloccati per Paese', async
     assert.ok(/relay\?/.test(list.text));
     await ask('http://127.0.0.1:' + port + '/' + list.text.split('\n').find((l) => l.startsWith('relay')));
     assert.deepStrictEqual(seen.slice(-2), ['/uno.m3u8 vpn', '/pezzo.ts vpn']);
-    // Il canale vince sul gruppo, anche per dire «rete normale».
+    // The channel wins over the group, also to say "normal network".
     let choice = await tv('PUT', 'tv/vpn?channel=' + uno.id, { vpn: null });
     assert.deepStrictEqual([choice.own, choice.vpn, choice.inherited, choice.levels], [true, null, vpn, ['channel', 'group', 'playlist']]);
     assert.strictEqual((await tv('GET', base)).vpn, null);
@@ -563,23 +563,23 @@ test('VPN: scelte, blocco, file dal telefono e canali bloccati per Paese', async
     await tv('PUT', 'tv/vpn?of=group&channel=' + uno.id, { inherit: true });
     assert.deepStrictEqual(s.vpn.data.rules, []);
 
-    // Non disponibile da qui: spenta di partenza, non prova nulla da sola.
+    // Not available from here: off by default, it tries nothing by itself.
     assert.ok(!(await tv('GET', 'tv/source?id=' + rsi.id)).vpn);
     assert.deepStrictEqual(s.vpn.data.rules, []);
     await s.changeVpn({ do: 'general', auto: true });
-    // Accesa: prova la VPN di lì, la ricorda e lo dice.
+    // On: it tries the VPN over there, remembers it and says so.
     at = await tv('GET', 'tv/source?id=' + rsi.id);
     assert.deepStrictEqual([at.kind, at.vpn], ['ts', vpn]);
     assert.ok(at.note.includes('Casa'));
     assert.ok(s.vpn.data.rules[0].auto);
-    // Uno segnato nella lista si prova anche se risponde altro.
+    // One marked in the list is tried even if it answers something else.
     assert.strictEqual((await tv('GET', 'tv/source?id=' + muto.id)).vpn, vpn);
     await s.changeVpn({ do: 'drop', target: 'c:' + muto.id });
-    // Una scelta a mano per tutto il gruppo annulla quella trovata da sola.
+    // A manual choice for the whole group cancels the one found automatically.
     await s.changeVpn({ do: 'rule', of: 'group', id, key: 'G', vpn: null });
     assert.strictEqual(s.vpn.data.rules.length, 1);
 
-    // VPN che non parte: rete normale, oppure niente se deve bloccare.
+    // VPN that does not start: normal network, or nothing if it must block.
     await s.changeVpn({ do: 'add', name: 'Rotta', config: 'BUONA ROTTA' });
     const broken = s.vpn.data.profiles[1].id;
     await s.changeVpn({ do: 'rule', of: 'channel', id, group: 'G', key: uno.id, vpn: broken });
@@ -587,7 +587,7 @@ test('VPN: scelte, blocco, file dal telefono e canali bloccati per Paese', async
     await s.changeVpn({ do: 'set', vpn: broken, block: true });
     assert.ok((await tv('GET', base)).message.includes('Rotta'));
     await refused({ do: 'test', vpn: broken }, 'rotta');
-    // Tolta la VPN spariscono le sue scelte.
+    // With the VPN removed its choices disappear.
     await s.changeVpn({ do: 'remove', vpn: broken });
     assert.strictEqual(s.vpn.data.rules.length, 1);
   } finally { following = false; s.close(); up.close(); await follow; fs.unlinkSync(helper); fs.rmdirSync(dir); }
@@ -601,12 +601,12 @@ test('VPN: anche https passa dal suo proxy, e ciò che è salvato male si ignora
   const { open } = require('../service/http');
   await assert.rejects(open('https://tv.example/x', { via: { port: proxy.address().port, private: [] } }), /La VPN non raggiunge/);
   assert.deepStrictEqual(asked, ['tv.example:443']);
-  // Aperta la strada, la conversazione cifrata ci passa dentro.
+  // Once the road is open, the encrypted conversation passes through it.
   proxy.removeAllListeners('connect');
   const first = new Promise((done) => proxy.on('connect', (req, socket) => { socket.write('HTTP/1.1 200 OK\r\n\r\n'); socket.once('data', (d) => { done(d[0]); socket.destroy(); }); }));
   await assert.rejects(open('https://tv.example/x', { via: { port: proxy.address().port, private: [] } }));
   assert.strictEqual(await Promise.race([first, wait(3000)]), 0x16);
-  // La rete di casa resta fuori dalla VPN.
+  // The home network stays out of the VPN.
   await assert.rejects(open('https://127.0.0.1:1/x', { via: { port: proxy.address().port, private: [] } }), /Sito non raggiungibile/);
   assert.strictEqual(asked.length, 1);
   proxy.close();
@@ -638,12 +638,12 @@ test('loghi: dal servizio, una volta sola, con una pausa se il sito rifiuta', as
     assert.strictEqual(two.status, 200);
     assert.deepStrictEqual(asked, [['/a.png', 'Palinsestra']]);
     assert.strictEqual((await get('b')).headers['content-type'], 'image/svg+xml');
-    // Dopo un riavvio, dal disco.
+    // After a restart, from the disk.
     await wait(100);
     s.logos = new Logos([dir]);
     assert.strictEqual((await get('a')).status, 200);
     assert.strictEqual(asked.length, 2);
-    // Una pagina non è un logo; e a un sito che dice basta non si insiste.
+    // A page is not a logo; and with a site that says enough there is no insisting.
     for (const id of ['n', 'n', 't', 'z']) assert.strictEqual((await get(id)).status, 502);
     assert.deepStrictEqual(asked.slice(2).map((a) => a[0]), ['/no.png', '/troppi.png']);
     assert.strictEqual((await get('a')).status, 200);
@@ -673,7 +673,7 @@ test('gestione dal telecomando: le operazioni della pagina, senza dispositivi co
     await manage('show', { id: list.id, key: 'B', shown: false });
     await manage('place', { id: list.id, key: 'C', to: 0 });
     assert.deepStrictEqual((await manage('groups', { id: list.id })).json.items.map((g) => [g.key, g.shown]), [['C', true], ['A', true], ['B', false]]);
-    // Lo stesso `op` due volte vale una volta sola.
+    // The same `op` twice counts only once.
     for (let i = 0; i < 2; i++) await manage('place', { id: list.id, key: 'C', to: -1, op: 'x' });
     assert.strictEqual((await manage('channels', { id: list.id, group: 'A' })).json.items[0].name, 'A1');
     for (const no of ['pull', 'put', 'leave', 'constructor']) assert.strictEqual((await manage(no, {})).status, 404);
@@ -705,7 +705,7 @@ test('impostazioni di una lista: aggiornamento, User-Agent, accesso, regole, num
     await s.loading;
     let now = await post('settings', {});
     assert.deepStrictEqual([now.every, now.agent, now.login, now.fresh, now.rules, now.guides], [720, '', true, true, [], [{ name: 'Dalla lista: guida.example', mine: false }]]);
-    // Nome dell'app e accesso nuovi: si rilegge, e al posto giusto del link.
+    // New app name and login: it is read again, and at the right place in the link.
     await post('edit', { agent: 'Mio/1', password: 'nuova&', every: 60 });
     await s.loading;
     assert.deepStrictEqual(asked[asked.length - 1].slice(0, 2), ['/lista?username=io&password=nuova%26', 'Mio/1']);
@@ -714,19 +714,19 @@ test('impostazioni di una lista: aggiornamento, User-Agent, accesso, regole, num
     now = await post('settings', {});
     assert.deepStrictEqual([now.every, now.agent], [60, 'Mio/1']);
     assert.ok(!JSON.stringify([now, s.state()]).includes('nuova'));
-    // Scade solo secondo l'intervallo scelto; a mano mai.
+    // It expires only according to the chosen interval; by hand, never.
     s.data.get(list.id).at -= 61 * 60000;
     assert.ok(s.isOld(s.lists[0]));
     await post('edit', { every: 0 });
     await s.loading;
     s.data.get(list.id).at = 1;
     assert.ok(!s.isOld(s.lists[0]));
-    // Regole, senza riscaricare; quelle sbagliate si rifiutano.
+    // Rules, without downloading again; wrong ones are refused.
     const before = asked.length;
     assert.match(await post('rules', { rules: [{ action: 'hideGroup', mode: 'regex', pattern: '(' }] }), /non è valido/);
     await post('rules', { rules: [{ action: 'renameGroup', pattern: 'ita |', target: 'Sport' }, { action: 'hideChannel', mode: 'regex', pattern: '^vendo' }, { action: 'moveChannel', mode: 'equals', pattern: 'la7', target: 'Sport' }] });
     assert.deepStrictEqual(tv().map((c) => c[0] + '/' + c[1]), ['Sport/Sport Uno', 'Sport/Sport Due', 'Sport/La7', 'Italia/Rai 1']);
-    // Un gruppo nascosto lo resta anche col nome nuovo.
+    // A hidden group stays hidden under its new name too.
     await post('show', { key: 'Sport', shown: false });
     await post('rules', { rules: [{ action: 'renameGroup', pattern: 'ita |', target: 'Altro' }] });
     assert.deepStrictEqual(tv().map((c) => c[0] + '/' + c[1]), ['Italia/Rai 1', 'Italia/La7', 'Shop/Vendo Tutto']);
@@ -734,7 +734,7 @@ test('impostazioni di una lista: aggiornamento, User-Agent, accesso, regole, num
     await post('rules', { rules: [] });
     assert.strictEqual(tv().length, 5);
     assert.strictEqual(asked.length, before);
-    // Un numero sta su un canale solo; `null` rende quello della lista.
+    // A number is on a single channel only; `null` gives back the list's.
     const sport = (await post('channels', { group: 'ITA | SPORT' })).items.map((c) => c.key), italia = (await post('channels', { group: 'Italia' })).items.map((c) => c.key);
     await post('number', { group: 'ITA | SPORT', key: sport[0], number: 7 });
     await post('number', { group: 'Italia', key: italia[1], number: 7 });
@@ -745,13 +745,13 @@ test('impostazioni di una lista: aggiornamento, User-Agent, accesso, regole, num
     assert.deepStrictEqual(tv().filter((c) => c[0] === 'Italia').map((c) => c[1] + c[2]).sort(), ['La71', 'Rai 1null']);
     await post('number', { group: 'Italia', key: italia[1], number: null });
     assert.ok(tv().some((c) => c[1] === 'La7' && c[2] === 7));
-    // Un solo canale nascosto, che si può rimostrare.
+    // A single hidden channel, which can be shown again.
     await post('show', { group: 'Italia', key: italia[0], shown: false });
     assert.ok(!tv().some((c) => c[1] === 'Rai 1'));
     assert.deepStrictEqual((await post('channels', { group: 'Italia' })).items.map((c) => c.shown).sort(), [false, true]);
     await post('show', { group: 'Italia', key: italia[0], shown: true });
     assert.ok(tv().some((c) => c[1] === 'Rai 1'));
-    // I gruppi che arriveranno: prima nascosti, poi no.
+    // The groups yet to come: first hidden, then not.
     await post('edit', { fresh: false });
     text += '#EXTINF:-1 group-title="Nuovo",Novità\nhttp://s/n.ts\n';
     await post('refresh', {});
@@ -759,12 +759,12 @@ test('impostazioni di una lista: aggiornamento, User-Agent, accesso, regole, num
     assert.ok(!tv().some((c) => c[0] === 'Nuovo'));
     await post('show', { key: 'Nuovo', shown: true });
     assert.ok(tv().some((c) => c[0] === 'Nuovo'));
-    // Guida scelta al posto di quella della lista, e ritorno.
+    // Guide chosen in place of the list's, and back.
     await post('guides', { url: 'https://altra.example/g.xml' });
     assert.deepStrictEqual((await post('settings', {})).guides, [{ name: 'altra.example', mine: true }]);
     await post('guides', { remove: 'altra.example' });
     assert.strictEqual((await post('settings', {})).guides[0].mine, false);
-    // Il file esportato: ciò che si vede, nell'ordine scelto, coi numeri dati.
+    // The exported file: what is visible, in the chosen order, with the numbers given.
     await post('rules', { rules: [{ action: 'renameGroup', pattern: 'ita |', target: 'Gare' }] });
     await post('show', { key: 'Shop', shown: false });
     await post('place', { key: 'Italia', to: 0 });
@@ -776,11 +776,11 @@ test('impostazioni di una lista: aggiornamento, User-Agent, accesso, regole, num
     assert.deepStrictEqual(out.filter((l) => l.startsWith('#EXTINF')).map((l) => l.slice(l.lastIndexOf(',') + 1)), seen.map((c) => c[1]));
     assert.ok(file.text.includes('tvg-chno="7" group-title="Italia",La7\n#EXTVLCOPT:http-user-agent=Mio/1\nhttp://s/La7.ts\n'));
     assert.ok(!file.text.includes('Vendo') && file.text.includes('group-title="Gare",Sport Uno'));
-    // Riletto, dà gli stessi canali.
+    // Read again, it gives the same channels.
     const again = new M3uReader();
     again.write(Buffer.from(file.text));
     assert.deepStrictEqual(again.end().entries.map((e) => [e.group, e.name, e.number]), seen);
-    // L'accesso negli indirizzi si toglie, se non lo si chiede.
+    // The login in the addresses is removed, unless it is asked for.
     text = '#EXTM3U\n#EXTINF:-1,Uno\nhttp://s/live/io/pw/1.ts\n';
     await post('refresh', {});
     await s.loading;
@@ -789,7 +789,7 @@ test('impostazioni di una lista: aggiornamento, User-Agent, accesso, regole, num
     const clean = await post('export', {}), full = await post('export', { credentials: true });
     assert.deepStrictEqual([clean.secrets, clean.text.includes('/live/xxx/xxx/1.ts'), clean.text.includes('pw')], [1, true, false]);
     assert.ok(full.text.includes('/live/io/pw/1.ts'));
-    // Ciò che è salvato si rilegge uguale.
+    // What is saved reads back the same.
     assert.deepStrictEqual(cleanList(JSON.parse(JSON.stringify(s.lists[0]))), s.lists[0]);
   } finally { s.close(); up.close(); }
 });
@@ -802,7 +802,7 @@ test('cronologia: chi ha cambiato, confronto, nomi e ripristino', async () => {
   s.past.now = () => clock;
   const { port, token } = await s.listen();
   const tv = (method, p, data) => ask('http://127.0.0.1:' + port + '/' + p, { method, headers: { Authorization: 'Bearer ' + token }, body: data && JSON.stringify(data) });
-  // Una lista che c'era già prima della cronologia.
+  // A list that was already there before the history.
   const saved = { rev: 0, lists: [cleanList({ type: 'm3u', url: site + '/segreto', name: 'Mia' })], history: undefined };
   const id = saved.lists[0].id;
   let following = true;
@@ -819,12 +819,12 @@ test('cronologia: chi ha cambiato, confronto, nomi e ripristino', async () => {
     assert.deepStrictEqual(two.map((v) => [v.title, v.edits, v.author, v.auto, v.current]), [['Ordine dei gruppi', 2, 'TV LG', false, true], ['Com\'era prima', 1, null, true, false]]);
     assert.deepStrictEqual(two[0].labels, ['Ordine dei gruppi', 'Nascosto «B»']);
 
-    // Un altro dispositivo comincia una versione sua.
+    // Another device begins a version of its own.
     await s.remote.run('edit', { id, name: 'Nuova' }, 'iPhone');
     assert.deepStrictEqual((await past(id)).map((v) => v.author), ['iPhone', 'TV LG', null]);
     const { total, items } = await manage('compare', { id, version: two[1].id });
     assert.deepStrictEqual([total, items], [3, [{ kind: 'changed', title: 'Nome', detail: '«Mia» → «Nuova»' }, { kind: 'added', title: 'B', detail: 'gruppo nascosto' }, { kind: 'changed', title: 'Ordine dei gruppi', detail: null }]]);
-    // Un link nuovo non si legge da nessuna parte, e si può tornare al vecchio.
+    // A new link cannot be read anywhere, and it is possible to go back to the old one.
     clock += 700000;
     await manage('edit', { id, url: site + '/altro' });
     const seen = JSON.stringify([await past(id), await manage('compare', { id, version: two[1].id })]);
@@ -836,12 +836,12 @@ test('cronologia: chi ha cambiato, confronto, nomi e ripristino', async () => {
     assert.ok(all[0].title.startsWith('Ripristinata la versione del ') && all.length === 5 && all[4].name === 'Quella buona');
     assert.strictEqual((await tv('POST', 'manage/restore', { id, version: 99 })).status, 502);
 
-    // Salvata dalla pagina e ripresa da un servizio nuovo.
+    // Saved by the page and picked up by a new service.
     const again = new LocalServer();
     again.past.set(saved.history);
     assert.deepStrictEqual(again.past.list(id), s.past.list(id));
 
-    // L'ordine delle playlist; tolta una lista, sparisce la sua cronologia.
+    // The order of the playlists; with a list removed, its history disappears.
     const other = (await manage('add', { type: 'm3u', url: site + '/due', name: 'Due' })).lists[1].id;
     await manage('move', { id: other, to: 0 });
     const order = await past();
@@ -862,14 +862,14 @@ test('cronologia: le vecchie si diradano, quelle con un nome restano', () => {
   const left = h.of('a');
   assert.ok(left.length > 20 && left.length < 70, String(left.length));
   assert.deepStrictEqual([left[0].name, h.content('a', left[left.length - 1].id).data.name], ['Prima di tutto', 'n400']);
-  // Una modifica annullata subito non lascia tracce.
+  // An edit undone right away leaves no traces.
   const n = h.items.length;
   clock += 86400000;
   h.saved([list(400)], [list(1)], 'io');
   clock += 1000;
   h.saved([list(1)], [list(400)], 'io');
   assert.ok(h.items.length <= n);
-  // Liste con molto da ricordare: c'è un limite allo spazio.
+  // Lists with a lot to remember: there is a limit to the space.
   const big = (k) => ({ id: 'a', name: 'g', url: 'x', view: { hidden: Array.from({ length: 4000 }, (x, j) => require('crypto').createHash('sha1').update(k + '/' + j).digest('hex')) } });
   let before = list(400);
   for (let k = 0; k < 6; k++) { clock += 3600000; const after = big(k); h.saved([before], [after], 'io'); before = after; }
@@ -885,7 +885,7 @@ test('info tecniche: codec, HDR, audio e bitrate letti dal flusso', () => {
   const media = probe.playlist('#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="k"\n#EXTINF:6,\na.ts\n#EXTINF:6,\nb.ts');
   assert.deepStrictEqual([media.encrypted, media.segments.length], [true, 2]);
   assert.strictEqual(probe.bytes(new Uint8Array(1000)), null);
-  // Primi pacchetti di due flussi fatti con ffmpeg: H.264 e HEVC 4K HLG.
+  // First packets of two streams made with ffmpeg: H.264 and HEVC 4K HLG.
   const packets = (name) => probe.bytes(new Uint8Array(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, name)))));
   const hd = packets('h264.ts.gz'), uhd = packets('hevc-hlg.ts.gz');
   assert.deepStrictEqual([hd.video, hd.width, hd.height, hd.fps, hd.audio, hd.channels, hd.languages], ['H.264', 1920, 1080, 25, 'AAC LC', 2, ['ita']]);
@@ -894,7 +894,7 @@ test('info tecniche: codec, HDR, audio e bitrate letti dal flusso', () => {
 
 test('link da mostrare: utente, password e token coperti', () => {
   const { coverLink, stripCredentials } = require('../service/links');
-  // Gli stessi esempi dell'app e del server.
+  // The same examples as the app and the server.
   for (const [url, shown] of require('../../../packages/library_core/test/cover_links.json')) assert.strictEqual(coverLink(url), shown);
   for (const [url, clean] of require('../../../packages/library_core/test/strip_links.json')) assert.strictEqual(stripCredentials(url), clean);
 });
@@ -926,7 +926,7 @@ test('link di un canale: quello della lista, e quello a cui porta', async () => 
 
 test('codice QR: struttura e capienza', () => {
   const { make } = require('../../ui/qr');
-  // Provato con un lettore indipendente (zxing-cpp) dalla versione 1 alla 40.
+  // Tested with an independent reader (zxing-cpp) from version 1 to 40.
   const m = make('http://h.it/rai1.m3u8');
   assert.strictEqual(m.length, 25);
   assert.strictEqual(m.slice(0, 7).map((r) => r.slice(0, 7).map(Number).join('')).join(), '1111111,1000001,1011101,1011101,1011101,1000001,1111111');

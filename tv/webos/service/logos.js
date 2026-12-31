@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Loghi dei canali. Alcuni siti (imgur) rifiutano il browser delle TV LG:
-// allora li scarica il servizio, che si presenta come Palinsestra. Pochi alla
-// volta, una volta sola (restano su disco) e con una pausa quando il sito dice
-// che sono troppi. Se un logo non arriva, la TV mostra le iniziali del canale.
+// Channel logos. Some sites (imgur) refuse the browser of LG TVs:
+// then the service downloads them, introducing itself as Palinsestra. A few at a time, only once
+// (they stay on disk) and with a pause when the site says they are too many. If a logo does not
+// arrive, the TV shows the channel's initials.
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
@@ -15,7 +15,7 @@ const { readAll, UserError } = require('./http');
 const TOGETHER = 4, WAITING = 300, MAX_LOGO = 2 * 1024 * 1024, MAX_DISK = 40 * 1024 * 1024, MAX_MEMORY = 6 * 1024 * 1024;
 const DAY = 86400000, FRESH = 30 * DAY, PAUSE = 60000, RETRY = 10 * 60000;
 
-/** Che immagine è, dai suoi primi byte: ciò che dichiara il sito non basta. */
+/** Which image it is, from its first bytes: what the site declares is not enough. */
 function typeOf(b) {
   if (b.length < 12) return null;
   const start = b.toString('latin1', 0, 12);
@@ -29,7 +29,7 @@ function typeOf(b) {
   return /^<svg[\s>]/i.test(text) ? 'image/svg+xml' : null;
 }
 
-/** La prima cartella in cui si può scrivere: non è scontato, sulla TV. */
+/** The first folder that can be written to: not a given, on the TV. */
 function writable(places) {
   for (const dir of places) {
     try {
@@ -38,27 +38,27 @@ function writable(places) {
       fs.writeFileSync(probe, '');
       fs.unlinkSync(probe);
       return dir;
-    } catch (e) { /* la prossima */ }
+    } catch (e) { /* the next one */ }
   }
   return null;
 }
 
 class Logos {
   constructor(places) {
-    // Accanto al servizio solo se è installato: mai tra i sorgenti.
+    // Next to the service only if it is installed: never among the sources.
     const near = fs.existsSync(path.join(__dirname, 'page')) ? [path.join(__dirname, 'loghi')] : [];
     this.dir = writable(places || near.concat(path.join(os.tmpdir(), 'palinsestra-loghi')));
-    this.memory = new Map();  // file → byte, dal meno recente
+    this.memory = new Map();  // file → bytes, least recent first
     this.weight = 0;
-    this.work = new Map();    // file → richiesta in corso
+    this.work = new Map();    // file → request under way
     this.queue = [];
     this.running = 0;
-    this.paused = new Map();  // sito → fino a quando
-    this.failed = new Map();  // file → quando riprovare
+    this.paused = new Map();  // site → until when
+    this.failed = new Map();  // file → when to retry
     this.clean();
   }
 
-  /** L'immagine e il suo tipo. `wanted` dice se serve ancora. */
+  /** The image and its type. `wanted` says whether it is still needed. */
   get(url, via, wanted) {
     const file = crypto.createHash('sha256').update(url).digest('hex');
     const kept = this.kept(file);
@@ -69,7 +69,7 @@ class Logos {
     job.result = new Promise((done, failed) => { job.done = done; job.failed = failed; });
     this.work.set(file, job);
     this.queue.push(job);
-    // Chi scorre l'elenco in fretta lascia indietro i più vecchi.
+    // Whoever scrolls the list quickly leaves the oldest behind.
     if (this.queue.length > WAITING) this.end(this.queue.shift(), new UserError('Troppi loghi insieme'));
     this.next();
     return job.result;
@@ -98,7 +98,7 @@ class Logos {
     this.weight += bytes.length;
     this.lighten();
     if (!this.dir) return;
-    // Prima a parte: se la TV si spegne non resta un'immagine a metà.
+    // Separately first: if the TV is switched off no half image is left.
     const name = path.join(this.dir, file);
     fs.writeFile(name + '.parte', bytes, (e) => { if (!e) fs.rename(name + '.parte', name, () => {}); });
     this.disk += bytes.length;
@@ -113,7 +113,7 @@ class Logos {
     }
   }
 
-  /** Toglie dal disco i loghi vecchi e, se sono troppi, i meno recenti. */
+  /** Removes old logos from the disk and, if they are too many, the least recent. */
   clean() {
     this.disk = 0;
     if (!this.dir) return;
@@ -124,13 +124,13 @@ class Logos {
     all.sort((a, b) => b.at - a.at);
     for (const one of all) {
       const old = Date.now() - one.at > FRESH || this.disk + one.size > MAX_DISK * 3 / 4;
-      if (old) { try { fs.unlinkSync(path.join(this.dir, one.f)); } catch (e) { /* resta */ } } else this.disk += one.size;
+      if (old) { try { fs.unlinkSync(path.join(this.dir, one.f)); } catch (e) { /* it stays */ } } else this.disk += one.size;
     }
   }
 
   next() {
     while (this.running < TOGETHER && this.queue.length) {
-      // Prima gli ultimi chiesti: sono quelli a schermo adesso.
+      // First the last ones asked for: they are the ones on screen now.
       const job = this.queue.pop();
       this.running++;
       this.fetch(job).then((x) => this.end(job, null, x), (e) => this.end(job, e)).then(() => { this.running--; this.next(); });

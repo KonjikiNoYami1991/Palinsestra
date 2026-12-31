@@ -82,13 +82,13 @@ func TestHealth(t *testing.T) {
 	}
 	check(0, Status{Handshake: -1, Sent: 148}, "connecting")
 	check(1, Status{Handshake: 0, Received: 92, Sent: 148}, "up")
-	check(60, Status{Handshake: 59, Received: 92, Sent: 212}, "up")    // fermo, solo segnali
-	check(61, Status{Handshake: 60, Received: 92, Sent: 2000}, "down") // chiede e nessuno risponde
+	check(60, Status{Handshake: 59, Received: 92, Sent: 212}, "up")    // idle, only signals
+	check(61, Status{Handshake: 60, Received: 92, Sent: 2000}, "down") // it asks and nobody answers
 	check(62, Status{Handshake: 61, Received: 5000, Sent: 2100}, "up")
 	check(63, Status{Handshake: 181, Received: 5100, Sent: 2100}, "down")
 }
 
-// client avvia il programma intero, come fa l'app.
+// client starts the whole program, as the app does.
 type client struct {
 	t      *testing.T
 	in     *io.PipeWriter
@@ -125,7 +125,7 @@ func startWith(t *testing.T, req request) *client {
 	return c
 }
 
-// send manda un comando, come fa l'app dopo la prima riga.
+// send sends a command, as the app does after the first line.
 func (c *client) send(line string) {
 	c.t.Helper()
 	if _, err := io.WriteString(c.in, line+"\n"); err != nil {
@@ -133,7 +133,7 @@ func (c *client) send(line string) {
 	}
 }
 
-// waitFor fa partire il collegamento e aspetta che arrivi allo stato voluto.
+// waitFor starts the connection and waits for it to reach the wanted state.
 func (c *client) waitFor(state string) {
 	c.t.Helper()
 	c.send(`{"connect": true}`)
@@ -152,7 +152,7 @@ func (c *client) waitFor(state string) {
 	}
 }
 
-// waitUp aspetta il collegamento e lascia gli eventi a chi chiama.
+// waitUp waits for the connection and leaves the events to the caller.
 func (c *client) waitUp() {
 	c.t.Helper()
 	c.send(`{"connect": true}`)
@@ -195,7 +195,7 @@ func TestTunnel(t *testing.T) {
 	var seen http.Header
 	go http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = r.Header.Clone()
-		if r.URL.Path == "/lungo" { // a pezzi, senza Content-Length
+		if r.URL.Path == "/lungo" { // in pieces, without Content-Length
 			for i := range 3 {
 				fmt.Fprintf(w, "%d", i)
 				w.(http.Flusher).Flush()
@@ -207,7 +207,7 @@ func TestTunnel(t *testing.T) {
 	c := start(t, s.Config("0.0.0.0/0, ::/0"))
 	c.waitFor("up")
 
-	// http, con il DNS che risponde solo nel tunnel.
+	// http, with the DNS that answers only in the tunnel.
 	if code, body := c.get("http://" + fake.Host + "/a?b=c"); code != 200 || body != fake.Host+" 10.9.0.2 /a?b=c" {
 		t.Fatal(code, body)
 	}
@@ -221,7 +221,7 @@ func TestTunnel(t *testing.T) {
 		t.Fatal(body)
 	}
 
-	// CONNECT, con molti dati.
+	// CONNECT, with a lot of data.
 	big := bytes.Repeat([]byte("palinsestra "), 200_000)
 	tls, err := s.Listen(443)
 	if err != nil {
@@ -239,7 +239,7 @@ func TestTunnel(t *testing.T) {
 		t.Fatalf("arrivati %d byte su %d", len(got), len(big))
 	}
 
-	// Radio che rispondono "ICY 200 OK": passano com'è.
+	// Radios that answer "ICY 200 OK": they pass as they are.
 	radio, err := s.Listen(8000)
 	if err != nil {
 		t.Fatal(err)
@@ -261,14 +261,14 @@ func TestTunnel(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 
-	// La rete di casa resta raggiungibile, direttamente.
+	// The home network stays reachable, directly.
 	home := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "casa") }))
 	defer home.Close()
 	if _, body := c.get(home.URL); body != "casa" {
 		t.Fatal(body)
 	}
 
-	// L'app si chiude: il programma pure, e con lui il proxy.
+	// The app closes: the program does too, and the proxy with it.
 	c.in.Close()
 	select {
 	case code := <-c.done:
@@ -284,7 +284,7 @@ func TestTunnel(t *testing.T) {
 	}
 }
 
-// connect apre un CONNECT e restituisce il collegamento.
+// connect opens a CONNECT and returns the connection.
 func (c *client) connect(address string) io.Reader {
 	c.t.Helper()
 	x, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", c.port))
@@ -310,7 +310,7 @@ func TestOnlyAllowedNetworks(t *testing.T) {
 	}
 }
 
-// Il server sparisce: niente deve uscire in chiaro, e lo stato lo deve dire.
+// The server disappears: nothing must go out in clear, and the state must say so.
 func TestServerGone(t *testing.T) {
 	t.Parallel()
 	outside := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -20,8 +20,8 @@ import (
 	"golang.zx2c4.com/wireguard/tun/netstack"
 )
 
-// ovpnTunnel è un collegamento OpenVPN tutto dentro questo processo, come
-// quello WireGuard: i pacchetti vanno a una rete finta in memoria.
+// ovpnTunnel is an OpenVPN connection entirely inside this process, like the WireGuard one: the
+// packets go to a fake network in memory.
 type ovpnTunnel struct {
 	config *ovpnConfig
 	client *openvpn.Client
@@ -36,7 +36,7 @@ type ovpnTunnel struct {
 	dev     tun.Device
 	address []netip.Addr
 	dns     []netip.Addr
-	last    error // ultimo tentativo fallito
+	last    error // last failed attempt
 	health  health
 	probing bool
 }
@@ -63,8 +63,7 @@ func openOVPN(c *ovpnConfig) (*ovpnTunnel, error) {
 	return t, nil
 }
 
-// lastError tiene l'ultimo errore di collegamento, per dirlo all'utente. Nient'altro
-// finisce da qualche parte.
+// lastError keeps the last connection error, to tell the user. Nothing else ends up anywhere.
 type lastError struct {
 	logger.ContextLogger
 	t *ovpnTunnel
@@ -81,8 +80,8 @@ func (l lastError) DebugContext(_ context.Context, args ...any) {
 	}
 }
 
-// dialRemote cerca il server con il DNS del sistema. Un nome può avere tanti
-// indirizzi: se ne prende uno a caso, così un server spento non blocca.
+// dialRemote looks up the server with the system's DNS. A name can have many addresses: one is
+// taken at random, so a server that is off does not block.
 func dialRemote(ctx context.Context, network, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
@@ -100,7 +99,7 @@ func dialRemote(ctx context.Context, network, address string) (net.Conn, error) 
 	return d.DialContext(ctx, network, net.JoinHostPort(addrs[rand.IntN(len(addrs))].Unmap().String(), port))
 }
 
-// configure arriva a ogni collegamento, con gli indirizzi scelti dal server.
+// configure arrives at every connection, with the addresses chosen by the server.
 func (t *ovpnTunnel) configure(e openvpn.TunnelConfigurationEvent) error {
 	var address []netip.Addr
 	for _, p := range append(slices.Clone(e.Configuration.LocalIPv4), e.Configuration.LocalIPv6...) {
@@ -144,7 +143,7 @@ func (t *ovpnTunnel) configure(e openvpn.TunnelConfigurationEvent) error {
 	return nil
 }
 
-// receive porta alla rete finta ciò che arriva dal server.
+// receive takes what arrives from the server to the fake network.
 func (t *ovpnTunnel) receive() {
 	for {
 		packet, err := t.client.ReadDataPacket(t.ctx)
@@ -161,7 +160,7 @@ func (t *ovpnTunnel) receive() {
 	}
 }
 
-// send porta al server ciò che esce dalla rete finta.
+// send takes what comes out of the fake network to the server.
 func (t *ovpnTunnel) send(dev tun.Device) {
 	packet := make([]byte, 65536)
 	sizes := make([]int, 1)
@@ -170,7 +169,7 @@ func (t *ovpnTunnel) send(dev tun.Device) {
 			return
 		}
 		t.tx.Add(uint64(sizes[0]))
-		// Senza collegamento il pacchetto si perde: ci pensa TCP.
+		// Without a connection the packet is lost: TCP takes care of it.
 		_ = t.client.WriteDataPacket(packet[:sizes[0]])
 	}
 }
@@ -181,8 +180,8 @@ func (t *ovpnTunnel) network() (*netstack.Net, []netip.Addr) {
 	return t.stack, t.address
 }
 
-// allows: instradare solo certe reti (senza redirect-gateway) è raro; allora
-// valgono quelle elencate.
+// allows: routing only certain networks (without redirect-gateway) is rare; then the listed ones
+// apply.
 func (t *ovpnTunnel) allows(addr netip.Addr) bool {
 	c := t.client.TunnelConfiguration()
 	routes := append(slices.Clone(c.IPv4Routes), c.IPv6Routes...)
@@ -199,7 +198,7 @@ func (t *ovpnTunnel) allows(addr netip.Addr) bool {
 
 func (t *ovpnTunnel) Status(now time.Time) Status {
 	s := Status{Received: t.rx.Load(), Sent: t.tx.Load()}
-	// Un contesto già finito: dice com'è adesso, senza aspettare.
+	// A context already finished: it says how things are now, without waiting.
 	done, cancel := context.WithCancel(context.Background())
 	cancel()
 	err := t.client.WaitReady(done)
@@ -225,8 +224,8 @@ func (t *ovpnTunnel) Status(now time.Time) Status {
 	return s
 }
 
-// ovpnProblem traduce i motivi più comuni; il testo del server può contenere
-// di tutto, quindi non si riporta.
+// ovpnProblem translates the most common reasons; the server's text can contain anything, so it is
+// not repeated.
 func ovpnProblem(err error) string {
 	var auth *openvpn.AuthFailedTerminalError
 	switch {
@@ -248,8 +247,8 @@ func ovpnProblem(err error) string {
 	return "collegamento al server non riuscito"
 }
 
-// probe: il server risponde ancora? Con OpenVPN un sito che tace non si
-// distingue da un tunnel caduto, quindi lo si chiede al DNS del tunnel.
+// probe: does the server still answer? With OpenVPN a silent site cannot be told apart from a
+// dropped tunnel, so the tunnel's DNS is asked.
 func (t *ovpnTunnel) probe() {
 	t.mu.Lock()
 	stack, busy := t.stack, t.probing
@@ -260,7 +259,7 @@ func (t *ovpnTunnel) probe() {
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(t.ctx, 6*time.Second)
-		// Qualunque risposta va bene, anche "non esiste".
+		// Any answer will do, even "it does not exist".
 		_, _ = stack.LookupContextHost(ctx, "palinsestra.invalid")
 		cancel()
 		t.mu.Lock()
@@ -269,9 +268,9 @@ func (t *ovpnTunnel) probe() {
 	}()
 }
 
-// recover: se il motore si crede collegato, ricomincia. Altrimenti ritenta da
-// sé, ma a intervalli che arrivano al minuto: uno nuovo riparte subito, dopo
-// avergli lasciato il tempo di farcela.
+// recover: if the engine believes it is connected, it starts afresh. Otherwise it retries by
+// itself, but at intervals that reach a minute: a new one starts right away, after having given it
+// time to make it.
 func (t *ovpnTunnel) recover() bool {
 	if t.client.Ready() {
 		t.client.RestartSession()

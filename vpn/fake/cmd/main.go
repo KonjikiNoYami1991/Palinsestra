@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// VPN finta per provare l'app senza abbonamenti:
+// Fake VPN to try the app without subscriptions:
 //
-//	go run ./fake/cmd <cartella> <file.conf>
+// 	go run ./fake/cmd <folder> <file.conf>
 //
-// scrive in file.conf la configurazione da importare e pubblica la cartella,
-// solo dentro il tunnel, su http://canale.prova.test/ e https://… (con un
-// certificato di prova). Invio o fine dell'ingresso per chiudere.
+// it writes the configuration to import into file.conf and publishes the folder, only inside the
+// tunnel, on http://canale.prova.test/ and https://… (with a test certificate). Enter or end of
+// input to close.
 package main
 
 import (

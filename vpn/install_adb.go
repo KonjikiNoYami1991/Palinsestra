@@ -24,8 +24,8 @@ import (
 	"time"
 )
 
-// Il protocollo di debug di Android (ADB) quanto basta per installare un file:
-// messaggi con 24 byte d'intestazione, un flusso per volta.
+// Android's debug protocol (ADB), just enough to install a file:
+// messages with a 24-byte header, one stream at a time.
 
 const adbPort = "5555"
 
@@ -85,7 +85,7 @@ func readADB(r io.Reader) (m adbMessage, err error) {
 	return m, err
 }
 
-// adbKey è la chiave con cui ci si presenta alla TV.
+// adbKey is the key we introduce ourselves to the TV with.
 type adbKey struct {
 	private *rsa.PrivateKey
 	cert    tls.Certificate
@@ -109,8 +109,8 @@ func newADBKey() (*adbKey, error) {
 	return &adbKey{private, tls.Certificate{Certificate: [][]byte{der}, PrivateKey: private}}, nil
 }
 
-// public è la chiave pubblica nel formato di Android: i numeri di Montgomery
-// già calcolati, in base64, seguiti dal nome mostrato sulla TV.
+// public is the public key in Android's format: the Montgomery numbers already computed, in base64,
+// followed by the name shown on the TV.
 func (k *adbKey) public() []byte {
 	n := k.private.N
 	word := new(big.Int).Lsh(big.NewInt(1), 32)
@@ -132,8 +132,8 @@ func (k *adbKey) public() []byte {
 func (k *adbKey) tls() *tls.Config {
 	return &tls.Config{
 		MinVersion: tls.VersionTLS13,
-		// Il certificato della TV è fatto in casa: la prova che è lei la dà il
-		// codice dell'abbinamento.
+		// The TV's certificate is home-made: the proof that it is the right TV comes from the pairing
+		// code.
 		InsecureSkipVerify: true,
 		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 			return &k.cert, nil
@@ -156,8 +156,8 @@ func (a *adbConn) Close() {
 
 var errPairFirst = &problem{"pair", "Prima abbina la TV: scegli «Associa dispositivo con codice di accoppiamento» e scrivi qui il codice"}
 
-// dialADB si collega e si fa autorizzare; ask viene chiamata quando tocca a
-// chi guarda la TV dire di sì.
+// dialADB connects and gets itself authorised; ask is called when it is up to whoever is watching
+// the TV to say yes.
 func dialADB(ctx context.Context, address string, key *adbKey, ask func()) (*adbConn, error) {
 	d := net.Dialer{Timeout: 5 * time.Second}
 	conn, err := d.DialContext(ctx, "tcp4", address)
@@ -186,7 +186,7 @@ func (a *adbConn) handshake(ctx context.Context, key *adbKey, ask func()) error 
 		if err != nil {
 			var timeout net.Error
 			switch {
-			case secure: // il certificato non è tra quelli abbinati
+			case secure: // the certificate is not among the paired ones
 				return errPairFirst
 			case asked && errors.As(err, &timeout) && timeout.Timeout():
 				return &problem{"unauthorized", "Sulla TV nessuno ha detto di sì: riprova e scegli «Consenti»"}
@@ -234,7 +234,7 @@ func (a *adbConn) handshake(ctx context.Context, key *adbKey, ask func()) error 
 	}
 }
 
-// run apre un servizio, gli passa in (se c'è) e restituisce ciò che risponde.
+// run opens a service, passes it in (if any) and returns what it answers.
 func (a *adbConn) run(service string, in io.Reader, sent func(n int)) (string, error) {
 	a.stream++
 	id, remote := a.stream, uint32(0)
@@ -268,7 +268,7 @@ func (a *adbConn) run(service string, in io.Reader, sent func(n int)) (string, e
 			}
 			if err != nil {
 				in = nil
-				// Adesso lavora la TV: su una chiavetta lenta ci vuole tempo.
+				// Now the TV is working: on a slow stick it takes time.
 				a.wait(5 * time.Minute)
 			}
 		case cmdWRTE:
@@ -359,8 +359,7 @@ func (in *installer) installAndroid(ctx context.Context, address string, o order
 	}
 	if o.Off {
 		in.step("off", 0)
-		// L'ultimo comando chiude la porta da cui è arrivato: che il
-		// collegamento cada è il risultato voluto.
+		// The last command closes the port it came from: the connection dropping is the desired result.
 		_, _ = tv.shell("settings put global adb_wifi_enabled 0; settings put global adb_enabled 0")
 		tv.Close()
 		done.Off = closed(ctx, address)
@@ -369,7 +368,7 @@ func (in *installer) installAndroid(ctx context.Context, address string, o order
 	return nil
 }
 
-// closed controlla per qualche secondo che la porta non risponda più.
+// closed checks for a few seconds that the port no longer answers.
 func closed(ctx context.Context, address string) bool {
 	for range 8 {
 		time.Sleep(700 * time.Millisecond)

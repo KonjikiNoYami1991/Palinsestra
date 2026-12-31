@@ -17,20 +17,20 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 )
 
-// foundEvent è un dispositivo pronto a farsi installare un'app. Di uno stesso
-// indirizzo ne può arrivare più d'uno, via via che si scopre altro.
+// foundEvent is a device ready to have an app installed. More than one may arrive for the same
+// address, as more is discovered.
 type foundEvent struct {
 	Event   string `json:"event"`
 	Kind    string `json:"kind"`
 	Address string `json:"address"`
 	Name    string `json:"name,omitempty"`
-	// Porta del debug (Android).
+	// Debug port (Android).
 	Port int `json:"port,omitempty"`
-	// Porta dell'abbinamento, se sta mostrando il codice.
+	// Pairing port, if it is showing the code.
 	Pair int `json:"pair,omitempty"`
-	// Debug senza fili di Android 11+: prima va abbinato.
+	// Wireless debugging of Android 11+: it must be paired first.
 	Wireless bool `json:"wireless,omitempty"`
-	// La TV LG sta dando la chiave («Key Server» acceso).
+	// The LG TV is giving out the key ("Key Server" on).
 	Keys bool `json:"keys,omitempty"`
 }
 
@@ -77,7 +77,7 @@ func (in *installer) scan(ctx context.Context, nets, hosts []string) {
 	in.emit(map[string]string{"event": "scanned"})
 }
 
-// look bussa alle porte che le TV aprono apposta.
+// look knocks on the ports TVs open on purpose.
 func (in *installer) look(ctx context.Context, host string) {
 	d := net.Dialer{Timeout: 1200 * time.Millisecond}
 	open := func(port string) net.Conn {
@@ -96,7 +96,7 @@ func (in *installer) look(ctx context.Context, host string) {
 			return
 		}
 		defer c.Close()
-		// Il saluto non fa comparire niente sulla TV.
+		// The greeting makes nothing appear on the TV.
 		if writeADB(c, adbMessage{cmdCNXN, adbVersion, adbMaxData, []byte("host::\x00")}) != nil {
 			return
 		}
@@ -124,7 +124,7 @@ func (in *installer) look(ctx context.Context, host string) {
 	in.emit(foundEvent{Event: "found", Kind: "lg", Address: host, Keys: k != nil, Name: nameOf(ctx, host)})
 }
 
-// nameOf è il nome che il router dà al dispositivo, se lo dà.
+// nameOf is the name the router gives the device, if it gives one.
 func nameOf(ctx context.Context, host string) string {
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
@@ -136,9 +136,9 @@ func nameOf(ctx context.Context, host string) string {
 	return name
 }
 
-// askNames cerca il debug senza fili, che usa porte sempre diverse e le
-// annuncia con mDNS. La domanda va anche a ogni indirizzo: i telefoni e i
-// container spesso non ricevono gli annunci fatti a tutti.
+// askNames looks for wireless debugging, which uses ever-changing ports and announces them with
+// mDNS. The question also goes to each address: phones and containers often do not receive the
+// announcements made to everyone.
 func (in *installer) askNames(ctx context.Context, hosts []string) {
 	conn, err := net.ListenUDP("udp4", nil)
 	if err != nil {

@@ -2,10 +2,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Palinsestra contributors -->
 <!--
-  Compone il comando (o il file compose) per installare Palinsestra Server. Un file solo, senza
-  dipendenze: le scelte non escono dal browser (a GitHub si chiede solo se i file per TV e telefoni ci sono). Le opzioni sono in FIELDS, più sotto: ognuna corrisponde a un
-  parametro di install/proxmox-lxc.sh, server-linux.sh o server-docker.sh, con le stesse regole.
-  Prova: node tools/test_site.js
+  Composes the command (or the compose file) to install Palinsestra Server. A single file, without
+  dependencies: the choices do not leave the browser (GitHub is only asked whether the files
+  for TVs and phones are there). The options are in FIELDS, further down: each corresponds to a
+  parameter of install/proxmox-lxc.sh, server-linux.sh or server-docker.sh, with the same rules.
+  Test: node tools/test_site.js
 -->
 <html lang="it">
 <head>
@@ -44,7 +45,7 @@ header nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; just
 header nav a, header nav button { color: #fff; background: none; border: 1px solid #ffffff66; border-radius: 99px; padding: 0 16px; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none }
 header nav :hover { background: #ffffff1f }
 
-/* Dove installare: quattro strade, appoggiate sul bordo della fascia. */
+/* Where to install: four roads, resting on the edge of the band. */
 #targets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: -50px; padding: 0; border: 0 }
 #targets legend, .out-of-sight { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 #targets label { background: var(--bg); border: 2px solid var(--line); border-radius: 14px; padding: 16px 18px; cursor: pointer; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 14px; align-content: start }
@@ -98,7 +99,7 @@ summary span { color: var(--soft); font-weight: 400; font-size: .9375rem }
 details .fields { padding-block: 6px 24px }
 .box { background: var(--panel); border-radius: 12px; padding: 16px 18px; display: grid; gap: 8px }
 
-/* Il risultato resta in vista mentre si sceglie. */
+/* The result stays in view while choosing. */
 #result { position: sticky; top: 16px; display: grid; gap: 18px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 16px; background: var(--panel); padding: 20px }
 #result pre { margin: 0; background: #0b1a15; color: #e6f3ed; border-radius: 10px; padding: 16px; font: .875rem/1.6 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 46vh; overflow-y: auto; tab-size: 2 }
 #result pre.yaml { white-space: pre; overflow-x: auto }
@@ -140,7 +141,7 @@ footer a { color: #fff } footer p { flex: 1 1 320px }
   #targets label { padding: 12px 14px }
 }
 
-/* TV e telefoni. */
+/* TVs and phones. */
 .tv #jump { display: none !important }
 #tv-ask { display: grid; gap: 32px } #tv-ask section { display: grid; gap: 14px }
 #tv-result { border-radius: 16px; background: var(--panel); padding: 20px; display: grid; gap: 16px }
@@ -213,7 +214,7 @@ const GUIDE = REPO + '/blob/main/docs/guide/';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 
-/* ------------------------------------------------------------------ testi: [italiano, inglese] */
+/* ------------------------------------------------------------------ texts: [Italian, English] */
 let lang = 0;
 const L = (pair) => Array.isArray(pair) ? pair[lang] : pair;
 const TEXT = {
@@ -238,19 +239,19 @@ const TEXT = {
   load: ['Carica', 'Load'], cancel: ['Annulla', 'Cancel'],
 };
 
-/* -------------------------------------------------------------------- regole, come negli script */
+/* -------------------------------------------------------------------- rules, as in the scripts */
 const int = (min, max) => (v) => /^\d{1,9}$/.test(v) && +v >= min && +v <= max ? null
   : [`Serve un numero tra ${min} e ${max}`, `A number between ${min} and ${max} is needed`];
 const ip4 = (v) => /^(\d{1,3}\.){3}\d{1,3}$/.test(v) && v.split('.').every((n) => +n < 256);
 const like = (re, it, en) => (v) => re.test(v) ? null : [it, en];
-const zone = (v) => { try { new Intl.DateTimeFormat('en', { timeZone: v }); if (/^[A-Za-z][A-Za-z0-9_+\/-]*$/.test(v)) return null; } catch { /* non esiste */ }
+const zone = (v) => { try { new Intl.DateTimeFormat('en', { timeZone: v }); if (/^[A-Za-z][A-Za-z0-9_+\/-]*$/.test(v)) return null; } catch { /* it does not exist */ }
   return ['Non esiste: per l\'Italia è Europe/Rome', 'It does not exist: write it like Europe/Rome']; };
 const folder = (v) => !/^\//.test(v) ? ['Serve il percorso completo, che comincia con /', 'The full path is needed, starting with /']
   : /[^A-Za-z0-9._\/-]/.test(v) ? ['Solo lettere senza accento, numeri, punti e trattini: niente spazi', 'Only plain letters, digits, dots and hyphens: no spaces']
   : /(^|\/)\.\.?(\/|$)/.test(v) || /\/\//.test(v) ? ['Scrivi il percorso per intero, senza . e ..', 'Write the whole path, without . and ..']
   : !/^\/[^\/]+\/[^\/]+/.test(v) ? ['Serve una cartella dedicata, per esempio /mnt/recordings', 'A dedicated folder is needed, for example /mnt/recordings'] : null;
-// Le cartelle e i dischi collegati al container: come add_mount in install/proxmox-lxc.sh. In memoria
-// sono righe «da|dove|ro|uso»; il disco è UUID=… o LABEL=….
+// The folders and disks linked to the container: like add_mount in install/proxmox-lxc.sh. In memory
+// they are lines "from|where|ro|use"; the disk is UUID=… or LABEL=….
 const USES = {
   '': [['Solo da vedere nel container', 'Just available in the container'], ''],
   recordings: [['Registrazioni', 'Recordings'], '/mnt/recordings'],
@@ -298,14 +299,15 @@ const sshKey = (v) => {
   if (/^\/[A-Za-z0-9._\/-]+$/.test(v)) return null;
   const m = /^(ssh-[a-z0-9-]+|ecdsa-[a-z0-9-]+|sk-[a-z0-9@.-]+) ([A-Za-z0-9+\/]{40,}={0,3})( [^'\n]*)?$/.exec(v);
   let ok = false;
-  // Dentro la chiave c'è scritto di nuovo il suo tipo, dopo quattro byte di lunghezza.
-  try { ok = !!m && atob(m[2]).slice(4, 4 + m[1].length) === m[1]; } catch { /* non è base64 */ }
+  // Inside the key its type is written again, after four bytes of length.
+  try { ok = !!m && atob(m[2]).slice(4, 4 + m[1].length) === m[1]; } catch { /* it is not base64 */ }
   return ok ? null : ['Non è una chiave pubblica completa: comincia con ssh- e sta tutta su una riga', 'This is not a complete public key: it starts with ssh- and is all on one line'];
 };
 
-/* ------------------------------------------------------------------------------------- opzioni
-   k: nome; o: parametro dello script; d: valore di partenza (non finisce nel comando);
-   t: slide, text, select, check; show: quando compare; no: parametro che vale quando è spento. */
+/* ------------------------------------------------------------------------------------- options
+   k: name; o: parameter of the script; d: starting value (it does not end up in the command);
+   t: slide, text, select, check; show: when it appears; no: parameter that applies when it is
+   off. */
 const zoneHere = (() => { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; return zone(z) || z === 'UTC' ? 'Europe/Rome' : z; } catch { return 'Europe/Rome'; } })();
 const PORT_HINT = ['L\'ultima parte dell\'indirizzo da aprire nel browser. Cambiala solo se la 8750 è già occupata.', 'The last part of the address to open in the browser. Change it only if 8750 is already taken.'];
 const WLTV = { k: 'worldlivetv', o: '--worldlivetv', t: 'check', l: ['Canali WorldLiveTV', 'WorldLiveTV channels'],
@@ -391,7 +393,7 @@ const FIELDS = {
     { k: 'dryrun', only: 'command', o: '--dry-run', t: 'check', wide: 1, l: ['Fammi solo vedere', 'Just show me'], h: ['Scrive che cosa farebbe, senza avviare nulla.', 'Writes what it would do, without starting anything.'] },
   ],
 };
-// TV e telefoni: niente comandi, solo scelte. Stesso formato, così link e memoria valgono anche qui.
+// TVs and phones: no commands, only choices. Same format, so links and memory work here too.
 const DEVICES = {
   fire: ['Fire TV', ['Chiavetta, Cube o TV di Amazon', 'Amazon stick, Cube or TV'], ['web', 'server', 'app', 'browser']],
   android: ['Android TV', ['Anche Google TV, Chromecast e box', 'Also Google TV, Chromecast and boxes'], ['web', 'server', 'app', 'browser']],
@@ -399,7 +401,7 @@ const DEVICES = {
   phone: [['Telefono o tablet', 'Phone or tablet'], ['Android', 'Android'], ['web', 'server', 'app']],
   other: [['Un\'altra TV', 'Another TV'], ['Samsung e le altre, se hanno un browser', 'Samsung and others, if they have a browser'], ['browser']],
 };
-// [nome, che cosa gli va bene: standard, legacy, ipk, oppure perché non si può]
+// [name, what suits it: standard, legacy, ipk, or why it cannot be done]
 const VERSIONS = {
   fire: { fire8: ['Fire OS 8 / 14', 'standard'], fire7: ['Fire OS 7', 'legacy'],
     fire6: ['Fire OS 5 / 6', 0, ['Fire OS 5 e 6 sono troppo vecchi per l\'app.', 'Fire OS 5 and 6 are too old for the app.']],
@@ -457,13 +459,13 @@ const MODES = {
 };
 const modesOf = (t) => t === 'docker' ? ['command', 'compose', 'wizard'] : ['auto', 'wizard'];
 
-/* --------------------------------------------------------------------------------------- stato */
+/* --------------------------------------------------------------------------------------- state */
 const KEY = 'palinsestra-installa';
 const fresh = () => ({ target: 'proxmox', action: 'install', modes: {}, values: { proxmox: {}, linux: {}, docker: {}, tv: {} }, ids: '' });
 let S = fresh();
 const mode = () => modesOf(S.target).includes(S.modes[S.target]) ? S.modes[S.target] : modesOf(S.target)[0];
 const start = (f, s) => typeof f.d === 'function' ? f.d(s) : f.d ?? (f.t === 'check' ? false : '');
-// Il valore in uso, anche se è quello di partenza.
+// The value in use, even if it is the starting one.
 function state() {
   const mine = S.values[S.target], out = {};
   for (const f of FIELDS[S.target]) out[f.k] = mine[f.k] ?? '';
@@ -516,7 +518,7 @@ function warnings(s) {
   return w;
 }
 
-/* ------------------------------------------------------------------------------------- risultato */
+/* ------------------------------------------------------------------------------------- result */
 const quote = (v) => /^[A-Za-z0-9_@%+=:,.\/-]+$/.test(v) ? v : `'${v}'`;
 function options(s) {
   const o = [];
@@ -595,7 +597,7 @@ ${hard}` : ''}`;
 }
 const isYaml = () => S.target === 'docker' && S.action === 'install' && mode() === 'compose';
 
-/* ------------------------------------------------------------------- che cosa fare col risultato */
+/* ------------------------------------------------------------------- what to do with the result */
 const code = (s) => `<code>${esc(s)}</code>`;
 const guide = (page, it, en) => `<a href="${GUIDE}${page}">${L([it, en])}</a>`;
 function steps(s) {
@@ -627,8 +629,8 @@ function steps(s) {
   return out;
 }
 
-/* --------------------------------------------------------------------------------------- disegno */
-// Le righe delle cartelle e dei dischi. Ogni casella ha data-m="riga.parte".
+/* --------------------------------------------------------------------------------------- drawing */
+// The rows of folders and disks. Each box has data-m="row.part".
 const DISK_NAME = (v) => v.replace(/^UUID=/, '');
 function mountsHtml(s) {
   const list = rows(s.mounts), id = (i, part) => `f-m${i}-${part}`;
@@ -674,7 +676,7 @@ function fieldHtml(f, s) {
 }
 const near = (f, v) => f.stops.reduce((b, x, i) => Math.abs(x - v) < Math.abs(f.stops[b] - v) ? i : b, 0);
 
-// Ridisegna i campi: solo quando cambia che cosa si vede, così non si perde il cursore.
+// Redraws the fields: only when what is visible changes, so the cursor is not lost.
 let shape = '';
 function drawForm(s) {
   const now = JSON.stringify([S.target, S.action, mode(), lang, FIELDS[S.target].filter((f) => visible(f, s)).map((f) => f.k),
@@ -722,7 +724,7 @@ function draw() {
   document.body.classList.toggle('tv', S.target === 'tv');
   $('server').hidden = S.target === 'tv'; $('tv').hidden = S.target !== 'tv';
   if (S.target === 'tv') { drawTv(s); save(); return; }
-  // I valori di partenza possono cambiare con le altre scelte (il disco, per esempio).
+  // The starting values may change with the other choices (the disk, for example).
   for (const e of document.querySelectorAll('[data-k]')) {
     if (e === document.activeElement) continue;
     if (e.type === 'checkbox') e.checked = s[e.dataset.k]; else e.value = s[e.dataset.k];
@@ -754,12 +756,12 @@ function draw() {
   $('steps').innerHTML = bad.length ? '' : `<ol>${steps(s).map((x) => `<li>${x}</li>`).join('')}</ol>`;
   save();
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, lang })); } catch { /* senza memoria funziona lo stesso */ } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, lang })); } catch { /* without storage it works just the same */ } }
 
-/* --------------------------------------------------------------------------------- TV e telefoni */
-// Copia di tv/ui/qr.js, da tenere uguale: tools/test_site.js lo controlla.
+/* --------------------------------------------------------------------------------- TVs and phones */
+// Copy of tv/ui/qr.js, to be kept equal: tools/test_site.js checks it.
 const qr = (() => {
-  // Per versione (1-40): byte di correzione per blocco e numero di blocchi.
+  // By version (1-40): correction bytes per block and number of blocks.
   const CHECK = [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30];
   const BLOCKS = [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25];
 
@@ -772,7 +774,7 @@ const qr = (() => {
     return out;
   }
 
-  /// Byte in tutto, correzione compresa.
+  /// Bytes in all, correction included.
   function room(v) {
     let bits = (16 * v + 128) * v + 64;
     if (v >= 2) { const n = Math.floor(v / 7) + 2; bits -= (25 * n - 10) * n - 55; if (v >= 7) bits -= 36; }
@@ -825,7 +827,7 @@ const qr = (() => {
     return out + Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n)) * 10;
   }
 
-  /// Quadrati neri (`true`) riga per riga, o `null` se [text] non ci sta.
+  /// Black squares (`true`) row by row, or `null` if [text] does not fit.
   function make(text) {
     const data = new TextEncoder().encode(text);
     let version = 1;
@@ -842,7 +844,7 @@ const qr = (() => {
       for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) set(x + a, y + b, Math.max(Math.abs(a), Math.abs(b)) !== 1);
     }));
     const format = (mask) => {
-      const value = 8 | mask;   // 01 = correzione L
+      const value = 8 | mask;   // 01 = correction L
       let rest = value;
       for (let i = 0; i < 10; i++) rest = (rest << 1) ^ ((rest >> 9) * 0x537);
       const bits = ((value << 10) | rest) ^ 0x5412, bit = (i) => (bits >> i) & 1;
@@ -878,7 +880,7 @@ const qr = (() => {
     return m;
   }
 
-  /// Disegna [text] in [canvas]; falso se non ci sta.
+  /// Draws [text] in [canvas]; false if it does not fit.
   function draw(canvas, text) {
     const m = make(text);
     if (!m) return false;
@@ -895,7 +897,8 @@ const qr = (() => {
 })();
 const PAGE = 'https://konjikinoyami1991.github.io/Palinsestra/tv';
 const FILES = { standard: 'palinsestra-standard.apk', legacy: 'palinsestra-legacy.apk', ipk: 'palinsestra-tv-lg.ipk' };
-// I file pubblicati: null = lo sto chiedendo, false = GitHub non risponde, altrimenti i loro nomi.
+// The published files: null = asking for them, false = GitHub does not answer, otherwise their
+// names.
 let released = null, asked = false;
 async function askRelease() {
   asked = true;
@@ -906,7 +909,7 @@ async function askRelease() {
   } catch { released = false; }
   if (S.target === 'tv') draw();
 }
-// L'indirizzo del server come lo scrive una persona: con o senza http e porta. Null se non va.
+// The server's address as a person writes it: with or without http and port. Null if it is no good.
 function serverAddress(v) {
   const m = /^(?:(https?):\/\/)?([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?::(\d{1,5}))?(?:\/.*)?$/i.exec(v);
   if (!m || (/^[\d.]+$/.test(m[2]) && !ip4(m[2])) || +m[3] > 65535 || m[3] === '0') return null;
@@ -1013,7 +1016,7 @@ function tvSteps(x, noWay) {
       : [...PREPARE[x.d], [open[0] + ' e scegli il tipo di TV.', open[1] + ' and choose the kind of TV.'], ...FINISH[x.d]]) + foot;
 }
 
-/* ------------------------------------------------------------------------- caricare e condividere */
+/* ------------------------------------------------------------------------- loading and sharing */
 function toHash() {
   const p = new URLSearchParams({ where: S.target, do: S.action, how: mode(), lang: L(['it', 'en']) });
   if (S.ids) p.set('ids', S.ids);
@@ -1035,7 +1038,7 @@ function fromHash(hash) {
   oldRecordings(t, p.get('recordings'));
   return true;
 }
-// Fino al 31/12/2026 per Proxmox c'era solo la cartella delle registrazioni.
+// Until 31/12/2026 for Proxmox there was only the recordings folder.
 function oldRecordings(t, dir) {
   if (t === 'proxmox' && dir && !S.values.proxmox.mounts) S.values.proxmox.mounts = unrows([{ from: String(dir), to: USES.recordings[1], ro: false, use: 'recordings' }]);
 }
@@ -1044,7 +1047,7 @@ function put(t, f, v) {
   if (f.t === 'check') S.values[t][f.k] = v === true || v === 'true';
   else if (f.t !== 'select' || f.list.some(([x]) => x === v)) S.values[t][f.k] = String(v).slice(0, 2000);
 }
-// Legge un comando già scritto. Restituisce il problema, o null.
+// Reads a command already written. Returns the problem, or null.
 function fromCommand(text) {
   const at = text.indexOf('#where=');
   if (at >= 0) return fromHash(text.slice(at).trim()) ? null : ['Il link non è completo.', 'The link is not complete.'];
@@ -1089,20 +1092,21 @@ function fromCommand(text) {
   return null;
 }
 
-// Il file delle scelte. Il numero di versione cambia solo se cambia il significato di ciò che c'è
-// dentro: quelli vecchi vanno sempre letti. Segreti non ce ne sono: le password le chiede lo script.
+// The file of the choices. The version number changes only if the meaning of what is inside changes:
+// old ones must always be readable. There are no secrets: the script asks for the passwords.
 const FILE_KIND = 'palinsestra-choices', FILE_VERSION = 1;
 function toFile() {
   const s = state(), options = {};
   for (const f of FIELDS[S.target]) {
     if (f.t === 'mounts') { if (s[f.k]) options[f.k] = rows(s[f.k]).map((m) => ({ from: m.from, to: m.to, readOnly: m.ro, use: m.use })); }
-    // Il fuso di partenza dipende dal browser: si scrive sempre.
+    // The starting time zone depends on the browser: it is always written.
     else if (s[f.k] !== start(f, s) || (f.k === 'timezone' && s[f.k])) options[f.k] = s[f.k];
   }
   return JSON.stringify({ kind: FILE_KIND, version: FILE_VERSION, target: S.target, action: S.action, mode: mode(), container: S.ids, options }, null, 2) + '\n';
 }
-// Il file può averlo scritto chiunque: entrano solo campi conosciuti, del tipo giusto. I valori passano
-// poi dalle regole di ogni campo (problems), e finché uno non va il comando non si può copiare.
+// Anyone may have written the file: only known fields get in, of the right type. The values then go
+// through the rules of each field (problems), and as long as one is no good the command cannot be
+// copied.
 function fromFile(text) {
   let d;
   try { d = JSON.parse(text); } catch { return ['Il file non è leggibile: forse è incompleto.', 'The file cannot be read: it may be incomplete.']; }
@@ -1148,7 +1152,8 @@ async function copyText(text, done, from) {
   }
 }
 
-/* ----------------------------------------------------------------------------------------- gesti */
+/* ----------------------------------------------------------------------------------------- gestures
+*/
 document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.name === 'target') S.target = t.value;
@@ -1175,7 +1180,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.copy) copyText(b.dataset.copy, ['Indirizzo copiato.', 'Address copied.'], document.querySelector('#tv-result .address'));
   else if (b.dataset.add) {
     let i;
-    // Quasi sempre la prima serve per le registrazioni.
+    // Almost always the first is for the recordings.
     setRows((list) => { const use = list.some((m) => m.use === 'recordings') || foldersOnly() ? '' : 'recordings'; i = list.push({ from: b.dataset.add === 'disk' ? 'UUID=' : '', to: USES[use][1], ro: false, use }) - 1; });
     draw(); $(`f-m${i}-from`)?.focus();
   }
@@ -1204,10 +1209,10 @@ $('export').onclick = () => {
 };
 $('link').onclick = () => {
   const url = location.href.split('#')[0] + toHash();
-  try { history.replaceState(null, '', toHash()); } catch { /* in un riquadro può essere vietato */ }
+  try { history.replaceState(null, '', toHash()); } catch { /* in a frame it may be forbidden */ }
   copyText(url, ['Link copiato.', 'Link copied.']);
 };
-$('reset').onclick = () => { const l = lang; S = fresh(); lang = l; shape = ''; try { history.replaceState(null, '', location.pathname); } catch { /* idem */ } draw(); };
+$('reset').onclick = () => { const l = lang; S = fresh(); lang = l; shape = ''; try { history.replaceState(null, '', location.pathname); } catch { /* same here */ } draw(); };
 $('import').onclick = () => { $('paste-text').value = $('paste-file').value = ''; $('paste-error').textContent = ''; $('paste').showModal(); };
 function loadHere(text) {
   const problem = load(text);
@@ -1222,13 +1227,14 @@ $('paste-file').onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   let text = '{"';
-  try { text = file.size > 200000 ? ' '.repeat(200001) : await file.text(); } catch { /* resta illeggibile */ }
+  try { text = file.size > 200000 ? ' '.repeat(200001) : await file.text(); } catch { /* it stays unreadable */ }
   if (loadHere(text)) $('paste').close();
   e.target.value = '';
 };
 $('tv').addEventListener('click', (e) => { if (e.target.id === 'tv-link') $('link').click(); });
 $('jump').onclick = () => $('result').scrollIntoView();
-// Su schermi stretti il risultato sta in fondo: un pulsante ci porta, finché non si vede.
+// On narrow screens the result is at the bottom: a button leads there, as long as it is out of
+// sight.
 new IntersectionObserver(([x]) => { $('jump').hidden = x.isIntersecting; }).observe($('result'));
 addEventListener('hashchange', () => { if (fromHash(location.hash)) { shape = ''; draw(); } });
 
@@ -1249,10 +1255,10 @@ if (!fromHash(location.hash)) {
       for (const t in FIELDS) { s.modes[t] = old.modes?.[t]; for (const f of FIELDS[t]) if (old.values?.[t]?.[f.k] !== undefined) put(t, f, old.values[t][f.k]); }
       oldRecordings('proxmox', old.values?.proxmox?.recordings);
     }
-  } catch { /* nulla di salvato, o non leggibile */ }
+  } catch { /* nothing saved, or not readable */ }
 }
 draw();
-// Per tools/test_site.js.
+// For tools/test_site.js.
 window.palinsestraSite = { FIELDS, load: (text) => { const e = load(text); shape = ''; draw(); return e; }, get state() { return S; } };
 }
 </script>

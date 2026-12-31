@@ -1,29 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Cronologia delle versioni delle playlist della TV: chi ha cambiato che cosa,
-// e com'era prima. Stesse regole e stesse risposte dell'app (vedi
-// packages/library_core/lib/src/history.dart e
+// Version history of the TV's playlists: who changed what, and how it was before. Same rules and
+// same responses as the app (see packages/library_core/lib/src/history.dart and
 // packages/backend_core/lib/src/list_history.dart).
 //
-// Una versione è la lista intera com'era **dopo** un gruppo di modifiche
-// ravvicinate della stessa persona, compressa. Link e password comprese: sta
-// dove stanno le liste, nella memoria dell'app sulla TV, e da lì non esce. A
-// chi gestisce da fuori si dice solo che cosa è cambiato.
+// A version is the whole list as it was **after** a group of closely spaced edits by the same
+// person, compressed. Links and passwords included: it lives where the lists live, in the app's
+// storage on the TV, and never leaves it. Whoever manages from outside is only told what changed.
 'use strict';
 const zlib = require('zlib');
 const { UserError } = require('./http');
 
 const PAUSE = 600000, LONGEST = 1800000, DAY = 86400000;
 const MOST = 60, MAX_SIZE = 600000, MAX_LABELS = 5;
-const ORDER = ''; // al posto dell'identificativo di una lista: l'ordine di tutte
+const ORDER = ''; // in place of a list's identifier: the order of them all
 
 const pack = (v) => zlib.deflateRawSync(JSON.stringify(v)).toString('base64');
 const unpack = (s) => JSON.parse(zlib.inflateRawSync(Buffer.from(s, 'base64'), { maxOutputLength: 20000000 }).toString('utf8'));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const groupName = (g) => g || 'Senza gruppo';
 
-/** Ciò che si ricorda di una lista, coi campi sempre nello stesso ordine. */
+/** What is remembered of a list, with the fields always in the same order. */
 function look(list) {
   const out = {};
   for (const k of Object.keys(list).sort()) if (k !== 'id' && k !== 'changed') out[k] = list[k];
@@ -33,7 +31,7 @@ function look(list) {
 const LINK = ['type', 'url', 'server', 'username', 'password'];
 const NAMES = { guide: 'Guida TV', every: 'Aggiornamento automatico', agent: 'User-Agent', rules: 'Regole', off: 'Canali nascosti', numbers: 'Numeri dei canali', known: 'Gruppi nuovi' };
 
-/** Che cosa cambia da `a` a `b`: `[{ kind, title, detail }]`. Mai indirizzi. */
+/** What changes from `a` to `b`: `[{ kind, title, detail }]`. Never addresses. */
 function changes(a, b) {
   const out = [], add = (kind, title, detail) => out.push({ kind, title, detail: detail || null });
   if (Array.isArray(a)) {
@@ -59,7 +57,7 @@ function changes(a, b) {
   return out;
 }
 
-/** Come si chiama, in breve, il passaggio da `a` a `b`. */
+/** What the step from `a` to `b` is called, in short. */
 function labelOf(a, b) {
   const all = changes(a, b);
   if (Array.isArray(a)) return 'Ordine delle playlist';
@@ -75,10 +73,10 @@ const day = (t) => { const d = new Date(t); return d.getDate() + '/' + (d.getMon
 class History {
   constructor(now) {
     this.now = now || Date.now;
-    this.items = []; // dalla più vecchia; mai cambiate sul posto, così si può tornare indietro
+    this.items = []; // oldest first; never changed in place, so it is possible to go back
   }
 
-  /** Ciò che la pagina della TV aveva salvato. */
+  /** What the TV's page had saved. */
   set(raw) {
     const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
     this.items = (Array.isArray(raw) ? raw : []).filter((v) => v && Number.isSafeInteger(v.id) && typeof v.of === 'string' && typeof v.data === 'string' && v.from > 0 && v.at >= v.from).map((v) => ({
@@ -90,7 +88,7 @@ class History {
   last(of) { return this.of(of).pop(); }
   of(of) { return this.items.filter((v) => v.of === of); }
 
-  /** Segna il passaggio delle liste da `before` ad `after`, fatto da `author`. */
+  /** Records the step of the lists from `before` to `after`, made by `author`. */
   saved(before, after, author, label) {
     for (const list of after) {
       const old = before.find((l) => l.id === list.id);
@@ -100,7 +98,7 @@ class History {
     const ids = (from, other) => from.map((l) => l.id).filter((id) => other.some((l) => l.id === id));
     const names = (lists) => lists.map((l) => [l.id, l.name]);
     if (!same(ids(before, after), ids(after, before))) this.record(ORDER, names(before), names(after), author, label);
-    // Tolta una lista se ne va anche ciò che se ne ricordava, password comprese.
+    // With a list removed, what was remembered of it goes too, passwords included.
     this.items = this.items.filter((v) => v.of === ORDER || after.some((l) => l.id === v.of));
     this.thin();
   }
@@ -108,12 +106,12 @@ class History {
   record(of, before, after, author, label) {
     const now = this.now();
     let last = this.last(of);
-    // La prima volta, o se è cambiata senza passare di qui, si tiene com'era.
+    // The first time, or if it changed without going through here, how it was is kept.
     if (before && (!last || (of !== ORDER && !same(unpack(last.data), before)))) last = this.push({ of, from: now, at: now, labels: [last ? labelOf(unpack(last.data), before) : 'Com\'era prima'], author: '', auto: true, alone: true, data: pack(before) });
     const text = label || (before ? labelOf(before, after) : 'Modifica'), alone = !!label || !before;
     if (last && !last.alone && !alone && !last.name && last.author === author && now >= last.at && now - last.at < PAUSE && now - last.from < LONGEST) {
       const first = this.of(of).slice(-2)[0];
-      // Tornati da soli com'era: non è successo niente.
+      // Back by itself to how it was: nothing happened.
       if (first !== last && same(unpack(first.data), after)) { this.items = this.items.filter((v) => v !== last); return; }
       const labels = [text].concat(last.labels.filter((l) => l !== text)).slice(0, MAX_LABELS);
       this.items = this.items.map((v) => (v === last ? Object.assign({}, v, { at: now, edits: v.edits + 1, labels, data: pack(after) }) : v));
@@ -129,7 +127,7 @@ class History {
     return all;
   }
 
-  /** Dirada le vecchie. Restano sempre l'ultima di ogni lista e quelle con un nome. */
+  /** Thins out the old ones. The last of each list and those with a name always stay. */
   thin() {
     const now = this.now(), drop = new Set(), kept = new Map(), seen = new Set();
     const last = new Set(), free = (v) => !v.name && !last.has(v);
@@ -164,7 +162,7 @@ class History {
     return { total: all.length, items: all.slice(0, 200) };
   }
 
-  /** Il contenuto di una versione, e come si chiama il suo ripristino. */
+  /** The content of a version, and what its restore is called. */
   content(of, id) {
     const v = this.find(of, id);
     return { data: unpack(v.data), label: 'Ripristinata la versione del ' + day(v.at) };

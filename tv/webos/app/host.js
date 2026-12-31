@@ -1,23 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Ponte tra le pagine dell'app e il servizio interno (tv/webos/service).
+// Bridge between the app's pages and the internal service (tv/webos/service).
 'use strict';
 (() => {
   const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices', VPN = 'palinsestra-vpn';
-  // Cronologia delle versioni (service/history.js): solo in IndexedDB, perché
-  // in localStorage occuperebbe il posto delle liste.
+  // Version history (service/history.js): only in IndexedDB, because in localStorage it would take
+  // the room of the lists.
   let past = [];
   let bridge = null, address = null, launching = null;
-  // Ultima modifica ricevuta dal servizio (vedi `rev` in service/server.js).
+  // Last edit received from the service (see `rev` in service/server.js).
   let rev = 0, following = false, pairing = false, managing = 0;
 
   const load = (key) => { try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   const keep = (key, value) => { localStorage.setItem(key, JSON.stringify(value)); backup(); };
 
-  // localStorage arriva sul disco con qualche secondo di ritardo: se intanto
-  // la TV si spegne, la modifica si perde. Una copia va subito in IndexedDB e
-  // all'avvio vale la più recente.
+  // localStorage reaches the disk a few seconds late: if the TV is switched off in the meantime,
+  // the edit is lost. A copy goes to IndexedDB right away and at start the most recent applies.
   const AT = 'palinsestra-saved';
   const database = new Promise((done) => {
     try {
@@ -56,7 +55,7 @@
 
   function lists() {
     const all = load(LISTS);
-    // Le liste salvate dalle prime versioni non avevano un identificativo.
+    // The lists saved by the first versions had no identifier.
     if (all.some((l) => !l.id)) { for (const l of all) if (!l.id) l.id = newId(); keep(LISTS, all); }
     return all;
   }
@@ -66,7 +65,7 @@
   const loadVpn = () => { try { return JSON.parse(localStorage.getItem(VPN)); } catch (e) { return null; } };
   const hasVpn = () => ((loadVpn() || {}).profiles || []).length > 0;
 
-  /** Tiene aperta la richiesta: finché c'è, webOS non chiude il servizio. */
+  /** Keeps the request open: as long as it is there, webOS does not close the service. */
   function launch() {
     if (!launching) launching = ready.then(open).then(() => push(false)).then(() => { launching = null; }, (e) => { launching = null; address = null; throw e; });
     return launching;
@@ -75,12 +74,12 @@
   function open() {
     return new Promise((done, failed) => {
       if (!window.PalmServiceBridge) { failed(new Error('no webOS')); return; }
-      if (bridge) { try { bridge.cancel(); } catch (e) { /* già chiusa */ } }
+      if (bridge) { try { bridge.cancel(); } catch (e) { /* already closed */ } }
       bridge = new PalmServiceBridge();
       const timer = setTimeout(() => failed(new Error('timeout')), 10000);
       bridge.onservicecallback = (text) => {
         let answer = {};
-        try { answer = JSON.parse(text); } catch (e) { /* sotto */ }
+        try { answer = JSON.parse(text); } catch (e) { /* below */ }
         clearTimeout(timer);
         if (!answer.returnValue || !answer.port) { failed(new Error(answer.errorText || 'service')); return; }
         address = { base: 'http://127.0.0.1:' + answer.port + '/', logos: 'http://127.0.0.1:' + answer.logos + '/', token: answer.token };
@@ -98,7 +97,7 @@
     return answer;
   }
 
-  /** Fa [send]; se il servizio si è chiuso lo riavvia e ripete. */
+  /** Does [send]; if the service has closed it restarts it and repeats. */
   async function trying(send) {
     if (!address) await launch();
     try { return await send(); } catch (e) {
@@ -111,18 +110,18 @@
   const ask = (method, path, data) => trying(() => call(method, path, data));
 
   /**
-   * Segue le modifiche fatte da telefoni e computer: le salva qui e, con la
-   * richiesta dopo, lo conferma al servizio. Solo se c'è
-   * qualcuno collegato, o una VPN: la può scegliere anche il telecomando.
+   * Follows the edits made from phones and computers: it saves them here and,
+   * with the next request, confirms this to the service. Only if there is
+   * someone linked, or a VPN: the remote control can choose it too.
    */
   async function follow() {
     if (following) return;
     following = true;
-    // Anche tolto l'ultimo dispositivo c'è da confermarlo al servizio.
+    // Even with the last device removed the service still needs the confirmation.
     let unconfirmed = false;
     while (pairing || managing || unconfirmed || loadDevices().length || hasVpn()) {
       try {
-        // Con l'app nascosta webOS può chiudere il servizio: non va riaperto.
+        // With the app hidden webOS may close the service: it must not be reopened.
         if (document.hidden) { await new Promise((done) => setTimeout(done, 1000)); continue; }
         const r = await ask('GET', 'remote?rev=' + rev);
         unconfirmed = r.rev !== rev;
@@ -143,9 +142,9 @@
   const api = window.palinsestraHost = {
     get base() { return address ? address.base : ''; },
     get token() { return address ? address.token : null; },
-    /** Indirizzo di un logo: li scarica il servizio (service/logos.js). */
+    /** Address of a logo: the service downloads them (service/logos.js). */
     logo: (path) => (address ? address.logos + path + '&token=' + address.token : ''),
-    /** Pronta la memoria: prima le liste potrebbero non essere le ultime. */
+    /** Storage ready: before that the lists might not be the latest. */
     ready,
     start: () => ready.then(() => { follow(); return trying(() => push(true)); }),
     ask,
@@ -153,20 +152,20 @@
     devices: loadDevices,
     follow,
     /**
-     * Le operazioni di «Gestisci»: `state` si legge, le altre hanno `data`.
-     * Il servizio risponde quando la modifica è salvata qui, quindi la si segue.
+     * The operations of "Manage": `state` is read, the others have `data`.
+     * The service answers when the edit is saved here, so it is followed.
      */
     manage: async (action, data) => {
       managing++;
       follow();
       try { return await ask(data ? 'POST' : 'GET', 'manage/' + action, data && Object.assign({ op: newId() }, data)); } finally { managing--; }
     },
-    /** Mostra un codice per collegare un dispositivo: `{ urls, code }`. */
+    /** Shows a code to link a device: `{ urls, code }`. */
     pair: async () => { const r = await ask('POST', 'pair'); pairing = true; follow(); return r; },
     stopPairing: () => { pairing = false; return ask('DELETE', 'pair'); },
-    /** Indirizzi da aprire sul telefono, se c'è un dispositivo collegato. */
+    /** Addresses to open on the phone, if a device is linked. */
     urls: async () => (await ask('GET', 'remote?rev=-1')).urls,
-    /** Per passare a un server Palinsestra. */
+    /** To switch to a Palinsestra server. */
     settings: () => { location.href = 'index.html#choose'; },
     onchange: null,
   };

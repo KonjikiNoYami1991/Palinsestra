@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// dialFunc apre un collegamento verso host:porta.
+// dialFunc opens a connection to host:port.
 type dialFunc func(ctx context.Context, address string) (net.Conn, error)
 
 const (
@@ -25,9 +25,9 @@ const (
 	maxHead     = 64 << 10
 )
 
-// serveProxy è un proxy HTTP essenziale per l'app e per libmpv: CONNECT per
-// https, indirizzi interi per http. Una richiesta per collegamento, così le
-// risposte passano byte per byte (anche quelle "ICY" delle radio).
+// serveProxy is a bare-bones HTTP proxy for the app and for libmpv: CONNECT for https, full
+// addresses for http. One request per connection, so the responses pass byte by byte (the "ICY"
+// ones of radios too).
 func serveProxy(l net.Listener, dial dialFunc) error {
 	for {
 		c, err := l.Accept()
@@ -98,14 +98,14 @@ func forward(client, server net.Conn, reader *bufio.Reader, req *http.Request) {
 		}
 	}
 	if _, ok := req.Header["User-Agent"]; !ok {
-		req.Header["User-Agent"] = nil // niente "Go-http-client"
+		req.Header["User-Agent"] = nil // no "Go-http-client"
 	}
 	req.Close = true
 	if err := req.Write(server); err != nil {
 		reply(client, http.StatusBadGateway)
 		return
 	}
-	// Se chi chiede se ne va (cambio canale), si lascia subito la sorgente.
+	// If whoever is asking goes away (channel change), the source is dropped right away.
 	go func() {
 		_, _ = io.Copy(io.Discard, reader)
 		server.Close()
@@ -121,8 +121,8 @@ func forward(client, server net.Conn, reader *bufio.Reader, req *http.Request) {
 	}
 }
 
-// responseHead legge le intestazioni della risposta e annuncia che poi il
-// collegamento si chiude. Una risposta che non è HTTP passa com'è.
+// responseHead reads the response's headers and announces that the connection will then close. A
+// response that is not HTTP passes as it is.
 func responseHead(r *bufio.Reader) ([]byte, error) {
 	var out bytes.Buffer
 	first, err := r.ReadSlice('\n')

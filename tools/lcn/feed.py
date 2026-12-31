@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Palinsestra contributors
-"""Rigenera il feed dei numeri dei canali (data/lcn/) dalle fonti ufficiali.
+"""Regenerates the feed of channel numbers (data/lcn/) from the official sources.
 
-    python3 tools/lcn/feed.py            scarica, controlla e riscrive ciò che è cambiato
-    python3 tools/lcn/feed.py --check    controlla soltanto, senza scrivere
-    python3 tools/lcn/feed.py --accept   dopo aver riletto a mano una fonte cambiata
+    python3 tools/lcn/feed.py            downloads, checks and rewrites what changed
+    python3 tools/lcn/feed.py --check    checks only, without writing
+    python3 tools/lcn/feed.py --accept   after rereading a changed source by hand
 
-Solo libreria standard, più `pdftotext` (poppler-utils) per i PDF. Se una fonte
-non risponde, è cambiata o i dati non tornano, quel paese resta com'era e lo si
-dice: si esce con 1. Poi `dart tools/embed_tv.dart`. Vedi data/lcn/README.md.
+Standard library only, plus `pdftotext` (poppler-utils) for the PDFs. If a source does not
+answer, has changed or the data do not add up, that country stays as it was and it says so: it
+exits with 1. Then `dart tools/embed_tv.dart`. See data/lcn/README.md.
 """
 import argparse
 import datetime
@@ -28,24 +28,24 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FEED = os.path.join(ROOT, 'data', 'lcn')
 ALIASES = os.path.join(ROOT, 'tools', 'lcn', 'aliases')
-# Quanti numeri possono sparire in una volta prima di sospettare della fonte.
+# How many numbers may disappear at once before the source becomes suspect.
 MAX_LOST = 0.2
 
 
 class Refused(Exception):
-    """I dati nuovi non convincono: restano quelli di prima."""
+    """The new data are not convincing: the previous ones stay."""
 
 
-# ------------------------------------------------------------------ fonti
+# ---------------------------------------------------------------- sources
 
 def fetch(url, cache=None):
-    """Il contenuto di `url`. Con `cache`, una cartella di copie già scaricate."""
+    """The content of `url`. With `cache`, a folder of copies already downloaded."""
     name = re.sub(r'[^a-z0-9]+', '-', url.lower()).strip('-')[-120:]
     if cache and os.path.exists(os.path.join(cache, name)):
         with open(os.path.join(cache, name), 'rb') as f:
             return f.read()
-    # Un nome generico: niente che dica chi sta scaricando.
-    # Qualche sito rifiuta il primo e accetta il secondo, o il contrario.
+    # A generic name: nothing that says who is downloading. Some sites refuse the first and accept
+    # the second, or the other way round.
     for agent in ('Mozilla/5.0 (lcn-feed)', 'curl/8.5.0'):
         try:
             req = urllib.request.Request(url, headers={'User-Agent': agent, 'Accept': '*/*'})
@@ -68,7 +68,7 @@ def pdf_text(data):
 
 
 def tables(page):
-    """Le tabelle di una pagina HTML: righe di celle, come testo."""
+    """The tables of an HTML page: rows of cells, as text."""
     def cell(raw):
         raw = re.sub(r'(?i)<br\s*/?>|</p>|</li>|</div>', '\n', raw)
         text = html.unescape(re.sub(r'<[^>]+>', '', raw)).replace('\xa0', ' ')
@@ -82,7 +82,7 @@ def tables(page):
 
 
 def key(name):
-    """Chiave di un nome, per riconoscere lo stesso canale scritto in due modi."""
+    """Key of a name, to recognise the same channel written in two ways."""
     s = unicodedata.normalize('NFKD', name.lower())
     s = ''.join(c for c in s if not unicodedata.combining(c))
     words = [w for w in re.findall(r'[a-z0-9+&]+', s) if w not in ('hd', 'sd', 'uhd')]
@@ -94,7 +94,7 @@ def slug(name):
 
 
 def lowest(table):
-    """Un canale ripetuto più in alto (la copia HD o SD) tiene solo il numero più basso."""
+    """A channel repeated higher up (the HD or SD copy) keeps only the lowest number."""
     seen, out = set(), {}
     for number in sorted(table):
         names = [n for n in table[number] if key(n) not in seen]
@@ -110,14 +110,14 @@ def add(table, number, name):
         table[number].append(name)
 
 
-# ---------------------------------------------------------------- Francia
+# ----------------------------------------------------------------- France
 
 FR_URL = ('https://www.csa.fr/Informer/PAF-le-paysage-audiovisuel-francais/Les-chaines-de-la-TNT/'
           'Les-chaines-locales-ou-regionales-de-la-TNT-en-metropole')
 
 
 def french_names(text):
-    """`KMT (Kanal Martinique Télévision)` sono due nomi; `(service payant)` nessuno."""
+    """`KMT (Kanal Martinique Télévision)` is two names; `(service payant)` none."""
     out = []
     for line in text.split('\n'):
         inside = re.findall(r'\(([^)]*)\)', line)
@@ -137,7 +137,7 @@ def build_fr(get):
             if not row[0].isdigit():
                 continue
             if len(head) == 2:
-                # Nazionali e locali: ogni emittente locale ha un nome solo suo.
+                # National and local: every local broadcaster has a name all of its own.
                 for name in french_names(row[1] if len(row) > 1 else ''):
                     add(national, int(row[0]), name)
             else:
@@ -154,13 +154,13 @@ def build_fr(get):
     }
 
 
-# ------------------------------------------------------------ Italia
+# ------------------------------------------------------------- Italy
 IT_PAGE = ('https://www.mimit.gov.it/it/comunicazioni/televisione/fornitori-di-servizi-di-media-audiovisivi-fsma/'
            'banda-700-fsma-nazionali')
 
 
 def build_it(get):
-    """Nazionali dall'elenco del ministero, che cambia nome a ogni aggiornamento; le aree restano quelle lette a mano."""
+    """National ones from the ministry's list, which changes name at every update; the areas stay those read by hand."""
     page = get(IT_PAGE).decode('utf-8', 'replace')
     found = re.search(r'href="([^"]*/LCN_[^"/]*\d{6,8}[^"/]*\.pdf)"', page)
     if not found:
@@ -169,7 +169,7 @@ def build_it(get):
     national = {}
     for line in pdf_text(get(url)).splitlines():
         row = re.match(r'^(.+?)\s{3,}(.+?)\s{3,}(\d{1,3})\s*$', line.rstrip())
-        # Le edizioni regionali di Rai 3 da 801 in su sono quelle delle altre regioni: la propria sta sul 3.
+        # The regional editions of Rai 3 from 801 up are those of the other regions: one's own is on 3.
         if row and not row.group(2).strip().startswith('Rai 3 TGR'):
             add(national, int(row.group(3)), re.sub(r'\s*\(già.*$', '', row.group(2).strip()))
     old = read('it') or {}
@@ -181,7 +181,7 @@ def build_it(get):
     }
 
 
-# ------------------------------------------------------------ Stati Uniti
+# ---------------------------------------------------------- United States
 US_URL = 'https://transition.fcc.gov/fcc-bin/tvq?list=4&status=LIC'
 US_STATES = {
     'AL': 'Alabama', 'AK': 'Alaska', 'AZ': 'Arizona', 'AR': 'Arkansas', 'CA': 'California', 'CO': 'Colorado',
@@ -198,10 +198,10 @@ US_STATES = {
 
 
 def build_us(get):
-    """FCC: il canale virtuale di ogni stazione con licenza (piena potenza e classe A), stato per stato."""
-    # Per stato e non per città: la FCC dà il comune della licenza, che non è il mercato (le stazioni di New York
-    # hanno licenze a Newark, Secaucus, Paterson…), e i mercati veri sono dati privati. Nello stesso stato due città
-    # possono usare lo stesso numero: allora il numero porta tutti i nominativi.
+    """FCC: the virtual channel of every licensed station (full power and class A), state by state."""
+    # By state and not by city: the FCC gives the community of licence, which is not the market (the New York
+    # stations are licensed in Newark, Secaucus, Paterson…), and the real markets are private data. In the same
+    # state two cities may use the same number: then the number carries all the call signs.
     regions = {}
     for line in get(US_URL).decode('utf-8', 'replace').splitlines():
         row = [x.strip() for x in line.split('|')]
@@ -211,7 +211,7 @@ def build_us(get):
             continue
         region = regions.setdefault(row[11].lower(), {'name': US_STATES[row[11]], 'only': True, 'channels': {}})
         add(region['channels'], int(row[-4]), row[1])
-        # Nelle playlist il nominativo compare spesso senza il suffisso (WABC per WABC-TV).
+        # In playlists the call sign often appears without the suffix (WABC for WABC-TV).
         add(region['channels'], int(row[-4]), row[1].split('-')[0])
     if len(regions) < 50:
         raise Refused('trovati solo %d stati' % len(regions))
@@ -229,7 +229,7 @@ HK_URL = 'https://www.ofca.gov.hk/filemanager/ofca/common/datagovhk/dtt_tv_frequ
 
 
 def build_hk(get):
-    """OFCA, dati aperti: ogni riga è un trasmettitore, e il servizio comincia col suo numero («81. Jade»)."""
+    """OFCA, open data: each row is a transmitter, and the service begins with its number ("81. Jade")."""
     national = {}
     for service in re.findall(r'^"(\d{1,3})\.\s*([^"]+?)\s*"', get(HK_URL).decode('utf-8-sig', 'replace'), re.M):
         add(national, int(service[0]), service[1])
@@ -247,7 +247,7 @@ BUILDERS = {'it': build_it, 'us': build_us, 'fr': build_fr, 'hk': build_hk}
 # ------------------------------------------------------------------ writing
 
 def dump(value, depth=0):
-    """JSON leggibile: un numero per riga, i nomi sulla stessa riga."""
+    """Readable JSON: one number per line, the names on the same line."""
     pad = '  ' * depth
     if isinstance(value, dict):
         if not value:
@@ -268,7 +268,7 @@ def read(name):
 
 
 def named(numbers, aliases):
-    """Ai nomi ufficiali aggiunge quelli con cui il canale compare nelle playlist."""
+    """Adds to the official names those under which the channel appears in playlists."""
     out = {}
     for number in sorted(numbers):
         names = []
@@ -329,7 +329,7 @@ def main():
             except Refused as e:
                 refused.append('%s: %s. Restano i dati di prima.' % (code, e))
                 continue
-            except Exception as e:  # rete, PDF illeggibile, pagina diversa
+            except Exception as e:  # network, unreadable PDF, different page
                 refused.append('%s: fonte non letta (%s: %s). Restano i dati di prima.' % (code, type(e).__name__, e))
                 continue
             path = os.path.join(ALIASES, code + '.json')
@@ -351,7 +351,7 @@ def main():
                 if not args.check:
                     with open(os.path.join(FEED, code + '.json'), 'w', encoding='utf-8') as f:
                         f.write(dump(ordered) + '\n')
-        # Letta a mano: si può solo dire se la fonte è cambiata da allora.
+        # Read by hand: all that can be said is whether the source has changed since then.
         if True:
             for source in meta['sources']:
                 if 'sha256' not in source:
@@ -373,7 +373,7 @@ def main():
         countries = []
         for code, meta in sources['countries'].items():
             data = read(code)
-            if not data:  # paese nuovo la cui fonte non si è letta
+            if not data:  # new country whose source has not been read
                 continue
             with open(os.path.join(FEED, code + '.json'), 'rb') as f:
                 digest = hashlib.sha256(f.read()).hexdigest()

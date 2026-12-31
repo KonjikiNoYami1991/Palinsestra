@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Prima pagina dell'app: sceglie da dove vengono i canali. Dalle proprie liste
-// (tv.html, col servizio interno; si gestiscono da lì, vedi manage.js) o da un
-// server Palinsestra, di cui si apre la pagina `/tv`, che così si aggiorna
-// insieme al server.
+// First page of the app: it chooses where the channels come from. From one's own lists (tv.html,
+// with the internal service; they are managed from there, see manage.js) or from a Palinsestra
+// server, whose `/tv` page is opened, so it is updated together with the server.
 'use strict';
 const SERVER = 'palinsestra-server', MODE = 'palinsestra-mode';
 const host = window.palinsestraHost;
@@ -14,7 +13,7 @@ let page = null, connecting = 0;
 
 const say = (text) => { $('message').textContent = text || ''; };
 
-/** "192.168.1.10" diventa "http://192.168.1.10:8750"; `null` se non va. */
+/** "192.168.1.10" becomes "http://192.168.1.10:8750"; `null` if it is no good. */
 function normalize(text) {
   let t = text.trim();
   if (!t) return null;
@@ -51,7 +50,7 @@ function show(name, message) {
   if (first) first.focus();
 }
 
-/** I canali delle liste scritte qui; senza liste si parte da «Gestisci». */
+/** The channels of the lists entered here; without lists it starts from "Manage". */
 function mine() {
   localStorage.setItem(MODE, 'local');
   location.href = host.lists().length ? 'tv.html' : 'tv.html#manage';
@@ -90,7 +89,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     show('choose');
   } else if (page && e.keyCode >= 37 && e.keyCode <= 40) {
-    // Frecce: campo o pulsante precedente e successivo.
+    // Arrows: previous and next field or button.
     const inField = document.activeElement.tagName === 'INPUT';
     if (inField && (e.keyCode === 37 || e.keyCode === 39)) return;
     e.preventDefault();

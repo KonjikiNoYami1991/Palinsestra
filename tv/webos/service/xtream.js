@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Stesse regole di packages/library_core/lib/src/xtream.dart, solo per i
-// canali in diretta.
+// Same rules as packages/library_core/lib/src/xtream.dart, only for live channels.
 'use strict';
 const { readAll, UserError } = require('./http');
 const { MAX_CHANNELS } = require('./m3u');
 
-/** Accesso da ciò che si scrive: `tv.esempio.it:8080` o un link completo. */
+/** Login from what is typed: `tv.esempio.it:8080` or a full link. */
 function login(server, username, password) {
   const raw = (server || '').trim();
   let u;
@@ -19,7 +18,8 @@ function login(server, username, password) {
   };
 }
 
-/** Un link `get.php` con utente e password: l'API dà solo i canali, il link anche migliaia di film. */
+/** A `get.php` link with user and password: the API gives only the channels, the link thousands of
+films too. */
 function fromLink(link) {
   let u;
   try { u = new URL(link.trim()); } catch (e) { return null; }
@@ -46,7 +46,7 @@ function rows(data) {
   throw new UserError('Il server Xtream Codes ha mandato un elenco non valido');
 }
 
-/** `way`: `{ via, headers }`, la VPN e le intestazioni da usare. */
+/** `way`: `{ via, headers }`, the VPN and the headers to use. */
 async function load(l, way) {
   const account = await json(php(l, 'player_api'), way);
   const user = account && account.user_info;
@@ -56,7 +56,7 @@ async function load(l, way) {
   if (status === 'expired') throw new UserError('L\'abbonamento è scaduto');
   if (status === 'banned' || status === 'disabled') throw new UserError('Il server ha disattivato questo accesso');
   const formats = user.allowed_output_formats;
-  // La TV apre volentieri HLS: si usa quando il server lo offre.
+  // The TV opens HLS willingly: it is used when the server offers it.
   const format = Array.isArray(formats) && formats.includes('m3u8') ? 'm3u8' : 'ts';
   const groups = {};
   for (const c of rows(await json(php(l, 'player_api') + '&action=get_live_categories', way))) groups[String(c.category_id)] = text(c.category_name);

@@ -9,14 +9,15 @@ const zlib = require('zlib');
 
 const USER_AGENT = 'Palinsestra';
 
-/** Errore da mostrare: il testo non contiene mai indirizzi, che possono avere credenziali. */
+/** Error to show: the text never contains addresses, which may have credentials. */
 class UserError extends Error {}
 
 function has(headers, name) {
   return Object.keys(headers).some((k) => k.toLowerCase() === name);
 }
 
-/** Indirizzi di casa: non passano dalla VPN, se non sono di una sua rete. */
+/** Home addresses: they do not go through the VPN, unless they belong to one of its networks.
+*/
 function isLocal(host) {
   const h = host.replace(/^\[|\]$/g, '').toLowerCase();
   if (h.includes(':')) return h === '::1' || /^f[cd]|^fe[89ab]/.test(h);
@@ -31,7 +32,7 @@ function within(host, net) {
   return /^[\d.]+$/.test(host) && /^[\d.]+$/.test(base) && Math.floor(number(host) / size) === Math.floor(number(base) / size);
 }
 
-/** Collegamento a un sito https dal proxy della VPN `via` (vedi vpn.js). */
+/** Connection to an https site through the proxy of VPN `via` (see vpn.js). */
 function connect(target, via, timeout) {
   return new Promise((done, failed) => {
     const req = http.request({ method: 'CONNECT', path: target.hostname + ':' + (target.port || 443), host: '127.0.0.1', port: via.port, agent: false });
@@ -42,18 +43,18 @@ function connect(target, via, timeout) {
   });
 }
 
-/** Avvia la richiesta: diretta, dal proxy `via` o dentro `socket`. */
+/** Starts the request: direct, through proxy `via` or inside `socket`. */
 function start(target, headers, via, socket) {
   if (socket) {
     const name = target.hostname.replace(/^\[|\]$/g, '');
-    // Senza `agent`: con `agent: false` Node ignora createConnection.
+    // Without `agent`: with `agent: false` Node ignores createConnection.
     return https.get(target, { headers, createConnection: () => tls.connect({ socket, servername: net.isIP(name) ? '' : name, host: name }) });
   }
   if (!via) return (target.protocol === 'https:' ? https : http).get(target, { headers });
   return http.get({ path: target.origin + target.pathname + target.search, headers: Object.assign({ Host: target.host }, target.username ? { Authorization: 'Basic ' + Buffer.from(decodeURIComponent(target.username) + ':' + decodeURIComponent(target.password)).toString('base64') } : {}, headers), host: '127.0.0.1', port: via.port, agent: false });
 }
 
-/** GET che segue i rinvii. Dà la risposta aperta, con `finalUrl`. */
+/** GET that follows redirects. It gives the open response, with `finalUrl`. */
 function open(url, options, hops) {
   const { headers = {}, timeout = 15000, via = null } = options || {};
   const left = hops === undefined ? 5 : hops;
@@ -78,7 +79,7 @@ function open(url, options, hops) {
         if (!left) { failed(new UserError('Il sito rinvia troppe volte')); return; }
         let next;
         try { next = new URL(to, target); } catch (e) { failed(new UserError('Il sito rinvia a un indirizzo non valido')); return; }
-        // Le credenziali date per un sito non vanno a un altro.
+        // Credentials given for one site do not go to another.
         const keep = {};
         for (const k of Object.keys(headers)) if (next.host === target.host || !/^(authorization|cookie)$/i.test(k)) keep[k] = headers[k];
         open(next.href, { headers: keep, timeout, via }, left - 1).then(done, failed);
@@ -98,7 +99,7 @@ function open(url, options, hops) {
   });
 }
 
-/** Legge un testo a pezzi, anche compresso con gzip. `each` riceve i byte. */
+/** Reads a text in pieces, gzip-compressed too. `each` receives the bytes. */
 async function read(url, options, each) {
   const max = (options && options.max) || 400 * 1024 * 1024;
   const res = await open(url, Object.assign({ timeout: 30000 }, options));

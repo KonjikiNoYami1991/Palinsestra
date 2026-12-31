@@ -10,7 +10,7 @@ import (
 	"encoding/json"
 )
 
-// L'app della TV LG porta con sé solo la VPN: installare non tocca a lei.
+// The LG TV app only brings the VPN with it: installing is not its job.
 func runInstaller(_ *bufio.Reader, encoder *json.Encoder) int {
 	_ = encoder.Encode(map[string]string{"event": "error", "message": "qui non si installa"})
 	return 1

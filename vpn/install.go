@@ -15,20 +15,20 @@ import (
 	"sync"
 )
 
-// L'installatore: mette Palinsestra su una TV attraverso la rete di casa, con
-// le porte che la TV stessa apre quando chi la usa accende il debug (Android
-// TV, Fire TV) o la modalità sviluppatore (LG). Installa solo Palinsestra.
+// The installer: it puts Palinsestra on a TV through the home network, using the ports the TV
+// itself opens when its user turns on debugging (Android TV, Fire TV) or developer mode (LG). It
+// installs only Palinsestra.
 //
-// Si attiva con {"install": true} come prima riga. Poi, una riga per ordine:
+// It is activated with {"install": true} as the first line. Then, one line per order:
 //
-//	{"do":"scan","nets":["192.168.1."],"hosts":["192.168.1.50"]}
-//	{"do":"inspect","files":["/…/palinsestra.apk"]}
-//	{"do":"pair","address":"192.168.1.50:37000","code":"123456"}
-//	{"do":"install","kind":"android","address":"192.168.1.50:5555","files":[…],"off":true}
-//	{"do":"install","kind":"lg","address":"192.168.1.60","code":"A1B2C3","files":[…]}
+// 	{"do":"scan","nets":["192.168.1."],"hosts":["192.168.1.50"]}
+// 	{"do":"inspect","files":["/…/palinsestra.apk"]}
+// 	{"do":"pair","address":"192.168.1.50:37000","code":"123456"}
+// 	{"do":"install","kind":"android","address":"192.168.1.50:5555","files":[…],"off":true}
+// 	{"do":"install","kind":"lg","address":"192.168.1.60","code":"A1B2C3","files":[…]}
 //
-// Risponde con eventi: found/scanned, package, paired, step, done, error (con
-// un `code` per l'interfaccia). Un ordine per volta, tranne la ricerca.
+// It answers with events: found/scanned, package, paired, step, done, error (with a `code` for the
+// interface). One order at a time, except the search.
 
 type order struct {
 	Do      string   `json:"do"`
@@ -41,8 +41,7 @@ type order struct {
 	Off     bool     `json:"off"`
 }
 
-// problem è un errore da mostrare così com'è; code dice all'interfaccia quale
-// passo rifare.
+// problem is an error to be shown as it is; code tells the interface which step to redo.
 type problem struct{ code, message string }
 
 func (p *problem) Error() string { return p.message }
@@ -55,19 +54,19 @@ type stepEvent struct {
 
 type doneEvent struct {
 	Event string `json:"event"`
-	// Nome del dispositivo, se lo dice.
+	// Name of the device, if it says so.
 	Name    string `json:"name"`
 	Version string `json:"version"`
 	Updated bool   `json:"updated"`
 	Opened  bool   `json:"opened"`
-	// Il debug risulta spento: la porta non risponde più.
+	// Debugging turns out to be off: the port no longer answers.
 	Off bool `json:"off"`
 }
 
 type installer struct {
 	emit func(any)
-	// Vale finché il programma è aperto e non finisce mai su disco: quando si
-	// chiude, l'autorizzazione data sulla TV non serve più a nessuno.
+	// Valid as long as the program is open and it never ends up on disk: when it closes, the
+	// permission given on the TV is of no use to anyone any more.
 	key *adbKey
 }
 
@@ -173,8 +172,8 @@ func (in *installer) do(ctx context.Context, o order) error {
 	return &problem{"failed", "Richiesta non valida"}
 }
 
-// homeAddress accetta solo indirizzi della rete di casa: da qui non si tocca
-// niente che stia su Internet.
+// homeAddress only accepts addresses on the home network: nothing on the Internet is touched from
+// here.
 func homeAddress(text, port string) (string, error) {
 	host, p, err := net.SplitHostPort(text)
 	if err != nil {
@@ -187,7 +186,7 @@ func homeAddress(text, port string) (string, error) {
 	return net.JoinHostPort(addr.String(), p), nil
 }
 
-// choosePackage sceglie, tra i file, il più adatto e più recente.
+// choosePackage chooses, among the files, the most suitable and most recent.
 func choosePackage(files []string, fits func(*appPackage) bool) *appPackage {
 	var best *appPackage
 	for _, f := range files {

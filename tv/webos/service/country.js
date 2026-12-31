@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Di che Paese sono un canale e una VPN. Stesse regole di
+// Which country a channel and a VPN are from. Same rules as
 // packages/library_core/lib/src/country.dart.
 'use strict';
 
@@ -16,7 +16,7 @@ const NAMES = {
   rs: 'serbia', se: 'svezia|sweden|sverige', si: 'slovenia', sk: 'slovacchia|slovakia', sm: 'san marino', tr: 'turchia|turkey|turkiye',
   ua: 'ucraina|ukraine', us: 'stati uniti|united states|usa',
 };
-/** Sigle che nei link non sono quasi mai il Paese (`.is`, `.in`…). */
+/** Codes that in links are almost never the country (`.is`, `.in`…). */
 const DOUBTFUL = ['in', 'is', 'md', 'sm'];
 
 function code(text) {
@@ -24,7 +24,7 @@ function code(text) {
   return Object.prototype.hasOwnProperty.call(NAMES, c) ? c : '';
 }
 
-/** Paesi nominati per intero in `text`. */
+/** Countries named in full in `text`. */
 function named(text) {
   const plain = ' ' + String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ') + ' ';
   return Object.keys(NAMES).filter((c) => NAMES[c].split('|').some((n) => plain.includes(' ' + n + ' ')));
@@ -32,7 +32,7 @@ function named(text) {
 
 const countryName = (c) => (NAMES[c] || c.toUpperCase()).split('|')[0].replace(/(^| )[a-z]/g, (l) => l.toUpperCase());
 
-/** Paesi di un canale, dagli indizi della lista; vuoto se non si sa. */
+/** Countries of a channel, from the list's clues; empty if unknown. */
 function countriesOf(entry) {
   const declared = String(entry.country || '').split(/[\s;,/|]+/).map(code).filter(Boolean);
   if (declared.length) return declared;
@@ -42,12 +42,12 @@ function countriesOf(entry) {
   if (prefix && code(prefix[1])) return [code(prefix[1])];
   for (const text of [entry.group, entry.name]) { const found = named(text); if (found.length === 1) return found; }
   let host = '';
-  try { host = new URL(entry.url).hostname; } catch (e) { /* non si sa */ }
+  try { host = new URL(entry.url).hostname; } catch (e) { /* unknown */ }
   const c = /[a-z]/.test(host) ? code(host.split('.').pop()) : '';
   return c && !DOUBTFUL.includes(c) ? [c] : [];
 }
 
-/** Paese di una VPN, dal server o dal nome: è un'ipotesi. */
+/** Country of a VPN, from its server or name: it is a guess. */
 function countryOfVpn(name, endpoint) {
   for (const text of [endpoint, name]) {
     const m = /^([a-z]{2})(?=\d|[-_. ]|$)/i.exec(String(text || '').trim());

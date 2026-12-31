@@ -19,18 +19,18 @@ import (
 	"golang.zx2c4.com/wireguard/tun/netstack"
 )
 
-// Status è ciò che l'app mostra.
+// Status is what the app shows.
 type Status struct {
 	State string `json:"state"` // idle, connecting, up, down, failed
-	// Secondi dall'ultimo accordo con il server (-1 = mai).
+	// Seconds since the last handshake with the server (-1 = never).
 	Handshake int64  `json:"handshake"`
 	Received  uint64 `json:"rx"`
 	Sent      uint64 `json:"tx"`
 	Problem   string `json:"problem,omitempty"`
 }
 
-// Tunnel è un collegamento WireGuard tutto dentro questo processo: nessuna
-// scheda di rete, nessun driver, nessun permesso di amministratore.
+// Tunnel is a WireGuard connection entirely inside this process: no network card, no driver, no
+// administrator permission.
 type Tunnel struct {
 	config *Config
 	dev    *device.Device
@@ -46,7 +46,7 @@ func openTunnel(c *Config) (*Tunnel, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Registro spento: conterrebbe indirizzi e chiavi pubbliche.
+	// Log off: it would contain addresses and public keys.
 	dev := device.NewDevice(tun, conn.NewDefaultBind(), device.NewLogger(device.LogLevelSilent, ""))
 	t := &Tunnel{config: c, dev: dev, net: stack}
 	var b strings.Builder
@@ -74,10 +74,9 @@ func openTunnel(c *Config) (*Tunnel, error) {
 
 func (t *Tunnel) Close() { t.dev.Close() }
 
-// resolveEndpoints cerca gli indirizzi dei server con il DNS del sistema:
-// è l'unica cosa che per forza esce fuori dal tunnel. Da ripetere quando il
-// collegamento manca: la rete può arrivare tardi, o il server cambiare
-// indirizzo.
+// resolveEndpoints looks up the servers' addresses with the system's DNS:
+// it is the only thing that necessarily goes outside the tunnel. To be repeated when the connection
+// is missing: the network may arrive late, or the server may change address.
 func (t *Tunnel) resolveEndpoints(ctx context.Context) error {
 	var failed error
 	for _, p := range t.config.Peers {
@@ -87,7 +86,7 @@ func (t *Tunnel) resolveEndpoints(ctx context.Context) error {
 			failed = errors.New("server della VPN non trovato")
 			continue
 		}
-		// Prima IPv4: è quello che c'è quasi sempre.
+		// First IPv4: it is the one that is almost always there.
 		addr := addrs[0].Unmap()
 		for _, a := range addrs {
 			if a = a.Unmap(); a.Is4() {
@@ -96,7 +95,7 @@ func (t *Tunnel) resolveEndpoints(ctx context.Context) error {
 			}
 		}
 		n, _ := strconv.Atoi(port)
-		// Il keepalive acceso dopo l'indirizzo fa partire subito l'accordo.
+		// The keepalive turned on after the address starts the handshake right away.
 		err = t.dev.IpcSet(fmt.Sprintf(
 			"public_key=%s\nupdate_only=true\nendpoint=%s\npersistent_keepalive_interval=0\npersistent_keepalive_interval=%d\n",
 			p.publicKey, netip.AddrPortFrom(addr, uint16(n)), p.keepalive))
@@ -119,22 +118,22 @@ func (t *Tunnel) resolve() {
 	t.mu.Unlock()
 }
 
-// recover riapre anche la porta UDP: dopo una sospensione o un cambio di rete
-// quella vecchia può restare legata a una scheda che non c'è più.
+// recover also reopens the UDP port: after a suspension or a network change the old one may stay
+// tied to a card that no longer exists.
 func (t *Tunnel) recover() bool {
 	_ = t.dev.BindUpdate()
 	go t.resolve()
 	return false
 }
 
-// probe non serve: se il server tace, WireGuard rifà l'accordo da sé.
+// probe is not needed: if the server goes silent, WireGuard redoes the handshake by itself.
 func (t *Tunnel) probe() {}
 
 func (t *Tunnel) network() (*netstack.Net, []netip.Addr) { return t.net, t.config.Addresses }
 
 func (t *Tunnel) allows(addr netip.Addr) bool { return t.config.allows(addr) }
 
-// Status legge contatori e ultimo accordo.
+// Status reads the counters and the last handshake.
 func (t *Tunnel) Status(now time.Time) Status {
 	text, _ := t.dev.IpcGet()
 	var rx, tx uint64
@@ -163,19 +162,19 @@ func (t *Tunnel) Status(now time.Time) Status {
 	return s
 }
 
-// health decide se il tunnel è vivo guardando i contatori.
+// health decides whether the tunnel is alive by looking at the counters.
 type health struct {
 	rx, txAtRx uint64
 	rxAt       time.Time
 }
 
 const (
-	// Oltre, WireGuard stesso butta via le chiavi (REJECT_AFTER_TIME).
+	// Beyond this, WireGuard itself throws the keys away (REJECT_AFTER_TIME).
 	handshakeExpiry = 180
-	// Silenzio del server mentre qui si trasmette.
+	// Silence from the server while transmitting here.
 	silence = 20 * time.Second
-	// Più dei soli segnali di "sono vivo" (32 byte l'uno): dati veri, o un
-	// nuovo accordo tentato.
+	// More than just the "I am alive" signals (32 bytes each): real data, or an attempted new
+	// handshake.
 	realTraffic = 140
 )
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Numeri dei canali del digitale terrestre (data/lcn/). Stesse regole di
-// app/lib/src/lcn.dart e, per i nomi, di NameNormalizer in library_core.
+// Digital terrestrial channel numbers (data/lcn/). Same rules as app/lib/src/lcn.dart and, for the
+// names, as NameNormalizer in library_core.
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
@@ -10,20 +10,20 @@ const path = require('path');
 const { readAll } = require('./http');
 const { bare } = require('./marks');
 
-// Se GitHub non risponde vale la copia inclusa.
+// If GitHub does not answer the included copy applies.
 const LATEST = 'https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/data/lcn/';
 const AGAIN = 24 * 3600000;
 
 const QUALITY = new Set(('sd hd fhd uhd qhd hq lq 2k 4k 8k hdr hevc h264 h265 avc av1 480p 576p 576i 720p 1080p 1080i 2160p '
   + '25fps 30fps 50fps 60fps backup alt bk').split(' '));
 const SMALL = { 'ᴴ': 'h', 'ᴰ': 'd', 'ᶠ': 'f', 'ᵁ': 'u', 'ˢ': 's', 'ᴷ': 'k', 'ᴿ': 'r', 'ß': 'ss' };
-// Lettere di ogni alfabeto, o «НТВ» e «СТС» sembrerebbero lo stesso canale.
+// Letters of every alphabet, or «НТВ» and «СТС» would look like the same channel.
 const tokens = (s) => s.match(/[\p{L}\p{M}\p{N}]+|\+\d*/gu) || [];
 
-/** Chiave del nome di un canale: `RAI1 ᴴᴰ` e `Rai 1` danno `rai 1`. */
+/** Key of a channel's name: `RAI1 ᴴᴰ` and `Rai 1` give `rai 1`. */
 function nameKey(name) {
   let s = Array.from(bare(String(name)).toLowerCase()).map((c) => SMALL[c] || c).join('')
-    // Altri simboli: NFKD ne farebbe lettere.
+    // Other symbols: NFKD would turn them into letters.
     .replace(/\p{So}/gu, ' ').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
   s = s.replace(/h\.26/g, 'h26').replace(/[([{]([^)\]}]*)[)\]}]/g, (all, inner) => {
     const t = tokens(inner);
@@ -37,7 +37,8 @@ function nameKey(name) {
 
 const FILLERS = new Set(['tv', 'it', 'ita', 'italy', 'live', 'streaming', 'bis', 'riserva']);
 
-/** Nome all'osso, per due voci con lo stesso `tvg-id`: come NameNormalizer.identityKey. */
+/** Name stripped to the bone, for two entries with the same `tvg-id`: like
+NameNormalizer.identityKey. */
 function identityKey(name) {
   const all = nameKey(String(name).toLowerCase().replace(/^\s*[a-z]{2,3}\s*[:|]\s*(?=\S)/, '')).split(' ');
   const kept = all.filter((t) => !FILLERS.has(t) && !QUALITY.has(t));
@@ -45,7 +46,7 @@ function identityKey(name) {
 }
 
 class LcnTable {
-  /** Numeri di un paese; con `region`, quelli locali vincono sui nazionali. */
+  /** Numbers of a country; with `region`, the local ones win over the national ones. */
   constructor(country, region, code) {
     this.ids = new Set([code].concat(Array.isArray(country.ids) ? country.ids : []));
     this.names = new Map();
@@ -69,15 +70,16 @@ class LcnTable {
     }
   }
 
-  /** Numero di un canale, dal nome e poi dal `tvg-id`; `null` se non c'è. */
+  /** Number of a channel, from its name and then from the `tvg-id`; `null` if there is none. */
   of(name, tvgId) {
     const plain = nameKey(name), id = String(tvgId || ''), country = /\.([a-z]{2})(@.*)?$/i.exec(id);
-    // Un canale che la playlist dice di un altro paese (`Boing.es`) non prende il numero dell'omonimo di qui.
+    // A channel the playlist says is from another country (`Boing.es`) does not take the number of its local
+    // namesake.
     if (country && !this.ids.has(country[1].toLowerCase())) return null;
-    // E il `tvg-id` non basta a chi ha un nome più lungo: «Sportitalia Plus» con `Sportitalia.it` è un altro
-    // canale, magari solo sul web, e resta senza numero.
+    // And the `tvg-id` is not enough for a longer name: "Sportitalia Plus" with `Sportitalia.it` is another
+    // channel, perhaps on the web only, and stays without a number.
     const fromId = nameKey(id.replace(/\.[a-z]{2}(@.*)?$/i, ''));
-    // `IT: Rai 1` e `IT | Rai 1`: il paese davanti non fa parte del nome.
+    // `IT: Rai 1` and `IT | Rai 1`: the country in front is not part of the name.
     for (const key of [plain, plain.replace(this.prefix, '')].concat(plain.startsWith(fromId + ' ') ? [] : fromId)) {
       if (this.names.has(key)) return this.names.get(key);
       const start = key && this.starts.find(([s]) => (s.endsWith(' ') ? key.startsWith(s) : key === s));
@@ -92,7 +94,7 @@ function checkChannels(channels) {
   for (const k of Object.keys(channels)) if (!/^[1-9]\d{0,2}$/.test(k) || !Array.isArray(channels[k]) || channels[k].some((n) => typeof n !== 'string')) throw new Error('tabella non valida');
 }
 
-/** Controlla un file di data/lcn/ e lo restituisce. */
+/** Checks a file of data/lcn/ and returns it. */
 function checkCountry(data) {
   if (!data || typeof data.updated !== 'string' || typeof data.name !== 'string' || !data.regions || typeof data.regions !== 'object') throw new Error('tabella non valida');
   if (!Array.isArray(data.prefixes) || !data.prefixes.length || data.prefixes.some((p) => !/^[a-z ]+$/.test(p))) throw new Error('tabella non valida');
@@ -115,7 +117,7 @@ function included() {
   return { countries: new Map(checkIndex(index).map((c) => [c.code, checkCountry(file(c.code))])), unnumbered: checkNone(index) };
 }
 
-/** Un ordine per LCN è `lcn:it` (nazionale) oppure `lcn:it/lazio`. */
+/** An LCN order is `lcn:it` (national) or `lcn:it/lazio`. */
 const isLcn = (sort) => typeof sort === 'string' && /^lcn:[a-z]{2}(\/[a-z0-9-]+)?$/.test(sort);
 
 class Lcn {
@@ -123,7 +125,7 @@ class Lcn {
 
   get countries() { if (!this.data) { const all = included(); this.data = all.countries; this.unnumbered = all.unnumbered; } return this.data; }
 
-  /** Numeri dell'ordine `sort`; `null` se non è per LCN o il paese non c'è. */
+  /** Numbers of order `sort`; `null` if it is not an LCN one or the country is not there. */
   table(sort) {
     if (!isLcn(sort)) return null;
     if (!this.tables.has(sort)) {
@@ -133,10 +135,11 @@ class Lcn {
     return this.tables.get(sort);
   }
 
-  /** Paesi senza numerazione, con il perché. */
+  /** Countries without numbering, with the reason. */
   none() { return this.countries && this.unnumbered; }
 
-  /** Ordini da proporre, paese per paese: il primo è il nazionale. `note` dice perché mancano le regioni. */
+  /** Orders to offer, country by country: the first is the national one. `note` says why the regions are
+  missing. */
   options() {
     return [...this.countries].map(([code, c]) => Object.assign({
       name: c.name,
@@ -144,7 +147,7 @@ class Lcn {
     }, typeof c.regional === 'string' && !Object.keys(c.regions).length ? { note: c.regional } : {}));
   }
 
-  /** Cerca numeri più recenti, al massimo una volta al giorno. In silenzio. */
+  /** Looks for more recent numbers, at most once a day. Silently. */
   async update() {
     if (this.asked && Date.now() - this.asked < AGAIN) return;
     this.asked = Date.now();
@@ -162,7 +165,7 @@ class Lcn {
         this.version++;
       }
       if (Array.isArray(index.unnumbered)) this.unnumbered = checkNone(index);
-    } catch (e) { /* valgono quelli che ci sono */ }
+    } catch (e) { /* the ones already there apply */ }
   }
 }
 

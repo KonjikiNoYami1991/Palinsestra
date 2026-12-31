@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 //
-// Prova le pagine di site/. Quella principale: compila i campi in un browser e passa ogni comando allo script
-// vero, con --dry-run e un Proxmox finto. Pagina e script devono accettare e rifiutare le stesse
-// cose. Uso: node tools/test_site.js [server|tv] (senza nulla, tutto; servono Playwright, bash e ssh-keygen).
+// Tests the pages of site/. The main one: it fills in the fields in a browser and passes every command to the
+// real script, with --dry-run and a fake Proxmox. Page and scripts must accept and refuse the same things.
+// Usage: node tools/test_site.js [server|tv] (with nothing, everything; it needs Playwright, bash and
+// ssh-keygen).
 'use strict';
 const { chromium } = require('playwright');
 const { spawnSync, execFileSync } = require('child_process');
@@ -14,7 +15,7 @@ const root = path.resolve(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
 const fake = {
   pct: 'exit 0', pvesh: 'echo 126', pveversion: 'echo pve-manager/9.3.1/x', id: 'echo 0', docker: 'exit 0',
-  // Un disco USB finto, chiamato «film».
+  // A fake USB disk, called "film".
   lsblk: `case "$*" in *NAME,TYPE*) echo '/dev/sdz1 part' ;; *FSTYPE*) echo ext4 ;; *UUID*) echo 1234-abcd ;; *LABEL*) echo film ;; *-bdno*) echo 2000000000 ;; *NAME*) echo sdz1 ;; esac`,
   findmnt: 'exit 1',
   pveam: 'if [ "$1" = available ]; then echo "system debian-13-standard_13.6-1_$(dpkg --print-architecture).tar.zst"; fi',
@@ -25,21 +26,21 @@ for (const [name, body] of Object.entries(fake)) fs.writeFileSync(path.join(tmp,
 execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'prova', '-f', path.join(tmp, 'key')]);
 const key = fs.readFileSync(path.join(tmp, 'key.pub'), 'utf8').trim();
 
-// Lancia ciò che la pagina ha scritto, con gli script di questa copia al posto di quelli da scaricare.
+// Runs what the page has written, with this copy's scripts in place of those to download.
 function run(target, text) {
   const script = `${root}/install/${{ proxmox: 'proxmox-lxc', linux: 'server-linux', docker: 'server-docker' }[target]}.sh`;
   let line = text.split('\n').pop();
   line = target === 'proxmox' ? line.replace(/^bash <\(.*?\)/, `bash ${script}`) : line.replace(/^.*install\/\S+\.sh --update/, `bash ${script}`);
-  if (target === 'proxmox' && !/--bridge/.test(line)) line += ' --bridge lo'; // qui può non esserci vmbr0
+  if (target === 'proxmox' && !/--bridge/.test(line)) line += ' --bridge lo'; // vmbr0 may not exist here
   const r = spawnSync('bash', ['-c', line + ' --dry-run'], { env: { ...process.env, PATH: `${tmp}:${process.env.PATH}`, LC_ALL: 'C.UTF-8' }, input: '', encoding: 'utf8' });
   return { ok: r.status === 0, out: r.stdout + r.stderr };
 }
 
-// [strada, campi, ciò che lo script deve scrivere]
+// [road, fields, what the script must write]
 const good = [
   ['proxmox', {}, '--cores 2 --memory 2048 --swap 512 --rootfs local-lvm:32'],
   ['proxmox', { cores: '6', memory: '4096', disk: '64', swap: '0' }, '--cores 6 --memory 4096 --swap 0 --rootfs local-lvm:64'],
-  ['proxmox', { recordings: '/srv/tv' }, 'mp0 /srv/tv,mp=/mnt/recordings'], // link di prima
+  ['proxmox', { recordings: '/srv/tv' }, 'mp0 /srv/tv,mp=/mnt/recordings'], // previous link
   ['proxmox', { mounts: '/srv/tv|/mnt/recordings||recordings' }, 'local-lvm:12'],
   ['proxmox', { mounts: '/srv/tv/|/mnt/recordings||recordings', disk: '32' }, 'local-lvm:32'],
   ['proxmox', { mounts: '/srv/tv|/mnt/rec||recordings\n/srv/film|/media/film|ro|\n/srv/liste|/mnt/liste|ro|playlists' }, 'mp0 /srv/tv,mp=/mnt/rec --mp1 /srv/film,mp=/media/film,ro=1 --mp2 /srv/liste,mp=/mnt/liste,ro=1'],
@@ -47,7 +48,7 @@ const good = [
   ['proxmox', { mounts: 'UUID=1234-ABCD|/mnt/usb||recordings' }, 'mp0 /mnt/drives/film,mp=/mnt/usb'],
   ['proxmox', { mounts: 'UUID=1234-ABCD|/mnt/usb||recordings' }, '--recordings /mnt/usb/palinsestra/recordings'],
   ['proxmox', { mounts: 'LABEL=film|/mnt/usb|ro|' }, 'mp0 /mnt/drives/film,mp=/mnt/usb,ro=1'],
-  ['proxmox', { mounts: '/tank|/mnt/tank||\n/mnt/pve/nas|/mnt/nas|ro|' }, 0], // il NAS qui non c'è: basta che la pagina lo scriva
+  ['proxmox', { mounts: '/tank|/mnt/tank||\n/mnt/pve/nas|/mnt/nas|ro|' }, 0], // the NAS is not here: it is enough that the page writes it
   ['proxmox', { ipmode: 'static', ip: '192.168.7.10/24', gateway: '192.168.7.1' }, 'ip=192.168.7.10/24,gw=192.168.7.1'],
   ['proxmox', { new: true, id: '150', hostname: 'tv-2', worldlivetv: true }, 'pct create 150'],
   ['proxmox', { storage: 'disco2', template: 'disco2', port: '9000' }, 'disco2:vztmpl/debian-13'],
@@ -100,7 +101,7 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     const cmd = await text(), r = run(target, cmd), name = `${target} ${JSON.stringify(values)}`;
     check(name, !(await blocked()), await page.textContent('#problems'));
     if (want) check(name, r.ok && r.out.includes(want), `manca «${want}» in:\n${r.out}`);
-    // Il comando, ricaricato nella pagina, torna identico.
+    // The command, loaded back into the page, comes out identical.
     const back = await page.evaluate((c) => window.palinsestraSite.load(c), cmd);
     check(name + ' ricaricato', back === null && (await text()) === cmd, back + await text());
   }
@@ -114,7 +115,7 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     const r = field === 'mounts' ? run(target, `bash <(x) --lang it${mounts()}`) : run(target, target === 'proxmox' ? `bash <(x) --lang it ${o} '${v.replace(/'/g, "'\\''")}'` : `x/install/x.sh --update --lang it ${o} '${v}'`);
     check(`${target} ${field}=«${v}» lo script lo rifiuta`, !r.ok, r.out);
   }
-  // Cartelle e dischi coi pulsanti, come farebbe una persona.
+  // Folders and disks with the buttons, as a person would do.
   await open('proxmox');
   await page.click('#f-add-disk');
   check('la prima riga è per le registrazioni', await page.inputValue('#f-m0-to') === '/mnt/recordings' && await blocked());
@@ -139,7 +140,7 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
   check('ricaricato', await page.evaluate((c) => window.palinsestraSite.load(c), cmd) === null && (await text()) === cmd, await text());
   await page.click('label:has(#t-docker)');
   check('Docker non ha quella scelta', await page.locator('#a-folders').count() === 0 && /server-docker/.test(await text()));
-  // Esportare e importare: il file riporta alle stesse scelte, anche dopo aver ricominciato.
+  // Export and import: the file leads back to the same choices, even after starting afresh.
   const saved = async () => { const [d] = await Promise.all([page.waitForEvent('download'), page.click('#export')]); return { name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), 'utf8') }; };
   const imported = async (body, name = 'x.json') => {
     await page.click('#import');
@@ -150,7 +151,7 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     return e;
   };
   const full = [...good.map(([t, v]) => [t, v, {}]), ['docker', composeValues, { how: 'compose' }], ['proxmox', { mounts: 'UUID=1234-ABCD|/mnt/usb||recordings', unmounts: '/mnt/a' }, { do: 'folders', ids: '125' }], ['linux', {}, { do: 'uninstall' }], ['proxmox', {}, { how: 'wizard' }]];
-  const noSecret = (x) => x.replace(/TOKEN: \w+/g, 'TOKEN'); // quello di WorldLiveTV nasce a ogni apertura della pagina
+  const noSecret = (x) => x.replace(/TOKEN: \w+/g, 'TOKEN'); // WorldLiveTV's is created every time the page opens
   for (const [target, values, extra] of full) {
     await open(target, values, extra);
     const before = noSecret(await text()), file = await saved(), name = `esportato ${target} ${JSON.stringify(values)}`;
@@ -159,14 +160,15 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     const e = await imported(file.text);
     check(name + ' e importato', !e && noSecret(await text()) === before, e + '\n' + before + '\n' + await text());
   }
-  // File sbagliati: messaggio chiaro e scelte di prima intatte.
+  // Wrong files: clear message and previous choices intact.
   const file = (o) => JSON.stringify({ kind: 'palinsestra-choices', version: 1, target: 'proxmox', options: {}, ...o });
   await open('proxmox', { hostname: 'mio' });
   const mine = await text();
   for (const bad of ['', '{', '{}', '[]', 'null', '{"kind":"altro","version":1}', file({ version: 2 }), file({ version: '1' }), file({ target: 'tv' }), file({ target: '__proto__' }), file({ options: [] }), file({ options: { cores: { a: 1 } } }), file({ options: { onboot: 'false' } }),
     file({ options: { sconosciuta: 'x' } }), '{"kind":"palinsestra-choices","version":1,"target":"proxmox","options":{"__proto__":"x"}}', file({ options: { ipmode: 'x' } }), file({ options: { mounts: 'x' } }), file({ options: { mounts: [{ from: '/a', to: '/b', use: 'x' }] } }), 'services:\n  x: 1', 'x'.repeat(200001)])
     check(`file rifiutato: ${bad.slice(0, 90)}`, !!(await imported(bad)) && (await text()) === mine, await text());
-  // Valori che proverebbero a infilare comandi: si caricano ma il comando non si copia, e nessun HTML diventa vero.
+  // Values that would try to slip commands in: they are loaded but the command is not copied, and no HTML becomes
+  // real.
   for (const v of ['x; id', '$(id)', 'x\nid', '`id`', "'; id '", '<img src=x onerror=alert(1)>']) for (const options of [{ hostname: v }, { storage: v }, { sshkey: v }, { mounts: [{ from: v, to: '/mnt/v' }] }, { mounts: [{ from: '/srv/' + v, to: '/mnt/' + v, use: '' }] }, { cores: v }]) {
     const e = await imported(file({ options }));
     check(`file con ${JSON.stringify(options)}`, (e || await blocked()) && (e || await page.isDisabled('#download')) && !(await page.locator('img').count()), await text());
@@ -175,7 +177,7 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
   check('numeri accettati', !(await imported(file({ options: { cores: 4 } }))) && /--cores 4$/.test(await text()), await text());
   check('anche lo script scaricato', !(await imported(`#!/usr/bin/env bash\n${mine}\n`, 'x.sh')) && (await text()) === mine, await text());
 
-  // Il file compose: valido per Docker, se c'è.
+  // The compose file: valid for Docker, if it is there.
   const composes = [{}, composeValues];
   for (const values of composes) {
     await open('docker', values, { how: 'compose' });
@@ -186,7 +188,7 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     const r = spawnSync('docker', ['compose', '-f', file, 'config', '-q'], { encoding: 'utf8' });
     if (r.error) console.log('  (Docker non c\'è: compose non convalidato)'); else check('docker compose config', r.status === 0, r.stderr);
   }
-  // Niente scorre di lato, neanche su un telefono piccolo.
+  // Nothing scrolls sideways, not even on a small phone.
   for (const width of [340, 700, 1280]) for (const target of ['proxmox', 'linux', 'docker']) for (const how of ['auto', 'compose', 'wizard']) for (const lang of ['it', 'en']) {
     await page.setViewportSize({ width, height: 800 });
     await open(target, target === 'proxmox' ? { mounts: 'UUID=1234-ABCD|/mnt/usb||recordings\n/srv/liste|/mnt/liste|ro|playlists' } : {}, { how, lang });
@@ -195,7 +197,7 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
   }
   }
   if (half !== 'server') {
-  // TV e telefoni: GitHub finto, prima senza file pubblicati e poi con.
+  // TVs and phones: fake GitHub, first without published files and then with them.
   const inside = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   const qr = inside('tv/ui/qr.js');
   check('codice QR uguale a tv/ui/qr.js', inside('site/index.html').includes(qr.slice(qr.indexOf('const qr'), qr.indexOf('if (typeof module')).trimEnd()));
@@ -229,13 +231,13 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     check(`indirizzo «${typed}»`, href === (want && want + '/#h-install'), href);
     check(`indirizzo «${typed}» segnalato`, !!(await page.textContent('#tv-address-e')) === !want);
   }
-  // I pulsanti cambiano davvero le scelte, e tornando al server il comando c'è ancora.
+  // The buttons really change the choices, and going back to the server the command is still there.
   await open('tv');
   await page.click('#tv-device-lg'); await page.click('#tv-version-webos22'); await page.click('#tv-via-app');
   check('scelte coi pulsanti', /Passphrase/.test(await page.innerText('#tv-result')) && await page.getAttribute('#tv-via-app', 'aria-pressed') === 'true');
   await page.click('label:has(#t-linux)');
   check('dalle TV al comando', /server-linux/.test(await text()) && await page.isHidden('#tv'));
-  // La paginetta da aprire sulla TV.
+  // The little page to open on the TV.
   const agents = { 'Android 9; AFTMM': 'legacy', 'Android 11; AFTKA': 'standard', 'Android 14; AFTX': 'standard', 'Android 7.1.2; AFTN': 'vecchio', 'Android 10; K': 'scegli', 'X11; Linux x86_64': 'scegli' };
   for (names of [null, files, 'giù']) for (const [ua, want] of Object.entries(agents)) {
     const ctx = await browser.newContext({ userAgent: `Mozilla/5.0 (Linux; ${ua}) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36`, viewport: { width: 960, height: 540 }, locale: 'it-IT' }), tv = await ctx.newPage();

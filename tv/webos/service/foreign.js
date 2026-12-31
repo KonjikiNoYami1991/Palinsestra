@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Liste di canali in JSON (JSPF, W3U, iptv-org, Palinsestra) e XML (XSPF,
-// elenchi di <channel>), trasformate in M3U. Le stesse regole di
-// packages/library_core/lib/src/foreign_list.dart, con gli stessi casi di prova.
+// Channel lists in JSON (JSPF, W3U, iptv-org, Palinsestra) and XML (XSPF, lists of <channel>),
+// turned into M3U. The same rules as packages/library_core/lib/src/foreign_list.dart, with the same
+// test cases.
 'use strict';
 const { UserError } = require('./http');
 const { M3uReader } = require('./m3u');
 
-// JSON e XML si leggono interi: una TV ha poca memoria.
+// JSON and XML are read whole: a TV has little memory.
 const MAX_BYTES = 30 * 1024 * 1024, MAX_DEPTH = 32;
 
 const CONTAINERS = ['playlist', 'groups', 'stations', 'channels', 'items', 'list', 'track', 'tracks', 'streams', 'data', 'results', 'entries'];
@@ -28,11 +28,11 @@ const PAGE = 'ricevuta una pagina HTML', DEEP = 'troppi livelli uno dentro l\'al
 const BROKEN_XML = 'il file XML è rovinato o incompleto';
 const refuse = (why) => { throw new UserError(why); };
 
-/** Una riga sola, senza caratteri di controllo: un valore non aggiunge righe. */
+/** A single line, without control characters: a value does not add lines. */
 // eslint-disable-next-line no-control-regex
 const clean = (s) => s.replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/ +/g, ' ').trim();
 
-/** Testi e numeri interi; il resto non è un valore usabile. */
+/** Texts and integers; anything else is not a usable value. */
 function text(v) {
   if (typeof v === 'string') return clean(v) || null;
   return typeof v === 'number' && Number.isInteger(v) ? String(v) : null;
@@ -133,7 +133,7 @@ function headersOf(item, more) {
   return Object.assign(out, more);
 }
 
-/** Solo le entità di base: quelle dichiarate nel file, anche esterne, restano come sono. */
+/** Only the basic entities: those declared in the file, external ones too, stay as they are. */
 function unescape(s) {
   return s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (all, e) => {
     if (e[0] !== '#') return ENTITIES[e] || all;
@@ -165,7 +165,7 @@ function readXml(source, out) {
       found.push(e);
       return;
     }
-    // Le estensioni di VLC stanno in <extension>, dentro la voce.
+    // VLC's extensions are in <extension>, inside the entry.
     const inner = parent.name === 'extension', target = inner && stack.length > 1 ? stack[stack.length - 2] : parent;
     const key = inner ? 'vlc:' + e.name : e.name;
     if (e.name === 'option') target.options.push(value);
@@ -212,7 +212,7 @@ function readXml(source, out) {
   }
 }
 
-/** L'M3U ricavato da `source`, o `null` se non è JSON né XML. */
+/** The M3U derived from `source`, or `null` if it is neither JSON nor XML. */
 function toM3u(source, base) {
   source = source.replace(/^\ufeff/, '');
   const head = source.slice(0, 512), json = /^\s*[[{]/.test(head);
@@ -224,14 +224,14 @@ function toM3u(source, base) {
   return out.toString();
 }
 
-/** Come `M3uReader`, ma accetta anche JSON e XML: lo capisce dal primo carattere. */
+/** Like `M3uReader`, but it also accepts JSON and XML: it can tell from the first character. */
 class ListReader {
   constructor(base) { this.base = base; this.m3u = new M3uReader(); this.parts = null; this.size = 0; this.known = false; }
 
   write(chunk) {
     if (!this.known) {
       let i = 0;
-      // Spazi, a capo e BOM non dicono nulla.
+      // Spaces, line breaks and BOM say nothing.
       while (i < chunk.length && [0x20, 0x09, 0x0a, 0x0d, 0xef, 0xbb, 0xbf].includes(chunk[i])) i++;
       if (i < chunk.length) {
         this.known = true;

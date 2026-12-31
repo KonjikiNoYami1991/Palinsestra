@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Package fake sono due server finti per le prove, WireGuard e OpenVPN: dietro il tunnel ci
-// sono un DNS e un sito che da fuori non esistono. Se una prova li raggiunge,
-// il traffico è passato davvero dal tunnel.
+// Package fake is two fake servers for the tests, WireGuard and OpenVPN: behind the tunnel there
+// are a DNS and a site that do not exist from outside. If a test reaches them,
+// the traffic really went through the tunnel.
 package fake
 
 import (
@@ -24,19 +24,19 @@ import (
 )
 
 const (
-	// Host è il nome del sito, noto solo al DNS nel tunnel.
+	// Host is the name of the site, known only to the DNS in the tunnel.
 	Host = "canale.prova.test"
-	// Outside è un nome che porta fuori da AllowedIPs ristretti.
+	// Outside is a name that leads outside narrow AllowedIPs.
 	Outside = "altrove.prova.test"
 	site    = "203.0.113.10"
 	gateway = "10.9.0.1"
 	client  = "10.9.0.2"
 )
 
-// Server è il capo remoto del tunnel.
+// Server is the remote end of the tunnel.
 type Server struct {
 	Net     *netstack.Net
-	Queries atomic.Int64 // domande arrivate al DNS
+	Queries atomic.Int64 // questions that reached the DNS
 	stop    func()
 	conf    func(allowed string) string
 }
@@ -49,7 +49,7 @@ func pair() (secret, public []byte) {
 	return k.Bytes(), k.PublicKey().Bytes()
 }
 
-// Start apre il server WireGuard su una porta UDP locale libera.
+// Start opens the WireGuard server on a free local UDP port.
 func Start() (*Server, error) {
 	own, ownPublic := pair()
 	peer, peerPublic := pair()
@@ -58,7 +58,7 @@ func Start() (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Porta scelta qui: senza IPv6 wireguard-go non dice quale ha preso.
+	// Port chosen here: without IPv6 wireguard-go does not say which one it took.
 	free, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -92,10 +92,10 @@ func serve(stack *netstack.Net, stop func(), conf func(string) string) (*Server,
 	return s, nil
 }
 
-// Config è il file per collegarsi, con le reti indicate (solo WireGuard).
+// Config is the file to connect with, with the given networks (WireGuard only).
 func (s *Server) Config(allowed string) string { return s.conf(allowed) }
 
-// Listen apre una porta TCP del sito, dentro il tunnel.
+// Listen opens a TCP port of the site, inside the tunnel.
 func (s *Server) Listen(port uint16) (net.Listener, error) {
 	return s.Net.ListenTCPAddrPort(netip.AddrPortFrom(netip.MustParseAddr(site), port))
 }

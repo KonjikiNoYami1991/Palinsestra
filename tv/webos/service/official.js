@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Canali di YouTube e Twitch: si riconosce il link e si apre l'app o la pagina
-// ufficiale, mai il flusso. Stesse regole di
-// packages/library_core/lib/src/official.dart.
+// YouTube and Twitch channels: the link is recognised and the official app or page is opened, never
+// the stream. Same rules as packages/library_core/lib/src/official.dart.
 'use strict';
 
 const YOUTUBE = /^(youtube\.com|(www|m)\.youtube\.com|(www\.)?youtube-nocookie\.com)$/;
@@ -18,11 +17,11 @@ const live = (name) => { const n = (name || '').toLowerCase(); return /^\w{2,25}
 const recorded = (id) => (/^v?\d+$/.test(id || '') ? twitch('videos/' + id.replace('v', '')) : null);
 const clip = (slug) => (/^[\w-]{3,120}$/.test(slug || '') ? { service: 'Twitch', url: 'https://clips.twitch.tv/' + slug } : null);
 
-/** `{ service, url, video? }`, o `null` se [link] non è di YouTube né di Twitch. */
+/** `{ service, url, video? }`, or `null` if [link] is neither YouTube nor Twitch. */
 function officialOf(link) {
   if (!/^(https?|plugin):\/\//i.test(link)) return null;
   let u;
-  // `plugin:` non è tra gli schemi che URL divide in host e percorso.
+  // `plugin:` is not among the schemes URL splits into host and path.
   const kodi = /^plugin:/i.test(link);
   try { u = new URL(kodi ? link.replace(/^plugin:/i, 'http:') : link); } catch (e) { return null; }
   const q = u.searchParams, path = u.pathname.split('/').filter(Boolean), [a, b] = path;

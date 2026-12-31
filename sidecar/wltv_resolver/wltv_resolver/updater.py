@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Scarica e installa l'addon WorldLiveTV e il suo hotfix dal repository upstream.
+"""Downloads and installs the WorldLiveTV add-on and its hotfix from the upstream repository.
 
-Struttura della cartella (`<cache>/wltv`):
-    runtime/<versione>+<hotfix>/   copia pronta (addon + hotfix sovrapposto)
-    current.json                   quale copia usare (scritto in modo atomico)
-Se un aggiornamento fallisce, `current.json` non cambia: resta l'ultima copia valida.
-Controlli: MD5 di `addons.xml` e dello zip (pubblicati dal repository), zip senza
-percorsi assoluti, `..` o collegamenti, limiti di dimensione.
+Structure of the folder (`<cache>/wltv`):
+    runtime/<version>+<hotfix>/    ready copy (add-on + hotfix on top)
+    current.json                   which copy to use (written atomically)
+If an update fails, `current.json` does not change: the last valid copy stays. Checks: MD5 of
+`addons.xml` and of the zip (published by the repository), zip without absolute paths, `..` or
+links, size limits.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ _USER_AGENT = "Palinsestra-wltv-resolver"
 
 
 class UpdateError(Exception):
-    """Aggiornamento non riuscito: la copia installata resta quella di prima."""
+    """Failed update: the installed copy stays the previous one."""
 
 
 @dataclass(frozen=True)
@@ -54,10 +54,10 @@ class Installed:
 
 
 def _tls() -> ssl.SSLContext:
-    """Certificati del sistema più quelli di `requests` (certifi), se ci sono.
+    """The system's certificates plus those of `requests` (certifi), if any.
 
-    Il Python di python.org sul Mac parte senza certificati: con i soli suoi l'addon non si
-    scaricherebbe mai, e nessun canale si aprirebbe.
+    The Python from python.org on the Mac starts without certificates: with its own alone the
+    add-on would never be downloaded, and no channel would open.
     """
     context = ssl.create_default_context()
     try:
@@ -70,7 +70,7 @@ def _tls() -> ssl.SSLContext:
 
 
 def fetch(url: str, limit: int = MAX_DOWNLOAD, timeout: float = 30) -> bytes:
-    """Scarica un file (http/https/file) rifiutando quelli troppo grandi."""
+    """Downloads a file (http/https/file) refusing those that are too large."""
     if not url.startswith(("https://", "http://", "file://")):
         raise UpdateError(f"schema non supportato: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
@@ -99,7 +99,7 @@ class AddonStore:
         return self.root / "current.json"
 
     def current(self) -> Installed | None:
-        """Copia in uso, oppure `None` se non c'è (o è stata cancellata)."""
+        """Copy in use, or `None` if there is none (or it was deleted)."""
         try:
             data = json.loads(self._current_file.read_text(encoding="utf-8"))
             installed = Installed(
@@ -114,10 +114,10 @@ class AddonStore:
             return None
         return installed
 
-    # --- Aggiornamento -------------------------------------------------------
+    # --- Update -------------------------------------------------------
 
     def latest(self) -> tuple[str, dict | None]:
-        """Versione dell'addon pubblicata e hotfix più recente per quella versione."""
+        """Published version of the add-on and most recent hotfix for that version."""
         xml_data = fetch(f"{self.repo}/addons.xml")
         md5 = fetch(f"{self.repo}/addons.xml.md5", limit=1024)
         if not _md5_ok(xml_data, md5):
@@ -135,7 +135,7 @@ class AddonStore:
         try:
             entries = json.loads(fetch(f"{self.repo}/{HOTFIX_DIR}/hotfix.json", limit=1024 * 1024))
         except (UpdateError, ValueError):
-            entries = []  # nessun hotfix pubblicato (o illeggibile): si usa l'addon com'è
+            entries = []  # no hotfix published (or unreadable): the add-on is used as it is
         for entry in entries if isinstance(entries, list) else []:
             if not isinstance(entry, dict) or str(entry.get("destination")) != version:
                 continue
@@ -151,7 +151,7 @@ class AddonStore:
         return version, hotfix
 
     def update(self, force: bool = False) -> dict:
-        """Installa l'ultima versione. Restituisce `{"status": ..., "installed": ...}`."""
+        """Installs the latest version. Returns `{"status": ..., "installed": ...}`."""
         version, hotfix = self.latest()
         number = hotfix["hotfix"] if hotfix else 0
         current = self.current()
@@ -190,14 +190,14 @@ class AddonStore:
         return {"status": "updated", "installed": asdict(installed)}
 
     def _prune(self, keep: set[Path]) -> None:
-        """Tiene la copia nuova e la precedente (per un eventuale ritorno indietro)."""
+        """Keeps the new copy and the previous one (for a possible rollback)."""
         for path in (self.root / "runtime").iterdir():
             if path.is_dir() and path not in keep and not path.name.startswith(".install-"):
                 shutil.rmtree(path, ignore_errors=True)
 
 
 def _extract(data: bytes, dest: Path, must_have: str | None) -> Path:
-    """Estrae uno zip in modo sicuro e restituisce la cartella radice dell'addon."""
+    """Safely extracts a zip and returns the add-on's root folder."""
     import io
 
     try:
@@ -222,7 +222,7 @@ def _extract(data: bytes, dest: Path, must_have: str | None) -> Path:
         with archive.open(info) as src, open(target, "wb") as out:
             shutil.copyfileobj(src, out)
 
-    # La radice è l'unica cartella di primo livello (il nome cambia tra addon e hotfix).
+    # The root is the only top-level folder (the name changes between add-on and hotfix).
     entries = [p for p in dest.iterdir() if not p.name.startswith(".")]
     root = entries[0] if len(entries) == 1 and entries[0].is_dir() else dest
     if must_have and not (root / must_have).is_file():
@@ -231,7 +231,7 @@ def _extract(data: bytes, dest: Path, must_have: str | None) -> Path:
 
 
 def _overlay(src: Path, dst: Path) -> None:
-    """Copia l'hotfix sopra l'addon, saltando i file nascosti (es. `.gitconfig`)."""
+    """Copies the hotfix over the add-on, skipping hidden files (e.g. `.gitconfig`)."""
     for path in src.rglob("*"):
         rel = path.relative_to(src)
         if any(part.startswith(".") for part in rel.parts):

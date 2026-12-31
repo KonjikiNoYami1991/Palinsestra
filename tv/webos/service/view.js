@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Che cosa si vede di una lista e in che ordine: gruppi nascosti, ordine dei
-// gruppi e dei canali, numeri LCN o
-// scritti a mano. La lista originale non cambia mai.
+// What is seen of a list and in what order: hidden groups, order of the groups and channels, LCN
+// numbers or
+// numbers written by hand. The original list never changes.
 //
-// Un ordine è l'elenco delle sole voci che l'utente ha portato in testa, fino
-// all'ultima che ha toccato: il resto segue l'ordine della lista. Così anche in
-// una lista enorme si salva poco, e le voci nuove finiscono in fondo da sole.
+// An order is the list of only the entries the user brought to the front, up to the last one
+// touched: the rest follows the list's order. This way even in a huge list little is saved, and new
+// entries end up at the bottom by themselves.
 'use strict';
 const { isLcn } = require('./lcn');
 
 const strings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
 
-/** Tiene solo ciò che si conosce di una vista salvata; `null` se è vuota. */
+/** Keeps only what is known of a saved view; `null` if it is empty. */
 function cleanView(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const out = {};
@@ -23,9 +23,9 @@ function cleanView(raw) {
   const channels = {};
   if (raw.channels && typeof raw.channels === 'object') for (const g of Object.keys(raw.channels)) if (strings(raw.channels[g]).length) channels['$' + g.replace(/^\$/, '')] = strings(raw.channels[g]);
   if (Object.keys(channels).length) out.channels = channels;
-  // Canali nascosti uno per uno.
+  // Channels hidden one by one.
   if (strings(raw.off).length) out.off = strings(raw.off);
-  // Gruppi che c'erano quando si è scelto di non mostrare da soli quelli nuovi.
+  // Groups that were there when it was chosen not to show new ones automatically.
   if (Array.isArray(raw.known)) out.known = strings(raw.known);
   const numbers = {};
   if (raw.numbers && typeof raw.numbers === 'object') for (const id of Object.keys(raw.numbers)) if (/^[0-9a-f]{16}$/.test(id) && Number.isInteger(raw.numbers[id]) && raw.numbers[id] > 0) numbers[id] = raw.numbers[id];
@@ -33,14 +33,14 @@ function cleanView(raw) {
   return Object.keys(out).length ? out : null;
 }
 
-/** `keys` con in testa quelle di `first` che esistono ancora. */
+/** `keys` with those of `first` that still exist at the front. */
 function ordered(keys, first) {
   if (!first || !first.length) return keys;
   const there = new Set(keys), head = first.filter((k) => there.delete(k));
   return head.concat(keys.filter((k) => there.has(k)));
 }
 
-/** Nuovo inizio dell'ordine con `key` al posto `to` (-1 = in fondo). */
+/** New beginning of the order with `key` at place `to` (-1 = at the end). */
 function placed(keys, first, key, to) {
   const now = ordered(keys, first).slice(), from = now.indexOf(key);
   if (from < 0) return first || [];
@@ -51,7 +51,7 @@ function placed(keys, first, key, to) {
   return now.slice(0, Math.max(kept, from, end) + 1);
 }
 
-/** Come [placed], ma tiene il meno possibile: ciò che resta è già in ordine. */
+/** Like [placed], but keeps as little as possible: what is left is already in order. */
 function shortest(keys, first) {
   let n = first.length;
   const rest = (size) => { const head = new Set(first.slice(0, size)); return keys.filter((k) => !head.has(k)); };
@@ -59,12 +59,12 @@ function shortest(keys, first) {
   return first.slice(0, n);
 }
 
-/** Gruppi di una lista, nell'ordine scelto: `[{ name, own, entries, shown }]`. */
+/** Groups of a list, in the chosen order: `[{ name, own, entries, shown }]`. */
 function groupsOf(entries, view) {
   const v = view || {}, all = new Map(), hidden = new Set(v.hidden), known = v.known && new Set(v.known);
   for (const e of entries) { if (!all.has(e.group)) all.set(e.group, []); all.get(e.group).push(e); }
-  // Dove sono finiti i gruppi della lista dopo le regole. Uno solo rinominato
-  // resta com'era, nascosto o conosciuto; uno sparso tra più gruppi non conta.
+  // Where the list's groups ended up after the rules. A single renamed one stays as it was, hidden
+  // or known; one scattered among several groups does not count.
   const went = new Map();
   for (const e of entries) if (e.own !== undefined) went.set(e.own, went.has(e.own) && went.get(e.own) !== e.group ? null : e.group);
   const before = new Map();
@@ -75,31 +75,31 @@ function groupsOf(entries, view) {
   });
 }
 
-/** Canali di un gruppo nell'ordine di partenza: per LCN, o della lista se `table` è nullo. */
+/** Channels of a group in the starting order: by LCN, or the list's if `table` is null. */
 function baseOrder(entries, table) {
   if (!table) return entries;
   const known = entries.map((e, i) => [table.of(e.name, e.tvgId), i, e]);
   return known.filter((x) => x[0] !== null).sort((a, b) => a[0] - b[0] || a[1] - b[1]).concat(known.filter((x) => x[0] === null)).map((x) => x[2]);
 }
 
-/** Canali di un gruppo nell'ordine scelto. */
+/** Channels of a group in the chosen order. */
 function channelsOf(group, view, table) {
   const base = baseOrder(group.entries, table), first = view && view.channels && view.channels['$' + group.name];
   if (!first) return base;
   const byId = new Map(base.map((e) => [e.id, e]));
-  // Chi era stato ordinato prima può essere ora la variante di un altro.
+  // One that was ordered before may now be another one's variant.
   const head = new Map();
   for (const e of base) if (e.variants) for (const v of e.variants) head.set(v.id, e.id);
   return ordered(base.map((e) => e.id), [...new Set(first.map((id) => head.get(id) || id))]).map((id) => byId.get(id));
 }
 
-/** Identificativi di un canale e delle sue versioni. */
+/** Identifiers of a channel and of its versions. */
 const idsOf = (entry) => (entry.variants || [entry]).map((e) => e.id);
 
 /**
- * Dà la funzione che numera i canali di una lista. Vince il numero scritto a
- * mano, che un altro canale non può avere; in ordine LCN un numero della lista
- * non copre un LCN.
+ * Gives the function that numbers the channels of a list. The number written by
+ * hand wins, and no other channel can have it; in LCN order a number from the
+ * list does not cover an LCN.
  */
 function numbering(view, table) {
   const own = (view && view.numbers) || {}, taken = new Set(Object.keys(own).map((id) => own[id]));
@@ -112,18 +112,18 @@ function numbering(view, table) {
   };
 }
 
-/** Il canale è stato nascosto da solo, non col suo gruppo. */
+/** The channel was hidden on its own, not with its group. */
 function hides(view) {
   const off = new Set(view && view.off);
   return (entry) => off.size > 0 && idsOf(entry).some((id) => off.has(id));
 }
 
 /**
- * «Tutti» di una lista: ogni canale una volta sola, per numero; chi non ha un
- * numero resta in fondo, nell'ordine della lista. `items`: `{ at, key, number }`
- * con la posizione del canale, chi è (lo stesso in gruppi diversi ha la stessa
- * chiave) e il suo numero, o `null`. Dà gli elenchi delle posizioni di ogni
- * canale. Stesse regole di `allInOrder` in library_core.
+ * A list's "All": every channel only once, by number; whoever has no number
+ * stays at the end, in the list's order. `items`: `{ at, key, number }` with the
+ * channel's position, who it is (the same one in different groups has the same
+ * key) and its number, or `null`. It gives the lists of positions of each
+ * channel. Same rules as `allInOrder` in library_core.
  */
 function everyChannel(items) {
   const all = new Map();

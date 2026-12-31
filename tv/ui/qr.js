@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Codice QR fatto qui, senza chiedere niente a nessuno: ISO/IEC 18004, solo
-// byte e correzione L (lo schermo è pulito, e i link sono lunghi).
+// QR code made here, without asking anyone for anything: ISO/IEC 18004, bytes only and correction L
+// (the screen is clean, and the links are long).
 'use strict';
 const qr = (() => {
-  // Per versione (1-40): byte di correzione per blocco e numero di blocchi.
+  // By version (1-40): correction bytes per block and number of blocks.
   const CHECK = [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30];
   const BLOCKS = [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25];
 
@@ -18,7 +18,7 @@ const qr = (() => {
     return out;
   }
 
-  /// Byte in tutto, correzione compresa.
+  /// Bytes in all, correction included.
   function room(v) {
     let bits = (16 * v + 128) * v + 64;
     if (v >= 2) { const n = Math.floor(v / 7) + 2; bits -= (25 * n - 10) * n - 55; if (v >= 7) bits -= 36; }
@@ -71,7 +71,7 @@ const qr = (() => {
     return out + Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n)) * 10;
   }
 
-  /// Quadrati neri (`true`) riga per riga, o `null` se [text] non ci sta.
+  /// Black squares (`true`) row by row, or `null` if [text] does not fit.
   function make(text) {
     const data = new TextEncoder().encode(text);
     let version = 1;
@@ -88,7 +88,7 @@ const qr = (() => {
       for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) set(x + a, y + b, Math.max(Math.abs(a), Math.abs(b)) !== 1);
     }));
     const format = (mask) => {
-      const value = 8 | mask;   // 01 = correzione L
+      const value = 8 | mask;   // 01 = correction L
       let rest = value;
       for (let i = 0; i < 10; i++) rest = (rest << 1) ^ ((rest >> 9) * 0x537);
       const bits = ((value << 10) | rest) ^ 0x5412, bit = (i) => (bits >> i) & 1;
@@ -124,7 +124,7 @@ const qr = (() => {
     return m;
   }
 
-  /// Disegna [text] in [canvas]; falso se non ci sta.
+  /// Draws [text] in [canvas]; false if it does not fit.
   function draw(canvas, text) {
     const m = make(text);
     if (!m) return false;

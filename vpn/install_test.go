@@ -41,17 +41,17 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 )
 
-// ------------------------------------------------------------------ una TV finta
+// --------------------------------------------------------------------- a fake TV
 
-// fakeTV parla la parte del debug che sta sulla TV. Con PALINSESTRA_TEST_ADB
-// (il programma adb di Google) la stessa TV finta si prova anche con quello.
+// fakeTV speaks the part of debugging that lives on the TV. With PALINSESTRA_TEST_ADB (Google's adb
+// program) the same fake TV is tested with that too.
 type fakeTV struct {
 	t        *testing.T
 	key      *adbKey
 	wireless bool
 	refuse   bool
 	sdk      string
-	answer   string // risposta all'installazione
+	answer   string // response to the installation
 	code     string
 
 	mu        sync.Mutex
@@ -249,9 +249,9 @@ func (f *fakeTV) serve(c net.Conn) {
 	}
 }
 
-// ---------------------------------------------------------------------- file finti
+// ---------------------------------------------------------------------- fake files
 
-// makeManifest scrive l'XML binario di Android con ciò che serve.
+// makeManifest writes Android's binary XML with what is needed.
 func makeManifest(id string, code, minSDK int) []byte {
 	texts := []string{"manifest", "package", "versionCode", "versionName", "uses-sdk", "minSdkVersion", id, "0.1.0"}
 	le := binary.LittleEndian
@@ -337,7 +337,7 @@ func makeIPK(t *testing.T, id, version string) string {
 	return path
 }
 
-// ---------------------------------------------------------------------- conversazione
+// ----------------------------------------------------------------------- conversation
 
 type talk struct {
 	t      *testing.T
@@ -363,7 +363,7 @@ func (c *talk) say(o any) {
 	}
 }
 
-// until legge fino a uno degli eventi chiesti e restituisce anche i passi visti.
+// until reads up to one of the events asked for and also returns the steps seen.
 func (c *talk) until(names ...string) (map[string]any, []string) {
 	c.t.Helper()
 	var steps []string
@@ -388,7 +388,7 @@ func (c *talk) until(names ...string) (map[string]any, []string) {
 	return nil, nil
 }
 
-// ------------------------------------------------------------------------------ prove
+// ------------------------------------------------------------------------------ tests
 
 func TestInstallWithDebug(t *testing.T) {
 	tv := newFakeTV(t)
@@ -425,7 +425,7 @@ func TestInstallChoosesOldAndroid(t *testing.T) {
 	}
 	o.Files = []string{large, small}
 	c.say(o)
-	// La seconda volta la TV conosce già la chiave: niente domanda.
+	// The second time the TV already knows the key: no question.
 	e, steps := c.until("done")
 	if strings.Contains(strings.Join(steps, " "), "authorize") || e["off"] != false {
 		t.Errorf("fine: %v %v", e, steps)
@@ -498,7 +498,7 @@ func TestInspect(t *testing.T) {
 			t.Errorf("accettato: %v", e)
 		}
 	}
-	// I file veri, se ci sono: PALINSESTRA_TEST_PACKAGES=/percorso/*.apk
+	// The real files, if any: PALINSESTRA_TEST_PACKAGES=/path/*.apk
 	files, _ := filepath.Glob(os.Getenv("PALINSESTRA_TEST_PACKAGES"))
 	for _, f := range files {
 		p, err := inspectPackage(f)
@@ -509,7 +509,7 @@ func TestInspect(t *testing.T) {
 	}
 }
 
-// Una TV che annuncia solo il nome del servizio: la porta va chiesta a parte.
+// A TV that announces only the name of the service: the port must be asked for separately.
 func TestScanWireless(t *testing.T) {
 	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
@@ -576,13 +576,13 @@ func TestNewer(t *testing.T) {
 	}
 }
 
-// fakeLG è la modalità sviluppatore di una TV LG.
+// fakeLG is the developer mode of an LG TV.
 func fakeLG(t *testing.T, passphrase string, states []string) (address string, received func() []byte) {
 	private, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
 	}
-	//nolint:staticcheck // È il formato che usa la TV.
+	//nolint:staticcheck // It is the format the TV uses.
 	block, err := x509.EncryptPEMBlock(rand.Reader, "RSA PRIVATE KEY", x509.MarshalPKCS1PrivateKey(private), []byte(passphrase), x509.PEMCipherAES128)
 	if err != nil {
 		t.Fatal(err)
@@ -698,9 +698,9 @@ func TestInstallLGRefused(t *testing.T) {
 	}
 }
 
-// La TV finta deve convincere anche il programma vero di Google: se lui ci si
-// abbina e ci installa, anche la nostra metà del protocollo è quella giusta.
-// PALINSESTRA_TEST_ADB=/percorso/adb go test -run TestRealADB
+// The fake TV must convince Google's real program too: if that pairs with it and installs on it,
+// then our half of the protocol is right as well.
+// PALINSESTRA_TEST_ADB=/path/adb go test -run TestRealADB
 func TestRealADB(t *testing.T) {
 	adb := os.Getenv("PALINSESTRA_TEST_ADB")
 	if adb == "" {
@@ -731,7 +731,7 @@ func TestRealADB(t *testing.T) {
 			}
 		}
 		out := call("connect", address)
-		// Col debug via cavo la prima risposta arriva prima che la TV dica di sì.
+		// With wired debugging the first response arrives before the TV says yes.
 		if !strings.Contains(out, "connected to") && (wireless || !strings.Contains(out, "failed to authenticate")) {
 			t.Fatalf("collegamento (senza fili: %v): %s", wireless, out)
 		}

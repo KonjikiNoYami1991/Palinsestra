@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Formato + analisi + test con output minimo: in caso di successo stampa una
-# riga per pacchetto, in caso di errore solo i dettagli utili.
-# Uso: tools/check.sh [nome_pacchetto ... | app | server | sidecar | vpn | tv]
-#      (default: tutti i pacchetti; app, server, sidecar, vpn e tv solo se nominati)
-# L'app Flutter (app/) usa flutter analyze/test: serve Flutter (tools/bootstrap.sh --flutter).
-# Il sidecar Python (sidecar/wltv_resolver) usa ruff (se installato) e unittest.
-# L'app per le TV (tv/, JavaScript) usa Node: controllo della sintassi e test del servizio interno.
-# Il programma della VPN (vpn/, in Go) usa gofmt, go vet e go test.
-# Con CI=true la formattazione non viene corretta: un file non formattato fa fallire il controllo.
+# Format + analysis + tests with minimal output: on success it prints one
+# line per package, on error only the useful details.
+# Usage: tools/check.sh [package_name ... | app | server | sidecar | vpn | tv]
+#      (default: all the packages; app, server, sidecar, vpn and tv only if named)
+# The Flutter app (app/) uses flutter analyze/test: it needs Flutter (tools/bootstrap.sh --flutter).
+# The Python sidecar (sidecar/wltv_resolver) uses ruff (if installed) and unittest.
+# The TV app (tv/, JavaScript) uses Node: syntax check and tests of the internal service. The VPN
+# program (vpn/, in Go) uses gofmt, go vet and go test.
+# With CI=true the formatting is not corrected: an unformatted file makes the check fail.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ $# -gt 0 ]; then pkgs=("$@"); else
   pkgs=(); for p in "$ROOT"/packages/*/pubspec.yaml; do [ -f "$p" ] && pkgs+=("$(basename "$(dirname "$p")")"); done
 fi
-# Dart serve solo se c'è almeno un pacchetto Dart o l'app.
+# Dart is only needed if there is at least one Dart package or the app.
 for name in "${pkgs[@]}"; do
   if [ "$name" != sidecar ] && [ "$name" != vpn ] && [ "$name" != tv ]; then
     command -v dart >/dev/null 2>&1 || "$ROOT/tools/bootstrap.sh" >/dev/null
@@ -76,7 +76,7 @@ for name in "${pkgs[@]}"; do
   dirs=(lib test); [ -d bin ] && dirs+=(bin)
   [ -f .dart_tool/package_config.json ] || $tool pub get >/dev/null 2>&1
   if ! dart format --output=none --set-exit-if-changed "${dirs[@]}" >/dev/null 2>&1; then
-    # In CI (CI=true, impostata da GitHub Actions) un file non formattato è un errore.
+    # In CI (CI=true, set by GitHub Actions) an unformatted file is an error.
     if [ "${CI:-}" = "true" ]; then
       echo "✗ $name: formato"; dart format --output=none "${dirs[@]}" 2>&1 | grep "^Changed" | head -20
       fail=1; continue

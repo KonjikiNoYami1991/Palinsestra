@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Palinsestra contributors
-"""Versioni degli strumenti che gli script d'installazione scaricano (Flutter, Dart, Go).
+"""Versions of the tools the install scripts download (Flutter, Dart, Go).
 
-  tools/versions.py            dice se sono le ultime stabili (esce con 1 se qualcuna è vecchia)
-  tools/versions.py update   scrive le ultime, con gli sha256 nuovi, ovunque compaiano
+  tools/versions.py            says whether they are the latest stable ones (exits with 1 if any is
+  old)
+  tools/versions.py update     writes the latest, with the new sha256s, wherever they appear
 
-Negli script le versioni restano fisse, con la loro impronta: chi installa usa così solo versioni già
-provate. Dopo "update" vanno quindi rifatti i controlli (tools/check.sh) prima di pubblicare.
+In the scripts the versions stay fixed, with their fingerprint: whoever installs thus uses only
+versions already tested. After "update" the checks (tools/check.sh) must therefore be run again
+before publishing.
 """
 
 import base64
@@ -26,7 +28,7 @@ DART = "https://storage.googleapis.com/dart-archive/channels/stable/release"
 GO = "https://proxy.golang.org/golang.org/toolchain/@v"
 SUMDB = "https://sum.golang.org/lookup/golang.org/toolchain@"
 
-# Per ogni strumento: dove si legge la versione in uso e i file che la nominano.
+# For each tool: where the version in use is read and the files that name it.
 TOOLS = {
     "Flutter": (
         "install/app.sh",
@@ -66,13 +68,13 @@ def latest(tool):
         return next(r["version"] for r in data["releases"] if r["hash"] == stable and r["channel"] == "stable")
     if tool == "Dart":
         return json.loads(get(f"{DART}/latest/VERSION"))["version"]
-    # Solo le versioni finali: "go1.28rc1" resta fuori.
+    # Only final versions: "go1.28rc1" stays out.
     found = re.findall(r"^v0\.0\.1-go(\d+\.\d+\.\d+)\.linux-amd64$", get(f"{GO}/list"), re.M)
     return max(found, key=lambda v: [int(n) for n in v.split(".")])
 
 
 def flutter_hashes(old, new):
-    """Coppie (sha256 vecchio, sha256 nuovo) dagli elenchi ufficiali."""
+    """Pairs (old sha256, new sha256) from the official lists."""
     for system in "linux", "macos", "windows":
         by_file = {
             (r["version"], Path(r["archive"]).name.replace(r["version"], "*")): r["sha256"]
@@ -92,7 +94,7 @@ def dart_hashes(old, new):
 
 
 def go_archive_hash(version, target):
-    """Scarica l'archivio, lo confronta col registro pubblico di Go e ne calcola lo sha256."""
+    """Downloads the archive, compares it with Go's public log and computes its sha256."""
     name = f"v0.0.1-go{version}.{target}"
     with tempfile.TemporaryFile() as file:
         digest = hashlib.sha256()
@@ -100,7 +102,7 @@ def go_archive_hash(version, target):
             while chunk := reply.read(1 << 20):
                 file.write(chunk)
                 digest.update(chunk)
-        # Il registro usa un'impronta sua ("h1"): lo sha256 dell'elenco ordinato dei file.
+        # The log uses a fingerprint of its own ("h1"): the sha256 of the sorted list of files.
         lines = hashlib.sha256()
         with zipfile.ZipFile(file) as archive:
             for entry in sorted(archive.namelist()):
@@ -121,12 +123,13 @@ def go_hashes(_old, new):
 
 
 def update(tool, old, new):
-    # Prima si raccoglie tutto, poi si scrive: un errore di rete non lascia file a metà.
+    # First everything is gathered, then it is written: a network error leaves no half-written
+    # files.
     hashes = list({"Flutter": flutter_hashes, "Dart": dart_hashes, "Go": go_hashes}[tool](old, new))
     version = re.compile(rf"(?<![\d.]){re.escape(old)}(?![\d]|\.\d)")
     changed = {}
     for path in TOOLS[tool][2]:
-        # Byte e non testo: app.ps1 ha il BOM e i fine riga vanno lasciati come sono.
+        # Bytes and not text: app.ps1 has the BOM and the line endings must be left as they are.
         text = (ROOT / path).read_bytes().decode()
         result = version.sub(new, text)
         for before, after in hashes:

@@ -46,8 +46,8 @@ func certificate(template, parent *x509.Certificate, signer *ecdsa.PrivateKey) (
 		string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: secret})), own, err
 }
 
-// StartOpenVPN apre un server OpenVPN su una porta UDP locale libera, fatto
-// come quelli dei servizi: nome utente e password, tls-auth, AES-256-CBC nel file.
+// StartOpenVPN opens an OpenVPN server on a free local UDP port, made like those of the services:
+// user name and password, tls-auth, AES-256-CBC in the file.
 func StartOpenVPN() (*Server, error) {
 	base := x509.Certificate{
 		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "CA di prova"},

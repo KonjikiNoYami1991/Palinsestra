@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Regole automatiche di una lista: si riapplicano a ogni aggiornamento, sopra
-// la lista originale. Stesso comportamento di source_rules.dart in library_core.
+// Automatic rules of a list: they are reapplied at every update, on top of the original list. Same
+// behaviour as source_rules.dart in library_core.
 'use strict';
 const { UserError } = require('./http');
 
 const ACTIONS = ['hideGroup', 'hideChannel', 'renameGroup', 'moveChannel'], MODES = ['contains', 'equals', 'regex'];
 const onGroup = (r) => r.action === 'hideGroup' || r.action === 'renameGroup';
 
-/** Il confronto di una regola, o `null` se il suo testo non va. */
+/** The comparison of a rule, or `null` if its text is no good. */
 function tester(r) {
   const p = r.pattern.toLowerCase().trim();
   if (!p) return null;
@@ -18,7 +18,7 @@ function tester(r) {
   try { const x = new RegExp(r.pattern, 'i'); return (t) => x.test(t); } catch (e) { return null; }
 }
 
-/** Tiene solo le regole riconosciute; `strict` rifiuta le altre invece di toglierle. */
+/** Keeps only the known rules; `strict` refuses the others instead of removing them. */
 function cleanRules(raw, strict) {
   const out = [];
   for (const r of (Array.isArray(raw) ? raw : []).slice(0, 200)) {
@@ -33,8 +33,8 @@ function cleanRules(raw, strict) {
 }
 
 /**
- * Le voci che restano, col gruppo dato dalle regole: ognuna vede il gruppo
- * lasciato da quelle prima. Il gruppo della lista resta in `own`.
+ * The entries that stay, with the group given by the rules: each sees the group
+ * left by the previous ones. The list's own group stays in `own`.
  */
 function applyRules(entries, rules) {
   const ready = (rules || []).filter((r) => r.enabled !== false).map((r) => [r, tester(r)]).filter((x) => x[1]);

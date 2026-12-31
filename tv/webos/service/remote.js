@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Gestione delle liste da un telefono o da un computer della rete di casa.
-// La pagina (tv/remote/) è la stessa dell'app Android, le regole anche:
-// app/lib/src/remote_lists.dart. La porta è aperta solo mentre la TV mostra il
-// codice o se c'è almeno un dispositivo già collegato.
+// Managing the lists from a phone or a computer on the home network. The page (tv/remote/) is the
+// same as the Android app's, and so are the rules:
+// app/lib/src/remote_lists.dart. The port is open only while the TV is showing the code or if at
+// least one device is already linked.
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
@@ -13,31 +13,31 @@ const os = require('os');
 const path = require('path');
 const { UserError } = require('./http');
 
-// Letture e modifiche delle playlist, le stesse per chi gestisce da fuori e per
-// la voce «Gestisci» della TV (`/manage/…` in server.js).
+// Reads and edits of the playlists, the same for whoever manages from outside and for the TV's
+// "Manage" entry (`/manage/…` in server.js).
 const LOOKS = ['groups', 'channels', 'settings', 'history', 'compare', 'export'], CHANGES = ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'number', 'rules', 'guides', 'restore', 'keep'];
-// Operazioni che in server.js hanno un altro nome.
+// Operations that have another name in server.js.
 const METHODS = { vpn: 'changeVpn', keep: 'keepVersion' };
 const PORT = 8755, MAX_DEVICES = 20, MAX_WRONG = 5;
 
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const sameText = (a, b) => crypto.timingSafeEqual(Buffer.from(hash(a)), Buffer.from(hash(b)));
 
-/** Nell'ipk la pagina è accanto al servizio, nel repository in tv/remote/. */
+/** In the ipk the page is next to the service, in the repository in tv/remote/. */
 function pageFile(name) {
   const near = path.join(__dirname, 'page', name);
   return fs.readFileSync(fs.existsSync(near) ? near : path.join(__dirname, '..', '..', 'remote', name));
 }
 
 /**
- * La pagina con stile e codice dentro: una sola richiesta. Il Wi-Fi della TV
- * ogni tanto lascia muto un collegamento, e con tre file basta che capiti a
- * uno. Le impronte dicono al browser che si esegue solo questo codice.
+ * The page with style and code inside: a single request. The TV's Wi-Fi now
+ * and then leaves a connection silent, and with three files it is enough for it
+ * to happen to one. The hashes tell the browser that only this code is run.
  */
 let whole = null;
 function page() {
   if (!whole) {
-    // Il browser calcola le impronte coi soli a capo «\n».
+    // The browser computes the hashes with "\n" line breaks only.
     const read = (name) => pageFile(name).toString().replace(/\r\n/g, '\n'), css = read('remote.css'), js = read('remote.js');
     const sum = (text) => '\'sha256-' + crypto.createHash('sha256').update(text).digest('base64') + '\'';
     whole = {
@@ -48,7 +48,7 @@ function page() {
   return whole;
 }
 
-/** Solo reti private, o la stessa della TV: mai rispondere a Internet. */
+/** Only private networks, or the TV's own: never answer the Internet. */
 function atHome(address) {
   const p = String(address).replace(/^::ffff:/, '').split('.').map(Number);
   if (p.length !== 4) return false;
@@ -57,7 +57,7 @@ function atHome(address) {
     || (p[0] === 169 && p[1] === 254) || (p[0] === 100 && p[1] >= 64 && p[1] < 128);
 }
 
-/** Indirizzi della TV nella rete di casa. */
+/** Addresses of the TV on the home network. */
 function own() {
   const found = [], cards = os.networkInterfaces();
   for (const name of Object.keys(cards)) for (const a of cards[name]) if (!a.internal && (a.family === 'IPv4' || a.family === 4) && !a.address.startsWith('169.254.')) found.push(a.address);
@@ -69,7 +69,7 @@ function deviceName(agent) {
   return 'Browser';
 }
 
-/** Tiene solo ciò che serve di un elenco di dispositivi salvato dalla TV. */
+/** Keeps only what is needed of a device list saved by the TV. */
 function cleanDevices(raw) {
   return (Array.isArray(raw) ? raw : []).filter((d) => d && typeof d.hash === 'string' && /^[0-9a-f]{64}$/.test(d.hash))
     .slice(-MAX_DEVICES).map((d) => ({ hash: d.hash, name: String(d.name || 'Browser').slice(0, 40), app: d.app === true || undefined }));
@@ -77,10 +77,10 @@ function cleanDevices(raw) {
 
 class Remote {
   /**
-   * `library` risponde a `state()`, `groups(data)`, `channels(data)`, `settings(data)` ed `export(data)`, ed
-   * esegue `add`, `edit`, `move`, `remove`, `refresh`, `show`, `place`, `sort`, `number`, `rules`,
-   * `guides`, `restore` e quelle di `METHODS`. `changed()` è chiamata, e attesa, quando
-   * cambiano i dispositivi.
+   * `library` answers `state()`, `groups(data)`, `channels(data)`, `settings(data)` and `export(data)`, and
+   * carries out `add`, `edit`, `move`, `remove`, `refresh`, `show`, `place`, `sort`, `number`, `rules`,
+   * `guides`, `restore` and those in `METHODS`. `changed()` is called, and awaited, when
+   * the devices change.
    */
   constructor(library, changed) {
     this.library = library;
@@ -91,11 +91,11 @@ class Remote {
     this.http = null;
     this.opening = null;
     this.busy = false;
-    this.leaving = 0; // risposte da finire prima di chiudere la porta
-    this.done = new Map(); // richieste recenti: `op` → esito
+    this.leaving = 0; // responses to finish before closing the port
+    this.done = new Map(); // recent requests: `op` → outcome
   }
 
-  /** Apre o chiude la porta secondo il bisogno. */
+  /** Opens or closes the port as needed. */
   update() {
     if (this.code || this.devices.length || this.leaving) return this.listen();
     this.close();
@@ -109,10 +109,10 @@ class Remote {
         server.once('error', failed);
         server.listen(port, '0.0.0.0', () => { server.removeListener('error', failed); done(); });
       });
-      // Un collegamento che funziona si tiene: aprirne un altro può andare male.
+      // A connection that works is kept: opening another may go wrong.
       server.keepAliveTimeout = 30000;
-      // Il browser tiene aperti i collegamenti: chiudendo la porta vanno
-      // chiusi anche loro, o parlerebbe ancora con questa e non con la nuova.
+      // The browser keeps connections open: when closing the port they must be closed too, or it
+      // would still talk to this one and not to the new one.
       server.sockets = new Set();
       server.on('connection', (c) => { server.sockets.add(c); c.on('close', () => server.sockets.delete(c)); });
       this.http = server;
@@ -189,7 +189,7 @@ class Remote {
     // Six digits are only enough if one cannot keep trying forever.
     if (this.wrong >= MAX_WRONG) throw new UserError('Troppi codici sbagliati: sulla TV esci da quella schermata e rientra');
     if (!sameText(code, this.code)) { this.wrong++; throw new UserError('Codice sbagliato: è quello mostrato dalla TV'); }
-    this.code = null; // vale una volta sola
+    this.code = null; // valid only once
     const token = crypto.randomBytes(32).toString('hex');
     await this.setDevices(this.devices.concat({ hash: hash(token), name: (typeof name === 'string' && name.trim().slice(0, 40)) || deviceName(req.headers['user-agent']), app: app === true || undefined }).slice(-MAX_DEVICES));
     reply(res, 200, { token });
@@ -199,7 +199,7 @@ class Remote {
     const before = this.devices;
     this.devices = devices;
     try { await this.changed(); } catch (e) {
-      // Chi è stato tolto resta fuori comunque; chi non è salvato non entra.
+      // Whoever was removed stays out in any case; whoever is not saved does not get in.
       this.devices = devices.filter((d) => before.includes(d));
       throw e;
     }
@@ -215,7 +215,7 @@ class Remote {
     if (action === 'pull' || action === 'put' || action === 'order') {
       if (!device.app) throw new UserError('Solo un\'app Palinsestra collegata può sincronizzare');
     }
-    // Una lista esportata con le password dentro: come sopra.
+    // A list exported with the passwords inside: as above.
     if (action === 'export') Object.assign(data, { credentials: data.credentials === true && !!device.app, full: !!device.app });
     if (look) { reply(res, 200, await this.library[action](data)); return; }
     if (action === 'leave') {
@@ -229,10 +229,11 @@ class Remote {
     reply(res, 200, this.library.state());
   }
 
-  /** Fa una modifica, una alla volta: da fuori (`by` è il dispositivo) o dal telecomando. */
+  /** Makes an edit, one at a time: from outside (`by` is the device) or from the remote
+  control. */
   async run(action, data, by) {
-    // Se la rete della TV si inceppa la pagina rimanda la stessa richiesta,
-    // con lo stesso `op`: non va eseguita due volte.
+    // If the TV's network jams the page sends the same request again, with the same `op`: it must
+    // not be carried out twice.
     let work = data.op && this.done.get(String(data.op));
     if (!work) {
       if (this.busy) throw new UserError('Sto ancora facendo la modifica di prima');
@@ -255,7 +256,7 @@ function reply(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-/** Corpo JSON di una richiesta: sempre un oggetto. */
+/** JSON body of a request: always an object. */
 function body(req, max) {
   return new Promise((done, failed) => {
     const parts = [];
@@ -263,7 +264,7 @@ function body(req, max) {
     req.on('data', (c) => { size += c.length; if (size > (max || 200000)) { req.destroy(); failed(new UserError('Troppi dati')); } else parts.push(c); });
     req.on('end', () => {
       let data = null;
-      try { data = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch (e) { /* sotto */ }
+      try { data = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch (e) { /* below */ }
       if (data && typeof data === 'object') done(data); else failed(new UserError('Dati non validi'));
     });
     req.on('error', failed);

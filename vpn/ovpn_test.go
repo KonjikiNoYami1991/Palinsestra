@@ -42,7 +42,7 @@ func TestOpenVPN(t *testing.T) {
 	s := openvpnServer(t)
 	c := startWith(t, login(s))
 	go io.Copy(io.Discard, io.MultiReader(c.events.Buffered(), c.out))
-	// Nessuno l'ha collegata: lo fa la prima richiesta.
+	// Nobody connected it: the first request does.
 	if code, body := c.get("http://" + fake.Host + "/"); code != 200 || !strings.HasPrefix(body, "10.9.0.") {
 		t.Fatal(code, body)
 	}
@@ -92,7 +92,7 @@ func TestOpenVPNGone(t *testing.T) {
 	}
 }
 
-// Senza blocco, quello che la VPN non porta passa dalla rete normale.
+// Without blocking, what the VPN does not carry goes through the normal network.
 func TestFallback(t *testing.T) {
 	t.Parallel()
 	s := openvpnServer(t)
@@ -102,12 +102,12 @@ func TestFallback(t *testing.T) {
 	defer link.close()
 	link.wake()
 	link.mu.Lock()
-	link.since = time.Now().Add(-patience) // già aspettato abbastanza
+	link.since = time.Now().Add(-patience) // already waited long enough
 	link.mu.Unlock()
 	home := httptest.NewServer(http.NotFoundHandler())
 	defer home.Close()
-	// Un indirizzo pubblico che dalla rete normale rifiuta subito: conta che
-	// ci si provi, non che risponda.
+	// A public address that refuses right away on the normal network: what matters is that it tries,
+	// not that it answers.
 	_, err := link.Dial(t.Context(), "localhost.invalid:1")
 	if err == nil || err == errDown {
 		t.Fatal("non ha provato la rete normale:", err)
@@ -118,8 +118,8 @@ func TestFallback(t *testing.T) {
 	}
 }
 
-// Il tunnel cade mentre ci si sta collegando a un sito: si passa subito alla
-// rete normale, senza aspettare la scadenza.
+// The tunnel drops while connecting to a site: it switches to the normal network right away,
+// without waiting for the deadline.
 func TestDropWhileDialing(t *testing.T) {
 	t.Parallel()
 	s := openvpnServer(t)

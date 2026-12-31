@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Legge dal flusso ciò che il lettore di una TV non dice: codec, profilo, HDR,
-// canali e lingua dell'audio, bitrate. Solo lettura di byte, niente rete: chi
-// chiama porta il primo pezzo di un segmento o la playlist HLS.
+// Reads from the stream what a TV's player does not say: codec, profile, HDR, audio channels and
+// language, bitrate. It only reads bytes, no network: the caller brings the first piece of a
+// segment or the HLS playlist.
 'use strict';
 const probe = (() => {
   const H264 = { 66: 'Baseline', 77: 'Main', 88: 'Extended', 100: 'High', 110: 'High 10', 122: 'High 4:2:2', 244: 'High 4:4:4' };
@@ -11,7 +11,7 @@ const probe = (() => {
   const AAC = { 1: 'Main', 2: 'LC', 5: 'HE', 29: 'HE v2', 42: 'xHE' };
   const curve = (n) => (n === 16 ? 'HDR10 (PQ)' : n === 18 ? 'HLG' : n === 1 || n === 6 || n === 13 || n === 14 || n === 15 ? 'no (SDR)' : undefined);
 
-  /// Lettore di bit; toglie i byte messi per non imitare un inizio (00 00 03).
+  /// Bit reader; it removes the bytes added so as not to imitate a start code (00 00 03).
   function bits(data, from, to) {
     const b = [];
     for (let i = from; i < to; i++) if (!(data[i] === 3 && i >= from + 2 && !data[i - 1] && !data[i - 2])) b.push(data[i]);
@@ -22,15 +22,15 @@ const probe = (() => {
     return { u, ue, se, skip: (n) => { at += n; } };
   }
 
-  /// Parte comune alle VUI di H.264 e HEVC, fino ai colori.
+  /// Part common to the H.264 and HEVC VUIs, up to the colours.
   function colours(r, out) {
-    if (r.u(1) && r.u(8) === 255) r.skip(32);  // proporzioni
+    if (r.u(1) && r.u(8) === 255) r.skip(32);  // aspect ratio
     if (r.u(1)) r.skip(1);                     // overscan
     if (r.u(1)) {
       r.skip(4);
       if (r.u(1)) { r.skip(8); out.hdr = curve(r.u(8)); r.skip(8); }
     }
-    if (r.u(1)) { r.ue(); r.ue(); }            // posizione del colore
+    if (r.u(1)) { r.ue(); r.ue(); }            // colour position
   }
 
   function h264(data, from, to) {
@@ -66,7 +66,7 @@ const probe = (() => {
         colours(r, out);
         if (r.u(1)) { const unit = r.u(32), scale = r.u(32); if (unit) out.fps = scale / unit / 2; }
       }
-    } catch (e) { /* resta ciò che si è letto */ }
+    } catch (e) { /* what has been read stays */ }
     return out;
   }
 
@@ -124,11 +124,11 @@ const probe = (() => {
         if (r.u(1)) { r.ue(); r.ue(); r.ue(); r.ue(); }
         if (r.u(1)) { const unit = r.u(32), scale = r.u(32); if (unit) out.fps = scale / unit; }
       }
-    } catch (e) { /* resta ciò che si è letto */ }
+    } catch (e) { /* what has been read stays */ }
     return out;
   }
 
-  /// Cerca la descrizione del video (SPS) tra i byte di [d].
+  /// Looks for the description of the video (SPS) among the bytes of [d].
   function picture(d, type) {
     for (let i = 0; i + 8 < d.length; i++) {
       if (d[i] || d[i + 1] || d[i + 2] !== 1) continue;
@@ -228,12 +228,12 @@ const probe = (() => {
       Object.assign(out, { audio: SOUNDS[s.type] }, sound(joined(s.pid), s.type));
       out.languages = map.sounds.map((x) => x.lang).filter(Boolean);
     }
-    // Byte passati tra due orologi del flusso: il bitrate vero, tutto compreso.
+    // Bytes gone by between two clocks of the stream: the real bitrate, everything included.
     if (last && last.clock - first.clock > 0.2 && last.clock - first.clock < 60) out.bitrate = (last.at - first.at) * 8 / (last.clock - first.clock);
     return out;
   }
 
-  /// Inizio di un segmento MP4: bastano le descrizioni dei codec.
+  /// Beginning of an MP4 segment: the codec descriptions are enough.
   function mp4(d) {
     const find = (name, from) => { for (let i = from || 4; i + 4 < d.length; i++) if (d[i] === name.charCodeAt(0) && d[i + 1] === name.charCodeAt(1) && d[i + 2] === name.charCodeAt(2) && d[i + 3] === name.charCodeAt(3)) return i; return -1; };
     if (find('ftyp') !== 4 && find('styp') !== 4 && find('moov') < 0) return null;
@@ -251,13 +251,13 @@ const probe = (() => {
     }
     for (const [box, name] of [['mp4a', 'AAC'], ['ac-3', 'Dolby Digital'], ['ec-3', 'Dolby Digital Plus']]) {
       const i = find(box);
-      // Per i Dolby il numero scritto qui non vale: lo dice solo il flusso.
+      // For Dolby the number written here is not valid: only the stream says it.
       if (i > 0) { out.audio = name; if (box === 'mp4a') out.channels = (d[i + 20] << 8) | d[i + 21] || undefined; break; }
     }
     return out;
   }
 
-  /// Codec come li scrivono le playlist: `avc1.640028,mp4a.40.2`.
+  /// Codecs as playlists write them: `avc1.640028,mp4a.40.2`.
   function named(codecs) {
     const out = {};
     for (const c of codecs.split(',').map((x) => x.trim())) {
@@ -277,7 +277,7 @@ const probe = (() => {
 
   const attributes = (line) => { const out = {}; for (const m of line.matchAll(/([A-Z0-9-]+)=(?:"([^"]*)"|([^,]*))/g)) out[m[1]] = m[2] === undefined ? m[3] : m[2]; return out; };
 
-  /// Una playlist HLS: le qualità (`variants`) oppure i segmenti.
+  /// An HLS playlist: the qualities (`variants`) or the segments.
   function playlist(text) {
     const variants = [], sounds = [], segments = [];
     let next = null, length = 0, map = null;

@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Le VPN dell'app sulla TV: che cosa passa da quale, e i programmi che le
-// fanno andare. Il programma è lo stesso del computer (vpn/, in Go), uno per
-// VPN in uso: apre un proxy su 127.0.0.1, si collega alla prima richiesta e si
-// scollega quando non serve più. Stesse regole di
-// packages/backend_core/lib/src/vpn.dart.
+// The VPNs of the app on the TV: what goes through which, and the programs that run them. The
+// program is the same as the computer's (vpn/, in Go), one per VPN in use: it opens a proxy on
+// 127.0.0.1, connects at the first request and disconnects when it is no longer needed. Same rules
+// as packages/backend_core/lib/src/vpn.dart.
 //
-// Una strada è l'elenco dei bersagli di un canale, dal più preciso: `c:` canale,
-// `g:` gruppo, `s:` lista. Vince la prima scelta che si trova, poi «tutto il
-// resto».
+// A route is the list of a channel's targets, from the most specific: `c:` channel, `g:` group,
+// `s:` list. The first choice found wins, then "everything else".
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
@@ -23,7 +21,7 @@ const HELPER = process.env.PALINSESTRA_VPN_HELPER || path.join(__dirname, 'palin
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
-/** Tiene solo ciò che si conosce di uno stato salvato. */
+/** Keeps only what is known of a saved state. */
 function cleanVpn(raw) {
   const r = raw && typeof raw === 'object' ? raw : {}, all = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
   const profiles = all(r.profiles).filter((p) => /^[0-9a-f]{16}$/.test(p.id) && text(p.config, MAX_CONFIG)).slice(0, MAX_VPNS).map((p) => ({
@@ -39,29 +37,29 @@ function cleanVpn(raw) {
   return { on: r.on !== false, auto: r.auto === true, everything: known(r.everything) ? r.everything : null, profiles, rules };
 }
 
-/** Righe JSON di un programma. */
+/** JSON lines of a program. */
 function events(child, each) {
   let rest = '';
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', (chunk) => {
     const lines = (rest + chunk).split('\n');
     rest = lines.pop();
-    for (const l of lines) { let m = null; try { m = JSON.parse(l); } catch (e) { /* non per noi */ } if (m && typeof m === 'object') each(m); }
+    for (const l of lines) { let m = null; try { m = JSON.parse(l); } catch (e) { /* not for us */ } if (m && typeof m === 'object') each(m); }
   });
 }
 
 class Vpn {
-  /** `changed()` è chiamata quando cambia lo stato di un collegamento. */
+  /** `changed()` is called when the state of a connection changes. */
   constructor(changed, helper) {
     this.changed = changed || (() => {});
     this.helper = helper || HELPER;
     this.data = cleanVpn(null);
     this.runners = new Map(); // id → { child, proxy, private, state, problem, … }
-    this.testing = new Map(); // id → quanti la stanno provando
+    this.testing = new Map(); // id → how many are testing it
     this.closed = false;
   }
 
-  /** Senza il programma, la VPN non si propone nemmeno. */
+  /** Without the program, the VPN is not even offered. */
   get available() { return fs.existsSync(this.helper); }
 
   close() {
@@ -83,13 +81,13 @@ class Vpn {
   rule(target) { return this.data.rules.find((r) => r.target === target) || null; }
   decided(route) { return this.data.everything !== null || route.some((t) => this.rule(t)); }
 
-  /** VPN scelta per una strada, anche se adesso sono spente (`null` = rete normale). */
+  /** VPN chosen for a route, even if they are off now (`null` = normal network). */
   chosen(route) {
     for (const t of route) { const r = this.rule(t); if (r) return this.profile(r.vpn); }
     return this.profile(this.data.everything);
   }
 
-  // ------------------------------------------------------------ programmi
+  // ------------------------------------------------------------- programs
 
   wanted(p) {
     return this.testing.has(p.id) || (this.data.on && (this.data.everything === p.id || this.data.rules.some((r) => r.vpn === p.id)));
@@ -113,7 +111,7 @@ class Vpn {
 
   start(p, failures) {
     const r = { child: null, proxy: null, private: [], state: 'connecting', problem: null, timer: null, failures };
-    // Pronto, o con un problema: chi aspetta va avanti comunque.
+    // Ready, or with a problem: whoever is waiting moves on in any case.
     r.waiting = new Promise((done) => { r.ready = done; });
     this.runners.set(p.id, r);
     const mine = () => this.runners.get(p.id) === r;
@@ -144,15 +142,15 @@ class Vpn {
 
   spawn(p, more) {
     const child = spawn(this.helper, [], { stdio: ['pipe', 'pipe', 'ignore'] });
-    // Se il programma non parte lo dice l'evento `error`.
+    // If the program does not start the `error` event says so.
     child.stdin.on('error', () => {});
-    // Dall'ingresso, che resta aperto: se il servizio si chiude, anche male, si
-    // chiude anche il tunnel.
+    // Through the input, which stays open: if the service closes, even badly, the tunnel closes
+    // too.
     child.stdin.write(JSON.stringify(Object.assign({ config: p.config, username: p.username, password: p.password, block: p.block }, more)) + '\n');
     return child;
   }
 
-  /** Controlla una configurazione; dice che cos'è. */
+  /** Checks a configuration; says what it is. */
   check(p) {
     return new Promise((done, failed) => {
       const child = this.spawn(p, { check: true });
@@ -167,11 +165,11 @@ class Vpn {
     });
   }
 
-  // --------------------------------------------------------------- strade
+  // --------------------------------------------------------------- routes
 
   /**
-   * Da dove passa una strada: `null` = rete normale, altrimenti `{ id, port,
-   * private }` per `open()`. Se la VPN non è pronta e deve bloccare, lancia.
+   * Which way a route goes: `null` = normal network, otherwise `{ id, port,
+   * private }` for `open()`. If the VPN is not ready and must block, it throws.
    */
   async via(route) {
     const p = this.data.on ? this.chosen(route) : null;
@@ -187,7 +185,7 @@ class Vpn {
     return null;
   }
 
-  /** Collega la VPN ed esegue `body(via)`, qualunque siano le scelte. */
+  /** Connects the VPN and runs `body(via)`, whatever the choices are. */
   async through(id, body) {
     const p = this.profile(id);
     if (!p) throw new UserError('Questa VPN non c\'è più');
@@ -209,8 +207,8 @@ class Vpn {
     }
   }
 
-  // ------------------------------------------------------------- modifiche
-  // Ognuna dà il nuovo stato, da salvare: chi lo salva poi chiama set().
+  // ----------------------------------------------------------------- edits
+  // Each one gives the new state, to be saved: whoever saves it then calls set().
 
   async added(data) {
     const config = text(data.config, MAX_CONFIG + 1);
@@ -233,23 +231,23 @@ class Vpn {
     return cleanVpn(Object.assign({}, this.data, { profiles: this.data.profiles.filter((p) => p.id !== id) }));
   }
 
-  /** `vpn` indefinita = torna a seguire ciò che contiene il bersaglio. */
+  /** `vpn` undefined = goes back to following what contains the target. */
   ruled(target, label, vpn, auto) {
     if (vpn && !this.profile(vpn)) throw new UserError('Questa VPN non c\'è più');
-    // Una scelta fatta a mano annulla quelle trovate da sole lì dentro.
+    // A choice made by hand cancels those found automatically inside it.
     const rules = this.data.rules.filter((r) => r.target !== target && (auto || !r.auto || !r.auto.includes(target)));
     if (vpn !== undefined) rules.push(Object.assign({ target, label, vpn }, auto ? { auto } : {}));
     return Object.assign({}, this.data, { rules });
   }
 
-  // ----------------------------------------------------------- da mostrare
+  // --------------------------------------------------------------- to show
 
   stateOf(id) {
     const r = this.runners.get(id);
     return r ? { state: r.state, problem: r.problem } : { state: 'off', problem: null };
   }
 
-  /** Per chi gestisce da fuori: mai la configurazione, l'utente o la password. */
+  /** For whoever manages from outside: never the configuration, the user or the password. */
   about() {
     return {
       on: this.data.on, auto: this.data.auto, everything: this.data.everything,

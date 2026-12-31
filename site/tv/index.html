@@ -2,9 +2,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Palinsestra contributors -->
 <!--
-  La pagina che si apre sulla TV (dall'app Downloader) o sul telefono: tasti grandi, si usa con le
-  frecce, e propone il file adatto. Sintassi semplice: i browser delle TV sono vecchi.
-  Prova: node tools/test_site.js
+  The page that opens on the TV (from the Downloader app) or on the phone: large buttons, used
+  with
+  the arrows, and it offers the right file. Simple syntax: the browsers of TVs are old.
+  Test: node tools/test_site.js
 -->
 <html lang="it">
 <head>
@@ -45,8 +46,8 @@ li { margin-bottom: .4rem }
   document.title = L('Scarica Palinsestra', 'Download Palinsestra');
   document.getElementById('title').textContent = document.title;
 
-  // La versione di Android, o 0 se non si sa. "Android 10; K" è la risposta uguale per tutti dei
-  // browser recenti, non la versione vera: allora si chiede in un altro modo.
+  // The Android version, or 0 if unknown. "Android 10; K" is the answer every recent browser gives,
+  // not the real version: then it is asked in another way.
   function version(then) {
     var ua = navigator.userAgent, m = /Android (\d+)/.exec(ua), more = navigator.userAgentData;
     if (m && !/Android 10; K\b/.test(ua)) return then(+m[1]);

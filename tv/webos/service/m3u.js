@@ -4,7 +4,7 @@
 const { officialOf } = require('./official');
 const { StringDecoder } = require('string_decoder');
 
-// Una TV ha poca memoria: oltre si ignora, e si dice.
+// A TV has little memory: beyond this it is ignored, and it says so.
 const MAX_CHANNELS = 100000;
 
 const ATTRIBUTE = /([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s",]+))/g;
@@ -21,7 +21,7 @@ function attributes(text) {
   return out;
 }
 
-/** Prima virgola fuori dalle virgolette: da lì comincia il nome. */
+/** First comma outside the quotes: the name begins there. */
 function nameAt(line) {
   let quoted = false;
   for (let i = 0; i < line.length; i++) {
@@ -33,7 +33,7 @@ function nameAt(line) {
 
 function decode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
 
-/** Formato di un flusso, dal suo indirizzo; `null` se non si capisce. */
+/** Format of a stream, from its address; `null` if it cannot be told. */
 function kindOf(url, duration) {
   const path = url.split(/[?#]/)[0].toLowerCase();
   if (duration > 0 || /\.(mp4|m4v|mkv|avi|mov|webm|mp3|m4a|flac)$/.test(path)) return 'file';
@@ -42,7 +42,7 @@ function kindOf(url, duration) {
   return null;
 }
 
-/** Legge una playlist M3U a pezzi: `write` i byte, `end` dà il risultato. */
+/** Reads an M3U playlist in pieces: `write` the bytes, `end` gives the result. */
 class M3uReader {
   constructor() {
     this.decoder = new StringDecoder('utf8');

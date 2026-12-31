@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Guida TV a griglia: i canali del gruppo aperto per le ore. Vale col server e
-// senza (l'app che fa da sé). La selezione è un canale e un'ora: salendo e
-// scendendo si resta alla stessa ora. In cima, i pulsanti per cambiare ora:
-// così bastano frecce, OK e Indietro anche coi telecomandi senza tasti colorati.
+// Grid TV guide: the channels of the open group by the hours. It works with the server and without
+// (the standalone app). The selection is a channel and a time: going up and down you stay at the
+// same time. At the top, the buttons to change the time:
+// so arrows, OK and Back are enough even on remote controls without coloured keys.
 'use strict';
 {
   const MINUTE = 60000, HOUR = 60 * MINUTE, SPAN = 150 * MINUTE, ROWS = 7, BLOCK = 6 * HOUR;
@@ -16,14 +16,14 @@
     ['+ 1 giorno', () => cursor + 24 * HOUR],
   ];
   let row = 0, cursor = 0, start = 0, button = -1, from = 'browse', timer;
-  // Pezzi di sei ore: chiave «canale@pezzo» → { at, list }.
+  // Six-hour pieces: key "channel@piece" → { at, list }.
   let blocks = new Map();
-  let origin = null;   // { sources, loading }: da dove viene la guida
+  let origin = null;   // { sources, loading }: where the guide comes from
   const keyOf = (c, b) => c.id + '@' + b;
 
   const canDo = () => !!extra && extra.active();
-  /// Quanto indietro e avanti ha senso andare: senza server la TV tiene in
-  /// memoria solo le ore vicine.
+  /// How far back and forward it makes sense to go: without a server the TV only keeps the nearby
+  /// hours in memory.
   const limit = (t) => Math.max(Date.now() - (canDo() ? 7 * 24 : 4) * HOUR, Math.min(Date.now() + (canDo() ? 14 * 24 : 36) * HOUR, t));
 
   function listOf(c) {
@@ -32,7 +32,7 @@
       for (const p of (blocks.get(keyOf(c, b)) || { list: [] }).list) found.set(p.start, p);
     }
     const list = [...found.values()].sort((a, b) => a.from - b.from);
-    // Chi non dice quando finisce arriva fino al programma dopo.
+    // Whoever does not say when it ends lasts until the next programme.
     list.forEach((p, i) => {
       const next = list[i + 1] ? list[i + 1].from : Infinity;
       p.to = Math.min(p.stop ? Date.parse(p.stop) : p.from + HOUR, next);
@@ -50,13 +50,13 @@
         const missing = near.filter((c) => { const x = blocks.get(keyOf(c, b)); return !x || now - x.at > 10 * MINUTE; });
         if (!missing.length) continue;
         if (blocks.size > 4000) blocks = new Map();
-        // Segnati subito, per non chiederli due volte; se va male si riprova.
+        // Marked right away, so they are not asked for twice; if it goes wrong, retry.
         for (const c of missing) blocks.set(keyOf(c, b), { at: now, list: (blocks.get(keyOf(c, b)) || { list: [] }).list });
         try {
           const found = await get('guide?ids=' + missing.map((c) => c.id).join(',') + '&from=' + new Date(b * BLOCK).toISOString() + '&to=' + new Date((b + 1) * BLOCK).toISOString());
           for (const c of missing) {
             const list = (found[c.id] || []).map((p) => Object.assign(p, { from: Date.parse(p.start) }));
-            // Appena avviata la TV sta ancora leggendo la guida.
+            // Just switched on, the TV is still reading the guide.
             blocks.set(keyOf(c, b), { at: list.length ? now : now - 9.5 * MINUTE, list });
           }
           draw();
@@ -68,7 +68,7 @@
     }, 200);
   }
 
-  /// Una griglia vuota dice perché, e che cosa fare.
+  /// An empty grid says why, and what to do.
   function drawNone() {
     const top = topRow(), near = shown.slice(top, top + ROWS);
     const empty = near.length > 0 && !!origin && near.every((c) => blocks.has(keyOf(c, Math.floor(start / BLOCK))) && !listOf(c).length);
@@ -84,7 +84,7 @@
         : 'La guida non ha programmi per questi canali a quest\'ora.\nProva un\'altra ora o altri canali. Se manca sempre, puoi indicare un\'altra guida. ' + where;
   }
 
-  /// Finché la guida si sta caricando si torna a guardare.
+  /// As long as the guide is loading we come back to look.
   let asking;
   async function askOrigin() {
     clearTimeout(asking);
@@ -164,7 +164,7 @@
     load();
   }
 
-  /// Porta la selezione all'ora [t], spostando le ore visibili se serve.
+  /// Takes the selection to time [t], moving the visible hours if needed.
   function goTo(t) {
     cursor = limit(t);
     if (cursor < start || cursor >= start + SPAN) start = half(cursor);
@@ -176,7 +176,7 @@
     if (step > 0) { goTo(p ? p.to : half(cursor) + 30 * MINUTE); return; }
     const before = (p ? Math.min(p.from, cursor) : half(cursor)) - 1;
     const q = programmeAt(shown[row], before);
-    // Un programma lungo cominciato prima delle ore visibili: ci si ferma lì.
+    // A long programme begun before the visible hours: stop there.
     goTo(q ? Math.max(q.from, before - SPAN) : half(before));
   }
 
@@ -218,7 +218,7 @@
   }
 
   guide = {
-    /// Apre la griglia sul canale scelto (o su quello che si guarda).
+    /// Opens the grid on the chosen channel (or on the one being watched).
     open() {
       if (view === 'watch' && playing && playing.item) return;
       if (view !== 'guide') from = view;
@@ -239,7 +239,7 @@
     key: guideKey,
     draw,
     channel: () => shown[row],
-    /// Numero scritto col telecomando: la selezione va su quel canale.
+    /// Number typed with the remote control: the selection goes to that channel.
     select(c) { row = Math.max(0, shown.indexOf(c)); button = -1; draw(); },
   };
 

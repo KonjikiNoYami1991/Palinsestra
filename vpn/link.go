@@ -24,35 +24,34 @@ var (
 )
 
 const (
-	// Senza traffico per questo tempo ci si scollega da soli.
+	// Without traffic for this long it disconnects by itself.
 	idleAfter = 3 * time.Minute
-	// Quanto si aspetta un tunnel che si sta collegando.
+	// How long to wait for a tunnel that is connecting.
 	patience = 12 * time.Second
-	// Ogni quanto si ricomincia da capo se il server non risponde.
+	// How often to start afresh if the server does not answer.
 	retryEvery = 15 * time.Second
-	// Silenzio dopo il quale si chiede al server se c'è ancora.
+	// Silence after which the server is asked whether it is still there.
 	quiet = 8 * time.Second
 )
 
-// engine è un tunnel aperto, WireGuard oppure OpenVPN.
+// engine is an open tunnel, WireGuard or OpenVPN.
 type engine interface {
 	Status(now time.Time) Status
-	// network è la rete dentro il tunnel (nil = non ancora pronta), con gli
-	// indirizzi che ha qui.
+	// network is the network inside the tunnel (nil = not ready yet), with the addresses it has here.
 	network() (*netstack.Net, []netip.Addr)
 	allows(addr netip.Addr) bool
 	probe()
-	// recover ritenta; true = meglio ricominciare con un tunnel nuovo.
+	// recover retries; true = better to start afresh with a new tunnel.
 	recover() bool
 	Close()
 }
 
-// plan è una configurazione controllata, pronta da collegare.
+// plan is a checked configuration, ready to connect.
 type plan struct {
 	kind     string // wireguard, openvpn
 	endpoint string
 	full     bool
-	login    bool // servono nome utente e password
+	login    bool // user name and password are needed
 	private  []netip.Prefix
 	open     func() (engine, error)
 }
@@ -83,24 +82,24 @@ func makePlan(config, username, password string) (*plan, error) {
 	}, nil
 }
 
-// Link collega la VPN quando serve e la scollega quando non serve più.
+// Link connects the VPN when it is needed and disconnects it when it no longer is.
 type Link struct {
 	plan *plan
-	// Se la VPN non va: true ferma tutto, false passa dalla rete normale.
+	// If the VPN does not work: true stops everything, false goes through the normal network.
 	block bool
 	idle  time.Duration
 
 	mu     sync.Mutex
 	engine engine
 	status Status
-	// Da quando si prova a collegarsi senza riuscirci.
+	// Since when it has been trying to connect without success.
 	since    time.Time
 	tried    time.Time
 	lastUse  time.Time
 	lastRx   uint64
 	rxAt     time.Time
 	txAtRx   uint64
-	direct   bool // l'ultimo collegamento è andato dalla rete normale
+	direct   bool // the last connection went through the normal network
 	conns    map[*tracked]struct{}
 	changed  chan struct{}
 	finished bool
@@ -115,7 +114,7 @@ func newLink(p *plan, block bool) *Link {
 	}
 }
 
-// wake segna che la VPN serve e, se è spenta, la fa partire.
+// wake marks that the VPN is needed and, if it is off, starts it.
 func (l *Link) wake() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -134,7 +133,7 @@ func (l *Link) wake() {
 	l.set(Status{State: "connecting", Handshake: -1})
 }
 
-// sleep chiude il tunnel (di nuovo pronto al prossimo uso).
+// sleep closes the tunnel (ready again at the next use).
 func (l *Link) sleep() {
 	l.mu.Lock()
 	e := l.engine
@@ -155,7 +154,7 @@ func (l *Link) close() {
 	l.sleep()
 }
 
-// set va chiamata con mu preso.
+// set must be called with mu held.
 func (l *Link) set(s Status) {
 	was := l.status.State
 	l.status = s
@@ -165,15 +164,15 @@ func (l *Link) set(s Status) {
 	}
 }
 
-// drop chiude i collegamenti dentro il tunnel: chi li usa ricomincia subito,
-// invece di aspettare dati che non arriveranno. Con mu preso.
+// drop closes the connections inside the tunnel: whoever uses them starts again right away, instead
+// of waiting for data that will not arrive. With mu held.
 func (l *Link) drop() {
 	for c := range l.conns {
 		go c.Conn.Close()
 	}
 }
 
-// tick aggiorna lo stato, una volta al secondo.
+// tick updates the state, once a second.
 func (l *Link) tick(now time.Time) {
 	l.mu.Lock()
 	e := l.engine
@@ -209,7 +208,7 @@ func (l *Link) tick(now time.Time) {
 	l.mu.Unlock()
 	switch {
 	case unused:
-		// Anche dopo un rifiuto: al prossimo uso si riprova.
+		// After a refusal too: it retries at the next use.
 		l.sleep()
 	case again:
 		if e.recover() {
@@ -241,8 +240,8 @@ func (l *Link) reopen(old engine) {
 	old.Close()
 }
 
-// ready aspetta che il tunnel sia collegato, ma non all'infinito: dopo un
-// po' di tentativi a vuoto risponde subito di no.
+// ready waits for the tunnel to be connected, but not for ever: after a few failed attempts it
+// answers no right away.
 func (l *Link) ready(ctx context.Context) (engine, error) {
 	l.wake()
 	for {
@@ -268,9 +267,9 @@ func (l *Link) ready(ctx context.Context) (engine, error) {
 	}
 }
 
-// Dial apre un collegamento TCP: dal tunnel, o diretto per la rete di casa.
-// Fuori dal tunnel verso Internet solo se [block] è spento e la VPN non va, o
-// non porta a quell'indirizzo.
+// Dial opens a TCP connection: through the tunnel, or direct for the home network. Outside the
+// tunnel towards the Internet only if [block] is off and the VPN does not work, or does not lead to
+// that address.
 func (l *Link) Dial(ctx context.Context, address string) (net.Conn, error) {
 	host, portText, err := net.SplitHostPort(address)
 	if err != nil {
@@ -293,7 +292,7 @@ func (l *Link) Dial(ctx context.Context, address string) (net.Conn, error) {
 		if err == nil {
 			return l.track(c), nil
 		}
-		// Il tunnel è caduto mentre ci si provava.
+		// The tunnel dropped while trying.
 		if s, _ := l.current(); s.State != "up" && !errors.Is(err, errNotAllowed) {
 			err = errDown
 		}
@@ -314,7 +313,7 @@ func (l *Link) Dial(ctx context.Context, address string) (net.Conn, error) {
 	return c, nil
 }
 
-// whileUp finisce prima se il tunnel cade.
+// whileUp ends early if the tunnel drops.
 func (l *Link) whileUp(ctx context.Context) (context.Context, context.CancelFunc) {
 	inside, cancel := context.WithCancel(ctx)
 	l.mu.Lock()
@@ -334,8 +333,8 @@ func (l *Link) whileUp(ctx context.Context) (context.Context, context.CancelFunc
 	return inside, cancel
 }
 
-// dialInside smette appena ctx finisce: la ricerca dei nomi di netstack da
-// sola continuerebbe fino alla sua scadenza.
+// dialInside stops as soon as ctx ends: on its own netstack's name lookup would go on until its
+// deadline.
 func dialInside(ctx context.Context, e engine, host string, port uint16) (net.Conn, error) {
 	type result struct {
 		conn net.Conn
@@ -374,7 +373,7 @@ func lookAndDial(ctx context.Context, e engine, host string, port uint16) (net.C
 		if err != nil || !e.allows(addr) || !speaks(own, addr) {
 			continue
 		}
-		// Un indirizzo che non risponde lascia tempo agli altri.
+		// An address that does not answer leaves time for the others.
 		one, cancel := ctx, context.CancelFunc(func() {})
 		if deadline, ok := ctx.Deadline(); ok {
 			one, cancel = context.WithTimeout(ctx, time.Until(deadline)/time.Duration(len(names)-i))
@@ -389,7 +388,7 @@ func lookAndDial(ctx context.Context, e engine, host string, port uint16) (net.C
 	return nil, failure
 }
 
-// speaks: senza un indirizzo IPv6 nel tunnel l'IPv6 non va da nessuna parte.
+// speaks: without an IPv6 address in the tunnel IPv6 goes nowhere.
 func speaks(own []netip.Addr, addr netip.Addr) bool {
 	for _, a := range own {
 		if a.Is4() == addr.Is4() {
@@ -399,7 +398,7 @@ func speaks(own []netip.Addr, addr netip.Addr) bool {
 	return false
 }
 
-// tracked è un collegamento dentro il tunnel: finché ce n'è uno la VPN serve.
+// tracked is a connection inside the tunnel: as long as there is one the VPN is needed.
 type tracked struct {
 	net.Conn
 	link *Link
@@ -431,8 +430,8 @@ func (t *tracked) CloseWrite() error {
 	return nil
 }
 
-// isLocal segue le stesse regole di NetworkOptions.isLocal nell'app. private
-// sono le reti di casa che stanno dall'altra parte del tunnel.
+// isLocal follows the same rules as NetworkOptions.isLocal in the app. private are the home
+// networks on the other side of the tunnel.
 func isLocal(host string, private []netip.Prefix) bool {
 	addr, err := netip.ParseAddr(host)
 	if err != nil {

@@ -29,9 +29,8 @@ import (
 
 const sha1Hash = crypto.SHA1
 
-// L'abbinamento senza fili di Android 11 e successivi: un collegamento TLS, uno
-// scambio SPAKE2 in cui il codice a sei cifre fa da password, e le chiavi
-// pubbliche cifrate con ciò che ne esce.
+// Wireless pairing of Android 11 and later: a TLS connection, a SPAKE2 exchange in which the
+// six-digit code acts as the password, and the public keys encrypted with what comes out of it.
 
 const (
 	pairClient  = "adb pair client\x00"
@@ -41,7 +40,7 @@ const (
 	peerSize    = 8192
 )
 
-// I due punti fissi di SPAKE2 usati da BoringSSL su Ed25519.
+// The two fixed SPAKE2 points BoringSSL uses on Ed25519.
 var (
 	spakeM = spakePoint("5ada7e4bf6ddd9adb6626d32131c6b5c51a1e347a3478f53cfcf441b88eed12e")
 	spakeN = spakePoint("10e3df0ae37d8e7a99b5fe74b44672103dbddcbd06af680d71329a11693bc778")
@@ -83,8 +82,8 @@ func newSpake(client bool, password []byte) (*spake, error) {
 	return s, nil
 }
 
-// mask è la password per M (chi inizia) o N. BoringSSL usa un multiplo di 8
-// equivalente alla password: qui si divide lo scalare e si moltiplica il punto.
+// mask is the password times M (whoever starts) or N. BoringSSL uses a multiple of 8 equivalent to
+// the password: here the scalar is divided and the point is multiplied.
 func (s *spake) mask(client bool) *edwards25519.Point {
 	eight, _ := new(edwards25519.Scalar).SetCanonicalBytes(append([]byte{8}, make([]byte, 31)...))
 	scalar := new(edwards25519.Scalar).Multiply(s.password, eight.Invert(eight))
@@ -116,7 +115,7 @@ func (s *spake) finish(theirs []byte) ([]byte, error) {
 	return h.Sum(nil), nil
 }
 
-// pairCipher cifra e decifra i due messaggi finali.
+// pairCipher encrypts and decrypts the two final messages.
 func pairCipher(material []byte) (cipher.AEAD, error) {
 	key, err := hkdf.Key(sha256.New, material, nil, pairKeyInfo, 16)
 	if err != nil {
@@ -149,8 +148,8 @@ func readPair(r io.Reader, kind byte) ([]byte, error) {
 	return data, err
 }
 
-// exchange fa l'abbinamento su un collegamento TLS già aperto e restituisce ciò
-// che l'altro dice di sé.
+// exchange does the pairing over an already open TLS connection and returns what the other says
+// about itself.
 func exchange(conn *tls.Conn, client bool, code string, mine []byte) ([]byte, error) {
 	state := conn.ConnectionState()
 	material, err := state.ExportKeyingMaterial(pairLabel, nil, 64)
@@ -176,7 +175,7 @@ func exchange(conn *tls.Conn, client bool, code string, mine []byte) ([]byte, er
 	if err != nil {
 		return nil, err
 	}
-	// Ognuno conta i propri messaggi da zero, e qui ce n'è uno solo a testa.
+	// Each side counts its own messages from zero, and here there is only one each.
 	nonce := make([]byte, 12)
 	info := make([]byte, peerSize)
 	copy(info, mine)
@@ -209,7 +208,7 @@ func adbPair(ctx context.Context, address, code string, key *adbKey) error {
 	if err := conn.HandshakeContext(ctx); err != nil {
 		return &problem{"unreachable", "La TV non accetta l'abbinamento: chiudi il riquadro con il codice, riaprilo e riprova"}
 	}
-	// 0 = chiave pubblica.
+	// 0 = public key.
 	if _, err := exchange(conn, true, code, append([]byte{0}, key.public()...)); err != nil {
 		return &problem{"code", "Il codice non va: controlla quello che c'è adesso sulla TV e riprova"}
 	}

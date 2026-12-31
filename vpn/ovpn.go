@@ -13,28 +13,28 @@ import (
 	openvpn "github.com/sagernet/sing-openvpn"
 )
 
-// ovpnConfig è un file .ovpn già controllato.
+// ovpnConfig is an .ovpn file already checked.
 type ovpnConfig struct {
 	options openvpn.ClientOptions
-	// Il server chiede nome utente e password (auth-user-pass).
+	// The server asks for user name and password (auth-user-pass).
 	needsLogin bool
 	private    []netip.Prefix
-	// DNS scritti nel file; quelli mandati dal server vincono.
+	// DNS servers written in the file; those sent by the server win.
 	dns []netip.Addr
-	// Blocchi "remote" senza porta o protocollo: valgono quelli del file.
+	// "remote" blocks without port or protocol: the file's apply.
 	port     uint16
 	protocol string
 }
 
-// Direttive il cui contenuto è in un blocco <nome>…</nome>.
+// Directives whose content is in a <name>…</name> block.
 var ovpnBlocks = map[string]bool{
 	"ca": true, "cert": true, "key": true, "extra-certs": true, "tls-auth": true, "tls-crypt": true,
 	"tls-crypt-v2": true, "secret": true, "auth-user-pass": true, "peer-fingerprint": true,
 	"connection": true, "dh": true, "crl-verify": true, "pkcs12": true,
 }
 
-// isOpenVPN riconosce un file .ovpn: un .conf di WireGuard ha le sezioni tra
-// parentesi quadre, un .ovpn mai.
+// isOpenVPN recognises an .ovpn file: a WireGuard .conf has its sections in square brackets, an
+// .ovpn never does.
 func isOpenVPN(text string) bool {
 	found := false
 	inBlock := ""
@@ -71,8 +71,8 @@ func blockStart(line string) (string, bool) {
 	return name, ovpnBlocks[name]
 }
 
-// ovpnFields divide una riga come fa OpenVPN: virgolette, apici, barra
-// rovesciata, commenti con # o ;.
+// ovpnFields splits a line as OpenVPN does: double quotes, single quotes, backslash, comments with
+// # or ;.
 func ovpnFields(line string) ([]string, error) {
 	var out []string
 	var word strings.Builder
@@ -116,8 +116,8 @@ func ovpnFields(line string) ([]string, error) {
 	return out, nil
 }
 
-// parseOpenVPN legge un file .ovpn. Gli script (up, down, …) e le opzioni
-// della scheda di rete non si eseguono e non servono: qui non c'è una scheda.
+// parseOpenVPN reads an .ovpn file. The scripts (up, down, …) and the network card options are not
+// run and are not needed: there is no card here.
 func parseOpenVPN(text, username, password string) (*ovpnConfig, error) {
 	c := &ovpnConfig{port: 1194, protocol: "udp"}
 	o := &c.options
@@ -285,7 +285,7 @@ func (c *ovpnConfig) block(name, body string, haveLogin bool) error {
 func upperList(value string) []string {
 	var out []string
 	for _, s := range strings.Split(value, ":") {
-		// "?" = facoltativo.
+		// "?" = optional.
 		if s = strings.ToUpper(strings.TrimPrefix(strings.TrimSpace(s), "?")); s != "" {
 			out = append(out, s)
 		}
@@ -317,7 +317,7 @@ func (c *ovpnConfig) set(name string, args []string) (err error) {
 			}
 			return err
 		}
-		// Il contenuto sta in un altro file, che qui non c'è.
+		// The content is in another file, which is not here.
 		return configError(fmt.Sprintf("%s sta in un altro file: serve un .ovpn con tutto dentro (blocco <%s>)", name, name))
 	case "key-direction":
 		o.KeyDirection = number(1)
@@ -343,7 +343,7 @@ func (c *ovpnConfig) set(name string, args []string) (err error) {
 		return configError("la verifica in due passaggi non è gestita")
 	case "http-proxy", "socks-proxy":
 		return configError(name + " non è gestito")
-	// Cifratura.
+	// Encryption.
 	case "cipher":
 		o.DataChannel.Cipher = strings.ToUpper(arg(0))
 	case "data-ciphers", "ncp-ciphers":
@@ -382,7 +382,7 @@ func (c *ovpnConfig) set(name string, args []string) (err error) {
 		}
 	case "fragment":
 		o.DataChannel.Fragment = uint32(number(9000))
-	// Controllo del server.
+	// Server verification.
 	case "remote-cert-tls":
 		o.TLS.RemoteCertificateTLS = arg(0)
 	case "remote-cert-ku":
@@ -404,8 +404,8 @@ func (c *ovpnConfig) set(name string, args []string) (err error) {
 		o.TLS.VersionMax = arg(0)
 	case "tls-cert-profile":
 		o.TLS.CertificateProfile = arg(0)
-	// Tempi. ping-restart del file si ignora: se il server tace se ne
-	// accorge prima questo programma.
+	// Timings. The file's ping-restart is ignored: if the server goes silent this program notices
+	// first.
 	case "reneg-sec":
 		o.Timing.RenegotiationInterval = seconds()
 		o.Timing.RenegotiationDisabled = o.Timing.RenegotiationInterval == 0
@@ -413,7 +413,7 @@ func (c *ovpnConfig) set(name string, args []string) (err error) {
 		o.Timing.HandWindow = seconds()
 	case "ping":
 		o.Timing.PingInterval = seconds()
-	// Reti.
+	// Networks.
 	case "route-nopull":
 		o.Pull.RouteNoPull = true
 	case "pull-filter":
@@ -467,8 +467,8 @@ func (c *ovpnConfig) check() error {
 		return configError("manca il certificato del server (<ca>)")
 	}
 	d := &o.DataChannel
-	// I file di molti servizi hanno solo "cipher": si offrono anche i cifrari
-	// moderni, e quello scritto resta per i server che non sanno trattare.
+	// Many services' files only have "cipher": modern ciphers are offered too, and the written one
+	// stays for servers that cannot negotiate.
 	if len(d.Ciphers) == 0 {
 		d.Ciphers = []string{"AES-256-GCM", "AES-128-GCM", "CHACHA20-POLY1305"}
 		if d.Cipher != "" && d.Cipher != "AES-256-GCM" && d.Cipher != "AES-128-GCM" && d.Cipher != "CHACHA20-POLY1305" {
@@ -478,7 +478,7 @@ func (c *ovpnConfig) check() error {
 	if d.FallbackCipher == "" {
 		d.FallbackCipher = d.Cipher
 	}
-	// Prova generale: ciò che il motore non sa fare si scopre adesso.
+	// Dress rehearsal: what the engine cannot do is found out now.
 	client, err := openvpn.NewClient(*o)
 	if err != nil {
 		return configError("opzione non gestita: " + err.Error())

@@ -24,18 +24,18 @@ const (
 	lgID      = "org.palinsestra.tv"
 )
 
-// appPackage è un file d'installazione di Palinsestra.
+// appPackage is a Palinsestra installation file.
 type appPackage struct {
 	Event   string `json:"event"`
 	File    string `json:"file"`
-	Kind    string `json:"kind"` // android o lg
+	Kind    string `json:"kind"` // android or lg
 	Version string `json:"version"`
 	Code    int    `json:"code,omitempty"`
 	MinSDK  int    `json:"minSdk,omitempty"`
 }
 
-// newer: prima il numero interno, poi (Android) la versione per il sistema più
-// recente, poi il numero scritto.
+// newer: first the internal number, then (Android) the version for the most recent system, then the
+// written number.
 func (p *appPackage) newer(q *appPackage) bool {
 	if p.Code != q.Code {
 		return p.Code > q.Code
@@ -78,7 +78,7 @@ func inspectPackage(file string) (*appPackage, error) {
 	return p, nil
 }
 
-// readIPK cerca il file `control` nell'archivio ar.
+// readIPK looks for the `control` file in the ar archive.
 func (p *appPackage) readIPK(f io.Reader) error {
 	r := bufio.NewReader(f)
 	head := make([]byte, 60)
@@ -160,11 +160,10 @@ func (p *appPackage) readAPK(file string) error {
 	return nil
 }
 
-// manifestAttributes legge l'XML binario di Android: per ogni "elemento
-// attributo" il primo valore che trova.
+// manifestAttributes reads Android's binary XML: for each "element attribute" the first value it
+// finds.
 func manifestAttributes(data []byte) (found map[string]string, err error) {
-	// Il file può essere rovinato: un indice fuori posto è un errore, non una
-	// caduta.
+	// The file may be damaged: an index out of place is an error, not a crash.
 	defer func() {
 		if recover() != nil {
 			err = errNotOurs
@@ -189,14 +188,14 @@ func manifestAttributes(data []byte) (found map[string]string, err error) {
 			return nil, errNotOurs
 		}
 		switch kind {
-		case 0x0001: // testi
+		case 0x0001: // texts
 			count, flags, start := u32(at+8), u32(at+16), at+u32(at+20)
 			if count > len(data) {
 				return nil, errNotOurs
 			}
 			for i := range count {
 				s := start + u32(at+header+4*i)
-				if flags&0x100 != 0 { // UTF-8: due lunghezze da uno o due byte
+				if flags&0x100 != 0 { // UTF-8: two lengths of one or two bytes
 					if data[s]&0x80 != 0 {
 						s++
 					}
@@ -221,7 +220,7 @@ func manifestAttributes(data []byte) (found map[string]string, err error) {
 				}
 				texts = append(texts, string(utf16.Decode(units)))
 			}
-		case 0x0102: // inizio di un elemento
+		case 0x0102: // start of an element
 			body := at + header
 			element := text(u32(body + 4))
 			first, each, count := body+u16(body+8), u16(body+10), u16(body+12)

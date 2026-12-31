@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""API HTTP del sidecar.
+"""HTTP API of the sidecar.
 
-Endpoint (tutti GET salvo `/v1/update`):
-- `/health`                 stato e copia dell'addon in uso (senza token, nessun dato sensibile)
-- `/v1/resolve?url=<link>`  JSON con lo stream risolto (`&proxy=host:porta`: solo per
-                            questa richiesta; vuoto = nessun proxy)
-- `/v1/play?url=<link>`     redirect 302 verso lo stream (per player esterni e per il server);
-                            409 se lo stream richiede header o DRM: in quel caso serve `/v1/resolve`
-- `/v1/lists`               liste e gruppi che WorldLiveTV offre oggi (li chiede l'addon)
-- `/v1/lists/url?pick=<lista>:<gruppo>,<gruppo>`  indirizzo della lista composta; `pick` si
-                            ripete per ogni lista, senza gruppi vale tutta la lista
-- `POST /v1/update`         scarica subito l'ultima versione dell'addon
-Il token va nell'header `Authorization: Bearer <token>` oppure nel parametro `token`
-(per i player esterni, che non sanno impostare header).
+Endpoints (all GET except `/v1/update`):
+- `/health`                 state and copy of the add-on in use (no token, no sensitive data)
+- `/v1/resolve?url=<link>`  JSON with the resolved stream (`&proxy=host:port`: only for
+                            this request; empty = no proxy)
+- `/v1/play?url=<link>`     302 redirect to the stream (for external players and for the server);
+                            409 if the stream needs headers or DRM: then use `/v1/resolve`
+- `/v1/lists`               lists and groups WorldLiveTV offers today (the add-on asks for them)
+- `/v1/lists/url?pick=<list>:<group>,<group>`  address of the composed list; `pick` is
+                            repeated for each list, without groups the whole list counts
+- `POST /v1/update`         downloads the latest version of the add-on right away
+The token goes in the `Authorization: Bearer <token>` header or in the `token` parameter (for
+external players, which cannot set headers).
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ log = logging.getLogger("wltv_resolver")
 
 
 class Updater:
-    """Aggiornamento all'avvio e poi periodico, in un thread di sottofondo."""
+    """Update at start and then periodically, in a background thread."""
 
     def __init__(self, store: AddonStore, resolver: Resolver, interval: float):
         self.store, self.resolver, self.interval = store, resolver, interval
@@ -64,7 +64,7 @@ class Updater:
                 except UpdateError:
                     pass
                 if self.interval <= 0:
-                    break  # solo il controllo iniziale
+                    break  # only the initial check
                 self._stop.wait(self.interval)
 
         threading.Thread(target=loop, name="wltv-updater", daemon=True).start()
@@ -87,7 +87,7 @@ def make_server(
         server_version = f"Palinsestra-wltv/{__version__}"
 
         def log_message(self, fmt, *args):
-            # Niente query string nei log: contiene il token.
+            # No query string in the logs: it contains the token.
             log.debug("%s %s", self.command, urlsplit(self.path).path)
 
         def _send(self, status: int, body: dict | None = None, headers: dict | None = None):
@@ -103,7 +103,7 @@ def make_server(
                 self.wfile.write(data)
 
         def _failed(self, exc: ResolveError):
-            # «Sto ancora scaricando» è vero solo finché lo scaricamento non è fallito.
+            # "Still downloading" is only true as long as the download has not failed.
             if exc.code == "not_installed" and updater.last_error:
                 exc = ResolveError("update_failed", updater.last_error)
             self._send(exc.http_status, exc.to_json())
@@ -124,7 +124,7 @@ def make_server(
                 {
                     "ok": True,
                     "version": __version__,
-                    # Serve all'addon: senza, nessun canale si apre.
+                    # The add-on needs it: without it, no channel opens.
                     "requests": importlib.util.find_spec("requests") is not None,
                     "python_ok": sys.version_info >= (3, 10),
                     "addon": (
@@ -168,7 +168,7 @@ def make_server(
                 stream = resolver.resolve(url, query.get("proxy", [None])[0])
             except ResolveError as exc:
                 return self._failed(exc)
-            except Exception:  # un errore inatteso non deve far cadere il server
+            except Exception:  # an unexpected error must not bring the server down
                 log.exception("errore inatteso")
                 return self._send(500, {"error": "internal", "message": "errore interno"})
             if parts.path == "/v1/resolve":

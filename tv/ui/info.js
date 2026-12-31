@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Informazioni tecniche del flusso, con le voci dell'app. Il lettore di una TV
-// dice poco: il resto si legge una volta sola dalla playlist HLS e dall'inizio
-// di un segmento (probe.js), e ciò che non si sa si scrive «non disponibile».
-// Mai indirizzi: possono contenere password.
+// Technical information about the stream, with the app's entries. A TV's player says little: the
+// rest is read only once from the HLS playlist and from the beginning of a segment (probe.js), and
+// what is not known is written as "not available". Never addresses: they can contain passwords.
 'use strict';
 {
   const NA = 'non disponibile', ENOUGH = 700000;
@@ -13,11 +12,11 @@
   const video = () => $('stage').querySelector('video');
   const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + ' canali');
   const rate = (bps) => (bps >= 1e6 ? (bps / 1e6).toFixed(1).replace('.', ',') + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
-  // «und», «root» e simili vogliono dire che il flusso non la dice.
+  // "und", "root" and the like mean that the stream does not say it.
   const known = (code) => /^[a-z]{2,3}(-|$)/i.test(code || '') && !/^(und|mis|mul|zxx|q[a-t][a-z])(-|$)/i.test(code);
   const language = (code) => { try { return new Intl.DisplayNames(['it'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
 
-  /// I primi byte di [url]; poi si chiude, senza scaricare il resto.
+  /// The first bytes of [url]; then it closes, without downloading the rest.
   async function start(url, enough) {
     const stopper = new AbortController(), limit = setTimeout(() => stopper.abort(), 10000);
     try {
@@ -43,16 +42,15 @@
     return data ? probe.playlist(new TextDecoder().decode(data)) : null;
   }
 
-  /// Ciò che dice il flusso. Una seconda richiesta si fa solo se non occupa un
-  /// altro collegamento del fornitore: un segmento HLS, o ciò che il server
-  /// sta già ricevendo.
+  /// What the stream says. A second request is made only if it does not take up another of the
+  /// provider's connections: an HLS segment, or what the server is already receiving.
   async function read(where, kind, item, keep) {
     const base = new URL(where.relay, location.href).href;
     if (kind === 'hls') {
       let url = base, list = await playlist(url);
       if (list && list.variants.length) {
         const v = video(), h = v && v.videoHeight, same = list.variants.filter((x) => x.height === h);
-        // Quale qualità ha scelto la TV si capisce solo dall'immagine.
+        // Which quality the TV has chosen can only be told from the picture.
         const one = list.variants.length === 1 ? list.variants[0] : same.length === 1 ? same[0] : null;
         if (!one) { keep({ choices: list.variants.length }); return; }
         const { uri, ...known } = one;
@@ -83,7 +81,7 @@
     }
   }
 
-  /// Fotogrammi mostrati e persi, se la TV li conta davvero.
+  /// Frames shown and lost, if the TV really counts them.
   function frames(v) {
     const q = v && v.getVideoPlaybackQuality && v.getVideoPlaybackQuality();
     if (!q || !q.totalVideoFrames) return {};
@@ -135,7 +133,7 @@
     const list = rows(), box = $('info-rows');
     while (box.children.length > list.length * 2) box.lastChild.remove();
     while (box.children.length < list.length * 2) box.append(element('dt'), element('dd'));
-    // Si tocca solo ciò che cambia: sulle TV lente ogni ridisegno conta.
+    // Only what changes is touched: on slow TVs every redraw counts.
     list.forEach(([name, value], i) => {
       const [a, b] = [box.children[i * 2], box.children[i * 2 + 1]];
       if (a.textContent !== name) a.textContent = name;

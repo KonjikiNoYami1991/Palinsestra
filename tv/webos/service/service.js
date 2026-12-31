@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Servizio dentro l'app per webOS. Una pagina della TV non può leggere liste e
-// guide da altri siti né scegliere le intestazioni: un servizio sì. Vive solo
-// mentre l'app tiene aperta la richiesta `start`: webOS lo chiude da sé pochi
-// secondi dopo.
+// Service inside the webOS app. A page on the TV can neither read lists and guides from other sites
+// nor choose the headers: a service can. It lives only as long as the app keeps the `start` request
+// open: webOS closes it by itself a few seconds later.
 //
-// Qui e negli altri file niente sintassi più nuova di Node 12 (webOS 22).
+// Here and in the other files no syntax newer than Node 12 (webOS 22).
 'use strict';
 const Service = require('webos-service');
 const { LocalServer } = require('./server');

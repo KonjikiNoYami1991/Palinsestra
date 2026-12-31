@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Le liste come le raccontano i dispositivi che si tengono uguali: vedi
-// packages/library_core/lib/src/list_sync.dart. I canali non si indicano col
-// loro identificativo, diverso su ogni dispositivo, ma con nome e numero di
-// copia (`nome\nN`), dentro il loro gruppo.
+// The lists as told by the devices that keep themselves equal: see
+// packages/library_core/lib/src/list_sync.dart. Channels are not given by their identifier, which
+// differs on every device, but by name and copy number (`name\nN`), within their group.
 'use strict';
 const crypto = require('crypto');
 
 const channelId = (list, group, name, n) => crypto.createHash('sha1').update(list + '\n' + group + '\n' + name + '\n' + n).digest('hex').slice(0, 16);
 
-/** `entriesOf(id)`: i canali già letti di una lista, se ci sono. */
+/** `entriesOf(id)`: the channels already read from a list, if any. */
 function records(lists, entriesOf) {
   return lists.map((l) => {
     const v = l.view || {}, entries = entriesOf(l.id);
@@ -27,12 +26,12 @@ function records(lists, entriesOf) {
         const known = v.channels[slot].filter((id) => names.has(id)).map((id) => names.get(id));
         if (known.length) out.channels[slot.slice(1)] = known;
       }
-    } // altrimenti non si sa ancora, e si tace
+    } // otherwise it is not known yet, and nothing is said
     return out;
   });
 }
 
-/** La lista `old` (assente: una nuova) con i campi di `r`, ancora da controllare. */
+/** List `old` (absent: a new one) with the fields of `r`, still to be checked. */
 function patched(old, r) {
   const out = Object.assign({ id: r.id }, old), view = Object.assign({}, out.view);
   if (r.link) {

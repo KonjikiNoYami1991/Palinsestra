@@ -1,21 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Interfaccia per le TV: canali, visione e telecomando. La danno sia il server
-// (`/tv`, che la incorpora con tools/embed_tv.dart) sia l'app per webOS.
-// Niente richieste verso l'esterno (loghi esclusi) e testi scritti solo con
-// `textContent`. JavaScript prudente: il motore di una TV resta quello del suo
-// webOS (Chromium 108 per webOS 24, 87 per webOS 22).
+// Interface for TVs: channels, viewing and remote control. It is provided both by the server
+// (`/tv`, which embeds it with tools/embed_tv.dart) and by the webOS app. No requests to the
+// outside (logos aside) and texts written only with `textContent`. Cautious JavaScript: a TV's
+// engine stays that of its webOS (Chromium 108 for webOS 24, 87 for webOS 22).
 'use strict';
-// Presente solo nell'app che fa da sé (tv/webos/app/host.js): dà l'indirizzo
-// del servizio interno al posto di quello del server.
+// Present only in the standalone app (tv/webos/app/host.js): it gives the address of the internal
+// service in place of the server's.
 const host = window.palinsestraHost || null;
 const at = (path) => (host ? host.base : '') + path;
 const $ = (id) => document.getElementById(id);
 const TOKEN = 'palinsestra-tv-token', LAST = 'palinsestra-tv-last';
 const ALL = 'Tutti i canali', GUIDE = '▦ Guida TV', MANAGE = '⚙ Gestisci';
 
-// Memoria della TV: se è spenta si va avanti senza.
+// The TV's storage: if it is off we go on without it.
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* never mind */ } },
@@ -24,13 +23,13 @@ const store = {
 let token = host ? null : store.get(TOKEN);
 let channels = [], groups = [], shown = [], numbered = false;
 let group = 0, selected = 0, column = 'channels';
-let playing = null;      // canale scelto, anche se deve ancora partire
+let playing = null;      // chosen channel, even if it still has to start
 let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.js)
-let extra = null;        // le funzioni in più di un server: tv/ui/extra.js
-let guide = null;        // la guida a griglia: tv/ui/guide.js
-let info = null;         // informazioni tecniche: tv/ui/info.js
-let source = null;       // da dove arriva il video aperto: { url, relay, kind, via }
-let previous = null;     // canale guardato prima di questo (tasto 0)
+let extra = null;        // the extra functions of a server: tv/ui/extra.js
+let guide = null;        // the grid guide: tv/ui/guide.js
+let info = null;         // technical information: tv/ui/info.js
+let source = null;       // where the open video comes from: { url, relay, kind, via }
+let previous = null;     // channel watched before this one (key 0)
 const programmes = new Map();
 
 function element(tag, className, text) {
@@ -40,8 +39,8 @@ function element(tag, className, text) {
   return e;
 }
 
-/// Simboli disegnati: nei caratteri della TV qualcuno manca, e al suo posto
-/// uscirebbe un rettangolo vuoto. In un quadrato di 24; `true` = pieno.
+/// Drawn symbols: some are missing from the TV's fonts, and an empty rectangle would come out
+/// instead. In a 24 square; `true` = filled.
 const ICONS = {
   '☰': ['M3 6h18M3 12h18M3 18h18'],
   '▦': ['M3 4h18v16H3zM3 9.5h18M3 14.75h18M9 4v16'],
@@ -71,7 +70,7 @@ function icon(symbol) {
   return e;
 }
 
-/// Mette [text] in [e], coi simboli disegnati.
+/// Puts [text] in [e], with the drawn symbols.
 function write(e, text) {
   const parts = String(text).split(SYMBOLS);
   if (parts.length === 1) { if (e.children.length || e.textContent !== parts[0]) e.textContent = parts[0]; return; }
@@ -79,10 +78,10 @@ function write(e, text) {
 }
 
 const initials = (name) => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-/// Logo di un canale: nell'app lo scarica il servizio interno.
+/// Logo of a channel: in the app the internal service downloads it.
 const pictureOf = (c) => (!c.logo ? '' : host ? host.logo(c.logo) : c.logo);
-/// Vero se [image] sullo sfondo scuro si perde: fondo trasparente e buona
-/// parte del disegno quasi nera. Le basta una copia piccola.
+/// True if [image] gets lost on the dark background: transparent background and a good part of the
+/// drawing nearly black. A small copy is enough.
 const sample = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 sample.canvas.width = sample.canvas.height = 32;
 function isDark(image) {
@@ -96,12 +95,12 @@ function isDark(image) {
       if (a < 40) clear++;
       else if (a > 127) { const y = data[i] * .3 + data[i + 1] * .59 + data[i + 2] * .11; if (y < 75) dark++; else light++; if (y > 200) white++; }
     }
-    // Le scritte bianche sul chiaro sparirebbero loro.
+    // On a light one it would be the white lettering that vanishes.
     return clear > 60 && dark > (dark + light) * .3 && white < dark * .5;
-  } catch (e) { return false; } // immagine di un altro sito: non si può leggere
+  } catch (e) { return false; } // image from another site: it cannot be read
 }
 
-/// Le iniziali, e il logo al loro posto quando arriva.
+/// The initials, and the logo in their place when it arrives.
 function logoOf(c) {
   const e = element('span', 'logo', initials(c.name)), src = pictureOf(c);
   if (src) {
@@ -129,7 +128,7 @@ async function get(path) {
   const ask = () => fetch(at('tv/' + path), { headers: { Authorization: 'Bearer ' + token } });
   let r;
   if (host) {
-    // webOS può aver chiuso il servizio interno: si riavvia e si richiede.
+    // webOS may have closed the internal service: it is restarted and asked again.
     r = await ask().catch(() => null);
     if (!r || r.status === 401) { await host.start(); token = host.token; r = await ask(); }
   } else {
@@ -158,7 +157,7 @@ async function pair() {
       for (;;) {
         await wait(2000);
         const answer = await fetch('tv/pair/' + request.key);
-        if (answer.status === 404) break; // scaduto: se ne chiede un altro
+        if (answer.status === 404) break; // expired: another one is requested
         if (!answer.ok) throw new Error('http ' + answer.status);
         const got = await answer.json();
         token = got.token;
@@ -189,33 +188,33 @@ async function start() {
     setChannels(data.channels, data.playlists);
     awaitGuide();
     if (view === 'pair') show('browse');
-    // Solo dall'app: le liste che non si sono caricate.
+    // Only from the app: the lists that did not load.
     const problem = (data.errors || []).join(' ');
-    // In «Gestisci» lo dicono già le righe delle liste.
-    if (view === 'panel') { /* niente */ } else if (problem) say(problem, true, !channels.length);
+    // In "Manage" the rows of the lists already say so.
+    if (view === 'panel') { /* nothing */ } else if (problem) say(problem, true, !channels.length);
     else if (!channels.length && host) say('Nessun canale da mostrare: apri «Gestisci» per aggiungere una lista o scegliere i gruppi.', false, true);
     else if (!channels.length) say(data.skipped ? 'I canali di queste playlist non si possono vedere sulla TV.' : 'Nessun canale: aggiungi una playlist dalla pagina del server.', false, true);
     else say('');
     retryTimer = setTimeout(start, channels.length ? 600000 : 10000);
   } catch (e) {
     if (!token && !host) return;
-    // 503: il server si sta avviando. Chi guarda non va disturbato.
-    // «Gestisci» serve anche se le liste non arrivano.
+    // 503: the server is starting. Whoever is watching must not be disturbed. "Manage" is needed
+    // even if the lists do not arrive.
     if (host && !groups.length) setChannels([]);
     if (!channels.length) { if (host && view === 'pair') show('browse'); if (view !== 'panel') say(host ? 'Carico le liste…' : 'Aspetto il server…', false, true); }
     retryTimer = setTimeout(start, host ? 1000 : 5000);
   }
 }
 
-/// «Tutti» di una playlist, già in ordine: posizioni in [all], con le versioni
-/// di tutti i gruppi per chi sta in più d'uno.
+/// A playlist's "All", already in order: positions in [all], with the versions from all the groups
+/// for a channel that is in more than one.
 const listOfAll = (p, all) => p.channels.map((x) => (typeof x === 'number' ? all[x] : Object.assign({}, all[x.at], { variants: x.variants })));
 
 function setChannels(all, playlists) {
   const oldGroup = groups[group] ? entryKey(groups[group]) : null;
   const oldId = shown[selected] ? shown[selected].id : store.get(LAST);
   channels = all;
-  // Coi numeri del digitale terrestre «Tutti i canali» comincia da quelli.
+  // With the digital terrestrial numbers "All channels" begins from those.
   const lcn = all.filter((c) => c.lcn).sort((a, b) => a.number - b.number);
   const byName = new Map();
   for (const c of all) {
@@ -223,11 +222,11 @@ function setChannels(all, playlists) {
     if (!byName.has(c.groupName)) byName.set(c.groupName, []);
     byName.get(c.groupName).push(c);
   }
-  // I gruppi della playlist hanno una chiave loro: uno può chiamarsi «Tutti».
+  // The playlist's groups have a key of their own: one may be called "All".
   groups = [...byName].map(([name, list]) => ({ key: 'g:' + name, name, list }));
   const lists = (playlists || []).filter((p) => p.channels.length), one = lists.length === 1 ? lists[0] : null;
   if (!one) groups.unshift(...lists.map((p) => ({ key: 'all:' + p.id, name: 'Tutti · ' + p.name, list: listOfAll(p, all), order: p.order })));
-  // Con una playlist sola «Tutti i canali» è già il suo «Tutti».
+  // With a single playlist "All channels" is already its "All".
   groups.unshift({ key: ALL, name: ALL, list: one ? listOfAll(one, all) : (lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all).filter((c) => !c.again), order: one ? one.order : null });
   if (extra) groups = extra.groups(all).concat(groups);
   if (window.palinsestraManage) groups.unshift({ name: MANAGE, list: [], open: palinsestraManage.open });
@@ -238,14 +237,14 @@ function setChannels(all, playlists) {
   openGroup(same < 0 ? groups.findIndex((g) => g.key === ALL) : same, oldId);
 }
 
-/// Dalla voce in cima ai gruppi: la guida di tutti i canali.
+/// From the entry at the top of the groups: the guide of all the channels.
 function openGuideOfAll() {
   openGroup(groups.findIndex((g) => g.key === ALL), playing ? playing.id : store.get(LAST));
   column = 'channels';
   guide.open();
 }
 
-/// Chi è una voce dell'elenco dei gruppi, anche con due nomi uguali.
+/// Which entry of the group list this is, even with two equal names.
 const entryKey = (g) => g.key || g.name;
 
 function openGroup(index, id) {
@@ -255,8 +254,8 @@ function openGroup(index, id) {
   render();
 }
 
-// Si disegnano solo le righe visibili: le liste possono avere decine di
-// migliaia di canali. Le righe già sullo schermo si riusano (loghi compresi).
+// Only the visible rows are drawn: lists can have tens of thousands of channels. Rows already on
+// screen are reused (logos included).
 function drawList(box, count, index, make) {
   const height = parseFloat(getComputedStyle(document.documentElement).fontSize) * 6.2;
   const rows = Math.max(1, Math.floor(box.clientHeight / height));
@@ -339,7 +338,7 @@ function askProgrammes(list) {
       const found = await get('now?ids=' + missing.map((c) => c.id).join(','));
       for (const c of missing) {
         const p = found[c.id] || {};
-        // Fino alla fine del programma, ma si ricontrolla ogni cinque minuti.
+        // Until the end of the programme, but it is checked again every five minutes.
         const end = p.now ? Date.parse(p.now.stop) : Infinity;
         programmes.set(c.id, { now: p.now, next: p.next, until: Math.min(Math.max(end, Date.now() + 10000), Date.now() + 300000) });
       }
@@ -349,8 +348,8 @@ function askProgrammes(list) {
   }, 250);
 }
 
-/// Appena aperte le liste la guida può essere ancora in arrivo: finché lo è
-/// si richiede ciò che manca a schermo.
+/// As soon as the lists open the guide may still be on its way: as long as it is, what is missing
+/// on screen is asked for again.
 let waitTimer;
 async function awaitGuide() {
   clearTimeout(waitTimer);
@@ -362,11 +361,11 @@ async function awaitGuide() {
   if (loading) waitTimer = setTimeout(awaitGuide, 3000);
 }
 
-// ------------------------------------------------------------------ visione
+// ------------------------------------------------------------------ viewing
 
-let tried = new Set();   // varianti cadute da quando si guarda questo canale
+let tried = new Set();   // variants that went down since this channel has been watched
 let attempt = 0;         // changes at every opening: old responses are ignored
-/// Che cosa ha scoperto il servizio di un canale che non parte.
+/// What the service found out about a channel that does not start.
 let note = '';
 let engine = null, zapTimer, startTimer, againTimer, failures = 0, paused = false;
 
@@ -381,7 +380,7 @@ function close() {
   const video = $('stage').querySelector('video');
   if (video) {
     if (playing && playing.item) extra.progress(playing, video, true);
-    // Senza questo alcune TV tengono aperta la connessione.
+    // Without this some TVs keep the connection open.
     video.pause();
     video.removeAttribute('src');
     video.replaceChildren();
@@ -398,10 +397,10 @@ function stop() {
   hideBar();
 }
 
-/// Lo stesso canale può avere più varianti (SD, HD, riserva, altre liste): si
-/// apre quella scelta l'ultima volta, o la prima.
+/// The same channel can have several variants (SD, HD, backup, other lists): the one chosen last
+/// time opens, or the first.
 const VARIANTS = 'palinsestra-variants';
-let detour = null;       // variante presa da soli perché l'altra non andava
+let detour = null;       // variant taken automatically because the other did not work
 function chosen() { try { return JSON.parse(store.get(VARIANTS)) || {}; } catch (e) { return {}; } }
 function versionOf(channel) {
   const all = channel.variants;
@@ -419,8 +418,8 @@ function nextVersion(channel) {
   play(channel);
 }
 
-/// Passa a un canale. Il video parte un attimo dopo: chi scorre veloce non
-/// apre una connessione per ogni canale saltato.
+/// Switches to a channel. The video starts a moment later: whoever scrolls fast does not open a
+/// connection for every skipped channel.
 function play(channel) {
   if (playing && !playing.item && playing.id !== channel.id) previous = playing;
   stop();
@@ -438,10 +437,10 @@ function play(channel) {
   zapTimer = setTimeout(() => open(channel), 350);
 }
 
-/// Modi di aprire un canale, dal migliore: il lettore della TV conosce più
-/// formati (MPEG-2, Dolby); mpegts.js è la riserva per i flussi continui.
-/// [where] ha l'indirizzo per il lettore (`url`) e quello che passa da qui
-/// (`relay`), l'unico che una pagina può leggere: col server sono lo stesso.
+/// Ways to open a channel, best first: the TV's player knows more formats (MPEG-2, Dolby);
+/// mpegts.js is the backup for continuous streams. [where] has the address for the player (`url`)
+/// and the one that goes through here (`relay`), the only one a page can read: with the server they
+/// are the same.
 function ways(channel, where) {
   const native = (type, url) => (video) => {
     if (!type) { video.src = url; return; }
@@ -460,7 +459,7 @@ function ways(channel, where) {
   return [native('', where.url), native(HLS, where.url), library];
 }
 
-/// Dove si trova il video. Nell'app lo dice il servizio interno.
+/// Where the video is. In the app the internal service says so.
 async function locate(channel, alive) {
   if (channel.item) {
     const found = channel.where(Math.floor(channel.at));
@@ -480,16 +479,16 @@ async function locate(channel, alive) {
   return { url, relay: url };
 }
 
-/// Formato di un canale che l'indirizzo non dice: lo dice il server aprendolo.
-/// La richiesta di prova resta aperta finché il video non parte: così il
-/// server riusa lo stesso collegamento, e chi ne permette uno solo non rifiuta.
+/// Format of a channel the address does not tell: the server says so by opening it. The trial
+/// request stays open until the video starts: this way the server reuses the same connection, and
+/// whoever allows only one does not refuse.
 async function sniff(channel, alive, url) {
   const probe = new AbortController();
   probes.push(probe);
   const r = await fetch(url || 'stream/' + encodeURIComponent(channel.id), { headers: { Authorization: 'Bearer ' + token }, signal: probe.signal });
   if (!alive()) return;
   if (!r.ok) {
-    // WorldLiveTV: solo aprendolo il server scopre che sta su YouTube o Twitch.
+    // WorldLiveTV: only by opening it does the server find out that it is on YouTube or Twitch.
     const answer = await r.json().catch(() => ({}));
     const e = new Error('http ' + r.status);
     e.official = answer.official;
@@ -540,8 +539,8 @@ function open(channel, index) {
     if (!alive()) return;
     close();
     if (!started && index + 1 < list.length) { open(channel, index + 1); return; }
-    // Caduto mentre andava, o mai partito: qualche altro tentativo, sempre
-    // più distanziato, poi si lascia scegliere a chi guarda.
+    // Dropped while playing, or never started: a few more attempts, further and further apart, then
+    // the choice is left to the viewer.
     tried.add(stream.id);
     const spare = !started && (channel.variants || []).find((v) => v.safe && stream.safe && !tried.has(v.id));
     if (spare) { detour = spare.id; open(channel); showBar(); return; }
@@ -563,7 +562,7 @@ function open(channel, index) {
     say('');
   });
   if (channel.item) {
-    // Si riprende da dove si era, anche dopo una caduta.
+    // It resumes from where it was, after a drop too.
     video.addEventListener('loadedmetadata', () => { if (alive() && !channel.skip && channel.at > 10 && isFinite(video.duration) && channel.at < video.duration) video.currentTime = channel.at - 3; });
     video.addEventListener('timeupdate', () => { if (alive() && started && !video.seeking) extra.progress(channel, video); });
   }
@@ -586,9 +585,9 @@ function open(channel, index) {
     });
 }
 
-/// Canale che sta su YouTube o Twitch: si guarda solo col loro lettore, quindi
-/// nell'app ufficiale o nel browser. Si apre con OK, non da solo: chi scorre i
-/// canali non deve ritrovarsi fuori da Palinsestra.
+/// Channel on YouTube or Twitch: it can only be watched with their player, hence in the official
+/// app or in the browser. It opens with OK, not by itself: whoever scrolls through the channels
+/// must not end up outside Palinsestra.
 let official = null;
 function offer(channel, o) {
   official = o;
@@ -601,19 +600,19 @@ function openOfficial() {
     const bridge = new PalmServiceBridge();
     bridge.onservicecallback = (text) => {
       let done = false;
-      try { done = JSON.parse(text).returnValue; } catch (e) { /* non aperta */ }
+      try { done = JSON.parse(text).returnValue; } catch (e) { /* not open */ }
       if (!done) otherwise();
     };
     bridge.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id, params }));
   };
   const browser = () => launch('com.webos.app.browser', { target: o.url }, () => say('Non riesco ad aprire ' + o.service + ' su questa TV.', true, true));
-  // L'app di YouTube c'è su quasi tutte le TV; senza, o per il resto, il browser.
+  // The YouTube app is on almost every TV; without it, or for the rest, the browser.
   if (o.video) launch('youtube.leanback.v4', { contentTarget: 'https://www.youtube.com/tv?v=' + o.video }, browser);
   else browser();
 }
 
-/// Un video può fermarsi senza dare errore: se per 15 secondi non va avanti,
-/// si riapre.
+/// A video can stop without giving an error: if it does not move forward for 15 seconds, it is
+/// reopened.
 function watch(video, failed, alive, started) {
   let last = -1, still = 0;
   const timer = setInterval(() => {
@@ -638,7 +637,7 @@ function zap(step) {
   play(shown[((i < 0 ? selected : i + step) + shown.length) % shown.length]);
 }
 
-let barTimer, action = -1;   // action: pulsante scelto nella barra, -1 = nessuno
+let barTimer, action = -1;   // action: button chosen in the bar, -1 = none
 function showBar() {
   if ($('bar').hidden) action = -1;
   $('bar').hidden = false;
@@ -653,8 +652,8 @@ function hideBar() {
   $('bar').hidden = true;
 }
 
-/// Ciò che si può fare col canale: la freccia → porta qui, così non serve
-/// sapere a memoria i tasti (né averli).
+/// What can be done with the channel: the → arrow leads here, so there is no need to know the keys
+/// by heart (or to have them).
 function actions() {
   const c = playing, technical = ['ⓘ Info tecniche', () => { info.toggle(); showBar(); }];
   if (!c) return [];
@@ -680,7 +679,7 @@ function barKey(key) {
   return true;
 }
 
-/// Qualità vera dell'immagine, non quella promessa dal nome.
+/// True quality of the picture, not the one promised by the name.
 function quality(video) {
   const w = video ? video.videoWidth : 0, h = video ? video.videoHeight : 0;
   if (!w) return '';
@@ -772,22 +771,22 @@ function clearDigits() {
   $('digits').hidden = true;
 }
 
-/// Numero della playlist o, se non ne ha nessuno, posizione nell'elenco
-/// (stessa regola di ChannelNumbers in library_core).
+/// Number from the playlist or, if none has one, position in the list (same rule as ChannelNumbers
+/// in library_core).
 function numberOf(c) {
   if (numbered) return c.number === null ? '' : c.number;
   const i = shown.indexOf(c);
   return i < 0 ? '' : i + 1;
 }
 
-/// Prima nel gruppo aperto, poi in tutta la lista.
+/// First in the open group, then in the whole list.
 function goToNumber() {
   const number = Number(digits), back = digits === '0';
   clearDigits();
-  // Lo zero da solo torna al canale di prima.
+  // Zero on its own goes back to the previous channel.
   if (back && previous && view !== 'guide') { play(channels.find((c) => c.id === previous.id) || previous); return; }
-  // Con più canali sullo stesso numero vince quello vero (LCN), poi quello
-  // del gruppo in cui si è: in «Tutti i canali», il gruppo del canale scelto.
+  // With several channels on the same number the real one (LCN) wins, then the one in the current
+  // group: in "All channels", the group of the chosen channel.
   const here = shown[selected] && shown[selected].groupName, same = shown.filter((x) => x.number === number);
   let c = numbered ? same.find((x) => x.lcn) || same.find((x) => x.groupName === here) || same[0] : shown[number - 1];
   if (!c && numbered) {
@@ -798,7 +797,7 @@ function goToNumber() {
 }
 
 function exit() {
-  // Dentro l'app webOS; in un browser non c'è niente da chiudere.
+  // Inside the webOS app; in a browser there is nothing to close.
   if (window.PalmSystem && PalmSystem.platformBack) PalmSystem.platformBack();
   else window.close();
 }
@@ -844,7 +843,7 @@ function browseKey(key) {
 
 function watchKey(key) {
   const video = $('stage').querySelector('video');
-  // Indietro chiude prima le informazioni tecniche, anche con la barra aperta.
+  // Back closes the technical information first, even with the bar open.
   if (key === 'back' && info.isOpen()) { info.toggle(false); return true; }
   if (action >= 0 && !$('bar').hidden && barKey(key)) return true;
   if (key === 'info' && !$('bar').hidden) { info.toggle(); return true; }
@@ -904,7 +903,7 @@ document.addEventListener('keydown', (e) => {
   if (used) e.preventDefault();
 });
 
-// Puntatore del telecomando: clic su una riga, rotella per scorrere.
+// The remote control's pointer: click on a row, wheel to scroll.
 for (const id of ['groups', 'channels']) {
   $(id).addEventListener('click', (e) => {
     const row = e.target.closest('.row');
@@ -918,11 +917,11 @@ for (const id of ['groups', 'channels']) {
 $('stage').addEventListener('click', () => { if (view === 'watch') watchKey('ok'); });
 $('stage').addEventListener('wheel', (e) => { if (view === 'watch') zap(e.deltaY > 0 ? -1 : 1); }, { passive: true });
 
-// Tasto Home: si libera la connessione, al ritorno si riprende.
+// Home key: the connection is freed, on return it resumes.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { clearTimeout(zapTimer); close(); }
   else {
-    // La TV può aver chiuso il servizio interno mentre l'app era nascosta.
+    // The TV may have closed the internal service while the app was hidden.
     const again = () => { if (playing) { failures = 0; paused = false; say(''); open(playing); } };
     if (host) host.start().then(again, again); else again();
   }
@@ -933,12 +932,12 @@ const tick = () => { $('clock').textContent = new Date().toLocaleTimeString('it-
 tick();
 setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 30000);
 
-// Liste cambiate dal telefono: si prendono i canali nuovi, senza fermare il video.
+// Lists changed from the phone: the new channels are taken, without stopping the video.
 if (host) host.onchange = async (change) => {
   if (window.palinsestraManage) palinsestraManage.changed(change);
   if (change.lists || change.vpn) await start();
   if (!change.vpn || !playing || view !== 'watch') return;
-  // Chi guarda riparte solo se la sua strada è cambiata.
+  // Whoever is watching restarts only if their route changed.
   const channel = playing, stream = channel.variants ? channel.variants[versionOf(channel)] : channel;
   const found = await get('source?id=' + encodeURIComponent(stream.id)).catch(() => null);
   if (found && playing === channel && found.vpn !== stream.via) { failures = 0; open(channel); }

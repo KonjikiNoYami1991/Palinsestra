@@ -14,7 +14,7 @@ function unescape(s) {
   }).replace(/\s+/g, ' ').trim();
 }
 
-/** `20261225203000 +0100`; senza fuso si intende UTC. */
+/** `20261225203000 +0100`; without a time zone UTC is assumed. */
 function time(s) {
   const m = /^\s*(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)?\s*(?:([+-])(\d\d):?(\d\d))?/.exec(s || '');
   if (!m) return NaN;
@@ -22,7 +22,7 @@ function time(s) {
   return Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6] || 0) - zone;
 }
 
-/** Legge un XMLTV a pezzi tenendo solo i canali voluti e le prossime 36 ore. */
+/** Reads an XMLTV in pieces keeping only the wanted channels and the next 36 hours. */
 class GuideReader {
   constructor(wanted, now) {
     this.wanted = wanted;
@@ -31,7 +31,7 @@ class GuideReader {
     this.decoder = new StringDecoder('utf8');
     this.buffer = '';
     this.found = new Map();
-    // Le trame solo finché ci stanno: la memoria di una TV è poca.
+    // The plots only as long as they fit: a TV's memory is small.
     this.room = 8000000;
   }
 
@@ -40,7 +40,7 @@ class GuideReader {
     let from = 0;
     for (;;) {
       const start = this.buffer.indexOf('<programme', from);
-      // L'inizio del tag può essere a cavallo tra due pezzi.
+      // The start of the tag may straddle two pieces.
       if (start < 0) { from = Math.max(from, this.buffer.length - 10); break; }
       const end = this.buffer.indexOf('</programme>', start);
       if (end < 0) { from = start; break; }
@@ -79,7 +79,7 @@ class GuideReader {
   }
 }
 
-/** In onda e a seguire; `shift` in ore, come `tvg-shift`. */
+/** Now and next; `shift` in hours, like `tvg-shift`. */
 function nowNext(list, shift, now) {
   const move = (shift || 0) * HOUR, t = now - move;
   const out = (p) => (p ? { title: p.title, start: new Date(p.start + move).toISOString(), stop: new Date(p.stop + move).toISOString() } : null);
@@ -88,7 +88,7 @@ function nowNext(list, shift, now) {
   return list[i].start <= t ? { now: out(list[i]), next: out(list[i + 1]) } : { now: null, next: out(list[i]) };
 }
 
-/** I programmi tra `from` e `to`, per la griglia; `shift` come in `nowNext`. */
+/** The programmes between `from` and `to`, for the grid; `shift` as in `nowNext`. */
 function between(list, shift, from, to) {
   const move = (shift || 0) * HOUR;
   return (list || []).filter((p) => p.stop + move > from && p.start + move < to)

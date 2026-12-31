@@ -1,22 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// palinsestra-vpn porta parte del traffico di Palinsestra dentro una VPN
-// (WireGuard o OpenVPN) senza toccare la rete del computer: apre un proxy HTTP
-// su 127.0.0.1 e quello che ci passa esce dal tunnel. Il tunnel si collega
-// alla prima richiesta e si scollega da solo quando non serve più.
+// palinsestra-vpn carries part of Palinsestra's traffic inside a VPN (WireGuard or OpenVPN) without
+// touching the computer's network: it opens an HTTP proxy on 127.0.0.1 and what goes through it
+// comes out of the tunnel. The tunnel connects at the first request and disconnects by itself when
+// it is no longer needed.
 //
-// Lo avvia l'app, uno per configurazione. Riceve una riga JSON dall'ingresso
-// (mai la configurazione sulla riga di comando o in un file: contiene la chiave
-// privata), scrive una riga JSON per evento e si chiude quando l'ingresso si
-// chiude.
+// The app starts it, one per configuration. It receives a JSON line from the input (never the
+// configuration on the command line or in a file: it contains the private key), writes a JSON line
+// per event and closes when the input closes.
 //
-//	{"config": "[Interface]…"}                 apre il proxy
-//	{"config": "[Interface]…", "check": true}  controlla e basta
-//	{"config": "client…", "username": "…", "password": "…", "block": true}
+// 	{"config": "[Interface]…"}                 opens the proxy
+// 	{"config": "[Interface]…", "check": true}  only checks
+// 	{"config": "client…", "username": "…", "password": "…", "block": true}
 //
-// Dopo la prima riga: {"connect": true} collega subito, {"connect": false}
-// scollega.
+// After the first line: {"connect": true} connects right away, {"connect": false} disconnects.
 package main
 
 import (
@@ -36,7 +34,7 @@ type request struct {
 	Password string `json:"password"`
 	Block    bool   `json:"block"`
 	Check    bool   `json:"check"`
-	// Non una VPN: l'installatore per le TV (install.go).
+	// Not a VPN: the installer for TVs (install.go).
 	Install bool `json:"install"`
 }
 
@@ -44,7 +42,7 @@ type command struct {
 	Connect *bool `json:"connect"`
 }
 
-// summary descrive una configurazione senza le sue chiavi.
+// summary describes a configuration without its keys.
 type summary struct {
 	Event    string         `json:"event"`
 	Kind     string         `json:"kind"`
@@ -58,7 +56,7 @@ type summary struct {
 type statusEvent struct {
 	Event string `json:"event"`
 	Status
-	// Con la VPN giù si sta usando la rete normale.
+	// With the VPN down the normal network is being used.
 	Direct bool `json:"direct"`
 }
 
@@ -102,7 +100,7 @@ func run(in io.Reader, out io.Writer) int {
 	defer link.close()
 	go func() { _ = serveProxy(listener, link.Dial) }()
 
-	// L'app si è chiusa, anche male: niente tunnel orfani.
+	// The app has closed, even badly: no orphan tunnels.
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
 		defer cancel()
@@ -125,7 +123,7 @@ func run(in io.Reader, out io.Writer) int {
 	return 0
 }
 
-// watch tiene vivo il collegamento e ne racconta lo stato.
+// watch keeps the connection alive and reports its state.
 func watch(ctx context.Context, l *Link, emit func(statusEvent)) {
 	const report = 5 * time.Second
 	ticker := time.NewTicker(time.Second)

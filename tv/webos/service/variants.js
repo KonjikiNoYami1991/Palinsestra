@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Lo stesso canale presente più volte (SD, HD, riserva, liste diverse) si vede
-// una volta sola, con le sue varianti. Stesse regole di LibraryBuilder in
-// library_core: dentro un gruppo si uniscono le voci con lo stesso `tvg-id` e
-// un nome equivalente, o con lo stesso nome se i `tvg-id` non dicono altro.
-// Regionali, `+1` e canali numerati restano separati.
+// The same channel present several times (SD, HD, backup, different lists) is seen only once, with
+// its variants. Same rules as LibraryBuilder in library_core: within a group, entries are joined if
+// they have the same `tvg-id` and an equivalent name, or the same name if the `tvg-id`s do not say
+// otherwise. Regional ones, `+1` and numbered channels stay separate.
 'use strict';
 const { nameKey, identityKey } = require('./lcn');
 const { geoBlocked } = require('./marks');
 
-/** Unisce le voci di ogni gruppo: `[[prima, altra, …], …]`, in ordine. */
+/** Joins the entries of each group: `[[first, other, …], …]`, in order. */
 function sets(entries) {
   const up = entries.map((e, i) => i), ids = entries.map((e) => (e.tvgId ? e.tvgId.toLowerCase() : ''));
   const find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
@@ -31,10 +30,10 @@ function sets(entries) {
   return [...out.values()];
 }
 
-/** Prima ciò che si vede da ovunque, poi ciò che è bloccato per Paese. */
+/** First what can be seen from anywhere, then what is blocked by country. */
 const freeFirst = (all, nameOf) => all.filter((x) => !geoBlocked(nameOf(x))).concat(all.filter((x) => geoBlocked(nameOf(x))));
 
-/** Voci di una lista senza doppioni: le altre stanno in `variants` della prima. */
+/** Entries of a list without duplicates: the others are in the first one's `variants`. */
 function merged(entries) {
   for (const e of entries) { e.plain = nameKey(e.name); e.same = e.tvgId ? identityKey(e.name) : ''; }
   return sets(entries).map((found) => {
@@ -48,7 +47,7 @@ function merged(entries) {
   });
 }
 
-/** Chi è il canale, con certezza, anche in un altro gruppo; vuoto se non si sa. */
+/** Who the channel is, with certainty, in another group too; empty if unknown. */
 const certain = (e) => (e.tvgId ? e.tvgId.toLowerCase() + '\n' + identityKey(e.name) : '');
 
 module.exports = { sets, freeFirst, merged, certain };

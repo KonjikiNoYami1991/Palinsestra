@@ -13,16 +13,16 @@ import (
 	"strings"
 )
 
-// Peer è un server della configurazione.
+// Peer is a server in the configuration.
 type Peer struct {
-	publicKey    string // esadecimale, come lo vuole wireguard-go
+	publicKey    string // hexadecimal, as wireguard-go wants it
 	presharedKey string
-	Endpoint     string // host:porta
+	Endpoint     string // host:port
 	Allowed      []netip.Prefix
 	keepalive    int
 }
 
-// Config è un file WireGuard (.conf) già controllato.
+// Config is a WireGuard file (.conf) already checked.
 type Config struct {
 	privateKey string
 	Addresses  []netip.Addr
@@ -31,16 +31,16 @@ type Config struct {
 	Peers      []Peer
 }
 
-// Predefinito di wg-quick quando non si conosce la rete sottostante.
+// wg-quick's default when the underlying network is not known.
 const defaultMTU = 1420
 
-// Usati, sempre dentro il tunnel, se la configurazione non dice quali DNS.
+// Used, always inside the tunnel, if the configuration does not say which DNS servers.
 var fallbackDNS = []netip.Addr{
 	netip.MustParseAddr("9.9.9.9"),
 	netip.MustParseAddr("1.1.1.1"),
 }
 
-// configError è un messaggio per l'utente: mai con il valore di una chiave.
+// configError is a message for the user: never with the value of a key.
 type configError string
 
 func (e configError) Error() string { return string(e) }
@@ -82,8 +82,8 @@ func numberIn(name, value string, low, high int) (int, error) {
 	return n, nil
 }
 
-// parseConfig legge un file .conf di WireGuard. PostUp e simili sono comandi
-// per wg-quick: qui non si eseguono mai.
+// parseConfig reads a WireGuard .conf file. PostUp and the like are commands for wg-quick: here
+// they are never run.
 func parseConfig(text string) (*Config, error) {
 	c := &Config{MTU: defaultMTU}
 	section := ""
@@ -138,7 +138,7 @@ func (c *Config) setInterface(key, value string) (err error) {
 		}
 	case "dns":
 		for _, s := range splitList(value) {
-			// Ci possono stare anche domini di ricerca: qui non servono.
+			// There may be search domains too: they are not needed here.
 			if a, err := netip.ParseAddr(s); err == nil {
 				c.DNS = append(c.DNS, a)
 			}
@@ -202,7 +202,7 @@ func (c *Config) check() error {
 		if len(p.Allowed) == 0 {
 			return configError("manca AllowedIPs")
 		}
-		// Sempre acceso: tiene vivo il collegamento e dice subito se è caduto.
+		// Always on: it keeps the connection alive and tells right away if it dropped.
 		if p.keepalive == 0 || p.keepalive > 25 {
 			p.keepalive = 25
 		}
@@ -213,7 +213,7 @@ func (c *Config) check() error {
 	return nil
 }
 
-// allows dice se la configurazione porta addr nel tunnel.
+// allows says whether the configuration carries addr into the tunnel.
 func (c *Config) allows(addr netip.Addr) bool {
 	addr = addr.Unmap()
 	for _, p := range c.Peers {
@@ -226,9 +226,9 @@ func (c *Config) allows(addr netip.Addr) bool {
 	return false
 }
 
-// privateRanges sono le reti private nominate apposta in AllowedIPs (es. la
-// rete di casa raggiunta da fuori): quelle passano dal tunnel, mentre con
-// "tutto" (0.0.0.0/0) la rete locale resta diretta.
+// privateRanges are the private networks named on purpose in AllowedIPs (e.g. the home network
+// reached from outside): those go through the tunnel, while with "everything" (0.0.0.0/0) the local
+// network stays direct.
 func (c *Config) privateRanges() []netip.Prefix {
 	out := []netip.Prefix{}
 	for _, p := range c.Peers {
@@ -241,8 +241,8 @@ func (c *Config) privateRanges() []netip.Prefix {
 	return out
 }
 
-// full dice se passa tutta Internet, o solo qualche rete. Si guarda qualche
-// indirizzo sparso: "tutto" si scrive in tanti modi diversi.
+// full says whether the whole Internet goes through, or only some networks. A few scattered
+// addresses are checked: "everything" is written in many different ways.
 func (c *Config) full() bool {
 	for _, s := range []string{"1.1.1.1", "8.8.8.8", "80.0.0.1", "151.0.0.1", "200.0.0.1"} {
 		if !c.allows(netip.MustParseAddr(s)) {

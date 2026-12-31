@@ -23,8 +23,8 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// Le porte della modalità sviluppatore di LG: SSH e, solo finché «Key Server» è
-// acceso, la chiave per entrarci, cifrata con il codice mostrato sulla TV.
+// The ports of LG's developer mode: SSH and, only while "Key Server" is on, the key to get in,
+// encrypted with the code shown on the TV.
 const lgPort = "9922"
 
 var lgKeyPort = "9991"
@@ -71,7 +71,7 @@ func (in *installer) installLG(ctx context.Context, address string, o order) err
 	if _, err := lgRun(tv, "/bin/mkdir -p "+lgTemp+" && /bin/cat > "+remote, source); err != nil {
 		return &problem{"refused", "Non riesco a copiare il file sulla TV: forse non c'è spazio"}
 	}
-	// ares-install confronta allo stesso modo ciò che è arrivato.
+	// ares-install compares what arrived in the same way.
 	if out, err := lgRun(tv, "/usr/bin/md5sum "+remote, nil); err == nil {
 		if got, _, _ := strings.Cut(out, " "); len(got) == 32 && got != hex.EncodeToString(sum.Sum(nil)) {
 			return &problem{"failed", "Il file è arrivato rovinato: riprova"}
@@ -111,7 +111,7 @@ func (c *counted) Read(b []byte) (int, error) {
 	return n, err
 }
 
-// lgKey chiede la chiave alla TV e la apre con il codice.
+// lgKey asks the TV for the key and opens it with the code.
 func lgKey(ctx context.Context, address, code string) (ssh.Signer, error) {
 	host, _, _ := net.SplitHostPort(address)
 	client := &http.Client{Timeout: 8 * time.Second, Transport: &http.Transport{}}
@@ -134,7 +134,7 @@ func lgKey(ctx context.Context, address, code string) (ssh.Signer, error) {
 		return nil, &problem{"code", "Il codice non va: è la «Passphrase» di sei caratteri in Developer Mode, maiuscole comprese"}
 	}
 	if err != nil {
-		// Con una password sbagliata a volte la decifratura «riesce» a vuoto.
+		// With a wrong password decryption sometimes "succeeds" with garbage.
 		return nil, &problem{"code", "Con questo codice la chiave non si apre: ricontrolla la «Passphrase», maiuscole comprese"}
 	}
 	return signer, nil
@@ -149,11 +149,11 @@ func dialLG(ctx context.Context, address string, signer ssh.Signer) (*ssh.Client
 	config := &ssh.ClientConfig{
 		User: "prisoner",
 		Auth: []ssh.AuthMethod{ssh.PublicKeys(signer)},
-		// La TV non dà modo di sapere prima la sua chiave: come lo strumento di LG.
+		// The TV gives no way to know its key beforehand: the same as LG's tool.
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
 		Timeout:         10 * time.Second,
 	}
-	// Le TV più vecchie parlano solo con algoritmi che altrove non si usano più.
+	// Older TVs only speak algorithms no longer used elsewhere.
 	good, old := ssh.SupportedAlgorithms(), ssh.InsecureAlgorithms()
 	config.KeyExchanges = slices.Concat(good.KeyExchanges, old.KeyExchanges)
 	config.Ciphers = slices.Concat(good.Ciphers, old.Ciphers)
@@ -182,14 +182,14 @@ func lgRun(tv *ssh.Client, command string, in io.Reader) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-// lgInstall chiede l'installazione al sistema e ne segue lo stato.
+// lgInstall asks the system for the installation and follows its state.
 func lgInstall(tv *ssh.Client, file string) error {
 	s, err := tv.NewSession()
 	if err != nil {
 		return err
 	}
 	defer s.Close()
-	// luna-send resta in ascolto finché l'ingresso è aperto.
+	// luna-send keeps listening as long as the input is open.
 	stdin, err := s.StdinPipe()
 	if err != nil {
 		return err

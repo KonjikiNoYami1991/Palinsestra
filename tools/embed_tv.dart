@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Il server è un eseguibile solo, senza file accanto: l'interfaccia per le TV
-// (tv/ui/) e mpegts.js (third_party/mpegts/) ci entrano come costanti. Da
-// lanciare dopo ogni modifica, dalla radice del repository. Allo stesso modo la
-// pagina per gestire le playlist da fuori (tv/remote/) entra nell'app e nel server.
+// The server is a single executable, without files next to it: the TV interface
+// (tv/ui/) and mpegts.js (third_party/mpegts/) go into it as constants. To be run
+// after every change, from the root of the repository. In the same way the page for
+// managing the playlists from outside (tv/remote/) goes into the app and the
+// server.
 //   dart tools/embed_tv.dart
 import 'dart:convert';
 import 'dart:io';
@@ -96,7 +97,7 @@ const lcnData = {
       jsonDecode(File('data/lcn/index.json').readAsStringSync()) as Map;
   for (final country in index['countries'] as List) {
     final code = (country as Map)['code'] as String;
-    // Compatta: non si legge da qui.
+    // Compact: it is not read from here.
     final text = jsonEncode(
       jsonDecode(File('data/lcn/$code.json').readAsStringSync()),
     );
@@ -104,7 +105,8 @@ const lcnData = {
     lcn.write("  '$code': r'''$text''',\n");
   }
   lcn.write('};\n');
-  // I paesi senza numerazione: si dice perché, invece di tacerli.
+  // The countries without numbering: the reason is stated, instead of leaving
+  // them out silently.
   final none = jsonEncode(index['unnumbered'] ?? const []);
   if (none.contains("'''")) throw StateError("unnumbered contiene '''");
   lcn.write("\nconst lcnUnnumbered =\n    r'''$none''';\n");
@@ -114,7 +116,7 @@ const lcnData = {
   _library('hls', 'hls.js', 'hls/hls.min.js', 'hls/LICENSE');
 }
 
-/// Una libreria JavaScript di altri, compressa: `<name>JsGz`.
+/// A JavaScript library by others, compressed: `<name>JsGz`.
 void _library(String name, String title, String file, String license) {
   final js = File('third_party/$file').readAsBytesSync();
   final text = base64.encode(GZipCodec(level: 9).encode(js));
