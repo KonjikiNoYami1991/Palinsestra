@@ -90,7 +90,8 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
 - ✅ `install/proxmox-lxc.sh`: crea su Proxmox VE un LXC non privilegiato e ci lancia `server-linux.sh`; lo stesso comando aggiorna,
   `--uninstall` salva i dati e lo elimina. Tocca solo container con il suo segno nelle note. L'utente del server è sempre il numero
   8750 (108750 visto dall'host), così i permessi su NAS e cartelle si possono scrivere nelle guide. Mai volumi di Docker (richiesta
-  utente): i dati stanno in `server/data` e `server/secrets`.
+  utente): i dati stanno in `server/data` e `server/secrets`. Cartelle e dischi (`install/drives.sh`) si collegano con `--mount DA:DOVE`: i dischi
+  sempre per UUID, mai formattati, in `/etc/fstab` con `nofail` e prima dei container; a disco assente la cartella è vuota e immutabile.
 - ⚠️ TV LG (webOS): `tv/webos/`, app che fa da sé (M3U, Xtream Codes, guida) con un servizio Node
   interno, oppure apre la pagina `/tv` del server; l'interfaccia è la stessa, `tv/ui/`. Provata in Chrome con flussi finti e il
   servizio con Node 12, 16 e 20; la 0.3.0 si avvia su una TV vera, la 0.4.0 è da provare. Vedi `docs/guide/tv-lg.md`.

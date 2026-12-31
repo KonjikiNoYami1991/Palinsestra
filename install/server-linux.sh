@@ -42,6 +42,11 @@ Guida passo per passo, anche senza script: docs/guide/installare-server.md
   install/server-linux.sh --port 9000     usa un'altra porta (predefinita: 8750)
   install/server-linux.sh --recordings /mnt/recordings
                                           registra in un'altra cartella, per esempio di un NAS
+  install/server-linux.sh --backups /mnt/backups
+                                          salva lì le copie di sicurezza del server
+  install/server-linux.sh --playlists /mnt/playlists
+                                          cartella dei file di playlist (basta la lettura)
+                                          Con «default» le tre cartelle tornano tra i dati del server.
   install/server-linux.sh --uninstall     toglie il server; i dati restano (con --yes non chiede conferma)
   install/server-linux.sh --lang en       messaggi in inglese (it = italiano); senza, segue il sistema
 
@@ -61,6 +66,11 @@ Step-by-step guide, also without the script (in Italian): docs/guide/installare-
   install/server-linux.sh --port 9000   uses another port (default: 8750)
   install/server-linux.sh --recordings /mnt/recordings
                                         records into another folder, for example on a NAS
+  install/server-linux.sh --backups /mnt/backups
+                                        saves the backups of the server there
+  install/server-linux.sh --playlists /mnt/playlists
+                                        folder of the playlist files (reading is enough)
+                                        With «default» the three folders go back to the server data.
   install/server-linux.sh --uninstall   removes the server; the data stays (--yes skips the confirmation)
   install/server-linux.sh --lang it     messages in Italian (en = English); by default it follows the system
 
@@ -70,7 +80,7 @@ EOF
   fi
 }
 
-REMOVE=0 UPDATE=0 WLTV=0 PORT="" RECORDINGS="" WIZARD=0
+REMOVE=0 UPDATE=0 WLTV=0 PORT="" RECORDINGS="" BACKUPS="" PLAYLISTS="" WIZARD=0
 # set_option OPZIONE VALORE: controlla il valore e lo tiene. Vale per le opzioni nel comando e
 # per le risposte della procedura guidata.
 set_option() {
@@ -82,15 +92,16 @@ set_option() {
       { [ "$v" -ge 1024 ] && [ "$v" -le 65535 ]; } || die "--port: serve un numero tra 1024 e 65535" \
         "--port: a number between 1024 and 65535 is needed"
       PORT="$v" ;;
-    --recordings)
+    --recordings | --backups | --playlists)
       case "$v" in
-        *[!A-Za-z0-9._/-]*) die "--recordings: nel percorso usa solo lettere senza accento, numeri, punti e trattini" \
-          "--recordings: only plain letters, digits, dots, hyphens and underscores in the path" ;;
+        default) ;; # di nuovo insieme ai dati del server
+        *[!A-Za-z0-9._/-]*) die "$1: nel percorso usa solo lettere senza accento, numeri, punti e trattini" \
+          "$1: only plain letters, digits, dots, hyphens and underscores in the path" ;;
         /*/*) ;;
-        *) die "--recordings: serve il percorso completo di una cartella dedicata, per esempio /mnt/recordings" \
-          "--recordings: the full path of a dedicated folder is needed, for example /mnt/recordings" ;;
+        *) die "$1: serve il percorso completo di una cartella dedicata, per esempio /mnt/${1#--}" \
+          "$1: the full path of a dedicated folder is needed, for example /mnt/${1#--}" ;;
       esac
-      RECORDINGS="$v" ;;
+      case "$1" in --recordings) RECORDINGS="$v" ;; --backups) BACKUPS="$v" ;; *) PLAYLISTS="$v" ;; esac ;;
   esac
 }
 while [ $# -gt 0 ]; do
@@ -101,7 +112,7 @@ while [ $# -gt 0 ]; do
     --yes | -y | --si) YES=1 ;;
     --uninstall | --disinstalla) REMOVE=1 ;;
     --worldlivetv) WLTV=1 ;;
-    --port | --recordings) set_option "$1" "${2:-}"; shift || true ;;
+    --port | --recordings | --backups | --playlists) set_option "$1" "${2:-}"; shift || true ;;
     --lang | --lingua) shift ;; # già letta da comune.sh
     -h | --help | --aiuto) usage; exit 0 ;;
     *) unknown_option "$1" ;;
@@ -128,23 +139,23 @@ step_port() {
     "The last part of the address to open in the browser. Change it only if 8750 is already used by another program.")" "$PORT" --port
 }
 label_recordings() { txt "Registrazioni" "Recordings"; }
-value_recordings() { if [ -n "$RECORDINGS" ]; then printf '%s' "$RECORDINGS"; else printf '%s/recordings' "$DATA"; fi; }
+value_recordings() { if [ "${RECORDINGS:-default}" != default ]; then printf '%s' "$RECORDINGS"; else printf '%s/recordings' "$DATA"; fi; }
 step_recordings() {
   local now=inside
-  [ -z "$RECORDINGS" ] || now=other
+  [ "${RECORDINGS:-default}" = default ] || now=other
+  local dir=/mnt/recordings
+  [ "$now" = inside ] || dir="$RECORDINGS"
   while :; do
     set -- inside "$(txt "Insieme ai dati del server (la più semplice)" "With the server data (the simplest)")"
-    # Una cartella già scelta si può cambiare, non togliere: la scelta sta nella configurazione del servizio.
-    [ -z "$had_recordings" ] || set --
     ui_menu "$(txt "Dove salvare le registrazioni" "Where to save the recordings")" \
       "$(txt "Per usare un NAS o un altro disco, prima va collegato a questo sistema: docs/guide/mount-point.md" \
         "To use a NAS or another disk, connect it to this system first: docs/guide/mount-point.md (in Italian)")" "$now" \
       "$@" other "$(txt "In un'altra cartella…" "In another folder…")" || return 1
     now="$VALUE"
-    if [ "$now" = inside ]; then RECORDINGS=""; return 0; fi
+    if [ "$now" = inside ]; then RECORDINGS=default; return 0; fi
     if ask_option "$(txt "Cartella delle registrazioni" "Recordings folder")" \
       "$(txt "Il percorso completo, per esempio /mnt/recordings. Se non c'è la creo." "The full path, for example /mnt/recordings. It is created if missing.")" \
-      "${RECORDINGS:-/mnt/recordings}" --recordings; then return 0; fi
+      "$dir" --recordings; then return 0; fi
   done
 }
 label_worldlive() { printf 'WorldLiveTV'; }
@@ -164,8 +175,7 @@ wizard() {
   local env; env="$(systemctl show palinsestra -p Environment --value 2>/dev/null | tr ' ' '\n' || true)"
   [ -n "$PORT" ] || PORT="$(printf '%s\n' "$env" | sed -n 's/^PALINSESTRA_PORT=//p' | tail -1)"
   PORT="${PORT:-8750}"
-  had_recordings="$(printf '%s\n' "$env" | sed -n 's/^PALINSESTRA_RECORDINGS_DIR=//p' | tail -1)"
-  RECORDINGS="${RECORDINGS:-$had_recordings}"
+  RECORDINGS="${RECORDINGS:-$(printf '%s\n' "$env" | sed -n 's/^PALINSESTRA_RECORDINGS_DIR=//p' | tail -1)}"
   [ ! -f "$DROPIN/10-worldlivetv.conf" ] || WLTV=1
   if [ -f "$UNIT" ]; then
     ui_menu "Palinsestra Server" "$(txt "Il server qui c'è già. Che cosa vuoi fare?" "The server is already here. What do you want to do?")" install \
@@ -197,7 +207,7 @@ if [ "$REMOVE" = 1 ]; then
     run systemctl disable --now palinsestra-wltv
     run rm -rf "$WLTV_UNIT" "$WLTV_DEST" "$WLTV_ENV"
   fi
-  run rm -f "$DROPIN/10-port.conf" "$DROPIN/10-recordings.conf" "$DROPIN/10-worldlivetv.conf" "$DROPIN/10-porta.conf" "$DROPIN/10-registrazioni.conf"
+  run rm -f "$DROPIN/10-port.conf" "$DROPIN/10-recordings.conf" "$DROPIN/10-backups.conf" "$DROPIN/10-playlists.conf" "$DROPIN/10-worldlivetv.conf" "$DROPIN/10-porta.conf" "$DROPIN/10-registrazioni.conf"
   # Solo se vuote: chi ha usato `systemctl edit` ritrova le sue scelte.
   [ "$DRY" = 1 ] || rmdir "$DROPIN" "$(dirname "$WLTV_ENV")" 2>/dev/null || true
   run systemctl daemon-reload
@@ -221,6 +231,8 @@ if [ "$UPDATE" = 1 ]; then
   [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
   [ -z "$PORT" ] || set -- "$@" --port "$PORT"
   [ -z "$RECORDINGS" ] || set -- "$@" --recordings "$RECORDINGS"
+  [ -z "$BACKUPS" ] || set -- "$@" --backups "$BACKUPS"
+  [ -z "$PLAYLISTS" ] || set -- "$@" --playlists "$PLAYLISTS"
   [ "$WIZARD" = 0 ] || set -- "$@" --wizard
   [ "$DRY" = 0 ] || set -- "$@" --dry-run
   exec bash "$ROOT/install/server-linux.sh" "$@"
@@ -290,25 +302,37 @@ if ! id palinsestra >/dev/null 2>&1; then
   run useradd "$@" palinsestra
 fi
 
-if [ -n "$RECORDINGS" ]; then
-  # Prima di compilare: se lì non si può scrivere, meglio saperlo subito.
-  say "Cartella delle registrazioni: $RECORDINGS" "Recordings folder: $RECORDINGS"
-  if [ ! -d "$RECORDINGS" ]; then
-    run mkdir -p "$RECORDINGS"
-    run chown palinsestra: "$RECORDINGS"
+# check_folder CARTELLA TITOLO TITOLO-INGLESE [read]: la crea se manca e prova i permessi. Prima di
+# compilare: se lì non si può scrivere, meglio saperlo subito.
+check_folder() {
+  local dir="$1" file="$1/.palinsestra-test-$$" number
+  case "$dir" in "" | default) return 0 ;; esac
+  say "$2: $dir" "$3: $dir"
+  if [ ! -d "$dir" ]; then
+    run mkdir -p "$dir"
+    run chown palinsestra: "$dir"
   fi
-  can_write() {
-    local file="$RECORDINGS/.palinsestra-test-$$"
-    runuser -u palinsestra -- touch "$file" 2>/dev/null && rm -f "$file"
+  [ "$DRY" = 0 ] || return 0
+  can_use() {
+    if [ "$1" = read ]; then runuser -u palinsestra -- test -r "$dir" -a -x "$dir"
+    else runuser -u palinsestra -- touch "$file" 2>/dev/null && rm -f "$file"; fi
   }
-  if [ "$DRY" = 0 ]; then
-    # Una cartella vuota si può assegnare al server; una già usata resta di chi è.
-    if ! can_write && [ -z "$(find "$RECORDINGS" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)" ]; then chown palinsestra: "$RECORDINGS" 2>/dev/null || true; fi
-    can_write || die "Il server non può scrivere in $RECORDINGS (è l'utente palinsestra, numero $(id -u palinsestra)). Come rimediare, su un disco o su un NAS: docs/guide/mount-point.md, «I permessi»" \
-      "The server cannot write to $RECORDINGS (it is user palinsestra, number $(id -u palinsestra)). How to fix it, on a disk or on a NAS: docs/guide/mount-point.md, «I permessi» (in Italian)"
+  # Una cartella vuota si può assegnare al server; una già usata resta di chi è.
+  if ! can_use "${4:-}" && [ -z "$(find "$dir" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)" ]; then chown palinsestra: "$dir" 2>/dev/null || true; fi
+  number="$(id -u palinsestra)"
+  if [ "${4:-}" = read ]; then
+    can_use read || die "Il server non può leggere $dir (è l'utente palinsestra, numero $number). Come rimediare, su un disco o su un NAS: docs/guide/mount-point.md, «I permessi»" \
+      "The server cannot read $dir (it is user palinsestra, number $number). How to fix it, on a disk or on a NAS: docs/guide/mount-point.md, «I permessi» (in Italian)"
+    info "✓ Il server la può leggere" "✓ The server can read it"
+  else
+    can_use write || die "Il server non può scrivere in $dir (è l'utente palinsestra, numero $number). Come rimediare, su un disco o su un NAS: docs/guide/mount-point.md, «I permessi»" \
+      "The server cannot write to $dir (it is user palinsestra, number $number). How to fix it, on a disk or on a NAS: docs/guide/mount-point.md, «I permessi» (in Italian)"
     info "✓ Il server ci può scrivere" "✓ The server can write there"
   fi
-fi
+}
+check_folder "$RECORDINGS" "Cartella delle registrazioni" "Recordings folder"
+check_folder "$BACKUPS" "Cartella delle copie di sicurezza" "Backup folder"
+check_folder "$PLAYLISTS" "Cartella delle playlist" "Playlist folder" read
 
 say "2/4 · Dart $DART_VERSION"
 case "$(uname -m)" in
@@ -373,17 +397,25 @@ if [ -n "$PORT" ]; then
 Environment=PALINSESTRA_PORT=$PORT
 EOF
 fi
-if [ -n "$RECORDINGS" ]; then
-  # Se la cartella è di un NAS in /etc/fstab, si aspetta che sia collegato, senza pretenderlo.
-  write_file "$DROPIN/10-recordings.conf" 644 <<EOF
-# Written by install/server-linux.sh --recordings
+# keep_folder NOME VARIABILE CARTELLA: la scelta resta anche dopo gli aggiornamenti.
+keep_folder() {
+  case "$3" in
+    "") return 0 ;;
+    default) if [ -f "$DROPIN/10-$1.conf" ]; then run rm -f "$DROPIN/10-$1.conf"; fi; return 0 ;;
+  esac
+  # Se la cartella è di un NAS o di un disco in /etc/fstab, si aspetta che sia collegato, senza pretenderlo.
+  write_file "$DROPIN/10-$1.conf" 644 <<EOF
+# Written by install/server-linux.sh --$1
 [Unit]
-WantsMountsFor=$RECORDINGS
+WantsMountsFor=$3
 [Service]
-Environment=PALINSESTRA_RECORDINGS_DIR=$RECORDINGS
-ReadWritePaths=-$RECORDINGS
+Environment=$2=$3
+ReadWritePaths=-$3
 EOF
-fi
+}
+keep_folder recordings PALINSESTRA_RECORDINGS_DIR "$RECORDINGS"
+keep_folder backups PALINSESTRA_BACKUP_DIR "$BACKUPS"
+keep_folder playlists PALINSESTRA_PLAYLIST_DIR "$PLAYLISTS"
 if [ "$WLTV" = 1 ]; then
   # Il componente esegue codice scaricato dal progetto WorldLiveTV: sta in un servizio suo, con un
   # utente provvisorio che non vede i dati del server.

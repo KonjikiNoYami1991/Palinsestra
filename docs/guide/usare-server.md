@@ -236,7 +236,7 @@ Valgono per tutti e **subito**, senza riavviare. Svuotando un campo si torna al 
 
 Prima di cambiare la **cartella delle registrazioni** il server deve poterci scrivere:
 [con Docker](installare-server.md#registrare-e-fare-i-backup-su-unaltra-cartella) va collegata al container,
-[senza Docker](installare-server.md#cambiare-porta-o-cartella-delle-registrazioni) va autorizzata. Quelle già fatte restano
+[senza Docker](installare-server.md#cambiare-porta-o-cartelle) va autorizzata. Quelle già fatte restano
 dove sono e continuano a comparire.
 
 ## 🛡️ VPN del server

@@ -68,7 +68,12 @@ final class PalinsestraServer {
     Future<int?> Function(String directory) free = freeSpace,
     void Function(String message) log = print,
   }) async {
-    Directory(config.playlistDir).createSync(recursive: true);
+    try {
+      Directory(config.playlistDir).createSync(recursive: true);
+    } on FileSystemException {
+      // Un disco scollegato o in sola lettura non deve impedire l'avvio.
+      log('La cartella delle playlist non è raggiungibile');
+    }
     final root = config.dataDir.root;
     final settings = ServerSettings.load(
       config,

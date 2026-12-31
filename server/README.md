@@ -88,7 +88,7 @@ install -m 644 palinsestra.service /etc/systemd/system/
 systemctl enable --now palinsestra
 cat /var/lib/palinsestra/server-token
 ```
-Con lo script, `--port`, `--recordings` e `--worldlivetv` scrivono le scelte in `/etc/systemd/system/palinsestra.service.d/10-*.conf`
+Con lo script, `--port`, `--recordings`, `--backups`, `--playlists` e `--worldlivetv` scrivono le scelte in `/etc/systemd/system/palinsestra.service.d/10-*.conf`
 (`systemctl edit` vince su di loro). L'utente `palinsestra` ha uid e gid 8750, se liberi. Il componente WorldLiveTV è un servizio a parte
 (`palinsestra-wltv.service`) con un utente provvisorio che non vede i dati del server.
 

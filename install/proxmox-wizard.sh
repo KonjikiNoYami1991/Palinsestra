@@ -8,7 +8,7 @@
 
 # free NOME: GB liberi su uno storage, leggendo «nome tipo KB».
 free_gb() { printf '%s\n' "$disks" | awk -v s="$1" '$1 == s { print int($3 / 1048576) }'; }
-default_disk() { if [ -n "$RECORDINGS" ]; then echo 12; else echo 32; fi; }
+default_disk() { if has_use recordings; then echo 12; else echo 32; fi; }
 or_txt() { if [ -n "$1" ]; then printf '%s' "$1"; else shift; txt "$@"; fi; }
 
 label_id() { txt "Numero" "Number"; }
@@ -68,29 +68,119 @@ step_disk() {
   done
   return 1
 }
-label_recordings() { txt "Registrazioni" "Recordings"; }
-value_recordings() { or_txt "$RECORDINGS" "nel disco del container" "on the container disk"; }
-step_recordings() {
-  local items dir nas now="${RECORDINGS:-inside}"
+# La voce di MOUNTS con un certo uso, e come toglierla.
+mount_with() { local m; for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do if [ "${m##*|}" = "$1" ]; then printf '%s' "$m"; fi; done; }
+drop_mount() {
+  local m left=()
+  for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do [ "$m" = "$1" ] || left+=("$m"); done
+  MOUNTS=(${left[@]+"${left[@]}"})
+}
+# try_mount DA DOVE RO USO [VECCHIA]: la aggiunge al posto della VECCHIA; se non va spiega perché.
+try_mount() {
+  local error before=(${MOUNTS[@]+"${MOUNTS[@]}"})
+  [ -z "${5:-}" ] || drop_mount "$5"
+  if error="$(add_mount "$1:$2${3:+:$3}${4:+:$4}" 2>&1)"; then add_mount "$1:$2${3:+:$3}${4:+:$4}"; return 0; fi
+  MOUNTS=(${before[@]+"${before[@]}"})
+  error="${error#*✗ }"; error="${error#--*: }"
+  ui_error "${error^}"
+  return 1
+}
+# ask_from TESTO [inside]: fa scegliere un disco, un NAS o una cartella; la risposta va in VALUE.
+ask_from() {
+  local items=() dir nas dev now="${3:-}"
+  [ "${2:-}" != inside ] || items=(inside "$(txt "Nel disco del container (la più semplice)" "On the container disk (the simplest)")")
+  while read -r dev; do
+    if [ -n "$dev" ] && [ -z "$(drive_problem "$dev")" ]; then
+      items+=("UUID=$(column "$dev" UUID)" "$(txt "Disco" "Disk"): $(drive_line "$dev")")
+    fi
+  done <<<"$(drives)"
+  for dir in /mnt/pve/*/; do
+    nas="${dir%/}"
+    if mountpoint -q "$nas" 2>/dev/null; then items+=("$nas/palinsestra" "$(txt "Storage «${nas##*/}», nella cartella palinsestra" "Storage «${nas##*/}», in the palinsestra folder")"); fi
+  done
+  items+=(other "$(txt "Un'altra cartella di Proxmox…" "Another folder of Proxmox…")")
   while :; do
-    items=(inside "$(txt "Nel disco del container (la più semplice)" "On the container disk (the simplest)")")
-    for dir in /mnt/pve/*/; do
-      nas="${dir%/}"
-      if mountpoint -q "$nas" 2>/dev/null; then items+=("$nas/palinsestra" "$(txt "Su «${nas##*/}», nella cartella palinsestra" "On «${nas##*/}», in the palinsestra folder")"); fi
-    done
-    items+=(other "$(txt "In un'altra cartella…" "In another folder…")")
-    case " ${items[*]} " in *" $now "*) ;; *) now=other ;; esac
-    ui_menu "$(txt "Dove salvare le registrazioni" "Where to save the recordings")" \
-      "$(txt "I NAS compaiono qui se li hai già aggiunti in Datacenter › Storage. Attenzione: il backup di Proxmox non comprende le cartelle fuori dal container." \
-        "NAS devices appear here if you already added them in Datacenter › Storage. Note: the Proxmox backup does not include folders outside the container.")" \
-      "$now" "${items[@]}" || return 1
+    case " ${items[*]} " in *" $now "*) ;; *) if [ -n "$now" ] && [ "$now" != inside ]; then now=other; else now="${items[0]}"; fi ;; esac
+    ui_menu "$1" "$(txt "Qui compaiono i dischi collegati a questo computer, anche USB, e i NAS aggiunti in Datacenter › Storage. I dischi non vengono mai formattati." \
+      "Here are the disks connected to this computer, USB included, and the NAS added in Datacenter › Storage. Disks are never formatted.")" "$now" "${items[@]}" || return 1
     now="$VALUE"
+    [ "$VALUE" = other ] || return 0
+    case "${3:-}" in /*) VALUE="$3" ;; *) VALUE="" ;; esac
+    if ask_option "$(txt "Cartella di Proxmox" "Folder of Proxmox")" \
+      "$(txt "Il percorso completo, per esempio /mnt/pve/nas/film. Se non c'è la creo." "The full path, for example /mnt/pve/nas/movies. It is created if missing.")" "$VALUE" --mount-from; then
+      VALUE="$FROM"; return 0
+    fi
+  done
+}
+ask_to() {
+  ask_option "$(txt "Dove dentro il container" "Where inside the container")" \
+    "$(txt "Il percorso con cui la vedrà il container. Per esempio /mnt/video" "The path the container will see. For example /mnt/video")" "$1" --mount-to
+}
+label_recordings() { txt "Registrazioni" "Recordings"; }
+value_recordings() { local m; m="$(mount_with recordings)"; if [ -n "$m" ]; then m="${m%|*|*}"; printf '%s' "${m/|/ → }"; else txt "nel disco del container" "on the container disk"; fi; }
+step_recordings() {
+  local old from to; old="$(mount_with recordings)"
+  IFS='|' read -r from to _ <<<"$old"
+  while ask_from "$(txt "Dove salvare le registrazioni" "Where to save the recordings")" inside "${from:-inside}"; do
+    if [ "$VALUE" = inside ]; then drop_mount "$old"; return 0; fi
+    from="$VALUE"
+    if ask_to "${to:-$REC}" && try_mount "$from" "$TO" "" recordings "$old"; then return 0; fi
+    to="$TO"
+  done
+  return 1
+}
+# Le altre cartelle e gli altri dischi: un elenco da cui aggiungere, cambiare e togliere.
+LINKED="" # quelle che il container ha già: «mp0|da|dove|ro», una per riga
+label_folders() { txt "Cartelle e dischi collegati" "Linked folders and disks"; }
+value_folders() { printf '%s' "${#MOUNTS[@]}"; }
+edit_mount() { # VECCHIA
+  local from to ro use now
+  IFS='|' read -r from to ro use <<<"$1"
+  ask_from "$(txt "Che cosa vuoi collegare?" "What do you want to link?")" "" "$from" || return 1
+  from="$VALUE"
+  now="${use:-none}"
+  ui_menu "$(txt "A che cosa serve?" "What is it for?")" "$(txt "Il server userà quella cartella per ciò che scegli." "The server will use that folder for what you choose.")" "$now" \
+    none "$(txt "Solo da vedere dentro il container" "Just available inside the container")" recordings "$(txt "Registrazioni" "Recordings")" \
+    backups "$(txt "Copie di sicurezza del server" "Backups of the server")" playlists "$(txt "File di playlist da aggiungere al server" "Playlist files to add to the server")" || return 1
+  use="$VALUE"; [ "$use" != none ] || use=""
+  ask_to "${to:-/mnt/${use:-video}}" || return 1
+  to="$TO"
+  case "$use" in
+    recordings | backups) ro="" ;;
+    *) ui_yes "$(txt "Sola lettura?" "Read-only?")" "$(txt "Con Sì, da dentro il container nessuno può cambiare o cancellare quei file." "With Yes, nobody inside the container can change or delete those files.")" "$([ -n "$ro" ] && echo 1 || echo 0)" || return 1
+      if [ "$VALUE" = 1 ]; then ro=ro; else ro=""; fi ;;
+  esac
+  try_mount "$from" "$to" "$ro" "$use" "$1"
+}
+step_folders() {
+  local items m i key vol at ro last=ok
+  [ "$ACTION" = new ] || last=add
+  while :; do
+    items=()
+    while IFS='|' read -r key vol at ro; do
+      if [ -n "$key" ]; then case " ${UNMOUNTS[*]-} " in
+        *" $at "*) items+=("keep $at" "$(txt "$vol → $at: DA TOGLIERE" "$vol → $at: TO REMOVE")") ;;
+        *) items+=("drop $at" "$vol → $at${ro:+ ($(txt "sola lettura" "read-only"))}") ;;
+      esac; fi
+    done <<<"$LINKED"
+    i=0
+    for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do items+=("edit $i" "$(mount_text "$m")"); i=$((i + 1)); done
+    items+=(add "$(txt "+ Aggiungi una cartella o un disco…" "+ Add a folder or a disk…")" ok "$(txt ">>> Fatto" ">>> Done")")
+    ui_menu "$(label_folders)" "$(txt "Scegli una riga per cambiarla o toglierla. Il backup di Proxmox non comprende queste cartelle." \
+      "Choose a line to change or remove it. The Proxmox backup does not include these folders.")" "$last" "${items[@]}" || return 0
+    last=ok
     case "$VALUE" in
-      inside) RECORDINGS=""; return 0 ;;
-      other) if ask_option "$(txt "Cartella delle registrazioni" "Recordings folder")" \
-        "$(txt "Il percorso completo di una cartella di Proxmox, per esempio /mnt/disco/palinsestra" \
-          "The full path of a folder of Proxmox, for example /mnt/disk/palinsestra")" "$RECORDINGS" --recordings; then return 0; fi ;;
-      *) set_option --recordings "$VALUE"; return 0 ;;
+      ok) return 0 ;;
+      add) edit_mount "" || true ;;
+      drop\ *)
+        at="${VALUE#* }"
+        ui_yes "$(txt "Togliere $at?" "Remove $at?")" "$(txt "I file restano dove sono: il container non li vede più." "The files stay where they are: the container no longer sees them.")" 0 || continue
+        [ "$VALUE" = 0 ] || UNMOUNTS+=("$at") ;;
+      keep\ *) at="${VALUE#* }"; items=(); for m in "${UNMOUNTS[@]}"; do [ "$m" = "$at" ] || items+=("$m"); done; UNMOUNTS=(${items[@]+"${items[@]}"}) ;;
+      edit\ *)
+        m="${MOUNTS[${VALUE#* }]}"
+        ui_menu "$(label_folders)" "$(mount_text "$m")" change change "$(txt Cambiare Change)" remove "$(txt "Togliere dall'elenco" "Remove from the list")" || continue
+        if [ "$VALUE" = remove ]; then drop_mount "$m"; else edit_mount "$m" || true; fi ;;
     esac
   done
 }
@@ -224,7 +314,11 @@ command_line() {
   [ "$STORAGE" = "$(best_disk "$disks")" ] || o+=(--storage "$STORAGE")
   [ -z "$DISK" ] || [ "$DISK" = "$(default_disk)" ] || o+=(--disk "$DISK")
   [ -z "$TEMPLATE_STORAGE" ] || o+=(--template-storage "$TEMPLATE_STORAGE")
-  [ -z "$RECORDINGS" ] || o+=(--recordings "$RECORDINGS")
+  local m from to ro use
+  for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do
+    IFS='|' read -r from to ro use <<<"$m"
+    o+=(--mount "$from:$to${ro:+:$ro}${use:+:$use}")
+  done
   [ "$PORT" = 8750 ] || o+=(--port "$PORT")
   [ "$WLTV" = 0 ] || o+=(--worldlivetv)
   [ "$ONBOOT" = 1 ] || o+=(--no-onboot)
@@ -254,6 +348,7 @@ wizard() {
     items=()
     for id in $(ours | awk -v n="$NODE" '$1 == n { print $2 }'); do
       items+=("update $id" "$(txt "Aggiorna il server del container $id" "Update the server in container $id")")
+      items+=("folders $id" "$(txt "Aggiungi o togli cartelle e dischi del container $id" "Add or remove folders and disks of container $id")")
       items+=("uninstall $id" "$(txt "Elimina il container $id, salvando i dati" "Delete container $id, saving the data")")
     done
     if [ "${#items[@]}" -gt 0 ]; then
@@ -263,6 +358,12 @@ wizard() {
       case "$VALUE" in
         quit) wizard_quit ;;
         new) ACTION=new ;;
+        folders\ *)
+          ACTION=update CTID="${VALUE#* }"
+          LINKED="$(ct_mounts "$CTID")"
+          step_folders
+          [ "${#MOUNTS[@]}${#UNMOUNTS[@]}" != 00 ] || wizard_quit
+          return 0 ;;
         *) ACTION="${VALUE% *}" CTID="${VALUE#* }"; return 0 ;;
       esac
     else ACTION=new; fi
@@ -275,7 +376,8 @@ wizard() {
   [ -n "$BRIDGE" ] || BRIDGE="${bridges%%$'\n'*}"
   # shellcheck disable=SC2034 # la usa wizard.sh
   WIZARD_MORE=(advanced)
-  wizard_run id name recordings storage disk cores memory network worldlive
+  merge_recordings
+  wizard_run id name recordings folders storage disk cores memory network worldlive
   say "Per rifarlo uguale senza domande, il comando è:" "To do the same again without questions, the command is:"
   command_line
 }

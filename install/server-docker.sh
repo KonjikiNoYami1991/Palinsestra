@@ -28,6 +28,11 @@ Guida passo per passo, anche senza script: docs/guide/installare-server.md
   install/server-docker.sh --port 9000     usa un'altra porta (predefinita: 8750)
   install/server-docker.sh --recordings /mnt/recordings
                                            registra in un'altra cartella, per esempio di un NAS
+  install/server-docker.sh --backups /mnt/backups
+                                           salva lì le copie di sicurezza del server
+  install/server-docker.sh --playlists /mnt/playlists
+                                           cartella dei file di playlist, in sola lettura
+                                           Con «default» le tre cartelle tornano in server/data.
   install/server-docker.sh --timezone Europe/Rome   fuso orario
   install/server-docker.sh --dry-run       mostra che cosa farebbe, senza fare nulla
   install/server-docker.sh --lang en       messaggi in inglese (it = italiano); senza, segue il sistema
@@ -49,6 +54,11 @@ Step-by-step guide, also without the script (in Italian): docs/guide/installare-
   install/server-docker.sh --port 9000     uses another port (default: 8750)
   install/server-docker.sh --recordings /mnt/recordings
                                            records into another folder, for example on a NAS
+  install/server-docker.sh --backups /mnt/backups
+                                           saves the backups of the server there
+  install/server-docker.sh --playlists /mnt/playlists
+                                           folder of the playlist files, read-only
+                                           With «default» the three folders go back to server/data.
   install/server-docker.sh --timezone Europe/Rome   time zone
   install/server-docker.sh --dry-run       shows what it would do, without doing anything
   install/server-docker.sh --lang it       messages in Italian (en = English); by default it follows the system
@@ -62,9 +72,9 @@ EOF
   fi
 }
 
-WLTV=0 UPDATE=0 PORT="" RECORDINGS="" ZONE="" WIZARD=0
+WLTV=0 UPDATE=0 PORT="" RECORDINGS="" BACKUPS="" PLAYLISTS="" ZONE="" WIZARD=0
 OVERRIDE=docker-compose.override.yml
-OVERRIDE_MARK="# Written by install/server-docker.sh --recordings"
+OVERRIDE_MARK="# Written by install/server-docker.sh" # uguale all'inizio anche nei file scritti fino al 31/12/2026
 # set_option OPZIONE VALORE: controlla il valore e lo tiene. Vale per le opzioni nel comando e
 # per le risposte della procedura guidata.
 set_option() {
@@ -75,16 +85,17 @@ set_option() {
       { [ "$v" -ge 1 ] && [ "$v" -le 65535 ]; } || die "--port: serve un numero tra 1 e 65535" \
         "--port: a number between 1 and 65535 is needed"
       PORT="$v" ;;
-    --recordings)
+    --recordings | --backups | --playlists)
       v="${v%/}"
       case "$v" in
-        *[!A-Za-z0-9._/-]*) die "--recordings: nel percorso usa solo lettere senza accento, numeri, punti e trattini" \
-          "--recordings: only plain letters, digits, dots, hyphens and underscores in the path" ;;
+        default) ;; # di nuovo insieme ai dati del server
+        *[!A-Za-z0-9._/-]*) die "$1: nel percorso usa solo lettere senza accento, numeri, punti e trattini" \
+          "$1: only plain letters, digits, dots, hyphens and underscores in the path" ;;
         /*/*) ;;
-        *) die "--recordings: serve il percorso completo di una cartella dedicata, per esempio /mnt/recordings" \
-          "--recordings: the full path of a dedicated folder is needed, for example /mnt/recordings" ;;
+        *) die "$1: serve il percorso completo di una cartella dedicata, per esempio /mnt/${1#--}" \
+          "$1: the full path of a dedicated folder is needed, for example /mnt/${1#--}" ;;
       esac
-      RECORDINGS="$v" ;;
+      case "$1" in --recordings) RECORDINGS="$v" ;; --backups) BACKUPS="$v" ;; *) PLAYLISTS="$v" ;; esac ;;
     --timezone)
       case "$v" in
         "" | *[!A-Za-z0-9_+/-]* | /*) die "--timezone: scrivi un fuso come Europe/Rome" "--timezone: write a zone such as Europe/Rome" ;;
@@ -100,7 +111,7 @@ while [ $# -gt 0 ]; do
     --worldlivetv) WLTV=1 ;;
     --update | --aggiorna) UPDATE=1 ;;
     --port | --porta) set_option --port "${2:-}"; shift || true ;;
-    --recordings | --timezone) set_option "$1" "${2:-}"; shift || true ;;
+    --recordings | --backups | --playlists | --timezone) set_option "$1" "${2:-}"; shift || true ;;
     --dry-run | --prova) DRY=1 ;;
     --lang | --lingua) shift ;; # già letta da comune.sh
     -h | --help | --aiuto) usage; exit 0 ;;
@@ -135,6 +146,8 @@ if [ "$UPDATE" = 1 ]; then
   [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
   [ -z "$PORT" ] || set -- "$@" --port "$PORT"
   [ -z "$RECORDINGS" ] || set -- "$@" --recordings "$RECORDINGS"
+  [ -z "$BACKUPS" ] || set -- "$@" --backups "$BACKUPS"
+  [ -z "$PLAYLISTS" ] || set -- "$@" --playlists "$PLAYLISTS"
   [ -z "$ZONE" ] || set -- "$@" --timezone "$ZONE"
   [ "$WIZARD" = 0 ] || set -- "$@" --wizard
   [ "$DRY" = 0 ] || set -- "$@" --dry-run
@@ -176,11 +189,11 @@ step_port() {
     "The last part of the address to open in the browser. Change it only if 8750 is already used by another program.")" "$PORT" --port
 }
 label_recordings() { txt "Registrazioni" "Recordings"; }
-value_recordings() { printf '%s' "${RECORDINGS:-$DIR/data/recordings}"; }
+value_recordings() { if [ "${RECORDINGS:-default}" = default ]; then printf '%s' "$DIR/data/recordings"; else printf '%s' "$RECORDINGS"; fi; }
 step_recordings() {
-  local now=inside
-  [ -z "$RECORDINGS" ] || now=other
-  if [ -f "$OVERRIDE" ] && ! grep -qF "$OVERRIDE_MARK" "$OVERRIDE"; then return 0; fi # l'ha scritto chi usa il server
+  local now=inside dir=/mnt/recordings
+  [ "${RECORDINGS:-default}" = default ] || now=other dir="$RECORDINGS"
+  if [ -f "$OVERRIDE" ] && ! ours_override; then return 0; fi # l'ha scritto chi usa il server
   while :; do
     ui_menu "$(txt "Dove salvare le registrazioni" "Where to save the recordings")" \
       "$(txt "Con le registrazioni in un'altra cartella, il backup di server/ resta piccolo ma non le comprende." \
@@ -188,10 +201,10 @@ step_recordings() {
       inside "$(txt "Insieme ai dati del server (la più semplice)" "With the server data (the simplest)")" \
       other "$(txt "In un'altra cartella…" "In another folder…")" || return 1
     now="$VALUE"
-    if [ "$now" = inside ]; then RECORDINGS="" FORGET_RECORDINGS=1; return 0; fi
+    if [ "$now" = inside ]; then RECORDINGS=default; return 0; fi
     if ask_option "$(txt "Cartella delle registrazioni" "Recordings folder")" \
       "$(txt "Il percorso completo, per esempio /mnt/recordings. Se non c'è la creo." "The full path, for example /mnt/recordings. It is created if missing.")" \
-      "${RECORDINGS:-/mnt/recordings}" --recordings; then FORGET_RECORDINGS=0; return 0; fi
+      "$dir" --recordings; then return 0; fi
   done
 }
 label_zone() { txt "Fuso orario" "Time zone"; }
@@ -208,11 +221,9 @@ step_worldlive() {
       "Adds the component that opens the WorldLiveTV playlists. If you do not know them answer No: it can be added later.")" "$WLTV" || return 1
   WLTV="$VALUE"
 }
-# La cartella scelta in passato con --recordings.
-old_recordings() {
-  if [ -f "$OVERRIDE" ] && grep -qF "$OVERRIDE_MARK" "$OVERRIDE"; then sed -n 's|^ *- \(/.*\):/data/recordings.*|\1|p' "$OVERRIDE"; fi
-}
-FORGET_RECORDINGS=0
+ours_override() { [ -f "$OVERRIDE" ] && grep -qF "$OVERRIDE_MARK" "$OVERRIDE"; }
+# old_folder NOME: la cartella scelta in passato con --NOME.
+old_folder() { if ours_override; then sed -n "s|^ *- \(/.*\):/data/$1\(:.*\)\{0,1\}\$|\1|p" "$OVERRIDE"; fi; }
 if [ "$WIZARD" = 1 ]; then
   # shellcheck source=install/wizard.sh
   . "$ROOT/install/wizard.sh"
@@ -222,7 +233,7 @@ if [ "$WIZARD" = 1 ]; then
   [ -n "$ZONE" ] || ZONE="$(value TZ)"
   [ -n "$ZONE" ] || ZONE="$(cat /etc/timezone 2>/dev/null || readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')"
   case "$ZONE" in "" | Etc/UTC | UTC) ZONE=Europe/Rome ;; esac
-  RECORDINGS="${RECORDINGS:-$(old_recordings)}"
+  RECORDINGS="${RECORDINGS:-$(old_folder recordings)}"
   [ -z "$(value PALINSESTRA_WLTV_URL)" ] || WLTV=1
   # shellcheck disable=SC2034 # la usa wizard.sh
   WIZARD_MORE=()
@@ -267,44 +278,60 @@ for d in data secrets data-wltv; do
 done
 [ "$DRY" = 1 ] || chmod 700 secrets 2>/dev/null || true
 
-# Registrazioni in un'altra cartella: Docker legge da solo questo secondo file. Quello scritto a mano non si tocca.
-if [ "$FORGET_RECORDINGS" = 1 ] && [ -n "$(old_recordings)" ]; then
-  info "Le registrazioni nuove tornano in $DIR/data/recordings; quelle di prima restano in $(old_recordings)" \
-    "New recordings go back to $DIR/data/recordings; the previous ones stay in $(old_recordings)"
-  run rm -f "$OVERRIDE"
-fi
-if [ -n "$RECORDINGS" ] && [ "$RECORDINGS" != "$(old_recordings)" ]; then
-  if [ -f "$OVERRIDE" ] && ! grep -qF "$OVERRIDE_MARK" "$OVERRIDE"; then
-    die "$DIR/$OVERRIDE l'hai scritto tu e non lo tocco. Aggiungi tu la riga, sotto volumes:  - $RECORDINGS:/data/recordings" \
-      "You wrote $DIR/$OVERRIDE yourself, so it is left alone. Add this line under volumes:  - $RECORDINGS:/data/recordings"
+# Cartelle altrove: Docker legge da solo questo secondo file. Quello scritto a mano non si tocca.
+can_use() { # CARTELLA read|write
+  local do=(touch "$1/.palinsestra-test-$$")
+  [ "$2" = write ] || do=(test -r "$1" -a -x "$1")
+  if [ "$(id -u)" = 0 ]; then setpriv --reuid "$RUN_UID" --regid "$RUN_GID" --clear-groups "${do[@]}" 2>/dev/null || return 1
+  elif [ "$(id -u)" = "$RUN_UID" ]; then "${do[@]}" 2>/dev/null || return 1
+  else return 1; fi
+  rm -f "$1/.palinsestra-test-$$"
+}
+VOLUMES="" changed=0
+# link_folder NOME CARTELLA read|write TITOLO TITOLO-INGLESE
+link_folder() {
+  local old dir="$2"; old="$(old_folder "$1")"
+  [ -n "$dir" ] || dir="$old"
+  if [ "$dir" = default ]; then
+    [ -n "$old" ] || return 0
+    changed=1
+    info "$4: di nuovo in $DIR/data/$1; i file di prima restano in $old" "$5: back in $DIR/data/$1; the previous files stay in $old"
+    return 0
   fi
-  if [ ! -d "$RECORDINGS" ]; then
-    run mkdir -p "$RECORDINGS" || die "Non riesco a creare $RECORDINGS: creala tu, oppure rilancia con sudo." \
-      "Cannot create $RECORDINGS: create it yourself, or run this again with sudo."
-    if [ "$(id -u)" = 0 ]; then run chown "$RUN_UID:$RUN_GID" "$RECORDINGS"; fi
-  fi
-  if [ "$DRY" = 0 ]; then
-    can_write() {
-      local file="$RECORDINGS/.palinsestra-test-$$"
-      if [ "$(id -u)" = 0 ]; then setpriv --reuid "$RUN_UID" --regid "$RUN_GID" --clear-groups touch "$file" 2>/dev/null && rm -f "$file"
-      elif [ "$(id -u)" = "$RUN_UID" ]; then touch "$file" 2>/dev/null && rm -f "$file"; fi
-    }
-    can_write || die "Il server non potrebbe scrivere in $RECORDINGS: è l'utente numero $RUN_UID. Come rimediare: docs/guide/mount-point.md, «I permessi»" \
-      "The server could not write to $RECORDINGS: it is user number $RUN_UID. How to fix it: docs/guide/mount-point.md, «I permessi» (in Italian)"
-    if [ -d data/recordings ] && [ -n "$(ls -A data/recordings 2>/dev/null)" ]; then
-      info "! Le registrazioni di prima restano in $DIR/data/recordings. Per ritrovarle nella pagina, spostale in $RECORDINGS" \
-        "! The previous recordings stay in $DIR/data/recordings. To see them in the page, move them to $RECORDINGS"
+  [ -n "$dir" ] || return 0
+  if [ "$dir" != "$old" ]; then
+    changed=1
+    if [ -f "$OVERRIDE" ] && ! ours_override; then
+      die "$DIR/$OVERRIDE l'hai scritto tu e non lo tocco. Aggiungi tu la riga, sotto volumes:  - $dir:/data/$1" \
+        "You wrote $DIR/$OVERRIDE yourself, so it is left alone. Add this line under volumes:  - $dir:/data/$1"
     fi
-    cat >"$OVERRIDE" <<EOF
-$OVERRIDE_MARK
-services:
-  palinsestra:
-    volumes:
-      - $RECORDINGS:/data/recordings
-EOF
+    if [ ! -d "$dir" ]; then
+      run mkdir -p "$dir" || die "Non riesco a creare $dir: creala tu, oppure rilancia con sudo." \
+        "Cannot create $dir: create it yourself, or run this again with sudo."
+      if [ "$(id -u)" = 0 ]; then run chown "$RUN_UID:$RUN_GID" "$dir"; fi
+    fi
+    if [ "$DRY" = 0 ]; then
+      can_use "$dir" "$3" || die "Il server non potrebbe usare $dir: è l'utente numero $RUN_UID. Come rimediare: docs/guide/mount-point.md, «I permessi»" \
+        "The server could not use $dir: it is user number $RUN_UID. How to fix it: docs/guide/mount-point.md, «I permessi» (in Italian)"
+      if [ -d "data/$1" ] && [ -n "$(ls -A "data/$1" 2>/dev/null)" ]; then
+        info "! I file di prima restano in $DIR/data/$1. Per ritrovarli nella pagina, spostali in $dir" \
+          "! The previous files stay in $DIR/data/$1. To see them in the page, move them to $dir"
+      fi
+    fi
+  fi
+  info "$4: $dir" "$5: $dir"
+  [ "$3" = write ] && dir="$dir:/data/$1" || dir="$dir:/data/$1:ro"
+  VOLUMES="$VOLUMES      - $dir"$'\n'
+}
+link_folder recordings "$RECORDINGS" write "Registrazioni" "Recordings"
+link_folder backups "$BACKUPS" write "Copie di sicurezza" "Backups"
+link_folder playlists "$PLAYLISTS" read "File di playlist" "Playlist files"
+if [ "$changed" = 1 ]; then
+  if [ -z "$VOLUMES" ]; then run rm -f "$OVERRIDE"
+  elif [ "$DRY" = 0 ]; then
+    printf '%s\nservices:\n  palinsestra:\n    volumes:\n%s' "$OVERRIDE_MARK" "$VOLUMES" >"$OVERRIDE"
     if [ "$(id -u)" = 0 ]; then chown "$OWNER_UID:$OWNER_GID" "$OVERRIDE"; fi
   fi
-  info "Registrazioni in $RECORDINGS" "Recordings in $RECORDINGS"
 fi
 
 # ------------------------------------------------------- volumi di prima

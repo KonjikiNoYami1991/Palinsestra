@@ -112,7 +112,7 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 
 The scripts speak **English or Italian**, following your system language; to choose it: `--lang en` (`-Lang en` on Windows).
 
-🪄 For the server there is a [**page that writes the command**](https://konjikinoyami1991.github.io/Palinsestra/#where=proxmox&lang=en) (or the `docker-compose.yml`) with your choices: Proxmox, Linux or Docker.
+🪄 For the server there is a [**page that writes the command**](https://konjikinoyami1991.github.io/Palinsestra/#where=proxmox&lang=en) (or the `docker-compose.yml`) with your choices: Proxmox, Linux or Docker. You can also link NAS folders and USB disks to the container, choosing where they appear.
 
 The server commands run on their own. For a **guided** install, one question at a time, add ` --wizard` at the end.
 You do not need a GitHub account.

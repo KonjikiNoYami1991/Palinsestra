@@ -30,7 +30,7 @@ ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti 
 | farmi scrivere il comando del server, scegliendo da una pagina | [La pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/) |
 | mettere il server su Proxmox con un comando | [Il server su Proxmox](proxmox.md) |
 | creare io il container o la macchina virtuale per il server | [Container o VM fatti da te](server-da-zero.md) |
-| registrare su un NAS o su un disco in più | [Mount point](mount-point.md) |
+| usare un NAS, un disco USB o un disco in più | [Mount point](mount-point.md) |
 | non perdere niente se si rompe un disco | [Backup e ripristino](backup.md) |
 | mettere Palinsestra su una TV LG, col solo telecomando | [TV LG (webOS)](tv-lg.md) |
 | metterla su Android TV, Google TV o un box | [Android TV e Google TV](android-tv.md) |
@@ -146,6 +146,8 @@ Parlano **italiano o inglese**: seguono la lingua del sistema, e in ogni altra l
 | `--port 9000` | | cambia la porta (solo server) |
 | `--wizard` | | installazione guidata, una domanda alla volta (solo server) |
 | `--recordings /cartella` | | dove registrare (solo server) |
+| `--backups /cartella` · `--playlists /cartella` | | copie di sicurezza e file di playlist (solo server) |
+| `--mount DA:DOVE` | | collega [cartelle, NAS e dischi USB](mount-point.md#-container-la-strada-breve) al container (solo Proxmox) |
 | `--worldlivetv` | | aggiunge i canali WorldLiveTV (solo server) |
 | `--lang it` | `-Lang it` | sceglie la lingua dei messaggi |
 | `--help` | | elenca i parametri |

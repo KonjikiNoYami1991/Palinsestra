@@ -82,6 +82,12 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 500px); ga
 .slide input[type=text] { text-align: end; font-variant-numeric: tabular-nums }
 .unit { position: relative } .unit input { padding-inline-end: 44px !important; text-align: end; font-variant-numeric: tabular-nums }
 .unit span { position: absolute; inset-inline-end: 12px; top: 0; line-height: 46px; color: var(--soft) }
+.mount { border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px 16px; margin: 0; display: grid; gap: 8px; position: relative }
+.mount legend { font-weight: 700; padding: 0 6px; margin-inline-start: -6px }
+.mount > button { position: absolute; top: -34px; inset-inline-end: 12px; background: var(--bg) }
+.mount > .fields { gap: 16px 24px; padding-top: 14px }
+#mounts { gap: 22px } #mounts > .box { background: var(--panel) } #list-disks { justify-self: start }
+#mounts .note code, .mount code, #list-disks { background: light-dark(#e2eae6, #24332d); border-radius: 5px; padding: 2px 6px; font: .875rem ui-monospace, Consolas, Menlo, monospace; overflow-wrap: anywhere }
 .check { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 12px; align-items: start; cursor: pointer; min-height: 44px }
 .check input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--accent) }
 .check b { font-weight: 650 } .check small { display: block; font-weight: 400 }
@@ -236,9 +242,50 @@ const folder = (v) => !/^\//.test(v) ? ['Serve il percorso completo, che cominci
   : /[^A-Za-z0-9._\/-]/.test(v) ? ['Solo lettere senza accento, numeri, punti e trattini: niente spazi', 'Only plain letters, digits, dots and hyphens: no spaces']
   : /(^|\/)\.\.?(\/|$)/.test(v) || /\/\//.test(v) ? ['Scrivi il percorso per intero, senza . e ..', 'Write the whole path, without . and ..']
   : !/^\/[^\/]+\/[^\/]+/.test(v) ? ['Serve una cartella dedicata, per esempio /mnt/recordings', 'A dedicated folder is needed, for example /mnt/recordings'] : null;
-const hostFolder = (v) => folder(v)
-  || (/^\/(etc|usr|boot|proc|sys|dev|run|tmp|bin|sbin|lib[^\/]*)\//.test(v) ? ['È una cartella di sistema: scegline un\'altra', 'That is a system folder: choose another one'] : null)
-  || (/^\/mnt\/pve\/[^\/]+\/?$/.test(v) ? [`Usa una cartella dentro il NAS, per esempio ${v.replace(/\/$/, '')}/palinsestra`, `Use a folder inside the NAS, for example ${v.replace(/\/$/, '')}/palinsestra`] : null);
+// Le cartelle e i dischi collegati al container: come add_mount in install/proxmox-lxc.sh. In memoria
+// sono righe «da|dove|ro|uso»; il disco è UUID=… o LABEL=….
+const USES = {
+  '': [['Solo da vedere nel container', 'Just available in the container'], ''],
+  recordings: [['Registrazioni', 'Recordings'], '/mnt/recordings'],
+  backups: [['Copie di sicurezza del server', 'Backups of the server'], '/mnt/backups'],
+  playlists: [['File di playlist', 'Playlist files'], '/mnt/playlists'],
+};
+const rows = (v) => v ? v.split('\n').map((line) => { const [from = '', to = '', ro = '', use = ''] = line.split('|'); return { from, to, ro: ro === 'ro', use: USES[use] ? use : '' }; }) : [];
+const unrows = (list) => list.map((m) => [m.from, m.to, m.ro ? 'ro' : '', m.use].map((x) => x.replace(/[|\n]/g, '')).join('|')).join('\n');
+const isDisk = (m) => /^(UUID|LABEL)=/.test(m.from);
+const mustWrite = (m) => m.use === 'recordings' || m.use === 'backups';
+const tidy = (v) => v.replace(/(.)\/+$/, '$1');
+const mountArg = (m) => [tidy(m.from), tidy(m.to), ...(m.ro && !mustWrite(m) ? ['ro'] : []), ...(m.use ? [m.use] : [])].join(':');
+const PATH_ERROR = ['Solo lettere senza accento, numeri, punti e trattini: niente spazi', 'Only plain letters, digits, dots and hyphens: no spaces'];
+const plainPath = (v) => /[^A-Za-z0-9._\/-]/.test(v) ? PATH_ERROR
+  : /(^|\/)\.\.?(\/|$)/.test(v) || /\/\//.test(v) ? ['Scrivi il percorso per intero, senza . e ..', 'Write the whole path, without . and ..'] : null;
+const fromError = (m) => {
+  const v = tidy(m.from);
+  if (isDisk(m)) return /^[A-Z]+=[A-Za-z0-9._-]+$/.test(v) ? null : v === 'UUID=' ? ['Serve l\'UUID del disco: lo trovi col comando qui sotto', 'The UUID of the disk is needed: find it with the command below'] : ['Copia solo il codice dopo UUID=, senza spazi', 'Copy only the code after UUID=, without spaces'];
+  if (!v) return ['Qui serve un valore', 'A value is needed here'];
+  if (!v.startsWith('/')) return ['Serve il percorso completo, che comincia con /', 'The full path is needed, starting with /'];
+  return plainPath(v) || (/^\/(mnt|mnt\/pve|mnt\/drives|media|opt|root|var|lib[^\/]*)?$|^\/lib|^\/(etc|usr|boot|proc|sys|dev|run|tmp|bin|sbin)(\/|$)/.test(v) ? ['È una cartella di sistema di Proxmox: scegline un\'altra', 'That is a system folder of Proxmox: choose another one'] : null)
+    || (/^\/mnt\/pve\/[^\/]+$/.test(v) && !(m.ro && !mustWrite(m)) ? [`Usa una cartella dentro il NAS, per esempio ${v}/palinsestra`, `Use a folder inside the NAS, for example ${v}/palinsestra`] : null);
+};
+const toError = (to) => {
+  const v = tidy(to);
+  if (!v) return ['Qui serve un valore', 'A value is needed here'];
+  if (!/^\/[^\/]+\/[^\/]+/.test(v)) return ['Serve un percorso completo, per esempio /mnt/video', 'A full path is needed, for example /mnt/video'];
+  return plainPath(v) || (/^\/(etc|usr|boot|proc|sys|dev|run|tmp|bin|sbin|lib[^\/]*|var|root|home)\/|^\/opt\/palinsestra/.test(v) ? ['Dentro il container serve al sistema: usa per esempio /mnt/video', 'Inside the container it is used by the system: use for example /mnt/video'] : null);
+};
+const overlap = (a, b) => (a + '/').startsWith(b + '/') || (b + '/').startsWith(a + '/');
+function mountProblems(list) {
+  const out = [], add = (i, part, name, e) => e && out.push({ f: { k: `m${i}-${part}`, l: [`${name[0]}, riga ${i + 1}`, `${name[1]}, row ${i + 1}`] }, e });
+  list.forEach((m, i) => {
+    add(i, 'from', ['Che cosa collegare', 'What to link'], fromError(m));
+    const bad = toError(m.to), twin = list.findIndex((o, j) => j < i && o.to && overlap(tidy(o.to), tidy(m.to)));
+    add(i, 'to', ['Dove nel container', 'Where in the container'], bad || (twin >= 0 ? [`Si sovrappone alla riga ${twin + 1}: scegli un percorso separato`, `It overlaps row ${twin + 1}: choose a separate path`] : null));
+    if (m.use && list.findIndex((o) => o.use === m.use) < i) add(i, 'use', ['Uso', 'Use'], ['C\'è già un\'altra riga con questo uso', 'Another row already has this use']);
+  });
+  return out;
+}
+const hasUse = (s, use) => rows(s.mounts).some((m) => m.use === use);
+const LIST_DISKS = () => `bash <(curl -fsSL ${RAW}) --lang ${L(['it', 'en'])} --list-disks`;
 const sshKey = (v) => {
   if (/PRIVATE KEY/.test(v)) return ['Questa è la chiave PRIVATA: non darla a nessuno. Serve quella che finisce in .pub', 'This is the PRIVATE key: never give it to anyone. The one ending in .pub is needed'];
   if (/^\/[A-Za-z0-9._\/-]+$/.test(v)) return null;
@@ -262,11 +309,12 @@ const FIELDS = {
       h: ['2 bastano per la casa. Con 4 l\'installazione finisce prima.', '2 are enough for a home. With 4 the installation is faster.'] },
     { k: 'memory', o: '--memory', t: 'slide', d: '2048', stops: [1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384], unit: 'MB', check: int(1024, 4194304), l: ['Memoria', 'Memory'],
       h: ['2048 MB sono 2 GB: vanno bene quasi sempre. 4096 per liste con decine di migliaia di canali.', '2048 MB are 2 GB: almost always fine. 4096 for lists with tens of thousands of channels.'] },
-    { k: 'disk', o: '--disk', t: 'slide', d: (s) => s.recordings ? '12' : '32', stops: [8, 12, 16, 24, 32, 48, 64, 96, 128, 256, 512, 1024], unit: 'GB', check: int(8, 65536), l: ['Disco', 'Disk'],
+    { k: 'disk', o: '--disk', t: 'slide', d: (s) => hasUse(s, 'recordings') ? '12' : '32', stops: [8, 12, 16, 24, 32, 48, 64, 96, 128, 256, 512, 1024], unit: 'GB', check: int(8, 65536), l: ['Disco', 'Disk'],
       h: ['Se registri qui dentro, conta circa 3-5 GB per ogni ora in alta definizione. Dopo si può solo ingrandire.', 'If you record in here, allow about 3-5 GB per hour in high definition. Later it can only grow.'] },
-    { k: 'recordings', o: '--recordings', t: 'text', wide: 1, p: ['vuoto = nel disco del container', 'empty = on the container disk'], check: hostFolder, l: ['Cartella delle registrazioni', 'Recordings folder'],
-      h: ['Per un NAS aggiungilo prima in Datacenter › Storage. Se lì si chiama <code>nas</code>, scrivi <code>/mnt/pve/nas/palinsestra</code>. Il backup di Proxmox non comprende questa cartella.',
-        'For a NAS, first add it in Datacenter › Storage. If it is called <code>nas</code> there, write <code>/mnt/pve/nas/palinsestra</code>. The Proxmox backup does not include this folder.'] },
+    { k: 'mounts', o: '--mount', t: 'mounts', acts: ['install', 'folders'], l: ['Cartelle e dischi collegati', 'Linked folders and disks'] },
+    { k: 'unmounts', o: '--unmount', t: 'text', wide: 1, acts: ['folders'], p: '/mnt/video', l: ['Da togliere', 'To remove'],
+      check: (v) => v.split(',').map(toError).find(Boolean) || null,
+      h: ['Il percorso dentro il container, più di uno separati da virgole. Li leggi in Proxmox: clic sul container, <b>Resources</b>, dopo <code>mp=</code>. I file restano dove sono.', 'The path inside the container, more than one separated by commas. Find them in Proxmox: click the container, <b>Resources</b>, after <code>mp=</code>. The files stay where they are.'] },
     { k: 'ipmode', t: 'select', d: 'dhcp', l: ['Indirizzo in rete', 'Network address'], list: [['dhcp', ['Lo dà il router (consigliato)', 'From the router (recommended)']], ['static', ['Lo scelgo io', 'I choose it']]],
       h: ['Con il router, poi conviene riservargli l\'indirizzo: alla fine lo script dice quale.', 'With the router, it is best to reserve the address later: at the end the script says which one.'] },
     { k: 'ip', o: '--ip', t: 'text', must: 1, show: (s) => s.ipmode === 'static', p: '192.168.1.10/24', l: ['Indirizzo fisso', 'Fixed address'],
@@ -276,7 +324,7 @@ const FIELDS = {
       l: ['Indirizzo del router', 'Router address'], h: ['Di solito finisce con .1 o .254.', 'It usually ends with .1 or .254.'] },
     { ...WLTV, wide: 1 },
     { k: 'new', o: '--new', t: 'check', wide: 1, l: ['Ho già un Palinsestra su questo Proxmox e ne voglio un altro', 'I already have a Palinsestra on this Proxmox and want another one'],
-      h: ['Se è spento e ce n\'è già uno, lo script aggiorna quello e lascia stare le scelte qui sopra.', 'If this is off and there is one already, the script updates it and ignores the choices above.'] },
+      h: ['Se è spento e ce n\'è già uno, lo script aggiorna quello: delle scelte qui sopra vale solo l\'elenco di cartelle e dischi.', 'If this is off and there is one already, the script updates it: of the choices above, only the list of folders and disks applies.'] },
 
     { g: 'container', k: 'hostname', o: '--hostname', t: 'text', d: 'palinsestra', check: like(/^(?!-)[A-Za-z0-9-]{1,63}(?<!-)$/, 'Solo lettere, numeri e trattini', 'Only letters, digits and hyphens'), l: ['Nome', 'Name'], h: ['Come lo vedrai nell\'elenco di Proxmox.', 'How it appears in the Proxmox list.'] },
     { g: 'container', k: 'id', o: '--id', t: 'text', num: 1, p: ['il primo libero', 'the first free one'], check: int(100, 999999999), l: ['Numero del container', 'Container number'], h: ['Da 100 in su, non ancora usato.', 'From 100 up, not in use yet.'] },
@@ -313,16 +361,19 @@ const FIELDS = {
       h: [`Per un NAS o un altro disco, prima va collegato a questo sistema: <a href="${GUIDE}mount-point.md">come si fa</a>. Poi scrivi qui la cartella, per esempio <code>/mnt/recordings</code>.`, `For a NAS or another disk, connect it to this system first: <a href="${GUIDE}mount-point.md">how to</a> (in Italian). Then write the folder here, for example <code>/mnt/recordings</code>.`] },
     { k: 'port', o: '--port', t: 'text', num: 1, d: '8750', check: int(1024, 65535), l: ['Porta del server', 'Server port'], h: PORT_HINT },
     WLTV,
+    { g: 'folders', k: 'backups', o: '--backups', t: 'text', wide: 1, p: ['vuoto = insieme ai dati', 'empty = with the data'], check: folder, l: ['Cartella delle copie di sicurezza', 'Backup folder'], h: ['Il server copia da solo i suoi archivi. Meglio su un altro disco o su un NAS.', 'The server copies its databases by itself. Better on another disk or on a NAS.'] },
+    { g: 'folders', k: 'playlists', o: '--playlists', t: 'text', wide: 1, p: ['vuoto = insieme ai dati', 'empty = with the data'], check: folder, l: ['Cartella dei file di playlist', 'Playlist files folder'], h: ['Solo se le tue liste sono file. Al server basta poterla leggere.', 'Only if your lists are files. The server only needs to read it.'] },
     { k: 'dryrun', o: '--dry-run', t: 'check', l: ['Fammi solo vedere', 'Just show me'], h: ['Scrive che cosa farebbe, senza installare nulla.', 'Writes what it would do, without installing anything.'] },
   ],
   docker: [
     { k: 'base', only: 'compose', t: 'text', wide: 1, must: 1, d: '/srv/palinsestra', check: folder, l: ['Cartella dei dati', 'Data folder'],
       h: ['Playlist, impostazioni, password e token, in cartelle normali e mai in volumi nascosti: per il backup basta copiarla. Su un NAS Synology, per esempio, <code>/volume1/docker/palinsestra</code>.', 'Playlists, settings, passwords and token, in normal folders and never in hidden volumes: for a backup, just copy it. On a Synology NAS, for example, <code>/volume1/docker/palinsestra</code>.'] },
     { k: 'recordings', o: '--recordings', t: 'text', wide: 1, p: ['vuoto = insieme ai dati', 'empty = with the data'], check: folder, l: ['Cartella delle registrazioni', 'Recordings folder'], h: ['Un disco più grande, se ce l\'hai. Deve poterci scrivere l\'utente del server.', 'A bigger disk, if you have one. The server user must be able to write there.'] },
-    { k: 'backups', only: 'compose', t: 'text', wide: 1, p: ['vuoto = insieme ai dati', 'empty = with the data'], check: folder, l: ['Cartella delle copie di sicurezza', 'Backup folder'], h: ['Il server copia da solo i suoi archivi. Meglio su un altro disco o su un NAS.', 'The server copies its databases by itself. Better on another disk or on a NAS.'] },
     { k: 'port', o: '--port', t: 'text', num: 1, d: '8750', check: int(1, 65535), l: ['Porta', 'Port'], h: PORT_HINT },
     { k: 'timezone', o: '--timezone', t: 'text', zones: 1, d: () => mode() === 'compose' ? zoneHere : '', p: 'Europe/Rome', check: zone, l: ['Fuso orario', 'Time zone'], h: ['Conta per l\'ora delle registrazioni.', 'It matters for recording times.'] },
     { ...WLTV, wide: 1 },
+    { g: 'folders', k: 'backups', o: '--backups', t: 'text', wide: 1, p: ['vuoto = insieme ai dati', 'empty = with the data'], check: folder, l: ['Cartella delle copie di sicurezza', 'Backup folder'], h: ['Il server copia da solo i suoi archivi. Meglio su un altro disco o su un NAS.', 'The server copies its databases by itself. Better on another disk or on a NAS.'] },
+    { g: 'folders', k: 'playlists', o: '--playlists', t: 'text', wide: 1, p: ['vuoto = insieme ai dati', 'empty = with the data'], check: folder, l: ['Cartella dei file di playlist', 'Playlist files folder'], h: ['Solo se le tue liste sono file. Al server basta poterla leggere.', 'Only if your lists are files. The server only needs to read it.'] },
     { g: 'user', only: 'compose', k: 'uid', t: 'text', num: 1, must: 1, d: '1000', check: int(1, 2147483647), l: ['Numero utente (UID)', 'User number (UID)'], h: ['Chi possiede le cartelle. Lo dice il comando <code>id</code>.', 'Who owns the folders. The <code>id</code> command tells you.'] },
     { g: 'user', only: 'compose', k: 'gid', t: 'text', num: 1, must: 1, d: '1000', check: int(1, 2147483647), l: ['Numero gruppo (GID)', 'Group number (GID)'], h: ['Anche questo lo dice <code>id</code>.', 'Also shown by <code>id</code>.'] },
     { g: 'server', only: 'compose', k: 'minfree', t: 'text', num: 1, d: '5', unit: 'GB', check: int(0, 100000), l: ['Spazio da lasciare libero', 'Space to keep free'], h: ['Sotto questa soglia il server smette di registrare.', 'Below this the server stops recording.'] },
@@ -372,6 +423,7 @@ FIELDS.tv = [
   { k: 'address', t: 'text', d: '' },
 ];
 const GROUPS = {
+  folders: [['Altre cartelle', 'Other folders'], ['copie di sicurezza, file di playlist', 'backups, playlist files']],
   container: ['Container', ['nome, numero, storage, fuso orario, porta', 'name, number, storage, time zone, port']],
   network: [['Rete', 'Network'], ['bridge, VLAN, DNS, IPv6, MTU, MAC', 'bridge, VLAN, DNS, IPv6, MTU, MAC']],
   access: [['Accesso', 'Access'], ['password, chiave SSH', 'password, SSH key']],
@@ -389,7 +441,7 @@ const TARGETS = {
   tv: [['TV e telefoni', 'TVs and phones'], ['Fire TV, Android TV, TV LG, telefoni: l\'app, non il server.', 'Fire TV, Android TV, LG TV, phones: the app, not the server.'],
     '<rect x="3" y="7" width="27" height="19" rx="3"/><path d="M11 32h9"/><rect x="25" y="16" width="12" height="20" rx="3" fill="currentColor"/>'],
 };
-const ACTIONS = { install: ['Installare', 'Install'], update: ['Aggiornare', 'Update'], uninstall: ['Eliminare', 'Remove'] };
+const ACTIONS = { install: ['Installare', 'Install'], update: ['Aggiornare', 'Update'], folders: ['Cartelle e dischi', 'Folders and disks'], uninstall: ['Eliminare', 'Remove'] };
 const MODES = {
   auto: [['Automatica', 'Automatic'], ['Scegli qui sotto. Il comando poi non fa domande.', 'Choose below. The command then asks no questions.']],
   command: [['Automatica', 'Automatic'], ['Scegli qui sotto. Il comando scarica, configura e avvia.', 'Choose below. The command downloads, configures and starts.']],
@@ -411,16 +463,20 @@ function state() {
   for (const f of FIELDS[S.target]) if (mine[f.k] === undefined) out[f.k] = start(f, out);
   return out;
 }
-const visible = (f, s) => (!f.only || f.only === mode()) && (!f.show || f.show(s));
+const visible = (f, s) => (f.acts || ['install']).includes(S.action) && (!f.only || f.only === mode()) && (!f.show || f.show(s));
 const configuring = () => S.target !== 'tv' && S.action === 'install' && mode() !== 'wizard';
+const foldersOnly = () => S.target === 'proxmox' && S.action === 'folders';
+const editing = () => configuring() || foldersOnly();
 function problems(s) {
+  const list = [];
   if (S.action !== 'install') {
     const e = S.ids && int(100, 999999999)(S.ids);
-    return S.target === 'proxmox' && e ? [{ f: { k: 'ids', l: ['Numero del container', 'Container number'] }, e }] : [];
+    if (S.target === 'proxmox' && e) list.push({ f: { k: 'ids', l: ['Numero del container', 'Container number'] }, e });
+    if (foldersOnly() && !s.mounts && !s.unmounts) list.push({ f: { k: 'add-folder', l: ['Cartelle e dischi', 'Folders and disks'] }, e: ['aggiungine o togline almeno uno', 'add or remove at least one'] });
   }
-  if (!configuring()) return [];
-  const list = [];
+  if (!editing()) return list;
   for (const f of FIELDS[S.target]) {
+    if (f.t === 'mounts' && visible(f, s)) { list.push(...mountProblems(rows(s.mounts))); continue; }
     if (!visible(f, s) || f.t === 'check' || f.t === 'select') continue;
     const v = s[f.k];
     const e = v === '' ? (f.must || (f.d && f.t !== 'slide' && start(f, s) !== '') || f.t === 'slide' ? ['Qui serve un valore', 'A value is needed here'] : null) : f.check?.(v);
@@ -433,15 +489,20 @@ function problems(s) {
 const num = (ip) => ip.split('.').reduce((n, p) => n * 256 + +p, 0);
 function warnings(s) {
   const w = [];
-  if (!configuring()) return w;
+  if (!editing()) return w;
   const bad = problems(s).length;
+  if (S.target === 'proxmox' && !bad && s.mounts) {
+    w.push(['Il backup di Proxmox non comprende le cartelle e i dischi collegati: salvali a parte.', 'The Proxmox backup does not include linked folders and disks: save them separately.']);
+    if (rows(s.mounts).some((m) => !isDisk(m) && m.use === 'backups' && !m.from.startsWith('/mnt/pve/'))) w.push(['Una copia sullo stesso disco di Proxmox si rompe insieme a lui: meglio un NAS o un altro disco.', 'A backup on the same disk as Proxmox breaks together with it: a NAS or another disk is better.']);
+  }
+  if (foldersOnly()) return w;
   if (S.target === 'proxmox' && !bad) {
     if (s.ipmode === 'static') {
       const [a, m] = s.ip.split('/'), size = 2 ** (32 - m);
       if (Math.floor(num(a) / size) !== Math.floor(num(s.gateway) / size)) w.push(['Indirizzo e router non sembrano della stessa rete: ricontrolla i numeri.', 'Address and router do not seem to be on the same network: check the numbers.']);
       if (+m === 32) w.push(['Con /32 il container di solito non raggiunge il router: in casa si usa /24.', 'With /32 the container usually cannot reach the router: at home /24 is used.']);
     }
-    if (!s.recordings && +s.disk < 16) w.push(['Con meno di 16 GB e le registrazioni qui dentro lo spazio finisce subito.', 'With less than 16 GB and recordings in here, space runs out quickly.']);
+    if (!hasUse(s, 'recordings') && +s.disk < 16) w.push(['Con meno di 16 GB e le registrazioni qui dentro lo spazio finisce subito.', 'With less than 16 GB and recordings in here, space runs out quickly.']);
   }
   if (S.target === 'docker' && +s.port < 1024 && !bad) w.push(['Le porte sotto 1024 spesso sono già usate dal NAS stesso.', 'Ports below 1024 are often already used by the NAS itself.']);
   if (s.recordings && !bad) w.push(['Le registrazioni in quella cartella non entrano nel backup del server: salvale a parte.', 'Recordings in that folder are not part of the server backup: save them separately.']);
@@ -455,10 +516,12 @@ function options(s) {
   for (const f of FIELDS[S.target]) {
     if (!visible(f, s) || (!f.o && !f.no)) continue;
     const v = s[f.k];
-    if (f.t === 'check') { if (v && f.o) o.push(f.o); if (!v && f.no) o.push(f.no); }
+    if (f.t === 'mounts') o.push(...rows(v).map((m) => `${f.o} ${mountArg(m)}`));
+    else if (f.k === 'unmounts') { if (v) o.push(...v.split(',').map((x) => `${f.o} ${tidy(x)}`)); }
+    else if (f.t === 'check') { if (v && f.o) o.push(f.o); if (!v && f.no) o.push(f.no); }
     else if (v !== '' && v !== start(f, s)) o.push(`${f.o} ${f.quote ? quote(v) : v}`);
   }
-  if (['auto', 'dhcp'].includes(s.ipv6mode)) o.push('--ipv6 ' + s.ipv6mode);
+  if (S.action === 'install' && ['auto', 'dhcp'].includes(s.ipv6mode)) o.push('--ipv6 ' + s.ipv6mode);
   return o;
 }
 const FETCH = `{ command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
@@ -468,7 +531,7 @@ function command(s) {
   const lang = '--lang ' + L(['it', 'en']);
   const id = S.ids ? ['--id ' + S.ids] : [];
   if (S.target === 'proxmox') {
-    const o = S.action === 'install' ? (mode() === 'wizard' ? ['--wizard'] : options(s)) : S.action === 'update' ? ['--update', ...id] : ['--uninstall', ...id];
+    const o = S.action === 'install' ? (mode() === 'wizard' ? ['--wizard'] : options(s)) : foldersOnly() ? ['--update', ...id, ...options(s)] : S.action === 'update' ? ['--update', ...id] : ['--uninstall', ...id];
     return [`bash <(curl -fsSL ${RAW}) ${lang}`, ...o].join(' ');
   }
   const script = S.target === 'linux' ? '$(command -v sudo) ~/Palinsestra/install/server-linux.sh' : '~/Palinsestra/install/server-docker.sh';
@@ -488,7 +551,8 @@ function compose(s) {
   if (s.worldlivetv) env.push('PALINSESTRA_WLTV_URL: http://wltv:8765', `PALINSESTRA_WLTV_TOKEN: ${secret}`);
   const vol = [`${base}/data:/data:Z${c('playlist, impostazioni, token', 'playlists, settings, token')}`, `${base}/secrets:/secrets:Z${c('password delle playlist', 'playlist passwords')}`];
   if (s.recordings) vol.push(`${s.recordings.replace(/\/+$/, '')}:/data/recordings`);
-  if (s.backups) vol.push(`${s.backups.replace(/\/+$/, '')}:/data/backups`);
+  if (s.backups) vol.push(`${tidy(s.backups)}:/data/backups`);
+  if (s.playlists) vol.push(`${tidy(s.playlists)}:/data/playlists:ro`);
   const hard = `    read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -537,7 +601,7 @@ function steps(s) {
       `Save the file as ${code('docker-compose.yml')} in ${code(base)}, then from that folder: ${code('sudo docker compose up -d --build')}. In Portainer: Stacks › Add stack › Web editor, and paste.`]));
     out.push(L([`La prima volta costruisce il server e ci vuole qualche minuto. Leggi il token con ${code(`sudo cat ${base}/data/server-token`)} e apri ${code(`http://INDIRIZZO:${port}`)}`,
       `The first time it builds the server, which takes a few minutes. Read the token with ${code(`sudo cat ${base}/data/server-token`)} and open ${code(`http://ADDRESS:${port}`)}`]));
-    if (s.recordings || s.backups) out.push(L([`Le altre cartelle devono già esistere, ed essere scrivibili dall'utente ${code(s.uid)}.`, `The other folders must already exist and be writable by user ${code(s.uid)}.`]));
+    if (s.recordings || s.backups || s.playlists) out.push(L([`Le altre cartelle devono già esistere, ed essere scrivibili dall'utente ${code(s.uid)}.`, `The other folders must already exist and be writable by user ${code(s.uid)}.`]));
     return out;
   }
   if (S.target === 'proxmox') out.push(L(['Nella pagina di Proxmox fai clic sul nome del nodo, sotto Datacenter, poi su <b>Shell</b>.', 'In the Proxmox page click the node name, under Datacenter, then <b>Shell</b>.']));
@@ -551,12 +615,43 @@ function steps(s) {
   }
   if (S.action === 'install' && mode() === 'wizard') out.push(L(['Rispondi alle domande: frecce per spostarti, Tab per i pulsanti, Invio per confermare. Ogni risposta è già compilata.', 'Answer the questions: arrows to move, Tab for the buttons, Enter to confirm. Every answer is already filled in.']));
   if (configuring() && s.password) out.push(L(['Quando la chiede, scrivi due volte la password: mentre scrivi non si vede nulla.', 'When asked, type the password twice: nothing shows while you type.']));
+  if (foldersOnly()) out.push(L(['Il container si spegne e si riaccende, e il server viene aggiornato: se sta registrando, aspetta che finisca.', 'The container is turned off and on again, and the server is updated: if it is recording, wait until it finishes.']));
   out.push(L(['Aspetta qualche minuto: scorre molto testo, è normale. Ha funzionato se in fondo leggi <b>✓</b>, l\'indirizzo da aprire e il <b>token</b>, la password del server.', 'Wait a few minutes: a lot of text scrolls by, that is normal. It worked if at the bottom you read <b>✓</b>, the address to open and the <b>token</b>, the password of the server.']));
   return out;
 }
 
 /* --------------------------------------------------------------------------------------- disegno */
+// Le righe delle cartelle e dei dischi. Ogni casella ha data-m="riga.parte".
+const DISK_NAME = (v) => v.replace(/^UUID=/, '');
+function mountsHtml(s) {
+  const list = rows(s.mounts), id = (i, part) => `f-m${i}-${part}`;
+  const box = (i, part, label, value, holder, hint) => `<div class="field"><label for="${id(i, part)}">${L(label)}</label><input id="${id(i, part)}" data-m="${i}.${part}" type="text" value="${esc(value)}" placeholder="${esc(L(holder))}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="${id(i, part)}-e ${id(i, part)}-h"><div class="error" id="${id(i, part)}-e"></div><small id="${id(i, part)}-h">${L(hint)}</small></div>`;
+  const row = (m, i) => {
+    const disk = isDisk(m);
+    return `<fieldset class="mount"><legend>${disk ? L(['Disco fisico', 'Physical disk']) : L(['Cartella', 'Folder'])} ${i + 1}</legend><button type="button" class="plain" data-drop="${i}" aria-label="${L([`Togli la riga ${i + 1}`, `Remove row ${i + 1}`])}">${L(['Togli', 'Remove'])}</button>
+<div class="fields">${disk
+    ? box(i, 'from', ['UUID del disco', 'UUID of the disk'], DISK_NAME(m.from), '1234-ABCD', ['Il codice che non cambia mai, neanche in un\'altra porta USB. Va bene anche il nome: <code>LABEL=nome</code>.', 'The code that never changes, even in another USB port. The name works too: <code>LABEL=name</code>.'])
+    : box(i, 'from', ['Cartella di Proxmox', 'Folder of Proxmox'], m.from, '/mnt/pve/nas/palinsestra', ['Se manca, la crea lo script. Per un NAS aggiungilo prima in Datacenter › Storage: se lì si chiama <code>nas</code>, è <code>/mnt/pve/nas/…</code>', 'Created by the script if missing. For a NAS, first add it in Datacenter › Storage: if it is called <code>nas</code> there, it is <code>/mnt/pve/nas/…</code>'])}
+${box(i, 'to', ['Dove nel container', 'Where in the container'], m.to, '/mnt/video', ['Il percorso con cui la vede il container: lo scegli tu.', 'The path the container sees: you choose it.'])}
+<div class="field"><label for="${id(i, 'use')}">${L(['A che cosa serve', 'What it is for'])}</label><select id="${id(i, 'use')}" data-m="${i}.use" aria-describedby="${id(i, 'use')}-e">${Object.entries(USES).map(([k, [name]]) => `<option value="${k}" ${k === m.use ? 'selected' : ''}>${L(name)}</option>`).join('')}</select><div class="error" id="${id(i, 'use')}-e"></div><small>${
+  mustWrite(m) && disk ? L([`Il server scrive solo nella cartella <code>palinsestra/${m.use}</code> del disco: il resto non lo tocca.`, `The server only writes to the <code>palinsestra/${m.use}</code> folder of the disk: the rest is left alone.`])
+  : m.use ? L(['Lo script configura da solo il server.', 'The script sets up the server by itself.']) : L(['Il server non la usa finché non glielo dici.', 'The server does not use it until you tell it to.'])}</small></div>
+${mustWrite(m) ? '' : `<div class="field"><label class="check"><input type="checkbox" id="${id(i, 'ro')}" data-m="${i}.ro" ${m.ro ? 'checked' : ''}><span><b>${L(['Sola lettura', 'Read-only'])}</b><small>${L(['Dal container nessuno può cambiare quei file.', 'Nobody can change those files from the container.'])}</small></span></label></div>`}</div></fieldset>`;
+  };
+  return `<div class="field wide" id="mounts"><h3>${L(['Cartelle e dischi collegati', 'Linked folders and disks'])}</h3>
+<p class="note">${L(['Una cartella di Proxmox, un NAS o un disco USB che il container vede come suoi. Se non ne aggiungi, le registrazioni stanno nel disco del container.', 'A folder of Proxmox, a NAS or a USB disk that the container sees as its own. If you add none, recordings stay on the container disk.'])}</p>
+${list.map(row).join('')}<div class="actions"><button type="button" class="plain" id="f-add-folder" data-add="folder">+ ${L(['Aggiungi una cartella', 'Add a folder'])}</button><button type="button" class="plain" id="f-add-disk" data-add="disk">+ ${L(['Aggiungi un disco fisico', 'Add a physical disk'])}</button></div>
+${list.some(isDisk) ? `<div class="box"><p><b>${L(['Trovare l\'UUID del disco', 'Finding the UUID of the disk'])}</b><br>${L(['Attacca il disco al computer con Proxmox e dai questo comando nella Shell: mostra i dischi e non cambia nulla.', 'Plug the disk into the computer running Proxmox and run this command in the Shell: it shows the disks and changes nothing.'])}</p><code id="list-disks">${esc(LIST_DISKS())}</code><div><button type="button" class="plain" data-copy="${esc(LIST_DISKS())}" data-from="list-disks">${L(['Copia il comando', 'Copy the command'])}</button></div>
+<small>${L(['Il disco non viene mai formattato. Vanno bene ext4, xfs, btrfs, NTFS, exFAT e FAT32. Se è scollegato il container si accende lo stesso; quando lo riattacchi, riavvia Proxmox.', 'The disk is never formatted. ext4, xfs, btrfs, NTFS, exFAT and FAT32 all work. If it is unplugged the container starts anyway; after plugging it back in, restart Proxmox.'])}</small></div>` : ''}
+${list.length ? `<small>${L([`Lo script controlla i permessi prima di creare qualcosa: per Proxmox il server è l\'utente <b>108750</b>. ${guide('mount-point.md', 'Permessi e NAS, passo per passo', '')}`, `The script checks permissions before creating anything: for Proxmox the server is user <b>108750</b>. ${guide('mount-point.md', '', 'Permissions and NAS, step by step (in Italian)')}`])}</small>` : ''}</div>`;
+}
+function setRows(change) {
+  const list = rows(S.values.proxmox.mounts || '');
+  change(list);
+  S.values.proxmox.mounts = unrows(list);
+}
 function fieldHtml(f, s) {
+  if (f.t === 'mounts') return mountsHtml(s);
   const v = s[f.k], id = 'f-' + f.k, hint = f.h ? `<small id="${id}-h">${L(f.h)}</small>` : '';
   const wide = f.wide ? ' wide' : '', about = `aria-describedby="${id}-h ${id}-e"`;
   if (f.t === 'check') return `<div class="field${wide}"><label class="check"><input type="checkbox" id="${id}" data-k="${f.k}" ${v ? 'checked' : ''}><span><b>${L(f.l)}</b>${hint}</span></label></div>`;
@@ -575,7 +670,8 @@ const near = (f, v) => f.stops.reduce((b, x, i) => Math.abs(x - v) < Math.abs(f.
 // Ridisegna i campi: solo quando cambia che cosa si vede, così non si perde il cursore.
 let shape = '';
 function drawForm(s) {
-  const now = JSON.stringify([S.target, S.action, mode(), lang, FIELDS[S.target].filter((f) => visible(f, s)).map((f) => f.k)]);
+  const now = JSON.stringify([S.target, S.action, mode(), lang, FIELDS[S.target].filter((f) => visible(f, s)).map((f) => f.k),
+    foldersOnly() || configuring() ? rows(s.mounts).map((m) => [isDisk(m), m.use]) : 0]);
   if (now === shape) return;
   const keep = document.activeElement?.id, open = new Set([...document.querySelectorAll('#more details[open]')].map((d) => d.dataset.g));
   shape = now;
@@ -585,11 +681,11 @@ function drawForm(s) {
   $('lang').textContent = L(['English', 'Italiano']);
   $('targets').innerHTML = `<legend>${L(TEXT.where)}</legend>` + Object.entries(TARGETS).map(([k, [name, text, art]]) =>
     `<label><input type="radio" name="target" id="t-${k}" value="${k}" ${k === S.target ? 'checked' : ''}><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${art}</svg><b>${L(name)}</b><span>${L(text)}</span></label>`).join('');
-  $('actions').innerHTML = Object.entries(ACTIONS).map(([k, l]) => `<button type="button" id="a-${k}" data-action="${k}" aria-pressed="${k === S.action}">${L(l)}</button>`).join('');
+  $('actions').innerHTML = Object.entries(ACTIONS).filter(([k]) => k !== 'folders' || S.target === 'proxmox').map(([k, l]) => `<button type="button" id="a-${k}" data-action="${k}" aria-pressed="${k === S.action}">${L(l)}</button>`).join('');
   $('modes-box').hidden = S.action !== 'install';
   $('modes').innerHTML = modesOf(S.target).map((k) => `<button type="button" id="m-${k}" data-mode="${k}" aria-pressed="${k === mode()}"><b>${L(MODES[k][0])}</b><span>${L(MODES[k][1])}</span></button>`).join('');
-  $('options').hidden = !configuring();
-  if (configuring()) {
+  $('options').hidden = !editing();
+  if (editing()) {
     const shown = FIELDS[S.target].filter((f) => visible(f, s));
     $('basic').innerHTML = shown.filter((f) => !f.g).map((f) => fieldHtml(f, s)).join('');
     $('more').innerHTML = [...new Set(shown.map((f) => f.g).filter(Boolean))].map((g) =>
@@ -598,7 +694,7 @@ function drawForm(s) {
   $('guided').hidden = configuring();
   $('guided').innerHTML = S.action === 'install'
     ? `<h3>${L(['Qui non c\'è altro da scegliere', 'Nothing else to choose here'])}</h3><p>${L(['Lo script propone una risposta a ogni domanda, controlla ciò che scrivi e alla fine mostra il riepilogo: finché non confermi non cambia nulla.', 'The script suggests an answer to every question, checks what you type and shows a summary at the end: nothing changes until you confirm.'])}</p>`
-    : (S.action === 'update' ? `<p>${L(['Playlist, impostazioni e registrazioni restano come sono.', 'Playlists, settings and recordings stay as they are.'])}${S.target === 'docker' ? ' ' + L([`Se avevi usato il file compose: dalla sua cartella, ${code('sudo docker compose build --pull && sudo docker compose up -d')}`, `If you used the compose file: from its folder, ${code('sudo docker compose build --pull && sudo docker compose up -d')}`]) : ''}</p>`
+    : (foldersOnly() ? `<p>${L(['Aggiungi o togli cartelle e dischi a un Palinsestra già installato. Quelli che ha già restano; per cambiarne uno, scrivilo anche in «Da togliere».', 'Add or remove folders and disks of an installed Palinsestra. The ones it already has stay; to change one, also write it under “To remove”.'])}</p>` : S.action === 'update' ? `<p>${L(['Playlist, impostazioni e registrazioni restano come sono.', 'Playlists, settings and recordings stay as they are.'])}${S.target === 'docker' ? ' ' + L([`Se avevi usato il file compose: dalla sua cartella, ${code('sudo docker compose build --pull && sudo docker compose up -d')}`, `If you used the compose file: from its folder, ${code('sudo docker compose build --pull && sudo docker compose up -d')}`]) : ''}</p>`
       : `<p>${L(['Toglie il server. I tuoi dati vengono tenuti: qui accanto c\'è scritto dove.', 'Removes the server. Your data is kept: the steps say where.'])}</p>`)
       + (S.target === 'proxmox' ? `<div class="field"><label for="f-ids">${L(['Numero del container', 'Container number'])}</label><input id="f-ids" type="text" inputmode="numeric" value="${esc(S.ids)}" placeholder="${L(['vuoto = lo trova da solo', 'empty = found automatically'])}" autocomplete="off"><div class="error" id="f-ids-e"></div><small>${L(['Serve solo se hai più di un Palinsestra su questo Proxmox.', 'Only needed if you have more than one Palinsestra on this Proxmox.'])}</small></div>` : '');
   $('about').innerHTML = `<h3>${L(['Da sapere', 'Good to know'])}</h3>` + `<p>${{
@@ -613,6 +709,7 @@ function drawForm(s) {
   if (keep && document.activeElement?.id !== keep) $(keep)?.focus();
 }
 function draw() {
+  if (S.action === 'folders' && S.target !== 'proxmox') S.action = 'install';
   const s = state(), bad = problems(s);
   drawForm(s);
   document.body.classList.toggle('tv', S.target === 'tv');
@@ -622,6 +719,12 @@ function draw() {
   for (const e of document.querySelectorAll('[data-k]')) {
     if (e === document.activeElement) continue;
     if (e.type === 'checkbox') e.checked = s[e.dataset.k]; else e.value = s[e.dataset.k];
+  }
+  const list = rows(s.mounts || '');
+  for (const e of document.querySelectorAll('[data-m]')) {
+    const [i, part] = e.dataset.m.split('.');
+    if (e === document.activeElement || !list[i]) continue;
+    if (part === 'ro') e.checked = list[i].ro; else e.value = part === 'from' ? DISK_NAME(list[i].from) : list[i][part];
   }
   for (const e of document.querySelectorAll('[data-slide]')) e.value = near(FIELDS[S.target].find((f) => f.k === e.dataset.slide), s[e.dataset.slide]);
   for (const e of document.querySelectorAll('.field .error')) {
@@ -922,9 +1025,15 @@ function fromHash(hash) {
   S.ids = p.get('ids') || '';
   S.values[t] = {};
   for (const f of FIELDS[t]) if (p.has(f.k)) put(t, f, p.get(f.k));
+  oldRecordings(t, p.get('recordings'));
   return true;
 }
+// Fino al 31/12/2026 per Proxmox c'era solo la cartella delle registrazioni.
+function oldRecordings(t, dir) {
+  if (t === 'proxmox' && dir && !S.values.proxmox.mounts) S.values.proxmox.mounts = unrows([{ from: String(dir), to: USES.recordings[1], ro: false, use: 'recordings' }]);
+}
 function put(t, f, v) {
+  if (f.t === 'mounts') { S.values[t][f.k] = unrows(rows(String(v).slice(0, 8000)).slice(0, 50)); return; }
   if (f.t === 'check') S.values[t][f.k] = v === true || v === 'true';
   else if (f.t !== 'select' || f.list.some(([x]) => x === v)) S.values[t][f.k] = String(v).slice(0, 2000);
 }
@@ -937,7 +1046,8 @@ function fromCommand(text) {
   const t = { 'proxmox-lxc': 'proxmox', 'server-linux': 'linux', 'server-docker': 'docker' }[name[1]];
   const words = (text.slice(name.index + name[0].length).replace(/^\)/, '').match(/'[^']*'|"[^"]*"|[^\s\\]+/g) || []).map((w) => w.replace(/^(['"])(.*)\1$/, '$2'));
   const values = {}, unknown = [];
-  let action = 'install', how = modesOf(t)[0], ids = '';
+  let action = 'install', how = modesOf(t)[0], ids = '', recordings = '';
+  const mounts = [], unmounts = [];
   for (let i = 0; i < words.length; i++) {
     const w = words[i], f = FIELDS[t].find((x) => x.o === w || x.no === w);
     if (w === '--lang') { lang = words[++i] === 'en' ? 1 : 0; }
@@ -945,11 +1055,22 @@ function fromCommand(text) {
     else if (w === '--uninstall') action = 'uninstall';
     else if (w === '--update') { if (t === 'proxmox') action = 'update'; }
     else if (w === '--yes' || w === '-y') continue;
+    else if (t === 'proxmox' && w === '--recordings') recordings = words[++i] ?? '';
+    else if (w === '--unmount' && f) unmounts.push(words[++i] ?? '');
+    else if (f?.t === 'mounts') {
+      const [from = '', to = '', ...rest] = (words[++i] ?? '').split(':');
+      mounts.push({ from, to, ro: rest.includes('ro'), use: rest.find((x) => x && USES[x]) || '' });
+      unknown.push(...rest.filter((x) => x !== 'ro' && !USES[x]));
+    }
     else if (!f) unknown.push(w);
     else if (f.t === 'check') values[f.k] = f.o === w;
     else values[f.k] = words[++i] ?? '';
   }
   if (unknown.length) return [`Non conosco: ${unknown.join(' ')}`, `Unknown: ${unknown.join(' ')}`];
+  if (mounts.length) values.mounts = unrows(mounts);
+  if (unmounts.length) values.unmounts = unmounts.join(',');
+  if (action === 'update' && (mounts.length || unmounts.length)) action = 'folders';
+  for (const k in values) if (values[k] === 'default') delete values[k];
   if (action !== 'install') { ids = values.id || ''; delete values.id; }
   if (values.ip === 'dhcp') delete values.ip;
   if (values.ip) values.ipmode = 'static';
@@ -957,6 +1078,7 @@ function fromCommand(text) {
   Object.assign(S, { target: t, action, ids });
   S.modes[t] = how;
   S.values[t] = values;
+  oldRecordings(t, recordings);
   return null;
 }
 
@@ -980,6 +1102,15 @@ document.addEventListener('input', (e) => {
   if (t.name === 'target') S.target = t.value;
   else if (t.id === 'f-ids') S.ids = t.value.trim();
   else if (t.dataset.slide) { const f = FIELDS[S.target].find((x) => x.k === t.dataset.slide); S.values[S.target][f.k] = String(f.stops[t.value]); }
+  else if (t.dataset.m) {
+    const [i, part] = t.dataset.m.split('.');
+    setRows((list) => {
+      const m = list[i], v = t.type === 'checkbox' ? t.checked : t.value.trim();
+      if (part === 'from' && isDisk(m)) m.from = /^(UUID|LABEL)=/.test(v) ? v : 'UUID=' + v;
+      else if (part === 'use') { if (!m.to || m.to === USES[m.use][1]) m.to = USES[v][1]; m.use = v; if (mustWrite(m)) m.ro = false; }
+      else m[part] = v;
+    });
+  }
   else if (t.dataset.k) S.values[S.target][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value.trim();
   else return;
   draw();
@@ -988,7 +1119,15 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.tv) { const [k, v] = b.dataset.tv.split('='), mine = S.values.tv; if (k === 'device' && v !== mine.device) S.values.tv = { address: mine.address, via: mine.via }; S.values.tv[k] = v; draw(); }
+  else if (b.dataset.from) copyText(b.dataset.copy, ['Comando copiato: ora incollalo nella Shell di Proxmox.', 'Command copied: now paste it in the Proxmox Shell.'], $(b.dataset.from));
   else if (b.dataset.copy) copyText(b.dataset.copy, ['Indirizzo copiato.', 'Address copied.'], document.querySelector('#tv-result .address'));
+  else if (b.dataset.add) {
+    let i;
+    // Quasi sempre la prima serve per le registrazioni.
+    setRows((list) => { const use = list.some((m) => m.use === 'recordings') || foldersOnly() ? '' : 'recordings'; i = list.push({ from: b.dataset.add === 'disk' ? 'UUID=' : '', to: USES[use][1], ro: false, use }) - 1; });
+    draw(); $(`f-m${i}-from`)?.focus();
+  }
+  else if (b.dataset.drop) { setRows((list) => list.splice(+b.dataset.drop, 1)); draw(); $('f-add-folder').focus(); }
   else if (b.dataset.action) { S.action = b.dataset.action; draw(); }
   else if (b.dataset.mode) { S.modes[S.target] = b.dataset.mode; draw(); }
   else if (b.dataset.go) { const f = $(b.dataset.go), d = f?.closest('details'); if (d) d.open = true; f?.focus(); f?.scrollIntoView({ block: 'center' }); }
@@ -1036,6 +1175,7 @@ if (!fromHash(location.hash)) {
       S = s;
       Object.assign(s, { target: old.target, action: old.action, ids: String(old.ids || '') });
       for (const t in FIELDS) { s.modes[t] = old.modes?.[t]; for (const f of FIELDS[t]) if (old.values?.[t]?.[f.k] !== undefined) put(t, f, old.values[t][f.k]); }
+      oldRecordings('proxmox', old.values?.proxmox?.recordings);
     }
   } catch { /* nulla di salvato, o non leggibile */ }
 }

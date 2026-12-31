@@ -71,29 +71,27 @@ comando. I casi più comuni sono [in fondo](#se-qualcosa-non-va).
 Poi continua con [Usare il server](usare-server.md): aggiungi le playlist e [colleghi TV, telefoni e
 computer](collegare-tutto.md).
 
-## 3. Registrare su un NAS o su un altro disco
+## 3. Usare un disco USB, un NAS o un'altra cartella
 
 Senza altre indicazioni le registrazioni stanno nel disco del container, che è di 32 GB: bastano per poche ore di canali in alta definizione.
-Per usare un NAS:
 
-1. In Proxmox apri **Datacenter › Storage › Add** e scegli **NFS** (oppure **SMB/CIFS**).
-2. In **ID** scrivi un nome corto, per esempio `nas`. In **Server** l'indirizzo del NAS. In **Export** (o **Share**) scegli la
-   cartella dall'elenco. In **Content** scegli **Backup**: così lo stesso NAS è pronto anche per i backup. Premi **Add**.
-3. Dai al server il [permesso di scriverci](mount-point.md#-i-permessi): è il passo che quasi tutti saltano.
-4. Lancia il comando aggiungendo la cartella, che verrà creata:
+Nella [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=proxmox) premi **Aggiungi una cartella** o **Aggiungi un
+disco fisico**: per ognuno scegli **che cosa** collegare, **dove** farlo comparire dentro il container e **a che cosa serve**. Se il container
+c'è già, scegli prima **Cartelle e dischi**. Passo per passo, UUID del disco compreso:
+[Mount point, la strada breve](mount-point.md#-container-la-strada-breve).
 
-```sh
-bash <(curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh) --lang it --recordings /mnt/pve/nas/palinsestra
-```
+Per un **NAS** servono prima due cose:
 
-`/mnt/pve/nas` è il posto in cui Proxmox mostra lo storage chiamato `nas`. Lo script controlla di poterci scrivere **prima** di
-creare qualcosa.
+1. In Proxmox apri **Datacenter › Storage › Add** e scegli **NFS** (oppure **SMB/CIFS**). In **ID** scrivi un nome corto, per esempio
+   `nas`. In **Server** l'indirizzo del NAS. In **Export** (o **Share**) scegli la cartella dall'elenco. In **Content** scegli **Backup**:
+   così lo stesso NAS è pronto anche per i backup. Premi **Add**.
+2. Dai al server il [permesso di scriverci](mount-point.md#-i-permessi): è il passo che quasi tutti saltano.
 
-**Il container c'è già?** L'opzione vale solo quando lo si crea. Per aggiungere la cartella dopo:
-[Mount point](mount-point.md#-container-una-cartella-di-proxmox-o-di-un-nas).
+La cartella da scrivere nella pagina è `/mnt/pve/nas/palinsestra`: `/mnt/pve/nas` è il posto in cui Proxmox mostra lo storage chiamato `nas`.
+Lo script controlla di poterci scrivere **prima** di creare qualcosa.
 
 > [!WARNING]
-> **Le registrazioni su un NAS o in una cartella di Proxmox non entrano nel backup di Proxmox.**
+> **Ciò che sta su un NAS, su un disco USB o in una cartella di Proxmox non entra nel backup di Proxmox.**
 > [Che cosa entra e che cosa no](backup.md#-che-cosa-entra-nel-backup-di-proxmox).
 
 ## 4. Aggiornare
@@ -118,11 +116,14 @@ Si aggiungono in fondo al comando, una dopo l'altra. La [pagina dei comandi](htt
 | `--id 120` | numero del container | il primo libero |
 | `--hostname tv` | nome | `palinsestra` |
 | `--cores 4` · `--memory 4096` | processori · memoria in MB | 2 · 2048 |
-| `--disk 64` | disco, in GB | 32, oppure 12 con `--recordings` |
+| `--disk 64` | disco, in GB | 32, oppure 12 se le registrazioni vanno altrove |
 | `--swap 1024` | memoria di scorta sul disco, in MB | 512 |
 | `--storage NOME` | su quale storage metterlo | `local-lvm` o `local-zfs`, altrimenti quello con più spazio |
 | `--template-storage NOME` | dove tenere il modello di Debian scaricato | `local` |
-| `--recordings /percorso` | cartella di Proxmox o di un NAS per le registrazioni | il disco del container |
+| `--mount DA:DOVE[:ro][:USO]` | collega una cartella di Proxmox, un NAS o un disco (`UUID=…`): [come si scrive](mount-point.md#-container-la-strada-breve). Si ripete, e vale anche per un container che c'è già | nessuna |
+| `--unmount DOVE` | toglie un collegamento da un container che c'è già; i file restano | |
+| `--list-disks` | elenca i dischi con il loro UUID, senza fare altro | |
+| `--recordings /percorso` | scorciatoia per `--mount /percorso:/mnt/recordings:recordings`, solo quando si crea | il disco del container |
 | `--port 8751` | porta del server | 8750 |
 | `--worldlivetv` | aggiunge i [canali WorldLiveTV](worldlivetv.md) | non ci sono |
 | `--ip 192.168.1.10/24 --gateway 192.168.1.1` | indirizzo fisso deciso da te; `gateway` è l'indirizzo del router | lo dà il router |
@@ -155,7 +156,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestr
 
 È l'unica volta in cui chiede conferma: scrivi `s` e premi Invio. Prima di eliminare salva playlist, impostazioni, utenti e token in un file dentro
 `/root` di Proxmox, e te ne dice il nome ([come rimetterli](backup.md#rimettere-i-dati-in-un-container-nuovo)). Le registrazioni **dentro** il container vanno perse,
-quelle su un NAS restano.
+quelle su un NAS o su un disco USB restano.
 
 ## Che cosa fa di preciso
 
@@ -180,6 +181,7 @@ Serve Proxmox VE 8 o successivo; consigliato il 9. La versione 8 non riceve più
 | «Il container non ha ricevuto un indirizzo dal router» | il router non li dà da solo, o la rete è un'altra: aggiungi `--ip` e `--gateway`, oppure `--bridge` o `--vlan` |
 | «ha un indirizzo ma non raggiunge Internet» | controlla che `--gateway` sia l'indirizzo del router; prova `--dns 1.1.1.1` |
 | «restano … GB e ne servono …» | aggiungi `--disk 12`, oppure `--storage` con un altro nome |
+| «Il disco UUID=… non c'è» | controlla che sia attaccato e acceso, poi rifai [l'elenco](mount-point.md#trovare-luuid-di-un-disco-usb) |
 | «Il server non potrebbe scrivere in …» | [i permessi](mount-point.md#-i-permessi) |
 | Finito bene, ma la pagina non si apre | il computer dev'essere nella [stessa rete](parole.md#capire-se-due-dispositivi-sono-nella-stessa-rete). Se usi il firewall di Proxmox: [la regola](server-da-zero.md#il-firewall-di-proxmox) |
 | Dopo un riavvio di Proxmox il container resta spento | spesso il NAS si collega più tardi: [come rimediare](mount-point.md#se-il-nas-è-spento) |

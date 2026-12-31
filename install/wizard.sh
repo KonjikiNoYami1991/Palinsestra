@@ -105,7 +105,7 @@ ask_option() {
     fi
     if error="$(set_option "$4" "$now" 2>&1)"; then set_option "$4" "$now"; return 0; fi
     error="${error#*✗ }"
-    error="${error#"$4": }"
+    error="${error#--*: }"
     ui_error "${error^}"
   done
   return 1

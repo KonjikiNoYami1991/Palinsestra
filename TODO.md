@@ -114,6 +114,9 @@ esperienza d'uso, mai la loro implementazione.
 - [x] `server-linux.sh`: `--port`, `--recordings`, `--worldlivetv`
 - [x] Pagina che compone comandi e `docker-compose.yml` (`site/`), installazione guidata `--wizard` per Proxmox, Linux e Docker,
       cartelle e file con nomi inglesi, vecchi nomi migrati (richieste utente)
+- [x] Cartelle e dischi fisici collegati all'LXC, con percorso a scelta dentro il container (richiesta utente): `--mount`, `--unmount` e
+      `--list-disks` in `proxmox-lxc.sh`, righe nella pagina; `--backups` e `--playlists` per Linux e Docker
+- [ ] Provare con un disco USB e un NAS veri: finora solo USB emulati in un Proxmox virtuale
 - [x] macOS: con la sandbox della versione release controllare playlist da percorso, istantanee e sidecar WorldLiveTV
       Risolto togliendo la sandbox (l'app si distribuisce fuori dall'App Store); resta la prova su un Mac vero
 - [x] App: guide EPG a parte, da link o file (`app/lib/src/ui/guides_dialog.dart`)

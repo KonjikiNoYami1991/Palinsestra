@@ -45,7 +45,7 @@ Non serve spegnere nulla: Proxmox fa un'istantanea e copia quella.
 | Disco principale del container (**Root Disk**): programma, playlist, impostazioni, token | ✅ sì |
 | Registrazioni rimaste sul disco principale | ✅ sì, e lo ingrossano |
 | Container: disco in più (**Mount Point** creato in uno storage) | ❌ **no**, finché non spunti **Backup** su quel mount point |
-| Container: cartella di Proxmox o di un NAS (`pct set … -mp0 /…`) | ❌ **mai** |
+| Container: cartella di Proxmox, NAS o disco USB collegati (`--mount`, `pct set … -mp0 /…`) | ❌ **mai** |
 | VM: tutti i suoi dischi | ✅ sì, tranne quelli a cui hai tolto **Backup** |
 | VM: cartella di un NAS (NFS, SMB) o virtiofs | ❌ **mai**: non è un disco della VM |
 

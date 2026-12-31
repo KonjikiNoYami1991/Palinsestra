@@ -142,6 +142,7 @@ Da adesso il server si accende da solo insieme al sistema. Si possono aggiungere
 | Opzione | Che cosa fa |
 |---|---|
 | `--recordings /mnt/recordings` | registra in un'altra cartella: [prima va collegata](mount-point.md) |
+| `--backups /mnt/backups` · `--playlists /mnt/playlists` | lo stesso, per le copie di sicurezza e per i file di playlist |
 | `--wizard` | installazione guidata: una domanda alla volta |
 | `--port 8751` | usa un'altra porta |
 | `--worldlivetv` | aggiunge i [canali WorldLiveTV](worldlivetv.md) |

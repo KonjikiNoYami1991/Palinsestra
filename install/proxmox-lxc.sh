@@ -48,6 +48,7 @@ Che cosa fare
   --new               crea un altro container, anche se ce n'è già uno
   --uninstall         elimina il container, dopo aver salvato i dati (chiede conferma)
   --id NUMERO         quale container (con --new: il numero da dargli)
+  --list-disks        elenca i dischi collegati e l'UUID da scrivere in --mount
   --dry-run           mostra che cosa farebbe, senza fare nulla
   --yes               con --uninstall, non chiede conferma
   --lang it           lingua dei messaggi: it o en
@@ -62,6 +63,7 @@ Come crearlo
   --template-storage NOME
                       storage per il modello di Debian (local)
   --recordings DIR    cartella dell'host, anche di un NAS, in cui registrare
+                      (come --mount DIR:/mnt/recordings:recordings)
   --port N            porta del server (8750)
   --worldlivetv       aggiunge i canali WorldLiveTV
   --no-onboot         non accenderlo da solo insieme a Proxmox
@@ -70,6 +72,16 @@ Come crearlo
   --timezone ZONA     fuso orario, per esempio Europe/Rome (quello di Proxmox)
   --ask-password      chiede una password per root (senza, si entra con pct enter)
   --ssh-key CHIAVE    chiave pubblica SSH di root, o il file che la contiene
+
+Cartelle e dischi, da ripetere quanto serve; valgono anche per un container che c'è già
+  --mount DA:DOVE[:ro][:USO]
+                      DA    cartella di Proxmox, oppure un disco: UUID=… o LABEL=…
+                      DOVE  percorso dentro il container, per esempio /mnt/video
+                      ro    sola lettura
+                      USO   recordings, backups o playlists: dice al server di usarla
+  --unmount DOVE      toglie il collegamento; i file restano dove sono
+  Per esempio: --mount UUID=1234-ABCD:/mnt/usb:recordings
+  I dischi non vengono mai formattati.
 
 Rete
   --bridge NOME       bridge (il primo, di solito vmbr0)
@@ -97,6 +109,7 @@ What to do
   --new               creates another container, even if there is one already
   --uninstall         deletes the container, after saving the data (asks for confirmation)
   --id NUMBER         which container (with --new: the number to give it)
+  --list-disks        lists the connected disks and the UUID to write in --mount
   --dry-run           shows what it would do, without doing anything
   --yes               with --uninstall, skips the confirmation
   --lang en           language of the messages: it or en
@@ -111,6 +124,7 @@ How to create it
   --template-storage NAME
                       storage for the Debian template (local)
   --recordings DIR    folder of the host, also on a NAS, to record into
+                      (same as --mount DIR:/mnt/recordings:recordings)
   --port N            port of the server (8750)
   --worldlivetv       adds the WorldLiveTV channels
   --no-onboot         do not start it together with Proxmox
@@ -119,6 +133,16 @@ How to create it
   --timezone ZONE     time zone, for example Europe/Rome (the one of Proxmox)
   --ask-password      asks for a root password (without it, use pct enter)
   --ssh-key KEY       SSH public key for root, or the file containing it
+
+Folders and disks, repeat as needed; they also apply to an existing container
+  --mount FROM:TO[:ro][:USE]
+                      FROM  folder of Proxmox, or a disk: UUID=… or LABEL=…
+                      TO    path inside the container, for example /mnt/video
+                      ro    read-only
+                      USE   recordings, backups or playlists: tells the server to use it
+  --unmount TO        removes the connection; the files stay where they are
+  For example: --mount UUID=1234-ABCD:/mnt/usb:recordings
+  Disks are never formatted.
 
 Network
   --bridge NAME       bridge (the first one, usually vmbr0)
@@ -141,6 +165,7 @@ EOF
 ACTION=auto CTID="" NAME=palinsestra CORES=2 MEMORY=2048 DISK="" STORAGE="" RECORDINGS="" PORT=8750 WLTV=0
 ONBOOT=1 BRIDGE="" IP=dhcp GATEWAY="" DNS="" VLAN="" KEEP=0 CREATE_OPTS=0
 SWAP=512 TEMPLATE_STORAGE="" PROTECTION=0 TAGS=palinsestra ZONE=host ASK_PASSWORD=0 SSH_KEY="" IPV6="" GATEWAY6="" SEARCH="" MTU="" MAC="" WIZARD=0
+MOUNTS=() UNMOUNTS=() # MOUNTS: «da|dove|ro|uso», come in --mount
 
 need() { [ -n "${2:-}" ] || die "$1: manca il valore (vedi --help)" "$1: missing value (see --help)"; }
 number() { # NOME VALORE MIN MAX
@@ -152,6 +177,7 @@ number() { # NOME VALORE MIN MAX
 }
 # set_option OPZIONE VALORE: controlla il valore e lo tiene; vuoto = torna alla scelta di partenza.
 # Vale per le opzioni nel comando e per le risposte della procedura guidata.
+# shellcheck disable=SC2034 # FROM e TO li legge la procedura guidata
 set_option() {
   local v="$2"
   case "$1" in
@@ -169,6 +195,10 @@ set_option() {
     --storage) STORAGE="$v" ;;
     --template-storage) TEMPLATE_STORAGE="$v" ;;
     --recordings) check_recordings "${v%/}" ;;
+    --mount) add_mount "$v" ;;
+    --mount-from) check_from "$v"; FROM="$CHECKED" ;;
+    --mount-to) check_to "$v"; TO="$CHECKED" ;;
+    --unmount) check_to "$v"; UNMOUNTS+=("$CHECKED") ;;
     --port) number "$1" "$v" 1024 65535; PORT="$v" ;;
     --tags)
       v="palinsestra${v:+;${v//,/;}}"
@@ -254,6 +284,93 @@ check_recordings() {
   esac
   RECORDINGS="$dir"
 }
+# check_from e check_to: «da dove» e «dove» di --mount; il valore a posto finisce in CHECKED.
+check_from() {
+  local v="$1" bad="--mount: non è una cartella né un disco: $1. Scrivi il percorso completo, oppure UUID=… (vedi --list-disks)"
+  local bad_en="--mount: not a folder nor a disk: $1. Write the full path, or UUID=… (see --list-disks)"
+  case "$v" in
+    UUID=* | LABEL=*)
+      case "${v#*=}" in "" | *[!A-Za-z0-9._-]*) die "$bad" "$bad_en" ;; esac ;;
+    /*)
+      case "$v" in *[!A-Za-z0-9._/-]*) die "--mount: nel percorso usa solo lettere senza accento, numeri, punti e trattini: $v" \
+        "--mount: only plain letters, digits, dots, hyphens and underscores in the path: $v" ;; esac
+      # Proxmox non accetta collegamenti simbolici nel percorso: si usa quello vero.
+      v="$(realpath -m -- "$v")"
+      case "$v" in
+        / | /mnt | /mnt/pve | /mnt/drives | /media | /opt | /root | /var | /etc | /etc/* | /usr | /usr/* | /boot | /boot/* | /proc | /proc/* | /sys | /sys/* | \
+          /dev | /dev/* | /run | /run/* | /tmp | /tmp/* | /bin | /bin/* | /sbin | /sbin/* | /lib*)
+          die "--mount: $v è una cartella di sistema di Proxmox: scegline un'altra" "--mount: $v is a system folder of Proxmox: choose another one" ;;
+      esac ;;
+    *) die "$bad" "$bad_en" ;;
+  esac
+  CHECKED="$v"
+}
+check_to() {
+  local v="${1%/}"
+  case "$v" in
+    /*/*) ;;
+    *) die "--mount: dentro il container serve un percorso completo di almeno due cartelle, per esempio /mnt/video" \
+      "--mount: inside the container a full path of at least two folders is needed, for example /mnt/video" ;;
+  esac
+  case "$v" in
+    *[!A-Za-z0-9._/-]* | *//* | */./* | */. | */../* | */..) die "--mount: nel percorso usa solo lettere senza accento, numeri, punti e trattini: $v" \
+      "--mount: only plain letters, digits, dots, hyphens and underscores in the path: $v" ;;
+    /etc/* | /usr/* | /boot/* | /proc/* | /sys/* | /dev/* | /run/* | /tmp/* | /bin/* | /sbin/* | /lib*/* | /var/* | /root/* | /home/* | /opt/palinsestra*)
+      die "--mount: dentro il container $v serve al sistema: usa per esempio /mnt/video" "--mount: inside the container $v is used by the system: use for example /mnt/video" ;;
+  esac
+  CHECKED="$v"
+}
+# add_mount DA:DOVE[:ro][:USO]
+add_mount() {
+  local from to="" ro="" use="" part m rest="$1:"
+  from="${rest%%:*}" rest="${rest#*:}"
+  [ -z "$rest" ] || { to="${rest%%:*}"; rest="${rest#*:}"; }
+  check_from "$from"; from="$CHECKED"
+  check_to "$to"; to="$CHECKED"
+  while [ -n "$rest" ]; do
+    part="${rest%%:*}" rest="${rest#*:}"
+    case "$part" in
+      ro) ro=ro ;;
+      recordings | backups | playlists)
+        [ -z "$use" ] || die "--mount: un uso solo per volta: $1" "--mount: only one use at a time: $1"
+        use="$part" ;;
+      *) die "--mount: non conosco «$part». Dopo la cartella puoi scrivere ro, recordings, backups o playlists" \
+        "--mount: unknown «$part». After the folder you can write ro, recordings, backups or playlists" ;;
+    esac
+  done
+  case "$ro$use" in rorecordings | robackups) die "--mount: il server deve scrivere in $to: togli ro" "--mount: the server must write to $to: remove ro" ;; esac
+  # La cartella principale di un NAS resta anche quando il NAS è spento, e si scriverebbe sul disco
+  # di Proxmox. Una sottocartella invece sparisce con lui.
+  case "$from" in /mnt/pve/*/*) ;; /mnt/pve/*) [ -n "$ro" ] || die "--mount: usa una cartella dentro il NAS, per esempio $from/palinsestra (oppure aggiungi :ro)" \
+    "--mount: use a folder inside the NAS, for example $from/palinsestra (or add :ro)" ;; esac
+  for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do
+    m="${m#*|}"
+    ! overlap "$to" "${m%%|*}" || die "--mount: $to e ${m%%|*} si sovrappongono: scegli due percorsi separati" \
+      "--mount: $to and ${m%%|*} overlap: choose two separate paths"
+    [ -z "$use" ] || [ "${m##*|}" != "$use" ] || die "--mount: una cartella sola può avere l'uso $use" "--mount: only one folder can have the use $use"
+  done
+  MOUNTS+=("$from|$to|$ro|$use")
+}
+overlap() { case "$1/" in "$2"/*) return 0 ;; esac; case "$2/" in "$1"/*) return 0 ;; esac; return 1; }
+has_use() { local m; for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do [ "${m##*|}" != "$1" ] || return 0; done; return 1; }
+# La cartella di --recordings è un --mount come gli altri.
+merge_recordings() {
+  [ -z "$RECORDINGS" ] || { local dir="$RECORDINGS"; RECORDINGS=""; add_mount "$dir:$REC:recordings"; }
+}
+use_name() {
+  case "$1" in
+    recordings) txt registrazioni recordings ;;
+    backups) txt "copie di sicurezza" backups ;;
+    playlists) txt playlist playlists ;;
+  esac
+}
+# mount_text VOCE: «da → dove (uso, sola lettura)»
+mount_text() {
+  local from to ro use more; IFS='|' read -r from to ro use <<<"$1"
+  more="$(use_name "$use")"
+  [ -z "$ro" ] || more="${more:+$more, }$(txt "sola lettura" "read-only")"
+  printf '%s → %s%s' "$from" "$to" "${more:+ ($more)}"
+}
 # La chiave scritta nel comando, oppure in un file dell'host. È pubblica, non è un segreto.
 check_ssh_key() {
   local key
@@ -277,6 +394,7 @@ while [ $# -gt 0 ]; do
     --update) ACTION=update ;;
     --new) ACTION=new ;;
     --uninstall) ACTION=uninstall ;;
+    --list-disks) ACTION=list ;;
     --dry-run) DRY=1 ;;
     --yes | -y) YES=1 ;;
     --keep) KEEP=1 ;;
@@ -286,6 +404,7 @@ while [ $# -gt 0 ]; do
     --worldlivetv) WLTV=1 CREATE_OPTS=1 ;;
     --protection) PROTECTION=1 CREATE_OPTS=1 ;;
     --ask-password) ASK_PASSWORD=1 CREATE_OPTS=1 ;;
+    --mount | --unmount) need "$@"; set_option "$1" "$2"; shift ;;
     --id | --hostname | --cores | --memory | --swap | --disk | --storage | --template-storage | --recordings | --port | --tags | --timezone | \
       --ssh-key | --bridge | --ip | --gateway | --ipv6 | --gateway6 | --dns | --search-domain | --vlan | --mtu | --mac)
       need "$@"
@@ -310,6 +429,8 @@ done
   "Administrator rights are needed: log in to Proxmox as root."
 pve="$(pveversion | sed -n 's|^pve-manager/\([0-9]*\).*|\1|p')"
 [ "${pve:-0}" -ge 8 ] || die "Serve Proxmox VE 8 o successivo." "Proxmox VE 8 or newer is needed."
+load drives.sh
+if [ "$ACTION" = list ]; then list_disks; exit 0; fi
 NODE="$(hostname -s)"
 info "Guardo com'è fatto questo Proxmox…" "Looking at this Proxmox…"
 
@@ -383,6 +504,162 @@ best_disk() {
     END { print name }'
 }
 
+# ---------------------------------------------------------- cartelle e dischi
+as_server() { setpriv --reuid "$HOST_UID" --regid "$HOST_UID" --clear-groups "$@" 2>/dev/null; }
+can_write() { local file="$1/.palinsestra-test-$$"; as_server touch "$file" && rm -f "$file"; }
+is_empty_dir() { [ -z "$(find "$1" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)" ]; }
+# check_mounts: ciò che si può controllare prima di toccare qualcosa.
+check_mounts() {
+  local m from nas
+  for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do
+    from="${m%%|*}"
+    case "$from" in UUID=* | LABEL=*) find_drive "$from"; continue ;; esac
+    [ ! -e "$from" ] || [ -d "$from" ] || die "$from non è una cartella." "$from is not a folder."
+    [ ! -d "$from" ] || continue
+    case "$from" in /mnt/pve/*)
+      nas="$(printf '%s' "$from" | cut -d/ -f1-4)"
+      mountpoint -q "$nas" || die "In questo momento $nas non è collegato: controlla il nome in Datacenter › Storage e che il NAS sia acceso." \
+        "$nas is not connected right now: check the name in Datacenter › Storage and that the NAS is on." ;;
+    esac
+    [ -d "$(dirname "$from")" ] || die "La cartella $(dirname "$from") non esiste: controlla il percorso." \
+      "The folder $(dirname "$from") does not exist: check the path."
+  done
+}
+# prepare_mounts: collega i dischi, crea le cartelle che mancano e controlla i permessi. Riempie
+# READY («cartella dell'host|dove|ro») e SERVER_DIRS (le opzioni per server-linux.sh).
+READY=() SERVER_DIRS=() MADE_DIRS=()
+make_dir() { # crea una cartella e la dà al server
+  [ ! -d "$1" ] || return 0
+  run mkdir "$1" || die "Non riesco a creare $1: se è un disco, potrebbe essere in sola lettura." "Cannot create $1: if it is a disk, it may be read-only."
+  [ "$DRY" = 0 ] || return 0
+  MADE_DIRS+=("$1")
+  chown "$HOST_UID:$HOST_UID" "$1" 2>/dev/null || true
+}
+prepare_mounts() {
+  local m from to ro use dir inner
+  for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do
+    IFS='|' read -r from to ro use <<<"$m"
+    say "$(mount_text "$m")"
+    dir="$from" inner="$to"
+    case "$from" in
+      UUID=* | LABEL=*)
+        find_drive "$from"
+        use_drive "$DRIVE" "$HOST_UID"
+        dir="$DRIVE_MOUNT"
+        # Un disco può contenere già altro: il server scrive solo in una cartella sua.
+        case "$use" in recordings | backups)
+          make_dir "$dir/palinsestra"; make_dir "$dir/palinsestra/$use"
+          inner="$to/palinsestra/$use" ;;
+        esac ;;
+      *) make_dir "$dir" ;;
+    esac
+    READY+=("$dir|$to|$ro")
+    [ -z "$use" ] || SERVER_DIRS+=("--$use" "$inner")
+    [ "$DRY" = 0 ] || continue
+    check_access "$dir${inner#"$to"}" "$ro" "$use"
+    if findmnt -rno TARGET | grep -q "^$dir/"; then
+      info "! Dentro $dir ci sono altri dischi collegati: nel container quelle cartelle si vedono vuote. Aggiungili uno per uno." \
+        "! Other disks are mounted inside $dir: in the container those folders look empty. Add them one by one."
+    fi
+  done
+}
+# check_access CARTELLA RO USO: prova con il numero di utente che il server ha visto dall'host. Una
+# cartella vuota si può assegnare al server; una già usata resta di chi è.
+check_access() {
+  if [ -n "$2" ] || [ "$3" = playlists ]; then
+    if as_server test -r "$1" -a -x "$1"; then info "✓ Il server la potrà leggere" "✓ The server will be able to read it"
+    else info "! Il server non potrebbe leggere $1: per Proxmox è l'utente numero $HOST_UID. Come rimediare: docs/guide/mount-point.md, «I permessi»" \
+      "! The server could not read $1: for Proxmox it is user number $HOST_UID. How to fix it: docs/guide/mount-point.md, «I permessi» (in Italian)"; fi
+    return 0
+  fi
+  if ! can_write "$1" && is_empty_dir "$1"; then chown "$HOST_UID:$HOST_UID" "$1" 2>/dev/null || true; fi
+  if can_write "$1"; then info "✓ Il server ci potrà scrivere" "✓ The server will be able to write there"; return 0; fi
+  [ -n "$3" ] || { info "! Il server la vedrà ma non potrà scriverci (per Proxmox è l'utente numero $HOST_UID). Come rimediare: docs/guide/mount-point.md, «I permessi»" \
+    "! The server will see it but cannot write there (for Proxmox it is user number $HOST_UID). How to fix it: docs/guide/mount-point.md, «I permessi» (in Italian)"; return 0; }
+  die "Il server non potrebbe scrivere in $1: per Proxmox è l'utente numero $HOST_UID e quella cartella non glielo permette. Come rimediare, su un disco o su un NAS: docs/guide/mount-point.md, «I permessi»" \
+    "The server could not write to $1: for Proxmox it is user number $HOST_UID and that folder does not allow it. How to fix it, on a disk or on a NAS: docs/guide/mount-point.md, «I permessi» (in Italian)"
+}
+undo_mounts() {
+  local i
+  for ((i = ${#MADE_DIRS[@]} - 1; i >= 0; i--)); do rmdir "${MADE_DIRS[$i]}" 2>/dev/null || true; done # solo se è vuota
+  forget_drives
+}
+# I mount point di un container: «mp0|cartella o disco|dove|ro», uno per riga.
+ct_mounts() {
+  pct config "$1" | sed -n 's/^\(mp[0-9]*\): \(.*\)$/\1 \2/p' | awk '{
+    n = split(substr($0, length($1) + 2), part, ","); at = ro = ""
+    for (i = 2; i <= n; i++) { if (part[i] ~ /^mp=/) at = substr(part[i], 4); if (part[i] == "ro=1") ro = "ro" }
+    sub(/\/$/, "", at); print $1 "|" part[1] "|" at "|" ro }'
+}
+# change_mounts: applica --unmount e --mount al container CTID, che c'è già.
+change_mounts() {
+  local now line key vol at ro ready dir to mode dest env name i found protected=0 keep=() add=() del=() undo=()
+  now="$(ct_mounts "$CTID")"
+  for dest in ${UNMOUNTS[@]+"${UNMOUNTS[@]}"}; do
+    found=0
+    while IFS='|' read -r key vol at ro; do
+      [ -n "$key" ] && [ "$at" = "$dest" ] || continue
+      case "$vol" in /*) ;; *) die "$dest è un disco virtuale del container, non una cartella collegata: si toglie dalla pagina di Proxmox, in Resources." \
+        "$dest is a virtual disk of the container, not a linked folder: remove it from the Proxmox page, in Resources." ;; esac
+      del+=("$key"); found=1
+    done <<<"$now"
+    [ "$found" = 1 ] || info "$dest non è collegata: niente da togliere." "$dest is not linked: nothing to remove."
+  done
+  check_mounts
+  while IFS='|' read -r key vol at ro; do
+    if [ -n "$key" ]; then case " ${del[*]-} " in *" $key "*) ;; *) keep+=("$key|$vol|$at|$ro") ;; esac; fi
+  done <<<"$now"
+  # Prima si guarda se c'è già qualcosa lì, poi si toccano i dischi.
+  trap 'code=$?; [ "$DRY" = 1 ] || undo_mounts; exit $code' EXIT
+  prepare_mounts
+  for ready in ${READY[@]+"${READY[@]}"}; do
+    IFS='|' read -r dir to mode <<<"$ready"
+    found=0
+    for line in ${keep[@]+"${keep[@]}"}; do
+      IFS='|' read -r key vol at ro <<<"$line"
+      if [ "$vol|$at|$ro" = "$dir|$to|$mode" ]; then found=1; info "✓ $to è già collegata" "✓ $to is already linked"
+      elif overlap "$at" "$to"; then
+        die "Nel container $CTID in $at c'è già $vol. Per cambiarla aggiungi: --unmount $at" "In container $CTID, $at already shows $vol. To change it add: --unmount $at"
+      fi
+    done
+    [ "$found" = 1 ] || add+=("$ready")
+  done
+  # Se si toglie una cartella che il server sta usando, torna alla sua.
+  for name in recordings backups playlists; do
+    case " ${SERVER_DIRS[*]-} " in *" --$name "*) continue ;; esac
+    env="$(in_ct systemctl show palinsestra -p Environment --value 2>/dev/null | tr ' ' '\n' | sed -n "s/^PALINSESTRA_$(server_var "$name")=//p" | tail -1 || true)"
+    for dest in ${UNMOUNTS[@]+"${UNMOUNTS[@]}"}; do case "$env/" in "$dest"/*) SERVER_DIRS+=("--$name" default) ;; esac; done
+  done
+  if [ "${#add[@]}${#del[@]}" = 00 ]; then trap - EXIT; return 0; fi
+
+  say "Cambio le cartelle del container $CTID (lo spengo e lo riaccendo)" "Changing the folders of container $CTID (it is turned off and on again)"
+  if grep -q '^protection: 1' "/etc/pve/lxc/$CTID.conf" 2>/dev/null; then protected=1; run pct set "$CTID" --protection 0; fi
+  run pct shutdown "$CTID" --forceStop 1 --timeout 60
+  for key in ${del[@]+"${del[@]}"}; do
+    undo+=("--$key" "$(pct config "$CTID" | sed -n "s/^$key: //p")")
+    run pct set "$CTID" --delete "$key"
+  done
+  found=1 i=0
+  for ready in ${add[@]+"${add[@]}"}; do
+    IFS='|' read -r dir to mode <<<"$ready"
+    while printf '%s\n' "$now" | grep -q "^mp$i|"; do i=$((i + 1)); done
+    if run pct set "$CTID" "--mp$i" "$dir,mp=$to${mode:+,ro=1}"; then keep+=("+mp$i"); else found=0; break; fi
+    i=$((i + 1))
+  done
+  if [ "$found" = 0 ] || ! (start_ct); then
+    info "✗ Così il container non si accende: rimetto le cartelle di prima." "✗ The container does not start this way: putting the previous folders back." >&2
+    pct stop "$CTID" >/dev/null 2>&1 || true
+    for line in ${keep[@]+"${keep[@]}"}; do case "$line" in +*) pct set "$CTID" --delete "${line#+}" || true ;; esac; done
+    [ "${#undo[@]}" = 0 ] || pct set "$CTID" "${undo[@]}" || true
+    [ "$protected" = 0 ] || pct set "$CTID" --protection 1 || true
+    pct start "$CTID" || true
+    die "Le cartelle non sono cambiate: il motivo è scritto qui sopra." "The folders were not changed: the reason is shown above."
+  fi
+  [ "$protected" = 0 ] || run pct set "$CTID" --protection 1
+  trap - EXIT
+}
+server_var() { case "$1" in recordings) echo RECORDINGS_DIR ;; backups) echo BACKUP_DIR ;; playlists) echo PLAYLIST_DIR ;; esac; }
+
 if [ "$WIZARD" = 1 ]; then
   load wizard.sh
   load proxmox-wizard.sh
@@ -446,12 +723,24 @@ if [ "$ACTION" != new ] && [ -n "$CTID" ]; then
       "! Creation options do not apply to an existing container. To create another one: --new"
   info "Playlist, registrazioni e impostazioni restano come sono." "Playlists, recordings and settings stay as they are."
   start_ct
-  run_ct "$SRC/install/server-linux.sh" --update --lang "$UI_LANG"
+  if [ "${#MOUNTS[@]}${#UNMOUNTS[@]}" = 00 ]; then
+    run_ct "$SRC/install/server-linux.sh" --update --lang "$UI_LANG"
+  else
+    change_mounts
+    # Prima la versione nuova: quella di prima potrebbe non conoscere queste opzioni.
+    # shellcheck disable=SC2016
+    run_ct bash -c 'ROOT="$1"; . "$ROOT/install/comune.sh"; . "$ROOT/install/aggiorna.sh"; pull_source "$ROOT"' bash "$SRC" ||
+      die "Le cartelle sono collegate, ma non riesco a scaricare la versione nuova del server. Rilancia lo stesso comando." \
+        "The folders are linked, but the new server version cannot be downloaded. Run the same command again."
+    run_ct "$SRC/install/server-linux.sh" --lang "$UI_LANG" ${SERVER_DIRS[@]+"${SERVER_DIRS[@]}"}
+    info "! Il backup di Proxmox NON contiene le cartelle e i dischi collegati." "! The Proxmox backup does NOT contain the linked folders and disks."
+  fi
   finished_dry
   exit 0
 fi
 
 # ----------------------------------------------------------------- creazione
+[ "${#UNMOUNTS[@]}" = 0 ] || die "--unmount serve per un container che c'è già." "--unmount is for an existing container."
 [ "$pve" -ge 9 ] || info "! Proxmox VE $pve non riceve più aggiornamenti di sicurezza: conviene passare alla versione nuova." \
   "! Proxmox VE $pve no longer gets security updates: moving to the new version is advisable."
 
@@ -477,20 +766,12 @@ net="name=eth0,bridge=$BRIDGE,ip=$IP"
 [ -z "$MTU" ] || net="$net,mtu=$MTU"
 [ -z "$MAC" ] || net="$net,hwaddr=$MAC"
 
-# Cartella delle registrazioni.
-if [ -n "$RECORDINGS" ] && [ ! -d "$RECORDINGS" ]; then
-  case "$RECORDINGS" in /mnt/pve/*)
-    nas="$(printf '%s' "$RECORDINGS" | cut -d/ -f1-4)"
-    mountpoint -q "$nas" || die "In questo momento $nas non è collegato: controlla il nome in Datacenter › Storage e che il NAS sia acceso." \
-      "$nas is not connected right now: check the name in Datacenter › Storage and that the NAS is on." ;;
-  esac
-  [ -d "$(dirname "$RECORDINGS")" ] || die "La cartella $(dirname "$RECORDINGS") non esiste: controlla il percorso." \
-    "The folder $(dirname "$RECORDINGS") does not exist: check the path."
-fi
+merge_recordings
+check_mounts
 
 # Disco: lo storage scelto, oppure local-lvm o local-zfs, oppure il più libero. Mai da soli uno
 # storage di rete: l'archivio di Palinsestra vuole un disco locale (docs/DATI_E_BACKUP.md).
-if [ -z "$DISK" ]; then if [ -n "$RECORDINGS" ]; then DISK=12; else DISK=32; fi; fi
+if [ -z "$DISK" ]; then if has_use recordings; then DISK=12; else DISK=32; fi; fi
 disks="$(list_disks)"
 [ -n "$disks" ] || die "Nessuno storage di Proxmox accetta i dischi dei container. In Datacenter › Storage apri uno storage e aggiungi «Container» a Content." \
   "No Proxmox storage accepts container disks. In Datacenter › Storage open a storage and add «Container» to Content."
@@ -527,6 +808,9 @@ template="$(pveam available --section system 2>/dev/null | newest)"
 [ -n "$template" ] || die "Non trovo il modello di Debian 13 per questo processore ($arch): controlla che Proxmox raggiunga Internet." \
   "The Debian 13 template for this processor ($arch) was not found: check that Proxmox can reach the Internet."
 
+mounts=""
+has_use recordings || mounts="  • $(txt "registrare sul suo disco" "record on its own disk")"$'\n'
+for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do mounts="$mounts  • $(txt "collegare" "link") $(mount_text "$m")"$'\n'; done
 say "Che cosa sto per fare" "What is about to happen"
 if [ "$UI_LANG" = it ]; then
   if [ "$IP" = dhcp ]; then where="lo dà il router"; else where="$IP"; fi
@@ -534,8 +818,7 @@ if [ "$UI_LANG" = it ]; then
   • creare il container numero $CTID, «$NAME»: un piccolo sistema Debian 13 separato dal resto
   • dargli $CORES processori, $MEMORY MB di memoria e $DISK GB di disco su «$STORAGE»
   • collegarlo alla rete di casa con $BRIDGE${VLAN:+, VLAN $VLAN} (indirizzo: $where)
-  • registrare in ${RECORDINGS:-una cartella sul suo disco}
-  • installarci dentro Palinsestra Server
+$mounts  • installarci dentro Palinsestra Server
   Gli altri container e le macchine virtuali non vengono toccati.
 EOF
 else
@@ -544,8 +827,7 @@ else
   • create container number $CTID, «$NAME»: a small Debian 13 system, separate from the rest
   • give it $CORES processors, $MEMORY MB of memory and $DISK GB of disk on «$STORAGE»
   • connect it to the home network with $BRIDGE${VLAN:+, VLAN $VLAN} (address: $where)
-  • record to ${RECORDINGS:-a folder on its own disk}
-  • install Palinsestra Server inside it
+$mounts  • install Palinsestra Server inside it
   Other containers and virtual machines are not touched.
 EOF
 fi
@@ -567,7 +849,7 @@ fi
 
 # Da qui in poi, se qualcosa va storto si toglie solo ciò che è nato in questo giro.
 RUN_ID="$MARK $(date +%s)-$$"
-made_dir=0 ok=0
+ok=0
 # shellcheck disable=SC2317
 cleanup() {
   local code=$? conf="/etc/pve/lxc/$CTID.conf"
@@ -585,31 +867,14 @@ cleanup() {
         info "! Non ci sono riuscito. A mano: pct destroy $CTID --force" "! That failed. By hand: pct destroy $CTID --force"
     fi
   fi >&2
-  # rmdir toglie la cartella solo se è vuota.
-  if [ "$made_dir" = 1 ] && [ "$KEEP" = 0 ]; then rmdir "$RECORDINGS" 2>/dev/null || true; fi
+  [ "$KEEP" = 1 ] || undo_mounts >&2
   exit "$code"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
-if [ -n "$RECORDINGS" ]; then
-  say "Cartella delle registrazioni: $RECORDINGS" "Recordings folder: $RECORDINGS"
-  if [ ! -d "$RECORDINGS" ]; then run mkdir "$RECORDINGS"; made_dir=1; fi
-  # Prova con il numero di utente che il server ha visto dall'host. Una cartella vuota si può
-  # assegnare al server; una già usata resta di chi è.
-  can_write() {
-    local file="$RECORDINGS/.palinsestra-test-$$"
-    setpriv --reuid "$HOST_UID" --regid "$HOST_UID" --clear-groups touch "$file" 2>/dev/null && rm -f "$file"
-  }
-  if [ "$DRY" = 0 ]; then
-    if ! can_write && [ -z "$(find "$RECORDINGS" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)" ]; then chown "$HOST_UID:$HOST_UID" "$RECORDINGS" 2>/dev/null || true; fi
-    can_write ||
-      die "Il server non potrebbe scrivere in $RECORDINGS: per Proxmox è l'utente numero $HOST_UID e quella cartella non glielo permette. Come rimediare, su un disco o su un NAS: docs/guide/mount-point.md, «I permessi»" \
-        "The server could not write to $RECORDINGS: for Proxmox it is user number $HOST_UID and that folder does not allow it. How to fix it, on a disk or on a NAS: docs/guide/mount-point.md, «I permessi» (in Italian)"
-    info "✓ Il server ci potrà scrivere" "✓ The server will be able to write there"
-  fi
-fi
+prepare_mounts
 
 say "1/4 · Modello di Debian" "1/4 · Debian template"
 if [ "$template" = "$have" ]; then info "✓ C'è già: $template" "✓ Already there: $template"
@@ -632,7 +897,12 @@ set -- "$CTID" "$store:vztmpl/$template" --hostname "$NAME" --ostype debian --un
   --timezone "$ZONE" --tags "$TAGS"
 [ -z "$DNS" ] || set -- "$@" --nameserver "$DNS"
 [ -z "$SEARCH" ] || set -- "$@" --searchdomain "$SEARCH"
-[ -z "$RECORDINGS" ] || set -- "$@" --mp0 "$RECORDINGS,mp=$REC"
+i=0
+for m in ${READY[@]+"${READY[@]}"}; do
+  IFS='|' read -r dir to ro <<<"$m"
+  set -- "$@" "--mp$i" "$dir,mp=$to${ro:+,ro=1}"
+  i=$((i + 1))
+done
 info "\$ pct create $*"
 create() {
   if [ -z "$SSH_KEY" ]; then pct create "$@"; else pct create "$@" --ssh-public-keys <(printf '%s\n' "$SSH_KEY"); fi
@@ -686,7 +956,7 @@ say "4/4 · Installo Palinsestra Server (scorrerà molto testo, per qualche minu
 run_ct git clone --quiet "$REPO" "$SRC" || die "Non riesco a scaricare Palinsestra." "Cannot download Palinsestra."
 set -- --lang "$UI_LANG"
 [ "$PORT" = 8750 ] || set -- "$@" --port "$PORT"
-[ -z "$RECORDINGS" ] || set -- "$@" --recordings "$REC"
+set -- "$@" ${SERVER_DIRS[@]+"${SERVER_DIRS[@]}"}
 [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
 run_ct "$SRC/install/server-linux.sh" "$@" ||
   die "L'installazione dentro il container non è riuscita: il motivo è scritto qui sopra." \
@@ -712,7 +982,7 @@ info "Aggiornare: di nuovo lo stesso comando." "To update: the same command agai
 info "Entrare nel container: pct enter $CTID" "To get inside the container: pct enter $CTID"
 info "Backup: in Datacenter › Backup comprendi anche il container $CTID." \
   "Backup: in Datacenter › Backup include container $CTID too."
-[ -z "$RECORDINGS" ] || info "! Il backup di Proxmox NON contiene le registrazioni in $RECORDINGS." \
-  "! The Proxmox backup does NOT contain the recordings in $RECORDINGS."
+[ "${#MOUNTS[@]}" = 0 ] || info "! Il backup di Proxmox NON contiene le cartelle e i dischi collegati: salvali a parte." \
+  "! The Proxmox backup does NOT contain the linked folders and disks: save them separately."
 info "Guida: https://github.com/KonjikiNoYami1991/Palinsestra/blob/main/docs/guide/usare-server.md" \
   "Guide (in Italian): https://github.com/KonjikiNoYami1991/Palinsestra/blob/main/docs/guide/usare-server.md"

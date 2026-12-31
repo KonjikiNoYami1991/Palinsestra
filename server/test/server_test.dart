@@ -384,6 +384,34 @@ $b/page
     client = HttpClient();
   });
 
+  test('parte anche se i dischi collegati mancano', () async {
+    final root = Directory('${tmp.path}/b')..createSync();
+    // Sotto un file non si può creare una cartella: come su un disco scollegato.
+    final gone = File('${root.path}/gone')..createSync();
+    final b = await PalinsestraServer.start(
+      ServerConfig(
+        dataDir: DataDir.resolve(root: root.path, environment: const {}),
+        playlistDir: '${gone.path}/playlists',
+        backupDir: '${gone.path}/backups',
+        recordingsDir: '${gone.path}/recordings',
+        host: '127.0.0.1',
+        port: 0,
+        backupEvery: Duration.zero,
+        backupKeep: 2,
+      ),
+      backend: await Backend.spawn(
+        servicesIn(root.path),
+        credentials: ServerVault('${root.path}/secrets.json'),
+      ),
+      tokens: AccessTokens(admin),
+      log: (_) {},
+    );
+    addTearDown(b.close);
+    await b.ready;
+    final r = await (await client.get('127.0.0.1', b.port, '/health')).close();
+    expect(r.statusCode, 200);
+  });
+
   tearDown(() async {
     client.close(force: true);
     await server.close();

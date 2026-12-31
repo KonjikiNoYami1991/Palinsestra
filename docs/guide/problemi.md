@@ -287,7 +287,7 @@ Leggi lo stato in **Registrazioni**, nell'app (**H**) o nella pagina del server.
 ### «Il server non riesce a scrivere in quella cartella»
 
 Va prima autorizzata: [con Docker](installare-server.md#registrare-e-fare-i-backup-su-unaltra-cartella) o
-[senza](installare-server.md#cambiare-porta-o-cartella-delle-registrazioni).
+[senza](installare-server.md#cambiare-porta-o-cartelle).
 
 ## Chiedere aiuto
 

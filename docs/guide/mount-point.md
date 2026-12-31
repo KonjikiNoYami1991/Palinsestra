@@ -18,7 +18,8 @@ Per esempio: dentro il container apri `/mnt/recordings`, ma i file finiscono sul
 
 | Hai… | E vuoi… | Usa | Nel backup di Proxmox? |
 |---|---|---|---|
-| un **container** | registrare su un NAS o in una cartella di Proxmox | [cartella dell'host](#-container-una-cartella-di-proxmox-o-di-un-nas) ⭐ | ❌ **mai** |
+| un **container** | usare un disco USB, un NAS o una cartella di Proxmox | [la pagina dei comandi](#-container-la-strada-breve) ⭐ | ❌ **mai** |
+| un **container** non creato dal nostro comando | registrare su un NAS o in una cartella di Proxmox | [cartella dell'host](#-container-una-cartella-di-proxmox-o-di-un-nas) | ❌ **mai** |
 | un **container** | un secondo disco tutto suo | [volume](#-container-un-disco-in-più) | ❌ **no**, se non spunti **Backup** |
 | una **VM** | registrare su un NAS | [condivisione di rete](#️-vm-la-cartella-di-un-nas) ⭐ | ❌ **mai** |
 | una **VM** | un secondo disco tutto suo | [disco aggiunto](#️-vm-un-disco-in-più) | ✅ sì, se non lo togli |
@@ -36,7 +37,74 @@ quella di Proxmox: clic sul nome del nodo, poi **Shell**.
 
 ---
 
+## ⚡ Container: la strada breve
+
+Vale per i container creati col [nostro comando](proxmox.md). Fa tutto lo script: collega, controlla i permessi e configura il server.
+Funziona sia mentre crei il container sia dopo.
+
+**1. Apri la [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=proxmox).** Se Palinsestra è già installato, scegli
+**Cartelle e dischi**. Poi premi **Aggiungi una cartella** oppure **Aggiungi un disco fisico**.
+
+**2. Compila la riga.** Ne puoi aggiungere quante vuoi:
+
+| Casella | Che cosa scrivere |
+|---|---|
+| **Cartella di Proxmox** | dove stanno davvero i file. Per un NAS [aggiunto a Proxmox](#-container-una-cartella-di-proxmox-o-di-un-nas) (passo 1) col nome `nas`: `/mnt/pve/nas/palinsestra` |
+| **UUID del disco** | il codice del disco: lo trovi [qui sotto](#trovare-luuid-di-un-disco-usb) |
+| **Dove nel container** | il percorso con cui li vedrà il container: **lo scegli tu**, per esempio `/mnt/video` |
+| **A che cosa serve** | registrazioni, copie di sicurezza, file di playlist, oppure solo da vedere |
+| **Sola lettura** | da dentro il container nessuno potrà cambiare o cancellare quei file |
+
+**3. Copia il comando e incollalo nella Shell di Proxmox.** Se il container c'è già si spegne e si riaccende, e il server viene aggiornato: ci
+vuole qualche minuto. ✅ **Ha funzionato se** leggi **✓ Il server ci potrà scrivere** e alla fine **✓ Palinsestra Server è acceso**.
+
+### Trovare l'UUID di un disco USB
+
+L'**UUID** è un codice scritto dentro il disco. I nomi come `/dev/sdb` cambiano da un'accensione all'altra, l'UUID no: per questo si usa lui.
+Attacca il disco al computer che fa girare Proxmox, aspetta qualche secondo e nella Shell di Proxmox scrivi:
+
+```sh
+bash <(curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh) --lang it --list-disks
+```
+
+Mostra nome, grandezza e codice di ogni disco, e non cambia nulla. Copia la riga `UUID=…` del disco giusto.
+
+- **Il disco non viene mai formattato**, e i file che contiene restano. Per registrazioni e copie di sicurezza il server crea una cartella
+  sua, `palinsestra`, e scrive solo lì.
+- Vanno bene **ext4, xfs, btrfs, NTFS, exFAT e FAT32**. Con FAT32 nessun file può superare 4 GB, circa un'ora di registrazione in alta
+  definizione.
+- **È vuoto o nuovo?** Preparalo in Proxmox: clic sul nodo, **Disks › Directory › Create: Directory**. ⚠️ **Cancella tutto** ciò che c'è sul
+  disco che scegli. Proxmox lo mostra poi in `/mnt/pve/NOME`: usa una cartella lì dentro, per esempio `/mnt/pve/NOME/palinsestra`.
+
+### Che cosa succede se stacchi il disco
+
+- **Proxmox si accende lo stesso**, dopo aver aspettato il disco al massimo 30 secondi, e il container anche.
+- Il server funziona, ma non registra: la cartella del disco è vuota e protetta, così niente finisce per sbaglio sul disco di Proxmox.
+- **Quando lo riattacchi, riavvia Proxmox.** Oppure, dalla Shell, senza riavviare tutto: `mount -a`, poi `pct reboot 100`.
+- Prima di staccarlo: `pct shutdown 100`, poi `umount /mnt/drives/NOME`. Così non perdi l'ultima registrazione.
+
+<details>
+<summary><b>Lo stesso, scrivendo il comando a mano</b></summary>
+
+Dopo `--mount` vanno **da dove**, due punti, **dove**, e se serve `:ro` (sola lettura) e l'uso (`recordings`, `backups` o `playlists`). Si
+ripete per ogni cartella:
+
+```sh
+bash <(curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh) --lang it \
+  --mount UUID=1234-ABCD:/mnt/usb:recordings \
+  --mount /mnt/pve/nas/film:/mnt/film:ro
+```
+
+Per togliere un collegamento: `--unmount /mnt/film`. I file restano dove sono. Per cambiarlo, metti insieme `--unmount` e il nuovo `--mount`.
+I dischi collegati così hanno una riga in `/etc/fstab`; prima di scriverla lo script salva una copia in `/etc/fstab.palinsestra-backup`.
+
+</details>
+
+---
+
 ## 📁 Container: una cartella di Proxmox o di un NAS
+
+Qui ci sono gli stessi passi fatti a mano, utili per un container che non hai creato col nostro comando.
 
 In inglese si chiama *bind mount*. Il container non si collega al NAS: ci si collega Proxmox, e poi gli presta la cartella.
 
@@ -142,7 +210,7 @@ permessi: [qui sotto](#-i-permessi).
 3. Preparalo e collegalo:
 
    ```sh
-   sudo mkfs.ext4 -L registrazioni /dev/sdb
+   sudo mkfs.ext4 -L recordings /dev/sdb
    sudo mkdir -p /mnt/recordings
    echo 'LABEL=recordings /mnt/recordings ext4 nofail 0 2' | sudo tee -a /etc/fstab
    sudo systemctl daemon-reload && sudo mount /mnt/recordings && df -h /mnt/recordings
@@ -165,7 +233,7 @@ permessi: [qui sotto](#-i-permessi).
 1. Nella Shell di Proxmox: `apt install -y virtiofsd`, poi crea la cartella e assegnala al server:
    `mkdir -p /srv/recordings && chown 8750:8750 /srv/recordings`
 2. **Datacenter › Directory Mappings › Add**: in **Name** scrivi `recordings`, in **Path** `/srv/recordings`, e scegli il nodo.
-3. Clic sulla VM, **Hardware › Add › Virtiofs**, scegli `registrazioni`. Poi **spegni e riaccendi** la VM: un riavvio da dentro non
+3. Clic sulla VM, **Hardware › Add › Virtiofs**, scegli `recordings`. Poi **spegni e riaccendi** la VM: un riavvio da dentro non
    basta.
 4. Dentro la VM:
 

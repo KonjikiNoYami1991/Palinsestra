@@ -109,7 +109,10 @@ Di norma tutto finisce in `server/data`. Se le registrazioni devono stare su un 
 `install/server-docker.sh --recordings /mnt/recordings`. Lo script controlla di poterci scrivere e ricorda la scelta. Le registrazioni
 già fatte restano in `server/data/recordings`: spostale tu nella cartella nuova.
 
-Se vuoi spostare anche i backup, oppure fare a mano, crea il file
+Allo stesso modo `--backups /mnt/backups` sposta le copie di sicurezza e `--playlists /mnt/playlists` indica dove tieni i file di playlist
+(il server li legge soltanto). Con `default` al posto della cartella si torna a `server/data`.
+
+Per fare a mano crea il file
 `server/docker-compose.override.yml`, che Docker legge da solo e che gli aggiornamenti non toccano:
 
 ```yaml
@@ -176,16 +179,21 @@ cat /var/lib/palinsestra/server-token
 
 </details>
 
-### Cambiare porta o cartella delle registrazioni
+### Cambiare porta o cartelle
 
 Dalla cartella `Palinsestra`, con i tuoi valori:
 
 ```sh
 sudo install/server-linux.sh --port 8751
 sudo install/server-linux.sh --recordings /mnt/recordings
+sudo install/server-linux.sh --backups /mnt/backups
+sudo install/server-linux.sh --playlists /mnt/playlists
 ```
 
-Lo script controlla di poter scrivere nella cartella prima di cambiare qualcosa, e la scelta resta anche dopo gli aggiornamenti. Per collegare un NAS o un
+`--backups` sposta le copie di sicurezza, `--playlists` dice dove tieni i file di playlist. Con `default` al posto della cartella si torna a quella di
+partenza.
+
+Lo script controlla di poter usare la cartella prima di cambiare qualcosa, e la scelta resta anche dopo gli aggiornamenti. Per collegare un NAS o un
 altro disco: [Mount point](mount-point.md).
 
 <details>

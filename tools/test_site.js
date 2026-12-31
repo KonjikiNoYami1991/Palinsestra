@@ -14,6 +14,9 @@ const root = path.resolve(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
 const fake = {
   pct: 'exit 0', pvesh: 'echo 126', pveversion: 'echo pve-manager/9.3.1/x', id: 'echo 0', docker: 'exit 0',
+  // Un disco USB finto, chiamato «film».
+  lsblk: `case "$*" in *NAME,TYPE*) echo '/dev/sdz1 part' ;; *FSTYPE*) echo ext4 ;; *UUID*) echo 1234-abcd ;; *LABEL*) echo film ;; *-bdno*) echo 2000000000 ;; *NAME*) echo sdz1 ;; esac`,
+  findmnt: 'exit 1',
   pveam: 'if [ "$1" = available ]; then echo "system debian-13-standard_13.6-1_$(dpkg --print-architecture).tar.zst"; fi',
   pvesm: `echo "Name Type Status Total Used Available %"
 case "$*" in *rootdir*) echo "local-lvm lvmthin active 9 9 2147483648 1"; echo "disco2 dir active 9 9 2147483648 1" ;; *) echo "local dir active 9 9 9 1"; echo "disco2 dir active 9 9 9 1" ;; esac`,
@@ -36,9 +39,15 @@ function run(target, text) {
 const good = [
   ['proxmox', {}, '--cores 2 --memory 2048 --swap 512 --rootfs local-lvm:32'],
   ['proxmox', { cores: '6', memory: '4096', disk: '64', swap: '0' }, '--cores 6 --memory 4096 --swap 0 --rootfs local-lvm:64'],
-  ['proxmox', { recordings: '/srv/tv' }, 'mp0 /srv/tv,mp=/mnt/recordings'],
-  ['proxmox', { recordings: '/srv/tv' }, 'local-lvm:12'],
-  ['proxmox', { recordings: '/srv/tv', disk: '32' }, 'local-lvm:32'],
+  ['proxmox', { recordings: '/srv/tv' }, 'mp0 /srv/tv,mp=/mnt/recordings'], // link di prima
+  ['proxmox', { mounts: '/srv/tv|/mnt/recordings||recordings' }, 'local-lvm:12'],
+  ['proxmox', { mounts: '/srv/tv/|/mnt/recordings||recordings', disk: '32' }, 'local-lvm:32'],
+  ['proxmox', { mounts: '/srv/tv|/mnt/rec||recordings\n/srv/film|/media/film|ro|\n/srv/liste|/mnt/liste|ro|playlists' }, 'mp0 /srv/tv,mp=/mnt/rec --mp1 /srv/film,mp=/media/film,ro=1 --mp2 /srv/liste,mp=/mnt/liste,ro=1'],
+  ['proxmox', { mounts: '/srv/tv|/mnt/rec||recordings\n/srv/bk|/mnt/bk||backups' }, '--recordings /mnt/rec --backups /mnt/bk'],
+  ['proxmox', { mounts: 'UUID=1234-ABCD|/mnt/usb||recordings' }, 'mp0 /mnt/drives/film,mp=/mnt/usb'],
+  ['proxmox', { mounts: 'UUID=1234-ABCD|/mnt/usb||recordings' }, '--recordings /mnt/usb/palinsestra/recordings'],
+  ['proxmox', { mounts: 'LABEL=film|/mnt/usb|ro|' }, 'mp0 /mnt/drives/film,mp=/mnt/usb,ro=1'],
+  ['proxmox', { mounts: '/tank|/mnt/tank||\n/mnt/pve/nas|/mnt/nas|ro|' }, 0], // il NAS qui non c'è: basta che la pagina lo scriva
   ['proxmox', { ipmode: 'static', ip: '192.168.7.10/24', gateway: '192.168.7.1' }, 'ip=192.168.7.10/24,gw=192.168.7.1'],
   ['proxmox', { new: true, id: '150', hostname: 'tv-2', worldlivetv: true }, 'pct create 150'],
   ['proxmox', { storage: 'disco2', template: 'disco2', port: '9000' }, 'disco2:vztmpl/debian-13'],
@@ -52,18 +61,22 @@ const good = [
   ['proxmox', { sshkey: key }, 'pct create'],
   ['linux', {}, '/opt/palinsestra'],
   ['linux', { port: '9000', recordings: '/srv/tv', worldlivetv: true }, '10-recordings.conf'],
+  ['linux', { backups: '/srv/bk', playlists: '/srv/liste' }, '10-playlists.conf'],
   ['docker', {}, 'docker compose build'],
-  ['docker', { port: '9000', recordings: '/srv/tv', timezone: 'Europe/London', worldlivetv: true }, 'PALINSESTRA_PORT'],
+  ['docker', { port: '9000', recordings: '/srv/tv', backups: '/srv/bk', playlists: '/srv/liste', timezone: 'Europe/London', worldlivetv: true }, 'PALINSESTRA_PORT'],
 ];
 const wrong = [
   ['proxmox', 'cores', ['0', 'due', '513', '']], ['proxmox', 'memory', ['512', '2 GB']], ['proxmox', 'disk', ['7', '-1']],
-  ['proxmox', 'recordings', ['video', '/video', '/mnt/pve/nas', '/etc/x', '/srv/con spazio/x', '/srv/a;id', '/srv/../etc/x']],
+  ['proxmox', 'mounts', ['video|/mnt/v||', '/|/mnt/v||', '/etc/x|/mnt/v||', '/var|/mnt/v||', '/libx|/mnt/v||', '/srv/con spazio|/mnt/v||', '/srv/a;id|/mnt/v||', '/srv/../etc/x|/mnt/v||', '|/mnt/v||',
+    '/mnt/pve/nas|/mnt/v||', '/mnt/pve/nas|/mnt/v||recordings', 'UUID=|/mnt/v||', 'UUID=a b|/mnt/v||', 'UUID=$(id)|/mnt/v||', '/dev/sdb1|/mnt/v||',
+    '/srv/a|||', '/srv/a|v||', '/srv/a|/v||', '/srv/a|/etc/x||', '/srv/a|/var/lib/palinsestra||', '/srv/a|/opt/palinsestra||', '/srv/a|/mnt/../etc/x||', '/srv/a|/mnt/a b||', '/srv/a|/root/x||',
+    '/srv/a|/mnt/v||\n/srv/b|/mnt/v||', '/srv/a|/mnt/v||\n/srv/b|/mnt/v/b||', '/srv/a|/mnt/a||recordings\n/srv/b|/mnt/b||recordings']],
   ['proxmox', 'hostname', ['a b', '-tv', 'tv_', '$(id)']], ['proxmox', 'id', ['99', 'x']], ['proxmox', 'storage', ['a b', 'non-esiste!']],
   ['proxmox', 'tags', ['a b', '-a', 'a,,b']], ['proxmox', 'timezone', ['Roma', '/etc/passwd']], ['proxmox', 'vlan', ['0', '4095']],
   ['proxmox', 'mtu', ['100', 'x']], ['proxmox', 'mac', ['BC:24:11:0A:0B', 'BD:24:11:0A:0B:0C']], ['proxmox', 'dns', ['router.lan', '1.1.1.1;id']],
   ['proxmox', 'search', ['a b', 'x;id']], ['proxmox', 'sshkey', ['ssh-rsa AAAA', "ssh-rsa pippo'; id '"]], ['proxmox', 'port', ['80', '70000']],
-  ['linux', 'port', ['80', 'x']], ['linux', 'recordings', ['video', '/video', '/srv/a b/c']],
-  ['docker', 'port', ['0', '70000']], ['docker', 'recordings', ['video', '/srv/$x/y']], ['docker', 'timezone', ['Roma']],
+  ['linux', 'port', ['80', 'x']], ['linux', 'recordings', ['video', '/video', '/srv/a b/c']], ['linux', 'backups', ['/video']], ['linux', 'playlists', ['liste']],
+  ['docker', 'port', ['0', '70000']], ['docker', 'recordings', ['video', '/srv/$x/y']], ['docker', 'backups', ['x']], ['docker', 'playlists', ['/x']], ['docker', 'timezone', ['Roma']],
 ];
 
 (async () => {
@@ -84,7 +97,7 @@ const wrong = [
     await open(target, values);
     const cmd = await text(), r = run(target, cmd), name = `${target} ${JSON.stringify(values)}`;
     check(name, !(await blocked()), await page.textContent('#problems'));
-    check(name, r.ok && r.out.includes(want), `manca «${want}» in:\n${r.out}`);
+    if (want) check(name, r.ok && r.out.includes(want), `manca «${want}» in:\n${r.out}`);
     // Il comando, ricaricato nella pagina, torna identico.
     const back = await page.evaluate((c) => window.palinsestraSite.load(c), cmd);
     check(name + ' ricaricato', back === null && (await text()) === cmd, back + await text());
@@ -95,11 +108,37 @@ const wrong = [
     check(`${target} ${field}=«${v}» la pagina lo rifiuta`, await blocked());
     if (v === '') continue;
     const o = await page.evaluate(([t, k]) => window.palinsestraSite.FIELDS[t].find((f) => f.k === k).o, [target, field]);
-    const r = run(target, target === 'proxmox' ? `bash <(x) --lang it ${o} '${v.replace(/'/g, "'\\''")}'` : `x/install/x.sh --update --lang it ${o} '${v}'`);
+    const mounts = () => v.split('\n').map((x) => { const [a, b, c, d] = x.split('|'); return ` --mount '${[a, b, c, d].filter((y, i) => i < 2 || y).join(':')}'`; }).join('');
+    const r = field === 'mounts' ? run(target, `bash <(x) --lang it${mounts()}`) : run(target, target === 'proxmox' ? `bash <(x) --lang it ${o} '${v.replace(/'/g, "'\\''")}'` : `x/install/x.sh --update --lang it ${o} '${v}'`);
     check(`${target} ${field}=«${v}» lo script lo rifiuta`, !r.ok, r.out);
   }
+  // Cartelle e dischi coi pulsanti, come farebbe una persona.
+  await open('proxmox');
+  await page.click('#f-add-disk');
+  check('la prima riga è per le registrazioni', await page.inputValue('#f-m0-to') === '/mnt/recordings' && await blocked());
+  await page.keyboard.type('UUID=1234-ABCD');
+  check('UUID incollato', /--mount UUID=1234-ABCD:\/mnt\/recordings:recordings$/.test(await text()), await text());
+  await page.fill('#f-m0-to', '/mnt/usb'); await page.click('#f-add-folder'); await page.keyboard.type('/srv/liste');
+  await page.selectOption('#f-m1-use', 'playlists'); await page.check('#f-m1-ro');
+  check('seconda riga', /:\/mnt\/usb:recordings --mount \/srv\/liste:\/mnt\/playlists:ro:playlists$/.test(await text()) && !(await blocked()), await text());
+  await page.selectOption('#f-m1-use', 'backups');
+  check('le copie non possono essere in sola lettura', /:\/mnt\/backups:backups$/.test(await text()), await text());
+  await page.goto('about:blank'); await page.goto(`file://${root}/site/index.html`);
+  check('tornando sulla pagina le righe restano', await page.locator('#f-m0-from').count() === 1 && await page.inputValue('#f-m0-from') === '1234-ABCD');
+  await page.click('[data-drop="0"]');
+  check('riga tolta', !/UUID/.test(await text()) && /--mount \/srv\/liste:/.test(await text()), await text());
+  await page.click('#a-folders');
+  check('aggiungere a un container che c\'è', /--update --mount \/srv\/liste:/.test(await text()), await text());
+  await page.fill('#f-unmounts', '/mnt/a, /mnt/b');
+  check('spazi rifiutati', await blocked());
+  await page.fill('#f-unmounts', '/mnt/a,/mnt/b');
+  const cmd = await text();
+  check('togliere', /--unmount \/mnt\/a --unmount \/mnt\/b$/.test(cmd) && !(await blocked()), cmd);
+  check('ricaricato', await page.evaluate((c) => window.palinsestraSite.load(c), cmd) === null && (await text()) === cmd, await text());
+  await page.click('label:has(#t-docker)');
+  check('Docker non ha quella scelta', await page.locator('#a-folders').count() === 0 && /server-docker/.test(await text()));
   // Il file compose: valido per Docker, se c'è.
-  const composes = [{}, { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '/mnt/nas/bk', port: '9000', uid: '1026', gid: '100', minfree: '20', backuphours: '0', backupkeep: '3', publicurl: 'https://tv.casa.example', restart: 'no' }];
+  const composes = [{}, { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '/mnt/nas/bk', playlists: '/mnt/nas/liste/', port: '9000', uid: '1026', gid: '100', minfree: '20', backuphours: '0', backupkeep: '3', publicurl: 'https://tv.casa.example', restart: 'no' }];
   for (const values of composes) {
     await open('docker', values, { how: 'compose' });
     const yaml = await text(), file = path.join(tmp, 'docker-compose.yml');
@@ -112,7 +151,7 @@ const wrong = [
   // Niente scorre di lato, neanche su un telefono piccolo.
   for (const width of [340, 700, 1280]) for (const target of ['proxmox', 'linux', 'docker']) for (const how of ['auto', 'compose', 'wizard']) for (const lang of ['it', 'en']) {
     await page.setViewportSize({ width, height: 800 });
-    await open(target, {}, { how, lang });
+    await open(target, target === 'proxmox' ? { mounts: 'UUID=1234-ABCD|/mnt/usb||recordings\n/srv/liste|/mnt/liste|ro|playlists' } : {}, { how, lang });
     await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
     check(`${target} ${how} ${lang} largo ${width}`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }

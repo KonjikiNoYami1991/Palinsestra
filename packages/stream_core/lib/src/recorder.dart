@@ -236,7 +236,11 @@ final class Recorder {
   }
 
   void start() {
-    Directory(directory).createSync(recursive: true);
+    try {
+      Directory(directory).createSync(recursive: true);
+    } on FileSystemException {
+      // Un disco USB scollegato o un NAS spento: si riprova a ogni registrazione.
+    }
     final index = File(indexFile);
     if (index.existsSync()) {
       for (final j in jsonDecode(index.readAsStringSync()) as List) {
