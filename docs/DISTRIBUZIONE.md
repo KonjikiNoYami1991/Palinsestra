@@ -19,7 +19,7 @@ Analisi del 28/12/2026. **Iscrizioni, pagamenti e invii li decide l'utente.** Og
   contenuti. Scheda e schermate solo con canali propri o liberi, niente liste incluse, una lista di prova legale per chi controlla.
 - **GPL.** Con Google Play e Amazon c'è un precedente forte: VLC, che è GPL, è su
   [Amazon Appstore, anche per Vega OS](https://jbkempf.com/blog/2026/vlc-vegaos/). Il sorgente va reso disponibile a chi riceve l'app,
-  quindi il repository dev'essere pubblico prima. Per LG non ho trovato precedenti: vanno letti i termini del contratto, che si
+  e il repository è pubblico dal 29/12/2026: questo requisito c'è già. Per LG non ho trovato precedenti: vanno letti i termini del contratto, che si
   vedono dopo l'iscrizione. Non è un parere legale.
 - **Installatore.** Google Play [non permette](https://support.google.com/googleplay/android-developer/answer/12085295?hl=en) di
   aggiornarsi da soli fuori dal negozio, né il permesso di installare pacchetti se non è lo scopo dell'app. «Installa su una TV»

@@ -10,7 +10,7 @@ const path = require('path');
 const { readAll } = require('./http');
 const { bare } = require('./marks');
 
-// Finché il repository è privato non risponde: vale la copia inclusa.
+// Se GitHub non risponde vale la copia inclusa.
 const LATEST = 'https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/data/lcn/';
 const AGAIN = 24 * 3600000;
 
