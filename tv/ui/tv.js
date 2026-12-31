@@ -147,7 +147,7 @@ async function pair() {
   if (pairingNow) return;
   pairingNow = true;
   show('pair');
-  $('pair-url').textContent = location.origin;
+  $('pair-url').textContent = location.origin + '/admin';
   while (!token) {
     try {
       const r = await fetch('tv/pair', { method: 'POST' });

@@ -33,7 +33,7 @@ const webHtml = r'''
   <p>I canali, la guida e i film di casa, in questo browser.</p>
   <section aria-labelledby="h-code">
     <h2 id="h-code">Entra con un codice</h2>
-    <p>Chi amministra lo scrive in Amministrazione › TV e browser. Questa pagina si apre da sola.</p>
+    <p>Chi amministra lo scrive in Amministrazione › Collega una TV o un browser. Questa pagina si apre da sola.</p>
     <output id="code" aria-live="polite">……</output>
   </section>
   <form id="enter" aria-labelledby="h-token">
@@ -318,7 +318,7 @@ const ALL = 'Tutti i canali', FAVORITES = 'Preferiti';
 
 let me = null;             // { token, control, name, admin }
 let features = {};
-let channels = [], byId = new Map(), groups = [], numbered = false;
+let channels = [], byId = new Map(), groups = [], playlists = [], numbered = false;
 let shown = [];            // canali dell'elenco, filtrati
 let group = null, cursor = -1;
 let shared = { rev: 0, state: { favorites: {}, reminders: {}, series: {} } };
@@ -528,6 +528,7 @@ async function loadChannels(first) {
   try {
     const [data] = await Promise.all([read('tv/channels?all=1'), read('sync').then((s) => { shared = s; }, () => {})]);
     channels = data.channels;
+    playlists = data.playlists || [];
     numbered = data.numbered;
     features = { ...data.features, record: !!me.control };
     byId = new Map(channels.map((c) => [c.id, c]));
@@ -546,7 +547,10 @@ async function loadChannels(first) {
 const favorites = () => new Set(Object.values(shared.state.favorites).flat());
 function makeGroups() {
   const lcn = channels.filter((c) => c.lcn || c.number).length ? [...channels].sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9)) : channels;
-  const names = new Map([[ALL, lcn.filter((c) => !c.again)]]), mine = favorites();
+  // L'ordine di ogni playlist lo decide il server, uguale su TV e app: posizioni nell'elenco dei canali.
+  const whole = (p) => p.channels.map((x) => channels[x.at ?? x]).filter(Boolean);
+  const names = new Map([[ALL, playlists.length === 1 ? whole(playlists[0]) : lcn.filter((c) => !c.again)]]), mine = favorites();
+  if (playlists.length > 1) for (const p of playlists) names.set(ALL + ' · ' + p.name, whole(p));
   if (mine.size) names.set(FAVORITES, channels.filter((c) => mine.has(c.id)));
   for (const c of channels) { if (!names.has(c.groupName)) names.set(c.groupName, []); names.get(c.groupName).push(c); }
   groups = [...names].map(([name, list]) => ({ name, list }));
@@ -1749,7 +1753,7 @@ const adminHtml = r'''
     </form></details>
   </section>
   <section id="collega" aria-labelledby="h-tv" data-group="Chi guarda" hidden>
-    <h2 id="h-tv">TV e browser</h2>
+    <h2 id="h-tv">Collega una TV o un browser</h2>
     <p>Per guardare da un PC, un telefono o un tablet basta aprire <a id="web-url" href="./"></a>: la pagina mostra un codice da scrivere qui sotto, oppure entri col token.</p>
     <p>Sulla TV LG apri l'app Palinsestra, oppure <code id="tv-url"></code> nel browser; su Android TV, Fire TV e nelle altre app scegli «Aggiungi playlist», «Server Palinsestra» e poi «Collega con un codice». Compare un codice di sei cifre da scrivere qui. Chi si collega potrà anche registrare (per un utente, se glielo permetti). Una TV collegata prima di questa versione va ricollegata.</p>
     <form id="pair-tv">
@@ -1822,7 +1826,7 @@ const adminHtml = r'''
     </form>
   </section>
   <section id="installa" aria-labelledby="h-install" hidden>
-    <h2 id="h-install">Installa l'app</h2>
+    <h2 id="h-install">Installa su TV e telefoni</h2>
     <p id="install-missing" class="bad" hidden>A questo server manca il componente per installare: aggiornalo.</p>
     <p>Senza chiavette. Prima dai al server i file d'installazione: <code>palinsestra-standard.apk</code> (Android 10 e successivi), <code>palinsestra-legacy.apk</code> (Android 8 e 9, Fire OS 7) e il file <code>.ipk</code> per le TV LG. Sceglie lui quello giusto.</p>
     <ul id="install-files"></ul>

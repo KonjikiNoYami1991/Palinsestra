@@ -21,11 +21,14 @@ COPY vpn ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o /palinsestra-vpn .
 
 FROM debian:stable-slim
+# Per guardare dal browser i formati che non conosce.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/bundle /opt/palinsestra
 COPY --from=vpn /palinsestra-vpn /opt/palinsestra/bin/
 COPY LICENSE /opt/palinsestra/
 COPY third_party/mpegts/LICENSE /opt/palinsestra/LICENSE.mpegts
+COPY third_party/hls/LICENSE /opt/palinsestra/LICENSE.hls
 ENV PALINSESTRA_DATA_DIR=/data
 # Utente non root; con compose si cambia con `user: PUID:PGID`.
 RUN mkdir /data && chown 1000:1000 /data

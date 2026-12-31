@@ -66,7 +66,7 @@ accendere il debug, ma sulla TV devi scrivere un indirizzo fatto di numeri.
 ### Sull'aiutante
 
 1. Apri **TV e altri dispositivi… → Installa su una TV o un telefono…** e scegli **Android TV, Google TV o box**. Con il
-   server: apri la sua pagina, sezione **Installa Palinsestra su TV e telefoni**.
+   server: apri la sua pagina, sezione **Installa su TV e telefoni**.
 2. La prima volta premi **Scegli il file…** e indica i due `.apk`. Restano in memoria per le volte dopo. Dal telefono
    Android questo passo può non servire.
 3. Aspetta: la TV **compare da sola** nell'elenco. Sceglila.

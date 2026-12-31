@@ -10,6 +10,7 @@ export 'package:stream_core/stream_core.dart';
 export 'src/access.dart';
 export 'src/backup.dart';
 export 'src/config.dart';
+export 'src/convert.dart';
 export 'src/server.dart';
 export 'src/settings.dart';
 export 'src/tv.dart';

@@ -70,7 +70,7 @@ negozio di Amazon e non chiede di accendere il debug, ma sulla TV devi scrivere 
 ### Sull'aiutante
 
 1. Apri **TV e altri dispositivi… → Installa su una TV o un telefono…** e scegli **Fire TV**. Con il server: apri la sua
-   pagina, sezione **Installa Palinsestra su TV e telefoni**.
+   pagina, sezione **Installa su TV e telefoni**.
 2. La prima volta premi **Scegli il file…** e indica i due `.apk`. Restano in memoria per le volte dopo.
 3. Aspetta: la Fire TV **compare da sola** nell'elenco. Sceglila e premi **Installa Palinsestra**.
 

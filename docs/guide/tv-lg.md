@@ -46,7 +46,7 @@ Parole nuove? **Aiutante**, **ipk**, **indirizzo IP** e i tasti del telecomando 
 ### Sull'aiutante
 
 1. Apri **TV e altri dispositivi… → Installa su una TV o un telefono…** e scegli **TV LG**. Con il server: apri la sua
-   pagina, sezione **Installa Palinsestra su TV e telefoni**.
+   pagina, sezione **Installa su TV e telefoni**.
 2. La prima volta premi **Scegli il file…** e indica l'`.ipk`. Resta in memoria per le volte dopo.
 3. La TV **compare da sola** nell'elenco. Sceglila. Se dice che **Key Server** è spento, torna al passo 6.
 4. Scrivi la **Passphrase** così com'è: maiuscole e minuscole contano.

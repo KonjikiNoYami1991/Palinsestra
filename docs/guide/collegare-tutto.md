@@ -114,7 +114,7 @@ delle TV.
 ### 🔁 La strada 🅱️: tenere uguali le liste
 
 Sul dispositivo fatti mostrare il codice (**Gestisci dal telefono o dal computer** sulla TV LG; altrove **Impostazioni ›
-Altri dispositivi › Collega un dispositivo**). Sulla pagina del server: **Dispositivi con le stesse playlist** → **Cerca
+Altri dispositivi › Collega un dispositivo**). Sulla pagina del server: **Dispositivi associati** → **Cerca
 in rete** → **Scegli** → codice → **Associa**. [Che cosa succede dopo](usare-server.md#-tenere-uguali-le-tv-e-gli-altri-dispositivi).
 
 ## 🔑 Quale codice è quale

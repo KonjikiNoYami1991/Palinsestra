@@ -86,7 +86,7 @@ alle proprie. È sempre acceso, quindi la modifica arriva anche a chi in quel mo
 
 1. Sul dispositivo fatti mostrare il codice: sulla TV LG **Gestisci dal telefono o dal computer**, altrove **Impostazioni ›
    Altri dispositivi › Collega un dispositivo**.
-2. Sulla pagina del server, in **Dispositivi con le stesse playlist**, premi **Cerca in rete** e poi **Scegli**.
+2. Sulla pagina del server, in **Dispositivi associati**, premi **Cerca in rete** e poi **Scegli**.
 3. Scrivi il codice e premi **Associa**.
 
 La prima volta le playlist si uniscono, senza doppioni e senza cancellare nulla. Poi ogni modifica viaggia nei due sensi. Se la

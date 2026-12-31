@@ -10,7 +10,7 @@ const ALL = 'Tutti i canali', FAVORITES = 'Preferiti';
 
 let me = null;             // { token, control, name, admin }
 let features = {};
-let channels = [], byId = new Map(), groups = [], numbered = false;
+let channels = [], byId = new Map(), groups = [], playlists = [], numbered = false;
 let shown = [];            // canali dell'elenco, filtrati
 let group = null, cursor = -1;
 let shared = { rev: 0, state: { favorites: {}, reminders: {}, series: {} } };
@@ -220,6 +220,7 @@ async function loadChannels(first) {
   try {
     const [data] = await Promise.all([read('tv/channels?all=1'), read('sync').then((s) => { shared = s; }, () => {})]);
     channels = data.channels;
+    playlists = data.playlists || [];
     numbered = data.numbered;
     features = { ...data.features, record: !!me.control };
     byId = new Map(channels.map((c) => [c.id, c]));
@@ -238,7 +239,10 @@ async function loadChannels(first) {
 const favorites = () => new Set(Object.values(shared.state.favorites).flat());
 function makeGroups() {
   const lcn = channels.filter((c) => c.lcn || c.number).length ? [...channels].sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9)) : channels;
-  const names = new Map([[ALL, lcn.filter((c) => !c.again)]]), mine = favorites();
+  // L'ordine di ogni playlist lo decide il server, uguale su TV e app: posizioni nell'elenco dei canali.
+  const whole = (p) => p.channels.map((x) => channels[x.at ?? x]).filter(Boolean);
+  const names = new Map([[ALL, playlists.length === 1 ? whole(playlists[0]) : lcn.filter((c) => !c.again)]]), mine = favorites();
+  if (playlists.length > 1) for (const p of playlists) names.set(ALL + ' · ' + p.name, whole(p));
   if (mine.size) names.set(FAVORITES, channels.filter((c) => mine.has(c.id)));
   for (const c of channels) { if (!names.has(c.groupName)) names.set(c.groupName, []); names.get(c.groupName).push(c); }
   groups = [...names].map(([name, list]) => ({ name, list }));

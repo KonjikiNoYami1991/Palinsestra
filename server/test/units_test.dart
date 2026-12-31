@@ -13,6 +13,127 @@ void main() {
   setUp(() => tmp = Directory.systemTemp.createTempSync('palinsestra-srv'));
   tearDown(() => tmp.deleteSync(recursive: true));
 
+  group('conversione per i browser', () {
+    String probe(List<Map<String, Object?>> streams) => jsonEncode({
+      'streams': [
+        for (final (i, s) in streams.indexed) {'index': i, ...s},
+      ],
+      'format': {'duration': '60.5'},
+    });
+    ConversionPlan plan(
+      String video,
+      String audio, [
+      Set<String> caps = const {},
+      String pixels = 'yuv420p',
+    ]) => ConversionPlan.of(
+      Converter.readFacts(
+        probe([
+          {'codec_type': 'video', 'codec_name': video, 'pix_fmt': pixels},
+          {'codec_type': 'audio', 'codec_name': audio},
+        ]),
+        live: false,
+      )!,
+      caps,
+    );
+
+    test('si converte solo ciò che il browser non legge', () {
+      (bool, bool) copies(ConversionPlan p) => (p.copyVideo, p.copyAudio);
+      expect(copies(plan('h264', 'aac')), (true, true));
+      expect(copies(plan('h264', 'ac3')), (true, false));
+      expect(copies(plan('mpeg2video', 'mp2')), (false, false));
+      expect(copies(plan('hevc', 'aac')), (false, true));
+      expect(copies(plan('hevc', 'eac3', {'hevc', 'eac3'})), (true, true));
+      expect(copies(plan('h264', 'aac', {}, 'yuv420p10le')), (false, true));
+      // Il video copiato non passa mai dal codificatore.
+      final args = plan(
+        'h264',
+        'ac3',
+      ).arguments(input: 'http://x/', folder: '/tmp/x', live: false, at: 30);
+      expect(args, isNot(contains('libx264')));
+      expect(args.indexOf('-ss'), lessThan(args.indexOf('-i')));
+    });
+
+    test('ffprobe: copertine ignorate, risposte rotte rifiutate', () {
+      final f = Converter.readFacts(
+        probe([
+          {
+            'codec_type': 'video',
+            'codec_name': 'mjpeg',
+            'disposition': {'attached_pic': 1},
+          },
+          {
+            'codec_type': 'audio',
+            'codec_name': 'mp3',
+            'tags': {'language': 'ita'},
+          },
+        ]),
+        live: false,
+      )!;
+      expect(f.tracks.single.language, 'ita');
+      expect(f.seconds, 60.5);
+      expect(Converter.readFacts('', live: true), isNull);
+      expect(Converter.readFacts(probe([]), live: true), isNull);
+    });
+
+    test('una conversione sola per canale, col suo limite', () async {
+      final http = await HttpServer.bind('127.0.0.1', 0);
+      addTearDown(() => http.close(force: true));
+      http.listen((r) async {
+        r.response.headers.contentType = ContentType('video', 'mp2t');
+        r.response.add(List.filled(188, 0));
+        await r.response.flush();
+      });
+      String script(String name, String body) {
+        final f = File('${tmp.path}/$name')
+          ..writeAsStringSync('#!/bin/sh\n$body\n');
+        Process.runSync('chmod', ['+x', f.path]);
+        return f.path;
+      }
+
+      final answer = probe([
+        {'codec_type': 'video', 'codec_name': 'mpeg2video'},
+        {'codec_type': 'audio', 'codec_name': 'mp2'},
+      ]);
+      final folder = Directory('${tmp.path}/web');
+      final converter = Converter(
+        folder: folder,
+        local: (path) => Uri.parse('http://127.0.0.1:${http.port}/$path'),
+        maxVideo: () => 1,
+        log: (_) {},
+        ffprobe: script('ffprobe', "echo '$answer'"),
+        // L'ultimo argomento è l'indice da scrivere.
+        ffmpeg: script(
+          'ffmpeg',
+          r'for a; do f=$a; done; case $f in */index.m3u8) '
+              r'echo "#EXTM3U" > "$f"; exec sleep 30;; esac',
+        ),
+      );
+      addTearDown(converter.close);
+      final a = await converter.open('stream/uno', live: true);
+      final b = await converter.open('stream/uno', live: true);
+      expect(b['key'], a['key']);
+      expect((converter.active, converter.heavy), (1, 1));
+      final key = a['key']! as String;
+      final index = await converter.read(key, 'index.m3u8');
+      expect(utf8.decode(index!.bytes), contains('#EXTM3U'));
+      expect(await converter.read(key, '../ffmpeg'), isNull);
+      expect(await converter.read('boh', 'index.m3u8'), isNull);
+      await expectLater(
+        converter.open('stream/due', live: true),
+        throwsA(
+          isA<ConversionException>().having((e) => e.code, 'code', 'busy'),
+        ),
+      );
+      converter
+        ..leave(key)
+        ..leave(key);
+      for (var i = 0; i < 100 && converter.active > 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(converter.active, 0);
+    }, skip: Platform.isWindows ? 'script di shell' : false);
+  });
+
   group('accesso', () {
     test('token: creato una volta, privato, con due livelli', () {
       final file = File('${tmp.path}/server-token');

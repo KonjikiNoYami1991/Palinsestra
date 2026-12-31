@@ -500,6 +500,9 @@ $b/page
   test('il JavaScript delle pagine è valido', () async {
     for (final path in [
       '/admin.js',
+      '/web/app.js',
+      '/web/player.js',
+      '/web/library.js',
       '/tv/tv.js',
       '/tv/extra.js',
       '/tv/guide.js',
@@ -1903,6 +1906,77 @@ $b/page
     expect((await send('GET', '/playlist.m3u?token=$token')).statusCode, 200);
     await api('DELETE', 'users/$id');
     expect((await send('GET', '/playlist.m3u?token=$token')).statusCode, 401);
+  });
+
+  test('dal browser: pagina, chi sono, canali e permessi', () async {
+    await addList();
+    for (final (path, file) in [
+      ('/', 'index.html'),
+      ('/admin', 'admin.html'),
+      ('/web/app.js', 'app.js'),
+    ]) {
+      expect(
+        await text(await send('GET', path)),
+        File('web/$file').readAsStringSync(),
+        reason: 'da rigenerare con tools/embed_tv.dart',
+      );
+    }
+    Future<(int, Map<String, Object?>)> ask(
+      String path,
+      String? token, [
+      Object? body,
+    ]) async {
+      final r = await send(
+        body == null ? 'GET' : 'POST',
+        path,
+        token: token,
+        body: body,
+      );
+      return (r.statusCode, jsonDecode(await text(r)) as Map<String, Object?>);
+    }
+
+    expect((await ask('/web/me', null)).$1, 401);
+    expect((await ask('/web/me', admin)).$2['admin'], isTrue);
+    // Chi amministra guarda col token dei lettori: quello suo non gira.
+    final mine = (await ask('/web/me', admin)).$2;
+    expect(jsonEncode(mine), isNot(contains(admin)));
+    final guest = server.users.add('Ospite');
+    final me = (await ask('/web/me', guest.token)).$2;
+    expect((me['name'], me['admin']), ('Ospite', false));
+
+    // I canali fuori dalla portata del browser si vedono, col motivo.
+    Future<Map<String, Map<String, Object?>>> channels(String query) async {
+      final (_, data) = await ask('/tv/channels$query', guest.token);
+      return {
+        for (final c
+            in (data['channels']! as List).cast<Map<String, Object?>>())
+          c['name']! as String: c,
+      };
+    }
+
+    expect(await channels(''), isNot(contains('Quattro')));
+    final all = await channels('?all=1');
+    expect(all['Quattro']!['blocked'], 'protocol');
+    expect(all['Uno']!['blocked'], isNull);
+
+    // Si converte solo ciò che si può vedere, e solo da qui.
+    final play = {'kind': 'channel', 'id': all['Uno']!['id']};
+    expect((await ask('/web/play', null, play)).$1, 401);
+    await api(
+      'PATCH',
+      'users/${guest.id}',
+      body: {
+        'hiddenGroups': ['Italia'],
+      },
+    );
+    expect((await ask('/web/play', guest.token, play)).$1, 404);
+    for (final bad in [
+      {'kind': 'boh', 'id': 'x'},
+      {...play, 'at': -1},
+    ]) {
+      expect((await ask('/web/play', server.tokens.player, bad)).$1, 400);
+    }
+    expect((await ask('/web/play/boh/index.m3u8', null)).$1, 404);
   });
 
   test('link dei canali: quello originale solo a chi può', () async {

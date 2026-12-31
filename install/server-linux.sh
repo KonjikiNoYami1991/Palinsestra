@@ -289,6 +289,10 @@ say "1/4 · Pacchetti" "1/4 · Packages"
 run apt-get update -q
 run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
   ca-certificates curl unzip clang lld llvm libc6-dev
+# Per guardare dal browser i formati che non conosce. Senza, tutto il resto funziona lo stesso.
+run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends ffmpeg ||
+  info "! ffmpeg non si installa: dal browser si vedranno solo i canali che il browser legge da sé" \
+    "! ffmpeg cannot be installed: the browser will only play the channels it can read by itself"
 [ "$WLTV" = 0 ] || run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
   python3 python3-requests
 

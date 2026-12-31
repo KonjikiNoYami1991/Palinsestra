@@ -259,7 +259,12 @@ final class Converter {
           at: at,
           inputOptions: options,
         );
-        final process = session.process = await Process.start(ffmpeg, args);
+        // Se il processore è pieno passano prima le registrazioni e gli altri che guardano.
+        final gentle = !plan.copyVideo && !Platform.isWindows;
+        final process = session.process = await Process.start(
+          gentle ? 'nice' : ffmpeg,
+          gentle ? ['-n', '5', ffmpeg, ...args] : args,
+        );
         final own = session;
         unawaited(process.stdout.drain<void>());
         // Il testo può contenere indirizzi: non finisce nel registro.
