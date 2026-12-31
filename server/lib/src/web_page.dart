@@ -33,7 +33,7 @@ const webHtml = r'''
   <p>I canali, la guida e i film di casa, in questo browser.</p>
   <section aria-labelledby="h-code">
     <h2 id="h-code">Entra con un codice</h2>
-    <p>Chi amministra lo scrive in Amministrazione › Collega una TV o un browser. Questa pagina si apre da sola.</p>
+    <p>Chi amministra lo scrive in Amministrazione › Collega una TV. Questa pagina si apre da sola.</p>
     <output id="code" aria-live="polite">……</output>
   </section>
   <form id="enter" aria-labelledby="h-token">
@@ -547,26 +547,33 @@ async function loadChannels(first) {
 const favorites = () => new Set(Object.values(shared.state.favorites).flat());
 function makeGroups() {
   const lcn = channels.filter((c) => c.lcn || c.number).length ? [...channels].sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9)) : channels;
-  // L'ordine di ogni playlist lo decide il server, uguale su TV e app: posizioni nell'elenco dei canali.
-  const whole = (p) => p.channels.map((x) => channels[x.at ?? x]).filter(Boolean);
-  const names = new Map([[ALL, playlists.length === 1 ? whole(playlists[0]) : lcn.filter((c) => !c.again)]]), mine = favorites();
-  if (playlists.length > 1) for (const p of playlists) names.set(ALL + ' · ' + p.name, whole(p));
-  if (mine.size) names.set(FAVORITES, channels.filter((c) => mine.has(c.id)));
-  for (const c of channels) { if (!names.has(c.groupName)) names.set(c.groupName, []); names.get(c.groupName).push(c); }
-  groups = [...names].map(([name, list]) => ({ name, list }));
-  if (!names.has(group)) group = store.get('palinsestra-web-group');
-  if (!names.has(group)) group = ALL;
+  const byName = new Map(), mine = favorites();
+  for (const c of channels) { if (!byName.has(c.groupName)) byName.set(c.groupName, []); byName.get(c.groupName).push(c); }
+  // L'ordine di «Tutti» lo decide il server, uguale su TV e app: posizioni nell'elenco dei canali, con le
+  // versioni di quella playlist se il canale sta in più gruppi.
+  const lists = playlists.filter((p) => p.channels.length), one = lists.length === 1;
+  const whole = (p) => p.channels.map((x) => (typeof x === 'number' ? channels[x] : { ...channels[x.at], variants: x.variants }));
+  // Una chiave a parte: un gruppo della playlist può chiamarsi «Preferiti» o «Tutti i canali».
+  groups = [
+    { key: ALL, name: ALL, list: one ? whole(lists[0]) : lcn.filter((c) => !c.again) },
+    ...(mine.size ? [{ key: FAVORITES, name: FAVORITES, list: channels.filter((c) => mine.has(c.id)) }] : []),
+    ...(one ? [] : lists.map((p) => ({ key: 'all:' + p.id, name: 'Tutti · ' + p.name, list: whole(p) }))),
+    ...[...byName].map(([name, list]) => ({ key: 'g:' + name, name, list })),
+  ];
+  const known = (key) => groups.some((g) => g.key === key);
+  if (!known(group)) group = store.get('palinsestra-web-group');
+  if (!known(group)) group = ALL;
   filter();
 }
 function filter() {
   const words = plain($('filter').value).split(/\s+/).filter(Boolean);
-  const list = (groups.find((g) => g.name === group) || { list: [] }).list;
+  const list = (groups.find((g) => g.key === group) || { list: [] }).list;
   shown = words.length ? list.filter((c) => words.every((w) => c.find.includes(w))) : list;
   cursor = Math.max(-1, shown.findIndex((c) => player.item && c.id === player.item.id));
 }
-function pickGroup(name) {
-  group = name;
-  store.set('palinsestra-web-group', name);
+function pickGroup(key) {
+  group = key;
+  store.set('palinsestra-web-group', key);
   $('filter').value = '';
   filter();
   drawGroups();
@@ -574,19 +581,19 @@ function pickGroup(name) {
   drawRows();
 }
 function drawGroups() {
-  $('groups').replaceChildren(...groups.map((g, i) => make('div', { class: 'group', role: 'option', id: 'g' + i, 'aria-selected': String(g.name === group), onclick: () => pickGroup(g.name) }, make('span', null, g.name), make('span', null, g.list.length.toLocaleString('it-IT')))));
-  const i = groups.findIndex((g) => g.name === group);
+  $('groups').replaceChildren(...groups.map((g, i) => make('div', { class: 'group', role: 'option', id: 'g' + i, 'aria-selected': String(g.key === group), onclick: () => pickGroup(g.key) }, make('span', null, g.name), make('span', null, g.list.length.toLocaleString('it-IT')))));
+  const i = groups.findIndex((g) => g.key === group);
   $('groups').setAttribute('aria-activedescendant', 'g' + i);
   if ($('groups').children[i]) $('groups').children[i].scrollIntoView({ block: 'nearest' });
-  $('group-select').replaceChildren(...groups.map((g) => new Option(g.name + ' (' + g.list.length + ')', g.name, false, g.name === group)));
+  $('group-select').replaceChildren(...groups.map((g) => new Option(g.name + ' (' + g.list.length + ')', g.key, false, g.key === group)));
 }
 $('group-select').onchange = (e) => pickGroup(e.target.value);
 $('groups').onkeydown = (e) => {
   const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
   if (!step) return;
   e.preventDefault();
-  const i = groups.findIndex((g) => g.name === group) + step;
-  if (groups[i]) pickGroup(groups[i].name);
+  const i = groups.findIndex((g) => g.key === group) + step;
+  if (groups[i]) pickGroup(groups[i].key);
 };
 $('filter').oninput = () => { filter(); $('channels').scrollTop = 0; drawRows(); };
 
@@ -635,7 +642,7 @@ function drawRows(empty) {
   const keep = new Set(rows);
   for (const e of box.querySelectorAll('.row, .empty')) if (!keep.has(e)) e.remove();
   for (const e of rows) if (!e.isConnected) box.append(e);
-  if (!shown.length) box.append(make('div', { class: 'empty' }, empty || ($('filter').value ? 'Nessun canale con questo nome in «' + group + '».' : me.admin ? 'Ancora nessun canale: aggiungi una playlist in Amministrazione.' : 'Ancora nessun canale.')));
+  if (!shown.length) box.append(make('div', { class: 'empty' }, empty || ($('filter').value ? 'Nessun canale con questo nome in «' + (groups.find((g) => g.key === group) || {}).name + '».' : me.admin ? 'Ancora nessun canale: aggiungi una playlist in Amministrazione.' : 'Ancora nessun canale.')));
   box.setAttribute('aria-activedescendant', cursor >= 0 ? 'c' + cursor : '');
   askNow(seen);
 }
@@ -1106,7 +1113,7 @@ const player = (() => {
     if (!alive()) return null;
     if (!r.ok) {
       const data = await r.json().catch(() => ({}));
-      throw Object.assign(new Error(data.message || 'Il canale non risponde.'), { official: data.official, final: true });
+      throw Object.assign(new Error((data.message || 'Il canale non risponde.') + (/codice (403|451)/.test(data.message) ? ': spesso succede quando un canale si vede solo dal suo Paese.' : '')), { official: data.official, final: true });
     }
     const type = (r.headers.get('content-type') || '').toLowerCase();
     if (type.includes('mpegurl')) return 'hls';
@@ -1385,9 +1392,9 @@ const library = (() => {
 
   function guide() {
     if (!gridDay || gridDay < midnight(Date.now()) - 7 * DAY) gridDay = midnight(Date.now());
-    gridGroup = groups.some((g) => g.name === gridGroup) ? gridGroup : group;
-    $('guide-group').replaceChildren(...groups.map((g) => new Option(g.name, g.name, false, g.name === gridGroup)));
-    gridList = (groups.find((g) => g.name === gridGroup) || { list: [] }).list.filter((c) => !c.blocked);
+    gridGroup = groups.some((g) => g.key === gridGroup) ? gridGroup : group;
+    $('guide-group').replaceChildren(...groups.map((g) => new Option(g.name, g.key, false, g.key === gridGroup)));
+    gridList = (groups.find((g) => g.key === gridGroup) || { list: [] }).list.filter((c) => !c.blocked);
     const today = midnight(Date.now()), dayAt = (n) => { const d = new Date(today); d.setDate(d.getDate() + n); return d.getTime(); };
     const pill = (name, on, act) => make('button', { type: 'button', 'aria-pressed': String(on), onclick: act }, name);
     $('guide-days').replaceChildren(pill('Adesso', false, () => { gridDay = today; guide(); toTime(Date.now()); }), pill('Stasera', false, () => { gridDay = today; guide(); toTime(new Date().setHours(21, 0, 0, 0)); }),
@@ -1753,7 +1760,7 @@ const adminHtml = r'''
     </form></details>
   </section>
   <section id="collega" aria-labelledby="h-tv" data-group="Chi guarda" hidden>
-    <h2 id="h-tv">Collega una TV o un browser</h2>
+    <h2 id="h-tv">Collega una TV</h2>
     <p>Per guardare da un PC, un telefono o un tablet basta aprire <a id="web-url" href="./"></a>: la pagina mostra un codice da scrivere qui sotto, oppure entri col token.</p>
     <p>Sulla TV LG apri l'app Palinsestra, oppure <code id="tv-url"></code> nel browser; su Android TV, Fire TV e nelle altre app scegli «Aggiungi playlist», «Server Palinsestra» e poi «Collega con un codice». Compare un codice di sei cifre da scrivere qui. Chi si collega potrà anche registrare (per un utente, se glielo permetti). Una TV collegata prima di questa versione va ricollegata.</p>
     <form id="pair-tv">
