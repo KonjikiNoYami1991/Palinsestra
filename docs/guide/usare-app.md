@@ -32,6 +32,8 @@ gruppi** o con **B**.
 - **Filtri** (icona a imbuto): solo i preferiti, solo i canali con la guida, una sola playlist, oppure
   «Senza quelli guasti all'ultimo controllo» (vale dopo un [controllo dei canali](playlist.md#controllare-i-canali)).
 - **Ordina** (icona con le tre righe): ordine della playlist, alfabetico o per numero.
+- **Tutti**, sotto il nome di ogni playlist: tutti i suoi canali per numero, coi
+  [numeri della TV](gestire-da-un-altro-dispositivo.md#tutti-una-playlist-intera-in-ordine-di-numero) se hai scelto il Paese.
 - **Numero**: digita le cifre sulla tastiera, sul tastierino o sul telecomando e l'app va a quel canale. **Invio** per
   non aspettare.
 

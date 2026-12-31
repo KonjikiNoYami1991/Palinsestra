@@ -56,6 +56,16 @@ i file.
 
 Controlla lo **spazio libero**: servono parecchi GB. Poi rilancia lo script, che riusa quello già scaricato.
 
+A schermo lo script mostra solo i passi e, se qualcosa non riesce, le righe utili. Tutto il resto, compresi gli avvisi
+innocui dei programmi che usa, è nel **registro** (`install.log`), da allegare se chiedi aiuto:
+
+| Dove | Registro |
+|---|---|
+| App su Windows | `%LOCALAPPDATA%\palinsestra-build\install.log` |
+| App su Linux e Mac | `~/.cache/palinsestra-build/install.log` |
+| Server con Docker | `server/install.log` |
+| Server senza Docker, LXC | `/var/log/palinsestra-install.log` |
+
 ## Playlist
 
 ### «File non trovato» aggiungendo una playlist

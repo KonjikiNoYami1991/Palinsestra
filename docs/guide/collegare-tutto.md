@@ -74,7 +74,7 @@ Non si scrive nessun token: la TV mostra un codice e lo scrivi tu sulla pagina d
    server Palinsestra**.
 2. Scrivi l'indirizzo del server: bastano i numeri, per esempio `192.168.1.10`.
 3. La TV mostra un **codice di sei cifre**.
-4. Dal computer o dal telefono apri la pagina del server, vai in **Collega una TV**, scrivi il codice e, se vuoi, scegli
+4. Dal computer o dal telefono apri la pagina del server, vai in **Amministrazione › Collega una TV**, scrivi il codice e, se vuoi, scegli
    per quale utente.
 
 ✅ **Ha funzionato se** sulla TV il codice sparisce e compaiono i gruppi e i canali.
@@ -87,7 +87,7 @@ Come sulla TV LG, con un codice al posto del token:
 
 1. Sulla TV: **Aggiungi playlist › Server Palinsestra**.
 2. Scrivi l'indirizzo del server (bastano i numeri) e scegli **Collega con un codice**.
-3. Scrivi il codice di sei cifre nella pagina del server, in **Collega una TV**.
+3. Scrivi il codice di sei cifre nella pagina del server, in **Amministrazione › Collega una TV**.
 
 ✅ **Ha funzionato se** sulla TV la finestra col codice si chiude da sola e arrivano i canali.
 
@@ -103,7 +103,7 @@ mandarsi in giro.
 
 ### 🎞️ Kodi, VLC e altri lettori
 
-Non serve Palinsestra: gli dai i due link di **Indirizzi per i player**. [I passi per Kodi e VLC](usare-server.md#-kodi).
+Non serve Palinsestra: gli dai i due link di **Altri lettori: Kodi, VLC…**. [I passi per Kodi e VLC](usare-server.md#-kodi).
 
 ### 🌐 Una TV su cui non si installa niente
 
@@ -124,7 +124,7 @@ Sono tanti, e si confondono. Nessuno è il PIN della TV o la password del Wi-Fi.
 | Lo vedi… | Com'è fatto | Lo scrivi… | A che serve | Quanto dura |
 |---|---|---|---|---|
 | alla fine dell'installazione del server | lungo, lettere e numeri: il **token** | nella pagina del server; nelle app solo se vuoi | comandare il server | finché non lo cambi: custodiscilo |
-| sulla TV LG scegliendo **Da un server**, nelle app con **Collega con un codice** | sei cifre | nella pagina del server, **Collega una TV** | far guardare quel dispositivo dal server | dieci minuti, e si usa una volta |
+| sulla TV LG scegliendo **Da un server**, nelle app con **Collega con un codice** | sei cifre | nella pagina del server, **Amministrazione › Collega una TV** | far guardare quel dispositivo dal server | dieci minuti, e si usa una volta |
 | su TV e app, in **Gestisci dal telefono…** o **Collega un dispositivo** | sei cifre | nel browser del telefono, o nell'app o nel server che gestiscono quel dispositivo | gestirne le liste da fuori | una volta per dispositivo |
 | su Android TV, in **Debug wireless** | sei cifre, con una **porta** accanto | nell'aiutante, in **Installa su una TV** | installare Palinsestra | cambia a ogni apertura del riquadro |
 | sulla TV LG, nell'app **Developer Mode** | sei caratteri: la **Passphrase** | nell'aiutante, in **Installa su una TV** | installare Palinsestra | finché **Key Server** è acceso |

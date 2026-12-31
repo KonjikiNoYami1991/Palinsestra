@@ -134,7 +134,7 @@ const player = (() => {
     if (!alive()) return null;
     if (!r.ok) {
       const data = await r.json().catch(() => ({}));
-      throw Object.assign(new Error(data.message || 'Il canale non risponde.'), { official: data.official, final: true });
+      throw Object.assign(new Error((data.message || 'Il canale non risponde.') + (/codice (403|451)/.test(data.message) ? ': spesso succede quando un canale si vede solo dal suo Paese.' : '')), { official: data.official, final: true });
     }
     const type = (r.headers.get('content-type') || '').toLowerCase();
     if (type.includes('mpegurl')) return 'hls';

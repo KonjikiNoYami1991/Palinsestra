@@ -44,9 +44,14 @@ in più: il server lo dà in cambio del token di amministrazione, che l'app usa 
   dispositivo si può escludere, o tenersi i suoi gruppi e il suo ordine. Le cancellazioni si chiedono sempre.
 - **Gruppi, ordine e numeri (LCN)** delle playlist del server, dalla pagina «Gruppi e ordine dei canali»: valgono anche nella
   playlist unificata, nella TV e nell'app.
-- **Pagina web** per playlist, guide, registrazioni, stream in corso e backup. **Backup** automatico con rotazione.
+- **Si guarda dal browser**: `/` è un'applicazione completa (canali, guida, film, serie, registrazioni, ricerca) per computer, telefono e
+  tablet. Si entra col token, col codice di sei cifre o con l'indirizzo personale di un utente.
+- **Amministrazione** in `/admin`, a sezioni e con ricerca: playlist, guide, registrazioni, utenti, stream in corso, backup.
+  **Backup** automatico con rotazione.
 
-Nessuna ricodifica: i byte passano come arrivano.
+TV, app e lettori ricevono i byte come arrivano, senza ricodifica. Per i **browser** si prova prima il flusso originale; se non lo leggono
+il server prepara con **ffmpeg** solo la traccia che serve (`server/lib/src/convert.dart`): audio in AAC, video in H.264. ffmpeg legge dal server
+stesso, quindi valgono collegamento unico, failover, VPN e rifiuto del DRM. Senza ffmpeg tutto il resto funziona.
 
 Guide passo passo per chi lo usa: [installare il server](../docs/guide/installare-server.md) e
 [usare il server](../docs/guide/usare-server.md). Qui c'è il riferimento tecnico.
@@ -149,7 +154,7 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `POST rules/preview` | che cosa registrerebbe una regola, senza salvarla |
 | `PUT rules/<id>` · `DELETE rules/<id>` | sostituisce · elimina (le registrazioni fatte restano) |
 | `GET search?q=` | trasmissioni dei prossimi 14 giorni |
-| `GET settings` · `PATCH settings` | impostazioni generali (`recordingsDir`, `minFreeGb`, `marginBefore`, `marginAfter`, `backupHours`, `backupKeep`; `null` = valore di partenza) |
+| `GET settings` · `PATCH settings` | impostazioni generali (`recordingsDir`, `minFreeGb`, `marginBefore`, `marginAfter`, `backupHours`, `backupKeep`, `maxConversions`: video convertiti insieme per i browser, 0-16; `null` = valore di partenza) |
 | `GET users` · `POST users` | elenco con gli indirizzi · aggiungi (`name`) |
 | `PATCH users/<id>` · `DELETE users/<id>` | modifica (`name`, `hiddenGroups`, `recordings`, `films`, `record`, `providerLinks`) · elimina |
 | `POST control` | permesso di registrare (`control`) per chi guarda con `token` |
@@ -176,6 +181,14 @@ Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.
 
 Per la TV: `GET /tv` (pagina), `POST /tv/pair` e `GET /tv/pair/<chiave>` (senza token: codice e ritiro del token), `GET
 /tv/channels`, `GET /tv/now?ids=`, `GET /tv/guide?ids=&from=&to=`, `GET /tv/recordings` e `GET /tv/films/…` (token dei player).
+
+Per il browser: `GET /` e `GET /admin` (pagine), `GET /web/me` (chi sono e che cosa posso), `GET /tv/channels?all=1` (anche i canali che il
+browser non può aprire, col motivo in `blocked`: `drm`, `dash`, `protocol`, `plugin`). `POST /web/play` (`kind`: `channel`, `replay`, `movie`, `series`,
+`recording`; `id`, e volendo `start`, `end`, `format`, `at`, `audio`, `caps`) prepara una conversione e risponde con `key` e `url` (HLS); la chiave è
+casuale e fa da permesso, `DELETE /web/play/<chiave>` la chiude, 40 secondi senza richieste pure.
+
+`GET /tv/channels` dà anche `playlists: [{id, name, order, channels}]`, cioè «Tutti» di ogni playlist: `order` è `lcn`, `number` o
+`list`; `channels` sono posizioni nell'elenco dei canali, già ordinate e senza doppioni, oppure `{at, variants}` per chi sta in più gruppi.
 
 `GET /tv/link?channel=<id>` dà il link di ogni versione del canale: `{versions: [{id, name, url, hidden, server, serverHidden, source}], provider}`.
 `url` è quello originale (`provider: true`) solo con il token di amministrazione o per un utente con `providerLinks`; per tutti gli altri
@@ -204,6 +217,7 @@ file di `PALINSESTRA_SECRETS_FILE`.
 ## Limiti attuali
 - DASH: rinvio all'indirizzo originale (che quindi il player vede), e solo se non servono intestazioni proprie.
 - udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. I canali protetti da DRM non passano dal server.
+- Dal browser: niente DRM, DASH, udp e rtsp. La conversione del video usa il processore, non la scheda grafica.
 - Film e serie arrivano solo dalle liste Xtream Codes. Il controllo sui gruppi nascosti vale per l'elenco delle serie, non per chi
   conosce già l'indirizzo di un episodio.
 - Registrazioni: non si registrano stream cifrati, DASH o HLS con l'audio separato dal video.

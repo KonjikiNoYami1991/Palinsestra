@@ -30,7 +30,7 @@ get_go() {
     rm -rf "$tmp"
     return 1
   fi
-  run unzip -q "$tmp/go.zip" -d "$tmp" || return 1
+  work "Preparo Go" "Preparing Go" unzip -q "$tmp/go.zip" -d "$tmp" || return 1
   # Questo archivio non conserva i permessi di esecuzione.
   run chmod -R u+x "$tmp/golang.org/toolchain@$name/bin" "$tmp/golang.org/toolchain@$name/pkg/tool" || return 1
   run mv "$tmp/golang.org/toolchain@$name" "$GO_DIR" && run rm -rf "$tmp"
@@ -50,11 +50,15 @@ build_vpn() {
       "! No built-in VPN without Go; everything else will work."
     return 0
   fi
-  info "Componente della VPN: $1" "VPN component: $1"
-  [ "$DRY" = 0 ] || return 0
+  if [ "$DRY" = 1 ]; then info "Componente della VPN: $1" "VPN component: $1"; return 0; fi
+  work "Compilo il componente della VPN" "Building the VPN component" go_build "$1" || {
+    info "! La VPN integrata non ci sarà, tutto il resto sì." \
+      "! The built-in VPN will be missing, everything else will work."
+    details
+  }
+}
+go_build() {
   (cd "$ROOT/vpn" && env GOROOT="$GO_DIR" GOTOOLCHAIN=local GOWORK=off CGO_ENABLED=0 \
     GOFLAGS="-mod=readonly -modcacherw" GOMODCACHE="$TOOLS/go-modules" GOCACHE="$TOOLS/go-cache" \
-    "$GO_DIR/bin/go" build -trimpath -ldflags '-s -w' -o "$1" .) ||
-    info "! Non riuscito: la VPN integrata non ci sarà, tutto il resto sì." \
-      "! Failed: the built-in VPN will be missing, everything else will work."
+    "$GO_DIR/bin/go" build -trimpath -ldflags '-s -w' -o "$1" .)
 }

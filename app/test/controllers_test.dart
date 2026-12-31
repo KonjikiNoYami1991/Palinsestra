@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:io';
+
 import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/remote_lists.dart';
 
 import 'helpers.dart';
 
@@ -430,6 +433,41 @@ void main() {
         expect(names(), ['Uno HD', 'Due']);
       },
     );
+
+    test('«Tutti» di ogni playlist: per numero, poi in ordine LCN', () async {
+      final dir = Directory.systemTemp.createTempSync('tutti');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/b.m3u')
+        ..writeAsStringSync(
+          '#EXTM3U\n'
+          '#EXTINF:-1 tvg-chno="9" group-title="Tutti",Solo web\nhttp://b/1\n'
+          '#EXTINF:-1 group-title="Tutti",Canale 5\nhttp://b/2\n'
+          '#EXTINF:-1 tvg-chno="3" group-title="Rai",Rai 1\nhttp://b/3\n',
+        );
+      // Una playlist sola: «Tutti i canali» è il suo «Tutti».
+      c.selectGroup(const []);
+      expect(c.everythingOrder, AllOrder.list);
+
+      final id = await c.addSource(name: 'B', location: file.path);
+      final b = c.topGroups.last;
+      expect(b.unit, id);
+      expect(c.everythingOrder, isNull, reason: 'canali di più playlist');
+      c.selectEverything(b);
+      expect(names(), ['Rai 1', 'Solo web', 'Canale 5']);
+      expect(c.everythingOrder, AllOrder.number);
+      expect(c.canReorder, isFalse);
+
+      final remote = RemoteLists(library: c);
+      addTearDown(remote.dispose);
+      await remote.view.sort(id, 'lcn:it');
+      expect(names(), ['Rai 1', 'Canale 5', 'Solo web']);
+      expect(c.everythingOrder, AllOrder.lcn);
+      // Il gruppo che si chiama «Tutti» è un'altra cosa.
+      final group = c.subgroups(c.topGroups.last).first;
+      c.selectGroup(group.path);
+      expect(names(), ['Canale 5', 'Solo web']);
+      expect(c.isEverythingOf(c.topGroups.last), isFalse);
+    });
 
     test(
       'niente riordino su "Tutti i canali", gruppi con sottogruppi e ricerca',

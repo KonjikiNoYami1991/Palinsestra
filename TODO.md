@@ -103,7 +103,12 @@ esperienza d'uso, mai la loro implementazione.
       chiusura. Provato davvero su Linux
 - [ ] Aggiornatore del server: dalla pagina web non può (gira senza privilegi); possibile un timer notturno, che però deve
       evitare le registrazioni in corso
-- [x] Versioni aggiornate (richiesta utente): `tools/versions.py` controlla e aggiorna Flutter, Dart e Go con gli sha256
+- [x] Versioni aggiornate (richiesta utente): `tools/versions.py` controlla e aggiorna Flutter, Dart e Go con gli sha256.
+      31/12: pacchetti pub, moduli Go e azioni dei workflow. Fermi apposta: `test_api` e `material_color_utilities`
+      (li fissa Flutter), `cross_file` (file_selector), gVisor (wireguard-go), Gradle, AGP e Kotlin (i massimi che questa
+      Flutter dichiara di supportare), mimalloc e libmpv (media_kit; quella di Windows è scelta da noi)
+- [x] Installazione senza messaggi spaventosi (richiesta utente): a schermo i passi, il resto in `install.log`; in caso
+      di errore le righe utili. Funzioni `work`/`fail` in `install/comune.sh`, `Invoke-Quiet`/`Stop-Failed` in `app.ps1`
 - [~] Android: `tools/android.sh` compila i due APK, `standard` (Android 10+) e `legacy` (8.0+). Compilati e firmati
       il 28/12/2026 in cloud (serve un ambiente che raggiunga `dl.google.com`); mai avviati su un dispositivo
 - [ ] Android `legacy`: provare su un dispositivo vero se `hwdec=mediacodec` (senza copia) va, e se 128 MB di pausa bastano
@@ -366,6 +371,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Fatti i gruppi: clic destro o pressione lunga › "Sposta su/giù", "Ordine della playlist" (per livello; i
       gruppi nuovi in fondo), salvato in `settings.json`. Mancano i canali nei gruppi con sottogruppi
 - [x] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
+- [x] **«Tutti» di ogni playlist in ordine LCN** (richiesta utente) su app, Android TV, TV LG e server: regola in `all_channels.dart` e
+      `everyChannel` (`view.js`). Senza Paese scelto valgono i numeri della playlist. Mai provato su dispositivi veri
 - [~] **Ordinamento LCN** per paese e regione (richiesta utente), solo se scelto. Fatto: tabelle in `data/lcn/` (Italia con
       19 aree, Francia con oltremare, Stati Uniti, Hong Kong; tolti il 29/12 i paesi la cui fonte non permette il riuso), rigenerate dalle
       fonti ufficiali con `tools/lcn/feed.py`; scelta in due passi (Paese, poi nazionale o regione) uguale in app, server, TV
@@ -879,7 +886,7 @@ Come funziona: `docs/ARCHITECTURE.md`, «YouTube e Twitch». Vincolo: solo letto
 - [ ] Test su emulatore Android TV e su almeno un dispositivo Fire OS reale
 
 ## 🖥️ Palinsestra Server (homelab) ✨
-Componente **facoltativo** e senza interfaccia grafica: le app funzionano anche da sole, ma con il server
+Componente **facoltativo**, con le sue pagine web per guardare e per gestirlo: le app funzionano anche da sole, ma con il server
 condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con Docker.
 
 **Installazione e gestione**
@@ -888,8 +895,7 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
       journal SQLite sicuro su NFS/SMB e backup a caldo (`storage_core`, vedi `docs/DATI_E_BACKUP.md`)
 - [x] Immagine: `PALINSESTRA_DATA_DIR=/data`, utente non root con PUID/PGID, esempio `docker-compose.yml` con bind mount
 - [x] Backup a caldo a richiesta (pagina e API) e pianificato, con rotazione delle copie
-- [~] Interfaccia web di amministrazione (responsive): fatti sorgenti, EPG, stato e backup; mancano editor,
-      scelta di gruppi e canali
+- [x] Interfaccia web di amministrazione (responsive), a sezioni; [ ] manca l'editor
 - [ ] Aggiornamenti semplici, backup/ripristino della configurazione, log consultabili
 - [x] Linguaggio: Dart, per **riusare** i pacchetti (`backend_core`: stesso codice di client e server)
 
@@ -908,8 +914,10 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [ ] Proxy: DASH, udp/rtp/rtsp, limite di connessioni per sorgente
 - [x] App: «Collega un server Palinsestra» (indirizzo e token); nell'app resta solo il token dei player
 - [x] Le guide dichiarate dalle playlist (`url-tvg`) si riaggiornano da sole ogni 3-12 ore (prima una volta sola)
-- [ ] Transcodifica opzionale con accelerazione hardware (es. VA-API sulla iGPU del mini PC) per client lenti
-      o connessioni remote
+- [x] Il server fa anche da client (richiesta utente): `/` per guardare da ogni browser, `/admin` a sezioni con ricerca
+- [x] Conversione con ffmpeg per i browser, solo se serve (audio AAC, video H.264 dal processore, al massimo 2 video insieme)
+- [ ] Prova dell'utente: aggiornare l'LXC, guardare da PC, telefono e tablet (Safari e iPhone mai provati)
+- [ ] Conversione con accelerazione hardware (es. VA-API sulla iGPU del mini PC) e qualità ridotta per connessioni remote
 - [ ] Emulazione di sintonizzatore HDHomeRun per usare i canali in Plex/Jellyfin/Emby (da valutare)
 
 **Registrazioni 24/7**

@@ -62,7 +62,7 @@ svg.i.full { fill: currentColor }
 body[data-view=live] #live { display: grid }
 #groups { overflow-y: auto; padding: 14px 6px; border-inline-start: 1px solid var(--line) }
 .group { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: start; border-radius: 8px; padding: 9px 12px; min-height: 42px; cursor: pointer; overflow-wrap: anywhere }
-.group:hover { background: var(--hover) } .group span:last-child { color: var(--soft); font-variant-numeric: tabular-nums; font-size: .875rem }
+.group:hover { background: var(--hover) } .group span:last-child { flex: none; overflow-wrap: normal; color: var(--soft); font-variant-numeric: tabular-nums; font-size: .875rem }
 .group[aria-selected=true] { background: var(--hover); font-weight: 650; box-shadow: inset 3px 0 var(--accent) }
 .list { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; padding: 14px 8px 0 }
 .rows { overflow-y: auto; position: relative }
@@ -88,7 +88,7 @@ body[data-view=live] #live { display: grid }
 #screen { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; flex: none; color: #fff }
 #video-box, #video-box video { width: 100%; height: 100%; display: block }
 #video-box video::cue { font-size: 1.1em }
-#controls { position: absolute; inset: auto 0 0; padding: 30px 12px 8px; background: linear-gradient(#0000, #000c); transition: opacity .2s; display: grid; gap: 4px }
+#controls { position: absolute; inset: auto 0 0; padding: 30px 12px 8px; background: linear-gradient(#0000, #000b 45%, #000d); transition: opacity .2s; display: grid; gap: 4px }
 #screen.quiet { cursor: none } #screen.quiet #controls:not(:focus-within) { opacity: 0 }
 .buttons { display: flex; align-items: center; gap: 2px }
 .buttons button { background: none; border: 0; color: #fff; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; flex: none } .buttons button:hover { background: #ffffff2e }

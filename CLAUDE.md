@@ -32,7 +32,8 @@ compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
 - `packages/stream_core/`: inoltro degli stream, registratore e regole, condivisi tra app e server.
 - `app/`: Flutter (media_kit/libmpv): desktop, più i progetti `android/` e `ios/` (mai compilati in cloud).
 - `server/`: server facoltativo (Dart, Docker/LXC) che riusa i pacchetti: API, playlist/guida unificate,
-  inoltro degli stream. Dettagli in `server/README.md`; verifica con `tools/check.sh server`.
+  inoltro degli stream. `web/` sono le pagine per guardare (`/`) e per gestire (`/admin`): dopo ogni modifica `dart tools/embed_tv.dart`.
+  Dettagli in `server/README.md`; verifica con `tools/check.sh server`.
 - `tv/`: TV LG, solo HTML/JS. `ui/` è l'interfaccia, anche del server; `remote/` la pagina per gestire le playlist da fuori,
   anche dell'app Android (dopo ogni modifica, anche in `data/lcn/`, `dart tools/embed_tv.dart`);
   `webos/` l'app con il suo servizio Node (sintassi da Node 12). Verifica con `tools/check.sh tv server`.

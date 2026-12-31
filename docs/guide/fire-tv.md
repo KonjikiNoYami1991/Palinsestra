@@ -70,7 +70,7 @@ negozio di Amazon e non chiede di accendere il debug, ma sulla TV devi scrivere 
 ### Sull'aiutante
 
 1. Apri **TV e altri dispositivi… → Installa su una TV o un telefono…** e scegli **Fire TV**. Con il server: apri la sua
-   pagina, sezione **Installa su TV e telefoni**.
+   pagina, sezione **Amministrazione › Installa su TV e telefoni**.
 2. La prima volta premi **Scegli il file…** e indica i due `.apk`. Restano in memoria per le volte dopo.
 3. Aspetta: la Fire TV **compare da sola** nell'elenco. Sceglila e premi **Installa Palinsestra**.
 
@@ -148,7 +148,7 @@ Non devi scrivere il token: la TV mostra un codice e lo scrivi tu sulla pagina d
 1. Sulla TV scegli **Aggiungi playlist**, poi **Server Palinsestra**.
 2. Scrivi l'**indirizzo del server**: bastano i numeri, per esempio `192.168.1.10`. Lascia vuoto il token.
 3. Vai su **Collega con un codice** e premi **OK**. Compare un **codice di sei cifre**, che vale dieci minuti.
-4. Dal telefono o dal computer apri la pagina del server, vai in **Collega una TV**, scrivi il codice e, se vuoi, scegli
+4. Dal telefono o dal computer apri la pagina del server, vai in **Amministrazione › Collega una TV**, scrivi il codice e, se vuoi, scegli
    per quale utente.
 5. Sulla TV la finestra si chiude da sola e arrivano canali e guida.
 

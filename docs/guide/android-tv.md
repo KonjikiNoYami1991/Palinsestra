@@ -66,7 +66,7 @@ accendere il debug, ma sulla TV devi scrivere un indirizzo fatto di numeri.
 ### Sull'aiutante
 
 1. Apri **TV e altri dispositivi… → Installa su una TV o un telefono…** e scegli **Android TV, Google TV o box**. Con il
-   server: apri la sua pagina, sezione **Installa su TV e telefoni**.
+   server: apri la sua pagina, sezione **Amministrazione › Installa su TV e telefoni**.
 2. La prima volta premi **Scegli il file…** e indica i due `.apk`. Restano in memoria per le volte dopo. Dal telefono
    Android questo passo può non servire.
 3. Aspetta: la TV **compare da sola** nell'elenco. Sceglila.
@@ -137,7 +137,7 @@ Non devi scrivere il token: la TV mostra un codice e lo scrivi tu sulla pagina d
 1. Sulla TV scegli **Aggiungi playlist**, poi **Server Palinsestra**.
 2. Scrivi l'**indirizzo del server**: bastano i numeri, per esempio `192.168.1.10`. Lascia vuoto il token.
 3. Vai su **Collega con un codice** e premi **OK**. Compare un **codice di sei cifre**, che vale dieci minuti.
-4. Dal telefono o dal computer apri la pagina del server, vai in **Collega una TV**, scrivi il codice e, se vuoi, scegli
+4. Dal telefono o dal computer apri la pagina del server, vai in **Amministrazione › Collega una TV**, scrivi il codice e, se vuoi, scegli
    per quale utente.
 5. Sulla TV la finestra si chiude da sola e arrivano canali e guida.
 

@@ -48,7 +48,7 @@ serve nemmeno questo: passa alla TV la copia che ha già (se la TV ha Android 10
 ## 📺 Android TV, Google TV e Fire TV
 
 1. Nell'app: **TV e altri dispositivi… → Installa su una TV o un telefono…**, poi il tipo di TV. Oppure apri la pagina del
-   [server](usare-server.md), sezione **Installa su TV e telefoni**.
+   [server](usare-server.md), sezione **Amministrazione › Installa su TV e telefoni**.
 2. Segui i passi scritti lì. In breve: nelle informazioni della TV premi **OK sette volte** sul numero di build (su Fire TV
    sulla prima voce), poi in **Opzioni sviluppatore** accendi **Debug wireless** (**Debug ADB** su Fire TV).
 3. La TV compare da sola. Con il debug wireless scrivi il codice di sei cifre; altrimenti sulla TV scegli **Consenti**.

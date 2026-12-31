@@ -167,8 +167,8 @@ quelle su un NAS o su un disco USB restano.
   (**Summary › Notes**): non cancellarla.
 - Se qualcosa va storto toglie soltanto ciò che ha creato in quel momento. Resta il modello di Debian scaricato, utile al
   tentativo dopo.
-- Non servono permessi speciali: la VPN del server non usa `/dev/net/tun` e il server non ricodifica il video, quindi non c'è
-  nessuna scheda grafica da passare al container.
+- Non servono permessi speciali: la VPN del server non usa `/dev/net/tun`, e quando converte un video per il browser usa il processore,
+  quindi non c'è nessuna scheda grafica da passare al container.
 
 Serve Proxmox VE 8 o successivo; consigliato il 9. La versione 8 non riceve più aggiornamenti
 [da agosto 2026](https://pve.proxmox.com/wiki/FAQ).

@@ -46,7 +46,7 @@ Parole nuove? **Aiutante**, **ipk**, **indirizzo IP** e i tasti del telecomando 
 ### Sull'aiutante
 
 1. Apri **TV e altri dispositivi… → Installa su una TV o un telefono…** e scegli **TV LG**. Con il server: apri la sua
-   pagina, sezione **Installa su TV e telefoni**.
+   pagina, sezione **Amministrazione › Installa su TV e telefoni**.
 2. La prima volta premi **Scegli il file…** e indica l'`.ipk`. Resta in memoria per le volte dopo.
 3. La TV **compare da sola** nell'elenco. Sceglila. Se dice che **Key Server** è spento, torna al passo 6.
 4. Scrivi la **Passphrase** così com'è: maiuscole e minuscole contano.
@@ -157,7 +157,7 @@ Il confronto voce per voce tra TV, telefono e computer è in
 1. Scegli **Da un server Palinsestra**. Se la TV usa già le sue liste: **Gestisci** → **Usa un server Palinsestra**.
 2. Scrivi l'indirizzo del server: bastano i numeri, per esempio `192.168.1.10`.
 3. La TV mostra un **codice di sei cifre**.
-4. Dal telefono o dal computer apri la pagina del server, vai in **Collega una TV** e scrivi il codice.
+4. Dal telefono o dal computer apri la pagina del server, vai in **Amministrazione › Collega una TV** e scrivi il codice.
 
  In *Chi la usa* puoi scegliere un utente: la TV vedrà solo i
 suoi gruppi. Per cambiare indirizzo premi **OK** mentre si collega.
