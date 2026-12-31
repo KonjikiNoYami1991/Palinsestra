@@ -32,6 +32,8 @@ li button, .plain, #matches button { color: var(--text); background: transparent
 li button { margin: 0; min-height: 2.75rem; } :is(li button, .plain):hover { background: var(--hover); }
 button:disabled { opacity: .6; cursor: progress; }
 :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; box-shadow: 0 0 0 2px #13201c; }
+progress { display: block; width: 100%; max-width: 36rem; height: .6rem; accent-color: var(--accent); }
+#update-version { color: var(--text); font-weight: 600; } #update-changes li { padding: .35rem 0; border: 0; }
 .days { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .row { display: flex; gap: .5rem; } .row button { margin: 0; flex: none; }
 ul { list-style: none; margin: .75rem 0 0; padding: 0; }

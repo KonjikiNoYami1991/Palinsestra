@@ -223,7 +223,19 @@ commit, data) dentro l'app; `app/lib/src/updater.dart` fa `git fetch` in quel cl
 remoto cambia qualcosa che finisce nell'app. Per installare lancia lo stesso script con `PALINSESTRA_UPDATE_DIR` (stato e
 messaggi) e `PALINSESTRA_UPDATE_PID`: lo script compila a priorità bassa, scrive `ready`, aspetta che l'app si chiuda,
 scambia le cartelle (con ritorno indietro) e, se trova il file `restart`, la riapre. Le credenziali restano quelle di Git o
-di `gh`: il controllo non apre mai finestre che le chiedono.
+di `gh`: il controllo non apre mai finestre che le chiedono. Se la cronologia pubblicata è stata riscritta e il commit
+installato non è più un antenato del ramo remoto, le novità si contano dalla data dell'installazione; lo script poi si
+riallinea da solo (`install/aggiorna.sh`). Nell'interfaccia: `UpdateButton` nella barra (sempre visibile sul computer),
+`UpdateNotice` sopra i canali, `UpdateSection` in Impostazioni e nella finestra dei menù; su telefoni e TV `MobileUpdateInfo`.
+
+## Aggiornamenti del server
+Gli script scrivono `install.json` accanto al programma (commit, data, `linux` o `docker`, comando per aggiornare a mano; con
+Docker passa dall'argomento di build `PALINSESTRA_INSTALL`). `server/lib/src/updates.dart` chiede all'API pubblica di GitHub i
+commit successivi a quella data nelle cartelle che finiscono nel server, ogni `updateHours` ore: per data e non per antenati,
+quindi regge una cronologia riscritta. Il server non ha permessi per aggiornarsi: «Aggiorna adesso» scrive solo il file vuoto
+`update-request` tra i dati; `palinsestra-update.path` (systemd) lo vede e avvia da amministratore `palinsestra-update.service`,
+che esegue sempre e solo `install/server-linux.sh --update`. Passi ed esito stanno in `/var/lib/palinsestra-update`, che il
+server può solo leggere. La richiesta è rifiutata durante una registrazione. In Docker la pagina mostra il comando.
 
 ## Limiti noti
 

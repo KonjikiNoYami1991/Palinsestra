@@ -269,6 +269,7 @@ fi
 
 # ------------------------------------------------------ programmi necessari
 say "1/4 · Programmi necessari" "1/4 · Required programs"
+step tools
 if [ "$PLATFORM" = linux ]; then
   # La build cerca compilatore e librerie; `requests` serve ai canali WorldLiveTV.
   missing=""

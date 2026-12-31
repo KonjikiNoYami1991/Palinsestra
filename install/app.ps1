@@ -288,6 +288,7 @@ if ($Update) {
 
 # ------------------------------------------------------ programmi necessari
 Say '1/4 - Programmi necessari' '1/4 - Required programs'
+Set-State 'tools'
 Install-Git
 
 # Gli stessi requisiti che controlla Flutter (visual_studio.dart): il carico di lavoro C++, non solo

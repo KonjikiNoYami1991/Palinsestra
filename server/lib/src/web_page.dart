@@ -1863,7 +1863,22 @@ const adminHtml = r'''
     </form>
     <p id="install-state" role="status"></p>
   </section>
-  <section id="impostazioni" aria-labelledby="h-settings" data-group="Sistema" hidden>
+  <section id="aggiornamenti" aria-labelledby="h-update" data-group="Sistema" hidden>
+    <h2 id="h-update">Aggiornamenti</h2>
+    <p id="update-version"></p>
+    <p id="update-state" role="status"></p>
+    <progress id="update-progress" aria-label="Aggiornamento in corso" hidden></progress>
+    <ul id="update-changes" hidden></ul>
+    <button type="button" id="update-run" hidden>Aggiorna adesso</button>
+    <button type="button" id="update-check" class="plain">Controlla adesso</button>
+    <div id="update-manual" hidden>
+      <h3>Aggiornare a mano</h3>
+      <p id="update-how"></p>
+      <div class="row" id="update-command-row"><input id="update-command" readonly aria-label="Comando per aggiornare"><button type="button" data-copy="update-command">Copia comando</button></div>
+    </div>
+    <p>Ogni quanto controllare si sceglie in <a href="#impostazioni">Impostazioni</a>. Per sapere se c'è una versione nuova il server chiede a GitHub, dove sta Palinsestra, e nient'altro.</p>
+  </section>
+  <section id="impostazioni" aria-labelledby="h-settings" hidden>
     <h2 id="h-settings">Impostazioni</h2>
     <p>Valgono per tutti e da subito, senza riavviare. Un campo vuoto torna al valore di partenza.</p>
     <form id="settings">
@@ -1880,6 +1895,8 @@ const adminHtml = r'''
       <label for="set-maxConversions">Video da convertire insieme per i browser (0 = nessuno)</label>
       <input id="set-maxConversions" type="number" min="0" max="16" aria-describedby="set-convert-help">
       <p id="set-convert-help">Quasi tutti i canali arrivano al browser come sono. Quelli in un formato che non legge (MPEG-2, a volte HEVC) li converte il server: ognuno può occupare uno o più processori. L'audio pesa pochissimo e non conta. TV, app e altri lettori ricevono sempre l'originale.</p>
+      <label for="set-updateHours">Controlla se c'è una versione nuova ogni quante ore (0 = mai)</label>
+      <input id="set-updateHours" type="number" min="0" max="720">
       <label for="set-backupHours">Backup automatico ogni quante ore (0 = mai)</label>
       <input id="set-backupHours" type="number" min="0" max="2160">
       <label for="set-backupKeep">Copie di backup da tenere</label>
@@ -1967,6 +1984,8 @@ li button, .plain, #matches button { color: var(--text); background: transparent
 li button { margin: 0; min-height: 2.75rem; } :is(li button, .plain):hover { background: var(--hover); }
 button:disabled { opacity: .6; cursor: progress; }
 :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; box-shadow: 0 0 0 2px #13201c; }
+progress { display: block; width: 100%; max-width: 36rem; height: .6rem; accent-color: var(--accent); }
+#update-version { color: var(--text); font-weight: 600; } #update-changes li { padding: .35rem 0; border: 0; }
 .days { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .row { display: flex; gap: .5rem; } .row button { margin: 0; flex: none; }
 ul { list-style: none; margin: .75rem 0 0; padding: 0; }
@@ -2105,8 +2124,11 @@ function showStatus(s) {
     'Spazio libero': s.recordingSpace.free === null ? 'non si legge' : size(s.recordingSpace.free),
     'Conversioni per i browser': !s.conversion.available ? 'manca ffmpeg' : s.conversion.active ? s.conversion.active + ' in corso' + (s.conversion.video ? ', ' + s.conversion.video + ' con il video' : ', solo audio o contenitore') : 'nessuna in corso',
     'Acceso dalle': when(s.startedAt),
+    Versione: s.update.known ? 'del ' + when(s.update.date) : 'non si sa',
   });
+  showUpdate(s.update);
   alerts.server = [
+    ...(s.update.stage === 'available' ? [['C\'è una versione nuova del server', modifications(s.update.changes.length) + (s.update.canRun ? ': si installa con un clic.' : ': ti dico come installarla.'), 'aggiornamenti']] : []),
     ...(s.conversion.available ? [] : [['Manca ffmpeg: nel browser alcuni canali non si vedranno', 'Rilancia lo script d\'installazione del server, che lo aggiunge.', 'panoramica']]),
     ...(s.recordingSpace.free !== null && s.recordingSpace.free < s.recordingSpace.minFree ? [['Spazio quasi finito: le registrazioni sono sospese', 'Libera spazio, o cambia cartella nelle impostazioni.', 'impostazioni']] : []),
     ...(s.ready && !s.channels ? [['Ancora nessun canale', 'Comincia aggiungendo una playlist.', 'playlist']] : []),
@@ -2117,6 +2139,66 @@ function showStatus(s) {
     lines: [[x.source + ' · ' + (x.clients === 1 ? '1 dispositivo' : x.clients + ' dispositivi') + ' · ' + size(x.bytes) + ' · dalle ' + when(x.since)]],
   })), 'Nessuno sta guardando.');
 }
+
+// ------------------------------------------------------------ aggiornamenti
+
+const modifications = (n) => n === 1 ? 'Una modifica' : n + ' modifiche';
+// I passi dello script, nell'ordine in cui li racconta.
+const updateSteps = { asked: [0, 'Avvio l\'aggiornamento…'], download: [1, 'scarico le novità'], packages: [2, 'preparo il sistema'], tools: [3, 'preparo gli strumenti'], build: [4, 'compilo il server: è la parte più lunga'], install: [5, 'installo e riavvio: la pagina torna da sola tra poco'] };
+let updating = false;
+
+function showUpdate(u) {
+  const job = u.job || {}, step = updateSteps[job.step];
+  $('update-version').textContent = u.known
+    ? 'Versione installata: del ' + when(u.date) + ' (' + u.commit + ')'
+    : 'Questo server non sa che versione è: è stato installato a mano, oppure prima che gli script lo scrivessero. Aggiornalo una volta come spiegato qui sotto: da lì in poi lo trovi scritto qui.';
+  // Appena finito: la pagina stessa può essere cambiata.
+  if (updating && job.step === 'done') { location.reload(); return; }
+  updating = !!step;
+  const done = job.step === 'done' ? ' L\'ultimo aggiornamento fatto da qui è riuscito, ' + when(job.at) + '.' : '';
+  let text, bad = false;
+  if (step) text = step[0] ? 'Passo ' + step[0] + ' di 5: ' + step[1] + '. Ci vogliono alcuni minuti; intanto il server funziona.' : step[1];
+  else if (job.step === 'failed') { bad = true; text = 'L\'aggiornamento non è riuscito' + (job.error ? ': ' + job.error : '.') + ' Puoi riprovare, da qui o a mano.'; }
+  else if (job.step === 'ignored') { bad = true; text = 'Il server non è riuscito ad avviare l\'aggiornamento da solo: fallo a mano una volta, poi il pulsante funzionerà.'; }
+  else if (!u.known) text = '';
+  else if (u.stage === 'checking') text = 'Controllo se c\'è una versione nuova…';
+  else if (u.stage === 'current') text = '✓ Hai già l\'ultima versione. Ultimo controllo: ' + when(u.checkedAt) + '.' + done;
+  else if (u.stage === 'available') text = 'C\'è una versione nuova' + (u.latest ? ', del ' + when(u.latest) : '') + ', con ' + modifications(u.changes.length).toLowerCase() + ':';
+  else if (u.stage === 'failed') { bad = true; text = u.problem; }
+  else text = done ? '✓' + done + ' Tra poco controllo se c\'è altro.' : 'Non ho ancora controllato.';
+  $('update-state').textContent = text;
+  $('update-state').className = bad ? 'bad' : '';
+  $('update-progress').hidden = !step;
+  const changes = !step && u.stage === 'available' ? u.changes : [];
+  $('update-changes').hidden = !changes.length;
+  $('update-changes').replaceChildren(...changes.slice(0, 8).concat(changes.length > 8 ? ['… e altre ' + (changes.length - 8)] : []).map((c) => {
+    const li = document.createElement('li');
+    li.textContent = '• ' + c;
+    return li;
+  }));
+  $('update-run').hidden = !u.canRun || !!step || u.stage !== 'available';
+  $('update-check').hidden = !u.known || !!step;
+  // A mano: dove il pulsante non c'è, o quando non ce l'ha fatta.
+  const manual = !step && (!u.canRun || job.step === 'failed' || job.step === 'ignored');
+  $('update-manual').hidden = !manual;
+  $('update-how').textContent = u.kind === 'docker'
+    ? 'Con Docker il server non può aggiornarsi da solo: un container non può ricostruire se stesso. Sul computer che lo ospita apri il terminale e lancia questo comando. Playlist, impostazioni e registrazioni restano.'
+    : u.command ? 'Sul computer del server apri il terminale e lancia questo comando. Playlist, impostazioni e registrazioni restano.'
+    : 'Rilancia il comando con cui hai installato il server: è lo stesso che lo aggiorna. Lo trovi nella guida «Installare il server», al capitolo «Aggiornare». Playlist, impostazioni e registrazioni restano.';
+  $('update-command-row').hidden = !u.command;
+  $('update-command').value = u.command || '';
+  const link = $('menu').querySelector('a[href="#aggiornamenti"]');
+  if (link) link.textContent = 'Aggiornamenti' + (u.stage === 'available' && !step ? ' ●' : '');
+}
+$('update-check').onclick = (e) => run(e.target, async () => {
+  const u = await api('POST', 'update/check');
+  return u.stage === 'available' ? 'C\'è una versione nuova.' : u.stage === 'current' ? 'Hai già l\'ultima versione.' : 'Controllo non riuscito.';
+});
+$('update-run').onclick = (e) => run(e.target, async () => {
+  if (!confirm('Aggiornare il server adesso?\n\nCi vogliono alcuni minuti. Alla fine il server si riavvia: chi sta guardando vede una pausa di qualche secondo. Playlist, impostazioni e registrazioni restano.')) return 'Non è cambiato nulla.';
+  await api('POST', 'update/run');
+  return 'Aggiornamento avviato: puoi lasciare aperta questa pagina.';
+});
 
 const states = { scheduled: 'In programma', recording: 'In registrazione', done: 'Finita', failed: 'Non riuscita' };
 let channels = [];
@@ -2366,7 +2448,7 @@ function closeUser() {
   $('edit-user').hidden = true;
 }
 
-const settingKeys = ['recordingsDir', 'minFreeGb', 'marginBefore', 'marginAfter', 'maxConversions', 'backupHours', 'backupKeep'];
+const settingKeys = ['recordingsDir', 'minFreeGb', 'marginBefore', 'marginAfter', 'maxConversions', 'updateHours', 'backupHours', 'backupKeep'];
 
 function showSettings(s) {
   const m = margins(s.marginBefore, s.marginAfter);

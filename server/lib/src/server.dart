@@ -23,6 +23,7 @@ import 'settings.dart';
 import 'shared_state.dart';
 import 'tv.dart';
 import 'tv_page.dart';
+import 'updates.dart';
 import 'users.dart';
 import 'vault.dart';
 import 'viewing.dart';
@@ -120,6 +121,7 @@ final class PalinsestraServer {
     server.ready = server._load();
     unawaited(server.ready.then((_) => server.devices.start()));
     server.backup.start();
+    server.updates.start();
     server.films.start();
     unawaited(server.ready.then((_) => server._checkFilms()));
     server.recorder.start();
@@ -188,6 +190,17 @@ final class PalinsestraServer {
     keys: _deviceKeys,
     log: _log,
     every: _syncEvery,
+  );
+
+  /// Versione installata, versioni nuove e richiesta di aggiornare.
+  late final ServerUpdates updates = ServerUpdates(
+    install: config.installFile == null
+        ? null
+        : ServerInstall.read(File(config.installFile!)),
+    request: File('${config.dataDir.root}/update-request'),
+    jobDir: Directory(config.updateDir),
+    hours: () => settings.updateHours,
+    log: _log,
   );
 
   /// Mette Palinsestra sulle TV e la dà da scaricare ai telefoni.
@@ -287,6 +300,7 @@ final class PalinsestraServer {
 
   Future<void> close() async {
     backup.stop();
+    updates.close();
     await devices.close();
     _installerIdle?.cancel();
     await installer.close();
@@ -1519,6 +1533,15 @@ final class PalinsestraServer {
         shared.forget(id);
         viewing.forget(id);
         return _json(res, _users(req));
+      case ('GET', ['update']):
+        return _json(res, updates.toJson());
+      case ('POST', ['update', 'check']):
+        await updates.check();
+        return _json(res, updates.toJson());
+      case ('POST', ['update', 'run']):
+        _runUpdate();
+        res.statusCode = HttpStatus.accepted;
+        return _json(res, updates.toJson());
       case ('GET', ['backups']):
         return _json(res, _backups());
       case ('POST', ['backups']):
@@ -1813,6 +1836,7 @@ final class PalinsestraServer {
         'minFree': recorder.minFree,
       },
       'pluginResolver': hub.resolver != null,
+      'update': updates.toJson(),
       'webUrl': '$base/#entra=${tokens.control}',
       'conversion': {
         'available': await converter.available,
@@ -2490,6 +2514,40 @@ final class PalinsestraServer {
   }
 
   // ------------------------------------------------- impostazioni e utenti
+
+  /// Chiede l'aggiornamento, se è il momento: mai durante una registrazione,
+  /// perché alla fine il server si riavvia.
+  void _runUpdate() {
+    if (!updates.canRun) {
+      throw const ApiError(
+        409,
+        'update_manual',
+        'Questo server non può aggiornarsi dalla pagina: usa il comando '
+            'scritto qui sotto',
+      );
+    }
+    if (updates.running) {
+      throw const ApiError(409, 'update_running', 'Sto già aggiornando');
+    }
+    if (recorder.all.any((r) => r.state == RecordingState.recording)) {
+      throw const ApiError(
+        409,
+        'recording',
+        'C\'è una registrazione in corso: alla fine dell\'aggiornamento il '
+            'server si riavvia e la interromperebbe. Riprova quando è finita',
+      );
+    }
+    try {
+      updates.ask();
+    } on FileSystemException {
+      throw const ApiError(
+        500,
+        'update_request',
+        'Non riesco a chiedere l\'aggiornamento: usa il comando scritto qui '
+            'sotto',
+      );
+    }
+  }
 
   void _changeSettings(Map<String, Object?> body) {
     try {

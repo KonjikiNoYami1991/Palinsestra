@@ -129,8 +129,27 @@ class AppUpdater extends ChangeNotifier {
   /// Che cosa è cambiato, dal più recente.
   List<String> changes = const [];
 
+  /// Di quando è la versione nuova, se si sa.
+  DateTime? latest;
+
+  /// Ultimo controllo riuscito.
+  DateTime? checkedAt;
+
+  /// A che passo è lo script mentre [stage] è [UpdateStage.building]:
+  /// `null` (scarica), `tools`, `build`.
+  String? step;
+
+  /// Da quando lavora lo script.
+  DateTime? buildingSince;
+
   /// Che cosa non ha funzionato, se [stage] è [UpdateStage.failed].
   String? problem;
+
+  /// C'è qualcosa da far notare: un pallino sul pulsante della barra.
+  bool get wantsAttention =>
+      _stage == UpdateStage.available ||
+      _stage == UpdateStage.ready ||
+      _stage == UpdateStage.failed;
 
   /// L'avviso è stato chiuso: ricompare alla prossima apertura.
   bool dismissed = false;
@@ -224,11 +243,25 @@ class AppUpdater extends ChangeNotifier {
           'Non riesco a controllare: verifica la rete e l\'accesso a GitHub.',
         );
       }
+      // Se la cronologia pubblicata è stata riscritta, la copia installata
+      // non ha più antenati in comune con quella nuova: si guarda la data,
+      // altrimenti ogni modifica di sempre sembrerebbe una novità.
+      final known = await git([
+        'merge-base',
+        '--is-ancestor',
+        origin.commit,
+        '@{upstream}',
+      ]);
+      final since = origin.date?.toUtc().add(const Duration(seconds: 1));
       final log = await git([
         'log',
         '--no-merges',
         '--format=%s',
-        '${origin.commit}..@{upstream}',
+        if (known.exitCode == 1 && since != null) ...[
+          '--since=${since.toIso8601String()}',
+          '@{upstream}',
+        ] else
+          '${origin.commit}..@{upstream}',
         '--',
         ..._parts,
       ]);
@@ -243,6 +276,11 @@ class AppUpdater extends ChangeNotifier {
           .toList();
       if (!listEquals(found, changes)) dismissed = false;
       changes = found;
+      final last = await git(['log', '-1', '--format=%cI', '@{upstream}']);
+      latest = last.exitCode == 0
+          ? DateTime.tryParse('${last.stdout}'.trim())
+          : null;
+      checkedAt = DateTime.now();
       problem = null;
       _to(found.isEmpty ? UpdateStage.current : UpdateStage.available);
     } on Object catch (e) {
@@ -284,6 +322,8 @@ class AppUpdater extends ChangeNotifier {
     if (_stage != UpdateStage.available && _stage != UpdateStage.failed) return;
     problem = null;
     dismissed = false;
+    step = null;
+    buildingSince = DateTime.now();
     _to(UpdateStage.building);
     try {
       if (folder.existsSync()) folder.deleteSync(recursive: true);
@@ -344,7 +384,14 @@ class AppUpdater extends ChangeNotifier {
 
   void _look() {
     try {
-      if (_file('state').readAsStringSync() != 'ready') return;
+      final now = _file('state').readAsStringSync();
+      if (now != 'ready') {
+        if (now != step && now.length < 20) {
+          step = now;
+          notifyListeners();
+        }
+        return;
+      }
     } on FileSystemException {
       return; // Non ancora scritto.
     }
@@ -382,6 +429,7 @@ class AppUpdater extends ChangeNotifier {
 
   void dismiss() {
     dismissed = true;
+    justUpdated = false;
     notifyListeners();
   }
 

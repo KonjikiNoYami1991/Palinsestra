@@ -1703,18 +1703,12 @@ class _HomePageState extends State<HomePage> {
       'Informazioni su Palinsestra',
       () => showPalinsestraAbout(context),
     );
-    final updates = MenuCommand('Aggiornamenti…', () {
-      final u = tools?.updater;
-      if (u != null &&
-          const {
-            UpdateStage.unknown,
-            UpdateStage.current,
-            UpdateStage.failed,
-          }.contains(u.stage)) {
-        unawaited(u.check());
-      }
-      unawaited(showUpdateDialog(context, u));
-    });
+    final updates = MenuCommand(switch (tools?.updater?.stage) {
+      UpdateStage.available => 'Aggiornamenti… (c\'è una versione nuova)',
+      UpdateStage.building => 'Aggiornamenti… (in corso)',
+      UpdateStage.ready => 'Aggiornamenti… (pronta: riavvia)',
+      _ => 'Aggiornamenti…',
+    }, () => openUpdates(context, tools?.updater));
     final preferences = withKey('Impostazioni…', LogicalKeyboardKey.comma);
 
     return [
@@ -3395,6 +3389,8 @@ class _ChannelPanel extends StatelessWidget {
                   onPressed: onSettings,
                   icon: const Icon(Icons.settings_outlined),
                 ),
+                if (tools?.computer ?? false)
+                  UpdateButton(updater: tools?.updater),
                 IconButton(
                   tooltip: 'Informazioni',
                   onPressed: () => showPalinsestraAbout(context),

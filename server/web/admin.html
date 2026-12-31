@@ -224,7 +224,22 @@
     </form>
     <p id="install-state" role="status"></p>
   </section>
-  <section id="impostazioni" aria-labelledby="h-settings" data-group="Sistema" hidden>
+  <section id="aggiornamenti" aria-labelledby="h-update" data-group="Sistema" hidden>
+    <h2 id="h-update">Aggiornamenti</h2>
+    <p id="update-version"></p>
+    <p id="update-state" role="status"></p>
+    <progress id="update-progress" aria-label="Aggiornamento in corso" hidden></progress>
+    <ul id="update-changes" hidden></ul>
+    <button type="button" id="update-run" hidden>Aggiorna adesso</button>
+    <button type="button" id="update-check" class="plain">Controlla adesso</button>
+    <div id="update-manual" hidden>
+      <h3>Aggiornare a mano</h3>
+      <p id="update-how"></p>
+      <div class="row" id="update-command-row"><input id="update-command" readonly aria-label="Comando per aggiornare"><button type="button" data-copy="update-command">Copia comando</button></div>
+    </div>
+    <p>Ogni quanto controllare si sceglie in <a href="#impostazioni">Impostazioni</a>. Per sapere se c'è una versione nuova il server chiede a GitHub, dove sta Palinsestra, e nient'altro.</p>
+  </section>
+  <section id="impostazioni" aria-labelledby="h-settings" hidden>
     <h2 id="h-settings">Impostazioni</h2>
     <p>Valgono per tutti e da subito, senza riavviare. Un campo vuoto torna al valore di partenza.</p>
     <form id="settings">
@@ -241,6 +256,8 @@
       <label for="set-maxConversions">Video da convertire insieme per i browser (0 = nessuno)</label>
       <input id="set-maxConversions" type="number" min="0" max="16" aria-describedby="set-convert-help">
       <p id="set-convert-help">Quasi tutti i canali arrivano al browser come sono. Quelli in un formato che non legge (MPEG-2, a volte HEVC) li converte il server: ognuno può occupare uno o più processori. L'audio pesa pochissimo e non conta. TV, app e altri lettori ricevono sempre l'originale.</p>
+      <label for="set-updateHours">Controlla se c'è una versione nuova ogni quante ore (0 = mai)</label>
+      <input id="set-updateHours" type="number" min="0" max="720">
       <label for="set-backupHours">Backup automatico ogni quante ore (0 = mai)</label>
       <input id="set-backupHours" type="number" min="0" max="2160">
       <label for="set-backupKeep">Copie di backup da tenere</label>

@@ -15,7 +15,7 @@ Le parole che non conosci sono in [Le parole, spiegate](parole.md).
 
 [Entrare](#-entrare) · [Guardare dal browser](#-guardare-dal-browser) · [Playlist e guide](#-playlist-e-guide) · [Collegare l'app](#️-collegare-lapp) ·
 [Kodi](#-kodi) · [Altri lettori](#-vlc-e-altri-lettori) · [Utenti](#-utenti) · [Registrare](#️-registrare) ·
-[Impostazioni](#️-impostazioni-generali) · [Backup](#-backup) · [Fuori casa](#-fuori-casa)
+[Impostazioni](#️-impostazioni-generali) · [Aggiornamenti](#-aggiornamenti) · [Backup](#-backup) · [Fuori casa](#-fuori-casa)
 
 ---
 
@@ -281,6 +281,12 @@ sei: se uno non si apre, il server prova la VPN del suo Paese e se lo ricorda. L
 
 Le configurazioni stanno in un file leggibile solo dal server (`vpn-keys.json`), fuori dai backup: dopo un ripristino vanno
 importate di nuovo.
+
+## 🔄 Aggiornamenti
+
+**Amministrazione › Aggiornamenti** mostra la versione installata, dice se ce n'è una nuova con l'elenco delle modifiche
+e, dove può, la installa con **Aggiorna adesso**. Con Docker mostra il comando da copiare. Ogni quante ore controllare
+(di norma 6; 0 = mai) si sceglie in **Impostazioni**. I dettagli: [Aggiornare](installare-server.md#-aggiornare).
 
 ## 💾 Backup
 

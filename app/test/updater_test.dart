@@ -164,6 +164,57 @@ while [ ! -e fine ]; do sleep 0.05; done
     expect((updater()..begin()).justUpdated, isTrue);
   });
 
+  test(
+    'cronologia riscritta: resta una versione nuova, non un errore',
+    () async {
+      final u = updater();
+      // Il progetto riparte da capo, come il 29/12/2026.
+      Directory('${repo.upstream}/.git').deleteSync(recursive: true);
+      repo.git(dir.path, ['init', '-q', '-b', 'main', repo.upstream]);
+      repo.commit('app/lib/a.dart', 'Da capo');
+      await u.check();
+      expect(u.stage, UpdateStage.available);
+      expect(u.changes, ['Da capo']);
+      expect(u.latest, isNotNull);
+      // Con la data dell'installazione contano solo le modifiche venute dopo.
+      final dated = AppUpdater(
+        origin: InstallOrigin(
+          source: repo.clone,
+          commit: repo.origin.commit,
+          date: DateTime.now().add(const Duration(minutes: 1)),
+        ),
+        settings: AppSettings(),
+        folder: Directory('${dir.path}/stato è'),
+        quit: () async {},
+      );
+      addTearDown(dated.dispose);
+      await dated.check();
+      expect(dated.stage, UpdateStage.current);
+    },
+  );
+
+  test('racconta a che passo è lo script', () async {
+    File('${repo.clone}/install/app.sh').writeAsStringSync(r'''
+cd "$PALINSESTRA_UPDATE_DIR"
+printf tools > state
+while [ ! -e avanti ]; do sleep 0.05; done
+printf build > state
+while [ ! -e fine ]; do sleep 0.05; done
+''');
+    repo.commit('app/lib/c.dart', 'Novità');
+    final u = updater();
+    await u.check();
+    expect(u.wantsAttention, isTrue);
+    await u.install();
+    expect(u.step, isNull);
+    await _until(() => u.step == 'tools');
+    File('${dir.path}/stato è/avanti').writeAsStringSync('');
+    await _until(() => u.step == 'build');
+    expect(u.stage, UpdateStage.building);
+    File('${dir.path}/stato è/fine').writeAsStringSync('');
+    await _until(() => u.stage == UpdateStage.failed);
+  });
+
   testWidgets('avviso e impostazioni', (tester) async {
     final u = updater();
     await tester.runAsync(() async {
@@ -176,6 +227,7 @@ while [ ! -e fine ]; do sleep 0.05; done
           body: SingleChildScrollView(
             child: Column(
               children: [
+                UpdateButton(updater: u),
                 UpdateNotice(updater: u),
                 UpdateSection(updater: u),
                 const UpdateSection(updater: null),
@@ -187,6 +239,15 @@ while [ ! -e fine ]; do sleep 0.05; done
     );
     expect(find.textContaining('(una modifica)'), findsOneWidget);
     expect(find.text('• Novità'), findsOneWidget);
+    expect(find.textContaining('Versione installata: '), findsOneWidget);
+    expect(find.textContaining('Ultimo controllo: '), findsOneWidget);
+    final badge = tester.widget<Badge>(
+      find.descendant(
+        of: find.byKey(const Key('update-button')),
+        matching: find.byType(Badge),
+      ),
+    );
+    expect(badge.isLabelVisible, isTrue);
     expect(find.byKey(const Key('update-install')), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings-check-updates')));
     await tester.pump();

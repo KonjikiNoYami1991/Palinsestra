@@ -13,6 +13,125 @@ void main() {
   setUp(() => tmp = Directory.systemTemp.createTempSync('palinsestra-srv'));
   tearDown(() => tmp.deleteSync(recursive: true));
 
+  group('aggiornamenti', () {
+    const sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    ServerUpdates updates(
+      Future<List<Object?>> Function(Uri) fetch, {
+      String kind = 'linux',
+      bool prepared = true,
+    }) {
+      File('${tmp.path}/install.json').writeAsStringSync(
+        jsonEncode({
+          'commit': sha,
+          'date': '2026-12-30T10:00:00+01:00',
+          'kind': kind,
+          'command': 'sudo /root/Palinsestra/install/server-linux.sh --update',
+        }),
+      );
+      final job = Directory('${tmp.path}/job');
+      if (prepared) job.createSync();
+      return ServerUpdates(
+        install: ServerInstall.read(File('${tmp.path}/install.json')),
+        request: File('${tmp.path}/update-request'),
+        jobDir: job,
+        hours: () => 6,
+        log: (_) {},
+        fetch: fetch,
+      );
+    }
+
+    Map<String, Object?> commit(String id, String title, String date) => {
+      'sha': id,
+      'commit': {
+        'message': '$title\n\nDettagli',
+        'committer': {'date': date},
+      },
+    };
+
+    test('install.json mancante o rovinato: versione sconosciuta', () {
+      final file = File('${tmp.path}/x.json');
+      expect(ServerInstall.read(file), isNull);
+      file.writeAsStringSync('{"commit": "--x", "date": "ieri", "kind": "x"}');
+      expect(ServerInstall.read(file), isNull);
+    });
+
+    test('chiede a GitHub solo ciò che riguarda il server', () async {
+      final asked = <Uri>[];
+      var news = false;
+      final u = updates((uri) async {
+        asked.add(uri);
+        final part = uri.queryParameters['path'];
+        return [
+          // La versione installata può tornare indietro: non conta.
+          if (part == 'server')
+            commit(sha, 'Installata', '2026-12-30T09:00:00Z'),
+          if (news && part == 'server')
+            commit('b' * 40, 'Pagina nuova', '2026-12-31T08:00:00Z'),
+          // Lo stesso commit tocca due parti: si conta una volta.
+          if (news && (part == 'packages' || part == 'vpn'))
+            commit('c' * 40, 'Correzione', '2026-12-31T09:00:00Z'),
+        ];
+      });
+      await u.check();
+      expect(u.stage, 'current');
+      expect(asked.map((a) => a.queryParameters['path']), ServerUpdates.parts);
+      expect(asked.first.queryParameters['since'], '2026-12-30T09:00:01.000Z');
+      news = true;
+      await u.check();
+      expect(u.stage, 'available');
+      expect(u.changes, ['Correzione', 'Pagina nuova']);
+      expect(u.toJson()['commit'], 'aaaaaaa');
+    });
+
+    test(
+      'senza rete: in silenzio da solo, un messaggio se richiesto',
+      () async {
+        final u = updates((_) async => throw const SocketException('giù'));
+        await u.check(quiet: true);
+        expect(u.stage, 'unknown');
+        await u.check();
+        expect(u.stage, 'failed');
+        expect(u.problem, contains('internet'));
+      },
+    );
+
+    test('il pulsante c\'è solo dove systemd è stato preparato', () {
+      expect(updates((_) async => []).canRun, isTrue);
+      expect(updates((_) async => [], kind: 'docker').canRun, isFalse);
+      Directory('${tmp.path}/job').deleteSync();
+      expect(updates((_) async => [], prepared: false).canRun, isFalse);
+    });
+
+    test('la richiesta è un file vuoto; i passi li racconta lo script', () {
+      final u = updates((_) async => []);
+      expect(u.job, isNull);
+      u.ask();
+      expect(File('${tmp.path}/update-request').readAsStringSync(), isEmpty);
+      expect(u.job, {'step': 'asked'});
+      expect(u.running, isTrue);
+      // systemd raccoglie la richiesta e lo script comincia.
+      File('${tmp.path}/update-request').deleteSync();
+      File('${tmp.path}/job/state').writeAsStringSync('build');
+      expect(u.job!['step'], 'build');
+      File('${tmp.path}/job/state').writeAsStringSync('failed');
+      File('${tmp.path}/job/log.txt')
+          .writeAsStringSync('  Compilo…\n\n✗ Spazio finito\n');
+      expect(u.job!['error'], 'Spazio finito');
+      expect(u.running, isFalse);
+    });
+
+    test('una richiesta che nessuno raccoglie non resta lì', () {
+      final u = updates((_) async => []);
+      final request = File('${tmp.path}/update-request')
+        ..writeAsStringSync('')
+        ..setLastModifiedSync(
+          DateTime.now().subtract(const Duration(minutes: 2)),
+        );
+      expect(u.job, {'step': 'ignored'});
+      expect(request.existsSync(), isFalse);
+    });
+  });
+
   group('conversione per i browser', () {
     String probe(List<Map<String, Object?>> streams) => jsonEncode({
       'streams': [
