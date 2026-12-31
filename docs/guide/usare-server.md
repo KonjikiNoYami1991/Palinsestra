@@ -3,8 +3,9 @@
 
 # 📡 Usare il server
 
-Il server non ha uno schermo suo: si governa da una **pagina web**, che apri dal browser di un altro computer o del
-telefono, collegato alla stessa rete di casa. Nella barra in alto del browser scrivi:
+Il server si usa da una **pagina web**, che apri dal browser di un computer, di un telefono o di un tablet collegato alla
+stessa rete di casa. Lì **guardi** canali, guida, film e registrazioni, senza installare nulla; in **Amministrazione** lo
+governi. Intanto continua a servire TV, app e lettori. Nella barra in alto del browser scrivi:
 
 `http://INDIRIZZO-DEL-SERVER:8750`
 
@@ -12,7 +13,7 @@ Al posto di `INDIRIZZO-DEL-SERVER` vanno i quattro numeri che lo script ha scrit
 esempio `http://192.168.1.10:8750`. Non li hai più? [Come ritrovarli](parole.md#trovare-lindirizzo-ip-di-un-dispositivo).
 Le parole che non conosci sono in [Le parole, spiegate](parole.md).
 
-[Entrare](#-entrare) · [Playlist e guide](#-playlist-e-guide) · [Collegare l'app](#️-collegare-lapp) ·
+[Entrare](#-entrare) · [Guardare dal browser](#-guardare-dal-browser) · [Playlist e guide](#-playlist-e-guide) · [Collegare l'app](#️-collegare-lapp) ·
 [Kodi](#-kodi) · [Altri lettori](#-vlc-e-altri-lettori) · [Utenti](#-utenti) · [Registrare](#️-registrare) ·
 [Impostazioni](#️-impostazioni-generali) · [Backup](#-backup) · [Fuori casa](#-fuori-casa)
 
@@ -25,7 +26,8 @@ Le parole che non conosci sono in [Le parole, spiegate](parole.md).
 Serve il **token di amministrazione**: una riga lunga di lettere e numeri, scritta alla fine dell'installazione.
 Copiala e incollala nella casella, senza spazi prima o dopo.
 
-✅ **Ha funzionato se** compare la pagina con le sezioni **Playlist**, **Guide EPG**, **Utenti**…
+✅ **Ha funzionato se** compare l'elenco dei canali. La prima volta è vuoto: apri **Amministrazione** nel menù, dove trovi
+**Playlist**, **Guide EPG**, **Utenti** e tutto il resto. La casella **Cerca un'impostazione** porta dritto alla voce giusta.
 
 Per rileggere il token, nel terminale del server:
 
@@ -36,6 +38,27 @@ Per rileggere il token, nel terminale del server:
 
 È una password: chi ce l'ha controlla il server. Ai lettori ne arriva **un altro**, che permette solo di guardare ed è già
 dentro gli indirizzi che copi.
+
+## 🍿 Guardare dal browser
+
+![La pagina per guardare](immagini/server-guardare.png)
+
+Scegli un gruppo, poi un canale: il video parte accanto all'elenco. Nel menù ci sono anche **Guida TV**, **Film** e **Serie**
+(se le tue liste li hanno) e **Registrazioni**. La ricerca in alto trova canali, programmi e film insieme.
+
+- **Mentre guardi**: preferiti, registrazione, replay dall'inizio, schermo intero, riquadro sopra alle altre finestre. Se apri un'altra
+  sezione il video resta in un angolo.
+- **Con la tastiera**: frecce su e giù per cambiare canale, spazio per la pausa, **F** per lo schermo intero, **M** per il muto.
+- **Su un altro dispositivo** non serve il token: apri la pagina e scrivi il codice che mostra in **Amministrazione › Collega una
+  TV**. Oppure manda a ogni [utente](#-utenti) **il suo indirizzo per guardare dal browser**: vede solo ciò che gli permetti, e niente
+  amministrazione.
+
+**Se il browser non conosce il formato** (Dolby, HEVC, MPEG-2 dei canali più vecchi, molti film MKV) ci pensa il server, che lo
+converte al volo. L'audio non pesa quasi nulla. Il video invece impegna il processore, quindi se ne convertono al massimo due alla
+volta: il numero si cambia in **Amministrazione › Impostazioni**. TV, app e lettori ricevono sempre il flusso originale.
+
+**Che cosa non va nel browser**: i canali protetti da DRM, quelli in formato DASH e gli indirizzi `udp://` o `rtsp://`. Restano
+nell'elenco, con scritto il motivo: guardali con [l'app](#️-collegare-lapp).
 
 ## 📥 Playlist e guide
 
@@ -55,7 +78,7 @@ Per usare un **file**, copialo prima nella cartella `playlists` dentro quella de
 Il server si collega alla sorgente **una volta sola** per canale: se tre TV guardano lo stesso, il fornitore vede una
 connessione. Se una variante cade passa a un'altra dello stesso canale, senza che il lettore se ne accorga.
 
-In **Indirizzi per i player** trovi i due link da dare ai lettori:
+In **Altri lettori: Kodi, VLC…** trovi i due link da dare ai lettori:
 
 ![Gli indirizzi per i lettori](immagini/server-indirizzi.png)
 
@@ -112,7 +135,7 @@ Non lo trova? Apri la pagina con l'indirizzo IP del server, non con un nome, opp
 2. Scrivi l'indirizzo (per esempio `192.168.1.10`; se la porta è 8750 puoi ometterla) e il token.
 
 **Senza token, con un codice.** Comodo su Android TV, Fire TV e telefoni: scrivi solo l'indirizzo e scegli **Collega con un
-codice**. L'app mostra sei cifre, che scrivi in questa pagina del server, in **Collega una TV**, scegliendo se vuoi un utente.
+codice**. L'app mostra sei cifre, che scrivi nella pagina del server, in **Amministrazione › Collega una TV**, scegliendo se vuoi un utente.
 L'app riceve il permesso di guardare e di registrare, mai il token di amministrazione.
 
 ![Il collegamento dell'app al server](immagini/collega-server.png)

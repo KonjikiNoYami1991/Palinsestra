@@ -877,7 +877,7 @@ Come funziona: `docs/ARCHITECTURE.md`, «YouTube e Twitch». Vincolo: solo letto
 - [ ] Test su emulatore Android TV e su almeno un dispositivo Fire OS reale
 
 ## 🖥️ Palinsestra Server (homelab) ✨
-Componente **facoltativo** e senza interfaccia grafica: le app funzionano anche da sole, ma con il server
+Componente **facoltativo**, con le sue pagine web per guardare e per gestirlo: le app funzionano anche da sole, ma con il server
 condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con Docker.
 
 **Installazione e gestione**
@@ -886,8 +886,7 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
       journal SQLite sicuro su NFS/SMB e backup a caldo (`storage_core`, vedi `docs/DATI_E_BACKUP.md`)
 - [x] Immagine: `PALINSESTRA_DATA_DIR=/data`, utente non root con PUID/PGID, esempio `docker-compose.yml` con bind mount
 - [x] Backup a caldo a richiesta (pagina e API) e pianificato, con rotazione delle copie
-- [~] Interfaccia web di amministrazione (responsive): fatti sorgenti, EPG, stato e backup; mancano editor,
-      scelta di gruppi e canali
+- [x] Interfaccia web di amministrazione (responsive), a sezioni; [ ] manca l'editor
 - [ ] Aggiornamenti semplici, backup/ripristino della configurazione, log consultabili
 - [x] Linguaggio: Dart, per **riusare** i pacchetti (`backend_core`: stesso codice di client e server)
 
@@ -906,8 +905,10 @@ condividono tutto. Pensato per girare 24/7 su Proxmox (LXC/VM) o su un NAS con D
 - [ ] Proxy: DASH, udp/rtp/rtsp, limite di connessioni per sorgente
 - [x] App: «Collega un server Palinsestra» (indirizzo e token); nell'app resta solo il token dei player
 - [x] Le guide dichiarate dalle playlist (`url-tvg`) si riaggiornano da sole ogni 3-12 ore (prima una volta sola)
-- [ ] Transcodifica opzionale con accelerazione hardware (es. VA-API sulla iGPU del mini PC) per client lenti
-      o connessioni remote
+- [x] Il server fa anche da client (richiesta utente): `/` per guardare da ogni browser, `/admin` a sezioni con ricerca
+- [x] Conversione con ffmpeg per i browser, solo se serve (audio AAC, video H.264 dal processore, al massimo 2 video insieme)
+- [ ] Prova dell'utente: aggiornare l'LXC, guardare da PC, telefono e tablet (Safari e iPhone mai provati)
+- [ ] Conversione con accelerazione hardware (es. VA-API sulla iGPU del mini PC) e qualità ridotta per connessioni remote
 - [ ] Emulazione di sintonizzatore HDHomeRun per usare i canali in Plex/Jellyfin/Emby (da valutare)
 
 **Registrazioni 24/7**

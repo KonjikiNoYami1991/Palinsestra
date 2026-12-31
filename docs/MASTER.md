@@ -87,6 +87,9 @@ per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
   utente): registra con un token apposta (`control`, ricavato da quello dei player; quello di amministrazione non resta sui
   dispositivi), film e serie con la stessa API di Xtream Codes (`films.dart`), replay, visti in comune (`viewing.dart`), preferiti e
   promemoria (`device_sync.dart`). Vedi `server/README.md`.
+- ✅ Il server è anche **client** (richiesta utente, 31/12): `/` è l'applicazione per guardare dal browser, `/admin` l'amministrazione a
+  sezioni (`server/web/`, incorporate da `tools/embed_tv.dart`). Conversione con ffmpeg solo per i browser, solo se serve e solo la
+  traccia che serve (`server/lib/src/convert.dart`). Provata in Chromium con flussi finti e con Free-TV; mai su Safari e iPhone.
 - ✅ `install/proxmox-lxc.sh`: crea su Proxmox VE un LXC non privilegiato e ci lancia `server-linux.sh`; lo stesso comando aggiorna,
   `--uninstall` salva i dati e lo elimina. Tocca solo container con il suo segno nelle note. L'utente del server è sempre il numero
   8750 (108750 visto dall'host), così i permessi su NAS e cartelle si possono scrivere nelle guide. Mai volumi di Docker (richiesta

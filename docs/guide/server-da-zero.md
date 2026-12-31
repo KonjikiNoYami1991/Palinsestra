@@ -187,7 +187,8 @@ La più comoda, se puoi: dai al container la stessa rete delle TV (**Network ›
 ### Che cosa **non** serve
 
 - **`/dev/net/tun`**, spesso citato per le VPN nei container: la [VPN del server](usare-server.md#️-vpn-del-server) non lo usa.
-- **La scheda grafica**: il server passa i canali così come arrivano, senza ricodificarli.
+- **La scheda grafica**: TV, app e lettori ricevono i canali così come arrivano; per i
+  [browser](usare-server.md#-guardare-dal-browser), quando serve, li converte il processore.
 - **Un container con privilegi**, nemmeno per il NAS: [si fa così](mount-point.md).
 
 ## 6. Collega i dispositivi

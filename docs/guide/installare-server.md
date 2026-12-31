@@ -93,7 +93,7 @@ docker compose up -d --build
 cat data/server-token             # il token per entrare
 ```
 
-Apri `http://INDIRIZZO-DEL-SERVER:8750`.
+Apri `http://INDIRIZZO-DEL-SERVER:8750`: da lì si guarda e, in **Amministrazione**, si gestisce il server.
 
 </details>
 

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Dipendenze native
 
-I **sorgenti** (SQLite, mimalloc) e due componenti con licenza permissiva (WebView2, mpegts.js) sono nel repository. I programmi
+I **sorgenti** (SQLite, mimalloc) e tre componenti con licenza permissiva (WebView2, mpegts.js, hls.js) sono nel repository. I programmi
 **già compilati da altri** (`media_kit/`, `libmpv/`) no: la compilazione li scarica dai siti di origine, controlla lo sha256 e li
 tiene qui, dove git li ignora. Così non ridistribuiamo binari di altri. Serve la rete solo la prima volta.
 L'elenco con hash e URL originali è [`deps.tsv`](deps.tsv); lo script è [`tools/deps.sh`](../tools/deps.sh).
@@ -17,6 +17,7 @@ L'elenco con hash e URL originali è [`deps.tsv`](deps.tsv); lo script è [`tool
 | `media_kit/android/` | libmpv per arm64, armv7, x86_64, x86 | 1.1.7 | vedi sotto | build Android (`media_kit_libs_android_video` 1.3.8) |
 | `webview2/` | intestazioni e caricatore di WebView2 (il motore è quello di Windows) | 1.0.4443.33 | BSD-3-Clause | build Windows, canali protetti (`app/windows/runner/drm_view.cpp`) |
 | `mpegts/` | mpegts.js, lettore di MPEG-TS per il browser | 1.8.2 | Apache-2.0 (dentro ha es6-promise, MIT) | pagina `/tv` del server; dopo un aggiornamento `dart tools/embed_tv.dart` |
+| `hls/` | hls.js, lettore HLS per il browser | 1.7.5 | Apache-2.0 | pagina per guardare del server; tolta solo la riga `sourceMappingURL`; dopo un aggiornamento `dart tools/embed_tv.dart` |
 | (non in cartella) | Python per Android con Chaquopy, più `requests` e le sue dipendenze: li scarica Gradle da Maven Central e PyPI compilando | Chaquopy 17.2.0, Python 3.11 | Chaquopy MIT, Python PSF-2.0, requests Apache-2.0 | APK Android, componente WorldLiveTV (`app/android/app/build.gradle.kts`) |
 
 Su Linux libmpv non è incluso: si usa quello di sistema (`libmpv-dev`).
