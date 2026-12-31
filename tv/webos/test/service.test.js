@@ -12,7 +12,7 @@ const path = require('path');
 const zlib = require('zlib');
 const { M3uReader } = require('../service/m3u');
 const { ListReader, toM3u } = require('../service/foreign');
-const { GuideReader, nowNext, time } = require('../service/guide');
+const { GuideIds, GuideReader, nowNext, time } = require('../service/guide');
 const xtream = require('../service/xtream');
 const { LocalServer, bestGuides, cleanList } = require('../service/server');
 const { History } = require('../service/history');
@@ -131,6 +131,31 @@ test('guide: time zones, entities, pieces and missing end', () => {
     assert.strictEqual(nowNext(found.get('uno.it'), 1.5, Date.now()).now, null);
   }
   assert.deepStrictEqual(nowNext(undefined, 0, Date.now()), { now: null, next: null });
+});
+
+test('guide: ids spelled in another way, repeated channels and logos', () => {
+  const find = (guide, id) => { const ids = new GuideIds(); guide.forEach((g) => ids.add(g)); return ids.find(id); };
+  // The same cases as packages/epg_core/test/guide_id_test.dart.
+  assert.strictEqual(find(['Rai 1', 'RAI1'], 'rai1'), 'rai1');
+  assert.strictEqual(find(['Mediaset.20.it'], 'mediaset20'), 'mediaset.20.it');
+  assert.strictEqual(find(['RTL 102.5 TV'], 'rtl102.5tv'), 'rtl 102.5 tv');
+  for (const id of ['rai1', 'rai3', 'rete44k', 'rtl102.5', 'ae']) assert.strictEqual(find(['Rai 1 +1', 'Rai 1 HD', 'Rai 3 TGR Lazio', 'Rai 2', 'Rete 4 4K', 'RTL 1025', 'A&E'], id), null);
+  assert.strictEqual(find(['Rai1.fr'], 'rai1.it'), null);
+  assert.strictEqual(find(['One.it', 'One.de'], 'one'), null);
+  assert.strictEqual(find(['20.it'], '20'), null);
+
+  const programme = (id, a, b, title) => '<programme channel="' + id + '" start="' + stamp(a) + '" stop="' + stamp(b) + '"><title>' + title + '</title></programme>';
+  const xml = '<tv><channel id="Rai 1"><display-name>Rai 1</display-name><icon src="https://logo.example/1.png?a=1&amp;b=2"/></channel><channel id="RAI 1"/><channel id="Rai 1 +1"><icon src="https://logo.example/no.png"/></channel>'
+    + programme('Rai 1', -1, 1, 'Ora') + programme('RAI 1', -1.01, 1, 'Ora') + programme('Rai 1 +1', 0, 2, 'No') + '</tv>';
+  for (let i = 0; i < xml.length; i += 5) {
+    const g = new GuideReader(new Set(['rai1', 'rai2']), Date.now());
+    g.write(Buffer.from(xml.slice(0, i)));
+    g.write(Buffer.from(xml.slice(i)));
+    const found = g.end();
+    assert.deepStrictEqual([...found.keys()], ['rai1']);
+    assert.strictEqual(found.get('rai1').length, 1);
+    assert.deepStrictEqual([...g.icons()], [['rai1', 'https://logo.example/1.png?a=1&b=2']]);
+  }
 });
 
 test('Xtream Codes: accepted addresses', () => {

@@ -3823,7 +3823,7 @@ class _ChannelPanel extends StatelessWidget {
                   itemBuilder: (context, i) => ListTile(
                     key: ObjectKey(channels[i]),
                     leading: ChannelLogo(
-                      url: channels[i].primary.entry.attribute('tvg-logo'),
+                      url: logoOf(channels[i].primary),
                       name: channels[i].name,
                     ),
                     title: Text(
@@ -4054,7 +4054,7 @@ class _ChannelTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = library.nowNext(channel.primary)?.now;
-    final logo = channel.primary.entry.attribute('tvg-logo');
+    final logo = logoOf(channel.primary);
     // Right click or long press: channel menu. No extra nameless accessibility
     // node; the long press goes through the ListTile (and screen readers).
     return GestureDetector(

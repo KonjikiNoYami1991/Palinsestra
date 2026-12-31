@@ -530,7 +530,7 @@ final class PalinsestraServer {
         _allow(req, const {'GET'});
         return _json(
           req.response,
-          _tvChannels(viewer, all: req.uri.queryParameters['all'] == '1'),
+          await _tvChannels(viewer, all: req.uri.queryParameters['all'] == '1'),
         );
       case ['tv', 'now']:
         final viewer = _viewer(req);
@@ -824,9 +824,11 @@ final class PalinsestraServer {
   Future<void> _playlist(HttpRequest req, _Viewer viewer) async {
     _allow(req, const {'GET', 'HEAD'});
     final base = _base(req);
+    final index = viewer.filter(_library);
     final text = StringBuffer(
       buildPlaylist(
-        viewer.filter(_library),
+        index,
+        logos: await _guideLogos(index),
         base: base,
         token: viewer.token,
         resolver: hub.resolver,
@@ -905,7 +907,7 @@ final class PalinsestraServer {
           to,
         );
         return {for (final e in found.entries) e.key.tvgId: e.value};
-      }).transform(utf8.encoder);
+      }, logos: await _guideLogos(index)).transform(utf8.encoder);
       await res.addStream(zipped ? text.transform(gzip.encoder) : text);
     }
     await res.close();
@@ -2276,17 +2278,26 @@ final class PalinsestraServer {
         : (tvgId: id, shift: parseTvgShift(v.entry.attribute('tvg-shift')));
   }
 
+  /// Logos the guides give for the channels without their own (`tvg-id` →
+  /// address).
+  Future<Map<String, String>> _guideLogos(ChannelIndex index) =>
+      backend.guideLogos({
+        for (final c in index.channels)
+          if (c.node.primary.entry.tvgLogo == null) ?c.node.primary.epgId,
+      });
+
   Future<List<Object?>> _channels() async {
     final index = _library;
     final keys = {for (final c in index.channels) ?_guideKey(c)};
     final now = await backend.nowNext(keys, DateTime.now());
+    final logos = await _guideLogos(index);
     return [
       for (final c in index.channels)
         {
           'id': c.id,
           'name': c.node.name,
           'group': c.group,
-          'logo': c.node.primary.entry.tvgLogo,
+          'logo': c.node.primary.entry.tvgLogo ?? logos[c.node.primary.epgId],
           'number': index.numbers.of(c.node) ?? c.node.primary.entry.tvgChno,
           'guideId': c.node.primary.epgId,
           'variants': c.node.variants.length,
@@ -2303,8 +2314,12 @@ final class PalinsestraServer {
   ///
   /// With [all] there are also those that cannot be seen, with the reason:
   /// whoever watches from the browser must not wonder where they went.
-  Map<String, Object?> _tvChannels(_Viewer viewer, {bool all = false}) {
+  Future<Map<String, Object?>> _tvChannels(
+    _Viewer viewer, {
+    bool all = false,
+  }) async {
     final listed = _library.channels;
+    final logos = await _guideLogos(_library);
     final numbers = _library.numbers;
     final channels = <Object?>[];
     final seen = <ChannelKey>{};
@@ -2345,7 +2360,7 @@ final class PalinsestraServer {
         'name': c.node.name,
         'number': numbers.of(c.node),
         'group': c.group,
-        'logo': c.node.primary.entry.tvgLogo,
+        'logo': primary.entry.tvgLogo ?? logos[primary.epgId],
         'kind': tvKind(c, hub.resolver),
         if (all) 'blocked': ?_blocked(c),
         'drm': ?c.protection.code,

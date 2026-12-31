@@ -184,6 +184,10 @@ are studied, never their implementation.
       then atomic import)
 - [x] `tvg-shift` and time zones handled (times in UTC; `shift` applied in the queries)
 - [x] Several EPG sources with priorities: the best wins, the others only fill the free slots
+- [x] Playlist and guide spell the ids differently (`rai1` / `Rai 1` / `Rai1.it`): `GuideIds`, same rule in the TV app
+      (`tv/webos/service/guide.js`); channels repeated in different case count once; 8 days of past kept (all of yesterday,
+      catch-up); logos from the guide for channels without their own (EPG database v5: sources are read again)
+- [ ] Say in the guide when a source has stopped updating (seen on 31/12/2026: a guide two days old, today empty)
 - [x] Scheduling of the updates (`EpgScheduler`: interval per source, new attempt with a
       growing wait, "update now", cleanup of old programmes; configuration in `EpgStore.saveFeed`)
 - [x] Sources from a local file: reimport when the file changes on disk (`EpgUpdater.importFile`)

@@ -156,6 +156,7 @@ class LocalServer {
     this.wanted = null;      // lists of the load under way
     this.shown = null;       // what `answer` is the list of
     this.guidesRead = null;      // guides already read, and for which channels
+    this.icons = new Map();      // tvg-id → logo from the guides, for the channels without their own
     this.guideSources = 0;   // guides given by the lists
     this.lcn = new Lcn();
     // It grows at every edit made from outside: the TV's page, which has the storage, follows it
@@ -265,6 +266,8 @@ class LocalServer {
     this.data.set(list.id, { key: linkOf(list), at: Date.now(), raw: data.entries, entries: ruled(data.entries, list.rules), rules: JSON.stringify(list.rules), guides: data.guides, skipped: data.skipped, error: null });
   }
 
+  logoOf(e) { return e.logo || this.icons.get(e.tvgId.toLowerCase()) || ''; }
+
   /** Rebuilds the channel list from what is already in memory. */
   compose() {
     const active = this.lists.filter((l) => !l.off);
@@ -297,7 +300,7 @@ class LocalServer {
     const channels = found.map((all) => {
       const versions = freeFirst([].concat(...all.map((f) => f.entry.variants || [f.entry])), (v) => v.name), e = versions[0], who = certain(e);
       byId.set(e.id, e);
-      const c = Object.assign({ id: e.id, name: clean(e.name), group: e.group ? [e.group] : [], logo: e.logo ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, drm: e.drm, geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
+      const c = Object.assign({ id: e.id, name: clean(e.name), group: e.group ? [e.group] : [], logo: this.logoOf(e) ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, drm: e.drm, geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
       const vpn = this.vpn.data.on && this.vpn.chosen(['c:' + e.id, 'g:' + e.list + '/' + e.group, 's:' + e.list]);
       if (vpn) c.vpn = vpn.name;
       if (versions.length > 1) {
@@ -359,16 +362,21 @@ class LocalServer {
     this.guideSources = urls.length;
     const guides = JSON.stringify([urls, from]);
     if (!wanted.size || guides === this.guidesRead) return;
-    const all = new Map();
+    const all = new Map(), icons = new Map();
     for (const url of urls) {
       const reader = new GuideReader(wanted, Date.now());
       try { await read(url, { via: await this.vpn.via(['s:' + lists.get(url)]) }, (c) => { if (mine !== this.generation) throw new Error('superata'); reader.write(c); }); } catch (e) { /* it keeps what it has read */ }
       if (mine !== this.generation) return;
       // The first guide that has a channel wins, as in the app.
       for (const [id, list] of reader.end()) if (!all.has(id)) all.set(id, list);
+      for (const [id, logo] of reader.icons()) if (!icons.has(id)) icons.set(id, logo);
       this.programmes = new Map(all);
     }
     this.guidesRead = guides;
+    if (JSON.stringify([...icons]) === JSON.stringify([...this.icons])) return;
+    this.icons = icons;
+    this.shown = null;
+    this.compose();
   }
 
   // ---------------------------------------------------- edits from outside
@@ -997,8 +1005,8 @@ class LocalServer {
     try {
       if (!sameText(u.searchParams.get('token') || '', this.token)) { reply(res, 401, { message: T('Invalid token', 'Token non valido') }); return; }
       const e = u.pathname === '/logo' && this.byId.get(u.searchParams.get('id'));
-      if (!e || !e.logo) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
-      const { type, bytes } = await this.logos.get(e.logo, () => this.vpn.via(this.wayOf(e)), () => !gone);
+      if (!e || !this.logoOf(e)) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
+      const { type, bytes } = await this.logos.get(this.logoOf(e), () => this.vpn.via(this.wayOf(e)), () => !gone);
       res.setHeader('Content-Type', type);
       // The page measures its colours (see isDark in tv/ui/tv.js).
       res.setHeader('Access-Control-Allow-Origin', '*');

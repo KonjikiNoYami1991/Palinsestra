@@ -23,41 +23,131 @@ function time(s) {
   return Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6] || 0) - zone;
 }
 
+/** Name and country of a guide id; null without letters (numbers only match when written the same). */
+function parsed(lower) {
+  const m = /^(.*[^.\s])\.([a-z]{2})$/.exec(lower), country = m && m[2] !== 'tv' ? m[2] : '';
+  const name = (country ? m[1] : lower).replace(/(?<=\p{N})[^\p{L}\p{M}\p{N}+&]+(?=\p{N})/gu, '.').replace(/[^\p{L}\p{M}\p{N}+&.]+/gu, '').replace(/(?<!\p{N})\.|\.(?!\p{N})/gu, '');
+  return /\p{L}/u.test(name) ? { name, country } : null;
+}
+
+/** The guide's ids looked up the way lists write them: same rule as `GuideIds` in packages/epg_core. */
+class GuideIds {
+  constructor() {
+    this.exact = new Set();
+    this.spelled = new Map();
+    this.countries = new Map();
+  }
+
+  add(id) {
+    const lower = id.toLowerCase();
+    if (this.exact.has(lower)) return;
+    this.exact.add(lower);
+    const p = parsed(lower);
+    if (!p) return;
+    const key = p.name + ' ' + p.country;
+    if (!this.spelled.has(key)) this.spelled.set(key, lower);
+    if (!p.country) return;
+    if (!this.countries.has(p.name)) this.countries.set(p.name, new Map());
+    const all = this.countries.get(p.name);
+    if (!all.has(p.country)) all.set(p.country, lower);
+  }
+
+  find(id) {
+    const lower = id.toLowerCase();
+    if (this.exact.has(lower)) return lower;
+    const p = parsed(lower);
+    if (!p) return null;
+    const same = this.spelled.get(p.name + ' ' + p.country);
+    if (same) return same;
+    const all = !p.country && this.countries.get(p.name);
+    return all && all.size === 1 ? all.values().next().value : null;
+  }
+}
+
 /** Reads an XMLTV in pieces keeping only the wanted channels and the next 36 hours. */
 class GuideReader {
   constructor(wanted, now) {
     this.wanted = wanted;
+    this.names = new Set();
+    for (const id of wanted) { const p = parsed(id); if (p) this.names.add(p.name + ' ' + p.country); }
     this.from = now - 4 * HOUR;
     this.to = now + 36 * HOUR;
     this.decoder = new StringDecoder('utf8');
     this.buffer = '';
     this.found = new Map();
+    this.logos = new Map();
+    this.useful = new Map(); // id in the guide → is it for a wanted channel?
+    this.taken = new Set();  // spellings already found: the first one is enough
+    this.declared = new Set();
+    this.chosen = new Map();
     // The plots only as long as they fit: a TV's memory is small.
     this.room = 8000000;
   }
 
   write(chunk) {
     this.buffer += this.decoder.write(chunk);
-    let from = 0;
+    const text = this.buffer;
+    let from = 0, channel = text.indexOf('<channel');
     for (;;) {
-      const start = this.buffer.indexOf('<programme', from);
+      if (channel >= 0 && channel < from) channel = text.indexOf('<channel', from);
+      const start = text.indexOf('<programme', from);
+      if (channel >= 0 && (start < 0 || channel < start)) {
+        const close = text.indexOf('>', channel);
+        if (close < 0) { from = channel; break; }
+        const end = text[close - 1] === '/' ? close + 1 : text.indexOf('</channel>', close);
+        if (end < 0) { from = channel; break; }
+        this.channel(text.slice(channel, end));
+        from = end;
+        continue;
+      }
       // The start of the tag may straddle two pieces.
-      if (start < 0) { from = Math.max(from, this.buffer.length - 10); break; }
-      const end = this.buffer.indexOf('</programme>', start);
+      if (start < 0) { from = Math.max(from, text.length - 10); break; }
+      const end = text.indexOf('</programme>', start);
       if (end < 0) { from = start; break; }
-      this.programme(this.buffer, start, end);
+      this.programme(text, start, end);
       from = end + 12;
     }
-    this.buffer = this.buffer.slice(from);
+    this.buffer = text.slice(from);
     if (this.buffer.length > 4 * 1024 * 1024) this.buffer = '';
+  }
+
+  /** Could this id of the guide be a wanted channel? `end` decides. */
+  wants(raw) {
+    if (this.useful.has(raw)) return this.useful.get(raw);
+    const lower = raw.toLowerCase();
+    let yes = this.wanted.has(lower);
+    if (!yes) {
+      const p = parsed(lower), key = p && p.name + ' ' + p.country;
+      yes = !!p && !this.taken.has(key) && (this.names.has(key) || this.names.has(p.name + ' '));
+      if (yes) this.taken.add(key);
+    }
+    this.useful.set(raw, yes);
+    return yes;
+  }
+
+  channel(text) {
+    const id = /\sid\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(text);
+    if (!id) return;
+    const raw = unescape(id[1] === undefined ? id[2] : id[1]), lower = raw.toLowerCase();
+    this.declared.add(raw);
+    const icon = /<icon\s[^>]*?src\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(text);
+    const src = icon && unescape(icon[1] === undefined ? icon[2] : icon[1]);
+    if (!src || !/^https?:\/\//i.test(src) || this.logos.has(lower)) return;
+    const p = parsed(lower);
+    if (this.wanted.has(lower) || (p && (this.names.has(p.name + ' ' + p.country) || this.names.has(p.name + ' ')))) this.logos.set(lower, src);
   }
 
   programme(text, start, end) {
     const close = text.indexOf('>', start);
     const tag = text.slice(start, close);
     const attribute = (n) => { const m = new RegExp('\\s' + n + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')').exec(tag); return m ? (m[1] === undefined ? m[2] : m[1]) : ''; };
-    const id = unescape(attribute('channel')).toLowerCase();
-    if (!this.wanted.has(id)) return;
+    const raw = unescape(attribute('channel')), id = raw.toLowerCase();
+    if (!this.wants(raw)) return;
+    // Some guides repeat a channel with ids that differ only in case: the first one stays.
+    if (this.declared.has(raw)) {
+      if (!this.chosen.has(id)) this.chosen.set(id, raw);
+      if (this.chosen.get(id) !== raw) return;
+    }
     const at = time(attribute('start')), stop = time(attribute('stop'));
     if (!(at < this.to) || stop <= this.from || at < this.from - 24 * HOUR) return;
     const m = /<title[^>]*>([\s\S]*?)<\/title>/.exec(text.slice(close, end));
@@ -76,7 +166,18 @@ class GuideReader {
       list.sort((a, b) => a.start - b.start);
       list.forEach((p, i) => { if (!(p.stop > p.start)) p.stop = list[i + 1] ? list[i + 1].start : p.start + HOUR; });
     }
-    return this.found;
+    return this.forWanted(this.found);
+  }
+
+  /** The logos the guide gives, by the ids of the lists. */
+  icons() { return this.forWanted(this.logos); }
+
+  /** From the guide's ids to those of the lists. */
+  forWanted(by) {
+    const ids = new GuideIds(), out = new Map();
+    for (const id of by.keys()) ids.add(id);
+    for (const id of this.wanted) { const found = ids.find(id); if (found) out.set(id, by.get(found)); }
+    return out;
   }
 }
 
@@ -96,4 +197,4 @@ function between(list, shift, from, to) {
     .map((p) => ({ title: p.title, start: new Date(p.start + move).toISOString(), stop: new Date(p.stop + move).toISOString(), description: p.description }));
 }
 
-module.exports = { GuideReader, between, nowNext, time };
+module.exports = { GuideIds, GuideReader, between, nowNext, time };

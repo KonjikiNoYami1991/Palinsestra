@@ -836,7 +836,7 @@ class _GuideRow extends StatelessWidget {
                           : MainAxisAlignment.start,
                       children: [
                         ChannelLogo(
-                          url: channel.primary.entry.attribute('tvg-logo'),
+                          url: logoOf(channel.primary),
                           name: channel.name,
                         ),
                         if (narrow)

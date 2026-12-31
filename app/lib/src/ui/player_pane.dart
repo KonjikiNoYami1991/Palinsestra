@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../folders.dart';
+import '../library_controller.dart' show logoOf;
 import '../local_recorder.dart';
 import '../media_library.dart';
 import '../pip.dart';
@@ -961,7 +962,7 @@ class _InfoBar extends StatelessWidget {
               ),
               alignment: Alignment.center,
               child: ChannelLogo(
-                url: channel.primary.entry.attribute('tvg-logo'),
+                url: logoOf(channel.primary),
                 name: channel.name,
               ),
             ),

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:epg_core/epg_core.dart' show GuideIds;
 import 'package:library_core/library_core.dart';
 
 /// Guide state for a playlist entry.
@@ -112,9 +113,11 @@ EpgCoverage computeEpgCoverage({
 }) {
   final byName = <String, Map<String, String>>{};
   final known = <String>{};
+  final ids = GuideIds();
   for (final c in guideChannels) {
     final id = c.id.toLowerCase();
     known.add(id);
+    ids.add(id);
     final label = c.names.firstOrNull ?? c.id;
     final dot = c.id.indexOf('.');
     for (final n in [...c.names, dot > 0 ? c.id.substring(0, dot) : c.id]) {
@@ -142,7 +145,9 @@ EpgCoverage computeEpgCoverage({
     final status = switch (id) {
       null => CoverageStatus.noId,
       _ when until == null =>
-        known.contains(id) ? CoverageStatus.expired : CoverageStatus.unknownId,
+        ids.find(id) != null
+            ? CoverageStatus.expired
+            : CoverageStatus.unknownId,
       _ when !until.isAfter(now) => CoverageStatus.expired,
       _ when until.isBefore(now.add(soon)) => CoverageStatus.ending,
       _ => CoverageStatus.covered,

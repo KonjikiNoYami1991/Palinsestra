@@ -229,7 +229,7 @@ Stream<Map<String, Object?>> messagesOf(Socket socket) => socket
 /// What is needed to watch [c] from another window.
 Map<String, Object?> channelToJson(ChannelNode c, {num? number}) => {
   'key': c.key.value,
-  'logo': ?c.primary.entry.attribute('tvg-logo'),
+  'logo': ?logoOf(c.primary),
   'number': ?number,
   'variants': [
     for (final v in c.variants)

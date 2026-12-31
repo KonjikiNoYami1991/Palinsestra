@@ -170,12 +170,14 @@ final class ChannelIndex {
 /// handles the variants) and addresses that go through the server.
 ///
 /// Channels the server cannot relay (udp, rtsp, `plugin://` without [resolver])
-/// stay with their original address.
+/// stay with their original address. [logos] (`tvg-id` → address) are for the
+/// channels without their own.
 String buildPlaylist(
   ChannelIndex index, {
   required String base,
   required String token,
   PluginResolver? resolver,
+  Map<String, String> logos = const {},
 }) {
   final sb = StringBuffer()
     ..write('#EXTM3U url-tvg="$base/epg.xml.gz?token=$token"\n');
@@ -190,7 +192,7 @@ String buildPlaylist(
 
     attribute('tvg-id', v.epgId);
     attribute('tvg-name', e.tvgName);
-    attribute('tvg-logo', e.tvgLogo);
+    attribute('tvg-logo', e.tvgLogo ?? logos[v.epgId]);
     attribute(
       'tvg-chno',
       index.numbers.own[c.node.key.value]?.toString() ?? e.tvgChno,
@@ -236,6 +238,7 @@ Stream<String> buildXmltv(
   ChannelIndex index,
   Future<Map<String, List<EpgProgramme>>> Function(List<String> ids) load, {
   int batch = 50,
+  Map<String, String> logos = const {},
 }) async* {
   final channels = guideChannelsOf(index);
   final head = StringBuffer()
@@ -245,7 +248,7 @@ Stream<String> buildXmltv(
     head
       ..write('<channel id="${xmlEscape(id)}">')
       ..write('<display-name>${xmlEscape(c.node.name)}</display-name>');
-    if (c.node.primary.entry.tvgLogo case final logo?) {
+    if (c.node.primary.entry.tvgLogo ?? logos[id] case final logo?) {
       head.write('<icon src="${xmlEscape(logo)}"/>');
     }
     head.write('</channel>\n');

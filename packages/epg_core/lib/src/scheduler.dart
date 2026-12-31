@@ -72,7 +72,7 @@ final class EpgScheduler {
     required this.updater,
     this.tick = const Duration(minutes: 1),
     this.backoff = const RetryBackoff(base: Duration(minutes: 5)),
-    this.keepPast = const Duration(days: 1),
+    this.keepPast = const Duration(days: 8),
     EpgRequestResolver? resolve,
     this.route,
     DateTime Function()? clock,
@@ -84,7 +84,8 @@ final class EpgScheduler {
   final Duration tick;
   final RetryBackoff backoff;
 
-  /// How much of the past to keep in the guide (`null`: everything).
+  /// How much of the past to keep in the guide (`null`: everything). Enough for
+  /// the whole of yesterday and for a week of catch-up.
   final Duration? keepPast;
 
   /// On whose behalf a source is downloaded (see `NetworkOptions.via`).

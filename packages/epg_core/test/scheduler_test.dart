@@ -213,7 +213,7 @@ void main() {
   test('cleanup of old programmes', () async {
     await scheduler.dispose();
     scheduler = EpgScheduler(store: store, updater: updater, clock: () => now);
-    body = guide('Vecchio', day: '20261210');
+    body = guide('Vecchio', day: '20261201');
     store.saveFeed(
       EpgFeed(name: 'web', kind: EpgFeedKind.url, location: '${base()}/g'),
     );

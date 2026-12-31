@@ -4,6 +4,7 @@
 /// XMLTV guide: streaming reader (`.xml`/`.xml.gz`) and SQLite database.
 library;
 
+export 'src/guide_id.dart';
 export 'src/model.dart';
 export 'src/reader.dart';
 export 'src/scheduler.dart';

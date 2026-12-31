@@ -478,8 +478,9 @@ Future<List<FoundProgramme>> findProgrammes(
     from.subtract(slack),
     to.add(slack),
     limit: 5000,
-    // With a choice of channels the rest of the guide is not even read.
-    guideIds: channelId == null && where == null ? null : byGuide.keys.toSet(),
+    // The guide may spell the ids in another way: with the library's ones the
+    // programmes come back under those.
+    guideIds: byGuide.keys.toSet(),
   );
   final out = <FoundProgramme>[];
   for (final p in found) {

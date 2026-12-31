@@ -359,13 +359,14 @@ final class Backend {
   /// EPG guide coverage for the visible entries of [sourceId].
   Future<EpgCoverage> epgCoverage(String sourceId, DateTime now) => _call((w) {
     final epg = w.services.epg;
+    final variants = [
+      for (final c in w.library.allChannels)
+        for (final v in c.variants)
+          if (v.source.id == sourceId) v,
+    ];
     return computeEpgCoverage(
-      variants: [
-        for (final c in w.library.allChannels)
-          for (final v in c.variants)
-            if (v.source.id == sourceId) v,
-      ],
-      guideEnds: epg.guideEnds(),
+      variants: variants,
+      guideEnds: epg.guideEnds(wanted: {for (final v in variants) ?v.epgId}),
       guideChannels: [
         for (final c in epg.channels())
           (id: c.id, names: [for (final n in c.displayNames) n.value]),
@@ -374,6 +375,12 @@ final class Backend {
       normalizer: w.services.library.loadRules().normalizer,
     );
   });
+
+  /// Logos from the guides for the channels [guideIds]: see `EpgStore.icons`.
+  Future<Map<String, String>> guideLogos(Set<String> guideIds) =>
+      guideIds.isEmpty
+      ? Future.value(const {})
+      : _call((w) => w.services.epg.icons(guideIds));
 
   /// Statistics of playlist [sourceId] (`null` if it is not loaded): on the
   /// original, with the entries left in the library and the last checks.

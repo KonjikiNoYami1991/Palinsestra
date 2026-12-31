@@ -118,6 +118,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     if (_disposed) return;
     _guide.clear();
     guide.clear();
+    unawaited(_loadGuideLogos());
     notifyListeners();
   }
 
@@ -1487,8 +1488,26 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
       }
       _everythings.clear();
       _askProtection(lib);
+      unawaited(_loadGuideLogos());
     }
     notifyListeners();
+  }
+
+  /// Logos from the guides, for the channels whose playlist gives none.
+  Future<void> _loadGuideLogos() async {
+    final ids = {
+      for (final c in _library?.allChannels ?? const <ChannelNode>[])
+        if (c.primary.entry.tvgLogo == null) ?c.primary.epgId,
+    };
+    try {
+      final found = await backend.guideLogos(ids);
+      if (_disposed || mapEquals(found, _guideLogos)) return;
+      _guideLogos = found;
+      notifyListeners();
+    } on Object catch (e) {
+      // Without them there are the initials.
+      debugPrint('Guide logos: $e');
+    }
   }
 
   /// Once per start at most: it opens the WorldLiveTV component.
@@ -1557,6 +1576,12 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     super.dispose();
   }
 }
+
+/// Logos from the guides (`tvg-id` → address), see [logoOf].
+Map<String, String> _guideLogos = const {};
+
+/// Logo of a channel: the playlist's or, if it gives none, the guide's.
+String? logoOf(ChannelVariant v) => v.entry.tvgLogo ?? _guideLogos[v.epgId];
 
 /// EPG key of a variant: `tvg-id` and the `tvg-shift` offset (hours, fractions
 /// too). `null` without `tvg-id`.

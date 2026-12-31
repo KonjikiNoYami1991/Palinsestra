@@ -1793,6 +1793,38 @@ $b/page
     expect(names, ['Rai 1', 'Canale 5', 'Solo web']);
   });
 
+  test('guide with ids and logos spelled its own way', () async {
+    up.playlist =
+        '#EXTM3U url-tvg="${up.base}/epg.xml"\n'
+        '#EXTINF:-1 tvg-id="due2" tvg-logo="",Due 2\n${up.base}/a.ts\n'
+        '#EXTINF:-1 tvg-id="due2+1",Due 2 +1\n${up.base}/b.ts\n';
+    up.moreGuide =
+        '<channel id="Due 2"><icon src="http://l/due.png"/></channel>'
+        '<programme start="${xmltvTime(DateTime.now())}" channel="Due 2">'
+        '<title>Prova</title></programme>';
+    await addList();
+    final token = server.tokens.player;
+    Future<Map<String, Object?>> read(String path) async =>
+        jsonDecode(await text(await send('GET', path, token: token)))
+            as Map<String, Object?>;
+    var channels = <Map<String, Object?>>[];
+    for (var i = 0; i < 50 && channels.firstOrNull?['logo'] == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      channels = ((await read('/tv/channels'))['channels']! as List).cast();
+    }
+    expect(
+      [for (final c in channels) c['logo']],
+      ['http://l/due.png', null],
+      reason: '+1 is another channel',
+    );
+    final guide = await read(
+      '/tv/guide?ids=${channels.map((c) => c['id']).join(',')}',
+    );
+    expect([for (final list in guide.values) (list! as List).length], [1, 0]);
+    final m3u = await text(await send('GET', '/playlist.m3u', token: token));
+    expect(m3u, contains('tvg-id="due2" tvg-logo="http://l/due.png"'));
+  });
+
   test('YouTube and Twitch: the TV opens them, the server stays out', () async {
     up.playlist =
         '#EXTM3U\n#EXTINF:-1,Tubo\nhttps://youtu.be/M7lc1UVf-VE\n'

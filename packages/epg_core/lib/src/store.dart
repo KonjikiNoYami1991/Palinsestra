@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:storage_core/storage_core.dart';
 import 'package:storage_core/language.dart';
 
+import 'guide_id.dart';
 import 'model.dart';
 
 /// Result of an import.
@@ -22,7 +23,8 @@ final class EpgImportStats {
   final int channels;
   final int programmes;
 
-  /// Programmes ignored because already present (same channel and start).
+  /// Programmes ignored because already present (same channel and start, or the
+  /// same channel repeated with an id in different case).
   final int duplicates;
 
   /// Programmes without `stop` that were given an end derived from the start of
@@ -166,7 +168,7 @@ final class EpgStore {
   /// In-memory database (tests, previews).
   factory EpgStore.inMemory() => EpgStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 4;
+  static const schemaVersion = 5;
 
   /// Priority of orphan rows (source without a row in `source`).
   static const _lastPriority = 1 << 30;
@@ -196,6 +198,7 @@ final class EpgStore {
       if (version < 2) _migrateToV2();
       if (version < 3) _migrateToV3();
       if (version < 4) _migrateToV4();
+      if (version < 5) _migrateToV5();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -266,8 +269,82 @@ final class EpgStore {
     ''');
   }
 
+  /// v5: channels whose ids differ only in case are no longer mixed, and more of
+  /// the past is kept: the sources are read again at the next round, even if
+  /// they have not changed. Until then the data stays.
+  void _migrateToV5() {
+    _db.execute(
+      'UPDATE source SET etag = NULL, last_modified = NULL, '
+      'checked_at = NULL, file_size = NULL, file_modified = NULL',
+    );
+  }
+
   /// Lookup key of the programmes: channel id in lower case.
   static String _key(String channelId) => channelId.toLowerCase();
+
+  /// Ids with programmes, by source (`null` = to be read again).
+  Map<String, GuideIds>? _ids;
+
+  /// Logos of the guides' channels, by source priority (`null` = as above).
+  List<({GuideIds ids, Map<String, String> icons})>? _icons;
+
+  void _forgetIds() => _ids = _icons = null;
+
+  Map<String, GuideIds> _guideIds() {
+    if (_ids case final ids?) return ids;
+    final ids = <String, GuideIds>{};
+    // In the order of the file: see [GuideIds.add].
+    for (final r in _db.select(
+      'SELECT source, channel_id FROM programme '
+      'GROUP BY source, channel_id ORDER BY MIN(id)',
+    )) {
+      (ids[r['source'] as String] ??= GuideIds()).add(
+        r['channel_id'] as String,
+      );
+    }
+    return _ids = ids;
+  }
+
+  /// Which channel of each source (source → id) has the programmes of
+  /// [channelId], the `tvg-id` of a playlist: see [GuideIds].
+  Map<String, String> _idsFor(String channelId, {String? source}) => {
+    for (final MapEntry(key: name, value: ids) in _guideIds().entries)
+      if (source == null || source == name) name: ?ids.find(channelId),
+  };
+
+  /// Logos the guides give for the channels [channelIds] (`tvg-id` as written
+  /// in the playlists → address), for the entries without their own.
+  Map<String, String> icons(Iterable<String> channelIds) {
+    final sources = _icons ??= _readIcons();
+    final out = <String, String>{};
+    for (final id in channelIds) {
+      for (final s in sources) {
+        if (s.ids.find(id) case final found?) {
+          out[id] = s.icons[found]!;
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  List<({GuideIds ids, Map<String, String> icons})> _readIcons() {
+    final out = <String, ({GuideIds ids, Map<String, String> icons})>{};
+    for (final r in _db.select('''
+        SELECT c.source, c.data FROM channel c
+        LEFT JOIN source s ON s.name = c.source WHERE c.data LIKE '%"i":[%'
+        ORDER BY IFNULL(s.priority, $_lastPriority), c.source, c.ord''')) {
+      final c = _channelFromJson(r['data'] as String);
+      final icon = c.icons
+          .where((i) => i.startsWith(RegExp('https?://', caseSensitive: false)))
+          .firstOrNull;
+      if (icon == null) continue;
+      final s = out[r['source'] as String] ??= (ids: GuideIds(), icons: {});
+      s.ids.add(c.id);
+      s.icons.putIfAbsent(_key(c.id), () => icon);
+    }
+    return out.values.toList();
+  }
 
   /// Replaces the data of source [source] with that of [items].
   ///
@@ -284,6 +361,11 @@ final class EpgStore {
     DateTime? fileModified,
   }) async {
     var channels = 0, programmes = 0, duplicates = 0;
+    // Some guides repeat a channel with ids that differ only in case, and times
+    // that differ by seconds: together they would be two of every programme.
+    // The first one with programmes stays.
+    final declared = <String>{};
+    final chosen = <String, String>{};
     _db.execute('BEGIN IMMEDIATE');
     final changes = _duringImport = [];
     final insertChannel = _db.prepare(
@@ -301,7 +383,17 @@ final class EpgStore {
           case EpgChannel():
             insertChannel.execute([source, item.id, _channelJson(item)]);
             channels++;
+            declared.add(item.id);
           case EpgProgramme():
+            if (declared.contains(item.channelId) &&
+                chosen.putIfAbsent(
+                      _key(item.channelId),
+                      () => item.channelId,
+                    ) !=
+                    item.channelId) {
+              duplicates++;
+              continue;
+            }
             insertProgramme.execute([
               source,
               _key(item.channelId),
@@ -360,6 +452,7 @@ final class EpgStore {
       insertChannel.close();
       insertProgramme.close();
       _duringImport = null;
+      _forgetIds();
       for (final change in changes) {
         change();
       }
@@ -389,6 +482,7 @@ final class EpgStore {
       _change(() => _setPriorities(order));
 
   void _setPriorities(List<String> order) {
+    _forgetIds();
     final current = sources();
     final listed = [
       for (final n in order.toSet())
@@ -455,6 +549,7 @@ final class EpgStore {
   void removeSource(String source) => _change(() => _removeSource(source));
 
   void _removeSource(String source) => _transaction(() {
+    _forgetIds();
     _db.execute('DELETE FROM programme WHERE source = ?', [source]);
     _db.execute('DELETE FROM channel WHERE source = ?', [source]);
     _db.execute('DELETE FROM source WHERE name = ?', [source]);
@@ -530,7 +625,8 @@ final class EpgStore {
   /// SQLite compares case-insensitively only ASCII letters: here candidates are
   /// searched ignoring the letters that can carry accents, then [test] really
   /// decides. The usual merge of the sources applies: a programme covered by a
-  /// better guide is not found.
+  /// better guide is not found. With [channels] (the playlists' `tvg-id`s) only
+  /// those are searched, and the programmes carry the ids given.
   List<EpgProgramme> search(
     String text, {
     required DateTime from,
@@ -540,9 +636,6 @@ final class EpgStore {
     int limit = 500,
     Set<String>? channels,
   }) {
-    final wanted = channels == null
-        ? null
-        : {for (final c in channels) _key(c)};
     final loose = text.trim().toLowerCase().replaceAll(
       RegExp('[^bdfghjklmpqrtvwxz0-9]+'),
       '%',
@@ -553,14 +646,11 @@ final class EpgStore {
       "AND ${everywhere ? 'data' : 'title'} LIKE ?",
       [_secs(to), fallbackDuration.inSeconds, _secs(from), '%$loose%'],
     );
+    final hits = {for (final r in rows) r['channel_id'] as String};
     final found = [
-      for (final c in rows)
-        if (wanted == null || wanted.contains(c['channel_id']))
-          for (final p in programmes(
-            c['channel_id'] as String,
-            from: from,
-            to: to,
-          ))
+      for (final c in channels ?? hits)
+        if (channels == null || _idsFor(c).values.any(hits.contains))
+          for (final p in programmes(c, from: from, to: to))
             if (test(p)) p,
     ]..sort((a, b) => a.start.compareTo(b.start));
     return found.length > limit ? found.sublist(0, limit) : found;
@@ -568,17 +658,26 @@ final class EpgStore {
 
   /// Programmes that overlap [[lo], [hi]) (seconds), sorted by source priority
   /// and then by start.
-  List<Row> _rows(String channelId, int lo, int hi, {String? source}) =>
-      _db.select(
-        'SELECT p.source, p.start, p.stop, p.data, '
+  List<Row> _rows(String channelId, int lo, int hi, {String? source}) {
+    final ids = _idsFor(channelId, source: source);
+    if (ids.isEmpty) return const [];
+    final some = ids.values.toSet();
+    return [
+      for (final r in _db.select(
+        'SELECT p.source, p.channel_id, p.start, p.stop, p.data, '
         'IFNULL(s.priority, $_lastPriority) AS prio '
         'FROM programme p LEFT JOIN source s ON s.name = p.source '
-        'WHERE p.channel_id = ? AND p.start < ? '
+        'WHERE p.channel_id IN (${_marks(some)}) AND p.start < ? '
         'AND IFNULL(p.stop, p.start + ?) > ? '
-        '${source == null ? '' : 'AND p.source = ?'} '
         'ORDER BY prio, p.source, p.start',
-        [_key(channelId), hi, fallbackDuration.inSeconds, lo, ?source],
-      );
+        [...some, hi, fallbackDuration.inSeconds, lo],
+      ))
+        if (ids[r['source']] == r['channel_id']) r,
+    ];
+  }
+
+  static String _marks(Iterable<Object?> values) =>
+      values.map((_) => '?').join(', ');
 
   static int _stopOf(Row r) =>
       (r['stop'] as int?) ?? (r['start'] as int) + fallbackDuration.inSeconds;
@@ -636,16 +735,18 @@ final class EpgStore {
   }) {
     final t = _secs(at.subtract(shift));
     if (source == null) return _mergedNowNext(channelId, t, shift);
+    final id = _idsFor(channelId, source: source)[source];
+    if (id == null) return (now: null, next: null);
     final now = _db.select(
       'SELECT start, stop, data FROM programme WHERE channel_id = ? '
       'AND start <= ? AND IFNULL(stop, start + ?) > ? AND source = ? '
       'ORDER BY start DESC LIMIT 1',
-      [_key(channelId), t, fallbackDuration.inSeconds, t, source],
+      [id, t, fallbackDuration.inSeconds, t, source],
     );
     final next = _db.select(
       'SELECT start, stop, data FROM programme WHERE channel_id = ? '
       'AND start > ? AND source = ? ORDER BY start LIMIT 1',
-      [_key(channelId), t, source],
+      [id, t, source],
     );
     return (
       now: now.isEmpty ? null : _programmeFromRow(channelId, now.first, shift),
@@ -662,12 +763,15 @@ final class EpgStore {
     // The merged "next" starts at the latest when the best source's "next"
     // starts: it is enough to merge up to the farthest among those of all
     // sources.
+    final ids = _idsFor(channelId).values.toSet();
+    if (ids.isEmpty) return (now: null, next: null);
     final last =
         _db
                 .select(
                   'SELECT MAX(s) FROM (SELECT MIN(start) AS s FROM programme '
-                  'WHERE channel_id = ? AND start > ? GROUP BY source)',
-                  [_key(channelId), t],
+                  'WHERE channel_id IN (${_marks(ids)}) AND start > ? '
+                  'GROUP BY source, channel_id)',
+                  [...ids, t],
                 )
                 .first
                 .columnAt(0)
@@ -688,8 +792,21 @@ final class EpgStore {
   }
 
   /// How far the guide reaches for each channel: lower-case id → end of the
-  /// last programme (all sources). Used for EPG coverage.
-  Map<String, DateTime> guideEnds() => {
+  /// last programme (all sources). Used for EPG coverage. The ids in [wanted]
+  /// (playlists' `tvg-id`s) are there too, however the guide spells them.
+  Map<String, DateTime> guideEnds({Iterable<String> wanted = const []}) {
+    final ends = _guideEnds();
+    final out = {...ends};
+    for (final id in wanted) {
+      for (final found in _idsFor(id).values) {
+        final end = ends[found]!, best = out[_key(id)];
+        if (best == null || end.isAfter(best)) out[_key(id)] = end;
+      }
+    }
+    return out;
+  }
+
+  Map<String, DateTime> _guideEnds() => {
     for (final r in _db.select(
       'SELECT channel_id, MAX(IFNULL(stop, start + ?)) AS e '
       'FROM programme GROUP BY channel_id',
@@ -708,7 +825,9 @@ final class EpgStore {
       fallbackDuration.inSeconds,
       _secs(time),
     ]);
-    return _db.updatedRows;
+    final pruned = _db.updatedRows;
+    if (pruned > 0) _forgetIds();
+    return pruned;
   }
 
   /// Consistent "hot" backup of the guide to [destination] (a single file,
