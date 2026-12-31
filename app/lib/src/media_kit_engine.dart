@@ -41,6 +41,12 @@ final class MediaKitEngine implements PlaybackEngine {
     // media_kit tiene la memoria del flusso su disco, in un file che cresce
     // finché non si cambia canale: con la TV accesa per ore sono decine di GB.
     unawaited(_set('cache-on-disk', 'no'));
+    // Le mpv recenti scaricano con un loro modulo (libcurl) e rifiutano i
+    // certificati non riconosciuti. Qui la rete resta quella di FFmpeg su ogni
+    // sistema: proxy e VPN sono provati con quella, e molte sorgenti IPTV hanno
+    // certificati scaduti. Le mpv di prima ignorano queste due righe.
+    unawaited(_set('curl-enabled', 'no'));
+    unawaited(_set('tls-verify', 'no'));
     unawaited(_set('demuxer-seekable-cache', 'yes'));
     // Mai un limite in secondi: con la diretta in pausa deve continuare ad
     // accumulare (il limite è la memoria, vedi [setTimeshift]).
