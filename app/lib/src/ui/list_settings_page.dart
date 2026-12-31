@@ -10,6 +10,7 @@ import 'package:storage_core/language.dart';
 import '../device_manager.dart' show DeviceException;
 import 'device_lists_page.dart' show ListsCall;
 import 'export_dialog.dart';
+import 'guide_sources_dialog.dart';
 import 'playlist_manager.dart' show formatEvery, formatWhen;
 import 'source_history.dart' show RuleDialog, describeRule, ruleIcon;
 
@@ -164,6 +165,17 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
     }, tr('Guide added', 'Guida aggiunta'));
   }
 
+  Future<void> _chooseGuides() async {
+    final picked = await chooseGuideSources(
+      context,
+      (path, [data]) => widget.call(path, {'id': widget.list, ...?data}),
+    );
+    if (picked == null) return;
+    await _send('guides', {
+      'pick': picked,
+    }, tr('Guides added', 'Guide aggiunte'));
+  }
+
   Future<void> _removeGuide(String name) async {
     final sure = await _confirm(
       context,
@@ -292,6 +304,17 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
         ),
         onTap: _addGuide,
       ),
+      if (data['guideSources'] == true)
+        ListTile(
+          leading: const Icon(Icons.public),
+          title: Text(
+            tr('Choose a TV guide by country', 'Scegli una guida TV per Paese'),
+          ),
+          subtitle: Text(
+            tr('From the lists of EPGImport', 'Dagli elenchi di EPGImport'),
+          ),
+          onTap: _chooseGuides,
+        ),
       if (agent != null)
         ListTile(
           leading: const Icon(Icons.badge_outlined),

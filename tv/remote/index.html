@@ -127,6 +127,16 @@
     <input id="set-guide-url" type="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://…" required>
     <div class="row"><button>Aggiungi la guida</button></div>
   </form>
+  <form id="guide-choice">
+    <div class="row"><button type="button" id="guide-open">Scegli una guida per Paese</button></div>
+    <div id="guide-choices" hidden>
+      <p class="info">Elenchi di EPGImport, letti adesso da GitHub: le guide le fanno altri, non Palinsestra. Quelle che non rispondono non si possono scegliere.</p>
+      <label for="guide-country">Paese</label>
+      <select id="guide-country"></select>
+      <ul id="guide-list"></ul>
+      <div class="row"><button>Aggiungi le guide scelte</button></div>
+    </div>
+  </form>
   <h2>Regole</h2>
   <p class="info">Si riapplicano da sole a ogni aggiornamento, dalla prima all'ultima. La lista originale non cambia.</p>
   <ul id="set-rules"></ul>

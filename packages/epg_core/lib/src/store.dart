@@ -47,6 +47,7 @@ final class EpgFeed {
     required this.kind,
     required this.location,
     this.refreshInterval = const Duration(hours: 12),
+    this.mirrors = const [],
   });
 
   /// Name of the source in the database (key).
@@ -63,16 +64,22 @@ final class EpgFeed {
   /// ignored.
   final Duration? refreshInterval;
 
+  /// Other addresses of the same guide, tried in order when [location] does not
+  /// answer. Never with credentials.
+  final List<String> mirrors;
+
   @override
   bool operator ==(Object other) =>
       other is EpgFeed &&
       other.name == name &&
       other.kind == kind &&
       other.location == location &&
-      other.refreshInterval == refreshInterval;
+      other.refreshInterval == refreshInterval &&
+      other.mirrors.join('\n') == mirrors.join('\n');
 
   @override
-  int get hashCode => Object.hash(name, kind, location, refreshInterval);
+  int get hashCode =>
+      Object.hash(name, kind, location, refreshInterval, mirrors.join('\n'));
 
   @override
   String toString() => 'EpgFeed($name, ${kind.name})';
@@ -168,7 +175,7 @@ final class EpgStore {
   /// In-memory database (tests, previews).
   factory EpgStore.inMemory() => EpgStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 5;
+  static const schemaVersion = 6;
 
   /// Priority of orphan rows (source without a row in `source`).
   static const _lastPriority = 1 << 30;
@@ -199,6 +206,7 @@ final class EpgStore {
       if (version < 3) _migrateToV3();
       if (version < 4) _migrateToV4();
       if (version < 5) _migrateToV5();
+      if (version < 6) _migrateToV6();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -277,6 +285,11 @@ final class EpgStore {
       'UPDATE source SET etag = NULL, last_modified = NULL, '
       'checked_at = NULL, file_size = NULL, file_modified = NULL',
     );
+  }
+
+  /// v6: other addresses of the same guide, one per line.
+  void _migrateToV6() {
+    _db.execute('ALTER TABLE source ADD COLUMN mirrors TEXT');
   }
 
   /// Lookup key of the programmes: channel id in lower case.
@@ -530,15 +543,18 @@ final class EpgStore {
   void _saveFeed(EpgFeed feed) {
     _db.execute(
       '''
-      INSERT INTO source(name, priority, kind, location, refresh_secs)
-      VALUES (?1, (SELECT IFNULL(MAX(priority) + 1, 0) FROM source), ?2, ?3, ?4)
+      INSERT INTO source(name, priority, kind, location, refresh_secs,
+        mirrors)
+      VALUES (?1, (SELECT IFNULL(MAX(priority) + 1, 0) FROM source), ?2, ?3, ?4,
+        ?5)
       ON CONFLICT(name) DO UPDATE SET kind = ?2, location = ?3,
-        refresh_secs = ?4''',
+        refresh_secs = ?4, mirrors = ?5''',
       [
         feed.name,
         feed.kind.name,
         feed.location,
         feed.refreshInterval?.inSeconds,
+        feed.mirrors.isEmpty ? null : feed.mirrors.join('\n'),
       ],
     );
   }
@@ -871,6 +887,10 @@ final class EpgStore {
             refreshInterval: switch (r['refresh_secs']) {
               final int s => Duration(seconds: s),
               _ => null,
+            },
+            mirrors: switch (r['mirrors']) {
+              final String s => s.split('\n'),
+              _ => const [],
             },
           ),
     error: r['error'] as String?,

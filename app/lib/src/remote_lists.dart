@@ -130,6 +130,7 @@ class RemoteLists extends ChangeNotifier {
     save: _save,
     vpn: () => _vpn?.about(),
     log: debugPrint,
+    guideSources: library.guideSources,
   );
 
   /// How this device introduces itself to the others.
@@ -495,6 +496,8 @@ class RemoteLists extends ChangeNotifier {
       '/api/groups',
       '/api/channels',
       '/api/settings',
+      '/api/guideSources',
+      '/api/guideCheck',
       '/api/history',
       '/api/compare',
     }.contains(path)) {

@@ -221,6 +221,7 @@ final class ServerLists implements ListLibrary {
   Future<String?> addGuide({
     required String name,
     required String location,
+    List<String> mirrors = const [],
   }) async {
     final title = name.trim().isEmpty
         ? Uri.tryParse(location.trim())?.host ?? tr('Guide', 'Guida')
@@ -243,6 +244,7 @@ final class ServerLists implements ListLibrary {
           location,
         ),
         refreshInterval: const Duration(hours: 12),
+        mirrors: mirrors,
       ),
     );
     return null;

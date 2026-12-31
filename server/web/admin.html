@@ -63,6 +63,16 @@
       <input id="guide-location" required autocomplete="off">
       <button>Aggiungi guida</button>
     </form></details>
+    <details class="add"><summary>Scegli una guida per Paese</summary>
+    <p>Elenchi di EPGImport, letti adesso da GitHub: le guide le fanno altri, non Palinsestra. Quelle che non rispondono non si possono scegliere.</p>
+    <button type="button" id="gs-open" class="plain">Leggi gli elenchi</button>
+    <form id="gs-form" hidden>
+      <label for="gs-country">Paese</label>
+      <select id="gs-country"></select>
+      <div id="gs-list" aria-live="polite"></div>
+      <button>Aggiungi le guide scelte</button>
+    </form>
+    </details>
   </section>
   <section id="canali" aria-labelledby="h-channels" hidden>
     <h2 id="h-channels">Canali e link</h2>

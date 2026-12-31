@@ -19,6 +19,7 @@ class _Device {
     'adaptive': true,
     'agent': '',
     'login': true,
+    'guideSources': true,
     'updated': 1700000000000,
     'checked': 1700000000000,
     'fresh': true,
@@ -40,6 +41,30 @@ class _Device {
       };
     }
     if (path == 'settings') return settings;
+    if (path == 'guideSources') {
+      return {
+        'countries': [
+          {
+            'code': 'it',
+            'name': 'Italia',
+            'choices': [
+              {'id': 'http://a/1', 'name': 'Base', 'added': false},
+              {'id': 'http://a/2', 'name': 'Sport', 'added': false},
+              {'id': 'http://a/3', 'name': 'Vecchia', 'added': true},
+            ],
+          },
+        ],
+      };
+    }
+    if (path == 'guideCheck') {
+      expect(data!['ids'], hasLength(3));
+      return {
+        'states': {
+          'http://a/1': {'ok': true, 'host': 'a', 'bytes': 1500000},
+          'http://a/2': {'ok': false, 'why': 'HTTP 404'},
+        },
+      };
+    }
     if (path == 'groups') {
       return {
         'total': 1,
@@ -107,6 +132,34 @@ void main() {
     await tester.tap(find.text('Casa'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('chooses the guides by country', (tester) async {
+    final device = _Device();
+    await open(tester, device);
+    await tester.tap(find.byTooltip('Altre impostazioni'));
+    await tester.pumpAndSettle();
+    await reachRow(tester, find.text('Scegli una guida TV per Paese'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('guide-country')));
+    await tester.tap(find.byKey(const Key('guide-country')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Italia').last);
+    await tester.pumpAndSettle();
+    expect(find.text('a · 1.5 MB'), findsOneWidget);
+    expect(find.text('Ora non si può usare: HTTP 404'), findsOneWidget);
+    expect(find.text('Già aggiunta'), findsOneWidget);
+    // The dead one cannot be ticked.
+    for (final name in ['Sport', 'Base']) {
+      await tester.ensureVisible(find.text(name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aggiungi'));
+    await tester.pumpAndSettle();
+    expect(device.sent.last.$1, 'guides');
+    expect(device.sent.last.$2['pick'], ['http://a/1']);
+  });
 
   testWidgets('exports to file a playlist of another device', (tester) async {
     await open(tester, _Device());

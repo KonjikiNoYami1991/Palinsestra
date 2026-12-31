@@ -1816,6 +1816,16 @@ const adminHtml = r'''
       <input id="guide-location" required autocomplete="off">
       <button>Aggiungi guida</button>
     </form></details>
+    <details class="add"><summary>Scegli una guida per Paese</summary>
+    <p>Elenchi di EPGImport, letti adesso da GitHub: le guide le fanno altri, non Palinsestra. Quelle che non rispondono non si possono scegliere.</p>
+    <button type="button" id="gs-open" class="plain">Leggi gli elenchi</button>
+    <form id="gs-form" hidden>
+      <label for="gs-country">Paese</label>
+      <select id="gs-country"></select>
+      <div id="gs-list" aria-live="polite"></div>
+      <button>Aggiungi le guide scelte</button>
+    </form>
+    </details>
   </section>
   <section id="canali" aria-labelledby="h-channels" hidden>
     <h2 id="h-channels">Canali e link</h2>
@@ -2200,6 +2210,9 @@ if (T(true, false)) {
     'Aggiungi playlist': 'Add playlist', 'Canali gratuiti di WorldLiveTV': 'Free WorldLiveTV channels',
     'Canali gratuiti, scelti per liste e gruppi: nessun link da cercare. WorldLiveTV è un progetto separato da Palinsestra e funziona dall\'Italia. Serve il suo componente sul server: se manca, il pulsante qui sotto dice come aggiungerlo.': 'Free channels, chosen by lists and groups: no links to look for. WorldLiveTV is a project separate from Palinsestra and works from Italy. Its component is needed on the server: if it is missing, the button below tells how to add it.',
     'Scegli o cambia le liste di WorldLiveTV': 'Choose or change the WorldLiveTV lists',
+    'Leggi gli elenchi': 'Read the lists',
+    'Scegli una guida per Paese': 'Choose a guide by country', 'Paese': 'Country', 'Aggiungi le guide scelte': 'Add the chosen guides',
+    'Elenchi di EPGImport, letti adesso da GitHub: le guide le fanno altri, non Palinsestra. Quelle che non rispondono non si possono scegliere.': 'Lists of EPGImport, read now from GitHub: the guides are made by others, not by Palinsestra. Those that do not answer cannot be chosen.',
     'Aggiungi le liste scelte': 'Add the chosen lists', 'Guide EPG': 'EPG guides', 'Aggiungi una guida': 'Add a guide',
     'Indirizzo XMLTV': 'XMLTV address', 'Aggiungi guida': 'Add guide', 'Canali e link': 'Channels and links',
     'Il link del server va bene per ogni lettore di casa. Quello originale è del fornitore: può contenere utente e password, e all\'inizio sono coperti.': 'The server\'s link is fine for any player at home. The original one belongs to the provider: it may contain user and password, and at first they are covered.',
@@ -3397,6 +3410,50 @@ for (const [form, path, label] of [['source', 'sources', T('Playlist added.', 'P
     });
   };
 }
+// Guides by country: the server reads the lists, here you only tick.
+let guideCountries = [], guideStates = {}, guidePicks = new Set();
+$('gs-open').onclick = async (e) => {
+  e.target.disabled = true;
+  say(T('Reading the lists of guides…', 'Leggo gli elenchi delle guide…'));
+  try {
+    guideCountries = (await api('GET', 'guides/sources')).countries;
+    guideStates = {};
+    guidePicks = new Set();
+    $('gs-country').replaceChildren(new Option(T('Choose…', 'Scegli…'), '-'), ...guideCountries.map((c) => new Option(c.name + ' (' + c.choices.length + ')', c.code)));
+    $('gs-form').hidden = false;
+    drawGuides();
+    say(T('Choose the country, then tick the guides.', 'Scegli il Paese, poi spunta le guide.'));
+  } catch (err) { say(err.message, true); }
+  finally { e.target.disabled = false; }
+};
+function drawGuides() {
+  const country = guideCountries.find((c) => c.code === $('gs-country').value);
+  $('gs-list').replaceChildren(...(country ? country.choices : []).map((g) => {
+    const row = document.createElement('p'), label = document.createElement('label'), about = document.createElement('small'), now = guideStates[g.id];
+    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: g.added || guidePicks.has(g.id), disabled: g.added || !now || !now.ok });
+    box.onchange = () => { if (box.checked) guidePicks.add(g.id); else guidePicks.delete(g.id); };
+    label.append(box, ' ' + g.name);
+    about.textContent = g.added ? T('Already added', 'Già aggiunta') : !now ? T('Checking whether it answers…', 'Controllo se risponde…') : now.ok ? now.host + (now.bytes ? ' · ' + size(now.bytes) : '') : T('Not usable now: ', 'Ora non si può usare: ') + now.why;
+    row.append(label, about);
+    return row;
+  }));
+  return country;
+}
+$('gs-country').onchange = async () => {
+  const country = drawGuides(), ids = country ? country.choices.map((g) => g.id).filter((x) => !(guideStates[x] || {}).ok) : [];
+  if (!ids.length) return;
+  try { Object.assign(guideStates, (await api('POST', 'guides/check', { ids })).states); } catch (err) { say(err.message, true); }
+  drawGuides();
+};
+$('gs-form').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    if (!guidePicks.size) throw new Error(T('Tick at least one guide.', 'Spunta almeno una guida.'));
+    await api('POST', 'guides', { pick: [...guidePicks] });
+    $('gs-form').hidden = true;
+    return T('Guides added: they download in the background.', 'Guide aggiunte: si scaricano in sottofondo.');
+  });
+};
 // WorldLiveTV: its component gives the list and the address, here you only tick.
 $('wl-open').onclick = async (e) => {
   e.target.disabled = true;

@@ -754,6 +754,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   Future<String?> addGuide({
     required String name,
     required String location,
+    List<String> mirrors = const [],
   }) async {
     final text = directDownloadUrl(location.trim());
     if (text.isEmpty) {
@@ -803,10 +804,14 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
         name: title,
         kind: isUrl ? EpgFeedKind.url : EpgFeedKind.file,
         location: saved,
+        mirrors: mirrors,
       ),
     );
     return null;
   }
+
+  /// The guides to choose from, by country.
+  final guideSources = GuideSources();
 
   /// Deletes a guide added by hand, with its programmes.
   @override

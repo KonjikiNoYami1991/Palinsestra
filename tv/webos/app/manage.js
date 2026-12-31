@@ -371,8 +371,9 @@
       rows: () => (!s ? [] : [
         { name: T('Automatic update', 'Aggiornamento automatico'), text: s.updated ? T('Read on ', 'Letta il ') + new Date(s.updated).toLocaleString(T('en-GB', 'it-IT'), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '', right: everyText(s.every), open: () => choose(T('Automatic update', 'Aggiornamento automatico'), T('The list is read again anyway when you reopen the app.', 'La lista si rilegge comunque quando riapri l\'app.'), EVERY.map(([m, name]) => [name, () => send('edit', { every: m })]), Math.max(0, EVERY.findIndex((x) => x[0] === s.every))) },
         { name: T('Show the new groups by themselves', 'Mostra da soli i gruppi nuovi'), text: T('Those the list will add later on', 'Quelli che la lista aggiungerà più avanti'), right: yes(s.fresh), open: () => send('edit', { fresh: !s.fresh }) },
-        ...s.guides.map((g) => ({ key: 'guida ' + g.name, name: T('TV guide', 'Guida TV'), text: g.name, open: g.mine ? () => sure(T('Remove this guide?', 'Togliere questa guida?'), g.name + T('\nThe ones given by the list are used again.', '\nSi torna a quelle indicate dalla lista.'), T('Remove', 'Togli'), () => send('guides', { remove: g.name }, T('Guide removed.', 'Guida tolta.'))) : null })),
-        { name: s.guides.some((g) => g.mine) ? T('Change guide', 'Cambia guida') : T('Add a guide', 'Aggiungi una guida'), text: T('The link of an XMLTV guide: it replaces those of the list', 'Il link di una guida XMLTV: vale al posto di quelle della lista'), open: () => type({ name: T('Link of the XMLTV guide', 'Link della guida XMLTV'), help: T('“https://” can be left out.', '«https://» si può omettere.') }, (text) => { if (text) send('guides', { url: /^[a-z]+:\/\//i.test(text) ? text : 'https://' + text }); }) },
+        ...s.guides.map((g) => ({ key: 'guida ' + g.name, name: T('TV guide', 'Guida TV'), text: g.name, open: g.mine ? () => sure(T('Remove this guide?', 'Togliere questa guida?'), g.name + T('\nWithout chosen guides, the ones given by the list are used again.', '\nSenza guide scelte si torna a quelle indicate dalla lista.'), T('Remove', 'Togli'), () => send('guides', { remove: g.name }, T('Guide removed.', 'Guida tolta.'))) : null })),
+        { name: T('Choose a guide by country', 'Scegli una guida per Paese'), text: T('From the lists of EPGImport: they are used in place of those of the list', 'Dagli elenchi di EPGImport: valgono al posto di quelle della lista'), open: guidesPage },
+        { name: T('Add a guide from a link', 'Aggiungi una guida da un link'), text: T('XMLTV, in place of those of the list', 'XMLTV, al posto di quelle della lista'), open: () => type({ name: T('Link of the XMLTV guide', 'Link della guida XMLTV'), help: T('“https://” can be left out.', '«https://» si può omettere.') }, (text) => { if (text) send('guides', { url: /^[a-z]+:\/\//i.test(text) ? text : 'https://' + text }); }) },
         { name: 'User-Agent', text: T('Only if the provider asks for one', 'Solo se il fornitore ne chiede uno'), right: s.agent || T('Palinsestra\'s one', 'Quello di Palinsestra'), open: () => type({ name: 'User-Agent', value: s.agent, max: 300, help: T('Empty = Palinsestra\'s one.', 'Vuoto = quello di Palinsestra.') }, (text) => { if (text !== s.agent) send('edit', { agent: text }, '', T('Checking the list…', 'Controllo la lista…')); }) },
         ...(s.login ? [login('username', T('User', 'Utente')), login('password', 'Password'), login('token', 'Token')] : []),
         { name: T('Rules', 'Regole'), text: T('They hide, rename and move by themselves at every update', 'Nascondono, rinominano e spostano da sole a ogni aggiornamento'), right: s.rules.length ? String(s.rules.length) : '', open: rulesPage },
@@ -380,6 +381,30 @@
       update() { if (!listOf(id)) closePanel(); },
     });
     read();
+
+    function guidesPage() {
+      let countries = null;
+      const states = {};
+      const all = page({
+        title: T('Guides by country', 'Guide per Paese'), empty: T('Reading the lists…', 'Leggo gli elenchi…'),
+        note: T('Guides made by others, not by Palinsestra', 'Guide fatte da altri, non da Palinsestra'),
+        rows: () => (countries || []).map((c) => ({ key: c.code, name: c.name, right: String(c.choices.length), open: () => ofCountry(c) })),
+      });
+      host.manage('guideSources', { id }).then((r) => { countries = r.countries; }, (e) => { all.empty = ''; say(reason(e), true); }).then(refresh);
+
+      function ofCountry(c) {
+        const text = (g, now) => (g.added ? T('Already added', 'Già aggiunta') : !now ? T('Checking whether it answers…', 'Controllo se risponde…') : now.ok ? join(now.host, now.bytes && (now.bytes / 1e6).toLocaleString(T('en-GB', 'it-IT'), { maximumFractionDigits: 1 }) + ' MB') : T('Not usable now: ', 'Ora non si può usare: ') + now.why);
+        page({
+          title: c.name, note: T('OK adds the guide', 'OK aggiunge la guida'),
+          rows: () => c.choices.map((g) => ({
+            key: g.id, name: g.name, text: text(g, states[g.id]), right: g.added ? '✓' : '', off: !g.added && !(states[g.id] || {}).ok,
+            open: async () => { if (!g.added && (states[g.id] || {}).ok && await send('guides', { pick: [g.id] }, T('Guide added.', 'Guida aggiunta.'))) { g.added = true; refresh(); } },
+          })),
+        });
+        const ids = c.choices.map((g) => g.id).filter((x) => !(states[x] || {}).ok);
+        if (ids.length) host.manage('guideCheck', { id, ids }).then((r) => { Object.assign(states, r.states); }, (e) => say(reason(e), true)).then(refresh);
+      }
+    }
 
     function rulesPage() {
       page({

@@ -22,6 +22,7 @@ const { History, ORDER, look } = require('./history');
 const { Vpn, cleanVpn } = require('./vpn');
 const { code, countriesOf, countryName } = require('./country');
 const { coverLink, stripCredentials } = require('./links');
+const { GuideSources, guidesOf, guidesText } = require('./guide_sources');
 const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require('./remote');
 
 // How many minutes between reads of a list, if not chosen.
@@ -67,7 +68,8 @@ function cleanList(raw) {
     if (!/^https?:\/\//i.test(out.url)) throw new UserError(T('The link must start with http:// or https://', 'Il link deve cominciare con http:// o https://'));
   }
   if (s('guide')) {
-    out.guide = s('guide');
+    // Several, each with its other servers: see guidesOf.
+    out.guide = s('guide', 8000);
     if (!/^https?:\/\//i.test(out.guide)) throw new UserError(T('The guide link must start with http:// or https://', 'Il link della guida deve cominciare con http:// o https://'));
   }
   if (raw && raw.off) out.off = true;
@@ -92,6 +94,8 @@ function ruled(raw, rules) {
 const noGroup = () => T('No group', 'Senza gruppo');
 
 const MAX_GUIDES = 6;
+/** How a chosen guide is called: the site or, if it is one of many there, the file too. */
+const guideName = (g, host) => { const file = /([^/?]+\.(?:xz|gz))(?:\?.*)?$/i.exec(g[0]); return (file ? file[1] + ' · ' : '') + host(g[0]); };
 
 /**
  * Some lists give a guide for every country in the world: downloading them all
@@ -157,7 +161,7 @@ class LocalServer {
     this.shown = null;       // what `answer` is the list of
     this.guidesRead = null;      // guides already read, and for which channels
     this.icons = new Map();      // tvg-id → logo from the guides, for the channels without their own
-    this.guideSources = 0;   // guides given by the lists
+    this.guideCount = 0;     // guides given by the lists
     this.lcn = new Lcn();
     // It grows at every edit made from outside: the TV's page, which has the storage, follows it
     // with `GET /remote` and so confirms that it has saved.
@@ -168,6 +172,7 @@ class LocalServer {
     this.byId = new Map();
     this.heads = new Map();  // id of a version → channel it sits under
     this.vpn = new Vpn();
+    this.guideList = new GuideSources(() => this.vpn.via([]));
     this.past = new History();
     this.author = T('LG TV', 'TV LG');   // who is making the edit
     this.logos = new Logos();
@@ -354,18 +359,26 @@ class LocalServer {
       const data = !list.off && this.data.get(list.id);
       if (!data) continue;
       from.push([list.id, data.at]);
-      const named = list.guide ? [list.guide] : bestGuides(data.guides, groupsOf(data.entries, list.view).filter((g) => g.shown).map((g) => g.entries));
-      for (const g of named) if (!urls.includes(g)) { urls.push(g); lists.set(g, list.id); }
+      const named = list.guide ? guidesOf(list.guide) : bestGuides(data.guides, groupsOf(data.entries, list.view).filter((g) => g.shown).map((g) => g.entries)).map((g) => [g]);
+      for (const g of named) if (!lists.has(g[0])) { urls.push(g); lists.set(g[0], list.id); }
       // Those of the hidden groups too: showing them must not mean downloading everything again.
       for (const e of data.entries) if (e.tvgId) wanted.add(e.tvgId.toLowerCase());
     }
-    this.guideSources = urls.length;
+    this.guideCount = urls.length;
     const guides = JSON.stringify([urls, from]);
     if (!wanted.size || guides === this.guidesRead) return;
     const all = new Map(), icons = new Map();
-    for (const url of urls) {
-      const reader = new GuideReader(wanted, Date.now());
-      try { await read(url, { via: await this.vpn.via(['s:' + lists.get(url)]) }, (c) => { if (mine !== this.generation) throw new Error('superata'); reader.write(c); }); } catch (e) { /* it keeps what it has read */ }
+    for (const servers of urls) {
+      let reader = null;
+      for (const url of servers) {
+        const next = new GuideReader(wanted, Date.now());
+        try {
+          await read(url, { via: await this.vpn.via(['s:' + lists.get(servers[0])]) }, (c) => { if (mine !== this.generation) throw new Error('superata'); next.write(c); });
+          reader = next;
+          break;
+        } catch (e) { reader = reader || next; /* without a better one it keeps what it has read */ }
+        if (mine !== this.generation) return;
+      }
       if (mine !== this.generation) return;
       // The first guide that has a channel wins, as in the app.
       for (const [id, list] of reader.end()) if (!all.has(id)) all.set(id, list);
@@ -601,8 +614,8 @@ class LocalServer {
     const l = this.lists[this.find(data)], d = this.data.get(l.id), at = d && !d.error ? d.at : null;
     const host = (url) => { try { return new URL(url).host; } catch (e) { return url; } };
     return Promise.resolve({
-      every: l.every === undefined ? EVERY : l.every, agent: l.agent || '', login: l.type !== 'xtream', updated: at, checked: at, fresh: !(l.view && l.view.known), rules: l.rules || [],
-      guides: l.guide ? [{ name: host(l.guide), mine: true }] : !d || !d.guides.length ? [] : [{ name: d.guides.length === 1 ? T('From the list: ', 'Dalla lista: ') + host(d.guides[0]) : T('The list gives ', 'La lista ne indica ') + d.guides.length + (d.guides.length > MAX_GUIDES ? T(': using the ', ': uso le ') + MAX_GUIDES + T(' of the countries most in view', ' dei Paesi che si vedono di più') : ''), mine: false }],
+      every: l.every === undefined ? EVERY : l.every, agent: l.agent || '', login: l.type !== 'xtream', guideSources: true, updated: at, checked: at, fresh: !(l.view && l.view.known), rules: l.rules || [],
+      guides: l.guide ? guidesOf(l.guide).map((g) => ({ name: guideName(g, host), mine: true })) : !d || !d.guides.length ? [] : [{ name: d.guides.length === 1 ? T('From the list: ', 'Dalla lista: ') + host(d.guides[0]) : T('The list gives ', 'La lista ne indica ') + d.guides.length + (d.guides.length > MAX_GUIDES ? T(': using the ', ': uso le ') + MAX_GUIDES + T(' of the countries most in view', ' dei Paesi che si vedono di più') : ''), mine: false }],
     });
   }
 
@@ -612,10 +625,23 @@ class LocalServer {
     await this.replace(data, cleanList(Object.assign({}, list, { rules: cleanRules(data.rules, true) })));
   }
 
-  /** The chosen guide in place of those given by the list, or those again. */
+  /** The guides that can be chosen, by country, and whether they answer. */
+  async guideSources(data) { return this.guideList.countries([].concat(...guidesOf(this.lists[this.find(data)].guide))); }
+
+  async guideCheck(data) { return this.guideList.check(data.ids); }
+
+  /** The chosen guides in place of those given by the list, or those again. */
   async guides(data) {
-    const list = Object.assign({}, this.lists[this.find(data)]);
-    if (data.remove) delete list.guide; else list.guide = String(data.url || '').trim() || '-';
+    const list = Object.assign({}, this.lists[this.find(data)]), host = (url) => { try { return new URL(url).host; } catch (e) { return url; } };
+    let all = guidesOf(list.guide);
+    if (data.remove) all = all.filter((g) => guideName(g, host) !== data.remove);
+    else {
+      const url = String(data.url || '').trim();
+      if (!data.pick && !guidesOf(url).length) list.guide = '-'; // refused by cleanList
+      for (const g of data.pick ? await this.guideList.addresses(data.pick) : guidesOf(url)) if (!all.some((x) => x.some((a) => g.includes(a)))) all.push(g);
+      if (all.length > MAX_GUIDES) throw new UserError(T('At most ', 'Al massimo ') + MAX_GUIDES + T(' guides per list on the TV: remove one first', ' guide per lista sulla TV: prima togline una'));
+    }
+    if (list.guide !== '-') { if (all.length) list.guide = guidesText(all); else delete list.guide; }
     await this.replace(data, cleanList(list));
   }
 
@@ -911,7 +937,7 @@ class LocalServer {
         return;
       }
       case 'GET /tv/guide-state':
-        reply(res, 200, { sources: this.guideSources, loading: !!this.loading });
+        reply(res, 200, { sources: this.guideCount, loading: !!this.loading });
         return;
       case 'GET /tv/guide': {
         const out = {}, from = Date.parse(u.searchParams.get('from')), to = Date.parse(u.searchParams.get('to'));

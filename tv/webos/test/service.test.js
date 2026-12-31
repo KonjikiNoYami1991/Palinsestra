@@ -14,6 +14,7 @@ const { M3uReader } = require('../service/m3u');
 const { ListReader, toM3u } = require('../service/foreign');
 const { GuideIds, GuideReader, nowNext, time } = require('../service/guide');
 const xtream = require('../service/xtream');
+const { GuideSources, guidesOf, guidesText, parse, merged: mergedGuides } = require('../service/guide_sources');
 const { LocalServer, bestGuides, cleanList } = require('../service/server');
 const { History } = require('../service/history');
 const { Lcn, nameKey, identityKey } = require('../service/lcn');
@@ -161,6 +162,55 @@ test('guide: ids spelled in another way, repeated channels and logos', () => {
     assert.strictEqual(found.get('rai1').length, 1);
     assert.deepStrictEqual([...g.icons()], [['rai1', 'https://logo.example/1.png?a=1&b=2']]);
   }
+});
+
+test('guides by country: lists, check, choice and spare servers', async () => {
+  const source = (name, urls) => '<source type="gen_xmltv"><description>' + name + '</description>' + urls.map((u) => '<url>' + u + '</url>').join('') + '</source>';
+  const some = mergedGuides(parse('<!-- ' + source('Finta', ['http://a.example/f']) + ' --><sourcecat sourcecatname="Prova Ellada XMLTV">' + source('Italia - Base (xz)', ['http://a.example/it.xz', 'http://b.example/it.xz']) + source('Genikos', ['&quot;&gt;http://a.example/gr.xz']) + source('Casa', ['http://192.168.1.1/x', 'http://io:pw@a.example/x']) + source('Due', ['http://a.example/1.gz', 'http://a.example/2.gz']) + '</sourcecat>', 'x.sources.xml'));
+  assert.deepStrictEqual(some.map((c) => [c.name, c.countries.join(), c.addresses.length]), [['Italia - Base', 'it', 2], ['Genikos', 'gr', 1], ['1.gz', 'gr', 1], ['2.gz', 'gr', 1]]);
+  // More than one guide in a list's text, and a link with a space of its own.
+  const text = 'http://a/1.xz | http://b/1.xz http://a/2 mia.xz';
+  assert.deepStrictEqual(guidesOf(text), [['http://a/1.xz', 'http://b/1.xz'], ['http://a/2 mia.xz']]);
+  assert.strictEqual(guidesText(guidesOf(text)), text);
+
+  let base;
+  const up = http.createServer((req, res) => {
+    if (req.url === '/listing') res.end('[{"name":"x.md"},{"name":"nuova.sources.xml"}]');
+    else if (req.url === '/nuova.sources.xml') res.end(source('Italia - Uno', [base + '/morto/uno.xml', base + '/uno.xml']) + source('Italia - Due', [base + '/morto/due.gz']));
+    else if (req.url === '/uno.xml') res.end('<?xml version="1.0"?><tv><programme channel="uno.it" start="' + stamp(-1) + '" stop="' + stamp(1) + '"><title>Ora</title></programme></tv>');
+    else if (req.url === '/lista') res.end('#EXTM3U\n#EXTINF:-1 tvg-id="uno.it",Uno\nhttp://s/1.ts\n');
+    else { res.statusCode = 404; res.end(); }
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  base = 'http://127.0.0.1:' + up.address().port;
+  const s = new LocalServer(), { port, token } = await s.listen(), list = cleanList({ type: 'm3u', url: base + '/lista', name: 'Mia' });
+  s.changed = async () => {};
+  s.guideList = new GuideSources(async () => null, { listing: base + '/listing', files: base + '/', local: true });
+  const post = async (action, data) => { const r = await ask('http://127.0.0.1:' + port + '/manage/' + action, { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify(Object.assign({ id: list.id }, data)) }); return r.status === 200 ? r.json : r.json.message; };
+  try {
+    s.lists = [list];
+    s.refresh();
+    await s.loading;
+    const { countries } = await post('guideSources', {}), ids = countries[0].choices.map((c) => c.id);
+    assert.deepStrictEqual([countries.length, countries[0].name, ids.length], [1, 'Italia', 2]);
+    const { states } = await post('guideCheck', { ids });
+    assert.deepStrictEqual(ids.map((id) => states[id].ok), [true, false]);
+    assert.match(states[ids[1]].why, /404/);
+    await post('guides', { pick: [ids[0]] });
+    assert.strictEqual(s.lists[0].guide, base + '/uno.xml | ' + base + '/morto/uno.xml');
+    await s.loading;
+    assert.strictEqual(s.programmes.size, 1);
+    assert.ok((await post('guideSources', {})).countries[0].choices[0].added);
+    // The first server dies: the other is enough.
+    await post('guides', { remove: (await post('settings', {})).guides[0].name });
+    assert.strictEqual(s.lists[0].guide, undefined);
+    s.guideList.alive.clear();
+    await post('guides', { pick: [ids[0]] });
+    await s.loading;
+    assert.ok(s.lists[0].guide.startsWith(base + '/morto/'));
+    assert.strictEqual(s.programmes.size, 1);
+    assert.match(await post('guides', { pick: ['http://altro/'] }), /riapri/);
+  } finally { up.close(); s.close && s.close(); }
 });
 
 test('guides compressed with xz', async () => {

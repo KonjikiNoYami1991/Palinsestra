@@ -251,7 +251,7 @@ nell'app sul computer non arrivano alla TV.
 Si apre dalla voce **▦ Guida TV** in cima ai gruppi, o con **→** e **OK** mentre guardi un canale: i tasti colorati non
 servono. C'è anche il
 tasto **verde**, che mostra il gruppo in cui sei. Se la lista non ha una guida la TV lo dice: il link XMLTV si aggiunge
-da **Gestisci**, aprendo la lista, alla voce **Guida TV**.
+da **Gestisci**, aprendo la lista, in **Altre impostazioni**. Lì puoi anche sceglierne una **per Paese**, senza link.
 
 | Tasto | Che cosa fa |
 |---|---|

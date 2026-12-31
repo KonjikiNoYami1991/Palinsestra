@@ -164,6 +164,16 @@ L'app usa da sola la guida **indicata nella playlist**. Per aggiungerne un'altra
 L'elenco dice quando ogni guida è stata aggiornata, o perché non si scarica. Quelle da link si riscaricano ogni 12 ore,
 i file quando cambiano. Se un canale è in più guide, vale la prima dell'elenco.
 
+**Non hai un link?** Premi **Scegli per Paese…**: trovi le guide degli elenchi di
+[EPGImport](https://github.com/oe-alliance/EPGimport-Sources), quelli dei decoder Enigma2 (Rytec e altri), per più di venti
+Paesi. Scegli il Paese, spunta le guide che vuoi, anche di Paesi diversi, e premi **Aggiungi**.
+
+- L'elenco si legge da internet in quel momento. Le guide le fanno altri, non Palinsestra.
+- Accanto a ogni guida c'è scritto se risponde adesso, da quale sito e quanto è grande. Quelle morte non si possono scegliere.
+- Se una guida sta su più siti e uno smette di rispondere, Palinsestra passa da sola al successivo.
+- C'è anche nelle impostazioni di una playlist da telefono, nell'amministrazione del server e sulla TV LG (**Gestisci**).
+  Sulla TV LG le guide scelte valgono al posto di quelle della lista, fino a 6 per lista.
+
 I canali si riconoscono dall'identificativo (`tvg-id`): se restano vuoti, [abbinali](#abbinare-la-guida).
 
 ## Tornare a una versione di prima

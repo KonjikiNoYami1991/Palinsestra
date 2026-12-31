@@ -71,6 +71,38 @@ void main() {
   String base() => 'http://127.0.0.1:${server.port}';
   final evening = DateTime.utc(2026, 12, 17, 20, 30);
 
+  test('if a server does not answer it is the turn of the others', () async {
+    final dead = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var asked = 0;
+    dead.listen((req) {
+      asked++;
+      req.response.statusCode = 404;
+      req.response.close().ignore();
+    });
+    addTearDown(() => dead.close(force: true));
+    final feed = EpgFeed(
+      name: 'web',
+      kind: EpgFeedKind.url,
+      location: 'http://127.0.0.1:${dead.port}/g',
+      mirrors: ['${base()}/g'],
+    );
+    store.saveFeed(feed);
+    expect(store.feeds().single, feed);
+    expect((await scheduler.refresh()).updated, {'web'});
+    expect(titleAt(evening), 'Primo');
+    expect(store.sourceInfo('web')!.error, isNull);
+    // Not due yet; then the mirror's copy is still the good one.
+    await scheduler.refresh();
+    expect((asked, requests.length), (1, 1));
+    now = now.add(const Duration(hours: 13));
+    expect((await scheduler.refresh()).errors, isEmpty);
+    expect(requests.last.headers.value('if-none-match'), '"v1"');
+    // None answers: the reason is the first one's.
+    status = 500;
+    now = now.add(const Duration(hours: 13));
+    expect((await scheduler.refresh()).errors['web'], 'HTTP 404');
+  });
+
   test('configuration saved and migrated', () {
     const f = EpgFeed(
       name: 'a',

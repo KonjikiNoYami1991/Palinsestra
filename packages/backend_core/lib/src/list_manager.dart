@@ -8,6 +8,7 @@ import 'package:library_core/library_core.dart';
 import 'package:storage_core/language.dart';
 
 import 'backend.dart';
+import 'guide_sources.dart';
 import 'list_library.dart';
 import 'remote_view.dart';
 import 'services.dart';
@@ -22,10 +23,14 @@ class ListManager {
     required this.save,
     this.vpn,
     this.log,
-  });
+    GuideSources? guideSources,
+  }) : guideSources = guideSources ?? GuideSources();
 
   final ListLibrary library;
   final RemoteView view;
+
+  /// The guides to choose from, by country.
+  final GuideSources guideSources;
 
   /// How it introduces itself in the page title.
   final String device;
@@ -104,6 +109,8 @@ class ListManager {
         '/api/groups' => view.groups(_find(data).id, data),
         '/api/channels' => view.channels(_find(data).id, data),
         '/api/settings' => _settings(_find(data)),
+        '/api/guideSources' => library.guides().then(guideSources.countries),
+        '/api/guideCheck' => guideSources.check(data['ids']),
         '/api/history' => view.history?.list(data),
         '/api/export' => _export(_find(data), data),
         '/api/compare' => view.history?.compared(data),
@@ -227,6 +234,8 @@ class ListManager {
       if (url) 'adaptive': s.adaptive,
       if (url) 'agent': s.userAgent ?? '',
       'login': url && !_isXtream(s),
+      // Older devices do not have the choice of the guides by country.
+      'guideSources': true,
       'updated': status?.updatedAt?.millisecondsSinceEpoch,
       'checked': status?.checkedAt?.millisecondsSinceEpoch,
       'fresh':
@@ -351,8 +360,10 @@ class ListManager {
     await library.setSourceRules(_find(data).id, rules);
   }
 
-  /// Adds a guide (`url`, `name`) or removes the one called `remove`.
+  /// Adds a guide (`url`, `name`), those chosen by country (`pick`), or removes
+  /// the one called `remove`.
   Future<void> _guides(Map<String, Object?> data) async {
+    if (data['pick'] case final pick?) return guideSources.add(pick, library);
     final remove = _text(data, 'remove', 200);
     if (remove.isNotEmpty) {
       if (!(await library.guides()).any((g) => g.name == remove) ||

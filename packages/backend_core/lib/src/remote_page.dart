@@ -136,6 +136,16 @@ const remoteHtml = r'''
     <input id="set-guide-url" type="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://…" required>
     <div class="row"><button>Aggiungi la guida</button></div>
   </form>
+  <form id="guide-choice">
+    <div class="row"><button type="button" id="guide-open">Scegli una guida per Paese</button></div>
+    <div id="guide-choices" hidden>
+      <p class="info">Elenchi di EPGImport, letti adesso da GitHub: le guide le fanno altri, non Palinsestra. Quelle che non rispondono non si possono scegliere.</p>
+      <label for="guide-country">Paese</label>
+      <select id="guide-country"></select>
+      <ul id="guide-list"></ul>
+      <div class="row"><button>Aggiungi le guide scelte</button></div>
+    </div>
+  </form>
   <h2>Regole</h2>
   <p class="info">Si riapplicano da sole a ogni aggiornamento, dalla prima all'ultima. La lista originale non cambia.</p>
   <ul id="set-rules"></ul>
@@ -306,6 +316,8 @@ if (T(true, false)) {
     'Per cambiare utente, password o token senza riscrivere il link. Quelli salvati non si possono rileggere: lascia vuoto ciò che non cambia.': 'To change user, password or token without typing the link again. The saved ones cannot be read back: leave empty what does not change.',
     'Salva l\'accesso': 'Save the login', 'Guide TV': 'TV guides',
     'Aggiungi il link di una guida XMLTV': 'Add the link of an XMLTV guide', 'Aggiungi la guida': 'Add the guide',
+    'Scegli una guida per Paese': 'Choose a guide by country', 'Paese': 'Country', 'Aggiungi le guide scelte': 'Add the chosen guides',
+    'Elenchi di EPGImport, letti adesso da GitHub: le guide le fanno altri, non Palinsestra. Quelle che non rispondono non si possono scegliere.': 'Lists of EPGImport, read now from GitHub: the guides are made by others, not by Palinsestra. Those that do not answer cannot be chosen.',
     'Regole': 'Rules',
     'Si riapplicano da sole a ogni aggiornamento, dalla prima all\'ultima. La lista originale non cambia.': 'They apply again by themselves at every update, from first to last. The original list does not change.',
     'Che cosa fare': 'What to do', 'Se il nome': 'If the name', 'Testo (maiuscole indifferenti)': 'Text (case ignored)',
@@ -1008,6 +1020,7 @@ async function openSettings() {
   $('title').textContent = T('Settings of “', 'Impostazioni di «') + listNow().name + T('”', '»');
   settings = null;
   for (const f of ['set-agent-form', 'set-login', 'set-guide']) $(f).reset();
+  $('guide-choices').hidden = true;
   editRule(-1);
   await readSettings();
 }
@@ -1037,6 +1050,7 @@ function drawSettings() {
     if (g.mine) { const row = element('div', 'row'); row.append(button(T('Remove', 'Togli'), 'guide ' + g.name, () => setting('guides', { remove: g.name }, T('Guide removed.', 'Guida tolta.')))); li.append(row); }
     return li;
   }));
+  $('guide-choice').hidden = !s.guideSources;
   $('set-rules').replaceChildren(...s.rules.map((r, i) => {
     const li = element('li', 'vpn' + (r.enabled === false ? ' off' : '')), row = element('div', 'row');
     const save = (change, done) => { const all = s.rules.slice(); change(all); setting('rules', { rules: all }, done); };
@@ -1099,6 +1113,46 @@ $('set-guide').onsubmit = async (e) => {
   let url = $('set-guide-url').value.trim();
   if (!/^[a-z]+:\/\//i.test(url)) url = 'http://' + url;
   if (await setting('guides', { url }, T('Guide added.', 'Guida aggiunta.'))) $('set-guide').reset();
+};
+// Guides by country: the server reads the lists, here you only tick.
+let guideCountries = [], guideStates = {}, guidePicks = new Set();
+$('guide-open').onclick = async (e) => {
+  e.target.disabled = true;
+  say(T('Reading the lists of guides…', 'Leggo gli elenchi delle guide…'));
+  try {
+    guideCountries = (await ask('api/guideSources', { id: place.list }, 60000)).countries;
+    guideStates = {};
+    guidePicks = new Set();
+    $('guide-country').replaceChildren(new Option(T('Choose…', 'Scegli…'), '-'), ...guideCountries.map((c) => new Option(c.name + ' (' + c.choices.length + ')', c.code)));
+    $('guide-choices').hidden = false;
+    drawGuides();
+    say('');
+  } catch (err) { say(err.message, true); } finally { e.target.disabled = false; }
+};
+function drawGuides() {
+  const country = guideCountries.find((c) => c.code === $('guide-country').value);
+  $('guide-list').replaceChildren(...(country ? country.choices : []).map((g) => {
+    const li = element('li', 'vpn'), label = element('label', 'check'), box = element('input'), now = guideStates[g.id];
+    box.type = 'checkbox';
+    box.checked = g.added || guidePicks.has(g.id);
+    box.disabled = g.added || !now || !now.ok;
+    box.onchange = () => { if (box.checked) guidePicks.add(g.id); else guidePicks.delete(g.id); };
+    label.append(box, ' ' + g.name);
+    li.append(label, element('small', now && !now.ok && !g.added ? 'bad' : '', g.added ? T('Already added', 'Già aggiunta') : !now ? T('Checking whether it answers…', 'Controllo se risponde…') : now.ok ? now.host + (now.bytes ? ' · ' + (now.bytes / 1e6).toLocaleString(T('en-GB', 'it-IT'), { maximumFractionDigits: 1 }) + ' MB' : '') : T('Not usable now: ', 'Ora non si può usare: ') + now.why));
+    return li;
+  }));
+  return country;
+}
+$('guide-country').onchange = async () => {
+  const country = drawGuides(), ids = country ? country.choices.map((g) => g.id).filter((x) => !(guideStates[x] || {}).ok) : [];
+  if (!ids.length) return;
+  try { Object.assign(guideStates, (await ask('api/guideCheck', { id: place.list, ids }, 120000)).states); } catch (e) { say(e.message, true); }
+  drawGuides();
+};
+$('guide-choice').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!guidePicks.size) { say(T('Tick at least one guide.', 'Spunta almeno una guida.'), true); return; }
+  if (await setting('guides', { pick: [...guidePicks] }, T('Guides added: they download in the background.', 'Guide aggiunte: si scaricano in sottofondo.'))) $('guide-choices').hidden = true;
 };
 $('refresh-one').onclick = async () => { await change('refresh', { id: place.list }); settle(); watch(); };
 

@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:storage_core/language.dart';
+
 import 'model.dart';
 
 /// Recognised countries: lower-case ISO code → names in lower case, the first
-/// one in Italian.
+/// one in Italian and the second, if there is one, in English.
 const _countries = {
-  'al': ['albania', 'shqiperia'],
-  'at': ['austria', 'osterreich'],
+  'al': ['albania', 'albania', 'shqiperia'],
+  'at': ['austria', 'austria', 'osterreich'],
   'au': ['australia'],
   'ba': ['bosnia'],
   'be': ['belgio', 'belgium', 'belgique'],
@@ -45,6 +47,7 @@ const _countries = {
   'pt': ['portogallo', 'portugal'],
   'ro': ['romania'],
   'rs': ['serbia'],
+  'ru': ['russia'],
   'se': ['svezia', 'sweden', 'sverige'],
   'si': ['slovenia'],
   'sk': ['slovacchia', 'slovakia'],
@@ -63,12 +66,12 @@ const _broadcasters = {'rai': 'it', 'mediaset': 'it', 'la7': 'it', 'rsi': 'ch'};
 /// Codes of the countries the app knows.
 Iterable<String> get knownCountries => _countries.keys;
 
-/// Name in Italian, for the interface.
-String countryName(String code) =>
-    (_countries[code]?.first ?? code.toUpperCase())
-        .split(' ')
-        .map((w) => w[0].toUpperCase() + w.substring(1))
-        .join(' ');
+/// Name for the interface, in its language.
+String countryName(String code) => switch (_countries[code]) {
+  [final it, final en, ...] => tr(en, it),
+  [final only] => only,
+  _ => code.toUpperCase(),
+}.split(' ').map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
 
 String? _code(String text) {
   final t = text.trim().toLowerCase();
@@ -89,6 +92,9 @@ Set<String> _named(String text) {
       if (value.any((n) => plain.contains(' $n '))) key,
   };
 }
+
+/// Countries named in [text], in full (see `GuideSources`).
+Set<String> countriesNamed(String text) => _named(text);
 
 /// Which country a channel is from, from the playlist's clues: `tvg-country`,
 /// the end of the `tvg-id` (`Rai1.it`), the WorldLiveTV broadcaster, a code in

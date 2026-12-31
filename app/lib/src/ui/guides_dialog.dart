@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
+import 'guide_sources_dialog.dart';
 import 'playlist_manager.dart' show formatWhen;
 import 'pick_file.dart';
 
@@ -94,6 +95,24 @@ class _GuidesDialogState extends State<_GuidesDialog> {
     return error;
   });
 
+  Future<void> _choose() async {
+    final picked = await chooseGuideSources(
+      context,
+      (path, [data]) async => path == 'guideCheck'
+          ? lib.guideSources.check(data?['ids'])
+          : lib.guideSources.countries(await lib.guides()),
+    );
+    if (picked == null) return;
+    await _run(() async {
+      try {
+        await lib.guideSources.add(picked, lib);
+        return null;
+      } on RemoteRefused catch (e) {
+        return e.message;
+      }
+    });
+  }
+
   Future<void> _remove(String name) => _run(() async {
     await lib.removeGuide(name);
     return null;
@@ -168,6 +187,11 @@ class _GuidesDialogState extends State<_GuidesDialog> {
             else
               for (final g in guides) _row(context, g),
             const Divider(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _choose,
+              icon: const Icon(Icons.public),
+              label: Text(tr('Choose by country…', 'Scegli per Paese…')),
+            ),
             Text(
               tr('Add a guide', 'Aggiungi una guida'),
               style: theme.textTheme.titleSmall,

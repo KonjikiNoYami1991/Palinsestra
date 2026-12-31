@@ -189,6 +189,10 @@ are studied, never their implementation.
       catch-up); logos from the guide for channels without their own (EPG database v5: sources are read again)
 - [x] Guides compressed with xz (`xz.dart`, `tv/webos/service/xz.js`): read in pieces, dictionary at most 64 MB (16 on the TV),
       limits against files made to fill memory; channels also found by the name the guide shows, if only one has it
+- [x] Guides chosen by country from all the lists of EPGImport (`backend_core/guide_sources.dart`,
+      `tv/webos/service/guide_sources.js`, same rules): lists read from their GitHub repository when the choice is opened (no
+      licence there: never copy them here), check that each guide answers, spare servers kept with the guide
+      (`EpgFeed.mirrors`, EPG database v6). In app, server, phone page and LG TV. Never tried on real devices
 - [ ] Say in the guide when a source has stopped updating (seen on 31/12/2026: a guide two days old, today empty)
 - [x] Scheduling of the updates (`EpgScheduler`: interval per source, new attempt with a
       growing wait, "update now", cleanup of old programmes; configuration in `EpgStore.saveFeed`)

@@ -159,4 +159,4 @@ async function readAll(url, options) {
   return Buffer.concat(parts);
 }
 
-module.exports = { open, read, readAll, has, UserError };
+module.exports = { open, read, readAll, has, isLocal, UserError };

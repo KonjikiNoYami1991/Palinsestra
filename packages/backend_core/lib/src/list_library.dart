@@ -48,7 +48,12 @@ abstract interface class ListLibrary {
   /// XMLTV guides, those of the playlists included.
   Future<List<EpgSource>> guides();
 
-  /// The reason if it cannot (`null` = added).
-  Future<String?> addGuide({required String name, required String location});
+  /// The reason if it cannot (`null` = added). [mirrors]: the same guide on
+  /// other servers, without credentials.
+  Future<String?> addGuide({
+    required String name,
+    required String location,
+    List<String> mirrors = const [],
+  });
   Future<void> removeGuide(String name);
 }

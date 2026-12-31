@@ -471,6 +471,8 @@ class DeviceService {
     // Adding a list means downloading it, and exporting it means receiving it
     // all: it can take a long time.
     final slow = const {
+      'api/guideSources',
+      'api/guideCheck',
       'api/add',
       'api/edit',
       'api/put',

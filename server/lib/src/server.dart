@@ -1611,8 +1611,19 @@ final class PalinsestraServer {
         return _json(res, await _sources());
       case ('GET', ['guides']):
         return _json(res, await _guides());
+      case ('GET', ['guides', 'sources']):
+        final found = lists.manager.read('/api/guideSources', const {});
+        return _json(res, await found);
+      case ('POST', ['guides', 'check']):
+        final data = await _body(req);
+        return _json(res, await lists.manager.read('/api/guideCheck', data));
       case ('POST', ['guides']):
-        await _addGuide(await _body(req));
+        final body = await _body(req);
+        if (body['pick'] case final pick?) {
+          await lists.manager.guideSources.add(pick, lists);
+        } else {
+          await _addGuide(body);
+        }
         res.statusCode = HttpStatus.created;
         return _json(res, await _guides());
       case ('DELETE', ['guides', final name]):

@@ -10,6 +10,7 @@ export 'src/country_rescue.dart';
 export 'src/device_service.dart';
 export 'src/download_page.dart';
 export 'src/epg_coverage.dart';
+export 'src/guide_sources.dart';
 export 'src/lcn.dart';
 export 'src/list_history.dart';
 export 'src/list_library.dart';

@@ -62,7 +62,8 @@ final class EpgRefreshEvent {
 ///   (conditional request: with `304` nothing is downloaded);
 /// - **file:** modification date or size changed.
 ///
-/// A source that fails keeps its previous data and is retried with a growing
+/// If an address does not answer the other ones of the same guide are tried
+/// ([EpgFeed.mirrors]). A source that fails keeps its previous data and is retried with a growing
 /// wait ([backoff]). Imports are one at a time (there is a single SQLite
 /// connection) and rounds do not overlap. After the updates, programmes that
 /// ended more than [keepPast] ago are deleted.
@@ -197,17 +198,7 @@ final class EpgScheduler {
             );
           case EpgFeedKind.url:
             request = await _resolve(feed);
-            final EpgRequest(:url, :headers) = request;
-            result = await NetworkOptions.via(
-              route?.call(feed.name) ?? const [],
-              () => updater.update(
-                feed.name,
-                url,
-                force: force,
-                savedUrl: feed.location,
-                headers: headers,
-              ),
-            );
+            result = await _download(feed, request, force: force);
         }
         _failures.remove(feed.name);
         _retryAt.remove(feed.name);
@@ -242,6 +233,38 @@ final class EpgScheduler {
     return event;
   }
 
+  /// From the first address that works. The credentials are only for the main
+  /// one; if none works the error is the main one's.
+  Future<EpgUpdateResult> _download(
+    EpgFeed feed,
+    EpgRequest main, {
+    required bool force,
+  }) async {
+    Future<EpgUpdateResult> from(EpgRequest r, String saved) =>
+        NetworkOptions.via(
+          route?.call(feed.name) ?? const [],
+          () => updater.update(
+            feed.name,
+            r.url,
+            force: force,
+            savedUrl: saved,
+            headers: r.headers,
+          ),
+        );
+    try {
+      return await from(main, feed.location);
+    } on Object {
+      for (final other in feed.mirrors) {
+        try {
+          return await from(EpgRequest(Uri.parse(other)), other);
+        } on Object {
+          // On to the next one.
+        }
+      }
+      rethrow;
+    }
+  }
+
   bool _due(EpgFeed feed, DateTime now) {
     final info = store.sourceInfo(feed.name);
     switch (feed.kind) {
@@ -252,7 +275,7 @@ final class EpgScheduler {
         final checked = info?.checkedAt;
         if (checked == null ||
             info!.importedAt == null ||
-            info.url != feed.location) {
+            info.url != feed.location && !feed.mirrors.contains(info.url)) {
           return true;
         }
         final every = feed.refreshInterval;

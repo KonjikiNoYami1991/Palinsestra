@@ -66,7 +66,8 @@ nell'elenco, con scritto il motivo: guardali con [l'app](#️-collegare-lapp). I
 ![Le playlist sul server](immagini/server-playlist.png)
 
 1. In **Playlist** incolla il [link della tua lista](parole.md#-canali-e-liste) e aggiungilo.
-2. Se la playlist non ha una guida, aggiungine una in **Guide EPG** (formato XMLTV, anche `.gz`).
+2. Se la playlist non ha una guida, aggiungine una in **Guide EPG** (formato XMLTV, anche `.gz` e `.xz`).
+   Senza un link, apri **Scegli una guida per Paese** ([come funziona](playlist.md#aggiungere-una-guida-tv)).
 3. **Non hai una lista, o vuoi anche i canali di WorldLiveTV?** Sotto c'è **Scegli o cambia le liste di WorldLiveTV**:
    spunti liste e gruppi, senza link. Serve il suo componente sul server: [come attivarlo](worldlivetv.md#con-il-server).
 

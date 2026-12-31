@@ -4,16 +4,17 @@
 // Which country a channel and a VPN are from. Same rules as
 // packages/library_core/lib/src/country.dart.
 'use strict';
+const { T } = require('./lang');
 
 const NAMES = {
-  al: 'albania', at: 'austria|osterreich', au: 'australia', ba: 'bosnia', be: 'belgio|belgium|belgique', bg: 'bulgaria',
+  al: 'albania', at: 'austria|austria|osterreich', au: 'australia', ba: 'bosnia', be: 'belgio|belgium|belgique', bg: 'bulgaria',
   br: 'brasile|brazil|brasil', ca: 'canada', ch: 'svizzera|switzerland|schweiz|suisse', cy: 'cipro|cyprus', cz: 'cechia|czechia|czech',
   de: 'germania|germany|deutschland', dk: 'danimarca|denmark|danmark', ee: 'estonia', es: 'spagna|spain|espana', fi: 'finlandia|finland|suomi',
   fr: 'francia|france', gb: 'regno unito|united kingdom|england|inghilterra', gr: 'grecia|greece', hr: 'croazia|croatia|hrvatska',
   hu: 'ungheria|hungary', ie: 'irlanda|ireland', il: 'israele|israel', in: 'india', is: 'islanda|iceland', it: 'italia|italy', jp: 'giappone|japan',
   lt: 'lituania|lithuania', lu: 'lussemburgo|luxembourg', lv: 'lettonia|latvia', md: 'moldavia|moldova', mt: 'malta', mx: 'messico|mexico',
   nl: 'paesi bassi|netherlands|olanda|nederland', no: 'norvegia|norway|norge', pl: 'polonia|poland|polska', pt: 'portogallo|portugal', ro: 'romania',
-  rs: 'serbia', se: 'svezia|sweden|sverige', si: 'slovenia', sk: 'slovacchia|slovakia', sm: 'san marino', tr: 'turchia|turkey|turkiye',
+  rs: 'serbia', ru: 'russia', se: 'svezia|sweden|sverige', si: 'slovenia', sk: 'slovacchia|slovakia', sm: 'san marino', tr: 'turchia|turkey|turkiye',
   ua: 'ucraina|ukraine', us: 'stati uniti|united states|usa',
 };
 /** Codes that in links are almost never the country (`.is`, `.in`…). */
@@ -30,7 +31,7 @@ function named(text) {
   return Object.keys(NAMES).filter((c) => NAMES[c].split('|').some((n) => plain.includes(' ' + n + ' ')));
 }
 
-const countryName = (c) => (NAMES[c] || c.toUpperCase()).split('|')[0].replace(/(^| )[a-z]/g, (l) => l.toUpperCase());
+const countryName = (c) => (NAMES[c] || c.toUpperCase()).split('|').slice(0, 2).reduce((it, en) => T(en, it)).replace(/(^| )[a-z]/g, (l) => l.toUpperCase());
 
 /** Countries of a channel, from the list's clues; empty if unknown. */
 function countriesOf(entry) {
@@ -57,4 +58,4 @@ function countryOfVpn(name, endpoint) {
   return found.length === 1 ? found[0] : '';
 }
 
-module.exports = { code, countriesOf, countryOfVpn, countryName };
+module.exports = { named, code, countriesOf, countryOfVpn, countryName };
