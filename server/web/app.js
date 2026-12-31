@@ -1,0 +1,656 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// La pagina per guardare dal browser: accesso, canali, video. Guida, film,
+// registrazioni e ricerca stanno in library.js, il lettore in player.js.
+// I testi arrivano dalle playlist: si scrivono sempre come testo, mai HTML.
+'use strict';
+const VIEWER = 'palinsestra-web', LAST = 'palinsestra-web-last', VERSIONS = 'palinsestra-web-versions', ADMIN = 'palinsestra-token';
+const ALL = 'Tutti i canali', FAVORITES = 'Preferiti';
+
+let me = null;             // { token, control, name, admin }
+let features = {};
+let channels = [], byId = new Map(), groups = [], numbered = false;
+let shown = [];            // canali dell'elenco, filtrati
+let group = null, cursor = -1;
+let shared = { rev: 0, state: { favorites: {}, reminders: {}, series: {} } };
+const now = new Map();     // canale → { now, next, until }
+
+// ------------------------------------------------------------------- mattoni
+
+const ICONS = {
+  tv: 'M3 6h18v12H3zM8 21h8', guide: 'M3 5h18v14H3zM3 10h18M9 10v9M15 10v9', film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4', series: 'M3 8h18v12H3zM8 3l4 5 4-5',
+  rec: ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z'], gear: 'M3 7h9M20 7h1M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM3 17h1M12 17h9M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6z',
+  play: ['M7 4l13 8-13 8z'], pause: ['M6 4h4v16H6zM14 4h4v16h-4z'], stop: ['M5 5h14v14H5z'], back: 'M4 12a8 8 0 1 0 3-6.2M4 3v5h5', forward: 'M20 12a8 8 0 1 1-3-6.2M20 3v5h-5',
+  up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', loud: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12', mute: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
+  pip: 'M3 5h18v14H3zM12 12h7v5h-7z', full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', close: 'M6 6l12 12M18 6L6 18',
+  star: 'M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', link: 'M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5', check: 'M4 12.5l5.5 5.5L20 6.5',
+};
+function icon(name, full) {
+  const at = 'http://www.w3.org/2000/svg', e = document.createElementNS(at, 'svg'), p = document.createElementNS(at, 'path'), d = ICONS[name];
+  e.setAttribute('viewBox', '0 0 24 24');
+  e.setAttribute('class', 'i' + (full || Array.isArray(d) ? ' full' : ''));
+  e.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', [].concat(d)[0]);
+  e.append(p);
+  return e;
+}
+/// Un elemento: make('p', { class: 'x', onclick }, 'testo', altro…).
+function make(tag, props, ...inside) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    // `style` come attributo lo vieta la politica della pagina.
+    if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on') || k === 'value' || k === 'checked' || k === 'disabled') e[k] = v; else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...inside.flat().filter((x) => x !== null && x !== undefined && x !== false && x !== ''));
+  return e;
+}
+const button = (text, onclick, style, props) => make('button', { type: 'button', class: style || 'plain', onclick, ...props }, ...[].concat(text));
+const hour = (t) => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+const day = (t) => { const d = new Date(t), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return days === 0 ? 'oggi' : days === 1 ? 'domani' : days === -1 ? 'ieri' : d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }); };
+const clock = (s) => { s = Math.max(0, Math.floor(s)); const two = (n) => String(n).padStart(2, '0'), h = Math.floor(s / 3600); return (h ? h + ':' + two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + two(s % 60); };
+const size = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.round(n / 1e6) + ' MB');
+const plain = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+
+let toastTimer;
+function say(text, act) {
+  clearTimeout(toastTimer);
+  $('toast').replaceChildren(make('span', null, text), ...(act ? [button(act[0], () => { $('toast').hidden = true; act[1](); }, 'x')] : []));
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, act ? 30000 : 5000);
+}
+
+/// Richiesta al server. Con [control] vale il permesso di registrare.
+async function api(method, path, body, control) {
+  const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + (control && me.control ? me.control : me.token) }, body: body === undefined ? undefined : JSON.stringify(body) })
+    .catch(() => { throw new Error('Il server non risponde.'); });
+  const data = await r.json().catch(() => null);
+  if (r.status === 401 && !control) { leave(); throw new Error('Il tuo accesso non vale più: entra di nuovo.'); }
+  if (!r.ok && !(r.status === 409 && data && data.state)) throw new Error((data && data.message) || 'Il server risponde con un errore (' + r.status + ').');
+  // Un altro dispositivo è arrivato prima: `data` è lo stato di adesso.
+  if (r.status === 409) data.conflict = true;
+  return data;
+}
+const read = (path, control) => api('GET', path, undefined, control);
+/// Fa [work] e, se non riesce, dice perché.
+async function attempt(work) { try { return await work(); } catch (e) { say(e.message); return undefined; } }
+
+function openCard(title, ...inside) {
+  $('card-in').replaceChildren(make('h2', { id: 'card-title' }, title), ...inside.flat().filter(Boolean));
+  if (!$('card').open) $('card').showModal();
+  $('card').scrollTop = 0;
+}
+const closeCard = () => { if ($('card').open) $('card').close(); };
+$('card').onclick = (e) => { if (e.target === $('card')) closeCard(); };
+$('card').querySelector('.close').append(icon('close'));
+
+// Un logo nero su fondo scuro sparirebbe: allora il fondo si schiarisce.
+const sample = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+sample.canvas.width = sample.canvas.height = 24;
+function logo(c) {
+  const e = make('span', { class: 'logo', 'aria-hidden': 'true' }, c.name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase());
+  if (c.logo) {
+    const image = new Image();
+    image.alt = '';
+    image.loading = 'eager';
+    image.onload = () => {
+      e.replaceChildren(image);
+      try {
+        sample.clearRect(0, 0, 24, 24);
+        sample.drawImage(image, 0, 0, 24, 24);
+        const { data } = sample.getImageData(0, 0, 24, 24);
+        let clear = 0, dark = 0, seen = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i + 3] < 40) clear++; else { seen++; if (data[i] + data[i + 1] + data[i + 2] < 220) dark++; }
+        e.classList.toggle('light', clear > 40 && dark > seen * 0.3);
+      } catch { e.classList.add('light'); } // di un altro sito: non si può guardare dentro
+    };
+    image.src = c.logo;
+  }
+  return e;
+}
+
+// ------------------------------------------------------------------- accesso
+
+let codeTurn = 0;
+async function showCode() {
+  const mine = ++codeTurn;
+  while (mine === codeTurn) {
+    try {
+      const r = await fetch('tv/pair', { method: 'POST' });
+      if (!r.ok) throw new Error();
+      const ticket = await r.json();
+      $('code').textContent = ticket.code;
+      for (;;) {
+        await wait(2000);
+        if (mine !== codeTurn) return;
+        const a = await fetch('tv/pair/' + ticket.key);
+        if (a.status === 404) break;
+        if (!a.ok) throw new Error();
+        const got = await a.json();
+        if (got.token) { await enter(got.control || got.token); return; }
+      }
+    } catch { $('code').textContent = 'Il server non risponde'; await wait(5000); }
+  }
+}
+
+/// Entra con un token qualsiasi: quello di amministrazione non si usa per
+/// guardare, si tiene da parte per l'altra pagina.
+async function enter(token, remember) {
+  const r = await fetch('web/me', { headers: { Authorization: 'Bearer ' + token } }).catch(() => { throw new Error('Il server non risponde.'); });
+  if (r.status === 401) throw new Error('Il token non è valido: controlla di averlo copiato per intero.');
+  if (!r.ok) throw new Error('Il server risponde con un errore (' + r.status + ').');
+  me = await r.json();
+  if (me.admin) {
+    try { sessionStorage.setItem(ADMIN, token); } catch { /* pazienza */ }
+    if (remember) store.set(ADMIN, token);
+  }
+  store.set(VIEWER, JSON.stringify(me));
+  codeTurn++;
+  await begin();
+}
+
+function leave() {
+  player.stop();
+  me = null;
+  store.set(VIEWER, null);
+  store.set(ADMIN, null);
+  try { sessionStorage.removeItem(ADMIN); } catch { /* pazienza */ }
+  location.hash = '';
+  location.reload();
+}
+
+$('enter').onsubmit = (e) => {
+  e.preventDefault();
+  const b = e.submitter;
+  if (b) b.disabled = true;
+  attempt(() => enter($('token').value.trim(), $('remember').checked)).then(() => { if (b) b.disabled = false; });
+};
+$('leave').onclick = leave;
+
+// ------------------------------------------------------------------ percorsi
+
+const SECTIONS = [
+  ['canali', 'tv', 'Canali'], ['guida', 'guide', 'Guida TV'], ['film', 'film', 'Film', () => features.films], ['serie', 'series', 'Serie', () => features.films],
+  ['registrazioni', 'rec', 'Registrazioni', () => features.recordings],
+];
+function drawNav() {
+  const here = location.hash.slice(2).split('/')[0] || 'canali';
+  $('nav').replaceChildren(...SECTIONS.filter(([, , , when]) => !when || when()).map(([path, symbol, name]) => make('a', { href: '#/' + path, 'aria-current': path === here && 'page' }, icon(symbol), make('span', null, name))),
+    ...(me.admin || !me.name ? [make('a', { href: 'admin', class: 'admin' }, icon('gear'), make('span', null, 'Amministrazione'))] : []));
+}
+let shownPath = '';
+function route() {
+  if (!me) return;
+  const [path, rest] = location.hash.slice(2).split('/');
+  const views = { canali: 'live', guida: 'guide', guarda: 'watch' };
+  if (path === 'guarda' && !player.item) { location.replace('#/canali'); return; }
+  document.body.dataset.view = views[path] || (SECTIONS.some((s) => s[0] === path) || path === 'cerca' ? 'page' : 'live');
+  drawNav();
+  const view = document.body.dataset.view;
+  if (view === 'live') { drawGroups(); drawRows(); revealPlaying(); }
+  else if (view === 'guide') library.guide();
+  else if (view === 'page' && location.hash !== shownPath) library.page(path, decodeURIComponent(rest || ''));
+  shownPath = view === 'page' ? location.hash : '';
+  document.title = (path === 'cerca' ? 'Cerca' : (SECTIONS.find((s) => s[0] === path) || SECTIONS[0])[2]) + ' · Palinsestra';
+}
+addEventListener('hashchange', route);
+$('search').onsubmit = (e) => {
+  e.preventDefault();
+  const text = $('search-text').value.trim();
+  if (text.length < 2) { say('Scrivi almeno due lettere.'); return; }
+  location.hash = '#/cerca/' + encodeURIComponent(text);
+};
+
+// -------------------------------------------------------------------- canali
+
+let loadTimer;
+async function begin() {
+  player.token = me.token;
+  $('login').hidden = true;
+  for (const id of ['top', 'nav', 'app']) $(id).hidden = false;
+  $('who').textContent = me.name || '';
+  document.body.dataset.view = 'live';
+  await loadChannels(true);
+}
+
+async function loadChannels(first) {
+  clearTimeout(loadTimer);
+  try {
+    const [data] = await Promise.all([read('tv/channels?all=1'), read('sync').then((s) => { shared = s; }, () => {})]);
+    channels = data.channels;
+    numbered = data.numbered;
+    features = { ...data.features, record: !!me.control };
+    byId = new Map(channels.map((c) => [c.id, c]));
+    for (const c of channels) { c.groupName = c.group.join(' › ') || 'Senza gruppo'; c.find = plain(c.name); }
+    makeGroups();
+    route();
+    if (first) resume();
+    loadTimer = setTimeout(loadChannels, channels.length ? 600000 : 8000);
+  } catch (e) {
+    if (!me) return;
+    if (first) { drawRows('Aspetto il server…'); drawNav(); }
+    loadTimer = setTimeout(() => loadChannels(first), 4000);
+  }
+}
+
+const favorites = () => new Set(Object.values(shared.state.favorites).flat());
+function makeGroups() {
+  const lcn = channels.filter((c) => c.lcn || c.number).length ? [...channels].sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9)) : channels;
+  const names = new Map([[ALL, lcn.filter((c) => !c.again)]]), mine = favorites();
+  if (mine.size) names.set(FAVORITES, channels.filter((c) => mine.has(c.id)));
+  for (const c of channels) { if (!names.has(c.groupName)) names.set(c.groupName, []); names.get(c.groupName).push(c); }
+  groups = [...names].map(([name, list]) => ({ name, list }));
+  if (!names.has(group)) group = store.get('palinsestra-web-group');
+  if (!names.has(group)) group = ALL;
+  filter();
+}
+function filter() {
+  const words = plain($('filter').value).split(/\s+/).filter(Boolean);
+  const list = (groups.find((g) => g.name === group) || { list: [] }).list;
+  shown = words.length ? list.filter((c) => words.every((w) => c.find.includes(w))) : list;
+  cursor = Math.max(-1, shown.findIndex((c) => player.item && c.id === player.item.id));
+}
+function pickGroup(name) {
+  group = name;
+  store.set('palinsestra-web-group', name);
+  $('filter').value = '';
+  filter();
+  drawGroups();
+  $('channels').scrollTop = 0;
+  drawRows();
+}
+function drawGroups() {
+  $('groups').replaceChildren(...groups.map((g, i) => make('div', { class: 'group', role: 'option', id: 'g' + i, 'aria-selected': String(g.name === group), onclick: () => pickGroup(g.name) }, make('span', null, g.name), make('span', null, g.list.length.toLocaleString('it-IT')))));
+  const i = groups.findIndex((g) => g.name === group);
+  $('groups').setAttribute('aria-activedescendant', 'g' + i);
+  if ($('groups').children[i]) $('groups').children[i].scrollIntoView({ block: 'nearest' });
+  $('group-select').replaceChildren(...groups.map((g) => new Option(g.name + ' (' + g.list.length + ')', g.name, false, g.name === group)));
+}
+$('group-select').onchange = (e) => pickGroup(e.target.value);
+$('groups').onkeydown = (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const i = groups.findIndex((g) => g.name === group) + step;
+  if (groups[i]) pickGroup(groups[i].name);
+};
+$('filter').oninput = () => { filter(); $('channels').scrollTop = 0; drawRows(); };
+
+const WHY = {
+  drm: 'Protetto da DRM: si guarda solo con l\'app di Palinsestra o quella del canale.',
+  dash: 'In formato DASH, che il server non passa ancora al browser: guardalo con l\'app.',
+  protocol: 'È un flusso di rete (udp, rtp, rtsp o rtmp) che un browser non apre: guardalo con l\'app.',
+  plugin: 'Un canale di WorldLiveTV: al server manca il suo componente. Si aggiunge in Amministrazione.',
+};
+const SHORT = { drm: 'Protetto (DRM): non nel browser', dash: 'DASH: non nel browser', protocol: 'Non nel browser', plugin: 'Manca il componente WorldLiveTV' };
+
+const percent = (p) => { const a = Date.parse(p.start), b = Date.parse(p.stop); return Math.max(0, Math.min(100, (Date.now() - a) / (b - a) * 100)); };
+
+// Solo le righe visibili: una lista può avere decine di migliaia di canali.
+const ROW = 64;
+function drawRows(empty) {
+  const box = $('channels'), first = Math.max(0, Math.floor(box.scrollTop / ROW) - 4), last = Math.min(shown.length, first + Math.ceil(box.clientHeight / ROW) + 8);
+  box.firstElementChild.style.height = shown.length * ROW + 'px';
+  const old = new Map([...box.querySelectorAll('.row')].map((e) => [e.dataset.id, e])), mine = favorites(), seen = [], rows = [];
+  for (let i = first; i < last; i++) {
+    const c = shown[i];
+    let e = old.get(c.id);
+    if (!e || e.channel !== c) {
+      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, c.name), make('div', { class: 'now' }), make('div', { class: 'progress' }, make('span'))),
+        make('button', { type: 'button', class: 'star', tabindex: '-1', onclick: (x) => { x.stopPropagation(); toggleFavorite(c); } }, icon('star', true)));
+      e.channel = c;
+      e.onclick = () => { cursor = shown.indexOf(c); play(c); };
+    }
+    const p = (now.get(c.id) || {}).now;
+    e.style.top = i * ROW + 'px';
+    e.id = 'c' + i;
+    e.setAttribute('aria-selected', String(i === cursor));
+    e.classList.toggle('cursor', i === cursor);
+    e.classList.toggle('playing', !!player.item && player.item.id === c.id);
+    e.classList.toggle('off', !!c.blocked);
+    e.querySelector('.number').textContent = numbered ? c.number ?? '' : i + 1;
+    e.querySelector('.now').textContent = c.blocked ? SHORT[c.blocked] : c.official ? 'Si apre su ' + c.official.service : p ? p.title : '';
+    e.querySelector('.progress').hidden = !p;
+    if (p) e.querySelector('.progress span').style.width = percent(p) + '%';
+    const star = e.querySelector('.star'), is = mine.has(c.id);
+    star.classList.toggle('on', is);
+    star.setAttribute('aria-label', (is ? 'Togli dai preferiti ' : 'Aggiungi ai preferiti ') + c.name);
+    rows.push(e);
+    seen.push(c);
+  }
+  const keep = new Set(rows);
+  for (const e of box.querySelectorAll('.row, .empty')) if (!keep.has(e)) e.remove();
+  for (const e of rows) if (!e.isConnected) box.append(e);
+  if (!shown.length) box.append(make('div', { class: 'empty' }, empty || ($('filter').value ? 'Nessun canale con questo nome in «' + group + '».' : me.admin ? 'Ancora nessun canale: aggiungi una playlist in Amministrazione.' : 'Ancora nessun canale.')));
+  box.setAttribute('aria-activedescendant', cursor >= 0 ? 'c' + cursor : '');
+  askNow(seen);
+}
+let rowsFrame = 0;
+$('channels').onscroll = () => { rowsFrame ||= requestAnimationFrame(() => { rowsFrame = 0; drawRows(); }); };
+addEventListener('resize', () => { if (me && document.body.dataset.view === 'live') drawRows(); });
+function reveal(i) {
+  const box = $('channels');
+  if (i < 0) return;
+  if (i * ROW < box.scrollTop) box.scrollTop = i * ROW;
+  else if ((i + 1) * ROW > box.scrollTop + box.clientHeight) box.scrollTop = (i + 1) * ROW - box.clientHeight;
+}
+function revealPlaying() { cursor = player.item ? shown.findIndex((c) => c.id === player.item.id) : cursor; reveal(cursor); drawRows(); }
+$('channels').onkeydown = (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8, Home: -1e9, End: 1e9 }[e.key];
+  if (step) { e.preventDefault(); e.stopPropagation(); cursor = Math.max(0, Math.min(shown.length - 1, cursor + step)); reveal(cursor); drawRows(); }
+  else if ((e.key === 'Enter' || e.key === ' ') && shown[cursor]) { e.preventDefault(); e.stopPropagation(); play(shown[cursor]); }
+};
+
+let askTimer;
+function askNow(list) {
+  clearTimeout(askTimer);
+  const t = Date.now(), missing = list.filter((c) => !c.blocked && !((now.get(c.id) || {}).until > t)).slice(0, 50);
+  if (!missing.length) return;
+  askTimer = setTimeout(async () => {
+    try {
+      const found = await read('tv/now?ids=' + missing.map((c) => c.id).join(','));
+      for (const c of missing) {
+        const p = found[c.id] || {}, end = p.now ? Date.parse(p.now.stop) : Infinity;
+        now.set(c.id, { now: p.now, next: p.next, until: Math.min(Math.max(end, Date.now() + 10000), Date.now() + (p.now ? 300000 : 60000)) });
+      }
+      if (document.body.dataset.view === 'live') drawRows();
+      drawAbout();
+    } catch { /* senza guida si guarda lo stesso */ }
+  }, 200);
+}
+setInterval(() => { if (me && !document.hidden) { if (document.body.dataset.view === 'live') drawRows(); if (player.item && player.item.channel) askNow([player.item.channel]); drawAbout(); } }, 30000);
+
+// ------------------------------------------------- preferiti e promemoria
+
+/// Cambia lo stato in comune con le app; se intanto l'ha cambiato un altro
+/// dispositivo si riparte da ciò che c'è adesso.
+async function changeShared(change) {
+  let state = await read('sync');
+  for (let i = 0; i < 5; i++) {
+    change(state.state);
+    state = await api('PUT', 'sync', { rev: state.rev, state: state.state });
+    if (!state.conflict) { shared = state; makeGroups(); return; }
+  }
+  throw new Error('Il server è occupato: riprova.');
+}
+function toggleFavorite(c) {
+  const on = !favorites().has(c.id);
+  return attempt(async () => {
+    await changeShared((s) => {
+      const first = Object.keys(s.favorites)[0] || 'Preferiti';
+      if (on) { if (!(s.favorites[first] || []).includes(c.id)) s.favorites[first] = (s.favorites[first] || []).concat(c.id); }
+      else for (const k of Object.keys(s.favorites)) if (s.favorites[k].includes(c.id)) s.favorites[k] = s.favorites[k].filter((x) => x !== c.id);
+    });
+    say('«' + c.name + (on ? '» è tra i preferiti.' : '» non è più tra i preferiti.'));
+    if (document.body.dataset.view === 'live') { drawGroups(); drawRows(); }
+    drawAbout();
+  });
+}
+const reminderKey = (c, p) => c.id + '@' + new Date(p.start).toISOString();
+const reminded = new Set();
+setInterval(() => {
+  if (!me) return;
+  for (const [key, r] of Object.entries(shared.state.reminders || {})) {
+    const start = Date.parse(r.start), t = Date.now(), c = byId.get(r.channel);
+    if (reminded.has(key) || !c || t < start - 120000 || t > start + 600000) continue;
+    reminded.add(key);
+    if (!player.item || player.item.id !== c.id) say(r.title + (t < start ? ' comincia alle ' : ' è cominciato alle ') + hour(r.start) + ' su ' + c.name + '.', ['Guarda', () => { location.hash = '#/canali'; play(c); }]);
+  }
+}, 15000);
+
+// --------------------------------------------------------------------- video
+
+const chosen = () => { try { return JSON.parse(store.get(VERSIONS)) || {}; } catch { return {}; } };
+const versionOf = (c) => (c.variants && (c.variants.find((v) => v.id === chosen()[c.id]) || c.variants[0])) || c;
+
+/// Guarda un canale.
+function play(c, quiet) {
+  if (!quiet) store.set(LAST, c.id);
+  $('stage').hidden = false;
+  if (c.blocked || c.official) {
+    player.stop();
+    blocked = c;
+    notice(c.blocked ? WHY[c.blocked] : '', '', c.official ? null : linkActions(c));
+    if (c.official) offer(c.official, c);
+    drawAbout();
+    drawControls();
+    drawRows();
+    return;
+  }
+  blocked = null;
+  const v = versionOf(c);
+  player.open({
+    id: c.id, stream: v.id, channel: c, live: v.kind !== 'file', kind: v.kind, name: c.name,
+    url: () => 'stream/' + encodeURIComponent(v.id) + '?token=' + encodeURIComponent(me.token),
+    request: () => ({ kind: 'channel', id: v.id }),
+  });
+  opened();
+}
+let blocked = null;        // canale scelto che nel browser non va
+/// Guarda qualcosa che ha una fine: film, replica, registrazione.
+function playItem(item) {
+  closeCard();
+  blocked = null;
+  $('stage').hidden = false;
+  player.open({ live: false, ...item });
+  location.hash = '#/guarda';
+  opened();
+}
+function opened() { drawAbout(); drawControls(); if (document.body.dataset.view === 'live') drawRows(); askNow(player.item.channel ? [player.item.channel] : []); }
+
+function stop() {
+  library.save(true);
+  const { item } = player;
+  player.stop();
+  blocked = null;
+  $('stage').hidden = true;
+  if (document.fullscreenElement) document.exitFullscreen();
+  if (document.body.dataset.view === 'watch') { if (history.length > 1) history.back(); else location.hash = '#/canali'; }
+  else if (document.body.dataset.view === 'live') drawRows();
+  return item;
+}
+function zap(step) {
+  if (!shown.length) return;
+  const at = shown.findIndex((c) => player.item && c.id === player.item.id);
+  for (let i = 1; i <= shown.length; i++) {
+    const c = shown[(((at < 0 ? cursor : at) + step * i) % shown.length + shown.length) % shown.length];
+    if (!c.blocked && !c.official) { play(c); revealPlaying(); return; }
+  }
+}
+
+function notice(text, busy, actions) {
+  $('notice').hidden = !text && !actions;
+  $('notice').querySelector('p').textContent = text || '';
+  $('notice').querySelector('.actions').replaceChildren(...(actions || []).map(([name, act], i) => button(name, act, i ? 'plain' : 'main')));
+  $('spin').hidden = !busy;
+  $('spin').firstElementChild.textContent = busy || '';
+}
+const linkActions = (c) => [['Copia il link per un altro lettore', () => showLink(c)]];
+/// YouTube e Twitch: solo col loro lettore ufficiale.
+function offer(o, c) {
+  notice('«' + ((c || (player.item && player.item.channel) || {}).name || 'Questo canale') + '» si guarda su ' + o.service + '.', '', [['Apri ' + o.service, () => window.open(o.url, '_blank', 'noopener')]]);
+}
+
+player.listen({
+  notice,
+  official: (o) => offer(o),
+  change: () => { drawControls(); drawFacts(); },
+  progress: () => { drawTime(); library.save(false); },
+  ended: () => library.ended(),
+  other: (item) => {
+    const c = item.channel, all = c && c.variants;
+    if (!all) return [];
+    return [['Prova un\'altra versione', () => setVersion(c, all[(all.findIndex((v) => v.id === item.stream) + 1) % all.length].id)]];
+  },
+});
+function setVersion(c, id) {
+  store.set(VERSIONS, JSON.stringify(Object.fromEntries(Object.entries(chosen()).filter(([k]) => k !== c.id).slice(-300).concat([[c.id, id]]))));
+  play(c);
+}
+
+function drawAbout() {
+  const { item } = player, c = blocked || (item && item.channel);
+  if (!item && !blocked) return;
+  const p = (c && now.get(c.id)) || {};
+  if ($('about').dataset.id !== (c ? c.id : item.id)) {
+    $('about').dataset.id = c ? c.id : item.id;
+    $('about-logo').replaceChildren(...(c ? [logo(c)] : []));
+  }
+  $('about-name').textContent = c ? (numbered && c.number ? c.number + ' · ' : '') + c.name : item.name;
+  $('about-now').textContent = c ? (p.now ? p.now.title : c.groupName) : item.about || '';
+  $('about-bar').hidden = !p.now;
+  if (p.now) $('about-bar').firstElementChild.style.width = percent(p.now) + '%';
+  $('about-text').textContent = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + (p.now.description ? ' · ' + p.now.description : '') : (item && item.text) || '';
+  $('about-next').textContent = p.next ? 'A seguire, ' + hour(p.next.start) + ': ' + p.next.title : '';
+  const mine = c && favorites().has(c.id);
+  $('about-actions').replaceChildren(...(c ? [
+    button([icon('star', mine), mine ? 'Nei preferiti' : 'Preferito'], () => toggleFavorite(c), 'plain', { 'aria-pressed': String(!!mine) }),
+    ...(features.record && !c.blocked && !c.official ? [button([icon('rec'), 'Registra'], () => library.recordCard(c, p.now))] : []),
+    ...(p.now && c.replayDays ? [button([icon('back'), 'Dall\'inizio'], () => library.replay(c, p.now))] : []),
+    button([icon('guide'), 'Programmi'], () => library.channelCard(c)),
+    button([icon('link'), 'Link'], () => showLink(c)),
+  ] : []));
+}
+
+function drawFacts() {
+  const { video, state, item } = player;
+  if (!item || !$('facts').open) return;
+  const q = video && video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
+  const rows = [
+    ['Come arriva', state.mode === 'convert' ? (state.heavy ? 'video convertito dal server in H.264' : state.copyAudio === false ? 'video originale, audio convertito in AAC' : 'originale, in un formato per il browser') : 'originale, senza conversioni'],
+    ['Immagine', video && video.videoWidth ? video.videoWidth + ' × ' + video.videoHeight : 'nessuna'],
+    ['Formato video', state.video || 'non disponibile'], ['Formato audio', state.sound || 'non disponibile'],
+    ['Fotogrammi persi', q ? q.droppedVideoFrames + ' su ' + q.totalVideoFrames : 'non disponibile'],
+  ];
+  $('facts').querySelector('dl').replaceChildren(...rows.flatMap(([k, v]) => [make('dt', null, k), make('dd', null, v)]));
+}
+$('facts').ontoggle = drawFacts;
+setInterval(drawFacts, 2000);
+
+// Un canale: il link del server, e quello del fornitore solo a chi può.
+function showLink(c) {
+  attempt(async () => {
+    const { versions, provider } = await read('tv/link?channel=' + encodeURIComponent(c.id));
+    if (!versions.length) throw new Error('Il server non può inoltrare questo canale: il link lo vede solo chi ha il permesso.');
+    let open = false;
+    const draw = () => openCard('Link di ' + c.name, make('p', { class: 'note' }, provider ? 'Il link del fornitore può contenere le credenziali dell\'abbonamento.' : 'È il link del server: va bene per VLC, Kodi e ogni lettore di casa. Contiene il tuo token, dallo solo a chi ti fidi.'),
+      versions.flatMap((v) => [versions.length > 1 && make('h3', null, v.name), make('div', { class: 'link' }, open ? v.url : v.hidden), make('div', { class: 'actions' }, button('Copia', () => copy(v.url)), v.url !== v.hidden && button(open ? 'Copri' : 'Mostra tutto', () => { open = !open; draw(); }))]));
+    draw();
+  });
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); say('Copiato.'); return; } catch { /* in http non c'è */ }
+  const f = make('textarea', { value: text });
+  ($('card').open ? $('card') : document.body).append(f);
+  f.select();
+  const ok = document.execCommand('copy');
+  f.remove();
+  say(ok ? 'Copiato.' : 'Copia non riuscita: seleziona il link e premi Ctrl+C.');
+}
+
+// ------------------------------------------------------------------- comandi
+
+const labels = {
+  'c-play': () => (player.video && !player.video.paused ? ['pause', 'Pausa'] : ['play', 'Riprendi']), 'c-back': () => ['back', 'Indietro di 10 secondi'], 'c-forward': () => ['forward', 'Avanti di 30 secondi'],
+  'c-prev': () => ['up', 'Canale precedente'], 'c-next': () => ['down', 'Canale successivo'], 'c-mute': () => (player.muted || !player.volume ? ['mute', 'Riattiva l\'audio'] : ['loud', 'Togli l\'audio']),
+  'c-pip': () => ['pip', 'Riquadro sopra alle altre finestre'], 'c-full': () => ['full', document.fullscreenElement ? 'Esci dallo schermo intero' : 'Schermo intero'], 'c-stop': () => ['close', 'Chiudi il video'],
+};
+function drawControls() {
+  const { item, state } = player;
+  for (const [id, of] of Object.entries(labels)) {
+    const [symbol, name] = of();
+    if ($(id).dataset.symbol === symbol && $(id).title === name) continue;
+    $(id).dataset.symbol = symbol;
+    $(id).title = name;
+    $(id).setAttribute('aria-label', name);
+    $(id).replaceChildren(icon(symbol));
+  }
+  const file = !!item && !item.live;
+  $('seek-row').hidden = $('c-back').hidden = $('c-forward').hidden = !file;
+  $('c-prev').hidden = $('c-next').hidden = !(item && item.channel) && !blocked;
+  $('c-play').disabled = !item;
+  $('c-pip').hidden = !document.pictureInPictureEnabled;
+  $('volume').value = player.muted ? 0 : player.volume;
+  $('mode').textContent = !item || !state.started ? '' : state.mode !== 'convert' ? (item.live ? 'In diretta' : '') : state.heavy ? 'Video convertito dal server' : state.copyAudio === false ? 'Audio convertito dal server' : item.live ? 'In diretta' : '';
+  const sounds = player.audio(), c = item && item.channel;
+  $('audio-track').hidden = sounds.list.length < 2;
+  if (sounds.list.length > 1) $('audio-track').replaceChildren(...sounds.list.map((t) => new Option(t.name, t.id, false, t.id === sounds.now)));
+  $('version').hidden = !(c && c.variants);
+  if (c && c.variants && $('version').dataset.of !== c.id + item.stream) { $('version').dataset.of = c.id + item.stream; $('version').replaceChildren(...c.variants.map((v) => new Option(v.name, v.id, false, v.id === item.stream))); }
+  drawTime();
+}
+let seeking = false;
+function drawTime() {
+  const { item } = player;
+  if (!item || item.live || seeking) return;
+  const total = player.length(), at = player.position();
+  $('time').textContent = clock(at);
+  $('total').textContent = total ? clock(total) : '';
+  $('seek').disabled = !total;
+  $('seek').value = total ? at / total * 1000 : 0;
+  $('seek').setAttribute('aria-valuetext', clock(at) + (total ? ' di ' + clock(total) : ''));
+}
+$('seek').oninput = () => { seeking = true; $('time').textContent = clock($('seek').value / 1000 * player.length()); };
+$('seek').onchange = () => { seeking = false; player.seek($('seek').value / 1000 * player.length()); };
+$('volume').oninput = () => player.setVolume(Number($('volume').value));
+$('audio-track').onchange = (e) => player.setAudio(Number(e.target.value));
+$('version').onchange = (e) => setVersion(player.item.channel, e.target.value);
+function full() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if ($('screen').requestFullscreen) $('screen').requestFullscreen().catch(() => {});
+  else if (player.video && player.video.webkitEnterFullscreen) player.video.webkitEnterFullscreen();
+}
+document.addEventListener('fullscreenchange', drawControls);
+const acts = {
+  'c-play': player.toggle, 'c-back': () => player.seek(player.position() - 10), 'c-forward': () => player.seek(player.position() + 30), 'c-prev': () => zap(-1), 'c-next': () => zap(1), 'c-mute': player.mute,
+  'c-pip': () => { if (document.pictureInPictureElement) document.exitPictureInPicture(); else if (player.video) player.video.requestPictureInPicture().catch(() => say('Il riquadro non è disponibile adesso.')); }, 'c-full': full, 'c-stop': stop,
+};
+for (const [id, act] of Object.entries(acts)) $(id).onclick = act;
+$('mini-open').onclick = () => { location.hash = player.item && !player.item.channel ? '#/guarda' : '#/canali'; };
+$('video-box').onclick = () => { if (matchMedia('(hover: hover)').matches) player.toggle(); };
+$('video-box').ondblclick = full;
+
+let quietTimer;
+function awake() {
+  $('screen').classList.remove('quiet');
+  clearTimeout(quietTimer);
+  quietTimer = setTimeout(() => { if (player.video && !player.video.paused) $('screen').classList.add('quiet'); }, 3500);
+}
+for (const e of ['pointermove', 'pointerdown', 'focusin']) $('screen').addEventListener(e, awake);
+document.addEventListener('keydown', (e) => {
+  if (!me || e.ctrlKey || e.metaKey || e.altKey || $('card').open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const on = !!player.item, live = on && player.item.live, act = {
+    '/': () => $('search-text').focus(), ...(on ? {
+      f: full, m: player.mute, i: () => { $('facts').open = !$('facts').open; },
+      ...(e.target.tagName === 'BUTTON' ? {} : { ' ': player.toggle }),
+      ...(live ? (document.body.dataset.view === 'live' && !$('groups').contains(e.target) ? { ArrowUp: () => zap(-1), ArrowDown: () => zap(1) } : {}) : { ArrowLeft: acts['c-back'], ArrowRight: acts['c-forward'] }),
+    } : {}),
+  }[e.key];
+  if (act) { e.preventDefault(); awake(); act(); }
+});
+
+/// Riapre da dove si era rimasti, senza far partire niente da solo.
+function resume() {
+  const c = byId.get(store.get(LAST));
+  if (!c || player.item || c.blocked || c.official) return;
+  $('stage').hidden = false;
+  blocked = c;
+  drawAbout();
+  drawControls();
+  notice('L\'ultima volta guardavi ' + c.name + '.', '', [['Riprendi', () => play(c)]]);
+  askNow([c]);
+}
+
+// L'indirizzo personale porta il token dopo «#»: non arriva a nessun server, e
+// sparisce subito anche dalla barra e dalla cronologia.
+(async () => {
+  const given = /^#entra=([\w-]+)$/.exec(location.hash);
+  if (given) {
+    history.replaceState(null, '', location.pathname);
+    try { await enter(given[1]); return; } catch (e) { say(e.message); }
+  }
+  try { me = JSON.parse(store.get(VIEWER)); } catch { /* si entra di nuovo */ }
+  if (me && me.token) { me.admin = me.admin || !!store.get(ADMIN); begin(); } else { me = null; showCode(); }
+})();

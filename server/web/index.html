@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Palinsestra contributors -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Palinsestra</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%231c5a4c'/%3E%3Cpath d='M4 4h8M4 8h5M4 12h7' stroke='%23ffd166' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="web/app.css">
+</head>
+<body data-view="login">
+<header id="top" hidden>
+  <a class="brand" href="#/canali"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#ffffff26"/><path d="M4 4h8M4 8h5M4 12h7" stroke="#ffd166" stroke-width="2" stroke-linecap="round"/></svg><span>Palinsestra</span></a>
+  <form id="search" role="search"><input id="search-text" type="search" aria-label="Cerca canali, programmi, film e serie" placeholder="Cerca canali, programmi, film…" autocomplete="off"></form>
+  <div class="who"><span id="who"></span><button type="button" id="leave">Esci</button></div>
+</header>
+<nav id="nav" aria-label="Sezioni" hidden></nav>
+
+<main id="login" class="login">
+  <h1>Palinsestra</h1>
+  <p>I canali, la guida e i film di casa, in questo browser.</p>
+  <section aria-labelledby="h-code">
+    <h2 id="h-code">Entra con un codice</h2>
+    <p>Chi amministra lo scrive in Amministrazione › TV e browser. Questa pagina si apre da sola.</p>
+    <output id="code" aria-live="polite">……</output>
+  </section>
+  <form id="enter" aria-labelledby="h-token">
+    <h2 id="h-token">Oppure con un token</h2>
+    <label for="token">Quello di amministrazione, o il tuo</label>
+    <input id="token" type="password" autocomplete="current-password" required>
+    <label class="check"><input type="checkbox" id="remember"> Resta collegato all'amministrazione su questo browser</label>
+    <button class="main">Entra</button>
+    <p class="note">Quello di amministrazione è nel file <code>server-token</code> della cartella dei dati.</p>
+  </form>
+  <p><a href="admin">Vai all'amministrazione del server</a></p>
+</main>
+
+<main id="app" hidden>
+  <section id="live" class="pane" aria-label="Canali">
+    <div id="groups" role="listbox" aria-label="Gruppi" tabindex="0"></div>
+    <div class="list">
+      <label class="only-small"><span class="sr">Gruppo</span><select id="group-select"></select></label>
+      <input id="filter" type="search" aria-label="Filtra i canali di questo gruppo" placeholder="Filtra questo gruppo" autocomplete="off">
+      <div id="channels" class="rows" role="listbox" aria-label="Canali" tabindex="0"><div class="space"></div></div>
+    </div>
+  </section>
+
+  <section id="stage" aria-label="Video" hidden>
+    <div id="screen">
+      <div id="video-box"></div>
+      <div id="notice" role="status" hidden><p></p><div class="actions"></div></div>
+      <div id="spin" hidden><span></span></div>
+      <button type="button" id="mini-open" aria-label="Torna al video"></button>
+      <div id="controls">
+        <div id="seek-row" hidden><span id="time"></span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posizione"><span id="total"></span></div>
+        <div class="buttons">
+          <button type="button" id="c-play"></button>
+          <button type="button" id="c-back" hidden></button>
+          <button type="button" id="c-forward" hidden></button>
+          <button type="button" id="c-prev"></button>
+          <button type="button" id="c-next"></button>
+          <button type="button" id="c-mute"></button>
+          <input id="volume" type="range" min="0" max="100" aria-label="Volume">
+          <span id="mode"></span>
+          <select id="audio-track" aria-label="Lingua dell'audio" hidden></select>
+          <select id="version" aria-label="Versione del canale" hidden></select>
+          <button type="button" id="c-pip"></button>
+          <button type="button" id="c-full"></button>
+          <button type="button" id="c-stop"></button>
+        </div>
+      </div>
+    </div>
+    <div id="about">
+      <div class="title"><span id="about-logo"></span><div><h2 id="about-name"></h2><p id="about-now"></p></div></div>
+      <div id="about-bar" class="progress" hidden><span></span></div>
+      <p id="about-text"></p>
+      <p id="about-next"></p>
+      <div id="about-actions" class="actions"></div>
+      <details id="facts"><summary>Informazioni tecniche</summary><dl></dl></details>
+    </div>
+  </section>
+
+  <section id="guide" class="pane" aria-labelledby="h-guide">
+    <div class="head"><h1 id="h-guide">Guida TV</h1><label><span class="sr">Gruppo</span><select id="guide-group"></select></label><div id="guide-days" class="pills" role="group" aria-label="Giorno"></div></div>
+    <div id="grid" tabindex="0" role="region" aria-label="Griglia dei programmi"><div id="grid-in"><div id="grid-hours"></div></div></div>
+  </section>
+  <section id="page" class="pane" aria-live="off"></section>
+</main>
+
+<dialog id="card" aria-labelledby="card-title"><form method="dialog"><div id="card-in"></div><button class="close" aria-label="Chiudi" value="no"></button></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="web/player.js"></script>
+<script src="web/library.js"></script>
+<script src="web/app.js"></script>
+</body>
+</html>

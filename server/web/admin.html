@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Palinsestra contributors -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Amministrazione · Palinsestra</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%231c5a4c'/%3E%3Cpath d='M4 4h8M4 8h5M4 12h7' stroke='%23ffd166' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header><h1>Amministrazione</h1><a href="./">Guarda i canali</a><button id="logout" hidden>Esci</button></header>
+<p id="message" role="status" aria-live="polite"></p>
+<main>
+<form id="login">
+  <h2>Accesso</h2>
+  <label for="token">Token di amministrazione</label>
+  <input id="token" type="password" autocomplete="current-password" required aria-describedby="token-help">
+  <p id="token-help">È nel file <code>server-token</code> della cartella dei dati, oppure in <code>PALINSESTRA_TOKEN</code>.</p>
+  <label class="check"><input type="checkbox" id="remember"> Resta collegato su questo browser</label>
+  <button>Entra</button>
+</form>
+<div id="panel" hidden>
+<nav aria-label="Sezioni"><label class="sr" for="find">Cerca tra le impostazioni</label><input id="find" type="search" placeholder="Cerca un'impostazione" autocomplete="off"><div id="menu"></div><ul id="matches" hidden></ul></nav>
+<div id="sections">
+  <section id="panoramica" aria-labelledby="h-streams" hidden>
+    <h2 id="h-streams">Panoramica</h2>
+    <dl id="overview"></dl>
+    <ul id="alerts"></ul>
+    <h3>In visione adesso</h3>
+    <ul id="streams"></ul>
+  </section>
+  <section id="playlist" aria-labelledby="h-sources" data-group="Contenuti" hidden>
+    <h2 id="h-sources">Playlist</h2>
+    <ul id="sources"></ul>
+    <button type="button" id="refresh">Aggiorna tutte</button>
+    <button type="button" id="open-lists" class="plain">Gruppi e ordine dei canali</button>
+    <details class="add"><summary>Aggiungi una playlist</summary><form id="add-source">
+      <label for="source-name">Nome</label>
+      <input id="source-name" maxlength="200" autocomplete="off">
+      <label for="source-location">Indirizzo, o file nella cartella delle playlist</label>
+      <input id="source-location" required autocomplete="off">
+      <button>Aggiungi playlist</button>
+    </form></details>
+    <details class="add"><summary>Canali gratuiti di WorldLiveTV</summary>
+    <p>Canali gratuiti, scelti per liste e gruppi: nessun link da cercare. WorldLiveTV è un progetto separato da Palinsestra e funziona dall'Italia. Serve il suo componente sul server.</p>
+    <button type="button" id="wl-open" class="plain">Scegli o cambia le liste di WorldLiveTV</button>
+    <form id="wl-form" hidden>
+      <div id="wl-lists"></div>
+      <button>Aggiungi le liste scelte</button>
+    </form>
+    </details>
+  </section>
+  <section id="guide" aria-labelledby="h-guides" hidden>
+    <h2 id="h-guides">Guide EPG</h2>
+    <ul id="guides"></ul>
+    <details class="add"><summary>Aggiungi una guida</summary><form id="add-guide">
+      <label for="guide-name">Nome</label>
+      <input id="guide-name" required maxlength="200" autocomplete="off">
+      <label for="guide-location">Indirizzo XMLTV</label>
+      <input id="guide-location" required autocomplete="off">
+      <button>Aggiungi guida</button>
+    </form></details>
+  </section>
+  <section id="canali" aria-labelledby="h-channels" hidden>
+    <h2 id="h-channels">Canali e link</h2>
+    <p>Il link del server va bene per ogni lettore di casa. Quello originale è del fornitore: può contenere utente e password, e all'inizio sono coperti.</p>
+    <form id="find-channel" role="search">
+      <label for="channel-text">Cerca un canale o un gruppo</label>
+      <div class="row"><input id="channel-text" type="search" autocomplete="off"><button>Cerca</button></div>
+    </form>
+    <p id="channel-count" role="status"></p>
+    <ul id="channels"></ul>
+    <button type="button" id="channel-more" class="plain" hidden>Mostra altri</button>
+  </section>
+  <section id="registrazioni" aria-labelledby="h-recordings" data-group="Registrazioni" hidden>
+    <h2 id="h-recordings">Registrazioni</h2>
+    <p id="space"></p>
+    <ul id="recordings"></ul>
+    <details class="add"><summary>Registra un canale</summary><form id="add-recording">
+      <p id="rec-margins"></p>
+      <label for="rec-channel">Canale</label>
+      <input id="rec-channel" list="rec-channels" required autocomplete="off">
+      <datalist id="rec-channels"></datalist>
+      <label for="rec-title">Titolo (vuoto = quello della guida)</label>
+      <input id="rec-title" maxlength="200" autocomplete="off">
+      <label for="rec-start">Inizio (vuoto = adesso)</label>
+      <input id="rec-start" type="datetime-local">
+      <label for="rec-minutes">Durata in minuti</label>
+      <input id="rec-minutes" type="number" min="1" max="1440" value="60" required>
+      <button>Registra</button>
+    </form></details>
+  </section>
+  <section id="automatiche" aria-labelledby="h-rules" hidden>
+    <h2 id="h-rules">Registrazioni automatiche</h2>
+    <p>Una regola cerca un titolo nella guida e registra da sola ogni nuova puntata dei prossimi 7 giorni. Le repliche si saltano.</p>
+    <ul id="rules"></ul>
+    <details class="add"><summary>Nuova regola</summary><form id="add-rule">
+      <label for="rule-text">Titolo da cercare</label>
+      <input id="rule-text" required maxlength="200" autocomplete="off">
+      <label for="rule-match">Il titolo</label>
+      <select id="rule-match"><option value="contains">contiene queste parole</option><option value="startsWith">inizia così</option><option value="exact">è proprio questo</option></select>
+      <label class="check"><input type="checkbox" id="rule-everywhere"> Cerca anche in sottotitolo e trama</label>
+      <label for="rule-channel">Solo su un canale (vuoto = tutti)</label>
+      <input id="rule-channel" list="rec-channels" autocomplete="off">
+      <fieldset>
+        <legend>Giorni (nessuno = tutti)</legend>
+        <div id="rule-days" class="days"></div>
+      </fieldset>
+      <label for="rule-from">Inizia dalle (facoltativo)</label>
+      <input id="rule-from" type="time">
+      <label for="rule-to">e non oltre le (facoltativo)</label>
+      <input id="rule-to" type="time">
+      <label for="rule-keep">Registrazioni da tenere: le più vecchie si eliminano (0 = tutte)</label>
+      <input id="rule-keep" type="number" min="0" max="1000" value="0" required>
+      <button type="button" id="rule-preview" class="plain">Che cosa registrerebbe?</button>
+      <button>Salva regola</button>
+      <ul id="rule-found" hidden></ul>
+    </form></details>
+  </section>
+  <section id="collega" aria-labelledby="h-tv" data-group="Chi guarda" hidden>
+    <h2 id="h-tv">TV e browser</h2>
+    <p>Per guardare da un PC, un telefono o un tablet basta aprire <a id="web-url" href="./"></a>: la pagina mostra un codice da scrivere qui sotto, oppure entri col token.</p>
+    <p>Sulla TV LG apri l'app Palinsestra, oppure <code id="tv-url"></code> nel browser; su Android TV, Fire TV e nelle altre app scegli «Aggiungi playlist», «Server Palinsestra» e poi «Collega con un codice». Compare un codice di sei cifre da scrivere qui. Chi si collega potrà anche registrare (per un utente, se glielo permetti). Una TV collegata prima di questa versione va ricollegata.</p>
+    <form id="pair-tv">
+      <label for="tv-code">Codice mostrato dalla TV o dal browser</label>
+      <input id="tv-code" required inputmode="numeric" maxlength="9" autocomplete="off">
+      <label for="tv-user">Chi la usa</label>
+      <select id="tv-user"></select>
+      <button>Collega</button>
+    </form>
+  </section>
+  <section id="utenti" aria-labelledby="h-users" hidden>
+    <h2 id="h-users">Utenti</h2>
+    <p>Facoltativi: ognuno ha i suoi indirizzi e vede solo ciò che gli interessa. Gli indirizzi qui sopra restano per tutti e mostrano tutto.</p>
+    <ul id="users"></ul>
+    <form id="edit-user" hidden aria-labelledby="h-edit-user">
+      <h3 id="h-edit-user" tabindex="-1"></h3>
+      <label for="user-web">Il suo indirizzo per guardare dal browser</label>
+      <div class="row"><input id="user-web" readonly aria-describedby="user-web-help"><button type="button" data-copy="user-web">Copia indirizzo</button></div>
+      <p id="user-web-help">Lo apre una volta sul telefono, sul tablet o sul PC e resta dentro. Chi ce l'ha entra al posto suo: dallo solo a lui.</p>
+      <label for="user-playlist">La sua playlist M3U</label>
+      <div class="row"><input id="user-playlist" readonly><button type="button" data-copy="user-playlist">Copia playlist</button></div>
+      <label for="user-guide">La sua guida XMLTV</label>
+      <div class="row"><input id="user-guide" readonly><button type="button" data-copy="user-guide">Copia guida</button></div>
+      <label for="user-rename">Nome</label>
+      <input id="user-rename" required maxlength="60" autocomplete="off">
+      <label class="check"><input type="checkbox" id="user-recordings"> Vede le registrazioni</label>
+      <label class="check"><input type="checkbox" id="user-films"> Vede film e serie</label>
+      <label class="check"><input type="checkbox" id="user-record"> Può registrare, dalle TV e dalle app collegate con il suo indirizzo</label>
+      <label class="check"><input type="checkbox" id="user-providerLinks"> Vede il link originale dei canali, con le credenziali del tuo abbonamento se ci sono</label>
+      <fieldset>
+        <legend>Gruppi da nascondere (con i loro sottogruppi)</legend>
+        <div id="user-groups"></div>
+      </fieldset>
+      <button>Salva preferenze</button>
+      <button type="button" id="user-token" class="plain">Cambia i suoi indirizzi</button>
+      <button type="button" id="user-close" class="plain">Chiudi</button>
+    </form>
+    <details class="add"><summary>Aggiungi un utente</summary><form id="add-user">
+      <label for="user-name">Nome</label>
+      <input id="user-name" required maxlength="60" autocomplete="off">
+      <button>Aggiungi utente</button>
+    </form></details>
+  </section>
+  <section id="lettori" aria-labelledby="h-links" hidden>
+    <h2 id="h-links">Altri lettori: Kodi, VLC…</h2>
+    <p>Incollali in Kodi, VLC o in qualsiasi lettore. Chi li ha può guardare i canali, ma non cambiare le impostazioni.</p>
+    <label for="playlist-url">Playlist M3U</label>
+    <div class="row"><input id="playlist-url" readonly><button type="button" data-copy="playlist-url">Copia playlist</button></div>
+    <label for="guide-url">Guida XMLTV</label>
+    <div class="row"><input id="guide-url" readonly><button type="button" data-copy="guide-url">Copia guida</button></div>
+  </section>
+  <section id="dispositivi" aria-labelledby="h-devices" hidden>
+    <h2 id="h-devices">Dispositivi associati</h2>
+    <p>TV LG, Android TV, telefoni e computer dove Palinsestra ha le sue playlist: il server le tiene uguali alle proprie, nei due sensi, con gruppi e ordine dei canali. Se un dispositivo è spento, le modifiche gli arrivano quando riapre Palinsestra. Non serve a chi guarda già dal server: vedrebbe tutto doppio.</p>
+    <ul id="devices"></ul>
+    <button type="button" id="device-sync" class="plain" hidden>Confronta adesso</button>
+    <h3>Associa un dispositivo</h3>
+    <p>Lì apri Palinsestra e fatti mostrare il codice: sulla TV LG «Gestisci dal telefono o dal computer», altrove Impostazioni › Altri dispositivi › Collega un dispositivo.</p>
+    <ul id="found"></ul>
+    <button type="button" id="device-search">Cerca in rete</button>
+    <form id="add-device">
+      <label for="device-address">Indirizzo (lo riempie la ricerca, o scrivilo a mano: è quello mostrato col codice)</label>
+      <input id="device-address" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.168.1.50">
+      <label for="device-code">Codice di sei cifre</label>
+      <input id="device-code" required inputmode="numeric" maxlength="9" autocomplete="off">
+      <label class="check"><input type="checkbox" id="device-keep" checked> Tieni uguali le playlist</label>
+      <label class="check"><input type="checkbox" id="device-own"> Ma gruppi nascosti, ordine e playlist spente li decide il dispositivo</label>
+      <p>La prima volta le playlist si uniscono, senza doppioni e senza cancellare nulla; dove le scelte sono diverse valgono quelle del server. Al dispositivo arrivano anche indirizzi e password, senza cifratura: fallo solo nella rete di casa. Chi lo usa vede tutto, anche i gruppi che hai nascosto a un utente: per lui usa «Collega una TV».</p>
+      <button>Associa</button>
+    </form>
+  </section>
+  <section id="installa" aria-labelledby="h-install" hidden>
+    <h2 id="h-install">Installa l'app</h2>
+    <p id="install-missing" class="bad" hidden>A questo server manca il componente per installare: aggiornalo.</p>
+    <p>Senza chiavette. Prima dai al server i file d'installazione: <code>palinsestra-standard.apk</code> (Android 10 e successivi), <code>palinsestra-legacy.apk</code> (Android 8 e 9, Fire OS 7) e il file <code>.ipk</code> per le TV LG. Sceglie lui quello giusto.</p>
+    <ul id="install-files"></ul>
+    <label for="install-file">Aggiungi o sostituisci un file</label>
+    <input type="file" id="install-file" accept=".apk,.ipk">
+    <h3>Telefoni, tablet e app Downloader</h3>
+    <p>Apri dal dispositivo, nella rete di casa: <a id="install-url" href="installa/"></a></p>
+    <h3>TV</h3>
+    <label for="install-kind">Che TV è</label>
+    <select id="install-kind"><option value="androidTv">Android TV, Google TV o box</option><option value="fireTv">Fire TV</option><option value="lg">TV LG</option></select>
+    <ol id="install-steps"></ol>
+    <button type="button" id="install-search">Cerca le TV pronte</button>
+    <ul id="install-targets"></ul>
+    <form id="install-form">
+      <label for="install-address">Indirizzo della TV (lo riempie la ricerca)</label>
+      <input id="install-address" required autocomplete="off" inputmode="decimal" placeholder="192.168.1.50">
+      <div id="install-code-field">
+        <label for="install-code" id="install-code-label"></label>
+        <input id="install-code" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </div>
+      <div id="install-port-field">
+        <label for="install-port">Porta accanto al codice (vuota: la trovo io)</label>
+        <input id="install-port" inputmode="numeric" autocomplete="off">
+      </div>
+      <label class="check" id="install-off-field"><input type="checkbox" id="install-off" checked> Alla fine spegni il debug sulla TV</label>
+      <button id="install-go">Installa</button>
+    </form>
+    <p id="install-state" role="status"></p>
+  </section>
+  <section id="impostazioni" aria-labelledby="h-settings" data-group="Sistema" hidden>
+    <h2 id="h-settings">Impostazioni</h2>
+    <p>Valgono per tutti e da subito, senza riavviare. Un campo vuoto torna al valore di partenza.</p>
+    <form id="settings">
+      <label for="set-recordingsDir">Cartella delle registrazioni</label>
+      <input id="set-recordingsDir" autocomplete="off" aria-describedby="set-dir-help">
+      <p id="set-dir-help">Percorso intero sul server. Con Docker la cartella va prima collegata al container. Le registrazioni già fatte restano dove sono e continuano a comparire.</p>
+      <label for="set-minFreeGb">Spazio da lasciare sempre libero (GB)</label>
+      <input id="set-minFreeGb" type="number" min="1" max="100000">
+      <label for="set-marginBefore">Margine prima di ogni registrazione, in minuti (0 = nessuno)</label>
+      <input id="set-marginBefore" type="number" min="0" max="60" aria-describedby="set-margin-help">
+      <label for="set-marginAfter">Margine dopo ogni registrazione, in minuti (0 = nessuno)</label>
+      <input id="set-marginAfter" type="number" min="0" max="180" aria-describedby="set-margin-help">
+      <p id="set-margin-help">Per i programmi che cominciano prima o finiscono tardi. Valgono per le prossime registrazioni: quelle già in elenco non cambiano.</p>
+      <label for="set-maxConversions">Video da convertire insieme per i browser (0 = nessuno)</label>
+      <input id="set-maxConversions" type="number" min="0" max="16" aria-describedby="set-convert-help">
+      <p id="set-convert-help">Quasi tutti i canali arrivano al browser come sono. Quelli in un formato che non legge (MPEG-2, a volte HEVC) li converte il server: ognuno può occupare uno o più processori. L'audio pesa pochissimo e non conta. TV, app e altri lettori ricevono sempre l'originale.</p>
+      <label for="set-backupHours">Backup automatico ogni quante ore (0 = mai)</label>
+      <input id="set-backupHours" type="number" min="0" max="2160">
+      <label for="set-backupKeep">Copie di backup da tenere</label>
+      <input id="set-backupKeep" type="number" min="1" max="365">
+      <button>Salva impostazioni</button>
+    </form>
+  </section>
+  <section id="vpn" aria-labelledby="h-vpn" hidden>
+    <h2 id="h-vpn">VPN</h2>
+    <p>Il server può far passare da una VPN solo ciò che scegli: vale per tutti i dispositivi collegati, TV comprese. Serve il file <code>.ovpn</code> o <code>.conf</code> del tuo servizio.</p>
+    <p id="vpn-problem" class="bad" hidden></p>
+    <ul id="vpns"></ul>
+    <h3>Che cosa ci passa</h3>
+    <label for="vpn-everything">Tutto il resto passa da</label>
+    <select id="vpn-everything"></select>
+    <ul id="vpn-rules"></ul>
+    <form id="add-vpn-rule">
+      <label for="vpn-target">Canale, gruppo o playlist</label>
+      <input id="vpn-target" list="vpn-targets" required autocomplete="off">
+      <datalist id="vpn-targets"></datalist>
+      <label for="vpn-via">Passa da</label>
+      <select id="vpn-via"></select>
+      <button>Salva la scelta</button>
+    </form>
+    <label class="check"><input type="checkbox" id="vpn-enabled"> VPN accese</label>
+    <label class="check"><input type="checkbox" id="vpn-auto" aria-describedby="vpn-auto-note"> Se un canale non è disponibile da qui, trova da sola la VPN giusta</label>
+    <p id="vpn-auto-note">Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.</p>
+    <details class="add"><summary>Aggiungi una VPN</summary><form id="add-vpn">
+      <label for="vpn-file">File .ovpn o .conf</label>
+      <input id="vpn-file" type="file" required>
+      <label for="vpn-name">Nome (vuoto = quello del file)</label>
+      <input id="vpn-name" maxlength="200" autocomplete="off">
+      <label for="vpn-user">Nome utente, se la VPN lo chiede (spesso non è l'email dell'abbonamento)</label>
+      <input id="vpn-user" autocomplete="off">
+      <label for="vpn-password">Password, se la VPN la chiede</label>
+      <input id="vpn-password" type="password" autocomplete="off">
+      <button>Aggiungi VPN</button>
+    </form></details>
+  </section>
+  <section id="backup" aria-labelledby="h-backups" hidden>
+    <h2 id="h-backups">Backup</h2>
+    <ul id="backups"></ul>
+    <button type="button" id="backup">Fai un backup adesso</button>
+  </section>
+</div>
+</div>
+</main>
+<script src="admin.js"></script>
+</body>
+</html>

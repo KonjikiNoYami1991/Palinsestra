@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Il lettore nella pagina. Prova sempre prima il flusso così com'è; solo se il
+// browser non lo legge (o manca l'immagine, o l'audio) chiede al server di
+// prepararlo, e lui ricodifica soltanto la traccia che serve.
+'use strict';
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* pazienza */ } },
+};
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+const player = (() => {
+  const mse = window.MediaSource || window.ManagedMediaSource;
+  const canPlay = (type) => (mse ? mse.isTypeSupported(type) : !!document.createElement('video').canPlayType(type));
+  /// Che cosa legge questo browser oltre a H.264 e AAC, che leggono tutti.
+  const caps = Object.entries({
+    hevc: 'video/mp4; codecs="hvc1.1.6.L120.90"', av1: 'video/mp4; codecs="av01.0.08M.08"', vp9: 'video/mp4; codecs="vp09.00.40.08"',
+    ac3: 'audio/mp4; codecs="ac-3"', eac3: 'audio/mp4; codecs="ec-3"', mp3: 'audio/mpeg',
+  }).filter(([, type]) => canPlay(type)).map(([name]) => name);
+
+  // Flussi che sappiamo già dover convertire: la volta dopo si parte subito
+  // da lì. «direct» = manca una traccia, ma è fatto così (una radio).
+  const MEMORY = 'palinsestra-web-convert';
+  let memory = {};
+  try { memory = JSON.parse(store.get(MEMORY)) || {}; } catch { /* si ricomincia */ }
+  const recall = (id) => memory[id];
+  function note(id, value) {
+    delete memory[id];
+    if (value) memory[id] = value;
+    memory = Object.fromEntries(Object.entries(memory).slice(-500));
+    store.set(MEMORY, JSON.stringify(memory));
+  }
+
+  const keyOf = (x) => x.stream || x.id;
+
+  let turn = 0;            // cambia a ogni apertura: le risposte vecchie si ignorano
+  let video = null, engine = null, session = null, probe = null, timers = [];
+  let item = null;         // che cosa si guarda
+  let state = {};          // come: { mode, reason, offset, duration, tracks, … }
+  let on = {};             // chi ascolta: change, notice, ended, progress
+  let volume = Number(store.get('palinsestra-web-volume') ?? 100), muted = false;
+
+  const later = (ms, work) => { const t = setTimeout(work, ms); timers.push(t); return t; };
+  const drop = (s) => { if (s) fetch('web/play/' + s, { method: 'DELETE', keepalive: true }).catch(() => {}); };
+
+  function close() {
+    turn++;
+    timers.forEach(clearTimeout);
+    timers = [];
+    if (probe) { probe.abort(); probe = null; }
+    if (engine) { try { engine.destroy(); } catch { /* già chiuso */ } engine = null; }
+    if (video) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.remove();
+      video = null;
+    }
+    drop(session);
+    session = null;
+  }
+
+  const scripts = {};
+  const script = (name) => scripts[name] ||= new Promise((done, failed) => {
+    const s = document.createElement('script');
+    s.src = name;
+    s.onload = done;
+    s.onerror = () => { delete scripts[name]; failed(new Error('Il server non risponde.')); };
+    document.head.append(s);
+  });
+
+  const position = () => (video ? (state.offset || 0) + video.currentTime : 0);
+  const length = () => state.duration || (video && isFinite(video.duration) && !item.live ? (state.offset || 0) + video.duration : 0) || (item && item.total) || 0;
+
+  /// Guarda [next]. { id, live, kind, url(da secondi), request, total, at }
+  function open(next) {
+    item = next;
+    item.tries = 0;
+    start(recall(keyOf(item)) === 'convert' ? 'convert' : 'direct', item.at || 0);
+  }
+
+  function start(mode, at) {
+    close();
+    const mine = turn, alive = () => mine === turn;
+    state = { mode, offset: 0, started: false };
+    video = document.createElement('video');
+    video.playsInline = true;
+    video.autoplay = true;
+    video.volume = volume / 100;
+    video.muted = muted;
+    $('video-box').replaceChildren(video);
+    on.notice(null, mode === 'convert' ? 'Preparo il video per il browser…' : 'Un momento…');
+    const failed = (why) => { if (alive()) trouble(why); };
+    video.onerror = () => failed(video && video.error && video.error.message);
+    video.onended = () => {
+      if (!alive()) return;
+      if (item.live) failed('Il flusso si è interrotto.');
+      else on.ended();
+    };
+    video.onplaying = () => {
+      if (!alive()) return;
+      on.notice(null, '');
+      if (!state.started) {
+        state.started = true;
+        if (probe) { probe.abort(); probe = null; }
+        later(20000, () => { item.tries = 0; });
+        if (mode === 'direct' && recall(keyOf(item)) !== 'direct') later(2500, () => { if (alive()) missing(alive); });
+      }
+      on.change();
+    };
+    for (const e of ['pause', 'play', 'volumechange', 'loadedmetadata', 'resize']) video.addEventListener(e, () => { if (alive()) on.change(); });
+    video.onwaiting = () => { if (alive() && state.started && !video.paused) on.notice(null, 'Un momento…'); };
+    video.ontimeupdate = () => { if (alive()) { on.progress(); if (!video.paused && !video.seeking) on.notice(null, ''); } };
+    watch(alive, failed);
+    (mode === 'convert' ? converted(at, alive) : direct(at, alive))
+      .then(() => (alive() ? video.play() : null))
+      .catch((e) => {
+        if (!alive() || e.name === 'AbortError') return;
+        if (e.name === 'NotAllowedError') { on.notice('Il browser aspetta un tuo clic.', '', [['Guarda', () => { on.notice(null, ''); video.play(); }]]); return; }
+        if (e.official) { close(); on.official(e.official); return; }
+        if (e.final) give(e.message); else failed(e.message);
+      });
+  }
+
+  /// Formato di un canale che l'indirizzo non dice: lo dice il server
+  /// aprendolo. La richiesta resta aperta finché il video non parte, così il
+  /// server riusa lo stesso collegamento.
+  async function sniff(url, alive) {
+    probe = new AbortController();
+    const r = await fetch(url, { signal: probe.signal });
+    if (!alive()) return null;
+    if (!r.ok) {
+      const data = await r.json().catch(() => ({}));
+      throw Object.assign(new Error(data.message || 'Il canale non risponde.'), { official: data.official, final: true });
+    }
+    const type = (r.headers.get('content-type') || '').toLowerCase();
+    if (type.includes('mpegurl')) return 'hls';
+    if (r.headers.get('content-length')) return 'file';
+    return type.startsWith('audio/') && !type.includes('mp2t') ? 'native' : 'ts';
+  }
+
+  async function direct(at, alive) {
+    const url = item.url(at);
+    let kind = item.kind;
+    if (!kind) kind = await sniff(url, alive);
+    if (!alive()) return;
+    if (kind === 'hls') return hls(url, alive, at);
+    if (kind === 'ts' && item.live) return ts(url, alive);
+    // Un file: il browser legge MP4 e WebM; gli altri contenitori no.
+    if (kind === 'file' && item.format && !['mp4', 'm4v', 'mov', 'webm', 'mp3', 'm4a'].includes(item.format)) throw new Error('contenitore');
+    if (kind === 'ts') throw new Error('contenitore');
+    if (at > 0 && item.shift) state.offset = at;
+    else if (at > 0) video.addEventListener('loadedmetadata', () => { if (alive()) video.currentTime = at; }, { once: true });
+    video.src = url;
+  }
+
+  async function hls(url, alive, at) {
+    await script('web/hls.js');
+    if (!alive()) return;
+    if (!Hls.isSupported()) {
+      // iPhone e iPad vecchi lo leggono da sé.
+      if (!video.canPlayType('application/vnd.apple.mpegurl')) throw Object.assign(new Error('Questo browser è troppo vecchio per guardare i canali.'), { final: true });
+      video.src = url;
+      return;
+    }
+    if (item.shift) state.offset = at;
+    engine = new Hls({ startPosition: item.live ? -1 : state.mode === 'convert' || item.shift ? 0 : at, backBufferLength: 60, maxBufferLength: 30, enableWorker: false, manifestLoadingMaxRetry: 2, renderTextTracksNatively: true });
+    const mine = engine;
+    let healed = false;
+    engine.on(Hls.Events.BUFFER_CODECS, (_, d) => { state.video = (d.video && d.video.codec) || state.video; state.sound = (d.audio && d.audio.codec) || state.sound; state.known = true; });
+    engine.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => { if (alive()) on.change(); });
+    engine.on(Hls.Events.ERROR, (_, d) => {
+      if (!alive() || !d.fatal) return;
+      if (d.type === Hls.ErrorTypes.MEDIA_ERROR && state.started && !healed) { healed = true; mine.recoverMediaError(); return; }
+      // Fuori dal suo evento: lì dentro non si può chiudere.
+      setTimeout(() => { if (alive()) trouble(d.details); });
+    });
+    engine.loadSource(url);
+    engine.attachMedia(video);
+  }
+
+  async function ts(url, alive) {
+    await script('tv/mpegts.js');
+    if (!alive()) return;
+    if (!window.mpegts || !mpegts.isSupported()) throw new Error('mse');
+    engine = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: new URL(url, location.href).href }, { enableWorker: false, lazyLoad: false, autoCleanupSourceBuffer: true, liveBufferLatencyChasing: false });
+    engine.on(mpegts.Events.ERROR, (type, detail) => setTimeout(() => { if (alive()) trouble(String(detail)); }));
+    engine.on(mpegts.Events.MEDIA_INFO, (i) => { state.video = i.videoCodec; state.sound = i.audioCodec; state.known = true; });
+    engine.attachMediaElement(video);
+    engine.load();
+  }
+
+  async function ask(at, plain) {
+    const r = await fetch('web/play', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + player.token },
+      body: JSON.stringify({ ...item.request(at), caps: plain ? [] : caps, ...(item.track === undefined ? {} : { audio: item.track }) }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(d.message || 'Il server non risponde.'), { official: d.official, code: d.error, final: d.error !== 'failed' && d.error !== 'slow' });
+    return d;
+  }
+
+  async function converted(at, alive) {
+    const d = await ask(at, item.plain);
+    if (!alive()) { drop(d.key); return; }
+    await take(d, at, alive);
+  }
+
+  async function take(d, at, alive) {
+    session = d.key;
+    // Un replay comincia già dal punto giusto: la durata non è del pezzo.
+    Object.assign(state, { offset: at, duration: item.shift ? item.total : d.duration, tracks: d.tracks, track: d.audio, heavy: !d.copyVideo, sound: d.audioCodec, video: d.video, copyAudio: d.copyAudio });
+    if (!d.copyVideo || !d.copyAudio) note(keyOf(item), 'convert');
+    on.notice(null, 'Un momento…');
+    await hls(d.url, alive, at);
+    // Per `hls` un replay ha già spostato l'inizio: qui vale lo stesso punto.
+    state.offset = at;
+    on.change();
+  }
+
+  /// Va, ma forse manca l'immagine o l'audio: formati che il browser salta
+  /// senza dirlo. Decide il server, guardando che cosa c'è davvero.
+  async function missing(alive) {
+    const noPicture = !video.videoWidth;
+    const noSound = (state.known && !state.sound) || (video.webkitAudioDecodedByteCount === 0) || video.mozHasAudio === false;
+    if (!noPicture && !noSound) return;
+    const at = item.live ? 0 : position();
+    let d;
+    try { d = await ask(at); } catch { return; }
+    // Non c'era nulla da convertire: è una radio, o un video muto.
+    if (!alive() || (d.copyVideo && d.copyAudio && (noPicture ? !d.video : d.audio === null))) { drop(d.key); if (alive()) note(keyOf(item), 'direct'); return; }
+    if (engine) { try { engine.destroy(); } catch { /* già chiuso */ } engine = null; }
+    state.mode = 'convert';
+    state.started = false;
+    state.known = false;
+    await take(d, at, alive).then(() => { if (alive()) return video.play(); }).catch(() => { if (alive()) trouble(); });
+  }
+
+  /// Qualcosa non va: prima si prova a convertire, poi a convertire tutto, poi
+  /// si riprova con calma. Alla fine lo si dice.
+  function trouble(why) {
+    const at = item.live ? 0 : position() || item.at || 0, { mode, started } = state;
+    const ran = started && recall(keyOf(item)) !== undefined;
+    close();
+    if (mode === 'direct' && !(started && item.live && item.tries === 0 && !/decod|codec|append|media/i.test(why || ''))) { state.mode = 'convert'; start('convert', at); return; }
+    if (mode === 'convert' && !started && !item.plain && caps.length) { item.plain = true; start('convert', at); return; }
+    if (++item.tries > 3) { give(why && /[a-z] /i.test(why) && !/[{}_]/.test(why) ? why : 'Il flusso si interrompe di continuo.'); return; }
+    on.notice(null, ran ? 'Il segnale si è interrotto. Riprovo…' : 'Riprovo…');
+    later(1500 * item.tries, () => start(mode, at));
+  }
+
+  function give(message) {
+    const at = item.live ? 0 : position() || item.at || 0;
+    close();
+    note(keyOf(item), null);
+    on.notice(message, '', [['Riprova', () => { item.tries = 0; item.plain = false; start('direct', at); }], ...(on.other ? on.other(item) : [])]);
+    on.change();
+  }
+
+  /// Un video può fermarsi senza dare errore.
+  function watch(alive, failed) {
+    let last = -1, still = 0;
+    const look = () => {
+      if (!alive()) return;
+      if (video.paused && state.started) still = 0;
+      else if (video.currentTime !== last) { still = 0; last = video.currentTime; } else still++;
+      // Una conversione può metterci di più a partire.
+      if (still >= (state.started ? 6 : state.mode === 'convert' ? 16 : 7)) { failed('Il canale non manda più niente.'); return; }
+      later(3000, look);
+    };
+    later(3000, look);
+  }
+
+  function seek(to) {
+    if (!video || !item || item.live) return;
+    to = Math.max(0, Math.min(to, (length() || Infinity) - 2));
+    const inside = to - (state.offset || 0);
+    let ready = state.mode === 'direct' && !item.shift;
+    for (let i = 0; i < video.buffered.length; i++) if (inside >= video.buffered.start(i) && inside < video.buffered.end(i)) ready = true;
+    if (ready) { video.currentTime = inside; return; }
+    // Più in là di quanto è pronto: si ricomincia da quel punto.
+    start(state.mode, to);
+  }
+
+  addEventListener('pagehide', () => { drop(session); session = null; });
+
+  return {
+    token: null, caps, open, close, seek, position, length,
+    listen(to) { on = to; },
+    get item() { return item; },
+    get video() { return video; },
+    get state() { return state; },
+    get engine() { return engine; },
+    get volume() { return volume; },
+    get muted() { return muted; },
+    stop() { close(); item = null; },
+    toggle() { if (video) { if (video.paused) video.play().catch(() => {}); else video.pause(); } },
+    setVolume(v) { volume = Math.max(0, Math.min(100, v)); muted = false; store.set('palinsestra-web-volume', volume); if (video) { video.volume = volume / 100; video.muted = false; } on.change(); },
+    mute() { muted = !muted; if (video) video.muted = muted; on.change(); },
+    /// Le lingue dell'audio: { list: [{ id, name }], now }.
+    audio() {
+      const name = (code, i) => { try { return code ? new Intl.DisplayNames('it', { type: 'language' }).of(code) : 'Audio ' + (i + 1); } catch { return code; } };
+      if (state.mode === 'convert' && state.tracks) return { list: state.tracks.map((t, i) => ({ id: t.index, name: name(t.language, i) })), now: state.track };
+      if (engine && engine.audioTracks) return { list: engine.audioTracks.map((t, i) => ({ id: i, name: t.name || name(t.lang, i) })), now: engine.audioTrack };
+      return { list: [], now: 0 };
+    },
+    setAudio(id) {
+      if (state.mode === 'convert') { item.track = id; start('convert', item.live ? 0 : position()); } else if (engine) engine.audioTrack = id;
+    },
+  };
+})();

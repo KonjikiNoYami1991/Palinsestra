@@ -35,6 +35,32 @@ library;
   }
   File('server/lib/src/tv_page.dart').writeAsStringSync('$page');
 
+  final web = StringBuffer('''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Generato da tools/embed_tv.dart: si modificano i file in server/web/.
+
+/// Le pagine del server: per guardare dal browser (`/`) e per amministrare
+/// (`/admin`).
+library;
+''');
+  for (final (name, file) in [
+    ('webHtml', 'index.html'),
+    ('webCss', 'app.css'),
+    ('webAppJs', 'app.js'),
+    ('webPlayerJs', 'player.js'),
+    ('webLibraryJs', 'library.js'),
+    ('adminHtml', 'admin.html'),
+    ('adminCss', 'admin.css'),
+    ('adminJs', 'admin.js'),
+  ]) {
+    final text = File('server/web/$file').readAsStringSync();
+    if (text.contains("'''")) throw StateError("$file contiene '''");
+    web.write("\nconst $name = r'''\n$text''';\n");
+  }
+  File('server/lib/src/web_page.dart').writeAsStringSync('$web');
+
   final remote = StringBuffer('''
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
@@ -84,15 +110,21 @@ const lcnData = {
   lcn.write("\nconst lcnUnnumbered =\n    r'''$none''';\n");
   File('packages/backend_core/lib/src/lcn_data.dart').writeAsStringSync('$lcn');
 
-  final js = File('third_party/mpegts/mpegts.js').readAsBytesSync();
+  _library('mpegts', 'mpegts.js', 'mpegts/mpegts.js', 'mpegts/LICENSE');
+  _library('hls', 'hls.js', 'hls/hls.min.js', 'hls/LICENSE');
+}
+
+/// Una libreria JavaScript di altri, compressa: `<name>JsGz`.
+void _library(String name, String title, String file, String license) {
+  final js = File('third_party/$file').readAsBytesSync();
   final text = base64.encode(GZipCodec(level: 9).encode(js));
   final out = StringBuffer('''
 // SPDX-License-Identifier: Apache-2.0
 // Generato da tools/embed_tv.dart: non modificare a mano.
-// mpegts.js, licenza in third_party/mpegts/LICENSE.
+// $title, licenza in third_party/$license.
 
-/// mpegts.js compresso con gzip, in base64.
-const mpegtsJsGz =
+/// $title compresso con gzip, in base64.
+const ${name}JsGz =
 ''');
   for (var i = 0; i < text.length; i += 100) {
     final end = i + 100 < text.length ? i + 100 : text.length;
@@ -100,5 +132,5 @@ const mpegtsJsGz =
       "    '${text.substring(i, end)}'${end == text.length ? ';' : ''}",
     );
   }
-  File('server/lib/src/mpegts_js.dart').writeAsStringSync('$out');
+  File('server/lib/src/${name}_js.dart').writeAsStringSync('$out');
 }

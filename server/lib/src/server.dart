@@ -11,11 +11,12 @@ import 'package:library_core/library_core.dart';
 import 'package:stream_core/stream_core.dart';
 
 import 'access.dart';
-import 'admin_page.dart';
 import 'backup.dart';
 import 'config.dart';
+import 'convert.dart';
 import 'devices.dart';
 import 'films.dart';
+import 'hls_js.dart';
 import 'lists.dart';
 import 'mpegts_js.dart';
 import 'settings.dart';
@@ -26,6 +27,7 @@ import 'users.dart';
 import 'vault.dart';
 import 'viewing.dart';
 import 'vpn_keys.dart';
+import 'web_page.dart';
 
 /// Errore da mandare al client come JSON.
 final class ApiError implements Exception {
@@ -149,17 +151,8 @@ final class PalinsestraServer {
     before: Duration(minutes: settings.marginBefore),
     after: Duration(minutes: settings.marginAfter),
     free: _free,
-    streamUrl: (id) => Uri(
-      scheme: 'http',
-      host: _http.address.address == '0.0.0.0'
-          ? '127.0.0.1'
-          : _http.address.address == '::'
-          ? '::1'
-          : _http.address.address,
-      port: port,
-      path: '/stream/$id',
-      query: 'token=${tokens.player}',
-    ),
+    streamUrl: (id) =>
+        _self.replace(path: '/stream/$id', query: 'token=${tokens.player}'),
   );
   late final SharedStates shared = SharedStates(
     Directory('${config.dataDir.root}/sync'),
@@ -204,6 +197,22 @@ final class PalinsestraServer {
     log: _log,
   );
   Timer? _installerIdle;
+
+  /// Prepara per i browser i flussi che da soli non leggono.
+  late final Converter converter = Converter(
+    folder: Directory('${config.dataDir.cache}/web'),
+    local: (path) => _self.resolve(
+      path.contains('{token}')
+          ? path.replaceFirst('{token}', _inside)
+          : '$path${path.contains('?') ? '&' : '?'}token=$_inside',
+    ),
+    maxVideo: () => settings.maxConversions,
+    log: _log,
+  );
+
+  /// Chiave di ffmpeg, che legge dal server stesso: vive solo in memoria, così
+  /// nell'elenco dei processi non compare mai un token vero.
+  final _inside = newToken();
   final _listsPage = ListsPageTokens();
   final pairing = TvPairing();
   final HttpServer _http;
@@ -225,6 +234,18 @@ final class PalinsestraServer {
   GroupNode? _tree;
 
   int get port => _http.port;
+
+  /// Il server visto da questa macchina.
+  Uri get _self => Uri(
+    scheme: 'http',
+    host: switch (_http.address.address) {
+      '0.0.0.0' => '127.0.0.1',
+      '::' => '::1',
+      final address => address,
+    },
+    port: port,
+    path: '/',
+  );
 
   Future<void> _load() async {
     try {
@@ -270,6 +291,7 @@ final class PalinsestraServer {
     _installerIdle?.cancel();
     await installer.close();
     films.close();
+    await converter.close();
     await auto.close();
     await recorder.close();
     await hub.close();
@@ -302,6 +324,13 @@ final class PalinsestraServer {
         e.message,
         official: e.official,
       );
+    } on ConversionException catch (e) {
+      res.statusCode = HttpStatus.badGateway;
+      await _json(res, {
+        'error': e.code,
+        'message': e.message,
+        'official': ?e.official,
+      });
     } on XtreamException catch (e) {
       await _error(res, HttpStatus.badGateway, 'catalogue', e.message);
     } on VaultReadOnlyException catch (e) {
@@ -367,7 +396,19 @@ final class PalinsestraServer {
     }
     switch (path) {
       case []:
-        return _asset(req, 'text/html', adminHtml);
+        return _asset(req, 'text/html', webHtml, policy: _tvPolicy);
+      case ['web', ...final rest]:
+        return _web(req, rest);
+      case ['admin']:
+        if (req.uri.path.endsWith('/')) {
+          return req.response.redirect(Uri(path: '../admin'));
+        }
+        return _asset(
+          req,
+          'text/html',
+          adminHtml,
+          policy: '$_adminPolicy; img-src data:',
+        );
       // La scaricano telefoni e TV, che non hanno chiavi d'accesso.
       case ['installa', ...final rest]:
         if (rest.isEmpty && !req.uri.path.endsWith('/')) {
@@ -405,7 +446,7 @@ final class PalinsestraServer {
       case ['tv', 'guide.js']:
         return _asset(req, 'text/javascript', tvGuideJs);
       case ['tv', 'mpegts.js']:
-        return _mpegts(req);
+        return _library64(req, mpegtsJsGz);
       case ['tv', 'pair']:
         _allow(req, const {'POST'});
         final (:code, :key) = pairing.begin();
@@ -420,7 +461,10 @@ final class PalinsestraServer {
       case ['tv', 'channels']:
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
-        return _json(req.response, _tvChannels(viewer));
+        return _json(
+          req.response,
+          _tvChannels(viewer, all: req.uri.queryParameters['all'] == '1'),
+        );
       case ['tv', 'now']:
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
@@ -609,6 +653,9 @@ final class PalinsestraServer {
         control: header != null && level.index >= AccessLevel.control.index,
       );
     }
+    if (given != null && sameToken(given, _inside)) {
+      return _Viewer(_inside, null);
+    }
     if (given != null) {
       if (users.byToken(given) case final u?) return _Viewer(u.token, u);
       if (header != null) {
@@ -667,9 +714,9 @@ final class PalinsestraServer {
     return req.response.close();
   }
 
-  Future<void> _mpegts(HttpRequest req) {
+  Future<void> _library64(HttpRequest req, String zipped) {
     _allow(req, const {'GET', 'HEAD'});
-    final bytes = base64.decode(mpegtsJsGz);
+    final bytes = base64.decode(zipped);
     req.response.headers
       ..set(HttpHeaders.contentTypeHeader, 'text/javascript; charset=utf-8')
       ..set(HttpHeaders.contentEncodingHeader, 'gzip')
@@ -1044,6 +1091,99 @@ final class PalinsestraServer {
     } on Object {
       // Client andato via.
     }
+  }
+
+  // ------------------------------------------------------------ dal browser
+
+  /// La pagina per guardare e ciò che le serve.
+  Future<void> _web(HttpRequest req, List<String> path) async {
+    switch (path) {
+      case ['app.css']:
+        return _asset(req, 'text/css', webCss);
+      case ['app.js']:
+        return _asset(req, 'text/javascript', webAppJs);
+      case ['player.js']:
+        return _asset(req, 'text/javascript', webPlayerJs);
+      case ['library.js']:
+        return _asset(req, 'text/javascript', webLibraryJs);
+      case ['hls.js']:
+        return _library64(req, hlsJsGz);
+      case ['me']:
+        final viewer = _viewer(req);
+        _allow(req, const {'GET'});
+        return _json(req.response, {
+          'token': viewer.token,
+          'control': ?(viewer.control ? _controlFor(viewer.token) : null),
+          'name': viewer.user?.name,
+          'admin': tokens.levelOf(_headerToken(req)) == AccessLevel.admin,
+        });
+      case ['play']:
+        _allow(req, const {'POST'});
+        final viewer = _viewer(req);
+        return _json(req.response, await _prepare(await _body(req), viewer));
+      case ['play', final key]:
+        _allow(req, const {'DELETE'});
+        converter.leave(key);
+        return _json(req.response, const <String, Object?>{});
+      case ['play', final key, final name]:
+        _allow(req, const {'GET', 'HEAD'});
+        final part = await converter.read(key, name) ?? (throw _notFound);
+        req.response.headers
+          ..set(HttpHeaders.contentTypeHeader, part.type)
+          ..set(HttpHeaders.cacheControlHeader, 'no-store');
+        req.response.contentLength = part.bytes.length;
+        if (req.method == 'GET') req.response.add(part.bytes);
+        return req.response.close();
+    }
+    throw _notFound;
+  }
+
+  /// Prepara un canale, un replay, un film o una registrazione per un browser
+  /// che da solo non lo legge. Solo ciò che [viewer] può già vedere.
+  Future<Map<String, Object?>> _prepare(
+    Map<String, Object?> body,
+    _Viewer viewer,
+  ) async {
+    final id = _text(body, 'id') ?? (throw _notFound);
+    final at = (_typed<num>(body, 'at') ?? 0).toDouble();
+    final caps = _typed<List<Object?>>(body, 'caps') ?? const [];
+    if (!at.isFinite || at < 0 || at > 1e6 || caps.length > 20) {
+      throw const ApiError(400, 'invalid', 'at, caps: valori non validi');
+    }
+    final kind = _text(body, 'kind');
+    final String path;
+    switch (kind) {
+      case 'channel' || 'replay':
+        final c = _library[id];
+        if (c == null || !viewer.sees(c)) throw _notFound;
+        final start = _typed<int>(body, 'start');
+        final end = _typed<int>(body, 'end');
+        path = kind == 'channel'
+            ? 'stream/$id'
+            : 'replay/$id?start=$start&end=$end';
+      case 'movie' || 'series':
+        final format = _text(body, 'format') ?? 'mp4';
+        final n = int.tryParse(id);
+        if (n == null ||
+            !RegExp(r'^[A-Za-z0-9]{1,8}$').hasMatch(format) ||
+            await films.channel(viewer.user, _kind(kind), n, format) == null) {
+          throw _notFound;
+        }
+        path = '$kind/web/{token}/$n.$format';
+      case 'recording':
+        final r = recorder[id];
+        if (r == null || !_seesRecording(viewer, r)) throw _notFound;
+        path = 'recordings/${r.id}';
+      default:
+        throw const ApiError(400, 'invalid', 'kind: valore sconosciuto');
+    }
+    return converter.open(
+      path,
+      live: kind == 'channel' && tvKind(_library[id]!, hub.resolver) != 'file',
+      at: at,
+      caps: caps.whereType<String>().toSet(),
+      audio: _typed<int>(body, 'audio'),
+    );
   }
 
   // --------------------------------------------------- replay, film e serie
@@ -1673,6 +1813,12 @@ final class PalinsestraServer {
         'minFree': recorder.minFree,
       },
       'pluginResolver': hub.resolver != null,
+      'webUrl': '$base/#entra=${tokens.control}',
+      'conversion': {
+        'available': await converter.available,
+        'active': converter.active,
+        'video': converter.heavy,
+      },
       'streams': [
         for (final s in hub.active)
           {
@@ -1862,18 +2008,21 @@ final class PalinsestraServer {
 
   /// Canali che la TV può vedere. I numeri seguono la regola di
   /// [ChannelNumbers]: con `numbered` falso vale la posizione nell'elenco.
-  Map<String, Object?> _tvChannels(_Viewer viewer) {
-    final all = _library.channels;
+  ///
+  /// Con [all] ci sono anche quelli che non si possono vedere, col perché:
+  /// chi guarda dal browser non deve chiedersi dove siano finiti.
+  Map<String, Object?> _tvChannels(_Viewer viewer, {bool all = false}) {
+    final listed = _library.channels;
     final numbers = _library.numbers;
     final channels = <Object?>[];
     final seen = <ChannelKey>{};
     var skipped = 0;
-    for (final c in all) {
+    for (final c in listed) {
       if (!viewer.sees(c)) continue;
       final official = c.official;
       if (c.relayable(hub.resolver).isEmpty && official == null) {
         skipped++;
-        continue;
+        if (!all) continue;
       }
       final primary = c.node.primary;
       final versions = c.node.variants.length < 2
@@ -1889,6 +2038,7 @@ final class PalinsestraServer {
         'group': c.group,
         'logo': c.node.primary.entry.tvgLogo,
         'kind': tvKind(c, hub.resolver),
+        if (all) 'blocked': ?_blocked(c),
         // Non passa dal server: la TV apre l'app o la pagina ufficiale.
         if (c.relayable(hub.resolver).isEmpty) 'official': ?official?.toLink(),
         // Già mostrato in un altro gruppo.
@@ -1910,7 +2060,7 @@ final class PalinsestraServer {
     }
     return {
       'channels': channels,
-      'numbered': all.any((c) => numbers.of(c.node) != null),
+      'numbered': listed.any((c) => numbers.of(c.node) != null),
       'skipped': skipped,
       // Che cosa può fare questo dispositivo, oltre a guardare.
       'features': {
@@ -1919,6 +2069,19 @@ final class PalinsestraServer {
         'vpn': viewer.user == null && vpn.profiles.isNotEmpty,
       },
     };
+  }
+
+  /// Perché il server non può dare un canale a un browser (`null` = può).
+  String? _blocked(ServedChannel c) {
+    if (c.official != null) return null;
+    final v = c.relayable(hub.resolver).firstOrNull;
+    final url = (v ?? c.node.primary).entry.streamUrl.trim();
+    if (v != null) {
+      final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
+      return path.endsWith('.mpd') ? 'dash' : null;
+    }
+    if (c.node.primary.drm != null) return 'drm';
+    return url.startsWith('plugin:') ? 'plugin' : 'protocol';
   }
 
   /// In onda e a seguire, solo per i canali sullo schermo (`ids`).
@@ -2317,6 +2480,8 @@ final class PalinsestraServer {
           'providerLinks': u.providerLinks,
           'playlistUrl': '$base/playlist.m3u?token=${u.token}',
           'guideUrl': '$base/epg.xml.gz?token=${u.token}',
+          // Dopo «#» l'indirizzo non arriva mai a un server né a un registro.
+          'webUrl': '$base/#entra=${_controlFor(u.token) ?? u.token}',
         },
     ];
   }

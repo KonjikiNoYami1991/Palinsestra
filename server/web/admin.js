@@ -1,329 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Pagina di amministrazione: tre risorse statiche, senza dipendenze né
-/// richieste verso l'esterno. I dati arrivano dall'API e si scrivono sempre
-/// come testo (`textContent`), mai come HTML.
-library;
-
-const adminHtml = '''
-<!DOCTYPE html>
-<html lang="it">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<title>Palinsestra Server</title>
-<link rel="stylesheet" href="admin.css">
-</head>
-<body>
-<header><h1>Palinsestra Server</h1><button id="logout" hidden>Esci</button></header>
-<p id="message" role="status" aria-live="polite"></p>
-<main>
-<form id="login">
-  <h2>Accesso</h2>
-  <label for="token">Token di amministrazione</label>
-  <input id="token" type="password" autocomplete="current-password" required aria-describedby="token-help">
-  <p id="token-help">È nel file <code>server-token</code> della cartella dei dati, oppure in <code>PALINSESTRA_TOKEN</code>.</p>
-  <button>Entra</button>
-</form>
-<div id="panel" hidden>
-  <section aria-labelledby="h-links">
-    <h2 id="h-links">Indirizzi per i player</h2>
-    <p>Incollali in Kodi, VLC o in qualsiasi lettore. Chi li ha può guardare i canali, ma non cambiare le impostazioni.</p>
-    <label for="playlist-url">Playlist M3U</label>
-    <div class="row"><input id="playlist-url" readonly><button type="button" data-copy="playlist-url">Copia playlist</button></div>
-    <label for="guide-url">Guida XMLTV</label>
-    <div class="row"><input id="guide-url" readonly><button type="button" data-copy="guide-url">Copia guida</button></div>
-  </section>
-  <section aria-labelledby="h-users">
-    <h2 id="h-users">Utenti</h2>
-    <p>Facoltativi: ognuno ha i suoi indirizzi e vede solo ciò che gli interessa. Gli indirizzi qui sopra restano per tutti e mostrano tutto.</p>
-    <ul id="users"></ul>
-    <form id="edit-user" hidden aria-labelledby="h-edit-user">
-      <h3 id="h-edit-user" tabindex="-1"></h3>
-      <label for="user-playlist">La sua playlist M3U</label>
-      <div class="row"><input id="user-playlist" readonly><button type="button" data-copy="user-playlist">Copia playlist</button></div>
-      <label for="user-guide">La sua guida XMLTV</label>
-      <div class="row"><input id="user-guide" readonly><button type="button" data-copy="user-guide">Copia guida</button></div>
-      <label for="user-rename">Nome</label>
-      <input id="user-rename" required maxlength="60" autocomplete="off">
-      <label class="check"><input type="checkbox" id="user-recordings"> Vede le registrazioni</label>
-      <label class="check"><input type="checkbox" id="user-films"> Vede film e serie</label>
-      <label class="check"><input type="checkbox" id="user-record"> Può registrare, dalle TV e dalle app collegate con il suo indirizzo</label>
-      <label class="check"><input type="checkbox" id="user-providerLinks"> Vede il link originale dei canali, con le credenziali del tuo abbonamento se ci sono</label>
-      <fieldset>
-        <legend>Gruppi da nascondere (con i loro sottogruppi)</legend>
-        <div id="user-groups"></div>
-      </fieldset>
-      <button>Salva preferenze</button>
-      <button type="button" id="user-token" class="plain">Cambia i suoi indirizzi</button>
-      <button type="button" id="user-close" class="plain">Chiudi</button>
-    </form>
-    <form id="add-user">
-      <h3>Aggiungi un utente</h3>
-      <label for="user-name">Nome</label>
-      <input id="user-name" required maxlength="60" autocomplete="off">
-      <button>Aggiungi utente</button>
-    </form>
-  </section>
-  <section aria-labelledby="h-tv">
-    <h2 id="h-tv">Collega una TV</h2>
-    <p>Sulla TV LG apri l'app Palinsestra, oppure <code id="tv-url"></code> nel browser; su Android TV, Fire TV e nelle altre app scegli «Aggiungi playlist», «Server Palinsestra» e poi «Collega con un codice». Compare un codice di sei cifre da scrivere qui. La TV potrà anche registrare (per un utente, se glielo permetti). Una TV collegata prima di questa versione va ricollegata.</p>
-    <form id="pair-tv">
-      <label for="tv-code">Codice mostrato dalla TV</label>
-      <input id="tv-code" required inputmode="numeric" maxlength="9" autocomplete="off">
-      <label for="tv-user">Chi la usa</label>
-      <select id="tv-user"></select>
-      <button>Collega la TV</button>
-    </form>
-  </section>
-  <section aria-labelledby="h-devices">
-    <h2 id="h-devices">Dispositivi con le stesse playlist</h2>
-    <p>TV LG, Android TV, telefoni e computer dove Palinsestra ha le sue playlist: il server le tiene uguali alle proprie, nei due sensi, con gruppi e ordine dei canali. Se un dispositivo è spento, le modifiche gli arrivano quando riapre Palinsestra. Non serve a chi guarda già dal server: vedrebbe tutto doppio.</p>
-    <ul id="devices"></ul>
-    <button type="button" id="device-sync" class="plain" hidden>Confronta adesso</button>
-    <h3>Associa un dispositivo</h3>
-    <p>Lì apri Palinsestra e fatti mostrare il codice: sulla TV LG «Gestisci dal telefono o dal computer», altrove Impostazioni › Altri dispositivi › Collega un dispositivo.</p>
-    <ul id="found"></ul>
-    <button type="button" id="device-search">Cerca in rete</button>
-    <form id="add-device">
-      <label for="device-address">Indirizzo (lo riempie la ricerca, o scrivilo a mano: è quello mostrato col codice)</label>
-      <input id="device-address" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.168.1.50">
-      <label for="device-code">Codice di sei cifre</label>
-      <input id="device-code" required inputmode="numeric" maxlength="9" autocomplete="off">
-      <label class="check"><input type="checkbox" id="device-keep" checked> Tieni uguali le playlist</label>
-      <label class="check"><input type="checkbox" id="device-own"> Ma gruppi nascosti, ordine e playlist spente li decide il dispositivo</label>
-      <p>La prima volta le playlist si uniscono, senza doppioni e senza cancellare nulla; dove le scelte sono diverse valgono quelle del server. Al dispositivo arrivano anche indirizzi e password, senza cifratura: fallo solo nella rete di casa. Chi lo usa vede tutto, anche i gruppi che hai nascosto a un utente: per lui usa «Collega una TV».</p>
-      <button>Associa</button>
-    </form>
-  </section>
-  <section aria-labelledby="h-install">
-    <h2 id="h-install">Installa Palinsestra su TV e telefoni</h2>
-    <p id="install-missing" class="bad" hidden>A questo server manca il componente per installare: aggiornalo.</p>
-    <p>Senza chiavette. Prima dai al server i file d'installazione: <code>palinsestra-standard.apk</code> (Android 10 e successivi), <code>palinsestra-legacy.apk</code> (Android 8 e 9, Fire OS 7) e il file <code>.ipk</code> per le TV LG. Sceglie lui quello giusto.</p>
-    <ul id="install-files"></ul>
-    <label for="install-file">Aggiungi o sostituisci un file</label>
-    <input type="file" id="install-file" accept=".apk,.ipk">
-    <h3>Telefoni, tablet e app Downloader</h3>
-    <p>Apri dal dispositivo, nella rete di casa: <a id="install-url" href="installa/"></a></p>
-    <h3>TV</h3>
-    <label for="install-kind">Che TV è</label>
-    <select id="install-kind"><option value="androidTv">Android TV, Google TV o box</option><option value="fireTv">Fire TV</option><option value="lg">TV LG</option></select>
-    <ol id="install-steps"></ol>
-    <button type="button" id="install-search">Cerca le TV pronte</button>
-    <ul id="install-targets"></ul>
-    <form id="install-form">
-      <label for="install-address">Indirizzo della TV (lo riempie la ricerca)</label>
-      <input id="install-address" required autocomplete="off" inputmode="decimal" placeholder="192.168.1.50">
-      <div id="install-code-field">
-        <label for="install-code" id="install-code-label"></label>
-        <input id="install-code" autocomplete="off" autocapitalize="none" spellcheck="false">
-      </div>
-      <div id="install-port-field">
-        <label for="install-port">Porta accanto al codice (vuota: la trovo io)</label>
-        <input id="install-port" inputmode="numeric" autocomplete="off">
-      </div>
-      <label class="check" id="install-off-field"><input type="checkbox" id="install-off" checked> Alla fine spegni il debug sulla TV</label>
-      <button id="install-go">Installa</button>
-    </form>
-    <p id="install-state" role="status"></p>
-  </section>
-  <section aria-labelledby="h-sources">
-    <h2 id="h-sources">Playlist</h2>
-    <ul id="sources"></ul>
-    <button type="button" id="refresh">Aggiorna tutte</button>
-    <button type="button" id="open-lists" class="plain">Gruppi e ordine dei canali</button>
-    <form id="add-source">
-      <h3>Aggiungi una playlist</h3>
-      <label for="source-name">Nome</label>
-      <input id="source-name" maxlength="200" autocomplete="off">
-      <label for="source-location">Indirizzo, o file nella cartella delle playlist</label>
-      <input id="source-location" required autocomplete="off">
-      <button>Aggiungi playlist</button>
-    </form>
-    <h3>Oppure: le liste di WorldLiveTV</h3>
-    <p>Canali gratuiti, scelti per liste e gruppi: nessun link da cercare. WorldLiveTV è un progetto separato da Palinsestra e funziona dall'Italia. Serve il suo componente sul server.</p>
-    <button type="button" id="wl-open" class="plain">Scegli o cambia le liste di WorldLiveTV</button>
-    <form id="wl-form" hidden>
-      <div id="wl-lists"></div>
-      <button>Aggiungi le liste scelte</button>
-    </form>
-  </section>
-  <section aria-labelledby="h-channels">
-    <h2 id="h-channels">Canali e link</h2>
-    <p>Il link del server va bene per ogni lettore di casa. Quello originale è del fornitore: può contenere utente e password, e all'inizio sono coperti.</p>
-    <form id="find-channel" role="search">
-      <label for="channel-text">Cerca un canale o un gruppo</label>
-      <div class="row"><input id="channel-text" type="search" autocomplete="off"><button>Cerca</button></div>
-    </form>
-    <p id="channel-count" role="status"></p>
-    <ul id="channels"></ul>
-    <button type="button" id="channel-more" class="plain" hidden>Mostra altri</button>
-  </section>
-  <section aria-labelledby="h-vpn">
-    <h2 id="h-vpn">VPN</h2>
-    <p>Il server può far passare da una VPN solo ciò che scegli: vale per tutti i dispositivi collegati, TV comprese. Serve il file <code>.ovpn</code> o <code>.conf</code> del tuo servizio.</p>
-    <p id="vpn-problem" class="bad" hidden></p>
-    <ul id="vpns"></ul>
-    <h3>Che cosa ci passa</h3>
-    <label for="vpn-everything">Tutto il resto passa da</label>
-    <select id="vpn-everything"></select>
-    <ul id="vpn-rules"></ul>
-    <form id="add-vpn-rule">
-      <label for="vpn-target">Canale, gruppo o playlist</label>
-      <input id="vpn-target" list="vpn-targets" required autocomplete="off">
-      <datalist id="vpn-targets"></datalist>
-      <label for="vpn-via">Passa da</label>
-      <select id="vpn-via"></select>
-      <button>Salva la scelta</button>
-    </form>
-    <label class="check"><input type="checkbox" id="vpn-enabled"> VPN accese</label>
-    <label class="check"><input type="checkbox" id="vpn-auto" aria-describedby="vpn-auto-note"> Se un canale non è disponibile da qui, trova da sola la VPN giusta</label>
-    <p id="vpn-auto-note">Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.</p>
-    <form id="add-vpn">
-      <h3>Aggiungi una VPN</h3>
-      <label for="vpn-file">File .ovpn o .conf</label>
-      <input id="vpn-file" type="file" required>
-      <label for="vpn-name">Nome (vuoto = quello del file)</label>
-      <input id="vpn-name" maxlength="200" autocomplete="off">
-      <label for="vpn-user">Nome utente, se la VPN lo chiede (spesso non è l'email dell'abbonamento)</label>
-      <input id="vpn-user" autocomplete="off">
-      <label for="vpn-password">Password, se la VPN la chiede</label>
-      <input id="vpn-password" type="password" autocomplete="off">
-      <button>Aggiungi VPN</button>
-    </form>
-  </section>
-  <section aria-labelledby="h-guides">
-    <h2 id="h-guides">Guide EPG</h2>
-    <ul id="guides"></ul>
-    <form id="add-guide">
-      <h3>Aggiungi una guida</h3>
-      <label for="guide-name">Nome</label>
-      <input id="guide-name" required maxlength="200" autocomplete="off">
-      <label for="guide-location">Indirizzo XMLTV</label>
-      <input id="guide-location" required autocomplete="off">
-      <button>Aggiungi guida</button>
-    </form>
-  </section>
-  <section aria-labelledby="h-streams">
-    <h2 id="h-streams">In visione adesso</h2>
-    <ul id="streams"></ul>
-  </section>
-  <section aria-labelledby="h-recordings">
-    <h2 id="h-recordings">Registrazioni</h2>
-    <p id="space"></p>
-    <ul id="recordings"></ul>
-    <form id="add-recording">
-      <h3>Registra un canale</h3>
-      <p id="rec-margins"></p>
-      <label for="rec-channel">Canale</label>
-      <input id="rec-channel" list="rec-channels" required autocomplete="off">
-      <datalist id="rec-channels"></datalist>
-      <label for="rec-title">Titolo (vuoto = quello della guida)</label>
-      <input id="rec-title" maxlength="200" autocomplete="off">
-      <label for="rec-start">Inizio (vuoto = adesso)</label>
-      <input id="rec-start" type="datetime-local">
-      <label for="rec-minutes">Durata in minuti</label>
-      <input id="rec-minutes" type="number" min="1" max="1440" value="60" required>
-      <button>Registra</button>
-    </form>
-  </section>
-  <section aria-labelledby="h-rules">
-    <h2 id="h-rules">Registrazioni automatiche</h2>
-    <p>Una regola cerca un titolo nella guida e registra da sola ogni nuova puntata dei prossimi 7 giorni. Le repliche si saltano.</p>
-    <ul id="rules"></ul>
-    <form id="add-rule">
-      <h3 id="h-add-rule">Nuova regola</h3>
-      <label for="rule-text">Titolo da cercare</label>
-      <input id="rule-text" required maxlength="200" autocomplete="off">
-      <label for="rule-match">Il titolo</label>
-      <select id="rule-match"><option value="contains">contiene queste parole</option><option value="startsWith">inizia così</option><option value="exact">è proprio questo</option></select>
-      <label class="check"><input type="checkbox" id="rule-everywhere"> Cerca anche in sottotitolo e trama</label>
-      <label for="rule-channel">Solo su un canale (vuoto = tutti)</label>
-      <input id="rule-channel" list="rec-channels" autocomplete="off">
-      <fieldset>
-        <legend>Giorni (nessuno = tutti)</legend>
-        <div id="rule-days" class="days"></div>
-      </fieldset>
-      <label for="rule-from">Inizia dalle (facoltativo)</label>
-      <input id="rule-from" type="time">
-      <label for="rule-to">e non oltre le (facoltativo)</label>
-      <input id="rule-to" type="time">
-      <label for="rule-keep">Registrazioni da tenere: le più vecchie si eliminano (0 = tutte)</label>
-      <input id="rule-keep" type="number" min="0" max="1000" value="0" required>
-      <button type="button" id="rule-preview" class="plain">Che cosa registrerebbe?</button>
-      <button>Salva regola</button>
-      <ul id="rule-found" hidden></ul>
-    </form>
-  </section>
-  <section aria-labelledby="h-settings">
-    <h2 id="h-settings">Impostazioni generali</h2>
-    <p>Valgono per tutti e da subito, senza riavviare. Un campo vuoto torna al valore di partenza.</p>
-    <form id="settings">
-      <label for="set-recordingsDir">Cartella delle registrazioni</label>
-      <input id="set-recordingsDir" autocomplete="off" aria-describedby="set-dir-help">
-      <p id="set-dir-help">Percorso intero sul server. Con Docker la cartella va prima collegata al container. Le registrazioni già fatte restano dove sono e continuano a comparire.</p>
-      <label for="set-minFreeGb">Spazio da lasciare sempre libero (GB)</label>
-      <input id="set-minFreeGb" type="number" min="1" max="100000">
-      <label for="set-marginBefore">Minuti in più prima di ogni registrazione (0 = nessuno)</label>
-      <input id="set-marginBefore" type="number" min="0" max="60" aria-describedby="set-margin-help">
-      <label for="set-marginAfter">Minuti in più dopo ogni registrazione (0 = nessuno)</label>
-      <input id="set-marginAfter" type="number" min="0" max="180" aria-describedby="set-margin-help">
-      <p id="set-margin-help">Per i programmi che cominciano prima o finiscono tardi. Valgono per le prossime registrazioni: quelle già in elenco non cambiano.</p>
-      <label for="set-backupHours">Backup automatico ogni quante ore (0 = mai)</label>
-      <input id="set-backupHours" type="number" min="0" max="2160">
-      <label for="set-backupKeep">Copie di backup da tenere</label>
-      <input id="set-backupKeep" type="number" min="1" max="365">
-      <button>Salva impostazioni</button>
-    </form>
-  </section>
-  <section aria-labelledby="h-backups">
-    <h2 id="h-backups">Backup</h2>
-    <ul id="backups"></ul>
-    <button type="button" id="backup">Fai un backup adesso</button>
-  </section>
-</div>
-</main>
-<script src="admin.js"></script>
-</body>
-</html>
-''';
-
-const adminCss = '''
-:root { color-scheme: dark light; --bg: #12161c; --card: #1c222b; --text: #eef1f5; --soft: #b4bdc9; --line: #7a8696; --accent: #7cc4ff; --on-accent: #06243a; --bad: #ffb0a6; }
-@media (prefers-color-scheme: light) { :root { --bg: #f3f5f8; --card: #fff; --text: #171c22; --soft: #4a5564; --line: #6b7685; --accent: #0b5c99; --on-accent: #fff; --bad: #a3261a; } }
-* { box-sizing: border-box; }
-body { margin: 0 auto; max-width: 60rem; padding: 1rem; background: var(--bg); color: var(--text); font: 1rem/1.5 system-ui, sans-serif; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-h1 { font-size: 1.5rem; } h2 { font-size: 1.2rem; margin-top: 0; } h3 { font-size: 1rem; margin: 1.5rem 0 0; }
-section, #login { background: var(--card); border-radius: .75rem; padding: 1.25rem; margin: 0 0 1rem; }
-p { color: var(--soft); max-width: 65ch; } #message:empty { display: none; } #message { color: var(--text); } .bad { color: var(--bad) !important; }
-label { display: block; margin: .75rem 0 .25rem; }
-input, select { width: 100%; min-height: 3rem; padding: .5rem .75rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; }
-input[type=checkbox] { width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
-.check { display: flex; align-items: center; gap: .75rem; min-height: 3rem; margin: 0; overflow-wrap: anywhere; }
-fieldset { margin: .75rem 0 0; border: 1px solid var(--line); border-radius: .5rem; } #user-groups { max-height: 20rem; overflow-y: auto; }
-button { min-height: 3rem; padding: .5rem 1rem; margin-top: .75rem; font: inherit; font-weight: 600; color: var(--on-accent); background: var(--accent); border: 0; border-radius: .5rem; cursor: pointer; }
-li button, .plain { color: var(--text); background: transparent; border: 1px solid var(--line); }
-li button { margin: 0; }
-button:disabled { opacity: .6; cursor: progress; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.days { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
-.row { display: flex; gap: .5rem; } .row button { margin: 0; flex: none; }
-ul { list-style: none; margin: 0; padding: 0; }
-li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 40%, transparent); }
-li div { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; } li small { display: block; color: var(--soft); font-size: .9rem; }
-[hidden] { display: none !important; }
-.links { flex: 1 1 100%; padding: .25rem 0 .5rem; } .links p { margin: .75rem 0 .25rem; } .links code { display: block; padding: .5rem .75rem; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; overflow-wrap: anywhere; user-select: all; }
-.links button { margin: .5rem .5rem 0 0; }
-@media (max-width: 32rem) { .row { flex-direction: column; } }
-''';
-
-const adminJs = r'''
+// Pagina di amministrazione, senza dipendenze né richieste verso l'esterno. I
+// dati arrivano dall'API e si scrivono sempre come testo, mai come HTML.
 'use strict';
 const $ = (id) => document.getElementById(id);
 const KEY = 'palinsestra-token';
+// Fino alla chiusura del browser, o per sempre se chi amministra lo chiede.
+const memory = (kind) => { try { return window[kind].getItem(KEY); } catch { return null; } };
+let admin = memory('sessionStorage') || memory('localStorage') || '';
+function keep(token, always) {
+  admin = token;
+  try {
+    for (const s of [sessionStorage, localStorage]) s.removeItem(KEY);
+    if (token) (always ? localStorage : sessionStorage).setItem(KEY, token);
+  } catch { /* senza memoria si rientra ogni volta */ }
+}
 let timer = null;
 
 function say(text, bad) {
@@ -334,7 +26,7 @@ function say(text, bad) {
 async function api(method, path, body) {
   const res = await fetch('v1/' + path, {
     method,
-    headers: { Authorization: 'Bearer ' + (sessionStorage.getItem(KEY) || '') },
+    headers: { Authorization: 'Bearer ' + admin },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -393,10 +85,42 @@ function showSpace(s) {
       : 'Bastano per ' + (hours < 1 ? 'meno di un\'ora' : 'circa ' + hours + (hours === 1 ? ' ora' : ' ore')) + ' in HD, lasciando liberi ' + size(s.minFree) + '.');
 }
 
+function facts(all) {
+  $('overview').replaceChildren(...Object.entries(all).map(([name, value]) => {
+    const box = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = name;
+    dd.textContent = value;
+    box.append(dt, dd);
+    return box;
+  }));
+}
+
+/// Ciò che chiede attenzione, in cima alla panoramica.
+const alerts = { server: [], sources: [], guides: [] };
+function showAlerts() {
+  const all = [...alerts.server, ...alerts.sources, ...alerts.guides];
+  $('alerts').hidden = !all.length;
+  list('alerts', all.map(([title, text, to]) => ({ title, lines: [[text]], actions: to === 'panoramica' ? [] : [['Apri', async () => { location.hash = to; return 'Ecco.'; }]] })), '');
+}
+
 function showStatus(s) {
   showSpace(s.recordingSpace);
   $('playlist-url').value = s.playlistUrl;
   $('guide-url').value = s.guideUrl;
+  const viewers = s.streams.reduce((n, x) => n + x.clients, 0);
+  facts({
+    Canali: s.ready ? s.channels.toLocaleString('it-IT') : 'li sto caricando…',
+    'Stanno guardando': viewers === 0 ? 'nessuno' : viewers === 1 ? '1 dispositivo' : viewers + ' dispositivi',
+    'Spazio libero': s.recordingSpace.free === null ? 'non si legge' : size(s.recordingSpace.free),
+    'Conversioni per i browser': !s.conversion.available ? 'manca ffmpeg' : s.conversion.active ? s.conversion.active + ' in corso' + (s.conversion.video ? ', ' + s.conversion.video + ' con il video' : ', solo audio o contenitore') : 'nessuna in corso',
+    'Acceso dalle': when(s.startedAt),
+  });
+  alerts.server = [
+    ...(s.conversion.available ? [] : [['Manca ffmpeg: nel browser alcuni canali non si vedranno', 'Rilancia lo script d\'installazione del server, che lo aggiunge.', 'panoramica']]),
+    ...(s.recordingSpace.free !== null && s.recordingSpace.free < s.recordingSpace.minFree ? [['Spazio quasi finito: le registrazioni sono sospese', 'Libera spazio, o cambia cartella nelle impostazioni.', 'impostazioni']] : []),
+    ...(s.ready && !s.channels ? [['Ancora nessun canale', 'Comincia aggiungendo una playlist.', 'playlist']] : []),
+  ];
+  showAlerts();
   list('streams', s.streams.map((x) => ({
     title: x.name,
     lines: [[x.source + ' · ' + (x.clients === 1 ? '1 dispositivo' : x.clients + ' dispositivi') + ' · ' + size(x.bytes) + ' · dalle ' + when(x.since)]],
@@ -601,7 +325,8 @@ function showUsers(all) {
   const chosen = $('tv-user').value;
   $('tv-user').replaceChildren(new Option('Tutti (vede ogni canale)', ''), ...all.map((u) => new Option(u.name, u.id)));
   if (all.some((u) => u.id === chosen)) $('tv-user').value = chosen;
-  $('tv-url').textContent = location.origin + '/tv';
+  $('tv-url').textContent = new URL('tv', location.href).href;
+  $('web-url').textContent = new URL('./', location.href).href;
   list('users', all.map((u) => ({
     title: u.name,
     lines: [[(u.hiddenGroups.length ? (u.hiddenGroups.length === 1 ? '1 gruppo nascosto' : u.hiddenGroups.length + ' gruppi nascosti') : 'Vede tutti i canali') + (u.recordings ? '' : ' · senza registrazioni') + (u.films ? '' : ' · senza film e serie') + (u.record ? '' : ' · non può registrare') + (u.providerLinks ? ' · vede i link originali' : '')]],
@@ -642,6 +367,7 @@ async function editUser(u) {
 function showUserLinks(u) {
   $('user-playlist').value = u.playlistUrl;
   $('user-guide').value = u.guideUrl;
+  $('user-web').value = u.webUrl;
 }
 
 function closeUser() {
@@ -649,7 +375,7 @@ function closeUser() {
   $('edit-user').hidden = true;
 }
 
-const settingKeys = ['recordingsDir', 'minFreeGb', 'marginBefore', 'marginAfter', 'backupHours', 'backupKeep'];
+const settingKeys = ['recordingsDir', 'minFreeGb', 'marginBefore', 'marginAfter', 'maxConversions', 'backupHours', 'backupKeep'];
 
 function showSettings(s) {
   const m = margins(s.marginBefore, s.marginAfter);
@@ -809,6 +535,9 @@ async function loadVpnTargets() {
 }
 
 function showSources(sources) {
+  alerts.sources = sources.filter((s) => s.enabled && s.error).map((s) => ['La playlist «' + s.name + '» non si aggiorna', s.error, 'playlist']);
+  if (!sources.length) $('add-source').parentElement.open = true;
+  showAlerts();
   list('sources', sources.map((s) => ({
     title: s.name,
     lines: [
@@ -835,6 +564,8 @@ async function load() {
   showInstaller(installing);
   showSettings(settings);
   showSources(sources);
+  alerts.guides = guides.filter((g) => g.error).map((g) => ['Una guida non si aggiorna' + (g.fromPlaylist ? '' : ': ' + g.name), g.error, 'guide']);
+  showAlerts();
   list('guides', guides.map((g) => ({
     title: g.fromPlaylist ? 'Dichiarata da una playlist' : g.name,
     lines: [[g.location], ['Importata: ' + when(g.importedAt)], ...(g.error ? [['Errore: ' + g.error, true]] : [])],
@@ -863,7 +594,7 @@ async function enter() {
 
 function logout() {
   closeUser();
-  sessionStorage.removeItem(KEY);
+  keep('');
   clearInterval(timer);
   $('login').hidden = false;
   $('panel').hidden = $('logout').hidden = true;
@@ -871,7 +602,7 @@ function logout() {
 
 $('login').onsubmit = (e) => {
   e.preventDefault();
-  sessionStorage.setItem(KEY, $('token').value.trim());
+  keep($('token').value.trim(), $('remember').checked);
   $('token').value = '';
   enter();
 };
@@ -912,7 +643,7 @@ $('pair-tv').onsubmit = (e) => {
   run(e.submitter, async () => {
     await api('POST', 'tv', { code: $('tv-code').value, user: $('tv-user').value || null });
     $('tv-code').value = '';
-    return 'TV collegata: tra pochi secondi mostra i canali.';
+    return 'Collegato: tra pochi secondi mostra i canali.';
   });
 };
 $('device-search').onclick = async () => {
@@ -933,7 +664,7 @@ $('install-file').onchange = async (e) => {
   e.target.disabled = true;
   say('Carico ' + file.name + '…');
   try {
-    const res = await fetch('v1/installer/files', { method: 'POST', headers: { Authorization: 'Bearer ' + (sessionStorage.getItem(KEY) || '') }, body: file });
+    const res = await fetch('v1/installer/files', { method: 'POST', headers: { Authorization: 'Bearer ' + admin }, body: file });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.message || 'Errore ' + res.status);
     showInstaller(data);
@@ -1020,7 +751,7 @@ $('user-token').onclick = (e) => run(e.target, async () => {
   showUserLinks((await api('POST', 'users/' + editing + '/token')).find((u) => u.id === editing));
   return 'Indirizzi cambiati: dai i nuovi a chi li usa.';
 });
-$('user-close').onclick = () => { closeUser(); $('h-users').scrollIntoView(); };
+$('user-close').onclick = () => { closeUser(); scrollTo(0, 0); };
 $('settings').onsubmit = (e) => {
   e.preventDefault();
   run(e.submitter, async () => {
@@ -1130,5 +861,62 @@ for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () =
   try { await navigator.clipboard.writeText(field.value); say('Copiato.'); }
   catch { say(document.execCommand('copy') ? 'Copiato.' : 'Premi Ctrl+C per copiare.'); }
 };
-if (sessionStorage.getItem(KEY)) enter();
-''';
+
+// ------------------------------------------------------------------ sezioni
+
+// Una sezione alla volta, scelta dal menù; il nome sta nell'indirizzo, così
+// «indietro» e i segnalibri funzionano.
+const pages = [...document.querySelectorAll('#sections > section')];
+const titleOf = (s) => s.querySelector('h2').textContent;
+function showSection() {
+  const now = pages.find((s) => '#' + s.id === location.hash) || pages[0];
+  for (const s of pages) s.hidden = s !== now;
+  for (const a of $('menu').querySelectorAll('a')) if (a.hash === '#' + now.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  scrollTo(0, 0);
+}
+$('menu').replaceChildren(...pages.flatMap((s) => {
+  const a = document.createElement('a');
+  a.href = '#' + s.id;
+  a.textContent = titleOf(s);
+  a.onclick = () => say('');
+  if (!s.dataset.group) return [a];
+  const g = document.createElement('h3');
+  g.textContent = s.dataset.group;
+  return [g, a];
+}));
+addEventListener('hashchange', showSection);
+showSection();
+
+// La ricerca guarda titoli, campi e pulsanti di tutte le sezioni.
+const flat = (t) => t.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+const entries = pages.flatMap((s) => [...s.querySelectorAll('h2, h3, label, summary, legend, button[id], form > button, p')].map((e) => ({ s, e, text: e.textContent.trim() }))).filter((x) => x.text);
+$('find').oninput = () => {
+  const words = flat($('find').value).split(/\s+/).filter(Boolean), used = new Set();
+  const found = !words.length ? [] : entries.filter((x) => words.every((w) => flat(titleOf(x.s) + ' ' + x.text).includes(w)))
+    .sort((a, b) => (a.e.tagName === 'P') - (b.e.tagName === 'P')).filter((x) => (x.e.tagName !== 'P' || !used.has(x.s)) && used.add(x.s)).slice(0, 12);
+  $('menu').hidden = !!words.length;
+  $('matches').hidden = !words.length;
+  $('matches').replaceChildren(...(found.length ? found : [null]).map((x) => {
+    const li = document.createElement('li');
+    if (!x) { li.textContent = 'Niente con queste parole.'; return li; }
+    const b = document.createElement('button'), small = document.createElement('small');
+    b.type = 'button';
+    b.textContent = x.e.tagName === 'H2' || x.e.tagName === 'P' ? titleOf(x.s) : x.text;
+    small.textContent = x.e.tagName === 'P' ? x.text.slice(0, 90) + '…' : x.e.tagName === 'H2' ? '' : titleOf(x.s);
+    b.append(small);
+    b.onclick = () => {
+      $('find').value = '';
+      $('find').oninput();
+      location.hash = x.s.id;
+      showSection();
+      for (let up = x.e.parentElement; up && up !== x.s; up = up.parentElement) if (up.tagName === 'DETAILS') up.open = true;
+      x.e.scrollIntoView({ block: 'center' });
+      const field = x.e.control || (x.e.tagName === 'BUTTON' || x.e.tagName === 'SUMMARY' ? x.e : null);
+      if (field) field.focus();
+    };
+    li.append(b);
+    return li;
+  }));
+};
+
+if (admin) enter();

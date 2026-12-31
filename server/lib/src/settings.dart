@@ -38,6 +38,7 @@ final class ServerSettings {
     'marginAfter': (0, 180),
     'backupHours': (0, 24 * 90),
     'backupKeep': (1, 365),
+    'maxConversions': (0, 16),
   };
 
   String get recordingsDir =>
@@ -49,6 +50,11 @@ final class ServerSettings {
   int get marginAfter => _saved['marginAfter'] as int? ?? defaultMarginAfter;
   static const defaultMarginBefore = 2;
   static const defaultMarginAfter = 10;
+
+  /// Quanti video si convertono insieme per i browser (zero = nessuno).
+  int get maxConversions =>
+      _saved['maxConversions'] as int? ?? defaultMaxConversions;
+  static const defaultMaxConversions = 2;
 
   /// Zero = mai.
   int get backupHours =>
@@ -115,6 +121,7 @@ final class ServerSettings {
     'marginAfter': defaultMarginAfter,
     'backupHours': _config.backupEvery.inHours,
     'backupKeep': _config.backupKeep,
+    'maxConversions': defaultMaxConversions,
   };
 
   Map<String, Object?> toJson() => {
@@ -124,6 +131,7 @@ final class ServerSettings {
     'marginAfter': marginAfter,
     'backupHours': backupHours,
     'backupKeep': backupKeep,
+    'maxConversions': maxConversions,
     'defaults': _defaults,
   };
 }
