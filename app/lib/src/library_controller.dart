@@ -136,6 +136,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   List<PlaylistSource> _sources = const [];
   Map<String, SourceStatus> _statuses = const {};
   List<String> _groupPath = const [];
+  bool _everything = false;
   String _query = '';
   Map<String, String> _errors = const {};
   bool _loading = false;
@@ -204,9 +205,100 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
 
   void selectGroup(List<String> path) {
     _groupPath = path;
+    _everything = false;
     _favoriteList = null;
     _reordering = false;
     notifyListeners();
+  }
+
+  /// Mostra «Tutti» della playlist [g]: ogni canale una volta, per numero.
+  void selectEverything(GroupNode g) {
+    _groupPath = g.path;
+    _everything = true;
+    _favoriteList = null;
+    _reordering = false;
+    notifyListeners();
+  }
+
+  /// Si guarda «Tutti» della playlist in [groupPath]. Con una playlist sola è
+  /// «Tutti i canali».
+  bool get showsEverything =>
+      _favoriteList == null &&
+      (_groupPath.isEmpty ? _onlyPlaylist != null : _everything);
+
+  bool isEverythingOf(GroupNode g) =>
+      _favoriteList == null && _everything && listEquals(_groupPath, g.path);
+
+  /// La playlist, se in libreria ce n'è una sola: le altre hanno la loro
+  /// cartella (`GroupNode.unit`).
+  String? get _onlyPlaylist {
+    final root = _library?.root;
+    if (root == null || root.groups.any((g) => g.unit != null)) return null;
+    return root.allChannels.firstOrNull?.primary.source.id;
+  }
+
+  /// Playlist in ordine LCN? Lo sa `RemoteLists`, tramite la cronologia.
+  bool _usesLcn(String? sourceId) =>
+      sourceId != null && history.view.lists.containsKey(sourceId);
+
+  /// Con che ordine si vede «Tutti» adesso (`null`: si guarda altro).
+  AllOrder? get everythingOrder {
+    if (!showsEverything) return null;
+    final lib = _library!;
+    final group = _groupPath.isEmpty ? lib.root : lib.group(_groupPath);
+    return group == null ? null : _everythingOf(group).order;
+  }
+
+  /// Canali di «Tutti» della playlist [g], nascosti esclusi.
+  Iterable<ChannelNode> everythingOf(GroupNode g) =>
+      _shown(_everythingOf(g).channels);
+
+  /// Con un listone rifarli a ogni disegno sarebbe lento: valgono finché
+  /// restano la libreria, i numeri e l'ordine scelto.
+  final _everythings =
+      <
+        String,
+        ({
+          GroupNode group,
+          Map<String, int> numbers,
+          bool lcn,
+          AllOrder order,
+          List<ChannelNode> channels,
+        })
+      >{};
+
+  ({AllOrder order, List<ChannelNode> channels}) _everythingOf(GroupNode g) {
+    final lcn = _usesLcn(g.unit ?? _onlyPlaylist);
+    if (_everythings[g.pathKey] case final old?
+        when identical(old.group, g) &&
+            identical(old.numbers, _numbers) &&
+            old.lcn == lcn) {
+      return (order: old.order, channels: old.channels);
+    }
+    final channels = [
+      for (final c in allInOrder(
+        g.allChannels,
+        node: (c) => c,
+        numberOf: numberOf,
+        // Chi ha un LCN, o un numero dato a mano, sta tra i numeri salvati.
+        numbered: lcn ? (c) => _numbers.containsKey(c.key.value) : null,
+        normalizer: _library!.normalizer,
+      ))
+        c.length == 1 ? c.first : JoinedChannel(c),
+    ];
+    final order = lcn
+        ? AllOrder.lcn
+        : channels.isNotEmpty && numberOf(channels.first) != null
+        ? AllOrder.number
+        : AllOrder.list;
+    _everythings[g.pathKey] = (
+      group: g,
+      numbers: _numbers,
+      lcn: lcn,
+      order: order,
+      channels: channels,
+    );
+    return (order: order, channels: channels);
   }
 
   /// Mostra una lista di preferiti.
@@ -363,6 +455,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     if (_favoriteList != null || _groupPath.length < g.path.length) {
       return false;
     }
+    if (_everything && !isClosed(g)) return false; // la sua voce «Tutti»
     return listEquals(_groupPath.sublist(0, g.path.length), g.path) &&
         (_groupPath.length == g.path.length || isClosed(g));
   }
@@ -456,7 +549,13 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
       all = _filtered(_shown(favoritesOf(id)));
     } else {
       final group = _groupPath.isEmpty ? lib.root : lib.group(_groupPath);
-      all = _filtered(_shown(group?.allChannels ?? const <ChannelNode>[]));
+      all = _filtered(
+        group == null
+            ? const <ChannelNode>[]
+            : showsEverything
+            ? everythingOf(group)
+            : _shown(group.allChannels),
+      );
     }
     if (_query.isEmpty) {
       return sortChannels(
@@ -1364,7 +1463,9 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
       }
       if (_groupPath.isNotEmpty && lib.group(_groupPath) == null) {
         _groupPath = const [];
+        _everything = false;
       }
+      _everythings.clear();
     }
     notifyListeners();
   }

@@ -118,4 +118,18 @@ function hides(view) {
   return (entry) => off.size > 0 && idsOf(entry).some((id) => off.has(id));
 }
 
-module.exports = { idsOf, hides, cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numbering };
+/**
+ * «Tutti» di una lista: ogni canale una volta sola, per numero; chi non ha un
+ * numero resta in fondo, nell'ordine della lista. `items`: `{ at, key, number }`
+ * con la posizione del canale, chi è (lo stesso in gruppi diversi ha la stessa
+ * chiave) e il suo numero, o `null`. Dà gli elenchi delle posizioni di ogni
+ * canale. Stesse regole di `allInOrder` in library_core.
+ */
+function everyChannel(items) {
+  const all = new Map();
+  for (const x of items) { const same = all.get(x.key); if (same) same.at.push(x.at); else all.set(x.key, { at: [x.at], number: x.number }); }
+  const list = [...all.values()];
+  return list.filter((x) => x.number !== null).sort((a, b) => a.number - b.number).concat(list.filter((x) => x.number === null)).map((x) => x.at);
+}
+
+module.exports = { everyChannel, idsOf, hides, cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numbering };

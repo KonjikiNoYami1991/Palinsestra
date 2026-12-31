@@ -61,6 +61,30 @@ test('M3U: spezzata in qualunque punto dà lo stesso risultato', () => {
   }
 });
 
+test('«Tutti» di ogni lista: per numero, un canale una volta, senza numero in fondo', () => {
+  const server = new LocalServer(), row = (name, group, id, number) => ({ id: name + '/' + group, name, group, tvgId: id || '', number: number || null, kind: 'hls' });
+  const put = (id, view, entries) => {
+    const list = { id, name: id, url: 'http://x/' + id, type: 'm3u', view };
+    server.lists.push(list);
+    const all = merged(entries);
+    server.data.set(id, { key: JSON.stringify([list.type, list.url, list.server, list.username, list.password]), at: 1, raw: null, entries: all, rules: undefined, guides: [], skipped: 0, error: null });
+    return list;
+  };
+  server.lists = [];
+  put('A', { sort: 'lcn:it', hidden: ['Via'] }, [
+    row('Solo web', 'Tutti', '', 3), row('Canale 5', 'Tutti', 'Canale5.it'), row('Rai 1', 'Tutti', 'Rai1.it'),
+    row('Rai 1 HD', 'HD', 'Rai1.it'), row('Solo web', 'HD'), row('La7', 'Via', 'La7.it')]);
+  put('B', {}, [row('Zeta', 'Vari', '', 9), row('Alfa', 'Vari'), row('Beta', 'Vari', '', 2)]);
+  server.compose();
+  const { channels, playlists } = JSON.parse(server.answer);
+  const names = (p) => p.channels.map((x) => channels[typeof x === 'number' ? x : x.at].name);
+  assert.deepStrictEqual(playlists.map((p) => [p.name, p.order, names(p)]), [
+    ['A', 'lcn', ['Rai 1', 'Canale 5', 'Solo web']], ['B', 'number', ['Beta', 'Zeta', 'Alfa']]]);
+  // Le versioni di tutti i gruppi; da sole si scambiano solo con lo stesso tvg-id.
+  assert.deepStrictEqual(playlists[0].channels[0].variants.map((v) => [v.name, v.safe]), [['Rai 1', true], ['Rai 1 HD', true]]);
+  assert.deepStrictEqual(playlists[0].channels[2].variants.map((v) => v.safe), [true, false]);
+});
+
 test('YouTube e Twitch: riconosciuti, mai aperti come flussi', () => {
   const { officialOf } = require('../service/official');
   const uc = 'UCabcdefghijklmnopqrstuv';

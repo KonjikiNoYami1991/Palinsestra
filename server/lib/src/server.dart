@@ -2016,6 +2016,8 @@ final class PalinsestraServer {
     final numbers = _library.numbers;
     final channels = <Object?>[];
     final seen = <ChannelKey>{};
+    // Per «Tutti» di ogni playlist: posizioni nell'elenco che si manda.
+    final sent = <String, List<_Sent>>{};
     var skipped = 0;
     for (final c in listed) {
       if (!viewer.sees(c)) continue;
@@ -2031,6 +2033,20 @@ final class PalinsestraServer {
               for (final v in c.versions)
                 if (v.relayable(hub.resolver).firstOrNull == v.chosen) v,
             ];
+      final variants = [
+        for (final v in versions)
+          {
+            'id': v.chosen == primary ? c.id : v.id,
+            'name': v.chosen!.title,
+            'kind': tvKind(v, hub.resolver),
+            'safe': v.chosen!.failoverClass == primary.failoverClass,
+          },
+      ];
+      (sent[primary.source.id] ??= []).add((
+        at: channels.length,
+        channel: c,
+        variants: variants,
+      ));
       channels.add({
         'id': c.id,
         'name': c.node.name,
@@ -2044,22 +2060,14 @@ final class PalinsestraServer {
         // Già mostrato in un altro gruppo.
         if (!seen.add(c.node.key)) 'again': true,
         // La prima è il canale stesso: il server la cambia da solo se cade.
-        if (versions.length > 1)
-          'variants': [
-            for (final v in versions)
-              {
-                'id': v.chosen == primary ? c.id : v.id,
-                'name': v.chosen!.title,
-                'kind': tvKind(v, hub.resolver),
-                'safe': v.chosen!.failoverClass == primary.failoverClass,
-              },
-          ],
+        if (versions.length > 1) 'variants': variants,
         if (c.replay case (_, final info))
           'replayDays': info.days ?? CatchupInfo.defaultDays,
       });
     }
     return {
       'channels': channels,
+      'playlists': [for (final list in sent.values) _everything(list)],
       'numbered': listed.any((c) => numbers.of(c.node) != null),
       'skipped': skipped,
       // Che cosa può fare questo dispositivo, oltre a guardare.
@@ -2069,6 +2077,70 @@ final class PalinsestraServer {
         'vpn': viewer.user == null && vpn.profiles.isNotEmpty,
       },
     };
+  }
+
+  /// «Tutti» di una playlist, con la regola di [allInOrder]: posizioni in
+  /// `channels`. Chi sta in più gruppi ha anche le versioni di tutti.
+  Map<String, Object?> _everything(List<_Sent> list) {
+    final numbers = _library.numbers;
+    final source = list.first.channel.node.primary.source;
+    final lcn = lists.view.lists.containsKey(source.id);
+    final all = allInOrder(
+      list,
+      node: (c) => c.channel.node,
+      numberOf: numbers.of,
+      numbered: lcn ? (c) => numbers.own.containsKey(c.key.value) : null,
+    );
+    return {
+      'id': source.id,
+      'name': source.name,
+      'order': lcn
+          ? AllOrder.lcn.name
+          : numbers.of(all.first.first.channel.node) != null
+          ? AllOrder.number.name
+          : AllOrder.list.name,
+      'channels': [
+        for (final parts in all)
+          // Una presenza che il server non sa aprire non è una versione.
+          switch ([
+            for (final p in parts)
+              if (_opens(p.channel)) p,
+          ]) {
+            [] => parts.first.at,
+            [final one] => one.at,
+            final some => {'at': some.first.at, 'variants': _versions(some)},
+          },
+      ],
+    };
+  }
+
+  bool _opens(ServedChannel c) =>
+      c.official != null || c.relayable(hub.resolver).isNotEmpty;
+
+  List<Object?> _versions(List<_Sent> parts) {
+    final id = parts.first.channel.node.primary.tvgId;
+    final free = <Object?>[], blocked = <Object?>[];
+    for (final p in parts) {
+      final node = p.channel.node;
+      // Senza lo stesso `tvg-id` il nome uguale non basta per passare da soli
+      // a un'altra versione.
+      final sure =
+          identical(p, parts.first) || (id != null && node.primary.tvgId == id);
+      (node.geoBlocked ? blocked : free).addAll([
+        if (p.variants.length > 1)
+          for (final v in p.variants) {...v, 'safe': sure && v['safe'] == true}
+        else
+          {
+            'id': p.channel.id,
+            'name': node.primary.title,
+            'kind': tvKind(p.channel, hub.resolver),
+            if (p.channel.relayable(hub.resolver).isEmpty)
+              'official': ?p.channel.official?.toLink(),
+            'safe': sure,
+          },
+      ]);
+    }
+    return [...free, ...blocked];
   }
 
   /// Perché il server non può dare un canale a un browser (`null` = può).
@@ -2567,3 +2639,10 @@ Future<List<(PlaylistSource, SourceStatus?)>> _readSources(Backend b) => b.run(
     for (final p in s.library.sources()) (p, s.library.sourceStatus(p.id)),
   ],
 );
+
+/// Un canale mandato alla TV: posizione nell'elenco e versioni.
+typedef _Sent = ({
+  int at,
+  ServedChannel channel,
+  List<Map<String, Object?>> variants,
+});

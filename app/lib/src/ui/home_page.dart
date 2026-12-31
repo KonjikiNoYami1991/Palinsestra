@@ -2399,6 +2399,7 @@ class _HomePageState extends State<HomePage> {
     required VoidCallback? hide,
   }) => _ChannelPanel(
     library: lib,
+    onLcn: _openManage,
     playback: player,
     settings: widget.settings,
     parental: parental,
@@ -2953,10 +2954,33 @@ class _GroupPanel extends StatelessWidget {
           ),
         ),
       );
-      if (subs.isEmpty || closed) return item;
+      if (closed || (subs.isEmpty && g.unit == null)) return item;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [item, for (final s in subs) tile(s, depth + 1)],
+        children: [
+          item,
+          // La chiave e il simbolo la distinguono da un gruppo «Tutti».
+          if (g.unit != null)
+            ListTile(
+              key: ValueKey('everything-${g.pathKey}'),
+              dense: true,
+              contentPadding: EdgeInsets.only(
+                left: 16.0 + (depth + 1) * 14,
+                right: 8,
+              ),
+              horizontalTitleGap: 8,
+              minLeadingWidth: 0,
+              leading: const Icon(Icons.format_list_numbered, size: 20),
+              title: const Text('Tutti'),
+              trailing: Text('${library.everythingOf(g).length}'),
+              selected: library.isEverythingOf(g),
+              onTap: () {
+                library.selectEverything(g);
+                onPicked?.call();
+              },
+            ),
+          for (final s in subs) tile(s, depth + 1),
+        ],
       );
     }
 
@@ -3157,6 +3181,36 @@ Future<void> _showGroupMenu(
   action?.call();
 }
 
+/// Sopra «Tutti», finché per la playlist non è scelto un LCN.
+class _LcnHint extends StatelessWidget {
+  const _LcnHint({required this.order, required this.onOpen});
+
+  final AllOrder order;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            order == AllOrder.number
+                ? 'In ordine coi numeri della playlist'
+                : 'Nell\'ordine della playlist',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        TextButton(
+          key: const Key('choose-lcn'),
+          onPressed: onOpen,
+          child: const Text('Ordine della TV (LCN)…'),
+        ),
+      ],
+    ),
+  );
+}
+
 class _ChannelPanel extends StatelessWidget {
   const _ChannelPanel({
     required this.library,
@@ -3177,8 +3231,12 @@ class _ChannelPanel extends StatelessWidget {
     this.onHide,
     this.onMultiview,
     this.onPip,
+    this.onLcn,
     required this.menu,
   });
+
+  /// Sceglie Paese e regione dei numeri della TV (se l'app lo offre).
+  final VoidCallback? onLcn;
 
   /// Tasto destro fuori dai canali.
   final ContextItems Function(Offset at) menu;
@@ -3377,6 +3435,12 @@ class _ChannelPanel extends StatelessWidget {
           ),
         ),
         if (library.reordering) _ReorderBar(library: library),
+        if (onLcn case final open?
+            when channels.isNotEmpty &&
+                library.query.isEmpty &&
+                library.everythingOrder != null &&
+                library.everythingOrder != AllOrder.lcn)
+          _LcnHint(order: library.everythingOrder!, onOpen: open),
         Expanded(
           child: channels.isEmpty
               ? Center(

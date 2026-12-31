@@ -187,6 +187,9 @@ browser non può aprire, col motivo in `blocked`: `drm`, `dash`, `protocol`, `pl
 `recording`; `id`, e volendo `start`, `end`, `format`, `at`, `audio`, `caps`) prepara una conversione e risponde con `key` e `url` (HLS); la chiave è
 casuale e fa da permesso, `DELETE /web/play/<chiave>` la chiude, 40 secondi senza richieste pure.
 
+`GET /tv/channels` dà anche `playlists: [{id, name, order, channels}]`, cioè «Tutti» di ogni playlist: `order` è `lcn`, `number` o
+`list`; `channels` sono posizioni nell'elenco dei canali, già ordinate e senza doppioni, oppure `{at, variants}` per chi sta in più gruppi.
+
 `GET /tv/link?channel=<id>` dà il link di ogni versione del canale: `{versions: [{id, name, url, hidden, server, serverHidden, source}], provider}`.
 `url` è quello originale (`provider: true`) solo con il token di amministrazione o per un utente con `providerLinks`; per tutti gli altri
 è quello del server. `hidden` è lo stesso link con le credenziali coperte.

@@ -96,9 +96,9 @@ const library = (() => {
 
   function guide() {
     if (!gridDay || gridDay < midnight(Date.now()) - 7 * DAY) gridDay = midnight(Date.now());
-    gridGroup = groups.some((g) => g.name === gridGroup) ? gridGroup : group;
-    $('guide-group').replaceChildren(...groups.map((g) => new Option(g.name, g.name, false, g.name === gridGroup)));
-    gridList = (groups.find((g) => g.name === gridGroup) || { list: [] }).list.filter((c) => !c.blocked);
+    gridGroup = groups.some((g) => g.key === gridGroup) ? gridGroup : group;
+    $('guide-group').replaceChildren(...groups.map((g) => new Option(g.name, g.key, false, g.key === gridGroup)));
+    gridList = (groups.find((g) => g.key === gridGroup) || { list: [] }).list.filter((c) => !c.blocked);
     const today = midnight(Date.now()), dayAt = (n) => { const d = new Date(today); d.setDate(d.getDate() + n); return d.getTime(); };
     const pill = (name, on, act) => make('button', { type: 'button', 'aria-pressed': String(on), onclick: act }, name);
     $('guide-days').replaceChildren(pill('Adesso', false, () => { gridDay = today; guide(); toTime(Date.now()); }), pill('Stasera', false, () => { gridDay = today; guide(); toTime(new Date().setHours(21, 0, 0, 0)); }),
