@@ -10,4 +10,4 @@ Cartella dei dati e apertura degli archivi SQLite di Palinsestra.
   sui blocchi.
 - `backupDatabase(db, dest)`: backup a caldo coerente (`VACUUM INTO`).
 
-Dettagli e motivazioni: [`docs/DATI_E_BACKUP.md`](../../docs/DATI_E_BACKUP.md).
+Dettagli e motivazioni: [`docs/DATA_AND_BACKUP.md`](../../docs/DATA_AND_BACKUP.md).

@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK=/opt/dart-sdk
 if ! command -v dart >/dev/null 2>&1; then
   if [ ! -x "$SDK/bin/dart" ]; then
-    echo "Scarico il Dart SDK..."
+    echo "Downloading the Dart SDK..."
     tmp="$(mktemp -d)"
     curl -sSfL --retry 3 -o "$tmp/dart.zip" \
       https://storage.googleapis.com/dart-archive/channels/stable/release/latest/sdk/dartsdk-linux-x64-release.zip
@@ -20,7 +20,7 @@ fi
 if [ "${1:-}" = "--flutter" ] && ! command -v flutter >/dev/null 2>&1; then
   FLUTTER_VERSION=3.50.4   # Dart 3.14, like the packages
   if [ ! -x /opt/flutter/bin/flutter ]; then
-    echo "Scarico Flutter $FLUTTER_VERSION..."
+    echo "Downloading Flutter $FLUTTER_VERSION..."
     curl -sSfL --retry 3 \
       "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" \
       | tar -xJ -C /opt

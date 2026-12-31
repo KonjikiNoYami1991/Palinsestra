@@ -31,7 +31,7 @@ library;
     ('tvInfoJs', 'info.js'),
   ]) {
     final text = File('tv/ui/$file').readAsStringSync();
-    if (text.contains("'''")) throw StateError("$file contiene '''");
+    if (text.contains("'''")) throw StateError("$file contains '''");
     page.write("\nconst $name = r'''\n$text''';\n");
   }
   File('server/lib/src/tv_page.dart').writeAsStringSync('$page');
@@ -57,7 +57,7 @@ library;
     ('adminJs', 'admin.js'),
   ]) {
     final text = File('server/web/$file').readAsStringSync();
-    if (text.contains("'''")) throw StateError("$file contiene '''");
+    if (text.contains("'''")) throw StateError("$file contains '''");
     web.write("\nconst $name = r'''\n$text''';\n");
   }
   File('server/lib/src/web_page.dart').writeAsStringSync('$web');
@@ -77,7 +77,7 @@ library;
     ('remoteJs', 'remote.js'),
   ]) {
     final text = File('tv/remote/$file').readAsStringSync();
-    if (text.contains("'''")) throw StateError("$file contiene '''");
+    if (text.contains("'''")) throw StateError("$file contains '''");
     remote.write("\nconst $name = r'''\n$text''';\n");
   }
   File('packages/backend_core/lib/src/remote_page.dart').writeAsStringSync('$remote');

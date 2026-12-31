@@ -271,7 +271,7 @@ The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADM
 | `third_party/` | [Native dependencies](third_party/README.md): SQLite and mimalloc bundled, libmpv downloaded at build time |
 | `install/` | Optional install scripts for app and server |
 | `tools/` | Development tools: setup, checks, dependencies |
-| `docs/` | In Italian: [guides](docs/guide/README.md), [architecture](docs/ARCHITECTURE.md), [data and backups](docs/DATI_E_BACKUP.md), [roadmap](docs/ROADMAP.md), [legal notes](docs/NOTE_LEGALI.md) (also in English) |
+| `docs/` | [Guides](docs/guide/README.md) (in Italian), [architecture](docs/ARCHITECTURE.md), [data and backups](docs/DATA_AND_BACKUP.md), [roadmap](docs/ROADMAP.md), [legal notes](docs/LEGAL_NOTES.md) |
 
 ## 🛠️ Development
 
@@ -302,7 +302,7 @@ official components meant for it, never by removing or bypassing the protection.
 - **No warranty.** The program is provided "as is", without warranty of any kind and without liability
   for damages arising from its use, to the extent permitted by law (see sections 15 and 16 of the GPL-3.0).
 
-Details, data sources and **how to request a removal**: [legal notes](docs/NOTE_LEGALI.md#english).
+Details, data sources and **how to request a removal**: [legal notes](docs/LEGAL_NOTES.md).
 
 This section is informational and is not legal advice.
 

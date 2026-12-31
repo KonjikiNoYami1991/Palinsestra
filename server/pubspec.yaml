@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: palinsestra_server
-description: Server facoltativo di Palinsestra (senza interfaccia grafica).
+description: Optional Palinsestra server (no graphical interface).
 version: 0.1.0
 publish_to: none
 

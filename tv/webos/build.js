@@ -26,7 +26,7 @@ copy(path.join(root, 'LICENSE'), path.join(app, 'LICENSE'));
 // The same interface as the server, with the internal service in its place.
 const page = fs.readFileSync(path.join(root, 'tv', 'ui', 'index.html'), 'utf8');
 const script = '<script src="tv/tv.js"></script>';
-if (!page.includes(script)) throw new Error('tv/ui/index.html è cambiato: aggiorna build.js');
+if (!page.includes(script)) throw new Error('tv/ui/index.html has changed: update build.js');
 fs.writeFileSync(path.join(app, 'tv.html'), page.replace(script, '<script src="host.js"></script>\n' + script).replace('</body>', '<script src="manage.js"></script>\n</body>'));
 
 // The VPN component: a program of ours, static, which the service starts.
@@ -39,8 +39,8 @@ if (go.status === 0) {
   // The licences of what it contains: the same ones listed in the app.
   const licenses = path.join(root, 'app', 'assets', 'licenses');
   for (const f of ['wireguard-go.LICENSE', 'Apache-2.0', 'sing.LICENSE', 'go-krypto.LICENSE', 'go-lzo.LICENSE', 'go-camellia.LICENSE', 'lz4-go.LICENSE', 'go.LICENSE']) copy(path.join(licenses, f + '.txt'), path.join(service, 'licenses', f + '.txt'));
-} else console.log('ATTENZIONE: senza il componente della VPN (serve Go, su Linux o macOS). Tutto il resto c\'è.');
+} else console.log('WARNING: without the VPN component (it needs Go, on Linux or macOS). Everything else is there.');
 
 const r = spawnSync('ares-package', ['--no-minify', app, service, '-o', out], { stdio: 'inherit', shell: process.platform === 'win32' });
-if (r.error) console.log('App pronta in ' + out + '. Per creare l\'ipk servono gli strumenti di LG: npm install -g @webos-tools/cli');
+if (r.error) console.log('App ready in ' + out + '. Creating the ipk needs the LG tools: npm install -g @webos-tools/cli');
 process.exitCode = r.error ? 0 : r.status;

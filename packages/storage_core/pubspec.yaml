@@ -1,8 +1,8 @@
 name: storage_core
 description: >-
-  Cartella dei dati e apertura degli archivi SQLite di Palinsestra: percorsi
-  configurabili (volumi e bind mount Docker), modalità di journal sicura sui
-  filesystem di rete.
+  Data folder and opening of Palinsestra's SQLite databases: configurable
+  paths (Docker volumes and bind mounts), journal mode that is safe on network
+  filesystems.
 version: 0.1.0
 publish_to: none
 

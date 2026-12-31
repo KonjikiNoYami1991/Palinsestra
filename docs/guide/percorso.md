@@ -12,7 +12,7 @@ chiedono: aprire il terminale, incollare un comando, trovare un indirizzo.
 
 > [!NOTE]
 > Palinsestra è un lettore: **non contiene canali**. La playlist la porti tu, e devi avere il diritto di usarla
-> ([note legali](../NOTE_LEGALI.md)). Negli esempi di queste guide canali e indirizzi sono inventati.
+> ([note legali](../LEGAL_NOTES.md#italiano)). Negli esempi di queste guide canali e indirizzi sono inventati.
 
 ## 1. Tre domande per capire dove sei
 

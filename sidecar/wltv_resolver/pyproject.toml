@@ -2,7 +2,7 @@
 [project]
 name = "palinsestra-wltv-resolver"
 version = "0.1.0"
-description = "Sidecar di Palinsestra: risolve i link plugin://plugin.video.wltvhelper/ in URL riproducibili"
+description = "Palinsestra's sidecar: resolves plugin://plugin.video.wltvhelper/ links into playable URLs"
 license = "GPL-3.0-or-later"
 authors = [{ name = "Palinsestra contributors" }]
 requires-python = ">=3.10"

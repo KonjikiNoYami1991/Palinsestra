@@ -109,7 +109,7 @@ def go_archive_hash(version, target):
                 lines.update(f"{hashlib.sha256(archive.read(entry)).hexdigest()}  {entry}\n".encode())
     expected = f"golang.org/toolchain {name} h1:{base64.b64encode(lines.digest()).decode()}"
     if expected not in get(SUMDB + name).splitlines():
-        sys.exit(f"✗ {name} non corrisponde a sum.golang.org: non cambio nulla.")
+        sys.exit(f"✗ {name} does not match sum.golang.org: nothing changed.")
     return digest.hexdigest()
 
 
@@ -138,7 +138,7 @@ def update(tool, old, new):
     missing = [b for b, a in hashes if a != b and not any(a in text for text in changed.values())]
     expected = {"Flutter": 4, "Dart": 2, "Go": 5}[tool]
     if missing or len(hashes) != expected:
-        sys.exit(f"✗ {tool}: non trovo tutti gli sha256 negli script. Non cambio nulla.")
+        sys.exit(f"✗ {tool}: not all the sha256s were found in the scripts. Nothing changed.")
     for path, text in changed.items():
         (ROOT / path).write_bytes(text.encode())
 
@@ -150,15 +150,15 @@ def main():
     for tool in TOOLS:
         old, new = current(tool), latest(tool)
         if old == new:
-            print(f"✓ {tool} {old}: è l'ultima stabile")
+            print(f"✓ {tool} {old}: it is the latest stable")
         elif sys.argv[1:]:
             update(tool, old, new)
             print(f"✓ {tool}: {old} → {new}")
         else:
             outdated = True
-            print(f"! {tool} {old}: è uscita la {new}")
+            print(f"! {tool} {old}: {new} is out")
     if outdated:
-        print("Per aggiornare: tools/versions.py update, poi tools/check.sh")
+        print("To update: tools/versions.py update, then tools/check.sh")
         sys.exit(1)
 
 

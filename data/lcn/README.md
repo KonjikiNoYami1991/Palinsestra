@@ -48,7 +48,7 @@ riuso, citate sempre con la data; mai i documenti, i loghi o le pagine:
 | Stati Uniti | dati della FCC, opera del governo federale: pubblico dominio |
 
 Una fonte nuova si aggiunge solo dopo averne letto le condizioni. Se vietano di ripubblicare, o non dicono nulla, i numeri
-restano fuori. Per chiedere una rimozione: [`docs/NOTE_LEGALI.md`](../../docs/NOTE_LEGALI.md).
+restano fuori. Per chiedere una rimozione: [`docs/LEGAL_NOTES.md`](../../docs/LEGAL_NOTES.md#italiano).
 
 ## Formato
 

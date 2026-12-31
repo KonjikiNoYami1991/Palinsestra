@@ -1,7 +1,7 @@
 name: library_core
 description: >-
-  Modello della libreria canali: sorgenti miste, albero dei gruppi, varianti
-  dello stesso canale, ordine della playlist e failover sicuro.
+  Channel library model: mixed sources, group tree, variants of the same
+  channel, playlist order and safe failover.
 version: 0.1.0
 publish_to: none
 

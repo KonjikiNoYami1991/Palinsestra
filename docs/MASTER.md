@@ -1,207 +1,209 @@
-# MASTER – punto di partenza per ogni nuova sessione
+# MASTER – starting point for every new session
 
-Documento di passaggio di consegne: **cosa è stato deciso, a che punto siamo, come si lavora, cosa fare dopo**.
-Va letto all'inizio di una sessione (oppure lancia il comando `/avvio`). Aggiornalo a fine sessione
-se cambia qualcosa di importante. I dettagli operativi stanno in [`TODO.md`](../TODO.md).
+Handover document: **what has been decided, where we are, how the work is done, what to do next**.
+Read it at the start of a session (or run the `/avvio` command). Update it at the end of a session
+if something important changes. The working details are in [`TODO.md`](../TODO.md).
 
-## 1. Il progetto in breve
-Palinsestra è un lettore IPTV **originale**, multipiattaforma, solo per sorgenti legali: player completo (libmpv),
-guida EPG XMLTV, editor di playlist senza perdite, lista canali ad albero, registrazioni, server facoltativo
-per l'homelab, compatibilità con i link `plugin://` di WorldLiveTV/Kodi.
+## 1. The project in short
+Palinsestra is an **original**, cross-platform IPTV player, for legal sources only: full player (libmpv),
+XMLTV EPG guide, lossless playlist editor, channel list as a tree, recordings, optional server
+for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
 
-## 2. Stato attuale (23/12/2026)
-- ✅ Repository `KonjikiNoYami1991/Palinsestra` (**pubblico** dal 29/12/2026: mai segreti, dati di casa o nomi veri, nemmeno nei test e nelle PR), branch `main`, README italiano + inglese.
-- ✅ Licenza **GPL-3.0-or-later**, copyright "Palinsestra contributors".
-- ✅ `packages/m3u_core`: parser M3U senza perdite, 23 test (incluso fuzz su 3000 documenti), tutti verdi.
-- ✅ `packages/epg_core`: lettore XMLTV in streaming (`.xml`/`.xml.gz`) + archivio SQLite con priorità
-  tra sorgenti (fusione senza sovrapposizioni) + download condizionale (`EpgUpdater`, ETag/Last-Modified)
-  + pianificazione (`EpgScheduler`: URL e file, attesa crescente dopo gli errori, pulizia del passato),
-  38 test (più uno da ~250 MB con `-t pesante`). Dipendenze: `xml` 7.2, `sqlite3` 3.9 (Dart ≥ 3.14).
-- ✅ `packages/library_core`: modello della libreria canali (sorgenti miste, albero dei gruppi, varianti,
-  ordine della playlist, failover sicuro, chiavi stabili, regole utente) + archivio SQLite `LibraryStore`
-  (sorgenti con stato dell'ultimo caricamento, regole, preferiti, ordini personalizzati) + `PlaylistLoader`
-  (file e URL, ETag, ultima copia valida, errori senza credenziali) + `RefreshScheduler` (aggiornamenti
-  periodici e manuali, attesa crescente dopo gli errori) + credenziali fuori dall'archivio (`CredentialVault`,
-  segnaposto `{{password}}` nell'URL, file di secret in sola lettura per il server) + playlist derivate
-  (`derived.dart`: copie logiche con madri multiple, fusione a tre vie, archivio v10), 128 test. I canali non si salvano:
-  si ricostruiscono dalle playlist a ogni avvio.
-- ✅ `packages/storage_core`: cartella dei dati da variabili d'ambiente (bind mount Docker), journal SQLite
-  sicuro su NFS/SMB, backup a caldo `VACUUM INTO`, 9 test. Vedi `docs/DATI_E_BACKUP.md`.
-- ✅ `tools/bootstrap.sh`, `tools/check.sh` e `tools/deps.sh` (dipendenze native in `third_party/`; dal 29/12 libmpv e ANGLE non sono nel repository, si scaricano).
-- ✅ CI GitHub Actions (`.github/workflows/check.yml`): `check.sh` sui pacchetti modificati; dal 28/12 solo avvio a mano (troppe mail; i minuti sono gratuiti da quando il repository è pubblico): come riaccenderla è scritto nei workflow.
-- ✅ `TODO.md` con l'elenco completo dei requisiti (circa 230 voci).
-- ✅ `app/`: scheletro Flutter 3.50 desktop (gruppi · canali · video libmpv, barra info EPG, failover sicuro,
-  playlist e guide `url-tvg` collegate ai pianificatori, credenziali nel portachiavi del sistema,
-  archivi e pianificatori in un isolate separato, preferiti e ordine dei canali, schermo intero nativo, riquadri (PiP) fino a 1+4 canali, uscita audio regolabile, guida EPG a griglia, importazione parziale e pulizia doppioni, gestore delle playlist con sorgenti separate, regole automatiche, cronologia, copertura EPG, salute degli stream, aggiornamento adattivo, statistiche, profili di sorgenti e playlist figlie ad albero), 37 test. CI `app.yml`: il 29/12/2026 test e build per Linux, Windows e macOS tutti verdi.
-- ✅ `sidecar/wltv_resolver`: sidecar Python che risolve i link `plugin://plugin.video.wltvhelper/…`
-  eseguendo i broadcaster dell'addon ufficiale (scaricato dall'upstream, MD5, hotfix) con un'imitazione
-  minima di Kodi, worker isolato con timeout, API HTTP locale con token, 28 test (`tools/check.sh sidecar`).
-  L'app lo avvia al primo canale `plugin://` (`WltvSidecar` in `library_core`, serve Python 3 con
-  `requests`). Gli script d'installazione preparano Python e `requests`. Vedi
+## 2. Current state (23/12/2026)
+- ✅ Repository `KonjikiNoYami1991/Palinsestra` (**public** since 29/12/2026: never secrets, home data or real names, not even in tests and PRs), branch `main`, README in Italian + English.
+- ✅ Licence **GPL-3.0-or-later**, copyright "Palinsestra contributors".
+- ✅ `packages/m3u_core`: lossless M3U parser, 23 tests (including a fuzz test on 3000 documents), all green.
+- ✅ `packages/epg_core`: streaming XMLTV reader (`.xml`/`.xml.gz`) + SQLite database with priorities
+  between sources (merge without overlaps) + conditional download (`EpgUpdater`, ETag/Last-Modified)
+  + scheduling (`EpgScheduler`: URLs and files, growing wait after errors, cleanup of the past),
+  38 tests (plus one of ~250 MB with `-t pesante`). Dependencies: `xml` 7.2, `sqlite3` 3.9 (Dart ≥ 3.14).
+- ✅ `packages/library_core`: channel library model (mixed sources, group tree, variants,
+  playlist order, safe failover, stable keys, user rules) + SQLite database `LibraryStore`
+  (sources with the state of the last load, rules, favourites, custom orders) + `PlaylistLoader`
+  (files and URLs, ETag, last valid copy, errors without credentials) + `RefreshScheduler` (periodic
+  and manual updates, growing wait after errors) + credentials outside the database (`CredentialVault`,
+  `{{password}}` placeholders in the URL, read-only secret file for the server) + derived playlists
+  (`derived.dart`: logical copies with several parents, three-way merge, database v10), 128 tests. Channels are not saved:
+  they are rebuilt from the playlists at every start.
+- ✅ `packages/storage_core`: data folder from environment variables (Docker bind mount), SQLite journal
+  safe on NFS/SMB, hot backup `VACUUM INTO`, 9 tests. See `docs/DATA_AND_BACKUP.md`.
+- ✅ `tools/bootstrap.sh`, `tools/check.sh` and `tools/deps.sh` (native dependencies in `third_party/`; since 29/12 libmpv and ANGLE are not in the repository, they are downloaded).
+- ✅ CI on GitHub Actions (`.github/workflows/check.yml`): `check.sh` on the changed packages; since 28/12 started by hand only (too many emails; minutes are free since the repository is public): how to turn it back on is written in the workflows.
+- ✅ `TODO.md` with the full list of requirements (about 230 items).
+- ✅ `app/`: Flutter 3.50 desktop skeleton (groups · channels · libmpv video, EPG info bar, safe failover,
+  playlists and `url-tvg` guides linked to the schedulers, credentials in the system keychain,
+  databases and schedulers in a separate isolate, favourites and channel order, native full screen, tiles (PiP) up to 1+4 channels, adjustable audio output, grid EPG guide, partial import and duplicate cleanup, playlist manager with separate sources, automatic rules, history, EPG coverage, stream health, adaptive update, statistics, source profiles and child playlists as a tree), 37 tests. CI `app.yml`: on 29/12/2026 tests and builds for Linux, Windows and macOS all green.
+- ✅ `sidecar/wltv_resolver`: Python sidecar that resolves `plugin://plugin.video.wltvhelper/…` links
+  by running the broadcasters of the official addon (downloaded from upstream, MD5, hotfixes) with a minimal
+  imitation of Kodi, isolated worker with timeout, local HTTP API with token, 28 tests (`tools/check.sh sidecar`).
+  The app starts it at the first `plugin://` channel (`WltvSidecar` in `library_core`, needs Python 3 with
+  `requests`). The install scripts prepare Python and `requests`. See
   `sidecar/wltv_resolver/README.md`.
-- ✅ Xtream Codes (`library_core/xtream.dart`): canali in diretta, guida e replay da server, utente e password; nell'app la
-  finestra «Aggiungi playlist» chiede prima il tipo di lista. Film e serie:
-  catalogo SQLite in cache (`xtream_catalog.dart`, `xtream_media.dart`), pagine `media_page.dart` e
-  `media_details_page.dart`, ripresa e visti in `viewing.json` per utente (`media_library.dart`). Il film che si guarda è
-  un `ChannelNode` con chiave `media:`. Provato solo con un server finto.
-- ✅ Liste JSON e XML (`library_core/foreign_list.dart`; TV LG: `service/foreign.js`): il caricatore le trasforma in M3U, come
-  Xtream Codes. Le due copie seguono le stesse regole: ogni caso nuovo va in `library_core/test/foreign_lists.json`.
-- ✅ `packages/stream_core`: inoltro degli stream, registratore e regole, condivisi tra server e app.
-- ✅ App: registrazioni sul computer (con regole), pausa della diretta, ricerca nella guida, backup e ripristino, controllo
-  WorldLiveTV. Usata a mano su Linux con flussi di prova, mai con canali veri.
-- ⚠️ Android, due APK dallo stesso codice (`tools/android.sh`): `standard` da Android 10, `legacy` da 8.0 (scelta
-  dell'utente: niente 6 e 7) con meno memoria e video senza copia (`app/lib/src/device_class.dart`).
-  Compilati il 28/12/2026, **mai avviati** su un dispositivo. Firma: `PALINSESTRA_ANDROID_KEY=/percorso/key.properties`,
-  sempre la stessa chiave (nella cartella privata del progetto, `android/firma/`), mai nel repository.
-- ⚠️ `app/ios`: progetto scritto ma **mai compilato**. macOS
-  27.3: compilata con `install/app.sh`, parte, canali veri ok (non ancora VPN, DRM, registrazioni). Windows:
-  compilata e installata con `install/app.ps1` su un PC vero, funziona (stesse prove mancanti del Mac).
-- ✅ Canali DRM: provati con un flusso cifrato ClearKey, app su Linux + Chrome. Mai provati: Widevine e PlayReady veri,
-  WebView2 su Windows, WebView su Android. Vedi `docs/ARCHITECTURE.md`, «Canali protetti (DRM)».
-- ✅ VPN dell'app, OpenVPN e WireGuard (`vpn/`, Go, spazio utente), a richiesta e solo per playlist, gruppi o canali scelti:
-  provata su Linux a schermo con un server OpenVPN 2.6. Ricerca automatica della VPN per i canali non disponibili
-  da qui, **spenta di partenza** con avviso (scelta utente del 29/12)
-  (provato con un blocco simulato). Mai provati: un servizio VPN vero, Windows e macOS veri. Vedi `docs/ARCHITECTURE.md`, «VPN dell'app».
-- ✅ VPN anche su Android (mai avviata su un dispositivo), nel server (provata con un tunnel vero) e sulla TV LG (0.6.0: il
-  componente gira sulla TV vera, l'app con la VPN è da provare lì). File dal telefono; scelta anche da TV e app collegate al server.
-- ⚠️ «Installa su una TV» (app e server): Android TV, Fire TV, LG e QR per i telefoni, senza chiavette. Protocollo Android provato con
-  l'`adb` vero verso una TV finta, LG solo simulata. **Mai provato su una TV vera.** Vedi `docs/ARCHITECTURE.md`; negozi in `docs/DISTRIBUZIONE.md`.
-- ✅ Listoni: scelta in blocco dei gruppi da importare (`import_selection.dart`), varianti apribili nell'elenco, colonne
-  nascondibili (B, C), numeri dei canali dati dall'utente (`channelNumbers` in `settings.json`, per utente, chiave del
-  canale → numero; vincono sul `tvg-chno`, la playlist non cambia).
-- ✅ Tasto destro: `ContextArea` (`ui/context_menu.dart`) attorno a ogni riga o zona nuova, riusando le azioni che ci sono.
-- ✅ Menù e barra del titolo (`ui/app_menu.dart`, `ui/title_bar.dart`): voci descritte una volta, mostrate nella barra di
-  macOS o in cima alla finestra. **Ogni funzione nuova va aggiunta anche lì** (`_menus` in `home_page.dart`). La barra del
-  titolo resta quella del sistema, colorata. Nativo provato solo su Linux.
-- ⚠️ Interfaccia per la TV (`ui/tv_scope.dart`, `tv_browser.dart`, `tv_guide.dart`, `tv_menu.dart`): attiva da sola su TV e box
-  (`isTvDevice`), o da Impostazioni. Nei widget nuovi: ciò che non è un pulsante usa `RemoteTarget`; `onLongPress` di un
-  `InkWell` o `ListTile` vale già per OK tenuto premuto e ☰. Provata solo con tasti simulati, mai su una TV
-- ✅ Modalità touch per i desktop (`ui/touch_scope.dart`): Automatica segue l'ultimo input. Nei widget nuovi, ciò che dipende
-  dal mouse o dalla tastiera chiede `TouchScope.of(context)`; le misure arrivano già dal tema. Solo tocchi simulati.
-- ✅ `packages/backend_core`: archivi e pianificatori in un isolate, senza Flutter, usati da app e server.
-- ✅ `server/`: prima versione (playlist e guida unificate, stream condivisi con failover sicuro, WorldLiveTV
-  tramite sidecar, pagina di amministrazione, registrazioni essenziali, backup, Docker/LXC). L'app si collega con indirizzo e token.
-  Impostazioni generali (`settings.json`, vincono sulle variabili d'ambiente) e utenti senza password, ognuno con
-  il suo token (`users.json`). Nell'app gli utenti stanno in `settings.json`: diversi dai «profili», che sono
-  insiemi di playlist. Chi si collega ha tutte le funzioni del server (richiesta
-  utente): registra con un token apposta (`control`, ricavato da quello dei player; quello di amministrazione non resta sui
-  dispositivi), film e serie con la stessa API di Xtream Codes (`films.dart`), replay, visti in comune (`viewing.dart`), preferiti e
-  promemoria (`device_sync.dart`). Vedi `server/README.md`.
-- ✅ Il server è anche **client** (richiesta utente, 31/12): `/` è l'applicazione per guardare dal browser, `/admin` l'amministrazione a
-  sezioni (`server/web/`, incorporate da `tools/embed_tv.dart`). Conversione con ffmpeg solo per i browser, solo se serve e solo la
-  traccia che serve (`server/lib/src/convert.dart`). Provata in Chromium con flussi finti e con Free-TV; mai su Safari e iPhone.
-- ✅ `install/proxmox-lxc.sh`: crea su Proxmox VE un LXC non privilegiato e ci lancia `server-linux.sh`; lo stesso comando aggiorna,
-  `--uninstall` salva i dati e lo elimina. Tocca solo container con il suo segno nelle note. L'utente del server è sempre il numero
-  8750 (108750 visto dall'host), così i permessi su NAS e cartelle si possono scrivere nelle guide. Mai volumi di Docker (richiesta
-  utente): i dati stanno in `server/data` e `server/secrets`. Cartelle e dischi (`install/drives.sh`) si collegano con `--mount DA:DOVE`: i dischi
-  sempre per UUID, mai formattati, in `/etc/fstab` con `nofail` e prima dei container; a disco assente la cartella è vuota e immutabile.
-- ⚠️ TV LG (webOS): `tv/webos/`, app che fa da sé (M3U, Xtream Codes, guida) con un servizio Node
-  interno, oppure apre la pagina `/tv` del server; l'interfaccia è la stessa, `tv/ui/`. Provata in Chrome con flussi finti e il
-  servizio con Node 12, 16 e 20; la 0.3.0 si avvia su una TV vera, la 0.4.0 è da provare. Vedi `docs/guide/tv-lg.md`.
-- ⚠️ Manager in `backend_core` (`device_service.dart`, `list_sync.dart`, `list_manager.dart`, dietro l'interfaccia `ListLibrary`), usato
-  da app e server (`server/lib/src/devices.dart`, `lists.dart`). Più gestori sullo stesso dispositivo: si rilegge prima di creare.
-  Nell'app: `device_manager.dart` (ricerca sulla /24 con `GET /hello`, token nel portachiavi), `ui/devices_page.dart`,
-  `ui/device_lists_page.dart` e `ui/list_settings_page.dart` (le stesse pagine sono «Gestisci» per le playlist di questo
-  dispositivo, con `RemoteLists.call`). Confronto delle impostazioni per piattaforma: `docs/guide/gestire-da-un-altro-dispositivo.md`.
-  Mai provato con una TV vera.
-- ⚠️ Sincronia delle playlist: confronto a tre in `library_core/lib/src/list_sync.dart` (puro), giro e
-  domande in `backend_core/lib/src/list_sync.dart`, playlist in `list_records.dart`, lato TV `service/sync.js`. La guida chi
-  comincia: l'app chiede `/api/pull` e scrive con `/api/put`, solo se collegata come app (`app: true` a `/login`).
-- ⚠️ Gestione da un altro dispositivo: pagina `tv/remote/` servita sulla porta 8755 dalla TV LG (`service/remote.js`,
-  `view.js`, `lcn.js`) e dall'app, anche su computer (`remote_lists.dart`; `remote_view.dart` e `lcn.dart` in
-  `backend_core`), e dal server su `/lists/`. Stesso protocollo, da tenere uguale. Numeri LCN in `data/lcn/`, un file per paese, rigenerati dalle fonti con `tools/lcn/feed.py` (vedi `data/lcn/README.md`).
+- ✅ Xtream Codes (`library_core/xtream.dart`): live channels, guide and catch-up from server, user and password; in the app the
+  "Add playlist" window first asks for the kind of list. Films and series:
+  SQLite catalogue in the cache (`xtream_catalog.dart`, `xtream_media.dart`), pages `media_page.dart` and
+  `media_details_page.dart`, resume and watched in `viewing.json` per user (`media_library.dart`). The film being watched is
+  a `ChannelNode` with a `media:` key. Tested only with a fake server.
+- ✅ JSON and XML lists (`library_core/foreign_list.dart`; LG TV: `service/foreign.js`): the loader turns them into M3U, as with
+  Xtream Codes. The two copies follow the same rules: every new case goes into `library_core/test/foreign_lists.json`.
+- ✅ `packages/stream_core`: stream relay, recorder and rules, shared by server and app.
+- ✅ App: recordings on the computer (with rules), pausing live TV, search in the guide, backup and restore, WorldLiveTV
+  check. Used by hand on Linux with test streams, never with real channels.
+- ⚠️ Android, two APKs from the same code (`tools/android.sh`): `standard` from Android 10, `legacy` from 8.0 (choice
+  of the user: no 6 and 7) with less memory and zero-copy video (`app/lib/src/device_class.dart`).
+  Compiled on 28/12/2026, **never started** on a device. Signature: `PALINSESTRA_ANDROID_KEY=/path/key.properties`,
+  always the same key (in the project's private folder, `android/firma/`), never in the repository.
+- ⚠️ `app/ios`: project written but **never compiled**. macOS
+  27.3: compiled with `install/app.sh`, starts, real channels ok (not yet VPN, DRM, recordings). Windows:
+  compiled and installed with `install/app.ps1` on a real PC, works (same missing tests as the Mac).
+- ✅ DRM channels: tested with a ClearKey-encrypted stream, app on Linux + Chrome. Never tested: real Widevine and PlayReady,
+  WebView2 on Windows, WebView on Android. See `docs/ARCHITECTURE.md`, "Protected channels (DRM)".
+- ✅ The app's VPN, OpenVPN and WireGuard (`vpn/`, Go, user space), on request and only for chosen playlists, groups or channels:
+  tested on Linux on screen with an OpenVPN 2.6 server. Automatic search of the VPN for channels not available
+  from here, **off by default** with a notice (user's choice of 29/12)
+  (tested with a simulated block). Never tested: a real VPN service, real Windows and macOS. See `docs/ARCHITECTURE.md`, "The app's VPN".
+- ✅ VPN on Android too (never started on a device), in the server (tested with a real tunnel) and on the LG TV (0.6.0: the
+  component runs on the real TV, the app with the VPN is to be tested there). File from the phone; choice also from TVs and apps linked to the server.
+- ⚠️ "Install on a TV" (app and server): Android TV, Fire TV, LG and QR codes for phones, without USB sticks. Android protocol tested with
+  the real `adb` towards a fake TV, LG only simulated. **Never tested on a real TV.** See `docs/ARCHITECTURE.md`; stores in `docs/DISTRIBUTION.md`.
+- ✅ Huge lists: bulk choice of the groups to import (`import_selection.dart`), variants that open in the list, columns
+  that can be hidden (B, C), channel numbers given by the user (`channelNumbers` in `settings.json`, per user, channel
+  key → number; they win over `tvg-chno`, the playlist does not change).
+- ✅ Right click: `ContextArea` (`ui/context_menu.dart`) around every new row or area, reusing the actions that exist.
+- ✅ Menus and title bar (`ui/app_menu.dart`, `ui/title_bar.dart`): entries described once, shown in the bar of
+  macOS or at the top of the window. **Every new feature must be added there too** (`_menus` in `home_page.dart`). The title
+  bar stays the system's one, coloured. Native part tested only on Linux.
+- ⚠️ TV interface (`ui/tv_scope.dart`, `tv_browser.dart`, `tv_guide.dart`, `tv_menu.dart`): active by itself on TVs and boxes
+  (`isTvDevice`), or from Settings. In new widgets: whatever is not a button uses `RemoteTarget`; `onLongPress` of an
+  `InkWell` or `ListTile` already counts for OK held down and ☰. Tested only with simulated keys, never on a TV
+- ✅ Touch mode for desktops (`ui/touch_scope.dart`): Automatic follows the last input. In new widgets, whatever depends
+  on the mouse or the keyboard asks `TouchScope.of(context)`; the sizes already come from the theme. Simulated touches only.
+- ✅ `packages/backend_core`: databases and schedulers in an isolate, without Flutter, used by app and server.
+- ✅ `server/`: first version (unified playlist and guide, shared streams with safe failover, WorldLiveTV
+  through the sidecar, administration page, essential recordings, backup, Docker/LXC). The app links with address and token.
+  General settings (`settings.json`, they win over the environment variables) and users without passwords, each with
+  their own token (`users.json`). In the app the users are in `settings.json`: different from the "profiles", which are
+  sets of playlists. Whoever links has all the functions of the server (user
+  request): records with a dedicated token (`control`, derived from the players' one; the administration token does not stay on the
+  devices), films and series with the same API as Xtream Codes (`films.dart`), catch-up, shared watched state (`viewing.dart`), favourites and
+  reminders (`device_sync.dart`). See `server/README.md`.
+- ✅ The server is also a **client** (user request, 31/12): `/` is the application for watching from the browser, `/admin` the administration in
+  sections (`server/web/`, embedded by `tools/embed_tv.dart`). Conversion with ffmpeg only for browsers, only if needed and only the
+  track that needs it (`server/lib/src/convert.dart`). Tested in Chromium with fake streams and with Free-TV; never on Safari and iPhone.
+- ✅ `install/proxmox-lxc.sh`: creates an unprivileged LXC on Proxmox VE and runs `server-linux.sh` in it; the same command updates,
+  `--uninstall` saves the data and deletes it. It touches only containers with its mark in the notes. The server user is always number
+  8750 (108750 seen from the host), so the permissions on NAS and folders can be written in the guides. Never Docker volumes (user
+  request): the data are in `server/data` and `server/secrets`. Folders and disks (`install/drives.sh`) are attached with `--mount FROM:WHERE`: disks
+  always by UUID, never formatted, in `/etc/fstab` with `nofail` and before the containers; with the disk missing the folder is empty and immutable.
+- ⚠️ LG TV (webOS): `tv/webos/`, an app that works by itself (M3U, Xtream Codes, guide) with an internal Node
+  service, or opens the server's `/tv` page; the interface is the same, `tv/ui/`. Tested in Chrome with fake streams and the
+  service with Node 12, 16 and 20; 0.3.0 starts on a real TV, 0.4.0 is to be tested. See `docs/guide/tv-lg.md`.
+- ⚠️ Manager in `backend_core` (`device_service.dart`, `list_sync.dart`, `list_manager.dart`, behind the `ListLibrary` interface), used
+  by app and server (`server/lib/src/devices.dart`, `lists.dart`). Several managers on the same device: it rereads before creating.
+  In the app: `device_manager.dart` (discovery on the /24 with `GET /hello`, token in the keychain), `ui/devices_page.dart`,
+  `ui/device_lists_page.dart` and `ui/list_settings_page.dart` (the same pages are "Manage" for the playlists of this
+  device, with `RemoteLists.call`). Comparison of the settings by platform: `docs/guide/gestire-da-un-altro-dispositivo.md`.
+  Never tested with a real TV.
+- ⚠️ Playlist synchronisation: three-way comparison in `library_core/lib/src/list_sync.dart` (pure), round and
+  questions in `backend_core/lib/src/list_sync.dart`, playlists in `list_records.dart`, TV side `service/sync.js`. It is driven by whoever
+  starts it: the app asks `/api/pull` and writes with `/api/put`, only if linked as an app (`app: true` at `/login`).
+- ⚠️ Management from another device: page `tv/remote/` served on port 8755 by the LG TV (`service/remote.js`,
+  `view.js`, `lcn.js`) and by the app, on computers too (`remote_lists.dart`; `remote_view.dart` and `lcn.dart` in
+  `backend_core`), and by the server on `/lists/`. Same protocol, to be kept equal. LCN numbers in `data/lcn/`, one file per country, regenerated from the sources with `tools/lcn/feed.py` (see `data/lcn/README.md`).
 
-## 3. Decisioni prese (non rimetterle in discussione senza motivo)
-| Tema | Decisione | Perché |
+## 3. Decisions taken (do not reopen them without a reason)
+| Subject | Decision | Why |
 |---|---|---|
-| Playlist | **Originali mai modificati**; sorgenti separate, unione solo su scelta | Richiesta utente: filtri, voci nascoste e unioni sono regole reversibili |
-| Interfaccia | **Flutter** | Un solo codice per desktop, Android/TV, iOS |
-| Player | **libmpv** tramite media_kit | Il motore più capace; HW decoding ovunque |
-| Linguaggio logica | **Dart**, pacchetti in `packages/` | Riusati da app **e** server |
-| Server | Dart, headless, Docker/LXC, **facoltativo** | Gira su Proxmox o NAS; le app funzionano anche senza |
-| WorldLiveTV | **Sidecar Python separato** che risolve `plugin://` | Le loro playlist non hanno URL diretti |
-| Licenza | GPL-3.0-or-later | Coerente con libmpv e wltvhelper (GPL) |
-| Editor | Round-trip byte per byte, modifiche chirurgiche | "Furbo, robusto, resistente alle novità" |
-| Ordine | Sempre quello della playlist; altri solo su richiesta | Molti player lo stravolgono |
-| Failover | Solo tra varianti **dello stesso canale** (`tvg-id` uguale o conferma utente) | Mai finire su un canale diverso |
-| Varianti | Raggruppate per nome normalizzato **solo nella vista**; nodi per gruppo, non globali | Comodità senza rischi |
-| Priorità piattaforme | Desktop → Android/Android TV/Fire OS → iOS | Apple TV **rimandata**; Vega OS da valutare |
-| TV LG | App web con servizio Node interno, non Flutter; il server è facoltativo (richiesta utente) | Il Flutter di LG parte da webOS 26. Una pagina della TV non può leggere altri siti (CORS) né scegliere le intestazioni: il servizio sì |
-| DRM | Secondo motore (Shaka Player) con i soli moduli **ufficiali** del sistema o del browser; **mai aggirare** le protezioni, mai registrare | Legalità; niente licenza Google da chiedere, perché il modulo non lo distribuiamo noi |
-| YouTube e Twitch | Solo il lettore ufficiale incorporato, con niente davanti, o l'app e la pagina ufficiali; **mai** estrarre il flusso (yt-dlp, streamlink) né passare dalla VPN dell'app | Lo chiedono le regole dei due servizi: il repository non deve dare motivi di lamentela a nessuno |
-| VPN | OpenVPN e WireGuard **in spazio utente** dietro un proxy locale, solo per ciò che si sceglie; si collega a richiesta; il blocco se cade è facoltativo e spento di partenza (richiesta utente) | Niente amministratore né driver; la configurazione è dell'utente, non forniamo servizi VPN |
-| Dati | Tutto sotto `PALINSESTRA_DATA_DIR` (bind mount), DB su disco locale, WAL solo dove sicuro | Backup = copiare la cartella del progetto |
-| Ispirazione | Altri lettori e OpenATV: **solo idee** | Il programma deve essere originale |
+| Playlists | **Originals never modified**; separate sources, union only by choice | User request: filters, hidden entries and unions are reversible rules |
+| Interface | **Flutter** | A single codebase for desktop, Android/TV, iOS |
+| Player | **libmpv** through media_kit | The most capable engine; HW decoding everywhere |
+| Logic language | **Dart**, packages in `packages/` | Reused by app **and** server |
+| Server | Dart, headless, Docker/LXC, **optional** | Runs on Proxmox or a NAS; the apps work without it too |
+| WorldLiveTV | **Separate Python sidecar** that resolves `plugin://` | Their playlists have no direct URLs |
+| Licence | GPL-3.0-or-later | Consistent with libmpv and wltvhelper (GPL) |
+| Editor | Byte-for-byte round trip, surgical edits | "Smart, robust, resistant to novelties" |
+| Order | Always the playlist's; others only on request | Many players scramble it |
+| Failover | Only between variants **of the same channel** (equal `tvg-id` or user confirmation) | Never end up on a different channel |
+| Variants | Grouped by normalised name **only in the view**; nodes per group, not global | Convenience without risks |
+| Platform priority | Desktop → Android/Android TV/Fire OS → iOS | Apple TV **postponed**; Vega OS to be evaluated |
+| LG TV | Web app with an internal Node service, not Flutter; the server is optional (user request) | LG's Flutter starts from webOS 26. A page on the TV cannot read other sites (CORS) nor choose the headers: the service can |
+| DRM | Second engine (Shaka Player) with only the **official** modules of the system or the browser; **never circumvent** the protections, never record | Legality; no Google licence to ask for, because we do not distribute the module |
+| YouTube and Twitch | Only the official embedded player, with nothing in front, or the official app and page; **never** extract the stream (yt-dlp, streamlink) nor go through the app's VPN | The rules of the two services require it: the repository must not give anyone grounds for complaint |
+| VPN | OpenVPN and WireGuard **in user space** behind a local proxy, only for what is chosen; it connects on request; blocking when it drops is optional and off by default (user request) | No administrator nor driver; the configuration belongs to the user, we do not provide VPN services |
+| Data | Everything under `PALINSESTRA_DATA_DIR` (bind mount), DB on local disk, WAL only where safe | Backup = copy the project folder |
+| Inspiration | Other players and OpenATV: **ideas only** | The program must be original |
 
-## 4. Regole fisse
-- **Repository inattaccabile** (richiesta utente del 29/12): niente dati, binari, loghi, liste o testi di altri senza un permesso
-  scritto o una licenza che lo consenta; nomi di canali veri solo come indicazione, mai inviti ad aggirare blocchi o protezioni.
-- **Cronologia riscritta il 29/12/2026** (scelta utente): tolti binari di altri, vecchi numeri LCN e analisi dei player. I commit di
-  prima non valgono più: una copia vecchia non si unisce mai a `main`, si riallinea (`git fetch` e `git reset --keep origin/main`).
-- **Mai** il nome o cognome reale dell'utente in codice, commit, file o metadati.
-- Autore dei commit: `Claude <noreply@anthropic.com>`; messaggi in italiano; trailer di co-autore.
-- Ogni file sorgente: `SPDX-License-Identifier: GPL-3.0-or-later`.
-- Commenti/documentazione in italiano, identificatori in inglese.
-- **README sempre aggiornato** (richiesta utente): a ogni funzione completata si aggiornano insieme
-  `README.md` (italiano) e `README.en.md` (inglese), stato compreso, nello stesso commit della funzione.
-- **Interfaccia ottima e accessibile** (richiesta utente): ogni schermata dev'essere curata e bella da vedere
-  e seguire le regole di accessibilità (WCAG 2.2 AA: contrasto, etichette per i lettori di schermo, testo
-  scalabile, bersagli grandi, focus visibile, tastiera e telecomando). Dettagli in `TODO.md`.
-- **Sorgenti non comuni e VPN** (richiesta utente, per tutte le piattaforme della release): playlist anche da
-  link Drive/Dropbox/OneDrive, WebDAV, FTP/SFTP, HTTP(S) ecc., e VPN integrata. Dettagli in `TODO.md`.
-- **Nomi di file validi su Windows ovunque** (richiesta utente): ogni nome che dipende da dati variabili passa
-  da `safeFileName` e si crea con `createFreeFile` (`packages/storage_core`), su qualunque sistema. I caratteri
-  vietati si sostituiscono da soli: un nome non deve mai far fallire una scrittura o dare un errore.
-- Dopo ogni commit si fa il push su `main` (un controllo automatico dell'ambiente lo richiede).
+## 4. Fixed rules
+- **Unassailable repository** (user request of 29/12): no data, binaries, logos, lists or texts of others without a written
+  permission or a licence that allows it; names of real channels only as an indication, never invitations to get around blocks or protections.
+- **History rewritten on 29/12/2026** (user's choice: other people's binaries, old LCN numbers and analyses of the players removed) and on
+  **31/12/2026** (commit messages translated to English). Commits from before are no longer valid: an old copy is never merged into `main`,
+  it is realigned (`git fetch` and `git reset --keep origin/main`).
+- **Never** the user's real first or last name in code, commits, files or metadata.
+- Commit author: `Claude <noreply@anthropic.com>`; messages in English; co-author trailer.
+- Every source file: `SPDX-License-Identifier: GPL-3.0-or-later`.
+- **English** for comments, documentation, TODO, test names, tool output, identifiers and commits (user request of 31/12/2026).
+  The READMEs and `docs/guide/` stay in the languages they are in.
+- **README always up to date** (user request): at every completed feature `README.md` (Italian) and `README.en.md` (English)
+  are updated together, state included, in the same commit as the feature.
+- **Excellent, accessible interface** (user request): every screen must be polished and good-looking
+  and follow the accessibility rules (WCAG 2.2 AA: contrast, labels for screen readers, scalable
+  text, large targets, visible focus, keyboard and remote control). Details in `TODO.md`.
+- **Uncommon sources and VPN** (user request, for all the platforms of the release): playlists also from
+  Drive/Dropbox/OneDrive links, WebDAV, FTP/SFTP, HTTP(S) etc., and an integrated VPN. Details in `TODO.md`.
+- **File names valid on Windows everywhere** (user request): every name that depends on variable data goes
+  through `safeFileName` and is created with `createFreeFile` (`packages/storage_core`), on any system. Forbidden
+  characters are replaced by themselves: a name must never make a write fail or give an error.
+- After every commit, push to `main` (an automatic check of the environment requires it).
 
-## 5. Come lavora l'utente (preferenze di metodo)
-- Spesso chiede **prima di annotare e poi di programmare**: se dice "segna" o "no codice", si aggiorna
-  solo `TODO.md`/documentazione, **senza** scrivere codice.
-- Vuole fonti per le informazioni verificate sul web e la segnalazione di ciò che è incerto.
-- Risparmio crediti: una sessione per argomento, output brevi, niente esplorazioni inutili.
+## 5. How the user works (method preferences)
+- Often asks **to note first and program later**: if they say "segna" (note it down) or "no codice" (no code), only
+  `TODO.md`/documentation is updated, **without** writing code.
+- Wants sources for the information verified on the web and to be told what is uncertain.
+- Saving credits: one session per topic, short outputs, no useless exploration.
 
-## 6. Ambiente e strumenti
-- Ambiente cloud **"palinsestra"**: lo script di avvio installa Dart in `/opt/dart-sdk` e scarica le dipendenze.
-  Se Dart manca: `tools/bootstrap.sh`.
-- Verifica: **solo** `tools/check.sh [pacchetto]` (formato + analisi + test, una riga se tutto ok).
-  In locale corregge da solo la formattazione; con `CI=true` (GitHub Actions) invece fallisce.
-- Dipendenze native in `third_party/` (vedi il suo README), sorgenti inclusi e binari di altri **solo scaricati**: SQLite 3.55.0 compilato dal sorgente
-  dal build hook di `sqlite3` (`source: source` nei `pubspec.yaml`; serve un compilatore C), mimalloc e libmpv
-  per Windows/macOS/iOS/Android con sha256 in `deps.tsv`. `tools/deps.sh verify|fetch|install <piattaforma>`.
-- **Versioni non obsolete** (richiesta utente): `tools/versions.py` dice se Flutter, Dart e Go degli script sono gli ultimi
-  stabili; `tools/versions.py update` li cambia ovunque. Poi `pub upgrade` nei pacchetti e tutti i controlli.
-- Flutter: `tools/bootstrap.sh --flutter` (3.50.4 in `/opt/flutter`); verifica dell'app con `tools/check.sh app`.
-  Build Linux: `libgtk-3-dev libmpv-dev libsecret-1-dev`; mimalloc arriva da `third_party/` (qui GitHub ne blocca il download).
+## 6. Environment and tools
+- Cloud environment **"palinsestra"**: the start script installs Dart in `/opt/dart-sdk` and downloads the dependencies.
+  If Dart is missing: `tools/bootstrap.sh`.
+- Verification: **only** `tools/check.sh [package]` (format + analysis + tests, one line if all is ok).
+  Locally it fixes the formatting by itself; with `CI=true` (GitHub Actions) it fails instead.
+- Native dependencies in `third_party/` (see its README), sources included and other people's binaries **only downloaded**: SQLite 3.55.0 compiled from source
+  by the build hook of `sqlite3` (`source: source` in the `pubspec.yaml` files; needs a C compiler), mimalloc and libmpv
+  for Windows/macOS/iOS/Android with sha256 in `deps.tsv`. `tools/deps.sh verify|fetch|install <platform>`.
+- **Versions not obsolete** (user request): `tools/versions.py` says whether the Flutter, Dart and Go of the scripts are the latest
+  stable ones; `tools/versions.py update` changes them everywhere. Then `pub upgrade` in the packages and all the checks.
+- Flutter: `tools/bootstrap.sh --flutter` (3.50.4 in `/opt/flutter`); verify the app with `tools/check.sh app`.
+  Linux build: `libgtk-3-dev libmpv-dev libsecret-1-dev`; mimalloc comes from `third_party/` (here GitHub's download of it is blocked).
 
-## 7. Prossimi passi consigliati (in ordine)
-1. Playlist derivate ed editor (progetto in `docs/ARCHITECTURE.md`, fasi in `TODO.md`): tutte e 4 le fasi
-   fatte (figlie, editor, in massa e validatore, vista grezza/guida/versioni/esportazione), più le rifiniture
-   (`#KODIPROP` prima di `#EXTINF` legato al canale che segue, correzioni rapide, scorciatoie, esportazione
-   delle originali). Nota: le versioni
-   della cronologia (28/12, ovunque: vedi ARCHITECTURE) contengono gli indirizzi come la figlia stessa; gli
-   "Aggiornamenti" no. Prove a mano su Windows/macOS/Linux (e TV col telecomando) di gestore, importazione, doppioni, guida,
-   schermo intero e preferiti. Il gestore va previsto **anche per mobile e TV**.
-2. Correggere ciò che emerge dalle prove dell'utente su Windows e con canali veri ("Prove che può fare solo l'utente" in
-   `TODO.md`). Niente release (scelta dell'utente): l'app si compila sul PC con `install/app.ps1`.
-3. Poi: Android TV su un ambiente che raggiunga gli strumenti di Android, profili.
+## 7. Recommended next steps (in order)
+1. Derived playlists and editor (design in `docs/ARCHITECTURE.md`, phases in `TODO.md`): all 4 phases
+   done (children, editor, bulk and validator, raw view/guide/versions/export), plus the finishing touches
+   (`#KODIPROP` before `#EXTINF` tied to the channel that follows, quick fixes, shortcuts, export
+   of the originals). Note: the versions
+   of the history (28/12, everywhere: see ARCHITECTURE) contain the addresses like the child itself; the
+   "Updates" do not. Manual tests on Windows/macOS/Linux (and TV with the remote control) of manager, import, duplicates, guide,
+   full screen and favourites. The manager must be planned **for mobile and TV too**.
+2. Fix what emerges from the user's tests on Windows and with real channels ("Tests only the user can do" in
+   `TODO.md`). No releases (user's choice): the app is compiled on the PC with `install/app.ps1`.
+3. Then: Android TV on an environment that can reach the Android tools, profiles.
 
-## 8. Mappa dei documenti
-| File | A cosa serve |
+## 8. Map of the documents
+| File | What it is for |
 |---|---|
-| `CLAUDE.md` | Regole brevi caricate automaticamente a ogni turno |
-| `docs/guide/` | (Proxmox, container e VM: `proxmox.md`, `server-da-zero.md`, `mount-point.md`, `backup.md`) Guide per chi usa app e server (da aggiornare insieme alle funzioni), con schermate. Si parte da `percorso.md`; una guida per TV (`tv-lg.md`, `android-tv.md`, `fire-tv.md`) e `collegare-tutto.md` |
-| `install/` | Script d'installazione facoltativi: app (Linux, macOS, Windows), server (Docker, systemd, container LXC su Proxmox). Messaggi in italiano e inglese (richiesta utente): `info "italiano" "inglese"`, vedi `comune.sh`. Cartelle e file creati: sempre nomi inglesi (richiesta utente). Script del server: automatici di partenza, guidati con `--wizard` (`wizard.sh`, e `proxmox-wizard.sh` per Proxmox) |
-| `site/` | Pagina che compone il comando o il `docker-compose.yml` del server; `tools/test_site.js` la confronta con gli script |
-| `docs/MASTER.md` | Questo documento: contesto e decisioni |
-| `TODO.md` | Elenco operativo completo, per area |
-| `docs/ARCHITECTURE.md` | Schema dei componenti e principi tecnici |
-| `docs/ROADMAP.md` | Fasi del progetto |
-| `docs/DATI_E_BACKUP.md` | Cartelle dei dati, Docker/bind mount, SQLite su NAS, backup |
-| `docs/NOTE_LEGALI.md` | Che cosa il progetto non fornisce, marchi, fonti dei dati, richieste di rimozione |
+| `CLAUDE.md` | Short rules loaded automatically at every turn |
+| `docs/guide/` | (Proxmox, containers and VMs: `proxmox.md`, `server-da-zero.md`, `mount-point.md`, `backup.md`) Guides, in Italian, for those who use app and server (to be updated together with the features), with screenshots. Start from `percorso.md`; one guide per TV (`tv-lg.md`, `android-tv.md`, `fire-tv.md`) and `collegare-tutto.md` |
+| `install/` | Optional install scripts: app (Linux, macOS, Windows), server (Docker, systemd, LXC container on Proxmox). Messages in Italian and English (user request): `info "italiano" "english"`, see `comune.sh`. Folders and files created: always English names (user request). Server scripts: automatic by default, guided with `--wizard` (`wizard.sh`, and `proxmox-wizard.sh` for Proxmox) |
+| `site/` | Page that composes the server's command or `docker-compose.yml`; `tools/test_site.js` compares it with the scripts |
+| `docs/MASTER.md` | This document: context and decisions |
+| `TODO.md` | Full working list, by area |
+| `docs/ARCHITECTURE.md` | Component diagram and technical principles |
+| `docs/ROADMAP.md` | Phases of the project |
+| `docs/DATA_AND_BACKUP.md` | Data folders, Docker/bind mount, SQLite on a NAS, backups |
+| `docs/LEGAL_NOTES.md` | What the project does not provide, trademarks, data sources, removal requests |
 
-## 9. Prompt per iniziare una nuova sessione
-Da copiare come primo messaggio (oppure basta scrivere `/avvio`):
+## 9. Prompt to start a new session
+To be copied as the first message (or just write `/avvio`):
 
-> Lavoriamo su Palinsestra. Leggi `docs/MASTER.md` e le voci aperte di `TODO.md` che riguardano
-> **[ARGOMENTO]**. Riassumimi in poche righe lo stato e proponimi un piano breve. Non scrivere codice
-> finché non te lo dico.
+> Let's work on Palinsestra. Read `docs/MASTER.md` and the open items of `TODO.md` that concern
+> **[TOPIC]**. Summarise the state in a few lines and propose a short plan. Do not write code
+> until I tell you.

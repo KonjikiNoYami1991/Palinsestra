@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Dipendenze native (letto da tools/deps.sh e da app/windows/CMakeLists.txt). media_kit/ e libmpv/ non sono
-# nel repository: si scaricano dall'URL originale quando servono.
-# Colonne separate da TAB: piattaforma, file (relativo a third_party/), sha256, URL originale.
-# Versioni e hash sono quelli che media_kit e package:sqlite3 si aspettano: se si aggiornano quei
-# pacchetti, aggiornare anche questi file (vedi third_party/README.md).
+# Native dependencies (read by tools/deps.sh and app/windows/CMakeLists.txt). media_kit/ and libmpv/ are not
+# in the repository: they are downloaded from the original URL when needed.
+# Columns separated by TAB: platform, file (relative to third_party/), sha256, original URL.
+# Versions and hashes are the ones media_kit and package:sqlite3 expect: when updating those
+# packages, update these files too (see third_party/README.md).
 all	sqlite/sqlite3.c	d16663a4682aed21b2e595c68d94758b94c1efba655636093cf18f12b4c1df5a	https://sqlite.org/2026/sqlite-amalgamation-3550000.zip
 all	sqlite/sqlite3.h	40f64c4288bb9ec835d5f8926bfcbb610e715af625d4041a4d82beaaa3945ed6	https://sqlite.org/2026/sqlite-amalgamation-3550000.zip
 all	sqlite/sqlite3ext.h	48963abfefb41ac329ef9d706acb5eadba952a99a748285c9ded6b5e0942721b	https://sqlite.org/2026/sqlite-amalgamation-3550000.zip

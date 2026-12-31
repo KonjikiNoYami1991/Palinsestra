@@ -23,7 +23,7 @@ void main(List<String> args) {
     b.write('http://s.example/live/$i.ts\n');
   }
   final bytes = utf8.encode(b.toString());
-  print('$count canali, ${(bytes.length / 1e6).toStringAsFixed(1)} MB');
+  print('$count channels, ${(bytes.length / 1e6).toStringAsFixed(1)} MB');
   for (var round = 1; round <= 3; round++) {
     final sw = Stopwatch()..start();
     final doc = M3uDocument.parse(bytes);
@@ -38,9 +38,9 @@ void main(List<String> args) {
     final read = sw.elapsedMilliseconds;
     final same = doc.toBytes().length == bytes.length;
     print(
-      'giro $round: lettura ${parsed}ms, campi ${read - parsed}ms, '
-      'scrittura ${sw.elapsedMilliseconds - read}ms '
-      '(voci ${entries.length}, con gruppo $withGroup, identico: $same)',
+      'round $round: read ${parsed}ms, fields ${read - parsed}ms, '
+      'write ${sw.elapsedMilliseconds - read}ms '
+      '(entries ${entries.length}, with group $withGroup, identical: $same)',
     );
   }
 }

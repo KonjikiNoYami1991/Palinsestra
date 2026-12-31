@@ -97,7 +97,7 @@ Con lo script, `--port`, `--recordings`, `--backups`, `--playlists` e `--worldli
 (`systemctl edit` vince su di loro). L'utente `palinsestra` ha uid e gid 8750, se liberi. Il componente WorldLiveTV è un servizio a parte
 (`palinsestra-wltv.service`) con un utente provvisorio che non vede i dati del server.
 
-I dati vanno su un disco locale del container, non su NFS/SMB (vedi `docs/DATI_E_BACKUP.md`).
+I dati vanno su un disco locale del container, non su NFS/SMB (vedi `docs/DATA_AND_BACKUP.md`).
 
 ## Variabili d'ambiente
 Cartella delle registrazioni, spazio libero e backup si possono cambiare anche dalla pagina web, che ha la precedenza.
@@ -115,7 +115,7 @@ Cartella delle registrazioni, spazio libero e backup si possono cambiare anche d
 | `PALINSESTRA_BACKUP_DIR` | `<dati>/backups` | |
 | `PALINSESTRA_BACKUP_HOURS` / `_KEEP` | `24` / `7` | ogni quanto (`0` = mai) e quante copie tenere |
 | `PALINSESTRA_WLTV_URL` / `_TOKEN` | nessuno | sidecar WorldLiveTV già avviato |
-| `PALINSESTRA_DATA_DIR`, `_DB_DIR`, `_CACHE_DIR`, `_DB_JOURNAL` | | vedi `docs/DATI_E_BACKUP.md` |
+| `PALINSESTRA_DATA_DIR`, `_DB_DIR`, `_CACHE_DIR`, `_DB_JOURNAL` | | vedi `docs/DATA_AND_BACKUP.md` |
 
 ## Sicurezza
 - Un token per ogni utente, che permette solo di guardare i suoi gruppi, e uno per **registrare**, ricavato da quello: viaggia
