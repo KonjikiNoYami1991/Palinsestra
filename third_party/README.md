@@ -11,7 +11,7 @@ L'elenco con hash e URL originali è [`deps.tsv`](deps.tsv); lo script è [`tool
 | `sqlite/` | SQLite, sorgente "amalgamation" | 3.55.0 | pubblico dominio | `package:sqlite3` (`source: source` nei `pubspec.yaml`): tutti i pacchetti, l'app e il server |
 | `mimalloc/` | allocatore di memoria, sorgente | 2.1.2 | MIT | build Linux dell'app (`media_kit_libs_linux` 1.2.1) |
 | `media_kit/windows/` | libmpv + ANGLE precompilati | 2023-09-24 / 1.0.1 | vedi sotto | build Windows (`media_kit_libs_windows_video` 1.0.11) |
-| `libmpv/windows/` | libmpv completa, quella che va nel pacchetto | 2024-01-14 (mpv bd35dc8) | GPL-3.0, vedi sotto | build Windows (`app/windows/CMakeLists.txt`) |
+| `libmpv/windows/` | libmpv completa, quella che va nel pacchetto | 2026-11-08 (mpv 0.42.0-5-g55d3feb45c) | GPL-3.0, vedi sotto | build Windows (`app/windows/CMakeLists.txt`) |
 | `media_kit/macos/` | libmpv xcframework completa (universale, versione "encodersgpl") | 0.6.0 | vedi sotto | build macOS (`media_kit_libs_macos_video` 1.1.4) |
 | `media_kit/ios/` | libmpv xcframework (dispositivo + simulatore) | 0.6.0 | vedi sotto | build iOS (`media_kit_libs_ios_video` 1.1.4) |
 | `media_kit/android/` | libmpv per arm64, armv7, x86_64, x86 | 1.1.7 | vedi sotto | build Android (`media_kit_libs_android_video` 1.3.8) |
@@ -28,10 +28,15 @@ volume livellato (`dynaudnorm`), niente upmix (`pan`), niente Dolby/DTS diretti 
 la riproduzione). Al loro posto:
 - **macOS**: stessa versione (0.6.0, mpv 0.36, FFmpeg 6.0) e stesso autore, nella variante "encodersgpl", con tutti i
   filtri e i muxer. `tools/deps.sh install macos` la mette dove il Makefile di media_kit cerca la sua.
-- **Windows**: build di shinchiro (la base di quelle di media_kit), la prima dell'archivio successiva al 9/1/2024, quando
-  FFmpeg ha smesso di essere compilato con `--enable-nonfree` (quelle di prima non si possono distribuire: **non** tornare
-  indietro). I plugin si compilano con la libmpv di media_kit e nel pacchetto si sostituisce solo la dll. Stesse funzioni
-  esportate; provata con Wine: filtri, upmix, AC-3 compresso, immagine via ANGLE e via software.
+- **Windows**: build di shinchiro (la base di quelle di media_kit). Dal 31/12/2026 quella dell'8/11/2026 (FFmpeg
+  N-128607): con quella di prima (`mpv-dev-x86_64-20240114-git-bd35dc8`, sha256
+  `e410207abf4f0d67acf871952fb2090a01714f639358e396864d06705834c13e`) i canali Pluto non partivano. Se quella nuova dà
+  problemi si torna a questa, mai a una precedente al 9/1/2024: FFmpeg era compilato con `--enable-nonfree`, e quelle non si
+  possono distribuire. Vuole `vulkan-1.dll` accanto (c'è, con ANGLE). Scarica con un suo modulo
+  libcurl, che fa partire Rai 4 anche se 4 dei suoi 6 server non rispondono; con un proxy o la VPN l'app lo spegne
+  (`curl-enabled=no`), perché chiede comunque al DNS di casa il record HTTPS del sito (letto nei sorgenti di curl,
+  `lib/cf-https-connect.c`). I plugin si compilano con la libmpv di media_kit e nel pacchetto si sostituisce solo la dll.
+  Quella del 2024 era stata provata con Wine: filtri, upmix, AC-3 compresso, immagine via ANGLE e via software.
 
 ## Come vengono usati
 - **SQLite**: il build hook di `package:sqlite3` compila `sqlite/sqlite3.c` con le stesse opzioni dei suoi
@@ -63,7 +68,7 @@ opzioni di configure e funzioni attive (`strings` sulle librerie).
 
 | Piattaforma | mpv | FFmpeg | Funzione `gpl` di mpv |
 |---|---|---|---|
-| Windows, nel pacchetto (shinchiro) | GPL-2.0-or-later | `--enable-gpl --enable-version3`, senza `nonfree` (dallo script di build al commit `874ab66`: la dll non contiene più queste scritte) | presente |
+| Windows, nel pacchetto (shinchiro) | GPL-2.0-or-later | `--enable-gpl --enable-version3`, senza `nonfree` (dallo script di build al commit `bda10a28`: la dll non contiene più queste scritte) | presente |
 | Windows, solo per compilare (media_kit) | `-Dgpl=false` → LGPL-2.1-or-later | `--disable-gpl --disable-nonfree --enable-version3` → "LGPL version 3 or later" | assente |
 | macOS (xcframework "video-encodersgpl") | `-Dgpl=false` | `--enable-gpl --enable-version3` → "GPL version 3 or later" | assente |
 | iOS (xcframework "video-default") | `-Dgpl=false` | `--enable-version3` → "LGPL version 3 or later" | assente |
@@ -92,7 +97,9 @@ carica dal sistema, dove c'è da Windows 8.1 (Flutter richiede comunque Windows 
 
 Windows, libarchive: lo script di build passa `--with-lzo2` (liblzo2 è GPL-2.0), ma liblzo2 **non è nel
 binario**: nella dll mancano tutte le stringhe del filtro lzop (l'unico che lo usa) e la firma `liblzo2/`;
-il linker (`--gc-sections`, LTO) l'ha scartato. Da ricontrollare se si aggiorna libmpv per Windows.
+il linker (`--gc-sections`, LTO) l'ha scartato. Ricontrollato il 31/12/2026 sulla versione nuova; da rifare a ogni aggiornamento.
+Con quella versione sono entrati SVT-AV1, subrandr (e le sue librerie Rust), libsixel, curl con c-ares, libpsl, nghttp2, nghttp3
+e ngtcp2; sono usciti rav1e ed Expat. Il commit dello script è l'ultimo prima della data del file: la dll non lo dichiara.
 
 Avvisi nell'app: "Informazioni" → licenze. I testi originali stanno in `app/assets/licenses/` (presi dai
 repository ufficiali a dicembre 2026) e l'elenco dei componenti in `app/lib/src/license_data.dart`; un test
@@ -103,7 +110,7 @@ aggiornare elenco e testi.
 
 Obblighi quando si distribuiscono le release (vedi `TODO.md`): testi delle licenze e avvisi (LGPL, Apache-2.0,
 citazione FreeType) nell'app e nei pacchetti; indicazione delle sorgenti corrispondenti, cioè i repository di
-build alle versioni usate (Windows: shinchiro/mpv-winbuild-cmake al commit `874ab66`;
+build alle versioni usate (Windows: shinchiro/mpv-winbuild-cmake al commit `bda10a28`;
 macOS/iOS: tag `v0.6.0`; Android: tag `v1.1.7`); librerie lasciate sostituibili (collegamento dinamico: già così).
 - https://github.com/shinchiro/mpv-winbuild-cmake
 - https://github.com/media-kit/libmpv-darwin-build

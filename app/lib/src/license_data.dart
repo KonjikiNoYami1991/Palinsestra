@@ -15,7 +15,7 @@ const sourceCodeUrl = 'https://github.com/KonjikiNoYami1991/Palinsestra';
 /// Dove stanno i sorgenti delle librerie native distribuite già compilate.
 const nativeSourcesNote =
     'Sorgenti delle librerie native già compilate (libmpv, FFmpeg e dipendenze): '
-    'https://github.com/shinchiro/mpv-winbuild-cmake (874ab66, 2024-01-14), '
+    'https://github.com/shinchiro/mpv-winbuild-cmake (bda10a28, 2026-11-08), '
     'https://github.com/media-kit/libmpv-darwin-build (v0.6.0), '
     'https://github.com/media-kit/libmpv-android-video-build (v1.1.7), '
     'https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES (v1.0.1). '
@@ -117,7 +117,6 @@ final nativeComponents = <NativeComponent>[
     'xz.COPYING',
     'xz.COPYING.0BSD',
   ]),
-  NativeComponent('Expat', 'MIT', _win, ['expat.COPYING']),
   NativeComponent('bzip2', 'bzip2-1.0.6', _winAndroid, ['bzip2.COPYING']),
   NativeComponent('Nettle', 'LGPL-3.0-or-later', _win, [
     'nettle.README',
@@ -196,10 +195,29 @@ final nativeComponents = <NativeComponent>[
     'aom.LICENSE',
     'aom.PATENTS',
   ]),
-  NativeComponent('rav1e', 'BSD-2-Clause', _win, [
-    'rav1e.LICENSE',
-    'rav1e.PATENTS',
+  NativeComponent('SVT-AV1', 'BSD-3-Clause-Clear', _win, [
+    'svtav1.LICENSE',
+    'svtav1.PATENTS',
   ]),
+  NativeComponent('subrandr', 'MPL-2.0', _win, ['subrandr.LICENSE']),
+  NativeComponent('ICU4X', 'Unicode-3.0', _win, ['icu4x.LICENSE']),
+  NativeComponent('quick-xml', 'MIT', _win, ['quick-xml.LICENSE']),
+  NativeComponent(
+    'Libreria standard di Rust, hashbrown, once_cell, unicode-bidi, windows-rs',
+    'Apache-2.0 (Apache-2.0/MIT)',
+    _win,
+    ['Apache-2.0'],
+  ),
+  NativeComponent('libsixel', 'MIT', _win, ['libsixel.LICENSE']),
+  NativeComponent('curl', 'curl', _win, ['curl.COPYING']),
+  NativeComponent('c-ares', 'MIT', _win, ['c-ares.LICENSE']),
+  NativeComponent('libpsl', 'MIT, BSD-3-Clause', _win, [
+    'libpsl.LICENSE',
+    'libpsl.LICENSE.chromium',
+  ]),
+  NativeComponent('nghttp2', 'MIT', _win, ['nghttp2.COPYING']),
+  NativeComponent('nghttp3', 'MIT', _win, ['nghttp3.COPYING']),
+  NativeComponent('ngtcp2', 'MIT', _win, ['ngtcp2.COPYING']),
   NativeComponent('uavs3d', 'BSD-3-Clause', _win, ['uavs3d.COPYING']),
   NativeComponent('libopenmpt', 'BSD-3-Clause', _win, ['openmpt.LICENSE']),
   NativeComponent('libmodplug', 'Pubblico dominio', _win, ['modplug.COPYING']),

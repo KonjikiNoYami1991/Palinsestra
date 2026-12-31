@@ -102,8 +102,9 @@ include(flutter/generated_plugins.cmake)
 list(FILTER PLUGIN_BUNDLED_LIBRARIES EXCLUDE REGEX "d3dcompiler_47\\.dll$")
 
 # La libmpv di media_kit è compilata senza i filtri audio e senza il passaggio diretto di Dolby e DTS: nel
-# pacchetto va quella completa (GPL-3.0). I plugin si compilano ancora con la loro: le funzioni sono le stesse.
-set(FULL_LIBMPV "mpv-dev-x86_64-20240114-git-bd35dc8")
+# pacchetto va quella completa (GPL-3.0). I plugin si compilano ancora con la loro: le funzioni che usano ci sono
+# tutte. Senza vulkan-1.dll accanto non si carica: arriva con ANGLE, e si controlla qui sotto.
+set(FULL_LIBMPV "mpv-dev-x86_64-20261108-git-55d3feb45c")
 set(FULL_LIBMPV_DIR "${CMAKE_BINARY_DIR}/${FULL_LIBMPV}")
 if(NOT EXISTS "${FULL_LIBMPV_DIR}/ok")
   file(ARCHIVE_EXTRACT
@@ -119,6 +120,9 @@ list(TRANSFORM PLUGIN_BUNDLED_LIBRARIES
   REPLACE "^.*/libmpv-2\\.dll$" "${FULL_LIBMPV_DIR}/libmpv-2.dll")
 if(NOT "${FULL_LIBMPV_DIR}/libmpv-2.dll" IN_LIST PLUGIN_BUNDLED_LIBRARIES)
   message(FATAL_ERROR "media_kit non distribuisce più libmpv-2.dll: rivedere app/windows/CMakeLists.txt")
+endif()
+if(NOT PLUGIN_BUNDLED_LIBRARIES MATCHES "vulkan-1\\.dll")
+  message(FATAL_ERROR "Manca vulkan-1.dll, che serve a libmpv: rivedere app/windows/CMakeLists.txt")
 endif()
 
 
