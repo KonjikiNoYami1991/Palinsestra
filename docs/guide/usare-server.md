@@ -218,7 +218,11 @@ Dalla stessa scheda puoi annullarla, o fermarla tenendo la parte già registrata
 
 In **Nuova regola** scrivi un titolo e, se vuoi, limitalo a un canale, ad alcuni giorni o a una fascia oraria. Il server
 registra da solo ogni nuova puntata trovata nei prossimi 7 giorni e salta le repliche. Prima di salvare puoi vedere che cosa
-registrerebbe; con **Da conservare** elimina da solo le più vecchie.
+registrerebbe; con **Da conservare** elimina da solo le più vecchie. Con **Modifica** cambi una regola già salvata.
+
+In **Opzioni avanzate** ci sono più canali e gruppi, espressioni regolari, filtri, cartella e nome dei file per regola,
+la scelta quando il fornitore dà un solo collegamento, e l'esportazione su file: tutto spiegato in
+[Registrazioni automatiche](registrazioni-automatiche.md). I canali protetti (DRM) non si registrano: lo leggi subito.
 
 ### Minuti in più prima e dopo
 

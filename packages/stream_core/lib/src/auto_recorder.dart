@@ -473,6 +473,7 @@ final class AutoRecorder {
     this.horizon = const Duration(days: 7),
     this.every = const Duration(hours: 1),
     Future<ProviderLimit?> Function(ServedChannel channel)? connections,
+    this.problemOf,
     DateTime Function()? clock,
   }) : _now = clock ?? DateTime.now,
        connections = connections ?? XtreamLimits().call;
@@ -494,8 +495,18 @@ final class AutoRecorder {
   Future<ProviderLimit?> Function(ServedChannel channel) connections;
   final DateTime Function() _now;
 
+  /// Why a channel cannot be recorded (`null` = it can): protected by DRM,
+  /// on YouTube… Its programmes are left out, and the rule says so.
+  final String? Function(ServedChannel channel)? problemOf;
+
   /// Programmes left out at the last round because of the connections.
   final _skipped = <String, int>{};
+
+  /// Channels a rule found programmes on but cannot record, with the reason.
+  final _blocked = <String, Map<String, String>>{};
+
+  /// Channels of a rule that cannot be recorded: name and reason.
+  Map<String, String> blockedBy(String rule) => _blocked[rule] ?? const {};
 
   final _rules = <RecordRule>[];
 
@@ -583,6 +594,7 @@ final class AutoRecorder {
     final had = _rules.any((r) => r.id == id);
     _rules.removeWhere((r) => r.id == id);
     _skipped.remove(id);
+    _blocked.remove(id);
     await _dropScheduled(id);
     _seen.removeWhere((k, _) => k.startsWith('$id\n'));
     _store();
@@ -598,7 +610,10 @@ final class AutoRecorder {
   }
 
   /// What [rule] would record, repeats excluded.
-  Future<List<FoundProgramme>> preview(RecordRule rule) async {
+  Future<List<FoundProgramme>> preview(
+    RecordRule rule, {
+    Map<String, String>? blocked,
+  }) async {
     final channels = index();
     if (channels == null) return const [];
     final now = _now();
@@ -611,13 +626,20 @@ final class AutoRecorder {
       where: rule.everyChannel ? null : rule.wants,
     );
     final episodes = <String>{};
-    return [
-      for (final f in found)
-        if (f.start.isAfter(now) &&
-            rule.accepts(f.programme, f.start, f.stop) &&
-            episodes.add(episodeKey(f, rule.repeats)))
-          f,
-    ];
+    final out = <FoundProgramme>[];
+    for (final f in found) {
+      if (!f.start.isAfter(now) ||
+          !rule.accepts(f.programme, f.start, f.stop)) {
+        continue;
+      }
+      // Never scheduled to fail at its hour: left out now, with the reason.
+      if (problemOf?.call(f.channel) case final problem?) {
+        blocked?[f.channel.node.name] = problem;
+        continue;
+      }
+      if (episodes.add(episodeKey(f, rule.repeats))) out.add(f);
+    }
+    return out;
   }
 
   /// One round over all the rules; whoever arrives during a round asks for
@@ -650,8 +672,29 @@ final class AutoRecorder {
         await _dropScheduled(rule.id);
         continue;
       }
+      // A channel that became protected since the last round: what was
+      // scheduled there would only fail.
+      final channels = index();
+      for (final r in recorder.all) {
+        if (r.rule != rule.id || r.state != RecordingState.scheduled) continue;
+        final c = channels?[r.channelId];
+        if (c == null || problemOf?.call(c) == null) continue;
+        await recorder.remove(r);
+        _seen.removeWhere((_, s) => s.recording == r.id);
+        changed = true;
+      }
       var skipped = 0;
-      for (final f in await preview(rule)) {
+      final blocked = <String, String>{};
+      final found = await preview(rule, blocked: blocked);
+      if (blocked.isNotEmpty &&
+          blocked.keys.join('\n') != blockedBy(rule.id).keys.join('\n')) {
+        log(
+          'Registrazioni automatiche: "${rule.name}" non registra su '
+          '${blocked.keys.join(', ')} (${blocked.values.toSet().join('; ')})',
+        );
+      }
+      _blocked[rule.id] = blocked;
+      for (final f in found) {
         final key = '${rule.id}\n${episodeKey(f, rule.repeats)}';
         final old = _seen[key];
         if (old != null) {

@@ -25,6 +25,7 @@ ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti 
 | vedere subito qualcosa, senza una lista mia | [Canali WorldLiveTV](worldlivetv.md) |
 | guardare la TV sul mio computer | [Installare l'app](installare-app.md), poi [Primi passi](primi-passi.md) |
 | scoprire tutto quello che fa il lettore | [Usare l'app](usare-app.md) |
+| registrare da solo ogni puntata di un programma | [Registrazioni automatiche](registrazioni-automatiche.md) |
 | sistemare playlist disordinate, unirle, modificarle | [Playlist ed editor](playlist.md) |
 | avere gli stessi canali su TV, telefono e Kodi | [Installare il server](installare-server.md), poi [Usare il server](usare-server.md) |
 | farmi scrivere il comando del server, scegliendo da una pagina | [La pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/) |

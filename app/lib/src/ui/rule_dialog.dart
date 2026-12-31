@@ -88,6 +88,9 @@ class _RuleDialogState extends State<_RuleDialog> {
   String? _error;
   List<FoundProgramme>? _found;
 
+  /// Channels the last preview could not record, with the reason.
+  Map<String, String> _blocked = const {};
+
   static const _dayNames = [
     'Lunedì',
     'Martedì',
@@ -260,8 +263,14 @@ class _RuleDialogState extends State<_RuleDialog> {
   Future<void> _preview() async {
     final rule = _rule();
     if (rule == null) return;
-    final found = await widget.recorder.preview(rule);
-    if (mounted) setState(() => _found = found);
+    final blocked = <String, String>{};
+    final found = await widget.recorder.preview(rule, blocked: blocked);
+    if (mounted) {
+      setState(() {
+        _found = found;
+        _blocked = blocked;
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -658,6 +667,11 @@ class _RuleDialogState extends State<_RuleDialog> {
               icon: const Icon(Icons.search),
               label: const Text('Che cosa registrerebbe?'),
             ),
+            for (final MapEntry(:key, :value) in _blocked.entries)
+              Text(
+                'Non registra su $key: $value',
+                style: TextStyle(color: t.colorScheme.error),
+              ),
             if (found != null)
               Semantics(
                 liveRegion: true,

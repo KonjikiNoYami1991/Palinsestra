@@ -225,7 +225,8 @@ L'app registra **sul tuo computer**, anche più canali insieme e anche mentre gu
   margini si cambiano in **Impostazioni › Registrazioni**.
 - **Un programma ogni volta**: **Registra sempre…** crea una regola. Scegli il titolo, il canale, i giorni, l'ora e quante
   registrazioni conservare; **Che cosa registrerebbe?** te lo mostra prima di salvare. Le repliche già registrate si
-  saltano.
+  saltano. Gruppi di canali, espressioni regolari, filtri, cartella e nome dei file sono in **Opzioni avanzate**: vedi
+  [Registrazioni automatiche](registrazioni-automatiche.md).
 
 **Come sta andando?** Sotto ogni registrazione leggi se il flusso è buono, la velocità, quante volte si è interrotto e
 quanto si è perso (la barra mostra dove), e per quanto tempo basta il disco. Con **⏸** la sospendi, per esempio durante la

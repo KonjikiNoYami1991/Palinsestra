@@ -594,22 +594,25 @@ Design decided with the user: see `docs/ARCHITECTURE.md`, "Derived playlists (lo
 
 ## Automatic recordings from the guide (equivalent of enigma2's AutoTimer, user request)
 Only the idea comes from enigma2: names, code, artwork and layout are ours.
-- [~] Automatic recording rules: they search the EPG guide by title (exact, contains, starts with,
+- [x] Automatic recording rules: they search the EPG guide by title (exact, contains, starts with,
       regular expression), words in the description, channels or groups, days of the week and time slots
-      Done (app and server, `stream_core`): title, plot, one channel, days, time. Regular expressions and groups are missing
+      Regular expressions in linear time (`SafePattern` in `backend_core`): no lookaround, no backreferences
 - [x] Every update of the guide reapplies the rules and schedules the recordings (on the server too, 24/7)
 - [x] No duplicates: skips episodes already recorded or scheduled (title + subtitle/episode/description,
       by choice), even if broadcast on another channel or repeated
-- [~] Margins before/after, folder and file name per rule, limit of recordings to keep
-      Done general margins and number to keep; folder and name per rule are missing
-- [~] Conflicts with the other recordings (tuners/the provider's maximum connections): notice and choice
-      The notice is done; the automatic choice based on the provider's connections is missing
+- [x] Margins before/after, folder and file name per rule, limit of recordings to keep
+- [x] Conflicts with the other recordings (tuners/the provider's maximum connections): notice and choice
+      Automatic choice by priority only with Xtream Codes (the only one that declares its connections); elsewhere the notice
 - [x] Preview "what this rule would record" before saving it; list of the recordings created by
       every rule; trial search on the current guide
-- [~] Case-insensitive (see "Case ignored"); rules exportable like the playlist rules
-      Export is missing
+- [x] Case-insensitive (see "Case ignored"); rules exportable like the playlist rules
+- [x] Also: include/exclude filters, reruns by choice, date range, minimum and maximum length, maximum number of recordings
+- [x] DRM, YouTube and Twitch channels: refused at once with the reason, skipped by the rules
 - [~] Interface on phone and TV too (remote control), like the playlist manager
-      Written for keyboard and touch, never tested on a device
+      On TV and phone: create, switch on and off, delete; the advanced options only from the app and the server page
+- [ ] Not done: "only switch to the channel" instead of recording, defaults for new rules,
+      import of the `autotimer.xml` of an enigma2 receiver (to be proposed)
+- Guide: `docs/guide/registrazioni-automatiche.md`
 
 ## Recordings: detailed panel (desktop)
 - [~] In the Recordings tab, **detailed list of the recordings in progress**: channel, current programme

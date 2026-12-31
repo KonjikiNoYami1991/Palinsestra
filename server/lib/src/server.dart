@@ -167,6 +167,7 @@ final class PalinsestraServer {
     index: () => _index,
     file: File('${config.dataDir.root}/record-rules.json'),
     log: _log,
+    problemOf: (c) => c.recordingProblem(hub.resolver),
   );
   late final ViewingStates viewing = ViewingStates(
     Directory('${config.dataDir.root}/sync'),
@@ -1906,6 +1907,10 @@ final class PalinsestraServer {
     if (channel == null || !viewer.sees(channel)) {
       throw const ApiError(400, 'invalid', 'channel: canale sconosciuto');
     }
+    // Refused now with its reason, not at the hour of the recording.
+    if (channel.recordingProblem(hub.resolver) case final problem?) {
+      throw ApiError(HttpStatus.unprocessableEntity, 'not_recordable', problem);
+    }
     DateTime? time(String key) {
       final raw = _text(body, key);
       if (raw == null) return null;
@@ -1947,6 +1952,11 @@ final class PalinsestraServer {
         {
           ...r.toJson(),
           'made': auto.madeBy(r.id),
+          if (auto.blockedBy(r.id).isNotEmpty)
+            'blocked': [
+              for (final MapEntry(:key, :value) in auto.blockedBy(r.id).entries)
+                {'channel': key, 'reason': value},
+            ],
           'skipped': auto.skippedBy(r.id),
           'planned': recorder.all
               .where(

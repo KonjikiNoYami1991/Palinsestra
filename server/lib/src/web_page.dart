@@ -1485,7 +1485,7 @@ const library = (() => {
       ['In corso', by('recording').map((r) => row(r, features.record && button('Ferma', () => endRecording(r, again))))],
       ['In programma', by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button('Annulla', () => endRecording(r, again))))],
       ['Fatte', [...by('done'), ...by('failed')].sort(newest).map((r) => row(r, r.url && button([icon('play'), 'Guarda'], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, 'Scarica'), features.record && button('Elimina', () => removeRecording(r, again))))],
-      ['Automatiche', rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.text), make('small', null, (r.channel || 'Tutti i canali') + ' · ' + (r.enabled ? r.planned + ' in programma' : 'spenta'))), make('div', { class: 'actions' },
+      ['Automatiche', rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.label || r.text), make('small', null, (r.channel || 'Tutti i canali') + ' · ' + (r.enabled ? r.planned + ' in programma' : 'spenta'))), make('div', { class: 'actions' },
         button(r.enabled ? 'Spegni' : 'Accendi', () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button('Elimina', () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
     ].filter(([, rows]) => rows.length);
     $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, 'Registrazioni'), lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
@@ -2012,7 +2012,7 @@ nav h3 { font-size: .875rem; color: var(--soft); margin: 1rem .8rem .25rem; font
 section, #login { background: var(--card); border-radius: 1rem; padding: 1.5rem; }
 p { color: var(--soft); max-width: 70ch; } .bad { color: var(--bad) !important; } a { color: var(--accent); }
 label { display: block; margin: 1rem 0 .3rem; font-weight: 600; }
-input, select { width: 100%; min-height: 2.9rem; padding: .5rem .75rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--edge); border-radius: .6rem; }
+input, select, textarea { width: 100%; min-height: 2.9rem; padding: .5rem .75rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--edge); border-radius: .6rem; }
 form > :is(input, select), label + input[type=file] { max-width: 36rem; }
 input[type=checkbox] { width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
 .check { display: flex; align-items: center; gap: .75rem; min-height: 3rem; margin: 0; overflow-wrap: anywhere; font-weight: 400; }
@@ -2047,6 +2047,7 @@ summary { cursor: pointer; min-height: 3rem; padding: .7rem 1.1rem; font-weight:
 .chips { margin: .25rem 0 0; } .chips li { padding: .3rem 0; border: 0; } .chips button { margin: 0; }
 details.more { margin: 1rem 0 0; padding: 0 .9rem .9rem; border: 1px solid var(--line); border-radius: .6rem; } details.more > summary { cursor: pointer; font-weight: 600; padding: .8rem 0; }
 p.row { flex-wrap: wrap; margin: .75rem 0 0; }
+textarea { display: block; resize: vertical; }
 ''';
 
 const adminJs = r'''
@@ -2420,6 +2421,7 @@ function showRules(all) {
         ...(r.limit ? ['fatte ' + r.made + ' di ' + r.limit] : []),
       ].join(' · ')],
       [r.enabled ? 'In programma: ' + r.planned : 'Spenta'],
+      ...(r.blocked || []).map((b) => ['Non registra su ' + b.channel + ': ' + b.reason + '.', true]),
       ...(r.skipped ? [[(r.skipped === 1 ? 'Una trasmissione saltata' : r.skipped + ' trasmissioni saltate') + ': il fornitore non ha collegamenti liberi a quell\'ora. Si aspetta la replica.', true]] : []),
     ],
     actions: [
@@ -2879,8 +2881,10 @@ $('rule-preview').onclick = (e) => {
   if (!$('add-rule').reportValidity()) return;
   run(e.target, async () => {
     const all = await api('POST', 'rules/preview', readRule());
-    list('rule-found', all.map((f) => ({ title: f.title, lines: [[f.channel + ' · ' + when(f.start) + ' – ' + when(f.stop)]] })), 'Niente nei prossimi 7 giorni.');
+    // Le prime bastano per capire se la regola è giusta.
+    list('rule-found', [...all.slice(0, 8).map((f) => ({ title: f.title, lines: [[f.channel + ' · ' + when(f.start) + ' – ' + when(f.stop)]] })), ...(all.length > 8 ? [{ title: '… e altre ' + (all.length - 8) }] : [])], 'Niente nei prossimi 7 giorni.');
     $('rule-found').hidden = false;
+    if (!all.length && ruleWhere.length) return 'Niente da registrare. Se i canali scelti sono protetti (DRM) o su YouTube, non si possono registrare.';
     return all.length === 1 ? 'Una trasmissione trovata.' : all.length + ' trasmissioni trovate.';
   });
 };

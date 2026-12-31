@@ -368,6 +368,7 @@ function showRules(all) {
         ...(r.limit ? ['fatte ' + r.made + ' di ' + r.limit] : []),
       ].join(' · ')],
       [r.enabled ? 'In programma: ' + r.planned : 'Spenta'],
+      ...(r.blocked || []).map((b) => ['Non registra su ' + b.channel + ': ' + b.reason + '.', true]),
       ...(r.skipped ? [[(r.skipped === 1 ? 'Una trasmissione saltata' : r.skipped + ' trasmissioni saltate') + ': il fornitore non ha collegamenti liberi a quell\'ora. Si aspetta la replica.', true]] : []),
     ],
     actions: [
@@ -827,8 +828,10 @@ $('rule-preview').onclick = (e) => {
   if (!$('add-rule').reportValidity()) return;
   run(e.target, async () => {
     const all = await api('POST', 'rules/preview', readRule());
-    list('rule-found', all.map((f) => ({ title: f.title, lines: [[f.channel + ' · ' + when(f.start) + ' – ' + when(f.stop)]] })), 'Niente nei prossimi 7 giorni.');
+    // Le prime bastano per capire se la regola è giusta.
+    list('rule-found', [...all.slice(0, 8).map((f) => ({ title: f.title, lines: [[f.channel + ' · ' + when(f.start) + ' – ' + when(f.stop)]] })), ...(all.length > 8 ? [{ title: '… e altre ' + (all.length - 8) }] : [])], 'Niente nei prossimi 7 giorni.');
     $('rule-found').hidden = false;
+    if (!all.length && ruleWhere.length) return 'Niente da registrare. Se i canali scelti sono protetti (DRM) o su YouTube, non si possono registrare.';
     return all.length === 1 ? 'Una trasmissione trovata.' : all.length + ' trasmissioni trovate.';
   });
 };

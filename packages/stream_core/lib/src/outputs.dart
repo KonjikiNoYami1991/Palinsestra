@@ -44,6 +44,22 @@ final class ServedChannel {
 
   ChannelVariant get _first => chosen ?? node.primary;
 
+  /// Why this channel cannot be recorded, in words for the user (`null` = it
+  /// can). Known before trying: nothing is scheduled to fail at its hour.
+  String? recordingProblem(PluginResolver? resolver) {
+    if (relayable(resolver).isNotEmpty) return null;
+    if (official != null) return notRecordedOfficial;
+    final all = [_first, ...node.failoverCandidates(_first)];
+    return all.every((v) => v.drm != null) ? notRecordedDrm : notRecordedLink;
+  }
+
+  static const notRecordedDrm =
+      'Canale protetto (DRM): si può solo guardare, non registrare';
+  static const notRecordedOfficial =
+      'È su YouTube o Twitch: si guarda col lettore ufficiale, non si registra';
+  static const notRecordedLink =
+      'Il collegamento di questo canale non si può aprire da qui';
+
   /// On YouTube or Twitch: it is neither relayed nor recorded, the viewer opens
   /// it with the official player.
   OfficialVideo? get official => OfficialVideo.of(_first.entry.streamUrl);

@@ -190,7 +190,7 @@ const library = (() => {
       ['In corso', by('recording').map((r) => row(r, features.record && button('Ferma', () => endRecording(r, again))))],
       ['In programma', by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button('Annulla', () => endRecording(r, again))))],
       ['Fatte', [...by('done'), ...by('failed')].sort(newest).map((r) => row(r, r.url && button([icon('play'), 'Guarda'], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, 'Scarica'), features.record && button('Elimina', () => removeRecording(r, again))))],
-      ['Automatiche', rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.text), make('small', null, (r.channel || 'Tutti i canali') + ' · ' + (r.enabled ? r.planned + ' in programma' : 'spenta'))), make('div', { class: 'actions' },
+      ['Automatiche', rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.label || r.text), make('small', null, (r.channel || 'Tutti i canali') + ' · ' + (r.enabled ? r.planned + ' in programma' : 'spenta'))), make('div', { class: 'actions' },
         button(r.enabled ? 'Spegni' : 'Accendi', () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button('Elimina', () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
     ].filter(([, rows]) => rows.length);
     $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, 'Registrazioni'), lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),

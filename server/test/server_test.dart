@@ -2428,6 +2428,41 @@ $b/page
     rules = await api('GET', 'rules') as List;
     expect((rules.last as Map)['skipped'], 1);
 
+    // A protected channel is refused at once with its reason, and the rules
+    // leave it out saying so: nothing is scheduled to fail at its hour.
+    up.playlist =
+        '#EXTM3U url-tvg="${up.base}/epg.xml"\n'
+        '#EXTINF:-1 tvg-id="A.it" group-title="Italia",Alfa\n${up.base}/a.ts\n'
+        '#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha\n'
+        '#KODIPROP:inputstream.adaptive.license_key=https://l.invalid/k\n'
+        '#EXTINF:-1 tvg-id="B.it" group-title="Sport",Beta\n'
+        '${up.base}/b.mpd\n';
+    await api('DELETE', 'sources/p');
+    await addList();
+    final locked = (await api('GET', 'channels') as List)
+        .cast<Map<String, Object?>>()
+        .firstWhere((c) => c['name'] == 'Beta')['id'];
+    final refused = await api(
+      'POST',
+      'recordings',
+      status: 422,
+      body: {
+        'channel': locked,
+        'stop': DateTime.now()
+            .add(const Duration(hours: 1))
+            .toUtc()
+            .toIso8601String(),
+      },
+    ) as Map;
+    expect(refused['message'], contains('DRM'));
+    expect(await preview({'text': 'Partita'}), isEmpty);
+    await server.auto.run();
+    expect(server.recorder.all.map((r) => r.channel).toSet(), {'Alfa'});
+    rules = await api('GET', 'rules') as List;
+    final blocked = (rules[1] as Map)['blocked'] as List;
+    expect((blocked.single as Map)['channel'], 'Beta');
+    expect((blocked.single as Map)['reason'], contains('DRM'));
+
     // Exported and read again elsewhere: the same rules.
     final file = await api('GET', 'rules/export') as Map<String, Object?>;
     expect(file['rules'], hasLength(3));

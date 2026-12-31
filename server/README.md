@@ -147,10 +147,11 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `POST refresh[?source=<id>]` | aggiorna subito |
 | `GET worldlive` · `POST worldlive` | liste e gruppi che WorldLiveTV offre e quelli scelti · aggiunge la playlist composta (`picks`: `[{list, groups}]`; con `id` cambia le scelte di una playlist già aggiunta). Serve il sidecar |
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
-| `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`) |
+| `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`); 422 `not_recordable` col motivo se il canale è protetto (DRM) o su YouTube/Twitch |
 | `POST recordings/<id>/pause` · `POST recordings/<id>/resume` | sospende (il tratto non finisce nel file) · riprende |
 | `POST recordings/<id>/stop` · `DELETE recordings/<id>` | ferma tenendo il file · annulla o elimina, file compreso |
-| `GET rules` · `POST rules` | regole automatiche: elenco · aggiungi (`text`, e volendo `match`: `contains`, `startsWith`, `exact`; `everywhere`, `channelId`, `days` da 1 a 7, `fromMinute`, `toMinute`, `keep`, `enabled`) |
+| `GET rules` · `POST rules` | regole automatiche: elenco (con `planned`, `made`, `skipped`, `blocked`) · aggiungi. Serve `text`; il resto è facoltativo: `label`, `match` (`contains`, `startsWith`, `exact`, `regex`), `caseSensitive`, `everywhere`, `channelIds`, `groups` (percorsi, es. `[["Italia","Rai"]]`), `days` da 1 a 7, `fromMinute`, `toMinute`, `fromDate`, `toDate` (`AAAA-MM-GG`), `minMinutes`, `maxMinutes`, `include` ed `exclude` (`[{"where": "any"/"title"/"subtitle"/"description", "text": …}]`), `repeats` (`skip`, `perChannel`, `all`), `before`, `after` (minuti), `folder`, `fileName` (`{title}`, `{channel}`, `{date}`, `{time}`), `keep`, `limit`, `priority` (0-2), `enabled`. Il vecchio `channelId` vale ancora |
+| `GET rules/export` · `POST rules/import` | tutte le regole in un file · le rilegge (stesso formato dell'app) |
 | `POST rules/preview` | che cosa registrerebbe una regola, senza salvarla |
 | `PUT rules/<id>` · `DELETE rules/<id>` | sostituisce · elimina (le registrazioni fatte restano) |
 | `GET search?q=` | trasmissioni dei prossimi 14 giorni |

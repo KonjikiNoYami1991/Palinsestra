@@ -329,6 +329,9 @@ class _RecordingsPageState extends State<RecordingsPage> {
             if (rule.folder != null) 'cartella ${rule.folder}',
             if (rule.limit > 0)
               'fatte ${_recorder.madeBy(rule.id)} di ${rule.limit}',
+            for (final MapEntry(:key, :value)
+                in _recorder.blockedBy(rule.id).entries)
+              'non registra su $key: $value',
             if (_recorder.skippedBy(rule.id) > 0)
               '${_recorder.skippedBy(rule.id)} saltate: collegamenti occupati',
             if (rule.keep > 0)
