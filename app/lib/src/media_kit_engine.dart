@@ -41,11 +41,8 @@ final class MediaKitEngine implements PlaybackEngine {
     // media_kit tiene la memoria del flusso su disco, in un file che cresce
     // finché non si cambia canale: con la TV accesa per ore sono decine di GB.
     unawaited(_set('cache-on-disk', 'no'));
-    // Le mpv recenti scaricano con un loro modulo (libcurl) e rifiutano i
-    // certificati non riconosciuti. Qui la rete resta quella di FFmpeg su ogni
-    // sistema: proxy e VPN sono provati con quella, e molte sorgenti IPTV hanno
-    // certificati scaduti. Le mpv di prima ignorano queste due righe.
-    unawaited(_set('curl-enabled', 'no'));
+    // Le mpv recenti rifiutano i certificati non riconosciuti: molte sorgenti
+    // IPTV li hanno scaduti, e fin qui si vedevano.
     unawaited(_set('tls-verify', 'no'));
     unawaited(_set('demuxer-seekable-cache', 'yes'));
     // Mai un limite in secondi: con la diretta in pausa deve continuare ad
@@ -153,6 +150,11 @@ final class MediaKitEngine implements PlaybackEngine {
     };
     if (proxy != _proxy) {
       _proxy = proxy;
+      // Le mpv recenti scaricano con libcurl, che regge meglio i server che
+      // non rispondono (Rai 4). Ma anche con un proxy chiede al DNS di casa il
+      // nome del sito: con la VPN si torna alla rete di FFmpeg. Le mpv di prima
+      // non conoscono l'opzione e la ignorano.
+      await _set('curl-enabled', proxy == null ? 'yes' : 'no');
       await _set('http-proxy', proxy == null ? '' : 'http://$proxy');
     }
     if (n.userAgent != _agent) {
@@ -162,6 +164,7 @@ final class MediaKitEngine implements PlaybackEngine {
     if (n.timeout != _timeout) {
       _timeout = n.timeout;
       await _set('network-timeout', '${n.timeout.inSeconds}');
+      await _set('curl-connect-timeout', '${n.timeout.inSeconds}');
     }
   }
 
