@@ -13,6 +13,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote
 
 from . import plugin_url
 from .result import EmptyResult, ResolvedStream, WrongCountry, normalize
@@ -29,8 +30,20 @@ MAX_REDIRECTS = 3
 # dei dati, un collegamento caduto. Si riprova una volta, se il primo errore è stato rapido.
 _HICCUP = re.compile(r"^(JSONDecodeError|ConnectionError|ChunkedEncodingError|SSLError)\b")
 _HICCUP_WITHIN = 8.0
+# Scadenza scritta nell'indirizzo, in secondi dal 1970 (Akamai: `exp=`; altri: `expires=`).
+_EXPIRES = re.compile(r"\b(?:exp|expires?|e)=(\d{10})(?!\d)", re.IGNORECASE)
+_EXPIRES_MARGIN = 30.0
 # Canali di YouTube e Twitch: chi chiede il link li apre col loro lettore ufficiale.
 _OFFICIAL = re.compile(r"plugin://plugin\.video\.(youtube|twitch)/", re.IGNORECASE)
+
+
+def _seconds_left(url: str) -> float:
+    """Per quanto l'indirizzo si può ancora riusare: molti siti ci scrivono la scadenza.
+
+    Un indirizzo scaduto dà 403, e a ogni nuovo tentativo tornerebbe sempre lo stesso.
+    """
+    ends = [int(t) for t in _EXPIRES.findall(unquote(url))]
+    return min(ends) - time.time() - _EXPIRES_MARGIN if ends else float("inf")
 
 
 def _requests_home() -> str:
@@ -99,7 +112,7 @@ class Resolver:
         self.cache_ttl = (
             cache_ttl
             if cache_ttl is not None
-            else float(env.get("PALINSESTRA_WLTV_CACHE_TTL", "600"))
+            else float(env.get("PALINSESTRA_WLTV_CACHE_TTL", "60"))
         )
         # Broadcaster esclusi dall'utente (es. fonti di cui non è sicuro dei diritti).
         if deny is None:
@@ -174,9 +187,10 @@ class Resolver:
                         "other_addon",
                         f"il canale si apre solo con un altro addon di Kodi ({addon})",
                     )
-            if self.cache_ttl > 0:
+            ttl = min(self.cache_ttl, _seconds_left(stream.url))
+            if ttl > 0:
                 with self._cache_lock:
-                    self._cache[key] = _CacheEntry(stream, time.monotonic() + self.cache_ttl)
+                    self._cache[key] = _CacheEntry(stream, time.monotonic() + ttl)
             return stream
 
     def lists(self) -> list[dict]:

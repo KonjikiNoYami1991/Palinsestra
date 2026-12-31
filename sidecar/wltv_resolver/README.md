@@ -20,7 +20,7 @@ URL riproducibili da libmpv (o da qualsiasi player), senza Kodi.
 3. **Worker isolato.** Ogni risoluzione esegue `broadcaster.<nome>.play(canale)` in un
    processo figlio (`python -I`) con timeout: un broadcaster bloccato o in crash non tocca
    né il sidecar né il player. Due richieste uguali in contemporanea usano un solo worker;
-   il risultato resta in cache (10 minuti di default).
+   il risultato resta in cache (un minuto di default, meno se l'indirizzo scade prima).
 4. **API HTTP** solo su `127.0.0.1` (di default), con token.
 
 ## Uso
@@ -53,7 +53,7 @@ Token: header `Authorization: Bearer <token>` o parametro `token`. Errori:
 | `PALINSESTRA_WLTV_TOKEN` | generato a ogni avvio |
 | `PALINSESTRA_WLTV_HOST` / `_PORT` | `127.0.0.1` / porta libera |
 | `PALINSESTRA_WLTV_TIMEOUT` | 25 secondi |
-| `PALINSESTRA_WLTV_CACHE_TTL` | 600 secondi |
+| `PALINSESTRA_WLTV_CACHE_TTL` | 60 secondi |
 | `PALINSESTRA_WLTV_DENY` | broadcaster esclusi, separati da virgola |
 | `PALINSESTRA_WLTV_DEBUG` | `1` per i log dell'addon su stderr |
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -145,6 +146,17 @@ class ResolverTest(unittest.TestCase):
             run.side_effect = ResolveError("broadcaster_error", "KeyError: 'x'")
             self.assertCode("broadcaster_error", lambda: r.resolve(P + "fake/c"))
             self.assertEqual(run.call_count, 5)
+
+    def test_cache_ends_before_the_address(self):
+        r = self.resolver(cache_ttl=600)
+        with mock.patch.object(r, "_run_worker") as run:
+            for left, calls in ((20, 2), (300, 1)):
+                run.reset_mock()
+                url = f"https://cdn.example/a.m3u8?hdnts=st=1~exp={int(time.time()) + left}~hmac=0"
+                run.return_value = ({"Url": url}, [])
+                r.resolve(P + f"fake/{left}")
+                r.resolve(P + f"fake/{left}")
+                self.assertEqual(run.call_count, calls)
 
     def test_no_cache(self):
         r = self.resolver(cache_ttl=0)

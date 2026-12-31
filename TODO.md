@@ -141,6 +141,8 @@ esperienza d'uso, mai la loro implementazione.
 - [x] WorldLiveTV provato con il servizio vero da una rete di casa (29/12): 11 liste uguali a Kodi 21, 13 canali su 17 rispondono
 - [x] WorldLiveTV riprodotto davvero (31/12, da Linux, rete non italiana): Tv2000 nell'app, La7 con la licenza Widevine vera nella pagina di Chrome
 - [ ] Dall'utente non parte nessun canale WorldLiveTV: causa sul suo dispositivo ancora da trovare
+- [x] WorldLiveTV: l'indirizzo risolto non si riusa dopo la scadenza (Rai dava 403)
+- [ ] Pluto non parte con la libmpv inclusa per Windows (gennaio 2024), con una recente sì: rilegge i sottotitoli vuoti senza arrivare al video
 - [x] Canali su YouTube e Twitch, da WorldLiveTV e da qualsiasi playlist: lettore ufficiale (vedi «YouTube e Twitch»)
 - [ ] WorldLiveTV: `manifest` vuoto per alcuni HLS dietro un rimando
 - [ ] WorldLiveTV dentro l'app della TV LG (richiesta dell'utente): da verificare se un Python può stare nell'ipk
