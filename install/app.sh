@@ -95,7 +95,7 @@ reopen() {
   if [ "$code" = 0 ]; then step "done"; else step failed; fi
   [ -e "$STATE/restart" ] || return 0
   rm -f "$STATE/restart"
-  unset PALINSESTRA_UPDATE_DIR PALINSESTRA_UPDATE_PID
+  unset PALINSESTRA_UPDATE_DIR PALINSESTRA_UPDATE_PID PALINSESTRA_LOG
   cd "$HOME"
   if [ "$PLATFORM" = macos ]; then open "$DEST"
   else nohup "$MARKER" >/dev/null 2>&1 & fi
@@ -142,6 +142,7 @@ if [ "$REMOVE" = 1 ]; then
   for d in "go-$GO_VERSION" go-modules go-moduli go-cache; do
     [ -d "$TOOLS/$d" ] && run rm -rf "${TOOLS:?}/$d"
   done
+  [ -f "$TOOLS/install.log" ] && run rm -f "$TOOLS/install.log"
   [ -d "$TOOLS" ] && { rmdir "$TOOLS" 2>/dev/null || true; }
   say "✓ Fatto. Playlist, preferiti e impostazioni sono rimasti in:" \
     "✓ Done. Playlists, favourites and settings are still in:"
@@ -154,6 +155,7 @@ fi
 [ -f "$ROOT/app/pubspec.yaml" ] || die "Lo script va lanciato dalla copia completa del repository." \
   "Run this script from a full copy of the repository."
 check_dest
+start_log "$TOOLS/install.log"
 
 # ------------------------------------------- Python per WorldLiveTV (solo Mac)
 # wltv_python CARTELLA: prepara in CARTELLA un Python con `requests` solo per Palinsestra, dentro l'app:
@@ -174,17 +176,18 @@ wltv_python() {
       break
     fi
   done
-  if [ -z "$py" ] && need_brew "Python" && run brew install python; then
+  if [ -z "$py" ] && need_brew "Python" && work "Installo Python" "Installing Python" brew install python; then
     py="$(brew --prefix)/bin/python3"
   fi
-  if [ -n "$py" ] && run "$py" -m venv "$dest" &&
-    run "$dest/bin/python3" -m pip install --quiet --disable-pip-version-check requests; then
+  if [ -n "$py" ] && work "Creo l'ambiente di Python" "Creating the Python environment" "$py" -m venv "$dest" &&
+    work "Scarico il modulo requests" "Downloading the requests module" "$dest/bin/python3" -m pip install --quiet --disable-pip-version-check requests; then
     info "✓ Python pronto: i canali WorldLiveTV funzionano senza altri passi." \
       "✓ Python is ready: WorldLiveTV channels work with no further steps."
   else
     rm -rf "$dest"
     info "! Python per WorldLiveTV non si è preparato: il resto dell'app funziona. Vedi la guida, «Sul Mac»." \
       "! Python for WorldLiveTV could not be set up: the rest of the app works. See the guide, \"Sul Mac\"."
+    details
   fi
 }
 
@@ -215,11 +218,11 @@ need_brew() {
     while kill -0 "$$" 2>/dev/null && sudo -n -v 2>/dev/null; do sleep 50; done &
     keep=$!
   fi
-  run env NONINTERACTIVE=1 /bin/bash "$installer" || true
+  work "Installo Homebrew" "Installing Homebrew" env NONINTERACTIVE=1 /bin/bash "$installer" || true
   [ -z "$keep" ] || kill "$keep" 2>/dev/null || true
   run rm -f "$installer"
-  [ "$DRY" = 1 ] || use_brew || die "Homebrew non risulta installato: qui sopra c'è il motivo." \
-    "Homebrew does not appear to be installed: the reason is shown above."
+  [ "$DRY" = 1 ] || use_brew || fail "Homebrew non risulta installato." \
+    "Homebrew does not appear to be installed."
 }
 
 # ----------------------------------------------------------- aggiornamento
@@ -238,8 +241,8 @@ if [ "$UPDATE" = 1 ]; then
     # shellcheck source=install/aggiorna.sh
     . "$ROOT/install/aggiorna.sh"
     pull_source "$src" ||
-      die "Aggiornamento non riuscito: qui sopra c'è il motivo. Se hai modificato dei file, mettili da parte e riprova." \
-        "Update failed: the reason is shown above. If you changed any files, set them aside and try again."
+      fail "Aggiornamento non riuscito. Se hai modificato dei file, mettili da parte e riprova." \
+        "Update failed. If you changed any files, set them aside and try again."
   else
     info "Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:" \
       "This folder comes from a ZIP, which cannot be updated. Putting an updatable copy in:"
@@ -249,10 +252,11 @@ if [ "$UPDATE" = 1 ]; then
         die "Serve Git: installalo dai pacchetti del tuo sistema, poi rilancia." \
           "Git is needed: install it from your system's packages, then run this again."
       need_brew "Git"
-      command -v git >/dev/null 2>&1 || run brew install git
+      command -v git >/dev/null 2>&1 || work "Installo Git" "Installing Git" brew install git ||
+        fail "Git non si è installato." "Git could not be installed."
     fi
-    run git clone https://github.com/KonjikiNoYami1991/Palinsestra.git "$src" ||
-      die "Non riesco a scaricare Palinsestra: controlla la connessione a Internet." \
+    work "Scarico Palinsestra" "Downloading Palinsestra" git clone --quiet https://github.com/KonjikiNoYami1991/Palinsestra.git "$src" ||
+      fail "Non riesco a scaricare Palinsestra: controlla la connessione a Internet." \
         "Could not download Palinsestra: check your internet connection."
     info "La cartella dello ZIP resta dov'è. D'ora in poi usa $src" \
       "The ZIP folder stays where it is. From now on use $src"
@@ -297,8 +301,18 @@ if [ "$PLATFORM" = linux ]; then
       "The administrator password is needed to install them. The command is:"
     info "  sudo $*"
     # Elenco dei pacchetti vecchio o assente: su Debian e derivate va aggiornato prima.
-    [ "$1" != apt-get ] || run sudo apt-get update
-    run sudo "$@"
+    # La password si chiede adesso: poi il comando lavora in silenzio.
+    run sudo true || die "Senza password di amministratore non posso installarli." \
+      "They cannot be installed without the administrator password."
+    if [ "$1" = apt-get ]; then
+      work "Aggiorno l'elenco dei pacchetti" "Refreshing the package list" sudo apt-get update ||
+        info "! Proseguo con l'elenco che c'è già." "! Going on with the list already there."
+      # Nessuna domanda: resterebbe nascosta nel registro. I file di configurazione tuoi restano i tuoi.
+      shift
+      set -- env DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
+    fi
+    work "Installo i programmi che mancano" "Installing the missing programs" sudo "$@" ||
+      fail "I programmi che mancano non si sono installati." "The missing programs could not be installed."
   else
     info "✓ Ci sono già tutti" "✓ All already there"
   fi
@@ -344,12 +358,14 @@ else
     info "Mentre scrivi la password non si vede nulla: è normale." \
       "Nothing is shown while you type the password: that is normal."
     if [ "$license" = 1 ]; then
-      run sudo "$dev/usr/bin/xcodebuild" -license accept || die "Licenza non accettata: qui sopra c'è il motivo." \
-        "Licence not accepted: the reason is shown above."
+      run sudo true || die "Serve la password di amministratore." "The administrator password is needed."
+      work "Accetto la licenza di Xcode" "Accepting the Xcode licence" sudo "$dev/usr/bin/xcodebuild" -license accept ||
+        fail "Licenza non accettata." "Licence not accepted."
     fi
     if [ "$first_launch" = 1 ]; then
-      run sudo "$dev/usr/bin/xcodebuild" -runFirstLaunch || die "Componenti di Xcode non installati: qui sopra c'è il motivo." \
-        "Xcode components not installed: the reason is shown above."
+      run sudo true || die "Serve la password di amministratore." "The administrator password is needed."
+      work "Installo i componenti di Xcode" "Installing the Xcode components" sudo "$dev/usr/bin/xcodebuild" -runFirstLaunch ||
+        fail "Componenti di Xcode non installati." "Xcode components not installed."
       if [ "$DRY" = 0 ] && xcode_todo -checkFirstLaunchStatus; then
         info "! Xcode dice ancora di non essere a posto: provo lo stesso. Se si ferma, aprilo una volta e rilancia." \
           "! Xcode still says it is not ready: trying anyway. If this stops, open it once and run this again."
@@ -362,9 +378,9 @@ else
     if ! command -v pod >/dev/null 2>&1; then
       info "Manca CocoaPods, che collega il lettore video all'app: lo installo con Homebrew." \
         "CocoaPods, which links the video player to the app, is missing: installing it with Homebrew."
-      run brew install cocoapods
-      [ "$DRY" = 1 ] || command -v pod >/dev/null 2>&1 || die "CocoaPods non risulta installato: qui sopra c'è il motivo." \
-        "CocoaPods does not appear to be installed: the reason is shown above."
+      work "Installo CocoaPods" "Installing CocoaPods" brew install cocoapods || true
+      [ "$DRY" = 1 ] || command -v pod >/dev/null 2>&1 || fail "CocoaPods non risulta installato." \
+        "CocoaPods does not appear to be installed."
     fi
   fi
   info "✓ Xcode e CocoaPods ci sono" "✓ Xcode and CocoaPods are there"
@@ -409,11 +425,14 @@ else
             "The downloaded file is not the expected one (different sha256): it was discarded. Try again."; }
       fi
       case "$url" in
-        *.zip) run unzip -q "$tmp/${url##*/}" -d "$tmp" ;;
-        *) run tar -xJf "$tmp/${url##*/}" -C "$tmp" ;;
+        *.zip) set -- unzip -q "$tmp/${url##*/}" -d "$tmp" ;;
+        *) set -- tar -xJf "$tmp/${url##*/}" -C "$tmp" ;;
       esac
+      work "Preparo Flutter" "Preparing Flutter" "$@" || fail "Flutter non si è estratto." "Flutter could not be extracted."
     else
-      run git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$tmp/flutter"
+      work "Scarico Flutter" "Downloading Flutter" \
+        git -c advice.detachedHead=false clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$tmp/flutter" ||
+        fail "Flutter non si è scaricato." "Flutter could not be downloaded."
     fi
     run mv "$tmp/flutter" "$TOOLS/flutter-$FLUTTER_VERSION"
     run rm -rf "$tmp"
@@ -435,14 +454,21 @@ else
   BUILT="$ROOT/app/build/macos/Build/Products/Release"
 fi
 cd "$ROOT/app"
-run "$FLUTTER" pub get --enforce-lockfile
-if [ "$PLATFORM" = macos ]; then run "$ROOT/tools/deps.sh" install macos; fi
+work "Scarico i componenti dell'app" "Downloading the app's components" "$FLUTTER" pub get --enforce-lockfile ||
+  fail "I componenti dell'app non si sono scaricati: controlla la connessione e riprova." \
+    "The app's components could not be downloaded: check your connection and try again."
+if [ "$PLATFORM" = macos ]; then
+  work "Preparo il lettore video" "Preparing the video player" "$ROOT/tools/deps.sh" install macos ||
+    fail "Il lettore video non si è preparato." "The video player could not be prepared."
+fi
 step build
 # Con l'app aperta la compilazione cede il passo a chi guarda o registra.
 set --
 [ -z "$STATE" ] || set -- nice -n 10
-run "$@" "$FLUTTER" build "$PLATFORM" --release
-run "$FLUTTER_BIN/dart" tool/notices.dart "$PLATFORM" "$BUILT"
+work "Compilo Palinsestra" "Building Palinsestra" "$@" "$FLUTTER" build "$PLATFORM" --release ||
+  fail "La compilazione non è riuscita." "The build failed."
+work "Aggiungo le licenze" "Adding the licences" "$FLUTTER_BIN/dart" tool/notices.dart "$PLATFORM" "$BUILT" ||
+  fail "Le licenze non si sono aggiunte." "The licences could not be added."
 
 # ------------------------------------------------------------ installazione
 say "4/4 · Installo in $DEST" "4/4 · Installing to $DEST"
@@ -479,9 +505,11 @@ else
   helper="$new/Contents/MacOS/palinsestra-vpn"
   build_vpn "$helper"
   write_origin "$new/Contents/Resources/install.json"
-  [ ! -f "$helper" ] || run codesign --force --sign - "$helper"
+  [ ! -f "$helper" ] || work "Firmo il componente della VPN" "Signing the VPN component" codesign --force --sign - "$helper" ||
+    fail "La firma del componente della VPN non è riuscita." "Signing the VPN component failed."
   # I file aggiunti cambiano il contenuto dell'app: la firma locale va rifatta.
-  run codesign --force --sign - --preserve-metadata=entitlements "$new"
+  work "Firmo l'app" "Signing the app" codesign --force --sign - --preserve-metadata=entitlements "$new" ||
+    fail "La firma dell'app non è riuscita." "Signing the app failed."
 fi
 if [ -n "$STATE" ]; then
   step ready

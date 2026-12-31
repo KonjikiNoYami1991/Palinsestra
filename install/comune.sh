@@ -46,7 +46,90 @@ unknown_option() {
   printf '%s\n' "$(txt "Opzione sconosciuta: $1 (vedi --help)" "Unknown option: $1 (see --help)")" >&2
   exit 64
 }
-run() { printf '  $ %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
+
+# Registro dell'installazione. Con il registro aperto a schermo restano solo i passi, in parole semplici:
+# i comandi e tutto ciò che raccontano (avvisi compresi) finiscono lì. Senza, si vede tutto.
+LOG=""
+# start_log FILE: apre il registro. Lo script che riparte dopo un aggiornamento continua lo stesso file.
+start_log() {
+  [ "$DRY" = 0 ] || return 0
+  if [ -n "${PALINSESTRA_LOG:-}" ] && [ -w "$PALINSESTRA_LOG" ]; then LOG="$PALINSESTRA_LOG"; return 0; fi
+  mkdir -p "$(dirname "$1")" 2>/dev/null && : 2>/dev/null >"$1" || return 0
+  LOG="$1"
+  export PALINSESTRA_LOG="$LOG"
+  printf 'Palinsestra · %s · %s\n' "$(date '+%F %T')" "$(uname -srm)" >>"$LOG"
+}
+# run COMANDO...: lavori brevi. Il comando si scrive nel registro, gli errori si vedono.
+run() {
+  if [ "$DRY" = 1 ] || [ -z "$LOG" ]; then
+    printf '  $ %s\n' "$*"
+    [ "$DRY" = 1 ] || "$@"
+    return
+  fi
+  printf '$ %s\n' "$*" >>"$LOG"
+  "$@"
+}
+# work ITALIANO INGLESE COMANDO...: lavori lunghi o chiacchieroni. A schermo solo la frase e il tempo
+# che passa. Torna il codice del comando: chi chiama usa `fail`, o spiega che cosa mancherà.
+WORK_FROM=1
+work() {
+  local text code=0 start="$SECONDS" ticker
+  text="$(txt "$1" "$2")"
+  shift 2
+  if [ "$DRY" = 1 ]; then printf '  %s\n  $ %s\n' "$text" "$*"; return 0; fi
+  if [ -z "$LOG" ]; then printf '  %s…\n' "$text"; "$@"; return; fi
+  printf '\n### %s · %s\n$ %s\n' "$(date '+%T')" "$text" "$*" >>"$LOG"
+  WORK_FROM="$(($(wc -c <"$LOG") + 1))"
+  if [ -t 1 ]; then work_clock "$text" "$start" & else
+    printf '  %s…\n' "$text"
+    work_minutes "$start" &
+  fi
+  ticker=$!
+  "$@" >>"$LOG" 2>&1 || code=$?
+  kill "$ticker" 2>/dev/null || true
+  wait "$ticker" 2>/dev/null || true
+  [ ! -t 1 ] || printf '\r\033[K'
+  if [ "$code" = 0 ]; then
+    [ ! -t 1 ] || printf '  ✓ %s\n' "$text"
+  else
+    printf '  ! %s: %s\n' "$text" "$(txt "non riuscito" "failed")"
+    printf '(%s)\n' "$code" >>"$LOG"
+  fi
+  return "$code"
+}
+# Il tempo che passa: si vede che lo script sta ancora lavorando. Finiscono da soli se lo script muore.
+work_clock() {
+  local s
+  while kill -0 "$$" 2>/dev/null; do
+    s=$((SECONDS - $2))
+    printf '\r  … %s (%d:%02d)\033[K' "$1" $((s / 60)) $((s % 60))
+    sleep 1
+  done
+}
+work_minutes() {
+  local n=0
+  while kill -0 "$$" 2>/dev/null; do
+    sleep 1
+    n=$((n + 1))
+    [ $((n % 60)) != 0 ] || printf '    %s\n' "$(txt "ancora al lavoro: $((n / 60)) min" "still working: $((n / 60)) min")"
+  done
+}
+# fail ITALIANO INGLESE: ferma tutto dopo un `work` non riuscito, con le righe utili e il registro.
+fail() {
+  local lines=""
+  if [ -n "$LOG" ]; then
+    lines="$(tail -c "+$WORK_FROM" "$LOG" | tr '\r' '\n' | grep -v '^[[:space:]]*$' || true)"
+    printf '\n  %s\n' "$(txt "Che cosa è successo:" "What happened:")" >&2
+    {
+      printf '%s\n' "$lines" | grep -iE 'error|errore|fatal|failed|denied|cannot|could not|unable|not found|no space' |
+        grep -viE 'warning|deprecat' | tail -n 12 | grep . || printf '%s\n' "$lines" | tail -n 12
+    } | cut -c 1-300 | sed 's/^/    /' >&2
+    die "$1 Tutti i dettagli sono in $LOG" "$2 All the details are in $LOG"
+  fi
+  die "$@"
+}
+# details: dove guardare, dopo un problema che non ferma l'installazione.
+details() { [ -z "$LOG" ] || info "  Dettagli: $LOG" "  Details: $LOG"; }
 # Solo per la disinstallazione: il resto va avanti da solo.
 ask() {
   [ "$YES" = 0 ] && [ "$DRY" = 0 ] || return 0

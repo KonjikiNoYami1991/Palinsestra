@@ -211,10 +211,12 @@ if [ "$REMOVE" = 1 ]; then
   # Solo se vuote: chi ha usato `systemctl edit` ritrova le sue scelte.
   [ "$DRY" = 1 ] || rmdir "$DROPIN" "$(dirname "$WLTV_ENV")" 2>/dev/null || true
   run systemctl daemon-reload
-  run rm -rf "$DEST" "$TOOLS"
+  run rm -rf "$DEST" "$TOOLS" /var/log/palinsestra-install.log
   say "✓ Fatto. I tuoi dati sono ancora in $DATA" "✓ Done. Your data is still in $DATA"
   exit 0
 fi
+
+start_log /var/log/palinsestra-install.log
 
 # ----------------------------------------------------------- aggiornamento
 if [ "$UPDATE" = 1 ]; then
@@ -224,8 +226,7 @@ if [ "$UPDATE" = 1 ]; then
       "This folder comes from a ZIP, which cannot be updated: see docs/guide/installare-server.md, «Aggiornare» (in Italian)."
   # shellcheck source=install/aggiorna.sh
   . "$ROOT/install/aggiorna.sh"
-  pull_source "$ROOT" || die "Aggiornamento non riuscito: qui sopra c'è il motivo." \
-    "Update failed: the reason is shown above."
+  pull_source "$ROOT" || fail "Aggiornamento non riuscito." "Update failed."
   # Riparte lo script appena scaricato, con le stesse opzioni.
   set --
   [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
@@ -286,15 +287,22 @@ if { [ -n "${new_port:-}" ] || ! systemctl is-active --quiet palinsestra; } && (
 fi
 
 say "1/4 · Pacchetti" "1/4 · Packages"
-run apt-get update -q
-run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-  ca-certificates curl unzip clang lld llvm libc6-dev
+work "Aggiorno l'elenco dei pacchetti" "Refreshing the package list" apt-get update -q ||
+  fail "L'elenco dei pacchetti non si aggiorna: controlla la connessione." \
+    "The package list could not be refreshed: check the connection."
+set -- ca-certificates curl unzip clang lld llvm libc6-dev
+[ "$WLTV" = 0 ] || set -- "$@" python3 python3-requests
+# Nessuna domanda: resterebbe nascosta nel registro. I file di configurazione tuoi restano i tuoi.
+work "Installo i programmi che servono" "Installing the required programs" env DEBIAN_FRONTEND=noninteractive \
+  apt-get install -y -q --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" ||
+  fail "I programmi che servono non si sono installati." "The required programs could not be installed."
 # Per guardare dal browser i formati che non conosce. Senza, tutto il resto funziona lo stesso.
-run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends ffmpeg ||
-  info "! ffmpeg non si installa: dal browser si vedranno solo i canali che il browser legge da sé" \
-    "! ffmpeg cannot be installed: the browser will only play the channels it can read by itself"
-[ "$WLTV" = 0 ] || run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-  python3 python3-requests
+work "Installo ffmpeg" "Installing ffmpeg" env DEBIAN_FRONTEND=noninteractive \
+  apt-get install -y -q --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold ffmpeg || {
+  info "! Senza ffmpeg dal browser si vedranno solo i canali che il browser legge da sé" \
+    "! Without ffmpeg the browser will only play the channels it can read by itself"
+  details
+}
 
 if ! id palinsestra >/dev/null 2>&1; then
   set -- --system --home-dir "$DATA" --shell /usr/sbin/nologin
@@ -359,7 +367,8 @@ else
       { rm -rf "$tmp"; die "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Riprova." \
         "The downloaded file is not the expected one (different sha256): it was discarded. Try again."; }
   fi
-  run unzip -q "$tmp/dart.zip" -d "$tmp"
+  work "Preparo Dart" "Preparing Dart" unzip -q "$tmp/dart.zip" -d "$tmp" ||
+    fail "Dart non si è estratto." "Dart could not be extracted."
   run mv "$tmp/dart-sdk" "$SDK"
   run rm -rf "$tmp"
 fi
@@ -379,9 +388,12 @@ run rm -rf "$out"
 # Cache dei pacchetti dentro la cartella degli strumenti, non nella home di root.
 export PUB_CACHE="$TOOLS/pub-cache"
 cd "$ROOT/server"
-run "$SDK/bin/dart" --disable-analytics
-run "$SDK/bin/dart" pub get --enforce-lockfile
-run "$SDK/bin/dart" build cli -o "$out"
+if [ "$DRY" = 0 ]; then "$SDK/bin/dart" --disable-analytics >/dev/null 2>&1 || true; fi
+work "Scarico i componenti del server" "Downloading the server's components" "$SDK/bin/dart" pub get --enforce-lockfile ||
+  fail "I componenti del server non si sono scaricati: controlla la connessione e riprova." \
+    "The server's components could not be downloaded: check the connection and try again."
+work "Compilo Palinsestra Server" "Building Palinsestra Server" "$SDK/bin/dart" build cli -o "$out" ||
+  fail "La compilazione non è riuscita." "The build failed."
 build_vpn "$out/bundle/bin/palinsestra-vpn"
 
 say "4/4 · Installo e avvio" "4/4 · Installing and starting"
@@ -444,8 +456,10 @@ EnvironmentFile=$WLTV_ENV
 EOF
 fi
 run systemctl daemon-reload
-[ "$WLTV" = 0 ] || run systemctl enable --now palinsestra-wltv
-run systemctl enable --now palinsestra
+[ "$WLTV" = 0 ] || work "Avvio il componente WorldLiveTV" "Starting the WorldLiveTV component" systemctl enable --now palinsestra-wltv ||
+  fail "Il componente WorldLiveTV non si avvia." "The WorldLiveTV component does not start."
+work "Avvio il server" "Starting the server" systemctl enable --now palinsestra ||
+  fail "Il server non si avvia." "The server does not start."
 [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
   "This was only a dry run: nothing was changed."; exit 0; }
 
