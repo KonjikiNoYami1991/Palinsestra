@@ -6,7 +6,9 @@
 /// The same id always wins (ignoring case). Failing that, ids that differ only
 /// in how they are spelled match: spaces and punctuation (`rai1` = `Rai 1`)
 /// and a country the playlist does not state (`rai1` = `Rai1.it`), as long as
-/// the guide has that channel for one country only. Everything else tells
+/// the guide has that channel for one country only. Last, the name the guide
+/// shows (`rainews24` = `RaiNews.it`, «Rai News 24»), if only one channel has
+/// it. Everything else tells
 /// channels apart: `+1`, `HD`, regional editions, another country. No guide is
 /// better than another channel's guide.
 ///
@@ -15,6 +17,10 @@ final class GuideIds {
   final _exact = <String>{};
   final _spelled = <String, String>{};
   final _countries = <String, Map<String, String>>{};
+  final _names = <String, String?>{};
+
+  /// Channels everybody calls in two ways.
+  static const _sameAs = {'20mediaset': 'mediaset20'};
 
   static final _country = RegExp(r'^(.*[^.\s])\.([a-z]{2})$');
   static final _betweenDigits = RegExp(
@@ -37,7 +43,9 @@ final class GuideIds {
         .replaceAll(_betweenDigits, '.')
         .replaceAll(_signs, '')
         .replaceAll(_dots, '');
-    return _letter.hasMatch(name) ? (name: name, country: country) : null;
+    return _letter.hasMatch(name)
+        ? (name: _sameAs[name] ?? name, country: country)
+        : null;
   }
 
   /// Adds an id of the guide. Of several with the same spelling, the first
@@ -53,6 +61,22 @@ final class GuideIds {
     }
   }
 
+  /// Is there exactly this id, ignoring case?
+  bool contains(String id) => _exact.contains(id.toLowerCase());
+
+  /// Adds the name [name] shown for the channel [id].
+  void addName(String id, String name) {
+    final p = _parse(name.toLowerCase());
+    if (p == null) return;
+    final lower = id.toLowerCase();
+    // The same name on two channels says nothing.
+    _names.update(
+      '${p.name} ${p.country}',
+      (other) => other == lower ? lower : null,
+      ifAbsent: () => lower,
+    );
+  }
+
   /// The guide's id (lower case) for a playlist's [id], or `null`.
   String? find(String id) {
     final lower = id.toLowerCase();
@@ -61,6 +85,9 @@ final class GuideIds {
     if (p == null) return null;
     if (_spelled['${p.name} ${p.country}'] case final same?) return same;
     final countries = p.country.isEmpty ? _countries[p.name] : null;
-    return countries?.length == 1 ? countries!.values.first : null;
+    if (countries != null) {
+      return countries.length == 1 ? countries.values.first : null;
+    }
+    return _names['${p.name} ${p.country}'];
   }
 }

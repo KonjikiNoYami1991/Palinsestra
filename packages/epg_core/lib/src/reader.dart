@@ -11,14 +11,16 @@ import 'package:storage_core/language.dart';
 
 import 'model.dart';
 import 'time.dart';
+import 'xz.dart';
 
-/// Decompresses [input] on the fly if the first two bytes are the gzip magic
-/// number (`1F 8B`), regardless of the extension or the `Content-Type`.
-Stream<List<int>> decompressIfGzip(Stream<List<int>> input) async* {
+/// Decompresses [input] on the fly if it starts like a gzip (`1F 8B`) or xz
+/// (`FD 37 7A 58 5A 00`) file, regardless of the extension or the
+/// `Content-Type`.
+Stream<List<int>> decompress(Stream<List<int>> input) async* {
   final it = StreamIterator(input);
   try {
     final head = BytesBuilder(copy: false);
-    while (head.length < 2 && await it.moveNext()) {
+    while (head.length < 6 && await it.moveNext()) {
       head.add(it.current);
     }
     final first = head.takeBytes();
@@ -29,28 +31,67 @@ Stream<List<int>> decompressIfGzip(Stream<List<int>> input) async* {
       }
     }
 
-    final isGzip = first.length >= 2 && first[0] == 0x1f && first[1] == 0x8b;
-    yield* isGzip ? rest().transform(gzip.decoder) : rest();
+    bool startsWith(List<int> magic) {
+      if (first.length < magic.length) return false;
+      for (var i = 0; i < magic.length; i++) {
+        if (first[i] != magic[i]) return false;
+      }
+      return true;
+    }
+
+    if (startsWith(const [0x1f, 0x8b])) {
+      yield* rest().transform(gzip.decoder);
+    } else if (startsWith(const [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0])) {
+      yield* unpackXz(rest());
+    } else {
+      yield* rest();
+    }
   } finally {
     await it.cancel();
+  }
+}
+
+/// Stops a file made to fill disk and memory: a few KB can unpack to gigabytes,
+/// and text without tags is all kept by the XML reader.
+Stream<List<int>> _limited(
+  Stream<List<int>> input, {
+  required int max,
+  required int maxText,
+}) async* {
+  var total = 0, text = 0;
+  await for (final chunk in input) {
+    total += chunk.length;
+    final tag = chunk.lastIndexOf(0x3c); // <
+    text = tag < 0 ? text + chunk.length : chunk.length - tag;
+    if (total > max || text > maxText) {
+      throw FormatException(tr('guide too large', 'guida troppo grande'));
+    }
+    yield chunk;
   }
 }
 
 /// Streaming XMLTV reader: it keeps only one `<channel>`/`<programme>` element
 /// in memory at a time, so memory use does not depend on the size of the file.
 final class XmltvReader {
-  const XmltvReader({this.defaultOffset = Duration.zero, this.onSkip});
+  const XmltvReader({
+    this.defaultOffset = Duration.zero,
+    this.onSkip,
+    this.maxBytes = 2 << 30,
+  });
 
   /// Time zone to use for times without an explicit one.
   final Duration defaultOffset;
 
+  /// Largest guide accepted, once decompressed.
+  final int maxBytes;
+
   /// Called for each element discarded because it is not valid.
   final void Function(String reason)? onSkip;
 
-  /// Reads a `.xml` or `.xml.gz` file.
+  /// Reads a `.xml`, `.xml.gz` or `.xz` file.
   Stream<XmltvItem> readFile(String path) => read(File(path).openRead());
 
-  /// Reads XMLTV bytes (gzip recognised automatically; BOM and `encoding`
+  /// Reads XMLTV bytes (gzip and xz recognised automatically; BOM and `encoding`
   /// declaration handled by the decoder).
   ///
   /// If the document ends before the root element is closed (interrupted
@@ -75,8 +116,11 @@ final class XmltvReader {
       pending.clear();
     }
 
-    final events = decompressIfGzip(bytes)
-        .toXmlEvents(entityMapping: const XmlNullEntityMapping());
+    final events = _limited(
+      decompress(bytes),
+      max: maxBytes,
+      maxText: 16 << 20,
+    ).toXmlEvents(entityMapping: const XmlNullEntityMapping());
     await for (final list in events) {
       for (final event in list) {
         if (event is XmlTextEvent) {

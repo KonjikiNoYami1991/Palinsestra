@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
 const { T } = require('./lang');
+const { MAGIC, XzError, XzReader } = require('./xz');
 const http = require('http');
 const https = require('https');
 const net = require('net');
@@ -100,13 +101,14 @@ function open(url, options, hops) {
   });
 }
 
-/** Reads a text in pieces, gzip-compressed too. `each` receives the bytes. */
+/** Reads a text in pieces, compressed with gzip or xz too. `each` receives the bytes. */
 async function read(url, options, each) {
   const max = (options && options.max) || 400 * 1024 * 1024;
   const res = await open(url, Object.assign({ timeout: 30000 }, options));
   await new Promise((done, failed) => {
-    let out = null, size = 0, idle;
-    const stop = (e) => { clearTimeout(idle); res.destroy(); failed(e instanceof UserError ? e : new UserError(T('Download interrupted', 'Scaricamento interrotto'))); };
+    let out = null, xz = null, head = null, size = 0, idle;
+    // `destroy` can call this again: the first reason is the one that counts.
+    const stop = (e) => { clearTimeout(idle); failed(e instanceof UserError ? e : new UserError(T('Download interrupted', 'Scaricamento interrotto'))); res.destroy(); };
     const alive = () => { clearTimeout(idle); idle = setTimeout(() => stop(new UserError(T('Download stalled for too long', 'Scaricamento fermo da troppo tempo'))), 30000); };
     const take = (chunk) => {
       size += chunk.length;
@@ -115,8 +117,20 @@ async function read(url, options, each) {
     };
     const finish = () => { clearTimeout(idle); done(); };
     alive();
-    res.on('data', (chunk) => {
+    res.on('data', (piece) => {
       alive();
+      let chunk = piece;
+      if (!out && !xz) {
+        // Until it is clear what it is: the first pieces may be tiny.
+        if (head) chunk = Buffer.concat([head, chunk]);
+        head = null;
+        if (chunk.length < MAGIC.length && MAGIC.slice(0, chunk.length).equals(chunk)) { head = chunk; return; }
+        if (chunk.slice(0, MAGIC.length).equals(MAGIC)) xz = new XzReader((c) => { take(c); if (size > max) throw new XzError(''); });
+      }
+      if (xz) {
+        try { xz.write(chunk); } catch (e) { stop(e instanceof XzError && e.message ? new UserError(e.message) : e); }
+        return;
+      }
       if (!out) {
         if (chunk[0] === 0x1f && (chunk.length < 2 || chunk[1] === 0x8b)) {
           out = zlib.createGunzip();
@@ -129,7 +143,11 @@ async function read(url, options, each) {
       if (out === 'plain') take(chunk);
       else if (!out.write(chunk)) res.pause();
     });
-    res.on('end', () => { if (out && out !== 'plain') out.end(); else finish(); });
+    res.on('end', () => {
+      if (xz) { try { xz.end(); finish(); } catch (e) { stop(new UserError(e.message)); } return; }
+      if (head) take(head);
+      if (out && out !== 'plain') out.end(); else finish();
+    });
     res.on('aborted', () => stop());
     res.on('error', stop);
   });

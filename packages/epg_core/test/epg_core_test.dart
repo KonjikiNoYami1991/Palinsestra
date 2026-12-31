@@ -121,15 +121,15 @@ void main() {
 
     test('recognised by the magic bytes, even in 1-byte chunks', () async {
       for (final size in [1, 7, 1 << 16]) {
-        final out = await decompressIfGzip(chunked(packed, size)).toList();
+        final out = await decompress(chunked(packed, size)).toList();
         expect(out.expand((c) => c).toList(), plain);
       }
     });
 
     test('plain text passes unchanged', () async {
-      final out = await decompressIfGzip(chunked(plain, 1)).toList();
+      final out = await decompress(chunked(plain, 1)).toList();
       expect(out.expand((c) => c).toList(), plain);
-      expect(await decompressIfGzip(const Stream.empty()).toList(), isEmpty);
+      expect(await decompress(const Stream.empty()).toList(), isEmpty);
     });
 
     test('the reader accepts .xml.gz', () async {

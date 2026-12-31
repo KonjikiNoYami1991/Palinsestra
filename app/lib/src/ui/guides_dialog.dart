@@ -181,12 +181,12 @@ class _GuidesDialogState extends State<_GuidesDialog> {
                   'Link (http, ftp, WebDAV) o percorso del file XMLTV',
                 ),
                 helperText: tr(
-                  '.xml and .xml.gz files are fine',
-                  'Vanno bene i file .xml e .xml.gz',
+                  '.xml, .xml.gz and .xz files are fine',
+                  'Vanno bene i file .xml, .xml.gz e .xz',
                 ),
                 suffixIcon: BrowseButton(
                   label: tr('XMLTV guide', 'Guida XMLTV'),
-                  extensions: const ['xml', 'gz'],
+                  extensions: const ['xml', 'gz', 'xz'],
                   onPicked: (path) => _location.text = path,
                 ),
               ),

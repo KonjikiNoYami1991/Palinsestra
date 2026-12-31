@@ -187,6 +187,8 @@ are studied, never their implementation.
 - [x] Playlist and guide spell the ids differently (`rai1` / `Rai 1` / `Rai1.it`): `GuideIds`, same rule in the TV app
       (`tv/webos/service/guide.js`); channels repeated in different case count once; 8 days of past kept (all of yesterday,
       catch-up); logos from the guide for channels without their own (EPG database v5: sources are read again)
+- [x] Guides compressed with xz (`xz.dart`, `tv/webos/service/xz.js`): read in pieces, dictionary at most 64 MB (16 on the TV),
+      limits against files made to fill memory; channels also found by the name the guide shows, if only one has it
 - [ ] Say in the guide when a source has stopped updating (seen on 31/12/2026: a guide two days old, today empty)
 - [x] Scheduling of the updates (`EpgScheduler`: interval per source, new attempt with a
       growing wait, "update now", cleanup of old programmes; configuration in `EpgStore.saveFeed`)

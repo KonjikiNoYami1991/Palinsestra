@@ -32,6 +32,23 @@ void main() {
     expect(find(['Первый канал'], 'первыйканал'), 'первый канал');
   });
 
+  test('the name the guide shows', () {
+    final ids = GuideIds()
+      ..add('RaiNews.it')
+      ..addName('RaiNews.it', 'Rai News 24')
+      ..add('a1')
+      ..addName('a1', 'Same')
+      ..add('a2')
+      ..addName('a2', 'Same')
+      ..add('Rai1Plus1.it')
+      ..addName('Rai1Plus1.it', 'Rai 1 +1');
+    expect(ids.find('rainews24'), 'rainews.it');
+    expect(ids.find('same'), isNull);
+    expect(ids.find('rai1'), isNull);
+    expect(ids.find('rai1+1'), 'rai1plus1.it');
+    expect(find(['20Mediaset.it'], 'mediaset20'), '20mediaset.it');
+  });
+
   test('different channels stay different', () {
     const guide = [
       'Rai 1 +1', 'Rai 1 HD', 'Rai 3 TGR Lazio', 'Rai 2', 'Rete 4 4K', //
@@ -60,7 +77,7 @@ void main() {
       await load(
         store,
         'a',
-        '<channel id="Rai 1"><display-name>Rai 1</display-name>'
+        '<channel id="Rai 1"><display-name>First</display-name>'
             '<icon src="https://logo.example/1.png"/></channel>'
             '${programme('Rai 1', '20261231200000', '20261231210000', 'News')}',
       );
@@ -75,6 +92,7 @@ void main() {
         'Film',
       ]);
       expect(store.nowNext('rai1', at).now?.title, 'News');
+      expect(store.nowNext('first', at).now?.title, 'News');
       expect(store.nowNext('rai1', at).next?.title, 'Film');
       expect(store.nowNext('rai1', at, source: 'b').now?.title, 'Other');
       final found = store.search(

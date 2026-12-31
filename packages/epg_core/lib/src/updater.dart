@@ -56,7 +56,7 @@ final class EpgHttpException implements IOException {
 ///   folder and then imported in a single transaction; if the download or the
 ///   reading fails the previous copy stays and the validators do not change.
 /// - Gzip: both `Content-Encoding: gzip` (decompressed by [HttpClient]) and
-///   `.xml.gz` files (recognised by [XmltvReader] from the magic bytes).
+///   `.xml.gz` and `.xz` files (recognised by [XmltvReader] from the magic bytes).
 final class EpgUpdater {
   EpgUpdater(
     this.store, {

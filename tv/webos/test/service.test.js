@@ -143,6 +143,11 @@ test('guide: ids spelled in another way, repeated channels and logos', () => {
   assert.strictEqual(find(['Rai1.fr'], 'rai1.it'), null);
   assert.strictEqual(find(['One.it', 'One.de'], 'one'), null);
   assert.strictEqual(find(['20.it'], '20'), null);
+  assert.strictEqual(find(['20Mediaset.it'], 'mediaset20'), '20mediaset.it');
+  const news = new GuideReader(new Set(['rainews24', 'same']), Date.now());
+  news.write(Buffer.from('<tv><channel id="RaiNews.it"><display-name lang="it">Rai News 24</display-name></channel><channel id="a1"><display-name>Same</display-name></channel><channel id="a2"><display-name>Same</display-name></channel>'
+    + ['RaiNews.it', 'a1', 'a2'].map((id) => '<programme channel="' + id + '" start="' + stamp(-1) + '" stop="' + stamp(1) + '"><title>Ora</title></programme>').join('') + '</tv>'));
+  assert.deepStrictEqual([...news.end().keys()], ['rainews24']);
 
   const programme = (id, a, b, title) => '<programme channel="' + id + '" start="' + stamp(a) + '" stop="' + stamp(b) + '"><title>' + title + '</title></programme>';
   const xml = '<tv><channel id="Rai 1"><display-name>Rai 1</display-name><icon src="https://logo.example/1.png?a=1&amp;b=2"/></channel><channel id="RAI 1"/><channel id="Rai 1 +1"><icon src="https://logo.example/no.png"/></channel>'
@@ -156,6 +161,38 @@ test('guide: ids spelled in another way, repeated channels and logos', () => {
     assert.strictEqual(found.get('rai1').length, 1);
     assert.deepStrictEqual([...g.icons()], [['rai1', 'https://logo.example/1.png?a=1&b=2']]);
   }
+});
+
+test('guides compressed with xz', async () => {
+  const { XzReader } = require('../service/xz');
+  const { read } = require('../service/http');
+  const files = path.join(__dirname, '../../../packages/epg_core/test/fixtures');
+  const two = fs.readFileSync(path.join(files, 'two-streams.xz'));
+  let once = '';
+  for (let i = 0; i < 3000; i++) once += '<p n="' + i + '" k="' + (i * 7919) % 1000 + '"/>\n';
+  const unpack = (bytes, step) => {
+    const out = [], x = new XzReader((c) => out.push(c));
+    for (let i = 0; i < bytes.length; i += step) x.write(bytes.slice(i, i + step));
+    x.end();
+    return Buffer.concat(out).toString();
+  };
+  for (const step of [1, 7, 1000, two.length]) assert.ok(unpack(two, step) === once + once);
+  for (const cut of [5, 100, two.length - 20, two.length - 1]) assert.throws(() => unpack(two.slice(0, cut), 50), /troncato/);
+  const damaged = Buffer.from(two);
+  damaged[two.length - 400] ^= 4;
+  assert.throws(() => unpack(damaged, 1000), /danneggiato/);
+  const large = fs.readFileSync(path.join(files, 'large-dictionary.xz'));
+  assert.throws(() => unpack(large, 1000), /memoria/);
+
+  // From the network: the first pieces may be tiny, and it must not fill the memory.
+  const up = http.createServer((req, res) => { res.write(two.slice(0, 3)); setTimeout(() => res.end(two.slice(3)), 30); });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  try {
+    const url = 'http://127.0.0.1:' + up.address().port + '/g.xz', out = [];
+    await read(url, {}, (c) => out.push(c));
+    assert.ok(Buffer.concat(out).toString() === once + once);
+    await assert.rejects(read(url, { max: 1000 }, () => {}), /troppo grande/);
+  } finally { up.close(); }
 });
 
 test('Xtream Codes: accepted addresses', () => {

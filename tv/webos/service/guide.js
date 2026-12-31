@@ -23,11 +23,14 @@ function time(s) {
   return Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6] || 0) - zone;
 }
 
+/// Channels everybody calls in two ways.
+const SAME_AS = { '20mediaset': 'mediaset20' };
+
 /** Name and country of a guide id; null without letters (numbers only match when written the same). */
 function parsed(lower) {
   const m = /^(.*[^.\s])\.([a-z]{2})$/.exec(lower), country = m && m[2] !== 'tv' ? m[2] : '';
   const name = (country ? m[1] : lower).replace(/(?<=\p{N})[^\p{L}\p{M}\p{N}+&]+(?=\p{N})/gu, '.').replace(/[^\p{L}\p{M}\p{N}+&.]+/gu, '').replace(/(?<!\p{N})\.|\.(?!\p{N})/gu, '');
-  return /\p{L}/u.test(name) ? { name, country } : null;
+  return /\p{L}/u.test(name) ? { name: SAME_AS[name] || name, country } : null;
 }
 
 /** The guide's ids looked up the way lists write them: same rule as `GuideIds` in packages/epg_core. */
@@ -36,6 +39,13 @@ class GuideIds {
     this.exact = new Set();
     this.spelled = new Map();
     this.countries = new Map();
+    this.names = new Map();
+  }
+
+  /** The name shown for the channel `id`: on two channels it says nothing. */
+  addName(id, name) {
+    const p = parsed(name.toLowerCase()), key = p && p.name + ' ' + p.country, lower = id.toLowerCase();
+    if (p) this.names.set(key, !this.names.has(key) || this.names.get(key) === lower ? lower : null);
   }
 
   add(id) {
@@ -60,7 +70,8 @@ class GuideIds {
     const same = this.spelled.get(p.name + ' ' + p.country);
     if (same) return same;
     const all = !p.country && this.countries.get(p.name);
-    return all && all.size === 1 ? all.values().next().value : null;
+    if (all) return all.size === 1 ? all.values().next().value : null;
+    return this.names.get(p.name + ' ' + p.country) || null;
   }
 }
 
@@ -80,6 +91,7 @@ class GuideReader {
     this.taken = new Set();  // spellings already found: the first one is enough
     this.declared = new Set();
     this.chosen = new Map();
+    this.titles = [];        // [id, name shown] of the channels that may be wanted
     // The plots only as long as they fit: a TV's memory is small.
     this.room = 8000000;
   }
@@ -130,11 +142,18 @@ class GuideReader {
     if (!id) return;
     const raw = unescape(id[1] === undefined ? id[2] : id[1]), lower = raw.toLowerCase();
     this.declared.add(raw);
+    const p = parsed(lower);
+    let wanted = this.wanted.has(lower) || (p && (this.names.has(p.name + ' ' + p.country) || this.names.has(p.name + ' ')));
+    for (const m of text.match(/<display-name[^>]*>[^<]*/g) || []) {
+      const title = unescape(m.slice(m.indexOf('>') + 1)), n = parsed(title.toLowerCase());
+      if (!n || !this.names.has(n.name + ' ' + n.country)) continue;
+      this.titles.push([raw, title]);
+      if (!wanted) this.useful.set(raw, wanted = true);
+    }
     const icon = /<icon\s[^>]*?src\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(text);
     const src = icon && unescape(icon[1] === undefined ? icon[2] : icon[1]);
     if (!src || !/^https?:\/\//i.test(src) || this.logos.has(lower)) return;
-    const p = parsed(lower);
-    if (this.wanted.has(lower) || (p && (this.names.has(p.name + ' ' + p.country) || this.names.has(p.name + ' ')))) this.logos.set(lower, src);
+    if (wanted) this.logos.set(lower, src);
   }
 
   programme(text, start, end) {
@@ -176,6 +195,7 @@ class GuideReader {
   forWanted(by) {
     const ids = new GuideIds(), out = new Map();
     for (const id of by.keys()) ids.add(id);
+    for (const [id, title] of this.titles) if (by.has(id.toLowerCase())) ids.addName(id, title);
     for (const id of this.wanted) { const found = ids.find(id); if (found) out.set(id, by.get(found)); }
     return out;
   }

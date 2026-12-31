@@ -155,7 +155,7 @@ accettano tutti insieme.
 
 ### Aggiungere una guida TV
 
-L'app usa da sola la guida **indicata nella playlist**. Per aggiungerne un'altra, in formato XMLTV (`.xml` o `.xml.gz`):
+L'app usa da sola la guida **indicata nella playlist**. Per aggiungerne un'altra, in formato XMLTV (`.xml`, `.xml.gz` o `.xz`):
 
 1. premi **Guide TV** nella scheda **Guida**, oppure l'ultima icona in alto nella guida a griglia (**G**);
 2. incolla il **link**, o il percorso completo di un file sul computer;

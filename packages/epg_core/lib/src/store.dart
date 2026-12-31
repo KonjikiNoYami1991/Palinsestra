@@ -302,6 +302,14 @@ final class EpgStore {
         r['channel_id'] as String,
       );
     }
+    for (final r in _db.select('SELECT source, data FROM channel')) {
+      final of = ids[r['source']];
+      final c = _channelFromJson(r['data'] as String);
+      if (of == null || !of.contains(c.id)) continue;
+      for (final n in c.displayNames) {
+        of.addName(c.id, n.value);
+      }
+    }
     return _ids = ids;
   }
 
@@ -341,6 +349,9 @@ final class EpgStore {
       if (icon == null) continue;
       final s = out[r['source'] as String] ??= (ids: GuideIds(), icons: {});
       s.ids.add(c.id);
+      for (final n in c.displayNames) {
+        s.ids.addName(c.id, n.value);
+      }
       s.icons.putIfAbsent(_key(c.id), () => icon);
     }
     return out.values.toList();
