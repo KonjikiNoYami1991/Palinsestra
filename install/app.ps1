@@ -264,9 +264,9 @@ if ($Update) {
             if ($behind -eq 1 -and $LASTEXITCODE -eq 1) {
                 # The published history was rewritten: realign to it, setting the previous point aside.
                 # `--keep` stops if there are conflicting modified files.
-                Write-Info 'La cronologia del progetto è cambiata: mi riallineo (il punto di prima resta nel ramo prima-*)' `
-                    'The project history has changed: realigning (the previous point stays in the prima-* branch)'
-                Invoke-Tool 'Segno il punto di prima' 'Marking the previous point' 'git' @('-C', $Source, 'branch', "prima-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
+                Write-Info 'La cronologia del progetto è cambiata: mi riallineo (il punto di prima resta nel ramo before-*)' `
+                    'The project history has changed: realigning (the previous point stays in the before-* branch)'
+                Invoke-Tool 'Segno il punto di prima' 'Marking the previous point' 'git' @('-C', $Source, 'branch', "before-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
                 # Without this, identical files with a changed date look modified and `--keep` stops.
                 & git -C $Source update-index -q --refresh | Out-Null
                 Invoke-Tool 'Mi riallineo' 'Realigning' 'git' @('-C', $Source, 'reset', '--quiet', '--keep', '@{upstream}')

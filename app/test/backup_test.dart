@@ -55,7 +55,7 @@ void main() {
     expect(AppBackup.applyPending(data), isTrue);
     expect(File('${data.root}/settings.json').readAsStringSync(), '{"a":1}');
     expect(
-      File('${data.root}/prima-del-ripristino/settings.json')
+      File('${data.root}/before-restore/settings.json')
           .readAsStringSync(),
       '{"b":2}',
     );

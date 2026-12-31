@@ -78,7 +78,7 @@ copy into "normal" backups (or encrypt that backup) and, if you can, on an encry
 
 ## Backup
 - **App:** Settings › Save a backup (`app/lib/src/backup.dart`). The restore is prepared in `<data>/ripristino` and
-  applied at start, before opening the databases; the replaced files go to `<data>/prima-del-ripristino`.
+  applied at start, before opening the databases; the replaced files go to `<data>/before-restore`.
 - **Hot, consistent:** `store.backup(destination)` (`LibraryStore`, `EpgStore`) uses
   SQLite's `VACUUM INTO` and produces a single compact file, without `-wal`/`-shm`, while the
   program is running ([documentation](https://www.sqlite.org/lang_vacuum.html#vacuuminto)).

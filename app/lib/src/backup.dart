@@ -94,12 +94,15 @@ abstract final class AppBackup {
   }
 
   /// At startup, before opening the databases: puts the files in [stage] in
-  /// their place. The previous ones stay in `prima-del-ripristino`.
+  /// their place. The previous ones stay in `before-restore`.
   static bool applyPending(DataDir data) {
     final staged = Directory(_staged(data));
     if (!staged.existsSync()) return false;
-    final old = Directory(_in(data.root, 'prima-del-ripristino'));
-    if (old.existsSync()) old.deleteSync(recursive: true);
+    final old = Directory(_in(data.root, 'before-restore'));
+    // Only the last restore is kept, also under the name used until 2026.
+    for (final d in [old, Directory(_in(data.root, 'prima-del-ripristino'))]) {
+      if (d.existsSync()) d.deleteSync(recursive: true);
+    }
     old.createSync(recursive: true);
     Directory(data.databases).createSync(recursive: true);
     final targets = {

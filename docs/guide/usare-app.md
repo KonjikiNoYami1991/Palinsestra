@@ -585,7 +585,7 @@ con **frecce, OK e Indietro**. Se il tuo box non viene riconosciuto, o usi un co
 
 **Per fare una copia di sicurezza**: **Impostazioni › Backup e controlli › Salva un backup…** e scegli una cartella. Per tornare indietro, o
 passare a un altro computer: **Ripristina…**, poi chiudi e riapri l'app. I dati di prima finiscono nella sottocartella
-`prima-del-ripristino`, così puoi ripensarci. Utenti e password delle playlist restano nel portachiavi del sistema e su un
+`before-restore`, così puoi ripensarci. Utenti e password delle playlist restano nel portachiavi del sistema e su un
 altro computer vanno riscritti; i video registrati non fanno parte del backup.
 
 Anche le chiavi della [VPN](#️-vpn) vanno importate di nuovo.

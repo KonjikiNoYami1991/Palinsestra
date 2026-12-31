@@ -22,9 +22,9 @@ pull_source() {
     ! as_owner "$as" "${home:-}" git -C "$dir" merge-base --is-ancestor '@{upstream}' HEAD; then
     # The published history was rewritten: realign to it, setting the previous point aside. `--keep`
     # stops if there are conflicting modified files.
-    info "La cronologia del progetto è cambiata: mi riallineo (il punto di prima resta nel ramo prima-*)" \
-      "The project history has changed: realigning (the previous point stays in the prima-* branch)"
-    as_owner "$as" "${home:-}" git -C "$dir" branch "prima-$(date +%Y%m%d-%H%M%S)" || return 1
+    info "La cronologia del progetto è cambiata: mi riallineo (il punto di prima resta nel ramo before-*)" \
+      "The project history has changed: realigning (the previous point stays in the before-* branch)"
+    as_owner "$as" "${home:-}" git -C "$dir" branch "before-$(date +%Y%m%d-%H%M%S)" || return 1
     # Without this, identical files with a changed date look modified and `--keep` stops.
     as_owner "$as" "${home:-}" git -C "$dir" update-index -q --refresh >/dev/null || true
     work "Mi riallineo" "Realigning" as_owner "$as" "${home:-}" git -C "$dir" reset --quiet --keep '@{upstream}'
