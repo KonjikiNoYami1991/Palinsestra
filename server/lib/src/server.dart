@@ -2286,7 +2286,12 @@ final class PalinsestraServer {
     _ => throw const ApiError(
       409,
       'no_worldlive',
-      'Su questo server il componente WorldLiveTV non è attivo',
+      'Su questo server manca il componente WorldLiveTV, che apre questi '
+          'canali. Si aggiunge una volta sola, dove hai installato il server, '
+          'con: install/server-linux.sh --update --worldlivetv (Docker: '
+          'install/server-docker.sh --update --worldlivetv). In un container '
+          'di Proxmox, dalla Shell del nodo e col suo numero: pct exec NUMERO '
+          '-- /root/Palinsestra/install/server-linux.sh --update --worldlivetv',
     ),
   };
 

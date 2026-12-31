@@ -601,7 +601,7 @@ const WHY = {
   drm: 'Protetto da DRM: si guarda solo con l\'app di Palinsestra o quella del canale.',
   dash: 'In formato DASH, che il server non passa ancora al browser: guardalo con l\'app.',
   protocol: 'È un flusso di rete (udp, rtp, rtsp o rtmp) che un browser non apre: guardalo con l\'app.',
-  plugin: 'Un canale di WorldLiveTV: al server manca il suo componente. Si aggiunge in Amministrazione.',
+  plugin: 'Un canale di WorldLiveTV: al server manca il suo componente. Chi gestisce il server trova come aggiungerlo in Amministrazione, «Canali gratuiti di WorldLiveTV».',
 };
 const SHORT = { drm: 'Protetto (DRM): non nel browser', dash: 'DASH: non nel browser', protocol: 'Non nel browser', plugin: 'Manca il componente WorldLiveTV' };
 
@@ -1684,7 +1684,7 @@ const adminHtml = r'''
       <button>Aggiungi playlist</button>
     </form></details>
     <details class="add"><summary>Canali gratuiti di WorldLiveTV</summary>
-    <p>Canali gratuiti, scelti per liste e gruppi: nessun link da cercare. WorldLiveTV è un progetto separato da Palinsestra e funziona dall'Italia. Serve il suo componente sul server.</p>
+    <p>Canali gratuiti, scelti per liste e gruppi: nessun link da cercare. WorldLiveTV è un progetto separato da Palinsestra e funziona dall'Italia. Serve il suo componente sul server: se manca, il pulsante qui sotto dice come aggiungerlo.</p>
     <button type="button" id="wl-open" class="plain">Scegli o cambia le liste di WorldLiveTV</button>
     <form id="wl-form" hidden>
       <div id="wl-lists"></div>
