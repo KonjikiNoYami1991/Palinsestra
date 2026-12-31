@@ -265,6 +265,8 @@ if ($Update) {
                 Write-Info 'La cronologia del progetto è cambiata: mi riallineo (il punto di prima resta nel ramo prima-*)' `
                     'The project history has changed: realigning (the previous point stays in the prima-* branch)'
                 Invoke-Tool 'Segno il punto di prima' 'Marking the previous point' 'git' @('-C', $Source, 'branch', "prima-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
+                # Senza questo, file identici ma con la data cambiata sembrano modificati e `--keep` si ferma.
+                & git -C $Source update-index -q --refresh | Out-Null
                 Invoke-Tool 'Mi riallineo' 'Realigning' 'git' @('-C', $Source, 'reset', '--quiet', '--keep', '@{upstream}')
             }
         }

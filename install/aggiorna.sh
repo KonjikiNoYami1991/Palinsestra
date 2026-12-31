@@ -25,6 +25,8 @@ pull_source() {
     info "La cronologia del progetto è cambiata: mi riallineo (il punto di prima resta nel ramo prima-*)" \
       "The project history has changed: realigning (the previous point stays in the prima-* branch)"
     as_owner "$as" "${home:-}" git -C "$dir" branch "prima-$(date +%Y%m%d-%H%M%S)" || return 1
+    # Senza questo, file identici ma con la data cambiata sembrano modificati e `--keep` si ferma.
+    as_owner "$as" "${home:-}" git -C "$dir" update-index -q --refresh >/dev/null || true
     work "Mi riallineo" "Realigning" as_owner "$as" "${home:-}" git -C "$dir" reset --quiet --keep '@{upstream}'
     return
   fi
