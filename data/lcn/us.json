@@ -1,7 +1,9 @@
 {
   "country": "US",
   "name": "Stati Uniti",
+  "name_en": "United States",
   "platform": "Canali virtuali delle stazioni (numero principale, senza .1), stato per stato: non esiste una numerazione nazionale, e i nomi sono i nominativi delle stazioni (WABC-TV)",
+  "platform_en": "Virtual channels of the stations (main number, without .1), state by state: there is no national numbering, and the names are the stations' call signs (WABC-TV)",
   "updated": "2026-12-28",
   "prefixes": ["us", "usa", "united states"],
   "sources": ["https://transition.fcc.gov/fcc-bin/tvq?list=4&status=LIC"],
@@ -580,6 +582,7 @@
     },
     "vi": {
       "name": "Isole Vergini americane",
+      "name_en": "U.S. Virgin Islands",
       "only": true,
       "channels": {
         "8": ["WSVI"],

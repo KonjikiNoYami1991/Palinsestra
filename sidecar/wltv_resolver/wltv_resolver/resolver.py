@@ -133,7 +133,7 @@ class Resolver:
         """[proxy] `host:port` only for this request (the channel's VPN); empty = none; `None` =
         the one the sidecar started with."""
         if proxy and not _PROXY.fullmatch(proxy):
-            raise ResolveError("invalid_url", "proxy non valido")
+            raise ResolveError("invalid_url", "invalid proxy")
         try:
             route = plugin_url.parse(url)
         except plugin_url.InvalidPluginUrl as exc:
@@ -187,7 +187,7 @@ class Resolver:
                     addon = stream.url[9:].split("/", 1)[0]
                     raise ResolveError(
                         "other_addon",
-                        f"il canale si apre solo con un altro addon di Kodi ({addon})",
+                        f"the channel only opens with another Kodi addon ({addon})",
                     )
             ttl = min(self.cache_ttl, _seconds_left(stream.url))
             if ttl > 0:
@@ -209,7 +209,7 @@ class Resolver:
         """
         installed = self.store.current()
         if installed is None:
-            raise ResolveError("not_installed", "addon WorldLiveTV non ancora scaricato")
+            raise ResolveError("not_installed", "WorldLiveTV addon not downloaded yet")
         sources = {
             path.stem: path.read_text(encoding="utf-8", errors="replace")
             for path in (Path(installed.path) / "broadcaster").glob("*.py")
@@ -228,11 +228,11 @@ class Resolver:
     def list_url(self, picks: dict[str, list[str]]) -> str:
         """Address of the list with the chosen lists and groups (the add-on composes it)."""
         if not picks:
-            raise ResolveError("invalid_url", "nessuna lista scelta")
+            raise ResolveError("invalid_url", "no list chosen")
         raw, _ = self._run_worker(plugin_url.Route("listurl", "none"), None, picks)
         url = (raw or {}).get("url") or ""
         if not url.startswith(("https://", "http://")):
-            raise ResolveError("broadcaster_error", "l'addon non ha dato un indirizzo valido")
+            raise ResolveError("broadcaster_error", "the addon gave no valid address")
         return url
 
     def _run_worker(
@@ -240,7 +240,7 @@ class Resolver:
     ) -> tuple[dict | None, list[str]]:
         installed = self.store.current()
         if installed is None:
-            raise ResolveError("not_installed", "addon WorldLiveTV non ancora scaricato")
+            raise ResolveError("not_installed", "WorldLiveTV addon not downloaded yet")
         if not self._slots.acquire(timeout=self.timeout):
             raise ResolveError("busy", "troppe risoluzioni in corso")
         try:
@@ -292,14 +292,14 @@ class Resolver:
                 cwd=addon_path,
             )
         except subprocess.TimeoutExpired as exc:
-            raise ResolveError("timeout", f"nessuna risposta entro {self.timeout:g} s") from exc
+            raise ResolveError("timeout", f"no answer within {self.timeout:g} s") from exc
         lines = [line for line in proc.stdout.splitlines() if line.strip()]
         try:
             reply = json.loads(lines[-1])
         except (IndexError, ValueError):
             tail = proc.stderr.strip().splitlines()[-5:]
             raise ResolveError(
-                "crash", f"il worker è terminato senza risposta (codice {proc.returncode})", tail
+                "crash", f"the worker ended without an answer (code {proc.returncode})", tail
             ) from None
         return self._reply(reply)
 
@@ -320,14 +320,14 @@ class Resolver:
         thread.start()
         thread.join(self.timeout)
         if not box:
-            raise ResolveError("timeout", f"nessuna risposta entro {self.timeout:g} s")
+            raise ResolveError("timeout", f"no answer within {self.timeout:g} s")
         return box[0]
 
     @staticmethod
     def _reply(reply: dict) -> tuple[dict | None, list[str]]:
         messages = [str(m) for m in reply.get("messages", []) if m]
         if not reply.get("ok"):
-            text = f"{reply.get('error', 'Errore')}: {reply.get('message', '')}".strip(": ")
+            text = f"{reply.get('error', 'Error')}: {reply.get('message', '')}".strip(": ")
             if reply.get("error") == "LookupError":
                 raise ResolveError("not_found", text, messages)
             raise ResolveError("broadcaster_error", text, messages)

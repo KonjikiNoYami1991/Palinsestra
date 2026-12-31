@@ -62,11 +62,11 @@ func openTunnel(c *Config) (*Tunnel, error) {
 	}
 	if err := dev.IpcSet(b.String()); err != nil {
 		dev.Close()
-		return nil, errors.New("configurazione rifiutata")
+		return nil, errors.New(tr("configuration refused", "configurazione rifiutata"))
 	}
 	if err := dev.Up(); err != nil {
 		dev.Close()
-		return nil, errors.New("non riesco ad aprire una porta UDP")
+		return nil, errors.New(tr("a UDP port cannot be opened", "non riesco ad aprire una porta UDP"))
 	}
 	go t.resolve()
 	return t, nil
@@ -83,7 +83,7 @@ func (t *Tunnel) resolveEndpoints(ctx context.Context) error {
 		host, port, _ := net.SplitHostPort(p.Endpoint)
 		addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 		if err != nil || len(addrs) == 0 {
-			failed = errors.New("server della VPN non trovato")
+			failed = errors.New(tr("VPN server not found", "server della VPN non trovato"))
 			continue
 		}
 		// First IPv4: it is the one that is almost always there.
@@ -100,7 +100,7 @@ func (t *Tunnel) resolveEndpoints(ctx context.Context) error {
 			"public_key=%s\nupdate_only=true\nendpoint=%s\npersistent_keepalive_interval=0\npersistent_keepalive_interval=%d\n",
 			p.publicKey, netip.AddrPortFrom(addr, uint16(n)), p.keepalive))
 		if err != nil {
-			failed = errors.New("server della VPN non raggiungibile")
+			failed = errors.New(tr("VPN server not reachable", "server della VPN non raggiungibile"))
 		}
 	}
 	return failed

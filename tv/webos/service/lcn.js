@@ -107,7 +107,9 @@ function checkCountry(data) {
   return data;
 }
 
-const checkNone = (data) => (Array.isArray(data.unnumbered) ? data.unnumbered : []).filter((c) => c && typeof c.name === 'string' && typeof c.note === 'string').map((c) => ({ name: c.name, note: c.note }));
+/** In the data the texts are Italian; the English one is next to them, `name_en`, if it differs. */
+const text = (o, field) => T(typeof o[field + '_en'] === 'string' ? o[field + '_en'] : o[field], o[field]);
+const checkNone = (data) => (Array.isArray(data.unnumbered) ? data.unnumbered : []).filter((c) => c && typeof c.name === 'string' && typeof c.note === 'string');
 const checkIndex = (data) => data.countries.filter((c) => /^[a-z]{2}$/.test(c.code) && typeof c.updated === 'string');
 
 function included() {
@@ -137,15 +139,15 @@ class Lcn {
   }
 
   /** Countries without numbering, with the reason. */
-  none() { return this.countries && this.unnumbered; }
+  none() { return this.countries && this.unnumbered.map((c) => ({ name: text(c, 'name'), note: text(c, 'note') })); }
 
   /** Orders to offer, country by country: the first is the national one. `note` says why the regions are
   missing. */
   options() {
     return [...this.countries].map(([code, c]) => Object.assign({
-      name: c.name,
-      items: [{ sort: 'lcn:' + code, name: c.name + T(' (national)', ' (nazionale)') }].concat(Object.keys(c.regions).map((r) => ({ sort: 'lcn:' + code + '/' + r, name: c.regions[r].name }))),
-    }, typeof c.regional === 'string' && !Object.keys(c.regions).length ? { note: c.regional } : {}));
+      name: text(c, 'name'),
+      items: [{ sort: 'lcn:' + code, name: text(c, 'name') + T(' (national)', ' (nazionale)') }].concat(Object.keys(c.regions).map((r) => ({ sort: 'lcn:' + code + '/' + r, name: text(c.regions[r], 'name') }))),
+    }, typeof c.regional === 'string' && !Object.keys(c.regions).length ? { note: text(c, 'regional') } : {}));
   }
 
   /** Looks for more recent numbers, at most once a day. Silently. */

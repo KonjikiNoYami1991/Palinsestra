@@ -776,7 +776,11 @@ class VpnService {
         tr('The VPN component is missing', 'Manca il componente della VPN'),
       );
     }
-    final process = await Process.start(helper, const []);
+    final process = await Process.start(
+      helper,
+      const [],
+      environment: {'PALINSESTRA_LANG': language},
+    );
     process.stdin.done.ignore();
     unawaited(process.stderr.drain<void>().catchError((Object _) {}));
     // Through its input: other programs can see the command line too. It stays

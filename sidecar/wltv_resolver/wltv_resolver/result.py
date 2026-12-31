@@ -96,7 +96,7 @@ def _headers(value) -> dict[str, str]:
 def normalize(raw: dict | None, extra_headers: str = "") -> ResolvedStream:
     """From `BroadcasterResult` (serialised by the worker) to `ResolvedStream`."""
     if not raw:
-        raise EmptyResult("nessun risultato dal broadcaster")
+        raise EmptyResult("no result from the broadcaster")
 
     urls = raw.get("Url")
     if not urls and raw.get("PlayableMediaItems"):
@@ -106,9 +106,9 @@ def normalize(raw: dict | None, extra_headers: str = "") -> ResolvedStream:
     urls = [u for u in (urls or []) if isinstance(u, str) and u.strip()]
     urls = [u for u in urls if not any(nf in u for nf in NOT_FOUND_URLS)]
     if not urls:
-        raise EmptyResult("canale non disponibile")
+        raise EmptyResult("channel not available")
     if any(blocked in urls[0] for blocked in WRONG_COUNTRY_URLS):
-        raise WrongCountry("l'emittente trasmette solo verso il suo Paese")
+        raise WrongCountry("the broadcaster only transmits to its own country")
 
     url, headers = split_kodi_url(urls[0].strip())
     alternatives = [split_kodi_url(u.strip())[0] for u in urls[1:]]

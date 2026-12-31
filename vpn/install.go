@@ -84,7 +84,7 @@ func runInstaller(reader *bufio.Reader, encoder *json.Encoder) int {
 	fail := func(err error) {
 		p := &problem{code: "failed"}
 		if !errors.As(err, &p) {
-			p.message = "Il collegamento si è interrotto: riprova"
+			p.message = tr("The connection was interrupted: try again", "Il collegamento si è interrotto: riprova")
 		}
 		in.emit(map[string]string{"event": "error", "code": p.code, "message": p.message})
 	}
@@ -169,7 +169,7 @@ func (in *installer) do(ctx context.Context, o order) error {
 		}
 		return in.installAndroid(ctx, address, o)
 	}
-	return &problem{"failed", "Richiesta non valida"}
+	return &problem{"failed", tr("Invalid request", "Richiesta non valida")}
 }
 
 // homeAddress only accepts addresses on the home network: nothing on the Internet is touched from
@@ -181,7 +181,7 @@ func homeAddress(text, port string) (string, error) {
 	}
 	addr, err := netip.ParseAddr(host)
 	if err != nil || p == "" || !isHome(addr) {
-		return "", &problem{"address", "Serve l'indirizzo della TV nella rete di casa, per esempio 192.168.1.50"}
+		return "", &problem{"address", tr("The TV's address on the home network is needed, for example 192.168.1.50", "Serve l'indirizzo della TV nella rete di casa, per esempio 192.168.1.50")}
 	}
 	return net.JoinHostPort(addr.String(), p), nil
 }

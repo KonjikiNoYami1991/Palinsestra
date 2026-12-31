@@ -33,19 +33,19 @@ def _build():
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wltv_resolver", description=__doc__.splitlines()[0])
-    parser.add_argument("--debug", action="store_true", help="log dettagliati su stderr")
+    parser.add_argument("--debug", action="store_true", help="detailed logs on stderr")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    serve = sub.add_parser("serve", help="avvia l'API HTTP")
+    serve = sub.add_parser("serve", help="starts the HTTP API")
     serve.add_argument("--host", default=os.environ.get("PALINSESTRA_WLTV_HOST", "127.0.0.1"))
     serve.add_argument(
         "--port", type=int, default=int(os.environ.get("PALINSESTRA_WLTV_PORT", "0"))
     )
     serve.add_argument(
-        "--update-hours", type=float, default=6.0, help="intervallo dei controlli (0 = mai)"
+        "--update-hours", type=float, default=6.0, help="interval between checks (0 = never)"
     )
-    resolve = sub.add_parser("resolve", help="risolve un link e stampa il JSON")
+    resolve = sub.add_parser("resolve", help="resolves a link and prints the JSON")
     resolve.add_argument("url")
-    update = sub.add_parser("update", help="scarica l'ultima versione dell'addon")
+    update = sub.add_parser("update", help="downloads the latest version of the addon")
     update.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
 

@@ -148,7 +148,7 @@ def _list_url(picks):
             groups = ["*"]
         chosen.append(M3UList(Id=str(list_id), Name=str(list_id), Groups=groups))
     if not chosen:
-        raise LookupError("nessuna lista scelta")
+        raise LookupError("no list chosen")
     whole = len(chosen) == 1 and chosen[0].Groups == ["*"]
     kind = ListType.Official if whole else ListType.Personal
     return {"url": utils.computeListUrl(CustomList("palinsestra", "Palinsestra", kind, chosen))}
@@ -167,7 +167,7 @@ def run(request):
         return _tvchannels(channel, args, request.get("headers", ""))
     module_name = f"broadcaster.{broadcaster}"
     if importlib.util.find_spec(module_name) is None:
-        raise LookupError(f"broadcaster '{broadcaster}' non presente nell'addon")
+        raise LookupError(f"broadcaster '{broadcaster}' is not in the addon")
     module = importlib.import_module(module_name)
     if kind == "youtube":
         res = module.play(args[0], args[1], channel)

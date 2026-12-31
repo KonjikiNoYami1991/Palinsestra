@@ -141,7 +141,7 @@ func readPair(r io.Reader, kind byte) ([]byte, error) {
 	}
 	size := binary.BigEndian.Uint32(b[2:])
 	if b[0] != 1 || b[1] != kind || size == 0 || size > 2*peerSize {
-		return nil, errors.New("risposta inattesa")
+		return nil, errors.New(tr("unexpected answer", "risposta inattesa"))
 	}
 	data := make([]byte, size)
 	_, err := io.ReadFull(r, data)
@@ -194,23 +194,23 @@ var sixDigits = regexp.MustCompile(`^\d{6}$`)
 func adbPair(ctx context.Context, address, code string, key *adbKey) error {
 	code = strings.ReplaceAll(code, " ", "")
 	if !sixDigits.MatchString(code) {
-		return &problem{"code", "Il codice ha sei cifre"}
+		return &problem{"code", tr("The code has six digits", "Il codice ha sei cifre")}
 	}
 	d := net.Dialer{Timeout: 5 * time.Second}
 	raw, err := d.DialContext(ctx, "tcp4", address)
 	if err != nil {
-		return &problem{"unreachable", "La TV non risponde: il riquadro con il codice è ancora aperto?"}
+		return &problem{"unreachable", tr("The TV does not answer: is the box with the code still open?", "La TV non risponde: il riquadro con il codice è ancora aperto?")}
 	}
 	defer raw.Close()
 	defer context.AfterFunc(ctx, func() { raw.Close() })()
 	_ = raw.SetDeadline(time.Now().Add(20 * time.Second))
 	conn := tls.Client(raw, key.tls())
 	if err := conn.HandshakeContext(ctx); err != nil {
-		return &problem{"unreachable", "La TV non accetta l'abbinamento: chiudi il riquadro con il codice, riaprilo e riprova"}
+		return &problem{"unreachable", tr("The TV does not accept the pairing: close the box with the code, open it again and try again", "La TV non accetta l'abbinamento: chiudi il riquadro con il codice, riaprilo e riprova")}
 	}
 	// 0 = public key.
 	if _, err := exchange(conn, true, code, append([]byte{0}, key.public()...)); err != nil {
-		return &problem{"code", "Il codice non va: controlla quello che c'è adesso sulla TV e riprova"}
+		return &problem{"code", tr("The code is not right: check the one on the TV now and try again", "Il codice non va: controlla quello che c'è adesso sulla TV e riprova")}
 	}
 	return nil
 }

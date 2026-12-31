@@ -52,12 +52,12 @@ func openOVPN(c *ovpnConfig) (*ovpnTunnel, error) {
 	client, err := openvpn.NewClient(options)
 	if err != nil {
 		cancel()
-		return nil, errors.New("configurazione rifiutata")
+		return nil, errors.New(tr("configuration refused", "configurazione rifiutata"))
 	}
 	t.client = client
 	if err := client.Start(); err != nil {
 		cancel()
-		return nil, errors.New("collegamento non riuscito")
+		return nil, errors.New(tr("connection failed", "collegamento non riuscito"))
 	}
 	go t.receive()
 	return t, nil
@@ -106,7 +106,7 @@ func (t *ovpnTunnel) configure(e openvpn.TunnelConfigurationEvent) error {
 		address = append(address, p.Addr())
 	}
 	if len(address) == 0 {
-		return errors.New("il server non ha dato un indirizzo")
+		return errors.New(tr("the server gave no address", "il server non ha dato un indirizzo"))
 	}
 	dns := slices.Clone(e.Configuration.DNS)
 	for _, s := range e.Configuration.DNSServers {
@@ -236,15 +236,15 @@ func ovpnProblem(err error) string {
 	case errors.Is(err, openvpn.ErrPeerCertificateVerification), errors.Is(err, openvpn.ErrPeerCertificateName),
 		errors.Is(err, openvpn.ErrPeerCertificateExtUsage), errors.Is(err, openvpn.ErrPeerCertificateKeyUsage),
 		errors.Is(err, openvpn.ErrPeerCertificatePurpose), errors.Is(err, openvpn.ErrPeerCertificateRevoked):
-		return "il certificato del server non è quello della configurazione"
+		return tr("the server's certificate is not the one in the configuration", "il certificato del server non è quello della configurazione")
 	case errors.Is(err, openvpn.ErrCipherNegotiationFailed):
-		return "nessun cifrario in comune con il server"
+		return tr("no cipher in common with the server", "nessun cifrario in comune con il server")
 	case errors.Is(err, openvpn.ErrCompressionPushRejected):
-		return "il server pretende la compressione, che non è sicura"
+		return tr("the server demands compression, which is not secure", "il server pretende la compressione, che non è sicura")
 	case errors.Is(err, openvpn.ErrHandshakeTimeout):
-		return "il server non risponde"
+		return tr("the server does not answer", "il server non risponde")
 	}
-	return "collegamento al server non riuscito"
+	return tr("connection to the server failed", "collegamento al server non riuscito")
 }
 
 // probe: does the server still answer? With OpenVPN a silent site cannot be told apart from a

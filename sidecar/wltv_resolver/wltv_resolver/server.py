@@ -50,12 +50,12 @@ class Updater:
                 result = self.store.update(force=force)
             except UpdateError as exc:
                 self.last_error = str(exc)
-                log.warning("aggiornamento dell'addon non riuscito: %s", exc)
+                log.warning("addon update failed: %s", exc)
                 raise
             self.last_error = None
             if result["status"] == "updated":
                 self.resolver.clear_cache()
-                log.info("addon aggiornato a %s", result["installed"]["path"])
+                log.info("addon updated to %s", result["installed"]["path"])
             return result
 
     def start(self) -> None:
@@ -83,7 +83,7 @@ def make_server(
     port: int = 0,
 ) -> ThreadingHTTPServer:
     if not token:
-        raise ValueError("il token non può essere vuoto")
+        raise ValueError("the token cannot be empty")
 
     class Handler(BaseHTTPRequestHandler):
         server_version = f"Palinsestra-wltv/{__version__}"
@@ -146,7 +146,7 @@ def make_server(
                 return self._health()
             if parts.path in ("/v1/lists", "/v1/lists/url", "/v1/unprotected"):
                 if not self._authorized(query):
-                    return self._send(401, {"error": "unauthorized", "message": "token mancante"})
+                    return self._send(401, {"error": "unauthorized", "message": "missing token"})
                 try:
                     if parts.path == "/v1/lists":
                         return self._send(200, {"lists": resolver.lists()})
@@ -161,20 +161,20 @@ def make_server(
                 except ResolveError as exc:
                     return self._failed(exc)
                 except Exception:
-                    log.exception("errore inatteso")
-                    return self._send(500, {"error": "internal", "message": "errore interno"})
+                    log.exception("unexpected error")
+                    return self._send(500, {"error": "internal", "message": "internal error"})
             if parts.path not in ("/v1/resolve", "/v1/play"):
-                return self._send(404, {"error": "not_found", "message": "endpoint sconosciuto"})
+                return self._send(404, {"error": "not_found", "message": "unknown endpoint"})
             if not self._authorized(query):
-                return self._send(401, {"error": "unauthorized", "message": "token mancante"})
+                return self._send(401, {"error": "unauthorized", "message": "missing token"})
             url = (query.get("url") or [""])[0]
             try:
                 stream = resolver.resolve(url, query.get("proxy", [None])[0])
             except ResolveError as exc:
                 return self._failed(exc)
             except Exception:  # an unexpected error must not bring the server down
-                log.exception("errore inatteso")
-                return self._send(500, {"error": "internal", "message": "errore interno"})
+                log.exception("unexpected error")
+                return self._send(500, {"error": "internal", "message": "internal error"})
             if parts.path == "/v1/resolve":
                 return self._send(200, stream.to_json())
             if stream.headers or stream.drm:
@@ -182,7 +182,7 @@ def make_server(
                     409,
                     {
                         "error": "needs_resolve",
-                        "message": "lo stream richiede header o DRM: usare /v1/resolve",
+                        "message": "the stream needs headers or DRM: use /v1/resolve",
                     },
                 )
             self._send(302, {"url": stream.url}, {"Location": stream.url})
@@ -190,9 +190,9 @@ def make_server(
         def do_POST(self):
             parts = urlsplit(self.path)
             if parts.path != "/v1/update":
-                return self._send(404, {"error": "not_found", "message": "endpoint sconosciuto"})
+                return self._send(404, {"error": "not_found", "message": "unknown endpoint"})
             if not self._authorized(parse_qs(parts.query)):
-                return self._send(401, {"error": "unauthorized", "message": "token mancante"})
+                return self._send(401, {"error": "unauthorized", "message": "missing token"})
             force = parse_qs(parts.query).get("force", ["0"])[0] == "1"
             try:
                 self._send(200, updater.run_once(force=force))

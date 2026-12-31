@@ -1,7 +1,9 @@
 {
   "country": "IT",
   "name": "Italia",
+  "name_en": "Italy",
   "platform": "Digitale terrestre",
+  "platform_en": "Digital terrestrial",
   "updated": "2026-12-28",
   "prefixes": ["it", "ita", "italy", "italia"],
   "ids": ["sm", "va"],
@@ -229,6 +231,7 @@
   "regions": {
     "abruzzo-molise": {
       "name": "Abruzzo e Molise",
+      "name_en": "Abruzzo and Molise",
       "channels": {
         "10": ["RETE 8"],
         "11": ["TELEMOLISE"],
@@ -308,6 +311,7 @@
     },
     "bolzano": {
       "name": "Alto Adige (Bolzano)",
+      "name_en": "South Tyrol (Bolzano)",
       "channels": {
         "10": ["TRENTINO TV"],
         "11": ["ALTO ADIGE TV"],
@@ -701,6 +705,7 @@
     },
     "lombardia": {
       "name": "Lombardia e Piemonte orientale",
+      "name_en": "Lombardy and eastern Piedmont",
       "channels": {
         "10": ["TELELOMBARDIA"],
         "11": ["ANTENNATRE"],
@@ -786,6 +791,7 @@
     },
     "piemonte": {
       "name": "Piemonte",
+      "name_en": "Piedmont",
       "channels": {
         "10": ["TELECITY"],
         "11": ["TCP TELECUPOLE"],
@@ -846,6 +852,7 @@
     },
     "puglia-basilicata": {
       "name": "Puglia e Basilicata",
+      "name_en": "Apulia and Basilicata",
       "channels": {
         "10": ["TELENORBA"],
         "11": ["RADIONORBA TELEVISION"],
@@ -888,6 +895,7 @@
     },
     "sardegna": {
       "name": "Sardegna",
+      "name_en": "Sardinia",
       "channels": {
         "10": ["VIDEOLINA"],
         "11": ["TCS TELECOSTASMERALDA"],
@@ -909,6 +917,7 @@
     },
     "sicilia": {
       "name": "Sicilia",
+      "name_en": "Sicily",
       "channels": {
         "10": ["ANTENNA SICILIA"],
         "11": ["TELECOLOR"],
@@ -979,6 +988,7 @@
     },
     "toscana": {
       "name": "Toscana",
+      "name_en": "Tuscany",
       "channels": {
         "10": ["RTV38 HD"],
         "11": ["TOSCANA TV"],
@@ -1057,6 +1067,7 @@
     },
     "trento": {
       "name": "Trentino (Trento)",
+      "name_en": "Trentino (Trento)",
       "channels": {
         "10": ["TRENTINO TV"],
         "11": ["RTTR"],
@@ -1124,6 +1135,7 @@
     },
     "valle-d-aosta": {
       "name": "Valle d'Aosta",
+      "name_en": "Aosta Valley",
       "channels": {
         "10": ["TELECITY"],
         "11": ["CANALE ITALIA"],

@@ -17,12 +17,12 @@ typedef _Channels = Map<int, List<String>>;
 /// Digital terrestrial numbers of a country (a file in `data/lcn/`).
 class LcnCountry {
   LcnCountry._(
-    this.name,
+    this._name,
     this.updated,
     this._prefixes,
     this._channels,
     this._regions,
-    this.regional,
+    this._regional,
     this._ids,
   );
 
@@ -30,7 +30,7 @@ class LcnCountry {
   factory LcnCountry.parse(String text) => switch (jsonDecode(text)) {
     final Map<String, Object?> all &&
             {
-              'name': final String name,
+              'name': String(),
               'updated': final String updated,
               'prefixes': final List<Object?> prefixes,
               'channels': final Map<String, Object?> channels,
@@ -39,7 +39,7 @@ class LcnCountry {
         when prefixes.isNotEmpty &&
             prefixes.every((p) => p is String && _prefix.hasMatch(p)) =>
       LcnCountry._(
-        name,
+        _text(all, 'name')!,
         updated,
         prefixes.cast(),
         _read(channels),
@@ -47,12 +47,12 @@ class LcnCountry {
           for (final MapEntry(:key, :value) in regions.entries)
             key: switch (value) {
               {
-                'name': final String name,
+                'name': String(),
                 'channels': final Map<String, Object?> channels,
               }
                   when _key.hasMatch(key) =>
                 (
-                  name: name,
+                  name: _text(value, 'name')!,
                   only: value['only'] == true,
                   channels: _read(channels),
                 ),
@@ -61,7 +61,7 @@ class LcnCountry {
               ),
             },
         },
-        all['regional'] is String ? all['regional']! as String : null,
+        _text(all, 'regional'),
         [
           if (all['ids'] case final List<Object?> ids)
             ...ids.whereType<String>(),
@@ -69,6 +69,15 @@ class LcnCountry {
       ),
     _ => throw FormatException(tr('invalid table', 'tabella non valida')),
   };
+
+  /// In the data the texts are Italian; the English one is next to them,
+  /// `name_en`, if it differs.
+  static (String, String)? _text(Map<Object?, Object?> all, String field) =>
+      switch ((all['${field}_en'], all[field])) {
+        (final String en, final String it) => (en, it),
+        (_, final String it) => (it, it),
+        _ => null,
+      };
 
   static final _prefix = RegExp(r'^[a-z ]+$');
   static final _key = RegExp(r'^[a-z0-9-]+$');
@@ -86,14 +95,17 @@ class LcnCountry {
       },
   };
 
-  final String name;
+  final (String, String) _name;
+  String get name => trPair(_name);
   final String updated;
   final List<String> _prefixes;
   final _Channels _channels;
-  final Map<String, ({String name, bool only, _Channels channels})> _regions;
+  final Map<String, ({(String, String) name, bool only, _Channels channels})>
+  _regions;
 
   /// Why there are no regional numbers, when there are none.
-  final String? regional;
+  String? get regional => _regional == null ? null : trPair(_regional);
+  final (String, String)? _regional;
 
   /// Countries of the `tvg-id`s that have a number here, besides this one.
   final List<String> _ids;
@@ -203,15 +215,17 @@ class Lcn {
   }
 
   /// Countries without numbering, with the reason: `[{name, note}]`.
-  late List<Map<String, Object?>> unnumbered = _unnumbered(
-    jsonDecode(lcnUnnumbered),
-  );
+  List<Map<String, Object?>> get unnumbered => _unnumbered(_none);
+  Object? _none = jsonDecode(lcnUnnumbered);
 
   static List<Map<String, Object?>> _unnumbered(Object? all) => [
     if (all case final List<Object?> all)
       for (final c in all)
         if (c case {'name': final String name, 'note': final String note})
-          {'name': name, 'note': note},
+          {
+            'name': tr(c['name_en'] as String? ?? name, name),
+            'note': tr(c['note_en'] as String? ?? note, note),
+          },
   ];
 
   /// Orders to offer, country by country: the first is the national one. `note`
@@ -227,7 +241,7 @@ class Lcn {
             'name': tr('${c.name} (national)', '${c.name} (nazionale)'),
           },
           for (final MapEntry(:key, :value) in c._regions.entries)
-            {'sort': 'lcn:$code/$key', 'name': value.name},
+            {'sort': 'lcn:$code/$key', 'name': trPair(value.name)},
         ],
       },
   ];
@@ -259,7 +273,7 @@ class Lcn {
           }
         }
         if (index['unnumbered'] case final List<Object?> none) {
-          unnumbered = _unnumbered(none);
+          _none = none;
         }
       }
     } on Exception catch (e) {

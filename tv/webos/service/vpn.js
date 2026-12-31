@@ -142,7 +142,7 @@ class Vpn {
   }
 
   spawn(p, more) {
-    const child = spawn(this.helper, [], { stdio: ['pipe', 'pipe', 'ignore'] });
+    const child = spawn(this.helper, [], { stdio: ['pipe', 'pipe', 'ignore'], env: Object.assign({}, process.env, { PALINSESTRA_LANG: T('en', 'it') }) });
     // If the program does not start the `error` event says so.
     child.stdin.on('error', () => {});
     // Through the input, which stays open: if the service closes, even badly, the tunnel closes

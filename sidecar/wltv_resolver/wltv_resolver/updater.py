@@ -72,13 +72,13 @@ def _tls() -> ssl.SSLContext:
 def fetch(url: str, limit: int = MAX_DOWNLOAD, timeout: float = 30) -> bytes:
     """Downloads a file (http/https/file) refusing those that are too large."""
     if not url.startswith(("https://", "http://", "file://")):
-        raise UpdateError(f"schema non supportato: {url}")
+        raise UpdateError(f"scheme not supported: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=_tls()) as resp:
             data = resp.read(limit + 1)
     except OSError as exc:
-        raise UpdateError(f"download non riuscito: {url}: {exc}") from exc
+        raise UpdateError(f"download failed: {url}: {exc}") from exc
     if len(data) > limit:
         raise UpdateError(f"file troppo grande: {url}")
     return data
@@ -121,15 +121,15 @@ class AddonStore:
         xml_data = fetch(f"{self.repo}/addons.xml")
         md5 = fetch(f"{self.repo}/addons.xml.md5", limit=1024)
         if not _md5_ok(xml_data, md5):
-            raise UpdateError("addons.xml: MD5 non corrispondente")
+            raise UpdateError("addons.xml: MD5 does not match")
         try:
             root = ET.fromstring(xml_data)
         except ET.ParseError as exc:
-            raise UpdateError(f"addons.xml non valido: {exc}") from exc
+            raise UpdateError(f"invalid addons.xml: {exc}") from exc
         node = next((a for a in root.iter("addon") if a.get("id") == ADDON_ID), None)
         version = node.get("version", "") if node is not None else ""
         if not _VERSION.match(version):
-            raise UpdateError("versione dell'addon mancante o non valida")
+            raise UpdateError("addon version missing or invalid")
 
         hotfix = None
         try:
@@ -161,7 +161,7 @@ class AddonStore:
         zip_url = f"{self.repo}/{ADDON_ID}/{ADDON_ID}-{version}.zip"
         addon_zip = fetch(zip_url)
         if not _md5_ok(addon_zip, fetch(zip_url + ".md5", limit=1024)):
-            raise UpdateError("zip dell'addon: MD5 non corrispondente")
+            raise UpdateError("addon zip: MD5 does not match")
         hotfix_zip = fetch(f"{self.repo}/{HOTFIX_DIR}/{hotfix['filename']}") if hotfix else None
 
         runtime = self.root / "runtime"
@@ -174,7 +174,7 @@ class AddonStore:
                 _overlay(hotfix_root, addon_root)
             for required in ("broadcaster/__init__.py", "lib/broadcaster_result.py"):
                 if not (addon_root / required).is_file():
-                    raise UpdateError(f"addon incompleto: manca {required}")
+                    raise UpdateError(f"incomplete addon: missing {required}")
             target = runtime / f"{version}+{number}"
             if target.exists():
                 shutil.rmtree(target)
@@ -203,7 +203,7 @@ def _extract(data: bytes, dest: Path, must_have: str | None) -> Path:
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as exc:
-        raise UpdateError(f"zip non valido: {exc}") from exc
+        raise UpdateError(f"invalid zip: {exc}") from exc
     infos = archive.infolist()
     if len(infos) > MAX_FILES or sum(i.file_size for i in infos) > MAX_UNPACKED:
         raise UpdateError("zip troppo grande")
@@ -211,9 +211,9 @@ def _extract(data: bytes, dest: Path, must_have: str | None) -> Path:
     for info in infos:
         name = PurePosixPath(info.filename.replace("\\", "/"))
         if name.is_absolute() or ".." in name.parts or (name.parts and ":" in name.parts[0]):
-            raise UpdateError(f"percorso non ammesso nello zip: {info.filename}")
+            raise UpdateError(f"path not allowed in the zip: {info.filename}")
         if stat.S_ISLNK(info.external_attr >> 16):
-            raise UpdateError(f"collegamento non ammesso nello zip: {info.filename}")
+            raise UpdateError(f"link not allowed in the zip: {info.filename}")
         target = dest.joinpath(*name.parts)
         if info.is_dir():
             target.mkdir(parents=True, exist_ok=True)
@@ -226,7 +226,7 @@ def _extract(data: bytes, dest: Path, must_have: str | None) -> Path:
     entries = [p for p in dest.iterdir() if not p.name.startswith(".")]
     root = entries[0] if len(entries) == 1 and entries[0].is_dir() else dest
     if must_have and not (root / must_have).is_file():
-        raise UpdateError(f"zip senza {must_have}")
+        raise UpdateError(f"zip without {must_have}")
     return root
 
 

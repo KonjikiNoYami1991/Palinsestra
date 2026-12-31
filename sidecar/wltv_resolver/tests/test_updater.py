@@ -64,14 +64,14 @@ class UpdaterTest(unittest.TestCase):
         with zipfile.ZipFile(buf, "w") as z:
             z.writestr("plugin.video.wltvhelper/addon.xml", "<addon/>")
             z.writestr("../evil.py", "x")
-        with self.assertRaisesRegex(UpdateError, "percorso"):
+        with self.assertRaisesRegex(UpdateError, "path not allowed"):
             self.store(addon_zip=buf.getvalue()).update()
         self.assertFalse((self.tmp / "store" / "evil.py").exists())
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:
             z.writestr("x/addon.xml", "<addon/>")
-        with self.assertRaisesRegex(UpdateError, "incompleto"):
+        with self.assertRaisesRegex(UpdateError, "incomplete addon"):
             self.store(addon_zip=buf.getvalue()).update()
         self.assertEqual(list((self.tmp / "store" / "runtime").iterdir()), [])
 

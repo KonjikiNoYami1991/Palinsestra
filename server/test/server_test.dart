@@ -493,6 +493,23 @@ $b/page
     expect(await code('/v1/niente', admin), 404);
   });
 
+  test('errors in the language of whoever asks', () async {
+    Future<String> message(String accept) async {
+      final r = await client.getUrl(
+        Uri.parse('http://127.0.0.1:${server.port}/v1/niente'),
+      );
+      r.headers
+        ..set('Authorization', 'Bearer $admin')
+        ..set('Accept-Language', accept);
+      final text = await utf8.decodeStream(await r.close());
+      return (jsonDecode(text) as Map)['message'] as String;
+    }
+
+    final (it, en) = (await message('it-IT'), await message('en-US'));
+    expect(it, contains('ovat'));
+    expect(en, 'Not found');
+  });
+
   // A syntax error blocks the whole page, and the other tests do not see it.
   final node = Platform.isWindows ? 'node.exe' : 'node';
   final hasNode = (Platform.environment['PATH'] ?? '')

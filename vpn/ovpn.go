@@ -110,7 +110,7 @@ func ovpnFields(line string) ([]string, error) {
 		}
 	}
 	if quote != 0 || escaped {
-		return nil, configError("virgolette non chiuse")
+		return nil, configError(tr("unclosed quotes", "virgolette non chiuse"))
 	}
 	flush()
 	return out, nil
@@ -157,14 +157,14 @@ func (c *ovpnConfig) read(lines []string, haveLogin bool) ([]openvpn.Remote, err
 		if strings.HasPrefix(line, "<") {
 			name, known := blockStart(line)
 			if !known {
-				return nil, fail(configError("blocco sconosciuto"))
+				return nil, fail(configError(tr("unknown block", "blocco sconosciuto")))
 			}
 			end := i + 1
 			for end < len(lines) && !strings.EqualFold(strings.TrimSpace(lines[end]), "</"+name+">") {
 				end++
 			}
 			if end == len(lines) {
-				return nil, fail(configError("manca </" + name + ">"))
+				return nil, fail(configError(tr("missing </", "manca </") + name + ">"))
 			}
 			body := lines[i+1 : end]
 			i = end
@@ -219,16 +219,16 @@ func parseProtocol(value string) (string, error) {
 	case "udp", "udp4", "udp6", "tcp", "tcp4", "tcp6":
 		return p, nil
 	}
-	return "", configError("protocollo non gestito")
+	return "", configError(tr("protocol not supported", "protocollo non gestito"))
 }
 
 func parseRemote(args []string) (r openvpn.Remote, err error) {
 	if len(args) == 0 {
-		return r, configError("remote senza server")
+		return r, configError(tr("remote without a server", "remote senza server"))
 	}
 	r.Host = strings.Trim(args[0], "[]")
 	if len(args) > 1 {
-		n, err := numberIn("la porta del server", args[1], 1, 65535)
+		n, err := numberIn(tr("the server's port", "la porta del server"), args[1], 1, 65535)
 		if err != nil {
 			return r, err
 		}
@@ -250,7 +250,7 @@ func (c *ovpnConfig) block(name, body string, haveLogin bool) error {
 		o.TLS.Certificate = material
 	case "key":
 		if strings.Contains(body, "ENCRYPTED") {
-			return configError("la chiave privata è protetta da una password: non è gestita")
+			return configError(tr("the private key is protected by a password: not supported", "la chiave privata è protetta da una password: non è gestita"))
 		}
 		o.TLS.Key = material
 	case "extra-certs":
@@ -275,9 +275,9 @@ func (c *ovpnConfig) block(name, body string, haveLogin bool) error {
 			o.TLS.PeerFingerprint = append(o.TLS.PeerFingerprint, strings.ToLower(strings.ReplaceAll(f, ":", "")))
 		}
 	case "pkcs12":
-		return configError("certificati PKCS#12 non gestiti: serve un file con <ca>, <cert> e <key>")
+		return configError(tr("PKCS#12 certificates are not supported: a file with <ca>, <cert> and <key> is needed", "certificati PKCS#12 non gestiti: serve un file con <ca>, <cert> e <key>"))
 	case "crl-verify":
-		return configError("crl-verify non gestito")
+		return configError(tr("crl-verify is not supported", "crl-verify non gestito"))
 	}
 	return nil
 }
@@ -318,16 +318,16 @@ func (c *ovpnConfig) set(name string, args []string) (err error) {
 			return err
 		}
 		// The content is in another file, which is not here.
-		return configError(fmt.Sprintf("%s sta in un altro file: serve un .ovpn con tutto dentro (blocco <%s>)", name, name))
+		return configError(fmt.Sprintf(tr("%s is in another file: an .ovpn with everything inside is needed (block <%s>)", "%s sta in un altro file: serve un .ovpn con tutto dentro (blocco <%s>)"), name, name))
 	case "key-direction":
 		o.KeyDirection = number(1)
 	case "dev":
 		if strings.HasPrefix(arg(0), "tap") {
-			return configError("le VPN di tipo \"tap\" non sono gestite, solo \"tun\"")
+			return configError(tr("\"tap\" VPNs are not supported, only \"tun\"", "le VPN di tipo \"tap\" non sono gestite, solo \"tun\""))
 		}
 	case "dev-type":
 		if arg(0) == "tap" {
-			return configError("le VPN di tipo \"tap\" non sono gestite, solo \"tun\"")
+			return configError(tr("\"tap\" VPNs are not supported, only \"tun\"", "le VPN di tipo \"tap\" non sono gestite, solo \"tun\""))
 		}
 	case "proto":
 		c.protocol, err = parseProtocol(arg(0))
@@ -340,9 +340,9 @@ func (c *ovpnConfig) set(name string, args []string) (err error) {
 	case "auth-user-pass":
 		c.needsLogin = true
 	case "static-challenge":
-		return configError("la verifica in due passaggi non è gestita")
+		return configError(tr("two-step verification is not supported", "la verifica in due passaggi non è gestita"))
 	case "http-proxy", "socks-proxy":
-		return configError(name + " non è gestito")
+		return configError(name + tr(" is not supported", " non è gestito"))
 	// Encryption.
 	case "cipher":
 		o.DataChannel.Cipher = strings.ToUpper(arg(0))
@@ -458,13 +458,13 @@ func parseRoute(network, mask string) (netip.Prefix, bool) {
 func (c *ovpnConfig) check() error {
 	o := &c.options
 	if len(o.Transport.Remotes) == 0 {
-		return configError("manca il server (remote)")
+		return configError(tr("the server is missing (remote)", "manca il server (remote)"))
 	}
 	if o.StaticKey.IsSet() {
-		return configError("le VPN a chiave statica (secret) non sono gestite: servono i certificati")
+		return configError(tr("static key (secret) VPNs are not supported: certificates are needed", "le VPN a chiave statica (secret) non sono gestite: servono i certificati"))
 	}
 	if !o.TLS.CertificateAuthority.IsSet() && len(o.TLS.PeerFingerprint) == 0 {
-		return configError("manca il certificato del server (<ca>)")
+		return configError(tr("the server's certificate is missing (<ca>)", "manca il certificato del server (<ca>)"))
 	}
 	d := &o.DataChannel
 	// Many services' files only have "cipher": modern ciphers are offered too, and the written one
@@ -481,7 +481,7 @@ func (c *ovpnConfig) check() error {
 	// Dress rehearsal: what the engine cannot do is found out now.
 	client, err := openvpn.NewClient(*o)
 	if err != nil {
-		return configError("opzione non gestita: " + err.Error())
+		return configError(tr("option not supported: ", "opzione non gestita: ") + err.Error())
 	}
 	_ = client.Close()
 	return nil

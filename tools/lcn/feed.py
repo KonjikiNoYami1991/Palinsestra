@@ -146,8 +146,9 @@ def build_fr(get):
                     for name in french_names(text):
                         add(region['channels'], int(row[0]), name)
     return {
-        'country': 'FR', 'name': 'Francia',
+        'country': 'FR', 'name': 'Francia', 'name_en': 'France',
         'platform': 'TNT, digitale terrestre: metropoli con le emittenti locali, e territori d\'oltremare',
+        'platform_en': 'TNT, digital terrestrial: metropolitan France with its local stations, and the overseas territories',
         'prefixes': ['fr', 'fra', 'france'], 'sources': [FR_URL],
         'ids': ['gp', 'mq', 'gf', 're', 'yt', 'pm', 'bl', 'mf', 'pf', 'nc', 'wf'],
         'channels': national, 'regions': regions, 'least': 20,
@@ -174,7 +175,8 @@ def build_it(get):
             add(national, int(row.group(3)), re.sub(r'\s*\(già.*$', '', row.group(2).strip()))
     old = read('it') or {}
     return {
-        'country': 'IT', 'name': 'Italia', 'platform': old.get('platform', 'Digitale terrestre'),
+        'country': 'IT', 'name': 'Italia', 'name_en': 'Italy',
+        'platform': old.get('platform', 'Digitale terrestre'), 'platform_en': old.get('platform_en', 'Digital terrestrial'),
         'prefixes': old.get('prefixes', ['it', 'ita', 'italia', 'italy']), 'ids': ['sm', 'va'],
         'sources': [url] + [u for u in old.get('sources', []) if 'LCN_AT' in u],
         'channels': lowest(national), 'regions': old.get('regions', {}), 'least': 60,
@@ -196,6 +198,13 @@ US_STATES = {
     'GU': 'Guam', 'AS': 'Samoa americane', 'MP': 'Marianne Settentrionali',
 }
 
+US_ENGLISH = {'VI': 'U.S. Virgin Islands', 'AS': 'American Samoa', 'MP': 'Northern Mariana Islands'}
+
+
+def state(code):
+    """The Italian name, and the English one where it differs."""
+    return {'name': US_STATES[code], **({'name_en': US_ENGLISH[code]} if code in US_ENGLISH else {})}
+
 
 def build_us(get):
     """FCC: the virtual channel of every licensed station (full power and class A), state by state."""
@@ -209,16 +218,18 @@ def build_us(get):
             continue
         if not row[-4].isdigit() or not re.match(r'^[KW][A-Z]{2,3}(-[A-Z]{2})?$', row[1]):
             continue
-        region = regions.setdefault(row[11].lower(), {'name': US_STATES[row[11]], 'only': True, 'channels': {}})
+        region = regions.setdefault(row[11].lower(), dict(state(row[11]), only=True, channels={}))
         add(region['channels'], int(row[-4]), row[1])
         # In playlists the call sign often appears without the suffix (WABC for WABC-TV).
         add(region['channels'], int(row[-4]), row[1].split('-')[0])
     if len(regions) < 50:
         raise Refused('found only %d states' % len(regions))
     return {
-        'country': 'US', 'name': 'Stati Uniti',
+        'country': 'US', 'name': 'Stati Uniti', 'name_en': 'United States',
         'platform': 'Canali virtuali delle stazioni (numero principale, senza .1), stato per stato: non esiste una '
                     'numerazione nazionale, e i nomi sono i nominativi delle stazioni (WABC-TV)',
+        'platform_en': 'Virtual channels of the stations (main number, without .1), state by state: there is no national '
+                       'numbering, and the names are the stations\' call signs (WABC-TV)',
         'prefixes': ['us', 'usa', 'united states'], 'sources': [US_URL],
         'channels': {}, 'regions': dict(sorted(regions.items(), key=lambda r: r[1]['name'])), 'least': 0,
     }
@@ -234,9 +245,10 @@ def build_hk(get):
     for service in re.findall(r'^"(\d{1,3})\.\s*([^"]+?)\s*"', get(HK_URL).decode('utf-8-sig', 'replace'), re.M):
         add(national, int(service[0]), service[1])
     return {
-        'country': 'HK', 'name': 'Hong Kong', 'platform': 'Digitale terrestre',
+        'country': 'HK', 'name': 'Hong Kong', 'name_en': 'Hong Kong',
+        'platform': 'Digitale terrestre', 'platform_en': 'Digital terrestrial',
         'prefixes': ['hk', 'hkg', 'hong kong'], 'sources': [HK_URL],
-        'regional': 'Hong Kong ha una sola numerazione.',
+        'regional': 'Hong Kong ha una sola numerazione.', 'regional_en': 'Hong Kong has a single numbering.',
         'channels': national, 'regions': {}, 'least': 8,
     }
 
@@ -340,12 +352,14 @@ def main():
             new['channels'] = named(new['channels'], aliases)
             for region in new['regions'].values():
                 region['channels'] = named(region['channels'], aliases)
-            if meta.get('regional'):
-                new['regional'] = meta['regional']
+            for field in ('regional', 'regional_en'):
+                if meta.get(field):
+                    new[field] = meta[field]
             new['updated'] = old['updated'] if old else today
             if old != new:
                 new['updated'] = today
-            ordered = {k: new[k] for k in ['country', 'name', 'platform', 'updated', 'prefixes', 'ids', 'sources', 'regional', 'channels', 'regions'] if k in new}
+            ordered = {k: new[k] for k in ['country', 'name', 'name_en', 'platform', 'platform_en', 'updated', 'prefixes', 'ids', 'sources', 'regional',
+                                      'regional_en', 'channels', 'regions'] if k in new}
             if old != ordered:
                 notes.append('%s: updated' % code)
                 if not args.check:
@@ -377,7 +391,7 @@ def main():
                 continue
             with open(os.path.join(FEED, code + '.json'), 'rb') as f:
                 digest = hashlib.sha256(f.read()).hexdigest()
-            countries.append({'code': code, 'name': data['name'], 'updated': data['updated'], 'source': 'auto' if code in BUILDERS else 'manual', 'sha256': digest})
+            countries.append({'code': code, 'name': data['name'], 'name_en': data['name_en'], 'updated': data['updated'], 'source': 'auto' if code in BUILDERS else 'manual', 'sha256': digest})
         new_index = {'format': 2, 'updated': max(c['updated'] for c in countries), 'countries': countries, 'unnumbered': sources['unnumbered']}
         for name, value in (('index', new_index), ('sources', sources)):
             with open(os.path.join(FEED, name + '.json'), 'w', encoding='utf-8') as f:

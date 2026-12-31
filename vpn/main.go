@@ -72,7 +72,7 @@ func run(in io.Reader, out io.Writer) int {
 	line, err := reader.ReadBytes('\n')
 	var req request
 	if err != nil && len(line) == 0 || json.Unmarshal(line, &req) != nil {
-		return fail("richiesta non valida")
+		return fail(tr("invalid request", "richiesta non valida"))
 	}
 	if req.Install {
 		return runInstaller(reader, encoder)
@@ -89,7 +89,7 @@ func run(in io.Reader, out io.Writer) int {
 	}
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
-		return fail("non riesco ad aprire una porta locale")
+		return fail(tr("a local port cannot be opened", "non riesco ad aprire una porta locale"))
 	}
 	defer listener.Close()
 	about.Event, about.Port = "ready", listener.Addr().(*net.TCPAddr).Port

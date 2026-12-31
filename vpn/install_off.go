@@ -12,6 +12,6 @@ import (
 
 // The LG TV app only brings the VPN with it: installing is not its job.
 func runInstaller(_ *bufio.Reader, encoder *json.Encoder) int {
-	_ = encoder.Encode(map[string]string{"event": "error", "message": "qui non si installa"})
+	_ = encoder.Encode(map[string]string{"event": "error", "message": tr("installing is not possible here", "qui non si installa")})
 	return 1
 }

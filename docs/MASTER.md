@@ -144,6 +144,7 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
 - Every source file: `SPDX-License-Identifier: GPL-3.0-or-later`.
 - **English** for comments, documentation, TODO, test names, tool output, identifiers and commits (user request of 31/12/2026).
   The READMEs and `docs/guide/` stay in the languages they are in.
+- **Texts the user reads: always in English and Italian**, written together where they are used; how: `docs/ARCHITECTURE.md`, "Languages".
 - **README always up to date** (user request): at every completed feature `README.md` (Italian) and `README.en.md` (English)
   are updated together, state included, in the same commit as the feature.
 - **Excellent, accessible interface** (user request): every screen must be polished and good-looking

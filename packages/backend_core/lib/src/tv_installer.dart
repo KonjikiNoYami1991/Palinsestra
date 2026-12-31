@@ -237,7 +237,11 @@ class TvInstaller {
     if (helper == null) return;
     _closed = false;
     try {
-      final process = await Process.start(helper, const []);
+      final process = await Process.start(
+        helper,
+        const [],
+        environment: {'PALINSESTRA_LANG': language},
+      );
       _process = process;
       // Writing to a component already closed must not bring the app down.
       unawaited(process.stdin.done.then((_) {}, onError: (_) {}));

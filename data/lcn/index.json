@@ -5,187 +5,243 @@
     {
       "code": "it",
       "name": "Italia",
+      "name_en": "Italy",
       "updated": "2026-12-28",
       "source": "auto",
-      "sha256": "2ef6db64bcb80b54a59e4235a349a15747e947245cfe250af338b6c5c0833bff"
+      "sha256": "aaf46b99b894ddd9900eb3869fab309247e4eef56aa1ddf8e1e3b66f54308c28"
     },
     {
       "code": "fr",
       "name": "Francia",
+      "name_en": "France",
       "updated": "2026-12-28",
       "source": "auto",
-      "sha256": "287583c51a0c330c998943cb25a66d702d3a537739c5f60a04b20fd91b1c6feb"
+      "sha256": "b203779f1a249ae775c40f2913eec40bdf0fe80e497ae402c947635caffe809e"
     },
     {
       "code": "us",
       "name": "Stati Uniti",
+      "name_en": "United States",
       "updated": "2026-12-28",
       "source": "auto",
-      "sha256": "5f65d5217fb5c3adcf618191b94f66a137055de82d7eff1d9ee0356188119eee"
+      "sha256": "8cc985aa590c859f80eace229dc59fa2d0297c38bc92030b90d3373de5fa45bb"
     },
     {
       "code": "hk",
       "name": "Hong Kong",
+      "name_en": "Hong Kong",
       "updated": "2026-12-28",
       "source": "auto",
-      "sha256": "77393a226c8550f4a2a25541a758a28dab60a14fda97d7e4c09fbe0b9670a23b"
+      "sha256": "41e65be666f4eeb43bcd01de0c1bb243fc5e347019bc3d66c4b8954ce492cbcc"
     }
   ],
   "unnumbered": [
     {
       "code": "gb",
       "name": "Regno Unito",
+      "name_en": "United Kingdom",
       "note": "I numeri esistono, ma Freeview non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "note_en": "The numbers exist, but Freeview does not allow republishing them without consent: they are not here. You can give the channels their numbers yourself.",
       "source": "https://www.freeview.co.uk/site-terms-use"
     },
     {
       "code": "ie",
       "name": "Irlanda",
+      "name_en": "Ireland",
       "note": "I numeri esistono, ma RTÉ non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "note_en": "The numbers exist, but RTÉ does not allow republishing them without consent: they are not here. You can give the channels their numbers yourself.",
       "source": "https://saorview.ie/en/legal/terms-conditions/"
     },
     {
       "code": "at",
       "name": "Austria",
+      "name_en": "Austria",
       "note": "I numeri esistono, ma il gestore non dice se si possono ripubblicare: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "note_en": "The numbers exist, but the operator does not say whether they may be republished: they are not here. You can give the channels their numbers yourself.",
       "source": "https://www.simplitv.at/"
     },
     {
       "code": "au",
       "name": "Australia",
+      "name_en": "Australia",
       "note": "I numeri esistono, ma Freeview Australia non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "note_en": "The numbers exist, but Freeview Australia does not allow republishing them without consent: they are not here. You can give the channels their numbers yourself.",
       "source": "https://www.freeview.com.au/terms-of-use/"
     },
     {
       "code": "nz",
       "name": "Nuova Zelanda",
+      "name_en": "New Zealand",
       "note": "I numeri esistono, ma Freeview New Zealand non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "note_en": "The numbers exist, but Freeview New Zealand does not allow republishing them without consent: they are not here. You can give the channels their numbers yourself.",
       "source": "https://freeviewnz.tv/terms/"
     },
     {
       "code": "hu",
       "name": "Ungheria",
+      "name_en": "Hungary",
       "note": "I numeri esistono, ma mindigTV non permette di ripubblicarli senza consenso: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "note_en": "The numbers exist, but mindigTV does not allow republishing them without consent: they are not here. You can give the channels their numbers yourself.",
       "source": "https://mindigtv.hu/impresszum.html"
     },
     {
       "code": "se",
       "name": "Svezia",
+      "name_en": "Sweden",
       "note": "I numeri esistono, ma il gestore non dice se si possono ripubblicare: qui non ci sono. Puoi dare tu i numeri ai canali.",
+      "note_en": "The numbers exist, but the operator does not say whether they may be republished: they are not here. You can give the channels their numbers yourself.",
       "source": "https://teracom.se/"
     },
     {
       "code": "ch",
       "name": "Svizzera",
+      "name_en": "Switzerland",
       "note": "Il digitale terrestre è stato spento nel 2019: non esiste una numerazione.",
+      "note_en": "Digital terrestrial television was switched off in 2019: there is no numbering.",
       "source": "https://dvb.org/?p=13544"
     },
     {
       "code": "es",
       "name": "Spagna",
+      "name_en": "Spain",
       "note": "Non risulta una numerazione ufficiale, né nazionale né delle comunità autonome: ogni televisore ordina a modo suo.",
+      "note_en": "No official numbering is known, neither national nor of the autonomous communities: every television sorts in its own way.",
       "source": null
     },
     {
       "code": "de",
       "name": "Germania",
+      "name_en": "Germany",
       "note": "Non ho trovato una numerazione ufficiale del digitale terrestre, né nazionale né dei Länder.",
+      "note_en": "No official numbering of digital terrestrial television was found, neither national nor of the Länder.",
       "source": null
     },
     {
       "code": "mx",
       "name": "Messico",
+      "name_en": "Mexico",
       "note": "L'IFT assegna canali virtuali nazionali alle reti (per esempio 2.1), ma non ho trovato l'elenco ufficiale in una forma che si possa leggere e controllare (cercato due volte).",
+      "note_en": "The IFT assigns national virtual channels to the networks (for example 2.1), but the official list was not found in a form that can be read and checked (searched twice).",
       "source": "https://www.ift.org.mx/sites/default/files/comunicacion-y-medios/comunicados-ift//comunicadoift98.pdf"
     },
     {
       "code": "ca",
       "name": "Canada",
+      "name_en": "Canada",
       "note": "Canali virtuali stazione per stazione, come negli Stati Uniti; la banca dati pubblica dell'ISED elenca le stazioni ma non il canale virtuale.",
+      "note_en": "Virtual channels station by station, as in the United States; ISED's public database lists the stations but not the virtual channel.",
       "source": "https://www.ised-isde.canada.ca/site/spectrum-management-system/sites/default/files/attachments/2022/Broadcast_Database_Extract_Manual.pdf"
     },
     {
       "code": "jp",
       "name": "Giappone",
+      "name_en": "Japan",
       "note": "I numeri del telecomando cambiano da prefettura a prefettura; gli elenchi del ministero (Soumu) riportano i canali fisici dei ripetitori, non quei numeri.",
+      "note_en": "The remote control numbers change from prefecture to prefecture; the ministry's lists (Soumu) give the physical channels of the relays, not those numbers.",
       "source": "https://www.soumu.go.jp/main_sosiki/joho_tsusin/dtv/datashu/datashu_05.html"
     },
     {
       "code": "br",
       "name": "Brasile",
+      "name_en": "Brazil",
       "note": "Canali virtuali stazione per stazione; in due tentativi il sito dell'Anatel ha rifiutato le richieste del programma (errore 429): nessun elenco ufficiale verificato.",
+      "note_en": "Virtual channels station by station; in two attempts Anatel's site refused the program's requests (error 429): no official list verified.",
       "source": "https://www.gov.br/anatel/pt-br/regulado/planos-basicos-de-distribuicao-de-canais"
     },
     {
       "code": "gr",
       "name": "Grecia",
+      "name_en": "Greece",
       "note": "Il gestore Digea elenca i canali per zona ma senza numeri: non c'è una numerazione ufficiale.",
+      "note_en": "The operator Digea lists the channels by area but without numbers: there is no official numbering.",
       "source": "https://www.digea.gr/en/tv-stations"
     },
     {
       "code": "my",
       "name": "Malesia",
+      "name_en": "Malaysia",
       "note": "Il sito di MYTV mostra i numeri solo accanto ai programmi del giorno: nessun elenco ufficiale completo trovato (cercato due volte).",
+      "note_en": "MYTV's site shows the numbers only next to the day's programmes: no complete official list found (searched twice).",
       "source": "https://mytvbroadcasting.my/"
     },
     {
       "code": "ar",
       "name": "Argentina",
+      "name_en": "Argentina",
       "note": "Canali virtuali col punto (22.1) della Televisión Digital Abierta: elenco ufficiale non trovato con una ricerca (cercato due volte).",
+      "note_en": "Virtual channels with a point (22.1) of Televisión Digital Abierta: official list not found with a search (searched twice).",
       "source": null
     },
     {
       "code": "pl",
       "name": "Polonia",
+      "name_en": "Poland",
       "note": "Il gestore Emitel elenca i canali per multiplex, senza numeri: non risulta una numerazione ufficiale pubblicata.",
+      "note_en": "The operator Emitel lists the channels by multiplex, without numbers: no published official numbering is known.",
       "source": "https://emitel.pl/strefa-widza/"
     },
     {
       "code": "ro",
       "name": "Romania",
+      "name_en": "Romania",
       "note": "Il gestore Radiocom elenca i canali del multiplex pubblico senza numeri.",
+      "note_en": "The operator Radiocom lists the channels of the public multiplex without numbers.",
       "source": "https://www.radiocom.ro/despre-noi/dvb-t2-televiziune-digitala/"
     },
     {
       "code": "fi",
       "name": "Finlandia",
+      "name_en": "Finland",
       "note": "La numerazione esiste (il gestore Digita l'ha cambiata il 19/11/2024), ma in due tentativi non ho trovato l'elenco ufficiale completo.",
+      "note_en": "The numbering exists (the operator Digita changed it on 19/11/2024), but in two attempts the complete official list was not found.",
       "source": "https://www.digita.fi/kanavanumerointimuutos/"
     },
     {
       "code": "pt",
       "name": "Portogallo",
+      "name_en": "Portugal",
       "note": "In due tentativi, anche con un browser, nessun elenco ufficiale dei numeri: il sito della TDT non lo pubblica e quello dell'ANACOM rifiuta le richieste del programma.",
+      "note_en": "In two attempts, with a browser too, no official list of the numbers: the TDT site does not publish it and ANACOM's refuses the program's requests.",
       "source": "https://tdt.telecom.pt/"
     },
     {
       "code": "ru",
       "name": "Russia",
+      "name_en": "Russia",
       "note": "I primi venti canali hanno un numero fissato per legge, ma il sito del gestore RTRS rifiuta il collegamento da qui: non verificato.",
+      "note_en": "The first twenty channels have a number set by law, but the site of the operator RTRS refuses the connection from here: not verified.",
       "source": "https://rtrs.ru/tv/digital/"
     },
     {
       "code": "ua",
       "name": "Ucraina",
+      "name_en": "Ukraine",
       "note": "Elenco ufficiale dei numeri non trovato con una ricerca.",
+      "note_en": "Official list of the numbers not found with a search.",
       "source": null
     },
     {
       "code": "cz",
       "name": "Repubblica Ceca",
+      "name_en": "Czechia",
       "note": "Elenco ufficiale dei numeri non trovato con una ricerca: ogni gestore di multiplex ordina i suoi canali.",
+      "note_en": "Official list of the numbers not found with a search: each multiplex operator sorts its own channels.",
       "source": null
     },
     {
       "code": "lv",
       "name": "Lettonia",
+      "name_en": "Latvia",
       "note": "Il gestore LVRTC non pubblica numeri dei canali in chiaro.",
+      "note_en": "The operator LVRTC does not publish numbers for the free-to-air channels.",
       "source": "https://www.lvrtc.lv/en/services/tv-broadcasting/free-broadcasting/"
     },
     {
       "code": "za",
       "name": "Sudafrica",
+      "name_en": "South Africa",
       "note": "Il gestore Sentech descrive il digitale terrestre senza un elenco di numeri.",
+      "note_en": "The operator Sentech describes digital terrestrial television without a list of numbers.",
       "source": "https://www.sentech.co.za/tv-dtt-digital-terrestrial-television/"
     }
   ]

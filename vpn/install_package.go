@@ -54,12 +54,12 @@ func (p *appPackage) newer(q *appPackage) bool {
 	return len(a) > len(b)
 }
 
-var errNotOurs = errors.New("Non è un file d'installazione di Palinsestra (.apk o .ipk)")
+var errNotOurs = errors.New(tr("It is not a Palinsestra installation file (.apk or .ipk)", "Non è un file d'installazione di Palinsestra (.apk o .ipk)"))
 
 func inspectPackage(file string) (*appPackage, error) {
 	f, err := os.Open(file)
 	if err != nil {
-		return nil, errors.New("Non riesco a leggere il file")
+		return nil, errors.New(tr("The file cannot be read", "Non riesco a leggere il file"))
 	}
 	defer f.Close()
 	head := make([]byte, 8)

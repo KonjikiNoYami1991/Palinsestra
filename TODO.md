@@ -475,7 +475,7 @@ Design decided with the user: see `docs/ARCHITECTURE.md`, "Derived playlists (lo
       search, next to the video if there is room (`settings_page.dart`; entries in `settings_entries.dart`),
       dark/light/system theme, sorting of the list and action of the timer remembered in `settings.json` in the
       data folder (`app/lib/src/settings.dart`, safe write); "Resume the last channel watched"
-      (only the channel key, never the address). The language is missing
+      (only the channel key, never the address). Language: English and Italian, the system's (31/12); a choice inside the app is missing
 - [x] Player: hardware or software-only decoding, preferred audio and subtitle languages
 - [x] Player: buffer (1/5/15/30 s) and preferred quality (data saving = lowest variant in HLS streams)
 - [ ] EPG: sources, update frequency, days to keep, time zone/offset

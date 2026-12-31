@@ -17,10 +17,10 @@ import (
 )
 
 var (
-	errNotAllowed = errors.New("indirizzo fuori dalle reti della VPN")
-	errNotLocal   = errors.New("nome locale con indirizzo pubblico")
-	errDown       = errors.New("la VPN non è collegata")
-	errNoServer   = errors.New("server della VPN non trovato")
+	errNotAllowed = errors.New(tr("address outside the VPN's networks", "indirizzo fuori dalle reti della VPN"))
+	errNotLocal   = errors.New(tr("local name with a public address", "nome locale con indirizzo pubblico"))
+	errDown       = errors.New(tr("the VPN is not connected", "la VPN non è collegata"))
+	errNoServer   = errors.New(tr("VPN server not found", "server della VPN non trovato"))
 )
 
 const (
@@ -277,7 +277,7 @@ func (l *Link) Dial(ctx context.Context, address string) (net.Conn, error) {
 	}
 	n, err := strconv.ParseUint(portText, 10, 16)
 	if err != nil || n == 0 {
-		return nil, errors.New("porta non valida")
+		return nil, errors.New(tr("invalid port", "porta non valida"))
 	}
 	port := uint16(n)
 	if isLocal(host, l.plan.private) {

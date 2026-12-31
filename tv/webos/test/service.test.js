@@ -414,12 +414,12 @@ test('management from the phone', async () => {
     assert.strictEqual((await phone('login', { code })).status, 400, 'il codice vale una volta');
     assert.strictEqual((await phone('api/constructor', {})).status, 404);
 
-    let r = await phone('api/add', { type: 'm3u', name: 'Mia', url: site + '/segreto/lista.m3u?token=abc' });
+    let r = await phone('api/add', { type: 'm3u', name: 'Mia', url: site + '/segreto/lista.m3u?token=xyz' });
     assert.strictEqual(r.status, 200, r.text);
     assert.strictEqual(saved.lists[0].name, 'Mia');
     r = await phone('api/add', { type: 'xtream', name: 'X', server: site, username: 'utente', password: 'parola' });
     assert.strictEqual(r.json.lists.length, 2);
-    assert.ok(!/segreto|abc|utente|parola/.test(r.text), 'mai credenziali');
+    assert.ok(!/segreto|xyz|utente|parola/.test(r.text), 'mai credenziali');
     assert.strictEqual((await phone('api/add', { type: 'm3u', url: site + '/no' })).status, 400);
     const [mia, x] = saved.lists.map((l) => l.id);
     for (let i = 0; i < 100 && (await phone('api/state')).json.loading; i++) await wait(20);
@@ -911,7 +911,7 @@ test('link to show: user, password and token covered', () => {
 test('link of a channel: the one in the list, and the one it leads to', async () => {
   const up = http.createServer((q, r) => {
     if (q.url === '/') r.end('#EXTM3U\n#EXTINF:-1 group-title="A",Rai 1\nhttp://' + q.headers.host + '/live/ugo/segreta/1.m3u8\n');
-    else if (q.url.startsWith('/live/')) { r.statusCode = 302; r.setHeader('Location', '/cdn/x.m3u8?token=abc'); r.end(); }
+    else if (q.url.startsWith('/live/')) { r.statusCode = 302; r.setHeader('Location', '/cdn/x.m3u8?token=xyz'); r.end(); }
     else { r.setHeader('Content-Type', 'application/vnd.apple.mpegurl'); r.end('#EXTM3U\n#EXTINF:2,\nseg.ts\n'); }
   });
   await new Promise((done) => up.listen(0, '127.0.0.1', done));
@@ -928,7 +928,7 @@ test('link of a channel: the one in the list, and the one it leads to', async ()
     assert.strictEqual(before.hidden, site + '/live/***/***/1.m3u8');
     assert.strictEqual(before.final, undefined);
     const after = (await get('tv/link?channel=' + id + '&follow=' + id)).versions[0];
-    assert.strictEqual(after.final, site + '/cdn/x.m3u8?token=abc');
+    assert.strictEqual(after.final, site + '/cdn/x.m3u8?token=xyz');
     assert.strictEqual(after.finalHidden, site + '/cdn/x.m3u8?token=***');
   } finally { s.close(); up.close(); }
 });
@@ -941,6 +941,15 @@ test('QR code: structure and capacity', () => {
   assert.strictEqual(m.slice(0, 7).map((r) => r.slice(0, 7).map(Number).join('')).join(), '1111111,1000001,1011101,1011101,1011101,1000001,1111111');
   assert.strictEqual(make('x'.repeat(2953)).length, 177);
   assert.strictEqual(make('x'.repeat(2954)), null);
+});
+
+test('the service answers in the language of the request, together too', async () => {
+  const s = new LocalServer(), at = await s.listen();
+  const say = async (lang) => (await ask('http://127.0.0.1:' + at.port + '/tv/niente', { headers: { 'Accept-Language': lang } })).json.message;
+  try {
+    assert.deepStrictEqual(await Promise.all(['it-IT,it;q=0.9', 'en-GB', 'fr'].map(say)), ['Token non valido', 'Invalid token', 'Invalid token']);
+    await say('it');
+  } finally { s.close(); }
 });
 
 (async () => {

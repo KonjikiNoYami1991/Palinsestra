@@ -78,7 +78,7 @@ func readADB(r io.Reader) (m adbMessage, err error) {
 	m.arg1 = binary.LittleEndian.Uint32(b[8:])
 	size := binary.LittleEndian.Uint32(b[12:])
 	if binary.LittleEndian.Uint32(b[20:]) != ^m.command || size > 1<<20 {
-		return m, &problem{"notadb", "A questo indirizzo non risponde il debug di Android"}
+		return m, &problem{"notadb", tr("Android debugging does not answer at this address", "A questo indirizzo non risponde il debug di Android")}
 	}
 	m.data = make([]byte, size)
 	_, err = io.ReadFull(r, m.data)
@@ -154,7 +154,7 @@ func (a *adbConn) Close() {
 	a.conn.Close()
 }
 
-var errPairFirst = &problem{"pair", "Prima abbina la TV: scegli «Associa dispositivo con codice di accoppiamento» e scrivi qui il codice"}
+var errPairFirst = &problem{"pair", tr("Pair the TV first: choose “Pair device with pairing code” and type the code here", "Prima abbina la TV: scegli «Associa dispositivo con codice di accoppiamento» e scrivi qui il codice")}
 
 // dialADB connects and gets itself authorised; ask is called when it is up to whoever is watching
 // the TV to say yes.
@@ -162,7 +162,7 @@ func dialADB(ctx context.Context, address string, key *adbKey, ask func()) (*adb
 	d := net.Dialer{Timeout: 5 * time.Second}
 	conn, err := d.DialContext(ctx, "tcp4", address)
 	if err != nil {
-		return nil, &problem{"unreachable", "La TV non risponde: è accesa, nella stessa rete e con il debug attivo?"}
+		return nil, &problem{"unreachable", tr("The TV does not answer: is it on, on the same network and with debugging enabled?", "La TV non risponde: è accesa, nella stessa rete e con il debug attivo?")}
 	}
 	a := &adbConn{conn: conn, max: adbMaxData}
 	a.stopped = context.AfterFunc(ctx, func() { conn.Close() })
@@ -189,9 +189,9 @@ func (a *adbConn) handshake(ctx context.Context, key *adbKey, ask func()) error 
 			case secure: // the certificate is not among the paired ones
 				return errPairFirst
 			case asked && errors.As(err, &timeout) && timeout.Timeout():
-				return &problem{"unauthorized", "Sulla TV nessuno ha detto di sì: riprova e scegli «Consenti»"}
+				return &problem{"unauthorized", tr("Nobody said yes on the TV: try again and choose “Allow”", "Sulla TV nessuno ha detto di sì: riprova e scegli «Consenti»")}
 			case asked:
-				return &problem{"unauthorized", "La TV ha rifiutato: riprova e scegli «Consenti»"}
+				return &problem{"unauthorized", tr("The TV refused: try again and choose “Allow”", "La TV ha rifiutato: riprova e scegli «Consenti»")}
 			}
 			return err
 		}
@@ -217,7 +217,7 @@ func (a *adbConn) handshake(ctx context.Context, key *adbKey, ask func()) error 
 				signed = true
 				signature, err := rsa.SignPKCS1v15(nil, key.private, sha1Hash, m.data)
 				if err != nil {
-					return &problem{"notadb", "A questo indirizzo non risponde il debug di Android"}
+					return &problem{"notadb", tr("Android debugging does not answer at this address", "A questo indirizzo non risponde il debug di Android")}
 				}
 				if err := writeADB(a.conn, adbMessage{cmdAUTH, authSignature, 0, signature}); err != nil {
 					return err
@@ -280,7 +280,7 @@ func (a *adbConn) run(service string, in io.Reader, sent func(n int)) (string, e
 			}
 		case cmdCLSE:
 			if remote == 0 {
-				return "", errors.New("servizio rifiutato")
+				return "", errors.New(tr("service refused", "servizio rifiutato"))
 			}
 			_ = writeADB(a.conn, adbMessage{cmdCLSE, id, remote, nil})
 			return string(out), nil
@@ -307,16 +307,16 @@ func (in *installer) installAndroid(ctx context.Context, address string, o order
 	lines := append(strings.Split(info, "\n"), "", "", "")
 	sdk, _ := strconv.Atoi(strings.TrimSpace(lines[0]))
 	if sdk > 0 && sdk < 26 {
-		return &problem{"old", "Questo dispositivo ha un Android troppo vecchio: serve Android 8 o più recente"}
+		return &problem{"old", tr("This device's Android is too old: Android 8 or later is needed", "Questo dispositivo ha un Android troppo vecchio: serve Android 8 o più recente")}
 	}
 	if abis := lines[2]; abis != "" && !strings.Contains(abis, "arm") {
-		return &problem{"old", "Questo dispositivo non ha un processore ARM: Palinsestra lì non parte"}
+		return &problem{"old", tr("This device has no ARM processor: Palinsestra does not start there", "Questo dispositivo non ha un processore ARM: Palinsestra lì non parte")}
 	}
 	app := choosePackage(o.Files, func(p *appPackage) bool {
 		return p.Kind == "android" && (sdk == 0 || p.MinSDK <= sdk)
 	})
 	if app == nil {
-		return &problem{"file", "Per questo dispositivo serve un altro file: palinsestra-legacy.apk per Android 8 e 9, palinsestra-standard.apk da Android 10"}
+		return &problem{"file", tr("This device needs another file: palinsestra-legacy.apk for Android 8 and 9, palinsestra-standard.apk from Android 10", "Per questo dispositivo serve un altro file: palinsestra-legacy.apk per Android 8 e 9, palinsestra-standard.apk da Android 10")}
 	}
 	before, err := tv.shell("pm path " + androidID)
 	if err != nil {
@@ -324,7 +324,7 @@ func (in *installer) installAndroid(ctx context.Context, address string, o order
 	}
 	f, err := os.Open(app.File)
 	if err != nil {
-		return &problem{"file", "Non riesco a leggere il file"}
+		return &problem{"file", tr("The file cannot be read", "Non riesco a leggere il file")}
 	}
 	defer f.Close()
 	stat, err := f.Stat()
@@ -384,21 +384,21 @@ func closed(ctx context.Context, address string) bool {
 
 func androidProblem(out string) error {
 	for _, k := range [][2]string{
-		{"INSUFFICIENT_STORAGE", "Sulla TV non c'è abbastanza spazio: togli un'app che non usi e riprova"},
-		{"VERSION_DOWNGRADE", "Sulla TV c'è già una versione più recente"},
-		{"UPDATE_INCOMPATIBLE", "Sulla TV c'è un Palinsestra firmato con un'altra chiave: va prima disinstallato, e lì si perdono liste e preferenze"},
-		{"NO_MATCHING_ABIS", "Questo dispositivo ha un processore per cui Palinsestra non è pronta"},
-		{"OLDER_SDK", "Questo dispositivo ha un Android troppo vecchio per questo file"},
-		{"USER_RESTRICTED", "La TV non permette di installare dal debug: guarda se c'è una richiesta sullo schermo"},
-		{"VERIFICATION_FAILURE", "Il controllo di sicurezza della TV ha fermato l'installazione"},
-		{"ABORTED", "Installazione annullata sulla TV"},
+		{"INSUFFICIENT_STORAGE", tr("There is not enough space on the TV: remove an app you do not use and try again", "Sulla TV non c'è abbastanza spazio: togli un'app che non usi e riprova")},
+		{"VERSION_DOWNGRADE", tr("A newer version is already on the TV", "Sulla TV c'è già una versione più recente")},
+		{"UPDATE_INCOMPATIBLE", tr("The TV has a Palinsestra signed with another key: it must be uninstalled first, and its lists and preferences are lost", "Sulla TV c'è un Palinsestra firmato con un'altra chiave: va prima disinstallato, e lì si perdono liste e preferenze")},
+		{"NO_MATCHING_ABIS", tr("This device has a processor Palinsestra is not ready for", "Questo dispositivo ha un processore per cui Palinsestra non è pronta")},
+		{"OLDER_SDK", tr("This device's Android is too old for this file", "Questo dispositivo ha un Android troppo vecchio per questo file")},
+		{"USER_RESTRICTED", tr("The TV does not allow installing through debugging: see whether there is a request on the screen", "La TV non permette di installare dal debug: guarda se c'è una richiesta sullo schermo")},
+		{"VERIFICATION_FAILURE", tr("The TV's security check stopped the installation", "Il controllo di sicurezza della TV ha fermato l'installazione")},
+		{"ABORTED", tr("Installation cancelled on the TV", "Installazione annullata sulla TV")},
 	} {
 		if strings.Contains(out, k[0]) {
 			return &problem{"refused", k[1]}
 		}
 	}
 	if i := strings.Index(out, "INSTALL_"); i >= 0 {
-		return &problem{"refused", "La TV ha rifiutato il file (" + strings.FieldsFunc(out[i:], func(r rune) bool { return r != '_' && (r < 'A' || r > 'Z') })[0] + ")"}
+		return &problem{"refused", tr("The TV refused the file (", "La TV ha rifiutato il file (") + strings.FieldsFunc(out[i:], func(r rune) bool { return r != '_' && (r < 'A' || r > 'Z') })[0] + ")"}
 	}
-	return &problem{"refused", "La TV ha rifiutato il file"}
+	return &problem{"refused", tr("The TV refused the file", "La TV ha rifiutato il file")}
 }

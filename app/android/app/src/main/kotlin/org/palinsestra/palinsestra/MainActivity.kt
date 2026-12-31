@@ -24,6 +24,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.Locale
 
 /** Same channel as the desktop runners: screen on, mini player, brightness and folders. */
 class MainActivity : FlutterActivity() {
@@ -112,7 +113,8 @@ class MainActivity : FlutterActivity() {
     `null`. */
     private fun saveFile(file: File, name: String, result: MethodChannel.Result) {
         if (saving != null) {
-            result.error("busy", "C'è già un file da salvare", null)
+            val italian = Locale.getDefault().language == "it"
+            result.error("busy", if (italian) "C'è già un file da salvare" else "There is already a file to save", null)
             return
         }
         // A type that disagrees with the extension would make the system add another one.

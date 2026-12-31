@@ -54,7 +54,7 @@ def parse(url: str) -> Route:
     """Breaks down a link; raises `InvalidPluginUrl` if it is not recognised."""
     raw = url.strip()
     if not is_wltv_url(raw):
-        raise InvalidPluginUrl("non è un link plugin://plugin.video.wltvhelper/")
+        raise InvalidPluginUrl("not a link plugin://plugin.video.wltvhelper/")
     rest = raw[len(_PREFIX) :]
     # Kodi-style headers (`...|User-Agent=...`): they are kept aside for the stream.
     rest, _, headers = rest.partition("|")
@@ -65,14 +65,14 @@ def parse(url: str) -> Route:
         rest = "/" + rest[1:]
     parts = [unquote(p) for p in rest.strip("/").split("/")]
     if not parts or not parts[0]:
-        raise InvalidPluginUrl("link senza percorso")
+        raise InvalidPluginUrl("link without a path")
     head, args = parts[0].lower(), parts[1:]
 
     if head == "webcam" and len(args) == 5:
         _check_name(args[0])
         return Route("play", args[0], "/".join(args[1:]), headers=headers)
     if head != "play" or len(args) < 2:
-        raise InvalidPluginUrl(f"percorso non supportato: /{'/'.join(parts)}")
+        raise InvalidPluginUrl(f"path not supported: /{'/'.join(parts)}")
 
     broadcaster = args[0]
     if broadcaster == "yt" and len(args) in (3, 4):
@@ -86,10 +86,10 @@ def parse(url: str) -> Route:
     if len(args) == 2:
         _check_name(broadcaster)
         return Route("play", broadcaster, args[1], headers=headers)
-    raise InvalidPluginUrl(f"percorso non supportato: /{'/'.join(parts)}")
+    raise InvalidPluginUrl(f"path not supported: /{'/'.join(parts)}")
 
 
 def _check_name(name: str) -> None:
     # The name becomes the module `broadcaster.<name>`: no dots, slashes or anything else.
     if not _NAME.match(name):
-        raise InvalidPluginUrl(f"nome di broadcaster non valido: {name!r}")
+        raise InvalidPluginUrl(f"invalid broadcaster name: {name!r}")

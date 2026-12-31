@@ -42,6 +42,23 @@ a single connection.
 6. **SPDX header** in every source file:
    `SPDX-License-Identifier: GPL-3.0-or-later`
 
+## Languages
+
+Every text for the user exists in English and Italian, side by side where it is used, without translation files.
+
+- **Dart**: `tr(en, it)` and `trPair` for enums (`package:storage_core/language.dart`). The language is the system's;
+  `PALINSESTRA_LANG=it|en` forces it. Without a language (`C`, `POSIX`: services and containers) the time zone of Italy
+  means Italian, otherwise English. The server and the pages served by the app answer in the language of the request
+  (`Accept-Language`, `withLanguage`), and the backend isolate in that of the caller.
+- **Pages** (server, LG TV, management page, DRM): `T(en, it)`, from the browser's language, defined at the start of each
+  page's first script. The HTML is written in Italian; if the browser is not Italian the same script replaces its fixed texts
+  from a dictionary, so a text changed in the HTML must be changed there too.
+- **LG TV service**: `tv/webos/service/lang.js`, language of the request. **VPN component**: `vpn/lang.go`, language passed by
+  whoever starts it. **LCN data**: Italian, with the English next to it (`name_en`, `note_en`…).
+- The WorldLiveTV component's messages are only technical details, in English: the app says the rest from the error code.
+- No texts in constants evaluated only once where the language can change per request (server, TV service).
+- The checks run in Italian (`tools/check.sh` sets `PALINSESTRA_LANG=it`).
+
 ## Channel library
 
 - Sources are **local files and/or URLs**, which can be mixed. Every channel remembers its source.

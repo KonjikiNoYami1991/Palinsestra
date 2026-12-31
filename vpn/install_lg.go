@@ -34,7 +34,7 @@ const lgTemp = "/media/developer/temp"
 func (in *installer) installLG(ctx context.Context, address string, o order) error {
 	app := choosePackage(o.Files, func(p *appPackage) bool { return p.Kind == "lg" })
 	if app == nil {
-		return &problem{"file", "Per le TV LG serve il file .ipk di Palinsestra"}
+		return &problem{"file", tr("LG TVs need Palinsestra's .ipk file", "Per le TV LG serve il file .ipk di Palinsestra")}
 	}
 	in.step("connect", 0)
 	signer, err := lgKey(ctx, address, strings.TrimSpace(o.Code))
@@ -51,7 +51,7 @@ func (in *installer) installLG(ctx context.Context, address string, o order) err
 	before, _ := lgRun(tv, "/bin/ls -d /media/developer/apps/usr/palm/applications/"+lgID, nil)
 	f, err := os.Open(app.File)
 	if err != nil {
-		return &problem{"file", "Non riesco a leggere il file"}
+		return &problem{"file", tr("The file cannot be read", "Non riesco a leggere il file")}
 	}
 	defer f.Close()
 	stat, err := f.Stat()
@@ -69,12 +69,12 @@ func (in *installer) installLG(ctx context.Context, address string, o order) err
 		}
 	}}
 	if _, err := lgRun(tv, "/bin/mkdir -p "+lgTemp+" && /bin/cat > "+remote, source); err != nil {
-		return &problem{"refused", "Non riesco a copiare il file sulla TV: forse non c'è spazio"}
+		return &problem{"refused", tr("The file cannot be copied to the TV: perhaps there is no space", "Non riesco a copiare il file sulla TV: forse non c'è spazio")}
 	}
 	// ares-install compares what arrived in the same way.
 	if out, err := lgRun(tv, "/usr/bin/md5sum "+remote, nil); err == nil {
 		if got, _, _ := strings.Cut(out, " "); len(got) == 32 && got != hex.EncodeToString(sum.Sum(nil)) {
-			return &problem{"failed", "Il file è arrivato rovinato: riprova"}
+			return &problem{"failed", tr("The file arrived damaged: try again", "Il file è arrivato rovinato: riprova")}
 		}
 	}
 	in.step("install", 0)
@@ -119,7 +119,7 @@ func lgKey(ctx context.Context, address, code string) (ssh.Signer, error) {
 	if err != nil {
 		return nil, err
 	}
-	off := &problem{"keyserver", "La TV non dà la chiave: in Developer Mode accendi «Key Server» e lascia l'app aperta"}
+	off := &problem{"keyserver", tr("The TV does not give the key: in Developer Mode turn on “Key Server” and leave the app open", "La TV non dà la chiave: in Developer Mode accendi «Key Server» e lascia l'app aperta")}
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, off
@@ -131,11 +131,11 @@ func lgKey(ctx context.Context, address, code string) (ssh.Signer, error) {
 	}
 	signer, err := ssh.ParsePrivateKeyWithPassphrase(data, []byte(code))
 	if err != nil && errors.Is(err, x509.IncorrectPasswordError) || code == "" {
-		return nil, &problem{"code", "Il codice non va: è la «Passphrase» di sei caratteri in Developer Mode, maiuscole comprese"}
+		return nil, &problem{"code", tr("The code is not right: it is the six-character “Passphrase” in Developer Mode, capitals included", "Il codice non va: è la «Passphrase» di sei caratteri in Developer Mode, maiuscole comprese")}
 	}
 	if err != nil {
 		// With a wrong password decryption sometimes "succeeds" with garbage.
-		return nil, &problem{"code", "Con questo codice la chiave non si apre: ricontrolla la «Passphrase», maiuscole comprese"}
+		return nil, &problem{"code", tr("The key does not open with this code: check the “Passphrase” again, capitals included", "Con questo codice la chiave non si apre: ricontrolla la «Passphrase», maiuscole comprese")}
 	}
 	return signer, nil
 }
@@ -144,7 +144,7 @@ func dialLG(ctx context.Context, address string, signer ssh.Signer) (*ssh.Client
 	d := net.Dialer{Timeout: 6 * time.Second}
 	conn, err := d.DialContext(ctx, "tcp4", address)
 	if err != nil {
-		return nil, &problem{"unreachable", "La TV non risponde: è accesa, nella stessa rete e con «Dev Mode Status» acceso?"}
+		return nil, &problem{"unreachable", tr("The TV does not answer: is it on, on the same network and with “Dev Mode Status” on?", "La TV non risponde: è accesa, nella stessa rete e con «Dev Mode Status» acceso?")}
 	}
 	config := &ssh.ClientConfig{
 		User: "prisoner",
@@ -163,7 +163,7 @@ func dialLG(ctx context.Context, address string, signer ssh.Signer) (*ssh.Client
 	c, channels, requests, err := ssh.NewClientConn(conn, address, config)
 	if err != nil {
 		conn.Close()
-		return nil, &problem{"code", "La TV non accetta la chiave: spegni e riaccendi «Key Server» e riprova"}
+		return nil, &problem{"code", tr("The TV does not accept the key: turn “Key Server” off and on again and try again", "La TV non accetta la chiave: spegni e riaccendi «Key Server» e riprova")}
 	}
 	_ = conn.SetDeadline(time.Time{})
 	return ssh.NewClient(c, channels, requests), nil
@@ -215,7 +215,7 @@ func lgInstall(tv *ssh.Client, file string) error {
 			} `json:"details"`
 		}
 		if err := answers.Decode(&a); err != nil {
-			return &problem{"refused", "La TV non ha detto com'è finita: guarda se tra le app c'è Palinsestra"}
+			return &problem{"refused", tr("The TV did not say how it ended: see whether Palinsestra is among the apps", "La TV non ha detto com'è finita: guarda se tra le app c'è Palinsestra")}
 		}
 		state := strings.ToLower(a.Details.State)
 		switch {
@@ -230,7 +230,7 @@ func lgInstall(tv *ssh.Client, file string) error {
 }
 
 func lgProblem(reason string) error {
-	message := "La TV ha rifiutato il file"
+	message := tr("The TV refused the file", "La TV ha rifiutato il file")
 	if reason != "" {
 		message += " (" + string([]rune(reason)[:min(len([]rune(reason)), 120)]) + ")"
 	}

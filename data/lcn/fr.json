@@ -1,7 +1,9 @@
 {
   "country": "FR",
   "name": "Francia",
+  "name_en": "France",
   "platform": "TNT, digitale terrestre: metropoli con le emittenti locali, e territori d'oltremare",
+  "platform_en": "TNT, digital terrestrial: metropolitan France with its local stations, and the overseas territories",
   "updated": "2026-12-28",
   "prefixes": ["fr", "fra", "france"],
   "ids": ["gp", "mq", "gf", "re", "yt", "pm", "bl", "mf", "pf", "nc", "wf"],
