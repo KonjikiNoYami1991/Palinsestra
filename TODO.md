@@ -140,9 +140,11 @@ esperienza d'uso, mai la loro implementazione.
       Compilato (APK da circa 45 a 64 MB), licenze e versioni fissate; **mai avviato su un dispositivo**; app 0.1.0+6
 - [x] WorldLiveTV provato con il servizio vero da una rete di casa (29/12): 11 liste uguali a Kodi 21, 13 canali su 17 rispondono
 - [x] WorldLiveTV riprodotto davvero (31/12, da Linux, rete non italiana): Tv2000 nell'app, La7 con la licenza Widevine vera nella pagina di Chrome
-- [ ] Dall'utente non parte nessun canale WorldLiveTV: causa sul suo dispositivo ancora da trovare
+- [ ] Dal server dell'utente non parte nessun canale WorldLiveTV (dal Mac sì): forse manca il componente, in attesa dell'esito
 - [x] WorldLiveTV: l'indirizzo risolto non si riusa dopo la scadenza (Rai dava 403)
-- [ ] Pluto non parte con la libmpv inclusa per Windows (gennaio 2024), con una recente sì: rilegge i sottotitoli vuoti senza arrivare al video
+- [ ] Pluto non parte con la libmpv inclusa per Windows (gennaio 2024), con una recente sì: rilegge i sottotitoli vuoti senza arrivare al video.
+      Provata mpv-dev-x86_64-20261108-git-55d3feb45c: 13 canali su 13. Prima di adottarla: licenze del binario, prova nell'app con una scheda grafica vera
+- [x] Dirette HLS riconosciute anche con le libmpv recenti, che le dichiarano come video con una durata (`LiveEdge`)
 - [x] Canali su YouTube e Twitch, da WorldLiveTV e da qualsiasi playlist: lettore ufficiale (vedi «YouTube e Twitch»)
 - [ ] WorldLiveTV: `manifest` vuoto per alcuni HLS dietro un rimando
 - [ ] WorldLiveTV dentro l'app della TV LG (richiesta dell'utente): da verificare se un Python può stare nell'ipk

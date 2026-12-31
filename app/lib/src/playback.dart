@@ -256,7 +256,10 @@ class PlaybackController extends ChangeNotifier {
     await setPaused(false);
     final t = await engine.timeline();
     if (t == null || !t.live || t.atLive) return;
-    await engine.seekTo(t.end - const Duration(seconds: 3));
+    // Un pezzo di diretta HLS dura spesso 10 secondi: più vicino al bordo
+    // resterebbe fermo ad aspettare il prossimo.
+    final target = t.end - const Duration(seconds: 10);
+    await engine.seekTo(target < t.start ? t.start : target);
   }
 
   /// Risolve i link `plugin://` (sidecar WorldLiveTV); `null` = non

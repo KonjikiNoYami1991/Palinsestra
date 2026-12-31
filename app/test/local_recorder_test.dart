@@ -281,7 +281,7 @@ void main() {
     await playback.seekBy(const Duration(seconds: -90));
     expect(engine.seeks.last, const Duration(seconds: 100));
     await playback.seekBy(const Duration(seconds: 80));
-    expect(engine.seeks.last, const Duration(seconds: 197));
+    expect(engine.seeks.last, const Duration(seconds: 190));
     expect(engine.paused, isFalse);
     // Già in diretta: niente salto.
     engine

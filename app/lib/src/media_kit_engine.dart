@@ -277,44 +277,35 @@ final class MediaKitEngine implements PlaybackEngine {
   Future<void> seekTo(Duration position) =>
       _command(['seek', '${position.inMilliseconds / 1000}', 'absolute+exact']);
 
-  static Duration _secs(num s) => Duration(milliseconds: (s * 1000).round());
+  LiveEdge _edge = LiveEdge();
+  int _edgeOf = -1;
 
   @override
   Future<Timeline?> timeline() async {
+    final opened = _opened;
     final position = double.tryParse(await _prop('time-pos') ?? '');
     if (position == null) return null;
-    // Con una durata vera (file, replay) si va ovunque; in una diretta solo
-    // dentro ciò che è rimasto in memoria.
     final duration = double.tryParse(await _prop('duration') ?? '') ?? 0;
     final cache = await _prop('demuxer-cache-state');
     final state = cache == null ? null : jsonDecode(cache);
-    final ranges = state is Map ? state['seekable-ranges'] : null;
-    double? start, end;
-    if (ranges is List) {
-      for (final r in ranges.whereType<Map<String, Object?>>()) {
-        final (from, to) = (r['start'], r['end']);
-        if (from is num && to is num && position >= from - 1) {
-          if (position <= to + 5) (start, end) = (from + 0.0, to + 0.0);
-        }
-      }
-    }
     final network = await _prop('demuxer-via-network') == 'yes';
     final seekable = await _prop('seekable') == 'yes';
     final partial = await _prop('partially-seekable') == 'yes';
-    if (duration > 0 && seekable && !partial) {
-      return Timeline(
-        position: _secs(position),
-        start: Duration.zero,
-        end: _secs(duration),
-        live: false,
-      );
+    final hls = (await _prop('file-format') ?? '').contains('hls');
+    // Nel frattempo si è aperto altro: questi numeri sono di prima.
+    if (opened != _opened) return null;
+    if (_edgeOf != opened) {
+      _edgeOf = opened;
+      _edge = LiveEdge();
     }
-    if (start == null || end == null) return null;
-    return Timeline(
-      position: _secs(position),
-      start: _secs(start),
-      end: _secs(end),
-      live: network || partial,
+    return _edge.read(
+      position: position,
+      duration: duration,
+      cache: state is Map ? state : const {},
+      network: network,
+      seekable: seekable && !partial,
+      partial: partial,
+      hls: hls,
     );
   }
 
@@ -612,5 +603,64 @@ final class MediaKitEngine implements PlaybackEngine {
     await _errors.close();
     await _buffering.close();
     await player.dispose();
+  }
+}
+
+/// Riconosce le dirette dai numeri di mpv, per un flusso aperto.
+///
+/// Le FFmpeg recenti dichiarano "spostabili" anche le dirette HLS, con una
+/// durata: quella di ciò che il sito tiene in linea (per Rai 1 tre ore). Lì
+/// però la durata cresce insieme a ciò che si scarica, mentre in un video
+/// finito è già tutta nota dall'inizio.
+final class LiveEdge {
+  bool _live = false;
+  double? _first;
+
+  static Duration _secs(num s) => Duration(milliseconds: (s * 1000).round());
+
+  Timeline? read({
+    required double position,
+    required double duration,
+    required Map<Object?, Object?> cache,
+    required bool network,
+    required bool seekable,
+    required bool partial,
+    required bool hls,
+  }) {
+    var live = _live;
+    if (!live && seekable && hls && network && duration > 0) {
+      final end = cache['cache-end'];
+      // Appena aperto non si può ancora dire.
+      if (end is! num) return null;
+      final first = _first ??= duration;
+      live = cache['eof-cached'] != true && end >= duration - 1;
+      // Da qui in poi resta una diretta, anche tornando indietro oltre ciò che
+      // è in memoria.
+      if (live && duration > first + 0.5) _live = true;
+    }
+    // Con una durata vera (file, replay) si va ovunque; in una diretta solo
+    // dentro ciò che è rimasto in memoria.
+    if (duration > 0 && seekable && !live) {
+      return Timeline(
+        position: _secs(position),
+        start: Duration.zero,
+        end: _secs(duration),
+        live: false,
+      );
+    }
+    if (cache['seekable-ranges'] case final List<Object?> ranges) {
+      for (final r in ranges.whereType<Map<Object?, Object?>>()) {
+        final (from, to) = (r['start'], r['end']);
+        if (from is! num || to is! num) continue;
+        if (position < from - 1 || position > to + 5) continue;
+        return Timeline(
+          position: _secs(position),
+          start: _secs(from),
+          end: _secs(to),
+          live: network || partial,
+        );
+      }
+    }
+    return null;
   }
 }
