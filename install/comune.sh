@@ -140,3 +140,14 @@ ask() {
   local answer; read -r answer
   case "$answer" in s|S|si|SI|Si|sì|Sì|y|Y|yes|Yes|YES) ;; *) return 1 ;; esac
 }
+
+# server_origin RADICE TIPO COMANDO: da quale versione viene il server e come si aggiorna a mano, in JSON.
+# Lo legge la pagina di amministrazione (server/lib/src/updates.dart). Niente, se RADICE non è un clone.
+server_origin() {
+  local commit date
+  commit="$(git -C "$1" rev-parse HEAD 2>/dev/null || true)"
+  [ -n "$commit" ] || return 0
+  date="$(git -C "$1" log -1 --format=%cI)"
+  printf '{"commit": "%s", "date": "%s", "kind": "%s", "command": "%s"}\n' \
+    "$commit" "$date" "$2" "$(printf '%s' "$3" | sed 's/[\\"]/\\&/g')"
+}

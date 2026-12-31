@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Palinsestra contributors
 #
-# Prepares and starts Palinsestra Server with Docker (NAS, VM, mini PC).
-# Step-by-step guide, also without the script: docs/guide/installare-server.md
+# Prepara e avvia Palinsestra Server con Docker (NAS, VM, mini PC).
+# Guida passo per passo, anche senza script: docs/guide/installare-server.md
 #
-# Options: install/server-docker.sh --help
+# Opzioni: install/server-docker.sh --help
 #
-# The data is in normal folders inside server/, never in Docker volumes: the script never touches it. In the server/.env file
-# it only adds what is missing; a value changes only if you ask for it with an option.
+# I dati stanno in cartelle normali dentro server/, mai in volumi di Docker: lo script non li tocca mai. Nel file server/.env
+# aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con un'opzione.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -74,9 +74,9 @@ EOF
 
 WLTV=0 UPDATE=0 PORT="" RECORDINGS="" BACKUPS="" PLAYLISTS="" ZONE="" WIZARD=0
 OVERRIDE=docker-compose.override.yml
-OVERRIDE_MARK="# Written by install/server-docker.sh" # same beginning also in files written until 31/12/2026
-# set_option OPTION VALUE: checks the value and keeps it. It applies to the options on the command
-# line and to the answers of the guided procedure.
+OVERRIDE_MARK="# Written by install/server-docker.sh" # uguale all'inizio anche nei file scritti fino al 31/12/2026
+# set_option OPZIONE VALORE: controlla il valore e lo tiene. Vale per le opzioni nel comando e
+# per le risposte della procedura guidata.
 set_option() {
   local v="$2"
   case "$1" in
@@ -88,7 +88,7 @@ set_option() {
     --recordings | --backups | --playlists)
       v="${v%/}"
       case "$v" in
-        default) ;; # together with the server's data again
+        default) ;; # di nuovo insieme ai dati del server
         *[!A-Za-z0-9._/-]*) die "$1: nel percorso usa solo lettere senza accento, numeri, punti e trattini" \
           "$1: only plain letters, digits, dots, hyphens and underscores in the path" ;;
         /*/*) ;;
@@ -113,14 +113,14 @@ while [ $# -gt 0 ]; do
     --port | --porta) set_option --port "${2:-}"; shift || true ;;
     --recordings | --backups | --playlists | --timezone) set_option "$1" "${2:-}"; shift || true ;;
     --dry-run | --prova) DRY=1 ;;
-    --lang | --lingua) shift ;; # already read by comune.sh
+    --lang | --lingua) shift ;; # già letta da comune.sh
     -h | --help | --aiuto) usage; exit 0 ;;
     *) unknown_option "$1" ;;
   esac
   shift || true
 done
 
-# --------------------------------------------------------------------- checks
+# ------------------------------------------------------------------ controlli
 command -v docker >/dev/null 2>&1 ||
   die "Docker non c'è. Installalo seguendo https://docs.docker.com/engine/install/ (sui NAS: dal loro centro applicazioni) e rilancia." \
     "Docker is missing. Install it following https://docs.docker.com/engine/install/ (on a NAS: from its app centre) and run this again."
@@ -131,14 +131,14 @@ docker info >/dev/null 2>&1 ||
   die "Docker non risponde: è spento, oppure il tuo utente non può usarlo. Prova con: sudo $0" \
     "Docker is not responding: it is off, or your user is not allowed to use it. Try: sudo $0"
 
-# With sudo the data must stay the real user's, not root's.
+# Con sudo i dati devono restare dell'utente vero, non di root.
 OWNER_UID="${SUDO_UID:-$(id -u)}"
 OWNER_GID="${SUDO_GID:-$(id -g)}"
 if [ "$OWNER_UID" = 0 ]; then OWNER_UID=1000 OWNER_GID=1000; fi
 start_log "$DIR/install.log"
 if [ -n "$LOG" ] && [ "$(id -u)" = 0 ]; then chown "$OWNER_UID:$OWNER_GID" "$LOG"; fi
 
-# -------------------------------------------------------------------- update
+# ------------------------------------------------------------- aggiornamento
 if [ "$UPDATE" = 1 ]; then
   say "Scarico la versione nuova" "Downloading the new version"
   [ -e "$ROOT/.git" ] ||
@@ -147,7 +147,7 @@ if [ "$UPDATE" = 1 ]; then
   # shellcheck source=install/aggiorna.sh
   . "$ROOT/install/aggiorna.sh"
   pull_source "$ROOT" || fail "Aggiornamento non riuscito." "Update failed."
-  # The script just downloaded starts over, with the same options.
+  # Riparte lo script appena scaricato, con le stesse opzioni.
   set --
   [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
   [ -z "$PORT" ] || set -- "$@" --port "$PORT"
@@ -162,10 +162,10 @@ fi
 
 cd "$DIR"
 
-# -------------------------------------------------------------- configuration
-# Value of an active line of .env (empty if missing or commented out).
+# ------------------------------------------------------------- configurazione
+# Valore di una riga attiva di .env (vuoto se manca o è commentata).
 value() { if [ -f .env ]; then sed -n "s/^$1=//p" .env | tail -1; fi; }
-# Writes a variable only where needed: active line, commented line or at the end.
+# Scrive una variabile solo dove serve: riga attiva, riga commentata o in fondo.
 put() {
   if [ "$DRY" = 1 ]; then info ".env: $1"; return; fi
   local tmp; tmp="$(mktemp ./.env.XXXXXX)"
@@ -175,14 +175,14 @@ put() {
     END { at = on ? on : off
       for (i = 1; i <= NR; i++) print (i == at ? k "=" v : line[i])
       if (!at) print k "=" v }' .env > "$tmp"
-  # `cat` and not `mv`: the file's owner and permissions stay.
+  # `cat` e non `mv`: restano proprietario e permessi del file.
   cat "$tmp" > .env
   rm -f "$tmp"
   info ".env: $1"
 }
 
-# ----------------------------------------------------------- guided procedure
-# For each step: label_X (name), value_X (what holds now), step_X (the question; 1 = back).
+# ---------------------------------------------------------- procedura guidata
+# Per ogni passo: label_X (nome), value_X (che cosa vale adesso), step_X (la domanda; 1 = indietro).
 label_port() { txt "Porta del server" "Server port"; }
 value_port() { printf '%s' "$PORT"; }
 step_port() {
@@ -194,7 +194,7 @@ value_recordings() { if [ "${RECORDINGS:-default}" = default ]; then printf '%s'
 step_recordings() {
   local now=inside dir=/mnt/recordings
   [ "${RECORDINGS:-default}" = default ] || now=other dir="$RECORDINGS"
-  if [ -f "$OVERRIDE" ] && ! ours_override; then return 0; fi # written by whoever uses the server
+  if [ -f "$OVERRIDE" ] && ! ours_override; then return 0; fi # l'ha scritto chi usa il server
   while :; do
     ui_menu "$(txt "Dove salvare le registrazioni" "Where to save the recordings")" \
       "$(txt "Con le registrazioni in un'altra cartella, il backup di server/ resta piccolo ma non le comprende." \
@@ -216,14 +216,14 @@ step_zone() {
 label_worldlive() { printf 'WorldLiveTV'; }
 value_worldlive() { if [ "$WLTV" = 1 ]; then txt Sì Yes; else printf No; fi; }
 step_worldlive() {
-  [ -z "$(value PALINSESTRA_WLTV_URL)" ] || { WLTV=1; return 0; } # chosen in the past: it stays
+  [ -z "$(value PALINSESTRA_WLTV_URL)" ] || { WLTV=1; return 0; } # scelto in passato: resta
   ui_yes "$(txt "Canali WorldLiveTV" "WorldLiveTV channels")" \
     "$(txt "Aggiunge il componente che apre le playlist WorldLiveTV. Se non sai che cosa sono, rispondi No: si aggiunge anche dopo." \
       "Adds the component that opens the WorldLiveTV playlists. If you do not know them answer No: it can be added later.")" "$WLTV" || return 1
   WLTV="$VALUE"
 }
 ours_override() { [ -f "$OVERRIDE" ] && grep -qF "$OVERRIDE_MARK" "$OVERRIDE"; }
-# old_folder NAME: the folder chosen in the past with --NAME.
+# old_folder NOME: la cartella scelta in passato con --NOME.
 old_folder() { if ours_override; then sed -n "s|^ *- \(/.*\):/data/$1\(:.*\)\{0,1\}\$|\1|p" "$OVERRIDE"; fi; }
 if [ "$WIZARD" = 1 ]; then
   # shellcheck source=install/wizard.sh
@@ -236,7 +236,7 @@ if [ "$WIZARD" = 1 ]; then
   case "$ZONE" in "" | Etc/UTC | UTC) ZONE=Europe/Rome ;; esac
   RECORDINGS="${RECORDINGS:-$(old_folder recordings)}"
   [ -z "$(value PALINSESTRA_WLTV_URL)" ] || WLTV=1
-  # shellcheck disable=SC2034 # wizard.sh uses it
+  # shellcheck disable=SC2034 # la usa wizard.sh
   WIZARD_MORE=()
   wizard_run recordings port zone worldlive
 fi
@@ -267,7 +267,7 @@ if [ "$WLTV" = 1 ]; then
     put PALINSESTRA_WLTV_TOKEN "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
   fi
 elif [ -n "$(value PALINSESTRA_WLTV_URL)" ]; then
-  WLTV=1 # chosen in the past: an update does not turn it off
+  WLTV=1 # scelto in passato: un aggiornamento non lo spegne
 fi
 
 RUN_UID="$(value PUID)"; RUN_UID="${RUN_UID:-$OWNER_UID}"
@@ -279,9 +279,8 @@ for d in data secrets data-wltv; do
 done
 [ "$DRY" = 1 ] || chmod 700 secrets 2>/dev/null || true
 
-# Folders elsewhere: Docker reads this second file by itself. The one written by hand is not
-# touched.
-can_use() { # FOLDER read|write
+# Cartelle altrove: Docker legge da solo questo secondo file. Quello scritto a mano non si tocca.
+can_use() { # CARTELLA read|write
   local do=(touch "$1/.palinsestra-test-$$")
   [ "$2" = write ] || do=(test -r "$1" -a -x "$1")
   if [ "$(id -u)" = 0 ]; then setpriv --reuid "$RUN_UID" --regid "$RUN_GID" --clear-groups "${do[@]}" 2>/dev/null || return 1
@@ -290,7 +289,7 @@ can_use() { # FOLDER read|write
   rm -f "$1/.palinsestra-test-$$"
 }
 VOLUMES="" changed=0
-# link_folder NAME FOLDER read|write TITLE ENGLISH-TITLE
+# link_folder NOME CARTELLA read|write TITOLO TITOLO-INGLESE
 link_folder() {
   local old dir="$2"; old="$(old_folder "$1")"
   [ -n "$dir" ] || dir="$old"
@@ -336,12 +335,12 @@ if [ "$changed" = 1 ]; then
   fi
 fi
 
-# ------------------------------------------------------- earlier volumes
-# The project's compose file has never used volumes, but whoever started the image by hand or
-# changed its configuration may have the data in a Docker volume. Its content is copied into the
-# folders, with the container stopped; the volume stays where it is, as a safety copy.
+# ------------------------------------------------------- volumi di prima
+# Il file compose del progetto non ha mai usato volumi, ma chi ha avviato l'immagine a mano o ne ha
+# cambiato la configurazione può avere i dati in un volume di Docker. Se ne copia il contenuto nelle
+# cartelle, a contenitore fermo; il volume resta dov'è, come copia di sicurezza.
 is_empty() { [ ! -d "$1" ] || [ -z "$(ls -A "$1" 2>/dev/null)" ]; }
-# in_volume VOLUME FOLDER COMMAND: runs it as root with the volume in /da (read-only) and the folder in /a.
+# in_volume VOLUME CARTELLA COMANDO: lo esegue da root con il volume in /da (sola lettura) e la cartella in /a.
 in_volume() {
   docker run --rm --user 0:0 --network none --entrypoint sh -v "$1:/da:ro" -v "$DIR/$2:/a:Z" palinsestra-server -c "$3"
 }
@@ -365,12 +364,12 @@ import_volumes() {
       fi
       info "Li copio in $DIR/$folder" "Copying them to $DIR/$folder"
       [ "$DRY" = 0 ] || continue
-      # With the container stopped the copy is consistent, SQLite database included.
+      # A contenitore fermo la copia è coerente, archivio SQLite compreso.
       was="$(docker inspect -f '{{.State.Running}}' "$id")"
       docker stop "$id" >/dev/null
-      # .copia is the name used until 30/12/2026.
+      # .copia è il nome usato fino al 30/12/2026.
       if [ -d "$folder.copia" ] && [ ! -e "$folder.copy" ]; then mv "$folder.copia" "$folder.copy"; fi
-      # First in a temporary folder: if it is interrupted halfway, next time it starts again.
+      # Prima in una cartella provvisoria: se si interrompe a metà, la prossima volta si ricomincia.
       if ! mkdir -p "$folder.copy" || ! in_volume "$volume" "$folder.copy" "set -e
           find /a -mindepth 1 -delete; cp -a /da/. /a/
           sums() { cd \"\$1\"; find . -type f -exec sha256sum {} + | sort -k 2; }
@@ -382,7 +381,7 @@ import_volumes() {
       fi
       info "✓ Copiati e ricontrollati uno per uno" "✓ Copied and checked one by one"
       moved="$moved $volume" old="$old $id"
-      # The previous container must not restart and take the port.
+      # Il contenitore di prima non deve ripartire e occupare la porta.
       docker update --restart no "$id" >/dev/null 2>&1 || true
     done <<LIST
 $(docker inspect -f '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{.Destination}}{{println}}{{end}}{{end}}' "$id")
@@ -391,11 +390,14 @@ LIST
 }
 moved="" old=""
 
-# ---------------------------------------------------------------------- start
+# ---------------------------------------------------------------------- avvio
 say "2/3 · Costruisco e avvio (la prima volta possono volerci diversi minuti)" \
   "2/3 · Building and starting (the first time this can take several minutes)"
 if [ "$WLTV" = 1 ]; then set -- --profile wltv; else set --; fi
-# --pull: the base images (Dart, Debian) are up to date too.
+# --pull: anche le immagini di base (Dart, Debian) sono quelle aggiornate.
+# Che versione è e come si aggiorna: lo mostra la pagina di amministrazione (vedi server/Dockerfile).
+PALINSESTRA_INSTALL="$(server_origin "$ROOT" docker "$ROOT/install/server-docker.sh --update")"
+export PALINSESTRA_INSTALL
 work "Costruisco il server" "Building the server" docker compose "$@" build --pull ||
   fail "La costruzione non è riuscita." "The build failed."
 import_volumes

@@ -7,6 +7,10 @@ Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto.
 - [x] Windows vero: `install/app.ps1` compila e installa, l'app parte e funziona
 - [ ] Windows: comando unico incollato nel Prompt dei comandi e in PowerShell (corretto il 28/12, mai provato su Windows vero)
 - [ ] Windows: `-Update`, aggiornamento dall'app, registrazioni
+- [ ] Aggiornatori in vista (31/12, richiesta utente): pulsante **Aggiornamenti** nella barra dell'app con versione, passi ed esito
+      (provato solo nei test); nel server **Amministrazione › Aggiornamenti** con **Aggiorna adesso** via `palinsestra-update.path`
+      (mai provato con systemd vero: serve un giro sul Proxmox di casa) e, con Docker, il comando da copiare (immagine mai costruita
+      con `PALINSESTRA_INSTALL`); TV LG e Android mostrano solo versione e come si aggiorna
 - [ ] Canali veri: visione, pausa, registrazione breve e lunga, WorldLiveTV
 - [x] Mac vero (macOS 27.3): `install/app.sh` compila, l'app parte, canali veri di una lista gratuita e flusso diretto 4K
 - [ ] Mac: `--update`, aggiornamento dall'app, registrazioni, VPN, canali DRM · Android/Android TV: compilati, mai avviati · iPhone: mai compilato

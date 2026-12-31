@@ -24,6 +24,13 @@ WLTV_DEST=/opt/palinsestra-wltv
 WLTV_UNIT=/etc/systemd/system/palinsestra-wltv.service
 WLTV_ENV=/etc/palinsestra/worldlivetv.env
 TOOLS=/opt/palinsestra-build
+# Aggiornamento chiesto dalla pagina di amministrazione: il server lascia il file REQUEST, systemd lo vede
+# (UPDATE_PATH) e avvia questo script come amministratore (UPDATE_UNIT), sempre e solo con --update.
+# A che punto si è lo si scrive in UPDATE_DIR, che il server può leggere ma non cambiare.
+REQUEST="$DATA/update-request"
+UPDATE_DIR=/var/lib/palinsestra-update
+UPDATE_UNIT=/etc/systemd/system/palinsestra-update.service
+UPDATE_PATH=/etc/systemd/system/palinsestra-update.path
 
 # shellcheck source=install/comune.sh
 . "$ROOT/install/comune.sh"
@@ -79,6 +86,11 @@ with the options stays after updates too.
 EOF
   fi
 }
+
+# Avviato dalla pagina: PALINSESTRA_UPDATE_STATUS è la cartella dove raccontare i passi e l'esito.
+STATUS="${PALINSESTRA_UPDATE_STATUS:-}"
+step() { [ -z "$STATUS" ] || printf '%s' "$1" >"$STATUS/state"; }
+[ -z "$STATUS" ] || trap 'if [ $? = 0 ]; then step "done"; else step failed; fi' EXIT
 
 REMOVE=0 UPDATE=0 WLTV=0 PORT="" RECORDINGS="" BACKUPS="" PLAYLISTS="" WIZARD=0
 # set_option OPTION VALUE: checks the value and keeps it. It applies to the options on the command
@@ -207,6 +219,8 @@ if [ "$REMOVE" = 1 ]; then
     run systemctl disable --now palinsestra-wltv
     run rm -rf "$WLTV_UNIT" "$WLTV_DEST" "$WLTV_ENV"
   fi
+  if [ -f "$UPDATE_PATH" ]; then run systemctl disable --now palinsestra-update.path; fi
+  run rm -rf "$UPDATE_PATH" "$UPDATE_UNIT" "$UPDATE_DIR" "$REQUEST"
   run rm -f "$DROPIN/10-port.conf" "$DROPIN/10-recordings.conf" "$DROPIN/10-backups.conf" "$DROPIN/10-playlists.conf" "$DROPIN/10-worldlivetv.conf" "$DROPIN/10-porta.conf" "$DROPIN/10-registrazioni.conf"
   # Only if empty: whoever used `systemctl edit` finds their choices again.
   [ "$DRY" = 1 ] || rmdir "$DROPIN" "$(dirname "$WLTV_ENV")" 2>/dev/null || true
@@ -221,6 +235,7 @@ start_log /var/log/palinsestra-install.log
 # ------------------------------------------------------------------ update
 if [ "$UPDATE" = 1 ]; then
   say "Scarico la versione nuova" "Downloading the new version"
+  step download
   [ -e "$ROOT/.git" ] ||
     die "Questa cartella viene da uno ZIP, che non si può aggiornare: vedi docs/guide/installare-server.md, «Aggiornare»." \
       "This folder comes from a ZIP, which cannot be updated: see docs/guide/installare-server.md, «Aggiornare» (in Italian)."
@@ -287,6 +302,7 @@ if { [ -n "${new_port:-}" ] || ! systemctl is-active --quiet palinsestra; } && (
 fi
 
 say "1/4 · Pacchetti" "1/4 · Packages"
+step packages
 work "Aggiorno l'elenco dei pacchetti" "Refreshing the package list" apt-get update -q ||
   fail "L'elenco dei pacchetti non si aggiorna: controlla la connessione." \
     "The package list could not be refreshed: check the connection."
@@ -348,6 +364,7 @@ check_folder "$BACKUPS" "Cartella delle copie di sicurezza" "Backup folder"
 check_folder "$PLAYLISTS" "Cartella delle playlist" "Playlist folder" read
 
 say "2/4 · Dart $DART_VERSION"
+step tools
 case "$(uname -m)" in
   x86_64) arch=x64 hash=a3adc63537fd9b84a3cc53bd3efff002f9360afb73ca9da6c43e1295e1b1051c ;;
   aarch64) arch=arm64 hash=7558b59d3e4c1155a18227a57cbeef7d03169037cb56c08a7e09dca0b80bf8f5 ;;
@@ -384,6 +401,7 @@ sha256() { sha256sum "$1" | cut -d' ' -f1; } # for go.sh
 . "$ROOT/install/go.sh"
 
 say "3/4 · Compilo il server" "3/4 · Building the server"
+step build
 out="$TOOLS/output"
 run rm -rf "$out"
 # Package cache inside the tools folder, not in root's home.
@@ -398,10 +416,51 @@ work "Compilo Palinsestra Server" "Building Palinsestra Server" "$SDK/bin/dart" 
 build_vpn "$out/bundle/bin/palinsestra-vpn"
 
 say "4/4 · Installo e avvio" "4/4 · Installing and starting"
+step install
 if [ -f "$UNIT" ]; then run systemctl stop palinsestra; fi
 run rm -rf "$DEST"
 run mv "$out/bundle" "$DEST"
 run cp "$ROOT/LICENSE" "$DEST/"
+# Che versione è e come si aggiorna: lo mostra la pagina di amministrazione.
+if [ "$DRY" = 0 ]; then server_origin "$ROOT" linux "sudo $ROOT/install/server-linux.sh --update" >"$DEST/install.json"; fi
+# «Aggiorna adesso» dalla pagina: solo da un clone, e solo se il percorso si può scrivere tale e quale in systemd.
+case "$ROOT" in
+  *[!A-Za-z0-9._/-]*) page_update=0 ;;
+  *) if [ -e "$ROOT/.git" ]; then page_update=1; else page_update=0; fi ;;
+esac
+if [ "$page_update" = 1 ]; then
+  run install -d -m 750 -g palinsestra "$UPDATE_DIR"
+  write_file "$UPDATE_UNIT" 644 <<EOF
+# Written by install/server-linux.sh. Started by palinsestra-update.path, never by hand.
+[Unit]
+Description=Palinsestra Server: update asked from the administration page
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+Environment=PALINSESTRA_LANG=it
+Environment=PALINSESTRA_UPDATE_STATUS=$UPDATE_DIR
+ExecStartPre=/bin/rm -f $REQUEST
+ExecStart=/bin/bash $ROOT/install/server-linux.sh --update
+StandardOutput=truncate:$UPDATE_DIR/log.txt
+StandardError=inherit
+EOF
+  write_file "$UPDATE_PATH" 644 <<EOF
+# Written by install/server-linux.sh. The server only leaves an empty file; what runs is always the
+# same command, in palinsestra-update.service.
+[Unit]
+Description=Palinsestra Server: watches for an update asked from the administration page
+
+[Path]
+PathExists=$REQUEST
+
+[Install]
+WantedBy=multi-user.target
+EOF
+elif [ -f "$UPDATE_PATH" ]; then
+  run systemctl disable --now palinsestra-update.path
+  run rm -rf "$UPDATE_PATH" "$UPDATE_UNIT" "$UPDATE_DIR"
+fi
 run install -m 644 "$ROOT/server/palinsestra.service" "$UNIT"
 # The Italian names used until 30/12/2026: the choices they contain stay valid.
 rename_dropin() { if [ -f "$DROPIN/$1" ]; then run mv "$DROPIN/$1" "$DROPIN/$2"; fi; }
@@ -462,6 +521,11 @@ run systemctl daemon-reload
   fail "Il componente WorldLiveTV non si avvia." "The WorldLiveTV component does not start."
 work "Avvio il server" "Starting the server" systemctl enable --now palinsestra ||
   fail "Il server non si avvia." "The server does not start."
+# Una richiesta rimasta lì da prima non deve far ripartire subito un altro aggiornamento.
+if [ "$page_update" = 1 ]; then
+  run rm -f "$REQUEST"
+  run systemctl enable --quiet --now palinsestra-update.path
+fi
 [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
   "This was only a dry run: nothing was changed."; exit 0; }
 
@@ -481,7 +545,8 @@ ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 say "✓ Palinsestra Server è acceso" "✓ Palinsestra Server is running"
 info "Apri dal browser:  http://${ip:-indirizzo-di-questa-macchina}:$port" \
   "Open in your browser:  http://${ip:-address-of-this-machine}:$port"
-if [ -r "$DATA/server-token" ]; then info "Token per entrare: $(cat "$DATA/server-token")" \
+# Mai nel registro che legge la pagina.
+if [ -z "$STATUS" ] && [ -r "$DATA/server-token" ]; then info "Token per entrare: $(cat "$DATA/server-token")" \
   "Sign-in token: $(cat "$DATA/server-token")"; fi
 [ "$WLTV" = 0 ] || systemctl is-active --quiet palinsestra-wltv ||
   info "! Il componente WorldLiveTV non è partito: journalctl -u palinsestra-wltv dice perché. Il resto funziona." \

@@ -21,6 +21,8 @@ final class ServerConfig {
     this.backupEvery = const Duration(hours: 24),
     this.backupKeep = 7,
     this.minFreeGb = 5,
+    this.installFile,
+    this.updateDir = '/var/lib/palinsestra-update',
   });
 
   factory ServerConfig.fromEnvironment([Map<String, String>? environment]) {
@@ -70,6 +72,9 @@ final class ServerConfig {
       backupEvery: Duration(hours: number(envBackupHours, 24, min: 0)),
       minFreeGb: number(envMinFreeGb, 5, min: 1),
       backupKeep: number(envBackupKeep, 7, min: 1),
+      // Accanto al programma: <cartella>/bin/palinsestra_server.
+      installFile:
+          '${File(Platform.resolvedExecutable).parent.parent.path}/install.json',
     );
   }
 
@@ -111,4 +116,11 @@ final class ServerConfig {
 
   /// GB da lasciare sempre liberi nel disco delle registrazioni.
   final int minFreeGb;
+
+  /// Dove gli script scrivono da quale versione viene il server.
+  final String? installFile;
+
+  /// Dove lo script racconta l'aggiornamento chiesto dalla pagina: una
+  /// cartella dell'amministratore, che il server può solo leggere.
+  final String updateDir;
 }

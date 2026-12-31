@@ -14,6 +14,7 @@ export 'src/convert.dart';
 export 'src/server.dart';
 export 'src/settings.dart';
 export 'src/tv.dart';
+export 'src/updates.dart';
 export 'src/users.dart';
 export 'src/vault.dart';
 export 'src/vpn_keys.dart';

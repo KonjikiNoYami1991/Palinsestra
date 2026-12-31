@@ -679,6 +679,14 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         shared: true,
         build: (context) => UpdateSection(updater: x.updater),
       ),
+    if (scope.tools case final x? when !x.computer)
+      SettingEntry(
+        SettingsSection.updates,
+        'Aggiornamenti',
+        keywords: 'versione nuova aggiorna installa',
+        shared: true,
+        build: (context) => const MobileUpdateInfo(),
+      ),
   ];
 }
 

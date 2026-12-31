@@ -290,6 +290,7 @@ if ($Update) {
 
 # -------------------------------------------------------- required programs
 Say '1/4 - Programmi necessari' '1/4 - Required programs'
+Set-State 'tools'
 Install-Git
 
 # The same requirements Flutter checks (visual_studio.dart): the C++ workload, not just the single

@@ -305,14 +305,22 @@ non c'è: usa quella del sistema. Si registra **solo con l'app aperta e in primo
 
 ## 🔄 Aggiornare
 
-**Fa tutto l'app.** All'apertura e ogni 6 ore controlla se c'è una versione nuova e te lo dice sopra l'elenco dei canali:
+**Fa tutto l'app, senza terminale.** Nella barra sopra l'elenco dei canali c'è sempre il pulsante **Aggiornamenti** (una
+freccia verso il basso dentro un riquadro). All'apertura e ogni 6 ore l'app controlla da sola: quando c'è una versione nuova
+sul pulsante compare un pallino e sopra i canali un avviso.
 
-1. Premi **Aggiorna**. L'app prepara la versione nuova su questo computer: ci vuole qualche minuto e intanto puoi guardare.
-2. Quando è pronta premi **Riavvia adesso**: Palinsestra si chiude e si riapre aggiornata. Oppure premi **Più tardi**: si
-   installa da sola quando la chiudi.
+1. Premi **Aggiorna**, nell'avviso o nella finestra che apre il pulsante. L'app prepara la versione nuova su questo
+   computer: ci vuole qualche minuto e intanto puoi guardare. La finestra dice a che passo è (1 di 3: scarica; 2: prepara
+   gli strumenti; 3: compila, la parte più lunga) e da quanti minuti lavora.
+2. Quando è pronta premi **Riavvia adesso**: Palinsestra si chiude e si riapre aggiornata, e te lo conferma con un avviso.
+   Oppure premi **Più tardi**: si installa da sola quando la chiudi.
 
-Se qualcosa non riesce, resta la versione di prima e l'app ti dice perché. Il controllo si spegne in **Impostazioni →
-Aggiornamenti**, dove c'è anche **Controlla adesso**. Funziona se hai installato con lo script da una copia scaricata con
+La stessa finestra, che si apre anche da **Aiuto → Aggiornamenti…** (su Mac dal menù **Palinsestra**) e da **Impostazioni →
+Aggiornamenti**, mostra la **versione installata**, quella nuova con l'elenco delle modifiche, l'ora dell'ultimo controllo
+e **Controlla adesso**. Lì si spegne anche il controllo automatico.
+
+Se qualcosa non riesce, resta la versione di prima: l'app dice perché in parole semplici e mostra il comando da usare se
+proprio non ne vuole sapere. Funziona se hai installato con lo script da una copia scaricata con
 Git, come fanno i comandi di questa pagina.
 
 > [!NOTE]

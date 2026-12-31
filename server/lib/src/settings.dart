@@ -39,6 +39,7 @@ final class ServerSettings {
     'backupHours': (0, 24 * 90),
     'backupKeep': (1, 365),
     'maxConversions': (0, 16),
+    'updateHours': (0, 720),
   };
 
   String get recordingsDir =>
@@ -55,6 +56,11 @@ final class ServerSettings {
   int get maxConversions =>
       _saved['maxConversions'] as int? ?? defaultMaxConversions;
   static const defaultMaxConversions = 2;
+
+  /// Ogni quante ore chiedere a GitHub se c'è una versione nuova (zero =
+  /// mai).
+  int get updateHours => _saved['updateHours'] as int? ?? defaultUpdateHours;
+  static const defaultUpdateHours = 6;
 
   /// Zero = mai.
   int get backupHours =>
@@ -122,6 +128,7 @@ final class ServerSettings {
     'backupHours': _config.backupEvery.inHours,
     'backupKeep': _config.backupKeep,
     'maxConversions': defaultMaxConversions,
+    'updateHours': defaultUpdateHours,
   };
 
   Map<String, Object?> toJson() => {
@@ -132,6 +139,7 @@ final class ServerSettings {
     'backupHours': backupHours,
     'backupKeep': backupKeep,
     'maxConversions': maxConversions,
+    'updateHours': updateHours,
     'defaults': _defaults,
   };
 }

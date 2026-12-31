@@ -29,6 +29,10 @@ COPY --from=vpn /palinsestra-vpn /opt/palinsestra/bin/
 COPY LICENSE /opt/palinsestra/
 COPY third_party/mpegts/LICENSE /opt/palinsestra/LICENSE.mpegts
 COPY third_party/hls/LICENSE /opt/palinsestra/LICENSE.hls
+# Che versione è (JSON, da install/server-docker.sh): la pagina di amministrazione la mostra e dice
+# se ce n'è una nuova. Senza, il server funziona lo stesso.
+ARG PALINSESTRA_INSTALL=""
+RUN if [ -n "$PALINSESTRA_INSTALL" ]; then printf '%s\n' "$PALINSESTRA_INSTALL" > /opt/palinsestra/install.json; fi
 ENV PALINSESTRA_DATA_DIR=/data
 # Utente non root; con compose si cambia con `user: PUID:PGID`.
 RUN mkdir /data && chown 1000:1000 /data

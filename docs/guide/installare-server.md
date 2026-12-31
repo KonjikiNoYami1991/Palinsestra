@@ -226,7 +226,33 @@ Poi `systemctl restart palinsestra`. La cartella deve essere scrivibile dall'ute
 
 ## 🔄 Aggiornare
 
-Incolla di nuovo lo stesso comando dell'installazione. Oppure, dalla cartella `Palinsestra`:
+**Dalla pagina, senza terminale.** In **Amministrazione › Aggiornamenti** il server mostra la versione installata e, ogni
+6 ore, chiede a GitHub se ce n'è una nuova: quando c'è lo dice anche in cima alla **Panoramica**.
+
+- **Strada B e Proxmox:** premi **Aggiorna adesso**. La pagina mostra i passi (1 di 5 … 5 di 5); intanto il server
+  continua a funzionare, e solo alla fine si riavvia per qualche secondo. Se c'è una registrazione in corso il pulsante
+  aspetta che finisca. Alla fine la pagina si ricarica da sola con la versione nuova.
+- **Strada A, Docker:** un container non può ricostruire se stesso, quindi la pagina ti mostra il comando da copiare e
+  lanciare sul computer che lo ospita.
+
+> [!NOTE]
+> Se hai installato il server prima di questa novità (31 dicembre 2026), aggiornalo ancora una volta col comando qui
+> sotto: dalla volta dopo c'è il pulsante.
+
+<details>
+<summary>Come fa il pulsante, e come toglierlo</summary>
+
+Il server gira senza permessi di amministratore e non li ottiene: quando premi il pulsante lascia soltanto un file vuoto
+tra i suoi dati. Se ne accorge systemd (`palinsestra-update.path`), che avvia come amministratore sempre e solo lo
+script d'installazione con `--update`, quello della cartella da cui hai installato. Dalla pagina non si può far eseguire
+nient'altro. Chi può premere il pulsante è chi ha il token di amministrazione.
+
+Per toglierlo: `sudo systemctl disable --now palinsestra-update.path`. La pagina continua a dire se c'è una versione
+nuova e mostra il comando.
+
+</details>
+
+**Col comando.** Incolla di nuovo lo stesso comando dell'installazione. Oppure, dalla cartella `Palinsestra`:
 
 | Strada | Comando |
 |---|---|

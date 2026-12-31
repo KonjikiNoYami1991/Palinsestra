@@ -269,6 +269,7 @@ fi
 
 # -------------------------------------------------------- required programs
 say "1/4 · Programmi necessari" "1/4 · Required programs"
+step tools
 if [ "$PLATFORM" = linux ]; then
   # The build looks for compiler and libraries; `requests` is for the WorldLiveTV channels.
   missing=""

@@ -154,7 +154,8 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `POST rules/preview` | che cosa registrerebbe una regola, senza salvarla |
 | `PUT rules/<id>` · `DELETE rules/<id>` | sostituisce · elimina (le registrazioni fatte restano) |
 | `GET search?q=` | trasmissioni dei prossimi 14 giorni |
-| `GET settings` · `PATCH settings` | impostazioni generali (`recordingsDir`, `minFreeGb`, `marginBefore`, `marginAfter`, `backupHours`, `backupKeep`, `maxConversions`: video convertiti insieme per i browser, 0-16; `null` = valore di partenza) |
+| `GET update` · `POST update/check` · `POST update/run` | versione installata (`install.json` accanto al programma), versioni nuove chieste a GitHub, e richiesta di aggiornare: un file vuoto che `palinsestra-update.path` raccoglie (solo systemd; rifiutata durante una registrazione) |
+| `GET settings` · `PATCH settings` | impostazioni generali (`recordingsDir`, `minFreeGb`, `marginBefore`, `marginAfter`, `backupHours`, `backupKeep`, `updateHours`, `maxConversions`: video convertiti insieme per i browser, 0-16; `null` = valore di partenza) |
 | `GET users` · `POST users` | elenco con gli indirizzi · aggiungi (`name`) |
 | `PATCH users/<id>` · `DELETE users/<id>` | modifica (`name`, `hiddenGroups`, `recordings`, `films`, `record`, `providerLinks`) · elimina |
 | `POST control` | permesso di registrare (`control`) per chi guarda con `token` |

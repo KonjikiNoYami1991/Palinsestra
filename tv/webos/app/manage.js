@@ -14,6 +14,14 @@
   let state = null, queue = Promise.resolve(), pending = 0, timer = null;
   let undo = null;     // l'ultimo spostamento: { text, action, data }
   let pairing = null;  // si vede il codice: quanti dispositivi c'erano prima
+  // Il numero di versione sta in appinfo.json, accanto alla pagina.
+  let version = '';
+  try {
+    const x = new XMLHttpRequest();
+    x.open('GET', 'appinfo.json');
+    x.onload = () => { try { version = String(JSON.parse(x.responseText).version || ''); } catch (e) { /* resta vuota */ } };
+    x.send();
+  } catch (e) { /* resta vuota */ }
 
   const count = (n, one, many) => (n === 1 ? '1 ' + one : n.toLocaleString('it-IT') + ' ' + many);
   const channelsOf = (n) => count(n, 'canale', 'canali');
@@ -217,6 +225,10 @@
         ...(state.history && state.lists.length > 1 ? [{ key: 'cronologia', name: 'Cronologia dell\'ordine delle playlist', open: () => pastPage() }] : []),
         { key: 'dispositivi', name: 'Gestisci dal telefono o dal computer', right: state.devices.length ? count(state.devices.length, 'collegato', 'collegati') : '', open: () => (state.devices.length ? devicesPage() : pair()) },
         { key: 'server', name: 'Usa un server Palinsestra', open: () => { stop(); host.settings(); } },
+        {
+          key: 'versione', name: 'Versione e aggiornamenti', right: version,
+          open: () => choose('Versione e aggiornamenti', 'Versione installata: ' + (version || 'non si sa') + '\n\nSulla TV Palinsestra non si aggiorna da sola e non può controllare se c\'è una versione nuova. Per aggiornarla installa il file nuovo sopra questa, dal computer o dal server, con «Installa su una TV o un telefono». Liste e scelte restano.', [['Ho capito', null]], 0),
+        },
       ])),
       empty: 'Un momento…',
       closed: () => { clearTimeout(timer); if (state && !state.lists.length) host.settings(); },

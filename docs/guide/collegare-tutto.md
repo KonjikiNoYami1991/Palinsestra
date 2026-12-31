@@ -177,10 +177,10 @@ il codice e accendi **Tieni uguali le playlist**. Vale mentre sono accese tutte 
 
 | Pezzo | Come si aggiorna |
 |---|---|
-| App sul computer | [da sola](installare-app.md#-aggiornare): avvisa e si installa con un clic |
-| Server | [di nuovo lo stesso comando](installare-server.md#-aggiornare) dell'installazione |
+| App sul computer | [da sola](installare-app.md#-aggiornare): avvisa e si installa con un clic; il pulsante **Aggiornamenti** è sempre nella barra |
+| Server | [dalla pagina](installare-server.md#-aggiornare), in **Amministrazione › Aggiornamenti**: un clic, oppure (con Docker) il comando da copiare |
 | TV LG con il server | l'interfaccia arriva dal server: aggiornato lui, è aggiornata lei |
-| TV LG da sola, Android TV, Fire TV, telefoni | di nuovo **Installa su una TV**, con il file nuovo |
+| TV LG da sola, Android TV, Fire TV, telefoni | di nuovo **Installa su una TV**, con il file nuovo. Non si aggiornano da sole e non avvisano: la versione installata si legge in **Impostazioni › Aggiornamenti** (sulla TV LG in **Gestisci › Versione e aggiornamenti**) |
 
 Aggiorna **prima il server**, poi il resto.
 
