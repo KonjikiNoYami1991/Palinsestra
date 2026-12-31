@@ -22,7 +22,7 @@ import 'playback.dart';
 import 'sleep_timer.dart';
 import 'tracks.dart';
 
-/// Quando usare comandi grandi, adatti alle dita, sui computer.
+/// When to use large, finger-friendly controls on computers.
 enum TouchUi {
   auto('Automatica'),
   always('Sempre'),
@@ -33,7 +33,7 @@ enum TouchUi {
   final String label;
 }
 
-/// Interfaccia da divano: video a tutto schermo e tutto col telecomando.
+/// Couch interface: full-screen video and everything by remote control.
 enum TvUi {
   auto('Automatica'),
   always('Sempre'),
@@ -44,17 +44,16 @@ enum TvUi {
   final String label;
 }
 
-/// Una persona che usa questa copia dell'app.
+/// A person who uses this copy of the app.
 typedef AppUser = ({String id, String name});
 
-/// Preferenze dell'interfaccia (tema, ordinamento, timer), salvate in un
-/// piccolo file JSON nella cartella dei dati. Niente credenziali né dati
-/// delle playlist: quelli stanno nel portachiavi e negli archivi.
+/// Interface preferences (theme, sorting, timer), saved in a small JSON file in
+/// the data folder. No credentials or playlist data: those live in the keychain
+/// and in the databases.
 ///
-/// Quelle legate al computer ([generalKeys]) valgono per tutti; le altre sono
-/// dell'utente attivo. Nel file le preferenze dell'utente principale restano
-/// al primo livello, come prima degli utenti; quelle degli altri stanno in
-/// `users`.
+/// Those tied to the computer ([generalKeys]) apply to everyone; the others
+/// belong to the active user. In the file, the main user's preferences stay at
+/// the top level, as before users existed; those of the others are in `users`.
 class AppSettings extends ChangeNotifier {
   AppSettings({
     this._themeMode = ThemeMode.dark,
@@ -115,8 +114,8 @@ class AppSettings extends ChangeNotifier {
            key: List.of(value),
        };
 
-  /// Legge [file]; se manca o è illeggibile si parte dai predefiniti (un
-  /// file rovinato non deve mai impedire l'avvio).
+  /// Reads [file]; if it is missing or unreadable it starts from the defaults
+  /// (a broken file must never prevent startup).
   static Future<AppSettings> load(File file) async {
     Map<String, Object?> data = const {};
     try {
@@ -125,7 +124,7 @@ class AppSettings extends ChangeNotifier {
         if (decoded is Map<String, Object?>) data = decoded;
       }
     } on Object {
-      // Predefiniti.
+      // Defaults.
     }
     return AppSettings._parse(data, file).._loadUsers(data);
   }
@@ -269,7 +268,7 @@ class AppSettings extends ChangeNotifier {
   static int _within(Object? v, int min, int max, int fallback) =>
       v is int && v >= min && v <= max ? v : fallback;
 
-  /// Preferenze generali: dipendono dal computer, non da chi guarda.
+  /// General preferences: they depend on the computer, not on who is watching.
   static const generalKeys = {
     'hardwareDecoding',
     'bufferSeconds',
@@ -294,7 +293,7 @@ class AppSettings extends ChangeNotifier {
   final List<AppUser> _users = [(id: mainUserId, name: _mainUserName)];
   String _active = mainUserId;
 
-  /// Preferenze degli utenti non attivi, come nel file.
+  /// Preferences of the inactive users, as in the file.
   final _others = <String, Map<String, Object?>>{};
 
   List<AppUser> get users => List.unmodifiable(_users);
@@ -330,8 +329,8 @@ class AppSettings extends ChangeNotifier {
     (u) => u.id != except && u.name.toLowerCase() == name.toLowerCase(),
   );
 
-  /// Nuovo utente, con le preferenze di partenza, che diventa quello attivo.
-  /// `null` se il nome c'è già.
+  /// New user, with the initial preferences, who becomes the active one. `null`
+  /// if the name already exists.
   AppUser? addUser(String name) {
     if (_nameTaken(name)) return null;
     final u = (id: 'u${DateTime.now().microsecondsSinceEpoch}', name: name);
@@ -341,7 +340,7 @@ class AppSettings extends ChangeNotifier {
     return u;
   }
 
-  /// `false` se il nome è già di un altro.
+  /// `false` if the name already belongs to someone else.
   bool renameUser(String id, String name) {
     final i = _users.indexWhere((u) => u.id == id);
     if (i < 0 || _nameTaken(name, except: id)) return false;
@@ -349,7 +348,7 @@ class AppSettings extends ChangeNotifier {
     return true;
   }
 
-  /// Elimina un utente e le sue preferenze (mai il principale).
+  /// Deletes a user and their preferences (never the main one).
   void removeUser(String id) {
     if (id == mainUserId || !_users.any((u) => u.id == id)) return;
     if (id == _active) switchUser(mainUserId);
@@ -368,8 +367,8 @@ class AppSettings extends ChangeNotifier {
   Map<String, Object?> _personal() =>
       _preferences()..removeWhere((k, _) => generalKeys.contains(k));
 
-  /// Copia le preferenze personali di [data], con gli stessi controlli della
-  /// lettura dal file.
+  /// Copies the personal preferences of [data], with the same checks as when
+  /// reading the file.
   void _takePersonal(Map<String, Object?> data) {
     final p = AppSettings._parse(data, null);
     _themeMode = p._themeMode;
@@ -411,11 +410,11 @@ class AppSettings extends ChangeNotifier {
     p.dispose();
   }
 
-  /// Solo le lingue proposte: un valore strano nel file vale "nessuna".
+  /// Only the languages offered: a strange value in the file means "none".
   static String? _language(Object? v) =>
       preferableLanguages.any((p) => p.$1 == v) ? v! as String : null;
 
-  /// Dove si salvano (`null`: solo in memoria, come nei test).
+  /// Where they are saved (`null`: in memory only, as in the tests).
   final File? file;
 
   ThemeMode _themeMode;
@@ -452,7 +451,7 @@ class AppSettings extends ChangeNotifier {
   final List<String> _recentSearches;
   Map<String, List<String>> _groupOrder;
 
-  /// Ordine personalizzato dei gruppi (vedi `LibraryController.groupOrder`).
+  /// Custom order of the groups (see `LibraryController.groupOrder`).
   Map<String, List<String>> get groupOrder => Map.unmodifiable(_groupOrder);
   set groupOrder(Map<String, List<String>> v) {
     if (_sameOrder(v, _groupOrder)) return;
@@ -462,13 +461,13 @@ class AppSettings extends ChangeNotifier {
     );
   }
 
-  /// Playlist e gruppi chiusi (vedi `LibraryController.closedGroups`).
+  /// Collapsed playlists and groups (see `LibraryController.closedGroups`).
   Set<String> _closedGroups;
   Set<String> get closedGroups => Set.unmodifiable(_closedGroups);
   set closedGroups(Set<String> v) =>
       _set(() => _closedGroups = {...v}, !setEquals(v, _closedGroups));
 
-  /// Numeri dati ai canali (vedi `LibraryController.numbers`).
+  /// Numbers given to channels (see `LibraryController.numbers`).
   Map<String, int> _channelNumbers;
   Map<String, int> get channelNumbers => Map.unmodifiable(_channelNumbers);
   set channelNumbers(Map<String, int> v) {
@@ -481,7 +480,7 @@ class AppSettings extends ChangeNotifier {
     Map<String, List<String>> b,
   ) => jsonEncode(a) == jsonEncode(b);
 
-  /// Solo le azioni con tasti diversi dai predefiniti.
+  /// Only the actions whose keys differ from the defaults.
   final Map<AppAction, List<LogicalKeyboardKey>> _keys;
   bool _volumeNormalization;
   AudioOutput _audioOutput;
@@ -497,34 +496,34 @@ class AppSettings extends ChangeNotifier {
   ThemeMode get themeMode => _themeMode;
   set themeMode(ThemeMode v) => _set(() => _themeMode = v, _themeMode != v);
 
-  /// Ordinamento della lista canali ricordato tra un avvio e l'altro.
+  /// Channel list sorting remembered from one start to the next.
   ChannelSort get channelSort => _channelSort;
   set channelSort(ChannelSort v) =>
       _set(() => _channelSort = v, _channelSort != v);
 
-  /// Cosa fa il timer di spegnimento alla fine.
+  /// What the sleep timer does at the end.
   SleepAction get sleepAction => _sleepAction;
   set sleepAction(SleepAction v) =>
       _set(() => _sleepAction = v, _sleepAction != v);
 
-  /// All'avvio riprende l'ultimo canale guardato.
+  /// At startup it resumes the last channel watched.
   bool get resumeLastChannel => _resumeLastChannel;
   set resumeLastChannel(bool v) =>
       _set(() => _resumeLastChannel = v, _resumeLastChannel != v);
 
-  /// All'inizio di un programma con promemoria passa da solo al suo canale
-  /// (solo se scelto: di base resta l'avviso).
+  /// When a programme with a reminder starts, it switches to its channel by
+  /// itself (only if chosen: by default there is just the notice).
   bool get reminderAutoSwitch => _reminderAutoSwitch;
   set reminderAutoSwitch(bool v) =>
       _set(() => _reminderAutoSwitch = v, _reminderAutoSwitch != v);
 
-  /// Decodifica hardware automatica; spenta = solo software.
+  /// Automatic hardware decoding; off = software only.
   bool get hardwareDecoding => _hardwareDecoding;
   set hardwareDecoding(bool v) =>
       _set(() => _hardwareDecoding = v, _hardwareDecoding != v);
 
-  /// Ultima disposizione del multiview (nome) e canali dei riquadri
-  /// (`ChannelKey.value`, `null` per un riquadro vuoto).
+  /// Last multiview layout (name) and tile channels (`ChannelKey.value`, `null`
+  /// for an empty tile).
   String? get multiviewLayout => _multiviewLayout;
   List<String?> get multiviewChannels => List.unmodifiable(_multiviewChannels);
 
@@ -535,22 +534,22 @@ class AppSettings extends ChangeNotifier {
       ..addAll(channels);
   }, true);
 
-  /// Secondi di flusso tenuti pronti (1 = predefinito di libmpv).
-  /// Proxy HTTP `host:porta` per playlist, guide e canali.
+  /// Seconds of stream kept ready (1 = libmpv default). HTTP proxy `host:port`
+  /// for playlists, guides and channels.
   String? get proxy => _proxy;
   set proxy(String? v) => _set(() => _proxy = v, _proxy != v);
 
-  /// Secondi di attesa per collegarsi.
+  /// Seconds to wait when connecting.
   static const networkTimeoutChoices = [10, 30, 60, 120];
   int get networkTimeout => _networkTimeout;
   set networkTimeout(int v) =>
       _set(() => _networkTimeout = v, _networkTimeout != v);
 
-  /// Come si presenta l'app ai server (`null` = Palinsestra).
+  /// How the app introduces itself to servers (`null` = Palinsestra).
   String? get userAgent => _userAgent;
   set userAgent(String? v) => _set(() => _userAgent = v, _userAgent != v);
 
-  /// Solo caratteri che possono stare in un'intestazione HTTP.
+  /// Only characters that can be in an HTTP header.
   static bool validUserAgent(String v) =>
       v.length <= 300 && RegExp(r'^[\x20-\x7e]+$').hasMatch(v);
 
@@ -573,36 +572,36 @@ class AppSettings extends ChangeNotifier {
   set bufferSeconds(int v) =>
       _set(() => _bufferSeconds = v, _bufferSeconds != v);
 
-  /// Cartella delle registrazioni (`null` = Video › Palinsestra).
+  /// Recordings folder (`null` = Videos › Palinsestra).
   String? get recordingsDir => _recordingsDir;
   set recordingsDir(String? v) =>
       _set(() => _recordingsDir = v, _recordingsDir != v);
 
-  /// GB da lasciare sempre liberi.
+  /// GB to always leave free.
   int get minFreeGb => _minFreeGb;
   set minFreeGb(int v) => _set(() => _minFreeGb = v, _minFreeGb != v);
 
-  /// Minuti in più prima e dopo ogni registrazione.
+  /// Extra minutes before and after each recording.
   int get marginBefore => _marginBefore;
   set marginBefore(int v) => _set(() => _marginBefore = v, _marginBefore != v);
   int get marginAfter => _marginAfter;
   set marginAfter(int v) => _set(() => _marginAfter = v, _marginAfter != v);
 
-  /// Memoria per pausa e riavvolgimento della diretta, in MB.
+  /// Memory for pausing and rewinding live TV, in MB.
   static const timeshiftChoices = [128, 512, 1024, 2048, 4096];
   int get timeshiftMb => _timeshiftMb;
   set timeshiftMb(int v) => _set(() => _timeshiftMb = v, _timeshiftMb != v);
 
-  /// Controlla da sola se c'è una versione nuova dell'app.
+  /// Checks by itself whether there is a new version of the app.
   bool get checkUpdates => _checkUpdates;
   set checkUpdates(bool v) => _set(() => _checkUpdates = v, _checkUpdates != v);
 
-  /// Qualità minima nei flussi a più varianti (risparmio di dati).
+  /// Lowest quality in multi-variant streams (saves data).
   bool get lowQuality => _lowQuality;
   set lowQuality(bool v) => _set(() => _lowQuality = v, _lowQuality != v);
 
-  /// L'utente sa che i canali di [service] si guardano col lettore ufficiale,
-  /// con le sue condizioni: si chiede una volta sola.
+  /// The user knows that the channels of [service] are watched with the
+  /// official player, under its terms: this is asked only once.
   bool acceptsOfficial(OfficialService service) =>
       _officialPlayers.contains(service.name);
   void acceptOfficial(OfficialService service) => _set(
@@ -610,82 +609,82 @@ class AppSettings extends ChangeNotifier {
     !acceptsOfficial(service),
   );
 
-  /// Rotella del mouse sul video: cambia canale invece del volume.
+  /// Mouse wheel over the video: changes channel instead of volume.
   bool get wheelZaps => _wheelZaps;
   set wheelZaps(bool v) => _set(() => _wheelZaps = v, _wheelZaps != v);
 
-  /// Colonna dei gruppi visibile (finestre larghe).
+  /// Groups column visible (wide windows).
   bool get showGroups => _showGroups;
   set showGroups(bool v) => _set(() => _showGroups = v, _showGroups != v);
 
-  /// Colonna dei canali visibile (non vale sul telefono, dove i canali stanno
-  /// sotto il video).
+  /// Channels column visible (does not apply on phones, where the channels are
+  /// below the video).
   bool get showChannels => _showChannels;
   set showChannels(bool v) => _set(() => _showChannels = v, _showChannels != v);
 
-  /// Gesti col dito sul video: volume, luminosità, canali, tempo.
+  /// Finger gestures on the video: volume, brightness, channels, time.
   bool get touchGestures => _touchGestures;
   set touchGestures(bool v) =>
       _set(() => _touchGestures = v, _touchGestures != v);
 
-  /// Comandi grandi, adatti alle dita (computer con lo schermo tattile).
+  /// Large, finger-friendly controls (computers with a touch screen).
   TouchUi get touchUi => _touchUi;
   set touchUi(TouchUi v) => _set(() => _touchUi = v, _touchUi != v);
 
-  /// Interfaccia per la TV (telecomando).
+  /// TV interface (remote control).
   TvUi get tvUi => _tvUi;
   set tvUi(TvUi v) => _set(() => _tvUi = v, _tvUi != v);
 
-  /// Permanenza della barra del canale: quella di partenza e la più lunga.
+  /// How long the channel bar stays: the initial value and the longest.
   static const defaultInfoBarSeconds = 5;
   static const maxInfoBarSeconds = 60;
 
-  /// Anticipo dell'avviso dei promemoria, in minuti.
+  /// Advance of the reminder notice, in minutes.
   static const reminderLeadChoices = [1, 2, 5, 10, 15];
   int get reminderLeadMinutes => _reminderLeadMinutes;
   set reminderLeadMinutes(int v) =>
       _set(() => _reminderLeadMinutes = v, _reminderLeadMinutes != v);
 
-  /// Secondi di visibilità della barra informazioni senza movimenti.
-  /// 0 = sempre visibile.
+  /// Seconds the information bar stays visible without movement. 0 = always
+  /// visible.
   int get infoBarSeconds => _infoBarSeconds;
   set infoBarSeconds(int v) =>
       _set(() => _infoBarSeconds = v, _infoBarSeconds != v);
 
-  /// La barra compare ovunque si muova il mouse, non solo vicino ai bordi.
+  /// The bar appears wherever the mouse moves, not only near the edges.
   bool get infoBarAnywhere => _infoBarAnywhere;
   set infoBarAnywhere(bool v) =>
       _set(() => _infoBarAnywhere = v, _infoBarAnywhere != v);
 
-  /// Allontanato il mouse, resta per tutti i secondi scelti invece di sparire
-  /// quasi subito.
+  /// Once the mouse moves away, it stays for all the chosen seconds instead of
+  /// disappearing almost at once.
   bool get infoBarStays => _infoBarStays;
   set infoBarStays(bool v) => _set(() => _infoBarStays = v, _infoBarStays != v);
 
-  /// Angolo e misura dei riquadri con gli altri canali.
+  /// Corner and size of the tiles with the other channels.
   PipCorner get pipCorner => _pipCorner;
   set pipCorner(PipCorner v) => _set(() => _pipCorner = v, _pipCorner != v);
   PipSize get pipSize => _pipSize;
   set pipSize(PipSize v) => _set(() => _pipSize = v, _pipSize != v);
 
-  /// Su quante casse far uscire l'audio.
+  /// How many speakers the audio is sent to.
   AudioOutput get audioOutput => _audioOutput;
   set audioOutput(AudioOutput v) =>
       _set(() => _audioOutput = v, _audioOutput != v);
 
-  /// Dolby Digital e DTS compressi, al sintoamplificatore.
+  /// Compressed Dolby Digital and DTS, to the AV receiver.
   bool get audioPassthrough => _audioPassthrough;
   set audioPassthrough(bool v) =>
       _set(() => _audioPassthrough = v, _audioPassthrough != v);
 
-  /// Secondi della barra (`null` = sempre visibile).
+  /// Seconds of the bar (`null` = always visible).
   Duration? get _infoBarTimeout =>
       _infoBarSeconds == 0 ? null : Duration(seconds: _infoBarSeconds);
 
-  /// Tasti dell'azione [a] (personalizzati o predefiniti).
+  /// Keys of action [a] (custom or default).
   ///
-  /// Un tasto scelto dall'utente vince sui predefiniti delle altre azioni
-  /// (anche di quelle arrivate con una versione successiva).
+  /// A key chosen by the user wins over the defaults of the other actions
+  /// (including those that arrived with a later version).
   List<LogicalKeyboardKey> keysOf(AppAction a) {
     if (_keys[a] case final own?) return List.unmodifiable(own);
     final taken = {for (final keys in _keys.values) ...keys};
@@ -694,15 +693,15 @@ class AppSettings extends ChangeNotifier {
     );
   }
 
-  /// Azione legata al tasto [k], se c'è.
+  /// Action bound to key [k], if any.
   AppAction? actionOf(LogicalKeyboardKey k) =>
       AppAction.values.where((a) => keysOf(a).contains(k)).firstOrNull;
 
   bool get customKeys => _keys.isNotEmpty;
 
-  /// Lega [k] ad [a]. Se il tasto era di un'altra azione glielo toglie e
-  /// la restituisce (per dirlo a chi l'ha scelto): niente conflitti.
-  /// Errore per i tasti riservati (cifre, Invio, Esc, frecce…).
+  /// Binds [k] to [a]. If the key belonged to another action it takes it away
+  /// and returns that action (to tell whoever chose it): no conflicts. Error
+  /// for reserved keys (digits, Enter, Esc, arrows…).
   AppAction? bindKey(AppAction a, LogicalKeyboardKey k) {
     if (isReservedKey(k)) {
       throw ArgumentError.value(k, 'k', 'tasto riservato');
@@ -723,7 +722,7 @@ class AppSettings extends ChangeNotifier {
     _set(() => _setKeys(a, [...keysOf(a)]..remove(k)), true);
   }
 
-  /// Torna ai tasti predefiniti per tutte le azioni.
+  /// Back to the default keys for all actions.
   void resetKeys() => _set(_keys.clear, _keys.isNotEmpty);
 
   void _setKeys(AppAction a, List<LogicalKeyboardKey> keys) {
@@ -735,7 +734,7 @@ class AppSettings extends ChangeNotifier {
 
   static const maxRecentSearches = 8;
 
-  /// Ricerche da cui si è guardato un canale, la più recente prima.
+  /// Searches that led to watching a channel, most recent first.
   List<String> get recentSearches => List.unmodifiable(_recentSearches);
 
   void addRecentSearch(String query) {
@@ -755,10 +754,10 @@ class AppSettings extends ChangeNotifier {
   void clearRecentSearches() =>
       _set(_recentSearches.clear, _recentSearches.isNotEmpty);
 
-  /// Ore proposte per "Stai ancora guardando?" (0 = mai).
+  /// Hours offered for "Are you still watching?" (0 = never).
   static const stillWatchingChoices = [0, 2, 3, 4, 6];
 
-  /// Ore senza tasti né mouse prima di chiedere se c'è ancora qualcuno.
+  /// Hours without keys or mouse before asking whether anyone is still there.
   int get stillWatchingHours => _stillWatchingHours;
   set stillWatchingHours(int v) =>
       _set(() => _stillWatchingHours = v, _stillWatchingHours != v);
@@ -766,29 +765,29 @@ class AppSettings extends ChangeNotifier {
   Duration? get _stillWatching =>
       _stillWatchingHours == 0 ? null : Duration(hours: _stillWatchingHours);
 
-  /// Deinterlacciamento sempre acceso (di base spento: costa calcolo e
-  /// la maggior parte dei flussi IPTV è già progressiva).
+  /// Deinterlacing always on (off by default: it costs computation and most
+  /// IPTV streams are already progressive).
   bool get deinterlace => _deinterlace;
   set deinterlace(bool v) => _set(() => _deinterlace = v, _deinterlace != v);
 
-  /// Volume livellato tra programmi e pubblicità.
+  /// Volume levelled between programmes and ads.
   bool get volumeNormalization => _volumeNormalization;
   set volumeNormalization(bool v) =>
       _set(() => _volumeNormalization = v, _volumeNormalization != v);
 
-  /// Lingua audio preferita (ISO 639-2); `null` = quella del flusso.
+  /// Preferred audio language (ISO 639-2); `null` = the stream's.
   String? get audioLanguage => _audioLanguage;
   set audioLanguage(String? v) =>
       _set(() => _audioLanguage = v, _audioLanguage != v);
 
-  /// Lingua dei sottotitoli da accendere da soli; `null` = spenti (salvo
-  /// quelli che il flusso segna come obbligatori).
+  /// Language of the subtitles to turn on automatically; `null` = off (except
+  /// those the stream marks as forced).
   String? get subtitleLanguage => _subtitleLanguage;
   set subtitleLanguage(String? v) =>
       _set(() => _subtitleLanguage = v, _subtitleLanguage != v);
 
-  /// Chiave dell'ultimo canale guardato (`ChannelKey.value`): solo
-  /// l'identità del canale, mai il suo indirizzo.
+  /// Key of the last channel watched (`ChannelKey.value`): only the channel's
+  /// identity, never its address.
   String? get lastChannel => _lastChannel;
   set lastChannel(String? v) => _set(() => _lastChannel = v, _lastChannel != v);
 
@@ -874,8 +873,8 @@ class AppSettings extends ChangeNotifier {
     'lastChannel': ?_lastChannel,
   };
 
-  /// Scrittura sicura: file temporaneo e poi rinomina, così un'interruzione
-  /// non lascia mai un file a metà.
+  /// Safe write: temporary file and then rename, so an interruption never
+  /// leaves a half-written file.
   Future<void> _save() async {
     final f = file;
     if (f == null) return;
@@ -888,11 +887,11 @@ class AppSettings extends ChangeNotifier {
       );
       await tmp.rename(f.path);
     } on FileSystemException {
-      // Preferenze non salvate: restano valide per questa sessione.
+      // Preferences not saved: they stay valid for this session.
     }
   }
 
-  /// Preferenze che servono anche alle finestre staccate.
+  /// Preferences that detached windows need too.
   Map<String, Object?> shared() {
     const keys = {
       'themeMode',
@@ -921,15 +920,15 @@ class AppSettings extends ChangeNotifier {
     return _preferences()..removeWhere((k, _) => !keys.contains(k));
   }
 
-  /// Preferenze ricevute da [shared]: solo in memoria.
+  /// Preferences received from [shared]: in memory only.
   factory AppSettings.fromJson(Map<String, Object?> data) =>
       AppSettings._parse(data, null);
 
-  /// Applica tutto a un motore appena creato.
+  /// Applies everything to an engine just created.
   ///
-  /// [small]: per un riquadro. Qualità più bassa se il canale la offre, poca
-  /// memoria (non si mette in pausa), e niente audio compresso, che non si può
-  /// abbassare. Si ripassa di qui a ogni scambio, quindi si scrive tutto.
+  /// [small]: for a tile. Lower quality if the channel offers it, little memory
+  /// (it is never paused), and no compressed audio, which cannot be turned
+  /// down. This runs again at every swap, so everything is written.
   Future<void> applyTo(PlaybackEngine engine, {bool small = false}) async {
     NetworkOptions.current = network;
     await engine.setHardwareDecoding(_hardwareDecoding);
@@ -948,19 +947,20 @@ class AppSettings extends ChangeNotifier {
     );
   }
 
-  /// Uscita audio scelta adesso (se è già quella, il motore non fa nulla).
+  /// Audio output chosen now (if it is already that one, the engine does
+  /// nothing).
   void applySound(PlaybackEngine engine) => unawaited(
     engine.setAudioOutput(_audioOutput, passthrough: _audioPassthrough),
   );
 
-  /// Memoria di un riquadro: basta a superare un attimo di rete lenta.
+  /// Memory of a tile: enough to get over a moment of slow network.
   static const smallTimeshiftMb = 32;
 
-  /// Attende la fine dei salvataggi in corso (uscita, test).
+  /// Waits for the saves in progress to finish (exit, tests).
   Future<void> flush() => _saving;
 
-  /// Collega le preferenze alla lista canali e al timer: valori iniziali
-  /// da qui, poi ogni cambio fatto dai menù viene ricordato.
+  /// Connects the preferences to the channel list and the timer: initial values
+  /// from here, then every change made from the menus is remembered.
   VoidCallback bind(LibraryController library, PlaybackController playback) {
     library.setChannelSort(_channelSort);
     if (_groupOrder.isNotEmpty) library.setGroupOrder(_groupOrder);
@@ -968,7 +968,7 @@ class AppSettings extends ChangeNotifier {
     if (_channelNumbers.isNotEmpty) library.setNumbers(_channelNumbers);
     playback.sleepTimer.action = _sleepAction;
     var hwdec = _hardwareDecoding;
-    // Il predefinito del motore è già l'hardware: si cambia solo se serve.
+    // The engine's default is already hardware: it is only changed if needed.
     if (!hwdec) unawaited(playback.engine.setHardwareDecoding(false));
     playback.infoBarTimeout = _infoBarTimeout;
     playback.idleCheck.after = _stillWatching;
@@ -994,7 +994,7 @@ class AppSettings extends ChangeNotifier {
       ),
     );
     if (languages != (null, null)) applyLanguages();
-    // Ultimo canale: si riprende una volta sola, appena la libreria c'è.
+    // Last channel: it is resumed only once, as soon as the library is there.
     var resumed = !_resumeLastChannel || _lastChannel == null;
     void resume() {
       if (resumed || playback.channel != null) {
@@ -1007,7 +1007,7 @@ class AppSettings extends ChangeNotifier {
       final channel = root.allChannels
           .where((c) => c.key.value == key)
           .firstOrNull;
-      if (channel == null) return; // la playlist può arrivare più tardi
+      if (channel == null) return; // the playlist may arrive later
       resumed = true;
       playback.play(channel);
     }
@@ -1016,7 +1016,7 @@ class AppSettings extends ChangeNotifier {
     void fromPlayback() {
       final key = playback.channel?.key.value;
       if (key == null || key == playing) return;
-      // Una registrazione o un film non sono "l'ultimo canale".
+      // A recording or a film is not "the last channel".
       if (MediaLibrary.isMedia(playback.channel)) return;
       if (playback.channel?.primary.source.id ==
           LocalRecorder.recordingSource) {
@@ -1024,13 +1024,12 @@ class AppSettings extends ChangeNotifier {
       }
       playing = key;
       lastChannel = key;
-      // Una ricerca "riuscita" (ha portato a un nuovo canale) si ricorda.
+      // A "successful" search (it led to a new channel) is remembered.
       if (library.query.isNotEmpty) addRecentSearch(library.query);
     }
 
-    // Mentre si applicano le preferenze gli altri hanno ancora valori
-    // vecchi: non devono tornare indietro (un cambio di utente ne cambia
-    // tanti insieme).
+    // While preferences are being applied the others still have old values:
+    // they must not come back (a user change alters many at once).
     var applying = false;
     void fromLibrary() {
       if (applying) return;

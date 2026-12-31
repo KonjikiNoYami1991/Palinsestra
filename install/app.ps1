@@ -33,7 +33,7 @@ With -Uninstall, removes the app without asking for confirmation. Not needed els
 Lingua dei messaggi, it o en. Senza, segue quella di Windows.
 Language of the messages, it or en. By default it follows Windows.
 #>
-# I nomi italiani sono quelli di prima: valgono ancora, per i comandi già salvati.
+# The Italian names are the earlier ones: they still work, for commands already saved.
 [CmdletBinding()]
 param(
     [Alias('Prova')][switch]$DryRun,
@@ -44,12 +44,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue' # senza, su PowerShell 5.1 i download sono lentissimi
+$ProgressPreference = 'SilentlyContinue' # without it, downloads on PowerShell 5.1 are extremely slow
 
 $FlutterVersion = '3.50.4'
 $FlutterHash = 'e0a7cffff696d6ecb906d4d67b1366a2b35889927f833c47aa994266693bece2'
-# Go serve a compilare il componente della VPN. Archivio ufficiale: è quello che
-# Go stesso scarica per aggiornarsi, e lo sha256 è verificato con sum.golang.org.
+# Go compiles the VPN component. Official archive: it is the one Go itself downloads to update, and
+# its sha256 is verified against sum.golang.org.
 $GoVersion = '1.27.5'
 $GoHash = '3c723b5608c6d2b010c6630aa84da3471880731447dc122892e004897e0f01f6'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -59,25 +59,26 @@ $Exe = Join-Path $Dest 'palinsestra.exe'
 $Shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Palinsestra.lnk'
 $Data = Join-Path $env:APPDATA 'Palinsestra'
 
-# Vince -Lang, poi PALINSESTRA_LANG, poi la lingua di Windows; se non è l'italiano si usa l'inglese.
-if ($Lang) { $env:PALINSESTRA_LANG = $Lang } # vale anche per lo script che riparte dopo un aggiornamento
+# -Lang wins, then PALINSESTRA_LANG, then the Windows language; if it is not Italian, English is
+# used.
+if ($Lang) { $env:PALINSESTRA_LANG = $Lang } # also applies to the script that restarts after an update
 $Wanted = if ($env:PALINSESTRA_LANG) { $env:PALINSESTRA_LANG } else { (Get-UICulture).Name }
 $Italian = $Wanted -match '^it\b'
-# Ogni messaggio si scrive nelle due lingue, prima italiano e poi inglese.
+# Every message is written in both languages, first Italian and then English.
 function Select-Text($It, $En) { if ($Italian) { $It } else { $En } }
 function Say($It, $En) { Write-Host "`n$(Select-Text $It $En)" -ForegroundColor Cyan }
 function Stop-Here($It, $En) { Write-Host "`nX $(Select-Text $It $En)" -ForegroundColor Red; exit 1 }
 function Write-Info($It, $En) { Write-Host "  $(Select-Text $It $En)" }
 function Write-Problem($It, $En) { Write-Host "  ! $(Select-Text $It $En)" -ForegroundColor Yellow }
-# Dice che cosa fa, poi lo fa (con -DryRun si ferma alla prima parte).
+# Says what it does, then does it (with -DryRun it stops at the first part).
 function Invoke-Step($Text, [scriptblock]$Action) {
     Write-Host "  > $Text"
     if (-not $DryRun) { & $Action }
 }
 
-# Registro dell'installazione: a schermo restano solo i passi, in parole semplici; i comandi e tutto
-# ciò che raccontano (avvisi compresi) finiscono lì. Lo script che riparte dopo un aggiornamento
-# continua lo stesso file.
+# Install log: only the steps stay on screen, in plain words; the commands and everything they say
+# (warnings included) end up there. The script that restarts after an update continues the same
+# file.
 $Log = if ($env:PALINSESTRA_LOG) { $env:PALINSESTRA_LOG } else { Join-Path $Tools 'install.log' }
 $Utf8 = New-Object Text.UTF8Encoding $false
 function Start-Log {
@@ -86,18 +87,19 @@ function Start-Log {
     [IO.File]::WriteAllText($Log, "Palinsestra - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') - $([Environment]::OSVersion.VersionString)`r`n", $Utf8)
     $env:PALINSESTRA_LOG = $Log
 }
-# Esegue un programma lungo o chiacchierone: a schermo la frase e il tempo che passa, il resto nel
-# registro. Torna il codice d'uscita.
+# Runs a long or chatty program: on screen the sentence and the time passing, the rest in the log.
+# Returns the exit code.
 function Invoke-Quiet($It, $En, $File, [string[]]$Arguments) {
     $Text = Select-Text $It $En
     $Line = (@($File) + $Arguments | ForEach-Object { if ($_ -match '[^\w.:\\/=@{}-]') { "`"$_`"" } else { $_ } }) -join ' '
     if ($DryRun) { Write-Host "  > $Text`n    $Line"; return 0 }
     [IO.File]::AppendAllText($Log, "`r`n### $(Get-Date -Format 'HH:mm:ss') - $Text`r`n> $Line`r`n", $Utf8)
     $script:LogFrom = (Get-Item $Log).Length
-    # Da cmd: riunisce in un file solo le due uscite del programma, che per PowerShell 5.1 sarebbero errori.
+    # From cmd: it gathers into a single file the program's two outputs, which PowerShell 5.1 would treat as
+    # errors.
     $Process = Start-Process -FilePath $env:ComSpec -ArgumentList "/d /s /c `"$Line >> `"$Log`" 2>&1`"" `
         -WorkingDirectory (Get-Location).ProviderPath -NoNewWindow -PassThru
-    [void]$Process.Handle # senza, su PowerShell 5.1 il codice d'uscita resta vuoto
+    [void]$Process.Handle # without it, on PowerShell 5.1 the exit code stays empty
     $Live = -not [Console]::IsOutputRedirected
     if (-not $Live) { Write-Host "  > $Text" }
     $Clock = [Diagnostics.Stopwatch]::StartNew()
@@ -118,7 +120,7 @@ function Invoke-Quiet($It, $En, $File, [string[]]$Arguments) {
     }
     return $Code
 }
-# Ferma tutto dopo un programma non riuscito: le righe utili a schermo, il resto nel registro.
+# Stops everything after a failed program: the useful lines on screen, the rest in the log.
 function Stop-Failed($It, $En) {
     $Lines = @()
     if (Test-Path $Log) {
@@ -140,8 +142,8 @@ function Invoke-Tool($It, $En, $File, [string[]]$Arguments) {
     if ((Invoke-Quiet $It $En $File $Arguments) -ne 0) { Stop-Failed "$It`: non riuscito." "$En`: failed." }
 }
 
-# Installa un programma con winget. Il codice d'uscita non dice molto (3010 =
-# "da riavviare"): chi chiama controlla il risultato.
+# Installs a program with winget. The exit code does not say much (3010 = "restart needed"): the
+# caller checks the result.
 function Install-Package($Id, [string[]]$Extra = @()) {
     if (-not $DryRun -and -not (Get-Command winget -ErrorAction SilentlyContinue)) {
         Stop-Here "winget non c'è: segui la guida (docs\guide\installare-app.md) per installare a mano $Id." `
@@ -149,14 +151,14 @@ function Install-Package($Id, [string[]]$Extra = @()) {
     }
     $All = @('install', '-e', '--id', $Id, '--accept-package-agreements', '--accept-source-agreements') + $Extra
     [void](Invoke-Quiet "Installo $Id" "Installing $Id" 'winget' $All)
-    # Il PATH di questo terminale non si aggiorna da solo.
+    # This terminal's PATH does not update by itself.
     if (-not $DryRun) {
         $env:Path = @($env:Path, [Environment]::GetEnvironmentVariable('Path', 'Machine'),
             [Environment]::GetEnvironmentVariable('Path', 'User')) -join ';'
     }
 }
-# Esegue un programma come amministratore: Windows chiede il permesso.
-# Torna il codice d'uscita; $null se il permesso è negato.
+# Runs a program as administrator: Windows asks for permission. Returns the exit code; $null if
+# permission is denied.
 function Invoke-Elevated($File, [string]$Arguments) {
     Write-Host "  > ($(Select-Text 'amministratore' 'administrator')) $File $Arguments"
     if ($DryRun) { return 0 }
@@ -166,7 +168,7 @@ function Invoke-Elevated($File, [string]$Arguments) {
     }
     catch { return $null }
 }
-# Serve anche a Flutter, non solo per aggiornare.
+# Flutter needs it too, not only updates.
 function Install-Git {
     if (Get-Command git -ErrorAction SilentlyContinue) { Write-Host '  OK Git'; return }
     Write-Info 'Manca Git. Lo installo con winget: Windows ti chiederà il permesso.' `
@@ -178,11 +180,11 @@ function Install-Git {
     }
 }
 
-# Quando è l'app ad aggiornarsi (app/lib/src/updater.dart) ci sono PALINSESTRA_UPDATE_DIR, dove
-# si scrive a che punto si è, e PALINSESTRA_UPDATE_PID: si compila con l'app aperta e la si
-# sostituisce quando si chiude. Se nella cartella c'è il file "restart", poi si riapre.
+# When it is the app updating itself (app/lib/src/updater.dart) there are PALINSESTRA_UPDATE_DIR,
+# where progress is written, and PALINSESTRA_UPDATE_PID: it compiles while the app is open and
+# replaces it when it closes. If the folder has the file "restart", it is then reopened.
 $State = $env:PALINSESTRA_UPDATE_DIR
-# L'app legge i messaggi da un file: in UTF-8, non con la codifica della console.
+# The app reads the messages from a file: in UTF-8, not in the console's encoding.
 if ($State) { try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { Write-Verbose "$_" } }
 function Set-State($Name) {
     if ($State) { [IO.File]::WriteAllText((Join-Path $State 'state'), $Name) }
@@ -193,16 +195,16 @@ function Restart-App($Name) {
     if (-not (Test-Path $Flag)) { return }
     Remove-Item -Force $Flag
     Remove-Item Env:PALINSESTRA_UPDATE_DIR, Env:PALINSESTRA_UPDATE_PID, Env:PALINSESTRA_LOG -ErrorAction SilentlyContinue
-    (Get-Process -Id $PID).PriorityClass = 'Normal' # chi parte da qui la eredita
+    (Get-Process -Id $PID).PriorityClass = 'Normal' # whatever starts from here inherits it
     Start-Process -FilePath $Exe -WorkingDirectory $Dest
 }
-# Un errore dopo la chiusura dell'app riguarda solo le rifiniture: la si riapre lo stesso.
+# An error after the app closed only concerns the finishing touches: it is reopened anyway.
 trap {
     if ($script:Swapped) { Restart-App 'done' }
     break
 }
 
-# Si sostituisce o si toglie solo una cartella che contiene davvero l'app.
+# A folder is replaced or removed only if it really contains the app.
 if ((Test-Path $Dest) -and -not (Test-Path $Exe)) {
     Stop-Here "$Dest esiste ma non sembra Palinsestra: non la tocco." `
         "$Dest exists but does not look like Palinsestra: leaving it alone."
@@ -212,11 +214,11 @@ if (-not $DryRun -and -not $State -and (Get-Process -Name palinsestra -ErrorActi
         'Palinsestra is open: close it and run this script again.'
 }
 
-# --------------------------------------------------------- disinstallazione
+# ---------------------------------------------------------------- uninstall
 if ($Uninstall) {
     Say "Tolgo l'app" "Removing the app"
     Write-Info "$Dest`n  $Shortcut`n  $Tools (gli strumenti per compilare)" "$Dest`n  $Shortcut`n  $Tools (the build tools)"
-    # L'unica conferma di tutto lo script: qui si cancella.
+    # The only confirmation in the whole script: things are deleted here.
     if (-not ($Yes -or $DryRun) -and (Read-Host (Select-Text 'Procedo? [s/N]' 'Continue? [y/N]')) -notmatch '^(s|si|sì|y|yes)$') {
         Write-Info 'Non ho cambiato nulla.' 'Nothing was changed.'
         exit 0
@@ -235,13 +237,13 @@ if (-not (Test-Path (Join-Path $Root 'app\pubspec.yaml'))) {
 }
 Start-Log
 
-# ----------------------------------------------------------- aggiornamento
+# ------------------------------------------------------------------ update
 if ($Update) {
     Say 'Scarico la versione nuova' 'Downloading the new version'
     Install-Git
     $Source = $Root
     if (-not (Test-Path (Join-Path $Root '.git'))) {
-        # Copia scaricata come ZIP: si passa una volta per tutte a una copia che si aggiorna da sola.
+        # Copy downloaded as a ZIP: move once and for all to a copy that updates itself.
         $Source = if ($env:PALINSESTRA_SOURCE_DIR) { $env:PALINSESTRA_SOURCE_DIR } else { Join-Path $env:USERPROFILE 'Palinsestra' }
         if ((Test-Path $Source) -and
             -not ((Test-Path (Join-Path $Source '.git')) -and (Test-Path (Join-Path $Source 'install\app.ps1')))) {
@@ -251,7 +253,7 @@ if ($Update) {
                 'Move it, or choose another folder with PALINSESTRA_SOURCE_DIR.')
         }
     }
-    # Git racconta su stderr che cosa fa: non sono errori per lo script.
+    # Git tells what it is doing on stderr: those are not errors for the script.
     $ErrorActionPreference = 'Continue'
     if (Test-Path (Join-Path $Source '.git')) {
         if (-not $DryRun) {
@@ -260,12 +262,12 @@ if ($Update) {
             $behind = $LASTEXITCODE
             & git -C $Source merge-base --is-ancestor '@{upstream}' HEAD
             if ($behind -eq 1 -and $LASTEXITCODE -eq 1) {
-                # La cronologia pubblicata è stata riscritta (29/12/2026): ci si riallinea, tenendo da parte
-                # il punto di prima. `--keep` si ferma se ci sono file modificati in conflitto.
+                # The published history was rewritten: realign to it, setting the previous point aside.
+                # `--keep` stops if there are conflicting modified files.
                 Write-Info 'La cronologia del progetto è cambiata: mi riallineo (il punto di prima resta nel ramo prima-*)' `
                     'The project history has changed: realigning (the previous point stays in the prima-* branch)'
                 Invoke-Tool 'Segno il punto di prima' 'Marking the previous point' 'git' @('-C', $Source, 'branch', "prima-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
-                # Senza questo, file identici ma con la data cambiata sembrano modificati e `--keep` si ferma.
+                # Without this, identical files with a changed date look modified and `--keep` stops.
                 & git -C $Source update-index -q --refresh | Out-Null
                 Invoke-Tool 'Mi riallineo' 'Realigning' 'git' @('-C', $Source, 'reset', '--quiet', '--keep', '@{upstream}')
             }
@@ -280,24 +282,24 @@ if ($Update) {
             "The ZIP folder stays where it is. From now on use $Source"
     }
     if ($DryRun) { Say 'Era solo una prova: non ho cambiato nulla.' 'This was only a dry run: nothing was changed.'; exit 0 }
-    # Riparte lo script appena scaricato.
+    # The script just downloaded starts over.
     $Again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Source 'install\app.ps1'))
     & (Get-Process -Id $PID).Path @Again
     exit $LASTEXITCODE
 }
 
-# ------------------------------------------------------ programmi necessari
+# -------------------------------------------------------- required programs
 Say '1/4 - Programmi necessari' '1/4 - Required programs'
 Install-Git
 
-# Gli stessi requisiti che controlla Flutter (visual_studio.dart): il carico di lavoro C++, non solo
-# i singoli componenti, e il Windows SDK. In più ATL, che serve al portachiavi dell'app.
+# The same requirements Flutter checks (visual_studio.dart): the C++ workload, not just the single
+# components, and the Windows SDK. Plus ATL, which the app's keychain needs.
 $VsDir = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
 $VsWhere = Join-Path $VsDir 'vswhere.exe'
 $Needed = 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
 'Microsoft.VisualStudio.Component.VC.CMake.Project',
 'Microsoft.VisualStudio.Component.VC.ATL'
-# In Visual Studio il carico si chiama in un modo, nei soli Build Tools in un altro.
+# In Visual Studio the workload has one name, in the Build Tools alone another.
 $Workloads = 'Microsoft.VisualStudio.Workload.NativeDesktop', 'Microsoft.VisualStudio.Workload.VCTools'
 function Find-Vs($Property, [string[]]$Filter = @()) {
     if (Test-Path $VsWhere) { & $VsWhere -latest -products * -version 16 @Filter -property $Property }
@@ -323,10 +325,10 @@ else {
     $Existing = if ($VsPath) { $VsPath } else { Find-Vs 'installationPath' }
     $Code = 0
     if ($Existing) {
-        # Visual Studio c'è ma incompleto: winget non aggiunge componenti, il suo programma d'installazione sì.
+        # Visual Studio is there but incomplete: winget does not add components, its own installer does.
         $Product = if ($VsPath) { Find-VsReady 'productId' } else { Find-Vs 'productId' }
         $Workload = if ($Product -eq 'Microsoft.VisualStudio.Product.BuildTools') { $Workloads[1] } else { $Workloads[0] }
-        # Il Windows SDK arriva con i componenti consigliati del carico di lavoro.
+        # The Windows SDK comes with the workload's recommended components.
         $Parts = "--add $Workload --includeRecommended --add " + ($Needed -join ' --add ')
         $Code = Invoke-Elevated (Join-Path $VsDir 'setup.exe') "modify --installPath `"$Existing`" $Parts --passive --norestart"
         if ($null -eq $Code) { Stop-Here 'Serve il permesso di amministratore per aggiungere i componenti. Rilancia e rispondi Sì a Windows.' `
@@ -353,13 +355,13 @@ else {
         Write-Info "OK Strumenti C++: $VsPath" "OK C++ tools: $VsPath"
     }
 }
-# Con un riavvio in sospeso Flutter scarta Visual Studio, dicendo solo che non lo trova.
+# With a pending restart Flutter rejects Visual Studio, only saying that it cannot find it.
 if (-not $DryRun -and (Find-VsReady 'isRebootRequired') -in '1', 'true') {
     Stop-Here 'Visual Studio aspetta un riavvio di Windows. Riavvia il PC e rilancia lo stesso comando.' `
         'Visual Studio is waiting for a Windows restart. Restart the PC and run the same command again.'
 }
 
-# Flutter collega i suoi componenti con link simbolici: Windows li permette solo così.
+# Flutter links its components with symbolic links: Windows only allows them this way.
 $DevKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
 function Test-DevMode {
     (Get-ItemProperty $DevKey -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense -eq 1
@@ -395,7 +397,7 @@ elseif (Test-Path $Flutter) { Write-Info "OK Già scaricato in $Tools" "OK Alrea
 else {
     Write-Info "Lo scarico in ${Tools}: più di 1 GB, usato solo per compilare." `
         "Downloading it to ${Tools}: more than 1 GB, only used for building."
-    # In una cartella provvisoria: un download interrotto non lascia un Flutter a metà.
+    # In a temporary folder: an interrupted download does not leave half a Flutter.
     $Temp = Join-Path $Tools 'tmp'
     $Zip = Join-Path $Temp 'flutter.zip'
     $Url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$FlutterVersion-stable.zip"
@@ -411,7 +413,7 @@ else {
         }
     }
     Invoke-Step (Select-Text 'Preparo Flutter' 'Preparing Flutter') {
-        # tar di Windows è molto più veloce di Expand-Archive.
+        # Windows' tar is much faster than Expand-Archive.
         & (Join-Path $env:SystemRoot 'System32\tar.exe') -xf $Zip -C $Temp
         if ($LASTEXITCODE -ne 0) { Stop-Here 'Estrazione non riuscita.' 'Extraction failed.' }
         Move-Item (Join-Path $Temp 'flutter') $FlutterDir
@@ -420,7 +422,7 @@ else {
 }
 $Dart = Join-Path (Split-Path -Parent $Flutter) 'dart.bat'
 
-# Senza Go manca solo la VPN: un problema qui non ferma l'installazione.
+# Without Go only the VPN is missing: a problem here does not stop the install.
 $GoDir = Join-Path $Tools "go-$GoVersion"
 $Go = Join-Path $GoDir 'bin\go.exe'
 if (Test-Path $Go) { Write-Info "OK Go già scaricato in $Tools" "OK Go already downloaded in $Tools" }
@@ -450,11 +452,11 @@ else {
     finally { if (-not $DryRun -and (Test-Path $Temp)) { Remove-Item -Recurse -Force $Temp } }
 }
 
-# ------------------------------------------------------------- compilazione
+# -------------------------------------------------------------- compilation
 Say "3/4 - Compilo l'app (la prima volta possono volerci diversi minuti)" `
     "3/4 - Building the app (the first time this can take several minutes)"
 Set-State 'build'
-# Con l'app aperta la compilazione cede il passo a chi guarda o registra.
+# With the app open, compiling gives way to whoever is watching or recording.
 if ($State) { (Get-Process -Id $PID).PriorityClass = 'BelowNormal' }
 $Built = Join-Path $Root 'app\build\windows\x64\runner\Release'
 Push-Location (Join-Path $Root 'app')
@@ -465,7 +467,7 @@ try {
 }
 finally { Pop-Location }
 
-# ------------------------------------------------------------ installazione
+# ------------------------------------------------------------- installation
 Say "4/4 - Installo in $Dest" "4/4 - Installing to $Dest"
 $New = "$Dest.nuova"
 Invoke-Step (Select-Text "Copio l'app e il componente WorldLiveTV" "Copying the app and the WorldLiveTV component") {
@@ -503,7 +505,7 @@ if ($DryRun -or (Test-Path $Go)) {
 else { Write-Problem 'Senza Go niente VPN integrata; tutto il resto sì.' `
     'No built-in VPN without Go; everything else will work.' }
 Invoke-Step (Select-Text "Metto tutto in $Dest" "Moving everything to $Dest") {
-    # Da dove viene questa copia, per accorgersi delle versioni nuove.
+    # Where this copy comes from, to notice new versions.
     if (Test-Path (Join-Path $Root '.git')) {
         $Origin = @{
             source = $Root
@@ -517,8 +519,8 @@ Invoke-Step (Select-Text "Metto tutto in $Dest" "Moving everything to $Dest") {
         Write-Info 'Pronta: la sostituisco quando chiudi Palinsestra.' 'Ready: it is swapped in when you close Palinsestra.'
         Wait-Process -Id $env:PALINSESTRA_UPDATE_PID -ErrorAction SilentlyContinue
     }
-    # La versione di prima si butta solo quando la nuova è al suo posto. Windows può tenere
-    # occupati i file ancora per qualche secondo dopo la chiusura.
+    # The previous version is thrown away only when the new one is in place. Windows may keep the
+    # files busy for a few more seconds after closing.
     $OldApp = "$Dest.old"
     if (Test-Path $OldApp) { Remove-Item -Recurse -Force $OldApp }
     for ($Try = 1; ; $Try++) {
@@ -536,16 +538,16 @@ Invoke-Step (Select-Text "Metto tutto in $Dest" "Moving everything to $Dest") {
         }
     }
     if ($State) { $script:Swapped = $true }
-    # .vecchia e go-moduli sono i nomi usati fino al 30/12/2026.
+    # .vecchia and go-moduli are the names used until 30/12/2026.
     Remove-Item -Recurse -Force $OldApp, "$Dest.vecchia", (Join-Path $Tools 'go-moduli') -ErrorAction SilentlyContinue
 }
-# L'addon WorldLiveTV vuole Python con il modulo requests: in un ambiente a
-# parte, dentro la cartella dell'app. Se manca, tutto il resto funziona.
+# The WorldLiveTV addon wants Python with the requests module: in a separate environment, inside the
+# app's folder. If it is missing, everything else works.
 function Find-Python {
     foreach ($Try in @('py', '-3'), @('python'), @('python3')) {
         if (-not (Get-Command $Try[0] -ErrorAction SilentlyContinue)) { continue }
         $Extra = @($Try | Select-Object -Skip 1)
-        # Il finto "python" del Microsoft Store non stampa nulla.
+        # The Microsoft Store's fake "python" prints nothing.
         $Found = try { & $Try[0] @Extra -c 'import sys; print(sys.executable if sys.version_info >= (3, 10) else str())' 2>$null } catch { $null }
         if ($Found -and (Test-Path $Found)) { return $Found }
     }
@@ -582,7 +584,7 @@ Invoke-Step (Select-Text "Creo la voce nel menu Start: $Shortcut" "Creating the 
     $Link.Description = Select-Text 'Lettore IPTV per le tue playlist legali' 'IPTV player for your legal playlists'
     $Link.Save()
 }
-# Le versioni precedenti degli strumenti, scaricate da questo script, non servono più.
+# The earlier versions of the tools downloaded by this script are no longer needed.
 Get-ChildItem $Tools -Directory -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -match '^(flutter|go)-\d' -and $_.FullName -notin $FlutterDir, $GoDir } |
     ForEach-Object {

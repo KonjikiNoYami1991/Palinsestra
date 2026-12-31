@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Accessibilità (WCAG 2.2 AA) di registrazioni, regole, ricerca nella guida
-// e comandi del video, in tema scuro e chiaro e con il testo al 200%.
+// Accessibility (WCAG 2.2 AA) of recordings, rules, guide search and video
+// controls, in dark and light theme and with text at 200%.
 
 import 'dart:convert';
 import 'dart:io';

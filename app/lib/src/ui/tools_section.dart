@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_tools.dart';
 
-/// Backup, ripristino e controllo di WorldLiveTV, dentro le Impostazioni.
+/// Backup, restore and WorldLiveTV check, inside Settings.
 class ToolsSection extends StatefulWidget {
   const ToolsSection({
     super.key,
@@ -16,7 +16,7 @@ class ToolsSection extends StatefulWidget {
 
   final AppTools tools;
 
-  /// Scelta della cartella (sostituibile nei test).
+  /// Folder choice (replaceable in tests).
   final Future<String?> Function(String button) pickFolder;
 
   static Future<String?> _systemFolder(String button) =>

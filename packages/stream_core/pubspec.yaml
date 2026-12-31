@@ -23,7 +23,7 @@ dev_dependencies:
     path: ../m3u_core
   test: ^1.34.0
 
-# SQLite compilato dal sorgente incluso nel repository (come negli altri pacchetti).
+# SQLite compiled from the source included in the repository (as in the other packages).
 hooks:
   user_defines:
     sqlite3:

@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../remote_lists.dart';
 
-/// Gestione delle playlist da un altro dispositivo, dentro le Impostazioni.
+/// Playlist management from another device, inside Settings.
 class RemoteSection extends StatefulWidget {
   const RemoteSection({
     super.key,
@@ -17,7 +17,7 @@ class RemoteSection extends StatefulWidget {
 
   final RemoteLists remote;
 
-  /// Chiede subito un codice.
+  /// Asks for a code right away.
   final bool autoStart;
 
   @override
@@ -39,8 +39,8 @@ class _RemoteSectionState extends State<RemoteSection> {
 
   @override
   void dispose() {
-    // Il codice vale solo finché si vede. Dopo questo fotogramma: chi ascolta
-    // non può ridisegnarsi mentre la pagina si chiude.
+    // The code is valid only while it is shown. After this frame: listeners
+    // cannot redraw while the page is closing.
     Timer.run(() => unawaited(_remote.stopPairing()));
     super.dispose();
   }
@@ -82,7 +82,7 @@ class _RemoteSectionState extends State<RemoteSection> {
             SelectableText(address, style: big),
             const Text('e scrivi questo codice. Serve solo la prima volta:'),
             Semantics(
-              // Letto cifra per cifra.
+              // Read digit by digit.
               label: code.split('').join(' '),
               excludeSemantics: true,
               child: Text(
@@ -126,7 +126,7 @@ class _RemoteSectionState extends State<RemoteSection> {
   );
 }
 
-/// La stessa cosa in una finestra, con il codice già pronto.
+/// The same thing in a window, with the code ready.
 Future<void> showRemoteDialog(BuildContext context, RemoteLists remote) =>
     showDialog<void>(
       context: context,

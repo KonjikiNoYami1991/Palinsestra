@@ -213,7 +213,7 @@ final class XtreamLogin {
     } on IOException {
       throw _unreachable;
     } on OSError {
-      // Su Windows un collegamento rifiutato può arrivare così.
+      // On Windows a refused connection can arrive like this.
       throw _unreachable;
     } finally {
       client.close(force: true);

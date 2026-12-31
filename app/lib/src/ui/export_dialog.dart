@@ -13,15 +13,15 @@ import '../library_controller.dart';
 import 'device_lists_page.dart' show ListsCall;
 import 'pick_file.dart';
 
-/// Legge la playlist da mettere nel file. Se non si può lancia
-/// [DeviceException].
+/// Reads the playlist to put in the file. Throws [DeviceException] if it
+/// cannot.
 typedef ExportRead = Future<ExportedList> Function({
   required bool seen,
   required bool credentials,
 });
 
-/// Esporta su un file una playlist di questo dispositivo. Con [seen] si parte
-/// da come si vede qui, se no dal testo della playlist: si può cambiare.
+/// Exports a playlist of this device to a file. With [seen] it starts from how
+/// it looks here, otherwise from the playlist's text: this can be changed.
 Future<void> showExportDialog(
   BuildContext context,
   LibraryController library,
@@ -31,7 +31,7 @@ Future<void> showExportDialog(
   context: context,
   builder: (_) => ExportDialog(
     name: source.name,
-    // Spenta, in libreria non c'è: resta il testo com'è.
+    // When off, it is not in the library: the text as is remains.
     seen: seen && source.enabled,
     original: true,
     read: ({required seen, required credentials}) async =>
@@ -44,8 +44,8 @@ Future<void> showExportDialog(
   ),
 );
 
-/// Come [showExportDialog], per una playlist che si gestisce con [call]: di un
-/// altro dispositivo o di questo.
+/// Like [showExportDialog], for a playlist managed with [call]: of another
+/// device or of this one.
 Future<void> showListExport(
   BuildContext context,
   ListsCall call,
@@ -70,7 +70,7 @@ Future<void> showListExport(
   ),
 );
 
-/// Che cosa mettere nel file: formato, modifiche, credenziali.
+/// What to put in the file: format, edits, credentials.
 class ExportDialog extends StatefulWidget {
   const ExportDialog({
     super.key,
@@ -84,7 +84,7 @@ class ExportDialog extends StatefulWidget {
   final ExportRead read;
   final bool seen;
 
-  /// Si può avere anche il testo senza le proprie modifiche.
+  /// The text without one's own edits is also available.
   final bool original;
 
   @override
@@ -99,7 +99,7 @@ class _ExportDialogState extends State<ExportDialog> {
   ExportedList? _list;
   String? _error;
 
-  /// Etichetta e spiegazione di ogni formato, per il menù.
+  /// Label and explanation of each format, for the menu.
   static const _formats = {
     M3uExportFormat.original: ('M3U', 'Con tutto ciò che c\'è nella playlist.'),
     M3uExportFormat.standard: (
@@ -123,7 +123,7 @@ class _ExportDialogState extends State<ExportDialog> {
     unawaited(_load());
   }
 
-  /// Rilegge la playlist con le scelte di adesso.
+  /// Reads the playlist again with the current choices.
   Future<void> _load() async {
     final seen = _seen, credentials = _credentials;
     ExportedList? list;
@@ -189,7 +189,8 @@ class _ExportDialogState extends State<ExportDialog> {
     ..clearSnackBars()
     ..showSnackBar(SnackBar(content: Text(text)));
 
-  /// Quanti canali, e che cosa succede se il file esce senza credenziali.
+  /// How many channels, and what happens if the file leaves without
+  /// credentials.
   String get _about {
     if (_error case final error?) return error;
     final list = _list;
@@ -290,7 +291,7 @@ class _ExportDialogState extends State<ExportDialog> {
   }
 }
 
-/// Fa scegliere quale playlist esportare, se sono più d'una.
+/// Lets the user choose which playlist to export, if there are several.
 Future<void> exportSomePlaylist(
   BuildContext context,
   LibraryController library,

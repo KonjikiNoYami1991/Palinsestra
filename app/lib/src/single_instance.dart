@@ -10,11 +10,11 @@ import 'package:backend_core/backend_core.dart' show isRemoteUrl;
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart' show ForeignList;
 
-/// Una sola Palinsestra per cartella dei dati: due insieme farebbero due
-/// volte le registrazioni e gli aggiornamenti.
+/// Only one Palinsestra per data folder: two together would do recordings and
+/// updates twice.
 ///
-/// La prima scrive in [fileName] una porta locale e una chiave casuale; chi
-/// parte dopo le passa la playlist da aprire e si chiude.
+/// The first one writes a local port and a random key in [fileName]; whoever
+/// starts later hands it the playlist to open and closes.
 final class SingleInstance {
   SingleInstance._(this._server, this._file, this._key) {
     _server.listen(_accept);
@@ -26,11 +26,11 @@ final class SingleInstance {
   final File _file;
   final String _key;
 
-  /// Chiamata quando un'altra copia dell'app è partita e si è chiusa: con la
-  /// playlist da aprire, o `null` se l'app è stata solo lanciata di nuovo.
+  /// Called when another copy of the app started and closed: with the playlist
+  /// to open, or `null` if the app was simply launched again.
   void Function(String? playlist)? onOpen;
 
-  /// La playlist tra gli argomenti dell'app, col percorso completo.
+  /// The playlist among the app's arguments, with its full path.
   static String? playlistIn(List<String> args) {
     for (final a in args) {
       if (isRemoteUrl(a)) return a;
@@ -44,7 +44,7 @@ final class SingleInstance {
     return null;
   }
 
-  /// `null` se c'è già un'altra copia aperta, a cui è stata data [playlist].
+  /// `null` if another copy is already open, which was given [playlist].
   static Future<SingleInstance?> claim(String root, {String? playlist}) async {
     final file = File('$root${Platform.pathSeparator}$fileName');
     if (await _handOver(file, playlist)) return null;
@@ -84,7 +84,7 @@ final class SingleInstance {
         return answer == key.split('').reversed.join();
       }
     } on Object {
-      // Nessuno risponde: il file è rimasto da una chiusura brusca.
+      // Nobody answers: the file was left behind by an abrupt close.
     } finally {
       socket?.destroy();
     }
@@ -102,7 +102,7 @@ final class SingleInstance {
             .timeout(const Duration(seconds: 5));
         final m = jsonDecode(line);
         if (m is! Map || m['key'] != _key) return;
-        // La risposta prova che a quella porta c'è davvero Palinsestra.
+        // The answer proves that Palinsestra is really at that port.
         socket.writeln(_key.split('').reversed.join());
         await socket.flush();
         onOpen?.call(m['open'] as String?);
@@ -119,7 +119,7 @@ final class SingleInstance {
     try {
       await _file.delete();
     } on FileSystemException {
-      // Già tolto.
+      // Already removed.
     }
   }
 }

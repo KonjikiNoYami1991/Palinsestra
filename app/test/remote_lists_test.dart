@@ -18,7 +18,7 @@ void main() {
   test('gestione dal browser di un altro dispositivo', () async {
     final t = await testBackend();
     final lib = LibraryController(t.backend);
-    // La finestra di prova bloccherebbe ogni collegamento vero.
+    // The test window would block every real connection.
     HttpOverrides.global = null;
     var refuse = false;
     final asked = <String, String?>{};
@@ -42,7 +42,7 @@ void main() {
       res.close();
     });
     final file = File('${t.dir.path}/remote.json');
-    // Porta 0: una libera, le prove possono girare insieme.
+    // Port 0: a free one, the tests can run together.
     var remote = RemoteLists(library: lib, file: file, port: 0);
     final client = HttpClient();
     addTearDown(() async {
@@ -70,11 +70,11 @@ void main() {
     }
 
     await remote.startPairing();
-    if (remote.urls.isEmpty) return; // Macchina senza rete.
+    if (remote.urls.isEmpty) return; // Machine without network.
     home = Uri.parse('${remote.urls.first}/');
     final code = remote.code!;
     expect(code, matches(r'^\d{6}$'));
-    // Tutto in una risposta sola.
+    // Everything in a single answer.
     final page = await ask('');
     expect(page.$1, 200);
     expect(page.$2, isNot(contains('<script src')));
@@ -108,8 +108,8 @@ void main() {
     expect(r.$1, 200, reason: r.$2);
     expect(r.$2, isNot(matches('utente|parola|segreto')));
     final lists = (jsonDecode(r.$2) as Map)['lists'] as List;
-    // A un browser il file esportato arriva sempre senza credenziali; da
-    // questo dispositivo anche completo, se lo si chiede.
+    // A browser always receives the exported file without credentials; from
+    // this device it can be complete too, if requested.
     final xtream = (lists.last as Map)['id'];
     final sent = await ask('api/export', {'id': xtream, 'credentials': true});
     expect(sent.$1, 200, reason: sent.$2);
@@ -126,12 +126,12 @@ void main() {
     expect([for (final l in lists) (l as Map)['type']], ['m3u', 'xtream']);
     expect([for (final l in lists) (l as Map)['count']], [1, 1]);
     final [mia, x] = [for (final s in lib.sources) s.id];
-    // Senza il componente la VPN non si propone.
+    // Without the component the VPN is not offered.
     expect(jsonDecode(r.$2), containsPair('vpn', null));
     expect((await ask('api/vpn', {'do': 'add'})).$1, 404);
     expect((await ask('api/add', {'type': 'm3u', 'url': 'boh'})).$1, 400);
 
-    // Il link nuovo non riceve le credenziali di quello vecchio.
+    // The new link does not receive the old one's credentials.
     expect(asked['/segreto/lista.m3u'], startsWith('Basic '));
     await ask('api/edit', {'id': mia, 'url': '$site/altra.m3u'});
     expect(asked.containsKey('/altra.m3u'), isTrue);
@@ -156,7 +156,7 @@ void main() {
     await ask('api/remove', {'id': x});
     expect(lib.sources.single.id, mia);
 
-    // Riaprendo l'app il dispositivo resta collegato.
+    // When the app reopens the device is still linked.
     remote.dispose();
     remote = await RemoteLists.load(file, library: lib);
     home = Uri.parse('${remote.urls.first}/');
@@ -165,7 +165,7 @@ void main() {
     expect(remote.urls, isEmpty);
     await expectLater(ask('api/state'), throwsA(isA<Exception>()));
 
-    // Troppi codici sbagliati: poi non vale più nemmeno quello giusto.
+    // Too many wrong codes: then not even the right one is valid.
     await remote.startPairing();
     home = Uri.parse('${remote.urls.first}/');
     final again = remote.code!;
@@ -224,7 +224,7 @@ void main() {
       expect(lib.sources.single.refreshInterval, isNull);
       expect(lib.sources.single.name, 'Mia');
 
-      // Rinominato da una regola, il gruppo si ordina e si apre lo stesso.
+      // Renamed by a rule, the group can still be sorted and opened.
       await expectLater(
         call('rules', {
           'rules': [
@@ -261,7 +261,7 @@ void main() {
       await call('number', {'group': sport, 'key': due, 'number': null});
       expect(tv().last, 'Sport/Sport Due null');
 
-      // Un canale solo si nasconde, resta in fondo e si può rimostrare.
+      // A single channel is hidden, stays at the end and can be shown again.
       await call('show', {'group': sport, 'key': uno, 'shown': false});
       expect(tv().where((c) => c.contains('Uno')), isEmpty);
       channels = await items('channels', {'group': sport});
@@ -344,7 +344,7 @@ void main() {
     expect(after, hasLength(3));
     expect(after.last['name'], 'Buona');
 
-    // Senza playlist: l'ordine di tutto.
+    // Without playlists: the order of everything.
     final order = items(await read('/api/history', {}));
     expect([for (final v in order) v['author']], ['iPhone', null]);
     await run('/api/restore', {'version': order.last['id']});
@@ -372,14 +372,14 @@ void main() {
       expect(lcn.table(sort)!.of(name), n, reason: '$sort $name');
     }
     expect(lcn.table('lcn:it')!.of('Primo canale', 'Rai1.it@HD'), 1);
-    // Oltremare: una numerazione tutta sua, senza quella della metropoli.
+    // Overseas: a numbering all of its own, without the mainland's.
     final martinique = lcn.table('lcn:fr/martinique')!;
     expect(martinique.of('Martinique La Première'), 1);
     expect(martinique.of('France 2'), 4);
     expect(martinique.of('TF1'), isNull);
     expect(lcn.table('lcn:fr')!.of('BFM Lyon Métropole'), 30);
-    // Chi ha solo un nome simile resta senza numero: un altro paese, o una
-    // versione (magari solo web) del canale.
+    // Whoever only has a similar name stays without a number: another country,
+    // or a (perhaps web-only) version of the channel.
     for (final (sort, name, id, n) in [
       ('lcn:it', 'Boing', 'Boing.es', null),
       ('lcn:it', 'Boing', 'Boing.it', 40),
@@ -390,7 +390,8 @@ void main() {
     ]) {
       expect(lcn.table(sort)!.of(name, id), n, reason: '$sort $name $id');
     }
-    // Dove le regioni non esistono si dice, e così i paesi senza numeri.
+    // Where regions do not exist it says so, and likewise for countries without
+    // numbers.
     final hongKong = lcn.options().firstWhere((c) => c['name'] == 'Hong Kong');
     expect(hongKong['items'], hasLength(1));
     expect(hongKong['note'], contains('una sola numerazione'));
@@ -512,7 +513,7 @@ void main() {
       isFalse,
     );
 
-    // Con un'altra playlist i gruppi stanno in cartelle separate.
+    // With another playlist the groups are in separate folders.
     final other = File('${t.dir.path}/altra.m3u')
       ..writeAsStringSync('#EXTM3U\n${line('Italia', 'Rai 3')}');
     final id2 = await lib.addSource(name: 'Altra', location: other.path);

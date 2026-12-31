@@ -16,12 +16,13 @@ import 'library_controller.dart';
 import 'server_recorder.dart' show programmeEnd;
 import 'settings.dart';
 
-/// Registra sul computer, senza server: stesso motore di Palinsestra Server.
+/// Records on the computer, without a server: same engine as Palinsestra
+/// Server.
 ///
-/// I canali passano da un indirizzo raggiungibile solo da questo computer:
-/// chi guarda e chi registra lo stesso canale usano così **un solo**
-/// collegamento verso la sorgente (vedi [relayUrl]). Si registra solo con
-/// l'app aperta.
+/// Channels go through an address reachable only from this computer: whoever
+/// watches and whoever records the same channel thus use **a single**
+/// connection to the source (see [relayUrl]). It only records while the app is
+/// open.
 class LocalRecorder extends ChangeNotifier {
   LocalRecorder._(
     this.library,
@@ -33,8 +34,8 @@ class LocalRecorder extends ChangeNotifier {
     this._defaultDirectory,
   );
 
-  /// [root] è la cartella dei dati (elenco e regole); [directory] quella
-  /// predefinita dei file.
+  /// [root] is the data folder (list and rules); [directory] the default one
+  /// for the files.
   static Future<LocalRecorder> start({
     required LibraryController library,
     required AppSettings settings,
@@ -70,17 +71,17 @@ class LocalRecorder extends ChangeNotifier {
     for (var i = 0, r = Random.secure(); i < 24; i++) r.nextInt(256),
   ]);
 
-  /// Controllo parentale: `false` = non si registra né si guarda.
+  /// Parental control: `false` = neither recorded nor watched.
   Future<bool> Function(ChannelNode channel)? allowed;
 
-  /// Chiede conferma per uscire mentre si registra.
+  /// Asks for confirmation to quit while recording.
   Future<bool> Function()? confirmExit;
 
   ChannelLibrary? _indexed;
   ChannelIndex _index = ChannelIndex.empty;
   bool _closed = false;
 
-  /// Cartella Video del sistema, con dentro `Palinsestra`.
+  /// The system's Videos folder, with `Palinsestra` inside.
   static Future<String> defaultDirectory() async {
     final env = Platform.environment;
     final home = env['USERPROFILE'] ?? env['HOME'] ?? Directory.current.path;
@@ -92,7 +93,7 @@ class LocalRecorder extends ChangeNotifier {
         final path = (r.stdout as String).trim();
         if (r.exitCode == 0 && path.isNotEmpty && path != home) videos = path;
       } on Object {
-        // xdg-user-dir assente: va bene ~/Videos.
+        // xdg-user-dir missing: ~/Videos will do.
       }
     }
     return '$videos${sep}Palinsestra';
@@ -133,7 +134,7 @@ class LocalRecorder extends ChangeNotifier {
     ..after = Duration(minutes: settings.marginAfter);
 
   void _onLibrary() {
-    // Le regole aspettano i canali.
+    // The rules wait for the channels.
     if (library.library != null && !identical(library.library, _indexed)) {
       index;
       unawaited(_auto.run());
@@ -144,7 +145,7 @@ class LocalRecorder extends ChangeNotifier {
     if (!_closed) notifyListeners();
   }
 
-  /// Canali con gli identificativi usati dalle registrazioni.
+  /// Channels with the identifiers used by the recordings.
   ChannelIndex get index {
     final now = library.library;
     if (now != null && !identical(now, _indexed)) {
@@ -157,7 +158,7 @@ class LocalRecorder extends ChangeNotifier {
   ServedChannel? channelOf(ChannelNode node) =>
       index.channels.where((c) => c.node.key == node.key).firstOrNull;
 
-  /// Il canale di una registrazione, se è ancora nelle playlist.
+  /// The channel of a recording, if it is still in the playlists.
   ChannelNode? nodeOf(Recording r) => index[r.channelId]?.node;
 
   String get directory => _recorder.directory;
@@ -169,13 +170,13 @@ class LocalRecorder extends ChangeNotifier {
   File? fileOf(Recording r) => _recorder.fileOf(r);
   int sizeOf(Recording r) => _recorder.sizeOf(r);
 
-  /// Pausa e ripresa: il tratto in pausa non finisce nel file.
+  /// Pause and resume: the paused stretch does not end up in the file.
   void setPaused(Recording r, bool on) => _recorder.setPaused(r, on);
 
-  /// Sta registrando qualcosa adesso.
+  /// It is recording something right now.
   bool get active => all.any((r) => r.state == RecordingState.recording);
 
-  /// Registrazione in corso di [node].
+  /// Recording in progress of [node].
   Recording? recordingOf(ChannelNode node) {
     final running = all.where((r) => r.state == RecordingState.recording);
     if (running.isEmpty) return null;
@@ -183,12 +184,13 @@ class LocalRecorder extends ChangeNotifier {
     return running.where((r) => r.channelId == id).firstOrNull;
   }
 
-  /// Vero se l'app sa registrare questo canale (http, WorldLiveTV).
+  /// True if the app can record this channel (http, WorldLiveTV).
   bool canRecord(ChannelNode node) =>
       !StreamHub.isFile(node.primary) &&
       (channelOf(node)?.relayable(_hub.resolver).isNotEmpty ?? false);
 
-  /// Da dove guardare [node] mentre lo si registra (`null` = come sempre).
+  /// Where to watch [node] from while it is being recorded (`null` = as
+  /// always).
   String? relayUrl(ChannelNode node) {
     final r = recordingOf(node);
     return r == null ? null : _urlOf(r.channelId);
@@ -197,14 +199,14 @@ class LocalRecorder extends ChangeNotifier {
   String _urlOf(String id) =>
       'http://127.0.0.1:${_http.port}/stream/$id?k=$_key';
 
-  /// Perché ora non si può registrare (`null` = si può).
+  /// Why recording is not possible now (`null` = it is).
   Future<String?> spaceProblem() async {
     Directory(directory).createSync(recursive: true);
     return _recorder.spaceProblem();
   }
 
-  /// Registra [node] da [start] (o da adesso) a [stop]. Senza [title] si usa
-  /// quello della guida.
+  /// Records [node] from [start] (or from now) to [stop]. Without [title] the
+  /// guide's is used.
   Future<Recording> record(
     ChannelNode node, {
     DateTime? start,
@@ -233,7 +235,7 @@ class LocalRecorder extends ChangeNotifier {
     stop: programmeEnd(p),
   );
 
-  /// Registrazione, in programma o in corso, proprio di [p] su [node].
+  /// Recording, scheduled or in progress, of exactly [p] on [node].
   Recording? find(ChannelNode node, EpgProgramme p) {
     final id = channelOf(node)?.id;
     const close = Duration(minutes: 1);
@@ -249,8 +251,9 @@ class LocalRecorder extends ChangeNotifier {
         .firstOrNull;
   }
 
-  /// Avviso se tra [from] e [to] si registra anche un altro canale: servono
-  /// più collegamenti insieme, e molti abbonamenti ne danno uno solo.
+  /// Warning if another channel is also being recorded between [from] and [to]:
+  /// it takes several connections at once, and many subscriptions give only
+  /// one.
   String? conflict(ChannelNode node, DateTime from, DateTime to) {
     final id = channelOf(node)?.id;
     final other = all
@@ -270,8 +273,8 @@ class LocalRecorder extends ChangeNotifier {
 
   Future<void> stop(Recording r) => _recorder.stop(r);
 
-  /// Annulla o elimina, file compreso. Può fallire se il file è aperto (su
-  /// Windows non si elimina un file in uso).
+  /// Cancels or deletes, file included. It can fail if the file is open
+  /// (Windows does not delete a file in use).
   Future<void> remove(Recording r) => _recorder.remove(r);
 
   Future<void> saveRule(RecordRule rule) async {
@@ -288,7 +291,7 @@ class LocalRecorder extends ChangeNotifier {
 
   static const recordingSource = 'local-recordings';
 
-  /// La registrazione come "canale" da guardare nel player.
+  /// The recording as a "channel" to watch in the player.
   ChannelNode asChannel(Recording r) {
     final title = r.title.replaceAll(RegExp(r'[\r\n]+'), ' ');
     final path = fileOf(r)!.path;
@@ -311,7 +314,7 @@ class LocalRecorder extends ChangeNotifier {
     final key = v == null ? null : epgKeyOf(v);
     if (key == null) return null;
     final found = await library.backend.programmes([key], from, to);
-    // La trasmissione che occupa la parte più lunga.
+    // The programme that takes up the longest part.
     Duration share(EpgProgramme p) {
       final a = p.start.isAfter(from) ? p.start : from;
       final end = programmeEnd(p);
@@ -348,19 +351,19 @@ class LocalRecorder extends ChangeNotifier {
           ..write(jsonEncode({'message': e.message}));
         await res.close();
       } on Object {
-        // Il player se n'è già andato.
+        // The player has already left.
       }
     } on Object {
       try {
         await res.close();
       } on Object {
-        // Idem.
+        // Same here.
       }
     }
   }
 
-  /// Uscita dall'app: ciò che è in corso riprende alla prossima apertura, se
-  /// l'orario non è passato.
+  /// Exit from the app: whatever is in progress resumes at the next start, if
+  /// its time has not passed.
   Future<void> close() async {
     if (_closed) return;
     _closed = true;

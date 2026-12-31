@@ -10,8 +10,8 @@ import 'package:storage_core/storage_core.dart'
 import 'store.dart';
 import 'updater.dart';
 
-/// Richiesta vera per una sorgente URL: indirizzo con le credenziali già
-/// sostituite, intestazioni e valori segreti da togliere dai messaggi.
+/// Real request for a URL source: address with the credentials already
+/// replaced, headers, and secret values to remove from messages.
 final class EpgRequest {
   const EpgRequest(
     this.url, {
@@ -24,11 +24,11 @@ final class EpgRequest {
   final Iterable<String> secrets;
 }
 
-/// Prepara la richiesta di una sorgente (es. sostituisce `{{password}}` con
-/// il valore del portachiavi).
+/// Prepares the request of a source (e.g. replaces `{{password}}` with the
+/// keychain value).
 typedef EpgRequestResolver = FutureOr<EpgRequest> Function(EpgFeed feed);
 
-/// Esito di un giro dell'[EpgScheduler].
+/// Outcome of a round of the [EpgScheduler].
 final class EpgRefreshEvent {
   const EpgRefreshEvent({
     required this.updated,
@@ -36,16 +36,16 @@ final class EpgRefreshEvent {
     this.pruned = 0,
   });
 
-  /// Sorgenti con dati nuovi importati in questo giro.
+  /// Sources with new data imported in this round.
   final Set<String> updated;
 
-  /// Errori di questo giro (senza credenziali). I dati precedenti restano.
+  /// Errors of this round (without credentials). The previous data stays.
   final Map<String, String> errors;
 
-  /// Programmi vecchi eliminati ([EpgScheduler.keepPast]).
+  /// Old programmes deleted ([EpgScheduler.keepPast]).
   final int pruned;
 
-  /// La guida va ridisegnata.
+  /// The guide must be redrawn.
   bool get guideChanged => updated.isNotEmpty || pruned > 0;
 
   @override
@@ -54,17 +54,17 @@ final class EpgRefreshEvent {
       'eliminati: $pruned)';
 }
 
-/// Tiene aggiornata la guida: legge le sorgenti configurate
-/// (`EpgStore.saveFeed`) e a ogni giro (ogni [tick], o con [refreshNow])
-/// aggiorna solo quelle che servono:
-/// - **URL:** mai scaricate, indirizzo cambiato o intervallo scaduto
-///   (richiesta condizionale: con `304` non si scarica nulla);
-/// - **file:** data di modifica o dimensione cambiate.
+/// Keeps the guide up to date: it reads the configured sources
+/// (`EpgStore.saveFeed`) and at every round (every [tick], or with
+/// [refreshNow]) updates only those that need it:
+/// - **URL:** never downloaded, address changed or interval expired
+///   (conditional request: with `304` nothing is downloaded);
+/// - **file:** modification date or size changed.
 ///
-/// Una sorgente che fallisce resta con i dati di prima e viene ritentata con
-/// attesa crescente ([backoff]). Le importazioni sono una alla volta (la
-/// connessione SQLite è una sola) e i giri non si sovrappongono. Dopo gli
-/// aggiornamenti si eliminano i programmi finiti da più di [keepPast].
+/// A source that fails keeps its previous data and is retried with a growing
+/// wait ([backoff]). Imports are one at a time (there is a single SQLite
+/// connection) and rounds do not overlap. After the updates, programmes that
+/// ended more than [keepPast] ago are deleted.
 final class EpgScheduler {
   EpgScheduler({
     required this.store,
@@ -83,10 +83,10 @@ final class EpgScheduler {
   final Duration tick;
   final RetryBackoff backoff;
 
-  /// Quanto passato tenere nella guida (`null`: tutto).
+  /// How much of the past to keep in the guide (`null`: everything).
   final Duration? keepPast;
 
-  /// Per conto di chi si scarica una sorgente (vedi `NetworkOptions.via`).
+  /// On whose behalf a source is downloaded (see `NetworkOptions.via`).
   final List<String> Function(String feedName)? route;
 
   final EpgRequestResolver _resolve;
@@ -101,19 +101,19 @@ final class EpgScheduler {
 
   static EpgRequest _plain(EpgFeed f) => EpgRequest(Uri.parse(f.location));
 
-  /// Pulizia dei programmi vecchi al massimo una volta ogni tanto, anche
-  /// senza aggiornamenti.
+  /// Old programmes are cleaned up at most once in a while, even without
+  /// updates.
   static const _pruneEvery = Duration(hours: 1);
 
-  /// Eventi di ogni giro (broadcast).
+  /// Events of every round (broadcast).
   Stream<EpgRefreshEvent> get events => _events.stream;
 
-  /// Quando una sorgente in errore verrà ritentata (`null` se non in errore).
+  /// When a source in error will be retried (`null` if not in error).
   DateTime? retryAt(String name) => _retryAt[name];
 
   bool get isRunning => _timer != null;
 
-  /// Primo giro subito, poi uno ogni [tick].
+  /// First round at once, then one every [tick].
   Future<EpgRefreshEvent> start() {
     _timer ??= Timer.periodic(tick, (_) => refresh());
     return refresh();
@@ -124,18 +124,18 @@ final class EpgScheduler {
     _timer = null;
   }
 
-  /// Ferma il pianificatore e chiude [events].
+  /// Stops the scheduler and closes [events].
   Future<void> dispose() async {
     stop();
     await _running;
     await _events.close();
   }
 
-  /// Giro automatico: solo ciò che serve, rispettando le attese dopo gli errori.
+  /// Automatic round: only what is needed, respecting the waits after errors.
   Future<EpgRefreshEvent> refresh() => _run(force: false, only: null);
 
-  /// "Aggiorna ora", di una sorgente ([name]) o di tutte: ignora intervalli
-  /// e attese, e scarica senza richiesta condizionale.
+  /// "Update now", for one source ([name]) or all: it ignores intervals and
+  /// waits, and downloads without a conditional request.
   Future<EpgRefreshEvent> refreshNow({String? name}) =>
       _run(force: true, only: name);
 
@@ -174,7 +174,7 @@ final class EpgScheduler {
       if (only != null && feed.name != only) continue;
       final before = _seen[feed.name];
       _seen[feed.name] = feed;
-      // Indirizzo o tipo cambiati durante la sessione: subito, senza attese.
+      // Address or type changed during the session: at once, without waiting.
       final fresh =
           force ||
           (before != null &&
@@ -244,7 +244,7 @@ final class EpgScheduler {
     final info = store.sourceInfo(feed.name);
     switch (feed.kind) {
       case EpgFeedKind.file:
-        // `null`: file sparito; si prova lo stesso per registrare l'errore.
+        // `null`: file gone; try anyway so the error is recorded.
         return updater.fileChanged(feed.name, feed.location) ?? true;
       case EpgFeedKind.url:
         final checked = info?.checkedAt;
@@ -258,7 +258,7 @@ final class EpgScheduler {
     }
   }
 
-  /// Messaggio d'errore senza credenziali.
+  /// Error message without credentials.
   static String _describe(Object e, EpgFeed feed, EpgRequest? request) {
     var text = switch (e) {
       EpgHttpException(:final statusCode) => 'HTTP $statusCode',
@@ -266,7 +266,7 @@ final class EpgScheduler {
       TimeoutException() => 'Nessun dato dal server',
       SocketException(:final message, :final osError) =>
         'Rete: ${osError?.message ?? message}',
-      // Su Windows un collegamento rifiutato può arrivare così.
+      // On Windows a refused connection can arrive like this.
       OSError(:final message) => 'Rete: $message',
       HandshakeException() => 'Errore TLS/certificato',
       HttpException(:final message) => 'HTTP: $message',

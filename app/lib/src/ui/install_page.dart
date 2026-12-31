@@ -13,7 +13,7 @@ import '../tv_install.dart';
 import 'channel_link_dialog.dart' show LinkCode;
 import 'pick_file.dart';
 
-/// Dove si vuole installare Palinsestra.
+/// Where to install Palinsestra.
 enum InstallWhere {
   androidTv('Android TV, Google TV o box', Icons.tv, 'android'),
   fireTv('Fire TV', Icons.cast, 'android'),
@@ -25,10 +25,10 @@ enum InstallWhere {
   final String label;
   final IconData icon;
 
-  /// Tipo di file e di dispositivo ([InstallPackage.kind]).
+  /// Kind of file and device ([InstallPackage.kind]).
   final String kind;
 
-  /// Che cosa fare sulla TV prima di cominciare.
+  /// What to do on the TV before starting.
   List<String> get steps => switch (this) {
     androidTv => const [
       'Sulla TV apri Impostazioni › Sistema › Informazioni e premi OK sette '
@@ -64,7 +64,7 @@ Future<void> openInstallPage(
   MaterialPageRoute<void>(builder: (_) => InstallPage(installer: installer)),
 );
 
-/// «Installa su una TV»: che cosa accendere, quale TV, e il resto da sola.
+/// "Install on a TV": what to turn on, which TV, and the rest by itself.
 class InstallPage extends StatefulWidget {
   const InstallPage({
     super.key,
@@ -74,7 +74,7 @@ class InstallPage extends StatefulWidget {
 
   final InstallController installer;
 
-  /// Tra una ricerca e l'altra, mentre si aspetta la TV.
+  /// Between one search and the next, while waiting for the TV.
   final Duration pause;
 
   @override
@@ -84,7 +84,7 @@ class InstallPage extends StatefulWidget {
 class _InstallPageState extends State<InstallPage> {
   InstallWhere? _where;
 
-  /// Indirizzo della TV scelta.
+  /// Address of the chosen TV.
   String? _chosen;
   bool _off = true;
   bool _byHand = false;
@@ -108,7 +108,7 @@ class _InstallPageState extends State<InstallPage> {
     _code.dispose();
     _address.dispose();
     _pairPort.dispose();
-    // Con lei se ne va anche la chiave con cui ci si è presentati alla TV.
+    // With it goes the key used to introduce ourselves to the TV.
     unawaited(_installer.close());
     super.dispose();
   }
@@ -126,7 +126,8 @@ class _InstallPageState extends State<InstallPage> {
     if (where != null && where != InstallWhere.phone) unawaited(_look());
   }
 
-  /// Cerca finché serve: appena sulla TV si accende la voce giusta, compare.
+  /// Searches as long as needed: as soon as the right option is turned on, the
+  /// TV appears.
   Future<void> _look() async {
     if (!_installer.stage.busy &&
         _installer.stage != InstallStage.done &&
@@ -143,7 +144,7 @@ class _InstallPageState extends State<InstallPage> {
       if (t.kind == _where!.kind) t,
   ];
 
-  /// Quella scelta o, se è una sola, quella trovata.
+  /// The chosen one or, if there is only one, the one found.
   InstallTarget? get _target {
     final all = _targets;
     return all.where((t) => t.address == _chosen).firstOrNull ??
@@ -163,7 +164,7 @@ class _InstallPageState extends State<InstallPage> {
       if (!await _installer.pair(t.address, port, _code.text)) return;
       if (!mounted) return;
     }
-    // La porta del collegamento può arrivare con la ricerca successiva.
+    // The connection port may arrive with the next search.
     var target = t;
     if (t.kind == 'android' && t.port == 0) {
       await _installer.search(host: t.address);
@@ -295,7 +296,7 @@ class _InstallPageState extends State<InstallPage> {
     ];
   }
 
-  /// Quali file ci sono, e come cambiarli.
+  /// Which files there are, and how to change them.
   Widget _files(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 16),
     child: Column(
@@ -548,7 +549,7 @@ class _InstallPageState extends State<InstallPage> {
   ];
 }
 
-/// Il codice QR da cui un telefono scarica Palinsestra, finché si vede.
+/// The QR code a phone downloads Palinsestra from, for as long as it is shown.
 class _PhonePart extends StatefulWidget {
   const _PhonePart({required this.installer});
 

@@ -2,16 +2,16 @@
 # Copyright (C) 2026 Palinsestra contributors
 # shellcheck shell=bash
 #
-# Parti comuni agli script: lingua dei messaggi (italiano o inglese), stampa,
-# conferme. Non si lancia da solo. Compatibile con la bash 3.2 di macOS.
+# Parts shared by the scripts: message language (Italian or English), printing, confirmations. It is
+# not run by itself. Compatible with macOS's bash 3.2.
 
 YES=0 DRY=0
 
-# I parametri hanno nomi inglesi. Gli script accettano ancora quelli italiani di prima, per i
-# comandi già salvati.
+# Parameters have English names. The scripts still accept the earlier Italian ones, for commands
+# already saved.
 
-# choose_lang OPZIONI...: imposta UI_LANG (it, en). Vince --lang, poi PALINSESTRA_LANG,
-# poi la lingua del sistema; se non è l'italiano si usa l'inglese.
+# choose_lang OPTIONS...: sets UI_LANG (it, en). --lang wins, then PALINSESTRA_LANG, then the system
+# language; if it is not Italian, English is used.
 choose_lang() {
   local wanted="${PALINSESTRA_LANG:-}"
   while [ $# -gt 0 ]; do
@@ -21,13 +21,13 @@ choose_lang() {
           it | en) wanted="$2" ;;
           *) echo "$1: it / en" >&2; exit 64 ;;
         esac
-        # Vale anche per lo script che riparte dopo un aggiornamento.
+        # It also applies to the script that restarts after an update.
         export PALINSESTRA_LANG="$wanted" ;;
     esac
     shift
   done
   if [ -z "$wanted" ] && [ "$(uname -s)" = Darwin ]; then
-    # Sul Mac le variabili del terminale possono non seguire la lingua scelta nelle Impostazioni.
+    # On a Mac the terminal's variables may not follow the language chosen in Settings.
     wanted="$(defaults read -g AppleLanguages 2>/dev/null | tr -d ' ",()' | grep -m1 . || true)"
   fi
   [ -n "$wanted" ] || wanted="${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
@@ -36,7 +36,7 @@ choose_lang() {
 UI_LANG=en
 choose_lang "$@"
 
-# Ogni messaggio si scrive nelle due lingue, prima italiano e poi inglese.
+# Every message is written in both languages, first Italian and then English.
 txt() { if [ "$UI_LANG" = it ]; then printf '%s' "$1"; else printf '%s' "${2-$1}"; fi; }
 info() { printf '  %s\n' "$(txt "$@")"; }
 say() { printf '\n\033[1m%s\033[0m\n' "$(txt "$@")"; }
@@ -47,10 +47,10 @@ unknown_option() {
   exit 64
 }
 
-# Registro dell'installazione. Con il registro aperto a schermo restano solo i passi, in parole semplici:
-# i comandi e tutto ciò che raccontano (avvisi compresi) finiscono lì. Senza, si vede tutto.
+# Install log. With the log open only the steps stay on screen, in plain words: the commands and
+# everything they say (warnings included) end up there. Without it, everything is shown.
 LOG=""
-# start_log FILE: apre il registro. Lo script che riparte dopo un aggiornamento continua lo stesso file.
+# start_log FILE: opens the log. The script that restarts after an update continues the same file.
 start_log() {
   [ "$DRY" = 0 ] || return 0
   if [ -n "${PALINSESTRA_LOG:-}" ] && [ -w "$PALINSESTRA_LOG" ]; then LOG="$PALINSESTRA_LOG"; return 0; fi
@@ -59,7 +59,7 @@ start_log() {
   export PALINSESTRA_LOG="$LOG"
   printf 'Palinsestra · %s · %s\n' "$(date '+%F %T')" "$(uname -srm)" >>"$LOG"
 }
-# run COMANDO...: lavori brevi. Il comando si scrive nel registro, gli errori si vedono.
+# run COMMAND...: short jobs. The command is written to the log, errors are shown.
 run() {
   if [ "$DRY" = 1 ] || [ -z "$LOG" ]; then
     printf '  $ %s\n' "$*"
@@ -69,8 +69,8 @@ run() {
   printf '$ %s\n' "$*" >>"$LOG"
   "$@"
 }
-# work ITALIANO INGLESE COMANDO...: lavori lunghi o chiacchieroni. A schermo solo la frase e il tempo
-# che passa. Torna il codice del comando: chi chiama usa `fail`, o spiega che cosa mancherà.
+# work ITALIAN ENGLISH COMMAND...: long or chatty jobs. On screen only the sentence and the time
+# passing. Returns the command's code: the caller uses `fail`, or explains what will be missing.
 WORK_FROM=1
 work() {
   local text code=0 start="$SECONDS" ticker
@@ -97,7 +97,8 @@ work() {
   fi
   return "$code"
 }
-# Il tempo che passa: si vede che lo script sta ancora lavorando. Finiscono da soli se lo script muore.
+# The time passing: it shows that the script is still working. They end by themselves if the script
+# dies.
 work_clock() {
   local s
   while kill -0 "$$" 2>/dev/null; do
@@ -114,7 +115,7 @@ work_minutes() {
     [ $((n % 60)) != 0 ] || printf '    %s\n' "$(txt "ancora al lavoro: $((n / 60)) min" "still working: $((n / 60)) min")"
   done
 }
-# fail ITALIANO INGLESE: ferma tutto dopo un `work` non riuscito, con le righe utili e il registro.
+# fail ITALIAN ENGLISH: stops everything after a failed `work`, with the useful lines and the log.
 fail() {
   local lines=""
   if [ -n "$LOG" ]; then
@@ -128,9 +129,9 @@ fail() {
   fi
   die "$@"
 }
-# details: dove guardare, dopo un problema che non ferma l'installazione.
+# details: where to look, after a problem that does not stop the install.
 details() { [ -z "$LOG" ] || info "  Dettagli: $LOG" "  Details: $LOG"; }
-# Solo per la disinstallazione: il resto va avanti da solo.
+# Only for uninstalling: the rest goes on by itself.
 ask() {
   [ "$YES" = 0 ] && [ "$DRY" = 0 ] || return 0
   [ -t 0 ] || die "Serve una conferma: rilancia da un terminale, oppure con --yes." \

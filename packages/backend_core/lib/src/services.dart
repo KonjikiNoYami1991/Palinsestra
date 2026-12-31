@@ -5,10 +5,9 @@ import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart';
 
-/// Tutto ciò che l'app usa fuori dall'interfaccia: archivi, caricamento
-/// delle playlist, guida EPG e pianificatori. Un solo oggetto, creato
-/// all'avvio **nell'isolate degli archivi** (vedi `Backend`) e chiuso
-/// all'uscita.
+/// Everything the app uses outside the interface: databases, playlist loading,
+/// EPG guide and schedulers. A single object, created at startup **in the
+/// databases' isolate** (see `Backend`) and closed on exit.
 final class AppServices {
   AppServices({
     required this.library,
@@ -22,9 +21,9 @@ final class AppServices {
     this.dataDir,
   });
 
-  /// Apre (o crea) la cartella dei dati e gli archivi. [credentials] è il
-  /// portachiavi del sistema, raggiunto dall'isolate principale.
-  /// Su telefoni e TV [dir] è obbligatoria: la cartella la decide il sistema.
+  /// Opens (or creates) the data folder and the databases. [credentials] is the
+  /// system keychain, reached through the main isolate. On phones and TVs [dir]
+  /// is mandatory: the system decides the folder.
   factory AppServices.open(CredentialVault credentials, {DataDir? dir}) {
     dir = (dir ?? DataDir.resolve())..ensure();
     return AppServices.create(
@@ -37,8 +36,9 @@ final class AppServices {
     );
   }
 
-  /// Collega i servizi agli archivi dati (anche in memoria, per i test).
-  /// Senza [catalogPath] anche il catalogo di film e serie sta in memoria.
+  /// Connects the services to the given databases (in-memory ones too, for the
+  /// tests). Without [catalogPath] the film and series catalogue is in memory
+  /// too.
   factory AppServices.create({
     required LibraryStore library,
     required EpgStore epg,
@@ -48,7 +48,7 @@ final class AppServices {
     DataDir? dataDir,
     Duration tick = const Duration(minutes: 1),
   }) {
-    // Senza portachiavi (test): solo in memoria, mai su disco.
+    // Without a keychain (tests): in memory only, never on disk.
     final vault = credentials ?? MemoryCredentialVault();
     final loader = PlaylistLoader(
       store: library,
@@ -83,22 +83,22 @@ final class AppServices {
   final EpgScheduler epgScheduler;
   final CredentialVault credentials;
 
-  /// Film e serie degli accessi Xtream Codes.
+  /// Films and series of the Xtream Codes accounts.
   final XtreamMedia media;
   final DataDir? dataDir;
 
-  /// Chiave delle credenziali di una sorgente EPG nel portachiavi.
+  /// Key of an EPG source's credentials in the keychain.
   static String epgCredentialKey(String feedName) => 'epg:$feedName';
 
-  /// Chiave del token di amministrazione del server da cui arriva una
-  /// playlist (serve solo per registrare).
+  /// Key of the administration token of the server a playlist comes from (only
+  /// needed to record).
   static String serverCredentialKey(String sourceId) => 'server:$sourceId';
 
-  /// Le guide dichiarate da una playlist si gestiscono con lei.
+  /// The guides declared by a playlist are managed with it.
   static bool isPlaylistGuide(String feedName) =>
       feedName.startsWith('playlist:');
 
-  /// Una guida dichiarata da una playlist passa dalla VPN della playlist.
+  /// A guide declared by a playlist goes through the playlist's VPN.
   static List<String> guideRoute(String feedName) => [
     if (_ofPlaylist.firstMatch(feedName) case final m?)
       RouteTarget.source(m[1]!),
@@ -116,8 +116,8 @@ final class AppServices {
   }
 }
 
-/// Richiesta vera per una sorgente EPG: segnaposto sostituiti con le
-/// credenziali del portachiavi, valori segreti da mascherare negli errori.
+/// Real request for an EPG source: placeholders replaced with the keychain's
+/// credentials, secret values to mask in errors.
 Future<EpgRequest> resolveEpgRequest(
   CredentialVault vault,
   EpgFeed feed,

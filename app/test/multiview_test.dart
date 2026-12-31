@@ -92,7 +92,7 @@ void main() {
     expect(tiles.first.opened.single, 'http://flussi.example/tre');
     expect(find.text('Scegli un canale'), findsNWidgets(3));
 
-    // Riquadro 2, poi Invio: elenco con ricerca.
+    // Tile 2, then Enter: list with search.
     await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -105,20 +105,20 @@ void main() {
     expect(tiles[1].volume, 100);
     expect(tiles[0].volume, 0);
 
-    // PagGiù cambia canale solo nel riquadro scelto.
+    // PgDn changes channel only in the chosen tile.
     await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
     await tester.pump();
     expect(tiles[1].opened, hasLength(2));
     expect(tiles[0].opened, hasLength(1));
 
-    // Esc: si torna al player col canale del riquadro con l'audio.
+    // Esc: back to the player with the channel of the tile with the audio.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Multiview'), findsNothing);
     expect(engine.opened.last, tiles[1].opened.last);
 
-    // Configurazione ricordata: alla riapertura tornano gli stessi canali.
+    // Configuration remembered: on reopening the same channels come back.
     tiles.clear();
     await tester.tap(find.byKey(const Key('open-multiview')));
     await tester.pump();

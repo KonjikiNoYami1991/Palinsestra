@@ -32,8 +32,8 @@ class _Secrets implements SecretStore {
   Future<Map<String, String>> readAll() async => _try(() => {...all});
 }
 
-/// Programma d'appoggio finto: risponde come quello vero, e obbedisce alla
-/// configurazione ("cade" = si chiude subito dopo essere partito).
+/// Fake support program: it answers like the real one, and obeys the
+/// configuration ("cade" = it closes right after starting).
 const _helper = r'''#!/bin/sh
 read -r line
 case "$line" in
@@ -115,7 +115,7 @@ void main() {
     );
     final p = await vpn.add('Casa', 'BUONA SEGRETO');
     expect((p.endpoint, p.block), ('vpn.example:51820', false));
-    // Da sola non cambia nulla: niente ci passa ancora.
+    // By itself it changes nothing: nothing goes through it yet.
     expect(applied, isEmpty);
     expect(vpn.state, VpnState.off);
 
@@ -181,7 +181,7 @@ void main() {
     await first.close();
     applied.clear();
     final again = await load();
-    // Chi blocca, blocca già prima che il programma sia pronto.
+    // Whoever blocks, blocks even before the program is ready.
     expect(applied.first.of(['c:rsi']), const NetworkTunnel(block: true));
     expect(applied.last.of(['c:rsi'])!.proxy, ready.proxy);
     expect(again.profiles.single.block, isTrue);
@@ -251,7 +251,7 @@ void main() {
     expect(await vpn.test(p.id), isNull);
     expect(vpn.stateOf(p.id), VpnState.off);
     expect(applied.last, const NetworkRoutes());
-    // La strada della prova non riguarda nessun canale.
+    // The test route concerns no channel.
     expect(
       {
         for (final r in applied) ...[
@@ -371,7 +371,8 @@ cat >/dev/null
     late int asked;
     setUp(() => asked = 0);
 
-    /// Dalla rete normale rifiuta sempre; dalla VPN risponde [there].
+    /// From the normal network it always refuses; from the VPN it answers
+    /// [there].
     CountryRescue rescue(VpnController vpn, [ProbeResult there = ok]) =>
         CountryRescue(
           vpn..setAuto(true),
@@ -432,13 +433,13 @@ cat >/dev/null
       expect(await r(channel('rsi.ch')), contains('Svizzera. Non hai una VPN'));
       expect(await r(channel('boh')), contains('Non so di che Paese'));
       expect(asked, 2);
-      // Un canale spento non è un blocco.
+      // A channel that is off is not a block.
       final off = CountryRescue(
         vpn,
         probe: (_, _) async => const ProbeResult(HealthStatus.notFound),
       );
       expect(await off(channel('rai.it')), isNull);
-      // Se però la playlist lo segna come bloccato, si prova lo stesso.
+      // But if the playlist marks it as blocked, it is tried anyway.
       expect(await off(channel('rai.uno.it', 'Rai Ⓖ')), contains('nemmeno'));
       expect(vpn.rules, isEmpty);
     });
@@ -460,11 +461,11 @@ cat >/dev/null
       vpn.setAuto(true);
       await r(rsi);
       expect(vpn.profileOf(rsi.primary.route)?.id, p.id);
-      // Tolta la scelta trovata, si può cercare di nuovo.
+      // Once the found choice is removed, the search can run again.
       await vpn.clearRule('c:id:rsi.ch');
       await r(rsi);
       expect(vpn.profileOf(rsi.primary.route)?.id, p.id);
-      // Scelto dopo, a mano, per tutto il gruppo.
+      // Chosen later, by hand, for the whole group.
       await vpn.setRule(group);
       expect(vpn.profileOf(rsi.primary.route), isNull);
     });
@@ -520,7 +521,7 @@ cat >/dev/null
     }
 
     expect(find.byKey(const Key('vpn-switch')), findsNothing);
-    // Fuori dal tempo finto: qui partono processi veri.
+    // Outside fake time: real processes start here.
     Future<void> tap(Finder f) => tester.runAsync(() => tester.tap(f));
     await tap(find.byKey(const Key('vpn-import')));
     final ok = find.byKey(const Key('vpn-login-ok'));

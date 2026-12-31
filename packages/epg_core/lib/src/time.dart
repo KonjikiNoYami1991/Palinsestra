@@ -7,11 +7,12 @@ final _xmltvTime = RegExp(
   caseSensitive: false,
 );
 
-/// Converte un orario XMLTV (`20261217203000 +0100`) in un [DateTime] UTC.
+/// Converts an XMLTV time (`20261217203000 +0100`) to a UTC [DateTime].
 ///
-/// Accetta forme troncate (`202612172030`), fuso con o senza due punti e i
-/// suffissi `Z`/`UTC`/`GMT`. Senza fuso si usa [defaultOffset] (lo standard
-/// XMLTV prevede UTC). Restituisce `null` se il valore non è valido.
+/// It accepts truncated forms (`202612172030`), a time zone with or without a
+/// colon and the `Z`/`UTC`/`GMT` suffixes. Without a time zone [defaultOffset]
+/// is used (the XMLTV standard assumes UTC). Returns `null` if the value is not
+/// valid.
 DateTime? parseXmltvTime(
   String? value, {
   Duration defaultOffset = Duration.zero,
@@ -33,12 +34,12 @@ DateTime? parseXmltvTime(
     offset = Duration.zero;
   }
   final local = DateTime.utc(part(1, 0), month, day, hour, minute, second);
-  if (local.day != day) return null; // es. 31 aprile
+  if (local.day != day) return null; // e.g. 31 April
   return local.subtract(offset);
 }
 
-/// Converte il `tvg-shift` M3U (ore, anche decimali: `+1`, `-2.5`) in una
-/// [Duration]. Restituisce [Duration.zero] se assente o non valido.
+/// Converts the M3U `tvg-shift` (hours, decimals too: `+1`, `-2.5`) to a
+/// [Duration]. Returns [Duration.zero] if missing or not valid.
 Duration parseTvgShift(String? value) {
   final hours = double.tryParse(value?.trim().replaceAll(',', '.') ?? '');
   if (hours == null || !hours.isFinite || hours.abs() > 48) {

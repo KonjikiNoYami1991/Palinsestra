@@ -38,19 +38,19 @@ import 'tracks_dialog.dart';
 import 'transport_bar.dart';
 import 'tv_scope.dart';
 
-/// Che cosa sa la guida del canale in visione: nella finestra principale
-/// viene dalla libreria, in quelle staccate dalla finestra principale.
+/// What the guide knows about the channel being watched: in the main window it
+/// comes from the library, in detached ones from the main window.
 class PlayerGuide {
   const PlayerGuide({required this.nowNext, required this.number});
 
   final NowNext? Function(ChannelNode channel) nowNext;
 
-  /// Numero con cui si richiama il canale, già scritto.
+  /// Number the channel is recalled with, already formatted.
   final String? Function(ChannelNode channel) number;
 }
 
-/// Video con la barra del canale (che cosa c'è in onda, comandi), i riquadri
-/// con altri canali e le info tecniche. Doppio clic = solo video.
+/// Video with the channel bar (what is on air, controls), the tiles with other
+/// channels and the technical info. Double click = video only.
 class PlayerPane extends StatefulWidget {
   const PlayerPane({
     super.key,
@@ -85,62 +85,62 @@ class PlayerPane extends StatefulWidget {
     this.menu,
   });
 
-  /// Spazio coperto a sinistra (elenco dal bordo): la barra gli sta accanto.
+  /// Space covered on the left (list from the edge): the bar sits beside it.
   final double coverLeft;
 
-  /// Voci del tasto destro sul video, per un menù aperto nel punto dato.
+  /// Right-click entries on the video, for a menu opened at the given point.
   final ContextItems Function(Offset at)? menu;
 
-  /// Le info tecniche stanno sotto il video, a cura di chi lo contiene.
+  /// The technical info is below the video, handled by whoever contains it.
   final bool statsBelow;
 
-  /// Per dire nelle info tecniche da che VPN passa il canale.
+  /// To say in the technical info which VPN the channel goes through.
   final VpnController? vpn;
 
-  /// Mostra il link del canale in visione.
+  /// Shows the link of the channel being watched.
   final VoidCallback? onLink;
 
-  /// Contiene il focus dei comandi: serve al telecomando per entrarci.
+  /// Contains the focus of the controls: the remote control needs it to get in.
   final FocusNode? controls;
 
-  /// La barra è sparita col focus ancora dentro (solo con l'interfaccia TV).
+  /// The bar disappeared with the focus still inside (TV interface only).
   final VoidCallback? onControlsHidden;
 
   final PlayerGuide guide;
 
-  /// Preferenze (senza: quelle di partenza, e niente scelta dell'audio).
+  /// Preferences (without them: the initial ones, and no choice of audio).
   final AppSettings? settings;
 
-  /// Registrazione su questo computer (senza: niente pulsante).
+  /// Recording on this computer (without it: no button).
   final LocalRecorder? recorder;
   final MediaLibrary? media;
 
-  /// Riquadri con altri canali (senza: niente pulsante).
+  /// Tiles with other channels (without them: no button).
   final PipSession? pip;
 
-  /// Mette il canale in visione in un riquadro.
+  /// Puts the channel being watched in a tile.
   final VoidCallback? onPip;
 
-  /// Finestra sempre in primo piano (`null` = pulsante nascosto).
+  /// Window always on top (`null` = button hidden).
   final bool onTop;
   final VoidCallback? onToggleOnTop;
 
-  /// Pulsanti in più nella barra.
+  /// Extra buttons in the bar.
   final List<Widget> extra;
 
-  /// Canale successivo (+1) o precedente (−1).
+  /// Next (+1) or previous (−1) channel.
   final ValueChanged<int>? onZap;
 
-  /// Per la luminosità dello schermo (telefoni e tablet).
+  /// For the screen brightness (phones and tablets).
   final WindowControl? window;
 
-  /// Gesti col dito sul video.
+  /// Finger gestures on the video.
   final bool gestures;
 
-  /// Pulsante che blocca i tocchi a schermo intero.
+  /// Button that locks touches in full screen.
   final bool touchLock;
 
-  /// Rotella sul video: zapping invece del volume.
+  /// Wheel over the video: zapping instead of volume.
   final bool wheelZaps;
 
   final PlaybackController playback;
@@ -148,14 +148,14 @@ class PlayerPane extends StatefulWidget {
   final bool fullscreen;
   final VoidCallback onToggleFullscreen;
 
-  /// Mini lettore sempre in primo piano (`null` = pulsante nascosto).
+  /// Mini player always on top (`null` = button hidden).
   final bool mini;
   final VoidCallback? onToggleMini;
 
-  /// Apre il canale in una finestra a parte (`null` = pulsante nascosto).
+  /// Opens the channel in a separate window (`null` = button hidden).
   final VoidCallback? onDetach;
 
-  /// Primi pulsanti della barra, con la TV: guida, canali, menù.
+  /// First buttons of the bar, on TV: guide, channels, menu.
   final List<Widget> leading;
 
   @override
@@ -165,35 +165,37 @@ class PlayerPane extends StatefulWidget {
 class _PlayerPaneState extends State<PlayerPane> {
   Timer? _clock;
 
-  // Barra e pulsanti sopra il video. Compaiono dopo un cambio di canale, un
-  // tocco, il tasto Info, o col mouse vicino ai bordi; poi si nascondono.
+  // Bar and buttons over the video. They appear after a channel change, a
+  // touch, the Info key, or with the mouse near the edges; then they hide.
   bool _shown = true;
   bool _hovering = false;
   Timer? _hide;
   String? _channelKey;
   bool _locked = false;
 
-  /// Chiusi apposta: restano chiusi finché il mouse non si allontana e torna,
-  /// o non succede qualcosa da leggere.
+  /// Closed on purpose: they stay closed until the mouse goes away and comes
+  /// back, or something worth reading happens.
   bool _dismissed = false;
   bool _armed = true;
   bool _byMouse = false;
 
-  // Puntatore: si vede quando si muove davvero, poi sparisce.
+  // Pointer: visible when it really moves, then it disappears.
   bool _pointer = true;
   Timer? _pointerHide;
   Offset? _from;
   DateTime _lastMove = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// Movimento minimo: un colpetto al tavolo non conta.
+  /// Minimum movement: a bump on the desk does not count.
   static const _slop = 6.0;
 
-  /// Fascia in fondo e in cima al video in cui il mouse chiama la barra: una
-  /// striscia vicino al bordo, non attaccata, che non cresce con lo schermo.
+  /// Band at the bottom and top of the video where the mouse calls the bar: a
+  /// strip near the edge, not attached to it, that does not grow with the
+  /// screen.
   static double _bottomZone(double height) => (height * 0.1).clamp(36, 80);
   static double _topZone(double height) => (height * 0.06).clamp(28, 52);
 
-  /// Altezza dei pulsanti in alto: a barra visibile lì sopra ci si può stare.
+  /// Height of the buttons at the top: with the bar visible the mouse may rest
+  /// up there.
   static const _cornerHeight = 60.0;
 
   final _bar = GlobalKey();
@@ -226,7 +228,7 @@ class _PlayerPaneState extends State<PlayerPane> {
     _channelKey = _player.channel?.key.value;
     _volume = _player.volume;
     _poke();
-    // Il programma in onda cambia anche senza eventi: si ridisegna ogni 30 s.
+    // The programme on air changes even without events: redraw every 30 s.
     _clock = Timer.periodic(
       const Duration(seconds: 30),
       (_) => setState(() {}),
@@ -251,7 +253,7 @@ class _PlayerPaneState extends State<PlayerPane> {
   @override
   void didUpdateWidget(PlayerPane old) {
     super.didUpdateWidget(old);
-    // Col tasto Indietro si esce sempre: niente schermo bloccato in finestra.
+    // The Back key always gets you out: no locked screen in a window.
     if (!widget.fullscreen) _locked = false;
   }
 
@@ -261,7 +263,7 @@ class _PlayerPaneState extends State<PlayerPane> {
       _channelKey = key;
       _poke();
     }
-    // Un errore nuovo si legge anche se la barra era stata chiusa.
+    // A new error is shown even if the bar had been closed.
     if (_player.message != _message) {
       _message = _player.message;
       if (_message != null) _poke();
@@ -280,7 +282,7 @@ class _PlayerPaneState extends State<PlayerPane> {
     if (mounted) setState(() {});
   }
 
-  /// Tab o telecomando dentro la barra: resta visibile.
+  /// Tab or remote control inside the bar: it stays visible.
   void _onFocus() {
     final now = FocusManager.instance.primaryFocus;
     if (now == _lastFocus) return;
@@ -306,8 +308,8 @@ class _PlayerPaneState extends State<PlayerPane> {
     if (after != null) _hideIn(after);
   }
 
-  /// Col dito non c'è un puntatore fermo sopra la barra: finché la si tocca
-  /// resta, e poi il tempo riparte da capo.
+  /// With a finger there is no pointer resting on the bar: as long as it is
+  /// touched it stays, and then the time starts again from zero.
   Widget _holding(Widget child) => Listener(
     onPointerDown: (e) {
       if (e.kind != PointerDeviceKind.mouse) _hide?.cancel();
@@ -334,7 +336,7 @@ class _PlayerPaneState extends State<PlayerPane> {
     if (!_overlayVisible && _controls.hasFocus) widget.onControlsHidden?.call();
   }
 
-  /// Via subito, senza aspettare.
+  /// Gone at once, without waiting.
   void _dismiss() {
     _hide?.cancel();
     setState(() {
@@ -348,13 +350,13 @@ class _PlayerPaneState extends State<PlayerPane> {
 
   void _toggleOverlay() => _overlayVisible ? _dismiss() : _poke();
 
-  /// Quanto resta la barra chiamata dal mouse, quando il mouse se ne va.
+  /// How long the bar called by the mouse stays once the mouse leaves.
   Duration get _afterMouse => widget.settings?.infoBarStays ?? false
       ? _player.infoBarTimeout!
       : const Duration(milliseconds: 600);
 
-  /// Il mouse si muove sul video. Come nei lettori da scrivania, la barra non
-  /// compare a ogni movimento: solo vicino ai bordi, dove stanno i comandi.
+  /// The mouse moves over the video. As in desktop players, the bar does not
+  /// appear at every movement: only near the edges, where the controls are.
   void _onHover(PointerHoverEvent e) {
     final now = DateTime.now();
     if (now.difference(_lastMove) > const Duration(milliseconds: 400)) {
@@ -373,14 +375,15 @@ class _PlayerPaneState extends State<PlayerPane> {
     final near =
         y > height - _bottomZone(height) ||
         y < _topZone(height) ||
-        // Già a schermo: finché ci si sta sopra non sparisce.
+        // Already on screen: as long as the mouse is over it, it does not
+        // disappear.
         _overlayVisible && (y > height - _barHeight || y < _cornerHeight);
     if (near || (widget.settings?.infoBarAnywhere ?? false)) {
       if (_armed) _show(byMouse: true);
       if (!near) _armed = true;
     } else {
       _armed = true;
-      // L'aveva chiamata il mouse, e se n'è andato.
+      // The mouse had called it, and has left.
       if (_shown && _byMouse && _player.infoBarTimeout != null) {
         _byMouse = false;
         _hideIn(_afterMouse);
@@ -388,9 +391,9 @@ class _PlayerPaneState extends State<PlayerPane> {
     }
   }
 
-  /// Sempre visibili mentre il canale apre o è in errore, col puntatore
-  /// sopra, e per chi usa un lettore di schermo (niente controlli che
-  /// spariscono sotto le dita). Chiusi apposta, restano chiusi.
+  /// Always visible while the channel is opening or in error, with the pointer
+  /// over them, and for those using a screen reader (no controls vanishing
+  /// under one's fingers). Closed on purpose, they stay closed.
   bool get _overlayVisible =>
       _player.idleCheck.asking ||
       !_dismissed &&
@@ -408,7 +411,7 @@ class _PlayerPaneState extends State<PlayerPane> {
       opacity: shown ? 1 : 0,
       duration: duration,
       child: AnimatedSlide(
-        // Solo sulla TV, dove la barra tocca il bordo: entra dal basso.
+        // Only on TV, where the bar touches the edge: it comes in from below.
         offset: shown || !TvScope.of(context)
             ? Offset.zero
             : const Offset(0, 0.12),
@@ -419,7 +422,7 @@ class _PlayerPaneState extends State<PlayerPane> {
     );
   }
 
-  /// La barra è alta quanto serve: i riquadri in basso le stanno sopra.
+  /// The bar is as tall as it needs: the tiles at the bottom sit above it.
   void _measureBar() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final h = _bar.currentContext?.size?.height ?? 0;
@@ -452,8 +455,8 @@ class _PlayerPaneState extends State<PlayerPane> {
     final visible = _overlayVisible;
     final compact = size.height < 360 || size.width < 560;
     final window = MediaQuery.sizeOf(context);
-    // Miniatura o finestra ridotta: solo l'essenziale. Sul telefono il video è
-    // piccolo di suo, ma i comandi servono tutti.
+    // Thumbnail or reduced window: only the essentials. On phones the video is
+    // small by nature, but all the controls are needed.
     final tiny =
         !TvScope.of(context) &&
         (widget.mini ||
@@ -477,17 +480,18 @@ class _PlayerPaneState extends State<PlayerPane> {
           );
     final stats = p.showStats.value && p.channel != null && !widget.statsBelow;
     final tv = TvScope.of(context);
-    // Dal divano, o col telefono di traverso, le righe non starebbero in altezza.
+    // From the couch, or with the phone sideways, the rows would not fit in
+    // height.
     final columns =
         (tv || size.height < 520) &&
             size.width >= StreamInfoPanel.width * 2 + 24
         ? 2
         : 1;
     _measureBar();
-    // Accanto all'elenco la barra ci sta solo se resta abbastanza posto.
+    // Next to the list the bar only fits if enough room is left.
     final cover = size.width - widget.coverLeft >= 360 ? widget.coverLeft : 0.0;
     final pane = MouseRegion(
-      // Mouse fermo sul video: sparisce anche il puntatore.
+      // Mouse still over the video: the pointer disappears too.
       cursor: visible || _pointer || p.channel == null
           ? MouseCursor.defer
           : SystemMouseCursors.none,
@@ -499,7 +503,7 @@ class _PlayerPaneState extends State<PlayerPane> {
         }
       },
       child: Listener(
-        // Rotella sul video: volume (in su = più forte).
+        // Wheel over the video: volume (up = louder).
         onPointerSignal: (e) {
           if (e is! PointerScrollEvent || p.channel == null) return;
           final up = e.scrollDelta.dy < 0;
@@ -594,8 +598,8 @@ class _PlayerPaneState extends State<PlayerPane> {
                         left: cover,
                         right: 0,
                         bottom: 0,
-                        // Il mouse conta solo a barra visibile: nascosta,
-                        // passarci sopra non deve farla comparire.
+                        // The mouse only counts with the bar visible: when
+                        // hidden, passing over it must not make it appear.
                         child: _overlay(
                           MouseRegion(
                             onEnter: (_) {
@@ -630,7 +634,7 @@ class _PlayerPaneState extends State<PlayerPane> {
                           ),
                         ),
                       ),
-                    // Sulla TV la finestra non c'è: niente pulsanti.
+                    // On TV there is no window: no buttons.
                     if (!TvScope.of(context))
                       Positioned(
                         top: 6,
@@ -668,9 +672,9 @@ class _PlayerPaneState extends State<PlayerPane> {
         : ContextArea(itemsAt: menu, child: pane);
   }
 
-  /// Pulsanti della finestra, in alto a destra.
+  /// Window buttons, at the top right.
   Widget _corner(BuildContext context, PlaybackController p, bool tiny) {
-    // Fondo scuro: il pulsante resta leggibile su qualsiasi video.
+    // Dark background: the button stays readable on any video.
     Widget button(
       String key,
       String tooltip,
@@ -752,7 +756,7 @@ class _PlayerPaneState extends State<PlayerPane> {
   }
 }
 
-/// Niente in riproduzione: si può riprendere ciò che si è fermato.
+/// Nothing playing: what was stopped can be resumed.
 class _Stopped extends StatelessWidget {
   const _Stopped({required this.playback, required this.pip});
 
@@ -789,7 +793,7 @@ class _Stopped extends StatelessWidget {
   );
 }
 
-/// Volume, scritto per un attimo: per cambiarlo non serve tutta la barra.
+/// Volume, written for a moment: changing it does not need the whole bar.
 class _VolumeHint extends StatelessWidget {
   const _VolumeHint({required this.playback});
 
@@ -824,20 +828,21 @@ class _VolumeHint extends StatelessWidget {
   );
 }
 
-/// Fondo dei comandi sul video: lascia vedere l'immagine. Anche sopra il bianco
-/// i testi bianchi e [_soft] restano oltre 4,5:1 (WCAG AA): non schiarirlo.
+/// Background of the controls over the video: it lets the picture through. Even
+/// over white, white texts and [_soft] stay above 4.5:1 (WCAG AA): do not
+/// lighten it.
 const _veil = Color(0xA8101418);
 
-/// Testi meno importanti.
+/// Less important texts.
 const _soft = Color(0xDEFFFFFF);
 
-/// Avvisi: un ambra chiaro, che si legge anche su [_veil] sopra il bianco.
+/// Notices: a light amber, readable even on [_veil] over white.
 const _amber = Color(0xFFFFE57F);
 
-/// Un bordo scuro attorno ai testi, per le immagini chiare e mosse.
+/// A dark edge around the texts, for light and busy pictures.
 const _halo = [Shadow(blurRadius: 3)];
 
-/// La barra del canale.
+/// The channel bar.
 class _InfoBar extends StatelessWidget {
   const _InfoBar({
     required this.guide,
@@ -866,16 +871,16 @@ class _InfoBar extends StatelessWidget {
   final AppSettings? settings;
   final bool visible;
 
-  /// Poco spazio: solo l'essenziale.
+  /// Little space: only the essentials.
   final bool compact;
 
-  /// Finestra ridotta: una riga sola.
+  /// Reduced window: a single row.
   final bool tiny;
 
-  /// C'è posto anche per la trama del programma.
+  /// There is room for the programme's plot too.
   final bool roomy;
 
-  /// − e + stanno accanto al nome, non sotto: la barra resta più bassa.
+  /// − and + are beside the name, not below: the bar stays lower.
   final bool beside;
   final VpnController? vpn;
   final ValueChanged<int>? onZap;
@@ -973,7 +978,7 @@ class _InfoBar extends StatelessWidget {
           ),
         ),
         if (!tv && beside) _steppers(context, channel),
-        // Col telecomando basta Indietro.
+        // With the remote control Back is enough.
         if (tv)
           const TvClock()
         else
@@ -981,7 +986,7 @@ class _InfoBar extends StatelessWidget {
       ],
     );
     final content = SingleChildScrollView(
-      // Se non ci sta tutto, si vedono prima i comandi.
+      // If not everything fits, the controls come first.
       reverse: true,
       padding: tv
           ? const EdgeInsets.only(top: 56)
@@ -996,8 +1001,8 @@ class _InfoBar extends StatelessWidget {
           children: [
             title,
             ..._notices(context, channel),
-            // Col telecomando si cambia canale con le frecce, e la variante sta
-            // tra i pulsanti in basso.
+            // With the remote control you change channel with the arrows, and
+            // the variant is among the buttons at the bottom.
             if (!tv && !beside) _steppers(context, channel),
             if (epg?.now case final now?)
               _Programme(now, current: true, plot: roomy && !compact && !tv),
@@ -1041,8 +1046,8 @@ class _InfoBar extends StatelessWidget {
       return Theme(
         data: theme,
         child: DecoratedBox(
-          // Da bordo a bordo, sfumata: un disegno solo, leggero anche sui box
-          // più lenti.
+          // Edge to edge, fading: a single drawing, light even on the slowest
+          // boxes.
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.bottomCenter,
@@ -1084,8 +1089,8 @@ class _InfoBar extends StatelessWidget {
     );
   }
 
-  /// Miniatura: pausa, canale prima e dopo, nome, muto. Il resto è nel menù
-  /// del tasto destro e sulla tastiera.
+  /// Thumbnail: pause, previous and next channel, name, mute. The rest is in
+  /// the right-click menu and on the keyboard.
   Widget _small(BuildContext context, ChannelNode channel) {
     final episodes = MediaLibrary.isMedia(channel);
     final zap = episodes ? null : onZap;
@@ -1106,7 +1111,7 @@ class _InfoBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Ciò che chiede una risposta si vede anche qui.
+              // Whatever asks for an answer is visible here too.
               if (asking)
                 TextButton(
                   key: const Key('still-watching'),
@@ -1199,14 +1204,15 @@ class _InfoBar extends StatelessWidget {
     );
   }
 
-  /// Da dove viene ciò che si guarda: gruppo e playlist, poi la variante.
+  /// Where what is being watched comes from: group and playlist, then the
+  /// variant.
   List<Widget> _about(
     ChannelNode channel,
     ChannelVariant variant,
     DateTime? failoverAt,
   ) {
     final i = playback.variantIndex;
-    // Di un film o di una registrazione la provenienza non dice niente.
+    // For a film or a recording the origin says nothing.
     final plain =
         !MediaLibrary.isMedia(channel) &&
         variant.source.id != LocalRecorder.recordingSource;
@@ -1235,7 +1241,7 @@ class _InfoBar extends StatelessWidget {
         line(
           'osd-variant',
           'Variante ${i + 1} di ${channel.variants.length}: ${variant.label}'
-              // Scritto, non solo colorato: è un ripiego.
+              // Written, not only coloured: it is a fallback.
               '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
           Colors.white,
         ),
@@ -1243,7 +1249,7 @@ class _InfoBar extends StatelessWidget {
     ];
   }
 
-  /// − e + per il canale e, se ce n'è più d'una, per la variante.
+  /// − and + for the channel and, if there is more than one, for the variant.
   Widget _steppers(BuildContext context, ChannelNode channel) {
     final zap = MediaLibrary.isMedia(channel) ? null : onZap;
     final variants = _variantStepper();
@@ -1308,7 +1314,7 @@ class _InfoBar extends StatelessWidget {
     );
   }
 
-  /// Avvisi che chiedono qualcosa a chi guarda.
+  /// Notices that ask something of the viewer.
   List<Widget> _notices(BuildContext context, ChannelNode channel) => [
     _SleepStatus(timer: playback.sleepTimer),
     if (playback.replayTitle case final title?)
@@ -1387,8 +1393,8 @@ class _InfoBar extends StatelessWidget {
       Icons.subtitles_outlined,
       () => showTracksDialog(context, playback, settings: settings),
     ),
-    // Sulla TV è già tra i pulsanti scritti; col dito serve l'etichetta, dove
-    // non spinge fuori gli altri pulsanti.
+    // On TV it is already among the written buttons; for a finger the label is
+    // needed, where it does not push the other buttons out.
     if (TouchScope.of(context) && !TvScope.of(context) && !compact)
       TextButton.icon(
         key: const Key('player-stats'),
@@ -1408,13 +1414,13 @@ class _InfoBar extends StatelessWidget {
       ),
     _SleepButton(timer: playback.sleepTimer, programmeEnd: programmeEnd),
     ...extra,
-    // Sulla TV il volume è quello del telecomando.
+    // On TV the volume is the remote control's.
     if (!TvScope.of(context))
       VolumeButton(playback: playback, slider: !compact),
   ];
 }
 
-/// Etichette di ciò che arriva davvero: risoluzione, fotogrammi, codec, audio.
+/// Labels of what really arrives: resolution, frames, codec, audio.
 class _Badges extends StatefulWidget {
   const _Badges({
     required this.playback,
@@ -1425,7 +1431,7 @@ class _Badges extends StatefulWidget {
   final PlaybackController playback;
   final bool visible;
 
-  /// Tutte, o solo la risoluzione.
+  /// All of them, or only the resolution.
   final bool all;
 
   @override
@@ -1445,7 +1451,7 @@ class _BadgesState extends State<_Badges> {
   @override
   void didUpdateWidget(_Badges old) {
     super.didUpdateWidget(old);
-    // La barra si ridisegna a ogni cambio di stato: basta chiedere allora.
+    // The bar redraws at every state change: asking then is enough.
     unawaited(_read());
   }
 
@@ -1465,7 +1471,8 @@ class _BadgesState extends State<_Badges> {
       final s = await widget.playback.engine.stats();
       if (!mounted) return;
       if (!listEquals(s.summary, _stats?.summary)) setState(() => _stats = s);
-      // Appena partito non si sa ancora tutto, e il bitrate cambia.
+      // Right after starting not everything is known yet, and the bitrate
+      // changes.
       if (!(_again?.isActive ?? false)) {
         _again = Timer(
           Duration(seconds: s.height == null ? 1 : 3),
@@ -1473,7 +1480,7 @@ class _BadgesState extends State<_Badges> {
         );
       }
     } on Object {
-      // Motore chiuso: niente etichette.
+      // Engine closed: no labels.
     }
   }
 
@@ -1507,7 +1514,7 @@ class _BadgesState extends State<_Badges> {
   }
 }
 
-/// `−  nome  +`: per passare a quello prima o a quello dopo.
+/// `−  name  +`: to move to the previous or the next one.
 class _Stepper extends StatelessWidget {
   const _Stepper({
     required this.name,
@@ -1550,7 +1557,7 @@ class _Stepper extends StatelessWidget {
   }
 }
 
-/// Episodio prima e dopo (niente, per un film).
+/// Previous and next episode (nothing, for a film).
 class _EpisodeButtons extends StatelessWidget {
   const _EpisodeButtons({required this.media});
 
@@ -1584,7 +1591,7 @@ class _EpisodeButtons extends StatelessWidget {
   }
 }
 
-/// Registra il canale in visione, o ferma la registrazione.
+/// Records the channel being watched, or stops the recording.
 class _RecordButton extends StatelessWidget {
   const _RecordButton({required this.recorder, required this.channel});
 
@@ -1613,7 +1620,7 @@ class _RecordButton extends StatelessWidget {
 class _Programme extends StatelessWidget {
   const _Programme(this.p, {required this.current, this.plot = false});
 
-  /// Anche di che cosa parla.
+  /// Also what it is about.
   final bool plot;
 
   final EpgProgramme p;
@@ -1634,7 +1641,7 @@ class _Programme extends StatelessWidget {
       final total = stop.difference(p.start).inSeconds;
       final done = DateTime.now().toUtc().difference(p.start).inSeconds;
       if (total > 0) progress = (done / total).clamp(0, 1).toDouble();
-      // Col testo molto ingrandito toglierebbe posto al titolo.
+      // With greatly enlarged text it would take room away from the title.
       if (done < total &&
           (TvScope.of(context) ||
               MediaQuery.textScalerOf(context).scale(10) <= 13)) {
@@ -1704,10 +1711,10 @@ class _Programme extends StatelessWidget {
   }
 }
 
-/// Minuti proposti dal timer di spegnimento.
+/// Minutes offered by the sleep timer.
 const sleepChoices = [15, 30, 60, 90];
 
-/// Timer di spegnimento con i minuti scritti dall'utente.
+/// Sleep timer with the minutes typed by the user.
 Future<void> askSleepMinutes(BuildContext context, SleepTimer timer) async {
   final minutes = await showDialog<int>(
     context: context,
@@ -1716,13 +1723,13 @@ Future<void> askSleepMinutes(BuildContext context, SleepTimer timer) async {
   if (minutes != null) timer.start(Duration(minutes: minutes));
 }
 
-/// Menù del timer di spegnimento.
+/// Sleep timer menu.
 class _SleepButton extends StatelessWidget {
   const _SleepButton({required this.timer, required this.programmeEnd});
 
   final SleepTimer timer;
 
-  /// Fine del programma in onda, se la guida la conosce.
+  /// End of the programme on air, if the guide knows it.
   final DateTime? programmeEnd;
 
   @override
@@ -1782,8 +1789,8 @@ class _SleepButton extends StatelessWidget {
   );
 }
 
-/// Riga del timer nella barra: tempo che manca e, nell'ultimo minuto,
-/// "Rimanda" e "Annulla" (avviso discreto, nessun popup sul video).
+/// Timer row in the bar: time left and, in the last minute, "Postpone" and
+/// "Cancel" (discreet notice, no popup on the video).
 class _SleepStatus extends StatelessWidget {
   const _SleepStatus({required this.timer});
 
@@ -1837,7 +1844,7 @@ class _SleepStatus extends StatelessWidget {
   );
 }
 
-/// Durata personalizzata in minuti (1–720).
+/// Custom duration in minutes (1–720).
 class _MinutesDialog extends StatefulWidget {
   const _MinutesDialog();
 
@@ -1893,7 +1900,7 @@ class _MinutesDialogState extends State<_MinutesDialog> {
 class VolumeButton extends StatelessWidget {
   const VolumeButton({super.key, required this.playback, this.slider = true});
 
-  /// Anche il cursore, non solo il muto.
+  /// The slider too, not only mute.
   final bool slider;
 
   final PlaybackController playback;

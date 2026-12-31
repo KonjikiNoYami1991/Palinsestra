@@ -11,8 +11,8 @@ import 'package:stream_core/stream_core.dart';
 import '../library_controller.dart';
 import 'guide_page.dart' show formatDay, formatSpan;
 
-/// Cerca una trasmissione in tutta la guida, su tutti i canali, da adesso ai
-/// prossimi 7 giorni.
+/// Searches for a programme in the whole guide, on all channels, from now to
+/// the next 7 days.
 class GuideSearchPage extends StatefulWidget {
   const GuideSearchPage({
     super.key,
@@ -25,7 +25,7 @@ class GuideSearchPage extends StatefulWidget {
   final LibraryController library;
   final ChannelIndex Function() index;
 
-  /// Apre la scheda del programma; `true` se si è scelto di guardare.
+  /// Opens the programme's card; `true` if watching was chosen.
   final Future<bool> Function(FoundProgramme) onProgramme;
   final DateTime Function() clock;
 

@@ -11,7 +11,7 @@ import 'package:palinsestra/src/ui/sources_dialog.dart';
 
 import 'helpers.dart';
 
-/// Un server Palinsestra finto: dà un codice e, quando [approved], il token.
+/// A fake Palinsestra server: it gives a code and, when [approved], the token.
 Future<({HttpServer http, void Function() approve})> fakeServer() async {
   final http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   var approved = false;
@@ -81,7 +81,7 @@ void main() {
     server.approve();
     await settle(10);
     expect(find.byKey(const Key('server-pair-code')), findsNothing);
-    // Il token ritirato finisce nel portachiavi, non nell'indirizzo salvato.
+    // The token collected ends up in the keychain, not in the saved address.
     final saved = library.sources.single.location;
     expect(saved, contains(':${server.http.port}/playlist.m3u'));
     expect(saved, isNot(contains('guarda')));

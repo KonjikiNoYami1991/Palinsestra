@@ -36,11 +36,11 @@ IconData healthIcon(HealthStatus s) => switch (s) {
   HealthStatus.needsResolver => Icons.extension_outlined,
 };
 
-/// Quali voci controllare.
+/// Which entries to check.
 enum HealthScope { all, problems, never }
 
-/// Scheda "Salute" del gestore: controllo **a mano e lento** degli stream
-/// di una playlist, con gli esiti dell'ultimo controllo di ogni voce.
+/// "Health" tab of the manager: **manual and slow** check of a playlist's
+/// streams, with the results of each entry's last check.
 class HealthView extends StatefulWidget {
   const HealthView({super.key, required this.library, required this.sourceId});
 
@@ -59,7 +59,7 @@ class _HealthViewState extends State<HealthView> {
   Set<HealthStatus>? _shown;
   HealthRun? _listened;
 
-  /// Problemi di fila oltre i quali si propone di nascondere.
+  /// Consecutive problems beyond which hiding is suggested.
   static const deadAfter = 3;
 
   @override
@@ -103,7 +103,7 @@ class _HealthViewState extends State<HealthView> {
     return r != null && r.sourceId == widget.sourceId ? r : null;
   }
 
-  /// Esito più recente: quello del giro in corso, poi quello salvato.
+  /// Most recent result: that of the round in progress, then the saved one.
   ProbeResult? _result(VariantKey k) => _run?.results[k] ?? _saved?[k]?.result;
 
   void _start(List<ChannelVariant> variants) {

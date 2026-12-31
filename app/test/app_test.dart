@@ -46,8 +46,8 @@ void main() {
     expect(engine.opened.last, 'http://flussi.example/due');
     expect(find.byKey(const Key('video')), findsOneWidget);
 
-    // Zapping con PagGiù; schermo intero (finestra + solo video) con F,
-    // F11 e il pulsante sul video; Esc esce.
+    // Zapping with PgDn; full screen (window + video only) with F, F11 and the
+    // button on the video; Esc leaves it.
     await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
     await tester.pump();
     expect(engine.opened.last, 'http://flussi.example/tre');
@@ -78,7 +78,7 @@ void main() {
     await tester.pump();
     expect(window.fullscreen, [true, false, true, false, true, false]);
 
-    // Mini lettore: P o pulsante, solo video, Esc torna; F lo chiude.
+    // Mini player: P or button, video only, Esc goes back; F closes it.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
     await tester.pump();
     expect(find.text('Tutti i canali'), findsNothing);
@@ -99,7 +99,8 @@ void main() {
     await tester.pump();
     expect(find.text('Tutti i canali'), findsOneWidget);
 
-    // Preferiti: Ctrl+D sul canale in visione, poi Ctrl+1 apre la lista.
+    // Favourites: Ctrl+D on the channel being watched, then Ctrl+1 opens the
+    // list.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);

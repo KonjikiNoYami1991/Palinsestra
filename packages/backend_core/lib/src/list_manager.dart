@@ -11,8 +11,8 @@ import 'list_library.dart';
 import 'remote_view.dart';
 import 'services.dart';
 
-/// Che cosa può fare la pagina `tv/remote/` con le playlist di [library]: le
-/// stesse richieste dell'app per le TV LG (`tv/webos/service/remote.js`).
+/// What the `tv/remote/` page can do with the playlists of [library]: the same
+/// requests as the app for LG TVs (`tv/webos/service/remote.js`).
 class ListManager {
   ListManager(
     this.library,
@@ -26,26 +26,26 @@ class ListManager {
   final ListLibrary library;
   final RemoteView view;
 
-  /// Come si presenta nel titolo della pagina.
+  /// How it introduces itself in the page title.
   final String device;
 
-  /// Scrive su disco ciò che [view] ricorda.
+  /// Writes to disk what [view] remembers.
   final Future<void> Function() save;
 
-  /// Le VPN da gestire dalla stessa pagina; `null` se qui non si può.
+  /// The VPNs to manage from the same page; `null` if not possible here.
   final Map<String, Object?>? Function()? vpn;
   final void Function(String message)? log;
 
   bool _busy = false;
 
-  /// Modifiche recenti: `op` → esito.
+  /// Recent changes: `op` → outcome.
   final _done = <String, Future<void>>{};
   ChannelLibrary? _followed;
   bool _following = false;
 
-  /// Esegue [action] e dice com'è lo stato dopo. Se la rete si inceppa la
-  /// pagina rimanda la stessa richiesta, con lo stesso `op`: non va eseguita
-  /// due volte.
+  /// Runs [action] and tells what the state is afterwards. If the network
+  /// hiccups the page sends the same request again, with the same `op`: it must
+  /// not run twice.
   Future<Map<String, Object?>> run(
     Future<void> Function(Map<String, Object?> data) action,
     Map<String, Object?> data,
@@ -59,7 +59,7 @@ class ListManager {
       _busy = true;
       work = action(data)
           .whenComplete(() => _busy = false)
-          // Subito, finché si sa chi ha fatto la modifica.
+          // At once, while it is known who made the change.
           .then((_) => view.history?.flush());
       if (op is String) _done[op] = work;
       if (_done.length > 20) _done.remove(_done.keys.first);
@@ -68,14 +68,14 @@ class ListManager {
     return state();
   }
 
-  /// Da chiamare quando la libreria cambia: i canali nuovi delle playlist in
-  /// ordine LCN prendono il loro numero.
+  /// To be called when the library changes: new channels of the playlists in
+  /// LCN order get their number.
   void follow() {
     final now = library.library;
     if (_following || _busy || view.lists.isEmpty) return;
     if (identical(now, _followed)) return;
     _following = true;
-    // Dopo: chi avvisa sta ancora notificando gli altri.
+    // Later: the notifier is still notifying the others.
     Timer.run(() async {
       try {
         await view.follow();
@@ -87,7 +87,7 @@ class ListManager {
     });
   }
 
-  /// Letture: gruppi e canali di una playlist.
+  /// Reads: groups and channels of a playlist.
   Future<Object?>? read(String path, Map<String, Object?> data) =>
       switch (path) {
         '/api/groups' => view.groups(_find(data).id, data),
@@ -99,8 +99,8 @@ class ListManager {
         _ => null,
       };
 
-  /// La modifica chiesta con [path], da eseguire una alla volta; `null` se non
-  /// esiste.
+  /// The change requested with [path], to run one at a time; `null` if it does
+  /// not exist.
   Future<void> Function(Map<String, Object?> data)? action(String path) =>
       switch (path) {
         '/api/add' => _add,
@@ -122,12 +122,12 @@ class ListManager {
   static bool _isXtream(PlaylistSource s) =>
       s.kind == SourceKind.url && XtreamLogin.isSource(s.location);
 
-  /// Ciò che si vede da fuori: mai indirizzi completi, utenti o password.
+  /// What is visible from outside: never full addresses, users or passwords.
   Map<String, Object?> state() => {
     'device': device,
     'guide': false,
-    // Chi gestisce da fuori può essere più vecchio, o più nuovo: così sa se
-    // qui ci sono anche `settings`, `number`, `rules` e `guides`.
+    // Whoever manages from outside may be older, or newer: this tells them
+    // whether `settings`, `number`, `rules` and `guides` are here too.
     'settings': true,
     'loading': library.loading,
     'orders': view.lcn.options(),
@@ -194,9 +194,10 @@ class ListManager {
       library.sources.where((s) => s.id == data['id']).firstOrNull ??
       (throw const RemoteRefused('Questa playlist non c\'è più'));
 
-  // --------------------------------------------------- impostazioni di una
+  // ------------------------------------------------------- settings of one
 
-  /// Oltre a nome, link e ordine: mai l'indirizzo delle guide o le password.
+  /// Besides name, link and order: never the address of the guides or the
+  /// passwords.
   Future<Map<String, Object?>> _settings(PlaylistSource s) async {
     final status = library.statusOf(s.id);
     final url = s.kind == SourceKind.url;
@@ -228,10 +229,10 @@ class ListManager {
     };
   }
 
-  /// La playlist come si vede qui, per farne un file. Senza `credentials` gli
-  /// indirizzi perdono utenti e password, e `secrets` dice quanti canali ne
-  /// avevano: chi scarica deve sapere che quel file può non funzionare. `full`
-  /// dice alla pagina se può chiedere anche il file completo.
+  /// The playlist as seen here, to make a file of it. Without `credentials` the
+  /// addresses lose users and passwords, and `secrets` says how many channels
+  /// had them: whoever downloads must know that the file may not work. `full`
+  /// tells the page whether it can also ask for the complete file.
   Future<Map<String, Object?>> _export(
     PlaylistSource s,
     Map<String, Object?> data,
@@ -267,8 +268,8 @@ class ListManager {
     'error': ?g.error,
   };
 
-  /// Dà un numero al canale `key` di `group`, o gli rende quello della lista.
-  /// Un numero sta su un canale solo.
+  /// Gives channel `key` of `group` a number, or gives back the list's. A
+  /// number belongs to one channel only.
   Future<void> _number(Map<String, Object?> data) async {
     final group = data['group'], key = data['key'];
     final found = group is String && key is String
@@ -286,11 +287,12 @@ class ListManager {
         if (k != key && value != n) k: value,
       if (n is int) key! as String: n,
     });
-    // Senza un numero suo riprende quello LCN, se la lista lo usa.
+    // Without a number of its own it takes the LCN one again, if the list uses
+    // it.
     if (n == null) await view.follow();
   }
 
-  /// Le regole della playlist, tutte insieme.
+  /// The playlist's rules, all together.
   Future<void> _rules(Map<String, Object?> data) async {
     final rules = [
       if (data['rules'] case final List<Object?> all)
@@ -306,7 +308,7 @@ class ListManager {
     await library.setSourceRules(_find(data).id, rules);
   }
 
-  /// Aggiunge una guida (`url`, `name`) o toglie quella che si chiama `remove`.
+  /// Adds a guide (`url`, `name`) or removes the one called `remove`.
   Future<void> _guides(Map<String, Object?> data) async {
     final remove = _text(data, 'remove', 200);
     if (remove.isNotEmpty) {
@@ -351,7 +353,7 @@ class ListManager {
       final server = _text(data, 'server');
       final username = _text(data, 'username', 200);
       final password = _text(data, 'password', 200);
-      // Un server nuovo non deve ricevere la password di quello vecchio.
+      // A new server must not receive the old one's password.
       if (server.isNotEmpty && (username.isEmpty || password.isEmpty)) {
         throw const RemoteRefused(
           'Se cambi il server scrivi anche utente e password',
@@ -369,7 +371,7 @@ class ListManager {
       }
     } else if (old.kind == SourceKind.url && _text(data, 'url').isNotEmpty) {
       location = _link(data);
-      // Le credenziali del link vecchio non vanno a quello nuovo.
+      // The old link's credentials do not go to the new one.
       await library.backend.credentials.delete(old.id);
     } else if (old.kind == SourceKind.url) {
       secrets = await _login(old, data);
@@ -403,14 +405,14 @@ class ListManager {
       ),
     );
     if (data['fresh'] case final bool fresh) await view.fresh(old.id, fresh);
-    // Con le sole credenziali cambiate l'indirizzo salvato resta lo stesso, e
-    // da sé non si ricaricherebbe.
+    // With only the credentials changed the saved address stays the same, and
+    // by itself it would not reload.
     if (secrets || location != null && _find(data).location == old.location) {
       await library.refreshNow(sourceId: old.id);
     }
   }
 
-  /// Utente, password o token nuovi per lo stesso link; vuoto = come prima.
+  /// New user, password or token for the same link; empty = as before.
   Future<bool> _login(PlaylistSource s, Map<String, Object?> data) async {
     final username = _text(data, 'username', 200);
     final password = _text(data, 'password', 200);
@@ -451,10 +453,10 @@ class ListManager {
   Future<void> _remove(Map<String, Object?> data) =>
       library.removeSource(_find(data).id);
 
-  /// Una playlist, o tutte senza `id`.
+  /// One playlist, or all of them without `id`.
   Future<void> _refresh(Map<String, Object?> data) async {
     final id = data['id'] == null ? null : _find(data).id;
-    // Può durare molto: la pagina segue l'avanzamento da sola.
+    // It can take long: the page follows the progress by itself.
     unawaited(
       library.refreshNow(sourceId: id).catchError((Object e) {
         log?.call('Aggiornamento non riuscito: ${e.runtimeType}');

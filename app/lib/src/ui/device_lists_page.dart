@@ -17,21 +17,21 @@ import 'tv_scope.dart';
 
 typedef _Json = Map<String, Object?>;
 
-/// Una richiesta della pagina `tv/remote/`, a un altro dispositivo o a questo.
-/// Se non va lancia [DeviceException].
+/// A request of the `tv/remote/` page, to another device or to this one. If it
+/// fails it throws [DeviceException].
 typedef ListsCall = Future<Map<String, Object?>> Function(
   String path, [
   Map<String, Object?>? data,
 ]);
 
-/// Un'altra cosa da gestire, in fondo alle playlist.
+/// Something else to manage, below the playlists.
 typedef ManageEntry = ({IconData icon, String label, VoidCallback open});
 
-/// Playlist di un dispositivo collegato e, scendendo, i gruppi e i canali di
-/// una playlist. Come la pagina `tv/remote/`, ma dentro l'app.
+/// Playlists of a linked device and, going down, the groups and channels of a
+/// playlist. Like the `tv/remote/` page, but inside the app.
 ///
-/// Sulla TV basta il telecomando: OK apre la riga, → o ☰ dicono che cosa ci si
-/// può fare, e «Sposta con le frecce» la porta dove si vuole.
+/// On TV the remote control is enough: OK opens the row, → or ☰ tell what can
+/// be done with it, and "Move with the arrows" takes it where you want.
 class DeviceListsPage extends StatefulWidget {
   const DeviceListsPage({
     super.key,
@@ -47,20 +47,20 @@ class DeviceListsPage extends StatefulWidget {
 
   final ListsCall call;
 
-  /// Nome del dispositivo (`null`: è questo).
+  /// Name of the device (`null`: it is this one).
   final String? name;
   final List<ManageEntry> entries;
 
-  /// Nomi di tutti i gruppi di una playlist, se si possono chiedere.
+  /// Names of all the groups of a playlist, if they can be requested.
   final Future<List<String>> Function(String list)? groups;
 
-  /// Playlist aperta (`null`: il loro elenco).
+  /// Open playlist (`null`: the list of playlists).
   final String? list;
 
-  /// Gruppo di cui si vedono i sottogruppi.
+  /// Group whose subgroups are shown.
   final String? parent;
 
-  /// Gruppo di cui si vedono i canali.
+  /// Group whose channels are shown.
   final String? group;
   final String? title;
 
@@ -68,7 +68,7 @@ class DeviceListsPage extends StatefulWidget {
   State<DeviceListsPage> createState() => _DeviceListsPageState();
 }
 
-/// Riga dell'elenco: playlist, gruppo o canale.
+/// Row of the list: playlist, group or channel.
 class _Row {
   const _Row({
     required this.key,
@@ -87,12 +87,13 @@ class _Row {
   final String? note;
   final bool bad;
 
-  /// Accesa o spenta (`null`: niente interruttore).
+  /// On or off (`null`: no switch).
   final bool? on;
   final num? number;
   final bool sub;
 
-  /// Ha una scelta sua su dove passare: [vpn], o la rete normale se è `null`.
+  /// It has a choice of its own about its route: [vpn], or the normal network
+  /// if it is `null`.
   final bool ruled;
   final String? vpn;
 }
@@ -111,7 +112,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   Future<void> _queue = Future.value();
   bool _reading = false;
 
-  /// Riga che si sta spostando con le frecce, e l'elenco com'era prima.
+  /// Row being moved with the arrows, and the list as it was before.
   String? _moving;
   List<_Row> _before = const [];
 
@@ -182,7 +183,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         _rows = const [];
         _total = _of = 0;
       } else {
-        // Dopo una modifica si rilegge quanto era a schermo.
+        // After a change, what was on screen is read again.
         final want = more ? _rows.length + 1 : _rows.length;
         final next = more ? [..._rows] : <_Row>[];
         while (true) {
@@ -221,14 +222,14 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     }
     if (!mounted) return;
     setState(() => _loading = false);
-    // Un aggiornamento in corso si segue finché finisce.
+    // An update in progress is followed until it ends.
     _follow?.cancel();
     if (_state?['loading'] == true) {
       _follow = Timer(const Duration(seconds: 2), _load);
     }
   }
 
-  /// Una modifica alla volta, poi si rilegge.
+  /// One change at a time, then read again.
   Future<bool> _change(String path, _Json data, {String? done, _Undo? undo}) {
     final result = _queue.then((_) async {
       try {
@@ -290,7 +291,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     ];
   });
 
-  /// Questo dispositivo ha anche le altre impostazioni (i più vecchi no).
+  /// This device also has the other settings (older ones do not).
   bool get _full => _state?['settings'] == true;
 
   void _settings(_Json list) {
@@ -319,7 +320,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     _change('refresh', {'id': list['id']}, done: 'Aggiorno «${list['name']}»…'),
   );
 
-  /// Numero del canale; vuoto torna a quello della lista o dell'LCN.
+  /// Channel number; empty goes back to the list's or the LCN's.
   Future<void> _number(_Row row) async {
     final text = await askText(
       context,
@@ -358,7 +359,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         path,
         data,
         done: 'Spostato «${row.name}»',
-        // Il posto di prima si conosce solo guardando l'elenco intero.
+        // The previous place can only be known by looking at the whole list.
         undo: searching ? null : (path: backPath, data: back),
       ),
     );
@@ -386,7 +387,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         _ => 'rete normale',
       };
 
-  /// «Passa da» di una playlist, un gruppo o un canale.
+  /// "Goes through" of a playlist, a group or a channel.
   Future<void> _chooseWay(_Row row) async {
     const inherit = '-', normal = '';
     final picked = await showDialog<String>(
@@ -453,9 +454,9 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     );
   }
 
-  // ----------------------------------------------------------- telecomando
+  // -------------------------------------------------------- remote control
 
-  /// Che cosa si può fare con una riga.
+  /// What can be done with a row.
   void _options(_Row row) {
     final i = _rows.indexOf(row);
     if (i < 0) return;
@@ -577,7 +578,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     return KeyEventResult.handled;
   }
 
-  /// Vicino alla fine arrivano da sole le righe dopo.
+  /// Near the end the following rows arrive by themselves.
   Future<void> _near(int i) async {
     if (_reading || i < _rows.length - 8 || _rows.length >= _total) return;
     _reading = true;
@@ -661,7 +662,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         .then((_) => mounted ? _load() : null),
   );
 
-  /// Cronologia della playlist [list] o, senza, dell'ordine di tutto.
+  /// History of playlist [list] or, without it, of the order of everything.
   void _history([_Json? list]) => unawaited(
     Navigator.of(context)
         .push(
@@ -792,7 +793,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               )
             : null,
       ),
-      // Sulla TV è una riga dell'elenco: ci si arriva con le frecce.
+      // On TV it is a row of the list: the arrows reach it.
       floatingActionButton: _atLists && _state != null && !tv
           ? FloatingActionButton.extended(
               onPressed: _edit,
@@ -912,7 +913,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     );
   }
 
-  /// In fondo alle playlist: aggiungerne una, e il resto che si gestisce.
+  /// Below the playlists: adding one, and everything else that can be managed.
   Widget _more(bool tv) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -1052,8 +1053,8 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
 
 typedef _Undo = ({String path, _Json data});
 
-/// Ordine della lista o numeri del digitale terrestre: prima il paese, poi
-/// «Nazionale» o una regione. Dove mancano si dice perché.
+/// List order or digital terrestrial numbers: first the country, then
+/// "National" or a region. Where there are none, the reason is given.
 class _SortField extends StatefulWidget {
   const _SortField({
     required this.value,
@@ -1078,7 +1079,7 @@ typedef _Country = ({
 });
 
 class _SortFieldState extends State<_SortField> {
-  /// Paese senza numerazione che si sta guardando: non cambia niente.
+  /// Country without numbering that is being looked at: it changes nothing.
   String? _peeked;
 
   List<_Country> get _countries => [
@@ -1191,13 +1192,13 @@ class _SortFieldState extends State<_SortField> {
   }
 }
 
-/// Aggiunge una playlist al dispositivo, o ne modifica una.
+/// Adds a playlist to the device, or edits one.
 class _ListDialog extends StatefulWidget {
   const _ListDialog({this.list, required this.guide});
 
   final _Json? list;
 
-  /// Il dispositivo accetta il link di una guida.
+  /// The device accepts the link of a guide.
   final bool guide;
 
   @override
@@ -1229,7 +1230,7 @@ class _ListDialogState extends State<_ListDialog> {
     super.dispose();
   }
 
-  /// Un link `get.php` è un Xtream Codes: i campi si riempiono da soli.
+  /// A `get.php` link is an Xtream Codes one: the fields fill themselves in.
   void _pasted(String text) {
     final login = _new ? XtreamLogin.fromLink(text) : null;
     if (login == null) return;

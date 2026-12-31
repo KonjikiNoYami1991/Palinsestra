@@ -6,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 
-/// `true` se l'errore di una sorgente dipende dalle credenziali (401, 403
-/// o segnaposto senza valore nel portachiavi).
+/// `true` if a source's error depends on the credentials (401, 403 or a
+/// placeholder with no value in the keychain).
 bool isCredentialError(String? error) =>
     error != null &&
     (error.contains('HTTP 401') ||
@@ -15,8 +15,8 @@ bool isCredentialError(String? error) =>
         error.contains('non riconosce utente o password') ||
         error.startsWith('Credenziali mancanti'));
 
-/// Nuove credenziali per una sorgente: finiscono solo nel portachiavi, poi
-/// la playlist si riscarica.
+/// New credentials for a source: they only end up in the keychain, then the
+/// playlist is downloaded again.
 Future<void> showCredentialsDialog(
   BuildContext context,
   LibraryController library,

@@ -16,7 +16,7 @@ import 'helpers.dart';
 const _token = 'token-di-amministrazione';
 const _channel = '0123456789abcdef0123';
 
-/// Server finto con le sole registrazioni.
+/// Fake server with only the recordings.
 class _Server {
   final recordings = <Map<String, Object?>>[];
   late final HttpServer http;
@@ -32,7 +32,7 @@ class _Server {
         r.response.statusCode = 401;
         out = {'error': 'unauthorized', 'message': 'no'};
       } else if (path == '/v1/control') {
-        r.response.statusCode = 404; // Server di una versione precedente.
+        r.response.statusCode = 404; // Server of an earlier version.
         out = {'error': 'not_found', 'message': 'no'};
       } else {
         if (r.method == 'POST') {
@@ -59,7 +59,7 @@ class _Server {
   }
 }
 
-/// Lascia lavorare rete e isolate finché [done] non è vero.
+/// Lets network and isolates work until [done] is true.
 Future<void> _until(WidgetTester tester, bool Function() done) async {
   for (var i = 0; i < 100 && !done(); i++) {
     await tester.runAsync(
@@ -71,7 +71,7 @@ Future<void> _until(WidgetTester tester, bool Function() done) async {
 }
 
 void main() {
-  // La rete vera (solo 127.0.0.1): di norma i test di Flutter la bloccano.
+  // The real network (127.0.0.1 only): Flutter tests normally block it.
   setUp(() => HttpOverrides.global = null);
 
   testWidgets('registra dalla guida: token, programma, annulla', (
@@ -118,7 +118,7 @@ void main() {
     bool shown(String text) => find.text(text).evaluate().isNotEmpty;
     await _until(tester, () => shown('Film dopo') && shown('Senza server'));
 
-    // Un canale che non viene dal server non si può registrare.
+    // A channel that does not come from the server cannot be recorded.
     await tester.tap(find.text('Senza server'));
     await tester.pumpAndSettle();
     expect(find.text('Registra'), findsNothing);
@@ -131,7 +131,7 @@ void main() {
         tester.widget<ButtonStyleButton>(button).enabled;
     await tester.tap(find.text('Film dopo'));
     await _until(tester, enabled);
-    // Canale bloccato: niente registrazione.
+    // Blocked channel: no recording.
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.text('Registrare sul server'), findsNothing);
@@ -154,7 +154,7 @@ void main() {
     expect(server.recordings.single['channelId'], _channel);
     expect(server.recordings.single['title'], 'Film dopo');
 
-    // Riaperta, la scheda lo sa ancora e non richiede il token.
+    // Reopened, the card still knows and does not ask for the token again.
     await tester.tap(find.text('Chiudi'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Film dopo'));
@@ -165,7 +165,7 @@ void main() {
     await tester.tap(find.text('Chiudi'));
     await tester.pumpAndSettle();
 
-    // Già in onda: parte subito.
+    // Already on air: it starts at once.
     await tester.tap(find.text('In corso'));
     await _until(tester, enabled);
     await tester.tap(button);
@@ -221,7 +221,7 @@ void main() {
     await tester.tap(find.byTooltip('Elimina la guida Mia'));
     await _until(tester, () => shown('Nessuna guida'));
 
-    // Le credenziali del link non restano nell'archivio.
+    // The link's credentials do not stay in the database.
     final location = await tester.runAsync(() async {
       await lib.addGuide(
         name: 'Rete',

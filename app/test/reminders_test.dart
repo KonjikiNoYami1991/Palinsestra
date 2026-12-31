@@ -34,7 +34,7 @@ void main() {
       ({String title, DateTime start, DateTime? stop}) p(int day, String t) =>
           (title: t, start: DateTime.utc(2026, 12, day, 21), stop: null);
       final guide = [
-        p(18, 'Il Quiz'), // passato
+        p(18, 'Il Quiz'), // past
         p(19, 'il quiz'),
         p(20, 'Il Quiz'),
         p(20, 'Altro'),
@@ -47,12 +47,12 @@ void main() {
       r.fillSeries(s, guide);
       expect(r.upcoming.map((x) => x.start.day), [19, 20, 21]);
 
-      // Tolta a mano: la guida non la rimette.
+      // Removed by hand: the guide does not put it back.
       r.remove(r.upcoming[1]);
       r.fillSeries(s, guide);
       expect(r.upcoming.map((x) => x.start.day), [19, 21]);
 
-      // Anticipo: 10 minuti.
+      // Advance: 10 minutes.
       r.lead = const Duration(minutes: 10);
       async.elapse(const Duration(minutes: 49));
       expect(r.due, isEmpty);
@@ -92,13 +92,13 @@ void main() {
     fakeAsync((async) {
       final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));
       final r = Reminders(now: clock.now);
-      final film = at(DateTime.utc(2026, 12, 19, 21)); // 21–23 su Uno
+      final film = at(DateTime.utc(2026, 12, 19, 21)); // 21–23 on Uno
       final tg = Reminder(
         channelKey: 'id:due.it',
         channelName: 'Due',
         title: 'TG',
         start: DateTime.utc(2026, 12, 19, 22),
-      ); // senza fine: un'ora
+      ); // without an end: one hour
       final dopo = Reminder(
         channelKey: 'id:due.it',
         channelName: 'Due',
@@ -146,7 +146,7 @@ void main() {
       r.onStart = (x) => started.add(x.title);
       r.add(at(DateTime.utc(2026, 12, 19, 21)));
 
-      // La guida sposta il film alle 21:30: avviso e inizio seguono.
+      // The guide moves the film to 21:30: notice and start follow.
       r.move(
         r.upcoming.single,
         DateTime.utc(2026, 12, 19, 21, 30),

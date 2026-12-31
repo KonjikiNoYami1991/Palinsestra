@@ -10,19 +10,20 @@ import 'model.dart';
 import 'rules.dart';
 import 'source.dart';
 
-/// Come una voce della playlist da importare si confronta con la libreria.
+/// How an entry of the playlist to import compares with the library.
 enum ImportStatus {
-  /// Nessun canale corrispondente.
+  /// No matching channel.
   fresh,
 
-  /// Già presente: stesso indirizzo o stesso `tvg-id`.
+  /// Already present: same address or same `tvg-id`.
   present,
 
-  /// Un canale con lo stesso nome c'è già, ma non è certo che sia lo stesso.
+  /// A channel with the same name already exists, but it is not certain that it
+  /// is the same one.
   similar,
 }
 
-/// Una voce nell'anteprima d'importazione.
+/// An entry in the import preview.
 class ImportItem {
   const ImportItem(this.key, this.entry, this.status, [this.match]);
 
@@ -30,19 +31,19 @@ class ImportItem {
   final M3uEntry entry;
   final ImportStatus status;
 
-  /// Il canale della libreria a cui somiglia o corrisponde.
+  /// The library channel it resembles or corresponds to.
   final ChannelNode? match;
 
   String get title => entry.title;
 }
 
-/// Un gruppo nell'anteprima, con i suoi sottogruppi.
+/// A group in the preview, with its subgroups.
 class ImportGroup {
   ImportGroup(this.name, this.pathKey);
 
   final String name;
 
-  /// Stessa chiave di `GroupNode.pathKey` (radice: vuota).
+  /// Same key as `GroupNode.pathKey` (root: empty).
   final String pathKey;
   final List<ImportGroup> groups = [];
   final List<ImportItem> items = [];
@@ -66,14 +67,14 @@ class ImportGroup {
   int count(ImportStatus s) => allItems.where((i) => i.status == s).length;
 }
 
-/// Anteprima di una playlist prima di importarla (o per rivederne la scelta):
-/// albero di gruppi e voci, ognuna confrontata con la libreria attuale.
+/// Preview of a playlist before importing it (or to review the choice): tree of
+/// groups and entries, each compared with the current library.
 class ImportPreview {
   ImportPreview._(this.root);
 
-  /// Costruisce l'anteprima di [playlist] rispetto a [library] (le voci della
-  /// stessa sorgente nella libreria vengono ignorate, così rivedere una
-  /// sorgente già importata non la segna "già presente" con sé stessa).
+  /// Builds the preview of [playlist] with respect to [library] (the same
+  /// source's entries in the library are ignored, so reviewing a source already
+  /// imported does not mark it "already present" with itself).
   factory ImportPreview.of(
     LoadedPlaylist playlist,
     ChannelLibrary library, {
@@ -97,7 +98,7 @@ class ImportPreview {
     final norm = rules.normalizer;
     final root = ImportGroup('', '');
     final seen = <String, int>{};
-    // Con migliaia di gruppi non si scorre ogni volta l'elenco dei fratelli.
+    // With thousands of groups the list of siblings is not scanned every time.
     final byPath = <String, ImportGroup>{};
     for (final entry in playlist.document.entries) {
       final title = entry.title;
@@ -132,7 +133,7 @@ class ImportPreview {
         );
       } else {
         final similar = byName[norm.channelKey(title)];
-        // `tvg-id` diversi da entrambe le parti = canali diversi.
+        // Different `tvg-id`s on both sides = different channels.
         final conflict =
             similar != null &&
             id != null &&
@@ -161,17 +162,17 @@ class ImportPreview {
 
   int count(ImportStatus s) => root.count(s);
 
-  /// Tutti i gruppi della playlist (per riconoscere quelli nuovi in futuro).
+  /// All the groups of the playlist (to recognise new ones in the future).
   Set<String> get groupKeys => {for (final g in root.allGroups) g.pathKey};
 
-  /// Le voci già presenti in libreria (da saltare, se l'utente vuole).
+  /// The entries already present in the library (to skip, if the user wants).
   Set<VariantKey> get presentKeys => {
     for (final i in allItems)
       if (i.status == ImportStatus.present) i.key,
   };
 
-  /// Il filtro che corrisponde alla scelta dell'utente: [excludedGroups] e
-  /// [excludedVariants] restano fuori, i gruppi attuali diventano "noti".
+  /// The filter matching the user's choice: [excludedGroups] and
+  /// [excludedVariants] stay out, the current groups become "known".
   SourceFilter filter({
     Set<String> excludedGroups = const {},
     Set<VariantKey> excludedVariants = const {},

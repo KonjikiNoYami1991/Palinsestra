@@ -8,9 +8,9 @@ import '../key_bindings.dart';
 import '../settings.dart';
 import 'tv_scope.dart';
 
-/// Tasti di ogni azione, dentro le Impostazioni: si tolgono, se ne aggiungono
-/// (premendo il tasto del telecomando o della tastiera) e si torna ai
-/// predefiniti. Un tasto già usato passa alla nuova azione e lo si dice.
+/// Keys of each action, inside Settings: they can be removed, added (by
+/// pressing the key on the remote control or keyboard) and reset to the
+/// defaults. A key already in use moves to the new action and the user is told.
 class KeyBindingsSection extends StatefulWidget {
   const KeyBindingsSection({super.key, required this.settings});
 
@@ -21,7 +21,7 @@ class KeyBindingsSection extends StatefulWidget {
 }
 
 class _KeyBindingsSectionState extends State<KeyBindingsSection> {
-  /// Azione in attesa del tasto da aggiungere.
+  /// Action waiting for the key to add.
   AppAction? _waiting;
   String? _note;
   final _capture = FocusNode(debugLabel: 'cattura tasto');
@@ -51,7 +51,7 @@ class _KeyBindingsSectionState extends State<KeyBindingsSection> {
         _note = null;
       } else if (isReservedKey(k)) {
         _note = '${keyName(k)} è riservato (numeri, Invio, Esc, frecce)';
-        return; // si resta in attesa di un altro tasto
+        return; // it keeps waiting for another key
       } else {
         final from = s.bindKey(a, k);
         _note = from == null
@@ -119,7 +119,8 @@ class _KeyBindingsSectionState extends State<KeyBindingsSection> {
                         label: Text(keyName(k)),
                         deleteButtonTooltipMessage:
                             'Togli ${keyName(k)} da «${a.label}»',
-                        // La crocetta non si raggiunge col telecomando.
+                        // The little cross cannot be reached with the remote
+                        // control.
                         onPressed: TvScope.of(context)
                             ? () => s.unbindKey(a, k)
                             : null,

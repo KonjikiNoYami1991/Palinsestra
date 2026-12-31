@@ -6,10 +6,9 @@ import 'dart:async';
 import 'playback.dart';
 import 'window.dart';
 
-/// Tiene acceso lo schermo (niente salvaschermo né standby) mentre si
-/// guarda qualcosa: canale in apertura o in riproduzione, oppure il
-/// multiview aperto, o mentre si registra. Fermo, in errore o senza canale: il sistema torna a
-/// decidere da solo.
+/// Keeps the screen on (no screen saver or standby) while something is being watched: a
+/// channel opening or playing, or multiview open, or while recording. Stopped, in error or
+/// without a channel: the system is back in charge.
 class KeepAwake {
   KeepAwake(this.window, this.playback) {
     playback.addListener(_update);
@@ -24,23 +23,23 @@ class KeepAwake {
   bool _on = false;
   bool _disposed = false;
 
-  /// `true` se in questo momento lo schermo è tenuto acceso.
+  /// `true` if the screen is being kept on right now.
   bool get active => _on;
 
-  /// Il multiview ferma il lettore principale ma si sta guardando lo stesso.
+  /// Multiview stops the main player but someone is still watching.
   set multiview(bool v) {
     _multiview = v;
     _update();
   }
 
-  /// Ci sono riquadri aperti, anche col lettore principale fermo.
+  /// There are open tiles, even with the main player stopped.
   set pip(bool v) {
     if (v == _pip) return;
     _pip = v;
     _update();
   }
 
-  /// Se il computer dorme la registrazione si interrompe.
+  /// If the computer sleeps the recording is interrupted.
   set recording(bool v) {
     _recording = v;
     _update();

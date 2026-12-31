@@ -11,7 +11,7 @@ import 'package:storage_core/storage_core.dart';
 export 'package:backend_core/backend_core.dart'
     show VpnException, VpnLoginNeeded, VpnProfile, VpnRule, VpnState;
 
-/// Le VPN dell'app ([VpnService]), da ascoltare nell'interfaccia.
+/// The app's VPNs ([VpnService]), for the interface to listen to.
 class VpnController extends VpnService with ChangeNotifier {
   VpnController._(
     super.file, {
@@ -21,9 +21,8 @@ class VpnController extends VpnService with ChangeNotifier {
     super.environment,
   }) : super(log: debugPrint);
 
-  /// Va aspettato prima di qualunque download. [apply] porta le regole a
-  /// tutti gli isolate; [helper] è il programma d'appoggio, se non sta
-  /// accanto all'app.
+  /// Must be awaited before any download. [apply] takes the rules to all
+  /// isolates; [helper] is the support program, if it is not next to the app.
   static Future<VpnController> load(
     File file, {
     required SecretStore secrets,
@@ -42,7 +41,7 @@ class VpnController extends VpnService with ChangeNotifier {
     return vpn;
   }
 
-  /// L'ultima regola trovata da sola, da dire all'utente.
+  /// The last rule found by itself, to tell the user.
   final found = ValueNotifier<VpnRule?>(null);
 
   @override

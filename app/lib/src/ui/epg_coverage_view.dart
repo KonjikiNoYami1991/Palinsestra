@@ -25,10 +25,10 @@ IconData coverageIcon(CoverageStatus s) => switch (s) {
   CoverageStatus.noId => Icons.link_off,
 };
 
-/// Scheda "Guida" del gestore: quanti canali della playlist hanno la guida
-/// EPG, quali no e perché, con abbinamenti proposti per nome. Gli
-/// abbinamenti valgono solo per la guida (mai per il failover) e si
-/// annullano dalla cronologia delle scelte.
+/// "Guide" tab of the manager: how many of the playlist's channels have the EPG
+/// guide, which do not and why, with matches suggested by name. Matches only
+/// affect the guide (never failover) and can be undone from the history of
+/// choices.
 class EpgCoverageView extends StatefulWidget {
   const EpgCoverageView({
     super.key,
@@ -46,7 +46,7 @@ class EpgCoverageView extends StatefulWidget {
 class _EpgCoverageViewState extends State<EpgCoverageView> {
   late Future<EpgCoverage> _coverage = _load();
 
-  /// Stati mostrati (di default solo quelli da sistemare).
+  /// States shown (by default only those to fix).
   Set<CoverageStatus> _shown = {
     CoverageStatus.expired,
     CoverageStatus.unknownId,
@@ -230,7 +230,7 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
   }
 }
 
-/// Ricerca tra i canali delle guide caricate; restituisce l'id scelto.
+/// Search among the channels of the loaded guides; returns the chosen id.
 class GuideChannelPicker extends StatefulWidget {
   const GuideChannelPicker({
     super.key,

@@ -6,8 +6,8 @@ import 'package:library_core/library_core.dart';
 
 import 'playback.dart';
 
-/// Come creare i player in più per il multiview e la loro superficie
-/// video (libmpv nell'app, finti nei test).
+/// How to create the extra players for multiview and their video surface
+/// (libmpv in the app, fakes in the tests).
 class MultiviewSupport {
   const MultiviewSupport({
     required this.createEngine,
@@ -18,15 +18,15 @@ class MultiviewSupport {
 
   final PlaybackEngine Function() createEngine;
 
-  /// Resolver dei link `plugin://` condiviso con il player principale.
+  /// Resolver of `plugin://` links shared with the main player.
   final PluginResolver? pluginResolver;
 
-  /// Vedi [PlaybackController.rescue].
+  /// See [PlaybackController.rescue].
   final Future<String?> Function(ChannelNode channel)? rescue;
   final Widget Function(BuildContext context, PlaybackEngine engine) video;
 }
 
-/// Disposizioni dei riquadri.
+/// Tile layouts.
 enum MultiviewLayout {
   two(2, 'Due affiancati'),
   three(3, 'Uno grande e due piccoli'),
@@ -38,9 +38,9 @@ enum MultiviewLayout {
   final String label;
 }
 
-/// Più canali insieme: un player per riquadro, ognuno con i suoi nuovi
-/// tentativi e il failover sicuro (mai su un canale diverso). L'audio esce
-/// da un riquadro solo, quello scelto.
+/// Several channels together: one player per tile, each with its own retries
+/// and safe failover (never to a different channel). The audio comes out of a
+/// single tile, the selected one.
 class MultiviewSession extends ChangeNotifier {
   MultiviewSession(
     this.support, {
@@ -52,8 +52,7 @@ class MultiviewSession extends ChangeNotifier {
 
   final MultiviewSupport support;
 
-  /// Cancello per i canali bloccati (controllo parentale), come nel player
-  /// principale.
+  /// Gate for blocked channels (parental control), as in the main player.
   final Future<bool> Function(ChannelNode)? gate;
 
   MultiviewLayout _layout;
@@ -66,13 +65,13 @@ class MultiviewSession extends ChangeNotifier {
   MultiviewLayout get layout => _layout;
   List<PlaybackController> get tiles => List.unmodifiable(_tiles);
 
-  /// Riquadro da cui esce l'audio.
+  /// Tile the audio comes from.
   int get audioTile => _audio;
 
-  /// Riquadro scelto (tasti e zapping valgono per lui).
+  /// Selected tile (keys and zapping apply to it).
   int get selected => _selected;
 
-  /// Riquadro ingrandito a tutto schermo (`null`: griglia).
+  /// Tile enlarged to full screen (`null`: grid).
   int? get maximized => _maximized;
 
   set layout(MultiviewLayout l) {
@@ -106,11 +105,11 @@ class MultiviewSession extends ChangeNotifier {
   void _close(PlaybackController p) {
     p.removeListener(notifyListeners);
     p.dispose();
-    // Il motore si chiude dopo lo stop (che può essere ancora in corso).
+    // The engine closes after the stop (which may still be in progress).
     p.engine.stop().whenComplete(p.engine.dispose);
   }
 
-  /// Sceglie il riquadro [i]; con [audio] ne fa anche la sorgente audio.
+  /// Selects tile [i]; with [audio] it also makes it the audio source.
   void select(int i, {bool audio = true}) {
     if (i < 0 || i >= _tiles.length) return;
     _selected = i;
@@ -125,7 +124,7 @@ class MultiviewSession extends ChangeNotifier {
     }
   }
 
-  /// Volume del riquadro con l'audio.
+  /// Volume of the tile with the audio.
   double get volume => _volume;
   set volume(double v) {
     _volume = v.clamp(0, 100).toDouble();
@@ -139,13 +138,13 @@ class MultiviewSession extends ChangeNotifier {
     _routeAudio();
   }
 
-  /// Ingrandisce il riquadro scelto, o torna alla griglia.
+  /// Enlarges the selected tile, or goes back to the grid.
   void toggleMaximized() {
     _maximized = _maximized == null ? _selected : null;
     notifyListeners();
   }
 
-  /// Canali in visione, per riprendere da lì all'uscita.
+  /// Channels being watched, to resume from there on exit.
   ChannelNode? get audioChannel => _tiles[_audio].channel;
 
   @override

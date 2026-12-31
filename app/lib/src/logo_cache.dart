@@ -13,13 +13,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:storage_core/storage_core.dart';
 
-/// Loghi dei canali conservati su disco: si scaricano una volta e restano
-/// anche senza rete.
+/// Channel logos kept on disk: downloaded once, they stay even without network.
 ///
-/// - oltre [freshFor] si riscaricano; se il server non risponde vale la copia
-///   vecchia;
-/// - al massimo [maxTotal] byte in tutto: [trim] toglie i meno recenti;
-/// - un logo che non arriva non si richiede di nuovo per [retryAfter].
+/// - beyond [freshFor] they are downloaded again; if the server does not answer
+///   the old copy is used;
+/// - at most [maxTotal] bytes in all: [trim] removes the least recent;
+/// - a logo that does not arrive is not requested again for [retryAfter].
 final class LogoCache {
   LogoCache(
     this.directory, {
@@ -29,7 +28,7 @@ final class LogoCache {
     this.maxLogo = 5 * 1000 * 1000,
   });
 
-  /// Quella dell'app; `null` (test, finestre staccate) = solo in memoria.
+  /// The app's own; `null` (tests, detached windows) = in memory only.
   static LogoCache? instance;
 
   final Directory directory;
@@ -51,7 +50,8 @@ final class LogoCache {
     '${sha256.convert(utf8.encode(url))}',
   );
 
-  /// Byte del logo, dal disco o dalla rete. Lancia un'eccezione se non c'è.
+  /// The logo's bytes, from disk or network. Throws an exception if there is
+  /// none.
   Future<Uint8List> load(String url) =>
       _loading[url] ??= _load(url).whenComplete(() {
         _loading.remove(url);
@@ -92,7 +92,7 @@ final class LogoCache {
     try {
       return await _fetch(url).timeout(const Duration(seconds: 30));
     } finally {
-      // Il posto passa a chi aspetta, senza liberarsi.
+      // The slot goes to whoever is waiting, without being freed.
       if (_waiting.isEmpty) {
         _running--;
       } else {
@@ -128,21 +128,21 @@ final class LogoCache {
       await part.writeAsBytes(bytes, flush: false);
       await part.rename(file.path);
     } on FileSystemException {
-      // Disco pieno o cartella non scrivibile: il logo si vede lo stesso.
+      // Disk full or folder not writable: the logo is shown anyway.
     }
   }
 
-  /// Butta il file di [url] (non era un'immagine).
+  /// Throws away the file of [url] (it was not an image).
   Future<void> discard(String url) async {
     _failed[url] = DateTime.now();
     try {
       await _file(url).delete();
     } on FileSystemException {
-      // Già tolto.
+      // Already removed.
     }
   }
 
-  /// Toglie i loghi meno recenti oltre [maxTotal]; da chiamare all'avvio.
+  /// Removes the least recent logos beyond [maxTotal]; to be called at startup.
   Future<void> trim() async {
     try {
       if (!await directory.exists()) return;
@@ -165,7 +165,7 @@ final class LogoCache {
   void close() => _client.close(force: true);
 }
 
-/// Un logo letto da [LogoCache].
+/// A logo read from [LogoCache].
 @immutable
 class LogoImage extends ImageProvider<LogoImage> {
   const LogoImage(this.cache, this.url);
@@ -195,7 +195,7 @@ class LogoImage extends ImageProvider<LogoImage> {
         rethrow;
       }
     } on Object {
-      // Un errore non resta nella memoria delle immagini: più tardi si riprova.
+      // An error does not stay in the image memory: it is retried later.
       scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(this));
       rethrow;
     }

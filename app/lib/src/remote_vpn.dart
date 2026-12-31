@@ -7,10 +7,10 @@ import 'package:library_core/library_core.dart';
 import 'library_controller.dart';
 import 'vpn.dart';
 
-/// Le VPN gestite da un altro dispositivo: file da aggiungere e che cosa ci
-/// passa. Utile soprattutto su TV e Fire TV, che non fanno scegliere i file.
+/// The VPNs managed from another device: files to add and what goes through
+/// them. Useful above all on TVs and Fire TV, which do not let you pick files.
 ///
-/// Stesse richieste dell'app per le TV LG (`changeVpn` in
+/// Same requests as the app for LG TVs (`changeVpn` in
 /// tv/webos/service/server.js).
 class RemoteVpn {
   RemoteVpn(this.vpn, this.library, this._view);
@@ -21,7 +21,8 @@ class RemoteVpn {
 
   static const _maxConfig = 100000;
 
-  /// Ciò che si vede da fuori: mai la configurazione, l'utente o la password.
+  /// What is visible from outside: never the configuration, the user or the
+  /// password.
   Map<String, Object?> about() => {
     'on': vpn.enabled,
     'auto': vpn.auto,
@@ -148,7 +149,7 @@ class RemoteVpn {
         ));
   }
 
-  /// Scelta fatta proprio per [target], da aggiungere a una riga.
+  /// Choice made specifically for [target], to add to a row.
   Map<String, Object?> ruleOf(String? target) =>
       switch (vpn.rule(target ?? '')) {
         final r? => {'vpn': r.vpn},

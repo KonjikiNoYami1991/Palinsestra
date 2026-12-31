@@ -13,12 +13,12 @@ import '../server_recorder.dart';
 import 'guide_page.dart' show formatTime;
 import 'rule_dialog.dart';
 
-/// Come per guardare: un canale bloccato chiede il PIN.
+/// As for watching: a blocked channel asks for the PIN.
 Future<bool> allowedToRecord(LocalRecorder recorder, ChannelNode channel) =>
     recorder.allowed?.call(channel) ?? Future.value(true);
 
-/// Registra subito [channel], chiedendo fino a quando; se lo sta già
-/// registrando, ferma.
+/// Records [channel] right away, asking until when; if it is already recording
+/// it, stops.
 Future<void> toggleRecording(
   BuildContext context,
   LocalRecorder recorder,
@@ -33,8 +33,8 @@ Future<void> toggleRecording(
     say('Registrazione fermata: "${running.title}"');
     return;
   }
-  // Un canale del server lo registra il server, che non si spegne mai; qui
-  // solo se non c'è il permesso o non risponde.
+  // A server channel is recorded by the server, which never switches off; here
+  // only if there is no permission or it does not answer.
   final target = ServerRecorder.channelOf(channel);
   ServerAdmin? server;
   if (target != null) {
@@ -83,7 +83,7 @@ Future<void> toggleRecording(
       say(problem);
       return;
     }
-    // Con il titolo della guida solo se si registra quella trasmissione.
+    // With the guide's title only if that programme is being recorded.
     final r = await recorder.record(
       channel,
       stop: stop,
@@ -143,8 +143,7 @@ class _UntilDialog extends StatelessWidget {
   }
 }
 
-/// Registrazione di un programma su questo computer, nella sua scheda della
-/// guida.
+/// Recording of a programme on this computer, in its guide card.
 class LocalRecordSection extends StatefulWidget {
   const LocalRecordSection({
     super.key,

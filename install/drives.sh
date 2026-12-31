@@ -2,20 +2,21 @@
 # Copyright (C) 2026 Palinsestra contributors
 # shellcheck shell=bash disable=SC2034
 #
-# Dischi fisici (USB o interni) per proxmox-lxc.sh: li elenca e li collega all'host. Non si lancia
-# da solo; chi lo carica ha già caricato comune.sh. Non formatta e non cancella mai nulla.
+# Physical drives (USB or internal) for proxmox-lxc.sh: lists them and connects them to the host. It is
+# not run by itself; whoever loads it has already loaded comune.sh. It never formats or deletes
+# anything.
 #
-# Un disco si indica con UUID=… o LABEL=…: i nomi come /dev/sdb cambiano quando se ne attacca un altro.
+# A drive is given as UUID=… or LABEL=…: names like /dev/sdb change when another one is plugged in.
 
-DRIVES_DIR=/mnt/drives # dove compaiono i dischi collegati da qui
+DRIVES_DIR=/mnt/drives # where the drives connected from here appear
 FSTAB="${PALINSESTRA_FSTAB:-/etc/fstab}"
 DRIVE_FS="ext4 ext3 ext2 xfs btrfs ntfs exfat vfat"
 
-# column DISPOSITIVO CAMPO: un campo solo di lsblk.
+# column DEVICE FIELD: a single lsblk field.
 column() { lsblk -dnro "$2" "$1" 2>/dev/null | head -1 || true; }
-# Le etichette possono avere spazi, che lsblk -r scrive come \x20.
+# Labels may contain spaces, which lsblk -r writes as \x20.
 label_of() { printf '%b' "$(column "$1" LABEL)"; }
-# Dove il disco è già collegato per intero (non una sua sottocartella).
+# Where the drive is already mounted in full (not one of its subfolders).
 drive_target() { findmnt -rno TARGET,FSROOT -S "$1" 2>/dev/null | awk '$2 == "/" { print $1; exit }' || true; }
 drive_model() {
   local parent; parent="$(column "$1" PKNAME)"
@@ -23,7 +24,7 @@ drive_model() {
   lsblk -dno TRAN,VENDOR,MODEL "${parent:-$1}" 2>/dev/null | awk '{ $1 = $1; sub(/^usb /, "USB · "); print; exit }' || true
 }
 
-# drive_problem DISPOSITIVO: perché non si può usare (vuoto = va bene).
+# drive_problem DEVICE: why it cannot be used (empty = fine).
 drive_problem() {
   local fs uuid target; fs="$(column "$1" FSTYPE)" uuid="$(column "$1" UUID)" target="$(drive_target "$1")"
   case "$fs" in
@@ -36,24 +37,24 @@ drive_problem() {
   esac
   case " $DRIVE_FS " in *" $fs "*) ;; *) txt "file system $fs, non previsto" "file system $fs, not supported"; return ;; esac
   case "$target" in / | /boot | /boot/* | /usr | /var | /home) txt "è il disco di sistema" "is the system disk"; return ;; esac
-  # Le partizioni di avvio, anche quelle non collegate.
+  # Boot partitions, even unmounted ones.
   case "$(column "$1" PARTTYPE)" in c12a7328-*) txt "è una partizione di avvio" "is a boot partition"; return ;; esac
   [ -n "$uuid" ] || txt "non ha un UUID" "has no UUID"
 }
 
-# drives: i dispositivi che possono contenere file, uno per riga.
+# drives: the devices that can contain files, one per line.
 drives() {
   local dev type
   lsblk -rnpo NAME,TYPE 2>/dev/null | while read -r dev type; do
     case "$type" in disk | part) ;; *) continue ;; esac
-    # Un disco diviso in partizioni si usa una partizione alla volta.
+    # A partitioned drive is used one partition at a time.
     [ "$(lsblk -rno NAME "$dev" | wc -l)" = 1 ] || [ -n "$(column "$dev" FSTYPE)" ] || continue
     [ "$(lsblk -bdno SIZE "$dev" | tr -d ' ')" -ge 50000000 ] 2>/dev/null || continue
     printf '%s\n' "$dev"
   done | sort -u
 }
 
-# Una riga per un disco: «Nome · 2T · ext4 · USB · Marca modello».
+# One line per drive: "Name · 2T · ext4 · USB · Brand model".
 drive_line() {
   local label model; label="$(label_of "$1")" model="$(drive_model "$1")"
   printf '%s · %s · %s%s' "${label:-$(txt "senza nome" "no name")}" "$(column "$1" SIZE)" "$(column "$1" FSTYPE)" "${model:+ · $model}"
@@ -75,7 +76,7 @@ list_disks() {
   [ -z "$bad" ] || { say "Non utilizzabili" "Not usable"; printf '%s' "$bad"; }
 }
 
-# find_drive UUID=…|LABEL=…: mette in DRIVE il dispositivo, oppure si ferma spiegando perché.
+# find_drive UUID=…|LABEL=…: puts the device in DRIVE, or stops and explains why.
 find_drive() {
   local field="${1%%=*}" want="${1#*=}" dev found="" why
   while read -r dev; do
@@ -93,14 +94,14 @@ find_drive() {
   DRIVE="$found"
 }
 
-# Il collegamento resta anche al prossimo avvio? (riga di fstab, oppure unità di systemd come quelle
-# che crea Proxmox da Disks › Directory).
+# Does the mount survive the next boot? (fstab line, or a systemd unit like those Proxmox creates
+# from Disks › Directory).
 stays_mounted() {
   findmnt --fstab --tab-file "$FSTAB" -rno TARGET "$1" >/dev/null 2>&1 ||
     [ -f "/etc/systemd/system/$(systemd-escape -p --suffix=mount "$1")" ]
 }
 
-# use_drive DISPOSITIVO UTENTE: collega il disco all'host e mette in DRIVE_MOUNT la sua cartella.
+# use_drive DEVICE USER: connects the drive to the host and puts its folder in DRIVE_MOUNT.
 DRIVES_ADDED=()
 use_drive() {
   local dev="$1" owner="$2" uuid fs type opts pass=0 label dir
@@ -120,7 +121,8 @@ use_drive() {
   case "$fs" in
     ext*) pass=2 ;;
     ntfs | exfat | vfat)
-      # Non ricordano di chi sono i file: diventano tutti del server, visto dall'host.
+      # They do not remember who owns the files: they all become the server's, as seen from the
+      # host.
       opts="uid=$owner,gid=$owner,umask=0022"
       if [ "$fs" = ntfs ]; then
         if modinfo ntfs3 >/dev/null 2>&1; then type=ntfs3; opts="$opts,windows_names"
@@ -130,7 +132,8 @@ use_drive() {
       [ "$fs" != vfat ] || info "! Il disco è FAT32: nessun file può superare 4 GB, cioè circa un'ora di registrazione in alta definizione." \
         "! The disk is FAT32: no file can exceed 4 GB, about one hour of recording in high definition." ;;
   esac
-  # Se il disco manca Proxmox si accende lo stesso; se c'è, viene collegato prima dei container.
+  # If the drive is missing Proxmox boots anyway; if it is there, it is mounted before the
+  # containers.
   opts="$opts,nofail,x-systemd.device-timeout=30s,x-systemd.before=pve-guests.service"
 
   if [ -z "$dir" ]; then
@@ -144,8 +147,8 @@ use_drive() {
     info "Collego il disco in $dir" "Mounting the disk at $dir"
     if [ "$DRY" = 0 ]; then
       mkdir -p "$dir"
-      # A disco scollegato resta una cartella vuota in cui nessuno può scrivere: le registrazioni
-      # non finiscono per sbaglio sul disco di Proxmox.
+      # With the drive unplugged an empty folder remains in which nobody can write: recordings do
+      # not end up on Proxmox's disk by mistake.
       chmod 0555 "$dir"
       chattr +i "$dir" 2>/dev/null || true
     fi
@@ -169,7 +172,7 @@ use_drive() {
   fi
 }
 
-# Toglie i collegamenti nati in questo giro, se l'installazione non va in porto. I file non si toccano.
+# Removes the mounts created in this run, if the install does not succeed. Files are not touched.
 forget_drives() {
   local entry uuid dir
   for entry in ${DRIVES_ADDED[@]+"${DRIVES_ADDED[@]}"}; do

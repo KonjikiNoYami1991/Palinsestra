@@ -2,24 +2,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Palinsestra contributors
 #
-# Installa Palinsestra Server senza Docker su Debian o Ubuntu con systemd:
-# container LXC di Proxmox, macchina virtuale, mini PC. Da lanciare come root.
-# Guida passo per passo, anche senza script: docs/guide/installare-server.md
+# Installs Palinsestra Server without Docker on Debian or Ubuntu with systemd:
+# Proxmox LXC container, virtual machine, mini PC. To be run as root. Step-by-step guide, also
+# without the script: docs/guide/installare-server.md
 #
-# Opzioni: install/server-linux.sh --help
+# Options: install/server-linux.sh --help
 #
-# I dati stanno in /var/lib/palinsestra: lo script non li cancella mai.
+# The data is in /var/lib/palinsestra: the script never deletes it.
 set -euo pipefail
-umask 022 # cartelle e file del sistema: mai scrivibili da altri
+umask 022 # system folders and files: never writable by others
 
 DART_VERSION=3.14.5
-GO_VERSION=1.27.5 # usata da go.sh
+GO_VERSION=1.27.5 # used by go.sh
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST=/opt/palinsestra
 DATA=/var/lib/palinsestra
 UNIT=/etc/systemd/system/palinsestra.service
-DROPIN="$UNIT.d" # scelte fatte con le opzioni; quelle di `systemctl edit` hanno la precedenza
-SERVER_UID=8750  # numero dell'utente, se è libero: così i permessi su NAS e container sono prevedibili
+DROPIN="$UNIT.d" # choices made with the options; those of `systemctl edit` take precedence
+SERVER_UID=8750  # user number, if it is free: this makes permissions on NAS and containers predictable
 WLTV_DEST=/opt/palinsestra-wltv
 WLTV_UNIT=/etc/systemd/system/palinsestra-wltv.service
 WLTV_ENV=/etc/palinsestra/worldlivetv.env
@@ -81,20 +81,20 @@ EOF
 }
 
 REMOVE=0 UPDATE=0 WLTV=0 PORT="" RECORDINGS="" BACKUPS="" PLAYLISTS="" WIZARD=0
-# set_option OPZIONE VALORE: controlla il valore e lo tiene. Vale per le opzioni nel comando e
-# per le risposte della procedura guidata.
+# set_option OPTION VALUE: checks the value and keeps it. It applies to the options on the command
+# line and to the answers of the guided procedure.
 set_option() {
   local v="$2"
   case "$1" in
     --port)
-      # Sotto 1024 servirebbero permessi che il server non ha.
+      # Below 1024 it would take permissions the server does not have.
       case "$v" in "" | *[!0-9]* | ??????*) v=0 ;; esac
       { [ "$v" -ge 1024 ] && [ "$v" -le 65535 ]; } || die "--port: serve un numero tra 1024 e 65535" \
         "--port: a number between 1024 and 65535 is needed"
       PORT="$v" ;;
     --recordings | --backups | --playlists)
       case "$v" in
-        default) ;; # di nuovo insieme ai dati del server
+        default) ;; # together with the server's data again
         *[!A-Za-z0-9._/-]*) die "$1: nel percorso usa solo lettere senza accento, numeri, punti e trattini" \
           "$1: only plain letters, digits, dots, hyphens and underscores in the path" ;;
         /*/*) ;;
@@ -113,7 +113,7 @@ while [ $# -gt 0 ]; do
     --uninstall | --disinstalla) REMOVE=1 ;;
     --worldlivetv) WLTV=1 ;;
     --port | --recordings | --backups | --playlists) set_option "$1" "${2:-}"; shift || true ;;
-    --lang | --lingua) shift ;; # già letta da comune.sh
+    --lang | --lingua) shift ;; # already read by comune.sh
     -h | --help | --aiuto) usage; exit 0 ;;
     *) unknown_option "$1" ;;
   esac
@@ -130,8 +130,8 @@ if [ -e "$DEST" ] && [ ! -f "$DEST/bin/palinsestra_server" ]; then
     "$DEST exists but does not look like Palinsestra Server: leaving it alone."
 fi
 
-# --------------------------------------------------------- procedura guidata
-# Per ogni passo: label_X (nome), value_X (che cosa vale adesso), step_X (la domanda; 1 = indietro).
+# ---------------------------------------------------------- guided procedure
+# For each step: label_X (name), value_X (what holds now), step_X (the question; 1 = back).
 label_port() { txt "Porta del server" "Server port"; }
 value_port() { printf '%s' "$PORT"; }
 step_port() {
@@ -161,7 +161,7 @@ step_recordings() {
 label_worldlive() { printf 'WorldLiveTV'; }
 value_worldlive() { if [ "$WLTV" = 1 ]; then txt Sì Yes; else printf No; fi; }
 step_worldlive() {
-  [ ! -f "$DROPIN/10-worldlivetv.conf" ] || { WLTV=1; return 0; } # scelto in passato: resta
+  [ ! -f "$DROPIN/10-worldlivetv.conf" ] || { WLTV=1; return 0; } # chosen in the past: it stays
   ui_yes "$(txt "Canali WorldLiveTV" "WorldLiveTV channels")" \
     "$(txt "Aggiunge il componente che apre le playlist WorldLiveTV. Se non sai che cosa sono, rispondi No: si aggiunge anche dopo." \
       "Adds the component that opens the WorldLiveTV playlists. If you do not know them answer No: it can be added later.")" "$WLTV" || return 1
@@ -171,7 +171,7 @@ wizard() {
   # shellcheck source=install/wizard.sh
   . "$ROOT/install/wizard.sh"
   wizard_start
-  # Si parte da ciò che c'è già.
+  # Start from what is already there.
   local env; env="$(systemctl show palinsestra -p Environment --value 2>/dev/null | tr ' ' '\n' || true)"
   [ -n "$PORT" ] || PORT="$(printf '%s\n' "$env" | sed -n 's/^PALINSESTRA_PORT=//p' | tail -1)"
   PORT="${PORT:-8750}"
@@ -183,13 +183,13 @@ wizard() {
       remove "$(txt "Toglierlo (i dati restano)" "Remove it (the data stays)")" quit "$(txt Esci Quit)" || wizard_quit
     case "$VALUE" in quit) wizard_quit ;; remove) REMOVE=1; return 0 ;; esac
   fi
-  # shellcheck disable=SC2034 # la usa wizard.sh
+  # shellcheck disable=SC2034 # wizard.sh uses it
   WIZARD_MORE=()
   wizard_run recordings port worldlive
 }
 if [ "$WIZARD" = 1 ] && [ "$UPDATE" = 0 ]; then wizard; fi
 
-# --------------------------------------------------------- disinstallazione
+# ---------------------------------------------------------------- uninstall
 if [ "$REMOVE" = 1 ]; then
   say "Fermo e tolgo il server" "Stopping and removing the server"
   printf '  %s\n' "$DEST" "$UNIT" "$TOOLS"
@@ -208,7 +208,7 @@ if [ "$REMOVE" = 1 ]; then
     run rm -rf "$WLTV_UNIT" "$WLTV_DEST" "$WLTV_ENV"
   fi
   run rm -f "$DROPIN/10-port.conf" "$DROPIN/10-recordings.conf" "$DROPIN/10-backups.conf" "$DROPIN/10-playlists.conf" "$DROPIN/10-worldlivetv.conf" "$DROPIN/10-porta.conf" "$DROPIN/10-registrazioni.conf"
-  # Solo se vuote: chi ha usato `systemctl edit` ritrova le sue scelte.
+  # Only if empty: whoever used `systemctl edit` finds their choices again.
   [ "$DRY" = 1 ] || rmdir "$DROPIN" "$(dirname "$WLTV_ENV")" 2>/dev/null || true
   run systemctl daemon-reload
   run rm -rf "$DEST" "$TOOLS" /var/log/palinsestra-install.log
@@ -218,7 +218,7 @@ fi
 
 start_log /var/log/palinsestra-install.log
 
-# ----------------------------------------------------------- aggiornamento
+# ------------------------------------------------------------------ update
 if [ "$UPDATE" = 1 ]; then
   say "Scarico la versione nuova" "Downloading the new version"
   [ -e "$ROOT/.git" ] ||
@@ -227,7 +227,7 @@ if [ "$UPDATE" = 1 ]; then
   # shellcheck source=install/aggiorna.sh
   . "$ROOT/install/aggiorna.sh"
   pull_source "$ROOT" || fail "Aggiornamento non riuscito." "Update failed."
-  # Riparte lo script appena scaricato, con le stesse opzioni.
+  # The script just downloaded starts over, with the same options.
   set --
   [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
   [ -z "$PORT" ] || set -- "$@" --port "$PORT"
@@ -242,7 +242,7 @@ fi
 command -v apt-get >/dev/null 2>&1 || die "Questo script è per Debian e Ubuntu. Su altri sistemi usa Docker." \
   "This script is for Debian and Ubuntu. On other systems use Docker."
 
-[ ! -f "$DROPIN/10-worldlivetv.conf" ] || WLTV=1 # scelto in passato: un aggiornamento non lo spegne
+[ ! -f "$DROPIN/10-worldlivetv.conf" ] || WLTV=1 # chosen in the past: an update does not turn it off
 
 say "Che cosa sto per fare" "What is about to happen"
 if [ "$UI_LANG" = it ]; then cat <<EOF
@@ -263,7 +263,7 @@ else cat <<EOF
 EOF
 fi
 
-# write_file PERCORSO PERMESSI: ci scrive ciò che arriva in ingresso.
+# write_file PATH PERMISSIONS: writes its input there.
 write_file() {
   local text; text="$(cat)"
   info "Scrivo $1" "Writing $1"
@@ -274,7 +274,7 @@ write_file() {
   mv "$1.new" "$1"
 }
 
-# La porta può essere cambiata con --port o con `systemctl edit palinsestra`.
+# The port can be changed with --port or with `systemctl edit palinsestra`.
 read_port() {
   port="$(systemctl show palinsestra -p Environment 2>/dev/null | grep -o 'PALINSESTRA_PORT=[0-9]*' | cut -d= -f2 || true)"
   port="${port:-8750}"
@@ -292,11 +292,12 @@ work "Aggiorno l'elenco dei pacchetti" "Refreshing the package list" apt-get upd
     "The package list could not be refreshed: check the connection."
 set -- ca-certificates curl unzip clang lld llvm libc6-dev
 [ "$WLTV" = 0 ] || set -- "$@" python3 python3-requests
-# Nessuna domanda: resterebbe nascosta nel registro. I file di configurazione tuoi restano i tuoi.
+# No questions: they would stay hidden in the log. Your configuration files remain yours.
 work "Installo i programmi che servono" "Installing the required programs" env DEBIAN_FRONTEND=noninteractive \
   apt-get install -y -q --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" ||
   fail "I programmi che servono non si sono installati." "The required programs could not be installed."
-# Per guardare dal browser i formati che non conosce. Senza, tutto il resto funziona lo stesso.
+# To watch from the browser the formats it does not know. Without it, everything else works all the
+# same.
 work "Installo ffmpeg" "Installing ffmpeg" env DEBIAN_FRONTEND=noninteractive \
   apt-get install -y -q --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold ffmpeg || {
   info "! Senza ffmpeg dal browser si vedranno solo i canali che il browser legge da sé" \
@@ -308,14 +309,14 @@ if ! id palinsestra >/dev/null 2>&1; then
   set -- --system --home-dir "$DATA" --shell /usr/sbin/nologin
   if ! getent passwd "$SERVER_UID" >/dev/null && ! getent group "$SERVER_UID" >/dev/null && ! getent group palinsestra >/dev/null; then
     run groupadd --gid "$SERVER_UID" palinsestra
-    # Il numero è fuori dall'intervallo di sistema apposta: l'avviso di useradd non serve.
+    # The number is outside the system range on purpose: useradd's warning is not needed.
     set -- "$@" --uid "$SERVER_UID" --gid palinsestra --key SYS_UID_MAX=60000
   fi
   run useradd "$@" palinsestra
 fi
 
-# check_folder CARTELLA TITOLO TITOLO-INGLESE [read]: la crea se manca e prova i permessi. Prima di
-# compilare: se lì non si può scrivere, meglio saperlo subito.
+# check_folder FOLDER TITLE ENGLISH-TITLE [read]: creates it if missing and tests the permissions.
+# Before compiling: if it cannot be written to, better to know right away.
 check_folder() {
   local dir="$1" file="$1/.palinsestra-test-$$" number
   case "$dir" in "" | default) return 0 ;; esac
@@ -329,7 +330,7 @@ check_folder() {
     if [ "$1" = read ]; then runuser -u palinsestra -- test -r "$dir" -a -x "$dir"
     else runuser -u palinsestra -- touch "$file" 2>/dev/null && rm -f "$file"; fi
   }
-  # Una cartella vuota si può assegnare al server; una già usata resta di chi è.
+  # An empty folder can be assigned to the server; one already in use keeps its owner.
   if ! can_use "${4:-}" && [ -z "$(find "$dir" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)" ]; then chown palinsestra: "$dir" 2>/dev/null || true; fi
   number="$(id -u palinsestra)"
   if [ "${4:-}" = read ]; then
@@ -352,7 +353,7 @@ case "$(uname -m)" in
   aarch64) arch=arm64 hash=7558b59d3e4c1155a18227a57cbeef7d03169037cb56c08a7e09dca0b80bf8f5 ;;
   *) die "Processore non supportato: $(uname -m)" "Unsupported processor: $(uname -m)" ;;
 esac
-PLATFORM=linux ARCH="$(uname -m)" # per go.sh
+PLATFORM=linux ARCH="$(uname -m)" # for go.sh
 SDK="$TOOLS/dart-$DART_VERSION"
 if [ -x "$SDK/bin/dart" ]; then
   info "✓ C'è già" "✓ Already there"
@@ -372,20 +373,20 @@ else
   run mv "$tmp/dart-sdk" "$SDK"
   run rm -rf "$tmp"
 fi
-# Le versioni precedenti scaricate da questo script non servono più.
+# The earlier versions downloaded by this script are no longer needed.
 for old in "$TOOLS"/dart-[0-9]*; do
   case "$old" in *'*' | "$SDK") ;; *) run rm -rf "$old" ;; esac
 done
 
-sha256() { sha256sum "$1" | cut -d' ' -f1; } # per go.sh
-# Go, e `build_vpn` per compilare il componente della VPN.
+sha256() { sha256sum "$1" | cut -d' ' -f1; } # for go.sh
+# Go, and `build_vpn` to compile the VPN component.
 # shellcheck source=install/go.sh
 . "$ROOT/install/go.sh"
 
 say "3/4 · Compilo il server" "3/4 · Building the server"
 out="$TOOLS/output"
 run rm -rf "$out"
-# Cache dei pacchetti dentro la cartella degli strumenti, non nella home di root.
+# Package cache inside the tools folder, not in root's home.
 export PUB_CACHE="$TOOLS/pub-cache"
 cd "$ROOT/server"
 if [ "$DRY" = 0 ]; then "$SDK/bin/dart" --disable-analytics >/dev/null 2>&1 || true; fi
@@ -402,7 +403,7 @@ run rm -rf "$DEST"
 run mv "$out/bundle" "$DEST"
 run cp "$ROOT/LICENSE" "$DEST/"
 run install -m 644 "$ROOT/server/palinsestra.service" "$UNIT"
-# I nomi italiani usati fino al 30/12/2026: le scelte che contengono restano valide.
+# The Italian names used until 30/12/2026: the choices they contain stay valid.
 rename_dropin() { if [ -f "$DROPIN/$1" ]; then run mv "$DROPIN/$1" "$DROPIN/$2"; fi; }
 rename_dropin 10-porta.conf 10-port.conf
 rename_dropin 10-registrazioni.conf 10-recordings.conf
@@ -413,13 +414,14 @@ if [ -n "$PORT" ]; then
 Environment=PALINSESTRA_PORT=$PORT
 EOF
 fi
-# keep_folder NOME VARIABILE CARTELLA: la scelta resta anche dopo gli aggiornamenti.
+# keep_folder NAME VARIABLE FOLDER: the choice survives updates too.
 keep_folder() {
   case "$3" in
     "") return 0 ;;
     default) if [ -f "$DROPIN/10-$1.conf" ]; then run rm -f "$DROPIN/10-$1.conf"; fi; return 0 ;;
   esac
-  # Se la cartella è di un NAS o di un disco in /etc/fstab, si aspetta che sia collegato, senza pretenderlo.
+  # If the folder belongs to a NAS or a drive in /etc/fstab, wait for it to be mounted, without requiring
+  # it.
   write_file "$DROPIN/10-$1.conf" 644 <<EOF
 # Written by install/server-linux.sh --$1
 [Unit]
@@ -433,8 +435,8 @@ keep_folder recordings PALINSESTRA_RECORDINGS_DIR "$RECORDINGS"
 keep_folder backups PALINSESTRA_BACKUP_DIR "$BACKUPS"
 keep_folder playlists PALINSESTRA_PLAYLIST_DIR "$PLAYLISTS"
 if [ "$WLTV" = 1 ]; then
-  # Il componente esegue codice scaricato dal progetto WorldLiveTV: sta in un servizio suo, con un
-  # utente provvisorio che non vede i dati del server.
+  # The component runs code downloaded from the WorldLiveTV project: it lives in a service of its
+  # own, with a temporary user that does not see the server's data.
   if [ -f "$WLTV_UNIT" ]; then run systemctl stop palinsestra-wltv; fi
   run rm -rf "$WLTV_DEST"
   run mkdir -p "$WLTV_DEST"
@@ -463,10 +465,10 @@ work "Avvio il server" "Starting the server" systemctl enable --now palinsestra 
 [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
   "This was only a dry run: nothing was changed."; exit 0; }
 
-read_port # solo ora il servizio è caricato con le sue modifiche
+read_port # only now is the service loaded with its changes
 ok=0
 for _ in $(seq 1 30); do
-  # Il servizio deve essere proprio il nostro: sulla stessa porta potrebbe rispondere qualcun altro.
+  # The service must be exactly ours: something else might answer on the same port.
   if systemctl is-active --quiet palinsestra && curl -fsS --noproxy '*' -o /dev/null "http://127.0.0.1:$port/health" 2>/dev/null; then ok=1; break; fi
   sleep 1
 done

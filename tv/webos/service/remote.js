@@ -116,8 +116,8 @@ class Remote {
       server.sockets = new Set();
       server.on('connection', (c) => { server.sockets.add(c); c.on('close', () => server.sockets.delete(c)); });
       this.http = server;
-      // La porta può liberarsi un attimo dopo: un'altra costringerebbe a
-      // riscrivere l'indirizzo, quindi prima si insiste.
+      // The port may become free a moment later: another one would force the address to be typed
+      // again, so insist first.
       const insist = (left) => listen(PORT).catch((e) => (left && this.http === server ? new Promise((done) => setTimeout(done, 300)).then(() => insist(left - 1)) : Promise.reject(e)));
       this.opening = insist(10).catch((e) => { if (this.http !== server) throw e; return listen(0); })
         .then(() => { if (this.http !== server) server.close(); });
@@ -165,8 +165,8 @@ class Remote {
         res.end(html);
         return;
       }
-      // Per farsi trovare dall'app in rete: dice solo che cosa c'è qui, e
-      // con l'inizio delle impronte chi è già collegato ci riconosce.
+      // To be found by the app on the network: it only says what is here, and with the beginning of
+      // the fingerprints whoever is already linked recognises us.
       if (req.method === 'GET' && req.url === '/hello') { reply(res, 200, { app: 'palinsestra', device: 'TV LG', pairing: !!this.code, keys: this.devices.map((d) => d.hash.slice(0, 16)) }); return; }
       if (req.method === 'POST' && req.url === '/login') { await this.login(req, res); return; }
       const device = this.deviceOf(req);
@@ -186,7 +186,7 @@ class Remote {
   async login(req, res) {
     const { code, name, app } = await body(req);
     if (!this.code) throw new UserError('La TV non sta mostrando nessun codice: apri «Gestisci dal telefono o dal computer»');
-    // Sei cifre bastano solo se non si può provare a oltranza.
+    // Six digits are only enough if one cannot keep trying forever.
     if (this.wrong >= MAX_WRONG) throw new UserError('Troppi codici sbagliati: sulla TV esci da quella schermata e rientra');
     if (!sameText(code, this.code)) { this.wrong++; throw new UserError('Codice sbagliato: è quello mostrato dalla TV'); }
     this.code = null; // vale una volta sola
@@ -211,7 +211,7 @@ class Remote {
     const look = LOOKS.includes(action) || action === 'pull';
     if (req.method !== 'POST' || !(look || CHANGES.includes(action) || ['leave', 'put', 'order'].includes(action))) { reply(res, 404, { message: 'Non trovato' }); return; }
     const data = await body(req, 4000000);
-    // Con la sincronia passano anche indirizzi e password: mai a un browser.
+    // Sync also carries addresses and passwords: never to a browser.
     if (action === 'pull' || action === 'put' || action === 'order') {
       if (!device.app) throw new UserError('Solo un\'app Palinsestra collegata può sincronizzare');
     }

@@ -16,7 +16,7 @@ void main() {
   test(
     'link finale: segue i rinvii, senza portare i segreti altrove',
     () async {
-      // I test dei widget bloccano la rete: qui serve un sito vero, in locale.
+      // Widget tests block the network: a real site is needed here, locally.
       final blocked = HttpOverrides.current;
       HttpOverrides.global = null;
       addTearDown(() => HttpOverrides.global = blocked);

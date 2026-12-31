@@ -4,15 +4,14 @@
 import 'editor.dart';
 import 'normalize.dart';
 
-/// Abbinamento alla guida per nome, anche approssimato, per scrivere il
-/// `tvg-id` nelle voci di una figlia. Si propone e basta: decide sempre
-/// l'utente (in massa), e due nomi con numeri diversi non si abbinano mai
-/// (`Rai 1` non è `Rai 2`).
+/// Matching to the guide by name, approximate too, to write the `tvg-id` in a
+/// child's entries. It only suggests: the user always decides (in bulk), and
+/// two names with different numbers never match (`Rai 1` is not `Rai 2`).
 
-/// Un canale della guida: id e nomi.
+/// A guide channel: id and names.
 typedef GuideEntry = ({String id, List<String> names});
 
-/// Proposta per la voce [index].
+/// Suggestion for entry [index].
 final class TvgSuggestion {
   const TvgSuggestion({
     required this.index,
@@ -26,18 +25,18 @@ final class TvgSuggestion {
   final int index;
   final String title;
 
-  /// `tvg-id` attuale (sconosciuto alla guida), o `null`.
+  /// Current `tvg-id` (unknown to the guide), or `null`.
   final String? current;
   final String id;
   final String name;
 
-  /// Somiglianza da 0 a 1; 1 = stesso nome e un solo canale possibile.
+  /// Similarity from 0 to 1; 1 = same name and only one possible channel.
   final double score;
 
   bool get sure => score >= 1;
 }
 
-/// Chiave del nome: senza qualità, spazi, segni e maiuscole.
+/// Name key: without quality, spaces, signs and upper case.
 String matchKey(String s, NameNormalizer n) => n
     .channelKey(s)
     .toLowerCase()
@@ -50,7 +49,8 @@ Set<String> _bigrams(String k) => {
 
 String _digits(String k) => k.replaceAll(RegExp(r'\D'), '');
 
-/// Proposte per le righe senza `tvg-id` o con uno che la guida non conosce.
+/// Suggestions for the rows without a `tvg-id` or with one the guide does not
+/// know.
 List<TvgSuggestion> suggestTvgIds(
   List<EditorRow> rows,
   List<GuideEntry> guide, {
@@ -67,7 +67,7 @@ List<TvgSuggestion> suggestTvgIds(
       if (k.isNotEmpty) (byKey[k] ??= {})[g.id] = label;
     }
   }
-  // Indice per coppie di lettere: confronta solo le chiavi vicine.
+  // Index by pairs of letters: it only compares nearby keys.
   final byBigram = <String, List<String>>{};
   for (final k in byKey.keys) {
     for (final b in _bigrams(k)) {
@@ -90,7 +90,7 @@ List<TvgSuggestion> suggestTvgIds(
       if (k.isEmpty) continue;
       if (byKey[k] case final hits?) {
         final MapEntry(key: id, value: name) = hits.entries.first;
-        // Più canali con lo stesso nome: proposta, ma non sicura.
+        // Several channels with the same name: suggested, but not certain.
         final s = hits.length == 1 ? 1.0 : 0.9;
         if (best == null || s > best.score) {
           best = (id: id, name: name, score: s);

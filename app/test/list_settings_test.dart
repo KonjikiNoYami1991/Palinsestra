@@ -8,7 +8,7 @@ import 'package:palinsestra/src/ui/device_lists_page.dart';
 
 typedef _Json = Map<String, Object?>;
 
-/// Un dispositivo finto: ricorda che cosa gli si chiede.
+/// A fake device: it remembers what it is asked.
 class _Device {
   _Device({this.full = true});
 
@@ -79,7 +79,8 @@ class _Device {
 }
 
 void main() {
-  /// Lascia sparire il messaggio in basso, porta la riga a metà e la tocca.
+  /// Lets the message at the bottom disappear, brings the row halfway and taps
+  /// it.
   Future<void> reachRow(WidgetTester tester, Finder row) async {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
@@ -90,7 +91,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester, _Device device) async {
-    // Un telefono piccolo, coi caratteri ingranditi.
+    // A small phone, with enlarged characters.
     tester.view
       ..physicalSize = const Size(360, 720)
       ..devicePixelRatio = 1;
@@ -117,7 +118,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Esporta «Casa»'), findsOneWidget);
     expect(find.textContaining('metto "xxx"'), findsOneWidget);
-    // Le proprie modifiche ci sono sempre: qui non si sceglie.
+    // One's own edits are always there: no choice here.
     expect(find.byKey(const Key('export-seen')), findsNothing);
     await tester.ensureVisible(find.byKey(const Key('export-credentials')));
     await tester.pumpAndSettle();
@@ -170,7 +171,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(device.sent.last.$2, {'id': 'a', 'agent': 'Prova/1'});
 
-    // Una password vuota non cancella quella salvata.
+    // An empty password does not erase the saved one.
     final before = device.sent.length;
     await reachRow(tester, find.text('Accesso: Password'));
     await tester.pumpAndSettle();

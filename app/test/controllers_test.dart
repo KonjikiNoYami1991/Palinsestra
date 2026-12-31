@@ -59,7 +59,7 @@ void main() {
         c.search('DUE');
         expect(c.visibleChannels.single.name, 'Due');
 
-        // url-tvg della playlist → sorgente EPG con segnaposto, credenziali a parte.
+        // The playlist's url-tvg → EPG source with placeholders, credentials apart.
         final feed = await feedsSoon(t.backend);
         expect(feed.location, contains('password={{password}}'));
         expect(feed.location, isNot(contains('pw')));
@@ -88,7 +88,7 @@ void main() {
       });
       final c = LibraryController(t.backend);
       addTearDown(c.dispose);
-      // Porta 9 (discard): la richiesta fallisce, conta solo cosa si salva.
+      // Port 9 (discard): the request fails, only what is saved matters.
       final id = await c.addSource(
         name: 'Mia',
         location: 'http://127.0.0.1:9/get.php?username=io&password=segreta',
@@ -129,7 +129,7 @@ void main() {
         );
         expect(c.visibleChannels.map((n) => n.name), ['Uno HD', 'Due']);
 
-        // La stessa playlist una seconda volta: tutto "già presente".
+        // The same playlist a second time: everything "already present".
         final id2 = await c.addSource(
           name: 'B',
           location: t.playlistFile.path,
@@ -169,7 +169,7 @@ void main() {
         expect(sisters.single.overlap, 1);
         expect((await c.compareSources(a, b))!.onlyB, isEmpty);
 
-        // Figlia che mischia A e B: gli originali restano.
+        // Child mixing A and B: the originals stay.
         PlaylistSource src(String id) =>
             c.sources.firstWhere((s) => s.id == id);
         final m = await c.createDerived(
@@ -180,12 +180,12 @@ void main() {
         final n = c.statusOf(a)!.entries!;
         expect(c.statusOf(m)!.entries, 2 * n);
         expect(c.family[m]!.parentIds, {a, b});
-        // Solo il mischione acceso: le madri si caricano comunque.
+        // Only the mix is on: the parents are loaded anyway.
         await c.editSource(src(a).copyWith(enabled: false));
         await c.editSource(src(b).copyWith(enabled: false));
         expect(c.topGroups.map((g) => g.name), ['Italia', 'Musica']);
         expect(c.statusOf(m)!.entries, 2 * n);
-        // Eliminare una madre: i canali scelti escono dalla figlia.
+        // Deleting a parent: the chosen channels leave the child.
         final from = await c.entriesFromParent(a);
         expect(from[m]!.length, n);
         await c.removeSource(
@@ -247,11 +247,11 @@ void main() {
       expect(c.activeSourceProfile?.name, 'Solo A');
       expect(variantsOf(b), 0, reason: 'B esce subito dalla libreria');
 
-      await c.setEnabledSources(before!); // Annulla
+      await c.setEnabledSources(before!); // Undo
       expect(c.activeSourceProfile?.id, tutte);
       expect(variantsOf(b), greaterThan(0), reason: 'B torna subito');
 
-      // Spenta a mano: nessun profilo corrisponde.
+      // Turned off by hand: no profile matches.
       await c.editSource(c.sources.last.copyWith(enabled: false));
       expect(c.activeSourceProfile?.id, soloA);
       await c.removeProfile(soloA);
@@ -322,7 +322,7 @@ void main() {
       expect(await c.sourceGroups(a), contains('Musica'));
       final exported = await c.exportChoices(a);
 
-      // Ripristino della versione precedente: le regole spariscono.
+      // Restoring the previous version: the rules disappear.
       final h = await c.versions(HistoryScope.playlist, a);
       expect(h.first.title, 'Regole automatiche');
       expect(
@@ -335,7 +335,7 @@ void main() {
       expect(c.topGroups.map((g) => g.name), ['Italia']);
       await expectLater(c.importChoices(a, 'boh'), throwsFormatException);
 
-      // Aggiornamento con un canale in più: finisce in cronologia.
+      // Update with one more channel: it ends up in the history.
       t.playlistFile.writeAsStringSync(
         '$playlist#EXTINF:-1 group-title="Italia",Quattro\n'
         'http://flussi.example/quattro\n',
@@ -425,7 +425,7 @@ void main() {
         await c.reorder(1, 0);
         expect(names(), ['Due', 'Uno HD']);
 
-        // Sopravvive a un aggiornamento della playlist.
+        // It survives an update of the playlist.
         await c.refreshNow();
         expect(names(), ['Due', 'Uno HD']);
 
@@ -444,7 +444,7 @@ void main() {
           '#EXTINF:-1 group-title="Tutti",Canale 5\nhttp://b/2\n'
           '#EXTINF:-1 tvg-chno="3" group-title="Rai",Rai 1\nhttp://b/3\n',
         );
-      // Una playlist sola: «Tutti i canali» è il suo «Tutti».
+      // A single playlist: "All channels" is its "All".
       c.selectGroup(const []);
       expect(c.everythingOrder, AllOrder.list);
 
@@ -462,7 +462,7 @@ void main() {
       await remote.view.sort(id, 'lcn:it');
       expect(names(), ['Rai 1', 'Canale 5', 'Solo web']);
       expect(c.everythingOrder, AllOrder.lcn);
-      // Il gruppo che si chiama «Tutti» è un'altra cosa.
+      // The group called "Tutti" is something else.
       final group = c.subgroups(c.topGroups.last).first;
       c.selectGroup(group.path);
       expect(names(), ['Canale 5', 'Solo web']);
@@ -530,7 +530,7 @@ void main() {
         t.backend.run<void>((_) => throw const FormatException('rotto')),
         throwsA(isA<FormatException>()),
       );
-      // L'isolate resta vivo.
+      // The isolate stays alive.
       expect(await t.backend.run((s) => s.library.sources()), isEmpty);
     });
 
@@ -548,7 +548,7 @@ void main() {
       final t = await testBackend();
       addTearDown(() => t.dir.deleteSync(recursive: true));
       await t.backend.close();
-      await t.backend.close(); // due volte: nessun problema
+      await t.backend.close(); // twice: no problem
       expect(t.backend.run((s) => 1), throwsStateError);
     });
   });
@@ -589,7 +589,7 @@ void main() {
       expect(engine.opened.last, 'http://flussi.example/uno');
       expect(p.message, contains('Variante non disponibile'));
 
-      // Nessun'altra variante: errore, mai un canale diverso.
+      // No other variant: error, never a different channel.
       engine.fail();
       await Future<void>.delayed(Duration.zero);
       expect(engine.opened, hasLength(2));
@@ -611,7 +611,7 @@ void main() {
   });
 }
 
-/// Prima sorgente EPG (le guide delle playlist si registrano in background).
+/// First EPG source (the playlists' guides are registered in the background).
 Future<EpgFeed> feedsSoon(Backend b) async {
   for (var i = 0; i < 100; i++) {
     final feeds = await b.run((s) => s.epg.feeds());

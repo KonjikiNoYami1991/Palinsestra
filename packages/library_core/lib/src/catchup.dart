@@ -3,33 +3,33 @@
 
 import 'package:m3u_core/m3u_core.dart';
 
-/// Modi di catch-up (replay) dichiarati con l'attributo `catchup`, con le
-/// convenzioni più diffuse nelle playlist (le stesse dei client Kodi).
+/// Catch-up (replay) modes declared with the `catchup` attribute, following the
+/// most common conventions in playlists (the same as Kodi clients).
 enum CatchupMode {
-  /// `catchup-source` è l'indirizzo completo, con i segnaposto.
+  /// `catchup-source` is the full address, with the placeholders.
   standard,
 
-  /// `catchup-source` si aggiunge in coda all'indirizzo del canale.
+  /// `catchup-source` is appended to the channel's address.
   append,
 
-  /// Si aggiungono `utc` e `lutc` alla query dell'indirizzo del canale.
+  /// `utc` and `lutc` are added to the query of the channel's address.
   shift,
 
-  /// Server Flussonic: l'archivio sta accanto al flusso dal vivo.
+  /// Flussonic server: the archive sits next to the live stream.
   flussonic,
 
-  /// Come [flussonic], ma sempre in MPEG-TS.
+  /// Like [flussonic], but always in MPEG-TS.
   flussonicTs,
 
-  /// Server Xtream Codes: percorso `/timeshift/…`.
+  /// Xtream Codes server: `/timeshift/…` path.
   xtream,
 
-  /// `catchup-source` è un indirizzo a sé (video on demand).
+  /// `catchup-source` is an address of its own (video on demand).
   vod,
 }
 
-/// Catch-up di un canale, letto dalla voce (e dai valori predefiniti
-/// dell'intestazione `#EXTM3U`, se passati).
+/// A channel's catch-up, read from the entry (and from the default values of
+/// the `#EXTM3U` header, if passed).
 final class CatchupInfo {
   const CatchupInfo({
     required this.mode,
@@ -40,22 +40,22 @@ final class CatchupInfo {
 
   final CatchupMode mode;
 
-  /// Modello dell'indirizzo (`catchup-source`), con i segnaposto.
+  /// Template of the address (`catchup-source`), with the placeholders.
   final String? source;
 
-  /// Giorni di archivio dichiarati (`catchup-days`); `null` = non detto.
+  /// Declared days of archive (`catchup-days`); `null` = not stated.
   final int? days;
 
-  /// Spostamento degli orari (`catchup-correction`, in ore).
+  /// Time shift (`catchup-correction`, in hours).
   final Duration correction;
 
-  /// Giorni usati quando la playlist non li dichiara.
+  /// Days used when the playlist does not declare them.
   static const defaultDays = 7;
 }
 
-/// Il catch-up di [entry], oppure `null` se non è dichiarato o se il modo
-/// non è conosciuto. [header] sono gli attributi di `#EXTM3U` (valori
-/// predefiniti per tutti i canali); quelli della voce vincono.
+/// The catch-up of [entry], or `null` if it is not declared or the mode is
+/// unknown. [header] are the attributes of `#EXTM3U` (default values for all
+/// channels); the entry's own win.
 CatchupInfo? catchupOf(
   M3uEntry entry, {
   Map<String, String> header = const {},
@@ -86,7 +86,7 @@ CatchupInfo? catchupOf(
     case 'vod':
       mode = CatchupMode.vod;
     case null:
-      // Solo il modello, senza modo: vale come "default".
+      // Only the template, without a mode: it counts as "default".
       if (source == null) return null;
       mode = CatchupMode.standard;
     default:
@@ -110,18 +110,18 @@ CatchupInfo? catchupOf(
   );
 }
 
-/// `true` se il programma da [start] si può rivedere adesso: è già
-/// cominciato e non è più vecchio dei giorni di archivio.
+/// `true` if the programme starting at [start] can be replayed now: it has
+/// already begun and is no older than the days of archive.
 bool canReplay(CatchupInfo info, DateTime start, {required DateTime now}) {
   if (!start.isBefore(now)) return false;
   final days = info.days ?? CatchupInfo.defaultDays;
   return start.isAfter(now.subtract(Duration(days: days)));
 }
 
-/// Indirizzo del replay del programma da [start] a [end] sul canale
-/// [entry], oppure `null` se la playlist non permette di costruirlo.
-/// Le credenziali dell'indirizzo restano dentro l'indirizzo: non va mai
-/// mostrato all'utente (usare `redactUrl`).
+/// Replay address of the programme from [start] to [end] on channel [entry], or
+/// `null` if the playlist does not allow building it. The address's credentials
+/// stay inside the address: it must never be shown to the user (use
+/// `redactUrl`).
 String? catchupUrl(
   M3uEntry entry,
   CatchupInfo info, {
@@ -190,12 +190,11 @@ final _placeholder = RegExp(
   caseSensitive: false,
 );
 
-/// Sostituisce i segnaposto di un modello di catch-up. Orari in UTC:
-/// `{utc}`/`${start}` e `{utcend}`/`${end}` (secondi Unix, oppure con un
-/// formato come `{utc:Y-m-d H:M:S}`), `{lutc}`/`${now}`/`${timestamp}`,
-/// `{duration}` e `{offset}` (secondi, `{duration:60}` = in minuti),
-/// `{Y}` `{m}` `{d}` `{H}` `{M}` `{S}` dell'inizio. I segnaposto sconosciuti
-/// restano come sono.
+/// Replaces the placeholders of a catch-up template. Times in UTC:
+/// `{utc}`/`${start}` and `{utcend}`/`${end}` (Unix seconds, or with a format
+/// like `{utc:Y-m-d H:M:S}`), `{lutc}`/`${now}`/`${timestamp}`, `{duration}`
+/// and `{offset}` (seconds, `{duration:60}` = in minutes), `{Y}` `{m}` `{d}`
+/// `{H}` `{M}` `{S}` of the start. Unknown placeholders stay as they are.
 String fillCatchup(
   String template, {
   required DateTime start,

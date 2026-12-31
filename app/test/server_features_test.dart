@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Con un server Palinsestra collegato l'app offre tutto ciò che dà il server:
-// film e serie, visti in comune, registrazioni e regole.
+// With a Palinsestra server linked the app offers everything the server
+// provides: films and series, shared watched state, recordings and rules.
 
 import 'dart:convert';
 import 'dart:io';
@@ -208,14 +208,14 @@ void main() {
     expect(b.media.continueWatching.single.position.inSeconds, 1500);
     expect(b.media.inMyList(same), isTrue);
 
-    // Tolto su uno, sparisce anche dall'altro.
+    // Removed on one, it disappears from the other too.
     b.media.forget(b.media.continueWatching.single);
     await until(
       () => server.viewing['entries']!.values.any((v) => v['removed'] == true),
     );
     await a.media.syncViewing(a.source);
     expect(a.media.continueWatching, isEmpty);
-    // Un altro utente dell'app ha i suoi.
+    // Another user of the app has their own.
     b.settings.addUser('Altro');
     expect(b.media.inMyList(same), isFalse);
   });
@@ -285,7 +285,7 @@ void main() {
     await tester.tap(find.text('Continua'));
     await settle(() => shown('Trasmissione 1') && shown('Telefilm'));
 
-    // Nel portachiavi resta solo il permesso di registrare.
+    // Only the permission to record stays in the keychain.
     final target = ServerRecorder.channelOf(d.lib.library!.allChannels.first)!;
     final saved = await tester.runAsync(
       () => ServerRecorder(d.lib.backend).accessTo(target),

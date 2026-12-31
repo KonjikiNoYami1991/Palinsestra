@@ -1,4 +1,4 @@
-# Test pesanti esclusi di default: dart test -t pesante --run-skipped
+# Heavy tests excluded by default: dart test -t pesante --run-skipped
 tags:
   pesante:
     skip: "test pesante: dart test -t pesante --run-skipped"

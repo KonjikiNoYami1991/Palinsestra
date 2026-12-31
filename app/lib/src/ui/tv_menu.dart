@@ -7,11 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import '../key_bindings.dart';
 import 'app_menu.dart';
 
-/// Pannello a destra con le voci di [entries], per il telecomando: frecce, OK
-/// per scegliere o entrare in un sottomenù, Indietro (o ←) per uscirne.
+/// Panel on the right with the entries of [entries], for the remote control:
+/// arrows, OK to choose or enter a submenu, Back (or ←) to leave it.
 ///
-/// Le voci spente non si mostrano. Una voce con la spunta si può cambiare più
-/// volte senza uscire; le altre chiudono il pannello.
+/// Disabled entries are not shown. An entry with a check mark can be changed
+/// several times without leaving; the others close the panel.
 Future<void> showTvMenu(
   BuildContext context, {
   required String title,
@@ -35,7 +35,7 @@ Future<void> showTvMenu(
   chosen?.call();
 }
 
-/// [entries] senza ciò che adesso non si può fare, né le azioni [without].
+/// [entries] without what cannot be done now, nor the [without] actions.
 List<MenuEntry> usableEntries(
   List<MenuEntry> entries, {
   Set<AppAction> without = const {},
@@ -68,7 +68,7 @@ class _TvMenu extends StatefulWidget {
 }
 
 class _TvMenuState extends State<_TvMenu> {
-  /// Sottomenù aperti, e in ognuno la voce da cui si riparte.
+  /// Open submenus, and in each the entry to start again from.
   final _path = <String>[];
   final _from = <int>[0];
   final _start = FocusNode(debugLabel: 'Prima voce del menù');
@@ -88,7 +88,7 @@ class _TvMenuState extends State<_TvMenu> {
 
   var _scroll = ScrollController();
 
-  /// Un altro livello del menù: si riparte dalla sua voce.
+  /// Another menu level: it starts again from its entry.
   void _reopen() {
     final old = _scroll, from = _from.last;
     _scroll = ScrollController(

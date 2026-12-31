@@ -6,8 +6,8 @@ import 'package:storage_core/storage_core.dart';
 
 import '../settings.dart';
 
-/// Proxy, attesa e User-Agent. Si salvano mentre si scrive, appena il valore
-/// è valido.
+/// Proxy, timeout and User-Agent. Saved while typing, as soon as the value is
+/// valid.
 class NetworkFields extends StatefulWidget {
   const NetworkFields({super.key, required this.settings});
 

@@ -44,8 +44,8 @@ flutter:
     - assets/licenses/
     - assets/drm/
 
-# SQLite compilato dal sorgente incluso nel repository (third_party/sqlite): niente download
-# da GitHub, stesso SQLite su tutti i sistemi. Restano le opzioni di compilazione di package:sqlite3.
+# SQLite compiled from the source included in the repository (third_party/sqlite): no downloads from
+# GitHub, the same SQLite on all systems. The compile options of package:sqlite3 stay.
 hooks:
   user_defines:
     sqlite3:

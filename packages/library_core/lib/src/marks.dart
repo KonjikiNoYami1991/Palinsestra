@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Segni che alcune liste aggiungono al nome di un canale, e che non ne fanno
-/// parte. Free-TV usa lettere cerchiate (Ⓖ bloccato per Paese, Ⓢ non in HD, Ⓨ
-/// YouTube), iptv-org scritte tra parentesi (`[Geo-blocked]`, `[Not 24/7]`).
+/// Marks some lists add to a channel's name, and which are not part of it.
+/// Free-TV uses circled letters (Ⓖ blocked by country, Ⓢ not in HD, Ⓨ YouTube),
+/// iptv-org writes in brackets (`[Geo-blocked]`, `[Not 24/7]`).
 ///
-/// Il segno può essere attaccato alla parola prima (`MVM NoticiasⓈ`).
-/// Una G normale non si tocca mai: può essere nel nome (`G TV`, `Canale [G]`).
-/// Le stesse regole valgono per la TV LG (`tv/webos/service/marks.js`).
+/// The mark can be attached to the word before it (`MVM NoticiasⓈ`). A normal G
+/// is never touched: it can be in the name (`G TV`, `Canale [G]`). The same
+/// rules apply to the LG TV (`tv/webos/service/marks.js`).
 abstract final class NameMarks {
   static const _circled =
       r'[\u24b6-\u24e9\u{1f110}-\u{1f12b}\u{1f130}-\u{1f149}'
@@ -27,11 +27,11 @@ abstract final class NameMarks {
   static final _notAlways = RegExp(r'\[\s*not 24/7\s*\]', caseSensitive: false);
   static final _spaces = RegExp(r'\s+');
 
-  /// Visibile solo da certi Paesi, dice la lista.
+  /// Visible only from certain countries, says the list.
   static bool geoBlocked(String name) =>
       _geoSymbol.hasMatch(name) || _geoWords.hasMatch(name);
 
-  /// Il nome da mostrare: `Rai 1 Ⓖ` → `Rai 1`.
+  /// The name to show: `Rai 1 Ⓖ` → `Rai 1`.
   static String clean(String name) {
     if (!_symbols.hasMatch(name) && !_geoWords.hasMatch(name)) return name;
     final out = name
@@ -42,6 +42,7 @@ abstract final class NameMarks {
     return out.isEmpty ? name : out;
   }
 
-  /// Il nome per i confronti: via anche `[Not 24/7]`, che a chi guarda serve.
+  /// The name for comparisons: `[Not 24/7]` goes too, which is useful to
+  /// viewers.
   static String bare(String name) => clean(name.replaceAll(_notAlways, ' '));
 }

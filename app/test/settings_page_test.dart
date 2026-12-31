@@ -51,7 +51,7 @@ void main() {
     await tester.pump();
   }
 
-  // Un canale che si apre fa girare una rotella: niente pumpAndSettle.
+  // A channel opening spins a wheel: no pumpAndSettle.
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -108,7 +108,7 @@ void main() {
     expect(playback.channel, isNotNull);
     expect(find.text('Tutti i canali'), findsOneWidget);
 
-    // Senza niente da guardare occupano tutta la finestra.
+    // With nothing being watched they take up the whole window.
     await playback.stop();
     await settle(tester);
     await ctrl(tester, LogicalKeyboardKey.comma);
@@ -131,7 +131,7 @@ void main() {
     await tester.pump();
     expect(settings.hardwareDecoding, isFalse);
 
-    // Esc: prima toglie la ricerca, poi chiude.
+    // Esc: first it removes the search, then it closes.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester);
     expect(tester.widget<TextField>(search).controller!.text, isEmpty);

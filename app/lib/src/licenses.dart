@@ -10,8 +10,8 @@ export 'license_data.dart';
 
 var _registered = false;
 
-/// Aggiunge i componenti nativi alla pagina delle licenze di Flutter
-/// (`showLicensePage`). Si può chiamare più volte: registra una volta sola.
+/// Adds the native components to Flutter's license page (`showLicensePage`). It
+/// can be called several times: it registers only once.
 void registerNativeLicenses([AssetBundle? bundle]) {
   if (_registered) return;
   _registered = true;

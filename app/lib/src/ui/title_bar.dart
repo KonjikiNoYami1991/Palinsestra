@@ -9,9 +9,9 @@ import '../playback.dart';
 import '../window.dart';
 import 'app_menu.dart';
 
-/// Tiene la barra del titolo del sistema d'accordo con l'app: canale e
-/// programma in onda, colori del tema. La barra resta quella vera, con i
-/// pulsanti e i gesti di ogni sistema.
+/// Keeps the system's title bar in agreement with the app: channel and
+/// programme on air, theme colours. The bar remains the real one, with each
+/// system's buttons and gestures.
 class TitleBarSync extends StatefulWidget {
   const TitleBarSync({
     super.key,
@@ -25,10 +25,10 @@ class TitleBarSync extends StatefulWidget {
   final WindowControl window;
   final PlaybackController playback;
 
-  /// Titolo del programma in onda, se la guida lo conosce.
+  /// Title of the programme on air, if the guide knows it.
   final String? Function() programme;
 
-  /// Solo il video in finestra: la barra diventa nera come lui.
+  /// Only the video in the window: the bar turns black like it.
   final bool videoOnly;
   final Widget child;
 
@@ -44,7 +44,7 @@ class _TitleBarSyncState extends State<TitleBarSync> {
   void initState() {
     super.initState();
     widget.playback.addListener(_send);
-    // Il programma in onda cambia anche senza eventi.
+    // The programme on air changes even without events.
     _clock = Timer.periodic(const Duration(seconds: 30), (_) => _send());
   }
 

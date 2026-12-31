@@ -4,8 +4,7 @@
 import 'updater.dart';
 import 'vpn.dart';
 
-/// Operazioni sull'app intera, preparate in `main.dart` e usate dalle
-/// Impostazioni.
+/// Operations on the whole app, prepared in `main.dart` and used by Settings.
 final class AppTools {
   const AppTools({
     required this.backup,
@@ -16,8 +15,7 @@ final class AppTools {
     this.updater,
   }) : computer = true;
 
-  /// Su telefoni e TV c'è solo la VPN: niente cartelle, uscita e
-  /// aggiornamenti.
+  /// On phones and TVs there is only the VPN: no folders, exit or updates.
   const AppTools.mobile({required this.vpn})
     : computer = false,
       backup = _none,
@@ -29,25 +27,24 @@ final class AppTools {
   static Future<Never> _none(String _) => throw UnsupportedError('mobile');
   static Future<Null> _nothing() async {}
 
-  /// Falso con [AppTools.mobile].
+  /// False with [AppTools.mobile].
   final bool computer;
 
-  /// Salva un backup dentro la cartella indicata; restituisce dov'è.
+  /// Saves a backup inside the given folder; returns where it is.
   final Future<String> Function(String folder) backup;
 
-  /// Prepara il ripristino per la prossima apertura. Lancia
-  /// [FormatException] con un messaggio da mostrare.
+  /// Prepares the restore for the next start. Throws [FormatException] with a
+  /// message to show.
   final Future<void> Function(String folder) restore;
   final Future<void> Function() quit;
 
-  /// Prova il componente WorldLiveTV: `null` = pronto, altrimenti che cosa
-  /// manca.
+  /// Tests the WorldLiveTV component: `null` = ready, otherwise what is
+  /// missing.
   final Future<String?> Function() checkWorldLive;
 
-  /// La VPN dell'app (senza: niente voci nelle impostazioni).
+  /// The app's VPN (without it: no entries in the settings).
   final VpnController? vpn;
 
-  /// Aggiornamenti (senza: questa copia non viene dallo script
-  /// d'installazione).
+  /// Updates (without it: this copy does not come from the install script).
   final AppUpdater? updater;
 }

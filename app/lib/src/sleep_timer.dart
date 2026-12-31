@@ -7,20 +7,19 @@ import 'package:flutter/foundation.dart';
 
 import 'playback.dart';
 
-/// Cosa fare quando il timer di spegnimento scade.
+/// What to do when the sleep timer expires.
 enum SleepAction {
-  /// Ferma la riproduzione (l'app resta aperta).
+  /// Stops playback (the app stays open).
   stopPlayback,
 
-  /// Ferma la riproduzione e chiude l'app (chiusura ordinata, archivi
-  /// compresi).
+  /// Stops playback and closes the app (orderly close, databases included).
   closeApp,
 }
 
-/// Timer di spegnimento: a una durata scelta o alla fine del programma in
-/// onda. Un minuto prima avvisa ([warning]) con "Rimanda"/"Annulla", negli
-/// ultimi secondi abbassa il volume piano piano, poi esegue [action] e
-/// rimette il volume com'era.
+/// Sleep timer: after a chosen time or at the end of the programme on air. One
+/// minute before, it warns ([warning]) with "Postpone"/"Cancel"; in the last
+/// seconds it lowers the volume little by little, then runs [action] and puts
+/// the volume back as it was.
 class SleepTimer extends ChangeNotifier {
   SleepTimer(
     this.playback, {
@@ -32,7 +31,7 @@ class SleepTimer extends ChangeNotifier {
 
   final PlaybackController playback;
 
-  /// Chiude l'app (nell'app vera: richiesta di uscita al sistema).
+  /// Closes the app (in the real app: exit request to the system).
   Future<void> Function()? onCloseApp;
   final Duration warnBefore;
   final Duration fade;
@@ -47,7 +46,7 @@ class SleepTimer extends ChangeNotifier {
 
   SleepAction _action = SleepAction.stopPlayback;
 
-  /// Cosa fare alla fine (avvisa chi ascolta: le preferenze lo ricordano).
+  /// What to do at the end (notifies listeners: the preferences remember it).
   SleepAction get action => _action;
   set action(SleepAction v) {
     if (v == _action) return;
@@ -57,13 +56,13 @@ class SleepTimer extends ChangeNotifier {
 
   bool get active => _endsAt != null;
 
-  /// Ora di fine (`null` se il timer è spento).
+  /// End time (`null` if the timer is off).
   DateTime? get endsAt => _endsAt;
 
-  /// `true` se il timer segue la fine del programma in onda.
+  /// `true` if the timer follows the end of the programme on air.
   bool get atProgrammeEnd => _programmeEnd;
 
-  /// Manca meno di [warnBefore]: l'interfaccia mostra l'avviso.
+  /// Less than [warnBefore] to go: the interface shows the warning.
   bool get warning => _warning;
 
   Duration get remaining {
@@ -73,13 +72,14 @@ class SleepTimer extends ChangeNotifier {
     return left.isNegative ? Duration.zero : left;
   }
 
-  /// Spegne tra [duration].
+  /// Turns off in [duration].
   void start(Duration duration) => _arm(_now().add(duration), false);
 
-  /// Spegne alla fine del programma in onda ([end], dalla guida EPG).
+  /// Turns off at the end of the programme on air ([end], from the EPG guide).
   void startAt(DateTime end) => _arm(end, true);
 
-  /// Sposta la fine più avanti (di base 15 minuti) e toglie l'avviso.
+  /// Moves the end further ahead (15 minutes by default) and removes the
+  /// warning.
   void snooze([Duration by = const Duration(minutes: 15)]) {
     final end = _endsAt;
     if (end == null) return;
@@ -126,8 +126,8 @@ class SleepTimer extends ChangeNotifier {
       final level = before * left.inMilliseconds / fade.inMilliseconds;
       unawaited(playback.setVolume(level));
     }
-    // Il conto alla rovescia si ridisegna al cambio del minuto (o del
-    // secondo durante l'avviso), non a ogni giro.
+    // The countdown redraws when the minute changes (or the second, during the
+    // warning), not at every tick.
     final shown = _warning ? left.inSeconds : (left.inSeconds / 60).ceil();
     if (shown != _lastMinutes) {
       _lastMinutes = shown;
@@ -142,7 +142,7 @@ class SleepTimer extends ChangeNotifier {
     _volumeBefore = null;
     cancel();
     await playback.stopAll();
-    // Il volume torna com'era per la prossima visione.
+    // The volume goes back to what it was for the next viewing.
     if (volume != null) await playback.setVolume(volume);
     if (close) await onCloseApp?.call();
   }
@@ -160,7 +160,7 @@ class SleepTimer extends ChangeNotifier {
   }
 }
 
-/// Testo breve del tempo che manca ("12 min", "45 s").
+/// Short text of the time left ("12 min", "45 s").
 String formatRemaining(Duration d) {
   if (d.inSeconds < 60) return '${d.inSeconds} s';
   final m = (d.inSeconds / 60).ceil();
@@ -169,9 +169,10 @@ String formatRemaining(Duration d) {
   return rest == 0 ? '$h h' : '$h h $rest min';
 }
 
-/// "Stai ancora guardando?": dopo [after] senza tasti, tocchi o movimenti
-/// del mouse chiede conferma; senza risposta entro [answerWithin] ferma la
-/// riproduzione (niente flusso che scorre ore a vuoto). Spento di base.
+/// "Are you still watching?": after [after] without keys, touches or mouse
+/// movements it asks for confirmation; with no answer within [answerWithin] it
+/// stops playback (no stream flowing for hours with nobody there). Off by
+/// default.
 class IdleCheck extends ChangeNotifier {
   IdleCheck(
     this.playback, {
@@ -190,7 +191,7 @@ class IdleCheck extends ChangeNotifier {
   Timer? _timer;
   bool _asking = false;
 
-  /// Tempo senza attività prima della domanda (`null` = mai).
+  /// Time without activity before the question (`null` = never).
   Duration? get after => _after;
   set after(Duration? v) {
     if (v == _after) return;
@@ -201,11 +202,11 @@ class IdleCheck extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// La domanda è a schermo.
+  /// The question is on screen.
   bool get asking => _asking;
 
-  /// Qualcuno c'è: tasto, tocco o mouse. Costa solo un'assegnazione: il
-  /// timer guarda l'ultima attività quando scade.
+  /// Someone is there: key, touch or mouse. It only costs an assignment: the
+  /// timer looks at the last activity when it expires.
   void activity() {
     _last = _now();
     if (_asking) {

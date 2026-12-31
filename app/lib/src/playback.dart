@@ -16,67 +16,66 @@ import 'sleep_timer.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
 
-/// Motore di riproduzione. L'implementazione vera usa libmpv (media_kit);
-/// i test ne usano una finta.
+/// Playback engine. The real implementation uses libmpv (media_kit); the tests
+/// use a fake one.
 abstract interface class PlaybackEngine {
   Future<void> open(String url, {Map<String, String> headers});
   Future<void> stop();
   Future<void> setVolume(double percent);
 
-  /// Errori di apertura o di flusso (messaggi di libmpv).
+  /// Opening or stream errors (libmpv messages).
   Stream<String> get errors;
   Stream<bool> get buffering;
 
-  /// Statistiche del flusso attuale (riquadro di diagnosi).
+  /// Statistics of the current stream (diagnostics panel).
   Future<StreamStats> stats();
 
-  /// Decodifica hardware automatica (predefinita) o solo software, per i
-  /// sistemi in cui il decoder hardware dà problemi.
+  /// Automatic hardware decoding (default) or software only, for systems where
+  /// the hardware decoder causes trouble.
   Future<void> setHardwareDecoding(bool enabled);
 
-  /// Deinterlacciamento (per i canali trasmessi a semiquadri, 576i/1080i).
+  /// Deinterlacing (for channels broadcast in fields, 576i/1080i).
   Future<void> setDeinterlace(bool enabled);
 
-  /// Volume livellato: niente sbalzi tra pubblicità e programmi.
+  /// Levelled volume: no jumps between ads and programmes.
   Future<void> setVolumeNormalization(bool enabled);
 
-  /// Su quante casse far uscire l'audio, e se mandarlo ancora compresso al
-  /// sintoamplificatore.
+  /// How many speakers to send the audio to, and whether to send it still
+  /// compressed to the AV receiver.
   Future<void> setAudioOutput(AudioOutput output, {bool passthrough});
 
-  /// Quanto flusso tenere pronto davanti alla riproduzione (più alto =
-  /// meno scatti con reti ballerine, ma cambio canale un po' più lento).
+  /// How much stream to keep ready ahead of playback (higher = fewer stutters
+  /// on shaky networks, but slightly slower channel changes).
   Future<void> setBuffer(Duration ahead);
 
-  /// Variante preferita nei flussi a più qualità (HLS): massima o minima.
+  /// Preferred variant in multi-quality streams (HLS): highest or lowest.
   Future<void> setLowQuality(bool low);
 
-  /// Il flusso è finito (film arrivato in fondo, diretta chiusa dalla
-  /// sorgente).
+  /// The stream has ended (film reached its end, live stream closed by the
+  /// source).
   Stream<void> get ended;
 
   Future<void> setPaused(bool paused);
 
-  /// Memoria per mettere in pausa e riavvolgere la diretta.
+  /// Memory for pausing and rewinding live TV.
   Future<void> setTimeshift(int megabytes);
   Future<void> seekBy(Duration delta);
   Future<void> seekTo(Duration position);
 
-  /// Dove siamo e fin dove si può andare (`null` = non si può spostarsi).
+  /// Where we are and how far we can go (`null` = no seeking).
   Future<Timeline?> timeline();
 
-  /// Fotogramma attuale in PNG (`null` se non c'è video).
+  /// Current frame as PNG (`null` if there is no video).
   Future<Uint8List?> screenshot();
 
-  /// Tracce audio e sottotitoli del flusso attuale.
+  /// Audio and subtitle tracks of the current stream.
   Future<List<MediaTrack>> tracks();
 
-  /// Sceglie una traccia; [id] `null` = automatica per l'audio, nessuna
-  /// per i sottotitoli.
+  /// Selects a track; [id] `null` = automatic for audio, none for subtitles.
   Future<void> selectTrack(TrackKind kind, String? id);
 
-  /// Lingue preferite (codici ISO 639, in ordine): valgono per ogni flusso
-  /// aperto dopo. Liste vuote = scelta del flusso.
+  /// Preferred languages (ISO 639 codes, in order): they apply to every stream
+  /// opened afterwards. Empty lists = the stream's choice.
   Future<void> setPreferredLanguages({
     required List<String> audio,
     required List<String> subtitle,
@@ -84,38 +83,37 @@ abstract interface class PlaybackEngine {
   Future<void> dispose();
 }
 
-/// Motore che sa aprire anche i canali protetti, con il modulo DRM ufficiale
-/// del sistema.
+/// Engine that can also open protected channels, with the system's official DRM
+/// module.
 abstract interface class ProtectedPlayback {
   Future<void> openProtected(DrmSession session);
   Stream<DrmFailure> get failures;
 
-  /// Il video sta sopra a tutto il resto (finestra di sistema su Windows): i
-  /// comandi vanno messi attorno.
+  /// The video sits above everything else (system window on Windows): the
+  /// controls must go around it.
   ValueListenable<bool> get videoOnTop;
 }
 
-/// Motore che sa mostrare i canali di YouTube e Twitch col loro lettore
-/// ufficiale. Il flusso resta loro: niente registrazione, riquadri, VPN
-/// dell'app o elaborazione dell'audio. Gli errori arrivano da
-/// [ProtectedPlayback.failures].
+/// Engine that can show YouTube and Twitch channels with their official player.
+/// The stream stays theirs: no recording, tiles, app VPN or audio processing.
+/// Errors come from [ProtectedPlayback.failures].
 abstract interface class OfficialPlayback {
   Future<void> openOfficial(OfficialVideo video, {String title});
 
-  /// La pagina o l'app del servizio, fuori da Palinsestra.
+  /// The service's page or app, outside Palinsestra.
   Future<void> openOfficialPage();
 }
 
-/// Errori del motore dovuti alla VPN, che si trattano a parte.
+/// Engine errors due to the VPN, which are handled separately.
 abstract final class EngineNotice {
-  /// La VPN è accesa ma non c'è ancora: il canale aspetta.
+  /// The VPN is on but not there yet: the channel waits.
   static const vpnDown = 'La VPN non è pronta: il canale aspetta';
 
-  /// La VPN è cambiata mentre si guardava: il flusso si è fermato.
+  /// The VPN changed while watching: the stream stopped.
   static const vpnChanged = 'La VPN è cambiata';
 
-  /// Protocollo di [url] se [tunnel] non lo può portare (`null` = può, o è in
-  /// casa). libmpv passa da un proxy solo con HTTP.
+  /// Protocol of [url] if [tunnel] cannot carry it (`null` = it can, or it is
+  /// at home). libmpv goes through a proxy only with HTTP.
   static String? outsideVpn(NetworkTunnel tunnel, String url) {
     final uri = Uri.tryParse(url);
     if (uri == null) return '?';
@@ -132,8 +130,8 @@ abstract final class EngineNotice {
   static String notOverVpn(String scheme) => '$_protocol$scheme://';
 }
 
-/// Tratto in cui ci si può spostare: tutto il film, o la parte di diretta
-/// ancora in memoria.
+/// Stretch you can seek in: the whole film, or the part of live TV still in
+/// memory.
 final class Timeline {
   const Timeline({
     required this.position,
@@ -147,25 +145,25 @@ final class Timeline {
   final Duration end;
   final bool live;
 
-  /// Ritardo rispetto alla diretta.
+  /// Delay with respect to live.
   Duration get behind => end - position;
 
-  /// In diretta c'è sempre qualche secondo già in memoria: fin lì si è "in
-  /// diretta".
+  /// A live stream always has a few seconds already in memory: up to there it
+  /// counts as "live".
   static const edge = Duration(seconds: 12);
   bool get atLive => live && behind <= edge;
 }
 
-/// Stato del player per l'interfaccia.
+/// Player state for the interface.
 enum PlaybackState { idle, opening, playing, failed }
 
-/// Gestisce cosa si sta guardando e il **failover sicuro**: se una variante
-/// non va, passa solo alle varianti dello stesso canale
-/// (`ChannelNode.failoverCandidates`), mai a un canale diverso.
+/// Manages what is being watched and **safe failover**: if a variant does not
+/// work, it only moves to variants of the same channel
+/// (`ChannelNode.failoverCandidates`), never to a different channel.
 ///
-/// Se cadono tutte, resta sul canale e riprova da solo con un'attesa
-/// crescente ([retryBackoff]), ripartendo dalla variante preferita: **mai
-/// zapping automatico**. [retryNow] riprova subito.
+/// If they all fail, it stays on the channel and retries by itself with a
+/// growing wait ([retryBackoff]), starting again from the preferred variant:
+/// **never automatic zapping**. [retryNow] retries at once.
 class PlaybackController extends ChangeNotifier {
   PlaybackController(
     this.engine, {
@@ -183,9 +181,9 @@ class PlaybackController extends ChangeNotifier {
           (f) => _onError(f.message, reason: f.message, retry: f.retry),
         ),
       NetworkOptions.routesChanges.listen((_) {
-        // Tornata (o spenta): chi aspettava riparte subito.
+        // Back (or turned off): whoever was waiting starts again at once.
         final tunnel = NetworkOptions.tunnelFor(_variant?.route ?? const []);
-        if (tunnel == _seen) return; // è cambiata la strada di altri
+        if (tunnel == _seen) return; // someone else's route has changed
         _seen = tunnel;
         final ready = tunnel == null || tunnel.proxy != null;
         if (ready && _state == PlaybackState.failed && _replay == null) {
@@ -196,8 +194,9 @@ class PlaybackController extends ChangeNotifier {
         if (_state == PlaybackState.opening && !b) {
           _state = PlaybackState.playing;
           _playingSince = DateTime.now();
-          _failures = 0; // funziona: i tentativi ripartono da capo
-          // Se cade più tardi, si riprovano anche le varianti già scartate.
+          _failures = 0; // it works: attempts start again from zero
+          // If it drops later, the variants already discarded are tried again
+          // too.
           if (_variant case final v?) {
             _tried
               ..clear()
@@ -211,24 +210,24 @@ class PlaybackController extends ChangeNotifier {
 
   final PlaybackEngine engine;
 
-  /// Indirizzo locale del canale quando l'app lo sta già ricevendo per
-  /// registrarlo: un solo collegamento alla sorgente (`null` = nessuno).
+  /// Local address of the channel when the app is already receiving it to
+  /// record it: a single connection to the source (`null` = none).
   String? Function(ChannelNode channel)? relay;
 
-  /// Che fare quando un canale non si apre in nessun modo (cercare una VPN):
-  /// restituisce un messaggio per l'utente, o `null`.
+  /// What to do when a channel does not open in any way (look for a VPN):
+  /// returns a message for the user, or `null`.
   Future<String?> Function(ChannelNode channel)? rescue;
 
-  /// Da dove passava l'ultima apertura.
+  /// Which way the last opening went.
   NetworkTunnel? _through;
 
-  /// L'ultima strada di questo canale annunciata dalla rete.
+  /// The last route of this channel announced by the network.
   NetworkTunnel? _seen;
 
   DateTime? _playingSince;
   bool _paused = false;
 
-  /// In pausa (la diretta intanto si accumula in memoria).
+  /// Paused (live TV meanwhile accumulates in memory).
   bool get paused => _paused;
 
   Future<void> setPaused(bool on) async {
@@ -238,7 +237,7 @@ class PlaybackController extends ChangeNotifier {
     await engine.setPaused(on);
   }
 
-  /// Si sposta di [delta], senza uscire da ciò che è disponibile.
+  /// Moves by [delta], without leaving what is available.
   Future<void> seekBy(Duration delta) async {
     final t = await engine.timeline();
     if (t == null) return;
@@ -251,61 +250,61 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
-  /// Torna in diretta (e toglie la pausa).
+  /// Back to live (and unpauses).
   Future<void> goLive() async {
     await setPaused(false);
     final t = await engine.timeline();
     if (t == null || !t.live || t.atLive) return;
-    // Un pezzo di diretta HLS dura spesso 10 secondi: più vicino al bordo
-    // resterebbe fermo ad aspettare il prossimo.
+    // A piece of an HLS live stream often lasts 10 seconds: closer to the edge
+    // it would stall waiting for the next one.
     final target = t.end - const Duration(seconds: 10);
     await engine.seekTo(target < t.start ? t.start : target);
   }
 
-  /// Risolve i link `plugin://` (sidecar WorldLiveTV); `null` = non
-  /// disponibile, e quei canali lo dicono invece di provare ad aprirsi.
+  /// Resolves `plugin://` links (WorldLiveTV sidecar); `null` = not available,
+  /// and those channels say so instead of trying to open.
   final PluginResolver? pluginResolver;
 
-  /// Cresce a ogni apertura: una risoluzione lenta arrivata dopo un cambio
-  /// di canale viene scartata.
+  /// Grows at every opening: a slow resolution that arrives after a channel
+  /// change is discarded.
   int _openSeq = 0;
 
-  /// Attesa tra un giro di tentativi e il successivo.
+  /// Wait between one round of attempts and the next.
   final RetryBackoff retryBackoff;
   late final List<StreamSubscription<Object?>> _subs;
 
-  /// Riquadro delle statistiche del flusso acceso o spento (tasto `I`).
+  /// Stream statistics panel on or off (`I` key).
   final showStats = ValueNotifier<bool>(false);
 
-  /// Indirizzo vero di un canale `plugin://` già risolto (`null` = nessuno).
-  /// Può contenere segreti: si mostra solo in `channel_link_dialog.dart`.
+  /// Real address of an already resolved `plugin://` channel (`null` = none).
+  /// It may contain secrets: it is only shown in `channel_link_dialog.dart`.
   String? get resolvedUrl => _resolvedUrl;
   String? _resolvedUrl;
 
-  /// Per quanto resta visibile la barra informazioni dopo un cambio di
-  /// canale o un movimento del mouse (`null` = sempre visibile).
+  /// How long the information bar stays visible after a channel change or a
+  /// mouse movement (`null` = always visible).
   Duration? infoBarTimeout = const Duration(seconds: 5);
 
-  /// Richieste di mostrare la barra informazioni (tasto Info).
+  /// Requests to show the information bar (Info key).
   final infoRequests = ValueNotifier<int>(0);
 
   void showInfo() => infoRequests.value++;
 
-  /// Richieste di mostrarla o nasconderla (tasto O).
+  /// Requests to show or hide it (O key).
   final infoToggles = ValueNotifier<int>(0);
 
   void toggleInfo() => infoToggles.value++;
 
-  /// Se c'è, può soddisfare da sé la richiesta di un canale (è già aperto in
-  /// un riquadro): `true` = fatto.
+  /// If present, it can satisfy a request for a channel by itself (it is
+  /// already open in a tile): `true` = done.
   bool Function(ChannelNode channel)? divert;
 
-  /// Messaggio quando un canale non si apre e riprovare farebbe danni (la
-  /// sorgente non dà altri collegamenti); `null` = si riprova come sempre.
+  /// Message when a channel does not open and retrying would do harm (the
+  /// source gives no more connections); `null` = retry as always.
   String? Function(ChannelVariant variant)? refusal;
 
-  /// Ferma anche ciò che gira accanto (riquadri): per il timer di spegnimento
-  /// e le altre fermate automatiche.
+  /// Also stops what runs alongside (tiles): for the sleep timer and the other
+  /// automatic stops.
   Future<void> Function()? stopOthers;
 
   Future<void> stopAll() async {
@@ -315,23 +314,22 @@ class PlaybackController extends ChangeNotifier {
 
   static final _never = ValueNotifier<bool>(false);
 
-  /// Vedi [ProtectedPlayback.videoOnTop].
+  /// See [ProtectedPlayback.videoOnTop].
   ValueListenable<bool> get videoOnTop => switch (engine) {
     final ProtectedPlayback p => p.videoOnTop,
     _ => _never,
   };
 
-  /// Adattamento dell'immagine (tasto `R` per passare al successivo).
+  /// Picture fit (`R` key to move to the next).
   final aspect = ValueNotifier<VideoAspect>(VideoAspect.auto);
 
   void cycleAspect() => aspect.value =
       VideoAspect.values[(aspect.value.index + 1) % VideoAspect.values.length];
 
-  /// Timer di spegnimento legato a questo player.
+  /// Sleep timer tied to this player.
   late final SleepTimer sleepTimer = SleepTimer(this);
 
-  /// "Stai ancora guardando?" (spento finché le impostazioni non lo
-  /// accendono).
+  /// "Are you still watching?" (off until the settings turn it on).
   late final IdleCheck idleCheck = IdleCheck(this);
   Timer? _retry;
   int _failures = 0;
@@ -349,16 +347,16 @@ class PlaybackController extends ChangeNotifier {
 
   ChannelNode? get channel => _channel;
 
-  /// Canale guardato prima di quello attuale ("ultimo canale").
+  /// Channel watched before the current one ("last channel").
   ChannelNode? get previous => _previous;
   ChannelVariant? get variant => _variant;
 
-  /// Programma che si sta rivedendo dall'archivio (`null` = diretta).
+  /// Programme being replayed from the archive (`null` = live).
   String? get replayTitle => _replay;
   String? _replay;
 
-  /// Prima variante di [channel] che dichiara il catch-up, con le sue
-  /// informazioni (`null` = il canale non si può rivedere).
+  /// First variant of [channel] that declares catch-up, with its information
+  /// (`null` = the channel cannot be replayed).
   static (ChannelVariant, CatchupInfo)? replayVariant(ChannelNode channel) {
     for (final v in channel.variants) {
       final info = catchupOf(v.entry, header: v.playlistDefaults);
@@ -367,10 +365,10 @@ class PlaybackController extends ChangeNotifier {
     return null;
   }
 
-  /// Rivede dall'archivio il programma [title] da [start] a [end] (anche
-  /// quello in onda, "dall'inizio"). Niente failover né nuovi tentativi:
-  /// se l'archivio non risponde lo si dice e basta. `false` = il canale
-  /// non ha catch-up o il controllo (PIN) ha detto di no.
+  /// Replays from the archive the programme [title] from [start] to [end] (the
+  /// one on air too, "from the beginning"). No failover or retries: if the
+  /// archive does not answer it just says so. `false` = the channel has no
+  /// catch-up or the gate (PIN) said no.
   Future<bool> playReplay(
     ChannelNode channel, {
     required String title,
@@ -419,41 +417,41 @@ class PlaybackController extends ChangeNotifier {
 
   PlaybackState get state => _state;
 
-  /// Ultimo messaggio per l'utente (errore o failover), senza credenziali.
+  /// Last message for the user (error or failover), without credentials.
   String? get message => _message;
   double get volume => _volume;
 
-  /// Quando partirà il prossimo tentativo automatico (`null`: nessuno).
+  /// When the next automatic attempt will start (`null`: none).
   DateTime? get retryAt => _retryAt;
 
-  /// Giri di tentativi falliti di fila sul canale attuale.
+  /// Failed rounds of attempts in a row on the current channel.
   int get failures => _failures;
 
-  /// Ultimo passaggio a un'altra variante dello stesso canale (`null` se
-  /// si guarda ancora quella scelta all'inizio).
+  /// Last switch to another variant of the same channel (`null` if the one
+  /// chosen at the start is still being watched).
   DateTime? get failoverAt => _failoverAt;
 
-  /// Controllo prima di guardare un canale (es. PIN del controllo
-  /// parentale): `false` = non si guarda e resta quello di prima.
+  /// Check before watching a channel (e.g. parental control PIN): `false` = it
+  /// is not watched and the previous one stays.
   Future<bool> Function(ChannelNode channel)? gate;
 
-  /// Chiede se va bene usare il lettore di YouTube o Twitch, con le sue
-  /// condizioni (la prima volta). Senza, quei canali non si aprono: succede
-  /// nei riquadri e nelle finestre staccate.
+  /// Asks whether it is all right to use the YouTube or Twitch player, with its
+  /// terms (the first time). Without it, those channels do not open: this
+  /// happens in tiles and detached windows.
   Future<bool> Function(OfficialVideo video)? askOfficial;
 
-  /// Canale di YouTube o Twitch in visione: comanda il lettore ufficiale.
+  /// YouTube or Twitch channel being watched: the official player is in charge.
   OfficialVideo? get official => _official;
   OfficialVideo? _official;
 
-  /// Apre fuori da qui il canale di [official].
+  /// Opens the channel of [official] outside the app.
   Future<void> openOfficialPage() async {
     if (engine case final OfficialPlayback p when _official != null) {
       await p.openOfficialPage();
     }
   }
 
-  /// Guarda [channel], dalla variante preferita (o da [variant]).
+  /// Watches [channel], from the preferred variant (or from [variant]).
   Future<void> play(ChannelNode channel, {ChannelVariant? variant}) async {
     if (variant == null && (divert?.call(channel) ?? false)) return;
     final check = gate;
@@ -471,8 +469,8 @@ class PlaybackController extends ChangeNotifier {
     await _open(variant ?? channel.primary);
   }
 
-  /// Posizione della variante in visione tra quelle del canale (`null` = non
-  /// c'è scelta).
+  /// Position of the variant being watched among the channel's (`null` = there
+  /// is no choice).
   int? get variantIndex {
     final c = _channel, v = _variant;
     if (c == null || v == null || c.isFlat) return null;
@@ -480,15 +478,15 @@ class PlaybackController extends ChangeNotifier {
     return i < 0 ? null : i;
   }
 
-  /// Variante successiva (+1) o precedente (−1) dello stesso canale, in tondo.
+  /// Next (+1) or previous (−1) variant of the same channel, going round.
   Future<void> stepVariant(int delta) async {
     final i = variantIndex, c = _channel;
     if (i == null || c == null) return;
     await play(c, variant: c.variants[(i + delta) % c.variants.length]);
   }
 
-  /// Un film che finisce si ferma lì. Una diretta non finisce: se la sorgente
-  /// chiude si riapre subito, o come per un errore se era appena partita.
+  /// A film that ends stops there. Live TV does not end: if the source closes
+  /// it reopens at once, or as after an error if it had only just started.
   void _onEnded() {
     final v = _variant, since = _playingSince;
     if (v == null || _replay != null || _state != PlaybackState.playing) return;
@@ -501,8 +499,8 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
-  /// Riapre il canale attuale senza cambiare variante (es. per passare da
-  /// [relay] quando comincia una registrazione).
+  /// Reopens the current channel without changing variant (e.g. to go through
+  /// [relay] when a recording starts).
   Future<void> reopen() async {
     if (_variant case final v? when _replay == null) {
       _cancelRetry();
@@ -510,7 +508,7 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
-  /// Riprova subito il canale attuale, dalla variante preferita.
+  /// Retries the current channel at once, from the preferred variant.
   Future<void> retryNow() async {
     final channel = _channel;
     if (channel == null) return;
@@ -524,14 +522,14 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> stop() async {
     _cancelRetry();
-    // Una risoluzione ancora in corso non riapre nulla.
+    // A resolution still in progress reopens nothing.
     final seq = ++_openSeq;
-    // Così ⏯ e "ultimo canale" riprendono proprio quello fermato.
+    // So ⏯ and "last channel" resume exactly the one that was stopped.
     if (_channel case final c?) _previous = c;
     _failures = 0;
     _failoverAt = null;
     await engine.stop();
-    // Mentre si fermava si è scelto un altro canale: ormai comanda quello.
+    // Another channel was chosen while stopping: that one is in charge now.
     if (seq != _openSeq) return;
     _channel = null;
     _variant = null;
@@ -550,9 +548,9 @@ class PlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Scambia ciò che si guarda con [other]; i motori veri li ha già scambiati
-  /// chi chiama, quindi i flussi non si interrompono. Volume, tasti e
-  /// preferenze restano a ciascuno.
+  /// Swaps what is being watched with [other]; the caller has already swapped
+  /// the real engines, so the streams are not interrupted. Volume, keys and
+  /// preferences stay with each.
   void exchangeWith(PlaybackController other) {
     final tried = {..._tried};
     _tried
@@ -609,7 +607,7 @@ class PlaybackController extends ChangeNotifier {
     _seen = other._seen;
     other._seen = seen;
     for (final p in [this, other]) {
-      // Ciò che era a metà parlava col motore di prima.
+      // Whatever was halfway was talking to the previous engine.
       p._openSeq++;
       p._cancelRetry();
       unawaited(p.engine.setVolume(p._volume));
@@ -624,7 +622,7 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
-  /// Tiene [channel] fermo con [message], senza aprirlo.
+  /// Keeps [channel] stopped with [message], without opening it.
   void hold(ChannelNode channel, String message) {
     _openSeq++;
     _cancelRetry();
@@ -637,29 +635,29 @@ class PlaybackController extends ChangeNotifier {
     _fail(message);
   }
 
-  /// Volume da ripristinare togliendo il muto (`null` = audio acceso).
+  /// Volume to restore when unmuting (`null` = audio on).
   double? _unmuted;
 
   bool get muted => _unmuted != null;
 
-  /// Su/giù di [delta] punti (rotella, tasti volume); toglie il muto.
+  /// Up/down by [delta] points (wheel, volume keys); it unmutes.
   Future<void> changeVolume(double delta) =>
       setVolume((_unmuted ?? _volume) + delta);
 
-  /// Muto e ritorno al volume di prima.
+  /// Mute, and back to the previous volume.
   Future<void> toggleMute() async {
     if (_unmuted case final v?) {
       await setVolume(v);
     } else {
       final before = _volume;
       await setVolume(0);
-      // Da muto a volume zero non si torna a niente: si riparte da 50.
+      // Going from mute back to zero volume leads nowhere: start again from 50.
       _unmuted = before > 0 ? before : 50;
       notifyListeners();
     }
   }
 
-  /// Dalla VPN del canale, se ne ha una.
+  /// From the channel's VPN, if it has one.
   Future<void> _open(ChannelVariant v) =>
       NetworkOptions.via(v.route, () => _openRouted(v));
 
@@ -680,10 +678,10 @@ class PlaybackController extends ChangeNotifier {
     _variant = v;
     _tried.add(v.key);
     final seq = ++_openSeq;
-    // Aprire un flusso toglie sempre la pausa.
+    // Opening a stream always unpauses.
     _paused = false;
     _official = null;
-    // Dopo un problema si va diretti alla sorgente.
+    // After a problem, go straight to the source.
     final local = _tried.length == 1 && _channel != null
         ? relay?.call(_channel!)
         : null;
@@ -701,7 +699,7 @@ class PlaybackController extends ChangeNotifier {
       return _openOfficial(video, seq);
     }
     if (url.toLowerCase().startsWith('plugin://')) {
-      // Le playlist WorldLiveTV/Kodi non hanno indirizzi diretti.
+      // WorldLiveTV/Kodi playlists have no direct addresses.
       final resolver = pluginResolver;
       if (resolver == null || !resolver.handles(url)) {
         _fail(
@@ -718,7 +716,7 @@ class PlaybackController extends ChangeNotifier {
       try {
         stream = await resolver.resolve(url);
       } on WltvException catch (e) {
-        if (seq != _openSeq) return; // nel frattempo si è cambiato canale
+        if (seq != _openSeq) return; // the channel changed meanwhile
         _onError(e.message, reason: e.message, retry: e.transient);
         return;
       }
@@ -730,7 +728,7 @@ class PlaybackController extends ChangeNotifier {
         return _openOfficial(video, seq);
       }
       _resolvedUrl = url;
-      // Gli header del broadcaster sono i più specifici e vincono.
+      // The broadcaster's headers are the most specific and win.
       for (final MapEntry(:key, :value) in stream.headers.entries) {
         headers.removeWhere((k, _) => k.toLowerCase() == key.toLowerCase());
         headers[key] = value;
@@ -752,7 +750,7 @@ class PlaybackController extends ChangeNotifier {
     final reason = player is! OfficialPlayback || ask == null
         ? 'I canali di $name si vedono solo nel lettore principale'
         : tunnel != null && tunnel.block
-        // Il blocco promette che niente esce senza VPN.
+        // The block promises that nothing gets out without the VPN.
         ? 'Il lettore di $name non passa dalla VPN, e per questo canale hai '
               'scelto di non uscire senza'
         : null;
@@ -781,8 +779,9 @@ class PlaybackController extends ChangeNotifier {
     );
   }
 
-  /// libmpv non gestisce i DRM: serve l'altro motore, se c'è. La protezione
-  /// non si aggira mai: dove non si può, lo si dice.
+  /// libmpv does not handle DRM: the other engine is needed, if there is one.
+  /// Protection is never circumvented: where it cannot be done, the app says
+  /// so.
   Future<void> _openProtected(
     String url,
     Map<String, String> headers,
@@ -811,9 +810,9 @@ class PlaybackController extends ChangeNotifier {
     );
   }
 
-  /// [reason]: causa da mostrare all'utente (altrimenti un messaggio
-  /// generico, perché gli errori di libmpv sono tecnici). [retry] `false`:
-  /// riprovare non serve (es. DRM), quindi niente tentativi automatici.
+  /// [reason]: cause to show to the user (otherwise a generic message, because
+  /// libmpv errors are technical). [retry] `false`: trying again is pointless
+  /// (e.g. DRM), so no automatic attempts.
   void _onError(String error, {String? reason, bool retry = true}) {
     final channel = _channel, current = _variant;
     if (channel == null || current == null) return;
@@ -834,13 +833,13 @@ class PlaybackController extends ChangeNotifier {
       (reason, retry) = (error, false);
     }
     if (_replay != null) {
-      // Le altre varianti non hanno lo stesso archivio: meglio dirlo.
+      // The other variants do not have the same archive: better to say so.
       _fail(
         reason ?? 'Replay non disponibile: l\'archivio del canale non risponde',
       );
       return;
     }
-    // Senza VPN le altre varianti non andrebbero meglio.
+    // Without the VPN the other variants would do no better.
     final next = waiting
         ? null
         : channel
@@ -868,7 +867,8 @@ class PlaybackController extends ChangeNotifier {
         '${reason ?? 'Canale non disponibile'}. Nuovo tentativo tra '
         '${_seconds(wait)} (resto su questo canale)',
       );
-      // YouTube e Twitch non passano dalla VPN: cercarne una non serve.
+      // YouTube and Twitch do not go through the VPN: looking for one is
+      // pointless.
       if (!waiting && _official == null) unawaited(_askRescue(channel));
       return;
     }
@@ -882,8 +882,8 @@ class PlaybackController extends ChangeNotifier {
     final seq = _openSeq;
     final text = await rescue?.call(channel);
     if (_state != PlaybackState.failed || channel != _channel) return;
-    // Un tentativo già partito dalla vecchia strada può essere finito dopo la
-    // scoperta di quella giusta.
+    // An attempt already started on the old route may have finished after the
+    // right one was found.
     if (NetworkOptions.tunnelFor(_variant?.route ?? const []) != _through) {
       return retryNow();
     }
@@ -908,13 +908,13 @@ class PlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Intestazioni per lo stream: lo User-Agent della sorgente come base,
-  /// poi quelle del canale nella playlist (`#EXTVLCOPT`, suffisso `|`), che
-  /// sono più specifiche e vincono.
+  /// Headers for the stream: the source's User-Agent as a base, then those of
+  /// the channel in the playlist (`#EXTVLCOPT`, `|` suffix), which are more
+  /// specific and win.
   static Map<String, String> headersOf(ChannelVariant v) => v.streamHeaders;
 
-  // Le operazioni asincrone (stop, volume) possono finire dopo dispose:
-  // allora non si avvisa più nessuno.
+  // Asynchronous operations (stop, volume) can finish after dispose: then
+  // nobody is notified any more.
   bool _disposed = false;
 
   @override

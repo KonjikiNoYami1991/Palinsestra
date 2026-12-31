@@ -6,18 +6,18 @@ import 'package:library_core/library_core.dart';
 import 'list_library.dart';
 import 'remote_view.dart';
 
-/// Le playlist di quest'app come [ListRecord], da confrontare con quelle di un
-/// altro dispositivo, e il contrario.
+/// This app's playlists as [ListRecord]s, to compare with those of another
+/// device, and the other way round.
 class ListRecords {
   ListRecords(this.library, this.view, this.save);
 
   final ListLibrary library;
   final RemoteView view;
 
-  /// Scrive su disco ciò che [view] ricorda.
+  /// Writes to disk what [view] remembers.
   final Future<void> Function() save;
 
-  /// Cambia quando può essere cambiato qualcosa di ciò che dà [read].
+  /// Changes when something of what [read] gives may have changed.
   Object get version => (
     library.library,
     library.sources,
@@ -27,9 +27,9 @@ class ListRecords {
     ]),
   );
 
-  /// Solo le playlist che un altro dispositivo può aprire: non i file, le
-  /// derivate, i server Palinsestra (hanno un loro collegamento) né quelle di
-  /// cui l'utente non ha ancora scelto i gruppi.
+  /// Only the playlists another device can open: not files, derived ones,
+  /// Palinsestra servers (they have a link of their own) nor those whose groups
+  /// the user has not chosen yet.
   Future<List<ListRecord>> read() async {
     final out = <ListRecord>[];
     for (final s in library.sources) {
@@ -99,7 +99,7 @@ class ListRecords {
     _ => null,
   };
 
-  /// Aggiunge la playlist [r] e restituisce il suo identificativo qui.
+  /// Adds playlist [r] and returns its identifier here.
   Future<String> create(ListRecord r, {String? id}) async {
     final made = await library.addSource(
       name: _name(r) ?? '',
@@ -110,7 +110,7 @@ class ListRecords {
     return made;
   }
 
-  /// Cambia i campi di [r] che ci sono.
+  /// Changes the fields of [r] that are present.
   Future<void> patch(String id, ListRecord r) async {
     final old = library.sources.firstWhere((s) => s.id == id);
     final location = r['link'] == null ? null : _location(r);
@@ -120,7 +120,7 @@ class ListRecords {
     };
     final name = _name(r) ?? old.name;
     if (location != null) {
-      // Le credenziali del link vecchio non vanno a quello nuovo.
+      // The old link's credentials do not go to the new one.
       await library.backend.credentials.delete(id);
     }
     if (location != null || enabled != old.enabled || name != old.name) {
@@ -133,8 +133,8 @@ class ListRecords {
       try {
         await view.choose(id, r);
       } on RemoteRefused {
-        // Playlist che ora non si legge: le scelte arriveranno col prossimo
-        // confronto.
+        // Playlist that cannot be read now: the choices will arrive with the
+        // next comparison.
       }
       await save();
     }

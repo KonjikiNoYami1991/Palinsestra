@@ -12,8 +12,7 @@ import 'library_controller.dart';
 
 export 'package:backend_core/backend_core.dart' show MissingChoice;
 
-/// La sincronia delle playlist ([ListSyncService]), da ascoltare
-/// nell'interfaccia.
+/// Playlist sync ([ListSyncService]), for the interface to listen to.
 class ListSync extends ListSyncService with ChangeNotifier {
   ListSync({
     required DeviceManager super.manager,

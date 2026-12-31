@@ -66,7 +66,7 @@ void main() {
       addTearDown(windows.close);
       await windows.open(uno);
       final a = await address.future;
-      // Senza la chiave giusta non si ottiene niente.
+      // Without the right key nothing is obtained.
       await expectLater(
         DetachedLink.connect('${a.split(':').first}:no'),
         throwsA(isA<SocketException>()),
@@ -100,7 +100,7 @@ void main() {
     await tester.pump();
     expect(engine.opened, ['http://x/uno-hd']);
     expect(engine.headers.last, {'User-Agent': 'Tizio'});
-    // Failover solo sullo stesso canale, anche qui.
+    // Failover only on the same channel, here too.
     engine.fail();
     await tester.pump();
     expect(engine.opened.last, 'http://x/uno-sd');
@@ -124,7 +124,7 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-    // Il link c'è anche qui; col controllo parentale attivo, no.
+    // The link is here too; not with parental control active.
     Future<void> askLink() async {
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const Key('detached-link')));
@@ -143,7 +143,8 @@ void main() {
     await askLink();
     expect(find.text('http://x/uno-hd'), findsNothing);
     expect(find.textContaining('con il PIN'), findsOneWidget);
-    // L'avviso copre la barra: si aspetta che se ne vada, e si richiama.
+    // The notice covers the bar: wait for it to go away, and call the bar
+    // again.
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(seconds: 1));
     playback.showInfo();
@@ -186,7 +187,7 @@ void main() {
     socket.writeln('{"key":"$key"}');
     final messages = StreamIterator(messagesOf(socket));
     await messages.moveNext();
-    // La finestra sa da dove passare prima di aprire il canale.
+    // The window knows which way to go before opening the channel.
     expect(NetworkRoutes.fromJson(messages.current['routes']), down);
     final first = lib.library!.allChannels.first;
     expect(

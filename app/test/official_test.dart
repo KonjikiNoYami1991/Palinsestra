@@ -129,13 +129,13 @@ void main() {
     expect(host.commands[1], {'cmd': 'pause', 'value': true});
     expect(host.commands[2], {'cmd': 'volume', 'value': 30.0});
 
-    // Fuori trasmissione: si dice, senza riprovare da soli.
+    // Off the air: it says so, without retrying by itself.
     host.say('failed', {'why': 'embedding'});
     await _until(() => playback.state == PlaybackState.failed);
     expect(playback.message, contains('aprilo lì'));
     expect(playback.retryAt, isNull);
 
-    // Si torna a un canale normale.
+    // Back to a normal channel.
     await playback.play(_node('http://s/1.ts'));
     expect(playback.official, isNull);
     expect(clear.opened, ['http://s/1.ts']);
@@ -152,7 +152,7 @@ void main() {
     await playback.play(_node(_tube));
     expect(playback.state, PlaybackState.failed);
     expect(host.opened, isEmpty);
-    // Riquadri e finestre staccate non chiedono: lì non si vede.
+    // Tiles and detached windows do not ask: it cannot be watched there.
     playback.askOfficial = null;
     await playback.play(_node(_tube));
     expect(playback.message, contains('lettore principale'));
@@ -177,7 +177,7 @@ void main() {
     await playback.play(_node('https://www.youtube.com/@Qualcuno/live'));
     expect('${host.opened.last}', 'https://www.youtube.com/@Qualcuno/live');
 
-    // Niente app né browser: resta il lettore incorporato.
+    // Neither app nor browser: the embedded player remains.
     official.preferOutside = () => true;
     host
       ..broken = true
@@ -234,7 +234,7 @@ void main() {
     await tester.pump();
     expect('${host.opened.last}', contains('youtube.com/watch'));
 
-    // Stretto come un telefono: ci stanno tutti.
+    // As narrow as a phone: they all fit.
     tester.view.physicalSize = const Size(360, 356);
     await tester.pumpWidget(page());
     expect(tester.takeException(), isNull);

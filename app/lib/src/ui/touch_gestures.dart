@@ -11,16 +11,16 @@ import '../playback.dart';
 import '../tracks.dart';
 import '../window.dart';
 
-/// Gesti col dito sul video (telefoni, tablet, schermi touch): il mouse resta
-/// com'è.
+/// Finger gestures on the video (phones, tablets, touch screens): the mouse
+/// stays as it is.
 ///
-/// - trascinare in su o in giù: luminosità a sinistra, volume a destra;
-/// - trascinare di lato: indietro e avanti nella diretta in memoria;
-/// - due dita in su o in giù: cambio canale;
-/// - pizzico: immagine che riempie lo schermo, o intera;
-/// - pressione lunga: informazioni;
-/// - doppio tocco ai lati: 10 secondi indietro o avanti; al centro, schermo
-///   intero.
+/// - drag up or down: brightness on the left, volume on the right;
+/// - drag sideways: back and forward in the live TV in memory;
+/// - two fingers up or down: channel change;
+/// - pinch: picture filling the screen, or whole;
+/// - long press: information;
+/// - double tap at the sides: 10 seconds back or forward; in the centre, full
+///   screen.
 class TouchGestures extends StatefulWidget {
   const TouchGestures({
     super.key,
@@ -36,14 +36,14 @@ class TouchGestures extends StatefulWidget {
   final PlaybackController playback;
   final VoidCallback onTap;
 
-  /// Doppio tocco al centro, o doppio clic ovunque.
+  /// Double tap in the centre, or double click anywhere.
   final VoidCallback onDoubleTap;
   final ValueChanged<int>? onZap;
 
-  /// Per la luminosità; senza, a sinistra non succede nulla.
+  /// For the brightness; without it, nothing happens on the left.
   final WindowControl? window;
 
-  /// Spenti restano tocco e doppio tocco.
+  /// When off, tap and double tap remain.
   final bool enabled;
   final Widget child;
 
@@ -58,14 +58,14 @@ class _TouchGesturesState extends State<TouchGestures> {
   Offset _moved = Offset.zero;
   double _from = 0;
 
-  /// `null` finché non si sa, o dove non si può regolare.
+  /// `null` until known, or where it cannot be adjusted.
   double? _brightness;
   Offset _start = Offset.zero;
   TapDownDetails? _double;
   String? _label;
   Timer? _hide;
 
-  /// Movimento minimo prima di decidere che gesto è.
+  /// Minimum movement before deciding which gesture it is.
   static const _slop = 24.0;
 
   PlaybackController get _player => widget.playback;
@@ -127,11 +127,11 @@ class _TouchGesturesState extends State<TouchGestures> {
       } else {
         return;
       }
-      // Si parte da qui, senza lo scatto dello spazio già percorso.
+      // It starts from here, without a jump over the distance already covered.
       _moved = Offset.zero;
       HapticFeedback.selectionClick();
     }
-    // Tutta la corsa sull'altezza del video vale dallo zero al massimo.
+    // The full run over the height of the video goes from zero to the maximum.
     final up = -_moved.dy / _size.height;
     switch (_drag) {
       case _Drag.volume:
@@ -150,7 +150,7 @@ class _TouchGesturesState extends State<TouchGestures> {
     }
   }
 
-  /// Mezzo schermo di lato = un minuto.
+  /// Half a screen sideways = one minute.
   int get _seconds => (_moved.dx / _size.width * 120).round();
 
   void _end(ScaleEndDetails _) {
@@ -191,7 +191,7 @@ class _TouchGesturesState extends State<TouchGestures> {
         onTap: widget.onTap,
         onDoubleTapDown: (d) => _double = d,
         onDoubleTap: _doubleTap,
-        // Tasto centrale del mouse: muto.
+        // Middle mouse button: mute.
         onTertiaryTapUp: (_) => _player.toggleMute(),
         child: RawGestureDetector(
           gestures: {

@@ -5,14 +5,15 @@ import 'filter.dart';
 import 'import_preview.dart';
 import 'model.dart';
 
-/// Che cosa fare ai gruppi e alle voci indicati.
+/// What to do to the given groups and entries.
 enum PickAction { include, exclude, invert }
 
-/// Scelta di gruppi e voci da importare, con le modifiche in blocco.
+/// Choice of groups and entries to import, with bulk edits.
 ///
-/// Un gruppo intero escluso resta "chiuso" ([excludedGroups]): vale anche per
-/// le voci che vi arriveranno in futuro. Appena se ne riaccende un pezzo,
-/// l'esclusione passa alle singole voci e ai sottogruppi rimasti fuori.
+/// A whole excluded group stays "closed" ([excludedGroups]): it also applies to
+/// the entries that will arrive there in the future. As soon as a piece of it
+/// is turned back on, the exclusion moves to the single entries and subgroups
+/// left out.
 class ImportSelection {
   ImportSelection(this.preview, [SourceFilter initial = SourceFilter.none])
     : excludedGroups = {...initial.excludedGroups},
@@ -24,18 +25,18 @@ class ImportSelection {
   final Set<String> excludedGroups;
   final Set<VariantKey> excludedVariants;
 
-  /// Per ogni gruppo: voci incluse e voci totali, sottogruppi compresi.
+  /// For each group: entries included and total entries, subgroups included.
   final _counts = <String, (int, int)>{};
   final _closed = <String>{};
 
-  /// Voci che verranno importate.
+  /// Entries that will be imported.
   int get selectedCount => _counts['']!.$1;
 
   int totalOf(ImportGroup g) => _counts[g.pathKey]!.$2;
 
   int selectedOf(ImportGroup g) => _counts[g.pathKey]!.$1;
 
-  /// `true` tutto, `false` niente, `null` in parte.
+  /// `true` everything, `false` nothing, `null` in part.
   bool? stateOf(ImportGroup g) {
     if (_closed.contains(g.pathKey)) return false;
     final (on, total) = _counts[g.pathKey]!;
@@ -45,9 +46,9 @@ class ImportSelection {
   bool includes(ImportItem i, ImportGroup parent) =>
       !_closed.contains(parent.pathKey) && !excludedVariants.contains(i.key);
 
-  /// Applica [action] a tutti i [groups] (chiavi `pathKey`, col loro ramo) e
-  /// alle voci [items], in un solo passaggio sull'albero. La radice ha chiave
-  /// vuota: vale per tutta la playlist.
+  /// Applies [action] to all the [groups] (`pathKey` keys, with their branch)
+  /// and to the entries [items], in a single pass over the tree. The root has
+  /// an empty key: it stands for the whole playlist.
   void apply(
     PickAction action, {
     Set<String> groups = const {},
@@ -57,7 +58,7 @@ class ImportSelection {
     _refresh();
   }
 
-  /// Solo i [groups] e le voci [items]: tutto il resto resta fuori.
+  /// Only the [groups] and the entries [items]: everything else stays out.
   void only({Set<String> groups = const {}, Set<VariantKey> items = const {}}) {
     _change(preview.root, false, true, PickAction.exclude, const {}, const {});
     apply(PickAction.include, groups: groups, items: items);
@@ -70,7 +71,7 @@ class ImportSelection {
         newGroups: newGroups,
       );
 
-  /// Restituisce `true` se alla fine il gruppo è chiuso per intero.
+  /// Returns `true` if in the end the group is closed entirely.
   bool _change(
     ImportGroup g,
     bool parentClosed,
@@ -92,7 +93,7 @@ class ImportSelection {
             PickAction.invert => !before(i),
           };
 
-    // Il gruppo in sé (senza i sottogruppi) resta o diventa chiuso?
+    // Does the group itself (without the subgroups) stay or become closed?
     var closed = !targeted
         ? wasClosed
         : switch (action) {
@@ -113,7 +114,7 @@ class ImportSelection {
       }
     }
     if (whole) {
-      // Basta l'esclusione del gruppo: quelle più interne sono superflue.
+      // Excluding the group is enough: the inner exclusions are superfluous.
       excludedGroups
         ..removeAll(closedChildren)
         ..add(g.pathKey);

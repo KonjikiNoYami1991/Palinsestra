@@ -13,7 +13,7 @@ void main() {
 
   test('la memoria predefinita è tra quelle che si possono scegliere', () {
     expect(AppSettings.timeshiftChoices, contains(defaultTimeshiftMb));
-    // I test passano sia senza versione sia con `--flavor legacy`.
+    // The tests pass both without a version and with `--flavor legacy`.
     expect(defaultTimeshiftMb, legacyAndroid ? 128 : 512);
   });
 }

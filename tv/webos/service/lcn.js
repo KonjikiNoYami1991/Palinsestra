@@ -53,7 +53,7 @@ class LcnTable {
     this.numbers = new Set();
     this.prefix = new RegExp('^(' + country.prefixes.join('|') + ') ');
     if (region) this.add(region.channels);
-    // Certi territori hanno una numerazione tutta loro (Francia d'oltremare).
+    // Some territories have a numbering all of their own (overseas France).
     if (!region || region.only !== true) this.add(country.channels);
   }
 
@@ -155,7 +155,7 @@ class Lcn {
         const mine = this.countries.get(c.code);
         if (mine && mine.updated >= c.updated) continue;
         const bytes = await raw(c.code);
-        // L'impronta dell'indice, se c'è, deve tornare.
+        // The index's hash, if there is one, must match.
         if (typeof c.sha256 === 'string' && crypto.createHash('sha256').update(bytes).digest('hex') !== c.sha256) throw new Error('impronta diversa');
         this.countries.set(c.code, checkCountry(JSON.parse(bytes.toString('utf8'))));
         this.tables.clear();

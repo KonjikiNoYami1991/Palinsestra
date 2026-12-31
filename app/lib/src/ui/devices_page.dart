@@ -10,8 +10,8 @@ import '../list_sync.dart';
 import 'device_lists_page.dart';
 import 'install_page.dart';
 
-/// TV e altri dispositivi con Palinsestra: si trovano, si collegano e se ne
-/// gestiscono le playlist da qui.
+/// TVs and other devices with Palinsestra: find them, link them and manage
+/// their playlists from here.
 Future<void> openDevicesPage(BuildContext context, DeviceManager manager) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => DevicesPage(manager: manager)),
@@ -203,8 +203,8 @@ class _DevicesPageState extends State<DevicesPage> {
   }
 }
 
-/// Interruttore della sincronia con un dispositivo, a che punto è e le
-/// domande sulle playlist tolte da una parte sola.
+/// Sync switch for a device, its progress, and the questions about playlists
+/// removed on one side only.
 class _SyncTile extends StatelessWidget {
   const _SyncTile({required this.sync, required this.device});
 

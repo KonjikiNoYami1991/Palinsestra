@@ -12,7 +12,7 @@ import '../playback.dart';
 import 'context_menu.dart';
 import 'touch_scope.dart';
 
-/// Messaggio breve in fondo alla finestra (`null` = niente).
+/// Short message at the bottom of the window (`null` = nothing).
 void showPipMessage(BuildContext context, String? text) {
   if (text == null || !context.mounted) return;
   ScaffoldMessenger.maybeOf(context)
@@ -20,8 +20,8 @@ void showPipMessage(BuildContext context, String? text) {
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
-/// I riquadri con gli altri canali, in colonna nell'angolo scelto. Un clic
-/// scambia; si trascinano in un altro angolo.
+/// The tiles with the other channels, in a column in the chosen corner. A click
+/// swaps; they can be dragged to another corner.
 class PipView extends StatefulWidget {
   const PipView({
     super.key,
@@ -32,10 +32,10 @@ class PipView extends StatefulWidget {
 
   final PipSession session;
 
-  /// Misura di un riquadro.
+  /// Size of a tile.
   final Size tile;
 
-  /// Tutto il video, per capire in che angolo si lascia un riquadro.
+  /// The whole video, to tell in which corner a tile is dropped.
   final Size area;
 
   @override
@@ -141,7 +141,7 @@ class _TileState extends State<_Tile> {
     final name = widget.tile.channel?.name ?? '';
     final failed = _player.state == PlaybackState.failed;
     final active = _hover || _focus;
-    // Col dito non c'è il passaggio del mouse: il pulsante si vede sempre.
+    // With a finger there is no hover: the button is always visible.
     final touch = switch (Theme.of(context).platform) {
       TargetPlatform.android || TargetPlatform.iOS => true,
       _ => TouchScope.of(context),

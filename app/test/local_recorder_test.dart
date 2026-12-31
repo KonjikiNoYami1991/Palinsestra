@@ -17,7 +17,7 @@ import 'package:stream_core/stream_core.dart';
 
 import 'helpers.dart';
 
-/// Lascia lavorare rete e isolate finché [done] non è vero.
+/// Lets network and isolates work until [done] is true.
 Future<void> _until(WidgetTester tester, bool Function() done) async {
   for (var i = 0; i < 150 && !done(); i++) {
     await tester.runAsync(
@@ -38,7 +38,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final t = (await tester.runAsync(testBackend))!;
-    // Sorgente: pacchetti TS senza fine; si contano i collegamenti.
+    // Source: endless TS packets; connections are counted.
     var links = 0;
     final source = (await tester.runAsync(
       () => HttpServer.bind('127.0.0.1', 0),
@@ -58,7 +58,7 @@ void main() {
             await Future<void>.delayed(const Duration(milliseconds: 20));
           }
         } on Object {
-          // Chi ascoltava se n'è andato.
+          // The listener has gone.
         }
       });
     });
@@ -128,7 +128,7 @@ void main() {
     await tester.pump();
     expect(engine.opened.single, '$base/uno.ts');
 
-    // Poco spazio: lo dice e non registra.
+    // Little space: it says so and does not record.
     final button = find.byKey(const Key('player-record'));
     free = 1000;
     await tester.tap(button);
@@ -142,14 +142,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.byKey(const Key('record-60')));
     await _until(tester, () => recorder.active);
-    // Il player passa dal flusso condiviso.
+    // The player moves to the shared stream.
     await _until(tester, () => engine.opened.length == 2);
     expect(engine.opened.last, startsWith('http://127.0.0.1:'));
     expect(engine.opened.last, isNot(startsWith(base)));
     final r = recorder.all.single;
     await _until(tester, () => recorder.sizeOf(r) > 0);
-    // Anche chi guarda riceve dati, senza un secondo collegamento; senza la
-    // chiave no.
+    // The viewer receives data too, without a second connection; without the
+    // key, no.
     await tester.runAsync(() async {
       final client = HttpClient();
       final ok = await (await client.getUrl(Uri.parse(engine.opened.last)))
@@ -164,13 +164,14 @@ void main() {
     });
     expect(links, 1);
 
-    // Nella zona del test (non in runAsync): lì è partita la registrazione.
+    // In the test's zone (not in runAsync): that is where the recording
+    // started.
     unawaited(recorder.stop(r));
     await _until(tester, () => r.state == RecordingState.done);
     expect(recorder.fileOf(r)!.path, startsWith('${t.dir.path}/registrazioni'));
 
-    // Dalla pagina delle registrazioni la si guarda; non diventa "l'ultimo
-    // canale".
+    // It can be watched from the recordings page; it does not become "the last
+    // channel".
     await tester.tap(find.byKey(const Key('open-recordings')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -181,7 +182,7 @@ void main() {
     expect(engine.opened.last, recorder.fileOf(r)!.path);
     expect(find.text('Registrazioni'), findsNothing);
 
-    // Dalla guida: programmata con i margini, poi annullata.
+    // From the guide: scheduled with the margins, then cancelled.
     final uno = lib.library!.root.allChannels.first;
     final film = EpgProgramme(
       channelId: 'uno.it',
@@ -199,14 +200,14 @@ void main() {
     await tester.runAsync(() => recorder.remove(planned));
     expect(recorder.find(uno, film), isNull);
 
-    // Regola automatica: trova il film e lo mette in programma.
+    // Automatic rule: it finds the film and schedules it.
     await tester.runAsync(
       () => recorder.saveRule(const RecordRule(id: '1', text: 'film')),
     );
     await _until(tester, () => recorder.find(uno, film) != null);
     expect(recorder.find(uno, film)!.rule, '1');
 
-    // Da un promemoria: "Registra", con l'avviso dei due collegamenti.
+    // From a reminder: "Record", with the notice about two connections.
     final due = lib.library!.root.allChannels.last;
     final soon = DateTime.now().toUtc().add(const Duration(minutes: 1));
     reminders.add(
@@ -229,7 +230,8 @@ void main() {
       () => find.textContaining('due collegamenti').evaluate().isNotEmpty,
     );
     expect(find.byKey(const Key('reminder-banner')), findsNothing);
-    // Coi margini è già partita: si toglie nella zona del test, come sopra.
+    // With the margins it has already started: remove it in the test's zone, as
+    // above.
     unawaited(
       recorder.remove(recorder.all.firstWhere((r) => r.title == 'Notiziario')),
     );
@@ -238,7 +240,7 @@ void main() {
       () => !recorder.all.any((r) => r.title == 'Notiziario'),
     );
 
-    // Elimina la registrazione, file compreso.
+    // Deletes the recording, file included.
     final path = recorder.fileOf(r)!.path;
     await tester.runAsync(() => recorder.remove(r));
     expect(File(path).existsSync(), isFalse);
@@ -277,25 +279,25 @@ void main() {
     engine.line = at(150);
     await playback.seekBy(const Duration(seconds: -10));
     expect(engine.seeks.last, const Duration(seconds: 140));
-    // Mai oltre ciò che c'è in memoria.
+    // Never beyond what is in memory.
     await playback.seekBy(const Duration(seconds: -90));
     expect(engine.seeks.last, const Duration(seconds: 100));
     await playback.seekBy(const Duration(seconds: 80));
     expect(engine.seeks.last, const Duration(seconds: 190));
     expect(engine.paused, isFalse);
-    // Già in diretta: niente salto.
+    // Already live: no jump.
     engine
       ..line = at(195)
       ..seeks.clear();
     await playback.goLive();
     expect(engine.seeks, isEmpty);
 
-    // Cambiare canale toglie la pausa.
+    // Changing channel unpauses.
     await playback.setPaused(true);
     await playback.play(channel);
     expect(playback.paused, isFalse);
 
-    // Una diretta chiusa subito dalla sorgente è un problema della variante.
+    // A live stream closed at once by the source is a problem of the variant.
     engine.ready();
     final opened = engine.opened.length;
     engine.end();

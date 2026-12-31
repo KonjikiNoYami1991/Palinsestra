@@ -27,12 +27,12 @@ Future<void> showRecordings(
   ),
 );
 
-/// `1,2 GB`, `340 MB`.
+/// `1.2 GB`, `340 MB`.
 String formatSize(int bytes) => bytes >= 1000 * 1000 * 1000
     ? '${(bytes / 1e9).toStringAsFixed(1).replaceAll('.', ',')} GB'
     : '${(bytes / 1e6).round()} MB';
 
-/// Registrazioni fatte su questo computer e regole automatiche.
+/// Recordings made on this computer and automatic rules.
 class RecordingsPage extends StatefulWidget {
   const RecordingsPage({
     super.key,
@@ -57,7 +57,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
   void initState() {
     super.initState();
     unawaited(_readFree());
-    // Dimensioni e spazio cambiano mentre si registra.
+    // Sizes and space change while recording.
     _tick = Timer.periodic(const Duration(seconds: 5), (_) {
       if (_recorder.active) unawaited(_readFree());
     });
@@ -74,7 +74,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
     if (mounted) setState(() => _free = free);
   }
 
-  /// Byte che si possono ancora scrivere senza toccare la riserva.
+  /// Bytes that can still be written without touching the reserve.
   int? get _spare => switch (_free) {
     final f? => f - _recorder.settings.minFreeGb * 1000000000,
     _ => null,
@@ -85,7 +85,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
     ..showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _watch(Recording r) async {
-    // Bloccato in diretta, bloccato anche registrato.
+    // Blocked live, blocked when recorded too.
     if (_recorder.nodeOf(r) case final node?
         when !(await _recorder.allowed?.call(node) ?? true)) {
       return;
@@ -117,7 +117,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
       );
       if (sure != true) return;
     }
-    // Se è proprio quella sullo schermo, il file va prima lasciato andare.
+    // If it is the very one on screen, the file must be let go first.
     final path = _recorder.fileOf(r)?.path;
     if (path != null && widget.playback.variant?.entry.streamUrl == path) {
       await widget.playback.stop();

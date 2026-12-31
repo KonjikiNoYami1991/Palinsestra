@@ -8,9 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart' show NetworkOptions;
 
-/// Il componente di WorldLiveTV su Android: gira dentro l'app, nel Python
-/// incorporato (sul computer è un programma a parte, vedi `WltvSidecar`).
-/// Parte alla prima richiesta; l'addon si scarica dai suoi autori al primo uso.
+/// The WorldLiveTV component on Android: it runs inside the app, in the
+/// embedded Python (on a computer it is a separate program, see `WltvSidecar`).
+/// It starts at the first request; the addon is downloaded from its authors on
+/// first use.
 class AndroidWltv implements PluginResolver, WltvCatalog {
   AndroidWltv({required this.dataDir, required this.cacheDir});
 
@@ -21,7 +22,7 @@ class AndroidWltv implements PluginResolver, WltvCatalog {
   Future<WltvClient>? _starting;
 
   Future<WltvClient> _client() => _starting ??= _start().onError((e, s) {
-    _starting = null; // si riprova alla prossima richiesta
+    _starting = null; // retried at the next request
     Error.throwWithStackTrace(e!, s);
   });
 
@@ -61,8 +62,8 @@ class AndroidWltv implements PluginResolver, WltvCatalog {
   @override
   bool handles(String url) => isWltvUrl(url);
 
-  /// Come sul computer: se per questo canale c'è una VPN, la richiesta al
-  /// sito dell'emittente passa da lì.
+  /// As on a computer: if there is a VPN for this channel, the request to the
+  /// broadcaster's site goes through it.
   @override
   Future<ResolvedStream> resolve(String url) async {
     final proxy = switch (NetworkOptions.tunnel) {
@@ -72,7 +73,7 @@ class AndroidWltv implements PluginResolver, WltvCatalog {
     return (await _client()).resolve(url, proxy: proxy ?? '');
   }
 
-  /// `null` = pronto. Al primo avvio aspetta che l'addon sia scaricato.
+  /// `null` = ready. On first start it waits for the addon to be downloaded.
   @override
   Future<String?> check({
     Duration wait = const Duration(seconds: 40),

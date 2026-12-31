@@ -301,7 +301,7 @@ final class PalinsestraServer {
     await backend.close();
   }
 
-  // --------------------------------------------------------------- richieste
+  // ---------------------------------------------------------------- requests
 
   Future<void> _handle(HttpRequest req) async {
     final res = req.response;
@@ -2589,7 +2589,7 @@ final class PalinsestraServer {
       final data = jsonDecode(utf8.decode(bytes));
       if (data is Map<String, Object?>) return data;
     } on FormatException {
-      // Sotto.
+      // Below.
     }
     throw const ApiError(400, 'invalid', 'Serve un oggetto JSON');
   }

@@ -98,8 +98,8 @@ void main() {
     expect(tester.getSize(menu).height, greaterThanOrEqualTo(48));
     expect(tester.takeException(), isNull);
 
-    // Il finto movimento del mouse che segue un tocco non conta, né un
-    // colpetto; un movimento vero sì.
+    // The fake mouse movement that follows a touch does not count, nor does a
+    // bump; a real movement does.
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(600, 400));
     await mouse.moveTo(const Offset(700, 400));
@@ -224,7 +224,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(barOpacity(tester), 0);
 
-    // Un tocco la richiama, la X la chiude e resta chiusa.
+    // A touch calls it back, the X closes it and it stays closed.
     await tester.tapAt(tester.getCenter(find.byType(PlayerPane)));
     await settle(tester);
     expect(barOpacity(tester), 1);
@@ -268,7 +268,7 @@ void main() {
       await tester.tap(find.byTooltip('Impostazioni'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      // La sezione, non il pulsante che ha lo stesso nome altrove.
+      // The section, not the button with the same name elsewhere.
       await tester.tap(find.text('Comandi').first);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-touch-ui')), findsOneWidget);
@@ -299,7 +299,7 @@ void main() {
       await tester.tap(find.byKey(Key('pad-$d')));
       await tester.pump();
     }
-    // Il controllo del PIN gira in un altro isolate.
+    // The PIN check runs in another isolate.
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const Key('parental-unlock')));
       await Future<void>.delayed(const Duration(seconds: 2));

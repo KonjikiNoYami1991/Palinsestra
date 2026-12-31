@@ -5,17 +5,18 @@ import 'dart:convert';
 
 import 'xtream.dart';
 
-/// Playlist come la raccontano i dispositivi che si tengono uguali: `id` di
-/// chi la possiede e i campi di [listFields]. Un campo assente (o `null`) è
-/// "non lo so", mai "vuoto":
+/// Playlist as told by the devices that keep themselves equal: `id` for whoever
+/// owns it and the fields of [listFields]. A missing (or `null`) field is "I do
+/// not know", never "empty":
 ///
 /// - `name`, `enabled`, `guide`;
-/// - `link`: `{type: m3u, url}` o `{type: xtream, server, username, password}`;
-/// - `sort`: `list` o un ordine LCN (`lcn:it/lazio`);
-/// - `hidden`: `group-title` dei gruppi nascosti;
-/// - `groups`: `group-title` portati in testa;
-/// - `channels`: `group-title` → canali portati in testa, come `nome\nN` (N =
-///   quante voci uguali ci sono prima, nello stesso gruppo).
+/// - `link`: `{type: m3u, url}` or `{type: xtream, server, username,
+///   password}`;
+/// - `sort`: `list` or an LCN order (`lcn:it/lazio`);
+/// - `hidden`: `group-title`s of the hidden groups;
+/// - `groups`: `group-title`s brought to the front;
+/// - `channels`: `group-title` → channels brought to the front, as `name\nN` (N
+///   = how many equal entries come before, in the same group).
 typedef ListRecord = Map<String, Object?>;
 
 const listFields = [
@@ -29,8 +30,8 @@ const listFields = [
   'channels',
 ];
 
-/// Riconosce la stessa playlist su due dispositivi: stesso server e utente
-/// Xtream, comunque sia scritto l'accesso, o stesso indirizzo.
+/// Recognises the same playlist on two devices: same Xtream server and user,
+/// however the login is written, or same address.
 String? listLinkKey(Object? link) {
   if (link is! Map) return null;
   final XtreamLogin? login;
@@ -49,10 +50,9 @@ String? listLinkKey(Object? link) {
   return u == null || !u.hasAuthority ? null : 'm3u ${u.removeFragment()}';
 }
 
-/// Una playlist presente su tutt'e due i dispositivi, con ciò che ognuno ne
-/// diceva l'ultima volta che erano uguali. Le due versioni restano separate
-/// perché ogni dispositivo la racconta a modo suo: si confronta sempre un
-/// dispositivo con sé stesso.
+/// A playlist present on both devices, with what each said about it the last
+/// time they were equal. The two versions stay separate because each device
+/// tells it in its own way: a device is always compared with itself.
 class SyncPair {
   SyncPair(
     this.here,
@@ -85,7 +85,7 @@ class SyncPair {
   };
 }
 
-/// Ciò che si ricorda tra una sincronia e l'altra con un dispositivo.
+/// What is remembered between one sync and the next with a device.
 class SyncMemory {
   SyncMemory();
 
@@ -106,13 +106,13 @@ class SyncMemory {
 
   final List<SyncPair> pairs = [];
 
-  /// Playlist che l'utente vuole da una parte sola.
+  /// Playlists the user wants on one side only.
   final Set<String> apart = {};
   List<String> hereOrder = const [];
   List<String> thereOrder = const [];
 
-  /// Gli `id` contengono al più un nome di sorgente: le credenziali nei `link`
-  /// si tolgono, per sapere se sono cambiate basta la loro impronta.
+  /// The `id`s contain at most a source name: the credentials in the `link`s
+  /// are removed, their fingerprint is enough to know whether they changed.
   Map<String, Object?> toJson() => {
     'pairs': [for (final p in pairs) p.toJson()],
     'apart': [...apart],
@@ -120,11 +120,11 @@ class SyncMemory {
     'thereOrder': thereOrder,
   };
 
-  /// Prende nota che ora [here] e [there] sono uguali.
+  /// Takes note that [here] and [there] are now equal.
   ///
-  /// Mentre si portava a termine [plan], fatto su [hereSeen] e [thereSeen],
-  /// qualcun altro può aver cambiato altro: di quello si ricorda com'era prima,
-  /// così il prossimo confronto se ne accorge. Vero se è successo.
+  /// While [plan], made on [hereSeen] and [thereSeen], was being carried out,
+  /// someone else may have changed something else: of that it remembers how it
+  /// was before, so the next comparison notices. True if this happened.
   bool settle(
     List<ListRecord> here,
     List<ListRecord> there,
@@ -197,30 +197,30 @@ class SyncMemory {
   }
 }
 
-/// Una playlist tolta da una delle due parti: non si toglie mai da sola
-/// dall'altra, si chiede.
+/// A playlist removed on one of the two sides: it is never removed from the
+/// other by itself, the user is asked.
 class SyncMissing {
   const SyncMissing(this.pair, this.name, {required this.goneHere});
 
   final SyncPair pair;
   final String name;
 
-  /// Tolta da qui (altrimenti dall'altro dispositivo).
+  /// Removed from here (otherwise from the other device).
   final bool goneHere;
 }
 
-/// Che cosa fare perché i due dispositivi tornino uguali.
+/// What to do for the two devices to become equal again.
 class SyncPlan {
-  /// `id` dell'altro dispositivo → campi da cambiare lì.
+  /// `id` on the other device → fields to change there.
   final Map<String, ListRecord> putThere = {};
 
-  /// `id` di qui → campi da cambiare qui.
+  /// `id` here → fields to change here.
   final Map<String, ListRecord> putHere = {};
   final List<ListRecord> createThere = [];
   final List<ListRecord> createHere = [];
   final List<SyncMissing> missing = [];
 
-  /// Nuovo ordine di tutte le playlist, se cambia.
+  /// New order of all the playlists, if it changes.
   List<String>? orderThere;
   List<String>? orderHere;
 
@@ -233,12 +233,12 @@ class SyncPlan {
       orderHere == null;
 }
 
-/// Confronta le playlist di qui e dell'altro dispositivo con l'ultima volta
-/// che erano uguali ([memory], che prende nota delle coppie nuove).
+/// Compares the playlists here and on the other device with the last time they
+/// were equal ([memory], which takes note of new pairs).
 ///
-/// Una modifica fatta da una parte va dall'altra. Se la stessa cosa è cambiata
-/// da tutt'e due vince qui, dove c'è chi sta guardando. [seal] trasforma le
-/// credenziali in un'impronta: in [memory] non si scrivono mai.
+/// An edit made on one side goes to the other. If the same thing changed on
+/// both, here wins, where someone is watching. [seal] turns credentials into a
+/// fingerprint: they are never written in [memory].
 SyncPlan planSync(
   SyncMemory memory,
   List<ListRecord> here,
@@ -259,7 +259,7 @@ SyncPlan planSync(
     ..removeAll(memory.pairs.map((p) => p.there))
     ..removeAll(memory.apart);
 
-  // Mai viste insieme: la stessa playlist da tutt'e due le parti è una sola.
+  // Never seen together: the same playlist on both sides is a single one.
   final byLink = <String, String>{
     for (final id in newThere.toList().reversed)
       ?listLinkKey(t[id]!['link']): id,
@@ -288,14 +288,15 @@ SyncPlan planSync(
       final ba = p.hereBase[f], bb = p.thereBase[f];
       final bool push;
       if (ba == null || bb == null) {
-        // Prima volta: chi ha già scelto qualcosa vince su chi non ha scelto.
+        // First time: whoever has already chosen something wins over whoever
+        // has not.
         push = !_isDefault(a[f]) || _isDefault(b[f]);
       } else if (!_same(va, ba)) {
         push = true;
       } else if (!_same(vb, bb)) {
         push = false;
       } else {
-        continue; // Diversi solo nel modo di dirlo.
+        continue; // Different only in how they say it.
       }
       final to = push
           ? plan.putThere.putIfAbsent(p.there, () => {})
@@ -304,7 +305,7 @@ SyncPlan planSync(
     }
   }
 
-  // Ordine delle playlist che ci sono da tutt'e due le parti.
+  // Order of the playlists that are on both sides.
   final live = [
     for (final p in memory.pairs)
       if (h.containsKey(p.here) && t.containsKey(p.there)) p,
@@ -337,7 +338,8 @@ SyncPlan planSync(
   return plan;
 }
 
-/// [all] con le voci di [wanted] in quell'ordine, nei posti che occupavano.
+/// [all] with the entries of [wanted] in that order, in the places they
+/// occupied.
 List<String> _reordered(Iterable<String> all, List<String> wanted) {
   final set = {...wanted};
   final next = wanted.iterator;
@@ -359,7 +361,7 @@ bool _isDefault(Object? v) => switch (v) {
   _ => false,
 };
 
-/// Valore da confrontare e ricordare: del link solo un'impronta.
+/// Value to compare and remember: only a fingerprint of the link.
 Object? _value(String field, Object? v, String Function(String) seal) {
   if (field != 'link' || v is! Map) return v;
   final key = listLinkKey(v);
@@ -372,7 +374,7 @@ Object? _value(String field, Object? v, String Function(String) seal) {
 bool _same(Object? a, Object? b) =>
     jsonEncode(_sorted(a)) == jsonEncode(_sorted(b));
 
-/// L'ordine delle chiavi di una mappa non conta.
+/// The order of a map's keys does not count.
 Object? _sorted(Object? v) => switch (v) {
   final Map<Object?, Object?> m => {
     for (final k in [...m.keys.cast<String>()]..sort()) k: _sorted(m[k]),

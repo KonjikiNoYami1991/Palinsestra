@@ -7,8 +7,8 @@ import 'dart:io';
 import 'package:backend_core/backend_core.dart';
 import 'package:test/test.dart';
 
-/// Il componente finto: risponde come `vpn/install.go`. I file sono buoni se
-/// cominciano con `ok-android-` e la versione, o con `ok-lg`.
+/// The fake component: it answers like `vpn/install.go`. Files are good if they
+/// start with `ok-android-` and the version, or with `ok-lg`.
 const helper = r'''#!/bin/sh
 read first
 echo '{"event":"ready"}'
@@ -92,7 +92,7 @@ void main() {
     expect(order['address'], '192.168.1.50:37001');
     expect(order['files'], hasLength(3));
 
-    // Chiuso e riaperto: la chiave è nuova, i file ci sono ancora.
+    // Closed and reopened: the key is new, the files are still there.
     await installer.close();
     await installer.search(host: '192.168.1.50');
     expect(installer.isPaired(tv), isFalse);

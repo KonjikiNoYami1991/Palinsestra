@@ -30,7 +30,7 @@ import 'update_section.dart';
 import 'user_menu.dart';
 import 'vpn_section.dart';
 
-/// Sezioni delle impostazioni, nell'ordine in cui si vedono.
+/// Settings sections, in the order they are shown.
 enum SettingsSection {
   appearance('Aspetto e avvio', Icons.palette_outlined),
   controls('Comandi', Icons.mouse_outlined),
@@ -52,10 +52,10 @@ enum SettingsSection {
   final IconData icon;
 }
 
-/// Una voce delle impostazioni: sta in una sezione e si trova con la ricerca.
+/// A settings entry: it belongs to a section and can be found with the search.
 ///
-/// Per aggiungerne una basta metterla in [settingsEntries], nella sezione
-/// giusta: elenco, ricerca e titoli si aggiornano da soli.
+/// To add one just put it in [settingsEntries], in the right section: list,
+/// search and titles update by themselves.
 class SettingEntry {
   const SettingEntry(
     this.section,
@@ -68,25 +68,25 @@ class SettingEntry {
 
   final SettingsSection section;
 
-  /// Il nome mostrato nei risultati della ricerca.
+  /// The name shown in the search results.
   final String title;
 
-  /// Altre parole con cui cercarla.
+  /// Other words to find it by.
   final String keywords;
 
-  /// Scrive [title] sopra i comandi: serve se non lo dicono già loro.
+  /// Writes [title] above the controls: needed if they do not already say it.
   final bool heading;
 
-  /// Vale per ogni utente del programma (`AppSettings.generalKeys`).
+  /// Applies to every user of the program (`AppSettings.generalKeys`).
   final bool shared;
   final WidgetBuilder build;
 
-  /// Vero se ogni parola di [query] compare nella voce, senza badare a
-  /// maiuscole e accenti.
+  /// True if every word of [query] appears in the entry, ignoring case and
+  /// accents.
   bool matches(String query) =>
       _contains('$title $keywords ${section.label}', query);
 
-  /// Come [matches], ma solo nel nome.
+  /// Like [matches], but only in the name.
   bool named(String query) => _contains(title, query);
 
   static bool _contains(String text, String query) {
@@ -110,7 +110,7 @@ class SettingEntry {
   }
 }
 
-/// Ciò su cui agiscono le impostazioni. Quello che manca toglie le sue voci.
+/// What the settings act on. Whatever is missing removes its entries.
 class SettingsScope {
   const SettingsScope(
     this.settings, {
@@ -138,7 +138,7 @@ class SettingsScope {
       Listenable.merge([settings, ?parental, ?reminders, ?sync]);
 }
 
-/// Tutte le impostazioni disponibili adesso.
+/// All the settings available now.
 List<SettingEntry> settingsEntries(SettingsScope scope) {
   final s = scope.settings;
   return [
@@ -189,7 +189,7 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
       heading: true,
       build: (context) => _ChannelSortMenu(s),
     ),
-    // Comandi
+    // Controls
     SettingEntry(
       SettingsSection.controls,
       'Durata della barra del canale (OSD)',
@@ -413,7 +413,7 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
           for (final mb in AppSettings.timeshiftChoices)
             DropdownMenuEntry(
               value: mb,
-              // A 8 Mbit/s, un canale HD: 1 MB al secondo.
+              // At 8 Mbit/s, an HD channel: 1 MB per second.
               label:
                   '${mb < 1024 ? '$mb MB' : '${mb ~/ 1024} GB'} '
                   '(circa ${mb ~/ 60} min in HD)',
@@ -421,7 +421,7 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         ],
       ),
     ),
-    // Timer e promemoria
+    // Timers and reminders
     SettingEntry(
       SettingsSection.timers,
       'Timer di spegnimento',
@@ -507,7 +507,7 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         heading: true,
         build: (context) => _ReminderList(r),
       ),
-    // Registrazioni
+    // Recordings
     if (scope.recorder case final r?)
       SettingEntry(
         SettingsSection.recordings,
@@ -517,7 +517,7 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         shared: true,
         build: (context) => _RecordingSettings(settings: s, recorder: r),
       ),
-    // Rete
+    // Network
     SettingEntry(
       SettingsSection.network,
       'Buffer',
@@ -571,7 +571,7 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         shared: true,
         build: (context) => VpnSection(vpn: v, library: scope.library),
       ),
-    // Utenti
+    // Users
     SettingEntry(
       SettingsSection.people,
       'Utente',
@@ -721,7 +721,7 @@ class _ChannelSortMenu extends StatelessWidget {
   );
 }
 
-/// Promemoria e serie, con il pulsante per toglierli.
+/// Reminders and series, with the button to remove them.
 class _ReminderList extends StatelessWidget {
   const _ReminderList(this.r);
 
@@ -810,7 +810,7 @@ class _SyncSetting extends StatelessWidget {
   );
 }
 
-/// Lingua preferita tra quelle proposte, o nessuna ([none]).
+/// Preferred language among those offered, or none ([none]).
 class _LanguageMenu extends StatelessWidget {
   const _LanguageMenu({
     super.key,
@@ -839,7 +839,7 @@ class _LanguageMenu extends StatelessWidget {
   );
 }
 
-/// Cartella, spazio da lasciare libero e minuti in più.
+/// Folder, space to leave free and extra minutes.
 class _RecordingSettings extends StatelessWidget {
   const _RecordingSettings({required this.settings, required this.recorder});
 
@@ -882,7 +882,7 @@ class _RecordingSettings extends StatelessWidget {
           settings.recordingsDir ?? recorder.standardDirectory,
           key: const Key('settings-recordings-dir'),
         ),
-        // Su telefoni e TV la cartella la decide il sistema.
+        // On phones and TVs the system decides the folder.
         if (!AppFolders.mobile)
           Wrap(
             spacing: 8,
@@ -940,8 +940,8 @@ class _RecordingSettings extends StatelessWidget {
   }
 }
 
-/// Quanti secondi resta la barra del canale. Pulsanti e non un cursore: vanno
-/// bene anche col telecomando.
+/// How many seconds the channel bar stays. Buttons and not a slider: they also
+/// suit the remote control.
 class _InfoBarTime extends StatelessWidget {
   const _InfoBarTime(this.settings);
 

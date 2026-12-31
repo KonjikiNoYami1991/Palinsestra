@@ -27,8 +27,8 @@ import 'touch_scope.dart';
 import 'title_bar.dart';
 import 'tracks_dialog.dart';
 
-/// Una finestra staccata: un canale con i suoi controlli, il suo zapping e la
-/// sua lista.
+/// A detached window: a channel with its own controls, its own zapping and its
+/// own list.
 class DetachedApp extends StatelessWidget {
   const DetachedApp({
     super.key,
@@ -44,7 +44,7 @@ class DetachedApp extends StatelessWidget {
   final WidgetBuilder video;
   final WindowControl window;
 
-  /// Chiude questa finestra.
+  /// Closes this window.
   final Future<void> Function() onClose;
 
   @override
@@ -133,14 +133,14 @@ class _DetachedPageState extends State<DetachedPage> {
     if (mounted) setState(() {});
   }
 
-  /// Chiede alla finestra principale che cosa c'è in onda.
+  /// Asks the main window what is on air.
   Future<void> _askNow() async {
     final c = player.channel;
     _asked = c?.key;
     if (c == null) return;
     var guide = await widget.link.nowOn(c);
     if (guide == null) {
-      // La guida può essere ancora in arrivo: si richiede una volta sola.
+      // The guide may still be on its way: ask only once more.
       await Future<void>.delayed(const Duration(seconds: 2));
       if (!mounted || player.channel?.key != c.key) return;
       guide = await widget.link.nowOn(c);
@@ -198,7 +198,7 @@ class _DetachedPageState extends State<DetachedPage> {
     },
   );
 
-  /// Solo le azioni che qui hanno un senso.
+  /// Only the actions that make sense here.
   VoidCallback? _handler(AppAction a) => switch (a) {
     AppAction.channelUp => () => _zap(1),
     AppAction.channelDown => () => _zap(-1),
@@ -268,8 +268,8 @@ class _DetachedPageState extends State<DetachedPage> {
     ),
   );
 
-  /// Barra del titolo e, su macOS, i menù nella barra di sistema: altrove la
-  /// finestra è piccola e bastano i comandi sul video.
+  /// Title bar and, on macOS, the menus in the system bar: elsewhere the window
+  /// is small and the controls on the video are enough.
   Widget _chrome(Widget page) => TitleBarSync(
     window: widget.window,
     playback: player,
@@ -361,7 +361,7 @@ class _DetachedPageState extends State<DetachedPage> {
     ];
   }
 
-  /// Link del canale in visione, con le stesse regole della finestra principale.
+  /// Link of the channel being watched, with the same rules as the main window.
   Future<void> _showLink() async {
     final channel = player.channel;
     if (channel == null) return;
@@ -386,7 +386,7 @@ class _DetachedPageState extends State<DetachedPage> {
     );
   }
 
-  /// Gli stessi comandi della finestra principale.
+  /// The same controls as the main window.
   Widget _player(BuildContext context) {
     Widget button(
       String key,

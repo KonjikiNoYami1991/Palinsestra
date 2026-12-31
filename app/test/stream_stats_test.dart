@@ -93,7 +93,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('3.0 s'), findsOneWidget);
 
-    // I chiude e riapre (fuori dai campi di testo).
+    // I closes and reopens (outside text fields).
     await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
     await tester.pump();
     expect(find.text('Decodifica'), findsNothing);
@@ -103,7 +103,7 @@ void main() {
     await tester.pump();
     expect(find.text('hardware (vaapi)'), findsOneWidget);
 
-    // Sul telefono stanno sotto il video, e Indietro le chiude.
+    // On phones they are below the video, and Back closes them.
     tester.view.physicalSize = const Size(390, 800);
     await tester.pump();
     await tester.pump();
@@ -167,7 +167,7 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       expect(opacity(), 0);
 
-      // Tasto Info del telecomando.
+      // Info key on the remote control.
       await tester.sendKeyEvent(
         LogicalKeyboardKey.info,
         physicalKey: PhysicalKeyboardKey.f14,
@@ -177,7 +177,7 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       expect(opacity(), 0);
 
-      // Mouse che si muove sul video.
+      // Mouse moving over the video.
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
       await mouse.addPointer(location: const Offset(1000, 450));
@@ -187,13 +187,14 @@ void main() {
       await mouse.moveTo(const Offset(1010, 880));
       await tester.pump();
       expect(opacity(), 1);
-      // Via il mouse dal bordo, via la barra, senza aspettare i 5 secondi.
+      // Mouse away from the edge, bar gone, without waiting for the 5 seconds.
       await mouse.moveTo(const Offset(1010, 400));
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pump();
       expect(opacity(), 0);
 
-      // Chiusa a mano sparisce subito, e il mouse fermo lì non la richiama.
+      // Closed by hand it disappears at once, and the mouse resting there does
+      // not call it back.
       await mouse.moveTo(const Offset(1010, 880));
       await tester.pump();
       expect(opacity(), 1);
@@ -207,7 +208,7 @@ void main() {
       await mouse.moveTo(const Offset(1030, 890));
       await tester.pump();
       expect(opacity(), 1);
-      // Tasto O: la nasconde e la richiama.
+      // O key: hides it and calls it back.
       await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
       await tester.pump();
       expect(opacity(), 0);
@@ -218,7 +219,7 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       expect(opacity(), 0);
 
-      // Rotella: volume (in su = più forte).
+      // Wheel: volume (up = louder).
       final before = playback.volume;
       await tester.sendEventToBinding(
         const PointerScrollEvent(
@@ -232,11 +233,11 @@ void main() {
       expect(find.byKey(const Key('volume-hint')), findsOneWidget);
       expect(opacity(), 0, reason: 'per il volume non serve tutta la barra');
 
-      // In errore resta visibile.
+      // In error it stays visible.
       engine.fail();
       await tester.pump(const Duration(seconds: 6));
       expect(opacity(), 1);
-      // Stop: fermo davvero, e si può riprendere.
+      // Stop: really stopped, and it can be resumed.
       final stops = engine.stops;
       await tester.tap(find.byKey(const Key('player-stop')));
       await tester.pump();

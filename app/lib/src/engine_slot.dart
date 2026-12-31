@@ -11,9 +11,9 @@ import 'playback.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
 
-/// Posto per un motore, che si può scambiare con quello di un altro posto
-/// ([exchange]) mentre i due flussi continuano: è così che un riquadro
-/// diventa grande senza ricollegarsi.
+/// A slot for an engine, which can be swapped with another slot's ([exchange])
+/// while both streams go on: this is how a tile becomes the main one without
+/// reconnecting.
 final class EngineSlot implements PlaybackEngine {
   EngineSlot(PlaybackEngine engine) : _engine = ValueNotifier(engine) {
     _listen();
@@ -21,7 +21,7 @@ final class EngineSlot implements PlaybackEngine {
 
   final ValueNotifier<PlaybackEngine> _engine;
 
-  /// Il motore che c'è adesso (per la superficie video).
+  /// The engine that is there now (for the video surface).
   ValueListenable<PlaybackEngine> get engine => _engine;
   PlaybackEngine get _e => _engine.value;
 

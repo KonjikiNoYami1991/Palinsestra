@@ -14,17 +14,17 @@ import 'source_history.dart' show RuleDialog, describeRule, ruleIcon;
 
 typedef _Json = Map<String, Object?>;
 
-/// Ogni quanto si può rileggere una playlist, in minuti (0 = solo a mano).
+/// How often a playlist can be read again, in minutes (0 = only by hand).
 const _intervals = [0, 60, 360, 720, 1440, 10080];
 
 String _every(int minutes) => minutes == 0
     ? 'Solo a mano'
     : 'Ogni ${formatEvery(Duration(minutes: minutes))}';
 
-/// Le altre impostazioni di una playlist, di questo dispositivo o di un altro:
-/// aggiornamento, gruppi nuovi, guide, User-Agent, accesso e regole.
+/// The other settings of a playlist, of this device or another: update, new
+/// groups, guides, User-Agent, login and rules.
 ///
-/// Solo righe da scegliere: vanno bene il dito, il mouse e le frecce.
+/// Only rows to choose from: they suit finger, mouse and arrows.
 class ListSettingsPage extends StatefulWidget {
   const ListSettingsPage({
     super.key,
@@ -39,10 +39,10 @@ class ListSettingsPage extends StatefulWidget {
   final String list;
   final String name;
 
-  /// Nomi dei gruppi, per l'anteprima delle regole.
+  /// Group names, for the preview of the rules.
   final Future<List<String>> Function()? groups;
 
-  /// Si può esportare su file (i dispositivi più vecchi non sanno farlo).
+  /// It can be exported to a file (older devices do not know how).
   final bool export;
 
   @override
@@ -70,7 +70,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
     if (mounted) setState(() {});
   }
 
-  /// Una modifica alla volta, poi si rilegge.
+  /// One change at a time, then read again.
   Future<bool> _send(String path, _Json data, [String done = 'Salvato']) async {
     if (_busy) return false;
     setState(() => _busy = true);
@@ -179,7 +179,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
             : null,
       ),
       body: ListView(
-        // I messaggi in basso non coprono l'ultima riga.
+        // Messages at the bottom do not cover the last row.
         padding: const EdgeInsets.only(bottom: 88),
         children: [
           if (_error case final error?)
@@ -319,7 +319,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
   }
 }
 
-/// Le regole, dalla prima all'ultima: ogni modifica si salva subito.
+/// The rules, from first to last: every change is saved at once.
 class _RulesPage extends StatefulWidget {
   const _RulesPage({required this.rules, required this.save, this.groups});
 
@@ -458,7 +458,7 @@ Future<bool> _confirm(BuildContext context, String title) async =>
     ) ??
     false;
 
-/// Chiede un testo, anche vuoto; `null` se si annulla.
+/// Asks for a text, possibly empty; `null` if cancelled.
 Future<String?> askText(
   BuildContext context, {
   required String title,

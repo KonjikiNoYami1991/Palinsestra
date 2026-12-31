@@ -5,11 +5,11 @@ import 'package:m3u_core/m3u_core.dart';
 
 import 'derived.dart';
 
-/// Editor di una playlist derivata: si modifica solo la figlia, mai gli
-/// originali. Ogni operazione tiene allineate voci e provenienze; una voce
-/// tolta non torna dalla madre (resta tra quelle già viste).
+/// Editor of a derived playlist: only the child is edited, never the originals.
+/// Every operation keeps entries and origins aligned; a removed entry does not
+/// come back from the parent (it stays among those already seen).
 
-/// Riga dell'editor (dati semplici, per l'interfaccia).
+/// Editor row (simple data, for the interface).
 final class EditorRow {
   const EditorRow({
     required this.index,
@@ -23,31 +23,31 @@ final class EditorRow {
     this.missing = false,
   });
 
-  /// Posizione nella figlia.
+  /// Position in the child.
   final int index;
   final String title;
   final String url;
   final String? group;
 
-  /// Campi modificabili ([editableFields] e gli altri attributi presenti).
+  /// Editable fields ([editableFields] and the other attributes present).
   final Map<String, String?> fields;
 
-  /// Madre da cui viene (`null` = voce autonoma).
+  /// Parent it comes from (`null` = independent entry).
   final String? parentId;
 
-  /// Campi cambiati sia da te sia dalla madre.
+  /// Fields changed both by you and by the parent.
   final Set<String> conflicts;
 
-  /// Valori della madre per i campi in conflitto.
+  /// The parent's values for the conflicting fields.
   final Map<String, String?> parentValues;
 
-  /// Sparita dalla madre.
+  /// Gone from the parent.
   final bool missing;
 
   bool get autonomous => parentId == null;
 
-  /// Vero se [query] (senza maiuscole) compare nel nome, nel gruppo, nel
-  /// `tvg-id` o nell'indirizzo.
+  /// True if [query] (case-insensitive) appears in the name, group, `tvg-id` or
+  /// address.
   bool matches(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return true;
@@ -60,7 +60,7 @@ final class EditorRow {
   }
 }
 
-/// Campi mostrati sempre nel pannello di modifica, nell'ordine.
+/// Fields always shown in the edit panel, in order.
 const editableFields = [
   'title',
   'url',
@@ -71,7 +71,7 @@ const editableFields = [
   'attr:tvg-chno',
 ];
 
-/// Righe dell'editor di [state].
+/// Editor rows of [state].
 List<EditorRow> editorRows(DerivedState state) {
   final entries = state.document.entries;
   return [
@@ -105,8 +105,8 @@ EditorRow _row(int i, M3uEntry e, EntryOrigin? o) {
 }
 
 extension DerivedEditing on DerivedState {
-  /// Cambia i campi di una voce (`null` = toglilo). Se un campo torna
-  /// uguale a quello della madre, il suo conflitto si chiude.
+  /// Changes the fields of an entry (`null` = remove it). If a field becomes
+  /// equal to the parent's again, its conflict closes.
   void editEntry(int index, Map<String, String?> changes) {
     final e = document.entries[index];
     for (final MapEntry(key: f, value: v) in changes.entries) {
@@ -130,7 +130,7 @@ extension DerivedEditing on DerivedState {
     }
   }
 
-  /// Nuova voce autonoma in posizione [at] (in fondo se `null`).
+  /// New independent entry at position [at] (at the end if `null`).
   int addNewEntry({
     required String title,
     required String url,
@@ -155,7 +155,7 @@ extension DerivedEditing on DerivedState {
     return index;
   }
 
-  /// Copia autonoma della voce [index], subito dopo di lei.
+  /// Independent copy of entry [index], right after it.
   int duplicateEntry(int index) {
     final copy = entryFromText(
       entryText(document.entries[index]),
@@ -166,7 +166,7 @@ extension DerivedEditing on DerivedState {
     return index + 1;
   }
 
-  /// Toglie le voci [indexes].
+  /// Removes the entries [indexes].
   void removeEntries(Set<int> indexes) {
     final entries = document.entries;
     for (final i in indexes.toList()..sort((a, b) => b.compareTo(a))) {
@@ -186,8 +186,8 @@ extension DerivedEditing on DerivedState {
   }
 }
 
-/// Annulla/ripeti senza limiti di numero per una figlia: ogni passo è una
-/// copia compatta dello stato (documento e provenienze).
+/// Unlimited undo/redo for a child: every step is a compact copy of the state
+/// (document and origins).
 final class EditHistory {
   final _undo = <_Snapshot>[];
   final _redo = <_Snapshot>[];
@@ -195,17 +195,17 @@ final class EditHistory {
   int get undoCount => _undo.length;
   int get redoCount => _redo.length;
 
-  /// Da chiamare prima di ogni modifica, con lo stato com'è ora.
+  /// To be called before every edit, with the state as it is now.
   void record(DerivedState state, String label) {
     _undo.add(_Snapshot.of(state, label));
     _redo.clear();
   }
 
-  /// Etichetta del prossimo "annulla" (`null` se non c'è).
+  /// Label of the next "undo" (`null` if there is none).
   String? get undoLabel => _undo.lastOrNull?.label;
   String? get redoLabel => _redo.lastOrNull?.label;
 
-  /// Stato precedente, partendo da [current] (`null` se non c'è).
+  /// Previous state, starting from [current] (`null` if there is none).
   DerivedState? undo(DerivedState current) => _step(_undo, _redo, current);
 
   DerivedState? redo(DerivedState current) => _step(_redo, _undo, current);
@@ -228,8 +228,8 @@ final class EditHistory {
     );
   }
 
-  /// Se [state] è identico all'ultimo passo registrato lo scarta (la
-  /// modifica non ha cambiato nulla) e restituisce `false`.
+  /// If [state] is identical to the last recorded step it discards it (the edit
+  /// changed nothing) and returns `false`.
   bool keepIfChanged(DerivedState state) {
     final last = _undo.lastOrNull;
     if (last == null) return true;
@@ -249,7 +249,7 @@ final class EditHistory {
     return true;
   }
 
-  /// Scarta l'ultimo passo registrato (modifica non riuscita).
+  /// Discards the last recorded step (failed edit).
   void dropLast() {
     if (_undo.isNotEmpty) _undo.removeLast();
   }

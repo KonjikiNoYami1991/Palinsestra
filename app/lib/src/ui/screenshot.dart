@@ -9,8 +9,8 @@ import 'package:storage_core/storage_core.dart';
 import '../folders.dart';
 import '../playback.dart';
 
-/// Cartella delle immagini dell'utente: quella di sistema (su Linux anche
-/// localizzata, es. `~/Immagini`, via `xdg-user-dir`), altrimenti la home.
+/// The user's pictures folder: the system's (localised on Linux too, e.g.
+/// `~/Immagini`, through `xdg-user-dir`), otherwise the home.
 Future<Directory> picturesDirectory() async {
   if (AppFolders.mobile) {
     return Directory((await AppFolders.find()).pictures!);
@@ -25,14 +25,14 @@ Future<Directory> picturesDirectory() async {
         return Directory(path);
       }
     } on Object {
-      // xdg-user-dir assente: si prova ~/Pictures.
+      // xdg-user-dir missing: try ~/Pictures.
     }
   }
   final pictures = Directory('$home${Platform.pathSeparator}Pictures');
   return await pictures.exists() ? pictures : Directory(home);
 }
 
-/// Nome del file, senza estensione: canale e ora.
+/// File name, without extension: channel and time.
 String screenshotName(String channel, DateTime at) {
   String two(int n) => n.toString().padLeft(2, '0');
   final safe = safeFileName(channel, fallback: 'video').replaceAll(' ', '-');
@@ -42,7 +42,7 @@ String screenshotName(String channel, DateTime at) {
   return 'palinsestra-$safe-$stamp';
 }
 
-/// Salva il fotogramma attuale e lo dice in basso (con il percorso).
+/// Saves the current frame and says so at the bottom (with the path).
 Future<void> takeScreenshot(
   BuildContext context,
   PlaybackController playback, {

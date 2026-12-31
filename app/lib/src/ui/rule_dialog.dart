@@ -10,8 +10,8 @@ import '../local_recorder.dart';
 import 'guide_page.dart' show formatDay, formatSpan;
 import 'record_now.dart' show allowedToRecord;
 
-/// Regola di registrazione automatica: nuova (da [title] e [channel]) o da
-/// modificare ([rule]).
+/// Automatic recording rule: new (from [title] and [channel]) or to edit
+/// ([rule]).
 Future<void> showRuleDialog(
   BuildContext context,
   LocalRecorder recorder, {

@@ -7,14 +7,14 @@ import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:media_kit_video/media_kit_video.dart'
     show defaultEnterNativeFullscreen, defaultExitNativeFullscreen;
 
-/// Che cosa dire quando il desktop non lascia all'app il primo piano: su Linux
-/// con Wayland, e con i gestori a riquadri.
+/// What to say when the desktop does not let the app stay on top: on Linux with
+/// Wayland, and with tiling window managers.
 const onTopHelp =
     'Qui è il desktop a decidere quali finestre stanno sopra. Di solito: tasto '
     'destro sulla barra del titolo, poi "Sempre in primo piano". Con Sway, '
     'Hyprland o i3: rendi la finestra flottante.';
 
-/// Aspetto della barra del titolo, che resta quella del sistema.
+/// Look of the title bar, which remains the system's.
 @immutable
 final class WindowTitleBar {
   const WindowTitleBar({
@@ -25,21 +25,21 @@ final class WindowTitleBar {
     required this.dark,
   });
 
-  /// Canale in visione (`null` = solo il nome dell'app).
+  /// Channel being watched (`null` = only the app's name).
   final String? title;
 
-  /// Programma in onda.
+  /// Programme on air.
   final String? subtitle;
   final Color background;
   final Color foreground;
 
-  /// Pulsanti della finestra per uno sfondo scuro.
+  /// Window buttons for a dark background.
   final bool dark;
 
   static const app = 'Palinsestra';
 
-  /// Titolo su una riga sola. Su macOS il nome dell'app è già nella barra dei
-  /// menù; altrove sta in fondo, come nella barra delle applicazioni.
+  /// Title on a single line. On macOS the app's name is already in the menu
+  /// bar; elsewhere it goes at the end, as in the taskbar.
   String get line {
     final what = [
       for (final t in [title, subtitle])
@@ -69,47 +69,45 @@ final class WindowTitleBar {
       Object.hash(title, subtitle, background, foreground, dark);
 }
 
-/// Controllo della finestra del sistema: barra del titolo, schermo intero,
-/// mini lettore e schermo acceso durante la visione.
+/// Control of the system window: title bar, full screen, mini player and screen
+/// on while watching.
 abstract interface class WindowControl {
   Future<void> setFullscreen(bool on);
 
-  /// Finestra piccola (16:9) sempre in primo piano, e ritorno alla
-  /// dimensione di prima.
+  /// Small window (16:9) always on top, and back to the previous size.
   ///
-  /// Falso se la finestra non può stare in primo piano da sola: vedi
-  /// [onTopHelp].
+  /// False if the window cannot stay on top by itself: see [onTopHelp].
   Future<bool> setMiniPlayer(bool on);
 
-  /// Finestra sempre sopra le altre, della dimensione che ha.
-  /// Falso se il desktop non lo permette alle app: vedi [onTopHelp].
+  /// Window always above the others, at its current size. False if the desktop
+  /// does not allow apps to do it: see [onTopHelp].
   Future<bool> setAlwaysOnTop(bool on);
 
-  /// Titolo e colori della barra del titolo.
+  /// Title and colours of the title bar.
   Future<void> setTitleBar(WindowTitleBar bar);
 
-  /// Niente salvaschermo né standby finché è `true`.
+  /// No screen saver or standby as long as it is `true`.
   Future<void> setKeepAwake(bool on);
 
-  /// Avvisa quando è il sistema ad aprire o chiudere il mini lettore
-  /// (picture-in-picture di Android).
+  /// Notifies when it is the system that opens or closes the mini player
+  /// (Android picture-in-picture).
   void onMiniPlayer(void Function(bool on)? listener);
 
-  /// Avvisa quando è il sistema a togliere lo schermo intero (pulsante verde
-  /// di macOS).
+  /// Notifies when it is the system that leaves full screen (macOS green
+  /// button).
   void onLeftFullscreen(VoidCallback? listener);
 
-  /// Porta la finestra davanti alle altre.
+  /// Brings the window in front of the others.
   Future<void> present();
 
-  /// Luminosità dello schermo, da 0 a 1; `null` dove non si può regolare.
+  /// Screen brightness, from 0 to 1; `null` where it cannot be adjusted.
   Future<double?> brightness();
   Future<void> setBrightness(double value);
 }
 
-/// Finestra vera: usa lo schermo intero nativo già incluso in
-/// `media_kit_video` (GTK su Linux, Win32 su Windows, AppKit su macOS;
-/// modalità immersiva su Android/iOS). Nessuna dipendenza in più.
+/// Real window: it uses the native full screen already included in
+/// `media_kit_video` (GTK on Linux, Win32 on Windows, AppKit on macOS;
+/// immersive mode on Android/iOS). No extra dependency.
 final class NativeWindow implements WindowControl {
   const NativeWindow();
 
@@ -117,8 +115,8 @@ final class NativeWindow implements WindowControl {
   Future<void> setFullscreen(bool on) =>
       on ? defaultEnterNativeFullscreen() : defaultExitNativeFullscreen();
 
-  /// Canale scritto nei runner desktop (`linux/`, `windows/`, `macos/`):
-  /// niente plugin in più. Dove manca (telefoni, TV) non fa nulla.
+  /// Channel written in the desktop runners (`linux/`, `windows/`, `macos/`):
+  /// no extra plugins. Where it is missing (phones, TVs) it does nothing.
   static const _channel = MethodChannel('palinsestra/window');
 
   @override
@@ -126,7 +124,7 @@ final class NativeWindow implements WindowControl {
     try {
       return await _channel.invokeMethod<bool>('setMiniPlayer', on) ?? true;
     } on MissingPluginException {
-      // Piattaforma senza finestre: resta solo il video a tutta pagina.
+      // Platform without windows: only the full-page video remains.
       return true;
     }
   }
@@ -136,7 +134,7 @@ final class NativeWindow implements WindowControl {
     try {
       return await _channel.invokeMethod<bool>('setAlwaysOnTop', on) ?? true;
     } on MissingPluginException {
-      // Piattaforma senza finestre.
+      // Platform without windows.
       return true;
     }
   }
@@ -146,9 +144,9 @@ final class NativeWindow implements WindowControl {
     try {
       await _channel.invokeMethod<bool>('setTitleBar', bar.toMap());
     } on MissingPluginException {
-      // Piattaforma senza barra del titolo.
+      // Platform without a title bar.
     } on PlatformException {
-      // Resta il titolo di prima.
+      // The previous title stays.
     }
   }
 
@@ -157,7 +155,7 @@ final class NativeWindow implements WindowControl {
     try {
       await _channel.invokeMethod<bool>('setKeepAwake', on);
     } on MissingPluginException {
-      // Piattaforma senza il canale: decide il sistema.
+      // Platform without the channel: the system decides.
     }
   }
 
@@ -173,7 +171,7 @@ final class NativeWindow implements WindowControl {
     _listen();
   }
 
-  // Il canale è uno solo, e ha un solo ascoltatore.
+  // There is only one channel, and it has only one listener.
   static void Function(bool on)? _miniPlayer;
   static VoidCallback? _leftFullscreen;
 
@@ -188,22 +186,22 @@ final class NativeWindow implements WindowControl {
     }
   });
 
-  /// Tema scuro del desktop, dove Flutter non lo sa (su Linux Xfce, MATE,
-  /// LXQt…). Falso anche se non si sa.
+  /// Dark theme of the desktop, where Flutter does not know it (on Linux Xfce,
+  /// MATE, LXQt…). False also when unknown.
   static final systemDark = ValueNotifier<bool>(false);
 
-  /// Legge [systemDark] e ne segue i cambi. Solo Linux.
+  /// Reads [systemDark] and follows its changes. Linux only.
   static Future<void> watchSystemDark() async {
     _listen();
     try {
       systemDark.value =
           await _channel.invokeMethod<bool>('getSystemDark') ?? false;
     } on MissingPluginException {
-      // Resta quello che dice Flutter.
+      // What Flutter says stands.
     }
   }
 
-  /// [mode], tenendo conto di [systemDark].
+  /// [mode], taking [systemDark] into account.
   static ThemeMode themeFor(ThemeMode mode) =>
       mode == ThemeMode.system && systemDark.value ? ThemeMode.dark : mode;
 
@@ -212,7 +210,7 @@ final class NativeWindow implements WindowControl {
     try {
       await _channel.invokeMethod<bool>('present', true);
     } on MissingPluginException {
-      // Resta dov'è.
+      // It stays where it is.
     }
   }
 
@@ -232,12 +230,12 @@ final class NativeWindow implements WindowControl {
     try {
       await _channel.invokeMethod<bool>('setBrightness', value);
     } on MissingPluginException {
-      // Come sopra: resta la luminosità del sistema.
+      // As above: the system's brightness stays.
     }
   }
 }
 
-/// Nessuna finestra da controllare (test, anteprime).
+/// No window to control (tests, previews).
 final class NoWindow implements WindowControl {
   const NoWindow();
 

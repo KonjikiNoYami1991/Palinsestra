@@ -31,7 +31,7 @@
     return channelsOf(l.count);
   }
 
-  // ----------------------------------------------------------- richieste
+  // ------------------------------------------------------------ requests
 
   const reason = (e) => (e.status ? e.message : 'Il servizio interno dell\'app non parte: chiudi e riapri Palinsestra.');
 
@@ -204,7 +204,7 @@
     return await send('https://' + address, false) || send('http://' + address, true);
   }
 
-  // ------------------------------------------------------------- playlist
+  // ------------------------------------------------------------ playlists
 
   function home() {
     page({
@@ -665,7 +665,7 @@
     });
   }
 
-  // ----------------------------------------------------------- cronologia
+  // -------------------------------------------------------------- history
 
   function when(at) {
     const d = new Date(at), today = new Date(), time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });

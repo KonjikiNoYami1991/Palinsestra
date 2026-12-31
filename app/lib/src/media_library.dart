@@ -15,8 +15,9 @@ import 'playback.dart';
 import 'server_recorder.dart';
 import 'settings.dart';
 
-/// Un film o un episodio guardato (o da guardare: il prossimo di una serie).
-/// Non contiene mai l'indirizzo del flusso, che ha dentro la password.
+/// A film or episode that was watched (or is to be watched: the next one of a
+/// series). It never contains the stream's address, which has the password
+/// inside.
 @immutable
 class WatchEntry {
   const WatchEntry({
@@ -39,11 +40,11 @@ class WatchEntry {
 
   final String sourceId;
 
-  /// [MediaKind.series] = un episodio.
+  /// [MediaKind.series] = an episode.
   final MediaKind kind;
   final int id;
 
-  /// Titolo del film o dell'episodio.
+  /// Title of the film or episode.
   final String title;
   final int? seriesId;
   final String? seriesName;
@@ -56,19 +57,19 @@ class WatchEntry {
   final Duration? duration;
   final bool watched;
 
-  /// Ultima volta che è cambiato.
+  /// Last time it changed.
   final DateTime at;
 
   String get key => keyOf(sourceId, kind, id);
   static String keyOf(String source, MediaKind kind, int id) =>
       '${MediaLibrary.keyPrefix}$source/${kind.name}/$id';
 
-  /// `Serie · S1 E3 · Titolo`, o il titolo del film.
+  /// `Series · S1 E3 · Title`, or the film's title.
   String get label => seriesName == null
       ? title
       : '$seriesName · S${season ?? 1} E${number ?? 1} · $title';
 
-  /// Parte già vista, da 0 a 1.
+  /// Part already watched, from 0 to 1.
   double get progress {
     final total = duration?.inMilliseconds ?? 0;
     return watched
@@ -78,7 +79,7 @@ class WatchEntry {
         : (position.inMilliseconds / total).clamp(0, 1).toDouble();
   }
 
-  /// Il film, o la serie dell'episodio.
+  /// The film, or the episode's series.
   MediaTitle get mediaTitle => MediaTitle(
     sourceId: sourceId,
     kind: kind,
@@ -171,7 +172,7 @@ class WatchEntry {
   }
 }
 
-/// Visti e "La mia lista" di un utente dell'app.
+/// What an app user has watched, and "My list".
 class _Shelf {
   final entries = <String, WatchEntry>{};
   final list = <String, MediaTitle>{};
@@ -229,7 +230,7 @@ class _Shelf {
   }
 }
 
-/// Dove si era rimasti nel catalogo: riaprendolo si ritrova uguale.
+/// Where the catalogue was left: it is found the same when reopened.
 class MediaBrowse {
   String? sourceId;
   MediaKind kind = MediaKind.movie;
@@ -239,21 +240,21 @@ class MediaBrowse {
   MediaSort sort = MediaSort.server;
 }
 
-/// Quello che si sta guardando dal catalogo.
+/// What is being watched from the catalogue.
 class _Playing {
   _Playing(this.entry, this.series, this.queue);
 
   final WatchEntry entry;
 
-  /// La serie e tutti i suoi episodi in fila (vuoto per un film).
+  /// The series and all its episodes in a row (empty for a film).
   final MediaTitle? series;
   final List<MediaEpisode> queue;
 
   int get index => queue.indexWhere((e) => e.id == entry.id);
 }
 
-/// Film e serie degli accessi Xtream Codes: catalogo, riproduzione, ripresa
-/// dal punto in cui si era arrivati e "La mia lista", per ogni utente.
+/// Films and series of the Xtream Codes accounts: catalogue, playback, resuming
+/// from the point reached and "My list", for each user.
 class MediaLibrary extends ChangeNotifier {
   MediaLibrary({
     required this.library,
@@ -302,7 +303,7 @@ class MediaLibrary extends ChangeNotifier {
     return m;
   }
 
-  /// Le chiavi dei film e degli episodi cominciano così: non sono canali.
+  /// Film and episode keys start like this: they are not channels.
   static const keyPrefix = 'media:';
   static bool isMedia(ChannelNode? c) =>
       c != null && c.key.value.startsWith(keyPrefix);
@@ -319,10 +320,10 @@ class MediaLibrary extends ChangeNotifier {
   final Duration tick;
   final Duration seekRetry;
 
-  /// Attesa prima di mandare al server i film visti.
+  /// Wait before sending the watched films to the server.
   final Duration settle;
 
-  /// Il server tiene in comune anche i film visti? (`null` = sì.)
+  /// Does the server also share the watched films? (`null` = yes.)
   final bool Function()? shared;
   final browse = MediaBrowse();
 
@@ -331,9 +332,10 @@ class MediaLibrary extends ChangeNotifier {
   _Shelf get _shelf => _shelves.putIfAbsent(_user, _Shelf.new);
   late final StreamSubscription<void> _ended;
 
-  // -------------------------------------------------------------- catalogo
+  // ------------------------------------------------------------- catalogue
 
-  /// Accessi Xtream Codes accesi, e server Palinsestra che hanno film.
+  /// Xtream Codes accounts that are on, and Palinsestra servers that have
+  /// films.
   List<PlaylistSource> get sources => [
     for (final s in library.sources)
       if (s.enabled &&
@@ -342,7 +344,7 @@ class MediaLibrary extends ChangeNotifier {
         s,
   ];
 
-  /// Server Palinsestra con dei film: sorgente → indirizzo e token.
+  /// Palinsestra servers with films: source → address and token.
   final _servers = <String, ConnectedServer>{};
   String _checked = '';
   Timer? _checking;
@@ -350,7 +352,7 @@ class MediaLibrary extends ChangeNotifier {
   void _onLibrary() {
     notifyListeners();
     if (_disposed) return;
-    // Le playlist di un server si aggiornano ogni ora: si guarda anche allora.
+    // A server's playlists update every hour: this is checked then too.
     final now = [
       for (final s in library.sources)
         if (s.enabled && XtreamLogin.maybeServer(s.location)) s.id,
@@ -361,7 +363,7 @@ class MediaLibrary extends ChangeNotifier {
     unawaited(checkServers());
   }
 
-  /// Quali server hanno film e serie, e i loro cataloghi.
+  /// Which servers have films and series, and their catalogues.
   Future<void> checkServers() async {
     _checking?.cancel();
     if (_disposed) return;
@@ -375,7 +377,7 @@ class MediaLibrary extends ChangeNotifier {
             .firstOrNull;
         if (source == null || _disposed) continue;
         await update(source);
-        // Un server senza film non ha una pagina da mostrare, né errori.
+        // A server without films has no page to show, nor errors.
         var titles = 0;
         for (final kind in MediaKind.values) {
           titles += await count(CatalogQuery(sourceId: source.id, kind: kind));
@@ -394,7 +396,7 @@ class MediaLibrary extends ChangeNotifier {
     }
     if (_disposed) return;
     notifyListeners();
-    // Film aggiunti al server più tardi.
+    // Films added to the server later.
     if (_checked.contains('\n')) {
       _checking = Timer(const Duration(hours: 1), checkServers);
     }
@@ -408,8 +410,8 @@ class MediaLibrary extends ChangeNotifier {
   bool loading(String sourceId) => _loading.contains(sourceId);
   String? error(String sourceId) => _errors[sourceId];
 
-  // Le funzioni per l'altro isolate si creano qui, così non si portano dietro
-  // altro.
+  // The functions for the other isolate are created here, so they carry nothing
+  // else along.
   static FutureOr<DateTime?> Function(AppServices) _loadedAt(String id) =>
       (s) => s.media.catalog.loadedAt(id);
   static FutureOr<void> Function(AppServices) _refresh(PlaylistSource src) =>
@@ -450,7 +452,7 @@ class MediaLibrary extends ChangeNotifier {
     required int limit,
   }) => library.backend.run(_titles(q, offset, limit));
 
-  /// Lancia [XtreamException] se la sorgente non c'è più o non risponde.
+  /// Throws [XtreamException] if the source is gone or does not answer.
   Future<MediaDetails> details(MediaTitle t) =>
       library.backend.run(_details(_need(t.sourceId), t.kind, t.id));
 
@@ -458,14 +460,14 @@ class MediaLibrary extends ChangeNotifier {
       source(id) ??
       (throw const XtreamException('Questa playlist è spenta o eliminata'));
 
-  /// Scarica il catalogo di [s] se manca o è vecchio (o se [force]). `true`
-  /// se è cambiato.
+  /// Downloads the catalogue of [s] if it is missing or old (or if [force]).
+  /// `true` if it has changed.
   Future<bool> update(PlaylistSource s, {bool force = false}) async {
     if (_loading.contains(s.id)) return false;
     if (!force) {
       final at = await library.backend.run(_loadedAt(s.id));
-      // La playlist di un server si rilegge ogni ora, ma un catalogo può essere
-      // molto più grande.
+      // A server's playlist is read again every hour, but a catalogue can be
+      // much larger.
       final every = XtreamLogin.isSource(s.location)
           ? s.refreshInterval
           : const Duration(hours: 6);
@@ -491,12 +493,12 @@ class MediaLibrary extends ChangeNotifier {
     return false;
   }
 
-  // ---------------------------------------------------- visti e la mia lista
+  // ----------------------------------------------------- watched and my list
 
   WatchEntry? entry(String sourceId, MediaKind kind, int id) =>
       _shelf.entries[WatchEntry.keyOf(sourceId, kind, id)];
 
-  /// Ultimo episodio toccato di una serie.
+  /// Last episode touched of a series.
   WatchEntry? lastOf(MediaTitle series) {
     WatchEntry? last;
     for (final e in _shelf.entries.values) {
@@ -509,8 +511,8 @@ class MediaLibrary extends ChangeNotifier {
     return last;
   }
 
-  /// Film a metà ed episodi da riprendere, dal più recente; di ogni serie
-  /// solo l'ultimo toccato.
+  /// Half-watched films and episodes to resume, most recent first; only the
+  /// last one touched of each series.
   List<WatchEntry> get continueWatching {
     final open = {for (final s in sources) s.id};
     final all = _shelf.entries.values.toList()
@@ -525,7 +527,8 @@ class MediaLibrary extends ChangeNotifier {
     ];
   }
 
-  /// La toglie da "Continua a guardare" (tutta la serie, se è un episodio).
+  /// Removes it from "Continue watching" (the whole series, if it is an
+  /// episode).
   void forget(WatchEntry e) {
     _shelf.entries.removeWhere((k, v) {
       final gone =
@@ -569,12 +572,12 @@ class MediaLibrary extends ChangeNotifier {
     _changed();
   }
 
-  // ------------------------------------------- in comune tramite il server
+  // --------------------------------------------- shared through the server
 
-  /// Tolti qui e non ancora detti al server: sorgente → parte → voce.
+  /// Removed here and not yet told to the server: source → part → entry.
   final _gone = <String, Map<String, Map<String, Map<String, Object?>>>>{};
 
-  /// Aggiunti a "La mia lista" e non ancora mandati.
+  /// Added to "My list" and not sent yet.
   final _added = <String, Set<String>>{};
   final _sending = <String, Timer>{};
   final _syncing = <String>{};
@@ -598,8 +601,8 @@ class MediaLibrary extends ChangeNotifier {
     };
   }
 
-  /// I visti stanno insieme a quelli degli altri dispositivi solo per il
-  /// primo utente dell'app: il server ne conosce uno solo per indirizzo.
+  /// What was watched is shared with the other devices only for the app's first
+  /// user: the server knows just one per address.
   bool get _canShare =>
       (shared?.call() ?? true) && settings.users.firstOrNull?.id == _user;
 
@@ -611,8 +614,8 @@ class MediaLibrary extends ChangeNotifier {
     }
   }
 
-  /// Manda i visti cambiati qui e prende quelli cambiati altrove; di ogni voce
-  /// vale la più recente.
+  /// Sends what changed here and takes what changed elsewhere; the most recent
+  /// version of each entry wins.
   Future<void> syncViewing(String sourceId) async {
     final server = _servers[sourceId];
     if (server == null || !_canShare || !_syncing.add(sourceId)) return;
@@ -628,7 +631,8 @@ class MediaLibrary extends ChangeNotifier {
           DateTime.tryParse('${j?['at']}') ?? DateTime(0);
       final there = {for (final j in now.entries) keyOf(j): j};
       final listed = {for (final j in now.list) keyOf(j): j};
-      // Le ore del server hanno i millesimi: sotto non c'è differenza.
+      // The server's times have milliseconds: below that there is no
+      // difference.
       const same = Duration(milliseconds: 1);
       final entries = [
         ...?gone['entries']?.values,
@@ -656,7 +660,7 @@ class MediaLibrary extends ChangeNotifier {
             },
       ];
       for (final p in [entries, list]) {
-        // Il server accetta al massimo 4 MB: il resto al giro dopo.
+        // The server accepts at most 4 MB: the rest goes in the next round.
         if (p.length > 2000) p.removeRange(2000, p.length);
       }
       if (entries.isNotEmpty || list.isNotEmpty) {
@@ -665,7 +669,7 @@ class MediaLibrary extends ChangeNotifier {
       }
       _receive(sourceId, now.entries, now.list);
     } on ServerLinkException {
-      // Si riprova alla prossima modifica: ciò che si è tolto non si perde.
+      // Retried at the next change: what was removed is not lost.
       for (final MapEntry(key: part, :value) in gone.entries) {
         final mine = (_gone[sourceId] ??= {})[part] ??= {};
         for (final e in value.entries) {
@@ -733,10 +737,10 @@ class MediaLibrary extends ChangeNotifier {
     _receiving = false;
   }
 
-  // ---------------------------------------------------------- riproduzione
+  // -------------------------------------------------------------- playback
 
-  /// Che cosa c'è dietro ogni voce aperta in questa sessione: "ultimo canale"
-  /// può riaprirne una vecchia.
+  /// What is behind each entry opened in this session: "last channel" can
+  /// reopen an old one.
   final _known = <ChannelKey, _Playing>{};
   _Playing? get _playing => _known[playback.channel?.key];
 
@@ -790,7 +794,7 @@ class MediaLibrary extends ChangeNotifier {
     fromStart,
   );
 
-  /// Riprende da "Continua a guardare".
+  /// Resumes from "Continue watching".
   Future<void> resume(WatchEntry e) async {
     if (e.seriesId == null) return _play(_Playing(e, null, const []), false);
     final series = e.mediaTitle;
@@ -798,18 +802,19 @@ class MediaLibrary extends ChangeNotifier {
     try {
       queue = [for (final s in (await details(series)).seasons) ...s.episodes];
     } on Object {
-      // Senza elenco si guarda lo stesso; manca solo "Prossimo episodio".
+      // Without the list it can be watched anyway; only "Next episode" is
+      // missing.
     }
     return _play(_Playing(e, series, queue), false);
   }
 
-  /// Lancia [XtreamException] se non si può comporre l'indirizzo.
+  /// Throws [XtreamException] if the address cannot be composed.
   Future<void> _play(_Playing what, bool fromStart) async {
     final e = what.entry;
     final src = _need(e.sourceId);
     final url = await library.backend.run(_url(src, e.kind, e.id, e.format));
     final node = _node(src, e, url);
-    // Chi riguarda la stessa voce la riapre: si salva dov'era.
+    // Whoever rewatches the same entry reopens it: where it was is saved.
     await _sample();
     _known[node.key] = what;
     _fromStart = fromStart ? node.key : null;
@@ -837,7 +842,7 @@ class MediaLibrary extends ChangeNotifier {
     ]);
   }
 
-  /// L'episodio prima o dopo quello che si sta guardando.
+  /// The episode before or after the one being watched.
   MediaEpisode? neighbour(int delta) {
     final p = _playing;
     if (p == null || p.index < 0) return null;
@@ -856,22 +861,22 @@ class MediaLibrary extends ChangeNotifier {
     }
   }
 
-  // ------------------------------------------- posizione, ripresa, fine
+  // ---------------------------------------------- position, resume, end
 
-  /// Voce da cominciare da capo, anche se era a metà.
+  /// Entry to start from the beginning, even if it was halfway.
   ChannelKey? _fromStart;
   ChannelKey? _watching;
   PlaybackState _state = PlaybackState.idle;
 
-  /// Cresce a ogni apertura; [_ready] = la posizione è quella vera (la
-  /// ripresa è già avvenuta).
+  /// Grows at every opening; [_ready] = the position is the real one (resuming
+  /// has already happened).
   int _session = 0;
   bool _ready = false;
   Timer? _tick;
   Timeline? _line;
 
-  /// Dove si era alla penultima riapertura per una caduta: se non si va
-  /// avanti non si insiste.
+  /// Where it was at the last but one reopening after a drop: without progress
+  /// there is no point insisting.
   Duration? _droppedAt;
 
   void _onPlayback() {
@@ -917,7 +922,7 @@ class MediaLibrary extends ChangeNotifier {
         ? Duration.zero
         : saved.position;
     if (target > const Duration(seconds: 10)) {
-      // Appena aperto il file può non sapere ancora quanto dura.
+      // Right after opening, the file may not know its duration yet.
       for (var i = 0; i < 40; i++) {
         final line = await playback.engine.timeline();
         if (session != _session) return;
@@ -934,7 +939,7 @@ class MediaLibrary extends ChangeNotifier {
     _tick = Timer.periodic(tick, (_) => unawaited(_sample()));
   }
 
-  /// Legge dove si è arrivati e lo ricorda.
+  /// Reads the point reached and remembers it.
   Future<void> _sample() async {
     final p = _playing;
     if (p == null || !_ready) return;
@@ -949,10 +954,11 @@ class MediaLibrary extends ChangeNotifier {
       if (old?.watched != true) _finish(p, total);
       return;
     }
-    // Chi riguarda dall'inizio una cosa già vista non perde subito il segno.
+    // Whoever rewatches from the start something already seen does not lose the
+    // mark right away.
     if (at < Duration(seconds: old?.watched ?? false ? 60 : 10)) return;
     if (old != null && !old.watched && (old.position - at).abs() < tick ~/ 2) {
-      return; // in pausa
+      return; // paused
     }
     _shelf.entries[p.entry.key] = p.entry.copyWith(
       position: at,
@@ -974,7 +980,7 @@ class MediaLibrary extends ChangeNotifier {
     final series = p.series;
     final next = p.index < 0 ? null : p.queue.elementAtOrNull(p.index + 1);
     if (series != null && next != null) {
-      // Il prossimo compare in "Continua a guardare".
+      // The next one appears in "Continue watching".
       final e = episodeEntry(series, next);
       if (!e.watched) {
         _shelf.entries[e.key] = e.copyWith(
@@ -985,7 +991,7 @@ class MediaLibrary extends ChangeNotifier {
     _changed();
   }
 
-  /// Fine del file: davvero in fondo, o la connessione è caduta prima.
+  /// End of the file: really at the end, or the connection dropped earlier.
   Future<void> _onEnded() async {
     final p = _playing;
     if (p == null || playback.state != PlaybackState.playing) return;
@@ -1001,10 +1007,10 @@ class MediaLibrary extends ChangeNotifier {
     }
     if (_droppedAt case final d? when line.position - d < tick * 6) return;
     _droppedAt = line.position;
-    await playback.reopen(); // e si riprende da dov'era
+    await playback.reopen(); // and it resumes from where it was
   }
 
-  // --------------------------------------------------------------- salvataggi
+  // ------------------------------------------------------------------- saving
 
   Future<void> _saving = Future.value();
   Timer? _later;
@@ -1013,14 +1019,14 @@ class MediaLibrary extends ChangeNotifier {
     notifyListeners();
     _sendSoon();
     if (file == null || _disposed) return;
-    // Mentre si guarda cambia ogni pochi secondi: si scrive meno spesso.
+    // While watching it changes every few seconds: write less often.
     _later ??= Timer(const Duration(seconds: 15), () {
       _later = null;
       _saving = _saving.then((_) => _save());
     });
   }
 
-  /// Scrive subito, con la posizione attuale (uscita, backup).
+  /// Writes right away, with the current position (exit, backup).
   Future<void> flush() async {
     await _sample();
     _later?.cancel();
@@ -1055,7 +1061,7 @@ class MediaLibrary extends ChangeNotifier {
       );
       await tmp.rename(f.path);
     } on FileSystemException {
-      // Non salvato: vale per questa sessione.
+      // Not saved: it holds for this session.
     }
   }
 

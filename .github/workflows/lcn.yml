@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Numeri LCN: controlla se le fonti ufficiali sono cambiate rispetto a data/lcn/. Non scrive nulla:
-# per aggiornare, in locale, `python3 tools/lcn/feed.py` e poi `dart tools/embed_tv.dart`.
+# LCN numbers: checks whether the official sources have changed compared to data/lcn/. It writes
+# nothing:
+# to update, run `python3 tools/lcn/feed.py` locally and then `dart tools/embed_tv.dart`.
 name: lcn
 
-# Solo avvio a mano: niente controlli automatici, niente mail.
+# Manual start only: no automatic checks, no emails.
 on:
   workflow_dispatch:
 

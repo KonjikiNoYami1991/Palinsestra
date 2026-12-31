@@ -3,38 +3,38 @@
 
 import 'package:library_core/library_core.dart';
 
-/// Stato della guida per una voce della playlist.
+/// Guide state for a playlist entry.
 enum CoverageStatus {
-  /// La guida c'è e copre le prossime ore.
+  /// The guide is there and covers the next hours.
   covered,
 
-  /// La guida c'è ma finisce presto (va aggiornata).
+  /// The guide is there but ends soon (it needs updating).
   ending,
 
-  /// Il canale è nella guida, ma i programmi sono finiti.
+  /// The channel is in the guide, but its programmes are over.
   expired,
 
-  /// Ha un `tvg-id` che nessuna guida conosce.
+  /// It has a `tvg-id` that no guide knows.
   unknownId,
 
-  /// Senza `tvg-id` (né abbinamento a mano).
+  /// Without `tvg-id` (nor a manual match).
   noId;
 
   bool get hasGuide => this == covered || this == ending;
 }
 
-/// Canale della guida proposto per una voce (abbinamento per nome).
+/// Guide channel suggested for an entry (matching by name).
 class EpgSuggestion {
   const EpgSuggestion(this.id, this.name, {required this.hasData});
 
   final String id;
   final String name;
 
-  /// Ha programmi da adesso in poi.
+  /// It has programmes from now on.
   final bool hasData;
 }
 
-/// Una voce della playlist con il suo stato nella guida.
+/// A playlist entry with its state in the guide.
 class CoverageItem {
   const CoverageItem({
     required this.key,
@@ -51,35 +51,35 @@ class CoverageItem {
   final String title;
   final String? group;
 
-  /// Id usato per la guida (`tvg-id` o abbinamento a mano), minuscolo.
+  /// Id used for the guide (`tvg-id` or manual match), lower case.
   final String? epgId;
   final bool linked;
   final CoverageStatus status;
 
-  /// Fine dell'ultimo programma in guida.
+  /// End of the last programme in the guide.
   final DateTime? until;
   final List<EpgSuggestion> suggestions;
 
-  /// Un solo canale della guida con lo stesso nome e con programmi:
-  /// abbinamento proposto anche in blocco ("abbina i suggerimenti sicuri").
+  /// A single guide channel with the same name and with programmes: the match
+  /// is suggested in bulk too ("match the safe suggestions").
   EpgSuggestion? get sureSuggestion =>
       suggestions.length == 1 && suggestions.single.hasData
       ? suggestions.single
       : null;
 }
 
-/// Copertura EPG di una playlist.
+/// EPG coverage of a playlist.
 class EpgCoverage {
   const EpgCoverage(this.items, {required this.guideChannels});
 
   final List<CoverageItem> items;
 
-  /// Canali presenti nelle guide caricate (0 = nessuna guida).
+  /// Channels present in the loaded guides (0 = no guide).
   final int guideChannels;
 
   int count(CoverageStatus s) => items.where((i) => i.status == s).length;
 
-  /// Quota di voci con la guida (0–1).
+  /// Share of entries with a guide (0–1).
   double get ratio => items.isEmpty
       ? 0
       : items.where((i) => i.status.hasGuide).length / items.length;
@@ -88,20 +88,20 @@ class EpgCoverage {
       items.where((i) => !i.status.hasGuide && i.sureSuggestion != null);
 }
 
-/// Canale della guida, in forma leggera: id e nomi.
+/// Guide channel, in a light form: id and names.
 typedef GuideChannel = ({String id, List<String> names});
 
-/// Chiave per l'abbinamento per nome: chiave del nome senza spazi né
-/// segni (`Rai 1 HD` → `rai1`, `rai1.it` → `rai1`), senza maiuscole.
+/// Key for matching by name: the name's key without spaces or signs (`Rai 1 HD`
+/// → `rai1`, `rai1.it` → `rai1`), in lower case.
 String guideNameKey(String s, NameNormalizer n) => n
     .channelKey(s)
     .toLowerCase()
     .replaceAll(RegExp(r'[^\p{L}\p{N}+]', unicode: true), '');
 
-/// Calcola la copertura delle voci [variants] di una playlist.
+/// Computes the coverage of the entries [variants] of a playlist.
 ///
-/// [guideEnds]: fine della guida per id (minuscolo), vedi `EpgStore.guideEnds`.
-/// Una guida che finisce entro [soon] da [now] è "in scadenza".
+/// [guideEnds]: end of the guide by id (lower case), see `EpgStore.guideEnds`.
+/// A guide that ends within [soon] of [now] is "expiring".
 EpgCoverage computeEpgCoverage({
   required Iterable<ChannelVariant> variants,
   required Map<String, DateTime> guideEnds,

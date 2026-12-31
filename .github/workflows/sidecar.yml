@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Controllo del sidecar WorldLiveTV (Python): formato, analisi e test senza rete.
+# Checks for the WorldLiveTV sidecar (Python): format, analysis and tests without network.
 name: sidecar
 
-# Solo avvio a mano, per non mandare una mail a ogni push fallito. Il repository è pubblico: i runner standard sono
-# gratuiti. Per riaccendere i controlli automatici togli il «# » alle righe qui sotto.
+# Manual start only, so that a failed push does not send an email every time. The repository is public: standard
+# runners are free. To turn automatic checks back on, remove the "# " from the lines below.
 on:
   # push:
   #   branches: [main]

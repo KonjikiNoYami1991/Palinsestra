@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Aggiornamento adattivo delle playlist da link.
+/// Adaptive update of link playlists.
 ///
-/// L'intervallo scelto dall'utente ([base]) è il punto di partenza: a ogni
-/// controllo riuscito il programma guarda se il contenuto è davvero cambiato
-/// e regola il prossimo intervallo:
-/// - **cambiata** → controlla più spesso (intervallo × [faster]);
-/// - **uguale** (304, oppure stessi byte riscaricati) → più di rado
-///   (intervallo × [slower]).
+/// The interval chosen by the user ([base]) is the starting point: at every
+/// successful check the program looks at whether the content has really changed
+/// and adjusts the next interval:
+/// - **changed** → checks more often (interval × [faster]);
+/// - **same** (304, or the same bytes downloaded again) → less often (interval
+///   × [slower]).
 ///
-/// L'intervallo resta sempre tra `base / spread` e `base × spread`, e comunque
-/// tra [floor] e [ceiling]: una playlist che non cambia mai non viene
-/// dimenticata, una che cambia spesso non viene martellata.
+/// The interval always stays between `base / spread` and `base × spread`, and
+/// in any case between [floor] and [ceiling]: a playlist that never changes is
+/// not forgotten, one that changes often is not hammered.
 ///
-/// Se il server dichiara per quanto tempo la risposta resta valida
-/// (`Cache-Control: max-age`, `Expires`) non si controlla prima di allora
-/// (sempre entro il tetto): inutile chiedere ciò che il server ha già detto.
+/// If the server declares how long the response stays valid (`Cache-Control:
+/// max-age`, `Expires`) no check happens before then (always within the
+/// ceiling): no point asking what the server has already said.
 final class AdaptiveRefresh {
   const AdaptiveRefresh({
     this.floor = const Duration(minutes: 30),
@@ -26,34 +26,33 @@ final class AdaptiveRefresh {
     this.slower = 1.5,
   });
 
-  /// Limiti assoluti, qualunque sia l'intervallo scelto.
+  /// Absolute limits, whatever interval is chosen.
   final Duration floor;
   final Duration ceiling;
 
-  /// Di quanto l'intervallo può allontanarsi da quello scelto (in più e in
-  /// meno).
+  /// How far the interval can move from the chosen one (up and down).
   final num spread;
   final num faster;
   final num slower;
 
-  /// Intervallo più breve e più lungo ammessi per [base].
+  /// Shortest and longest intervals allowed for [base].
   ({Duration min, Duration max}) bounds(Duration base) {
     var min = base * (1 / spread);
     var max = base * spread;
     if (min < floor) min = floor;
     if (max > ceiling) max = ceiling;
-    // Un intervallo scelto fuori dai limiti assoluti resta rispettato.
+    // A chosen interval outside the absolute limits is still respected.
     if (min > base) min = base;
     if (max < base) max = base;
     return (min: min, max: max);
   }
 
-  /// Intervallo da usare ora: quello imparato ([learned]) riportato nei
-  /// limiti di [base] (l'utente può aver cambiato l'intervallo nel frattempo).
+  /// Interval to use now: the learned one ([learned]) brought within the limits
+  /// of [base] (the user may have changed the interval in the meantime).
   Duration effective(Duration base, Duration? learned) =>
       _clamp(learned ?? base, bounds(base));
 
-  /// Prossimo intervallo dopo un controllo riuscito.
+  /// Next interval after a successful check.
   Duration next({
     required Duration base,
     required Duration? current,
@@ -73,10 +72,10 @@ final class AdaptiveRefresh {
       d < b.min ? b.min : (d > b.max ? b.max : d);
 }
 
-/// Per quanto il server dichiara valida la risposta: `max-age` di
-/// `Cache-Control`, altrimenti `Expires` rispetto a `Date` (o a [now]).
-/// `null` se non lo dice, o se chiede di non tenerla (`no-cache`,
-/// `no-store`, `must-revalidate` con `max-age=0`).
+/// For how long the server declares the response valid: `max-age` in
+/// `Cache-Control`, otherwise `Expires` relative to `Date` (or to [now]).
+/// `null` if it does not say, or if it asks not to keep it (`no-cache`,
+/// `no-store`, `must-revalidate` with `max-age=0`).
 Duration? serverFreshness({
   String? cacheControl,
   String? expires,
@@ -89,7 +88,7 @@ Duration? serverFreshness({
     ];
     if (parts.contains('no-cache') || parts.contains('no-store')) return null;
     for (final p in parts) {
-      // s-maxage vale per le cache condivise, non per noi.
+      // s-maxage is for shared caches, not for us.
       if (p.startsWith('max-age=')) {
         final s = int.tryParse(p.substring(8).replaceAll('"', ''));
         if (s == null) return null;
@@ -120,8 +119,8 @@ const _months = {
   'dec': 12,
 };
 
-/// Data HTTP nel formato standard (`Sun, 06 Nov 1994 08:49:37 GMT`).
-/// Formati vecchi o sbagliati: `null` (meglio ignorarli che indovinare).
+/// HTTP date in the standard format (`Sun, 06 Nov 1994 08:49:37 GMT`). Old or
+/// wrong formats: `null` (better to ignore them than to guess).
 DateTime? _httpDate(String s) {
   final m = RegExp(
     r'^\w{3}, (\d{2}) (\w{3}) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$',

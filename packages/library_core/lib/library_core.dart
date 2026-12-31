@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Modello della libreria canali di Palinsestra.
+/// Palinsestra's channel library model.
 library;
 
 export 'package:storage_core/storage_core.dart' show RetryBackoff;

@@ -38,8 +38,8 @@ target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
-# WebView2 (canali protetti): intestazioni e caricatore inclusi in third_party/. Il motore vero e' quello
-# di Windows, non lo distribuiamo.
+# WebView2 (protected channels): headers and loader included in third_party/. The real engine is Windows'
+# own, we do not distribute it.
 target_include_directories(${BINARY_NAME} SYSTEM PRIVATE "${CMAKE_SOURCE_DIR}/../../third_party/webview2")
 
 # Run the Flutter tool portions of the build. This must not be removed.

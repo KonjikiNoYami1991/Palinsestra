@@ -11,12 +11,11 @@ import '../device_class.dart';
 import '../key_bindings.dart';
 import '../settings.dart';
 
-/// Interfaccia da divano, per chi ha in mano solo un telecomando.
+/// Couch interface, for those with only a remote control in hand.
 ///
-/// Quando è attiva: scritte della stessa grandezza su ogni TV e box,
-/// frecce che non restano mai incastrate, pressione lunga di OK come
-/// scorciatoia. Il tasto ☰ apre le opzioni della voce evidenziata sempre,
-/// anche con una tastiera.
+/// When it is active: text of the same size on every TV and box, arrows that
+/// never get stuck, long press of OK as a shortcut. The ☰ key always opens the
+/// options of the highlighted entry, with a keyboard too.
 class TvScope extends StatefulWidget {
   const TvScope({super.key, required this.mode, required this.child});
 
@@ -26,13 +25,13 @@ class TvScope extends StatefulWidget {
   static bool of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_Tv>()?.active ?? false;
 
-  /// Quanto si tiene premuto OK per la scorciatoia.
+  /// How long OK is held for the shortcut.
   static const hold = Duration(milliseconds: 500);
 
-  /// Larghezza di riferimento: quella di una TV Full HD o 4K con Android TV.
+  /// Reference width: that of a Full HD or 4K TV with Android TV.
   static const width = 960.0;
 
-  /// Margine dai bordi, che alcune TV tagliano (circa il 3%).
+  /// Margin from the edges, which some TVs crop (about 3%).
   static const margin = EdgeInsets.symmetric(horizontal: 28, vertical: 16);
 
   @override
@@ -40,7 +39,7 @@ class TvScope extends StatefulWidget {
 }
 
 class _TvScopeState extends State<TvScope> {
-  /// Il contenuto si sposta, non si ricrea, quando cambia la modalità.
+  /// The content moves, it is not recreated, when the mode changes.
   final _content = GlobalKey();
 
   bool get _active => switch (widget.mode) {
@@ -62,8 +61,8 @@ class _TvScopeState extends State<TvScope> {
     super.dispose();
   }
 
-  // OK tenuto premuto. Un orologio, e non le ripetizioni del tasto: certi
-  // telecomandi non ne mandano.
+  // OK held down. A clock, and not the key's repeats: some remote controls do
+  // not send any.
   LogicalKeyboardKey? _held;
   VoidCallback? _short;
   Timer? _timer;
@@ -78,7 +77,7 @@ class _TvScopeState extends State<TvScope> {
           _short?.call();
         }
       }
-      return KeyEventResult.handled; // anche le ripetizioni
+      return KeyEventResult.handled; // repeats too
     }
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     _timer?.cancel();
@@ -92,7 +91,7 @@ class _TvScopeState extends State<TvScope> {
     }
     if (!_active || !okKeys.contains(k)) return KeyEventResult.ignored;
     if (focus is FocusScopeNode) {
-      // Una finestra appena aperta: OK mostra da dove si comincia.
+      // A window just opened: OK shows where to start.
       focus.nextFocus();
       return KeyEventResult.handled;
     }
@@ -105,8 +104,8 @@ class _TvScopeState extends State<TvScope> {
     return KeyEventResult.handled;
   }
 
-  /// Che cosa fa la voce evidenziata. Con [options] si risale fino alla
-  /// prima che ha delle opzioni (da un pulsante alla sua riga).
+  /// What the highlighted entry does. With [options] it goes up to the first
+  /// one that has options (from a button to its row).
   static ({VoidCallback? onTap, VoidCallback? onLongPress})? _target(
     BuildContext? context, {
     bool options = false,
@@ -133,8 +132,8 @@ class _TvScopeState extends State<TvScope> {
     if (!_active) return _Tv(active: false, child: content);
     final media = MediaQuery.of(context);
     final wide = media.size.width / TvScope.width;
-    // Molti box dicono di avere uno schermo da scrivania, con scritte
-    // minuscole viste dal divano: si riporta tutto alla misura di una TV.
+    // Many boxes say they have a desktop screen, with tiny text when seen from
+    // the couch: everything is brought back to TV size.
     final k = wide > 1.1 ? wide : 1.0;
     final size = media.size / k;
     return _Tv(
@@ -151,7 +150,7 @@ class _TvScopeState extends State<TvScope> {
           ),
           viewInsets: media.viewInsets / k,
           viewPadding: media.viewPadding / k,
-          // I cursori usano solo ←/→ e lasciano passare su e giù.
+          // Sliders use only ←/→ and let up and down through.
           navigationMode: NavigationMode.directional,
         ),
         child: FittedBox(
@@ -161,7 +160,7 @@ class _TvScopeState extends State<TvScope> {
             child: Actions(
               actions: {DirectionalFocusIntent: _MoveOrScroll()},
               child: Shortcuts(
-                // Su e giù escono anche dai campi di testo.
+                // Up and down also leave text fields.
                 shortcuts: const {
                   SingleActivator(
                     LogicalKeyboardKey.arrowUp,
@@ -195,9 +194,9 @@ class _Tv extends InheritedWidget {
   bool updateShouldNotify(_Tv old) => old.active != active;
 }
 
-/// Zona che risponde al telecomando senza essere un pulsante (il video,
-/// l'elenco dei canali, la griglia della guida): [onKey] per le frecce, [onTap]
-/// per OK, [onLongPress] per OK tenuto premuto o ☰.
+/// Area that answers the remote control without being a button (the video, the
+/// channel list, the guide grid): [onKey] for the arrows, [onTap] for OK,
+/// [onLongPress] for OK held down or ☰.
 class RemoteTarget extends StatelessWidget {
   const RemoteTarget({
     super.key,
@@ -212,7 +211,7 @@ class RemoteTarget extends StatelessWidget {
   final FocusNode? focusNode;
   final bool autofocus;
 
-  /// Tasto premuto o ripetuto; vero = usato.
+  /// Key pressed or repeated; true = used.
   final bool Function(LogicalKeyboardKey key)? onKey;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
@@ -226,7 +225,7 @@ class RemoteTarget extends StatelessWidget {
     child: Focus(
       focusNode: focusNode,
       autofocus: autofocus,
-      // Grande quanto lo schermo: le frecce non devono finirci.
+      // As large as the screen: the arrows must not end up there.
       skipTraversal: true,
       onKeyEvent: (node, e) =>
           e is! KeyUpEvent &&
@@ -239,8 +238,8 @@ class RemoteTarget extends StatelessWidget {
   );
 }
 
-/// Sposta l'evidenziazione o, se in quella direzione non c'è niente, scorre
-/// la pagina: altrimenti un testo lungo non si leggerebbe tutto.
+/// Moves the highlight or, if there is nothing in that direction, scrolls the
+/// page: otherwise a long text could not be read in full.
 class _MoveOrScroll extends DirectionalFocusAction {
   @override
   void invoke(DirectionalFocusIntent intent) {
@@ -280,12 +279,12 @@ class _MoveOrScroll extends DirectionalFocusAction {
   }
 }
 
-/// Prima riga da disegnare perché quella scelta stia nel mezzo, quando si
-/// può: gli elenchi della TV disegnano solo le righe che si vedono.
+/// First row to draw so that the chosen one is in the middle, when possible: TV
+/// lists only draw the visible rows.
 int firstRow({required int selected, required int count, required int rows}) =>
     (selected - rows ~/ 2).clamp(0, math.max(0, count - rows));
 
-/// Ora corrente, in alto sopra il video e nella guida.
+/// Current time, at the top over the video and in the guide.
 class TvClock extends StatefulWidget {
   const TvClock({super.key, this.now = DateTime.now});
 

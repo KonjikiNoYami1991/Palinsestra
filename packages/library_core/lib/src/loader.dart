@@ -18,37 +18,37 @@ import 'source.dart';
 import 'store.dart';
 import 'xtream.dart';
 
-/// Da dove arriva la playlist restituita da [PlaylistLoader.load].
+/// Where the playlist returned by [PlaylistLoader.load] comes from.
 enum LoadOrigin {
-  /// Scaricata ora (contenuto nuovo o primo download).
+  /// Downloaded now (new content or first download).
   downloaded,
 
-  /// Il server ha risposto `304`: copia in cache, ancora valida.
+  /// The server answered `304`: cached copy, still valid.
   notModified,
 
-  /// Letta dal file locale.
+  /// Read from the local file.
   file,
 
-  /// Sorgente non raggiungibile o non valida: si usa l'**ultima copia
-  /// valida** in cache. L'errore è in [SourceLoad.error].
+  /// Source unreachable or not valid: the **last valid copy** in the cache is
+  /// used. The error is in [SourceLoad.error].
   cache,
 }
 
-/// Risultato del caricamento di una sorgente.
+/// Result of loading a source.
 final class SourceLoad {
   const SourceLoad(this.playlist, this.origin, {this.error});
 
   final LoadedPlaylist playlist;
   final LoadOrigin origin;
 
-  /// Errore che ha fatto ripiegare sulla cache (solo con [LoadOrigin.cache]).
+  /// Error that made it fall back on the cache (only with [LoadOrigin.cache]).
   final Object? error;
 
   PlaylistSource get source => playlist.source;
   bool get isFallback => origin == LoadOrigin.cache;
 }
 
-/// Sorgente impossibile da caricare e senza una copia valida in cache.
+/// Source impossible to load and without a valid copy in the cache.
 final class SourceLoadException implements Exception {
   const SourceLoadException(this.sourceId, this.cause);
 
@@ -59,14 +59,16 @@ final class SourceLoadException implements Exception {
   String toString() => 'SourceLoadException($sourceId): $cause';
 }
 
-/// Risposta HTTP diversa da 200/304. L'URL è già senza credenziali.
+/// HTTP response other than 200/304. The URL already has its credentials
+/// removed.
 final class PlaylistHttpException implements IOException {
   const PlaylistHttpException(this.statusCode, this.safeUrl);
 
   final int statusCode;
   final String safeUrl;
 
-  /// `401`/`403`: credenziali sbagliate o scadute (l'interfaccia le richiede).
+  /// `401`/`403`: wrong or expired credentials (the interface asks for them
+  /// again).
   bool get isAuthError =>
       statusCode == HttpStatus.unauthorized ||
       statusCode == HttpStatus.forbidden;
@@ -75,7 +77,7 @@ final class PlaylistHttpException implements IOException {
   String toString() => 'HTTP $statusCode per $safeUrl';
 }
 
-/// L'indirizzo usa segnaposto (`{{password}}`…) che il portachiavi non ha.
+/// The address uses placeholders (`{{password}}`…) the keychain does not have.
 final class MissingCredentialsException implements Exception {
   const MissingCredentialsException(this.names);
 
@@ -85,8 +87,8 @@ final class MissingCredentialsException implements Exception {
   String toString() => 'Credenziali mancanti: ${names.join(', ')}';
 }
 
-/// Contenuto ricevuto che non è una playlist usabile (pagina HTML d'errore,
-/// risposta vuota, abbonamento scaduto…). Non sostituisce la copia buona.
+/// Content received that is not a usable playlist (HTML error page, empty
+/// response, expired subscription…). It does not replace the good copy.
 final class InvalidPlaylistException implements Exception {
   const InvalidPlaylistException(this.message);
 
@@ -96,14 +98,14 @@ final class InvalidPlaylistException implements Exception {
   String toString() => 'Playlist non valida: $message';
 }
 
-/// Aggiunge intestazioni a una richiesta (credenziali dal portachiavi,
-/// header personalizzati). Chiamata prima dell'invio.
+/// Adds headers to a request (credentials from the keychain, custom headers).
+/// Called before sending.
 typedef RequestDecorator = FutureOr<void> Function(
   PlaylistSource source,
   HttpClientRequest request,
 );
 
-/// Quello che serve di una risposta, http o ftp.
+/// What is needed from a response, http or ftp.
 typedef _Response = ({
   int status,
   String? etag,
@@ -112,20 +114,20 @@ typedef _Response = ({
   Stream<List<int>> body,
 });
 
-/// Legge le sorgenti della libreria, file locali o link remoti.
+/// Reads the library's sources, local files or remote links.
 ///
-/// - **URL:** download condizionale (`ETag` / `Last-Modified`): con `304`
-///   non si scarica nulla. Il nuovo contenuto si scrive prima in un file
-///   temporaneo, si controlla che sia una playlist vera e solo allora
-///   sostituisce la copia in cache (rinomina atomica).
-/// - **File:** letti dal disco; [hasChanged] confronta data di modifica e
-///   dimensione con l'ultima lettura (funziona anche su NAS e bind mount,
-///   dove le notifiche del filesystem spesso non arrivano).
-/// - **Ultima copia valida:** se la sorgente non risponde, risponde male o
-///   manda qualcosa che non è una playlist, si usa la copia in cache e
-///   l'errore finisce nello stato della sorgente (senza credenziali).
+/// - **URL:** conditional download (`ETag` / `Last-Modified`): with `304`
+///   nothing is downloaded. The new content is first written to a temporary
+///   file, checked to be a real playlist, and only then replaces the cached
+///   copy (atomic rename).
+/// - **File:** read from disk; [hasChanged] compares modification date and size
+///   with the last read (it also works on NAS and bind mounts, where filesystem
+///   notifications often do not arrive).
+/// - **Last valid copy:** if the source does not answer, answers badly or sends
+///   something that is not a playlist, the cached copy is used and the error
+///   ends up in the source's state (without credentials).
 ///
-/// La cache sta in [cacheDir] (di solito `DataDir.cache/playlists`).
+/// The cache is in [cacheDir] (usually `DataDir.cache/playlists`).
 final class PlaylistLoader {
   PlaylistLoader({
     required this.store,
@@ -145,31 +147,31 @@ final class PlaylistLoader {
   final LibraryStore store;
   final String cacheDir;
 
-  /// Tempo massimo senza ricevere byte prima di abbandonare il download.
+  /// Maximum time without receiving bytes before giving up the download.
   final Duration idleTimeout;
 
-  /// Dimensione massima accettata per una playlist.
+  /// Maximum size accepted for a playlist.
   final int maxBytes;
 
-  /// User-Agent predefinito (la sorgente può averne uno suo); `null` = quello
-  /// delle preferenze di rete.
+  /// Default User-Agent (the source can have its own); `null` = that of the
+  /// network preferences.
   final String? userAgent;
   final RequestDecorator? decorate;
 
-  /// Portachiavi da cui leggere le credenziali delle sorgenti URL. Nella
-  /// `location` salvata i segreti sono segnaposto `{{nome}}` (vedi
-  /// [extractCredentials]); qui vengono sostituiti solo per la richiesta.
+  /// Keychain the credentials of URL sources are read from. In the saved
+  /// `location` secrets are `{{name}}` placeholders (see [extractCredentials]);
+  /// they are replaced here only for the request.
   final CredentialVault? credentials;
 
-  /// Regole dell'aggiornamento adattivo.
+  /// Rules of the adaptive update.
   final AdaptiveRefresh adaptive;
 
   final HttpClient _client;
   final bool _ownsClient;
   final DateTime Function() _now;
 
-  /// Carica la sorgente. Con [force] il download non è condizionale.
-  /// Lancia [SourceLoadException] solo se non c'è nemmeno una copia in cache.
+  /// Loads the source. With [force] the download is not conditional. Throws
+  /// [SourceLoadException] only if there is not even a cached copy.
   Future<SourceLoad> load(PlaylistSource source, {bool force = false}) =>
       NetworkOptions.via([
         RouteTarget.source(source.id),
@@ -194,8 +196,8 @@ final class PlaylistLoader {
     }
   }
 
-  /// Carica tutte le sorgenti abilitate in parallelo, nell'ordine dato.
-  /// Gli errori di una sorgente non fermano le altre.
+  /// Loads all enabled sources in parallel, in the given order. One source's
+  /// errors do not stop the others.
   Future<List<({PlaylistSource source, SourceLoad? load, Object? error})>>
   loadAll(Iterable<PlaylistSource> sources, {bool force = false}) =>
       Future.wait([
@@ -208,10 +210,10 @@ final class PlaylistLoader {
           ),
       ]);
 
-  /// Vero se conviene ricaricare la sorgente:
-  /// - file: data di modifica o dimensione diverse dall'ultima lettura;
-  /// - URL: mai controllata, o passato l'intervallo di aggiornamento
-  ///   (senza intervallo: solo su richiesta).
+  /// True if the source should be reloaded:
+  /// - file: modification date or size different from the last read;
+  /// - URL: never checked, or the update interval has passed (without an
+  ///   interval: only on request).
   bool hasChanged(PlaylistSource source) {
     final st = store.sourceStatus(source.id);
     switch (source.kind) {
@@ -233,8 +235,8 @@ final class PlaylistLoader {
     }
   }
 
-  /// Intervallo che vale ora per una sorgente da link: quello imparato se
-  /// l'aggiornamento è adattivo, altrimenti quello scelto. `null` = manuale.
+  /// Interval that applies now to a link source: the learned one if the update
+  /// is adaptive, otherwise the chosen one. `null` = manual.
   Duration? currentInterval(PlaylistSource source) {
     final every = source.refreshInterval;
     if (every == null || source.kind != SourceKind.url) return every;
@@ -245,8 +247,8 @@ final class PlaylistLoader {
     );
   }
 
-  /// Quando è previsto il prossimo controllo automatico (`null` se manuale o
-  /// file locale, che si controlla di continuo).
+  /// When the next automatic check is expected (`null` if manual or a local
+  /// file, which is checked continuously).
   DateTime? nextCheckAt(PlaylistSource source) {
     final every = currentInterval(source);
     if (every == null || source.kind != SourceKind.url) return null;
@@ -278,13 +280,13 @@ final class PlaylistLoader {
     return true;
   }
 
-  /// Dimentica la copia in cache di una sorgente (es. dopo l'eliminazione).
+  /// Forgets the cached copy of a source (e.g. after deletion).
   void forget(String sourceId) {
     final f = _cacheFile(sourceId);
     if (f.existsSync()) f.deleteSync();
   }
 
-  /// Chiude il client HTTP, se creato da questo oggetto.
+  /// Closes the HTTP client, if created by this object.
   void close() {
     if (_ownsClient) _client.close();
   }
@@ -343,8 +345,9 @@ final class PlaylistLoader {
     }
 
     final (:doc, :data) = _validate(await _read(body), url);
-    // Stessi byte di prima (server senza ETag/Last-Modified, o "Aggiorna
-    // ora"): non è un cambiamento, né per la data né per l'adattivo.
+    // Same bytes as before (server without ETag/Last-Modified, or "Update
+    // now"): it is not a change, neither for the date nor for the adaptive
+    // update.
     final same =
         prev?.fetchedUrl == source.location &&
         cache.existsSync() &&
@@ -380,8 +383,8 @@ final class PlaylistLoader {
     return bytes.takeBytes();
   }
 
-  /// Accesso Xtream Codes: le risposte dell'API diventano una playlist M3U,
-  /// che da qui in poi è una playlist come le altre.
+  /// Xtream Codes account: the API's responses become an M3U playlist, which
+  /// from here on is a playlist like the others.
   Future<_Response> _requestXtream(
     PlaylistSource source,
     Uri url,
@@ -398,7 +401,7 @@ final class PlaylistLoader {
       return _read(r.body);
     }
 
-    // Una alla volta: molti accessi permettono una sola connessione.
+    // One at a time: many accounts allow a single connection.
     final account = XtreamAccount.parse(await get(url));
     final text = login.playlist(
       account,
@@ -414,7 +417,7 @@ final class PlaylistLoader {
     );
   }
 
-  /// Risposta a una richiesta http(s), condizionale se si conosce [prev].
+  /// Response to an http(s) request, conditional if [prev] is known.
   Future<_Response> _requestHttp(
     PlaylistSource source,
     Uri url,
@@ -474,7 +477,7 @@ final class PlaylistLoader {
     );
   }
 
-  // ----------------------------------------------------------------- file
+  // ---------------------------------------------------------------- files
 
   Future<SourceLoad> _loadFile(PlaylistSource source) async {
     final file = File(source.location);
@@ -497,7 +500,7 @@ final class PlaylistLoader {
         prev.fileModified?.millisecondsSinceEpoch !=
             modified.millisecondsSinceEpoch;
     final cache = _cacheFile(source.id);
-    // La copia serve se il file sparisce (es. NAS spento).
+    // The copy is needed if the file disappears (e.g. NAS switched off).
     if (changed || !cache.existsSync()) await _writeCache(source.id, data);
     final now = _now();
     store.saveSourceStatus(
@@ -513,15 +516,15 @@ final class PlaylistLoader {
     return SourceLoad(LoadedPlaylist(source, doc), LoadOrigin.file);
   }
 
-  // ---------------------------------------------------------------- comuni
+  // ---------------------------------------------------------------- shared
 
-  /// Una playlist è valida se ha almeno una voce: una risposta vuota o una
-  /// pagina HTML non deve mai prendere il posto della copia buona. Le liste
-  /// JSON e XML diventano M3U ([ForeignList]); [data] sono i byte da tenere.
+  /// A playlist is valid if it has at least one entry: an empty response or an
+  /// HTML page must never take the place of the good copy. JSON and XML lists
+  /// become M3U ([ForeignList]); [data] are the bytes to keep.
   ({M3uDocument doc, List<int> data}) _validate(List<int> data, Uri base) {
     if (data.isEmpty) throw const InvalidPlaylistException('contenuto vuoto');
-    // Il parser M3U è tollerante: prenderebbe le righe di una pagina HTML
-    // per indirizzi. Una playlist non inizia mai con `<`.
+    // The M3U parser is tolerant: it would take the lines of an HTML page for
+    // addresses. A playlist never starts with `<`.
     final String? converted;
     try {
       converted = ForeignList.toM3u(data, base: base);
@@ -558,7 +561,7 @@ final class PlaylistLoader {
     );
   }
 
-  /// Messaggio d'errore senza credenziali (l'URL completo non compare mai).
+  /// Error message without credentials (the full URL never appears).
   String _describe(Object e, PlaylistSource s, SourceCredentials? creds) {
     final text = switch (e) {
       PlaylistHttpException() ||
@@ -569,7 +572,7 @@ final class PlaylistLoader {
       TimeoutException() => 'Nessun dato per ${idleTimeout.inSeconds} s',
       SocketException(:final message, :final osError) =>
         'Rete: ${osError?.message ?? message}',
-      // Su Windows un collegamento rifiutato può arrivare così.
+      // On Windows a refused connection can arrive like this.
       OSError(:final message) => 'Rete: $message',
       HandshakeException() => 'Errore TLS/certificato',
       HttpException(:final message) => 'HTTP: $message',
@@ -578,11 +581,11 @@ final class PlaylistLoader {
       FormatException() => 'Indirizzo non valido',
       _ => e.runtimeType.toString(),
     };
-    // Ultima difesa: nessun pezzo dell'indirizzo originale nel messaggio.
+    // Last defence: no piece of the original address in the message.
     final out = s.kind == SourceKind.url && s.location.isNotEmpty
         ? text.replaceAll(s.location, redactUrl(s.location))
         : text;
-    // …né i valori segreti, ovunque compaiano (anche nei percorsi Xtream).
+    // …nor the secret values, wherever they appear (in Xtream paths too).
     return creds?.redact(out) ?? out;
   }
 
@@ -597,7 +600,7 @@ final class PlaylistLoader {
     await tmp.rename(target.path);
   }
 
-  /// Nome di file sicuro su ogni sistema; gli id "strani" diventano esadecimali.
+  /// Safe file name on every system; "strange" ids become hexadecimal.
   static String _safeName(String id) =>
       RegExp(r'^[A-Za-z0-9_-]{1,100}$').hasMatch(id) && !isReservedFileName(id)
       ? id

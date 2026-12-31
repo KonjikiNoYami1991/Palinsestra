@@ -7,10 +7,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_menu.dart';
 
-/// Voci di un menù contestuale: il valore è ciò che fanno.
+/// Entries of a context menu: the value is what they do.
 typedef ContextItems = List<PopupMenuEntry<VoidCallback>>;
 
-/// Apre un menù nel punto [at] (globale) ed esegue la voce scelta.
+/// Opens a menu at point [at] (global) and runs the chosen entry.
 Future<void> showContextMenu(
   BuildContext context,
   Offset at,
@@ -29,7 +29,7 @@ Future<void> showContextMenu(
   action?.call();
 }
 
-/// Una voce; [run] `null` = adesso non si può fare.
+/// An entry; [run] `null` = it cannot be done now.
 PopupMenuItem<VoidCallback> contextItem(
   String label,
   VoidCallback? run, {
@@ -50,11 +50,11 @@ PopupMenuItem<VoidCallback> contextItem(
         ),
 );
 
-/// Il menù del tasto destro di una zona.
+/// The right-click menu of an area.
 ///
-/// È un gesto, non un ascolto: con due zone una dentro l'altra risponde solo
-/// quella più interna. [onLongPress] serve dove chi sta sotto non ha già una
-/// pressione lunga sua.
+/// It is a gesture, not a listener: with two areas one inside the other only
+/// the innermost answers. [onLongPress] is for when what lies below does not
+/// already have a long press of its own.
 class ContextArea extends StatelessWidget {
   const ContextArea({
     super.key,
@@ -64,10 +64,10 @@ class ContextArea extends StatelessWidget {
     this.longPress = false,
   }) : assert(items != null || itemsAt != null, 'Servono le voci');
 
-  /// Chiesto quando si apre: le voci dicono come stanno le cose adesso.
+  /// Asked for when it opens: the entries tell how things stand now.
   final ContextItems Function()? items;
 
-  /// Come [items], per chi ha bisogno del punto (sottomenù).
+  /// Like [items], for those that need the point (submenus).
   final ContextItems Function(Offset at)? itemsAt;
   final bool longPress;
   final Widget child;
@@ -86,8 +86,8 @@ class ContextArea extends StatelessWidget {
   }
 }
 
-/// Le stesse voci dei menù dell'app, in un menù contestuale: quelle spente non
-/// ci sono, i sottomenù si aprono al posto del menù.
+/// The same entries as the app's menus, in a context menu: disabled ones are
+/// left out, submenus open in place of the menu.
 ContextItems contextEntries(
   BuildContext context,
   Offset at,
@@ -125,7 +125,7 @@ ContextItems contextEntries(
           ),
         );
       case MenuLine():
-        // Mai in cima, né due di fila.
+        // Never at the top, nor two in a row.
         if (out.isNotEmpty && out.last is! PopupMenuDivider) {
           out.add(const PopupMenuDivider());
         }

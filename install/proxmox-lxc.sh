@@ -2,28 +2,28 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Palinsestra contributors
 #
-# Crea su Proxmox VE un container LXC con Palinsestra Server già installato e
-# acceso. Si lancia sull'host Proxmox, come root. Guida: docs/guide/proxmox.md
+# Creates on Proxmox VE an LXC container with Palinsestra Server already installed and
+# running. Run it on the Proxmox host, as root. Guide: docs/guide/proxmox.md
 #
 #   bash <(curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh)
 #
-# Dentro il container lavora server-linux.sh: qui c'è solo ciò che riguarda
-# Proxmox. Tocca unicamente i container creati da questo script, riconosciuti da
-# un segno nelle loro note (MARK).
+# Inside the container server-linux.sh does the work: here there is only what concerns
+# Proxmox. It only touches the containers created by this script, recognised by
+# a mark in their notes (MARK).
 set -euo pipefail
 
-# Le due variabili servono per provare una copia modificata del progetto.
+# The two variables serve to try a modified copy of the project.
 REPO="${PALINSESTRA_REPO:-https://github.com/KonjikiNoYami1991/Palinsestra.git}"
 RAW="${PALINSESTRA_RAW:-https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main}"
 MARK=palinsestra-lxc
-SRC=/root/Palinsestra             # nel container: la stessa cartella delle guide
-REC=/mnt/recordings               # nel container: dove compare la cartella di --recordings
-SERVER_UID=8750                   # utente «palinsestra» creato da server-linux.sh
-HOST_UID=$((100000 + SERVER_UID)) # lo stesso utente visto dall'host
+SRC=/root/Palinsestra             # in the container: the same folder as in the guides
+REC=/mnt/recordings               # in the container: where the --recordings folder appears
+SERVER_UID=8750                   # "palinsestra" user created by server-linux.sh
+HOST_UID=$((100000 + SERVER_UID)) # the same user as seen from the host
 
-# Lanciato con `bash <(curl …)` non ha accanto comune.sh: lo scarica.
+# Run with `bash <(curl …)` it does not have comune.sh next to it: it downloads it.
 here="$(dirname "${BASH_SOURCE[0]:-/dev/null}")"
-load() { # FILE: dalla stessa cartella, oppure scaricato
+load() { # FILE: from the same folder, or downloaded
   local code
   if [ -f "$here/$1" ]; then code="$(cat "$here/$1")"
   else code="$(curl -fsSL "$RAW/install/$1")" || {
@@ -161,23 +161,23 @@ EOF
   fi
 }
 
-# ------------------------------------------------------------------- opzioni
+# ------------------------------------------------------------------- options
 ACTION=auto CTID="" NAME=palinsestra CORES=2 MEMORY=2048 DISK="" STORAGE="" RECORDINGS="" PORT=8750 WLTV=0
 ONBOOT=1 BRIDGE="" IP=dhcp GATEWAY="" DNS="" VLAN="" KEEP=0 CREATE_OPTS=0
 SWAP=512 TEMPLATE_STORAGE="" PROTECTION=0 TAGS=palinsestra ZONE=host ASK_PASSWORD=0 SSH_KEY="" IPV6="" GATEWAY6="" SEARCH="" MTU="" MAC="" WIZARD=0
-MOUNTS=() UNMOUNTS=() # MOUNTS: «da|dove|ro|uso», come in --mount
+MOUNTS=() UNMOUNTS=() # MOUNTS: "from|to|ro|use", as in --mount
 
 need() { [ -n "${2:-}" ] || die "$1: manca il valore (vedi --help)" "$1: missing value (see --help)"; }
-number() { # NOME VALORE MIN MAX
+number() { # NAME VALUE MIN MAX
   case "$2" in
     *[!0-9]* | ??????????*) ;;
     *) if [ "$2" -ge "$3" ] && [ "$2" -le "$4" ]; then return 0; fi ;;
   esac
   die "$1: serve un numero tra $3 e $4" "$1: a number between $3 and $4 is needed"
 }
-# set_option OPZIONE VALORE: controlla il valore e lo tiene; vuoto = torna alla scelta di partenza.
-# Vale per le opzioni nel comando e per le risposte della procedura guidata.
-# shellcheck disable=SC2034 # FROM e TO li legge la procedura guidata
+# set_option OPTION VALUE: checks the value and keeps it; empty = back to the initial choice. It
+# applies to the options on the command line and to the answers of the guided procedure.
+# shellcheck disable=SC2034 # the guided procedure reads FROM and TO
 set_option() {
   local v="$2"
   case "$1" in
@@ -254,7 +254,7 @@ set_option() {
     --vlan) [ -z "$v" ] || number "$1" "$v" 1 4094; VLAN="$v" ;;
     --mtu) [ -z "$v" ] || number "$1" "$v" 1280 65535; MTU="$v" ;;
     --mac)
-      # La seconda cifra pari distingue le schede vere dagli indirizzi di gruppo, che Proxmox rifiuta.
+      # The even second digit tells real cards from group addresses, which Proxmox rejects.
       [ -z "$v" ] || printf '%s\n' "$v" | grep -qiE '^[0-9a-f][02468ace](:[0-9a-f]{2}){5}$' ||
         die "--mac: servono sei coppie, per esempio BC:24:11:0A:0B:0C, con la seconda cifra pari (0 2 4 6 8 A C E)" \
           "--mac: six pairs are needed, for example BC:24:11:0A:0B:0C, with an even second digit (0 2 4 6 8 A C E)"
@@ -264,14 +264,14 @@ set_option() {
 }
 check_recordings() {
   local dir="$1"
-  # Proxmox non accetta collegamenti simbolici nel percorso: si usa quello vero.
+  # Proxmox does not accept symbolic links in the path: the real one is used.
   case "$dir" in /*) dir="$(realpath -m -- "$dir")" ;; esac
   case "$dir" in
     "") ;;
     *[!A-Za-z0-9._/-]* | */../* | */..) die "--recordings: nel percorso usa solo lettere senza accento, numeri, punti e trattini" \
       "--recordings: only plain letters, digits, dots, hyphens and underscores in the path" ;;
-    # Cartelle di sistema, e la radice di uno storage: se il NAS è spento, la sua cartella
-    # resta e si registrerebbe sul disco di Proxmox. Una sottocartella invece sparisce con lui.
+    # System folders, and the root of a storage: if the NAS is off, its folder stays and recordings
+    # would go to Proxmox's disk. A subfolder instead disappears with it.
     /etc/* | /usr/* | /boot/* | /proc/* | /sys/* | /dev/* | /run/* | /tmp/* | /bin/* | /sbin/* | /lib*/* | /mnt/pve)
       die "--recordings: scegli un'altra cartella, per esempio /mnt/pve/NOME-DELLO-STORAGE/palinsestra" \
         "--recordings: choose another folder, for example /mnt/pve/STORAGE-NAME/palinsestra" ;;
@@ -284,7 +284,7 @@ check_recordings() {
   esac
   RECORDINGS="$dir"
 }
-# check_from e check_to: «da dove» e «dove» di --mount; il valore a posto finisce in CHECKED.
+# check_from and check_to: --mount's "from" and "to"; the cleaned-up value ends up in CHECKED.
 check_from() {
   local v="$1" bad="--mount: non è una cartella né un disco: $1. Scrivi il percorso completo, oppure UUID=… (vedi --list-disks)"
   local bad_en="--mount: not a folder nor a disk: $1. Write the full path, or UUID=… (see --list-disks)"
@@ -294,7 +294,7 @@ check_from() {
     /*)
       case "$v" in *[!A-Za-z0-9._/-]*) die "--mount: nel percorso usa solo lettere senza accento, numeri, punti e trattini: $v" \
         "--mount: only plain letters, digits, dots, hyphens and underscores in the path: $v" ;; esac
-      # Proxmox non accetta collegamenti simbolici nel percorso: si usa quello vero.
+      # Proxmox does not accept symbolic links in the path: the real one is used.
       v="$(realpath -m -- "$v")"
       case "$v" in
         / | /mnt | /mnt/pve | /mnt/drives | /media | /opt | /root | /var | /etc | /etc/* | /usr | /usr/* | /boot | /boot/* | /proc | /proc/* | /sys | /sys/* | \
@@ -320,7 +320,7 @@ check_to() {
   esac
   CHECKED="$v"
 }
-# add_mount DA:DOVE[:ro][:USO]
+# add_mount FROM:TO[:ro][:USE]
 add_mount() {
   local from to="" ro="" use="" part m rest="$1:"
   from="${rest%%:*}" rest="${rest#*:}"
@@ -339,8 +339,8 @@ add_mount() {
     esac
   done
   case "$ro$use" in rorecordings | robackups) die "--mount: il server deve scrivere in $to: togli ro" "--mount: the server must write to $to: remove ro" ;; esac
-  # La cartella principale di un NAS resta anche quando il NAS è spento, e si scriverebbe sul disco
-  # di Proxmox. Una sottocartella invece sparisce con lui.
+  # The main folder of a NAS stays even when the NAS is off, and one would write to Proxmox's disk.
+  # A subfolder instead disappears with it.
   case "$from" in /mnt/pve/*/*) ;; /mnt/pve/*) [ -n "$ro" ] || die "--mount: usa una cartella dentro il NAS, per esempio $from/palinsestra (oppure aggiungi :ro)" \
     "--mount: use a folder inside the NAS, for example $from/palinsestra (or add :ro)" ;; esac
   for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do
@@ -353,7 +353,7 @@ add_mount() {
 }
 overlap() { case "$1/" in "$2"/*) return 0 ;; esac; case "$2/" in "$1"/*) return 0 ;; esac; return 1; }
 has_use() { local m; for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do [ "${m##*|}" != "$1" ] || return 0; done; return 1; }
-# La cartella di --recordings è un --mount come gli altri.
+# The --recordings folder is a --mount like the others.
 merge_recordings() {
   [ -z "$RECORDINGS" ] || { local dir="$RECORDINGS"; RECORDINGS=""; add_mount "$dir:$REC:recordings"; }
 }
@@ -364,14 +364,14 @@ use_name() {
     playlists) txt playlist playlists ;;
   esac
 }
-# mount_text VOCE: «da → dove (uso, sola lettura)»
+# mount_text ENTRY: "from → to (use, read-only)"
 mount_text() {
   local from to ro use more; IFS='|' read -r from to ro use <<<"$1"
   more="$(use_name "$use")"
   [ -z "$ro" ] || more="${more:+$more, }$(txt "sola lettura" "read-only")"
   printf '%s → %s%s' "$from" "$to" "${more:+ ($more)}"
 }
-# La chiave scritta nel comando, oppure in un file dell'host. È pubblica, non è un segreto.
+# The key written in the command, or in a file on the host. It is public, not a secret.
 check_ssh_key() {
   local key
   case "$1" in
@@ -398,7 +398,7 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY=1 ;;
     --yes | -y) YES=1 ;;
     --keep) KEEP=1 ;;
-    --lang) shift ;; # già letta da comune.sh
+    --lang) shift ;; # already read by comune.sh
     -h | --help) usage; exit 0 ;;
     --no-onboot) ONBOOT=0 CREATE_OPTS=1 ;;
     --worldlivetv) WLTV=1 CREATE_OPTS=1 ;;
@@ -419,7 +419,7 @@ done
   die "Con --ip serve anche --gateway: è l'indirizzo del router, per esempio 192.168.1.1" \
     "--ip also needs --gateway: it is the address of the router, for example 192.168.1.1"
 
-# ----------------------------------------------------------------- controlli
+# -------------------------------------------------------------------- checks
 for tool in pct pveam pvesm pvesh pveversion; do
   command -v "$tool" >/dev/null 2>&1 ||
     die "Questo comando va dato all'host Proxmox VE: nella pagina di Proxmox, clic sul nome del nodo e poi Shell. Qui invece siamo altrove, per esempio dentro un container o una macchina virtuale. Su un sistema senza Proxmox usa install/server-linux.sh" \
@@ -434,10 +434,10 @@ if [ "$ACTION" = list ]; then list_disks; exit 0; fi
 NODE="$(hostname -s)"
 info "Guardo com'è fatto questo Proxmox…" "Looking at this Proxmox…"
 
-# Mette su una riga sola un elenco che ne ha una per voce.
+# Puts on a single line a list that has one entry per line.
 flat() { printf '%s\n' "$1" | paste -sd ' ' -; }
 
-# Container creati da questo script: «nodo numero», uno per riga.
+# Containers created by this script: "node number", one per line.
 ours() {
   local f
   for f in /etc/pve/nodes/*/lxc/*.conf; do
@@ -448,7 +448,7 @@ ours() {
   done
 }
 
-# Sceglie in CTID il container su cui lavorare (vuoto se non ce n'è).
+# Chooses in CTID the container to work on (empty if there is none).
 pick() {
   local all mine other
   all="$(ours)"
@@ -471,12 +471,12 @@ pick() {
   fi
 }
 
-# Se l'host esce su Internet passando da un proxy, deve farlo anche il container.
+# If the host reaches the Internet through a proxy, the container must too.
 PROXY=()
 for v in http_proxy https_proxy no_proxy; do [ -z "${!v:-}" ] || PROXY+=("$v=${!v}"); done
-# in_ct COMANDO...: lo esegue da root nel container.
+# in_ct COMMAND...: runs it as root in the container.
 in_ct() { pct exec "$CTID" -- env LANG=C.UTF-8 HOME=/root ${PROXY[@]+"${PROXY[@]}"} "$@" </dev/null; }
-# Come in_ct, ma lo mostra e rispetta --dry-run.
+# Like in_ct, but it shows it and respects --dry-run.
 run_ct() { printf '  $ pct exec %s -- %s\n' "$CTID" "$*"; [ "$DRY" = 1 ] || in_ct "$@"; }
 start_ct() {
   [ "$(pct status "$CTID" 2>/dev/null)" = "status: running" ] || run pct start "$CTID"
@@ -492,7 +492,7 @@ finished_dry() {
   exit 0
 }
 
-# Che cosa offre questo Proxmox: «nome tipo KB-liberi» per i dischi, un nome per riga per il resto.
+# What this Proxmox offers: "name type free-KB" for the disks, one name per line for the rest.
 list_bridges() { find /sys/class/net/vmbr*/bridge -maxdepth 0 2>/dev/null | cut -d/ -f5 | sort -V || true; }
 list_disks() { pvesm status --content rootdir 2>/dev/null | awk 'NR > 1 && $3 == "active" { print $1, $2, $6 }'; }
 list_stores() { pvesm status --content vztmpl 2>/dev/null | awk 'NR > 1 && $3 == "active" { print $1 }'; }
@@ -504,11 +504,11 @@ best_disk() {
     END { print name }'
 }
 
-# ---------------------------------------------------------- cartelle e dischi
+# --------------------------------------------------------- folders and drives
 as_server() { setpriv --reuid "$HOST_UID" --regid "$HOST_UID" --clear-groups "$@" 2>/dev/null; }
 can_write() { local file="$1/.palinsestra-test-$$"; as_server touch "$file" && rm -f "$file"; }
 is_empty_dir() { [ -z "$(find "$1" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)" ]; }
-# check_mounts: ciò che si può controllare prima di toccare qualcosa.
+# check_mounts: what can be checked before touching anything.
 check_mounts() {
   local m from nas
   for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do
@@ -525,10 +525,10 @@ check_mounts() {
       "The folder $(dirname "$from") does not exist: check the path."
   done
 }
-# prepare_mounts: collega i dischi, crea le cartelle che mancano e controlla i permessi. Riempie
-# READY («cartella dell'host|dove|ro») e SERVER_DIRS (le opzioni per server-linux.sh).
+# prepare_mounts: connects the drives, creates missing folders and checks permissions. Fills READY
+# ("host folder|to|ro") and SERVER_DIRS (the options for server-linux.sh).
 READY=() SERVER_DIRS=() MADE_DIRS=()
-make_dir() { # crea una cartella e la dà al server
+make_dir() { # creates a folder and gives it to the server
   [ ! -d "$1" ] || return 0
   run mkdir "$1" || die "Non riesco a creare $1: se è un disco, potrebbe essere in sola lettura." "Cannot create $1: if it is a disk, it may be read-only."
   [ "$DRY" = 0 ] || return 0
@@ -546,7 +546,7 @@ prepare_mounts() {
         find_drive "$from"
         use_drive "$DRIVE" "$HOST_UID"
         dir="$DRIVE_MOUNT"
-        # Un disco può contenere già altro: il server scrive solo in una cartella sua.
+        # A drive may already contain other things: the server only writes in a folder of its own.
         case "$use" in recordings | backups)
           make_dir "$dir/palinsestra"; make_dir "$dir/palinsestra/$use"
           inner="$to/palinsestra/$use" ;;
@@ -563,8 +563,8 @@ prepare_mounts() {
     fi
   done
 }
-# check_access CARTELLA RO USO: prova con il numero di utente che il server ha visto dall'host. Una
-# cartella vuota si può assegnare al server; una già usata resta di chi è.
+# check_access FOLDER RO USE: tests with the user number the server has as seen from the host. An
+# empty folder can be assigned to the server; one already in use keeps its owner.
 check_access() {
   if [ -n "$2" ] || [ "$3" = playlists ]; then
     if as_server test -r "$1" -a -x "$1"; then info "✓ Il server la potrà leggere" "✓ The server will be able to read it"
@@ -581,17 +581,17 @@ check_access() {
 }
 undo_mounts() {
   local i
-  for ((i = ${#MADE_DIRS[@]} - 1; i >= 0; i--)); do rmdir "${MADE_DIRS[$i]}" 2>/dev/null || true; done # solo se è vuota
+  for ((i = ${#MADE_DIRS[@]} - 1; i >= 0; i--)); do rmdir "${MADE_DIRS[$i]}" 2>/dev/null || true; done # only if it is empty
   forget_drives
 }
-# I mount point di un container: «mp0|cartella o disco|dove|ro», uno per riga.
+# A container's mount points: "mp0|folder or drive|to|ro", one per line.
 ct_mounts() {
   pct config "$1" | sed -n 's/^\(mp[0-9]*\): \(.*\)$/\1 \2/p' | awk '{
     n = split(substr($0, length($1) + 2), part, ","); at = ro = ""
     for (i = 2; i <= n; i++) { if (part[i] ~ /^mp=/) at = substr(part[i], 4); if (part[i] == "ro=1") ro = "ro" }
     sub(/\/$/, "", at); print $1 "|" part[1] "|" at "|" ro }'
 }
-# change_mounts: applica --unmount e --mount al container CTID, che c'è già.
+# change_mounts: applies --unmount and --mount to container CTID, which already exists.
 change_mounts() {
   local now line key vol at ro ready dir to mode dest env name i found protected=0 keep=() add=() del=() undo=()
   now="$(ct_mounts "$CTID")"
@@ -609,7 +609,7 @@ change_mounts() {
   while IFS='|' read -r key vol at ro; do
     if [ -n "$key" ]; then case " ${del[*]-} " in *" $key "*) ;; *) keep+=("$key|$vol|$at|$ro") ;; esac; fi
   done <<<"$now"
-  # Prima si guarda se c'è già qualcosa lì, poi si toccano i dischi.
+  # First check whether something is already there, then touch the drives.
   trap 'code=$?; [ "$DRY" = 1 ] || undo_mounts; exit $code' EXIT
   prepare_mounts
   for ready in ${READY[@]+"${READY[@]}"}; do
@@ -624,7 +624,7 @@ change_mounts() {
     done
     [ "$found" = 1 ] || add+=("$ready")
   done
-  # Se si toglie una cartella che il server sta usando, torna alla sua.
+  # If a folder the server is using is removed, it goes back to its own.
   for name in recordings backups playlists; do
     case " ${SERVER_DIRS[*]-} " in *" --$name "*) continue ;; esac
     env="$(in_ct systemctl show palinsestra -p Environment --value 2>/dev/null | tr ' ' '\n' | sed -n "s/^PALINSESTRA_$(server_var "$name")=//p" | tail -1 || true)"
@@ -666,7 +666,7 @@ if [ "$WIZARD" = 1 ]; then
   wizard
 fi
 
-# --------------------------------------------------------------- eliminazione
+# ------------------------------------------------------------------- deletion
 if [ "$ACTION" = uninstall ]; then
   pick
   [ -n "$CTID" ] || die "Su questo nodo non c'è nessun container creato da questo script." \
@@ -697,7 +697,7 @@ if [ "$ACTION" = uninstall ]; then
       "The data cannot be saved, so nothing is deleted. If you do not need it: pct destroy $CTID --force"
   fi
   run pct stop "$CTID"
-  # Chi ha usato --protection l'ha fatto contro gli sbagli: qui la conferma c'è già stata.
+  # Whoever used --protection did it against mistakes: here confirmation was already given.
   if grep -q '^protection: 1' "/etc/pve/lxc/$CTID.conf"; then run pct set "$CTID" --protection 0; fi
   run pct destroy "$CTID" --purge 1
   say "✓ Container $CTID eliminato" "✓ Container $CTID deleted"
@@ -706,9 +706,9 @@ if [ "$ACTION" = uninstall ]; then
   exit 0
 fi
 
-# ------------------------------------------------------------- aggiornamento
+# -------------------------------------------------------------------- update
 [ "$ACTION" = new ] || {
-  # Un numero non ancora usato, senza --new, vuol dire «crealo con questo numero».
+  # A number not in use yet, without --new, means "create it with this number".
   if [ "$ACTION" = update ] || [ -z "$CTID" ] || compgen -G "/etc/pve/nodes/*/*/$CTID.conf" >/dev/null; then pick; else ACTION=new; fi
 }
 if [ "$ACTION" = update ] && [ -z "$CTID" ]; then
@@ -727,7 +727,7 @@ if [ "$ACTION" != new ] && [ -n "$CTID" ]; then
     run_ct "$SRC/install/server-linux.sh" --update --lang "$UI_LANG"
   else
     change_mounts
-    # Prima la versione nuova: quella di prima potrebbe non conoscere queste opzioni.
+    # The new version first: the previous one might not know these options.
     # shellcheck disable=SC2016
     run_ct bash -c 'ROOT="$1"; . "$ROOT/install/comune.sh"; . "$ROOT/install/aggiorna.sh"; pull_source "$ROOT"' bash "$SRC" ||
       die "Le cartelle sono collegate, ma non riesco a scaricare la versione nuova del server. Rilancia lo stesso comando." \
@@ -739,7 +739,7 @@ if [ "$ACTION" != new ] && [ -n "$CTID" ]; then
   exit 0
 fi
 
-# ----------------------------------------------------------------- creazione
+# ------------------------------------------------------------------ creation
 [ "${#UNMOUNTS[@]}" = 0 ] || die "--unmount serve per un container che c'è già." "--unmount is for an existing container."
 [ "$pve" -ge 9 ] || info "! Proxmox VE $pve non riceve più aggiornamenti di sicurezza: conviene passare alla versione nuova." \
   "! Proxmox VE $pve no longer gets security updates: moving to the new version is advisable."
@@ -751,7 +751,7 @@ elif compgen -G "/etc/pve/nodes/*/*/$CTID.conf" >/dev/null; then
     "Number $CTID is already used by another container or virtual machine."
 fi
 
-# Rete.
+# Network.
 bridges="$(list_bridges)"
 if [ -z "$BRIDGE" ]; then BRIDGE="$(printf '%s\n' "$bridges" | head -1)"; fi
 [ -n "$BRIDGE" ] || die "Non trovo un bridge di rete (di solito vmbr0). In Proxmox: nodo › System › Network." \
@@ -769,8 +769,8 @@ net="name=eth0,bridge=$BRIDGE,ip=$IP"
 merge_recordings
 check_mounts
 
-# Disco: lo storage scelto, oppure local-lvm o local-zfs, oppure il più libero. Mai da soli uno
-# storage di rete: l'archivio di Palinsestra vuole un disco locale (docs/DATI_E_BACKUP.md).
+# Disk: the chosen storage, or local-lvm or local-zfs, or the one with most free space. Never a
+# network storage by itself: Palinsestra's database wants a local disk (docs/DATI_E_BACKUP.md).
 if [ -z "$DISK" ]; then if has_use recordings; then DISK=12; else DISK=32; fi; fi
 disks="$(list_disks)"
 [ -n "$disks" ] || die "Nessuno storage di Proxmox accetta i dischi dei container. In Datacenter › Storage apri uno storage e aggiungi «Container» a Content." \
@@ -789,7 +789,7 @@ free="$(printf '%s\n' "$disks" | awk -v s="$STORAGE" '$1 == s { print int($3 / 1
 [ "$free" -ge "$DISK" ] || die "Su $STORAGE restano $free GB e ne servono $DISK. Fai spazio, oppure usa --storage NOME o --disk GB (almeno 8)." \
   "$STORAGE has $free GB left and $DISK are needed. Free some space, or use --storage NAME or --disk GB (at least 8)."
 
-# Modello di Debian 13 più recente per questo processore: l'elenco di Proxmox ne ha uno per ogni tipo.
+# Most recent Debian 13 template for this processor: Proxmox's list has one for each kind.
 arch="$(dpkg --print-architecture)"
 stores="$(list_stores)"
 [ -n "$stores" ] || die "Nessuno storage di Proxmox accetta i modelli. In Datacenter › Storage apri «local» e aggiungi «Container template» a Content." \
@@ -801,7 +801,7 @@ if [ -n "$TEMPLATE_STORAGE" ]; then
   store="$TEMPLATE_STORAGE"
 elif printf '%s\n' "$stores" | grep -qx local; then store=local; else store="$(printf '%s\n' "$stores" | head -1)"; fi
 newest() { grep -o "debian-13-standard_[^ /]*_$arch\.tar\.[a-z]*" | sort -V | tail -1 || true; }
-if [ "$DRY" = 0 ]; then pveam update >/dev/null 2>&1 || true; fi # se non riesce, vale l'elenco che c'è già
+if [ "$DRY" = 0 ]; then pveam update >/dev/null 2>&1 || true; fi # if it fails, the list already there is used
 have="$(pveam list "$store" 2>/dev/null | newest)"
 template="$(pveam available --section system 2>/dev/null | newest)"
 [ -n "$template" ] || template="$have"
@@ -832,7 +832,7 @@ $mounts  • install Palinsestra Server inside it
 EOF
 fi
 
-# La password si chiede: scritta nel comando resterebbe nella cronologia di Proxmox.
+# The password is asked for: written in the command it would stay in Proxmox's history.
 password=""
 if [ "$ASK_PASSWORD" = 1 ] && [ "$DRY" = 0 ]; then
   [ -t 0 ] || die "--ask-password: serve un terminale in cui scrivere la password." "--ask-password: a terminal is needed to type the password."
@@ -847,7 +847,7 @@ if [ "$ASK_PASSWORD" = 1 ] && [ "$DRY" = 0 ]; then
   done
 fi
 
-# Da qui in poi, se qualcosa va storto si toglie solo ciò che è nato in questo giro.
+# From here on, if something goes wrong only what was created in this run is removed.
 RUN_ID="$MARK $(date +%s)-$$"
 ok=0
 # shellcheck disable=SC2317
@@ -910,7 +910,7 @@ create() {
 [ "$DRY" = 1 ] || create "$@" --description "$notes" >/dev/null ||
   die "Proxmox non è riuscito a creare il container: il motivo è scritto qui sopra." \
     "Proxmox could not create the container: the reason is shown above."
-# Con l'indirizzo dato dal router, Debian prende anche i suoi DNS e cancella quelli scelti: qui restano questi.
+# With the address given by the router, Debian also takes its DNS and erases the chosen ones: here these stay.
 # shellcheck disable=SC2016
 keep_dns() {
   in_ct sh -ec 'hooks=/etc/dhcp/dhclient-enter-hooks.d file=/etc/resolv.conf

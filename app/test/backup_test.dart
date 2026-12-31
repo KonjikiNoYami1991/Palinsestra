@@ -35,7 +35,7 @@ void main() {
     );
     expect(saved.path, endsWith('Palinsestra-backup-2026.12.23-20.30.05'));
 
-    // Un altro computer, con i suoi dati.
+    // Another computer, with its own data.
     final data = DataDir.resolve(
       root: '${t.dir.path}/nuovo',
       environment: const {},
@@ -49,7 +49,7 @@ void main() {
       throwsA(isA<FormatException>()),
     );
     AppBackup.stage(saved.path, data);
-    // Finché l'app è aperta non cambia nulla.
+    // As long as the app is open nothing changes.
     expect(File('${data.root}/settings.json').readAsStringSync(), '{"b":2}');
 
     expect(AppBackup.applyPending(data), isTrue);
@@ -64,7 +64,7 @@ void main() {
     store.close();
     expect(AppBackup.applyPending(data), isFalse);
 
-    // File rovinato: lo dice subito.
+    // Broken file: it says so right away.
     final bad = Directory('${t.dir.path}/rotto')..createSync();
     File('${bad.path}/library.db').writeAsStringSync('non un archivio' * 100);
     expect(

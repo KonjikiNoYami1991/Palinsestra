@@ -11,10 +11,10 @@ import 'package:storage_core/storage_core.dart';
 
 import 'tv_scope.dart';
 
-/// Link di un canale, anche senza avviarlo: quello scritto nella playlist e, a
-/// richiesta, quello a cui porta. Utente, password e token restano coperti
-/// finché non si chiede di vederli. Di un canale protetto si mostra solo
-/// l'indirizzo, mai chiavi o licenze.
+/// Link of a channel, even without starting it: the one written in the playlist
+/// and, on request, the one it leads to. User, password and token stay covered
+/// until someone asks to see them. For a protected channel only the address is
+/// shown, never keys or licenses.
 Future<void> showChannelLink(
   BuildContext context,
   ChannelNode channel, {
@@ -29,8 +29,8 @@ Future<void> showChannelLink(
   ),
 );
 
-/// Dove porta [url] dopo i rinvii. Si aprono i collegamenti senza scaricare il
-/// flusso, dalla strada (VPN o no) del canale.
+/// Where [url] leads after the redirects. Connections are opened without
+/// downloading the stream, along the channel's route (VPN or not).
 Future<String> followLink(
   String url, {
   Map<String, String> headers = const {},
@@ -42,7 +42,7 @@ Future<String> followLink(
     for (var i = 0; i < 8; i++) {
       final req = await client.getUrl(at);
       req.followRedirects = false;
-      // I segreti della playlist non vanno a un altro sito.
+      // The playlist's secrets do not go to another site.
       final same = at.host == Uri.parse(url).host;
       for (final MapEntry(:key, :value) in headers.entries) {
         final secret = const {
@@ -173,7 +173,7 @@ class _ChannelLinkDialogState extends State<_ChannelLinkDialog> {
           Text(label, style: t.labelLarge),
           Padding(
             padding: const EdgeInsets.only(top: 2, bottom: 12),
-            // Sulla TV il testo non si seleziona: prenderebbe il focus.
+            // On TV the text is not selectable: it would take the focus.
             child: tv
                 ? Text(open ? url : coverLink(url))
                 : SelectableText(open ? url : coverLink(url)),
@@ -251,7 +251,7 @@ class _ChannelLinkDialogState extends State<_ChannelLinkDialog> {
   }
 }
 
-/// Codice QR di [text], disegnato qui: il link non va a nessun servizio.
+/// QR code of [text], drawn here: the link goes to no service.
 class LinkCode extends StatelessWidget {
   const LinkCode(this.text, {super.key, this.size = 200});
 
@@ -269,7 +269,7 @@ class LinkCode extends StatelessWidget {
         ),
       );
     } on Object {
-      return const SizedBox.shrink(); // troppo lungo per un codice
+      return const SizedBox.shrink(); // too long for a code
     }
     return Semantics(
       label: 'Codice QR del link',
@@ -287,7 +287,7 @@ class _CodePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
-    // Quattro quadrati di bordo bianco, come vuole la norma.
+    // Four squares of white border, as the standard requires.
     final n = image.moduleCount, side = size.width / (n + 8);
     final dark = Paint()
       ..color = Colors.black

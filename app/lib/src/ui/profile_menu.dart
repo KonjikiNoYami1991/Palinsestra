@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import 'home_page.dart' show askName;
 
-/// Pulsante dei profili di sorgenti: un clic per passare da un insieme di
-/// playlist attive a un altro ("Casa", "Sport"…), con annulla. Un menù a
-/// tendina: va bene anche col telecomando e su telefono.
+/// Source profiles button: one click to move from one set of active playlists
+/// to another ("Home", "Sport"…), with undo. A drop-down menu: it also suits
+/// the remote control and phones.
 class ProfileMenu extends StatelessWidget {
   const ProfileMenu({super.key, required this.library});
 
@@ -72,7 +72,8 @@ final class _Manage extends _Pick {
   const _Manage();
 }
 
-/// Applica un profilo e offre "Annulla" (torna alle playlist accese prima).
+/// Applies a profile and offers "Undo" (back to the playlists that were on
+/// before).
 Future<void> applyProfileWithUndo(
   BuildContext context,
   LibraryController library,
@@ -104,7 +105,7 @@ Future<void> applyProfileWithUndo(
   );
 }
 
-/// Le playlist accese adesso diventano un profilo.
+/// The playlists on right now become a profile.
 Future<void> saveNewProfile(
   BuildContext context,
   LibraryController library,
@@ -120,7 +121,7 @@ Future<void> saveNewProfile(
   await library.saveProfile(name);
 }
 
-/// Chiede il nome di un profilo (`null` se annullato o vuoto).
+/// Asks for the name of a profile (`null` if cancelled or empty).
 Future<String?> askProfileName(
   BuildContext context, {
   required String title,
@@ -133,8 +134,7 @@ Future<String?> askProfileName(
   fieldKey: const Key('profile-name'),
 );
 
-/// Gestione dei profili: applica, rinomina, aggiorna con le playlist attive,
-/// elimina.
+/// Profile management: apply, rename, update with the active playlists, delete.
 Future<void> showProfilesDialog(
   BuildContext context,
   LibraryController library,

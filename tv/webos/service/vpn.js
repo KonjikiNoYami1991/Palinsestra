@@ -124,7 +124,7 @@ class Vpn {
       if (dead || !mine()) return;
       dead = true;
       if (r.state === 'failed') return;
-      // Caduto da solo: riparte, sempre più di rado.
+      // Dropped by itself: it restarts, less and less often.
       Object.assign(r, { proxy: null, state: 'down', problem });
       r.ready();
       r.timer = setTimeout(() => { if (mine()) { this.runners.delete(p.id); if (this.wanted(p)) this.start(p, r.failures + 1); } }, 1000 * Math.min(30, 1 << Math.min(5, r.failures)));

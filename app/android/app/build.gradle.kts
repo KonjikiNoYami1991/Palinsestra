@@ -3,16 +3,15 @@
 
 import java.util.Properties
 
-// Due APK dallo stesso codice, da installare uno per dispositivo (stesso
-// identificativo: passando dall'uno all'altro liste e preferenze restano).
-// Il confine è Android 10: da lì Flutter usa il suo motore grafico nuovo e la
-// WebView di sistema (canali protetti) riceve ancora aggiornamenti.
+// Two APKs from the same code, one to install per device (same identifier: moving from one to the
+// other keeps lists and preferences). The dividing line is Android 10: from there on Flutter uses
+// its new graphics engine and the system WebView (protected channels) still gets updates.
 val standardMinSdk = 29 // Android 10
 val legacyMinSdk = 26 // Android 8.0
 
-// Chiave di firma stabile, sempre fuori dal repository: PALINSESTRA_ANDROID_KEY è il
-// percorso di un key.properties (storeFile relativo a quel file, storePassword,
-// keyAlias, keyPassword). Se manca si usa la chiave di prova di questo computer.
+// Stable signing key, always outside the repository: PALINSESTRA_ANDROID_KEY is the path of a
+// key.properties file (storeFile relative to that file, storePassword, keyAlias, keyPassword).
+// Without it, this computer's debug key is used.
 val signingFile = System.getenv("PALINSESTRA_ANDROID_KEY")?.takeIf { it.isNotEmpty() }?.let { File(it) }
 val signingProperties =
     signingFile?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
@@ -24,24 +23,23 @@ plugins {
     id("com.chaquo.python")
 }
 
-// Python dentro l'app (Chaquopy): fa girare il componente di WorldLiveTV, che su
-// Android non può essere un programma a parte. La 3.11 è l'ultima che Chaquopy offre
-// anche a 32 bit (Fire TV, TV vecchie). L'addon NON è nell'APK: si scarica dai suoi
-// autori al primo uso. Il codice del componente (sidecar/wltv_resolver) lo copia
-// tools/android.sh in build/wltv/python; senza, manca solo WorldLiveTV.
-// Per compilare serve Python 3.11 sul computer.
+// Python inside the app (Chaquopy): it runs the WorldLiveTV component, which cannot be a separate
+// program on Android. 3.11 is the last version Chaquopy also offers for 32 bit (Fire TV, old TVs).
+// The addon is NOT in the APK: it is downloaded from its authors on first use. The component's code
+// (sidecar/wltv_resolver) is copied by tools/android.sh into build/wltv/python; without it, only
+// WorldLiveTV is missing. Building requires Python 3.11 on the computer.
 chaquopy {
     defaultConfig {
         version = "3.11"
         pip {
-            // Versioni fissate: ricompilando non cambiano da sole.
+            // Pinned versions: they do not change on their own when rebuilding.
             install("requests==2.34.2")
             install("urllib3==2.8.1")
             install("idna==3.22")
             install("charset_normalizer==3.5.3")
             install("certifi==2026.11.20")
         }
-        // L'addon cerca l'imitazione di Kodi come file veri; requests, i certificati.
+        // The addon looks for the Kodi imitation as real files; requests, for its certificates.
         extractPackages("wltv_resolver", "certifi")
         pyc {
             src = false
@@ -76,15 +74,15 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Gli stessi processori degli APK (tools/android.sh): Chaquopy vuole saperli qui.
-        // Flutter ci mette anche x86_64: il suo Python sarebbero 2 MB inutili.
+        // The same processors as the APKs (tools/android.sh): Chaquopy wants them listed here.
+        // Flutter also adds x86_64: its Python would be 2 useless MB.
         ndk {
             abiFilters.clear()
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 
-    // Il nome arriva a Dart come `appFlavor` (vedi lib/src/device_class.dart).
+    // The name reaches Dart as `appFlavor` (see lib/src/device_class.dart).
     flavorDimensions += "android"
     productFlavors {
         create("standard") {
@@ -112,23 +110,23 @@ android {
 
     buildTypes {
         release {
-            // Attenzione: un aggiornamento va firmato con la stessa chiave di prima.
+            // Careful: an update must be signed with the same key as before.
             signingConfig = signingConfigs.findByName("stable") ?: signingConfigs.getByName("debug")
         }
     }
 }
 
-// media_kit porta con sé anche le librerie x86_64: se non si compila per quel
-// processore resterebbero da sole e l'app lì non partirebbe (oltre a pesare).
+// media_kit also brings the x86_64 libraries along: when not building for that processor they would
+// be left alone and the app would not start there (besides the extra weight).
 val targetPlatforms = providers.gradleProperty("target-platform").orNull
 if (targetPlatforms != null && "android-x64" !in targetPlatforms.split(',')) {
     android.packaging.jniLibs.excludes += "lib/x86_64/**"
 }
 
-// Il componente della VPN (vpn/, in Go) è un programma, non una libreria. Da
-// Android 10 si avviano solo programmi della cartella delle librerie native, e
-// solo se il sistema le estrae all'installazione: da qui nome `lib….so` e
-// `useLegacyPackaging`. Lo compila tools/android.sh; senza, manca solo la VPN.
+// The VPN component (vpn/, in Go) is a program, not a library. From Android 10 on, only programs in
+// the native library folder can be started, and only if the system extracts them at install time:
+// hence the `lib….so` name and `useLegacyPackaging`. tools/android.sh builds it; without it, only
+// the VPN is missing.
 android.sourceSets.getByName("main").jniLibs.srcDir("../../build/vpn/jniLibs")
 android.packaging.jniLibs {
     useLegacyPackaging = true

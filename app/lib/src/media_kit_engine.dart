@@ -16,15 +16,16 @@ import 'playback.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
 
-/// [PlaybackEngine] su libmpv (media_kit), con decodifica hardware
-/// automatica (vedi [hardwareDecoder]).
+/// [PlaybackEngine] on libmpv (media_kit), with automatic hardware decoding
+/// (see [hardwareDecoder]).
 final class MediaKitEngine implements PlaybackEngine {
   MediaKitEngine()
     : player = Player(
         configuration: const PlayerConfiguration(
           title: 'Palinsestra',
-          // Quelli di media_kit più `httpproxy`: senza, i segmenti https di un
-          // canale HLS non passano da un proxy, quindi nemmeno dalla VPN.
+          // media_kit's own plus `httpproxy`: without it, the https segments of
+          // an HLS channel do not go through a proxy, hence not through the VPN
+          // either.
           protocolWhitelist: [
             'udp', 'rtp', 'tcp', 'tls', 'data', 'file', 'http', 'https', //
             'crypto', 'httpproxy',
@@ -35,23 +36,23 @@ final class MediaKitEngine implements PlaybackEngine {
       player,
       configuration: VideoControllerConfiguration(hwdec: hardwareDecoder()),
     );
-    // Quando un canale non si apre mpv ci riproverebbe con yt-dlp, se è nel
-    // computer: un altro programma, che non sa nulla della VPN.
+    // When a channel does not open mpv would retry with yt-dlp, if the computer
+    // has it: another program, which knows nothing about the VPN.
     unawaited(_set('ytdl', 'no'));
-    // media_kit tiene la memoria del flusso su disco, in un file che cresce
-    // finché non si cambia canale: con la TV accesa per ore sono decine di GB.
+    // media_kit keeps the stream's memory on disk, in a file that grows until
+    // the channel changes: with the TV on for hours it is tens of GB.
     unawaited(_set('cache-on-disk', 'no'));
-    // Le mpv recenti rifiutano i certificati non riconosciuti: molte sorgenti
-    // IPTV li hanno scaduti, e fin qui si vedevano.
+    // Recent mpv versions reject unrecognised certificates: many IPTV sources
+    // have expired ones, and until now they could be watched.
     unawaited(_set('tls-verify', 'no'));
     unawaited(_set('demuxer-seekable-cache', 'yes'));
-    // Mai un limite in secondi: con la diretta in pausa deve continuare ad
-    // accumulare (il limite è la memoria, vedi [setTimeshift]).
+    // Never a limit in seconds: with live TV paused it must keep accumulating
+    // (the limit is memory, see [setTimeshift]).
     unawaited(_set('cache-secs', '36000'));
     _log = player.stream.error.listen(_onLog);
     _buffer = player.stream.buffering.listen(_onBuffering);
     _audio = player.stream.audioParams.listen((_) => _fitAudio());
-    // Collegate o staccate delle casse.
+    // Speakers connected or disconnected.
     _devices = player.stream.audioDevices.listen((_) => _fitAudio());
     _routes = NetworkOptions.routesChanges.listen((_) => _onRoutes());
   }
@@ -80,27 +81,27 @@ final class MediaKitEngine implements PlaybackEngine {
     }
     final opened = _opened;
     await _applyNetwork(url);
-    // La qualità scelta a mano vale per il canale di prima: in questo quella
-    // traccia può non esserci.
+    // The quality chosen by hand holds for the previous channel: in this one
+    // that track may not exist.
     if (_videoPicked) {
       _videoPicked = false;
       await _set('vid', 'auto');
       await _set('aid', 'auto');
     }
-    // Nel frattempo si è cambiato canale, o si è accesa la VPN.
+    // Meanwhile the channel changed, or the VPN was turned on.
     if (opened != _opened) return;
     return player.open(media);
   }
 
-  /// Il flusso aperto adesso arriva da fuori dal computer.
+  /// The stream open right now comes from outside the computer.
   bool _remote = false;
 
-  /// Per conto di chi si è aperto, e il proxy della VPN che gli spettava.
+  /// On whose behalf it was opened, and the VPN proxy it was due.
   List<String> _targets = const [];
   String? _through;
 
-  /// Vero se [url] fa uscire traffico dal computer. Una lettera sola è il
-  /// disco di un percorso Windows.
+  /// True if [url] makes traffic leave the computer. A single letter is the
+  /// drive of a Windows path.
   static bool _leaves(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null) return url.contains('://');
@@ -111,7 +112,7 @@ final class MediaKitEngine implements PlaybackEngine {
         !(InternetAddress.tryParse(uri.host)?.isLoopback ?? false);
   }
 
-  /// Perché [url] non si può aprire quando la VPN blocca (`null` = si può).
+  /// Why [url] cannot be opened while the VPN is blocking (`null` = it can).
   static String? _blocked(String url) {
     final tunnel = NetworkOptions.tunnel;
     if (tunnel == null || !tunnel.block || !_leaves(url)) return null;
@@ -122,9 +123,9 @@ final class MediaKitEngine implements PlaybackEngine {
     };
   }
 
-  /// La strada di questo canale è cambiata (VPN accesa, spenta, ripartita o
-  /// un'altra regola): il collegamento di prima va lasciato subito. A riaprire
-  /// il canale ci pensa chi ascolta gli errori.
+  /// This channel's route has changed (VPN on, off, restarted or another rule):
+  /// the previous connection must be dropped at once. Whoever listens to the
+  /// errors takes care of reopening the channel.
   void _onRoutes() {
     if (!_remote) return;
     if (NetworkOptions.tunnelFor(_targets)?.proxy == _through) return;
@@ -137,23 +138,24 @@ final class MediaKitEngine implements PlaybackEngine {
 
   late final StreamSubscription<NetworkRoutes> _routes;
 
-  /// Preferenze di rete, indirizzo per indirizzo: quello che sta in casa (o
-  /// nell'app stessa) non passa dal proxy.
+  /// Network preferences, address by address: whatever is at home (or in the
+  /// app itself) does not go through the proxy.
   Future<void> _applyNetwork(String url) async {
     final n = NetworkOptions.current;
     final uri = Uri.tryParse(url);
-    // Con la VPN sempre dal suo proxy, anche verso casa: una playlist HLS sul
-    // NAS può portare a segmenti altrove. Decide lui che cosa è di casa.
+    // With the VPN always through its proxy, towards home too: an HLS playlist
+    // on the NAS can lead to segments elsewhere. The proxy decides what counts
+    // as home.
     final proxy = switch (NetworkOptions.tunnel) {
       final t? => _leaves(url) ? t.proxy : null,
       _ => uri == null ? null : n.proxyFor(uri),
     };
     if (proxy != _proxy) {
       _proxy = proxy;
-      // Le mpv recenti scaricano con libcurl, che regge meglio i server che
-      // non rispondono (Rai 4). Ma anche con un proxy chiede al DNS di casa il
-      // nome del sito: con la VPN si torna alla rete di FFmpeg. Le mpv di prima
-      // non conoscono l'opzione e la ignorano.
+      // Recent mpv versions download with libcurl, which copes better with
+      // servers that do not answer (Rai 4). But even with a proxy it asks the
+      // home DNS for the site's name: with the VPN it goes back to FFmpeg's
+      // network. Earlier mpv versions do not know the option and ignore it.
       await _set('curl-enabled', proxy == null ? 'yes' : 'no');
       await _set('http-proxy', proxy == null ? '' : 'http://$proxy');
     }
@@ -187,24 +189,24 @@ final class MediaKitEngine implements PlaybackEngine {
   var _opened = 0;
   var _reported = false;
 
-  /// media_kit annuncia "pronto" già all'apertura, prima di aver ricevuto
-  /// qualcosa: un canale morto sembrerebbe partito. Qui è pronto solo quando
-  /// il flusso nuovo ha davvero cominciato a scorrere.
+  /// media_kit announces "ready" as soon as it opens, before receiving
+  /// anything: a dead channel would seem to have started. Here it is ready only
+  /// when the new stream has really begun to flow.
   Future<void> _onBuffering(bool on) async {
     final opened = _opened;
     if (!on) {
       while (await _prop('path') != _uri || await _prop('time-pos') == null) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
         if (opened != _opened || _reported || _buffering.isClosed) return;
-        if (player.state.buffering) return; // arriverà un altro "pronto"
+        if (player.state.buffering) return; // another "ready" will arrive
       }
     }
     if (opened == _opened && !_buffering.isClosed) _buffering.add(on);
   }
 
-  /// media_kit chiama "errore" ogni riga d'errore del registro di mpv, anche
-  /// quelle innocue: un fotogramma rovinato all'inizio di una diretta, il
-  /// computer senza casse. Un errore conta solo se mpv ha smesso di suonare.
+  /// media_kit calls "error" every error line in mpv's log, even harmless ones:
+  /// a broken frame at the start of a live stream, a computer without speakers.
+  /// An error only counts if mpv has stopped playing.
   Future<void> _onLog(String text) async {
     final opened = _opened;
     void report() {
@@ -213,7 +215,7 @@ final class MediaKitEngine implements PlaybackEngine {
       _errors.add(text);
     }
 
-    // Il formato video non è supportato: resterebbe solo l'audio.
+    // The video format is not supported: only the audio would be left.
     if (text.contains('initialize a video decoder')) return report();
     for (final wait in const [200, 800, 2000, 4000]) {
       await Future<void>.delayed(Duration(milliseconds: wait));
@@ -235,7 +237,8 @@ final class MediaKitEngine implements PlaybackEngine {
   Future<void> setHardwareDecoding(bool enabled) async {
     final native = player.platform;
     if (native is NativePlayer) {
-      // Vale dal prossimo flusso aperto (mpv può anche cambiarlo al volo).
+      // Applies from the next stream opened (mpv can also change it on the
+      // fly).
       await native.setProperty('hwdec', enabled ? hardwareDecoder() : 'no');
     }
   }
@@ -251,8 +254,8 @@ final class MediaKitEngine implements PlaybackEngine {
   @override
   Future<void> setBuffer(Duration ahead) async {
     final secs = ahead.inMilliseconds / 1000;
-    // Una diretta non si può leggere in anticipo: per avere un margine si
-    // aspetta di averlo accumulato prima di cominciare.
+    // Live TV cannot be read ahead: to have a margin, playback waits until it
+    // has built up before starting.
     await _set('demuxer-readahead-secs', '$secs');
     await _set('cache-pause-initial', secs > 1 ? 'yes' : 'no');
     await _set('cache-pause-wait', '$secs');
@@ -267,7 +270,7 @@ final class MediaKitEngine implements PlaybackEngine {
 
   @override
   Future<void> setTimeshift(int megabytes) async {
-    // Metà per ciò che si è già visto, metà per ciò che arriva in pausa.
+    // Half for what has already been seen, half for what arrives while paused.
     final half = '${megabytes ~/ 2}MiB';
     await _set('demuxer-max-back-bytes', half);
     await _set('demuxer-max-bytes', half);
@@ -301,7 +304,7 @@ final class MediaKitEngine implements PlaybackEngine {
     final seekable = await _prop('seekable') == 'yes';
     final partial = await _prop('partially-seekable') == 'yes';
     final hls = (await _prop('file-format') ?? '').contains('hls');
-    // Nel frattempo si è aperto altro: questi numeri sono di prima.
+    // Something else was opened meanwhile: these numbers are from before.
     if (opened != _opened) return null;
     if (_edgeOf != opened) {
       _edgeOf = opened;
@@ -318,8 +321,8 @@ final class MediaKitEngine implements PlaybackEngine {
     );
   }
 
-  // Opzione del demuxer di libavformat per HLS: vale dall'apertura. Per il
-  // canale già aperto si passa alla traccia giusta.
+  // libavformat demuxer option for HLS: it applies from opening. For the
+  // channel already open, switch to the right track.
   @override
   Future<void> setLowQuality(bool low) async {
     if (low == _low) return;
@@ -335,8 +338,8 @@ final class MediaKitEngine implements PlaybackEngine {
     await _followAudio((low ? video.first : video.last).bitrate!);
   }
 
-  /// In HLS ogni qualità ha il suo audio: tenendo quello di prima si
-  /// scaricherebbero tutte e due.
+  /// In HLS every quality has its own audio: keeping the previous one would
+  /// download both.
   Future<void> _followAudio(int bitrate) async {
     final list = jsonDecode(await _prop('track-list') ?? '[]');
     if (list is! List) return;
@@ -359,8 +362,8 @@ final class MediaKitEngine implements PlaybackEngine {
   Future<void> setDeinterlace(bool enabled) =>
       _set('deinterlace', enabled ? 'yes' : 'no');
 
-  // Normalizzazione dinamica di ffmpeg: lavora in tempo reale, adatta al
-  // live (loudnorm vorrebbe tutto il brano).
+  // ffmpeg's dynamic normalisation: it works in real time and suits live
+  // streams (loudnorm would want the whole piece).
   static const _leveller = 'dynaudnorm=f=250:g=31';
 
   @override
@@ -376,7 +379,7 @@ final class MediaKitEngine implements PlaybackEngine {
   }) async {
     if (output != _output) {
       _output = output;
-      // Prima via il filtro: l'uscita si riaprirebbe su misura di quello.
+      // The filter goes first: the output would reopen tailored to it.
       _fitting++;
       _filters = '';
       await _set('af', '');
@@ -385,7 +388,7 @@ final class MediaKitEngine implements PlaybackEngine {
     if (passthrough != _passthrough) {
       _passthrough = passthrough;
       await _set('audio-spdif', passthrough ? passthroughCodecs : '');
-      // Il decodificatore già aperto non se ne accorge: si riparte da capo.
+      // The decoder already open does not notice: start over.
       final track = await _prop('aid');
       if (_uri != null && track != null && track != 'no') {
         await _set('aid', 'no');
@@ -403,17 +406,17 @@ final class MediaKitEngine implements PlaybackEngine {
   late final StreamSubscription<AudioParams> _audio;
   late final StreamSubscription<List<AudioDevice>> _devices;
 
-  /// Sceglie i filtri per l'audio che arriva e le casse che ci sono. Si rifà
-  /// quando cambia uno dei due.
+  /// Chooses the filters for the audio coming in and the speakers available.
+  /// Redone when either changes.
   Future<void> _fitAudio() async {
     final turn = ++_fitting;
     String? upmix;
     if (_output.upmixes && _uri != null) {
-      // Cambiando canale (o casse) mpv riapre l'uscita: fino ad allora
-      // dichiara quella di prima.
+      // When the channel (or the speakers) changes mpv reopens the output:
+      // until then it reports the previous one.
       await Future<void>.delayed(const Duration(milliseconds: 400));
       if (turn != _fitting) return;
-      // L'uscita si apre un attimo dopo il primo suono.
+      // The output opens a moment after the first sound.
       for (var i = 0; i < 20; i++) {
         final format = await _prop('audio-params/format');
         final source = int.tryParse(
@@ -424,15 +427,16 @@ final class MediaKitEngine implements PlaybackEngine {
             int.tryParse(await _prop('audio-out-params/channel-count') ?? '');
         if (turn != _fitting) return;
         if (source == null) break;
-        // In automatico solo WASAPI dice quante casse ci sono davvero. Su Linux
-        // PulseAudio e PipeWire riempiono da sé le casse in più.
+        // In automatic mode only WASAPI says how many speakers there really
+        // are. On Linux, PulseAudio and PipeWire fill the extra speakers by
+        // themselves.
         if (_output == AudioOutput.auto) {
           final driver = await _prop('current-ao');
           if (turn != _fitting) return;
           if (driver != null && driver != 'wasapi') break;
         }
         if (output != null) {
-          // Compresso: ci pensa il sintoamplificatore.
+          // Compressed: the AV receiver takes care of it.
           if (format != null && !format.startsWith('spdif')) {
             upmix = upmixFilter(source, output);
           }
@@ -453,9 +457,9 @@ final class MediaKitEngine implements PlaybackEngine {
 
   static final _known = <String, bool>{};
 
-  /// La libmpv per telefoni e TV, e quella di qualche Linux, non ha tutti i
-  /// filtri di ffmpeg. mpv rifiuta un filtro che non conosce se lo si chiama per nome:
-  /// così lo si scopre.
+  /// The libmpv for phones and TVs, and that of some Linux systems, lacks some of
+  /// ffmpeg's filters. mpv rejects a filter it does not know when it is called by
+  /// name: that is how to find out.
   Future<bool> hasFilter(String name) async {
     if (_known[name] case final known?) return known;
     await _set('af', 'lavfi-$name');
@@ -468,10 +472,10 @@ final class MediaKitEngine implements PlaybackEngine {
   Future<List<MediaTrack>> tracks() async {
     final all = player.state.tracks;
     final current = player.state.track;
-    // `auto` e `no` sono scelte del motore, non tracce del flusso.
+    // `auto` and `no` are choices of the engine, not tracks of the stream.
     bool real(String id) => id != 'auto' && id != 'no';
     final video = all.video.where((t) => real(t.id)).toList();
-    // Con "auto" il motore non dice quale sta usando: lo si chiede a mpv.
+    // With "auto" the engine does not say which one it is using: ask mpv.
     final currentVideo = await _prop('vid');
     return [
       for (final t in video)
@@ -544,11 +548,11 @@ final class MediaKitEngine implements PlaybackEngine {
       final v = await native.getProperty(name);
       return v.isEmpty ? null : v;
     } on Object {
-      return null; // proprietà non disponibile per questo flusso
+      return null; // property not available for this stream
     }
   }
 
-  /// Banda dichiarata della [i]-esima traccia video (varianti HLS).
+  /// Declared bandwidth of the [i]-th video track (HLS variants).
   Future<int?> _hlsBitrate(int i) async {
     final list = jsonDecode(await _prop('track-list') ?? '[]');
     if (list is! List) return null;
@@ -569,7 +573,7 @@ final class MediaKitEngine implements PlaybackEngine {
       fps: double.tryParse(
         await _prop('estimated-vf-fps') ?? await _prop('container-fps') ?? '',
       ),
-      // Solo nelle libmpv recenti; altrove resta sconosciuto.
+      // Only in recent libmpv versions; elsewhere it stays unknown.
       videoProfile: await _prop('current-tracks/video/codec-profile'),
       gamma: await _prop('video-params/gamma'),
       pixelFormat:
@@ -615,12 +619,12 @@ final class MediaKitEngine implements PlaybackEngine {
   }
 }
 
-/// Riconosce le dirette dai numeri di mpv, per un flusso aperto.
+/// Recognises live streams from mpv's numbers, for one open stream.
 ///
-/// Le FFmpeg recenti dichiarano "spostabili" anche le dirette HLS, con una
-/// durata: quella di ciò che il sito tiene in linea (per Rai 1 tre ore). Lì
-/// però la durata cresce insieme a ciò che si scarica, mentre in un video
-/// finito è già tutta nota dall'inizio.
+/// Recent FFmpeg versions declare HLS live streams "seekable" too, with a
+/// duration: that of what the site keeps online (three hours for Rai 1). There,
+/// however, the duration grows along with what is downloaded, while in a
+/// finished video it is fully known from the start.
 final class LiveEdge {
   bool _live = false;
   double? _first;
@@ -639,16 +643,16 @@ final class LiveEdge {
     var live = _live;
     if (!live && seekable && hls && network && duration > 0) {
       final end = cache['cache-end'];
-      // Appena aperto non si può ancora dire.
+      // Right after opening it is too early to tell.
       if (end is! num) return null;
       final first = _first ??= duration;
       live = cache['eof-cached'] != true && end >= duration - 1;
-      // Da qui in poi resta una diretta, anche tornando indietro oltre ciò che
-      // è in memoria.
+      // From here on it stays live, even when going back beyond what is in
+      // memory.
       if (live && duration > first + 0.5) _live = true;
     }
-    // Con una durata vera (file, replay) si va ovunque; in una diretta solo
-    // dentro ciò che è rimasto in memoria.
+    // With a real duration (file, replay) you can go anywhere; in a live stream
+    // only within what is still in memory.
     if (duration > 0 && seekable && !live) {
       return Timeline(
         position: _secs(position),

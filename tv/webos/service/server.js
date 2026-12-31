@@ -407,7 +407,7 @@ class LocalServer {
   async edit(data) {
     const old = this.lists[this.find(data)];
     const given = (k) => typeof data[k] === 'string' && data[k].trim() !== '';
-    // Un server nuovo non deve ricevere la password di quello vecchio.
+    // A new server must not receive the old one's password.
     if (old.type === 'xtream' && given('server') && !(given('username') && given('password'))) throw new UserError('Se cambi il server scrivi anche utente e password');
     const next = Object.assign({}, old);
     for (const k of ['name', 'guide'].concat(old.type === 'xtream' ? ['server', 'username', 'password'] : ['url'])) if (given(k)) next[k] = data[k];
@@ -821,7 +821,7 @@ class LocalServer {
     return { rev: this.rev, lists: this.lists, history: this.past.items, devices: this.remote.devices, vpn: this.vpn.data, urls: this.remote.urls(), code: this.remote.code };
   }
 
-  // ------------------------------------------------------------- richieste
+  // -------------------------------------------------------------- requests
 
   async handle(req, res) {
     // La pagina dell'app è un file sulla TV: per lei questo è un altro sito.

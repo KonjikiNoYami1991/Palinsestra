@@ -101,19 +101,19 @@ void main() {
     expect(e.updated, {'web'});
     expect(titleAt(evening), 'Primo');
 
-    // Intervallo non scaduto: nessuna richiesta.
+    // Interval not expired: no request.
     now = now.add(const Duration(hours: 1));
     e = await scheduler.refresh();
     expect(e.guideChanged, isFalse);
     expect(requests, hasLength(1));
 
-    // Scaduto: richiesta condizionale, 304.
+    // Expired: conditional request, 304.
     now = now.add(const Duration(hours: 6));
     e = await scheduler.refresh();
     expect(requests, hasLength(2));
     expect(e.updated, isEmpty);
 
-    // Errore: restano i dati, attesa crescente (base 5 min).
+    // Error: the data stays, growing wait (base 5 min).
     now = now.add(const Duration(hours: 6));
     status = 500;
     e = await scheduler.refresh();
@@ -124,7 +124,7 @@ void main() {
     await scheduler.refresh();
     expect(requests, hasLength(3), reason: 'in attesa: nessun tentativo');
 
-    // Passata l'attesa: contenuto nuovo, errore azzerato.
+    // Wait over: new content, error cleared.
     now = now.add(const Duration(minutes: 5));
     status = 200;
     etag = '"v2"';
@@ -135,7 +135,7 @@ void main() {
     expect(store.sourceInfo('web')!.error, isNull);
     expect(scheduler.retryAt('web'), isNull);
 
-    // "Aggiorna ora": non condizionale, anche se l'intervallo non è scaduto.
+    // "Update now": not conditional, even if the interval has not expired.
     await scheduler.refreshNow(name: 'web');
     expect(requests.last.headers.value('if-none-match'), isNull);
   });

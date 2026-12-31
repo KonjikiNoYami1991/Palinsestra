@@ -8,13 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import '../key_bindings.dart';
 import 'touch_scope.dart';
 
-/// Voci dei menù, descritte una volta sola: su macOS finiscono nella barra
-/// di sistema, su Windows e Linux in quella in cima alla finestra.
+/// Menu entries, described only once: on macOS they end up in the system bar,
+/// on Windows and Linux in the one at the top of the window.
 sealed class MenuEntry {
   const MenuEntry();
 }
 
-/// Un comando.
+/// A command.
 final class MenuCommand extends MenuEntry {
   const MenuCommand(
     this.label,
@@ -28,26 +28,26 @@ final class MenuCommand extends MenuEntry {
 
   final String label;
 
-  /// `null` = voce spenta: adesso non si può fare.
+  /// `null` = entry disabled: it cannot be done now.
   final VoidCallback? onSelected;
 
-  /// Segno di spunta (`null` = non è una scelta).
+  /// Check mark (`null` = it is not a choice).
   final bool? checked;
 
-  /// Tasto semplice da ricordare. Lo gestisce la pagina, non il menù.
+  /// Plain key to remember. The page handles it, not the menu.
   final String? hint;
 
-  /// Lettera da premere con Ctrl (⌘ su macOS).
+  /// Letter to press with Ctrl (⌘ on macOS).
   final LogicalKeyboardKey? shortcut;
 
-  /// Azione della tastiera corrispondente.
+  /// Corresponding keyboard action.
   final AppAction? action;
 
-  /// Vale anche con un'altra pagina o una finestra di dialogo davanti.
+  /// It also works with another page or a dialog in front.
   final bool anywhere;
 }
 
-/// Un menù o un sottomenù. Nel nome, `&` precede la lettera per Alt.
+/// A menu or submenu. In the name, `&` precedes the Alt letter.
 final class MenuGroup extends MenuEntry {
   const MenuGroup(this.label, this.entries);
 
@@ -56,7 +56,7 @@ final class MenuGroup extends MenuEntry {
 
   String get plainLabel => MenuAcceleratorLabel.stripAcceleratorMarkers(label);
 
-  /// Tutti i comandi, sottomenù compresi.
+  /// All the commands, submenus included.
   Iterable<MenuCommand> get commands => entries.expand(
     (e) => switch (e) {
       final MenuCommand c => [c],
@@ -66,20 +66,20 @@ final class MenuGroup extends MenuEntry {
   );
 }
 
-/// Linea di separazione.
+/// Separator line.
 final class MenuLine extends MenuEntry {
   const MenuLine();
 }
 
-/// Voce fornita da macOS (Servizi, Nascondi, Esci…).
+/// Entry provided by macOS (Services, Hide, Quit…).
 final class SystemMenuEntry extends MenuEntry {
   const SystemMenuEntry(this.type);
 
   final PlatformProvidedMenuItemType type;
 }
 
-/// Comando sul testo che si sta scrivendo (solo macOS: altrove bastano le
-/// scorciatoie e il clic destro).
+/// Command on the text being typed (macOS only: elsewhere shortcuts and the
+/// right click are enough).
 final class EditMenuEntry extends MenuEntry {
   const EditMenuEntry(this.label, this.key, this.intent, {this.shift = false});
 
@@ -89,7 +89,7 @@ final class EditMenuEntry extends MenuEntry {
   final bool shift;
 }
 
-/// Menù "Modifica" e "Finestra" di macOS, uguali in ogni finestra dell'app.
+/// macOS "Edit" and "Window" menus, the same in every window of the app.
 const macEditMenu = MenuGroup('Modifica', [
   EditMenuEntry(
     'Annulla',
@@ -128,7 +128,7 @@ const macWindowMenu = MenuGroup('Finestra', [
   SystemMenuEntry(PlatformProvidedMenuItemType.arrangeWindowsInFront),
 ]);
 
-/// Voci in fondo al menù con il nome dell'app.
+/// Entries at the bottom of the menu with the app's name.
 const macAppEntries = <MenuEntry>[
   SystemMenuEntry(PlatformProvidedMenuItemType.servicesSubmenu),
   MenuLine(),
@@ -139,16 +139,16 @@ const macAppEntries = <MenuEntry>[
   SystemMenuEntry(PlatformProvidedMenuItemType.quit),
 ];
 
-/// Il sistema ha una barra dei menù sua, fuori dalla finestra.
+/// The system has a menu bar of its own, outside the window.
 bool get systemMenuBar => defaultTargetPlatform == TargetPlatform.macOS;
 
-/// La barra dei menù sta dentro la finestra.
+/// The menu bar is inside the window.
 bool get windowMenuBar =>
     defaultTargetPlatform == TargetPlatform.windows ||
     defaultTargetPlatform == TargetPlatform.linux;
 
-/// Tasto da scrivere accanto a una voce: il primo che c'è su una tastiera
-/// comune, non quelli dei telecomandi.
+/// Key to write next to an entry: the first one found on a common keyboard, not
+/// those of remote controls.
 String? keyboardHint(List<LogicalKeyboardKey> keys) {
   final common = RegExp(r'^(F\d+|Page Up|Page Down|Home|End|Insert|Delete)$');
   for (final k in keys) {
@@ -157,8 +157,8 @@ String? keyboardHint(List<LogicalKeyboardKey> keys) {
   return null;
 }
 
-/// Mette [menus] al posto giusto per il sistema, attorno a [child]. Su
-/// telefoni e TV non c'è nessuna barra.
+/// Puts [menus] in the right place for the system, around [child]. On phones
+/// and TVs there is no bar at all.
 class AppMenuBar extends StatefulWidget {
   const AppMenuBar({
     super.key,
@@ -169,7 +169,7 @@ class AppMenuBar extends StatefulWidget {
 
   final List<MenuGroup> menus;
 
-  /// `false` quando la finestra mostra solo il video.
+  /// `false` when the window only shows the video.
   final bool visible;
   final Widget child;
 
@@ -178,8 +178,8 @@ class AppMenuBar extends StatefulWidget {
 }
 
 class _AppMenuBarState extends State<AppMenuBar> {
-  // Menù di sistema: si rimandano a macOS solo se cambia qualcosa che si
-  // vede, altrimenti si chiuderebbero mentre li si legge.
+  // System menus: they are sent to macOS again only if something visible
+  // changes, otherwise they would close while being read.
   String? _signature;
   List<PlatformMenuItem> _system = const [];
   List<MenuCommand> _commands = const [];
@@ -200,7 +200,7 @@ class _AppMenuBarState extends State<AppMenuBar> {
     super.dispose();
   }
 
-  /// F10 apre il primo menù, come nelle altre app di Windows e Linux.
+  /// F10 opens the first menu, as in other Windows and Linux apps.
   bool _onKey(KeyEvent e) {
     if (e is! KeyDownEvent ||
         e.logicalKey != LogicalKeyboardKey.f10 ||
@@ -218,7 +218,7 @@ class _AppMenuBarState extends State<AppMenuBar> {
   }
 
   void _updateSystem() {
-    // Con un'altra pagina davanti restano solo i comandi che valgono sempre.
+    // With another page in front only the commands that always work remain.
     final front = ModalRoute.of(context)?.isCurrent ?? true;
     bool enabled(MenuCommand c) =>
         c.onSelected != null && (front || c.anywhere);
@@ -241,8 +241,9 @@ class _AppMenuBarState extends State<AppMenuBar> {
         case final MenuCommand c:
           final i = next++;
           return PlatformMenuItem(
-            // Flutter non passa a macOS né le spunte né i tasti senza ⌘ (che
-            // ruberebbero le lettere ai campi di testo): si scrivono.
+            // Flutter does not pass macOS the check marks nor the keys without
+            // ⌘ (which would steal letters from text fields): they are written
+            // out.
             label: [
               if (c.checked ?? false) '✓ ',
               c.label,
@@ -252,7 +253,7 @@ class _AppMenuBarState extends State<AppMenuBar> {
               final k? => SingleActivator(k, meta: true),
               _ => null,
             },
-            // Sempre il comando di adesso, anche se il menù è di prima.
+            // Always the current command, even if the menu is from before.
             onSelected: enabled(c)
                 ? () => _commands[i].onSelected?.call()
                 : null,
@@ -302,13 +303,13 @@ class _AppMenuBarState extends State<AppMenuBar> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.visible) _bar(context),
-        // Con la chiave il video resta lo stesso quando la barra sparisce.
+        // With the key the video stays the same when the bar disappears.
         Expanded(key: const ValueKey('sotto i menù'), child: widget.child),
       ],
     );
   }
 
-  /// Righe basse col mouse, alte quanto un dito col tocco.
+  /// Low rows with the mouse, finger-high with touch.
   static ButtonStyle _style(BuildContext context, double width, double side) =>
       ButtonStyle(
         minimumSize: WidgetStatePropertyAll(
@@ -323,7 +324,7 @@ class _AppMenuBarState extends State<AppMenuBar> {
   Widget _bar(BuildContext context) => MenuBar(
     key: const Key('menu-bar'),
     style: MenuStyle(
-      // Stesso colore della barra del titolo: sembrano una cosa sola.
+      // Same colour as the title bar: they look like one thing.
       backgroundColor: WidgetStatePropertyAll(titleBarColor(context)),
       elevation: const WidgetStatePropertyAll(0),
       shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
@@ -387,8 +388,8 @@ class _Hint extends StatelessWidget {
   );
 }
 
-/// Colore della barra del titolo: su macOS quello della pagina, che le sta
-/// subito sotto; altrove quello della barra dei menù.
+/// Title bar colour: on macOS that of the page, which is right below it;
+/// elsewhere that of the menu bar.
 Color titleBarColor(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   return systemMenuBar ? scheme.surface : scheme.surfaceContainer;

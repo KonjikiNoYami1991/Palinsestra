@@ -21,7 +21,7 @@ typedef _App = ({
   Future<void> Function() close,
 });
 
-/// Un'app con la sua libreria, che si fa anche gestire.
+/// An app with its library, which also lets itself be managed.
 Future<_App> _start() async {
   final t = await testBackend();
   final lib = LibraryController(t.backend);
@@ -90,7 +90,7 @@ void main() {
     await here.lib.addSource(name: 'Solo qui', location: url('b'));
     await tv.lib.addSource(name: 'Solo TV', location: url('c'));
     await tv.lib.addSource(name: 'Comune sulla TV', location: url('a'));
-    // Un file non può arrivare sulla TV, e resta dov'è.
+    // A file cannot reach the TV, and stays where it is.
     await here.lib.addSource(name: 'File', location: here.list.path);
 
     await tv.remote.startPairing();
@@ -104,12 +104,12 @@ void main() {
     expect(names(tv.lib).toSet(), {'Comune', 'Solo qui', 'Solo TV'});
     expect(file.readAsStringSync(), isNot(contains('segreta')));
 
-    // Ferme: un altro giro non cambia niente.
+    // At rest: another round changes nothing.
     final still = jsonEncode(await tv.remote.records.read());
     await sync.syncNow();
     expect(jsonEncode(await tv.remote.records.read()), still);
 
-    // Da qui alla TV: gruppo nascosto e ordine dei canali.
+    // From here to the TV: hidden group and channel order.
     final comune = here.lib.sources.firstWhere((s) => s.name == 'Comune').id;
     await here.remote.records.patch(comune, {
       'hidden': ['Film | Azione'],
@@ -126,7 +126,7 @@ void main() {
     );
     expect(there['hidden'], ['Film | Azione']);
 
-    // Dalla TV a qui: nome, ordine LCN e ordine delle playlist.
+    // From the TV to here: name, LCN order and playlist order.
     await tv.remote.records.patch('${there['id']}', {
       'name': 'Nuovo nome',
       'sort': 'lcn:it',
@@ -140,7 +140,7 @@ void main() {
     expect(channels(here.lib, 'Nuovo nome'), ['Rai 1', 'Rai 2', 'La7']);
     expect(names(here.lib).where((n) => n != 'File'), names(tv.lib));
 
-    // Una playlist tolta si chiede.
+    // A removed playlist is asked about.
     final gone = tv.lib.sources.firstWhere((s) => s.name == 'Solo qui');
     await tv.lib.removeSource(gone.id);
     await sync.syncNow();

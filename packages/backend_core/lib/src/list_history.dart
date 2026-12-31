@@ -8,13 +8,13 @@ import 'package:library_core/library_core.dart';
 import 'backend.dart';
 import 'remote_view.dart';
 
-/// La cronologia delle versioni di chi mostra delle playlist ([view]): segna
-/// i cambi dell'ordine, che non stanno tutti nell'archivio, e risponde alle
-/// richieste della pagina `tv/remote/`, uguali a quelle dell'app per le TV LG
+/// The version history for whoever shows playlists ([view]): it records changes
+/// of order, which are not all in the database, and answers the requests of the
+/// `tv/remote/` page, the same as those of the app for LG TVs
 /// (`tv/webos/service/history.js`).
 ///
-/// Di che cosa si parla lo dicono `id` (la playlist) e `of`: `content` è il
-/// suo contenuto nell'editor. Senza `id` è l'ordine di tutto.
+/// What it is about is said by `id` (the playlist) and `of`: `content` is its
+/// content in the editor. Without `id` it is the order of everything.
 class ListHistory {
   ListHistory(
     this.view, {
@@ -25,10 +25,10 @@ class ListHistory {
 
   final RemoteView view;
 
-  /// Scrive su disco ciò che [view] ricorda.
+  /// Writes to disk what [view] remembers.
   final Future<void> Function() save;
 
-  /// Di chi è l'ordine: nell'app ogni utente ha il suo.
+  /// Whose order it is: in the app every user has their own.
   final String Function() _user;
   final void Function(String message)? log;
 
@@ -37,12 +37,12 @@ class ListHistory {
   Timer? _timer;
   bool _started = false, _restoring = false, _closed = false;
 
-  /// Da chiamare quando la libreria cambia: se è cambiato l'ordine si segna,
-  /// dopo un attimo per prendere insieme le modifiche di fila.
+  /// To be called when the library changes: if the order has changed it is
+  /// recorded, after a moment so as to gather consecutive edits.
   void changed() {
     if (_closed || _restoring || view.library.library == null) return;
     _timer?.cancel();
-    // La prima volta subito: è com'era prima di ogni modifica.
+    // The first time at once: it is how things were before any edit.
     _timer = Timer(
       _started ? const Duration(seconds: 2) : Duration.zero,
       () => unawaited(flush()),
@@ -56,7 +56,7 @@ class ListHistory {
     'sorts': view.toJson(),
   };
 
-  /// Segna adesso l'ordine, se è cambiato.
+  /// Records the order now, if it has changed.
   Future<void> flush() async {
     _timer?.cancel();
     if (_closed || _restoring || view.library.library == null) return;
@@ -84,8 +84,8 @@ class ListHistory {
     int? to,
   ]) => _backend.compareVersions(scope, id ?? _user(), from, to);
 
-  /// Rimette la versione [version]. Restituisce che cosa dire a chi l'ha
-  /// chiesto, se non è andata come si aspetta.
+  /// Restores version [version]. Returns what to tell whoever asked, if it did
+  /// not go as they expect.
   Future<String?> restore(HistoryScope scope, String? id, int version) async {
     const gone = RemoteRefused('Questa versione non c\'è più');
     switch (scope) {
@@ -135,7 +135,7 @@ class ListHistory {
   static Iterable<MapEntry<String, Object?>> _map(Object? v) =>
       v is Map ? v.cast<String, Object?>().entries : const [];
 
-  // --------------------------------------------------- richieste da fuori
+  // ------------------------------------------------ requests from outside
 
   (HistoryScope, String?) _target(Map<String, Object?> data) {
     final id = data['id'];
@@ -154,7 +154,7 @@ class ListHistory {
     _ => throw const RemoteRefused('Questa versione non c\'è più'),
   };
 
-  /// `/api/history`: le versioni, dalla più recente.
+  /// `/api/history`: the versions, most recent first.
   Future<Map<String, Object?>> list(Map<String, Object?> data) async {
     final (scope, id) = _target(data);
     return {
@@ -173,7 +173,7 @@ class ListHistory {
             'count': v.entries,
           },
       ],
-      // C'è anche la cronologia del contenuto.
+      // There is also the history of the content.
       'content':
           id != null &&
           view.library.sources.any(
@@ -182,7 +182,7 @@ class ListHistory {
     };
   }
 
-  /// `/api/compare`: che cosa è cambiato da `version` ad adesso.
+  /// `/api/compare`: what changed from `version` to now.
   Future<Map<String, Object?>> compared(Map<String, Object?> data) async {
     final (scope, id) = _target(data);
     final d = await compare(scope, id, _version(data));
@@ -196,16 +196,16 @@ class ListHistory {
     };
   }
 
-  /// `/api/restore`: rimette `version`.
+  /// `/api/restore`: restores `version`.
   Future<void> restored(Map<String, Object?> data) async {
     final (scope, id) = _target(data);
     if (await restore(scope, id, _version(data)) case final note?) {
-      // La pagina mostra solo gli errori: il resto è comunque a posto.
+      // The page only shows errors: the rest is fine anyway.
       throw RemoteRefused('Fatto, ma non tutto. $note');
     }
   }
 
-  /// `/api/keep`: dà un nome a `version`, che così resta per sempre.
+  /// `/api/keep`: gives `version` a name, so it stays forever.
   Future<void> keep(Map<String, Object?> data) async {
     _target(data);
     final name = data['name'];

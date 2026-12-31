@@ -90,7 +90,7 @@ class Writer {
 function readJson(source, out) {
   let root;
   try { root = JSON.parse(source); } catch (e) {
-    // Le liste scritte a mano hanno spesso una virgola di troppo.
+    // Lists written by hand often have one comma too many.
     try { root = JSON.parse(source.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[\]}])/g, (m) => (m === ',' ? '' : m))); } catch (e2) { refuse('il file JSON è rovinato o incompleto'); }
   }
   if (isBox(root) && root.format === 'palinsestra-playlist') out.header = texts(root.header);
@@ -109,12 +109,12 @@ function walk(node, group, isGroup, depth, out) {
     for (const k of inside) walk(item[k], path, k === 'groups', depth + 1, out);
     return;
   }
-  // JSPF: `location` è un elenco di indirizzi dello stesso brano.
+  // JSPF: `location` is a list of addresses of the same track.
   const track = Array.isArray(item.location);
   const texted = (list) => { const t = Array.isArray(list) ? list.map(text).filter((v) => v !== null) : []; return t; };
   const url = track ? texted(item.location)[0] : first(item, URLS), name = first(item, NAME);
   if (!url || (name === null && !track)) return;
-  // Un gruppo con un indirizzo è un'altra lista; `embed` e `isHost` sono pagine web (W3U).
+  // A group with an address is another list; `embed` and `isHost` are web pages (W3U).
   if (isGroup || ['embed', 'import', 'ishost'].some((k) => String(item[k]).toLowerCase() === 'true')) { out.skipped++; return; }
   const quality = text(item.quality), channel = text(item.channel), feed = text(item.feed);
   out.add({

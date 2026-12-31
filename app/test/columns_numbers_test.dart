@@ -109,7 +109,7 @@ void main() {
     expect(find.text('Radio Tre'), findsOneWidget);
     expect(find.text('Tutti i canali'), findsOneWidget);
 
-    // Con i canali nascosti, scegliere un gruppo li fa tornare.
+    // With the channels hidden, choosing a group brings them back.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
     await tester.pump();
     await tester.tap(find.text('Musica'));
@@ -129,8 +129,8 @@ void main() {
     expect(settings.showGroups, isTrue);
     expect(find.text('Tutti i canali'), findsOneWidget);
 
-    // Finestra media: la colonna non ci sta, pulsante e tasto aprono il
-    // cassetto; anche con i canali nascosti.
+    // Medium window: the column does not fit, button and key open the drawer;
+    // with the channels hidden too.
     tester.view.physicalSize = const Size(900, 700);
     await tester.pump();
     await tester.tap(find.byKey(const Key('hide-channels')));
@@ -181,7 +181,7 @@ void main() {
     expect(playback.channel?.key, c.key);
     await playback.stop();
 
-    // In blocco: il 205 passa a chi lo riceve adesso, uno per canale.
+    // In bulk: 205 goes to whoever receives it now, one per channel.
     final all = {for (final c in lib.visibleChannels) c.key.value};
     lib.numberInOrder(lib.visibleChannels, 205);
     expect(lib.numbers, hasLength(all.length));

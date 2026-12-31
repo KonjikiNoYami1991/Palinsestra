@@ -60,7 +60,7 @@ void main() {
     final p = ParentalControl(file: file, now: () => now);
     final lib = _library();
 
-    // Senza PIN non blocca nulla.
+    // Without a PIN it blocks nothing.
     expect(p.enabled, isFalse);
     expect(p.requiresPin(_named(lib, 'Notte'), lib), isFalse);
 
@@ -70,7 +70,7 @@ void main() {
     expect(await p.checkPin('0000'), isFalse);
     expect(await p.setPin('5678', current: '0000'), isFalse);
 
-    // Gruppi per adulti riconosciuti a parola intera, nascosti di base.
+    // Adult groups recognised by whole word, hidden by default.
     expect(p.requiresPin(_named(lib, 'Notte'), lib), isTrue);
     expect(p.hides(_named(lib, 'Notte'), lib), isTrue);
     expect(p.requiresPin(_named(lib, 'Viaggi'), lib), isFalse);
@@ -78,14 +78,14 @@ void main() {
     expect(p.hides(_named(lib, 'Notte'), lib), isFalse);
     expect(p.requiresPin(_named(lib, 'Notte'), lib), isTrue);
 
-    // Blocco per gruppo e per canale.
+    // Block by group and by channel.
     final cartoni = lib.root.groups.firstWhere((g) => g.name == 'Cartoni');
     p.setGroupLocked(cartoni, true);
     p.setChannelLocked(_named(lib, 'TG'), true);
     expect(p.requiresPin(_named(lib, 'Bimbi'), lib), isTrue);
     expect(p.requiresPin(_named(lib, 'TG'), lib), isTrue);
 
-    // Parole aggiunte e playlist intera.
+    // Added words and whole playlist.
     expect(p.requiresPin(_named(lib, 'Viaggi'), lib), isFalse);
     p.extraKeywords = [' Hotel ', '', 'xxx'];
     expect(p.extraKeywords, ['hotel'], reason: 'pulite, senza doppioni');
@@ -95,14 +95,14 @@ void main() {
     p.setSourceLocked('a', true);
     expect(p.requiresPin(_named(lib, 'Viaggi'), lib), isTrue);
 
-    // Sblocco per un'ora, poi di nuovo bloccato.
+    // Unlocked for an hour, then locked again.
     expect(await p.unlock('0000'), isFalse);
     expect(await p.unlock('1234', duration: const Duration(hours: 1)), isTrue);
     expect(p.requiresPin(_named(lib, 'TG'), lib), isFalse);
     now = now.add(const Duration(hours: 1, seconds: 1));
     expect(p.requiresPin(_named(lib, 'TG'), lib), isTrue);
 
-    // Su file: impronta e sale, mai il PIN in chiaro.
+    // On file: hash and salt, never the PIN in clear.
     await p.flush();
     final saved = file.readAsStringSync();
     expect(saved, isNot(contains('1234')));
@@ -113,7 +113,7 @@ void main() {
     expect(again.lockedGroups, {cartoni.pathKey});
     expect(again.lockedSources, {'a'});
 
-    // Togliere il PIN spegne tutto.
+    // Removing the PIN turns everything off.
     expect(await again.removePin('1234'), isTrue);
     expect(again.enabled, isFalse);
     expect(again.lockedChannels, isEmpty);
@@ -154,7 +154,7 @@ void main() {
     await tester.pump();
     expect(find.byIcon(Icons.lock), findsOneWidget);
 
-    // Impostazioni e playlist chiedono il PIN.
+    // Settings and playlists ask for the PIN.
     for (final tip in ['Impostazioni', 'Playlist']) {
       await tester.tap(find.byTooltip(tip));
       await tester.pump(const Duration(milliseconds: 300));

@@ -29,17 +29,17 @@ void main() {
     lib.setChannelSort(ChannelSort.name);
     expect(names(), [...playlistOrder]..sort());
 
-    // Con un ordinamento diverso dalla playlist non si riordina a mano.
+    // With a sorting other than the playlist's there is no manual reordering.
     lib.selectGroup(['Musica']);
     expect(lib.canReorder, isFalse);
     lib.setChannelSort(ChannelSort.playlist);
     expect(lib.canReorder, isTrue);
 
-    // La ricerca rispetta l'ordinamento scelto.
+    // The search respects the chosen sorting.
     lib.selectGroup(const []);
     lib.setChannelSort(ChannelSort.name);
     lib.search('u');
-    // "Radio Tre" c'è per il gruppo "Musica".
+    // "Radio Tre" is there because of the "Musica" group.
     expect(names(), ['Due', 'Plugin', 'Radio Tre', 'Uno HD']);
   });
 
@@ -112,7 +112,7 @@ void main() {
       await settings.flush();
       unbind();
 
-      // Nuova sessione: l'ordine torna dalle preferenze.
+      // New session: the order comes back from the preferences.
       final again = await AppSettings.load(file);
       final lib2 = LibraryController(t.backend);
       again.bind(lib2, PlaybackController(FakeEngine()));

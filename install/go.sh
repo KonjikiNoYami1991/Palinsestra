@@ -1,12 +1,12 @@
 # shellcheck shell=bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Palinsestra contributors
-# Scarica Go e definisce `build_vpn FILE`. Si include da app.sh e
-# server-linux.sh, che impostano ROOT, TOOLS, GO_VERSION, PLATFORM e ARCH.
+# Downloads Go and defines `build_vpn FILE`. It is included by app.sh and server-linux.sh, which set
+# ROOT, TOOLS, GO_VERSION, PLATFORM and ARCH.
 
-# Go compila il componente della VPN. Archivio ufficiale (quello che Go stesso
-# scarica per aggiornarsi), con lo sha256 verificato su sum.golang.org. Se
-# qualcosa va storto manca solo la VPN: l'installazione continua.
+# Go compiles the VPN component. Official archive (the one Go itself downloads to update), with its
+# sha256 verified against sum.golang.org. If something goes wrong only the VPN is missing: the
+# install goes on.
 case "$PLATFORM-$ARCH" in
   linux-x86_64) goarch=linux-amd64 gohash=4759eb3a2fe575e774414e1d470f4ba6306dabcd41721064d788ef09836a1476 ;;
   linux-aarch64) goarch=linux-arm64 gohash=925e6c32e83fc4081e5728484cfb43feefb530e39d38ee355a9753dba7d0993e ;;
@@ -14,7 +14,7 @@ case "$PLATFORM-$ARCH" in
   *) goarch=darwin-amd64 gohash=a81f9857a8c0b7894dea9881dadd966e6e30289f90d607138d4e6fe35d92eb8b ;;
 esac
 GO_DIR="$TOOLS/go-$GO_VERSION"
-# Fino al 30/12/2026 queste cartelle di lavoro avevano nomi italiani.
+# Until 30/12/2026 these working folders had Italian names.
 if [ -d "$TOOLS/go-moduli" ] && [ ! -e "$TOOLS/go-modules" ]; then run mv "$TOOLS/go-moduli" "$TOOLS/go-modules"; fi
 for old in "$TOOLS/scaricamento" "$TOOLS/scaricamento-go" "$TOOLS/uscita"; do
   if [ -d "$old" ]; then run chmod -R u+w "$old"; run rm -rf "$old"; fi
@@ -31,7 +31,7 @@ get_go() {
     return 1
   fi
   work "Preparo Go" "Preparing Go" unzip -q "$tmp/go.zip" -d "$tmp" || return 1
-  # Questo archivio non conserva i permessi di esecuzione.
+  # This archive does not keep execute permissions.
   run chmod -R u+x "$tmp/golang.org/toolchain@$name/bin" "$tmp/golang.org/toolchain@$name/pkg/tool" || return 1
   run mv "$tmp/golang.org/toolchain@$name" "$GO_DIR" && run rm -rf "$tmp"
 }
@@ -43,7 +43,7 @@ else
   get_go || info "! Go non scaricato: la VPN integrata non ci sarà, tutto il resto sì." \
     "! Go not downloaded: the built-in VPN will be missing, everything else will work."
 fi
-# build_vpn FILE: compila il componente della VPN.
+# build_vpn FILE: compiles the VPN component.
 build_vpn() {
   if [ "$DRY" = 0 ] && [ ! -x "$GO_DIR/bin/go" ]; then
     info "! Senza Go niente VPN integrata; tutto il resto sì." \

@@ -6,17 +6,17 @@ import 'dart:io';
 
 import 'redact.dart';
 
-/// Credenziali di una sorgente. Non vanno **mai** nell'archivio SQLite, nei
-/// log o nelle playlist esportate: stanno in un [CredentialVault].
+/// Credentials of a source. They **never** go in the SQLite database, in the logs or in
+/// exported playlists: they live in a [CredentialVault].
 ///
-/// Uso:
-/// - nell'indirizzo salvato (`PlaylistSource.location`) i segreti diventano
-///   segnaposto: `http://h/get.php?username={{username}}&password={{password}}`;
-///   [expand] li sostituisce solo al momento della richiesta;
-/// - se l'indirizzo non usa `{{username}}`/`{{password}}`, utente e password
-///   vanno in HTTP Basic;
-/// - [token] diventa `Authorization: Bearer …`; [headers] si aggiungono così come sono;
-/// - [values]: altri segnaposto (`{{token}}`, `{{key}}`…).
+/// Use:
+/// - in the saved address (`PlaylistSource.location`) secrets become placeholders:
+///   `http://h/get.php?username={{username}}&password={{password}}`; [expand] replaces
+///   them only at request time;
+/// - if the address does not use `{{username}}`/`{{password}}`, user and password go in
+///   HTTP Basic;
+/// - [token] becomes `Authorization: Bearer …`; [headers] are added as they are;
+/// - [values]: other placeholders (`{{token}}`, `{{key}}`…).
 final class SourceCredentials {
   const SourceCredentials({
     this.username,
@@ -58,14 +58,14 @@ final class SourceCredentials {
     _ => values[name],
   };
 
-  /// Segnaposto usati in [template] e non disponibili qui.
+  /// Placeholders used in [template] and not available here.
   Set<String> missingFor(String template) => {
     for (final m in placeholder.allMatches(template))
       if (_value(m[1]!) == null) m[1]!,
   };
 
-  /// Sostituisce i segnaposto (valori codificati per l'URL).
-  /// Lancia [StateError] se ne manca qualcuno.
+  /// Replaces the placeholders (values encoded for the URL). Throws
+  /// [StateError] if any is missing.
   String expand(String template) {
     final missing = missingFor(template);
     if (missing.isNotEmpty) {
@@ -77,7 +77,7 @@ final class SourceCredentials {
     );
   }
 
-  /// Intestazioni da aggiungere alla richiesta verso [template].
+  /// Headers to add to the request to [template].
   Map<String, String> headersFor(String template) {
     final used = {for (final m in placeholder.allMatches(template)) m[1]!};
     final out = <String, String>{};
@@ -96,7 +96,7 @@ final class SourceCredentials {
     return out;
   }
 
-  /// Tutti i valori segreti (per toglierli da messaggi e log).
+  /// All the secret values (to remove them from messages and logs).
   Iterable<String> get secrets => [
     ?username,
     ?password,
@@ -105,8 +105,8 @@ final class SourceCredentials {
     ...values.values,
   ].where((s) => s.length >= 3);
 
-  /// [text] con ogni valore segreto (anche codificato per l'URL) sostituito
-  /// da `***`. Copre anche i percorsi Xtream `/live/utente/password/…`.
+  /// [text] with every secret value (URL-encoded too) replaced by `***`. It
+  /// also covers Xtream paths `/live/user/password/…`.
   String redact(String text) {
     var out = text;
     final all = {
@@ -126,13 +126,13 @@ final class SourceCredentials {
   String toString() => 'SourceCredentials(***)';
 }
 
-/// Toglie le credenziali da un indirizzo: `utente:password@` diventa HTTP
-/// Basic, i parametri segreti della query (`username`, `password`, `token`…)
-/// diventano segnaposto `{{nome}}`. Da usare quando l'utente incolla un
-/// indirizzo, prima di salvare la sorgente.
+/// Removes the credentials from an address: `user:password@` becomes HTTP
+/// Basic, the secret parameters of the query (`username`, `password`, `token`…)
+/// become `{{name}}` placeholders. To be used when the user pastes an address,
+/// before saving the source.
 ///
-/// I segnaposto già presenti restano come sono e non contano come credenziali:
-/// salvarli cancellerebbe quelle vere.
+/// Placeholders already present stay as they are and do not count as
+/// credentials: saving them would erase the real ones.
 ({String template, SourceCredentials? credentials}) extractCredentials(
   String url,
 ) {
@@ -183,7 +183,7 @@ final class SourceCredentials {
   if (user == null && pass == null && token == null && values.isEmpty) {
     return (template: url, credentials: null);
   }
-  // Uri.replace codificherebbe le graffe: si ricompone a mano.
+  // Uri.replace would encode the braces: it is put together by hand.
   final base = out
       .replace(query: '')
       .toString()
@@ -200,21 +200,20 @@ final class SourceCredentials {
   );
 }
 
-/// Dove stanno le credenziali delle sorgenti.
+/// Where the sources' credentials live.
 ///
-/// Implementazioni previste:
-/// - app (desktop/mobile): portachiavi del sistema tramite
-///   `flutter_secure_storage` (Keychain, Keystore, Secret Service…), da fare
-///   in `app/`;
-/// - server: [SecretsFileVault] (file in sola lettura, es. secret Docker);
-/// - test e anteprime: [MemoryCredentialVault].
+/// Intended implementations:
+/// - app (desktop/mobile): system keychain through `flutter_secure_storage`
+///   (Keychain, Keystore, Secret Service…), in `app/`;
+/// - server: [SecretsFileVault] (read-only file, e.g. a Docker secret);
+/// - tests and previews: [MemoryCredentialVault].
 abstract interface class CredentialVault {
   Future<SourceCredentials?> read(String sourceId);
   Future<void> write(String sourceId, SourceCredentials credentials);
   Future<void> delete(String sourceId);
 }
 
-/// Credenziali solo in memoria (test, sessioni temporanee).
+/// Credentials in memory only (tests, temporary sessions).
 final class MemoryCredentialVault implements CredentialVault {
   final _data = <String, SourceCredentials>{};
 
@@ -229,17 +228,17 @@ final class MemoryCredentialVault implements CredentialVault {
   Future<void> delete(String sourceId) async => _data.remove(sourceId);
 }
 
-/// Credenziali del server lette da un file JSON in sola lettura
-/// (`{"id-sorgente": {"username": "…", "password": "…"}}`).
+/// The server's credentials read from a read-only JSON file (`{"source-id":
+/// {"username": "…", "password": "…"}}`).
 ///
-/// Pensato per i secret di Docker Compose (`/run/secrets/…`). Attenzione:
-/// senza Swarm quel file è un normale file dell'host montato in sola
-/// lettura, **non cifrato**: proteggilo con i permessi (`chmod 600`) e, se
-/// possibile, con un disco cifrato. Percorso da `PALINSESTRA_SECRETS_FILE`.
+/// Designed for Docker Compose secrets (`/run/secrets/…`). Careful: without
+/// Swarm that file is a normal host file mounted read-only, **not encrypted**:
+/// protect it with permissions (`chmod 600`) and, if possible, with an
+/// encrypted disk. Path from `PALINSESTRA_SECRETS_FILE`.
 final class SecretsFileVault implements CredentialVault {
   SecretsFileVault(this.path);
 
-  /// Percorso da `PALINSESTRA_SECRETS_FILE`, se impostata.
+  /// Path from `PALINSESTRA_SECRETS_FILE`, if set.
   static SecretsFileVault? fromEnvironment([Map<String, String>? env]) {
     final p = (env ?? Platform.environment)[envSecretsFile]?.trim();
     return p == null || p.isEmpty ? null : SecretsFileVault(p);
@@ -257,7 +256,7 @@ final class SecretsFileVault implements CredentialVault {
     try {
       data = jsonDecode(await f.readAsString());
     } on FormatException {
-      // Niente contenuto nel messaggio: potrebbe contenere segreti.
+      // No content in the message: it could contain secrets.
       throw const FormatException('File delle credenziali non è JSON valido');
     }
     if (data is! Map) {
@@ -281,8 +280,8 @@ final class SecretsFileVault implements CredentialVault {
       write(sourceId, const SourceCredentials());
 }
 
-/// Archivio chiave/valore segreto del sistema (portachiavi, o un file
-/// riservato sul server).
+/// Secret key/value store of the system (keychain, or a private file on the
+/// server).
 abstract interface class SecretStore {
   Future<String?> read(String key);
   Future<void> write(String key, String value);

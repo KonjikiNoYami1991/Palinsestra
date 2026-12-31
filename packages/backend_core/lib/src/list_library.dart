@@ -6,24 +6,24 @@ import 'package:library_core/library_core.dart';
 
 import 'backend.dart';
 
-/// Le playlist di chi si fa gestire da fuori o le tiene uguali con altri
-/// dispositivi, con le scelte che valgono solo per la vista (ordine dei gruppi
-/// e numeri): il `LibraryController` dell'app, o il server.
+/// The playlists of whoever is managed from outside or keeps them equal with
+/// other devices, with the choices that only affect the view (group order and
+/// numbers): the app's `LibraryController`, or the server.
 abstract interface class ListLibrary {
   Backend get backend;
 
-  /// `null` finché le playlist non sono state lette.
+  /// `null` until the playlists have been read.
   ChannelLibrary? get library;
   List<PlaylistSource> get sources;
   bool get loading;
   Map<String, String> get errors;
   SourceStatus? statusOf(String sourceId);
 
-  /// Gruppo padre (`pathKey`) → chiavi dei figli nell'ordine scelto.
+  /// Parent group (`pathKey`) → children's keys in the chosen order.
   Map<String, List<String>> get groupOrder;
   void setGroupOrder(Map<String, List<String>> order);
 
-  /// Chiave del canale → numero dato dall'utente.
+  /// Channel key → number given by the user.
   Map<String, int> get numbers;
   void setNumbers(Map<String, int> numbers);
   num? numberOf(ChannelNode c);
@@ -33,7 +33,7 @@ abstract interface class ListLibrary {
   Future<void> applyImportChoice(String sourceId, SourceFilter filter);
   Future<void> setChannelOrders(Map<String, List<ChannelKey>> orders);
 
-  /// Aggiunge una playlist (le credenziali del link vanno a parte) e la legge.
+  /// Adds a playlist (the link's credentials are kept apart) and reads it.
   Future<String> addSource({
     required String name,
     required String location,
@@ -45,10 +45,10 @@ abstract interface class ListLibrary {
   Future<void> refreshNow({String? sourceId});
   Future<void> setSourceRules(String sourceId, List<SourceRule> rules);
 
-  /// Guide XMLTV, quelle delle playlist comprese.
+  /// XMLTV guides, those of the playlists included.
   Future<List<EpgSource>> guides();
 
-  /// Il motivo se non si può (`null` = aggiunta).
+  /// The reason if it cannot (`null` = added).
   Future<String?> addGuide({required String name, required String location});
   Future<void> removeGuide(String name);
 }

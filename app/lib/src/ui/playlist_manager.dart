@@ -20,7 +20,7 @@ import 'version_history_page.dart';
 import 'sources_dialog.dart';
 import 'stats_view.dart';
 
-/// Apre il gestore delle playlist.
+/// Opens the playlist manager.
 Future<void> showPlaylistManager(
   BuildContext context,
   LibraryController library, {
@@ -36,17 +36,16 @@ Future<void> showPlaylistManager(
   ),
 );
 
-/// Larghezza da cui elenco e dettaglio stanno affiancati.
+/// Width from which list and detail sit side by side.
 const _wideLayout = 840.0;
 
-/// Gestore delle playlist: elenco delle sorgenti (ordine = priorità) e, per
-/// ognuna, panoramica, contenuto, regole, guida EPG, salute degli stream,
-/// doppioni, nascosti, cronologia e
-/// impostazioni.
+/// Playlist manager: list of the sources (order = priority) and, for each,
+/// overview, content, rules, EPG guide, stream health, duplicates, hidden
+/// entries, history and settings.
 ///
-/// Pensato anche per telefono (una colonna: elenco → dettaglio) e TV (tutto
-/// raggiungibile col telecomando: pulsanti su/giù invece del trascinamento,
-/// nessuna azione solo al passaggio del mouse).
+/// Designed for phones too (one column: list → detail) and TVs (everything
+/// reachable with the remote control: up/down buttons instead of dragging, no
+/// action available only on hover).
 class PlaylistManagerPage extends StatefulWidget {
   const PlaylistManagerPage({
     super.key,
@@ -58,7 +57,7 @@ class PlaylistManagerPage extends StatefulWidget {
   final LibraryController library;
   final String? initial;
 
-  /// Apre «Gestisci» (numeri LCN, ordine, numeri dei canali).
+  /// Opens "Manage" (LCN numbers, order, channel numbers).
   final VoidCallback? onManage;
 
   @override
@@ -315,7 +314,7 @@ class _SourceList extends StatelessWidget {
   }
 }
 
-/// Dettaglio di una playlist, a schede.
+/// Detail of a playlist, in tabs.
 class SourceDetail extends StatelessWidget {
   const SourceDetail({super.key, required this.library, required this.source});
 
@@ -375,7 +374,7 @@ class SourceDetail extends StatelessWidget {
   );
 }
 
-// ------------------------------------------------------------ panoramica
+// -------------------------------------------------------------- overview
 
 class _Overview extends StatefulWidget {
   const _Overview({required this.library, required this.source});
@@ -442,7 +441,7 @@ class _OverviewState extends State<_Overview> {
                   : [for (final p in parents) names[p] ?? p].join(', '),
             )
           else
-            // Mai credenziali a vista, anche se l'indirizzo ne avesse.
+            // Never credentials in sight, even if the address had any.
             row('Origine', redactUrl(_s.location)),
           row('Voci', '${st?.entries ?? '—'}'),
           row('Ultimo aggiornamento', formatWhen(st?.updatedAt)),
@@ -598,7 +597,7 @@ class _SisterCard extends StatelessWidget {
   }
 }
 
-// -------------------------------------------------------------- contenuto
+// ---------------------------------------------------------------- content
 
 class _Content extends StatefulWidget {
   const _Content({required this.library, required this.source});
@@ -664,9 +663,9 @@ class _ContentState extends State<_Content> {
   );
 }
 
-// ---------------------------------------------------------- impostazioni
+// -------------------------------------------------------------- settings
 
-/// Intervalli proposti per l'aggiornamento automatico (`null` = manuale).
+/// Intervals offered for automatic updates (`null` = manual).
 const refreshChoices = <Duration?>[
   null,
   Duration(hours: 1),
@@ -800,9 +799,9 @@ class _SettingsState extends State<_Settings> {
   }
 }
 
-// ------------------------------------------------------- finestre comuni
+// -------------------------------------------------------- common windows
 
-/// Scelta di una o più playlist.
+/// Choice of one or more playlists.
 Future<Set<String>?> _pickSources(
   BuildContext context, {
   required String title,
@@ -856,8 +855,8 @@ Future<Set<String>?> _pickSources(
   },
 );
 
-/// Confronto tra due playlist: in comune, solo nella prima, solo nella
-/// seconda (per indirizzo o `tvg-id`, mai per nome).
+/// Comparison between two playlists: in common, only in the first, only in the
+/// second (by address or `tvg-id`, never by name).
 Future<void> showComparison(
   BuildContext context,
   LibraryController library,
@@ -938,9 +937,9 @@ Future<void> showComparison(
   ),
 );
 
-/// Appena caricata una playlist nuova: se è quasi uguale a una già
-/// presente lo dice e chiede cosa fare. Restituisce `true` se l'utente
-/// l'ha usata come nuova versione di quella (la nuova non esiste più).
+/// Right after loading a new playlist: if it is almost identical to one already
+/// present it says so and asks what to do. Returns `true` if the user used it
+/// as a new version of that one (the new one no longer exists).
 Future<bool> offerSisters(
   BuildContext context,
   LibraryController library,
@@ -1009,15 +1008,15 @@ String formatWhen(DateTime? t) {
   return '${two(l.day)}/${two(l.month)}/${l.year} ${two(l.hour)}:${two(l.minute)}';
 }
 
-/// Come [formatEvery], ma arrotondato per gli intervalli imparati
-/// (13 h 30 min → "circa 14 ore").
+/// Like [formatEvery], but rounded for learned intervals (13 h 30 min → "about
+/// 14 hours").
 String formatAbout(Duration d) {
   if (d.inMinutes % 60 == 0 || d.inMinutes < 90) return formatEvery(d);
   if (d.inHours < 48) return 'circa ${(d.inMinutes / 60).round()} ore';
   return 'circa ${(d.inHours / 24).round()} giorni';
 }
 
-/// Riga "Aggiornamento automatico" di una sorgente, con l'adattivo.
+/// "Automatic update" row of a source, with the adaptive one.
 String describeRefresh(PlaylistSource s, SourceStatus? st) {
   final every = s.refreshInterval;
   if (every == null) return 'manuale';
@@ -1031,7 +1030,7 @@ String describeRefresh(PlaylistSource s, SourceStatus? st) {
   return '$base, adattivo: ora ogni ${formatAbout(now)} ($why)';
 }
 
-/// Prossimo controllo automatico previsto di una sorgente da link.
+/// Next automatic check expected for a link source.
 DateTime? nextCheckOf(PlaylistSource s, SourceStatus? st) {
   final every = s.refreshInterval;
   final checked = st?.checkedAt;

@@ -8,8 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import 'playlist_manager.dart' show formatWhen;
 
-/// Apre la cronologia delle versioni di una playlist ([source]) o, senza,
-/// dell'ordine di playlist, gruppi e canali.
+/// Opens the version history of a playlist ([source]) or, without it, of the
+/// order of playlists, groups and channels.
 Future<void> showVersionHistory(
   BuildContext context,
   LibraryController library,
@@ -23,9 +23,9 @@ Future<void> showVersionHistory(
   ),
 );
 
-/// Versioni a sinistra, che cosa cambia a destra; su uno schermo stretto prima
-/// l'elenco e poi la versione. Si ripristina con un pulsante, e anche il
-/// ripristino è una versione: non si perde mai niente.
+/// Versions on the left, what changes on the right; on a narrow screen first
+/// the list and then the version. One button restores, and a restore is a
+/// version too: nothing is ever lost.
 class VersionHistoryPage extends StatefulWidget {
   const VersionHistoryPage({
     super.key,
@@ -71,7 +71,7 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
   Widget _detail(HistoryVersion v, {bool pop = false}) {
     final i = _all!.indexWhere((x) => x.id == v.id);
     return _VersionDetail(
-      // Dopo un nome o un ripristino il confronto va rifatto.
+      // After a name or a restore the comparison must be redone.
       key: ValueKey((v.id, _all!.first.id, _all!.first.edits)),
       library: widget.library,
       scope: widget.scope,
@@ -246,7 +246,7 @@ class _VersionTile extends StatelessWidget {
   }
 }
 
-/// Che cosa si guarda di una versione.
+/// What is being looked at in a version.
 enum _View { now, before, channels }
 
 class _VersionDetail extends StatefulWidget {
@@ -467,7 +467,7 @@ class _VersionDetailState extends State<_VersionDetail> {
   }
 }
 
-/// Per esempio `3 aggiunti · 1 tolto · 12 spostati`.
+/// For example `3 added · 1 removed · 12 moved`.
 String summarizeDiff(VersionDiff d) => [
   if (d.added > 0) d.added == 1 ? '1 aggiunto' : '${d.added} aggiunti',
   if (d.removed > 0) d.removed == 1 ? '1 tolto' : '${d.removed} tolti',

@@ -49,7 +49,7 @@ void main() {
     );
     expect(find.text('Importa 3'), findsOneWidget);
 
-    // Esclude "Italia", poi riaccende solo "Italia › Sport".
+    // Excludes "Italia", then turns only "Italia › Sport" back on.
     await tester.tap(find.byType(Checkbox).first);
     await tester.pump();
     expect(find.text('Importa 1'), findsOneWidget);

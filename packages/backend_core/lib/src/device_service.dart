@@ -11,8 +11,8 @@ import 'package:library_core/library_core.dart';
 
 import 'list_sync.dart';
 
-/// Un indirizzo IPv4 privato, cioè di una rete di casa (o di questo stesso
-/// dispositivo).
+/// A private IPv4 address, that is one on a home network (or of this very
+/// device).
 bool isHomeAddress(InternetAddress address) {
   final p = address.rawAddress;
   return p.length == 4 &&
@@ -24,8 +24,8 @@ bool isHomeAddress(InternetAddress address) {
           (p[0] == 100 && p[1] >= 64 && p[1] < 128));
 }
 
-/// Una TV (o un altro dispositivo) con Palinsestra, collegata a questa app. La
-/// chiave d'accesso sta nel portachiavi.
+/// A TV (or another device) with Palinsestra, linked to this app. The access
+/// key is in the keychain.
 class ManagedDevice {
   const ManagedDevice({
     required this.id,
@@ -33,8 +33,8 @@ class ManagedDevice {
     required this.address,
   });
 
-  /// Inizio dell'impronta della chiave: il dispositivo la dice a chi chiede
-  /// `/hello`, e così si ritrova anche se il router gli cambia indirizzo.
+  /// Beginning of the key's fingerprint: the device tells it to whoever asks
+  /// for `/hello`, so it is found even if the router changes its address.
   final String id;
   final String name;
   final Uri address;
@@ -62,7 +62,7 @@ class ManagedDevice {
   );
 }
 
-/// Un dispositivo con Palinsestra trovato in rete.
+/// A device with Palinsestra found on the network.
 class FoundDevice {
   const FoundDevice({
     required this.name,
@@ -74,27 +74,27 @@ class FoundDevice {
   final String name;
   final Uri address;
 
-  /// Sta mostrando un codice?
+  /// Is it showing a code?
   final bool pairing;
   final Set<String> keys;
 }
 
-/// Errore da mostrare all'utente.
+/// Error to show to the user.
 class DeviceException implements Exception {
   const DeviceException(this.message, {this.unreachable = false});
 
   final String message;
 
-  /// Il dispositivo non risponde: spento, o con Palinsestra chiusa.
+  /// The device does not answer: switched off, or with Palinsestra closed.
   final bool unreachable;
 
   @override
   String toString() => message;
 }
 
-/// Trova, collega e comanda i dispositivi con Palinsestra della rete di casa.
-/// Usa le stesse richieste della pagina `tv/remote/`. Chi vuole sapere quando
-/// cambia qualcosa ridefinisce [notifyListeners].
+/// Finds, links and controls the devices with Palinsestra on the home network.
+/// It uses the same requests as the `tv/remote/` page. Whoever wants to know
+/// when something changes overrides [notifyListeners].
 class DeviceService {
   DeviceService({
     required this.vault,
@@ -106,10 +106,10 @@ class DeviceService {
     this.log,
   }) : _myName = name ?? _systemName;
 
-  /// Dove rispondono le app per TV, telefoni e computer.
+  /// Where the apps for TVs, phones and computers answer.
   static const defaultPort = 8755;
 
-  /// Legge i dispositivi già collegati.
+  /// Reads the devices already linked.
   Future<void> read() async {
     final f = file;
     if (f == null) return;
@@ -120,25 +120,25 @@ class DeviceService {
         _devices = [for (final d in all) ?ManagedDevice.fromJson(d)];
       }
     } on FileSystemException {
-      // La prima volta non c'è.
+      // It does not exist the first time.
     } on FormatException {
-      // Rovinato: i dispositivi si ricollegano con un codice.
+      // Broken: devices are linked again with a code.
     }
   }
 
   void notifyListeners() {}
 
-  /// Tiene uguali le playlist, se l'app lo sa fare.
+  /// Keeps the playlists equal, if the app knows how.
   ListSyncService? sync;
 
   final CredentialVault vault;
   final File? file;
   final int port;
 
-  /// Questa stessa app, se anche lei si fa gestire: non va proposta.
+  /// This very app, if it lets itself be managed too: it must not be offered.
   final bool Function(Uri address)? isMe;
 
-  /// Quanti indirizzi provare insieme.
+  /// How many addresses to try together.
   final int workers;
   final String _myName;
   final void Function(String message)? log;
@@ -154,7 +154,7 @@ class DeviceService {
 
   List<ManagedDevice> get devices => _devices;
 
-  /// Dispositivi trovati e non ancora collegati.
+  /// Devices found and not linked yet.
   List<FoundDevice> get found => [
     for (final f in _found)
       if (!_devices.any((d) => f.keys.contains(d.id))) f,
@@ -164,18 +164,19 @@ class DeviceService {
 
   static String _hash(String token) => '${sha256.convert(utf8.encode(token))}';
 
-  /// Nel portachiavi, davanti alle chiavi dei dispositivi.
+  /// In the keychain, in front of the devices' keys.
   static const keyPrefix = 'device:';
 
   static String _key(String id) => '$keyPrefix$id';
 
-  // ----------------------------------------------------------------- ricerca
+  // ------------------------------------------------------------------ search
 
-  /// Chiede a ogni indirizzo della rete di casa se c'è Palinsestra. Così non
-  /// servono permessi né annunci in rete, che molti router bloccano.
+  /// Asks every address on the home network whether Palinsestra is there. This
+  /// way it needs neither permissions nor network announcements, which many
+  /// routers block.
   ///
-  /// [near] sono indirizzi della rete di casa noti in altro modo: in un
-  /// container le proprie schede mostrano solo la rete interna.
+  /// [near] are home network addresses known in some other way: in a container
+  /// one's own cards only show the internal network.
   Future<void> search({Iterable<InternetAddress> near = const []}) =>
       _searching ??= _search(near).whenComplete(() {
         _searching = null;
@@ -186,8 +187,8 @@ class DeviceService {
     scheduleMicrotask(notifyListeners);
     final addresses = await _neighbours(near);
     final found = <FoundDevice>[];
-    // Il Wi-Fi di una TV può dormire e perdere le prime richieste: chi non ha
-    // risposto (non chi ha rifiutato) si prova di nuovo, con più pazienza.
+    // A TV's Wi-Fi may be asleep and lose the first requests: those that did
+    // not answer (not those that refused) are tried again, with more patience.
     var left = addresses;
     for (final seconds in const [1, 3]) {
       final silent = <Uri>[];
@@ -202,7 +203,8 @@ class DeviceService {
           );
           if (f == null || (isMe?.call(f.address) ?? false)) continue;
           found.add(f);
-          // Chi risponde si vede subito, senza aspettare i silenziosi.
+          // Whoever answers shows up at once, without waiting for the silent
+          // ones.
           _found = [...found];
           notifyListeners();
         }
@@ -212,7 +214,7 @@ class DeviceService {
       left = silent;
     }
     _found = found;
-    // Chi ha cambiato indirizzo si riconosce dalla sua impronta.
+    // Whoever changed address is recognised by its fingerprint.
     for (final f in found) {
       for (final d in _devices.where((d) => f.keys.contains(d.id)).toList()) {
         if (d.address != f.address) await _set(d.copyWith(address: f.address));
@@ -229,7 +231,7 @@ class DeviceService {
         own.addAll(card.addresses);
       }
     } on SocketException {
-      // Restano gli altri.
+      // The others stay.
     }
     return [
       for (final net in homeNets([
@@ -241,14 +243,14 @@ class DeviceService {
     ];
   }
 
-  /// Reti /24 di casa a cui appartengono [addresses], come `192.168.1.`. Le
-  /// `172.16`-`172.31` vanno per ultime: di solito sono quelle di Docker.
+  /// Home /24 networks that [addresses] belong to, like `192.168.1.`. The
+  /// `172.16`-`172.31` ones go last: they are usually Docker's.
   static List<String> homeNets(Iterable<InternetAddress> addresses) {
     bool inside(InternetAddress a) =>
         a.rawAddress[0] == 172 && a.rawAddress[1] >= 16;
     final home = [
       for (final a in addresses)
-        // Le reti pubbliche e quelle delle VPN aziendali non sono casa.
+        // Public networks and those of company VPNs are not home.
         if (isHomeAddress(a) && !a.isLoopback && !a.isLinkLocal) a,
     ];
     return {
@@ -264,7 +266,7 @@ class DeviceService {
     int seconds = 1,
     void Function()? onSilence,
   }) async {
-    // Un collegamento a parte: chi non c'è non deve far aspettare.
+    // A separate connection: whoever is not there must not make others wait.
     final client = HttpClient()..connectionTimeout = Duration(seconds: seconds);
     try {
       return await (() async {
@@ -293,8 +295,8 @@ class DeviceService {
         };
       })().timeout(Duration(seconds: seconds + 2));
     } on Object catch (e) {
-      // Una porta chiusa rifiuta subito (con un codice di sistema): lì
-      // Palinsestra non c'è.
+      // A closed port refuses at once (with a system code): Palinsestra is not
+      // there.
       if (e is TimeoutException ||
           (e is SocketException && !'$e'.contains('refused'))) {
         onSilence?.call();
@@ -305,10 +307,10 @@ class DeviceService {
     }
   }
 
-  // ------------------------------------------------------------ collegamento
+  // ----------------------------------------------------------------- linking
 
-  /// Legge ciò che l'utente scrive: `192.168.1.50`, `192.168.1.50:8755` o
-  /// l'indirizzo intero. `null` se non va.
+  /// Reads what the user types: `192.168.1.50`, `192.168.1.50:8755` or the
+  /// whole address. `null` if it is no good.
   Uri? parse(String text) {
     final raw = text.trim();
     if (raw.isEmpty) return null;
@@ -321,7 +323,7 @@ class DeviceService {
     ).replace(path: '/');
   }
 
-  /// Collega il dispositivo a [address] col codice che sta mostrando.
+  /// Links the device at [address] with the code it is showing.
   Future<ManagedDevice> pair(Uri address, String code) async {
     final answer = await _ask(address, 'login', {
       'code': code.replaceAll(RegExp(r'\D'), ''),
@@ -331,7 +333,7 @@ class DeviceService {
     if (answer case {'token': final String token} when token.length >= 32) {
       final id = _hash(token).substring(0, 16);
       await vault.write(_key(id), SourceCredentials(token: token));
-      // Ormai è collegato: se non dice come si chiama non importa.
+      // It is linked by now: if it does not say its name it does not matter.
       final state = await _ask(
         address,
         'api/state',
@@ -365,12 +367,12 @@ class DeviceService {
     if (name.trim().isNotEmpty) await _set(device.copyWith(name: name.trim()));
   }
 
-  /// Scollega [device]; se è spento almeno lo dimentica.
+  /// Unlinks [device]; if it is switched off it is at least forgotten.
   Future<void> forget(ManagedDevice device) async {
     try {
       await call(device, 'api/leave', {});
     } on DeviceException {
-      // Resta tra i suoi dispositivi: da lì si può togliere.
+      // It stays among that one's devices: it can be removed from there.
     }
     await vault.delete(_key(device.id));
     _devices = [
@@ -404,11 +406,11 @@ class DeviceService {
     }
   }
 
-  // --------------------------------------------------------------- richieste
+  // ---------------------------------------------------------------- requests
 
-  /// Una richiesta a un dispositivo collegato. Se non risponde più al suo
-  /// indirizzo lo si cerca in rete, e si riprova (non con [seek] falso: chi
-  /// chiede di continuo non deve scandagliare la rete ogni volta).
+  /// A request to a linked device. If it no longer answers at its address it is
+  /// looked for on the network, and tried again (not with [seek] false: whoever
+  /// asks continuously must not scan the network every time).
   Future<Map<String, Object?>> call(
     ManagedDevice device,
     String path, [
@@ -421,8 +423,8 @@ class DeviceService {
         'Chiave d\'accesso non trovata: scollega il dispositivo e ricollegalo',
       );
     }
-    // Se la risposta si perde si riprova: con lo stesso `op` il dispositivo
-    // non esegue due volte la stessa modifica.
+    // If the answer is lost it is retried: with the same `op` the device does
+    // not carry out the same change twice.
     final body = data == null
         ? null
         : {
@@ -452,8 +454,8 @@ class DeviceService {
     Map<String, Object?>? data, [
     String? token,
   ]) async {
-    // Aggiungere una lista vuol dire scaricarla, ed esportarla riceverla
-    // tutta: può volerci molto.
+    // Adding a list means downloading it, and exporting it means receiving it
+    // all: it can take a long time.
     final slow = const {
       'api/add',
       'api/edit',
@@ -494,7 +496,7 @@ class DeviceService {
     unreachable: true,
   );
 
-  /// Ferma anche una ricerca in corso.
+  /// Also stops a search in progress.
   void close() {
     _closed = true;
     _client.close(force: true);

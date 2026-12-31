@@ -13,13 +13,13 @@ import 'tv_install.dart';
 export 'package:backend_core/backend_core.dart'
     show DeviceException, FoundDevice, ManagedDevice;
 
-/// I dispositivi collegati ([DeviceService]), da ascoltare nell'interfaccia.
+/// The linked devices ([DeviceService]), for the interface to listen to.
 class DeviceManager extends DeviceService with ChangeNotifier {
   DeviceManager({required super.vault, super.file, super.port, super.isMe})
     : super(log: debugPrint);
 
-  /// Per mettere Palinsestra su una TV che non ce l'ha (`null` = questa copia
-  /// non ha il componente che serve).
+  /// To put Palinsestra on a TV that does not have it (`null` = this copy lacks
+  /// the component it takes).
   InstallController? installer;
 
   static Future<DeviceManager> load(

@@ -6,13 +6,13 @@ import 'dart:async';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Il server da cui arriva [channel], per sceglierne la VPN (`null` se il
-/// canale non arriva da un Palinsestra Server).
+/// The server [channel] comes from, to choose its VPN (`null` if the channel
+/// does not come from a Palinsestra Server).
 ServerVpn? serverVpnOf(ChannelNode channel) =>
     ServerVpn.ofStream(channel.primary.entry.streamUrl);
 
-/// Da dove passa un canale che arriva da un Palinsestra Server. Dice se la
-/// scelta è cambiata.
+/// Which way a channel from a Palinsestra Server goes. Says whether the choice
+/// changed.
 Future<bool> showServerVpnChoice(BuildContext context, ServerVpn server) async {
   final changed = await showDialog<bool>(
     context: context,

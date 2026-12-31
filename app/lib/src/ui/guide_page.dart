@@ -26,8 +26,8 @@ import 'touch_scope.dart';
 import 'tv_guide.dart';
 import 'tv_scope.dart';
 
-/// Apre la guida a griglia sui canali della vista attuale (gruppo, lista
-/// di preferiti o ricerca).
+/// Opens the grid guide on the channels of the current view (group, favourites
+/// list or search).
 Future<void> showGuide(
   BuildContext context, {
   required LibraryController library,
@@ -47,12 +47,12 @@ Future<void> showGuide(
   ),
 );
 
-/// Guida EPG a griglia: un canale per riga, il tempo in orizzontale.
+/// EPG grid guide: one channel per row, time horizontally.
 ///
-/// Si scorre in verticale come una lista e in orizzontale con trascinamento,
-/// Maiusc+rotella, trackpad, frecce ←/→ o i pulsanti; `Inizio` torna ad
-/// adesso, `Esc` o `G` chiudono. Clic su un programma: dettagli e "Guarda";
-/// clic sul canale: lo sintonizza.
+/// It scrolls vertically like a list and horizontally by dragging, Shift+wheel,
+/// trackpad, ←/→ arrows or the buttons; `Home` goes back to now, `Esc` or `G`
+/// close it. Click on a programme: details and "Watch"; click on the channel:
+/// tunes to it.
 class GuidePage extends StatefulWidget {
   const GuidePage({
     super.key,
@@ -64,27 +64,27 @@ class GuidePage extends StatefulWidget {
     this.clock = DateTime.now,
   });
 
-  /// Video del canale in visione, mostrato in un riquadro mentre si
-  /// sfoglia la guida (senza: niente riquadro).
+  /// Video of the channel being watched, shown in a frame while browsing the
+  /// guide (without it: no frame).
   final WidgetBuilder? video;
 
   final LibraryController library;
   final PlaybackController playback;
 
-  /// Registrazione su questo computer (senza: solo dai server).
+  /// Recording on this computer (without it: only from servers).
   final LocalRecorder? recorder;
 
-  /// Promemoria dei programmi (senza: niente pulsante "Promemoria").
+  /// Programme reminders (without them: no "Reminder" button).
   final Reminders? reminders;
   final DateTime Function() clock;
 
-  /// Scala del tempo: pixel per minuto.
+  /// Time scale: pixels per minute.
   static const pxPerMinute = 5.0;
   static const rowHeight = 56.0;
   static const touchRowHeight = 72.0;
   static const channelWidth = 210.0;
 
-  /// Quanto si può tornare indietro e andare avanti rispetto ad adesso.
+  /// How far back and forward one can go from now.
   static const past = Duration(hours: 6);
   static const future = Duration(days: 7);
 
@@ -120,7 +120,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
       now.hour,
     ).subtract(GuidePage.past);
     _offset = _x(now.subtract(const Duration(minutes: 30)));
-    // La linea di "adesso" si sposta da sola.
+    // The "now" line moves by itself.
     _tick = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
   }
 
@@ -135,7 +135,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     final index = playing == null
         ? -1
         : lib.visibleChannels.indexWhere((c) => c.key == playing);
-    // L'altezza delle righe si sa solo adesso.
+    // The height of the rows is only known now.
     _vertical = ScrollController(
       initialScrollOffset: math.max(0, (index - 2) * row),
     );
@@ -177,7 +177,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     final horizontal =
         e.scrollDelta.dx.abs() > e.scrollDelta.dy.abs() ||
         HardwareKeyboard.instance.isShiftPressed;
-    if (!horizontal) return; // la rotella da sola scorre i canali
+    if (!horizontal) return; // the wheel alone scrolls the channels
     GestureBinding.instance.pointerSignalResolver.register(e, (event) {
       final s = (event as PointerScrollEvent).scrollDelta;
       _scrollBy(s.dx.abs() > s.dy.abs() ? s.dx : s.dy);
@@ -201,7 +201,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     return lib.query.isEmpty ? base : '$base · "${lib.query}"';
   }
 
-  /// Cerca in tutta la guida; la scheda del risultato è quella solita.
+  /// Searches the whole guide; the result's card is the usual one.
   Future<void> _search() async {
     final watching = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -216,7 +216,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
               },
           onProgramme: (f) => _showProgramme(
             f.channel.node,
-            // Con gli orari del canale (`tvg-shift`).
+            // With the channel's times (`tvg-shift`).
             EpgProgramme(
               channelId: f.programme.channelId,
               start: f.start,
@@ -239,16 +239,16 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     }
   }
 
-  /// Dalla griglia: scelto di guardare, la guida si chiude.
+  /// From the grid: watching was chosen, the guide closes.
   Future<void> _openProgramme(ChannelNode channel, EpgProgramme p) async {
     if (await _showProgramme(channel, p) && mounted) {
       await Navigator.of(context).maybePop();
     }
   }
 
-  /// Frecce ←/→: con il focus su una cella della griglia si passa al
-  /// programma accanto (spostando il tempo se è fuori vista, come col
-  /// telecomando); altrimenti si scorre il tempo di mezz'ora.
+  /// ←/→ arrows: with the focus on a grid cell they move to the adjacent
+  /// programme (shifting the time if it is out of view, as with the remote
+  /// control); otherwise they scroll the time by half an hour.
   void _arrow(TraversalDirection direction, Duration step) {
     final focus = FocusManager.instance.primaryFocus;
     final inGrid =
@@ -264,7 +264,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     });
   }
 
-  /// Telefono: colonna dei canali stretta e pulsanti raccolti in un menù.
+  /// Phone: narrow channel column and buttons gathered in a menu.
   bool get _phone => MediaQuery.sizeOf(context).width < 600;
 
   double get _channelWidth => _phone ? 104 : GuidePage.channelWidth;
@@ -301,7 +301,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     ),
   ];
 
-  /// Le 21 del giorno che si sta guardando.
+  /// 9 pm of the day being viewed.
   void _tonight() {
     final day = _timeAt(_offset).toLocal();
     setState(
@@ -342,7 +342,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     },
     child: Focus(
       autofocus: true,
-      // Solo per ricevere i tasti: le frecce non devono finire qui.
+      // Only to receive the keys: the arrows must not end up here.
       skipTraversal: true,
       child: Scaffold(
         appBar: AppBar(
@@ -480,14 +480,14 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     );
   }
 
-  /// `null` = in arrivo; lista vuota = nessuna guida per il canale.
+  /// `null` = on its way; empty list = no guide for the channel.
   List<EpgProgramme>? _programmesOf(ChannelNode c, DateTime from, DateTime to) {
     final key = epgKeyOf(c.primary);
     if (key == null) return const [];
     return lib.guide.programmes(key, from, to);
   }
 
-  /// Programmi del canale nei prossimi 7 giorni (per le serie).
+  /// The channel's programmes in the next 7 days (for series).
   List<EpgProgramme>? _upcomingOf(ChannelNode c, DateTime now) =>
       _programmesOf(c, now, now.add(const Duration(days: 7)));
 
@@ -501,7 +501,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     ),
   ];
 
-  /// Le scelte della scheda, senza aprirla.
+  /// The card's choices, without opening it.
   ContextItems _programmeMenu(ChannelNode channel, EpgProgramme p) {
     final now = widget.clock();
     final stop = p.stop;
@@ -555,7 +555,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     ];
   }
 
-  /// Scheda di un programma; `true` se si è scelto di guardare.
+  /// A programme's card; `true` if watching was chosen.
   Future<bool> _showProgramme(ChannelNode channel, EpgProgramme p) async {
     final now = widget.clock();
     final stop = p.stop;
@@ -616,7 +616,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
                       target: target,
                       programme: p,
                       clock: widget.clock,
-                      // Come per guardare: un canale bloccato chiede il PIN.
+                      // As for watching: a blocked channel asks for the PIN.
                       allowed: () async =>
                           widget.playback.channel?.key == channel.key ||
                           (await widget.playback.gate?.call(channel) ?? true),
@@ -729,7 +729,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
   }
 }
 
-/// Riga della guida: canale a sinistra, programmi a destra.
+/// Row of the guide: channel on the left, programmes on the right.
 class _GuideRow extends StatelessWidget {
   const _GuideRow({
     required this.channel,
@@ -746,7 +746,7 @@ class _GuideRow extends StatelessWidget {
     required this.programmeMenu,
   });
 
-  /// Voci del tasto destro (e della pressione lunga).
+  /// Right-click entries (and long press).
   final ContextItems Function() channelMenu;
   final ContextItems Function(EpgProgramme) programmeMenu;
 
@@ -783,8 +783,8 @@ class _GuideRow extends StatelessWidget {
                   onTap: onChannel,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    // Sul telefono il nome va sotto il logo: di fianco si
-                    // spezzerebbe.
+                    // On phones the name goes under the logo: beside it, it
+                    // would break.
                     child: Flex(
                       direction: narrow ? Axis.vertical : Axis.horizontal,
                       mainAxisAlignment: narrow
@@ -861,8 +861,8 @@ class _GuideRow extends StatelessWidget {
     final stop = p.stop ?? p.start.add(const Duration(minutes: 30));
     final x0 = x(p.start), x1 = x(stop);
     if (x1 <= 0 || x0 >= width) return;
-    // Il titolo resta leggibile anche se il programma è iniziato prima del
-    // bordo sinistro.
+    // The title stays readable even if the programme started before the left
+    // edge.
     final left = math.max(x0, -1.0);
     final w = x1 - left;
     if (w < 2) return;
@@ -878,7 +878,7 @@ class _GuideRow extends StatelessWidget {
       bottom: 3,
       child: Padding(
         padding: const EdgeInsets.only(right: 2),
-        // Lo stato del programma non è affidato solo al colore.
+        // The programme's state is not conveyed by colour alone.
         child: Semantics(
           hint: live
               ? 'In onda'
@@ -918,8 +918,8 @@ class _GuideRow extends StatelessWidget {
                                 color: past ? scheme.outline : null,
                               ),
                             ),
-                            // Con il testo ingrandito resta solo il titolo: l'ora
-                            // è nel righello e nella scheda.
+                            // With enlarged text only the title remains: the time
+                            // is in the ruler and in the card.
                             if (w > 70 &&
                                 MediaQuery.textScalerOf(context).scale(36) <=
                                     42)
@@ -942,7 +942,7 @@ class _GuideRow extends StatelessWidget {
   }
 }
 
-/// Righello degli orari (ogni mezz'ora) con la linea di "adesso".
+/// Time ruler (every half hour) with the "now" line.
 class _Ruler extends StatelessWidget {
   const _Ruler({
     required this.from,
@@ -1007,13 +1007,13 @@ class _Ruler extends StatelessWidget {
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-/// "20:30" (ora locale).
+/// "20:30" (local time).
 String formatTime(DateTime t) {
   final l = t.toLocal();
   return '${_two(l.hour)}:${_two(l.minute)}';
 }
 
-/// "20:30–21:00" (o solo l'inizio se la fine manca).
+/// "20:30–21:00" (or only the start if the end is missing).
 String formatSpan(DateTime start, DateTime? stop) => stop == null
     ? formatTime(start)
     : '${formatTime(start)}–${formatTime(stop)}';
@@ -1034,14 +1034,14 @@ const _months = [
   'dic',
 ];
 
-/// "ven 19 dic" (ora locale).
+/// "ven 19 dic" (local time).
 String formatDay(DateTime t) {
   final l = t.toLocal();
   return '${_days[l.weekday - 1]} ${l.day} ${_months[l.month - 1]}';
 }
 
-/// Riquadro col canale in visione sopra la guida: il video continua mentre
-/// si sfoglia. Si riduce a un pulsante e si riapre.
+/// Frame with the channel being watched above the guide: the video goes on
+/// while browsing. It can be reduced to a button and reopened.
 class _PictureInGuide extends StatefulWidget {
   const _PictureInGuide({required this.playback, required this.video});
 
@@ -1076,7 +1076,7 @@ class _PictureInGuideState extends State<_PictureInGuide> {
         borderRadius: BorderRadius.circular(8),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          // Sul telefono coprirebbe mezza guida.
+          // On a phone it would cover half the guide.
           width: MediaQuery.sizeOf(context).width < 600 ? 180 : 320,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1113,5 +1113,5 @@ class _PictureInGuideState extends State<_PictureInGuide> {
   );
 }
 
-/// Scelta nella scheda di un programma.
+/// Choice in a programme's card.
 enum _GuideChoice { live, replay }

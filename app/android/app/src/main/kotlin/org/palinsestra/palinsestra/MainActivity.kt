@@ -25,12 +25,12 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-/** Stesso canale dei runner desktop: schermo acceso, mini lettore, luminosità e cartelle. */
+/** Same channel as the desktop runners: screen on, mini player, brightness and folders. */
 class MainActivity : FlutterActivity() {
     private val pythonLock = Any()
     private var channel: MethodChannel? = null
 
-    /** File da copiare dove si sceglierà, e a chi dirlo. */
+    /** File to copy to the place about to be chosen, and whom to tell. */
     private var saving: Pair<File, MethodChannel.Result>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -38,7 +38,7 @@ class MainActivity : FlutterActivity() {
         flutterEngine.platformViewsController.registry
             .registerViewFactory("palinsestra/drm", DrmViewFactory())
         val messenger = flutterEngine.dartExecutor.binaryMessenger
-        // Pagina o app ufficiale di YouTube e Twitch.
+        // Official YouTube and Twitch page or app.
         MethodChannel(messenger, "palinsestra/drm").setMethodCallHandler { call, result ->
             if (call.method == "open") {
                 result.success(openOutside(this, Uri.parse(call.arguments as String)))
@@ -46,7 +46,7 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
-        // Componente WorldLiveTV: parte nel Python incorporato, fuori dal thread dell'interfaccia.
+        // WorldLiveTV component: it starts in the embedded Python, off the UI thread.
         MethodChannel(messenger, "palinsestra/wltv").setMethodCallHandler { call, result ->
             if (call.method != "start") {
                 result.notImplemented()
@@ -93,11 +93,11 @@ class MainActivity : FlutterActivity() {
                         mapOf(
                             "data" to filesDir.path,
                             "cache" to cacheDir.path,
-                            // Unico posto da cui Android lascia avviare programmi propri.
+                            // The only place Android lets an app start its own programs from.
                             "programs" to applicationInfo.nativeLibraryDir,
-                            // L'APK installato: si può passare a un'altra TV o telefono.
+                            // The installed APK: it can be passed on to another TV or phone.
                             "package" to applicationInfo.sourceDir,
-                            // Visibili col gestore dei file, senza permessi da chiedere.
+                            // Visible in the file manager, with no permissions to ask for.
                             "videos" to (getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir).path,
                             "pictures" to (getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: filesDir).path,
                         ),
@@ -108,13 +108,14 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** Fa scegliere una cartella o un'app (Drive…) e ci copia [file]; il nome scelto, o `null`. */
+    /** Lets the user pick a folder or an app (Drive…) and copies [file] there; the chosen name, or
+    `null`. */
     private fun saveFile(file: File, name: String, result: MethodChannel.Result) {
         if (saving != null) {
             result.error("busy", "C'è già un file da salvare", null)
             return
         }
-        // Un tipo che non va d'accordo con l'estensione ne farebbe aggiungere un'altra.
+        // A type that disagrees with the extension would make the system add another one.
         val type = MimeTypeMap.getSingleton()
             .getMimeTypeFromExtension(name.substringAfterLast('.').lowercase())
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -146,7 +147,7 @@ class MainActivity : FlutterActivity() {
         }
         Thread {
             try {
-                // "wt": se il file c'era già ed era più lungo, non ne resta la coda.
+                // "wt": if the file already existed and was longer, its tail does not survive.
                 contentResolver.openOutputStream(to, "wt")!!.use { out ->
                     file.inputStream().use { it.copyTo(out) }
                 }
@@ -160,7 +161,7 @@ class MainActivity : FlutterActivity() {
         }.start()
     }
 
-    /** Televisore, box o chiavetta. I box con un Android da tablet di solito non dichiarano il tocco. */
+    /** TV, box or stick. Boxes running tablet Android usually do not declare touch support. */
     private fun isTv(): Boolean {
         val mode = (getSystemService(UI_MODE_SERVICE) as UiModeManager).currentModeType
         return mode == Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -169,12 +170,12 @@ class MainActivity : FlutterActivity() {
             !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
     }
 
-    /** Finestrella del sistema (picture-in-picture), dove c'è. */
+    /** System picture-in-picture window, where available. */
     private fun setMiniPlayer(on: Boolean): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             !packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         ) return false
-        // Si chiude dai comandi della finestrella: qui non c'è un modo.
+        // It is closed from the small window's own controls: there is no way to do it here.
         if (!on) return false
         return enterPictureInPictureMode(
             PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build(),
@@ -186,7 +187,7 @@ class MainActivity : FlutterActivity() {
         channel?.invokeMethod("miniPlayer", inPip)
     }
 
-    /** Quella scelta nell'app o, se non c'è ancora, quella del sistema. */
+    /** The one chosen in the app or, if there is none yet, the system's. */
     private fun brightness(): Double {
         val own = window.attributes.screenBrightness
         if (own >= 0) return own.toDouble()

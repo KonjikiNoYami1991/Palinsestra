@@ -146,7 +146,7 @@ class History {
     if (drop.size) this.items = this.items.filter((v) => !drop.has(v));
   }
 
-  // ------------------------------------------------------------ richieste
+  // ------------------------------------------------------------- requests
 
   find(of, id) {
     const found = this.items.find((v) => v.of === of && v.id === id);

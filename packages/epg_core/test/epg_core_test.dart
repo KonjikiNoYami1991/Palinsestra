@@ -45,7 +45,7 @@ const sample = '''<?xml version="1.0" encoding="UTF-8"?>
 </tv>
 ''';
 
-/// Spezza [bytes] in blocchi di [size] byte per simulare la rete.
+/// Splits [bytes] into chunks of [size] bytes to simulate the network.
 Stream<List<int>> chunked(List<int> bytes, int size) async* {
   for (var i = 0; i < bytes.length; i += size) {
     yield bytes.sublist(i, i + size > bytes.length ? bytes.length : i + size);
@@ -78,7 +78,7 @@ void main() {
         parseXmltvTime('20261217200000', defaultOffset: Duration(hours: 1)),
         utc(2026, 12, 17, 19),
       );
-      // Il fuso esplicito vince su quello predefinito.
+      // The explicit time zone wins over the default one.
       expect(
         parseXmltvTime(
           '20261217200000 +0000',
@@ -396,7 +396,7 @@ void main() {
     setUp(() => store = EpgStore.inMemory());
     tearDown(() => store.close());
 
-    // Sorgente "b": un programma prima, uno sovrapposto a "a" e uno dopo.
+    // Source "b": one programme before, one overlapping "a" and one after.
     const other = '''<tv>
   <channel id="rai1.it"><display-name>Rai Uno B</display-name></channel>
   <channel id="solo-b.it"/>
@@ -456,7 +456,8 @@ void main() {
       expect(store.sources(), ['b', 'a']);
       expect(titles(), ['B prima', 'B sovrapposto', 'Ultimo', 'B dopo']);
       expect(store.channels().first.displayNames.first.value, 'Rai Uno B');
-      // Tg1 è nascosto da "B sovrapposto" anche se la finestra non lo include.
+      // Tg1 is hidden by "B sovrapposto" even if the window does not include
+      // it.
       expect(
         titles(from: utc(2026, 12, 17, 19), to: utc(2026, 12, 17, 19, 10)),
         isEmpty,
@@ -624,10 +625,10 @@ void main() {
   );
 }
 
-/// Genera al volo un XMLTV sintetico (200 canali × [perChannel] programmi) a
-/// blocchi da 64 KB, come una lettura da file o da rete, e lo importa.
-/// Un DOM completo occuperebbe molte volte la dimensione del file: qui la
-/// crescita della RSS deve restare sotto una soglia fissa.
+/// Generates on the fly a synthetic XMLTV (200 channels × [perChannel]
+/// programmes) in 64 KB chunks, like a read from file or network, and imports
+/// it. A full DOM would take many times the size of the file: here RSS growth
+/// must stay under a fixed threshold.
 Future<void> bigImport(int perChannel) async {
   const channels = 200;
   Stream<List<int>> generate() async* {

@@ -55,7 +55,7 @@ void main() {
     expect(find.text('Molto simile a "B"'), findsOneWidget);
     expect(find.text('Crea una figlia'), findsOneWidget);
 
-    // Priorità con i pulsanti (anche da telecomando).
+    // Priority with the buttons (from the remote control too).
     await tester.tap(find.byTooltip('Meno priorità').first);
     await settle(tester);
     expect(lib.sources.map((s) => s.name), ['B', 'A']);
@@ -77,7 +77,7 @@ void main() {
       await settle(tester);
     }
 
-    // Profili: salva le playlist attive e ritrovale nel menù.
+    // Profiles: save the active playlists and find them in the menu.
     await tester.tap(find.byKey(const Key('profile-menu')));
     await animate();
     await tester.tap(find.text('Salva le playlist attive come profilo…'));
@@ -98,7 +98,7 @@ void main() {
     await openTab('Impostazioni');
     expect(find.text('Aggiornamento automatico'), findsOneWidget);
 
-    // Regole automatiche: nuova regola dalla finestra.
+    // Automatic rules: new rule from the window.
     await openTab('Regole');
     expect(find.textContaining('Nessuna regola'), findsOneWidget);
     await tester.tap(find.text('Aggiungi regola'));
@@ -113,18 +113,18 @@ void main() {
       findsOneWidget,
     );
 
-    // Copertura EPG: qui nessuna guida caricata.
+    // EPG coverage: no guide loaded here.
     await openTab('Guida');
     expect(find.text('Nessuna guida EPG caricata'), findsOneWidget);
     expect(find.textContaining('canali ha la guida'), findsOneWidget);
 
-    // Salute degli stream: si avvia solo a mano.
+    // Stream health: it only starts by hand.
     await openTab('Salute');
     expect(find.text('Controllo lento, solo a mano'), findsOneWidget);
     expect(find.text('Ancora nessun controllo.'), findsOneWidget);
     expect(find.textContaining('Controlla '), findsOneWidget);
 
-    // ... e la versione precedente è in cronologia.
+    // ... and the previous version is in the history.
     await openTab('Cronologia');
     await tester.tap(find.byKey(const Key('history-settings')));
     await animate();
@@ -143,7 +143,7 @@ void main() {
     await tester.tap(find.byType(CloseButton));
     await animate();
 
-    // Famiglia: una figlia che mischia A e B compare sotto entrambe.
+    // Family: a child mixing A and B appears under both.
     await openTab('Famiglia');
     expect(find.textContaining('Nessuna figlia'), findsOneWidget);
     await tester.tap(find.byKey(const Key('create-child')));
@@ -174,7 +174,7 @@ void main() {
     );
     await settle(tester);
     expect(find.text('Panoramica'), findsNothing);
-    // Sul telefono non c'è il menù File: ai numeri LCN si arriva da qui.
+    // On phones there is no File menu: the LCN numbers are reached from here.
     await tester.tap(find.text('Numeri LCN, canali e impostazioni'));
     expect(managed, 1);
     await tester.tap(find.text('B'));
@@ -202,7 +202,7 @@ void main() {
       MaterialApp(home: PlaylistManagerPage(library: lib)),
     );
     await settle(tester);
-    // La figlia compare rientrata sotto la sua madre.
+    // The child appears indented under its parent.
     expect(find.text('Scelta'), findsOneWidget);
     await tester.tap(find.text('Scelta'));
     await settle(tester);
@@ -242,7 +242,7 @@ void main() {
       MaterialApp(home: PlaylistManagerPage(library: lib)),
     );
     await settle(tester);
-    // Le originali non si modificano: c'è il pulsante per creare una figlia.
+    // The originals cannot be edited: there is the button to create a child.
     await tester.tap(find.text('A').first);
     await settle(tester);
     await tester.ensureVisible(find.text('Editor'));
@@ -271,14 +271,14 @@ void main() {
       findsOneWidget,
     );
 
-    // Ricerca senza maiuscole.
+    // Case-insensitive search.
     await tester.enterText(find.byKey(const Key('editor-search')), 'radio');
     await settle(tester);
     expect(find.text('1 di ${before.length} canali'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('editor-search')), '');
     await settle(tester);
 
-    // Modifica del nome dal dialogo a tutto schermo.
+    // Editing the name from the full-screen dialog.
     await tester.tap(find.byKey(const Key('editor-row-0')));
     await settle(tester);
     await tester.enterText(find.byKey(const Key('entry-title')), 'Uno');
@@ -288,7 +288,7 @@ void main() {
     expect((await titles()).first, 'Uno Nuovo');
     expect(find.text('Uno Nuovo'), findsOneWidget);
 
-    // Giù col pulsante, poi annulla due volte e ripeti una.
+    // Down with the button, then undo twice and redo once.
     await tester.tap(find.byKey(const Key('editor-down-0')));
     await settle(tester);
     expect((await titles()).take(2), [before[1], 'Uno Nuovo']);
@@ -301,7 +301,7 @@ void main() {
     await settle(tester);
     expect((await titles()).first, 'Uno Nuovo');
 
-    // Canale nuovo: nome e indirizzo obbligatori.
+    // New channel: name and address are mandatory.
     await tester.tap(find.byKey(const Key('editor-add')));
     await settle(tester);
     await tester.tap(find.byKey(const Key('entry-save')));
@@ -325,7 +325,7 @@ void main() {
 
     Future<void> tapKey(String k) async {
       if (find.byKey(Key(k)).evaluate().isEmpty) {
-        // Fuori dalla parte costruita della lista: torna in cima.
+        // Outside the built part of the list: back to the top.
         await tester.drag(
           find.byType(CustomScrollView).last,
           const Offset(0, 3000),
@@ -339,7 +339,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(Key(k)));
       await settle(tester);
-      // Lascia finire le animazioni (un dialogo che si chiude copre la lista).
+      // Lets animations finish (a closing dialog covers the list).
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
@@ -348,7 +348,7 @@ void main() {
     Future<List<EditorRow>> rows() async =>
         (await tester.runAsync(() => lib.editorView(id)))!.rows;
 
-    // In massa: gruppo sui due scelti.
+    // In bulk: group on the two chosen ones.
     await tapKey('editor-filter-all');
     await tapKey('editor-select-0');
     await tapKey('editor-select-1');
@@ -362,7 +362,7 @@ void main() {
       ['Preferiti', 'Preferiti', isNot('Preferiti')],
     );
 
-    // Trova e sostituisci su tutti i visibili, senza maiuscole.
+    // Find and replace on all the visible ones, case-insensitive.
     await tapKey('editor-select-0');
     await tapKey('editor-select-1');
     await tapKey('editor-bulk');
@@ -371,14 +371,14 @@ void main() {
     await tester.enterText(find.byKey(const Key('bulk-replace')), 'One');
     await tapKey('bulk-ok');
     expect((await titles()).take(2), ['One Nuovo', 'One']);
-    // Una seconda volta non cambia niente e non si annulla nulla in più.
+    // A second time it changes nothing and there is nothing more to undo.
     await tapKey('editor-bulk');
     await tapKey('bulk-find');
     await tester.enterText(find.byKey(const Key('bulk-find')), 'UNO');
     await tapKey('bulk-ok');
     expect(find.text('Nessun canale cambiato'), findsOneWidget);
 
-    // Validatore: un duplicato è un doppione.
+    // Validator: a duplicated entry is a duplicate.
     await tapKey('editor-menu-0');
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 200));
@@ -432,7 +432,7 @@ void main() {
     await tester.tap(find.text('Editor'));
     await animate();
 
-    // Vista grezza: il testo cambiato a mano diventa la figlia.
+    // Raw view: the text changed by hand becomes the child.
     await tool('tool-raw');
     final field = find.byKey(const Key('raw-text'));
     final text = tester.widget<TextField>(field).controller!.text;
@@ -444,7 +444,7 @@ void main() {
       for (final t in before) t == 'Due' ? 'Due Mia' : t,
     ]);
 
-    // Versioni: c'è quella di prima del testo; ripristinarla torna indietro.
+    // Versions: there is the one from before the text; restoring it goes back.
     await tool('tool-versions');
     final versions = await tester.runAsync(
       () => lib.versions(HistoryScope.editor, id),
@@ -473,13 +473,13 @@ void main() {
     await tester.tap(find.byType(CloseButton));
     await animate();
 
-    // Guida: senza guida caricata non c'è niente da proporre.
+    // Guide: without a loaded guide there is nothing to suggest.
     await tool('tool-guide');
     expect(find.textContaining('Nessuna proposta'), findsOneWidget);
     await tester.tap(find.text('Chiudi'));
     await animate();
 
-    // Esporta: senza credenziali di base, con solo a richiesta.
+    // Export: without credentials by default, with them only on request.
     await tool('tool-export');
     await animate();
     expect(find.text('Includi le credenziali'), findsOneWidget);
@@ -493,14 +493,14 @@ void main() {
     expect(out!.$1, isNot(contains('password=pw')));
     expect(out.$1, contains('password=xxx'));
     expect(out.$2, contains('password=pw'));
-    // Formato: menù con spiegazione che segue la scelta.
+    // Format: menu with an explanation that follows the choice.
     expect(find.textContaining('Con tutto ciò che'), findsOneWidget);
     await tester.tap(find.byKey(const Key('export-format')));
     await animate();
     await tester.tap(find.text('JSON').last);
     await animate();
     expect(find.text('Per script e altri programmi.'), findsOneWidget);
-    // Con le credenziali l'avviso cambia.
+    // With credentials the notice changes.
     await tester.ensureVisible(find.byKey(const Key('export-credentials')));
     await tester.tap(find.byKey(const Key('export-credentials')));
     await animate();
@@ -508,7 +508,7 @@ void main() {
     await tester.tap(find.text('Chiudi'));
     await animate();
 
-    // Correzione rapida dei doppioni, poi Ctrl+Z e Ctrl+Y da tastiera.
+    // Quick fix of the duplicates, then Ctrl+Z and Ctrl+Y from the keyboard.
     await tester.runAsync(
       () => lib.editDerived(id, 'Duplica', (s) => s.duplicateEntry(0)),
     );
@@ -531,7 +531,7 @@ void main() {
       await animate();
     }
 
-    // Il fuoco va sulla vista (fuori dai campi di testo).
+    // The focus goes to the view (outside text fields).
     Focus.of(tester.element(find.byKey(const Key('editor-add'))))
         .requestFocus();
     await tester.pump();
@@ -539,14 +539,14 @@ void main() {
     expect((await titles()).length, before.length + 1);
     await keys([LogicalKeyboardKey.control, LogicalKeyboardKey.keyY]);
     expect(await titles(), before);
-    // Ctrl+F porta alla ricerca.
+    // Ctrl+F leads to the search.
     await keys([LogicalKeyboardKey.control, LogicalKeyboardKey.keyF]);
     final search = tester.widget<TextField>(
       find.byKey(const Key('editor-search')),
     );
     expect(search.focusNode!.hasFocus, isTrue);
 
-    // Una playlist originale non si modifica ma si esporta.
+    // An original playlist cannot be edited but can be exported.
     await tester.tap(find.text(a.name).first);
     await animate();
     await tester.tap(find.text('Editor'));

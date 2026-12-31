@@ -2,11 +2,11 @@
 # Copyright (C) 2026 Palinsestra contributors
 # shellcheck shell=bash
 #
-# Le domande di `proxmox-lxc.sh --wizard`. Non si lancia da solo. Per ogni passo ci sono
-# label_X (nome), value_X (che cosa vale adesso) e step_X (la domanda; 1 = indietro).
-# Le regole dei valori stanno in set_option, nello script.
+# The questions of `proxmox-lxc.sh --wizard`. It is not run by itself. For each step there are
+# label_X (name), value_X (what holds now) and step_X (the question; 1 = back). The rules for the
+# values are in set_option, in the script.
 
-# free NOME: GB liberi su uno storage, leggendo «nome tipo KB».
+# free NAME: free GB on a storage, reading "name type KB".
 free_gb() { printf '%s\n' "$disks" | awk -v s="$1" '$1 == s { print int($3 / 1048576) }'; }
 default_disk() { if has_use recordings; then echo 12; else echo 32; fi; }
 or_txt() { if [ -n "$1" ]; then printf '%s' "$1"; else shift; txt "$@"; fi; }
@@ -68,14 +68,14 @@ step_disk() {
   done
   return 1
 }
-# La voce di MOUNTS con un certo uso, e come toglierla.
+# The MOUNTS entry with a given use, and how to remove it.
 mount_with() { local m; for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do if [ "${m##*|}" = "$1" ]; then printf '%s' "$m"; fi; done; }
 drop_mount() {
   local m left=()
   for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do [ "$m" = "$1" ] || left+=("$m"); done
   MOUNTS=(${left[@]+"${left[@]}"})
 }
-# try_mount DA DOVE RO USO [VECCHIA]: la aggiunge al posto della VECCHIA; se non va spiega perché.
+# try_mount FROM TO RO USE [OLD]: adds it in place of OLD; if it does not work it explains why.
 try_mount() {
   local error before=(${MOUNTS[@]+"${MOUNTS[@]}"})
   [ -z "${5:-}" ] || drop_mount "$5"
@@ -85,7 +85,7 @@ try_mount() {
   ui_error "${error^}"
   return 1
 }
-# ask_from TESTO [inside]: fa scegliere un disco, un NAS o una cartella; la risposta va in VALUE.
+# ask_from TEXT [inside]: lets the user choose a drive, a NAS or a folder; the answer goes in VALUE.
 ask_from() {
   local items=() dir nas dev now="${3:-}"
   [ "${2:-}" != inside ] || items=(inside "$(txt "Nel disco del container (la più semplice)" "On the container disk (the simplest)")")
@@ -129,11 +129,11 @@ step_recordings() {
   done
   return 1
 }
-# Le altre cartelle e gli altri dischi: un elenco da cui aggiungere, cambiare e togliere.
-LINKED="" # quelle che il container ha già: «mp0|da|dove|ro», una per riga
+# The other folders and drives: a list to add to, change and remove from.
+LINKED="" # those the container already has: "mp0|from|to|ro", one per line
 label_folders() { txt "Cartelle e dischi collegati" "Linked folders and disks"; }
 value_folders() { printf '%s' "${#MOUNTS[@]}"; }
-edit_mount() { # VECCHIA
+edit_mount() { # OLD
   local from to ro use now
   IFS='|' read -r from to ro use <<<"$1"
   ask_from "$(txt "Che cosa vuoi collegare?" "What do you want to link?")" "" "$from" || return 1
@@ -304,7 +304,7 @@ step_advanced() {
     port password ssh onboot protection swap tags zone bridge vlan dns search ipv6 mtu mac template
 }
 
-# command_line: lo stesso risultato senza domande.
+# command_line: the same result without questions.
 command_line() {
   local o=(--new)
   [ "$NAME" = palinsestra ] || o+=(--hostname "$NAME")
@@ -343,7 +343,7 @@ wizard() {
   local id items
   wizard_start
   disks="$(list_disks)" bridges="$(list_bridges)"
-  # Ci sono già container di Palinsestra? Prima si sceglie che cosa fare.
+  # Are there already Palinsestra containers? First choose what to do.
   if [ "$ACTION" = auto ]; then
     items=()
     for id in $(ours | awk -v n="$NODE" '$1 == n { print $2 }'); do
@@ -369,12 +369,12 @@ wizard() {
     else ACTION=new; fi
   fi
   [ "$ACTION" = new ] || return 0
-  if [ -z "$disks" ] || [ -z "$bridges" ]; then return 0; fi # lo script spiega che cosa manca
+  if [ -z "$disks" ] || [ -z "$bridges" ]; then return 0; fi # the script explains what is missing
   [ -n "$CTID" ] || CTID="$(pvesh get /cluster/nextid)"
   [ -n "$STORAGE" ] || STORAGE="$(best_disk "$disks")"
   [ -n "$STORAGE" ] || STORAGE="${disks%% *}"
   [ -n "$BRIDGE" ] || BRIDGE="${bridges%%$'\n'*}"
-  # shellcheck disable=SC2034 # la usa wizard.sh
+  # shellcheck disable=SC2034 # wizard.sh uses it
   WIZARD_MORE=(advanced)
   merge_recordings
   wizard_run id name recordings folders storage disk cores memory network worldlive

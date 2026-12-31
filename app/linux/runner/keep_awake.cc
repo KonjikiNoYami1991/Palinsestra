@@ -24,7 +24,7 @@ struct Service {
   const char* path;
   const char* interface;
   gboolean wanted;
-  gboolean busy;  // Richiesta partita, risposta non ancora arrivata.
+  gboolean busy;  // Request sent, answer not arrived yet.
   guint32 cookie;
 };
 
@@ -41,12 +41,12 @@ void service_update(GDBusConnection* bus, Service* service);
 void service_inhibited(GObject* source, GAsyncResult* result, gpointer data) {
   Service* service = static_cast<Service*>(data);
   service->busy = FALSE;
-  // Un errore vuol dire che questo desktop non ha il servizio: pazienza.
+  // An error means this desktop does not have the service: never mind.
   g_autoptr(GVariant) reply = g_dbus_connection_call_finish(
       G_DBUS_CONNECTION(source), result, nullptr);
   if (reply == nullptr) return;
   g_variant_get(reply, "(u)", &service->cookie);
-  // Nel frattempo il video può essersi fermato.
+  // Meanwhile the video may have stopped.
   if (!service->wanted) service_update(G_DBUS_CONNECTION(source), service);
 }
 
@@ -72,8 +72,8 @@ void service_update(GDBusConnection* bus, Service* service) {
 // -------------------------------------------------------------- Wayland
 
 #ifdef GDK_WINDOWING_WAYLAND
-// Descrizione minima del protocollo idle-inhibit-unstable-v1: solo le
-// richieste che servono, senza generare codice durante la compilazione.
+// Minimal description of the idle-inhibit-unstable-v1 protocol: only the requests needed, without
+// generating code during compilation.
 extern const wl_interface inhibitor_interface;
 const wl_interface* const create_types[] = {&inhibitor_interface,
                                             &wl_surface_interface};
@@ -103,7 +103,7 @@ void find_manager(wl_display* display) {
   static gboolean searched = FALSE;
   if (searched) return;
   searched = TRUE;
-  // Coda a parte: non si toccano gli eventi di GTK.
+  // Separate queue: GTK's events are not touched.
   wl_event_queue* queue = wl_display_create_queue(display);
   wl_display* wrapper =
       static_cast<wl_display*>(wl_proxy_create_wrapper(display));
@@ -113,7 +113,7 @@ void find_manager(wl_display* display) {
   wl_registry_add_listener(registry, &registry_listener, nullptr);
   wl_display_roundtrip_queue(display, queue);
   wl_registry_destroy(registry);
-  // Il gestore non manda eventi, ma non deve restare su una coda distrutta.
+  // The manager sends no events, but it must not stay on a destroyed queue.
   if (manager != nullptr) wl_proxy_set_queue(manager, nullptr);
   wl_event_queue_destroy(queue);
 }
@@ -153,7 +153,7 @@ void x11_update(gboolean on) {
   if (!GDK_IS_X11_DISPLAY(gdk_display_get_default())) return;
   if (on && x11_timer == 0) {
     x11_reset(nullptr);
-    // Meno del minuto, la scadenza più breve che si può scegliere di solito.
+    // Less than a minute, the shortest timeout one can usually choose.
     x11_timer = g_timeout_add_seconds(30, x11_reset, nullptr);
   } else if (!on && x11_timer != 0) {
     g_source_remove(x11_timer);

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Dati delle licenze in Dart puro (senza Flutter): li usano sia l'app sia
-// tool/notices.dart, che scrive il file di avvisi nei pacchetti di release.
+// License data in pure Dart (without Flutter): used both by the app and by
+// tool/notices.dart, which writes the notices file into the release packages.
 
-/// Versione mostrata in "Informazioni" e negli avvisi (uguale a `version` in
-/// pubspec.yaml: lo controlla un test).
+/// Version shown in "About" and in the notices (equal to `version` in
+/// pubspec.yaml: a test checks it).
 const appVersion = '0.1.0';
 
-/// Indirizzo del codice sorgente di Palinsestra (GPL: chi riceve l'app deve
-/// poter avere il sorgente corrispondente).
+/// Address of Palinsestra's source code (GPL: whoever receives the app must be
+/// able to get the corresponding source).
 const sourceCodeUrl = 'https://github.com/KonjikiNoYami1991/Palinsestra';
 
-/// Dove stanno i sorgenti delle librerie native distribuite già compilate.
+/// Where the sources of the native libraries distributed precompiled are.
 const nativeSourcesNote =
     'Sorgenti delle librerie native già compilate (libmpv, FFmpeg e dipendenze): '
     'https://github.com/shinchiro/mpv-winbuild-cmake (bda10a28, 2026-11-08), '
@@ -21,17 +21,17 @@ const nativeSourcesNote =
     'https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES (v1.0.1). '
     'Elenco e verifica in third_party/README.md nel repository di Palinsestra.';
 
-/// Un componente nativo incluso nei pacchetti dell'app, con i suoi testi di
-/// licenza (file in `assets/licenses/`, mostrati uno dopo l'altro).
+/// A native component included in the app's packages, with its license texts
+/// (files in `assets/licenses/`, shown one after the other).
 class NativeComponent {
   const NativeComponent(this.name, this.license, this.platforms, this.files);
 
   final String name;
 
-  /// Identificatore SPDX (o descrizione breve) della licenza scelta.
+  /// SPDX identifier (or short description) of the chosen license.
   final String license;
 
-  /// Sistemi nei cui pacchetti è incluso.
+  /// Systems whose packages include it.
   final String platforms;
   final List<String> files;
 }
@@ -45,8 +45,8 @@ const _winMac = 'Windows, macOS';
 const _desktop = 'Windows, macOS, Linux';
 const _vpn = '$_desktop, Android';
 
-/// Componenti nativi distribuiti con l'app. Su Linux libmpv è quello di
-/// sistema (non incluso). Le librerie Dart/Flutter le aggiunge Flutter da sé.
+/// Native components distributed with the app. On Linux libmpv is the system's
+/// (not included). Flutter adds the Dart/Flutter libraries by itself.
 final nativeComponents = <NativeComponent>[
   NativeComponent('Palinsestra', 'GPL-3.0-or-later', 'tutti', ['GPL-3.0']),
   NativeComponent('SQLite', 'Pubblico dominio', 'tutti', ['sqlite.NOTICE']),
@@ -62,7 +62,7 @@ final nativeComponents = <NativeComponent>[
     _all,
     ['ffmpeg.LICENSE', 'LGPL-3.0', 'GPL-3.0'],
   ),
-  // Solo nelle libmpv complete, quelle con tutti i filtri audio.
+  // Only in the full libmpv builds, those with all the audio filters.
   NativeComponent('x264', 'GPL-2.0-or-later', _winMac, ['GPL-3.0']),
   NativeComponent('libvpx', 'BSD-3-Clause', _winMac, [
     'libvpx.LICENSE',
@@ -148,7 +148,7 @@ final nativeComponents = <NativeComponent>[
     'libwebp.COPYING',
     'libwebp.PATENTS',
   ]),
-  // GPL "2 o successiva": qui vale la 3, come per l'app.
+  // GPL "2 or later": version 3 applies here, as for the app.
   for (final name in const [
     'x265',
     'Xvid',
@@ -174,8 +174,9 @@ final nativeComponents = <NativeComponent>[
     'openal-soft.pffft',
   ]),
   NativeComponent('OpenSSL', 'Apache-2.0', _winAndroid, ['Apache-2.0']),
-  // Python dentro l'app Android, per il componente WorldLiveTV (l'addon non è
-  // incluso: si scarica dai suoi autori). Con lui anche OpenSSL, bzip2 e xz.
+  // Python inside the Android app, for the WorldLiveTV component (the addon is
+  // not included: it is downloaded from its authors). OpenSSL, bzip2 and xz
+  // come with it.
   NativeComponent('Chaquopy', 'MIT', 'Android', ['chaquopy.LICENSE']),
   NativeComponent('Python 3.11', 'PSF-2.0', 'Android', ['python.LICENSE']),
   NativeComponent('libffi', 'MIT', 'Android', ['libffi.LICENSE']),
@@ -241,7 +242,7 @@ final nativeComponents = <NativeComponent>[
     'libcxx.LICENSE',
   ]),
   NativeComponent('mimalloc', 'MIT', 'Linux', ['mimalloc.LICENSE']),
-  // Dentro palinsestra-vpn, il programma della VPN.
+  // Inside palinsestra-vpn, the VPN program.
   NativeComponent('wireguard-go', 'MIT', _vpn, ['wireguard-go.LICENSE']),
   NativeComponent('gVisor', 'Apache-2.0', _vpn, ['Apache-2.0']),
   NativeComponent('BTree (Google)', 'Apache-2.0', _vpn, ['Apache-2.0']),
@@ -263,10 +264,10 @@ final nativeComponents = <NativeComponent>[
   NativeComponent('Go', 'BSD-3-Clause', _vpn, ['go.LICENSE']),
 ];
 
-/// Percorso dell'asset di un testo di licenza.
+/// Path of a license text asset.
 String licenseAsset(String file) => 'assets/licenses/$file.txt';
 
-/// Il componente è incluso nei pacchetti per [platform] (es. `Linux`)?
+/// Is the component included in the packages for [platform] (e.g. `Linux`)?
 bool includedIn(NativeComponent c, String platform) =>
     c.platforms == 'tutti' || c.platforms.split(', ').contains(platform);
 
@@ -274,10 +275,10 @@ const _rule =
     '--------------------------------------------------------------'
     '------------------';
 
-/// Testo del file di avvisi per i pacchetti di [platform]: Palinsestra, i
-/// componenti nativi inclusi (testi letti con [readText], dal nome del file
-/// in `assets/licenses/` senza `.txt`) e, se c'è, l'elenco delle librerie
-/// Dart/Flutter preparato da Flutter ([dartNotices], `NOTICES.Z` decompresso).
+/// Text of the notices file for the [platform] packages: Palinsestra, the
+/// included native components (texts read with [readText], from the file name
+/// in `assets/licenses/` without `.txt`) and, if any, the list of Dart/Flutter
+/// libraries prepared by Flutter ([dartNotices], `NOTICES.Z` decompressed).
 String buildNotices({
   required String platform,
   required String Function(String file) readText,

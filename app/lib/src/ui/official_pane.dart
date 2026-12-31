@@ -14,12 +14,12 @@ import 'pip_view.dart';
 import 'player_pane.dart' show VolumeButton;
 import 'tv_scope.dart';
 
-/// Altezza della striscia coi comandi, sopra al video.
+/// Height of the strip with the controls, above the video.
 const officialStripHeight = 56.0;
 
-/// Canali di YouTube e Twitch: il loro lettore ufficiale e, **sopra e non
-/// davanti**, i pochi comandi che hanno senso. I due servizi non permettono di
-/// coprirlo; ciò che non si può fare (registrare, riquadri, audio) non c'è.
+/// YouTube and Twitch channels: their official player and, **above and not in
+/// front**, the few controls that make sense. The two services do not allow
+/// covering it; what cannot be done (recording, tiles, audio) is not there.
 class OfficialPane extends StatelessWidget {
   const OfficialPane({
     super.key,
@@ -37,7 +37,7 @@ class OfficialPane extends StatelessWidget {
   final bool fullscreen;
   final VoidCallback onToggleFullscreen;
 
-  /// Contiene il focus dei comandi (telecomando).
+  /// Contains the focus of the controls (remote control).
   final FocusNode? controls;
   final PipSession? pip;
   final VoidCallback? onLink;
@@ -86,7 +86,7 @@ class OfficialPane extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(child: video(context)),
-                    // Accanto, non sopra.
+                    // Beside, not on top.
                     if (tiles > 0)
                       Padding(
                         padding: const EdgeInsets.all(pipGap),
@@ -205,7 +205,7 @@ class OfficialPane extends StatelessWidget {
   }
 }
 
-/// Apre fuori da Palinsestra il canale in visione, e dice se non riesce.
+/// Opens the channel being watched outside Palinsestra, and says if it fails.
 Future<void> openOfficialPage(
   BuildContext context,
   PlaybackController playback,
@@ -221,7 +221,7 @@ Future<void> openOfficialPage(
   }
 }
 
-/// La prima volta: di chi è il lettore e che cosa comporta.
+/// The first time: whose player it is and what it entails.
 Future<bool> confirmOfficial(
   BuildContext context,
   OfficialService service,

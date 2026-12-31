@@ -244,7 +244,7 @@ def build_hk(get):
 BUILDERS = {'it': build_it, 'us': build_us, 'fr': build_fr, 'hk': build_hk}
 
 
-# ---------------------------------------------------------------- scrittura
+# ------------------------------------------------------------------ writing
 
 def dump(value, depth=0):
     """JSON leggibile: un numero per riga, i nomi sulla stessa riga."""

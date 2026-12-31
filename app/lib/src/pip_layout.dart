@@ -4,7 +4,7 @@
 import 'dart:math';
 import 'dart:ui';
 
-/// Angolo del video in cui stanno i riquadri.
+/// Corner of the video where the tiles are.
 enum PipCorner {
   topLeft('In alto a sinistra', left: true, top: true),
   topRight('In alto a destra', left: false, top: true),
@@ -17,13 +17,13 @@ enum PipCorner {
   final bool left;
   final bool top;
 
-  /// Il più vicino a [at] in un video grande [size].
+  /// The one closest to [at] in a video of [size].
   static PipCorner nearest(Offset at, Size size) => values.firstWhere(
     (c) => c.left == at.dx < size.width / 2 && c.top == at.dy < size.height / 2,
   );
 }
 
-/// Larghezza dei riquadri, come parte di quella del video.
+/// Width of the tiles, as a fraction of the video's.
 enum PipSize {
   small('Piccoli', 0.18),
   medium('Medi', 0.25),
@@ -35,11 +35,11 @@ enum PipSize {
   final double share;
 }
 
-/// Spazio tra i riquadri e dai bordi.
+/// Space between the tiles and from the edges.
 const pipGap = 12.0;
 
-/// Misura di ognuno dei [count] riquadri 16:9 in colonna in un video largo
-/// [width], con [height] punti liberi: si stringono finché ci stanno tutti.
+/// Size of each of the [count] 16:9 tiles in a column within a video [width]
+/// wide, with [height] free points: they shrink until they all fit.
 Size pipTileSize(double width, double height, int count, PipSize size) {
   final wanted = max(width * size.share, 150.0);
   final room = (height - pipGap * (count + 1)) / count;

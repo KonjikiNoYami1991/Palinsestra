@@ -19,7 +19,7 @@ String formatLength(Duration d) {
   return m % 60 == 0 ? '${m ~/ 60} h' : '${m ~/ 60} h ${m % 60} min';
 }
 
-/// La scheda di un film o di una serie, con le stagioni e gli episodi.
+/// The card of a film or series, with the seasons and episodes.
 class MediaDetailsPage extends StatefulWidget {
   const MediaDetailsPage({super.key, required this.media, required this.title});
 
@@ -55,8 +55,9 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
     super.dispose();
   }
 
-  /// Con tastiera e telecomando basta Invio per guardare. Il pulsante delle
-  /// serie arriva dopo la scheda: se intanto ci si è spostati, si resta lì.
+  /// With keyboard and remote control Enter is enough to watch. The button for
+  /// series arrives after the card: if the focus has moved meanwhile, it stays
+  /// there.
   void _focusPlay() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (mounted && _pageFocus.hasPrimaryFocus && _playFocus.context != null) {
       _playFocus.requestFocus();
@@ -70,7 +71,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
       if (!mounted) return;
       final last = _media.lastOf(_title)?.season;
       final at = d.seasons.indexWhere((s) => s.number == last);
-      // Gli speciali (stagione 0) non sono l'inizio.
+      // Specials (season 0) are not the beginning.
       final first = d.seasons.indexWhere((s) => s.number > 0);
       setState(() {
         _details = d;
@@ -90,7 +91,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
   void _watch(Future<void> Function() open) =>
       unawaited(watchMedia(context, open));
 
-  /// L'episodio da cui (ri)partire.
+  /// The episode to (re)start from.
   MediaEpisode? get _next {
     final all = [
       for (final s in _details?.seasons ?? const <MediaSeason>[]) ...s.episodes,
@@ -238,7 +239,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
     final seen = _media.entry(_title.sourceId, MediaKind.series, e.id);
     final progress = seen?.progress ?? 0;
     final watched = seen?.watched ?? false;
-    // Molti server ripetono serie e numero nel titolo: resta com'è.
+    // Many servers repeat series and number in the title: it stays as it is.
     return ContextArea(
       longPress: true,
       items: () => [

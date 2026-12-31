@@ -7,20 +7,20 @@ import 'package:material_ui/material_ui.dart';
 import '../folders.dart';
 import '../settings.dart';
 
-/// Misura e disposizione adatte alle dita sui computer con lo schermo
-/// tattile: comandi più grandi e distanziati, tastierino a schermo, pulsanti
-/// per ciò che altrimenti si fa solo da tastiera.
+/// Sizes and layout suited to fingers on computers with a touch screen: larger
+/// and more widely spaced controls, on-screen keypad, buttons for what can
+/// otherwise only be done from the keyboard.
 ///
-/// Con [TouchUi.auto] segue l'ultimo tipo di input. Il cambio avviene quando
-/// il dito si alza: se i comandi si spostassero mentre si tocca, si
-/// premerebbe quello accanto.
+/// With [TouchUi.auto] it follows the last kind of input. The change happens
+/// when the finger is lifted: if the controls moved during the touch, the one
+/// next to it would be pressed.
 class TouchScope extends StatefulWidget {
   const TouchScope({super.key, required this.mode, required this.child});
 
   final TouchUi mode;
   final Widget child;
 
-  /// `true` = l'interfaccia deve essere adatta alle dita.
+  /// `true` = the interface must suit fingers.
   static bool of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_Touch>()?.active ?? false;
 
@@ -34,16 +34,16 @@ class _TouchScopeState extends State<TouchScope> {
   double _moved = 0;
   final _sinceTouch = Stopwatch();
 
-  /// Movimento del mouse che conta: non un colpetto al tavolo.
+  /// Mouse movement that counts: not a bump on the desk.
   static const _slop = 24.0;
 
-  /// Dopo un tocco alcuni sistemi mandano anche un finto movimento del mouse.
+  /// After a touch some systems also send a fake mouse movement.
   static const _echo = Duration(milliseconds: 700);
 
   bool get _active => switch (widget.mode) {
     TouchUi.always => true,
     TouchUi.never => false,
-    // Telefoni e tablet hanno già la loro interfaccia.
+    // Phones and tablets already have their own interface.
     TouchUi.auto => _fingers && !AppFolders.mobile,
   };
 
@@ -112,7 +112,7 @@ class _TouchScopeState extends State<TouchScope> {
     final theme = Theme.of(context);
     return _Touch(
       active: _active,
-      // Sempre un Theme: togliendolo la pagina si ricreerebbe da capo.
+      // Always a Theme: removing it would recreate the page from scratch.
       child: Theme(
         data: _active ? touchTheme(theme) : theme,
         child: widget.child,
@@ -130,10 +130,10 @@ class _Touch extends InheritedWidget {
   bool updateShouldNotify(_Touch old) => old.active != active;
 }
 
-/// [base] con comandi più grandi: 56 dp invece di 48.
+/// [base] with larger controls: 56 dp instead of 48.
 ThemeData touchTheme(ThemeData base) => base.copyWith(
   visualDensity: const VisualDensity(horizontal: 2, vertical: 2),
-  // I pulsanti con la sola icona non seguono la densità.
+  // Icon-only buttons do not follow the density.
   iconButtonTheme: IconButtonThemeData(
     style: const ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size.square(56)),
@@ -147,8 +147,8 @@ ThemeData touchTheme(ThemeData base) => base.copyWith(
   ),
 );
 
-/// Altezza delle righe di un elenco: più alte col dito. Quando cambia, la
-/// posizione resta sulle stesse righe.
+/// Height of the rows of a list: taller for fingers. When it changes, the
+/// position stays on the same rows.
 mixin TouchRows<T extends StatefulWidget> on State<T> {
   double get mouseRow;
   double get touchRow;

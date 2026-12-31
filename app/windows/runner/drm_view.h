@@ -12,25 +12,23 @@
 struct ICoreWebView2Controller;
 struct ICoreWebView2Environment;
 
-// Video dei canali protetti: la pagina locale del lettore dentro WebView2, il
-// componente di sistema di Microsoft Edge, che porta con se' il modulo DRM
-// ufficiale. E' una finestra figlia di quella di Flutter, di solito senza
-// input: mouse e tasti restano all'app.
+// Video of the protected channels: the player's local page inside WebView2, the Microsoft Edge
+// system component, which brings the official DRM module along. It is a child window of Flutter's,
+// usually without input: mouse and keys stay with the app.
 class DrmView {
  public:
-  // |on_failed|: WebView2 non e' partito, serve un'altra strada.
+  // |on_failed|: WebView2 did not start, another way is needed.
   DrmView(HWND parent, std::function<void()> on_failed);
   ~DrmView();
 
   DrmView(const DrmView&) = delete;
   DrmView& operator=(const DrmView&) = delete;
 
-  // WebView2 e' installato (sempre, su Windows 11; quasi sempre sul 10).
+  // WebView2 is installed (always, on Windows 11; almost always on 10).
   static bool Available();
 
-  // Mostra |url| nel riquadro, in pixel della finestra di Flutter.
-  // |interactive|: mouse e tasti vanno alla pagina (lettori ufficiali di
-  // YouTube e Twitch), altrimenti restano all'app.
+  // Shows |url| in the frame, in pixels of Flutter's window. |interactive|: mouse and keys go to
+  // the page (official YouTube and Twitch players), otherwise they stay with the app.
   void Show(const std::wstring& url, const RECT& frame, bool interactive);
   void Hide();
 
@@ -51,8 +49,7 @@ class DrmView {
   bool creating_ = false;
   std::wstring url_;
   std::wstring loaded_;
-  // Le risposte di WebView2 arrivano dopo: se intanto la vista non c'e' piu',
-  // si scartano.
+  // WebView2's answers arrive later: if the view is gone in the meantime, they are discarded.
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 

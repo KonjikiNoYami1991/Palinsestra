@@ -72,8 +72,8 @@ set_target_properties(${BINARY_NAME}
 )
 
 
-# Dipendenze native incluse nel repository (third_party/, vedi tools/deps.sh): media_kit salta
-# il download di mimalloc se trova già l'archivio, con l'MD5 giusto, nella cartella di build.
+# Native dependencies included in the repository (third_party/, see tools/deps.sh): media_kit skips
+# the mimalloc download if it already finds the archive, with the right MD5, in the build folder.
 file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/mimalloc/mimalloc-2.1.2.tar.gz"
   DESTINATION "${CMAKE_BINARY_DIR}")
 
@@ -101,7 +101,7 @@ set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}/lib")
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
-# Icona della finestra, per i desktop che non la prendono dalla voce nel menù.
+# Window icon, for desktops that do not take it from the menu entry.
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/palinsestra.png" DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 

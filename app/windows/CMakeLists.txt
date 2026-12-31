@@ -54,9 +54,9 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 add_subdirectory("runner")
 
 
-# libmpv e ANGLE sono programmi di altri: non stanno nel repository, si scaricano una volta sola dai siti di
-# origine in third_party/ (stesso elenco e stessi sha256 di tools/deps.sh). media_kit salta il suo download se
-# trova già gli archivi, con l'MD5 giusto, nella cartella di build.
+# libmpv and ANGLE are other people's programs: they are not in the repository, they are downloaded only once
+# from their original sites into third_party/ (same list and same sha256 as tools/deps.sh). media_kit skips
+# its download if it already finds the archives, with the right MD5, in the build folder.
 set(THIRD_PARTY "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party")
 file(STRINGS "${THIRD_PARTY}/deps.tsv" PREBUILT_ROWS REGEX "^windows\t(media_kit|libmpv)/")
 foreach(ROW IN LISTS PREBUILT_ROWS)
@@ -71,7 +71,7 @@ foreach(ROW IN LISTS PREBUILT_ROWS)
     endif()
   endif()
   message(STATUS "Scarico ${PREBUILT_FILE}")
-  # In un file a parte: un download interrotto non deve sembrare buono.
+  # In a separate file: an interrupted download must not look good.
   set(PREBUILT_PART "${CMAKE_BINARY_DIR}/prebuilt.part")
   foreach(TRY RANGE 1 3)
     file(DOWNLOAD "${PREBUILT_URL}" "${PREBUILT_PART}" STATUS PREBUILT_STATUS INACTIVITY_TIMEOUT 60)
@@ -97,13 +97,14 @@ file(COPY
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
-# d3dcompiler_47.dll (di ANGLE, via media_kit) è un binario proprietario Microsoft: non lo mettiamo nel
-# pacchetto. ANGLE lo carica dal sistema, dove è presente da Windows 8.1 (Flutter richiede Windows 10+).
+# d3dcompiler_47.dll (from ANGLE, through media_kit) is a proprietary Microsoft binary: we do not put it
+# in the package. ANGLE loads it from the system, where it has been present since Windows 8.1 (Flutter
+# requires Windows 10+).
 list(FILTER PLUGIN_BUNDLED_LIBRARIES EXCLUDE REGEX "d3dcompiler_47\\.dll$")
 
-# La libmpv di media_kit è compilata senza i filtri audio e senza il passaggio diretto di Dolby e DTS: nel
-# pacchetto va quella completa (GPL-3.0). I plugin si compilano ancora con la loro: le funzioni che usano ci sono
-# tutte. Senza vulkan-1.dll accanto non si carica: arriva con ANGLE, e si controlla qui sotto.
+# media_kit's libmpv is compiled without the audio filters and without Dolby and DTS passthrough: the package
+# gets the full one (GPL-3.0). The plugins still compile against theirs: all the functions they use are there.
+# Without vulkan-1.dll next to it, it does not load: that comes with ANGLE, and is checked below.
 set(FULL_LIBMPV "mpv-dev-x86_64-20261108-git-55d3feb45c")
 set(FULL_LIBMPV_DIR "${CMAKE_BINARY_DIR}/${FULL_LIBMPV}")
 if(NOT EXISTS "${FULL_LIBMPV_DIR}/ok")
@@ -149,7 +150,7 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
-# Caricatore di WebView2 (lettore dei canali protetti, vedi runner/drm_view.cpp).
+# WebView2 loader (player for protected channels, see runner/drm_view.cpp).
 install(FILES "${THIRD_PARTY}/webview2/WebView2Loader.dll"
   DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
 

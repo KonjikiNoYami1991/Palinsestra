@@ -3,23 +3,23 @@
 
 import 'model.dart';
 
-/// Perché un insieme di voci è considerato doppione.
+/// Why a set of entries is considered a duplicate.
 enum DuplicateReason {
-  /// Stesso indirizzo dello stream: certamente la stessa cosa.
+  /// Same stream address: certainly the same thing.
   sameUrl,
 
-  /// Stesso `tvg-id` in gruppi diversi: certamente lo stesso canale.
+  /// Same `tvg-id` in different groups: certainly the same channel.
   sameTvgId,
 
-  /// Stesso nome normalizzato, senza `tvg-id` che lo confermi: **solo una
-  /// proposta**, mai da unire senza la conferma dell'utente.
+  /// Same normalised name, without a `tvg-id` to confirm it: **only a
+  /// suggestion**, never to be merged without the user's confirmation.
   similarName;
 
-  /// I doppioni certi si possono nascondere in blocco; i simili no.
+  /// Certain duplicates can be hidden in bulk; similar ones cannot.
   bool get isCertain => this != similarName;
 }
 
-/// Una voce della libreria con il gruppo in cui si trova.
+/// An entry of the library with the group it is in.
 class DuplicateMember {
   const DuplicateMember(this.group, this.node, this.variant);
 
@@ -33,8 +33,8 @@ class DuplicateMember {
   String toString() => 'DuplicateMember(${group.pathKey}: ${variant.title})';
 }
 
-/// Un insieme di voci doppie. La prima è quella da tenere (ordine della
-/// playlist: sorgente con priorità più alta, poi prima apparizione).
+/// A set of duplicate entries. The first is the one to keep (playlist order:
+/// source with the highest priority, then first appearance).
 class DuplicateSet {
   DuplicateSet(this.reason, this.members);
 
@@ -43,15 +43,15 @@ class DuplicateSet {
 
   DuplicateMember get keep => members.first;
 
-  /// Le voci che "Nascondi i doppioni" toglierebbe. Per `tvg-id` e nome si
-  /// toglie il canale negli altri gruppi, non le varianti del nodo tenuto
-  /// (servono al failover); per indirizzo anche quelle.
+  /// The entries "Hide duplicates" would remove. For `tvg-id` and name the
+  /// channel is removed in the other groups, not the variants of the kept node
+  /// (failover needs them); for address those too.
   Iterable<DuplicateMember> get extras => reason == DuplicateReason.sameUrl
       ? members.skip(1)
       : members.where((m) => !identical(m.node, keep.node));
 
-  /// Identità stabile (per ricordare i "tieni separati"): cambia se cambiano
-  /// le voci coinvolte, così un doppione nuovo viene riproposto.
+  /// Stable identity (to remember "keep separate"): it changes if the entries
+  /// involved change, so a new duplicate is suggested again.
   String get id {
     final keys = [
       for (final m in members)
@@ -64,12 +64,12 @@ class DuplicateSet {
   String toString() => 'DuplicateSet(${reason.name}, ${members.length} voci)';
 }
 
-/// Trova i doppioni della libreria, dal più certo al meno certo.
+/// Finds the library's duplicates, from the most to the least certain.
 ///
-/// Ogni voce compare al più in un insieme (quello del motivo più certo).
-/// Le varianti già unite in un nodo per `tvg-id` o nome **non** sono doppioni
-/// (servono al failover), a meno che puntino allo stesso indirizzo.
-/// [dismissed] sono gli [DuplicateSet.id] che l'utente ha deciso di tenere.
+/// Each entry appears in at most one set (that of the most certain reason).
+/// Variants already joined in a node by `tvg-id` or name are **not** duplicates
+/// (failover needs them), unless they point to the same address. [dismissed]
+/// are the [DuplicateSet.id]s the user has decided to keep.
 List<DuplicateSet> findDuplicates(
   ChannelLibrary library, {
   Set<String> dismissed = const {},
@@ -105,8 +105,8 @@ List<DuplicateSet> findDuplicates(
       if (members.length < 2) continue;
       if (accept != null && !accept(members)) continue;
       final set = DuplicateSet(reason, members);
-      // Anche se "tenuti separati", non si ripropongono per un motivo più
-      // debole: l'utente li ha già visti.
+      // Even if "kept separate", they are not suggested again for a weaker
+      // reason: the user has already seen them.
       used.addAll(members.map((m) => m.key));
       if (!dismissed.contains(set.id)) result.add(set);
     }
@@ -116,7 +116,7 @@ List<DuplicateSet> findDuplicates(
   collect(
     DuplicateReason.sameTvgId,
     (m) => m.variant.tvgId,
-    // Stesso id nello stesso nodo = varianti di failover, non doppioni.
+    // Same id in the same node = failover variants, not duplicates.
     accept: (ms) => ms.map((m) => m.node).toSet().length > 1,
   );
   collect(
@@ -124,7 +124,8 @@ List<DuplicateSet> findDuplicates(
     (m) => m.variant.nameKey.isEmpty ? null : m.variant.nameKey,
     accept: (ms) {
       if (ms.map((m) => m.node).toSet().length < 2) return false;
-      // `tvg-id` diversi = canali diversi (es. regionali): niente proposta.
+      // Different `tvg-id`s = different channels (e.g. regional ones): no
+      // suggestion.
       final ids = {for (final m in ms) ?m.variant.tvgId};
       return ids.length < 2;
     },
@@ -132,8 +133,8 @@ List<DuplicateSet> findDuplicates(
   return result;
 }
 
-/// Indirizzo confrontabile: senza spazi e senza frammento, schema e host in
-/// minuscolo (il percorso può distinguere maiuscole).
+/// Comparable address: without spaces and fragment, scheme and host in lower
+/// case (the path may be case-sensitive).
 String? streamUrlKey(String s) {
   if (s.isEmpty) return null;
   final uri = Uri.tryParse(s);

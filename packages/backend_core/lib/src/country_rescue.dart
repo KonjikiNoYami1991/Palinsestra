@@ -6,12 +6,12 @@ import 'package:storage_core/storage_core.dart' show NetworkOptions;
 
 import 'vpn.dart';
 
-/// Quando un canale non si apre, guarda se sembra un blocco per Paese e, tra
-/// le VPN importate, prova quelle del Paese del canale. Se da lì risponde, se
-/// lo ricorda.
+/// When a channel does not open, it checks whether it looks like a block by
+/// country and, among the imported VPNs, tries those of the channel's country.
+/// If it answers from there, it remembers it.
 ///
-/// Non tocca mai ciò che l'utente ha già deciso, non prova VPN a caso e non
-/// ripete la stessa prova prima di [again].
+/// It never touches what the user has already decided, does not try VPNs at
+/// random and does not repeat the same test before [again].
 class CountryRescue {
   CountryRescue(
     this.vpn, {
@@ -24,7 +24,7 @@ class CountryRescue {
   final PluginResolver? resolver;
   final Duration again;
 
-  /// Controllo di un indirizzo (sostituibile nei test).
+  /// Check of an address (replaceable in tests).
   final Future<ProbeResult> Function(String url, Map<String, String> headers)
   probe;
 
@@ -40,20 +40,20 @@ class CountryRescue {
     }
   }
 
-  /// VPN provate insieme per un canale, al massimo.
+  /// VPNs tried together for one channel, at most.
   static const _most = 3;
 
   final _tried = <ChannelKey, ({String vpns, DateTime at, String? text})>{};
   final _running = <ChannelKey>{};
 
-  /// Con altre VPN, o Paesi corretti, vale la pena riprovare.
+  /// With other VPNs, or corrected countries, it is worth trying again.
   String get _vpns => [
     vpn.enabled,
     for (final p in vpn.profiles) '${p.id}=${p.country}',
   ].join(' ');
 
-  /// Messaggio per l'utente, o `null` se non sembra un blocco per Paese (o se
-  /// la strada giusta è stata trovata: il canale riparte da solo).
+  /// Message for the user, or `null` if it does not look like a block by
+  /// country (or if the right route was found: the channel restarts by itself).
   Future<String?> call(ChannelNode channel) async {
     final v = channel.primary;
     if (!vpn.auto || vpn.decided(v.route)) return null;
@@ -69,7 +69,7 @@ class CountryRescue {
     final vpns = _vpns;
     try {
       final text = await _search(channel, v);
-      // Trovata: se un domani la regola si toglie, si può cercare di nuovo.
+      // Found: if the rule is removed one day, the search can run again.
       if (!vpn.decided(v.route)) {
         _tried[channel.key] = (vpns: vpns, at: DateTime.now(), text: text);
       }
@@ -94,8 +94,8 @@ class CountryRescue {
 
   Future<String?> _search(ChannelNode channel, ChannelVariant v) async {
     final here = await NetworkOptions.via(v.route, () => _look(v));
-    // Un canale già segnato così nella playlist può anche tacere, invece di
-    // rifiutare; se invece risponde, la VPN non serve.
+    // A channel already marked like this in the playlist may also stay silent,
+    // instead of refusing; if it does answer, the VPN is not needed.
     final marked = v.geoBlocked && !here.status.isAlive;
     if (here.countryBlock == CountryBlock.no && !marked) return null;
     final what = marked
@@ -127,7 +127,8 @@ class CountryRescue {
           return false;
         }
         final there = await _look(v);
-        // Nel frattempo l'utente può aver deciso, o la VPN essere caduta.
+        // In the meantime the user may have decided, or the VPN may have
+        // dropped.
         if (!there.status.isAlive ||
             vpn.stateOf(p.id) != VpnState.up ||
             vpn.decided(v.route)) {

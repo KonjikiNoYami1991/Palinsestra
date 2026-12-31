@@ -79,19 +79,17 @@ import 'user_menu.dart';
 import 'version_history_page.dart';
 import 'vpn_section.dart';
 
-/// Pagina principale (desktop): gruppi · canali · player.
+/// Main page (desktop): groups · channels · player.
 ///
-/// Scorciatoie: `F`, `F11` o doppio clic sul video = schermo intero (solo
-/// video), `Esc` = esci dallo schermo intero,
-/// `PagSu`/`PagGiù` = canale precedente/successivo nell'elenco,
-/// `Ctrl+D` = canale in visione nei/fuori dai preferiti,
-/// `Ctrl+1`…`Ctrl+9` = lista di preferiti, `Ctrl+0` = tutti i canali,
-/// `G` = guida a griglia, `0`…`9` = numero del canale, `?` = elenco delle
-/// scorciatoie, Backspace = ultimo canale. Telecomando anche: Guida, Info,
-/// tasti colorati (rosso preferiti, verde guida, giallo ultimo canale, blu
-/// scorciatoie), ⏯/⏹/⏭/⏮. Telecomando: frecce e OK per muoversi e scegliere,
-/// `CH+`/`CH-` = canale successivo/precedente, Indietro = esci dallo schermo
-/// intero. Le scorciatoie di una lettera tacciono mentre si scrive (ricerca).
+/// Shortcuts: `F`, `F11` or double click on the video = full screen (video
+/// only), `Esc` = leave full screen, `PgUp`/`PgDn` = previous/next channel in
+/// the list, `Ctrl+D` = current channel in/out of favourites, `Ctrl+1`…`Ctrl+9`
+/// = favourites list, `Ctrl+0` = all channels, `G` = grid guide, `0`…`9` =
+/// channel number, `?` = list of shortcuts, Backspace = last channel. Remote
+/// control too: Guide, Info, coloured keys (red favourites, green guide, yellow
+/// last channel, blue shortcuts), ⏯/⏹/⏭/⏮. Remote control: arrows and OK to
+/// move and choose, `CH+`/`CH-` = next/previous channel, Back = leave full
+/// screen. Single-letter shortcuts are silent while typing (search).
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -139,8 +137,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   bool _fullscreen = false;
 
-  /// Cifre del numero di canale digitate finora, e messaggio se il numero
-  /// non esiste.
+  /// Channel number digits typed so far, and a message if the number does not
+  /// exist.
   String _typed = '';
   String? _numberMessage;
   Timer? _numberTimer;
@@ -152,8 +150,8 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    // Il controllo parentale va collegato prima delle preferenze: la
-    // ripresa dell'ultimo canale deve già passare dal PIN.
+    // Parental control must be connected before the preferences: resuming the
+    // last channel must already go through the PIN.
     _applyParental();
     parental.addListener(_applyParental);
     player.gate = _allowed;
@@ -182,7 +180,7 @@ class _HomePageState extends State<HomePage> {
     lib.guide.addListener(_followGuide);
     lib.addListener(_followGuide);
     _followGuide();
-    // Ogni tasto, tocco o movimento del mouse conta come "ci sono".
+    // Every key, touch or mouse movement counts as "I am here".
     HardwareKeyboard.instance.addHandler(_onAnyKey);
     _keySignature = _keys();
     widget.settings.addListener(_onSettings);
@@ -192,7 +190,7 @@ class _HomePageState extends State<HomePage> {
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onAnyPointer);
   }
 
-  // Le scorciatoie si ricostruiscono solo se cambiano i tasti.
+  // Shortcuts are rebuilt only if the keys change.
   late String _keySignature;
 
   String _keys() => [
@@ -211,18 +209,18 @@ class _HomePageState extends State<HomePage> {
   bool _onAnyKey(KeyEvent e) {
     player.idleCheck.activity();
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
-    // Un tasto senza nome, scelto dall'utente per un'azione.
+    // A nameless key, chosen by the user for an action.
     if (e is KeyDownEvent && isNamelessKey(e.logicalKey)) {
       if (widget.settings.actionOf(remoteKey(e)) case final a?) {
         _handler(a)();
         return true;
       }
     }
-    // Il telecomando non deve mai restare muto.
+    // The remote control must never go dead.
     if (_tv && !lib.isEmpty && (!_page.hasFocus || _page.hasPrimaryFocus)) {
       _focusTv();
     }
-    return false; // il tasto prosegue verso le scorciatoie
+    return false; // the key goes on towards the shortcuts
   }
 
   void _onAnyPointer(PointerEvent _) => player.idleCheck.activity();
@@ -231,12 +229,12 @@ class _HomePageState extends State<HomePage> {
     if (widget.settings.reminderAutoSwitch && mounted) _watchReminder(r);
   }
 
-  /// Se la guida sposta un programma con promemoria (stesso canale e stesso
-  /// titolo, entro 3 ore), il promemoria segue il nuovo orario.
+  /// If the guide moves a programme with a reminder (same channel and same
+  /// title, within 3 hours), the reminder follows the new time.
   void _followGuide() {
     final root = lib.library?.root;
     if (root == null) return;
-    // Promemoria ricorrenti: le puntate dei prossimi 7 giorni.
+    // Recurring reminders: the episodes of the next 7 days.
     final now = DateTime.now().toUtc();
     for (final series in widget.reminders.series) {
       final channel = root.allChannels
@@ -266,7 +264,7 @@ class _HomePageState extends State<HomePage> {
         r.start.subtract(window),
         r.start.add(window),
       );
-      if (list == null) continue; // in arrivo: si riprova alla notifica
+      if (list == null) continue; // on its way: retried on notification
       final title = r.title.toLowerCase();
       final same = list.where((p) => p.title.toLowerCase() == title).toList()
         ..sort(
@@ -320,7 +318,7 @@ class _HomePageState extends State<HomePage> {
       channel: parental.active ? parental.hides : null,
       group: parental.active ? parental.hidesGroup : null,
     );
-    // Sblocco scaduto: un canale bloccato non continua in sottofondo.
+    // Unlock expired: a blocked channel does not go on in the background.
     final current = player.channel, library = lib.library;
     if (current != null &&
         library != null &&
@@ -335,10 +333,10 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// I riquadri tengono acceso lo schermo come il canale grande.
+  /// Tiles keep the screen on just like the main channel.
   void _onPip() => _awake.pip = widget.pip!.tiles.isNotEmpty;
 
-  /// Il canale grande diventa un riquadro, e se ne sceglie un altro.
+  /// The main channel becomes a tile, and another one is chosen.
   Future<void> _shrink() async {
     final pip = widget.pip;
     if (pip == null) return;
@@ -367,7 +365,7 @@ class _HomePageState extends State<HomePage> {
     if (widget.pip?.tiles.lastOrNull case final t?) widget.pip!.close(t);
   }
 
-  /// Finestra sempre in primo piano.
+  /// Window always on top.
   bool _onTop = false;
 
   void _toggleOnTop() {
@@ -402,8 +400,8 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Un canale bloccato per Paese passa ora da una VPN: si dice, e si può
-  /// disfare.
+  /// A channel blocked by country now goes through a VPN: the user is told, and
+  /// can undo it.
   void _onVpnFound() {
     final vpn = widget.tools?.vpn;
     final rule = vpn?.found.value;
@@ -420,7 +418,7 @@ class _HomePageState extends State<HomePage> {
           ),
           action: SnackBarAction(
             label: 'Annulla',
-            // Una scelta esplicita: da qui in poi non ci riprova.
+            // An explicit choice: from here on it does not try again.
             onPressed: () =>
                 vpn.setRule(VpnRule(target: rule.target, label: rule.label)),
           ),
@@ -430,11 +428,11 @@ class _HomePageState extends State<HomePage> {
 
   LocalRecorder? get recorder => widget.recorder;
 
-  /// Ultima registrazione per cui il player è passato dal flusso condiviso.
+  /// Last recording for which the player moved to the shared stream.
   String? _relayed;
 
-  /// Il canale in visione si sta registrando: si guarda lo stesso flusso,
-  /// con un solo collegamento alla sorgente.
+  /// The channel being watched is being recorded: the same stream is watched,
+  /// with a single connection to the source.
   String? _relay(ChannelNode channel) {
     final r = recorder?.recordingOf(channel);
     if (r == null) return null;
@@ -446,13 +444,13 @@ class _HomePageState extends State<HomePage> {
     final r = recorder!;
     _awake.recording = r.active;
     final channel = player.channel;
-    // In pausa non si tocca nulla: si perderebbe la parte in memoria.
+    // While paused nothing is touched: the part in memory would be lost.
     if (channel == null || player.paused) return;
     final running = r.recordingOf(channel);
     if (running != null && running.id != _relayed) unawaited(player.reopen());
   }
 
-  /// Il canale in visione ha già passato il PIN.
+  /// The channel being watched has already passed the PIN.
   Future<bool> _mayRecord(ChannelNode channel) async =>
       player.channel?.key == channel.key || await _allowed(channel);
 
@@ -487,7 +485,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Film e serie, se c'è almeno un accesso Xtream Codes.
+  /// Films and series, if there is at least one Xtream Codes account.
   VoidCallback? get _openMedia => switch (widget.media) {
     final m? when m.sources.isNotEmpty => () => showMedia(
       context,
@@ -512,7 +510,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _digit(int d) {
-    // Come sui televisori: lo 0 da solo torna al canale di prima.
+    // As on televisions: 0 alone goes back to the previous channel.
     if (_tv && d == 0 && _typed.isEmpty) {
       _lastChannel();
       return;
@@ -539,7 +537,7 @@ class _HomePageState extends State<HomePage> {
       if (_tv) _focusTv();
       return;
     }
-    // Il numero resta visibile un attimo con il motivo, poi sparisce.
+    // The number stays visible for a moment with the reason, then disappears.
     setState(() => _numberMessage = 'Nessun canale con il numero $_typed');
     _numberTimer = Timer(HomePageNumbers.delay, () {
       if (mounted) {
@@ -551,8 +549,8 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  /// Una playlist aperta dal gestore dei file: si propone, non si aggiunge
-  /// da sola.
+  /// A playlist opened from the file manager: it is suggested, not added by
+  /// itself.
   void _openPlaylist() {
     final location = widget.toOpen?.value;
     if (!mounted || location == null) return;
@@ -563,15 +561,15 @@ class _HomePageState extends State<HomePage> {
   LibraryController get lib => widget.library;
   PlaybackController get player => widget.playback;
 
-  /// Schermo intero vero: finestra a tutto schermo **e** solo il video.
-  /// Mini lettore: solo il video, in una finestra piccola sempre in primo
-  /// piano (picture-in-picture del desktop).
+  /// Real full screen: window covering the screen **and** only the video. Mini
+  /// player: only the video, in a small window always on top (desktop
+  /// picture-in-picture).
   bool _mini = false;
 
   void _setMini(bool on) {
     if (on == _mini) return;
     if (on) _setFullscreen(false);
-    // Su Android lo apre il sistema, che poi avvisa (o rifiuta).
+    // On Android the system opens it, and then notifies (or refuses).
     if (!Platform.isAndroid) setState(() => _mini = on);
     unawaited(_applyMini(on));
   }
@@ -583,7 +581,7 @@ class _HomePageState extends State<HomePage> {
 
   void _toggleMini() => _setMini(!_mini);
 
-  /// Esc e Indietro: prima dallo schermo intero, poi dal mini lettore.
+  /// Esc and Back: first out of full screen, then out of the mini player.
   void _leaveVideoOnly() => _tv
       ? unawaited(_tvBack())
       : _fullscreen
@@ -606,8 +604,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _zap(int delta) {
-    // Da un film non si finisce per sbaglio su un canale; in una serie si
-    // passa all'episodio accanto.
+    // From a film you do not end up on a channel by mistake; in a series you
+    // move to the adjacent episode.
     if (MediaLibrary.isMedia(player.channel)) {
       unawaited(widget.media?.playNeighbour(delta));
       player.showInfo();
@@ -627,11 +625,11 @@ class _HomePageState extends State<HomePage> {
     player.play(next);
   }
 
-  // ------------------------------------------------- interfaccia per la TV
+  // ---------------------------------------------------------- TV interface
 
   bool get _tv => TvScope.of(context);
 
-  /// L'elenco è aperto sopra il video. Senza un canale lo è sempre.
+  /// The list is open over the video. Without a channel it always is.
   bool _tvPanel = false;
   final _browser = GlobalKey<TvBrowserState>();
   final _page = FocusNode(debugLabel: 'Pagina principale');
@@ -644,7 +642,8 @@ class _HomePageState extends State<HomePage> {
 
   bool get _browsing => _tvPanel || player.channel == null;
 
-  /// Il focus dove serve: all'elenco pensa lui quando compare.
+  /// The focus where it is needed: the list takes care of itself when it
+  /// appears.
   void _focusTv() {
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
@@ -655,7 +654,7 @@ class _HomePageState extends State<HomePage> {
           _videoFocus.requestFocus();
         }
       })
-      // Senza un fotogramma nuovo non arriverebbe mai.
+      // Without a new frame it would never arrive.
       ..ensureVisualUpdate();
   }
 
@@ -664,11 +663,12 @@ class _HomePageState extends State<HomePage> {
     _focusTv();
   }
 
-  /// Entra nella barra dei comandi.
+  /// Enters the control bar.
   void _enterControls() {
     if (player.channel == null) return;
     player.showInfo();
-    // I comandi ci sono anche a barra nascosta: si può entrare subito.
+    // The controls exist even with the bar hidden: they can be entered right
+    // away.
     _controls.traversalDescendants.firstOrNull?.requestFocus();
   }
 
@@ -706,13 +706,13 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Canale scelto scorrendo in fretta, non ancora aperto.
+  /// Channel chosen by scrolling quickly, not opened yet.
   ChannelNode? _zapTo;
   Timer? _zapTimer;
   final _sinceZap = Stopwatch();
 
-  /// Il primo passo cambia subito; tenendo premuto si scorrono i nomi, e si
-  /// apre solo l'ultimo: niente raffiche di collegamenti al fornitore.
+  /// The first step changes at once; holding the key scrolls the names, and
+  /// only the last one opens: no bursts of connections to the provider.
   void _zapTv(int delta, List<ChannelNode> list) {
     final from = _zapTo ?? player.channel;
     final i = from == null ? -1 : list.indexWhere((c) => c.key == from.key);
@@ -743,12 +743,13 @@ class _HomePageState extends State<HomePage> {
 
   DateTime? _wantedOut;
 
-  /// Indietro col telecomando: chiude ciò che sta sopra, una cosa alla volta.
-  /// Dal video si esce premendolo due volte.
+  /// Back on the remote control: closes what is on top, one thing at a time.
+  /// From the video you exit by pressing it twice.
   bool get _statsOpen => player.showStats.value && player.channel != null;
 
-  /// Link del canale in visione. Con il controllo parentale chiede il PIN, come
-  /// le playlist: da lì un canale bloccato si aprirebbe altrove.
+  /// Link of the channel being watched. With parental control it asks for the
+  /// PIN, like the playlists: from there a blocked channel could be opened
+  /// elsewhere.
   void _showLink() {
     final channel = player.channel;
     if (channel == null) return;
@@ -802,7 +803,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _leaveApp() async {
     if (!Platform.isAndroid && widget.tools != null) {
-      _quit(); // chiede già da sé se si sta registrando
+      _quit(); // already asks by itself whether a recording is in progress
       return;
     }
     if ((recorder?.active ?? false) && !await _confirmExit()) return;
@@ -825,7 +826,7 @@ class _HomePageState extends State<HomePage> {
     _browser.currentState?.showChannels();
   }
 
-  /// Azioni della finestra, senza senso su una TV.
+  /// Window actions, meaningless on a TV.
   static const _desktopOnly = {
     AppAction.fullscreen,
     AppAction.miniPlayer,
@@ -837,7 +838,7 @@ class _HomePageState extends State<HomePage> {
     AppAction.help,
   };
 
-  /// Prima ciò che serve guardando la TV, poi tutto il resto.
+  /// First what is useful while watching TV, then everything else.
   void _openQuickMenu() => unawaited(
     showTvMenu(
       context,
@@ -928,7 +929,7 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  /// "Guarda" su un promemoria: il canale, se c'è ancora nella libreria.
+  /// "Watch" on a reminder: the channel, if it is still in the library.
   void _watchReminder(Reminder r) {
     widget.reminders.dismiss(r);
     if (_reminderChannel(r) case final channel?) player.play(channel);
@@ -943,14 +944,14 @@ class _HomePageState extends State<HomePage> {
     _ => false,
   };
 
-  /// "Registra" su un promemoria: il programma intero, senza guardarlo.
+  /// "Record" on a reminder: the whole programme, without watching it.
   Future<void> _recordReminder(Reminder r) async {
     final channel = _reminderChannel(r), recorder = this.recorder;
     if (channel == null || recorder == null) return;
     if (!await allowedToRecord(recorder, channel)) return;
     final now = DateTime.now();
     final start = r.start.isAfter(now) ? r.start : now;
-    // Senza una fine nella guida, due ore.
+    // Without an end in the guide, two hours.
     final stop = r.stop ?? r.start.add(const Duration(hours: 2));
     String text;
     try {
@@ -980,12 +981,12 @@ class _HomePageState extends State<HomePage> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  /// Torna al canale guardato prima (e premendo di nuovo, a questo).
+  /// Goes back to the channel watched before (and pressing again, to this one).
   void _lastChannel() {
     if (player.previous case final p?) player.play(p);
   }
 
-  /// Pausa e ripresa: senza un canale riprende l'ultimo.
+  /// Pause and resume: without a channel it resumes the last one.
   void _playPause() {
     if (player.channel != null) {
       player.setPaused(!player.paused);
@@ -1000,8 +1001,8 @@ class _HomePageState extends State<HomePage> {
     player.showInfo();
   }
 
-  /// Il canale passa in una finestra a parte: qui si ferma, così resta un
-  /// solo collegamento.
+  /// The channel moves to a separate window: here it stops, so only one
+  /// connection remains.
   Future<void> _detach() async {
     final channel = player.channel, windows = widget.windows;
     if (channel == null ||
@@ -1022,13 +1023,13 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Schermo acceso durante la visione.
+  /// Screen on while watching.
   late final KeepAwake _awake;
 
   Future<void> _openMultiview() async {
     if (widget.multiview case final support?) {
       _awake.multiview = true;
-      // I suoi riquadri bastano: niente doppi collegamenti.
+      // Its tiles are enough: no double connections.
       await widget.pip?.closeAll();
       if (!mounted) return;
       try {
@@ -1045,7 +1046,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Guida a griglia, col canale in visione in un riquadro.
+  /// Grid guide, with the channel being watched in a frame.
   void _openGuide() => showGuide(
     context,
     library: lib,
@@ -1061,8 +1062,8 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Adattamento successivo, scritto per un attimo: col solo tasto non si
-  /// capirebbe quale è attivo.
+  /// Next fit, written for a moment: with the key alone one could not tell
+  /// which is active.
   void _cycleAspect() {
     if (player.channel == null) return;
     player.cycleAspect();
@@ -1111,7 +1112,7 @@ class _HomePageState extends State<HomePage> {
     LogicalKeyboardKey.digit9,
   ];
 
-  /// Cosa fa ogni azione personalizzabile.
+  /// What each customisable action does.
   VoidCallback _handler(AppAction a) => switch (a) {
     AppAction.channelUp => () => _zap(1),
     AppAction.channelDown => () => _zap(-1),
@@ -1161,7 +1162,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
-      // Fissi: Ctrl+…, cifre, Invio, Esc e "?".
+      // Fixed: Ctrl+…, digits, Enter, Esc and "?".
       const SingleActivator(LogicalKeyboardKey.keyD, control: true):
           _toggleCurrentFavorite,
       const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
@@ -1181,12 +1182,12 @@ class _HomePageState extends State<HomePage> {
       },
       const UnlessTyping(CharacterActivator('?')): () =>
           showShortcutsHelp(context, widget.settings),
-      // Quelle dei menù: con ⌘ ci pensa la barra di macOS.
+      // Those of the menus: with ⌘ the macOS bar takes care of them.
       if (windowMenuBar)
         for (final MapEntry(:key, :value) in _menuKeys.entries)
           SingleActivator(key, control: true): value,
-      // Personalizzabili (Impostazioni › Tastiera e telecomando); le lettere non
-      // scattano mentre si scrive.
+      // Customisable (Settings › Keyboard and remote control); letters do not
+      // trigger while typing.
       for (final a in AppAction.values)
         for (final k in widget.settings.keysOf(a))
           isTypingKey(k)
@@ -1198,11 +1199,11 @@ class _HomePageState extends State<HomePage> {
     child: ValueListenableBuilder(
       valueListenable: player.showStats,
       builder: (context, _, page) => PopScope(
-        // Indietro (telecomando, Android) esce prima dallo schermo intero.
+        // Back (remote control, Android) leaves full screen first.
         canPop: !_fullscreen && !_mini && !_tv && !_statsOpen,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          // Sul telefono Indietro chiude prima le info tecniche.
+          // On phones Back closes the technical info first.
           if (_statsOpen && !_tv) {
             player.showStats.value = false;
           } else {
@@ -1217,8 +1218,8 @@ class _HomePageState extends State<HomePage> {
         child: _chrome(
           Scaffold(
             key: _scaffold,
-            // Finestra stretta (telefono, mezzo schermo): i gruppi stanno in
-            // un cassetto che si apre dal pulsante della lista canali.
+            // Narrow window (phone, half screen): the groups are in a drawer
+            // that opens from the channel list button.
             drawer: _wide(context) || _fullscreen || _mini || _tv
                 ? null
                 : Drawer(
@@ -1262,7 +1263,7 @@ class _HomePageState extends State<HomePage> {
                   fullscreen: _fullscreen || tv,
                   onToggleFullscreen: _toggleFullscreen,
                   mini: _mini,
-                  // Su iPhone e iPad serve il lettore di sistema: non c'è.
+                  // iPhone and iPad need the system player: it is not there.
                   onToggleMini: Platform.isIOS ? null : _toggleMini,
                   window: widget.window,
                   gestures: widget.settings.touchGestures,
@@ -1276,7 +1277,7 @@ class _HomePageState extends State<HomePage> {
                       : _detach,
                   recorder: recorder,
                   media: widget.media,
-                  // Col mouse c'è la tastiera, e la barra resta corta.
+                  // With a mouse there is a keyboard, and the bar stays short.
                   extra: TouchScope.of(context) ? _touchButtons() : const [],
                   leading: tv ? _tvButtons() : const [],
                   vpn: widget.tools?.vpn,
@@ -1298,13 +1299,13 @@ class _HomePageState extends State<HomePage> {
                     onKey: _onVideoKey,
                     onTap: _onVideoOk,
                     onLongPress: _openQuickMenu,
-                    // Con l'elenco aperto i comandi sotto non contano.
+                    // With the list open the controls underneath do not count.
                     child: ExcludeFocus(excluding: _browsing, child: pane),
                   );
                 }
                 final Widget body;
                 if ((_fullscreen || _mini || tv) && !(tv && lib.isEmpty)) {
-                  // Sempre dentro un Padding: il video non si ricrea.
+                  // Always inside a Padding: the video is not recreated.
                   body = Padding(
                     padding: EdgeInsets.only(left: aside ?? 0),
                     child: pane,
@@ -1327,8 +1328,8 @@ class _HomePageState extends State<HomePage> {
                 } else {
                   body = _mainLayout(pane, aside);
                 }
-                // Sempre lo stesso Stack: il video non si ricrea mentre si
-                // digita un numero.
+                // Always the same Stack: the video is not recreated while a
+                // number is typed.
                 return Stack(
                   children: [
                     Positioned.fill(
@@ -1343,7 +1344,8 @@ class _HomePageState extends State<HomePage> {
                     ),
                     Positioned(
                       left: 16,
-                      // Sopra i messaggi in fondo, che altrimenti lo coprono.
+                      // Above the messages at the bottom, which would otherwise
+                      // cover it.
                       bottom: 72,
                       child: _ReminderBanner(
                         reminders: widget.reminders,
@@ -1381,7 +1383,7 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  /// Barra del titolo e menù attorno alla pagina.
+  /// Title bar and menus around the page.
   Widget _chrome(Widget page) {
     final videoOnly = _fullscreen || _mini;
     return TitleBarSync(
@@ -1423,7 +1425,7 @@ class _HomePageState extends State<HomePage> {
     () => showAddSourceDialog(context, lib),
   );
 
-  /// Playlist da gestire col telefono (dove si può: vedi `main.dart`).
+  /// Playlists to manage with the phone (where possible: see `main.dart`).
   VoidCallback? get _openRemote => switch (widget.remote) {
     final r? => () => _guarded(
       context,
@@ -1434,7 +1436,8 @@ class _HomePageState extends State<HomePage> {
     _ => null,
   };
 
-  /// Tutto ciò che si gestisce da un altro dispositivo, col telecomando.
+  /// Everything that can be managed from another device, with the remote
+  /// control.
   VoidCallback? get _openManage => switch (widget.remote) {
     final r? => () => _guarded(
       context,
@@ -1472,7 +1475,7 @@ class _HomePageState extends State<HomePage> {
     _ => null,
   };
 
-  /// TV e altri dispositivi con Palinsestra, da gestire da qui.
+  /// TVs and other devices with Palinsestra, to manage from here.
   VoidCallback? get _openDevices => switch (widget.devices) {
     final d? => () => _guarded(
       context,
@@ -1490,7 +1493,7 @@ class _HomePageState extends State<HomePage> {
     () => showPlaylistManager(context, lib, onManage: _openManage),
   );
 
-  /// Esporta su file [source] o, senza, quella che si sceglie.
+  /// Exports to a file [source] or, without it, the one the user chooses.
   Future<void> _export([PlaylistSource? source]) => _guarded(
     context,
     parental,
@@ -1500,7 +1503,7 @@ class _HomePageState extends State<HomePage> {
         : showExportDialog(context, lib, source),
   );
 
-  /// Le impostazioni sono aperte: il video si fa da parte.
+  /// The settings are open: the video steps aside.
   bool _settingsOpen = false;
 
   Future<void> _openSettings([SettingsSection? section]) => _guarded(
@@ -1508,7 +1511,7 @@ class _HomePageState extends State<HomePage> {
     parental,
     section == SettingsSection.vpn ? _vpnLocked : _settingsLocked,
     () async {
-      // Nella finestrella del mini lettore non ci starebbero.
+      // They would not fit in the mini player's small window.
       if (_mini) _leaveVideoOnly();
       setState(() => _settingsOpen = true);
       try {
@@ -1540,7 +1543,7 @@ class _HomePageState extends State<HomePage> {
     if (!lib.loading) unawaited(lib.refreshNow());
   }
 
-  /// Il cursore nella ricerca, qualunque cosa ci sia a schermo.
+  /// The cursor in the search, whatever is on screen.
   void _focusSearch() {
     if (lib.isEmpty) return;
     if (_tv) {
@@ -1577,8 +1580,9 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Ciò che a schermo intero si fa solo da tastiera, per chi usa le dita.
-  /// Primi pulsanti della barra sulla TV, scritti: la guida non va cercata.
+  /// What can only be done from the keyboard in full screen, for those using
+  /// their fingers. First buttons of the bar on TV, written out: the guide must
+  /// not have to be hunted for.
   List<Widget> _tvButtons() => [
     for (final (key, icon, label, action) in [
       ('osd-guide', Icons.grid_on, 'Guida TV', _openGuide),
@@ -1596,7 +1600,8 @@ class _HomePageState extends State<HomePage> {
         padding: const EdgeInsets.only(right: 8),
         child: FilledButton.tonalIcon(
           key: Key(key),
-          // Chiaro quello scelto: dal divano il solo bordo si vede poco.
+          // The chosen one is light: from the couch the border alone is hard to
+          // see.
           style: ButtonStyle(
             backgroundColor: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.focused)
@@ -1629,9 +1634,9 @@ class _HomePageState extends State<HomePage> {
       onPressed: onPressed,
       icon: Icon(icon),
     );
-    // Per gli episodi ci sono già i loro pulsanti.
+    // Episodes already have their own buttons.
     if (MediaLibrary.isMedia(player.channel)) return const [];
-    // Canale prima e dopo sono già nella barra, con − e +.
+    // Previous and next channel are already in the bar, with − and +.
     return [
       button(
         'touch-number',
@@ -1651,7 +1656,7 @@ class _HomePageState extends State<HomePage> {
 
   void _quit() => unawaited(widget.tools?.quit());
 
-  /// Scorciatoie dei menù con Ctrl (⌘ su macOS).
+  /// Menu shortcuts with Ctrl (⌘ on macOS).
   late final _menuKeys = <LogicalKeyboardKey, VoidCallback>{
     LogicalKeyboardKey.keyO: _addPlaylist,
     LogicalKeyboardKey.keyR: _refreshPlaylists,
@@ -1660,20 +1665,20 @@ class _HomePageState extends State<HomePage> {
     LogicalKeyboardKey.keyQ: _quit,
   };
 
-  /// Tutto quello che l'app sa fare, in un posto solo.
+  /// Everything the app can do, in a single place.
   List<MenuGroup> _menus() {
     const line = MenuLine();
     final settings = widget.settings, pip = widget.pip, tools = widget.tools;
     final channel = player.channel;
     final watching = channel != null;
-    // Un film non è un canale: niente preferiti, numeri o varianti.
+    // A film is not a channel: no favourites, numbers or variants.
     final live = MediaLibrary.isMedia(channel) ? null : channel;
     final tiles = pip?.tiles ?? const <PipTile>[];
     final hasPlaylists = !lib.isEmpty;
     final timer = player.sleepTimer;
     final programmeEnd = watching ? _guide.nowNext(channel)?.now?.stop : null;
 
-    /// Un'azione della tastiera, col tasto scelto dall'utente.
+    /// A keyboard action, with the key chosen by the user.
     MenuCommand act(
       AppAction a,
       String label, {
@@ -1962,7 +1967,7 @@ class _HomePageState extends State<HomePage> {
               () async {
                 if (await showServerVpnChoice(context, server) &&
                     player.channel?.key == live!.key) {
-                  // Chi guarda riparte dalla strada nuova.
+                  // Whoever is watching restarts from the new route.
                   await player.play(live);
                 }
               },
@@ -2230,8 +2235,8 @@ class _HomePageState extends State<HomePage> {
     number: _numberOf,
   );
 
-  /// Numero del canale: dato dall'utente o `tvg-chno`, altrimenti la
-  /// posizione nella lista (lo stesso che si digita da tastiera o telecomando).
+  /// Channel number: given by the user or `tvg-chno`, otherwise the position in
+  /// the list (the same one typed on the keyboard or remote control).
   String? _numberOf(ChannelNode channel) {
     if (lib.numberOf(channel) case final n?) {
       return n == n.roundToDouble()
@@ -2245,22 +2250,22 @@ class _HomePageState extends State<HomePage> {
   final _scaffold = GlobalKey<ScaffoldState>();
   final _searchFocus = FocusNode(debugLabel: 'Cerca canale');
 
-  /// Tre colonne (gruppi, canali, video) solo se c'è spazio.
+  /// Three columns (groups, channels, video) only if there is room.
   static bool _wide(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= 1000;
 
-  // ------------------------------------------------- elenco dal bordo
+  // ----------------------------------------------- list from the edge
 
   final _edge = GlobalKey<EdgePanelState>();
   bool _edgeOpen = false;
 
-  /// Sotto questa larghezza ci stanno solo i canali.
+  /// Below this width only the channels fit.
   static const _edgeBoth = 760.0;
 
-  /// Solo dove l'elenco non è già a schermo.
+  /// Only where the list is not already on screen.
   bool _edgeEnabled(double? aside) {
     if (_tv || _mini || aside != null || lib.isEmpty) return false;
-    // Niente sopra ai lettori ufficiali, nemmeno l'elenco dal bordo.
+    // Nothing on top of the official players, not even the list from the edge.
     if (player.official != null) return false;
     if (_fullscreen) return true;
     final s = widget.settings;
@@ -2274,11 +2279,11 @@ class _HomePageState extends State<HomePage> {
     return width >= _edgeBoth ? 571 : (width - 60).clamp(200, 340);
   }
 
-  /// Dove comincia il video: a schermo intero al bordo, altrimenti dopo la
-  /// striscia delle colonne nascoste.
+  /// Where the video begins: in full screen at the edge, otherwise after the
+  /// strip of the hidden columns.
   double get _paneLeft => _fullscreen ? 0 : 49;
 
-  /// Gruppi e canali sopra il video.
+  /// Groups and channels over the video.
   Widget _edgeContent(BuildContext context) {
     final channels = _channelPanel(open: null, hide: null);
     if (MediaQuery.sizeOf(context).width < _edgeBoth) return channels;
@@ -2294,7 +2299,7 @@ class _HomePageState extends State<HomePage> {
             parental: parental,
             onPlaylists: _openPlaylists,
             onExport: _export,
-            // A schermo intero non c'è dove fermarlo.
+            // In full screen there is nowhere to pin it.
             onPin: _fullscreen
                 ? null
                 : () {
@@ -2310,8 +2315,8 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Tasto destro sul video: ciò che si può fare adesso con quello che si
-  /// guarda. Le voci sono quelle dei menù in cima alla finestra.
+  /// Right click on the video: what can be done now with what is being watched.
+  /// The entries are those of the menus at the top of the window.
   ContextItems _videoMenu(Offset at) {
     final all = _menus();
     final commands = {
@@ -2376,8 +2381,8 @@ class _HomePageState extends State<HomePage> {
     ]);
   }
 
-  /// Nella finestra stretta la colonna non ci sta: si apre il cassetto. A
-  /// schermo intero, e nel posto delle colonne, l'elenco viene dal bordo.
+  /// In a narrow window the column does not fit: the drawer opens. In full
+  /// screen, and in place of the columns, the list comes from the edge.
   void _toggleGroups() {
     if (_fullscreen) return _edge.currentState?.toggle();
     final scaffold = _scaffold.currentState;
@@ -2420,7 +2425,7 @@ class _HomePageState extends State<HomePage> {
     menu: _listMenu,
   );
 
-  /// Tasto destro nell'elenco, fuori dai canali.
+  /// Right click in the list, outside the channels.
   ContextItems _listMenu(Offset at) {
     MenuGroup? group(String label) {
       for (final g in _menus()) {
@@ -2441,12 +2446,12 @@ class _HomePageState extends State<HomePage> {
     ]);
   }
 
-  /// [aside]: spazio occupato dalle impostazioni al posto delle colonne.
+  /// [aside]: space taken by the settings in place of the columns.
   Widget _mainLayout(Widget pane, double? aside) {
     final width = MediaQuery.sizeOf(context).width;
-    // Telefono: video sopra (16:9) e canali sotto. Finestra media: canali e
-    // video affiancati, i gruppi nel cassetto. Larga: tre colonne. Le colonne
-    // si possono nascondere: resta una striscia sottile per riaverle.
+    // Phone: video above (16:9) and channels below. Medium window: channels and
+    // video side by side, the groups in the drawer. Wide: three columns.
+    // Columns can be hidden: a thin strip remains to get them back.
     final phone = width < 700, wide = _wide(context);
     final settings = widget.settings;
     final groups = wide && settings.showGroups;
@@ -2457,7 +2462,7 @@ class _HomePageState extends State<HomePage> {
     if (phone) {
       return Column(
         children: [
-          // Sempre la stessa forma: il video non si ricrea.
+          // Always the same shape: the video is not recreated.
           SizedBox(
             height: switch (player.official) {
               final v? =>
@@ -2469,7 +2474,8 @@ class _HomePageState extends State<HomePage> {
           ),
           const Divider(height: 1),
           Expanded(
-            // Sul video, qui piccolo, le info tecniche non si leggerebbero.
+            // On the video, small here, the technical info would not be
+            // readable.
             child: ValueListenableBuilder(
               valueListenable: player.showStats,
               builder: (context, _, list) => Stack(
@@ -2510,7 +2516,7 @@ class _HomePageState extends State<HomePage> {
               onHide: _toggleGroups,
               onPlaylists: _openPlaylists,
               onExport: _export,
-              // Scelto un gruppo, si vogliono vedere i suoi canali.
+              // Once a group is chosen, its channels are what one wants to see.
               onPicked: () => settings.showChannels = true,
             ),
           ),
@@ -2543,15 +2549,15 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         const VerticalDivider(width: 1),
-        // Con la chiave il video resta lo stesso quando cambiano le colonne.
+        // With the key the video stays the same when the columns change.
         Expanded(key: const ValueKey('player'), child: pane),
       ],
     );
   }
 }
 
-/// Avviso discreto di un promemoria in arrivo: niente popup sul video,
-/// letto dagli screen reader.
+/// Discreet notice of an upcoming reminder: no popup on the video, read by
+/// screen readers.
 class _ReminderBanner extends StatelessWidget {
   const _ReminderBanner({
     required this.reminders,
@@ -2648,13 +2654,13 @@ class _ReminderBanner extends StatelessWidget {
   );
 }
 
-/// Tempi della digitazione del numero di canale.
+/// Timings for typing the channel number.
 abstract final class HomePageNumbers {
-  /// Pausa dopo l'ultima cifra prima di cambiare canale.
+  /// Pause after the last digit before changing channel.
   static const delay = Duration(milliseconds: 1500);
 }
 
-/// Numero di canale che si sta digitando, in alto sul video.
+/// Channel number being typed, at the top of the video.
 class _NumberEntry extends StatelessWidget {
   const _NumberEntry({required this.typed, this.message});
 
@@ -2692,7 +2698,7 @@ class _NumberEntry extends StatelessWidget {
   );
 }
 
-/// Elenco delle scorciatoie (tasto `?`).
+/// List of the shortcuts (`?` key).
 Future<void> showShortcutsHelp(BuildContext context, [AppSettings? settings]) =>
     showDialog<void>(
       context: context,
@@ -2759,8 +2765,8 @@ Future<void> showShortcutsHelp(BuildContext context, [AppSettings? settings]) =>
       },
     );
 
-/// Scorciatoia che non scatta mentre il focus è in un campo di testo: così
-/// "g" e "f" si possono scrivere nella ricerca.
+/// Shortcut that does not trigger while the focus is in a text field: so "g"
+/// and "f" can be typed in the search.
 class UnlessTyping extends ShortcutActivator {
   const UnlessTyping(this.inner);
 
@@ -2783,7 +2789,7 @@ class UnlessTyping extends ShortcutActivator {
   @override
   String debugDescribeKeys() => inner.debugDescribeKeys();
 
-  // Due attivatori uguali sono la stessa scorciatoia (chiavi della mappa).
+  // Two equal activators are the same shortcut (keys of the map).
   @override
   bool operator ==(Object other) =>
       other is UnlessTyping && other.inner == inner;
@@ -2802,11 +2808,11 @@ class _EmptyState extends StatelessWidget {
 
   final LibraryController library;
 
-  /// Da qui si può accendere prima ancora di scaricare la prima playlist.
+  /// From here it can be turned on even before downloading the first playlist.
   final VpnController? vpn;
   final VoidCallback? onVpn;
 
-  /// Sulle TV scrivere un link col telecomando è scomodo.
+  /// On TVs, typing a link with the remote control is awkward.
   final VoidCallback? onRemote;
 
   @override
@@ -2874,7 +2880,7 @@ class _GroupPanel extends StatelessWidget {
     this.onExport,
   });
 
-  /// Ferma il pannello comparso dal bordo.
+  /// Pins the panel that appeared from the edge.
   final VoidCallback? onPin;
   final VoidCallback? onPlaylists;
   final void Function(PlaylistSource source)? onExport;
@@ -2884,10 +2890,10 @@ class _GroupPanel extends StatelessWidget {
 
   final LibraryController library;
 
-  /// Dopo la scelta di un gruppo o di una lista (chiude il cassetto).
+  /// After choosing a group or a list (closes the drawer).
   final VoidCallback? onPicked;
 
-  /// Nasconde la colonna (`null` nel cassetto).
+  /// Hides the column (`null` in the drawer).
   final VoidCallback? onHide;
 
   @override
@@ -2907,8 +2913,8 @@ class _GroupPanel extends StatelessWidget {
     Widget tile(GroupNode g, int depth) {
       final subs = library.subgroups(g);
       final closed = library.isClosed(g);
-      // Clic destro o pressione lunga: sposta su/giù o torna all'ordine
-      // della playlist (anche da telecomando, senza trascinare).
+      // Right click or long press: move up/down or back to playlist order (from
+      // the remote control too, without dragging).
       final item = Builder(
         builder: (context) => GestureDetector(
           excludeFromSemantics: true,
@@ -2923,7 +2929,7 @@ class _GroupPanel extends StatelessWidget {
             horizontalTitleGap: 0,
             minLeadingWidth: 0,
             selected: library.isShownAsSelected(g),
-            // Playlist o gruppo con altri gruppi dentro: si chiude.
+            // Playlist or group with other groups inside: it can be collapsed.
             leading: subs.isEmpty
                 ? null
                 : IconButton(
@@ -2959,7 +2965,7 @@ class _GroupPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           item,
-          // La chiave e il simbolo la distinguono da un gruppo «Tutti».
+          // The key and the symbol tell it apart from a group called "All".
           if (g.unit != null)
             ListTile(
               key: ValueKey('everything-${g.pathKey}'),
@@ -3090,7 +3096,7 @@ class _GroupPanel extends StatelessWidget {
   }
 }
 
-/// Menù di un gruppo: ordine e VPN.
+/// Menu of a group: order and VPN.
 Future<void> _showGroupMenu(
   BuildContext context,
   Offset at, {
@@ -3181,7 +3187,7 @@ Future<void> _showGroupMenu(
   action?.call();
 }
 
-/// Sopra «Tutti», finché per la playlist non è scelto un LCN.
+/// Above "All", until an LCN is chosen for the playlist.
 class _LcnHint extends StatelessWidget {
   const _LcnHint({required this.order, required this.onOpen});
 
@@ -3235,13 +3241,13 @@ class _ChannelPanel extends StatelessWidget {
     required this.menu,
   });
 
-  /// Sceglie Paese e regione dei numeri della TV (se l'app lo offre).
+  /// Chooses the country and region of the TV numbers (if the app offers it).
   final VoidCallback? onLcn;
 
-  /// Tasto destro fuori dai canali.
+  /// Right click outside the channels.
   final ContextItems Function(Offset at) menu;
 
-  /// Apre un canale in un riquadro (se l'app lo offre).
+  /// Opens a channel in a tile (if the app offers it).
   final ValueChanged<ChannelNode>? onPip;
 
   final LocalRecorder? recorder;
@@ -3253,14 +3259,14 @@ class _ChannelPanel extends StatelessWidget {
   final VoidCallback? onRecordings;
   final VoidCallback? onMedia;
 
-  /// Apre il multiview (se l'app lo offre).
+  /// Opens multiview (if the app offers it).
   final VoidCallback? onMultiview;
 
-  /// Mostra i gruppi: il cassetto nelle finestre strette, la colonna in
-  /// quelle larghe se è nascosta.
+  /// Shows the groups: the drawer in narrow windows, the column in wide ones if
+  /// it is hidden.
   final VoidCallback? onOpenGroups;
 
-  /// Nasconde questa colonna (`null` sul telefono).
+  /// Hides this column (`null` on phones).
   final VoidCallback? onHide;
 
   final LibraryController library;
@@ -3302,7 +3308,7 @@ class _ChannelPanel extends StatelessWidget {
               ],
             ),
           ),
-        // Scritto per esteso: tra tante icone non si troverebbe.
+        // Written out: among so many icons it would not be found.
         if (onOpenGroups case final open? when onHide != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
@@ -3318,8 +3324,8 @@ class _ChannelPanel extends StatelessWidget {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 4, 4),
-          // Pannello stretto (o testo ingrandito): la ricerca va su una riga
-          // sua e i pulsanti sotto, così nessuno viene schiacciato.
+          // Narrow panel (or enlarged text): the search goes on its own row and
+          // the buttons below, so nobody gets squashed.
           child: LayoutBuilder(
             builder: (context, constraints) {
               final search = _SearchField(
@@ -3328,7 +3334,7 @@ class _ChannelPanel extends StatelessWidget {
                 focus: searchFocus,
               );
               final buttons = <Widget>[
-                // Sul telefono lo spazio è poco: basta l'icona.
+                // On phones space is scarce: the icon is enough.
                 if (onOpenGroups case final open? when onHide == null)
                   IconButton(
                     key: const Key('open-groups'),
@@ -3470,8 +3476,8 @@ class _ChannelPanel extends StatelessWidget {
                       channels[i].name,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    // Frecce oltre al trascinamento: servono a tastiera,
-                    // telecomando e a chi non può trascinare (WCAG 2.5.7).
+                    // Arrows besides dragging: needed by keyboard, remote
+                    // control and those who cannot drag (WCAG 2.5.7).
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -3492,7 +3498,7 @@ class _ChannelPanel extends StatelessWidget {
                         ReorderableDragStartListener(
                           index: i,
                           child: SizedBox.square(
-                            // Col dito l'icona da sola è troppo piccola.
+                            // For a finger the icon alone is too small.
                             dimension: TouchScope.of(context) ? 56 : 24,
                             child: const Icon(
                               Icons.drag_handle,
@@ -3535,8 +3541,8 @@ class _ChannelPanel extends StatelessWidget {
   }
 }
 
-/// Elenco dei canali: quelli con più varianti si aprono sul posto, e ogni
-/// variante si può guardare con un clic.
+/// Channel list: those with several variants expand in place, and each variant
+/// can be watched with one click.
 class _ChannelList extends StatefulWidget {
   const _ChannelList({
     required this.channels,
@@ -3549,7 +3555,7 @@ class _ChannelList extends StatefulWidget {
   final PlaybackController playback;
   final Widget Function(ChannelNode c, bool open, VoidCallback onVariants) tile;
 
-  /// Mostra il link di una variante.
+  /// Shows the link of a variant.
   final void Function(ChannelNode c, ChannelVariant v) onLink;
 
   @override
@@ -3650,7 +3656,7 @@ class _ChannelTile extends StatelessWidget {
     this.onPip,
   });
 
-  /// Apre il canale in un riquadro.
+  /// Opens the channel in a tile.
   final VoidCallback? onPip;
 
   final VpnController? vpn;
@@ -3662,11 +3668,12 @@ class _ChannelTile extends StatelessWidget {
   final LibraryController library;
   final ValueChanged<ChannelVariant> onPlayVariant;
 
-  /// Le varianti sono aperte sotto il canale; [onVariants] le apre o chiude.
+  /// The variants are expanded under the channel; [onVariants] expands or
+  /// collapses them.
   final bool variantsOpen;
   final VoidCallback onVariants;
 
-  /// Chiede il PIN (scritto con un'icona e nel nome letto a voce).
+  /// Asks for the PIN (shown with an icon and in the name read aloud).
   final bool locked;
   final bool selected;
   final VoidCallback onTap;
@@ -3675,9 +3682,8 @@ class _ChannelTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = library.nowNext(channel.primary)?.now;
     final logo = channel.primary.entry.attribute('tvg-logo');
-    // Clic destro o pressione lunga: menù del canale.
-    // Niente nodo di accessibilità in più senza nome; la pressione lunga passa
-    // dal ListTile (e dai lettori).
+    // Right click or long press: channel menu. No extra nameless accessibility
+    // node; the long press goes through the ListTile (and screen readers).
     return GestureDetector(
       excludeFromSemantics: true,
       onSecondaryTapUp: (d) => _menu(context, d.globalPosition),
@@ -3767,7 +3773,7 @@ class _ChannelTile extends StatelessWidget {
   );
 }
 
-/// Menù di un canale: guardare, registrare, preferiti, numero, VPN.
+/// Menu of a channel: watch, record, favourites, number, VPN.
 Future<void> _showChannelMenu(
   BuildContext context,
   Offset at, {
@@ -3868,8 +3874,8 @@ const _vpnLocked = 'La VPN è protetta dal PIN.';
 const _playlistsLocked = 'Le playlist sono protette dal PIN.';
 const _settingsLocked = 'Le impostazioni sono protette dal PIN.';
 
-/// Con il controllo parentale attivo, impostazioni e playlist chiedono
-/// il PIN (da lì si potrebbero togliere i blocchi o aggiungere canali).
+/// With parental control active, settings and playlists ask for the PIN (from
+/// there one could remove the blocks or add channels).
 Future<void> _guarded(
   BuildContext context,
   ParentalControl parental,
@@ -3882,8 +3888,8 @@ Future<void> _guarded(
   if (context.mounted) await open();
 }
 
-/// Voce dei menù per scegliere la VPN di un canale o di un gruppo (`null` se
-/// non ce n'è nessuna). Protetta dal PIN come la finestra della VPN.
+/// Menu entry to choose the VPN of a channel or group (`null` if there is
+/// none). Protected by the PIN like the VPN window.
 PopupMenuItem<VoidCallback>? _vpnMenuItem(
   BuildContext context,
   VpnController? vpn,
@@ -3904,8 +3910,8 @@ PopupMenuItem<VoidCallback>? _vpnMenuItem(
   );
 }
 
-/// Scheda del canale: nome, numero, gruppo, guida e sorgenti. Mai gli
-/// indirizzi dei flussi (possono contenere credenziali).
+/// Channel card: name, number, group, guide and sources. Never the stream
+/// addresses (they may contain credentials).
 Future<void> _showChannelInfo(
   BuildContext context,
   ChannelNode channel,
@@ -3970,8 +3976,8 @@ Future<void> _showChannelInfo(
   },
 );
 
-/// Stella del canale: con una lista sola (o nessuna) mette/toglie subito;
-/// con più liste apre un menù con una casella per lista.
+/// The channel's star: with a single list (or none) it adds/removes at once;
+/// with several lists it opens a menu with a checkbox per list.
 class _FavoriteButton extends StatelessWidget {
   const _FavoriteButton({required this.library, required this.channel});
 
@@ -4013,7 +4019,7 @@ class _FavoriteButton extends StatelessWidget {
   }
 }
 
-/// Menù di una lista di preferiti: rinomina, elimina.
+/// Menu of a favourites list: rename, delete.
 class _FavoriteListMenu extends StatelessWidget {
   const _FavoriteListMenu({required this.library, required this.list});
 
@@ -4072,8 +4078,8 @@ class _FavoriteListMenu extends StatelessWidget {
   }
 }
 
-/// Campo di ricerca con le ricerche recenti (quelle da cui si è poi
-/// guardato un canale), richiamabili dal pulsante con l'orologio.
+/// Search field with recent searches (those that then led to watching a
+/// channel), recalled from the button with the clock.
 class _SearchField extends StatefulWidget {
   const _SearchField({
     required this.library,
@@ -4149,8 +4155,8 @@ class _SearchFieldState extends State<_SearchField> {
   );
 }
 
-/// Filtri della vista: sorgente, solo con guida, solo preferiti. Con un
-/// filtro attivo l'icona è piena e il suggerimento lo dice.
+/// View filters: source, only with guide, only favourites. With an active
+/// filter the icon is filled and the tooltip says so.
 class _FilterMenu extends StatelessWidget {
   const _FilterMenu({required this.library});
 
@@ -4178,7 +4184,7 @@ class _FilterMenu extends StatelessWidget {
           key: const Key('filter-working'),
           value: library.filterWorking,
           onChanged: (v) => library.setFilters(working: v ?? false),
-          // Lo stato viene dal controllo di salute nel gestore delle playlist.
+          // The state comes from the health check in the playlist manager.
           child: const Text("Senza quelli guasti all'ultimo controllo"),
         ),
         if (sources.length > 1) ...[
@@ -4227,7 +4233,7 @@ const _sortLabels = {
   ChannelSort.number: 'Per numero di canale',
 };
 
-/// Menù dell'ordinamento della vista; di base l'ordine della playlist.
+/// Sorting menu of the view; playlist order by default.
 class _SortMenu extends StatelessWidget {
   const _SortMenu({required this.library});
 
@@ -4238,10 +4244,10 @@ class _SortMenu extends StatelessWidget {
     final current = library.channelSort;
     return PopupMenuButton<Object>(
       key: const Key('channel-sort'),
-      // Il suggerimento dice anche l'ordinamento attivo (non solo l'icona).
+      // The tooltip also says which sorting is active (not just the icon).
       tooltip: 'Ordina: ${_sortLabels[current]}',
       icon: const Icon(Icons.sort),
-      // Bersaglio di almeno 48×48 anche nella barra compatta.
+      // Target of at least 48×48 in the compact bar too.
       style: IconButton.styleFrom(minimumSize: const Size.square(48)),
       onSelected: (choice) => switch (choice) {
         final ChannelSort sort => library.setChannelSort(sort),
@@ -4272,7 +4278,7 @@ class _SortMenu extends StatelessWidget {
   }
 }
 
-/// Barra della modalità "modifica ordine".
+/// Bar of the "edit order" mode.
 class _ReorderBar extends StatelessWidget {
   const _ReorderBar({required this.library});
 
@@ -4282,8 +4288,8 @@ class _ReorderBar extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     color: Theme.of(context).colorScheme.secondaryContainer,
     padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
-    // Testo sopra e pulsanti sotto: nel pannello stretto (e con il testo
-    // ingrandito) una riga sola non basta.
+    // Text above and buttons below: in the narrow panel (and with enlarged
+    // text) a single row is not enough.
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -4312,8 +4318,7 @@ class _ReorderBar extends StatelessWidget {
   );
 }
 
-/// Chiede un nome (nuova lista, rinomina, profilo). `null` se annullato o
-/// vuoto.
+/// Asks for a name (new list, rename, profile). `null` if cancelled or empty.
 Future<String?> askName(
   BuildContext context, {
   required String title,
@@ -4334,8 +4339,8 @@ Future<String?> askName(
   return v == null || v.isEmpty ? null : v;
 }
 
-/// Il campo di testo vive quanto il dialogo, anche durante l'animazione di
-/// chiusura (liberarlo subito dopo `showDialog` lo romperebbe).
+/// The text field lives as long as the dialog, closing animation included
+/// (freeing it right after `showDialog` would break it).
 class _NameDialog extends StatefulWidget {
   const _NameDialog({
     required this.title,
@@ -4385,7 +4390,7 @@ class _NameDialogState extends State<_NameDialog> {
   );
 }
 
-/// Scudo con lo stato della VPN; non c'è finché non se ne importa una.
+/// Shield with the VPN state; it is not there until one is imported.
 class _VpnButton extends StatelessWidget {
   const _VpnButton({required this.vpn, required this.onOpen});
 
@@ -4412,7 +4417,7 @@ class _VpnButton extends StatelessWidget {
   );
 }
 
-/// Avviso sopra i canali quando una VPN in uso non funziona.
+/// Notice above the channels when a VPN in use does not work.
 class _VpnNotice extends StatelessWidget {
   const _VpnNotice({required this.vpn});
 
@@ -4445,7 +4450,8 @@ class _VpnNotice extends StatelessWidget {
   );
 }
 
-/// Logo del canale (`tvg-logo`) o, se manca o non si carica, le iniziali.
+/// Channel logo (`tvg-logo`) or, if it is missing or does not load, the
+/// initials.
 class ChannelLogo extends StatelessWidget {
   const ChannelLogo({super.key, required this.url, required this.name});
 
@@ -4463,15 +4469,15 @@ class ChannelLogo extends StatelessWidget {
     final fallback = CircleAvatar(child: Text(initials));
     final u = url;
     if (u == null || !u.startsWith('http')) return fallback;
-    // Senza la nostra memoria dei loghi li scaricherebbe Flutter, che non sa
-    // nulla della VPN.
+    // Without our logo cache Flutter would download them, and it knows nothing
+    // about the VPN.
     if (LogoCache.instance == null && NetworkOptions.tunnel != null) {
       return fallback;
     }
     return SizedBox.square(
       dimension: 40,
       child: Image(
-        // Decodificato piccolo: migliaia di loghi in un elenco pesano.
+        // Decoded small: thousands of logos in a list weigh a lot.
         image: ResizeImage(
           switch (LogoCache.instance) {
             final cache? => LogoImage(cache, u),

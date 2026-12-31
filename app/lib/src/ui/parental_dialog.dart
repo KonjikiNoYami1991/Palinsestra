@@ -10,7 +10,7 @@ import '../parental.dart';
 import 'number_pad.dart';
 import 'touch_scope.dart';
 
-/// Durate di sblocco proposte (`null`: fino alla chiusura dell'app).
+/// Unlock durations offered (`null`: until the app closes).
 const _unlockChoices = <(String, Duration?)>[
   ('30 minuti', Duration(minutes: 30)),
   ('1 ora', Duration(hours: 1)),
@@ -18,7 +18,7 @@ const _unlockChoices = <(String, Duration?)>[
   ("Fino alla chiusura dell'app", null),
 ];
 
-/// Campo del PIN: solo cifre, nascoste, da 4 a 8.
+/// PIN field: digits only, hidden, 4 to 8.
 class _PinField extends StatefulWidget {
   const _PinField({
     required this.controller,
@@ -56,7 +56,7 @@ class _PinFieldState extends State<_PinField> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _field(),
-        // Col dito, il tastierino sta sotto il campo in cui si scrive.
+        // With a finger, the keypad is below the field being typed in.
         if (_focus.hasFocus && TouchScope.of(context)) ...[
           const SizedBox(height: 8),
           NumberPad(controller: widget.controller, maxLength: 8),
@@ -85,7 +85,7 @@ class _PinFieldState extends State<_PinField> {
   );
 }
 
-/// Chiede il PIN per sbloccare; `true` se giusto. [reason] spiega perché.
+/// Asks for the PIN to unlock; `true` if right. [reason] explains why.
 Future<bool> askUnlock(
   BuildContext context,
   ParentalControl parental, {
@@ -187,8 +187,8 @@ class _UnlockDialogState extends State<_UnlockDialog> {
   );
 }
 
-/// Gestione del controllo parentale, dentro le Impostazioni. Se è attivo e
-/// bloccato chiede prima il PIN.
+/// Parental control management, inside Settings. If it is active and locked it
+/// asks for the PIN first.
 class ParentalSection extends StatelessWidget {
   const ParentalSection({
     super.key,
@@ -451,7 +451,7 @@ class _ParentalFormState extends State<_ParentalForm> {
     }
   }
 
-  /// I canali già bloccati, più (se si cerca) fino a 20 risultati.
+  /// The channels already blocked, plus (when searching) up to 20 results.
   List<ChannelNode> _channels(ChannelLibrary lib) {
     final q = _search.text.trim().toLowerCase();
     final out = <ChannelNode>[];

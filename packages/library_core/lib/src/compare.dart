@@ -6,14 +6,14 @@ import 'package:m3u_core/m3u_core.dart';
 import 'duplicates.dart';
 import 'source.dart';
 
-/// Confronto tra due playlist: voci in comune e voci solo dell'una o
-/// dell'altra. Una voce è "in comune" solo con criteri certi: stesso
-/// indirizzo o stesso `tvg-id` (mai per nome simile). Ogni voce è abbinata
-/// al più una volta.
+/// Comparison between two playlists: entries in common and entries of only one
+/// or the other. An entry is "in common" only by certain criteria: same address
+/// or same `tvg-id` (never by similar name). Each entry is matched at most
+/// once.
 class PlaylistComparison {
   PlaylistComparison._(this.a, this.b, this.common, this.onlyA, this.onlyB);
 
-  /// Confronta [a] con [b].
+  /// Compares [a] with [b].
   factory PlaylistComparison.of(LoadedPlaylist a, LoadedPlaylist b) {
     final ea = a.document.entries;
     final eb = b.document.entries;
@@ -38,7 +38,8 @@ class PlaylistComparison {
     final common = <(M3uEntry, M3uEntry)>[];
     final onlyA = <M3uEntry>[];
     final pending = <int>[];
-    // Prima gli indirizzi (più certi), poi i `tvg-id` per le voci restanti.
+    // First the addresses (more certain), then the `tvg-id`s for the remaining
+    // entries.
     final matchOf = List<int?>.filled(ea.length, null);
     for (var i = 0; i < ea.length; i++) {
       final j = take(byUrl[streamUrlKey(ea[i].url)]);
@@ -69,7 +70,7 @@ class PlaylistComparison {
   final PlaylistSource a;
   final PlaylistSource b;
 
-  /// Coppie `(voce di a, voce di b)` nell'ordine di [a].
+  /// Pairs `(entry of a, entry of b)` in the order of [a].
   final List<(M3uEntry, M3uEntry)> common;
   final List<M3uEntry> onlyA;
   final List<M3uEntry> onlyB;
@@ -77,23 +78,23 @@ class PlaylistComparison {
   int get sizeA => common.length + onlyA.length;
   int get sizeB => common.length + onlyB.length;
 
-  /// Quota della lista più piccola contenuta nell'altra (0–1): 1 vuol dire
-  /// che una delle due è tutta dentro l'altra.
+  /// Share of the smaller list contained in the other (0–1): 1 means that one
+  /// of the two is entirely inside the other.
   double get overlap {
     final small = sizeA < sizeB ? sizeA : sizeB;
     return small == 0 ? 0 : common.length / small;
   }
 
-  /// Somiglianza complessiva (in comune / tutte le voci distinte, 0–1).
+  /// Overall similarity (in common / all distinct entries, 0–1).
   double get similarity {
     final all = sizeA + sizeB - common.length;
     return all == 0 ? 0 : common.length / all;
   }
 }
 
-/// Playlist "sorelle" di [candidate]: quelle con cui ha in comune almeno
-/// [threshold] della lista più piccola (es. la stessa lista con pochi canali
-/// di differenza). Dalla più simile.
+/// "Sister" playlists of [candidate]: those with which it shares at least
+/// [threshold] of the smaller list (e.g. the same list with a few channels of
+/// difference). Most similar first.
 List<PlaylistComparison> findSisters(
   LoadedPlaylist candidate,
   Iterable<LoadedPlaylist> others, {

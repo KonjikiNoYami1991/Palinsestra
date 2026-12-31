@@ -16,8 +16,8 @@ import 'library_controller.dart';
 import 'remote_vpn.dart';
 import 'vpn.dart';
 
-/// Un telefono o un computer che può gestire le playlist da fuori. Della sua
-/// chiave si tiene solo l'impronta.
+/// A phone or computer that can manage the playlists from outside. Only the
+/// fingerprint of its key is kept.
 @immutable
 class RemoteDevice {
   const RemoteDevice({
@@ -29,7 +29,7 @@ class RemoteDevice {
   final String name;
   final String hash;
 
-  /// È un'app Palinsestra: può sincronizzare, un browser no.
+  /// It is a Palinsestra app: it can sync, a browser cannot.
   final bool app;
 
   static RemoteDevice? fromJson(Object? json) => switch (json) {
@@ -47,11 +47,11 @@ class RemoteDevice {
   };
 }
 
-/// Gestione delle playlist da un altro dispositivo della rete di casa.
+/// Playlist management from another device on the home network.
 ///
-/// La pagina (`tv/remote/`) è la stessa dell'app per le TV LG, le regole
-/// anche: `tv/webos/service/remote.js`. La porta è aperta solo mentre si
-/// mostra il codice o se c'è almeno un dispositivo collegato.
+/// The page (`tv/remote/`) is the same as in the app for LG TVs, and so are the
+/// rules: `tv/webos/service/remote.js`. The port is open only while the code is
+/// shown or if at least one device is linked.
 class RemoteLists extends ChangeNotifier {
   RemoteLists({
     required this.library,
@@ -95,15 +95,16 @@ class RemoteLists extends ChangeNotifier {
         remote._view.read(lists);
       }
     } on FileSystemException {
-      // La prima volta non c'è.
+      // It does not exist the first time.
     } on FormatException {
-      // Rovinato: i dispositivi si ricollegano con un codice nuovo.
+      // Broken: devices are linked again with a new code.
     }
     await remote._update();
     return remote;
   }
 
-  /// La stessa dell'app per le TV LG: chi cerca Palinsestra in rete la prova.
+  /// The same as in the app for LG TVs: whoever looks for Palinsestra on the
+  /// network tries it.
   static const defaultPort = 8755;
   static const _maxDevices = 20;
   static const _maxWrong = 5;
@@ -112,13 +113,13 @@ class RemoteLists extends ChangeNotifier {
   final LibraryController library;
   final File? file;
 
-  /// Porta preferita; se è occupata se ne usa una libera.
+  /// Preferred port; if it is busy a free one is used.
   final int port;
 
   final RemoteView _view;
   RemoteVpn? _vpn;
 
-  /// Le playlist come le vedono i dispositivi che si tengono uguali.
+  /// The playlists as seen by the devices that keep themselves equal.
   late final records = ListRecords(library, _view, _save);
 
   late final _lists = ListManager(
@@ -130,7 +131,7 @@ class RemoteLists extends ChangeNotifier {
     log: debugPrint,
   );
 
-  /// Come questo dispositivo si presenta agli altri.
+  /// How this device introduces itself to the others.
   static String get deviceName => switch (Platform.operatingSystem) {
     'macos' => 'Mac',
     'windows' => 'PC Windows',
@@ -154,14 +155,13 @@ class RemoteLists extends ChangeNotifier {
 
   List<RemoteDevice> get devices => _devices;
 
-  /// Codice da scrivere sull'altro dispositivo (`null`: non se ne aspetta
-  /// nessuno).
+  /// Code to type on the other device (`null`: none is expected).
   String? get code => _code;
 
-  /// Indirizzi da aprire nel browser dell'altro dispositivo.
+  /// Addresses to open in the other device's browser.
   List<String> get urls => _urls;
 
-  /// Perché non si può usare, se c'è un problema.
+  /// Why it cannot be used, if there is a problem.
   String? get problem => _problem;
 
   Future<void> startPairing() async {
@@ -208,7 +208,7 @@ class RemoteLists extends ChangeNotifier {
     _view.history?.changed();
   }
 
-  /// Apre o chiude la porta secondo il bisogno. Una richiesta alla volta.
+  /// Opens or closes the port as needed. One request at a time.
   Future<void> _update() => _updating = _updating.then((_) async {
     final wanted = !_disposed && (_code != null || _devices.isNotEmpty);
     _problem = null;
@@ -231,8 +231,8 @@ class RemoteLists extends ChangeNotifier {
   });
 
   Future<HttpServer> _bind() async {
-    // La porta può liberarsi un attimo dopo: un'altra costringerebbe a
-    // riscrivere l'indirizzo, quindi prima si insiste.
+    // The port may become free a moment later: another one would force the
+    // address to be typed again, so insist first.
     for (var i = 0; i < 10; i++) {
       try {
         return await HttpServer.bind(InternetAddress.anyIPv4, port);
@@ -243,8 +243,8 @@ class RemoteLists extends ChangeNotifier {
     return HttpServer.bind(InternetAddress.anyIPv4, 0);
   }
 
-  /// Solo reti private, o la stessa di questo dispositivo: la pagina non deve
-  /// mai rispondere a Internet.
+  /// Only private networks, or this device's own: the page must never answer
+  /// the Internet.
   static Future<bool> _atHome(InternetAddress address) async {
     if (isHomeAddress(address)) return true;
     final p = address.rawAddress;
@@ -255,11 +255,11 @@ class RemoteLists extends ChangeNotifier {
     });
   }
 
-  // ------------------------------------------------------------- richieste
+  // -------------------------------------------------------------- requests
 
-  /// La pagina con stile e codice dentro: una sola richiesta, così una rete
-  /// incerta ha meno occasioni di fermarla. Le impronte dicono al browser che
-  /// si esegue solo questo codice. Come in tv/webos/service/remote.js.
+  /// The page with style and code inside: a single request, so a flaky network
+  /// has fewer chances to stop it. The hashes tell the browser that only this
+  /// code may run. As in tv/webos/service/remote.js.
   static final _page = remoteHtml
       .replaceFirst(
         '<link rel="stylesheet" href="remote.css">',
@@ -297,8 +297,9 @@ class RemoteLists extends ChangeNotifier {
       }
       final Object? answer;
       if (req.method == 'GET' && path == '/hello') {
-        // Per farsi trovare dall'app in rete: dice solo che cosa c'è qui, e
-        // con l'inizio delle impronte chi è già collegato ci riconosce.
+        // To be found by the app on the network: it only says what is here, and
+        // with the beginning of the fingerprints whoever is already linked
+        // recognises us.
         answer = {
           'app': 'palinsestra',
           'device': deviceName,
@@ -343,7 +344,7 @@ class RemoteLists extends ChangeNotifier {
         ..write(jsonEncode(data));
       await res.close();
     } on Object {
-      // L'altro dispositivo se n'è andato.
+      // The other device has gone.
     }
   }
 
@@ -362,14 +363,14 @@ class RemoteLists extends ChangeNotifier {
         return data;
       }
     } on FormatException {
-      // Sotto.
+      // Below.
     }
     throw const RemoteRefused('Dati non validi');
   }
 
   static String _hash(String s) => '${sha256.convert(utf8.encode(s))}';
 
-  /// Confronto che impiega sempre lo stesso tempo.
+  /// Comparison that always takes the same time.
   static bool _same(String a, String b) {
     if (a.length != b.length) return false;
     var different = 0;
@@ -396,7 +397,7 @@ class RemoteLists extends ChangeNotifier {
         'Altri dispositivi',
       );
     }
-    // Sei cifre bastano solo se non si può provare a oltranza.
+    // Six digits are only enough if one cannot keep trying forever.
     if (_wrong >= _maxWrong) {
       throw const RemoteRefused(
         'Troppi codici sbagliati: su Palinsestra annulla e chiedi un codice '
@@ -409,7 +410,7 @@ class RemoteLists extends ChangeNotifier {
         'Codice sbagliato: è quello mostrato sullo schermo',
       );
     }
-    _code = null; // Vale una volta sola.
+    _code = null; // It is valid only once.
     final token = [
       for (var i = 0; i < 32; i++)
         _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
@@ -465,8 +466,8 @@ class RemoteLists extends ChangeNotifier {
       return _lists.read(path, await _body(req));
     }
     if (path == '/api/export') {
-      // Con le password solo alle app collegate: mai a un browser, che qui
-      // parla senza cifratura.
+      // With passwords only to linked apps: never to a browser, which talks
+      // without encryption here.
       final data = await _body(req);
       return _lists.read(path, {
         ...data,
@@ -474,7 +475,7 @@ class RemoteLists extends ChangeNotifier {
         'full': device.app,
       });
     }
-    // Con la sincronia passano anche indirizzi e password: mai a un browser.
+    // Sync also carries addresses and passwords: never to a browser.
     if (const {'/api/pull', '/api/put', '/api/order'}.contains(path) &&
         !device.app) {
       throw const RemoteRefused(
@@ -497,7 +498,7 @@ class RemoteLists extends ChangeNotifier {
     if (action == null && !leave) return null;
     final data = await _body(req, 4000000);
     if (action == null) {
-      // Prima la risposta: senza più dispositivi la porta si chiude.
+      // The answer first: with no devices left the port closes.
       Timer(
         const Duration(milliseconds: 200),
         () => unawaited(
@@ -512,8 +513,8 @@ class RemoteLists extends ChangeNotifier {
     return Backend.as(device.name, () => _lists.run(action, data));
   }
 
-  /// Le stesse richieste della pagina, da questo dispositivo: così si gestisce
-  /// tutto anche col solo telecomando.
+  /// The same requests as the page, from this device: this way everything can
+  /// be managed with just the remote control.
   Future<Map<String, Object?>> call(
     String path, [
     Map<String, Object?>? data,
@@ -538,7 +539,7 @@ class RemoteLists extends ChangeNotifier {
     }
   }
 
-  // ------------------------------------------------------------- playlist
+  // ------------------------------------------------------------ playlists
 
   Future<void> _put(Map<String, Object?> data) async {
     final list = data['list'];
@@ -575,8 +576,8 @@ Future<List<InternetAddress>> _ownAddresses() async => [
     ...card.addresses,
 ];
 
-/// Indirizzi di questo dispositivo da aprire da un altro della stessa rete, il
-/// più probabile per primo: le `172.16`-`172.31` di solito sono di Docker.
+/// Addresses of this device to open from another one on the same network, most
+/// likely first: `172.16`-`172.31` usually belong to Docker.
 Future<List<String>> homeUrls(int port) async {
   bool inner(InternetAddress a) =>
       a.rawAddress[0] == 172 && a.rawAddress[1] >= 16 && a.rawAddress[1] < 32;

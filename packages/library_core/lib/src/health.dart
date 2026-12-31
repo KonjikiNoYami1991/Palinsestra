@@ -10,58 +10,58 @@ import 'package:storage_core/storage_core.dart';
 
 import 'model.dart';
 
-/// Esito del controllo di uno stream.
+/// Result of checking a stream.
 enum HealthStatus {
-  /// Risponde e manda dati (o una playlist HLS con segmenti).
+  /// It answers and sends data (or an HLS playlist with segments).
   ok,
 
-  /// Risponde, ma il primo byte arriva dopo [StreamProbe.slowAfter].
+  /// It answers, but the first byte arrives after [StreamProbe.slowAfter].
   slow,
 
-  /// 401/403: credenziali scadute, abbonamento finito o accesso negato.
+  /// 401/403: expired credentials, subscription ended or access denied.
   denied,
 
-  /// 404/410: il canale non c'è più a quell'indirizzo.
+  /// 404/410: the channel is no longer at that address.
   notFound,
 
-  /// Errore del server (5xx) o altro codice HTTP inatteso.
+  /// Server error (5xx) or another unexpected HTTP code.
   serverError,
 
-  /// Nessuna risposta entro il tempo massimo.
+  /// No answer within the maximum time.
   timeout,
 
-  /// Host irraggiungibile (DNS, connessione rifiutata, TLS).
+  /// Unreachable host (DNS, connection refused, TLS).
   unreachable,
 
-  /// Risponde con una pagina web o altro che non è uno stream.
+  /// It answers with a web page or something else that is not a stream.
   notStream,
 
-  /// Playlist HLS senza segmenti (canale spento o in pausa).
+  /// HLS playlist without segments (channel off or paused).
   emptyPlaylist,
 
-  /// Protocollo che il controllo non sa verificare (rtmp, udp, rtsp…).
+  /// Protocol the check cannot verify (rtmp, udp, rtsp…).
   unchecked,
 
-  /// Link `plugin://` (serve il resolver WorldLiveTV).
+  /// `plugin://` link (it takes the WorldLiveTV resolver).
   needsResolver;
 
-  /// Lo stream funziona.
+  /// The stream works.
   bool get isAlive => this == ok || this == slow;
 
-  /// Esito certo di un problema (non "non verificabile").
+  /// Certain sign of a problem (not "cannot be verified").
   bool get isProblem => !isAlive && this != unchecked && this != needsResolver;
 }
 
-/// Quanto una risposta somiglia a un blocco per Paese. Non c'è un modo certo
-/// di saperlo se la sorgente non lo dice.
+/// How much an answer looks like a block by country. There is no sure way to
+/// know if the source does not say so.
 enum CountryBlock {
   no,
 
-  /// Rifiuto senza spiegazioni (403): può essere il Paese, ma anche un link
-  /// scaduto o un abbonamento.
+  /// Refusal without explanations (403): it may be the country, but also an
+  /// expired link or a subscription.
   maybe,
 
-  /// Lo dice la sorgente (codice 451 o un testo che ne parla).
+  /// The source says so (code 451 or a text that mentions it).
   declared;
 
   static final _words = RegExp(
@@ -82,8 +82,8 @@ enum CountryBlock {
       : no;
 }
 
-/// Risultato del controllo di uno stream. Non contiene mai l'URL (può
-/// avere credenziali): solo esito, tempi e codice HTTP.
+/// Result of checking a stream. It never contains the URL (it may have
+/// credentials): only outcome, timings and HTTP code.
 class ProbeResult {
   const ProbeResult(
     this.status, {
@@ -95,23 +95,23 @@ class ProbeResult {
 
   final HealthStatus status;
 
-  /// La sorgente rifiuta chi si collega da questo Paese? Non si salva.
+  /// Does the source refuse whoever connects from this country? Not saved.
   final CountryBlock countryBlock;
 
-  /// Tempo fino al primo byte.
+  /// Time to the first byte.
   final Duration? latency;
   final int? httpCode;
 
-  /// Era una playlist HLS.
+  /// It was an HLS playlist.
   final bool hls;
 
   @override
   String toString() => 'ProbeResult(${status.name}, $httpCode, $latency)';
 }
 
-/// Controlla se uno stream risponde, **con delicatezza**: una richiesta
-/// `GET`, si legge solo l'inizio della risposta e si chiude. Per HLS si
-/// segue al più una playlist di variante, senza scaricare segmenti.
+/// Checks whether a stream answers, **gently**: one `GET` request, only the
+/// beginning of the response is read and then it closes. For HLS at most one
+/// variant playlist is followed, without downloading segments.
 final class StreamProbe {
   StreamProbe({
     HttpClient? client,
@@ -127,7 +127,7 @@ final class StreamProbe {
   final HttpClient _client;
   final bool _ownsClient;
 
-  /// Byte letti al massimo per riconoscere il contenuto.
+  /// Maximum bytes read to recognise the content.
   static const sniffBytes = 64 * 1024;
 
   Future<ProbeResult> probe(
@@ -160,7 +160,7 @@ final class StreamProbe {
     } on HttpException {
       return const ProbeResult(HealthStatus.unreachable);
     } on OSError {
-      // Su Windows un collegamento rifiutato può arrivare così.
+      // On Windows a refused connection can arrive like this.
       return const ProbeResult(HealthStatus.unreachable);
     }
   }
@@ -208,7 +208,7 @@ final class StreamProbe {
       );
     }
     final type = res.headers.contentType?.mimeType.toLowerCase() ?? '';
-    // Etichette HLS confrontate senza maiuscole: alcuni server le storpiano.
+    // HLS tags compared case-insensitively: some servers garble them.
     bool tag(String l, String t) =>
         l.length >= t.length && l.substring(0, t.length).toUpperCase() == t;
     if (tag(text, '#EXTM3U')) {
@@ -262,13 +262,13 @@ final class StreamProbe {
         hls: hls,
       );
 
-  /// Legge l'inizio della risposta e chiude **sempre** la connessione (uno
-  /// stream live non finisce mai, e i provider contano le connessioni).
+  /// Reads the beginning of the response and **always** closes the connection
+  /// (a live stream never ends, and providers count connections).
   Future<List<int>> _sniff(HttpClientResponse res) async {
     final out = BytesBuilder(copy: false);
     final done = Completer<void>();
     final gotData = Completer<void>();
-    done.future.ignore(); // un errore dopo la lettura non interessa
+    done.future.ignore(); // an error after reading is of no interest
     final sub = res.listen(
       (chunk) {
         out.add(chunk);
@@ -289,7 +289,7 @@ final class StreamProbe {
       if (!gotData.isCompleted && !done.isCompleted) {
         throw TimeoutException('nessun dato', timeout);
       }
-      // Un attimo in più per le playlist HLS che arrivano a pezzi.
+      // A moment more for HLS playlists that arrive in pieces.
       if (!done.isCompleted) {
         await Future.any([
           done.future,
@@ -307,18 +307,18 @@ final class StreamProbe {
   }
 }
 
-/// Ultimo esito salvato di una voce.
+/// Last saved result of an entry.
 class HealthRecord {
   const HealthRecord(this.result, this.checkedAt, this.fails);
 
   final ProbeResult result;
   final DateTime checkedAt;
 
-  /// Controlli falliti di fila (0 se l'ultimo è andato bene).
+  /// Consecutive failed checks (0 if the last one went well).
   final int fails;
 }
 
-/// Avanzamento di un controllo in corso.
+/// Progress of a check under way.
 class HealthProgress {
   const HealthProgress(this.done, this.total, this.key, this.result);
 
@@ -328,9 +328,9 @@ class HealthProgress {
   final ProbeResult result;
 }
 
-/// Controlla una serie di voci **lentamente**: poche connessioni insieme
-/// (molti provider ne permettono una sola) e una pausa tra le richieste.
-/// Si avvia solo a mano e si può fermare in qualunque momento.
+/// Checks a series of entries **slowly**: few simultaneous connections (many
+/// providers allow only one) and a pause between requests. It only starts by
+/// hand and can be stopped at any time.
 final class StreamHealthChecker {
   StreamHealthChecker({
     required this.probe,
@@ -344,13 +344,13 @@ final class StreamHealthChecker {
 
   bool _cancelled = false;
 
-  /// Ferma il controllo dopo le richieste già partite.
+  /// Stops the check after the requests already sent.
   void cancel() => _cancelled = true;
 
   bool get isCancelled => _cancelled;
 
-  /// Controlla [variants] e manda un evento per ognuna. Le voci con lo
-  /// stesso URL si controllano una volta sola.
+  /// Checks [variants] and sends an event for each. Entries with the same URL
+  /// are checked only once.
   Stream<HealthProgress> run(List<ChannelVariant> variants) {
     final controller = StreamController<HealthProgress>();
     var next = 0, done = 0;

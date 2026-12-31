@@ -13,8 +13,8 @@ import 'guide_page.dart' show formatDay, formatSpan;
 import 'record_section.dart';
 import 'recordings_page.dart' show formatSize;
 
-/// Registrazioni e regole dei server Palinsestra collegati, nella pagina
-/// delle registrazioni. Senza server non mostra nulla.
+/// Recordings and rules of the linked Palinsestra servers, in the recordings
+/// page. Without servers it shows nothing.
 class ServerRecordings extends StatefulWidget {
   const ServerRecordings({
     super.key,
@@ -26,7 +26,7 @@ class ServerRecordings extends StatefulWidget {
   final LibraryController library;
   final PlaybackController playback;
 
-  /// Controllo parentale: `false` = non si guarda.
+  /// Parental control: `false` = no watching.
   final Future<bool> Function(ChannelNode channel)? allowed;
 
   @override
@@ -148,7 +148,7 @@ class _ServerPanelState extends State<_ServerPanel> {
   }
 
   Future<void> _watch(ServerRecording r) async {
-    // Bloccato in diretta, bloccato anche registrato.
+    // Blocked live, blocked when recorded too.
     for (final c in widget.library.library?.allChannels ?? <ChannelNode>[]) {
       if (ServerRecorder.channelOf(c)?.channelId != r.channelId) continue;
       if (!(await widget.allowed?.call(c) ?? true)) return;

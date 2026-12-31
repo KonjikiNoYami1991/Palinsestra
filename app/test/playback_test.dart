@@ -11,7 +11,7 @@ import 'package:palinsestra/src/playback.dart';
 
 import 'helpers.dart';
 
-/// Un canale con due varianti (stesso `tvg-id`) da una playlist in memoria.
+/// A channel with two variants (same `tvg-id`) from an in-memory playlist.
 ChannelNode _channel(String text, {String? userAgent}) => LibraryBuilder()
     .build([
       LoadedPlaylist(
@@ -52,7 +52,7 @@ void main() {
       expect(p.message, contains('Nuovo tentativo tra 5 s'));
       expect(p.retryAt, isNotNull);
 
-      // Dopo 5 s si riparte dalla preferita, sullo stesso canale.
+      // After 5 s it starts again from the preferred one, on the same channel.
       async.elapse(const Duration(seconds: 5));
       expect(engine.opened.last, 'http://s/hd');
       expect(p.failoverAt, isNull);
@@ -62,7 +62,7 @@ void main() {
       async.flushMicrotasks();
       expect(p.message, contains('10 s'));
 
-      // "Riprova ora" annulla l'attesa; quando va, i giri si azzerano.
+      // "Retry now" cancels the wait; when it works, the rounds are reset.
       p.retryNow();
       async.flushMicrotasks();
       expect(p.retryAt, isNull);
@@ -72,12 +72,12 @@ void main() {
       async.elapse(const Duration(minutes: 5));
       expect(engine.opened, hasLength(5));
 
-      // Se cade dopo aver funzionato, si riprova anche l'altra variante.
+      // If it drops after having worked, the other variant is tried again too.
       engine.fail();
       async.flushMicrotasks();
       expect(engine.opened.last, 'http://s/sd');
 
-      // Fermare annulla i tentativi.
+      // Stopping cancels the attempts.
       engine.fail();
       async.flushMicrotasks();
       p.stop();
@@ -116,7 +116,7 @@ void main() {
     expect(p.muted, isFalse);
     expect(engine.volume, 60);
     await p.toggleMute();
-    await p.changeVolume(5); // alzare toglie il muto
+    await p.changeVolume(5); // turning it up unmutes
     expect(engine.volume, 65);
     await p.changeVolume(50);
     expect(p.volume, 100);
@@ -179,7 +179,7 @@ void main() {
   );
 }
 
-/// Resolver finto: risponde secondo la mappa (eccezione o stream).
+/// Fake resolver: it answers according to the map (exception or stream).
 class _FakeResolver implements PluginResolver {
   _FakeResolver(this.answers);
   final Map<String, Object> answers;

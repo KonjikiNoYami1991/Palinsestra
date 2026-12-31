@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# App desktop (Flutter): controllo (formato + analisi + test) e build per Linux, Windows e macOS.
-# Le dipendenze native (SQLite, mimalloc, libmpv) vengono da third_party/: la build non le scarica.
+# Desktop app (Flutter): checks (format + analysis + tests) and builds for Linux, Windows and macOS.
+# Native dependencies (SQLite, mimalloc, libmpv) come from third_party/: the build does not download
+# them.
 name: app
 
-# Solo avvio a mano, per non mandare una mail a ogni push fallito. Il repository è pubblico: i runner standard sono
-# gratuiti. Per riaccendere i controlli automatici togli il «# » alle righe qui sotto.
+# Manual start only, so that a failed push does not send an email every time. The repository is public: standard
+# runners are free. To turn automatic checks back on, remove the "# " from the lines below.
 on:
   # push:
   #   branches: [main]

@@ -9,13 +9,13 @@ import '../library_controller.dart';
 import 'number_pad.dart';
 import 'touch_scope.dart';
 
-/// Cifre che si possono digitare da tastiera o telecomando.
+/// Digits that can be typed from keyboard or remote control.
 const maxNumberDigits = 5;
 
 String formatChannelNumber(num n) =>
     n == n.roundToDouble() ? '${n.round()}' : '$n'.replaceAll('.', ',');
 
-/// Dà un numero a [channel], o glielo toglie.
+/// Gives [channel] a number, or takes it away.
 Future<void> showNumberDialog(
   BuildContext context,
   LibraryController library,
@@ -31,7 +31,8 @@ Future<void> showNumberDialog(
       confirm: 'Assegna',
       help: (n) {
         final other = library.channelByNumber(n);
-        // Senza numeri nella playlist vale la posizione: non è un conflitto.
+        // Without numbers in the playlist the position counts: it is not a
+        // conflict.
         return other == null ||
                 other.key == channel.key ||
                 library.numberOf(other) == null
@@ -44,8 +45,8 @@ Future<void> showNumberDialog(
   if (choice case (final n,)) library.setNumber(channel, n);
 }
 
-/// Chiede il numero del canale da guardare, col tastierino; `null` se si
-/// annulla o se il numero non è di nessuno.
+/// Asks for the number of the channel to watch, with the keypad; `null` if
+/// cancelled or if the number belongs to nobody.
 Future<ChannelNode?> askChannelByNumber(
   BuildContext context,
   LibraryController library,
@@ -66,7 +67,7 @@ Future<ChannelNode?> askChannelByNumber(
   };
 }
 
-/// Numera di seguito i canali dell'elenco, nell'ordine in cui si vedono.
+/// Numbers the channels of the list in sequence, in the order shown.
 Future<void> showNumberInOrder(
   BuildContext context,
   LibraryController library,
@@ -118,8 +119,8 @@ void _undoable(
     ),
   );
 
-/// Un numero solo. Risponde `(n,)`, `(null,)` per toglierlo, `null` se si
-/// annulla.
+/// A single number. Answers `(n,)`, `(null,)` to remove it, `null` if
+/// cancelled.
 class _NumberDialog extends StatefulWidget {
   const _NumberDialog({
     required this.title,
@@ -136,13 +137,13 @@ class _NumberDialog extends StatefulWidget {
   final int? initial;
   final int max;
 
-  /// Altra condizione per confermare.
+  /// Additional condition for confirming.
   final bool Function(int n)? allowed;
 
-  /// Che cosa succede con quel numero, mentre si scrive.
+  /// What happens with that number, while typing.
   final String Function(int n) help;
 
-  /// Testo del pulsante che toglie il numero (`null` = niente pulsante).
+  /// Text of the button that removes the number (`null` = no button).
   final String? onRemove;
 
   @override
@@ -159,7 +160,7 @@ class _NumberDialogState extends State<_NumberDialog> {
   @override
   void initState() {
     super.initState();
-    // Anche quando scrive il tastierino a schermo.
+    // Also when the on-screen keypad is typing.
     _text.addListener(_onText);
   }
 

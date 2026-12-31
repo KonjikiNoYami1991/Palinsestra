@@ -8,8 +8,8 @@ import 'package:storage_core/storage_core.dart';
 
 import 'device_class.dart';
 
-/// Cartelle dell'app su telefoni e TV, dove le decide il sistema. Sui
-/// computer si usano quelle solite ([DataDir.resolve]).
+/// The app's folders on phones and TVs, where the system decides them.
+/// Computers use the usual ones ([DataDir.resolve]).
 final class AppFolders {
   const AppFolders({
     required this.data,
@@ -21,15 +21,15 @@ final class AppFolders {
 
   final DataDir data;
 
-  /// Per le registrazioni e le istantanee (`null` = le cartelle dell'utente).
+  /// For recordings and screenshots (`null` = the user's folders).
   final String? videos;
   final String? pictures;
 
-  /// Programma della VPN dentro l'APK (`null` = non c'è, o si cerca accanto
-  /// all'app). Si chiama come una libreria perché Android estrae solo quelle.
+  /// VPN program inside the APK (`null` = not there, or looked for next to the
+  /// app). It is named like a library because Android only extracts those.
   final String? vpnHelper;
 
-  /// L'APK di quest'app, da dare ad altri dispositivi.
+  /// This app's APK, to give to other devices.
   final String? package;
 
   static bool get mobile => Platform.isAndroid || Platform.isIOS;

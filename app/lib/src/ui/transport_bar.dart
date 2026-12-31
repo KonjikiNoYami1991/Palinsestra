@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../playback.dart';
 
-/// Durata breve: `1:05`, `1:02:03`.
+/// Short duration: `1:05`, `1:02:03`.
 String formatClock(Duration d) {
   final s = d.isNegative ? 0 : d.inSeconds;
   String two(int n) => n.toString().padLeft(2, '0');
@@ -16,8 +16,8 @@ String formatClock(Duration d) {
       : '${s ~/ 3600}:${two(s ~/ 60 % 60)}:${two(s % 60)}';
 }
 
-/// Pausa, stop, salti di 10 secondi, posizione e ritorno in diretta. In diretta ci
-/// si muove nella parte ancora in memoria.
+/// Pause, stop, 10-second jumps, position and back to live. In live TV you move
+/// within the part still in memory.
 class TransportBar extends StatefulWidget {
   const TransportBar({
     super.key,
@@ -29,13 +29,13 @@ class TransportBar extends StatefulWidget {
 
   final PlaybackController playback;
 
-  /// Barra nascosta: non si chiede la posizione al motore.
+  /// Bar hidden: the engine is not asked for the position.
   final bool visible;
 
-  /// Pulsanti in più, all'inizio.
+  /// Extra buttons, at the start.
   final List<Widget> leading;
 
-  /// Pulsanti in più, in fondo.
+  /// Extra buttons, at the end.
   final List<Widget> trailing;
 
   @override
@@ -49,7 +49,7 @@ class _TransportBarState extends State<TransportBar> {
   Timer? _tick;
   Timeline? _line;
 
-  /// Posizione mentre si trascina il cursore, in secondi.
+  /// Position while the slider is being dragged, in seconds.
   double? _drag;
 
   @override
@@ -93,7 +93,7 @@ class _TransportBarState extends State<TransportBar> {
   @override
   Widget build(BuildContext context) {
     final p = widget.playback;
-    // Mentre il canale si apre o è in errore si può solo fermarlo.
+    // While the channel is opening or in error it can only be stopped.
     final playing = _playing;
     final t = playing ? _line : null;
     final canSeek = t != null && t.end - t.start > const Duration(seconds: 2);
@@ -115,7 +115,7 @@ class _TransportBarState extends State<TransportBar> {
       'player-stop',
       'Ferma (.)',
       Icons.stop,
-      // Non passa da [_do]: dopo, questa barra non c'è più.
+      // It does not go through [_do]: afterwards, this bar is gone.
       null,
       direct: () => unawaited(p.stop()),
     );
@@ -171,15 +171,15 @@ class _TransportBarState extends State<TransportBar> {
     if (!canSeek) return controls;
     final min = t.start.inMilliseconds / 1000;
     final max = t.end.inMilliseconds / 1000;
-    // In diretta il cursore sta in fondo: i secondi già in memoria non sono
-    // un ritardo.
+    // In live TV the slider sits at the end: the seconds already in memory are
+    // not a delay.
     final value =
         _drag ?? (late || !t.live ? t.position.inMilliseconds / 1000 : max);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Su una riga sua: ci sta in ogni finestra e con il testo ingrandito.
+        // On a row of its own: it fits in every window and with enlarged text.
         Slider(
           key: const Key('player-position'),
           min: min,

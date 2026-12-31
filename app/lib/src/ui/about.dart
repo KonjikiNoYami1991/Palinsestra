@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../licenses.dart';
 
-/// Finestra "Informazioni": licenza di Palinsestra, dove trovare i sorgenti e
-/// il pulsante con tutte le licenze (pacchetti Dart e componenti nativi).
+/// "About" window: Palinsestra's license, where to find the sources and the
+/// button with all the licenses (Dart packages and native components).
 void showPalinsestraAbout(BuildContext context) {
   registerNativeLicenses();
   showAboutDialog(
@@ -20,8 +20,8 @@ void showPalinsestraAbout(BuildContext context) {
         'della GNU General Public License, versione 3 o successiva. '
         'Distribuito SENZA ALCUNA GARANZIA.',
     children: [
-      // Testo selezionabile (per copiare l'indirizzo) senza trasformare ogni
-      // paragrafo in un campo di testo per i lettori di schermo.
+      // Selectable text (to copy the address) without turning every paragraph
+      // into a text field for screen readers.
       const SelectionArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

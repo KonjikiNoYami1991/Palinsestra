@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Tipo di traccia sceglibile durante la visione.
+/// Kind of track that can be chosen while watching.
 enum TrackKind { video, audio, subtitle }
 
-/// Traccia audio o sottotitoli del flusso in riproduzione.
+/// Audio or subtitle track of the stream being played.
 class MediaTrack {
   const MediaTrack({
     required this.kind,
@@ -19,20 +19,20 @@ class MediaTrack {
 
   final TrackKind kind;
 
-  /// Identificativo del motore (per mpv: il numero della traccia).
+  /// The engine's identifier (for mpv: the track number).
   final String id;
   final String? title;
 
-  /// Codice ISO 639 (`ita`, `en`, …) quando il flusso lo dichiara.
+  /// ISO 639 code (`ita`, `en`, …) when the stream declares it.
   final String? language;
   final String? codec;
 
-  /// Solo per il video: qualità dichiarata dal flusso.
+  /// For video only: quality declared by the stream.
   final int? height;
   final int? bitrate;
   final bool selected;
 
-  /// Nome di una qualità video: "1080p · 6,0 Mbit/s".
+  /// Name of a video quality: "1080p · 6.0 Mbit/s".
   String qualityLabel(int index) {
     final parts = [
       if (height case final h? when h > 0) '${h}p',
@@ -42,7 +42,7 @@ class MediaTrack {
     return parts.isEmpty ? 'Qualità ${index + 1}' : parts.join(' · ');
   }
 
-  /// Nome da mostrare: lingua per esteso, titolo e codec quando ci sono.
+  /// Name to show: full language name, title and codec when available.
   String label(int index) {
     final lang = languageName(language);
     final parts = [
@@ -54,8 +54,8 @@ class MediaTrack {
   }
 }
 
-/// Lingue più comuni nei flussi, per nome (ISO 639-1 e 639-2, anche le
-/// varianti bibliografiche come `ger`/`fre`). Le altre restano col codice.
+/// Most common languages in streams, by name (ISO 639-1 and 639-2, including
+/// bibliographic variants such as `ger`/`fre`). The others keep their code.
 const _languages = {
   'it': 'Italiano',
   'ita': 'Italiano',
@@ -110,16 +110,16 @@ const _languages = {
   'und': 'Non indicata',
 };
 
-/// Nome della lingua per [code] (maiuscole indifferenti), o il codice così
-/// com'è se non è tra le comuni; `null` se manca.
+/// Name of the language for [code] (case-insensitive), or the code as is if it
+/// is not a common one; `null` if missing.
 String? languageName(String? code) {
   if (code == null || code.trim().isEmpty) return null;
   final c = code.trim();
   return _languages[c.toLowerCase()] ?? c;
 }
 
-/// Lingue proposte come preferite nelle impostazioni: codice ISO 639-2
-/// (quello salvato) e 639-1, perché i flussi usano l'uno o l'altro.
+/// Languages offered as preferred in the settings: ISO 639-2 code (the one
+/// saved) and 639-1, because streams use one or the other.
 const preferableLanguages = [
   ('ita', 'it'),
   ('eng', 'en'),
@@ -131,8 +131,8 @@ const preferableLanguages = [
   ('slv', 'sl'),
 ];
 
-/// Codici da passare al motore per la lingua preferita [code] (ISO 639-2),
-/// comprese le varianti con cui i flussi la dichiarano.
+/// Codes to pass to the engine for the preferred language [code] (ISO 639-2),
+/// including the variants streams use to declare it.
 List<String> languageCodes(String? code) {
   if (code == null) return const [];
   final pair = preferableLanguages.where((p) => p.$1 == code).firstOrNull;
@@ -148,7 +148,7 @@ List<String> languageCodes(String? code) {
   ];
 }
 
-/// Come adattare l'immagine allo spazio disponibile.
+/// How to fit the picture to the available space.
 enum VideoAspect {
   auto('Automatico'),
   wide('16:9'),

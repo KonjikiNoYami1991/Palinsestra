@@ -8,11 +8,12 @@ import 'dart:io';
 import 'device_service.dart';
 import 'tv_installer.dart';
 
-/// La pagina da cui un telefono, un tablet o l'app Downloader di una Fire TV
-/// scaricano Palinsestra, nella rete di casa. La usano l'app (finché si vede
-/// il codice QR) e il server.
+/// The page a phone, a tablet or a Fire TV's Downloader app downloads
+/// Palinsestra from, on the home network. The app uses it (as long as the QR
+/// code is shown), and so does the server.
 abstract final class DownloadPage {
-  /// Risponde alla pagina ([path] vuoto) o a un file. Falso se non c'è.
+  /// Answers for the page (empty [path]) or for a file. False if it does not
+  /// exist.
   static Future<bool> serve(
     HttpRequest req,
     List<String> path,
@@ -53,19 +54,20 @@ abstract final class DownloadPage {
       if (req.method == 'GET') await res.addStream(file.openRead());
       await res.close();
     } on IOException {
-      // Chi scarica ha annullato.
+      // Whoever was downloading cancelled.
     }
     return true;
   }
 
-  /// Il file adatto a chi apre la pagina, dalla versione di Android che il
-  /// browser dichiara; `null` se non si capisce.
+  /// The file suited to whoever opens the page, from the Android version the
+  /// browser declares; `null` if it cannot be told.
   static InstallPackage? fit(String agent, List<InstallPackage> android) {
     final version = int.tryParse(
       RegExp(r'Android (\d+)').firstMatch(agent)?.group(1) ?? '',
     );
     if (version == null) return null;
-    // Android 8 = API 26, 9 = 28, 10 = 29: qui basta sapere se arriva a 10.
+    // Android 8 = API 26, 9 = 28, 10 = 29: here it is enough to know whether it
+    // reaches 10.
     final api = version >= 10 ? 29 : (version == 9 ? 28 : 26);
     final fits = [
       for (final p in android)
@@ -118,7 +120,7 @@ summary{padding:.7rem 0}
 ''';
   }
 
-  /// La stessa pagina da un'app, finché serve.
+  /// The same page from an app, for as long as needed.
   static Future<DownloadServer> open(
     List<InstallPackage> Function() packages, {
     int port = 8756,
@@ -140,7 +142,7 @@ summary{padding:.7rem 0}
           await req.response.close();
         }
       } on Object {
-        // Una richiesta rovinata non ferma le altre.
+        // A broken request does not stop the others.
         await req.response.close().then((_) {}, onError: (_) {});
       }
     });

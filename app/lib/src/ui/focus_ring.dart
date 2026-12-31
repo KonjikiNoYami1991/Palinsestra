@@ -4,14 +4,15 @@
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Anello di focus comune a tutta l'app, disegnato sopra ogni schermata
-/// (dialoghi compresi) attorno all'elemento che ha il focus.
+/// Focus ring shared by the whole app, drawn on top of every screen (dialogs
+/// included) around the element that has the focus.
 ///
-/// L'evidenziazione standard di Material è una velatura leggera, poco
-/// visibile da divano col telecomando; qui c'è un bordo spesso nel colore
-/// primario (contrasto ≥ 3:1 sullo sfondo, WCAG 1.4.11 e 2.4.7) con un filo
-/// interno di colore opposto, che resta visibile anche sopra il video.
-/// Compare solo per chi usa tastiera o telecomando (non al tocco o al clic).
+/// Material's standard highlight is a light tint, hard to see from the couch
+/// with the remote control; here there is a thick border in the primary colour
+/// (contrast ≥ 3:1 on the background, WCAG 1.4.11 and 2.4.7) with an inner line
+/// of the opposite colour, which stays visible even on top of the video. It
+/// only appears for those using a keyboard or remote control (not on touch or
+/// click).
 class FocusRing extends StatefulWidget {
   const FocusRing({super.key, required this.child});
 
@@ -25,15 +26,15 @@ class FocusRingState extends State<FocusRing> {
   final _rect = ValueNotifier<Rect?>(null);
   final _box = GlobalKey();
 
-  /// Riquadro attualmente evidenziato (coordinate locali), se c'è.
+  /// Rectangle currently highlighted (local coordinates), if any.
   @visibleForTesting
   Rect? get rect => _rect.value;
 
   @override
   void initState() {
     super.initState();
-    // Dopo ogni fotogramma: il focus può spostarsi anche senza notifiche
-    // (scorrimento, ridimensionamento).
+    // After every frame: the focus can move even without notifications
+    // (scrolling, resizing).
     SchedulerBinding.instance.addPostFrameCallback(_afterFrame);
     FocusManager.instance.addListener(_schedule);
     FocusManager.instance.addHighlightModeListener(_onMode);
@@ -55,7 +56,7 @@ class FocusRingState extends State<FocusRing> {
 
   void _afterFrame(Duration _) {
     if (!mounted) return;
-    // Dopo il fotogramma: il ridisegno dell'anello ne chiede un altro.
+    // After the frame: redrawing the ring requests another one.
     _rect.value = _compute();
     SchedulerBinding.instance.addPostFrameCallback(_afterFrame);
   }
@@ -73,8 +74,8 @@ class FocusRingState extends State<FocusRing> {
       box.globalToLocal(r.topLeft),
       box.globalToLocal(r.bottomRight),
     );
-    // Contenitori grandi (pagina intera, pannelli) non vanno incorniciati:
-    // il focus vero arriva al primo tasto freccia.
+    // Large containers (whole page, panels) must not be framed: the real focus
+    // arrives with the first arrow key.
     final area = box.size.width * box.size.height;
     if (local.width * local.height > area * 0.4) return null;
     return local;
@@ -114,7 +115,7 @@ class _RingPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = rect.value;
     if (r == null) return;
-    // Il bordo resta dentro lo schermo anche per elementi a filo.
+    // The border stays inside the screen even for elements flush with it.
     final bounds = (Offset.zero & size).deflate(2);
     final ring = r.inflate(1).intersect(bounds);
     if (ring.isEmpty) return;

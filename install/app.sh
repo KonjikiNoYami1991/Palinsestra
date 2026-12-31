@@ -2,16 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Palinsestra contributors
 #
-# Compila e installa l'app Palinsestra su Linux o macOS, solo per il tuo utente.
-# Guida passo per passo, anche senza script: docs/guide/installare-app.md
+# Compiles and installs the Palinsestra app on Linux or macOS, only for your user. Step-by-step
+# guide, also without the script: docs/guide/installare-app.md
 #
-# Opzioni: install/app.sh --help
+# Options: install/app.sh --help
 #
-# Compatibile con la bash 3.2 di macOS.
+# Compatible with macOS's bash 3.2.
 set -euo pipefail
 
 FLUTTER_VERSION=3.50.4
-GO_VERSION=1.27.5 # usata da go.sh
+GO_VERSION=1.27.5 # used by go.sh
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OS="$(uname -s)"
 ARCH="$(uname -m)"
@@ -56,7 +56,7 @@ while [ $# -gt 0 ]; do
     --dry-run | --prova) DRY=1 ;;
     --yes | -y | --si) YES=1 ;;
     --uninstall | --disinstalla) REMOVE=1 ;;
-    --lang | --lingua) shift ;; # già letta da comune.sh
+    --lang | --lingua) shift ;; # already read by comune.sh
     -h | --help | --aiuto) usage; exit 0 ;;
     *) unknown_option "$1" ;;
   esac
@@ -83,9 +83,9 @@ case "$OS" in
     "This script is for Linux and macOS. On Windows use install\\app.ps1." ;;
 esac
 
-# Quando è l'app ad aggiornarsi (app/lib/src/updater.dart) ci sono PALINSESTRA_UPDATE_DIR, dove
-# si scrive a che punto si è, e PALINSESTRA_UPDATE_PID: si compila con l'app aperta e la si
-# sostituisce quando si chiude. Se nella cartella c'è il file "restart", poi si riapre.
+# When it is the app updating itself (app/lib/src/updater.dart) there are PALINSESTRA_UPDATE_DIR,
+# where progress is written, and PALINSESTRA_UPDATE_PID: it compiles while the app is open and
+# replaces it when it closes. If the folder has the file "restart", it is then reopened.
 STATE="${PALINSESTRA_UPDATE_DIR:-}"
 step() { [ -z "$STATE" ] || printf '%s' "$1" > "$STATE/state"; }
 closed=0
@@ -101,14 +101,14 @@ reopen() {
   else nohup "$MARKER" >/dev/null 2>&1 & fi
 }
 
-# Senza questo elenco GNOME, Xfce, Cinnamon, MATE e altri non propongono Palinsestra per aprire i
-# file .m3u. KDE lo rifà da solo, e dove il programma manca non serve.
+# Without this list GNOME, Xfce, Cinnamon, MATE and others do not offer Palinsestra to open .m3u
+# files. KDE rebuilds it by itself, and where the program is missing it is not needed.
 update_menu() {
   command -v update-desktop-database >/dev/null 2>&1 || return 0
   run update-desktop-database -q "$(dirname "$MENU")" || true
 }
 
-# Si sostituisce o si toglie solo una cartella che contiene davvero l'app.
+# A folder is replaced or removed only if it really contains the app.
 check_dest() {
   if [ -e "$DEST" ] && [ ! -f "$MARKER" ]; then
     die "$DEST esiste ma non sembra Palinsestra: non la tocco. Spostala, o scegli un'altra cartella con PALINSESTRA_APP_DIR." \
@@ -116,7 +116,7 @@ check_dest() {
   fi
 }
 
-# --------------------------------------------------------- disinstallazione
+# ---------------------------------------------------------------- uninstall
 if [ "$REMOVE" = 1 ]; then
   check_dest
   say "Tolgo l'app" "Removing the app"
@@ -157,10 +157,10 @@ fi
 check_dest
 start_log "$TOOLS/install.log"
 
-# ------------------------------------------- Python per WorldLiveTV (solo Mac)
-# wltv_python CARTELLA: prepara in CARTELLA un Python con `requests` solo per Palinsestra, dentro l'app:
-# non tocca il Python del sistema. Se qualcosa non riesce l'installazione prosegue: restano fuori
-# solo i canali WorldLiveTV, e l'app dice che cosa manca.
+# ------------------------------------------- Python for WorldLiveTV (Mac only)
+# wltv_python FOLDER: prepares in FOLDER a Python with `requests` just for Palinsestra, inside the app:
+# it does not touch the system's Python. If something fails the install goes on: only the WorldLiveTV
+# channels are left out, and the app says what is missing.
 wltv_python() {
   local dest="$1" py=""
   say "Preparo Python per i canali WorldLiveTV" "Setting up Python for WorldLiveTV channels"
@@ -191,8 +191,8 @@ wltv_python() {
   fi
 }
 
-# ------------------------------------------------------- Homebrew (solo Mac)
-# Un Homebrew già installato può non essere nel PATH del terminale.
+# ------------------------------------------------------- Homebrew (Mac only)
+# A Homebrew already installed may not be in the terminal's PATH.
 use_brew() {
   local b
   for b in "$(command -v brew || true)" /opt/homebrew/bin/brew /usr/local/bin/brew; do
@@ -200,7 +200,7 @@ use_brew() {
   done
   return 1
 }
-# need_brew COSA: Homebrew c'è, oppure lo installa col programma ufficiale.
+# need_brew WHAT: Homebrew is there, or it installs it with the official program.
 need_brew() {
   if use_brew; then return 0; fi
   info "Per $1 serve Homebrew, il gestore di programmi più usato su Mac (https://brew.sh/it/)." \
@@ -212,7 +212,7 @@ need_brew() {
   run curl -fsSL -o "$installer" https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
   run sudo -v || die "Senza password di amministratore Homebrew non si installa." \
     "Homebrew cannot be installed without the administrator password."
-  # Senza domande, Homebrew non può richiedere la password: la si tiene valida finché lavora.
+  # With no questions, Homebrew cannot ask for the password: keep it valid while it works.
   local keep=""
   if [ "$DRY" = 0 ]; then
     while kill -0 "$$" 2>/dev/null && sudo -n -v 2>/dev/null; do sleep 50; done &
@@ -225,12 +225,12 @@ need_brew() {
     "Homebrew does not appear to be installed."
 }
 
-# ----------------------------------------------------------- aggiornamento
+# ------------------------------------------------------------------ update
 if [ "$UPDATE" = 1 ]; then
   say "Scarico la versione nuova" "Downloading the new version"
   src="$ROOT"
   if [ ! -e "$ROOT/.git" ]; then
-    # Copia scaricata come ZIP: si passa una volta per tutte a una copia che si aggiorna da sola.
+    # Copy downloaded as a ZIP: move once and for all to a copy that updates itself.
     src="${PALINSESTRA_SOURCE_DIR:-$HOME/Palinsestra}"
     if [ -e "$src" ] && { [ ! -e "$src/.git" ] || [ ! -f "$src/install/app.sh" ]; }; then
       die "$src esiste già e non è una copia aggiornabile di Palinsestra: non la tocco. Spostala, o scegli un'altra cartella con PALINSESTRA_SOURCE_DIR." \
@@ -263,14 +263,14 @@ if [ "$UPDATE" = 1 ]; then
   fi
   [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
     "This was only a dry run: nothing was changed."; exit 0; }
-  # Riparte lo script appena scaricato.
+  # The script just downloaded starts over.
   exec bash "$src/install/app.sh"
 fi
 
-# ------------------------------------------------------ programmi necessari
+# -------------------------------------------------------- required programs
 say "1/4 · Programmi necessari" "1/4 · Required programs"
 if [ "$PLATFORM" = linux ]; then
-  # La build cerca compilatore e librerie; `requests` serve ai canali WorldLiveTV.
+  # The build looks for compiler and libraries; `requests` is for the WorldLiveTV channels.
   missing=""
   for c in curl git unzip xz clang cmake ninja pkg-config; do
     command -v "$c" >/dev/null 2>&1 || missing="$missing $c"
@@ -300,14 +300,14 @@ if [ "$PLATFORM" = linux ]; then
     info "Per installarli serve la password di amministratore. Il comando è:" \
       "The administrator password is needed to install them. The command is:"
     info "  sudo $*"
-    # Elenco dei pacchetti vecchio o assente: su Debian e derivate va aggiornato prima.
-    # La password si chiede adesso: poi il comando lavora in silenzio.
+    # Package list old or missing: on Debian and derivatives it must be updated first. The password
+    # is asked for now: afterwards the command works silently.
     run sudo true || die "Senza password di amministratore non posso installarli." \
       "They cannot be installed without the administrator password."
     if [ "$1" = apt-get ]; then
       work "Aggiorno l'elenco dei pacchetti" "Refreshing the package list" sudo apt-get update ||
         info "! Proseguo con l'elenco che c'è già." "! Going on with the list already there."
-      # Nessuna domanda: resterebbe nascosta nel registro. I file di configurazione tuoi restano i tuoi.
+      # No questions: they would stay hidden in the log. Your configuration files remain yours.
       shift
       set -- env DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
     fi
@@ -317,7 +317,7 @@ if [ "$PLATFORM" = linux ]; then
     info "✓ Ci sono già tutti" "✓ All already there"
   fi
 else
-  # Il percorso attivo può indicare i soli strumenti da riga di comando, anche se Xcode c'è.
+  # The active path may point to the command line tools alone, even if Xcode is there.
   dev="$(xcode-select -p 2>/dev/null || true)"
   if [ ! -x "$dev/usr/bin/xcodebuild" ]; then
     dev=""
@@ -334,12 +334,12 @@ else
         "Once Xcode is installed, run this script again: it takes care of the rest."
       dev=/Applications/Xcode.app/Contents/Developer
     fi
-    # Vale solo per questo script: la scelta del sistema non cambia.
+    # It only applies to this script: the system's choice does not change.
     export DEVELOPER_DIR="$dev"
     info "Uso Xcode in ${dev%/Contents/Developer}" "Using Xcode in ${dev%/Contents/Developer}"
   fi
-  # Licenza e primo avvio: senza, la compilazione si ferma più avanti con un errore oscuro.
-  # 64 = opzione sconosciuta a un Xcode vecchio, quindi non si può dire.
+  # License and first launch: without them, the build stops later with an obscure error. 64 = option
+  # unknown to an old Xcode, so there is no telling.
   xcode_todo() {
     local code=0
     "$dev/usr/bin/xcodebuild" "$@" </dev/null >/dev/null 2>&1 || code=$?
@@ -405,7 +405,7 @@ else
     macos-x86_64)
       url="$base/macos/flutter_macos_$FLUTTER_VERSION-stable.zip"
       hash=e8bda45ddb055a6358e5d466f98390a713e52de3703980fd248e9660be03a539 ;;
-    linux-aarch64) url="" hash="" ;; # nessun archivio ufficiale: si usa git
+    linux-aarch64) url="" hash="" ;; # no official archive: git is used
     *) die "Processore non supportato: $ARCH" "Unsupported processor: $ARCH" ;;
   esac
   if [ -x "$FLUTTER" ]; then
@@ -413,7 +413,7 @@ else
   else
     info "Lo scarico in $TOOLS: circa 1,5 GB, usati solo per compilare." \
       "Downloading it to $TOOLS: about 1.5 GB, only used for building."
-    # In una cartella provvisoria: un download interrotto non lascia un Flutter a metà.
+    # In a temporary folder: an interrupted download does not leave half a Flutter.
     tmp="$TOOLS/download"
     run rm -rf "$tmp"
     run mkdir -p "$tmp"
@@ -440,11 +440,11 @@ else
 fi
 FLUTTER_BIN="$(dirname "$FLUTTER")"
 
-# Go, e `build_vpn` per compilare il componente della VPN.
+# Go, and `build_vpn` to compile the VPN component.
 # shellcheck source=install/go.sh
 . "$ROOT/install/go.sh"
 
-# ------------------------------------------------------------- compilazione
+# -------------------------------------------------------------- compilation
 say "3/4 · Compilo l'app (la prima volta possono volerci diversi minuti)" \
   "3/4 · Building the app (the first time this can take several minutes)"
 if [ "$PLATFORM" = linux ]; then
@@ -462,7 +462,7 @@ if [ "$PLATFORM" = macos ]; then
     fail "Il lettore video non si è preparato." "The video player could not be prepared."
 fi
 step build
-# Con l'app aperta la compilazione cede il passo a chi guarda o registra.
+# With the app open, compiling gives way to whoever is watching or recording.
 set --
 [ -z "$STATE" ] || set -- nice -n 10
 work "Compilo Palinsestra" "Building Palinsestra" "$@" "$FLUTTER" build "$PLATFORM" --release ||
@@ -470,7 +470,7 @@ work "Compilo Palinsestra" "Building Palinsestra" "$@" "$FLUTTER" build "$PLATFO
 work "Aggiungo le licenze" "Adding the licences" "$FLUTTER_BIN/dart" tool/notices.dart "$PLATFORM" "$BUILT" ||
   fail "Le licenze non si sono aggiunte." "The licences could not be added."
 
-# ------------------------------------------------------------ installazione
+# ------------------------------------------------------------- installation
 say "4/4 · Installo in $DEST" "4/4 · Installing to $DEST"
 if [ -z "$STATE" ] && [ "$PLATFORM" = linux ] && [ "$DRY" = 0 ] && pgrep -u "$(id -u)" -x palinsestra >/dev/null 2>&1; then
   info "Palinsestra è aperta: la versione nuova parte dalla prossima apertura." \
@@ -478,7 +478,7 @@ if [ -z "$STATE" ] && [ "$PLATFORM" = linux ] && [ "$DRY" = 0 ] && pgrep -u "$(i
 fi
 new="$DEST.nuova"
 run rm -rf "$new"
-# write_origin FILE: da dove viene questa copia, per accorgersi delle versioni nuove.
+# write_origin FILE: where this copy comes from, to notice new versions.
 write_origin() {
   local commit date
   commit="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
@@ -491,7 +491,7 @@ run mkdir -p "$(dirname "$DEST")"
 if [ "$PLATFORM" = linux ]; then
   run cp -R "$BUILT" "$new"
   run cp "$ROOT/app/linux/palinsestra.png" "$new/"
-  # Il componente WorldLiveTV: l'app lo cerca accanto al suo eseguibile.
+  # The WorldLiveTV component: the app looks for it next to its executable.
   run mkdir -p "$new/sidecar/wltv_resolver"
   run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$new/sidecar/wltv_resolver/"
   build_vpn "$new/palinsestra-vpn"
@@ -507,7 +507,7 @@ else
   write_origin "$new/Contents/Resources/install.json"
   [ ! -f "$helper" ] || work "Firmo il componente della VPN" "Signing the VPN component" codesign --force --sign - "$helper" ||
     fail "La firma del componente della VPN non è riuscita." "Signing the VPN component failed."
-  # I file aggiunti cambiano il contenuto dell'app: la firma locale va rifatta.
+  # The added files change the app's contents: the local signature must be redone.
   work "Firmo l'app" "Signing the app" codesign --force --sign - --preserve-metadata=entitlements "$new" ||
     fail "La firma dell'app non è riuscita." "Signing the app failed."
 fi
@@ -518,7 +518,7 @@ if [ -n "$STATE" ]; then
   closed=1
   trap reopen EXIT
 fi
-# La versione di prima si butta solo quando la nuova è al suo posto.
+# The previous version is thrown away only when the new one is in place.
 old_app="$DEST.old"
 run rm -rf "$old_app"
 [ ! -e "$DEST" ] || run mv "$DEST" "$old_app"
@@ -527,7 +527,7 @@ if ! run mv "$new" "$DEST"; then
   die "Non riesco a mettere al suo posto la versione nuova: resta quella di prima." \
     "Could not put the new version in place: the previous one stays."
 fi
-# .vecchia è il nome usato fino al 30/12/2026.
+# .vecchia is the name used until 30/12/2026.
 run rm -rf "$old_app" "$DEST.vecchia"
 
 if [ "$PLATFORM" = linux ]; then
@@ -553,10 +553,10 @@ EOF
   update_menu
 fi
 
-# Le versioni precedenti degli strumenti, scaricate da questo script, non servono più.
+# The earlier versions of the tools downloaded by this script are no longer needed.
 for old in "$TOOLS"/flutter-[0-9]* "$TOOLS"/go-[0-9]*; do
   case "$old" in *'*' | "$TOOLS/flutter-$FLUTTER_VERSION" | "$GO_DIR") continue ;; esac
-  # I moduli di Go sono in sola lettura.
+  # Go's modules are read-only.
   run chmod -R u+w "$old"
   run rm -rf "$old"
 done

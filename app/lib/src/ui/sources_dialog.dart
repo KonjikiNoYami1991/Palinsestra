@@ -13,7 +13,7 @@ import 'import_dialog.dart';
 import 'pick_file.dart';
 import 'playlist_manager.dart';
 
-/// Finestra per aggiungere una playlist: prima il tipo, poi i suoi campi.
+/// Window to add a playlist: first the type, then its fields.
 Future<void> showAddSourceDialog(
   BuildContext context,
   LibraryController library, {
@@ -23,7 +23,7 @@ Future<void> showAddSourceDialog(
   builder: (_) => _AddSourceDialog(library: library, location: location),
 );
 
-/// Riapre la scelta di liste e gruppi di una playlist WorldLiveTV.
+/// Reopens the choice of lists and groups of a WorldLiveTV playlist.
 Future<void> showWorldLiveDialog(
   BuildContext context,
   LibraryController library,
@@ -37,8 +37,8 @@ Future<void> showWorldLiveDialog(
   ),
 );
 
-/// Finestra per collegare un server Palinsestra: indirizzo e token, oppure
-/// indirizzo e un codice da scrivere nella pagina del server.
+/// Window to link a Palinsestra server: address and token, or address and a
+/// code to type in the server's page.
 Future<void> showAddServerDialog(
   BuildContext context,
   LibraryController library,
@@ -63,7 +63,7 @@ class _AddServerDialogState extends State<_AddServerDialog> {
   bool _busy = false;
   String? _error;
 
-  /// Codice mostrato, in attesa che qualcuno lo scriva sul server.
+  /// Code shown, waiting for someone to type it on the server.
   ServerPairing? _pairing;
   Timer? _poll;
 
@@ -76,7 +76,7 @@ class _AddServerDialogState extends State<_AddServerDialog> {
     super.dispose();
   }
 
-  /// Chiede un codice al server e aspetta che venga scritto lì.
+  /// Asks the server for a code and waits for it to be typed there.
   Future<void> _pair() async {
     if (_busy) return;
     setState(() {
@@ -118,7 +118,8 @@ class _AddServerDialogState extends State<_AddServerDialog> {
       await widget.library.addServerLink(name: _name.text, link: link);
       done = true;
     } on ServerLinkException catch (e) {
-      // Un intoppo di rete passa da solo: si smette solo se il codice è scaduto.
+      // A network hiccup passes by itself: it only stops if the code has
+      // expired.
       if (e.message.contains('scaduto')) error = e.message;
     } on Object {
       error = 'Collegamento non riuscito';
@@ -288,9 +289,9 @@ class _AddServerDialogState extends State<_AddServerDialog> {
   }
 }
 
-/// Tipi di lista accettati, con ciò che serve per aggiungerla.
-/// Liste di WorldLiveTV: si spuntano liste e gruppi, il link lo compone il
-/// suo componente. Qui non c'è nessun indirizzo di liste.
+/// Accepted list types, with what it takes to add one. WorldLiveTV lists: tick
+/// lists and groups, its component composes the link. There is no list address
+/// in here.
 class _WorldLiveDialog extends StatefulWidget {
   const _WorldLiveDialog({
     required this.library,
@@ -301,7 +302,8 @@ class _WorldLiveDialog extends StatefulWidget {
   final LibraryController library;
   final WltvCatalog catalog;
 
-  /// Playlist già aggiunta di cui cambiare le scelte; `null` = una nuova.
+  /// Playlist already added whose choices are to be changed; `null` = a new
+  /// one.
   final String? sourceId;
 
   @override
@@ -313,7 +315,7 @@ class _WorldLiveDialogState extends State<_WorldLiveDialog> {
   String? _error;
   bool _busy = false;
 
-  /// Lista scelta e suoi gruppi; nessun gruppo = tutta la lista.
+  /// Chosen list and its groups; no group = the whole list.
   final _picks = <String, Set<String>>{};
 
   @override
@@ -552,7 +554,7 @@ class _AddSourceDialog extends StatefulWidget {
 
   final LibraryController library;
 
-  /// Link o percorso già scritto (playlist aperta da fuori).
+  /// Link or path already written (playlist opened from outside).
   final String? location;
 
   @override
@@ -569,15 +571,15 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   bool _choose = true;
   String? _error;
 
-  /// `null` = si sta ancora scegliendo.
+  /// `null` = still choosing.
   late _SourceType? _type = switch (widget.location) {
     null => null,
     final l when isRemoteUrl(directDownloadUrl(l)) => _SourceType.link,
     _ => _SourceType.file,
   };
 
-  /// Cosa succederà al link incollato: credenziali tolte e/o link di
-  /// condivisione trasformato. Mai mostrate le credenziali stesse.
+  /// What will happen to the pasted link: credentials removed and/or sharing
+  /// link transformed. The credentials themselves are never shown.
   ({bool secrets, bool shared, bool xtream, String saved})? _preview;
 
   @override
@@ -637,7 +639,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
     });
   }
 
-  /// Un link completo (`get.php?username=…`) riempie i tre campi.
+  /// A full link (`get.php?username=…`) fills in the three fields.
   void _fillXtream(XtreamLogin login) => setState(() {
     _type = _SourceType.xtream;
     _error = null;
@@ -655,8 +657,8 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
     }
   }
 
-  /// Aggiunge la lista e ne restituisce l'id. Se manca qualcosa lancia
-  /// [XtreamException] o [FormatException] con il motivo.
+  /// Adds the list and returns its id. If something is missing it throws
+  /// [XtreamException] or [FormatException] with the reason.
   Future<String> _save() async {
     final lib = widget.library;
     final text = _location.text.trim();
@@ -736,8 +738,8 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
     navigator.pop();
     final context2 = navigator.context;
     if (!context2.mounted) return;
-    // Prima le liste "sorelle": se è la nuova versione di una playlist che
-    // c'è già, non serve scegliere di nuovo.
+    // First the "sister" lists: if it is the new version of a playlist that
+    // already exists, there is no need to choose again.
     if (await offerSisters(context2, widget.library, id)) return;
     if (_choose && context2.mounted) {
       await showImportChoice(context2, widget.library, id, isNew: true);
@@ -908,13 +910,13 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   }
 }
 
-/// Avviso sotto il link: credenziali riconosciute e/o link di condivisione.
+/// Notice under the link: credentials recognised and/or sharing link.
 class _LinkNotice extends StatelessWidget {
   const _LinkNotice({required this.preview, this.onXtream});
 
   final ({bool secrets, bool shared, bool xtream, String saved}) preview;
 
-  /// Passa ai campi Xtream Codes, se il link è di quel tipo.
+  /// Moves to the Xtream Codes fields, if the link is of that kind.
   final VoidCallback? onXtream;
 
   @override

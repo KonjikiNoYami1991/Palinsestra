@@ -13,8 +13,8 @@ import '../playback.dart';
 import '../settings.dart';
 import 'context_menu.dart';
 
-/// Apre il multiview. Il canale in visione va nel primo riquadro; all'uscita
-/// si torna al canale del riquadro con l'audio.
+/// Opens multiview. The channel being watched goes in the first tile; on exit
+/// it goes back to the channel of the tile with the audio.
 Future<void> showMultiview(
   BuildContext context, {
   required LibraryController library,
@@ -23,10 +23,10 @@ Future<void> showMultiview(
   AppSettings? settings,
 }) async {
   final start = playback.channel;
-  // Il player principale si ferma: una connessione e un decoder in meno.
+  // The main player stops: one connection and one decoder less.
   await playback.stop();
-  // Si riparte dall'ultima configurazione (disposizione e canali); il
-  // canale in visione prende il primo riquadro.
+  // It starts from the last configuration (layout and channels); the channel
+  // being watched takes the first tile.
   final layout = MultiviewLayout.values
       .where((l) => l.name == settings?.multiviewLayout)
       .firstOrNull;
@@ -62,9 +62,9 @@ Future<void> showMultiview(
   if (back != null) await playback.play(back);
 }
 
-/// Più canali insieme. Tasti: 1…4 scelgono il riquadro (e il suo audio),
-/// PagSu/PagGiù o CH± cambiano canale nel riquadro scelto, Invio/OK apre
-/// l'elenco dei canali, F ingrandisce, Esc torna alla griglia o esce.
+/// Several channels together. Keys: 1…4 choose the tile (and its audio),
+/// PgUp/PgDn or CH± change channel in the chosen tile, Enter/OK opens the
+/// channel list, F enlarges, Esc goes back to the grid or exits.
 class MultiviewPage extends StatelessWidget {
   const MultiviewPage({
     super.key,
@@ -243,7 +243,7 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Sessione già chiusa mentre la pagina esce con l'animazione.
+    // Session already closed while the page leaves with its animation.
     if (index >= session.tiles.length) {
       return const ColoredBox(color: Colors.black);
     }
@@ -287,7 +287,7 @@ class _Tile extends StatelessWidget {
             margin: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               color: Colors.black,
-              // Scelto: bordo spesso, non solo un colore diverso.
+              // Chosen: thick border, not just a different colour.
               border: Border.all(
                 color: selected ? scheme.primary : Colors.white24,
                 width: selected ? 3 : 1,
@@ -365,7 +365,7 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// Elenco dei canali della vista con ricerca tollerante.
+/// List of the view's channels with tolerant search.
 class _ChannelPicker extends StatefulWidget {
   const _ChannelPicker({required this.library});
 

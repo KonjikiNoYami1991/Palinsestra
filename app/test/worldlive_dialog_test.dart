@@ -11,7 +11,7 @@ import 'package:palinsestra/src/ui/sources_dialog.dart';
 
 import 'helpers.dart';
 
-/// Componente finto: due liste inventate, e il link lo compone lui.
+/// Fake component: two invented lists, and it composes the link.
 class _FakeCatalog implements WltvCatalog {
   _FakeCatalog(this.base);
 
@@ -77,7 +77,7 @@ void main() {
         ),
       ),
     );
-    // Senza il componente la voce non c'è.
+    // Without the component the entry is not there.
     await tester.tap(find.text('apri'));
     await tester.pump();
     expect(find.byKey(const Key('source-type-worldLive')), findsNothing);
@@ -93,7 +93,7 @@ void main() {
     FilledButton add() => tester.widget(find.byKey(const Key('worldlive-add')));
     expect(add().onPressed, isNull);
 
-    // Un gruppo solo della prima lista, tutta la seconda.
+    // A single group of the first list, the whole second one.
     await tester.tap(find.text('Canali di prova'));
     await settle(2);
     await tester.tap(find.byKey(const Key('worldlive-group-tv-g2')));
@@ -114,7 +114,7 @@ void main() {
     expect(library.sources.single.location, endsWith('/lista.m3u'));
     expect(tester.takeException(), isNull);
 
-    // Le scelte restano e si riaprono per cambiarle: stessa playlist.
+    // The choices stay and can be reopened to change them: same playlist.
     final id = library.sources.single.id;
     expect(library.worldLivePicks(id), {
       'tv': {'g2'},

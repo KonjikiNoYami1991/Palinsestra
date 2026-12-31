@@ -9,33 +9,33 @@ import 'package:storage_core/storage_core.dart';
 import 'reader.dart';
 import 'store.dart';
 
-/// Esito di [EpgUpdater.update].
+/// Outcome of [EpgUpdater.update].
 enum EpgUpdateStatus {
-  /// Scaricata e importata una nuova copia.
+  /// A new copy was downloaded and imported.
   updated,
 
-  /// Il server ha risposto `304 Not Modified`, o il file locale non è
-  /// cambiato: dati invariati.
+  /// The server answered `304 Not Modified`, or the local file has not changed:
+  /// data unchanged.
   notModified,
 }
 
-/// Risultato di [EpgUpdater.update].
+/// Result of [EpgUpdater.update].
 final class EpgUpdateResult {
   const EpgUpdateResult(this.status, {this.stats, this.bytes = 0});
 
   final EpgUpdateStatus status;
 
-  /// Statistiche dell'importazione (solo se [EpgUpdateStatus.updated]).
+  /// Import statistics (only if [EpgUpdateStatus.updated]).
   final EpgImportStats? stats;
 
-  /// Byte scaricati (dopo l'eventuale decompressione HTTP).
+  /// Bytes downloaded (after any HTTP decompression).
   final int bytes;
 
   @override
   String toString() => 'EpgUpdateResult(${status.name}, $stats, $bytes byte)';
 }
 
-/// Risposta HTTP inattesa (né 200 né 304).
+/// Unexpected HTTP response (neither 200 nor 304).
 final class EpgHttpException implements IOException {
   const EpgHttpException(this.statusCode, this.url);
 
@@ -46,16 +46,16 @@ final class EpgHttpException implements IOException {
   String toString() => 'EpgHttpException: HTTP $statusCode per $url';
 }
 
-/// Scarica una sorgente EPG da HTTP(S) e la importa in un [EpgStore].
+/// Downloads an EPG source over HTTP(S) and imports it into an [EpgStore].
 ///
-/// - **Aggiornamento condizionale:** se la sorgente è già stata importata dallo
-///   stesso indirizzo, si rimandano `ETag` e `Last-Modified` salvati
-///   (`If-None-Match` / `If-Modified-Since`); con `304` non si scarica nulla.
-/// - **Mai dati a metà:** il file si scarica prima in una cartella temporanea
-///   e poi si importa in una sola transazione; se il download o la lettura
-///   falliscono resta la copia precedente e i validatori non cambiano.
-/// - Gzip: sia `Content-Encoding: gzip` (decompresso da [HttpClient]) sia i
-///   file `.xml.gz` (riconosciuti da [XmltvReader] dai magic byte).
+/// - **Conditional update:** if the source was already imported from the same
+///   address, the saved `ETag` and `Last-Modified` are sent back
+///   (`If-None-Match` / `If-Modified-Since`); with `304` nothing is downloaded.
+/// - **Never half the data:** the file is first downloaded to a temporary
+///   folder and then imported in a single transaction; if the download or the
+///   reading fails the previous copy stays and the validators do not change.
+/// - Gzip: both `Content-Encoding: gzip` (decompressed by [HttpClient]) and
+///   `.xml.gz` files (recognised by [XmltvReader] from the magic bytes).
 final class EpgUpdater {
   EpgUpdater(
     this.store, {
@@ -70,30 +70,30 @@ final class EpgUpdater {
   final EpgStore store;
   final XmltvReader reader;
 
-  /// Tempo massimo senza ricevere byte prima di abbandonare il download.
+  /// Maximum time without receiving bytes before giving up the download.
   final Duration idleTimeout;
 
-  /// `null` = quello delle preferenze di rete.
+  /// `null` = that of the network preferences.
   final String? userAgent;
 
-  /// Dove salvare i download prima dell'importazione (default: temporanea
-  /// di sistema).
+  /// Where to save downloads before importing (default: the system's temporary
+  /// folder).
   final Directory? tempDir;
 
   final HttpClient _client;
   final bool _ownsClient;
 
-  /// Aggiorna la sorgente [source] scaricandola da [url]. Con [force] la
-  /// richiesta non è condizionale (si riscarica comunque).
+  /// Updates source [source] by downloading it from [url]. With [force] the
+  /// request is not conditional (it is downloaded again anyway).
   ///
-  /// [savedUrl] è l'indirizzo da salvare nell'archivio e da confrontare per
-  /// la richiesta condizionale (predefinito: [url]). Serve quando [url]
-  /// contiene credenziali: si salva la versione con i segnaposto.
-  /// [headers] si aggiungono alla richiesta (es. `Authorization`).
+  /// [savedUrl] is the address to save in the database and to compare for the
+  /// conditional request (default: [url]). It is needed when [url] contains
+  /// credentials: the version with placeholders is saved. [headers] are added
+  /// to the request (e.g. `Authorization`).
   ///
-  /// Lancia [EpgHttpException] per risposte diverse da 200/304,
-  /// [TimeoutException] se il server smette di mandare dati, e le eccezioni
-  /// di lettura (es. [FormatException] per un XMLTV troncato).
+  /// Throws [EpgHttpException] for responses other than 200/304,
+  /// [TimeoutException] if the server stops sending data, and the reading
+  /// exceptions (e.g. [FormatException] for a truncated XMLTV).
   Future<EpgUpdateResult> update(
     String source,
     Uri url, {
@@ -155,7 +155,7 @@ final class EpgUpdater {
     return _import(source, response, saved, etag, lastModified);
   }
 
-  /// Prima tutto in un file, poi nell'archivio in una volta sola.
+  /// First everything into a file, then into the database in one go.
   Future<EpgUpdateResult> _import(
     String source,
     Stream<List<int>> body,
@@ -191,10 +191,10 @@ final class EpgUpdater {
     }
   }
 
-  /// Importa la sorgente [source] dal file locale [path], solo se data di
-  /// modifica o dimensione sono cambiate dall'ultima importazione (o con
-  /// [force]). Funziona anche su NAS e bind mount, dove le notifiche del
-  /// filesystem spesso non arrivano.
+  /// Imports source [source] from the local file [path], only if its
+  /// modification date or size changed since the last import (or with [force]).
+  /// It also works on NAS and bind mounts, where filesystem notifications often
+  /// do not arrive.
   Future<EpgUpdateResult> importFile(
     String source,
     String path, {
@@ -222,8 +222,8 @@ final class EpgUpdater {
     );
   }
 
-  /// `true` se il file [path] è diverso dall'ultima importazione di
-  /// [source] (o mai importato), `false` se uguale, `null` se non esiste.
+  /// `true` if file [path] differs from the last import of [source] (or was
+  /// never imported), `false` if equal, `null` if it does not exist.
   bool? fileChanged(String source, String path) {
     final f = File(path);
     if (!f.existsSync()) return null;
@@ -235,7 +235,7 @@ final class EpgUpdater {
             stat.modified.toUtc().millisecondsSinceEpoch;
   }
 
-  /// Chiude il client HTTP, se creato da questo oggetto.
+  /// Closes the HTTP client, if created by this object.
   void close() {
     if (_ownsClient) _client.close();
   }

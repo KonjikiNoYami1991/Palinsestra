@@ -18,7 +18,7 @@ import 'package:palinsestra/src/ui/app.dart';
 
 import 'helpers.dart';
 
-/// Un server Xtream Codes finto: un canale, 200 film, una serie.
+/// A fake Xtream Codes server: one channel, 200 films, one series.
 Future<HttpServer> fakeXtream() async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   server.listen((req) async {
@@ -159,7 +159,7 @@ void main() {
     await s.playback.stop();
     expect(m.continueWatching.single.position.inSeconds, 1500);
 
-    // Riapre: aspetta di sapere quanto dura, poi salta.
+    // Reopens: waits to know how long it is, then jumps.
     s.engine.line = null;
     await m.resume(m.continueWatching.single);
     s.engine.ready();
@@ -169,7 +169,7 @@ void main() {
     await pause(40);
     expect(s.engine.seeks.single.inSeconds, 1497);
 
-    // La connessione cade a metà: si riapre e si riprende.
+    // The connection drops halfway: it reopens and resumes.
     s.engine.line = at(2000);
     await pause();
     final opened = s.engine.opened.length;
@@ -185,7 +185,7 @@ void main() {
     expect(m.entry(id, MediaKind.movie, 1)!.watched, isTrue);
     expect(m.continueWatching, isEmpty);
 
-    // Niente password nel file.
+    // No password in the file.
     await m.flush();
     final text = File('${s.dir.path}/viewing.json').readAsStringSync();
     expect(text, isNot(contains('segreta')));
@@ -197,7 +197,7 @@ void main() {
     );
     expect(again.entry(id, MediaKind.movie, 1)!.watched, isTrue);
     again.dispose();
-    // Un film non è "l'ultimo canale".
+    // A film is not "the last channel".
     expect(s.settings.lastChannel, isNull);
   });
 
@@ -224,7 +224,7 @@ void main() {
     expect((next.id, next.position), (502, Duration.zero));
     await m.playNeighbour(1);
     expect(s.engine.opened.last, endsWith('/502.mp4'));
-    // Dalla riga "Continua" si ritrova anche l'elenco degli episodi.
+    // The "Continue" row also brings back the episode list.
     await m.resume(next);
     expect(m.neighbour(1)!.id, 503);
     s.settings.addUser('Altro');
@@ -307,18 +307,19 @@ void main() {
       await settle();
       await tester.tap(find.text('Film 19'));
       await settle();
-      // Senza toccare altro: Invio (o OK del telecomando) fa partire il film.
+      // Without touching anything else: Enter (or the remote control's OK)
+      // starts the film.
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await settle();
       expect(s.engine.opened.last, endsWith('/19.mkv'));
       expect(find.byKey(const Key('media-play')), findsNothing);
 
-      // Canale successivo: dal film non si esce per sbaglio.
+      // Next channel: you do not leave the film by mistake.
       await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
       await settle();
       expect(s.playback.channel!.name, 'Film 19');
 
-      // Il catalogo si ritrova com'era; poi le serie.
+      // The catalogue is found as it was; then the series.
       await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
       await settle();
       expect(find.text('12 risultati'), findsOneWidget);

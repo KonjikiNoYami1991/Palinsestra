@@ -13,8 +13,8 @@ namespace {
 
 constexpr const wchar_t kHostClass[] = L"PALINSESTRA_DRM_VIEW";
 
-// WebView2Loader.dll si carica solo quando serve: se manca, l'app parte lo
-// stesso e i canali protetti si aprono nel browser.
+// WebView2Loader.dll is loaded only when needed: if it is missing, the app starts anyway and
+// protected channels open in the browser.
 template <typename Function>
 Function Loader(const char* name) {
   static HMODULE module = LoadLibraryW(L"WebView2Loader.dll");
@@ -23,7 +23,7 @@ Function Loader(const char* name) {
       reinterpret_cast<void*>(GetProcAddress(module, name)));
 }
 
-// Risposta di WebView2 (interfaccia COM con il solo metodo Invoke).
+// WebView2 callback (COM interface with only the Invoke method).
 template <typename Interface, typename First, typename Second>
 class Handler : public Interface {
  public:
@@ -67,7 +67,7 @@ using ProcessFailedHandler =
     Handler<ICoreWebView2ProcessFailedEventHandler, ICoreWebView2*,
             ICoreWebView2ProcessFailedEventArgs*>;
 
-// Dati di WebView2 (licenze comprese) accanto a quelli delle altre app.
+// WebView2's data (licenses included) next to that of the other apps.
 std::wstring DataFolder() {
   wchar_t base[MAX_PATH];
   const DWORD size = GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
@@ -123,10 +123,10 @@ bool DrmView::CreateHost() {
   window_class.hbrBackground =
       static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
   window_class.lpszClassName = kHostClass;
-  // Gia' registrata, se la vista e' stata ricreata: va bene lo stesso.
+  // Already registered, if the view was recreated: that is fine too.
   RegisterClassW(&window_class);
-  // WS_DISABLED: Windows passa clic, movimenti e rotella alla finestra madre,
-  // cioe' ai comandi dell'app.
+  // WS_DISABLED: Windows passes clicks, movements and wheel to the parent window, that is to the
+  // app's controls.
   host_ = CreateWindowExW(0, kHostClass, L"",
                           WS_CHILD | WS_DISABLED | WS_CLIPCHILDREN |
                               WS_CLIPSIBLINGS,
@@ -143,7 +143,7 @@ void DrmView::CreateWebView() {
       "CreateCoreWebView2EnvironmentWithOptions");
   if (create == nullptr) return Fail();
   creating_ = true;
-  // Il canale parte da solo, con l'audio: il clic c'e' gia' stato nell'app.
+  // The channel starts by itself, with audio: the click already happened in the app.
   SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
                           L"--autoplay-policy=no-user-gesture-required");
   SetEnvironmentVariableW(L"WEBVIEW2_DEFAULT_BACKGROUND_COLOR", L"FF000000");
@@ -193,8 +193,8 @@ void DrmView::OnController(HRESULT result,
     settings->put_IsZoomControlEnabled(FALSE);
     settings->Release();
   }
-  // Se il processo di Edge cade, il prossimo Show ne apre uno nuovo (l'app se
-  // ne accorge da sola: la pagina non risponde piu').
+  // If Edge's process crashes, the next Show opens a new one (the app notices by itself: the page
+  // no longer answers).
   auto* failed = new ProcessFailedHandler(
       [this, alive = alive_](ICoreWebView2*,
                              ICoreWebView2ProcessFailedEventArgs* args) {

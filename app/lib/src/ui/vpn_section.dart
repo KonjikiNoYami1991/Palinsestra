@@ -12,7 +12,7 @@ import '../library_controller.dart';
 import '../vpn.dart';
 import 'pick_file.dart';
 
-/// Stato di una VPN in una riga.
+/// State of a VPN in one line.
 String vpnProfileText(VpnController vpn, VpnProfile p) {
   final meanwhile = p.block
       ? 'ciò che ci deve passare resta fermo'
@@ -32,7 +32,7 @@ String vpnProfileText(VpnController vpn, VpnProfile p) {
   };
 }
 
-/// Stato di tutte le VPN in una riga: quella messa peggio.
+/// State of all the VPNs in one line: the one in worst shape.
 String vpnStatusText(VpnController vpn) {
   if (vpn.problem case final problem?) return problem;
   if (!vpn.enabled) return 'spenta, si usa la rete normale';
@@ -52,8 +52,8 @@ IconData vpnIcon(VpnState state) => switch (state) {
 
 bool _isBad(VpnState s) => s == VpnState.down || s == VpnState.failed;
 
-/// Da dove passa un canale, un gruppo o una playlist: [route] sono i suoi
-/// bersagli (`ChannelVariant.route`), il primo è quello a cui si dà la regola.
+/// Which way a channel, group or playlist goes: [route] are its targets
+/// (`ChannelVariant.route`), the first being the one the rule is given to.
 Future<void> showVpnChoice(
   BuildContext context,
   VpnController vpn, {
@@ -119,7 +119,7 @@ Future<void> showVpnChoice(
   );
 }
 
-/// Importazione delle configurazioni e scelta di che cosa ci passa.
+/// Import of the configurations and choice of what goes through them.
 class VpnSection extends StatefulWidget {
   const VpnSection({
     super.key,
@@ -130,10 +130,10 @@ class VpnSection extends StatefulWidget {
 
   final VpnController vpn;
 
-  /// Playlist, gruppi e canali tra cui scegliere.
+  /// Playlists, groups and channels to choose from.
   final LibraryController? library;
 
-  /// Scelta del file (sostituibile nei test).
+  /// File choice (replaceable in tests).
   final Future<String?> Function() pick;
 
   static Future<String?> _pickConfig() =>
@@ -147,13 +147,13 @@ class _VpnSectionState extends State<VpnSection> {
   bool _busy = false;
   String? _message;
 
-  /// Esito dell'ultima prova, per configurazione.
+  /// Result of the last test, by configuration.
   final _tests = <String, String>{};
 
   VpnController get vpn => widget.vpn;
 
-  /// Il file di una VPN da un link, se [text] lo è: su una TV non si incolla
-  /// un file intero.
+  /// A VPN's file from a link, if [text] is one: nobody pastes a whole file on
+  /// a TV.
   static Future<String?> _download(String text) async {
     final url = Uri.tryParse(text);
     if (url == null || !(url.isScheme('http') || url.isScheme('https'))) {
@@ -237,7 +237,7 @@ class _VpnSectionState extends State<VpnSection> {
     try {
       path = await widget.pick();
     } on Object {
-      // Molte TV e le Fire TV non hanno una finestra per scegliere i file.
+      // Many TVs, and Fire TVs, have no window to choose files.
       if (mounted) {
         setState(
           () => _message =
@@ -250,7 +250,7 @@ class _VpnSectionState extends State<VpnSection> {
     if (path == null) return;
     final String text;
     try {
-      // Un file di configurazione è piccolo: il resto è un errore di scelta.
+      // A configuration file is small: anything else was picked by mistake.
       if (await File(path).length() > 256 * 1024) throw const FormatException();
       text = await File(path).readAsString();
     } on Object {
@@ -259,12 +259,13 @@ class _VpnSectionState extends State<VpnSection> {
       }
       return;
     } finally {
-      // Lì [path] è una copia fatta per noi: contiene le chiavi, non resta.
+      // There [path] is a copy made for us: it contains the keys, it must not
+      // stay.
       if (AppFolders.mobile) {
         try {
           File(path).deleteSync();
         } on FileSystemException {
-          // Già tolta.
+          // Already removed.
         }
       }
     }
@@ -376,7 +377,7 @@ class _VpnSectionState extends State<VpnSection> {
     ],
   );
 
-  /// Accenderla è una scelta consapevole: prima si dice quando si può usare.
+  /// Turning it on is a conscious choice: first it says when it may be used.
   Future<void> _setAuto(BuildContext context, bool on) async {
     if (on) {
       final ok = await showDialog<bool>(
@@ -405,7 +406,7 @@ class _VpnSectionState extends State<VpnSection> {
     vpn.setAuto(on);
   }
 
-  /// Serve a sapere da quale VPN provare un canale non disponibile da qui.
+  /// Needed to know which VPN to try a channel not available from here through.
   Widget _country(BuildContext context, VpnProfile p) =>
       PopupMenuButton<String>(
         key: Key('vpn-country-${p.name}'),
@@ -652,7 +653,7 @@ class _VpnSectionState extends State<VpnSection> {
   );
 }
 
-/// Scelta di una playlist, un gruppo o un canale: `(bersaglio, nome)`.
+/// Choice of a playlist, group or channel: `(target, name)`.
 class _TargetDialog extends StatefulWidget {
   const _TargetDialog({required this.library, required this.title});
 
@@ -665,7 +666,7 @@ class _TargetDialog extends StatefulWidget {
 }
 
 class _TargetDialogState extends State<_TargetDialog> {
-  /// Oltre non si scorre: si cerca.
+  /// Beyond this one searches instead of scrolling.
   static const _max = 200;
 
   String _text = '';

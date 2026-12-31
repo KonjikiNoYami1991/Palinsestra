@@ -12,33 +12,33 @@ import 'media_library.dart';
 import 'playback.dart';
 import 'settings.dart';
 
-/// Un canale piccolo sopra quello grande.
+/// A small channel on top of the main one.
 final class PipTile {
   PipTile._(this.playback, this.slot);
 
   final PlaybackController playback;
   final EngineSlot slot;
 
-  /// Quando si è aperto il canale che ci sta dentro.
+  /// When the channel inside it was opened.
   DateTime _opened = DateTime.now();
 
-  /// L'ha chiuso il limite della sorgente: non si riapre da solo.
+  /// The source's limit closed it: it does not reopen by itself.
   bool _held = false;
 
   ChannelNode? get channel => playback.channel;
 }
 
-/// Quanti flussi insieme permette la sorgente di un canale (`null` = non lo
-/// dice).
+/// How many simultaneous streams a channel's source allows (`null` = it does
+/// not say).
 typedef ConnectionLimit = Future<int?> Function(ChannelVariant variant);
 
-/// Riquadri con altri canali sopra quello grande: fino a quattro, senza audio.
-/// L'audio è sempre del grande; per sentire un riquadro lo si scambia, e i due
-/// flussi non si interrompono.
+/// Tiles with other channels on top of the main one: up to four, without audio.
+/// The audio always belongs to the main one; to hear a tile you swap it, and
+/// the two streams are not interrupted.
 ///
-/// Se una sorgente rifiuta un flusso in più si ferma solo quel riquadro, con
-/// il motivo scritto sopra: niente tentativi automatici, che potrebbero far
-/// cadere i canali che vanno.
+/// If a source refuses an extra stream only that tile stops, with the reason
+/// written on it: no automatic retries, which could bring down the channels
+/// that work.
 class PipSession extends ChangeNotifier {
   PipSession({
     required this.main,
@@ -56,8 +56,8 @@ class PipSession extends ChangeNotifier {
 
   static const maxTiles = 4;
 
-  /// Entro questo tempo, se cade il canale grande la colpa è del riquadro
-  /// appena aperto.
+  /// Within this time, if the main channel drops, the tile just opened is to
+  /// blame.
   static const suspicion = Duration(seconds: 15);
 
   final PlaybackController main;
@@ -77,7 +77,7 @@ class PipSession extends ChangeNotifier {
   PipTile? tileOf(ChannelNode c) =>
       _tiles.where((t) => t.channel?.key == c.key).firstOrNull;
 
-  /// Perché [c] non può stare in un riquadro (`null` = può).
+  /// Why [c] cannot be in a tile (`null` = it can).
   static String? unfit(ChannelNode c) => MediaLibrary.isMedia(c)
       ? 'Film e serie si vedono solo nel riquadro grande'
       : c.primary.drm != null
@@ -88,19 +88,19 @@ class PipSession extends ChangeNotifier {
       ? null
       : 'I canali di ${v.service.label} si vedono solo nel riquadro grande';
 
-  /// Anche i canali di WorldLiveTV, che si scoprono di YouTube solo aprendoli.
+  /// WorldLiveTV channels too, which only turn out to be YouTube when opened.
   String? _unfitMain(ChannelNode c) => unfit(c) ?? _official(main.official);
 
   static const _full =
       'Ci sono già quattro riquadri: chiudine uno per aprirne un altro';
 
-  /// Apre [c] in un riquadro. Restituisce il motivo se non si può.
+  /// Opens [c] in a tile. Returns the reason if it cannot.
   Future<String?> add(ChannelNode c) async {
     if (main.channel?.key == c.key) return shrink();
     if (tileOf(c) != null) return '${c.name} è già in un riquadro';
     if (unfit(c) case final why?) return why;
     if (isFull) return _full;
-    // Il PIN prima del riquadro: senza, resterebbe lì vuoto.
+    // The PIN before the tile: otherwise it would stay there empty.
     if (!(await main.gate?.call(c) ?? true)) return null;
     if (isFull || _disposed) return _full;
     final tile = _create();
@@ -108,7 +108,7 @@ class PipSession extends ChangeNotifier {
     return null;
   }
 
-  /// Il canale grande diventa un riquadro e lascia il posto a un altro.
+  /// The main channel becomes a tile and leaves its place to another.
   Future<String?> shrink() async {
     final c = main.channel;
     if (c == null) return 'Scegli prima un canale';
@@ -123,8 +123,8 @@ class PipSession extends ChangeNotifier {
     return null;
   }
 
-  /// Scambia il canale grande con il riquadro [i]. Restituisce un avviso se
-  /// quello grande non può restare.
+  /// Swaps the main channel with tile [i]. Returns a notice if the main one
+  /// cannot stay.
   Future<String?> swap(int i) async {
     if (i < 0 || i >= _tiles.length) return null;
     final tile = _tiles[i];
@@ -146,7 +146,7 @@ class PipSession extends ChangeNotifier {
     return why == null ? null : '$why: ho chiuso ${old!.name}';
   }
 
-  /// Scambia col riquadro successivo: premendo ancora si fa il giro.
+  /// Swaps with the next tile: pressing again goes round.
   Future<String?> swapNext() {
     if (_tiles.isEmpty) return Future.value('Nessun riquadro aperto');
     final i = _next % _tiles.length;
@@ -164,7 +164,7 @@ class PipSession extends ChangeNotifier {
     }
   }
 
-  /// Riprova un riquadro fermo, anche oltre il limite dichiarato.
+  /// Retries a stopped tile, even beyond the declared limit.
   Future<void> retry(PipTile tile) async {
     final c = tile.channel;
     if (c != null) await _open(tile, c, anyway: true);
@@ -189,7 +189,7 @@ class PipSession extends ChangeNotifier {
   void _remove(PipTile tile) {
     _tiles.remove(tile);
     final p = tile.playback..removeListener(notifyListeners);
-    // Il motore si chiude dopo lo stop (che può essere ancora in corso).
+    // The engine closes after the stop (which may still be in progress).
     unawaited(p.engine.stop().whenComplete(p.engine.dispose));
     p.dispose();
     if (!_disposed) notifyListeners();
@@ -203,7 +203,8 @@ class PipSession extends ChangeNotifier {
       .._held = false;
     unawaited(settings.applyTo(tile.slot, small: true));
     unawaited(settings.applyTo(mainSlot));
-    // Nel riquadro era fermo (rifiutato, o protetto): da grande si riprova.
+    // It was stopped in the tile (refused, or protected): as the main one it is
+    // retried.
     if (main.state == PlaybackState.failed) unawaited(main.retryNow());
     notifyListeners();
   }
@@ -213,8 +214,8 @@ class PipSession extends ChangeNotifier {
     tile
       .._opened = DateTime.now()
       .._held = false;
-    // Prima si chiede: con un solo collegamento permesso, aprirne un altro
-    // può far cadere il canale grande.
+    // Ask first: with a single connection allowed, opening another one can
+    // bring down the main channel.
     final others = _sharing(tile, v);
     if (!anyway && others > 0) {
       final max = await limit(v);
@@ -234,8 +235,8 @@ class PipSession extends ChangeNotifier {
 
   static String _streams(int n) => n == 1 ? 'un solo flusso' : '$n flussi';
 
-  /// Chi dà il flusso: lo stesso accesso Xtream anche da playlist diverse, o
-  /// la stessa playlist.
+  /// Who provides the stream: the same Xtream account even from different
+  /// playlists, or the same playlist.
   static String _provider(ChannelVariant v) {
     final login = XtreamLogin.fromStream(v.entry.streamUrl);
     return login == null
@@ -243,7 +244,7 @@ class PipSession extends ChangeNotifier {
         : '${login.base.host}:${login.base.port}/${login.username}';
   }
 
-  /// Altri flussi aperti adesso sulla sorgente di [v].
+  /// Other streams open now on the source of [v].
   int _sharing(PipTile? except, ChannelVariant v) {
     final id = _provider(v);
     bool uses(PlaybackController p) =>
@@ -258,7 +259,8 @@ class PipSession extends ChangeNotifier {
     ].length;
   }
 
-  /// Un riquadro non si apre mentre la stessa sorgente dà già altri flussi.
+  /// A tile does not open while the same source is already providing other
+  /// streams.
   String? _refusal(PipTile tile, ChannelVariant v) => _sharing(tile, v) == 0
       ? null
       : '${v.source.name} non dà questo flusso insieme agli altri: forse ha '
@@ -266,8 +268,8 @@ class PipSession extends ChangeNotifier {
 
   bool _rescuing = false;
 
-  /// Cade il canale grande subito dopo l'apertura di un riquadro: molte
-  /// sorgenti, invece di rifiutare il flusso nuovo, chiudono il più vecchio.
+  /// The main channel drops right after opening a tile: many sources, instead
+  /// of refusing the new stream, close the oldest.
   void _onMain() {
     final v = main.variant;
     if (_rescuing || v == null) return;
@@ -278,7 +280,7 @@ class PipSession extends ChangeNotifier {
                 const Duration(seconds: 1);
     if (!lost) return;
     final now = DateTime.now();
-    // Dopo un passaggio a un'altra variante conta quella che è caduta.
+    // After a switch to another variant, the one that dropped is what counts.
     final id = _provider(main.channel!.primary);
     final guilty = _tiles
         .where(
@@ -297,14 +299,14 @@ class PipSession extends ChangeNotifier {
       '${v.source.name} ha chiuso il canale grande per aprire questo: forse '
       'permette un solo flusso alla volta',
     );
-    // Un attimo, perché la sorgente si accorga che il posto è libero.
+    // A moment, for the source to notice that the slot is free.
     Timer(const Duration(seconds: 1), () {
       _rescuing = false;
       if (!_disposed && main.channel != null) unawaited(main.retryNow());
     });
   }
 
-  /// Un canale già in un riquadro non si apre due volte: si scambia.
+  /// A channel already in a tile is not opened twice: it is swapped.
   bool _divert(ChannelNode c) {
     final tile = tileOf(c);
     if (tile == null || main.channel?.key == c.key) return false;
@@ -327,8 +329,8 @@ class PipSession extends ChangeNotifier {
 
   static final _limits = <String, int?>{};
 
-  /// Il limite dichiarato da un accesso Xtream Codes. Si chiede una volta
-  /// sola; per le altre playlist non c'è modo di saperlo.
+  /// The limit declared by an Xtream Codes account. It is asked only once; for
+  /// other playlists there is no way to know.
   static Future<int?> xtreamLimit(ChannelVariant v) async {
     final login = XtreamLogin.fromStream(v.entry.streamUrl);
     if (login == null || !XtreamLogin.isSource(v.source.location)) return null;
@@ -341,7 +343,7 @@ class PipSession extends ChangeNotifier {
       );
       return _limits[id] = account.maxConnections;
     } on XtreamException {
-      return null; // non si sa: si prova
+      return null; // unknown: give it a try
     }
   }
 }

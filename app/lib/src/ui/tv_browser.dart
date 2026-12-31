@@ -16,11 +16,11 @@ import 'guide_page.dart' show formatSpan;
 import 'home_page.dart' show ChannelLogo;
 import 'tv_scope.dart';
 
-/// Elenco sopra il video, per il telecomando: gruppi a sinistra, canali in
-/// mezzo, a destra che cosa fa il canale evidenziato.
+/// List over the video, for the remote control: groups on the left, channels in
+/// the middle, and on the right what the highlighted channel is showing.
 ///
-/// Disegna solo le righe che si vedono, e l'evidenziazione è un numero e non
-/// il focus: scorre svelto anche con decine di migliaia di canali.
+/// It only draws the visible rows, and the highlight is a number and not the
+/// focus: it scrolls quickly even with tens of thousands of channels.
 class TvBrowser extends StatefulWidget {
   const TvBrowser({
     super.key,
@@ -39,22 +39,22 @@ class TvBrowser extends StatefulWidget {
   final LibraryController library;
   final PlaybackController playback;
 
-  /// Il canale chiede il PIN: niente programma in chiaro.
+  /// The channel asks for the PIN: no programme in clear.
   final bool Function(ChannelNode) locked;
   final ValueChanged<ChannelNode> onWatch;
 
-  /// Opzioni, da mostrare vicino al punto dato.
+  /// Options, to show near the given point.
   final void Function(ChannelNode channel, Offset at) onChannelMenu;
   final void Function(GroupNode group, Offset at) onGroupMenu;
 
-  /// Menù rapido: c'è anche come voce, per i telecomandi senza ☰.
+  /// Quick menu: it is also there as an entry, for remote controls without ☰.
   final VoidCallback onMenu;
 
-  /// Playlist, gruppi, numeri e VPN (`null` dove non si può).
+  /// Playlists, groups, numbers and VPN (`null` where not possible).
   final VoidCallback? onManage;
   final VoidCallback onSearch;
 
-  /// Torna al video (`null` = non c'è niente in visione).
+  /// Back to the video (`null` = nothing is being watched).
   final VoidCallback? onClose;
 
   @override
@@ -82,7 +82,7 @@ class _Entry {
   final GroupNode? group;
   final int? list;
 
-  /// Mostra dei canali (le altre voci sono comandi).
+  /// Shows channels (the other entries are commands).
   bool get opens =>
       kind == _Kind.all ||
       kind == _Kind.favorites ||
@@ -101,16 +101,16 @@ class TvBrowserState extends State<TvBrowser> {
   int _group = 0;
   int _channel = 0;
 
-  /// Il gruppo evidenziato si apre un attimo dopo, non a ogni passo.
+  /// The highlighted group opens a moment later, not at every step.
   Timer? _open;
 
-  /// Gruppo aperto all'arrivo: ci si torna se non si sceglie niente.
+  /// Group open on arrival: it goes back there if nothing is chosen.
   late final List<String> _oldPath = lib.groupPath;
   late final int? _oldList = lib.favoriteListId;
   late final bool _oldEverything = lib.showsEverything;
   bool _chosen = false;
 
-  /// Si è già premuto qualcosa.
+  /// Something has already been pressed.
   bool _moved = false;
 
   @override
@@ -149,7 +149,7 @@ class TvBrowserState extends State<TvBrowser> {
         _Kind.group,
         g.name,
         depth: depth,
-        // Chiuso o aperto: si cambia dalle opzioni (OK tenuto premuto).
+        // Collapsed or expanded: changed from the options (OK held down).
         icon: lib.subgroups(g).isEmpty
             ? null
             : lib.isClosed(g)
@@ -207,7 +207,7 @@ class TvBrowserState extends State<TvBrowser> {
         _ => false,
       },
     );
-    // Su un comando (Menù, Cerca) si resta dove si è.
+    // On a command (Menu, Search) it stays where it is.
     if (_group >= _groups.length || !_onGroups || _groups[_group].opens) {
       _group = open < 0 ? 0 : open;
     }
@@ -219,7 +219,7 @@ class TvBrowserState extends State<TvBrowser> {
     final wasEmpty = _channels.isEmpty;
     setState(() {
       _read();
-      // Le liste sono arrivate adesso: si parte dai canali.
+      // The lists have just arrived: start from the channels.
       if (wasEmpty && _channels.isNotEmpty && !_moved) _onGroups = false;
       final i = _channels.indexWhere((c) => c.key == key);
       _channel = i < 0 ? _playingIndex() : i;
@@ -245,7 +245,7 @@ class TvBrowserState extends State<TvBrowser> {
   void _move(int delta) => setState(() {
     if (!_onGroups) {
       if (_channels.isEmpty) return;
-      // Un passo alla volta si fa il giro; a pagine ci si ferma in fondo.
+      // One step at a time it goes round; by pages it stops at the end.
       _channel = delta.abs() == 1
           ? (_channel + delta) % _channels.length
           : (_channel + delta).clamp(0, _channels.length - 1);
@@ -315,7 +315,7 @@ class TvBrowserState extends State<TvBrowser> {
     }
   }
 
-  /// OK tenuto premuto, ☰ o → : che cosa si può fare con la voce.
+  /// OK held down, ☰ or →: what can be done with the entry.
   void _options() {
     final box = context.findRenderObject()! as RenderBox;
     final at = box.localToGlobal(
@@ -332,12 +332,12 @@ class TvBrowserState extends State<TvBrowser> {
     }
   }
 
-  /// Indietro: vero se c'era qualcosa da chiudere.
+  /// Back: true if there was something to close.
   bool back() {
     final close = widget.onClose;
     if (close == null) return false;
     _open?.cancel();
-    // Solo uno sguardo: i canali accanto restano quelli di prima.
+    // Just a look: the channels beside stay those from before.
     if (!_chosen) {
       switch (_oldList) {
         case final id?:
@@ -355,7 +355,7 @@ class TvBrowserState extends State<TvBrowser> {
     return true;
   }
 
-  /// Dopo una ricerca: subito sui risultati.
+  /// After a search: straight to the results.
   void showChannels() {
     if (_channels.isNotEmpty) setState(() => _onGroups = false);
   }
@@ -370,7 +370,7 @@ class TvBrowserState extends State<TvBrowser> {
     final scheme = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     final channel = _channels.elementAtOrNull(_channel);
-    // Su uno schermo stretto c'è posto solo per l'elenco.
+    // On a narrow screen there is only room for the list.
     final size = MediaQuery.sizeOf(context).width;
     final wide = size >= 800;
     return RemoteTarget(
@@ -386,7 +386,7 @@ class TvBrowserState extends State<TvBrowser> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ColoredBox(
-              // Quasi pieno: si legge sopra qualsiasi video.
+              // Almost opaque: readable over any video.
               color: scheme.surface.withValues(alpha: 0.95),
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -705,7 +705,7 @@ class TvBrowserState extends State<TvBrowser> {
   }
 }
 
-/// Quanto è passato del programma in onda.
+/// How much of the programme on air has passed.
 class TvProgress extends StatelessWidget {
   const TvProgress(this.programme, {super.key, this.now = DateTime.now});
 
@@ -729,7 +729,7 @@ class TvProgress extends StatelessWidget {
   }
 }
 
-/// Fondo per il testo sopra il video.
+/// Background for the text over the video.
 class _Plate extends StatelessWidget {
   const _Plate({required this.child});
 

@@ -4,10 +4,10 @@
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 
-/// Come confrontare il titolo.
+/// How to compare the title.
 enum TitleMatch { contains, startsWith, exact }
 
-/// Ricerca nella guida: maiuscole e accenti non contano.
+/// Guide search: case and accents do not count.
 final class ProgrammeQuery {
   ProgrammeQuery(
     this.text, {
@@ -18,13 +18,13 @@ final class ProgrammeQuery {
   final String text;
   final TitleMatch match;
 
-  /// Anche in sottotitolo e trama (solo con [TitleMatch.contains]).
+  /// In subtitle and plot too (only with [TitleMatch.contains]).
   final bool everywhere;
   final String _wanted;
 
   static const _normalizer = NameNormalizer();
 
-  /// Testo da confrontare: senza maiuscole, accenti e spazi doppi.
+  /// Text to compare: without upper case, accents and double spaces.
   static String fold(String s) =>
       _normalizer.fold(s).replaceAll(RegExp(r'\s+'), ' ').trim();
 

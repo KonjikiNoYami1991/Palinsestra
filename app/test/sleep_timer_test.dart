@@ -49,7 +49,7 @@ void main() {
       async.elapse(const Duration(seconds: 2));
       expect(t.warning, isTrue);
 
-      // "Rimanda": 15 minuti in più, niente avviso.
+      // "Postpone": 15 more minutes, no warning.
       t.snooze();
       expect(t.warning, isFalse);
       expect(t.remaining, greaterThan(const Duration(minutes: 15)));
@@ -119,13 +119,13 @@ void main() {
       p.play(_channel());
       async.flushMicrotasks();
 
-      // Spento: nessuna domanda anche dopo molte ore.
+      // Off: no question even after many hours.
       async.elapse(const Duration(hours: 10));
       expect(idle.asking, isFalse);
 
       idle.after = const Duration(hours: 2);
       async.elapse(const Duration(hours: 1));
-      idle.activity(); // attività: si ricomincia a contare
+      idle.activity(); // activity: counting starts again
       async.elapse(const Duration(hours: 1, minutes: 59));
       expect(idle.asking, isFalse);
       async.elapse(const Duration(seconds: 90));
@@ -134,12 +134,12 @@ void main() {
       expect(idle.asking, isFalse);
       expect(p.channel, isNotNull);
 
-      // Nessuna risposta: la riproduzione si ferma.
+      // No answer: playback stops.
       async.elapse(const Duration(hours: 2, minutes: 1));
       expect(idle.asking, isFalse);
       expect(p.channel, isNull);
 
-      // Senza canale non chiede niente.
+      // Without a channel it asks nothing.
       async.elapse(const Duration(hours: 5));
       expect(idle.asking, isFalse);
       idle.dispose();

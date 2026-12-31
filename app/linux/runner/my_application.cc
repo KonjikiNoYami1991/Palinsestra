@@ -18,18 +18,18 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
-  // Canale "palinsestra/window": mini lettore sempre in primo piano.
+  // "palinsestra/window" channel: mini player always on top.
   FlMethodChannel* window_channel;
   GtkWindow* window;
-  // Barra del titolo dei desktop che la vogliono dentro la finestra (GNOME e
-  // simili); negli altri la disegna il gestore delle finestre.
+  // Title bar for desktops that want it inside the window (GNOME and the like); on the others the
+  // window manager draws it.
   GtkHeaderBar* header_bar;
   GtkCssProvider* title_style;
   gboolean mini;
   gint saved_width;
   gint saved_height;
   gboolean on_top;
-  // Tema scuro scelto nel desktop, prima che l'app imponga il suo.
+  // Dark theme chosen in the desktop, before the app imposes its own.
   gboolean prefers_dark;
 };
 
@@ -40,8 +40,7 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
-// Mini lettore: finestra 16:9 piccola e sopra le altre, poi ritorno alla
-// dimensione di prima.
+// Mini player: small 16:9 window above the others, then back to the previous size.
 static void set_mini_player(MyApplication* self, gboolean on) {
   GtkWindow* window = self->window;
   if (on && !self->mini) {
@@ -57,14 +56,14 @@ static void set_mini_player(MyApplication* self, gboolean on) {
   }
 }
 
-// Finestra sopra le altre, dove il desktop lo permette (can_keep_above).
+// Window above the others, where the desktop allows it (can_keep_above).
 static void set_always_on_top(MyApplication* self, gboolean on) {
   self->on_top = on;
   if (!self->mini) gtk_window_set_keep_above(self->window, on);
 }
 
-// Il desktop lascia all'app decidere di stare sopra le altre finestre: su
-// Wayland mai, su X11 quasi sempre (non con i3, per esempio).
+// The desktop lets the app decide to stay above other windows: never on Wayland, almost always on
+// X11 (not with i3, for example).
 static gboolean can_keep_above(MyApplication* self) {
 #ifdef GDK_WINDOWING_X11
   GdkScreen* screen = gtk_window_get_screen(self->window);
@@ -76,11 +75,11 @@ static gboolean can_keep_above(MyApplication* self) {
   return FALSE;
 }
 
-// Il desktop mette titolo e pulsanti in una barra disegnata dall'app.
+// The desktop puts title and buttons in a bar drawn by the app.
 static gboolean wants_header_bar() {
 #ifdef GDK_WINDOWING_WAYLAND
-  // Compositor che non disegna barre: senza la nostra, GTK ne mette una sua
-  // senza canale né colori.
+  // Compositor that draws no bars: without ours, GTK adds one of its own with neither channel nor
+  // colours.
   GdkDisplay* display = gdk_display_get_default();
   if (GDK_IS_WAYLAND_DISPLAY(display) &&
       !gdk_wayland_display_prefers_ssd(display)) {
@@ -96,8 +95,8 @@ static gboolean wants_header_bar() {
   return FALSE;
 }
 
-// Il tema GTK del desktop è scuro. Serve dove il portale non lo dice (Xfce,
-// MATE, LXQt): si guarda il colore di fondo, non il nome, che non basta.
+// The desktop's GTK theme is dark. Needed where the portal does not say it (Xfce, MATE, LXQt): the
+// background colour is checked, not the name, which is not enough.
 static gboolean system_theme_dark(MyApplication* self) {
   if (self->prefers_dark) return TRUE;
   g_autofree gchar* name = nullptr;
@@ -126,7 +125,7 @@ static void theme_changed_cb(MyApplication* self) {
                                   nullptr, nullptr, nullptr);
 }
 
-// Lo schermo intero può toglierlo anche il desktop, con le sue scorciatoie.
+// The desktop can leave full screen too, with its own shortcuts.
 static gboolean window_state_cb(MyApplication* self,
                                 GdkEventWindowState* event) {
   if ((event->changed_mask & GDK_WINDOW_STATE_FULLSCREEN) != 0 &&
@@ -137,7 +136,7 @@ static gboolean window_state_cb(MyApplication* self,
   return FALSE;
 }
 
-// Titolo e colori della barra. FALSE se manca qualcosa.
+// Title and colours of the bar. FALSE if something is missing.
 static gboolean set_title_bar(MyApplication* self, FlValue* bar) {
   FlValue* line = fl_value_lookup_string(bar, "line");
   FlValue* title = fl_value_lookup_string(bar, "title");
@@ -149,7 +148,7 @@ static gboolean set_title_bar(MyApplication* self, FlValue* bar) {
       background == nullptr || foreground == nullptr || dark == nullptr) {
     return FALSE;
   }
-  // Anche senza barra nostra: molti gestori di finestre lo seguono.
+  // Even without a bar of ours: many window managers follow it.
   g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme",
                static_cast<gboolean>(fl_value_get_bool(dark)), nullptr);
   gtk_window_set_title(self->window, fl_value_get_string(line));
@@ -161,7 +160,7 @@ static gboolean set_title_bar(MyApplication* self, FlValue* bar) {
   g_autofree gchar* css = g_strdup_printf(
       "headerbar.palinsestra { background: #%06x; color: #%06x;"
       " border: none; box-shadow: none; }"
-      // Alcuni temi danno a testo e pulsanti colori loro.
+      // Some themes give text and buttons colours of their own.
       "headerbar.palinsestra .title, headerbar.palinsestra .subtitle,"
       "headerbar.palinsestra button.titlebutton { color: #%06x;"
       " text-shadow: none; -gtk-icon-shadow: none; }",
@@ -193,7 +192,7 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
     g_autoptr(FlValue) ok = fl_value_new_bool(TRUE);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(ok));
   } else if (is_bool && (mini || awake || on_top || present)) {
-    // Falso se il desktop non permette di stare sopra le altre finestre.
+    // False if the desktop does not allow staying above other windows.
     gboolean done = TRUE;
     if (present) {
       gtk_window_present(self->window);
@@ -224,7 +223,7 @@ static void my_application_activate(GApplication* application) {
   g_object_get(gtk_settings_get_default(), "gtk-application-prefer-dark-theme",
                &self->prefers_dark, nullptr);
 
-  // Per barre e pannelli che non risalgono alla voce nel menù.
+  // For bars and panels that do not trace back to the menu entry.
   g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
   if (exe != nullptr) {
     g_autofree gchar* folder = g_path_get_dirname(exe);
@@ -241,13 +240,13 @@ static void my_application_activate(GApplication* application) {
     self->header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_header_bar_set_title(self->header_bar, "Palinsestra");
     gtk_header_bar_set_show_close_button(self->header_bar, TRUE);
-    // Sempre alta uguale, con o senza il programma sotto il canale.
+    // Always the same height, with or without the programme under the channel.
     gtk_header_bar_set_has_subtitle(self->header_bar, TRUE);
     GtkStyleContext* style =
         gtk_widget_get_style_context(GTK_WIDGET(self->header_bar));
     gtk_style_context_add_class(style, "palinsestra");
     self->title_style = gtk_css_provider_new();
-    // Per tutto lo schermo: altrimenti non varrebbe per titolo e pulsanti.
+    // For the whole screen: otherwise it would not apply to title and buttons.
     gtk_style_context_add_provider_for_screen(
         gdk_screen_get_default(), GTK_STYLE_PROVIDER(self->title_style),
         GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);

@@ -5,9 +5,9 @@ import 'package:m3u_core/m3u_core.dart';
 
 import 'duplicates.dart';
 
-/// Riassunto leggero di una voce, per capire cosa cambia tra un
-/// aggiornamento e l'altro. **Non** è una copia della playlist: dell'URL si
-/// tiene solo un'impronta (niente credenziali salvate in chiaro).
+/// Light summary of an entry, to tell what changes from one update to the next.
+/// It is **not** a copy of the playlist: of the URL only a hash is kept (no
+/// credentials saved in clear).
 class EntrySummary {
   const EntrySummary({
     required this.title,
@@ -19,13 +19,14 @@ class EntrySummary {
 
   final String title;
 
-  /// Posizione tra le voci con lo stesso titolo (come `VariantKey.ordinal`).
+  /// Position among the entries with the same title (like
+  /// `VariantKey.ordinal`).
   final int ordinal;
   final String urlHash;
   final String? group;
   final String? tvgId;
 
-  /// Riassunti di tutte le voci di [doc], in ordine.
+  /// Summaries of all the entries of [doc], in order.
   static List<EntrySummary> ofDocument(M3uDocument doc) {
     final seen = <String, int>{};
     return [
@@ -44,10 +45,10 @@ class EntrySummary {
   String toString() => 'EntrySummary($title#$ordinal, $group)';
 }
 
-/// Impronta (FNV-1a a 64 bit, in esadecimale) dell'URL normalizzato.
+/// Hash (64-bit FNV-1a, in hexadecimal) of the normalised URL.
 String urlFingerprint(String url) {
   final key = streamUrlKey(url) ?? '';
-  // Due metà da 32 bit: funziona anche dove gli interi non sono a 64 bit.
+  // Two 32-bit halves: it also works where integers are not 64-bit.
   var h1 = 0x811c9dc5, h2 = 0x050c5d1f;
   for (final c in key.codeUnits) {
     h1 = ((h1 ^ c) * 0x01000193) & 0xffffffff;
@@ -57,19 +58,19 @@ String urlFingerprint(String url) {
       h2.toRadixString(16).padLeft(8, '0');
 }
 
-/// Tipo di cambiamento di un canale tra due aggiornamenti.
+/// Kind of change of a channel between two updates.
 enum ChangeKind {
   added,
   removed,
 
-  /// Stesso canale, indirizzo dello stream diverso.
+  /// Same channel, different stream address.
   url,
 
-  /// Stesso canale, spostato in un altro gruppo.
+  /// Same channel, moved to another group.
   group,
 }
 
-/// Un canale cambiato; [before]/[after] valgono solo per [ChangeKind.group].
+/// A changed channel; [before]/[after] only apply to [ChangeKind.group].
 class ChannelChange {
   const ChannelChange(this.kind, this.title, {this.before, this.after});
 
@@ -113,7 +114,7 @@ class ChannelChange {
   String toString() => 'ChannelChange(${kind.name}, $title)';
 }
 
-/// Differenze tra due aggiornamenti della stessa playlist.
+/// Differences between two updates of the same playlist.
 class PlaylistChanges {
   const PlaylistChanges({
     this.added = 0,
@@ -128,7 +129,7 @@ class PlaylistChanges {
   final int urlChanged;
   final int groupChanged;
 
-  /// Al più [maxDetails] voci (per non far crescere l'archivio).
+  /// At most [maxDetails] entries (so the database does not grow).
   final List<ChannelChange> details;
 
   static const maxDetails = 200;
@@ -138,7 +139,7 @@ class PlaylistChanges {
 
   int get total => added + removed + urlChanged + groupChanged;
 
-  /// Confronto per titolo e posizione tra i doppi (come le regole).
+  /// Comparison by title and position among doubles (like the rules).
   factory PlaylistChanges.between(
     List<EntrySummary> before,
     List<EntrySummary> after,
@@ -195,7 +196,7 @@ class PlaylistChanges {
       'PlaylistChanges(+$added -$removed url:$urlChanged gruppo:$groupChanged)';
 }
 
-/// Un aggiornamento registrato nella cronologia di una sorgente.
+/// An update recorded in a source's history.
 class ChangeRecord {
   const ChangeRecord(this.id, this.sourceId, this.at, this.changes);
 

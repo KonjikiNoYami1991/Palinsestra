@@ -42,7 +42,7 @@ final class SourceProfile {
   String toString() => 'SourceProfile($id, $name, $sources)';
 }
 
-/// Il profilo che corrisponde alle playlist accese ora, se c'è.
+/// The profile matching the playlists on right now, if any.
 SourceProfile? activeProfile(
   List<SourceProfile> profiles,
   Set<String> enabled,

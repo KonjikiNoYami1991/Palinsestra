@@ -6,29 +6,30 @@ import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 
-/// Canale dell'app che arriva da un Palinsestra Server.
+/// App channel that comes from a Palinsestra Server.
 typedef ServerChannel = ({Uri base, String channelId, String sourceId});
 
-/// Un server collegato, con il token dei player.
+/// A linked server, with the players' token.
 typedef ConnectedServer = ({ServerChannel target, String name, String token});
 
-/// Fine di un programma, anche se la guida non la dice.
+/// End of a programme, even if the guide does not say it.
 DateTime programmeEnd(EpgProgramme p) =>
     p.stop ?? p.start.add(EpgStore.fallbackDuration);
 
-/// Registra le trasmissioni sul server da cui arriva il canale.
+/// Records programmes on the server the channel comes from.
 ///
-/// Per guardare basta il token dei player; per registrare ne serve un altro,
-/// che il server dà a chi ha quello di amministrazione: lo si chiede quando si
-/// collega il server, o la prima volta che si registra. Nel portachiavi resta
-/// solo quello per registrare, legato all'indirizzo per cui è stato dato.
+/// The players' token is enough for watching; recording takes another one,
+/// which the server gives to whoever has the administration token: it is asked
+/// for when linking the server, or the first time something is recorded. Only
+/// the recording one stays in the keychain, tied to the address it was given
+/// for.
 final class ServerRecorder {
   const ServerRecorder(this.backend);
 
   final Backend backend;
 
-  /// Il server del canale (`null` se non arriva da un server). Conta solo lo
-  /// **stesso** canale: la variante preferita e quelle del failover sicuro.
+  /// The channel's server (`null` if it does not come from a server). Only the
+  /// **same** channel counts: the preferred variant and those of safe failover.
   static ServerChannel? channelOf(ChannelNode channel) {
     final first = channel.primary;
     for (final v in [first, ...channel.failoverCandidates(first)]) {
@@ -39,8 +40,8 @@ final class ServerRecorder {
     return null;
   }
 
-  /// Server collegati e accesi. Non tutte le playlist che hanno quella forma
-  /// arrivano da un server Palinsestra: lo dicono i loro canali.
+  /// Servers linked and on. Not all playlists with that shape come from a
+  /// Palinsestra server: their channels tell.
   Future<List<ConnectedServer>> servers() async {
     final latest = backend.latest;
     final out = <ConnectedServer>[];
@@ -78,7 +79,7 @@ final class ServerRecorder {
         : null;
   }
 
-  /// Una registrazione finita, da guardare.
+  /// A finished recording, to watch.
   static ChannelNode asChannel(ServerRecording r) {
     final title = r.title.replaceAll(RegExp(r'[\x00-\x1f]+'), ' ');
     final seconds = r.stop.difference(r.start).inSeconds;
@@ -102,9 +103,9 @@ final class ServerRecorder {
         .first;
   }
 
-  /// Accesso già autorizzato (`null`: va chiesto il token).
+  /// Access already authorised (`null`: the token must be asked for).
   Future<ServerAdmin?> accessTo(ServerChannel target) async {
-    // Lo stesso server può arrivare da più playlist (anche derivate).
+    // The same server can come from several playlists (derived ones too).
     for (final id in {
       target.sourceId,
       for (final s in backend.latest?.sources ?? const <PlaylistSource>[]) s.id,
@@ -120,7 +121,7 @@ final class ServerRecorder {
     return null;
   }
 
-  /// Prova [token] e, se il server lo accetta, lo salva. Lancia
+  /// Tries [token] and, if the server accepts it, saves it. Throws
   /// [ServerLinkException].
   Future<ServerAdmin> authorize(ServerChannel target, String token) async {
     var admin = ServerAdmin(target.base, token.trim());
@@ -130,7 +131,7 @@ final class ServerRecorder {
         .firstOrNull;
     final login = source == null ? null : await _login(source);
     if (login != null) {
-      // Un server vecchio non lo conosce: si tiene quello scritto.
+      // An old server does not know it: the typed one is kept.
       final control = await ServerLink.askControl(
         target.base,
         admin.token,
@@ -151,11 +152,11 @@ final class ServerRecorder {
         ),
       );
 
-  /// Permesso arrivato già collegando il server.
+  /// Permission that already came when linking the server.
   Future<void> remember(String sourceId, Uri base, String control) =>
       _remember(sourceId, ServerAdmin(base, control));
 
-  /// La registrazione, in programma o in corso, proprio di [p].
+  /// The recording, scheduled or in progress, of exactly [p].
   static ServerRecording? find(
     Iterable<ServerRecording> all,
     ServerChannel target,
@@ -166,7 +167,7 @@ final class ServerRecorder {
       if (r.channelId != target.channelId || !(r.scheduled || r.recording)) {
         continue;
       }
-      // Se la trasmissione era già in onda, l'inizio è quello del comando.
+      // If the programme was already on air, the start is that of the command.
       final sameStart =
           r.start.difference(p.start).abs() <= close ||
           (r.start.isAfter(p.start) && r.start.isBefore(programmeEnd(p)));
@@ -177,7 +178,7 @@ final class ServerRecorder {
     return null;
   }
 
-  /// Registra [p]: dall'inizio, o da adesso se è già in onda.
+  /// Records [p]: from the start, or from now if it is already on air.
   static Future<List<ServerRecording>> record(
     ServerAdmin admin,
     ServerChannel target,

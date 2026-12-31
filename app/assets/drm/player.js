@@ -2,21 +2,22 @@
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
 
-// Lettore dei canali protetti. La decifrazione è tutta del modulo DRM ufficiale del browser (EME);
-// l'app comanda da un WebSocket locale e fa da tramite verso la sorgente (drm_gateway.dart).
+// Player for protected channels. Decryption belongs entirely to the browser's official DRM module
+// (EME); the app sends commands over a local WebSocket and acts as a go-between towards the source
+// (drm_gateway.dart).
 
 const video = document.getElementById('video');
 const note = document.getElementById('note');
 const text = document.getElementById('text');
 const start = document.getElementById('start');
-// "?browser": pagina aperta nel browser, che ha bisogno dei suoi comandi.
+// "?browser": page opened in the browser, which needs its own controls.
 const standalone = location.search === '?browser';
 const base = new URL('.', location.href).href;
 
 let socket = null;
-let current = null; // ultimo comando "open"
+let current = null; // last "open" command
 let player = null;
-let turn = Promise.resolve(); // apre e chiude un flusso alla volta
+let turn = Promise.resolve(); // opens and closes one stream at a time
 
 function say(message, withButton = false) {
   text.textContent = message || '';
@@ -37,7 +38,7 @@ const base64 = (bytes) => {
   return btoa(s);
 };
 
-/** Ogni richiesta passa dall'app, che aggiunge le intestazioni della sorgente. */
+/** Every request goes through the app, which adds the source's headers. */
 function route(open, type, request) {
   const RequestType = shaka.net.NetworkingEngine.RequestType;
   request.uris = request.uris.map((uri) => {
@@ -63,7 +64,7 @@ function route(open, type, request) {
   }
 }
 
-/** Gli indirizzi relativi del manifest partono da quello vero, non da quello locale. */
+/** The manifest's relative addresses start from the real one, not from the local one. */
 function restore(type, response) {
   const real = response.headers['x-final-url'];
   if (real) {
@@ -97,7 +98,7 @@ function report(error) {
   const e = error && error.detail ? error.detail : error;
   if (!e || e.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
   if (e.severity === shaka.util.Error.Severity.RECOVERABLE) return;
-  // Mai indirizzi: possono contenere credenziali.
+  // Never addresses: they may contain credentials.
   const status = e.category === shaka.util.Error.Category.NETWORK || e.code === 6007
     ? httpStatus(e) : null;
   send('error', { code: e.code || 0, status });
@@ -114,7 +115,7 @@ async function unload() {
   if (player) {
     const old = player;
     player = null;
-    // Una chiusura che non finisce non deve fermare il canale dopo.
+    // A close that never finishes must not block the next channel.
     await Promise.race([old.destroy(), new Promise((r) => setTimeout(r, 2000))]);
   }
 }
@@ -155,7 +156,7 @@ async function play() {
     say('');
   } catch (e) {
     if (e.name !== 'NotAllowedError') return;
-    // Il browser vuole un clic prima di far sentire l'audio.
+    // The browser wants a click before it plays audio.
     say('Il browser aspetta un tuo clic per far partire il video.', true);
     send('blocked');
   }
@@ -170,7 +171,7 @@ function setAspect(name) {
   const ratio = { wide: '16 / 9', classic: '4 / 3' }[name];
   video.style.objectFit = { fill: 'cover' }[name] || (ratio || name === 'stretch' ? 'fill' : 'contain');
   video.style.aspectRatio = ratio || '';
-  // Con un rapporto fisso il riquadro si adatta alla finestra, senza uscire.
+  // With a fixed ratio the frame adapts to the window, without overflowing.
   const [w, h] = ratio ? ratio.split(' / ') : [];
   video.style.width = ratio ? `min(100vw, calc(100vh * ${w} / ${h}))` : '100%';
   video.style.height = ratio ? 'auto' : '100%';
@@ -216,7 +217,7 @@ function goLive() {
 const commands = {
   open(open) {
     current = open;
-    // Si aspetta solo la chiusura di prima, mai che un canale lento si apra.
+    // Only the previous close is awaited, never a slow channel opening.
     turn = turn.then(unload).then(() => { if (current === open) load(open); });
   },
   stop() {
@@ -249,11 +250,11 @@ function connect() {
     if (run) run(message);
   };
   socket.onclose = () => {
-    // App chiusa, o canale aperto in un'altra pagina: qui si smette.
+    // App closed, or channel opened in another page: this one stops.
     current = null;
     turn = turn.then(unload);
     say('Palinsestra non è più collegata. Puoi chiudere questa pagina.');
-    // Dove il browser lo permette si chiude da sola, così non se ne accumulano.
+    // Where the browser allows it the page closes itself, so they do not pile up.
     window.close();
   };
 }

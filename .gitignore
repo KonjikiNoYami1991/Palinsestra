@@ -21,18 +21,19 @@ venv/
 *.egg-info/
 .pytest_cache/
 
-# Dati locali / cache
+# Local data / caches
 *.sqlite
 *.db
 cache/
 *.log
 .env
 
-# Programma della VPN compilato (vpn/)
+# Compiled VPN program (vpn/)
 /vpn/palinsestra-vpn
 /vpn/palinsestra-vpn.exe
 tv/webos/build/
 
-# Già compilate da altri: si scaricano dai siti di origine (tools/deps.sh, CMakeLists di Windows)
+# Compiled by others: downloaded from their original sites (tools/deps.sh, the Windows
+# CMakeLists)
 /third_party/media_kit/
 /third_party/libmpv/

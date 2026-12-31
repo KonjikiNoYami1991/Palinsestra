@@ -9,13 +9,13 @@ import 'lcn.dart';
 import 'list_history.dart';
 import 'list_library.dart';
 
-/// Errore da mostrare a chi sta gestendo le playlist: mai con indirizzi.
+/// Error to show to whoever is managing the playlists: never with addresses.
 class RemoteRefused implements Exception {
   const RemoteRefused(this.message);
   final String message;
 }
 
-/// [keys] con in testa quelle di [first] che esistono ancora.
+/// [keys] with those of [first] that still exist at the front.
 List<T> ordered<T>(List<T> keys, List<T> first) {
   final there = {...keys};
   return [
@@ -26,11 +26,12 @@ List<T> ordered<T>(List<T> keys, List<T> first) {
   ];
 }
 
-/// Nuovo inizio dell'ordine di [keys] con [key] al posto [to] (-1 = in fondo).
+/// New beginning of the order of [keys] with [key] at place [to] (-1 = at the
+/// end).
 ///
-/// Un ordine è l'elenco delle sole voci portate in testa, fino all'ultima
-/// toccata: le altre seguono la playlist, e quelle nuove finiscono in fondo da
-/// sole. Come in `tv/webos/service/view.js`.
+/// An order is the list of only the entries brought to the front, up to the
+/// last one touched: the others follow the playlist, and new ones end up at the
+/// end by themselves. As in `tv/webos/service/view.js`.
 List<T> placed<T>(List<T> keys, List<T> first, T key, int to) {
   final now = ordered(keys, first);
   final from = now.indexOf(key);
@@ -44,7 +45,7 @@ List<T> placed<T>(List<T> keys, List<T> first, T key, int to) {
   return shortest(keys, now.sublist(0, max(kept, max(from, end) + 1)));
 }
 
-/// Toglie dalla fine di [all] ciò che è già nell'ordine di [keys].
+/// Removes from the end of [all] what is already in the order of [keys].
 List<T> shortest<T>(List<T> keys, List<T> all) {
   var n = all.length;
   while (n > 0) {
@@ -55,34 +56,34 @@ List<T> shortest<T>(List<T> keys, List<T> all) {
   return all.sublist(0, n);
 }
 
-/// Gruppi e canali delle playlist visti da un altro dispositivo: che cosa
-/// mostrare e in che ordine. Usa le stesse scelte dell'interfaccia dell'app
-/// (importazione, ordine dei gruppi e dei canali, numeri), così le modifiche
-/// si vedono da tutt'e due le parti.
+/// Groups and channels of the playlists as seen from another device: what to
+/// show and in which order. It uses the same choices as the app's interface
+/// (import, order of groups and channels, numbers), so edits show on both
+/// sides.
 class RemoteView {
   RemoteView(this.library, this.lcn);
 
   final ListLibrary library;
   final Lcn lcn;
 
-  /// Scelta della VPN da mostrare accanto a un bersaglio (`{}` se non c'è).
+  /// VPN choice to show next to a target (`{}` if there is none).
   Map<String, Object?> Function(String? target)? ruleOf;
 
-  /// Cronologia delle versioni; `null` se qui non c'è.
+  /// Version history; `null` if there is none here.
   ListHistory? history;
 
-  /// Playlist in ordine LCN: identificativo → ordine e gruppi (`pathKey`)
-  /// riordinati poi a mano.
+  /// Playlists in LCN order: identifier → order and groups (`pathKey`) later
+  /// reordered by hand.
   final lists = <String, ({String sort, Set<String> manual})>{};
 
   static const _sep = GroupNode.pathKeySeparator;
   static const _page = 200;
 
-  /// Ultima anteprima: con un listone rifarla a ogni pagina sarebbe lento.
+  /// Last preview: with a huge list redoing it for every page would be slow.
   ({String id, DateTime? at, ImportPreview preview})? _last;
 
-  /// Gruppi rinominati dalle regole automatiche: `pathKey` nella playlist →
-  /// chiave e nome in libreria. Per ogni playlist, rifatti a ogni lettura.
+  /// Groups renamed by the automatic rules: `pathKey` in the playlist → key and
+  /// name in the library. For each playlist, redone at every read.
   final _renamed = <String, Map<String, ({String key, String name})>>{};
 
   Future<void> _readRules(String id, ImportPreview preview) async {
@@ -93,7 +94,7 @@ class RemoteView {
     };
   }
 
-  /// Dove va la maggior parte dei canali di [g], se non resta dov'è.
+  /// Where most of the channels of [g] go, if it does not stay where it is.
   static ({String key, String name})? _renaming(
     List<SourceRule> rules,
     ImportGroup g,
@@ -112,7 +113,7 @@ class RemoteView {
         : (key: key, name: builder.splitGroupPathFor(group).last);
   }
 
-  /// Chiave di [g] nell'ordine dei gruppi.
+  /// Key of [g] in the group order.
   String _slotKey(String id, ImportGroup g) =>
       (_renamed[id]?[g.pathKey]?.key ?? g.pathKey).split(_sep).last;
 
@@ -138,7 +139,7 @@ class RemoteView {
 
   String sortOf(String id) => lists[id]?.sort ?? 'list';
 
-  // ----------------------------------------------------------------- letture
+  // ------------------------------------------------------------------- reads
 
   Future<ImportPreview> _preview(String id) async {
     final at = library.statusOf(id)?.updatedAt;
@@ -157,8 +158,8 @@ class RemoteView {
     return preview;
   }
 
-  /// La cartella della libreria con i gruppi della playlist: la radice, o
-  /// quella della playlist se le sorgenti restano separate.
+  /// The library folder with the playlist's groups: the root, or the playlist's
+  /// own if the sources stay separate.
   GroupNode? _base(String id) {
     final root = library.library?.root;
     if (root == null) return null;
@@ -186,8 +187,8 @@ class RemoteView {
       : preview.root.allGroups.where((g) => g.pathKey == pathKey).firstOrNull ??
             (throw const RemoteRefused('Questo gruppo non c\'è più'));
 
-  /// I canali sciolti di un gruppo che ha anche sottogruppi stanno in una
-  /// riga a parte, con la sua chiave e il separatore in fondo.
+  /// The loose channels of a group that also has subgroups are in a row apart,
+  /// with its key and the separator at the end.
   static String _pathOf(String key) =>
       key.endsWith(_sep) ? key.substring(0, key.length - 1) : key;
 
@@ -196,7 +197,7 @@ class RemoteView {
     final g = _group(preview, parent);
     final selection = ImportSelection(preview, await library.sourceFilter(id));
     final own = g.items.length;
-    // Una regola può dare lo stesso nome a più gruppi.
+    // A rule can give several groups the same name.
     final byKey = <String, List<ImportGroup>>{};
     for (final c in g.groups) {
       (byKey[_slotKey(id, c)] ??= []).add(c);
@@ -288,7 +289,7 @@ class RemoteView {
     };
   }
 
-  /// Bersaglio e nome di un gruppo per la VPN; `null` se è nascosto.
+  /// Target and name of a group for the VPN; `null` if it is hidden.
   (String, String)? groupTarget(String id, String key) {
     final node = _node(id, _pathOf(key));
     final target = node == null ? null : RouteTarget.group(node);
@@ -316,8 +317,8 @@ class RemoteView {
           key: c.key.value,
           name: c.name,
           number: library.numberOf(c),
-          // In ordine LCN, chi non ha un numero del digitale terrestre né uno
-          // scelto a mano: solo sul web, solo sul satellite o non riconosciuto.
+          // In LCN order, whoever has neither a digital terrestrial number nor
+          // one chosen by hand: web-only, satellite-only or not recognised.
           nolcn:
               table != null &&
               _numberOf(c, table) == null &&
@@ -327,8 +328,8 @@ class RemoteView {
           shown: true,
         ),
     ];
-    // Un gruppo nascosto non è in libreria, e nemmeno un canale nascosto: si
-    // vedono almeno i nomi, in fondo.
+    // A hidden group is not in the library, and neither is a hidden channel: at
+    // least their names are shown, at the end.
     final whole = all.isEmpty;
     final selection = whole
         ? null
@@ -369,10 +370,10 @@ class RemoteView {
 
   static String _text(Object? v) => v is String ? v : '';
 
-  // --------------------------------------------------------------- sincronia
+  // -------------------------------------------------------------------- sync
 
-  /// I nomi di gruppi e canali della playlist, com'è scritta: gli stessi che
-  /// vede un altro dispositivo.
+  /// The names of the playlist's groups and channels, as written: the same ones
+  /// another device sees.
   static ({
     Map<String, String> groups,
     Map<VariantKey, ({String group, String name})> channels,
@@ -393,7 +394,7 @@ class RemoteView {
     return (groups: groups, channels: channels);
   }
 
-  /// Canali di [g] nell'ordine di partenza: della playlist, o LCN.
+  /// Channels of [g] in the initial order: the playlist's, or LCN.
   static List<ChannelNode> _natural(GroupNode g, LcnTable? table) {
     int first(ChannelNode c) => c.variants.map((v) => v.order).reduce(min);
     final all = [
@@ -406,8 +407,8 @@ class RemoteView {
   static VariantKey _head(ChannelNode c) =>
       c.variants.reduce((a, b) => a.order <= b.order ? a : b).key;
 
-  /// Che cosa si vede della playlist e in che ordine, come campi di una
-  /// `ListRecord`. Ciò che non si può sapere manca.
+  /// What is shown of the playlist and in which order, as fields of a
+  /// `ListRecord`. What cannot be known is missing.
   Future<ListRecord> choices(String id) async {
     final out = <String, Object?>{'sort': sortOf(id)};
     final ImportPreview preview;
@@ -476,7 +477,7 @@ class RemoteView {
     return out;
   }
 
-  /// Applica i campi di [r] che ci sono: il contrario di [choices].
+  /// Applies the fields of [r] that are present: the opposite of [choices].
   Future<void> choose(String id, ListRecord r) async {
     if (r['sort'] case final String s when s != sortOf(id)) await sort(id, s);
     final preview = await _preview(id);
@@ -484,7 +485,7 @@ class RemoteView {
     if (r['hidden'] case final List<Object?> hidden) {
       final old = await library.sourceFilter(id);
       final now = ImportSelection(preview, old);
-      // Le scelte sui singoli canali di un gruppo visibile restano.
+      // The choices on single channels of a visible group stay.
       final all = <String, Set<VariantKey>>{}, on = <String>{};
       for (final g in [preview.root, ...preview.root.allGroups]) {
         for (final i in g.items) {
@@ -562,9 +563,9 @@ class RemoteView {
     }
   }
 
-  // --------------------------------------------------------------- modifiche
+  // ------------------------------------------------------------------- edits
 
-  /// I gruppi che il fornitore aggiungerà si vedono da soli?
+  /// Do the groups the provider will add show by themselves?
   Future<void> fresh(String id, bool shown) async {
     final now = await library.sourceFilter(id);
     final policy = shown ? NewGroupPolicy.include : NewGroupPolicy.exclude;
@@ -575,7 +576,7 @@ class RemoteView {
     );
   }
 
-  /// Mostra o nasconde un canale di `group`, con le sue versioni.
+  /// Shows or hides a channel of `group`, with its versions.
   Future<void> _showChannel(
     String id,
     String group,
@@ -607,8 +608,7 @@ class RemoteView {
     );
   }
 
-  /// Mostra o nasconde un gruppo, tutti quelli trovati con `q`, o un canale di
-  /// `group`.
+  /// Shows or hides a group, all those found with `q`, or a channel of `group`.
   Future<void> show(String id, Map<String, Object?> data) async {
     if (data['group'] case final String group) {
       return _showChannel(id, group, _text(data['key']), data['shown'] == true);
@@ -631,7 +631,7 @@ class RemoteView {
     );
   }
 
-  /// Porta un gruppo, o un canale di `group`, al posto `to` (-1 = in fondo).
+  /// Takes a group, or a channel of `group`, to place `to` (-1 = at the end).
   Future<void> place(String id, Map<String, Object?> data) async {
     final key = _text(data['key']);
     final reset = data['reset'] == true;
@@ -698,8 +698,8 @@ class RemoteView {
     });
   }
 
-  /// Ordine di partenza dei canali: `list` o un LCN, come `lcn:it/lazio`.
-  /// Toglie quello a mano.
+  /// Initial order of the channels: `list` or an LCN, like `lcn:it/lazio`. It
+  /// removes the manual one.
   Future<void> sort(String id, String sort) async {
     if (sort != 'list' && !Lcn.isLcn(sort)) {
       throw const RemoteRefused('Ordine non valido');
@@ -712,7 +712,7 @@ class RemoteView {
     if (base == null) return;
     final numbers = {...library.numbers};
     if (old != null) {
-      // Solo i numeri messi da qui: quelli scritti a mano restano.
+      // Only the numbers set from here: those typed by hand stay.
       for (final c in base.allChannels) {
         if (numbers[c.key.value] == _numberOf(c, old)) {
           numbers.remove(c.key.value);
@@ -724,7 +724,7 @@ class RemoteView {
     await library.setChannelOrders({
       for (final g in _all(base)) g.pathKey: const [],
     });
-    // Ora i gruppi sono di nuovo come nella playlist.
+    // Now the groups are as in the playlist again.
     final fresh = _base(id);
     if (now == null || fresh == null) return;
     await library.setChannelOrders({
@@ -734,7 +734,7 @@ class RemoteView {
     });
   }
 
-  /// Dopo un aggiornamento numera i canali nuovi delle playlist in ordine LCN.
+  /// After an update it numbers the new channels of the playlists in LCN order.
   Future<void> follow() async {
     final orders = <String, List<ChannelKey>>{};
     final numbers = {...library.numbers};
@@ -780,7 +780,7 @@ class RemoteView {
     }
   }
 
-  /// Prima i canali con un numero, in ordine; poi gli altri com'erano.
+  /// First the channels with a number, in order; then the others as they were.
   static List<ChannelKey> _byNumber(GroupNode g, LcnTable table) {
     final all = [
       for (final (i, c) in g.channels.indexed)
@@ -790,7 +790,7 @@ class RemoteView {
   }
 }
 
-/// Riga della pagina: un gruppo, o i canali sciolti di quello aperto.
+/// Row of the page: a group, or the loose channels of the open one.
 class _Row {
   const _Row({
     required this.key,

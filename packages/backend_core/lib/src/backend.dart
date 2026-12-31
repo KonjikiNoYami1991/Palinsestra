@@ -14,23 +14,22 @@ import 'epg_coverage.dart';
 import 'programme_query.dart';
 import 'services.dart';
 
-/// Crea i servizi **dentro** l'isolate di lavoro. Riceve il portachiavi
-/// remoto (le credenziali restano nell'isolate principale).
+/// Creates the services **inside** the worker isolate. It receives the remote
+/// keychain (credentials stay in the main isolate).
 ///
-/// Deve essere una funzione di primo livello o statica, oppure una closure
-/// che cattura solo valori trasferibili tra isolate.
+/// It must be a top-level or static function, or a closure that only captures
+/// values transferable between isolates.
 typedef ServicesFactory = AppServices Function(CredentialVault credentials);
 
-/// Stato della libreria dopo un giro di aggiornamento, calcolato
-/// nell'isolate di lavoro (albero compreso) e copiato nell'interfaccia.
-/// Contenuto dell'editor di una figlia.
+/// State of the library after an update round, computed in the worker isolate
+/// (tree included) and copied to the interface. Content of a child's editor.
 typedef EditorContent = ({
   List<EditorRow> rows,
 
-  /// Problemi trovati dal validatore.
+  /// Problems found by the validator.
   List<EditorIssue> issues,
 
-  /// Vero se c'è una guida: solo allora si controllano i `tvg-id`.
+  /// True if there is a guide: only then are the `tvg-id`s checked.
   bool guideLoaded,
 
   String? undoLabel,
@@ -46,26 +45,26 @@ final class LibraryUpdate {
     required this.statuses,
   });
 
-  /// Numero progressivo: lo stesso giro può arrivare due volte (risultato
-  /// della chiamata ed evento del pianificatore), si applica una volta sola.
+  /// Sequence number: the same round can arrive twice (result of the call and
+  /// event of the scheduler), it is applied only once.
   final int seq;
 
-  /// Albero ricostruito; `null` se le playlist non sono cambiate.
+  /// Rebuilt tree; `null` if the playlists have not changed.
   final ChannelLibrary? library;
 
-  /// Errori di questo giro, per sorgente (già senza credenziali).
+  /// Errors of this round, by source (credentials already removed).
   final Map<String, String> errors;
   final List<PlaylistSource> sources;
   final Map<String, SourceStatus> statuses;
 }
 
-/// Liste dei preferiti (nel loro ordine) e canali di ciascuna.
+/// Favourites lists (in their order) and the channels of each.
 typedef Favorites = ({
   List<FavoriteList> lists,
   Map<int, List<ChannelKey>> channels,
 });
 
-/// Un doppione in forma leggera per l'interfaccia (senza l'albero).
+/// A duplicate in a light form for the interface (without the tree).
 final class DuplicateView {
   const DuplicateView(this.id, this.reason, this.members);
 
@@ -110,20 +109,19 @@ final class DuplicateItem {
   final String source;
   final String url;
 
-  /// Da nascondere con "Nascondi i doppioni".
+  /// To hide with "Hide duplicates".
   final bool extra;
 }
 
-/// Chiave di una richiesta "in onda / successivo".
+/// Key of an "on air / next" request.
 typedef NowNextKey = ({String tvgId, Duration shift});
 
-/// Accesso agli archivi e ai pianificatori, che girano in un isolate
-/// separato: SQLite ha un'API sincrona e le importazioni EPG o le playlist
-/// grandi bloccherebbero l'interfaccia.
+/// Access to the databases and schedulers, which run in a separate isolate:
+/// SQLite has a synchronous API, and EPG imports or large playlists would block
+/// the interface.
 ///
-/// Tutte le chiamate sono asincrone. Il portachiavi resta qui (i plugin di
-/// sistema vivono nell'isolate principale): l'isolate di lavoro lo usa con
-/// messaggi.
+/// All calls are asynchronous. The keychain stays here (system plugins live in
+/// the main isolate): the worker isolate uses it through messages.
 final class Backend {
   Backend._(
     this._port,
@@ -135,8 +133,8 @@ final class Backend {
     _port.handler = _onMessage;
   }
 
-  /// Avvia l'isolate di lavoro e vi crea i servizi con [open]. Gli errori
-  /// non legati a una chiamata finiscono in [log].
+  /// Starts the worker isolate and creates the services in it with [open].
+  /// Errors not tied to a call end up in [log].
   static Future<Backend> spawn(
     ServicesFactory open, {
     required CredentialVault credentials,
@@ -185,7 +183,7 @@ final class Backend {
 
   static void _logToStderr(String message) => stderr.writeln(message);
 
-  /// Portachiavi vero (isolate principale).
+  /// Real keychain (main isolate).
   final CredentialVault credentials;
 
   final _ready = Completer<void>();
@@ -197,51 +195,51 @@ final class Backend {
   bool _closed = false;
   bool _shut = false;
 
-  /// Aggiornamenti della libreria (anche quelli dei giri periodici).
+  /// Library updates (those of the periodic rounds too).
   Stream<LibraryUpdate> get libraryUpdates => _libraryUpdates.stream;
 
-  /// Giri dei pianificatori EPG.
+  /// Rounds of the EPG schedulers.
   Stream<EpgRefreshEvent> get epgEvents => _epgEvents.stream;
 
-  /// Ultimo aggiornamento ricevuto (`null` prima del primo giro).
+  /// Last update received (`null` before the first round).
   LibraryUpdate? get latest => _latest;
 
-  /// Esegue [fn] nell'isolate di lavoro e ne restituisce il risultato.
+  /// Runs [fn] in the worker isolate and returns its result.
   ///
-  /// [fn] e il risultato devono essere trasferibili tra isolate: niente
-  /// porte, archivi o oggetti di Flutter catturati per sbaglio. Attenzione:
-  /// una closure si porta dietro anche le variabili usate da **altre**
-  /// closure dello stesso blocco; nel dubbio, crearla in una funzione a sé.
+  /// [fn] and the result must be transferable between isolates: no ports,
+  /// databases or Flutter objects captured by mistake. Careful: a closure also
+  /// carries along the variables used by **other** closures of the same block;
+  /// when in doubt, create it in a function of its own.
   Future<T> run<T>(FutureOr<T> Function(AppServices services) fn) =>
       _call((w) => fn(w.services));
 
-  /// Primo giro: carica le playlist e avvia i pianificatori.
+  /// First round: loads the playlists and starts the schedulers.
   Future<LibraryUpdate> start() => _update((w) => w.start());
 
-  /// "Aggiorna ora" (una sorgente o tutte).
+  /// "Update now" (one source or all).
   Future<LibraryUpdate> refreshNow({String? sourceId}) =>
       _update((w) => w.refreshNow(sourceId));
 
-  /// Salva una sorgente e restituisce l'elenco aggiornato.
+  /// Saves a source and returns the updated list.
   Future<List<PlaylistSource>> saveSource(PlaylistSource source) => _call((w) {
     w.services.library.saveSource(source);
     return w.services.library.sources();
   });
 
-  /// Rimuove una sorgente, la sua cache, le sue guide EPG e le credenziali.
+  /// Removes a source, its cache, its EPG guides and its credentials.
   Future<LibraryUpdate> removeSource(
     String id, {
     Map<String, Set<int>> removeFromChildren = const {},
   }) => _update((w) => w.removeSource(id, removeFromChildren));
 
-  /// Preferiti attuali.
-  /// Proxy, attese e User-Agent, qui e nell'isolate degli archivi.
+  /// Current favourites. Proxy, timeouts and User-Agent, here and in the
+  /// databases' isolate.
   Future<void> setNetwork(NetworkOptions options) {
     NetworkOptions.current = options;
     return _call((_) => NetworkOptions.current = options);
   }
 
-  /// VPN accesa, spenta o ferma, qui e nell'isolate degli archivi.
+  /// VPN on, off or stopped, here and in the databases' isolate.
   Future<void> setRoutes(NetworkRoutes routes) {
     NetworkOptions.routes = routes;
     return _call((_) => NetworkOptions.routes = routes);
@@ -249,7 +247,7 @@ final class Backend {
 
   Future<Favorites> favorites() => _call((w) => w.favorites());
 
-  /// Nuova lista di preferiti (in fondo); restituisce il suo id e lo stato.
+  /// New favourites list (at the end); returns its id and the state.
   Future<({int id, Favorites favorites})> createFavoriteList(String name) =>
       _call((w) {
         final id = w.services.library.createFavoriteList(name);
@@ -271,28 +269,28 @@ final class Backend {
   Future<Favorites> setFavoriteOrder(int listId, List<ChannelKey> order) =>
       _favorites((s) => s.setFavoriteOrder(listId, order));
 
-  /// Sostituisce tutti i canali della lista.
+  /// Replaces all the channels of the list.
   Future<Favorites> setFavorites(int listId, List<ChannelKey> channels) =>
       _favorites((s) => s.setFavorites(listId, channels));
 
-  /// Ordine personalizzato dei canali di un gruppo (`GroupNode.pathKey`;
-  /// lista vuota = ordine della playlist). L'albero si ricostruisce.
+  /// Custom order of a group's channels (`GroupNode.pathKey`; empty list =
+  /// playlist order). The tree is rebuilt.
   Future<LibraryUpdate> setCustomOrder(
     String groupPathKey,
     List<ChannelKey> order,
   ) => setCustomOrders({groupPathKey: order});
 
-  /// Come [setCustomOrder], per più gruppi: l'albero si rifà una volta sola.
+  /// Like [setCustomOrder], for several groups: the tree is redone only once.
   Future<LibraryUpdate> setCustomOrders(Map<String, List<ChannelKey>> orders) =>
       _update((w) {
         w.services.library.setCustomOrders(orders);
         return w.rebuild();
       });
 
-  // ------------------------------------- importazione parziale e doppioni
+  // ---------------------------------------- partial import and duplicates
 
-  /// Anteprima della playlist [sourceId] (già caricata) rispetto al resto
-  /// della libreria; `null` se la playlist non è disponibile.
+  /// Preview of playlist [sourceId] (already loaded) with respect to the rest
+  /// of the library; `null` if the playlist is not available.
   Future<ImportPreview?> importPreview(String sourceId) => _call((w) {
     final pl = w.loaded(sourceId);
     if (pl == null) return null;
@@ -303,14 +301,14 @@ final class Backend {
   Future<SourceFilter> sourceFilter(String sourceId) =>
       _call((w) => w.services.library.sourceFilter(sourceId));
 
-  /// Salva la scelta d'importazione di [sourceId] e ricostruisce l'albero.
+  /// Saves the import choice of [sourceId] and rebuilds the tree.
   Future<LibraryUpdate> setSourceFilter(String sourceId, SourceFilter filter) =>
       _update((w) {
         w.services.library.setSourceFilter(sourceId, filter);
         return w.rebuild();
       });
 
-  /// Doppioni della libreria attuale, esclusi quelli "tenuti separati".
+  /// Duplicates of the current library, except those "kept separate".
   Future<List<DuplicateView>> duplicates() => _call(
     (w) => [
       for (final d in findDuplicates(
@@ -321,18 +319,18 @@ final class Backend {
     ],
   );
 
-  /// Nasconde o rimostra voci (pulizia doppioni); l'albero si ricostruisce.
+  /// Hides or shows entries again (duplicate cleanup); the tree is rebuilt.
   Future<LibraryUpdate> setHidden(Set<VariantKey> keys, bool hidden) =>
       _update((w) {
         w.services.library.setHidden(keys, hidden);
         return w.rebuild();
       });
 
-  /// "Tieni separati" un doppione (o annulla).
+  /// "Keep separate" a duplicate (or undo it).
   Future<void> setDuplicateDismissed(String id, bool dismissed) =>
       _call((w) => w.services.library.setDuplicateDismissed(id, dismissed));
 
-  /// Voci nascoste, con il nome della sorgente (per "Rimostra").
+  /// Hidden entries, with the name of the source (for "Show again").
   Future<List<({VariantKey key, String source})>> hiddenVariants() => _call((
     w,
   ) {
@@ -344,13 +342,13 @@ final class Backend {
     ];
   });
 
-  // ------------------------------------------------ gestore delle playlist
+  // ------------------------------------------------------ playlist manager
 
-  /// Aggiornamenti con cambiamenti della sorgente [sourceId], dal più recente.
+  /// Updates with changes of source [sourceId], most recent first.
   Future<List<ChangeRecord>> changeHistory(String sourceId) =>
       _call((w) => w.services.library.changeHistory(sourceId));
 
-  /// Copertura della guida EPG per le voci visibili di [sourceId].
+  /// EPG guide coverage for the visible entries of [sourceId].
   Future<EpgCoverage> epgCoverage(String sourceId, DateTime now) => _call((w) {
     final epg = w.services.epg;
     return computeEpgCoverage(
@@ -369,8 +367,8 @@ final class Backend {
     );
   });
 
-  /// Statistiche della playlist [sourceId] (`null` se non è caricata):
-  /// sull'originale, con le voci rimaste in libreria e gli ultimi controlli.
+  /// Statistics of playlist [sourceId] (`null` if it is not loaded): on the
+  /// original, with the entries left in the library and the last checks.
   Future<PlaylistStats?> sourceStats(String sourceId) => _call((w) {
     final pl = w.loaded(sourceId);
     if (pl == null) return null;
@@ -388,15 +386,15 @@ final class Backend {
     );
   });
 
-  /// Ultimi esiti dei controlli di salute di [sourceId].
+  /// Last results of the health checks of [sourceId].
   Future<Map<VariantKey, HealthRecord>> health(String sourceId) =>
       _call((w) => w.services.library.health(sourceId));
 
-  /// Salva esiti di controlli di salute.
+  /// Saves health check results.
   Future<void> saveHealth(Map<VariantKey, ProbeResult> results) =>
       _call((w) => w.services.library.saveHealth(results));
 
-  /// Canali delle guide caricate (per scegliere un abbinamento a mano).
+  /// Channels of the loaded guides (to choose a match by hand).
   Future<List<GuideChannel>> guideChannels() => _call(
     (w) => [
       for (final c in w.services.epg.channels())
@@ -404,18 +402,19 @@ final class Backend {
     ],
   );
 
-  /// Abbina (id) o scollega (`null`) voci alla guida; l'albero si ricostruisce.
+  /// Matches (id) or unlinks (`null`) entries to the guide; the tree is
+  /// rebuilt.
   Future<LibraryUpdate> setEpgLinks(Map<VariantKey, String?> links) =>
       _update((w) {
         w.services.library.setEpgLinks(links);
         return w.rebuild();
       });
 
-  /// Regole automatiche di [sourceId].
+  /// Automatic rules of [sourceId].
   Future<List<SourceRule>> sourceRules(String sourceId) =>
       _call((w) => w.services.library.sourceRules(sourceId));
 
-  /// Salva le regole automatiche di [sourceId] e ricostruisce l'albero.
+  /// Saves the automatic rules of [sourceId] and rebuilds the tree.
   Future<LibraryUpdate> setSourceRules(
     String sourceId,
     List<SourceRule> rules,
@@ -424,11 +423,11 @@ final class Backend {
     return w.rebuild();
   });
 
-  /// Scelte attuali di [sourceId] (per l'esportazione).
+  /// Current choices of [sourceId] (for exporting).
   Future<SourceChoices> choices(String sourceId) =>
       _call((w) => w.services.library.choices(sourceId));
 
-  /// Ripristina o importa le scelte di [sourceId] (annullabile).
+  /// Restores or imports the choices of [sourceId] (can be undone).
   Future<LibraryUpdate> setChoices(
     String sourceId,
     SourceChoices choices, {
@@ -438,7 +437,7 @@ final class Backend {
     return w.rebuild();
   });
 
-  /// Nomi dei gruppi originali di [sourceId] (aiuto per scrivere le regole).
+  /// Names of the original groups of [sourceId] (help for writing rules).
   Future<List<String>> sourceGroups(String sourceId) => _call((w) {
     final pl = w.loaded(sourceId);
     if (pl == null) return const <String>[];
@@ -449,13 +448,13 @@ final class Backend {
     ];
   });
 
-  // ------------------------------------------------- playlist derivate
+  // ------------------------------------------------- derived playlists
 
-  /// Riepilogo di tutte le playlist derivate (figlia → riepilogo).
+  /// Summary of all derived playlists (child → summary).
   Future<Map<String, DerivedSummary>> derivedFamily() =>
       _call((w) => w.services.library.derivedSummaries());
 
-  /// Crea una figlia di [parents] e la riempie subito.
+  /// Creates a child of [parents] and fills it at once.
   Future<LibraryUpdate> createDerived({
     required String id,
     required String name,
@@ -471,8 +470,8 @@ final class Backend {
     return w.refreshNow(id);
   });
 
-  /// Cambia le madri o la scelta "segue / copia ferma" di una figlia. Una
-  /// madre tolta lascia le sue voci come copie autonome.
+  /// Changes the parents or the "following / frozen copy" choice of a child. A
+  /// removed parent leaves its entries as independent copies.
   Future<LibraryUpdate> updateDerived(
     String id, {
     bool? follow,
@@ -493,7 +492,7 @@ final class Backend {
     return w.refreshDue();
   });
 
-  /// Approva o scarta le voci in attesa con indice in [indexes].
+  /// Approves or discards the pending entries whose index is in [indexes].
   Future<LibraryUpdate> resolvePending(
     String id,
     Set<int> indexes, {
@@ -511,7 +510,7 @@ final class Backend {
     return w.refreshDue();
   });
 
-  /// Conflitti della voce [index] risolti col valore della madre.
+  /// Conflicts of entry [index] resolved with the parent's value.
   Future<LibraryUpdate> takeParentValues(String id, int index) => _update((w) {
     final lib = w.services.library;
     final st = lib.derivedState(id);
@@ -525,27 +524,27 @@ final class Backend {
     return w.refreshDue();
   });
 
-  // ------------------------------------------- cronologia delle versioni
+  // ----------------------------------------------------- version history
 
-  /// Chi fa le modifiche, per la cronologia. Vale per tutto ciò che si chiama
-  /// dentro [as]; fuori vale [author].
+  /// Who makes the changes, for the history. It applies to everything called
+  /// inside [as]; outside, [author] applies.
   static R as<R>(String who, R Function() body) =>
       runZoned(body, zoneValues: {_authorKey: who});
   static const _authorKey = #palinsestraAuthor;
   static String? get currentAuthor => Zone.current[_authorKey] as String?;
 
-  /// Chi usa questo dispositivo.
+  /// Whoever uses this device.
   String? author;
 
-  /// Versioni di [target], dalla più recente.
+  /// Versions of [target], most recent first.
   Future<List<HistoryVersion>> versions(HistoryScope scope, String target) =>
       _call((w) => w.services.library.history.versions(scope, target));
 
-  /// Dà un nome a una versione (vuoto = lo toglie): così non si cancella mai.
+  /// Gives a version a name (empty = removes it): that way it is never deleted.
   Future<void> nameVersion(int id, String name) =>
       _call((w) => w.services.library.history.rename(id, name));
 
-  /// Che cosa cambia da una versione a un'altra (`null` = com'è adesso).
+  /// What changes from one version to another (`null` = as it is now).
   Future<VersionDiff?> compareVersions(
     HistoryScope scope,
     String target,
@@ -554,15 +553,15 @@ final class Backend {
   ]) =>
       _call((w) => w.services.library.compareVersions(scope, target, from, to));
 
-  /// Canali di una versione dell'editor.
+  /// Channels of a version of the editor.
   Future<List<EditorRow>?> versionRows(String id, int version) => _call((w) {
     final st = w.services.library.editorVersion(id, version);
     return st == null ? null : editorRows(st);
   });
 
-  /// Rimette una playlist dell'editor com'era: è una modifica come le altre,
-  /// quindi si può annullare e resta in cronologia. `null` se la versione non
-  /// c'è più.
+  /// Puts an editor playlist back as it was: it is an edit like any other, so
+  /// it can be undone and stays in the history. `null` if the version no longer
+  /// exists.
   Future<LibraryUpdate?> restoreEditor(String id, int version) async {
     final done = await _call<bool>((w) {
       final lib = w.services.library;
@@ -577,8 +576,8 @@ final class Backend {
     return done ? _update((w) => w.refreshDue()) : null;
   }
 
-  /// Rimette impostazioni e scelte di una playlist. `keptLink`: il link è
-  /// rimasto quello di adesso, perché portava a un altro server.
+  /// Restores a playlist's settings and choices. `keptLink`: the link stayed
+  /// the current one, because it led to another server.
   Future<({LibraryUpdate update, bool keptLink})?> restorePlaylist(
     String id,
     int version,
@@ -600,7 +599,7 @@ final class Backend {
     return (update: update, keptLink: got.keptLink);
   }
 
-  /// Segna l'ordine di playlist, gruppi e canali, se è cambiato.
+  /// Records the order of playlists, groups and channels, if it has changed.
   Future<void> recordOrder(
     String user,
     Map<String, Object?> view, {
@@ -611,8 +610,8 @@ final class Backend {
         w.services.library.recordOrder(user, view, label: label, alone: alone),
   );
 
-  /// Rimette l'ordine di playlist e canali; `view` è la parte che tiene chi
-  /// mostra i canali.
+  /// Restores the order of playlists and channels; `view` is the part kept by
+  /// whoever shows the channels.
   Future<({LibraryUpdate update, Map<String, Object?> view, String label})?>
   restoreOrder(String user, int version) async {
     final got = await _call<(Map<String, Object?>, String)?>((w) {
@@ -626,7 +625,7 @@ final class Backend {
     return (update: update, view: got.$1, label: got.$2);
   }
 
-  /// Spazio occupato dalla cronologia e spazio massimo.
+  /// Space taken by the history and maximum space.
   Future<({int bytes, int limitMb})> historySpace() => _call((w) {
     final h = w.services.library.history;
     return (bytes: h.size, limitMb: h.limitMb);
@@ -637,7 +636,7 @@ final class Backend {
 
   // ------------------------------------------------------------ editor
 
-  /// Righe dell'editor di una figlia, con lo stato di annulla/ripeti.
+  /// Rows of a child's editor, with the undo/redo state.
   Future<EditorContent?> editorView(String id) => _call((w) {
     final st = w.services.library.derivedState(id);
     if (st == null) return null;
@@ -655,12 +654,12 @@ final class Backend {
     );
   });
 
-  /// Modifica una figlia con [op] (registrata per annulla/ripeti come
-  /// [label]). Se [op] fallisce non cambia nulla e l'errore torna qui.
-  /// Restituisce `null` se la modifica non ha cambiato niente.
+  /// Edits a child with [op] (recorded for undo/redo as [label]). If [op] fails
+  /// nothing changes and the error comes back here. Returns `null` if the edit
+  /// changed nothing.
   ///
-  /// La modifica va nella cronologia delle versioni: insieme a quelle appena
-  /// fatte o, con [alone], in una versione tutta sua.
+  /// The edit goes into the version history: together with those just made or,
+  /// with [alone], in a version all of its own.
   Future<LibraryUpdate?> editDerived(
     String id,
     String label,
@@ -685,11 +684,11 @@ final class Backend {
     return changed ? _update((w) => w.refreshDue()) : null;
   }
 
-  /// Testo della figlia (vista grezza).
+  /// Text of the child (raw view).
   Future<String?> derivedText(String id) =>
       _call((w) => w.services.library.derivedState(id)?.rawText);
 
-  /// Proposte di `tvg-id` dalla guida per le voci di una figlia.
+  /// `tvg-id` suggestions from the guide for a child's entries.
   Future<List<TvgSuggestion>> tvgSuggestions(String id) => _call((w) {
     final st = w.services.library.derivedState(id);
     if (st == null) return const <TvgSuggestion>[];
@@ -699,8 +698,8 @@ final class Backend {
     ], normalizer: w.services.library.loadRules().normalizer);
   });
 
-  /// Testo da esportare di una playlist, figlia o originale (senza
-  /// credenziali, salvo [withCredentials]). L'originale non cambia.
+  /// Text to export of a playlist, child or original (without credentials,
+  /// unless [withCredentials]). The original does not change.
   Future<String?> exportDerived(String id, {bool withCredentials = false}) =>
       _call((w) {
         final doc = w.documentOf(id);
@@ -709,7 +708,7 @@ final class Backend {
             : exportText(doc, withCredentials: withCredentials);
       });
 
-  /// Annulla ([redo] falso) o ripete l'ultima modifica di una figlia.
+  /// Undoes ([redo] false) or redoes the last edit of a child.
   Future<LibraryUpdate> undoEdit(String id, {bool redo = false}) =>
       _update((w) {
         final lib = w.services.library;
@@ -727,16 +726,17 @@ final class Backend {
         return w.refreshDue();
       });
 
-  /// Voci delle figlie venute da [parentId] (per il dialogo di rimozione).
+  /// Entries of the children that came from [parentId] (for the removal
+  /// dialog).
   Future<Map<String, List<({int index, String title})>>> entriesFromParent(
     String parentId,
   ) => _call((w) => w.services.library.entriesFromParent(parentId));
 
-  /// Si può collegare [parentId] come madre di [childId] (niente cicli)?
+  /// Can [parentId] be linked as a parent of [childId] (no cycles)?
   Future<bool> canAddParent(String childId, String parentId) =>
       _call((w) => w.services.library.canAddParent(childId, parentId));
 
-  /// Nuovo ordine (= priorità) delle sorgenti.
+  /// New order (= priority) of the sources.
   Future<LibraryUpdate> reorderSources(List<String> ids) => _update((w) {
     final lib = w.services.library;
     final byId = {for (final s in lib.sources()) s.id: s};
@@ -747,51 +747,51 @@ final class Backend {
     return w.rebuild();
   });
 
-  /// Modifica una sorgente: se cambia cosa si scarica la ricarica, altrimenti
-  /// ricostruisce solo l'albero (nome, abilitazione…).
+  /// Edits a source: if what is downloaded changes it reloads it, otherwise it
+  /// only rebuilds the tree (name, on/off…).
   Future<LibraryUpdate> editSource(PlaylistSource source) => _update((w) {
     final old = w.services.library.sources().where((s) => s.id == source.id);
     w.services.library.saveSource(source);
     if (old.isEmpty || !old.first.sameFetchAs(source)) {
       return w.refreshNow(source.id);
     }
-    // Accesa o spenta: va caricata o tolta subito, non al prossimo giro.
+    // On or off: it must be loaded or removed at once, not at the next round.
     if (old.first.enabled != source.enabled) return w.refreshDue();
     return w.rebuild();
   });
 
-  // ------------------------------------------------- profili di sorgenti
+  // ----------------------------------------------------- source profiles
 
   Future<List<SourceProfile>> profiles() =>
       _call((w) => w.services.library.profiles());
 
-  /// Crea (senza [id]) o modifica un profilo; restituisce l'id.
+  /// Creates (without [id]) or edits a profile; returns the id.
   Future<int> saveProfile(String name, Set<String> sources, {int? id}) =>
       _call((w) => w.services.library.saveProfile(name, sources, id: id));
 
   Future<void> removeProfile(int id) =>
       _call((w) => w.services.library.removeProfile(id));
 
-  /// Accende esattamente le playlist [ids] (un profilo, o un annullamento).
+  /// Turns on exactly the playlists [ids] (a profile, or an undo).
   Future<LibraryUpdate> setEnabledSources(Set<String> ids) => _update((w) {
     w.services.library.setEnabledSources(ids);
     return w.refreshDue();
   });
 
-  /// Confronto tra due playlist caricate (`null` se una manca).
+  /// Comparison between two loaded playlists (`null` if one is missing).
   Future<PlaylistComparison?> compareSources(String a, String b) => _call((w) {
     final pa = w.loaded(a), pb = w.loaded(b);
     return pa == null || pb == null ? null : PlaylistComparison.of(pa, pb);
   });
 
-  /// Playlist già presenti molto simili a [sourceId].
+  /// Playlists already present that are very similar to [sourceId].
   Future<List<PlaylistComparison>> sisters(String sourceId) => _call((w) {
     final p = w.loaded(sourceId);
     if (p == null) return const <PlaylistComparison>[];
     return findSisters(p, w.currentPlaylists(w.services.refresh.playlists));
   });
 
-  /// Programmi in onda e successivi per più canali, con una sola chiamata.
+  /// Programmes on air and next for several channels, with a single call.
   Future<Map<NowNextKey, NowNext>> nowNext(
     Iterable<NowNextKey> keys,
     DateTime at,
@@ -805,8 +805,8 @@ final class Backend {
     );
   }
 
-  /// Programmi di più canali nell'intervallo [[from], [to]), con una sola
-  /// chiamata (guida a griglia).
+  /// Programmes of several channels in the range [[from], [to]), with a single
+  /// call (grid guide).
   Future<Map<NowNextKey, List<EpgProgramme>>> programmes(
     Iterable<NowNextKey> keys,
     DateTime from,
@@ -827,8 +827,8 @@ final class Backend {
     );
   }
 
-  /// Cerca nella guida, dal programma più vicino. Gli orari sono quelli della
-  /// guida, senza il `tvg-shift` dei canali.
+  /// Searches the guide, nearest programme first. Times are the guide's,
+  /// without the channels' `tvg-shift`.
   Future<List<EpgProgramme>> searchProgrammes(
     ProgrammeQuery query,
     DateTime from,
@@ -849,19 +849,20 @@ final class Backend {
     );
   }
 
-  /// Guide EPG con il loro stato, in ordine di priorità.
+  /// EPG guides with their state, in order of priority.
   Future<List<EpgSource>> guides() =>
       _call((w) => w.services.epg.sourceInfos());
 
-  /// Salva una guida EPG e la scarica in sottofondo (l'esito arriva da
-  /// [epgEvents]). Le credenziali vanno già scritte nel portachiavi.
+  /// Saves an EPG guide and downloads it in the background (the outcome comes
+  /// from [epgEvents]). Credentials must already be written in the keychain.
   Future<void> saveGuide(EpgFeed feed) => _call((w) {
     w.services.epg.saveFeed(feed);
     unawaited(w.services.epgScheduler.refresh());
     return null;
   });
 
-  /// Elimina una guida EPG con programmi e credenziali; `false` se non c'è.
+  /// Deletes an EPG guide with its programmes and credentials; `false` if it
+  /// does not exist.
   Future<bool> removeGuide(String name) async {
     final found = await _removeGuide(name);
     if (found) await credentials.delete(AppServices.epgCredentialKey(name));
@@ -874,7 +875,7 @@ final class Backend {
     return true;
   });
 
-  /// Chiavi del portachiavi ancora in uso (sorgenti e guide EPG).
+  /// Keychain keys still in use (sources and EPG guides).
   Future<Set<String>> credentialKeys() => _call(
     (w) => {
       for (final s in w.services.library.sources()) ...[
@@ -886,7 +887,7 @@ final class Backend {
     },
   );
 
-  /// Chiude archivi e pianificatori, poi l'isolate.
+  /// Closes databases and schedulers, then the isolate.
   Future<void> close() async {
     if (_closed) return;
     try {
@@ -905,9 +906,8 @@ final class Backend {
         return w.favorites();
       });
 
-  /// Le operazioni che aggiornano la libreria restituiscono il numero del
-  /// giro; l'aggiornamento vero arriva prima, come evento (stessa porta,
-  /// messaggi in ordine).
+  /// Operations that update the library return the round number; the real
+  /// update arrives first, as an event (same port, messages in order).
   Future<LibraryUpdate> _update(
     FutureOr<int> Function(_BackendWorker w) fn,
   ) async {
@@ -922,7 +922,7 @@ final class Backend {
   Future<T> _call<T>(FutureOr<Object?> Function(_BackendWorker w) fn) async {
     if (_closed) throw StateError('Archivi già chiusi');
     final id = _nextCall++;
-    // Se il messaggio non è trasferibile, send() fallisce qui, subito.
+    // If the message is not transferable, send() fails here, at once.
     _toWorker.send(_Call(id, fn, currentAuthor ?? author));
     final done = Completer<Object?>();
     _calls[id] = done;
@@ -934,7 +934,7 @@ final class Backend {
       case _Ready():
         _ready.complete();
       case _Failure(id: -1, :final error, :final stack):
-        // Servizi non creati (es. archivio illeggibile).
+        // Services not created (e.g. unreadable database).
         _ready.completeError(error, StackTrace.fromString(stack));
         _closed = true;
         _isolate.kill(priority: Isolate.immediate);
@@ -951,10 +951,10 @@ final class Backend {
       case final _VaultRequest r:
         unawaited(_answerVault(r));
       case [final String error, final String? stack]:
-        // Errore non gestito nell'isolate di lavoro (non fatale).
+        // Unhandled error in the worker isolate (not fatal).
         _log('Errore negli archivi: $error\n${stack ?? ''}');
       case null:
-        // L'isolate è terminato.
+        // The isolate has ended.
         if (!_closed) _log('Isolate degli archivi terminato');
         if (!_ready.isCompleted) {
           _ready.completeError(StateError('Isolate degli archivi terminato'));
@@ -994,9 +994,9 @@ final class Backend {
   }
 }
 
-/// Lato isolate di lavoro: possiede servizi e archivi.
+/// Worker isolate side: it owns services and databases.
 final class _BackendWorker {
-  /// Annulla/ripeti di ogni figlia (per questa sessione).
+  /// Undo/redo of each child (for this session).
   final _histories = <String, EditHistory>{};
   EditHistory history(String id) => _histories.putIfAbsent(id, EditHistory.new);
 
@@ -1059,8 +1059,8 @@ final class _BackendWorker {
     return seq;
   }
 
-  /// Giro normale del pianificatore: carica le playlist appena accese
-  /// (dalla copia o con richiesta condizionale) e toglie quelle spente.
+  /// Normal round of the scheduler: loads playlists just turned on (from the
+  /// copy or with a conditional request) and removes those turned off.
   Future<int> refreshDue() async => _publish(await services.refresh.refresh());
 
   Future<int> refreshNow(String? sourceId) async =>
@@ -1073,7 +1073,7 @@ final class _BackendWorker {
     services.library.removeSource(id, removeFromChildren: removeFromChildren);
     services.loader.forget(id);
     services.media.forget(id);
-    // Anche le guide EPG dichiarate da quella playlist.
+    // Also the EPG guides declared by that playlist.
     for (final f in services.epg.feeds()) {
       if (f.name == 'playlist:$id' || f.name.startsWith('playlist:$id:')) {
         services.epg.removeSource(f.name);
@@ -1092,14 +1092,14 @@ final class _BackendWorker {
     );
   }
 
-  /// Albero attuale (costruito ora se non c'è ancora).
+  /// Current tree (built now if it does not exist yet).
   ChannelLibrary get library =>
       _library ??
       LibraryBuilder(services.library.loadRules())
           .build(currentPlaylists(services.refresh.playlists));
 
-  /// Le playlist caricate con i dati **attuali** delle sorgenti (nome,
-  /// priorità, abilitazione possono cambiare senza ricaricare).
+  /// The loaded playlists with the sources' **current** data (name, priority,
+  /// on/off can change without reloading).
   List<LoadedPlaylist> currentPlaylists(List<LoadedPlaylist> loaded) {
     final byId = {for (final s in services.library.sources()) s.id: s};
     return [
@@ -1108,7 +1108,7 @@ final class _BackendWorker {
     ];
   }
 
-  /// Documento di una playlist: la figlia salvata o l'originale caricato.
+  /// A playlist's document: the saved child or the loaded original.
   M3uDocument? documentOf(String id) =>
       services.library.derivedState(id)?.document ?? loaded(id)?.document;
 
@@ -1117,7 +1117,7 @@ final class _BackendWorker {
           .where((p) => p.source.id == sourceId)
           .firstOrNull;
 
-  /// Ricostruisce l'albero con le playlist attuali (regole cambiate).
+  /// Rebuilds the tree with the current playlists (rules changed).
   int rebuild() {
     _library = null;
     return _publish(
@@ -1136,8 +1136,8 @@ final class _BackendWorker {
     await services.close();
   }
 
-  /// Manda all'interfaccia lo stato dopo un giro (una volta per giro) e ne
-  /// restituisce il numero.
+  /// Sends the interface the state after a round (once per round) and returns
+  /// its number.
   int _publish(RefreshEvent e) {
     if (identical(e, _lastEvent)) return _seq;
     _lastEvent = e;
@@ -1164,8 +1164,8 @@ final class _BackendWorker {
     return _seq;
   }
 
-  /// Cronologia degli aggiornamenti: confronta le playlist ricaricate con
-  /// il riassunto precedente. Un errore qui non deve fermare la libreria.
+  /// Update history: compares the reloaded playlists with the previous summary.
+  /// An error here must not stop the library.
   void _recordChanges(RefreshEvent e) {
     if (e.changed.isEmpty) return;
     for (final p in e.playlists) {
@@ -1176,27 +1176,26 @@ final class _BackendWorker {
           EntrySummary.ofDocument(p.document),
         );
       } on Object {
-        // Cronologia persa per questo giro: pazienza.
+        // History lost for this round: never mind.
       }
     }
   }
 
-  /// Ogni quanto riscaricare la guida di una playlist: come la playlist, ma
-  /// tra 3 e 12 ore (le guide sono grandi e cambiano poche volte al giorno).
+  /// How often to download a playlist's guide again: like the playlist, but
+  /// between 3 and 12 hours (guides are large and change a few times a day).
   static Duration _guideInterval(Duration? playlist) {
     const min = Duration(hours: 3), max = Duration(hours: 12);
     if (playlist == null || playlist > max) return max;
     return playlist < min ? min : playlist;
   }
 
-  /// Le guide dichiarate dalle playlist (`url-tvg` / `x-tvg-url`) diventano
-  /// sorgenti EPG. Eventuali credenziali vanno nel portachiavi.
+  /// The guides declared by the playlists (`url-tvg` / `x-tvg-url`) become EPG
+  /// sources. Any credentials go to the keychain.
   Future<void> _syncEpgFeeds(List<LoadedPlaylist> playlists) async {
     final epg = services.epg;
     final known = {for (final f in epg.feeds()) f.name: f};
-    // Una figlia ripete le guide delle madri: la stessa guida non si
-    // scarica due volte.
-    // Indirizzi confrontati con schema e host senza maiuscole.
+    // A child repeats its parents' guides: the same guide is not downloaded
+    // twice. Addresses are compared with lower-case scheme and host.
     final locations = <String, String>{
       for (final f in known.values) streamUrlKey(f.location) ?? '': f.name,
     };
@@ -1204,7 +1203,7 @@ final class _BackendWorker {
     for (final p in playlists) {
       final raw = declaredEpgUrls(p.document.headerAttributes);
       if (raw == null) continue;
-      // Alcune playlist ne elencano più di una, separate da virgole.
+      // Some playlists list more than one, separated by commas.
       final urls = raw
           .split(',')
           .map((s) => s.trim())
@@ -1242,9 +1241,9 @@ final class _BackendWorker {
   }
 }
 
-/// Guide dichiarate nell'intestazione di una playlist: `url-tvg`, oppure
-/// `x-tvg-url` se manca; i nomi degli attributi si confrontano senza
-/// maiuscole (`URL-TVG` vale come `url-tvg`). `null` se non ce ne sono.
+/// Guides declared in a playlist's header: `url-tvg`, or `x-tvg-url` if it is
+/// missing; attribute names are compared case-insensitively (`URL-TVG` counts
+/// as `url-tvg`). `null` if there are none.
 String? declaredEpgUrls(Map<String, String> header) {
   String? find(String name) {
     for (final e in header.entries) {
@@ -1258,11 +1257,11 @@ String? declaredEpgUrls(Map<String, String> header) {
   return find('url-tvg') ?? find('x-tvg-url');
 }
 
-/// Indirizzo da scaricare (http, https, ftp, ftps) e non un file?
+/// Address to download (http, https, ftp, ftps) and not a file?
 bool isRemoteUrl(String s) =>
     RegExp(r'^(https?|ftps?)://', caseSensitive: false).hasMatch(s);
 
-/// Portachiavi visto dall'isolate di lavoro: inoltra all'isolate principale.
+/// Keychain as seen by the worker isolate: it forwards to the main isolate.
 final class _RemoteVault implements CredentialVault {
   _RemoteVault(this._toMain);
 
@@ -1295,7 +1294,7 @@ final class _RemoteVault implements CredentialVault {
   Future<void> delete(String sourceId) => _ask(_VaultOp.delete, sourceId);
 }
 
-// Messaggi tra i due isolate.
+// Messages between the two isolates.
 
 final class _Ready {
   const _Ready();
@@ -1321,7 +1320,7 @@ final class _Failure {
   final String stack;
 }
 
-/// L'errore viaggia com'è se è trasferibile, altrimenti come testo.
+/// The error travels as it is if transferable, otherwise as text.
 void _sendFailure(SendPort to, int id, Object error, StackTrace st) {
   try {
     to.send(_Failure(id, error, st.toString()));

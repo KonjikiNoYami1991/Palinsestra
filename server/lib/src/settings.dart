@@ -45,7 +45,7 @@ final class ServerSettings {
       _saved['recordingsDir'] as String? ?? _config.recordingsDir;
   int get minFreeGb => _saved['minFreeGb'] as int? ?? _config.minFreeGb;
 
-  /// Minuti in più prima e dopo ogni registrazione.
+  /// Extra minutes before and after each recording.
   int get marginBefore => _saved['marginBefore'] as int? ?? defaultMarginBefore;
   int get marginAfter => _saved['marginAfter'] as int? ?? defaultMarginAfter;
   static const defaultMarginBefore = 2;

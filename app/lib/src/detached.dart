@@ -16,12 +16,12 @@ import 'library_controller.dart';
 import 'parental.dart';
 import 'settings.dart';
 
-/// Finestre staccate: ognuna è un altro processo dello stesso programma, con
-/// il suo player, spostabile su un altro schermo. Non apre archivi né
-/// portachiavi: canali e preferenze arrivano da qui, attraverso un
-/// collegamento locale (127.0.0.1) protetto da una chiave usa e getta.
+/// Detached windows: each is another process of the same program, with its own
+/// player, that can be moved to another screen. It opens neither databases nor
+/// keychain: channels and preferences come from here, through a local
+/// connection (127.0.0.1) protected by a single-use key.
 ///
-/// Messaggi: un oggetto JSON per riga.
+/// Messages: one JSON object per line.
 class DetachedWindows extends ChangeNotifier {
   DetachedWindows({
     required this.library,
@@ -39,7 +39,7 @@ class DetachedWindows extends ChangeNotifier {
 
   late final StreamSubscription<NetworkRoutes> _routes;
 
-  /// Variabile con cui la finestra sa dove collegarsi (`porta:chiave`).
+  /// Variable that tells the window where to connect (`port:key`).
   static const variable = 'PALINSESTRA_FINESTRA';
 
   final LibraryController library;
@@ -47,19 +47,19 @@ class DetachedWindows extends ChangeNotifier {
   final ParentalControl? parental;
   final PluginResolver? resolver;
 
-  /// Avvia un'altra copia del programma (sostituibile nei test).
+  /// Starts another copy of the program (replaceable in tests).
   final Future<void> Function(Map<String, String> environment) start;
 
-  /// Riporta un canale nella finestra principale.
+  /// Brings a channel back to the main window.
   void Function(ChannelNode channel)? onReturn;
 
   ServerSocket? _server;
 
-  /// Finestre avviate e non ancora collegate: chiave → canale da aprire.
+  /// Windows started and not yet connected: key → channel to open.
   final _waiting = <String, ChannelNode>{};
   final _open = <Socket>{};
 
-  /// Finestre aperte adesso.
+  /// Windows open right now.
   int get count => _open.length;
 
   static Future<void> _startProcess(Map<String, String> environment) async {
@@ -68,12 +68,12 @@ class DetachedWindows extends ChangeNotifier {
       const [],
       environment: environment,
     );
-    // Le uscite vanno lette, altrimenti prima o poi il processo si blocca.
+    // The outputs must be read, otherwise the process sooner or later blocks.
     unawaited(p.stdout.drain<void>());
     unawaited(p.stderr.drain<void>());
   }
 
-  /// Apre [channel] in una finestra nuova. Lancia se non ci riesce.
+  /// Opens [channel] in a new window. Throws if it cannot.
   Future<void> open(ChannelNode channel) async {
     final server = _server ??=
         await ServerSocket.bind(InternetAddress.loopbackIPv4, 0)
@@ -137,8 +137,8 @@ class DetachedWindows extends ChangeNotifier {
   ChannelNode? _find(String key) =>
       library.library?.allChannels.where((c) => c.key.value == key).firstOrNull;
 
-  /// Programma in onda e successivo (niente = non si sa, o la guida sta
-  /// arrivando).
+  /// Programme on air and the next one (nothing = unknown, or the guide is on
+  /// its way).
   Map<String, Object?> _guideOn(String key) {
     final c = _find(key);
     if (c == null) return const {};
@@ -176,12 +176,12 @@ class DetachedWindows extends ChangeNotifier {
     return {
       'channel': first.key.value,
       'settings': settings.shared(),
-      // Le VPN le tiene la finestra principale: qui arrivano i loro proxy.
+      // The main window holds the VPNs: their proxies arrive here.
       'routes': NetworkOptions.routes.toJson(),
       'channels': [
         for (final c in lib?.allChannels ?? const <ChannelNode>[])
-          // I canali bloccati non escono dalla finestra col controllo
-          // parentale; quello scelto ha già passato il PIN.
+          // Blocked channels do not leave the window with parental control; the
+          // chosen one has already passed the PIN.
           if (c.key == first.key ||
               !(library.isHidden(c) ||
                   (lock != null && lock.requiresPin(c, lib!))))
@@ -194,7 +194,7 @@ class DetachedWindows extends ChangeNotifier {
     try {
       socket.add(utf8.encode('${jsonEncode(message)}\n'));
     } on Object {
-      // Finestra già chiusa.
+      // Window already closed.
     }
   }
 
@@ -208,7 +208,7 @@ class DetachedWindows extends ChangeNotifier {
   }
 }
 
-/// Messaggi in arrivo su [socket]; ciò che non si capisce si salta.
+/// Messages arriving on [socket]; whatever is not understood is skipped.
 Stream<Map<String, Object?>> messagesOf(Socket socket) => socket
     .cast<List<int>>()
     .transform(utf8.decoder)
@@ -222,7 +222,7 @@ Stream<Map<String, Object?>> messagesOf(Socket socket) => socket
       }
     });
 
-/// Il necessario per guardare [c] da un'altra finestra.
+/// What is needed to watch [c] from another window.
 Map<String, Object?> channelToJson(ChannelNode c, {num? number}) => {
   'key': c.key.value,
   'logo': ?c.primary.entry.attribute('tvg-logo'),
@@ -288,7 +288,7 @@ ChannelNode? channelFromJson(Object? data) {
   return null;
 }
 
-/// Variante con le intestazioni già pronte.
+/// Variant with its headers already prepared.
 class _DetachedVariant extends ChannelVariant {
   _DetachedVariant({
     required super.source,
@@ -314,7 +314,7 @@ class _DetachedVariant extends ChannelVariant {
   Map<String, String> get streamHeaders => {...headers};
 }
 
-/// Il capo del collegamento dalla parte della finestra staccata.
+/// The detached window's end of the connection.
 class DetachedLink implements PluginResolver {
   DetachedLink._(this._socket);
 
@@ -328,10 +328,10 @@ class DetachedLink implements PluginResolver {
 
   final _closed = Completer<void>();
 
-  /// La finestra principale si è chiusa.
+  /// The main window has closed.
   Future<void> get closed => _closed.future;
 
-  /// [address] è il valore di [DetachedWindows.variable].
+  /// [address] is the value of [DetachedWindows.variable].
   static Future<DetachedLink> connect(String address) async {
     final parts = address.split(':');
     final socket = await Socket.connect(
@@ -388,7 +388,7 @@ class DetachedLink implements PluginResolver {
     return answer.future;
   }
 
-  /// In onda e subito dopo su [channel], se la guida lo sa.
+  /// On air and right after on [channel], if the guide knows.
   Future<NowNext?> nowOn(ChannelNode channel) async {
     final m = await _ask((id) => {'now': id, 'channel': channel.key.value});
     EpgProgramme? unpack(Object? p) => switch (p) {
@@ -410,12 +410,12 @@ class DetachedLink implements PluginResolver {
     return now == null && next == null ? null : (now: now, next: next);
   }
 
-  /// Il controllo parentale adesso blocca (anche se la finestra principale non
-  /// risponde): qui non c'è dove scrivere il PIN.
+  /// Parental control is blocking now (also if the main window does not
+  /// answer): there is nowhere to type the PIN here.
   Future<bool> locked() async =>
       (await _ask((id) => {'locked': id}))['locked'] != false;
 
-  /// Il canale torna nella finestra principale.
+  /// The channel goes back to the main window.
   Future<void> giveBack(ChannelNode channel) async {
     DetachedWindows._send(_socket, {'back': channel.key.value});
     await _socket.flush();

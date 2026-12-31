@@ -291,7 +291,7 @@ function chooseVpn(c, done, of) {
     const pick = (body) => () => attempted(async () => {
       await ask('PUT', path, body);
       if (done) done();
-      // Chi guarda riparte dalla strada nuova.
+      // Whoever is watching restarts from the new route.
       if (!host && playing && !playing.item) { failures = 0; open(playing); }
     });
     const options = [[(of === 'playlist' ? 'Come tutto il resto' : 'Come ' + (of === 'group' ? 'la playlist' : 'il gruppo')) + ' (' + nameOf(v.inherited) + ')', pick({ inherit: true })], ['Rete normale', pick({ vpn: null })]]
@@ -660,7 +660,7 @@ function openRecordings() {
   }).then(() => { p.empty = 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'; redraw(p); });
 }
 
-// ----------------------------------------------------------------- ricerca
+// ------------------------------------------------------------------ search
 
 function openSearch() {
   let rows = [];

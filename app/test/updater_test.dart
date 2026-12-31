@@ -12,7 +12,7 @@ import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/update_section.dart';
 import 'package:palinsestra/src/updater.dart';
 
-/// Un repository e il suo clone, con uno script d'installazione finto.
+/// A repository and its clone, with a fake install script.
 class _Repo {
   _Repo(this.dir) {
     git(dir.path, ['init', '-q', '-b', 'main', upstream]);
@@ -124,7 +124,7 @@ void main() {
   });
 
   test('compila con l\'app aperta, poi si riavvia', () async {
-    // Aspetta come lo script vero, ma un file al posto della chiusura.
+    // It waits like the real script, but for a file instead of the app closing.
     File('${repo.clone}/install/app.sh').writeAsStringSync(r'''
 [ "$1" = --update ] || exit 1
 cd "$PALINSESTRA_UPDATE_DIR"
@@ -137,7 +137,7 @@ while [ ! -e fine ]; do sleep 0.05; done
     await u.install();
     expect(u.stage, UpdateStage.building);
     await _until(() => u.stage == UpdateStage.ready);
-    // Chi guarda sceglie di restare: niente riapertura a sorpresa più tardi.
+    // The viewer chooses to stay: no surprise reopening later.
     await u.restart();
     expect(quits, 1);
     expect(File('${dir.path}/stato è/restart').existsSync(), isFalse);
@@ -155,7 +155,7 @@ while [ ! -e fine ]; do sleep 0.05; done
     await u.install();
     await _until(() => u.stage == UpdateStage.failed);
     expect(u.problem, 'Spazio finito');
-    // Anche se è successo dopo la chiusura dell'app.
+    // Even if it happened after the app closed.
     File('${dir.path}/stato è/state').writeAsStringSync('failed');
     final next = updater()..begin();
     expect(next.stage, UpdateStage.failed);

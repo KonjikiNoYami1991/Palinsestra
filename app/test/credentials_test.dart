@@ -23,14 +23,14 @@ void main() {
     expect(saved!.username, 'io');
     expect(saved.password, 'pw');
 
-    // Password vuota: resta quella di prima.
+    // Empty password: the previous one stays.
     await lib.updateCredentials(id, username: 'io', password: '', token: 'tk');
     saved = await t.backend.credentials.read(id);
     expect(saved!.password, 'pw');
     expect(saved.token, 'tk');
     expect(await lib.usernameOf(id), 'io');
 
-    // Nome utente vuoto: tolto.
+    // Empty user name: removed.
     await lib.updateCredentials(id, username: '');
     expect(await lib.usernameOf(id), isNull);
     expect(

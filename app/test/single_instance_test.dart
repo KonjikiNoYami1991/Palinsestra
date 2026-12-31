@@ -33,7 +33,7 @@ void main() {
     expect(await SingleInstance.claim(dir.path), isNull);
     expect(opened, [list.path, null]);
 
-    // Chiusa di colpo: il file resta, ma non blocca l'avvio.
+    // Closed abruptly: the file stays, but does not block startup.
     final file = File('${dir.path}/${SingleInstance.fileName}');
     final left = file.readAsStringSync();
     await first.close();

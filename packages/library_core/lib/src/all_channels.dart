@@ -4,27 +4,27 @@
 import 'model.dart';
 import 'normalize.dart';
 
-/// Con che ordine si vede «Tutti» in una playlist.
+/// Which order "All" is shown in within a playlist.
 enum AllOrder {
-  /// Numeri della TV: per la playlist è scelto un Paese o una regione.
+  /// TV numbers: a country or region has been chosen for the playlist.
   lcn,
 
-  /// Nessun LCN scelto: i numeri della playlist e quelli dati a mano.
+  /// No LCN chosen: the playlist's numbers and those given by hand.
   number,
 
-  /// Nessun canale ha un numero: resta l'ordine della playlist.
+  /// No channel has a number: playlist order stays.
   list,
 }
 
-/// «Tutti»: i canali di una playlist, ognuno una volta sola, per numero; chi
-/// non ha un numero resta in fondo, nell'ordine della playlist.
+/// "All": the channels of a playlist, each only once, by number; whoever has no
+/// number stays at the end, in playlist order.
 ///
-/// [numbered] dice chi ha un numero che conta: in ordine LCN un `tvg-chno`
-/// che non è un LCN non basta. Ogni elemento del risultato sono le presenze
-/// dello stesso canale in gruppi diversi (di solito una sola): si uniscono con
-/// [JoinedChannel].
+/// [numbered] says who has a number that counts: in LCN order a `tvg-chno` that
+/// is not an LCN is not enough. Each element of the result is the set of
+/// occurrences of the same channel in different groups (usually just one): they
+/// are joined with [JoinedChannel].
 ///
-/// Stesse regole di `everyChannel` in `tv/webos/service/view.js`.
+/// Same rules as `everyChannel` in `tv/webos/service/view.js`.
 List<List<T>> allInOrder<T>(
   Iterable<T> channels, {
   required ChannelNode Function(T c) node,
@@ -37,8 +37,8 @@ List<List<T>> allInOrder<T>(
   for (final c in channels) {
     final n = node(c);
     final same = byKey[n.key.value] ??= [];
-    // Lo stesso `tvg-id` su nomi diversi è un errore della lista: sono canali
-    // diversi, come in `LibraryBuilder`.
+    // The same `tvg-id` on different names is a mistake in the list: they are
+    // different channels, as in `LibraryBuilder`.
     final found = same.isEmpty
         ? null
         : same
@@ -74,7 +74,7 @@ bool _sameName(ChannelNode a, ChannelNode b, NameNormalizer norm) =>
     a.primary.nameKey == b.primary.nameKey ||
     norm.identityKey(a.name) == norm.identityKey(b.name);
 
-/// Lo stesso canale preso da più gruppi, con le varianti di tutti.
+/// The same channel taken from several groups, with everyone's variants.
 class JoinedChannel extends ChannelNode {
   JoinedChannel(this.parts)
     : super(parts.first.key, [
@@ -86,8 +86,8 @@ class JoinedChannel extends ChannelNode {
 
   final List<ChannelNode> parts;
 
-  /// Le classi di failover valgono dentro un gruppo: tra gruppi diversi la
-  /// certezza la dà solo lo stesso `tvg-id`.
+  /// Failover classes hold within a group: between different groups only the
+  /// same `tvg-id` gives certainty.
   @override
   List<ChannelVariant> failoverCandidates(ChannelVariant current) {
     final own = parts.where((p) => p.variants.contains(current)).firstOrNull;

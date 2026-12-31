@@ -10,9 +10,8 @@ import '../playback.dart';
 import '../settings.dart';
 import '../tracks.dart';
 
-/// Scelta di audio, sottotitoli e adattamento dell'immagine per il canale
-/// in visione. Le tracce si leggono all'apertura: cambiano da un flusso
-/// all'altro.
+/// Choice of audio, subtitles and picture fit for the channel being watched.
+/// The tracks are read on opening: they change from one stream to another.
 Future<void> showTracksDialog(
   BuildContext context,
   PlaybackController playback, {
@@ -176,7 +175,7 @@ class _TracksDialogState extends State<_TracksDialog> {
   }
 }
 
-/// Su quante casse far uscire l'audio, e se lasciarlo compresso.
+/// How many speakers to send the audio to, and whether to leave it compressed.
 class AudioOutputMenu extends StatelessWidget {
   const AudioOutputMenu({super.key, required this.settings});
 

@@ -17,8 +17,8 @@ namespace {
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
-// DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR e
-// DWMWA_COLOR_DEFAULT: mancano negli SDK precedenti a Windows 11.
+// DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR and DWMWA_COLOR_DEFAULT: missing in
+// SDKs earlier than Windows 11.
 constexpr DWORD kBorderColorAttribute = 34;
 constexpr DWORD kCaptionColorAttribute = 35;
 constexpr DWORD kTextColorAttribute = 36;
@@ -222,7 +222,7 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
 
     case WM_DWMCOLORIZATIONCOLORCHANGED:
-      // I colori li decide l'app, da quando ne ha scelto uno.
+      // The app decides the colours, once it has chosen one.
       if (!title_bar_themed_) UpdateTheme(hwnd);
       return 0;
   }
@@ -276,7 +276,7 @@ void Win32Window::SetTitleBar(const std::wstring& title, COLORREF background,
   const BOOL dark_mode = dark;
   DwmSetWindowAttribute(window_handle_, DWMWA_USE_IMMERSIVE_DARK_MODE,
                         &dark_mode, sizeof(dark_mode));
-  // Con il contrasto elevato valgono i colori scelti nel sistema.
+  // With high contrast the colours chosen in the system apply.
   HIGHCONTRAST contrast{};
   contrast.cbSize = sizeof(contrast);
   if (SystemParametersInfo(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast,
@@ -284,8 +284,7 @@ void Win32Window::SetTitleBar(const std::wstring& title, COLORREF background,
       (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0) {
     background = foreground = kDefaultColor;
   }
-  // Da Windows 11; su Windows 10 le chiamate falliscono e resta la barra
-  // chiara o scura.
+  // From Windows 11 on; on Windows 10 the calls fail and the light or dark bar stays.
   DwmSetWindowAttribute(window_handle_, kBorderColorAttribute, &background,
                         sizeof(background));
   DwmSetWindowAttribute(window_handle_, kCaptionColorAttribute, &background,

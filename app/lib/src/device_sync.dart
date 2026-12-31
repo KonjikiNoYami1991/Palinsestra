@@ -12,10 +12,10 @@ import 'library_controller.dart';
 import 'reminders.dart';
 import 'server_recorder.dart';
 
-/// Tiene uguali preferiti e promemoria tra i dispositivi collegati allo stesso
-/// Palinsestra Server. Riguarda solo i canali che arrivano da lì: gli altri
-/// restano dove sono. Senza server si continua a lavorare; al suo ritorno le
-/// modifiche delle due parti si uniscono.
+/// Keeps favourites and reminders equal across the devices linked to the same
+/// Palinsestra Server. It only concerns the channels that come from there: the
+/// others stay where they are. Without a server work goes on; when it comes
+/// back, the changes of both sides are merged.
 class DeviceSync extends ChangeNotifier {
   DeviceSync({
     required this.library,
@@ -34,19 +34,19 @@ class DeviceSync extends ChangeNotifier {
   final LibraryController library;
   final Reminders reminders;
 
-  /// Scelta dell'utente e ultimo stato in comune (`null`: solo in memoria).
+  /// The user's choice and the last shared state (`null`: in memory only).
   final File? file;
 
-  /// Ogni quanto si guardano le novità degli altri dispositivi.
+  /// How often to look for news from the other devices.
   final Duration every;
 
-  /// Attesa dopo una modifica, per mandarne più d'una insieme.
+  /// Wait after a change, to send several together.
   final Duration settle;
 
   bool _enabled = true;
   SyncState _base = const SyncState();
 
-  /// A chi appartiene [_base]: server e token (solo l'impronta del token).
+  /// Whom [_base] belongs to: server and token (only the token's fingerprint).
   String? _owner;
   late final Timer _timer;
   Timer? _pending;
@@ -55,7 +55,7 @@ class DeviceSync extends ChangeNotifier {
   bool _closed = false;
   String? _status;
 
-  /// Accesa finché non la si spegne: unisce senza togliere nulla.
+  /// On until switched off: it merges without removing anything.
   bool get enabled => _enabled;
   set enabled(bool v) {
     if (v == _enabled) return;
@@ -66,10 +66,10 @@ class DeviceSync extends ChangeNotifier {
     if (v) unawaited(syncNow());
   }
 
-  /// C'è un server con cui sincronizzare?
+  /// Is there a server to sync with?
   bool get available => _channels().target != null;
 
-  /// Com'è andata l'ultima volta, da mostrare.
+  /// How it went last time, to be shown.
   String? get status => _status;
 
   void _onChange() {
@@ -83,11 +83,11 @@ class DeviceSync extends ChangeNotifier {
     _pending = Timer(settle, () => unawaited(syncNow()));
   }
 
-  /// Sincronizza adesso (una volta alla volta).
+  /// Syncs now (one at a time).
   Future<void> syncNow() =>
       _running ??= _sync().whenComplete(() => _running = null);
 
-  /// Canali del primo server trovato, per identificativo.
+  /// Channels of the first server found, by identifier.
   ({({Uri base, String token})? target, Map<String, ChannelNode> nodes})
   _channels() {
     ({Uri base, String token})? target;
@@ -111,8 +111,8 @@ class DeviceSync extends ChangeNotifier {
     return '';
   }
 
-  /// Quello che c'è qui. Di ciò che qui non si può mostrare (canali nascosti
-  /// o non ancora arrivati) si tiene quanto detto in [base]: non è stato tolto.
+  /// What is here. For what cannot be shown here (channels hidden or not
+  /// arrived yet) what [base] says is kept: it has not been removed.
   SyncState _local(Map<String, ChannelNode> nodes, SyncState base) {
     final ids = {for (final e in nodes.entries) e.value.key: e.key};
     final favorites = <String, List<String>>{};
@@ -123,7 +123,7 @@ class DeviceSync extends ChangeNotifier {
         for (final id in base.favorites[l.name] ?? const <String>[])
           if (!nodes.containsKey(id)) id,
       ];
-      // Una lista senza canali del server riguarda solo questo dispositivo.
+      // A list without server channels concerns this device only.
       if (known.isEmpty && !base.favorites.containsKey(l.name)) continue;
       favorites[l.name] = known;
     }
@@ -167,7 +167,7 @@ class DeviceSync extends ChangeNotifier {
   Future<void> _sync() async {
     final (:target, :nodes) = _channels();
     if (_closed || !_enabled || target == null || target.token.isEmpty) return;
-    // Il token non si scrive su disco: basta riconoscerlo.
+    // The token is not written to disk: recognising it is enough.
     final owner = '${target.base}#${_fingerprint(target.token)}';
     if (owner != _owner) {
       _owner = owner;
@@ -189,7 +189,8 @@ class DeviceSync extends ChangeNotifier {
           series: merged.series,
         );
       });
-      // Se intanto qui è cambiato qualcosa, si riparte da lì al giro dopo.
+      // If something changed here in the meantime, the next round starts from
+      // there.
       if (_closed || !_enabled) return;
       final changed = !_local(nodes, base).sameAs(local);
       if (!changed) {
@@ -237,7 +238,8 @@ class DeviceSync extends ChangeNotifier {
             !local.favorites.containsKey(l.name)) {
           continue;
         }
-        // Eliminata altrove: qui restano solo i canali che non sono del server.
+        // Deleted elsewhere: only the channels that are not the server's stay
+        // here.
         final own = library
             .favoriteKeys(l.id)
             .where((k) => !serverKeys.contains(k))
@@ -254,8 +256,8 @@ class DeviceSync extends ChangeNotifier {
     }
   }
 
-  /// I canali di altre sorgenti restano al loro posto; quelli del server si
-  /// dispongono come in [wanted].
+  /// Channels from other sources keep their place; the server's are arranged as
+  /// in [wanted].
   static List<ChannelKey> _arrange(
     List<ChannelKey> current,
     Set<ChannelKey> server,
@@ -308,7 +310,7 @@ class DeviceSync extends ChangeNotifier {
     }
   }
 
-  /// Impronta (FNV-1a) per accorgersi che il token è cambiato.
+  /// Fingerprint (FNV-1a) to notice that the token has changed.
   static String _fingerprint(String s) {
     var h = 0x811c9dc5;
     for (final c in s.codeUnits) {
@@ -317,9 +319,9 @@ class DeviceSync extends ChangeNotifier {
     return h.toRadixString(16);
   }
 
-  /// Dopo un ripristino i dati di qui sono più vecchi: senza lo stato in
-  /// comune ci si unisce agli altri dispositivi invece di togliere loro ciò
-  /// che al backup mancava.
+  /// After a restore the data here is older: without the shared state it merges
+  /// with the other devices instead of taking away from them what the backup
+  /// lacked.
   static void forgetBase(File file) {
     if (!file.existsSync()) return;
     var enabled = true;
@@ -327,7 +329,7 @@ class DeviceSync extends ChangeNotifier {
       enabled =
           (jsonDecode(file.readAsStringSync()) as Map)['enabled'] != false;
     } on Object {
-      // File rovinato: resta accesa.
+      // Broken file: it stays on.
     }
     file.writeAsStringSync(jsonEncode({'enabled': enabled}));
   }
@@ -342,7 +344,7 @@ class DeviceSync extends ChangeNotifier {
         _base = SyncState.fromJson(data['base']);
       }
     } on Object {
-      // Si riparte unendo tutto: nulla va perso.
+      // Start over by merging everything: nothing gets lost.
     }
   }
 
@@ -362,7 +364,7 @@ class DeviceSync extends ChangeNotifier {
         )
         ..renameSync(f.path);
     } on FileSystemException {
-      // Vale per questa sessione.
+      // Holds for this session.
     }
   }
 

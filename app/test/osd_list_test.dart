@@ -105,14 +105,14 @@ void main() {
     await tester.tap(find.byKey(const Key('osd-variant-minus')));
     await tester.pump();
     expect(playback.variantIndex, 0);
-    // In tondo, anche da tastiera.
+    // Going round, from the keyboard too.
     for (var i = 0; i < c.variants.length; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
       await tester.pump();
     }
     expect(playback.variantIndex, 0);
 
-    // Dall'elenco delle varianti, senza aprire quello dei canali.
+    // From the list of variants, without opening the channel list.
     engine.ready();
     await tester.pump();
     await tester.tap(find.byKey(const Key('osd-variants')));
@@ -133,7 +133,7 @@ void main() {
     await tester.pump();
     expect(playback.channel!.key, c.key);
 
-    // Senza varianti non c'è niente da scegliere.
+    // Without variants there is nothing to choose.
     await watch(tester, variants: false);
     expect(find.byKey(const Key('osd-variant-plus')), findsNothing);
     expect(find.byKey(const Key('osd-channel-plus')), findsOneWidget);
@@ -148,13 +148,13 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     expect(opacity(tester), 0);
     final m = await mouse(tester);
-    // Prima bastava il quarto in basso.
+    // Before, the bottom quarter was enough.
     for (final y in [700.0, 780.0, 130.0]) {
       await m.moveTo(Offset(900, y));
       await tester.pump();
       expect(opacity(tester), 0, reason: 'a $y non deve comparire');
     }
-    // Vicino, ma non attaccati.
+    // Close, but not attached.
     await m.moveTo(const Offset(900, 850));
     await tester.pump();
     expect(opacity(tester), 1);
@@ -179,7 +179,7 @@ void main() {
     await m.moveTo(const Offset(60, 450));
     await tester.pump(const Duration(milliseconds: 400));
     expect(panel, findsNothing);
-    // Solo di passaggio: non si apre.
+    // Just passing by: it does not open.
     await m.moveTo(const Offset(10, 450));
     await tester.pump(const Duration(milliseconds: 50));
     await m.moveTo(const Offset(200, 450));
@@ -193,7 +193,7 @@ void main() {
     expect(find.text('Tutti i canali'), findsOneWidget);
     expect(find.text('Radio Tre'), findsWidgets);
 
-    // Appena oltre il pannello resta, più a destra se ne va.
+    // Just beyond the panel it stays, further right it goes away.
     await m.moveTo(const Offset(600, 450));
     await tester.pump(const Duration(milliseconds: 600));
     expect(panel, findsOneWidget);
@@ -203,7 +203,7 @@ void main() {
     expect(panel, findsNothing);
     expect(video.mounted, isTrue, reason: 'il video non si ricrea');
 
-    // Da tastiera, e aspetta il mouse.
+    // From the keyboard, and it waits for the mouse.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
     await tester.pumpAndSettle();
     await m.moveTo(const Offset(900, 460));
@@ -259,14 +259,14 @@ void main() {
       tester.getTopLeft(row(second.pathKey)).dy,
       moreOrLessEquals(tester.getBottomLeft(row(first.pathKey)).dy, epsilon: 1),
     );
-    // Si ricorda, e i canali restano tutti.
+    // It is remembered, and all the channels stay.
     expect(settings.closedGroups, {first.pathKey});
     expect(AppSettings.fromJson(settings.toJson()).closedGroups, {
       first.pathKey,
     });
     expect(lib.visibleChannels.any((c) => c.name == 'Radio Tre'), isTrue);
 
-    // Il gruppo scelto è lì dentro: si vede da fuori.
+    // The chosen group is in there: it shows from outside.
     lib.selectGroup(inside.path);
     expect(lib.isShownAsSelected(first), isTrue);
     expect(lib.isShownAsSelected(second), isFalse);
@@ -278,7 +278,7 @@ void main() {
     await tester.pump();
     expect(lib.closedGroups, isEmpty);
 
-    // E dal tasto destro.
+    // And from the right click.
     await tester.tap(
       row(first.pathKey),
       buttons: kSecondaryButton,
@@ -307,7 +307,7 @@ void main() {
     await right(const Offset(1000, 450));
     expect(find.text('Canale successivo'), findsOneWidget);
     expect(find.text('Mostra link…'), findsOneWidget);
-    // Un sottomenù si apre al posto del menù.
+    // A submenu opens in place of the menu.
     await tester.tap(find.text('Varianti del canale in visione'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('2. ').last, warnIfMissed: false);
@@ -317,7 +317,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(playback.variantIndex, 1);
 
-    // Su un canale solo il suo menù, non anche quello dell'elenco.
+    // On a channel only its own menu, not the list's too.
     await right(tester.getCenter(find.text('Radio Tre').first));
     expect(find.text('Informazioni sul canale'), findsOneWidget);
     expect(find.text('Aggiungi playlist…'), findsNothing);
@@ -359,7 +359,7 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
 
-    // Finestra di nuovo grande: torna la barra intera.
+    // Window large again: the whole bar comes back.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     tester.view.physicalSize = const Size(1400, 900);
     await tester.pump();
@@ -384,7 +384,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(opacity(tester), 0);
 
-    // Anche col mouse che se ne va, se lo si vuole.
+    // Even with the mouse leaving, if so desired.
     settings.infoBarStays = true;
     final m = await mouse(tester);
     await m.moveTo(const Offset(900, 500));

@@ -15,8 +15,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../drm_engine.dart';
 
-/// Il video dei canali protetti: dentro l'app dove il sistema lo permette,
-/// altrimenti l'avviso che si sta guardando nel browser.
+/// The video of protected channels: inside the app where the system allows it,
+/// otherwise the notice that it is being watched in the browser.
 class DrmSurface extends StatelessWidget {
   const DrmSurface({super.key, required this.engine});
 
@@ -52,8 +52,8 @@ class DrmSurface extends StatelessWidget {
   );
 }
 
-/// Il lettore ufficiale di YouTube o Twitch: intero, usabile e mai coperto,
-/// come chiedono i due servizi.
+/// The official YouTube or Twitch player: whole, usable and never covered, as
+/// the two services require.
 class _Official extends StatefulWidget {
   const _Official({
     required this.engine,
@@ -75,7 +75,7 @@ class _OfficialState extends State<_Official> {
   @override
   void initState() {
     super.initState();
-    // Solo dentro l'app: nel browser è una scheda come le altre.
+    // Only inside the app: in the browser it is a tab like any other.
     void visible(bool on) {
       if (widget.place == DrmPlace.embedded) widget.engine.setVisible(on);
     }
@@ -162,7 +162,7 @@ class _InBrowser extends StatelessWidget {
   final String text;
   final String button;
 
-  /// Che cosa apre il pulsante (senza: di nuovo la pagina nel browser).
+  /// What the button opens (without it: the page in the browser again).
   final Future<void> Function()? open;
 
   @override
@@ -211,8 +211,8 @@ class _InBrowser extends StatelessWidget {
   );
 }
 
-/// WebView di sistema. I tocchi restano ai comandi dell'app, se non è
-/// [interactive] (lettori ufficiali: comandi e pubblicità sono loro).
+/// System WebView. Touches stay with the app's controls, unless [interactive]
+/// (official players: controls and ads are theirs).
 class _AndroidView extends StatelessWidget {
   const _AndroidView({
     super.key,
@@ -241,8 +241,8 @@ class _AndroidView extends StatelessWidget {
             ? PlatformViewHitTestBehavior.opaque
             : PlatformViewHitTestBehavior.transparent,
       ),
-      // Composizione ibrida: il video protetto non si può copiare in una
-      // texture, deve restare una vista vera.
+      // Hybrid composition: protected video cannot be copied into a texture, it
+      // must remain a real view.
       onCreatePlatformView: (params) =>
           PlatformViewsService.initExpensiveAndroidView(
               id: params.id,
@@ -257,15 +257,15 @@ class _AndroidView extends StatelessWidget {
   );
 }
 
-/// WebView2 è una finestra di Windows sopra quella di Flutter: qui si tiene
-/// il posto, e il runner la sposta dove serve. Con un menù o un dialogo
-/// aperto si nasconde, altrimenti lo coprirebbe.
+/// WebView2 is a Windows window above Flutter's: its place is held here, and
+/// the runner moves it where needed. With a menu or dialog open it hides,
+/// otherwise it would cover them.
 class _WindowsView extends StatefulWidget {
   const _WindowsView({required this.address, this.interactive = false});
 
   final String address;
 
-  /// Mouse e tasti vanno al video, non all'app.
+  /// Mouse and keys go to the video, not to the app.
   final bool interactive;
 
   @override
@@ -273,7 +273,7 @@ class _WindowsView extends StatefulWidget {
 }
 
 class _WindowsViewState extends State<_WindowsView> {
-  /// Chi mostra il video adesso (la guida ha un suo riquadro).
+  /// Who is showing the video now (the guide has a frame of its own).
   static _WindowsViewState? _owner;
 
   List<Object?>? _sent;
@@ -289,7 +289,7 @@ class _WindowsViewState extends State<_WindowsView> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
-    // `willHandlePopInternally`: il cassetto dei gruppi.
+    // `willHandlePopInternally`: the groups drawer.
     _covered =
         route != null && (!route.isCurrent || route.willHandlePopInternally);
   }
@@ -303,7 +303,7 @@ class _WindowsViewState extends State<_WindowsView> {
     super.dispose();
   }
 
-  /// Dopo ogni fotogramma (senza chiederne di nuovi) controlla la posizione.
+  /// After every frame (without requesting new ones) it checks the position.
   void _follow() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
     _place();
@@ -342,9 +342,9 @@ class _WindowsViewState extends State<_WindowsView> {
   Widget build(BuildContext context) => const SizedBox.expand();
 }
 
-/// Posto del video sotto ai comandi. Di solito lo riempie tutto; quando il
-/// video sta per forza sopra a tutto ([onTop]) si restringe finché i comandi
-/// sono visibili, così non li copre.
+/// Place of the video under the controls. Usually it fills it all; when the
+/// video is necessarily above everything ([onTop]) it shrinks while the
+/// controls are visible, so it does not cover them.
 class VideoSlot extends StatefulWidget {
   const VideoSlot({
     super.key,
@@ -359,14 +359,14 @@ class VideoSlot extends StatefulWidget {
 
   final ValueListenable<bool> onTop;
 
-  /// I comandi sono visibili adesso.
+  /// The controls are visible now.
   final bool controls;
 
-  /// La barra in basso, da misurare.
+  /// The bottom bar, to be measured.
   final GlobalKey bar;
   final double top;
 
-  /// Spazio di ciò che sta di lato anche senza comandi (info, riquadri).
+  /// Space for what stays at the side even without controls (info, tiles).
   final double left;
   final double right;
   final Widget child;

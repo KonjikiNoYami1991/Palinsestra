@@ -91,17 +91,17 @@ void main() {
     expect(s.pip.tiles.single.channel?.name, 'Due');
     expect((s.first.volume, second.volume), (100, 0));
     expect((s.first.lowQuality, second.lowQuality), (false, true));
-    // Nessuno dei due flussi si è ricollegato.
+    // Neither of the two streams reconnected.
     expect(s.first.opened, ['http://x/Uno']);
     expect(second.opened, ['http://x/Due']);
 
-    // Scegliere un canale che è in un riquadro scambia.
+    // Choosing a channel that is in a tile swaps.
     await s.main.play(_channel('Due'));
     expect(s.main.channel?.name, 'Due');
     expect(s.pip.tiles.single.channel?.name, 'Uno');
     expect(second.opened, hasLength(1));
 
-    // Gli errori vanno a chi ha il motore adesso.
+    // Errors go to whoever has the engine now.
     second.fail();
     expect(s.main.state, PlaybackState.failed);
     expect(s.pip.tiles.single.playback.state, PlaybackState.playing);
@@ -133,7 +133,7 @@ void main() {
     expect(s.engines.single.opened, isEmpty);
     expect(tile.playback.message, contains('permette un solo flusso'));
     expect(s.main.state, PlaybackState.playing);
-    // Un'altra playlist non c'entra col limite.
+    // Another playlist has nothing to do with the limit.
     await s.pip.add(_channel('Tre', source: 'altra'));
     expect(s.engines.last.opened, hasLength(1));
     await s.pip.retry(tile);
@@ -239,7 +239,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(s.main.channel?.key, all[1].key);
 
-    // Trascinato in basso a sinistra.
+    // Dragged to the bottom left.
     await tester.drag(
       find.byKey(const Key('pip-0')),
       const Offset(-600, 600),
@@ -248,7 +248,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(s.settings.pipCorner, PipCorner.bottomLeft);
 
-    // Fermare il grande non tocca il riquadro.
+    // Stopping the main one does not touch the tile.
     await tester.sendKeyEvent(LogicalKeyboardKey.period);
     await tester.pump();
     expect(s.main.channel, isNull);
@@ -261,7 +261,8 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     expect(window.onTop, [true, false]);
 
-    // Un desktop che non lo permette: lo si dice, e la spunta torna giù.
+    // A desktop that does not allow it: the app says so, and the check mark
+    // comes off.
     window.mayStayOnTop = false;
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.pump();

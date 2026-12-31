@@ -15,34 +15,34 @@ import 'playback.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
 
-/// Dove si vede il lettore protetto.
+/// Where the protected player is shown.
 enum DrmPlace {
-  /// Dentro l'app (WebView2 su Windows, WebView di sistema su Android).
+  /// Inside the app (WebView2 on Windows, system WebView on Android).
   embedded,
 
-  /// Nel browser del computer, comandato dall'app.
+  /// In the computer's browser, controlled by the app.
   browser,
 
-  /// Nell'app o nella pagina ufficiale di YouTube e Twitch.
+  /// In the YouTube or Twitch app, or on its official page.
   outside,
 
-  /// Il sistema non ha un modulo DRM che l'app possa usare.
+  /// The system has no DRM module the app can use.
   nowhere,
 }
 
-/// Parti che dipendono dal sistema (finte nei test).
+/// Parts that depend on the system (fakes in the tests).
 class DrmHost {
   const DrmHost({this.windowProfile});
 
-  /// Cartella del browser usato come finestra senza barre (`null` = mai):
-  /// separata da quello di tutti i giorni, così si apre e si chiude da sola.
+  /// Folder of the browser used as a window without bars (`null` = never):
+  /// separate from the everyday one, so it opens and closes on its own.
   final String? windowProfile;
 
   static Process? _window;
   static Future<void>? _closing;
 
-  /// Browser col modulo Widevine che sanno mostrare una pagina sola, senza
-  /// schede né indirizzo. Su Windows serve il riquadro dentro l'app.
+  /// Browsers with the Widevine module that can show a single page, with no
+  /// tabs or address. On Windows the in-app frame does the job.
   static List<String> windowBrowsers({
     String? os,
     Map<String, String>? environment,
@@ -81,13 +81,14 @@ class DrmHost {
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-features=Translate',
-    // La finestra la apre l'app perché l'utente ha scelto un canale.
+    // The app opens the window because the user chose a channel.
     '--autoplay-policy=no-user-gesture-required',
-    // Qui non si salva nessuna password: niente richieste del portachiavi.
+    // No password is saved here: no keychain prompts.
     if (Platform.isMacOS) '--use-mock-keychain' else '--password-store=basic',
   ];
 
-  /// Apre [address] in una finestra sua. Falso se non c'è un browser adatto.
+  /// Opens [address] in a window of its own. False if there is no suitable
+  /// browser.
   Future<bool> openWindow(Uri address) async {
     final profile = windowProfile;
     if (profile == null) return false;
@@ -110,7 +111,7 @@ class DrmHost {
     return false;
   }
 
-  /// Chiude la finestra aperta da [openWindow], e solo quella.
+  /// Closes the window opened by [openWindow], and only that one.
   Future<void> closeWindow() {
     final p = _window;
     _window = null;
@@ -127,10 +128,10 @@ class DrmHost {
         .then((_) {});
   }
 
-  /// Canale scritto nel runner di Windows (`windows/runner/drm_view.cpp`).
+  /// Channel written in the Windows runner (`windows/runner/drm_view.cpp`).
   static const channel = MethodChannel('palinsestra/drm');
 
-  /// [failed]: il riquadro dentro l'app non è partito.
+  /// [failed]: the in-app frame did not start.
   void listen(void Function() failed) {
     if (!Platform.isWindows) return;
     channel.setMethodCallHandler((call) async {
@@ -147,16 +148,16 @@ class DrmHost {
           return DrmPlace.embedded;
         }
       } on PlatformException {
-        // Si passa al browser.
+        // Falls back to the browser.
       } on MissingPluginException {
-        // Idem.
+        // Same here.
       }
     }
     return DrmPlace.browser;
   }
 
-  /// Apre [address] nel browser predefinito.
-  /// (su Android nell'app che lo gestisce, per esempio quella di YouTube).
+  /// Opens [address] in the default browser (on Android in the app that handles
+  /// it, for example YouTube's).
   Future<void> openBrowser(Uri address) async {
     if (Platform.isAndroid) {
       if (await channel.invokeMethod<bool>('open', '$address') ?? false) return;
@@ -166,7 +167,7 @@ class DrmHost {
         ? ('rundll32', ['url.dll,FileProtocolHandler', '$address'])
         : (Platform.isMacOS ? 'open' : 'xdg-open', ['$address']);
     final p = await Process.start(command, args);
-    // Le uscite vanno lette, altrimenti il processo si può bloccare.
+    // The outputs must be read, otherwise the process may block.
     unawaited(p.stdout.drain<void>());
     unawaited(p.stderr.drain<void>());
   }
@@ -177,38 +178,38 @@ class DrmHost {
   }
 }
 
-/// Canale che non si può vedere, con il motivo per l'utente.
+/// Channel that cannot be watched, with the reason for the user.
 final class DrmFailure {
   const DrmFailure(this.message, {this.retry = false});
 
   final String message;
 
-  /// Riprovare più tardi può servire (rete, server occupato).
+  /// Trying again later may help (network, busy server).
   final bool retry;
 }
 
-/// Motore dei canali protetti: una pagina locale con il lettore Shaka, che
-/// usa il modulo DRM **ufficiale** del browser. L'app non vede mai né chiavi
-/// né immagini decifrate, quindi niente istantanee e niente registrazioni.
+/// Engine for protected channels: a local page with the Shaka player, which
+/// uses the browser's **official** DRM module. The app never sees keys or
+/// decrypted pictures, hence no screenshots and no recordings.
 ///
-/// La stessa strada serve per YouTube e Twitch: una pagina locale con il loro
-/// lettore ufficiale, che si fa comandare solo pausa e volume.
+/// The same route serves YouTube and Twitch: a local page with their official
+/// player, which only lets itself be paused and have its volume set.
 final class DrmEngine implements PlaybackEngine {
   DrmEngine({this.host = const DrmHost()});
 
   final DrmHost host;
 
-  /// Dove sta il video del canale attuale (`null` = nessun canale protetto).
+  /// Where the current channel's video is (`null` = no protected channel).
   final place = ValueNotifier<DrmPlace?>(null);
 
-  /// Vero quando il video è una finestra di Windows sopra quella dell'app.
+  /// True when the video is a Windows window above the app's.
   final onTop = ValueNotifier<bool>(false);
 
-  /// La pagina aspetta un clic dell'utente (succede nei browser).
+  /// The page is waiting for a click from the user (it happens in browsers).
   final waitingForClick = ValueNotifier<bool>(false);
 
-  /// YouTube e Twitch si aprono nella loro app o pagina: con l'interfaccia per
-  /// la TV, perché i loro lettori incorporati non seguono il telecomando.
+  /// YouTube and Twitch open in their own app or page: with the TV interface,
+  /// because their embedded players do not follow the remote control.
   bool Function()? preferOutside;
 
   DrmGateway? _gateway;
@@ -220,7 +221,7 @@ final class DrmEngine implements PlaybackEngine {
 
   bool get _open => _session != null || _official != null;
 
-  /// Canale di YouTube o Twitch aperto adesso.
+  /// YouTube or Twitch channel open right now.
   OfficialVideo? get official => _official;
   var _opened = 0;
   Timer? _patience;
@@ -240,7 +241,7 @@ final class DrmEngine implements PlaybackEngine {
   final _buffering = StreamController<bool>.broadcast();
   final _ended = StreamController<void>.broadcast();
 
-  /// Indirizzo della pagina, per chi la mostra dentro l'app.
+  /// Address of the page, for whoever shows it inside the app.
   Uri? get address =>
       _official == null ? _gateway?.address : _gateway?.officialAddress;
 
@@ -253,7 +254,7 @@ final class DrmEngine implements PlaybackEngine {
   @override
   Stream<void> get ended => _ended.stream;
 
-  /// Un indirizzo in chiaro non passa mai di qui.
+  /// A clear address never goes through here.
   @override
   Future<void> open(String url, {Map<String, String> headers = const {}}) =>
       throw UnsupportedError('Solo canali protetti');
@@ -275,7 +276,7 @@ final class DrmEngine implements PlaybackEngine {
     await _show(where, turn);
   }
 
-  /// Il lettore ufficiale del servizio, o la sua app se qui non si può.
+  /// The service's official player, or its app if that is not possible here.
   Future<void> openOfficial(OfficialVideo video, {String title = ''}) async {
     final turn = ++_opened;
     _session = null;
@@ -305,7 +306,8 @@ final class DrmEngine implements PlaybackEngine {
       if (turn == _opened) _buffering.add(false);
     } on Object {
       if (turn != _opened) return;
-      // Una TV senza l'app né un browser: resta il lettore dentro Palinsestra.
+      // A TV with neither the app nor a browser: the player inside Palinsestra
+      // remains.
       if (video.embeddable && await host.place() == DrmPlace.embedded) {
         if (turn == _opened) await _show(DrmPlace.embedded, turn);
         return;
@@ -314,7 +316,7 @@ final class DrmEngine implements PlaybackEngine {
     }
   }
 
-  /// Apre la pagina (o l'app) ufficiale del canale; qui si mette in pausa.
+  /// Opens the channel's official page (or app); here playback pauses.
   Future<void> openPage() async {
     final video = _official;
     if (video == null) return;
@@ -324,15 +326,15 @@ final class DrmEngine implements PlaybackEngine {
 
   bool _noRoom = false;
 
-  /// Non c'è lo spazio minimo che il servizio chiede: il lettore non si mostra
-  /// e non è un errore.
+  /// There is less than the minimum space the service requires: the player is
+  /// not shown, and it is not an error.
   void noRoom() {
     _noRoom = true;
     _patience?.cancel();
     _buffering.add(false);
   }
 
-  /// App in secondo piano: i lettori ufficiali non devono suonare di nascosto.
+  /// App in the background: the official players must not play unseen.
   void setVisible(bool visible) {
     if (_official != null && !_paused) _command('pause', !visible);
   }
@@ -352,7 +354,7 @@ final class DrmEngine implements PlaybackEngine {
       return;
     }
     if (turn != _opened) return;
-    // Le due pagine hanno indirizzi diversi: chi le mostra deve accorgersene.
+    // The two pages have different addresses: whoever shows them must notice.
     if (_shownOfficial != (video != null)) place.value = null;
     _shownOfficial = video != null;
     if (video != null) {
@@ -375,10 +377,10 @@ final class DrmEngine implements PlaybackEngine {
       );
     }
     final browser = where == DrmPlace.browser;
-    // Il browser già aperto si riusa: niente pagine nuove a ogni canale.
+    // A browser that is already open is reused: no new page for every channel.
     final launch = browser && !(place.value == where && gateway.connected);
     place.value = where;
-    // I lettori ufficiali non vanno coperti, nemmeno dai comandi.
+    // The official players must not be covered, not even by the controls.
     onTop.value =
         where == DrmPlace.embedded && (Platform.isWindows || video != null);
     _patience?.cancel();
@@ -419,7 +421,7 @@ final class DrmEngine implements PlaybackEngine {
     return _gateway = g;
   }
 
-  /// WebView2 c'è ma non parte: resta il browser.
+  /// WebView2 is there but does not start: the browser remains.
   void _onNoView() {
     _embeddedWorks = false;
     if (_open && place.value == DrmPlace.embedded) {
@@ -429,14 +431,14 @@ final class DrmEngine implements PlaybackEngine {
 
   bool _embeddedWorks = true;
 
-  /// La pagina sta in una finestra sua, non in una scheda del browser.
+  /// The page is in a window of its own, not in a browser tab.
   final inWindow = ValueNotifier<bool>(false);
   bool _windowWorks = true;
 
-  /// Si sta aprendo la pagina: se intanto si chiude quella di prima, va bene.
+  /// The page is opening: if the previous one closes meanwhile, that is fine.
   bool _launching = false;
 
-  /// (Ri)apre la pagina: in una finestra sua, o nel browser predefinito.
+  /// (Re)opens the page: in a window of its own, or in the default browser.
   Future<void> showBrowser() async {
     final page = address!.replace(query: 'browser');
     _launching = true;
@@ -457,11 +459,11 @@ final class DrmEngine implements PlaybackEngine {
         _noRoom = false;
         _patience?.cancel();
       case 'disconnected':
-        // Riquadro tolto apposta: torna quando c'è di nuovo spazio.
+        // Frame removed on purpose: it comes back when there is room again.
         if (_official != null && _noRoom) return;
         if (_launching) return;
         if (place.value == DrmPlace.browser) {
-          // Sul Mac chiudere la finestra non chiude il programma.
+          // On a Mac closing the window does not close the program.
           unawaited(host.closeWindow());
           _fail(
             inWindow.value
@@ -469,12 +471,13 @@ final class DrmEngine implements PlaybackEngine {
                 : 'La pagina del canale nel browser è stata chiusa',
           );
         } else if (place.value == DrmPlace.embedded) {
-          // Il riquadro si toglie: al prossimo tentativo se ne crea uno nuovo.
+          // The frame is removed: the next attempt creates a new one.
           place.value = null;
           onTop.value = false;
           _fail('Il lettore ${_kind()} si è chiuso', retry: true);
         }
-      // Il lettore ufficiale c'è: da qui in poi parla lui (pubblicità, avvisi).
+      // The official player is there: from here on it does the talking (ads,
+      // notices).
       case 'ready':
         _buffering.add(false);
       case 'failed':
@@ -522,15 +525,16 @@ final class DrmEngine implements PlaybackEngine {
     if (_reported) return;
     final session = _session;
     if (session == null) return;
-    // 6000/6001/6020: nel riquadro manca il modulo che la sorgente chiede. Su
-    // Windows il browser può averlo (Widevine sta in Edge, Chrome e Firefox).
+    // 6000/6001/6020: the frame lacks the module the source asks for. On
+    // Windows the browser may have it (Widevine is in Edge, Chrome and
+    // Firefox).
     if (const {6000, 6001, 6020}.contains(code)) {
       if (place.value == DrmPlace.embedded && Platform.isWindows) {
         unawaited(_show(DrmPlace.browser, _opened));
         return;
       }
       if (place.value == DrmPlace.browser && inWindow.value) {
-        // Il browser predefinito può avere il modulo che qui manca.
+        // The default browser may have the module that is missing here.
         _windowWorks = false;
         _launching = true;
         place.value = null;
@@ -614,7 +618,7 @@ final class DrmEngine implements PlaybackEngine {
     _command('languages', {'audio': audio, 'subtitle': subtitle});
   }
 
-  // Decidono il browser e il modulo DRM.
+  // The browser and the DRM module decide.
   @override
   Future<void> setHardwareDecoding(bool enabled) async {}
   @override
@@ -629,7 +633,7 @@ final class DrmEngine implements PlaybackEngine {
   @override
   Future<void> setTimeshift(int megabytes) async {}
 
-  /// Il video protetto non si copia, nemmeno un fotogramma.
+  /// Protected video cannot be copied, not even a single frame.
   @override
   Future<Uint8List?> screenshot() async => null;
 
@@ -720,7 +724,7 @@ final class DrmEngine implements PlaybackEngine {
   }
 }
 
-/// Codici di Shaka Player in parole semplici.
+/// Shaka Player codes in plain words.
 String describeDrmError(int code, int? status) => switch (code) {
   6007 when status == 401 || status == 403 =>
     'Licenza negata: il servizio dice che non hai accesso a questo canale',

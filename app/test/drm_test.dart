@@ -38,13 +38,13 @@ ChannelNode _node(String m3u) => LibraryBuilder()
     .allChannels
     .first;
 
-/// Sistema finto: il "browser" è un WebSocket che risponde come la pagina.
+/// Fake system: the "browser" is a WebSocket that answers like the page.
 class _Host extends DrmHost {
   _Host(this.where);
 
   final DrmPlace where;
 
-  /// C'è un browser che fa da finestra.
+  /// There is a browser that acts as a window.
   bool window = false;
   final windows = <Uri>[];
   int closed = 0;
@@ -165,7 +165,7 @@ void main() {
 
     await p.setPaused(true);
     await _until(() => host.commands.last['cmd'] == 'pause');
-    // Un altro canale protetto usa la stessa pagina.
+    // Another protected channel uses the same page.
     await p.play(_node(_protected.replaceAll('x.mpd', 'y.mpd')));
     await _until(() => host.commands.last['url'] != null);
     expect(host.commands.last['url'], endsWith('y.mpd'));

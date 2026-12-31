@@ -25,7 +25,7 @@ void main() {
     expect(s.customKeys, isFalse);
 
     expect(s.bindKey(AppAction.stats, LogicalKeyboardKey.keyU), isNull);
-    // I passa da "statistiche" a "info": tolto dalla prima.
+    // I moves from "statistics" to "info": removed from the former.
     expect(s.bindKey(AppAction.info, LogicalKeyboardKey.keyI), AppAction.stats);
     expect(s.keysOf(AppAction.stats), [LogicalKeyboardKey.keyU]);
     expect(s.actionOf(LogicalKeyboardKey.keyI), AppAction.info);
@@ -50,7 +50,7 @@ void main() {
     expect(again.customKeys, isFalse);
     expect(again.keysOf(AppAction.stats), [LogicalKeyboardKey.keyI]);
 
-    // Tornati come i predefiniti: non si salvano come personalizzati.
+    // Same as the defaults again: not saved as custom.
     s
       ..unbindKey(AppAction.stats, LogicalKeyboardKey.keyU)
       ..unbindKey(AppAction.info, LogicalKeyboardKey.keyI)

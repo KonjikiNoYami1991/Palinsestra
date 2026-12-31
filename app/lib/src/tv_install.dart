@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 export 'package:backend_core/backend_core.dart'
     show DownloadPage, InstallPackage, InstallStage, InstallTarget;
 
-/// L'installatore per le TV ([TvInstaller]), da ascoltare nell'interfaccia.
+/// The installer for TVs ([TvInstaller]), for the interface to listen to.
 class InstallController extends TvInstaller with ChangeNotifier {
   InstallController({required super.folder, super.helper, super.ownPackage})
     : super(log: debugPrint);

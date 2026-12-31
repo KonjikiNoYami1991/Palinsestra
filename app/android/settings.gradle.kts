@@ -24,12 +24,12 @@ plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "9.3.1" apply false
     id("org.jetbrains.kotlin.android") version "2.4.20" apply false
-    // Python dentro l'app, per il componente WorldLiveTV (licenza MIT).
+    // Python inside the app, for the WorldLiveTV component (MIT license).
     id("com.chaquo.python") version "17.2.0" apply false
 }
 
-// Se libmpv è già stata scaricata in third_party/ (tools/deps.sh), si mette dove
-// la cerca media_kit; altrimenti la scarica lui.
+// If libmpv has already been downloaded into third_party/ (tools/deps.sh), it is put where
+// media_kit looks for it; otherwise media_kit downloads it.
 val libmpv = file("../../third_party/media_kit/android/v1.1.7")
 val libmpvCache = file("../build/media_kit_libs_android_video/v1.1.7")
 libmpv.listFiles()?.filter { it.extension == "jar" }?.forEach { jar ->

@@ -14,7 +14,7 @@ import '../parental.dart';
 import 'context_menu.dart';
 import 'media_details_page.dart';
 
-/// Film e serie degli accessi Xtream Codes.
+/// Films and series of the Xtream Codes accounts.
 Future<void> showMedia(
   BuildContext context, {
   required MediaLibrary media,
@@ -25,7 +25,7 @@ Future<void> showMedia(
   ),
 );
 
-/// Locandina, o il titolo scritto se non c'è.
+/// Poster, or the title in writing if there is none.
 class Poster extends StatelessWidget {
   const Poster({super.key, required this.url, required this.name});
 
@@ -46,8 +46,8 @@ class Poster extends StatelessWidget {
       ),
     );
     final u = url;
-    // Senza la nostra memoria delle immagini le scaricherebbe Flutter, che
-    // non sa nulla della VPN.
+    // Without our image cache Flutter would download them, and it knows nothing
+    // about the VPN.
     if (u == null ||
         (LogoCache.instance == null && NetworkOptions.tunnel != null)) {
       return fallback;
@@ -75,8 +75,7 @@ class Poster extends StatelessWidget {
 String _number(int n) =>
     '$n'.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.');
 
-/// Apre una voce di "Continua a guardare" o di una scheda; dice perché se non
-/// si può.
+/// Opens an entry of "Continue watching" or of a card; says why if it cannot.
 Future<void> watchMedia(
   BuildContext context,
   Future<void> Function() open,
@@ -120,7 +119,7 @@ class _MediaPageState extends State<MediaPage> {
   final _pages = <int, List<MediaTitle>>{};
   final _asked = <int>{};
 
-  /// Cresce a ogni cambio di elenco: le risposte vecchie si scartano.
+  /// Grows at every change of list: old answers are discarded.
   int _seq = 0;
   bool _wasActive = false;
 
@@ -136,7 +135,7 @@ class _MediaPageState extends State<MediaPage> {
     widget.parental.addListener(_onParental);
     unawaited(_reload());
     unawaited(_update());
-    // Visti su un altro dispositivo.
+    // Watched on another device.
     for (final s in _media.sources) {
       unawaited(_media.syncViewing(s.id));
     }
@@ -169,7 +168,7 @@ class _MediaPageState extends State<MediaPage> {
   CatalogQuery get _query => CatalogQuery(
     sourceId: _source?.id ?? '',
     kind: _b.kind,
-    // Si cerca in tutto il catalogo, non solo nella categoria aperta.
+    // The search covers the whole catalogue, not only the open category.
     categoryId: _b.query.isEmpty ? _b.categoryId : null,
     text: _b.query,
     hiddenCategories: {
@@ -204,7 +203,7 @@ class _MediaPageState extends State<MediaPage> {
     });
   }
 
-  /// Un altro elenco: si riparte dall'alto.
+  /// Another list: start again from the top.
   void _show(VoidCallback change) {
     setState(change);
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -442,7 +441,7 @@ class _MediaPageState extends State<MediaPage> {
     ),
   );
 
-  /// I menu crescono col testo ingrandito, ma mai oltre lo schermo.
+  /// Menus grow with enlarged text, but never beyond the screen.
   Widget _menuWidth(double width, Widget menu) => ConstrainedBox(
     constraints: BoxConstraints(
       maxWidth: MediaQuery.textScalerOf(context).scale(width),

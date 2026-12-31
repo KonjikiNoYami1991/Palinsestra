@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-/// Un promemoria per un programma della guida.
+/// A reminder for a programme in the guide.
 @immutable
 class Reminder {
   const Reminder({
@@ -18,16 +18,16 @@ class Reminder {
     this.stop,
   });
 
-  /// Chiave del canale (`ChannelKey.value`): mai il suo indirizzo.
+  /// Channel key (`ChannelKey.value`): never its address.
   final String channelKey;
   final String channelName;
   final String title;
 
-  /// Inizio e fine in UTC.
+  /// Start and end in UTC.
   final DateTime start;
   final DateTime? stop;
 
-  /// Identità: stesso canale e stesso orario d'inizio.
+  /// Identity: same channel and same start time.
   String get id => '$channelKey@${start.toUtc().toIso8601String()}';
 
   Map<String, Object?> toJson() => {
@@ -57,8 +57,8 @@ class Reminder {
   }
 }
 
-/// Promemoria ricorrente: tutte le puntate con lo stesso titolo (senza
-/// maiuscole) su un canale, man mano che compaiono nella guida.
+/// Recurring reminder: all episodes with the same title (case-insensitive) on a
+/// channel, as they appear in the guide.
 @immutable
 class ReminderSeries {
   const ReminderSeries({
@@ -77,7 +77,7 @@ class ReminderSeries {
       channel == channelKey &&
       normalizeTitle(programme) == normalizeTitle(title);
 
-  /// Titolo confrontabile: senza maiuscole né spazi doppi.
+  /// Comparable title: no upper case or double spaces.
   static String normalizeTitle(String t) =>
       t.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
@@ -101,9 +101,9 @@ class ReminderSeries {
   }
 }
 
-/// Promemoria dei programmi: avvisano [lead] prima dell'inizio con un
-/// messaggio discreto ("Guarda" / "Ignora"); quelli passati si tolgono da
-/// soli. Salvati in un piccolo file JSON nella cartella dei dati.
+/// Programme reminders: they notify [lead] before the start with a discreet
+/// message ("Watch" / "Ignore"); past ones remove themselves. Saved in a small
+/// JSON file in the data folder.
 class Reminders extends ChangeNotifier {
   Reminders({
     this.file,
@@ -113,13 +113,13 @@ class Reminders extends ChangeNotifier {
     _schedule();
   }
 
-  /// Legge [file]; se manca o è rovinato si parte senza promemoria.
+  /// Reads [file]; if it is missing or broken it starts without reminders.
   static Future<Reminders> load(File file) async {
     final r = Reminders(file: file);
     try {
       if (await file.exists()) {
         final data = jsonDecode(await file.readAsString());
-        // Prima versione: solo l'elenco dei promemoria.
+        // First version: only the list of reminders.
         final items = switch (data) {
           final List<Object?> l => l,
           {'reminders': final List<Object?> l} => l,
@@ -140,7 +140,7 @@ class Reminders extends ChangeNotifier {
         }
       }
     } on Object {
-      // Nessun promemoria.
+      // No reminders.
     }
     r._prune();
     r._schedule();
@@ -149,7 +149,7 @@ class Reminders extends ChangeNotifier {
 
   final File? file;
 
-  /// Anticipo dell'avviso (Impostazioni › Promemoria).
+  /// Advance of the notice (Settings › Reminders).
   Duration get lead => _lead;
   Duration _lead;
   set lead(Duration v) {
@@ -161,7 +161,7 @@ class Reminders extends ChangeNotifier {
 
   final _series = <String, ReminderSeries>{};
 
-  /// Puntate di una serie tolte o ignorate: la guida non le rimette.
+  /// Episodes of a series removed or ignored: the guide does not put them back.
   final _skipped = <String>{};
   final DateTime Function() _now;
   final _items = <String, Reminder>{};
@@ -169,17 +169,17 @@ class Reminders extends ChangeNotifier {
   final _started = <String>{};
   Timer? _timer;
 
-  /// Chiamata quando un programma con promemoria comincia (per il passaggio
-  /// automatico al canale, se l'utente l'ha scelto).
+  /// Called when a programme with a reminder begins (for the automatic switch
+  /// to the channel, if the user chose it).
   void Function(Reminder reminder)? onStart;
   Future<void> _saving = Future.value();
 
-  /// Promemoria futuri, dal più vicino.
+  /// Future reminders, nearest first.
   List<Reminder> get upcoming =>
       _items.values.toList()..sort((a, b) => a.start.compareTo(b.start));
 
-  /// Altri promemoria su canali diversi che si sovrappongono a [r]: non si
-  /// possono guardare entrambi. Senza ora di fine vale un'ora.
+  /// Other reminders on different channels that overlap [r]: both cannot be
+  /// watched. Without an end time it counts as one hour.
   List<Reminder> conflictsWith(Reminder r) {
     DateTime end(Reminder x) => x.stop ?? x.start.add(const Duration(hours: 1));
     return [
@@ -191,7 +191,7 @@ class Reminders extends ChangeNotifier {
     ];
   }
 
-  /// Avvisi da mostrare adesso (scattati e non ancora gestiti).
+  /// Notices to show now (triggered and not handled yet).
   List<Reminder> get due => List.unmodifiable(_due);
 
   bool has(String channelKey, DateTime start) => _items.containsKey(
@@ -203,7 +203,7 @@ class Reminders extends ChangeNotifier {
     ).id,
   );
 
-  /// Aggiunge un promemoria; i programmi già iniziati non ne hanno.
+  /// Adds a reminder; programmes already started do not get one.
   bool add(Reminder r) {
     if (!r.start.isAfter(_now().toUtc())) return false;
     _items[r.id] = r;
@@ -220,7 +220,7 @@ class Reminders extends ChangeNotifier {
     _changed();
   }
 
-  /// Promemoria ricorrenti, per canale e titolo.
+  /// Recurring reminders, by channel and title.
   List<ReminderSeries> get series =>
       _series.values.toList()..sort((a, b) => a.title.compareTo(b.title));
 
@@ -234,7 +234,7 @@ class Reminders extends ChangeNotifier {
     _changed();
   }
 
-  /// Toglie la serie e le sue puntate future già in elenco.
+  /// Removes the series and its future episodes already listed.
   void removeSeries(ReminderSeries s) {
     if (_series.remove(s.id) == null) return;
     final ids = {
@@ -247,8 +247,8 @@ class Reminders extends ChangeNotifier {
     _changed();
   }
 
-  /// Aggiunge le puntate di [s] trovate tra i [programmes] del suo canale
-  /// (quelle future, non già presenti e non tolte dall'utente).
+  /// Adds the episodes of [s] found among its channel's [programmes] (the
+  /// future ones, not already present and not removed by the user).
   void fillSeries(
     ReminderSeries s,
     Iterable<({String title, DateTime start, DateTime? stop})> programmes,
@@ -272,11 +272,11 @@ class Reminders extends ChangeNotifier {
     if (added) _changed();
   }
 
-  /// L'avviso è stato visto (Guarda o Ignora): sparisce.
+  /// The notice has been seen (Watch or Ignore): it disappears.
   void dismiss(Reminder r) => remove(r);
 
-  /// La guida ha spostato il programma: il promemoria segue il nuovo
-  /// orario (e l'avviso già mostrato torna ad aspettare, se serve).
+  /// The guide moved the programme: the reminder follows the new time (and a
+  /// notice already shown goes back to waiting, if needed).
   void move(Reminder r, DateTime start, DateTime? stop) {
     if (!_items.containsKey(r.id) || start.isAtSameMomentAs(r.start)) return;
     _items.remove(r.id);
@@ -298,7 +298,7 @@ class Reminders extends ChangeNotifier {
     _saving = _saving.then((_) => _save());
   }
 
-  /// Toglie i promemoria di programmi iniziati da più di 30 minuti.
+  /// Removes reminders of programmes that started more than 30 minutes ago.
   void _prune() {
     final limit = _now().toUtc().subtract(const Duration(minutes: 30));
     _items.removeWhere((_, r) => r.start.isBefore(limit));
@@ -309,7 +309,7 @@ class Reminders extends ChangeNotifier {
     _due.removeWhere((r) => !_items.containsKey(r.id));
   }
 
-  /// Un solo timer, puntato al prossimo avviso.
+  /// A single timer, set for the next notice.
   void _schedule() {
     _timer?.cancel();
     _timer = null;
@@ -330,14 +330,14 @@ class Reminders extends ChangeNotifier {
     final next = ([
       for (final r in upcoming) ...[r.start.subtract(lead), r.start],
     ]..sort()).where((t) => t.isAfter(now)).firstOrNull;
-    // Anche senza avvisi in arrivo, un controllo ogni tanto pulisce i
-    // vecchi promemoria.
+    // Even with no notices coming, an occasional check clears old reminders.
     final wait = next == null
         ? const Duration(minutes: 10)
         : next.difference(now) + const Duration(milliseconds: 1);
     if (_items.isNotEmpty) _timer = Timer(wait, _tick);
     if (changed) notifyListeners();
-    // Solo i programmi appena iniziati (non quelli già passati all'avvio).
+    // Only programmes that have just started (not those already past at
+    // startup).
     for (final r in starting) {
       if (now.difference(r.start) < const Duration(minutes: 1)) {
         onStart?.call(r);
@@ -364,11 +364,11 @@ class Reminders extends ChangeNotifier {
       );
       await tmp.rename(f.path);
     } on FileSystemException {
-      // Non salvati: valgono per questa sessione.
+      // Not saved: they hold for this session.
     }
   }
 
-  /// Attende la fine dei salvataggi in corso.
+  /// Waits for the saves in progress to finish.
   Future<void> flush() => _saving;
 
   @override

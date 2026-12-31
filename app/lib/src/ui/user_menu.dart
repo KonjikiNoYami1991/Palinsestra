@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../settings.dart';
 import 'home_page.dart' show askName;
 
-/// Cambio rapido di utente: compare solo se ce n'è più di uno.
+/// Quick user change: it only appears if there is more than one.
 class UserMenu extends StatelessWidget {
   const UserMenu({super.key, required this.settings});
 
@@ -29,7 +29,7 @@ class UserMenu extends StatelessWidget {
   );
 }
 
-/// Scelta e gestione degli utenti dentro le impostazioni.
+/// Choice and management of the users inside the settings.
 class UserSection extends StatelessWidget {
   const UserSection({super.key, required this.settings});
 
@@ -85,7 +85,7 @@ class UserSection extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       DropdownMenu<String>(
-        // Ricreato se cambiano nomi o utente: il testo segue la scelta.
+        // Recreated if names or user change: the text follows the choice.
         key: ValueKey(
           [
             'settings-user',

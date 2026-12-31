@@ -9,7 +9,7 @@ import 'dart:math';
 import 'package:library_core/library_core.dart' show SecretStore, countryOfVpn;
 import 'package:storage_core/storage_core.dart';
 
-/// Una configurazione importata (WireGuard o OpenVPN), senza le chiavi.
+/// An imported configuration (WireGuard or OpenVPN), without the keys.
 final class VpnProfile {
   const VpnProfile({
     required this.id,
@@ -25,22 +25,23 @@ final class VpnProfile {
   final String id;
   final String name;
 
-  /// Server a cui si collega (`host:porta`).
+  /// Server it connects to (`host:port`).
   final String endpoint;
 
-  /// `wireguard` o `openvpn`.
+  /// `wireguard` or `openvpn`.
   final String kind;
 
-  /// Porta tutta Internet, o solo alcune reti.
+  /// Carries the whole Internet, or only some networks.
   final bool full;
 
-  /// Vuole nome utente e password.
+  /// Wants user name and password.
   final bool login;
 
-  /// Se cade ferma ciò che ci deve passare, invece di usare la rete normale.
+  /// If it drops it stops what must go through it, instead of using the normal
+  /// network.
   final bool block;
 
-  /// Paese da cui si esce (codice ISO in minuscolo); vuoto = non si sa.
+  /// Country it exits from (lower-case ISO code); empty = unknown.
   final String country;
 
   String get kindName => switch (kind) {
@@ -89,8 +90,8 @@ final class VpnProfile {
   };
 }
 
-/// Da dove passa un canale, un gruppo o una playlist ([target] è un nome di
-/// `RouteTarget`).
+/// Which way a channel, group or playlist goes ([target] is a `RouteTarget`
+/// name).
 final class VpnRule {
   const VpnRule({
     required this.target,
@@ -101,14 +102,14 @@ final class VpnRule {
 
   final String target;
 
-  /// Nome da mostrare: il canale può non essere più in nessuna playlist.
+  /// Name to show: the channel may no longer be in any playlist.
   final String label;
 
-  /// Id della configurazione; `null` = sempre rete normale.
+  /// Id of the configuration; `null` = always the normal network.
   final String? vpn;
 
-  /// Trovata da sola per un blocco del Paese: i bersagli del canale, dal più
-  /// preciso (`null` = scelta dall'utente, che vince sempre).
+  /// Found by itself because of a block by country: the channel's targets, most
+  /// specific first (`null` = chosen by the user, who always wins).
   final List<String>? auto;
 
   Map<String, Object?> toJson() => {
@@ -129,14 +130,14 @@ final class VpnRule {
   };
 }
 
-/// Dal meno al più grave: lo stato di tutte insieme è il peggiore.
+/// From least to most serious: the state of all of them together is the worst.
 ///
-/// [idle] = pronta, si collega quando serve; [connecting] vale anche dopo una
-/// caduta, mentre riparte; [down] = il server non risponde più; [failed] =
-/// serve l'utente.
+/// [idle] = ready, connects when needed; [connecting] also applies after a
+/// drop, while restarting; [down] = the server no longer answers; [failed] =
+/// the user is needed.
 enum VpnState { off, idle, up, connecting, down, failed }
 
-/// Errore da mostrare così com'è (mai con le chiavi).
+/// Error to show as it is (never with the keys).
 base class VpnException implements Exception {
   const VpnException(this.message);
   final String message;
@@ -145,27 +146,28 @@ base class VpnException implements Exception {
   String toString() => message;
 }
 
-/// La configurazione è buona ma vuole nome utente e password.
+/// The configuration is good but wants user name and password.
 final class VpnLoginNeeded extends VpnException {
   const VpnLoginNeeded() : super('Servono nome utente e password della VPN');
 }
 
-/// Le VPN dell'app: importa i file di configurazione e decide che cosa passa
-/// da quale. Vale solo per Palinsestra, non per il resto del computer.
+/// The app's VPNs: it imports the configuration files and decides what goes
+/// through which. It only applies to Palinsestra, not to the rest of the
+/// computer.
 ///
-/// Ogni VPN in uso ha un programma a parte (`vpn/`, in Go), senza permessi di
-/// amministratore: apre un proxy su 127.0.0.1, si collega alla prima
-/// richiesta e si scollega quando non serve più. Le regole arrivano al resto
-/// dell'app come [NetworkRoutes].
+/// Each VPN in use has a separate program (`vpn/`, in Go), without
+/// administrator permissions: it opens a proxy on 127.0.0.1, connects at the
+/// first request and disconnects when no longer needed. The rules reach the
+/// rest of the app as [NetworkRoutes].
 ///
-/// Le configurazioni complete stanno nel portachiavi e al programma arrivano
-/// dal suo ingresso; in `vpn.json` ci sono solo nomi, server e regole.
+/// The full configurations are in the keychain and reach the program through
+/// its input; `vpn.json` only has names, servers and rules.
 ///
-/// Senza Flutter: la stessa nell'app e nel server. Chi vuole sapere quando
-/// cambia qualcosa ridefinisce [notifyListeners].
+/// Without Flutter: the same in the app and in the server. Whoever wants to
+/// know when something changes overrides [notifyListeners].
 class VpnService {
-  /// [apply] porta le regole a tutti gli isolate. Va chiamato [start] prima
-  /// dell'uso.
+  /// [apply] takes the rules to all isolates. [start] must be called before
+  /// use.
   VpnService(
     this._file, {
     required this._secrets,
@@ -176,11 +178,11 @@ class VpnService {
   }) : _helper = helper ?? findHelper(),
        _environment = environment ?? Platform.environment;
 
-  /// Messaggi per chi sviluppa o amministra, mai con segreti.
+  /// Messages for whoever develops or administers, never with secrets.
   final void Function(String message)? log;
 
-  /// Legge lo stato salvato e prepara le VPN in uso: va aspettato prima di
-  /// qualunque download.
+  /// Reads the saved state and prepares the VPNs in use: it must be awaited
+  /// before any download.
   Future<void> start() => _load();
 
   static const _secretPrefix = 'palinsestra.vpn.';
@@ -198,11 +200,11 @@ class VpnService {
   bool _auto = false;
   String? _problem;
 
-  /// Segreti di questa sessione: il portachiavi può non esserci.
+  /// Secrets of this session: the keychain may not be there.
   final _known = <String, _VpnSecret>{};
   final _runners = <String, _Runner>{};
 
-  /// Configurazioni in prova, anche se non ci passa nulla.
+  /// Configurations being tested, even if nothing goes through them.
   final _testing = <String>{};
   bool _closed = false;
   Future<void> _saving = Future.value();
@@ -212,32 +214,33 @@ class VpnService {
   VpnProfile? profile(String? id) =>
       _profiles.where((p) => p.id == id).firstOrNull;
 
-  /// Interruttore generale: da spento tutto va dalla rete normale, e le
-  /// scelte restano per la prossima volta.
+  /// Master switch: when off everything goes through the normal network, and
+  /// the choices stay for next time.
   bool get enabled => _enabled;
 
-  /// Se un canale non è disponibile dal Paese in cui si è, prova le VPN
-  /// importate. Spenta di partenza: la accende chi ha diritto al canale.
+  /// If a channel is not available from the country one is in, it tries the
+  /// imported VPNs. Off by default: whoever is entitled to the channel turns it
+  /// on.
   bool get auto => _auto;
 
-  /// Una regola trovata da sola, da dire all'utente.
+  /// A rule found by itself, to tell the user.
   void foundRule(VpnRule rule) {}
 
-  /// L'utente ha già deciso da dove passa [route].
+  /// The user has already decided which way [route] goes.
   bool decided(List<String> route) =>
       _everything != null || route.any(_rules.containsKey);
 
-  /// Regole, nell'ordine in cui sono state date.
+  /// Rules, in the order they were given.
   Iterable<VpnRule> get rules => _rules.values;
   VpnRule? rule(String target) => _rules[target];
 
-  /// Id della VPN di tutto ciò che non ha una regola (`null` = nessuna).
+  /// Id of the VPN of everything that has no rule (`null` = none).
   String? get everything => _everything;
 
-  /// Che cosa non va, oltre alle singole VPN.
+  /// What is wrong, besides the single VPNs.
   String? get problem => _problem;
 
-  /// Da che VPN passa adesso [route] (`null` = rete normale).
+  /// Which VPN [route] goes through now (`null` = normal network).
   VpnProfile? profileOf(List<String> route) {
     for (final t in route) {
       if (_rules[t] case final r?) return profile(r.vpn);
@@ -251,7 +254,7 @@ class VpnService {
   VpnState stateOf(String id) => _runners[id]?.state ?? VpnState.off;
   String? problemOf(String id) => _runners[id]?.problem;
 
-  /// La VPN messa peggio tra quelle in uso.
+  /// The VPN in worst shape among those in use.
   VpnProfile? get worst {
     VpnProfile? out;
     for (final p in _profiles) {
@@ -268,11 +271,11 @@ class VpnService {
     _ => VpnState.off,
   };
 
-  /// Il programma d'appoggio è installato.
+  /// The support program is installed.
   bool get available => _helper != null;
 
-  /// Il programma sta accanto all'app; in sviluppo, in `vpn/`. Su macOS è
-  /// tra le risorse dell'app.
+  /// The program is next to the app; in development, in `vpn/`. On macOS it is
+  /// among the app's resources.
   static String? findHelper({String? executable, Map<String, String>? env}) {
     final chosen = (env ?? Platform.environment)['PALINSESTRA_VPN_HELPER'];
     if (chosen != null && chosen.isNotEmpty) {
@@ -301,7 +304,7 @@ class VpnService {
       for (final r in data['rules'] as List? ?? const []) {
         if (VpnRule.fromJson(r) case final rule?) _rules[rule.target] = rule;
       }
-      // `selected`: la prima versione, con una VPN sola per tutto.
+      // `selected`: the first version, with a single VPN for everything.
       _everything = (data['everything'] ?? data['selected']) as String?;
       _enabled = data['enabled'] != false;
       _auto = data['auto'] == true;
@@ -314,14 +317,14 @@ class VpnService {
           'i file. Intanto si usa la rete normale';
       return;
     }
-    // Chi non blocca userebbe la rete normale finché il programma non è
-    // pronto: al primo download deve già esserlo.
+    // Whoever does not block would use the normal network until the program is
+    // ready: at the first download it must already be.
     await _sync().timeout(const Duration(seconds: 8), onTimeout: () {});
   }
 
-  /// Controlla e aggiunge una configurazione (il testo di un file `.conf` o
-  /// `.ovpn`). Lancia [VpnLoginNeeded] se servono nome utente e password,
-  /// [VpnException] se non va bene.
+  /// Checks and adds a configuration (the text of a `.conf` or `.ovpn` file).
+  /// Throws [VpnLoginNeeded] if user name and password are needed,
+  /// [VpnException] if it is no good.
   Future<VpnProfile> add(
     String name,
     String config, {
@@ -365,7 +368,7 @@ class VpnService {
     }
   }
 
-  /// Nuovi nome utente e password per una configurazione che li chiede.
+  /// New user name and password for a configuration that asks for them.
   Future<void> setLogin(String id, String username, String password) async {
     final p = profile(id);
     if (p == null) return;
@@ -417,7 +420,7 @@ class VpnService {
     throw const VpnException('Il componente della VPN non risponde');
   }
 
-  /// Toglie una configurazione e le regole che la usano.
+  /// Removes a configuration and the rules that use it.
   Future<void> remove(String id) async {
     _profiles.removeWhere((p) => p.id == id);
     _rules.removeWhere((_, r) => r.vpn == id);
@@ -438,7 +441,7 @@ class VpnService {
     await _changed();
   }
 
-  /// La VPN di tutto ciò che non ha una regola sua (`null` = nessuna).
+  /// The VPN of everything that has no rule of its own (`null` = none).
   Future<void> setEverything(String? id) async {
     if (id == _everything) return;
     _everything = id;
@@ -460,8 +463,8 @@ class VpnService {
   }
 
   Future<void> setRule(VpnRule rule) async {
-    // Scegliere un gruppo o una playlist annulla ciò che si era trovato da
-    // solo per i loro canali.
+    // Choosing a group or a playlist cancels what had been found by itself for
+    // their channels.
     if (rule.auto == null) {
       _rules.removeWhere((_, r) => r.auto?.contains(rule.target) ?? false);
     }
@@ -469,8 +472,8 @@ class VpnService {
     await _changed();
   }
 
-  /// [target] torna a seguire il suo gruppo, la sua playlist o la scelta
-  /// generale.
+  /// [target] goes back to following its group, its playlist or the general
+  /// choice.
   Future<void> clearRule(String target) async {
     if (_rules.remove(target) != null) await _changed();
   }
@@ -489,7 +492,7 @@ class VpnService {
     return _sync();
   }
 
-  /// Riprova subito dopo un errore.
+  /// Tries again right after an error.
   Future<void> retry(String id) => _restart(id);
 
   Future<void> _restart(String id) {
@@ -498,12 +501,12 @@ class VpnService {
     return _sync();
   }
 
-  /// Si collega davvero, anche se non ci passa ancora nulla. Dice com'è
-  /// andata (`null` = bene).
+  /// Really connects, even if nothing goes through it yet. Says how it went
+  /// (`null` = well).
   Future<String?> test(String id) => through(id, (problem) => problem);
 
-  /// Collega la VPN [id] ed esegue [body] passando da lì, qualunque siano le
-  /// regole. [body] riceve il problema, se non si è collegata.
+  /// Connects VPN [id] and runs [body] through it, whatever the rules are.
+  /// [body] receives the problem, if it did not connect.
   Future<T> through<T>(
     String id,
     FutureOr<T> Function(String? problem) body,
@@ -540,8 +543,9 @@ class VpnService {
     return runner.problem ?? 'Il server non risponde';
   }
 
-  /// Fa partire e ferma i programmi d'appoggio secondo le regole, e manda le
-  /// regole a tutta l'app. Finisce quando ognuno è pronto o ha un problema.
+  /// Starts and stops the support programs according to the rules, and sends
+  /// the rules to the whole app. It ends when each one is ready or has a
+  /// problem.
   Future<void> _sync() async {
     if (_closed) return;
     bool wanted(String id) =>
@@ -556,7 +560,7 @@ class VpnService {
       final r = _runners[p.id] = _Runner(p);
       started.add(_start(r));
     }
-    // Chi blocca deve bloccare già adesso.
+    // Whoever blocks must block right now.
     await _sendRoutes();
     if (started.isEmpty) return;
     notifyListeners();
@@ -648,7 +652,7 @@ class VpnService {
       onDone: () {
         done();
         if (r.stopped || r.process != process) return;
-        // Caduto da solo: riparte, sempre più di rado.
+        // Dropped by itself: it restarts, less and less often.
         r
           ..release()
           ..state = VpnState.connecting
@@ -675,7 +679,7 @@ class VpnService {
       'up' => VpnState.up,
       'down' => VpnState.down,
       'failed' => VpnState.failed,
-      // Riprova, ma intanto si sta facendo senza: va detto.
+      // It retries, but meanwhile it is doing without: that must be said.
       _ when direct || problem != null => VpnState.down,
       _ => VpnState.connecting,
     };
@@ -687,8 +691,8 @@ class VpnService {
     notifyListeners();
   }
 
-  /// libmpv salta il proxy per i nomi in `no_proxy`, e non c'è modo di
-  /// dirgli di no: va bene solo se ci sono indirizzi di casa.
+  /// libmpv skips the proxy for the names in `no_proxy`, and there is no way to
+  /// tell it not to: it is fine only if they are home addresses.
   bool _leakyNoProxy() {
     final names = [
       for (final MapEntry(:key, :value) in _environment.entries)
@@ -713,8 +717,8 @@ class VpnService {
     final process = await Process.start(helper, const []);
     process.stdin.done.ignore();
     unawaited(process.stderr.drain<void>().catchError((Object _) {}));
-    // Dall'ingresso: la riga di comando la vedono anche gli altri programmi.
-    // Resta aperto: se l'app si chiude, anche male, si chiude anche il tunnel.
+    // Through its input: other programs can see the command line too. It stays
+    // open: if the app closes, even badly, the tunnel closes too.
     process.stdin.writeln(
       jsonEncode({
         ...secret.toJson(),
@@ -753,20 +757,20 @@ class VpnService {
         await tmp.writeAsString(text, flush: true);
         await tmp.rename(_file.path);
       } on FileSystemException {
-        // Vale comunque per questa sessione.
+        // It holds for this session anyway.
       }
     });
   }
 
   bool get closed => _closed;
 
-  /// Qualcosa è cambiato: stato, regole o configurazioni.
+  /// Something has changed: state, rules or configurations.
   void notifyListeners() {}
 
-  /// Attende la fine dei salvataggi in corso (uscita, test).
+  /// Waits for the saves in progress to finish (exit, tests).
   Future<void> flush() => _saving;
 
-  /// Chiusura dell'app: le regole restano com'erano, i programmi si fermano.
+  /// App closing: the rules stay as they were, the programs stop.
   Future<void> close() async {
     _closed = true;
     for (final r in _runners.values) {
@@ -777,7 +781,7 @@ class VpnService {
   }
 }
 
-/// Il contenuto del portachiavi per una configurazione.
+/// The keychain content for a configuration.
 final class _VpnSecret {
   const _VpnSecret(this.config, [this.username = '', this.password = '']);
 
@@ -793,7 +797,7 @@ final class _VpnSecret {
 
   String encode() => jsonEncode(toJson());
 
-  /// Senza JSON è della prima versione: solo il testo del file.
+  /// Without JSON it is from the first version: only the text of the file.
   static _VpnSecret decode(String text) {
     if (!text.startsWith('{')) return _VpnSecret(text);
     final m = jsonDecode(text) as Map;
@@ -805,7 +809,7 @@ final class _VpnSecret {
   }
 }
 
-/// Il programma d'appoggio di una configurazione.
+/// The support program of a configuration.
 final class _Runner {
   _Runner(this.profile);
 
@@ -823,11 +827,11 @@ final class _Runner {
     try {
       process?.stdin.writeln(jsonEncode(command));
     } on Object {
-      // Già chiuso: se ne accorge chi ascolta le sue uscite.
+      // Already closed: whoever listens to its outputs notices.
     }
   }
 
-  /// Il programma non c'è più, o non serve più.
+  /// The program is gone, or is no longer needed.
   void release() {
     restart?.cancel();
     restart = null;

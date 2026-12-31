@@ -60,13 +60,14 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   if (Platform.isLinux) unawaited(NativeWindow.watchSystemDark());
-  // Una finestra staccata non apre archivi: le basta quella principale.
+  // A detached window opens no databases: the main one is enough for it.
   if (Platform.environment[DetachedWindows.variable] case final address?) {
     return _detached(address);
   }
   final folders = await AppFolders.find();
   final data = folders.data;
-  // Una copia sola: se è già aperta, le si passa la playlist e basta.
+  // One copy only: if it is already open, it is handed the playlist and that is
+  // it.
   final toOpen = ValueNotifier<String?>(SingleInstance.playlistIn(args));
   SingleInstance? instance;
   if (!AppFolders.mobile) {
@@ -81,13 +82,13 @@ Future<void> main(List<String> args) async {
       debugPrint('Controllo delle copie aperte non riuscito: $e');
     }
   }
-  // Un ripristino scelto l'altra volta va fatto ad archivi chiusi.
+  // A restore chosen last time must happen while the databases are closed.
   try {
     AppBackup.applyPending(data);
   } on Object catch (e) {
     debugPrint('Ripristino non riuscito: $e');
   }
-  // Archivi e pianificatori nel loro isolate; il portachiavi resta qui.
+  // Databases and schedulers in their own isolate; the keychain stays here.
   final secrets = SystemSecretStore();
   final backend = await Backend.spawn(
     _openServices(data.root, data.databases, data.cache),
@@ -95,7 +96,7 @@ Future<void> main(List<String> args) async {
   );
   final logos = LogoCache(
     Directory('${data.cache}${Platform.pathSeparator}loghi'),
-    // Ci stanno anche le locandine di film e serie.
+    // Film and series posters live here too.
     maxTotal: 300 * 1000 * 1000,
   );
   LogoCache.instance = logos;
@@ -109,12 +110,13 @@ Future<void> main(List<String> args) async {
   final engine = HybridEngine(clear, drm);
   final library = LibraryController(backend);
   final dataRoot = data.root;
-  // Sidecar WorldLiveTV: parte solo al primo canale plugin:// (serve Python 3).
+  // WorldLiveTV sidecar: it only starts at the first plugin:// channel (needs
+  // Python 3).
   final wltvConfig = WltvSidecarConfig.discover(
     environment: {'PALINSESTRA_DATA_DIR': dataRoot},
   );
   final sidecar = wltvConfig == null ? null : WltvSidecar(wltvConfig);
-  // Su Android il componente gira dentro l'app, nel Python incorporato.
+  // On Android the component runs inside the app, in the embedded Python.
   final PluginResolver? wltv = Platform.isAndroid
       ? AndroidWltv(dataDir: dataRoot, cacheDir: data.cache)
       : sidecar;
@@ -122,13 +124,13 @@ Future<void> main(List<String> args) async {
   library.worldLive = worldLive;
   final playback = PlaybackController(engine, pluginResolver: wltv);
   playback.aspect.addListener(() => drm.setAspect(playback.aspect.value));
-  // Preferenze dell'interfaccia nella cartella dei dati (stessa del backend).
+  // Interface preferences in the data folder (the same as the backend's).
   final root = '$dataRoot${Platform.pathSeparator}';
   final settings = await AppSettings.load(File('${root}settings.json'));
   drm.preferOutside = () =>
       settings.tvUi == TvUi.always || settings.tvUi == TvUi.auto && isTvDevice;
   library.worldLiveFile = File('${root}worldlive.json');
-  // Prima del primo download, e a ogni cambio.
+  // Before the first download, and on every change.
   var network = (settings.proxy, settings.networkTimeout, settings.userAgent);
   await backend.setNetwork(settings.network);
   settings.addListener(() {
@@ -137,8 +139,8 @@ Future<void> main(List<String> args) async {
     network = now;
     unawaited(backend.setNetwork(settings.network));
   });
-  // Anche le VPN prima del primo download: ognuno deve già sapere da dove
-  // passare.
+  // VPNs too before the first download: everyone must already know which way to
+  // go.
   final vpn = AppFolders.mobile && folders.vpnHelper == null
       ? null
       : await VpnController.load(
@@ -169,15 +171,15 @@ Future<void> main(List<String> args) async {
     reminders: reminders,
     file: File('${root}sync.json'),
   );
-  // Le playlist si gestiscono anche da un altro dispositivo, o dal server. La
-  // porta si apre solo se si chiede un codice o se c'è chi è collegato.
+  // Playlists can also be managed from another device, or from the server. The
+  // port only opens if a code is requested or someone is linked.
   final remote = await RemoteLists.load(
     File('${root}remote.json'),
     library: library,
     vpn: vpn,
     user: () => settings.user.id,
   );
-  // Chi fa le modifiche, per la cronologia delle versioni.
+  // Who makes the changes, for the version history.
   void author() => backend.author = settings.users.length > 1
       ? '${settings.user.name}, ${RemoteLists.deviceName}'
       : RemoteLists.deviceName;
@@ -207,7 +209,8 @@ Future<void> main(List<String> args) async {
     settings: settings,
     shared: () => sync.enabled,
   );
-  // Se la rete locale non lo permette si guarda lo stesso, senza registrare.
+  // If the local network does not allow it, watching still works, without
+  // recording.
   LocalRecorder? recorder;
   try {
     recorder = await LocalRecorder.start(
@@ -241,9 +244,9 @@ Future<void> main(List<String> args) async {
           folder: Directory('${data.cache}${Platform.pathSeparator}update'),
           quit: quit,
         )..begin());
-  // "Chiudi l'app" del timer: stessa uscita ordinata della finestra.
+  // The timer's "Close the app": same orderly exit as the window's.
   playback.sleepTimer.onCloseApp = () async {
-    // Una registrazione in corso vale più del timer: l'app resta aperta.
+    // A recording in progress outranks the timer: the app stays open.
     if (recorder?.active ?? false) return;
     await quit();
   };
@@ -267,7 +270,7 @@ Future<void> main(List<String> args) async {
       devices: devices,
       windows: windows,
       toOpen: toOpen,
-      // Su telefoni e TV le cartelle scelte non sono scrivibili come file.
+      // On phones and TVs the chosen folders are not writable as files.
       tools: AppFolders.mobile
           ? (vpn == null ? null : AppTools.mobile(vpn: vpn))
           : AppTools(
@@ -298,8 +301,9 @@ Future<void> main(List<String> args) async {
   );
   unawaited(library.start());
   if (AppFolders.mobile) {
-    // App non più in vista: si lascia il collegamento alla sorgente, e al
-    // ritorno si riprende da lì. Una registrazione in corso invece continua.
+    // App no longer in view: the connection to the source is dropped, and
+    // playback resumes from there on return. A recording in progress goes on
+    // instead.
     ChannelNode? left;
     AppLifecycleListener(
       onHide: () {
@@ -314,7 +318,7 @@ Future<void> main(List<String> args) async {
       },
     );
   }
-  // Alla chiusura: archivi chiusi in ordine (journal e WAL puliti).
+  // On closing: databases closed in order (clean journal and WAL).
   AppLifecycleListener(
     onExitRequested: () async {
       if (recorder case final r?) {
@@ -324,7 +328,7 @@ Future<void> main(List<String> args) async {
         await r.close();
       }
       updater?.dispose();
-      // Da qui chi riapre l'app parte davvero.
+      // From here on, whoever reopens the app really starts it.
       await instance?.close();
       await settings.flush();
       await parental.flush();
@@ -347,14 +351,14 @@ Future<void> main(List<String> args) async {
   );
 }
 
-/// Schermo acceso chiesto anche dal lettore. Su Linux no: ripete la richiesta e
-/// ne annulla solo l'ultima, così lo schermo resterebbe acceso anche a video
-/// fermo. Ci pensa già `KeepAwake`.
+/// Screen kept on by the player too. Not on Linux: it repeats the request and
+/// only cancels the last one, so the screen would stay on even with the video
+/// stopped. `KeepAwake` already takes care of it.
 final _videoWakelock = !Platform.isLinux;
 
-/// Video del player, con l'adattamento scelto. I controlli sono nostri.
+/// The player's video, with the chosen fit. The controls are ours.
 ///
-/// Il video in chiaro si toglie mentre se ne guarda uno protetto.
+/// The clear video is removed while a protected one is being watched.
 Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
     ValueListenableBuilder(
       valueListenable: drm.place,
@@ -366,7 +370,7 @@ Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
                 final engine = slot.engine.value as MediaKitEngine;
                 final aspect = playback.aspect.value;
                 return Video(
-                  // Un riquadro diventato grande porta con sé il suo video.
+                  // A tile that becomes the main one brings its video along.
                   key: ObjectKey(engine),
                   controller: engine.controller,
                   controls: null,
@@ -386,7 +390,7 @@ Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
             ),
     );
 
-/// Finestra staccata: vive finché c'è quella principale.
+/// Detached window: it lives as long as the main one does.
 Future<void> _detached(String address) async {
   final DetachedLink link;
   try {
@@ -398,9 +402,9 @@ Future<void> _detached(String address) async {
   final clear = EngineSlot(MediaKitEngine());
   final drm = DrmEngine();
   final engine = HybridEngine(clear, drm);
-  // Senza aspettare: il motore è pronto solo quando la finestra c'è.
+  // Without waiting: the engine is only ready once the window exists.
   unawaited(link.settings.applyTo(engine));
-  // L'uscita audio si cambia anche dal menù di questa finestra.
+  // The audio output can also be changed from this window's menu.
   link.settings.addListener(() => link.settings.applySound(engine));
   final playback = PlaybackController(engine, pluginResolver: link);
   playback.aspect.addListener(() => drm.setAspect(playback.aspect.value));
@@ -422,8 +426,8 @@ Future<void> _detached(String address) async {
   );
 }
 
-/// Fuori da [main], così la funzione mandata all'isolate porta con sé solo i
-/// percorsi.
+/// Outside [main], so the function sent to the isolate only carries the paths
+/// with it.
 AppServices Function(CredentialVault) _openServices(
   String root,
   String databases,

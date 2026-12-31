@@ -40,7 +40,7 @@ void main() {
       expect(window.awake, [true]);
       expect(awake.active, isTrue);
 
-      // In errore (con nuovi tentativi in attesa) lo schermo può spegnersi.
+      // In error (with new attempts pending) the screen may turn off.
       engine.fail();
       async.flushMicrotasks();
       expect(window.awake, [true, false]);

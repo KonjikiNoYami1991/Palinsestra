@@ -13,10 +13,10 @@ import '../stream_stats.dart';
 import '../vpn.dart';
 import 'tv_scope.dart';
 
-/// Pannello con le informazioni tecniche del canale, a parte dalla barra: si
-/// apre quando serve (tasto I) e resta finché non lo si chiude. Si aggiorna
-/// ogni secondo, ogni due su telefoni e TV. Sulla TV e sugli schermi bassi sta
-/// su due colonne, e lo chiude Indietro.
+/// Panel with the channel's technical information, separate from the bar: it
+/// opens when needed (I key) and stays until it is closed. It refreshes every
+/// second, every two on phones and TVs. On TV and low screens it uses two
+/// columns, and Back closes it.
 class StreamInfoPanel extends StatefulWidget {
   const StreamInfoPanel({
     super.key,
@@ -30,7 +30,7 @@ class StreamInfoPanel extends StatefulWidget {
 
   final VpnController? vpn;
 
-  /// Mostra il link del canale (senza: niente pulsante).
+  /// Shows the channel's link (without it: no button).
   final VoidCallback? onLink;
   final int columns;
 
@@ -68,11 +68,11 @@ class _StreamInfoPanelState extends State<StreamInfoPanel> {
       final s = await widget.playback.engine.stats();
       if (mounted) setState(() => _stats = s);
     } on Object {
-      // Motore chiuso o flusso finito: si lascia l'ultimo valore letto.
+      // Engine closed or stream ended: the last value read is kept.
     }
   }
 
-  /// Da dove arriva: senza indirizzi, che possono contenere la password.
+  /// Where it comes from: without addresses, which may contain the password.
   List<(String, String)> get _origin {
     final p = widget.playback;
     final v = p.variant;

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Pubblica la pagina che compone i comandi d'installazione (site/) su GitHub Pages.
-# Solo avvio a mano, come gli altri: niente pubblicazione, e niente mail, a ogni push.
-# Serve una volta: Settings › Pages › Build and deployment › Source › GitHub Actions.
+# Publishes the page that composes the install commands (site/) on GitHub Pages. Manual start only,
+# like the others: no publishing, and no emails, on every push. Needed once: Settings › Pages ›
+# Build and deployment › Source › GitHub Actions.
 name: site
 
 on:

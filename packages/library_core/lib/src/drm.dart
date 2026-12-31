@@ -5,7 +5,7 @@ import 'dart:convert';
 
 import 'package:m3u_core/m3u_core.dart';
 
-/// Sistemi di protezione, con il nome che usano browser e Kodi.
+/// Protection systems, with the name used by browsers and Kodi.
 enum DrmSystem {
   widevine('com.widevine.alpha', 'Widevine'),
   playready('com.microsoft.playready', 'PlayReady'),
@@ -17,7 +17,7 @@ enum DrmSystem {
   final String id;
   final String label;
 
-  /// Da `com.widevine.alpha`, `widevine`, `clearkey`, …; `null` se sconosciuto.
+  /// From `com.widevine.alpha`, `widevine`, `clearkey`, …; `null` if unknown.
   static DrmSystem? parse(String name) {
     final n = name.toLowerCase();
     return switch (n) {
@@ -31,11 +31,11 @@ enum DrmSystem {
   }
 }
 
-/// Come chiedere la licenza a chi trasmette, per un sistema di protezione.
+/// How to ask the broadcaster for the licence, for a protection system.
 ///
-/// Sono le istruzioni date dalla sorgente (le proprietà di InputStream
-/// Adaptive, il componente di Kodi). La licenza la chiede e la usa il modulo
-/// DRM ufficiale del sistema: qui non si decifra nulla.
+/// These are the instructions given by the source (the properties of
+/// InputStream Adaptive, Kodi's component). The system's official DRM module
+/// requests and uses the licence: nothing is decrypted here.
 final class DrmConfig {
   const DrmConfig(
     this.system, {
@@ -53,32 +53,33 @@ final class DrmConfig {
 
   final DrmSystem system;
 
-  /// Server delle licenze (`null` = quello scritto nel manifest). Può avere i
-  /// segnaposto `{CHA-…}`.
+  /// Licence server (`null` = the one written in the manifest). It can have
+  /// `{CHA-…}` placeholders.
   final String? licenseUrl;
   final Map<String, String> headers;
 
-  /// Corpo della richiesta con i segnaposto (`{CHA-RAW}`, `{SID-B64}`, …);
-  /// `null` = la richiesta del modulo DRM così com'è.
+  /// Request body with the placeholders (`{CHA-RAW}`, `{SID-B64}`, …); `null` =
+  /// the DRM module's request as it is.
   final String? body;
 
-  /// Passaggi sul corpo pronto: `base64`, `urlenc`.
+  /// Steps on the finished body: `base64`, `urlenc`.
   final List<String> wrap;
 
-  /// Passaggi sulla risposta: `base64`, `json`, `xml`, `auto`, `http`.
+  /// Steps on the response: `base64`, `json`, `xml`, `auto`, `http`.
   final List<String> unwrap;
 
-  /// Dove sta la licenza nella risposta JSON o XML (`a/b`, o solo il nome).
+  /// Where the licence is in the JSON or XML response (`a/b`, or just the
+  /// name).
   final String? unwrapPath;
   final bool useGet;
 
-  /// Solo ClearKey: chiavi pubblicate dalla sorgente (KID → chiave, hex).
+  /// ClearKey only: keys published by the source (KID → key, hex).
   final Map<String, String> keys;
 
-  /// Certificato del server delle licenze, in base64.
+  /// Certificate of the licence server, in base64.
   final String? certificate;
 
-  /// Più basso = preferito.
+  /// Lower = preferred.
   final int priority;
 
   Map<String, Object?> toJson() => {
@@ -115,7 +116,7 @@ final class DrmConfig {
   }
 }
 
-/// Protezione dichiarata da un canale.
+/// Protection declared by a channel.
 final class DrmInfo {
   const DrmInfo(
     this.configs, {
@@ -125,18 +126,18 @@ final class DrmInfo {
     this.streamHeaders = const {},
   });
 
-  /// Sistemi utilizzabili, dal preferito.
+  /// Usable systems, preferred first.
   final List<DrmConfig> configs;
 
-  /// Nome di un sistema che l'app non conosce, se è l'unico dichiarato.
+  /// Name of a system the app does not know, if it is the only one declared.
   final String? unknown;
 
-  /// `dash`, `hls`, `smooth` o `null` (si guarda l'indirizzo).
+  /// `dash`, `hls`, `smooth` or `null` (the address is looked at).
   final String? manifest;
   final Map<String, String> manifestHeaders;
   final Map<String, String> streamHeaders;
 
-  /// "Widevine", "Widevine o PlayReady".
+  /// "Widevine", "Widevine or PlayReady".
   String get label => configs.isEmpty
       ? unknown ?? 'sconosciuto'
       : {for (final c in configs) c.system.label}.join(' o ');
@@ -150,8 +151,8 @@ final class DrmInfo {
     'streamHeaders': streamHeaders,
   };
 
-  /// Da [toJson], oppure dalla risposta del sidecar WorldLiveTV
-  /// (`{"system": …, "license_key": …}`). `null` = nessuna protezione.
+  /// From [toJson], or from the WorldLiveTV sidecar's response (`{"system": …,
+  /// "license_key": …}`). `null` = no protection.
   static DrmInfo? fromJson(Object? json, {String? manifest}) {
     if (json is! Map) return null;
     if (json['configs'] case final List<Object?> list) {
@@ -176,14 +177,14 @@ final class DrmInfo {
   }
 }
 
-/// Protezione dichiarata da [entry] con `#KODIPROP`, nei tre modi di
-/// InputStream Adaptive (`license_*`, `drm_legacy`, `drm`); `null` se il
-/// canale è in chiaro (compreso l'HLS con AES-128, che non è un DRM).
+/// Protection declared by [entry] with `#KODIPROP`, in the three ways of
+/// InputStream Adaptive (`license_*`, `drm_legacy`, `drm`); `null` if the
+/// channel is clear (including HLS with AES-128, which is not a DRM).
 DrmInfo? drmOf(M3uEntry entry) {
   final props = <String, String>{};
   for (final MapEntry(:key, :value) in entry.kodiProps.entries) {
     final k = key.toLowerCase();
-    // Qualche playlist scrive ancora il nome del vecchio componente.
+    // Some playlists still write the old component's name.
     for (final prefix in const ['inputstream.adaptive.', 'inputstreamaddon.']) {
       if (k.startsWith(prefix) && value.isNotEmpty) {
         props[k.substring(prefix.length)] = value;
@@ -246,8 +247,8 @@ DrmInfo? drmOf(M3uEntry entry) {
   if (type.toLowerCase() == 'none' || (type.isEmpty && key.isEmpty)) {
     return (const [], null);
   }
-  // Senza tipo: chiavi scritte per esteso = ClearKey, altrimenti Widevine
-  // (il più diffuso).
+  // Without a type: keys written out = ClearKey, otherwise Widevine (the most
+  // common).
   final system = type.isEmpty
       ? (_keys(key).isEmpty ? DrmSystem.widevine : DrmSystem.clearkey)
       : DrmSystem.parse(type);
@@ -258,7 +259,7 @@ DrmInfo? drmOf(M3uEntry entry) {
   );
 }
 
-/// `[indirizzo]|[intestazioni]|[corpo]|[risposta]` (Kodi fino alla 21).
+/// `[address]|[headers]|[body]|[response]` (Kodi up to 21).
 DrmConfig _fromLicenseKey(
   DrmSystem system,
   String text, {
@@ -283,7 +284,7 @@ DrmConfig _fromLicenseKey(
     licenseUrl: base.licenseUrl,
     headers: base.headers,
     keys: base.keys,
-    // `R{SSM}` da solo è il comportamento normale.
+    // `R{SSM}` alone is the normal behaviour.
     body: body.isEmpty || body == '{CHA-RAW}' ? null : body,
     unwrap: unwrap,
     unwrapPath: path,
@@ -291,7 +292,7 @@ DrmConfig _fromLicenseKey(
   );
 }
 
-/// Indirizzo (o chiavi, per ClearKey) e intestazioni.
+/// Address (or keys, for ClearKey) and headers.
 DrmConfig _withAccess(DrmSystem system, String where, String headers) {
   final keys = system == DrmSystem.clearkey
       ? _keys(where)
@@ -304,7 +305,7 @@ DrmConfig _withAccess(DrmSystem system, String where, String headers) {
   );
 }
 
-/// Un sistema dentro `inputstream.adaptive.drm` (Kodi 22).
+/// A system inside `inputstream.adaptive.drm` (Kodi 22).
 DrmConfig _fromDrmProperty(DrmSystem system, Map<Object?, Object?> json) {
   final license = json['license'];
   final l = license is Map ? license : const <Object?, Object?>{};
@@ -343,14 +344,14 @@ DrmConfig _fromDrmProperty(DrmSystem system, Map<Object?, Object?> json) {
   );
 }
 
-/// Segnaposto vecchi (`b{SSM}`) in quelli nuovi (`{CHA-B64}`).
+/// Old placeholders (`b{SSM}`) into the new ones (`{CHA-B64}`).
 String _modernBody(String text) {
   var t = text;
   if (!t.contains('{') && t.contains('%')) {
     try {
       t = Uri.decodeComponent(t);
     } on ArgumentError {
-      // Non era codificato.
+      // It was not encoded.
     }
   }
   return t.replaceAllMapped(RegExp(r'([RbBDH])\{(SSM|SID|KID|PSSH)\}'), (m) {
@@ -372,7 +373,7 @@ String _modernBody(String text) {
 
 (List<String>, String?) _modernResponse(String text) {
   final t = text.trim();
-  // Il secondo nome, dopo `;`, è il limite HDCP: lo applica il modulo DRM.
+  // The second name, after `;`, is the HDCP limit: the DRM module enforces it.
   String? path(int skip) => _nonEmpty(t.substring(skip).split(';').first);
   return switch (t) {
     '' || 'R' => (const [], null),
@@ -385,8 +386,8 @@ String _modernBody(String text) {
   };
 }
 
-/// Chiavi ClearKey scritte per esteso: `kid:chiave,…` in esadecimale, JSON
-/// `{"kid":"chiave"}`, JSON Web Key Set o `data:` con lo stesso JSON.
+/// ClearKey keys written out: `kid:key,…` in hexadecimal, JSON `{"kid":"key"}`,
+/// JSON Web Key Set or `data:` with the same JSON.
 Map<String, String> _keys(String text) {
   var t = text.trim();
   if (t.toLowerCase().startsWith('data:')) {
@@ -455,7 +456,7 @@ String? _manifest(String type) {
   return null;
 }
 
-/// `Nome=valore&…` con i valori codificati come negli indirizzi.
+/// `Name=value&…` with the values encoded as in addresses.
 Map<String, String> _headers(String? text) {
   final out = <String, String>{};
   for (final part in (text ?? '').split('&')) {
@@ -468,7 +469,7 @@ Map<String, String> _headers(String? text) {
     } on ArgumentError {
       value = raw;
     }
-    // Un a capo spezzerebbe la richiesta.
+    // A line break would split the request.
     out[part.substring(0, eq).trim()] = value.replaceAll(
       RegExp(r'[\r\n]+'),
       ' ',
@@ -477,7 +478,7 @@ Map<String, String> _headers(String? text) {
   return out;
 }
 
-/// Divide su `|` in al massimo [max] parti.
+/// Splits on `|` into at most [max] parts.
 List<String> _split(String text, int max) {
   final parts = text.split('|');
   return parts.length <= max

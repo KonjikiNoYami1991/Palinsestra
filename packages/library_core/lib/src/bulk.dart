@@ -7,13 +7,13 @@ import 'derived.dart';
 import 'duplicates.dart' show streamUrlKey;
 import 'editor.dart';
 
-/// Modifiche in massa e validatore dell'editor delle figlie. Tutto passa da
-/// [DerivedEditing.editEntry], quindi resta chirurgico e i conflitti con le
-/// madri si chiudono da soli quando un campo torna uguale.
+/// Bulk edits and validator of the child editor. Everything goes through
+/// [DerivedEditing.editEntry], so it stays surgical and conflicts with the
+/// parents close by themselves when a field becomes equal again.
 
 extension DerivedBulk on DerivedState {
-  /// Applica [change] (campo → valore, `null` = toglilo) alle voci
-  /// [indexes]; restituisce quante sono cambiate davvero.
+  /// Applies [change] (field → value, `null` = remove it) to the entries
+  /// [indexes]; returns how many really changed.
   int _editMany(
     Iterable<int> indexes,
     Map<String, String?>? Function(M3uEntry e) change,
@@ -36,14 +36,14 @@ extension DerivedBulk on DerivedState {
     return n;
   }
 
-  /// Mette tutte le voci [indexes] nel gruppo [group] (vuoto = senza gruppo).
+  /// Puts all the entries [indexes] in group [group] (empty = no group).
   int setGroupOf(Iterable<int> indexes, String? group) {
     final g = (group == null || group.trim().isEmpty) ? null : group.trim();
     return _editMany(indexes, (_) => {'group': g});
   }
 
-  /// Toglie [remove] dall'inizio del nome (senza badare alle maiuscole) e
-  /// poi aggiunge [add] se non c'è già.
+  /// Removes [remove] from the beginning of the name (ignoring case) and then
+  /// adds [add] if it is not already there.
   int changePrefix(
     Iterable<int> indexes, {
     String remove = '',
@@ -59,9 +59,9 @@ extension DerivedBulk on DerivedState {
     return t.trim().isEmpty ? null : {'title': t};
   });
 
-  /// Trova e sostituisci nel campo [field] (`title`, `group`, `url` o
-  /// `attr:<nome>`). Con [regex] la sostituzione accetta `$1`…`$9`. Un nome
-  /// o un indirizzo che diventerebbe vuoto non si tocca.
+  /// Find and replace in field [field] (`title`, `group`, `url` or
+  /// `attr:<name>`). With [regex] the replacement accepts `$1`…`$9`. A name or
+  /// address that would become empty is not touched.
   int findReplace(
     Iterable<int> indexes, {
     required String field,
@@ -92,7 +92,7 @@ extension DerivedBulk on DerivedState {
     });
   }
 
-  /// Scrive i `tvg-id` scelti (voce → id della guida).
+  /// Writes the chosen `tvg-id`s (entry → guide id).
   int setTvgIds(Map<int, String> ids) {
     var n = 0;
     for (final MapEntry(:key, :value) in ids.entries) {
@@ -101,8 +101,8 @@ extension DerivedBulk on DerivedState {
     return n;
   }
 
-  /// Sposta dopo `#EXTINF` le proprietà scritte prima (solo l'ordine: il
-  /// testo delle righe non cambia). Senza [indexes], in tutte le voci.
+  /// Moves after `#EXTINF` the properties written before it (only the order:
+  /// the text of the lines does not change). Without [indexes], in all entries.
   int fixDirectiveOrder([Iterable<int>? indexes]) {
     final entries = document.entries;
     var n = 0;
@@ -114,7 +114,7 @@ extension DerivedBulk on DerivedState {
     return n;
   }
 
-  /// Toglie i doppioni (stesso stream), tenendo il primo di ognuno.
+  /// Removes duplicates (same stream), keeping the first of each.
   int removeDuplicates() {
     final dup = {
       for (final i in validateDocument(document))
@@ -124,8 +124,8 @@ extension DerivedBulk on DerivedState {
     return dup.length;
   }
 
-  /// Header HTTP come `#EXTVLCOPT` (letti anche da Kodi e libmpv): `null`
-  /// lascia com'è, vuoto toglie.
+  /// HTTP headers as `#EXTVLCOPT` (read by Kodi and libmpv too): `null` leaves
+  /// it as is, empty removes it.
   int setHttpHeaders(
     Iterable<int> indexes, {
     String? userAgent,
@@ -148,7 +148,7 @@ String _expand(String template, Match m) =>
       return i <= m.groupCount ? (m[i] ?? '') : g[0]!;
     });
 
-/// Tipi di problema trovati dal validatore.
+/// Kinds of problem found by the validator.
 enum IssueKind {
   duplicate('Doppione'),
   noGuide('tvg-id senza guida'),
@@ -160,7 +160,7 @@ enum IssueKind {
   final String label;
 }
 
-/// Un problema: [index] è la voce (`null` per le righe orfane).
+/// A problem: [index] is the entry (`null` for orphan lines).
 final class EditorIssue {
   const EditorIssue(this.kind, this.index, this.detail);
 
@@ -177,7 +177,7 @@ const _schemes = {
   'mms', 'mmsh', 'srt', 'hls', 'plugin', 'file', 'smb', 'ftp', 'sftp',
 };
 
-/// Vero se [url] (senza header `|...`) sembra un indirizzo riproducibile.
+/// True if [url] (without `|...` headers) looks like a playable address.
 bool looksPlayable(String url) {
   if (url.isEmpty || url.contains(RegExp(r'\s'))) return false;
   final u = Uri.tryParse(url);
@@ -188,15 +188,15 @@ bool looksPlayable(String url) {
   };
 }
 
-/// Controlla un documento: doppioni (stesso stream), `tvg-id` che la guida
-/// non conosce (solo se [guideIds] è dato, senza badare alle maiuscole),
-/// indirizzi malformati, `#KODIPROP` prima di `#EXTINF` e righe orfane.
+/// Checks a document: duplicates (same stream), `tvg-id`s the guide does not
+/// know (only if [guideIds] is given, ignoring case), malformed addresses,
+/// `#KODIPROP` before `#EXTINF` and orphan lines.
 List<EditorIssue> validateDocument(M3uDocument doc, {Set<String>? guideIds}) {
   final out = <EditorIssue>[];
   final entries = doc.entries;
   final guide = guideIds?.map((s) => s.toLowerCase()).toSet();
   final firstByUrl = <String, int>{};
-  // `#KODIPROP` senza un canale dopo (gli altri appartengono al canale).
+  // `#KODIPROP` without a channel after it (the others belong to the channel).
   final loose = [
     for (final n in doc.nodes)
       if (n is M3uRawNode && n.line.directiveName == 'KODIPROP') n.line,
@@ -241,7 +241,7 @@ List<EditorIssue> validateDocument(M3uDocument doc, {Set<String>? guideIds}) {
   return out;
 }
 
-/// Accorcia e toglie la parte dopo `?` (spesso ci sono credenziali).
+/// Shortens and removes the part after `?` (it often has credentials).
 String _short(String s) {
   final q = s.indexOf('?');
   final t = q < 0 ? s : '${s.substring(0, q)}?…';

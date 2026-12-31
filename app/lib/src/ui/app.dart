@@ -24,7 +24,7 @@ import 'theme.dart';
 import 'touch_scope.dart';
 import 'tv_scope.dart';
 
-/// Radice dell'app: tema (scuro come predefinito) e pagina principale.
+/// Root of the app: theme (dark by default) and main page.
 class PalinsestraApp extends StatelessWidget {
   PalinsestraApp({
     super.key,
@@ -53,48 +53,48 @@ class PalinsestraApp extends StatelessWidget {
   final LibraryController library;
   final PlaybackController playback;
 
-  /// Superficie video (libmpv nell'app, un segnaposto nei test).
+  /// Video surface (libmpv in the app, a placeholder in the tests).
   final WidgetBuilder video;
 
-  /// Finestra del sistema (schermo intero).
+  /// System window (full screen).
   final WindowControl window;
 
-  /// Player in più per il multiview (senza: niente multiview).
+  /// Extra players for multiview (without them: no multiview).
   final PipSession? pip;
   final MultiviewSupport? multiview;
 
-  /// Registrazione su questo computer (senza: solo dai server).
+  /// Recording on this computer (without it: only from servers).
   final LocalRecorder? recorder;
 
-  /// Film e serie degli accessi Xtream Codes (senza: niente catalogo).
+  /// Films and series of the Xtream Codes accounts (without it: no catalogue).
   final MediaLibrary? media;
 
-  /// Backup e controlli (senza: niente voci nelle impostazioni).
+  /// Backups and checks (without them: no entries in the settings).
   final AppTools? tools;
 
-  /// Preferiti e promemoria in comune con gli altri dispositivi.
+  /// Favourites and reminders shared with the other devices.
   final DeviceSync? sync;
 
-  /// Playlist gestite da un altro dispositivo (senza: niente voci).
+  /// Playlists managed from another device (without it: no entries).
   final RemoteLists? remote;
 
-  /// TV e altri dispositivi gestiti da qui (senza: niente voci).
+  /// TVs and other devices managed from here (without it: no entries).
   final DeviceManager? devices;
 
-  /// Finestre staccate (senza: niente pulsante).
+  /// Detached windows (without them: no button).
   final DetachedWindows? windows;
 
-  /// Playlist da aggiungere, chiesta da fuori (file aperto con l'app).
+  /// Playlist to add, requested from outside (file opened with the app).
   final ValueNotifier<String?>? toOpen;
 
-  /// Preferenze (tema chiaro, scuro come predefinito o del sistema…). Senza,
-  /// solo in memoria con il tema [themeMode].
+  /// Preferences (light theme, dark by default or the system's…). Without them,
+  /// in memory only with the [themeMode] theme.
   final AppSettings settings;
 
-  /// Controllo parentale (senza: in memoria e spento).
+  /// Parental control (without it: in memory and off).
   final ParentalControl parental;
 
-  /// Promemoria dei programmi (senza: in memoria).
+  /// Programme reminders (without them: in memory).
   final Reminders reminders;
 
   @override

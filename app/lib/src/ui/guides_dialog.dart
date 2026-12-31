@@ -12,7 +12,7 @@ import '../library_controller.dart';
 import 'playlist_manager.dart' show formatWhen;
 import 'pick_file.dart';
 
-/// Guide TV (XMLTV): quelle delle playlist e quelle aggiunte a mano.
+/// TV guides (XMLTV): those of the playlists and those added by hand.
 Future<void> showGuidesDialog(
   BuildContext context,
   LibraryController library,
@@ -43,7 +43,7 @@ class _GuidesDialogState extends State<_GuidesDialog> {
   @override
   void initState() {
     super.initState();
-    // Scaricamento finito, bene o male: si aggiorna lo stato.
+    // Download finished, for better or worse: the state is refreshed.
     _events = lib.backend.epgEvents.listen((_) => _load());
     _load();
   }
@@ -98,7 +98,7 @@ class _GuidesDialogState extends State<_GuidesDialog> {
     return null;
   });
 
-  /// Nome da mostrare: per le guide delle playlist, quello della playlist.
+  /// Name to show: for the playlists' guides, the playlist's own.
   String _titleOf(EpgSource g) {
     if (!AppServices.isPlaylistGuide(g.name)) return g.name;
     final id = g.name.split(':')[1];

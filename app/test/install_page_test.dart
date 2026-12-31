@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/tv_install.dart';
 import 'package:palinsestra/src/ui/install_page.dart';
 
-/// Il componente finto: una TV con il debug senza fili e una LG.
+/// The fake component: a TV with wireless debugging and an LG one.
 const _helper = r'''#!/bin/sh
 read first
 while read line; do
@@ -66,7 +66,7 @@ void main() {
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    // Il componente parte fuori dal tempo finto delle prove.
+    // The component starts outside the tests' fake time.
     await tester.runAsync(installer.open);
     await tester.pumpWidget(
       MaterialApp(home: InstallPage(installer: installer)),

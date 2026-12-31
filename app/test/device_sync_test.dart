@@ -13,7 +13,7 @@ import 'helpers.dart';
 
 String _id(int n) => '$n'.padLeft(20, '0');
 
-/// Server finto con il solo stato in comune.
+/// Fake server with only the shared state.
 class _Server {
   late final HttpServer http;
   int rev = 0;
@@ -48,7 +48,7 @@ void main() {
     await server.start();
     addTearDown(() => server.http.close(force: true));
 
-    // Due dispositivi con gli stessi canali del server, più uno solo loro.
+    // Two devices with the same server channels, plus one of their own.
     Future<(LibraryController, Reminders, DeviceSync)> device(
       String own,
     ) async {
@@ -91,7 +91,7 @@ void main() {
     );
 
     expect(syncA.available, isTrue);
-    // Accesa da sé, finché non la si spegne.
+    // On by itself, until it is switched off.
     expect(syncA.enabled, isTrue);
     syncA.enabled = false;
     syncB.enabled = false;
@@ -99,7 +99,7 @@ void main() {
     await toggle(libA, 'soloa');
     await toggle(libA, 'Canale 2');
     await toggle(libB, 'Canale 3');
-    // Spenta, non manda niente.
+    // When off, it sends nothing.
     await syncA.syncNow();
     expect(server.rev, 0);
     syncA.enabled = true;
@@ -112,7 +112,7 @@ void main() {
     expect(jsonEncode(server.state), isNot(contains('altrove')));
     expect(jsonEncode(server.state), isNot(contains('soloa')));
 
-    // Tolto da una parte, promemoria messo dall'altra.
+    // Removed on one side, reminder set on the other.
     await toggle(libB, 'Canale 1');
     final start = DateTime.now().toUtc().add(const Duration(hours: 3));
     remA.add(
@@ -131,7 +131,8 @@ void main() {
     await both();
     expect(remA.upcoming, isEmpty);
 
-    // Lista eliminata: dove c'è un canale di un'altra sorgente, resta quello.
+    // List deleted: where there is a channel from another source, that one
+    // stays.
     await libB.deleteFavoriteList(libB.favoriteLists.single.id);
     await syncB.syncNow();
     await both();

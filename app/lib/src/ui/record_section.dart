@@ -9,8 +9,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../server_recorder.dart';
 
-/// Registrazione di un programma sul server, nella sua scheda della guida:
-/// un pulsante e, accanto, che cosa sta succedendo.
+/// Recording of a programme on the server, in its guide card: a button and,
+/// next to it, what is happening.
 class RecordSection extends StatefulWidget {
   const RecordSection({
     super.key,
@@ -25,7 +25,7 @@ class RecordSection extends StatefulWidget {
   final ServerChannel target;
   final EpgProgramme programme;
 
-  /// Controllo parentale: `false` = non si registra.
+  /// Parental control: `false` = no recording.
   final Future<bool> Function() allowed;
   final DateTime Function() clock;
 
@@ -63,7 +63,7 @@ class _RecordSectionState extends State<RecordSection> {
     try {
       await action();
     } on ServerLinkException catch (e) {
-      if (e.unauthorized) _admin = null; // La prossima volta si richiede.
+      if (e.unauthorized) _admin = null; // Next time it is asked for again.
       _failed = true;
       _message = e.message;
     } on Object {
@@ -82,7 +82,7 @@ class _RecordSectionState extends State<RecordSection> {
     );
     if (admin == null || !mounted) return;
     await _run(() async {
-      // Magari è già in programma: da un altro schermo o prima del token.
+      // It may already be scheduled: from another screen or before the token.
       _show(await admin.recordings());
       if (_current != null) return;
       _show(
@@ -123,7 +123,7 @@ class _RecordSectionState extends State<RecordSection> {
         : 'Registrazione annullata';
   });
 
-  /// Minuti in più decisi nelle impostazioni del server.
+  /// Extra minutes decided in the server's settings.
   static String _margins(ServerRecording r) {
     final before = (r.before.inSeconds / 60).round();
     final after = (r.after.inSeconds / 60).round();
@@ -195,7 +195,7 @@ class _RecordSectionState extends State<RecordSection> {
   }
 }
 
-/// Chiede il token di amministrazione per poter registrare sul server.
+/// Asks for the administration token to be able to record on the server.
 Future<ServerAdmin?> askServerAccess(
   BuildContext context,
   ServerRecorder recorder,
@@ -205,7 +205,7 @@ Future<ServerAdmin?> askServerAccess(
   builder: (_) => _AdminTokenDialog(recorder: recorder, target: target),
 );
 
-/// Chiede il token di amministrazione e lo prova; restituisce l'accesso.
+/// Asks for the administration token and tries it; returns the access.
 class _AdminTokenDialog extends StatefulWidget {
   const _AdminTokenDialog({required this.recorder, required this.target});
 

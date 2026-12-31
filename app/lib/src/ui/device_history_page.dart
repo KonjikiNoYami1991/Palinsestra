@@ -9,15 +9,15 @@ import '../device_manager.dart';
 
 typedef _Json = Map<String, Object?>;
 
-/// Una richiesta al dispositivo, come `history` o `restore`.
+/// A request to the device, such as `history` or `restore`.
 typedef HistoryCall = Future<Map<String, Object?>> Function(
   String path,
   Map<String, Object?> data,
 );
 
-/// Cronologia di una playlist ([list]) di un dispositivo collegato o, senza,
-/// del suo ordine: versioni, confronto, nomi e ripristino. Tutto in righe, così
-/// va bene anche col telecomando. Quella ricca, con l'elenco dei canali, è
+/// History of a playlist ([list]) of a linked device or, without it, of its
+/// order: versions, comparison, names and restore. Everything in rows, so it
+/// also suits the remote control. The rich one, with the list of channels, is
 /// `version_history_page.dart`.
 class DeviceHistoryPage extends StatefulWidget {
   const DeviceHistoryPage({
@@ -40,7 +40,7 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
   String? _error;
   bool _busy = false;
 
-  /// Le modifiche fatte nell'editor, invece delle impostazioni.
+  /// The edits made in the editor, instead of the settings.
   bool _content = false;
   bool _hasContent = false;
   bool _withOrder = true;
@@ -226,8 +226,8 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
       _ => (Icons.edit_outlined, 'Cambiato'),
     };
     final detail = c['detail'];
-    // Con le frecce del telecomando un elenco scorre solo se le righe prendono
-    // il focus.
+    // With the remote control's arrows a list only scrolls if its rows take the
+    // focus.
     return Focus(
       child: Builder(
         builder: (context) => ListTile(

@@ -2,31 +2,31 @@
 # Copyright (C) 2026 Palinsestra contributors
 # shellcheck shell=bash
 #
-# Installazione guidata (--wizard) degli script del server: riquadri di whiptail dove
-# c'è (Debian, Ubuntu, Proxmox), altrimenti domande scritte. Non si lancia da solo;
-# chi lo carica ha già caricato comune.sh e definisce set_option OPZIONE VALORE.
+# Guided install (--wizard) of the server scripts: whiptail boxes where available (Debian, Ubuntu,
+# Proxmox), otherwise written questions. It is not run by itself; whoever loads it has already
+# loaded comune.sh and defines set_option OPTION VALUE.
 
-# Titolo in alto nei riquadri; ogni risposta finisce in VALUE.
+# Title at the top of the boxes; every answer ends up in VALUE.
 UI=text VALUE=""
 
 wizard_start() {
   { [ -t 0 ] && [ -t 1 ]; } || die "--wizard fa domande e qui non c'è un terminale in cui rispondere. Senza --wizard lo script va avanti da solo." \
     "--wizard asks questions and there is no terminal here to answer in. Without --wizard the script goes ahead by itself."
   if command -v whiptail >/dev/null 2>&1 && [ "${TERM:-dumb}" != dumb ] && [ "${PALINSESTRA_UI:-}" != text ]; then UI=whiptail; fi
-  # I colori dei riquadri: gli stessi dell'app, per quel che può un terminale.
+  # The colours of the boxes: the same as the app's, as far as a terminal can.
   export NEWT_COLORS='root=white,black window=black,white border=black,white title=green,white button=white,green
     actbutton=white,green compactbutton=black,white listbox=black,white actlistbox=white,green actsellistbox=white,green
     entry=black,lightgray label=black,white textbox=black,white roottext=green,black'
 }
 
-# box OPZIONI...: un riquadro di whiptail; la risposta va in VALUE.
+# box OPTIONS...: a whiptail box; the answer goes in VALUE.
 box() {
   local code=0
   VALUE="$(LC_ALL=C.UTF-8 whiptail --backtitle "Palinsestra Server" --ok-button "$(txt Avanti Next)" \
     --cancel-button "$(txt Indietro Back)" "$@" 3>&1 1>&2 2>&3)" || code=$?
   return "$code"
 }
-# size TESTO RIGHE_IN_PIU': altezza e larghezza che stanno nello schermo.
+# size TEXT EXTRA_LINES: height and width that fit on the screen.
 size() {
   local rows cols lines
   read -r rows cols < <(stty size 2>/dev/null || echo 24 80)
@@ -38,13 +38,13 @@ size() {
   LIST=$((HEIGHT - lines - 7)); [ "$LIST" -ge 1 ] || LIST=1
 }
 
-# ui_menu TITOLO TESTO PREDEFINITA VOCE DESCRIZIONE...: 1 = indietro.
+# ui_menu TITLE TEXT DEFAULT ENTRY DESCRIPTION...: 1 = back.
 ui_menu() {
   local title="$1" text="$2" default="$3" i answer
   shift 3
   if [ "$UI" = whiptail ]; then
     size "$text" $(($# / 2))
-    # Le voci sono sigle inglesi per lo script: si vede solo la descrizione.
+    # The entries are English tags for the script: only the description is shown.
     box --title " $title " --notags --default-item "$default" --menu "$text" "$HEIGHT" "$WIDTH" "$LIST" "$@"
     return
   fi
@@ -69,7 +69,7 @@ ui_menu() {
   done
 }
 
-# ui_input TITOLO TESTO VALORE
+# ui_input TITLE TEXT VALUE
 ui_input() {
   if [ "$UI" = whiptail ]; then
     size "$2" 1
@@ -91,11 +91,11 @@ ui_error() {
   else printf '\n✗ %s\n' "$1"; fi
 }
 
-# ui_yes TITOLO TESTO VALORE (1 o 0): VALUE diventa 1 o 0.
+# ui_yes TITLE TEXT VALUE (1 or 0): VALUE becomes 1 or 0.
 ui_yes() { ui_menu "$1" "$2" "$3" 1 "$(txt Sì Yes)" 0 "No"; }
 
-# ask_option TITOLO TESTO VALORE OPZIONE [optional]: ripete finché la risposta è valida. Le regole
-# sono quelle di set_option, le stesse di chi scrive l'opzione nel comando.
+# ask_option TITLE TEXT VALUE OPTION [optional]: repeats until the answer is valid. The rules are
+# those of set_option, the same as for whoever writes the option in the command.
 ask_option() {
   local now="$3" error
   while ui_input "$1" "$2" "$now"; do
@@ -117,8 +117,8 @@ wizard_quit() {
   exit 0
 }
 
-# wizard_list TITOLO TESTO PRIMA-VOCE DESCRIZIONE PASSO...: elenco dei passi col valore di ognuno;
-# scegliendone uno lo si cambia. Finisce quando si sceglie la prima voce (0) o «Indietro» (1).
+# wizard_list TITLE TEXT FIRST-ENTRY DESCRIPTION STEP...: list of the steps with the value of each;
+# choosing one changes it. It ends when the first entry (0) or "Back" (1) is chosen.
 wizard_list() {
   local title="$1" text="$2" first="$3" label="$4" last="$3" items s
   shift 4
@@ -135,7 +135,8 @@ wizard_list() {
   done
 }
 
-# wizard_run PASSO...: le domande una dopo l'altra, poi il riepilogo da cui si può cambiare tutto.
+# wizard_run STEP...: the questions one after the other, then the summary from which everything can
+# be changed.
 wizard_run() {
   local i=1
   while :; do

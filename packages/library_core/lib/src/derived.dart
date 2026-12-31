@@ -7,27 +7,27 @@ import 'package:m3u_core/m3u_core.dart';
 
 import 'duplicates.dart' show streamUrlKey;
 
-/// Playlist derivate ("figlie"): copie logiche create da una o più playlist
-/// ("madri"). Gli originali non si modificano mai: si modifica la figlia,
-/// che ha il suo documento M3U e ricorda da dove viene ogni voce.
-/// Progetto in `docs/ARCHITECTURE.md`.
+/// Derived playlists ("children"): logical copies created from one or more
+/// playlists ("parents"). The originals are never modified: the child is
+/// edited, which has its own M3U document and remembers where each entry comes
+/// from. Design in `docs/ARCHITECTURE.md`.
 
-/// Cosa fare dei canali nuovi di una madre.
+/// What to do with a parent's new channels.
 enum NewChannels {
-  /// Entrano nella figlia.
+  /// They enter the child.
   include('Includili'),
 
-  /// Non entrano.
+  /// They do not enter.
   ignore('Ignorali'),
 
-  /// Restano in attesa di approvazione.
+  /// They stay pending approval.
   review('Scegli tu (da approvare)');
 
   const NewChannels(this.label);
   final String label;
 }
 
-/// Collegamento madre → figlia.
+/// Parent → child link.
 final class ParentLink {
   const ParentLink(this.parentId, {this.newChannels = NewChannels.include});
 
@@ -47,17 +47,17 @@ final class ParentLink {
   String toString() => 'ParentLink($parentId, ${newChannels.name})';
 }
 
-/// Testo di una voce (righe unite da `\n`): la "base" del confronto.
+/// Text of an entry (lines joined by `\n`): the "base" of the comparison.
 String entryText(M3uEntry e) => e.lines.map((l) => l.text).join('\n');
 
-/// Voce ricostruita dal suo testo.
+/// Entry rebuilt from its text.
 M3uEntry entryFromText(String text, {String eol = '\n'}) {
   final lines = text.split('\n');
   return M3uEntry([for (final l in lines) M3uLine(l, eol)], newLineEol: eol);
 }
 
-/// Chiave di una voce nella sua playlist: titolo e quante volte lo stesso
-/// titolo è comparso prima (come `VariantKey`).
+/// Key of an entry in its playlist: title and how many times the same title
+/// appeared before (like `VariantKey`).
 typedef EntryKey = ({String title, int ordinal});
 
 List<EntryKey> entryKeys(M3uDocument doc) {
@@ -74,7 +74,7 @@ EntryKey _unk(String s) {
   return (title: s.substring(i + 1), ordinal: int.parse(s.substring(0, i)));
 }
 
-/// Da dove viene una voce della figlia.
+/// Where an entry of the child comes from.
 final class EntryOrigin {
   const EntryOrigin({
     required this.parentId,
@@ -86,16 +86,16 @@ final class EntryOrigin {
 
   final String parentId;
 
-  /// Voce corrispondente nella madre.
+  /// Corresponding entry in the parent.
   final EntryKey key;
 
-  /// Com'era la voce della madre all'ultima sincronizzazione.
+  /// What the parent's entry was like at the last synchronisation.
   final String base;
 
-  /// Campi cambiati sia da te sia nella madre: resta il tuo valore.
+  /// Fields changed both by you and in the parent: your value stays.
   final Set<String> conflicts;
 
-  /// La voce non c'è più nella madre (resta qui, da rivedere).
+  /// The entry is no longer in the parent (it stays here, to be reviewed).
   final bool missing;
 
   EntryOrigin copyWith({
@@ -129,7 +129,7 @@ final class EntryOrigin {
   );
 }
 
-/// Voce di una madre in attesa di approvazione.
+/// Entry of a parent pending approval.
 final class PendingEntry {
   const PendingEntry(this.parentId, this.key, this.text);
 
@@ -137,7 +137,7 @@ final class PendingEntry {
   final EntryKey key;
   final String text;
 
-  /// Titolo, per mostrarla.
+  /// Title, to show it.
   String get title => key.title;
 
   Map<String, Object?> toJson() => {
@@ -154,7 +154,7 @@ final class PendingEntry {
   );
 }
 
-/// Stato di una playlist derivata.
+/// State of a derived playlist.
 final class DerivedState {
   DerivedState({
     required this.sourceId,
@@ -173,7 +173,7 @@ final class DerivedState {
     }
   }
 
-  /// Figlia vuota, appena creata: la prima sincronizzazione la riempie.
+  /// Empty child, just created: the first synchronisation fills it.
   factory DerivedState.empty(
     String sourceId,
     List<ParentLink> parents, {
@@ -188,35 +188,35 @@ final class DerivedState {
 
   final String sourceId;
 
-  /// "Segue le madri" (vero) o "copia ferma" (falso).
+  /// "Follows the parents" (true) or "frozen copy" (false).
   bool follow;
   List<ParentLink> parents;
   final M3uDocument document;
 
-  /// Provenienza di ogni voce di [document], nello stesso ordine (`null` =
-  /// voce autonoma).
+  /// Origin of each entry of [document], in the same order (`null` =
+  /// independent entry).
   final List<EntryOrigin?> origins;
 
-  /// Voci di ogni madre già viste (per riconoscere quelle nuove: una voce
-  /// tolta dalla figlia non deve tornare come "nuova").
+  /// Entries of each parent already seen (to recognise new ones: an entry
+  /// removed from the child must not come back as "new").
   final Map<String, Set<String>> known;
 
   final List<PendingEntry> pending;
 
-  /// Cresce a ogni salvataggio.
+  /// Grows at every save.
   int version;
 
   Set<String> get parentIds => {for (final p in parents) p.parentId};
 
-  /// Voci venute da [parentId] (indici nel documento).
+  /// Entries that came from [parentId] (indexes in the document).
   List<int> entriesFrom(String parentId) => [
     for (var i = 0; i < origins.length; i++)
       if (origins[i]?.parentId == parentId) i,
   ];
 
-  /// Toglie il collegamento con [parentId]: le voci con indice in [remove]
-  /// escono, le altre restano come copie autonome (stessi dati, niente più
-  /// aggiornamenti da lì).
+  /// Removes the link with [parentId]: the entries whose index is in [remove]
+  /// leave, the others stay as independent copies (same data, no more updates
+  /// from there).
   void detachParent(String parentId, {Set<int> remove = const {}}) {
     final entries = document.entries;
     for (var i = entries.length - 1; i >= 0; i--) {
@@ -236,8 +236,8 @@ final class DerivedState {
     pending.removeWhere((p) => p.parentId == parentId);
   }
 
-  /// Approva (aggiunge subito dopo le altre voci della stessa madre) o
-  /// scarta una voce in attesa.
+  /// Approves (adds right after the other entries of the same parent) or
+  /// discards a pending entry.
   void resolvePending(PendingEntry p, {required bool approve}) {
     if (!pending.remove(p)) return;
     if (!approve) return;
@@ -245,8 +245,8 @@ final class DerivedState {
     _append(p.parentId, p.key, p.text, at: last == null ? null : last + 1);
   }
 
-  /// Approva o scarta insieme le voci in attesa con indice in [indexes]
-  /// (per esempio un gruppo intero), nell'ordine dell'elenco.
+  /// Approves or discards together the pending entries whose index is in
+  /// [indexes] (for example a whole group), in list order.
   void resolvePendingAt(Set<int> indexes, {required bool approve}) {
     final chosen = [
       for (final (i, p) in pending.indexed)
@@ -257,9 +257,8 @@ final class DerivedState {
     }
   }
 
-  /// Conflitti della voce [index] risolti a favore della madre: i campi
-  /// contesi prendono il valore attuale della madre (gli altri tuoi
-  /// cambiamenti restano).
+  /// Conflicts of entry [index] resolved in the parent's favour: the disputed
+  /// fields take the parent's current value (your other changes stay).
   void takeParentValues(int index) {
     final o = origins[index];
     if (o == null || o.conflicts.isEmpty) return;
@@ -281,7 +280,7 @@ final class DerivedState {
     );
   }
 
-  /// Riepilogo per l'interfaccia.
+  /// Summary for the interface.
   DerivedSummary summary() => DerivedSummary(
     sourceId: sourceId,
     follow: follow,
@@ -315,7 +314,7 @@ final class DerivedState {
     ],
   );
 
-  // ------------------------------------------------------------ archivio
+  // ------------------------------------------------------------- storage
 
   String encodeMeta() => jsonEncode({
     'origins': [for (final o in origins) o?.toJson()],
@@ -358,7 +357,7 @@ final class DerivedState {
   }
 }
 
-/// Riepilogo di una playlist derivata (dati semplici, per l'interfaccia).
+/// Summary of a derived playlist (simple data, for the interface).
 final class DerivedSummary {
   const DerivedSummary({
     required this.sourceId,
@@ -377,25 +376,25 @@ final class DerivedSummary {
   final List<ParentLink> parents;
   final int entries;
 
-  /// Voci venute da ogni madre.
+  /// Entries that came from each parent.
   final Map<String, int> fromParent;
 
-  /// Voci che non seguono più nessuna madre.
+  /// Entries that no longer follow any parent.
   final int autonomous;
 
-  /// Voci in attesa di approvazione, nell'ordine.
+  /// Entries pending approval, in order.
   final List<({String parentId, String title, String? group})> pending;
 
-  /// Titoli delle voci sparite dalla madre.
+  /// Titles of the entries that disappeared from the parent.
   final List<String> missing;
 
-  /// Voci con campi cambiati sia da te sia dalla madre.
+  /// Entries with fields changed both by you and by the parent.
   final List<({int index, String title, List<String> fields})> conflicts;
 
   Set<String> get parentIds => {for (final p in parents) p.parentId};
 }
 
-/// Esito di una sincronizzazione.
+/// Outcome of a synchronisation.
 final class SyncReport {
   int updated = 0;
   int added = 0;
@@ -411,12 +410,12 @@ final class SyncReport {
       '$pendingAdded, conflitti $conflicts, sparite $missing)';
 }
 
-/// Sincronizza [state] con i documenti attuali delle madri ([parents]; una
-/// madre assente, per esempio non ancora caricata, si salta: le sue voci
-/// non vengono considerate sparite).
+/// Synchronises [state] with the parents' current documents ([parents]; an
+/// absent parent, for example not loaded yet, is skipped: its entries are not
+/// considered gone).
 ///
-/// Con `follow` falso (copia ferma) non fa nulla, a meno di [pull] (il
-/// pulsante "Aggiorna dalle madri ora").
+/// With `follow` false (frozen copy) it does nothing, unless [pull] (the
+/// "Update from the parents now" button).
 SyncReport syncDerived(
   DerivedState state,
   Map<String, M3uDocument> parents, {
@@ -452,8 +451,8 @@ void _syncParent(
   final used = <int>{};
   final cEntries = state.document.entries;
 
-  // 1. Voci già nella figlia: si ritrova la voce della madre (stessa
-  //    chiave, altrimenti stesso indirizzo se è uno solo) e si aggiorna.
+  // 1. Entries already in the child: the parent's entry is found again (same
+  //    key, otherwise same address if there is only one) and updated.
   for (var i = 0; i < cEntries.length; i++) {
     final o = state.origins[i];
     if (o == null || o.parentId != pid) continue;
@@ -481,7 +480,7 @@ void _syncParent(
         report.updated++;
       }
     }
-    // Un conflitto si chiude quando figlia e madre tornano uguali.
+    // A conflict closes when child and parent become equal again.
     conflicts.removeWhere(
       (f) => entryField(cEntries[i], f) == entryField(pEntries[j!], f),
     );
@@ -494,7 +493,7 @@ void _syncParent(
     );
   }
 
-  // 2. Voci nuove della madre (mai viste, non già nella figlia).
+  // 2. New entries of the parent (never seen, not already in the child).
   final known = state.known[pid] ?? <String>{};
   final pendingKeys = {
     for (final p in state.pending)
@@ -522,7 +521,7 @@ void _syncParent(
   state.known[pid] = {for (final k in pKeys) _k(k)};
 }
 
-/// Guide della figlia: quelle di tutte le madri, senza ripetizioni.
+/// The child's guides: those of all the parents, without repetitions.
 void _mergeHeader(DerivedState state, Iterable<M3uDocument> parents) {
   final urls = <String>{...state.document.epgUrls};
   final before = urls.length;
@@ -537,14 +536,14 @@ void _mergeHeader(DerivedState state, Iterable<M3uDocument> parents) {
   state.document.setHeaderAttribute(key, urls.join(','));
 }
 
-// --------------------------------------------------------------- campi
+// -------------------------------------------------------------- fields
 
 const _attrPrefix = 'attr:';
 const _kodiPrefix = 'kodi:';
 const _vlcPrefix = 'vlc:';
 
-/// Campi confrontati: titolo, indirizzo, gruppo, ogni attributo, ogni
-/// `#KODIPROP` e ogni `#EXTVLCOPT`.
+/// Fields compared: title, address, group, every attribute, every `#KODIPROP`
+/// and every `#EXTVLCOPT`.
 Set<String> _fields(M3uEntry e) => {
   'title',
   'url',
@@ -555,8 +554,8 @@ Set<String> _fields(M3uEntry e) => {
   for (final k in e.vlcOptions.keys) '$_vlcPrefix$k',
 };
 
-/// Valore di un campo di una voce: `title`, `url`, `group`, `attr:<nome>`,
-/// `kodi:<nome>` o `vlc:<nome>`.
+/// Value of a field of an entry: `title`, `url`, `group`, `attr:<name>`,
+/// `kodi:<name>` or `vlc:<name>`.
 String? entryField(M3uEntry e, String f) => switch (f) {
   'title' => e.title,
   'url' => e.url,
@@ -567,7 +566,7 @@ String? entryField(M3uEntry e, String f) => switch (f) {
   _ => null,
 };
 
-/// Cambia un campo di una voce (`null` = toglilo), in modo chirurgico.
+/// Changes a field of an entry (`null` = remove it), surgically.
 void setEntryField(M3uEntry e, String f, String? v) {
   switch (f) {
     case 'title':
@@ -588,10 +587,10 @@ void setEntryField(M3uEntry e, String f, String? v) {
   }
 }
 
-/// Fusione a tre vie, campo per campo: se nella figlia il campo è come
-/// nella base prende il valore della madre; se l'hai cambiato resta il tuo
-/// (e, se anche la madre l'ha cambiato diversamente, è un conflitto).
-/// Le modifiche sono chirurgiche: il resto della voce non si tocca.
+/// Three-way merge, field by field: if in the child the field is as in the base
+/// it takes the parent's value; if you changed it, yours stays (and, if the
+/// parent changed it differently too, it is a conflict). Edits are surgical:
+/// the rest of the entry is not touched.
 bool _merge(
   M3uEntry child,
   M3uEntry base,
@@ -614,7 +613,7 @@ bool _merge(
   return changed;
 }
 
-/// Nome leggibile di un campo (per i conflitti).
+/// Readable name of a field (for conflicts).
 String fieldLabel(String f) => switch (f) {
   'title' => 'nome',
   'url' => 'indirizzo',
@@ -625,11 +624,11 @@ String fieldLabel(String f) => switch (f) {
   _ => f,
 };
 
-/// Ordine in cui sincronizzare le figlie: ogni madre prima delle sue figlie.
-/// [parentsOf] collega ogni figlia alle sue madri.
+/// Order in which to synchronise the children: every parent before its
+/// children. [parentsOf] links each child to its parents.
 List<String> derivedOrder(Map<String, Set<String>> parentsOf) {
   final out = <String>[];
-  final state = <String, bool>{}; // false = in visita, true = fatto
+  final state = <String, bool>{}; // false = being visited, true = done
   void visit(String id) {
     if (state[id] == true) return;
     if (state[id] == false) throw StateError('Ciclo tra playlist: $id');
@@ -647,7 +646,7 @@ List<String> derivedOrder(Map<String, Set<String>> parentsOf) {
   return out;
 }
 
-/// Tutti gli antenati di [id] (madri, madri delle madri…).
+/// All the ancestors of [id] (parents, parents of parents…).
 Set<String> ancestorsOf(String id, Map<String, Set<String>> parentsOf) {
   final out = <String>{};
   final todo = [...?parentsOf[id]];
@@ -658,15 +657,15 @@ Set<String> ancestorsOf(String id, Map<String, Set<String>> parentsOf) {
   return out;
 }
 
-/// Vero se collegare [parentId] come madre di [childId] creerebbe un ciclo.
+/// True if linking [parentId] as a parent of [childId] would create a cycle.
 bool wouldCycle(
   String childId,
   String parentId,
   Map<String, Set<String>> parentsOf,
 ) => parentId == childId || ancestorsOf(parentId, parentsOf).contains(childId);
 
-/// Chiave testuale di una voce in attesa (per l'interfaccia).
+/// Textual key of a pending entry (for the interface).
 String pendingId(PendingEntry p) => '${p.parentId}\u0000${_k(p.key)}';
 
-/// Ricostruisce la chiave da [_k] (uso interno ai test).
+/// Rebuilds the key from [_k] (internal use by the tests).
 EntryKey parseEntryKey(String s) => _unk(s);

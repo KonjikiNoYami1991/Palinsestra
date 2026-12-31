@@ -5,8 +5,8 @@ import 'dart:math' show min;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Tastierino a schermo per i campi di sole cifre (numeri dei canali, PIN):
-/// col dito non serve la tastiera, né quella del sistema.
+/// On-screen keypad for digit-only fields (channel numbers, PIN): with a finger
+/// no keyboard is needed, not even the system's.
 class NumberPad extends StatelessWidget {
   const NumberPad({
     super.key,
@@ -20,7 +20,7 @@ class NumberPad extends StatelessWidget {
   void _type(String digit) {
     final v = controller.value;
     final s = v.selection;
-    // Senza cursore si scrive in fondo; il testo scelto si sostituisce.
+    // Without a cursor it types at the end; selected text is replaced.
     final start = s.isValid ? s.start : v.text.length;
     final end = s.isValid ? s.end : v.text.length;
     final text = v.text.replaceRange(start, end, digit);
@@ -58,7 +58,7 @@ class NumberPad extends StatelessWidget {
             ),
           ),
         );
-    // Fa parte del campo: toccandolo il cursore resta dov'è.
+    // It is part of the field: touching it leaves the cursor where it is.
     return TextFieldTapRegion(
       child: ExcludeFocus(
         child: Column(

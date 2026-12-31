@@ -49,7 +49,7 @@ void main() {
     final device = await manager.pair(address, code);
     expect(device.name, RemoteLists.deviceName);
     expect(tv.devices.single.name, startsWith('Palinsestra ('));
-    // La chiave sta nel portachiavi, non nel file.
+    // The key is in the keychain, not in the file.
     final token = (await vault.read('device:${device.id}'))!.token!;
     expect(file.readAsStringSync(), isNot(contains(token)));
 
@@ -66,7 +66,7 @@ void main() {
     expect(vault.read('device:${again.id}'), completion(isNull));
     await Future<void>.delayed(const Duration(milliseconds: 400));
     expect(tv.devices, isEmpty);
-    // Senza nessuno collegato la porta si chiude.
+    // With nobody linked the port closes.
     await expectLater(
       manager.pair(address, '123456'),
       throwsA(
@@ -100,7 +100,7 @@ void main() {
       }),
     );
 
-    /// Lascia lavorare la rete finché compare [finder].
+    /// Lets the network work until [finder] appears.
     Future<void> until(Finder finder) async {
       for (var i = 0; i < 60 && finder.evaluate().isEmpty; i++) {
         await tester.runAsync(
@@ -117,7 +117,8 @@ void main() {
       }
     }
 
-    /// Attende [work], che passa da rete e processi, lasciando correre l'app.
+    /// Waits for [work], which goes through network and processes, while the
+    /// app keeps running.
     Future<void> settled(Future<void> work) async {
       var done = false;
       unawaited(work.whenComplete(() => done = true));
@@ -164,7 +165,7 @@ void main() {
     expect([for (final g in lib.topGroups) g.name], ['Italia']);
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await calm();
-    // Un paese senza numerazione dice solo perché.
+    // A country without numbering only says why.
     await tester.scrollUntilVisible(
       find.text('Svizzera (senza numerazione)'),
       200,
@@ -176,14 +177,14 @@ void main() {
     expect(find.textContaining('spento nel 2019'), findsOneWidget);
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await calm();
-    // Il menù si apre sulla voce scelta: l'Italia è più su.
+    // The menu opens on the chosen entry: Italy is further up.
     await tester.scrollUntilVisible(
       find.text('Numeri LCN: Italia'),
       -200,
       scrollable: find.byType(Scrollable).last,
     );
     await calm();
-    // Prima il paese, poi «Nazionale» o una regione.
+    // First the country, then "National" or a region.
     await tester.tap(find.text('Numeri LCN: Italia').last);
     await until(find.text('Ordine cambiato'));
     await until(find.text('Nazionale'));
@@ -192,7 +193,7 @@ void main() {
     expect(find.text('7  La7'), findsOneWidget);
     await calm();
 
-    // Dalla cronologia si torna a com'era, con chi aveva cambiato che cosa.
+    // The history brings back how things were, with who had changed what.
     await tester.pageBack();
     await calm();
     await tester.tap(find.byKey(const ValueKey('device-history')));
@@ -217,7 +218,7 @@ void main() {
     expect(lib.topGroups, hasLength(2));
     await calm();
 
-    // Dove la rete non risponde la ricerca dura di più della prova.
+    // Where the network does not answer the search lasts longer than the test.
     manager.close();
     for (var i = 0; i < 100 && manager.searching; i++) {
       await tester.runAsync(

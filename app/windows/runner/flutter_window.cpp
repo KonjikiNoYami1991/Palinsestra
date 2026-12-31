@@ -62,7 +62,7 @@ bool FlutterWindow::OnCreate() {
         } else if (method == "setAlwaysOnTop") {
           SetAlwaysOnTop(*on);
         } else if (method == "present") {
-          // Se Windows non lascia passare davanti, lampeggia nella barra.
+          // If Windows does not let it come to the front, it flashes in the taskbar.
           if (IsIconic(GetHandle())) ShowWindow(GetHandle(), SW_RESTORE);
           SetForegroundWindow(GetHandle());
         } else {
@@ -85,8 +85,8 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
-// Dart dice dove sta il video protetto; se WebView2 non parte lo si avvisa
-// ("failed") e il canale si apre nel browser.
+// Dart says where the protected video goes; if WebView2 does not start it is notified ("failed")
+// and the channel opens in the browser.
 void FlutterWindow::CreateDrmChannel() {
   drm_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
@@ -132,7 +132,7 @@ void FlutterWindow::CreateDrmChannel() {
                 if (drm_channel_) drm_channel_->InvokeMethod("failed", nullptr);
               });
         }
-        // L'indirizzo e' solo ASCII (127.0.0.1 e un codice).
+        // The address is ASCII only (127.0.0.1 and a code).
         drm_view_->Show(std::wstring(url->begin(), url->end()),
                         RECT{frame[0], frame[1], frame[0] + frame[2],
                              frame[1] + frame[3]},
@@ -141,8 +141,8 @@ void FlutterWindow::CreateDrmChannel() {
       });
 }
 
-// Mini lettore: finestra 16:9 piccola e sopra le altre (in basso a destra
-// dello schermo), poi ritorno a posizione e dimensione di prima.
+// Mini player: small 16:9 window above the others (at the bottom right of the screen), then back to
+// the previous position and size.
 bool FlutterWindow::ApplyTitleBar(const flutter::EncodableMap& bar) {
   const auto value = [&bar](const char* key) -> const flutter::EncodableValue* {
     const auto it = bar.find(flutter::EncodableValue(key));
@@ -190,7 +190,7 @@ void FlutterWindow::SetMiniPlayer(bool on) {
   mini_ = on;
 }
 
-// Finestra sopra le altre, dov'e' e com'e'. Il mini lettore lo e' sempre.
+// Window above the others, where it is and as it is. The mini player always is.
 void FlutterWindow::SetAlwaysOnTop(bool on) {
   on_top_ = on;
   if (mini_ || GetHandle() == nullptr) return;
@@ -198,7 +198,7 @@ void FlutterWindow::SetAlwaysOnTop(bool on) {
                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
-// Niente salvaschermo né sospensione mentre si guarda.
+// No screen saver or suspension while watching.
 void FlutterWindow::SetKeepAwake(bool on) {
   SetThreadExecutionState(on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED |
                                    ES_SYSTEM_REQUIRED

@@ -11,8 +11,8 @@ import 'package:xml/xml_events.dart';
 import 'model.dart';
 import 'time.dart';
 
-/// Decomprime al volo [input] se i primi due byte sono il magic number gzip
-/// (`1F 8B`), indipendentemente dall'estensione o dal `Content-Type`.
+/// Decompresses [input] on the fly if the first two bytes are the gzip magic
+/// number (`1F 8B`), regardless of the extension or the `Content-Type`.
 Stream<List<int>> decompressIfGzip(Stream<List<int>> input) async* {
   final it = StreamIterator(input);
   try {
@@ -35,32 +35,31 @@ Stream<List<int>> decompressIfGzip(Stream<List<int>> input) async* {
   }
 }
 
-/// Lettore XMLTV in streaming: tiene in memoria un solo elemento
-/// `<channel>`/`<programme>` alla volta, quindi l'uso di memoria non dipende
-/// dalla dimensione del file.
+/// Streaming XMLTV reader: it keeps only one `<channel>`/`<programme>` element
+/// in memory at a time, so memory use does not depend on the size of the file.
 final class XmltvReader {
   const XmltvReader({this.defaultOffset = Duration.zero, this.onSkip});
 
-  /// Fuso da usare per gli orari senza fuso esplicito.
+  /// Time zone to use for times without an explicit one.
   final Duration defaultOffset;
 
-  /// Chiamata per ogni elemento scartato perché non valido.
+  /// Called for each element discarded because it is not valid.
   final void Function(String reason)? onSkip;
 
-  /// Legge un file `.xml` o `.xml.gz`.
+  /// Reads a `.xml` or `.xml.gz` file.
   Stream<XmltvItem> readFile(String path) => read(File(path).openRead());
 
-  /// Legge byte XMLTV (gzip riconosciuto automaticamente; BOM e
-  /// dichiarazione `encoding` gestiti dal decoder).
+  /// Reads XMLTV bytes (gzip recognised automatically; BOM and `encoding`
+  /// declaration handled by the decoder).
   ///
-  /// Se il documento finisce prima della chiusura dell'elemento radice
-  /// (download interrotto) il flusso termina con una [FormatException], dopo
-  /// aver emesso gli elementi completi già letti.
+  /// If the document ends before the root element is closed (interrupted
+  /// download) the stream ends with a [FormatException], after emitting the
+  /// complete elements already read.
   Stream<XmltvItem> read(Stream<List<int>> bytes) async* {
     final stack = <XmlElement>[];
-    // Il decoder spezza il testo ai confini dei blocchi, anche a metà di
-    // un'entità (`&am` + `p;`): le entità si decodificano solo a testo
-    // completo, quindi gli eventi arrivano grezzi (XmlNullEntityMapping).
+    // The decoder splits the text at chunk boundaries, even in the middle of an
+    // entity (`&am` + `p;`): entities are decoded only once the text is
+    // complete, so events arrive raw (XmlNullEntityMapping).
     final pending = StringBuffer();
     var depth = 0;
     var sawRoot = false;
@@ -91,7 +90,7 @@ final class XmltvReader {
             if (stack.isEmpty &&
                 event.name != 'channel' &&
                 event.name != 'programme') {
-              continue; // <tv> e altri contenitori
+              continue; // <tv> and other containers
             }
             final element = XmlElement(
               XmlName(event.name),
@@ -123,7 +122,7 @@ final class XmltvReader {
           case XmlCDATAEvent():
             if (stack.isNotEmpty) stack.last.children.add(XmlText(event.value));
           default:
-            break; // commenti, dichiarazioni, doctype, istruzioni
+            break; // comments, declarations, doctype, instructions
         }
       }
     }

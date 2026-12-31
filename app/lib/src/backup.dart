@@ -9,9 +9,9 @@ import 'package:storage_core/storage_core.dart';
 
 import 'device_sync.dart';
 
-/// Backup dell'app in una cartella: libreria (sorgenti, preferiti, ordini,
-/// modifiche) e preferenze. **Mai** le credenziali, che stanno nel
-/// portachiavi; la guida non serve, si riscarica.
+/// Backup of the app into a folder: library (sources, favourites, orders,
+/// edits) and preferences. **Never** the credentials, which live in the
+/// keychain; the guide is not needed, it is downloaded again.
 abstract final class AppBackup {
   static const _library = LibraryStore.fileName;
   static const files = [
@@ -31,8 +31,8 @@ abstract final class AppBackup {
         '${two(t.hour)}.${two(t.minute)}.${two(t.second)}';
   }
 
-  /// Salva in una cartella nuova dentro [folder] e la restituisce. Le
-  /// preferenze in memoria vanno scritte prima.
+  /// Saves into a new folder inside [folder] and returns it. In-memory
+  /// preferences must be written first.
   static Future<Directory> save(
     Backend backend, {
     required String root,
@@ -54,9 +54,9 @@ abstract final class AppBackup {
 
   static String _staged(DataDir data) => _in(data.root, 'ripristino');
 
-  /// Prepara il ripristino da [folder]; avviene alla prossima apertura
-  /// ([applyPending]), quando gli archivi sono ancora chiusi. Lancia
-  /// [FormatException] se la cartella non è un backup leggibile.
+  /// Prepares the restore from [folder]; it happens at the next start
+  /// ([applyPending]), while the databases are still closed. Throws
+  /// [FormatException] if the folder is not a readable backup.
   static void stage(String folder, DataDir data) {
     final library = File(_in(folder, _library));
     if (!library.existsSync()) {
@@ -72,7 +72,7 @@ abstract final class AppBackup {
       final f = File(_in(folder, name));
       if (f.existsSync()) f.copySync(_in(part.path, name));
     }
-    // Un file rovinato si scopre adesso, non alla prossima apertura.
+    // A broken file is found out now, not at the next start.
     try {
       LibraryStore.open(_in(part.path, _library)).close();
     } on Object {
@@ -84,8 +84,8 @@ abstract final class AppBackup {
     part.renameSync(staged.path);
   }
 
-  /// All'avvio, prima di aprire gli archivi: mette al loro posto i file di
-  /// [stage]. Quelli di prima restano in `prima-del-ripristino`.
+  /// At startup, before opening the databases: puts the files in [stage] in
+  /// their place. The previous ones stay in `prima-del-ripristino`.
   static bool applyPending(DataDir data) {
     final staged = Directory(_staged(data));
     if (!staged.existsSync()) return false;
@@ -99,7 +99,7 @@ abstract final class AppBackup {
         '$_library$suffix': data.databasePath('$_library$suffix'),
     };
     for (final MapEntry(key: name, value: path) in targets.entries) {
-      // Copia e non spostamento: gli archivi possono stare su un altro disco.
+      // A copy and not a move: the databases may be on another disk.
       if (File(path) case final current when current.existsSync()) {
         current.copySync(_in(old.path, name));
         current.deleteSync();

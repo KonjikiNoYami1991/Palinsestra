@@ -218,12 +218,13 @@ test('LCN: nomi, prefissi e tvg-id', () => {
   assert.strictEqual(lcn.table('list'), null);
   assert.strictEqual(lcn.table('lcn:zz'), null);
   assert.strictEqual(lcn.options()[0].items.length, 20);
-  // Oltremare: una numerazione tutta sua, senza quella della metropoli.
+  // Overseas: a numbering all of its own, without the mainland's.
   for (const [sort, name, n] of [['lcn:fr/martinique', 'Martinique La Première', 1], ['lcn:fr/martinique', 'France 2', 4], ['lcn:fr/martinique', 'TF1', null], ['lcn:fr', 'BFM Lyon Métropole', 30]]) assert.strictEqual(of(name, '', sort), n, sort + ' ' + name);
-  // Chi ha solo un nome simile resta senza numero: un altro paese, o una versione (magari solo web) del canale.
+  // Whoever only has a similar name stays without a number: another country, or a (perhaps web-only) version of
+  // the channel.
   for (const [sort, name, id, n] of [['lcn:it', 'Boing', 'Boing.es', null], ['lcn:it', 'Boing', 'Boing.it', 40], ['lcn:it', 'Sportitalia Plus', 'Sportitalia.it', null], ['lcn:it', 'Sportitalia', 'Sportitalia.it', 60],
     ['lcn:it', 'Rai 1 +1', 'Rai1.it', null], ['lcn:fr', 'ARTE', 'ARTE.de', null]]) assert.strictEqual(of(name, id, sort), n, sort + ' ' + name + ' ' + id);
-  // Dove le regioni non esistono si dice, e così i paesi senza numeri.
+  // Where regions do not exist it says so, and likewise for countries without numbers.
   const hongKong = lcn.options().find((c) => c.name === 'Hong Kong');
   assert.strictEqual(hongKong.items.length, 1);
   assert.ok(hongKong.note.includes('una sola numerazione'));
@@ -460,7 +461,7 @@ test('gestione dal telefono', async () => {
     const after = await phone('api/state').catch(() => ({ status: 401 }));
     assert.strictEqual(after.status, 401);
 
-    // Troppi codici sbagliati: poi non vale più nemmeno quello giusto.
+    // Too many wrong codes: then not even the right one is valid.
     const again = (await tv('POST', 'pair')).json;
     const door = 'http://127.0.0.1:' + new URL(again.urls[0]).port + '/login';
     const attempt = (c) => ask(door, { method: 'POST', body: JSON.stringify({ code: c }) });

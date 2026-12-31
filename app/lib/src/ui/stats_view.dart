@@ -7,16 +7,16 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import 'health_view.dart' show healthLabel;
 
-/// Percentuale leggibile (`0.254` → `25%`; sotto l'1% ma non zero → `<1%`).
+/// Readable percentage (`0.254` → `25%`; below 1% but not zero → `<1%`).
 String percent(double f) {
   if (f > 0 && f < 0.01) return '<1%';
   return '${(f * 100).round()}%';
 }
 
-/// Scheda "Statistiche" del gestore: com'è fatta la playlist (gruppi,
-/// qualità indicata nei nomi, tipi di contenuto, completezza dei dati) e
-/// quanto ne resta in libreria dopo le tue scelte. Solo lettura: nessun
-/// indirizzo mostrato, nessun controllo in rete.
+/// "Statistics" tab of the manager: what the playlist is made of (groups,
+/// quality stated in the names, content types, completeness of the data) and
+/// how much of it is left in the library after your choices. Read only: no
+/// address shown, no network check.
 class StatsView extends StatefulWidget {
   const StatsView({super.key, required this.library, required this.sourceId});
 
@@ -31,7 +31,7 @@ class _StatsViewState extends State<StatsView> {
   late Future<PlaylistStats?> _stats = _load();
   bool _allGroups = false;
 
-  /// Gruppi mostrati prima di "Mostra tutti".
+  /// Groups shown before "Show all".
   static const _topGroups = 10;
 
   Future<PlaylistStats?> _load() => widget.library.sourceStats(widget.sourceId);
@@ -172,7 +172,7 @@ class _Section extends StatelessWidget {
   );
 }
 
-/// Riga con barra: etichetta, "n di totale (percentuale)".
+/// Row with a bar: label, "n of total (percentage)".
 class _Bar extends StatelessWidget {
   const _Bar(this.label, this.count, this.total, {this.trailing});
 

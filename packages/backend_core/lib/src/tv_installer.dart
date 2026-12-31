@@ -8,7 +8,7 @@ import 'dart:io';
 import 'device_service.dart';
 import 'vpn.dart';
 
-/// Un file d'installazione di Palinsestra, già controllato.
+/// A Palinsestra install file, already checked.
 final class InstallPackage {
   const InstallPackage({
     required this.path,
@@ -19,14 +19,14 @@ final class InstallPackage {
 
   final String path;
 
-  /// `android` o `lg`.
+  /// `android` or `lg`.
   final String kind;
   final String version;
 
-  /// Android più vecchio su cui va (livello API).
+  /// Oldest Android it runs on (API level).
   final int minSdk;
 
-  /// Nome con cui si conserva e si scarica: uno per tipo.
+  /// Name it is stored and downloaded with: one per kind.
   String get name => kind == 'lg'
       ? 'palinsestra-tv-lg.ipk'
       : minSdk >= 29
@@ -55,8 +55,8 @@ final class InstallPackage {
   };
 }
 
-/// Una TV che si lascia installare un'app: debug (Android) o modalità
-/// sviluppatore (LG) accesi.
+/// A TV that lets an app be installed: debugging (Android) or developer mode
+/// (LG) turned on.
 final class InstallTarget {
   const InstallTarget({
     required this.kind,
@@ -71,19 +71,19 @@ final class InstallTarget {
   final String kind;
   final String address;
 
-  /// Come la chiama il router, se lo dice.
+  /// What the router calls it, if it says so.
   final String name;
 
-  /// Porta del debug; 0 = non ancora nota.
+  /// Debugging port; 0 = not known yet.
   final int port;
 
-  /// Porta dell'abbinamento: c'è solo mentre la TV mostra il codice.
+  /// Pairing port: it only exists while the TV shows the code.
   final int pairPort;
 
-  /// Debug senza fili di Android 11 e successivi: la prima volta si abbina.
+  /// Wireless debugging of Android 11 and later: it pairs the first time.
   final bool wireless;
 
-  /// TV LG con «Key Server» acceso.
+  /// LG TV with "Key Server" on.
   final bool keys;
 
   static InstallTarget? fromJson(Map<String, Object?> data) => switch (data) {
@@ -100,8 +100,8 @@ final class InstallTarget {
     _ => null,
   };
 
-  /// Aggiunge ciò che si è scoperto dopo sullo stesso dispositivo. Il debug
-  /// semplice, se c'è, vince su quello da abbinare.
+  /// Adds what was found out later about the same device. Plain debugging, if
+  /// present, wins over the kind that needs pairing.
   InstallTarget merge(InstallTarget o) {
     final plain = port > 0 && !wireless;
     return InstallTarget(
@@ -116,18 +116,18 @@ final class InstallTarget {
   }
 }
 
-/// A che punto è un'installazione.
+/// How far an install has got.
 enum InstallStage {
   idle,
   pairing,
   connect,
 
-  /// La TV sta chiedendo il permesso a chi la guarda.
+  /// The TV is asking whoever is watching it for permission.
   authorize,
   send,
   install,
 
-  /// Installata: si spegne il debug.
+  /// Installed: debugging is being turned off.
   off,
   done,
   failed;
@@ -138,7 +138,7 @@ enum InstallStage {
   };
 }
 
-/// Com'è finita.
+/// How it ended.
 final class InstallResult {
   const InstallResult({
     required this.kind,
@@ -153,13 +153,13 @@ final class InstallResult {
   final String name;
   final String version;
 
-  /// C'era già: liste e preferenze sono rimaste.
+  /// It was already there: lists and preferences stayed.
   final bool updated;
 
-  /// Aperta sulla TV.
+  /// Opened on the TV.
   final bool opened;
 
-  /// Il debug è spento davvero: la porta non risponde più.
+  /// Debugging is really off: the port no longer answers.
   final bool off;
 
   Map<String, Object?> toJson() => {
@@ -172,21 +172,21 @@ final class InstallResult {
   };
 }
 
-/// Installa Palinsestra sulle TV della rete di casa, senza chiavette.
+/// Installs Palinsestra on the TVs of the home network, without USB sticks.
 ///
-/// Il lavoro lo fa il componente scritto in Go (`vpn/install.go`), che resta
-/// aperto solo da [open] a [close]: la chiave con cui ci si presenta alla TV
-/// vive lì e non finisce su disco. Chi vuole sapere quando cambia qualcosa
-/// ridefinisce [notifyListeners].
+/// The work is done by the component written in Go (`vpn/install.go`), which
+/// stays open only from [open] to [close]: the key used to introduce ourselves
+/// to the TV lives there and does not end up on disk. Whoever wants to know
+/// when something changes overrides [notifyListeners].
 class TvInstaller {
   TvInstaller({required this.folder, String? helper, this.ownPackage, this.log})
     : _helper = helper ?? VpnService.findHelper();
 
-  /// Dove si conservano i file d'installazione.
+  /// Where the install files are kept.
   final Directory folder;
 
-  /// L'APK di questa stessa app: un telefono con Palinsestra la può dare alla
-  /// TV senza scaricare niente.
+  /// The APK of this very app: a phone with Palinsestra can give it to the TV
+  /// without downloading anything.
   final String? ownPackage;
   final void Function(String message)? log;
   final String? _helper;
@@ -205,10 +205,10 @@ class TvInstaller {
   List<InstallTarget> targets = const [];
   InstallStage stage = InstallStage.idle;
 
-  /// Quanto file è arrivato, mentre [stage] è [InstallStage.send].
+  /// How much of the file has arrived, while [stage] is [InstallStage.send].
   int percent = 0;
 
-  /// Che cosa non va, e un codice che dice quale passo rifare.
+  /// What is wrong, and a code saying which step to redo.
   String? problem;
   String? problemCode;
   InstallResult? result;
@@ -218,13 +218,13 @@ class TvInstaller {
 
   void notifyListeners() {}
 
-  /// Già abbinata con il codice, da quando è aperto l'installatore?
+  /// Already paired with the code, since the installer was opened?
   bool isPaired(InstallTarget t) => _paired.contains(t.address);
 
-  /// Quale tipo di file c'è già.
+  /// Which kinds of file are already there.
   bool has(String kind) => packages.any((p) => p.kind == kind);
 
-  /// Avvia il componente e guarda quali file ci sono già.
+  /// Starts the component and checks which files are already there.
   Future<void> open() => _opening ??= _open();
 
   Future<void> _open() async {
@@ -234,7 +234,7 @@ class TvInstaller {
     try {
       final process = await Process.start(helper, const []);
       _process = process;
-      // Chi scrive a un componente già chiuso non deve far cadere l'app.
+      // Writing to a component already closed must not bring the app down.
       unawaited(process.stdin.done.then((_) {}, onError: (_) {}));
       process.stderr.listen((_) {});
       process.stdout
@@ -296,7 +296,7 @@ class TvInstaller {
         if (InstallTarget.fromJson(e) case final t?) {
           final key = '${t.kind} ${t.address}';
           _fresh.update(key, (old) => old.merge(t), ifAbsent: () => t);
-          // Chi risponde si vede subito.
+          // Whoever answers shows up at once.
           targets = [
             ..._fresh.values,
             for (final old in targets)
@@ -332,9 +332,9 @@ class TvInstaller {
     }
   }
 
-  // -------------------------------------------------------------------- file
+  // ------------------------------------------------------------------- files
 
-  /// Rilegge i file conservati (e l'APK di quest'app).
+  /// Reads the stored files again (and this app's APK).
   Future<void> refreshPackages() async {
     packages = await _inspect([
       ?ownPackage,
@@ -358,8 +358,8 @@ class TvInstaller {
     return _seen;
   }
 
-  /// Controlla [file] e ne tiene una copia. Restituisce il problema, se non è
-  /// un file d'installazione di Palinsestra.
+  /// Checks [file] and keeps a copy. Returns the problem, if it is not a
+  /// Palinsestra install file.
   Future<String?> add(File file) async {
     await open();
     final p = (await _inspect([file.path])).firstOrNull;
@@ -381,10 +381,10 @@ class TvInstaller {
     return null;
   }
 
-  // ----------------------------------------------------------------- ricerca
+  // ------------------------------------------------------------------ search
 
-  /// Cerca le TV pronte. [near] come in [DeviceService.search]; con [host] si
-  /// guarda solo quell'indirizzo.
+  /// Looks for ready TVs. [near] as in [DeviceService.search]; with [host] only
+  /// that address is checked.
   Future<void> search({
     Iterable<InternetAddress> near = const [],
     String? host,
@@ -404,7 +404,7 @@ class TvInstaller {
           cards.addAll(card.addresses);
         }
       } on SocketException {
-        // Restano gli altri.
+        // The others stay.
       }
     }
     _send({
@@ -415,7 +415,7 @@ class TvInstaller {
       'hosts': [?host],
     });
     await done.future.timeout(const Duration(seconds: 60), onTimeout: () {});
-    // Chi non risponde più ha spento il debug.
+    // Whoever no longer answers has turned debugging off.
     targets = [
       ..._fresh.values,
       if (host != null)
@@ -426,7 +426,7 @@ class TvInstaller {
     if (!_closed) notifyListeners();
   }
 
-  // ----------------------------------------------------------- installazione
+  // ------------------------------------------------------------ installation
 
   String _kind = 'android';
 
@@ -443,8 +443,7 @@ class TvInstaller {
     await done.future;
   }
 
-  /// Abbina una TV con Android 11 o successivo. [port] è quella accanto al
-  /// codice.
+  /// Pairs a TV with Android 11 or later. [port] is the one next to the code.
   Future<bool> pair(String address, int port, String code) async {
     await _work(InstallStage.pairing, {
       'do': 'pair',
@@ -456,8 +455,8 @@ class TvInstaller {
     return true;
   }
 
-  /// Installa su [target]. [code] è la «Passphrase» delle TV LG; con [off] su
-  /// Android alla fine si spegne il debug.
+  /// Installs on [target]. [code] is the "Passphrase" of LG TVs; with [off] on
+  /// Android debugging is turned off at the end.
   Future<void> install(
     InstallTarget target, {
     String code = '',
@@ -476,7 +475,7 @@ class TvInstaller {
     });
   }
 
-  /// Torna all'inizio, per un'altra TV.
+  /// Back to the beginning, for another TV.
   void reset() {
     if (stage.busy) return;
     problem = problemCode = null;
@@ -484,7 +483,7 @@ class TvInstaller {
     _to(InstallStage.idle);
   }
 
-  /// Chiude il componente e ne butta la chiave.
+  /// Closes the component and throws away its key.
   Future<void> close() async {
     _closed = true;
     final process = _process;

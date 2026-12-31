@@ -5,8 +5,8 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 
-/// Azioni della schermata principale con tasti personalizzabili (tastiera,
-/// telecomando, tastierine multimediali).
+/// Main screen actions with customisable keys (keyboard, remote control, media
+/// keypads).
 enum AppAction {
   channelUp('Canale successivo'),
   channelDown('Canale precedente'),
@@ -48,7 +48,7 @@ enum AppAction {
   final String label;
 }
 
-/// Tasti predefiniti di ogni azione.
+/// Default keys of each action.
 final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
   AppAction.channelUp: [
     LogicalKeyboardKey.pageDown,
@@ -61,7 +61,7 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
     LogicalKeyboardKey.mediaTrackPrevious,
   ],
   AppAction.variantNext: [LogicalKeyboardKey.keyQ],
-  // Le varianti girano in tondo: per tornare indietro basta il primo tasto.
+  // Variants go round in a circle: the first key is enough to go back.
   AppAction.variantPrevious: [],
   AppAction.lastChannel: [
     LogicalKeyboardKey.backspace,
@@ -146,17 +146,17 @@ final Map<AppAction, List<LogicalKeyboardKey>> defaultKeyBindings = {
   AppAction.help: [LogicalKeyboardKey.colorF3Blue],
 };
 
-/// Su Android i tasti del volume restano al sistema: così valgono anche per la
-/// TV, la soundbar e le cuffie, e non solo per l'app.
+/// On Android the volume keys stay with the system: that way they also work for
+/// the TV, the soundbar and the headphones, and not only for the app.
 final bool _systemVolume = Platform.isAndroid;
 
-/// Tasti che aprono le opzioni della voce evidenziata.
+/// Keys that open the options of the highlighted entry.
 final Set<LogicalKeyboardKey> optionKeys = {
   LogicalKeyboardKey.contextMenu,
   LogicalKeyboardKey.tvContentsMenu,
 };
 
-/// OK del telecomando, Invio, tasto A dei gamepad.
+/// Remote control OK, Enter, gamepad A button.
 final Set<LogicalKeyboardKey> okKeys = {
   LogicalKeyboardKey.select,
   LogicalKeyboardKey.enter,
@@ -164,24 +164,24 @@ final Set<LogicalKeyboardKey> okKeys = {
   LogicalKeyboardKey.gameButtonA,
 };
 
-/// Dove finiscono i tasti che Android non sa chiamare per nome.
+/// Where keys that Android cannot name end up.
 const int _namelessPlane = 0x2F00000000;
 
-/// Il tasto premuto, distinguibile dagli altri anche quando il telecomando
-/// manda solo un codice sconosciuto (`KEYCODE_UNKNOWN`): allora vale il numero
-/// del tasto fisico.
+/// The pressed key, distinguishable from the others even when the remote
+/// control only sends an unknown code (`KEYCODE_UNKNOWN`): then the physical
+/// key's number counts.
 LogicalKeyboardKey remoteKey(KeyEvent e) => isNamelessKey(e.logicalKey)
     ? LogicalKeyboardKey(
         _namelessPlane | (e.physicalKey.usbHidUsage & 0xFFFFFFFF),
       )
     : e.logicalKey;
 
-/// Android ha mandato il tasto senza dire quale sia.
+/// Android sent the key without saying which one it is.
 bool isNamelessKey(LogicalKeyboardKey k) =>
     k.keyId == LogicalKeyboardKey.androidPlane;
 
-/// Tasti che non si possono assegnare: cifre (numero del canale), Invio,
-/// Esc, Tab e frecce (navigazione), tasti modificatori.
+/// Keys that cannot be assigned: digits (channel number), Enter, Esc, Tab and
+/// arrows (navigation), modifier keys.
 bool isReservedKey(LogicalKeyboardKey key) {
   final fixed = {
     LogicalKeyboardKey.enter,
@@ -213,13 +213,13 @@ bool isReservedKey(LogicalKeyboardKey key) {
   return RegExp(r'^(Numpad )?[0-9]$').hasMatch(label);
 }
 
-/// Il tasto scrive un carattere: vale solo fuori dai campi di testo.
+/// The key types a character: it only counts outside text fields.
 bool isTypingKey(LogicalKeyboardKey key) =>
     key == LogicalKeyboardKey.backspace ||
     (key.keyLabel.length == 1 && key.keyLabel.trim().isNotEmpty) ||
     key.keyLabel.startsWith('Numpad ');
 
-/// Nome del tasto da mostrare (in italiano per quelli dei telecomandi).
+/// Name of the key to show (in Italian for those on remote controls).
 String keyName(LogicalKeyboardKey key) =>
     _names[key] ??
     (key.keyId & ~0xFFFFFFFF == _namelessPlane

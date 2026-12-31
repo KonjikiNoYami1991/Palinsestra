@@ -307,7 +307,7 @@ const library = (() => {
     });
   }
 
-  // --------------------------------------------------------------- ricerca
+  // ---------------------------------------------------------------- search
 
   async function searchPage(text, here) {
     const words = plain(text).split(/\s+/).filter(Boolean), found = channels.filter((c) => !c.again && words.every((w) => c.find.includes(w)));

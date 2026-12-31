@@ -1,9 +1,10 @@
 * text=auto eol=lf
-# Le playlist di test devono restare identiche byte per byte (BOM, CRLF…)
+# Test playlists must stay identical byte for byte (BOM, CRLF…)
 *.m3u  -text
 *.m3u8 -text
 *.xml.gz binary
 *.png  binary
-# Dipendenze incluse: identiche ai file originali, escluse dalle statistiche del linguaggio
+# Vendored dependencies: identical to the original files, excluded from the language
+# statistics
 third_party/** -text linguist-vendored
 *.ts.gz binary

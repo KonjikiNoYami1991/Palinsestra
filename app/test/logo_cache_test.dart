@@ -27,11 +27,11 @@ void main() {
     await Future.wait([cache.load('$base/a'), cache.load('$base/a')]);
     expect(await cache.load('$base/a'), hasLength(1000));
     expect(hits, 1);
-    // Quello che non c'è si chiede una volta sola.
+    // What does not exist is requested only once.
     await expectLater(cache.load('$base/no'), throwsA(isA<HttpException>()));
     await expectLater(cache.load('$base/no'), throwsA(isA<HttpException>()));
     expect(hits, 2);
-    // Più di sei insieme: arrivano tutti.
+    // More than six together: they all arrive.
     await Future.wait([for (var i = 0; i < 20; i++) cache.load('$base/$i')]);
     expect(hits, 22);
 

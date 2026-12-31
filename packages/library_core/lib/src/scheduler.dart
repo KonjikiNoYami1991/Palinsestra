@@ -82,18 +82,18 @@ final class RefreshScheduler {
   Timer? _timer;
   Future<RefreshEvent>? _running;
 
-  /// Eventi di ogni giro (broadcast).
+  /// Events of every round (broadcast).
   Stream<RefreshEvent> get events => _events.stream;
 
   /// Playlist correnti, nell'ordine dell'elenco delle sorgenti abilitate.
   List<LoadedPlaylist> get playlists => _snapshot(_enabledSources());
 
-  /// Quando una sorgente in errore verrà ritentata (`null` se non in errore).
+  /// When a source in error will be retried (`null` if not in error).
   DateTime? retryAt(String sourceId) => _retryAt[sourceId];
 
   bool get isRunning => _timer != null;
 
-  /// Primo giro subito, poi uno ogni [tick].
+  /// First round at once, then one every [tick].
   Future<RefreshEvent> start() {
     _timer ??= Timer.periodic(tick, (_) => refresh());
     return refresh();
@@ -104,14 +104,14 @@ final class RefreshScheduler {
     _timer = null;
   }
 
-  /// Ferma il pianificatore e chiude [events].
+  /// Stops the scheduler and closes [events].
   Future<void> dispose() async {
     stop();
     await _running;
     await _events.close();
   }
 
-  /// Giro automatico: solo ciò che serve, rispettando le attese dopo gli errori.
+  /// Automatic round: only what is needed, respecting the waits after errors.
   Future<RefreshEvent> refresh() => _run(force: false, only: null);
 
   /// "Aggiorna ora", di una sorgente ([sourceId]) o di tutte: ignora

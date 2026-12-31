@@ -7,9 +7,9 @@ import 'filter.dart';
 import 'model.dart';
 import 'source_rules.dart';
 
-/// Tutte le scelte dell'utente su una sorgente: cosa importare, voci
-/// nascoste e regole automatiche. È ciò che la cronologia delle versioni
-/// salva e ripristina, e ciò che si esporta.
+/// All the user's choices about a source: what to import, hidden entries and
+/// automatic rules. It is what the version history saves and restores, and what
+/// gets exported.
 class SourceChoices {
   const SourceChoices({
     this.filter = SourceFilter.none,
@@ -20,12 +20,12 @@ class SourceChoices {
   final SourceFilter filter;
   final List<SourceRule> rules;
 
-  /// Abbinamenti alla guida EPG scelti a mano (voce → id del canale).
+  /// Matches to the EPG guide chosen by hand (entry → channel id).
   final Map<VariantKey, String> epgLinks;
 
   bool get isEmpty => filter.isEmpty && rules.isEmpty && epgLinks.isEmpty;
 
-  /// Formato dell'esportazione (per riconoscerla all'importazione).
+  /// Export format (to recognise it when importing).
   static const format = 'palinsestra-regole';
   static const version = 1;
 
@@ -43,8 +43,8 @@ class SourceChoices {
 
   String encode() => const JsonEncoder.withIndent('  ').convert(toJson());
 
-  /// Da [toJson] (o dal testo esportato), per la sorgente [sourceId].
-  /// Lancia [FormatException] se il testo non è un'esportazione valida.
+  /// From [toJson] (or from the exported text), for source [sourceId]. Throws
+  /// [FormatException] if the text is not a valid export.
   factory SourceChoices.fromJson(String sourceId, Object? j) {
     if (j is! Map || j['format'] != format) {
       throw const FormatException('Non sono regole di Palinsestra');

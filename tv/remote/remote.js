@@ -290,7 +290,7 @@ async function moveTo(r, to) {
   if (from < 0) return;
   if (!$('search').value.trim() && to >= 0) { rows.splice(from, 1); rows.splice(to, 0, r); draw(); }
   const send = (n) => (place.list ? ['place', where({ key: r.key, to: n })] : ['move', { id: r.key, to: n }]);
-  // Il posto di prima si conosce solo guardando l'elenco intero.
+  // The previous place can only be known by looking at the whole list.
   const back = $('search').value.trim() ? null : send(from);
   if (await change(...send(to)) && back) offerUndo('Spostato «' + r.name + '».', back);
   settle();
@@ -482,7 +482,7 @@ $('vpn-add').onsubmit = async (e) => {
   if (ok) { $('vpn-add').reset(); scrollTo(0, 0); }
 };
 
-// ------------------------------------------------------------------ cronologia
+// --------------------------------------------------------------------- history
 
 const pastOf = (data) => Object.assign(place.list ? { id: place.list } : {}, place.of ? { of: place.of } : {}, data);
 let versions = [];

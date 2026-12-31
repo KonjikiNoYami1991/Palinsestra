@@ -14,8 +14,8 @@ import 'playback.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
 
-/// I due motori insieme: [clear] (libmpv) per i canali in chiaro, [protected]
-/// solo per quelli che dichiarano un DRM o che stanno su YouTube o Twitch. Ne suona sempre uno solo.
+/// The two engines together: [clear] (libmpv) for clear channels, [protected] only for those that
+/// declare a DRM or live on YouTube or Twitch. Only one plays at any time.
 final class HybridEngine
     implements PlaybackEngine, ProtectedPlayback, OfficialPlayback {
   HybridEngine(this.clear, this.protected);
@@ -44,7 +44,7 @@ final class HybridEngine
     if (!_useProtected) {
       _useProtected = true;
       await clear.stop();
-      if (!_useProtected) return; // intanto si è aperto altro
+      if (!_useProtected) return; // something else was opened meanwhile
     }
     await protected.openProtected(session);
   }
@@ -54,7 +54,7 @@ final class HybridEngine
     if (!_useProtected) {
       _useProtected = true;
       await clear.stop();
-      if (!_useProtected) return; // intanto si è aperto altro
+      if (!_useProtected) return; // something else was opened meanwhile
     }
     await protected.openOfficial(video, title: title);
   }
@@ -75,7 +75,7 @@ final class HybridEngine
     await e.stop();
   }
 
-  /// Eventi del solo motore in uso.
+  /// Events of the engine in use only.
   Stream<T> _both<T>(Stream<T> Function(PlaybackEngine e) of) {
     late final StreamController<T> out;
     final subs = <StreamSubscription<T>>[];
@@ -106,7 +106,7 @@ final class HybridEngine
   @override
   late final Stream<void> ended = _both((e) => e.ended);
 
-  // Preferenze: valgono per entrambi, qualunque sia il prossimo canale.
+  // Preferences: they hold for both, whatever the next channel is.
   Future<void> _all(Future<void> Function(PlaybackEngine e) set) async {
     await set(clear);
     await set(protected);
@@ -139,7 +139,7 @@ final class HybridEngine
     required List<String> subtitle,
   }) => _all((e) => e.setPreferredLanguages(audio: audio, subtitle: subtitle));
 
-  // Tutto il resto riguarda il canale attuale.
+  // Everything else concerns the current channel.
   @override
   Future<StreamStats> stats() => _active.stats();
   @override

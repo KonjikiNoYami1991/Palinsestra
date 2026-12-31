@@ -13,7 +13,7 @@ import 'lcn_data.dart';
 
 typedef _Channels = Map<int, List<String>>;
 
-/// Numeri del digitale terrestre di un paese (un file di `data/lcn/`).
+/// Digital terrestrial numbers of a country (a file in `data/lcn/`).
 class LcnCountry {
   LcnCountry._(
     this.name,
@@ -25,7 +25,7 @@ class LcnCountry {
     this._ids,
   );
 
-  /// [FormatException] se i dati non sono come devono.
+  /// [FormatException] if the data is not as it should be.
   factory LcnCountry.parse(String text) => switch (jsonDecode(text)) {
     final Map<String, Object?> all &&
             {
@@ -89,22 +89,22 @@ class LcnCountry {
   final _Channels _channels;
   final Map<String, ({String name, bool only, _Channels channels})> _regions;
 
-  /// Perché non ci sono numeri regionali, quando non ce ne sono.
+  /// Why there are no regional numbers, when there are none.
   final String? regional;
 
-  /// Paesi dei `tvg-id` che qui hanno un numero, oltre a questo.
+  /// Countries of the `tvg-id`s that have a number here, besides this one.
   final List<String> _ids;
 }
 
-/// Numeri di un paese, con quelli di una regione se indicata.
+/// Numbers of a country, with those of a region if given.
 class LcnTable {
   LcnTable._(String code, LcnCountry country, String? region)
     : _prefix = RegExp('^(${country._prefixes.join('|')}) '),
       _ids = {code, ...country._ids} {
-    // I numeri locali vincono su quelli nazionali.
+    // Local numbers win over national ones.
     final r = country._regions[region];
     if (r != null) _add(r.channels);
-    // Certi territori hanno una numerazione tutta loro (Francia d'oltremare).
+    // Some territories have a numbering all of their own (overseas France).
     if (r == null || !r.only) _add(country._channels);
   }
 
@@ -129,12 +129,13 @@ class LcnTable {
     }
   }
 
-  /// Numero di un canale, dal nome e poi dal `tvg-id`; `null` se non c'è.
+  /// Number of a channel, from the name and then from the `tvg-id`; `null` if
+  /// there is none.
   ///
-  /// Un canale che la playlist dice di un altro paese (`Boing.es`) non prende
-  /// il numero dell'omonimo di qui. E il `tvg-id` non basta a chi ha un nome
-  /// più lungo: «Sportitalia Plus» con `Sportitalia.it` è un altro canale,
-  /// magari solo sul web, e resta senza numero.
+  /// A channel that the playlist says is from another country (`Boing.es`) does
+  /// not take the number of its namesake here. And the `tvg-id` is not enough
+  /// for one with a longer name: "Sportitalia Plus" with `Sportitalia.it` is
+  /// another channel, perhaps web-only, and stays without a number.
   int? of(String name, [String? tvgId]) {
     final plain = _normalizer.channelKey(name);
     final id = tvgId ?? '';
@@ -143,7 +144,7 @@ class LcnTable {
     final fromId = _normalizer.channelKey(id.replaceFirst(_idEnd, ''));
     for (final key in [
       plain,
-      // `IT: Rai 1`: il paese davanti non fa parte del nome.
+      // `IT: Rai 1`: the country in front is not part of the name.
       plain.replaceFirst(_prefix, ''),
       if (!plain.startsWith('$fromId ')) fromId,
     ]) {
@@ -156,16 +157,18 @@ class LcnTable {
   }
 }
 
-/// Numeri del digitale terrestre (LCN), per paese e regione.
+/// Digital terrestrial numbers (LCN), by country and region.
 ///
-/// Stesse regole dell'app per le TV LG (`tv/webos/service/lcn.js`). La copia
-/// inclusa vale sempre; se il repository risponde si usano i dati più recenti.
+/// Same rules as in the app for LG TVs (`tv/webos/service/lcn.js`). The
+/// included copy always works; if the repository answers the more recent data
+/// is used.
 class Lcn {
   Lcn({String? url, this.log}) : _url = Uri.parse(url ?? _latest);
 
   final void Function(String message)? log;
 
-  // Repository pubblico: risponde senza accesso. Senza rete vale la copia inclusa.
+  // Public repository: it answers without a login. Without network the included
+  // copy is used.
   static const _latest =
       'https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/'
       'data/lcn/';
@@ -182,10 +185,11 @@ class Lcn {
       key: LcnCountry.parse(value),
   };
 
-  /// `sort` è un ordine per LCN: `lcn:it` (nazionale) o `lcn:it/lazio`?
+  /// Is `sort` an order by LCN: `lcn:it` (national) or `lcn:it/lazio`?
   static bool isLcn(Object? sort) => sort is String && _sort.hasMatch(sort);
 
-  /// Numeri dell'ordine [sort]; `null` se non è per LCN o il paese non c'è.
+  /// Numbers of the order [sort]; `null` if it is not by LCN or the country
+  /// does not exist.
   LcnTable? table(String? sort) {
     final m = _sort.firstMatch(sort ?? '');
     if (m == null) return null;
@@ -195,7 +199,7 @@ class Lcn {
     };
   }
 
-  /// Paesi senza numerazione, con il perché: `[{name, note}]`.
+  /// Countries without numbering, with the reason: `[{name, note}]`.
   late List<Map<String, Object?>> unnumbered = _unnumbered(
     jsonDecode(lcnUnnumbered),
   );
@@ -207,8 +211,8 @@ class Lcn {
           {'name': name, 'note': note},
   ];
 
-  /// Ordini da proporre, paese per paese: il primo è il nazionale. `note` dice
-  /// perché mancano le regioni.
+  /// Orders to offer, country by country: the first is the national one. `note`
+  /// says why the regions are missing.
   List<Map<String, Object?>> options() => [
     for (final MapEntry(key: code, value: c) in _countries.entries)
       {
@@ -222,7 +226,7 @@ class Lcn {
       },
   ];
 
-  /// Cerca numeri più recenti, al massimo una volta al giorno. In silenzio.
+  /// Looks for more recent numbers, at most once a day. Silently.
   Future<void> update() async {
     final now = DateTime.now();
     if (_asked case final last?
@@ -239,7 +243,7 @@ class Lcn {
               when RegExp(r'^[a-z]{2}$').hasMatch(code) &&
                   date.compareTo(_countries[code]?.updated ?? '') > 0) {
             final text = await _read(client, code);
-            // L'impronta dell'indice, se c'è, deve tornare.
+            // The index's hash, if there is one, must match.
             if (c['sha256'] case final String sum
                 when '${sha256.convert(utf8.encode(text))}' != sum) {
               throw const FormatException('impronta diversa');

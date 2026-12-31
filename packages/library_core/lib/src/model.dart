@@ -8,10 +8,10 @@ import 'marks.dart';
 import 'normalize.dart';
 import 'source.dart';
 
-/// Identità stabile di una variante tra un aggiornamento e l'altro della
-/// playlist: sorgente + titolo + numero d'ordine tra le voci con lo stesso
-/// titolo nella sorgente. Non usa l'URL, che spesso contiene token che
-/// cambiano a ogni download.
+/// Stable identity of a variant between one update of the playlist and the
+/// next: source + title + ordinal among the entries with the same title in the
+/// source. It does not use the URL, which often contains tokens that change at
+/// every download.
 class VariantKey {
   const VariantKey(this.sourceId, this.title, [this.ordinal = 0]);
 
@@ -33,8 +33,8 @@ class VariantKey {
   String toString() => 'VariantKey($sourceId, $title, #$ordinal)';
 }
 
-/// Identità stabile di un canale (nodo), usata da preferiti e ordini
-/// personalizzati: `tvg-id` se c'è, altrimenti nome normalizzato + sorgente.
+/// Stable identity of a channel (node), used by favourites and custom orders:
+/// `tvg-id` if there is one, otherwise normalised name + source.
 class ChannelKey {
   const ChannelKey(this.value);
 
@@ -56,14 +56,14 @@ class ChannelKey {
   String toString() => 'ChannelKey($value)';
 }
 
-/// Nomi con cui le regole della VPN indicano canali, gruppi e playlist
+/// Names the VPN rules use to refer to channels, groups and playlists
 /// (`NetworkRoutes.rules`).
 abstract final class RouteTarget {
   static String channel(ChannelKey key) => 'c:${key.value}';
   static String source(String id) => 's:$id';
 
-  /// [group] di una sola playlist: la stessa chiave anche quando le altre
-  /// playlist si aggiungono o si tolgono. `null` se è vuoto.
+  /// [group] of a single playlist: the same key even when the other playlists
+  /// are added or removed. `null` if it is empty.
   static String? group(GroupNode group) {
     final id = group.allChannels.firstOrNull?.primary.source.id;
     if (id == null) return null;
@@ -71,7 +71,7 @@ abstract final class RouteTarget {
     return _group(id, _ownPath(group.pathKey));
   }
 
-  /// Come [ChannelVariant.route], per un gruppo intero.
+  /// Like [ChannelVariant.route], for a whole group.
   static List<String> routeOf(GroupNode g) {
     final target = group(g);
     return [
@@ -83,14 +83,15 @@ abstract final class RouteTarget {
 
   static String _group(String source, String path) => 'g:$source/$path';
 
-  /// Senza il segmento della playlist, che c'è solo se sono più d'una.
+  /// Without the playlist's segment, which is only there if there is more than
+  /// one.
   static String _ownPath(String pathKey) {
     if (!pathKey.startsWith(GroupNode.unitKeyPrefix)) return pathKey;
     final i = pathKey.indexOf(GroupNode.pathKeySeparator);
     return i < 0 ? '' : pathKey.substring(i + 1);
   }
 
-  /// Dal gruppo [pathKey] in su, fino alla playlist.
+  /// From group [pathKey] upwards, up to the playlist.
   static List<String> chain(String source, String pathKey) {
     var path = _ownPath(pathKey);
     final out = <String>[];
@@ -103,8 +104,8 @@ abstract final class RouteTarget {
   }
 }
 
-/// Una voce della playlist vista come variante di un canale.
-/// L'origine (sorgente e voce M3U) resta sempre tracciata.
+/// A playlist entry seen as a variant of a channel. The origin (source and M3U
+/// entry) always stays traced.
 class ChannelVariant {
   ChannelVariant({
     required this.source,
@@ -121,62 +122,62 @@ class ChannelVariant {
 
   final PlaylistSource source;
 
-  /// Attributi di `#EXTM3U`: valori predefiniti di tutta la playlist (per il
+  /// Attributes of `#EXTM3U`: default values of the whole playlist (for
   /// catch-up).
   final Map<String, String> playlistDefaults;
 
-  /// Voce originale: le modifiche dell'editor passano da qui (chirurgiche).
+  /// Original entry: the editor's (surgical) edits go through here.
   final M3uEntry entry;
   final VariantKey key;
 
-  /// Posizione globale: priorità della sorgente, poi ordine nella playlist.
+  /// Global position: source priority, then order in the playlist.
   final int order;
 
-  /// Chiave del nome normalizzato (solo raggruppamento visivo).
+  /// Key of the normalised name (visual grouping only).
   final String nameKey;
 
-  /// `tvg-id` in minuscolo, se presente.
+  /// `tvg-id` in lower case, if present.
   final String? tvgId;
 
-  /// Id del canale nella guida EPG (minuscolo): il `tvg-id`, oppure
-  /// l'abbinamento scelto dall'utente. Vale **solo** per la guida: non
-  /// rende mai due canali "lo stesso" per il failover.
+  /// Id of the channel in the EPG guide (lower case): the `tvg-id`, or the
+  /// match chosen by the user. It **only** affects the guide: it never makes
+  /// two channels "the same" for failover.
   final String? epgId;
 
-  /// L'utente ha abbinato a mano questa voce a un canale della guida.
+  /// The user matched this entry to a guide channel by hand.
   final bool epgLinked;
   final bool excludedFromFailover;
 
-  /// Classe di failover dentro il nodo: varianti con la stessa classe sono
-  /// lo **stesso canale** con certezza (`tvg-id` uguale o conferma utente).
+  /// Failover class within the node: variants with the same class are certainly
+  /// the **same channel** (equal `tvg-id` or user confirmation).
   int failoverClass = -1;
 
-  /// Per conto di chi si apre questa voce: canale, gruppi, playlist, dal più
-  /// preciso (per `NetworkOptions.via`).
+  /// On whose behalf this entry is opened: channel, groups, playlist, most
+  /// specific first (for `NetworkOptions.via`).
   List<String> get route => [?routeChannel, ...routeGroups];
 
   String? routeChannel;
 
-  /// Gruppi e playlist, in comune tra le voci dello stesso gruppo.
+  /// Groups and playlist, shared among the entries of the same group.
   late List<String> routeGroups = [RouteTarget.source(source.id)];
 
   String get title => entry.title;
 
-  /// Nome da mostrare: [title] senza i segni della lista (`Rai 1 Ⓖ`).
+  /// Name to show: [title] without the list's marks (`Rai 1 Ⓖ`).
   late final String name = NameMarks.clean(title);
 
-  /// La lista dice che si vede solo da certi Paesi.
+  /// The list says it is only visible from certain countries.
   late final bool geoBlocked = NameMarks.geoBlocked(title);
 
-  /// [name], con ciò che conviene sapere scegliendo tra le varianti.
+  /// [name], with what is worth knowing when choosing among variants.
   String get label => geoBlocked ? '$name · bloccato per Paese' : name;
 
-  /// Protezione dichiarata nella playlist (`null` = canale in chiaro).
+  /// Protection declared in the playlist (`null` = clear channel).
   DrmInfo? get drm => drmOf(entry);
 
-  /// Intestazioni per lo stream: lo User-Agent della sorgente come base,
-  /// poi quelle del canale nella playlist (`#EXTVLCOPT`, suffisso `|`), che
-  /// sono più specifiche e vincono.
+  /// Headers for the stream: the source's User-Agent as a base, then those of
+  /// the channel in the playlist (`#EXTVLCOPT`, `|` suffix), which are more
+  /// specific and win.
   Map<String, String> get streamHeaders {
     final out = <String, String>{'User-Agent': ?source.userAgent};
     for (final MapEntry(:key, :value) in entry.httpHeaders.entries) {
@@ -190,17 +191,17 @@ class ChannelVariant {
   String toString() => 'ChannelVariant(${source.id}: $title)';
 }
 
-/// Un canale nell'albero, con una o più varianti.
+/// A channel in the tree, with one or more variants.
 class ChannelNode {
   ChannelNode(this.key, this.variants);
 
   final ChannelKey key;
 
-  /// Varianti nell'ordine della playlist, con quelle bloccate per Paese in
-  /// fondo; la preferita, se scelta, è prima.
+  /// Variants in playlist order, with those blocked by country at the end; the
+  /// preferred one, if chosen, comes first.
   final List<ChannelVariant> variants;
 
-  /// Variante da riprodurre per prima.
+  /// Variant to play first.
   ChannelVariant get primary => variants.first;
   String get name => primary.name;
 

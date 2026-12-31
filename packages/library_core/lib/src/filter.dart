@@ -3,23 +3,22 @@
 
 import 'model.dart';
 
-/// Cosa fare con i gruppi comparsi in una playlist **dopo** che l'utente ha
-/// scelto cosa importare.
+/// What to do with the groups that appear in a playlist **after** the user
+/// chose what to import.
 enum NewGroupPolicy {
-  /// Si importano (predefinito: niente sparisce senza che l'utente lo sappia).
+  /// They are imported (default: nothing disappears without the user knowing).
   include,
 
-  /// Si tengono fuori finché l'utente non li sceglie.
+  /// They are kept out until the user chooses them.
   exclude,
 }
 
-/// Importazione parziale di una sorgente: cosa tenere fuori dalla libreria.
+/// Partial import of a source: what to keep out of the library.
 ///
-/// È una **regola**, non una copia: si riapplica a ogni aggiornamento della
-/// playlist. I gruppi si indicano con `GroupNode.pathKey` (chiavi
-/// normalizzate, quindi immuni a maiuscole e spazi); escludere un gruppo
-/// esclude anche i suoi sottogruppi. Le varianti escluse sono anche quelle
-/// "nascoste" dalla pulizia dei doppioni.
+/// It is a **rule**, not a copy: it is reapplied at every update of the
+/// playlist. Groups are given as `GroupNode.pathKey` (normalised keys, hence
+/// immune to case and spaces); excluding a group also excludes its subgroups.
+/// Excluded variants are also those "hidden" by the duplicate cleanup.
 class SourceFilter {
   const SourceFilter({
     this.excludedGroups = const {},
@@ -28,8 +27,8 @@ class SourceFilter {
     this.newGroups = NewGroupPolicy.include,
   });
 
-  /// Nuova sorgente in attesa della scelta dell'utente: non entra nulla
-  /// (ogni gruppo, radice compresa, risulta "nuovo" ed escluso).
+  /// New source waiting for the user's choice: nothing gets in (every group,
+  /// root included, counts as "new" and excluded).
   const SourceFilter.pending()
     : excludedGroups = const {},
       excludedVariants = const {},
@@ -39,14 +38,14 @@ class SourceFilter {
   static const none = SourceFilter();
   static const _pendingMarker = '\u0000in-attesa';
 
-  /// La sorgente aspetta ancora che l'utente scelga cosa importare.
+  /// The source is still waiting for the user to choose what to import.
   bool get isPending =>
       knownGroups.length == 1 && knownGroups.first == _pendingMarker;
 
   final Set<String> excludedGroups;
   final Set<VariantKey> excludedVariants;
 
-  /// Gruppi presenti quando l'utente ha scelto (per riconoscere i nuovi).
+  /// Groups present when the user chose (to recognise the new ones).
   final Set<String> knownGroups;
   final NewGroupPolicy newGroups;
 
@@ -55,11 +54,11 @@ class SourceFilter {
       excludedVariants.isEmpty &&
       newGroups == NewGroupPolicy.include;
 
-  /// Il gruppo [pathKey] è nuovo rispetto alla scelta dell'utente?
+  /// Is group [pathKey] new with respect to the user's choice?
   bool isNewGroup(String pathKey) =>
       knownGroups.isNotEmpty && !knownGroups.contains(pathKey);
 
-  /// Il gruppo [pathKey] (e quindi tutto il suo contenuto) è escluso?
+  /// Is group [pathKey] (and hence all its content) excluded?
   bool excludesGroup(String pathKey) {
     for (final g in excludedGroups) {
       if (pathKey == g ||
@@ -70,7 +69,7 @@ class SourceFilter {
     return newGroups == NewGroupPolicy.exclude && isNewGroup(pathKey);
   }
 
-  /// La voce [key] del gruppo [groupPathKey] resta fuori dalla libreria?
+  /// Does entry [key] of group [groupPathKey] stay out of the library?
   bool excludes(VariantKey key, String groupPathKey) =>
       excludedVariants.contains(key) || excludesGroup(groupPathKey);
 
@@ -86,7 +85,7 @@ class SourceFilter {
     newGroups: newGroups ?? this.newGroups,
   );
 
-  /// Forma JSON (cronologia delle scelte, esportazione).
+  /// JSON form (history of choices, export).
   Map<String, Object?> toJson() => {
     'excludedGroups': excludedGroups.toList(),
     'excludedVariants': [
@@ -96,7 +95,7 @@ class SourceFilter {
     'newGroups': newGroups.name,
   };
 
-  /// Da [toJson]; le voci appartengono alla sorgente [sourceId].
+  /// From [toJson]; the entries belong to source [sourceId].
   factory SourceFilter.fromJson(String sourceId, Map<String, Object?> j) =>
       SourceFilter(
         excludedGroups: {

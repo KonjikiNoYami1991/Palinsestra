@@ -9,33 +9,33 @@ import 'package:flutter/foundation.dart';
 
 import 'settings.dart';
 
-/// A che punto è l'aggiornamento.
+/// How far the update has got.
 enum UpdateStage {
-  /// Non ancora controllato.
+  /// Not checked yet.
   unknown,
   checking,
   current,
   available,
 
-  /// Lo script scarica e compila; l'app resta aperta.
+  /// The script downloads and compiles; the app stays open.
   building,
 
-  /// Compilata: prende il posto di questa alla chiusura.
+  /// Compiled: it takes the place of this one on closing.
   ready,
   failed,
 }
 
-/// Da dove viene la copia installata: lo scrive `install/app.sh` (o
-/// `app.ps1`) in `install.json`, dentro la cartella dell'app.
+/// Where the installed copy comes from: `install/app.sh` (or `app.ps1`) writes
+/// it in `install.json`, inside the app's folder.
 final class InstallOrigin {
   const InstallOrigin({required this.source, required this.commit, this.date});
 
-  /// Il clone da cui è stata compilata.
+  /// The clone it was compiled from.
   final String source;
   final String commit;
   final DateTime? date;
 
-  /// `null` se la copia non viene da un clone (ZIP, sviluppo, telefoni).
+  /// `null` if the copy does not come from a clone (ZIP, development, phones).
   static InstallOrigin? find({String? executable}) {
     final dir = File(executable ?? Platform.resolvedExecutable).parent;
     final file = File(
@@ -58,18 +58,18 @@ final class InstallOrigin {
         );
       }
     } on Object {
-      // Manca o è rovinato: niente aggiornamenti dall'app.
+      // Missing or broken: no updates from the app.
     }
     return null;
   }
 }
 
-/// Aggiornamenti dell'app: si accorge delle versioni nuove e le installa con
-/// lo stesso script dell'installazione, compilandole su questo computer.
+/// App updates: it notices new versions and installs them with the same script
+/// used for installing, compiling them on this computer.
 ///
-/// Si compila con l'app aperta; la sostituzione avviene quando si chiude,
-/// così nessuna visione o registrazione viene interrotta. Se qualcosa non
-/// riesce resta la versione di prima.
+/// It compiles while the app is open; the replacement happens when it closes,
+/// so no viewing or recording is interrupted. If something fails the previous
+/// version stays.
 class AppUpdater extends ChangeNotifier {
   AppUpdater({
     required this.origin,
@@ -84,8 +84,8 @@ class AppUpdater extends ChangeNotifier {
   static const firstCheck = Duration(seconds: 30);
   static const interval = Duration(hours: 6);
 
-  /// Le parti del repository che finiscono nell'app: una modifica alle sole
-  /// guide non vale una compilazione.
+  /// The parts of the repository that end up in the app: a change to the guides
+  /// alone is not worth a compilation.
   static const _parts = [
     'app/lib',
     'app/assets',
@@ -102,10 +102,10 @@ class AppUpdater extends ChangeNotifier {
   final InstallOrigin origin;
   final AppSettings settings;
 
-  /// Cartella di servizio: stato e messaggi dello script.
+  /// Working folder: the script's state and messages.
   final Directory folder;
 
-  /// Chiude l'app in ordine. Se torna, l'utente ha scelto di restare.
+  /// Closes the app in an orderly way. If it returns, the user chose to stay.
   final Future<void> Function() quit;
 
   final Future<ProcessResult> Function(
@@ -126,16 +126,16 @@ class AppUpdater extends ChangeNotifier {
   UpdateStage _stage = UpdateStage.unknown;
   UpdateStage get stage => _stage;
 
-  /// Che cosa è cambiato, dal più recente.
+  /// What changed, most recent first.
   List<String> changes = const [];
 
-  /// Che cosa non ha funzionato, se [stage] è [UpdateStage.failed].
+  /// What did not work, if [stage] is [UpdateStage.failed].
   String? problem;
 
-  /// L'avviso è stato chiuso: ricompare alla prossima apertura.
+  /// The notice was closed: it comes back at the next start.
   bool dismissed = false;
 
-  /// L'app è appena ripartita aggiornata.
+  /// The app has just restarted updated.
   bool justUpdated = false;
 
   Timer? _timer;
@@ -145,13 +145,13 @@ class AppUpdater extends ChangeNotifier {
   File _file(String name) =>
       File('${folder.path}${Platform.pathSeparator}$name');
 
-  /// Il comando da dare a mano quando dall'app non riesce.
+  /// The command to run by hand when it does not work from the app.
   String get command => Platform.isWindows
       ? 'powershell -ExecutionPolicy Bypass -File '
             '"${origin.source}\\install\\app.ps1" -Update'
       : '"${origin.source}/install/app.sh" --update';
 
-  /// Legge l'esito dell'ultimo aggiornamento e avvia i controlli periodici.
+  /// Reads the outcome of the last update and starts the periodic checks.
   void begin() {
     try {
       final state = _file('state');
@@ -162,7 +162,7 @@ class AppUpdater extends ChangeNotifier {
         if (last == 'failed') _fail(_lastError());
       }
     } on FileSystemException {
-      // Solo un'informazione in meno.
+      // Just one piece of information less.
     }
     _schedule(firstCheck);
   }
@@ -187,14 +187,15 @@ class AppUpdater extends ChangeNotifier {
     _to(UpdateStage.failed);
   }
 
-  /// Un'app aperta dal Finder o dal menù non ha il PATH del terminale.
+  /// An app opened from the Finder or the menu does not have the terminal's
+  /// PATH.
   static String get _path => [
     ?Platform.environment['PATH'],
     if (Platform.isMacOS) ...['/opt/homebrew/bin', '/usr/local/bin'],
   ].join(Platform.isWindows ? ';' : ':');
 
-  /// Controlla se c'è una versione nuova. Con [quiet] un errore (per esempio
-  /// senza rete) non si mostra: si riprova più tardi.
+  /// Checks whether there is a new version. With [quiet] an error (for example
+  /// without network) is not shown: it is retried later.
   Future<void> check({bool quiet = false}) async {
     if (_stage
         case UpdateStage.checking ||
@@ -204,7 +205,8 @@ class AppUpdater extends ChangeNotifier {
     }
     final before = _stage;
     _to(UpdateStage.checking);
-    // Mai finestre che chiedono credenziali: vale solo l'accesso già salvato.
+    // Never windows asking for credentials: only the login already saved
+    // counts.
     final environment = {
       'PATH': _path,
       'GIT_TERMINAL_PROMPT': '0',
@@ -256,7 +258,7 @@ class AppUpdater extends ChangeNotifier {
     }
   }
 
-  /// L'accesso del programma di GitHub, se c'è; altrimenti quello di git.
+  /// The login of the GitHub program, if present; otherwise git's.
   Future<List<String>> _githubLogin(Map<String, String> environment) async {
     try {
       final status = await run('gh', [
@@ -274,12 +276,12 @@ class AppUpdater extends ChangeNotifier {
         ];
       }
     } on Object {
-      // gh non c'è.
+      // gh is not there.
     }
     return const [];
   }
 
-  /// Scarica e compila la versione nuova, senza chiudere l'app.
+  /// Downloads and compiles the new version, without closing the app.
   Future<void> install() async {
     if (_stage != UpdateStage.available && _stage != UpdateStage.failed) return;
     problem = null;
@@ -293,13 +295,13 @@ class AppUpdater extends ChangeNotifier {
         'PALINSESTRA_LANG': 'it',
         'PALINSESTRA_UPDATE_DIR': folder.path,
         'PALINSESTRA_UPDATE_PID': '$pid',
-        // I percorsi passano da qui, così spazi e accenti non danno problemi.
+        // Paths go through here, so spaces and accents cause no trouble.
         'PALINSESTRA_UPDATE_SCRIPT': Platform.isWindows
             ? '${origin.source}\\install\\app.ps1'
             : '${origin.source}/install/app.sh',
       };
-      // Messaggi in un file e non in un tubo: lo script continua anche dopo
-      // la chiusura dell'app.
+      // Messages in a file and not in a pipe: the script goes on even after the
+      // app closes.
       final Process script;
       if (Platform.isWindows) {
         _file('update.cmd').writeAsStringSync(
@@ -330,8 +332,8 @@ class AppUpdater extends ChangeNotifier {
       _poller = Timer.periodic(poll, (_) => _look());
       unawaited(
         script.exitCode.then((_) {
-          // Finché l'app è aperta lo script aspetta: se è finito, non è
-          // riuscito.
+          // As long as the app is open the script waits: if it has ended, it
+          // failed.
           _poller?.cancel();
           if (!_disposed) _fail(_lastError());
         }),
@@ -346,14 +348,14 @@ class AppUpdater extends ChangeNotifier {
     try {
       if (_file('state').readAsStringSync() != 'ready') return;
     } on FileSystemException {
-      return; // Non ancora scritto.
+      return; // Not written yet.
     }
     _poller?.cancel();
     dismissed = false;
     _to(UpdateStage.ready);
   }
 
-  /// La riga con cui lo script spiega perché si è fermato.
+  /// The line in which the script explains why it stopped.
   String _lastError() {
     try {
       final lines = const LineSplitter().convert(
@@ -366,17 +368,17 @@ class AppUpdater extends ChangeNotifier {
     }
   }
 
-  /// Chiude l'app, che si riapre aggiornata.
+  /// Closes the app, which reopens updated.
   Future<void> restart() async {
     if (_stage != UpdateStage.ready) return;
     final flag = _file('restart');
     try {
       flag.writeAsStringSync('');
     } on FileSystemException {
-      // Si chiude soltanto: l'aggiornamento avviene lo stesso.
+      // It just closes: the update happens anyway.
     }
     await quit();
-    // Ancora qui: chi guarda ha scelto di non chiudere.
+    // Still here: the viewer chose not to close.
     if (flag.existsSync()) flag.deleteSync();
   }
 

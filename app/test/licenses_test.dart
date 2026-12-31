@@ -66,7 +66,7 @@ void main() {
 
   test('i componenti nativi finiscono nel registro delle licenze', () async {
     registerNativeLicenses();
-    registerNativeLicenses(); // la seconda chiamata non duplica
+    registerNativeLicenses(); // the second call does not duplicate
     final entries = await LicenseRegistry.licenses.toList();
     List<String> textOf(String name) => [
       for (final e in entries)

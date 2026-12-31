@@ -12,17 +12,17 @@ import 'package:library_core/library_core.dart';
 
 export 'package:library_core/library_core.dart' show SecretStore;
 
-/// [SecretStore] sul portachiavi del sistema tramite `flutter_secure_storage`:
-/// - macOS: Keychain (quello "classico", senza Keychain Sharing: non serve
-///   un profilo di provisioning Apple, quindi va bene anche per build non firmate);
-/// - Windows: valori cifrati AES-GCM con la chiave in Gestione credenziali;
-/// - Linux: Secret Service tramite libsecret (GNOME Keyring, KWallet…);
-/// - Android: chiave nel Keystore; iOS: Keychain.
+/// [SecretStore] on the system keychain through `flutter_secure_storage`:
+/// - macOS: Keychain (the "classic" one, without Keychain Sharing: it needs no
+///   Apple provisioning profile, so it also suits unsigned builds);
+/// - Windows: AES-GCM encrypted values with the key in Credential Manager;
+/// - Linux: Secret Service through libsecret (GNOME Keyring, KWallet…);
+/// - Android: key in the Keystore; iOS: Keychain.
 final class SystemSecretStore implements SecretStore {
   SystemSecretStore()
     : _storage = FlutterSecureStorage(
         mOptions: const MacOsOptions(usesDataProtectionKeychain: false),
-        // Le voci restano solo su questo dispositivo (niente sincronizzazione).
+        // Entries stay on this device only (no synchronisation).
         iOptions: const IOSOptions(
           accessibility: KeychainAccessibility.first_unlock_this_device,
         ),
@@ -44,28 +44,27 @@ final class SystemSecretStore implements SecretStore {
   Future<Map<String, String>> readAll() => _storage.readAll();
 }
 
-/// [CredentialVault] sul portachiavi del sistema.
+/// [CredentialVault] on the system keychain.
 ///
-/// Se il portachiavi non risponde (su Linux, ad esempio, senza un servizio
-/// Secret Service attivo) **non** si ripiega mai su un file in chiaro: le
-/// credenziali restano solo in memoria per la sessione e [problem] lo dice
-/// all'interfaccia.
+/// If the keychain does not answer (on Linux, for example, without a running
+/// Secret Service) it **never** falls back to a clear-text file: credentials
+/// only stay in memory for the session and [problem] tells the interface.
 final class KeychainVault implements CredentialVault {
   KeychainVault(this.store);
 
   final SecretStore store;
 
-  /// Copia in memoria: evita di chiedere al portachiavi a ogni download e
-  /// tiene le credenziali se il portachiavi non è disponibile.
+  /// In-memory copy: it avoids asking the keychain at every download and holds
+  /// the credentials if the keychain is not available.
   final _cache = <String, SourceCredentials?>{};
 
-  /// Messaggio per l'utente se il portachiavi non funziona (`null`: tutto ok).
+  /// Message for the user if the keychain does not work (`null`: all is well).
   final problem = ValueNotifier<String?>(null);
 
   static const _prefix = 'palinsestra.cred.';
 
-  /// Chiave nel portachiavi: esadecimale, così è valida anche come nome di
-  /// file (Windows) e non dipende da maiuscole/minuscole.
+  /// Key in the keychain: hexadecimal, so it is also valid as a file name
+  /// (Windows) and does not depend on upper/lower case.
   static String keyOf(String id) =>
       '$_prefix${utf8.encode(id).map((b) => b.toRadixString(16).padLeft(2, '0')).join()}';
 
@@ -92,7 +91,7 @@ final class KeychainVault implements CredentialVault {
       _cache[sourceId] = creds;
       return creds;
     } on FormatException {
-      // Voce rovinata: come se mancasse (l'utente le reinserisce).
+      // Broken entry: treated as missing (the user types it again).
       _cache[sourceId] = null;
       return null;
     } catch (e) {
@@ -121,14 +120,14 @@ final class KeychainVault implements CredentialVault {
     }
   }
 
-  /// Elimina dal portachiavi le credenziali di sorgenti che non esistono più
-  /// (es. archivio ripristinato da un backup più vecchio).
+  /// Deletes from the keychain the credentials of sources that no longer exist
+  /// (e.g. a database restored from an older backup).
   Future<int> prune(Set<String> keep) async {
     try {
       var n = 0;
       for (final key in (await store.readAll()).keys) {
         final id = idOf(key);
-        // Le chiavi dei dispositivi collegati non sono di una playlist.
+        // The keys of linked devices do not belong to a playlist.
         if (id != null &&
             !id.startsWith(DeviceService.keyPrefix) &&
             !keep.contains(id)) {
@@ -145,10 +144,10 @@ final class KeychainVault implements CredentialVault {
   }
 
   void _report(Object e) {
-    // Mai il valore né l'errore grezzo (potrebbe contenere dati): solo il tipo.
+    // Never the value nor the raw error (it could contain data): only the type.
     debugPrint('Portachiavi non disponibile (${e.runtimeType})');
-    // Su Linux il desktop può chiedere la password del portachiavi, e chi usa
-    // l'app può annullare.
+    // On Linux the desktop may ask for the keychain password, and the person
+    // using the app may cancel.
     final locked = e is PlatformException && e.code == 'KeyringLocked';
     problem.value = locked
         ? 'Portachiavi bloccato: sbloccalo e riavvia l\'app. Fino ad allora '

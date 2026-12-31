@@ -63,7 +63,7 @@ void main() {
       await tester.pump();
     }
 
-    // 800×600: a destra il volume, a sinistra la luminosità.
+    // 800×600: volume on the right, brightness on the left.
     await drag(const Offset(700, 200), const Offset(0, 200));
     expect(player.volume, inExclusiveRange(60, 80));
     expect(find.textContaining('Volume'), findsOneWidget);
@@ -72,7 +72,7 @@ void main() {
     await drag(const Offset(300, 300), const Offset(300, 0));
     expect(find.textContaining('+'), findsOneWidget);
 
-    // Due dita in su: canale dopo, una volta sola.
+    // Two fingers up: next channel, only once.
     final a = await tester.startGesture(const Offset(300, 500), pointer: 11);
     final b = await tester.startGesture(const Offset(500, 500), pointer: 12);
     for (var i = 0; i < 10; i++) {
@@ -83,7 +83,7 @@ void main() {
     await b.up();
     expect(zaps, [1]);
 
-    // Pizzico in fuori: l'immagine riempie.
+    // Pinch out: the picture fills the screen.
     final c = await tester.startGesture(const Offset(350, 300), pointer: 13);
     final d = await tester.startGesture(const Offset(450, 300), pointer: 14);
     for (var i = 0; i < 10; i++) {
@@ -113,7 +113,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(taps, 1);
 
-    // Spenti: niente trascinamenti.
+    // When off: no drags.
     await show(enabled: false);
     final before = player.volume;
     await drag(const Offset(700, 200), const Offset(0, 200));

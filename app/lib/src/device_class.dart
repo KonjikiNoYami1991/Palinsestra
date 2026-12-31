@@ -3,22 +3,23 @@
 
 import 'package:flutter/services.dart' show appFlavor;
 
-/// Vero nell'APK per i dispositivi vecchi (Android 8 e 9, Fire OS 7): poca
-/// memoria e processori lenti. Le due versioni sono in
-/// `android/app/build.gradle.kts`; altrove è sempre falso.
+/// True in the APK for old devices (Android 8 and 9, Fire OS 7): little memory
+/// and slow processors. The two versions are in `android/app/build.gradle.kts`;
+/// elsewhere it is always false.
 const bool legacyAndroid = appFlavor == 'legacy';
 
-/// Decodifica hardware di mpv. Su Android `auto-safe` copia ogni fotogramma
-/// in memoria: sui dispositivi vecchi si prova prima la via diretta (da
-/// Android 8), poi la copia, e se no mpv decodifica in software.
+/// mpv hardware decoding. On Android `auto-safe` copies every frame into
+/// memory: on old devices the direct way is tried first (from Android 8), then
+/// the copy, and failing that mpv decodes in software.
 String hardwareDecoder({bool legacy = legacyAndroid}) =>
     legacy ? 'mediacodec,mediacodec-copy' : 'auto-safe';
 
-/// Memoria predefinita per la pausa della diretta, in MB: i box vecchi ne
-/// hanno in tutto 1 o 2 GB.
+/// Default memory for pausing live TV, in MB: old boxes have 1 or 2 GB in
+/// total.
 const int defaultTimeshiftMb = legacyAndroid ? 128 : 512;
 
-/// Vero su TV, box e chiavette (Android TV, Google TV, Fire TV): lo dice il
-/// sistema all'avvio. Decide solo il valore «Automatica» dell'interfaccia per
-/// la TV: i box che si spacciano per tablet si sistemano dalle Impostazioni.
+/// True on TVs, boxes and sticks (Android TV, Google TV, Fire TV): the system
+/// says so at startup. It only decides the "Automatic" value of the TV
+/// interface: boxes that pass themselves off as tablets are fixed from
+/// Settings.
 bool isTvDevice = false;

@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../window.dart';
 
-/// Dice in basso perché la finestra non resta in primo piano, e come fare.
+/// Says at the bottom why the window does not stay on top, and what to do.
 void showOnTopHelp(BuildContext context) => ScaffoldMessenger.maybeOf(context)
   ?..hideCurrentSnackBar()
   ..showSnackBar(

@@ -7,15 +7,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 
-/// Apre la pulizia dei doppioni.
+/// Opens the duplicate cleanup.
 Future<void> showDuplicates(BuildContext context, LibraryController library) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => DuplicatesPage(library: library)),
     );
 
-/// Pulizia doppioni: le voci restano nelle playlist (gli originali non si
-/// toccano), si nascondono solo dall'elenco e si possono rimostrare.
-/// I canali solo "simili" per nome non si nascondono mai in blocco.
+/// Duplicate cleanup: entries stay in the playlists (the originals are not
+/// touched), they are only hidden from the list and can be shown again.
+/// Channels that are merely "similar" by name are never hidden in bulk.
 class DuplicatesPage extends StatefulWidget {
   const DuplicatesPage({
     super.key,
@@ -26,10 +26,10 @@ class DuplicatesPage extends StatefulWidget {
 
   final LibraryController library;
 
-  /// Solo i doppioni che toccano questa playlist (`null`: tutti).
+  /// Only the duplicates that involve this playlist (`null`: all).
   final String? sourceId;
 
-  /// Dentro un'altra pagina (gestore delle playlist): senza barra.
+  /// Inside another page (playlist manager): without the bar.
   final bool embedded;
 
   @override
@@ -224,8 +224,8 @@ class _DuplicateCard extends StatelessWidget {
                   child: const Text('Tieni separati'),
                 ),
                 const SizedBox(width: 8),
-                // Per i simili è una scelta esplicita dell'utente, voce per
-                // voce: qui si conferma un solo gruppo alla volta.
+                // For similar ones it is an explicit choice of the user, entry
+                // by entry: only one group at a time is confirmed here.
                 FilledButton.tonal(
                   onPressed: set.extras.isEmpty ? null : onHide,
                   child: Text(
@@ -243,8 +243,8 @@ class _DuplicateCard extends StatelessWidget {
   }
 }
 
-/// Elenco delle voci nascoste (pulizia doppioni o importazione parziale),
-/// con "Rimostra".
+/// List of hidden entries (duplicate cleanup or partial import), with "Show
+/// again".
 Future<void> showHiddenVariants(
   BuildContext context,
   LibraryController library,
@@ -266,7 +266,7 @@ Future<void> showHiddenVariants(
   ),
 );
 
-/// Elenco delle voci nascoste (di una playlist o di tutte), con "Rimostra".
+/// List of hidden entries (of one playlist or all), with "Show again".
 class HiddenList extends StatefulWidget {
   const HiddenList({super.key, required this.library, this.sourceId});
 

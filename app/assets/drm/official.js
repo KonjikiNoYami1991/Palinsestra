@@ -2,21 +2,21 @@
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
 
-// Canali di YouTube e Twitch: qui c'è solo il lettore ufficiale del servizio, intero, con la sua
-// pubblicità e i suoi comandi, senza niente sopra. L'app comanda pausa e volume con le API
-// pubbliche dei due lettori (drm_gateway.dart); il flusso non si tocca mai.
+// YouTube and Twitch channels: this only holds the service's official player, whole, with its ads
+// and its controls, and nothing on top. The app controls pause and volume through the two players'
+// public APIs (drm_gateway.dart); the stream is never touched.
 
 const stage = document.getElementById('stage');
 const note = document.getElementById('note');
-// "?browser": pagina aperta nel browser, dove vale anche lo schermo intero del lettore.
+// "?browser": page opened in the browser, where the player's own full screen also works.
 const standalone = location.search === '?browser';
 const base = new URL('.', location.href).href;
-// Come si chiama l'app per YouTube (identificativo dell'app Android).
+// What the app is called for YouTube (the Android app's identifier).
 const APP = 'https://org.palinsestra.palinsestra';
 
 let socket = null;
-let current = null; // ultimo comando "open"
-let player = null; // { pause(bool), volume(percento) }
+let current = null; // last "open" command
+let player = null; // { pause(bool), volume(percent) }
 
 function say(message) {
   note.textContent = message || '';
@@ -30,7 +30,7 @@ function send(ev, data = {}) {
 }
 
 const scripts = {};
-/** Carica una volta sola lo script ufficiale; [ready] dice quando si può usare. */
+/** Loads the official script only once; [ready] tells when it can be used. */
 function script(src, ready) {
   scripts[src] = scripts[src] || new Promise((done, failed) => {
     const s = document.createElement('script');
@@ -139,7 +139,7 @@ const commands = {
     clear();
     say(standalone ? 'Riproduzione fermata dall\'app. Puoi chiudere questa pagina.' : '');
   },
-  // Prima che il lettore sia pronto si ricorda, e vale appena lo è.
+  // Before the player is ready it is remembered, and applied as soon as it is.
   pause: ({ value }) => { if (player) player.pause(value); else if (current) current.paused = value; },
   volume: ({ value }) => { if (current) current.volume = value; if (player) player.volume(value); },
 };

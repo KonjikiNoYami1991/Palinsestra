@@ -7,16 +7,17 @@ import 'package:material_ui/material_ui.dart';
 import '../playback.dart';
 import 'settings_entries.dart';
 
-/// Larghezza delle impostazioni quando stanno accanto al canale in visione;
-/// `null` se occupano tutta la finestra (è stretta o non si guarda niente).
+/// Width of the settings when they sit next to the channel being watched;
+/// `null` if they take up the whole window (it is narrow or nothing is being
+/// watched).
 double? settingsPanelWidth(double window, PlaybackController playback) =>
     window < 1100 || playback.channel == null
     ? null
     : (window * 0.55).clamp(700, 860);
 
-/// Apre le impostazioni, volendo già sulla sezione [section]. A sinistra le
-/// sezioni e la ricerca, a destra le voci; nelle finestre strette prima le une
-/// poi le altre. Se c'è posto, il canale continua a vedersi di fianco.
+/// Opens the settings, optionally already on [section]. Sections and search on
+/// the left, entries on the right; in narrow windows first the former and then
+/// the latter. If there is room, the channel remains visible at the side.
 Future<void> showSettings(
   BuildContext context,
   SettingsScope scope, {
@@ -40,7 +41,7 @@ Future<void> showSettings(
           alignment: Alignment.centerLeft,
           child: SizedBox(
             width: settingsPanelWidth(width, playback) ?? width,
-            // I messaggi restano qui, senza doppioni nella pagina sotto.
+            // Messages stay here, without duplicates in the page underneath.
             child: ScaffoldMessenger(
               child: SettingsPage(scope: scope, initial: section),
             ),
@@ -64,7 +65,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   late SettingsSection? _section = widget.initial;
 
-  /// Voce trovata con la ricerca, da mettere in evidenza.
+  /// Entry found with the search, to be highlighted.
   String? _found;
   final _foundKey = GlobalKey();
   final _foundFocus = FocusNode(
@@ -82,8 +83,8 @@ class _SettingsPageState extends State<SettingsPage> {
     FocusManager.instance.addEarlyKeyEventHandler(_closedMenuEsc);
   }
 
-  /// Un menù a tendina si tiene Esc anche da chiuso: allora vale per la
-  /// pagina.
+  /// A drop-down menu keeps Esc for itself even when closed: then it applies to
+  /// the page.
   KeyEventResult _closedMenuEsc(KeyEvent e) {
     final focused = FocusManager.instance.primaryFocus?.context;
     if (e is! KeyDownEvent ||
@@ -112,7 +113,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _found = entry;
     });
     if (entry == null) return;
-    // Alla voce ci si arriva anche con la tastiera e gli screen reader.
+    // The entry can also be reached with the keyboard and screen readers.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _foundKey.currentContext;
       if (target == null) return;
@@ -121,7 +122,7 @@ class _SettingsPageState extends State<SettingsPage> {
     });
   }
 
-  /// Un passo indietro: la ricerca, poi la sezione, poi la pagina.
+  /// One step back: the search, then the section, then the page.
   void _back(bool wide) {
     if (_query.text.isNotEmpty) {
       setState(_query.clear);
@@ -141,7 +142,7 @@ class _SettingsPageState extends State<SettingsPage> {
         for (final s in SettingsSection.values)
           if (entries.any((e) => e.section == s)) s,
       ];
-      // La sezione chiesta può non esserci: su questo dispositivo manca.
+      // The requested section may not be there: this device lacks it.
       final section = sections.contains(_section)
           ? _section
           : wide
@@ -156,7 +157,7 @@ class _SettingsPageState extends State<SettingsPage> {
         },
         child: CallbackShortcuts(
           bindings: {
-            // Lo Scaffold tiene Esc per il suo cassetto: qui si chiede.
+            // The Scaffold keeps Esc for its drawer: here it asks.
             const SingleActivator(LogicalKeyboardKey.escape): () =>
                 Navigator.maybePop(context),
             for (final mac in [false, true])
@@ -215,7 +216,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final results = query.isEmpty
         ? const <SettingEntry>[]
         : [
-            // Prima quelle che lo dicono nel nome.
+            // First those that have it in the name.
             for (final byName in [true, false])
               for (final e in entries)
                 if (e.matches(query) && e.named(query) == byName) e,
@@ -256,7 +257,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
         Expanded(
-          // Tutte costruite subito: ci si arriva anche con le frecce.
+          // All built at once: they can also be reached with the arrows.
           child: SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 12),
             child: Column(
@@ -267,7 +268,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ListTile(
                       key: Key('settings-section-${s.name}'),
                       autofocus: selected == null ? i == 0 : s == selected,
-                      // Accanto alle voci serve vederle tutte insieme.
+                      // Next to the entries they need to be seen all together.
                       visualDensity: selected == null
                           ? null
                           : VisualDensity.compact,
@@ -326,7 +327,7 @@ class _SettingsPageState extends State<SettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                // Allineato alle voci, che hanno posto per il bordo.
+                // Aligned with the entries, which have room for the border.
                 padding: const EdgeInsets.fromLTRB(9, 0, 9, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -369,7 +370,7 @@ class _SettingsPageState extends State<SettingsPage> {
           color: found ? t.colorScheme.primary : Colors.transparent,
         ),
       ),
-      // Le voci dell'elenco colorano il Material più vicino.
+      // The list entries colour the nearest Material.
       child: Material(
         type: MaterialType.transparency,
         child: Focus(

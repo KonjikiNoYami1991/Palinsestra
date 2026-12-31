@@ -8,10 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import '../library_controller.dart';
 import 'touch_scope.dart';
 
-/// Scelta di gruppi e canali da importare di una playlist già caricata.
+/// Choice of groups and channels to import from an already loaded playlist.
 ///
-/// Con [isNew] la playlist è appena stata aggiunta ("in attesa"): annullare
-/// la toglie. Restituisce `true` se l'utente ha confermato.
+/// With [isNew] the playlist has just been added ("pending"): cancelling
+/// removes it. Returns `true` if the user confirmed.
 Future<bool> showImportChoice(
   BuildContext context,
   LibraryController library,
@@ -45,8 +45,8 @@ Future<bool> showImportChoice(
   return ok == true;
 }
 
-/// Finestra con l'albero della playlist: gruppi e voci da spuntare, con lo
-/// stato rispetto alla libreria (nuova, già presente, simile).
+/// Window with the playlist tree: groups and entries to tick, with their state
+/// relative to the library (new, already present, similar).
 class ImportChoiceDialog extends StatefulWidget {
   const ImportChoiceDialog({
     super.key,
@@ -65,7 +65,7 @@ class ImportChoiceDialog extends StatefulWidget {
   State<ImportChoiceDialog> createState() => _ImportChoiceDialogState();
 }
 
-/// Riga dell'elenco: un gruppo ([item] nullo) o una voce di [group].
+/// Row of the list: a group ([item] null) or an entry of [group].
 typedef _Row = ({int depth, ImportGroup group, ImportItem? item, String path});
 
 class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
@@ -75,15 +75,15 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
   final _query = TextEditingController();
   bool _busy = false;
 
-  /// Si cercano i canali invece dei gruppi.
+  /// Search channels instead of groups.
   bool _findChannels = false;
 
-  /// Ultima riga spuntata: da qui parte la scelta di un intervallo.
+  /// Last row ticked: choosing a range starts from here.
   Object? _anchor;
   bool _anchorOn = true;
 
-  /// L'elenco si ricostruisce solo se cambia ciò che mostra, non a ogni
-  /// spunta: può avere centomila voci.
+  /// The list is rebuilt only if what it shows changes, not at every tick: it
+  /// can have a hundred thousand entries.
   List<_Row>? _cache;
 
   ImportPreview get _p => widget.preview;
@@ -96,7 +96,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
     super.dispose();
   }
 
-  // -------------------------------------------------------------- scelta
+  // -------------------------------------------------------------- choice
 
   static Object _idOf(_Row r) => r.item?.key ?? r.group.pathKey;
 
@@ -118,7 +118,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
     {for (final r in rows) ?r.item?.key},
   );
 
-  /// Tutto ciò che è in elenco: i risultati della ricerca o la playlist.
+  /// Everything in the list: the search results or the playlist.
   void _applyListed(PickAction action) => _searching
       ? _apply(action, _rows)
       : setState(() => _sel.apply(action, groups: const {''}));
@@ -142,7 +142,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
   int get _anchorIndex =>
       _anchor == null ? -1 : _rows.indexWhere((r) => _idOf(r) == _anchor);
 
-  /// Da dove si è spuntato l'ultima volta fino a [r], con la stessa scelta.
+  /// From the last ticked row up to [r], with the same choice.
   void _applyRange(_Row r) {
     final rows = _rows;
     final id = _idOf(r);
@@ -167,7 +167,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
     if (mounted) Navigator.of(context).pop(true);
   }
 
-  // -------------------------------------------------------------- vista
+  // --------------------------------------------------------------- view
 
   List<_Row> get _rows => _cache ??= _searching ? _found() : _tree();
 
@@ -187,8 +187,8 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
     return rows;
   }
 
-  /// Gruppi (o canali) che contengono tutte le parole cercate. I gruppi si
-  /// cercano nel percorso intero: "italia sport" trova `Italia › Sport`.
+  /// Groups (or channels) that contain all the words searched. Groups are
+  /// searched in the whole path: "italia sport" finds `Italia › Sport`.
   List<_Row> _found() {
     const norm = NameNormalizer();
     final words = norm.fold(_query.text).trim().split(RegExp(r'\s+'));
@@ -229,8 +229,8 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
       content: SizedBox(
         width: 720,
         height: 620,
-        // Finestra bassa (telefono, testo ingrandito): ricerca e pulsanti
-        // scorrono con l'elenco, altrimenti restano fermi in cima.
+        // Low window (phone, enlarged text): search and buttons scroll with the
+        // list, otherwise they stay fixed at the top.
         child: LayoutBuilder(
           builder: (context, box) {
             final fixed =
@@ -430,7 +430,8 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
         PopupMenuItem(
           value: () => _relist(() {
             _query.clear();
-            // Il ramo intero, con chi lo contiene se si veniva dalla ricerca.
+            // The whole branch, with what contains it if one came from the
+            // search.
             final parts = r.group.pathKey.split(GroupNode.pathKeySeparator);
             for (var i = 1; i <= parts.length; i++) {
               _expanded.add(parts.take(i).join(GroupNode.pathKeySeparator));
@@ -484,7 +485,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
   Widget _itemRow(_Row r, ImportItem it) {
     final theme = Theme.of(context);
     final (label, color) = switch (it.status) {
-      // Nei risultati serve sapere da dove viene il canale.
+      // In the results one needs to know where the channel comes from.
       ImportStatus.fresh => (r.path.isEmpty ? null : r.path, null),
       ImportStatus.present => ('già presente', theme.colorScheme.tertiary),
       ImportStatus.similar => (

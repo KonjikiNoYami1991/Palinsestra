@@ -12,9 +12,9 @@ import '../library_controller.dart';
 import 'playlist_manager.dart' show formatWhen;
 import 'version_history_page.dart';
 
-// ------------------------------------------------------ regole automatiche
+// --------------------------------------------------------- automatic rules
 
-/// Descrizione breve di una regola, per gli elenchi.
+/// Short description of a rule, for lists.
 String describeRule(SourceRule r) {
   final how = switch (r.mode) {
     MatchMode.contains => 'contiene',
@@ -38,9 +38,9 @@ IconData ruleIcon(RuleAction a) => switch (a) {
   RuleAction.moveChannel => Icons.drive_file_move_outline,
 };
 
-/// Scheda "Regole": regole automatiche della playlist, in ordine. Ogni
-/// modifica si salva subito (e resta nella cronologia delle scelte).
-/// Niente trascinamento: su e giù con i pulsanti, anche col telecomando.
+/// "Rules" tab: the playlist's automatic rules, in order. Every change is saved
+/// at once (and stays in the history of choices). No dragging: up and down with
+/// the buttons, from the remote control too.
 class RulesEditor extends StatefulWidget {
   const RulesEditor({super.key, required this.library, required this.sourceId});
 
@@ -114,7 +114,7 @@ class _RulesEditorState extends State<RulesEditor> {
     extensions: ['json'],
   );
 
-  /// Salva scelte e regole in un file JSON (stesso testo di "Copia").
+  /// Saves choices and rules to a JSON file (same text as "Copy").
   Future<void> _saveFile() async {
     final loc = await getSaveLocation(
       suggestedName: 'regole.json',
@@ -156,8 +156,8 @@ class _RulesEditorState extends State<RulesEditor> {
     await _apply(data?.text?.trim() ?? '', from: 'Negli appunti');
   }
 
-  /// Sostituisce scelte e regole con [text] (JSON `palinsestra-regole`),
-  /// dopo conferma.
+  /// Replaces choices and rules with [text] (`palinsestra-regole` JSON), after
+  /// confirmation.
   Future<void> _apply(String text, {required String from}) async {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -304,12 +304,12 @@ class _RulesEditorState extends State<RulesEditor> {
   }
 }
 
-/// Finestra per creare o modificare una regola, con anteprima dei gruppi
-/// della playlist che corrispondono.
+/// Window to create or edit a rule, with a preview of the playlist groups that
+/// match.
 class RuleDialog extends StatefulWidget {
   const RuleDialog({super.key, this.groups, this.initial});
 
-  /// Gruppi della playlist (`null`: niente anteprima).
+  /// Playlist groups (`null`: no preview).
   final Future<List<String>>? groups;
   final SourceRule? initial;
 
@@ -463,10 +463,10 @@ class _RuleDialogState extends State<RuleDialog> {
   }
 }
 
-// --------------------------------------------------------------- cronologia
+// ------------------------------------------------------------------ history
 
-/// Scheda "Cronologia": versioni della playlist da ripristinare e cosa è
-/// cambiato a ogni aggiornamento.
+/// "History" tab: versions of the playlist to restore and what changed at every
+/// update.
 class SourceHistory extends StatefulWidget {
   const SourceHistory({
     super.key,
@@ -553,7 +553,7 @@ class _SourceHistoryState extends State<SourceHistory> {
   }
 }
 
-/// Riassunto di un aggiornamento, es. `+3 · −1 · 2 link cambiati`.
+/// Summary of an update, e.g. `+3 · −1 · 2 links changed`.
 String summarizeChanges(PlaylistChanges c) => [
   if (c.added > 0) '+${c.added} nuovi',
   if (c.removed > 0) '−${c.removed} tolti',

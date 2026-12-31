@@ -9,7 +9,7 @@ import 'package:storage_core/storage_core.dart';
 
 import 'model.dart';
 
-/// Risultato di un'importazione.
+/// Result of an import.
 final class EpgImportStats {
   const EpgImportStats({
     required this.channels,
@@ -21,11 +21,11 @@ final class EpgImportStats {
   final int channels;
   final int programmes;
 
-  /// Programmi ignorati perché già presenti (stesso canale e inizio).
+  /// Programmes ignored because already present (same channel and start).
   final int duplicates;
 
-  /// Programmi senza `stop` a cui è stata assegnata la fine ricavandola
-  /// dall'inizio del programma successivo.
+  /// Programmes without `stop` that were given an end derived from the start of
+  /// the next programme.
   final int inferredStops;
 
   @override
@@ -34,11 +34,10 @@ final class EpgImportStats {
       'duplicati: $duplicates, fini ricavate: $inferredStops)';
 }
 
-/// Tipo di una sorgente EPG configurata.
+/// Type of a configured EPG source.
 enum EpgFeedKind { url, file }
 
-/// Configurazione di una sorgente EPG da tenere aggiornata (vedi
-/// `EpgScheduler`).
+/// Configuration of an EPG source to keep up to date (see `EpgScheduler`).
 final class EpgFeed {
   const EpgFeed({
     required this.name,
@@ -47,18 +46,18 @@ final class EpgFeed {
     this.refreshInterval = const Duration(hours: 12),
   });
 
-  /// Nome della sorgente nell'archivio (chiave).
+  /// Name of the source in the database (key).
   final String name;
   final EpgFeedKind kind;
 
-  /// Indirizzo o percorso. Per gli URL **senza** segreti: eventuali
-  /// credenziali vanno come segnaposto (`{{password}}`) e si sostituiscono
-  /// solo al momento del download (`EpgScheduler.resolveUrl`).
+  /// Address or path. For URLs **without** secrets: any credentials go in as
+  /// placeholders (`{{password}}`) and are replaced only at download time
+  /// (`EpgScheduler.resolveUrl`).
   final String location;
 
-  /// Ogni quanto ricontrollare (`null`: solo a mano o al primo avvio). I file
-  /// locali si ricontrollano a ogni giro (data e dimensione) e questo valore
-  /// si ignora.
+  /// How often to check again (`null`: only by hand or at first start). Local
+  /// files are checked at every round (date and size) and this value is
+  /// ignored.
   final Duration? refreshInterval;
 
   @override
@@ -76,7 +75,7 @@ final class EpgFeed {
   String toString() => 'EpgFeed($name, ${kind.name})';
 }
 
-/// Stato di una sorgente EPG nell'archivio.
+/// State of an EPG source in the database.
 final class EpgSource {
   const EpgSource({
     required this.name,
@@ -95,32 +94,32 @@ final class EpgSource {
 
   final String name;
 
-  /// Priorità: il valore più **basso** vince quando lo stesso canale compare
-  /// in più sorgenti.
+  /// Priority: the **lowest** value wins when the same channel appears in
+  /// several sources.
   final int priority;
 
-  /// Indirizzo da cui è stata scaricata l'ultima volta (se scaricata).
+  /// Address it was last downloaded from (if downloaded).
   final String? url;
 
-  /// Validatori HTTP dell'ultima copia importata (`ETag`, `Last-Modified`),
-  /// rimandati al server con `If-None-Match` / `If-Modified-Since`.
+  /// HTTP validators of the last imported copy (`ETag`, `Last-Modified`), sent
+  /// back to the server with `If-None-Match` / `If-Modified-Since`.
   final String? etag;
   final String? lastModified;
 
-  /// Ultimo controllo riuscito (anche con risposta "non modificato").
+  /// Last successful check (also with a "not modified" answer).
   final DateTime? checkedAt;
 
-  /// Ultima importazione completata.
+  /// Last completed import.
   final DateTime? importedAt;
 
-  /// Configurazione salvata con [EpgStore.saveFeed], se c'è.
+  /// Configuration saved with [EpgStore.saveFeed], if any.
   final EpgFeed? feed;
 
-  /// Ultimo errore (senza credenziali), azzerato dal primo controllo riuscito.
+  /// Last error (without credentials), cleared by the first successful check.
   final String? error;
   final DateTime? errorAt;
 
-  /// Dimensione e data di modifica del file importato (sorgenti da file).
+  /// Size and modification date of the imported file (file sources).
   final int? fileSize;
   final DateTime? fileModified;
 
@@ -128,55 +127,56 @@ final class EpgSource {
   String toString() => 'EpgSource($name, priorità $priority)';
 }
 
-/// Programma in onda e successivo di un canale.
+/// Programme on air and next of a channel.
 typedef NowNext = ({EpgProgramme? now, EpgProgramme? next});
 
-/// Archivio SQLite della guida. Gli orari sono salvati in secondi Unix UTC.
+/// SQLite database of the guide. Times are saved in Unix UTC seconds.
 ///
-/// Ogni sorgente EPG ha un nome ([import] la sostituisce per intero in una
-/// sola transazione: se la lettura fallisce resta la versione precedente) e
-/// una priorità. Le query senza `source` **fondono** le sorgenti: per ogni
-/// canale vincono i programmi della sorgente con priorità migliore, e quelli
-/// delle altre riempiono solo i buchi (fasce orarie senza programmi).
+/// Each EPG source has a name ([import] replaces it entirely in a single
+/// transaction: if reading fails the previous version stays) and a priority.
+/// Queries without `source` **merge** the sources: for each channel the
+/// programmes of the source with the best priority win, and those of the others
+/// only fill the gaps (time slots without programmes).
 final class EpgStore {
   EpgStore._(this._db) {
     _migrate();
   }
 
-  /// Apre (o crea) l'archivio su file.
+  /// Opens (or creates) the database on file.
   ///
-  /// Il journal (WAL o classico) si sceglie in base al filesystem: vedi
-  /// `openDatabase` di `storage_core` (volumi, bind mount, condivisioni).
+  /// The journal (WAL or classic) is chosen according to the filesystem: see
+  /// `openDatabase` in `storage_core` (volumes, bind mounts, shares).
   factory EpgStore.open(
     String path, {
     DatabaseOptions options = const DatabaseOptions(),
   }) => EpgStore._(openDatabase(path, options: options));
 
-  /// Apre l'archivio nella cartella degli archivi di [dir]
-  /// (`PALINSESTRA_DB_DIR`, predefinito `<dati>/db`), come [fileName].
+  /// Opens the database in the databases folder of [dir] (`PALINSESTRA_DB_DIR`,
+  /// default `<data>/db`), as [fileName].
   factory EpgStore.openIn(DataDir dir, {DatabaseOptions? options}) =>
       EpgStore.open(
         dir.databasePath(fileName),
         options: options ?? DatabaseOptions.fromEnvironment(),
       );
 
-  /// Nome del file dell'archivio nella cartella dei dati.
+  /// Name of the database file in the data folder.
   static const fileName = 'epg.db';
 
-  /// Archivio in memoria (test, anteprime).
+  /// In-memory database (tests, previews).
   factory EpgStore.inMemory() => EpgStore._(sqlite3.openInMemory());
 
   static const schemaVersion = 4;
 
-  /// Priorità delle righe orfane (sorgente senza riga in `source`).
+  /// Priority of orphan rows (source without a row in `source`).
   static const _lastPriority = 1 << 30;
 
-  /// Durata presunta di un programma senza fine nota (ultimo del canale).
+  /// Presumed duration of a programme without a known end (last of the
+  /// channel).
   static const fallbackDuration = Duration(hours: 1);
 
   final Database _db;
 
-  /// Orologio per `checkedAt`, `importedAt` ed errori (sostituibile nei test).
+  /// Clock for `checkedAt`, `importedAt` and errors (replaceable in tests).
   DateTime Function() clock = DateTime.now;
 
   void _migrate() {
@@ -218,8 +218,8 @@ final class EpgStore {
       ''');
   }
 
-  /// v2: tabella delle sorgenti (priorità e validatori HTTP). Le sorgenti già
-  /// presenti ricevono una priorità in ordine alfabetico.
+  /// v2: sources table (priority and HTTP validators). Sources already present
+  /// get a priority in alphabetical order.
   void _migrateToV2() {
     _db.execute('''
       CREATE TABLE source(
@@ -237,8 +237,8 @@ final class EpgStore {
     ''');
   }
 
-  /// v3: configurazione delle sorgenti (per la pianificazione) e stato
-  /// dell'ultimo errore / del file importato.
+  /// v3: configuration of the sources (for scheduling) and state of the last
+  /// error / of the imported file.
   void _migrateToV3() {
     _db.execute('''
       ALTER TABLE source ADD COLUMN kind TEXT;
@@ -251,8 +251,8 @@ final class EpgStore {
     ''');
   }
 
-  /// v4: programmi cercati per `tvg-id` senza badare alle maiuscole (le
-  /// playlist scrivono spesso `rai1.it` dove la guida ha `Rai1.it`).
+  /// v4: programmes looked up by `tvg-id` ignoring case (playlists often write
+  /// `rai1.it` where the guide has `Rai1.it`).
   void _migrateToV4() {
     _db.execute('''
       UPDATE OR IGNORE programme SET channel_id = lower(channel_id);
@@ -260,14 +260,14 @@ final class EpgStore {
     ''');
   }
 
-  /// Chiave di ricerca dei programmi: id del canale in minuscolo.
+  /// Lookup key of the programmes: channel id in lower case.
   static String _key(String channelId) => channelId.toLowerCase();
 
-  /// Sostituisce i dati della sorgente [source] con quelli di [items].
+  /// Replaces the data of source [source] with that of [items].
   ///
-  /// Una sorgente nuova va in fondo all'ordine di priorità. [url], [etag] e
-  /// [lastModified] (di solito passati da `EpgUpdater`) vengono salvati nella
-  /// stessa transazione dei dati; senza, i validatori HTTP si azzerano.
+  /// A new source goes to the end of the priority order. [url], [etag] and
+  /// [lastModified] (usually passed by `EpgUpdater`) are saved in the same
+  /// transaction as the data; without them, the HTTP validators are cleared.
   Future<EpgImportStats> import(
     String source,
     Stream<XmltvItem> items, {
@@ -360,10 +360,10 @@ final class EpgStore {
     }
   }
 
-  /// Nomi delle sorgenti, in ordine di priorità.
+  /// Names of the sources, in order of priority.
   List<String> sources() => [for (final s in sourceInfos()) s.name];
 
-  /// Stato delle sorgenti, in ordine di priorità.
+  /// State of the sources, in order of priority.
   List<EpgSource> sourceInfos() => [
     for (final r in _db.select(
       'SELECT * FROM source ORDER BY priority, name COLLATE NOCASE, name',
@@ -371,15 +371,14 @@ final class EpgStore {
       _sourceFromRow(r),
   ];
 
-  /// Stato della sorgente [name], o `null` se non c'è.
+  /// State of source [name], or `null` if there is none.
   EpgSource? sourceInfo(String name) {
     final r = _db.select('SELECT * FROM source WHERE name = ?', [name]);
     return r.isEmpty ? null : _sourceFromRow(r.first);
   }
 
-  /// Riordina le priorità: le sorgenti di [order] vengono per prime, in
-  /// quell'ordine; le altre le seguono mantenendo l'ordine attuale. I nomi
-  /// sconosciuti si ignorano.
+  /// Reorders the priorities: the sources in [order] come first, in that order;
+  /// the others follow keeping their current order. Unknown names are ignored.
   void setPriorities(List<String> order) =>
       _change(() => _setPriorities(order));
 
@@ -402,8 +401,8 @@ final class EpgStore {
     });
   }
 
-  /// Registra un controllo riuscito senza dati nuovi (HTTP 304). I validatori
-  /// cambiano solo se il server ne ha mandati di nuovi.
+  /// Records a successful check without new data (HTTP 304). The validators
+  /// change only if the server sent new ones.
   void markChecked(String name, {String? etag, String? lastModified}) {
     _db.execute(
       'UPDATE source SET checked_at = ?, etag = IFNULL(?, etag), '
@@ -413,8 +412,8 @@ final class EpgStore {
     );
   }
 
-  /// Salva la configurazione di una sorgente da pianificare. Una sorgente
-  /// nuova va in fondo all'ordine di priorità (i dati arrivano dopo).
+  /// Saves the configuration of a source to schedule. A new source goes to the
+  /// end of the priority order (the data arrives later).
   void saveFeed(EpgFeed feed) => _change(() => _saveFeed(feed));
 
   void _saveFeed(EpgFeed feed) {
@@ -433,11 +432,11 @@ final class EpgStore {
     );
   }
 
-  /// Sorgenti configurate ([saveFeed]), in ordine di priorità.
+  /// Configured sources ([saveFeed]), in order of priority.
   List<EpgFeed> feeds() => [for (final s in sourceInfos()) ?s.feed];
 
-  /// Registra un errore di aggiornamento (il messaggio non deve contenere
-  /// credenziali). I dati già importati restano.
+  /// Records an update error (the message must not contain credentials). The
+  /// data already imported stays.
   void markFailed(String name, String message) {
     _db.execute('UPDATE source SET error = ?, error_at = ? WHERE name = ?', [
       message,
@@ -446,7 +445,7 @@ final class EpgStore {
     ]);
   }
 
-  /// Elimina una sorgente.
+  /// Deletes a source.
   void removeSource(String source) => _change(() => _removeSource(source));
 
   void _removeSource(String source) => _transaction(() {
@@ -455,13 +454,13 @@ final class EpgStore {
     _db.execute('DELETE FROM source WHERE name = ?', [source]);
   });
 
-  /// Modifiche arrivate mentre [import] ha una transazione aperta (`null` =
-  /// nessuna importazione in corso).
+  /// Changes that arrived while [import] has an open transaction (`null` = no
+  /// import in progress).
   List<void Function()>? _duringImport;
 
-  /// Esegue subito [body], che dev'essere ripetibile. Durante un'importazione
-  /// si ripete anche alla fine: così vale sia se l'importazione si annulla,
-  /// sia se nel frattempo ha riscritto la stessa sorgente.
+  /// Runs [body] at once; it must be repeatable. During an import it is also
+  /// repeated at the end: this way it holds both if the import is rolled back
+  /// and if it has meanwhile rewritten the same source.
   void _change(void Function() body) {
     body();
     _duringImport?.add(body);
@@ -480,11 +479,11 @@ final class EpgStore {
     }
   }
 
-  /// Canali, nell'ordine del file di origine.
+  /// Channels, in the order of the source file.
   ///
-  /// Senza [source], un canale presente in più sorgenti compare una volta sola
-  /// (con i dati della sorgente con priorità migliore); l'ordine è quello
-  /// delle sorgenti per priorità, poi quello del file.
+  /// Without [source], a channel present in several sources appears only once
+  /// (with the data of the source with the best priority); the order is that of
+  /// the sources by priority, then that of the file.
   List<EpgChannel> channels({String? source}) {
     final rows = source != null
         ? _db.select('SELECT data FROM channel WHERE source = ? ORDER BY ord', [
@@ -500,11 +499,11 @@ final class EpgStore {
     return [for (final r in rows) _channelFromJson(r['data'] as String)];
   }
 
-  /// Programmi di [channelId] che si sovrappongono a [[from], [to]).
+  /// Programmes of [channelId] that overlap [[from], [to]).
   ///
-  /// [shift] è il `tvg-shift` del canale: gli orari restituiti sono già
-  /// spostati, e [from]/[to] vanno espressi nell'orario spostato.
-  /// Senza [source] le sorgenti vengono fuse per priorità (vedi [EpgStore]).
+  /// [shift] is the channel's `tvg-shift`: the times returned are already
+  /// shifted, and [from]/[to] must be expressed in shifted time. Without
+  /// [source] the sources are merged by priority (see [EpgStore]).
   List<EpgProgramme> programmes(
     String channelId, {
     required DateTime from,
@@ -519,14 +518,13 @@ final class EpgStore {
     return [for (final r in rows) _programmeFromRow(channelId, r, shift)];
   }
 
-  /// Programmi con [text] nel titolo (o, con [everywhere], anche in
-  /// sottotitolo e trama) che si sovrappongono a [[from], [to]), dal più
-  /// vicino.
+  /// Programmes with [text] in the title (or, with [everywhere], in subtitle
+  /// and plot too) that overlap [[from], [to]), nearest first.
   ///
-  /// SQLite confronta senza maiuscole solo le lettere ASCII: qui si cercano i
-  /// candidati ignorando le lettere che possono avere accenti, poi [test]
-  /// decide davvero. Vale la solita fusione tra le sorgenti: un programma
-  /// coperto da una guida migliore non si trova.
+  /// SQLite compares case-insensitively only ASCII letters: here candidates are
+  /// searched ignoring the letters that can carry accents, then [test] really
+  /// decides. The usual merge of the sources applies: a programme covered by a
+  /// better guide is not found.
   List<EpgProgramme> search(
     String text, {
     required DateTime from,
@@ -557,8 +555,8 @@ final class EpgStore {
     return found.length > limit ? found.sublist(0, limit) : found;
   }
 
-  /// Programmi che si sovrappongono a [[lo], [hi]) (secondi), ordinati per
-  /// priorità della sorgente e poi per inizio.
+  /// Programmes that overlap [[lo], [hi]) (seconds), sorted by source priority
+  /// and then by start.
   List<Row> _rows(String channelId, int lo, int hi, {String? source}) =>
       _db.select(
         'SELECT p.source, p.start, p.stop, p.data, '
@@ -574,16 +572,16 @@ final class EpgStore {
   static int _stopOf(Row r) =>
       (r['stop'] as int?) ?? (r['start'] as int) + fallbackDuration.inSeconds;
 
-  /// Fusione per priorità: ogni sorgente aggiunge solo i programmi che non si
-  /// sovrappongono a quelli già accettati dalle sorgenti migliori. Il
-  /// risultato è ordinato per inizio.
+  /// Merge by priority: each source only adds the programmes that do not
+  /// overlap those already accepted from better sources. The result is sorted
+  /// by start.
   List<Row> _merged(String channelId, int lo, int hi) {
     var rows = _rows(channelId, lo, hi);
     if (rows.isEmpty) return const [];
-    // Un programma a cavallo dei bordi può sovrapporsi a programmi migliori
-    // fuori dall'intervallo (anche di una sorgente che nella finestra non
-    // compare): si allarga la ricerca a tutti i candidati, così il risultato
-    // non dipende dalla finestra richiesta.
+    // A programme across the edges may overlap better programmes outside the
+    // range (even from a source that does not appear in the window): the search
+    // widens to all candidates, so the result does not depend on the window
+    // requested.
     var wideLo = lo, wideHi = hi;
     for (final r in rows) {
       wideLo = min(wideLo, r['start'] as int);
@@ -592,12 +590,12 @@ final class EpgStore {
     if (wideLo < lo || wideHi > hi) rows = _rows(channelId, wideLo, wideHi);
     if (rows.every((r) => r['source'] == rows.first['source'])) {
       return [
-        for (final r in rows) // una sola sorgente: già per inizio
+        for (final r in rows) // a single source: already by start
           if ((r['start'] as int) < hi && _stopOf(r) > lo) r,
       ];
     }
     final accepted = <Row>[];
-    var better = const <Row>[]; // accettati dalle sorgenti già esaminate
+    var better = const <Row>[]; // accepted from the sources already examined
     Object? current;
     for (final r in rows) {
       if (r['source'] != current) {
@@ -618,7 +616,7 @@ final class EpgStore {
     ];
   }
 
-  /// Programma in onda all'istante [at] e il successivo.
+  /// Programme on air at instant [at] and the next one.
   NowNext nowNext(
     String channelId,
     DateTime at, {
@@ -650,9 +648,9 @@ final class EpgStore {
       (a['start'] as int).compareTo(b['start'] as int);
 
   NowNext _mergedNowNext(String channelId, int t, Duration shift) {
-    // Il "dopo" fuso inizia al più tardi quando inizia il "dopo" della
-    // sorgente migliore: basta fondere fino al più lontano tra quelli di
-    // tutte le sorgenti.
+    // The merged "next" starts at the latest when the best source's "next"
+    // starts: it is enough to merge up to the farthest among those of all
+    // sources.
     final last =
         _db
                 .select(
@@ -667,7 +665,7 @@ final class EpgStore {
     for (final r in _merged(channelId, t, (last ?? t) + 1)) {
       final start = r['start'] as int;
       if (start <= t) {
-        now = r; // ordinati per inizio: vince quello iniziato più tardi
+        now = r; // sorted by start: the one that started later wins
       } else {
         next ??= r;
       }
@@ -678,8 +676,8 @@ final class EpgStore {
     );
   }
 
-  /// Fin dove arriva la guida per ogni canale: id in minuscolo → fine
-  /// dell'ultimo programma (tutte le sorgenti). Serve alla copertura EPG.
+  /// How far the guide reaches for each channel: lower-case id → end of the
+  /// last programme (all sources). Used for EPG coverage.
   Map<String, DateTime> guideEnds() => {
     for (final r in _db.select(
       'SELECT channel_id, MAX(IFNULL(stop, start + ?)) AS e '
@@ -692,8 +690,8 @@ final class EpgStore {
       ),
   };
 
-  /// Elimina i programmi finiti prima di [time] (giorni da conservare).
-  /// Restituisce quanti ne ha eliminati.
+  /// Deletes the programmes that ended before [time] (days to keep). Returns
+  /// how many it deleted.
   int pruneBefore(DateTime time) {
     _db.execute('DELETE FROM programme WHERE IFNULL(stop, start + ?) <= ?', [
       fallbackDuration.inSeconds,
@@ -702,13 +700,13 @@ final class EpgStore {
     return _db.updatedRows;
   }
 
-  /// Backup coerente "a caldo" della guida in [destination] (un solo
-  /// file, senza `-wal`/`-shm`; non deve esistere).
+  /// Consistent "hot" backup of the guide to [destination] (a single file,
+  /// without `-wal`/`-shm`; it must not exist).
   void backup(String destination) => backupDatabase(_db, destination);
 
   void close() => _db.close();
 
-  // --- Serializzazione -----------------------------------------------------
+  // --- Serialisation -----------------------------------------------------
 
   static int _secs(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
 

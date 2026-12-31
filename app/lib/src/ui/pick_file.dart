@@ -10,7 +10,7 @@ import 'package:storage_core/storage_core.dart';
 
 import '../folders.dart';
 
-/// Pulsante "Sfoglia…" accanto a un campo che vuole il percorso di un file.
+/// "Browse…" button next to a field that wants a file path.
 class BrowseButton extends StatelessWidget {
   const BrowseButton({
     super.key,
@@ -19,7 +19,7 @@ class BrowseButton extends StatelessWidget {
     required this.onPicked,
   });
 
-  /// Tipo di file, per la finestra del sistema.
+  /// File type, for the system's window.
   final String label;
   final List<String> extensions;
   final ValueChanged<String> onPicked;
@@ -35,12 +35,12 @@ class BrowseButton extends StatelessWidget {
   );
 }
 
-/// Percorso del file scelto, `null` se si annulla. Su telefoni e TV il file
-/// scelto è una copia provvisoria: se ne tiene una nei dati dell'app.
+/// Path of the chosen file, `null` if cancelled. On phones and TVs the chosen
+/// file is a temporary copy: one is kept in the app's data.
 Future<String?> pickFile(String label, List<String> extensions) async {
   final file = await openFile(
     acceptedTypeGroups: [
-      // I telefoni filtrano per tipo e non per estensione: lì si vede tutto.
+      // Phones filter by type and not by extension: everything is shown there.
       if (!AppFolders.mobile) XTypeGroup(label: label, extensions: extensions),
       if (!AppFolders.mobile) const XTypeGroup(label: 'Tutti i file'),
     ],
@@ -60,18 +60,18 @@ Future<String?> pickFile(String label, List<String> extensions) async {
   return target.path;
 }
 
-/// Su questo dispositivo non c'è un'app che faccia scegliere dove salvare
-/// (succede sulle TV).
+/// This device has no app that lets you choose where to save (it happens on
+/// TVs).
 class NoPlaceToSave implements Exception {
   const NoPlaceToSave();
 }
 
-/// Salva [text] in un file che si sceglie con la finestra del sistema, di
-/// partenza `<name>.<extension>`. Restituisce dove, o `null` se si annulla.
+/// Saves [text] to a file chosen in the system's window, initially
+/// `<name>.<extension>`. Returns where, or `null` if cancelled.
 Future<String?> saveTextFile(String name, String extension, String text) async {
   final base = safeFileName(name, fallback: 'playlist');
   if (Platform.isAndroid) {
-    // Il testo passa da un file provvisorio: una lista può essere enorme.
+    // The text goes through a temporary file: a list can be huge.
     final dir = await Directory.systemTemp.createTemp('esporta');
     try {
       final file = File('${dir.path}/file');
@@ -108,7 +108,7 @@ Future<String?> saveTextFile(String name, String extension, String text) async {
     ],
   );
   if (to == null) return null;
-  // Windows non aggiunge l'estensione a un nome scritto senza.
+  // Windows does not add the extension to a name typed without one.
   final path = to.path.split(RegExp(r'[/\\]')).last.contains('.')
       ? to.path
       : '${to.path}.$extension';

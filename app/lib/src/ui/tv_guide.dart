@@ -21,13 +21,13 @@ import 'tv_browser.dart' show TvProgress;
 import 'tv_menu.dart';
 import 'tv_scope.dart';
 
-/// La guida vista dal divano: in alto il programma evidenziato (e il canale
-/// in visione, che continua), sotto la griglia.
+/// The guide seen from the couch: at the top the highlighted programme (and the
+/// channel being watched, which goes on), below the grid.
 ///
-/// ↑ ↓ cambiano canale restando alla stessa ora, ← → passano al programma
-/// accanto, OK guarda ciò che è in onda o apre la scheda del resto; OK tenuto
-/// premuto o ☰ apre le opzioni. CH+/CH− saltano una pagina, ⏪ ⏩ tre ore, le
-/// cifre vanno al canale.
+/// ↑ ↓ change channel staying at the same time, ← → move to the adjacent
+/// programme, OK watches what is on air or opens the card of anything else; OK
+/// held down or ☰ opens the options. CH+/CH− jump a page, ⏪ ⏩ three hours,
+/// digits go to the channel.
 class TvGuide extends StatefulWidget {
   const TvGuide({
     super.key,
@@ -47,19 +47,19 @@ class TvGuide extends StatefulWidget {
   final PlaybackController playback;
   final String title;
 
-  /// `null` = in arrivo; lista vuota = nessuna guida.
+  /// `null` = on its way; empty list = no guide.
   final List<EpgProgramme>? Function(ChannelNode c, DateTime from, DateTime to)
   programmes;
   final ValueChanged<ChannelNode> onWatch;
 
-  /// Scheda del programma.
+  /// Programme card.
   final void Function(ChannelNode c, EpgProgramme p) onProgramme;
   final VoidCallback onSearch;
   final VoidCallback onGuides;
   final WidgetBuilder? video;
   final DateTime Function() clock;
 
-  /// Quanto tempo si vede in larghezza.
+  /// How much time is visible across the width.
   static const span = Duration(minutes: 150);
 
   @override
@@ -75,10 +75,10 @@ class _TvGuideState extends State<TvGuide> {
   late List<ChannelNode> _channels = lib.visibleChannels;
   int _row = 0;
 
-  /// Ora evidenziata: resta la stessa quando si cambia canale.
+  /// Highlighted time: it stays the same when the channel changes.
   late DateTime _at = widget.clock();
 
-  /// Prima ora che si vede.
+  /// First visible time.
   late DateTime _from = _slot(_at);
   int _page = 6;
   Timer? _tick;
@@ -111,7 +111,7 @@ class _TvGuideState extends State<TvGuide> {
     });
   }
 
-  /// Mezz'ora intera prima di [t].
+  /// Full half hour before [t].
   static DateTime _slot(DateTime t) {
     final l = t.toLocal();
     return DateTime(l.year, l.month, l.day, l.hour, l.minute >= 30 ? 30 : 0);
@@ -126,7 +126,7 @@ class _TvGuideState extends State<TvGuide> {
   static DateTime _stop(EpgProgramme p) =>
       p.stop ?? p.start.add(const Duration(minutes: 30));
 
-  /// Programma evidenziato.
+  /// Highlighted programme.
   EpgProgramme? get _programme {
     final c = _channel;
     if (c == null) return null;
@@ -140,13 +140,13 @@ class _TvGuideState extends State<TvGuide> {
     return !p.start.isAfter(now) && _stop(p).isAfter(now);
   }
 
-  /// Va all'ora [t], e la griglia la segue.
+  /// Goes to time [t], and the grid follows.
   void _goTo(DateTime t) => setState(() {
     if (t.isBefore(_first)) t = _first;
     if (t.isAfter(_last)) t = _last;
     _at = t;
     if (_at.isBefore(_from)) _from = _slot(_at);
-    // Un po' di spazio a destra: si vede com'è lungo ciò che si sceglie.
+    // A little space on the right: it shows how long the selected item is.
     if (!_at.isBefore(_to.subtract(const Duration(minutes: 30)))) {
       _from = _slot(_at).subtract(const Duration(minutes: 30));
     }
@@ -252,7 +252,7 @@ class _TvGuideState extends State<TvGuide> {
     _goTo(widget.clock());
   }
 
-  /// La sera alle 21 del giorno che si sta guardando.
+  /// The evening at 9 pm of the day being viewed.
   void _tonight() {
     final l = _at.toLocal();
     _goTo(DateTime(l.year, l.month, l.day, 21));
@@ -440,7 +440,7 @@ class _TvGuideState extends State<TvGuide> {
     );
   }
 
-  /// Posizione di [t] nella larghezza [width] della griglia.
+  /// Position of [t] in the grid's [width].
   double _x(DateTime t, double width) =>
       t.difference(_from).inSeconds / TvGuide.span.inSeconds * width;
 

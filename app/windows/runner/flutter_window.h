@@ -34,11 +34,11 @@ class FlutterWindow : public Win32Window {
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
-  // Canale "palinsestra/window": mini lettore sempre in primo piano.
+  // "palinsestra/window" channel: mini player always on top.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
 
-  // Canale "palinsestra/drm": video dei canali protetti.
+  // "palinsestra/drm" channel: video of the protected channels.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       drm_channel_;
   std::unique_ptr<DrmView> drm_view_;

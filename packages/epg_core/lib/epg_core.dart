@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Guida XMLTV: lettura in streaming (`.xml`/`.xml.gz`) e archivio SQLite.
+/// XMLTV guide: streaming reader (`.xml`/`.xml.gz`) and SQLite database.
 library;
 
 export 'src/model.dart';

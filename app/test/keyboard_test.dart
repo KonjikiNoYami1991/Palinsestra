@@ -41,7 +41,7 @@ void main() {
     );
     await tester.pump();
 
-    // Nessun tvg-chno nella playlist: vale la posizione nell'elenco.
+    // No tvg-chno in the playlist: the position in the list counts.
     await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
     await tester.pump();
     expect(find.byKey(const Key('channel-number')), findsOneWidget);
@@ -50,7 +50,7 @@ void main() {
     expect(engine.opened.last, 'http://flussi.example/tre');
     expect(find.byKey(const Key('channel-number')), findsNothing);
 
-    // Invio non aspetta; tastierino numerico compreso.
+    // Enter does not wait; numeric keypad included.
     await tester.sendKeyEvent(LogicalKeyboardKey.numpad2);
     await tester.pump();
     expect(find.byKey(const Key('channel-number')), findsOneWidget);
@@ -58,7 +58,8 @@ void main() {
     await tester.pump();
     expect(engine.opened.last, 'http://flussi.example/due');
 
-    // Numero che non c'è: scritto, poi sparisce; il canale non cambia.
+    // Number that does not exist: written, then it disappears; the channel does
+    // not change.
     await tester.sendKeyEvent(LogicalKeyboardKey.digit9);
     await tester.pump(HomePageNumbers.delay);
     expect(find.text('Nessun canale con il numero 9'), findsOneWidget);
@@ -66,19 +67,19 @@ void main() {
     expect(find.byKey(const Key('channel-number')), findsNothing);
     expect(engine.opened.last, 'http://flussi.example/due');
 
-    // Ultimo canale: Backspace o giallo, avanti e indietro.
+    // Last channel: Backspace or yellow, back and forth.
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
     await tester.pump();
     expect(engine.opened.last, 'http://flussi.example/tre');
     await tester.sendKeyEvent(
       LogicalKeyboardKey.colorF2Yellow,
-      // Il simulatore non conosce il tasto fisico del telecomando.
+      // The simulator does not know the remote control's physical key.
       physicalKey: PhysicalKeyboardKey.f13,
     );
     await tester.pump();
     expect(engine.opened.last, 'http://flussi.example/due');
 
-    // ⏭ cambia canale; ⏯ mette in pausa e riprende.
+    // ⏭ changes channel; ⏯ pauses and resumes.
     await tester.sendKeyEvent(
       LogicalKeyboardKey.mediaTrackNext,
       physicalKey: PhysicalKeyboardKey.mediaTrackNext,
@@ -100,7 +101,7 @@ void main() {
     expect(engine.paused, isFalse);
     expect(engine.opened.last, 'http://flussi.example/tre');
 
-    // "?" apre l'elenco delle scorciatoie.
+    // "?" opens the list of shortcuts.
     await tester.sendKeyEvent(LogicalKeyboardKey.slash, character: '?');
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Scorciatoie da tastiera e telecomando'), findsOneWidget);

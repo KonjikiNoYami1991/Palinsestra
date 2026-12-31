@@ -91,7 +91,7 @@ void main() {
     await pick();
     expect(settings.showGroups, isTrue);
 
-    // Solo il video: niente barra, e la pagina resta quella.
+    // Video only: no bar, and the page stays the same.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
     await tester.pump();
     expect(find.byKey(const Key('menu-bar')), findsNothing);
@@ -171,7 +171,7 @@ void main() {
     await tester.pump();
     expect(sent, hasLength(before), reason: 'niente di nuovo da mostrare');
 
-    // Scelta dalla barra di macOS, poi una finestra davanti.
+    // Choice from the macOS bar, then a window in front.
     Future<void> choose(String label) async {
       await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
         SystemChannels.menu.name,
@@ -209,7 +209,7 @@ void main() {
     );
     settings.themeMode = ThemeMode.light;
     await tester.pump();
-    // Il canale che si apre fa girare una rotella: niente pumpAndSettle.
+    // The channel opening spins a wheel: no pumpAndSettle.
     await tester.pump(const Duration(seconds: 1));
     expect(window.titleBars.last.dark, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyP);

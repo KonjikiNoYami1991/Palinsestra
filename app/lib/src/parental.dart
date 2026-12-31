@@ -13,18 +13,18 @@ import 'package:library_core/library_core.dart';
 
 import 'media_library.dart';
 
-/// Controllo parentale: PIN (salvato solo come impronta PBKDF2 con sale,
-/// mai in chiaro), gruppi e canali bloccati, gruppi per adulti nascosti.
+/// Parental control: PIN (saved only as a salted PBKDF2 hash, never in clear),
+/// blocked groups and channels, hidden adult groups.
 ///
-/// Un canale bloccato si guarda solo dopo il PIN; lo sblocco vale per un
-/// tempo scelto (o fino alla chiusura), poi tutto torna bloccato da solo.
-/// Senza PIN il controllo è spento e non blocca nulla.
+/// A blocked channel can only be watched after the PIN; unlocking holds for a
+/// chosen time (or until closing), then everything locks again by itself.
+/// Without a PIN the control is off and blocks nothing.
 class ParentalControl extends ChangeNotifier {
   ParentalControl({this.file, DateTime Function()? now})
     : _now = now ?? DateTime.now;
 
-  /// Parole che fanno riconoscere un gruppo per adulti (senza maiuscole,
-  /// parole intere: "Hotel" non è "hot", "Sussex" non è "sex").
+  /// Words that identify an adult group (lower case, whole words: "Hotel" is
+  /// not "hot", "Sussex" is not "sex").
   static const adultKeywords = [
     'adult',
     'adults',
@@ -40,7 +40,7 @@ class ParentalControl extends ChangeNotifier {
     'per adulti',
   ];
 
-  /// Espressione per [keywords]: parole intere, maiuscole indifferenti.
+  /// Expression for [keywords]: whole words, case-insensitive.
   static RegExp _wordsRegExp(Iterable<String> words) => RegExp(
     '(^|[^\\p{L}\\p{N}])(${words.map(RegExp.escape).join('|')})'
     '(?=\$|[^\\p{L}\\p{N}])',
@@ -50,10 +50,11 @@ class ParentalControl extends ChangeNotifier {
 
   RegExp _adult = _wordsRegExp(adultKeywords);
 
-  /// Iterazioni PBKDF2-HMAC-SHA256: il PIN è corto, l'impronta deve costare.
+  /// PBKDF2-HMAC-SHA256 iterations: the PIN is short, so the hash must be
+  /// costly.
   static const iterations = 120000;
 
-  /// Dove si salva (`null`: solo in memoria).
+  /// Where it is saved (`null`: in memory only).
   final File? file;
   final DateTime Function() _now;
 
@@ -70,7 +71,7 @@ class ParentalControl extends ChangeNotifier {
   Set<ChannelKey> _cachedLocked = const {};
   Set<ChannelKey> _cachedAdult = const {};
 
-  /// Legge [file]; se manca o è rovinato il controllo resta spento.
+  /// Reads [file]; if it is missing or broken the control stays off.
   static Future<ParentalControl> load(File file) async {
     final p = ParentalControl(file: file);
     try {
@@ -95,24 +96,24 @@ class ParentalControl extends ChangeNotifier {
         }
       }
     } on Object {
-      // File illeggibile: controllo spento, come senza file.
+      // Unreadable file: control off, as without a file.
     }
     return p;
   }
 
-  /// `true` se c'è un PIN: solo allora blocchi e gruppi nascosti valgono.
+  /// `true` if there is a PIN: only then do blocks and hidden groups apply.
   bool get enabled => _hash != null && _salt != null;
 
-  /// Sbloccato col PIN e non ancora scaduto.
+  /// Unlocked with the PIN and not expired yet.
   bool get unlocked {
     final until = _unlockedUntil;
     return until != null && _now().isBefore(until);
   }
 
-  /// Fine dello sblocco temporaneo (`null`: bloccato).
+  /// End of the temporary unlock (`null`: locked).
   DateTime? get unlockedUntil => unlocked ? _unlockedUntil : null;
 
-  /// Blocchi attivi in questo momento.
+  /// Blocks active at this moment.
   bool get active => enabled && !unlocked;
 
   bool get hideAdult => _hideAdult;
@@ -126,7 +127,7 @@ class ParentalControl extends ChangeNotifier {
   Set<String> get lockedChannels => Set.unmodifiable(_lockedChannels);
   Set<String> get lockedSources => Set.unmodifiable(_lockedSources);
 
-  /// Parole aggiunte a mano a quelle fisse ([adultKeywords]).
+  /// Words added by hand to the fixed ones ([adultKeywords]).
   List<String> get extraKeywords => _extraKeywords;
   set extraKeywords(List<String> words) {
     final before = _extraKeywords;
@@ -145,7 +146,7 @@ class ParentalControl extends ChangeNotifier {
 
   // ------------------------------------------------------------------ PIN
 
-  /// PIN valido: da 4 a 8 cifre.
+  /// Valid PIN: 4 to 8 digits.
   static bool validPin(String pin) => RegExp(r'^\d{4,8}$').hasMatch(pin);
 
   Future<bool> checkPin(String pin) async {
@@ -155,7 +156,7 @@ class ParentalControl extends ChangeNotifier {
     return _sameBytes(got, base64.decode(hash));
   }
 
-  /// Imposta o cambia il PIN; per cambiarlo serve quello attuale.
+  /// Sets or changes the PIN; changing it takes the current one.
   Future<bool> setPin(String pin, {String? current}) async {
     if (!validPin(pin)) return false;
     if (enabled && (current == null || !await checkPin(current))) return false;
@@ -167,7 +168,8 @@ class ParentalControl extends ChangeNotifier {
     return true;
   }
 
-  /// Toglie il PIN (con il PIN): il controllo si spegne e i blocchi spariscono.
+  /// Removes the PIN (given the PIN): the control turns off and the blocks
+  /// disappear.
   Future<bool> removePin(String pin) async {
     if (!await checkPin(pin)) return false;
     _hash = null;
@@ -180,7 +182,7 @@ class ParentalControl extends ChangeNotifier {
     return true;
   }
 
-  /// Sblocca per [duration] (`null`: fino alla chiusura dell'app).
+  /// Unlocks for [duration] (`null`: until the app closes).
   Future<bool> unlock(String pin, {Duration? duration}) async {
     if (!await checkPin(pin)) return false;
     _relock?.cancel();
@@ -188,14 +190,14 @@ class ParentalControl extends ChangeNotifier {
       _unlockedUntil = DateTime(9999);
     } else {
       _unlockedUntil = _now().add(duration);
-      // Allo scadere si blocca da solo (e chi ascolta lo sa subito).
+      // When it expires it locks by itself (and listeners know right away).
       _relock = Timer(duration, lockNow);
     }
     _changed(save: false);
     return true;
   }
 
-  /// Blocca subito di nuovo.
+  /// Locks again right away.
   void lockNow() {
     _relock?.cancel();
     _relock = null;
@@ -209,7 +211,7 @@ class ParentalControl extends ChangeNotifier {
     super.dispose();
   }
 
-  // -------------------------------------------------------------- blocchi
+  // --------------------------------------------------------------- blocks
 
   void setGroupLocked(GroupNode g, bool locked) {
     final changed = locked
@@ -225,7 +227,7 @@ class ParentalControl extends ChangeNotifier {
     if (changed) _changed();
   }
 
-  /// Playlist intera bloccata: tutti i canali che ne hanno una variante.
+  /// Whole playlist blocked: all the channels that have a variant of it.
   void setSourceLocked(String sourceId, bool locked) {
     final changed = locked
         ? _lockedSources.add(sourceId)
@@ -238,21 +240,21 @@ class ParentalControl extends ChangeNotifier {
   bool isGroupLocked(GroupNode g) => _lockedGroups.contains(g.pathKey);
   bool isChannelLocked(ChannelNode c) => _lockedChannels.contains(c.key.value);
 
-  /// Gruppo per adulti: qualche segmento del percorso contiene una delle
-  /// [adultKeywords] (o delle [extraKeywords]) come parola intera.
+  /// Adult group: some segment of the path contains one of the [adultKeywords]
+  /// (or of the [extraKeywords]) as a whole word.
   bool isAdultGroup(GroupNode g) =>
       g.path.any((segment) => _adult.hasMatch(segment));
 
-  /// Categoria per adulti da nascondere adesso? (film e serie)
+  /// Adult category to hide now? (films and series)
   bool hidesName(String category) =>
       active && _hideAdult && _adult.hasMatch(category);
 
-  /// Il canale richiede il PIN adesso? (bloccato da solo, dal suo gruppo o
-  /// da un gruppo per adulti.)
+  /// Does the channel require the PIN now? (blocked by itself, by its group or
+  /// by an adult group.)
   bool requiresPin(ChannelNode c, ChannelLibrary lib) {
     if (!active) return false;
     if (MediaLibrary.isMedia(c)) {
-      // Film ed episodi non stanno nell'albero dei canali.
+      // Films and episodes are not in the channel tree.
       return _lockedSources.contains(c.primary.source.id) ||
           _adult.hasMatch(c.primary.entry.group ?? '');
     }
@@ -260,14 +262,14 @@ class ParentalControl extends ChangeNotifier {
     return _cachedLocked.contains(c.key) || _cachedAdult.contains(c.key);
   }
 
-  /// Il canale va nascosto adesso? (gruppi per adulti con [hideAdult].)
+  /// Must the channel be hidden now? (adult groups with [hideAdult].)
   bool hides(ChannelNode c, ChannelLibrary lib) {
     if (!active || !_hideAdult) return false;
     _refresh(lib);
     return _cachedAdult.contains(c.key);
   }
 
-  /// Il gruppo va nascosto adesso?
+  /// Must the group be hidden now?
   bool hidesGroup(GroupNode g) => active && _hideAdult && isAdultGroup(g);
 
   void _refresh(ChannelLibrary lib) {
@@ -296,7 +298,7 @@ class ParentalControl extends ChangeNotifier {
     _cachedAdult = adult;
   }
 
-  // ------------------------------------------------------------ interni
+  // ---------------------------------------------------------- internals
 
   void _changed({bool save = true}) {
     _cachedFor = null;
@@ -306,7 +308,7 @@ class ParentalControl extends ChangeNotifier {
 
   Future<void> _saving = Future.value();
 
-  /// Attende la fine dei salvataggi in corso.
+  /// Waits for the saves in progress to finish.
   Future<void> flush() => _saving;
 
   Future<void> _save() async {
@@ -330,11 +332,11 @@ class ParentalControl extends ChangeNotifier {
       );
       await tmp.rename(f.path);
     } on FileSystemException {
-      // Non salvato: vale per questa sessione.
+      // Not saved: it holds for this session.
     }
   }
 
-  /// L'impronta si calcola in un altro isolate: l'interfaccia non si ferma.
+  /// The hash is computed in another isolate: the interface does not freeze.
   static Future<List<int>> _derive(String pin, List<int> salt) =>
       Isolate.run(() => pbkdf2(utf8.encode(pin), salt, iterations, 32));
 
@@ -344,11 +346,11 @@ class ParentalControl extends ChangeNotifier {
     for (var i = 0; i < a.length; i++) {
       diff |= a[i] ^ b[i];
     }
-    return diff == 0; // tempo costante
+    return diff == 0; // constant time
   }
 }
 
-/// PBKDF2 con HMAC-SHA256 (RFC 8018).
+/// PBKDF2 with HMAC-SHA256 (RFC 8018).
 @visibleForTesting
 List<int> pbkdf2(List<int> password, List<int> salt, int rounds, int length) {
   final hmac = Hmac(sha256, password);

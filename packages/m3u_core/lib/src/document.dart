@@ -117,7 +117,7 @@ class M3uDocument {
   /// Terminatore di riga prevalente, usato per le righe nuove.
   String eol;
 
-  // ---------------------------------------------------------------- lettura
+  // ---------------------------------------------------------------- reading
 
   /// Solo i canali.
   List<M3uEntry> get entries => nodes.whereType<M3uEntry>().toList();
@@ -229,7 +229,7 @@ class M3uDocument {
     }
   }
 
-  // ------------------------------------------------------------ scrittura
+  // -------------------------------------------------------------- writing
 
   /// Testo completo, senza BOM.
   String toText() {

@@ -7,12 +7,12 @@ import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 
-/// Programmi per la guida a griglia, letti dall'isolate degli archivi a
-/// blocchi di [blockSize] (allineati all'epoca Unix, quindi uguali in ogni
-/// fuso) e tenuti in memoria finché la guida non cambia.
+/// Programmes for the grid guide, read by the databases' isolate in blocks of
+/// [blockSize] (aligned to the Unix epoch, hence equal in every time zone) and
+/// kept in memory until the guide changes.
 ///
-/// Le richieste di un fotogramma si raccolgono e partono insieme: una
-/// chiamata per blocco, con tutti i canali che servono.
+/// The requests of one frame are collected and leave together: one call per
+/// block, with all the channels it takes.
 class GuideData extends ChangeNotifier {
   GuideData(this.backend);
 
@@ -27,11 +27,11 @@ class GuideData extends ChangeNotifier {
   bool _disposed = false;
   var _generation = 0;
 
-  /// Programmi di [key] che si sovrappongono a [[from], [to]), per inizio.
+  /// Programmes of [key] that overlap [[from], [to]), by start.
   ///
-  /// `null` finché nessun blocco dell'intervallo è arrivato (i mancanti si
-  /// chiedono all'isolate e, all'arrivo, si notifica); lista vuota se non
-  /// ci sono programmi.
+  /// `null` until at least one block of the range has arrived (missing ones are
+  /// requested from the isolate and, on arrival, listeners are notified); an
+  /// empty list if there are no programmes.
   List<EpgProgramme>? programmes(NowNextKey key, DateTime from, DateTime to) {
     final first = _block(from), last = _block(to.subtract(_tiny));
     var any = false;
@@ -46,7 +46,7 @@ class GuideData extends ChangeNotifier {
       any = true;
       for (final p in list) {
         final stop = p.stop ?? p.start.add(const Duration(minutes: 30));
-        // Un programma a cavallo di due blocchi compare in entrambi.
+        // A programme across two blocks appears in both.
         if (p.start.isBefore(to) && stop.isAfter(from) && seen.add(p.start)) {
           out.add(p);
         }
@@ -57,7 +57,7 @@ class GuideData extends ChangeNotifier {
     return out;
   }
 
-  /// Dimentica tutto (guida aggiornata).
+  /// Forgets everything (guide updated).
   void clear() {
     _generation++;
     _blocks.clear();
@@ -112,8 +112,8 @@ class GuideData extends ChangeNotifier {
       }
     } on Object catch (e) {
       debugPrint('Guida non disponibile: $e');
-      // Blocco vuoto fino al prossimo aggiornamento della guida: ritentare a
-      // ogni ridisegno farebbe un giro senza fine di richieste.
+      // Block empty until the next guide update: retrying at every redraw would
+      // cause an endless round of requests.
       if (gen == _generation) {
         for (final k in keys) {
           _blocks[(k, block)] = const [];

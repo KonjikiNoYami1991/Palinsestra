@@ -6,9 +6,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 
-/// Un controllo di salute in corso (uno alla volta), avviato a mano dal
-/// gestore delle playlist. Gli esiti si salvano a gruppi nell'archivio,
-/// così un controllo interrotto non perde il lavoro fatto.
+/// A health check in progress (one at a time), started by hand from the
+/// playlist manager. Results are saved to the database in groups, so an
+/// interrupted check does not lose the work done.
 class HealthRun extends ChangeNotifier {
   HealthRun({
     required this.sourceId,
@@ -26,7 +26,7 @@ class HealthRun extends ChangeNotifier {
   final int concurrency;
   final Duration pause;
 
-  /// Esiti di questo giro.
+  /// Results of this round.
   final results = <VariantKey, ProbeResult>{};
   final _pending = <VariantKey, ProbeResult>{};
   StreamHealthChecker? _checker;
@@ -36,7 +36,7 @@ class HealthRun extends ChangeNotifier {
   bool running = false;
   bool stopped = false;
 
-  /// Esiti salvati ogni tanti controlli.
+  /// Results are saved every this many checks.
   static const saveEvery = 10;
 
   Future<void> start() async {
@@ -63,7 +63,7 @@ class HealthRun extends ChangeNotifier {
     }
   }
 
-  /// Ferma il controllo (le richieste già partite finiscono).
+  /// Stops the check (requests already sent run to completion).
   void stop() {
     stopped = true;
     _checker?.cancel();

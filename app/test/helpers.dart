@@ -15,7 +15,7 @@ import 'package:palinsestra/src/stream_stats.dart';
 import 'package:palinsestra/src/tracks.dart';
 import 'package:palinsestra/src/window.dart';
 
-/// Finestra finta: registra le richieste di schermo intero.
+/// Fake window: it records the full-screen requests.
 class FakeWindow implements WindowControl {
   final fullscreen = <bool>[];
 
@@ -54,7 +54,7 @@ class FakeWindow implements WindowControl {
     return mayStayOnTop;
   }
 
-  /// Falso: desktop che non lascia il primo piano alle app (Wayland).
+  /// False: desktop that does not let apps stay on top (Wayland).
   bool mayStayOnTop = true;
 
   final titleBars = <WindowTitleBar>[];
@@ -74,7 +74,7 @@ class FakeWindow implements WindowControl {
   Future<void> setBrightness(double value) async => light = value;
 }
 
-/// Motore finto: registra gli indirizzi aperti, gli errori si iniettano.
+/// Fake engine: it records the addresses opened, errors are injected.
 class FakeEngine implements PlaybackEngine {
   final opened = <String>[];
   final headers = <Map<String, String>>[];
@@ -221,8 +221,8 @@ http://flussi.example/tre
 plugin://plugin.video.wltvhelper/?x=1
 ''';
 
-/// Archivi in memoria nell'isolate di lavoro, cartella temporanea,
-/// portachiavi in memoria (mai su disco).
+/// In-memory databases in the worker isolate, temporary folder, in-memory
+/// keychain (never on disk).
 Future<({Backend backend, Directory dir, File playlistFile})>
 testBackend() async {
   final dir = Directory.systemTemp.createTempSync('app');
@@ -241,16 +241,16 @@ testBackend() async {
   return (backend: backend, dir: dir, playlistFile: file);
 }
 
-/// Importazione da eseguire nell'isolate (closure creata qui, così non
-/// cattura il contesto del test).
+/// Import to run in the isolate (closure created here, so it does not capture
+/// the test's context).
 Future<EpgImportStats> Function(AppServices) importXmltv(String xml) =>
     (s) => s.epg.import(
       'prova',
       const XmltvReader().read(Stream.value(utf8.encode(xml))),
     );
 
-/// XMLTV minimo: (canale, inizio, titolo); ogni programma finisce dove
-/// inizia il successivo.
+/// Minimal XMLTV: (channel, start, title); each programme ends where the next
+/// one begins.
 String xmltv(List<(String, DateTime, String)> items) {
   String t(DateTime d) {
     final u = d.toUtc();
@@ -273,7 +273,7 @@ String xmltv(List<(String, DateTime, String)> items) {
   return (b..write('</tv>')).toString();
 }
 
-/// Attende la prossima notifica di [c].
+/// Waits for the next notification of [c].
 Future<void> untilNotified(Listenable c) {
   final done = Completer<void>();
   void listener() {

@@ -4,14 +4,14 @@ import FlutterMacOS
 import IOKit.pwr_mgt
 
 class MainFlutterWindow: NSWindow {
-  // Canale "palinsestra/window": mini lettore sempre in primo piano.
+  // "palinsestra/window" channel: mini player always on top.
   private var windowChannel: FlutterMethodChannel?
   private var savedFrame: NSRect?
-  // Finestra sopra le altre, scelta dall'utente.
+  // Window above the others, chosen by the user.
   private var alwaysOnTop = false
-  // Secondo clic sulla barra del titolo, in attesa che si alzi il dito.
+  // Second click on the title bar, waiting for the finger to be lifted.
   private var titleBarDoubleClick = false
-  // Schermo acceso durante la visione (0 = nessuna richiesta attiva).
+  // Screen on while watching (0 = no active request).
   private var awakeAssertion: IOPMAssertionID = 0
 
   override func awakeFromNib() {
@@ -55,19 +55,18 @@ class MainFlutterWindow: NSWindow {
     super.awakeFromNib()
   }
 
-  // Il pulsante verde ingrandisce la finestra e basta, senza nascondere Dock
-  // e barra dei menù: macOS lo fa solo con le finestre senza schermo intero.
+  // The green button enlarges the window and nothing else, without hiding Dock and menu bar: macOS
+  // only does that with windows without full screen.
   private func keepZoomButton() {
     collectionBehavior.remove(.fullScreenPrimary)
     collectionBehavior.insert(.fullScreenNone)
-    // Resta affiancabile ad altre finestre.
+    // It can still be tiled with other windows.
     collectionBehavior.insert(.fullScreenAllowsTiling)
   }
 
-  // Doppio clic sulla barra del titolo. Con lo schermo intero tolto e la barra
-  // trasparente AppKit può non farlo: ci pensa l'app, e il doppio clic non
-  // arriva anche a lui, che altrimenti lo disferebbe. Il resto (clic singoli,
-  // trascinamento, pulsanti) non cambia.
+  // Double click on the title bar. With full screen removed and a transparent bar AppKit may not
+  // handle it: the app does, and the double click does not reach AppKit too, which would otherwise
+  // undo it. The rest (single clicks, dragging, buttons) does not change.
   override func sendEvent(_ event: NSEvent) {
     switch event.type {
     case .leftMouseDown:
@@ -87,7 +86,7 @@ class MainFlutterWindow: NSWindow {
     super.sendEvent(event)
   }
 
-  // Sulla barra, ma non sui pulsanti né sul bordo che ridimensiona.
+  // On the bar, but not on the buttons nor on the resizing edge.
   private func isOnTitleBar(_ point: NSPoint) -> Bool {
     if styleMask.contains(.fullScreen) { return false }
     let edge: CGFloat = 4
@@ -105,9 +104,8 @@ class MainFlutterWindow: NSWindow {
     return true
   }
 
-  // Quello scelto in Impostazioni di Sistema › Scrivania e Dock. "Riempi" non
-  // si può chiedere dal programma: ingrandire ha lo stesso effetto, e rifarlo
-  // riporta la finestra com'era.
+  // The one chosen in System Settings › Desktop & Dock. "Fill" cannot be requested by a program:
+  // zooming has the same effect, and doing it again puts the window back as it was.
   private func runTitleBarAction() {
     let defaults = UserDefaults.standard
     let action =
@@ -120,8 +118,8 @@ class MainFlutterWindow: NSWindow {
     }
   }
 
-  // Lo schermo intero del video (tasto F, doppio clic, menù) passa di qui: si
-  // permette solo per quel momento.
+  // The video's full screen (F key, double click, menu) goes through here: it is allowed only for
+  // that moment.
   override func toggleFullScreen(_ sender: Any?) {
     if !styleMask.contains(.fullScreen) {
       collectionBehavior.remove(.fullScreenNone)
@@ -132,12 +130,12 @@ class MainFlutterWindow: NSWindow {
 
   @objc private func didLeaveFullScreen(_ notification: Notification) {
     keepZoomButton()
-    // Anche se si è usciti dal pulsante verde: l'app rimette menù e colonne.
+    // Also if it was left with the green button: the app puts menus and columns back.
     windowChannel?.invokeMethod("leftFullscreen", arguments: nil)
   }
 
-  // Barra del titolo dello stesso colore della pagina, con il canale in
-  // visione. Restano i pulsanti e il trascinamento di macOS.
+  // Title bar in the same colour as the page, with the channel being watched. macOS's buttons and
+  // dragging remain.
   private func setTitleBar(_ bar: [String: Any]) {
     guard let line = bar["line"] as? String,
       let rgb = bar["background"] as? Int,
@@ -146,7 +144,7 @@ class MainFlutterWindow: NSWindow {
     title = line
     titlebarAppearsTransparent = true
     if #available(macOS 11.0, *) { titlebarSeparatorStyle = .none }
-    // Il colore del testo e dei pulsanti segue l'aspetto chiaro o scuro.
+    // The colour of text and buttons follows the light or dark appearance.
     appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     backgroundColor = NSColor(
       srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255,
@@ -154,13 +152,13 @@ class MainFlutterWindow: NSWindow {
       blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
   }
 
-  // Il mini lettore è sempre in primo piano: lì la scelta vale dopo.
+  // The mini player is always on top: there the choice applies later.
   private func setAlwaysOnTop(_ on: Bool) {
     alwaysOnTop = on
     if savedFrame == nil { level = on ? .floating : .normal }
   }
 
-  // Niente salvaschermo né stop dello schermo mentre si guarda.
+  // No screen saver or display sleep while watching.
   private func setKeepAwake(_ on: Bool) {
     if on, awakeAssertion == 0 {
       var id: IOPMAssertionID = 0
@@ -175,8 +173,8 @@ class MainFlutterWindow: NSWindow {
     }
   }
 
-  // Finestra 16:9 piccola sopra le altre, in basso a destra dello schermo;
-  // poi ritorno alla posizione e alla dimensione di prima.
+  // Small 16:9 window above the others, at the bottom right of the screen; then back to the
+  // previous position and size.
   private func setMiniPlayer(_ on: Bool) {
     if on, savedFrame == nil {
       if styleMask.contains(.fullScreen) { toggleFullScreen(nil) }

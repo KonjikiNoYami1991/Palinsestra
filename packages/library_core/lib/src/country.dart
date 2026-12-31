@@ -3,8 +3,8 @@
 
 import 'model.dart';
 
-/// Paesi riconosciuti: codice ISO in minuscolo → nomi in minuscolo, il primo
-/// in italiano.
+/// Recognised countries: lower-case ISO code → names in lower case, the first
+/// one in Italian.
 const _countries = {
   'al': ['albania', 'shqiperia'],
   'at': ['austria', 'osterreich'],
@@ -54,16 +54,16 @@ const _countries = {
   'us': ['stati uniti', 'united states', 'usa'],
 };
 
-/// Sigle che nei link non sono quasi mai il Paese (`.is`, `.in`…).
+/// Codes that in links are almost never the country (`.is`, `.in`…).
 const _doubtfulDomains = {'in', 'is', 'md', 'sm'};
 
-/// Broadcaster dei link WorldLiveTV, che non portano altri indizi.
+/// Broadcasters of WorldLiveTV links, which carry no other clues.
 const _broadcasters = {'rai': 'it', 'mediaset': 'it', 'la7': 'it', 'rsi': 'ch'};
 
-/// Codici dei Paesi che l'app conosce.
+/// Codes of the countries the app knows.
 Iterable<String> get knownCountries => _countries.keys;
 
-/// Nome in italiano, per l'interfaccia.
+/// Name in Italian, for the interface.
 String countryName(String code) =>
     (_countries[code]?.first ?? code.toUpperCase())
         .split(' ')
@@ -76,7 +76,7 @@ String? _code(String text) {
   return _countries.containsKey(c) ? c : null;
 }
 
-/// Paesi nominati per intero in [text].
+/// Countries named in full in [text].
 Set<String> _named(String text) {
   const from = 'àáâäèéêëìíòóôöùúûüçñ', to = 'aaaaeeeeiioooouuuucn';
   final plain =
@@ -90,10 +90,10 @@ Set<String> _named(String text) {
   };
 }
 
-/// Di che Paese è un canale, dagli indizi della playlist: `tvg-country`, la
-/// fine del `tvg-id` (`Rai1.it`), il broadcaster WorldLiveTV, una sigla
-/// davanti al nome (`IT: Rai 1`), il gruppo e infine il dominio. Vuoto = non
-/// si sa.
+/// Which country a channel is from, from the playlist's clues: `tvg-country`,
+/// the end of the `tvg-id` (`Rai1.it`), the WorldLiveTV broadcaster, a code in
+/// front of the name (`IT: Rai 1`), the group and finally the domain. Empty =
+/// unknown.
 Set<String> countriesOf(ChannelVariant v) {
   final declared = {
     for (final c in (v.entry.attribute('tvg-country') ?? '').split(
@@ -126,8 +126,8 @@ Set<String> countriesOf(ChannelVariant v) {
   return const {};
 }
 
-/// Di che Paese è una VPN, dal nome e dal server (`ch305.esempio.com`,
-/// `it-mil.esempio.com`). È un'ipotesi: l'utente la può correggere.
+/// Which country a VPN is from, from its name and server (`ch305.esempio.com`,
+/// `it-mil.esempio.com`). It is a guess: the user can correct it.
 String? countryOfVpn(String name, String endpoint) {
   final short = RegExp(r'^([a-z]{2})(?=\d|[-_. ]|$)', caseSensitive: false);
   for (final text in [endpoint, name]) {

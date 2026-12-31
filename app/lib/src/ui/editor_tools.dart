@@ -8,16 +8,15 @@ import '../library_controller.dart';
 import 'export_dialog.dart';
 import 'version_history_page.dart';
 
-/// Strumenti dell'editor delle figlie: vista grezza, abbinamento alla guida,
-/// cronologia delle versioni.
+/// Tools of the child editor: raw view, guide matching, version history.
 
-// Costruite fuori dai widget: vanno nel processo in background.
+// Built outside the widgets: they go to the background process.
 void Function(DerivedState) _applyRaw(String text) =>
     (s) => s.applyRawText(text);
 void Function(DerivedState) _setTvgIds(Map<int, String> ids) =>
     (s) => s.setTvgIds(ids);
 
-/// Menu "Strumenti" della scheda Editor.
+/// "Tools" menu of the Editor tab.
 class EditorToolsMenu extends StatelessWidget {
   const EditorToolsMenu({
     super.key,
@@ -78,10 +77,10 @@ void _say(BuildContext context, String text) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(text)));
 
-// ------------------------------------------------------------ vista grezza
+// ---------------------------------------------------------------- raw view
 
-/// Il testo della figlia, modificabile a mano. "Applica" lo rilegge: le voci
-/// rimaste uguali (o con lo stesso stream) continuano a seguire la madre.
+/// The child's text, editable by hand. "Apply" reads it again: entries that
+/// stayed the same (or with the same stream) keep following the parent.
 class RawTextPage extends StatefulWidget {
   const RawTextPage(this.library, this.source, {super.key});
 
@@ -192,7 +191,7 @@ class _RawTextPageState extends State<RawTextPage> {
   );
 }
 
-// ------------------------------------------------------ abbinamento guida
+// --------------------------------------------------------- guide matching
 
 class _GuideMatchDialog extends StatefulWidget {
   const _GuideMatchDialog(this.library, this.source);

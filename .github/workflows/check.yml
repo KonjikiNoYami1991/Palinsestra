@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Controllo dei pacchetti Dart: formato + analisi + test tramite tools/check.sh.
-# Controlla solo i pacchetti modificati; se cambiano tools/, third_party/ o i workflow, li controlla tutti.
+# Checks for the Dart packages: format + analysis + tests through tools/check.sh.
+# Only changed packages are checked; if tools/, third_party/ or the workflows change, all of them are.
 name: check
 
-# Solo avvio a mano, per non mandare una mail a ogni push fallito. Il repository è pubblico: i runner standard sono
-# gratuiti. Per riaccendere i controlli automatici togli il «# » alle righe qui sotto.
+# Manual start only, so that a failed push does not send an email every time. The repository is public: standard
+# runners are free. To turn automatic checks back on, remove the "# " from the lines below.
 on:
   # push:
   #   branches: [main]

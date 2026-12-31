@@ -4,14 +4,14 @@
 
 #include <gtk/gtk.h>
 
-// Niente salvaschermo né sospensione mentre si guarda.
+// No screen saver or suspension while watching.
 //
-// Nessuna strada vale per tutti i desktop, quindi si percorrono tutte: chiedere
-// due volte la stessa cosa non fa danni.
-// - sessione (GTK): GNOME, Cinnamon, MATE, Budgie;
-// - servizi freedesktop su D-Bus: KDE Plasma, Xfce, LXQt e altri;
-// - protocollo idle-inhibit di Wayland: Sway, Hyprland, COSMIC, KWin, Mutter…;
-// - azzeramento dell'inattività di X11: i3, Openbox e simili, senza servizi.
+// No single way works for all desktops, so all are taken: asking for the same thing twice does no
+// harm.
+// - session (GTK): GNOME, Cinnamon, MATE, Budgie;
+// - freedesktop services on D-Bus: KDE Plasma, Xfce, LXQt and others;
+// - Wayland's idle-inhibit protocol: Sway, Hyprland, COSMIC, KWin, Mutter…;
+// - resetting X11's idle time: i3, Openbox and the like, without services.
 void keep_awake_set(GtkApplication* application, GtkWindow* window,
                     gboolean on);
 

@@ -6,14 +6,14 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:stream_core/stream_core.dart';
 
-/// Com'è il flusso registrato fin qui: giudizio scritto (non solo a colori),
-/// velocità, tratti persi e una linea del tempo con i buchi.
+/// How the stream recorded so far is doing: a written verdict (not only
+/// colours), speed, lost stretches and a timeline with the gaps.
 class RecordingHealthView extends StatelessWidget {
   const RecordingHealthView({super.key, required this.recording, this.free});
 
   final Recording recording;
 
-  /// Byte liberi su disco oltre la riserva, per dire quanto ci sta ancora.
+  /// Free bytes on disk beyond the reserve, to say how much still fits.
   final int? free;
 
   static String _mbit(int bits) =>
@@ -129,7 +129,7 @@ class _HolesPainter extends CustomPainter {
     final paint = Paint()..color = missing;
     for (final h in holes) {
       final a = x(h.at);
-      // Anche un buco breve si deve vedere.
+      // Even a short gap must be visible.
       final b = max(a + 3, x(h.at.add(h.length)));
       canvas.drawRect(Rect.fromLTRB(a, 0, b, size.height), paint);
     }

@@ -7,20 +7,20 @@ import 'package:m3u_core/m3u_core.dart';
 import 'package:xml/xml.dart' show XmlException;
 import 'package:xml/xml_events.dart';
 
-/// Liste di canali in JSON e XML, trasformate in M3U: da lì in poi sono
-/// playlist come le altre.
+/// Channel lists in JSON and XML, turned into M3U: from there on they are
+/// playlists like the others.
 ///
-/// - **JSON:** JSPF, W3U, l'elenco dei flussi di iptv-org, l'esportazione di
-///   Palinsestra e in genere un elenco di oggetti con nome e indirizzo.
-/// - **XML:** XSPF (con le estensioni di VLC) e gli elenchi di `<channel>`,
-///   `<item>` o `<station>` con nome e indirizzo.
+/// - **JSON:** JSPF, W3U, iptv-org's list of streams, Palinsestra's export and
+///   in general a list of objects with name and address.
+/// - **XML:** XSPF (with VLC's extensions) and lists of `<channel>`, `<item>`
+///   or `<station>` with name and address.
 ///
-/// Il contenuto viene da fuori: le entità XML esterne non si leggono, i link
-/// ad altre liste non si seguono, e un valore non può aggiungere righe M3U.
-/// Le stesse regole valgono per la TV LG (`tv/webos/service/foreign.js`), con
-/// gli stessi casi di prova (`test/foreign_lists.json`).
+/// The content comes from outside: external XML entities are not read, links to
+/// other lists are not followed, and a value cannot add M3U lines. The same
+/// rules apply to the LG TV (`tv/webos/service/foreign.js`), with the same test
+/// cases (`test/foreign_lists.json`).
 abstract final class ForeignList {
-  /// Estensioni dei file di playlist che si possono aprire, M3U compreso.
+  /// Extensions of the playlist files that can be opened, M3U included.
   static const extensions = [
     'm3u',
     'm3u8',
@@ -31,7 +31,7 @@ abstract final class ForeignList {
     'xml',
   ];
 
-  /// Oltre non è una lista: è un contenuto fatto per bloccare chi legge.
+  /// Beyond this it is not a list: it is content made to hang whoever reads it.
   static const _maxDepth = 32;
 
   static const _containers = {
@@ -88,9 +88,9 @@ abstract final class ForeignList {
   static final _quality = RegExp(r'^\d{3,4}[pi]$');
   static final _comma = RegExp(r'"(?:\\.|[^"\\])*"|,(?=\s*[\]}])');
 
-  /// L'M3U ricavato da [data], o `null` se non è JSON né XML. [base] è
-  /// l'indirizzo della lista, per gli indirizzi relativi di XSPF e JSPF.
-  /// Lancia [FormatException], col motivo da mostrare, se non è una lista.
+  /// The M3U derived from [data], or `null` if it is neither JSON nor XML.
+  /// [base] is the list's address, for the relative addresses of XSPF and JSPF.
+  /// Throws [FormatException], with the reason to show, if it is not a list.
   static String? toM3u(List<int> data, {Uri? base}) {
     final head = latin1
         .decode(data.take(512).toList(), allowInvalid: true)
@@ -129,7 +129,7 @@ abstract final class ForeignList {
       root = jsonDecode(text);
     } on FormatException {
       try {
-        // Le liste scritte a mano hanno spesso una virgola di troppo.
+        // Lists written by hand often have one comma too many.
         root = jsonDecode(
           text.replaceAllMapped(_comma, (m) => m[0] == ',' ? '' : m[0]!),
         );
@@ -181,7 +181,7 @@ abstract final class ForeignList {
       }
       return;
     }
-    // JSPF: `location` è un elenco di indirizzi dello stesso brano.
+    // JSPF: `location` is a list of addresses of the same track.
     final location = item['location'];
     final track = location is List;
     final url = track
@@ -189,8 +189,8 @@ abstract final class ForeignList {
         : _first(item, _url);
     final name = _first(item, _name);
     if (url == null || (name == null && !track)) return;
-    // Un gruppo con un indirizzo è un'altra lista; `embed` e `isHost` sono
-    // pagine web (W3U).
+    // A group with an address is another list; `embed` and `isHost` are web
+    // pages (W3U).
     if (isGroup ||
         [
           'embed',
@@ -214,7 +214,7 @@ abstract final class ForeignList {
       ].join(' '),
       url: url,
       relative: track,
-      // I secondi di M3U sono millisecondi in JSPF.
+      // M3U's seconds are milliseconds in JSPF.
       duration: switch (item['duration']) {
         final num n when n.isFinite => track ? n ~/ 1000 : n.toInt(),
         final String s => int.tryParse(s),
@@ -251,7 +251,7 @@ abstract final class ForeignList {
   static String? _first(Map<String, Object?> map, List<String> keys) =>
       keys.map((k) => _text(map[k])).nonNulls.firstOrNull;
 
-  /// Testi e numeri interi; il resto non è un valore usabile.
+  /// Texts and integers; anything else is not a usable value.
   static String? _text(Object? v) {
     final s = switch (v) {
       final String s => clean(s),
@@ -261,7 +261,7 @@ abstract final class ForeignList {
     return s.isEmpty ? null : s;
   }
 
-  /// Una riga sola, senza caratteri di controllo.
+  /// A single line, without control characters.
   static String clean(String s) =>
       s.replaceAll(_breaks, ' ').replaceAll(_spaces, ' ').trim();
 
@@ -271,7 +271,7 @@ abstract final class ForeignList {
     final stack = <_Element>[];
     final found = <_Element>[];
     final categories = <String, String>{};
-    // Cartelle di VLC: `tid` di ogni voce → cartella.
+    // VLC folders: `tid` of each entry → folder.
     final folders = <String, String>{};
     var xspf = false;
     var ended = false;
@@ -307,7 +307,7 @@ abstract final class ForeignList {
         found.add(e);
         return;
       }
-      // Le estensioni di VLC stanno in `<extension>`, dentro la voce.
+      // VLC's extensions are in `<extension>`, inside the entry.
       final target = parent.name == 'extension' && stack.length > 1
           ? stack[stack.length - 2]
           : parent;
@@ -407,13 +407,13 @@ final class _Element {
 
   final String name;
 
-  /// Attributi e figli di solo testo; tra due uguali vale il primo.
+  /// Attributes and text-only children; between two equal ones the first wins.
   final Map<String, String> values;
   final options = <String>[];
   final text = StringBuffer();
 }
 
-/// Scrive l'M3U: ogni valore passa da qui, già su una riga sola.
+/// Writes the M3U: every value goes through here, already on a single line.
 final class _Writer {
   _Writer(this.base);
 
@@ -422,7 +422,7 @@ final class _Writer {
   Map<String, String> header = const {};
   int count = 0;
 
-  /// Voci che non sono flussi: pagine web, link ad altre liste.
+  /// Entries that are not streams: web pages, links to other lists.
   int skipped = 0;
 
   void add({
@@ -456,7 +456,8 @@ final class _Writer {
       if (group != null && group.isNotEmpty) 'group-title': group,
     };
     attributes.forEach((k, v) => all[k] = v);
-    // User-Agent e Referer nella forma più comune, il resto nel suffisso `|`.
+    // User-Agent and Referer in their most common form, the rest in the `|`
+    // suffix.
     final options = {...vlc};
     final suffix = <String>[];
     headers.forEach((k, v) {

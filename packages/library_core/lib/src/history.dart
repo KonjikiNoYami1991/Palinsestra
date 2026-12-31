@@ -9,20 +9,20 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-/// Di che cosa si tiene la cronologia.
+/// What the history is kept of.
 enum HistoryScope {
-  /// Contenuto di una playlist modificabile (l'editor).
+  /// Content of an editable playlist (the editor).
   editor,
 
-  /// Nome, link, gruppi e canali scelti, regole di una playlist.
+  /// Name, link, chosen groups and channels, rules of a playlist.
   playlist,
 
-  /// Ordine di playlist, gruppi e canali, con i numeri: vale per tutta la
-  /// lista dei canali.
+  /// Order of playlists, groups and channels, with the numbers: it applies to
+  /// the whole channel list.
   order,
 }
 
-/// Una versione della cronologia, senza il suo contenuto.
+/// A version of the history, without its content.
 final class HistoryVersion {
   const HistoryVersion({
     required this.id,
@@ -39,66 +39,66 @@ final class HistoryVersion {
 
   final int id;
 
-  /// Prima e ultima modifica del gruppo.
+  /// First and last edit of the group.
   final DateTime at;
   final DateTime until;
 
-  /// Che cosa si è fatto, senza ripetizioni (al più [HistoryStore.maxLabels]).
+  /// What was done, without repetitions (at most [HistoryStore.maxLabels]).
   final List<String> labels;
 
-  /// Quante modifiche contiene.
+  /// How many edits it contains.
   final int edits;
 
-  /// Dispositivo o utente (`null` = non si sa).
+  /// Device or user (`null` = unknown).
   final String? author;
 
-  /// Nome dato dall'utente: una versione con un nome non si cancella da sola.
+  /// Name given by the user: a version with a name is not deleted by itself.
   final String? name;
 
-  /// Fatta dal programma (per esempio seguendo la playlist di partenza).
+  /// Made by the program (for example while following the parent playlist).
   final bool auto;
 
-  /// È com'è adesso.
+  /// It is how things are now.
   final bool current;
 
-  /// Canali, se ha senso contarli.
+  /// Channels, if counting them makes sense.
   final int? entries;
 
   String get title => labels.isEmpty ? 'Modifica' : labels.first;
   int get more => edits > 1 ? edits - 1 : 0;
 }
 
-/// Cronologia delle versioni, dentro l'archivio della libreria.
+/// Version history, inside the library database.
 ///
-/// Ogni versione è lo stato **dopo** un gruppo di modifiche ravvicinate della
-/// stessa persona. I contenuti sono divisi in pezzi compressi, salvati una
-/// volta sola: cambiare un canale in un listone costa pochi KB. Tutto avviene
-/// nella transazione della modifica: o ci sono tutt'e due, o nessuna.
+/// Each version is the state **after** a group of closely spaced edits by the
+/// same person. The contents are split into compressed chunks, saved only once:
+/// changing one channel in a huge list costs a few KB. Everything happens in
+/// the edit's transaction: either both are there, or neither.
 ///
-/// L'ultima versione può essere "aperta": il suo contenuto è quello in uso, e
-/// si salva solo quando comincia la versione dopo.
+/// The last version can be "open": its content is the one in use, and it is
+/// saved only when the next version begins.
 final class HistoryStore {
   HistoryStore(this._db, this._now);
 
   final Database _db;
   final DateTime Function() _now;
 
-  /// Chi sta facendo le modifiche.
+  /// Who is making the edits.
   String? author;
 
-  /// Le modifiche più vicine di così stanno nella stessa versione…
+  /// Edits closer than this go in the same version…
   static const pause = Duration(minutes: 10);
 
-  /// …finché il gruppo non dura troppo.
+  /// …as long as the group does not last too long.
   static const longest = Duration(minutes: 30);
   static const maxLabels = 12;
 
-  /// Le più recenti si tengono tutte per [keepAll]; poi una al giorno per un
-  /// mese, una alla settimana per un anno, una al mese.
+  /// The most recent ones are all kept for [keepAll]; then one a day for a
+  /// month, one a week for a year, one a month.
   static const keepAll = Duration(days: 2);
   static const maxRecent = 100;
 
-  /// Spazio massimo, se l'utente non dice altro.
+  /// Maximum space, unless the user says otherwise.
   static const defaultLimitMb = 200;
 
   static const schema = '''
@@ -125,11 +125,11 @@ final class HistoryStore {
         );
         ''';
 
-  // --------------------------------------------------------------- scrittura
+  // ----------------------------------------------------------------- writing
 
-  /// Segna una modifica che sta per avvenire. [live] dà il contenuto com'è
-  /// **prima** di lei: si legge solo se comincia una versione nuova. Con
-  /// [alone] la modifica ha una versione tutta sua.
+  /// Records an edit about to happen. [live] gives the content as it is
+  /// **before** it: it is read only if a new version begins. With [alone] the
+  /// edit has a version all of its own.
   void touch(
     HistoryScope scope,
     String target,
@@ -147,7 +147,7 @@ final class HistoryStore {
       return;
     }
     if (last == null) {
-      // Com'era prima che la cronologia cominciasse.
+      // How it was before the history began.
       if (live() case final parts?) {
         _insert(
           scope,
@@ -180,8 +180,8 @@ final class HistoryStore {
     _prune(scope, target, now);
   }
 
-  /// Segna una modifica già fatta a un contenuto piccolo: da [before] ad
-  /// [after] (`null` = non esisteva). Se sono uguali non fa niente.
+  /// Records an edit already made to a small content: from [before] to [after]
+  /// (`null` = it did not exist). If they are equal it does nothing.
   void record(
     HistoryScope scope,
     String target,
@@ -225,7 +225,7 @@ final class HistoryStore {
     final since = now.difference(_time(last['until']));
     if (since.isNegative || since > pause) return false;
     if (now.difference(_time(last['at'])) > longest) return false;
-    // Una playlist appena creata si riempie da sola: è la stessa cosa.
+    // A playlist just created fills up by itself: it is the same thing.
     if (auto && last['entries'] == 0) return true;
     return (last['auto'] == 1) == auto && (auto || last['author'] == author);
   }
@@ -240,8 +240,8 @@ final class HistoryStore {
         now.millisecondsSinceEpoch,
         jsonEncode(labels),
         entries,
-        // Una playlist appena riempita resta una versione a sé: è il punto di
-        // partenza a cui si vuole poter tornare.
+        // A playlist just filled stays a version of its own: it is the starting
+        // point one wants to be able to go back to.
         last['entries'] == 0 ? 1 : 0,
         last['id'],
       ],
@@ -278,7 +278,7 @@ final class HistoryStore {
     );
   }
 
-  /// Porta qui una versione salvata da un'edizione precedente del programma.
+  /// Brings here a version saved by an earlier edition of the program.
   void import(
     HistoryScope scope,
     String target,
@@ -297,7 +297,7 @@ final class HistoryStore {
     sealed: true,
   );
 
-  /// Dà un nome alla versione [id], che da allora resta (`null` lo toglie).
+  /// Gives version [id] a name, and from then on it stays (`null` removes it).
   void rename(int id, String? name) {
     final text = name?.trim() ?? '';
     _db.execute('UPDATE history_version SET name = ? WHERE id = ?', [
@@ -310,7 +310,7 @@ final class HistoryStore {
     ]);
   }
 
-  /// Toglie tutta la cronologia di [target].
+  /// Removes the whole history of [target].
   void forget(HistoryScope scope, String target) {
     for (final r in _db.select(
       'SELECT id, parts FROM history_version WHERE scope = ? AND target = ?',
@@ -320,9 +320,9 @@ final class HistoryStore {
     }
   }
 
-  // ----------------------------------------------------------------- lettura
+  // ----------------------------------------------------------------- reading
 
-  /// Versioni di [target], dalla più recente.
+  /// Versions of [target], most recent first.
   List<HistoryVersion> versions(HistoryScope scope, String target) => [
     for (final (i, r) in _db.select(
       'SELECT id, at, until, labels, edits, author, name, auto, entries '
@@ -343,8 +343,9 @@ final class HistoryStore {
       ),
   ];
 
-  /// Contenuto della versione [id] di [target]. `null` se non c'è più; una
-  /// lista vuota se è quella in uso, che va letta da dove sta.
+  /// Content of version [id] of [target]. `null` if it no longer exists; an
+  /// empty list if it is the one in use, which must be read from where it
+  /// lives.
   List<Uint8List>? content(HistoryScope scope, String target, int id) {
     final r = _db.select(
       'SELECT parts FROM history_version '
@@ -356,7 +357,7 @@ final class HistoryStore {
     return parts == null ? const [] : _load(parts);
   }
 
-  /// Etichetta e data di una versione, per dire da dove si è ripristinato.
+  /// Label and date of a version, to say what was restored.
   DateTime? timeOf(int id) {
     final r = _db.select('SELECT until FROM history_version WHERE id = ?', [
       id,
@@ -373,9 +374,9 @@ final class HistoryStore {
   static DateTime _time(Object? v) =>
       DateTime.fromMillisecondsSinceEpoch(v! as int);
 
-  // ------------------------------------------------------------------ spazio
+  // ------------------------------------------------------------------- space
 
-  /// Spazio occupato, in byte.
+  /// Space taken, in bytes.
   int get size =>
       _db
               .select(
@@ -387,7 +388,7 @@ final class HistoryStore {
 
   static const _limitKey = 'historyLimitMb';
 
-  /// Spazio massimo in MB.
+  /// Maximum space in MB.
   int get limitMb {
     final r = _db.select('SELECT value FROM setting WHERE key = ?', [
       _limitKey,
@@ -405,7 +406,7 @@ final class HistoryStore {
     _fit();
   }
 
-  /// Sfoltisce le versioni vecchie di [target], poi rispetta lo spazio.
+  /// Thins out the old versions of [target], then respects the space limit.
   void _prune(HistoryScope scope, String target, DateTime now) {
     final rows = _db.select(
       'SELECT id, until, name, parts FROM history_version '
@@ -414,7 +415,7 @@ final class HistoryStore {
     );
     final seen = <String>{};
     for (final (i, r) in rows.indexed) {
-      // La prima è quella in uso; quelle con un nome restano sempre.
+      // The first is the one in use; those with a name always stay.
       if (i == 0 || r['name'] != null) continue;
       final t = _time(r['until']);
       final age = now.difference(t);
@@ -433,8 +434,8 @@ final class HistoryStore {
     _fit();
   }
 
-  /// Oltre il limite escono le versioni più vecchie senza nome, mai quelle in
-  /// uso.
+  /// Beyond the limit the oldest versions without a name go, never those in
+  /// use.
   void _fit() {
     final limit = limitMb * 1024 * 1024;
     var used = size;
@@ -455,9 +456,10 @@ final class HistoryStore {
     if (r['parts'] case final Uint8List parts) _release(parts);
   }
 
-  // ------------------------------------------------------------------- pezzi
+  // ------------------------------------------------------------------ chunks
 
-  // Una versione è: numero di parti, e per ognuna numero di pezzi e impronte.
+  // A version is: number of parts, and for each one the number of chunks and
+  // their hashes.
   static const _hash = 16;
 
   Uint8List _store(List<List<int>> parts) {
@@ -542,15 +544,15 @@ final class HistoryStore {
   }
 
   static final _gear = () {
-    // Valori fissi: con altri, i pezzi già salvati non si ritroverebbero.
+    // Fixed values: with others, the chunks already saved would not be found.
     final r = Random(20261228);
     return Uint32List.fromList([
       for (var i = 0; i < 256; i++) r.nextInt(1 << 32),
     ]);
   }();
 
-  /// Divide [bytes] dove lo dice il contenuto e non la posizione: così una
-  /// riga aggiunta in cima cambia un pezzo solo, non tutti.
+  /// Splits [bytes] where the content says so and not the position: this way a
+  /// line added at the top changes a single chunk, not all of them.
   static List<Uint8List> splitContent(Uint8List bytes) {
     const least = 4 << 10, most = 64 << 10, mask = 0x3fff;
     final out = <Uint8List>[];

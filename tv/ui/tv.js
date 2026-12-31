@@ -140,7 +140,7 @@ async function get(path) {
   return r.json();
 }
 
-// ------------------------------------------------------------ collegamento
+// ----------------------------------------------------------------- linking
 
 let pairingNow = false;
 async function pair() {
@@ -743,7 +743,7 @@ $('bar-image').onload = () => { $('bar-logo').classList.toggle('light', isDark($
 $('bar-image').onerror = () => { $('bar-logo').classList.remove('light'); $('bar-image').hidden = true; $('bar-letters').hidden = false; };
 $('bar-buttons').addEventListener('click', (e) => { const i = e.target.dataset.action; if (i !== undefined) { action = Number(i); barKey('ok'); } });
 
-// -------------------------------------------------------------- telecomando
+// ----------------------------------------------------------- remote control
 
 function show(name) {
   view = name;

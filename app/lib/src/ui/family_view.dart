@@ -6,24 +6,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library_controller.dart';
 
-/// Playlist derivate ("figlie") nell'interfaccia: albero del gestore,
-/// creazione di una figlia, scheda "Famiglia" e scelta di cosa togliere
-/// dalle figlie quando si elimina una madre.
+/// Derived playlists ("children") in the interface: tree of the manager,
+/// creating a child, "Family" tab and choice of what to remove from the
+/// children when a parent is deleted.
 
-/// Una riga dell'albero delle playlist.
+/// A row of the playlist tree.
 typedef FamilyRow = ({
   PlaylistSource source,
   int depth,
 
-  /// Nomi delle altre madri (una figlia con più madri compare sotto ognuna).
+  /// Names of the other parents (a child with several parents appears under
+  /// each).
   List<String> alsoFrom,
 
-  /// Prima volta che la playlist compare nell'albero.
+  /// First time the playlist appears in the tree.
   bool first,
 });
 
-/// Albero delle playlist: le figlie sotto ogni loro madre, rientrate,
-/// ricorsivamente; l'ordine resta quello dell'elenco (= priorità).
+/// Playlist tree: children under each of their parents, indented, recursively;
+/// the order stays that of the list (= priority).
 List<FamilyRow> familyTree(
   List<PlaylistSource> sources,
   Map<String, Set<String>> parentsOf,
@@ -49,7 +50,7 @@ List<FamilyRow> familyTree(
       alsoFrom: via == null ? const [] : others,
       first: seen.add(s.id),
     ));
-    if (!path.add(s.id)) return; // difesa: niente cicli infiniti
+    if (!path.add(s.id)) return; // defence: no endless loops
     for (final c in children[s.id] ?? const <PlaylistSource>[]) {
       visit(c, depth + 1, s.id, {...path});
     }
@@ -62,15 +63,15 @@ List<FamilyRow> familyTree(
   return rows;
 }
 
-/// Nome proposto per una figlia di [parents].
+/// Suggested name for a child of [parents].
 String defaultChildName(List<String> parents) => parents.isEmpty
     ? 'Nuova playlist'
     : parents.length == 1
     ? 'Copia di ${parents.single}'
     : 'Mix: ${parents.join(' + ')}';
 
-/// Dialogo "Crea una figlia": nome, madri, canali nuovi per madre, segue o
-/// copia ferma. Restituisce l'id della figlia creata.
+/// "Create a child" dialog: name, parents, new channels per parent, following
+/// or frozen copy. Returns the id of the child created.
 Future<String?> showCreateChildDialog(
   BuildContext context,
   LibraryController library, {
@@ -218,7 +219,7 @@ class _CreateChildDialogState extends State<_CreateChildDialog> {
   }
 }
 
-/// Scelta di cosa fare dei canali nuovi di una madre.
+/// Choice of what to do with a parent's new channels.
 class _PolicyPicker extends StatelessWidget {
   const _PolicyPicker({
     super.key,
@@ -245,7 +246,7 @@ class _PolicyPicker extends StatelessWidget {
   );
 }
 
-/// Coppia di pulsanti "approva / ignora" per più voci insieme.
+/// Pair of "approve / ignore" buttons for several entries at once.
 class _BulkButtons extends StatelessWidget {
   const _BulkButtons({
     required this.keyPrefix,
@@ -281,11 +282,11 @@ class _BulkButtons extends StatelessWidget {
   );
 }
 
-// ------------------------------------------------------------ eliminazione
+// ---------------------------------------------------------------- deletion
 
-/// Conferma l'eliminazione di [source]. Se ha figlie, chiede per ognuna
-/// quali canali venuti da lei togliere (gli altri restano come copie
-/// autonome). Restituisce `true` se ha eliminato.
+/// Confirms the deletion of [source]. If it has children, it asks for each
+/// which channels that came from it to remove (the others stay as independent
+/// copies). Returns `true` if it deleted.
 Future<bool> confirmRemoveSource(
   BuildContext context,
   LibraryController library,
@@ -320,7 +321,7 @@ class _RemoveDialog extends StatefulWidget {
 }
 
 class _RemoveDialogState extends State<_RemoveDialog> {
-  /// Figlia → voci da togliere (le altre restano, autonome).
+  /// Child → entries to remove (the others stay, independent).
   late final Map<String, Set<int>> _remove = {
     for (final c in widget.entries.keys) c: <int>{},
   };
@@ -409,11 +410,11 @@ class _RemoveDialogState extends State<_RemoveDialog> {
   }
 }
 
-// --------------------------------------------------------- scheda Famiglia
+// -------------------------------------------------------------- Family tab
 
-/// Scheda "Famiglia": madri e figlie di una playlist; per una figlia anche
-/// segue/ferma, aggiornamento dalle madri, canali da approvare, sparite e
-/// conflitti.
+/// "Family" tab: parents and children of a playlist; for a child also
+/// following/frozen, update from the parents, channels to approve, missing ones
+/// and conflicts.
 class FamilyView extends StatelessWidget {
   const FamilyView({super.key, required this.library, required this.source});
 
@@ -651,7 +652,7 @@ class FamilyView extends StatelessWidget {
     const Divider(height: 32),
   ];
 
-  /// Voci in attesa per gruppo (con il loro indice), nell'ordine.
+  /// Pending entries by group (with their index), in order.
   static Map<
     String?,
     List<(int, ({String parentId, String title, String? group}))>

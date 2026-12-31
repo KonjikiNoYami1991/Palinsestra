@@ -20,8 +20,8 @@ import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 
 /**
- * La pagina locale del lettore nella WebView di sistema: canali protetti, col suo modulo DRM, e
- * lettori ufficiali di YouTube e Twitch (`interactive`: tocchi e tasti vanno alla pagina).
+ * The player's local page in the system WebView: protected channels, with its DRM module, and
+ * the official YouTube and Twitch players (`interactive`: taps and keys go to the page).
  */
 class DrmViewFactory : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
@@ -30,7 +30,7 @@ class DrmViewFactory : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
         }
 }
 
-/** Apre [uri] nell'app che lo gestisce o nel browser; `false` = nessuna app lo apre. */
+/** Opens [uri] in the app that handles it or in the browser; `false` = no app opens it. */
 fun openOutside(context: Context, uri: Uri): Boolean {
     if (uri.scheme != "https") return false
     return try {
@@ -52,7 +52,7 @@ private class DrmView(context: Context, address: String, interactive: Boolean) :
     private val web = WebView(context).apply {
         setBackgroundColor(Color.BLACK)
         if (!interactive) {
-            // Tocchi e telecomando restano ai comandi dell'app.
+            // Touch and remote control stay with the app's controls.
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
@@ -61,8 +61,8 @@ private class DrmView(context: Context, address: String, interactive: Boolean) :
         settings.allowFileAccess = false
         settings.allowContentAccess = false
         webViewClient = object : WebViewClient() {
-            // Solo la nostra pagina, con dentro il lettore ufficiale. I link toccati (es. «Guarda su
-            // YouTube») si aprono nella loro app o nel browser.
+            // Only our own page, with the official player inside. Tapped links (e.g. "Watch on
+            // YouTube") open in their app or in the browser.
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest,
@@ -75,7 +75,7 @@ private class DrmView(context: Context, address: String, interactive: Boolean) :
             }
         }
         webChromeClient = object : WebChromeClient() {
-            // Il modulo DRM chiede il permesso di usare l'identificativo protetto del dispositivo.
+            // The DRM module asks for permission to use the device's protected identifier.
             override fun onPermissionRequest(request: PermissionRequest) {
                 val drm = PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID
                 if (isOwn(request.origin) && drm in request.resources) {

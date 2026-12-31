@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
 import 'package:palinsestra/src/keychain_vault.dart';
 
-/// Portachiavi finto; con [broken] ogni operazione fallisce.
+/// Fake keychain; with [broken] every operation fails.
 class FakeSecretStore implements SecretStore {
   final data = <String, String>{};
   bool broken = false;
@@ -51,7 +51,7 @@ void main() {
     expect(key, matches(RegExp(r'^palinsestra\.cred\.[0-9a-f]+$')));
     expect(KeychainVault.idOf(key), 'epg:playlist:s1');
 
-    // Nuova istanza = nuovo avvio dell'app: si legge dal portachiavi.
+    // New instance = new start of the app: read from the keychain.
     final again = KeychainVault(store);
     expect((await again.read('epg:playlist:s1'))?.password, 'segreta');
     await again.delete('epg:playlist:s1');

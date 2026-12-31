@@ -18,7 +18,7 @@ void main() {
       await t.backend.close();
       t.dir.deleteSync(recursive: true);
     });
-    // Un programma a cavallo del confine tra due blocchi di 6 ore.
+    // A programme across the boundary between two 6-hour blocks.
     final edge = DateTime.fromMillisecondsSinceEpoch(
       (DateTime.now().millisecondsSinceEpoch ~/
                   GuideData.blockSize.inMilliseconds +
@@ -47,7 +47,7 @@ void main() {
     await untilNotified(g);
     expect(g.programmes(uno, from, to)!.map((p) => p.title), [
       'Prima',
-      'Cavallo', // una volta sola, anche se è in due blocchi
+      'Cavallo', // only once, even if it is in two blocks
       'Dopo',
     ]);
     expect(g.programmes(nessuno, from, to), isEmpty);
@@ -97,7 +97,7 @@ void main() {
     await settle(tester);
     expect(find.text('Guida · Tutti i canali'), findsOneWidget);
     expect(find.text('Adesso'), findsOneWidget);
-    // I programmi arrivano dall'isolate.
+    // The programmes arrive from the isolate.
     for (
       var i = 0;
       i < 50 && find.text('Telegiornale').evaluate().isEmpty;
@@ -116,7 +116,7 @@ void main() {
       reason: 'canali senza tvg-id',
     );
 
-    // Frecce sulle celle: si passa al programma accanto.
+    // Arrows on the cells: move to the adjacent programme.
     Focus.of(tester.element(find.text('Telegiornale'))).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -130,7 +130,7 @@ void main() {
       findsOneWidget,
     );
 
-    // Dall'inizio: il canale dichiara il catch-up.
+    // From the beginning: the channel declares catch-up.
     await tester.tap(find.text('Telegiornale'));
     await settle(tester);
     expect(find.text('Dall\'inizio'), findsOneWidget);
@@ -160,11 +160,12 @@ void main() {
     expect(engine.opened.last, 'http://flussi.example/due');
     expect(find.text('Adesso'), findsNothing, reason: 'guida chiusa');
 
-    // Esc chiude la guida.
+    // Esc closes the guide.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
     await settle(tester);
     expect(find.text('Adesso'), findsOneWidget);
-    // Il canale in visione continua nel riquadro, che si riduce e si riapre.
+    // The channel being watched goes on in the frame, which can be reduced and
+    // reopened.
     expect(find.byKey(const Key('pip')), findsOneWidget);
     await tester.tap(find.byTooltip('Riduci il video'));
     await settle(tester);
@@ -186,8 +187,8 @@ void main() {
   });
 }
 
-/// Come `pumpAndSettle`, ma a tempo: la rotellina del player (canale in
-/// apertura) non si ferma mai.
+/// Like `pumpAndSettle`, but timed: the player's spinner (channel opening)
+/// never stops.
 Future<void> settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));

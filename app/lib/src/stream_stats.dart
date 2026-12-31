@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Statistiche del flusso in riproduzione, per il riquadro di diagnosi.
-/// Ogni campo può mancare: dipende dal flusso e dal sistema.
+/// Statistics of the stream being played, for the diagnostics panel. Any field
+/// can be missing: it depends on the stream and on the system.
 class StreamStats {
   const StreamStats({
     this.width,
@@ -27,31 +27,31 @@ class StreamStats {
     this.container,
   });
 
-  /// Profilo dichiarato dal flusso (per esempio `High`).
+  /// Profile declared by the stream (for example `High`).
   final String? videoProfile;
 
-  /// Curva di luce: `pq` e `hlg` sono HDR.
+  /// Transfer curve: `pq` and `hlg` are HDR.
   final String? gamma;
 
-  /// Formato dei punti (per esempio `yuv420p10`): dice i bit per colore.
+  /// Pixel format (for example `yuv420p10`): it tells the bits per colour.
   final String? pixelFormat;
   final String? audioLanguage;
 
-  /// Fotogrammi scartati dall'apertura del canale.
+  /// Frames dropped since the channel was opened.
   final int? dropped;
 
-  /// Tipo di flusso, come lo chiama libmpv (`hls`, `mpegts`…).
+  /// Stream type, as libmpv calls it (`hls`, `mpegts`…).
   final String? container;
 
   static const missing = 'non disponibile';
 
-  /// Canali mandati alle casse (`null` = non si sa).
+  /// Channels sent to the speakers (`null` = unknown).
   final int? audioOutput;
 
-  /// Audio mandato compresso al sintoamplificatore.
+  /// Audio sent compressed to the AV receiver.
   final bool passthrough;
 
-  /// Le casse in più sono riempite dall'app.
+  /// The extra speakers are filled by the app.
   final bool upmixed;
 
   final int? width;
@@ -61,17 +61,17 @@ class StreamStats {
   final String? audioCodec;
   final int? audioChannels;
 
-  /// Bit al secondo.
+  /// Bits per second.
   final double? videoBitrate;
   final double? audioBitrate;
 
-  /// Quanto flusso è già scaricato davanti alla riproduzione.
+  /// How much stream is already downloaded ahead of playback.
   final Duration? buffer;
 
-  /// Decoder hardware in uso (`null` o `no` = software).
+  /// Hardware decoder in use (`null` or `no` = software).
   final String? hwdec;
 
-  /// Modulo DRM in uso (solo canali protetti).
+  /// DRM module in use (protected channels only).
   final String? drm;
 
   bool get hardware => hwdec != null && hwdec != 'no' && hwdec!.isNotEmpty;
@@ -99,8 +99,8 @@ class StreamStats {
     _ => c,
   };
 
-  /// Righe "etichetta: valore" da mostrare, sempre le stesse: ciò che il
-  /// lettore non dice resta «non disponibile», non si stima.
+  /// "label: value" rows to show, always the same ones: what the player does
+  /// not say stays "not available", it is not estimated.
   List<(String, String)> describe() => [
     (
       'Risoluzione',
@@ -156,7 +156,7 @@ class StreamStats {
       ('Decodifica', hardware ? 'hardware ($hwdec)' : 'software'),
   ];
 
-  /// `und` e simili vogliono dire che il flusso non la dice.
+  /// `und` and the like mean that the stream does not say it.
   String get _language => switch (audioLanguage?.toLowerCase()) {
     null || '' || 'und' || 'root' || 'mis' || 'mul' || 'zxx' => missing,
     final l => l,
@@ -165,7 +165,7 @@ class StreamStats {
   static String _rate(double? bps) =>
       bps == null || bps <= 0 ? missing : formatBitrate(bps);
 
-  /// Nome comune di un numero di canali audio.
+  /// Common name of a number of audio channels.
   static String speakers(int n) => switch (n) {
     1 => 'mono',
     2 => 'stereo',
@@ -174,7 +174,7 @@ class StreamStats {
     _ => '$n canali',
   };
 
-  /// Nome comune di un codec (`h264` → `H.264`).
+  /// Common name of a codec (`h264` → `H.264`).
   static String codec(String c) => switch (c.toLowerCase().split(' ').first) {
     'h264' || 'avc' || 'avc1' => 'H.264',
     'hevc' || 'h265' || 'hvc1' => 'HEVC',
@@ -190,8 +190,8 @@ class StreamStats {
     final other => other.toUpperCase(),
   };
 
-  /// Le cose che si vogliono sapere a colpo d'occhio, per la barra del canale.
-  /// Ciò che non si sa non c'è: tutto il resto è nelle info tecniche.
+  /// What one wants to know at a glance, for the channel bar. What is unknown
+  /// is left out: everything else is in the technical info.
   List<String> get summary => [
     if (height case final h?)
       [if (width case final w?) '$w×$h', ?qualityLabel].join(' '),
@@ -210,7 +210,7 @@ class StreamStats {
     if (videoBitrate case final b? when b > 0) formatBitrate(b),
   ].where((x) => x.isNotEmpty).toList();
 
-  /// Etichetta breve della risoluzione (`null` = non si sa).
+  /// Short resolution label (`null` = unknown).
   String? get qualityLabel => height == null
       ? null
       : _quality(height!)

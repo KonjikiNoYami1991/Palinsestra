@@ -9,11 +9,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'home_page.dart' show UnlessTyping;
 
-/// Un pannello che entra da sinistra quando il mouse va verso quel bordo, e se
-/// ne va quando il mouse torna a destra.
+/// A panel that slides in from the left when the mouse goes towards that edge,
+/// and leaves when the mouse goes back right.
 ///
-/// Le due soglie sono diverse apposta: si apre a [enter] dal bordo, si chiude
-/// solo [leave] oltre il pannello. Così sul confine non va e viene.
+/// The two thresholds are different on purpose: it opens at [enter] from the
+/// edge, and only closes [leave] beyond the panel. So on the boundary it does
+/// not flicker.
 class EdgePanel extends StatefulWidget {
   const EdgePanel({
     super.key,
@@ -27,7 +28,8 @@ class EdgePanel extends StatefulWidget {
   static const enter = 28.0;
   static const leave = 56.0;
 
-  /// Attese: chi passa di lì per caso non lo apre, chi sbanda non lo chiude.
+  /// Delays: whoever passes by accidentally does not open it, whoever strays
+  /// does not close it.
   static const openAfter = Duration(milliseconds: 120);
   static const closeAfter = Duration(milliseconds: 250);
 
@@ -36,7 +38,7 @@ class EdgePanel extends StatefulWidget {
   final WidgetBuilder panel;
   final Widget child;
 
-  /// Si è aperto o chiuso.
+  /// It opened or closed.
   final ValueChanged<bool>? onOpen;
 
   @override
@@ -57,7 +59,8 @@ class EdgePanelState extends State<EdgePanel>
   Timer? _wait;
   bool _open = false;
 
-  /// Il mouse ci è entrato: aperto da tastiera, aspetta che succeda.
+  /// The mouse has entered it: when opened from the keyboard, it waits for
+  /// that.
   bool _visited = false;
 
   bool get isOpen => _open;
@@ -100,7 +103,7 @@ class EdgePanelState extends State<EdgePanel>
         ),
       );
     }
-    // La tastiera torna alla pagina: i tasti del video devono funzionare.
+    // The keyboard goes back to the page: the video's keys must work.
     if (!on && _inside.hasFocus) {
       FocusManager.instance.primaryFocus?.unfocus(
         disposition: UnfocusDisposition.previouslyFocusedChild,
@@ -129,7 +132,7 @@ class EdgePanelState extends State<EdgePanel>
   }
 
   void _maybeClose(double x) {
-    // Mentre si scrive nella ricerca resta: lo chiude un clic sul video.
+    // While typing in the search it stays: a click on the video closes it.
     if (x > widget.width + EdgePanel.leave && _visited && !_searching) {
       _after(EdgePanel.closeAfter, false);
     } else {
@@ -139,7 +142,7 @@ class EdgePanelState extends State<EdgePanel>
 
   bool get _searching => _inside.hasFocus && UnlessTyping.typing;
 
-  /// Uscito dalla finestra o finito sopra un menù. Se era sul pannello, resta.
+  /// Out of the window or over a menu. If it was on the panel, it stays.
   void _exit(PointerExitEvent e) =>
       _open ? _maybeClose(e.localPosition.dx) : _cancel();
 
@@ -151,7 +154,7 @@ class EdgePanelState extends State<EdgePanel>
       onPointerDown: (e) {
         if (_open && e.localPosition.dx > widget.width) _set(false);
       },
-      // Sempre lo stesso Stack: il video non si ricrea.
+      // Always the same Stack: the video is not recreated.
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -175,7 +178,7 @@ class EdgePanelState extends State<EdgePanel>
                         child: Material(
                           key: const Key('edge-panel'),
                           elevation: 12,
-                          // Si intravede il video; i testi restano leggibili.
+                          // The video can be glimpsed; texts stay readable.
                           color: Theme.of(context).colorScheme.surface
                               .withValues(alpha: 0.82),
                           child: widget.panel(context),

@@ -8,21 +8,21 @@ import 'rules.dart';
 import 'source.dart';
 import 'source_rules.dart';
 
-/// Costruisce la [ChannelLibrary] a partire dalle playlist già lette.
+/// Builds the [ChannelLibrary] from the playlists already read.
 ///
-/// Principi:
-/// - **ordine della playlist**: sorgenti per priorità (poi ordine di elenco),
-///   dentro ogni sorgente l'ordine delle voci; gruppi, canali e varianti
-///   compaiono nell'ordine della loro prima apparizione. Mai riordinare;
-/// - **playlist separate**: ogni sorgente ha i suoi gruppi e canali; se le
-///   unità sono più d'una, ciascuna diventa un gruppo di primo livello col
-///   nome della playlist. Per mischiare più playlist si crea una playlist
-///   derivata (`derived.dart`): è una sorgente come le altre;
-/// - dentro un'unità, i gruppi con lo stesso nome vengono uniti;
-/// - nello stesso gruppo, le voci dello stesso canale diventano un nodo:
-///   stesso `tvg-id`, oppure stesso nome normalizzato se i `tvg-id` non sono
-///   in conflitto, oppure conferma dell'utente;
-/// - lo stesso canale in gruppi diversi resta in ognuno (stessa chiave).
+/// Principles:
+/// - **playlist order**: sources by priority (then list order), and within each
+///   source the order of its entries; groups, channels and variants appear in
+///   the order of their first appearance. Never reorder;
+/// - **separate playlists**: every source has its own groups and channels; if
+///   there is more than one unit, each becomes a top-level group with the
+///   playlist's name. To mix several playlists you create a derived playlist
+///   (`derived.dart`): it is a source like the others;
+/// - within a unit, groups with the same name are merged;
+/// - in the same group, entries of the same channel become one node: same
+///   `tvg-id`, or same normalised name if the `tvg-id`s do not conflict, or
+///   confirmation by the user;
+/// - the same channel in different groups stays in each (same key).
 class LibraryBuilder {
   const LibraryBuilder([this.rules = const LibraryRules()]);
 
@@ -40,8 +40,8 @@ class LibraryBuilder {
             return p != 0 ? p : a.$1.compareTo(b.$1);
           });
 
-    // Unità (sorgente singola o unione scelta dall'utente) in ordine di
-    // priorità; con più unità ognuna ha il suo gruppo di primo livello.
+    // Units (single source or union chosen by the user) in order of priority;
+    // with several units each has its own top-level group.
     final unitNames = <String, List<String>>{};
     for (final (_, pl) in ordered) {
       if (!pl.source.enabled) continue;
@@ -62,7 +62,7 @@ class LibraryBuilder {
       }
     }
 
-    // Sottogruppi per chiave: con migliaia di gruppi non si scorre l'elenco.
+    // Subgroups by key: with thousands of groups the list is not scanned.
     final children = <GroupNode, Map<String, GroupNode>>{};
     var order = 0;
     for (final (_, pl) in ordered) {
@@ -136,15 +136,15 @@ class LibraryBuilder {
         saved == null ? nodes : applyCustomOrder(nodes, saved),
       );
     }
-    // Playlist in attesa di scelta o tutta esclusa: niente cartella vuota.
+    // Playlist waiting for a choice or excluded entirely: no empty folder.
     root.groups.removeWhere(
       (g) => g.unit != null && g.groups.isEmpty && g.channels.isEmpty,
     );
     return ChannelLibrary(root, norm);
   }
 
-  /// Ordini salvati quando le unità erano diverse (una sola playlist ↔ più
-  /// playlist): stessa chiave con o senza il prefisso dell'unità.
+  /// Orders saved when the units were different (a single playlist ↔ several
+  /// playlists): same key with or without the unit's prefix.
   static String _legacyOrderKey(String pathKey, Iterable<String> units) {
     const sep = GroupNode.pathKeySeparator;
     if (pathKey.startsWith(GroupNode.unitKeyPrefix)) {
@@ -159,14 +159,14 @@ class LibraryBuilder {
   List<String> splitGroupPathFor(String? raw) =>
       splitGroupPath(raw, rules.groupSeparators);
 
-  /// `GroupNode.pathKey` del gruppo in cui finisce una voce con `group-title`
-  /// [raw] (la radice ha chiave vuota).
+  /// `GroupNode.pathKey` of the group an entry with `group-title` [raw] ends up
+  /// in (the root has an empty key).
   String groupPathKeyOf(String? raw) =>
       splitGroupPathFor(raw)
           .map(rules.normalizer.groupKey)
           .join(GroupNode.pathKeySeparator);
 
-  /// Unisce le varianti di un gruppo in nodi (in ordine di prima apparizione).
+  /// Joins a group's variants into nodes (in order of first appearance).
   List<ChannelNode> _groupVariants(List<ChannelVariant> vs) {
     final uf = _UnionFind(vs.length, [for (final v in vs) v.tvgId]);
     final split = [for (final v in vs) rules.splitVariants.contains(v.key)];
@@ -176,8 +176,8 @@ class LibraryBuilder {
       if (split[i]) continue;
       final id = vs[i].tvgId;
       if (id != null) {
-        // Lo stesso id su nomi diversi (`Sports 1` e `Sports 2`) è un errore
-        // della lista: sono canali diversi.
+        // The same id on different names (`Sports 1` and `Sports 2`) is a
+        // mistake in the list: they are different channels.
         final same = '$id\n${rules.normalizer.identityKey(vs[i].title)}';
         final j = byId[same];
         if (j == null) {
@@ -190,7 +190,8 @@ class LibraryBuilder {
       if (j == null) {
         byName[vs[i].nameKey] = i;
       } else {
-        // Stesso nome ma `tvg-id` diversi = canali diversi (es. regionali).
+        // Same name but different `tvg-id`s = different channels (e.g. regional
+        // ones).
         uf.union(i, j);
       }
     }
@@ -204,8 +205,8 @@ class LibraryBuilder {
     return [for (final list in members.values) _makeNode(list, ids)];
   }
 
-  /// [ids]: `tvg-id` già usati come chiave nel gruppo; il secondo canale con lo
-  /// stesso id si riconosce dal nome.
+  /// [ids]: `tvg-id`s already used as a key in the group; the second channel
+  /// with the same id is recognised by its name.
   ChannelNode _makeNode(List<ChannelVariant> vs, Set<String> ids) {
     final first = vs.first;
     final ChannelKey key;
@@ -217,7 +218,7 @@ class LibraryBuilder {
           ? ChannelKey.tvgId(id)
           : ChannelKey.name(first.nameKey, first.source.id);
     }
-    // Prima le varianti che si vedono da ovunque.
+    // First the variants that can be watched from anywhere.
     if (vs.length > 1 && vs.any((v) => v.geoBlocked)) {
       vs = [
         ...vs.where((v) => !v.geoBlocked),
@@ -229,7 +230,7 @@ class LibraryBuilder {
       final i = vs.indexWhere((v) => v.key == preferred);
       if (i > 0) vs.insert(0, vs.removeAt(i));
     }
-    // Classi di failover: solo `tvg-id` uguale o conferma dell'utente.
+    // Failover classes: only equal `tvg-id` or confirmation by the user.
     final uf = _UnionFind(vs.length, const []);
     final byId = <String, int>{};
     for (var i = 0; i < vs.length; i++) {
@@ -264,14 +265,14 @@ class LibraryBuilder {
   }
 }
 
-/// Applica un ordine personalizzato salvato ([saved], chiavi dei canali) ai
-/// nodi di un gruppo in ordine di playlist ([nodes]).
+/// Applies a saved custom order ([saved], channel keys) to a group's nodes in
+/// playlist order ([nodes]).
 ///
-/// I canali presenti in [saved] seguono quell'ordine; quelli nuovi (comparsi
-/// dopo il salvataggio) si inseriscono subito dopo il canale che li precede
-/// nella playlist, cioè vicino ai loro "vicini" originali, e non in fondo.
-/// Le chiavi salvate di canali spariti vengono ignorate (e tornano a valere
-/// se il canale ricompare).
+/// The channels present in [saved] follow that order; new ones (that appeared
+/// after saving) are inserted right after the channel that precedes them in the
+/// playlist, that is near their original "neighbours", and not at the end.
+/// Saved keys of channels that disappeared are ignored (and count again if the
+/// channel reappears).
 List<ChannelNode> applyCustomOrder(
   List<ChannelNode> nodes,
   List<ChannelKey> saved,
@@ -289,7 +290,7 @@ List<ChannelNode> applyCustomOrder(
     result.add(n);
     placed.add(n);
   }
-  var head = 0; // un canale nuovo in testa alla playlist va in testa
+  var head = 0; // a new channel at the top of the playlist goes to the top
   for (var i = 0; i < nodes.length; i++) {
     final n = nodes[i];
     if (placed.contains(n)) continue;
@@ -303,8 +304,8 @@ List<ChannelNode> applyCustomOrder(
   return result;
 }
 
-/// Union-find che tiene traccia dei `tvg-id` di ogni insieme, per rifiutare
-/// le unioni (non forzate) tra canali con `tvg-id` diversi.
+/// Union-find that keeps track of the `tvg-id`s of each set, to refuse
+/// (unforced) unions between channels with different `tvg-id`s.
 class _UnionFind {
   _UnionFind(int n, List<String?> ids)
     : _parent = List.generate(n, (i) => i),
@@ -324,7 +325,7 @@ class _UnionFind {
     return i;
   }
 
-  /// Unisce; la radice resta quella con l'indice minore (prima apparizione).
+  /// Joins; the root remains the one with the lower index (first appearance).
   bool union(int a, int b, {bool force = false}) {
     var ra = find(a), rb = find(b);
     if (ra == rb) return true;

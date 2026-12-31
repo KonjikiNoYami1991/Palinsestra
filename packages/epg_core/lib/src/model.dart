@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-/// Testo XMLTV con lingua facoltativa (attributo `lang`).
+/// XMLTV text with optional language (`lang` attribute).
 final class EpgText {
   const EpgText(this.value, {this.lang});
 
@@ -24,12 +24,12 @@ final class EpgText {
   String toString() => lang == null ? value : '$value [$lang]';
 }
 
-/// Elemento emesso dal lettore XMLTV: un canale o un programma.
+/// Element emitted by the XMLTV reader: a channel or a programme.
 sealed class XmltvItem {
   const XmltvItem();
 }
 
-/// Elemento `<channel>`.
+/// `<channel>` element.
 final class EpgChannel extends XmltvItem {
   const EpgChannel({
     required this.id,
@@ -39,22 +39,22 @@ final class EpgChannel extends XmltvItem {
     this.extra = const [],
   });
 
-  /// Attributo `id`, a cui fanno riferimento i programmi e il `tvg-id` M3U.
+  /// `id` attribute, which the programmes and the M3U `tvg-id` refer to.
   final String id;
   final List<EpgText> displayNames;
 
-  /// Attributo `src` degli elementi `<icon>`.
+  /// `src` attribute of the `<icon>` elements.
   final List<String> icons;
   final List<String> urls;
 
-  /// Elementi figli non interpretati, conservati come XML grezzo.
+  /// Child elements not interpreted, kept as raw XML.
   final List<String> extra;
 
   @override
   String toString() => 'EpgChannel($id, $displayNames)';
 }
 
-/// Elemento `<programme>`. Gli orari sono sempre in UTC.
+/// `<programme>` element. Times are always in UTC.
 final class EpgProgramme extends XmltvItem {
   const EpgProgramme({
     required this.channelId,
@@ -73,25 +73,26 @@ final class EpgProgramme extends XmltvItem {
   final String channelId;
   final DateTime start;
 
-  /// Può mancare nel file; l'archivio la ricava dal programma successivo.
+  /// It may be missing in the file; the database derives it from the next
+  /// programme.
   final DateTime? stop;
   final List<EpgText> titles;
   final List<EpgText> subTitles;
   final List<EpgText> descriptions;
   final List<EpgText> categories;
 
-  /// `<episode-num>`: il valore va in [EpgText.value], il `system`
-  /// (es. `xmltv_ns`, `onscreen`) in [EpgText.lang].
+  /// `<episode-num>`: the value goes in [EpgText.value], the `system` (e.g.
+  /// `xmltv_ns`, `onscreen`) in [EpgText.lang].
   final List<EpgText> episodeNums;
   final List<String> icons;
 
-  /// `<rating>`: il `system` (es. `VCHIP`, `AGCOM`) in [EpgText.lang].
+  /// `<rating>`: the `system` (e.g. `VCHIP`, `AGCOM`) in [EpgText.lang].
   final List<EpgText> ratings;
 
-  /// Elementi figli non interpretati, conservati come XML grezzo.
+  /// Child elements not interpreted, kept as raw XML.
   final List<String> extra;
 
-  /// Primo titolo disponibile (o stringa vuota).
+  /// First available title (or empty string).
   String get title => titles.isEmpty ? '' : titles.first.value;
 
   @override

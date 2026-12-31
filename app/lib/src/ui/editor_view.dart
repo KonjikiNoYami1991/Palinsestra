@@ -13,15 +13,15 @@ import 'export_dialog.dart';
 import 'family_view.dart';
 import 'version_history_page.dart';
 
-/// Scheda "Editor": tabella dei canali di una playlist figlia, con ricerca,
-/// filtri, modifica, aggiunta, duplicazione, eliminazione, spostamento con
-/// i pulsanti su/giù (niente trascinamento obbligatorio, va col telecomando)
-/// e annulla/ripeti illimitati. Le playlist originali non si toccano mai:
-/// per modificarle si crea una figlia.
+/// "Editor" tab: table of the channels of a child playlist, with search,
+/// filters, editing, adding, duplicating, deleting, moving with the up/down
+/// buttons (no mandatory dragging, it works with the remote control) and
+/// unlimited undo/redo. The original playlists are never touched: to edit them
+/// you create a child.
 
-// Le modifiche girano nel processo in background: vanno costruite fuori dal
-// widget, così la funzione non si porta dietro lo stato dell'interfaccia
-// (che non si può spedire).
+// Edits run in the background process: they must be built outside the widget,
+// so the function does not carry along the interface state (which cannot be
+// sent).
 void Function(DerivedState) _move(int i, int to) =>
     (s) => s.moveEntryTo(i, to);
 void Function(DerivedState) _duplicate(int i) =>
@@ -93,7 +93,7 @@ class _EditorViewState extends State<EditorView> {
   var _filter = _Filter.all;
   String? _group;
 
-  /// Voci scelte per le modifiche in massa (senza scelta: quelle visibili).
+  /// Entries chosen for bulk edits (without a choice: the visible ones).
   final _selected = <int>{};
   var _issues = <int, List<EditorIssue>>{};
 
@@ -132,8 +132,8 @@ class _EditorViewState extends State<EditorView> {
     });
   }
 
-  /// Esegue una modifica; gli errori (nome vuoto…) diventano un avviso.
-  /// Le modifiche che spostano le voci azzerano la scelta.
+  /// Runs an edit; errors (empty name…) become a notice. Edits that move
+  /// entries clear the selection.
   Future<void> _edit(
     String label,
     void Function(DerivedState) op, {
@@ -174,7 +174,7 @@ class _EditorViewState extends State<EditorView> {
         r,
   ];
 
-  /// Ultima riga spuntata: con Maiusc si sceglie l'intervallo da lì.
+  /// Last row ticked: with Shift the range is chosen from there.
   int? _anchor;
 
   void _select(int index, bool on, List<EditorRow> visible) => setState(() {
@@ -192,7 +192,7 @@ class _EditorViewState extends State<EditorView> {
     on ? _selected.addAll(range) : _selected.removeAll(range);
   });
 
-  /// Voci su cui agisce una modifica in massa.
+  /// Entries a bulk edit acts on.
   Set<int> _targets(List<EditorRow> visible) => _selected.isNotEmpty
       ? {..._selected}
       : {for (final r in visible) r.index};
@@ -210,8 +210,8 @@ class _EditorViewState extends State<EditorView> {
     final groups = {for (final r in rows) ?r.group}.toList()..sort();
     if (_group != null && !groups.contains(_group)) _group = null;
     final names = {for (final s in _lib.sources) s.id: s.name};
-    // Un'unica area che scorre: sul telefono la barra degli strumenti esce
-    // di scena e lascia spazio ai canali.
+    // A single scrolling area: on phones the toolbar leaves the scene and makes
+    // room for the channels.
     return Focus(
       onKeyEvent: (_, e) => _onKey(e, visible),
       child: CustomScrollView(
@@ -344,8 +344,8 @@ class _EditorViewState extends State<EditorView> {
     );
   }
 
-  /// Scorciatoie da tastiera (computer). Dentro un campo di testo lasciamo
-  /// fare al campo: Ctrl+Z annulla il testo, Canc cancella un carattere.
+  /// Keyboard shortcuts (computer). Inside a text field the field is in charge:
+  /// Ctrl+Z undoes the text, Del deletes a character.
   KeyEventResult _onKey(KeyEvent e, List<EditorRow> visible) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     final keys = HardwareKeyboard.instance;
@@ -411,7 +411,7 @@ class _EditorViewState extends State<EditorView> {
     ].join(' · ');
     final i = r.index;
     final t = r.title;
-    // Gli stati sono scritti, non solo colorati (accessibilità).
+    // States are written, not only coloured (accessibility).
     final warnings = [
       if (r.conflicts.isNotEmpty)
         'Conflitto: ${r.conflicts.map(fieldLabel).join(', ')}',
@@ -509,8 +509,8 @@ class _EditorViewState extends State<EditorView> {
     );
   }
 
-  /// Pulsante "In massa": agisce sui canali scelti o, se nessuno è
-  /// scelto, su quelli visibili con i filtri attuali.
+  /// "In bulk" button: it acts on the chosen channels or, if none is chosen, on
+  /// those visible with the current filters.
   Widget _bulkMenu(BuildContext context, List<EditorRow> visible) {
     final targets = _targets(visible);
     final n = targets.length;
@@ -679,7 +679,7 @@ class _EditorViewState extends State<EditorView> {
     }
   }
 
-  /// Righe che non appartengono a nessun canale e guida mancante.
+  /// Rows that belong to no channel, and missing guide.
   Widget _problemsHeader(BuildContext context, EditorContent view) {
     final loose = [
       for (final i in view.issues)
@@ -805,7 +805,7 @@ class _EditorViewState extends State<EditorView> {
   );
 }
 
-/// Annulla/Ripeti con il nome dell'azione nel suggerimento.
+/// Undo/Redo with the name of the action in the tooltip.
 class _UndoButton extends StatelessWidget {
   const _UndoButton({
     super.key,
@@ -832,8 +832,8 @@ class _UndoButton extends StatelessWidget {
   );
 }
 
-/// Modifica (con [row]) o aggiunta (senza) di un canale. Restituisce i soli
-/// campi cambiati; un campo svuotato vale `null` (attributo tolto).
+/// Editing (with [row]) or adding (without) a channel. Returns only the changed
+/// fields; an emptied field is `null` (attribute removed).
 class _EntryDialog extends StatefulWidget {
   const _EntryDialog({this.row});
 
@@ -999,8 +999,8 @@ final class _Choice extends _Spec {
   final Map<String, String> options;
 }
 
-/// Piccolo modulo per le modifiche in massa: restituisce testo e scelte
-/// per chiave (`null` se annullato).
+/// Small form for bulk edits: returns texts and choices by key (`null` if
+/// cancelled).
 class _FormDialog extends StatefulWidget {
   const _FormDialog(this.title, this.specs, this.note);
 

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:palinsestra/src/media_kit_engine.dart';
 import 'package:palinsestra/src/playback.dart';
 
-/// Numeri misurati con una libmpv di novembre 2026.
+/// Numbers measured with a November 2026 libmpv.
 Timeline? read(
   LiveEdge edge,
   double position,
@@ -38,7 +38,7 @@ void main() {
     expect(t.start.inSeconds, 10770);
     expect(t.end.inSeconds, 10799);
     read(edge, 10780.08, 10809.91, 10809.91, from: 10770.04);
-    // Indietro oltre la memoria: la durata resta avanti, ma è sempre diretta.
+    // Back beyond the memory: the duration stays ahead, but it is still live.
     expect(read(edge, 9000, 10809.91, 9020, from: 8999)!.live, isTrue);
   });
 
@@ -53,7 +53,7 @@ void main() {
     final end = read(edge, 560, 600, 600, eof: true)!;
     expect(end.live, isFalse);
     expect(end.end.inSeconds, 600);
-    // Per un attimo la fine non è ancora annunciata: poi si corregge.
+    // For a moment the end is not announced yet: then it is corrected.
     final short = LiveEdge();
     read(short, 1, 20, 20);
     expect(read(short, 2, 20, 20, eof: true)!.live, isFalse);

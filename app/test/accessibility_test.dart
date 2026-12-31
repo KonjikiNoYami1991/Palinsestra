@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Controlli automatici di accessibilità (WCAG 2.2 AA) su tutte le schermate,
-// in tema scuro e chiaro: contrasto del testo, etichette dei bersagli,
-// bersagli da 48×48 dp. L'editor ha i suoi controlli a parte.
+// Automatic accessibility checks (WCAG 2.2 AA) on all screens, in dark and
+// light theme: text contrast, target labels, 48×48 dp targets. The editor has
+// its own separate checks.
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,19 +19,19 @@ import 'package:palinsestra/src/ui/theme.dart';
 
 import 'helpers.dart';
 
-/// Linee guida controllate: bersagli da 48 dp (Android e iOS chiedono
-/// 48×48 e 44×44: basta la prima), etichette e contrasto del testo.
+/// Guidelines checked: 48 dp targets (Android and iOS ask for 48×48 and 44×44:
+/// the first is enough), labels and text contrast.
 final _guidelines = <String, AccessibilityGuideline>{
   'bersagli 48 dp': androidTapTargetGuideline,
   'etichette': labeledTapTargetGuideline,
   'contrasto': textContrastGuideline,
 };
 
-/// Violazioni trovate nel test in corso: si raccolgono tutte e si
-/// riportano alla fine, così un solo giro mostra tutto ciò che va corretto.
+/// Violations found in the current test: they are all collected and reported at
+/// the end, so a single run shows everything to fix.
 final _problems = <String>[];
 
-/// Controlla tutte le linee guida sulla schermata [screen].
+/// Checks all the guidelines on [screen].
 Future<void> checkAccessible(WidgetTester tester, String screen) async {
   for (final MapEntry(key: name, value: g) in _guidelines.entries) {
     final result = await g.evaluate(tester);
@@ -39,7 +39,7 @@ Future<void> checkAccessible(WidgetTester tester, String screen) async {
   }
 }
 
-/// Fallisce se una schermata del test non ha rispettato le linee guida.
+/// Fails if a screen of the test did not respect the guidelines.
 void expectNoProblems() {
   final found = [..._problems];
   _problems.clear();
@@ -95,7 +95,7 @@ void main() {
 
       await tester.runAsync(() async {
         await lib.addSource(name: 'Prova', location: t.playlistFile.path);
-        // Due liste: la stella diventa un menù.
+        // Two lists: the star becomes a menu.
         await lib.createFavoriteList('Sera');
         await lib.createFavoriteList('Sport');
       });
@@ -217,7 +217,7 @@ void main() {
       await tester.tap(find.byTooltip('Aggiungi playlist'));
       await wait(tester, 5);
       await checkAccessible(tester, 'aggiungi playlist');
-      // Xtream Codes: campi suoi; un link completo li riempie da solo.
+      // Xtream Codes: fields of its own; a full link fills them by itself.
       await tester.tap(find.byKey(const Key('source-type-xtream')));
       await wait(tester, 5);
       await checkAccessible(tester, 'accesso Xtream Codes');
@@ -252,7 +252,7 @@ void main() {
       await wait(tester, 5);
       await tester.tap(find.byKey(const Key('source-type-link')));
       await wait(tester, 5);
-      // Credenziali e link di condivisione riconosciuti mentre si scrive.
+      // Credentials and sharing link recognised while typing.
       await tester.enterText(
         find.byKey(const Key('source-location')),
         'http://io:segreta@h.example/lista.m3u',
@@ -277,7 +277,7 @@ void main() {
       await wait(tester, 5);
       await tester.tap(find.byKey(const Key('source-type-server')));
       await wait(tester, 5);
-      // Indirizzo sbagliato: errore scritto, finestra ancora aperta.
+      // Wrong address: error written, window still open.
       await tester.enterText(
         find.widgetWithText(TextField, 'Indirizzo del server'),
         'ftp://nas',
@@ -323,8 +323,7 @@ void main() {
     );
     await wait(tester);
 
-    // Le lettere si scrivono nella ricerca senza aprire guida o schermo
-    // intero.
+    // Letters are typed in the search without opening guide or full screen.
     await tester.tap(find.byType(TextField));
     await wait(tester, 2);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
@@ -333,7 +332,7 @@ void main() {
     expect(find.text('Adesso'), findsNothing, reason: 'guida chiusa');
     expect(find.text('Tutti i canali'), findsOneWidget);
 
-    // Anello di focus: compare con la tastiera, non al tocco.
+    // Focus ring: it appears with the keyboard, not on touch.
     final ring = tester.state<FocusRingState>(find.byType(FocusRing));
     await tester.tap(find.text('Uno HD'));
     await wait(tester, 2);
@@ -343,7 +342,7 @@ void main() {
     expect(ring.rect, isNotNull);
     expect(ring.rect!.height, lessThan(200));
 
-    // CH+ / CH- del telecomando.
+    // CH+ / CH- on the remote control.
     expect(engine.opened.last, 'http://flussi.example/uno-hd');
     await tester.sendKeyEvent(LogicalKeyboardKey.channelUp);
     await wait(tester, 2);
@@ -352,7 +351,7 @@ void main() {
     await wait(tester, 2);
     expect(engine.opened.last, 'http://flussi.example/uno-hd');
 
-    // Riordino senza trascinare: le frecce di ogni riga.
+    // Reordering without dragging: the arrows of each row.
     await tester.tap(find.text('Generalisti'));
     await wait(tester, 2);
     await tester.tap(find.byTooltip('Modifica ordine'));
@@ -414,7 +413,7 @@ void main() {
       await tester.tap(f);
       await wait(tester);
     }
-    // Gli errori di "overflow" fanno fallire il test da soli.
+    // "Overflow" errors make the test fail by themselves.
 
     await tester.pumpWidget(const SizedBox());
     playback.dispose();

@@ -3,17 +3,17 @@
 
 import 'package:material_ui/material_ui.dart';
 
-/// Colore di partenza della tavolozza (verde petrolio).
+/// Seed colour of the palette (teal).
 const _seed = Color(0xFF2E7D6B);
 
-/// Tema dell'app, chiaro o scuro. Pensato per WCAG 2.2 AA: i colori del
-/// testo vengono dalla tavolozza Material 3 (contrasti ≥ 4,5:1 sugli sfondi
-/// previsti), i bersagli sono di almeno 48×48 dp anche su desktop e il focus
-/// da tastiera o telecomando è sempre ben visibile.
+/// App theme, light or dark. Designed for WCAG 2.2 AA: text colours come from
+/// the Material 3 palette (contrast ≥ 4.5:1 on the intended backgrounds),
+/// targets are at least 48×48 dp on desktop too, and the focus from keyboard or
+/// remote control is always clearly visible.
 ThemeData palinsestraTheme(Brightness brightness) {
   final scheme = ColorScheme.fromSeed(seedColor: _seed, brightness: brightness);
-  // Bordo dei pulsanti col focus da tastiera o telecomando (oltre all'anello
-  // comune di FocusRing, che copre anche elenchi e celle).
+  // Border of the buttons focused from keyboard or remote control (besides the
+  // common FocusRing, which also covers lists and cells).
   final focusSide = WidgetStateBorderSide.resolveWith(
     (states) => states.contains(WidgetState.focused)
         ? BorderSide(color: scheme.primary, width: 2)
@@ -22,21 +22,20 @@ ThemeData palinsestraTheme(Brightness brightness) {
   final focused = ButtonStyle(side: focusSide);
   return ThemeData(
     colorScheme: scheme,
-    // Su desktop Flutter compatta i controlli (bersagli sotto i 48 dp).
+    // On desktop Flutter compacts the controls (targets below 48 dp).
     visualDensity: VisualDensity.standard,
     materialTapTargetSize: MaterialTapTargetSize.padded,
-    // Velatura di focus più marcata di quella standard (10%).
+    // Focus tint stronger than the standard one (10%).
     focusColor: scheme.primary.withValues(alpha: 0.22),
     iconButtonTheme: IconButtonThemeData(style: focused),
     textButtonTheme: TextButtonThemeData(style: focused),
-    // Animazioni di pagina spente se il sistema chiede di ridurre il
-    // movimento.
+    // Page animations off if the system asks to reduce motion.
     pageTransitionsTheme: const _ReducedMotionTransitions(),
   );
 }
 
-/// Transizioni di pagina standard, tranne quando il sistema chiede di ridurre
-/// il movimento: allora la pagina compare e basta.
+/// Standard page transitions, except when the system asks to reduce motion:
+/// then the page simply appears.
 class _ReducedMotionTransitions extends PageTransitionsTheme {
   const _ReducedMotionTransitions();
 

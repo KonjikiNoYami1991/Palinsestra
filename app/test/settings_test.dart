@@ -53,7 +53,7 @@ void main() {
 
   test('utenti: preferenze separate, generali in comune', () async {
     final file = File('${dir.path}/settings.json')
-      // File di prima degli utenti.
+      // File from before users existed.
       ..writeAsStringSync('{"themeMode": "light", "bufferSeconds": 5}');
     final s = await AppSettings.load(file);
     expect(s.users.single.name, 'Principale');
@@ -184,7 +184,7 @@ void main() {
     final engine = FakeEngine();
     final file = File('${dir.path}/s.json');
 
-    // Prima sessione: si guarda "Due", la preferenza lo ricorda.
+    // First session: "Due" is being watched, the preference remembers it.
     final first = await AppSettings.load(file);
     first.resumeLastChannel = true;
     final lib1 = LibraryController(t.backend);
@@ -197,7 +197,7 @@ void main() {
     unbind1();
     p1.dispose();
 
-    // Seconda: appena la libreria è pronta riparte da "Due".
+    // Second: as soon as the library is ready it starts again from "Due".
     final second = await AppSettings.load(file);
     final lib2 = LibraryController(t.backend);
     final p2 = PlaybackController(engine);
@@ -259,7 +259,7 @@ void main() {
     await tester.tap(find.byKey(const Key('settings-sleep-close')));
     await tester.pump();
     expect(settings.sleepAction, SleepAction.closeApp);
-    // Nuovo utente: parte dai predefiniti, le impostazioni generali restano.
+    // New user: starts from the defaults, the general settings stay.
     await section('people');
     await tester.tap(find.byKey(const Key('user-add')));
     await tester.pumpAndSettle();

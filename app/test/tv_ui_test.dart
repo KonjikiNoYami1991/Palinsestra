@@ -23,7 +23,7 @@ const _left = LogicalKeyboardKey.arrowLeft;
 const _right = LogicalKeyboardKey.arrowRight;
 const _ok = LogicalKeyboardKey.select;
 
-/// Tutto col solo telecomando di una Fire TV: frecce, OK, Indietro, ☰.
+/// Everything with just the remote control of a Fire TV: arrows, OK, Back, ☰.
 void main() {
   late LibraryController lib;
   late AppSettings settings;
@@ -79,7 +79,7 @@ void main() {
     await settle(tester);
   }
 
-  /// Senza ripetizioni, come fanno alcuni telecomandi.
+  /// Without repeats, as some remote controls do.
   Future<void> hold(WidgetTester tester, LogicalKeyboardKey k) async {
     await tester.sendKeyDownEvent(k, physicalKey: _physical(k));
     await tester.pump(TvScope.hold + const Duration(milliseconds: 50));
@@ -101,7 +101,7 @@ void main() {
 
   testWidgets('elenco, visione, zapping e ritorno', (tester) async {
     await start(tester);
-    // Niente in visione: si parte dall'elenco, sul primo canale.
+    // Nothing being watched: it starts from the list, on the first channel.
     expect(selected('Uno HD'), findsOneWidget);
     await press(tester, _down);
     expect(selected('Due'), findsOneWidget);
@@ -109,25 +109,27 @@ void main() {
     expect(engine.opened.last, 'http://flussi.example/due');
     expect(browser, findsNothing);
 
-    // Sul video: su è il canale dopo, giù quello prima, come sulla TV LG.
+    // On the video: up is the next channel, down the previous one, as on the LG
+    // TV.
     await tester.pump(const Duration(seconds: 1));
     await press(tester, _up);
     expect(engine.opened.last, 'http://flussi.example/tre');
 
-    // OK apre l'elenco sul canale in visione, Indietro torna al video.
+    // OK opens the list on the channel being watched, Back returns to the
+    // video.
     await press(tester, _ok);
     expect(selected('Radio Tre'), findsOneWidget);
     await back(tester);
     expect(browser, findsNothing);
     expect(playback.channel!.name, 'Radio Tre');
 
-    // ← apre l'elenco, ancora ← passa ai gruppi; il gruppo si apre da solo.
+    // ← opens the list, ← again moves to the groups; the group opens by itself.
     await press(tester, _left);
     await press(tester, _left);
     expect(selected('Tutti i canali'), findsOneWidget);
     await press(tester, _down);
     expect(lib.groupPath, isNotEmpty);
-    // Solo uno sguardo: uscendo si torna al gruppo di prima.
+    // Just a look: on leaving it goes back to the previous group.
     await back(tester);
     expect(lib.groupPath, isEmpty);
     expect(tester.takeException(), isNull);
@@ -143,13 +145,13 @@ void main() {
     );
     await settle(tester);
     await press(tester, _left);
-    await press(tester, _down); // la prima playlist
+    await press(tester, _down); // the first playlist
     await press(tester, _down);
     expect(selected('Tutti'), findsOneWidget);
     expect(lib.isEverythingOf(lib.topGroups.first), isTrue);
     expect(find.textContaining('(LCN)'), findsOneWidget);
 
-    // Si guarda da lì; riaprendo l'elenco e uscendo, resta «Tutti».
+    // Watching starts from there; reopening the list and leaving, "All" stays.
     await press(tester, _right);
     await press(tester, _ok);
     await press(tester, _ok);
@@ -158,7 +160,7 @@ void main() {
     expect(lib.isEverythingOf(lib.topGroups.first), isFalse);
     await back(tester);
     expect(lib.isEverythingOf(lib.topGroups.first), isTrue);
-    await tester.pump(const Duration(seconds: 3)); // la cronologia
+    await tester.pump(const Duration(seconds: 3)); // the history
     expect(tester.takeException(), isNull);
   });
 
@@ -170,13 +172,13 @@ void main() {
     await back(tester);
     await press(tester, LogicalKeyboardKey.contextMenu);
     expect(find.text('Informazioni sul canale'), findsOneWidget);
-    // La prima voce si raggiunge anche solo con OK.
+    // The first entry can also be reached with OK alone.
     await press(tester, _ok);
     await press(tester, _ok);
     expect(engine.opened.last, 'http://flussi.example/uno-hd');
     expect(browser, findsNothing);
 
-    // La guida si trova senza sapere tasti: → e poi OK.
+    // The guide can be found without knowing any keys: → and then OK.
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(
       Focus.of(tester.element(find.text('Guida TV'))).hasPrimaryFocus,
@@ -187,7 +189,7 @@ void main() {
     await back(tester);
     await back(tester);
 
-    // Sul video: il menù rapido, da tutti e due i tasti.
+    // On the video: the quick menu, from both keys.
     await hold(tester, _ok);
     expect(menu, findsOneWidget);
     expect(
@@ -198,13 +200,13 @@ void main() {
     expect(menu, findsNothing);
     await press(tester, LogicalKeyboardKey.contextMenu);
     expect(menu, findsOneWidget);
-    // Una voce con la spunta si cambia senza uscire.
+    // An entry with a check mark changes without leaving.
     for (var i = 0; i < 3; i++) {
       await press(tester, _down);
     }
     await tester.runAsync(() async {
       await tester.sendKeyEvent(_ok);
-      // Lo scrive nell'archivio, nell'altro isolate.
+      // It writes it to the database, in the other isolate.
       for (var i = 0; i < 50; i++) {
         if (lib.isFavorite(playback.channel!.key)) break;
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -221,7 +223,7 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    // Senza ☰: la voce Menù in cima ai gruppi.
+    // Without ☰: the Menu entry at the top of the groups.
     await press(tester, _left);
     for (var i = 0; i < 4; i++) {
       await press(tester, _up);
@@ -260,7 +262,7 @@ void main() {
   ) async {
     await start(tester, managed: true);
 
-    /// Lascia lavorare gli archivi finché [done].
+    /// Lets the databases work until [done].
     Future<void> until(bool Function() done) async {
       for (var i = 0; i < 80 && !done(); i++) {
         await tester.runAsync(
@@ -294,7 +296,7 @@ void main() {
     await until(() => shown('Prova') && shown('Aggiungi una playlist'));
     expect(focused('Prova'), isTrue);
 
-    // → dice che cosa si può fare con la riga.
+    // → says what can be done with the row.
     await press(tester, _right);
     expect(menu, findsOneWidget);
     expect(find.text('Spegni'), findsOneWidget);
@@ -302,7 +304,7 @@ void main() {
     await press(tester, _ok);
     await until(() => shown('Italia'));
 
-    // Con le frecce si porta una riga più in basso; Indietro la rimette.
+    // The arrows take a row further down; Back puts it back.
     final before = [for (final g in lib.topGroups) g.name];
     expect(before.length, greaterThan(1));
     await until(() => focused(before.first));
@@ -327,7 +329,7 @@ void main() {
     await until(() => lib.topGroups.first.name == before[1]);
     expect(focused(before.first), isTrue);
 
-    // Nascondere, e poi rimostrare: la riga spenta si raggiunge ancora.
+    // Hiding, and then showing again: the disabled row can still be reached.
     await press(tester, _right);
     for (var i = 0; i < 9 && !focused('Nascondi'); i++) {
       await press(tester, _down);
@@ -339,7 +341,7 @@ void main() {
     expect(find.text('Mostra'), findsOneWidget);
     await back(tester);
 
-    // Le altre impostazioni della playlist, dal menù della sua riga.
+    // The playlist's other settings, from its row's menu.
     await back(tester);
     await until(() => focused('Prova'));
     await press(tester, _right);
@@ -355,7 +357,7 @@ void main() {
     await until(() => focused('Aggiungi una regola'));
     await back(tester);
 
-    // Dalla cronologia si torna a com'era, sempre con le frecce.
+    // The history brings back how things were, always with the arrows.
     await back(tester);
     await until(() => focused('Prova'));
     await press(tester, _right);
@@ -400,7 +402,7 @@ void main() {
     await press(tester, _up);
     expect(engine.opened.length, opened, reason: 'nella barra non si zappa');
 
-    // La barra sparisce da sola: i tasti tornano al video.
+    // The bar disappears by itself: the keys go back to the video.
     await tester.pump(const Duration(seconds: 6));
     await settle(tester);
     await press(tester, _up);
@@ -453,7 +455,7 @@ void main() {
     expect(find.text('Fotogrammi persi'), findsOneWidget);
     expect(find.text('non disponibile'), findsWidgets);
     expect(find.byKey(const Key('stream-info-copy')), findsNothing);
-    await back(tester); // prima le info, poi la barra
+    await back(tester); // first the info, then the bar
     expect(find.byKey(const Key('stream-info')), findsNothing);
     await back(tester);
     expect(find.text('Premi ancora Indietro per uscire'), findsNothing);
@@ -499,7 +501,7 @@ void main() {
     await press(tester, LogicalKeyboardKey.digit0);
     expect(playback.channel!.name, 'Due');
 
-    // Due tasti che Android chiama entrambi "sconosciuto".
+    // Two keys that Android both calls "unknown".
     KeyDownEvent odd(int scan) => KeyDownEvent(
       physicalKey: PhysicalKeyboardKey(LogicalKeyboardKey.androidPlane + scan),
       logicalKey: const LogicalKeyboardKey(LogicalKeyboardKey.androidPlane),
@@ -553,16 +555,16 @@ void main() {
     await press(tester, _left);
     expect(title(), 'Adesso Due');
     await press(tester, _right);
-    // Non è ancora in onda: OK apre la scheda, già su "Guarda".
+    // Not on air yet: OK opens the card, already on "Watch".
     await press(tester, _ok);
     expect(find.byKey(const Key('guide-reminder')), findsOneWidget);
     await back(tester);
-    // OK tenuto premuto: opzioni.
+    // OK held down: options.
     await hold(tester, _ok);
     expect(find.text('La sera, alle 21'), findsOneWidget);
     await back(tester);
     await press(tester, _left);
-    // In onda: OK guarda subito e chiude la guida.
+    // On air: OK watches at once and closes the guide.
     await press(tester, _ok);
     expect(engine.opened.last, 'http://flussi.example/due');
     await settle(tester);
@@ -592,7 +594,7 @@ void main() {
   testWidgets('campo di testo: le frecce ne escono; schermo da scrivania', (
     tester,
   ) async {
-    // Un box che dichiara 1920 punti: si disegna come una TV, tutto doppio.
+    // A box declaring 1920 points: it is drawn like a TV, everything doubled.
     await start(tester, size: const Size(1920, 1080));
     expect(MediaQuery.sizeOf(tester.element(browser)), const Size(960, 540));
     expect(

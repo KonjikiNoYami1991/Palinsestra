@@ -13,7 +13,7 @@ import 'backend.dart';
 import 'device_service.dart';
 import 'list_records.dart';
 
-/// Che cosa fare di una playlist tolta da una parte sola.
+/// What to do with a playlist removed on one side only.
 enum MissingChoice { removeToo, restore, leave }
 
 class _Link {
@@ -44,9 +44,9 @@ class _Link {
         ];
 }
 
-/// Tiene uguali le playlist di quest'app e dei dispositivi per cui l'utente lo
-/// ha chiesto, nei due sensi. Le regole sono in [planSync]; niente si cancella
-/// mai da solo. Chi vuole sapere quando cambia qualcosa ridefinisce
+/// Keeps equal the playlists of this app and of the devices the user asked for,
+/// in both directions. The rules are in [planSync]; nothing is ever deleted by
+/// itself. Whoever wants to know when something changes overrides
 /// [notifyListeners].
 class ListSyncService {
   ListSyncService({
@@ -59,7 +59,7 @@ class ListSyncService {
     this.log,
   });
 
-  /// Riprende da dove si era.
+  /// Resumes from where it was.
   Future<void> read() async {
     final f = file;
     if (f == null) return;
@@ -79,16 +79,16 @@ class ListSyncService {
         }
       }
     } on FileSystemException {
-      // La prima volta non c'è.
+      // It does not exist the first time.
     } on FormatException {
-      // Rovinato: si riparte come la prima volta, che non cancella niente.
+      // Broken: start again like the first time, which deletes nothing.
     }
     _schedule();
   }
 
   void notifyListeners() {}
 
-  /// Che cosa dire di un errore imprevisto.
+  /// What to say about an unexpected error.
   String problemOf(Object error) =>
       'Playlist non sincronizzate: riprovo tra poco';
 
@@ -97,11 +97,11 @@ class ListSyncService {
   final File? file;
   final Duration every;
 
-  /// Attesa più lunga prima di riprovare con un dispositivo spento.
+  /// Longest wait before trying again with a device that is switched off.
   final Duration maxWait;
 
-  /// Ogni quanto cercare in rete un dispositivo che non risponde: può aver
-  /// cambiato indirizzo. `null` = solo se lo si chiede con [syncNow].
+  /// How often to look on the network for a device that does not answer: it may
+  /// have changed address. `null` = only when asked with [syncNow].
   final Duration? seekEvery;
   final void Function(String message)? log;
 
@@ -121,19 +121,21 @@ class ListSyncService {
 
   bool isOn(ManagedDevice d) => _links.containsKey(d.id);
 
-  /// Sta confrontando le playlist proprio adesso.
+  /// It is comparing the playlists right now.
   bool isBusy(ManagedDevice d) => _busy == d.id;
   DateTime? lastOf(ManagedDevice d) => _links[d.id]?.last;
   String? errorOf(ManagedDevice d) => _links[d.id]?.error;
 
-  /// Playlist tolte da una parte, su cui l'utente deve decidere.
+  /// Playlists removed on one side, which the user must decide about.
   List<SyncMissing> missingOf(ManagedDevice d) =>
       _links[d.id]?.missing ?? const [];
 
-  /// Il dispositivo non risponde: riceverà le modifiche quando torna.
+  /// The device does not answer: it will receive the changes when it comes
+  /// back.
   bool isAway(ManagedDevice d) => _links[d.id]?.away ?? false;
 
-  /// Uguali solo le playlist: gruppi, ordine e accensione sono affare suo.
+  /// Only the playlists are equal: groups, order and on/off are its own
+  /// business.
   bool isListsOnly(ManagedDevice d) => _links[d.id]?.listsOnly ?? false;
 
   Future<void> setListsOnly(ManagedDevice d, bool on) async {
@@ -191,7 +193,7 @@ class ListSyncService {
     await _round(d, link);
   });
 
-  /// Confronta subito con tutti i dispositivi.
+  /// Compares with all devices at once.
   Future<void> syncNow() {
     for (final l in _links.values) {
       l.retryAt = null;
@@ -244,7 +246,7 @@ class ListSyncService {
 
   Future<void> _round(ManagedDevice d, _Link link, {bool seek = false}) async {
     final library = records.library;
-    // Playlist non ancora lette: sembrerebbero sparite.
+    // Playlists not read yet: they would seem to have disappeared.
     if (library.library == null || library.loading) return;
     final before = records.version;
     final quiet = link.version == before;
@@ -294,7 +296,7 @@ class ListSyncService {
         ..failures = 0
         ..retryAt = null;
     } on DeviceException catch (e) {
-      // TV spenta o app chiusa: si riprova, sempre meno spesso.
+      // TV off or app closed: it is retried, less and less often.
       link
         ..error = e.message
         ..away = e.unreachable
@@ -316,12 +318,13 @@ class ListSyncService {
     }
   }
 
-  /// Se qualcosa non riesce si fa il resto e poi si segnala: al prossimo
-  /// confronto ciò che manca risulterà ancora diverso.
+  /// If something fails the rest is done and then it is reported: at the next
+  /// comparison whatever is missing will still be different.
   ///
-  /// [full] sono le playlist di qui con tutti i campi: una playlist nuova parte
-  /// dalle scelte di qui anche se poi ognuno fa le sue. [stamp] dice com'era
-  /// l'altro dispositivo quando si è deciso. Vero se va rifatto un confronto.
+  /// [full] are the playlists here with all their fields: a new playlist starts
+  /// from the choices here even if afterwards each goes its own way. [stamp]
+  /// says how the other device was when it was decided. True if a comparison
+  /// must be redone.
   Future<bool> _carryOut(
     ManagedDevice d,
     _Link link,
@@ -341,8 +344,8 @@ class ListSyncService {
     }
 
     for (final (i, r) in plan.createThere.indexed) {
-      // Un altro gestore può averla appena aggiunta: due volte sarebbe un
-      // doppione. Dalla seconda in poi basta guardare i link.
+      // Another manager may have just added it: twice would be a duplicate.
+      // From the second one on, looking at the links is enough.
       final now = await _pull(d, known: i == 0 ? stamp : null);
       final key = listLinkKey(r['link']);
       if (now.lists?.any((l) => listLinkKey(l['link']) == key) ?? false) {
@@ -375,7 +378,7 @@ class ListSyncService {
     return again;
   }
 
-  /// Ciò che arriva dall'altro dispositivo: in cronologia porta il suo nome.
+  /// What arrives from the other device: in the history it carries its name.
   Future<void> _here(_Link link, SyncPlan plan) async {
     for (final r in plan.createHere) {
       link.memory.pairs.add(SyncPair(await records.create(r), '${r['id']}'));
@@ -396,8 +399,8 @@ class ListSyncService {
           });
   }
 
-  /// Da chiamare quando cambiano le playlist di qui: una modifica parte dopo
-  /// un attimo, senza aspettare il giro.
+  /// To be called when the playlists here change: an edit leaves after a
+  /// moment, without waiting for the round.
   void libraryChanged() {
     if (_links.isEmpty || closed) return;
     final now = records.version;
@@ -407,7 +410,7 @@ class ListSyncService {
     _soon = Timer(const Duration(seconds: 2), () => unawaited(_all()));
   }
 
-  /// Dispositivi scollegati: si dimentica anche la loro sincronia.
+  /// Unlinked devices: their sync is forgotten too.
   void pruned() {
     final gone = {..._links.keys}..removeAll(manager.devices.map((d) => d.id));
     if (gone.isEmpty) return;
@@ -440,7 +443,7 @@ class ListSyncService {
     }
   }
 
-  /// Finisce il confronto in corso, senza cominciarne altri.
+  /// Finishes the comparison in progress, without starting others.
   Future<void> close() {
     closed = true;
     _timer?.cancel();

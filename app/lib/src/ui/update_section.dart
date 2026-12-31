@@ -13,7 +13,7 @@ const _ready =
 
 String _count(int n) => n == 1 ? 'una modifica' : '$n modifiche';
 
-/// Avviso di una versione nuova, sopra l'elenco dei canali.
+/// Notice of a new version, above the channel list.
 class UpdateNotice extends StatelessWidget {
   const UpdateNotice({super.key, required this.updater});
 
@@ -82,7 +82,7 @@ class UpdateNotice extends StatelessWidget {
   );
 }
 
-/// Aggiornamenti in una finestra loro (dai menù).
+/// Updates in a window of their own (from the menus).
 Future<void> showUpdateDialog(BuildContext context, AppUpdater? updater) =>
     showDialog<void>(
       context: context,
@@ -99,11 +99,11 @@ Future<void> showUpdateDialog(BuildContext context, AppUpdater? updater) =>
       ),
     );
 
-/// Aggiornamenti dell'app, dentro le Impostazioni.
+/// App updates, inside Settings.
 class UpdateSection extends StatelessWidget {
   const UpdateSection({super.key, required this.updater});
 
-  /// `null` se la copia non viene dallo script d'installazione.
+  /// `null` if the copy does not come from the install script.
   final AppUpdater? updater;
 
   static String _date(DateTime t) {

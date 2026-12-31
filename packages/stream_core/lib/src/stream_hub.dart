@@ -77,7 +77,7 @@ final class StreamHub {
   /// Per i link `plugin://` (sidecar WorldLiveTV), se configurato.
   final PluginResolver? resolver;
 
-  /// `null` = quello delle preferenze di rete.
+  /// `null` = that of the network preferences.
   final String? userAgent;
 
   /// Attesa massima della prima risposta di una sorgente.

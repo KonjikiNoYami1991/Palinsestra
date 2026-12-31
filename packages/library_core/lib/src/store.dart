@@ -48,27 +48,27 @@ final class LibraryStore {
     _tracking = true;
   }
 
-  /// Apre (o crea) l'archivio su file.
+  /// Opens (or creates) the database on file.
   ///
-  /// Il journal (WAL o classico) si sceglie in base al filesystem: vedi
-  /// `openDatabase` di `storage_core` (volumi, bind mount, condivisioni).
+  /// The journal (WAL or classic) is chosen according to the filesystem: see
+  /// `openDatabase` in `storage_core` (volumes, bind mounts, shares).
   factory LibraryStore.open(
     String path, {
     DatabaseOptions options = const DatabaseOptions(),
   }) => LibraryStore._(openDatabase(path, options: options));
 
-  /// Apre l'archivio nella cartella degli archivi di [dir]
-  /// (`PALINSESTRA_DB_DIR`, predefinito `<dati>/db`), come [fileName].
+  /// Opens the database in the databases folder of [dir] (`PALINSESTRA_DB_DIR`,
+  /// default `<data>/db`), as [fileName].
   factory LibraryStore.openIn(DataDir dir, {DatabaseOptions? options}) =>
       LibraryStore.open(
         dir.databasePath(fileName),
         options: options ?? DatabaseOptions.fromEnvironment(),
       );
 
-  /// Nome del file dell'archivio nella cartella dei dati.
+  /// Name of the database file in the data folder.
   static const fileName = 'library.db';
 
-  /// Archivio in memoria (test, anteprime).
+  /// In-memory database (tests, previews).
   factory LibraryStore.inMemory() => LibraryStore._(sqlite3.openInMemory());
 
   static const schemaVersion = 12;
@@ -602,7 +602,7 @@ final class LibraryStore {
       ..forget(HistoryScope.playlist, id);
   });
 
-  // ------------------------------------------------------ playlist derivate
+  // ------------------------------------------------------ derived playlists
 
   /// Crea una playlist derivata (vuota: la riempie la prima
   /// sincronizzazione con le madri).
@@ -1011,7 +1011,7 @@ final class LibraryStore {
     [id],
   );
 
-  // ------------------------------------------------- regole automatiche
+  // ---------------------------------------------------- automatic rules
 
   Map<String, List<SourceRule>> _loadSourceRules() => {
     for (final r in _db.select('SELECT * FROM source_rule'))
@@ -1097,7 +1097,7 @@ final class LibraryStore {
     }
   }
 
-  // ------------------------------------------------------ salute degli stream
+  // ------------------------------------------------------------ stream health
 
   /// Salva gli esiti dei controlli; [HealthRecord.fails] conta i problemi
   /// di fila (si azzera quando lo stream risponde).
@@ -1196,7 +1196,7 @@ final class LibraryStore {
     return true;
   });
 
-  // ------------------------------------------------- cronologia delle versioni
+  // ----------------------------------------------------------- version history
 
   /// Esegue [change] sulla playlist [id] e, se qualcosa è cambiato, lo segna
   /// in cronologia come [label].
@@ -1728,7 +1728,7 @@ final class LibraryStore {
     _dropSingletonLinks();
   });
 
-  // --------------------------------------------------------------- preferiti
+  // -------------------------------------------------------------- favourites
 
   /// Crea una lista di preferiti in fondo all'elenco; restituisce l'id.
   int createFavoriteList(String name) {
@@ -1806,7 +1806,7 @@ final class LibraryStore {
     }
   });
 
-  // ------------------------------------------------- ordine personalizzato
+  // ---------------------------------------------------------- custom order
 
   /// Salva l'ordine personalizzato dei canali del gruppo [groupPathKey]
   /// (`GroupNode.pathKey`). Lista vuota = torna all'ordine della playlist.
@@ -1841,7 +1841,7 @@ final class LibraryStore {
 
   void close() => _db.close();
 
-  // ------------------------------------------------------------------ interni
+  // ---------------------------------------------------------------- internals
 
   static VariantKey _vk(Row r) => VariantKey(
     r['source_id'] as String,

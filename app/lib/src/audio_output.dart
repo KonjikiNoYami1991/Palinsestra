@@ -3,7 +3,7 @@
 
 import 'dart:io' show Platform;
 
-/// Su quante casse far uscire l'audio.
+/// How many speakers the audio is sent to.
 enum AudioOutput {
   auto('Automatico', null, null),
   original("Come l'originale", null, null),
@@ -16,24 +16,26 @@ enum AudioOutput {
 
   final String label;
 
-  /// Disposizione imposta a mpv (`null` = quella del sistema).
+  /// Layout forced on mpv (`null` = the system's).
   final String? layout;
   final int? channels;
 
-  /// Valore di `audio-channels`. `auto-safe` è la disposizione preferita dal
-  /// sistema: se il canale ne ha di più, mpv li riduce.
+  /// Value of `audio-channels`. `auto-safe` is the system's preferred layout:
+  /// if the channel has more, mpv downmixes them.
   String get mpvChannels => layout ?? 'auto-safe';
 
-  /// Le casse in più si riempiono.
+  /// The extra speakers get filled.
   bool get upmixes => this != original;
 }
 
-/// Filtro `pan` che porta un audio di [source] canali su [output] casse
-/// (`null` = niente da riempire: pensa a tutto mpv, compresa la riduzione).
+/// `pan` filter that spreads audio with [source] channels over [output]
+/// speakers (`null` = nothing to fill: mpv handles everything, downmix
+/// included).
 ///
-/// È una matrice passiva: voci al centro, davanti com'era, dietro la
-/// differenza tra i due lati, cioè l'ambiente e non i dialoghi. Al subwoofer
-/// non si manda nulla: senza un passa basso riceverebbe anche le voci.
+/// It is a passive matrix: voices in the centre, front as it was, and behind
+/// the difference between the two sides, that is the ambience and not the
+/// dialogue. Nothing goes to the subwoofer: without a low-pass filter it would
+/// receive the voices too.
 String? upmixFilter(int source, int output) {
   if (source < 1 || output <= source) return null;
   const left = '0.6*c0-0.4*c1', right = '0.6*c1-0.4*c0';
@@ -52,11 +54,11 @@ String? upmixFilter(int source, int output) {
   };
 }
 
-/// Le libmpv per computer hanno tutto: volume livellato, casse in più da
-/// riempire, Dolby e DTS compressi. Quelle per telefoni e TV no, e lì i comandi
-/// non si mostrano.
+/// The desktop libmpv builds have everything: levelled volume, extra speakers
+/// to fill, compressed Dolby and DTS. Those for phones and TVs do not, and the
+/// controls are not shown there.
 final fullAudio = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
-/// Codec che si possono mandare compressi al sintoamplificatore. Fuori TrueHD
-/// e DTS-HD: vogliono HDMI, e in TV non si usano.
+/// Codecs that can be sent compressed to the AV receiver. TrueHD and DTS-HD are
+/// left out: they need HDMI, and are not used in TV.
 const passthroughCodecs = 'ac3,eac3,dts';

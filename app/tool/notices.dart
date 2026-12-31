@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-// Scrive THIRD_PARTY_NOTICES.txt nella cartella del pacchetto compilato,
-// accanto all'eseguibile (su macOS accanto a Palinsestra.app).
+// Writes THIRD_PARTY_NOTICES.txt in the folder of the compiled package, next to
+// the executable (on macOS next to Palinsestra.app).
 //
-//   dart tool/notices.dart <linux|windows|macos|ios|android> <cartella>
+//   dart tool/notices.dart <linux|windows|macos|ios|android> <folder>
 //
-// (dalla cartella app/, dopo `flutter build`; meglio `dart` e non `dart run`,
-// che rifarebbe gli hook di build dei pacchetti).
+// (from the app/ folder, after `flutter build`; better `dart` than `dart run`,
+// which would run the packages' build hooks again).
 //
-// Contiene Palinsestra (GPL), i componenti nativi di quel sistema con i testi
-// di assets/licenses/ e, se nella cartella c'è, l'elenco delle librerie
-// Dart/Flutter che Flutter mette in flutter_assets/NOTICES.Z.
+// It contains Palinsestra (GPL), that system's native components with the texts
+// of assets/licenses/ and, if the folder has it, the list of Dart/Flutter
+// libraries that Flutter puts in flutter_assets/NOTICES.Z.
 
 import 'dart:convert';
 import 'dart:io';
@@ -26,7 +26,7 @@ const _platforms = {
   'android': 'Android',
 };
 
-/// Nome del file scritto nella cartella del pacchetto.
+/// Name of the file written in the package folder.
 const noticesFileName = 'THIRD_PARTY_NOTICES.txt';
 
 void main(List<String> args) {
@@ -43,7 +43,7 @@ void main(List<String> args) {
     stderr.writeln('cartella inesistente: ${bundle.path}');
     exit(66);
   }
-  // Gli asset stanno nella radice dell'app, cioè la cartella sopra tool/.
+  // The assets are in the root of the app, that is the folder above tool/.
   final root = File.fromUri(Platform.script).parent.parent.path;
   final text = buildNotices(
     platform: platform,
@@ -54,8 +54,8 @@ void main(List<String> args) {
   stdout.writeln('✓ ${out.path} (${(text.length / 1024).round()} KB)');
 }
 
-/// L'elenco delle licenze Dart/Flutter del pacchetto (NOTICES.Z è gzip), se
-/// c'è: null per esempio se la cartella non è una build di Flutter.
+/// The package's list of Dart/Flutter licenses (NOTICES.Z is gzip), if there is
+/// one: null for example if the folder is not a Flutter build.
 String? _dartNotices(Directory bundle) {
   for (final e in bundle.listSync(recursive: true, followLinks: false)) {
     if (e is File && e.uri.pathSegments.last == 'NOTICES.Z') {
