@@ -62,9 +62,7 @@ void main() {
         : ThemeMode.light;
     final label = brightness.name;
 
-    testWidgets('schermata principale, guida e dialoghi ($label)', (
-      tester,
-    ) async {
+    testWidgets('main screen, guide and dialogs ($label)', (tester) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -166,7 +164,7 @@ void main() {
       });
     });
 
-    testWidgets('gestore playlist, tutte le schede ($label)', (tester) async {
+    testWidgets('playlist manager, all tabs ($label)', (tester) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -263,7 +261,7 @@ void main() {
       expect(
         find.textContaining('segreta'),
         findsOneWidget,
-        reason: 'solo nel campo',
+        reason: 'only in the field',
       );
       await checkAccessible(tester, 'avviso credenziali');
       await tester.enterText(
@@ -303,7 +301,7 @@ void main() {
     });
   }
 
-  testWidgets('tastiera e telecomando', (tester) async {
+  testWidgets('keyboard and remote control', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -329,14 +327,14 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
     await wait(tester, 3);
-    expect(find.text('Adesso'), findsNothing, reason: 'guida chiusa');
+    expect(find.text('Adesso'), findsNothing, reason: 'guide closed');
     expect(find.text('Tutti i canali'), findsOneWidget);
 
     // Focus ring: it appears with the keyboard, not on touch.
     final ring = tester.state<FocusRingState>(find.byType(FocusRing));
     await tester.tap(find.text('Uno HD'));
     await wait(tester, 2);
-    expect(ring.rect, isNull, reason: 'clic: niente anello');
+    expect(ring.rect, isNull, reason: 'click: no ring');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await wait(tester, 2);
     expect(ring.rect, isNotNull);
@@ -369,7 +367,7 @@ void main() {
     });
   });
 
-  testWidgets('testo ingrandito al 200% senza tagli', (tester) async {
+  testWidgets('text enlarged to 200% without cuts', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = 2;

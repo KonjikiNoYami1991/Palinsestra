@@ -12,53 +12,54 @@ import 'package:palinsestra/src/ui/app.dart';
 import 'helpers.dart';
 
 void main() {
-  test('GuideData: blocchi, programmi a cavallo, canali senza guida', () async {
-    final t = await testBackend();
-    addTearDown(() async {
-      await t.backend.close();
-      t.dir.deleteSync(recursive: true);
-    });
-    // A programme across the boundary between two 6-hour blocks.
-    final edge = DateTime.fromMillisecondsSinceEpoch(
-      (DateTime.now().millisecondsSinceEpoch ~/
-                  GuideData.blockSize.inMilliseconds +
-              1) *
-          GuideData.blockSize.inMilliseconds,
-      isUtc: true,
-    );
-    await t.backend.run(
-      importXmltv(
-        xmltv([
-          ('uno.it', edge.subtract(const Duration(hours: 1)), 'Prima'),
-          ('uno.it', edge.subtract(const Duration(minutes: 30)), 'Cavallo'),
-          ('uno.it', edge.add(const Duration(minutes: 30)), 'Dopo'),
-        ]),
-      ),
-    );
-    final g = GuideData(t.backend);
-    addTearDown(g.dispose);
-    const uno = (tvgId: 'uno.it', shift: Duration.zero);
-    const nessuno = (tvgId: 'nessuno', shift: Duration.zero);
-    final from = edge.subtract(const Duration(hours: 2));
-    final to = edge.add(const Duration(hours: 2));
+  test(
+    'GuideData: blocks, programmes across blocks, channels without guide',
+    () async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      // A programme across the boundary between two 6-hour blocks.
+      final edge = DateTime.fromMillisecondsSinceEpoch(
+        (DateTime.now().millisecondsSinceEpoch ~/
+                    GuideData.blockSize.inMilliseconds +
+                1) *
+            GuideData.blockSize.inMilliseconds,
+        isUtc: true,
+      );
+      await t.backend.run(
+        importXmltv(
+          xmltv([
+            ('uno.it', edge.subtract(const Duration(hours: 1)), 'Prima'),
+            ('uno.it', edge.subtract(const Duration(minutes: 30)), 'Cavallo'),
+            ('uno.it', edge.add(const Duration(minutes: 30)), 'Dopo'),
+          ]),
+        ),
+      );
+      final g = GuideData(t.backend);
+      addTearDown(g.dispose);
+      const uno = (tvgId: 'uno.it', shift: Duration.zero);
+      const nessuno = (tvgId: 'nessuno', shift: Duration.zero);
+      final from = edge.subtract(const Duration(hours: 2));
+      final to = edge.add(const Duration(hours: 2));
 
-    expect(g.programmes(uno, from, to), isNull, reason: 'in arrivo');
-    expect(g.programmes(nessuno, from, to), isNull);
-    await untilNotified(g);
-    expect(g.programmes(uno, from, to)!.map((p) => p.title), [
-      'Prima',
-      'Cavallo', // only once, even if it is in two blocks
-      'Dopo',
-    ]);
-    expect(g.programmes(nessuno, from, to), isEmpty);
+      expect(g.programmes(uno, from, to), isNull, reason: 'on its way');
+      expect(g.programmes(nessuno, from, to), isNull);
+      await untilNotified(g);
+      expect(g.programmes(uno, from, to)!.map((p) => p.title), [
+        'Prima',
+        'Cavallo', // only once, even if it is in two blocks
+        'Dopo',
+      ]);
+      expect(g.programmes(nessuno, from, to), isEmpty);
 
-    g.clear();
-    expect(g.programmes(uno, from, to), isNull, reason: 'guida cambiata');
-  });
+      g.clear();
+      expect(g.programmes(uno, from, to), isNull, reason: 'guide changed');
+    },
+  );
 
-  testWidgets('guida a griglia: apertura, dettagli, "Guarda ora"', (
-    tester,
-  ) async {
+  testWidgets('grid guide: opening, details, "Watch now"', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -113,7 +114,7 @@ void main() {
     expect(
       find.text('Nessuna guida'),
       findsWidgets,
-      reason: 'canali senza tvg-id',
+      reason: 'channels without tvg-id',
     );
 
     // Arrows on the cells: move to the adjacent programme.
@@ -138,7 +139,7 @@ void main() {
     await settle(tester);
     expect(engine.opened.last, startsWith('http://flussi.example/due?utc='));
     expect(playback.replayTitle, 'Telegiornale');
-    expect(find.text('Adesso'), findsNothing, reason: 'guida chiusa');
+    expect(find.text('Adesso'), findsNothing, reason: 'guide closed');
     await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
     await settle(tester);
     for (
@@ -158,7 +159,7 @@ void main() {
     await tester.tap(find.text('Guarda ora'));
     await settle(tester);
     expect(engine.opened.last, 'http://flussi.example/due');
-    expect(find.text('Adesso'), findsNothing, reason: 'guida chiusa');
+    expect(find.text('Adesso'), findsNothing, reason: 'guide closed');
 
     // Esc closes the guide.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyG);

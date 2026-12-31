@@ -18,8 +18,8 @@ grpcfuse /host fuse.grpcfuse rw 0 0
 ''';
 
 void main() {
-  group('nomi dei file', () {
-    test('caratteri vietati sostituiti, mai un errore', () {
+  group('file names', () {
+    test('forbidden characters replaced, never an error', () {
       expect(safeFileName('C\'è: "Posta" per te?'), "C'è 'Posta' per te");
       expect(safeFileName('Sport 24/7 | <HD>...'), 'Sport 24 7 HD');
       expect(safeFileName('a\u0000b\tc\u202e'), 'a b c');
@@ -31,7 +31,7 @@ void main() {
       expect(safeFileName('Console'), 'Console');
     });
 
-    test('mai sopra un file esistente, maiuscole comprese', () {
+    test('never over an existing file, case included', () {
       final dir = Directory.systemTemp.createTempSync('palinsestra-nomi');
       addTearDown(() => dir.deleteSync(recursive: true));
       String next(String base) =>
@@ -43,7 +43,7 @@ void main() {
   });
 
   group('DataDir', () {
-    test('variabili d\'ambiente (bind mount Docker)', () {
+    test('environment variables (Docker bind mount)', () {
       final d = DataDir.resolve(
         environment: {'PALINSESTRA_DATA_DIR': '/data'},
         os: 'linux',
@@ -54,7 +54,7 @@ void main() {
       expect(d.databasePath('epg.db'), '/data/db/epg.db');
     });
 
-    test('ogni cartella si sposta da sola; esplicito batte ambiente', () {
+    test('every folder moves on its own; explicit beats environment', () {
       final d = DataDir.resolve(
         root: '/opt/p',
         environment: {
@@ -69,7 +69,7 @@ void main() {
       expect(d.cache, '/opt/p/cache');
     });
 
-    test('predefiniti per sistema', () {
+    test('defaults per system', () {
       expect(
         DataDir.platformDefault({'HOME': '/home/u'}, 'linux'),
         '/home/u/.local/share/palinsestra',
@@ -97,7 +97,7 @@ void main() {
       );
     });
 
-    test('ensure crea le cartelle', () {
+    test('ensure creates the folders', () {
       final tmp = Directory.systemTemp.createTempSync('datadir');
       addTearDown(() => tmp.deleteSync(recursive: true));
       final d = DataDir.resolve(
@@ -109,7 +109,7 @@ void main() {
   });
 
   group('filesystem', () {
-    test('punto di montaggio più specifico', () {
+    test('most specific mount point', () {
       String? fs(String p) => filesystemTypeOf(p, mountsTable: mounts);
       expect(fs('/data/epg.db'), 'ext4');
       expect(fs('/data/db/epg.db'), 'nfs4');
@@ -120,7 +120,7 @@ void main() {
       expect(fs('/tmp/a.db'), 'overlay');
     });
 
-    test('quali filesystem sono a rischio per WAL', () {
+    test('which filesystems are at risk for WAL', () {
       for (final t in [
         'nfs4',
         'CIFS',
@@ -157,7 +157,7 @@ void main() {
         '/dev/x / ext4 rw 0 0\n'
         'srv:/e ${tmp.path} $fsType rw 0 0\n';
 
-    test('auto: WAL su disco locale, DELETE su rete; crea la cartella', () {
+    test('auto: WAL on local disk, DELETE on network; creates the folder', () {
       final local = openDatabase(
         '${tmp.path}/a/l.db',
         mountsTable: table('ext4'),
@@ -172,7 +172,7 @@ void main() {
       expect(journalModeOf(net), 'delete');
     });
 
-    test('preferenza esplicita e variabile d\'ambiente', () {
+    test('explicit preference and environment variable', () {
       final opts = DatabaseOptions.fromEnvironment({
         'PALINSESTRA_DB_JOURNAL': ' DELETE ',
       });
@@ -194,7 +194,7 @@ void main() {
       );
     });
 
-    test('backup a caldo coerente', () {
+    test('consistent hot backup', () {
       final db = openDatabase('${tmp.path}/src.db', mountsTable: table('ext4'))
         ..execute('CREATE TABLE t(v); INSERT INTO t VALUES (1), (2);');
       addTearDown(db.close);

@@ -22,7 +22,7 @@ void main() {
     return catchupUrl(e, info, start: start, end: end, now: now);
   }
 
-  test('default con segnaposto e formati', () {
+  test('default with placeholders and formats', () {
     expect(
       url(
         'catchup="default" catchup-source="http://h/a?s={utc}&e={utcend}&d={duration:60}&t={Y}{m}{d}{H}{M}"',
@@ -39,7 +39,7 @@ void main() {
     );
   });
 
-  test('append e shift', () {
+  test('append and shift', () {
     expect(
       url('catchup="append" catchup-source="?from={utc}"', 'http://h/c.m3u8'),
       'http://h/c.m3u8?from=1797625800',
@@ -50,7 +50,7 @@ void main() {
     );
   });
 
-  test('flussonic e xtream', () {
+  test('flussonic and xtream', () {
     expect(
       url('catchup="flussonic"', 'http://h:80/rai1/index.m3u8?token=x'),
       'http://h:80/rai1/index-1797625800-2700.m3u8?token=x',
@@ -66,7 +66,7 @@ void main() {
     expect(url('catchup="xc"', 'http://h/strano'), isNull);
   });
 
-  test('intestazione, correzione e giorni', () {
+  test('header, correction and days', () {
     final e = entry('tvg-id="a"', 'http://h/live');
     expect(catchupOf(e), isNull);
     final info = catchupOf(
@@ -96,7 +96,7 @@ void main() {
     expect(catchupOf(entry('catchup="default"', 'http://h/x')), isNull);
   });
 
-  test('valori predefiniti dall\'intestazione della playlist', () {
+  test('default values from the playlist header', () {
     final library = LibraryBuilder(const LibraryRules()).build([
       LoadedPlaylist(
         const PlaylistSource(

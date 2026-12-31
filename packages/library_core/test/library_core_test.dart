@@ -47,7 +47,7 @@ List<String> names(GroupNode g) => [for (final c in g.channels) c.name];
 void main() {
   group('NameNormalizer', () {
     const n = NameNormalizer();
-    test('varianti di qualità hanno la stessa chiave', () {
+    test('quality variants have the same key', () {
       final keys = {
         for (final s in [
           'Rai 1',
@@ -64,7 +64,7 @@ void main() {
       };
       expect(keys, {'rai 1'});
     });
-    test('canali diversi restano distinti', () {
+    test('different channels stay distinct', () {
       final distinct = [
         'Rai 1',
         'Rai 1 +1',
@@ -78,16 +78,16 @@ void main() {
       ].map(n.channelKey);
       expect(distinct.toSet().length, 9);
     });
-    test('parentesi con parole vere restano', () {
+    test('brackets with real words stay', () {
       expect(
         n.channelKey('Rai 3 (TGR Lazio)'),
         n.channelKey('Rai 3 TGR Lazio'),
       );
     });
-    test('un nome fatto solo di marcatori non diventa vuoto', () {
+    test('a name made only of markers does not become empty', () {
       expect(n.channelKey('HD'), 'hd');
     });
-    test('gruppi gerarchici', () {
+    test('hierarchical groups', () {
       expect(splitGroupPath(' Italia |  Sport / Calcio ', ['|', '/']), [
         'Italia',
         'Sport',
@@ -98,8 +98,8 @@ void main() {
     });
   });
 
-  group('albero e ordine', () {
-    test('gruppi gerarchici uniti, ordine di prima apparizione', () {
+  group('tree and order', () {
+    test('hierarchical groups merged, order of first appearance', () {
       final lib = build([
         pl('a', [
           ('A1', 'Notizie', null),
@@ -123,14 +123,14 @@ void main() {
       );
     });
 
-    test('ordine della playlist mai alfabetico', () {
+    test('playlist order, never alphabetical', () {
       final lib = build([
         pl('a', [('Zeta', 'G', null), ('Alfa', 'G', null), ('Mi', 'G', null)]),
       ]);
       expect(names(lib.group(['G'])!), ['Zeta', 'Alfa', 'Mi']);
     });
 
-    test('a parità di priorità vale l\'ordine delle sorgenti', () {
+    test('on equal priority the order of the sources applies', () {
       final lib = build([
         pl('x', [('X', 'G', null)]),
         pl('y', [('Y', 'G', null)]),
@@ -138,7 +138,7 @@ void main() {
       expect([for (final g in lib.root.groups) g.name], ['x', 'y']);
     });
 
-    test('sorgenti disabilitate ignorate', () {
+    test('disabled sources ignored', () {
       final lib = build([
         pl('a', [('A', 'G', null)]),
         pl('b', [('B', 'G', null)], enabled: false),
@@ -147,8 +147,8 @@ void main() {
     });
   });
 
-  group('playlist separate', () {
-    test('di default ogni sorgente ha i suoi gruppi, niente unione', () {
+  group('separate playlists', () {
+    test('by default every source has its own groups, no union', () {
       final lib = build([
         pl('b', [('Rai 1', 'Italia', 'rai1')], priority: 1),
         pl('a', [('Rai 1', 'Italia', 'rai1'), ('Senza', null, null)]),
@@ -165,7 +165,7 @@ void main() {
       );
     });
 
-    test('bersagli per la VPN: uguali con una o più playlist', () {
+    test('targets for the VPN: the same with one or more playlists', () {
       const entries = [
         ('RSI LA 1', 'Svizzera|Ticino', 'rsi1.ch'),
         ('SRF 1', 'Svizzera', null),
@@ -200,7 +200,7 @@ void main() {
       expect(RouteTarget.group(unit.groups.first), 'g:a/svizzera');
     });
 
-    test('una sola playlist: nessun livello in più', () {
+    test('a single playlist: no extra level', () {
       final lib = build([
         pl('a', [('A', 'G', null)]),
         pl('b', [('B', 'G', null)], enabled: false),
@@ -208,7 +208,7 @@ void main() {
       expect([for (final g in lib.root.groups) g.name], ['G']);
     });
 
-    test('l\'ordine salvato con una sola playlist vale anche dopo', () {
+    test('the order saved with a single playlist also applies later', () {
       final order = [ChannelKey.name('b', 'a'), ChannelKey.name('a', 'a')];
       final lib = build([
         pl('a', [('A', 'G', null), ('B', 'G', null)]),
@@ -218,8 +218,8 @@ void main() {
     });
   });
 
-  group('varianti', () {
-    test('stesso nome normalizzato → un nodo, varianti in ordine', () {
+  group('variants', () {
+    test('same normalised name → one node, variants in order', () {
       final lib = build([
         pl('a', [
           ('Rai 1 HD', 'G', null),
@@ -240,7 +240,7 @@ void main() {
       expect(rai.variants[1].source.id, 'a'); // origin traced
     });
 
-    test('stesso tvg-id unisce anche nomi diversi', () {
+    test('same tvg-id joins different names too', () {
       final lib = build([
         pl('a', [('Rai 1', 'G', 'Rai1.it'), ('RaiUno', 'G', 'rai1.it')]),
       ]);
@@ -248,7 +248,7 @@ void main() {
       expect(lib.allChannels.single.key, ChannelKey.tvgId('Rai1.it'));
     });
 
-    test('stesso tvg-id su canali diversi: restano separati', () {
+    test('same tvg-id on different channels: they stay separate', () {
       final lib = build([
         pl('a', [
           ('Sports 1', 'G', 'sports.ae'),
@@ -265,7 +265,7 @@ void main() {
       expect({for (final c in lib.allChannels) c.key}.length, 4);
     });
 
-    test('bloccati per Paese: nome pulito e per ultimi', () {
+    test('blocked by country: clean name and last', () {
       final lib = build([
         pl('a', [('Rai 1 Ⓖ', 'G', 'rai1.it'), ('Rai 1', 'G', 'rai1.it')]),
       ]);
@@ -275,7 +275,7 @@ void main() {
     });
 
     // The LG TV app checks the same cases.
-    test('nomi uguali e diversi (names.json)', () {
+    test('equal and different names (names.json)', () {
       const norm = NameNormalizer();
       final cases = jsonDecode(
         File('test/names.json').readAsStringSync(),
@@ -302,7 +302,7 @@ void main() {
       }
     });
 
-    test('stesso nome ma tvg-id diversi → canali diversi', () {
+    test('same name but different tvg-ids → different channels', () {
       final lib = build([
         pl('a', [
           ('Rai 3', 'G', 'Rai3.it'),
@@ -316,7 +316,7 @@ void main() {
       expect(ch.last.key, ChannelKey.tvgId('rai3tgrlazio.it'));
     });
 
-    test('+1 e regionali non finiscono nello stesso nodo', () {
+    test('+1 and regional ones do not end up in the same node', () {
       final lib = build([
         pl('a', [
           ('Rai 1', 'G', null),
@@ -328,7 +328,7 @@ void main() {
       expect(lib.allChannels.every((c) => c.isFlat), isTrue);
     });
 
-    test('lo stesso canale in gruppi diversi resta in ognuno', () {
+    test('the same channel in different groups stays in each', () {
       final lib = build([
         pl('a', [('Rai 1', 'Italia', null), ('Rai 1 HD', 'Generalisti', null)]),
       ]);
@@ -339,8 +339,8 @@ void main() {
     });
   });
 
-  group('failover sicuro', () {
-    test('senza tvg-id niente failover, anche se il nome coincide', () {
+  group('safe failover', () {
+    test('without a tvg-id no failover, even if the name matches', () {
       final lib = build([
         pl('a', [('Rai 1', 'G', null), ('Rai 1 HD', 'G', null)]),
       ]);
@@ -348,7 +348,7 @@ void main() {
       expect(node.failoverCandidates(node.primary), isEmpty);
     });
 
-    test('stesso tvg-id: failover nell\'ordine delle varianti', () {
+    test('same tvg-id: failover in the order of the variants', () {
       final lib = build([
         pl('a', [
           ('Rai 1', 'G', 'rai1.it'),
@@ -367,7 +367,7 @@ void main() {
       expect(node.failoverCandidates(node.variants[1]), isEmpty);
     });
 
-    test('conferma utente abilita il failover; esclusione lo toglie', () {
+    test('user confirmation enables failover; exclusion removes it', () {
       const a = VariantKey('a', 'Rai 1');
       const b = VariantKey('a', 'Rai 1 HD');
       const c = VariantKey('a', 'Rai 1 FHD');
@@ -393,7 +393,7 @@ void main() {
       );
     });
 
-    test('conferma utente unisce nomi diversi nello stesso nodo', () {
+    test('user confirmation joins different names in the same node', () {
       const a = VariantKey('a', 'Rai 1');
       const b = VariantKey('a', 'Rete Uno');
       final lib = build(
@@ -411,8 +411,8 @@ void main() {
     });
   });
 
-  group('regole utente', () {
-    test('variante preferita in testa', () {
+  group('user rules', () {
+    test('preferred variant first', () {
       final key = ChannelKey.name('rai 1', 'a');
       final lib = build(
         [
@@ -425,7 +425,7 @@ void main() {
       expect(lib.allChannels.single.primary.title, 'Rai 1 FHD');
     });
 
-    test('"separa" manuale per i falsi positivi', () {
+    test('manual "separate" for false positives', () {
       const sep = VariantKey('a', 'Rai 1 HD');
       final lib = build([
         pl('a', [('Rai 1', 'G', 'rai1.it'), ('Rai 1 HD', 'G', 'rai1.it')]),
@@ -436,8 +436,8 @@ void main() {
     });
   });
 
-  group('chiavi stabili', () {
-    test('le chiavi non dipendono dagli URL (token che cambiano)', () {
+  group('stable keys', () {
+    test('keys do not depend on the URLs (tokens that change)', () {
       List<String> keys(String prefix) => [
         for (final c in build([
           pl('a', [

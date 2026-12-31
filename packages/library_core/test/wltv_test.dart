@@ -103,7 +103,7 @@ void main() {
       await server.close(force: true);
     });
 
-    test('risolve un link', () async {
+    test('resolves a link', () async {
       expect(client.handles(_link), isTrue);
       expect(client.handles('https://x/y.m3u8'), isFalse);
       final s = await client.resolve(_link);
@@ -113,7 +113,7 @@ void main() {
       expect(await client.ping(), isTrue);
     });
 
-    test('liste di WorldLiveTV e indirizzo della lista composta', () async {
+    test('WorldLiveTV lists and address of the composed list', () async {
       final lists = await client.lists();
       expect(
         [for (final l in lists) (l.id, l.name)],
@@ -133,12 +133,12 @@ void main() {
       await expectLater(client.listUrl({}), throwsA(isA<WltvException>()));
     });
 
-    test('DRM segnalato, con i dati per la licenza', () async {
+    test('DRM reported, with the data for the licence', () async {
       final s = await client.resolve('${_link}drm');
       expect(s.drm?.label, 'Widevine');
     });
 
-    test('errori tradotti per l\'utente', () async {
+    test('errors translated for the user', () async {
       await expectLater(
         client.resolve('${_link}x'),
         throwsA(
@@ -167,7 +167,7 @@ void main() {
       wrong.close();
     });
 
-    test('sidecar spento', () async {
+    test('sidecar off', () async {
       await server.close(force: true);
       await expectLater(
         client.resolve(_link),
@@ -180,7 +180,7 @@ void main() {
   });
 
   group('WltvSidecarConfig.discover', () {
-    test('variabili d\'ambiente', () {
+    test('environment variables', () {
       final c = WltvSidecarConfig.discover(
         env: {
           'PALINSESTRA_WLTV_SIDECAR_DIR': '/opt/wltv',
@@ -191,7 +191,7 @@ void main() {
       expect(c.python, ['py', '-3']);
     });
 
-    test('cerca la cartella risalendo dall\'eseguibile', () {
+    test('looks for the folder going up from the executable', () {
       final tmp = Directory.systemTemp.createTempSync('wltv');
       addTearDown(() => tmp.deleteSync(recursive: true));
       File('${tmp.path}/sidecar/wltv_resolver/wltv_resolver/__main__.py')
@@ -206,7 +206,7 @@ void main() {
       );
     });
 
-    test('Python preparato dallo script accanto al sidecar', () {
+    test('Python prepared by the script next to the sidecar', () {
       final tmp = Directory.systemTemp.createTempSync('wltv');
       addTearDown(() => tmp.deleteSync(recursive: true));
       File('${tmp.path}/sidecar/wltv_resolver/wltv_resolver/__main__.py')
@@ -223,7 +223,7 @@ void main() {
       ]);
     });
 
-    test('interpreti predefiniti', () {
+    test('default interpreters', () {
       expect(WltvSidecarConfig.defaultPythons('windows').first, ['py', '-3']);
       expect(WltvSidecarConfig.defaultPythons('linux').first, ['python3']);
     });
@@ -235,7 +235,7 @@ void main() {
       startTimeout: Duration(seconds: 5),
     );
 
-    test('Python mancante', () async {
+    test('missing Python', () async {
       final tried = <String>[];
       final sidecar = WltvSidecar(
         config,
@@ -256,7 +256,7 @@ void main() {
       expect(sidecar.running, isFalse);
     });
 
-    test('sceglie il Python a cui non manca niente', () async {
+    test('chooses the Python that lacks nothing', () async {
       Future<HttpServer> health(bool requests) async {
         final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         s.listen((req) {
@@ -297,7 +297,7 @@ void main() {
       expect(await check([bare]), contains('requests'));
     }, testOn: '!windows');
 
-    test('processo che si chiude all\'avvio', () async {
+    test('process that closes at start', () async {
       final sidecar = WltvSidecar(
         const WltvSidecarConfig(sidecarDir: '.', python: ['finto']),
         spawn: (cmd, env) => Process.start('sh', [
@@ -320,7 +320,7 @@ void main() {
 
   // Full test with the real Python sidecar and a fake add-on (the one from the
   // Python tests): skipped if Python 3 or `requests` are not there.
-  group('sidecar vero', () {
+  group('real sidecar', () {
     final sidecarDir = Directory('../../sidecar/wltv_resolver').absolute.path;
     final hasPython = () {
       try {
@@ -331,7 +331,7 @@ void main() {
       }
     }();
 
-    test('avvio pigro, risoluzione e riavvio', () async {
+    test('lazy start, resolution and restart', () async {
       final tmp = Directory.systemTemp.createTempSync('wltv-e2e');
       addTearDown(() => tmp.deleteSync(recursive: true));
       final repo = Process.runSync('python3', [

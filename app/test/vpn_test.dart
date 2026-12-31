@@ -101,7 +101,7 @@ void main() {
   VpnRule via(VpnProfile p, VpnRule r) =>
       VpnRule(target: r.target, label: r.label, vpn: p.id);
 
-  test('importa, sceglie, spegne; le chiavi solo nel portachiavi', () async {
+  test('imports, chooses, switches off; keys only in the keychain', () async {
     final vpn = await load();
     await expectLater(
       vpn.add('x', 'sbagliata'),
@@ -130,7 +130,7 @@ void main() {
 
     await vpn.setEnabled(false);
     expect(applied.last, const NetworkRoutes());
-    expect(vpn.rules, hasLength(1), reason: 'le scelte restano');
+    expect(vpn.rules, hasLength(1), reason: 'the choices stay');
     await vpn.setEnabled(true);
     expect(applied.last.of(['c:rsi']), ready);
     await vpn.remove(p.id);
@@ -138,30 +138,33 @@ void main() {
     expect([...secrets.all.keys, ...vpn.profiles, ...vpn.rules], isEmpty);
   });
 
-  test('OpenVPN: chiede nome utente e password, e li ricorda', () async {
-    final vpn = await load();
-    await expectLater(
-      vpn.add('Svizzera', 'CHIUSA'),
-      throwsA(isA<VpnLoginNeeded>()),
-    );
-    expect(vpn.profiles, isEmpty);
-    final p = await vpn.add(
-      'Svizzera',
-      'CHIUSA',
-      username: 'io',
-      password: 'segreta',
-    );
-    expect((p.login, p.kindName), (true, 'OpenVPN'));
-    await vpn.flush();
-    expect(file.readAsStringSync(), isNot(contains('segreta')));
-    expect(secrets.all.values.single, contains('segreta'));
-    await vpn.setRule(via(p, rsi));
-    await vpn.setLogin(p.id, 'io', 'nuova');
-    expect(secrets.all.values.single, contains('nuova'));
-    expect(vpn.stateOf(p.id), VpnState.idle);
-  });
+  test(
+    'OpenVPN: asks for user name and password, and remembers them',
+    () async {
+      final vpn = await load();
+      await expectLater(
+        vpn.add('Svizzera', 'CHIUSA'),
+        throwsA(isA<VpnLoginNeeded>()),
+      );
+      expect(vpn.profiles, isEmpty);
+      final p = await vpn.add(
+        'Svizzera',
+        'CHIUSA',
+        username: 'io',
+        password: 'segreta',
+      );
+      expect((p.login, p.kindName), (true, 'OpenVPN'));
+      await vpn.flush();
+      expect(file.readAsStringSync(), isNot(contains('segreta')));
+      expect(secrets.all.values.single, contains('segreta'));
+      await vpn.setRule(via(p, rsi));
+      await vpn.setLogin(p.id, 'io', 'nuova');
+      expect(secrets.all.values.single, contains('nuova'));
+      expect(vpn.stateOf(p.id), VpnState.idle);
+    },
+  );
 
-  test('tutto, tranne ciò che si esclude', () async {
+  test('everything, except what is excluded', () async {
     final vpn = await load();
     final p = await vpn.add('Casa', 'BUONA');
     await vpn.setEverything(p.id);
@@ -173,7 +176,7 @@ void main() {
     expect(applied.last.of(['c:rai1', 's:rai']), ready);
   });
 
-  test('riaperta: quando finisce di caricare è già pronta', () async {
+  test('reopened: when it finishes loading it is already ready', () async {
     final first = await load();
     final p = await first.add('Casa', 'BUONA');
     await first.setRule(via(p, rsi));
@@ -188,7 +191,7 @@ void main() {
     expect(again.rules.single.label, 'RSI LA 1');
   });
 
-  test('impostazioni della prima versione: una VPN sola per tutto', () async {
+  test('settings of the first version: a single VPN for everything', () async {
     file.writeAsStringSync(
       '{"enabled":true,"selected":"a","profiles":'
       '[{"id":"a","name":"Casa","endpoint":"x:1","full":true}]}',
@@ -199,7 +202,7 @@ void main() {
     expect(applied.last.of(const []), ready);
   });
 
-  test('guai: si dice che cosa, e blocca solo chi lo vuole', () async {
+  test('trouble: it says what, and blocks only those who want it', () async {
     final vpn = await load();
     final p = await vpn.add('Casa', 'BUONA');
     await vpn.setRule(via(p, rsi));
@@ -235,7 +238,7 @@ void main() {
     file.writeAsStringSync(saved);
   });
 
-  test('il programma cade: riparte da solo', () async {
+  test('the program goes down: it starts again by itself', () async {
     final vpn = await load();
     final p = await vpn.add('Casa', 'BUONA cade');
     await vpn.setEverything(p.id);
@@ -245,7 +248,7 @@ void main() {
     expect(applied[i + 1].of(const [])!.proxy, isNull);
   });
 
-  test('prova: si collega davvero, poi tutto come prima', () async {
+  test('test: it really connects, then everything as before', () async {
     final vpn = await load();
     final p = await vpn.add('Casa', 'BUONA');
     expect(await vpn.test(p.id), isNull);
@@ -263,7 +266,7 @@ void main() {
     );
   });
 
-  test('mentre riprova, se si fa senza VPN lo si dice', () async {
+  test('while retrying, if it goes without VPN it says so', () async {
     File(helper).writeAsStringSync(r'''#!/bin/sh
 read -r line
 case "$line" in *'"check":true'*) echo '{"event":"checked","full":true}'; exit 0 ;; esac
@@ -282,7 +285,7 @@ cat >/dev/null
     );
   });
 
-  test('senza portachiavi vale per la sessione, e lo dice', () async {
+  test('without a keychain it lasts for the session, and it says so', () async {
     final vpn = await load();
     secrets.broken = true;
     final p = await vpn.add('Casa', 'BUONA');
@@ -291,59 +294,62 @@ cat >/dev/null
     expect(vpn.state, VpnState.idle);
   });
 
-  test('no_proxy con soli indirizzi di casa va bene', () async {
+  test('no_proxy with home addresses only is fine', () async {
     final vpn = await load(env: {'no_proxy': 'localhost,127.0.0.1,*.local'});
     final p = await vpn.add('Casa', 'BUONA');
     await vpn.setEverything(p.id);
     expect(vpn.state, VpnState.idle);
   });
 
-  test('il canale aspetta la VPN e riparte appena c\'è', () async {
-    final engine = FakeEngine();
-    final p = PlaybackController(engine);
-    addTearDown(p.dispose);
-    final channel = LibraryBuilder()
-        .build([
-          LoadedPlaylist(
-            const PlaylistSource(
-              id: 'a',
-              name: 'A',
-              kind: SourceKind.url,
-              location: 'http://a',
+  test(
+    'the channel waits for the VPN and restarts as soon as it is there',
+    () async {
+      final engine = FakeEngine();
+      final p = PlaybackController(engine);
+      addTearDown(p.dispose);
+      final channel = LibraryBuilder()
+          .build([
+            LoadedPlaylist(
+              const PlaylistSource(
+                id: 'a',
+                name: 'A',
+                kind: SourceKind.url,
+                location: 'http://a',
+              ),
+              M3uDocument.parseString(
+                '#EXTM3U\n#EXTINF:-1 tvg-id="x",X HD\nhttp://s/hd\n'
+                '#EXTINF:-1 tvg-id="x",X\nhttp://s/sd\n',
+              ),
             ),
-            M3uDocument.parseString(
-              '#EXTM3U\n#EXTINF:-1 tvg-id="x",X HD\nhttp://s/hd\n'
-              '#EXTINF:-1 tvg-id="x",X\nhttp://s/sd\n',
-            ),
-          ),
-        ])
-        .root
-        .allChannels
-        .first;
-    await p.play(channel);
-    engine.ready();
-    engine.fail(EngineNotice.vpnChanged);
-    expect(p.state, PlaybackState.opening);
-    expect(engine.opened, hasLength(2));
-    engine.fail(EngineNotice.vpnDown);
-    expect(p.state, PlaybackState.failed);
-    expect(p.message, contains('VPN'));
-    const rules = {'c:id:x': 'ch'};
-    NetworkOptions.routes = const NetworkRoutes(
-      tunnels: {'ch': NetworkTunnel(block: true)},
-      rules: rules,
-    );
-    expect(engine.opened, hasLength(2), reason: 'ancora ferma');
-    NetworkOptions.routes = const NetworkRoutes(
-      tunnels: {'ch': ready},
-      rules: rules,
-    );
-    await Future<void>.delayed(Duration.zero);
-    expect(engine.opened, hasLength(3));
-    expect(p.variant, channel.primary);
-  });
+          ])
+          .root
+          .allChannels
+          .first;
+      await p.play(channel);
+      engine.ready();
+      engine.fail(EngineNotice.vpnChanged);
+      expect(p.state, PlaybackState.opening);
+      expect(engine.opened, hasLength(2));
+      engine.fail(EngineNotice.vpnDown);
+      expect(p.state, PlaybackState.failed);
+      expect(p.message, contains('VPN'));
+      const rules = {'c:id:x': 'ch'};
+      NetworkOptions.routes = const NetworkRoutes(
+        tunnels: {'ch': NetworkTunnel(block: true)},
+        rules: rules,
+      );
+      expect(engine.opened, hasLength(2), reason: 'still down');
+      NetworkOptions.routes = const NetworkRoutes(
+        tunnels: {'ch': ready},
+        rules: rules,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(engine.opened, hasLength(3));
+      expect(p.variant, channel.primary);
+    },
+  );
 
-  group('blocco per Paese', () {
+  group('block by country', () {
     const ok = ProbeResult(HealthStatus.ok);
     const denied = ProbeResult(
       HealthStatus.denied,
@@ -382,7 +388,7 @@ cat >/dev/null
           },
         );
 
-    test('spenta di partenza', () async {
+    test('off by default', () async {
       final vpn = await load();
       await vpn.add('Svizzera', 'BUONA');
       expect(vpn.auto, isFalse);
@@ -391,60 +397,66 @@ cat >/dev/null
       expect(vpn.rules, isEmpty);
     });
 
-    test('trova la VPN del Paese, se lo ricorda e il canale riparte', () async {
-      final vpn = await load();
-      await vpn.add('Italia', 'BUONA');
-      final p = await vpn.add('Svizzera', 'BUONA');
-      expect(p.country, 'ch');
-      final engine = FakeEngine();
-      final playback = PlaybackController(engine)..rescue = rescue(vpn).call;
-      addTearDown(playback.dispose);
-      final rsi = channel('rsi.ch');
-      await playback.play(rsi);
-      engine.fail();
-      await until(() => vpn.found.value != null);
-      expect(vpn.rule('c:id:rsi.ch')!.vpn, p.id);
-      expect(asked, 2, reason: 'mai dalla VPN italiana');
-      expect(NetworkOptions.tunnelFor(rsi.primary.route), ready);
-      expect(NetworkOptions.tunnelFor(['c:altro', 's:a']), isNull);
-      await until(() => engine.opened.length == 2);
-
-      await vpn.close();
-      expect((await load()).rule('c:id:rsi.ch')!.auto, rsi.primary.route);
-    });
-
     test(
-      'non funziona nemmeno da lì: nessuna regola, nessuna insistenza',
+      'finds the VPN of the country, remembers it and the channel restarts',
       () async {
         final vpn = await load();
+        await vpn.add('Italia', 'BUONA');
         final p = await vpn.add('Svizzera', 'BUONA');
-        final r = rescue(vpn, denied);
-        expect(await r(channel('rsi.ch')), contains('nemmeno da Svizzera'));
-        expect(await r(channel('rsi.ch')), contains('nemmeno da Svizzera'));
-        expect(asked, 2);
-        expect((vpn.rules.length, vpn.stateOf(p.id)), (0, VpnState.off));
+        expect(p.country, 'ch');
+        final engine = FakeEngine();
+        final playback = PlaybackController(engine)..rescue = rescue(vpn).call;
+        addTearDown(playback.dispose);
+        final rsi = channel('rsi.ch');
+        await playback.play(rsi);
+        engine.fail();
+        await until(() => vpn.found.value != null);
+        expect(vpn.rule('c:id:rsi.ch')!.vpn, p.id);
+        expect(asked, 2, reason: 'never through the Italian VPN');
+        expect(NetworkOptions.tunnelFor(rsi.primary.route), ready);
+        expect(NetworkOptions.tunnelFor(['c:altro', 's:a']), isNull);
+        await until(() => engine.opened.length == 2);
+
+        await vpn.close();
+        expect((await load()).rule('c:id:rsi.ch')!.auto, rsi.primary.route);
       },
     );
 
-    test('senza la VPN giusta o senza sapere il Paese lo dice', () async {
+    test('not working from there either: no rule, no insisting', () async {
       final vpn = await load();
-      await vpn.add('Italia', 'BUONA');
-      final r = rescue(vpn);
-      expect(await r(channel('rsi.ch')), contains('Svizzera. Non hai una VPN'));
-      expect(await r(channel('boh')), contains('Non so di che Paese'));
+      final p = await vpn.add('Svizzera', 'BUONA');
+      final r = rescue(vpn, denied);
+      expect(await r(channel('rsi.ch')), contains('nemmeno da Svizzera'));
+      expect(await r(channel('rsi.ch')), contains('nemmeno da Svizzera'));
       expect(asked, 2);
-      // A channel that is off is not a block.
-      final off = CountryRescue(
-        vpn,
-        probe: (_, _) async => const ProbeResult(HealthStatus.notFound),
-      );
-      expect(await off(channel('rai.it')), isNull);
-      // But if the playlist marks it as blocked, it is tried anyway.
-      expect(await off(channel('rai.uno.it', 'Rai Ⓖ')), contains('nemmeno'));
-      expect(vpn.rules, isEmpty);
+      expect((vpn.rules.length, vpn.stateOf(p.id)), (0, VpnState.off));
     });
 
-    test('le scelte dell\'utente vincono sempre', () async {
+    test(
+      'without the right VPN or without knowing the country it says so',
+      () async {
+        final vpn = await load();
+        await vpn.add('Italia', 'BUONA');
+        final r = rescue(vpn);
+        expect(
+          await r(channel('rsi.ch')),
+          contains('Svizzera. Non hai una VPN'),
+        );
+        expect(await r(channel('boh')), contains('Non so di che Paese'));
+        expect(asked, 2);
+        // A channel that is off is not a block.
+        final off = CountryRescue(
+          vpn,
+          probe: (_, _) async => const ProbeResult(HealthStatus.notFound),
+        );
+        expect(await off(channel('rai.it')), isNull);
+        // But if the playlist marks it as blocked, it is tried anyway.
+        expect(await off(channel('rai.uno.it', 'Rai Ⓖ')), contains('nemmeno'));
+        expect(vpn.rules, isEmpty);
+      },
+    );
+
+    test('the choices of the user always win', () async {
       final vpn = await load();
       final p = await vpn.add('Svizzera', 'BUONA');
       final r = rescue(vpn), rsi = channel('rsi.ch');
@@ -471,16 +483,16 @@ cat >/dev/null
     });
   });
 
-  test('che cosa libmpv non può far passare dalla VPN', () {
+  test('what libmpv cannot send through the VPN', () {
     String? out(String url) => EngineNotice.outsideVpn(ready, url);
     expect(out('https://a.example/x.m3u8'), isNull);
     expect(out('rtsp://a.example/x'), 'rtsp');
     expect(out('udp://@239.0.0.1:1234'), 'udp');
     expect(out('rtsp://192.168.1.9/x'), isNull);
-    expect(out('rtsp://192.168.7.9/x'), 'rtsp', reason: 'rete della VPN');
+    expect(out('rtsp://192.168.7.9/x'), 'rtsp', reason: 'network of the VPN');
   });
 
-  testWidgets('importa un file con password, poi la scelta di un canale', (
+  testWidgets('imports a file with a password, then the choice for a channel', (
     tester,
   ) async {
     late VpnController vpn;

@@ -12,7 +12,7 @@ import 'package:palinsestra/src/ui/app.dart';
 import 'helpers.dart';
 
 void main() {
-  test('nomi delle tracce e codici delle lingue', () {
+  test('names of the tracks and language codes', () {
     const a = MediaTrack(kind: TrackKind.audio, id: '1', language: 'ITA');
     expect(a.label(0), 'Italiano');
     const b = MediaTrack(
@@ -33,7 +33,7 @@ void main() {
     expect(languageCodes(null), isEmpty);
   });
 
-  test('adattamento dell\'immagine a giro', () {
+  test('picture fit in rotation', () {
     final p = PlaybackController(FakeEngine());
     for (final expected in [...VideoAspect.values.skip(1), VideoAspect.auto]) {
       p.cycleAspect();
@@ -42,7 +42,7 @@ void main() {
     p.dispose();
   });
 
-  testWidgets('finestra audio e sottotitoli, tasti T e R', (tester) async {
+  testWidgets('audio and subtitles window, T and R keys', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

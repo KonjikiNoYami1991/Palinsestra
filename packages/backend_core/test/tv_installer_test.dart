@@ -63,7 +63,7 @@ void main() {
   File make(String name, String text) =>
       File('${tmp.path}/$name')..writeAsStringSync(text);
 
-  test('tiene i file buoni e installa quello che serve', () async {
+  test('keeps the good files and installs what is needed', () async {
     expect(await installer.add(make('foto.apk', 'altro')), isNotNull);
     expect(installer.packages, isEmpty);
     expect(await installer.add(make('a.apk', 'ok-android-29')), isNull);
@@ -99,7 +99,7 @@ void main() {
     expect(installer.packages, hasLength(3));
   });
 
-  test('il debug semplice vince su quello da abbinare', () {
+  test('plain debugging wins over the one that needs pairing', () {
     const plain = InstallTarget(kind: 'android', address: 'a', port: 5555);
     const secure = InstallTarget(
       kind: 'android',
@@ -112,7 +112,7 @@ void main() {
     }
   });
 
-  test('la pagina dà a ognuno il file giusto', () async {
+  test('the page gives everyone the right file', () async {
     await installer.add(make('a.apk', 'ok-android-29'));
     await installer.add(make('b.apk', 'ok-android-26'));
     await installer.add(make('c.ipk', 'ok-lg'));

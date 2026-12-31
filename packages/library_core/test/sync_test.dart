@@ -9,13 +9,13 @@ void main() {
   List<String>? merged(List<String>? b, List<String>? l, List<String>? r) =>
       SyncState.merge(fav(b), fav(l), fav(r)).favorites['Preferiti'];
 
-  test('preferiti: aggiunte e rimozioni dalle due parti', () {
+  test('favourites: additions and removals from both sides', () {
     expect(merged(null, ['a', 'b'], ['c']), ['c', 'a', 'b']);
     expect(merged(['a', 'b'], ['a', 'b', 'x'], ['b', 'y']), ['b', 'y', 'x']);
     expect(merged(['a', 'b'], ['b'], ['a', 'b']), ['b']);
   });
 
-  test('preferiti: vale l\'ordine di chi l\'ha cambiato', () {
+  test('favourites: the order of whoever changed it applies', () {
     expect(merged(['a', 'b', 'c'], ['a', 'b', 'c'], ['c', 'a', 'b']), [
       'c',
       'a',
@@ -29,14 +29,14 @@ void main() {
     ]);
   });
 
-  test('preferiti: una lista eliminata torna solo se altrove è cambiata', () {
+  test('favourites: a deleted list returns only if changed elsewhere', () {
     expect(merged(['a'], null, ['a']), isNull);
     expect(merged(['a'], ['a'], null), isNull);
     expect(merged(['a'], null, ['a', 'b']), ['a', 'b']);
     expect(merged(null, const [], null), isEmpty);
   });
 
-  test('promemoria e dati rovinati', () {
+  test('reminders and damaged data', () {
     const x = {'title': 'X'}, y = {'title': 'Y'};
     final m = SyncState.merge(
       const SyncState(reminders: {'x': x}),

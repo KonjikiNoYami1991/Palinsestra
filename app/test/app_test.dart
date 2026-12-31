@@ -11,7 +11,7 @@ import 'package:palinsestra/src/ui/app.dart';
 import 'helpers.dart';
 
 void main() {
-  testWidgets('dalla schermata vuota alla visione', (tester) async {
+  testWidgets('from the empty screen to watching', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -39,7 +39,7 @@ void main() {
     expect(find.text('Tutti i canali'), findsOneWidget);
     expect(find.text('Italia'), findsOneWidget);
     expect(find.text('Uno HD'), findsOneWidget);
-    expect(find.text('2'), findsWidgets, reason: 'badge delle varianti');
+    expect(find.text('2'), findsWidgets, reason: 'variants badge');
 
     await tester.tap(find.text('Due'));
     await tester.pump();
@@ -63,7 +63,7 @@ void main() {
     expect(window.fullscreen, [
       true,
       false,
-    ], reason: 'Esc fuori dallo schermo intero: niente');
+    ], reason: 'Esc outside full screen: nothing');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.f11);
     await tester.pump();

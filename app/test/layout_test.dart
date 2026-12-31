@@ -14,9 +14,7 @@ void main() {
     ('telefono', const Size(400, 860)),
     ('mezzo schermo', const Size(800, 700)),
   ]) {
-    testWidgets('finestra stretta ($label): gruppi nel cassetto', (
-      tester,
-    ) async {
+    testWidgets('narrow window ($label): groups in the drawer', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -41,17 +39,17 @@ void main() {
         () => lib.addSource(name: 'Prova', location: t.playlistFile.path),
       );
       await tester.pump();
-      expect(tester.takeException(), isNull, reason: 'niente sbordamenti');
+      expect(tester.takeException(), isNull, reason: 'no overflows');
       expect(find.text('Scegli un canale'), findsOneWidget);
       expect(find.text('Radio Tre'), findsOneWidget);
-      expect(find.text('Musica'), findsNothing, reason: 'gruppi nascosti');
+      expect(find.text('Musica'), findsNothing, reason: 'groups hidden');
 
       await tester.tap(find.byKey(const Key('open-groups')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Musica'));
       await tester.pumpAndSettle();
       expect(lib.groupPath, ['Musica']);
-      expect(find.byType(Drawer), findsNothing, reason: 'cassetto chiuso');
+      expect(find.byType(Drawer), findsNothing, reason: 'drawer closed');
       expect(find.text('Due'), findsNothing);
       expect(tester.takeException(), isNull);
     });

@@ -32,7 +32,7 @@ void main() {
   ChannelNode? find(ChannelNumbers r, int n, List<ChannelNode> all) =>
       r.find(n, visible: all, all: all);
 
-  test('senza tvg-chno vale la posizione, anche con numeri propri', () {
+  test('without tvg-chno the position applies, even with own numbers', () {
     final all = channels([null, null, null]);
     expect(find(const ChannelNumbers(), 2, all), all[1]);
     final own = ChannelNumbers({all[2].key.value: 1});
@@ -41,7 +41,7 @@ void main() {
     expect(find(own, 4, all), isNull);
   });
 
-  test('tvg-chno doppio: vince il primo; il numero proprio vince su tutti', () {
+  test('double tvg-chno: the first wins; the own number beats them all', () {
     final all = channels([7, 7, null]);
     expect(find(const ChannelNumbers(), 7, all), all[0]);
     expect(find(const ChannelNumbers(), 3, all), isNull);

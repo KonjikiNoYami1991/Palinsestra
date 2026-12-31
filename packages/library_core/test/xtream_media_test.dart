@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 List<int> json(Object? v) => utf8.encode(jsonEncode(v));
 
 void main() {
-  group('catalogo', () {
+  group('catalogue', () {
     late XtreamCatalog catalog;
     setUp(() {
       catalog = XtreamCatalog.inMemory()
@@ -70,7 +70,7 @@ void main() {
     );
     List<int> ids(CatalogQuery q) => [for (final t in catalog.titles(q)) t.id];
 
-    test('categorie, ordini, ricerca e pagine', () {
+    test('categories, orders, search and pages', () {
       expect(
         [for (final c in catalog.categories('a', MediaKind.movie)) c.name],
         ['Commedie', 'XXX'],
@@ -81,9 +81,9 @@ void main() {
       expect(ids(q(sort: MediaSort.rating)).first, 10);
       expect(ids(q(category: '1')), [10, 11]);
       expect(ids(q(hidden: {'2'})), [10, 11]);
-      expect(ids(q(text: 'pero')), [10], reason: 'senza accenti');
+      expect(ids(q(text: 'pero')), [10], reason: 'without accents');
       expect(ids(q(text: 'FILM altro')), [11]);
-      expect(ids(q(text: '%')), [10], reason: 'non è un carattere jolly');
+      expect(ids(q(text: '%')), [10], reason: 'it is not a wildcard');
       expect(catalog.count(q()), 3);
       expect(catalog.titles(q(), offset: 2).single.id, 12);
       final t = catalog.titles(q()).first;
@@ -95,7 +95,7 @@ void main() {
       expect((s.id, s.year), (5, 2020));
     });
 
-    test('risposta rovinata: resta il catalogo di prima', () {
+    test('damaged response: the previous catalogue stays', () {
       expect(
         () => catalog.replace('a', [
           (
@@ -114,8 +114,8 @@ void main() {
     });
   });
 
-  group('schede', () {
-    test('serie con stagioni a oggetto e a elenco', () {
+  group('title pages', () {
+    test('series with seasons as an object and as a list', () {
       final episode = {
         'id': '1001',
         'episode_num': 2,
@@ -162,7 +162,7 @@ void main() {
       expect(list.seasons.single.number, 3);
     });
 
-    test('film senza informazioni', () {
+    test('film without information', () {
       expect(XtreamMedia.parseDetails(json(<Object?>[])).plot, isNull);
       final d = XtreamMedia.parseDetails(
         json({
@@ -174,72 +174,77 @@ void main() {
     });
   });
 
-  test('dal server al disco, indirizzi ed errori senza segreti', () async {
-    final tmp = Directory.systemTemp.createTempSync('media');
-    addTearDown(() => tmp.deleteSync(recursive: true));
-    var status = 200;
-    final seen = <String?>[];
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
-      ..listen((req) async {
-        final action = req.uri.queryParameters['action'];
-        seen.add(action);
-        req.response
-          ..statusCode = status
-          ..write(
-            jsonEncode(switch (action) {
-              'get_vod_streams' => [
-                for (var i = 0; i < 3000; i++)
-                  {'stream_id': i, 'name': 'Film $i', 'category_id': '1'},
-              ],
-              'get_vod_info' => {
-                'info': {'plot': 'Trama ${req.uri.queryParameters['vod_id']}'},
-              },
-              _ => <Object?>[],
-            }),
-          );
-        await req.response.close();
-      });
-    addTearDown(() => server.close(force: true));
-    final base = 'http://127.0.0.1:${server.port}';
-    final e = extractCredentials(
-      XtreamLogin(Uri.parse('$base/'), 'io', 'segre/ta').apiUrl,
-    );
-    final vault = MemoryCredentialVault();
-    await vault.write('x', e.credentials!);
-    final source = PlaylistSource(
-      id: 'x',
-      name: 'X',
-      kind: SourceKind.url,
-      location: e.template,
-    );
-    expect(XtreamLogin.isSource(source.location), isTrue);
-    expect(XtreamLogin.isSource('$base/lista.m3u'), isFalse);
-    final media = XtreamMedia(vault, path: '${tmp.path}/c/catalog.db');
-    addTearDown(media.close);
-    await media.refresh(source);
-    expect(seen, hasLength(4));
-    const all = CatalogQuery(sourceId: 'x', kind: MediaKind.movie);
-    expect(media.catalog.count(all), 3000);
-    expect((await media.details(source, MediaKind.movie, 7)).plot, 'Trama 7');
-    expect(
-      await media.streamUrl(source, MediaKind.movie, 7, 'mkv'),
-      '$base/movie/io/segre%2Fta/7.mkv',
-    );
-    expect(
-      await media.streamUrl(source, MediaKind.series, 8, '../x'),
-      '$base/series/io/segre%2Fta/8.mp4',
-    );
-    status = 500;
-    await expectLater(
-      media.refresh(source),
-      throwsA(
-        isA<XtreamException>().having(
-          (e) => e.message,
-          'messaggio',
-          allOf(contains('HTTP 500'), isNot(contains('segre'))),
+  test(
+    'from the server to disk, addresses and errors without secrets',
+    () async {
+      final tmp = Directory.systemTemp.createTempSync('media');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      var status = 200;
+      final seen = <String?>[];
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
+        ..listen((req) async {
+          final action = req.uri.queryParameters['action'];
+          seen.add(action);
+          req.response
+            ..statusCode = status
+            ..write(
+              jsonEncode(switch (action) {
+                'get_vod_streams' => [
+                  for (var i = 0; i < 3000; i++)
+                    {'stream_id': i, 'name': 'Film $i', 'category_id': '1'},
+                ],
+                'get_vod_info' => {
+                  'info': {
+                    'plot': 'Trama ${req.uri.queryParameters['vod_id']}',
+                  },
+                },
+                _ => <Object?>[],
+              }),
+            );
+          await req.response.close();
+        });
+      addTearDown(() => server.close(force: true));
+      final base = 'http://127.0.0.1:${server.port}';
+      final e = extractCredentials(
+        XtreamLogin(Uri.parse('$base/'), 'io', 'segre/ta').apiUrl,
+      );
+      final vault = MemoryCredentialVault();
+      await vault.write('x', e.credentials!);
+      final source = PlaylistSource(
+        id: 'x',
+        name: 'X',
+        kind: SourceKind.url,
+        location: e.template,
+      );
+      expect(XtreamLogin.isSource(source.location), isTrue);
+      expect(XtreamLogin.isSource('$base/lista.m3u'), isFalse);
+      final media = XtreamMedia(vault, path: '${tmp.path}/c/catalog.db');
+      addTearDown(media.close);
+      await media.refresh(source);
+      expect(seen, hasLength(4));
+      const all = CatalogQuery(sourceId: 'x', kind: MediaKind.movie);
+      expect(media.catalog.count(all), 3000);
+      expect((await media.details(source, MediaKind.movie, 7)).plot, 'Trama 7');
+      expect(
+        await media.streamUrl(source, MediaKind.movie, 7, 'mkv'),
+        '$base/movie/io/segre%2Fta/7.mkv',
+      );
+      expect(
+        await media.streamUrl(source, MediaKind.series, 8, '../x'),
+        '$base/series/io/segre%2Fta/8.mp4',
+      );
+      status = 500;
+      await expectLater(
+        media.refresh(source),
+        throwsA(
+          isA<XtreamException>().having(
+            (e) => e.message,
+            'messaggio',
+            allOf(contains('HTTP 500'), isNot(contains('segre'))),
+          ),
         ),
-      ),
-    );
-    expect(media.catalog.count(all), 3000);
-  });
+      );
+      expect(media.catalog.count(all), 3000);
+    },
+  );
 }

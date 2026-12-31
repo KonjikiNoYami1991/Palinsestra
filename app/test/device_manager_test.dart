@@ -17,7 +17,7 @@ import 'helpers.dart';
 void main() {
   setUp(() => HttpOverrides.global = null);
 
-  test('collega un dispositivo e lo ritrova da solo', () async {
+  test('links a device and finds it again by itself', () async {
     final t = await testBackend();
     final lib = LibraryController(t.backend);
     final tv = RemoteLists(library: lib, port: 0);
@@ -75,7 +75,7 @@ void main() {
     );
   });
 
-  test('indirizzi scritti a mano', () {
+  test('addresses typed by hand', () {
     final manager = DeviceManager(vault: MemoryCredentialVault());
     addTearDown(manager.dispose);
     expect('${manager.parse(' 192.168.1.50 ')}', 'http://192.168.1.50:8755/');
@@ -85,7 +85,7 @@ void main() {
     expect(manager.parse('ftp://x'), isNull);
   });
 
-  testWidgets('dall\'app si gestiscono le playlist della TV', (tester) async {
+  testWidgets('the TV playlists are managed from the app', (tester) async {
     final t = (await tester.runAsync(testBackend))!;
     final lib = LibraryController(t.backend);
     final tv = RemoteLists(library: lib, port: 0);

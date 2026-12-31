@@ -8,7 +8,7 @@ import 'package:palinsestra/src/ui/theme.dart';
 import 'package:stream_core/stream_core.dart';
 
 void main() {
-  testWidgets('salute di una registrazione: scritta, anche col testo grande', (
+  testWidgets('health of a recording: written out, even with large text', (
     tester,
   ) async {
     final start = DateTime.now().subtract(const Duration(minutes: 10));

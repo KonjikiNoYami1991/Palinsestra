@@ -14,7 +14,7 @@ import 'package:palinsestra/src/remote_lists.dart';
 import 'helpers.dart';
 
 void main() {
-  test('guide dichiarate: nomi degli attributi senza maiuscole', () {
+  test('declared guides: attribute names ignoring case', () {
     expect(declaredEpgUrls({'URL-TVG': 'http://a'}), 'http://a');
     expect(declaredEpgUrls({'X-Tvg-Url': 'http://b'}), 'http://b');
     expect(
@@ -29,58 +29,55 @@ void main() {
   });
 
   group('LibraryController', () {
-    test(
-      'aggiunta di un file, albero, ricerca, guida EPG dichiarata',
-      () async {
-        final t = await testBackend();
-        addTearDown(() async {
-          await t.backend.close();
-          t.dir.deleteSync(recursive: true);
-        });
-        final c = LibraryController(t.backend);
-        addTearDown(c.dispose);
+    test('adding a file, tree, search, declared EPG guide', () async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      final c = LibraryController(t.backend);
+      addTearDown(c.dispose);
 
-        await c.addSource(name: '', location: t.playlistFile.path);
-        expect(c.sources.single.name, 'lista.m3u');
-        expect(c.sources.single.kind, SourceKind.file);
-        expect(c.visibleChannels.map((n) => n.name), [
-          'Uno HD',
-          'Due',
-          'Radio Tre',
-          'Plugin',
-        ]);
-        expect(c.topGroups.map((g) => g.name), ['Italia', 'Musica']);
+      await c.addSource(name: '', location: t.playlistFile.path);
+      expect(c.sources.single.name, 'lista.m3u');
+      expect(c.sources.single.kind, SourceKind.file);
+      expect(c.visibleChannels.map((n) => n.name), [
+        'Uno HD',
+        'Due',
+        'Radio Tre',
+        'Plugin',
+      ]);
+      expect(c.topGroups.map((g) => g.name), ['Italia', 'Musica']);
 
-        c.selectGroup(['Musica']);
-        expect(c.visibleChannels, hasLength(2));
-        c.selectGroup(const []);
-        c.search('due');
-        expect(c.visibleChannels.single.name, 'Due');
-        c.search('DUE');
-        expect(c.visibleChannels.single.name, 'Due');
+      c.selectGroup(['Musica']);
+      expect(c.visibleChannels, hasLength(2));
+      c.selectGroup(const []);
+      c.search('due');
+      expect(c.visibleChannels.single.name, 'Due');
+      c.search('DUE');
+      expect(c.visibleChannels.single.name, 'Due');
 
-        // The playlist's url-tvg → EPG source with placeholders, credentials apart.
-        final feed = await feedsSoon(t.backend);
-        expect(feed.location, contains('password={{password}}'));
-        expect(feed.location, isNot(contains('pw')));
-        final creds = await t.backend.credentials.read(
+      // The playlist's url-tvg → EPG source with placeholders, credentials apart.
+      final feed = await feedsSoon(t.backend);
+      expect(feed.location, contains('password={{password}}'));
+      expect(feed.location, isNot(contains('pw')));
+      final creds = await t.backend.credentials.read(
+        AppServices.epgCredentialKey(feed.name),
+      );
+      expect(creds?.password, 'pw');
+
+      await c.removeSource(c.sources.single.id);
+      expect(c.sources, isEmpty);
+      expect(await t.backend.run((s) => s.epg.feeds()), isEmpty);
+      expect(
+        await t.backend.credentials.read(
           AppServices.epgCredentialKey(feed.name),
-        );
-        expect(creds?.password, 'pw');
+        ),
+        isNull,
+      );
+    });
 
-        await c.removeSource(c.sources.single.id);
-        expect(c.sources, isEmpty);
-        expect(await t.backend.run((s) => s.epg.feeds()), isEmpty);
-        expect(
-          await t.backend.credentials.read(
-            AppServices.epgCredentialKey(feed.name),
-          ),
-          isNull,
-        );
-      },
-    );
-
-    test('link con credenziali: nell\'archivio solo segnaposto', () async {
+    test('link with credentials: only placeholders in the database', () async {
       final t = await testBackend();
       addTearDown(() async {
         await t.backend.close();
@@ -101,9 +98,9 @@ void main() {
     });
   });
 
-  group('Importazione parziale e doppioni', () {
+  group('Partial import and duplicates', () {
     test(
-      'scelta prima di importare, doppioni nascosti, originale intatto',
+      'choice before importing, duplicates hidden, original intact',
       () async {
         final t = await testBackend();
         addTearDown(() async {
@@ -119,7 +116,7 @@ void main() {
           location: t.playlistFile.path,
           choose: true,
         );
-        expect(c.visibleChannels, isEmpty, reason: 'in attesa della scelta');
+        expect(c.visibleChannels, isEmpty, reason: 'waiting for the choice');
         final preview = (await c.importPreview(id))!;
         expect(preview.allItems, hasLength(5));
         expect(preview.count(ImportStatus.fresh), 5);
@@ -149,9 +146,9 @@ void main() {
     );
   });
 
-  group('Gestore delle playlist', () {
+  group('Playlist manager', () {
     test(
-      'separate di default, unione, priorità, sorelle, nuova versione',
+      'separate by default, union, priority, sisters, new version',
       () async {
         final t = await testBackend();
         addTearDown(() async {
@@ -220,7 +217,7 @@ void main() {
       },
     );
 
-    test('profili di sorgenti: salva, applica, annulla', () async {
+    test('source profiles: save, apply, undo', () async {
       final t = await testBackend();
       addTearDown(() async {
         await t.backend.close();
@@ -245,11 +242,11 @@ void main() {
       expect(before, {a, b});
       expect(c.enabledSources, {a});
       expect(c.activeSourceProfile?.name, 'Solo A');
-      expect(variantsOf(b), 0, reason: 'B esce subito dalla libreria');
+      expect(variantsOf(b), 0, reason: 'B leaves the library right away');
 
       await c.setEnabledSources(before!); // Undo
       expect(c.activeSourceProfile?.id, tutte);
-      expect(variantsOf(b), greaterThan(0), reason: 'B torna subito');
+      expect(variantsOf(b), greaterThan(0), reason: 'B comes back right away');
 
       // Turned off by hand: no profile matches.
       await c.editSource(c.sources.last.copyWith(enabled: false));
@@ -259,52 +256,46 @@ void main() {
       expect(c.profiles.map((p) => p.name), ['Tutte']);
     });
 
-    test(
-      'salute degli stream: a mano, esiti salvati, uno alla volta',
-      () async {
-        final t = await testBackend();
-        addTearDown(() async {
-          await t.backend.close();
-          t.dir.deleteSync(recursive: true);
-        });
-        final c = LibraryController(
-          t.backend,
-          probe: (v) async => ProbeResult(
-            v.title == 'Due' ? HealthStatus.notFound : HealthStatus.ok,
-            httpCode: v.title == 'Due' ? 404 : 200,
-          ),
-        );
-        addTearDown(c.dispose);
-        final a = await c.addSource(name: 'A', location: t.playlistFile.path);
-        final variants = c.variantsOf(a);
-        expect(variants.map((v) => v.title).first, 'Uno HD');
+    test('stream health: by hand, results saved, one at a time', () async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      final c = LibraryController(
+        t.backend,
+        probe: (v) async => ProbeResult(
+          v.title == 'Due' ? HealthStatus.notFound : HealthStatus.ok,
+          httpCode: v.title == 'Due' ? 404 : 200,
+        ),
+      );
+      addTearDown(c.dispose);
+      final a = await c.addSource(name: 'A', location: t.playlistFile.path);
+      final variants = c.variantsOf(a);
+      expect(variants.map((v) => v.title).first, 'Uno HD');
 
-        Future<void> check() async {
-          final run = c.startHealthCheck(a, variants, pause: Duration.zero)!;
-          expect(
-            c.startHealthCheck(a, variants),
-            isNull,
-            reason: 'uno alla volta',
-          );
-          while (run.running) {
-            await Future<void>.delayed(const Duration(milliseconds: 5));
-          }
-          expect(run.done, variants.length);
-        }
-
-        await check();
-        await check();
-        final h = await c.health(a);
-        final due = h.entries.firstWhere((e) => e.key.title == 'Due').value;
-        expect((due.result.status, due.fails), (HealthStatus.notFound, 2));
+      Future<void> check() async {
+        final run = c.startHealthCheck(a, variants, pause: Duration.zero)!;
         expect(
-          h.entries.firstWhere((e) => e.key.title == 'Uno').value.fails,
-          0,
+          c.startHealthCheck(a, variants),
+          isNull,
+          reason: 'one at a time',
         );
-      },
-    );
+        while (run.running) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(run.done, variants.length);
+      }
 
-    test('regole automatiche, cronologia, esporta e importa', () async {
+      await check();
+      await check();
+      final h = await c.health(a);
+      final due = h.entries.firstWhere((e) => e.key.title == 'Due').value;
+      expect((due.result.status, due.fails), (HealthStatus.notFound, 2));
+      expect(h.entries.firstWhere((e) => e.key.title == 'Uno').value.fails, 0);
+    });
+
+    test('automatic rules, history, export and import', () async {
       final t = await testBackend();
       addTearDown(() async {
         await t.backend.close();
@@ -347,7 +338,7 @@ void main() {
     });
   });
 
-  group('Preferiti e ordine', () {
+  group('Favourites and order', () {
     late LibraryController c;
 
     setUp(() async {
@@ -365,25 +356,28 @@ void main() {
         c.library!.allChannels.firstWhere((n) => n.name == name);
     List<String> names() => [for (final n in c.visibleChannels) n.name];
 
-    test('Ctrl+D senza liste: crea "Preferiti", mette e toglie', () async {
-      await c.toggleFavorite(channel('Due'));
-      expect(c.favoriteLists.single.name, 'Preferiti');
-      final id = c.favoriteLists.single.id;
-      expect(c.isFavorite(channel('Due').key), isTrue);
+    test(
+      'Ctrl+D without lists: creates "Favourites", adds and removes',
+      () async {
+        await c.toggleFavorite(channel('Due'));
+        expect(c.favoriteLists.single.name, 'Preferiti');
+        final id = c.favoriteLists.single.id;
+        expect(c.isFavorite(channel('Due').key), isTrue);
 
-      await c.toggleFavorite(channel('Radio Tre'));
-      c.selectFavorites(id);
-      expect(names(), ['Due', 'Radio Tre']);
-      c.search('radio');
-      expect(names(), ['Radio Tre']);
-      c.search('');
+        await c.toggleFavorite(channel('Radio Tre'));
+        c.selectFavorites(id);
+        expect(names(), ['Due', 'Radio Tre']);
+        c.search('radio');
+        expect(names(), ['Radio Tre']);
+        c.search('');
 
-      await c.toggleFavorite(channel('Due'));
-      expect(names(), ['Radio Tre']);
-      expect(c.isFavorite(channel('Due').key), isFalse);
-    });
+        await c.toggleFavorite(channel('Due'));
+        expect(names(), ['Radio Tre']);
+        expect(c.isFavorite(channel('Due').key), isFalse);
+      },
+    );
 
-    test('più liste, riordino, rinomina, eliminazione', () async {
+    test('several lists, reordering, renaming, deletion', () async {
       final sport = await c.createFavoriteList('Sport');
       final news = await c.createFavoriteList('  ');
       expect(c.favoriteLists.map((l) => l.name), ['Sport', 'Preferiti']);
@@ -409,32 +403,29 @@ void main() {
       expect(
         c.favoriteListId,
         isNull,
-        reason: 'lista eliminata: si torna ai gruppi',
+        reason: 'deleted list: back to the groups',
       );
       expect(c.favoriteLists.single.id, news);
       expect(c.visibleChannels, hasLength(4));
     });
 
-    test(
-      'ordine personalizzato di un gruppo, poi ordine della playlist',
-      () async {
-        c.selectGroup(['Italia', 'Generalisti']);
-        expect(names(), ['Uno HD', 'Due']);
-        expect(c.canReorder, isTrue);
-        expect(c.canResetOrder, isTrue);
-        await c.reorder(1, 0);
-        expect(names(), ['Due', 'Uno HD']);
+    test('custom order of a group, then playlist order', () async {
+      c.selectGroup(['Italia', 'Generalisti']);
+      expect(names(), ['Uno HD', 'Due']);
+      expect(c.canReorder, isTrue);
+      expect(c.canResetOrder, isTrue);
+      await c.reorder(1, 0);
+      expect(names(), ['Due', 'Uno HD']);
 
-        // It survives an update of the playlist.
-        await c.refreshNow();
-        expect(names(), ['Due', 'Uno HD']);
+      // It survives an update of the playlist.
+      await c.refreshNow();
+      expect(names(), ['Due', 'Uno HD']);
 
-        await c.resetOrder();
-        expect(names(), ['Uno HD', 'Due']);
-      },
-    );
+      await c.resetOrder();
+      expect(names(), ['Uno HD', 'Due']);
+    });
 
-    test('«Tutti» di ogni playlist: per numero, poi in ordine LCN', () async {
+    test('"All" of every playlist: by number, then in LCN order', () async {
       final dir = Directory.systemTemp.createTempSync('tutti');
       addTearDown(() => dir.deleteSync(recursive: true));
       final file = File('${dir.path}/b.m3u')
@@ -451,7 +442,11 @@ void main() {
       final id = await c.addSource(name: 'B', location: file.path);
       final b = c.topGroups.last;
       expect(b.unit, id);
-      expect(c.everythingOrder, isNull, reason: 'canali di più playlist');
+      expect(
+        c.everythingOrder,
+        isNull,
+        reason: 'channels of several playlists',
+      );
       c.selectEverything(b);
       expect(names(), ['Rai 1', 'Solo web', 'Canale 5']);
       expect(c.everythingOrder, AllOrder.number);
@@ -470,7 +465,7 @@ void main() {
     });
 
     test(
-      'niente riordino su "Tutti i canali", gruppi con sottogruppi e ricerca',
+      'no reordering on "All channels", groups with subgroups and search',
       () {
         expect(c.canReorder, isFalse);
         c.selectGroup(['Italia']);
@@ -483,44 +478,37 @@ void main() {
     );
   });
 
-  group('Backend (isolate degli archivi)', () {
-    test(
-      'guida in onda/successivo: chiesta in blocco e tenuta in cache',
-      () async {
-        final t = await testBackend();
-        addTearDown(() async {
-          await t.backend.close();
-          t.dir.deleteSync(recursive: true);
-        });
-        final now = DateTime.now().toUtc();
-        final xml = xmltv([
-          ('uno.it', now.subtract(const Duration(minutes: 10)), 'Notiziario'),
-          ('uno.it', now.add(const Duration(minutes: 20)), 'Film'),
-          ('uno.it', now.add(const Duration(minutes: 120)), 'Fine'),
-        ]);
-        await t.backend.run(importXmltv(xml));
-        final c = LibraryController(t.backend);
-        addTearDown(c.dispose);
-        await c.addSource(name: 'L', location: t.playlistFile.path);
-        final uno = c.visibleChannels.first.primary;
+  group('Backend (the databases\' isolate)', () {
+    test('now/next guide: requested in bulk and kept in the cache', () async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      final now = DateTime.now().toUtc();
+      final xml = xmltv([
+        ('uno.it', now.subtract(const Duration(minutes: 10)), 'Notiziario'),
+        ('uno.it', now.add(const Duration(minutes: 20)), 'Film'),
+        ('uno.it', now.add(const Duration(minutes: 120)), 'Fine'),
+      ]);
+      await t.backend.run(importXmltv(xml));
+      final c = LibraryController(t.backend);
+      addTearDown(c.dispose);
+      await c.addSource(name: 'L', location: t.playlistFile.path);
+      final uno = c.visibleChannels.first.primary;
 
-        expect(
-          c.nowNext(uno),
-          isNull,
-          reason: 'prima richiesta: ancora in arrivo',
-        );
-        await untilNotified(c);
-        expect(c.nowNext(uno)?.now?.titles.first.value, 'Notiziario');
-        expect(c.nowNext(uno)?.next?.titles.first.value, 'Film');
-        expect(
-          c.nowNext(c.visibleChannels[2].primary),
-          isNull,
-          reason: 'senza tvg-id',
-        );
-      },
-    );
+      expect(c.nowNext(uno), isNull, reason: 'first request: still on its way');
+      await untilNotified(c);
+      expect(c.nowNext(uno)?.now?.titles.first.value, 'Notiziario');
+      expect(c.nowNext(uno)?.next?.titles.first.value, 'Film');
+      expect(
+        c.nowNext(c.visibleChannels[2].primary),
+        isNull,
+        reason: 'without tvg-id',
+      );
+    });
 
-    test('gli errori dell\'isolate arrivano al chiamante', () async {
+    test('the isolate\'s errors reach the caller', () async {
       final t = await testBackend();
       addTearDown(() async {
         await t.backend.close();
@@ -534,7 +522,7 @@ void main() {
       expect(await t.backend.run((s) => s.library.sources()), isEmpty);
     });
 
-    test('servizi non creati: errore all\'avvio', () async {
+    test('services not created: error at start', () async {
       await expectLater(
         Backend.spawn(
           (_) => throw StateError('archivio illeggibile'),
@@ -544,7 +532,7 @@ void main() {
       );
     });
 
-    test('dopo la chiusura le chiamate falliscono', () async {
+    test('after closing the calls fail', () async {
       final t = await testBackend();
       addTearDown(() => t.dir.deleteSync(recursive: true));
       await t.backend.close();
@@ -577,7 +565,7 @@ void main() {
     ChannelNode channel(String name) =>
         lib.visibleChannels.firstWhere((c) => c.name == name);
 
-    test('failover solo tra varianti dello stesso canale', () async {
+    test('failover only between variants of the same channel', () async {
       await p.play(channel('Uno HD'));
       expect(engine.opened.last, 'http://flussi.example/uno-hd');
       expect(p.state, PlaybackState.opening);
@@ -596,7 +584,7 @@ void main() {
       expect(p.state, PlaybackState.failed);
     });
 
-    test('indirizzi plugin:// non vanno al player', () async {
+    test('plugin:// addresses do not go to the player', () async {
       await p.play(channel('Plugin'));
       expect(engine.opened, isEmpty);
       expect(p.state, PlaybackState.failed);

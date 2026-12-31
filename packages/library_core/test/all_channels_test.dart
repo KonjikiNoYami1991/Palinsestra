@@ -52,14 +52,14 @@ void main() {
     ('HD', 'Solo web', '', null),
   ]);
 
-  test('coi numeri della playlist; quelli dati a mano vincono', () {
+  test('with the playlist numbers; those given by hand win', () {
     expect(_names(_all(lib)), [
       'Solo web', 'Canale 5', 'Rai 1', 'Rai 1 +1', //
     ]);
     expect(_names(_all(lib, own: {'id:rai1': 2})).first, 'Rai 1');
   });
 
-  test('in ordine LCN un tvg-chno che non è un LCN resta in fondo', () {
+  test('in LCN order a tvg-chno that is not an LCN stays at the end', () {
     expect(_names(_all(lib, own: {'id:c5': 5, 'id:rai1': 1}, lcn: true)), [
       'Rai 1',
       'Canale 5',
@@ -68,7 +68,7 @@ void main() {
     ]);
   });
 
-  test('stesso canale in più gruppi: una volta, con tutte le varianti', () {
+  test('same channel in several groups: once, with all the variants', () {
     final rai = JoinedChannel(
       _all(lib).firstWhere((c) => c.first.name == 'Rai 1'),
     );
@@ -80,7 +80,7 @@ void main() {
     expect(web.failoverCandidates(web.primary), isEmpty);
   });
 
-  test('un listone resta veloce', () {
+  test('a huge list stays fast', () {
     final big = _library([
       for (var i = 0; i < 60000; i++)
         ('G${i % 300}', 'Canale $i', 'id${i % 50000}', i.isEven ? i : null),

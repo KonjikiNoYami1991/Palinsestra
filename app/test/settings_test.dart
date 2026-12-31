@@ -19,39 +19,36 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('settings'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  test(
-    'predefiniti, salvataggio e rilettura; file rovinato ignorato',
-    () async {
-      final file = File('${dir.path}/sub/settings.json');
-      final s = await AppSettings.load(file);
-      expect(s.themeMode, ThemeMode.dark);
-      expect(s.channelSort, ChannelSort.playlist);
-      expect(s.sleepAction, SleepAction.stopPlayback);
+  test('defaults, saving and reading back; damaged file ignored', () async {
+    final file = File('${dir.path}/sub/settings.json');
+    final s = await AppSettings.load(file);
+    expect(s.themeMode, ThemeMode.dark);
+    expect(s.channelSort, ChannelSort.playlist);
+    expect(s.sleepAction, SleepAction.stopPlayback);
 
-      s
-        ..themeMode = ThemeMode.light
-        ..channelSort = ChannelSort.number
-        ..sleepAction = SleepAction.closeApp
-        ..hardwareDecoding = false;
-      await s.flush();
-      expect(File('${file.path}.tmp').existsSync(), isFalse);
-      final again = await AppSettings.load(file);
-      expect(again.themeMode, ThemeMode.light);
-      expect(again.channelSort, ChannelSort.number);
-      expect(again.sleepAction, SleepAction.closeApp);
-      expect(again.hardwareDecoding, isFalse);
-      expect(again.deinterlace, isFalse);
+    s
+      ..themeMode = ThemeMode.light
+      ..channelSort = ChannelSort.number
+      ..sleepAction = SleepAction.closeApp
+      ..hardwareDecoding = false;
+    await s.flush();
+    expect(File('${file.path}.tmp').existsSync(), isFalse);
+    final again = await AppSettings.load(file);
+    expect(again.themeMode, ThemeMode.light);
+    expect(again.channelSort, ChannelSort.number);
+    expect(again.sleepAction, SleepAction.closeApp);
+    expect(again.hardwareDecoding, isFalse);
+    expect(again.deinterlace, isFalse);
 
-      file.writeAsStringSync('{non è json');
-      expect((await AppSettings.load(file)).themeMode, ThemeMode.dark);
-      file.writeAsStringSync('{"themeMode": "viola", "channelSort": "name"}');
-      final odd = await AppSettings.load(file);
-      expect(odd.themeMode, ThemeMode.dark);
-      expect(odd.channelSort, ChannelSort.name);
-    },
-  );
+    file.writeAsStringSync('{non è json');
+    expect((await AppSettings.load(file)).themeMode, ThemeMode.dark);
+    file.writeAsStringSync('{"themeMode": "viola", "channelSort": "name"}');
+    final odd = await AppSettings.load(file);
+    expect(odd.themeMode, ThemeMode.dark);
+    expect(odd.channelSort, ChannelSort.name);
+  });
 
-  test('utenti: preferenze separate, generali in comune', () async {
+  test('users: separate preferences, general ones in common', () async {
     final file = File('${dir.path}/settings.json')
       // File from before users existed.
       ..writeAsStringSync('{"themeMode": "light", "bufferSeconds": 5}');
@@ -84,7 +81,7 @@ void main() {
     expect(last.themeMode, ThemeMode.light);
   });
 
-  test('cambio di utente: la lista segue, senza mescolare i valori', () async {
+  test('change of user: the list follows, without mixing the values', () async {
     final t = await testBackend();
     addTearDown(() async {
       await t.backend.close();
@@ -110,7 +107,7 @@ void main() {
     expect(lib.channelSort, ChannelSort.name);
   });
 
-  test('legate alla lista canali e al timer, nei due sensi', () async {
+  test('tied to the channel list and the timer, both ways', () async {
     final t = await testBackend();
     addTearDown(() async {
       await t.backend.close();
@@ -175,7 +172,7 @@ void main() {
     playback.dispose();
   });
 
-  test('riprende l\'ultimo canale quando la libreria arriva', () async {
+  test('resumes the last channel when the library arrives', () async {
     final t = await testBackend();
     addTearDown(() async {
       await t.backend.close();
@@ -211,7 +208,7 @@ void main() {
     p2.dispose();
   });
 
-  testWidgets('Impostazioni: il tema cambia subito', (tester) async {
+  testWidgets('Settings: the theme changes right away', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

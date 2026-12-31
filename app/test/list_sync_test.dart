@@ -44,7 +44,7 @@ Future<_App> _start() async {
 void main() {
   setUp(() => HttpOverrides.global = null);
 
-  test('le playlist restano uguali nei due sensi', () async {
+  test('playlists stay equal both ways', () async {
     final web = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     web.listen((r) {
       r.response

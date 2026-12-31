@@ -15,7 +15,7 @@ import 'package:storage_core/storage_core.dart';
 import 'helpers.dart';
 
 void main() {
-  test('backup e ripristino alla prossima apertura', () async {
+  test('backup and restore at the next opening', () async {
     final t = await testBackend();
     final lib = LibraryController(t.backend);
     addTearDown(() async {
@@ -74,7 +74,7 @@ void main() {
     expect(AppBackup.applyPending(data), isFalse);
   });
 
-  testWidgets('impostazioni: backup, ripristino, WorldLiveTV', (tester) async {
+  testWidgets('settings: backup, restore, WorldLiveTV', (tester) async {
     var quit = 0;
     await tester.pumpWidget(
       MaterialApp(

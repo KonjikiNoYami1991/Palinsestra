@@ -16,7 +16,7 @@ import 'package:palinsestra/src/ui/key_bindings_section.dart';
 import 'helpers.dart';
 
 void main() {
-  test('tasti: sposta senza conflitti, riservati, salvataggio', () async {
+  test('keys: moves without conflicts, reserved ones, saving', () async {
     final dir = Directory.systemTemp.createTempSync('keys');
     addTearDown(() => dir.deleteSync(recursive: true));
     final file = File('${dir.path}/settings.json');
@@ -61,7 +61,7 @@ void main() {
     expect(keyName(LogicalKeyboardKey.channelUp), 'CH+');
   });
 
-  testWidgets('sezione: aggiungi premendo il tasto, sposta e ripristina', (
+  testWidgets('section: add by pressing the key, move and restore', (
     tester,
   ) async {
     final s = AppSettings();
@@ -96,7 +96,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('la schermata principale usa i tasti scelti', (tester) async {
+  testWidgets('the main screen uses the chosen keys', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -127,6 +127,10 @@ void main() {
     s.unbindKey(AppAction.stats, LogicalKeyboardKey.keyI);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
-    expect(playback.showStats.value, isTrue, reason: 'I non fa più nulla');
+    expect(
+      playback.showStats.value,
+      isTrue,
+      reason: 'I no longer does anything',
+    );
   });
 }

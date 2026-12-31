@@ -33,8 +33,8 @@ void main() {
   setUp(() => store = LibraryStore.inMemory());
   tearDown(() => store.close());
 
-  group('sorgenti', () {
-    test('salvataggio, aggiornamento, ordine ed eliminazione', () {
+  group('sources', () {
+    test('saving, updating, order and deletion', () {
       store.saveSource(src);
       store.saveSource(
         const PlaylistSource(
@@ -71,8 +71,8 @@ void main() {
     });
   });
 
-  group('regole', () {
-    test('tutte le regole tornano identiche', () {
+  group('rules', () {
+    test('all the rules come back identical', () {
       const v1 = VariantKey('a', 'Rai 1');
       const v2 = VariantKey('a', 'Rai 1 HD');
       const v3 = VariantKey('a', 'Rai 1 FHD', 1);
@@ -108,11 +108,11 @@ void main() {
       expect(empty.customOrders, isEmpty);
     });
 
-    test('separatori predefiniti se mai impostati', () {
+    test('default separators if never set', () {
       expect(store.groupSeparators, const LibraryRules().groupSeparators);
     });
 
-    test('conferme sovrapposte vengono fuse; scollegare scioglie', () {
+    test('overlapping confirmations are merged; unlinking dissolves them', () {
       const a = VariantKey('a', 'A');
       const b = VariantKey('a', 'B');
       const c = VariantKey('a', 'C');
@@ -128,10 +128,13 @@ void main() {
         ..unlinkVariant(a)
         ..unlinkVariant(b)
         ..unlinkVariant(c);
-      expect(store.loadRules().confirmedLinks, isEmpty); // d would be left alone
+      expect(
+        store.loadRules().confirmedLinks,
+        isEmpty,
+      ); // d would be left alone
     });
 
-    test('eliminare una sorgente toglie le sue regole', () {
+    test('deleting a source removes its rules', () {
       const a1 = VariantKey('a', 'X');
       const b1 = VariantKey('b', 'X');
       const b2 = VariantKey('b', 'Y');
@@ -150,8 +153,8 @@ void main() {
     });
   });
 
-  group('preferiti', () {
-    test('liste, ordine e appartenenza', () {
+  group('favourites', () {
+    test('lists, order and membership', () {
       final sport = store.createFavoriteList('Sport');
       final news = store.createFavoriteList('Notizie');
       final k1 = ChannelKey.tvgId('a');
@@ -182,7 +185,7 @@ void main() {
       expect(store.listsContaining(k2), isEmpty);
     });
 
-    test('un preferito sopravvive all\'aggiornamento della playlist', () {
+    test('a favourite survives the update of the playlist', () {
       final list = store.createFavoriteList('Tutti');
       var lib = LibraryBuilder().build([playlist(ch('Rai 1', id: 'Rai1.it'))]);
       store.addFavorite(list, lib.allChannels.single.key);
@@ -197,8 +200,8 @@ void main() {
     });
   });
 
-  group('ordine personalizzato', () {
-    test('salvato, riapplicato e stabile con canali nuovi', () {
+  group('custom order', () {
+    test('saved, reapplied and stable with new channels', () {
       final v1 = playlist(ch('A') + ch('B') + ch('C'));
       var lib = LibraryBuilder(store.loadRules()).build([v1]);
       final g = lib.group(['G'])!;
@@ -218,7 +221,7 @@ void main() {
       expect(titles(lib), ['C', 'B', 'A']);
     });
 
-    test('la chiave del gruppo non dipende da maiuscole e separatori', () {
+    test('the group key does not depend on case and separators', () {
       final a = LibraryBuilder().build([
         playlist(ch('X', group: 'Italia | Sport')),
       ]);
@@ -233,7 +236,7 @@ void main() {
     });
   });
 
-  test('l\'archivio su file sopravvive alla riapertura', () {
+  test('the database on file survives reopening', () {
     final dir = Directory.systemTemp.createTempSync('library_store');
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = '${dir.path}/lib.db';
@@ -253,7 +256,7 @@ void main() {
     expect(s2.favorites(id), [ChannelKey.tvgId('x')]);
   });
 
-  test('cartella dei dati (bind mount) e backup a caldo', () {
+  test('data folder (bind mount) and hot backup', () {
     final dir = Directory.systemTemp.createTempSync('libdata');
     addTearDown(() => dir.deleteSync(recursive: true));
     final data = DataDir.resolve(

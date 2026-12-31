@@ -5,7 +5,7 @@ import 'package:library_core/library_core.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('Google Drive: file/d e open?id', () {
+  test('Google Drive: file/d and open?id', () {
     expect(
       directDownloadUrl(
         'https://drive.google.com/file/d/1AbC-dEf_9/view?usp=sharing',
@@ -21,7 +21,7 @@ void main() {
     expect(directDownloadUrl(folder), folder);
   });
 
-  test('Nextcloud e WebDAV', () {
+  test('Nextcloud and WebDAV', () {
     const share = 'https://nuvola.example/index.php/s/AbCdEf123456789';
     expect(directDownloadUrl(share), '$share/download');
     expect(directDownloadUrl('$share/'), '$share/download');
@@ -34,7 +34,7 @@ void main() {
     );
   });
 
-  test('Dropbox: dl=1, vecchi e nuovi link', () {
+  test('Dropbox: dl=1, old and new links', () {
     expect(
       directDownloadUrl('https://www.dropbox.com/s/abc123/lista.m3u?dl=0'),
       'https://www.dropbox.com/s/abc123/lista.m3u?dl=1',
@@ -47,7 +47,7 @@ void main() {
     );
   });
 
-  test('OneDrive: API di condivisione in base64url senza "="', () {
+  test('OneDrive: sharing API in base64url without "="', () {
     final out = directDownloadUrl('https://1drv.ms/u/s!AbCdEf');
     expect(
       out,
@@ -57,7 +57,7 @@ void main() {
     expect(out, isNot(contains('=')));
   });
 
-  test('altri indirizzi e file locali invariati', () {
+  test('other addresses and local files unchanged', () {
     for (final u in [
       'http://example.com/lista.m3u',
       '/home/utente/lista.m3u',

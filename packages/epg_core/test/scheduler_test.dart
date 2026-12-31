@@ -71,7 +71,7 @@ void main() {
   String base() => 'http://127.0.0.1:${server.port}';
   final evening = DateTime.utc(2026, 12, 17, 20, 30);
 
-  test('configurazione salvata e migrata', () {
+  test('configuration saved and migrated', () {
     const f = EpgFeed(
       name: 'a',
       kind: EpgFeedKind.url,
@@ -88,7 +88,7 @@ void main() {
     expect([for (final f in store.feeds()) f.name], ['b', 'a']);
   });
 
-  test('URL: intervallo, 304, errori con attesa crescente', () async {
+  test('URL: interval, 304, errors with a growing wait', () async {
     store.saveFeed(
       EpgFeed(
         name: 'web',
@@ -122,7 +122,7 @@ void main() {
     expect(titleAt(evening), 'Primo');
     expect(scheduler.retryAt('web'), now.add(const Duration(minutes: 5)));
     await scheduler.refresh();
-    expect(requests, hasLength(3), reason: 'in attesa: nessun tentativo');
+    expect(requests, hasLength(3), reason: 'waiting: no attempt');
 
     // Wait over: new content, error cleared.
     now = now.add(const Duration(minutes: 5));
@@ -141,7 +141,7 @@ void main() {
   });
 
   test(
-    'credenziali: solo nella richiesta, mai salvate o nei messaggi',
+    'credentials: only in the request, never saved or in messages',
     () async {
       store.saveFeed(
         EpgFeed(
@@ -178,7 +178,7 @@ void main() {
     },
   );
 
-  test('file: reimportazione quando cambia, errore se sparisce', () async {
+  test('file: reimport when it changes, error if it disappears', () async {
     final f = File('${tmp.path}/guida.xml')..writeAsStringSync(guide('Primo'));
     store.saveFeed(
       EpgFeed(name: 'f', kind: EpgFeedKind.file, location: f.path),
@@ -195,10 +195,10 @@ void main() {
     f.deleteSync();
     final e = await scheduler.refresh();
     expect(e.errors['f'], startsWith('File:'));
-    expect(titleAt(evening), 'Cambiato!', reason: 'restano i dati');
+    expect(titleAt(evening), 'Cambiato!', reason: 'the data stay');
   });
 
-  test('XMLTV troncato: errore, resta la versione precedente', () async {
+  test('truncated XMLTV: error, the previous version stays', () async {
     store.saveFeed(
       EpgFeed(name: 'web', kind: EpgFeedKind.url, location: '${base()}/g'),
     );
@@ -210,7 +210,7 @@ void main() {
     expect(titleAt(evening), 'Primo');
   });
 
-  test('pulizia dei programmi vecchi', () async {
+  test('cleanup of old programmes', () async {
     await scheduler.dispose();
     scheduler = EpgScheduler(store: store, updater: updater, clock: () => now);
     body = guide('Vecchio', day: '20261210');

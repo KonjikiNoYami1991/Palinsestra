@@ -35,7 +35,7 @@ void main() {
     (ThemeMode.light, 1.0),
     (ThemeMode.dark, 2.0),
   ]) {
-    testWidgets('registrazioni e ricerca (${mode.name}, testo ×$scale)', (
+    testWidgets('recordings and search (${mode.name}, text ×$scale)', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1400, 1000);

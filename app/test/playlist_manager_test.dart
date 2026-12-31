@@ -37,7 +37,7 @@ void main() {
     return lib;
   }
 
-  testWidgets('schermo largo: elenco e dettaglio affiancati', (tester) async {
+  testWidgets('wide screen: list and detail side by side', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -160,7 +160,7 @@ void main() {
     expect(find.textContaining('derivata'), findsWidgets);
   });
 
-  testWidgets('telefono: elenco, poi dettaglio a tutta pagina', (tester) async {
+  testWidgets('phone: list, then full-page detail', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -183,7 +183,7 @@ void main() {
     expect(find.widgetWithText(AppBar, 'B'), findsOneWidget);
   });
 
-  testWidgets('telefono: figlia da approvare, scheda Famiglia', (tester) async {
+  testWidgets('phone: child to approve, Family tab', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -221,7 +221,7 @@ void main() {
     expect(find.textContaining('Da approvare'), findsNothing);
   });
 
-  testWidgets('telefono: editor di una figlia', (tester) async {
+  testWidgets('phone: editor of a child', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -391,9 +391,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('strumenti dell\'editor: testo, versioni, guida, esporta', (
-    tester,
-  ) async {
+  testWidgets('editor tools: text, versions, guide, export', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -560,7 +558,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('albero delle famiglie: figlie rientrate sotto ogni madre', () {
+  test('family tree: children indented under each parent', () {
     PlaylistSource src(String id, [SourceKind k = SourceKind.file]) =>
         PlaylistSource(id: id, name: id.toUpperCase(), kind: k, location: '');
     final rows = familyTree(
@@ -591,7 +589,7 @@ void main() {
     expect(defaultChildName(['A']), 'Copia di A');
   });
 
-  test('aggiornamento adattivo: descrizione e prossimo controllo', () {
+  test('adaptive update: description and next check', () {
     const h = Duration(hours: 1);
     const s = PlaylistSource(
       id: 'u',

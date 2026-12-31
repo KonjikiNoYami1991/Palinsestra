@@ -12,7 +12,7 @@ import 'package:palinsestra/src/settings.dart';
 import 'helpers.dart';
 
 void main() {
-  test('ordinamento della vista: solo su richiesta, mai salvato', () async {
+  test('sorting of the view: only on request, never saved', () async {
     final t = await testBackend();
     addTearDown(() async {
       await t.backend.close();
@@ -43,7 +43,7 @@ void main() {
     expect(names(), ['Due', 'Plugin', 'Radio Tre', 'Uno HD']);
   });
 
-  test('filtri: sorgente, preferiti, guida; niente riordino', () async {
+  test('filters: source, favourites, guide; no reordering', () async {
     final t = await testBackend();
     addTearDown(() async {
       await t.backend.close();
@@ -83,7 +83,7 @@ void main() {
   });
 
   test(
-    'ordine dei gruppi: su/giù, nelle preferenze, ritorno alla playlist',
+    'group order: up/down, in the preferences, back to the playlist',
     () async {
       final t = await testBackend();
       addTearDown(() async {
@@ -100,14 +100,18 @@ void main() {
 
       expect(top(), ['Italia', 'Musica']);
       final musica = lib.topGroups.last;
-      expect(lib.moveGroup(musica, 1), isFalse, reason: 'già in fondo');
+      expect(
+        lib.moveGroup(musica, 1),
+        isFalse,
+        reason: 'already at the bottom',
+      );
       expect(lib.moveGroup(musica, -1), isTrue);
       expect(top(), ['Musica', 'Italia']);
       expect(lib.hasGroupOrder(lib.library!.root), isTrue);
       expect(
         settings.groupOrder,
         isNotEmpty,
-        reason: 'salvato nelle preferenze',
+        reason: 'saved in the preferences',
       );
       await settings.flush();
       unbind();

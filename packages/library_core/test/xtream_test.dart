@@ -8,8 +8,8 @@ import 'package:library_core/library_core.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('indirizzi', () {
-    test('server scritto a mano o link completo', () {
+  group('addresses', () {
+    test('server typed by hand or full link', () {
       String? base(String s) => XtreamLogin.parse(s)?.base.toString();
       expect(base('tv.example:8080'), 'http://tv.example:8080/');
       expect(base(' https://tv.example/ '), 'https://tv.example/');
@@ -24,7 +24,7 @@ void main() {
       expect(XtreamLogin.fromLink('http://h/get.php?username=a'), isNull);
     });
 
-    test('si salva senza segreti e si ricompone uguale', () {
+    test('saved without secrets and put back together the same', () {
       final l = XtreamLogin(Uri.parse('http://h/'), 'a+b', 'p&q /%');
       final e = extractCredentials(l.apiUrl);
       expect(e.template, isNot(contains('p%26q')));
@@ -36,7 +36,7 @@ void main() {
     });
   });
 
-  group('caricamento', () {
+  group('loading', () {
     late HttpServer server;
     late Directory tmp;
     late LibraryStore store;
@@ -128,7 +128,7 @@ void main() {
       );
     }
 
-    test('canali, gruppi, guida e replay', () async {
+    test('channels, groups, guide and catch-up', () async {
       final doc = (await loader.load(await source())).playlist.document;
       expect(doc.entries, hasLength(2));
       final [uno, due] = doc.entries;
@@ -158,21 +158,18 @@ void main() {
       );
     });
 
-    test(
-      'errore dopo un caricamento buono: resta la copia, senza segreti',
-      () async {
-        final s = await source();
-        await loader.load(s);
-        listStatus = 403;
-        final load = await loader.load(s);
-        expect(load.isFallback, isTrue);
-        expect(load.playlist.document.entries, hasLength(2));
-        expect('${load.error}', contains('HTTP 403'));
-        expect('${load.error}', isNot(contains('segre')));
-      },
-    );
+    test('error after a good load: the copy stays, without secrets', () async {
+      final s = await source();
+      await loader.load(s);
+      listStatus = 403;
+      final load = await loader.load(s);
+      expect(load.isFallback, isTrue);
+      expect(load.playlist.document.entries, hasLength(2));
+      expect('${load.error}', contains('HTTP 403'));
+      expect('${load.error}', isNot(contains('segre')));
+    });
 
-    test('controllo dell\'accesso', () async {
+    test('login check', () async {
       Matcher fails(String text) => throwsA(
         isA<XtreamException>().having((e) => e.message, 'm', contains(text)),
       );
@@ -190,7 +187,7 @@ void main() {
       await server.close(force: true);
       await expectLater(gone.check(), fails('non raggiungibile'));
     });
-    test('riconosce l’accesso da un flusso della lista', () {
+    test('recognises the login from a stream of the list', () {
       final found = XtreamLogin.fromStream('http://tv.test:81/live/u/p/7.ts');
       expect((found?.username, found?.password), ('u', 'p'));
       expect(found?.base.toString(), 'http://tv.test:81/');

@@ -122,62 +122,65 @@ void main() {
     });
   }
 
-  test('canale protetto: altro motore, comandi e ritorno in chiaro', () async {
-    final host = _Host(DrmPlace.browser);
-    start(host);
-    await p.setVolume(40);
-    await p.play(_node(_protected));
-    await _until(() => host.commands.isNotEmpty);
-    expect(clear.opened, isEmpty);
-    expect(host.opened.single.query, 'browser');
-    final open = host.commands.first;
-    expect(open['url'], 'https://cdn.example/x.mpd');
-    expect(open['systems'], ['com.widevine.alpha']);
-    expect(open['volume'], 40);
-    expect(p.state, PlaybackState.opening);
+  test(
+    'protected channel: other engine, controls and return to clear',
+    () async {
+      final host = _Host(DrmPlace.browser);
+      start(host);
+      await p.setVolume(40);
+      await p.play(_node(_protected));
+      await _until(() => host.commands.isNotEmpty);
+      expect(clear.opened, isEmpty);
+      expect(host.opened.single.query, 'browser');
+      final open = host.commands.first;
+      expect(open['url'], 'https://cdn.example/x.mpd');
+      expect(open['systems'], ['com.widevine.alpha']);
+      expect(open['volume'], 40);
+      expect(p.state, PlaybackState.opening);
 
-    host.say('playing');
-    await _until(() => p.state == PlaybackState.playing);
-    host
-      ..say('status', {
-        'position': 50.5,
-        'start': 0,
-        'end': 60,
-        'live': true,
-        'width': 1280,
-        'height': 720,
-        'system': 'com.widevine.alpha',
-      })
-      ..say('tracks', {
-        'audio': [
-          {'id': 'it', 'language': 'it', 'on': true},
-        ],
-      });
-    await _until(() => drm.address != null);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect((await p.engine.timeline())!.behind.inMilliseconds, 9500);
-    expect(
-      (await p.engine.stats()).describe(),
-      contains(('Protezione', 'Widevine')),
-    );
-    expect((await p.engine.tracks()).single.kind, TrackKind.audio);
-    expect(await p.engine.screenshot(), isNull);
+      host.say('playing');
+      await _until(() => p.state == PlaybackState.playing);
+      host
+        ..say('status', {
+          'position': 50.5,
+          'start': 0,
+          'end': 60,
+          'live': true,
+          'width': 1280,
+          'height': 720,
+          'system': 'com.widevine.alpha',
+        })
+        ..say('tracks', {
+          'audio': [
+            {'id': 'it', 'language': 'it', 'on': true},
+          ],
+        });
+      await _until(() => drm.address != null);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect((await p.engine.timeline())!.behind.inMilliseconds, 9500);
+      expect(
+        (await p.engine.stats()).describe(),
+        contains(('Protezione', 'Widevine')),
+      );
+      expect((await p.engine.tracks()).single.kind, TrackKind.audio);
+      expect(await p.engine.screenshot(), isNull);
 
-    await p.setPaused(true);
-    await _until(() => host.commands.last['cmd'] == 'pause');
-    // Another protected channel uses the same page.
-    await p.play(_node(_protected.replaceAll('x.mpd', 'y.mpd')));
-    await _until(() => host.commands.last['url'] != null);
-    expect(host.commands.last['url'], endsWith('y.mpd'));
-    expect(host.opened, hasLength(1));
+      await p.setPaused(true);
+      await _until(() => host.commands.last['cmd'] == 'pause');
+      // Another protected channel uses the same page.
+      await p.play(_node(_protected.replaceAll('x.mpd', 'y.mpd')));
+      await _until(() => host.commands.last['url'] != null);
+      expect(host.commands.last['url'], endsWith('y.mpd'));
+      expect(host.opened, hasLength(1));
 
-    await p.play(_node('#EXTM3U\n#EXTINF:-1,Due\nhttp://s/due\n'));
-    expect(clear.opened, ['http://s/due']);
-    expect(drm.place.value, isNull);
-    await _until(() => host.commands.last['cmd'] == 'stop');
-  });
+      await p.play(_node('#EXTM3U\n#EXTINF:-1,Due\nhttp://s/due\n'));
+      expect(clear.opened, ['http://s/due']);
+      expect(drm.place.value, isNull);
+      await _until(() => host.commands.last['cmd'] == 'stop');
+    },
+  );
 
-  test('licenza negata: si dice perché e non si riprova', () async {
+  test('licence denied: it says why and does not retry', () async {
     final host = _Host(DrmPlace.browser);
     start(host);
     await p.play(_node(_protected));
@@ -188,7 +191,7 @@ void main() {
     expect(p.retryAt, isNull);
   });
 
-  test('pagina chiusa: si dice, e si può riprovare', () async {
+  test('page closed: it says so, and you can retry', () async {
     final host = _Host(DrmPlace.browser);
     start(host);
     await p.play(_node(_protected));
@@ -200,7 +203,7 @@ void main() {
     await _until(() => host.opened.length == 2);
   });
 
-  test('finestra sua: niente browser, si chiude cambiando canale', () async {
+  test('window of its own: no browser, it closes on channel change', () async {
     final host = _Host(DrmPlace.browser)..window = true;
     start(host);
     await p.play(_node(_protected));
@@ -214,7 +217,7 @@ void main() {
     expect(clear.opened, ['http://s/due']);
   });
 
-  test('finestra senza il modulo DRM: si passa al browser', () async {
+  test('window without the DRM module: it switches to the browser', () async {
     final host = _Host(DrmPlace.browser)..window = true;
     start(host);
     await p.play(_node(_protected));
@@ -225,7 +228,7 @@ void main() {
     expect(drm.inWindow.value, isFalse);
   });
 
-  test('browser che fanno da finestra', () {
+  test('browsers that act as a window', () {
     final mac = DrmHost.windowBrowsers(
       os: 'macos',
       environment: {'HOME': '/Users/io'},
@@ -238,7 +241,7 @@ void main() {
     expect(DrmHost.windowBrowsers(os: 'windows'), isEmpty);
   });
 
-  test('dove non si può, passa alla variante in chiaro o lo dice', () async {
+  test('where it cannot, it moves to the clear variant or says so', () async {
     start(_Host(DrmPlace.nowhere));
     await p.play(_node(_protected));
     await _until(() => p.state == PlaybackState.failed);
@@ -250,14 +253,17 @@ void main() {
     expect(clear.opened, ['http://s/rai']);
   });
 
-  test('senza il secondo motore (multiview) il canale si spiega', () async {
-    final only = PlaybackController(FakeEngine());
-    addTearDown(only.dispose);
-    await only.play(_node(_protected));
-    expect(only.message, contains('solo nel lettore principale'));
-  });
+  test(
+    'without the second engine (multiview) the channel is explained',
+    () async {
+      final only = PlaybackController(FakeEngine());
+      addTearDown(only.dispose);
+      await only.play(_node(_protected));
+      expect(only.message, contains('solo nel lettore principale'));
+    },
+  );
 
-  testWidgets('video sopra a tutto: si restringe attorno ai comandi', (
+  testWidgets('video on top of everything: it shrinks around the controls', (
     tester,
   ) async {
     final onTop = ValueNotifier(false);
@@ -298,7 +304,7 @@ void main() {
     expect(await show(controls: false), const Rect.fromLTWH(0, 0, 800, 600));
   });
 
-  test('la finestra staccata riceve anche i dati della licenza', () {
+  test('the detached window receives the licence data too', () {
     final sent = jsonDecode(jsonEncode(channelToJson(_node(_protected))));
     final v = channelFromJson(sent)!.primary;
     expect(v.drm!.configs.single.licenseUrl, 'https://lic.example/w');

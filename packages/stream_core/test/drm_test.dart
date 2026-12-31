@@ -22,8 +22,8 @@ DrmInfo _info(DrmConfig c) => DrmInfo(
 );
 
 void main() {
-  group('licenza', () {
-    test('richiesta com\'è, o dentro il corpo voluto dalla sorgente', () {
+  group('licence', () {
+    test('request as it is, or inside the body the source wants', () {
       expect(licenseBody(const DrmConfig(DrmSystem.widevine), _challenge), [
         0,
         1,
@@ -54,7 +54,7 @@ void main() {
       );
     });
 
-    test('risposta: base64, JSON annidato, XML', () {
+    test('response: base64, nested JSON, XML', () {
       List<int> read(List<String> steps, String? path, String text) =>
           licenseFrom(
             DrmConfig(DrmSystem.widevine, unwrap: steps, unwrapPath: path),
@@ -81,7 +81,7 @@ void main() {
     });
   });
 
-  test('chiavi pubblicate: solo se chi trasmette dichiara ClearKey', () {
+  test('published keys: only if the broadcaster declares ClearKey', () {
     const widevine = 'urn:uuid:EDEF8BA9-79D6-4ACE-A3C8-27DCD51D21ED';
     const clearkey = 'urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e';
     final keys = _info(const DrmConfig(DrmSystem.clearkey, keys: {'a': 'b'}));
@@ -102,7 +102,7 @@ void main() {
     );
   });
 
-  group('tramite', () {
+  group('go-between', () {
     late HttpServer source;
     late DrmGateway gateway;
     final seen = <(String, Map<String, String?>, String)>[];
@@ -154,80 +154,75 @@ void main() {
       await source.close(force: true);
     });
 
-    test(
-      'lettore ufficiale: solo YouTube e Twitch, e niente segreti',
-      () async {
-        final http = HttpClient();
-        addTearDown(() => http.close(force: true));
-        Future<HttpClientResponse> get(Uri u) async =>
-            (await http.getUrl(u)).close();
-        final page = await get(gateway.officialAddress);
-        expect(await utf8.decodeStream(page), 'official.html');
-        expect(
-          page.headers.value('referrer-policy'),
-          'strict-origin-when-cross-origin',
-        );
-        final policy = page.headers.value('content-security-policy')!;
-        expect(
-          policy,
-          contains(
-            'frame-src https://www.youtube.com https://player.twitch.tv;',
-          ),
-        );
-        // The other page stays closed to everything.
-        final drm = await get(gateway.address);
-        await drm.drain<void>();
-        expect(drm.headers.value('referrer-policy'), 'no-referrer');
-        expect(
-          drm.headers.value('content-security-policy'),
-          isNot(contains('youtube')),
-        );
+    test('official player: only YouTube and Twitch, and no secrets', () async {
+      final http = HttpClient();
+      addTearDown(() => http.close(force: true));
+      Future<HttpClientResponse> get(Uri u) async =>
+          (await http.getUrl(u)).close();
+      final page = await get(gateway.officialAddress);
+      expect(await utf8.decodeStream(page), 'official.html');
+      expect(
+        page.headers.value('referrer-policy'),
+        'strict-origin-when-cross-origin',
+      );
+      final policy = page.headers.value('content-security-policy')!;
+      expect(
+        policy,
+        contains('frame-src https://www.youtube.com https://player.twitch.tv;'),
+      );
+      // The other page stays closed to everything.
+      final drm = await get(gateway.address);
+      await drm.drain<void>();
+      expect(drm.headers.value('referrer-policy'), 'no-referrer');
+      expect(
+        drm.headers.value('content-security-policy'),
+        isNot(contains('youtube')),
+      );
 
-        Future<List<Object?>> connect(String path) async {
-          final got = <Object?>[];
-          final ws = await WebSocket.connect(
-            '${gateway.address.resolve(path)}'.replaceFirst('http', 'ws'),
-            headers: {'Origin': gateway.address.origin},
-          );
-          ws.listen(
-            (m) => got.add(jsonDecode('$m')),
-            onDone: () => got.add('fine'),
-          );
-          return got;
-        }
+      Future<List<Object?>> connect(String path) async {
+        final got = <Object?>[];
+        final ws = await WebSocket.connect(
+          '${gateway.address.resolve(path)}'.replaceFirst('http', 'ws'),
+          headers: {'Origin': gateway.address.origin},
+        );
+        ws.listen(
+          (m) => got.add(jsonDecode('$m')),
+          onDone: () => got.add('fine'),
+        );
+        return got;
+      }
 
-        Future<void> settle() =>
-            Future<void>.delayed(const Duration(milliseconds: 100));
-        gateway.openOfficial(
-          OfficialVideo.of('https://www.twitch.tv/bobross')!,
-          title: 'Bob',
-          options: const {'volume': 50},
-        );
-        final wrong = await connect('ws'), right = await connect('official-ws');
-        await settle();
-        expect(wrong, ['fine']);
-        expect(gateway.connected, isTrue);
-        expect(right.single, {
-          'cmd': 'open',
-          'id': 1,
-          'title': 'Bob',
-          'service': 'twitch',
-          'kind': 'live',
-          'video': 'bobross',
-          'volume': 50,
-        });
-        // A protected channel wants the other page.
-        gateway.open(
-          DrmSession(
-            url: 'https://a/x.mpd',
-            drm: _info(const DrmConfig(DrmSystem.widevine)),
-          ),
-        );
-        await settle();
-        expect(right.last, 'fine');
-        expect(gateway.connected, isFalse);
-      },
-    );
+      Future<void> settle() =>
+          Future<void>.delayed(const Duration(milliseconds: 100));
+      gateway.openOfficial(
+        OfficialVideo.of('https://www.twitch.tv/bobross')!,
+        title: 'Bob',
+        options: const {'volume': 50},
+      );
+      final wrong = await connect('ws'), right = await connect('official-ws');
+      await settle();
+      expect(wrong, ['fine']);
+      expect(gateway.connected, isTrue);
+      expect(right.single, {
+        'cmd': 'open',
+        'id': 1,
+        'title': 'Bob',
+        'service': 'twitch',
+        'kind': 'live',
+        'video': 'bobross',
+        'volume': 50,
+      });
+      // A protected channel wants the other page.
+      gateway.open(
+        DrmSession(
+          url: 'https://a/x.mpd',
+          drm: _info(const DrmConfig(DrmSystem.widevine)),
+        ),
+      );
+      await settle();
+      expect(right.last, 'fine');
+      expect(gateway.connected, isFalse);
+    });
 
     String at(String path) => 'http://127.0.0.1:${source.port}$path';
 
@@ -267,7 +262,7 @@ void main() {
       queryParameters: {'id': '$id', 't': type, 'u': url},
     ).toString();
 
-    test('serve la pagina solo con il codice giusto e il suo host', () async {
+    test('serves the page only with the right code and its host', () async {
       expect(await utf8.decodeStream(await ask('')), 'player.html');
       expect((await ask('/altro/')).statusCode, 404);
       expect(
@@ -277,7 +272,7 @@ void main() {
       expect((await ask('ws')).statusCode, 403);
     });
 
-    test('manifest: intestazioni della sorgente e indirizzo finale', () async {
+    test('manifest: headers of the source and final address', () async {
       open();
       final r = await ask(get(at('/vecchio.mpd'), type: 'manifest'));
       expect(await utf8.decodeStream(r), '<MPD/>');
@@ -291,7 +286,7 @@ void main() {
       expect(seen.last.$2['cookie'], 'pass=1');
     });
 
-    test('segmenti: Range e niente altri canali', () async {
+    test('segments: Range and no other channels', () async {
       open();
       final r = await ask(get(at('/s.m4s')), headers: {'Range': 'bytes=0-3'});
       expect(await utf8.decodeStream(r), 'segmento');
@@ -303,7 +298,7 @@ void main() {
       expect((await ask(get(at('/s.m4s')))).statusCode, 410);
     });
 
-    test('licenza: consegna la richiesta e apre la risposta', () async {
+    test('licence: delivers the request and opens the response', () async {
       open();
       final r = await ask(
         'license?id=1&u=https%3A%2F%2Flicenza.invalid%2F'
@@ -325,7 +320,7 @@ void main() {
       expect(seen.single.$2['soapaction'], 'azione');
     });
 
-    test('licenza rifiutata: arriva il codice del server', () async {
+    test('licence refused: the code of the server arrives', () async {
       open(DrmConfig(DrmSystem.widevine, licenseUrl: at('/no')));
       final r = await ask(
         'license?id=1&u=x&system=com.widevine.alpha',
@@ -334,7 +329,7 @@ void main() {
       expect(r.statusCode, 403);
     });
 
-    test('chiavi non date da chi trasmette: canale rifiutato', () async {
+    test('keys not given by the broadcaster: channel refused', () async {
       manifest = 'urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed';
       open(const DrmConfig(DrmSystem.clearkey, keys: {'a': 'b'}));
       final refused = gateway.events.first;
@@ -343,7 +338,7 @@ void main() {
       expect((await refused)['ev'], 'refused');
     });
 
-    test('la pagina riceve il canale appena si collega', () async {
+    test('the page receives the channel as soon as it connects', () async {
       open();
       final ws = await WebSocket.connect(
         '${gateway.address.replace(scheme: 'ws')}ws',

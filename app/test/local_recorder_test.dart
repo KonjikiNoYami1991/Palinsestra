@@ -31,7 +31,7 @@ Future<void> _until(WidgetTester tester, bool Function() done) async {
 void main() {
   setUp(() => HttpOverrides.global = null);
 
-  testWidgets('registra senza server, con un solo collegamento, e rivede', (
+  testWidgets('records without a server, with a single connection, and replays', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1500, 1000);
@@ -248,7 +248,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('pausa, salti e ritorno in diretta', (tester) async {
+  testWidgets('pause, seeks and back to live', (tester) async {
     final engine = FakeEngine();
     final playback = PlaybackController(engine);
     addTearDown(playback.dispose);

@@ -37,7 +37,7 @@ function ask(url, options) {
   });
 }
 
-test('M3U: spezzata in qualunque punto dà lo stesso risultato', () => {
+test('M3U: split at any point gives the same result', () => {
   const text = '\ufeff#EXTM3U url-tvg="http://g/a.xml,http://g/b.xml"\r\n'
     + '#EXTINF:-1 tvg-id="Uno.it" tvg-chno="5" tvg-logo="http://l/1.png" group-title="Italia, news",Perché no, dai\r\n'
     + '#EXTVLCOPT:http-user-agent=Speciale\r\nhttp://s/uno.m3u8|Referer=http%3A%2F%2Fr%2F\r\n'
@@ -61,7 +61,7 @@ test('M3U: spezzata in qualunque punto dà lo stesso risultato', () => {
   }
 });
 
-test('«Tutti» di ogni lista: per numero, un canale una volta, senza numero in fondo', () => {
+test('"All" of every list: by number, one channel once, without a number at the end', () => {
   const server = new LocalServer(), row = (name, group, id, number) => ({ id: name + '/' + group, name, group, tvgId: id || '', number: number || null, kind: 'hls' });
   const put = (id, view, entries) => {
     const list = { id, name: id, url: 'http://x/' + id, type: 'm3u', view };
@@ -85,7 +85,7 @@ test('«Tutti» di ogni lista: per numero, un canale una volta, senza numero in 
   assert.deepStrictEqual(playlists[0].channels[2].variants.map((v) => v.safe), [true, false]);
 });
 
-test('YouTube e Twitch: riconosciuti, mai aperti come flussi', () => {
+test('YouTube and Twitch: recognised, never opened as streams', () => {
   const { officialOf } = require('../service/official');
   const uc = 'UCabcdefghijklmnopqrstuv';
   for (const [url, page, video] of [
@@ -105,7 +105,7 @@ test('YouTube e Twitch: riconosciuti, mai aperti come flussi', () => {
   assert.strictEqual(found.entries[0].official.service, 'YouTube');
 });
 
-test('guida: fusi, entità, pezzi e fine mancante', () => {
+test('guide: time zones, entities, pieces and missing end', () => {
   assert.strictEqual(time('20261225203000 +0100'), Date.UTC(2026, 11, 25, 19, 30));
   assert.strictEqual(time('202612252030'), Date.UTC(2026, 11, 25, 20, 30));
   const xml = Buffer.from('<tv><programme start="' + stamp(-1) + '" stop="' + stamp(1) + '" channel="Uno.it"><title lang="it">Tizio &amp; Caio &#232;</title></programme>'
@@ -124,14 +124,14 @@ test('guida: fusi, entità, pezzi e fine mancante', () => {
   assert.deepStrictEqual(nowNext(undefined, 0, Date.now()), { now: null, next: null });
 });
 
-test('Xtream Codes: indirizzi accettati', () => {
+test('Xtream Codes: accepted addresses', () => {
   assert.deepStrictEqual(xtream.login('tv.esempio.it:8080', 'u', 'p'), { base: 'http://tv.esempio.it:8080/', username: 'u', password: 'p' });
   assert.deepStrictEqual(xtream.fromLink('https://h/x/get.php?username=a&password=b&type=m3u_plus'), { base: 'https://h/x/', username: 'a', password: 'b' });
   assert.strictEqual(xtream.fromLink('https://h/lista.m3u'), null);
   assert.strictEqual(xtream.login('  ', 'u', 'p'), null);
 });
 
-test('dalla lista al flusso', async () => {
+test('from the list to the stream', async () => {
   let agents = {}, denied = false;
   const up = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -205,7 +205,7 @@ test('dalla lista al flusso', async () => {
   } finally { s.close(); up.close(); }
 });
 
-test('LCN: nomi, prefissi e tvg-id', () => {
+test('LCN: names, prefixes and tvg-id', () => {
   const lcn = new Lcn('http://127.0.0.1:1/');
   const of = (n, id, sort) => lcn.table(sort || 'lcn:it').of(n, id);
   for (const [name, n] of [['Rai 1', 1], ['RAI1 ᴴᴰ', 1], ['IT: Rai 1 FHD', 1], ['IT | Canale 5 (HD)', 5], ['Rai 3 TGR Lazio', 3], ['LA7', 7], ['La7 Cinema HD', 29], ['HGTV - Home & Garden TV HD', 56], ['20 Mediaset', 20],
@@ -232,7 +232,7 @@ test('LCN: nomi, prefissi e tvg-id', () => {
   assert.strictEqual(lcn.table('lcn:gb'), null);
 });
 
-test('LCN: si scaricano solo i paesi più recenti, e i dati sbagliati si ignorano', async () => {
+test('LCN: only more recent countries are downloaded, and wrong data are ignored', async () => {
   const asked = [], line = (name) => ({ name, updated: '2999-01-01', prefixes: ['xx'], regions: {}, channels: { 7: ['Prova'] } });
   const files = { index: { countries: [{ code: 'it', updated: '2000-01-01' }, { code: 'xx', updated: '2999-01-01' }, { code: 'fr', updated: '2999-01-01' }] }, xx: line('Nuovo'), fr: Object.assign(line('Rotto'), { channels: { 0: ['a'] } }) };
   const up = http.createServer((req, res) => { const f = req.url.slice(1, -5); asked.push(f); res.end(JSON.stringify(files[f])); });
@@ -247,7 +247,7 @@ test('LCN: si scaricano solo i paesi più recenti, e i dati sbagliati si ignoran
   } finally { up.close(); }
 });
 
-test('nomi uguali e diversi: gli stessi casi di library_core', () => {
+test('equal and different names: the same cases as library_core', () => {
   const cases = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../packages/library_core/test/names.json'), 'utf8'));
   for (const [name, plain, geo] of cases.marks) assert.deepStrictEqual([clean(name), geoBlocked(name)], [plain, geo], name);
   delete cases.marks;
@@ -257,7 +257,7 @@ test('nomi uguali e diversi: gli stessi casi di library_core', () => {
   }
 });
 
-test('liste JSON e XML: gli stessi casi di library_core', () => {
+test('JSON and XML lists: the same cases as library_core', () => {
   const cases = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../packages/library_core/test/foreign_lists.json'), 'utf8'));
   for (const c of cases) {
     const read = () => toM3u(c.text, c.base || 'http://x.it/');
@@ -276,7 +276,7 @@ test('liste JSON e XML: gli stessi casi di library_core', () => {
   assert.strictEqual(plain.end().entries.length, 1);
 });
 
-test('canali doppi: una volta sola, con le varianti', () => {
+test('double channels: only once, with the variants', () => {
   const make = (list) => merged(list.map(([name, tvgId, group], i) => ({ id: String(i), name, tvgId: tvgId || '', group: group || 'G' })));
   const names = (list) => make(list).map((e) => (e.variants || [e]).map((v) => v.name).join('+'));
   assert.deepStrictEqual(names([['Rai 1', 'Rai1.it'], ['Rai 2'], ['Rai 1 HD'], ['Rai Uno', 'rai1.it'], ['Rai 1', '', 'Altro']]), ['Rai 1+Rai 1 HD+Rai Uno', 'Rai 2', 'Rai 1']);
@@ -286,7 +286,7 @@ test('canali doppi: una volta sola, con le varianti', () => {
   assert.deepStrictEqual(channelsOf({ name: 'G', entries: all }, { channels: { $G: ['2'] } }, null).map((e) => e.name), ['Due', 'Uno']);
 });
 
-test('sincronia: i canali ordinati si riconoscono dal nome', () => {
+test('sync: ordered channels are recognised by name', () => {
   const put = patched({ id: 'aaaaaaaaaaaaaaaa', type: 'm3u', url: 'http://x/l' }, { sort: 'lcn:it', channels: { G: ['Due\n0', 'Uno\n1'] } });
   const entries = [['Uno', 0], ['Uno', 1], ['Due', 0]].map(([name, copy]) => ({ id: channelId(put.id, 'G', name, copy), name, copy }));
   assert.deepStrictEqual(put.view.channels.$G, [entries[2].id, entries[1].id]);
@@ -294,7 +294,7 @@ test('sincronia: i canali ordinati si riconoscono dal nome', () => {
   assert.strictEqual(records([put], () => null)[0].channels, undefined);
 });
 
-test('ordine: si salva solo ciò che serve e le voci nuove vanno in fondo', () => {
+test('order: only what is needed is saved and new entries go to the end', () => {
   const keys = ['a', 'b', 'c', 'd', 'e'];
   let now = keys, first = [];
   for (const [key, to] of [['e', 0], ['a', -1], ['c', 1], ['c', 3], ['b', 2], ['d', 0], ['e', 4]]) {
@@ -307,7 +307,7 @@ test('ordine: si salva solo ciò che serve e le voci nuove vanno in fondo', () =
   assert.deepStrictEqual(shortest(keys, placed(keys, ['d'], 'd', 3)), []);
 });
 
-test('di tante guide si tengono quelle dei paesi che si vedono', () => {
+test('of many guides those of the visible countries are kept', () => {
   const urls = 'AL1 AR1 DE1 ES1 FR1 HU1 IT1 PT1 US1'.split(' ').map((c) => 'https://epg.example.com/files/epg_ripper_' + c + '.xml.gz');
   const best = bestGuides(urls, [[{ tvgId: 'Rai1.it' }, { tvgId: 'Rai2.it@HD' }, { tvgId: 'TF1.fr' }, { tvgId: '' }]]);
   assert.strictEqual(best.length, 6);
@@ -315,7 +315,7 @@ test('di tante guide si tengono quelle dei paesi che si vedono', () => {
   assert.deepStrictEqual(bestGuides(urls.slice(0, 3), []), urls.slice(0, 3));
 });
 
-test('gruppi e ordine dal telefono, mantenuti quando la lista cambia', async () => {
+test('groups and order from the phone, kept when the list changes', async () => {
   let extra = '', reads = 0;
   const up = http.createServer((req, res) => {
     reads++;
@@ -360,7 +360,7 @@ test('gruppi e ordine dal telefono, mantenuti quando la lista cambia', async () 
   } finally { s.close(); up.close(); }
 });
 
-test('gestione dal telefono', async () => {
+test('management from the phone', async () => {
   let refuse = false;
   const up = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -505,7 +505,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
 }).on('close', () => process.exit());
 `;
 
-test('VPN: scelte, blocco, file dal telefono e canali bloccati per Paese', async () => {
+test('VPN: choices, blocking, file from the phone and channels blocked by country', async () => {
   const seen = [];
   const up = http.createServer((req, res) => {
     const vpn = req.headers['x-vpn'] === 'si';
@@ -593,7 +593,7 @@ test('VPN: scelte, blocco, file dal telefono e canali bloccati per Paese', async
   } finally { following = false; s.close(); up.close(); await follow; fs.unlinkSync(helper); fs.rmdirSync(dir); }
 });
 
-test('VPN: anche https passa dal suo proxy, e ciò che è salvato male si ignora', async () => {
+test('VPN: https goes through its proxy too, and what is badly saved is ignored', async () => {
   const asked = [];
   const proxy = http.createServer();
   proxy.on('connect', (req, socket) => { asked.push(req.url); socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); });
@@ -614,7 +614,7 @@ test('VPN: anche https passa dal suo proxy, e ciò che è salvato male si ignora
   assert.deepStrictEqual(cleanVpn({ profiles: [{ id: 'x' }, null], rules: [{ target: 's:a', vpn: 'x' }, { target: 's:b', vpn: null }], everything: 'x' }), { on: true, auto: false, everything: null, profiles: [], rules: [{ target: 's:b', label: '', vpn: null }] });
 });
 
-test('loghi: dal servizio, una volta sola, con una pausa se il sito rifiuta', async () => {
+test('logos: from the service, only once, with a pause if the site refuses', async () => {
   const os = require('os'), png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(40)]), asked = [];
   const up = http.createServer((req, res) => {
     asked.push([req.url, req.headers['user-agent']]);
@@ -650,7 +650,7 @@ test('loghi: dal servizio, una volta sola, con una pausa se il sito rifiuta', as
   } finally { s.close(); up.close(); fs.rmSync ? fs.rmSync(dir, { recursive: true }) : fs.rmdirSync(dir, { recursive: true }); }
 });
 
-test('gestione dal telecomando: le operazioni della pagina, senza dispositivi collegati', async () => {
+test('management from the remote control: the page operations, without linked devices', async () => {
   const up = http.createServer((req, res) => {
     if (req.url === '/html') res.end('<html></html>');
     else if (req.url === '/l.m3u') res.end('#EXTM3U\n' + ['A', 'B', 'C'].map((g) => '#EXTINF:-1 group-title="' + g + '",' + g + '1\nhttp://x/' + g + '.ts\n').join(''));
@@ -687,7 +687,7 @@ test('gestione dal telecomando: le operazioni della pagina, senza dispositivi co
   } finally { following = false; s.close(); up.close(); await follow; }
 });
 
-test('impostazioni di una lista: aggiornamento, User-Agent, accesso, regole, numeri e canali nascosti', async () => {
+test('settings of a list: update, User-Agent, login, rules, numbers and hidden channels', async () => {
   const asked = [];
   let text = '#EXTM3U url-tvg="http://guida.example/tutto.xml"\n';
   for (const [g, n] of [['ITA | SPORT', 'Sport Uno'], ['ITA | SPORT', 'Sport Due'], ['Italia', 'Rai 1'], ['Italia', 'La7'], ['Shop', 'Vendo Tutto']]) text += '#EXTINF:-1 group-title="' + g + '",' + n + '\nhttp://s/' + encodeURIComponent(n) + '.ts\n';
@@ -794,7 +794,7 @@ test('impostazioni di una lista: aggiornamento, User-Agent, accesso, regole, num
   } finally { s.close(); up.close(); }
 });
 
-test('cronologia: chi ha cambiato, confronto, nomi e ripristino', async () => {
+test('history: who changed it, comparison, names and restore', async () => {
   const up = http.createServer((req, res) => res.end('#EXTM3U\n' + ['A', 'B', 'C'].map((g) => '#EXTINF:-1 group-title="' + g + '",' + g + '1\nhttp://x/' + g + '.ts\n').join('')));
   await new Promise((done) => up.listen(0, '127.0.0.1', done));
   const site = 'http://127.0.0.1:' + up.address().port, s = new LocalServer();
@@ -853,7 +853,7 @@ test('cronologia: chi ha cambiato, confronto, nomi e ripristino', async () => {
   } finally { following = false; s.close(); up.close(); await follow; }
 });
 
-test('cronologia: le vecchie si diradano, quelle con un nome restano', () => {
+test('history: old ones are thinned out, those with a name stay', () => {
   let clock = Date.parse('2026-01-01');
   const h = new History(() => clock), list = (n) => ({ id: 'a', name: 'n' + n, url: 'x' });
   h.saved([], [list(0)], 'io');
@@ -877,7 +877,7 @@ test('cronologia: le vecchie si diradano, quelle con un nome restano', () => {
   assert.strictEqual(h.of('a')[0].name, 'Prima di tutto');
 });
 
-test('info tecniche: codec, HDR, audio e bitrate letti dal flusso', () => {
+test('technical info: codec, HDR, audio and bitrate read from the stream', () => {
   const probe = require('../../ui/probe');
   const [one] = probe.playlist('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",LANGUAGE="it",DEFAULT=YES,CHANNELS="6"\n'
     + '#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080,FRAME-RATE=50.000,CODECS="avc1.640028,mp4a.40.2",AUDIO="a",VIDEO-RANGE=SDR\nx/1.m3u8').variants;
@@ -892,14 +892,14 @@ test('info tecniche: codec, HDR, audio e bitrate letti dal flusso', () => {
   assert.deepStrictEqual([uhd.video, uhd.profile, uhd.width, uhd.height, uhd.fps, uhd.hdr, uhd.audio, uhd.channels], ['HEVC', 'Main 10, livello 5.1', 3840, 2160, 50, 'HLG', 'Dolby Digital', 6]);
 });
 
-test('link da mostrare: utente, password e token coperti', () => {
+test('link to show: user, password and token covered', () => {
   const { coverLink, stripCredentials } = require('../service/links');
   // The same examples as the app and the server.
   for (const [url, shown] of require('../../../packages/library_core/test/cover_links.json')) assert.strictEqual(coverLink(url), shown);
   for (const [url, clean] of require('../../../packages/library_core/test/strip_links.json')) assert.strictEqual(stripCredentials(url), clean);
 });
 
-test('link di un canale: quello della lista, e quello a cui porta', async () => {
+test('link of a channel: the one in the list, and the one it leads to', async () => {
   const up = http.createServer((q, r) => {
     if (q.url === '/') r.end('#EXTM3U\n#EXTINF:-1 group-title="A",Rai 1\nhttp://' + q.headers.host + '/live/ugo/segreta/1.m3u8\n');
     else if (q.url.startsWith('/live/')) { r.statusCode = 302; r.setHeader('Location', '/cdn/x.m3u8?token=abc'); r.end(); }
@@ -924,7 +924,7 @@ test('link di un canale: quello della lista, e quello a cui porta', async () => 
   } finally { s.close(); up.close(); }
 });
 
-test('codice QR: struttura e capienza', () => {
+test('QR code: structure and capacity', () => {
   const { make } = require('../../ui/qr');
   // Tested with an independent reader (zxing-cpp) from version 1 to 40.
   const m = make('http://h.it/rai1.m3u8');

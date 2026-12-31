@@ -84,7 +84,7 @@ void main() {
     return u;
   }
 
-  test('install.json dice da dove viene la copia', () {
+  test('install.json says where the copy comes from', () {
     final exe = '${dir.path}/palinsestra';
     expect(InstallOrigin.find(executable: exe), isNull);
     final file = File('${dir.path}/install.json');
@@ -99,7 +99,7 @@ void main() {
     expect(o.date!.toUtc().hour, 20);
   }, testOn: 'linux');
 
-  test('si accorge delle novità, non delle modifiche alle guide', () async {
+  test('it notices what is new, not the changes to the guides', () async {
     final u = updater();
     await u.check();
     expect(u.stage, UpdateStage.current);
@@ -113,7 +113,7 @@ void main() {
     expect(u.changes, ['Novità', 'Correzione']);
   });
 
-  test('senza rete: in silenzio da sola, un messaggio se richiesto', () async {
+  test('without network: silent on its own, a message if asked for', () async {
     final u = updater();
     Directory(repo.upstream).renameSync('${dir.path}/altrove');
     await u.check(quiet: true);
@@ -123,7 +123,7 @@ void main() {
     expect(u.problem, contains('verifica la rete'));
   });
 
-  test('compila con l\'app aperta, poi si riavvia', () async {
+  test('compiles with the app open, then restarts', () async {
     // It waits like the real script, but for a file instead of the app closing.
     File('${repo.clone}/install/app.sh').writeAsStringSync(r'''
 [ "$1" = --update ] || exit 1
@@ -145,7 +145,7 @@ while [ ! -e fine ]; do sleep 0.05; done
     await _until(() => u.stage == UpdateStage.failed);
   });
 
-  test('se lo script si ferma mostra il motivo', () async {
+  test('if the script stops it shows the reason', () async {
     File('${repo.clone}/install/app.sh').writeAsStringSync(
       'echo avvio; printf "\\n✗ Spazio finito\\n" >&2; exit 1',
     );
@@ -164,37 +164,34 @@ while [ ! -e fine ]; do sleep 0.05; done
     expect((updater()..begin()).justUpdated, isTrue);
   });
 
-  test(
-    'cronologia riscritta: resta una versione nuova, non un errore',
-    () async {
-      final u = updater();
-      // The project starts over, as on 29/12/2026.
-      Directory('${repo.upstream}/.git').deleteSync(recursive: true);
-      repo.git(dir.path, ['init', '-q', '-b', 'main', repo.upstream]);
-      repo.commit('app/lib/a.dart', 'Da capo');
-      await u.check();
-      expect(u.stage, UpdateStage.available);
-      expect(u.changes, ['Da capo']);
-      expect(u.latest, isNotNull);
-      // With the date of the installation only the changes that came later
-      // count.
-      final dated = AppUpdater(
-        origin: InstallOrigin(
-          source: repo.clone,
-          commit: repo.origin.commit,
-          date: DateTime.now().add(const Duration(minutes: 1)),
-        ),
-        settings: AppSettings(),
-        folder: Directory('${dir.path}/stato è'),
-        quit: () async {},
-      );
-      addTearDown(dated.dispose);
-      await dated.check();
-      expect(dated.stage, UpdateStage.current);
-    },
-  );
+  test('rewritten history: still a new version, not an error', () async {
+    final u = updater();
+    // The project starts over, as on 29/12/2026.
+    Directory('${repo.upstream}/.git').deleteSync(recursive: true);
+    repo.git(dir.path, ['init', '-q', '-b', 'main', repo.upstream]);
+    repo.commit('app/lib/a.dart', 'Da capo');
+    await u.check();
+    expect(u.stage, UpdateStage.available);
+    expect(u.changes, ['Da capo']);
+    expect(u.latest, isNotNull);
+    // With the date of the installation only the changes that came later
+    // count.
+    final dated = AppUpdater(
+      origin: InstallOrigin(
+        source: repo.clone,
+        commit: repo.origin.commit,
+        date: DateTime.now().add(const Duration(minutes: 1)),
+      ),
+      settings: AppSettings(),
+      folder: Directory('${dir.path}/stato è'),
+      quit: () async {},
+    );
+    addTearDown(dated.dispose);
+    await dated.check();
+    expect(dated.stage, UpdateStage.current);
+  });
 
-  test('racconta a che passo è lo script', () async {
+  test('it reports which step the script is at', () async {
     File('${repo.clone}/install/app.sh').writeAsStringSync(r'''
 cd "$PALINSESTRA_UPDATE_DIR"
 printf tools > state
@@ -216,7 +213,7 @@ while [ ! -e fine ]; do sleep 0.05; done
     await _until(() => u.stage == UpdateStage.failed);
   });
 
-  testWidgets('avviso e impostazioni', (tester) async {
+  testWidgets('notice and settings', (tester) async {
     final u = updater();
     await tester.runAsync(() async {
       repo.commit('app/lib/c.dart', 'Novità');

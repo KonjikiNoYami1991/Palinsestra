@@ -13,7 +13,7 @@ import 'package:palinsestra/src/ui/app.dart';
 import 'helpers.dart';
 
 void main() {
-  test('descrizione: righe sempre presenti, ciò che manca lo si dice', () {
+  test('description: rows always present, what is missing is stated', () {
     final empty = Map.fromEntries(
       const StreamStats().describe().map((r) => MapEntry(r.$1, r.$2)),
     );
@@ -51,7 +51,7 @@ void main() {
     expect(formatBitrate(4.25e6), '4.3 Mbit/s');
   });
 
-  testWidgets('riquadro statistiche con pulsante e tasto I', (tester) async {
+  testWidgets('statistics tile with button and I key', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -117,139 +117,142 @@ void main() {
     expect(playback.channel, isNotNull);
   });
 
-  testWidgets(
-    'barra informazioni: sparisce, torna col mouse e col tasto Info',
-    (tester) async {
-      tester.view.physicalSize = const Size(1400, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final t = (await tester.runAsync(testBackend))!;
-      final lib = LibraryController(t.backend);
-      final engine = FakeEngine();
-      final playback = PlaybackController(engine);
-      addTearDown(() async {
-        await tester.runAsync(() async {
-          await t.backend.close();
-          t.dir.deleteSync(recursive: true);
-        });
+  testWidgets('information bar: disappears, returns with mouse and Info key', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final t = (await tester.runAsync(testBackend))!;
+    final lib = LibraryController(t.backend);
+    final engine = FakeEngine();
+    final playback = PlaybackController(engine);
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
       });
-      await tester.pumpWidget(
-        PalinsestraApp(
-          library: lib,
-          playback: playback,
-          video: (_) => const ColoredBox(color: Color(0xFF000000)),
-          window: FakeWindow(),
-        ),
-      );
-      await tester.runAsync(
-        () => lib.addSource(name: 'Prova', location: t.playlistFile.path),
-      );
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      engine.ready();
-      await tester.pump();
-      expect(playback.state, PlaybackState.playing);
+    });
+    await tester.pumpWidget(
+      PalinsestraApp(
+        library: lib,
+        playback: playback,
+        video: (_) => const ColoredBox(color: Color(0xFF000000)),
+        window: FakeWindow(),
+      ),
+    );
+    await tester.runAsync(
+      () => lib.addSource(name: 'Prova', location: t.playlistFile.path),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    engine.ready();
+    await tester.pump();
+    expect(playback.state, PlaybackState.playing);
 
-      double opacity() => tester
-          .widget<AnimatedOpacity>(
-            find
-                .ancestor(
-                  of: find.byKey(const Key('player-tracks')),
-                  matching: find.byType(AnimatedOpacity),
-                )
-                .first,
-          )
-          .opacity;
-      expect(opacity(), 1);
-      await tester.pump(const Duration(seconds: 6));
-      expect(opacity(), 0);
+    double opacity() => tester
+        .widget<AnimatedOpacity>(
+          find
+              .ancestor(
+                of: find.byKey(const Key('player-tracks')),
+                matching: find.byType(AnimatedOpacity),
+              )
+              .first,
+        )
+        .opacity;
+    expect(opacity(), 1);
+    await tester.pump(const Duration(seconds: 6));
+    expect(opacity(), 0);
 
-      // Info key on the remote control.
-      await tester.sendKeyEvent(
-        LogicalKeyboardKey.info,
-        physicalKey: PhysicalKeyboardKey.f14,
-      );
-      await tester.pump();
-      expect(opacity(), 1);
-      await tester.pump(const Duration(seconds: 6));
-      expect(opacity(), 0);
+    // Info key on the remote control.
+    await tester.sendKeyEvent(
+      LogicalKeyboardKey.info,
+      physicalKey: PhysicalKeyboardKey.f14,
+    );
+    await tester.pump();
+    expect(opacity(), 1);
+    await tester.pump(const Duration(seconds: 6));
+    expect(opacity(), 0);
 
-      // Mouse moving over the video.
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      addTearDown(mouse.removePointer);
-      await mouse.addPointer(location: const Offset(1000, 450));
-      await mouse.moveTo(const Offset(1010, 440));
-      await tester.pump();
-      expect(opacity(), 0, reason: 'in mezzo al video non disturba');
-      await mouse.moveTo(const Offset(1010, 880));
-      await tester.pump();
-      expect(opacity(), 1);
-      // Mouse away from the edge, bar gone, without waiting for the 5 seconds.
-      await mouse.moveTo(const Offset(1010, 400));
-      await tester.pump(const Duration(milliseconds: 700));
-      await tester.pump();
-      expect(opacity(), 0);
+    // Mouse moving over the video.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(1000, 450));
+    await mouse.moveTo(const Offset(1010, 440));
+    await tester.pump();
+    expect(
+      opacity(),
+      0,
+      reason: 'in the middle of the video it does not get in the way',
+    );
+    await mouse.moveTo(const Offset(1010, 880));
+    await tester.pump();
+    expect(opacity(), 1);
+    // Mouse away from the edge, bar gone, without waiting for the 5 seconds.
+    await mouse.moveTo(const Offset(1010, 400));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump();
+    expect(opacity(), 0);
 
-      // Closed by hand it disappears at once, and the mouse resting there does
-      // not call it back.
-      await mouse.moveTo(const Offset(1010, 880));
-      await tester.pump();
-      expect(opacity(), 1);
-      await tester.tap(find.byKey(const Key('osd-close')));
-      await tester.pump();
-      expect(opacity(), 0);
-      await mouse.moveTo(const Offset(1030, 890));
-      await tester.pump();
-      expect(opacity(), 0);
-      await mouse.moveTo(const Offset(1030, 400));
-      await mouse.moveTo(const Offset(1030, 890));
-      await tester.pump();
-      expect(opacity(), 1);
-      // O key: hides it and calls it back.
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
-      await tester.pump();
-      expect(opacity(), 0);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
-      await tester.pump();
-      expect(opacity(), 1);
-      await mouse.moveTo(const Offset(1, 1));
-      await tester.pump(const Duration(seconds: 6));
-      expect(opacity(), 0);
+    // Closed by hand it disappears at once, and the mouse resting there does
+    // not call it back.
+    await mouse.moveTo(const Offset(1010, 880));
+    await tester.pump();
+    expect(opacity(), 1);
+    await tester.tap(find.byKey(const Key('osd-close')));
+    await tester.pump();
+    expect(opacity(), 0);
+    await mouse.moveTo(const Offset(1030, 890));
+    await tester.pump();
+    expect(opacity(), 0);
+    await mouse.moveTo(const Offset(1030, 400));
+    await mouse.moveTo(const Offset(1030, 890));
+    await tester.pump();
+    expect(opacity(), 1);
+    // O key: hides it and calls it back.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+    await tester.pump();
+    expect(opacity(), 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+    await tester.pump();
+    expect(opacity(), 1);
+    await mouse.moveTo(const Offset(1, 1));
+    await tester.pump(const Duration(seconds: 6));
+    expect(opacity(), 0);
 
-      // Wheel: volume (up = louder).
-      final before = playback.volume;
-      await tester.sendEventToBinding(
-        const PointerScrollEvent(
-          position: Offset(1000, 450),
-          kind: PointerDeviceKind.mouse,
-          scrollDelta: Offset(0, 20),
-        ),
-      );
-      await tester.pump();
-      expect(playback.volume, before - 5);
-      expect(find.byKey(const Key('volume-hint')), findsOneWidget);
-      expect(opacity(), 0, reason: 'per il volume non serve tutta la barra');
+    // Wheel: volume (up = louder).
+    final before = playback.volume;
+    await tester.sendEventToBinding(
+      const PointerScrollEvent(
+        position: Offset(1000, 450),
+        kind: PointerDeviceKind.mouse,
+        scrollDelta: Offset(0, 20),
+      ),
+    );
+    await tester.pump();
+    expect(playback.volume, before - 5);
+    expect(find.byKey(const Key('volume-hint')), findsOneWidget);
+    expect(opacity(), 0, reason: 'the volume does not need the whole bar');
 
-      // In error it stays visible.
-      engine.fail();
-      await tester.pump(const Duration(seconds: 6));
-      expect(opacity(), 1);
-      // Stop: really stopped, and it can be resumed.
-      final stops = engine.stops;
-      await tester.tap(find.byKey(const Key('player-stop')));
-      await tester.pump();
-      expect(engine.stops, stops + 1);
-      expect(playback.state, PlaybackState.idle);
-      await tester.tap(find.byKey(const Key('player-resume')));
-      await tester.pump();
-      expect(playback.state, PlaybackState.opening);
-      await tester.sendKeyEvent(LogicalKeyboardKey.period);
-      await tester.pump();
-      expect(playback.channel, isNull);
-      await tester.pump(const Duration(seconds: 6));
-    },
-  );
+    // In error it stays visible.
+    engine.fail();
+    await tester.pump(const Duration(seconds: 6));
+    expect(opacity(), 1);
+    // Stop: really stopped, and it can be resumed.
+    final stops = engine.stops;
+    await tester.tap(find.byKey(const Key('player-stop')));
+    await tester.pump();
+    expect(engine.stops, stops + 1);
+    expect(playback.state, PlaybackState.idle);
+    await tester.tap(find.byKey(const Key('player-resume')));
+    await tester.pump();
+    expect(playback.state, PlaybackState.opening);
+    await tester.sendKeyEvent(LogicalKeyboardKey.period);
+    await tester.pump();
+    expect(playback.channel, isNull);
+    await tester.pump(const Duration(seconds: 6));
+  });
 }

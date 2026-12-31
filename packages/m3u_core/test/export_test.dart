@@ -18,7 +18,7 @@ const _source = '#EXTM3U url-tvg="https://e.example/g.xml"\n'
 M3uDocument _doc() => M3uDocument.parseString(_source);
 
 void main() {
-  test('originale: identico, e il documento non cambia', () {
+  test('original: identical, and the document does not change', () {
     final doc = _doc();
     for (final f in M3uExportFormat.values) {
       exportDocument(doc, f);
@@ -27,7 +27,7 @@ void main() {
     expect(doc.toText(), _source);
   });
 
-  test('standard: group-title, header VLC, suffisso solo se serve', () {
+  test('standard: group-title, VLC headers, suffix only if needed', () {
     final out = M3uDocument.parseString(
         exportDocument(_doc(), M3uExportFormat.standard));
     final [a, b] = out.entries;
@@ -40,7 +40,7 @@ void main() {
     expect(b.httpHeaders, {'Referer': 'https://r.example/', 'Cookie': 'c=1'});
   });
 
-  test('kodi: tutti gli header nel suffisso, niente EXTVLCOPT http', () {
+  test('kodi: all the headers in the suffix, no EXTVLCOPT http', () {
     final out =
         M3uDocument.parseString(exportDocument(_doc(), M3uExportFormat.kodi));
     final [a, b] = out.entries;
@@ -51,7 +51,7 @@ void main() {
     expect(b.kodiProps['inputstream'], 'inputstream.adaptive');
   });
 
-  test('senza #EXTM3U: le conversioni M3U lo aggiungono', () {
+  test('without #EXTM3U: the M3U conversions add it', () {
     final doc = M3uDocument.parseString('#EXTINF:-1,X\nhttp://x\n');
     expect(exportDocument(doc, M3uExportFormat.standard),
         startsWith('#EXTM3U\n#EXTINF:-1,X\n'));
@@ -72,7 +72,7 @@ void main() {
     expect(b['kodiProps'], {'inputstream': 'inputstream.adaptive'});
   });
 
-  test('csv: virgolette, formule neutralizzate, numeri intatti', () {
+  test('csv: quotes, formulas neutralised, numbers intact', () {
     final lines = exportDocument(_doc(), M3uExportFormat.csv).split('\r\n');
     expect(lines.first,
         'name,group,tvg-id,tvg-name,tvg-logo,tvg-chno,duration,url');

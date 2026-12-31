@@ -71,44 +71,47 @@ final class _Setup {
 Future<void> _settle() => Future<void>.delayed(const Duration(milliseconds: 5));
 
 void main() {
-  test('riduce, scambia senza riaprire, e l\'audio segue il grande', () async {
-    final s = _Setup();
-    await s.watch('Uno');
-    expect(await s.pip.shrink(), isNull);
-    expect(s.main.channel, isNull);
-    expect(s.pip.tiles.single.channel?.name, 'Uno');
-    await _settle();
-    expect(s.first.volume, 0);
-    expect(s.first.lowQuality, isTrue);
+  test(
+    'shrinks, swaps without reopening, and audio follows the main one',
+    () async {
+      final s = _Setup();
+      await s.watch('Uno');
+      expect(await s.pip.shrink(), isNull);
+      expect(s.main.channel, isNull);
+      expect(s.pip.tiles.single.channel?.name, 'Uno');
+      await _settle();
+      expect(s.first.volume, 0);
+      expect(s.first.lowQuality, isTrue);
 
-    await s.watch('Due');
-    final second = s.slot.engine.value as FakeEngine;
-    expect(second.volume, 100);
-    expect(await s.pip.swap(0), isNull);
-    await _settle();
-    expect(s.main.channel?.name, 'Uno');
-    expect(s.main.state, PlaybackState.playing);
-    expect(s.pip.tiles.single.channel?.name, 'Due');
-    expect((s.first.volume, second.volume), (100, 0));
-    expect((s.first.lowQuality, second.lowQuality), (false, true));
-    // Neither of the two streams reconnected.
-    expect(s.first.opened, ['http://x/Uno']);
-    expect(second.opened, ['http://x/Due']);
+      await s.watch('Due');
+      final second = s.slot.engine.value as FakeEngine;
+      expect(second.volume, 100);
+      expect(await s.pip.swap(0), isNull);
+      await _settle();
+      expect(s.main.channel?.name, 'Uno');
+      expect(s.main.state, PlaybackState.playing);
+      expect(s.pip.tiles.single.channel?.name, 'Due');
+      expect((s.first.volume, second.volume), (100, 0));
+      expect((s.first.lowQuality, second.lowQuality), (false, true));
+      // Neither of the two streams reconnected.
+      expect(s.first.opened, ['http://x/Uno']);
+      expect(second.opened, ['http://x/Due']);
 
-    // Choosing a channel that is in a tile swaps.
-    await s.main.play(_channel('Due'));
-    expect(s.main.channel?.name, 'Due');
-    expect(s.pip.tiles.single.channel?.name, 'Uno');
-    expect(second.opened, hasLength(1));
+      // Choosing a channel that is in a tile swaps.
+      await s.main.play(_channel('Due'));
+      expect(s.main.channel?.name, 'Due');
+      expect(s.pip.tiles.single.channel?.name, 'Uno');
+      expect(second.opened, hasLength(1));
 
-    // Errors go to whoever has the engine now.
-    second.fail();
-    expect(s.main.state, PlaybackState.failed);
-    expect(s.pip.tiles.single.playback.state, PlaybackState.playing);
-    s.dispose();
-  });
+      // Errors go to whoever has the engine now.
+      second.fail();
+      expect(s.main.state, PlaybackState.failed);
+      expect(s.pip.tiles.single.playback.state, PlaybackState.playing);
+      s.dispose();
+    },
+  );
 
-  test('fino a quattro riquadri, e il timer li ferma tutti', () async {
+  test('up to four tiles, and the timer stops them all', () async {
     final s = _Setup();
     await s.watch('Zero');
     for (final n in ['a', 'b', 'c', 'd']) {
@@ -125,7 +128,7 @@ void main() {
     s.dispose();
   });
 
-  test('limite dichiarato: il riquadro non ci prova nemmeno', () async {
+  test('declared limit: the tile does not even try', () async {
     final s = _Setup(limit: 1);
     await s.watch('Uno');
     await s.pip.add(_channel('Due'));
@@ -141,7 +144,7 @@ void main() {
     s.dispose();
   });
 
-  test('flusso rifiutato: si ferma solo lui, senza riprovare', () async {
+  test('refused stream: only that one stops, without retrying', () async {
     final s = _Setup();
     await s.watch('Uno');
     await s.pip.add(_channel('Due'));
@@ -154,7 +157,7 @@ void main() {
     s.dispose();
   });
 
-  test('se il riquadro fa cadere il grande, vince il grande', () async {
+  test('if the tile makes the main one drop, the main one wins', () async {
     final s = _Setup();
     await s.watch('Uno');
     await s.pip.add(_channel('Due'));
@@ -169,7 +172,7 @@ void main() {
     s.dispose();
   });
 
-  test('misure: i riquadri ci stanno sempre tutti', () {
+  test('sizes: the tiles always all fit', () {
     for (final size in PipSize.values) {
       for (var n = 1; n <= 4; n++) {
         final t = pipTileSize(960, 540, n, size);
@@ -182,7 +185,9 @@ void main() {
     );
   });
 
-  testWidgets('nell\'app: tasti, clic, menù e accessibilità', (tester) async {
+  testWidgets('in the app: keys, clicks, menus and accessibility', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1500, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

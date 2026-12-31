@@ -40,7 +40,7 @@ ChannelNode _named(ChannelLibrary lib, String name) =>
     lib.root.allChannels.firstWhere((c) => c.name == name);
 
 void main() {
-  test('PBKDF2-HMAC-SHA256: vettori noti', () {
+  test('PBKDF2-HMAC-SHA256: known vectors', () {
     final p = utf8.encode('password'), s = utf8.encode('salt');
     expect(
       _hex(pbkdf2(p, s, 1, 32)),
@@ -52,7 +52,7 @@ void main() {
     );
   });
 
-  test('PIN, blocchi, gruppi per adulti, sblocco a tempo e file', () async {
+  test('PIN, blocks, adult groups, timed unlock and file', () async {
     final dir = Directory.systemTemp.createTempSync('parental');
     addTearDown(() => dir.deleteSync(recursive: true));
     final file = File('${dir.path}/parental.json');
@@ -64,7 +64,7 @@ void main() {
     expect(p.enabled, isFalse);
     expect(p.requiresPin(_named(lib, 'Notte'), lib), isFalse);
 
-    expect(await p.setPin('12'), isFalse, reason: 'troppo corto');
+    expect(await p.setPin('12'), isFalse, reason: 'too short');
     expect(await p.setPin('1234'), isTrue);
     expect(await p.checkPin('1234'), isTrue);
     expect(await p.checkPin('0000'), isFalse);
@@ -88,7 +88,7 @@ void main() {
     // Added words and whole playlist.
     expect(p.requiresPin(_named(lib, 'Viaggi'), lib), isFalse);
     p.extraKeywords = [' Hotel ', '', 'xxx'];
-    expect(p.extraKeywords, ['hotel'], reason: 'pulite, senza doppioni');
+    expect(p.extraKeywords, ['hotel'], reason: 'clean, without duplicates');
     expect(p.requiresPin(_named(lib, 'Viaggi'), lib), isTrue);
     p.extraKeywords = const [];
     expect(p.requiresPin(_named(lib, 'Viaggi'), lib), isFalse);
@@ -121,7 +121,7 @@ void main() {
     again.dispose();
   });
 
-  testWidgets('canale bloccato: niente video senza PIN', (tester) async {
+  testWidgets('blocked channel: no video without the PIN', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

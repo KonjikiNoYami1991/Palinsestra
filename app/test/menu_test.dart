@@ -65,18 +65,18 @@ void main() {
     TargetPlatform.windows,
   });
 
-  testWidgets('nei menù ci sono tutte le azioni della tastiera', (
-    tester,
-  ) async {
+  testWidgets('the menus have all the keyboard actions', (tester) async {
     await start(tester);
     final all = commands(tester);
     expect({for (final c in all) ?c.action}, AppAction.values.toSet());
     final keys = [for (final c in all) ?c.shortcut];
-    expect(keys.toSet(), hasLength(keys.length), reason: 'tasti doppi');
+    expect(keys.toSet(), hasLength(keys.length), reason: 'duplicate keys');
     expect(tester.takeException(), isNull);
   }, variant: desktop);
 
-  testWidgets('dal menù Vista i gruppi spariscono e tornano', (tester) async {
+  testWidgets('from the View menu the groups disappear and come back', (
+    tester,
+  ) async {
     await start(tester);
     Future<void> pick() async {
       await tester.tap(find.text('Vista'));
@@ -102,19 +102,20 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: inWindow);
 
-  testWidgets('usciti dallo schermo intero dal sistema tornano le colonne', (
-    tester,
-  ) async {
-    await start(tester);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-    await tester.pump();
-    expect(find.text('Tutti i canali'), findsNothing);
-    window.leftFullscreen!();
-    await tester.pump();
-    expect(find.text('Tutti i canali'), findsOneWidget);
-  });
+  testWidgets(
+    'leaving full screen through the system brings the columns back',
+    (tester) async {
+      await start(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.pump();
+      expect(find.text('Tutti i canali'), findsNothing);
+      window.leftFullscreen!();
+      await tester.pump();
+      expect(find.text('Tutti i canali'), findsOneWidget);
+    },
+  );
 
-  testWidgets('F10 e i tasti con Ctrl', (tester) async {
+  testWidgets('F10 and the keys with Ctrl', (tester) async {
     await start(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.f10);
     await tester.pumpAndSettle();
@@ -140,9 +141,7 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: inWindow);
 
-  testWidgets('macOS: menù di sistema, spenti dietro una finestra', (
-    tester,
-  ) async {
+  testWidgets('macOS: system menus, off behind a window', (tester) async {
     final sent = <Map<Object?, Object?>>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.menu,
@@ -169,7 +168,7 @@ void main() {
     playback.showInfo();
     await playback.setVolume(40);
     await tester.pump();
-    expect(sent, hasLength(before), reason: 'niente di nuovo da mostrare');
+    expect(sent, hasLength(before), reason: 'nothing new to show');
 
     // Choice from the macOS bar, then a window in front.
     Future<void> choose(String label) async {
@@ -191,7 +190,7 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-  testWidgets('la barra del titolo segue canale, tema e solo video', (
+  testWidgets('the title bar follows channel, theme and video only', (
     tester,
   ) async {
     await start(tester);

@@ -5,7 +5,7 @@ import 'package:library_core/library_core.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('indirizzo del server come lo scrive l\'utente', () {
+  test('server address as the user types it', () {
     String? base(String s) => ServerLink.parseAddress(s)?.base.toString();
     expect(base(' 192.168.1.5 '), 'http://192.168.1.5:8750/');
     expect(base('nas:9000'), 'http://nas:9000/');
@@ -21,7 +21,7 @@ void main() {
     expect(pasted.token, 'abc');
   });
 
-  test('server e canale dall\'indirizzo dello stream', () {
+  test('server and channel from the stream address', () {
     const id = '0123456789abcdef0123';
     final s = ServerAdmin.parseStream(
       'https://tv.example/iptv/stream/$id?token=a',

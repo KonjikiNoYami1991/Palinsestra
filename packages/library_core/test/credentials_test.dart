@@ -11,7 +11,7 @@ const good = '#EXTM3U\n#EXTINF:-1,Uno\nhttp://x/1\n';
 
 void main() {
   group('extractCredentials', () {
-    test('un modello già salvato non diventa una password', () {
+    test('an already saved template does not become a password', () {
       final saved = extractCredentials(
         'http://h/get.php?username=io&password=pw',
       );
@@ -20,7 +20,7 @@ void main() {
       expect(again.credentials, isNull);
     });
 
-    test('query Xtream diventa segnaposto', () {
+    test('Xtream query becomes placeholders', () {
       final r = extractCredentials(
         'http://h:8080/get.php?username=io&password=p%40ss&type=m3u_plus',
       );
@@ -34,7 +34,7 @@ void main() {
       expect(r.credentials!.expand(r.template), contains('password=p%40ss'));
     });
 
-    test('utente:password@ diventa HTTP Basic', () {
+    test('user:password@ becomes HTTP Basic', () {
       final r = extractCredentials('https://io:pw@h/lista.m3u?token=abc');
       expect(r.template, 'https://h/lista.m3u?token={{token}}');
       final c = r.credentials!;
@@ -45,7 +45,7 @@ void main() {
       );
     });
 
-    test('indirizzo senza segreti resta com\'è', () {
+    test('an address without secrets stays as it is', () {
       final r = extractCredentials('http://h/lista.m3u?type=m3u');
       expect(r.template, 'http://h/lista.m3u?type=m3u');
       expect(r.credentials, isNull);
@@ -53,7 +53,7 @@ void main() {
   });
 
   group('SourceCredentials', () {
-    test('segnaposto mancanti, JSON e mascheratura', () {
+    test('missing placeholders, JSON and masking', () {
       const c = SourceCredentials(username: 'mario', values: {'key': 'k123'});
       expect(c.missingFor('{{username}}/{{password}}'), {'password'});
       expect(() => c.expand('{{password}}'), throwsStateError);
@@ -68,7 +68,7 @@ void main() {
       expect('$c', isNot(contains('mario')));
     });
 
-    test('token come Bearer, header personalizzati', () {
+    test('token as Bearer, custom headers', () {
       const c = SourceCredentials(token: 't0k', headers: {'X-Api-Key': 'zz'});
       final h = c.headersFor('http://h/x.m3u');
       expect(h['authorization'], 'Bearer t0k');
@@ -81,7 +81,7 @@ void main() {
     setUp(() => tmp = Directory.systemTemp.createTempSync('secrets'));
     tearDown(() => tmp.deleteSync(recursive: true));
 
-    test('lettura, sola lettura, file assente', () async {
+    test('reading, read-only, missing file', () async {
       final f = File('${tmp.path}/cred.json')
         ..writeAsStringSync('{"s1": {"username": "a", "password": "b"}}');
       final v = SecretsFileVault.fromEnvironment({
@@ -97,7 +97,7 @@ void main() {
       expect(SecretsFileVault.fromEnvironment(const {}), isNull);
     });
 
-    test('JSON rotto: errore senza contenuto', () async {
+    test('broken JSON: error without content', () async {
       final f = File('${tmp.path}/cred.json')
         ..writeAsStringSync('{"s1": segreto');
       await expectLater(
@@ -113,7 +113,7 @@ void main() {
     });
   });
 
-  group('PlaylistLoader con portachiavi', () {
+  group('PlaylistLoader with keychain', () {
     late HttpServer server;
     late Directory tmp;
     late LibraryStore store;
@@ -156,7 +156,7 @@ void main() {
       location: 'http://127.0.0.1:${server.port}$pathAndQuery',
     );
 
-    test('segnaposto sostituiti solo nella richiesta', () async {
+    test('placeholders replaced only in the request', () async {
       final pasted = extractCredentials(
         'http://127.0.0.1:${server.port}/get.php?username=io&password=s3greto',
       );
@@ -173,7 +173,7 @@ void main() {
       expect(store.sourceStatus('x')!.fetchedUrl, isNot(contains('s3greto')));
     });
 
-    test('Basic auth e 401 senza segreti nel messaggio', () async {
+    test('Basic auth and 401 without secrets in the message', () async {
       await vault.write(
         'x',
         const SourceCredentials(username: 'mario', password: 'pw-segreta'),
@@ -195,7 +195,7 @@ void main() {
       expect(const PlaylistHttpException(500, '').isAuthError, isFalse);
     });
 
-    test('credenziali mancanti: nessuna richiesta', () async {
+    test('missing credentials: no request', () async {
       await expectLater(
         loader.load(source('/get.php?username={{username}}')),
         throwsA(isA<SourceLoadException>()),

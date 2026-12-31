@@ -42,7 +42,7 @@ class _Server {
 }
 
 void main() {
-  test('preferiti e promemoria passano da un dispositivo all\'altro', () async {
+  test('favourites and reminders go from one device to the other', () async {
     HttpOverrides.global = null;
     final server = _Server();
     await server.start();

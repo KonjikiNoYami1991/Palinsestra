@@ -7,7 +7,7 @@ import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/network_fields.dart';
 
 void main() {
-  testWidgets('rete: proxy e User-Agent si salvano solo se validi', (
+  testWidgets('network: proxy and User-Agent are saved only if valid', (
     tester,
   ) async {
     final settings = AppSettings();
@@ -24,7 +24,7 @@ void main() {
     await tester.enterText(proxy, 'casa.example');
     await tester.pump();
     expect(find.textContaining('Scrivi indirizzo e porta'), findsOneWidget);
-    expect(settings.proxy, 'casa.example:3128', reason: 'resta il valido');
+    expect(settings.proxy, 'casa.example:3128', reason: 'the valid one stays');
     await tester.enterText(proxy, '');
     expect(settings.proxy, isNull);
     final agent = find.byKey(const Key('settings-user-agent'));

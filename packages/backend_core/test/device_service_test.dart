@@ -7,7 +7,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('dove cercare: prima la rete di casa, poi quella di Docker', () {
+  test('where to look: first the home network, then the Docker one', () {
     expect(
       DeviceService.homeNets([
         for (final a in const [

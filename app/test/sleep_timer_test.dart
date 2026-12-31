@@ -27,7 +27,7 @@ ChannelNode _channel() => LibraryBuilder()
     .first;
 
 void main() {
-  test('avviso, volume che scende, stop e volume rimesso', () {
+  test('notice, volume going down, stop and volume put back', () {
     fakeAsync((async) {
       final engine = FakeEngine();
       final p = PlaybackController(engine);
@@ -69,7 +69,7 @@ void main() {
     });
   });
 
-  test('a fine programma, annulla, chiudi l\'app', () {
+  test('at the end of the programme, cancel, close the app', () {
     fakeAsync((async) {
       final engine = FakeEngine();
       final p = PlaybackController(engine);
@@ -101,14 +101,14 @@ void main() {
     });
   });
 
-  test('testo del tempo che manca', () {
+  test('text of the time left', () {
     expect(formatRemaining(const Duration(seconds: 45)), '45 s');
     expect(formatRemaining(const Duration(minutes: 4, seconds: 1)), '5 min');
     expect(formatRemaining(const Duration(minutes: 90)), '1 h 30 min');
     expect(formatRemaining(const Duration(hours: 2)), '2 h');
   });
 
-  test('"Stai ancora guardando?": domanda, risposta e stop', () {
+  test('"Are you still watching?": question, answer and stop', () {
     fakeAsync((async) {
       final engine = FakeEngine();
       final p = PlaybackController(engine);

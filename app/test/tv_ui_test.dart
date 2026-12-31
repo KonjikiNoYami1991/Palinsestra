@@ -99,7 +99,7 @@ void main() {
     matching: find.text(text),
   );
 
-  testWidgets('elenco, visione, zapping e ritorno', (tester) async {
+  testWidgets('list, watching, zapping and return', (tester) async {
     await start(tester);
     // Nothing being watched: it starts from the list, on the first channel.
     expect(selected('Uno HD'), findsOneWidget);
@@ -135,7 +135,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('più playlist: «Tutti» sotto ognuna, e si torna lì', (
+  testWidgets('several playlists: "All" under each one, and you go back there', (
     tester,
   ) async {
     await start(tester, managed: true);
@@ -164,10 +164,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('OK tenuto premuto e ☰ aprono le opzioni', (tester) async {
+  testWidgets('OK held down and ☰ open the options', (tester) async {
     await start(tester);
     await hold(tester, _ok);
-    expect(engine.opened, isEmpty, reason: 'non deve anche guardare');
+    expect(engine.opened, isEmpty, reason: 'it must not start watching too');
     expect(find.text('Informazioni sul canale'), findsOneWidget);
     await back(tester);
     await press(tester, LogicalKeyboardKey.contextMenu);
@@ -219,7 +219,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('dal menù si arriva a tutto, e si torna indietro per gradi', (
+  testWidgets('the menu leads to everything, and you go back step by step', (
     tester,
   ) async {
     await start(tester);
@@ -257,7 +257,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Gestisci: liste, gruppi e ordine col solo telecomando', (
+  testWidgets('Manage: lists, groups and order with the remote control alone', (
     tester,
   ) async {
     await start(tester, managed: true);
@@ -380,7 +380,7 @@ void main() {
     await until(() => lib.topGroups.any((g) => g.name == before.first));
   });
 
-  testWidgets('comandi del lettore con →, e Indietro due volte per uscire', (
+  testWidgets('player controls with →, and Back twice to leave', (
     tester,
   ) async {
     await start(tester);
@@ -400,7 +400,7 @@ void main() {
     final opened = engine.opened.length;
     await press(tester, _right);
     await press(tester, _up);
-    expect(engine.opened.length, opened, reason: 'nella barra non si zappa');
+    expect(engine.opened.length, opened, reason: 'no zapping in the bar');
 
     // The bar disappears by itself: the keys go back to the video.
     await tester.pump(const Duration(seconds: 6));
@@ -429,7 +429,7 @@ void main() {
     expect(calls, contains('SystemNavigator.pop'));
   });
 
-  testWidgets('info tecniche e link dalla barra; Indietro chiude', (
+  testWidgets('technical info and link from the bar; Back closes', (
     tester,
   ) async {
     await start(tester);
@@ -469,7 +469,7 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('tenendo premuto si apre solo l\'ultimo canale', (tester) async {
+  testWidgets('holding it down opens only the last channel', (tester) async {
     await start(tester);
     await press(tester, _ok);
     await tester.runAsync(
@@ -480,13 +480,17 @@ void main() {
       await tester.sendKeyEvent(_up);
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(engine.opened.length, before + 1, reason: 'il primo parte subito');
+    expect(
+      engine.opened.length,
+      before + 1,
+      reason: 'the first starts right away',
+    );
     await tester.pump(const Duration(milliseconds: 600));
-    expect(playback.channel!.name, 'Plugin', reason: 'Tre è stato saltato');
+    expect(playback.channel!.name, 'Plugin', reason: 'Tre was skipped');
     expect(engine.opened, isNot(contains('http://flussi.example/tre')));
   });
 
-  testWidgets('numeri, 0 per il canale di prima e tasti senza nome', (
+  testWidgets('numbers, 0 for the previous channel and unnamed keys', (
     tester,
   ) async {
     await start(tester);
@@ -518,7 +522,7 @@ void main() {
     expect(menu, findsOneWidget);
   });
 
-  testWidgets('guida: frecce, OK, opzioni e scheda', (tester) async {
+  testWidgets('guide: arrows, OK, options and programme card', (tester) async {
     final now = DateTime.now();
     final hour = DateTime(now.year, now.month, now.day, now.hour);
     DateTime at(int h) => hour.add(Duration(hours: h));
@@ -551,7 +555,7 @@ void main() {
     await press(tester, _right);
     expect(title(), 'Poi Uno');
     await press(tester, _down);
-    expect(title(), 'Poi Due', reason: 'stessa ora, canale sotto');
+    expect(title(), 'Poi Due', reason: 'same time, channel below');
     await press(tester, _left);
     expect(title(), 'Adesso Due');
     await press(tester, _right);
@@ -574,7 +578,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('guida sul telefono: colonna stretta e pulsanti nel menù', (
+  testWidgets('guide on the phone: narrow column and buttons in the menu', (
     tester,
   ) async {
     await start(tester, size: const Size(360, 740));
@@ -591,7 +595,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('campo di testo: le frecce ne escono; schermo da scrivania', (
+  testWidgets('text field: the arrows leave it; desktop screen', (
     tester,
   ) async {
     // A box declaring 1920 points: it is drawn like a TV, everything doubled.
@@ -600,7 +604,7 @@ void main() {
     expect(
       tester.getSize(find.byKey(const Key('tv-selected'))).height,
       50,
-      reason: 'misura logica; sullo schermo è il doppio',
+      reason: 'logical size; on the screen it is double',
     );
     await press(tester, _left);
     for (var i = 0; i < 3; i++) {

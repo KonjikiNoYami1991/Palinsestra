@@ -27,7 +27,7 @@ void main() {
             .primary,
       );
 
-  test('Paese di un canale', () {
+  test('Country of a channel', () {
     expect(of(' tvg-country="CH;IT",RSI'), {'ch', 'it'});
     expect(of(' tvg-id="RSILa1.ch@SD",RSI LA 1'), {'ch'});
     expect(of(',UK: BBC One'), {'gb'});
@@ -41,7 +41,7 @@ void main() {
     expect(of(',Uno', 'https://live.esempio.is/x.m3u8'), isEmpty);
   });
 
-  test('Paese di una VPN', () {
+  test('Country of a VPN', () {
     expect(countryOfVpn('x', 'ch305.esempio.com:1194'), 'ch');
     expect(countryOfVpn('x', 'uk-lon.esempio.com:1194'), 'gb');
     expect(countryOfVpn('Svizzera', '9.9.9.9:1194'), 'ch');
@@ -50,7 +50,7 @@ void main() {
     expect(countryName('gb'), 'Regno Unito');
   });
 
-  test('blocco per Paese: dichiarato, possibile, no', () async {
+  test('block by country: declared, possible, no', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     server.listen((r) async {

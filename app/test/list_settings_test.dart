@@ -108,9 +108,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('esporta su file una playlist di un altro dispositivo', (
-    tester,
-  ) async {
+  testWidgets('exports to file a playlist of another device', (tester) async {
     await open(tester, _Device());
     await tester.tap(find.byTooltip('Altre impostazioni'));
     await tester.pumpAndSettle();
@@ -140,9 +138,7 @@ void main() {
     expect(copied, contains('http://h/pw/1'));
   });
 
-  testWidgets('impostazioni di una playlist di un altro dispositivo', (
-    tester,
-  ) async {
+  testWidgets('settings of a playlist of another device', (tester) async {
     final device = _Device();
     await open(tester, device);
     await tester.tap(find.byTooltip('Aggiorna adesso'));
@@ -201,7 +197,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('numero e interruttore di un canale', (tester) async {
+  testWidgets('number and switch of a channel', (tester) async {
     final device = _Device();
     await open(tester, device);
     await tester.tap(find.text('Italia'));
@@ -228,9 +224,7 @@ void main() {
     expect(device.sent.last.$2['shown'], isFalse);
   });
 
-  testWidgets('un dispositivo più vecchio non ha le voci nuove', (
-    tester,
-  ) async {
+  testWidgets('an older device does not have the new entries', (tester) async {
     await open(tester, _Device(full: false));
     expect(find.byTooltip('Modifica'), findsOneWidget);
     expect(find.byTooltip('Altre impostazioni'), findsNothing);

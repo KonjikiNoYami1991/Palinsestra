@@ -52,7 +52,7 @@ http://x/6
     (id: 'Rai3.it', names: ['Rai 3']),
   ];
 
-  test('stati, maiuscole indifferenti e suggerimenti per nome', () {
+  test('states, case ignored and suggestions by name', () {
     final c = computeEpgCoverage(
       variants: variants(m3u),
       guideEnds: ends,
@@ -72,7 +72,7 @@ http://x/6
     expect(c.guideChannels, 4);
   });
 
-  test('abbinamento a mano: conta per la guida', () {
+  test('manual match: it counts for the guide', () {
     final c = computeEpgCoverage(
       variants: variants(
         m3u,

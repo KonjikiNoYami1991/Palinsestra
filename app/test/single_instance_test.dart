@@ -13,7 +13,7 @@ import 'package:palinsestra/src/ui/app.dart';
 import 'helpers.dart';
 
 void main() {
-  test('una copia sola: la seconda passa la playlist alla prima', () async {
+  test('a single copy: the second hands the playlist to the first', () async {
     final dir = await Directory.systemTemp.createTemp('istanza');
     addTearDown(() => dir.delete(recursive: true));
     final list = File('${dir.path}/Casa mia.M3U')..writeAsStringSync('#EXTM3U');
@@ -44,7 +44,7 @@ void main() {
     expect(file.existsSync(), isFalse);
   });
 
-  testWidgets('playlist aperta da fuori: finestra già compilata', (
+  testWidgets('playlist opened from outside: window already filled in', (
     tester,
   ) async {
     final t = (await tester.runAsync(testBackend))!;
@@ -61,6 +61,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('File sul dispositivo'), findsOneWidget);
     expect(find.text(t.playlistFile.path), findsOneWidget);
-    expect(open.value, isNull, reason: 'una volta sola');
+    expect(open.value, isNull, reason: 'only once');
   });
 }

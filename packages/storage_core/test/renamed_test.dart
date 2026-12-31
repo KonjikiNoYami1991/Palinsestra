@@ -14,7 +14,7 @@ void main() {
   File at(String name) => File('${tmp.path}/$name');
   File open() => renamedFile(at('new.db').path, at('old.db').path);
 
-  test('sposta il file di prima con i file di SQLite', () {
+  test('moves the previous file with the SQLite files', () {
     at('old.db').writeAsStringSync('dati');
     at('old.db-wal').writeAsStringSync('ultime');
     expect(open().path, at('new.db').path);
@@ -23,7 +23,7 @@ void main() {
     expect(at('old.db').existsSync(), isFalse);
   });
 
-  test('riprende un cambio di nome interrotto a metà', () {
+  test('picks up a rename interrupted halfway', () {
     at('old.db').writeAsStringSync('dati');
     at('new.db-wal').writeAsStringSync('ultime');
     open();
@@ -31,7 +31,7 @@ void main() {
     expect(at('new.db-wal').readAsStringSync(), 'ultime');
   });
 
-  test('non tocca nulla se il file nuovo esiste già', () {
+  test('touches nothing if the new file already exists', () {
     at('old.db').writeAsStringSync('vecchi');
     at('new.db').writeAsStringSync('nuovi');
     expect(open().readAsStringSync(), 'nuovi');

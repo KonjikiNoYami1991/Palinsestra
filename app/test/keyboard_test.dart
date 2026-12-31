@@ -12,7 +12,7 @@ import 'package:palinsestra/src/ui/home_page.dart';
 import 'helpers.dart';
 
 void main() {
-  testWidgets('numero del canale da tastiera ed elenco scorciatoie', (
+  testWidgets('channel number from the keyboard and list of shortcuts', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1400, 900);

@@ -36,7 +36,7 @@ List<String> titles(ChannelLibrary l) => [
 const sep = GroupNode.pathKeySeparator;
 
 void main() {
-  group('importazione parziale', () {
+  group('partial import', () {
     final a = src('a', [
       ('Rai 1', 'Italia | Generalisti', 'rai1', 'http://a/1'),
       ('Rai Sport', 'Italia | Sport', null, 'http://a/2'),
@@ -44,7 +44,7 @@ void main() {
       ('Senza gruppo', null, null, 'http://a/4'),
     ]);
 
-    test('gruppi esclusi (con i sottogruppi) e voci escluse', () {
+    test('excluded groups (with the subgroups) and excluded entries', () {
       final lib = LibraryBuilder(
         LibraryRules(
           sourceFilters: {
@@ -59,7 +59,7 @@ void main() {
       expect(lib.root.groups.map((g) => g.name), isEmpty);
     });
 
-    test('in attesa della scelta non entra nulla', () {
+    test('waiting for the choice nothing gets in', () {
       final lib = LibraryBuilder(
         const LibraryRules(sourceFilters: {'a': SourceFilter.pending()}),
       ).build([a]);
@@ -70,7 +70,7 @@ void main() {
       expect(store.sourceFilter('a').isPending, isTrue);
     });
 
-    test('il filtro di una sorgente non tocca le altre', () {
+    test('the filter of one source does not touch the others', () {
       final b = src('b', [('Film 1', 'Cinema', null, 'http://b/1')]);
       final lib = LibraryBuilder(
         const LibraryRules(
@@ -84,7 +84,7 @@ void main() {
       expect(lib.group(['B', 'cinema']), isNotNull);
     });
 
-    test('gruppi nuovi: inclusi o esclusi secondo la scelta', () {
+    test('new groups: included or excluded according to the choice', () {
       final preview = ImportPreview.of(
         a,
         ChannelLibrary(GroupNode('', '', const [], '')),
@@ -119,7 +119,7 @@ void main() {
     });
   });
 
-  group('anteprima d\'importazione', () {
+  group('import preview', () {
     final current = LibraryBuilder().build([
       src('a', [
         ('Rai 1', 'Italia', 'rai1', 'http://a/1'),
@@ -129,7 +129,7 @@ void main() {
       ]),
     ]);
 
-    test('nuove, già presenti e simili', () {
+    test('new, already present and similar', () {
       final p = ImportPreview.of(
         src('b', [
           ('RAI 1 HD', 'TV', 'Rai1', 'http://b/1'), // same tvg-id
@@ -156,7 +156,7 @@ void main() {
       expect(p.root.groups.first.count(ImportStatus.fresh), 2);
     });
 
-    test('rivedere una sorgente già importata non la confronta con sé', () {
+    test('reviewing an imported source does not compare it with itself', () {
       final p = ImportPreview.of(
         src('a', [('Rai 1', 'Italia', 'rai1', 'http://a/1')]),
         current,
@@ -165,8 +165,8 @@ void main() {
     });
   });
 
-  group('doppioni', () {
-    test('stesso indirizzo, stesso tvg-id in gruppi diversi, nomi simili', () {
+  group('duplicates', () {
+    test('same address, same tvg-id in different groups, similar names', () {
       final lib = LibraryBuilder().build([
         src('a', [
           ('Rai 1', 'Italia', 'rai1', 'http://a/1'),
@@ -202,7 +202,7 @@ void main() {
     });
   });
 
-  group('confronto e liste sorelle', () {
+  group('comparison and sister lists', () {
     final a = src('a', [
       ('Uno', 'G', null, 'http://x/1'),
       ('Due', 'G', 'due', 'http://x/2'),
@@ -218,7 +218,7 @@ void main() {
     ]);
     final c = src('c', [('Tre', 'G', null, 'http://y/3')]);
 
-    test('in comune per indirizzo o tvg-id, mai per nome', () {
+    test('in common by address or tvg-id, never by name', () {
       final cmp = PlaylistComparison.of(a, b);
       expect(cmp.common.map((p) => p.$1.title), [
         'Uno',
@@ -233,14 +233,14 @@ void main() {
       expect(PlaylistComparison.of(a, c).common, isEmpty);
     });
 
-    test('sorelle: la lista quasi uguale sì, quella diversa no', () {
+    test('sisters: the nearly equal list yes, the different one no', () {
       final s = findSisters(b, [a, b, c]);
       expect(s.map((x) => x.b.id), ['a']);
     });
   });
 
-  group('archivio', () {
-    test('filtri, voci nascoste e doppioni tenuti', () {
+  group('database', () {
+    test('filters, hidden entries and kept duplicates', () {
       final store = LibraryStore.inMemory();
       addTearDown(store.close);
       final f = SourceFilter(

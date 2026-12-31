@@ -32,21 +32,21 @@ List<String> _find(String q) => [
 ];
 
 void main() {
-  test('nome, accenti e maiuscole, ordine per corrispondenza', () {
+  test('name, accents and case, order by match', () {
     expect(_find('citta'), ['Città Notizie', 'TG Città']);
     // "TG Città" matches too (group Notizie), but later.
     expect(_find('CITTÀ notizie'), ['Città Notizie', 'TG Città']);
     expect(_find('notizie città'), ['Città Notizie', 'TG Città']);
   });
 
-  test('tvg-name, gruppo e numero', () {
+  test('tvg-name, group and number', () {
     expect(_find('rai uno'), ['Rai 1 HD']);
     expect(_find('sport'), ['Eurosport 1']);
     expect(_find('7'), ['TG Città']);
     expect(_find('documentari discovery'), ['Discovery Channel']);
   });
 
-  test('refusi: una lettera da 4 in su, due da 8 in su; corte esatte', () {
+  test('typos: one letter from 4 up, two from 8 up; short ones exact', () {
     expect(_find('dicsovery'), ['Discovery Channel']);
     expect(_find('discvery chanel'), ['Discovery Channel']);
     expect(_find('eurosprot'), ['Eurosport 1']);
@@ -54,7 +54,7 @@ void main() {
     expect(_find('xyzw'), isEmpty);
   });
 
-  test('vuota: tutto, nell\'ordine dato', () {
+  test('empty: everything, in the given order', () {
     expect(_find('  '), hasLength(5));
   });
 }

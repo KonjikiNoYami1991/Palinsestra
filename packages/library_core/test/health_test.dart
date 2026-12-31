@@ -62,7 +62,7 @@ void main() {
 
   tearDownAll(() => server.close(force: true));
 
-  group('controllo di uno stream', () {
+  group('check of a stream', () {
     late StreamProbe probe;
     setUp(
       () => probe = StreamProbe(timeout: const Duration(milliseconds: 600)),
@@ -72,16 +72,19 @@ void main() {
     Future<HealthStatus> status(String path) async =>
         (await probe.probe('$base$path')).status;
 
-    test('stream live: legge l\'inizio e chiude la connessione', () async {
-      final r = await probe.probe('$base/live.ts', userAgent: 'Prova/1');
-      expect(r.status, HealthStatus.ok);
-      expect(r.httpCode, 200);
-      expect(userAgents.last, 'Prova/1');
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      expect(openStreams, 0);
-    });
+    test(
+      'live stream: reads the beginning and closes the connection',
+      () async {
+        final r = await probe.probe('$base/live.ts', userAgent: 'Prova/1');
+        expect(r.status, HealthStatus.ok);
+        expect(r.httpCode, 200);
+        expect(userAgents.last, 'Prova/1');
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(openStreams, 0);
+      },
+    );
 
-    test('HLS: master → variante con segmenti; playlist vuota', () async {
+    test('HLS: master → variant with segments; empty playlist', () async {
       final r = await probe.probe('$base/master.m3u8');
       expect((r.status, r.hls), (HealthStatus.ok, true));
       expect(await status('/empty.m3u8'), HealthStatus.emptyPlaylist);
@@ -89,7 +92,7 @@ void main() {
       expect(await status('/lower.m3u8'), HealthStatus.ok);
     });
 
-    test('codici HTTP, pagine web, tempo scaduto', () async {
+    test('HTTP codes, web pages, time expired', () async {
       expect(await status('/denied'), HealthStatus.denied);
       expect(await status('/gone'), HealthStatus.notFound);
       expect(await status('/broken'), HealthStatus.serverError);
@@ -97,7 +100,7 @@ void main() {
       expect(await status('/hang'), HealthStatus.timeout);
     });
 
-    test('irraggiungibile, protocolli non verificabili, plugin', () async {
+    test('unreachable, protocols that cannot be verified, plugin', () async {
       final closed = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       final port = closed.port;
       await closed.close();
@@ -116,7 +119,7 @@ void main() {
     });
   });
 
-  group('controllo di una playlist', () {
+  group('check of a playlist', () {
     final lib = LibraryBuilder(const LibraryRules()).build([
       src('a', [
         ('A', null, null, 'http://h/1'),
@@ -128,29 +131,26 @@ void main() {
     final variants = [for (final c in lib.allChannels) ...c.variants]
       ..sort((a, b) => a.order.compareTo(b.order));
 
-    test(
-      'una connessione alla volta, URL uguali controllati una volta',
-      () async {
-        var running = 0, maxRunning = 0, calls = 0;
-        final checker = StreamHealthChecker(
-          pause: Duration.zero,
-          probe: (v) async {
-            calls++;
-            maxRunning = ++running > maxRunning ? running : maxRunning;
-            await Future<void>.delayed(const Duration(milliseconds: 10));
-            running--;
-            return const ProbeResult(HealthStatus.ok);
-          },
-        );
-        final events = await checker.run(variants).toList();
-        expect(events.map((e) => e.done), [1, 2, 3, 4]);
-        expect(events.last.total, 4);
-        expect(calls, 3);
-        expect(maxRunning, 1);
-      },
-    );
+    test('one connection at a time, equal URLs checked once', () async {
+      var running = 0, maxRunning = 0, calls = 0;
+      final checker = StreamHealthChecker(
+        pause: Duration.zero,
+        probe: (v) async {
+          calls++;
+          maxRunning = ++running > maxRunning ? running : maxRunning;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          running--;
+          return const ProbeResult(HealthStatus.ok);
+        },
+      );
+      final events = await checker.run(variants).toList();
+      expect(events.map((e) => e.done), [1, 2, 3, 4]);
+      expect(events.last.total, 4);
+      expect(calls, 3);
+      expect(maxRunning, 1);
+    });
 
-    test('si ferma a richiesta', () async {
+    test('stops on request', () async {
       late StreamHealthChecker checker;
       checker = StreamHealthChecker(
         pause: Duration.zero,
@@ -163,7 +163,7 @@ void main() {
     });
   });
 
-  test('archivio: esiti e problemi di fila', () {
+  test('database: results and consecutive problems', () {
     final store = LibraryStore.inMemory();
     const k = VariantKey('a', 'A');
     store.saveHealth({k: const ProbeResult(HealthStatus.notFound)});

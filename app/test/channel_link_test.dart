@@ -14,7 +14,7 @@ import 'helpers.dart';
 
 void main() {
   test(
-    'link finale: segue i rinvii, senza portare i segreti altrove',
+    'final link: follows redirects, without taking secrets elsewhere',
     () async {
       // Widget tests block the network: a real site is needed here, locally.
       final blocked = HttpOverrides.current;
@@ -47,9 +47,7 @@ void main() {
     },
   );
 
-  testWidgets('password coperte finché non si chiede; copia intera', (
-    tester,
-  ) async {
+  testWidgets('passwords covered until asked for; full copy', (tester) async {
     const url = 'http://h.example/live/ugo/segreto/7.ts';
     final t = (await tester.runAsync(testBackend))!;
     addTearDown(() async {
