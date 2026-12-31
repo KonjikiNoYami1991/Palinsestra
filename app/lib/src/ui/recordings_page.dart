@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stream_core/stream_core.dart';
@@ -260,6 +261,40 @@ class _RecordingsPageState extends State<RecordingsPage> {
     );
   }
 
+  static const _jsonType = XTypeGroup(label: 'JSON', extensions: ['json']);
+
+  void _tell(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _exportRules() async {
+    final loc = await getSaveLocation(
+      suggestedName: 'palinsestra-rules.json',
+      acceptedTypeGroups: const [_jsonType],
+    );
+    if (loc == null) return;
+    try {
+      await File(loc.path).writeAsString(_recorder.exportRules(), flush: true);
+      _tell('Regole salvate in ${loc.path}');
+    } on FileSystemException catch (e) {
+      _tell('Salvataggio non riuscito: ${e.message}');
+    }
+  }
+
+  Future<void> _importRules() async {
+    final file = await openFile(acceptedTypeGroups: const [_jsonType]);
+    if (file == null) return;
+    try {
+      final n = await _recorder.importRules(await file.readAsString());
+      _tell(n == 1 ? 'Una regola importata' : '$n regole importate');
+    } on FormatException catch (e) {
+      _tell(e.message);
+    } on Object {
+      _tell('File illeggibile');
+    }
+  }
+
   Widget _ruleTile(RecordRule rule) {
     const days = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'];
     String hm(int? m, String none) => m == null
@@ -282,7 +317,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
       child: ListTile(
         key: Key('rule-${rule.id}'),
         leading: const Icon(Icons.repeat),
-        title: Text(rule.text),
+        title: Text(rule.name),
         subtitle: Text(
           [
             rule.channel ?? 'Tutti i canali',
@@ -291,6 +326,11 @@ class _RecordingsPageState extends State<RecordingsPage> {
                   .join(' '),
             if (rule.fromMinute != null || rule.toMinute != null)
               'tra ${hm(rule.fromMinute, '00:00')} e ${hm(rule.toMinute, '24:00')}',
+            if (rule.folder != null) 'cartella ${rule.folder}',
+            if (rule.limit > 0)
+              'fatte ${_recorder.madeBy(rule.id)} di ${rule.limit}',
+            if (_recorder.skippedBy(rule.id) > 0)
+              '${_recorder.skippedBy(rule.id)} saltate: collegamenti occupati',
             if (rule.keep > 0)
               rule.keep == 1
                   ? "tiene l'ultima"
@@ -303,7 +343,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Semantics(
-              label: 'Regola ${rule.text}',
+              label: 'Regola ${rule.name}',
               child: Switch(
                 value: rule.enabled,
                 onChanged: (on) =>
@@ -311,7 +351,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
               ),
             ),
             IconButton(
-              tooltip: 'Elimina la regola ${rule.text}',
+              tooltip: 'Elimina la regola ${rule.name}',
               onPressed: () => _recorder.removeRule(rule.id),
               icon: const Icon(Icons.delete_outline),
             ),
@@ -339,6 +379,23 @@ class _RecordingsPageState extends State<RecordingsPage> {
               tooltip: 'Nuova regola automatica',
               onPressed: () => showRuleDialog(context, _recorder),
               icon: const Icon(Icons.add),
+            ),
+            PopupMenuButton<bool>(
+              key: const Key('rules-file-menu'),
+              tooltip: 'Regole su file',
+              icon: const Icon(Icons.import_export),
+              onSelected: (save) => save ? _exportRules() : _importRules(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: true,
+                  enabled: _recorder.rules.isNotEmpty,
+                  child: const Text('Esporta le regole su un file…'),
+                ),
+                const PopupMenuItem(
+                  value: false,
+                  child: Text('Importa le regole da un file…'),
+                ),
+              ],
             ),
             if (!AppFolders.mobile)
               IconButton(

@@ -289,6 +289,45 @@ class LocalRecorder extends ChangeNotifier {
 
   Future<List<FoundProgramme>> preview(RecordRule rule) => _auto.preview(rule);
 
+  /// Episodes a rule took so far, and programmes it left out at the last
+  /// round because the provider had no free connection.
+  int madeBy(String rule) => _auto.madeBy(rule);
+  int skippedBy(String rule) => _auto.skippedBy(rule);
+
+  /// The rules as the text of a file, the same the server writes and reads.
+  String exportRules() =>
+      const JsonEncoder.withIndent('  ').convert(_auto.export(_auto.rules));
+
+  /// Adds the rules of an exported file; channels this library does not
+  /// have are left out of the rule. Throws [FormatException].
+  Future<int> importRules(String text) async {
+    final Object? data;
+    try {
+      data = jsonDecode(text);
+    } on FormatException {
+      throw const FormatException('Non è un file di regole di Palinsestra');
+    }
+    final n = await _auto.import(
+      data,
+      check: (r) {
+        final known = [for (final id in r.channelIds) ?index[id]];
+        // A rule for channels that are all missing would record everywhere.
+        if (known.isEmpty && r.channelIds.isNotEmpty && r.groups.isEmpty) {
+          throw FormatException(
+            'La regola «${r.name}» è per canali che qui non ci sono',
+          );
+        }
+        return RecordRule.fromJson({
+          ...r.toJson(),
+          'channelIds': [for (final c in known) c.id],
+          'channelNames': [for (final c in known) c.node.name],
+        });
+      },
+    );
+    notifyListeners();
+    return n;
+  }
+
   static const recordingSource = 'local-recordings';
 
   /// The recording as a "channel" to watch in the player.

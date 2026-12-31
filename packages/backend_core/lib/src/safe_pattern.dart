@@ -317,7 +317,7 @@ final class _Parser {
           } else {
             _fail(
               'Le forme (?=…), (?!…), (?<…) non sono supportate: '
-              'usa i filtri «escludi»',
+              'per escludere qualcosa usa «Non deve contenere»',
             );
           }
         }

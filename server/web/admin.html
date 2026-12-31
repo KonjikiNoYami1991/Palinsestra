@@ -95,16 +95,20 @@
   </section>
   <section id="automatiche" aria-labelledby="h-rules" hidden>
     <h2 id="h-rules">Registrazioni automatiche</h2>
-    <p>Una regola cerca un titolo nella guida e registra da sola ogni nuova puntata dei prossimi 7 giorni. Le repliche si saltano.</p>
+    <p>Una regola cerca un titolo nella guida e registra da sola ogni nuova puntata dei prossimi 7 giorni. Le repliche si saltano. Bastano il titolo e, se vuoi, il canale: il resto sta nelle opzioni avanzate.</p>
     <ul id="rules"></ul>
-    <details class="add"><summary>Nuova regola</summary><form id="add-rule">
+    <p class="row"><button type="button" id="rules-export" class="plain">Esporta le regole</button> <button type="button" id="rules-import" class="plain">Importa da un file…</button><input type="file" id="rules-file" accept=".json,application/json" hidden></p>
+    <details class="add" id="rule-box"><summary id="rule-heading">Nuova regola</summary><form id="add-rule">
       <label for="rule-text">Titolo da cercare</label>
       <input id="rule-text" required maxlength="200" autocomplete="off">
       <label for="rule-match">Il titolo</label>
-      <select id="rule-match"><option value="contains">contiene queste parole</option><option value="startsWith">inizia così</option><option value="exact">è proprio questo</option></select>
+      <select id="rule-match"><option value="contains">contiene queste parole</option><option value="startsWith">inizia così</option><option value="exact">è proprio questo</option><option value="regex">corrisponde a un'espressione regolare</option></select>
+      <p id="rule-regex-help" class="hint" hidden>Esempi: <code>^tg\d</code> (inizia con «tg» e una cifra), <code>film|cinema</code> (uno dei due), <code>s\d{2}e\d{2}</code>. Niente <code>(?=…)</code>, <code>(?!…)</code> né <code>\1</code>: per escludere qualcosa usa «Non deve contenere» nelle opzioni avanzate.</p>
       <label class="check"><input type="checkbox" id="rule-everywhere"> Cerca anche in sottotitolo e trama</label>
-      <label for="rule-channel">Solo su un canale (vuoto = tutti)</label>
-      <input id="rule-channel" list="rec-channels" autocomplete="off">
+      <label for="rule-channel">Solo su questi canali o gruppi (nessuno = tutti)</label>
+      <div class="row"><input id="rule-channel" list="rule-places" autocomplete="off" placeholder="Scrivi il nome e scegli dall'elenco"> <button type="button" id="rule-place-add" class="plain">Aggiungi</button></div>
+      <datalist id="rule-places"></datalist>
+      <ul id="rule-where" class="chips" aria-label="Canali e gruppi scelti"></ul>
       <fieldset>
         <legend>Giorni (nessuno = tutti)</legend>
         <div id="rule-days" class="days"></div>
@@ -115,8 +119,43 @@
       <input id="rule-to" type="time">
       <label for="rule-keep">Registrazioni da tenere: le più vecchie si eliminano (0 = tutte)</label>
       <input id="rule-keep" type="number" min="0" max="1000" value="0" required>
+      <details class="more" id="rule-more"><summary>Opzioni avanzate</summary>
+        <label for="rule-label">Nome della regola (vuoto = il titolo cercato)</label>
+        <input id="rule-label" maxlength="100" autocomplete="off">
+        <label class="check"><input type="checkbox" id="rule-case"> Distingui maiuscole e minuscole</label>
+        <label for="rule-include">Deve contenere almeno una di queste (una per riga)</label>
+        <textarea id="rule-include" rows="2" placeholder="prima visione"></textarea>
+        <label for="rule-exclude">Non deve contenere nessuna di queste (una per riga)</label>
+        <textarea id="rule-exclude" rows="2" placeholder="replica"></textarea>
+        <p class="hint">Si cerca in titolo, sottotitolo e trama. Per cercare in un posto solo comincia la riga con <code>titolo:</code>, <code>sottotitolo:</code> o <code>trama:</code>.</p>
+        <label for="rule-repeats">Se una puntata torna in onda</label>
+        <select id="rule-repeats"><option value="skip">registrala una volta sola</option><option value="perChannel">una volta per ogni canale</option><option value="all">registra ogni messa in onda</option></select>
+        <label for="rule-date-from">Vale dal giorno (facoltativo)</label>
+        <input id="rule-date-from" type="date">
+        <label for="rule-date-to">fino al giorno (facoltativo)</label>
+        <input id="rule-date-to" type="date">
+        <label for="rule-min">Durata minima in minuti (0 = qualsiasi)</label>
+        <input id="rule-min" type="number" min="0" max="1440" value="0">
+        <label for="rule-max">Durata massima in minuti (0 = qualsiasi)</label>
+        <input id="rule-max" type="number" min="0" max="1440" value="0">
+        <label for="rule-before">Minuti in più prima (vuoto = come nelle impostazioni)</label>
+        <input id="rule-before" type="number" min="0" max="120">
+        <label for="rule-after">Minuti in più dopo (vuoto = come nelle impostazioni)</label>
+        <input id="rule-after" type="number" min="0" max="240">
+        <label for="rule-folder">Sottocartella delle registrazioni (vuoto = nessuna)</label>
+        <input id="rule-folder" maxlength="200" autocomplete="off" placeholder="Serie/Montalbano">
+        <label for="rule-file">Nome dei file (vuoto = data-ora-canale-trasmissione)</label>
+        <input id="rule-file" maxlength="120" autocomplete="off" placeholder="{title} {date}">
+        <p class="hint">Puoi usare <code>{title}</code>, <code>{channel}</code>, <code>{date}</code> e <code>{time}</code>. I segni che Windows non accetta si tolgono da soli.</p>
+        <label for="rule-limit">Fermati dopo questo numero di registrazioni (0 = mai)</label>
+        <input id="rule-limit" type="number" min="0" max="10000" value="0">
+        <label for="rule-priority">Se il fornitore non ha collegamenti liberi</label>
+        <select id="rule-priority"><option value="2">questa regola passa davanti alle altre</option><option value="1" selected>vale chi è arrivato prima</option><option value="0">questa regola lascia il posto</option></select>
+        <p class="hint">Vale per gli abbonamenti che dichiarano quanti collegamenti danno (Xtream Codes). Chi resta fuori prende la prossima replica. Le registrazioni scelte a mano non si toccano mai.</p>
+      </details>
       <button type="button" id="rule-preview" class="plain">Che cosa registrerebbe?</button>
-      <button>Salva regola</button>
+      <button id="rule-save">Salva regola</button>
+      <button type="button" id="rule-cancel" class="plain" hidden>Annulla le modifiche</button>
       <ul id="rule-found" hidden></ul>
     </form></details>
   </section>
