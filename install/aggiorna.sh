@@ -16,9 +16,8 @@ pull_source() {
     as="$owner"
     home="$(eval "printf '%s' ~$owner")"
   fi
-  info "\$ git -C $dir pull --ff-only"
-  [ "$DRY" = 0 ] || return 0
-  as_owner "$as" "${home:-}" git -C "$dir" fetch --quiet || return 1
+  if [ "$DRY" = 1 ]; then info "\$ git -C $dir pull --ff-only"; return 0; fi
+  work "Cerco le novità" "Looking for news" as_owner "$as" "${home:-}" git -C "$dir" fetch --quiet || return 1
   if ! as_owner "$as" "${home:-}" git -C "$dir" merge-base --is-ancestor HEAD '@{upstream}' &&
     ! as_owner "$as" "${home:-}" git -C "$dir" merge-base --is-ancestor '@{upstream}' HEAD; then
     # La cronologia pubblicata è stata riscritta (29/12/2026): ci si riallinea, tenendo
@@ -26,10 +25,10 @@ pull_source() {
     info "La cronologia del progetto è cambiata: mi riallineo (il punto di prima resta nel ramo prima-*)" \
       "The project history has changed: realigning (the previous point stays in the prima-* branch)"
     as_owner "$as" "${home:-}" git -C "$dir" branch "prima-$(date +%Y%m%d-%H%M%S)" || return 1
-    as_owner "$as" "${home:-}" git -C "$dir" reset --quiet --keep '@{upstream}'
+    work "Mi riallineo" "Realigning" as_owner "$as" "${home:-}" git -C "$dir" reset --quiet --keep '@{upstream}'
     return
   fi
-  as_owner "$as" "${home:-}" git -C "$dir" pull --ff-only
+  work "Scarico le modifiche" "Downloading the changes" as_owner "$as" "${home:-}" git -C "$dir" pull --quiet --ff-only
 }
 
 # as_owner UTENTE HOME COMANDO...: con UTENTE vuoto lo esegue così com'è.

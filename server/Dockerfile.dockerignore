@@ -15,3 +15,4 @@ server/data
 server/data-wltv
 server/secrets
 server/.env
+server/install.log

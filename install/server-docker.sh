@@ -131,6 +131,13 @@ docker info >/dev/null 2>&1 ||
   die "Docker non risponde: è spento, oppure il tuo utente non può usarlo. Prova con: sudo $0" \
     "Docker is not responding: it is off, or your user is not allowed to use it. Try: sudo $0"
 
+# Con sudo i dati devono restare dell'utente vero, non di root.
+OWNER_UID="${SUDO_UID:-$(id -u)}"
+OWNER_GID="${SUDO_GID:-$(id -g)}"
+if [ "$OWNER_UID" = 0 ]; then OWNER_UID=1000 OWNER_GID=1000; fi
+start_log "$DIR/install.log"
+if [ -n "$LOG" ] && [ "$(id -u)" = 0 ]; then chown "$OWNER_UID:$OWNER_GID" "$LOG"; fi
+
 # ------------------------------------------------------------- aggiornamento
 if [ "$UPDATE" = 1 ]; then
   say "Scarico la versione nuova" "Downloading the new version"
@@ -139,8 +146,7 @@ if [ "$UPDATE" = 1 ]; then
       "This folder comes from a ZIP, which cannot be updated: see docs/guide/installare-server.md, «Aggiornare» (in Italian)."
   # shellcheck source=install/aggiorna.sh
   . "$ROOT/install/aggiorna.sh"
-  pull_source "$ROOT" || die "Aggiornamento non riuscito: qui sopra c'è il motivo." \
-    "Update failed: the reason is shown above."
+  pull_source "$ROOT" || fail "Aggiornamento non riuscito." "Update failed."
   # Riparte lo script appena scaricato, con le stesse opzioni.
   set --
   [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
@@ -153,11 +159,6 @@ if [ "$UPDATE" = 1 ]; then
   [ "$DRY" = 0 ] || set -- "$@" --dry-run
   exec bash "$ROOT/install/server-docker.sh" "$@"
 fi
-
-# Con sudo i dati devono restare dell'utente vero, non di root.
-OWNER_UID="${SUDO_UID:-$(id -u)}"
-OWNER_GID="${SUDO_GID:-$(id -g)}"
-if [ "$OWNER_UID" = 0 ]; then OWNER_UID=1000 OWNER_GID=1000; fi
 
 cd "$DIR"
 
@@ -394,9 +395,11 @@ say "2/3 · Costruisco e avvio (la prima volta possono volerci diversi minuti)" 
   "2/3 · Building and starting (the first time this can take several minutes)"
 if [ "$WLTV" = 1 ]; then set -- --profile wltv; else set --; fi
 # --pull: anche le immagini di base (Dart, Debian) sono quelle aggiornate.
-run docker compose "$@" build --pull
+work "Costruisco il server" "Building the server" docker compose "$@" build --pull ||
+  fail "La costruzione non è riuscita." "The build failed."
 import_volumes
-run docker compose "$@" up -d
+work "Avvio il server" "Starting the server" docker compose "$@" up -d ||
+  fail "Il server non si avvia." "The server does not start."
 [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
   "This was only a dry run: nothing was changed."; exit 0; }
 

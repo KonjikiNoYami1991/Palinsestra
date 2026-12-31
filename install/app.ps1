@@ -69,17 +69,75 @@ function Say($It, $En) { Write-Host "`n$(Select-Text $It $En)" -ForegroundColor 
 function Stop-Here($It, $En) { Write-Host "`nX $(Select-Text $It $En)" -ForegroundColor Red; exit 1 }
 function Write-Info($It, $En) { Write-Host "  $(Select-Text $It $En)" }
 function Write-Problem($It, $En) { Write-Host "  ! $(Select-Text $It $En)" -ForegroundColor Yellow }
-# Mostra il comando, poi lo esegue (con -DryRun si ferma alla prima parte).
+# Dice che cosa fa, poi lo fa (con -DryRun si ferma alla prima parte).
 function Invoke-Step($Text, [scriptblock]$Action) {
     Write-Host "  > $Text"
     if (-not $DryRun) { & $Action }
 }
-function Invoke-Tool($File, [string[]]$Arguments) {
-    Write-Host "  > $File $($Arguments -join ' ')"
-    if ($DryRun) { return }
-    & $File @Arguments
-    if ($LASTEXITCODE -ne 0) { Stop-Here "Il comando qui sopra non è riuscito (codice $LASTEXITCODE)." `
-        "The command above failed (code $LASTEXITCODE)." }
+
+# Registro dell'installazione: a schermo restano solo i passi, in parole semplici; i comandi e tutto
+# ciò che raccontano (avvisi compresi) finiscono lì. Lo script che riparte dopo un aggiornamento
+# continua lo stesso file.
+$Log = if ($env:PALINSESTRA_LOG) { $env:PALINSESTRA_LOG } else { Join-Path $Tools 'install.log' }
+$Utf8 = New-Object Text.UTF8Encoding $false
+function Start-Log {
+    if ($DryRun -or $env:PALINSESTRA_LOG) { return }
+    New-Item -ItemType Directory -Force $Tools | Out-Null
+    [IO.File]::WriteAllText($Log, "Palinsestra - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') - $([Environment]::OSVersion.VersionString)`r`n", $Utf8)
+    $env:PALINSESTRA_LOG = $Log
+}
+# Esegue un programma lungo o chiacchierone: a schermo la frase e il tempo che passa, il resto nel
+# registro. Torna il codice d'uscita.
+function Invoke-Quiet($It, $En, $File, [string[]]$Arguments) {
+    $Text = Select-Text $It $En
+    $Line = (@($File) + $Arguments | ForEach-Object { if ($_ -match '[^\w.:\\/=@{}-]') { "`"$_`"" } else { $_ } }) -join ' '
+    if ($DryRun) { Write-Host "  > $Text`n    $Line"; return 0 }
+    [IO.File]::AppendAllText($Log, "`r`n### $(Get-Date -Format 'HH:mm:ss') - $Text`r`n> $Line`r`n", $Utf8)
+    $script:LogFrom = (Get-Item $Log).Length
+    # Da cmd: riunisce in un file solo le due uscite del programma, che per PowerShell 5.1 sarebbero errori.
+    $Process = Start-Process -FilePath $env:ComSpec -ArgumentList "/d /s /c `"$Line >> `"$Log`" 2>&1`"" `
+        -WorkingDirectory (Get-Location).ProviderPath -NoNewWindow -PassThru
+    [void]$Process.Handle # senza, su PowerShell 5.1 il codice d'uscita resta vuoto
+    $Live = -not [Console]::IsOutputRedirected
+    if (-not $Live) { Write-Host "  > $Text" }
+    $Clock = [Diagnostics.Stopwatch]::StartNew()
+    $Minutes = 0
+    while (-not $Process.WaitForExit(1000)) {
+        if ($Live) { Write-Host -NoNewline ("`r  > $Text ({0}:{1:00})" -f [int][Math]::Floor($Clock.Elapsed.TotalMinutes), $Clock.Elapsed.Seconds) }
+        elseif ([Math]::Floor($Clock.Elapsed.TotalMinutes) -gt $Minutes) {
+            $Minutes++
+            Write-Info "  ancora al lavoro: $Minutes min" "  still working: $Minutes min"
+        }
+    }
+    $Code = $Process.ExitCode
+    if ($Live) { Write-Host -NoNewline "`r$(' ' * ($Text.Length + 14))`r" }
+    if ($Code -eq 0) { if ($Live) { Write-Host "  OK $Text" } }
+    else {
+        Write-Problem "${It}: non riuscito (codice $Code)" "${En}: failed (code $Code)"
+        [IO.File]::AppendAllText($Log, "($Code)`r`n", $Utf8)
+    }
+    return $Code
+}
+# Ferma tutto dopo un programma non riuscito: le righe utili a schermo, il resto nel registro.
+function Stop-Failed($It, $En) {
+    $Lines = @()
+    if (Test-Path $Log) {
+        $Stream = [IO.File]::Open($Log, 'Open', 'Read', 'ReadWrite')
+        try {
+            [void]$Stream.Seek([Math]::Min([long]$script:LogFrom, $Stream.Length), 'Begin')
+            $Lines = @((New-Object IO.StreamReader $Stream, $Utf8).ReadToEnd() -split '[\r\n]+' | Where-Object { $_.Trim() })
+        }
+        finally { $Stream.Dispose() }
+    }
+    $Useful = @($Lines | Where-Object {
+            $_ -match 'error|errore|fatal|failed|denied|cannot|could not|unable|not found|no space' -and $_ -notmatch 'warning|deprecat' })
+    if (-not $Useful) { $Useful = $Lines }
+    Write-Host "`n  $(Select-Text 'Che cosa è successo:' 'What happened:')"
+    $Useful | Select-Object -Last 12 | ForEach-Object { Write-Host "    $($_.Substring(0, [Math]::Min(300, $_.Length)))" }
+    Stop-Here "$It Tutti i dettagli sono in $Log" "$En All the details are in $Log"
+}
+function Invoke-Tool($It, $En, $File, [string[]]$Arguments) {
+    if ((Invoke-Quiet $It $En $File $Arguments) -ne 0) { Stop-Failed "$It`: non riuscito." "$En`: failed." }
 }
 
 # Installa un programma con winget. Il codice d'uscita non dice molto (3010 =
@@ -90,7 +148,7 @@ function Install-Package($Id, [string[]]$Extra = @()) {
             "winget is missing: follow the guide (docs\guide\installare-app.md, in Italian) to install $Id by hand."
     }
     $All = @('install', '-e', '--id', $Id, '--accept-package-agreements', '--accept-source-agreements') + $Extra
-    Invoke-Step "winget $($All -join ' ')" { & winget @All | Out-Host }
+    [void](Invoke-Quiet "Installo $Id" "Installing $Id" 'winget' $All)
     # Il PATH di questo terminale non si aggiorna da solo.
     if (-not $DryRun) {
         $env:Path = @($env:Path, [Environment]::GetEnvironmentVariable('Path', 'Machine'),
@@ -115,8 +173,8 @@ function Install-Git {
         'Git is missing. Installing it with winget: Windows will ask for permission.'
     Install-Package 'Git.Git'
     if (-not $DryRun -and -not (Get-Command git -ErrorAction SilentlyContinue)) {
-        Stop-Here 'Git non risulta installato: qui sopra c''è il motivo. Se dice che è andato bene, riapri il terminale e rilancia.' `
-            'Git does not appear to be installed: the reason is shown above. If it says it went well, reopen the terminal and run this again.'
+        Stop-Failed 'Git non risulta installato. Se qui sopra dice che è andato bene, riapri il terminale e rilancia.' `
+            'Git does not appear to be installed. If it says above that it went well, reopen the terminal and run this again.'
     }
 }
 
@@ -134,7 +192,7 @@ function Restart-App($Name) {
     $Flag = Join-Path $State 'restart'
     if (-not (Test-Path $Flag)) { return }
     Remove-Item -Force $Flag
-    Remove-Item Env:PALINSESTRA_UPDATE_DIR, Env:PALINSESTRA_UPDATE_PID
+    Remove-Item Env:PALINSESTRA_UPDATE_DIR, Env:PALINSESTRA_UPDATE_PID, Env:PALINSESTRA_LOG -ErrorAction SilentlyContinue
     (Get-Process -Id $PID).PriorityClass = 'Normal' # chi parte da qui la eredita
     Start-Process -FilePath $Exe -WorkingDirectory $Dest
 }
@@ -175,6 +233,7 @@ if (-not (Test-Path (Join-Path $Root 'app\pubspec.yaml'))) {
     Stop-Here 'Lo script va lanciato dalla copia completa del repository.' `
         'Run this script from a full copy of the repository.'
 }
+Start-Log
 
 # ----------------------------------------------------------- aggiornamento
 if ($Update) {
@@ -196,7 +255,7 @@ if ($Update) {
     $ErrorActionPreference = 'Continue'
     if (Test-Path (Join-Path $Source '.git')) {
         if (-not $DryRun) {
-            & git -C $Source fetch --quiet
+            Invoke-Tool 'Cerco le novità' 'Looking for news' 'git' @('-C', $Source, 'fetch', '--quiet')
             & git -C $Source merge-base --is-ancestor HEAD '@{upstream}'
             $behind = $LASTEXITCODE
             & git -C $Source merge-base --is-ancestor '@{upstream}' HEAD
@@ -205,16 +264,16 @@ if ($Update) {
                 # il punto di prima. `--keep` si ferma se ci sono file modificati in conflitto.
                 Write-Info 'La cronologia del progetto è cambiata: mi riallineo (il punto di prima resta nel ramo prima-*)' `
                     'The project history has changed: realigning (the previous point stays in the prima-* branch)'
-                Invoke-Tool 'git' @('-C', $Source, 'branch', "prima-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
-                Invoke-Tool 'git' @('-C', $Source, 'reset', '--quiet', '--keep', '@{upstream}')
+                Invoke-Tool 'Segno il punto di prima' 'Marking the previous point' 'git' @('-C', $Source, 'branch', "prima-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
+                Invoke-Tool 'Mi riallineo' 'Realigning' 'git' @('-C', $Source, 'reset', '--quiet', '--keep', '@{upstream}')
             }
         }
-        Invoke-Tool 'git' @('-C', $Source, 'pull', '--ff-only')
+        Invoke-Tool 'Scarico le modifiche' 'Downloading the changes' 'git' @('-C', $Source, 'pull', '--quiet', '--ff-only')
     }
     else {
         Write-Info "Questa cartella viene da uno ZIP, che non si può aggiornare. Metto una copia aggiornabile in:`n    $Source" `
             "This folder comes from a ZIP, which cannot be updated. Putting an updatable copy in:`n    $Source"
-        Invoke-Tool 'git' @('clone', 'https://github.com/KonjikiNoYami1991/Palinsestra.git', $Source)
+        Invoke-Tool 'Scarico Palinsestra' 'Downloading Palinsestra' 'git' @('clone', '--quiet', 'https://github.com/KonjikiNoYami1991/Palinsestra.git', $Source)
         Write-Info "La cartella dello ZIP resta dov'è. D'ora in poi usa $Source" `
             "The ZIP folder stays where it is. From now on use $Source"
     }
@@ -338,7 +397,7 @@ else {
     $Temp = Join-Path $Tools 'tmp'
     $Zip = Join-Path $Temp 'flutter.zip'
     $Url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$FlutterVersion-stable.zip"
-    Invoke-Step (Select-Text "Scarico $Url" "Downloading $Url") {
+    Invoke-Step (Select-Text 'Scarico Flutter (più di 1 GB: ci vuole un po'')' 'Downloading Flutter (more than 1 GB: it takes a while)') {
         if (Test-Path $Temp) { Remove-Item -Recurse -Force $Temp }
         New-Item -ItemType Directory -Force $Temp | Out-Null
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -349,7 +408,7 @@ else {
                 "The downloaded file is not the expected one (different sha256): it was discarded. Try again."
         }
     }
-    Invoke-Step (Select-Text "Estraggo in $FlutterDir" "Extracting to $FlutterDir") {
+    Invoke-Step (Select-Text 'Preparo Flutter' 'Preparing Flutter') {
         # tar di Windows è molto più veloce di Expand-Archive.
         & (Join-Path $env:SystemRoot 'System32\tar.exe') -xf $Zip -C $Temp
         if ($LASTEXITCODE -ne 0) { Stop-Here 'Estrazione non riuscita.' 'Extraction failed.' }
@@ -371,14 +430,14 @@ else {
     $Name = "v0.0.1-go$GoVersion.windows-amd64"
     $Url = "https://proxy.golang.org/golang.org/toolchain/@v/$Name.zip"
     try {
-        Invoke-Step (Select-Text "Scarico $Url" "Downloading $Url") {
+        Invoke-Step (Select-Text 'Scarico Go' 'Downloading Go') {
             if (Test-Path $Temp) { Remove-Item -Recurse -Force $Temp }
             New-Item -ItemType Directory -Force $Temp | Out-Null
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
             Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Zip
             if ((Get-FileHash $Zip -Algorithm SHA256).Hash -ne $GoHash) { throw (Select-Text 'sha256 diverso da quello atteso' 'unexpected sha256') }
         }
-        Invoke-Step (Select-Text "Estraggo in $GoDir" "Extracting to $GoDir") {
+        Invoke-Step (Select-Text 'Preparo Go' 'Preparing Go') {
             & (Join-Path $env:SystemRoot 'System32\tar.exe') -xf $Zip -C $Temp
             if ($LASTEXITCODE -ne 0) { throw (Select-Text 'estrazione non riuscita' 'extraction failed') }
             Move-Item (Join-Path $Temp "golang.org\toolchain@$Name") $GoDir
@@ -398,9 +457,9 @@ if ($State) { (Get-Process -Id $PID).PriorityClass = 'BelowNormal' }
 $Built = Join-Path $Root 'app\build\windows\x64\runner\Release'
 Push-Location (Join-Path $Root 'app')
 try {
-    Invoke-Tool $Flutter @('pub', 'get', '--enforce-lockfile')
-    Invoke-Tool $Flutter @('build', 'windows', '--release')
-    Invoke-Tool $Dart @('tool/notices.dart', 'windows', $Built)
+    Invoke-Tool 'Scarico i componenti dell''app' 'Downloading the app''s components' $Flutter @('pub', 'get', '--enforce-lockfile')
+    Invoke-Tool 'Compilo Palinsestra' 'Building Palinsestra' $Flutter @('build', 'windows', '--release')
+    Invoke-Tool 'Aggiungo le licenze' 'Adding the licences' $Dart @('tool/notices.dart', 'windows', $Built)
 }
 finally { Pop-Location }
 
@@ -417,9 +476,7 @@ Invoke-Step (Select-Text "Copio l'app e il componente WorldLiveTV" "Copying the 
 }
 if ($DryRun -or (Test-Path $Go)) {
     $VpnExe = Join-Path $New 'palinsestra-vpn.exe'
-    Invoke-Step (Select-Text "Compilo il componente della VPN: $VpnExe" "Building the VPN component: $VpnExe") {
-        # Go racconta su stderr che cosa scarica: non sono errori per lo script.
-        $ErrorActionPreference = 'Continue'
+    Invoke-Step (Select-Text 'Preparo la VPN integrata' 'Preparing the built-in VPN') {
         $GoEnv = @{
             GOROOT = $GoDir; GOTOOLCHAIN = 'local'; GOWORK = 'off'; CGO_ENABLED = '0'; GOOS = 'windows'; GOARCH = 'amd64'
             GOFLAGS = '-mod=readonly -modcacherw'; GOMODCACHE = (Join-Path $Tools 'go-modules'); GOCACHE = (Join-Path $Tools 'go-cache')
@@ -430,14 +487,14 @@ if ($DryRun -or (Test-Path $Go)) {
             [Environment]::SetEnvironmentVariable($Name, $GoEnv[$Name])
         }
         Push-Location (Join-Path $Root 'vpn')
-        try { & $Go build -trimpath -ldflags '-s -w -H=windowsgui' -o $VpnExe . }
+        try { $Code = Invoke-Quiet 'Compilo il componente della VPN' 'Building the VPN component' $Go @('build', '-trimpath', '-ldflags', '-s -w -H=windowsgui', '-o', $VpnExe, '.') }
         finally {
             Pop-Location
             foreach ($Name in $Before.Keys) { [Environment]::SetEnvironmentVariable($Name, $Before[$Name]) }
         }
-        if ($LASTEXITCODE -ne 0) {
-            Write-Problem 'Non riuscito: la VPN integrata non ci sarà, tutto il resto sì.' `
-                'Failed: the built-in VPN will be missing, everything else will work.'
+        if ($Code -ne 0) {
+            Write-Problem "La VPN integrata non ci sarà, tutto il resto sì. Dettagli: $Log" `
+                "The built-in VPN will be missing, everything else will work. Details: $Log"
         }
     }
 }
@@ -501,15 +558,16 @@ if (-not $Python -and (Get-Command winget -ErrorAction SilentlyContinue)) {
 }
 if ($Python -or $DryRun) {
     $Venv = Join-Path $Dest 'sidecar\python'
-    Invoke-Step (Select-Text "Preparo Python per WorldLiveTV in $Venv" "Preparing Python for WorldLiveTV in $Venv") {
-        # I messaggi di pip su stderr non sono errori per lo script.
-        $ErrorActionPreference = 'Continue'
-        & $Python -m venv $Venv
-        if ($LASTEXITCODE -eq 0) { & (Join-Path $Venv 'Scripts\python.exe') -m pip install -q --disable-pip-version-check requests }
-        if ($LASTEXITCODE -ne 0) {
+    Invoke-Step (Select-Text 'Preparo Python per WorldLiveTV' 'Preparing Python for WorldLiveTV') {
+        $Code = Invoke-Quiet 'Creo l''ambiente' 'Creating the environment' $Python @('-m', 'venv', $Venv)
+        if ($Code -eq 0) {
+            $Code = Invoke-Quiet 'Scarico il modulo requests' 'Downloading the requests module' (Join-Path $Venv 'Scripts\python.exe') `
+                @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', 'requests')
+        }
+        if ($Code -ne 0) {
             if (Test-Path $Venv) { Remove-Item -Recurse -Force $Venv }
-            Write-Problem 'Non riuscito: i canali WorldLiveTV non funzioneranno, tutto il resto sì.' `
-                'Failed: WorldLiveTV channels will not work, everything else will.'
+            Write-Problem "I canali WorldLiveTV non funzioneranno, tutto il resto sì. Dettagli: $Log" `
+                "WorldLiveTV channels will not work, everything else will. Details: $Log"
         }
     }
 }
