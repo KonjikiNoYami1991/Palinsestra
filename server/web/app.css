@@ -58,7 +58,7 @@ svg.i.full { fill: currentColor }
 
 #app { grid-area: main; display: grid; min-height: 0; position: relative; grid-template: "browse stage" minmax(0, 1fr) / minmax(0, 580px) minmax(0, 1fr) }
 .pane { display: none; min-height: 0 }
-#live { grid-area: browse; grid-template-columns: 220px minmax(0, 1fr) }
+#live { grid-area: browse; grid-template: minmax(0, 1fr) / 220px minmax(0, 1fr) }
 body[data-view=live] #live { display: grid }
 #groups { overflow-y: auto; padding: 14px 6px; border-inline-start: 1px solid var(--line) }
 .group { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: start; border-radius: 8px; padding: 9px 12px; min-height: 42px; cursor: pointer; overflow-wrap: anywhere }
@@ -77,14 +77,15 @@ body[data-view=live] #live { display: grid }
 .row .progress { margin-top: 4px; height: 3px }
 .row.off .name { font-weight: 400; color: var(--soft) }
 .row .star { background: none; border: 0; width: 40px; height: 44px; display: grid; place-items: center; color: var(--soft); opacity: 0 }
+.row .star:not(.on) svg { fill: none; stroke: currentColor; stroke-width: 1.6 }
 .row:hover .star, .row .star:focus-visible, .row .star.on { opacity: 1 } .star.on { color: light-dark(#8a6100, var(--sun)) !important }
 .logo { width: 52px; height: 40px; border-radius: 7px; background: #2b3a34; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .875rem; overflow: hidden; flex: none }
 .logo img { width: 100%; height: 100%; object-fit: contain; padding: 3px }
 .logo.light { background: #e8eeeb }
 .empty { padding: 28px 16px; color: var(--soft) }
 
-#stage { grid-area: stage; overflow-y: auto; padding: 14px 20px 20px; display: grid; gap: 16px; align-content: start }
-#screen { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; color: #fff }
+#stage { grid-area: stage; overflow-y: auto; padding: 14px 20px 20px; display: flex; flex-direction: column; gap: 16px }
+#screen { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; flex: none; color: #fff }
 #video-box, #video-box video { width: 100%; height: 100%; display: block }
 #video-box video::cue { font-size: 1.1em }
 #controls { position: absolute; inset: auto 0 0; padding: 30px 12px 8px; background: linear-gradient(#0000, #000c); transition: opacity .2s; display: grid; gap: 4px }
@@ -100,9 +101,10 @@ body[data-view=live] #live { display: grid }
 #notice p { max-width: 52ch } #notice .plain { color: #fff; border-color: #fff8 } #notice .plain:hover { background: #ffffff2e } #notice .main { background: var(--sun); color: #13201c }
 #spin { position: absolute; inset: 0; display: grid; place-content: center; pointer-events: none }
 #spin span { padding: 8px 16px; border-radius: 99px; background: #000b }
-#mini-open { display: none }
+:is(#mini-open, #mini-close) { display: none }
 #about { display: grid; gap: 10px; max-width: 90ch }
 #about .title { display: flex; gap: 14px; align-items: center }
+#about-logo:empty { display: none }
 #about-now { font-weight: 600 } #about-next, #about-text { color: var(--soft) }
 details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--soft) }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 } dt { color: var(--soft) } dd { margin: 0; overflow-wrap: anywhere }
@@ -113,6 +115,7 @@ body[data-view=watch] #stage { grid-column: 1 / -1; width: min(1200px, 100%); ma
 body:not([data-view=live], [data-view=watch]) #stage { position: fixed; z-index: 4; right: 16px; bottom: 16px; width: 320px; padding: 0; overflow: hidden; border-radius: 12px; box-shadow: 0 6px 28px #000a }
 body:not([data-view=live], [data-view=watch]) :is(#about, #controls) { display: none }
 body:not([data-view=live], [data-view=watch]) #mini-open { display: block; position: absolute; inset: 0; width: 100%; background: none; border: 0 }
+body:not([data-view=live], [data-view=watch]) #mini-close { display: grid; place-items: center; position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; border-radius: 99px; background: #000a; color: #fff }
 body:not([data-view=live], [data-view=watch]) #notice .actions { display: none }
 
 #guide, #page { grid-column: 1 / -1; grid-row: 1; padding: 18px 20px 0 }
@@ -124,9 +127,11 @@ body[data-view=page] #page { display: block; overflow-y: auto; padding-bottom: 4
 #grid-hours { position: sticky; top: 0; z-index: 3; height: 34px; background: var(--panel); border-bottom: 1px solid var(--line) }
 #grid-hours span { position: absolute; top: 6px; font-size: .875rem; color: var(--soft); font-variant-numeric: tabular-nums; border-inline-start: 1px solid var(--line); padding-inline-start: 6px }
 .grid-row { position: absolute; left: 0; height: 66px; border-bottom: 1px solid var(--line) }
-.grid-row > button { position: absolute; top: 3px; bottom: 3px; text-align: start; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; overflow: hidden; line-height: 1.3 }
+.grid-row > button { position: absolute; top: 3px; bottom: 3px; text-align: start; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; overflow: clip; line-height: 1.3 }
 .grid-row > button:hover { background: var(--hover) } .grid-row > button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) } .grid-row > button.past { opacity: .75 }
 .grid-row > button b, .grid-row > button small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+/* Di un programma già cominciato si legge comunque il titolo. */
+.grid-row > button :is(b, small) { position: sticky; left: 198px; width: fit-content; max-width: 100% }
 .grid-row > button b { font-weight: 600; font-size: .9375rem }
 .grid-row > .channel { position: sticky; left: 0; z-index: 2; width: 190px; height: 65px; top: 0; border: 0; border-inline-end: 1px solid var(--line); border-radius: 0; background: var(--panel); display: flex; align-items: center; gap: 10px; font-size: .9375rem }
 #grid-now { position: absolute; width: 2px; background: var(--rec); z-index: 1; top: 34px; bottom: 0 }
@@ -162,25 +167,27 @@ dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height:
   #nav a { padding: 0; justify-content: center } #nav a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   .brand { width: auto }
   #app { grid-template-columns: minmax(0, 360px) minmax(0, 1fr) }
-  #live { grid-template-columns: minmax(0, 1fr) } #groups { display: none } .only-small { display: block }
+  #live { grid-template: minmax(0, 1fr) / minmax(0, 1fr) } #groups { display: none } .only-small { display: block }
 }
 @media (max-width: 760px) {
   body { grid-template: "top" auto "main" minmax(0, 1fr) "nav" auto / minmax(0, 1fr) }
   #top { gap: 10px; padding: 8px 12px } .brand span, #who { display: none } #search { flex: 1 }
   #nav { flex-direction: row; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel); gap: 0; justify-content: space-around }
-  #nav a { flex: 1; flex-direction: column; gap: 1px; justify-content: center; min-height: 52px; font-size: .75rem } #nav a span { position: static; width: auto; height: auto; clip-path: none } #nav a.admin { margin: 0 }
+  #nav a { flex: 1 1 auto; padding: 0 3px; flex-direction: column; gap: 1px; justify-content: center; min-height: 52px; font-size: .75rem } #nav a span { position: static; width: auto; height: auto; clip-path: none } #nav a.admin { margin: 0 }
   #app { grid-template: "stage" auto "browse" minmax(0, 1fr) / minmax(0, 1fr) }
   #stage { padding: 0; gap: 0; max-height: 72dvh } #screen { border-radius: 0 }
   #about { padding: 10px 14px } body[data-view=live] :is(#about-text, #about-next, #facts) { display: none } body[data-view=live] .title #about-logo { display: none }
   body[data-view=live] #about-actions { flex-wrap: nowrap; overflow-x: auto } #about-actions > * { flex: none }
   body[data-view=watch] #stage { grid-row: 1 / -1; max-height: none }
   #guide, #page { grid-row: 1 / -1; padding: 14px 12px 0 }
-  .list { padding: 8px 8px 0 }
+  .list { padding: 8px 8px 0; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) } .rows { grid-column: 1 / -1 }
   .row .star { opacity: 1 }
-  .grid-row > .channel { width: 104px; font-size: .8125rem } .grid-row > .channel .logo { display: none }
+  .grid-row > .channel { width: 104px; font-size: .8125rem } .grid-row > .channel .logo { display: none } .grid-row > button :is(b, small) { left: 112px }
   #volume, #c-prev, #c-next { display: none }
   .film { grid-template-columns: minmax(0, 1fr) } .film .cover { width: 130px }
+  .head label { flex: 1 1 150px }
   .item { grid-template-columns: minmax(0, 1fr) } .item .actions { justify-content: start }
   body:not([data-view=live], [data-view=watch]) #stage { width: 190px; bottom: 74px; right: 10px }
 }
+@media (max-width: 350px) { #nav a.admin span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }

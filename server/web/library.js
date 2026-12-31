@@ -272,8 +272,8 @@ const library = (() => {
     text.oninput = () => { clearTimeout(typing); typing = setTimeout(() => load(true), 300); };
     $('page').replaceChildren(make('div', { class: 'stack' },
       make('div', { class: 'head' }, make('h1', null, kind === 'movie' ? 'Film' : 'Serie'), make('label', null, text), make('label', null, category), make('label', null, sort)),
-      started.length && section('Continua a guardare', make('div', { class: 'shelf' }, started.map((t) => poster(kind, t)))),
-      saved.length && section('La mia lista', make('div', { class: 'shelf' }, saved.map((t) => poster(kind, t)))),
+      !!started.length && section('Continua a guardare', make('div', { class: 'shelf' }, started.map((t) => poster(kind, t)))),
+      !!saved.length && section('La mia lista', make('div', { class: 'shelf' }, saved.map((t) => poster(kind, t)))),
       section(kind === 'movie' ? 'Tutti i film' : 'Tutte le serie', count, grid, make('div', { class: 'actions' }, more))));
     load(true);
   }

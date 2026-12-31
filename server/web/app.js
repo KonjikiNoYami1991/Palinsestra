@@ -609,6 +609,7 @@ const acts = {
 };
 for (const [id, act] of Object.entries(acts)) $(id).onclick = act;
 $('mini-open').onclick = () => { location.hash = player.item && !player.item.channel ? '#/guarda' : '#/canali'; };
+$('mini-close').onclick = stop; $('mini-close').append(icon('close'));
 $('video-box').onclick = () => { if (matchMedia('(hover: hover)').matches) player.toggle(); };
 $('video-box').ondblclick = full;
 
