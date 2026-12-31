@@ -255,6 +255,14 @@ class VpnService {
     return profile(_everything);
   }
 
+  /// The choice that decides which way [route] goes (`null` = the general one).
+  VpnRule? reasonOf(List<String> route) {
+    for (final t in route) {
+      if (_rules[t] case final r?) return r;
+    }
+    return null;
+  }
+
   bool inUse(String id) =>
       _everything == id || _rules.values.any((r) => r.vpn == id);
 
@@ -504,14 +512,22 @@ class VpnService {
     notifyListeners();
   }
 
-  Future<void> setRule(VpnRule rule) async {
+  Future<void> setRule(VpnRule rule) => setRules([rule]);
+
+  /// Several choices at once: the connections are dropped only once.
+  Future<void> setRules(Iterable<VpnRule> rules) async {
+    if (rules.isEmpty) return;
+    rules.forEach(_put);
+    await _changed();
+  }
+
+  void _put(VpnRule rule) {
     // Choosing a group or a playlist cancels what had been found by itself for
     // their channels.
     if (rule.auto == null) {
       _rules.removeWhere((_, r) => r.auto?.contains(rule.target) ?? false);
     }
     _rules[rule.target] = rule;
-    await _changed();
   }
 
   /// [target] goes back to following its group, its playlist or the general
@@ -562,6 +578,9 @@ class VpnService {
       await _sync();
     }
   }
+
+  /// Disconnects right away; at the next use it connects again.
+  void disconnect(String id) => _runners[id]?.send({'connect': false});
 
   static String _only(String id) => 'v:$id';
 
