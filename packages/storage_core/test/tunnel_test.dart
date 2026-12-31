@@ -159,6 +159,75 @@ void main() {
     );
   });
 
+  test('a channel outside the VPN never reuses the connection of one inside, '
+      'even on the same https site', () async {
+    final context = SecurityContext()
+      ..useCertificateChainBytes(utf8.encode(_certificate))
+      ..usePrivateKeyBytes(utf8.encode(_key));
+    SecurityContext.defaultContext.setTrustedCertificatesBytes(
+      utf8.encode(_certificate),
+    );
+    final site = await HttpServer.bindSecure(
+      InternetAddress.loopbackIPv4,
+      0,
+      context,
+    );
+    addTearDown(() => site.close(force: true));
+    final from = <int>[];
+    site.listen((r) async {
+      from.add(r.connectionInfo!.remotePort);
+      r.response.write('ok');
+      await r.response.close();
+    });
+    // The VPN's proxy: it notes which connections came out of it.
+    final inside = <int>{};
+    final proxy = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(proxy.close);
+    proxy.listen((near) {
+      Socket? far;
+      near.done.ignore();
+      final reading = near.listen(null, onError: (Object _) => far?.destroy());
+      reading
+        ..onDone(() => far?.destroy())
+        ..onData((data) async {
+          if (far case final far?) return far.add(data);
+          reading.pause(); // that was the CONNECT
+          final out = far = await Socket.connect('127.0.0.1', site.port);
+          inside.add(out.port);
+          out.done.ignore();
+          near.write('HTTP/1.1 200 OK\r\n\r\n');
+          out.listen(
+            near.add,
+            onDone: near.destroy,
+            onError: (Object _) => near.destroy(),
+          );
+          reading.resume();
+        });
+    });
+    NetworkOptions.routes = NetworkRoutes(
+      tunnels: {'ch': NetworkTunnel(proxy: '127.0.0.1:${proxy.port}')},
+      rules: const {'c:rsi': 'ch'},
+    );
+    final client = NetworkOptions.client();
+    addTearDown(() => client.close(force: true));
+    Future<bool> goesInside(String channel) =>
+        NetworkOptions.via([channel, 's:x'], () async {
+          // A name, or it would count as a home address.
+          final url = Uri.parse('https://localhost.:${site.port}/');
+          try {
+            await (await (await client.getUrl(url)).close()).drain<void>();
+          } on IOException {
+            return false; /* a new connection, and that name leads nowhere */
+          }
+          return inside.contains(from.last);
+        });
+    expect(await goesInside('c:rsi'), isTrue);
+    expect(await goesInside('c:rai'), isFalse);
+    expect(await goesInside('c:rsi'), isTrue);
+    expect(await goesInside('c:rai'), isFalse);
+    // On this computer the direct connections go through a proxy too.
+  });
+
   test('VPN down without blocking: normal network, then VPN again', () {
     NetworkOptions.routes = NetworkRoutes.all(const NetworkTunnel());
     expect(NetworkOptions.tunnel, isNull);
@@ -206,3 +275,23 @@ void main() {
     s.destroy();
   });
 }
+
+/// Only for the tests: `localhost`, self-signed.
+const _certificate = '''
+-----BEGIN CERTIFICATE-----
+MIIBnzCCAUegAwIBAgIUWwBOeCYCLKb4caZs3v8sPyUoizswCgYIKoZIzj0EAwIw
+FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTIzMTE3NTcwNFoYDzIxMjYxMjA3
+MTc1NzA0WjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO
+PQMBBwNCAATo5Op6z2cI+yJDdGM6WjeQ1+TY2SpMO2l8YlJaRZFnOMyxvuYfkwiK
+9ITulK+VdqoKdaksOtnZTZGiWPPNJERZo3UwczAdBgNVHQ4EFgQUnEkJOEw2xx8j
+ryhq/wws6BqZhf0wHwYDVR0jBBgwFoAUnEkJOEw2xx8jryhq/wws6BqZhf0wDwYD
+VR0TAQH/BAUwAwEB/zAgBgNVHREEGTAXgglsb2NhbGhvc3SCCmxvY2FsaG9zdC4w
+CgYIKoZIzj0EAwIDRgAwQwIfS/tTmfYogTFC050s+R8O/s+hXFDOp0wXWduOoSe8
+xQIge1foy/zE+dlqjxzyS2ZaV7NX3RPnI/t6xuN1+XIxUYc=
+-----END CERTIFICATE-----''';
+const _key = '''
+-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgj21WJbpWrJsE/kLZ
+gU1yscNdJhLgtNF/iYvXGKFYMwGhRANCAATo5Op6z2cI+yJDdGM6WjeQ1+TY2SpM
+O2l8YlJaRZFnOMyxvuYfkwiK9ITulK+VdqoKdaksOtnZTZGiWPPNJERZ
+-----END PRIVATE KEY-----''';

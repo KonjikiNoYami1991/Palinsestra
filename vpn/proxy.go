@@ -23,6 +23,8 @@ const (
 	dialTimeout = 30 * time.Second
 	headTimeout = 30 * time.Second
 	maxHead     = 64 << 10
+	// Time left to the site to finish answering once the other side has closed.
+	farewell = 2 * time.Second
 )
 
 // serveProxy is a bare-bones HTTP proxy for the app and for libmpv: CONNECT for https, full
@@ -84,6 +86,9 @@ func handle(client net.Conn, dial dialFunc) {
 		go func() {
 			_, _ = io.Copy(server, reader)
 			closeWrite(server)
+			// Whoever was asking is done: many sites would keep the connection open for ever, and
+			// with it the VPN.
+			time.AfterFunc(farewell, func() { server.Close() })
 		}()
 		_, _ = io.Copy(client, server)
 		return

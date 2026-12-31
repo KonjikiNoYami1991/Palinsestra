@@ -171,7 +171,7 @@ func TestIdle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	link.tick(time.Now().Add(time.Hour))
+	link.tick(time.Now().Add(silentAfter / 2))
 	if s, _ := link.current(); s.State != "up" {
 		t.Fatal("disconnected while needed:", s.State)
 	}

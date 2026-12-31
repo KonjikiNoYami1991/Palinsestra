@@ -24,8 +24,11 @@ var (
 )
 
 const (
-	// Without traffic for this long it disconnects by itself.
-	idleAfter = 3 * time.Minute
+	// Unused for this long it disconnects by itself: just enough not to do so between one piece of
+	// a channel and the next.
+	idleAfter = 30 * time.Second
+	// An open connection nothing passes through (a paused channel) counts as use up to here.
+	silentAfter = 10 * time.Minute
 	// How long to wait for a tunnel that is connecting.
 	patience = 12 * time.Second
 	// How often to start afresh if the server does not answer.
@@ -204,7 +207,11 @@ func (l *Link) tick(now time.Time) {
 	if again {
 		l.tried = now
 	}
-	unused := len(l.conns) == 0 && now.Sub(l.lastUse) > l.idle
+	limit := l.idle
+	if len(l.conns) > 0 {
+		limit = max(limit, silentAfter)
+	}
+	unused := now.Sub(l.lastUse) > limit
 	l.mu.Unlock()
 	switch {
 	case unused:
@@ -398,7 +405,8 @@ func speaks(own []netip.Addr, addr netip.Addr) bool {
 	return false
 }
 
-// tracked is a connection inside the tunnel: as long as there is one the VPN is needed.
+// tracked is a connection inside the tunnel: as long as something passes through it the VPN is
+// needed.
 type tracked struct {
 	net.Conn
 	link *Link
@@ -409,15 +417,35 @@ func (l *Link) track(c net.Conn) net.Conn {
 	t := &tracked{Conn: c, link: l}
 	l.mu.Lock()
 	l.conns[t] = struct{}{}
+	l.lastUse = time.Now()
 	l.mu.Unlock()
 	return t
+}
+
+func (t *tracked) used(n int) {
+	if n > 0 {
+		t.link.mu.Lock()
+		t.link.lastUse = time.Now()
+		t.link.mu.Unlock()
+	}
+}
+
+func (t *tracked) Read(b []byte) (int, error) {
+	n, err := t.Conn.Read(b)
+	t.used(n)
+	return n, err
+}
+
+func (t *tracked) Write(b []byte) (int, error) {
+	n, err := t.Conn.Write(b)
+	t.used(n)
+	return n, err
 }
 
 func (t *tracked) Close() error {
 	t.once.Do(func() {
 		t.link.mu.Lock()
 		delete(t.link.conns, t)
-		t.link.lastUse = time.Now()
 		t.link.mu.Unlock()
 	})
 	return t.Conn.Close()

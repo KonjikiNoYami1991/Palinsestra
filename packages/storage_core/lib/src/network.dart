@@ -180,10 +180,12 @@ final class NetworkOptions {
 
   /// HTTP client that always follows the current preferences, even if they
   /// change later. With [timeout] the wait is that and nothing else.
-  static HttpClient client({Duration? timeout}) => HttpClient()
-    ..connectionTimeout = timeout ?? current.timeout
-    ..connectionFactory = _connect
-    ..findProxy = (url) => current._find(url);
+  static HttpClient client({Duration? timeout}) => _RoutedClient(
+    () => HttpClient()
+      ..connectionTimeout = timeout ?? current.timeout
+      ..connectionFactory = _connect
+      ..findProxy = (url) => current._find(url),
+  );
 
   /// Raw TCP connection that respects the VPN, for protocols that are not HTTP
   /// (FTP).
@@ -276,6 +278,131 @@ final class NetworkOptions {
       unawaited(bridge?.close());
     }
   }
+}
+
+/// One client per way out. `HttpClient` files the tunnels opened through a
+/// proxy under the site's name alone: with a single client a channel outside
+/// the VPN would find one still open, use it, and keep the VPN connected.
+class _RoutedClient implements HttpClient {
+  _RoutedClient(this._create);
+
+  final HttpClient Function() _create;
+  final _clients = <String, HttpClient>{};
+  final _settings = <String, void Function(HttpClient)>{};
+  bool _closed = false;
+
+  HttpClient get _client {
+    if (_closed) throw StateError('Client is closed');
+    final way = NetworkOptions.tunnel?.proxy ?? '';
+    final found = _clients[way];
+    if (found != null) return found;
+    final open = {
+      '',
+      for (final t in NetworkOptions.routes.tunnels.values) ?t.proxy,
+    };
+    _clients.removeWhere((old, client) {
+      if (open.contains(old)) return false;
+      client.close();
+      return true;
+    });
+    final client = _clients[way] = _create();
+    for (final set in _settings.values) {
+      set(client);
+    }
+    return client;
+  }
+
+  void _set(String name, void Function(HttpClient client) set) {
+    _settings[name] = set;
+    _clients.values.forEach(set);
+  }
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) =>
+      // Without `async`: whoever is refused knows it right away, as before.
+      _client.openUrl(method, url);
+
+  @override
+  Future<HttpClientRequest> open(
+    String method,
+    String host,
+    int port,
+    String path,
+  ) => _client.open(method, host, port, path);
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) => openUrl('GET', url);
+  @override
+  Future<HttpClientRequest> headUrl(Uri url) => openUrl('HEAD', url);
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) => openUrl('POST', url);
+  @override
+  Future<HttpClientRequest> putUrl(Uri url) => openUrl('PUT', url);
+  @override
+  Future<HttpClientRequest> patchUrl(Uri url) => openUrl('PATCH', url);
+  @override
+  Future<HttpClientRequest> deleteUrl(Uri url) => openUrl('DELETE', url);
+
+  @override
+  Future<HttpClientRequest> get(String host, int port, String path) =>
+      open('GET', host, port, path);
+  @override
+  Future<HttpClientRequest> head(String host, int port, String path) =>
+      open('HEAD', host, port, path);
+  @override
+  Future<HttpClientRequest> post(String host, int port, String path) =>
+      open('POST', host, port, path);
+  @override
+  Future<HttpClientRequest> put(String host, int port, String path) =>
+      open('PUT', host, port, path);
+  @override
+  Future<HttpClientRequest> patch(String host, int port, String path) =>
+      open('PATCH', host, port, path);
+  @override
+  Future<HttpClientRequest> delete(String host, int port, String path) =>
+      open('DELETE', host, port, path);
+
+  @override
+  void close({bool force = false}) {
+    _closed = true;
+    for (final client in _clients.values) {
+      client.close(force: force);
+    }
+    _clients.clear();
+  }
+
+  @override
+  bool get autoUncompress => _client.autoUncompress;
+  @override
+  set autoUncompress(bool on) =>
+      _set('autoUncompress', (c) => c.autoUncompress = on);
+
+  @override
+  Duration? get connectionTimeout => _client.connectionTimeout;
+  @override
+  set connectionTimeout(Duration? d) =>
+      _set('connectionTimeout', (c) => c.connectionTimeout = d);
+
+  @override
+  Duration get idleTimeout => _client.idleTimeout;
+  @override
+  set idleTimeout(Duration d) => _set('idleTimeout', (c) => c.idleTimeout = d);
+
+  @override
+  int? get maxConnectionsPerHost => _client.maxConnectionsPerHost;
+  @override
+  set maxConnectionsPerHost(int? n) =>
+      _set('maxConnectionsPerHost', (c) => c.maxConnectionsPerHost = n);
+
+  @override
+  String? get userAgent => _client.userAgent;
+  @override
+  set userAgent(String? name) => _set('userAgent', (c) => c.userAgent = name);
+
+  /// The way out is decided here: nobody else can change it.
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnsupportedError('${invocation.memberName}');
 }
 
 /// What goes through which VPN.

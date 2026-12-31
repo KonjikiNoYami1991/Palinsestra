@@ -6,8 +6,10 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
+	"golang.zx2c4.com/wireguard/tun/netstack"
 	"io"
 	"net"
 	"net/http"
@@ -300,6 +302,75 @@ func (c *client) connect(address string) io.Reader {
 	}
 	return r
 }
+
+// Whoever watched has gone, but the site keeps the connection open: the VPN must disconnect anyway.
+func TestDisconnectsWhenAbandoned(t *testing.T) {
+	near, far := net.Pipe()
+	link := newLink(&plan{}, false)
+	link.idle = 50 * time.Millisecond
+	link.engine = stillUp{}
+	link.status.State = "up"
+	link.lastUse = time.Now()
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go serveProxy(listener, func(context.Context, string) (net.Conn, error) { return link.track(near), nil })
+	go io.Copy(io.Discard, far) // a site that never closes
+	x, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprint(x, "CONNECT a.example:443 HTTP/1.1\r\nHost: a.example:443\r\n\r\n")
+	if _, err := bufio.NewReader(x).ReadString('\n'); err != nil {
+		t.Fatal(err)
+	}
+	link.tick(time.Now().Add(time.Second))
+	if s, _ := link.current(); s.State != "up" {
+		t.Fatal("in use: it must stay connected")
+	}
+	x.Close()
+	for limit := time.Now().Add(3 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		link.tick(time.Now().Add(time.Second))
+		if s, _ := link.current(); s.State == "idle" {
+			return
+		}
+		if time.Now().After(limit) {
+			t.Fatal("still connected, for nobody")
+		}
+	}
+}
+
+// The other side has vanished without closing: silence does not keep the VPN on for ever.
+func TestDisconnectsWhenSilent(t *testing.T) {
+	near, far := net.Pipe()
+	defer far.Close()
+	link := newLink(&plan{}, false)
+	link.engine = stillUp{}
+	link.status.State = "up"
+	c := link.track(near)
+	go io.Copy(c, strings.NewReader("hello"))
+	_, _ = io.ReadFull(far, make([]byte, 5))
+	link.tick(time.Now().Add(idleAfter + time.Second))
+	if s, _ := link.current(); s.State != "up" {
+		t.Fatal("a short pause must not cut a connection")
+	}
+	link.tick(time.Now().Add(silentAfter + time.Second))
+	if s, _ := link.current(); s.State != "idle" {
+		t.Fatal("still connected, in silence")
+	}
+}
+
+// stillUp is a tunnel that always works.
+type stillUp struct{}
+
+func (stillUp) Status(time.Time) Status                { return Status{State: "up"} }
+func (stillUp) network() (*netstack.Net, []netip.Addr) { return nil, nil }
+func (stillUp) allows(netip.Addr) bool                 { return true }
+func (stillUp) probe()                                 {}
+func (stillUp) recover() bool                          { return false }
+func (stillUp) Close()                                 {}
 
 func TestOnlyAllowedNetworks(t *testing.T) {
 	s := server(t)
